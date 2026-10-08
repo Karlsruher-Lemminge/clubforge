@@ -1,7 +1,7 @@
 # Lemmingbau – Spezifikation
 
 >
-> Status: **Entwurf v0.1** · Stand: 2026-10-08 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
+> Status: **Entwurf v0.2** · Stand: 2026-10-08 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
 >
 > **Mockup (klickbar)**: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT> · Quelldateien in [`docs/mockup/`](mockup/)
 >
@@ -37,12 +37,15 @@ Die Wörter **MUSS**, **SOLL** und **KANN** werden wie in RFC 2119 verwendet.
 ### 1.1 Ausgangslage
 
 
-- **Design und Bedienung** werden als unschön und umständlich empfunden.
-- **Die öffentliche API ist eingeschränkt.** Sie kennt keine Zusagen, keine Mitfahrten und keine Anhänge. Die Mitglieder-Endpunkte gibt es nur im Plus-Plan, alles andere nur im Pro-Plan.
-  - Abweichungen werden auch für Zeitpunkte gespeichert, die die Serie gar nicht erzeugt.
-  - Beim Verschieben eines Serientermins wird das neue Datum ignoriert.
-  - Abweichungen bleiben erhalten, wenn die Serie gekürzt wird.
-- **Die Mitfahrt-Funktion wird praktisch nicht genutzt.**
+  - **Plus** kostet 1,80 € (Einführungspreis, regulär 2,00 €).
+  - **Pro** kostet 3,60 € (regulär 4,00 €).
+  - Bei 300–400 aktiven Mitgliedern sind das ca. **540–720 € pro Jahr für Plus** bzw. **1.080–1.440 € pro Jahr für Pro**.
+- **Wichtige Funktionen gibt es nur noch in den bezahlten Plänen**, und die kostenlose Version wurde nach Erfahrung des Vereins schrittweise eingeschränkt. Laut Preisseite gilt aktuell:
+  - Nur in **Plus**: Teilnahme-Optionen bei Terminen (Zusagen, Zeitfenster), Kalender-Import, eigene Farben, Lesebestätigungen.
+  - Nur in **Pro**: Rechte pro Bereich (wer Unterhaltungen, Termine und Umfragen anlegen darf), Datenexporte, erweiterte Umfragen, Admin-Werkzeuge, API.
+  - Eine **Volltextsuche** ist nur für Pro angekündigt.
+- **Design und Bedienung** der bisherigen App werden als unschön empfunden.
+- **Abhängigkeit**: Preise und Funktionsumfang legt der Anbieter fest.
 
 ### 1.2 Ziel
 
@@ -280,6 +283,7 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
   - Ein Termin, dessen Datum weiterhin erzeugt wird, behält ID, Zusagen, Chat, Mitfahrten und Einzeländerungen. Felder ohne Einzeländerung übernehmen die neuen Werte, z. B. die neue Uhrzeit.
   - Ein Termin, dessen Datum nicht mehr erzeugt wird, wird **ohne Abhängigkeiten gelöscht**. **Mit Abhängigkeiten** (Zusagen, Nachrichten, Mitfahrten) wird er stattdessen abgesagt, mit dem Grund „Serie geändert“, und alle Betroffenen werden benachrichtigt.
   - Vor dem Speichern zeigt ein Dialog die Folgen: „3 Termine entfallen, 2 davon haben Zusagen und werden abgesagt.“
+- AK5: **Serie kürzen** (Ende vorziehen) folgt derselben Regel wie AK4. Verwaiste Einzeländerungen bleiben **nicht** erhalten.
 - AK6: **Ganze Serie löschen** geht nur, wenn keine künftigen Termine Abhängigkeiten haben; sonst gibt es „Serie beenden“ (Ende = heute) und die künftigen Termine werden abgesagt.
 
 **F-EVT-06: Zeitzonen und Sommerzeit**
@@ -290,6 +294,7 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
 **F-EVT-07: Sichtbarkeit eines Events**
 - AK1: Drei Modi: **Verein** (alle Mitglieder), **Rudel** (Mitglieder eines oder mehrerer Rudel), **privat** (nur eingeladene Personen plus Verantwortliche).
 - AK2: Ein Event kann **mehreren Rudeln** zugeordnet sein (z. B. „Koppeltraining“ in Rad und Lauf). Es erscheint dann in allen diesen Rudeln.
+- AK3: Die Sichtbarkeit lässt sich nachträglich ändern. Wer nach einer Einschränkung keinen Zugriff mehr hat, verliert seine Zusage nicht stillschweigend: Die Zusage bleibt bestehen, die Person wird informiert und der Termin bleibt für sie lesbar, solange die Zusage besteht.
 - AK4: Für `EVENT_CREATE` genügt die Capability in **einem** der Ziel-Rudel; für „Verein“ ist `EVENT_CREATE` in „Alle Lemminge“ nötig.
 
 **F-EVT-08: Verantwortliche**
