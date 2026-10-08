@@ -262,7 +262,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 
 ### 9.1 Server und Dienste (Docker Compose)
 
-- **VPS**: 8 vCPU / 16 GB RAM / 160 GB SSD, z. B. Hetzner CX42/CCX23, ca. 20–30 €/Monat. Alternativ ein Cygnus-Server.
+- **VPS**: 8 vCPU / 16 GB RAM / 160 GB SSD, z. B. Hetzner CX42/CCX23, ca. 20–30 €/Monat.
 
 | Dienst | Zweck | RAM (Richtwert) |
 |---|---|---|
@@ -277,7 +277,6 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 | `embeddings` | `text-embeddings-inference` (CPU), optional ab Phase 3 | 1 GB |
 | `otel-collector` + `openobserve` | Traces, Logs, Metriken | 1 GB |
 | `glitchtip` | Fehler-Tracking für App, Web und Backend (Sentry-SDK-kompatibel) | 500 MB |
-| `minio` | nur bei Cygnus-Hosting statt Hetzner Object Storage | 300 MB |
 
 ### 9.2 Backups mit Point-in-Time-Recovery
 
@@ -319,7 +318,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 | Datenbank | **PostgreSQL 17 (ParadeDB-Image)**: pg_search, pgvector, RLS, logische Replikation, WAL-G |
 | Sync | **PowerSync Service** (selbst gehostet), Bucket-Speicher in Postgres |
 | Login | **Zitadel** mit Provisionierung aus easyVerein; Google und Apple als IdP |
-| Medien | **tusd**, **imgproxy**, S3 (Hetzner Object Storage oder MinIO) |
+| Medien | **tusd**, **imgproxy**, S3 (Hetzner Object Storage) |
 | Benachrichtigungen | eigener Outbox-Consumer; APNs/FCM direkt, Web Push (VAPID), SMTP-Relay von Google Workspace |
 | Beobachtbarkeit | OpenTelemetry, OpenObserve, GlitchTip |
 | Tests | pytest, **Hypothesis**, testcontainers; Jest/Vitest für `packages/core`; **Maestro** (native E2E) und Playwright (Web-E2E) |

@@ -936,7 +936,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 ### 8.7 Object Storage
 
-- S3-kompatibel: Hetzner Object Storage (bei Hetzner-Hosting) oder MinIO (bei Cygnus-Hosting).
+- S3-kompatibel: Hetzner Object Storage.
 - Ein Bucket `lemmingbau-files`, privat. Zugriff nur über vorsignierte URLs mit 5 min Gültigkeit, ausgestellt nach der Rechteprüfung.
 - Struktur `files/{yyyy}/{mm}/{file_id}/{variant}`.
 
@@ -995,7 +995,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 ### 10.3 Auftragsverarbeitung
 
-- **Hosting**: Hetzner Online GmbH (AVV online abschließbar) **oder** Cygnus Networks (AVV mit dem Verein schließen). Die Entscheidung ist offen (§ 13.5).
+- **Hosting**: Hetzner Online GmbH (AVV online abschließbar), Server und Object Storage in Deutschland.
 - **Google Workspace**: Den bestehenden Google-Cloud-Datenverarbeitungszusatz prüfen; er deckt Relay und Kalender ab.
 - **Fehler-Tracking**: bei Sentry SaaS ein AVV mit EU-Region; selbst gehostetes GlitchTip ist bevorzugt.
 - **Semantische Suche (später)**: nur mit lokalem Modell oder einem EU-Anbieter mit AVV. Chatinhalte gehen nicht ohne Vorstandsbeschluss an Dritte.
@@ -1025,7 +1025,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 ### 11.1 Zielumgebung
 
-- **Ein VPS**: 4 vCPU, 8 GB RAM, 80+ GB SSD, Debian 13 bzw. Ubuntu 24.04 LTS, Docker Engine und Compose. Entweder Hetzner Cloud (z. B. CX32/CPX31, Standort Falkenstein oder Nürnberg) oder ein Cygnus-Server. Der Stack ist anbieterneutral.
+- **Ein VPS**: 4 vCPU, 8 GB RAM, 80+ GB SSD, Debian 13 bzw. Ubuntu 24.04 LTS, Docker Engine und Compose. Hetzner Cloud (z. B. CX32/CPX31, Standort Falkenstein oder Nürnberg). Der Stack ist anbieterneutral und ließe sich auf jeden anderen VPS umziehen.
 - **Domains**:
   - `app.karlsruher-lemminge.de`: PWA und API (gleiche Herkunft, keine CORS-Probleme)
   - `login.karlsruher-lemminge.de`: Zitadel
@@ -1041,13 +1041,11 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | `postgres` | postgres:17 (Datenbanken `lemmingbau`, `zitadel`) | 1 GB |
 | `meilisearch` | getmeili/meilisearch (feste Version) | 500 MB–1 GB |
 | `zitadel` | ghcr.io/zitadel/zitadel (feste Version) | 500 MB |
-| `minio` | nur bei Cygnus-Hosting | 300 MB |
 
 ### 11.2 Deployment
 
 - **CI** (GitHub Actions in `Karlsruher-Lemminge/lemmingbau`): Lint, Tests und Build. Images gehen nach GHCR, getaggt mit dem Git-SHA und Semver bei Releases.
 - **CD**: Ein Release-Tag `v*` deployt per SSH auf den Server: `docker compose pull && docker compose up -d`. Alembic-Migrationen laufen vorher als Einmal-Container (`api alembic upgrade head`).
-  - Bei Cygnus-Hosting gilt das Port-Knocking-Verfahren: Knock und SSH müssen im selben Schritt passieren.
 - **Staging**: optional eine zweite Compose-Instanz auf demselben Server unter `staging.app.…` mit eigener Datenbank und eigenem Meili-Index. Sie hat eine eigene Zitadel-Applikation (dieselbe Zitadel-Instanz) und einen easyVerein-Mock.
 - **Rollback**: das vorherige Image-Tag erneut deployen. Migrationen müssen rückwärtskompatibel für eine Version sein (Expand-Contract-Muster).
 
@@ -1061,7 +1059,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 ### 11.4 Monitoring
 
-- **Erreichbarkeit**: externer Check auf `/readyz` und die Login-Seite (Uptime Kuma, healthchecks.io oder Check_MK bei Cygnus).
+- **Erreichbarkeit**: externer Check auf `/readyz` und die Login-Seite (Uptime Kuma oder healthchecks.io).
 - **Heartbeats**: easyVerein-Abgleich, Backup-Job und Digest-Versand melden ihren Erfolg; fehlt ein Heartbeat, gibt es eine Mail an die Admins.
 - **Fehler**: GlitchTip-Projekte für Backend und Frontend.
 - **Kapazität**: Plattenbelegung, Postgres-Größe, Meili-Index-Größe, Länge der Job-Queue.
@@ -1264,7 +1262,7 @@ Die Kontraste werden gegen WCAG AA geprüft.
 
 | # | Punkt | Wer entscheidet | Bis |
 |---|---|---|---|
-| 1 | **Hosting**: Hetzner Cloud oder Cygnus-Server (AVV, Kosten, wer betreibt) | Vorstand + Admin | M0 |
+| 1 | **Hosting** bei Hetzner Cloud: Projekt und Zahlungsweg auf den Verein, AVV abschließen, wer betreibt | Vorstand + Admin | M0 |
 | 2 | **Pilot-Rudel** auswählen | Vorstand | M1 |
 | 3 | Datenschutz: deckt die Datenschutzordnung bzw. -information die App ab? Ggf. ergänzen; Vorstandsbeschluss | Vorstand | M1 |
 | 4 | Name der App in der Oberfläche („Lemmingbau“? „Lemminge“? „Rudel“?) und App-Icon | Vorstand / Mitglieder | M1 |
