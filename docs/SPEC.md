@@ -1,0 +1,1278 @@
+# Lemmingbau – Spezifikation
+
+>
+> Status: **Entwurf v0.1** · Stand: 2026-10-08 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
+>
+> **Mockup (klickbar)**: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT> · Quelldateien in [`docs/mockup/`](mockup/)
+>
+> **Architektur-Variante B** (local-first, native Apps, Outbox …): [`docs/SPEC-v2-architektur.md`](SPEC-v2-architektur.md). Sie ersetzt nur §§ 7, 8, 11 und 12 dieser Spec und lässt die Fachlichkeit (§§ 1–6, 9, 10, 13) unverändert.
+
+Diese Spezifikation ist die verbindliche Grundlage für die Entwicklung. Wer etwas ändert, ändert es per Pull Request an dieser Datei und vermerkt das im Änderungsprotokoll (§ 14). Anforderungen haben stabile IDs (`F-…` für funktionale, `NF-…` für nicht-funktionale Anforderungen). Commits, Tests und Issues verweisen auf diese IDs.
+
+Die Wörter **MUSS**, **SOLL** und **KANN** werden wie in RFC 2119 verwendet.
+
+---
+
+## Inhalt
+
+1. [Ziel, Abgrenzung, Glossar](#1-ziel-abgrenzung-glossar)
+2. [Rollen und Personas](#2-rollen-und-personas)
+3. [Funktionale Anforderungen](#3-funktionale-anforderungen)
+4. [Rechte-Matrix](#4-rechte-matrix)
+5. [Benachrichtigungs-Matrix](#5-benachrichtigungs-matrix)
+6. [Datenmodell](#6-datenmodell)
+7. [API](#7-api)
+8. [Integrationen](#8-integrationen)
+9. [Nicht-funktionale Anforderungen](#9-nicht-funktionale-anforderungen)
+10. [Datenschutz](#10-datenschutz)
+11. [Betrieb](#11-betrieb)
+12. [Architektur, Stack und Konventionen](#12-architektur-stack-und-konventionen)
+13. [Phasen, Pilot, offene Punkte](#13-phasen-pilot-offene-punkte)
+14. [Änderungsprotokoll](#14-änderungsprotokoll)
+
+---
+
+## 1. Ziel, Abgrenzung, Glossar
+
+### 1.1 Ausgangslage
+
+
+- **Design und Bedienung** werden als unschön und umständlich empfunden.
+- **Die öffentliche API ist eingeschränkt.** Sie kennt keine Zusagen, keine Mitfahrten und keine Anhänge. Die Mitglieder-Endpunkte gibt es nur im Plus-Plan, alles andere nur im Pro-Plan.
+  - Abweichungen werden auch für Zeitpunkte gespeichert, die die Serie gar nicht erzeugt.
+  - Beim Verschieben eines Serientermins wird das neue Datum ignoriert.
+  - Abweichungen bleiben erhalten, wenn die Serie gekürzt wird.
+- **Die Mitfahrt-Funktion wird praktisch nicht genutzt.**
+
+### 1.2 Ziel
+
+Lemmingbau ist eine eigene, schlanke Web-App, die zuerst für das Smartphone gebaut ist. Sie läuft als installierbare **PWA** und wird später mit **Capacitor** auch als native iOS- und Android-App ausgeliefert. Sie deckt ab:
+
+- **Rudel** (Gruppen), geordnet nach Abteilungen
+- **Termine**, einzeln und als Serie, mit Zusagen, Warteliste und Verantwortlichen
+- **Mitfahrgelegenheiten** zu Terminen
+- **Unterhaltungen**: ein Kanal pro Rudel, Themen, Chats zu Termin und Fahrt, Direktnachrichten
+- **Umfragen und Terminfindung**
+- **Neuigkeiten** (Timeline)
+- **Mitgliederverzeichnis** mit Freigabe pro Feld
+- **Volltextsuche** über alles, was man sehen darf, tolerant gegenüber Tippfehlern
+- **Benachrichtigungen** per Push, Mail, Mail-Zusammenfassung (Digest) und Glocke in der App
+- **Kalender-Anbindung**: persönliches iCal-Abo und ein Vereinskalender in Google Workspace
+
+easyVerein bleibt die **führende Quelle** dafür, wer Mitglied ist. Den Login übernimmt **Zitadel**.
+
+### 1.3 Nicht im Umfang (v1)
+
+- Beitragsverwaltung, Buchhaltung und Mitgliedsanträge: das bleibt in easyVerein.
+- Mitfahrt-Gesuche („suche Platz“), Fahrten ohne Vereinstermin und Kostenteilung.
+- Sprachnachrichten, Video-Nachrichten, Standort teilen.
+- Fragebögen mit Freitextfragen (es gibt nur Abstimmung und Terminfindung).
+- Öffentlicher, anonym einsehbarer Kalender und Widget für die Website.
+- Anwesenheitserfassung und -statistik (kommt in Phase 5).
+- Zusagen für Kinder oder Familienmitglieder.
+- Mehrere Vereine auf einer Installation: es gibt genau **einen** Verein.
+- Native Apps: kommen in Phase 5, die Architektur ist aber schon darauf vorbereitet.
+
+### 1.4 Glossar
+
+| Begriff | Bedeutung |
+|---|---|
+| **Mitglied** | Person mit aktivem Datensatz in easyVerein und Zugang zur App |
+| **Abteilung** | Sparte des Vereins: Triathlon, Radsport, Skilanglauf. Kommt aus easyVerein und ordnet die Rudel |
+| **Rudel** | Gruppe innerhalb einer Abteilung (oder abteilungsübergreifend) mit eigenen Mitgliedern, Kanal, Themen und Terminen, z. B. „Schwimmtraining Fächerbad“ |
+| **„Alle Lemminge“** | System-Rudel, in dem jedes Mitglied automatisch ist |
+| **Rudel-Admin** | Mitglied mit Verwaltungsrechten in einem Rudel |
+| **Vereinsrolle** | Frei anlegbare Rolle wie Vorstand, Trainer:in oder Jugendwart, an die Rechte geknüpft werden können |
+| **Capability** | Ein Recht innerhalb eines Rudels, z. B. Termine anlegen, das an ein Subjekt vergeben wird |
+| **Event** | Ein Termin oder eine Serie mit gemeinsamen Stammdaten |
+| **Termin** (Occurrence) | Ein konkretes Datum eines Events. Ein Einzeltermin hat genau einen Termin, eine Serie viele |
+| **Serie** | Event mit Wiederholungsregel (RRULE) |
+| **Zusage** (Commitment) | Antwort eines Mitglieds auf einen Termin: dabei, vielleicht, nicht dabei, Warteliste |
+| **Warteliste** | Reihenfolge der Zusagen, die das Teilnehmerlimit überschreiten |
+| **Verantwortliche** | Trainer:innen oder Leitung eines Termins |
+| **Mitfahrt** | Angebot eines Fahrers mit Plätzen zu einem Termin |
+| **Unterhaltung** | Oberbegriff für alle Chats |
+| **Kanal** | Die durchgehende Unterhaltung eines Rudels, genau eine pro Rudel |
+| **Thema** | Unterhaltung mit Betreff innerhalb eines Rudels |
+| **Direktnachricht** (DM) | Unterhaltung zwischen 2 bis 10 Personen ohne Rudel |
+| **Neuigkeit** | Ankündigung mit Kommentaren und Reaktionen |
+| **Umfrage** | Abstimmung oder Terminfindung |
+| **Digest** | Zusammenfassung per Mail, täglich oder wöchentlich |
+
+---
+
+## 2. Rollen und Personas
+
+### 2.1 Rollen (technisch)
+
+| Rolle | Wie man sie bekommt | Kurzbeschreibung |
+|---|---|---|
+| **Mitglied** | automatisch, wenn der easyVerein-Status aktiv ist | nutzt die App im Rahmen der Rechte seiner Rudel |
+| **Rudel-Admin** | ernannt durch andere Rudel-Admins oder Vereins-Admins | verwaltet ein Rudel: Mitglieder, Einstellungen, Capabilities, Moderation |
+| **Vereinsrolle** (z. B. Vorstand, Trainer:in) | vergeben durch Vereins-Admins | trägt Rechte über Capabilities; dient auch als Etikett im Profil |
+| **Vereins-Admin** | vergeben durch Vereins-Admins, Startwert per Konfiguration | verwaltet alle Rudel, Rollen und den easyVerein-Abgleich, moderiert alles, sieht das Audit-Log |
+| **System-Admin** | Zugriff auf Server und Zitadel, keine Rolle in der App | Betrieb, Backups, Updates |
+
+Vereins-Admins sind **keine** stillen Mitleser: Private Rudel und Direktnachrichten sehen auch sie nur, wenn sie Mitglied bzw. beteiligt sind. Moderation läuft über Meldungen (F-ADM-06).
+
+### 2.2 Personas
+
+1. **Jana, 34, Triathlon-Mitglied.** Jana nutzt fast nur das Handy und will schnell wissen, wann Schwimmtraining ist und ob noch eine Bahn frei ist. Sie sagt mit einem Tipp zu und will nicht von allen Kanälen zugespammt werden.
+2. **Tobi, 52, Trainer Schwimmen.** Tobi pflegt die Mittwochs-Serie, sagt Termine an Feiertagen ab, vertritt andere Trainer:innen und muss sehen, wer kommt.
+3. **Svenja, 41, Vorstand.** Svenja schreibt Ankündigungen an alle, organisiert die Helfer für Lemming Loppet und Turmbergrennen und braucht Terminfindungen und Umfragen.
+4. **Rudi, 67, Skilanglauf.** Rudi nutzt die App selten, hat kein Google-Konto und liest vor allem den wöchentlichen Mail-Digest. Er fährt mit zum Langlauf-Wochenende.
+5. **Admin (cygnusb).** Betreut den easyVerein-Abgleich, löst Konflikte bei der E-Mail-Zuordnung und betreibt den Server.
+
+---
+
+## 3. Funktionale Anforderungen
+
+Jede Anforderung wird als User Story mit Akzeptanzkriterien (AK) beschrieben. „Ich“ meint die jeweils genannte Rolle.
+
+### 3.1 Login und Onboarding (`F-AUTH`)
+
+**F-AUTH-01: Anmelden mit einer frei gewählten Methode**
+Als Mitglied will ich mich mit Google, Passkey, Mail-Link (Einmal-Code) oder Passwort anmelden.
+- AK1: Der Klick auf „Anmelden“ leitet zu Zitadel weiter (`login.karlsruher-lemminge.de`). Die Login-Seite trägt Logo, Farben und Schriften des Vereins.
+- AK2: Google-Login funktioniert mit Konten aus dem Google Workspace des Vereins (`@karlsruher-lemminge.de`) und mit privaten Google-Konten.
+- AK3: Nach der ersten Anmeldung bietet Zitadel an, einen Passkey anzulegen.
+- AK4: Mail-Link bzw. Einmal-Code kommen über das Workspace-Relay als `noreply@karlsruher-lemminge.de`.
+- AK5: 2FA (TOTP oder Passkey) ist optional. Für Vereins-Admins ist sie **Pflicht** (eine Zitadel-Policy für die entsprechende Rolle bzw. Gruppe).
+
+**F-AUTH-02: Nur aktive Mitglieder kommen herein**
+Als Verein will ich, dass nur Personen mit aktivem easyVerein-Datensatz die App nutzen können.
+- AK1: Nach dem OIDC-Callback ordnet das Backend die **von Zitadel bestätigte** E-Mail-Adresse einem Mitglied zu (Regeln wie in § 8.2).
+- AK2: Gibt es kein aktives Mitglied mit dieser Adresse, erscheint die Seite „Kein aktives Mitglied gefunden“. Sie nennt die verwendete Adresse, empfiehlt eine andere Anmeldemethode bzw. Adresse und nennt einen Kontakt (`mitglieder@…`). Eine Sitzung entsteht nicht.
+- AK3: Passt die Adresse auf mehrere Mitglieder, gilt das als Konflikt: Der Zugang wird verweigert und ein Konflikt-Eintrag für die Admins angelegt (F-ADM-04).
+- AK4: Ist die Zuordnung einmal erfolgt, wird sie über `zitadel_sub` gespeichert. Spätere Anmeldungen mit weiteren in Zitadel verknüpften Methoden landen beim selben Mitglied.
+- AK5: Endet die Mitgliedschaft (Status nicht mehr aktiv), werden alle Sitzungen spätestens beim nächsten Abgleich ungültig (F-ADM-03, ≤ 1 h).
+
+**F-AUTH-03: Lange gültige Sitzung**
+- AK1: Im Web läuft die Sitzung über ein HttpOnly-Cookie (Backend-for-Frontend, § 8.1). Sie gilt 30 Tage, verlängert sich bei Nutzung und gilt höchstens 180 Tage, danach muss man sich neu anmelden.
+- AK2: Abmelden beendet die App-Sitzung und die Zitadel-Sitzung (RP-initiated Logout).
+- AK3: Unter „Profil › Sicherheit“ sehe ich meine aktiven Sitzungen mit Gerät, Ort (grob) und letzter Nutzung und kann sie einzeln beenden.
+
+**F-AUTH-04: Onboarding beim ersten Login**
+Als neues Mitglied will ich in unter zwei Minuten startklar sein.
+- AK1: Schritt 1 ist eine Begrüßung mit Namen aus easyVerein. Den Anzeigenamen (Spitzname) kann ich ändern.
+- AK2: Schritt 2 ist ein optionales Profilbild.
+- AK3: Schritt 3 schlägt Rudel vor, passend zu meinen Abteilungen. Offene Rudel trete ich mit einem Tipp bei.
+- AK4: Schritt 4 bittet um Erlaubnis für Benachrichtigungen. Auf iOS ohne installierte PWA erscheint stattdessen eine Anleitung „Zum Home-Bildschirm hinzufügen“.
+- AK5: Schritt 5 erklärt Mail-Digest und iCal-Abo kurz und ist überspringbar.
+- AK6: Jeder Schritt ist überspringbar. Unter „Profil“ kann ich das Onboarding erneut aufrufen.
+
+**F-AUTH-05: PWA installieren**
+- AK2: Auf Android/Chrome erscheint der Installationsdialog, auf iOS eine bebilderte Anleitung (Teilen › Zum Home-Bildschirm).
+
+### 3.2 Mitgliederverzeichnis und Profil (`F-MEM`)
+
+**F-MEM-01: Verzeichnis durchsuchen**
+Als Mitglied will ich andere Lemminge finden und erkennen.
+- AK1: Die Liste zeigt alle aktiven Mitglieder mit Foto, Anzeigenamen, Abteilungen und Vereinsrollen und lässt sich nach Namen, Rudel, Abteilung und Rolle filtern.
+- AK2: In jedem Rudel gibt es eine Mitgliederliste dieses Rudels (Admins sind markiert).
+- AK3: Ausgetretene Mitglieder erscheinen nicht.
+
+**F-MEM-02: Profil ansehen**
+- AK1: Immer sichtbar für alle Mitglieder: Anzeigename, Vor- und Nachname, Foto, Abteilungen, Rudel (nur offene und solche, in denen der Betrachter ebenfalls ist), Vereinsrollen, „Mitglied seit“ (Jahr).
+- AK2: Weitere Felder sind nur sichtbar, wenn die Person sie freigegeben hat (F-MEM-03).
+- AK3: Vom Profil aus kann ich eine Direktnachricht starten.
+
+**F-MEM-03: Freigabe pro Feld**
+Als Mitglied entscheide ich, was andere über mich sehen.
+- AK1: Optionale Felder: Telefon, Kontakt-E-Mail, Geburtstag (wahlweise nur Tag und Monat), Wohnort bzw. Stadtteil, Strava-Profil, Instagram, „Über mich“ (≤ 500 Zeichen), Disziplinen bzw. Sportarten (Mehrfachauswahl).
+- AK2: Jedes Feld hat die Sichtbarkeit `niemand` (Standard) oder `alle Mitglieder`. Optional gibt es `nur meine Rudel`.
+- AK3: Telefon und E-Mail werden aus easyVerein **nicht** automatisch übernommen. Ich kann sie aber per Knopf „aus Vereinsdaten übernehmen“ vorbelegen.
+- AK4: Jede Änderung einer Freigabe wird protokolliert (Zeitpunkt, Feld, alter und neuer Wert der Sichtbarkeit), damit eine Einwilligung nachweisbar ist.
+
+**F-MEM-04: Profilbild**
+- AK1: Ich kann ein Bild hochladen, zuschneiden (quadratisch) und löschen. Gespeichert wird es in 512 px und 128 px als WebP; EXIF-Daten werden entfernt.
+- AK2: Ohne eigenes Bild werden Initialen auf einer Farbe aus der Vereinspalette angezeigt, abgeleitet aus der Mitglieds-ID.
+
+**F-MEM-05: Daten aus easyVerein**
+- AK1: Vorname, Nachname, Status, Abteilungen und Eintrittsjahr kommen aus easyVerein und sind in der App nicht änderbar. Der Hinweis lautet: „Änderungen bitte an die Mitgliederverwaltung“.
+- AK2: Anzeigename, Bild und die optionalen Felder gehören nur der App und werden nicht nach easyVerein zurückgeschrieben.
+
+### 3.3 Rudel und Abteilungen (`F-RUD`)
+
+**F-RUD-01: Rudel-Übersicht**
+- AK1: Die Übersicht zeigt „Meine Rudel“ und darunter „Entdecken“: alle offenen bzw. „auf Anfrage“-Rudel, in denen ich nicht bin.
+- AK2: Beide Listen sind nach Abteilungen gruppiert (Triathlon, Radsport, Skilanglauf, abteilungsübergreifend). Jedes Rudel zeigt Icon, Farbe, Name, Mitgliederzahl, den nächsten Termin und eine Markierung für Ungelesenes.
+
+**F-RUD-02: Rudel-Seite**
+- AK1: Kopf mit Name, Beschreibung, Abteilung, Sichtbarkeit, Mitgliederzahl und Beitreten- bzw. Verlassen-Knopf.
+- AK2: Tabs: **Kanal** (Standard), **Themen**, **Termine** (kommende, mit Zusage-Status), **Mitglieder**, **Infos** (Beschreibung, Admins, angepinnte Nachrichten).
+- AK3: Neuigkeiten, die an dieses Rudel gerichtet sind, erscheinen oben im Kanal als Karte.
+
+**F-RUD-03: Sichtbarkeit und Beitritt**
+
+| Sichtbarkeit | Gelistet unter „Entdecken“ | Beitritt | Inhalte für Nicht-Mitglieder |
+|---|---|---|---|
+| `offen` (Standard) | ja | sofort | Kanal, Themen und Termine lesbar (Vorschau); schreiben erst nach Beitritt |
+| `auf Anfrage` | ja | Anfrage, ein Rudel-Admin bestätigt | nur Name, Beschreibung, Admins |
+| `privat` | nein | nur durch Einladung eines Rudel-Admins | unsichtbar |
+
+- AK1: Eine Beitrittsanfrage benachrichtigt die Rudel-Admins. Bestätigung oder Ablehnung wird der anfragenden Person mitgeteilt.
+- AK2: Ein Rudel-Admin kann Mitglieder hinzufügen und entfernen und Admins ernennen. Es bleibt immer mindestens ein Admin, solange es keinen Vereins-Admin-Fallback gibt.
+- AK3: Wird die Sichtbarkeit geändert, wirkt das sofort, auch auf den Suchindex (Neuindizierung binnen 60 s).
+
+**F-RUD-04: Automatische Mitgliedschaft**
+- AK1: Jedes Mitglied ist in „Alle Lemminge“. Austreten kann man dort nicht, aber den Kanal stummschalten.
+- AK2: Ein Rudel kann als **Abteilungs-Rudel** markiert sein, z. B. „Triathlon allgemein“. Mitglieder dieser Abteilung in easyVerein werden dann automatisch aufgenommen und bei Abteilungswechsel automatisch entfernt. Austreten kann man nicht, stummschalten schon.
+- AK3: Alle anderen Rudel verwalten ihre Mitglieder selbst (Entscheidung: easyVerein liefert nur Stammdaten und Abteilung).
+
+**F-RUD-05: Rudel anlegen und verwalten**
+- AK1: Vereins-Admins legen Rudel an: Name, Beschreibung (Markdown-light), Abteilung, Icon (aus einem kuratierten Satz: Schwimmen, Rad, Laufen, Langlauf, Kraft, Allgemein, Vorstand …), Farbe (aus der Palette), Sichtbarkeit.
+- AK2: Rudel-Admins dürfen Beschreibung, Icon, Farbe und Capabilities ändern, Vereins-Admins zusätzlich Sichtbarkeit und Abteilung.
+- AK3: Archivierte Rudel bleiben lesbar und durchsuchbar, aber es ist kein Schreiben, keine Termin-Anlage und kein Beitritt mehr möglich.
+- AK4: Bei Anlage entsteht automatisch der Kanal des Rudels.
+
+**F-RUD-06: Capabilities pro Rudel**
+Als Rudel-Admin lege ich fest, wer in meinem Rudel was darf.
+- AK1: Capabilities: `EVENT_CREATE`, `TOPIC_CREATE`, `CHANNEL_POST`, `POLL_CREATE`, `NEWS_POST`, `MENTION_ALL` (@rudel bzw. @alle).
+- AK2: Jede Capability wird an eine oder mehrere Gruppen vergeben: `alle Rudel-Mitglieder`, `Rudel-Admins`, `Vereinsrolle X`, `einzelne Person`.
+- AK3: Standardwerte stehen in § 4.2. Die Oberfläche zeigt sie als verständliche Sätze („Termine anlegen dürfen: Rudel-Admins und Trainer:innen“).
+- AK4: Rudel-Admins und Vereins-Admins haben **implizit** alle Capabilities.
+
+### 3.4 Events und Serien (`F-EVT`)
+
+**F-EVT-01: Kalender ansehen**
+- AK1: **Liste** (Standard am Handy): kommende Termine gruppiert nach Tagen, unbegrenztes Nachladen, „Heute“-Sprungmarke.
+- AK2: **Woche** (Standard am Desktop) und **Monat** als weitere Ansichten.
+- AK3: Filter: meine Rudel (Standard), einzelne Rudel, „nur Zusagen“, Abteilung. Die Filterwahl bleibt pro Gerät gespeichert.
+- AK4: Jeder Termin zeigt Uhrzeit, Titel, Rudel-Farbe, Ort (kurz) und meinen Zusage-Status (Symbol und Farbe, nicht nur Farbe), bei Limit zusätzlich die Belegung („14/16“).
+- AK5: Abgesagte Termine bleiben sichtbar: durchgestrichen, mit Grund und Markierung „abgesagt“.
+
+**F-EVT-02: Termin-Detail**
+- AK1: Titel, Datum und Zeit (mit Hinweis „Serie: jeden Mi“), Ort mit Karten-Link (Apple bzw. Google Maps je nach Gerät), Beschreibung (Markdown-light), Rudel, Verantwortliche für **diesen** Termin, Anhänge.
+- AK2: Ein Zusage-Block (F-RSVP-01) und Zählungen (dabei, vielleicht, Warteliste, abgesagt). Die Teilnehmerliste ist aufklappbar.
+- AK3: Abschnitt Mitfahrten (F-RIDE-02).
+- AK4: Event-Chat (F-CHAT-05) als Vorschau mit den letzten drei Nachrichten, Tipp öffnet den Chat.
+- AK5: Aktionen je nach Recht: bearbeiten, absagen, löschen, duplizieren, in den Kalender exportieren (einzelne `.ics`), Link teilen (der Deep-Link funktioniert nur für Berechtigte).
+- AK6: Ein Änderungsverlauf ist für Verantwortliche und Admins einsehbar (wer hat wann was geändert).
+
+**F-EVT-03: Termin anlegen**
+Als Person mit `EVENT_CREATE` lege ich einen Termin oder eine Serie an.
+- AK1: Pflichtfelder: Titel (≤ 120 Zeichen), Beginn, Ende oder Dauer, mindestens ein Rudel bzw. die Sichtbarkeit (F-EVT-07).
+- AK2: Optional: ganztägig, Ort (Freitext mit Adresse und Koordinaten über Ortssuche, F-EVT-09), Beschreibung, Farbe (Standard = Rudel-Farbe), Verantwortliche, Anhänge, Zusage-Einstellungen (F-RSVP-02).
+- AK3: Wiederholung im Formular (Teilmenge von RFC 5545):
+  - **täglich**, alle *n* Tage;
+  - **wöchentlich** an ausgewählten Wochentagen, alle *n* Wochen;
+  - **monatlich** am *n*-ten (1.–4. bzw. letzten) Wochentag oder am *n*-ten Tag des Monats;
+  - **jährlich** am selben Datum.
+  - Ende: nie, an einem Datum oder nach *n* Terminen.
+- AK4: Eine Vorschau zeigt die nächsten fünf Termine mit Wochentag und Datum.
+- AK5: Optional: „Bei Anlage benachrichtigen“ (Standard: an).
+- AK6: Validierung: Ende liegt nach Beginn, die Dauer beträgt höchstens 14 Tage, und eine Serie erzeugt höchstens einen Termin pro Kalendertag (das ist die Grundlage der Zuordnungsregel in F-EVT-05).
+
+**F-EVT-04: Serie: einzelnen Termin ändern oder absagen**
+Als Verantwortliche:r ändere ich nur diesen einen Termin.
+- AK1: „Nur diesen Termin“: Beginn und Ende, Titel, Ort, Beschreibung, Verantwortliche und Teilnehmerlimit lassen sich für einen Termin überschreiben. Der Termin wird als „geändert“ gekennzeichnet.
+- AK2: Ein **verschobener** Termin behält seine Identität: Zusagen, Chat und Mitfahrten bleiben erhalten. Alle mit Zusage oder Mitfahrt werden benachrichtigt.
+- AK3: **Absagen** mit Pflicht-Grund (≤ 200 Zeichen, Vorschläge: „Feiertag“, „Halle belegt“, „Wetter“, „Trainer:in krank“). Alle mit Zusage, Wartelistenplatz oder Mitfahrt werden benachrichtigt (§ 5). Mitfahrten werden automatisch als „Termin abgesagt“ markiert.
+- AK4: Eine Absage lässt sich rückgängig machen. Die Zusagen leben dann wieder auf, und die Betroffenen werden erneut benachrichtigt.
+- AK5: **Löschen** eines einzelnen Termins ist nur möglich, solange es keine Zusagen, Nachrichten und Mitfahrten gibt; sonst wird nur „Absagen“ angeboten.
+
+**F-EVT-05: Serie ändern, also „alle“ oder „dieser und alle folgenden“**
+- AK1: Beim Bearbeiten eines Serientermins fragt die App: „Nur dieser Termin“ / „Dieser und alle folgenden“ / „Alle Termine“.
+- AK2: **„Alle Termine“** ändert die Stammdaten und die Regel für alle **zukünftigen** Termine. Vergangene Termine bleiben unverändert.
+- AK3: **„Dieser und alle folgenden“** teilt die Serie (Split): Die alte Serie endet mit dem Termin davor, und ab diesem Termin entsteht ein neues Event mit der geänderten Regel. Beide Events sind über `series_parent_id` verknüpft (für die Anzeige „Teil der Serie …“).
+- AK4: **Zuordnung nach einer Regeländerung:** Nach einer Änderung von Regel oder Uhrzeit werden die künftigen Termine neu erzeugt und den bestehenden über das **lokale Kalenderdatum** zugeordnet (Schlüssel `event_id + original_local_date`, möglich wegen F-EVT-03 AK6).
+  - Ein Termin, dessen Datum weiterhin erzeugt wird, behält ID, Zusagen, Chat, Mitfahrten und Einzeländerungen. Felder ohne Einzeländerung übernehmen die neuen Werte, z. B. die neue Uhrzeit.
+  - Ein Termin, dessen Datum nicht mehr erzeugt wird, wird **ohne Abhängigkeiten gelöscht**. **Mit Abhängigkeiten** (Zusagen, Nachrichten, Mitfahrten) wird er stattdessen abgesagt, mit dem Grund „Serie geändert“, und alle Betroffenen werden benachrichtigt.
+  - Vor dem Speichern zeigt ein Dialog die Folgen: „3 Termine entfallen, 2 davon haben Zusagen und werden abgesagt.“
+- AK6: **Ganze Serie löschen** geht nur, wenn keine künftigen Termine Abhängigkeiten haben; sonst gibt es „Serie beenden“ (Ende = heute) und die künftigen Termine werden abgesagt.
+
+**F-EVT-06: Zeitzonen und Sommerzeit**
+- AK1: Alle Termine werden in **Europe/Berlin** nach Wandzeit berechnet. Ein wöchentliches Training um 19:30 bleibt über die Zeitumstellung hinweg um 19:30.
+- AK2: In der Datenbank werden Zeitpunkte als `timestamptz` (UTC) gespeichert, Regeln mit lokaler Startzeit plus `tzid`.
+- AK3: Existiert eine lokale Zeit wegen der Zeitumstellung nicht (02:30 im März), wird sie auf 03:30 verschoben. Kommt sie doppelt vor (02:30 im Oktober), gilt das erste Vorkommen.
+
+**F-EVT-07: Sichtbarkeit eines Events**
+- AK1: Drei Modi: **Verein** (alle Mitglieder), **Rudel** (Mitglieder eines oder mehrerer Rudel), **privat** (nur eingeladene Personen plus Verantwortliche).
+- AK2: Ein Event kann **mehreren Rudeln** zugeordnet sein (z. B. „Koppeltraining“ in Rad und Lauf). Es erscheint dann in allen diesen Rudeln.
+- AK4: Für `EVENT_CREATE` genügt die Capability in **einem** der Ziel-Rudel; für „Verein“ ist `EVENT_CREATE` in „Alle Lemminge“ nötig.
+
+**F-EVT-08: Verantwortliche**
+- AK1: Ein Event hat Standard-Verantwortliche. Jeder einzelne Termin kann davon abweichen („am 12.05. vertritt Anna“).
+- AK2: Verantwortliche dürfen ihre Termine bearbeiten und absagen, die Teilnehmerliste mit Kontaktmöglichkeit sehen und Zusagen für andere setzen bzw. verwalten (F-RSVP-05).
+- AK3: Ein Termin ohne Verantwortliche zeigt dort die Person, die ihn angelegt hat.
+
+**F-EVT-09: Orte**
+- AK1: Ein Ort hat einen Namen, eine Adresse (Straße, PLZ, Ort) und optional Koordinaten.
+- AK2: Eine Ortssuche schlägt vor:
+  - zuerst **vereinseigene Orte**, z. B. Fächerbad, Sonnenbad, Turmberg-Parkplatz, Kaltenbronn Loipenhaus, gepflegt von Vereins-Admins und bei Gelegenheit aus genutzten Orten übernommen;
+  - danach Adressen über einen Geocoder ohne Google-Pflicht (Photon/Nominatim, § 8.6).
+- AK3: Freitext ohne Adresse ist erlaubt („Treffpunkt wie immer“).
+
+**F-EVT-10: Anhänge an Events**
+- AK1: Dateien wie Ausschreibungen, Startlisten oder GPX-Tracks können am Event (für alle Termine) oder an einem einzelnen Termin hängen. Erlaubt sind bis zu 10 Dateien mit je ≤ 20 MB.
+
+### 3.5 Teilnahme, Warteliste, Gäste (`F-RSVP`)
+
+**F-RSVP-01: Zusagen**
+- AK1: Ein Segment-Schalter **Dabei / Vielleicht / Nicht dabei**, gesetzt mit einem Tipp. „Vielleicht“ lässt sich pro Event abschalten.
+- AK2: Optional ein Kommentar zur Zusage (≤ 140 Zeichen, z. B. „komme 15 min später“), sichtbar in der Teilnehmerliste.
+- AK3: In der Kalenderliste lässt sich per Wisch- oder Tipp-Aktion direkt zusagen, ohne das Detail zu öffnen.
+- AK4: Bei Serien gibt es „Für mehrere Termine zusagen“: Termine im Zeitraum auswählen und für alle gleichzeitig zusagen.
+- AK5: Zusagen lassen sich bis zum Ende der Frist ändern. Danach geht das nur noch durch Verantwortliche oder Admins, wenn „Rücknahme nach Frist“ abgeschaltet ist; sonst bleibt Absagen möglich.
+
+**F-RSVP-02: Einstellungen pro Event, für einzelne Termine überschreibbar**
+
+| Einstellung | Standard |
+|---|---|
+| Zusagen aktiviert | an |
+| „Vielleicht“ erlaubt | an |
+| Mindestteilnehmer (nur Anzeige: „noch 2 bis zur Mindestzahl“) | – |
+| Teilnehmerlimit | – (unbegrenzt) |
+| Warteliste bei Limit | an |
+| Anmeldung öffnet (relativ zum Beginn, z. B. 7 Tage vorher) | sofort |
+| Anmeldeschluss (relativ zum Beginn, z. B. 2 h vorher) | Beginn |
+| Absage nach Schluss erlaubt | an |
+| Gäste erlaubt; max. Gäste pro Zusage | aus; 1 |
+| Teilnehmerliste sichtbar für | alle, die den Termin sehen (alternativ: nur Verantwortliche) |
+
+**F-RSVP-03: Teilnehmerlimit und Warteliste**
+- AK1: Belegte Plätze = Anzahl „Dabei“ + deren Gäste. „Vielleicht“ belegt keinen Platz.
+- AK2: Ist der Termin voll, wird „Dabei“ zu **Warteliste Platz n**. Die App sagt das deutlich, bevor ich bestätige.
+- AK3: Wird ein Platz frei, rückt automatisch die erste Person der Warteliste nach, solange Gäste und Plätze passen; sonst die nächste Person, die passt. Sie bekommt eine Benachrichtigung mit hoher Priorität (§ 5).
+- AK4: Automatisch nachgerückt wird bis zum Anmeldeschluss. Danach rücken nur Verantwortliche manuell nach.
+- AK5: Erhöhen Verantwortliche das Limit, rücken entsprechend viele Personen nach. Senken sie es, verliert niemand einen bestätigten Platz; die Zahl wird nur als „überbucht“ angezeigt.
+- AK6: Mehrere gleichzeitige Zusagen dürfen das Limit nicht überschreiten: Platz- und Wartelistenvergabe laufen transaktional, mit Zeilensperre auf dem Termin.
+
+**F-RSVP-04: Gäste**
+- AK1: Ist es erlaubt, kann ich zur Zusage „+ Gast“ wählen, mit Namen (Pflicht) und optionaler Notiz („Probetraining“).
+- AK2: Gäste zählen zum Limit und erscheinen in der Teilnehmerliste als „Gast von Jana“.
+- AK3: Nehme ich meine Zusage zurück, entfallen auch meine Gäste.
+
+**F-RSVP-05: Zusagen verwalten (Verantwortliche)**
+- AK1: Verantwortliche können für Mitglieder zusagen und absagen (z. B. bei telefonischer Absage). Die Teilnehmerliste zeigt: „gesetzt von Tobi“.
+- AK2: Sie können die Teilnehmerliste exportieren (CSV, Name und Zusage-Status) und eine Nachricht an alle mit Zusage senden (sie geht in den Event-Chat und markiert dabei alle Zugesagten).
+
+**F-RSVP-06: Anwesenheit (später, Phase 5)**
+- Verantwortliche haken nach dem Termin ab, wer wirklich da war; daraus entsteht eine Statistik pro Person bzw. Rudel. Das Datenmodell sieht dafür das Feld `attended` an der Zusage schon vor.
+
+### 3.6 Mitfahrten (`F-RIDE`)
+
+**F-RIDE-01: Mitfahrt anbieten**
+Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
+- AK1: Formular als Bottom Sheet:
+  - Abfahrtszeit (Standard: Beginn minus 1 h, anpassbar)
+  - Treffpunkt (Freitext und optional ein Ort aus der Ortssuche)
+  - freie Plätze (1–8, Stepper)
+  - Notiz (≤ 300 Zeichen, z. B. „Platz für 2 Paar Ski“, „Fahrrad auf Dachträger möglich“)
+  - Rückfahrt: ja/nein mit Uhrzeit, rein informativ
+- AK2: Pro Person und Termin gibt es höchstens eine aktive Mitfahrt als Fahrer.
+- AK3: Zusätzlich wird eine Zusage mit „Dabei“ angeboten, falls ich noch nicht zugesagt habe.
+
+**F-RIDE-02: Mitfahrten zu einem Termin sehen und mitfahren**
+- AK1: Im Termin-Detail erscheinen alle Fahrten mit Fahrer, Abfahrt, Treffpunkt, Belegung („2 von 3 frei“), Notiz und Mitfahrenden.
+- AK2: „Mitfahren“ bucht einen Platz sofort, solange einer frei ist. Der Fahrer wird benachrichtigt.
+- AK3: Ich kann aussteigen; der Fahrer wird benachrichtigt.
+- AK4: Der Fahrer kann Mitfahrende entfernen; diese werden benachrichtigt.
+- AK5: Die Startseite zeigt unter „Meine nächsten Termine“ bei passenden Terminen „Du fährst bei Jana mit, 7:00 ab Durlach Bf“.
+- AK6: Ein Hinweis-Badge „Mitfahrt gesucht?“ bzw. „3 Plätze frei“ steht auch in der Kalenderliste bei Terminen mit Fahrten.
+
+**F-RIDE-03: Fahrt ändern oder absagen**
+- AK1: Der Fahrer kann Abfahrt, Treffpunkt, Plätze und Notiz ändern. Plätze lassen sich nicht unter die aktuelle Zahl der Mitfahrenden senken. Alle Mitfahrenden werden benachrichtigt.
+- AK2: Sagt der Fahrer ab (mit optionalem Grund), werden alle Mitfahrenden benachrichtigt (hohe Priorität). Die Fahrt bleibt mit der Kennzeichnung „abgesagt“ sichtbar.
+- AK3: Wird der Termin abgesagt, werden alle Fahrten automatisch als „Termin abgesagt“ gekennzeichnet. Die Fahrer werden informiert, die Mitfahrenden über die Termin-Absage ohnehin.
+
+**F-RIDE-04: Fahrt-Chat**
+- AK1: Jede Fahrt hat einen eigenen Chat für Fahrer und Mitfahrende. Er entsteht mit der ersten Nachricht und wird für Lesende sichtbar, sobald er existiert.
+- AK2: Wer aussteigt, verliert den Zugriff auf künftige Nachrichten (bisherige bleiben lesbar).
+
+### 3.7 Unterhaltungen (`F-CHAT`)
+
+**F-CHAT-01: Arten von Unterhaltungen**
+
+| Art | Entsteht | Wer liest/schreibt | Benachrichtigung (Standard) |
+|---|---|---|---|
+| **Kanal** | automatisch, 1 pro Rudel | Rudel-Mitglieder, bei offenen Rudeln lesend auch Nicht-Mitglieder; schreiben laut `CHANNEL_POST` | nur bei @Erwähnung |
+| **Thema** | durch Mitglieder mit `TOPIC_CREATE` | Rudel-Mitglieder; einzelne Themen können auf „nur Admins schreiben“ gestellt werden | abonniert, wenn angelegt, geschrieben oder erwähnt; sonst nur Badge |
+| **Event-Chat** | mit der ersten Nachricht zu einem **Termin** | alle, die den Termin sehen | abonniert bei Zusage „Dabei“, „Vielleicht“ oder Warteliste und als Verantwortliche:r |
+| **Fahrt-Chat** | mit der ersten Nachricht zu einer Fahrt | Fahrer und Mitfahrende | immer |
+| **Direktnachricht** | durch ein Mitglied, 2–10 Personen | Beteiligte | immer |
+| **Kommentare zu Neuigkeiten** | automatisch zur Neuigkeit | Zielgruppe der Neuigkeit | abonniert, wenn man kommentiert; Autor:in immer |
+
+**F-CHAT-02: Chat-Liste („Chats“-Tab)**
+- AK1: Alle Unterhaltungen mit Ungelesenem stehen oben, danach alle anderen nach letzter Aktivität. Filter-Chips: Alle, Ungelesen, Direkt, Rudel, Termine, Fahrten.
+- AK2: Jede Zeile zeigt Icon bzw. Avatar, Titel (Rudel-Name bei Kanälen, Betreff bei Themen, „Termin · Datum“ bei Event-Chats), die letzte Nachricht gekürzt mit Autor, Zeit, Ungelesen-Zähler und eine @-Markierung, wenn ich erwähnt wurde.
+- AK3: Wisch-Aktionen: als gelesen markieren, stummschalten, archivieren (nur für mich).
+
+**F-CHAT-03: Nachrichten**
+- AK1: Text bis 4000 Zeichen mit **Markdown-light**: fett, kursiv, durchgestrichen, Links (automatisch erkannt), Listen, Zitat, Inline-Code. Kein HTML. Links bekommen eine Vorschau (Titel und Bild, serverseitig abgerufen, abschaltbar).
+- AK2: **Antworten**: Eine Nachricht kann sich auf eine frühere beziehen. Das Zitat wird angezeigt, und ein Tipp springt zur Originalnachricht.
+- AK3: **Reaktionen**: beliebige Emojis; Schnellauswahl der sechs meistgenutzten. Ein Tipp auf eine Reaktion zeigt, wer reagiert hat.
+- AK4: **@Erwähnungen**:
+  - Die Autovervollständigung schlägt Personen vor, die die Unterhaltung lesen können.
+  - `@rudel` bzw. `@alle` gibt es nur mit `MENTION_ALL`.
+  - Erwähnte Personen werden benachrichtigt, auch wenn sie stummgeschaltet haben; Ausnahme ist die globale Ruhezeit (F-NOT-04).
+- AK5: **Bearbeiten**: Eigene Nachrichten lassen sich jederzeit bearbeiten und erscheinen dann als „bearbeitet“. Den Verlauf sehen Moderierende.
+- AK6: **Löschen**:
+  - Eigene Nachrichten kann man löschen; Rudel-Admins können Nachrichten in ihrem Rudel löschen. Gelöscht wird nur weich: Es bleibt „Nachricht gelöscht“ stehen, Inhalt und Anhänge werden nach 30 Tagen endgültig entfernt.
+  - Löschen moderierende Personen, sehen das die Autor:innen.
+- AK7: **Anhänge**: bis 10 pro Nachricht, je ≤ 20 MB.
+  - Bilder werden serverseitig auf ≤ 2048 px verkleinert, als WebP gespeichert und von EXIF befreit (der Originalbild-Download bleibt optional). Mehrere Bilder erscheinen als Galerie.
+  - Dateien (PDF, Office, GPX, ZIP) bekommen ein Symbol mit Name und Größe. PDFs haben eine Vorschau der ersten Seite.
+- AK8: **Anpinnen**: Rudel-Admins können bis zu 5 Nachrichten pro Unterhaltung anpinnen; sie stehen unter „Infos“ und als Leiste oben.
+- AK9: **Umfrage einfügen**: Mit `POLL_CREATE` lässt sich direkt aus dem Eingabefeld eine Umfrage anlegen (F-POLL).
+- AK10: **Echtzeit**: Neue Nachrichten, Bearbeitungen, Löschungen und Reaktionen erscheinen bei allen Lesenden in < 1 s per WebSocket, ohne Neuladen.
+- AK11: **Entwurf**: Eine nicht abgeschickte Eingabe bleibt pro Unterhaltung lokal gespeichert.
+- AK12: **Lange Verläufe**: Ältere Nachrichten werden beim Hochscrollen nachgeladen (Cursor-Paging). Ein Sprung zu „erste ungelesene Nachricht“ und zurück nach unten ist möglich.
+
+**F-CHAT-04: Lesestand**
+- AK1: Pro Person und Unterhaltung wird die zuletzt gelesene Nachricht gespeichert. Daraus ergeben sich Ungelesen-Zähler und die Markierung „Neu“.
+- AK2: Eine Unterhaltung gilt als gelesen, wenn sie geöffnet und bis unten gescrollt wurde.
+- AK3: Es gibt keine Lesebestätigungen pro Person (bewusst nicht, aus Datenschutzgründen und um Druck zu vermeiden).
+
+**F-CHAT-05: Event-Chat**
+- AK1: Gehört zu einem einzelnen **Termin**, nicht zur ganzen Serie: Jedes Mittwochstraining hat seinen eigenen Chat.
+- AK2: Erscheint in der Chat-Liste als „Schwimmtraining · Mi 15.10.“. Nach dem Termin rutscht er nach 7 Tagen ohne Aktivität aus der Standardansicht (bleibt im Archiv und in der Suche).
+
+**F-CHAT-06: Direktnachrichten**
+- AK1: Eine Direktnachricht lässt sich aus einem Profil, aus der Teilnehmerliste oder über „Neue Nachricht“ mit Personenauswahl starten.
+- AK2: Eine 1:1-Unterhaltung zwischen denselben zwei Personen gibt es nur einmal (wird wiederverwendet). Gruppen-Direktnachrichten haben einen optionalen Titel und lassen Personen hinzufügen und verlassen.
+- AK3: Ich kann eine Person blockieren. Sie kann mir dann keine Direktnachrichten mehr schicken, und ihre Nachrichten in gemeinsamen Rudeln werden für mich zugeklappt.
+
+**F-CHAT-07: Moderation**
+- AK1: Jede Nachricht lässt sich melden (Grund auswählen und Freitext). Meldungen gehen an die Rudel-Admins und, bei Direktnachrichten, an die Vereins-Admins. Bei Direktnachrichten wird nur die gemeldete Nachricht für die Prüfenden sichtbar.
+- AK2: Rudel-Admins können Themen sperren (nur Lesen), Themen verschieben (in ein anderes Rudel, in dem sie ebenfalls Admin sind) und Nachrichten löschen.
+
+### 3.8 Umfragen und Terminfindung (`F-POLL`)
+
+**F-POLL-01: Abstimmung**
+- AK1: Frage (≤ 200 Zeichen), 2–20 Optionen, Einfach- oder Mehrfachauswahl, optional „Mitglieder dürfen Optionen ergänzen“.
+- AK2: Optionen: Frist (Datum und Zeit, optional), anonym ja/nein, Ergebnisse sichtbar „sofort“, „nach eigener Stimme“ oder „nach Ende“.
+- AK3: Die Umfrage erscheint als Nachricht in einer Unterhaltung (Kanal, Thema, Event-Chat, Direktnachricht). Die Abstimmung erfolgt direkt in der Nachricht, die Ergebnisse als Balken mit Anzahl und, wenn nicht anonym, mit Avataren.
+- AK4: Die eigene Stimme lässt sich bis zur Frist ändern.
+- AK5: Die Person, die die Umfrage angelegt hat, kann sie vorzeitig beenden und wieder öffnen.
+
+**F-POLL-02: Terminfindung**
+- AK1: Optionen sind Datum bzw. Datum mit Zeit bzw. Zeitspannen, als Tabelle mit Auswahl im Kalender.
+- AK2: Antworten pro Option: **Ja / Wenn nötig / Nein**.
+- AK3: Die Ergebnis-Matrix (Personen × Optionen) markiert die beste Option.
+- AK4: Aus der gewählten Option lässt sich mit einem Klick ein Termin anlegen: Das Formular wird mit Titel und Zeit vorbelegt. Alle, die mit „Ja“ geantwortet haben, können optional direkt als „Dabei“ vorgemerkt werden; sie werden benachrichtigt und müssen nichts bestätigen.
+
+**F-POLL-03: Erinnerung**
+- AK1: Optional erhalten alle, die noch nicht abgestimmt haben, 24 h vor der Frist eine Erinnerung.
+
+### 3.9 Neuigkeiten (`F-NEWS`)
+
+**F-NEWS-01: Neuigkeit schreiben**
+Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Admins im eigenen Rudel) schreibe ich eine Ankündigung.
+- AK1: Titel (≤ 120 Zeichen), Text (Markdown-light, ≤ 10.000 Zeichen), bis zu 10 Bilder, Anhänge, Zielgruppe (Verein oder ein bzw. mehrere Rudel).
+- AK2: Optionen:
+  - „Oben anheften bis Datum“;
+  - „Wichtig“: wird zusätzlich per Mail sofort an die Zielgruppe verschickt, auch an Personen, die Sofort-Mails abgeschaltet haben; nur für Vereinsrollen mit Freigabe und mit eigener Bestätigung „an 380 Personen senden?“;
+  - „Kommentare erlaubt“.
+- AK3: Neuigkeiten lassen sich als Entwurf speichern und zeitgesteuert veröffentlichen.
+
+**F-NEWS-02: Neuigkeiten lesen**
+- AK1: Die Startseite zeigt angeheftete und die neuesten drei Neuigkeiten meiner Zielgruppen. Ein eigener Feed (über Start › „Alle Neuigkeiten“) lässt sich nach Rudeln filtern.
+- AK2: Reaktionen (Emojis) und Kommentare (als Unterhaltung, F-CHAT-01).
+- AK3: Neuigkeiten erscheinen im Mail-Digest (F-NOT-03).
+
+### 3.10 Suche (`F-SRCH`)
+
+**F-SRCH-01: Globale Suche**
+- AK1: Ein Suchfeld steht oben auf der Startseite, im Chats-Tab und als Lupe in jeder Kopfzeile. Am Desktop öffnet `/` die Suche.
+- AK2: Die Suche läuft schon beim Tippen (ab 2 Zeichen, mit 150 ms Verzögerung). Ergebnisse kommen in < 100 ms serverseitig, gruppiert nach **Termine, Nachrichten, Themen, Personen, Rudel, Mitfahrten, Neuigkeiten, Dateien**.
+- AK3: Sie toleriert Tippfehler („schwimen“ findet „Schwimmen“) und deutsche Wortformen und Komposita, soweit Meilisearch das kann. Synonyme werden von Admins gepflegt (z. B. Rad = Radsport = Soffi, Tri = Triathlon, SLL = Skilanglauf, Loppet = Lemming Loppet).
+- AK4: Facetten bzw. Filter: Typ, Rudel, Zeitraum (kommend, letzte 30 Tage, Jahr), von Person.
+- AK5: Treffer zeigen hervorgehobene Ausschnitte. Ein Tipp springt an die Stelle: zur Nachricht im Verlauf (mit Hervorhebung), zum Termin, ins Profil.
+- AK6: **Berechtigungen:** Es werden **nur** Inhalte gefunden, die die suchende Person auch öffnen dürfte. Das wird serverseitig erzwungen (§ 8.5); Grenzfälle wie Rudelaustritt oder Sichtbarkeitsänderung greifen spätestens nach 60 s.
+- AK7: Die letzten Suchen werden pro Gerät lokal gespeichert und lassen sich löschen.
+
+**F-SRCH-02: Semantische Suche (später, optional)**
+- Hybrid-Suche mit Embeddings („Wer fährt zum Langlauf?“ findet „Mitfahrt Kaltenbronn“), abschaltbar per Konfiguration. Das Embedding-Modell bzw. der Anbieter wird erst bei Einführung festgelegt; Datenschutz siehe § 10.
+
+### 3.11 Benachrichtigungen (`F-NOT`)
+
+**F-NOT-01: Kanäle**
+- **Glocke in der App**: Liste aller Benachrichtigungen mit Gelesen-Status und Ungelesen-Badge. „Alle als gelesen markieren“ ist möglich. Einträge verfallen nach 90 Tagen.
+- **Web-Push**: VAPID-basiert; auf iOS ab 16.4 nur bei installierter PWA. Ein Tipp öffnet die Ziel-Seite. Pro Gerät ein Abo, verwaltbar unter Profil › Geräte.
+- **Mail sofort**: für Ereignisse mit hoher Priorität (§ 5).
+- **Mail-Digest**: täglich (07:00) oder wöchentlich (Montag 07:00) oder aus. Enthält:
+  - meine Termine der nächsten 7 Tage mit Zusage-Status und offenen Zusagen;
+  - neue Termine in meinen Rudeln;
+  - Neuigkeiten;
+  - ungelesene Unterhaltungen (Zahl pro Unterhaltung und die erste Zeile);
+  - offene Umfragen.
+- Bündelung: Mehrere Push-Nachrichten derselben Unterhaltung innerhalb von 2 Minuten werden zu einer zusammengefasst („3 neue Nachrichten in Soffi-Kanal“).
+
+**F-NOT-02: Einstellungen**
+- AK1: Global gibt es pro Ereignistyp die Kanäle Push, Mail sofort und Glocke als Matrix mit den Standardwerten aus § 5.
+- AK2: Pro Unterhaltung: „Alles“ / „Nur Erwähnungen“ / „Stumm“.
+- AK3: Pro Rudel: Standard für neue Themen, also abonnieren oder nicht.
+- AK4: Pro Event: „Benachrichtige mich über neue Termine dieser Serie“ (Standard: aus) und „Erinnere mich vor Terminen mit Zusage“ (Standard: 2 h vorher per Push, einstellbar).
+
+**F-NOT-03: Mails**
+- AK1: Mails sind mobil gut lesbar und tragen Vereinsdesign. Jede Mail hat einen Link „Einstellungen ändern“ und einen Ein-Klick-Abmeldelink für den jeweiligen Mailtyp (`List-Unsubscribe` + `List-Unsubscribe-Post`).
+- AK2: Absender ist `Karlsruher Lemminge <noreply@karlsruher-lemminge.de>`, `Reply-To` ist nicht gesetzt. Antworten per Mail sind in v1 nicht möglich.
+- AK3: Unzustellbare Adressen werden nach 3 harten Fehlern pro Adresse pausiert und den Admins gemeldet.
+
+**F-NOT-04: Ruhezeiten**
+- AK1: Pro Person gibt es eine Ruhezeit (Standard 22:00–07:00), in der kein Push kommt. Ausnahmen: „nachgerückt von der Warteliste“ und „Termin heute abgesagt“, wenn der Termin innerhalb der nächsten 12 h liegt.
+
+**F-NOT-05: Erinnerungen**
+- AK1: Vor Terminen mit eigener Zusage „Dabei“ kommt eine Erinnerung (Standard: 2 h vorher), mit Ort und gegebenenfalls Mitfahrt-Info.
+- AK2: Verantwortliche bekommen 24 h vor einem Termin mit Mindestteilnehmerzahl eine Info, wenn die Mindestzahl noch nicht erreicht ist.
+
+### 3.12 Kalender-Anbindung (`F-CAL`)
+
+**F-CAL-01: Persönliches iCal-Abo**
+- AK1: Unter Profil › Kalender gibt es eine persönliche, geheime URL `webcal://app.karlsruher-lemminge.de/ical/<token>.ics`, mit Knöpfen „In Apple Kalender öffnen“, „Zu Google Kalender hinzufügen“ und „Link kopieren“.
+- AK2: Inhalt wählbar:
+  - „nur meine Zusagen“ (Standard);
+  - „alle Termine meiner Rudel“;
+  - optional zusätzlich Termine aus einzelnen gewählten Rudeln.
+- AK3: Zeitraum: 3 Monate zurück bis 12 Monate voraus. Serien werden als **einzelne VEVENTs** ausgegeben (robuster als RRULE in den verschiedenen Kalender-Apps). Abgesagte Termine erscheinen mit `STATUS:CANCELLED` und dem Grund im Titel.
+- AK4: Jedes VEVENT enthält: UID (stabil = Termin-ID), Titel, Ort, Beschreibung (gekürzt und mit Link zum Termin in der App), Zusage-Status im Titel-Präfix (z. B. „✓“ bzw. „?“) bei der Auswahl „alle Termine“.
+- AK5: Den Token kann ich neu erzeugen (der alte wird sofort ungültig). Nach Austritt sind die Tokens ungültig.
+- AK6: Die Antwort wird gecacht (ETag, 5 min); die URL ist rate-limitiert.
+
+**F-CAL-02: Vereinskalender in Google Workspace**
+- AK1: Pro Abteilung gibt es einen Google-Kalender im Vereins-Workspace (konfigurierbar, alternativ ein gemeinsamer). Termine mit Sichtbarkeit „Verein“ oder in **offenen** Rudeln werden dorthin übertragen. Private Rudel und private Termine werden **nie** übertragen.
+- AK2: Die Übertragung geht in eine Richtung (App → Google), läuft binnen 5 min nach einer Änderung und umfasst Anlegen, Ändern, Absagen (als abgesagtes Ereignis bzw. Titel-Präfix „ABGESAGT“) und Löschen.
+- AK3: Die Beschreibung enthält einen Link zur App. Teilnehmernamen werden nicht übertragen.
+- AK4: Manuelle Änderungen im Google-Kalender werden beim nächsten Abgleich überschrieben (Hinweis in der Kalenderbeschreibung).
+
+### 3.13 Startseite (`F-HOME`)
+
+- AK1: Begrüßung mit Anzeigenamen; am Desktop daneben ein Suchfeld.
+- AK2: **Meine nächsten Termine** (max. 5): Termine mit meiner Zusage und Termine meiner Rudel in den nächsten 7 Tagen ohne Antwort („Noch keine Antwort“ mit direkten Zusage-Knöpfen). Mitfahrt-Hinweis, falls vorhanden.
+- AK3: **Ungelesen**: die 5 Unterhaltungen mit den meisten bzw. jüngsten Ungelesenen und Erwähnungen zuerst.
+- AK4: **Neuigkeiten**: angeheftete und die neuesten drei.
+- AK5: **Offene Umfragen**, bei denen ich noch nicht abgestimmt habe.
+- AK6: Leere Zustände sind freundlich formuliert, mit Handlungsvorschlag („Noch in keinem Rudel? Entdecke Rudel“).
+
+### 3.14 Administration (`F-ADM`)
+
+Der Admin-Bereich ist in der App (Route `/admin`) für Vereins-Admins erreichbar. Einzelne Rudel-Admin-Funktionen liegen in der jeweiligen Rudel-Seite.
+
+- **F-ADM-01 Rudel und Abteilungen**: Rudel anlegen, bearbeiten, archivieren; Abteilungen benennen und sortieren; Abteilungs-Rudel festlegen (F-RUD-04).
+- **F-ADM-02 Vereinsrollen**: Rollen anlegen, umbenennen und löschen und Mitgliedern zuweisen; Rolle als „im Profil sichtbar“ markieren.
+- **F-ADM-03 easyVerein-Abgleich**: Status und Zeitpunkt des letzten Laufs, Bericht (neu, geändert, deaktiviert, Konflikte), „Jetzt abgleichen“, Probelauf mit Vorschau. Intervall: stündlich.
+- **F-ADM-04 Konflikte**:
+  - Liste der E-Mail-Konflikte (mehrere Treffer, keine E-Mail, abgelehnte Anmeldungen der letzten 30 Tage).
+  - Ein Konflikt wird manuell aufgelöst, indem eine Zitadel-Identität einem Mitglied zugeordnet wird; diese Zuordnung ist ein protokolliertes Override.
+- **F-ADM-05 Mitglieder**: Suche, Status (aus easyVerein, nur lesbar), Rollen, Rudel, letzte Anmeldung, Sitzungen beenden, App-Zugang sperren (zusätzlich zu easyVerein, z. B. bei Missbrauch).
+- **F-ADM-06 Meldungen**: Warteschlange gemeldeter Inhalte mit Aktionen (verwerfen, Nachricht löschen, Person verwarnen bzw. sperren).
+- **F-ADM-07 Orte**: Vereinsorte pflegen (F-EVT-09).
+- **F-ADM-08 Suche**: Synonyme pflegen; Neuindizierung anstoßen.
+- **F-ADM-09 Audit-Log**:
+  - Protokolliert werden alle Admin-Aktionen, Rechte-Änderungen, Sichtbarkeitsänderungen, Moderationslöschungen und Konflikt-Overrides, jeweils mit Wer, Was, Wann und Vorher/Nachher.
+  - Nur Vereins-Admins können es lesen. Aufbewahrung 2 Jahre.
+- **F-ADM-10 Systemhinweise**: Hinweisbanner für alle setzen, z. B. „Wartung heute 22 Uhr“.
+
+---
+
+## 4. Rechte-Matrix
+
+### 4.1 Grundregeln
+
+1. **Sehen** setzt Zugriff auf den Kontext voraus:
+   - Rudel-Inhalte sieht, wer Rudel-Mitglied ist (bei offenen Rudeln auch Nicht-Mitglieder lesend, F-RUD-03).
+   - Termine gemäß Sichtbarkeit (F-EVT-07).
+   - Direktnachrichten nur die Beteiligten.
+2. **Vereins-Admins** haben alle Verwaltungsrechte, aber **keinen** Lesezugriff auf private Rudel, Direktnachrichten und private Termine, an denen sie nicht beteiligt sind.
+3. **Rudel-Admins** haben in ihrem Rudel implizit alle Capabilities und Moderationsrechte.
+4. Alle Prüfungen laufen zentral in `backend/app/authz.py` (Policy-Funktionen wie `can(member, action, resource)`), und es gibt Tests für jede Zeile der Matrix.
+
+### 4.2 Capabilities pro Rudel (Standardwerte)
+
+| Capability | „Alle Lemminge“ | Abteilungs-Rudel | normale offene Rudel | private Rudel |
+|---|---|---|---|---|
+| `EVENT_CREATE` | Vorstand | Rudel-Admins + Trainer:innen | alle Mitglieder | alle Mitglieder |
+| `TOPIC_CREATE` | Vorstand | alle Mitglieder | alle Mitglieder | alle Mitglieder |
+| `CHANNEL_POST` | Vorstand | alle Mitglieder | alle Mitglieder | alle Mitglieder |
+| `POLL_CREATE` | Vorstand | alle Mitglieder | alle Mitglieder | alle Mitglieder |
+| `NEWS_POST` | Vorstand | Rudel-Admins | Rudel-Admins | Rudel-Admins |
+| `MENTION_ALL` | Vorstand | Rudel-Admins | Rudel-Admins | Rudel-Admins |
+
+### 4.3 Aktionen
+
+Legende: ✓ = erlaubt, (C) = laut Capability, (eig.) = nur eigene, – = nicht erlaubt.
+
+| Aktion | Mitglied | Verantwortliche:r (Termin) | Rudel-Admin | Vereins-Admin |
+|---|---|---|---|---|
+| Offenem Rudel beitreten / austreten | ✓ | | ✓ | ✓ |
+| Rudel anlegen | – | | – | ✓ |
+| Rudel-Einstellungen, Capabilities | – | | ✓ | ✓ |
+| Rudel-Sichtbarkeit / Abteilung ändern | – | | – | ✓ |
+| Mitglieder ins Rudel holen / entfernen | – | | ✓ | ✓ |
+| Termin anlegen | (C) | | ✓ | ✓ |
+| Termin bearbeiten / absagen | (eig.) | ✓ | ✓ | ✓ |
+| Sichtbarkeit eines Termins ändern | (eig.) | – | ✓ | ✓ |
+| Zusage für sich | ✓ | ✓ | ✓ | ✓ |
+| Zusage für andere setzen | – | ✓ | ✓ | – |
+| Teilnehmerliste exportieren | – | ✓ | ✓ | – |
+| Mitfahrt anbieten / mitfahren | ✓ | ✓ | ✓ | ✓ |
+| Mitfahrende entfernen | (eig. Fahrt) | – | – | – |
+| Thema anlegen | (C) | | ✓ | (C)¹ |
+| Im Kanal schreiben | (C) | | ✓ | (C)¹ |
+| Nachricht bearbeiten | (eig.) | | (eig.) | (eig.) |
+| Nachricht löschen | (eig.) | | ✓ im Rudel | ✓ nach Meldung |
+| Thema sperren / verschieben / anpinnen | – | | ✓ | ✓¹ |
+| Umfrage anlegen | (C) | | ✓ | (C)¹ |
+| Neuigkeit schreiben | (C) | | (C) | (C)¹ |
+| „Wichtig“-Mail an alle | – | | – | nur mit Rolle „Vorstand“ |
+| Rollen vergeben | – | | – | ✓ |
+| easyVerein-Abgleich, Konflikte | – | | – | ✓ |
+| Audit-Log lesen | – | | – | ✓ |
+
+¹ Gilt nur in Rudeln, deren Mitglied die Person ist; Vereins-Admin-Rechte geben keinen Lesezugriff auf fremde private Rudel.
+
+---
+
+## 5. Benachrichtigungs-Matrix
+
+Legende: **P** = Push, **M** = Mail sofort, **D** = im Digest, **G** = Glocke. Die Werte sind Standardwerte; jede Person kann sie ändern (F-NOT-02). Priorität **hoch** bedeutet, dass die Benachrichtigung die Ruhezeit nach F-NOT-04 durchbricht, wenn sie zeitkritisch ist.
+
+| Ereignis | Empfänger | P | M | D | G | Prio |
+|---|---|---|---|---|---|---|
+| Neuer Termin im Rudel (Einzeltermin oder neue Serie) | Rudel-Mitglieder | – | – | ✓ | ✓ | normal |
+| Termin geändert (Zeit oder Ort) | Zusage dabei / vielleicht / Warteliste, Mitfahrende | ✓ | ✓ wenn < 48 h | – | ✓ | normal |
+| Termin abgesagt | Zusage dabei / vielleicht / Warteliste, Mitfahrende | ✓ | ✓ | – | ✓ | hoch wenn < 12 h |
+| Absage zurückgenommen | wie oben | ✓ | – | – | ✓ | normal |
+| Nachgerückt von der Warteliste | Betroffene:r | ✓ | ✓ | – | ✓ | hoch |
+| Erinnerung vor Termin | Zusage dabei | ✓ | – | – | – | normal |
+| Mindestteilnehmer nicht erreicht (24 h vorher) | Verantwortliche | ✓ | – | – | ✓ | normal |
+| Zusage für mich gesetzt (durch andere) | Betroffene:r | ✓ | – | – | ✓ | normal |
+| Als Verantwortliche:r eingetragen | Betroffene:r | ✓ | ✓ | – | ✓ | normal |
+| Neue Mitfahrt zu meinem Termin | Zusage dabei ohne eigene Fahrt | – | – | ✓ | ✓ | normal |
+| Jemand fährt bei mir mit / steigt aus | Fahrer | ✓ | – | – | ✓ | normal |
+| Fahrt geändert | Mitfahrende | ✓ | – | – | ✓ | normal |
+| Fahrt abgesagt / ich wurde entfernt | Mitfahrende | ✓ | ✓ | – | ✓ | hoch wenn < 12 h |
+| Neue Nachricht in abonnierter Unterhaltung | Abonnent:innen | ✓ (gebündelt) | – | ✓ | – | normal |
+| Neue Direktnachricht | Beteiligte | ✓ | – | ✓ | – | normal |
+| @Erwähnung / Antwort auf meine Nachricht | Betroffene:r | ✓ | ✓ wenn 24 h ungelesen | ✓ | ✓ | normal |
+| Reaktion auf meine Nachricht | Autor:in | – | – | – | ✓ (gebündelt) | niedrig |
+| Neue Umfrage in abonnierter Unterhaltung | Abonnent:innen | ✓ | – | ✓ | ✓ | normal |
+| Umfrage-Erinnerung (24 h vor Frist) | wer nicht abgestimmt hat | ✓ | – | – | ✓ | normal |
+| Neue Neuigkeit | Zielgruppe | ✓ | – | ✓ | ✓ | normal |
+| Neuigkeit „Wichtig“ | Zielgruppe | ✓ | ✓ (immer) | – | ✓ | normal |
+| Beitrittsanfrage | Rudel-Admins | ✓ | – | – | ✓ | normal |
+| Beitritt bestätigt / abgelehnt, ins Rudel geholt | Betroffene:r | ✓ | – | – | ✓ | normal |
+| Neue Meldung | Rudel-Admins / Vereins-Admins | ✓ | ✓ | – | ✓ | normal |
+| Abgleich-Konflikt / Abgleich fehlgeschlagen | Vereins-Admins | – | ✓ | – | ✓ | normal |
+
+---
+
+## 6. Datenmodell
+
+PostgreSQL 17. Alle IDs sind UUIDv7 (zeitlich sortierbar), Zeitpunkte `timestamptz`, und jede Tabelle hat `created_at` und `updated_at`. Gelöscht wird nur weich mit `deleted_at`, wo angegeben. Die Namen sind englisch (Code-Konvention), die Oberfläche deutsch.
+
+### 6.1 Übersicht (ER)
+
+```
+department 1─n rudel n─m member (rudel_membership: role member|admin)
+member n─m club_role (member_role)
+rudel 1─n rudel_capability_grant (capability, subject_type, subject_id)
+
+event n─m rudel (event_rudel)            event 1─n occurrence
+event n─m member (event_responsible)     occurrence n─m member (occurrence_responsible, override)
+occurrence 1─n commitment ─┐ guest (commitment_guest)
+occurrence 1─n ride 1─n ride_passenger
+occurrence 1─0..1 conversation(kind=EVENT)   ride 1─0..1 conversation(kind=RIDE)
+
+conversation 1─n message 1─n attachment / reaction / mention
+conversation n─m member (conversation_participant: read state, notify level)
+poll 1─n poll_option 1─n poll_vote ; message 0..1─1 poll
+news_post 1─1 conversation(kind=NEWS)
+notification, push_subscription, notification_pref, ical_token
+easyverein_member (Spiegel) 1─1 member ; member_email n─1 member ; identity_link
+audit_log, report, place, search_synonym, sync_run, sync_conflict
+```
+
+### 6.2 Tabellen
+
+**Mitglieder und Identität**
+
+| Tabelle | Wichtige Spalten | Hinweise |
+|---|---|---|
+| `member` | `id`, `easyverein_id` (unique), `first_name`, `last_name`, `display_name`, `status` (`active`/`inactive`/`blocked`), `joined_year`, `avatar_file_id`, `zitadel_sub` (unique, nullable), `last_seen_at`, `anonymized_at` | `status` kommt aus easyVerein; `blocked` ist eine Sperre in der App |
+| `member_email` | `member_id`, `email_normalized`, `source` (`primary`/`company`/`company_invoice`/`private`/`workspace`), `priority` | Grundlage der Login-Zuordnung (§ 8.2); Index auf `email_normalized` |
+| `member_department` | `member_id`, `department_id` | aus easyVerein |
+| `member_profile_field` | `member_id`, `field` (enum), `value` (jsonb), `visibility` (`nobody`/`members`/`my_rudel`) | optionale Felder mit Freigabe |
+| `consent_log` | `member_id`, `field`, `old_visibility`, `new_visibility`, `at` | Nachweis der Einwilligung |
+| `club_role`, `member_role` | `name`, `description`, `show_in_profile` | Vorstand, Trainer:in … |
+| `session` | `id`, `member_id`, `user_agent`, `ip_prefix`, `created_at`, `last_used_at`, `expires_at`, `revoked_at` | BFF-Sitzungen (§ 8.1) |
+| `identity_override` | `zitadel_sub`, `member_id`, `by_admin`, `reason` | manuelle Konfliktauflösung |
+
+**Rudel**
+
+| Tabelle | Wichtige Spalten | Hinweise |
+|---|---|---|
+| `department` | `id`, `name`, `easyverein_key`, `sort` | |
+| `rudel` | `id`, `department_id` (nullable = abteilungsübergreifend), `name`, `slug`, `description`, `icon`, `color`, `visibility` (`open`/`request`/`private`), `kind` (`normal`/`department_auto`/`all_members`), `archived_at` | |
+| `rudel_membership` | `rudel_id`, `member_id`, `role` (`member`/`admin`), `source` (`manual`/`auto`), `hidden`, `joined_at` | PK (`rudel_id`, `member_id`) |
+| `rudel_join_request` | `rudel_id`, `member_id`, `status`, `decided_by`, `decided_at` | |
+| `rudel_capability_grant` | `rudel_id`, `capability`, `subject_type` (`all_members`/`admins`/`role`/`member`), `subject_id` | Standardwerte werden bei Anlage geschrieben |
+
+**Events und Termine**
+
+| Tabelle | Wichtige Spalten | Hinweise |
+|---|---|---|
+| `event` | `id`, `title`, `description`, `color`, `all_day`, `local_start` (timestamp ohne TZ), `duration`, `tzid` (Standard `Europe/Berlin`), `rrule` (text, nullable), `until_local`, `count`, `visibility` (`club`/`rudel`/`private`), `series_parent_id`, `place_id`/`place_text`, `rsvp_settings` (jsonb, F-RSVP-02), `created_by`, `deleted_at` | `rrule` nur die unterstützte Teilmenge, validiert |
+| `event_rudel` | `event_id`, `rudel_id` | |
+| `event_invitee` | `event_id`, `member_id` | bei `private` |
+| `event_responsible` | `event_id`, `member_id` | Standard-Verantwortliche |
+| `occurrence` | `id`, `event_id`, `original_local_date` (date), `start`, `end` (timestamptz), `override` (jsonb: title, place, description, capacity, rsvp_settings), `is_moved`, `cancelled_at`, `cancel_reason`, `cancelled_by`, `generation` | **unique (`event_id`, `original_local_date`)**; Index (`start`) |
+| `occurrence_responsible` | `occurrence_id`, `member_id` | wenn vorhanden, ersetzt es die Event-Verantwortlichen für diesen Termin |
+| `commitment` | `occurrence_id`, `member_id`, `status` (`going`/`maybe`/`declined`/`waitlist`), `waitlist_pos`, `comment`, `set_by`, `attended` (nullable, Phase 5) | PK (`occurrence_id`, `member_id`) |
+| `commitment_guest` | `occurrence_id`, `host_member_id`, `name`, `note` | |
+| `place` | `id`, `name`, `street`, `zip`, `city`, `lat`, `lon`, `is_club_place` | |
+| `event_change_log` | `event_id`, `occurrence_id`, `by`, `at`, `diff` (jsonb) | Änderungsverlauf |
+
+**Materialisierung:**
+- Der Worker-Job `materialize_occurrences(event_id)` erzeugt bzw. aktualisiert die Termine im Fenster [heute − 0, heute + 18 Monate] nach den Regeln aus F-EVT-05.
+- Ein nächtlicher Job verlängert offene Serien.
+- Beim Speichern eines Events läuft der Job synchron in derselben Transaktion für die nächsten 3 Monate, den Rest erledigt der Worker asynchron.
+- `generation` zählt mit, damit nebenläufige Läufe erkennbar sind.
+
+**Mitfahrten**
+
+| Tabelle | Wichtige Spalten |
+|---|---|
+| `ride` | `id`, `occurrence_id`, `driver_id`, `seats`, `departure_at`, `meeting_point_text`, `meeting_place_id`, `return_info`, `note`, `cancelled_at`, `cancel_reason` · unique aktiv (`occurrence_id`, `driver_id`) |
+| `ride_passenger` | `ride_id`, `member_id`, `joined_at`, `removed_at`, `removed_by` |
+
+**Unterhaltungen**
+
+| Tabelle | Wichtige Spalten | Hinweise |
+|---|---|---|
+| `conversation` | `id`, `kind` (`channel`/`topic`/`event`/`ride`/`dm`/`news`), `rudel_id`, `occurrence_id`, `ride_id`, `news_post_id`, `subject`, `locked`, `admins_only_post`, `created_by`, `last_message_at`, `archived_at` | Check-Constraints je `kind`; unique (`rudel_id`) bei `channel`, unique (`occurrence_id`) bei `event` |
+| `conversation_participant` | `conversation_id`, `member_id`, `last_read_message_id`, `notify_level` (`all`/`mentions`/`mute`), `archived`, `joined_at`, `left_at` | Bei DMs ist das die Mitgliedschaft; bei Rudel-Unterhaltungen entstehen die Zeilen erst mit der Interaktion („lazy“) |
+| `message` | `id`, `conversation_id`, `author_id`, `body` (text), `reply_to_id`, `poll_id`, `edited_at`, `deleted_at`, `deleted_by`, `system_type` (für Systemnachrichten wie „Thema umbenannt“) | Index (`conversation_id`, `id`) |
+| `message_edit` | `message_id`, `old_body`, `at` | Verlauf für Moderation |
+| `message_mention` | `message_id`, `member_id` bzw. `scope` (`rudel`/`all`) | |
+| `message_reaction` | `message_id`, `member_id`, `emoji` | PK über alle drei |
+| `pinned_message` | `conversation_id`, `message_id`, `by` | max. 5 |
+| `attachment` | `id`, `owner_type`, `owner_id`, `file_id`, `sort` | an Nachricht, Event, Termin oder Neuigkeit |
+| `file` | `id`, `storage_key`, `mime`, `size`, `width`, `height`, `variants` (jsonb), `uploaded_by`, `scan_status` | |
+| `member_block` | `member_id`, `blocked_member_id` | |
+| `report` | `id`, `message_id`, `reporter_id`, `reason`, `status`, `handled_by` | |
+
+**Umfragen und Neuigkeiten**
+
+| Tabelle | Wichtige Spalten |
+|---|---|
+| `poll` | `id`, `kind` (`choice`/`scheduling`), `question`, `multi`, `allow_add_options`, `anonymous`, `results_visibility`, `deadline`, `closed_at`, `remind_before_deadline` |
+| `poll_option` | `id`, `poll_id`, `label`, `starts_at`, `ends_at`, `sort`, `added_by` |
+| `poll_vote` | `poll_id`, `option_id`, `member_id`, `answer` (`yes`/`maybe`/`no` bzw. `yes` bei `choice`) |
+| `news_post` | `id`, `title`, `body`, `audience` (`club`/`rudel`), `pinned_until`, `important`, `comments_enabled`, `publish_at`, `published_at`, `author_id` |
+| `news_post_rudel` | `news_post_id`, `rudel_id` |
+| `news_reaction` | `news_post_id`, `member_id`, `emoji` |
+
+**Benachrichtigungen, Kalender, Suche, Betrieb**
+
+| Tabelle | Wichtige Spalten |
+|---|---|
+| `notification` | `id`, `member_id`, `type`, `payload` (jsonb), `target_url`, `read_at`, `group_key` |
+| `notification_pref` | `member_id`, `type`, `push`, `mail`, `in_app`; `digest` (`off`/`daily`/`weekly`), `quiet_from`, `quiet_to` |
+| `push_subscription` | `id`, `member_id`, `endpoint`, `p256dh`, `auth`, `user_agent`, `last_success_at`, `failures` |
+| `mail_suppression` | `email`, `reason`, `since` |
+| `ical_token` | `member_id`, `token_hash`, `scope` (jsonb), `created_at`, `revoked_at` |
+| `gcal_mapping` | `occurrence_id`, `calendar_id`, `gcal_event_id`, `etag`, `synced_at` |
+| `search_synonym` | `term`, `synonyms` (text[]) |
+| `sync_run` | `id`, `started_at`, `finished_at`, `dry_run`, `stats` (jsonb), `error` |
+| `sync_conflict` | `id`, `kind`, `email`, `candidates` (jsonb), `resolved_by`, `resolved_at` |
+| `audit_log` | `id`, `actor_id`, `action`, `target_type`, `target_id`, `before`, `after`, `at` |
+| `procrastinate_*` | Tabellen der Job-Queue |
+
+### 6.3 Integritätsregeln (Auswahl)
+
+- Ein Termin gehört genau zu einem Event; `original_local_date` ist pro Event eindeutig.
+- `commitment.status = waitlist` ⇔ `waitlist_pos IS NOT NULL`.
+- Mitfahrende einer Fahrt ≤ `seats`, geprüft im Service mit Zeilensperre und zusätzlich in einem Constraint-Trigger.
+- Eine Unterhaltung vom Typ `event` braucht `occurrence_id`, vom Typ `channel` bzw. `topic` braucht `rudel_id`, vom Typ `ride` braucht `ride_id`.
+- Fremdschlüssel auf `member` sind `ON DELETE RESTRICT`. Mitglieder werden nie gelöscht, sondern anonymisiert (§ 10.4).
+
+---
+
+## 7. API
+
+### 7.1 Konventionen
+
+- REST unter `/api/v1`, JSON. Das OpenAPI-Schema wird von FastAPI erzeugt; daraus entsteht der TypeScript-Client (`openapi-ts` → `frontend/src/lib/api`).
+- Authentifizierung: Session-Cookie (Web, BFF) **oder** `Authorization: Bearer` mit Zitadel-Access-Token (für spätere native Apps). Beide führen zum selben `member`-Kontext.
+- CSRF-Schutz für die Cookie-Variante: `SameSite=Lax` plus ein Double-Submit-Token-Header (`X-CSRF-Token`) bei schreibenden Anfragen.
+- Listen werden per Cursor geblättert: `?cursor=…&limit=…` → `{items, next_cursor}`.
+- Fehler nach RFC 9457 (`application/problem+json`) mit stabilen `code`-Werten (`not_member`, `forbidden`, `capacity_full`, `rsvp_closed`, `conflict` …).
+- `PATCH` mit JSON Merge Patch.
+- Zeitangaben: ISO 8601 mit Offset; Serien-Regeln als strukturierte Objekte (nicht als roher RRULE-String) im API, intern als RRULE gespeichert.
+- Idempotenz für schreibende Chat- und Zusage-Anfragen über `Idempotency-Key` (wichtig bei Offline-Wiederholungen).
+- Rate-Limits pro Sitzung und IP (z. B. 30 Nachrichten/min, 300 Anfragen/min).
+
+### 7.2 Ressourcen (Übersicht)
+
+| Bereich | Endpunkte |
+|---|---|
+| Auth | `GET /auth/login` (Weiterleitung zu Zitadel), `GET /auth/callback`, `POST /auth/logout`, `GET /me`, `GET/DELETE /me/sessions/{id}` |
+| Ich | `GET/PATCH /me/profile`, `PUT /me/profile/fields/{field}`, `POST /me/avatar`, `GET/PUT /me/notification-prefs`, `POST/DELETE /me/push-subscriptions`, `GET/POST /me/ical-token`, `GET /me/export` (DSGVO-Export) |
+| Mitglieder | `GET /members?query&rudel&department&role`, `GET /members/{id}`, `POST /members/{id}/block` |
+| Abteilungen/Rudel | `GET /departments`, `GET/POST /rudel`, `GET/PATCH /rudel/{id}`, `POST /rudel/{id}/join`, `POST /rudel/{id}/leave`, `GET/POST/DELETE /rudel/{id}/members[/{mid}]`, `GET/PUT /rudel/{id}/capabilities`, `GET/POST /rudel/{id}/join-requests[/{rid}/decide]` |
+| Events | `GET /occurrences?from&to&rudel&mine` (Kalender), `POST /events`, `GET/PATCH/DELETE /events/{id}` (mit `scope=all\|this_and_following` und `from_occurrence`), `POST /events/{id}/preview` (Vorschau der Folgen, F-EVT-05 AK4), `GET /occurrences/{id}`, `PATCH /occurrences/{id}` (nur dieser Termin), `POST /occurrences/{id}/cancel`, `POST /occurrences/{id}/uncancel`, `GET /occurrences/{id}/history` |
+| Zusagen | `PUT /occurrences/{id}/commitment` (eigene), `PUT /occurrences/{id}/commitments/{member_id}` (für andere), `GET /occurrences/{id}/commitments`, `POST /events/{id}/commitments:bulk`, `GET /occurrences/{id}/commitments.csv` |
+| Mitfahrten | `GET/POST /occurrences/{id}/rides`, `PATCH /rides/{id}`, `POST /rides/{id}/cancel`, `POST /rides/{id}/join`, `POST /rides/{id}/leave`, `DELETE /rides/{id}/passengers/{mid}` |
+| Unterhaltungen | `GET /conversations?filter`, `POST /conversations` (Thema/DM), `GET/PATCH /conversations/{id}`, `GET /conversations/{id}/messages?before&after&around`, `POST /conversations/{id}/messages`, `PATCH/DELETE /messages/{id}`, `PUT/DELETE /messages/{id}/reactions/{emoji}`, `POST /conversations/{id}/read`, `PUT /conversations/{id}/notify-level`, `POST/DELETE /conversations/{id}/pins/{mid}`, `POST /messages/{id}/report`, `POST /occurrences/{id}/chat/messages` und `POST /rides/{id}/chat/messages` (erzeugen den Chat beim ersten Mal) |
+| Umfragen | `POST /polls` (mit Ziel-Unterhaltung), `GET /polls/{id}`, `PUT /polls/{id}/vote`, `POST /polls/{id}/options`, `POST /polls/{id}/close`, `POST /polls/{id}/reopen`, `POST /polls/{id}/create-event` |
+| Neuigkeiten | `GET/POST /news`, `GET/PATCH/DELETE /news/{id}`, `PUT/DELETE /news/{id}/reactions/{emoji}` |
+| Dateien | `POST /files` (liefert eine vorsignierte Upload-URL), `POST /files/{id}/complete`, `GET /files/{id}` (Weiterleitung auf eine vorsignierte Download-URL nach Rechteprüfung) |
+| Suche | `GET /search?q&type&rudel&from&to&author` |
+| Benachrichtigungen | `GET /notifications`, `POST /notifications/read` |
+| Orte | `GET /places?query` (Vereinsorte und Geocoder) |
+| Kalender | `GET /ical/{token}.ics` (ohne Login, über das Token) |
+| Admin | `/admin/rudel`, `/admin/roles`, `/admin/members`, `/admin/sync` (`POST /admin/sync/run?dry_run`), `/admin/conflicts`, `/admin/reports`, `/admin/places`, `/admin/synonyms`, `/admin/audit`, `/admin/banner` |
+| Health | `GET /healthz` (lebt der Prozess), `GET /readyz` (Datenbank, Meilisearch und Object Storage erreichbar) |
+
+### 7.3 WebSocket
+
+- `GET /api/v1/ws`, authentifiziert per Cookie bzw. Token. Der Server prüft beim Verbindungsaufbau den Zugriff und hält pro Verbindung die Menge der abonnierten Kanäle.
+- Client → Server: `subscribe {conversation_id}` bzw. `unsubscribe`, `ping`. Die Benachrichtigungen der eigenen Person (`member:{id}`) sind automatisch abonniert.
+- Server → Client (Ereignisse, jeweils `{type, data, ts}`):
+  - `message.created`, `message.updated`, `message.deleted`, `reaction.changed`
+  - `conversation.updated` (Betreff, Sperre, Pins), `conversation.read` (eigene, für Sync zwischen Geräten)
+  - `notification.created`, `badge.counts` (Ungelesen-Zähler)
+  - `occurrence.updated` (Zeit, Absage, Belegung), `commitment.changed` (aggregierte Zahlen), `ride.changed`
+  - `poll.updated`
+- Verteilung: Der Service schreibt nach dem Commit `NOTIFY lemmingbau_events, '<json>'`. Jede API-Instanz hört per `LISTEN` mit und verteilt an ihre Sockets. Payloads größer als 8 kB werden als Referenz verschickt; der Client lädt sie dann nach.
+- Nach einem Reconnect holt der Client verpasste Nachrichten über `GET …/messages?after=<last_id>` und die Zähler über `GET /me`.
+
+---
+
+## 8. Integrationen
+
+### 8.1 Zitadel (OIDC)
+
+- **Betrieb**: eigener Container, Postgres-Datenbank `zitadel` auf derselben Postgres-Instanz (eigener Benutzer), Domain `login.karlsruher-lemminge.de`.
+- **Konfiguration** (als Code in `infra/zitadel/`, angewendet per Terraform-Provider oder Init-Skript):
+  - Eine Organisation „Karlsruher Lemminge“.
+  - Ein Projekt „Lemmingbau“ mit zwei Applikationen: **Web** (Confidential Client mit Authorization Code, für das BFF) und **Native** (PKCE, für Phase 5).
+  - Identity Provider: **Google**. Ein OAuth-Client im GCP-Projekt des Vereins erlaubt Workspace- und private Konten. **Apple** folgt in Phase 5.
+  - Login-Policy: Passwort, Passkey, Mail-Einmalcode bzw. Magic-Link und externe IdPs erlaubt; Selbstregistrierung **an** (wer sich registriert, kommt in der App aber nur mit einer easyVerein-Adresse durch), mit Bestätigung der E-Mail-Adresse.
+  - Branding: Logo, `#095291`, Schriften Fjalla One und Lato, Texte auf Deutsch.
+  - SMTP: Workspace-Relay (§ 8.3).
+- **Ablauf (Web, Backend-for-Frontend)**:
+  1. Die PWA ruft `/api/v1/auth/login` auf. Das Backend erzeugt `state`, `nonce` und PKCE und leitet zu Zitadel weiter.
+  2. Zitadel leitet nach `/api/v1/auth/callback` zurück. Das Backend tauscht den Code gegen Tokens, prüft das ID-Token (JWKS, `iss`, `aud`, `nonce`) und liest `sub`, `email` und `email_verified`.
+  3. **Mitglieds-Prüfung** (§ 8.2). Ist sie erfolgreich, legt das Backend eine `session` an und setzt das Cookie `lb_session` (HttpOnly, Secure, SameSite=Lax). Der Zitadel-Refresh-Token wird verschlüsselt serverseitig gespeichert, um einen Logout in Zitadel auszulösen und den Status zu prüfen.
+  4. **E-Mail nicht bestätigt** (`email_verified = false`): Der Zugang wird abgelehnt mit dem Hinweis, die Adresse in Zitadel zu bestätigen.
+- **Native (Phase 5)**: Die App nutzt AppAuth bzw. Capacitor-OIDC mit PKCE und schickt das Access-Token als Bearer. Das Backend validiert es als JWT (bzw. per Introspection) und ordnet es über `sub` zu.
+- **Warum BFF statt Tokens im Browser**: keine Tokens in JavaScript (Schutz vor XSS), einfachere WebSocket-Authentifizierung über das Cookie, Sitzungen lassen sich serverseitig widerrufen.
+
+### 8.2 easyVerein
+
+- **Bibliothek**: `python-easyverein >=2.4,<3`, mit derselben API-Token-Mechanik wie `~/git/sync-easyverein` (`EASY_VEREIN_TOKEN_REFRESH.md` beachten: Das Token muss regelmäßig erneuert werden; der Worker übernimmt das und speichert das neue Token verschlüsselt).
+- **Abgleich** (`sync.easyverein.run`, stündlich, Procrastinate-Periodic-Job):
+  1. Alle Mitglieder samt Kontaktdaten und Gruppen bzw. Abteilungen laden.
+  2. Für jedes Mitglied `member` per `easyverein_id` anlegen oder aktualisieren: Name, Status (aktiv/ausgetreten nach Austrittsdatum), Eintrittsjahr.
+  3. Die Zeilen in `member_email` aus `primaryEmail`, `companyEmail`, `companyEmailInvoice` und `privateEmail` (in dieser Priorität) neu aufbauen, dazu die Workspace-Adresse aus dem Custom Field, das `sync-easyverein` pflegt.
+  4. Abteilungen aus den easyVerein-Gruppen bzw. -Abteilungen über eine konfigurierbare Zuordnung in `member_department` übernehmen.
+  5. Abteilungs-Rudel aktualisieren (F-RUD-04).
+  6. Ein Mitglied, das nicht mehr aktiv ist, wird auf `inactive` gesetzt: Sitzungen widerrufen, Push-Abos entfernen, iCal-Tokens ungültig machen, Anonymisierung einplanen (§ 10.4).
+  7. Konflikte erfassen: dieselbe normalisierte Adresse bei mehreren aktiven Mitgliedern, aktive Mitglieder ohne Adresse.
+- **Schutzmechanismen** (aus `sync-easyverein` übernommen):
+  - Ein Probelauf ist vor der ersten Aktivierung Pflicht.
+  - Ein **Löschschutz**: Würde ein Lauf mehr als 5 % der Mitglieder deaktivieren, bricht er ab und alarmiert die Admins.
+  - Mehrdeutigkeiten werden nie automatisch aufgelöst.
+- **E-Mail-Normalisierung**: Die Funktionen aus `sync-easyverein` werden übernommen (Kleinschreibung, Leerzeichen entfernen, Unicode-NFC). Bei Gmail-Adressen werden Punkte **nicht** entfernt (konservativ, gleich wie dort). Vor dem Bau wird geprüft, ob `sync-easyverein` das als Bibliothek bereitstellen kann; sonst wird es kopiert und mit dessen Tests abgesichert.
+- **Kein Zurückschreiben** nach easyVerein in v1.
+
+### 8.3 Google Workspace
+
+- **SMTP-Relay**: `smtp-relay.gmail.com:587` mit STARTTLS.
+  - Authentifizierung entweder per IP-Freigabe des Servers in der Admin-Konsole (bevorzugt) oder per SMTP-AUTH mit einem dedizierten Konto `noreply@`.
+  - Absender `noreply@karlsruher-lemminge.de`; SPF und DKIM laufen über Workspace, DMARC prüfen.
+  - Limit 10.000 Empfänger pro Tag; ein Digest an 400 Personen ist unkritisch. Mails werden über die Worker-Queue verschickt (max. 5 pro Sekunde).
+- **Google Calendar API**:
+  - Ein Service Account im Vereins-GCP-Projekt bekommt Schreibrechte „Änderungen an Terminen vornehmen“ auf die Abteilungskalender. Eine domänenweite Delegation ist nicht nötig.
+  - Der Worker-Job `gcal.sync_occurrence` übernimmt Anlegen, Ändern und Absagen und arbeitet idempotent über `gcal_mapping`.
+- **Google-Login**: läuft über Zitadel (§ 8.1). Das Backend spricht dafür nicht direkt mit Google.
+
+### 8.4 Web Push
+
+- VAPID-Schlüsselpaar in der Konfiguration; Versand mit `pywebpush` über die Worker-Queue.
+- Ein Endpunkt mit Antwort 404 oder 410 wird gelöscht. Nach 5 aufeinanderfolgenden Fehlern wird ein Abo deaktiviert.
+- Die Payload ist minimal (Titel, Text, URL, Tag zum Bündeln), damit keine sensiblen Inhalte beim Push-Dienst landen. Optional gibt es den Modus „nur Hinweis, Inhalt in der App“.
+- Der Service Worker zeigt die Benachrichtigung und fokussiert bzw. öffnet die App per Klick auf die URL.
+
+### 8.5 Meilisearch
+
+- **Indizes**:
+  - `occurrences`: kommende und vergangene 12 Monate
+  - `messages`
+  - `conversations`: Themen nach Betreff
+  - `members`: nur Felder, die für alle sichtbar sind
+  - `rudel`
+  - `rides`
+  - `news`
+  - `files`: Dateiname und optional der Text aus PDFs
+- **Sichtbarkeit pro Dokument**: `acl_rudel_ids` (int-IDs als Facette), `acl_public` (vereinsweit), `acl_member_ids` (bei DMs, privaten Terminen, Fahrt-Chats).
+- **Suche**: Das Backend baut pro Anfrage den Filter `acl_public = true OR acl_rudel_ids IN [meine] OR acl_member_ids = me` und fragt per Multi-Search alle Indizes an. Der Master- bzw. Search-Key bleibt serverseitig.
+- **Einstellungen**:
+  - `searchableAttributes` mit Gewichtung: Titel bzw. Betreff vor Text;
+  - deutsche Stoppwörter;
+  - Synonyme aus `search_synonym`;
+  - `typoTolerance` ohne Tippfehler-Toleranz für IDs und Kürzel unter 4 Zeichen;
+  - `rankingRules` mit Aktualität als Zusatzkriterium.
+- **Aktualisierung**:
+  - Service-Änderungen stoßen den Job `search.index(entity, id)` an. Die Verzögerung liegt typischerweise unter 2 s.
+  - Rechte-Änderungen stoßen eine Neuindizierung der betroffenen Dokumente an, z. B. bei Rudel-Sichtbarkeit oder DM-Beteiligten.
+  - Ein nächtlicher Vollabgleich gleicht Abweichungen aus.
+- **Semantisch (später)**: Meilisearch-Embedder (z. B. ein lokales Modell über Ollama oder ein EU-API-Anbieter), Hybrid-Suche per `semanticRatio`, abschaltbar.
+
+### 8.6 Geocoding
+
+- Photon (komoot) oder Nominatim über einen öffentlichen Endpunkt mit Rate-Limit und Cache, Ergebnisse nach Region Karlsruhe priorisiert.
+- Alternativ ein eigener Photon-Container, falls das Volumen steigt.
+- Es gibt keine Abhängigkeit von Google Places.
+
+### 8.7 Object Storage
+
+- S3-kompatibel: Hetzner Object Storage (bei Hetzner-Hosting) oder MinIO (bei Cygnus-Hosting).
+- Ein Bucket `lemmingbau-files`, privat. Zugriff nur über vorsignierte URLs mit 5 min Gültigkeit, ausgestellt nach der Rechteprüfung.
+- Struktur `files/{yyyy}/{mm}/{file_id}/{variant}`.
+
+---
+
+## 9. Nicht-funktionale Anforderungen
+
+| ID | Anforderung |
+|---|---|
+| **NF-PERF-01** | API p95 < 300 ms und p99 < 1 s bei 50 gleichzeitig aktiven Nutzer:innen; Suche p95 < 150 ms Ende-zu-Ende serverseitig |
+| **NF-PERF-02** | Chat-Zustellung über WebSocket < 1 s (p95) |
+| **NF-PERF-03** | Erster Aufruf der PWA über 4G: LCP < 2,5 s, JavaScript-Bundle initial < 250 kB gzip; Folgeaufrufe aus dem Service-Worker-Cache < 1 s |
+| **NF-PERF-04** | Kalenderliste mit 500 Terminen ruckelfrei (Virtualisierung) |
+| **NF-SCALE-01** | Ausgelegt für 500 Mitglieder, 100 Rudel, 1.000 Termine pro Jahr, 100.000 Nachrichten pro Jahr, 50 GB Dateien, auf einem einzelnen VPS (4 vCPU, 8 GB RAM) |
+| **NF-AVAIL-01** | Zielverfügbarkeit 99,5 % pro Monat; geplante Wartung mit Ankündigung über das Banner (F-ADM-10) |
+| **NF-OFF-01** | **Offline lesen**: Termine der nächsten 14 Tage, die letzten 50 Nachrichten der 20 jüngsten Unterhaltungen und das eigene Profil sind ohne Netz einsehbar, mit der Markierung „offline“ |
+| **NF-OFF-02** | **Offline schreiben**: Zusagen und Chat-Nachrichten werden in eine lokale Warteschlange gestellt und beim Wiederverbinden gesendet (Idempotency-Key); bis dahin sind sie als „wird gesendet“ markiert |
+| **NF-A11Y-01** | WCAG 2.2 AA: Kontrast ≥ 4,5:1 für Text, Bedienung per Tastatur am Desktop, Screenreader-Labels, Touch-Ziele ≥ 44 px, Bewegungen respektieren `prefers-reduced-motion`, Status nie nur über Farbe |
+| **NF-UX-01** | Mobile-first ab 360 px Breite; am Desktop ab 1024 px eine Seitenleiste; Dark Mode folgt dem System und ist manuell umschaltbar |
+| **NF-UX-02** | Optimistische Updates für Zusage, Reaktion und Nachricht; Rücknahme mit Fehlermeldung, falls der Server ablehnt |
+| **NF-COMP-01** | Unterstützt: iOS Safari ≥ 16.4, Android Chrome der letzten 2 Jahre, Desktop Chrome, Firefox, Safari und Edge in den aktuellen Versionen |
+| **NF-I18N-01** | Alle Texte in `i18next`-Dateien (`de`), keine fest eingebauten Strings in Komponenten; Datums- und Zahlenformate über `Intl` bzw. `date-fns/locale/de`; Backend-Texte (Mails, Push) über `babel`/gettext |
+| **NF-SEC-01** | OWASP ASVS Level 2 als Richtschnur: CSP ohne `unsafe-inline` für Skripte, HSTS, sichere Cookies, Rate-Limits, Eingabevalidierung über Pydantic, Ausgabe-Escaping (Markdown wird serverseitig bereinigt gerendert bzw. clientseitig mit Allowlist), keine Secrets im Repo |
+| **NF-SEC-02** | Uploads: MIME-Erkennung per Inhalt, Allowlist der Typen, Bildverarbeitung in eigenem Worker-Prozess mit Ressourcenlimit; optional ClamAV-Scan |
+| **NF-SEC-03** | Abhängigkeiten: Renovate bzw. Dependabot; `pnpm` mit `minimumReleaseAge` (7 Tage); `uv.lock` und `pnpm-lock.yaml` versioniert; Container-Scan (Trivy) in der CI |
+| **NF-OBS-01** | Strukturierte JSON-Logs mit Request-ID; Fehler-Tracking über GlitchTip (selbst gehostet, Sentry-kompatibel) oder Sentry EU; Metriken (Prometheus-Endpunkt: Request-Dauer, Länge der Job-Queue, WebSocket-Verbindungen) |
+| **NF-TEST-01** | Backend-Testabdeckung ≥ 80 % für `services/`, `authz.py` und `recurrence.py` (100 % der Fälle in F-EVT-04/05/06); E2E-Smoke-Tests für alle Hauptabläufe (§ 13.3) |
+| **NF-MAINT-01** | Jede Funktion ist von Freiwilligen mit Claude Code wartbar: `AGENTS.md` beschreibt Prüf-Schritte, Architekturregeln und Fallstricke; jede Datenbankänderung läuft über eine Alembic-Migration mit Downgrade |
+
+---
+
+## 10. Datenschutz
+
+### 10.1 Rollen und Rechtsgrundlagen
+
+- **Verantwortlicher**: Karlsruher Lemminge e.V. (Vorstand). Datenschutzkontakt laut Website bzw. Datenschutzordnung.
+- **Rechtsgrundlagen**:
+
+| Verarbeitung | Rechtsgrundlage |
+|---|---|
+| Stammdaten aus easyVerein (Name, E-Mail, Status, Abteilung), Rudel, Termine, Zusagen, Chat | Art. 6 Abs. 1 lit. b DSGVO (Mitgliedschaft, Vereinszweck laut Satzung); vorab mit dem Vorstand prüfen, ob die Datenschutzordnung bzw. -information die App abdeckt, sonst ergänzen |
+| Optionale Profilfelder (Telefon, Geburtstag, Strava …) | Art. 6 Abs. 1 lit. a, Einwilligung durch die Freigabe pro Feld, jederzeit widerrufbar (F-MEM-03) |
+| Push-Benachrichtigungen | Einwilligung über die Browser-Berechtigung, jederzeit widerrufbar |
+| Mail-Digest | berechtigtes Interesse bzw. Mitgliedschaft; Abmeldung per Ein-Klick |
+| Sicherheitslogs, Audit-Log | Art. 6 Abs. 1 lit. f (Sicherheit, Nachvollziehbarkeit) |
+
+### 10.2 Verzeichnis der Verarbeitungstätigkeiten (Entwurf)
+
+| Tätigkeit | Kategorien Betroffener | Datenkategorien | Empfänger | Löschfrist |
+|---|---|---|---|---|
+| Vereinskommunikation (Chat, Neuigkeiten) | Mitglieder | Nachrichten, Anhänge, Reaktionen | Mitglieder im jeweiligen Kontext; Hoster (AV) | siehe § 10.4 |
+| Trainings- und Veranstaltungsorganisation | Mitglieder, Gäste (nur Name) | Termine, Zusagen, Gästenamen, Mitfahrten | Mitglieder im Kontext, Google (Vereinskalender, ohne Teilnehmende) | Zusagen 24 Monate nach Termin, Gästenamen 3 Monate nach Termin |
+| Mitgliederverzeichnis | Mitglieder | Name, Foto, Rudel, freigegebene Felder | Mitglieder | bis Austritt |
+| Authentifizierung | Mitglieder | E-Mail, Login-Methoden, Passkeys, Sitzungen | Zitadel (eigenes Hosting), Google (bei Google-Login) | Sitzungsdaten 90 Tage nach Ablauf |
+| Benachrichtigungen | Mitglieder | E-Mail-Adresse, Push-Endpunkte | Google Workspace (Relay), Push-Dienste von Apple, Google und Mozilla (nur Endpunkt und Kurztext) | bis Widerruf bzw. Austritt |
+
+### 10.3 Auftragsverarbeitung
+
+- **Hosting**: Hetzner Online GmbH (AVV online abschließbar) **oder** Cygnus Networks (AVV mit dem Verein schließen). Die Entscheidung ist offen (§ 13.5).
+- **Google Workspace**: Den bestehenden Google-Cloud-Datenverarbeitungszusatz prüfen; er deckt Relay und Kalender ab.
+- **Fehler-Tracking**: bei Sentry SaaS ein AVV mit EU-Region; selbst gehostetes GlitchTip ist bevorzugt.
+- **Semantische Suche (später)**: nur mit lokalem Modell oder einem EU-Anbieter mit AVV. Chatinhalte gehen nicht ohne Vorstandsbeschluss an Dritte.
+- **Keine** Analytics bzw. kein Tracking. Optional cookieloses Matomo, wie auf der Website.
+
+### 10.4 Löschung und Anonymisierung
+
+- **Austritt** (easyVerein-Status inaktiv):
+  - Sofort: Zugang sperren, Sitzungen, Push-Abos und iCal-Tokens löschen.
+  - Nach **30 Tagen**: anonymisieren. Name wird zu „Ehemaliges Mitglied“, Foto und optionale Profilfelder werden gelöscht, Rudel-Mitgliedschaften entfernt, künftige Zusagen und aktive Mitfahrten entfernt (mit Benachrichtigung der Fahrer bzw. Verantwortlichen). Nachrichten bleiben als Vereinskommunikation erhalten, aber ohne Personenbezug.
+  - Auf Wunsch (Art. 17) werden zusätzlich die Inhalte eigener Nachrichten gelöscht (der Platzhalter „Nachricht gelöscht“ bleibt).
+- **Wiedereintritt** innerhalb der 30 Tage: Das Konto wird reaktiviert.
+- **Gelöschte Nachrichten und Dateien**: endgültige Löschung nach 30 Tagen.
+- **Glocke**: 90 Tage. **Server-Logs**: 14 Tage. **Audit-Log**: 2 Jahre. **Backups**: 30 Tage rollierend.
+- **Zusagen**: 24 Monate nach dem Termin aggregiert (Zählungen bleiben, Personenbezug entfällt). Ausnahme: die künftige Anwesenheitsstatistik, falls beschlossen.
+
+### 10.5 Betroffenenrechte
+
+- **Auskunft und Übertragbarkeit**: `GET /me/export` liefert ein ZIP mit JSON (Profil, Zusagen, eigene Nachrichten, Reaktionen, Umfrage-Stimmen, Einstellungen) und den eigenen Dateien.
+- **Berichtigung**: App-Daten selbst; Stammdaten über die Mitgliederverwaltung (easyVerein).
+- **Widerruf**: Freigaben und Benachrichtigungen jederzeit unter „Profil“.
+- In der App gibt es eine Datenschutzseite (Link im Profil und auf der Login-Seite).
+
+---
+
+## 11. Betrieb
+
+### 11.1 Zielumgebung
+
+- **Ein VPS**: 4 vCPU, 8 GB RAM, 80+ GB SSD, Debian 13 bzw. Ubuntu 24.04 LTS, Docker Engine und Compose. Entweder Hetzner Cloud (z. B. CX32/CPX31, Standort Falkenstein oder Nürnberg) oder ein Cygnus-Server. Der Stack ist anbieterneutral.
+- **Domains**:
+  - `app.karlsruher-lemminge.de`: PWA und API (gleiche Herkunft, keine CORS-Probleme)
+  - `login.karlsruher-lemminge.de`: Zitadel
+  - optional `files.…`: wenn der Object Storage über eigenen CNAME läuft
+- **Compose-Dienste**:
+
+| Dienst | Image | RAM (Richtwert) |
+|---|---|---|
+| `caddy` | caddy:2 (automatisches TLS) | 50 MB |
+| `api` | ghcr.io/karlsruher-lemminge/lemmingbau-api, Uvicorn mit 2 Workern | 300 MB |
+| `worker` | dasselbe Image, Befehl `procrastinate worker` | 300 MB |
+| `web` | statisches Build, ausgeliefert von Caddy (kein eigener Container nötig) | – |
+| `postgres` | postgres:17 (Datenbanken `lemmingbau`, `zitadel`) | 1 GB |
+| `meilisearch` | getmeili/meilisearch (feste Version) | 500 MB–1 GB |
+| `zitadel` | ghcr.io/zitadel/zitadel (feste Version) | 500 MB |
+| `minio` | nur bei Cygnus-Hosting | 300 MB |
+
+### 11.2 Deployment
+
+- **CI** (GitHub Actions in `Karlsruher-Lemminge/lemmingbau`): Lint, Tests und Build. Images gehen nach GHCR, getaggt mit dem Git-SHA und Semver bei Releases.
+- **CD**: Ein Release-Tag `v*` deployt per SSH auf den Server: `docker compose pull && docker compose up -d`. Alembic-Migrationen laufen vorher als Einmal-Container (`api alembic upgrade head`).
+  - Bei Cygnus-Hosting gilt das Port-Knocking-Verfahren: Knock und SSH müssen im selben Schritt passieren.
+- **Staging**: optional eine zweite Compose-Instanz auf demselben Server unter `staging.app.…` mit eigener Datenbank und eigenem Meili-Index. Sie hat eine eigene Zitadel-Applikation (dieselbe Zitadel-Instanz) und einen easyVerein-Mock.
+- **Rollback**: das vorherige Image-Tag erneut deployen. Migrationen müssen rückwärtskompatibel für eine Version sein (Expand-Contract-Muster).
+
+### 11.3 Backups
+
+- **Postgres**: nächtlich `pg_dump` beider Datenbanken. Die Sicherung läuft mit `restic` verschlüsselt in einen separaten Bucket bzw. auf einen separaten Server, 30 Tage rollierend.
+- **Object Storage**: Versionierung bzw. tägliche Spiegelung (`rclone`) in den Backup-Bucket.
+- **Meilisearch**: kein Backup; Neuaufbau per `admin/search/reindex` (< 5 min bei Zielgröße).
+- **Konfiguration und Secrets**: `.env` und Zitadel-Masterkey im Passwortmanager des Vereins (zwei Personen haben Zugriff).
+- **Restore-Test**: vierteljährlich auf Staging, mit Protokoll in `docs/ops/restore-log.md`.
+
+### 11.4 Monitoring
+
+- **Erreichbarkeit**: externer Check auf `/readyz` und die Login-Seite (Uptime Kuma, healthchecks.io oder Check_MK bei Cygnus).
+- **Heartbeats**: easyVerein-Abgleich, Backup-Job und Digest-Versand melden ihren Erfolg; fehlt ein Heartbeat, gibt es eine Mail an die Admins.
+- **Fehler**: GlitchTip-Projekte für Backend und Frontend.
+- **Kapazität**: Plattenbelegung, Postgres-Größe, Meili-Index-Größe, Länge der Job-Queue.
+
+### 11.5 Updates
+
+- Sicherheitsupdates des Betriebssystems laufen automatisch (unattended-upgrades).
+- Container-Versionen sind fest gepinnt; Renovate erstellt PRs, die nach grüner CI gemergt und deployt werden.
+- Zitadel- und Meilisearch-Updates zuerst auf Staging, dabei die Release-Notes zu Migrationen beachten.
+
+---
+
+## 12. Architektur, Stack und Konventionen
+
+### 12.1 Architektur
+
+```
+                 Caddy (TLS) ─ app.karlsruher-lemminge.de ─┬─ /            → PWA (statisch)
+                                                           ├─ /api, /ws    → api (FastAPI)
+                 login.karlsruher-lemminge.de ─────────────┴─ Zitadel
+                                   │
+   api (FastAPI) ──SQLAlchemy──▶ Postgres 17 ◀── worker (Procrastinate)
+        │  ▲ LISTEN/NOTIFY           │                 │
+        │  └─────────────────────────┘                 ├─▶ Meilisearch
+        ├─▶ Meilisearch (Suche, nur Lesen)             ├─▶ SMTP-Relay (Google Workspace)
+        └─▶ S3 (vorsignierte URLs)                     ├─▶ Web Push (VAPID)
+                                                       ├─▶ Google Calendar API
+                                                       └─▶ easyVerein API
+```
+
+**Schichten im Backend:**
+- `api/` (Router, nur HTTP und Validierung)
+- `services/` (Fachlogik, Transaktionen, ruft `authz` und stellt Jobs ein)
+- `models/` (SQLAlchemy)
+- `authz.py` (alle Rechte)
+- `recurrence.py` (reine Funktionen für Serien, ohne Datenbank, voll getestet)
+- `search/`, `notify/`, `sync/`, `realtime/`
+
+### 12.2 Stack-Entscheidungen
+
+| Bereich | Wahl | Begründung |
+|---|---|---|
+| Datenbank | **PostgreSQL 17** | Transaktionen für Plätze und Warteliste, jsonb, LISTEN/NOTIFY, Job-Queue in derselben Datenbank |
+| Jobs | **Procrastinate** | Postgres-basiert, Jobs werden transaktional mit der Fachänderung eingestellt, Periodic Tasks; kein Redis nötig |
+| Echtzeit | **FastAPI-WebSockets + Postgres LISTEN/NOTIFY** | reicht für einen Server und 400 Nutzer:innen; Redis-Pub/Sub ist bei Bedarf nachrüstbar |
+| Login | **Zitadel** | alle Login-Methoden fertig (Passkeys, Magic-Link/OTP, Social Login, 2FA), Admin-Oberfläche, OIDC-Standard; weniger sicherheitskritischer Eigen-Code |
+| Suche | **Meilisearch** | Suche beim Tippen, Tippfehler-Toleranz, Facetten, Synonyme, Hybrid-Suche später |
+| Frontend | **React 19, TypeScript, Vite, TanStack Router + Query, Tailwind v4, shadcn/ui (Radix)** | Mainstream, großes Ökosystem, gute Claude-Code-Unterstützung, typsichere Routen und Daten |
+| API-Client | **@hey-api/openapi-ts** (generiert) | keine handgeschriebenen API-Typen; ein Lauf in der CI prüft, dass der generierte Client aktuell ist |
+| PWA | **vite-plugin-pwa** (Workbox), IndexedDB über `idb-keyval` bzw. TanStack Query Persist | Offline-Lesen, Warteschlange |
+| Formulare | **react-hook-form + zod** | Validierung, die zum Backend passt |
+| Datum | **date-fns + @date-fns/tz**; Backend **python-dateutil (rrule) + zoneinfo** | ausgereift, Sommerzeit korrekt |
+| i18n | **i18next / react-i18next**; Backend **Babel** | |
+| Native (Phase 5) | **Capacitor** | dieselbe Codebasis, nativer Push (APNs/FCM), Store-Präsenz |
+| Tests | **pytest (+ testcontainers-postgres), vitest, Playwright** | echte Datenbank in Tests, E2E gegen den Compose-Stack |
+| Qualität | **ruff, mypy (strict für services/authz/recurrence), eslint, prettier, tsc** | |
+| Pakete | **uv**, **pnpm** (`minimumReleaseAge`) | wie in den bestehenden Vereins-Repos |
+
+### 12.3 Repo-Layout
+
+```
+lemmingbau/
+├─ AGENTS.md                 # Regeln für Freiwillige & Claude Code (CLAUDE.md → Symlink)
+├─ docs/
+│  ├─ SPEC.md                # diese Datei
+│  ├─ mockup/                # Design-Mockup (Canvas-Dateien)
+│  ├─ adr/                   # Architecture Decision Records (0001-stack.md, …)
+│  └─ ops/                   # Betriebshandbuch, Restore-Log
+├─ backend/
+│  ├─ pyproject.toml, uv.lock
+│  ├─ app/
+│  │  ├─ main.py, config.py
+│  │  ├─ api/v1/{auth,me,members,rudel,events,occurrences,rides,conversations,polls,news,files,search,notifications,ical,admin}.py
+│  │  ├─ services/…          # Fachlogik je Modul
+│  │  ├─ models/…            # SQLAlchemy-Modelle
+│  │  ├─ authz.py, recurrence.py
+│  │  ├─ realtime/           # WebSocket-Hub, LISTEN/NOTIFY
+│  │  ├─ search/             # Indizierung, Query-Builder mit ACL
+│  │  ├─ notify/             # Regeln, Push, Mail (Templates), Digest
+│  │  ├─ sync/easyverein/    # Abgleich, E-Mail-Normalisierung
+│  │  ├─ integrations/       # gcal, geocoding, storage
+│  │  └─ jobs.py             # Procrastinate-App + Periodic Tasks
+│  ├─ alembic/
+│  └─ tests/{unit,integration,authz}/
+├─ frontend/
+│  ├─ package.json, pnpm-lock.yaml, vite.config.ts
+│  ├─ src/
+│  │  ├─ routes/             # TanStack-Router-Dateirouten
+│  │  ├─ components/{ui,calendar,chat,rides,…}
+│  │  ├─ lib/{api (generiert),ws,offline,format}
+│  │  ├─ i18n/de/*.json
+│  │  └─ styles/tokens.css
+│  ├─ public/                # Icons, Manifest
+│  └─ e2e/                   # Playwright
+└─ infra/
+   ├─ compose.yaml, compose.dev.yaml, .env.example
+   ├─ Caddyfile
+   ├─ zitadel/               # Init-Konfiguration bzw. Terraform
+   └─ backup/                # restic-Skripte, systemd-Timer
+```
+
+### 12.4 Design-System
+
+- **Farben** (Tokens in `tokens.css`, hell/dunkel):
+
+| Token | Hell | Dunkel | Verwendung |
+|---|---|---|---|
+| `--lb-primary` | `#095291` | `#76CAE5` | Primärknöpfe, Links, aktive Navigation |
+| `--lb-navy` | `#021934` | `#E6EEF5` | Überschriften, Kopfzeile am Desktop |
+| `--lb-sky` | `#76CAE5` | `#0B6AAE` | Akzente, Markierungen, Badges |
+| `--lb-bg` | `#F4F7FA` | `#0A1220` | Seitenhintergrund |
+| `--lb-surface` | `#FFFFFF` | `#111C2E` | Karten |
+| `--lb-warn` | `#C2410C` | `#FB923C` | Warteliste, „nur noch 2 Plätze“ |
+| `--lb-danger` | `#B91C1C` | `#F87171` | Absage |
+| `--lb-success` | `#15803D` | `#4ADE80` | „Dabei“ (immer zusätzlich mit Symbol) |
+
+Die Kontraste werden gegen WCAG AA geprüft.
+
+- **Schrift**:
+  - **Fjalla One** für Überschriften, Abschnittslabels (Großbuchstaben, Laufweite +0,02em) und große Zahlen (Belegung, Datum).
+  - **Lato** (400/700) für Fließtext und Bedienelemente.
+  - Selbst gehostet über `@fontsource`.
+- **Formen**: Radius 12 px (Karten) bzw. 999 px (Chips); Schatten nur sehr dezent; Abstände in 4-px-Schritten.
+- **Icons**: Lucide (Strich-Icons); Sport-Icons für Rudel ergänzt (Schwimmen, Rennrad, Laufen, Langlauf).
+- **Navigation**: am Handy eine Leiste unten (Start, Kalender, Chats, Rudel, Profil) mit Badges; am Desktop eine Seitenleiste.
+- **Lemming-Charakter**: Logo in der Kopfzeile und auf der Login-Seite; Texte locker und freundlich („Du bist dabei!“), aber ohne Maskottchen-Overkill.
+- Das Mockup ist die visuelle Referenz: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>, Quelldateien in `docs/mockup/project/*.dc.html`.
+
+### 12.5 Konventionen für Mitwirkende
+
+1. **Ablauf**: Issue mit Verweis auf die Spec-ID → Branch `feat/F-EVT-05-series-split` → PR mit Beschreibung, Screenshots bei Oberflächen-Änderungen und den ausgeführten Prüfbefehlen → Review durch eine weitere Person (Mensch, Claude-Code-Review als Ergänzung) → Squash-Merge.
+2. **Definition of Done**:
+   - CI grün (ruff, mypy, pytest, eslint, tsc, vitest, Playwright-Smoke-Tests)
+   - Migration mit Downgrade
+   - API-Client neu generiert
+   - i18n-Schlüssel ergänzt
+   - Rechte in `authz.py` mit Test
+   - Spec bei Abweichungen angepasst
+3. **Architekturregeln**:
+   - Keine Fachlogik in Routern.
+   - Keine Rechteprüfungen außerhalb von `authz.py`.
+   - Keine direkten Meili-Aufrufe außerhalb von `search/`.
+   - Jede Benachrichtigung läuft über `notify.emit(event)` und nicht direkt über Push oder Mail.
+   - Kein Zugriff auf Fremdsysteme aus Request-Handlern, nur über Jobs. Ausnahme ist der Zitadel-Callback.
+4. **Entscheidungen** von Gewicht werden als ADR in `docs/adr/` festgehalten.
+5. **Secrets** nur in `.env` auf dem Server bzw. in GitHub Environments; `.env.example` hält alle Schlüssel aktuell.
+6. **Testdaten**: Seed-Skript `backend/app/dev/seed.py` mit fiktiven Mitgliedern, Rudeln, Serien und Chats. **Nie** echte Mitgliederdaten in Tests, Fixtures oder Screenshots.
+
+---
+
+## 13. Phasen, Pilot, offene Punkte
+
+### 13.1 Phasen und Meilensteine
+
+| Phase | Inhalt | Ergebnis / Meilenstein |
+|---|---|---|
+| **0 – Spec & Mockup** | diese Spezifikation, Design-Mockup, Abstimmung mit dem Vorstand (Datenschutz, Pilot-Rudel, Hosting) | **M0**: Spec v1.0 freigegeben |
+| **1 – Fundament** | Repo, CI, Compose-Stack (dev + prod), Zitadel mit Branding, BFF-Login, easyVerein-Abgleich mit Zugangsprüfung und Admin-Bericht, App-Rahmen (Navigation, Design-Tokens, i18n, PWA-Grundgerüst), Seed-Daten | **M1**: Ein echtes Mitglied kann sich anmelden und sieht ein leeres Gerüst; Ausgetretene kommen nicht hinein |
+| **3 – Ausbau** | Mitfahrten inkl. Fahrt-Chat; Umfragen und Terminfindung; Neuigkeiten; Gäste; Mail-Digest; Google-Kalender-Abgleich; Moderation und Meldungen; Offline-Warteschlange; Verbesserungen aus dem Pilot | **M3**: alle Funktionen der ersten Version fertig |
+
+### 13.2 Pilot
+
+- **Pilot-Rudel**: ein aktives Rudel mit 20–40 Personen, regelmäßiger Serie, Chat-Bedarf und gemischter Technik-Affinität. Vorschlag: ein Schwimm- oder Lauf-Trainingsrudel; Entscheidung durch den Vorstand.
+- **Erfolgskriterien** für den Umstieg:
+  - ≥ 75 % der Pilot-Mitglieder haben sich angemeldet, ≥ 50 % nutzen die App wöchentlich;
+  - ≥ 60 % der iOS-Nutzer:innen haben die PWA installiert und Push aktiviert;
+  - keine Datenverluste, keine falschen Benachrichtigungen bei Serienänderungen;
+  - kein offener Fehler der Stufe „kritisch“;
+  - Feedback-Umfrage mit einer mittleren Zufriedenheit ≥ 4/5.
+- **Feedback-Kanal**: Thema „Feedback Lemmingbau“ im Pilot-Rudel plus eine Umfrage am Ende.
+
+### 13.3 Abnahme und Tests (Auszug)
+
+- **Unit-Tests für Serien** (`recurrence.py`):
+  - wöchentlich Mo+Mi über die Zeitumstellung März/Oktober;
+  - monatlich am letzten Donnerstag;
+  - Ende nach *n* Terminen;
+  - nicht existierende bzw. doppelte Ortszeit;
+  - Split mit Regeländerung;
+  - Kürzen mit verwaisten Abweichungen;
+  - Uhrzeit-Änderung bei bestehenden Zusagen.
+- **Integrationstests** (Postgres):
+  - Warteliste unter Nebenläufigkeit (20 gleichzeitige Zusagen bei Limit 16);
+  - Nachrücken mit Gästen;
+  - Fahrt-Plätze unter Nebenläufigkeit;
+  - Matrix aller Rechte (§ 4);
+  - Such-ACL (privates Rudel, DM, Austritt);
+  - easyVerein-Zuordnung inklusive Konflikten und Löschschutz.
+- **E2E (Playwright, Compose-Stack mit Zitadel-Testinstanz und easyVerein-Mock)**:
+  1. Login mit Mail-Code → Onboarding → Rudel beitreten.
+  2. Serie anlegen → einzelnen Termin absagen → Benachrichtigung in der Glocke beim Mitglied mit Zusage.
+  3. Limit 2, drei Zusagen → Warteliste → eine Absage → Nachrücken.
+  4. Chat in zwei Browser-Kontexten: Nachricht, Antwort, Reaktion und @Erwähnung kommen in Echtzeit an.
+  5. Mitfahrt anbieten → mitfahren → Fahrer sagt ab → Mitfahrer:in wird benachrichtigt.
+  6. Suche „schwimen“ findet den Termin, aber nicht den Inhalt eines fremden privaten Rudels.
+  7. Der iCal-Feed ist gültig (Validierung mit der `icalendar`-Bibliothek) und enthält den abgesagten Termin mit `STATUS:CANCELLED`.
+- **Manuelle Tests**: PWA-Installation und Push auf iPhone (iOS 17/18/26) und Android; Mail-Zustellung (Gmail, GMX, web.de, Outlook) ohne Spam-Einstufung; Dark Mode; Screenreader-Stichprobe (VoiceOver).
+
+### 13.5 Offene Punkte
+
+| # | Punkt | Wer entscheidet | Bis |
+|---|---|---|---|
+| 1 | **Hosting**: Hetzner Cloud oder Cygnus-Server (AVV, Kosten, wer betreibt) | Vorstand + Admin | M0 |
+| 2 | **Pilot-Rudel** auswählen | Vorstand | M1 |
+| 3 | Datenschutz: deckt die Datenschutzordnung bzw. -information die App ab? Ggf. ergänzen; Vorstandsbeschluss | Vorstand | M1 |
+| 4 | Name der App in der Oberfläche („Lemmingbau“? „Lemminge“? „Rudel“?) und App-Icon | Vorstand / Mitglieder | M1 |
+| 5 | Google-Workspace-Admin: SMTP-Relay freischalten (IP bzw. Konto), Abteilungskalender anlegen, Service Account, OAuth-Client für Zitadel-Google-Login | GWS-Admin | M1 |
+| 6 | easyVerein: Zuordnung Gruppen → Abteilungen; API-Token mit Leserechten für Lemmingbau (getrennt vom Sync-Token) | Mitgliederverwaltung | M1 |
+| 7 | Standard-Rudel und Abteilungs-Rudel festlegen (Startstruktur) | Abteilungsleitungen | M2 |
+| 8 | Vereinsorte (Fächerbad, Sonnenbad, Turmberg …) als Startliste | Abteilungsleitungen | M2 |
+| 10 | Apple Developer Account (99 $/Jahr) und Google-Play-Konto für Phase 5 | Vorstand | Phase 5 |
+
+---
+
+## 14. Änderungsprotokoll
+
+| Version | Datum | Änderung |
+|---|---|---|
+| 0.1 | 2026-10-08 | Erster vollständiger Entwurf auf Basis der Anforderungsrunde (Stack, Login, Rudel, Chat-Modell, Mitfahrten, Benachrichtigungen, Datenschutz-Optionen) |
