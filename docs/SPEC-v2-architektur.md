@@ -3,6 +3,8 @@
 > Status: **Entwurf v0.2** · Stand: 2026-10-10 · Ergänzt [`SPEC.md`](SPEC.md)
 >
 > Mockup: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>
+>
+> Plattform-Aspekte (eine gemeinsame App „clubforge“ für alle Vereine, Vereinswahl, Erweiterungen, Push-Gateway): [`SPEC-plattform.md`](SPEC-plattform.md)
 
 ## 0. Worum es geht
 
@@ -121,7 +123,7 @@ Die Web-Variante über React Native Web ist am Desktop weniger „webby“: Text
 
 ### 3.3 Push
 
-- **iOS und Android**: `expo-notifications` mit **direktem Versand über APNs bzw. FCM** aus dem Worker (nicht über den Expo-Push-Dienst, damit keine Inhalte über einen weiteren US-Dienstleister laufen).
+- **iOS und Android**: `expo-notifications`; der Versand läuft über das **zentrale Push-Gateway** des Projekts (SPEC-plattform § 7.1). Die Instanzen senden einheitlich Web Push mit Ende-zu-Ende-verschlüsseltem Inhalt, das Gateway setzt das auf APNs bzw. FCM um. Nicht über den Expo-Push-Dienst, damit kein weiterer US-Dienstleister in der Kette ist.
 - **Web**: Web Push (VAPID) über einen eigenen Service Worker, wie in SPEC.md § 8.4.
 - Inhalte minimal, Bündelung, Ruhezeiten: wie in SPEC.md F-NOT.
 

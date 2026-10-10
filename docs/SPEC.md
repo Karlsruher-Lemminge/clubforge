@@ -1,7 +1,9 @@
 # Lemmingbau – Spezifikation
 
 >
-> Status: **Entwurf v0.3** · Stand: 2026-10-10 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
+> Status: **Entwurf v0.4** · Stand: 2026-10-10 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
+>
+> **Plattform/Open Source**: Lemmingbau ist die Instanz der Lemminge auf Basis des Open-Source-Projekts **clubforge** (Arbeitstitel). Produkt vs. Instanz, Konfiguration, de/en, Erweiterungen, gemeinsame App und zentrale Dienste: [`docs/SPEC-plattform.md`](SPEC-plattform.md). Wo diese Spec „Rudel“, Vereinsfarben oder easyVerein nennt, ist das Instanz-Konfiguration bzw. ein Adapter.
 >
 > **Mockup (klickbar)**: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT> · Quelldateien in [`docs/mockup/`](mockup/)
 >
@@ -958,7 +960,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | **NF-UX-01** | Mobile-first ab 360 px Breite; am Desktop ab 1024 px eine Seitenleiste; Dark Mode folgt dem System und ist manuell umschaltbar |
 | **NF-UX-02** | Optimistische Updates für Zusage, Reaktion und Nachricht; Rücknahme mit Fehlermeldung, falls der Server ablehnt |
 | **NF-COMP-01** | Unterstützt: iOS Safari ≥ 16.4, Android Chrome der letzten 2 Jahre, Desktop Chrome, Firefox, Safari und Edge in den aktuellen Versionen |
-| **NF-I18N-01** | Alle Texte in `i18next`-Dateien (`de`), keine fest eingebauten Strings in Komponenten; Datums- und Zahlenformate über `Intl` bzw. `date-fns/locale/de`; Backend-Texte (Mails, Push) über `babel`/gettext |
+| **NF-I18N-01** | **Deutsch und Englisch von Anfang an** (SPEC-plattform § 3): alle Texte in `i18next`-Dateien (`de`, `en`), Begriffe pro Instanz überschreibbar, keine fest eingebauten Strings in Komponenten; Datums- und Zahlenformate über `Intl` bzw. `date-fns/locale/de`; Backend-Texte (Mails, Push) über `babel`/gettext |
 | **NF-SEC-01** | OWASP ASVS Level 2 als Richtschnur: CSP ohne `unsafe-inline` für Skripte, HSTS, sichere Cookies, Rate-Limits, Eingabevalidierung über Pydantic, Ausgabe-Escaping (Markdown wird serverseitig bereinigt gerendert bzw. clientseitig mit Allowlist), keine Secrets im Repo |
 | **NF-SEC-02** | Uploads: MIME-Erkennung per Inhalt, Allowlist der Typen, Bildverarbeitung in eigenem Worker-Prozess mit Ressourcenlimit; optional ClamAV-Scan |
 | **NF-SEC-03** | Abhängigkeiten: Renovate bzw. Dependabot; `pnpm` mit `minimumReleaseAge` (7 Tage); `uv.lock` und `pnpm-lock.yaml` versioniert; Container-Scan (Trivy) in der CI |
@@ -1293,5 +1295,6 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.4 | 2026-10-10 | Verweis auf SPEC-plattform (clubforge); NF-I18N-01 auf de+en |
 | 0.3 | 2026-10-10 | § 12.6 Vorbereitung auf Variante B (Verweis auf den Umstiegspfad in SPEC-v2 § 13) |
 | 0.1 | 2026-10-08 | Erster vollständiger Entwurf auf Basis der Anforderungsrunde (Stack, Login, Rudel, Chat-Modell, Mitfahrten, Benachrichtigungen, Datenschutz-Optionen) |
