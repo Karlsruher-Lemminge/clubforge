@@ -1,6 +1,6 @@
 # Lemmingbau – Spezifikation, Teil B: Zielarchitektur „local-first“
 
-> Status: **Entwurf v0.1** · Stand: 2026-10-08 · Ergänzt [`SPEC.md`](SPEC.md)
+> Status: **Entwurf v0.2** · Stand: 2026-10-10 · Ergänzt [`SPEC.md`](SPEC.md)
 >
 > Mockup: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>
 
@@ -342,7 +342,7 @@ lemmingbau/
 | Phase | Variante B: was sich ändert |
 |---|---|
 | **0 – Spec & Mockup** | unverändert |
-| **0b – Spike (2–3 Wochen)** | **neu**. Prototyp mit Expo-App (iOS, Android, Web), Zitadel-Login, PowerSync mit zwei Tabellen (Termine und Zusagen) und einem Chat; Commands über FastAPI; Offline-Test (Flugmodus); Web-Desktop-Kalender; Web Push; Suche mit `pg_search` („schwimen“). **Go/No-go-Kriterien**: Sync < 1 s, Offline-Zusage funktioniert, die Web-Desktop-Ansicht ist akzeptabel, die Sync-Regeln lassen sich mit Contract-Tests abbilden, das Team traut sich Expo zu. **Bei No-go** gilt Variante A (SPEC.md), die übernimmt Outbox, PITR, Zitadel-Provisionierung, imgproxy und OpenTelemetry trotzdem (siehe § 12) |
+| **0b – Spike (2–3 Wochen)** | **neu**. Prototyp mit Expo-App (iOS, Android, Web), Zitadel-Login, PowerSync mit zwei Tabellen (Termine und Zusagen) und einem Chat; Commands über FastAPI; Offline-Test (Flugmodus); Web-Desktop-Kalender; Web Push; Suche mit `pg_search` („schwimen“). **Go/No-go-Kriterien**: Sync < 1 s, Offline-Zusage funktioniert, die Web-Desktop-Ansicht ist akzeptabel, die Sync-Regeln lassen sich mit Contract-Tests abbilden, das Team traut sich Expo zu. **Bei No-go** gilt Variante A (SPEC.md) mit B-Vorbereitung (§ 13.2); Outbox, PITR, Zitadel-Provisionierung, imgproxy und OpenTelemetry übernimmt sie trotzdem (siehe § 12) |
 | **1 – Fundament** | zusätzlich: Outbox mit Dispatcher, RLS-Grundgerüst, PowerSync-Dienst, WAL-G, OTel; Zitadel-Provisionierung statt Prüfung nach dem Login |
 | **2 – Pilot-Kern** | Funktionsumfang wie SPEC.md. Der Pilot läuft **direkt mit den nativen Apps** (TestFlight bzw. interner Test in Google Play) plus Web |
 | **3 – Ausbau** | wie SPEC.md, dazu semantische Suche (Embeddings) und das Widget „Nächster Termin“ |
@@ -369,11 +369,65 @@ Diese Punkte haben ein gutes Verhältnis von Nutzen zu Komplexität und sollen i
 
 ---
 
-## 13. Offene Entscheidungen zu Variante B
+## 13. Umstiegspfad: erst A, später B
+
+### 13.1 Geht das?
+
+Ja. Der Wechsel besteht aus zwei **unabhängigen** Umbauten:
+- vom Laden per REST auf lokale Daten (local-first);
+- von der PWA mit Capacitor-Hülle auf native Apps mit Expo.
+
+Das Backend, also der fachlich wertvollere Teil, bleibt weitgehend erhalten.
+
+| Bereich | Was beim Wechsel passiert | Aufwand |
+|---|---|---|
+| Backend-Fachlogik (Datenmodell, `authz.py`, `recurrence.py`, Benachrichtigungen, easyVerein, Zitadel) | bleibt fast vollständig | gering |
+| Outbox, PITR, Zitadel-Provisionierung, imgproxy, OpenTelemetry | werden nach § 12 ohnehin schon in A gebaut | keiner |
+| Schreibzugriffe | REST-Endpunkte werden zu Commands (§ 4.1); trivial, wenn A sie schon so schneidet | gering bis mittel |
+| **Datenzugriff in der App** | statt TanStack-Query-Abfragen Live-Queries auf der lokalen SQLite; der eigene WebSocket-Hub entfällt; **jeder Bildschirm ist betroffen** | **hoch** |
+| **Native Apps** | Die Capacitor-Hülle wird durch Expo ersetzt, die Oberfläche in React Native neu gebaut; Logik und Hooks lassen sich teilweise übernehmen | **hoch** |
+| Server-Suche | Meilisearch kann bleiben; `pg_search` ist optional | optional |
+| Sync-Regeln und Contract-Tests | neu (§ 2.3, § 5.3) | mittel |
+| Übergangsbetrieb | alte und neue App-Versionen parallel, Schema nach dem Expand-Contract-Muster, Pilot-Nutzer:innen erleben den Wechsel mit | mittel |
+
+**Gesamtbild**: „Erst A, dann B“ kostet insgesamt **mehr** als „gleich B“, vor allem weil die Oberfläche zweimal entsteht und die Datenzugriffe aller Bildschirme umgebaut werden. Dafür kommt A schneller zum Pilot und mit weniger Risiko. Sinnvoll ist der Weg, wenn der Spike in Phase 0b scheitert oder anfangs zu wenige Leute für Expo bzw. React Native da sind.
+
+### 13.2 Variante A mit B-Vorbereitung (verbindlich, falls A gebaut wird)
+
+Diese Regeln kosten in A wenig, machen den späteren Wechsel aber deutlich billiger:
+
+1. **Schreibzugriffe als Commands schneiden**, also `POST /api/v1/commands/{name}` statt beliebiger PATCH-Kombinationen. Die App erzeugt UUIDv7-IDs selbst; jeder Command ist idempotent (`Idempotency-Key`).
+2. **Plätze und Warteliste entscheidet nur der Server.** Die App zeigt einen Zustand „wird bestätigt“; Antworten wie „Warteliste Platz 2“ werden sauber zurückgespielt. Das ist in A und B dasselbe Bedienkonzept.
+3. **Outbox von Anfang an** (§ 4.2) statt direkt eingestellter Jobs.
+4. **Rechte zusätzlich als SQL-Funktionen bzw. RLS** (§ 4.4), nicht nur in Python. Dieselben Funktionen braucht später das Ableiten der Sync-Regeln.
+5. **Datenzugriff in der App kapseln**: Bildschirme verwenden ausschließlich Domänen-Hooks aus `packages/core` bzw. `src/data/`, z. B. `useOccurrences()`, `useConversationMessages()` oder `useSetCommitment()`, nie TanStack Query oder `fetch` direkt. Beim Wechsel wird die Implementierung der Hooks getauscht, nicht die Bildschirme.
+6. **Gemeinsamen Kern früh herauslösen**: zod-Schemas, Formatierung, Serien-Anzeige, i18n-Texte und der generierte API-Client kommen in ein eigenes Paket `packages/core`, das auch eine Expo-App nutzen kann.
+7. **Das Datenmodell sync-tauglich halten**:
+   - UUID-Primärschlüssel;
+   - `updated_at` überall;
+   - Weichlöschen (`deleted_at`) statt hartem Löschen bei synchronisierbaren Tabellen;
+   - keine Logik, die nur in Datenbank-Triggern steckt und die die App kennen müsste;
+   - `wal_level=logical` schon in A aktivieren.
+8. **Nicht in Capacitor investieren.** Solange B eine Option ist, bleibt A eine reine PWA. Native Apps entstehen gleich mit Expo und nicht über eine Capacitor-Zwischenstufe.
+9. **Komponenten nach dem shadcn-Muster** mit denselben Design-Tokens (CSS-Variablen bzw. Tailwind-Konfiguration) bauen, die NativeWind später übernehmen kann.
+
+### 13.3 Empfohlene Reihenfolge, falls A zuerst kommt
+
+| Schritt | Inhalt | Ergebnis |
+|---|---|---|
+| A | PWA mit REST, alle Regeln aus § 13.2 | Pilot und Umstieg des Vereins |
+| A → A+ | Das **PowerSync-Web-SDK** kommt in die bestehende React-Web-App; nur die Domänen-Hooks werden umgestellt, die Oberfläche bleibt | Die Web-App wird sofort und offline nutzbar, ohne neue Oberfläche |
+| A+ → B | **Expo-App** für iOS und Android auf `packages/core` und PowerSync-React-Native; Web bleibt die React-DOM-Oberfläche (Ausweichweg nach § 3.2) oder zieht später auf Expo Web um | echte Store-Apps |
+
+Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
+
+---
+
+## 14. Offene Entscheidungen zu Variante B
 
 | # | Entscheidung | Empfehlung |
 |---|---|---|
-| B1 | Variante A oder B | **B**, abgesichert durch den Spike in Phase 0b mit festen Go/No-go-Kriterien |
+| B1 | Variante A oder B | **B**, abgesichert durch den Spike in Phase 0b mit festen Go/No-go-Kriterien; bei No-go A mit B-Vorbereitung (§ 13.2) |
 | B2 | Eine UI-Codebasis (Expo Web) oder eigene Web-Oberfläche | eine Codebasis; Ausweichweg nach § 3.2 |
 | B3 | Server-Suche `pg_search` oder Meilisearch | `pg_search` mit Messung im Spike; Meilisearch als Ausweichweg |
 | B4 | EAS (Expo-Cloud-Builds, kostenpflichtig ab gewisser Nutzung) oder eigene Builds in GitHub Actions | anfangs EAS Free bzw. Starter, später bei Bedarf eigene Builds |
@@ -381,7 +435,7 @@ Diese Punkte haben ein gutes Verhältnis von Nutzen zu Komplexität und sollen i
 
 ---
 
-## 14. Änderungsprotokoll
+## 15. Änderungsprotokoll
 
 | Version | Datum | Änderung |
 |---|---|---|

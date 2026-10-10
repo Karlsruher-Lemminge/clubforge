@@ -1,11 +1,11 @@
 # Lemmingbau – Spezifikation
 
 >
-> Status: **Entwurf v0.2** · Stand: 2026-10-08 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
+> Status: **Entwurf v0.3** · Stand: 2026-10-10 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
 >
 > **Mockup (klickbar)**: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT> · Quelldateien in [`docs/mockup/`](mockup/)
 >
-> **Architektur-Variante B** (local-first, native Apps, Outbox …): [`docs/SPEC-v2-architektur.md`](SPEC-v2-architektur.md). Sie ersetzt nur §§ 7, 8, 11 und 12 dieser Spec und lässt die Fachlichkeit (§§ 1–6, 9, 10, 13) unverändert.
+> **Architektur-Variante B** (local-first, native Apps, Outbox …): [`docs/SPEC-v2-architektur.md`](SPEC-v2-architektur.md). Sie ersetzt nur §§ 7, 8, 11 und 12 dieser Spec und lässt die Fachlichkeit (§§ 1–6, 9, 10, 13) unverändert. Der Umstiegspfad „erst A, später B“ steht dort in § 13.
 
 Diese Spezifikation ist die verbindliche Grundlage für die Entwicklung. Wer etwas ändert, ändert es per Pull Request an dieser Datei und vermerkt das im Änderungsprotokoll (§ 14). Anforderungen haben stabile IDs (`F-…` für funktionale, `NF-…` für nicht-funktionale Anforderungen). Commits, Tests und Issues verweisen auf diese IDs.
 
@@ -1208,6 +1208,21 @@ Die Kontraste werden gegen WCAG AA geprüft.
 5. **Secrets** nur in `.env` auf dem Server bzw. in GitHub Environments; `.env.example` hält alle Schlüssel aktuell.
 6. **Testdaten**: Seed-Skript `backend/app/dev/seed.py` mit fiktiven Mitgliedern, Rudeln, Serien und Chats. **Nie** echte Mitgliederdaten in Tests, Fixtures oder Screenshots.
 
+### 12.6 Vorbereitung auf Variante B
+
+Wird Variante A gebaut, gelten **zusätzlich** die Regeln aus [`SPEC-v2-architektur.md` § 13.2](SPEC-v2-architektur.md#132-variante-a-mit-b-vorbereitung-verbindlich-falls-a-gebaut-wird). Damit bleibt der spätere Wechsel auf local-first bzw. native Apps bezahlbar (Weg A → A+ → B, § 13.3 dort):
+- Schreibzugriffe als idempotente Commands;
+- Outbox;
+- Rechte auch als SQL/RLS;
+- Datenzugriff in der App nur über Domänen-Hooks;
+- gemeinsamer Kern in `packages/core`;
+- sync-taugliches Datenmodell;
+- keine Investition in Capacitor.
+
+Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
+- **Native Apps:** Die in § 13.1 (Phase 5) genannten Capacitor-Apps entfallen. Native Apps entstehen direkt mit Expo.
+- **Benachrichtigungen:** Die Architekturregel „`notify.emit(event)`“ aus § 12.5 wird über die Outbox umgesetzt.
+
 ---
 
 ## 13. Phasen, Pilot, offene Punkte
@@ -1278,4 +1293,5 @@ Die Kontraste werden gegen WCAG AA geprüft.
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.3 | 2026-10-10 | § 12.6 Vorbereitung auf Variante B (Verweis auf den Umstiegspfad in SPEC-v2 § 13) |
 | 0.1 | 2026-10-08 | Erster vollständiger Entwurf auf Basis der Anforderungsrunde (Stack, Login, Rudel, Chat-Modell, Mitfahrten, Benachrichtigungen, Datenschutz-Optionen) |
