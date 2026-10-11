@@ -1,7 +1,7 @@
 # Lemmingbau – Spezifikation
 
 >
-> Status: **Entwurf v0.4** · Stand: 2026-10-10 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
+> Status: **Entwurf v0.5** · Stand: 2026-10-11 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
 >
 > **Plattform/Open Source**: Lemmingbau ist die Instanz der Lemminge auf Basis des Open-Source-Projekts **clubforge** (Arbeitstitel). Produkt vs. Instanz, Konfiguration, de/en, Erweiterungen, gemeinsame App und zentrale Dienste: [`docs/SPEC-plattform.md`](SPEC-plattform.md). Wo diese Spec „Rudel“, Vereinsfarben oder easyVerein nennt, ist das Instanz-Konfiguration bzw. ein Adapter.
 >
@@ -248,7 +248,7 @@ Als Rudel-Admin lege ich fest, wer in meinem Rudel was darf.
 - AK5: Abgesagte Termine bleiben sichtbar: durchgestrichen, mit Grund und Markierung „abgesagt“.
 
 **F-EVT-02: Termin-Detail**
-- AK1: Titel, Datum und Zeit (mit Hinweis „Serie: jeden Mi“), Ort mit Karten-Link (Apple bzw. Google Maps je nach Gerät), Beschreibung (Markdown-light), Rudel, Verantwortliche für **diesen** Termin, Anhänge.
+- AK1: Titel, Datum und Zeit (mit Hinweis „Serie: jeden Mi“), Ort mit Karten-Link (Apple bzw. Google Maps je nach Gerät), Beschreibung (Markdown-light), Rudel, Verantwortliche für **diesen** Termin, Strecken mit Kartenvorschau (F-EVT-11), Anhänge.
 - AK2: Ein Zusage-Block (F-RSVP-01) und Zählungen (dabei, vielleicht, Warteliste, abgesagt). Die Teilnehmerliste ist aufklappbar.
 - AK3: Abschnitt Mitfahrten (F-RIDE-02).
 - AK4: Event-Chat (F-CHAT-05) als Vorschau mit den letzten drei Nachrichten, Tipp öffnet den Chat.
@@ -313,6 +313,35 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
 
 **F-EVT-10: Anhänge an Events**
 - AK1: Dateien wie Ausschreibungen, Startlisten oder GPX-Tracks können am Event (für alle Termine) oder an einem einzelnen Termin hängen. Erlaubt sind bis zu 10 Dateien mit je ≤ 20 MB.
+- AK2: GPX-Dateien werden zusätzlich als **Strecke** ausgewertet und dargestellt (F-EVT-11).
+
+**F-EVT-11: Strecken (GPX)**
+Als Verantwortliche:r hänge ich die geplante Runde an den Termin, damit alle Strecke, Länge und Höhenmeter vorher sehen und sie aufs eigene Gerät laden können.
+- AK1: **Hochladen**:
+  - GPX 1.0 und 1.1 werden an einem Event (gilt für alle Termine), an einem einzelnen Termin (ersetzt dort die Strecken des Events) oder in einer Chat-Nachricht akzeptiert.
+  - Unterstützt werden Tracks (`trk`, auch mit mehreren Segmenten) und Routen (`rte`).
+  - Pro Termin sind bis zu 5 Strecken möglich, jeweils mit eigenem Namen, z. B. „Lange Runde“ und „Kurze Runde“. Vorbelegt ist der Name aus der Datei.
+  - Strecken an Event bzw. Termin hängen dürfen alle, die den Termin bearbeiten dürfen (§ 4.3).
+- AK2: **Auswertung** (Worker, < 10 s nach dem Upload):
+  - Distanz, Anstieg und Abstieg (geglättet, Schwelle 5 m gegen GPS-Rauschen), minimale und maximale Höhe.
+  - Start- und Zielpunkt, Begrenzungsrechteck und Rundkurs ja/nein (Start und Ziel < 200 m auseinander).
+  - Eine vereinfachte Linie für die Karte (Douglas-Peucker, ≤ 1.000 Punkte) und ein Höhenprofil (≤ 500 Stützpunkte).
+  - Fehlen Höhenangaben, werden Anstieg und Profil als „keine Höhendaten“ angezeigt.
+- AK3: **Anzeige im Termin**:
+  - Eine Strecken-Karte mit Linie, Start- und Zielmarkierung und den Kennzahlen, z. B. „84 km · 1.150 hm · Rundkurs“.
+  - Darunter ein Höhenprofil; beim Berühren des Profils wandert ein Punkt auf der Karte mit.
+  - Ein Tipp öffnet die Vollbild-Karte mit Zoom und Verschieben (§ 8.8).
+  - In der Kalenderliste steht bei Terminen mit Strecke ein Badge mit den Kennzahlen.
+- AK4: **Herunterladen und Weitergeben**:
+  - „GPX herunterladen“ liefert die bereinigte Datei (AK5).
+  - Auf dem Smartphone öffnet „Öffnen in …“ das Teilen-Menü, z. B. für Komoot, Garmin Connect oder Wahoo.
+- AK5: **Datenschutz**:
+  - Aus der gespeicherten Datei werden Zeitstempel, Herzfrequenz, Trittfrequenz, Leistung, Geräte- und Personenangaben (`metadata/author`, `extensions`) entfernt; das Original wird nicht aufbewahrt.
+  - Enthält die Datei Zeitstempel (also eine aufgezeichnete Aktivität), weist die App vor dem Speichern darauf hin.
+  - Optional „Start und Ziel ausblenden“: die ersten und letzten 300 m werden aus Datei und Anzeige entfernt, z. B. wenn die Runde an der eigenen Haustür beginnt.
+- AK6: **Grenzen und Fehler**: Erlaubt sind bis zu 20 MB und 100.000 Punkte. Ungültige oder zu große Dateien bleiben als normaler Anhang erhalten, mit dem Hinweis „Strecke konnte nicht gelesen werden“.
+- AK7: **Links** zu Komoot, Strava, Garmin Connect oder RideWithGPS werden als Link-Vorschau angezeigt (F-CHAT-03 AK1). Ein automatischer Import über deren Schnittstellen ist nicht vorgesehen.
+- AK8: In Chats erscheint eine GPX-Datei als kompakte Strecken-Karte mit Kennzahlen; ein Tipp öffnet die Vollbild-Karte.
 
 ### 3.5 Teilnahme, Warteliste, Gäste (`F-RSVP`)
 
@@ -420,7 +449,7 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
   - Löschen moderierende Personen, sehen das die Autor:innen.
 - AK7: **Anhänge**: bis 10 pro Nachricht, je ≤ 20 MB.
   - Bilder werden serverseitig auf ≤ 2048 px verkleinert, als WebP gespeichert und von EXIF befreit (der Originalbild-Download bleibt optional). Mehrere Bilder erscheinen als Galerie.
-  - Dateien (PDF, Office, GPX, ZIP) bekommen ein Symbol mit Name und Größe. PDFs haben eine Vorschau der ersten Seite.
+  - Dateien (PDF, Office, GPX, ZIP) bekommen ein Symbol mit Name und Größe. PDFs haben eine Vorschau der ersten Seite, GPX-Dateien eine Strecken-Karte (F-EVT-11 AK8).
 - AK8: **Anpinnen**: Rudel-Admins können bis zu 5 Nachrichten pro Unterhaltung anpinnen; sie stehen unter „Infos“ und als Leiste oben.
 - AK9: **Umfrage einfügen**: Mit `POLL_CREATE` lässt sich direkt aus dem Eingabefeld eine Umfrage anlegen (F-POLL).
 - AK10: **Echtzeit**: Neue Nachrichten, Bearbeitungen, Löschungen und Reaktionen erscheinen bei allen Lesenden in < 1 s per WebSocket, ohne Neuladen.
@@ -442,8 +471,39 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 - AK3: Ich kann eine Person blockieren. Sie kann mir dann keine Direktnachrichten mehr schicken, und ihre Nachrichten in gemeinsamen Rudeln werden für mich zugeklappt.
 
 **F-CHAT-07: Moderation**
-- AK1: Jede Nachricht lässt sich melden (Grund auswählen und Freitext). Meldungen gehen an die Rudel-Admins und, bei Direktnachrichten, an die Vereins-Admins. Bei Direktnachrichten wird nur die gemeldete Nachricht für die Prüfenden sichtbar.
+- AK1: Jede Nachricht lässt sich melden; Ablauf und Bearbeitung der Meldungen stehen in F-CHAT-08.
 - AK2: Rudel-Admins können Themen sperren (nur Lesen), Themen verschieben (in ein anderes Rudel, in dem sie ebenfalls Admin sind) und Nachrichten löschen.
+
+**F-CHAT-08: Inhalte melden**
+Als Mitglied will ich beleidigende, belästigende oder unpassende Inhalte melden können, ohne dass die gemeldete Person erfährt, wer gemeldet hat. Die Funktion ist außerdem Voraussetzung für die Freigabe in den App-Stores, die für Apps mit nutzergenerierten Inhalten Melden, Blockieren und verbindliche Verhaltensregeln verlangen.
+- AK1: **Was sich melden lässt**: Nachrichten in allen Unterhaltungsarten (einschließlich Kommentaren zu Neuigkeiten), Neuigkeiten, Umfragen sowie Profile (Foto und freie Profiltexte).
+- AK2: **Ablauf**:
+  - Über das Kontextmenü (lange drücken bzw. „⋯“) „Melden“ wählen, dann einen Grund: Beleidigung oder Belästigung, Hass oder Diskriminierung, Drohung oder Gewalt, sexuelle Inhalte, persönliche Daten ohne Einwilligung, Spam oder Werbung, Sonstiges.
+  - Dazu optional ein Freitext (≤ 500 Zeichen) und das Häkchen „Person außerdem blockieren“ (F-CHAT-06 AK3).
+  - Nach dem Absenden bestätigt die App „Danke, die Meldung wird geprüft“, und der gemeldete Inhalt wird für die meldende Person sofort zugeklappt.
+- AK3: **Anonymität**: Die gemeldete Person erfährt nicht, wer gemeldet hat. Die Prüfenden sehen die meldende Person, damit sie nachfragen können.
+- AK4: **Zuständigkeit**:
+  - Inhalte in Rudel-Unterhaltungen (Kanal, Thema, Event-Chat von Rudel-Terminen): die Rudel-Admins dieses Rudels.
+  - Direktnachrichten, Fahrt-Chats, Neuigkeiten, Profile und Event-Chats vereinsweiter Termine: die Vereins-Admins.
+  - Richtet sich die Meldung gegen eine:n Rudel-Admin dieses Rudels, geht sie direkt an die Vereins-Admins.
+  - Ist eine Meldung nach **48 h** noch offen, wird sie zusätzlich an die Vereins-Admins eskaliert.
+- AK5: **Prüfansicht**:
+  - Gezeigt werden der gemeldete Inhalt mit Bearbeitungsverlauf, der Grund und die Zahl der Meldungen.
+  - Bei Gruppen-Unterhaltungen sind je 5 Nachrichten davor und danach als Kontext sichtbar. Bei Direktnachrichten sehen die Prüfenden **nur** die gemeldete Nachricht.
+  - Dazu kommt die Zahl früherer bestätigter Meldungen gegen dieselbe Person.
+  - Prüfende sehen keine Inhalte, die sie sonst nicht sehen dürften; die Ausnahme ist allein der gemeldete Inhalt.
+- AK6: **Entscheidungen**:
+  - **Verwerfen** (kein Verstoß).
+  - **Inhalt entfernen**: Moderationslöschung nach F-CHAT-03 AK6. Die Autor:in sieht den Hinweis „von der Moderation entfernt“ mit dem gewählten Grund.
+  - **Verwarnen**: Die Person bekommt eine Nachricht vom Verein mit Grund.
+  - **Schreibsperre**: 1, 7 oder 30 Tage, im Rudel (Rudel-Admins) oder vereinsweit (Vereins-Admins).
+  - **App-Zugang sperren**: nur Vereins-Admins (F-ADM-05).
+  - Mehrere Maßnahmen lassen sich kombinieren; jede braucht eine kurze Begründung.
+- AK7: **Rückmeldung**: Die meldende Person erfährt das Ergebnis („Inhalt entfernt“ bzw. „kein Verstoß festgestellt“), aber keine Details zu Maßnahmen gegen andere.
+- AK8: **Vorläufig zuklappen**: Melden **3 verschiedene** Personen denselben Inhalt, wird er bis zur Entscheidung für alle zugeklappt („Wird geprüft“). Die Schwelle ist in der Konfiguration änderbar, 0 schaltet das ab.
+- AK9: **Missbrauchsschutz**: Dieselbe Person kann denselben Inhalt nur einmal melden. Pro Person sind höchstens 10 Meldungen am Tag möglich. Gehäufte unbegründete Meldungen sehen die Vereins-Admins in der Prüfansicht.
+- AK10: **Verhaltensregeln**: Beim ersten Login und nach jeder Änderung der Regeln bestätigt jede Person die Verhaltensregeln des Vereins, eine kurze Seite, die der Vorstand festlegt. Ohne Bestätigung ist nur Lesen möglich. Verhaltensregeln und ein Kontakt für Meldungen sind in der App jederzeit erreichbar (Profil → „Hilfe & Regeln“).
+- AK11: **Nachvollziehbarkeit**: Jede Entscheidung landet im Audit-Log (F-ADM-09). Aufbewahrung siehe § 10.4.
 
 ### 3.8 Umfragen und Terminfindung (`F-POLL`)
 
@@ -483,7 +543,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 
 **F-SRCH-01: Globale Suche**
 - AK1: Ein Suchfeld steht oben auf der Startseite, im Chats-Tab und als Lupe in jeder Kopfzeile. Am Desktop öffnet `/` die Suche.
-- AK2: Die Suche läuft schon beim Tippen (ab 2 Zeichen, mit 150 ms Verzögerung). Ergebnisse kommen in < 100 ms serverseitig, gruppiert nach **Termine, Nachrichten, Themen, Personen, Rudel, Mitfahrten, Neuigkeiten, Dateien**.
+- AK2: Die Suche läuft schon beim Tippen (ab 2 Zeichen, mit 150 ms Verzögerung). Ergebnisse kommen in < 100 ms serverseitig, gruppiert nach **Termine, Nachrichten, Themen, Personen, Rudel, Mitfahrten, Neuigkeiten, Dateien**. Streckennamen (F-EVT-11) zählen zum Termin.
 - AK3: Sie toleriert Tippfehler („schwimen“ findet „Schwimmen“) und deutsche Wortformen und Komposita, soweit Meilisearch das kann. Synonyme werden von Admins gepflegt (z. B. Rad = Radsport = Soffi, Tri = Triathlon, SLL = Skilanglauf, Loppet = Lemming Loppet).
 - AK4: Facetten bzw. Filter: Typ, Rudel, Zeitraum (kommend, letzte 30 Tage, Jahr), von Person.
 - AK5: Treffer zeigen hervorgehobene Ausschnitte. Ein Tipp springt an die Stelle: zur Nachricht im Verlauf (mit Hervorhebung), zum Termin, ins Profil.
@@ -564,7 +624,7 @@ Der Admin-Bereich ist in der App (Route `/admin`) für Vereins-Admins erreichbar
   - Liste der E-Mail-Konflikte (mehrere Treffer, keine E-Mail, abgelehnte Anmeldungen der letzten 30 Tage).
   - Ein Konflikt wird manuell aufgelöst, indem eine Zitadel-Identität einem Mitglied zugeordnet wird; diese Zuordnung ist ein protokolliertes Override.
 - **F-ADM-05 Mitglieder**: Suche, Status (aus easyVerein, nur lesbar), Rollen, Rudel, letzte Anmeldung, Sitzungen beenden, App-Zugang sperren (zusätzlich zu easyVerein, z. B. bei Missbrauch).
-- **F-ADM-06 Meldungen**: Warteschlange gemeldeter Inhalte mit Aktionen (verwerfen, Nachricht löschen, Person verwarnen bzw. sperren).
+- **F-ADM-06 Meldungen**: Warteschlange aller Meldungen (F-CHAT-08) mit Filtern (offen, eskaliert, erledigt; nach Rudel und Grund) und den Entscheidungen aus F-CHAT-08 AK6. Offene Meldungen zeigen, wie lange sie schon warten. Rudel-Admins sehen dieselbe Ansicht, beschränkt auf ihre Rudel, auf der Rudel-Seite. Außerdem pflegen Vereins-Admins hier den Text der Verhaltensregeln (F-CHAT-08 AK10).
 - **F-ADM-07 Orte**: Vereinsorte pflegen (F-EVT-09).
 - **F-ADM-08 Suche**: Synonyme pflegen; Neuindizierung anstoßen.
 - **F-ADM-09 Audit-Log**:
@@ -616,12 +676,16 @@ Legende: ✓ = erlaubt, (C) = laut Capability, (eig.) = nur eigene, – = nicht 
 | Teilnehmerliste exportieren | – | ✓ | ✓ | – |
 | Mitfahrt anbieten / mitfahren | ✓ | ✓ | ✓ | ✓ |
 | Mitfahrende entfernen | (eig. Fahrt) | – | – | – |
+| Strecke (GPX) an Termin hängen / ändern | (eig.) | ✓ | ✓ | ✓ |
 | Thema anlegen | (C) | | ✓ | (C)¹ |
 | Im Kanal schreiben | (C) | | ✓ | (C)¹ |
 | Nachricht bearbeiten | (eig.) | | (eig.) | (eig.) |
 | Nachricht löschen | (eig.) | | ✓ im Rudel | ✓ nach Meldung |
 | Thema sperren / verschieben / anpinnen | – | | ✓ | ✓¹ |
 | Umfrage anlegen | (C) | | ✓ | (C)¹ |
+| Inhalt melden | ✓ | ✓ | ✓ | ✓ |
+| Meldungen prüfen und entscheiden | – | – | ✓ im Rudel² | ✓ |
+| Schreibsperre verhängen | – | – | ✓ im Rudel | ✓ vereinsweit |
 | Neuigkeit schreiben | (C) | | (C) | (C)¹ |
 | „Wichtig“-Mail an alle | – | | – | nur mit Rolle „Vorstand“ |
 | Rollen vergeben | – | | – | ✓ |
@@ -629,6 +693,8 @@ Legende: ✓ = erlaubt, (C) = laut Capability, (eig.) = nur eigene, – = nicht 
 | Audit-Log lesen | – | | – | ✓ |
 
 ¹ Gilt nur in Rudeln, deren Mitglied die Person ist; Vereins-Admin-Rechte geben keinen Lesezugriff auf fremde private Rudel.
+
+² Außer bei Meldungen gegen Rudel-Admins dieses Rudels; die gehen an die Vereins-Admins (F-CHAT-08 AK4). Für das Prüfen gemeldeter Inhalte gilt die Ausnahme aus F-CHAT-08 AK5.
 
 ---
 
@@ -661,7 +727,11 @@ Legende: **P** = Push, **M** = Mail sofort, **D** = im Digest, **G** = Glocke. D
 | Neuigkeit „Wichtig“ | Zielgruppe | ✓ | ✓ (immer) | – | ✓ | normal |
 | Beitrittsanfrage | Rudel-Admins | ✓ | – | – | ✓ | normal |
 | Beitritt bestätigt / abgelehnt, ins Rudel geholt | Betroffene:r | ✓ | – | – | ✓ | normal |
-| Neue Meldung | Rudel-Admins / Vereins-Admins | ✓ | ✓ | – | ✓ | normal |
+| Strecke an einem Termin hinzugefügt oder geändert | Zusage dabei | ✓ wenn < 24 h | – | – | ✓ | normal |
+| Neue Meldung | zuständige Rudel-Admins bzw. Vereins-Admins (F-CHAT-08 AK4) | ✓ | ✓ | – | ✓ | normal |
+| Meldung seit 48 h offen (Eskalation) | Vereins-Admins | ✓ | ✓ | – | ✓ | normal |
+| Ergebnis meiner Meldung | meldende Person | – | – | – | ✓ | niedrig |
+| Inhalt von der Moderation entfernt, Verwarnung oder Sperre | Betroffene:r | ✓ | ✓ | – | ✓ | normal |
 | Abgleich-Konflikt / Abgleich fehlgeschlagen | Vereins-Admins | – | ✓ | – | ✓ | normal |
 
 ---
@@ -731,6 +801,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | `commitment_guest` | `occurrence_id`, `host_member_id`, `name`, `note` | |
 | `place` | `id`, `name`, `street`, `zip`, `city`, `lat`, `lon`, `is_club_place` | |
 | `event_change_log` | `event_id`, `occurrence_id`, `by`, `at`, `diff` (jsonb) | Änderungsverlauf |
+| `route` | `id`, `attachment_id` (unique), `name`, `status` (`pending`/`ok`/`failed`), `distance_m`, `ascent_m`, `descent_m`, `ele_min`, `ele_max`, `is_loop`, `bbox` (jsonb), `start_lat`/`start_lon`, `end_lat`/`end_lon`, `line` (jsonb, GeoJSON LineString, vereinfacht), `profile` (jsonb, [Distanz, Höhe]), `point_count`, `trimmed_m` (Start/Ziel ausgeblendet), `had_timestamps` | F-EVT-11; Rechte und Besitz über den Anhang (`attachment`), gespeicherte Datei ist die bereinigte Fassung |
 
 **Materialisierung:**
 - Der Worker-Job `materialize_occurrences(event_id)` erzeugt bzw. aktualisiert die Termine im Fenster [heute − 0, heute + 18 Monate] nach den Regeln aus F-EVT-05.
@@ -759,7 +830,9 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | `attachment` | `id`, `owner_type`, `owner_id`, `file_id`, `sort` | an Nachricht, Event, Termin oder Neuigkeit |
 | `file` | `id`, `storage_key`, `mime`, `size`, `width`, `height`, `variants` (jsonb), `uploaded_by`, `scan_status` | |
 | `member_block` | `member_id`, `blocked_member_id` | |
-| `report` | `id`, `message_id`, `reporter_id`, `reason`, `status`, `handled_by` | |
+| `report` | `id`, `target_type` (`message`/`news_post`/`poll`/`member_profile`), `target_id`, `reporter_id`, `reason` (enum), `comment`, `scope` (`rudel`/`club`), `rudel_id`, `status` (`open`/`escalated`/`dismissed`/`actioned`), `escalated_at`, `decided_by`, `decided_at`, `decision_note`, `created_at` | F-CHAT-08; unique (`target_type`, `target_id`, `reporter_id`) |
+| `member_sanction` | `id`, `member_id`, `kind` (`warning`/`mute`/`block`), `rudel_id` (nullable = vereinsweit), `until`, `reason`, `report_id`, `by`, `created_at`, `lifted_at` | Schreibsperren und Verwarnungen |
+| `rules_acceptance` | `member_id`, `rules_version`, `accepted_at` | Bestätigung der Verhaltensregeln (F-CHAT-08 AK10) |
 
 **Umfragen und Neuigkeiten**
 
@@ -822,11 +895,13 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | Abteilungen/Rudel | `GET /departments`, `GET/POST /rudel`, `GET/PATCH /rudel/{id}`, `POST /rudel/{id}/join`, `POST /rudel/{id}/leave`, `GET/POST/DELETE /rudel/{id}/members[/{mid}]`, `GET/PUT /rudel/{id}/capabilities`, `GET/POST /rudel/{id}/join-requests[/{rid}/decide]` |
 | Events | `GET /occurrences?from&to&rudel&mine` (Kalender), `POST /events`, `GET/PATCH/DELETE /events/{id}` (mit `scope=all\|this_and_following` und `from_occurrence`), `POST /events/{id}/preview` (Vorschau der Folgen, F-EVT-05 AK4), `GET /occurrences/{id}`, `PATCH /occurrences/{id}` (nur dieser Termin), `POST /occurrences/{id}/cancel`, `POST /occurrences/{id}/uncancel`, `GET /occurrences/{id}/history` |
 | Zusagen | `PUT /occurrences/{id}/commitment` (eigene), `PUT /occurrences/{id}/commitments/{member_id}` (für andere), `GET /occurrences/{id}/commitments`, `POST /events/{id}/commitments:bulk`, `GET /occurrences/{id}/commitments.csv` |
+| Strecken | `GET /routes/{id}` (Kennzahlen, Linie, Profil), `GET /routes/{id}.gpx` (bereinigte Datei), `PATCH /routes/{id}` (Name, Start/Ziel ausblenden); angelegt wird eine Strecke automatisch, wenn eine GPX-Datei als Anhang gespeichert wird |
 | Mitfahrten | `GET/POST /occurrences/{id}/rides`, `PATCH /rides/{id}`, `POST /rides/{id}/cancel`, `POST /rides/{id}/join`, `POST /rides/{id}/leave`, `DELETE /rides/{id}/passengers/{mid}` |
-| Unterhaltungen | `GET /conversations?filter`, `POST /conversations` (Thema/DM), `GET/PATCH /conversations/{id}`, `GET /conversations/{id}/messages?before&after&around`, `POST /conversations/{id}/messages`, `PATCH/DELETE /messages/{id}`, `PUT/DELETE /messages/{id}/reactions/{emoji}`, `POST /conversations/{id}/read`, `PUT /conversations/{id}/notify-level`, `POST/DELETE /conversations/{id}/pins/{mid}`, `POST /messages/{id}/report`, `POST /occurrences/{id}/chat/messages` und `POST /rides/{id}/chat/messages` (erzeugen den Chat beim ersten Mal) |
+| Unterhaltungen | `GET /conversations?filter`, `POST /conversations` (Thema/DM), `GET/PATCH /conversations/{id}`, `GET /conversations/{id}/messages?before&after&around`, `POST /conversations/{id}/messages`, `PATCH/DELETE /messages/{id}`, `PUT/DELETE /messages/{id}/reactions/{emoji}`, `POST /conversations/{id}/read`, `PUT /conversations/{id}/notify-level`, `POST/DELETE /conversations/{id}/pins/{mid}`, `POST /occurrences/{id}/chat/messages` und `POST /rides/{id}/chat/messages` (erzeugen den Chat beim ersten Mal) |
 | Umfragen | `POST /polls` (mit Ziel-Unterhaltung), `GET /polls/{id}`, `PUT /polls/{id}/vote`, `POST /polls/{id}/options`, `POST /polls/{id}/close`, `POST /polls/{id}/reopen`, `POST /polls/{id}/create-event` |
 | Neuigkeiten | `GET/POST /news`, `GET/PATCH/DELETE /news/{id}`, `PUT/DELETE /news/{id}/reactions/{emoji}` |
 | Dateien | `POST /files` (liefert eine vorsignierte Upload-URL), `POST /files/{id}/complete`, `GET /files/{id}` (Weiterleitung auf eine vorsignierte Download-URL nach Rechteprüfung) |
+| Meldungen | `POST /reports` (`target_type`, `target_id`, `reason`, `comment`, `block`), `GET /me/reports` (eigene Meldungen mit Ergebnis), `GET /rudel/{id}/reports` (Rudel-Admins), `POST /reports/{id}/decide`, `GET/PUT /rules` (Verhaltensregeln), `POST /me/rules-acceptance` |
 | Suche | `GET /search?q&type&rudel&from&to&author` |
 | Benachrichtigungen | `GET /notifications`, `POST /notifications/read` |
 | Orte | `GET /places?query` (Vereinsorte und Geocoder) |
@@ -942,6 +1017,18 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 - Ein Bucket `lemmingbau-files`, privat. Zugriff nur über vorsignierte URLs mit 5 min Gültigkeit, ausgestellt nach der Rechteprüfung.
 - Struktur `files/{yyyy}/{mm}/{file_id}/{variant}`.
 
+### 8.8 Karten
+
+- **Darstellung**: MapLibre GL JS im Web. Die Strecken-Karte aus F-EVT-11 lädt erst, wenn sie ins Bild scrollt; in Listen gibt es nur Kennzahlen bzw. eine kleine SVG-Linie ohne Hintergrundkarte.
+- **Kartenkacheln**: OpenStreetMap-Vektorkacheln als **eine PMTiles-Datei im eigenen Object Storage** (Ausschnitt Deutschland und Alpenraum, Protomaps-Basemap), ausgeliefert über Caddy mit HTTP-Range-Requests.
+  - Kein Drittanbieter sieht dadurch IP-Adressen oder Kartenausschnitte.
+  - Die Datei wird halbjährlich aktualisiert.
+  - Alternative ist ein EU-Kachelanbieter mit AVV (offener Punkt 11).
+  - Die öffentlichen Kachelserver von openstreetmap.org sind für App-Nutzung nicht vorgesehen und werden nicht verwendet.
+- **Namensnennung**: „© OpenStreetMap-Mitwirkende“ steht sichtbar auf jeder Karte.
+- **GPX-Verarbeitung** im Worker mit `gpxpy`. Die Vereinfachung der Linie läuft per Douglas-Peucker. Das Ergebnis liegt in `route` (§ 6.2), damit Clients keine GPX-Dateien parsen müssen.
+- Der Karten-Link in F-EVT-02 (Apple bzw. Google Maps für Navigation zum Treffpunkt) bleibt davon unberührt.
+
 ---
 
 ## 9. Nicht-funktionale Anforderungen
@@ -990,9 +1077,10 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | Tätigkeit | Kategorien Betroffener | Datenkategorien | Empfänger | Löschfrist |
 |---|---|---|---|---|
 | Vereinskommunikation (Chat, Neuigkeiten) | Mitglieder | Nachrichten, Anhänge, Reaktionen | Mitglieder im jeweiligen Kontext; Hoster (AV) | siehe § 10.4 |
-| Trainings- und Veranstaltungsorganisation | Mitglieder, Gäste (nur Name) | Termine, Zusagen, Gästenamen, Mitfahrten | Mitglieder im Kontext, Google (Vereinskalender, ohne Teilnehmende) | Zusagen 24 Monate nach Termin, Gästenamen 3 Monate nach Termin |
+| Trainings- und Veranstaltungsorganisation | Mitglieder, Gäste (nur Name) | Termine, Zusagen, Gästenamen, Mitfahrten, Strecken (GPX, bereinigt nach F-EVT-11 AK5) | Mitglieder im Kontext, Google (Vereinskalender, ohne Teilnehmende) | Zusagen 24 Monate nach Termin, Gästenamen 3 Monate nach Termin |
 | Mitgliederverzeichnis | Mitglieder | Name, Foto, Rudel, freigegebene Felder | Mitglieder | bis Austritt |
 | Authentifizierung | Mitglieder | E-Mail, Login-Methoden, Passkeys, Sitzungen | Zitadel (eigenes Hosting), Google (bei Google-Login) | Sitzungsdaten 90 Tage nach Ablauf |
+| Moderation | Mitglieder | Meldungen (meldende und gemeldete Person, Grund, gemeldeter Inhalt), Entscheidungen, Schreibsperren | zuständige Rudel- bzw. Vereins-Admins | Meldungen 12 Monate nach Abschluss; Sanktionen 12 Monate nach Ablauf |
 | Benachrichtigungen | Mitglieder | E-Mail-Adresse, Push-Endpunkte | Google Workspace (Relay), Push-Dienste von Apple, Google und Mozilla (nur Endpunkt und Kurztext) | bis Widerruf bzw. Austritt |
 
 ### 10.3 Auftragsverarbeitung
@@ -1001,6 +1089,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 - **Google Workspace**: Den bestehenden Google-Cloud-Datenverarbeitungszusatz prüfen; er deckt Relay und Kalender ab.
 - **Fehler-Tracking**: bei Sentry SaaS ein AVV mit EU-Region; selbst gehostetes GlitchTip ist bevorzugt.
 - **Semantische Suche (später)**: nur mit lokalem Modell oder einem EU-Anbieter mit AVV. Chatinhalte gehen nicht ohne Vorstandsbeschluss an Dritte.
+- **Kartenkacheln**: selbst gehostet, also keine Auftragsverarbeitung (§ 8.8). Nur falls ein EU-Kachelanbieter gewählt wird, ist ein AVV nötig.
 - **Keine** Analytics bzw. kein Tracking. Optional cookieloses Matomo, wie auf der Website.
 
 ### 10.4 Löschung und Anonymisierung
@@ -1012,6 +1101,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 - **Wiedereintritt** innerhalb der 30 Tage: Das Konto wird reaktiviert.
 - **Gelöschte Nachrichten und Dateien**: endgültige Löschung nach 30 Tagen.
 - **Glocke**: 90 Tage. **Server-Logs**: 14 Tage. **Audit-Log**: 2 Jahre. **Backups**: 30 Tage rollierend.
+- **Meldungen**: 12 Monate nach Abschluss gelöscht; durch Moderation entfernte Inhalte wie gelöschte Nachrichten nach 30 Tagen. **Schreibsperren und Verwarnungen**: 12 Monate nach Ablauf.
 - **Zusagen**: 24 Monate nach dem Termin aggregiert (Zählungen bleiben, Personenbezug entfällt). Ausnahme: die künftige Anwesenheitsstatistik, falls beschlossen.
 
 ### 10.5 Betroffenenrechte
@@ -1235,7 +1325,7 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
 |---|---|---|
 | **0 – Spec & Mockup** | diese Spezifikation, Design-Mockup, Abstimmung mit dem Vorstand (Datenschutz, Pilot-Rudel, Hosting) | **M0**: Spec v1.0 freigegeben |
 | **1 – Fundament** | Repo, CI, Compose-Stack (dev + prod), Zitadel mit Branding, BFF-Login, easyVerein-Abgleich mit Zugangsprüfung und Admin-Bericht, App-Rahmen (Navigation, Design-Tokens, i18n, PWA-Grundgerüst), Seed-Daten | **M1**: Ein echtes Mitglied kann sich anmelden und sieht ein leeres Gerüst; Ausgetretene kommen nicht hinein |
-| **3 – Ausbau** | Mitfahrten inkl. Fahrt-Chat; Umfragen und Terminfindung; Neuigkeiten; Gäste; Mail-Digest; Google-Kalender-Abgleich; Moderation und Meldungen; Offline-Warteschlange; Verbesserungen aus dem Pilot | **M3**: alle Funktionen der ersten Version fertig |
+| **3 – Ausbau** | Mitfahrten inkl. Fahrt-Chat; Umfragen und Terminfindung; Neuigkeiten; Gäste; Mail-Digest; Google-Kalender-Abgleich; Strecken (GPX) mit Karte und Höhenprofil (F-EVT-11, § 8.8); Moderation vollständig (Eskalation, vorläufiges Zuklappen, Schreibsperren); Offline-Warteschlange; Verbesserungen aus dem Pilot | **M3**: alle Funktionen der ersten Version fertig |
 
 ### 13.2 Pilot
 
@@ -1288,6 +1378,8 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
 | 7 | Standard-Rudel und Abteilungs-Rudel festlegen (Startstruktur) | Abteilungsleitungen | M2 |
 | 8 | Vereinsorte (Fächerbad, Sonnenbad, Turmberg …) als Startliste | Abteilungsleitungen | M2 |
 | 10 | Apple Developer Account (99 $/Jahr) und Google-Play-Konto für Phase 5 | Vorstand | Phase 5 |
+| 11 | **Kartenkacheln**: selbst gehostete PMTiles (Empfehlung, rund 5–10 GB im Object Storage) oder ein EU-Kachelanbieter mit AVV | Admin | Phase 3 |
+| 12 | **Verhaltensregeln** für die App (F-CHAT-08 AK10): Text, Ansprechperson für Meldungen, Verhältnis zur Satzung bzw. Vereinsordnung | Vorstand | M2 |
 
 ---
 
@@ -1295,6 +1387,7 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.5 | 2026-10-11 | F-EVT-11 Strecken (GPX) mit Karte, Höhenprofil und Bereinigung; § 8.8 Karten (selbst gehostete OSM-Kacheln); F-CHAT-08 Inhalte melden (Zuständigkeit, Eskalation, Entscheidungen, Verhaltensregeln), F-ADM-06 erweitert; Rechte, Benachrichtigungen, Datenmodell, API, Datenschutz, Phasen und offene Punkte 11–12 entsprechend ergänzt |
 | 0.4 | 2026-10-10 | Verweis auf SPEC-plattform (clubforge); NF-I18N-01 auf de+en |
 | 0.3 | 2026-10-10 | § 12.6 Vorbereitung auf Variante B (Verweis auf den Umstiegspfad in SPEC-v2 § 13) |
 | 0.1 | 2026-10-08 | Erster vollständiger Entwurf auf Basis der Anforderungsrunde (Stack, Login, Rudel, Chat-Modell, Mitfahrten, Benachrichtigungen, Datenschutz-Optionen) |

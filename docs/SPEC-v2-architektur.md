@@ -1,6 +1,6 @@
 # Lemmingbau – Spezifikation, Teil B: Zielarchitektur „local-first“
 
-> Status: **Entwurf v0.2** · Stand: 2026-10-10 · Ergänzt [`SPEC.md`](SPEC.md)
+> Status: **Entwurf v0.3** · Stand: 2026-10-11 · Ergänzt [`SPEC.md`](SPEC.md)
 >
 > Mockup: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>
 >
@@ -257,6 +257,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
   - EXIF wird entfernt; Ergebnisse werden in Caddy zwischengespeichert.
   - Die Signatur stellt FastAPI erst nach der Rechteprüfung aus, sie ist 1 h gültig.
 - **Dateien** (PDF, GPX …): vorsignierte S3-URLs wie in SPEC.md § 8.7. PDF-Vorschauen erzeugt der Worker mit `pdftoppm` und liefert sie über imgproxy aus.
+- **Strecken und Karten** (SPEC.md F-EVT-11, § 8.8): Die ausgewertete Strecke (`route`) wird wie andere Termindaten synchronisiert und ist damit offline verfügbar. Die Karte zeigt MapLibre (`maplibre-gl` im Web, `@maplibre/maplibre-react-native` in den Apps) mit denselben selbst gehosteten PMTiles.
 
 ---
 
@@ -441,4 +442,5 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.3 | 2026-10-11 | Strecken und Karten in Variante B (MapLibre, PMTiles); Tabelle in § 13.4 vereinfacht |
 | 0.1 | 2026-10-08 | Erster Entwurf Variante B (local-first mit PowerSync, Expo, Outbox, RLS, pg_search/pgvector, Zitadel-Provisionierung, tus/imgproxy, WAL-G/PITR, OpenTelemetry); ohne k3s/GitOps und ReBAC |
