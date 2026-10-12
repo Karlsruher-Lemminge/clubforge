@@ -1,10 +1,12 @@
 # Lemmingbau – Spezifikation, Teil B: Zielarchitektur „local-first“
 
-> Status: **Entwurf v0.3** · Stand: 2026-10-11 · Ergänzt [`SPEC.md`](SPEC.md)
+> Status: **Entwurf v0.4** · Stand: 2026-10-12 · Ergänzt [`SPEC.md`](SPEC.md)
 >
 > Mockup: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>
 >
 > Plattform-Aspekte (eine gemeinsame App „clubforge“ für alle Vereine, Vereinswahl, Erweiterungen, Push-Gateway): [`SPEC-plattform.md`](SPEC-plattform.md)
+>
+> Umsetzungsplan mit Spike-Aufgaben und Reihenfolge: [`UMSETZUNG-B.md`](UMSETZUNG-B.md)
 
 ## 0. Worum es geht
 
@@ -17,7 +19,7 @@ Dieses Dokument beschreibt die **Variante B**. Sie ist besser für die Nutzer:in
 3. **Robuste Datenhaltung**: Jede Änderung wird als Ereignis festgehalten (Outbox), und die Datenbank lässt sich minutengenau wiederherstellen (PITR).
 4. **Berechtigungen, die nachweisbar stimmen**: Sie werden in drei Schichten geprüft (Python, Datenbank, Sync), und automatische Tests vergleichen die Schichten miteinander.
 
-**Unverändert gegenüber SPEC.md** bleiben die Fachlichkeit und alle Entscheidungen der Anforderungsrunde: §§ 1–6 (Ziel, Rollen, funktionale Anforderungen, Rechte- und Benachrichtigungs-Matrix, Datenmodell), § 9 (nicht-funktionale Anforderungen; die Offline-Anforderungen werden hier verschärft), § 10 (Datenschutz) und § 13 (Phasen, Pilot). **Ersetzt bzw. ergänzt** werden § 7 (API), § 8 (Integrationen), § 11 (Betrieb) und § 12 (Stack).
+**Unverändert gegenüber SPEC.md** bleiben die Fachlichkeit und alle Entscheidungen der Anforderungsrunde: §§ 1–5 (Ziel, Rollen, funktionale Anforderungen, Rechte- und Benachrichtigungs-Matrix), § 6 (Datenmodell; **ergänzt** um Zielgruppen-Spalten, `in_window`, `occurrence_stats`, `poll_result`, `moderation_state` nach § 2.3, `command_log` nach § 2.5 und Sitzungsfelder nach § 3.5), § 9 (nicht-funktionale Anforderungen; die Offline-Anforderungen werden hier verschärft), § 10 (Datenschutz) und § 13 (Phasen, Pilot). **Ersetzt bzw. ergänzt** werden § 7 (API), § 8 (Integrationen; der Login-Ablauf aus § 8.1 wird durch § 3.5 ergänzt), § 11 (Betrieb) und § 12 (Stack). Wo SPEC.md von PWA-Installation spricht (F-AUTH-04 AK4, F-AUTH-05, NF-COMP-01), gilt in B § 3.8.
 
 **Bewusst nicht Teil von Variante B**:
 - Kubernetes bzw. k3s mit GitOps (Flux) und Vorschau-Umgebungen pro PR: Docker Compose bleibt.
@@ -69,7 +71,7 @@ Beides wäre bei 400 Nutzer:innen Overkill.
 
 1. **Lesen**: Der Client hält eine lokale SQLite-Datenbank. Die UI liest ausschließlich lokal über Live-Queries, die sich bei Änderungen selbst aktualisieren. Es gibt keine Ladezustände für bereits synchronisierte Daten.
 2. **Sync**: Der PowerSync Service liest die Postgres-Änderungen aus dem WAL und verteilt sie nach **Sync-Regeln** (Buckets) an die berechtigten Geräte. Neue Nachrichten, geänderte Termine und Belegungszahlen kommen so in < 1 s an. Dafür ist **kein eigener WebSocket-Code** nötig, der Hub aus SPEC.md § 7.3 entfällt.
-3. **Schreiben**: Eine Änderung landet sofort lokal (optimistisch) und in der **Upload-Queue** des SDKs. Der Connector schickt sie als **Command** an FastAPI (`POST /api/v1/commands/<name>`). FastAPI validiert, prüft Rechte, schreibt in Postgres, und das Ergebnis kommt per Sync zurück. Offline gesammelte Änderungen werden beim Wiederverbinden in Reihenfolge übertragen.
+3. **Schreiben**: Eine Änderung landet sofort lokal (optimistisch) und in der **Upload-Queue** des SDKs. Der Connector schickt sie als **Command** an FastAPI (`POST /api/v1/commands/<name>`). FastAPI validiert, prüft Rechte, schreibt in Postgres, und das Ergebnis kommt per Sync zurück. Offline gesammelte Änderungen werden beim Wiederverbinden in Reihenfolge übertragen. Details: § 2.5.
 4. **Der Server entscheidet**: Wo es knapp wird, z. B. bei Plätzen, Warteliste oder Mitfahrplätzen, entscheidet ausschließlich der Server.
    - Der Client zeigt „Dabei – wird bestätigt …“.
    - Wandelt der Server die Zusage in „Warteliste Platz 2“ um, erscheint das per Sync mit einem Hinweis-Toast.
@@ -80,18 +82,34 @@ Beides wäre bei 400 Nutzer:innen Overkill.
 
 | Bucket | Inhalt | Parameter (pro Gerät) |
 |---|---|---|
-| `me` | eigenes Mitglied, Einstellungen, eigene Glocke (letzte 90 Tage), Push-Geräte | `member_id` aus dem Token |
-| `directory` | alle aktiven Mitglieder: Name, Foto, Abteilungen, Rollen und **nur** die freigegebenen Profilfelder (über eine View) | – (alle Mitglieder) |
-| `rudel_meta` | alle für mich sichtbaren Rudel (offene, auf Anfrage, eigene private) | Mitgliedschaften |
-| `rudel_content:{rudel_id}` | Termine (−30 Tage … +12 Monate), Zusagen-Aggregate, Themen und Kanal mit Nachrichten der letzten 90 Tage, Umfragen, Neuigkeiten | pro Rudel, in dem ich Mitglied bin |
-| `club_events` | vereinsweite Termine und Neuigkeiten | – |
-| `my_occurrences` | Termine mit eigener Zusage, Verantwortung oder Einladung, inkl. Teilnehmerlisten und Event-Chat (90 Tage) | `member_id` |
-| `my_rides` | Fahrten, an denen ich beteiligt bin, inkl. Fahrt-Chat | `member_id` |
-| `my_dms` | Direktnachrichten, an denen ich beteiligt bin (letzte 12 Monate) | `member_id` |
+| `me` | eigenes Mitglied mit allen eigenen Profilfeldern, Einstellungen (`notification_pref`), eigene Glocke (90 Tage), eigene Zeilen aus `conversation_participant` (Lesestand, Benachrichtigungsstufe, archiviert), `rudel_membership`, `rudel_join_request`, `member_block`, eigene Meldungen (`report`: Ziel, Grund, Status, **ohne** Entscheidungsdetails), eigene aktive Sanktionen (`member_sanction`: Art, Rudel, bis, Grund), `rules_acceptance`, eigene Umfrage-Stimmen | `member_id` aus dem Token |
+| `club` | Abteilungen, Vereinsrollen, Vereinsorte, aktuelle Version der Verhaltensregeln, Systemhinweis, Verzeichnis aller aktiven Mitglieder (Projektion `sync_member_public`: Name, Foto, Abteilungen, Rollen und **nur** die für `alle Mitglieder` freigegebenen Profilfelder), Kopfdaten aller offenen und „auf Anfrage“-Rudel inkl. Mitgliederzahl, vereinsweite Termine (Fenster s. u.) mit Strecken, Mitfahrten und Event-Chat, vereinsweite Neuigkeiten | – (alle aktiven Mitglieder) |
+| `rudel:{rudel_id}` | Rudel-Kopf (auch privat), Mitgliederliste, Capabilities, Kanal und Themen mit Nachrichten (90 Tage) inkl. Reaktionen, Erwähnungen, Anhang-Metadaten und Pins, Termine des Rudels (Fenster s. u.) mit Strecken, Zusagen (sofern die Teilnehmerliste für alle sichtbar ist, F-RSVP-02), Mitfahrten und Event-Chat, Umfragen mit Ergebnis-Aggregaten, Neuigkeiten an das Rudel, Profilfelder mit Freigabe `nur meine Rudel` der Rudel-Mitglieder (Projektion `sync_member_rudel_field`) | pro Rudel, in dem ich Mitglied bin |
+| `occurrence:{occurrence_id}` | Termine, die ich nicht über `club` oder `rudel` bekomme: private Termine (eingeladen oder verantwortlich), Termine, deren Sichtbarkeit nach meiner Zusage eingeschränkt wurde (F-EVT-07 AK3), Termine mit eingeschränkter Teilnehmerliste, für die ich verantwortlich bin (dann inkl. Teilnehmerliste); jeweils mit Strecken, Mitfahrten und Event-Chat | pro Termin aus `occurrence_access(member_id)` |
+| `ride:{ride_id}` | Fahrt-Chat der Fahrten, bei denen ich Fahrer:in oder Mitfahrer:in bin | pro Fahrt |
+| `dm:{conversation_id}` | Direktnachrichten (12 Monate) mit Reaktionen und Anhang-Metadaten | pro Unterhaltung, an der ich aktuell beteiligt bin |
 
-- Älteres (z. B. Kanal-Nachrichten > 90 Tage) lädt der Client bei Bedarf über die REST-Lese-API nach (§ 4). Das hält die lokale Datenbank klein: Ziel < 50 MB pro Gerät.
-- Die Regeln liegen versioniert in `infra/powersync/sync-rules.yaml`. Sie werden aus derselben Rechte-Definition abgeleitet wie `authz.py` und RLS und durch Contract-Tests abgesichert (§ 5.3).
-- Authentifizierung gegenüber PowerSync: FastAPI stellt ein kurzlebiges JWT (5 min, `sub = member_id`) aus, das der Client per Token-Endpunkt erneuert. PowerSync prüft es über die JWKS-Schlüssel des Backends.
+**Bewusst nicht synchronisiert** (nur online über die REST-Lese-API, § 4.1):
+- Inhalte offener Rudel, in denen ich **nicht** Mitglied bin (Vorschau nach F-RUD-03). Sonst bekäme jedes Gerät fast den ganzen Verein.
+- Ältere Nachrichten außerhalb des Fensters, Unterhaltungen nach dem Verlassen (F-RIDE-04 AK2, Gruppen-DM verlassen): bisherige Nachrichten bleiben online lesbar.
+- Die **Meldungs-Warteschlange** und Prüfansicht (F-CHAT-08 AK5, F-ADM-06): Sie enthält die meldende Person und Kontext, der sonst nicht sichtbar wäre. Moderation geht nur online.
+- Admin-Ansichten, Audit-Log, Änderungsverlauf, Exporte, iCal-Token, Push-Geräte, Sitzungen.
+
+**Grenzen von PowerSync und wie wir damit umgehen** (Sync Rules; die neueren *Sync Streams* von PowerSync prüft der Spike als Alternative, Entscheidung B8):
+- **Keine Joins in Datenabfragen**: Jede synchronisierte Zeile muss den Bucket-Schlüssel selbst tragen. Deshalb bekommen synchronisierte Tabellen **Zielgruppen-Spalten**: `aud_club` (bool), `aud_rudel_ids` (JSON-Array), `aud_occurrence_id`, `aud_conversation_id` bzw. `aud_ride_id`. Die Regeln filtern mit `bucket.rudel_id IN aud_rudel_ids` (Array-Unterstützung im Spike bestätigen). Ein Termin für mehrere Rudel (F-EVT-07 AK2) erscheint so in allen Rudel-Buckets.
+- Die Zielgruppen-Spalten **pflegt der Server in derselben Transaktion** über eine zentrale Funktion (`sync_audience.refresh(entity)`), nicht über verstreute Trigger. Die Contract-Tests (§ 5.3) prüfen, dass sie mit `authz.py` übereinstimmen.
+- **Keine Zeitfenster mit `now()`**: Ein Worker-Job setzt nächtlich bzw. bei Änderung die Spalte `in_window` (Termine −30 Tage … +12 Monate, Nachrichten 90 Tage, DMs 12 Monate). Die Regeln filtern auf `in_window = true`.
+- **Eine Spalte `id` pro Zeile**: Tabellen mit zusammengesetztem Schlüssel (`commitment`, `rudel_membership`, `message_reaction`, `poll_vote` …) liefern in der Datenabfrage eine berechnete `id` (z. B. `occurrence_id || ':' || member_id`).
+- **Zusammengefasste Zahlen statt Rohdaten**, wo Rohdaten nicht sichtbar sein dürfen: `occurrence_stats` (dabei, vielleicht, Warteliste, belegte Plätze) und `poll_result` (bei anonymen Umfragen). Beide pflegt der Server transaktional.
+- **Moderation**: `message.moderation_state` (`none`/`under_review`/`removed`) wird mit der Nachricht synchronisiert. Bei `removed` leert der Server den Inhalt, bevor er synchronisiert wird. Das persönliche Zuklappen nach eigener Meldung bzw. Blockade leitet die App aus `me` ab.
+- **Strecken** (`route`) erben die Zielgruppe ihres Anhangs. Linie und Profil (≤ 1.000 bzw. 500 Punkte) sind klein genug für den Sync. Kartenkacheln werden nicht synchronisiert; offline zeigt die Strecken-Karte die Linie ohne Hintergrund.
+- **Dateien**: Nur Metadaten (`file`, `attachment`) werden synchronisiert. Bilder lädt die App über imgproxy und hält sie in einem Cache, Dateien erst beim Öffnen.
+
+**Lokales Schema**: Das Client-Schema (`packages/core/src/sync/schema.ts`) spiegelt die synchronisierten Spalten. PowerSync speichert Zeilen intern als JSON und legt das Schema als Views darüber. Zusätzliche Spalten vom Server sind deshalb unschädlich und werden erst mit einem App-Update sichtbar (Grundlage für § 9.5). Dazu kommen **lokale Tabellen**, die nie synchronisiert werden: `command_queue` (§ 2.5), `command_result`, `draft` (Entwürfe, F-CHAT-03 AK11), `recent_search` (F-SRCH-01 AK7), `ui_pref` (Filter, Ansicht). Volltextsuche lokal über FTS5-Tabellen auf Nachrichten, Terminen, Themen und Mitgliedern.
+
+- Die Regeln liegen versioniert in `deploy/powersync/sync-rules.yaml` (Repo-Aufteilung nach SPEC-plattform § 8). Sie werden aus derselben Rechte-Definition abgeleitet wie `authz.py` und RLS und durch Contract-Tests abgesichert (§ 5.3).
+- **Größe**: Ziel < 50 MB pro Gerät bei 400 Mitgliedern, 100 Rudeln und 100.000 Nachrichten im Jahr. Der Spike misst das mit generierten Daten.
+- Authentifizierung gegenüber PowerSync: mit dem Access-Token aus § 3.5 (5 min, `sub = member_id`, Zielgruppe `powersync`). PowerSync prüft es über die JWKS-Schlüssel des Backends.
 
 ### 2.4 Offline-Anforderungen (verschärft gegenüber NF-OFF-01/02)
 
@@ -102,6 +120,30 @@ Beides wäre bei 400 Nutzer:innen Overkill.
 | **NF-OFF-B3** | Bilder werden bei Funkloch fortsetzbar hochgeladen (tus) und nach dem Upload in der Nachricht ersetzt |
 | **NF-OFF-B4** | App-Start bis zur nutzbaren Startseite < 1 s aus lokalen Daten, auch offline |
 | **NF-OFF-B5** | Die Suche funktioniert offline über die lokalen Daten (SQLite FTS5) und ergänzt online die Server-Treffer (§ 6) |
+
+### 2.5 Schreiben über die Command-Queue
+
+1. Ein Domänen-Hook (z. B. `useSetCommitment()`) schreibt in **einer lokalen Transaktion**:
+   - die optimistische Änderung in die synchronisierten Tabellen (die Oberfläche reagiert sofort) und
+   - genau einen Eintrag in `command_queue` (`id` UUIDv7 = Idempotency-Key, `name`, `payload`, `created_at`, `app_version`).
+2. Der PowerSync-Connector (`uploadData`) arbeitet die Upload-Queue **transaktionsweise in Reihenfolge** ab. Er schickt nur den Command (`POST /api/v1/commands/{name}`), die optimistischen Zeilenänderungen derselben Transaktion verwirft er.
+3. Antwort des Servers:
+   - **Erfolg** (`202`): Transaktion abschließen. Das Ergebnis (z. B. `{status: "waitlist", position: 2}`) landet in `command_result` und erzeugt bei Bedarf einen Hinweis.
+   - **Fachlich abgelehnt** (`4xx` mit RFC-9457-`code`): Transaktion trotzdem abschließen (sonst blockiert die Queue), Grund in `command_result`. Sobald die Queue leer ist, übernimmt PowerSync den Serverstand und **setzt die optimistische Änderung automatisch zurück**. Die App zeigt den Grund.
+   - **Vorübergehend** (Netzfehler, `5xx`, `429`, `401` mit erfolgreicher Token-Erneuerung): erneut versuchen mit Backoff, Reihenfolge bleibt.
+4. Der Server ist idempotent: Derselbe Idempotency-Key liefert dasselbe Ergebnis, ohne die Änderung zu wiederholen (Tabelle `command_log`, 30 Tage).
+5. Die App kennzeichnet Objekte mit offenem Command als „wartet auf Verbindung“ bzw. „wird bestätigt …“ (NF-OFF-B2).
+
+Ob PowerSync den Serverstand wie beschrieben über abgelehnte optimistische Änderungen legt, bestätigt der Spike (Aufgabe S6 in [`UMSETZUNG-B.md`](UMSETZUNG-B.md)).
+
+### 2.6 Stabile IDs ohne Rückfrage
+
+Damit zwei Geräte offline dasselbe Objekt anlegen können, ohne Dubletten zu erzeugen, sind einige IDs **deterministisch** (UUIDv5 über einen festen Namensraum):
+- 1:1-Direktnachricht: aus den beiden sortierten `member_id`s (F-CHAT-06 AK2). Beide Seiten erzeugen dieselbe Unterhaltung.
+- Event-Chat: aus `occurrence_id`; Fahrt-Chat: aus `ride_id` (sie entstehen mit der ersten Nachricht, F-CHAT-01).
+- Zusage: Schlüssel (`occurrence_id`, `member_id`).
+
+Alle anderen IDs sind zufällige UUIDv7 aus dem Client.
 
 ---
 
@@ -132,7 +174,71 @@ Die Web-Variante über React Native Web ist am Desktop weniger „webby“: Text
 - Apple Developer Program (99 $/Jahr) und Google Play Console (25 $ einmalig) laufen auf den Verein.
 - Builds über **EAS Build** oder lokal bzw. in GitHub Actions mit `expo prebuild` und Fastlane (ohne EAS-Abo).
 - **OTA-Updates** für JavaScript-Änderungen über `expo-updates` mit eigenem Update-Server oder EAS Update, damit nicht jede Korrektur durch die App-Store-Prüfung muss.
-- **Sign in with Apple** in Zitadel aktivieren, weil die App Google-Login anbietet (App-Store-Richtlinie).
+- **Sign in with Apple** in Zitadel aktivieren, weil die App Google-Login anbietet (App-Store-Richtlinie). Weil Apple auf Wunsch eine Weiterleitungsadresse statt der echten Adresse liefert, kann die Zuordnung zu easyVerein darüber scheitern. Apple wird deshalb wie ein Google-Konto mit abweichender Adresse nachträglich im Zitadel-Konto verknüpft (§ 7).
+
+### 3.5 Login in der App und Sitzungen
+
+**Grundsatz**: Web und App nutzen **dasselbe Sitzungsmodell** im Backend (Tabelle `session`, F-AUTH-03). Im Web trägt ein Cookie die Sitzung (BFF wie SPEC.md § 8.1), in der App ein Refresh-Token im sicheren Speicher des Geräts. Zitadel-Tokens verlassen die App nicht dauerhaft, und das Backend entscheidet über jede Sitzung.
+
+**Ablauf in der App** (iOS, Android):
+1. Die App liest `auth.issuer` und `auth.client_id_native` aus dem Instanz-Manifest (SPEC-plattform § 5.1).
+2. Authorization Code Flow mit PKCE im **System-Browser** (`expo-auth-session`: `ASWebAuthenticationSession` bzw. Custom Tabs), Rückleitung auf `org.clubforge.app:/oauth/<host>` (SPEC-plattform § 5.2). Der Browser läuft ohne geteilte Cookies (ephemeral), damit „Abmelden“ wirklich abmeldet; Passkeys und Google-Login funktionieren trotzdem.
+3. Die App schickt das ID-Token an `POST /api/v1/auth/native/session` (mit `nonce`, Gerätename, Plattform, App-Version). Das Backend prüft das Token (JWKS, `iss`, `aud`, `nonce`, `email_verified`), ordnet das Mitglied zu (F-AUTH-02; bei Zitadel-Provisionierung nach § 7 über `sub`) und legt eine `session` an.
+4. Antwort: ein **Refresh-Token** (zufällig, 256 bit, serverseitig nur als Hash gespeichert) und ein **Access-Token** (vom Backend signiertes JWT, 5 min, `sub = member_id`, `sid = session_id`, Zielgruppen `api` und `powersync`).
+5. Das Refresh-Token liegt **pro Verein** in `expo-secure-store` (Keychain bzw. Android Keystore), das Access-Token nur im Speicher.
+
+**Erneuern**: `POST /api/v1/auth/refresh` gibt ein neues Access-Token und ein **neues Refresh-Token** aus (Rotation). Wird ein bereits verbrauchtes Refresh-Token erneut vorgelegt, gilt die Sitzung als kompromittiert und wird beendet. Laufzeiten wie F-AUTH-03 AK1: 30 Tage ohne Nutzung, höchstens 180 Tage.
+
+**Web**: Cookie-Sitzung wie SPEC.md § 8.1. PowerSync-Web braucht ein JWT: `GET /api/v1/auth/token` liefert mit dem Cookie dasselbe 5-Minuten-Access-Token, gehalten nur im Speicher.
+
+**Widerruf**: Austritt, App-Sperre (F-ADM-05), „Sitzung beenden“ (F-AUTH-03 AK3) und Zitadel-Deaktivierung (§ 7) setzen `session.revoked_at`. Neue Access-Tokens gibt es dann nicht mehr, laufende verfallen spätestens nach 5 min, und damit endet auch der Sync. Bekommt die App `session_revoked`, löscht sie die lokale Datenbank dieses Vereins, seine Schlüssel und die Push-Registrierung und zeigt „Zugang beendet“.
+
+**Offline**: Lokale Daten bleiben lesbar, auch wenn das Access-Token abgelaufen ist (NF-OFF-B1); Commands warten in der Queue. Ist beim Wiederverbinden auch das Refresh-Token abgelaufen, meldet sich die Person neu an. Ist es **dieselbe** Person, wird die Queue danach gesendet, sonst verworfen.
+
+**Abmelden**: Sitzung beenden (`POST /auth/logout`), lokale Datenbank, Tokens und Push-Registrierung des Vereins löschen. Die Zitadel-Sitzung endet über den End-Session-Endpunkt.
+
+**Zitadel**: Die Native-Applikation (PKCE, öffentlicher Client) gibt es schon ab Phase 1, nicht erst in Phase 5 (SPEC.md § 8.1). Erlaubte Rückleitung: `org.clubforge.app:/oauth/<host>`.
+
+**Datenmodell** (Ergänzung zu SPEC.md § 6.2, Tabelle `session`): `kind` (`web`/`native`), `refresh_token_hash`, `refresh_token_prev_hash` (Erkennung wiederverwendeter Tokens), `device_name`, `platform`, `app_version`. `app_version` dient auch der Entscheidung nach § 9.5, wann alte Spalten entfernt werden dürfen.
+
+### 3.6 Push empfangen und entschlüsseln
+
+Die Instanzen senden verschlüsselten Web Push über das Push-Gateway (SPEC-plattform § 7.1). Die App muss den Inhalt **vor der Anzeige** entschlüsseln. Das braucht nativen Code, den `expo-notifications` nicht mitbringt:
+
+| | iOS | Android |
+|---|---|---|
+| Zustellung | APNs-Alert mit `mutable-content: 1`, Platzhaltertext „Neue Benachrichtigung“ und dem verschlüsselten Inhalt in einem eigenen Feld | FCM-Datennachricht mit hoher Priorität |
+| Entschlüsseln | **Notification Service Extension** (Swift), ersetzt Titel und Text, setzt `thread-identifier` (Bündelung) und Badge | eigener `FirebaseMessagingService` (Kotlin), erzeugt die Benachrichtigung selbst |
+| Schlüssel | Schlüsselpaar (P-256) und Auth-Secret nach RFC 8291 pro Verein, in einer Keychain-Zugriffsgruppe, die App und Extension teilen | im Android Keystore bzw. verschlüsselten Einstellungen |
+| Fehlerfall | Kann nicht entschlüsselt werden, bleibt der neutrale Platzhalter stehen | ebenso |
+| Kanäle | – | Benachrichtigungskanäle „Nachrichten“, „Termine“, „Wichtig“, „Moderation“ (in den Systemeinstellungen einzeln abschaltbar) |
+
+- **Umsetzung** als lokales Expo-Modul `apps/mobile/modules/push-crypto` mit Config-Plugin, das die Extension bzw. den Service beim Build einfügt (keine eingecheckten `ios/`-/`android/`-Ordner).
+- **Gleiches Verhalten überall**: Dieselben Testvektoren (RFC 8291 und eigene) laufen in Swift, Kotlin, TypeScript (Web) und Python (Instanz).
+- **Registrierung**: Die App holt das **native** Gerätetoken (`getDevicePushTokenAsync`, nicht das Expo-Token), registriert es beim Gateway, bekommt die Endpunkt-URL und meldet Endpunkt und öffentlichen Schlüssel wie ein Browser über `POST /me/push-subscriptions` bei der Instanz an.
+- **Antippen** öffnet die Ziel-URL (`open.clubforge.org/<host>/<pfad>`, SPEC-plattform § 5.5) im richtigen Verein.
+- **Größe**: APNs und FCM tragen den verschlüsselten Inhalt Base64-kodiert in JSON (rund ein Drittel größer). Beide erlauben insgesamt 4 kB. Die Instanz begrenzt den Klartext deshalb auf **2,5 kB**; Längeres wird gekürzt, den Rest zeigt die App.
+
+### 3.7 Vorgaben der App-Stores
+
+| Vorgabe | Umsetzung |
+|---|---|
+| Nutzergenerierte Inhalte: melden, blockieren, Verhaltensregeln, zeitnahe Reaktion | F-CHAT-08, F-CHAT-06 AK3; Eskalation nach 48 h |
+| Konto löschen in der App | Konten legt der Verein an, nicht die App. Trotzdem gibt es unter Profil → „Hilfe & Regeln“ den Punkt **„Konto und Daten löschen“**: Er erklärt, dass die Mitgliedschaft über den Verein läuft, schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail, Audit-Log) und verlinkt `legal.account_deletion` aus dem Manifest. Für Google Play gibt es zusätzlich eine öffentliche Webseite zur Kontolöschung beim Projekt. |
+| Datenschutz-Angaben | „App Privacy“ (Apple) und „Data Safety“ (Google): Name, E-Mail, Fotos, Nutzerinhalte, Kennungen, jeweils mit der Person verknüpft, **kein Tracking**, keine Werbung. Die Telemetrie nach § 9.3 enthält keine Inhalte und wird so angegeben. |
+| Privacy Manifest (iOS) | `PrivacyInfo.xcprivacy` über die App-Konfiguration; begründete Nutzung bestimmter Systemfunktionen (z. B. `UserDefaults`, Datei-Zeitstempel) laut der eingesetzten Bibliotheken |
+| Berechtigungen | Mitteilungen (im Onboarding, F-AUTH-04 AK4), Kamera und Fotos (Profilbild, Anhänge) mit deutschen und englischen Begründungstexten. **Kein Standortzugriff** in v1. |
+| Exportkontrolle | nur Standardverschlüsselung (HTTPS, Web Push): befreit, `ITSAppUsesNonExemptEncryption = false` |
+| Store-Prüfung | Testzugang auf der Demo-Instanz (SPEC-plattform § 7) mit fiktiven Daten; auf dem Startbildschirm „Demo ansehen“ |
+| Altersfreigabe | Fragebogen nach Chat-Funktion beantworten; Ergebnis im Umsetzungsplan festhalten |
+
+### 3.8 Plattformen, Mindestversionen, Entwicklung
+
+- **Mindestversionen** (Empfehlung, Entscheidung B7): **iOS 16** und **Android 10** (API 29), soweit das eingesetzte Expo SDK das unterstützt. Web wie SPEC.md NF-COMP-01; Push im Web auf iOS weiterhin nur als installierte PWA.
+- In B ersetzt die Store-App die Installationsanleitung der PWA: F-AUTH-04 AK4 fragt nativ nach der Mitteilungs-Erlaubnis, F-AUTH-05 gilt nur noch für das Web.
+- **Entwicklung**: Expo Go reicht nicht, weil PowerSync (OP-SQLite), MapLibre und das Push-Modul nativen Code brauchen. Es wird mit **Development Builds** (`expo-dev-client`) gearbeitet. `ios/` und `android/` entstehen beim Build aus der Konfiguration (`expo prebuild`) und werden nicht eingecheckt.
+- **Hardware**: Android-Emulator und Web laufen auf jedem Rechner. iOS-Simulator, Xcode und die Arbeit an der Notification Service Extension brauchen einen **Mac**; mindestens eine Person im Team braucht deshalb einen. Ohne Mac geht iOS nur auf einem echten iPhone mit einem Development Build aus der Expo-Cloud (EAS); das Gerät muss im Apple-Konto des Vereins registriert sein.
+- **Testgeräte** des Projekts: je ein älteres iPhone mit der Mindestversion und ein günstiges Android-Gerät, um Sync, lange Listen und Speicherbedarf realistisch zu prüfen.
 
 ---
 
@@ -147,7 +253,7 @@ Die Web-Variante über React Native Web ist am Desktop weniger „webby“: Text
   - `poll.vote`
   - `rudel.join`, `profile.set_field`
 
-  Antwort: `202 Accepted` mit dem Ergebnis (z. B. `{status: "waitlist", position: 2}`) oder ein RFC-9457-Fehler.
+  Antwort: `202 Accepted` mit dem Ergebnis (z. B. `{status: "waitlist", position: 2}`) oder ein RFC-9457-Fehler. Der vollständige Katalog steht in § 4.5.
 - **Lesen über REST** nur für das, was nicht synchronisiert wird: ältere Nachrichten, Suche, Admin-Ansichten, Exporte, iCal, Datei-Downloads.
 - **Echtzeit** über PowerSync. Ein eigener WebSocket wird nur noch für flüchtige Signale gebraucht („tippt gerade …“, optional, Phase 3+).
 
@@ -178,6 +284,127 @@ Die Web-Variante über React Native Web ist am Desktop weniger „webby“: Text
 - Hilfs-SQL-Funktionen spiegeln die Regeln aus SPEC.md § 4, z. B. `lb_can_read_rudel(member_id, rudel_id)` und `lb_can_read_occurrence(…)`, und werden von RLS **und** von der Suche (§ 6) verwendet.
 - Die Python-Policy-Schicht (`authz.py`) bleibt die **erste** Prüfung mit verständlichen Fehlermeldungen. RLS fängt Programmierfehler ab: Ein vergessener Filter führt zu „keine Zeilen“ statt zu einem Datenleck.
 - **Ausnahmen** mit eigenen DB-Rollen: der Worker (braucht Lesezugriff über alle Mitglieder für Benachrichtigungen) und die Replikation für PowerSync (liest das WAL, RLS greift dort nicht, deshalb Contract-Tests nach § 5.3).
+
+### 4.5 Command-Katalog
+
+Er ersetzt die schreibenden Endpunkte aus SPEC.md § 7.2. Die Rechte prüft `authz.py` nach SPEC.md § 4. **Offline** heißt: Der Command darf in der Queue warten (§ 2.5). Alle anderen Commands schickt die App nur online ab und zeigt ohne Netz „Dafür brauchst du eine Verbindung“.
+
+**Ich, Profil, Einstellungen**
+
+| Command | Bezug | Offline | Server entscheidet / Konflikt |
+|---|---|---|---|
+| `profile.update` (Anzeigename) | F-MEM-05 | ✓ | letzte Änderung gewinnt |
+| `profile.set_field` (Feld, Wert, Sichtbarkeit) | F-MEM-03 | ✓ | letzte Änderung gewinnt; jede Änderung der Sichtbarkeit in `consent_log` |
+| `profile.set_avatar` (`file_id`) | F-MEM-04 | ✓ nach Upload | Upload läuft fortsetzbar (tus), der Command folgt danach |
+| `notification_pref.set` | F-NOT-02 | ✓ | letzte Änderung gewinnt |
+| `conversation.set_notify_level`, `conversation.archive_for_me` | F-NOT-02 AK2, F-CHAT-02 AK3 | ✓ | letzte Änderung gewinnt |
+| `conversation.mark_read` (`last_read_message_id`) | F-CHAT-04 | ✓ | Maximum gewinnt, Lesestand geht nie zurück |
+| `member.block`, `member.unblock` | F-CHAT-06 AK3 | ✓ | idempotent |
+| `rules.accept` (`version`) | F-CHAT-08 AK10 | ✓ | abgelehnt, wenn inzwischen eine neuere Version gilt; die App zeigt dann die neue Fassung |
+| `account.request_deletion` | § 3.7 | – | |
+| `session.revoke` | F-AUTH-03 AK3 | – | |
+
+**Rudel**
+
+| Command | Bezug | Offline | Server entscheidet / Konflikt |
+|---|---|---|---|
+| `rudel.join`, `rudel.leave`, `rudel.hide` | F-RUD-01/03 | ✓ | bei „auf Anfrage“ entsteht eine Anfrage; abgelehnt bei privaten bzw. automatischen Rudeln |
+| `rudel.decide_join_request` | F-RUD-03 AK1 | – | |
+| `rudel.add_member`, `rudel.remove_member`, `rudel.set_role` | F-RUD-03 AK2 | – | letzter Admin bleibt |
+| `rudel.update`, `rudel.set_capabilities` | F-RUD-05/06 | – | |
+| `rudel.create`, `rudel.archive` (Vereins-Admins) | F-ADM-01 | – | |
+
+**Termine, Zusagen, Strecken**
+
+| Command | Bezug | Offline | Server entscheidet / Konflikt |
+|---|---|---|---|
+| `event.preview_change` (Abfrage, ändert nichts) | F-EVT-05 AK4 | – | liefert die Folgen („3 Termine entfallen …“) |
+| `event.create`, `event.update` (`scope`: `all`/`this_and_following`), `event.delete`, `event.end_series`, `event.set_visibility`, `event.set_responsibles` | F-EVT-03/05/07/08 | – | Serienlogik nur auf dem Server; `event.update` verlangt die `generation` aus der Vorschau, sonst `conflict` |
+| `occurrence.update`, `occurrence.cancel`, `occurrence.uncancel`, `occurrence.delete`, `occurrence.set_responsibles` | F-EVT-04, F-EVT-08 | – | |
+| `commitment.set` (Status, Kommentar, Gäste) | F-RSVP-01/03/04 | ✓ | **Plätze und Warteliste**: Zeilensperre auf dem Termin; „Dabei“ kann zu „Warteliste Platz n“ werden. **Frist**: Es zählt der Eingang beim Server; „Nicht dabei“ wird nach Schluss angenommen, wenn „Absage nach Schluss“ erlaubt ist |
+| `commitment.set_bulk` (mehrere Termine einer Serie) | F-RSVP-01 AK4 | – | Ergebnis pro Termin |
+| `commitment.set_for` (für andere) | F-RSVP-05 | – | |
+| `attachment.add` (Event, Termin, Nachricht, Neuigkeit) | F-EVT-10, F-CHAT-03 AK7 | ✓ nach Upload | GPX legt automatisch eine `route` an (F-EVT-11) |
+| `attachment.remove` | F-EVT-10 | – | |
+| `route.update` (Name, Start/Ziel ausblenden) | F-EVT-11 AK5 | – | |
+
+**Mitfahrten**
+
+| Command | Bezug | Offline | Server entscheidet / Konflikt |
+|---|---|---|---|
+| `ride.offer` | F-RIDE-01 | ✓ | abgelehnt, wenn schon eine aktive Fahrt derselben Person zum Termin besteht |
+| `ride.update` | F-RIDE-03 AK1 | ✓ | abgelehnt, wenn die Plätze unter die Zahl der Mitfahrenden fallen würden |
+| `ride.cancel` | F-RIDE-03 AK2 | ✓ | |
+| `ride.join` | F-RIDE-02 AK2 | ✓ | **Platzvergabe nur auf dem Server**; ist die Fahrt inzwischen voll: abgelehnt mit „Fahrt ist inzwischen voll“ |
+| `ride.leave`, `ride.remove_passenger` | F-RIDE-02 AK3/4 | ✓ | idempotent |
+
+**Unterhaltungen**
+
+| Command | Bezug | Offline | Server entscheidet / Konflikt |
+|---|---|---|---|
+| `conversation.create_topic` | F-CHAT-01 | ✓ | Capability `TOPIC_CREATE` |
+| `conversation.create_dm` | F-CHAT-06 | ✓ | 1:1 mit deterministischer ID (§ 2.6) |
+| `conversation.update` (Betreff, sperren, „nur Admins schreiben“, verschieben) | F-CHAT-07 AK2 | – | |
+| `conversation.add_participants`, `conversation.leave` | F-CHAT-06 AK2 | `leave` ✓ | |
+| `message.send` (Text, Antwort auf, Erwähnungen, Anhänge, optional Termin- bzw. Fahrt-Kontext) | F-CHAT-03, F-CHAT-05, F-RIDE-04 | ✓ | erzeugt Event- bzw. Fahrt-Chat beim ersten Mal; abgelehnt bei gesperrtem Thema, Schreibsperre oder fehlender Bestätigung der Verhaltensregeln |
+| `message.edit` | F-CHAT-03 AK5 | ✓ | abgelehnt, wenn die Nachricht inzwischen gelöscht ist; sonst gewinnt die zuletzt eingegangene Bearbeitung, der Verlauf bleibt in `message_edit` |
+| `message.delete` (eigene) | F-CHAT-03 AK6 | ✓ | idempotent |
+| `reaction.set` (`emoji`, `on`: true/false) | F-CHAT-03 AK3 | ✓ | **kein Umschalten**, damit Wiederholungen nichts verdrehen |
+| `message.pin`, `message.unpin` | F-CHAT-03 AK8 | – | höchstens 5 |
+
+**Umfragen und Neuigkeiten**
+
+| Command | Bezug | Offline | Server entscheidet / Konflikt |
+|---|---|---|---|
+| `poll.create` (als Nachricht) | F-POLL-01/02 | ✓ | Capability `POLL_CREATE` |
+| `poll.vote` (vollständige Auswahl) | F-POLL-01 AK4, F-POLL-02 AK2 | ✓ | abgelehnt nach Frist bzw. Ende |
+| `poll.add_option` | F-POLL-01 AK1 | ✓ | |
+| `poll.close`, `poll.reopen` | F-POLL-01 AK5 | – | |
+| `news.create`, `news.update`, `news.publish`, `news.delete` | F-NEWS-01 | – | „Wichtig“ verlangt die Bestätigung mit Empfängerzahl |
+| `news.set_reaction` | F-NEWS-02 | ✓ | |
+
+**Moderation und Verwaltung**
+
+| Command | Bezug | Offline | Server entscheidet / Konflikt |
+|---|---|---|---|
+| `report.create` (Ziel, Grund, Kommentar, „außerdem blockieren“) | F-CHAT-08 AK2 | ✓ | eine Meldung pro Person und Inhalt (Wiederholung = Erfolg); höchstens 10 pro Tag |
+| `report.decide` (Entscheidungen inkl. Sanktionen) | F-CHAT-08 AK6 | – | |
+| `sanction.lift` | F-CHAT-08 AK6 | – | |
+| `admin.*`: Rollen, Orte, Synonyme, Systemhinweis, Verhaltensregeln, App-Zugang sperren, Abgleich starten, Konflikt auflösen | F-ADM | – | Admin-Bereich zunächst nur im Web (Entscheidung B6) |
+
+**Weiter über REST** (lesend bzw. technisch): ältere Nachrichten (`GET /conversations/{id}/messages?before`), Vorschau offener Rudel, Suche, Ortssuche, Link-Vorschau, Änderungsverlauf, Meldungs-Warteschlange und Prüfansicht, Admin-Ansichten, Exporte (DSGVO, CSV), iCal, Datei- und Bild-URLs, Push-Geräte und Sitzungen, Login und Token (§ 3.5).
+
+### 4.6 Ereignis-Katalog (Outbox)
+
+Jeder Command schreibt seine Ereignisse in `domain_event` (§ 4.2). Die Nutzdaten sind versionierte Pydantic-Modelle (`server/clubforge/events/`). Daraus wird ein JSON-Schema erzeugt, und Consumer ignorieren unbekannte Felder. Spalte „Benachrichtigung“ verweist auf die Zeile in SPEC.md § 5.
+
+| Ereignis | Ausgelöst durch | Consumer | Benachrichtigung (SPEC.md § 5) |
+|---|---|---|---|
+| `MemberProvisioned`, `MemberUpdated`, `MemberDeactivated`, `MemberReactivated`, `MemberAccessLocked` | Abgleich, `admin.*` | zitadel, history, search | Abgleich-Konflikt bzw. -Fehler (Admins) |
+| `RudelCreated`, `RudelUpdated`, `RudelVisibilityChanged`, `RudelArchived` | `rudel.*` | history, search | – |
+| `RudelJoinRequested` / `RudelJoinDecided` / `RudelMemberAdded` | `rudel.join`, `rudel.decide_join_request`, `rudel.add_member` | notifications | Beitrittsanfrage; Beitritt bestätigt / abgelehnt, ins Rudel geholt |
+| `RudelMemberJoined`, `RudelMemberLeft` | `rudel.join`, `rudel.leave`, Abgleich | history | – |
+| `EventCreated` | `event.create` | notifications, gcal, history, search, timeline | Neuer Termin im Rudel |
+| `EventUpdated` (mit `scope`), `OccurrencesRegenerated` | `event.update`, Materialisierung | gcal, history, search | über die Folge-Ereignisse je Termin |
+| `OccurrenceChanged` (Zeit oder Ort) | `occurrence.update`, Serienänderung | notifications, gcal, history | Termin geändert |
+| `OccurrenceCancelled`, `OccurrenceUncancelled`, `OccurrenceDeleted` | `occurrence.*`, Serienänderung | notifications, gcal, history | Termin abgesagt; Absage zurückgenommen |
+| `ResponsibleAssigned` | `*.set_responsibles` | notifications, history | Als Verantwortliche:r eingetragen |
+| `CommitmentChanged` | `commitment.set*` | history, timeline | Zusage für mich gesetzt (wenn `set_by` ≠ ich) |
+| `WaitlistPromoted` | Nachrücken im selben Command | notifications | Nachgerückt (hoch) |
+| `RouteAdded`, `RouteChanged` | `attachment.add`, `route.update` | notifications, search | Strecke hinzugefügt oder geändert |
+| `RideOffered`, `RideUpdated`, `RideCancelled` | `ride.*` | notifications, search | Neue Mitfahrt; Fahrt geändert; Fahrt abgesagt |
+| `RidePassengerJoined`, `RidePassengerLeft`, `RidePassengerRemoved` | `ride.*` | notifications | Jemand fährt mit / steigt aus; ich wurde entfernt |
+| `MessagePosted` | `message.send` | notifications, search, embeddings | Neue Nachricht, Direktnachricht, @Erwähnung, Antwort |
+| `MessageEdited`, `MessageDeleted` | `message.edit`, `message.delete` | search, embeddings | – |
+| `ReactionAdded` | `reaction.set` | notifications | Reaktion auf meine Nachricht (gebündelt) |
+| `PollCreated`, `PollClosed` | `poll.*` | notifications, search | Neue Umfrage |
+| `NewsPublished`, `NewsUpdated` | `news.*`, zeitgesteuerte Veröffentlichung | notifications, search, timeline | Neue Neuigkeit, „Wichtig“ |
+| `ReportCreated`, `ReportEscalated` | `report.create`, Eskalationsjob | notifications | Neue Meldung; Eskalation 48 h |
+| `ReportDecided`, `ContentModerated`, `SanctionImposed`, `SanctionLifted` | `report.decide`, `sanction.lift` | notifications, history | Ergebnis meiner Meldung; Moderation betrifft mich |
+| `RulesUpdated` | `admin.*` | notifications | Hinweis „Regeln geändert“ beim nächsten Öffnen |
+| `AccountDeletionRequested` | `account.request_deletion` | notifications, history | Vereins-Admins (Glocke, Mail) |
+
+**Zeitgesteuert statt Ereignis**: Erinnerungen vor Terminen, Mindestteilnehmer-Hinweis, Umfrage-Erinnerung, Mail-Digest, Eskalation nach 48 h, Materialisierung von Serien und das `in_window`-Fenster sind periodische Worker-Jobs. Wenn sie etwas ändern, schreiben sie ihrerseits Ereignisse (z. B. `ReportEscalated`).
 
 ---
 
@@ -306,7 +533,30 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 
 - Unverändert Compose mit GHCR-Images und Deployment per Release-Tag (SPEC.md § 11.2). Dazu kommen Sync-Regeln und Zitadel-Konfiguration als Dateien im Repo.
 - **App-Releases**: Store-Builds über GitHub Actions; JavaScript-Korrekturen per OTA-Update.
-- **Schema-Änderungen** nach dem Expand-Contract-Muster, weil alte App-Versionen im Feld noch alte Spalten bzw. Sync-Schemata erwarten. Das Sync-Schema ist versioniert, und der Client fordert bei Bedarf ein Update an („Bitte App aktualisieren“).
+- **Schema-Änderungen** nach dem Expand-Contract-Muster, weil alte App-Versionen im Feld noch alte Spalten bzw. Sync-Schemata erwarten. Das Sync-Schema ist versioniert, und der Client fordert bei Bedarf ein Update an („Bitte App aktualisieren“). Der Ablauf steht in § 9.5.
+
+### 9.5 Versionen und Release-Ablauf
+
+**Drei Versionen**, die zusammenpassen müssen:
+
+| Version | Wo | Wer erhöht sie |
+|---|---|---|
+| Server (Semver) | Image-Tag, Manifest `server_version` | Release des Servers |
+| App (Semver) und **Runtime-Version** | Store-Build; `runtimeVersion` nach der Fingerprint-Methode von Expo, die sich ändert, sobald sich nativer Code ändert | Release der App |
+| Mindest-App-Version | Manifest `min_app_version` (SPEC-plattform § 5.1) | Contract-Schritt, s. u. |
+
+**Regeln für Änderungen**:
+- **Sync-Schema**: Neue Tabellen und Spalten sind für alte Apps unschädlich (§ 2.3, lokales Schema). **Umbenennen oder Entfernen** nur über Expand-Contract: neue Spalte zusätzlich befüllen → App-Release, das die neue Spalte nutzt → warten → alte Spalte entfernen.
+- **Commands**: Neue Felder nur optional. Inkompatible Änderungen bekommen einen neuen Namen (`message.send.v2`). Der alte bleibt, bis `min_app_version` darüber liegt.
+- **Warten heißt**: ≥ 95 % der aktiven Sitzungen der letzten 14 Tage laufen mit der neuen App-Version (`session.app_version`), höchstens aber 60 Tage. Danach wird `min_app_version` angehoben, und ältere Apps zeigen „Bitte App aktualisieren“ mit Store-Link. Ein Server-Endpunkt antwortet alten Apps mit `426 Upgrade Required`.
+- **OTA-Updates** (`expo-updates`) erreichen nur Builds mit gleicher Runtime-Version und dienen für Korrekturen am JavaScript. Neue Funktionen, die neue Server-Fähigkeiten brauchen, fragen das Manifest (`modules`, Server-Version) ab, statt sie vorauszusetzen.
+
+**Ablauf eines Releases**:
+1. **Expand**: Migration und Server-Release (rückwärtskompatibel), auf Staging und dann Produktion.
+2. **App**: Build in der CI, Verteilung über TestFlight bzw. internen Test in Google Play und den OTA-Kanal `preview` gegen Staging. Danach Store-Freigabe bzw. OTA-Kanal `production`.
+3. **Contract**: frühestens nach der Wartezeit; alte Spalten bzw. Commands entfernen, `min_app_version` anheben.
+
+**Staging**: eine zweite Instanz mit eigener Datenbank und generierten, fiktiven Daten. Sie dient auch als Demo-Instanz für die Store-Prüfung (SPEC-plattform § 7).
 
 ---
 
@@ -338,6 +588,8 @@ lemmingbau/
 └─ docs/                 # SPEC.md, SPEC-v2-architektur.md, mockup/, adr/, ops/
 ```
 
+Mit der Plattform-Entscheidung gilt die Aufteilung in Produkt-Repo `clubforge` (mit `server/` statt `backend/` und `deploy/` statt `infra/`) und Instanz-Repo `lemmingbau` nach SPEC-plattform § 8.
+
 ---
 
 ## 11. Phasen (Anpassung von SPEC.md § 13.1)
@@ -345,7 +597,7 @@ lemmingbau/
 | Phase | Variante B: was sich ändert |
 |---|---|
 | **0 – Spec & Mockup** | unverändert |
-| **0b – Spike (2–3 Wochen)** | **neu**. Prototyp mit Expo-App (iOS, Android, Web), Zitadel-Login, PowerSync mit zwei Tabellen (Termine und Zusagen) und einem Chat; Commands über FastAPI; Offline-Test (Flugmodus); Web-Desktop-Kalender; Web Push; Suche mit `pg_search` („schwimen“). **Go/No-go-Kriterien**: Sync < 1 s, Offline-Zusage funktioniert, die Web-Desktop-Ansicht ist akzeptabel, die Sync-Regeln lassen sich mit Contract-Tests abbilden, das Team traut sich Expo zu. **Bei No-go** gilt Variante A (SPEC.md) mit B-Vorbereitung (§ 13.2); Outbox, PITR, Zitadel-Provisionierung, imgproxy und OpenTelemetry übernimmt sie trotzdem (siehe § 12) |
+| **0b – Spike (2–3 Wochen bei drei Personen in Vollzeit)** | **neu**. Aufgaben S0–S15 und Messprotokoll in [`UMSETZUNG-B.md`](UMSETZUNG-B.md). Prototyp mit Expo-App (iOS, Android, Web), Zitadel-Login, PowerSync mit zwei Tabellen (Termine und Zusagen) und einem Chat; Commands über FastAPI; Offline-Test (Flugmodus); Web-Desktop-Kalender; Web Push; Suche mit `pg_search` („schwimen“). **Go/No-go-Kriterien**: Sync < 1 s, Offline-Zusage funktioniert, die Web-Desktop-Ansicht ist akzeptabel, die Sync-Regeln lassen sich mit Contract-Tests abbilden, das Team traut sich Expo zu. **Bei No-go** gilt Variante A (SPEC.md) mit B-Vorbereitung (§ 13.2); Outbox, PITR, Zitadel-Provisionierung, imgproxy und OpenTelemetry übernimmt sie trotzdem (siehe § 12) |
 | **1 – Fundament** | zusätzlich: Outbox mit Dispatcher, RLS-Grundgerüst, PowerSync-Dienst, WAL-G, OTel; Zitadel-Provisionierung statt Prüfung nach dem Login |
 | **2 – Pilot-Kern** | Funktionsumfang wie SPEC.md. Der Pilot läuft **direkt mit den nativen Apps** (TestFlight bzw. interner Test in Google Play) plus Web |
 | **3 – Ausbau** | wie SPEC.md, dazu semantische Suche (Embeddings) und das Widget „Nächster Termin“ |
@@ -435,6 +687,10 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 | B3 | Server-Suche `pg_search` oder Meilisearch | `pg_search` mit Messung im Spike; Meilisearch als Ausweichweg |
 | B4 | EAS (Expo-Cloud-Builds, kostenpflichtig ab gewisser Nutzung) oder eigene Builds in GitHub Actions | anfangs EAS Free bzw. Starter, später bei Bedarf eigene Builds |
 | B5 | Wer betreut die Store-Konten (Apple und Google, Zugang des Vereins, 2 Personen) | Vorstand benennen |
+| B6 | Admin-Bereich (F-ADM) in allen Apps oder zunächst nur im Web | **zunächst nur im Web**; Rudel-Admin-Funktionen (Mitglieder, Beitrittsanfragen, Meldungen im eigenen Rudel) auch in den Apps |
+| B7 | Mindestversionen der Apps | iOS 16, Android 10 (API 29), im Spike gegen das Expo SDK prüfen |
+| B8 | PowerSync *Sync Rules* oder die neueren *Sync Streams* | im Spike beide an denselben Regeln ausprobieren; entscheidend sind Array-Filter, Zeitfenster und Testbarkeit |
+| B9 | Umsetzung der Push-Entschlüsselung | eigenes Expo-Modul nach § 3.6; Fallback: neutraler Platzhalter ohne Inhalt, bis das Modul fertig ist |
 
 ---
 
@@ -442,5 +698,6 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.4 | 2026-10-12 | Lücken für die Umsetzung geschlossen: Sync-Regeln vollständig inkl. Strecken, Meldungen, Sanktionen, Grenzen von PowerSync und lokalem Schema (§ 2.3); Command-Queue und stabile IDs (§ 2.5, § 2.6); Login und Sitzungen in der App (§ 3.5); Push-Entschlüsselung (§ 3.6); Store-Vorgaben (§ 3.7); Mindestversionen und Entwicklung (§ 3.8); Command-Katalog mit Offline-Regeln (§ 4.5); Ereignis-Katalog (§ 4.6); Versionen und Release-Ablauf (§ 9.5); offene Entscheidungen B6–B9; Umsetzungsplan [`UMSETZUNG-B.md`](UMSETZUNG-B.md) |
 | 0.3 | 2026-10-11 | Strecken und Karten in Variante B (MapLibre, PMTiles); Tabelle in § 13.4 vereinfacht |
 | 0.1 | 2026-10-08 | Erster Entwurf Variante B (local-first mit PowerSync, Expo, Outbox, RLS, pg_search/pgvector, Zitadel-Provisionierung, tus/imgproxy, WAL-G/PITR, OpenTelemetry); ohne k3s/GitOps und ReBAC |
