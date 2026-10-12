@@ -16,6 +16,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
 from . import authz
+from . import events as event_cmds
 from . import rudel as rudel_cmds
 from .auth import CurrentPrincipal
 from .db import tx
@@ -98,14 +99,16 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
     target = cmd.member_id or actor
     # Zeilensperre auf dem Termin: Plätze und Warteliste werden nacheinander vergeben (F-RSVP-03 AK6)
     occ = conn.execute(
-        text("""SELECT o.id, o.start_at, o.cancelled_at, e.id AS event_id, e.capacity, e.waitlist, e.allow_maybe,
+        text("""SELECT o.id, o.start_at, o.cancelled_at, e.id AS event_id,
+                       coalesce(o.capacity_override, e.capacity) AS capacity, e.waitlist, e.allow_maybe,
                        e.rsvp_deadline_min, e.allow_decline_after_deadline
                 FROM occurrence o JOIN event e ON e.id = o.event_id
                 WHERE o.id = :o AND e.deleted_at IS NULL FOR UPDATE OF o"""), {"o": cmd.occurrence_id}
     ).one_or_none()
     if occ is None:
         raise Problem(404, "not_found", "Termin nicht gefunden")
-    if target != actor and not authz.db_is_responsible(conn, actor, occ.event_id):
+    if target != actor and not (authz.db_is_responsible(conn, actor, occ.event_id)
+                                or authz.db_is_occurrence_responsible(conn, actor, occ.id)):
         raise Problem(403, "forbidden", "Nur Verantwortliche dürfen für andere zusagen")
     if occ.cancelled_at is not None:
         raise Problem(409, "occurrence_cancelled", "Der Termin ist abgesagt")
@@ -213,6 +216,8 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     "rudel.remove_member": (rudel_cmds.MemberRef, rudel_cmds.rudel_remove_member),  # type: ignore[dict-item]
     "rudel.set_role": (rudel_cmds.SetRole, rudel_cmds.rudel_set_role),  # type: ignore[dict-item]
     "rudel.set_capabilities": (rudel_cmds.SetCapabilities, rudel_cmds.rudel_set_capabilities),  # type: ignore[dict-item]
+    # Termine und Serien (F-EVT, online-only)
+    **event_cmds.HANDLERS,  # type: ignore[dict-item]
 }
 
 

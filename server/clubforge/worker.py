@@ -17,6 +17,7 @@ import psycopg
 from sqlalchemy import Connection, text
 
 from .db import engine
+from .events import materialize_all
 from .ids import stable
 
 log = logging.getLogger("clubforge.worker")
@@ -114,6 +115,14 @@ def dispatch_once() -> int:
     return handled
 
 
+def extend_series() -> None:
+    """Serien-Horizont (18 Monate) nachziehen; danach setzt refresh_windows das Sync-Fenster."""
+    with engine.begin() as conn:
+        n = materialize_all(conn)
+    if n:
+        log.info("%d Serientermine vorausberechnet", n)
+
+
 def refresh_windows() -> None:
     """Sync-Fenster: Termine −30 Tage … +12 Monate, Nachrichten 90 Tage, Glocke 90 Tage."""
     with engine.begin() as conn:
@@ -143,6 +152,7 @@ def main() -> None:
     while not stop:
         try:
             if time.time() - last_window > 3600:
+                extend_series()
                 refresh_windows()
                 last_window = time.time()
             n = dispatch_once()

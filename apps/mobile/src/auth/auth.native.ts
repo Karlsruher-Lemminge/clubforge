@@ -12,7 +12,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { API_URL, APP_VERSION } from '../config';
-import type { AuthClient } from './types';
+import { type AuthClient, fetchJson } from './types';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -124,19 +124,15 @@ export function createAuth(onSessionRevoked: () => void): AuthClient {
     },
     async apiGet<T>(path: string) {
       const t = await getToken();
-      const res = await fetch(`${API_URL}${path}`, { headers: t ? { Authorization: `Bearer ${t.token}` } : {} });
-      if (!res.ok) throw new Error(`${path}: ${res.status}`);
-      return (await res.json()) as T;
+      return fetchJson<T>(`${API_URL}${path}`, { headers: t ? { Authorization: `Bearer ${t.token}` } : {} });
     },
-    async apiSend<T>(method: string, path: string, body?: unknown) {
+    async apiSend<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>) {
       const t = await getToken();
-      const res = await fetch(`${API_URL}${path}`, {
+      return fetchJson<T>(`${API_URL}${path}`, {
         method,
-        headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t.token}` } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t.token}` } : {}), ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      if (!res.ok) throw new Error(`${path}: ${res.status}`);
-      return (await res.json()) as T;
     },
   };
 }

@@ -21,7 +21,7 @@ from .syncclient import initial_sync
 
 RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_stats", "commitment",
               "conversation", "message", "message_reaction", "notification", "department", "club_role", "member_role",
-              "rudel_join_request", "rudel_capability_grant"]
+              "rudel_join_request", "rudel_capability_grant", "place", "occurrence_responsible"]
 
 
 @pytest.fixture(scope="module")

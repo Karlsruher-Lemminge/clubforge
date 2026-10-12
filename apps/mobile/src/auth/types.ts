@@ -11,7 +11,33 @@ export interface AuthClient extends AuthProvider {
   /** Lesender API-Aufruf mit der passenden Anmeldung (z. B. Suche). */
   apiGet<T>(path: string): Promise<T>;
   /** Schreibender API-Aufruf außerhalb der Command-Queue (nur online, z. B. Einstellungen). */
-  apiSend<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T>;
+  apiSend<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown, headers?: Record<string, string>): Promise<T>;
+}
+
+/** Fehlgeschlagener API-Aufruf; status 0 heißt: keine Verbindung. code/detail aus der Problem-Antwort (SPEC.md § 7.1). */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code?: string,
+    readonly detail?: string,
+  ) {
+    super(code ?? `http_${status}`);
+  }
+}
+
+/** fetch mit einheitlichen Fehlern: Netzfehler werden zu ApiError(0), Problem-Antworten zu ApiError(status, code). */
+export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, init);
+  } catch {
+    throw new ApiError(0);
+  }
+  if (!res.ok) {
+    const p = (await res.json().catch(() => null)) as { code?: string; detail?: string } | null;
+    throw new ApiError(res.status, p?.code, p?.detail || undefined);
+  }
+  return (await res.json()) as T;
 }
 
 export class SessionRevokedError extends Error {

@@ -6,6 +6,7 @@ import {
   Q_ADDABLE_MEMBERS,
   Q_AM_CLUB_ADMIN,
   Q_CAPABILITY_GRANTS,
+  Q_CAN_CREATE_EVENT,
   Q_CLUB_ROLES,
   Q_DEPARTMENTS,
   Q_DISCOVER_RUDEL,
@@ -52,6 +53,9 @@ export interface OccurrenceRow extends UpcomingRow {
   declined: number | null;
   cancel_reason: string | null;
   i_am_responsible: number;
+  /** JSON-Array der Verantwortlichen dieses Termins */
+  responsible_ids: string | null;
+  may_edit: number;
 }
 
 export interface ParticipantRow {
@@ -196,3 +200,8 @@ export function useMessages(conversationId: string | null | undefined, limit = 6
 }
 
 export const useNotifications = () => useQuery<NotificationRow>(Q_NOTIFICATIONS);
+
+export function useCanCreateEvent() {
+  const me = useMe();
+  return !!useQuery<{ can_create: number }>(Q_CAN_CREATE_EVENT, [me]).data[0]?.can_create;
+}

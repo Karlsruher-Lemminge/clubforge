@@ -33,6 +33,9 @@ const rudel_membership = new Table(
 
 const department = new Table({ name: column.text, sort: column.integer });
 
+/** Vereinseigene Orte (F-EVT-09) */
+const place = new Table({ name: column.text, address: column.text, lat: column.real, lon: column.real, archived_at: column.text });
+
 const club_role = new Table({ name: column.text, description: column.text, show_in_profile: column.integer });
 
 const member_role = new Table({ member_id: column.text, club_role_id: column.text }, { indexes: { member: ['member_id'] } });
@@ -64,6 +67,9 @@ const event = new Table({
   allow_maybe: column.integer,
   rsvp_deadline_min: column.integer,
   color: column.text,
+  place_id: column.text,
+  /** JSON-Array der Verantwortlichen (nur Anzeige; Rechte prüft der Server) */
+  responsible_ids: column.text,
   created_by: column.text,
 });
 
@@ -78,6 +84,14 @@ const occurrence = new Table(
     title_override: column.text,
     cancelled_at: column.text,
     cancel_reason: column.text,
+    /** Abweichungen einzelner Termine (F-EVT-04); leer heißt: Wert des Events */
+    location_override: column.text,
+    description_override: column.text,
+    capacity_override: column.integer,
+    start_overridden: column.integer,
+    modified: column.integer,
+    /** JSON-Array: abweichende Verantwortliche dieses Termins, sonst [] */
+    responsible_ids: column.text,
   },
   { indexes: { start: ['start_at'], ev: ['event_id'] } },
 );
@@ -159,6 +173,7 @@ export const AppSchema = new Schema({
   rudel,
   rudel_membership,
   department,
+  place,
   club_role,
   member_role,
   rudel_join_request,

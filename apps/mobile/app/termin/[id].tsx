@@ -27,7 +27,12 @@ export default function OccurrenceScreen() {
 
   return (
     <Screen testID="occurrence">
-      <Button kind="secondary" label="‹ Zurück" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Button kind="secondary" label="‹ Zurück" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        {o.may_edit || o.i_am_responsible ? (
+          <Button testID="occ-edit" kind="secondary" label="Bearbeiten" onPress={() => router.push(`/termin/bearbeiten/${o.id}`)} />
+        ) : null}
+      </Row>
       <Title>{o.title}</Title>
       <Muted>
         {fmtDayLong(o.start_at)} · {fmtTime(o.start_at)}–{fmtTime(o.end_at)}

@@ -4,7 +4,7 @@
  */
 import type { AccessToken } from '@clubforge/core';
 
-import type { AuthClient } from './types';
+import { type AuthClient, fetchJson } from './types';
 
 export function createAuth(onSessionRevoked: () => void): AuthClient {
   const getToken = async (): Promise<AccessToken | null> => {
@@ -29,19 +29,15 @@ export function createAuth(onSessionRevoked: () => void): AuthClient {
       await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include', headers: { 'X-CF-CSRF': '1' } });
     },
     async apiGet<T>(path: string) {
-      const res = await fetch(path, { credentials: 'include' });
-      if (!res.ok) throw new Error(`${path}: ${res.status}`);
-      return (await res.json()) as T;
+      return fetchJson<T>(path, { credentials: 'include' });
     },
-    async apiSend<T>(method: string, path: string, body?: unknown) {
-      const res = await fetch(path, {
+    async apiSend<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>) {
+      return fetchJson<T>(path, {
         method,
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'X-CF-CSRF': '1' },
+        headers: { 'Content-Type': 'application/json', 'X-CF-CSRF': '1', ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      if (!res.ok) throw new Error(`${path}: ${res.status}`);
-      return (await res.json()) as T;
     },
   };
 }

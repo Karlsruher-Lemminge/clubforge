@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { type UpcomingRow, useUpcoming } from '../src/data';
+import { type UpcomingRow, useCanCreateEvent, useUpcoming } from '../src/data';
 import { Button, Card, Empty, Muted, Pill, Row, Screen, Title } from '../src/ui/kit';
 import { statusColor, type Theme, useTheme } from '../src/ui/theme';
 
@@ -20,16 +20,20 @@ function startOfWeek(d: Date) {
 export default function Calendar() {
   const wide = useWindowDimensions().width >= 900;
   const [mode, setMode] = useState<'list' | 'week'>('list');
+  const canCreate = useCanCreateEvent();
   return (
     <Screen testID="calendar">
       <Row style={{ justifyContent: 'space-between' }}>
         <Title>Kalender</Title>
-        {wide ? (
-          <Row>
-            <Button kind="toggle" label="Liste" active={mode === 'list'} onPress={() => setMode('list')} testID="mode-list" />
-            <Button kind="toggle" label="Woche" active={mode === 'week'} onPress={() => setMode('week')} testID="mode-week" />
-          </Row>
-        ) : null}
+        <Row>
+          {wide ? (
+            <>
+              <Button kind="toggle" label="Liste" active={mode === 'list'} onPress={() => setMode('list')} testID="mode-list" />
+              <Button kind="toggle" label="Woche" active={mode === 'week'} onPress={() => setMode('week')} testID="mode-week" />
+            </>
+          ) : null}
+          {canCreate ? <Button testID="event-new-btn" label="+ Termin" onPress={() => router.push('/termin/neu')} /> : null}
+        </Row>
       </Row>
       {wide && mode === 'week' ? <WeekView /> : <ListView />}
     </Screen>

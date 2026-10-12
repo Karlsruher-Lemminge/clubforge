@@ -44,12 +44,18 @@ def db_is_responsible(conn: Connection, m: UUID, event_id: UUID) -> bool:
                              {"m": m, "e": event_id}).first())
 
 
+def db_is_occurrence_responsible(conn: Connection, m: UUID, occurrence_id: UUID) -> bool:
+    """Abweichende Verantwortliche nur für diesen Termin (F-EVT-08 AK1)."""
+    return bool(conn.execute(text("SELECT 1 FROM occurrence_responsible WHERE member_id = :m AND occurrence_id = :o"),
+                             {"m": m, "o": occurrence_id}).first())
+
+
 # ---------------------------------------------------------------- Referenzmodell
 
 TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_invitee", "event_responsible",
           "occurrence", "occurrence_stats", "commitment", "conversation", "message", "message_reaction",
           "notification", "department", "club_role", "member_role", "rudel_join_request",
-          "rudel_capability_grant"]
+          "rudel_capability_grant", "place", "occurrence_responsible"]
 
 CAPABILITIES = ["EVENT_CREATE", "TOPIC_CREATE", "CHANNEL_POST", "POLL_CREATE", "NEWS_POST", "MENTION_ALL"]
 
@@ -96,6 +102,9 @@ class Visibility:
         self.own_commitment: dict[UUID, set[UUID]] = defaultdict(set)  # member -> occurrence
         for x in r["commitment"].values():
             self.own_commitment[x["member_id"]].add(x["occurrence_id"])
+        self.occ_responsible: dict[UUID, set[UUID]] = defaultdict(set)  # member -> occurrence (F-EVT-08 AK1)
+        for x in r["occurrence_responsible"].values():
+            self.occ_responsible[x["member_id"]].add(x["occurrence_id"])
 
     # --- Regeln (eine Stelle pro Regel, Verweise auf die Spec)
 
@@ -141,7 +150,7 @@ class Visibility:
         ev = self.ds.rows["event"][eid]
         if ev["deleted_at"] is not None:
             return False
-        if m in self.responsibles[eid]:  # F-EVT-08
+        if m in self.responsibles[eid] or ev["created_by"] == m:  # F-EVT-08 (AK3: Ersteller)
             return True
         match ev["visibility"]:  # F-EVT-07 AK1
             case "club":
@@ -155,14 +164,16 @@ class Visibility:
         occ = self.ds.rows["occurrence"][oid]
         if self.ds.rows["event"][occ["event_id"]]["deleted_at"] is not None:
             return False
-        return self.event_base(m, occ["event_id"]) or oid in self.own_commitment[m]  # F-EVT-07 AK3
+        return (self.event_base(m, occ["event_id"]) or oid in self.own_commitment[m]  # F-EVT-07 AK3
+                or oid in self.occ_responsible[m])  # F-EVT-08 AK1
 
     def event(self, m: UUID, eid: UUID) -> bool:
         if self.event_base(m, eid):
             return True
         if self.ds.rows["event"][eid]["deleted_at"] is not None:
             return False
-        return any(self.ds.rows["occurrence"][o]["event_id"] == eid for o in self.own_commitment[m])
+        return any(self.ds.rows["occurrence"][o]["event_id"] == eid
+                   for o in self.own_commitment[m] | self.occ_responsible[m])
 
     def commitment(self, m: UUID, cid: UUID) -> bool:
         c = self.ds.rows["commitment"][cid]
@@ -172,7 +183,8 @@ class Visibility:
             return False
         eid = self.ds.rows["occurrence"][c["occurrence_id"]]["event_id"]
         ev = self.ds.rows["event"][eid]
-        return ev["participants_visibility"] == "all" or m in self.responsibles[eid]  # F-RSVP-02
+        return (ev["participants_visibility"] == "all" or m in self.responsibles[eid]  # F-RSVP-02
+                or c["occurrence_id"] in self.occ_responsible[m])
 
     def conversation(self, m: UUID, cid: UUID) -> bool:
         return self.ds.rows["conversation"][cid]["rudel_id"] in self.memberships[m]
@@ -202,6 +214,9 @@ class Visibility:
             "message": {i for i in r["message"] if self.message(m, i)},
             "message_reaction": {i for i, x in r["message_reaction"].items() if self.message(m, x["message_id"])},
             "notification": {i for i, x in r["notification"].items() if x["member_id"] == m},
+            "place": set(r["place"]),
+            "occurrence_responsible": {i for i, x in r["occurrence_responsible"].items()
+                                       if self.occurrence(m, x["occurrence_id"])},
         }
 
     def synced(self, m: UUID) -> dict[str, set[UUID]]:
@@ -239,4 +254,5 @@ class Visibility:
             "message": msgs,
             "message_reaction": {i for i in vis["message_reaction"] if r["message_reaction"][i]["message_id"] in msgs},
             "notification": {i for i in vis["notification"] if r["notification"][i]["in_window"]},
+            "place": vis["place"],
         }

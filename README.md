@@ -40,7 +40,7 @@ separaten, nicht öffentlichen Repository liegt. Im Code und in diesem Repo wird
 | Pfad | Inhalt |
 |---|---|
 | `deploy/` | `compose.yaml`, `gen-env.sh`, Caddyfile, PowerSync-Konfiguration, Zitadel-Bootstrap, Postgres-Init |
-| `server/` | FastAPI-API und Worker (`clubforge/`), Alembic-Migrationen 0001–0005, pytest-Tests (`tests/`) |
+| `server/` | FastAPI-API und Worker (`clubforge/`), Alembic-Migrationen 0001–0006, pytest-Tests (`tests/`) |
 | `packages/core/` | `@clubforge/core`: lokales Schema, Commands, Connector, IDs, Formatierung (TypeScript) |
 | `apps/mobile/` | Expo-App (Routen in `app/`, Code in `src/`), Dockerfile für den Web-Export |
 | `docs/` | Architecture Decision Records (`docs/adr/`), u. a. das Messprotokoll des Spikes (ADR 0001) |

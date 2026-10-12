@@ -6,8 +6,9 @@
 /** Kommende Termine mit eigener Zusage, Belegung und offenen Commands. */
 export const Q_UPCOMING = `
   SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason,
-         coalesce(o.title_override, e.title) AS title, e.location, e.capacity, e.id AS event_id,
-         e.visibility, e.rrule,
+         coalesce(o.title_override, e.title) AS title, coalesce(o.location_override, e.location) AS location,
+         coalesce(o.capacity_override, e.capacity) AS capacity, e.id AS event_id,
+         e.visibility, e.rrule, o.modified,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
          s.going, s.maybe, s.waitlist,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
@@ -22,12 +23,20 @@ export const Q_UPCOMING = `
 
 export const Q_OCCURRENCE = `
   SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason,
-         coalesce(o.title_override, e.title) AS title, e.description, e.location, e.capacity, e.allow_maybe,
-         e.rsvp_deadline_min, e.participants_visibility, e.rrule, e.id AS event_id,
+         coalesce(o.title_override, e.title) AS title, coalesce(o.description_override, e.description) AS description,
+         coalesce(o.location_override, e.location) AS location, coalesce(o.capacity_override, e.capacity) AS capacity,
+         e.allow_maybe, e.rsvp_deadline_min, e.participants_visibility, e.rrule, e.id AS event_id, o.modified,
+         -- Verantwortliche: abweichende des Termins, sonst die des Events (F-EVT-08)
+         CASE WHEN coalesce(o.responsible_ids, '[]') <> '[]' THEN o.responsible_ids ELSE e.responsible_ids END AS responsible_ids,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
          s.going, s.maybe, s.declined, s.waitlist,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
-         (SELECT count(*) FROM event_responsible er WHERE er.event_id = e.id AND er.member_id = ?2) AS i_am_responsible
+         ((SELECT count(*) FROM event_responsible er WHERE er.event_id = e.id AND er.member_id = ?2)
+          + (SELECT count(*) FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)) AS i_am_responsible,
+         -- Hinweis für den Bearbeiten-Knopf; die verbindliche Prüfung macht der Server (GET /events/{id}: can_edit)
+         (e.created_by = ?2 OR coalesce((SELECT is_club_admin FROM member WHERE id = ?2), 0)
+          OR (e.visibility = 'rudel' AND EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = ?2 AND rm.role = 'admin')))
+           AS may_edit
   FROM occurrence o
   JOIN event e ON e.id = o.event_id
   LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = ?2
@@ -128,3 +137,15 @@ export const Q_COUNTS = `SELECT
   (SELECT count(*) FROM member) AS members,
   (SELECT count(*) FROM rudel) AS rudel,
   (SELECT count(*) FROM pending_command) AS pending`;
+
+/** Darf ich irgendwo Termine anlegen? Nur für den Knopf; verbindlich prüft der Server (F-EVT-07 AK4, F-RUD-06). */
+export const Q_CAN_CREATE_EVENT = `
+  SELECT (coalesce((SELECT is_club_admin FROM member WHERE id = ?1), 0)
+    OR EXISTS (SELECT 1 FROM rudel_membership rm JOIN rudel r ON r.id = rm.rudel_id
+               WHERE rm.member_id = ?1 AND r.archived_at IS NULL AND (rm.role = 'admin' OR EXISTS (
+                 SELECT 1 FROM rudel_capability_grant g
+                 WHERE g.rudel_id = rm.rudel_id AND g.capability = 'EVENT_CREATE'
+                   AND (g.subject_type = 'all_members'
+                        OR (g.subject_type = 'member' AND g.subject_id = ?1)
+                        OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ?1)))))))
+    AS can_create`;

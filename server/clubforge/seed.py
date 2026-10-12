@@ -363,6 +363,27 @@ def rudel_fixture() -> None:
     print("Rudel-Daten ergänzt")
 
 
+def events_fixture() -> None:
+    """Ergänzt Daten für Termine und Serien (F-EVT-08/09): Vereinsorte und eine abweichende Verantwortliche für
+    einen einzelnen Termin (Eva, nicht im Rudel). Idempotent."""
+    eva = stable("member", PERSONAS["eva"][0])
+    places = [("hallenbad", "Hallenbad Nord", "Beispielweg 1, 76000 Musterstadt"),
+              ("sportpark", "Sportpark Süd", "Am Sportpark 5, 76000 Musterstadt")]
+    with connect() as conn:
+        for key, name, address in places:
+            conn.execute("INSERT INTO place (id, name, address) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+                         (stable("place", key), name, address))
+        if not conn.execute("SELECT 1 FROM occurrence_responsible WHERE member_id = %s", (eva,)).fetchone():
+            oid = conn.execute("""SELECT o.id FROM occurrence o JOIN event_rudel er ON er.event_id = o.event_id
+                                  WHERE er.rudel_id = %s AND o.start_at > now() + interval '7 days'
+                                    AND o.cancelled_at IS NULL
+                                  ORDER BY o.start_at LIMIT 1""", (stable("rudel", "schwimmen"),)).fetchone()[0]
+            conn.execute("INSERT INTO occurrence_responsible (id, occurrence_id, member_id) VALUES (%s, %s, %s)",
+                         (stable("occurrence_responsible", oid, eva), oid, eva))
+        conn.commit()
+    print("Termin-Daten ergänzt")
+
+
 def e2e_fixture() -> None:
     """Frische Termine für einen E2E-Lauf: Limit 1 mit Warteliste, Limit 1 ohne Warteliste (Ablehnung), unbegrenzt (Latenz)."""
     run = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
@@ -370,6 +391,10 @@ def e2e_fixture() -> None:
     schwimmen = stable("rudel", "schwimmen")
     start = datetime.now(UTC) + timedelta(days=7)
     with connect() as conn:
+        # Rudel früherer Läufe stilllegen: Sonst wächst mit jedem Lauf die Zahl der Buckets von Tom und Ada
+        conn.execute("""DELETE FROM rudel_membership WHERE rudel_id IN (
+                          SELECT id FROM rudel WHERE name LIKE 'E2E %' AND kind = 'normal')""")
+        conn.execute("UPDATE rudel SET archived_at = now() WHERE name LIKE 'E2E %' AND archived_at IS NULL")
         for key, title, cap, wl in [("limit", "E2E Kapazität", 1, True), ("ablehnung", "E2E Ablehnung", 1, False),
                                     ("latenz", "E2E Latenz", None, True)]:
             eid = stable("e2e", run, key)
@@ -406,6 +431,9 @@ if __name__ == "__main__":
             e2e_fixture()
         case ["rudel"]:
             rudel_fixture()
+        case ["events"]:
+            events_fixture()
         case _:
             build()
             rudel_fixture()
+            events_fixture()
