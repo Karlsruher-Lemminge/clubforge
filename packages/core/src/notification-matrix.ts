@@ -1,0 +1,86 @@
+/**
+ * Regel-Matrix der Benachrichtigungen (SPEC.md § 5) für die Einstellungsseite: Schlüssel, Beschriftung und Standardwerte.
+ * Spiegel von server/clubforge/notify_rules.py (RULES); beide Seiten gemeinsam ändern. Zeilen für Funktionen, die es
+ * noch nicht gibt (Mitfahrt, Umfragen, Neuigkeiten, Meldungen), erscheinen erst mit ihnen.
+ */
+
+export type NotificationChannel = 'push' | 'mail' | 'bell';
+
+export interface MatrixRow {
+  key: string;
+  label: string;
+  group: string;
+  push: boolean;
+  mail: boolean;
+  bell: boolean;
+  hint?: string;
+}
+
+const row = (key: string, group: string, label: string, ch: string, hint?: string): MatrixRow => ({
+  key,
+  group,
+  label,
+  push: ch.includes('P'),
+  mail: ch.includes('M'),
+  bell: ch.includes('G'),
+  ...(hint ? { hint } : {}),
+});
+
+/** P = Push, M = Mail sofort, G = Glocke */
+export const NOTIFICATION_MATRIX: MatrixRow[] = [
+  row('event_created', 'Termine', 'Neuer Termin im Rudel', 'G'),
+  row('series_new_occurrence', 'Termine', 'Neuer Termin in einer Serie, die ich verfolge', 'PG'),
+  row('occurrence_changed', 'Termine', 'Termin geändert (Zeit oder Ort)', 'PMG', 'Mail nur, wenn der Termin in weniger als 48 Stunden beginnt'),
+  row('occurrence_cancelled', 'Termine', 'Termin abgesagt', 'PMG', 'Priorität hoch, wenn der Termin in weniger als 12 Stunden beginnt'),
+  row('occurrence_uncancelled', 'Termine', 'Absage zurückgenommen', 'PG'),
+  row('responsible_assigned', 'Termine', 'Als Verantwortliche:r eingetragen', 'PMG'),
+  row('waitlist_promoted', 'Zusagen', 'Nachgerückt von der Warteliste', 'PMG', 'Kommt auch in der Ruhezeit'),
+  row('commitment_set_for_me', 'Zusagen', 'Zusage für mich gesetzt (durch andere)', 'PG'),
+  row('reminder', 'Zusagen', 'Erinnerung vor Termin', 'P'),
+  row('min_participants', 'Verantwortliche', 'Mindestteilnehmer nicht erreicht (24 h vorher)', 'PG'),
+  row('chat_message', 'Unterhaltungen', 'Neue Nachricht in abonnierter Unterhaltung', 'P', 'Mehrere Nachrichten derselben Unterhaltung werden gebündelt'),
+  row('direct_message', 'Unterhaltungen', 'Neue Direktnachricht', 'P'),
+  row('mention', 'Unterhaltungen', '@Erwähnung / Antwort auf meine Nachricht', 'PMG', 'Mail nur, wenn die Unterhaltung nach 24 Stunden noch ungelesen ist; kommt auch bei „Stumm“'),
+  row('reaction', 'Unterhaltungen', 'Reaktion auf meine Nachricht', 'G', 'Gebündelt: ein Eintrag je Nachricht'),
+  row('rudel_join_request', 'Rudel', 'Beitrittsanfrage (an Rudel-Admins)', 'PG'),
+  row('rudel_join_decided', 'Rudel', 'Beitritt bestätigt, abgelehnt oder ins Rudel geholt', 'PG'),
+];
+
+/** Abweichung einer Person je Kanal; undefined/null = Standard. */
+export interface PrefRow {
+  event_type: string;
+  push: number | null;
+  mail: number | null;
+  bell: number | null;
+}
+
+/** Wirksamer Wert eines Kanals: eigene Wahl, sonst Standard der Matrix. */
+export function effectiveChannel(r: MatrixRow, pref: PrefRow | undefined, channel: NotificationChannel): boolean {
+  const own = pref?.[channel];
+  return own === null || own === undefined ? r[channel] : own === 1;
+}
+
+/** Hat die Person diesen Kanal vom Standard abweichend gewählt? */
+export const isCustom = (pref: PrefRow | undefined, channel: NotificationChannel): boolean => pref?.[channel] !== null && pref?.[channel] !== undefined;
+
+export const QUIET_DEFAULT = { enabled: true, start: '22:00', end: '07:00' } as const;
+export const HM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+/** Erinnerungsvorlauf in Minuten (F-NOT-02 AK4): Standard 2 Stunden, 0 = aus. */
+export const DEFAULT_REMINDER_MIN = 120;
+export const REMINDER_OPTIONS: { min: number; label: string }[] = [
+  { min: 0, label: 'Aus' },
+  { min: 30, label: '30 Min.' },
+  { min: 60, label: '1 Std.' },
+  { min: 120, label: '2 Std.' },
+  { min: 240, label: '4 Std.' },
+  { min: 1440, label: '1 Tag' },
+];
+
+export type NotifyLevelChoice = 'default' | 'all' | 'mentions' | 'muted';
+export const NOTIFY_LEVEL_LABEL: Record<NotifyLevelChoice, string> = {
+  default: 'Standard',
+  all: 'Alles',
+  mentions: 'Nur Erwähnungen',
+  muted: 'Stumm',
+};

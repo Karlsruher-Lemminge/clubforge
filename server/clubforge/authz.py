@@ -62,7 +62,13 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "occurrence", "occurrence_stats", "commitment", "conversation", "message", "message_reaction",
           "notification", "department", "club_role", "member_role", "rudel_join_request",
           "rudel_capability_grant", "place", "occurrence_responsible", "conversation_participant", "member_block",
-          "member_profile_field", "consent_log", "sync_member_public", "sync_member_rudel_field", "member_department"]
+          "member_profile_field", "consent_log", "sync_member_public", "sync_member_rudel_field", "member_department",
+          "notification_pref", "member_setting", "rudel_notification_pref", "event_notification_pref",
+          "notification_delivery"]
+
+# Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
+# Sync (Zustellaufträge sind Sache des Servers).
+OWN_ROW_TABLES = ["notification_pref", "member_setting", "rudel_notification_pref", "event_notification_pref"]
 
 CAPABILITIES = ["EVENT_CREATE", "TOPIC_CREATE", "CHANNEL_POST", "POLL_CREATE", "NEWS_POST", "MENTION_ALL"]
 
@@ -313,6 +319,8 @@ class Visibility:
             "sync_member_rudel_field": {i for i, x in self.rudel_field_rows().items()
                                         if x["rudel_id"] in self.memberships[m]},
             "member_department": set(r["member_department"]),
+            **{t: {i for i, x in r[t].items() if x["member_id"] == m}
+               for t in [*OWN_ROW_TABLES, "notification_delivery"]},
         }
 
     def synced(self, m: UUID) -> dict[str, set[UUID]]:
@@ -359,4 +367,5 @@ class Visibility:
             "consent_log": vis["consent_log"],
             "sync_member_public": vis["sync_member_public"],
             "sync_member_rudel_field": vis["sync_member_rudel_field"],
+            **{t: vis[t] for t in OWN_ROW_TABLES},
         }

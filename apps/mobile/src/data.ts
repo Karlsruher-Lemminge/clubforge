@@ -11,6 +11,7 @@ import {
   Q_CLUB_ROLES,
   Q_CONVERSATION,
   Q_EVENT_CHAT_PREVIEW,
+  Q_EVENT_NOTIFICATION_PREF,
   Q_MEMBER_NAMES,
   Q_MEMBER_SEARCH,
   Q_MENTION_CANDIDATES,
@@ -24,6 +25,7 @@ import {
   Q_JOIN_REQUESTS,
   Q_MESSAGES,
   Q_MY_RUDEL,
+  Q_NOTIFICATION_PREFS,
   Q_NOTIFICATIONS,
   Q_OCCURRENCE,
   Q_PARTICIPANTS,
@@ -31,14 +33,18 @@ import {
   Q_PROFILE_RUDEL,
   Q_PROFILE_RUDEL_FIELDS,
   Q_PROFILE_ROLES,
+  Q_QUIET_HOURS,
   Q_RUDEL,
+  Q_RUDEL_NOTIFICATION_PREF,
   Q_RUDEL_MEMBERS,
   Q_TOPICS,
+  Q_UNREAD_NOTIFICATIONS,
   Q_UNREAD_TOTAL,
   Q_UPCOMING,
   fmtDay,
   fmtTime,
   mergeFields,
+  type PrefRow,
   type ProfileField,
   type ProfileValues,
   type ProfileVisibility,
@@ -79,6 +85,7 @@ export interface OccurrenceRow extends UpcomingRow {
   /** JSON-Array der Verantwortlichen dieses Termins */
   responsible_ids: string | null;
   may_edit: number;
+  min_participants: number | null;
 }
 
 export interface ParticipantRow {
@@ -184,6 +191,7 @@ export interface ChatRow {
   event_start: string | null;
   dm_names: string | null;
   muted: number;
+  notify_level: 'all' | 'mentions' | 'muted' | null;
   archived: number;
   last_read_at: string | null;
   unread: number;
@@ -219,6 +227,7 @@ export interface ConversationRow {
   channel_post: number;
   mention_all: number;
   muted: number;
+  notify_level: 'all' | 'mentions' | 'muted' | null;
   last_read_at: string | null;
   draft: string | null;
 }
@@ -325,6 +334,33 @@ export function useMessages(conversationId: string | null | undefined, limit = 6
 }
 
 export const useNotifications = () => useQuery<NotificationRow>(Q_NOTIFICATIONS);
+
+/** Ungelesene Einträge der Glocke (Zeichen am Tab). */
+export const useUnreadNotifications = (): number => useQuery<{ n: number }>(Q_UNREAD_NOTIFICATIONS).data[0]?.n ?? 0;
+
+/** Eigene Abweichungen von der Regel-Matrix (F-NOT-02 AK1). */
+export function useNotificationPrefs() {
+  const me = useMe();
+  return useQuery<PrefRow>(Q_NOTIFICATION_PREFS, [me]);
+}
+
+export function useQuietHours(): { enabled: boolean; start: string; end: string } {
+  const me = useMe();
+  const r = useQuery<{ quiet_enabled: number; quiet_from: string; quiet_to: string }>(Q_QUIET_HOURS, [me]).data[0];
+  return r ? { enabled: r.quiet_enabled === 1, start: r.quiet_from, end: r.quiet_to } : { enabled: true, start: '22:00', end: '07:00' };
+}
+
+export function useRudelSubscribeNewTopics(rudelId: string): boolean {
+  const me = useMe();
+  return useQuery<{ subscribe_new_topics: number }>(Q_RUDEL_NOTIFICATION_PREF, [me, rudelId]).data[0]?.subscribe_new_topics === 1;
+}
+
+/** Termin-Einstellungen: Serie verfolgen, Erinnerungsvorlauf (null = Standard). */
+export function useEventNotificationPref(eventId: string): { notifyNew: boolean; reminderMin: number | null } {
+  const me = useMe();
+  const r = useQuery<{ notify_new_occurrences: number; reminder_min: number | null }>(Q_EVENT_NOTIFICATION_PREF, [me, eventId]).data[0];
+  return { notifyNew: r?.notify_new_occurrences === 1, reminderMin: r?.reminder_min ?? null };
+}
 
 export function useCanCreateEvent() {
   const me = useMe();

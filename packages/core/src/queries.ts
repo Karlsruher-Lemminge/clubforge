@@ -25,7 +25,7 @@ export const Q_OCCURRENCE = `
   SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason,
          coalesce(o.title_override, e.title) AS title, coalesce(o.description_override, e.description) AS description,
          coalesce(o.location_override, e.location) AS location, coalesce(o.capacity_override, e.capacity) AS capacity,
-         e.allow_maybe, e.rsvp_deadline_min, e.participants_visibility, e.rrule, e.id AS event_id, o.modified,
+         e.allow_maybe, e.rsvp_deadline_min, e.participants_visibility, e.rrule, e.id AS event_id, o.modified, e.min_participants,
          -- Verantwortliche: abweichende des Termins, sonst die des Events (F-EVT-08)
          CASE WHEN coalesce(o.responsible_ids, '[]') <> '[]' THEN o.responsible_ids ELSE e.responsible_ids END AS responsible_ids,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
@@ -150,7 +150,7 @@ export const Q_CHATS = `
          coalesce(o.title_override, ev.title) AS event_title, o.start_at AS event_start,
          (SELECT group_concat(mm.display_name, ', ') FROM json_each(c.participant_ids) j
             JOIN member mm ON mm.id = j.value WHERE j.value <> ?1) AS dm_names,
-         coalesce(p.muted, 0) AS muted, coalesce(p.archived, 0) AS archived, p.last_read_at,
+         coalesce(p.notify_level = 'muted', 0) AS muted, p.notify_level AS notify_level, coalesce(p.archived, 0) AS archived, p.last_read_at,
          (SELECT count(*) FROM message m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL AND m.author_id <> ?1
             AND ${LIVE('m', '?3')} AND m.created_at > coalesce(p.last_read_at, '')) AS unread,
          (SELECT count(*) FROM message m, json_each(m.mention_ids) j WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
@@ -181,7 +181,7 @@ export const Q_UNREAD_TOTAL = `
                          AND m.created_at > coalesce(p.last_read_at, ''))), 0) AS n
   FROM conversation c
   LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?1
-  WHERE coalesce(p.muted, 0) = 0 AND coalesce(p.archived, 0) = 0`;
+  WHERE coalesce(p.notify_level, '') <> 'muted' AND coalesce(p.archived, 0) = 0`;
 
 /** Kopf einer Unterhaltung samt Hinweisen, ob ich schreiben darf (verbindlich entscheidet der Server). */
 export const Q_CONVERSATION = `
@@ -209,7 +209,8 @@ export const Q_CONVERSATION = `
             AND (g.subject_type = 'all_members' OR (g.subject_type = 'admins' AND rm.role = 'admin')
                  OR (g.subject_type = 'member' AND g.subject_id = ?2)
                  OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ?2)))) AS mention_all,
-         (SELECT count(*) FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2 AND p.muted = 1) AS muted,
+         (SELECT count(*) FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2 AND p.notify_level = 'muted') AS muted,
+         (SELECT notify_level FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2) AS notify_level,
          (SELECT last_read_at FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2) AS last_read_at,
          (SELECT body FROM draft WHERE id = c.id) AS draft
   FROM conversation c
@@ -262,6 +263,17 @@ export const Q_MY_BLOCKS = `
   WHERE b.member_id = ?1 ORDER BY m.display_name`;
 
 export const Q_NOTIFICATIONS = `SELECT * FROM notification ORDER BY created_at DESC LIMIT 100`;
+
+/** Ungelesene Einträge der Glocke für das Zeichen am Tab. */
+export const Q_UNREAD_NOTIFICATIONS = `SELECT count(*) AS n FROM notification WHERE read_at IS NULL`;
+
+/** Eigene Abweichungen von der Regel-Matrix und die Ruhezeit (Profil › Benachrichtigungen). */
+export const Q_NOTIFICATION_PREFS = `SELECT event_type, push, mail, bell FROM notification_pref WHERE member_id = ?1`;
+export const Q_QUIET_HOURS = `SELECT quiet_enabled, quiet_from, quiet_to FROM member_setting WHERE member_id = ?1`;
+/** Rudel-Einstellung „neue Themen abonnieren“. */
+export const Q_RUDEL_NOTIFICATION_PREF = `SELECT subscribe_new_topics FROM rudel_notification_pref WHERE member_id = ?1 AND rudel_id = ?2`;
+/** Termin-Einstellungen: neue Termine der Serie, Erinnerungsvorlauf. */
+export const Q_EVENT_NOTIFICATION_PREF = `SELECT notify_new_occurrences, reminder_min FROM event_notification_pref WHERE member_id = ?1 AND event_id = ?2`;
 
 export const Q_UNSEEN_RESULTS = `SELECT * FROM command_result WHERE seen = 0 ORDER BY created_at`;
 

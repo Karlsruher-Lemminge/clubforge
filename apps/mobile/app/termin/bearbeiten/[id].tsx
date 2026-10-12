@@ -24,6 +24,7 @@ interface EventFull {
   until_local: string | null;
   visibility: 'club' | 'rudel' | 'private';
   capacity: number | null;
+  min_participants: number | null;
   waitlist: boolean;
   allow_maybe: boolean;
   participants_visibility: 'all' | 'responsible';
@@ -100,6 +101,7 @@ export default function EditOccurrence() {
     invitee_ids: ev.invitee_ids,
     responsible_ids: ev.responsible_ids,
     capacity: ev.capacity ? String(ev.capacity) : '',
+    min_participants: ev.min_participants ? String(ev.min_participants) : '',
     waitlist: ev.waitlist,
     allow_maybe: ev.allow_maybe,
     participants_visibility: ev.participants_visibility,

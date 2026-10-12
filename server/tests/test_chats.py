@@ -14,7 +14,7 @@ from sqlalchemy import text
 
 from clubforge.chats import dm_id, event_chat_id
 from clubforge.ids import stable, uuid7
-from clubforge.worker import chat_notifications
+from clubforge.notify import notifications
 
 from .conftest import PERSONAS, token_for
 
@@ -78,6 +78,7 @@ def _cleanup(owner):
         # Glocken-Einträge des Workers zu diesen Unterhaltungen (Erwähnungen, Direktnachrichten)
         urls = [f"/chats/{r.id}" for r in c.execute(text(f"SELECT id FROM conversation WHERE id IN ({conv})"), p)]
         c.execute(text("DELETE FROM notification WHERE target_url = ANY(:u)"), {"u": urls})
+        c.execute(text("DELETE FROM notification_delivery WHERE target_url = ANY(:u)"), {"u": urls})
         for sql in (f"DELETE FROM message_reaction WHERE conversation_id IN ({conv})",
                     f"DELETE FROM message WHERE conversation_id IN ({conv})",
                     f"DELETE FROM conversation WHERE id IN ({conv})",
@@ -446,15 +447,17 @@ def test_mentions(client, owner, rudel):
     # Benachrichtigung: erwähnte Person bekommt einen Glocken-Eintrag, nicht die Autorin
     ev = SimpleNamespace(id=uuid7(), type="MessagePosted", payload={"message_id": str(mid)})
     with owner.begin() as c:
-        chat_notifications(c, ev)
+        notifications(c, ev)
         got = {r.member_id for r in c.execute(text("SELECT member_id FROM notification WHERE target_url = :u"),
                                               {"u": f"/chats/{chan}"})}
         c.execute(text("DELETE FROM notification WHERE target_url = :u"), {"u": f"/chats/{chan}"})
+        c.execute(text("DELETE FROM notification_delivery WHERE target_url = :u"), {"u": f"/chats/{chan}"})
     assert got == {TOM, MIA, OLE}
 
 
 def test_dm_notification_respects_mute(client, owner):
-    # Ada und Ole: ein Paar, das E2E-Tests nicht benutzen (deren Glocken-Einträge würden mitgezählt)
+    """Direktnachricht: Push-Auftrag (keine Glocke, SPEC.md § 5) für die übrigen Beteiligten, nicht bei „Stumm“."""
+    # Ada und Ole: ein Paar, das E2E-Tests nicht benutzen (deren Einträge würden mitgezählt)
     cid, r = new_dm(client, ADA, [OLE])
     ok(r)
     ok(cmd(client, OLE, "conversation.set_muted", {"conversation_id": str(cid), "muted": True}))
@@ -462,21 +465,19 @@ def test_dm_notification_respects_mute(client, owner):
     ok(r)
     wait_dispatched(owner, cid)
     ev = SimpleNamespace(id=uuid7(), type="MessagePosted", payload={"message_id": str(mid)})
-    with owner.begin() as c:
-        chat_notifications(c, ev)
-        n = c.execute(
-            text("SELECT count(*) FROM notification WHERE target_url = :u"), {"u": f"/chats/{cid}"}
-        ).scalar_one()
-        c.execute(text("DELETE FROM notification WHERE target_url = :u"), {"u": f"/chats/{cid}"})
-    assert n == 0
+
+    def deliveries() -> int:
+        with owner.begin() as c:
+            notifications(c, ev)
+            n = c.execute(text("SELECT count(*) FROM notification_delivery WHERE target_url = :u AND member_id = :m"),
+                          {"u": f"/chats/{cid}", "m": OLE}).scalar_one()
+            c.execute(text("DELETE FROM notification_delivery WHERE target_url = :u"), {"u": f"/chats/{cid}"})
+            c.execute(text("DELETE FROM notification WHERE target_url = :u"), {"u": f"/chats/{cid}"})
+        return n
+
+    assert deliveries() == 0
     ok(cmd(client, OLE, "conversation.set_muted", {"conversation_id": str(cid), "muted": False}))
-    with owner.begin() as c:
-        chat_notifications(c, ev)
-        n = c.execute(
-            text("SELECT count(*) FROM notification WHERE target_url = :u"), {"u": f"/chats/{cid}"}
-        ).scalar_one()
-        c.execute(text("DELETE FROM notification WHERE target_url = :u"), {"u": f"/chats/{cid}"})
-    assert n == 1
+    assert deliveries() == 1
 
 
 def test_edit_and_delete(client, owner, rudel):

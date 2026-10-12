@@ -30,6 +30,7 @@ export default function EventNew() {
     invitee_ids: [],
     responsible_ids: [],
     capacity: '',
+    min_participants: '',
     waitlist: true,
     allow_maybe: true,
     participants_visibility: 'all',

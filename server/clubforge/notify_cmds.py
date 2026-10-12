@@ -1,0 +1,142 @@
+"""Commands rund um Benachrichtigungen (SPEC.md F-NOT-02, SPEC-v2 § 4.5): Einstellungen und Glocke.
+
+Alle laufen offline in der App und sind idempotent („letzte Änderung gewinnt“). Gespeichert werden nur Abweichungen
+vom Standard der Regel-Matrix; wer alles auf Standard zurückstellt, hat danach keine Zeile mehr.
+"""
+
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import Connection, text
+
+from .errors import Problem
+from .ids import stable
+from .notify_rules import BY_KEY
+
+HM = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
+
+
+class NotificationPrefSet(BaseModel):
+    event_type: str
+    push: bool | None = None  # None = Standard der Regel
+    mail: bool | None = None
+    bell: bool | None = None
+
+    @field_validator("event_type")
+    @classmethod
+    def _known(cls, v: str) -> str:
+        if v not in BY_KEY:
+            raise ValueError("unbekannter Ereignistyp")
+        return v
+
+
+class QuietHoursSet(BaseModel):
+    enabled: bool
+    start: str = Field(pattern=HM)
+    end: str = Field(pattern=HM)
+
+
+class RudelPrefSet(BaseModel):
+    rudel_id: UUID
+    subscribe_new_topics: bool
+
+
+class EventPrefSet(BaseModel):
+    event_id: UUID
+    notify_new_occurrences: bool = False
+    reminder_min: int | None = Field(default=None, ge=0, le=2880)  # None = Standard (2 h), 0 = aus
+
+
+class NotificationRef(BaseModel):
+    notification_id: UUID
+
+
+class MarkAllRead(BaseModel):
+    up_to: datetime | None = None  # Zeitpunkt der neuesten Glocken-Zeile, die die Person gesehen hat (Serverzeit)
+
+
+def notification_pref_set(conn: Connection, actor: UUID, cmd: NotificationPrefSet) -> dict:
+    if cmd.push is None and cmd.mail is None and cmd.bell is None:
+        conn.execute(text("DELETE FROM notification_pref WHERE member_id = :m AND event_type = :t"),
+                     {"m": actor, "t": cmd.event_type})
+    else:
+        conn.execute(
+            text("""INSERT INTO notification_pref (id, member_id, event_type, push, mail, bell)
+                    VALUES (:id, :m, :t, :p, :ma, :b)
+                    ON CONFLICT (member_id, event_type) DO UPDATE SET push = excluded.push, mail = excluded.mail,
+                      bell = excluded.bell, updated_at = now()"""),
+            {"id": stable("notification_pref", actor, cmd.event_type), "m": actor, "t": cmd.event_type,
+             "p": cmd.push, "ma": cmd.mail, "b": cmd.bell})
+    return {"event_type": cmd.event_type}
+
+
+def quiet_hours_set(conn: Connection, actor: UUID, cmd: QuietHoursSet) -> dict:
+    conn.execute(
+        text("""INSERT INTO member_setting (id, member_id, quiet_enabled, quiet_from, quiet_to)
+                VALUES (:id, :m, :e, :f, :t)
+                ON CONFLICT (member_id) DO UPDATE SET quiet_enabled = excluded.quiet_enabled,
+                  quiet_from = excluded.quiet_from, quiet_to = excluded.quiet_to, updated_at = now()"""),
+        {"id": stable("member_setting", actor), "m": actor, "e": cmd.enabled, "f": cmd.start, "t": cmd.end})
+    return {"enabled": cmd.enabled}
+
+
+def rudel_pref_set(conn: Connection, actor: UUID, cmd: RudelPrefSet) -> dict:
+    if not conn.execute(text("SELECT 1 FROM rudel_membership WHERE rudel_id = :r AND member_id = :m"),
+                        {"r": cmd.rudel_id, "m": actor}).first():
+        raise Problem(403, "forbidden", "Du bist kein Mitglied dieses Rudels")
+    conn.execute(
+        text("""INSERT INTO rudel_notification_pref (id, member_id, rudel_id, subscribe_new_topics)
+                VALUES (:id, :m, :r, :s)
+                ON CONFLICT (member_id, rudel_id) DO UPDATE SET subscribe_new_topics = excluded.subscribe_new_topics,
+                  updated_at = now()"""),
+        {"id": stable("rudel_notification_pref", actor, cmd.rudel_id), "m": actor, "r": cmd.rudel_id,
+         "s": cmd.subscribe_new_topics})
+    return {"rudel_id": str(cmd.rudel_id)}
+
+
+def event_pref_set(conn: Connection, actor: UUID, cmd: EventPrefSet) -> dict:
+    if not conn.execute(text("SELECT 1 FROM event WHERE id = :e AND deleted_at IS NULL"),
+                        {"e": cmd.event_id}).first():  # RLS: nur sichtbare Termine
+        raise Problem(404, "not_found", "Termin nicht gefunden")
+    if not cmd.notify_new_occurrences and cmd.reminder_min is None:
+        conn.execute(text("DELETE FROM event_notification_pref WHERE member_id = :m AND event_id = :e"),
+                     {"m": actor, "e": cmd.event_id})
+    else:
+        conn.execute(
+            text("""INSERT INTO event_notification_pref (id, member_id, event_id, notify_new_occurrences, reminder_min)
+                    VALUES (:id, :m, :e, :n, :r)
+                    ON CONFLICT (member_id, event_id) DO UPDATE SET
+                      notify_new_occurrences = excluded.notify_new_occurrences, reminder_min = excluded.reminder_min,
+                      updated_at = now()"""),
+            {"id": stable("event_notification_pref", actor, cmd.event_id), "m": actor, "e": cmd.event_id,
+             "n": cmd.notify_new_occurrences, "r": cmd.reminder_min})
+    return {"event_id": str(cmd.event_id)}
+
+
+def notification_mark_read(conn: Connection, actor: UUID, cmd: NotificationRef) -> dict:
+    conn.execute(text("""UPDATE notification SET read_at = now(), updated_at = now()
+                         WHERE id = :i AND member_id = :m AND read_at IS NULL"""),
+                 {"i": cmd.notification_id, "m": actor})
+    return {"notification_id": str(cmd.notification_id)}
+
+
+def notification_mark_all_read(conn: Connection, actor: UUID, cmd: MarkAllRead) -> dict:
+    """Setzt nur, was die Person gesehen hat (`up_to`): Eintragungen, die offline erst danach eintrafen, bleiben
+    ungelesen. Ein zweiter Aufruf ändert nichts."""
+    res = conn.execute(
+        text("""UPDATE notification SET read_at = now(), updated_at = now()
+                WHERE member_id = :m AND read_at IS NULL
+                  AND (CAST(:u AS timestamptz) IS NULL OR date_trunc('milliseconds', created_at) <= :u)"""),
+        {"m": actor, "u": cmd.up_to})
+    return {"marked": res.rowcount}
+
+
+HANDLERS: dict = {
+    "notification_pref.set": (NotificationPrefSet, notification_pref_set),
+    "notification_quiet_hours.set": (QuietHoursSet, quiet_hours_set),
+    "rudel_notification_pref.set": (RudelPrefSet, rudel_pref_set),
+    "event_notification_pref.set": (EventPrefSet, event_pref_set),
+    "notification.mark_read": (NotificationRef, notification_mark_read),
+    "notification.mark_all_read": (MarkAllRead, notification_mark_all_read),
+}

@@ -113,6 +113,11 @@ class SetMuted(BaseModel):
     muted: bool
 
 
+class SetNotifyLevel(BaseModel):
+    conversation_id: UUID
+    level: Literal["all", "mentions", "muted"] | None = None  # None = Standard der Art der Unterhaltung
+
+
 class SetArchived(BaseModel):
     conversation_id: UUID
     archived: bool
@@ -484,7 +489,7 @@ def mark_read(conn: Connection, actor: UUID, cmd: MarkRead) -> dict:
     return {"conversation_id": str(cmd.conversation_id)}
 
 
-def _participant_flag(conn: Connection, actor: UUID, cid: UUID, column: str, value: bool) -> dict:
+def _participant_flag(conn: Connection, actor: UUID, cid: UUID, column: str, value: bool | str | None) -> dict:
     _need_conversation(conn, cid)
     conn.execute(
         text(f"""INSERT INTO conversation_participant AS cp (id, conversation_id, member_id, {column})
@@ -495,8 +500,15 @@ def _participant_flag(conn: Connection, actor: UUID, cid: UUID, column: str, val
     return {column: value}
 
 
+def set_notify_level(conn: Connection, actor: UUID, cmd: SetNotifyLevel) -> dict:
+    """Alles / Nur Erwähnungen / Stumm (F-NOT-02 AK2); Erwähnungen kommen auch bei „Stumm“ (F-CHAT-03 AK4)."""
+    return _participant_flag(conn, actor, cmd.conversation_id, "notify_level", cmd.level)
+
+
 def set_muted(conn: Connection, actor: UUID, cmd: SetMuted) -> dict:
-    return _participant_flag(conn, actor, cmd.conversation_id, "muted", cmd.muted)
+    """Älterer Command, bleibt für bestehende Clients: Stumm an = Stufe „Stumm“, aus = Standard."""
+    return {**_participant_flag(conn, actor, cmd.conversation_id, "notify_level", "muted" if cmd.muted else None),
+            "muted": cmd.muted}
 
 
 def archive_for_me(conn: Connection, actor: UUID, cmd: SetArchived) -> dict:
@@ -531,6 +543,7 @@ HANDLERS: dict = {
     "conversation.add_participants": (DmAdd, dm_add_participants),
     "conversation.leave": (ConversationRef, dm_leave),
     "conversation.mark_read": (MarkRead, mark_read),
+    "conversation.set_notify_level": (SetNotifyLevel, set_notify_level),
     "conversation.set_muted": (SetMuted, set_muted),
     "conversation.archive_for_me": (SetArchived, archive_for_me),
     "member.block": (MemberRef, member_block),

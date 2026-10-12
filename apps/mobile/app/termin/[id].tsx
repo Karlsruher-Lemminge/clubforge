@@ -1,10 +1,20 @@
 /** Termin-Detail mit Zusage und Teilnehmerliste (Mockup Bildschirm 3, F-RSVP-01…03). */
-import { type CommitmentStatus, eventChatId, fmtDayLong, fmtTime, setCommitment, STATUS_LABEL } from '@clubforge/core';
+import {
+  type CommitmentStatus,
+  DEFAULT_REMINDER_MIN,
+  eventChatId,
+  fmtDayLong,
+  fmtTime,
+  REMINDER_OPTIONS,
+  setCommitment,
+  setEventNotificationPref,
+  STATUS_LABEL,
+} from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
-import { useEventChatPreview, useOccurrence, useParticipants } from '../../src/data';
+import { useEventChatPreview, useEventNotificationPref, useOccurrence, useParticipants } from '../../src/data';
 import { useMe } from '../../src/session';
 import { Avatar, Body, Button, Card, Empty, Loading, Muted, Pill, Row, Screen, Title } from '../../src/ui/kit';
 import { statusColor, useTheme } from '../../src/ui/theme';
@@ -17,6 +27,7 @@ export default function OccurrenceScreen() {
   const { occurrence: o, isLoading } = useOccurrence(id);
   const { data: participants } = useParticipants(id);
   const preview = useEventChatPreview(eventChatId(id));
+  const notifyPref = useEventNotificationPref(o?.event_id ?? '');
 
   if (isLoading) return <Loading />;
   if (!o) return <Empty>Diesen Termin gibt es (für dich) nicht.</Empty>;
@@ -75,6 +86,9 @@ export default function OccurrenceScreen() {
           {o.maybe ? ` · ${o.maybe} vielleicht` : ''}
           {o.waitlist ? ` · ${o.waitlist} auf der Warteliste` : ''}
         </Muted>
+        {o.min_participants && (o.going ?? 0) < o.min_participants ? (
+          <Muted testID="min-participants">{`Noch ${o.min_participants - (o.going ?? 0)} bis zur Mindestzahl (${o.min_participants})`}</Muted>
+        ) : null}
         {closed ? <Muted>Die Anmeldefrist ist abgelaufen.</Muted> : null}
       </Card>
 
@@ -88,6 +102,32 @@ export default function OccurrenceScreen() {
             {m.display_name}: {m.deleted_at ? 'Nachricht gelöscht' : m.body}
           </Muted>
         ))}
+      </Card>
+
+      <Card testID="event-notify">
+        <Body style={{ fontWeight: '700' }}>Benachrichtigungen</Body>
+        {o.rrule ? (
+          <Button
+            testID="event-notify-new"
+            kind="toggle"
+            label="Über neue Termine dieser Serie benachrichtigen"
+            active={notifyPref.notifyNew}
+            onPress={() => void setEventNotificationPref(db, me, o.event_id, { notifyNewOccurrences: !notifyPref.notifyNew })}
+          />
+        ) : null}
+        <Muted>Erinnerung vor Terminen, bei denen du dabei bist:</Muted>
+        <Row style={{ flexWrap: 'wrap' }}>
+          {REMINDER_OPTIONS.map((r) => (
+            <Button
+              key={r.min}
+              testID={`event-reminder-${r.min}`}
+              kind="toggle"
+              label={r.min === DEFAULT_REMINDER_MIN ? `${r.label} (Standard)` : r.label}
+              active={(notifyPref.reminderMin ?? DEFAULT_REMINDER_MIN) === r.min}
+              onPress={() => void setEventNotificationPref(db, me, o.event_id, { reminderMin: r.min === DEFAULT_REMINDER_MIN ? null : r.min })}
+            />
+          ))}
+        </Row>
       </Card>
 
       <Title style={{ fontSize: 18 }}>Teilnehmende</Title>

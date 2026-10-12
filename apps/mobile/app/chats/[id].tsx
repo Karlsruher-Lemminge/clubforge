@@ -1,10 +1,12 @@
-/** Eine Unterhaltung mit Kopf (Titel, stumm, archivieren, bei Gruppen die Beteiligten) und dem Chat darunter. */
+/** Eine Unterhaltung mit Kopf (Titel, Benachrichtigungen, archivieren, bei Gruppen die Beteiligten) und dem Chat darunter. */
 import {
   addParticipants,
   archiveForMe,
   blockMember,
   leaveConversation,
-  setMuted,
+  NOTIFY_LEVEL_LABEL,
+  type NotifyLevelChoice,
+  setNotifyLevel,
   TTL_DAYS,
   ttlDays,
   ttlLabel,
@@ -66,8 +68,22 @@ export default function Conversation() {
           </View>
         </Row>
         {c ? (
+          <View testID="chat-notify" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <Muted>Benachrichtigungen:</Muted>
+            {(['default', 'all', 'mentions', 'muted'] as NotifyLevelChoice[]).map((choice) => (
+              <Button
+                key={choice}
+                testID={`chat-level-${choice}`}
+                kind="toggle"
+                label={NOTIFY_LEVEL_LABEL[choice]}
+                active={(c.notify_level ?? 'default') === choice}
+                onPress={() => void setNotifyLevel(db, me, c.id, choice === 'default' ? null : choice)}
+              />
+            ))}
+          </View>
+        ) : null}
+        {c ? (
           <Row style={{ flexWrap: 'wrap' }}>
-            <Button testID="chat-mute" kind="secondary" label={c.muted ? 'Stumm aufheben' : 'Stummschalten'} onPress={() => void setMuted(db, me, c.id, !c.muted)} />
             <Button
               testID="chat-archive"
               kind="secondary"

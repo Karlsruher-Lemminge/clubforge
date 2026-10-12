@@ -10,6 +10,8 @@ import type { FieldInput, ProfileField, ProfileVisibility } from './profile';
 /** Erlaubte Fristen für selbstlöschende Nachrichten in Tagen (F-CHAT-09 AK1) */
 export type MessageTtlDays = 1 | 7 | 30 | 90 | 365;
 export type CommitmentStatus = 'going' | 'maybe' | 'declined';
+/** Benachrichtigungsstufe je Unterhaltung; null = Standard der Art (F-NOT-02 AK2) */
+export type NotifyLevel = 'all' | 'mentions' | 'muted';
 export type RudelVisibility = 'open' | 'request' | 'private';
 export type RudelRole = 'member' | 'admin';
 export const CAPABILITIES = ['EVENT_CREATE', 'TOPIC_CREATE', 'CHANNEL_POST', 'POLL_CREATE', 'NEWS_POST', 'MENTION_ALL'] as const;
@@ -36,7 +38,7 @@ export interface CommandPayloads {
   'conversation.add_participants': { conversation_id: string; member_ids: string[] };
   'conversation.leave': { conversation_id: string };
   'conversation.mark_read': { conversation_id: string; last_read_message_id: string };
-  'conversation.set_muted': { conversation_id: string; muted: boolean };
+  'conversation.set_notify_level': { conversation_id: string; level: NotifyLevel | null };
   'conversation.archive_for_me': { conversation_id: string; archived: boolean };
   /** Online-only (SPEC-v2 § 4.5): `ttl_days` null = aus; `occurrence_id` nur, wenn der Event-Chat noch nicht existiert */
   'conversation.set_message_ttl': { conversation_id: string; ttl_days: MessageTtlDays | null; occurrence_id?: string };
@@ -75,6 +77,15 @@ export interface CommandPayloads {
   'profile.set_field': { field: ProfileField; value?: unknown; visibility?: ProfileVisibility };
   'profile.clear_field': { field: ProfileField };
   'profile.set_display_name': { display_name: string };
+  /** Je Kanal true/false oder null = Standard der Regel-Matrix; alles null löscht die Abweichung */
+  'notification_pref.set': { event_type: string; push: boolean | null; mail: boolean | null; bell: boolean | null };
+  'notification_quiet_hours.set': { enabled: boolean; start: string; end: string };
+  'rudel_notification_pref.set': { rudel_id: string; subscribe_new_topics: boolean };
+  /** `reminder_min`: null = Standard (2 h), 0 = aus */
+  'event_notification_pref.set': { event_id: string; notify_new_occurrences: boolean; reminder_min: number | null };
+  'notification.mark_read': { notification_id: string };
+  /** `up_to`: Zeitpunkt der neuesten gesehenen Zeile; später eingetroffene bleiben ungelesen */
+  'notification.mark_all_read': { up_to?: string };
 }
 export type CommandName = keyof CommandPayloads;
 
@@ -267,7 +278,7 @@ async function upsertParticipant(tx: Transaction, me: string, conversationId: st
   if (row) {
     await tx.execute(`UPDATE conversation_participant SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, [...cols.map((c) => set[c]), row.id]);
   } else {
-    const all = { muted: 0, archived: 0, ...set };
+    const all = { notify_level: null, archived: 0, ...set };
     const keys = Object.keys(all);
     await tx.execute(
       `INSERT INTO conversation_participant (id, conversation_id, member_id, ${keys.join(', ')}) VALUES (?, ?, ?, ${keys.map(() => '?').join(', ')})`,
@@ -298,10 +309,11 @@ export async function markRead(db: AbstractPowerSyncDatabase, me: string, conver
   });
 }
 
-export async function setMuted(db: AbstractPowerSyncDatabase, me: string, conversationId: string, muted: boolean) {
+/** Alles / Nur Erwähnungen / Stumm; null = Standard der Art der Unterhaltung (F-NOT-02 AK2). */
+export async function setNotifyLevel(db: AbstractPowerSyncDatabase, me: string, conversationId: string, level: NotifyLevel | null) {
   await db.writeTransaction(async (tx) => {
-    await upsertParticipant(tx, me, conversationId, { muted: muted ? 1 : 0 });
-    await enqueue(tx, 'conversation.set_muted', { conversation_id: conversationId, muted }, conversationId);
+    await upsertParticipant(tx, me, conversationId, { notify_level: level });
+    await enqueue(tx, 'conversation.set_notify_level', { conversation_id: conversationId, level }, conversationId);
   });
 }
 
@@ -516,5 +528,161 @@ export async function setDisplayName(db: AbstractPowerSyncDatabase, me: string, 
     await tx.execute('UPDATE member SET display_name = ? WHERE id = ?', [name, me]);
     await tx.execute('UPDATE sync_member_public SET display_name = ? WHERE id = ?', [name, me]);
     await enqueue(tx, 'profile.set_display_name', { display_name: name }, me);
+  });
+}
+
+// ---------------------------------------------------------------- Benachrichtigungen (F-NOT)
+
+const flag = (v: boolean | null): number | null => (v === null ? null : v ? 1 : 0);
+
+type ChannelPref = { push: boolean | null; mail: boolean | null; bell: boolean | null };
+
+/** Schreibt die Zeile je Ereignistyp (nur Abweichungen; alles null = Zeile weg) und den Command dazu. */
+async function writeNotificationPref(tx: Transaction, me: string, eventType: string, pref: ChannelPref) {
+  const id = stableId('notification_pref', me, eventType);
+  if (pref.push === null && pref.mail === null && pref.bell === null) {
+    await tx.execute('DELETE FROM notification_pref WHERE id = ?', [id]);
+  } else if (await tx.getOptional('SELECT id FROM notification_pref WHERE id = ?', [id])) {
+    await tx.execute('UPDATE notification_pref SET push = ?, mail = ?, bell = ?, updated_at = ? WHERE id = ?', [
+      flag(pref.push),
+      flag(pref.mail),
+      flag(pref.bell),
+      nowIso(),
+      id,
+    ]);
+  } else {
+    await tx.execute(
+      'INSERT INTO notification_pref (id, member_id, event_type, push, mail, bell, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [id, me, eventType, flag(pref.push), flag(pref.mail), flag(pref.bell), nowIso()],
+    );
+  }
+  await enqueue(tx, 'notification_pref.set', { event_type: eventType, ...pref }, id);
+}
+
+/** Alle drei Kanäle eines Ereignistyps auf den Standard der Regel-Matrix zurück. */
+export const resetNotificationPref = (db: AbstractPowerSyncDatabase, me: string, eventType: string) =>
+  db.writeTransaction((tx) => writeNotificationPref(tx, me, eventType, { push: null, mail: null, bell: null }));
+
+/**
+ * Einen Kanal umschalten. Der aktuelle Stand wird in der Transaktion gelesen (nicht aus dem letzten Rendern), damit zwei
+ * schnelle Klicks nacheinander beide wirken. Entspricht der neue Wert dem Standard, wird die Abweichung gelöscht.
+ */
+export async function toggleNotificationChannel(
+  db: AbstractPowerSyncDatabase,
+  me: string,
+  rule: { key: string; push: boolean; mail: boolean; bell: boolean },
+  channel: 'push' | 'mail' | 'bell',
+) {
+  await db.writeTransaction(async (tx) => {
+    const row = await tx.getOptional<{ push: number | null; mail: number | null; bell: number | null }>(
+      'SELECT push, mail, bell FROM notification_pref WHERE id = ?',
+      [stableId('notification_pref', me, rule.key)],
+    );
+    const own = (c: 'push' | 'mail' | 'bell'): boolean | null => (row?.[c] === null || row?.[c] === undefined ? null : row[c] === 1);
+    const pref: ChannelPref = { push: own('push'), mail: own('mail'), bell: own('bell') };
+    const next = !(pref[channel] ?? rule[channel]);
+    pref[channel] = next === rule[channel] ? null : next;
+    await writeNotificationPref(tx, me, rule.key, pref);
+  });
+}
+
+/** Ruhezeit (F-NOT-04), Uhrzeiten als HH:MM in der Vereinszeit. */
+export async function setQuietHours(db: AbstractPowerSyncDatabase, me: string, enabled: boolean, start: string, end: string) {
+  await db.writeTransaction(async (tx) => {
+    const id = stableId('member_setting', me);
+    if (await tx.getOptional('SELECT id FROM member_setting WHERE id = ?', [id])) {
+      await tx.execute('UPDATE member_setting SET quiet_enabled = ?, quiet_from = ?, quiet_to = ?, updated_at = ? WHERE id = ?', [
+        enabled ? 1 : 0,
+        start,
+        end,
+        nowIso(),
+        id,
+      ]);
+    } else {
+      await tx.execute(
+        'INSERT INTO member_setting (id, member_id, quiet_enabled, quiet_from, quiet_to, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, me, enabled ? 1 : 0, start, end, nowIso()],
+      );
+    }
+    await enqueue(tx, 'notification_quiet_hours.set', { enabled, start, end }, id);
+  });
+}
+
+/** „Neue Themen dieses Rudels abonnieren“ (F-NOT-02 AK3). */
+export async function setRudelNotificationPref(db: AbstractPowerSyncDatabase, me: string, rudelId: string, subscribeNewTopics: boolean) {
+  await db.writeTransaction(async (tx) => {
+    const id = stableId('rudel_notification_pref', me, rudelId);
+    if (await tx.getOptional('SELECT id FROM rudel_notification_pref WHERE id = ?', [id])) {
+      await tx.execute('UPDATE rudel_notification_pref SET subscribe_new_topics = ?, updated_at = ? WHERE id = ?', [
+        subscribeNewTopics ? 1 : 0,
+        nowIso(),
+        id,
+      ]);
+    } else {
+      await tx.execute(
+        'INSERT INTO rudel_notification_pref (id, member_id, rudel_id, subscribe_new_topics, updated_at) VALUES (?, ?, ?, ?, ?)',
+        [id, me, rudelId, subscribeNewTopics ? 1 : 0, nowIso()],
+      );
+    }
+    await enqueue(tx, 'rudel_notification_pref.set', { rudel_id: rudelId, subscribe_new_topics: subscribeNewTopics }, rudelId);
+  });
+}
+
+/**
+ * Neue Termine der Serie melden und/oder Erinnerungsvorlauf ändern (F-NOT-02 AK4); beides auf Standard = Zeile weg.
+ * Was nicht angegeben ist, bleibt wie es lokal gerade steht (in der Transaktion gelesen, siehe toggleNotificationChannel).
+ */
+export async function setEventNotificationPref(
+  db: AbstractPowerSyncDatabase,
+  me: string,
+  eventId: string,
+  patch: { notifyNewOccurrences?: boolean; reminderMin?: number | null },
+) {
+  await db.writeTransaction(async (tx) => {
+    const id = stableId('event_notification_pref', me, eventId);
+    const row = await tx.getOptional<{ notify_new_occurrences: number | null; reminder_min: number | null }>(
+      'SELECT notify_new_occurrences, reminder_min FROM event_notification_pref WHERE id = ?',
+      [id],
+    );
+    const notifyNew = patch.notifyNewOccurrences ?? row?.notify_new_occurrences === 1;
+    const reminderMin = patch.reminderMin !== undefined ? patch.reminderMin : (row?.reminder_min ?? null);
+    if (!notifyNew && reminderMin === null) {
+      await tx.execute('DELETE FROM event_notification_pref WHERE id = ?', [id]);
+    } else if (row) {
+      await tx.execute('UPDATE event_notification_pref SET notify_new_occurrences = ?, reminder_min = ?, updated_at = ? WHERE id = ?', [
+        notifyNew ? 1 : 0,
+        reminderMin,
+        nowIso(),
+        id,
+      ]);
+    } else {
+      await tx.execute(
+        'INSERT INTO event_notification_pref (id, member_id, event_id, notify_new_occurrences, reminder_min, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, me, eventId, notifyNew ? 1 : 0, reminderMin, nowIso()],
+      );
+    }
+    await enqueue(tx, 'event_notification_pref.set', { event_id: eventId, notify_new_occurrences: notifyNew, reminder_min: reminderMin }, eventId);
+  });
+}
+
+/** Einen Glocken-Eintrag als gelesen markieren; ohne Wirkung (und ohne Command), wenn er schon gelesen ist. */
+export async function markNotificationRead(db: AbstractPowerSyncDatabase, id: string): Promise<boolean> {
+  return db.writeTransaction(async (tx) => {
+    const row = await tx.getOptional<{ id: string }>('SELECT id FROM notification WHERE id = ? AND read_at IS NULL', [id]);
+    if (!row) return false;
+    await tx.execute('UPDATE notification SET read_at = ? WHERE id = ?', [nowIso(), id]);
+    await enqueue(tx, 'notification.mark_read', { notification_id: id }, id);
+    return true;
+  });
+}
+
+/** „Alle als gelesen markieren“: bis zum neuesten Eintrag, den die Person gesehen hat. */
+export async function markAllNotificationsRead(db: AbstractPowerSyncDatabase, me: string): Promise<boolean> {
+  return db.writeTransaction(async (tx) => {
+    const newest = await tx.getOptional<{ at: string | null }>('SELECT max(created_at) AS at FROM notification WHERE read_at IS NULL');
+    if (!newest?.at) return false;
+    await tx.execute('UPDATE notification SET read_at = ? WHERE read_at IS NULL', [nowIso()]);
+    await enqueue(tx, 'notification.mark_all_read', { up_to: newest.at }, me);
+    return true;
   });
 }

@@ -94,6 +94,7 @@ const event = new Table({
   visibility: column.text,
   participants_visibility: column.text,
   capacity: column.integer,
+  min_participants: column.integer,
   waitlist: column.integer,
   allow_maybe: column.integer,
   rsvp_deadline_min: column.integer,
@@ -166,9 +167,9 @@ const conversation = new Table(
   { indexes: { rudel: ['rudel_id'], occ: ['occurrence_id'] } },
 );
 
-/** Lesestand, Stummschaltung und Archiv der eigenen Person (F-CHAT-04); fehlt die Zeile, ist alles ungelesen. */
+/** Lesestand, Benachrichtigungsstufe (all | mentions | muted | NULL = Standard) und Archiv der eigenen Person (F-CHAT-04, F-NOT-02 AK2); fehlt die Zeile, ist alles ungelesen. */
 const conversation_participant = new Table(
-  { conversation_id: column.text, member_id: column.text, last_read_message_id: column.text, last_read_at: column.text, muted: column.integer, archived: column.integer },
+  { conversation_id: column.text, member_id: column.text, last_read_message_id: column.text, last_read_at: column.text, notify_level: column.text, archived: column.integer },
   { indexes: { conv: ['conversation_id'] } },
 );
 
@@ -217,6 +218,27 @@ const notification = new Table(
   { indexes: { created: ['created_at'] } },
 );
 
+/** Eigene Abweichungen vom Standard der Regel-Matrix (F-NOT-02 AK1): je Ereignistyp Push, Mail, Glocke; NULL = Standard. */
+const notification_pref = new Table(
+  { member_id: column.text, event_type: column.text, push: column.integer, mail: column.integer, bell: column.integer, updated_at: column.text },
+  { indexes: { type: ['event_type'] } },
+);
+
+/** Eigene Ruhezeit (F-NOT-04); fehlt die Zeile, gilt 22:00–07:00. */
+const member_setting = new Table({ member_id: column.text, quiet_enabled: column.integer, quiet_from: column.text, quiet_to: column.text, updated_at: column.text });
+
+/** Pro Rudel: neue Themen abonnieren (F-NOT-02 AK3). */
+const rudel_notification_pref = new Table(
+  { member_id: column.text, rudel_id: column.text, subscribe_new_topics: column.integer, updated_at: column.text },
+  { indexes: { rudel: ['rudel_id'] } },
+);
+
+/** Pro Event: neue Termine der Serie melden, Erinnerungsvorlauf in Minuten (NULL = Standard 2 h, 0 = aus) (F-NOT-02 AK4). */
+const event_notification_pref = new Table(
+  { member_id: column.text, event_id: column.text, notify_new_occurrences: column.integer, reminder_min: column.integer, updated_at: column.text },
+  { indexes: { event: ['event_id'] } },
+);
+
 /** Command-Queue (SPEC-v2 § 2.5): landet nur in der Upload-Queue, nicht in der lokalen Datenbank. */
 const command_queue = new Table({ name: column.text, payload: column.text, created_at: column.text }, { insertOnly: true });
 
@@ -256,6 +278,10 @@ export const AppSchema = new Schema({
   message,
   message_reaction,
   notification,
+  notification_pref,
+  member_setting,
+  rudel_notification_pref,
+  event_notification_pref,
   command_queue,
   pending_command,
   command_result,

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { chatByTitle, chatRow, fixtureId, openApp, openChannel, openChat, openChats, openOccurrence, say } from './helpers';
+import { chatByTitle, chatRow, fixtureId, openApp, openChannel, openChat, openChats, openOccurrence, ownerSql, say } from './helpers';
 
 const stamp = () => String(Date.now());
 const toast = (page: Page, text: string | RegExp) => page.getByTestId('toast').filter({ hasText: text });
@@ -67,8 +67,23 @@ test('Direktnachricht: Mia schreibt Pia, Pia sieht Zähler und Glocke; Eva wird 
   await expect(row.getByTestId('chat-unread')).toBeVisible();
   await row.click();
   await expect(bubble(pia.page, text)).toBeVisible();
+  // Direktnachrichten sind in der Matrix „nur Push“ (SPEC.md § 5): ein Zustellauftrag, kein Eintrag in der Glocke
+  await expect
+    .poll(
+      async () =>
+        (
+          await ownerSql(
+            `SELECT 1 FROM notification_delivery d JOIN member m ON m.id = d.member_id
+             WHERE m.email = 'pia.privat@example.org' AND d.rule_key = 'direct_message' AND d.channel = 'push' AND d.body = $1`,
+            [text],
+          )
+        ).length,
+      { timeout: 30_000 },
+    )
+    .toBe(1);
   await pia.page.getByTestId('nav-glocke').click();
-  await expect(pia.page.getByText('Neue Nachricht von Mia').first()).toBeVisible({ timeout: 30_000 });
+  await expect(pia.page.getByTestId('bell')).toBeVisible();
+  await expect(pia.page.getByTestId('notification').filter({ hasText: text })).toHaveCount(0);
   await openChats(pia.page);
   await expect(chatRow(pia.page, text).getByTestId('chat-unread')).toHaveCount(0, { timeout: 30_000 });
 

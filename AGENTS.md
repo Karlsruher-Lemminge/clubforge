@@ -28,7 +28,7 @@ docker compose -f deploy/compose.yaml --profile tools run --rm seed
 
 - Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist
   als Volume eingebunden.
-- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0010`).
+- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0011`).
   Der Dienst `migrate` führt `alembic upgrade head` beim Start aus. Bestehende Migrationen nicht umschreiben.
 - TypeScript: `pnpm typecheck` und `pnpm test` (Workspace `apps/*`, `packages/*`). Pakete installiert der
   Docker-Build des Web-Exports (`pnpm install --frozen-lockfile`); `pnpm-lock.yaml` immer mit einchecken.
@@ -52,6 +52,17 @@ docker compose -f deploy/compose.yaml --profile tools run --rm seed
 - Selbstlöschende Nachrichten (F-CHAT-09): `message.expires_at` setzt der Trigger beim Insert; der stündliche Löschjob
   `worker.expire_messages` löscht hart. Vor dem Löschen ruft er `cf_before_message_expiry(ids)` auf, den Haken für die
   Kopie gemeldeter Nachrichten (P6). `reply_to_id` darf ins Leere zeigen.
+
+### Benachrichtigungen (Migration `0010`)
+
+- Wer wann was bekommt, steht als Tabelle in `server/clubforge/notify_rules.py` (Regel-Matrix, SPEC.md § 5): auslösende
+  Ereignisse, Empfänger-Funktion (`notify_recipients.py`), Standardkanäle Push/Mail/Glocke. Die Entscheidung je Person
+  (`notify_model.decide`) ist eine reine Funktion mit Uhr als Parameter. Der Consumer `notify.notifications` schreibt
+  Glocke (`notification`) und Zustellaufträge (`notification_delivery`, nie im Sync) mit deterministischen IDs.
+  Neues Ereignis in der Matrix: Zeile in `notify_rules.py`, Spiegel in `packages/core/src/notification-matrix.ts`.
+- Eine Person speichert nur Abweichungen vom Standard (`notification_pref`, `conversation_participant.notify_level`
+  mit NULL = Standard der Art, `member_setting` für die Ruhezeit). Die App liest den aktuellen Stand beim Umschalten
+  in der Transaktion (`toggleNotificationChannel`), nicht aus dem letzten Rendern.
 
 ### Rechte stehen an drei Stellen
 

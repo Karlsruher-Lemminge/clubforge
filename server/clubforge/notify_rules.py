@@ -1,0 +1,85 @@
+"""Die Regel-Matrix aus SPEC.md § 5 als Daten (SPEC-v2 § 4: tabellengesteuert, Kanäle als Adapter).
+
+Eine Zeile je Ereignistyp der Matrix: auslösende Ereignisse der Outbox, Empfänger-Funktion, Standardkanäle (P, M, G,
+D als Kennzeichen), Bedingungen und Verzögerung. Priorität und Texte setzt die Empfänger-Funktion, weil sie vom
+konkreten Termin abhängen (hoch bei Absage < 12 h). Zeilen ohne `recipients` sind vorbereitet für Funktionen, die es
+noch nicht gibt; der Verteiler ignoriert sie, die Einstellungen kennen ihre Schlüssel schon.
+
+Die Anzeige in der App (`packages/core/src/notification-matrix.ts`) spiegelt Schlüssel, Beschriftung und Standardwerte;
+beide Seiten gemeinsam ändern.
+"""
+
+from datetime import timedelta
+
+from . import notify_recipients as r
+from .notify_model import MAIL_SOON_WITHIN, UNREAD_MAIL_AFTER, Rule, starts_within
+
+RULES: list[Rule] = [
+    # ---- Termine
+    Rule("event_created", "Neuer Termin im Rudel", "Termine", ("EventCreated",), bell=True, digest=True,
+         recipients=r.event_created),
+    Rule("series_new_occurrence", "Neuer Termin in einer Serie, die ich verfolge", "Termine", ("OccurrencesAdded",),
+         push=True, bell=True, recipients=r.series_new_occurrence),
+    Rule("occurrence_changed", "Termin geändert (Zeit oder Ort)", "Termine",
+         ("OccurrenceChanged", "OccurrenceRescheduled"), push=True, mail=True, bell=True,
+         mail_when=starts_within(MAIL_SOON_WITHIN), hint="Mail nur, wenn der Termin in weniger als 48 Stunden beginnt",
+         recipients=r.occurrence_changed),
+    Rule("occurrence_cancelled", "Termin abgesagt", "Termine", ("OccurrenceCancelled",), push=True, mail=True,
+         bell=True, hint="Priorität hoch, wenn der Termin in weniger als 12 Stunden beginnt",
+         recipients=r.occurrence_cancelled),
+    Rule("occurrence_uncancelled", "Absage zurückgenommen", "Termine", ("OccurrenceUncancelled",), push=True, bell=True,
+         recipients=r.occurrence_uncancelled),
+    Rule("waitlist_promoted", "Nachgerückt von der Warteliste", "Zusagen", ("WaitlistPromoted",), push=True,
+         mail=True, bell=True, hint="Kommt auch in der Ruhezeit", recipients=r.waitlist_promoted),
+    Rule("commitment_set_for_me", "Zusage für mich gesetzt (durch andere)", "Zusagen", ("CommitmentChanged",),
+         push=True, bell=True, recipients=r.commitment_set_for_me),
+    Rule("responsible_assigned", "Als Verantwortliche:r eingetragen", "Termine", ("ResponsibleAssigned",), push=True,
+         mail=True, bell=True, recipients=r.responsible_assigned),
+    # Erinnerungen (F-NOT-05) legt der periodische Job an (notify.create_reminders), nicht ein Ereignis
+    Rule("reminder", "Erinnerung vor Termin", "Zusagen", push=True),
+    Rule("min_participants", "Mindestteilnehmer nicht erreicht (24 h vorher)", "Verantwortliche", push=True,
+         bell=True),
+    # ---- Unterhaltungen
+    Rule("chat_message", "Neue Nachricht in abonnierter Unterhaltung", "Unterhaltungen", ("MessagePosted",),
+         push=True, digest=True, hint="Mehrere Nachrichten derselben Unterhaltung werden gebündelt",
+         recipients=r.chat_message),
+    Rule("direct_message", "Neue Direktnachricht", "Unterhaltungen", ("MessagePosted",), push=True, digest=True,
+         recipients=r.direct_message),
+    Rule("mention", "@Erwähnung / Antwort auf meine Nachricht", "Unterhaltungen", ("MessagePosted",), push=True,
+         mail=True, bell=True, digest=True, mail_delay=UNREAD_MAIL_AFTER, only_if_unread=True,
+         hint="Mail nur, wenn die Unterhaltung nach 24 Stunden noch ungelesen ist; kommt auch bei „Stumm“",
+         recipients=r.mention),
+    Rule("reaction", "Reaktion auf meine Nachricht", "Unterhaltungen", ("ReactionAdded",), bell=True,
+         hint="Gebündelt: ein Eintrag je Nachricht", recipients=r.reaction),
+    # ---- Rudel
+    Rule("rudel_join_request", "Beitrittsanfrage (an Rudel-Admins)", "Rudel", ("RudelJoinRequested",), push=True,
+         bell=True, recipients=r.rudel_join_request),
+    Rule("rudel_join_decided", "Beitritt bestätigt, abgelehnt oder ins Rudel geholt", "Rudel",
+         ("RudelJoinDecided", "RudelMemberAdded"), push=True, bell=True, recipients=r.rudel_join_decided),
+]
+
+# Vorbereitet, ohne Empfänger-Funktion: die zugehörigen Funktionen gibt es noch nicht (nicht Teil von P7).
+PLANNED: list[Rule] = [
+    Rule("carpool_new", "Neue Mitfahrt zu meinem Termin", "Mitfahrt", bell=True, digest=True),
+    Rule("carpool_joined", "Jemand fährt bei mir mit / steigt aus", "Mitfahrt", push=True, bell=True),
+    Rule("carpool_changed", "Fahrt geändert", "Mitfahrt", push=True, bell=True),
+    Rule("carpool_cancelled", "Fahrt abgesagt / ich wurde entfernt", "Mitfahrt", push=True, mail=True, bell=True),
+    Rule("poll_new", "Neue Umfrage in abonnierter Unterhaltung", "Umfragen", push=True, bell=True, digest=True),
+    Rule("poll_reminder", "Umfrage-Erinnerung (24 h vor Frist)", "Umfragen", push=True, bell=True),
+    Rule("news_new", "Neue Neuigkeit", "Neuigkeiten", push=True, bell=True, digest=True),
+    Rule("news_important", "Neuigkeit „Wichtig“", "Neuigkeiten", push=True, mail=True, bell=True),
+    Rule("track_changed", "Strecke an einem Termin hinzugefügt oder geändert", "Termine", push=True, bell=True,
+         push_when=starts_within(timedelta(hours=24))),
+    Rule("report_new", "Neue Meldung", "Moderation", push=True, mail=True, bell=True),
+    Rule("report_escalated", "Meldung seit 48 h offen (Eskalation)", "Moderation", push=True, mail=True, bell=True),
+    Rule("report_result", "Ergebnis meiner Meldung", "Moderation", bell=True),
+    Rule("moderation_action", "Inhalt entfernt, Verwarnung oder Sperre", "Moderation", push=True, mail=True,
+         bell=True),
+    Rule("sync_conflict", "Abgleich-Konflikt oder -Fehler (Vereins-Admins)", "Verein", mail=True, bell=True),
+]
+
+BY_KEY = {rule.key: rule for rule in RULES + PLANNED}
+BY_EVENT: dict[str, list[Rule]] = {}
+for _rule in RULES:
+    for _type in _rule.events:
+        BY_EVENT.setdefault(_type, []).append(_rule)

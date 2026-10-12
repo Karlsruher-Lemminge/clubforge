@@ -7,6 +7,7 @@ Aufruf:
   python -m clubforge.seed events     # Orte, abweichende Verantwortliche, Ersteller-Termin (idempotent)
   python -m clubforge.seed chats      # Themen, Event-Chats, Direktnachrichten, Blockade, Lesestand (idempotent)
   python -m clubforge.seed profiles   # Eintrittsjahre, Abteilungen, Profilfelder mit Freigaben (idempotent)
+  python -m clubforge.seed notifications  # Einstellungen zu Benachrichtigungen, Ruhezeiten, Stufen (idempotent)
 """
 
 import random
@@ -686,6 +687,93 @@ def profiles_fixture() -> None:
     print("Profildaten ergänzt")
 
 
+def notifications_fixture() -> None:
+    """Ergänzt Einstellungen zu Benachrichtigungen (F-NOT-02/04), damit Contract-Test und Regeln unterscheidbar sind:
+    Abweichungen von der Matrix, Ruhezeit an/aus/anders, Stufen „Alles“, „Nur Erwähnungen“ und „Stumm“ je Unterhaltung,
+    „neue Themen abonnieren“, Serie verfolgen, Erinnerungsvorlauf, Mindestteilnehmer. Die Zeilen der Personas werden
+    bei jedem Lauf auf diesen Stand zurückgesetzt (die E2E-Tests ändern sie), alle anderen bleiben unangetastet.
+    Idempotent."""
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    rnd = random.Random(SEED + 11)
+    with connect() as conn:
+        persona_ids = list(p.values())
+        for t in ("notification_pref", "member_setting", "rudel_notification_pref", "event_notification_pref"):
+            conn.execute(f"DELETE FROM {t} WHERE member_id = ANY(%s)", (persona_ids,))
+        conn.execute("UPDATE conversation_participant SET notify_level = NULL WHERE member_id = ANY(%s)",
+                     (persona_ids,))
+
+        def pref(m: UUID, event_type: str, push=None, mail=None, bell=None) -> None:
+            conn.execute("""INSERT INTO notification_pref (id, member_id, event_type, push, mail, bell)
+                            VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (member_id, event_type) DO NOTHING""",
+                         (stable("notification_pref", m, event_type), m, event_type, push, mail, bell))
+
+        def quiet(m: UUID, enabled: bool, start: str, end: str) -> None:
+            conn.execute("""INSERT INTO member_setting (id, member_id, quiet_enabled, quiet_from, quiet_to)
+                            VALUES (%s, %s, %s, %s, %s) ON CONFLICT (member_id) DO NOTHING""",
+                         (stable("member_setting", m), m, enabled, start, end))
+
+        def level(m: UUID, conv: UUID, lvl: str | None) -> None:
+            conn.execute("""UPDATE conversation_participant SET notify_level = %s
+                            WHERE conversation_id = %s AND member_id = %s""", (lvl, conv, m))
+
+        def convs(m: UUID, kind: str, n: int) -> list[UUID]:
+            return [r[0] for r in conn.execute("""SELECT c.id FROM conversation c JOIN rudel_membership rm
+                                                    ON rm.rudel_id = c.rudel_id
+                                                  WHERE rm.member_id = %s AND c.kind = %s ORDER BY c.id LIMIT %s""",
+                                               (m, kind, n)).fetchall()]
+
+        # Personas: jede Regel ist an mindestens einer Person unterscheidbar
+        quiet(p["mia"], False, "22:00", "07:00")  # Ruhezeit abgeschaltet
+        quiet(p["tom"], True, "21:00", "06:00")  # eigene Zeiten
+        quiet(p["eva"], True, "23:30", "05:30")
+        pref(p["mia"], "chat_message", push=False)
+        pref(p["mia"], "reaction", bell=False)
+        pref(p["tom"], "occurrence_changed", mail=False)
+        pref(p["pia"], "occurrence_cancelled", mail=False, push=True)
+        pref(p["pia"], "mention", mail=False)
+        pref(p["ole"], "direct_message", bell=True)
+        pref(p["ada"], "event_created", bell=False)
+        for who, kinds in (("pia", ("muted", "mentions", "all")), ("mia", ("mentions", "all", "muted")),
+                           ("ole", ("all", "muted", "mentions"))):
+            for conv, lvl in zip(convs(p[who], "channel", 3), kinds, strict=False):
+                level(p[who], conv, lvl)
+        # Rudel: „neue Themen abonnieren“; Events: Serie verfolgen, Erinnerungsvorlauf
+        for who, n in (("ole", 2), ("tom", 1)):
+            for (rid,) in conn.execute("""SELECT rudel_id FROM rudel_membership WHERE member_id = %s
+                                          ORDER BY rudel_id LIMIT %s""", (p[who], n)).fetchall():
+                conn.execute("""INSERT INTO rudel_notification_pref (id, member_id, rudel_id, subscribe_new_topics)
+                                VALUES (%s, %s, %s, true) ON CONFLICT (member_id, rudel_id) DO NOTHING""",
+                             (stable("rudel_notification_pref", p[who], rid), p[who], rid))
+        series = [r[0] for r in conn.execute("""SELECT id FROM event WHERE rrule IS NOT NULL AND deleted_at IS NULL
+                                                ORDER BY id LIMIT 6""").fetchall()]
+        for i, (who, notify, remind) in enumerate((("mia", True, None), ("ole", True, 30), ("ada", False, 0),
+                                                   ("pia", False, 240), ("tom", True, 0))):
+            if i < len(series):
+                conn.execute("""INSERT INTO event_notification_pref
+                                    (id, member_id, event_id, notify_new_occurrences, reminder_min)
+                                VALUES (%s, %s, %s, %s, %s) ON CONFLICT (member_id, event_id) DO NOTHING""",
+                             (stable("event_notification_pref", p[who], series[i]), p[who], series[i], notify, remind))
+        # Mindestteilnehmer an einigen Terminen (nur wo noch keiner steht)
+        conn.execute("""UPDATE event SET min_participants = 4 WHERE id IN (
+                          SELECT id FROM event WHERE deleted_at IS NULL AND min_participants IS NULL
+                            AND title NOT LIKE 'E2E %%' ORDER BY id LIMIT 12)""")
+        # Zufallsmitglieder: Abweichungen und Stufen, damit Stichproben viele Fälle sehen
+        keys = ["event_created", "occurrence_changed", "occurrence_cancelled", "mention", "chat_message", "reaction",
+                "direct_message", "rudel_join_request"]
+        others = [r[0] for r in conn.execute("""SELECT id FROM member WHERE status = 'active' AND NOT (id = ANY(%s))
+                                                ORDER BY id LIMIT 400""", (persona_ids,)).fetchall()]
+        for m in rnd.sample(others, 60):
+            for k in rnd.sample(keys, rnd.randint(1, 3)):
+                pref(m, k, *(rnd.choice([None, True, False]) for _ in range(3)))
+            if rnd.random() < 0.5:
+                starts, ends = ["21:00", "22:00", "23:00"], ["06:00", "07:00", "08:00"]
+                quiet(m, rnd.random() < 0.7, rnd.choice(starts), rnd.choice(ends))
+            for conv in convs(m, "channel", 2):
+                level(m, conv, rnd.choice([None, "all", "mentions", "muted"]))
+        conn.commit()
+    print("notifications ok")
+
+
 def e2e_fixture() -> None:
     """Frische Termine für einen E2E-Lauf: Limit 1 mit/ohne Warteliste (Ablehnung), unbegrenzt (Latenz).
     Setzt außerdem die Profilfelder der Personas zurück (15-verzeichnis ändert sie)."""
@@ -754,9 +842,12 @@ if __name__ == "__main__":
             chats_fixture()
         case ["profiles"]:
             profiles_fixture()
+        case ["notifications"]:
+            notifications_fixture()
         case _:
             build()
             rudel_fixture()
             events_fixture()
             chats_fixture()
             profiles_fixture()
+            notifications_fixture()

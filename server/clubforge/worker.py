@@ -11,14 +11,14 @@ import select
 import signal
 import time
 from collections.abc import Callable
-from uuid import UUID
 
 import psycopg
 from sqlalchemy import Connection, text
 
 from .db import engine
 from .events import materialize_all
-from .ids import stable, uuid7
+from .ids import uuid7
+from .notify import notifications, reminders_once
 from .outbox import emit
 
 log = logging.getLogger("clubforge.worker")
@@ -26,97 +26,7 @@ BATCH = 500
 
 
 # ---------------------------------------------------------------- Consumer
-
-
-def _notify(conn: Connection, ev, recipient: UUID, title: str, body: str, url: str,
-            message_id: UUID | None = None) -> None:
-    # Deterministische ID: erneutes Abspielen erzeugt keine Dubletten
-    conn.execute(
-        text("""INSERT INTO notification (id, member_id, type, title, body, target_url, message_id)
-                VALUES (:id, :m, :t, :ti, :b, :u, :msg) ON CONFLICT (id) DO NOTHING"""),
-        {"id": stable("notification", ev.id, recipient), "m": recipient, "t": ev.type, "ti": title, "b": body,
-         "u": url, "msg": message_id})
-
-
-def rudel_notifications(conn: Connection, ev) -> None:
-    """SPEC.md § 5 / F-RUD-03 AK1: Beitrittsanfrage an die Rudel-Admins, Entscheidung und Aufnahme an die Person."""
-    p = ev.payload
-    rudel = conn.execute(text("SELECT name FROM rudel WHERE id = :id"), {"id": ev.aggregate_id}).one_or_none()
-    if rudel is None:
-        return
-    url = f"/rudel/{ev.aggregate_id}"
-    if ev.type == "RudelJoinRequested":
-        who = conn.execute(text("SELECT display_name FROM member WHERE id = :id"), {"id": p["member_id"]}).scalar_one()
-        admins = conn.execute(text("SELECT member_id FROM rudel_membership WHERE rudel_id = :r AND role = 'admin'"),
-                              {"r": ev.aggregate_id})
-        for (admin,) in admins:
-            _notify(conn, ev, admin, "Neue Beitrittsanfrage", f"{who} möchte dem Rudel {rudel.name} beitreten.", url)
-    elif ev.type == "RudelJoinDecided":
-        ok = p["approved"]
-        _notify(conn, ev, UUID(p["member_id"]), "Beitritt bestätigt" if ok else "Beitrittsanfrage abgelehnt",
-                f"{rudel.name}: " + ("Du bist jetzt Mitglied." if ok else "Deine Anfrage wurde abgelehnt."), url)
-    elif ev.type == "RudelMemberAdded" and p["member_id"] != p["added_by"]:
-        _notify(
-            conn, ev, UUID(p["member_id"]), "Du wurdest ins Rudel geholt", f"{rudel.name}: Du bist jetzt Mitglied.", url
-        )
-
-
-def chat_notifications(conn: Connection, ev) -> None:
-    """F-CHAT-01/03 AK4: Erwähnte Personen erfahren es immer (auch stumm), Direktnachrichten gehen an die übrigen
-    Beteiligten, sofern sie nicht stummgeschaltet haben. Push und Mail folgen in P7."""
-    msg = conn.execute(
-        text("""SELECT m.id, m.body, m.mention_ids, m.deleted_at, c.id AS conv, c.kind, c.subject,
-                       a.display_name AS author, m.author_id
-                FROM message m JOIN conversation c ON c.id = m.conversation_id
-                JOIN member a ON a.id = m.author_id WHERE m.id = :m"""), {"m": ev.payload["message_id"]}).one_or_none()
-    if msg is None or msg.deleted_at is not None:
-        return
-    readers = {
-        r[0] for r in conn.execute(text("SELECT cf_conversation_readers(:c)"), {"c": msg.conv})
-    } - {msg.author_id}
-    mentioned = readers if "*" in msg.mention_ids else {UUID(x) for x in msg.mention_ids if x != "*"} & readers
-    url, snippet = f"/chats/{msg.conv}", msg.body[:140]
-    for r in sorted(mentioned, key=str):
-        _notify(conn, ev, r, f"{msg.author} hat dich erwähnt", snippet, url, msg.id)
-    if msg.kind == "dm":
-        muted_rows = conn.execute(
-            text("SELECT member_id FROM conversation_participant WHERE conversation_id = :c AND muted"),
-            {"c": msg.conv})
-        muted = {r[0] for r in muted_rows}
-        title = f"Neue Nachricht von {msg.author}" + (f" in {msg.subject}" if msg.subject else "")
-        for r in sorted(readers - mentioned - muted, key=str):
-            _notify(conn, ev, r, title, snippet, url, msg.id)
-
-
-def notifications(conn: Connection, ev) -> None:
-    """Regeln aus SPEC.md § 5, im Spike: Zusage für mich gesetzt, Nachgerückt (in die Glocke), Rudel-Beitritt."""
-    p = ev.payload
-    if ev.type.startswith("Rudel"):
-        return rudel_notifications(conn, ev)
-    if ev.type == "MessagePosted":
-        return chat_notifications(conn, ev)
-    if ev.type == "CommitmentChanged" and p.get("set_by") and p["set_by"] != p["member_id"]:
-        recipient = UUID(p["member_id"])
-        title = "Zusage für dich gesetzt"
-        body = {"going": "Dabei", "maybe": "Vielleicht", "declined": "Nicht dabei",
-                "waitlist": "Warteliste"}.get(p["status"], p["status"])
-    elif ev.type == "WaitlistPromoted":
-        recipient = UUID(p["member_id"])
-        title, body = "Du bist nachgerückt", "Ein Platz ist frei geworden – du bist jetzt dabei."
-    else:
-        return
-    occ = conn.execute(
-        text("""SELECT o.id, coalesce(o.title_override, e.title) AS title FROM occurrence o
-                JOIN event e ON e.id = o.event_id WHERE o.id = :id"""), {"id": ev.aggregate_id}
-    ).one_or_none()
-    # Deterministische ID: erneutes Abspielen erzeugt keine Dubletten
-    conn.execute(
-        text("""INSERT INTO notification (id, member_id, type, title, body, target_url)
-                VALUES (:id, :m, :t, :ti, :b, :u) ON CONFLICT (id) DO NOTHING"""),
-        {"id": stable("notification", ev.id, recipient), "m": recipient, "t": ev.type,
-         "ti": title, "b": f"{occ.title if occ else 'Termin'}: {body}",
-         "u": f"/termin/{ev.aggregate_id}"},
-    )
+# `notifications` (Regel-Matrix, SPEC.md § 5) steht in notify.py
 
 
 CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications}
@@ -192,6 +102,11 @@ def expire_messages(batch: int = 1000) -> int:
             conn.execute(text("SELECT cf_before_message_expiry(:i)"), {"i": ids})  # Haken für P6 (Meldungen)
             conn.execute(text("UPDATE notification SET body = NULL, updated_at = now() "
                               "WHERE message_id = ANY(:i) AND body IS NOT NULL"), {"i": ids})
+            # Zustellaufträge zu abgelaufenen Nachrichten: Text weg, offene werden verworfen (F-CHAT-09)
+            conn.execute(text("""UPDATE notification_delivery SET body = NULL, updated_at = now(),
+                                   status = CASE WHEN status = 'pending' THEN 'suppressed' ELSE status END,
+                                   reason = CASE WHEN status = 'pending' THEN 'message_expired' ELSE reason END
+                                 WHERE message_id = ANY(:i)"""), {"i": ids})
             conn.execute(text("DELETE FROM message WHERE id = ANY(:i)"), {"i": ids})
             total += len(ids)
             conversations.update(r.conversation_id for r in rows)
@@ -215,7 +130,7 @@ def main() -> None:
     url = engine.url.set(drivername="postgresql").render_as_string(hide_password=False)
     listen = psycopg.connect(url, autocommit=True)
     listen.execute("LISTEN cf_outbox")
-    last_window = 0.0
+    last_window = last_reminders = 0.0
     log.info("Worker gestartet")
     while not stop:
         try:
@@ -224,6 +139,9 @@ def main() -> None:
                 extend_series()
                 refresh_windows()
                 last_window = time.time()
+            if time.time() - last_reminders > 60:
+                reminders_once()
+                last_reminders = time.time()
             n = dispatch_once()
             if n:
                 log.info("%d Ereignisse verteilt", n)

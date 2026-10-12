@@ -12,6 +12,7 @@ import {
   leaveRudel,
   removeRudelMember,
   setRudelCapabilities,
+  setRudelNotificationPref,
   setRudelRole,
   updateRudel,
 } from '@clubforge/core';
@@ -30,6 +31,7 @@ import {
   useJoinRequests,
   useRudel,
   useRudelMembers,
+  useRudelSubscribeNewTopics,
   useTopics,
 } from '../../src/data';
 import { useMe } from '../../src/session';
@@ -140,6 +142,7 @@ function TopicsTab({ rudel, me, archived }: { rudel: RudelRow; me: string; archi
   const db = usePowerSync();
   const t = useTheme();
   const topics = useTopics(rudel.id);
+  const subscribeNew = useRudelSubscribeNewTopics(rudel.id);
   const [open, setOpen] = useState(false);
   const [subject, setSubject] = useState('');
   const [adminsOnly, setAdminsOnly] = useState(false);
@@ -154,6 +157,13 @@ function TopicsTab({ rudel, me, archived }: { rudel: RudelRow; me: string; archi
       {!archived ? (
         <Row>
           <Button testID="topic-new" kind="toggle" label="+ Thema" active={open} onPress={() => setOpen(!open)} />
+          <Button
+            testID="topics-subscribe-new"
+            kind="toggle"
+            label={`Neue Themen abonnieren: ${subscribeNew ? 'an' : 'aus'}`}
+            active={subscribeNew}
+            onPress={() => void setRudelNotificationPref(db, me, rudel.id, !subscribeNew)}
+          />
         </Row>
       ) : null}
       {open ? (

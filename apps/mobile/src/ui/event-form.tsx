@@ -53,6 +53,7 @@ export interface EventValues {
   invitee_ids: string[];
   responsible_ids: string[];
   capacity: string;
+  min_participants: string;
   waitlist: boolean;
   allow_maybe: boolean;
   participants_visibility: 'all' | 'responsible';
@@ -112,6 +113,7 @@ export function toFields(v: EventValues) {
     invitee_ids: v.visibility === 'private' ? v.invitee_ids : [],
     responsible_ids: v.responsible_ids,
     capacity: v.capacity ? Number(v.capacity) : null,
+    min_participants: v.min_participants ? Number(v.min_participants) : null,
     waitlist: v.waitlist,
     allow_maybe: v.allow_maybe,
     participants_visibility: v.participants_visibility,
@@ -311,6 +313,7 @@ export function EventForm({
       <Card>
         <Body style={{ fontWeight: '700' }}>Teilnahme</Body>
         <Field label="Teilnehmerlimit (leer = keins)" value={v.capacity} onChange={(x) => set('capacity', x.replace(/\D/g, ''))} testID="ev-capacity" />
+        <Field label="Mindestteilnehmer (leer = keine; Verantwortliche bekommen 24 h vorher einen Hinweis)" value={v.min_participants} onChange={(x) => set('min_participants', x.replace(/\D/g, ''))} testID="ev-min-participants" />
         <Row style={{ flexWrap: 'wrap' }}>
           <Button kind="toggle" testID="ev-waitlist" label="Warteliste" active={v.waitlist} onPress={() => set('waitlist', !v.waitlist)} />
           <Button kind="toggle" testID="ev-maybe" label="„Vielleicht“ erlaubt" active={v.allow_maybe} onPress={() => set('allow_maybe', !v.allow_maybe)} />

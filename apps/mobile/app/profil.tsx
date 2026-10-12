@@ -57,6 +57,12 @@ export default function Profile() {
         <Button testID="profile-edit-open" label="Profil bearbeiten" onPress={() => router.push('/profil/bearbeiten')} />
       </Card>
 
+      <Card testID="profile-notifications">
+        <Body style={{ fontWeight: '700' }}>Benachrichtigungen</Body>
+        <Muted>Push, Mail und Glocke pro Ereignis sowie deine Ruhezeit.</Muted>
+        <Button testID="profile-notifications-open" label="Benachrichtigungen einstellen" onPress={() => router.push('/profil/benachrichtigungen')} />
+      </Card>
+
       <Card testID="ical">
         <Body style={{ fontWeight: '700' }}>Kalender-Abo</Body>
         <Muted>
