@@ -22,7 +22,8 @@ from .syncclient import initial_sync
 RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_stats", "commitment",
               "conversation", "message", "message_reaction", "notification", "department", "club_role", "member_role",
               "rudel_join_request", "rudel_capability_grant", "place", "occurrence_responsible",
-              "conversation_participant", "member_block"]
+              "conversation_participant", "member_block", "member_profile_field", "consent_log",
+              "sync_member_public", "sync_member_rudel_field", "member_department"]
 
 
 @pytest.fixture(scope="module")
@@ -93,6 +94,56 @@ def test_search_respects_visibility(vis, sample_members, owner, client):
         assert actual == expected, _diff(str(m), expected, actual)
         checked += 1
     assert checked >= 5
+
+
+PUBLIC_COLUMNS = ["display_name", "first_name", "last_name", "avatar_color", "joined_year", "department_ids",
+                  "role_ids", "rudel_ids", "fields"]
+
+
+def test_profile_projections_match_reference(vis):
+    """Die von Triggern gepflegten Projektionen entsprechen dem Referenzmodell (F-MEM-02/03): nur aktive Mitglieder,
+    nur Felder mit Freigabe `members` bzw. `my_rudel`, das Geburtsjahr nur ohne „nur Tag und Monat“."""
+    rows = vis.ds.rows
+    expected = {m: vis.public_projection(m) for m in rows["member"]}
+    expected = {m: e for m, e in expected.items() if e is not None}
+    assert set(rows["sync_member_public"]) == set(expected), "Zeilen von sync_member_public"
+    problems = []
+    for m, e in expected.items():
+        row = rows["sync_member_public"][m]
+        for c in PUBLIC_COLUMNS:
+            if row[c] != e[c]:
+                problems.append(f"{m} {c}: {row[c]!r} statt {e[c]!r}")
+    assert not problems, "\n".join(problems[:20])
+    exp_rudel = vis.rudel_field_rows()
+    assert set(rows["sync_member_rudel_field"]) == set(exp_rudel), "Zeilen von sync_member_rudel_field"
+    for i, e in exp_rudel.items():
+        got = rows["sync_member_rudel_field"][i]
+        assert (got["rudel_id"], got["member_id"], got["fields"]) == (e["rudel_id"], e["member_id"], e["fields"]), i
+
+
+def test_profile_fields_as_seen_by_device(vis, sample_members):
+    """Was ein Gerät aus den synchronisierten Projektionen über andere zusammensetzt, ist genau das, was das
+    Referenzmodell zu sehen erlaubt: Felder `members` immer, `my_rudel` nur bei gemeinsamem Rudel, `nobody` nie."""
+    problems, with_fields = [], 0
+    for m in sample_members:
+        data: dict = {}
+        initial_sync(POWERSYNC, token_for(m), data=data)
+        seen: dict[str, dict] = {o: dict(json.loads(r["fields"])) for o, r in data["sync_member_public"].items()}
+        for r in data.get("sync_member_rudel_field", {}).values():
+            seen.setdefault(r["member_id"], {}).update(json.loads(r["fields"]))
+        for o in vis.ds.rows["member"]:
+            if o == m:
+                continue
+            exp = vis.visible_profile_fields(m, o)
+            got = seen.get(str(o), {})
+            with_fields += bool(exp)
+            if got != exp:
+                problems.append(f"{m} sieht von {o}: {got} statt {exp}")
+        # eigene Rohdaten: alle eigenen Felder, nie die anderer
+        own = {r["field"] for r in data.get("member_profile_field", {}).values()}
+        assert own == {x["field"] for x in vis.ds.rows["member_profile_field"].values() if x["member_id"] == m}
+    assert with_fields > 20, "Seed (seed profiles) fehlt: zu wenige Mitglieder mit sichtbaren Feldern"
+    assert not problems, "\n".join(problems[:20])
 
 
 def test_personas_sanity(vis):

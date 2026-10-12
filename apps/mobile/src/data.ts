@@ -15,7 +15,11 @@ import {
   Q_MEMBER_SEARCH,
   Q_MENTION_CANDIDATES,
   Q_MY_BLOCKS,
+  Q_MY_CONSENT_LOG,
+  Q_MY_PROFILE_FIELDS,
   Q_DEPARTMENTS,
+  Q_DIRECTORY,
+  Q_DIRECTORY_RUDEL,
   Q_DISCOVER_RUDEL,
   Q_JOIN_REQUESTS,
   Q_MESSAGES,
@@ -23,6 +27,10 @@ import {
   Q_NOTIFICATIONS,
   Q_OCCURRENCE,
   Q_PARTICIPANTS,
+  Q_PROFILE,
+  Q_PROFILE_RUDEL,
+  Q_PROFILE_RUDEL_FIELDS,
+  Q_PROFILE_ROLES,
   Q_RUDEL,
   Q_RUDEL_MEMBERS,
   Q_TOPICS,
@@ -30,6 +38,10 @@ import {
   Q_UPCOMING,
   fmtDay,
   fmtTime,
+  mergeFields,
+  type ProfileField,
+  type ProfileValues,
+  type ProfileVisibility,
 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
@@ -363,3 +375,73 @@ export function useMyBlocks() {
 
 export const useEventChatPreview = (conversationId: string) =>
   useQuery<{ id: string; body: string; created_at: string; deleted_at: string | null; display_name: string | null }>(Q_EVENT_CHAT_PREVIEW, [conversationId, useNowIso()]);
+
+// ---------------------------------------------------------------- Verzeichnis und Profil (F-MEM)
+
+export interface DirectoryRow {
+  id: string;
+  display_name: string;
+  first_name: string;
+  last_name: string;
+  avatar_color: string | null;
+  joined_year: number | null;
+  departments: string | null;
+  roles: string | null;
+}
+
+export interface ProfileRow extends DirectoryRow {
+  fields: string | null;
+}
+
+export interface ProfileRudelRow {
+  id: string;
+  name: string;
+  color: string | null;
+  visibility: 'open' | 'request' | 'private';
+  role: 'member' | 'admin' | null;
+}
+
+export interface MyFieldRow {
+  field: ProfileField;
+  value: string;
+  visibility: ProfileVisibility;
+  updated_at: string | null;
+}
+
+export interface ConsentRow {
+  id: string;
+  field: string;
+  old_visibility: ProfileVisibility;
+  new_visibility: ProfileVisibility;
+  at: string;
+}
+
+/** Filter ''= alle. Mehr als 200 Treffer zeigt die Liste nicht; die Suche grenzt weiter ein. */
+export const useDirectory = (search: string, rudel: string, department: string, role: string) =>
+  useQuery<DirectoryRow>(Q_DIRECTORY, [search, rudel, department, role]);
+export const useDirectoryRudel = () => useQuery<{ id: string; name: string }>(Q_DIRECTORY_RUDEL);
+export const useProfileRoles = () => useQuery<{ id: string; name: string }>(Q_PROFILE_ROLES);
+
+/** Profil einer anderen Person: Kopf, Rudel und die Felder, die ich sehen darf (alle Mitglieder + gemeinsame Rudel). */
+export function useProfile(id: string) {
+  const me = useMe();
+  const head = useQuery<ProfileRow>(Q_PROFILE, [id]);
+  const rudelFields = useQuery<{ rudel_id: string; fields: string }>(Q_PROFILE_RUDEL_FIELDS, [id]);
+  const rudel = useQuery<ProfileRudelRow>(Q_PROFILE_RUDEL, [id, me]);
+  const row = head.data[0];
+  const fields = useMemo<ProfileValues>(
+    () => mergeFields(row?.fields, rudelFields.data.map((r) => r.fields)),
+    [row?.fields, rudelFields.data],
+  );
+  return { row, isLoading: head.isLoading, fields, rudel: rudel.data };
+}
+
+export function useMyProfileFields() {
+  const me = useMe();
+  return useQuery<MyFieldRow>(Q_MY_PROFILE_FIELDS, [me]);
+}
+
+export function useMyConsentLog() {
+  const me = useMe();
+  return useQuery<ConsentRow>(Q_MY_CONSENT_LOG, [me]);
+}

@@ -27,6 +27,9 @@ streams:
       - SELECT id, member_id, blocked_member_id, created_at FROM member_block WHERE member_id = auth.user_id()
       # eigene Beitrittsanfragen (F-RUD-03); die Anfragen eines Rudels sehen dessen Admins (join_requests_admin)
       - SELECT id, rudel_id, member_id, status, decided_by, decided_at, created_at, updated_at FROM rudel_join_request WHERE member_id = auth.user_id()
+      # eigene Profilfelder mit Freigabe und der Nachweis jeder Änderung der Freigabe (F-MEM-03); die Rohdaten sieht sonst niemand
+      - SELECT id, member_id, field, value, visibility, created_at, updated_at FROM member_profile_field WHERE member_id = auth.user_id()
+      - SELECT id, member_id, field, old_visibility, new_visibility, at FROM consent_log WHERE member_id = auth.user_id()
 
   # ------------------------------------------------------------ Verein
   directory:
@@ -35,6 +38,15 @@ streams:
     query: >
       SELECT id, display_name, first_name, last_name, avatar_color, status, is_club_admin, created_at, updated_at
       FROM member WHERE status = 'active'
+
+  # Verzeichnis der aktiven Mitglieder (F-MEM-01/02): Projektion mit nur den Feldern, die für alle Mitglieder freigegeben sind
+  # (Migration 0009). Rohdaten (member_profile_field) und Felder „nur meine Rudel“ stehen nicht darin.
+  profiles_public:
+    auto_subscribe: true
+    priority: 1
+    query: >
+      SELECT id, display_name, first_name, last_name, avatar_color, joined_year, department_ids, role_ids, rudel_ids, fields
+      FROM sync_member_public
 
   # Abteilungen, Vereinsrollen und Orte (SPEC.md § 2.1, § 6.2, F-EVT-09): ein gemeinsamer Bucket für alle
   club:
@@ -62,9 +74,13 @@ streams:
     priority: 1
     query: SELECT id, rudel_id, member_id, role, source, hidden, created_at, updated_at FROM rudel_membership WHERE member_id = auth.user_id()
 
+  # Dazu die Profilfelder mit Freigabe „nur meine Rudel“ (Projektion sync_member_rudel_field, rudel_id auf der Zeile):
+  # derselbe Bucket pro Rudel, kein zusätzlicher
   memberships_of_my_rudel:
     auto_subscribe: true
-    query: SELECT id, rudel_id, member_id, role, source, hidden, created_at, updated_at FROM rudel_membership WHERE rudel_id IN my_rudel
+    queries:
+      - SELECT id, rudel_id, member_id, role, source, hidden, created_at, updated_at FROM rudel_membership WHERE rudel_id IN my_rudel
+      - SELECT id, rudel_id, member_id, fields FROM sync_member_rudel_field WHERE rudel_id IN my_rudel
 
   # Admins nicht privater Rudel sind für alle sichtbar (F-RUD-03: Name, Beschreibung, Admins); ein gemeinsamer Bucket
   # über die Zeilenspalte aud_public statt einer Unterabfrage pro Rudel

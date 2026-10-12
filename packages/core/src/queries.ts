@@ -283,3 +283,56 @@ export const Q_CAN_CREATE_EVENT = `
                         OR (g.subject_type = 'member' AND g.subject_id = ?1)
                         OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ?1)))))))
     AS can_create`;
+
+// ---------------------------------------------------------------- Verzeichnis und Profil (F-MEM)
+
+const NAMES_OF = (column: string, table: string) =>
+  `(SELECT group_concat(x.name, ', ') FROM ${table} x WHERE x.id IN (SELECT value FROM json_each(p.${column})))`;
+
+/**
+ * Verzeichnis aller aktiven Mitglieder (F-MEM-01 AK1). ?1 = Suchtext (Name), ?2/?3/?4 = Rudel/Abteilung/Rolle oder ''.
+ * Zum Rudel zählen die offenen Rudel der Person (Projektion) und die Rudel, in denen ich ebenfalls bin.
+ */
+export const Q_DIRECTORY = `
+  SELECT p.id, p.display_name, p.first_name, p.last_name, p.avatar_color, p.joined_year, p.department_ids, p.role_ids,
+         ${NAMES_OF('department_ids', 'department')} AS departments, ${NAMES_OF('role_ids', 'club_role')} AS roles
+  FROM sync_member_public p
+  WHERE (?1 = '' OR p.display_name LIKE '%' || ?1 || '%' OR p.first_name LIKE '%' || ?1 || '%' OR p.last_name LIKE '%' || ?1 || '%')
+    AND (?2 = '' OR EXISTS (SELECT 1 FROM json_each(p.rudel_ids) j WHERE j.value = ?2)
+         OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = ?2 AND rm.member_id = p.id))
+    AND (?3 = '' OR EXISTS (SELECT 1 FROM json_each(p.department_ids) j WHERE j.value = ?3))
+    AND (?4 = '' OR EXISTS (SELECT 1 FROM json_each(p.role_ids) j WHERE j.value = ?4))
+  ORDER BY p.last_name COLLATE NOCASE, p.first_name COLLATE NOCASE
+  LIMIT 200`;
+
+/** Rudel zum Filtern: alle, die ich kenne (offene und „auf Anfrage“ sowie meine), ohne „Alle Mitglieder“ und Archiviertes. */
+export const Q_DIRECTORY_RUDEL = `SELECT id, name FROM rudel WHERE kind <> 'all_members' AND archived_at IS NULL ORDER BY name`;
+
+/** Vereinsrollen, die im Profil erscheinen (show_in_profile), zum Filtern. */
+export const Q_PROFILE_ROLES = `SELECT id, name FROM club_role WHERE show_in_profile = 1 ORDER BY name`;
+
+/** Kopf eines Profils (F-MEM-02 AK1) samt Namen von Abteilungen und Rollen. */
+export const Q_PROFILE = `
+  SELECT p.id, p.display_name, p.first_name, p.last_name, p.avatar_color, p.joined_year, p.fields,
+         ${NAMES_OF('department_ids', 'department')} AS departments, ${NAMES_OF('role_ids', 'club_role')} AS roles
+  FROM sync_member_public p WHERE p.id = ?1`;
+
+/** Felder „nur meine Rudel“ dieser Person aus allen gemeinsamen Rudeln (nur Rudel, in denen ich bin, kommen aufs Gerät). */
+export const Q_PROFILE_RUDEL_FIELDS = `SELECT rudel_id, fields FROM sync_member_rudel_field WHERE member_id = ?1`;
+
+/** Rudel der Person: ihre offenen Rudel und die, in denen wir beide sind (F-MEM-02 AK1). ?1 = Person, ?2 = ich. */
+export const Q_PROFILE_RUDEL = `
+  SELECT r.id, r.name, r.color, r.visibility,
+         (SELECT role FROM rudel_membership t WHERE t.rudel_id = r.id AND t.member_id = ?1) AS role
+  FROM rudel r
+  WHERE r.kind <> 'all_members' AND r.archived_at IS NULL AND (
+    EXISTS (SELECT 1 FROM sync_member_public p, json_each(p.rudel_ids) j WHERE p.id = ?1 AND j.value = r.id)
+    OR (EXISTS (SELECT 1 FROM rudel_membership t WHERE t.rudel_id = r.id AND t.member_id = ?1)
+        AND EXISTS (SELECT 1 FROM rudel_membership m WHERE m.rudel_id = r.id AND m.member_id = ?2)))
+  ORDER BY r.name`;
+
+export const Q_MY_PROFILE_FIELDS = `SELECT field, value, visibility, updated_at FROM member_profile_field WHERE member_id = ?1`;
+
+/** Einwilligungsnachweis der eigenen Freigaben, neueste zuerst (F-MEM-03 AK4). */
+export const Q_MY_CONSENT_LOG = `
+  SELECT id, field, old_visibility, new_visibility, at FROM consent_log WHERE member_id = ?1 ORDER BY at DESC LIMIT 50`;

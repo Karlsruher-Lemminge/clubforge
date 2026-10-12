@@ -13,6 +13,37 @@ const member = new Table({
   is_club_admin: column.integer,
 });
 
+/** Eigene Profilfelder (F-MEM-03); `value` ist JSON. Fremde Felder stehen nur in den Projektionen unten. */
+const member_profile_field = new Table(
+  { member_id: column.text, field: column.text, value: column.text, visibility: column.text, created_at: column.text, updated_at: column.text },
+  { indexes: { member: ['member_id'] } },
+);
+
+/** Nachweis jeder Änderung einer Freigabe, nur die eigenen Einträge. */
+const consent_log = new Table(
+  { member_id: column.text, field: column.text, old_visibility: column.text, new_visibility: column.text, at: column.text },
+  { indexes: { member: ['member_id'] } },
+);
+
+/** Verzeichnis (F-MEM-01/02): eine Zeile pro aktivem Mitglied; die JSON-Spalten sind Listen von IDs bzw. {Feld: Wert}. */
+const sync_member_public = new Table({
+  display_name: column.text,
+  first_name: column.text,
+  last_name: column.text,
+  avatar_color: column.text,
+  joined_year: column.integer,
+  department_ids: column.text,
+  role_ids: column.text,
+  rudel_ids: column.text,
+  fields: column.text,
+});
+
+/** Felder „nur meine Rudel“ je gemeinsamem Rudel (Bucket pro Rudel). */
+const sync_member_rudel_field = new Table(
+  { rudel_id: column.text, member_id: column.text, fields: column.text },
+  { indexes: { member: ['member_id'], rudel: ['rudel_id'] } },
+);
+
 const rudel = new Table({
   name: column.text,
   slug: column.text,
@@ -201,6 +232,10 @@ const command_result = new Table(
 
 export const AppSchema = new Schema({
   member,
+  member_profile_field,
+  consent_log,
+  sync_member_public,
+  sync_member_rudel_field,
   rudel,
   rudel_membership,
   department,

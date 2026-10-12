@@ -18,6 +18,7 @@ const NAV = [
   { href: '/', label: 'Kalender', icon: '📅', match: (p: string) => p === '/' || p.startsWith('/termin') },
   { href: '/rudel', label: 'Rudel', icon: '💬', match: (p: string) => p.startsWith('/rudel') },
   { href: '/chats', label: 'Chats', icon: '✉️', match: (p: string) => p.startsWith('/chats') },
+  { href: '/verzeichnis', label: 'Verzeichnis', icon: '👥', match: (p: string) => p.startsWith('/verzeichnis') },
   { href: '/suche', label: 'Suche', icon: '🔎', match: (p: string) => p.startsWith('/suche') },
   { href: '/glocke', label: 'Glocke', icon: '🔔', match: (p: string) => p.startsWith('/glocke') },
   { href: '/profil', label: 'Profil', icon: '👤', match: (p: string) => p.startsWith('/profil') },
@@ -42,7 +43,7 @@ export function Shell({ children }: { children: ReactNode }) {
               {unread > 99 ? '99+' : unread}
             </Text>
           ) : null}
-          <Text style={{ color: active ? (wide ? '#fff' : t.primary) : wide ? '#c9dcee' : t.muted, fontWeight: active ? '700' : '500', fontSize: wide ? 16 : 11 }}>
+          <Text style={{ color: active ? (wide ? '#fff' : t.primary) : wide ? '#c9dcee' : t.muted, fontWeight: active ? '700' : '500', fontSize: wide ? 16 : 10 }} numberOfLines={1}>
             {n.label}
           </Text>
         </Pressable>

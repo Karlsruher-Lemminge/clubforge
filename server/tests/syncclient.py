@@ -8,7 +8,9 @@ from collections import defaultdict
 import httpx
 
 
-def initial_sync(base_url: str, token: str, timeout: float = 120) -> tuple[dict[str, set[str]], dict]:
+def initial_sync(base_url: str, token: str, timeout: float = 120,
+                 data: dict[str, dict[str, dict]] | None = None) -> tuple[dict[str, set[str]], dict]:
+    # Mit `data` zusätzlich der Inhalt: data[tabelle][id] = Spalten (jsonb-Spalten als Text, wie auf dem Gerät)
     body = {"buckets": [], "include_checksum": True, "raw_data": True, "client_id": "contract-test",
             "streams": {"include_defaults": True, "subscriptions": []}}
     # (bucket, table, id) -> letzte Operation
@@ -35,6 +37,12 @@ def initial_sync(base_url: str, token: str, timeout: float = 120) -> tuple[dict[
                 for op in d["data"]:
                     if op["op"] in ("PUT", "REMOVE") and op.get("object_type"):
                         state[(d["bucket"], op["object_type"], op["object_id"])] = op["op"]
+                        if data is not None and op["op"] == "PUT":
+                            row = op["data"]
+                            data.setdefault(op["object_type"], {})[op["object_id"]] = (
+                                json.loads(row) if isinstance(row, str) else row)
+                        elif data is not None:
+                            data.get(op["object_type"], {}).pop(op["object_id"], None)
             elif "checkpoint_complete" in msg:
                 break
     stats["seconds"] = round(time.perf_counter() - t0, 2)

@@ -7,6 +7,7 @@ Zwei Teile:
   es mit RLS, den PowerSync-Sync-Streams und der Suche (SPEC-v2 § 5.3).
 """
 
+import hashlib
 from collections import defaultdict
 from dataclasses import dataclass, field
 from uuid import UUID
@@ -60,9 +61,15 @@ def db_is_occurrence_responsible(conn: Connection, m: UUID, occurrence_id: UUID)
 TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_invitee", "event_responsible",
           "occurrence", "occurrence_stats", "commitment", "conversation", "message", "message_reaction",
           "notification", "department", "club_role", "member_role", "rudel_join_request",
-          "rudel_capability_grant", "place", "occurrence_responsible", "conversation_participant", "member_block"]
+          "rudel_capability_grant", "place", "occurrence_responsible", "conversation_participant", "member_block",
+          "member_profile_field", "consent_log", "sync_member_public", "sync_member_rudel_field", "member_department"]
 
 CAPABILITIES = ["EVENT_CREATE", "TOPIC_CREATE", "CHANNEL_POST", "POLL_CREATE", "NEWS_POST", "MENTION_ALL"]
+
+
+def rudel_field_id(rudel_id: UUID, member_id: UUID) -> UUID:
+    """ID der Zeile in sync_member_rudel_field (gleiche Formel wie cf_refresh_member_rudel_fields)."""
+    return UUID(hashlib.md5(f"sync_member_rudel_field/{rudel_id}/{member_id}".encode()).hexdigest())
 
 
 @dataclass
@@ -206,6 +213,72 @@ class Visibility:
     def message(self, m: UUID, mid: UUID) -> bool:
         return self.conversation(m, self.ds.rows["message"][mid]["conversation_id"])
 
+    # --- Verzeichnis und Profil (F-MEM)
+
+    def _counts_for_sharing(self, rid: UUID) -> bool:
+        """„Meine Rudel“ und das Verzeichnis zählen weder „Alle Mitglieder“ noch archivierte Rudel (Migration 0009)."""
+        ru = self.ds.rows["rudel"][rid]
+        return ru["kind"] != "all_members" and ru["archived_at"] is None
+
+    def shared_rudel(self, a: UUID, b: UUID) -> set[UUID]:
+        return {rid for rid in self.memberships[a] & self.memberships[b] if self._counts_for_sharing(rid)}
+
+    def is_active(self, m: UUID) -> bool:
+        return self.ds.rows["member"][m]["status"] == "active"
+
+    @staticmethod
+    def project_field(field_name: str, value):
+        """Geburtstag mit „nur Tag und Monat“: das Jahr verlässt den Server nicht (F-MEM-03 AK1)."""
+        if field_name == "birthday" and value.get("day_month_only"):
+            return {k: v for k, v in value.items() if k != "year"}
+        return value
+
+    def _fields(self, m: UUID, level: str) -> dict:
+        return {x["field"]: self.project_field(x["field"], x["value"])
+                for x in self.ds.rows["member_profile_field"].values()
+                if x["member_id"] == m and x["visibility"] == level}
+
+    def public_projection(self, m: UUID) -> dict | None:
+        """Erwarteter Inhalt von sync_member_public (F-MEM-02 AK1); None = keine Zeile (nicht aktiv, F-MEM-01 AK3)."""
+        r = self.ds.rows
+        if not self.is_active(m):
+            return None
+        me = r["member"][m]
+        return {
+            "display_name": me["display_name"], "first_name": me["first_name"], "last_name": me["last_name"],
+            "avatar_color": me["avatar_color"], "joined_year": me["joined_year"],
+            "department_ids": sorted(str(x["department_id"]) for x in r["member_department"].values()
+                                     if x["member_id"] == m),
+            "role_ids": sorted(str(x["club_role_id"]) for x in r["member_role"].values()
+                               if x["member_id"] == m and r["club_role"][x["club_role_id"]]["show_in_profile"]),
+            "rudel_ids": sorted(str(rid) for rid in self.memberships[m]
+                                if self._counts_for_sharing(rid) and r["rudel"][rid]["visibility"] == "open"),
+            "fields": self._fields(m, "members"),
+        }
+
+    def rudel_field_rows(self) -> dict[UUID, dict]:
+        """Erwarteter Inhalt von sync_member_rudel_field: Felder mit „nur meine Rudel“, eine Zeile je Rudel."""
+        rows: dict[UUID, dict] = {}
+        for m in self.ds.rows["member"]:
+            fields = self._fields(m, "my_rudel")
+            if not self.is_active(m) or not fields:
+                continue
+            for rid in self.memberships[m]:
+                if self._counts_for_sharing(rid):
+                    rows[rudel_field_id(rid, m)] = {"rudel_id": rid, "member_id": m, "fields": fields}
+        return rows
+
+    def visible_profile_fields(self, viewer: UUID, owner: UUID) -> dict:
+        """Welche optionalen Felder von `owner` darf `viewer` sehen (F-MEM-02 AK2, F-MEM-03 AK2)? Gegenprobe für die
+        Daten, die ein Gerät aus den Projektionen zusammensetzt."""
+        if not self.is_active(owner):
+            return {}
+        if viewer == owner:
+            return {**self._fields(owner, "members"), **self._fields(owner, "my_rudel"),
+                    **self._fields(owner, "nobody")}
+        shared = bool(self.shared_rudel(viewer, owner))
+        return {**self._fields(owner, "members"), **(self._fields(owner, "my_rudel") if shared else {})}
+
     # --- Mengen für die Contract-Tests
 
     def visible(self, m: UUID) -> dict[str, set[UUID]]:
@@ -233,6 +306,13 @@ class Visibility:
             "place": set(r["place"]),
             "occurrence_responsible": {i for i, x in r["occurrence_responsible"].items()
                                        if self.occurrence(m, x["occurrence_id"])},
+            # Profil: Rohdaten und Nachweis nur für die Person selbst (Vereins-Admins lesen ihn über die REST-API)
+            "member_profile_field": {i for i, x in r["member_profile_field"].items() if x["member_id"] == m},
+            "consent_log": {i for i, x in r["consent_log"].items() if x["member_id"] == m},
+            "sync_member_public": {i for i in r["member"] if self.is_active(i)},
+            "sync_member_rudel_field": {i for i, x in self.rudel_field_rows().items()
+                                        if x["rudel_id"] in self.memberships[m]},
+            "member_department": set(r["member_department"]),
         }
 
     def synced(self, m: UUID) -> dict[str, set[UUID]]:
@@ -243,7 +323,8 @@ class Visibility:
           Unterhaltungen selbst ohne Fenster (auch Event-Chats, unabhängig vom Fenster des Termins);
         - Events nur, wenn mindestens ein synchronisierter Termin dazu existiert oder die Event-Zeile selbst
           sichtbar ist (die Event-Zeile wird unabhängig vom Fenster synchronisiert);
-        - Verzeichnis: alle aktiven Mitglieder.
+        - Verzeichnis: alle aktiven Mitglieder (`member` und `sync_member_public`); Profilfelder anderer nur über die
+          Projektionen, die Rohtabelle nur für die Person selbst.
         """
         r = self.ds.rows
         vis = self.visible(m)
@@ -274,4 +355,8 @@ class Visibility:
             "conversation_participant": vis["conversation_participant"],
             "member_block": vis["member_block"],
             "place": vis["place"],
+            "member_profile_field": vis["member_profile_field"],
+            "consent_log": vis["consent_log"],
+            "sync_member_public": vis["sync_member_public"],
+            "sync_member_rudel_field": vis["sync_member_rudel_field"],
         }

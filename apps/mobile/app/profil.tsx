@@ -1,5 +1,6 @@
 /** Profil: eigenes Konto und Kalender-Abo (SPEC.md F-CAL-01). Das Abo braucht eine Verbindung. */
 import { useQuery } from '@powersync/react';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, Share } from 'react-native';
 
@@ -46,9 +47,15 @@ export default function Profile() {
   return (
     <Screen testID="profile">
       <Row>
-        <Avatar name={data[0]?.display_name} color={data[0]?.avatar_color} size={48} />
+        <Avatar id={me} name={data[0]?.display_name} color={data[0]?.avatar_color} size={48} />
         <Title>{data[0]?.display_name ?? 'Profil'}</Title>
       </Row>
+
+      <Card testID="profile-card">
+        <Body style={{ fontWeight: '700' }}>Mein Profil</Body>
+        <Muted>Anzeigename und optionale Angaben wie Telefon oder Strava. Du entscheidest pro Feld, wer es sieht.</Muted>
+        <Button testID="profile-edit-open" label="Profil bearbeiten" onPress={() => router.push('/profil/bearbeiten')} />
+      </Card>
 
       <Card testID="ical">
         <Body style={{ fontWeight: '700' }}>Kalender-Abo</Body>

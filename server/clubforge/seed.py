@@ -6,6 +6,7 @@ Aufruf:
   python -m clubforge.seed rudel      # Abteilungen, Vereinsrollen, Anfragen, Abteilungs-Rudel (idempotent)
   python -m clubforge.seed events     # Orte, abweichende Verantwortliche, Ersteller-Termin (idempotent)
   python -m clubforge.seed chats      # Themen, Event-Chats, Direktnachrichten, Blockade, Lesestand (idempotent)
+  python -m clubforge.seed profiles   # Eintrittsjahre, Abteilungen, Profilfelder mit Freigaben (idempotent)
 """
 
 import random
@@ -585,8 +586,110 @@ def chats_fixture() -> None:
     print("Unterhaltungen ergänzt")
 
 
+def profiles_fixture() -> None:
+    """Ergänzt Verzeichnis und Profile (F-MEM): Eintrittsjahre, Abteilungen und Profilfelder mit allen Freigabestufen.
+    Jede Regel soll unterscheidbar sein: `members` (Tom sieht es), `my_rudel` mit Betrachter im gemeinsamen Rudel (Tom
+    bei Mia, Ada bei Pia) und ohne (Pia bei Mia; Eva ist nur im Rudel „Alle Mitglieder“, das nicht zählt), `nobody`,
+    Geburtstag mit und ohne Jahr, ein ausgetretenes Mitglied mit Feldern. Die Felder der Personas werden bei jedem Lauf
+    auf diesen Stand zurückgesetzt (die E2E-Tests ändern sie), alle anderen bleiben unangetastet. Idempotent."""
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    members_vis, rudel_vis, nobody = "members", "my_rudel", "nobody"
+    persona_fields: dict[str, list[tuple[str, object, str]]] = {
+        "mia": [
+            ("about", "Triathletin seit 2019, gern früh im Wasser. (fiktiv)", members_vis),
+            ("disciplines", ["schwimmen", "rad", "laufen"], members_vis),
+            ("city", "Musterstadt Nord", nobody),
+            ("phone", "+49 170 5550101", nobody),
+            ("strava", "https://www.strava.com/athletes/1001", nobody),
+        ],
+        "tom": [
+            ("disciplines", ["schwimmen", "triathlon"], members_vis),
+            ("birthday", {"day": 14, "month": 3, "year": 1985, "day_month_only": True}, members_vis),
+            ("phone", "+49 170 5550102", rudel_vis),
+            ("contact_email", "tom.trainer@example.org", nobody),
+        ],
+        "ada": [
+            ("contact_email", "vorstand@example.org", members_vis),
+            ("birthday", {"day": 1, "month": 7, "year": 1980, "day_month_only": False}, members_vis),
+            ("about", "Vorstand und Kassenwartin im Testverein. (fiktiv)", rudel_vis),
+        ],
+        "pia": [
+            ("strava", "https://www.strava.com/athletes/1004", rudel_vis),
+            ("city", "Musterstadt Süd", members_vis),
+            ("instagram", "pia.privat", nobody),
+        ],
+        "ole": [
+            ("phone", "+49 170 5550105", rudel_vis),
+            ("city", "Musterstadt Ost", members_vis),
+            ("instagram", "ole.offline", rudel_vis),
+        ],
+        "eva": [
+            ("instagram", "eva.extern", rudel_vis),
+            ("phone", "+49 170 5550106", members_vis),
+        ],
+    }
+    sample_values = {
+        "phone": lambda r: f"+49 151 555{r.randint(1000, 9999)}",
+        "contact_email": lambda r: f"kontakt{r.randint(100, 999)}@example.org",
+        "birthday": lambda r: {"day": r.randint(1, 28), "month": r.randint(1, 12), "year": r.randint(1960, 2005),
+                               "day_month_only": r.random() < 0.5},
+        "city": lambda r: r.choice(["Musterstadt Nord", "Musterstadt Süd", "Beispielhausen", "Probedorf"]),
+        "strava": lambda r: f"https://www.strava.com/athletes/{r.randint(2000, 99999)}",
+        "instagram": lambda r: f"fiktiv.sport{r.randint(10, 99)}",
+        "about": lambda r: r.choice(["Läuft gern am Morgen. (fiktiv)", "Neu im Verein. (fiktiv)",
+                                     "Radfahren, Schwimmen, Kaffee. (fiktiv)"]),
+        "disciplines": lambda r: r.sample(["schwimmen", "rad", "laufen", "triathlon", "langlauf", "kraft"],
+                                          r.randint(1, 3)),
+    }
+    rnd = random.Random(SEED + 9)
+    with connect() as conn:
+        def put(mid: UUID, field: str, value: object, visibility: str, overwrite: bool) -> None:
+            tail = ("DO UPDATE SET value = excluded.value, visibility = excluded.visibility, updated_at = now() "
+                    "WHERE (member_profile_field.value, member_profile_field.visibility) "
+                    "IS DISTINCT FROM (excluded.value, excluded.visibility)") if overwrite else "DO NOTHING"
+            conn.execute(f"""INSERT INTO member_profile_field (id, member_id, field, value, visibility)
+                             VALUES (%s, %s, %s, %s, %s) ON CONFLICT (id) {tail}""",
+                         (stable("profile_field", mid, field), mid, field, Jsonb(value), visibility))
+
+        # Eintrittsjahr und Abteilungen (kommen später aus easyVerein): deterministisch aus der ID bzw. dem Seed
+        conn.execute("""UPDATE member SET joined_year = 2008 + (('x' || substr(md5(id::text), 1, 6))::bit(24)::int % 18)
+                        WHERE joined_year IS NULL""")
+        for who, year in (("ada", 2009), ("tom", 2012), ("mia", 2019), ("pia", 2021), ("ole", 2022), ("eva", 2025)):
+            conn.execute("UPDATE member SET joined_year = %s WHERE id = %s", (year, p[who]))
+        depts = [r[0] for r in conn.execute("SELECT id FROM department ORDER BY sort, name")]
+        if depts:
+            without = [r[0] for r in conn.execute("""SELECT id FROM member m WHERE NOT EXISTS (
+                                                      SELECT 1 FROM member_department WHERE member_id = m.id)
+                                                     ORDER BY id""")]
+            drnd = random.Random(SEED + 8)
+            for mid in without:
+                for d in drnd.sample(depts, 1 if drnd.random() < 0.8 else min(2, len(depts))):
+                    conn.execute("""INSERT INTO member_department (id, member_id, department_id) VALUES (%s, %s, %s)
+                                    ON CONFLICT DO NOTHING""", (stable("member_department", mid, d), mid, d))
+
+        for who, fields in persona_fields.items():
+            for field, value, vis in fields:
+                put(p[who], field, value, vis, overwrite=True)
+
+        # Ausgetretene Mitglieder mit Feldern: dürfen weder im Verzeichnis noch in einem Rudel-Bucket erscheinen
+        for mid, in conn.execute("SELECT id FROM member WHERE status <> 'active' ORDER BY id LIMIT 2").fetchall():
+            put(mid, "phone", "+49 151 5559999", members_vis, overwrite=False)
+            put(mid, "strava", "https://www.strava.com/athletes/9999", rudel_vis, overwrite=False)
+
+        others = [r[0] for r in conn.execute("""SELECT id FROM member WHERE status = 'active' AND NOT (id = ANY(%s))
+                                                ORDER BY id""", (list(p.values()),))]
+        for mid in rnd.sample(others, min(80, len(others))):
+            for field in rnd.sample(list(sample_values), rnd.randint(1, 4)):
+                put(mid, field, sample_values[field](rnd), rnd.choice([nobody, members_vis, rudel_vis]),
+                    overwrite=False)
+        conn.commit()
+    print("Profildaten ergänzt")
+
+
 def e2e_fixture() -> None:
-    """Frische Termine für einen E2E-Lauf: Limit 1 mit/ohne Warteliste (Ablehnung), unbegrenzt (Latenz)."""
+    """Frische Termine für einen E2E-Lauf: Limit 1 mit/ohne Warteliste (Ablehnung), unbegrenzt (Latenz).
+    Setzt außerdem die Profilfelder der Personas zurück (15-verzeichnis ändert sie)."""
+    profiles_fixture()
     run = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
     tom = stable("member", PERSONAS["tom"][0])
     schwimmen = stable("rudel", "schwimmen")
@@ -649,8 +752,11 @@ if __name__ == "__main__":
             events_fixture()
         case ["chats"]:
             chats_fixture()
+        case ["profiles"]:
+            profiles_fixture()
         case _:
             build()
             rudel_fixture()
             events_fixture()
             chats_fixture()
+            profiles_fixture()

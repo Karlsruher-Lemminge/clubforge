@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from . import auth, chats, commands, events, ical, search
+from . import auth, chats, commands, events, ical, profile, search
 from .auth import CurrentPrincipal
 from .db import tx
 from .errors import Problem, problem_handler
@@ -14,6 +14,7 @@ app.include_router(search.router)
 app.include_router(ical.router)
 app.include_router(events.router)
 app.include_router(chats.router)
+app.include_router(profile.router)
 
 
 @app.get("/api/v1/healthz")

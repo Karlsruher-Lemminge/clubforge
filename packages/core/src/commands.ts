@@ -5,6 +5,7 @@
 import type { AbstractPowerSyncDatabase, Transaction } from '@powersync/common';
 
 import { stableId, uuid7 } from './ids';
+import type { FieldInput, ProfileField, ProfileVisibility } from './profile';
 
 /** Erlaubte Fristen für selbstlöschende Nachrichten in Tagen (F-CHAT-09 AK1) */
 export type MessageTtlDays = 1 | 7 | 30 | 90 | 365;
@@ -70,6 +71,10 @@ export interface CommandPayloads {
   'rudel.remove_member': { rudel_id: string; member_id: string };
   'rudel.set_role': { rudel_id: string; member_id: string; role: RudelRole };
   'rudel.set_capabilities': { rudel_id: string; capability: Capability; subjects: CapabilitySubject[] };
+  /** Ohne `value` ändert der Command nur die Freigabe eines vorhandenen Feldes; letzte Änderung gewinnt */
+  'profile.set_field': { field: ProfileField; value?: unknown; visibility?: ProfileVisibility };
+  'profile.clear_field': { field: ProfileField };
+  'profile.set_display_name': { display_name: string };
 }
 export type CommandName = keyof CommandPayloads;
 
@@ -441,3 +446,75 @@ export const setRudelRole = (db: AbstractPowerSyncDatabase, rudelId: string, mem
 
 export const setRudelCapabilities = (db: AbstractPowerSyncDatabase, rudelId: string, capability: Capability, subjects: CapabilitySubject[]) =>
   plain(db, 'rudel.set_capabilities', { rudel_id: rudelId, capability, subjects }, rudelId);
+
+// ---------------------------------------------------------------- Profil (F-MEM)
+
+/** Wert in der Form, in der er gespeichert wird (Text getrimmt, Instagram ohne @, Link ohne Parameter). */
+export function profileValue(field: ProfileField, input: FieldInput): unknown {
+  if (typeof input !== 'string') return input;
+  const text = input.trim();
+  if (field === 'strava') {
+    const u = new URL(text.includes('//') ? text : `https://${text}`);
+    return `https://www.strava.com${u.pathname.replace(/\/$/, '')}`;
+  }
+  if (field === 'instagram') {
+    const name = text.includes('instagram.com') ? (new URL(text.includes('//') ? text : `https://${text}`).pathname.split('/').filter(Boolean)[0] ?? '') : text;
+    return name.replace(/^@/, '');
+  }
+  return text;
+}
+
+/** Eigenes Feld setzen: erscheint sofort lokal, der Server prüft und protokolliert eine geänderte Freigabe. */
+export async function setProfileField(
+  db: AbstractPowerSyncDatabase,
+  me: string,
+  field: ProfileField,
+  input: FieldInput,
+  visibility?: ProfileVisibility,
+) {
+  const value = profileValue(field, input);
+  await db.writeTransaction(async (tx) => {
+    const id = stableId('profile_field', me, field);
+    const row = await tx.getOptional<{ visibility: string }>('SELECT visibility FROM member_profile_field WHERE id = ?', [id]);
+    if (row) {
+      await tx.execute('UPDATE member_profile_field SET value = ?, visibility = ?, updated_at = ? WHERE id = ?', [
+        JSON.stringify(value),
+        visibility ?? row.visibility,
+        nowIso(),
+        id,
+      ]);
+    } else {
+      await tx.execute(
+        'INSERT INTO member_profile_field (id, member_id, field, value, visibility, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [id, me, field, JSON.stringify(value), visibility ?? 'nobody', nowIso(), nowIso()],
+      );
+    }
+    await enqueue(tx, 'profile.set_field', { field, value, ...(visibility ? { visibility } : {}) }, id);
+  });
+}
+
+/** Nur die Freigabe eines vorhandenen Feldes ändern. */
+export async function setProfileVisibility(db: AbstractPowerSyncDatabase, me: string, field: ProfileField, visibility: ProfileVisibility) {
+  await db.writeTransaction(async (tx) => {
+    const id = stableId('profile_field', me, field);
+    await tx.execute('UPDATE member_profile_field SET visibility = ?, updated_at = ? WHERE id = ?', [visibility, nowIso(), id]);
+    await enqueue(tx, 'profile.set_field', { field, visibility }, id);
+  });
+}
+
+export async function clearProfileField(db: AbstractPowerSyncDatabase, me: string, field: ProfileField) {
+  await db.writeTransaction(async (tx) => {
+    const id = stableId('profile_field', me, field);
+    await tx.execute('DELETE FROM member_profile_field WHERE id = ?', [id]);
+    await enqueue(tx, 'profile.clear_field', { field }, id);
+  });
+}
+
+export async function setDisplayName(db: AbstractPowerSyncDatabase, me: string, displayName: string) {
+  const name = displayName.trim();
+  await db.writeTransaction(async (tx) => {
+    await tx.execute('UPDATE member SET display_name = ? WHERE id = ?', [name, me]);
+    await tx.execute('UPDATE sync_member_public SET display_name = ? WHERE id = ?', [name, me]);
+    await enqueue(tx, 'profile.set_display_name', { display_name: name }, me);
+  });
+}

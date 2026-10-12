@@ -18,7 +18,7 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import {
   type GrantRow,
@@ -218,11 +218,13 @@ function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member:
 
       {members.data.map((m) => (
         <Card key={m.id} testID={`member-${m.member_id}`}>
-          <Row>
-            <Avatar name={m.display_name} color={m.avatar_color} />
-            <Body style={{ flex: 1 }}>{m.display_name ?? 'Unbekannt'}</Body>
-            {m.role === 'admin' ? <Pill label="Admin" color="#095291" /> : null}
-          </Row>
+          <Pressable testID={`profile-link-${m.member_id}`} accessibilityRole="link" onPress={() => router.push(`/verzeichnis/${m.member_id}`)}>
+            <Row>
+              <Avatar id={m.member_id} name={m.display_name} color={m.avatar_color} />
+              <Body style={{ flex: 1 }}>{m.display_name ?? 'Unbekannt'}</Body>
+              {m.role === 'admin' ? <Pill testID={`admin-pill-${m.member_id}`} label="Admin" color="#095291" /> : null}
+            </Row>
+          </Pressable>
           {canManage && m.member_id !== me ? (
             <Row style={{ flexWrap: 'wrap' }}>
               <Button

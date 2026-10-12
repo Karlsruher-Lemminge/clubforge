@@ -1,4 +1,5 @@
 /** Kleine UI-Bausteine. Bildschirme bauen nur hieraus und aus RN-Grundelementen. */
+import { avatarColor } from '@clubforge/core';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, type TextStyle, View, type ViewStyle } from 'react-native';
 
@@ -18,9 +19,9 @@ export function Screen({ children, scroll = true, testID }: { children: ReactNod
   );
 }
 
-export function Title({ children, style }: { children: ReactNode; style?: TextStyle }) {
+export function Title({ children, style, testID }: { children: ReactNode; style?: TextStyle; testID?: string }) {
   const t = useTheme();
-  return <Text style={[styles.title, FONT.heading, { color: t.text }, style]}>{children}</Text>;
+  return <Text testID={testID} style={[styles.title, FONT.heading, { color: t.text }, style]}>{children}</Text>;
 }
 
 export function Muted({ children, style, testID, numberOfLines }: { children: ReactNode; style?: TextStyle; testID?: string; numberOfLines?: number }) {
@@ -90,7 +91,8 @@ export function Pill({ label, color, testID }: { label: string; color: string; t
   );
 }
 
-export function Avatar({ name, color, size = 32 }: { name?: string | null; color?: string | null; size?: number }) {
+/** Initialen auf der gespeicherten Farbe; ohne sie leitet sich die Farbe aus der ID ab (F-MEM-04 AK2). */
+export function Avatar({ name, color, size = 32, id }: { name?: string | null; color?: string | null; size?: number; id?: string | null }) {
   const initials = (name ?? '?')
     .split(/\s+/)
     .map((p) => p[0])
@@ -98,7 +100,7 @@ export function Avatar({ name, color, size = 32 }: { name?: string | null; color
     .join('')
     .toUpperCase();
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color ?? '#7a8a9a', alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: id || color ? avatarColor(id, color) : '#7a8a9a', alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.4 }}>{initials}</Text>
     </View>
   );
