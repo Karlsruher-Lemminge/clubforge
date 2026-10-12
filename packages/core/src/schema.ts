@@ -116,12 +116,34 @@ const commitment = new Table(
   { indexes: { occ: ['occurrence_id'], member: ['member_id'] } },
 );
 
-const conversation = new Table({
-  kind: column.text,
-  rudel_id: column.text,
-  subject: column.text,
-  last_message_at: column.text,
-});
+/** kind: channel | topic | event | dm. participant_ids: JSON-Array der Beteiligten (nur DM, sonst []). */
+const conversation = new Table(
+  {
+    kind: column.text,
+    rudel_id: column.text,
+    occurrence_id: column.text,
+    subject: column.text,
+    locked: column.integer,
+    admins_only_post: column.integer,
+    created_by: column.text,
+    participant_ids: column.text,
+    last_message_at: column.text,
+    created_at: column.text,
+  },
+  { indexes: { rudel: ['rudel_id'], occ: ['occurrence_id'] } },
+);
+
+/** Lesestand, Stummschaltung und Archiv der eigenen Person (F-CHAT-04); fehlt die Zeile, ist alles ungelesen. */
+const conversation_participant = new Table(
+  { conversation_id: column.text, member_id: column.text, last_read_message_id: column.text, last_read_at: column.text, muted: column.integer, archived: column.integer },
+  { indexes: { conv: ['conversation_id'] } },
+);
+
+/** Eigene Blockaden (F-CHAT-06 AK3) */
+const member_block = new Table({ member_id: column.text, blocked_member_id: column.text, created_at: column.text }, { indexes: { blocked: ['blocked_member_id'] } });
+
+/** Lokal: Entwurf je Unterhaltung (F-CHAT-03 AK11); die ID ist die der Unterhaltung. */
+const draft = new Table({ body: column.text, updated_at: column.text }, { localOnly: true });
 
 const message = new Table(
   {
@@ -129,10 +151,13 @@ const message = new Table(
     author_id: column.text,
     body: column.text,
     reply_to_id: column.text,
+    /** JSON-Array: erwähnte Mitglieder, `*` heißt @alle */
+    mention_ids: column.text,
     moderation_state: column.text,
     created_at: column.text,
     edited_at: column.text,
     deleted_at: column.text,
+    deleted_by: column.text,
   },
   { indexes: { conv: ['conversation_id', 'created_at'] } },
 );
@@ -184,6 +209,9 @@ export const AppSchema = new Schema({
   occurrence_stats,
   commitment,
   conversation,
+  conversation_participant,
+  member_block,
+  draft,
   message,
   message_reaction,
   notification,

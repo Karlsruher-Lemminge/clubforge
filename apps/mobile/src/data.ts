@@ -7,7 +7,14 @@ import {
   Q_AM_CLUB_ADMIN,
   Q_CAPABILITY_GRANTS,
   Q_CAN_CREATE_EVENT,
+  Q_CHATS,
   Q_CLUB_ROLES,
+  Q_CONVERSATION,
+  Q_EVENT_CHAT_PREVIEW,
+  Q_MEMBER_NAMES,
+  Q_MEMBER_SEARCH,
+  Q_MENTION_CANDIDATES,
+  Q_MY_BLOCKS,
   Q_DEPARTMENTS,
   Q_DISCOVER_RUDEL,
   Q_JOIN_REQUESTS,
@@ -18,7 +25,11 @@ import {
   Q_PARTICIPANTS,
   Q_RUDEL,
   Q_RUDEL_MEMBERS,
+  Q_TOPICS,
+  Q_UNREAD_TOTAL,
   Q_UPCOMING,
+  fmtDay,
+  fmtTime,
 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useMemo } from 'react';
@@ -125,12 +136,100 @@ export interface MessageRow {
   created_at: string;
   edited_at: string | null;
   deleted_at: string | null;
+  deleted_by: string | null;
   moderation_state: string;
+  reply_to_id: string | null;
+  mention_ids: string | null;
   display_name: string | null;
   avatar_color: string | null;
+  reply_body: string | null;
+  reply_deleted_at: string | null;
+  reply_author: string | null;
   pending: number;
+  blocked: number;
   reactions: string;
 }
+
+export type ChatKind = 'channel' | 'topic' | 'event' | 'dm';
+
+export interface ChatRow {
+  id: string;
+  kind: ChatKind;
+  rudel_id: string | null;
+  occurrence_id: string | null;
+  subject: string | null;
+  participant_ids: string | null;
+  locked: number | null;
+  last_message_at: string | null;
+  created_at: string | null;
+  rudel_name: string | null;
+  rudel_color: string | null;
+  rudel_archived_at: string | null;
+  event_title: string | null;
+  event_start: string | null;
+  dm_names: string | null;
+  muted: number;
+  archived: number;
+  last_read_at: string | null;
+  unread: number;
+  mentioned: number;
+  last_body: string | null;
+  last_at: string | null;
+  last_deleted_at: string | null;
+  last_author_id: string | null;
+  last_author: string | null;
+}
+
+export interface ConversationRow {
+  id: string;
+  kind: ChatKind;
+  rudel_id: string | null;
+  occurrence_id: string | null;
+  subject: string | null;
+  participant_ids: string | null;
+  participant_count: number;
+  locked: number | null;
+  admins_only_post: number | null;
+  created_by: string | null;
+  rudel_name: string | null;
+  rudel_archived_at: string | null;
+  my_role: 'member' | 'admin' | null;
+  club_admin: number;
+  event_title: string | null;
+  event_start: string | null;
+  dm_names: string | null;
+  channel_post: number;
+  mention_all: number;
+  muted: number;
+  last_read_at: string | null;
+  draft: string | null;
+}
+
+export interface TopicRow {
+  id: string;
+  subject: string | null;
+  locked: number | null;
+  admins_only_post: number | null;
+  last_message_at: string | null;
+  unread: number;
+}
+
+/** Titel nach F-CHAT-02 AK2: Rudel-Name bei Kanälen, Betreff bei Themen, „Termin · Datum“ bei Event-Chats. */
+export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | 'event_title' | 'event_start' | 'dm_names'>): string {
+  switch (c.kind) {
+    case 'channel':
+      return c.rudel_name ?? 'Kanal';
+    case 'topic':
+      return c.subject ?? 'Thema';
+    case 'event':
+      return `${c.event_title ?? 'Termin'}${c.event_start ? ` · ${fmtDay(c.event_start)}` : ''}`;
+    default:
+      return c.subject || c.dm_names || 'Direktnachricht';
+  }
+}
+
+export const chatSubtitle = (c: Pick<ChatRow, 'kind' | 'rudel_name' | 'event_start'>) =>
+  c.kind === 'topic' ? `Thema in ${c.rudel_name ?? 'Rudel'}` : c.kind === 'event' && c.event_start ? `Termin ${fmtDay(c.event_start)} ${fmtTime(c.event_start)}` : null;
 
 export interface NotificationRow {
   id: string;
@@ -186,17 +285,11 @@ export function useIsClubAdmin() {
   return data[0]?.is_club_admin === 1;
 }
 
+/** Rohzeilen: Reaktionen bleiben JSON-Text, damit sich Zeilen ohne Änderung als gleich erkennen lassen (siehe MessageItem). */
 export function useMessages(conversationId: string | null | undefined, limit = 60) {
-  const q = useQuery<MessageRow>(Q_MESSAGES, [conversationId ?? '', limit]);
-  const messages = useMemo(
-    () =>
-      q.data.map((m) => ({
-        ...m,
-        reactions: JSON.parse(m.reactions || '[]') as { emoji: string; member_id: string }[],
-      })),
-    [q.data],
-  );
-  return { ...q, messages };
+  const me = useMe();
+  const q = useQuery<MessageRow>(Q_MESSAGES, [conversationId ?? '', limit, me]);
+  return { ...q, messages: q.data };
 }
 
 export const useNotifications = () => useQuery<NotificationRow>(Q_NOTIFICATIONS);
@@ -205,3 +298,48 @@ export function useCanCreateEvent() {
   const me = useMe();
   return !!useQuery<{ can_create: number }>(Q_CAN_CREATE_EVENT, [me]).data[0]?.can_create;
 }
+
+export function useChats() {
+  const me = useMe();
+  // Grenze fest beim ersten Rendern, sonst startet die Abfrage bei jedem Rendern neu
+  const cutoff = useMemo(() => new Date(Date.now() - 7 * 86_400_000).toISOString(), []);
+  return useQuery<ChatRow>(Q_CHATS, [me, cutoff]);
+}
+
+export function useConversation(id: string) {
+  const me = useMe();
+  const q = useQuery<ConversationRow>(Q_CONVERSATION, [id, me]);
+  return { ...q, conversation: q.data[0] };
+}
+
+export const useTopics = (rudelId: string) => {
+  const me = useMe();
+  return useQuery<TopicRow>(Q_TOPICS, [rudelId, me]);
+};
+
+export function useUnreadTotal(): number {
+  const me = useMe();
+  return useQuery<{ n: number }>(Q_UNREAD_TOTAL, [me]).data[0]?.n ?? 0;
+}
+
+export function useMentionCandidates(conversationId: string, search: string | null) {
+  const me = useMe();
+  const q = useQuery<{ id: string; display_name: string; avatar_color: string | null }>(Q_MENTION_CANDIDATES, [conversationId, search ?? '', me]);
+  return search === null ? [] : q.data;
+}
+
+export function useMemberSearch(search: string) {
+  const me = useMe();
+  return useQuery<{ id: string; display_name: string; avatar_color: string | null; blocked: number }>(Q_MEMBER_SEARCH, [me, search]);
+}
+
+export const useMemberNames = (ids: string[]) =>
+  useQuery<{ id: string; display_name: string; avatar_color: string | null }>(Q_MEMBER_NAMES, [JSON.stringify(ids)]);
+
+export function useMyBlocks() {
+  const me = useMe();
+  return useQuery<{ member_id: string; display_name: string | null }>(Q_MY_BLOCKS, [me]);
+}
+
+export const useEventChatPreview = (conversationId: string) =>
+  useQuery<{ id: string; body: string; created_at: string; deleted_at: string | null; display_name: string | null }>(Q_EVENT_CHAT_PREVIEW, [conversationId]);

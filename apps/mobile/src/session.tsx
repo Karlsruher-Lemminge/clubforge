@@ -61,6 +61,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await db.init();
       // Commands sofort senden (Standard bündelt 1 s): Zusagen sollen bei anderen in < 1 s erscheinen
       db.connect(new ClubforgeConnector(auth), { crudUploadThrottleMs: 0 });
+      // Messhaken für die E2E-Latenzmessung (e2e/tests/13-latenz-kette.spec.ts); nur mit gesetztem Flag
+      if (typeof window !== 'undefined' && (window as unknown as { __CF_DEBUG?: boolean }).__CF_DEBUG) (window as unknown as { __cfdb?: unknown }).__cfdb = db;
       setState({ status: 'ready', me, db });
     },
     [auth],

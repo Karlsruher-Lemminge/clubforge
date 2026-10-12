@@ -23,9 +23,9 @@ export function Title({ children, style }: { children: ReactNode; style?: TextSt
   return <Text style={[styles.title, FONT.heading, { color: t.text }, style]}>{children}</Text>;
 }
 
-export function Muted({ children, style, testID }: { children: ReactNode; style?: TextStyle; testID?: string }) {
+export function Muted({ children, style, testID, numberOfLines }: { children: ReactNode; style?: TextStyle; testID?: string; numberOfLines?: number }) {
   const t = useTheme();
-  return <Text testID={testID} style={[{ color: t.muted, fontSize: 14 }, style]}>{children}</Text>;
+  return <Text testID={testID} numberOfLines={numberOfLines} style={[{ color: t.muted, fontSize: 14 }, style]}>{children}</Text>;
 }
 
 export function Body({ children, style, testID }: { children: ReactNode; style?: TextStyle; testID?: string }) {

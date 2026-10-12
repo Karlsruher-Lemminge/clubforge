@@ -28,7 +28,7 @@ docker compose -f deploy/compose.yaml --profile tools run --rm seed
 
 - Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist
   als Volume eingebunden.
-- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0007`).
+- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0008`).
   Der Dienst `migrate` führt `alembic upgrade head` beim Start aus. Bestehende Migrationen nicht umschreiben.
 - TypeScript: `pnpm typecheck` und `pnpm test` (Workspace `apps/*`, `packages/*`). Pakete installiert der
   Docker-Build des Web-Exports (`pnpm install --frozen-lockfile`); `pnpm-lock.yaml` immer mit einchecken.
@@ -78,6 +78,9 @@ einfügen (`_set_links` in `server/clubforge/events.py`).
   lokales Schema in `schema.ts`, Eintrag in `TABLES` in `authz.py` und in den Contract-Test.
 - Streams so zuschneiden, dass Buckets pro Rudel/Person entstehen, nicht pro Termin (PowerSync-Limit, siehe
   Docstring von Migration `0003`).
+- Unterhaltungen (Migration `0007`): `message` und `message_reaction` tragen den Schlüssel ihrer Unterhaltung per
+  Trigger – `rudel_id` (Kanal/Thema, Bucket pro Rudel), `participant_ids` (DM, Bucket pro Person) oder `aud_*` (Event-Chat,
+  wie der Termin). Nie über `conversation_id IN (SELECT …)` filtern: das wäre ein Bucket pro Unterhaltung.
 
 ### IDs und Zeit
 

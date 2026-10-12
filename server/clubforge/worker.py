@@ -56,11 +56,35 @@ def rudel_notifications(conn: Connection, ev) -> None:
         _notify(conn, ev, UUID(p["member_id"]), "Du wurdest ins Rudel geholt", f"{rudel.name}: Du bist jetzt Mitglied.", url)
 
 
+def chat_notifications(conn: Connection, ev) -> None:
+    """F-CHAT-01/03 AK4: Erwähnte Personen erfahren es immer (auch stumm), Direktnachrichten gehen an die übrigen
+    Beteiligten, sofern sie nicht stummgeschaltet haben. Push und Mail folgen in P7."""
+    msg = conn.execute(
+        text("""SELECT m.id, m.body, m.mention_ids, m.deleted_at, c.id AS conv, c.kind, c.subject, a.display_name AS author,
+                       m.author_id FROM message m JOIN conversation c ON c.id = m.conversation_id
+                JOIN member a ON a.id = m.author_id WHERE m.id = :m"""), {"m": ev.payload["message_id"]}).one_or_none()
+    if msg is None or msg.deleted_at is not None:
+        return
+    readers = {r[0] for r in conn.execute(text("SELECT cf_conversation_readers(:c)"), {"c": msg.conv})} - {msg.author_id}
+    mentioned = readers if "*" in msg.mention_ids else {UUID(x) for x in msg.mention_ids if x != "*"} & readers
+    url, snippet = f"/chats/{msg.conv}", msg.body[:140]
+    for r in sorted(mentioned, key=str):
+        _notify(conn, ev, r, f"{msg.author} hat dich erwähnt", snippet, url)
+    if msg.kind == "dm":
+        muted = {r[0] for r in conn.execute(text("SELECT member_id FROM conversation_participant WHERE conversation_id = :c "
+                                                  "AND muted"), {"c": msg.conv})}
+        title = f"Neue Nachricht von {msg.author}" + (f" in {msg.subject}" if msg.subject else "")
+        for r in sorted(readers - mentioned - muted, key=str):
+            _notify(conn, ev, r, title, snippet, url)
+
+
 def notifications(conn: Connection, ev) -> None:
     """Regeln aus SPEC.md § 5, im Spike: Zusage für mich gesetzt, Nachgerückt (in die Glocke), Rudel-Beitritt."""
     p = ev.payload
     if ev.type.startswith("Rudel"):
         return rudel_notifications(conn, ev)
+    if ev.type == "MessagePosted":
+        return chat_notifications(conn, ev)
     if ev.type == "CommitmentChanged" and p.get("set_by") and p["set_by"] != p["member_id"]:
         recipient = UUID(p["member_id"])
         title = "Zusage für dich gesetzt"
@@ -124,13 +148,16 @@ def extend_series() -> None:
 
 
 def refresh_windows() -> None:
-    """Sync-Fenster: Termine −30 Tage … +12 Monate, Nachrichten 90 Tage, Glocke 90 Tage."""
+    """Sync-Fenster: Termine −30 Tage … +12 Monate, Nachrichten 90 Tage, Glocke 90 Tage; Aufräumen gelöschter Texte."""
     with engine.begin() as conn:
         conn.execute(text("""UPDATE occurrence SET in_window = w, updated_at = now() FROM (
                                SELECT id, (start_at >= now() - interval '30 days' AND start_at < now() + interval '12 months') AS w
                                FROM occurrence) x WHERE occurrence.id = x.id AND occurrence.in_window <> x.w"""))
         conn.execute(text("""UPDATE message SET in_window = false, updated_at = now()
                              WHERE in_window AND created_at < now() - interval '90 days'"""))
+        # gelöschte Nachrichten: Text nach 30 Tagen endgültig entfernen (F-CHAT-03 AK6)
+        conn.execute(text("""UPDATE message SET deleted_body = NULL WHERE deleted_body IS NOT NULL
+                             AND deleted_at < now() - interval '30 days'"""))
         conn.execute(text("""UPDATE notification SET in_window = false, updated_at = now()
                              WHERE in_window AND created_at < now() - interval '90 days'"""))
 

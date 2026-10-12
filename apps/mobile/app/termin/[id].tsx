@@ -1,10 +1,10 @@
 /** Termin-Detail mit Zusage und Teilnehmerliste (Mockup Bildschirm 3, F-RSVP-01…03). */
-import { type CommitmentStatus, fmtDayLong, fmtTime, setCommitment, STATUS_LABEL } from '@clubforge/core';
+import { type CommitmentStatus, eventChatId, fmtDayLong, fmtTime, setCommitment, STATUS_LABEL } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
-import { useOccurrence, useParticipants } from '../../src/data';
+import { useEventChatPreview, useOccurrence, useParticipants } from '../../src/data';
 import { useMe } from '../../src/session';
 import { Avatar, Body, Button, Card, Empty, Loading, Muted, Pill, Row, Screen, Title } from '../../src/ui/kit';
 import { statusColor, useTheme } from '../../src/ui/theme';
@@ -16,6 +16,7 @@ export default function OccurrenceScreen() {
   const me = useMe();
   const { occurrence: o, isLoading } = useOccurrence(id);
   const { data: participants } = useParticipants(id);
+  const preview = useEventChatPreview(eventChatId(id));
 
   if (isLoading) return <Loading />;
   if (!o) return <Empty>Diesen Termin gibt es (für dich) nicht.</Empty>;
@@ -75,6 +76,18 @@ export default function OccurrenceScreen() {
           {o.waitlist ? ` · ${o.waitlist} auf der Warteliste` : ''}
         </Muted>
         {closed ? <Muted>Die Anmeldefrist ist abgelaufen.</Muted> : null}
+      </Card>
+
+      <Card testID="event-chat" onPress={() => router.push(`/chats/${eventChatId(o.id)}?occ=${o.id}`)}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Body style={{ fontWeight: '700' }}>Chat zum Termin</Body>
+          <Muted>{preview.data.length ? 'Öffnen ›' : 'Erste Nachricht schreiben ›'}</Muted>
+        </Row>
+        {[...preview.data].reverse().map((m) => (
+          <Muted key={m.id} numberOfLines={1} style={{ fontSize: 13 }}>
+            {m.display_name}: {m.deleted_at ? 'Nachricht gelöscht' : m.body}
+          </Muted>
+        ))}
       </Card>
 
       <Title style={{ fontSize: 18 }}>Teilnehmende</Title>

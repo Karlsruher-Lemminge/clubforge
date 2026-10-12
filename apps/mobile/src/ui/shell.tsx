@@ -10,12 +10,14 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CLUB } from '../config';
+import { useUnreadTotal } from '../data';
 import { useSession } from '../session';
 import { FONT, useTheme } from './theme';
 
 const NAV = [
   { href: '/', label: 'Kalender', icon: '📅', match: (p: string) => p === '/' || p.startsWith('/termin') },
   { href: '/rudel', label: 'Rudel', icon: '💬', match: (p: string) => p.startsWith('/rudel') },
+  { href: '/chats', label: 'Chats', icon: '✉️', match: (p: string) => p.startsWith('/chats') },
   { href: '/suche', label: 'Suche', icon: '🔎', match: (p: string) => p.startsWith('/suche') },
   { href: '/glocke', label: 'Glocke', icon: '🔔', match: (p: string) => p.startsWith('/glocke') },
   { href: '/profil', label: 'Profil', icon: '👤', match: (p: string) => p.startsWith('/profil') },
@@ -28,12 +30,18 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { logout } = useSession();
 
+  const unread = useUnreadTotal();
   const items = NAV.map((n) => {
     const active = n.match(path);
     return (
       <Link key={n.href} href={n.href} asChild>
         <Pressable testID={`nav-${n.label.toLowerCase()}`} accessibilityRole="link" style={wide ? styles.sideItem : styles.tabItem}>
           <Text style={{ fontSize: wide ? 18 : 20 }}>{n.icon}</Text>
+          {n.label === 'Chats' && unread > 0 ? (
+            <Text testID="chats-badge" style={styles.badge}>
+              {unread > 99 ? '99+' : unread}
+            </Text>
+          ) : null}
           <Text style={{ color: active ? (wide ? '#fff' : t.primary) : wide ? '#c9dcee' : t.muted, fontWeight: active ? '700' : '500', fontSize: wide ? 16 : 11 }}>
             {n.label}
           </Text>
@@ -118,6 +126,12 @@ const REJECTION: Record<string, string> = {
   cannot_leave: 'Aus diesem Rudel kann man nicht austreten.',
   rudel_archived: 'Das Rudel ist archiviert.',
   already_decided: 'Die Anfrage ist schon entschieden.',
+  blocked: 'Diese Person kannst du nicht anschreiben.',
+  locked: 'Das Thema ist gesperrt.',
+  invalid_mention: 'Erwähnt werden können nur Personen, die die Unterhaltung lesen.',
+  too_many_participants: 'Eine Gruppe hat höchstens 10 Personen.',
+  message_deleted: 'Die Nachricht wurde gelöscht.',
+  not_a_group: 'Das geht nur in Gruppen.',
 };
 
 interface ResultRow {
@@ -181,6 +195,7 @@ const styles = StyleSheet.create({
   topbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10 },
   tabbar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6 },
   tabItem: { flex: 1, alignItems: 'center', gap: 2, minHeight: 44 },
+  badge: { backgroundColor: '#c53030', color: '#fff', fontSize: 10, fontWeight: '700', borderRadius: 8, paddingHorizontal: 5, overflow: 'hidden', position: 'absolute', top: 2, right: '22%' },
   toasts: { position: 'absolute', left: 16, right: 16, bottom: 90, gap: 8, alignItems: 'center' },
   toast: { padding: 12, borderRadius: 10, maxWidth: 520, width: '100%' },
 });

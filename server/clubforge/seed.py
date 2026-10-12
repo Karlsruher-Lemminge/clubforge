@@ -4,6 +4,8 @@ Aufruf:
   python -m clubforge.seed            # Verein anlegen (nur in leere Datenbank)
   python -m clubforge.seed e2e        # frische Termine und Rudel für die E2E-Tests anlegen
   python -m clubforge.seed rudel      # Abteilungen, Vereinsrollen, Anfragen, Abteilungs-Rudel (idempotent)
+  python -m clubforge.seed events     # Orte, abweichende Verantwortliche, Ersteller-Termin (idempotent)
+  python -m clubforge.seed chats      # Themen, Event-Chats, Direktnachrichten, Blockade, Lesestand (idempotent)
 """
 
 import random
@@ -14,7 +16,9 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 from faker import Faker
+from psycopg.types.json import Jsonb
 
+from .chats import dm_id, event_chat_id
 from .config import settings
 from .ids import stable
 from .recurrence import expand
@@ -387,7 +391,7 @@ def events_fixture() -> None:
         start = datetime.combine(date.today() + timedelta(days=10), datetime.min.time()).replace(hour=18)
         if not conn.execute("SELECT 1 FROM event WHERE id = %s", (eid,)).fetchone():
             conn.execute("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
-                            VALUES (%s, 'Geburtstagsüberraschung (fiktiv)', %s, 120, 'private', %s)""",
+                            VALUES (%s, 'Überraschungsfeier (fiktiv)', %s, 120, 'private', %s)""",
                          (eid, start, mia))
             conn.execute("INSERT INTO event_invitee (id, event_id, member_id) VALUES (%s, %s, %s)",
                          (stable("event_invitee", eid, pia), eid, pia))
@@ -396,8 +400,141 @@ def events_fixture() -> None:
             conn.execute("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at, in_window)
                             VALUES (%s, %s, %s, %s, %s, true)""", (oid, eid, start.date(), utc, utc + timedelta(hours=2)))
             conn.execute("INSERT INTO occurrence_stats (id) VALUES (%s)", (oid,))
+        # früherer Titel kollidierte mit dem Termin „Geburtstagsüberraschung“ des Testvereins (E2E zählt nach Titel)
+        conn.execute("UPDATE event SET title = 'Überraschungsfeier (fiktiv)' WHERE id = %s AND title <> 'Überraschungsfeier (fiktiv)'",
+                     (eid,))
         conn.commit()
     print("Termin-Daten ergänzt")
+
+
+def chats_fixture() -> None:
+    """Ergänzt Unterhaltungen (F-CHAT): Themen (auch im privaten Rudel, „nur Admins schreiben“, gesperrt), Event-Chats
+    (Rudel-, Vereins-, privater Termin und Zugang über die eigene Zusage), 1:1- und Gruppen-Direktnachrichten ohne und
+    mit Mia, eine Blockade, Erwähnungen und Lesestand. Jede Regel soll im Contract-Test unterscheidbar sein. Idempotent:
+    Unterhaltungen, die es schon gibt, bleiben unangetastet."""
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    ada, tom, mia, pia, ole, eva = (p[k] for k in ("ada", "tom", "mia", "pia", "ole", "eva"))
+    now = datetime.now(UTC)
+    rudel = {k: stable("rudel", k) for k in ("schwimmen", "rad", "lauf", "kasse", "wettkampf")}
+
+    with connect() as conn:
+        def create(cid: UUID, kind: str, creator: UUID, *, rudel_id: UUID | None = None, occurrence_id: UUID | None = None,
+                   subject: str | None = None, people: list[UUID] | None = None, admins_only: bool = False,
+                   locked: bool = False) -> bool:
+            done = conn.execute(
+                """INSERT INTO conversation (id, kind, rudel_id, occurrence_id, subject, admins_only_post, locked,
+                                             created_by, participant_ids)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                (cid, kind, rudel_id, occurrence_id, subject, admins_only, locked, creator,
+                 Jsonb(sorted(str(x) for x in people or [])))).rowcount
+            return bool(done)
+
+        def say(cid: UUID, key: str, author: UUID, body: str, minutes_ago: int, mentions: list[UUID] | None = None,
+                reply: str | None = None) -> UUID:
+            mid = stable("chat-message", cid, key)
+            conn.execute(
+                """INSERT INTO message (id, conversation_id, author_id, body, mention_ids, reply_to_id, created_at)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                (mid, cid, author, body, Jsonb([str(m) for m in mentions or []]),
+                 stable("chat-message", cid, reply) if reply else None, now - timedelta(minutes=minutes_ago)))
+            conn.execute("""UPDATE conversation SET last_message_at = (SELECT max(created_at) FROM message
+                                                                         WHERE conversation_id = %s) WHERE id = %s""",
+                         (cid, cid))
+            return mid
+
+        def read_until(cid: UUID, who: UUID, mid: UUID) -> None:
+            conn.execute(
+                """INSERT INTO conversation_participant (id, conversation_id, member_id, last_read_message_id, last_read_at)
+                   SELECT %s, %s, %s, id, created_at FROM message WHERE id = %s
+                   ON CONFLICT (conversation_id, member_id) DO UPDATE SET
+                     last_read_message_id = excluded.last_read_message_id, last_read_at = excluded.last_read_at""",
+                (stable("conversation_participant", cid, who), cid, who, mid))
+
+        # ---------------------------------------------- Themen
+        t = stable("topic", "trainingslager")
+        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject="Trainingslager 2027"):
+            first = say(t, "1", tom, "Wir planen das Trainingslager im Frühjahr. Wer hat Interesse?", 300)
+            say(t, "2", ole, "Ich wäre dabei, wenn es nicht in den Ferien liegt.", 280, reply="1")
+            say(t, "3", mia, "Dabei! Gibt es schon einen Ort?", 240)
+            say(t, "4", tom, "@Mia Wir denken an die Jugendherberge am See (fiktiv).", 90, mentions=[mia])
+            read_until(t, mia, first)  # Mia: drei ungelesen, eine davon mit Erwähnung
+        t = stable("topic", "ankuendigungen")
+        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject="Ankündigungen der Trainer", admins_only=True):
+            say(t, "1", tom, "Die Hallenzeiten für den Winter stehen fest.", 600)
+        t = stable("topic", "altlast")
+        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject="Saison 2025 (abgeschlossen)", locked=True):
+            say(t, "1", tom, "Danke für die Saison! Das Thema ist geschlossen.", 5000)
+        # Verlauf außerhalb des Sync-Fensters (90 Tage): die App holt ihn über REST nach (F-CHAT-03 AK12)
+        t = stable("topic", "chronik")
+        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject="Chronik der Saison"):
+            for i in range(6):
+                say(t, f"alt{i}", tom if i % 2 else mia, f"Alter Beitrag {i + 1}", (100 + 10 * i) * 24 * 60)
+            neu = say(t, "neu", tom, "Aktueller Beitrag", 30)
+            conn.execute("UPDATE message SET in_window = false WHERE conversation_id = %s AND created_at < now() - interval '90 days'", (t,))
+            read_until(t, mia, neu)
+        t = stable("topic", "kassenpruefung")
+        if create(t, "topic", ada, rudel_id=rudel["kasse"], subject="Kassenprüfung 2026"):
+            say(t, "1", ada, "Bitte die Belege bis Monatsende hochladen.", 200)
+            say(t, "2", pia, "Mache ich bis Freitag.", 150)
+        t = stable("topic", "radausfahrt")
+        if create(t, "topic", mia, rudel_id=rudel["rad"], subject="Radausfahrt Sonntag"):
+            say(t, "1", mia, "Treffpunkt 9 Uhr am Vereinsheim, lockeres Tempo.", 400)
+
+        # ---------------------------------------------- Event-Chats
+        def occ(event_key: str, whose: UUID | None = None) -> UUID | None:
+            eid = stable("event", event_key)
+            if whose:
+                row = conn.execute("""SELECT o.id FROM occurrence o JOIN commitment c ON c.occurrence_id = o.id
+                                      WHERE o.event_id = %s AND c.member_id = %s ORDER BY o.start_at LIMIT 1""",
+                                   (eid, whose)).fetchone()
+            else:
+                row = conn.execute("""SELECT id FROM occurrence WHERE event_id = %s AND start_at > now()
+                                      ORDER BY start_at LIMIT 1""", (eid,)).fetchone()
+            return row[0] if row else None
+
+        for key, creator, lines, whose in (
+            ("ueberraschung", ada, [(ada, "Psst: Treffpunkt ist die Terrasse, nicht der Saal."), (pia, "Ich bringe den Kuchen mit.")], None),
+            ("schwimmtraining", tom, [(tom, "Heute Bahn 3 und 4, bitte Pull-Buoys mitbringen."), (mia, "Komme fünf Minuten später.")], None),
+            ("vereinsabend", ada, [(ada, "Es gibt Suppe und Brot, bitte Anmeldung nicht vergessen.")], None),
+            ("kassenpruefung", ada, [(ada, "Unterlagen liegen im Vereinsheim bereit.")], None),
+            # Mia ist nicht eingeladen, hat aber zugesagt: Zugang über die eigene Zusage (F-EVT-07 AK3)
+            ("privat-3", None, [(None, "Wir treffen uns am Nordeingang.")], mia),
+        ):
+            o = occ(key, whose)
+            if o is None:
+                continue
+            c = event_chat_id(o)
+            starter = creator or conn.execute("SELECT created_by FROM event WHERE id = %s", (stable("event", key),)).fetchone()[0]
+            if create(c, "event", starter, occurrence_id=o):
+                for i, (who, body) in enumerate(lines):
+                    say(c, str(i), who or starter, body, 120 - 10 * i)
+
+        # ---------------------------------------------- Direktnachrichten
+        d = dm_id(mia, ole)
+        if create(d, "dm", ole, people=[mia, ole]):
+            say(d, "1", mia, "Hast du Samstag Zeit für eine Radrunde?", 180)
+            say(d, "2", ole, "Ja, gern! Um 10 Uhr?", 170)
+            say(d, "3", ole, "Ich bringe Ersatzschläuche mit.", 60)
+            read_until(d, mia, stable("chat-message", d, "2"))  # Mia: eine ungelesen
+        d = dm_id(tom, ada)
+        if create(d, "dm", tom, people=[tom, ada]):
+            say(d, "1", tom, "Kannst du die Hallenmiete bis Freitag anweisen?", 500)
+            say(d, "2", ada, "Wird erledigt.", 480)
+        g = stable("dm-group", "fahrgemeinschaft")
+        if create(g, "dm", mia, subject="Fahrgemeinschaft Durlach", people=[mia, ole, tom]):
+            say(g, "1", mia, "Ich kann drei Personen mitnehmen.", 700)
+            say(g, "2", tom, "Ich fahre selbst, danke.", 650)
+            say(g, "3", ole, "Ich komme mit dir, Mia.", 640)
+            read_until(g, mia, stable("chat-message", g, "3"))
+        g = stable("dm-group", "vorstand-intern")
+        if create(g, "dm", ada, subject="Vorstand intern", people=[ada, pia, tom]):
+            say(g, "1", ada, "Tagesordnung für die Sitzung steht im Ordner.", 900)
+
+        # ---------------------------------------------- Blockade: Ole blockiert Eva (F-CHAT-06 AK3)
+        conn.execute("""INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (%s, %s, %s)
+                        ON CONFLICT DO NOTHING""", (stable("member_block", ole, eva), ole, eva))
+        conn.commit()
+    print("Unterhaltungen ergänzt")
 
 
 def e2e_fixture() -> None:
@@ -407,10 +544,22 @@ def e2e_fixture() -> None:
     schwimmen = stable("rudel", "schwimmen")
     start = datetime.now(UTC) + timedelta(days=7)
     with connect() as conn:
+        # Termine früherer Läufe (E2E-Fixtures und Pytest-Reste) entfernen: Die Terminliste der App zeigt höchstens
+        # 300 Termine, bei Mia lag der neue Serientermin sonst dahinter (11-termine)
+        conn.execute("UPDATE event SET deleted_at = now() WHERE deleted_at IS NULL AND (title LIKE 'E2E %' OR title LIKE 'Pytest-%')")
         # Rudel früherer Läufe stilllegen: Sonst wächst mit jedem Lauf die Zahl der Buckets von Tom und Ada
         conn.execute("""DELETE FROM rudel_membership WHERE rudel_id IN (
                           SELECT id FROM rudel WHERE name LIKE 'E2E %' AND kind = 'normal')""")
         conn.execute("UPDATE rudel SET archived_at = now() WHERE name LIKE 'E2E %' AND archived_at IS NULL")
+        # Themen und Gruppen früherer Läufe entfernen, damit die Chat-Listen der Personen nicht mitwachsen
+        old = "SELECT id FROM conversation WHERE kind IN ('topic', 'dm') AND subject LIKE 'E2E %'"
+        for sql in (f"DELETE FROM message_reaction WHERE conversation_id IN ({old})",
+                    f"DELETE FROM message WHERE conversation_id IN ({old})",
+                    f"DELETE FROM conversation WHERE id IN ({old})"):
+            conn.execute(sql)
+        # Blockaden aus Tests entfernen (nur die des Seeds bleibt: Ole blockiert Eva)
+        conn.execute("DELETE FROM member_block WHERE NOT (member_id = %s AND blocked_member_id = %s)",
+                     (stable("member", PERSONAS["ole"][0]), stable("member", PERSONAS["eva"][0])))
         for key, title, cap, wl in [("limit", "E2E Kapazität", 1, True), ("ablehnung", "E2E Ablehnung", 1, False),
                                     ("latenz", "E2E Latenz", None, True)]:
             eid = stable("e2e", run, key)
@@ -449,7 +598,10 @@ if __name__ == "__main__":
             rudel_fixture()
         case ["events"]:
             events_fixture()
+        case ["chats"]:
+            chats_fixture()
         case _:
             build()
             rudel_fixture()
             events_fixture()
+            chats_fixture()

@@ -1,0 +1,254 @@
+import { expect, type Page, test } from '@playwright/test';
+
+import { chatByTitle, chatRow, fixtureId, openApp, openChannel, openChat, openChats, openOccurrence, say } from './helpers';
+
+const stamp = () => String(Date.now());
+const toast = (page: Page, text: string | RegExp) => page.getByTestId('toast').filter({ hasText: text });
+const bubble = (page: Page, text: string) => page.getByTestId('message').filter({ hasText: text });
+/** Die Nachricht selbst, nicht Antworten, die sie zitieren. */
+const original = (page: Page, text: string) => bubble(page, text).filter({ hasNot: page.getByTestId('reply-quote') });
+
+test.describe.configure({ timeout: 240_000 });
+test.use({ actionTimeout: 30_000 });
+
+/** Karte einer Person in Auswahllisten: der Name steht allein im Text (Treffer wie „Nicole“ zählen nicht). */
+const person = (page: Page, testIdPrefix: string, name: string) =>
+  page.locator(`[data-testid^="${testIdPrefix}"]`).filter({ has: page.getByText(name, { exact: true }) });
+
+test('Thema: Tom legt an, Mia sieht Zähler und „Neu“, nach dem Lesen ist er weg, Tom sperrt', async ({ browser }) => {
+  const tom = await openApp(browser, 'tom');
+  const mia = await openApp(browser, 'mia');
+  const subject = `E2E Thema ${stamp()}`;
+  await openChannel(tom.page, 'Schwimmen Frühgruppe');
+  await tom.page.getByTestId('tab-themen').click();
+  await tom.page.getByTestId('topic-new').click();
+  await tom.page.getByTestId('topic-subject').fill(subject);
+  await tom.page.getByTestId('topic-create').click();
+  await expect(tom.page.getByTestId('conversation-page')).toBeVisible({ timeout: 30_000 });
+  await say(tom.page, 'Hallo Thema');
+
+  await openChats(mia.page);
+  const row = chatRow(mia.page, subject);
+  await expect(row.getByTestId('chat-unread')).toHaveText('1', { timeout: 60_000 });
+  await expect(mia.page.getByTestId('chats-badge')).toBeVisible();
+  await row.click();
+  await expect(bubble(mia.page, 'Hallo Thema')).toBeVisible();
+  await expect(mia.page.getByTestId('new-divider')).toBeVisible();
+  await openChats(mia.page);
+  await expect(chatRow(mia.page, subject).getByTestId('chat-unread')).toHaveCount(0, { timeout: 30_000 });
+  await expect(chatRow(mia.page, subject).getByTestId('chat-preview')).toContainText('Tom: Hallo Thema');
+
+  // Sperren (F-CHAT-07 AK2): Mia darf nicht mehr schreiben, Tom auch nicht
+  await tom.page.getByTestId('topic-lock').click();
+  await openChat(mia.page, subject);
+  await expect(mia.page.getByTestId('post-note')).toContainText('gesperrt', { timeout: 60_000 });
+  await expect(mia.page.getByTestId('composer')).toHaveCount(0);
+  await tom.page.getByTestId('topic-lock').click(); // wieder entsperren: Wiederholbarkeit und Rückweg
+  await expect(mia.page.getByTestId('composer')).toBeVisible({ timeout: 60_000 });
+  for (const s of [tom, mia]) await s.ctx.close();
+});
+
+test('Direktnachricht: Mia schreibt Pia, Pia sieht Zähler und Glocke; Eva wird von Ole blockiert', async ({ browser }) => {
+  const mia = await openApp(browser, 'mia');
+  const pia = await openApp(browser, 'pia');
+  await openChats(mia.page);
+  await mia.page.getByTestId('chat-new').click();
+  await mia.page.getByTestId('dm-search').fill('Pia');
+  await person(mia.page, 'dm-person-', 'Pia').click();
+  await mia.page.getByTestId('dm-start').click();
+  await expect(mia.page.getByTestId('conversation-page')).toBeVisible();
+  const text = `Hallo Pia ${stamp()}`;
+  await say(mia.page, text);
+
+  await openChats(pia.page);
+  const row = chatRow(pia.page, text);
+  await expect(row).toBeVisible({ timeout: 60_000 });
+  await expect(row.getByTestId('chat-title')).toHaveText('Mia');
+  await expect(row.getByTestId('chat-unread')).toBeVisible();
+  await row.click();
+  await expect(bubble(pia.page, text)).toBeVisible();
+  await pia.page.getByTestId('nav-glocke').click();
+  await expect(pia.page.getByText('Neue Nachricht von Mia').first()).toBeVisible({ timeout: 30_000 });
+  await openChats(pia.page);
+  await expect(chatRow(pia.page, text).getByTestId('chat-unread')).toHaveCount(0, { timeout: 30_000 });
+
+  // Blockade (Seed: Ole blockiert Eva): der Server lehnt die Unterhaltung ab, die App nimmt sie zurück
+  const eva = await openApp(browser, 'eva');
+  await openChats(eva.page);
+  await eva.page.getByTestId('chat-new').click();
+  await eva.page.getByTestId('dm-search').fill('Ole');
+  await person(eva.page, 'dm-person-', 'Ole').click();
+  await eva.page.getByTestId('dm-start').click();
+  await say(eva.page, `Hallo Ole ${stamp()}`);
+  await expect(toast(eva.page, 'Diese Person kannst du nicht anschreiben.').first()).toBeVisible({ timeout: 30_000 });
+  for (const s of [mia, pia, eva]) await s.ctx.close();
+});
+
+test('Gruppen-DM: Titel, Beteiligte sehen sie, Verlassen entfernt sie vom Gerät', async ({ browser }) => {
+  const mia = await openApp(browser, 'mia');
+  const ole = await openApp(browser, 'ole');
+  const title = `E2E Gruppe ${stamp()}`;
+  await openChats(mia.page);
+  await mia.page.getByTestId('chat-new').click();
+  for (const name of ['Ole', 'Pia']) {
+    await mia.page.getByTestId('dm-search').fill(name);
+    await person(mia.page, 'dm-person-', name).click();
+  }
+  await mia.page.getByTestId('dm-title').fill(title);
+  await mia.page.getByTestId('dm-start').click();
+  await say(mia.page, 'Willkommen in der Gruppe');
+
+  await openChats(ole.page);
+  await expect(chatRow(ole.page, title)).toBeVisible({ timeout: 60_000 });
+  await chatRow(ole.page, title).click();
+  await expect(bubble(ole.page, 'Willkommen in der Gruppe')).toBeVisible();
+  await ole.page.getByTestId('chat-people').click();
+  await expect(ole.page.getByTestId('chat-people-panel')).toContainText('Pia');
+  await ole.page.getByTestId('chat-leave').click();
+  await ole.page.getByTestId('chat-leave').click(); // zweite Bestätigung
+  await expect(ole.page.getByTestId('chats')).toBeVisible();
+  await expect(chatRow(ole.page, title)).toHaveCount(0, { timeout: 60_000 });
+  for (const s of [mia, ole]) await s.ctx.close();
+});
+
+test('Event-Chat: entsteht mit der ersten Nachricht, Vorschau am Termin, Filter „Termine“', async ({ browser }) => {
+  const mia = await openApp(browser, 'mia');
+  const ole = await openApp(browser, 'ole');
+  const id = await fixtureId(mia.page, 'E2E Latenz');
+  await openOccurrence(mia.page, id);
+  await mia.page.getByTestId('event-chat').click();
+  await expect(mia.page.getByTestId('conversation-page')).toBeVisible();
+  const text = `Wer fährt mit? ${stamp()}`;
+  await say(mia.page, text);
+
+  await openChats(ole.page);
+  await ole.page.getByTestId('chip-event').click();
+  const row = chatRow(ole.page, text);
+  await expect(row).toBeVisible({ timeout: 60_000 });
+  await expect(row.getByTestId('chat-title')).toContainText('E2E Latenz');
+  await expect(row.getByTestId('chat-unread')).toBeVisible();
+  await ole.page.getByTestId('chip-unread').click();
+  await expect(row).toBeVisible();
+  await ole.page.getByTestId('chip-dm').click();
+  await expect(row).toHaveCount(0);
+
+  await ole.page.getByTestId('nav-kalender').click();
+  await openOccurrence(ole.page, await fixtureId(ole.page, 'E2E Latenz'));
+  await expect(ole.page.getByTestId('event-chat')).toContainText(text);
+  await ole.page.getByTestId('event-chat').click();
+  await say(ole.page, 'Ich nehme zwei mit');
+  await expect(bubble(mia.page, 'Ich nehme zwei mit')).toBeVisible({ timeout: 30_000 });
+  for (const s of [mia, ole]) await s.ctx.close();
+});
+
+test('Nachrichten: Erwähnung, Antwort, Bearbeiten, Löschen', async ({ browser }) => {
+  const mia = await openApp(browser, 'mia');
+  const ole = await openApp(browser, 'ole');
+  await openChannel(mia.page, 'Schwimmen Frühgruppe');
+  await openChats(ole.page); // Ole hat den Kanal nicht offen: sonst gilt die Nachricht sofort als gelesen
+  const n = stamp();
+
+  // Erwähnung mit Autovervollständigung (F-CHAT-03 AK4)
+  await mia.page.getByTestId('composer').fill('Hallo @Ole');
+  await mia.page.getByTestId('mention-option').filter({ has: mia.page.getByText('Ole', { exact: true }) }).click();
+  await expect(mia.page.getByTestId('composer')).toHaveValue('Hallo @Ole ');
+  const body = `Hallo @Ole bitte melden ${n}`;
+  await mia.page.getByTestId('composer').fill(body);
+  await mia.page.getByTestId('send').click();
+  await expect(chatRow(ole.page, 'Schwimmen Frühgruppe').getByTestId('chat-mention')).toBeVisible({ timeout: 30_000 });
+  await ole.page.getByTestId('nav-glocke').click();
+  await expect(ole.page.getByText('Mia hat dich erwähnt').first()).toBeVisible({ timeout: 30_000 });
+
+  // Antwort mit Zitat
+  await openChannel(ole.page, 'Schwimmen Frühgruppe');
+  await original(ole.page, n).click();
+  await ole.page.getByTestId('msg-reply').click();
+  await expect(ole.page.getByTestId('reply-bar')).toContainText(n);
+  await ole.page.getByTestId('composer').fill(`Antwort ${n}`);
+  await ole.page.getByTestId('send').click();
+  await expect(bubble(mia.page, `Antwort ${n}`).getByTestId('reply-quote')).toContainText(n, { timeout: 30_000 });
+
+  // Bearbeiten (F-CHAT-03 AK5)
+  await original(mia.page, body).click();
+  await mia.page.getByTestId('msg-edit').click();
+  await expect(mia.page.getByTestId('composer')).toHaveValue(body);
+  await mia.page.getByTestId('composer').fill(`Korrigiert ${n}`);
+  await mia.page.getByTestId('send').click();
+  await expect(original(ole.page, `Korrigiert ${n}`)).toContainText('bearbeitet', { timeout: 30_000 });
+
+  // Löschen (F-CHAT-03 AK6): weich, bei allen steht „Nachricht gelöscht“
+  await original(mia.page, `Korrigiert ${n}`).click();
+  await mia.page.getByTestId('msg-delete').click();
+  await mia.page.getByTestId('msg-delete').click();
+  await expect(bubble(mia.page, 'Nachricht gelöscht').first()).toBeVisible({ timeout: 30_000 });
+  await expect(bubble(ole.page, `Korrigiert ${n}`)).toHaveCount(0, { timeout: 30_000 });
+  for (const s of [mia, ole]) await s.ctx.close();
+});
+
+test('Kanal-Schreibrecht: „Alle Mitglieder“ schreibt nur der Vorstand', async ({ browser }) => {
+  const mia = await openApp(browser, 'mia');
+  const ada = await openApp(browser, 'ada');
+  await openChannel(mia.page, 'Alle Mitglieder');
+  await expect(mia.page.getByTestId('post-note')).toContainText('nur bestimmte Personen', { timeout: 30_000 });
+  await expect(mia.page.getByTestId('composer')).toHaveCount(0);
+  await openChannel(ada.page, 'Alle Mitglieder');
+  await expect(ada.page.getByTestId('composer')).toBeVisible({ timeout: 30_000 });
+  for (const s of [mia, ada]) await s.ctx.close();
+});
+
+test('Entwurf bleibt je Unterhaltung erhalten; Verlauf außerhalb des Fensters wird nachgeladen', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia');
+  const draft = `Entwurf ${stamp()}`;
+  await openChat(page, 'Radausfahrt Sonntag');
+  await page.getByTestId('composer').fill(draft);
+  await page.waitForTimeout(1200); // der Entwurf wird mit kurzer Verzögerung gespeichert
+  await openChat(page, 'Chronik der Saison');
+  await expect(page.getByTestId('composer')).toHaveValue('');
+  await openChat(page, 'Radausfahrt Sonntag');
+  await expect(page.getByTestId('composer')).toHaveValue(draft);
+  await page.getByTestId('composer').fill('');
+  await page.waitForTimeout(1200);
+
+  // Chronik: nur der aktuelle Beitrag ist lokal, ältere kommen über REST (Cursor)
+  await openChat(page, 'Chronik der Saison');
+  await expect(bubble(page, 'Aktueller Beitrag')).toBeVisible();
+  await expect(bubble(page, 'Alter Beitrag')).toHaveCount(0);
+  await page.getByTestId('load-older').click();
+  await expect(bubble(page, 'Alter Beitrag 1')).toBeVisible({ timeout: 30_000 });
+  await expect(bubble(page, 'Alter Beitrag 6')).toBeVisible();
+  await ctx.close();
+});
+
+test('Blockieren: Nachrichten werden zugeklappt, der Server lehnt Direktnachrichten ab', async ({ browser }) => {
+  const mia = await openApp(browser, 'mia');
+  const ole = await openApp(browser, 'ole');
+  await openChannel(mia.page, 'Schwimmen Frühgruppe');
+  await openChannel(ole.page, 'Schwimmen Frühgruppe');
+  const text = `Block-Test ${stamp()}`;
+  await say(ole.page, text);
+  await expect(bubble(mia.page, text)).toBeVisible({ timeout: 30_000 });
+  try {
+    await bubble(mia.page, text).click();
+    await mia.page.getByTestId('msg-block').click();
+    await mia.page.getByTestId('msg-block').click();
+    await expect(mia.page.getByTestId('blocked-message').first()).toBeVisible({ timeout: 15_000 });
+    await expect(bubble(mia.page, text)).toHaveCount(0);
+    await mia.page.getByTestId('blocked-message').first().click();
+    await expect(bubble(mia.page, text)).toBeVisible();
+
+    // Ole kann Mia jetzt keine Direktnachricht mehr schicken
+    await expect(mia.page.getByTestId('sync-status')).toContainText('aktuell', { timeout: 30_000 });
+    await openChats(ole.page);
+    await chatByTitle(ole.page, 'Mia').click();
+    await expect(ole.page.getByTestId('conversation-page')).toBeVisible();
+    await ole.page.getByTestId('composer').fill(`Hallo Mia ${stamp()}`);
+    await ole.page.getByTestId('send').click();
+    await expect(toast(ole.page, 'Diese Person kannst du nicht anschreiben.').first()).toBeVisible({ timeout: 30_000 });
+  } finally {
+    await bubble(mia.page, text).click().catch(() => undefined);
+    const unblock = mia.page.getByTestId('msg-block').filter({ hasText: 'Blockade aufheben' });
+    if (await unblock.isVisible().catch(() => false)) await unblock.click();
+    await expect(mia.page.getByTestId('sync-status')).toContainText('aktuell', { timeout: 30_000 });
+  }
+  for (const s of [mia, ole]) await s.ctx.close();
+});

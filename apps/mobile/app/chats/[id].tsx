@@ -1,0 +1,152 @@
+/** Eine Unterhaltung mit Kopf (Titel, stumm, archivieren, bei Gruppen die Beteiligten) und dem Chat darunter. */
+import { addParticipants, archiveForMe, blockMember, leaveConversation, setMuted, unblockMember, updateConversation } from '@clubforge/core';
+import { usePowerSync } from '@powersync/react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { TextInput, View } from 'react-native';
+
+import { chatTitle, useConversation, useMemberNames, useMemberSearch, useMyBlocks } from '../../src/data';
+import { useMe } from '../../src/session';
+import { Chat } from '../../src/ui/chat';
+import { Avatar, Body, Button, Muted, Row, Title } from '../../src/ui/kit';
+import { useTheme } from '../../src/ui/theme';
+
+const ids = (raw: string | null): string[] => {
+  try {
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+};
+
+export default function Conversation() {
+  const { id, occ } = useLocalSearchParams<{ id: string; occ?: string }>();
+  const t = useTheme();
+  const db = usePowerSync();
+  const me = useMe();
+  const { conversation: c } = useConversation(id);
+  const [panel, setPanel] = useState(false);
+  const people = ids(c?.participant_ids ?? null);
+  const group = c?.kind === 'dm' && people.length > 2;
+  const other = c?.kind === 'dm' && people.length === 2 ? people.find((p) => p !== me) : undefined;
+  const blocks = useMyBlocks();
+  const iBlocked = !!other && blocks.data.some((b) => b.member_id === other);
+
+  const title = c ? chatTitle(c) : occ ? 'Chat zum Termin' : 'Unterhaltung';
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/chats'));
+
+  return (
+    <View testID="conversation-page" style={{ flex: 1, backgroundColor: t.bg }}>
+      <View style={{ padding: 12, gap: 8, borderBottomWidth: 1, borderBottomColor: t.border }}>
+        <Row>
+          <Button kind="secondary" label="‹" onPress={back} />
+          <View style={{ flex: 1 }}>
+            <Title style={{ fontSize: 20 }} >{title}</Title>
+            <Muted testID="conversation-meta">
+              {c?.kind === 'topic' ? `Thema in ${c.rudel_name ?? 'Rudel'}` : c?.kind === 'channel' ? 'Kanal' : c?.kind === 'event' ? 'Chat zum Termin' : c?.kind === 'dm' ? `${people.length} Personen` : ''}
+              {c?.locked ? ' · gesperrt' : ''}
+              {c?.admins_only_post ? ' · nur Admins schreiben' : ''}
+            </Muted>
+          </View>
+        </Row>
+        {c ? (
+          <Row style={{ flexWrap: 'wrap' }}>
+            <Button testID="chat-mute" kind="secondary" label={c.muted ? 'Stumm aufheben' : 'Stummschalten'} onPress={() => void setMuted(db, me, c.id, !c.muted)} />
+            <Button
+              testID="chat-archive"
+              kind="secondary"
+              label="Archivieren"
+              onPress={() => {
+                void archiveForMe(db, me, c.id, true);
+                back();
+              }}
+            />
+            {group ? <Button testID="chat-people" kind="toggle" label="Beteiligte" active={panel} onPress={() => setPanel(!panel)} /> : null}
+            {other ? (
+              <Button
+                testID="chat-block"
+                kind="secondary"
+                color="#c53030"
+                label={iBlocked ? 'Blockade aufheben' : 'Blockieren'}
+                onPress={() => void (iBlocked ? unblockMember(db, me, other) : blockMember(db, me, other))}
+              />
+            ) : null}
+            {c.kind === 'topic' && (c.my_role === 'admin' || c.club_admin) ? (
+              <>
+                <Button testID="topic-lock" kind="secondary" label={c.locked ? 'Entsperren' : 'Sperren'} onPress={() => void updateConversation(db, { conversation_id: c.id, locked: !c.locked })} />
+                <Button
+                  testID="topic-admins-only"
+                  kind="secondary"
+                  label={c.admins_only_post ? 'Alle dürfen schreiben' : 'Nur Admins schreiben'}
+                  onPress={() => void updateConversation(db, { conversation_id: c.id, admins_only_post: !c.admins_only_post })}
+                />
+              </>
+            ) : null}
+          </Row>
+        ) : null}
+        {group && panel && c ? <People conversationId={c.id} people={people} me={me} /> : null}
+      </View>
+      <Chat conversationId={id} occurrenceId={occ} />
+    </View>
+  );
+}
+
+/** Gruppen-DM: Beteiligte, Personen hinzufügen, Gruppe verlassen (F-CHAT-06 AK2). */
+function People({ conversationId, people, me }: { conversationId: string; people: string[]; me: string }) {
+  const db = usePowerSync();
+  const t = useTheme();
+  const names = useMemberNames(people);
+  const [search, setSearch] = useState('');
+  const found = useMemberSearch(search.trim());
+  const [armed, setArmed] = useState(false);
+  return (
+    <View testID="chat-people-panel" style={{ gap: 8 }}>
+      {names.data.map((n) => (
+        <Row key={n.id}>
+          <Avatar name={n.display_name} color={n.avatar_color} size={24} />
+          <Body>{n.display_name}{n.id === me ? ' (du)' : ''}</Body>
+        </Row>
+      ))}
+      {people.length < 10 ? (
+        <>
+          <TextInput
+            testID="people-search"
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Person hinzufügen"
+            placeholderTextColor={t.muted}
+            style={{ borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, color: t.text, borderColor: t.border, backgroundColor: t.surface }}
+          />
+          {search.trim().length >= 2
+            ? found.data
+                .filter((m) => !people.includes(m.id) && !m.blocked)
+                .map((m) => (
+                  <Row key={m.id}>
+                    <Body style={{ flex: 1 }}>{m.display_name}</Body>
+                    <Button
+                      testID={`people-add-${m.id}`}
+                      label="Hinzufügen"
+                      onPress={() => {
+                        void addParticipants(db, conversationId, [m.id]);
+                        setSearch('');
+                      }}
+                    />
+                  </Row>
+                ))
+            : null}
+        </>
+      ) : null}
+      <Button
+        testID="chat-leave"
+        kind="secondary"
+        color="#c53030"
+        label={armed ? 'Wirklich verlassen?' : 'Gruppe verlassen'}
+        onPress={() => {
+          if (!armed) return setArmed(true);
+          void leaveConversation(db, conversationId);
+          router.replace('/chats');
+        }}
+      />
+    </View>
+  );
+}

@@ -39,6 +39,11 @@ def db_has_capability(conn: Connection, m: UUID, rudel_id: UUID, capability: str
                              {"m": m, "r": rudel_id, "c": capability}).scalar_one())
 
 
+def db_is_blocked_by_any(conn: Connection, actor: UUID, others: list[UUID]) -> bool:
+    """Hat eine der Personen `actor` blockiert? Fremde Blockaden sieht die API nur über diese Funktion (F-CHAT-06 AK3)."""
+    return bool(conn.execute(text("SELECT cf_blocked_by_any(:a, :o)"), {"a": actor, "o": others}).scalar_one())
+
+
 def db_is_responsible(conn: Connection, m: UUID, event_id: UUID) -> bool:
     return bool(conn.execute(text("SELECT 1 FROM event_responsible WHERE member_id = :m AND event_id = :e"),
                              {"m": m, "e": event_id}).first())
@@ -55,7 +60,7 @@ def db_is_occurrence_responsible(conn: Connection, m: UUID, occurrence_id: UUID)
 TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_invitee", "event_responsible",
           "occurrence", "occurrence_stats", "commitment", "conversation", "message", "message_reaction",
           "notification", "department", "club_role", "member_role", "rudel_join_request",
-          "rudel_capability_grant", "place", "occurrence_responsible"]
+          "rudel_capability_grant", "place", "occurrence_responsible", "conversation_participant", "member_block"]
 
 CAPABILITIES = ["EVENT_CREATE", "TOPIC_CREATE", "CHANNEL_POST", "POLL_CREATE", "NEWS_POST", "MENTION_ALL"]
 
@@ -187,7 +192,16 @@ class Visibility:
                 or c["occurrence_id"] in self.occ_responsible[m])
 
     def conversation(self, m: UUID, cid: UUID) -> bool:
-        return self.ds.rows["conversation"][cid]["rudel_id"] in self.memberships[m]
+        """F-CHAT-01: Kanal und Thema wie das Rudel, Event-Chat wie der Termin, Direktnachricht nur Beteiligte."""
+        c = self.ds.rows["conversation"][cid]
+        match c["kind"]:
+            case "channel" | "topic":
+                return c["rudel_id"] in self.memberships[m]
+            case "event":
+                return self.occurrence(m, c["occurrence_id"])
+            case "dm":
+                return str(m) in [str(x) for x in c["participant_ids"]]
+        return False
 
     def message(self, m: UUID, mid: UUID) -> bool:
         return self.conversation(m, self.ds.rows["message"][mid]["conversation_id"])
@@ -214,6 +228,8 @@ class Visibility:
             "message": {i for i in r["message"] if self.message(m, i)},
             "message_reaction": {i for i, x in r["message_reaction"].items() if self.message(m, x["message_id"])},
             "notification": {i for i, x in r["notification"].items() if x["member_id"] == m},
+            "conversation_participant": {i for i, x in r["conversation_participant"].items() if x["member_id"] == m},
+            "member_block": {i for i, x in r["member_block"].items() if x["member_id"] == m},
             "place": set(r["place"]),
             "occurrence_responsible": {i for i, x in r["occurrence_responsible"].items()
                                        if self.occurrence(m, x["occurrence_id"])},
@@ -223,7 +239,8 @@ class Visibility:
         """Erwartung für PowerSync: sichtbar UND im Sync-Fenster (SPEC-v2 § 2.3).
 
         - Termine: in_window, außer eigene Zusage (dann immer);
-        - Nachrichten und Glocke: in_window; Kanäle nur eigener Rudel (keine Vorschau offener Rudel);
+        - Nachrichten und Glocke: in_window; Kanäle und Themen nur eigener Rudel (keine Vorschau offener Rudel);
+          Unterhaltungen selbst ohne Fenster (auch Event-Chats, unabhängig vom Fenster des Termins);
         - Events nur, wenn mindestens ein synchronisierter Termin dazu existiert oder die Event-Zeile selbst
           sichtbar ist (die Event-Zeile wird unabhängig vom Fenster synchronisiert);
         - Verzeichnis: alle aktiven Mitglieder.
@@ -254,5 +271,7 @@ class Visibility:
             "message": msgs,
             "message_reaction": {i for i in vis["message_reaction"] if r["message_reaction"][i]["message_id"] in msgs},
             "notification": {i for i in vis["notification"] if r["notification"][i]["in_window"]},
+            "conversation_participant": vis["conversation_participant"],
+            "member_block": vis["member_block"],
             "place": vis["place"],
         }

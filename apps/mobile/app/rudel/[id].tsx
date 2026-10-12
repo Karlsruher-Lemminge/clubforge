@@ -4,6 +4,7 @@ import {
   archiveRudel,
   CAPABILITIES,
   type Capability,
+  createTopic,
   type CapabilitySubject,
   decideJoinRequest,
   hideRudel,
@@ -29,15 +30,16 @@ import {
   useJoinRequests,
   useRudel,
   useRudelMembers,
+  useTopics,
 } from '../../src/data';
 import { useMe } from '../../src/session';
-import { Channel } from '../../src/ui/channel';
+import { Chat } from '../../src/ui/chat';
 import { Avatar, Body, Button, Card, Empty, Loading, Muted, Pill, Row, Title } from '../../src/ui/kit';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, iconEmoji, VISIBILITY } from '../../src/ui/rudel-meta';
 import { useTheme } from '../../src/ui/theme';
 
-type Tab = 'kanal' | 'mitglieder' | 'info';
+type Tab = 'kanal' | 'themen' | 'mitglieder' | 'info';
 
 /** Zweistufig: erst „Sicher?“, dann ausführen – für Austreten, Entfernen, Archivieren. */
 function ConfirmButton({ label, confirmLabel = 'Wirklich?', onConfirm, testID }: { label: string; confirmLabel?: string; onConfirm: () => void; testID: string }) {
@@ -104,12 +106,14 @@ export default function RudelPage() {
         ) : null}
         <Row>
           {member ? <Tabbtn id="kanal" label="Kanal" active={active} set={setTab} /> : null}
+          {member ? <Tabbtn id="themen" label="Themen" active={active} set={setTab} /> : null}
           <Tabbtn id="mitglieder" label="Mitglieder" active={active} set={setTab} />
           <Tabbtn id="info" label="Infos" active={active} set={setTab} />
         </Row>
       </View>
 
-      {active === 'kanal' && member ? <Channel conversationId={rudel.conversation_id} archived={archived} /> : null}
+      {active === 'kanal' && member ? <Chat conversationId={rudel.conversation_id} /> : null}
+      {active === 'themen' && member ? <TopicsTab rudel={rudel} me={me} archived={archived} /> : null}
       {active === 'mitglieder' ? <MembersTab rudel={rudel} member={member} canManage={canManage && !archived} me={me} /> : null}
       {active === 'info' ? <InfoTab rudel={rudel} member={member} canManage={canManage && !archived} isClubAdmin={isClubAdmin} me={me} /> : null}
     </View>
@@ -126,6 +130,59 @@ function Scroll({ children, testID }: { children: ReactNode; testID: string }) {
     <ScrollView testID={testID} contentContainerStyle={{ padding: 16, gap: 12, maxWidth: 960, width: '100%', alignSelf: 'center' }}>
       {children}
     </ScrollView>
+  );
+}
+
+// ---------------------------------------------------------------- Themen
+
+/** Themen des Rudels (F-CHAT-01): Liste mit Ungelesen-Zähler, Anlegen mit Betreff und „nur Admins schreiben“. */
+function TopicsTab({ rudel, me, archived }: { rudel: RudelRow; me: string; archived: boolean }) {
+  const db = usePowerSync();
+  const t = useTheme();
+  const topics = useTopics(rudel.id);
+  const [open, setOpen] = useState(false);
+  const [subject, setSubject] = useState('');
+  const [adminsOnly, setAdminsOnly] = useState(false);
+  const create = async () => {
+    const id = await createTopic(db, me, rudel.id, subject.trim(), adminsOnly);
+    setSubject('');
+    setOpen(false);
+    router.push(`/chats/${id}`);
+  };
+  return (
+    <Scroll testID="topics-tab">
+      {!archived ? (
+        <Row>
+          <Button testID="topic-new" kind="toggle" label="+ Thema" active={open} onPress={() => setOpen(!open)} />
+        </Row>
+      ) : null}
+      {open ? (
+        <Card testID="topic-form">
+          <TextInput
+            testID="topic-subject"
+            value={subject}
+            onChangeText={setSubject}
+            maxLength={120}
+            placeholder="Betreff"
+            placeholderTextColor={t.muted}
+            style={{ borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: t.text, borderColor: t.border, backgroundColor: t.surface }}
+          />
+          <Button testID="topic-admins-only" kind="toggle" label="Nur Admins schreiben" active={adminsOnly} onPress={() => setAdminsOnly(!adminsOnly)} />
+          <Button testID="topic-create" label="Thema anlegen" disabled={!subject.trim()} onPress={() => void create()} />
+        </Card>
+      ) : null}
+      {topics.data.length === 0 ? <Empty>Noch keine Themen.</Empty> : null}
+      {topics.data.map((c) => (
+        <Card key={c.id} testID={`topic-${c.id}`} onPress={() => router.push(`/chats/${c.id}`)}>
+          <Row>
+            <Body style={{ flex: 1, fontWeight: c.unread > 0 ? '800' : '600' }}>{c.subject}</Body>
+            {c.locked ? <Pill label="gesperrt" color="#718096" /> : null}
+            {c.admins_only_post ? <Pill label="nur Admins" color="#7c3aed" /> : null}
+            {c.unread > 0 ? <Pill testID="topic-unread" label={String(c.unread)} color={t.primary} /> : null}
+          </Row>
+        </Card>
+      ))}
+    </Scroll>
   );
 }
 

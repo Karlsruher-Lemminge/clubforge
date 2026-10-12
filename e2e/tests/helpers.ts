@@ -148,6 +148,32 @@ export async function openChannel(page: Page, rudelName: string) {
   await expect(page.getByTestId('channel')).toBeVisible();
 }
 
+/** Zeile der Chat-Liste (Karte `chat-<id>`), die den Text enthält. */
+export const chatRow = (page: Page, needle: string | RegExp) =>
+  page.locator('[data-testid^="chat-"]').filter({ has: page.getByTestId('chat-title') }).filter({ hasText: needle });
+
+/** Zeile der Chat-Liste, deren Titel genau so lautet (unterscheidet z. B. eine DM von Kanälen mit Nachrichten derselben Person). */
+export const chatByTitle = (page: Page, title: string) =>
+  page.locator('[data-testid^="chat-"]').filter({ has: page.getByTestId('chat-title').filter({ hasText: new RegExp(`^${title}$`) }) });
+
+export async function openChats(page: Page) {
+  await page.getByTestId('nav-chats').click();
+  await expect(page.getByTestId('chats')).toBeVisible();
+}
+
+/** Öffnet eine Unterhaltung über die Chat-Liste. */
+export async function openChat(page: Page, needle: string | RegExp) {
+  await openChats(page);
+  await chatRow(page, needle).first().click();
+  await expect(page.getByTestId('conversation-page')).toBeVisible();
+}
+
+export async function say(page: Page, text: string) {
+  await page.getByTestId('composer').fill(text);
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('message').filter({ hasText: text })).toBeVisible();
+}
+
 /** Setzt die Zusage und wartet, bis der Server bestätigt hat (kein pending mehr). */
 export async function answer(page: Page, status: 'going' | 'maybe' | 'declined') {
   await page.getByTestId(`rsvp-${status}`).click();

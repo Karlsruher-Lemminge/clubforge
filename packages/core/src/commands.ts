@@ -15,7 +15,28 @@ export type CapabilitySubject = { type: 'all_members' | 'admins' } | { type: 'ro
 
 export interface CommandPayloads {
   'commitment.set': { occurrence_id: string; status: CommitmentStatus; comment?: string | null; member_id?: string };
-  'message.send': { id: string; conversation_id: string; body: string; reply_to_id?: string | null };
+  'message.send': {
+    id: string;
+    conversation_id: string;
+    body: string;
+    reply_to_id?: string | null;
+    mention_ids?: string[];
+    mention_all?: boolean;
+    /** nur beim ersten Beitrag in den Event-Chat: der Server legt die Unterhaltung an */
+    occurrence_id?: string;
+  };
+  'message.edit': { id: string; body: string; mention_ids?: string[]; mention_all?: boolean };
+  'message.delete': { id: string };
+  'conversation.create_topic': { id: string; rudel_id: string; subject: string; admins_only_post?: boolean };
+  'conversation.update': { conversation_id: string; subject?: string; locked?: boolean; admins_only_post?: boolean };
+  'conversation.create_dm': { id: string; member_ids: string[]; subject?: string | null };
+  'conversation.add_participants': { conversation_id: string; member_ids: string[] };
+  'conversation.leave': { conversation_id: string };
+  'conversation.mark_read': { conversation_id: string; last_read_message_id: string };
+  'conversation.set_muted': { conversation_id: string; muted: boolean };
+  'conversation.archive_for_me': { conversation_id: string; archived: boolean };
+  'member.block': { member_id: string };
+  'member.unblock': { member_id: string };
   'reaction.set': { message_id: string; emoji: string; on: boolean };
   'rudel.create': {
     id: string;
@@ -101,16 +122,212 @@ export async function setCommitment(
   });
 }
 
-export async function sendMessage(db: AbstractPowerSyncDatabase, me: string, conversationId: string, body: string, replyTo?: string) {
+/** Event-Chat eines Termins: deterministische ID, Gerät und Server erzeugen dieselbe (server/clubforge/chats.py). */
+export const eventChatId = (occurrenceId: string): string => stableId('event_chat', occurrenceId);
+
+/** Einzelunterhaltung zweier Personen: gleiche ID für beide Seiten (F-CHAT-06 AK2). */
+export const dmId = (a: string, b: string): string => stableId('dm', ...[a, b].sort());
+
+export interface SendOptions {
+  replyTo?: string | null;
+  mentionIds?: string[];
+  mentionAll?: boolean;
+  /** Termin, wenn `conversationId` der (noch nicht vorhandene) Event-Chat ist */
+  occurrenceId?: string;
+}
+
+export async function sendMessage(db: AbstractPowerSyncDatabase, me: string, conversationId: string, body: string, opts: SendOptions = {}) {
+  const id = uuid7();
+  const mentions = [...(opts.mentionIds ?? []), ...(opts.mentionAll ? ['*'] : [])];
+  await db.writeTransaction(async (tx) => {
+    const now = nowIso();
+    if (opts.occurrenceId) {
+      // Der Event-Chat entsteht auf dem Server mit der ersten Nachricht; lokal sofort, damit er in der Liste steht
+      const conv = await tx.getOptional('SELECT id FROM conversation WHERE id = ?', [conversationId]);
+      if (!conv) {
+        await tx.execute(
+          "INSERT INTO conversation (id, kind, occurrence_id, locked, admins_only_post, created_by, participant_ids, created_at) VALUES (?, 'event', ?, 0, 0, ?, '[]', ?)",
+          [conversationId, opts.occurrenceId, me, now],
+        );
+      }
+    }
+    await tx.execute(
+      'INSERT INTO message (id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, conversationId, me, body, opts.replyTo ?? null, JSON.stringify(mentions), 'none', now],
+    );
+    await tx.execute('UPDATE conversation SET last_message_at = ? WHERE id = ?', [now, conversationId]);
+    await enqueue(
+      tx,
+      'message.send',
+      {
+        id,
+        conversation_id: conversationId,
+        body,
+        reply_to_id: opts.replyTo ?? null,
+        ...(opts.mentionIds?.length ? { mention_ids: opts.mentionIds } : {}),
+        ...(opts.mentionAll ? { mention_all: true } : {}),
+        ...(opts.occurrenceId ? { occurrence_id: opts.occurrenceId } : {}),
+      },
+      id,
+    );
+  });
+  return id;
+}
+
+/** Ohne `mentionIds`/`mentionAll` bleiben die Erwähnungen der Nachricht unverändert. */
+export async function editMessage(db: AbstractPowerSyncDatabase, id: string, body: string, opts: { mentionIds?: string[]; mentionAll?: boolean } = {}) {
+  await db.writeTransaction(async (tx) => {
+    const touched = opts.mentionIds !== undefined || opts.mentionAll !== undefined;
+    if (touched) {
+      const mentions = JSON.stringify([...(opts.mentionIds ?? []), ...(opts.mentionAll ? ['*'] : [])]);
+      await tx.execute('UPDATE message SET body = ?, edited_at = ?, mention_ids = ? WHERE id = ?', [body, nowIso(), mentions, id]);
+    } else {
+      await tx.execute('UPDATE message SET body = ?, edited_at = ? WHERE id = ?', [body, nowIso(), id]);
+    }
+    await enqueue(
+      tx,
+      'message.edit',
+      { id, body, ...(touched ? { mention_ids: opts.mentionIds ?? [], mention_all: !!opts.mentionAll } : {}) },
+      id,
+    );
+  });
+}
+
+export async function deleteMessage(db: AbstractPowerSyncDatabase, me: string, id: string) {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute("UPDATE message SET deleted_at = ?, deleted_by = ?, body = '' WHERE id = ?", [nowIso(), me, id]);
+    await enqueue(tx, 'message.delete', { id }, id);
+  });
+}
+
+/** Thema anlegen (F-CHAT-01); die ID erzeugt das Gerät, die Unterhaltung erscheint sofort. */
+export async function createTopic(db: AbstractPowerSyncDatabase, me: string, rudelId: string, subject: string, adminsOnlyPost = false) {
   const id = uuid7();
   await db.writeTransaction(async (tx) => {
     await tx.execute(
-      'INSERT INTO message (id, conversation_id, author_id, body, reply_to_id, moderation_state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [id, conversationId, me, body, replyTo ?? null, 'none', nowIso()],
+      "INSERT INTO conversation (id, kind, rudel_id, subject, locked, admins_only_post, created_by, participant_ids, created_at) VALUES (?, 'topic', ?, ?, 0, ?, ?, '[]', ?)",
+      [id, rudelId, subject, adminsOnlyPost ? 1 : 0, me, nowIso()],
     );
-    await enqueue(tx, 'message.send', { id, conversation_id: conversationId, body, reply_to_id: replyTo ?? null }, id);
+    await enqueue(tx, 'conversation.create_topic', { id, rudel_id: rudelId, subject, admins_only_post: adminsOnlyPost }, id);
   });
   return id;
+}
+
+export async function updateConversation(db: AbstractPowerSyncDatabase, payload: CommandPayloads['conversation.update']) {
+  await db.writeTransaction(async (tx) => {
+    const sets: string[] = [];
+    const args: (string | number)[] = [];
+    if (payload.subject !== undefined) (sets.push('subject = ?'), args.push(payload.subject));
+    if (payload.locked !== undefined) (sets.push('locked = ?'), args.push(payload.locked ? 1 : 0));
+    if (payload.admins_only_post !== undefined) (sets.push('admins_only_post = ?'), args.push(payload.admins_only_post ? 1 : 0));
+    if (sets.length) await tx.execute(`UPDATE conversation SET ${sets.join(', ')} WHERE id = ?`, [...args, payload.conversation_id]);
+    await enqueue(tx, 'conversation.update', payload, payload.conversation_id);
+  });
+}
+
+/**
+ * Direktnachricht beginnen (F-CHAT-06). Mit einer Person: die Einzelunterhaltung (gleiche ID auf beiden Seiten, wird
+ * wiederverwendet); mit mehreren: eine neue Gruppe. Die Unterhaltung erscheint sofort, auch offline.
+ */
+export async function startDirect(db: AbstractPowerSyncDatabase, me: string, others: string[], subject?: string) {
+  const id = others.length === 1 ? dmId(me, others[0]) : uuid7();
+  await db.writeTransaction(async (tx) => {
+    const exists = await tx.getOptional('SELECT id FROM conversation WHERE id = ?', [id]);
+    if (exists) return;
+    const people = JSON.stringify([me, ...others].sort());
+    const title = others.length > 1 && subject?.trim() ? subject.trim() : null;
+    await tx.execute(
+      "INSERT INTO conversation (id, kind, subject, locked, admins_only_post, created_by, participant_ids, created_at) VALUES (?, 'dm', ?, 0, 0, ?, ?, ?)",
+      [id, title, me, people, nowIso()],
+    );
+    await enqueue(tx, 'conversation.create_dm', { id, member_ids: others, ...(title ? { subject: title } : {}) }, id);
+  });
+  return id;
+}
+
+export const addParticipants = (db: AbstractPowerSyncDatabase, conversationId: string, memberIds: string[]) =>
+  plain(db, 'conversation.add_participants', { conversation_id: conversationId, member_ids: memberIds }, conversationId);
+
+export const leaveConversation = (db: AbstractPowerSyncDatabase, conversationId: string) =>
+  plain(db, 'conversation.leave', { conversation_id: conversationId }, conversationId);
+
+/** Die eigene Lesestand-Zeile; lokal können zwei Zeilen mit unterschiedlicher ID nicht entstehen, weil erst gesucht wird. */
+async function upsertParticipant(tx: Transaction, me: string, conversationId: string, set: Record<string, string | number | null>) {
+  const row = await tx.getOptional<{ id: string }>('SELECT id FROM conversation_participant WHERE conversation_id = ? AND member_id = ?', [conversationId, me]);
+  const cols = Object.keys(set);
+  if (row) {
+    await tx.execute(`UPDATE conversation_participant SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, [...cols.map((c) => set[c]), row.id]);
+  } else {
+    const all = { muted: 0, archived: 0, ...set };
+    const keys = Object.keys(all);
+    await tx.execute(
+      `INSERT INTO conversation_participant (id, conversation_id, member_id, ${keys.join(', ')}) VALUES (?, ?, ?, ${keys.map(() => '?').join(', ')})`,
+      [stableId('conversation_participant', conversationId, me), conversationId, me, ...keys.map((k) => (all as Record<string, string | number | null>)[k])],
+    );
+  }
+}
+
+/**
+ * Unterhaltung als gelesen markieren (F-CHAT-04): bis zur neuesten Nachricht. Nur vorwärts und nur, wenn es etwas
+ * zu lesen gibt, damit keine Commands ohne Wirkung entstehen. Der Server nimmt das Maximum (idempotent).
+ */
+export async function markRead(db: AbstractPowerSyncDatabase, me: string, conversationId: string): Promise<boolean> {
+  return db.writeTransaction(async (tx) => {
+    const last = await tx.getOptional<{ id: string; created_at: string }>(
+      'SELECT id, created_at FROM message WHERE conversation_id = ? ORDER BY created_at DESC LIMIT 1',
+      [conversationId],
+    );
+    if (!last) return false;
+    const cur = await tx.getOptional<{ last_read_at: string | null }>(
+      'SELECT last_read_at FROM conversation_participant WHERE conversation_id = ? AND member_id = ?',
+      [conversationId, me],
+    );
+    if (cur?.last_read_at && cur.last_read_at >= last.created_at) return false;
+    await upsertParticipant(tx, me, conversationId, { last_read_message_id: last.id, last_read_at: last.created_at });
+    await enqueue(tx, 'conversation.mark_read', { conversation_id: conversationId, last_read_message_id: last.id }, conversationId);
+    return true;
+  });
+}
+
+export async function setMuted(db: AbstractPowerSyncDatabase, me: string, conversationId: string, muted: boolean) {
+  await db.writeTransaction(async (tx) => {
+    await upsertParticipant(tx, me, conversationId, { muted: muted ? 1 : 0 });
+    await enqueue(tx, 'conversation.set_muted', { conversation_id: conversationId, muted }, conversationId);
+  });
+}
+
+export async function archiveForMe(db: AbstractPowerSyncDatabase, me: string, conversationId: string, archived: boolean) {
+  await db.writeTransaction(async (tx) => {
+    await upsertParticipant(tx, me, conversationId, { archived: archived ? 1 : 0 });
+    await enqueue(tx, 'conversation.archive_for_me', { conversation_id: conversationId, archived }, conversationId);
+  });
+}
+
+export async function blockMember(db: AbstractPowerSyncDatabase, me: string, memberId: string) {
+  await db.writeTransaction(async (tx) => {
+    const id = stableId('member_block', me, memberId);
+    const exists = await tx.getOptional('SELECT id FROM member_block WHERE id = ?', [id]);
+    if (!exists) await tx.execute('INSERT INTO member_block (id, member_id, blocked_member_id, created_at) VALUES (?, ?, ?, ?)', [id, me, memberId, nowIso()]);
+    await enqueue(tx, 'member.block', { member_id: memberId }, memberId);
+  });
+}
+
+export async function unblockMember(db: AbstractPowerSyncDatabase, me: string, memberId: string) {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute('DELETE FROM member_block WHERE member_id = ? AND blocked_member_id = ?', [me, memberId]);
+    await enqueue(tx, 'member.unblock', { member_id: memberId }, memberId);
+  });
+}
+
+/** Entwurf je Unterhaltung, nur lokal (F-CHAT-03 AK11). Leerer Text löscht ihn. */
+export async function saveDraft(db: AbstractPowerSyncDatabase, conversationId: string, body: string) {
+  await db.writeTransaction(async (tx) => {
+    const exists = await tx.getOptional('SELECT id FROM draft WHERE id = ?', [conversationId]);
+    if (!body) {
+      if (exists) await tx.execute('DELETE FROM draft WHERE id = ?', [conversationId]);
+    } else if (exists) await tx.execute('UPDATE draft SET body = ?, updated_at = ? WHERE id = ?', [body, nowIso(), conversationId]);
+    else await tx.execute('INSERT INTO draft (id, body, updated_at) VALUES (?, ?, ?)', [conversationId, body, nowIso()]);
+  });
 }
 
 export async function setReaction(db: AbstractPowerSyncDatabase, me: string, messageId: string, emoji: string, on: boolean) {

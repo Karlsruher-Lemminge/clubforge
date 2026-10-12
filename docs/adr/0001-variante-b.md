@@ -29,7 +29,7 @@ Alle Zeiten auf dem Pi in Docker, Browser Chromium im Container. Sie sind **Rich
 | Kriterium (UMSETZUNG-B § 3.2) | Messung | Ergebnis | Bewertung |
 |---|---|---|---|
 | Sync-Latenz Zusage A → B | 20 Versuche, LAN | p50 284 ms, p95 356 ms | **Go** (Ziel p95 < 1 s) |
-| Sync-Latenz Chat A → B | 10 Versuche, LAN | p50 725 ms, p95 992 ms | knapp; siehe Befund 5 |
+| Sync-Latenz Chat A → B | 10 Versuche, LAN | p50 725 ms, p95 992 ms (vor P5a); danach p50 380 ms, p95 790 ms (gleiche Methode) | Ursache und Behebung: Befund 5 |
 | Offline-Zusage | Verbindung gekappt, zusagen, wieder verbinden | übertragen, keine Dublette; Queue leer | **Go** (Web; „App beenden“ nicht geprüft) |
 | Ablehnung | offline zusagen, Platz inzwischen weg, ohne Warteliste | Hinweis „voll“, Zustand zurückgenommen, Queue läuft weiter | **Go** |
 | Warteliste | zwei Personen, Kapazität 1 | eine dabei, eine Warteliste mit Hinweis | **Go** |
@@ -61,8 +61,18 @@ Rohdaten: `reports/server/*.json`, `e2e/reports/measurements.json` (nicht eingec
 4. **Upload-Bündelung des Clients.** PowerSync sendet lokale Änderungen standardmäßig höchstens jede Sekunde.
    Mit `crudUploadThrottleMs: 0` sank die Zusage-Latenz von p95 1.017 ms auf 356 ms.
 5. **Chat langsamer als Zusagen** (p50 ≈ 0,7 s statt 0,3 s), obwohl der Insert in Postgres < 5 ms dauert.
-   Ursache noch offen (Kandidaten: lokale Abfrage mit Reaktionen auf dem empfangenden Gerät, Replikation des
-   BM25-indizierten Inserts). Für den Go-Entscheid nicht maßgeblich, in Phase 1 untersuchen.
+   Ursache gefunden und behoben (P5a). Die Strecke Postgres → PowerSync ist nicht schuld: Die Sonde
+   (`server/tests/latenz_sonde.py`) zeigt Commit bis Auslieferung mit p50 ≈ 40 ms für Nachricht wie Zusage. Je Glied im
+   Browser (`e2e/tests/13-latenz-kette.spec.ts`, p50, **vor** der Behebung, erster Messlauf): Klick bis Upload 87 ms
+   (Zusage 28), Command beim Server 66 (86), Daten bei B 60 (86), Prüfpunkt angewendet 177 (83), **Prüfpunkt bis DOM
+   566 ms (54)**. Das Neuzeichnen der Nachrichtenliste war die Ursache: jede neue Nachricht zeichnete alle sichtbaren
+   Zeilen neu (FlatList mit 21 Fenstern, Zeilen ohne Memo), auf dem Pi ~0,5 s bei B und ~0,2 s bei A vor dem Senden
+   des Commands. Behoben ohne Architekturänderung: `windowSize` 5, memoisierte Zeilen, Ungelesen-Zähler über den Index,
+   „gelesen“ bei Nachrichtenschlägen gebündelt (1,5 s), weil jede Nachricht sonst einen Command samt Rückweg auslöste.
+   Gleiche Methode (04-latenz, p50/p95): Chat 725/992 ms → **380/790 ms** (Zusage 293/492). Je Glied nach der
+   Behebung (13, mit 1,5 s Pause zwischen den Nachrichten): Chat gesamt **334/378 ms**, Zusage 287/396 ms; Klick→Upload 39,
+   Upload→Command 10, Server 62, Daten bei B 68, Prüfpunkt 57, Prüfpunkt→DOM 83. Die Erkennung per `innerText`
+   statt `textContent` in 04 ist nicht der Grund (591 vs. 595 ms vor dem Bündeln).
 6. **Offline im Browser**: `setOffline` erreicht den Shared Worker von PowerSync nicht; die Tests kappen die
    Verbindung über einen Proxy. Für echte Offline-Tests auf Geräten Maestro bzw. Flugmodus verwenden.
 7. **Optimistische Anzeige**: Eine Ablehnung wird erst mit dem nächsten Checkpoint zurückgenommen; kurz ist

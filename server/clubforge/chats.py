@@ -1,0 +1,510 @@
+"""Unterhaltungen (SPEC.md F-CHAT, SPEC-v2 § 4.5): Themen, Event-Chats, Direktnachrichten, Nachrichten, Lesestand,
+Blockieren. Registriert werden die Handler in commands.HANDLERS; dazu der REST-Verlauf (`GET …/messages?before`),
+weil das Sync-Fenster nur 90 Tage umfasst (F-CHAT-03 AK12).
+
+Rechte: Kanal/Thema wie das Rudel, Event-Chat wie der Termin, Direktnachricht nur Beteiligte (RLS, Migration 0007).
+Die Prüfungen für Schreiben, Sperren und Blockieren machen die Handler hier selbst.
+"""
+
+import json
+from datetime import UTC, datetime
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import Connection, text
+from sqlalchemy.exc import IntegrityError
+
+from . import authz
+from .auth import CurrentPrincipal
+from .db import tx
+from .errors import Problem
+from .ids import stable
+from .outbox import emit
+
+router = APIRouter(prefix="/api/v1")
+
+MAX_DM = 10  # F-CHAT-06: 2–10 Personen
+MENTION_ALL = "*"
+
+
+def event_chat_id(occurrence_id: UUID) -> UUID:
+    return stable("event_chat", occurrence_id)
+
+
+def dm_id(a: UUID, b: UUID) -> UUID:
+    """1:1 wird wiederverwendet (F-CHAT-06 AK2): gleiche ID für dieselben zwei Personen, Gerät wie Server."""
+    return stable("dm", *sorted((str(a), str(b))))
+
+
+class MessageSend(BaseModel):
+    id: UUID
+    conversation_id: UUID
+    body: str = Field(min_length=1, max_length=4000)
+    reply_to_id: UUID | None = None
+    mention_ids: list[UUID] = Field(default_factory=list, max_length=30)
+    mention_all: bool = False
+    occurrence_id: UUID | None = None  # nur beim ersten Beitrag in den Event-Chat eines Termins
+
+
+class MessageEdit(BaseModel):
+    id: UUID
+    body: str = Field(min_length=1, max_length=4000)
+    mention_ids: list[UUID] | None = Field(default=None, max_length=30)
+    mention_all: bool | None = None
+
+
+class MessageRef(BaseModel):
+    id: UUID
+
+
+class TopicCreate(BaseModel):
+    id: UUID
+    rudel_id: UUID
+    subject: str = Field(min_length=1, max_length=120)
+    admins_only_post: bool = False
+
+
+class ConversationUpdate(BaseModel):
+    conversation_id: UUID
+    subject: str | None = Field(default=None, min_length=1, max_length=120)
+    locked: bool | None = None
+    admins_only_post: bool | None = None
+
+
+class DmCreate(BaseModel):
+    id: UUID
+    member_ids: list[UUID] = Field(min_length=1, max_length=MAX_DM - 1)  # die anderen Beteiligten
+    subject: str | None = Field(default=None, min_length=1, max_length=120)
+
+    @model_validator(mode="after")
+    def _unique(self) -> "DmCreate":
+        if len(set(self.member_ids)) != len(self.member_ids):
+            raise ValueError("Personen doppelt angegeben")
+        return self
+
+
+class DmAdd(BaseModel):
+    conversation_id: UUID
+    member_ids: list[UUID] = Field(min_length=1, max_length=MAX_DM - 1)
+
+
+class ConversationRef(BaseModel):
+    conversation_id: UUID
+
+
+class MarkRead(BaseModel):
+    conversation_id: UUID
+    last_read_message_id: UUID
+
+
+class SetMuted(BaseModel):
+    conversation_id: UUID
+    muted: bool
+
+
+class SetArchived(BaseModel):
+    conversation_id: UUID
+    archived: bool
+
+
+class MemberRef(BaseModel):
+    member_id: UUID
+
+
+# ---------------------------------------------------------------- Hilfen
+
+
+def _conversation(conn: Connection, cid: UUID):
+    """Die Unterhaltung, soweit die handelnde Person sie sehen darf (RLS), sonst None."""
+    return conn.execute(
+        text("""SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids
+                FROM conversation WHERE id = :c"""), {"c": cid}).one_or_none()
+
+
+def _need_conversation(conn: Connection, cid: UUID):
+    conv = _conversation(conn, cid)
+    if conv is None:
+        raise Problem(404, "not_found", "Unterhaltung nicht gefunden")
+    return conv
+
+
+def _is_moderator(conn: Connection, actor: UUID, conv) -> bool:
+    """Rudel-Admin (bzw. Vereins-Admin als Mitglied) im Rudel von Kanal/Thema, bei Event-Chats die Verantwortlichen."""
+    if conv.kind in ("channel", "topic"):
+        return authz.db_is_rudel_admin(conn, actor, conv.rudel_id) or (
+            authz.db_is_club_admin(conn, actor) and authz.db_is_rudel_member(conn, actor, conv.rudel_id))
+    if conv.kind == "event":
+        ev = conn.execute(text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": conv.occurrence_id}).scalar_one_or_none()
+        return ev is not None and (authz.db_is_responsible(conn, actor, ev)
+                                   or authz.db_is_occurrence_responsible(conn, actor, conv.occurrence_id))
+    return False
+
+
+def _participants(conv) -> list[UUID]:
+    return [UUID(str(x)) for x in conv.participant_ids]
+
+
+def _is_one_to_one(conv) -> bool:
+    ids = _participants(conv)
+    return len(ids) == 2 and conv.id == dm_id(ids[0], ids[1])
+
+
+def _rudel_archived(conn: Connection, rudel_id: UUID) -> bool:
+    return conn.execute(text("SELECT archived_at FROM rudel WHERE id = :r"), {"r": rudel_id}).scalar_one_or_none() is not None
+
+
+def _check_can_post(conn: Connection, actor: UUID, conv) -> None:
+    if conv.kind in ("channel", "topic"):
+        if not authz.db_is_rudel_member(conn, actor, conv.rudel_id):
+            raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
+        if _rudel_archived(conn, conv.rudel_id):
+            raise Problem(409, "rudel_archived", "Das Rudel ist archiviert")  # F-RUD-05 AK3
+        if conv.kind == "channel":
+            if not authz.db_has_capability(conn, actor, conv.rudel_id, "CHANNEL_POST"):
+                raise Problem(403, "forbidden", "Im Kanal dürfen nur bestimmte Personen schreiben")
+        else:
+            if conv.locked:
+                raise Problem(409, "locked", "Das Thema ist gesperrt")  # F-CHAT-07 AK2
+            if conv.admins_only_post and not _is_moderator(conn, actor, conv):
+                raise Problem(403, "forbidden", "In diesem Thema schreiben nur Rudel-Admins")
+    elif conv.kind == "dm":
+        ids = _participants(conv)
+        if actor not in ids:
+            raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
+        if _is_one_to_one(conv) and authz.db_is_blocked_by_any(conn, actor, [i for i in ids if i != actor]):
+            raise Problem(403, "blocked", "Du kannst dieser Person keine Nachricht schicken.")  # F-CHAT-06 AK3
+
+
+def _mentions(conn: Connection, actor: UUID, conv, ids: list[UUID], everyone: bool) -> list[str]:
+    """Erwähnungen prüfen: nur Personen, die die Unterhaltung lesen können; @alle nur mit MENTION_ALL (F-CHAT-03 AK4)."""
+    out: list[str] = []
+    if ids:
+        readers = {r[0] for r in conn.execute(text("SELECT cf_conversation_readers(:c)"), {"c": conv.id})}
+        if any(i not in readers for i in ids):
+            raise Problem(422, "invalid_mention", "Erwähnt werden können nur Personen, die die Unterhaltung lesen")
+        out = sorted({str(i) for i in ids if i != actor})
+    if everyone:
+        if conv.kind not in ("channel", "topic") or not authz.db_has_capability(conn, actor, conv.rudel_id, "MENTION_ALL"):
+            raise Problem(403, "forbidden", "@alle ist hier nicht erlaubt")
+        out.append(MENTION_ALL)
+    return out
+
+
+# ---------------------------------------------------------------- Nachrichten
+
+
+def _event_chat(conn: Connection, actor: UUID, cmd: MessageSend):
+    """Event-Chat entsteht mit der ersten Nachricht (F-CHAT-05); die ID ist deterministisch (Gerät und Server)."""
+    if cmd.occurrence_id is None:
+        raise Problem(404, "not_found", "Unterhaltung nicht gefunden")
+    if cmd.conversation_id != event_chat_id(cmd.occurrence_id):
+        raise Problem(422, "invalid_command", "conversation_id passt nicht zum Termin")
+    if not conn.execute(text("SELECT 1 FROM occurrence WHERE id = :o"), {"o": cmd.occurrence_id}).first():
+        raise Problem(404, "not_found", "Termin nicht gefunden")  # RLS: nur sichtbare Termine
+    try:
+        with conn.begin_nested():
+            conn.execute(text("""INSERT INTO conversation (id, kind, occurrence_id, created_by)
+                                 VALUES (:id, 'event', :o, :a)"""),
+                         {"id": cmd.conversation_id, "o": cmd.occurrence_id, "a": actor})
+    except IntegrityError:
+        pass  # gleichzeitig von jemand anderem angelegt
+    return _need_conversation(conn, cmd.conversation_id)
+
+
+def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
+    conv = _conversation(conn, cmd.conversation_id)
+    if conv is None:
+        if cmd.occurrence_id is None:
+            raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
+        conv = _event_chat(conn, actor, cmd)
+    _check_can_post(conn, actor, conv)
+    if cmd.reply_to_id is not None:
+        reply = conn.execute(text("SELECT conversation_id FROM message WHERE id = :m"), {"m": cmd.reply_to_id}).one_or_none()
+        if reply is None or reply.conversation_id != conv.id:
+            raise Problem(422, "invalid_command", "Die Antwort gehört nicht zu dieser Unterhaltung")
+    existing = conn.execute(text("SELECT author_id FROM message WHERE id = :id"), {"id": cmd.id}).one_or_none()
+    if existing is not None:
+        if existing.author_id != actor:
+            raise Problem(409, "conflict", "ID bereits vergeben")
+        return {"id": str(cmd.id), "conversation_id": str(conv.id), "duplicate": True}
+    mentions = _mentions(conn, actor, conv, cmd.mention_ids, cmd.mention_all)
+    conn.execute(
+        text("""INSERT INTO message (id, conversation_id, author_id, body, reply_to_id, mention_ids)
+                VALUES (:id, :c, :a, :b, :r, CAST(:m AS jsonb))"""),
+        {"id": cmd.id, "c": conv.id, "a": actor, "b": cmd.body, "r": cmd.reply_to_id, "m": json.dumps(mentions)},
+    )
+    conn.execute(text("UPDATE conversation SET last_message_at = now(), updated_at = now() WHERE id = :c"),
+                 {"c": conv.id})
+    emit(conn, "MessagePosted", "conversation", conv.id, actor, {"message_id": cmd.id, "kind": conv.kind})
+    return {"id": str(cmd.id), "conversation_id": str(conv.id)}
+
+
+def _message(conn: Connection, mid: UUID):
+    m = conn.execute(text("SELECT id, conversation_id, author_id, deleted_at FROM message WHERE id = :m"),
+                     {"m": mid}).one_or_none()
+    if m is None:
+        raise Problem(404, "not_found", "Nachricht nicht gefunden")  # RLS: nur sichtbare
+    return m
+
+
+def message_edit(conn: Connection, actor: UUID, cmd: MessageEdit) -> dict:
+    m = _message(conn, cmd.id)
+    if m.author_id != actor:
+        raise Problem(403, "forbidden", "Du kannst nur eigene Nachrichten bearbeiten")
+    if m.deleted_at is not None:
+        raise Problem(409, "message_deleted", "Die Nachricht wurde gelöscht")
+    conv = _need_conversation(conn, m.conversation_id)
+    sets, params = "body = :b, edited_at = now(), updated_at = now()", {"b": cmd.body, "m": cmd.id}
+    if cmd.mention_ids is not None or cmd.mention_all is not None:
+        mentions = _mentions(conn, actor, conv, cmd.mention_ids or [], bool(cmd.mention_all))
+        sets += ", mention_ids = CAST(:mn AS jsonb)"
+        params["mn"] = json.dumps(mentions)
+    conn.execute(text(f"UPDATE message SET {sets} WHERE id = :m"), params)
+    emit(conn, "MessageEdited", "conversation", conv.id, actor, {"message_id": cmd.id})
+    return {"id": str(cmd.id)}
+
+
+def message_delete(conn: Connection, actor: UUID, cmd: MessageRef) -> dict:
+    """Weich löschen (F-CHAT-03 AK6): Autor:in oder Moderation. Den Text hält `deleted_body` 30 Tage vor (Worker)."""
+    m = _message(conn, cmd.id)
+    conv = _need_conversation(conn, m.conversation_id)
+    if m.author_id != actor and not _is_moderator(conn, actor, conv):
+        raise Problem(403, "forbidden", "Dafür fehlt dir die Berechtigung")
+    if m.deleted_at is not None:
+        return {"id": str(cmd.id), "duplicate": True}
+    conn.execute(text("""UPDATE message SET deleted_at = now(), deleted_by = :a, deleted_body = body, body = '',
+                           mention_ids = '[]', updated_at = now() WHERE id = :m"""), {"a": actor, "m": cmd.id})
+    emit(conn, "MessageDeleted", "conversation", conv.id, actor, {"message_id": cmd.id, "author_id": m.author_id})
+    return {"id": str(cmd.id)}
+
+
+# ---------------------------------------------------------------- Themen
+
+
+def topic_create(conn: Connection, actor: UUID, cmd: TopicCreate) -> dict:
+    if not authz.db_is_rudel_member(conn, actor, cmd.rudel_id):
+        raise Problem(404, "not_found", "Rudel nicht gefunden")
+    if _rudel_archived(conn, cmd.rudel_id):
+        raise Problem(409, "rudel_archived", "Das Rudel ist archiviert")
+    if not authz.db_has_capability(conn, actor, cmd.rudel_id, "TOPIC_CREATE"):
+        raise Problem(403, "forbidden", "Themen anlegen dürfen in diesem Rudel nur bestimmte Personen")
+    existing = conn.execute(text("SELECT created_by FROM conversation WHERE id = :c"), {"c": cmd.id}).one_or_none()
+    if existing is not None:
+        if existing.created_by != actor:
+            raise Problem(409, "conflict", "ID bereits vergeben")
+        return {"id": str(cmd.id), "duplicate": True}
+    conn.execute(text("""INSERT INTO conversation (id, kind, rudel_id, subject, admins_only_post, created_by)
+                         VALUES (:id, 'topic', :r, :s, :ao, :a)"""),
+                 {"id": cmd.id, "r": cmd.rudel_id, "s": cmd.subject.strip(), "ao": cmd.admins_only_post, "a": actor})
+    emit(conn, "TopicCreated", "conversation", cmd.id, actor, {"rudel_id": cmd.rudel_id, "subject": cmd.subject})
+    return {"id": str(cmd.id)}
+
+
+def conversation_update(conn: Connection, actor: UUID, cmd: ConversationUpdate) -> dict:
+    conv = _need_conversation(conn, cmd.conversation_id)
+    fields = cmd.model_fields_set - {"conversation_id"}
+    if not fields:
+        return {"changed": []}
+    if conv.kind == "dm":
+        if fields != {"subject"} or _is_one_to_one(conv):
+            raise Problem(422, "invalid_command", "Nur Gruppen haben einen Titel")
+    elif conv.kind == "topic":
+        privileged = fields - {"subject"}
+        creator = conv.created_by == actor
+        if (privileged or not creator) and not _is_moderator(conn, actor, conv):
+            raise Problem(403, "forbidden", "Das dürfen nur Rudel-Admins")  # F-CHAT-07 AK2
+        if _rudel_archived(conn, conv.rudel_id):
+            raise Problem(409, "rudel_archived", "Das Rudel ist archiviert")
+    else:
+        raise Problem(422, "invalid_command", "Diese Unterhaltung lässt sich nicht ändern")
+    values = {f: getattr(cmd, f) for f in fields}
+    if any(v is None for v in values.values()):
+        raise Problem(422, "invalid_command", "Wert darf nicht leer sein")
+    conn.execute(text(f"UPDATE conversation SET {', '.join(f'{f} = :{f}' for f in values)}, updated_at = now() WHERE id = :c"),
+                 {**values, "c": conv.id})
+    emit(conn, "ConversationUpdated", "conversation", conv.id, actor, {"fields": sorted(fields)})
+    return {"changed": sorted(fields)}
+
+
+# ---------------------------------------------------------------- Direktnachrichten
+
+
+def _active_members(conn: Connection, ids: list[UUID]) -> None:
+    n = conn.execute(text("SELECT count(*) FROM member WHERE id = ANY(:i) AND status = 'active'"), {"i": ids}).scalar_one()
+    if n != len(ids):
+        raise Problem(404, "not_found", "Person nicht gefunden")
+
+
+def dm_create(conn: Connection, actor: UUID, cmd: DmCreate) -> dict:
+    others = [m for m in cmd.member_ids]
+    if actor in others:
+        raise Problem(422, "invalid_command", "Du bist automatisch dabei")
+    if len(others) == 1:
+        if cmd.id != dm_id(actor, others[0]):
+            raise Problem(422, "invalid_command", "ID passt nicht zur Einzelunterhaltung")
+    existing = _conversation(conn, cmd.id)
+    if existing is not None:
+        return {"id": str(cmd.id), "duplicate": True}
+    if conn.execute(text("SELECT 1 FROM conversation WHERE id = :c"), {"c": cmd.id}).first():
+        raise Problem(409, "conflict", "ID bereits vergeben")
+    _active_members(conn, others)
+    if authz.db_is_blocked_by_any(conn, actor, others):
+        raise Problem(403, "blocked", "Mit dieser Person kannst du keine Unterhaltung beginnen.")  # F-CHAT-06 AK3
+    everyone = sorted({str(actor), *map(str, others)})
+    subject = cmd.subject.strip() if cmd.subject and len(others) > 1 else None
+    try:
+        with conn.begin_nested():
+            conn.execute(text("""INSERT INTO conversation (id, kind, subject, created_by, participant_ids)
+                                 VALUES (:id, 'dm', :s, :a, CAST(:p AS jsonb))"""),
+                         {"id": cmd.id, "s": subject, "a": actor, "p": json.dumps(everyone)})
+    except IntegrityError:
+        return {"id": str(cmd.id), "duplicate": True}  # gleichzeitig von der anderen Seite angelegt
+    emit(conn, "ConversationCreated", "conversation", cmd.id, actor, {"kind": "dm", "participants": everyone})
+    return {"id": str(cmd.id)}
+
+
+def _group(conn: Connection, actor: UUID, cid: UUID):
+    conv = _need_conversation(conn, cid)
+    if conv.kind != "dm" or actor not in _participants(conv):
+        raise Problem(404, "not_found", "Unterhaltung nicht gefunden")
+    if _is_one_to_one(conv):
+        raise Problem(409, "not_a_group", "Das geht nur in Gruppen")
+    return conv
+
+
+def dm_add_participants(conn: Connection, actor: UUID, cmd: DmAdd) -> dict:
+    conv = _group(conn, actor, cmd.conversation_id)
+    current = _participants(conv)
+    new = [m for m in dict.fromkeys(cmd.member_ids) if m not in current]
+    if not new:
+        return {"participants": len(current), "duplicate": True}
+    if len(current) + len(new) > MAX_DM:
+        raise Problem(422, "too_many_participants", f"Eine Gruppe hat höchstens {MAX_DM} Personen")
+    _active_members(conn, new)
+    if authz.db_is_blocked_by_any(conn, actor, new):
+        raise Problem(403, "blocked", "Diese Person kannst du nicht hinzufügen.")
+    everyone = sorted(str(i) for i in [*current, *new])
+    conn.execute(text("UPDATE conversation SET participant_ids = CAST(:p AS jsonb), updated_at = now() WHERE id = :c"),
+                 {"p": json.dumps(everyone), "c": conv.id})
+    emit(conn, "ConversationParticipantsAdded", "conversation", conv.id, actor, {"member_ids": new})
+    return {"participants": len(everyone)}
+
+
+def dm_leave(conn: Connection, actor: UUID, cmd: ConversationRef) -> dict:
+    conv = _group(conn, actor, cmd.conversation_id)
+    rest = sorted(str(i) for i in _participants(conv) if i != actor)
+    conn.execute(text("UPDATE conversation SET participant_ids = CAST(:p AS jsonb), updated_at = now() WHERE id = :c"),
+                 {"p": json.dumps(rest), "c": conv.id})
+    conn.execute(text("DELETE FROM conversation_participant WHERE conversation_id = :c AND member_id = :m"),
+                 {"c": conv.id, "m": actor})
+    emit(conn, "ConversationLeft", "conversation", conv.id, actor, {})
+    return {"participants": len(rest)}
+
+
+# ---------------------------------------------------------------- Lesestand, Stumm, Archiv, Blockieren
+
+
+def mark_read(conn: Connection, actor: UUID, cmd: MarkRead) -> dict:
+    """Lesestand geht nie zurück: das Maximum gewinnt (SPEC-v2 § 4.5). Verglichen wird die Zeit der Nachricht."""
+    msg = conn.execute(text("SELECT conversation_id, created_at FROM message WHERE id = :m"),
+                       {"m": cmd.last_read_message_id}).one_or_none()
+    if msg is None or msg.conversation_id != cmd.conversation_id:
+        raise Problem(404, "not_found", "Nachricht nicht gefunden")
+    conn.execute(
+        text("""INSERT INTO conversation_participant AS cp (id, conversation_id, member_id, last_read_message_id, last_read_at)
+                VALUES (:id, :c, :m, :msg, :at)
+                ON CONFLICT (conversation_id, member_id) DO UPDATE SET
+                  last_read_message_id = CASE WHEN excluded.last_read_at > coalesce(cp.last_read_at, '-infinity')
+                                              THEN excluded.last_read_message_id ELSE cp.last_read_message_id END,
+                  last_read_at = greatest(cp.last_read_at, excluded.last_read_at), updated_at = now()"""),
+        {"id": stable("conversation_participant", cmd.conversation_id, actor), "c": cmd.conversation_id, "m": actor,
+         "msg": cmd.last_read_message_id, "at": msg.created_at})
+    return {"conversation_id": str(cmd.conversation_id)}
+
+
+def _participant_flag(conn: Connection, actor: UUID, cid: UUID, column: str, value: bool) -> dict:
+    _need_conversation(conn, cid)
+    conn.execute(
+        text(f"""INSERT INTO conversation_participant AS cp (id, conversation_id, member_id, {column})
+                 VALUES (:id, :c, :m, :v)
+                 ON CONFLICT (conversation_id, member_id) DO UPDATE SET {column} = excluded.{column}, updated_at = now()"""),
+        {"id": stable("conversation_participant", cid, actor), "c": cid, "m": actor, "v": value})
+    return {column: value}
+
+
+def set_muted(conn: Connection, actor: UUID, cmd: SetMuted) -> dict:
+    return _participant_flag(conn, actor, cmd.conversation_id, "muted", cmd.muted)
+
+
+def archive_for_me(conn: Connection, actor: UUID, cmd: SetArchived) -> dict:
+    return _participant_flag(conn, actor, cmd.conversation_id, "archived", cmd.archived)
+
+
+def member_block(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
+    if cmd.member_id == actor:
+        raise Problem(422, "invalid_command", "Du kannst dich nicht selbst blockieren")
+    if not conn.execute(text("SELECT 1 FROM member WHERE id = :m"), {"m": cmd.member_id}).first():
+        raise Problem(404, "not_found", "Person nicht gefunden")
+    conn.execute(text("""INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (:id, :a, :b)
+                         ON CONFLICT (member_id, blocked_member_id) DO NOTHING"""),
+                 {"id": stable("member_block", actor, cmd.member_id), "a": actor, "b": cmd.member_id})
+    return {"member_id": str(cmd.member_id), "blocked": True}
+
+
+def member_unblock(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
+    conn.execute(text("DELETE FROM member_block WHERE member_id = :a AND blocked_member_id = :b"),
+                 {"a": actor, "b": cmd.member_id})
+    return {"member_id": str(cmd.member_id), "blocked": False}
+
+
+HANDLERS: dict = {
+    "message.send": (MessageSend, message_send),
+    "message.edit": (MessageEdit, message_edit),
+    "message.delete": (MessageRef, message_delete),
+    "conversation.create_topic": (TopicCreate, topic_create),
+    "conversation.update": (ConversationUpdate, conversation_update),
+    "conversation.create_dm": (DmCreate, dm_create),
+    "conversation.add_participants": (DmAdd, dm_add_participants),
+    "conversation.leave": (ConversationRef, dm_leave),
+    "conversation.mark_read": (MarkRead, mark_read),
+    "conversation.set_muted": (SetMuted, set_muted),
+    "conversation.archive_for_me": (SetArchived, archive_for_me),
+    "member.block": (MemberRef, member_block),
+    "member.unblock": (MemberRef, member_unblock),
+}
+
+
+# ---------------------------------------------------------------- REST: Verlauf (F-CHAT-03 AK12)
+
+def _iso(v: datetime | None) -> str | None:
+    """Wie `toISOString()` und der Sync: Millisekunden, Z (AGENTS.md)."""
+    return None if v is None else v.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{v.microsecond // 1000:03d}Z"
+
+
+@router.get("/conversations/{conversation_id}/messages")
+def history(conversation_id: UUID, p: CurrentPrincipal, before: datetime | None = None, before_id: UUID | None = None,
+            limit: Annotated[int, Query(ge=1, le=100)] = 50) -> dict:
+    """Ältere Nachrichten mit Cursor (created_at, id), neueste zuerst. Gelöschte kommen ohne Text."""
+    with tx(p.member_id) as conn:
+        if _conversation(conn, conversation_id) is None:
+            raise Problem(404, "not_found", "Unterhaltung nicht gefunden")
+        rows = conn.execute(
+            text("""SELECT x.id, x.author_id, CASE WHEN x.deleted_at IS NULL THEN x.body ELSE '' END AS body,
+                           x.created_at, x.edited_at, x.deleted_at, x.deleted_by, x.reply_to_id, x.mention_ids,
+                           x.moderation_state, m.display_name, m.avatar_color,
+                           coalesce((SELECT jsonb_agg(jsonb_build_object('emoji', r.emoji, 'member_id', r.member_id))
+                                     FROM message_reaction r WHERE r.message_id = x.id), '[]') AS reactions
+                    FROM message x JOIN member m ON m.id = x.author_id
+                    WHERE x.conversation_id = :c
+                      AND (CAST(:b AS timestamptz) IS NULL OR (x.created_at, x.id) < (CAST(:b AS timestamptz), CAST(:bi AS uuid)))
+                    ORDER BY x.created_at DESC, x.id DESC LIMIT :n"""),
+            {"c": conversation_id, "b": before, "bi": before_id or UUID(int=0), "n": limit + 1}).mappings().all()
+    page = []
+    for r in rows[:limit]:
+        row = {k: (str(v) if isinstance(v, UUID) else v) for k, v in r.items()}
+        for k in ("created_at", "edited_at", "deleted_at"):
+            row[k] = _iso(r[k])
+        page.append(row)
+    return {"messages": page, "has_more": len(rows) > limit}

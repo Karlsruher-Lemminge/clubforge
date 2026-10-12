@@ -1,6 +1,6 @@
 """Commands (SPEC-v2 § 4.1, § 4.5): POST /api/v1/commands/{name}, idempotent über Idempotency-Key.
 
-Im Spike: commitment.set, message.send, reaction.set; Rudel-Commands in rudel.py.
+Im Spike: commitment.set, reaction.set; Rudel-Commands in rudel.py, Unterhaltungen in chats.py.
 """
 
 import json
@@ -16,6 +16,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
 from . import authz
+from . import chats as chat_cmds
 from . import events as event_cmds
 from . import rudel as rudel_cmds
 from .auth import CurrentPrincipal
@@ -32,13 +33,6 @@ class CommitmentSet(BaseModel):
     status: Literal["going", "maybe", "declined"]
     comment: str | None = Field(default=None, max_length=140)
     member_id: UUID | None = None  # für andere setzen (Verantwortliche, F-RSVP-05)
-
-
-class MessageSend(BaseModel):
-    id: UUID
-    conversation_id: UUID
-    body: str = Field(min_length=1, max_length=4000)
-    reply_to_id: UUID | None = None
 
 
 class ReactionSet(BaseModel):
@@ -155,30 +149,7 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
     return {"status": status, "waitlist_pos": pos, "stats": stats}
 
 
-# ---------------------------------------------------------------- message.send / reaction.set
-
-
-def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
-    conv = conn.execute(text("SELECT id, kind, rudel_id FROM conversation WHERE id = :c"),
-                        {"c": cmd.conversation_id}).one_or_none()
-    if conv is None or not authz.db_is_rudel_member(conn, actor, conv.rudel_id):
-        raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
-    if conn.execute(text("SELECT archived_at FROM rudel WHERE id = :r"), {"r": conv.rudel_id}).scalar_one() is not None:
-        raise Problem(409, "rudel_archived", "Das Rudel ist archiviert")  # F-RUD-05 AK3
-    existing = conn.execute(text("SELECT author_id FROM message WHERE id = :id"), {"id": cmd.id}).one_or_none()
-    if existing is not None:
-        if existing.author_id != actor:
-            raise Problem(409, "conflict", "ID bereits vergeben")
-        return {"id": str(cmd.id), "duplicate": True}
-    conn.execute(
-        text("""INSERT INTO message (id, conversation_id, author_id, body, reply_to_id)
-                VALUES (:id, :c, :a, :b, :r)"""),
-        {"id": cmd.id, "c": cmd.conversation_id, "a": actor, "b": cmd.body, "r": cmd.reply_to_id},
-    )
-    conn.execute(text("UPDATE conversation SET last_message_at = now(), updated_at = now() WHERE id = :c"),
-                 {"c": cmd.conversation_id})
-    emit(conn, "MessagePosted", "conversation", cmd.conversation_id, actor, {"message_id": cmd.id})
-    return {"id": str(cmd.id)}
+# ---------------------------------------------------------------- reaction.set
 
 
 def reaction_set(conn: Connection, actor: UUID, cmd: ReactionSet) -> dict:
@@ -202,8 +173,9 @@ def reaction_set(conn: Connection, actor: UUID, cmd: ReactionSet) -> dict:
 
 HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel], dict]]] = {
     "commitment.set": (CommitmentSet, commitment_set),  # type: ignore[dict-item]
-    "message.send": (MessageSend, message_send),  # type: ignore[dict-item]
     "reaction.set": (ReactionSet, reaction_set),  # type: ignore[dict-item]
+    # Unterhaltungen (F-CHAT)
+    **chat_cmds.HANDLERS,  # type: ignore[dict-item]
     # Rudel (F-RUD, Katalog SPEC-v2 § 4.5)
     "rudel.create": (rudel_cmds.RudelCreate, rudel_cmds.rudel_create),  # type: ignore[dict-item]
     "rudel.update": (rudel_cmds.RudelUpdate, rudel_cmds.rudel_update),  # type: ignore[dict-item]

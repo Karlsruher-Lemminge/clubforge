@@ -1,0 +1,601 @@
+/**
+ * Unterhaltung (F-CHAT-03…06): Nachrichten mit Antworten, Reaktionen, @Erwähnungen, Bearbeiten und Löschen, Lesestand,
+ * Entwurf und Nachladen älterer Nachrichten. Gilt für Kanäle, Themen, Event-Chats und Direktnachrichten.
+ * Senden ist optimistisch und offline möglich; verbindlich entscheidet der Server (Rechte nur als Hinweis).
+ */
+import {
+  blockMember,
+  deleteMessage,
+  editMessage,
+  fmtDay,
+  fmtTime,
+  markRead,
+  saveDraft,
+  sendMessage,
+  setReaction,
+  unblockMember,
+} from '@clubforge/core';
+import { usePowerSync } from '@powersync/react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { type MessageRow, useConversation, useMentionCandidates, useMessages, useMyBlocks } from '../data';
+import { useSession, useMe } from '../session';
+import { Avatar, Button, Loading, Muted, Row } from './kit';
+import { type Theme, useTheme } from './theme';
+
+const QUICK = ['👍', '❤️', '😂', '🎉'];
+const READ_DELAY_MS = 1500;
+const MENTION_AT_END = /(?:^|\s)@([^\s@]*)$/;
+/** Hervorhebung: das Wort nach dem @ (Anzeigenamen mit Leerzeichen werden bis zum ersten Wort hervorgehoben). */
+const MENTION_TOKEN = /@\p{L}[\p{L}\-]*/gu;
+
+type Msg = MessageRow;
+
+/** Antwort des REST-Verlaufs (server/clubforge/chats.py) in die Form der lokalen Abfrage bringen. */
+interface HistoryMessage {
+  id: string;
+  author_id: string;
+  body: string;
+  created_at: string;
+  edited_at: string | null;
+  deleted_at: string | null;
+  deleted_by: string | null;
+  reply_to_id: string | null;
+  mention_ids: string[];
+  moderation_state: string;
+  display_name: string | null;
+  avatar_color: string | null;
+  reactions: { emoji: string; member_id: string }[];
+}
+
+const parseIds = (raw: string | null): string[] => {
+  try {
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+};
+
+/** `conversationId` fehlt kurz nach dem Beitritt, bis der Kanal über den Sync ankommt. */
+export function Chat({ conversationId, occurrenceId }: { conversationId: string | null; occurrenceId?: string }) {
+  return conversationId ? <ChatView conversationId={conversationId} occurrenceId={occurrenceId} /> : <Loading label="Kanal wird geladen …" />;
+}
+
+function ChatView({ conversationId, occurrenceId }: { conversationId: string; occurrenceId?: string }) {
+  const t = useTheme();
+  const db = usePowerSync();
+  const me = useMe();
+  const { auth } = useSession();
+  const [limit, setLimit] = useState(60);
+  const { messages: local } = useMessages(conversationId, limit);
+  const { conversation: conv } = useConversation(conversationId);
+  const blocks = useMyBlocks();
+  const [draft, setDraft] = useState('');
+  const [loadedDraft, setLoadedDraft] = useState(false);
+  const [picker, setPicker] = useState<string | null>(null);
+  const [armed, setArmed] = useState<string | null>(null);
+  const [reply, setReply] = useState<Msg | null>(null);
+  const [editing, setEditing] = useState<Msg | null>(null);
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [shown, setShown] = useState<Record<string, boolean>>({});
+  const [older, setOlder] = useState<Msg[]>([]);
+  const [noMoreOlder, setNoMoreOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [hint, setHint] = useState<string | null>(null);
+  const atBottom = useRef(true);
+  // Lesestand beim Öffnen: davor liegende Nachrichten sind „gelesen“, danach beginnt die Markierung „Neu“
+  const readSnapshot = useRef<string | null>(null);
+  if (readSnapshot.current === null && conv) readSnapshot.current = conv.last_read_at ?? '';
+
+  const eventChat = conv?.kind === 'event' || (!conv && !!occurrenceId);
+  const isAdmin = conv?.my_role === 'admin' || (!!conv?.club_admin && conv?.my_role != null);
+  const canMentionAll = !!conv && (conv.kind === 'channel' || conv.kind === 'topic') && (isAdmin || conv.mention_all > 0);
+
+  // Wechselt die Unterhaltung in derselben Ansicht, beginnt alles von vorn
+  const shownConversation = useRef(conversationId);
+  useEffect(() => {
+    if (shownConversation.current === conversationId) return;
+    shownConversation.current = conversationId;
+    readSnapshot.current = null;
+    markedOnce.current = false;
+    atBottom.current = true;
+    setLimit(60);
+    setOlder([]);
+    setNoMoreOlder(false);
+    setReply(null);
+    setEditing(null);
+    setPicked({});
+    setHint(null);
+  }, [conversationId]);
+
+  // Entwurf laden (einmal je Unterhaltung) und mit kleiner Verzögerung speichern (F-CHAT-03 AK11)
+  useEffect(() => {
+    setLoadedDraft(false);
+    setDraft('');
+    let live = true;
+    void db.getOptional<{ body: string }>('SELECT body FROM draft WHERE id = ?', [conversationId]).then((r) => {
+      if (!live) return;
+      // Hat die Person schon getippt, bevor der Entwurf geladen ist, gewinnt das Getippte
+      setDraft((cur) => (cur === '' ? (r?.body ?? '') : cur));
+      setLoadedDraft(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, conversationId]);
+  useEffect(() => {
+    if (!loadedDraft || editing) return;
+    const id = setTimeout(() => void saveDraft(db, conversationId, draft), 400);
+    return () => clearTimeout(id);
+  }, [db, conversationId, loadedDraft, draft, editing]);
+
+  // Beim Verlassen sofort speichern, damit ein Entwurf nicht in der Verzögerung verloren geht
+  const draftNow = useRef({ draft, editing: false, ready: false });
+  draftNow.current = { draft, editing: !!editing, ready: loadedDraft };
+  useEffect(
+    () => () => {
+      if (draftNow.current.ready && !draftNow.current.editing) void saveDraft(db, conversationId, draftNow.current.draft);
+    },
+    [db, conversationId],
+  );
+
+  // Gelesen, sobald geöffnet und unten. Beim Öffnen sofort; kommen danach Nachrichten dazu (Schlag auf Schlag im Chat),
+  // wird gebündelt: sonst schickt jede Nachricht einen Command „gelesen“ hinterher, und der Lesestand kommt als weitere
+  // Änderung zurück – das belastete gerade im Moment der nächsten Nachricht (E2E-Messung 04).
+  const latest = local[0];
+  const markedOnce = useRef(false);
+  const pendingRead = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    // erst, wenn der Lesestand beim Öffnen festgehalten ist (sonst verschwindet die Markierung „Neu“ sofort)
+    if (!conv || !latest || latest.author_id === me || !atBottom.current) return;
+    if (!markedOnce.current) {
+      markedOnce.current = true;
+      void markRead(db, me, conversationId);
+      return;
+    }
+    if (pendingRead.current) clearTimeout(pendingRead.current);
+    pendingRead.current = setTimeout(() => {
+      pendingRead.current = null;
+      void markRead(db, me, conversationId);
+    }, READ_DELAY_MS);
+  }, [db, me, conversationId, conv?.id, latest?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Beim Verlassen nachholen, was noch aussteht
+  useEffect(
+    () => () => {
+      if (pendingRead.current) {
+        clearTimeout(pendingRead.current);
+        void markRead(db, me, conversationId);
+      }
+    },
+    [db, me, conversationId],
+  );
+
+  const blockedIds = useMemo(() => new Set(blocks.data.map((b) => b.member_id)), [blocks.data]);
+  const data: Msg[] = useMemo(() => {
+    const seen = new Set(local.map((m) => m.id));
+    return [...local, ...older.filter((m) => !seen.has(m.id))];
+  }, [local, older]);
+
+  const mentionQuery = MENTION_AT_END.exec(draft)?.[1] ?? null;
+  const candidates = useMentionCandidates(conversationId, mentionQuery);
+  const options = [
+    ...(canMentionAll && mentionQuery !== null && 'alle'.startsWith(mentionQuery.toLowerCase()) ? [{ id: '*', display_name: 'alle', avatar_color: null }] : []),
+    ...candidates,
+  ];
+
+  // ------------------------------------------------------------ Schreibrechte als Hinweis (der Server entscheidet)
+  let blockedReason: string | null = null;
+  if (conv) {
+    if (conv.rudel_archived_at) blockedReason = 'Dieses Rudel ist archiviert – Schreiben ist nicht mehr möglich.';
+    else if (conv.kind === 'channel' && !(isAdmin || conv.channel_post > 0)) blockedReason = 'In diesem Kanal schreiben nur bestimmte Personen.';
+    else if (conv.kind === 'topic' && conv.locked) blockedReason = 'Dieses Thema ist gesperrt.';
+    else if (conv.kind === 'topic' && conv.admins_only_post && !isAdmin) blockedReason = 'In diesem Thema schreiben nur Rudel-Admins.';
+    else if (conv.kind === 'dm' && !parseIds(conv.participant_ids).includes(me)) blockedReason = 'Du bist nicht mehr Teil dieser Unterhaltung.';
+  }
+
+  const resetComposer = () => {
+    setDraft('');
+    setPicked({});
+    setReply(null);
+    setEditing(null);
+    setHint(null);
+    void saveDraft(db, conversationId, '');
+  };
+
+  const send = () => {
+    const body = draft.trim();
+    if (!body) return;
+    const names = Object.keys(picked).filter((n) => body.includes(`@${n}`));
+    const mentionIds = names.map((n) => picked[n]);
+    const mentionAll = canMentionAll && /(^|\s)@alle(\s|$)/.test(body);
+    if (editing) {
+      const keep = parseIds(editing.mention_ids).filter((x) => x !== '*');
+      const all = parseIds(editing.mention_ids).includes('*') || mentionAll;
+      void editMessage(db, editing.id, body, { mentionIds: [...new Set([...keep, ...mentionIds])], mentionAll: all });
+      setDraft('');
+      setPicked({});
+      setEditing(null);
+      return;
+    }
+    atBottom.current = true;
+    void sendMessage(db, me, conversationId, body, {
+      replyTo: reply?.id ?? null,
+      mentionIds,
+      mentionAll,
+      occurrenceId: eventChat && !conv ? occurrenceId : undefined,
+    });
+    resetComposer();
+  };
+
+  const pickMention = (o: { id: string; display_name: string }) => {
+    const next = draft.replace(MENTION_AT_END, (m) => `${m.startsWith(' ') || m.startsWith('\n') ? m[0] : ''}@${o.display_name} `);
+    setDraft(next);
+    if (o.id !== '*') setPicked({ ...picked, [o.display_name]: o.id });
+  };
+
+  const loadOlder = async () => {
+    const oldest = data[data.length - 1];
+    if (!oldest || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const q = `before=${encodeURIComponent(oldest.created_at)}&before_id=${oldest.id}&limit=50`;
+      const res = await auth.apiGet<{ messages: HistoryMessage[]; has_more: boolean }>(`/api/v1/conversations/${conversationId}/messages?${q}`);
+      setOlder((cur) => [
+        ...cur,
+        ...res.messages.map(
+          (m): Msg => ({
+            ...m,
+            reactions: JSON.stringify(m.reactions),
+            mention_ids: JSON.stringify(m.mention_ids),
+            reply_body: null,
+            reply_deleted_at: null,
+            reply_author: null,
+            pending: 0,
+            blocked: blockedIds.has(m.author_id) ? 1 : 0,
+          }),
+        ),
+      ]);
+      setNoMoreOlder(!res.has_more);
+      setHint(null);
+    } catch {
+      setHint('Ältere Nachrichten brauchen eine Verbindung.');
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  const localExhausted = local.length < limit;
+  const showOlderButton = localExhausted && !noMoreOlder && data.length > 0;
+
+  // Aktionen stabil halten, damit memoisierte Zeilen nicht bei jedem Tippen neu gezeichnet werden
+  const armedRef = useRef<string | null>(null);
+  const actions = useMemo<ItemActions>(() => {
+    const arm = (key: string, run: () => void) => {
+      if (armedRef.current === key) {
+        armedRef.current = null;
+        setArmed(null);
+        run();
+      } else {
+        armedRef.current = key;
+        setArmed(key);
+      }
+    };
+    return {
+      toggle: (id) => {
+        armedRef.current = null;
+        setArmed(null);
+        setPicker((cur) => (cur === id ? null : id));
+      },
+      reveal: (id) => setShown((cur) => ({ ...cur, [id]: true })),
+      react: (id, emoji, on) => {
+        setPicker(null);
+        void setReaction(db, me, id, emoji, on);
+      },
+      reply: (m) => {
+        setReply(m);
+        setEditing(null);
+        setPicker(null);
+      },
+      edit: (m) => {
+        setEditing(m);
+        setReply(null);
+        setDraft(m.body);
+        setPicker(null);
+      },
+      remove: (m) =>
+        arm(`${m.id}:delete`, () => {
+          setPicker(null);
+          void deleteMessage(db, me, m.id);
+        }),
+      block: (m, blocked) =>
+        blocked
+          ? (setPicker(null), void unblockMember(db, me, m.author_id))
+          : arm(`${m.id}:block`, () => {
+              setPicker(null);
+              void blockMember(db, me, m.author_id);
+            }),
+    };
+  }, [db, me]);
+  const ctx = useMemo<ItemCtx>(
+    () => ({ me, t, canModerate: isAdmin && (conv?.kind === 'channel' || conv?.kind === 'topic'), canReply: !blockedReason, blockedIds, actions }),
+    [me, t, isAdmin, conv?.kind, blockedReason, blockedIds, actions],
+  );
+
+  const renderItem = useCallback(
+    ({ item: m, index }: { item: Msg; index: number }) => {
+      const mine = m.author_id === me;
+      // „Neu“-Trenner über der ältesten ungelesenen Nachricht anderer
+      const snap = readSnapshot.current;
+      const prev = data[index + 1];
+      const firstUnread = !!snap && !mine && !m.deleted_at && m.created_at > snap && (!prev || prev.created_at <= snap || prev.author_id === me);
+      return (
+        <MessageItem
+          m={m}
+          mine={mine}
+          firstUnread={firstUnread}
+          open={picker === m.id}
+          armed={armed?.startsWith(m.id) ? armed : null}
+          revealed={!!shown[m.id]}
+          ctx={ctx}
+        />
+      );
+    },
+    [data, me, picker, armed, shown, ctx],
+  );
+
+  return (
+    <KeyboardAvoidingView testID="channel" style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <FlatList
+        testID="messages"
+        inverted
+        data={data}
+        keyExtractor={(m) => m.id}
+        contentContainerStyle={styles.list}
+        onScroll={(e) => {
+          atBottom.current = e.nativeEvent.contentOffset.y < 120;
+        }}
+        scrollEventThrottle={100}
+        onEndReached={() => local.length >= limit && setLimit(limit + 60)}
+        initialNumToRender={12}
+        windowSize={5}
+        maxToRenderPerBatch={8}
+        renderItem={renderItem}
+        ListEmptyComponent={<Muted style={{ textAlign: 'center', padding: 24 }}>Noch keine Nachrichten.</Muted>}
+        ListFooterComponent={
+          showOlderButton ? (
+            <View style={{ alignItems: 'center', padding: 8 }}>
+              <Button testID="load-older" kind="secondary" label={loadingOlder ? 'Lädt …' : 'Ältere Nachrichten laden'} onPress={() => void loadOlder()} disabled={loadingOlder} />
+              {hint ? <Muted style={{ marginTop: 4 }}>{hint}</Muted> : null}
+            </View>
+          ) : null
+        }
+      />
+      {blockedReason ? (
+        <Muted testID="post-note" style={{ textAlign: 'center', padding: 12 }}>
+          {blockedReason}
+        </Muted>
+      ) : (
+        <View style={[styles.composerWrap, { borderTopColor: t.border, backgroundColor: t.surface }]}>
+          {reply || editing ? (
+            <Row style={{ justifyContent: 'space-between', paddingHorizontal: 10, paddingTop: 6 }}>
+              <Text testID={editing ? 'edit-bar' : 'reply-bar'} numberOfLines={1} style={{ color: t.muted, fontSize: 12, flex: 1 }}>
+                {editing ? 'Nachricht bearbeiten' : `Antwort an ${reply?.display_name ?? ''}: ${reply?.body ?? ''}`}
+              </Text>
+              <Pressable testID="composer-cancel" onPress={() => (editing ? (setEditing(null), setDraft('')) : setReply(null))}>
+                <Text style={{ color: t.primary, fontWeight: '700' }}>Abbrechen</Text>
+              </Pressable>
+            </Row>
+          ) : null}
+          {options.length > 0 && mentionQuery !== null ? (
+            <View testID="mention-options" style={[styles.options, { borderColor: t.border, backgroundColor: t.surface }]}>
+              {options.map((o) => (
+                <Pressable key={o.id} testID="mention-option" onPress={() => pickMention(o)} style={styles.option}>
+                  <Avatar name={o.display_name} color={o.avatar_color} size={22} />
+                  <Text style={{ color: t.text }}>{o.id === '*' ? '@alle (alle Mitglieder des Rudels)' : o.display_name}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <View style={styles.composer}>
+            <TextInput
+              testID="composer"
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="Nachricht schreiben"
+              placeholderTextColor={t.muted}
+              onSubmitEditing={send}
+              style={[styles.input, { color: t.text, borderColor: t.border }]}
+            />
+            <Button testID="send" label={editing ? 'Speichern' : 'Senden'} onPress={send} disabled={!draft.trim()} />
+          </View>
+        </View>
+      )}
+    </KeyboardAvoidingView>
+  );
+}
+
+
+interface ItemActions {
+  toggle: (id: string) => void;
+  reveal: (id: string) => void;
+  react: (id: string, emoji: string, on: boolean) => void;
+  reply: (m: Msg) => void;
+  edit: (m: Msg) => void;
+  remove: (m: Msg) => void;
+  block: (m: Msg, alreadyBlocked: boolean) => void;
+}
+
+interface ItemCtx {
+  me: string;
+  t: Theme;
+  canModerate: boolean;
+  canReply: boolean;
+  blockedIds: Set<string>;
+  actions: ItemActions;
+}
+
+interface ItemProps {
+  m: Msg;
+  mine: boolean;
+  firstUnread: boolean;
+  open: boolean;
+  armed: string | null;
+  revealed: boolean;
+  ctx: ItemCtx;
+}
+
+const WATCHED: (keyof Msg)[] = [
+  'id', 'body', 'edited_at', 'deleted_at', 'deleted_by', 'pending', 'blocked', 'reactions', 'reply_to_id', 'reply_body',
+  'reply_deleted_at', 'reply_author', 'mention_ids', 'moderation_state', 'display_name', 'avatar_color', 'created_at',
+];
+
+/**
+ * Eine Zeile der Nachrichtenliste. Memoisiert: Der Sync liefert bei jeder Änderung neue Zeilenobjekte, gezeichnet wird
+ * nur, was sich im Inhalt geändert hat (gemessen: das Neuzeichnen aller Zeilen war der größte Teil der Latenz im Chat).
+ */
+const MessageItem = memo(
+  function MessageItem({ m, mine, firstUnread, open, armed, revealed, ctx }: ItemProps) {
+    const { t, me, actions: a } = ctx;
+    const counts = useMemo(() => {
+      const out = new Map<string, { n: number; mine: boolean }>();
+      for (const r of JSON.parse(m.reactions || '[]') as { emoji: string; member_id: string }[]) {
+        const c = out.get(r.emoji) ?? { n: 0, mine: false };
+        out.set(r.emoji, { n: c.n + 1, mine: c.mine || r.member_id === me });
+      }
+      return out;
+    }, [m.reactions, me]);
+
+    if (m.blocked && !revealed && !mine) {
+      return (
+        <Pressable testID="blocked-message" onPress={() => a.reveal(m.id)} style={[styles.collapsed, { borderColor: t.border }]}>
+          <Muted>Nachricht einer blockierten Person · Tippen zum Anzeigen</Muted>
+        </Pressable>
+      );
+    }
+    const color = mine ? t.onPrimary : t.text;
+    const italic = { color, fontSize: 15, fontStyle: 'italic' as const };
+    let body;
+    if (m.deleted_at) {
+      body = <Text style={italic}>{m.deleted_by && m.deleted_by !== m.author_id ? 'Von der Moderation gelöscht' : 'Nachricht gelöscht'}</Text>;
+    } else if (m.moderation_state === 'removed' || m.moderation_state === 'hidden') {
+      body = <Text style={italic}>Ausgeblendet</Text>;
+    } else {
+      const mentioned = parseIds(m.mention_ids).length > 0;
+      const parts = mentioned ? m.body.split(MENTION_TOKEN) : [m.body];
+      const tokens = mentioned ? (m.body.match(MENTION_TOKEN) ?? []) : [];
+      body = (
+        <Text style={{ color, fontSize: 15 }}>
+          {parts.map((p, i) => (
+            <Text key={i}>
+              {p}
+              {tokens[i] ? <Text style={{ fontWeight: '700', color: mine ? t.onPrimary : t.primary }}>{tokens[i]}</Text> : null}
+            </Text>
+          ))}
+        </Text>
+      );
+    }
+    const alreadyBlocked = ctx.blockedIds.has(m.author_id);
+    return (
+      <View>
+        {firstUnread ? (
+          <View testID="new-divider" style={styles.divider}>
+            <View style={[styles.line, { backgroundColor: t.accent }]} />
+            <Text style={{ color: t.primary, fontWeight: '700', fontSize: 12 }}>Neu</Text>
+            <View style={[styles.line, { backgroundColor: t.accent }]} />
+          </View>
+        ) : null}
+        <View style={[styles.msgRow, mine && { flexDirection: 'row-reverse' }]}>
+          {!mine ? <Avatar name={m.display_name} color={m.avatar_color} size={28} /> : null}
+          <View style={{ maxWidth: '78%', gap: 4, alignItems: mine ? 'flex-end' : 'flex-start' }}>
+            <Pressable
+              testID="message"
+              onLongPress={() => a.toggle(m.id)}
+              onPress={() => a.toggle(m.id)}
+              style={[styles.bubble, { backgroundColor: mine ? t.primary : t.surface, borderColor: t.border }]}
+            >
+              {!mine ? <Text style={{ color: t.primary, fontWeight: '700', fontSize: 12 }}>{m.display_name}</Text> : null}
+              {m.reply_to_id && !m.deleted_at ? (
+                <View testID="reply-quote" style={[styles.quote, { borderLeftColor: mine ? t.onPrimary : t.accent }]}>
+                  <Text numberOfLines={2} style={{ color: mine ? t.onPrimary : t.muted, fontSize: 12, opacity: 0.9 }}>
+                    {m.reply_author ? `${m.reply_author}: ` : ''}
+                    {m.reply_deleted_at ? 'Nachricht gelöscht' : (m.reply_body ?? 'Ältere Nachricht')}
+                  </Text>
+                </View>
+              ) : null}
+              {body}
+              <Text style={{ color: mine ? t.onPrimary : t.muted, opacity: 0.8, fontSize: 11 }}>
+                {fmtDay(m.created_at)} {fmtTime(m.created_at)}
+                {m.edited_at && !m.deleted_at ? ' · bearbeitet' : ''}
+                {m.pending > 0 ? ' · wird gesendet' : ''}
+              </Text>
+            </Pressable>
+            {counts.size > 0 || open ? (
+              <Row style={{ flexWrap: 'wrap', gap: 4 }}>
+                {[
+                  ...counts.entries(),
+                  ...(open ? QUICK.filter((e) => !counts.has(e)).map((e): [string, { n: number; mine: boolean }] => [e, { n: 0, mine: false }]) : []),
+                ].map(([emoji, c]) => (
+                  <Pressable
+                    key={emoji}
+                    testID={`reaction-${emoji}`}
+                    onPress={() => a.react(m.id, emoji, !c.mine)}
+                    style={[styles.reaction, { borderColor: c.mine ? t.primary : t.border, backgroundColor: t.surface }]}
+                  >
+                    <Text style={{ color: t.text, fontSize: 13 }}>
+                      {emoji}
+                      {c.n ? ` ${c.n}` : ''}
+                    </Text>
+                  </Pressable>
+                ))}
+              </Row>
+            ) : null}
+            {open && !m.deleted_at ? (
+              <Row style={{ flexWrap: 'wrap', gap: 4 }}>
+                {ctx.canReply ? <Button testID="msg-reply" kind="secondary" label="Antworten" onPress={() => a.reply(m)} /> : null}
+                {mine && m.pending === 0 ? <Button testID="msg-edit" kind="secondary" label="Bearbeiten" onPress={() => a.edit(m)} /> : null}
+                {(mine || ctx.canModerate) && m.pending === 0 ? (
+                  <Button
+                    testID="msg-delete"
+                    kind="secondary"
+                    color="#c53030"
+                    label={armed === `${m.id}:delete` ? 'Wirklich löschen?' : 'Löschen'}
+                    onPress={() => a.remove(m)}
+                  />
+                ) : null}
+                {!mine ? (
+                  <Button
+                    testID="msg-block"
+                    kind="secondary"
+                    color="#c53030"
+                    label={alreadyBlocked ? 'Blockade aufheben' : armed === `${m.id}:block` ? 'Wirklich blockieren?' : 'Person blockieren'}
+                    onPress={() => a.block(m, alreadyBlocked)}
+                  />
+                ) : null}
+              </Row>
+            ) : null}
+          </View>
+        </View>
+      </View>
+    );
+  },
+  (p, n) =>
+    p.ctx === n.ctx && p.mine === n.mine && p.firstUnread === n.firstUnread && p.open === n.open && p.armed === n.armed &&
+    p.revealed === n.revealed && WATCHED.every((k) => p.m[k] === n.m[k]),
+);
+
+const styles = StyleSheet.create({
+  list: { padding: 12, gap: 10 },
+  msgRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  bubble: { borderRadius: 14, padding: 10, borderWidth: StyleSheet.hairlineWidth, gap: 2 },
+  quote: { borderLeftWidth: 3, paddingLeft: 6, marginBottom: 2 },
+  reaction: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  composerWrap: { borderTopWidth: StyleSheet.hairlineWidth },
+  composer: { flexDirection: 'row', gap: 8, padding: 10, alignItems: 'center' },
+  input: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  options: { marginHorizontal: 10, marginTop: 6, borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8 },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
+  line: { flex: 1, height: 1 },
+  collapsed: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, padding: 8, alignSelf: 'center' },
+});
