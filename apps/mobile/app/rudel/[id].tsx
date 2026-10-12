@@ -1,132 +1,330 @@
-/** Rudel-Kanal: Chat mit Reaktionen (Mockup Bildschirm 6). Senden ist optimistisch und offline möglich. */
-import { fmtDay, fmtTime, sendMessage, setReaction } from '@clubforge/core';
+/** Rudel-Seite (F-RUD-02): Kopf mit Beitreten/Verlassen, Tabs Kanal, Mitglieder und Infos. */
+import {
+  addRudelMember,
+  archiveRudel,
+  CAPABILITIES,
+  type Capability,
+  type CapabilitySubject,
+  decideJoinRequest,
+  hideRudel,
+  joinRudel,
+  leaveRudel,
+  removeRudelMember,
+  setRudelCapabilities,
+  setRudelRole,
+  updateRudel,
+} from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { ScrollView, TextInput, View } from 'react-native';
 
-import { useMessages, useRudel } from '../../src/data';
+import {
+  type GrantRow,
+  type RudelRow,
+  useAddableMembers,
+  useCapabilityGrants,
+  useClubRoles,
+  useIsClubAdmin,
+  useJoinRequests,
+  useRudel,
+  useRudelMembers,
+} from '../../src/data';
 import { useMe } from '../../src/session';
-import { Avatar, Button, Empty, Loading, Muted, Row, Title } from '../../src/ui/kit';
+import { Channel } from '../../src/ui/channel';
+import { Avatar, Body, Button, Card, Empty, Loading, Muted, Pill, Row, Title } from '../../src/ui/kit';
+import { RudelForm } from '../../src/ui/rudel-form';
+import { CAPABILITY_LABEL, iconEmoji, VISIBILITY } from '../../src/ui/rudel-meta';
 import { useTheme } from '../../src/ui/theme';
 
-const QUICK = ['👍', '❤️', '😂', '🎉'];
+type Tab = 'kanal' | 'mitglieder' | 'info';
 
-export default function Channel() {
+/** Zweistufig: erst „Sicher?“, dann ausführen – für Austreten, Entfernen, Archivieren. */
+function ConfirmButton({ label, confirmLabel = 'Wirklich?', onConfirm, testID }: { label: string; confirmLabel?: string; onConfirm: () => void; testID: string }) {
+  const [armed, setArmed] = useState(false);
+  return (
+    <Button
+      testID={testID}
+      kind="secondary"
+      color="#c53030"
+      label={armed ? confirmLabel : label}
+      onPress={() => {
+        if (armed) {
+          setArmed(false);
+          onConfirm();
+        } else setArmed(true);
+      }}
+    />
+  );
+}
+
+export default function RudelPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const db = usePowerSync();
   const me = useMe();
   const { rudel, isLoading } = useRudel(id);
-  const [limit, setLimit] = useState(60);
-  const { messages } = useMessages(rudel?.conversation_id, limit);
-  const [draft, setDraft] = useState('');
-  const [picker, setPicker] = useState<string | null>(null);
+  const isClubAdmin = useIsClubAdmin();
+  const [tab, setTab] = useState<Tab | null>(null);
 
   if (isLoading) return <Loading />;
-  if (!rudel?.conversation_id) return <Empty>Diesen Kanal gibt es (für dich) nicht.</Empty>;
-  const conversationId = rudel.conversation_id;
+  if (!rudel) return <Empty>Dieses Rudel gibt es (für dich) nicht.</Empty>;
 
-  const send = () => {
-    const body = draft.trim();
-    if (!body) return;
-    setDraft('');
-    void sendMessage(db, me, conversationId, body);
-  };
+  const member = rudel.my_role !== null;
+  const canManage = rudel.my_role === 'admin' || (isClubAdmin && member);
+  const archived = rudel.archived_at !== null;
+  const active: Tab = tab ?? (member ? 'kanal' : 'info');
 
   return (
-    <KeyboardAvoidingView testID="channel" style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={[styles.header, { borderBottomColor: t.border }]}>
+    <View testID="rudel-page" style={{ flex: 1, backgroundColor: t.bg }}>
+      <View style={{ padding: 12, gap: 8, borderBottomWidth: 1, borderBottomColor: t.border }}>
         <Row>
           <Button kind="secondary" label="‹" onPress={() => (router.canGoBack() ? router.back() : router.replace('/rudel'))} />
           <Avatar name={rudel.name} color={rudel.color} />
-          <Title style={{ fontSize: 20 }}>{rudel.name}</Title>
+          <View style={{ flex: 1 }}>
+            <Title style={{ fontSize: 20 }}>{rudel.name}</Title>
+            <Muted testID="rudel-meta">
+              {[rudel.department_name, VISIBILITY[rudel.visibility].label, `${rudel.member_count} Mitglieder`].filter(Boolean).join(' · ')}
+            </Muted>
+          </View>
+          {archived ? <Pill testID="rudel-archived-pill" label="Archiviert" color="#718096" /> : null}
+        </Row>
+        {!member && !archived ? (
+          <Row>
+            {rudel.request_status === 'pending' ? (
+              <Pill testID="rudel-requested" label="Angefragt – ein Rudel-Admin entscheidet" color="#7c3aed" />
+            ) : (
+              <Button
+                testID="rudel-join"
+                label={rudel.visibility === 'open' ? 'Beitreten' : 'Beitritt anfragen'}
+                onPress={() => void joinRudel(db, me, rudel.id, rudel.visibility)}
+              />
+            )}
+          </Row>
+        ) : null}
+        <Row>
+          {member ? <Tabbtn id="kanal" label="Kanal" active={active} set={setTab} /> : null}
+          <Tabbtn id="mitglieder" label="Mitglieder" active={active} set={setTab} />
+          <Tabbtn id="info" label="Infos" active={active} set={setTab} />
         </Row>
       </View>
-      <FlatList
-        testID="messages"
-        inverted
-        data={messages}
-        keyExtractor={(m) => m.id}
-        contentContainerStyle={styles.list}
-        onEndReached={() => messages.length >= limit && setLimit(limit + 60)}
-        renderItem={({ item: m }) => {
-          const mine = m.author_id === me;
-          const counts = new Map<string, { n: number; mine: boolean }>();
-          for (const r of m.reactions) {
-            const c = counts.get(r.emoji) ?? { n: 0, mine: false };
-            counts.set(r.emoji, { n: c.n + 1, mine: c.mine || r.member_id === me });
-          }
-          return (
-            <View style={[styles.msgRow, mine && { flexDirection: 'row-reverse' }]}>
-              {!mine ? <Avatar name={m.display_name} color={m.avatar_color} size={28} /> : null}
-              <View style={{ maxWidth: '78%', gap: 4, alignItems: mine ? 'flex-end' : 'flex-start' }}>
-                <Pressable
-                  testID="message"
-                  onLongPress={() => setPicker(picker === m.id ? null : m.id)}
-                  onPress={() => setPicker(picker === m.id ? null : m.id)}
-                  style={[styles.bubble, { backgroundColor: mine ? t.primary : t.surface, borderColor: t.border }]}
-                >
-                  {!mine ? <Text style={{ color: t.primary, fontWeight: '700', fontSize: 12 }}>{m.display_name}</Text> : null}
-                  <Text style={{ color: mine ? t.onPrimary : t.text, fontSize: 15 }}>
-                    {m.deleted_at ? 'Nachricht gelöscht' : m.moderation_state === 'hidden' ? 'Ausgeblendet' : m.body}
-                  </Text>
-                  <Text style={{ color: mine ? t.onPrimary : t.muted, opacity: 0.8, fontSize: 11 }}>
-                    {fmtDay(m.created_at)} {fmtTime(m.created_at)}
-                    {m.pending > 0 ? ' · wird gesendet' : ''}
-                  </Text>
-                </Pressable>
-                {counts.size > 0 || picker === m.id ? (
-                  <Row style={{ flexWrap: 'wrap', gap: 4 }}>
-                    {[
-                      ...counts.entries(),
-                      ...(picker === m.id ? QUICK.filter((e) => !counts.has(e)).map((e): [string, { n: number; mine: boolean }] => [e, { n: 0, mine: false }]) : []),
-                    ].map(([emoji, c]) => (
-                        <Pressable
-                          key={emoji}
-                          testID={`reaction-${emoji}`}
-                          onPress={() => {
-                            setPicker(null);
-                            void setReaction(db, me, m.id, emoji, !c.mine);
-                          }}
-                          style={[styles.reaction, { borderColor: c.mine ? t.primary : t.border, backgroundColor: t.surface }]}
-                        >
-                          <Text style={{ color: t.text, fontSize: 13 }}>
-                            {emoji}
-                            {c.n ? ` ${c.n}` : ''}
-                          </Text>
-                        </Pressable>
-                      ))}
-                  </Row>
-                ) : null}
-              </View>
-            </View>
-          );
-        }}
-        ListEmptyComponent={<Muted style={{ textAlign: 'center', padding: 24 }}>Noch keine Nachrichten.</Muted>}
-      />
-      <View style={[styles.composer, { borderTopColor: t.border, backgroundColor: t.surface }]}>
-        <TextInput
-          testID="composer"
-          value={draft}
-          onChangeText={setDraft}
-          placeholder="Nachricht schreiben"
-          placeholderTextColor={t.muted}
-          onSubmitEditing={send}
-          style={[styles.input, { color: t.text, borderColor: t.border }]}
-        />
-        <Button testID="send" label="Senden" onPress={send} disabled={!draft.trim()} />
-      </View>
-    </KeyboardAvoidingView>
+
+      {active === 'kanal' && member ? <Channel conversationId={rudel.conversation_id} archived={archived} /> : null}
+      {active === 'mitglieder' ? <MembersTab rudel={rudel} member={member} canManage={canManage && !archived} me={me} /> : null}
+      {active === 'info' ? <InfoTab rudel={rudel} member={member} canManage={canManage && !archived} isClubAdmin={isClubAdmin} me={me} /> : null}
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  header: { padding: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  list: { padding: 12, gap: 10 },
-  msgRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  bubble: { borderRadius: 14, padding: 10, borderWidth: StyleSheet.hairlineWidth, gap: 2 },
-  reaction: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  composer: { flexDirection: 'row', gap: 8, padding: 10, borderTopWidth: StyleSheet.hairlineWidth, alignItems: 'center' },
-  input: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
-});
+function Tabbtn({ id, label, active, set }: { id: Tab; label: string; active: Tab; set: (t: Tab) => void }) {
+  return <Button kind="toggle" testID={`tab-${id}`} label={label} active={active === id} onPress={() => set(id)} />;
+}
+
+/** Eigene ScrollView statt Screen: Die Seite hat bereits einen festen Kopf. */
+function Scroll({ children, testID }: { children: ReactNode; testID: string }) {
+  return (
+    <ScrollView testID={testID} contentContainerStyle={{ padding: 16, gap: 12, maxWidth: 960, width: '100%', alignSelf: 'center' }}>
+      {children}
+    </ScrollView>
+  );
+}
+
+// ---------------------------------------------------------------- Mitglieder
+
+function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member: boolean; canManage: boolean; me: string }) {
+  const db = usePowerSync();
+  const t = useTheme();
+  const members = useRudelMembers(rudel.id);
+  const requests = useJoinRequests(rudel.id);
+  const [search, setSearch] = useState('');
+  const addable = useAddableMembers(rudel.id, search.trim());
+
+  return (
+    <Scroll testID="members-tab">
+      {!member ? <Muted>Die vollständige Mitgliederliste sehen nur Mitglieder. Hier stehen die Admins des Rudels.</Muted> : null}
+
+      {canManage && requests.data.length > 0 ? (
+        <View testID="join-requests" style={{ gap: 8 }}>
+          <Body style={{ fontWeight: '700' }}>Beitrittsanfragen</Body>
+          {requests.data.map((q) => (
+            <Card key={q.id} testID={`request-${q.id}`}>
+              <Row>
+                <Avatar name={q.display_name} color={q.avatar_color} />
+                <Body style={{ flex: 1 }}>{q.display_name ?? 'Unbekannt'}</Body>
+                <Button testID={`request-accept-${q.id}`} label="Annehmen" disabled={q.pending > 0} onPress={() => void decideJoinRequest(db, q.id, true)} />
+                <Button testID={`request-reject-${q.id}`} kind="secondary" label="Ablehnen" disabled={q.pending > 0} onPress={() => void decideJoinRequest(db, q.id, false)} />
+              </Row>
+            </Card>
+          ))}
+        </View>
+      ) : null}
+
+      {members.data.map((m) => (
+        <Card key={m.id} testID={`member-${m.member_id}`}>
+          <Row>
+            <Avatar name={m.display_name} color={m.avatar_color} />
+            <Body style={{ flex: 1 }}>{m.display_name ?? 'Unbekannt'}</Body>
+            {m.role === 'admin' ? <Pill label="Admin" color="#095291" /> : null}
+          </Row>
+          {canManage && m.member_id !== me ? (
+            <Row style={{ flexWrap: 'wrap' }}>
+              <Button
+                testID={`role-${m.member_id}`}
+                kind="secondary"
+                label={m.role === 'admin' ? 'Zum Mitglied machen' : 'Zum Admin machen'}
+                onPress={() => void setRudelRole(db, rudel.id, m.member_id, m.role === 'admin' ? 'member' : 'admin')}
+              />
+              {rudel.kind !== 'all_members' ? (
+                <ConfirmButton testID={`remove-${m.member_id}`} label="Entfernen" onConfirm={() => void removeRudelMember(db, rudel.id, m.member_id)} />
+              ) : null}
+            </Row>
+          ) : null}
+        </Card>
+      ))}
+
+      {canManage ? (
+        <View style={{ gap: 8 }}>
+          <Body style={{ fontWeight: '700' }}>Mitglied hinzufügen</Body>
+          <TextInput
+            testID="add-member-search"
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Name suchen"
+            placeholderTextColor={t.muted}
+            style={{ borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: t.text, borderColor: t.border, backgroundColor: t.surface }}
+          />
+          {search.trim().length >= 2
+            ? addable.data.map((a) => (
+                <Row key={a.id}>
+                  <Avatar name={a.display_name} color={a.avatar_color} />
+                  <Body style={{ flex: 1 }}>{a.display_name}</Body>
+                  <Button testID={`add-${a.id}`} label="Hinzufügen" onPress={() => void addRudelMember(db, rudel.id, a.id).then(() => setSearch(''))} />
+                </Row>
+              ))
+            : null}
+        </View>
+      ) : null}
+    </Scroll>
+  );
+}
+
+// ---------------------------------------------------------------- Infos
+
+/** „Termine anlegen dürfen: Rudel-Admins und Trainer:innen“ (F-RUD-06 AK3). */
+function sentence(cap: Capability, grants: GrantRow[]): string {
+  const who = grants
+    .filter((g) => g.capability === cap)
+    .map((g) => (g.subject_type === 'all_members' ? 'alle Mitglieder' : g.subject_type === 'admins' ? 'Rudel-Admins' : (g.role_name ?? g.member_name ?? 'einzelne Person')));
+  const list = who.length ? who.join(', ') : 'nur Rudel-Admins';
+  return `${CAPABILITY_LABEL[cap]} dürfen: ${list}`;
+}
+
+function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRow; member: boolean; canManage: boolean; isClubAdmin: boolean; me: string }) {
+  const db = usePowerSync();
+  const members = useRudelMembers(rudel.id);
+  const grants = useCapabilityGrants(rudel.id);
+  const roles = useClubRoles();
+  const [editing, setEditing] = useState(false);
+  const admins = members.data.filter((m) => m.role === 'admin');
+  const canLeave = member && rudel.kind === 'normal' && rudel.my_source !== 'auto' && rudel.archived_at === null;
+
+  const toggle = (cap: Capability, subject: CapabilitySubject) => {
+    const current: CapabilitySubject[] = grants.data
+      .filter((g) => g.capability === cap)
+      .map((g) => (g.subject_type === 'role' || g.subject_type === 'member' ? { type: g.subject_type, id: g.subject_id! } : { type: g.subject_type }));
+    const same = (a: CapabilitySubject, b: CapabilitySubject) => a.type === b.type && ('id' in a ? 'id' in b && a.id === b.id : true);
+    const next = current.some((c) => same(c, subject)) ? current.filter((c) => !same(c, subject)) : [...current, subject];
+    void setRudelCapabilities(db, rudel.id, cap, next);
+  };
+  const has = (cap: Capability, type: string, id?: string) => grants.data.some((g) => g.capability === cap && g.subject_type === type && (id === undefined || g.subject_id === id));
+
+  return (
+    <Scroll testID="info-tab">
+      <Body testID="rudel-description">{rudel.description || 'Keine Beschreibung.'}</Body>
+      <Muted>
+        {iconEmoji(rudel.icon)} {rudel.department_name ?? 'Abteilungsübergreifend'} · {VISIBILITY[rudel.visibility].label}: {VISIBILITY[rudel.visibility].hint}
+      </Muted>
+      <View style={{ gap: 4 }}>
+        <Body style={{ fontWeight: '700' }}>Admins</Body>
+        {admins.length ? admins.map((a) => <Body key={a.id}>{a.display_name}</Body>) : <Muted>Nicht verfügbar.</Muted>}
+      </View>
+
+      {member ? (
+        <View testID="capabilities" style={{ gap: 8 }}>
+          <Body style={{ fontWeight: '700' }}>Wer darf was?</Body>
+          {CAPABILITIES.map((cap) => (
+            <View key={cap} style={{ gap: 6 }}>
+              <Body testID={`cap-${cap}`} style={{ fontSize: 15 }}>{sentence(cap, grants.data)}</Body>
+              {canManage ? (
+                <Row style={{ flexWrap: 'wrap' }}>
+                  <Button kind="toggle" testID={`cap-${cap}-all_members`} label="Alle Mitglieder" active={has(cap, 'all_members')} onPress={() => toggle(cap, { type: 'all_members' })} />
+                  <Button kind="toggle" testID={`cap-${cap}-admins`} label="Rudel-Admins" active={has(cap, 'admins')} onPress={() => toggle(cap, { type: 'admins' })} />
+                  {roles.data.map((r) => (
+                    <Button key={r.id} kind="toggle" testID={`cap-${cap}-role-${r.name}`} label={r.name} active={has(cap, 'role', r.id)} onPress={() => toggle(cap, { type: 'role', id: r.id })} />
+                  ))}
+                </Row>
+              ) : null}
+            </View>
+          ))}
+          <Muted>Rudel-Admins und Vereins-Admins (als Mitglied) dürfen immer alles.</Muted>
+        </View>
+      ) : null}
+
+      {canManage ? (
+        editing ? (
+          <RudelForm
+            full={isClubAdmin}
+            submitLabel="Speichern"
+            initial={{
+              name: rudel.name,
+              description: rudel.description ?? '',
+              department_id: rudel.department_id,
+              icon: rudel.icon ?? 'allgemein',
+              color: rudel.color ?? '#095291',
+              visibility: rudel.visibility,
+            }}
+            onCancel={() => setEditing(false)}
+            onSubmit={(v) => {
+              void updateRudel(db, {
+                rudel_id: rudel.id,
+                description: v.description || null,
+                icon: v.icon,
+                color: v.color,
+                ...(isClubAdmin ? { name: v.name, visibility: v.visibility, department_id: v.department_id } : {}),
+              });
+              setEditing(false);
+            }}
+          />
+        ) : (
+          <Button testID="rudel-edit" kind="secondary" label="Rudel bearbeiten" onPress={() => setEditing(true)} />
+        )
+      ) : null}
+
+      {member ? (
+        <Row style={{ flexWrap: 'wrap' }}>
+          <Button
+            testID="rudel-hide"
+            kind="secondary"
+            label={rudel.hidden ? 'In „Meine Rudel“ einblenden' : 'In „Meine Rudel“ ausblenden'}
+            onPress={() => void hideRudel(db, me, rudel.id, !rudel.hidden)}
+          />
+          {canLeave ? (
+            <ConfirmButton
+              testID="rudel-leave"
+              label="Rudel verlassen"
+              confirmLabel="Wirklich verlassen?"
+              onConfirm={() => {
+                void leaveRudel(db, me, rudel.id);
+                router.replace('/rudel');
+              }}
+            />
+          ) : null}
+        </Row>
+      ) : null}
+      {member && !canLeave && rudel.archived_at === null ? <Muted>Aus diesem Rudel kann man nicht austreten.</Muted> : null}
+      {isClubAdmin && member && rudel.kind !== 'all_members' && rudel.archived_at === null ? (
+        <ConfirmButton testID="rudel-archive" label="Rudel archivieren" confirmLabel="Wirklich archivieren?" onConfirm={() => void archiveRudel(db, rudel.id)} />
+      ) : null}
+    </Scroll>
+  );
+}

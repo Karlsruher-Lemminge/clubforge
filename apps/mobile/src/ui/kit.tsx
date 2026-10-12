@@ -28,9 +28,9 @@ export function Muted({ children, style, testID }: { children: ReactNode; style?
   return <Text testID={testID} style={[{ color: t.muted, fontSize: 14 }, style]}>{children}</Text>;
 }
 
-export function Body({ children, style }: { children: ReactNode; style?: TextStyle }) {
+export function Body({ children, style, testID }: { children: ReactNode; style?: TextStyle; testID?: string }) {
   const t = useTheme();
-  return <Text style={[{ color: t.text, fontSize: 16, lineHeight: 22 }, style]}>{children}</Text>;
+  return <Text testID={testID} style={[{ color: t.text, fontSize: 16, lineHeight: 22 }, style]}>{children}</Text>;
 }
 
 export function Card({ children, style, onPress, testID }: { children: ReactNode; style?: ViewStyle; onPress?: () => void; testID?: string }) {

@@ -26,9 +26,40 @@ BATCH = 500
 # ---------------------------------------------------------------- Consumer
 
 
-def notifications(conn: Connection, ev) -> None:
-    """Regeln aus SPEC.md § 5, im Spike: Zusage für mich gesetzt, Nachgerückt (in die Glocke)."""
+def _notify(conn: Connection, ev, recipient: UUID, title: str, body: str, url: str) -> None:
+    # Deterministische ID: erneutes Abspielen erzeugt keine Dubletten
+    conn.execute(
+        text("""INSERT INTO notification (id, member_id, type, title, body, target_url)
+                VALUES (:id, :m, :t, :ti, :b, :u) ON CONFLICT (id) DO NOTHING"""),
+        {"id": stable("notification", ev.id, recipient), "m": recipient, "t": ev.type, "ti": title, "b": body,
+         "u": url})
+
+
+def rudel_notifications(conn: Connection, ev) -> None:
+    """SPEC.md § 5 / F-RUD-03 AK1: Beitrittsanfrage an die Rudel-Admins, Entscheidung und Aufnahme an die Person."""
     p = ev.payload
+    rudel = conn.execute(text("SELECT name FROM rudel WHERE id = :id"), {"id": ev.aggregate_id}).one_or_none()
+    if rudel is None:
+        return
+    url = f"/rudel/{ev.aggregate_id}"
+    if ev.type == "RudelJoinRequested":
+        who = conn.execute(text("SELECT display_name FROM member WHERE id = :id"), {"id": p["member_id"]}).scalar_one()
+        for (admin,) in conn.execute(text("SELECT member_id FROM rudel_membership WHERE rudel_id = :r AND role = 'admin'"),
+                                     {"r": ev.aggregate_id}):
+            _notify(conn, ev, admin, "Neue Beitrittsanfrage", f"{who} möchte dem Rudel {rudel.name} beitreten.", url)
+    elif ev.type == "RudelJoinDecided":
+        ok = p["approved"]
+        _notify(conn, ev, UUID(p["member_id"]), "Beitritt bestätigt" if ok else "Beitrittsanfrage abgelehnt",
+                f"{rudel.name}: " + ("Du bist jetzt Mitglied." if ok else "Deine Anfrage wurde abgelehnt."), url)
+    elif ev.type == "RudelMemberAdded" and p["member_id"] != p["added_by"]:
+        _notify(conn, ev, UUID(p["member_id"]), "Du wurdest ins Rudel geholt", f"{rudel.name}: Du bist jetzt Mitglied.", url)
+
+
+def notifications(conn: Connection, ev) -> None:
+    """Regeln aus SPEC.md § 5, im Spike: Zusage für mich gesetzt, Nachgerückt (in die Glocke), Rudel-Beitritt."""
+    p = ev.payload
+    if ev.type.startswith("Rudel"):
+        return rudel_notifications(conn, ev)
     if ev.type == "CommitmentChanged" and p.get("set_by") and p["set_by"] != p["member_id"]:
         recipient = UUID(p["member_id"])
         title = "Zusage für dich gesetzt"

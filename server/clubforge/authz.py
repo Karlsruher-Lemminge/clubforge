@@ -21,6 +21,24 @@ def db_is_rudel_member(conn: Connection, m: UUID, rudel_id: UUID | None) -> bool
                              {"m": m, "r": rudel_id}).first())
 
 
+def db_is_rudel_admin(conn: Connection, m: UUID, rudel_id: UUID | None) -> bool:
+    if rudel_id is None:
+        return False
+    return bool(conn.execute(text("SELECT 1 FROM rudel_membership WHERE member_id = :m AND rudel_id = :r "
+                                  "AND role = 'admin'"), {"m": m, "r": rudel_id}).first())
+
+
+def db_is_club_admin(conn: Connection, m: UUID) -> bool:
+    return bool(conn.execute(text("SELECT 1 FROM member WHERE id = :m AND is_club_admin AND status = 'active'"),
+                             {"m": m}).first())
+
+
+def db_has_capability(conn: Connection, m: UUID, rudel_id: UUID, capability: str) -> bool:
+    """Capability-Auswertung (SPEC.md § 4.2, F-RUD-06) – die Regel steht in cf_has_capability (Migration 0005)."""
+    return bool(conn.execute(text("SELECT cf_has_capability(:m, :r, :c)"),
+                             {"m": m, "r": rudel_id, "c": capability}).scalar_one())
+
+
 def db_is_responsible(conn: Connection, m: UUID, event_id: UUID) -> bool:
     return bool(conn.execute(text("SELECT 1 FROM event_responsible WHERE member_id = :m AND event_id = :e"),
                              {"m": m, "e": event_id}).first())
@@ -30,7 +48,10 @@ def db_is_responsible(conn: Connection, m: UUID, event_id: UUID) -> bool:
 
 TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_invitee", "event_responsible",
           "occurrence", "occurrence_stats", "commitment", "conversation", "message", "message_reaction",
-          "notification"]
+          "notification", "department", "club_role", "member_role", "rudel_join_request",
+          "rudel_capability_grant"]
+
+CAPABILITIES = ["EVENT_CREATE", "TOPIC_CREATE", "CHANNEL_POST", "POLL_CREATE", "NEWS_POST", "MENTION_ALL"]
 
 
 @dataclass
@@ -63,6 +84,15 @@ class Visibility:
         self.responsibles: dict[UUID, set[UUID]] = defaultdict(set)
         for x in r["event_responsible"].values():
             self.responsibles[x["event_id"]].add(x["member_id"])
+        self.admin_of: dict[UUID, set[UUID]] = defaultdict(set)  # member -> Rudel, in denen sie Admin sind
+        self.role_of: dict[tuple[UUID, UUID], str] = {}  # (member, rudel) -> Rolle
+        for x in r["rudel_membership"].values():
+            self.role_of[(x["member_id"], x["rudel_id"])] = x["role"]
+            if x["role"] == "admin":
+                self.admin_of[x["member_id"]].add(x["rudel_id"])
+        self.club_roles: dict[UUID, set[UUID]] = defaultdict(set)  # member -> Vereinsrollen
+        for x in r["member_role"].values():
+            self.club_roles[x["member_id"]].add(x["club_role_id"])
         self.own_commitment: dict[UUID, set[UUID]] = defaultdict(set)  # member -> occurrence
         for x in r["commitment"].values():
             self.own_commitment[x["member_id"]].add(x["occurrence_id"])
@@ -71,6 +101,41 @@ class Visibility:
 
     def rudel(self, m: UUID, rid: UUID) -> bool:
         return self.ds.rows["rudel"][rid]["visibility"] != "private" or rid in self.memberships[m]  # F-RUD-03
+
+    def membership(self, m: UUID, mid: UUID) -> bool:
+        """Mitgliedschaft: eigene, die der eigenen Rudel und die Admins nicht privater Rudel (F-RUD-03)."""
+        x = self.ds.rows["rudel_membership"][mid]
+        if x["member_id"] == m or x["rudel_id"] in self.memberships[m]:
+            return True
+        return x["role"] == "admin" and self.ds.rows["rudel"][x["rudel_id"]]["visibility"] != "private"
+
+    def join_request(self, m: UUID, qid: UUID) -> bool:
+        x = self.ds.rows["rudel_join_request"][qid]
+        return x["member_id"] == m or x["rudel_id"] in self.admin_of[m]  # F-RUD-03 AK1
+
+    def has_capability(self, m: UUID, rid: UUID, cap: str) -> bool:
+        """F-RUD-06: nur Mitglieder nicht archivierter Rudel; Rudel-Admins und Vereins-Admins implizit alles (AK4)."""
+        r = self.ds.rows
+        me, rudel = r["member"][m], r["rudel"][rid]
+        if cap not in CAPABILITIES or (rid not in self.memberships[m]) or rudel["archived_at"] is not None:
+            return False
+        if me["status"] != "active":
+            return False
+        if self.role_of[(m, rid)] == "admin" or me["is_club_admin"]:
+            return True
+        for g in r["rudel_capability_grant"].values():
+            if g["rudel_id"] != rid or g["capability"] != cap:
+                continue
+            match g["subject_type"]:
+                case "all_members":
+                    return True
+                case "admins" if self.role_of[(m, rid)] == "admin":
+                    return True
+                case "role" if g["subject_id"] in self.club_roles[m]:
+                    return True
+                case "member" if g["subject_id"] == m:
+                    return True
+        return False
 
     def event_base(self, m: UUID, eid: UUID) -> bool:
         ev = self.ds.rows["event"][eid]
@@ -122,8 +187,13 @@ class Visibility:
         r = self.ds.rows
         return {
             "rudel": {i for i in r["rudel"] if self.rudel(m, i)},
-            "rudel_membership": {i for i, x in r["rudel_membership"].items()
-                                 if x["member_id"] == m or x["rudel_id"] in self.memberships[m]},
+            "rudel_membership": {i for i in r["rudel_membership"] if self.membership(m, i)},
+            "rudel_join_request": {i for i in r["rudel_join_request"] if self.join_request(m, i)},
+            "rudel_capability_grant": {i for i, x in r["rudel_capability_grant"].items()
+                                       if x["rudel_id"] in self.memberships[m]},
+            "department": set(r["department"]),
+            "club_role": set(r["club_role"]),
+            "member_role": {i for i, x in r["member_role"].items() if x["member_id"] == m},
             "event": {i for i in r["event"] if self.event(m, i)},
             "occurrence": {i for i in r["occurrence"] if self.occurrence(m, i)},
             "occurrence_stats": {i for i in r["occurrence_stats"] if self.occurrence(m, i)},
@@ -155,6 +225,11 @@ class Visibility:
             "member": {i for i, x in r["member"].items() if x["status"] == "active"},
             "rudel": vis["rudel"],
             "rudel_membership": vis["rudel_membership"],
+            "rudel_join_request": vis["rudel_join_request"],
+            "rudel_capability_grant": vis["rudel_capability_grant"],
+            "department": vis["department"],
+            "club_role": vis["club_role"],
+            "member_role": vis["member_role"],
             "event": vis["event"],
             "occurrence": occs,
             "occurrence_stats": {i for i in vis["occurrence_stats"] if i in occs},

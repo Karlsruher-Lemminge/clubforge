@@ -10,6 +10,7 @@ const member = new Table({
   last_name: column.text,
   avatar_color: column.text,
   status: column.text,
+  is_club_admin: column.integer,
 });
 
 const rudel = new Table({
@@ -21,11 +22,31 @@ const rudel = new Table({
   visibility: column.text,
   kind: column.text,
   archived_at: column.text,
+  department_id: column.text,
+  member_count: column.integer,
 });
 
 const rudel_membership = new Table(
-  { rudel_id: column.text, member_id: column.text, role: column.text },
+  { rudel_id: column.text, member_id: column.text, role: column.text, source: column.text, hidden: column.integer },
   { indexes: { member: ['member_id'], rudel: ['rudel_id'] } },
+);
+
+const department = new Table({ name: column.text, sort: column.integer });
+
+const club_role = new Table({ name: column.text, description: column.text, show_in_profile: column.integer });
+
+const member_role = new Table({ member_id: column.text, club_role_id: column.text }, { indexes: { member: ['member_id'] } });
+
+/** Beitrittsanfragen (F-RUD-03): die eigenen und die der Rudel, in denen ich Admin bin. */
+const rudel_join_request = new Table(
+  { rudel_id: column.text, member_id: column.text, status: column.text, decided_by: column.text, decided_at: column.text, created_at: column.text },
+  { indexes: { rudel: ['rudel_id'], member: ['member_id'] } },
+);
+
+/** Capabilities der eigenen Rudel (F-RUD-06). subject_type: all_members | admins | role | member. */
+const rudel_capability_grant = new Table(
+  { rudel_id: column.text, capability: column.text, subject_type: column.text, subject_id: column.text },
+  { indexes: { rudel: ['rudel_id'] } },
 );
 
 const event = new Table({
@@ -137,6 +158,11 @@ export const AppSchema = new Schema({
   member,
   rudel,
   rudel_membership,
+  department,
+  club_role,
+  member_role,
+  rudel_join_request,
+  rudel_capability_grant,
   event,
   event_responsible,
   occurrence,

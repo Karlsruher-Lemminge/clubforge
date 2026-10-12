@@ -22,7 +22,8 @@ def test_feed_mine_cancelled_etag_and_rotation(owner, client):
     oid = make_occurrence(owner, None, [mia])
     assert commit(client, t, oid, "going").status_code == 202
 
-    tok = client.post("/api/v1/me/ical-token", headers=auth).json()
+    # Scope explizit: Ein Rotieren ohne Body übernimmt den alten, und die DB überlebt Testläufe
+    tok = client.post("/api/v1/me/ical-token", json={"mode": "mine"}, headers=auth).json()
     assert tok["scope"]["mode"] == "mine" and tok["webcal_url"].startswith("webcal://")
     assert client.get("/api/v1/me/ical-token", headers=auth).json()["url"] == tok["url"]
 
@@ -40,7 +41,7 @@ def test_feed_mine_cancelled_etag_and_rotation(owner, client):
     assert "Bad gesperrt" in str(ev["summary"])
 
     new = client.post("/api/v1/me/ical-token", headers=auth).json()
-    assert new["url"] != tok["url"]
+    assert new["url"] != tok["url"] and new["scope"]["mode"] == "mine"  # Rotieren behält den Scope
     assert client.get(_feed_path(tok["url"])).status_code == 404  # alter Link sofort ungültig (AK5)
     assert client.get(_feed_path(new["url"])).status_code == 200
 

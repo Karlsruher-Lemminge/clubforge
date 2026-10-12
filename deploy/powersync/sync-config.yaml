@@ -8,6 +8,7 @@ config:
 
 with:
   my_rudel: SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()
+  my_admin_rudel: SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id() AND role = 'admin'
 
 streams:
   # ------------------------------------------------------------ Ich
@@ -20,15 +21,27 @@ streams:
         FROM commitment WHERE member_id = auth.user_id()
       - SELECT * FROM notification WHERE member_id = auth.user_id() AND in_window = true
       - SELECT * FROM event_responsible WHERE member_id = auth.user_id()
+      - SELECT * FROM member_role WHERE member_id = auth.user_id()
+      # eigene Beitrittsanfragen (F-RUD-03); die Anfragen eines Rudels sehen dessen Admins (join_requests_admin)
+      - SELECT id, rudel_id, member_id, status, decided_by, decided_at, created_at, updated_at FROM rudel_join_request WHERE member_id = auth.user_id()
 
   # ------------------------------------------------------------ Verein
   directory:
     auto_subscribe: true
     priority: 1
     query: >
-      SELECT id, display_name, first_name, last_name, avatar_color, status, created_at, updated_at
+      SELECT id, display_name, first_name, last_name, avatar_color, status, is_club_admin, created_at, updated_at
       FROM member WHERE status = 'active'
 
+  # Abteilungen und Vereinsrollen (SPEC.md § 2.1, § 6.2): ein gemeinsamer Bucket für alle
+  club:
+    auto_subscribe: true
+    priority: 1
+    queries:
+      - SELECT * FROM department
+      - SELECT * FROM club_role
+
+  # Kopfdaten aller nicht privaten Rudel inkl. Mitgliederzahl (F-RUD-01/03); member_count pflegt ein Trigger
   rudel_public:
     auto_subscribe: true
     priority: 1
@@ -39,14 +52,33 @@ streams:
     priority: 1
     query: SELECT * FROM rudel WHERE id IN my_rudel
 
+  # Spalten explizit: aud_public ist Zielgruppen-Spalte (Migration 0005) und gehört nicht aufs Gerät
   memberships_own:
     auto_subscribe: true
     priority: 1
-    query: SELECT * FROM rudel_membership WHERE member_id = auth.user_id()
+    query: SELECT id, rudel_id, member_id, role, source, hidden, created_at, updated_at FROM rudel_membership WHERE member_id = auth.user_id()
 
   memberships_of_my_rudel:
     auto_subscribe: true
-    query: SELECT * FROM rudel_membership WHERE rudel_id IN my_rudel
+    query: SELECT id, rudel_id, member_id, role, source, hidden, created_at, updated_at FROM rudel_membership WHERE rudel_id IN my_rudel
+
+  # Admins nicht privater Rudel sind für alle sichtbar (F-RUD-03: Name, Beschreibung, Admins); ein gemeinsamer Bucket
+  # über die Zeilenspalte aud_public statt einer Unterabfrage pro Rudel
+  rudel_admins_public:
+    auto_subscribe: true
+    priority: 1
+    query: SELECT id, rudel_id, member_id, role, source, hidden, created_at, updated_at FROM rudel_membership WHERE aud_public = true
+
+  # Capabilities der eigenen Rudel (F-RUD-06)
+  rudel_capabilities:
+    auto_subscribe: true
+    query: SELECT * FROM rudel_capability_grant WHERE rudel_id IN my_rudel
+
+  # Beitrittsanfragen an Rudel, in denen ich Admin bin (die eigenen kommen über den Stream me)
+  join_requests_admin:
+    auto_subscribe: true
+    priority: 1
+    query: SELECT id, rudel_id, member_id, status, decided_by, decided_at, created_at, updated_at FROM rudel_join_request WHERE rudel_id IN my_admin_rudel
 
   # ------------------------------------------------------------ Termine (F-EVT-07, Entscheidung B8)
   # Die Zielgruppe steht als aud_*-Spalten auf jeder Zeile (Trigger, Migration 0003). Buckets entstehen so pro

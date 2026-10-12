@@ -41,16 +41,71 @@ export const Q_PARTICIPANTS = `
   WHERE c.occurrence_id = ?1 AND c.status IN ('going', 'maybe', 'waitlist')
   ORDER BY CASE c.status WHEN 'going' THEN 0 WHEN 'maybe' THEN 1 ELSE 2 END, c.waitlist_pos, m.display_name`;
 
+const RUDEL_COLS = `r.id, r.name, r.description, r.color, r.icon, r.visibility, r.kind, r.archived_at, r.department_id,
+  r.member_count, d.name AS department_name, d.sort AS department_sort`;
+
+/** Meine Rudel (F-RUD-01), ausgeblendete (hidden) bleiben in der Liste, werden aber markiert. */
 export const Q_MY_RUDEL = `
-  SELECT r.id, r.name, r.color, r.icon, r.visibility, cv.id AS conversation_id, cv.last_message_at,
-         (SELECT count(*) FROM rudel_membership x WHERE x.rudel_id = r.id) AS members
+  SELECT ${RUDEL_COLS}, rm.role AS my_role, rm.hidden, cv.id AS conversation_id, cv.last_message_at
   FROM rudel r
   JOIN rudel_membership rm ON rm.rudel_id = r.id AND rm.member_id = ?1
+  LEFT JOIN department d ON d.id = r.department_id
   LEFT JOIN conversation cv ON cv.rudel_id = r.id AND cv.kind = 'channel'
-  ORDER BY r.kind = 'all_members' DESC, cv.last_message_at DESC`;
+  ORDER BY r.archived_at IS NOT NULL, r.kind = 'all_members' DESC, cv.last_message_at DESC`;
 
-export const Q_RUDEL = `SELECT r.*, cv.id AS conversation_id FROM rudel r
-  LEFT JOIN conversation cv ON cv.rudel_id = r.id AND cv.kind = 'channel' WHERE r.id = ?1`;
+/** „Entdecken“: offene und „auf Anfrage“-Rudel, in denen ich nicht bin (private stehen nicht in der Synchronisation). */
+export const Q_DISCOVER_RUDEL = `
+  SELECT ${RUDEL_COLS}, q.status AS request_status
+  FROM rudel r
+  LEFT JOIN department d ON d.id = r.department_id
+  LEFT JOIN rudel_join_request q ON q.rudel_id = r.id AND q.member_id = ?1 AND q.status = 'pending'
+  WHERE r.visibility IN ('open', 'request') AND r.kind = 'normal' AND r.archived_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = r.id AND rm.member_id = ?1)
+  ORDER BY d.sort IS NULL, d.sort, r.name`;
+
+export const Q_RUDEL = `
+  SELECT ${RUDEL_COLS}, cv.id AS conversation_id,
+         rm.role AS my_role, rm.hidden, rm.source AS my_source,
+         q.id AS request_id, q.status AS request_status
+  FROM rudel r
+  LEFT JOIN department d ON d.id = r.department_id
+  LEFT JOIN conversation cv ON cv.rudel_id = r.id AND cv.kind = 'channel'
+  LEFT JOIN rudel_membership rm ON rm.rudel_id = r.id AND rm.member_id = ?2
+  LEFT JOIN rudel_join_request q ON q.rudel_id = r.id AND q.member_id = ?2 AND q.status = 'pending'
+  WHERE r.id = ?1`;
+
+/** Mitglieder, die ich sehen darf: bei eigenen Rudeln alle, sonst nur die Admins (F-RUD-03). Admins zuerst. */
+export const Q_RUDEL_MEMBERS = `
+  SELECT rm.id, rm.member_id, rm.role, rm.source, m.display_name, m.last_name, m.avatar_color
+  FROM rudel_membership rm LEFT JOIN member m ON m.id = rm.member_id
+  WHERE rm.rudel_id = ?1
+  ORDER BY rm.role = 'admin' DESC, m.last_name, m.display_name`;
+
+/** Offene Beitrittsanfragen (für Rudel-Admins; für alle anderen leer, weil nicht synchronisiert). */
+export const Q_JOIN_REQUESTS = `
+  SELECT q.id, q.member_id, q.created_at, m.display_name, m.avatar_color,
+         (SELECT count(*) FROM pending_command p WHERE p.target_id = q.id) AS pending
+  FROM rudel_join_request q LEFT JOIN member m ON m.id = q.member_id
+  WHERE q.rudel_id = ?1 AND q.status = 'pending'
+  ORDER BY q.created_at`;
+
+export const Q_CAPABILITY_GRANTS = `
+  SELECT g.id, g.capability, g.subject_type, g.subject_id, cr.name AS role_name, m.display_name AS member_name
+  FROM rudel_capability_grant g
+  LEFT JOIN club_role cr ON g.subject_type = 'role' AND cr.id = g.subject_id
+  LEFT JOIN member m ON g.subject_type = 'member' AND m.id = g.subject_id
+  WHERE g.rudel_id = ?1`;
+
+export const Q_DEPARTMENTS = `SELECT id, name, sort FROM department ORDER BY sort, name`;
+export const Q_CLUB_ROLES = `SELECT id, name FROM club_role ORDER BY name`;
+export const Q_AM_CLUB_ADMIN = `SELECT is_club_admin FROM member WHERE id = ?1`;
+
+/** Mitglieder, die noch nicht im Rudel sind (zum Hinzufügen); ?2 ist der Suchtext. */
+export const Q_ADDABLE_MEMBERS = `
+  SELECT m.id, m.display_name, m.avatar_color FROM member m
+  WHERE m.status = 'active' AND m.display_name LIKE '%' || ?2 || '%'
+    AND NOT EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = ?1 AND rm.member_id = m.id)
+  ORDER BY m.display_name LIMIT 8`;
 
 export const Q_MESSAGES = `
   SELECT x.id, x.author_id, x.body, x.created_at, x.edited_at, x.deleted_at, x.moderation_state, x.reply_to_id,

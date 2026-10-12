@@ -2,7 +2,8 @@
 
 Aufruf:
   python -m clubforge.seed            # Verein anlegen (nur in leere Datenbank)
-  python -m clubforge.seed e2e        # frische Termine für die E2E-Tests anlegen
+  python -m clubforge.seed e2e        # frische Termine und Rudel für die E2E-Tests anlegen
+  python -m clubforge.seed rudel      # Abteilungen, Vereinsrollen, Anfragen, Abteilungs-Rudel (idempotent)
 """
 
 import random
@@ -300,10 +301,66 @@ def build() -> None:
             conn.execute("""INSERT INTO notification (id, member_id, type, title, body, created_at, in_window)
                             VALUES (%s, %s, 'Info', 'Alte Benachrichtigung', 'außerhalb des Fensters',
                                     now() - interval '120 days', false)""", (stable("notification-old", i), mia))
+        conn.execute("SELECT cf_default_grants(id) FROM rudel")
         conn.commit()
     print(f"Testverein: {len(members)} Mitglieder, {len(rudel)} Rudel, {len(events)} Events, "
           f"{len(occurrences)} Termine, {len(commitments)} Zusagen, {len(messages)} Nachrichten, "
           f"{len(reactions)} Reaktionen")
+
+
+def rudel_fixture() -> None:
+    """Ergänzt Rudel-Daten (F-RUD): Abteilungen, Vereinsrollen, Beitrittsanfragen, ein Abteilungs-Rudel und ein
+    archiviertes Rudel. Idempotent, läuft auch auf einem bestehenden Testverein (Migration 0005 legt die Rollen an)."""
+    depts = {"triathlon": ("Triathlon", 1), "rad": ("Radsport", 2), "langlauf": ("Skilanglauf", 3)}
+    icon_dept = {"schwimmen": "triathlon", "laufen": "triathlon", "allgemein": "triathlon", "rad": "rad",
+                 "langlauf": "langlauf"}
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    with connect() as conn:
+        for key, (name, sort) in depts.items():
+            conn.execute("INSERT INTO department (id, name, sort) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+                         (stable("department", key), name, sort))
+        for icon, key in icon_dept.items():
+            conn.execute("UPDATE rudel SET department_id = %s WHERE department_id IS NULL AND icon = %s AND kind = 'normal'",
+                         (stable("department", key), icon))
+        for who, role in (("ada", "Vorstand"), ("tom", "Trainer:in")):
+            conn.execute("""INSERT INTO member_role (id, member_id, club_role_id)
+                            SELECT %s, %s, id FROM club_role WHERE name = %s ON CONFLICT DO NOTHING""",
+                         (stable("member_role", who, role), p[who], role))
+        wettkampf = stable("rudel", "wettkampf")
+        conn.execute("UPDATE rudel_membership SET role = 'admin' WHERE rudel_id = %s AND member_id = %s",
+                     (wettkampf, p["tom"]))
+        # Eva hat angefragt (offen), Ole wurde abgelehnt
+        for who, status in (("eva", "pending"), ("ole", "rejected")):
+            conn.execute("""INSERT INTO rudel_join_request (id, rudel_id, member_id, status, decided_by, decided_at)
+                            VALUES (%s, %s, %s, %s, %s, CASE WHEN %s = 'pending' THEN NULL ELSE now() END)
+                            ON CONFLICT DO NOTHING""",
+                         (stable("rudel_join_request", wettkampf, p[who]), wettkampf, p[who], status,
+                          None if status == "pending" else p["tom"], status))
+        # Abteilungs-Rudel: Mitgliedschaft kommt später aus easyVerein, hier schon als „auto“ markiert
+        auto = stable("rudel", "tri-allgemein")
+        conn.execute("""INSERT INTO rudel (id, name, slug, description, color, icon, visibility, kind, department_id)
+                        VALUES (%s, 'Triathlon allgemein', 'tri-allgemein', 'Abteilungs-Rudel Triathlon (fiktiv)',
+                                '#095291', 'allgemein', 'open', 'department_auto', %s) ON CONFLICT DO NOTHING""",
+                     (auto, stable("department", "triathlon")))
+        for who in ("tom", "mia"):
+            conn.execute("""INSERT INTO rudel_membership (id, rudel_id, member_id, role, source)
+                            VALUES (%s, %s, %s, %s, 'auto') ON CONFLICT DO NOTHING""",
+                         (stable("rudel_membership", auto, p[who]), auto, p[who], "admin" if who == "tom" else "member"))
+        conn.execute("INSERT INTO conversation (id, kind, rudel_id) VALUES (%s, 'channel', %s) ON CONFLICT DO NOTHING",
+                     (stable("channel", auto), auto))
+        # Archiviertes Rudel: lesbar, aber kein Schreiben und kein Beitritt (F-RUD-05 AK3)
+        old = stable("rudel", "archiv")
+        conn.execute("""INSERT INTO rudel (id, name, slug, description, color, icon, visibility, kind, archived_at)
+                        VALUES (%s, 'Wintertraining 2019 (archiviert)', 'archiv', 'Nicht mehr aktiv (fiktiv)',
+                                '#8a5cc2', 'kraft', 'open', 'normal', now()) ON CONFLICT DO NOTHING""", (old,))
+        conn.execute("""INSERT INTO rudel_membership (id, rudel_id, member_id, role)
+                        VALUES (%s, %s, %s, 'admin') ON CONFLICT DO NOTHING""",
+                     (stable("rudel_membership", old, p["tom"]), old, p["tom"]))
+        conn.execute("INSERT INTO conversation (id, kind, rudel_id) VALUES (%s, 'channel', %s) ON CONFLICT DO NOTHING",
+                     (stable("channel", old), old))
+        conn.execute("SELECT cf_default_grants(id) FROM rudel")
+        conn.commit()
+    print("Rudel-Daten ergänzt")
 
 
 def e2e_fixture() -> None:
@@ -328,8 +385,27 @@ def e2e_fixture() -> None:
                             VALUES (%s, %s, %s, %s, %s)""", (oid, eid, start.date(), start, start + timedelta(hours=1)))
             conn.execute("INSERT INTO occurrence_stats (id) VALUES (%s)", (oid,))
             print(f"{key}={oid}")
+        # Rudel für F-RUD: Tom ist Admin; Beitritt sofort bzw. auf Anfrage
+        for key, name, vis in (("offen", "E2E Offen", "open"), ("anfrage", "E2E Anfrage", "request")):
+            rid = stable("e2e-rudel", run, key)
+            conn.execute("""INSERT INTO rudel (id, name, slug, description, color, icon, visibility)
+                            VALUES (%s, %s, %s, 'Rudel für die E2E-Tests (fiktiv)', '#3a9a5b', 'laufen', %s)""",
+                         (rid, f"{name} {run}", f"e2e-{key}-{run}", vis))
+            conn.execute("INSERT INTO rudel_membership (id, rudel_id, member_id, role) VALUES (%s, %s, %s, 'admin')",
+                         (stable("e2e-rm", rid), rid, tom))
+            conn.execute("INSERT INTO conversation (id, kind, rudel_id) VALUES (%s, 'channel', %s)",
+                         (stable("channel", rid), rid))
+            conn.execute("SELECT cf_default_grants(%s)", (rid,))
+            print(f"rudel-{key}={rid}")
         conn.commit()
 
 
 if __name__ == "__main__":
-    e2e_fixture() if sys.argv[1:] == ["e2e"] else build()
+    match sys.argv[1:]:
+        case ["e2e"]:
+            e2e_fixture()
+        case ["rudel"]:
+            rudel_fixture()
+        case _:
+            build()
+            rudel_fixture()

@@ -3,12 +3,20 @@
  * Alle Abfragen sind live: Änderungen aus dem Sync oder aus eigenen Commands erscheinen sofort.
  */
 import {
+  Q_ADDABLE_MEMBERS,
+  Q_AM_CLUB_ADMIN,
+  Q_CAPABILITY_GRANTS,
+  Q_CLUB_ROLES,
+  Q_DEPARTMENTS,
+  Q_DISCOVER_RUDEL,
+  Q_JOIN_REQUESTS,
   Q_MESSAGES,
   Q_MY_RUDEL,
   Q_NOTIFICATIONS,
   Q_OCCURRENCE,
   Q_PARTICIPANTS,
   Q_RUDEL,
+  Q_RUDEL_MEMBERS,
   Q_UPCOMING,
 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
@@ -59,12 +67,51 @@ export interface ParticipantRow {
 export interface RudelRow {
   id: string;
   name: string;
+  description: string | null;
   color: string | null;
   icon: string | null;
-  visibility: string;
+  visibility: 'open' | 'request' | 'private';
+  kind: 'normal' | 'department_auto' | 'all_members';
+  archived_at: string | null;
+  department_id: string | null;
+  department_name: string | null;
+  department_sort: number | null;
+  member_count: number;
   conversation_id: string | null;
   last_message_at: string | null;
-  members: number;
+  my_role: 'member' | 'admin' | null;
+  hidden: number | null;
+  my_source: string | null;
+  request_id: string | null;
+  request_status: string | null;
+}
+
+export interface RudelMemberRow {
+  id: string;
+  member_id: string;
+  role: 'member' | 'admin';
+  source: string;
+  display_name: string | null;
+  last_name: string | null;
+  avatar_color: string | null;
+}
+
+export interface JoinRequestRow {
+  id: string;
+  member_id: string;
+  created_at: string;
+  display_name: string | null;
+  avatar_color: string | null;
+  pending: number;
+}
+
+export interface GrantRow {
+  id: string;
+  capability: string;
+  subject_type: 'all_members' | 'admins' | 'role' | 'member';
+  subject_id: string | null;
+  role_name: string | null;
+  member_name: string | null;
 }
 
 export interface MessageRow {
@@ -109,9 +156,30 @@ export function useMyRudel() {
   return useQuery<RudelRow>(Q_MY_RUDEL, [me]);
 }
 
+export function useDiscoverRudel() {
+  const me = useMe();
+  return useQuery<RudelRow>(Q_DISCOVER_RUDEL, [me]);
+}
+
 export function useRudel(id: string) {
-  const q = useQuery<RudelRow>(Q_RUDEL, [id]);
+  const me = useMe();
+  const q = useQuery<RudelRow>(Q_RUDEL, [id, me]);
   return { ...q, rudel: q.data[0] };
+}
+
+export const useRudelMembers = (id: string) => useQuery<RudelMemberRow>(Q_RUDEL_MEMBERS, [id]);
+export const useJoinRequests = (id: string) => useQuery<JoinRequestRow>(Q_JOIN_REQUESTS, [id]);
+export const useCapabilityGrants = (id: string) => useQuery<GrantRow>(Q_CAPABILITY_GRANTS, [id]);
+export const useDepartments = () => useQuery<{ id: string; name: string; sort: number }>(Q_DEPARTMENTS);
+export const useClubRoles = () => useQuery<{ id: string; name: string }>(Q_CLUB_ROLES);
+export const useAddableMembers = (rudelId: string, search: string) =>
+  useQuery<{ id: string; display_name: string; avatar_color: string | null }>(Q_ADDABLE_MEMBERS, [rudelId, search]);
+
+/** Vereins-Admin (Anzeige: Rudel anlegen, Rudel verwalten). Der Server prüft das Recht selbst. */
+export function useIsClubAdmin() {
+  const me = useMe();
+  const { data } = useQuery<{ is_club_admin: number | null }>(Q_AM_CLUB_ADMIN, [me]);
+  return data[0]?.is_club_admin === 1;
 }
 
 export function useMessages(conversationId: string | null | undefined, limit = 60) {

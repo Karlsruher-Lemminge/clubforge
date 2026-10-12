@@ -1,6 +1,6 @@
 """Commands (SPEC-v2 § 4.1, § 4.5): POST /api/v1/commands/{name}, idempotent über Idempotency-Key.
 
-Im Spike: commitment.set, message.send, reaction.set.
+Im Spike: commitment.set, message.send, reaction.set; Rudel-Commands in rudel.py.
 """
 
 import json
@@ -16,6 +16,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
 from . import authz
+from . import rudel as rudel_cmds
 from .auth import CurrentPrincipal
 from .db import tx
 from .errors import Problem
@@ -159,6 +160,8 @@ def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
                         {"c": cmd.conversation_id}).one_or_none()
     if conv is None or not authz.db_is_rudel_member(conn, actor, conv.rudel_id):
         raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
+    if conn.execute(text("SELECT archived_at FROM rudel WHERE id = :r"), {"r": conv.rudel_id}).scalar_one() is not None:
+        raise Problem(409, "rudel_archived", "Das Rudel ist archiviert")  # F-RUD-05 AK3
     existing = conn.execute(text("SELECT author_id FROM message WHERE id = :id"), {"id": cmd.id}).one_or_none()
     if existing is not None:
         if existing.author_id != actor:
@@ -198,6 +201,18 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     "commitment.set": (CommitmentSet, commitment_set),  # type: ignore[dict-item]
     "message.send": (MessageSend, message_send),  # type: ignore[dict-item]
     "reaction.set": (ReactionSet, reaction_set),  # type: ignore[dict-item]
+    # Rudel (F-RUD, Katalog SPEC-v2 § 4.5)
+    "rudel.create": (rudel_cmds.RudelCreate, rudel_cmds.rudel_create),  # type: ignore[dict-item]
+    "rudel.update": (rudel_cmds.RudelUpdate, rudel_cmds.rudel_update),  # type: ignore[dict-item]
+    "rudel.archive": (rudel_cmds.RudelRef, rudel_cmds.rudel_archive),  # type: ignore[dict-item]
+    "rudel.join": (rudel_cmds.RudelRef, rudel_cmds.rudel_join),  # type: ignore[dict-item]
+    "rudel.leave": (rudel_cmds.RudelRef, rudel_cmds.rudel_leave),  # type: ignore[dict-item]
+    "rudel.hide": (rudel_cmds.RudelHide, rudel_cmds.rudel_hide),  # type: ignore[dict-item]
+    "rudel.decide_join_request": (rudel_cmds.DecideJoinRequest, rudel_cmds.rudel_decide_join_request),  # type: ignore[dict-item]
+    "rudel.add_member": (rudel_cmds.MemberAdd, rudel_cmds.rudel_add_member),  # type: ignore[dict-item]
+    "rudel.remove_member": (rudel_cmds.MemberRef, rudel_cmds.rudel_remove_member),  # type: ignore[dict-item]
+    "rudel.set_role": (rudel_cmds.SetRole, rudel_cmds.rudel_set_role),  # type: ignore[dict-item]
+    "rudel.set_capabilities": (rudel_cmds.SetCapabilities, rudel_cmds.rudel_set_capabilities),  # type: ignore[dict-item]
 }
 
 

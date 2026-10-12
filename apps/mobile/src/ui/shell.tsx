@@ -114,6 +114,10 @@ const REJECTION: Record<string, string> = {
   maybe_not_allowed: '„Vielleicht“ ist für diesen Termin nicht möglich.',
   forbidden: 'Dafür fehlt dir die Berechtigung.',
   not_found: 'Das gibt es nicht mehr.',
+  last_admin: 'Es muss mindestens eine Admin im Rudel bleiben.',
+  cannot_leave: 'Aus diesem Rudel kann man nicht austreten.',
+  rudel_archived: 'Das Rudel ist archiviert.',
+  already_decided: 'Die Anfrage ist schon entschieden.',
 };
 
 interface ResultRow {
