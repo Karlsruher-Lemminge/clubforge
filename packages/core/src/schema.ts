@@ -1,0 +1,154 @@
+/**
+ * Lokales Schema (SPEC-v2 § 2.3). Spiegelt die synchronisierten Spalten aus deploy/powersync/sync-config.yaml.
+ * Zusätzliche Spalten vom Server sind unschädlich (PowerSync speichert Zeilen als JSON, das Schema sind Views).
+ */
+import { column, Schema, Table } from '@powersync/common';
+
+const member = new Table({
+  display_name: column.text,
+  first_name: column.text,
+  last_name: column.text,
+  avatar_color: column.text,
+  status: column.text,
+});
+
+const rudel = new Table({
+  name: column.text,
+  slug: column.text,
+  description: column.text,
+  color: column.text,
+  icon: column.text,
+  visibility: column.text,
+  kind: column.text,
+  archived_at: column.text,
+});
+
+const rudel_membership = new Table(
+  { rudel_id: column.text, member_id: column.text, role: column.text },
+  { indexes: { member: ['member_id'], rudel: ['rudel_id'] } },
+);
+
+const event = new Table({
+  title: column.text,
+  description: column.text,
+  location: column.text,
+  all_day: column.integer,
+  local_start: column.text,
+  duration_min: column.integer,
+  rrule: column.text,
+  visibility: column.text,
+  participants_visibility: column.text,
+  capacity: column.integer,
+  waitlist: column.integer,
+  allow_maybe: column.integer,
+  rsvp_deadline_min: column.integer,
+  color: column.text,
+  created_by: column.text,
+});
+
+const event_responsible = new Table({ event_id: column.text, member_id: column.text }, { indexes: { ev: ['event_id'] } });
+
+const occurrence = new Table(
+  {
+    event_id: column.text,
+    original_local_date: column.text,
+    start_at: column.text,
+    end_at: column.text,
+    title_override: column.text,
+    cancelled_at: column.text,
+    cancel_reason: column.text,
+  },
+  { indexes: { start: ['start_at'], ev: ['event_id'] } },
+);
+
+const occurrence_stats = new Table({
+  going: column.integer,
+  maybe: column.integer,
+  declined: column.integer,
+  waitlist: column.integer,
+});
+
+const commitment = new Table(
+  {
+    occurrence_id: column.text,
+    member_id: column.text,
+    status: column.text,
+    waitlist_pos: column.integer,
+    comment: column.text,
+    set_by: column.text,
+    updated_at: column.text,
+  },
+  { indexes: { occ: ['occurrence_id'], member: ['member_id'] } },
+);
+
+const conversation = new Table({
+  kind: column.text,
+  rudel_id: column.text,
+  subject: column.text,
+  last_message_at: column.text,
+});
+
+const message = new Table(
+  {
+    conversation_id: column.text,
+    author_id: column.text,
+    body: column.text,
+    reply_to_id: column.text,
+    moderation_state: column.text,
+    created_at: column.text,
+    edited_at: column.text,
+    deleted_at: column.text,
+  },
+  { indexes: { conv: ['conversation_id', 'created_at'] } },
+);
+
+const message_reaction = new Table(
+  { message_id: column.text, member_id: column.text, emoji: column.text },
+  { indexes: { msg: ['message_id'] } },
+);
+
+const notification = new Table(
+  {
+    member_id: column.text,
+    type: column.text,
+    title: column.text,
+    body: column.text,
+    target_url: column.text,
+    read_at: column.text,
+    created_at: column.text,
+  },
+  { indexes: { created: ['created_at'] } },
+);
+
+/** Command-Queue (SPEC-v2 § 2.5): landet nur in der Upload-Queue, nicht in der lokalen Datenbank. */
+const command_queue = new Table({ name: column.text, payload: column.text, created_at: column.text }, { insertOnly: true });
+
+/** Lokal: offene Commands (für „wartet auf Verbindung“) und Ergebnisse (für Hinweise). */
+const pending_command = new Table(
+  { name: column.text, target_id: column.text, created_at: column.text },
+  { localOnly: true, indexes: { target: ['target_id'] } },
+);
+const command_result = new Table(
+  { name: column.text, target_id: column.text, ok: column.integer, code: column.text, detail: column.text, result: column.text, created_at: column.text, seen: column.integer },
+  { localOnly: true },
+);
+
+export const AppSchema = new Schema({
+  member,
+  rudel,
+  rudel_membership,
+  event,
+  event_responsible,
+  occurrence,
+  occurrence_stats,
+  commitment,
+  conversation,
+  message,
+  message_reaction,
+  notification,
+  command_queue,
+  pending_command,
+  command_result,
+});
+
+export type Database = (typeof AppSchema)['types'];

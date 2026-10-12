@@ -1,0 +1,132 @@
+"""Worker: Outbox-Verteiler mit Consumern (SPEC-v2 § 4.2) und das Sync-Fenster (SPEC-v2 § 2.3).
+
+Lückenloser Verteiler: Ereignisse werden in Reihenfolge (txid, seq) gelesen, aber nur, wenn ihre Transaktion
+älter ist als die älteste noch laufende (pg_snapshot_xmin). Eine reine seq-Watermark würde Ereignisse
+überspringen, deren Transaktion später committet als eine mit höherer seq.
+Im Spike ohne Procrastinate: ein einfacher Prozess mit LISTEN/NOTIFY und Polling.
+"""
+
+import logging
+import select
+import signal
+import time
+from collections.abc import Callable
+from uuid import UUID
+
+import psycopg
+from sqlalchemy import Connection, text
+
+from .db import engine
+from .ids import stable
+
+log = logging.getLogger("clubforge.worker")
+BATCH = 500
+
+
+# ---------------------------------------------------------------- Consumer
+
+
+def notifications(conn: Connection, ev) -> None:
+    """Regeln aus SPEC.md § 5, im Spike: Zusage für mich gesetzt, Nachgerückt (in die Glocke)."""
+    p = ev.payload
+    if ev.type == "CommitmentChanged" and p.get("set_by") and p["set_by"] != p["member_id"]:
+        recipient = UUID(p["member_id"])
+        title = "Zusage für dich gesetzt"
+        body = {"going": "Dabei", "maybe": "Vielleicht", "declined": "Nicht dabei",
+                "waitlist": "Warteliste"}.get(p["status"], p["status"])
+    elif ev.type == "WaitlistPromoted":
+        recipient = UUID(p["member_id"])
+        title, body = "Du bist nachgerückt", "Ein Platz ist frei geworden – du bist jetzt dabei."
+    else:
+        return
+    occ = conn.execute(
+        text("""SELECT o.id, coalesce(o.title_override, e.title) AS title FROM occurrence o
+                JOIN event e ON e.id = o.event_id WHERE o.id = :id"""), {"id": ev.aggregate_id}
+    ).one_or_none()
+    # Deterministische ID: erneutes Abspielen erzeugt keine Dubletten
+    conn.execute(
+        text("""INSERT INTO notification (id, member_id, type, title, body, target_url)
+                VALUES (:id, :m, :t, :ti, :b, :u) ON CONFLICT (id) DO NOTHING"""),
+        {"id": stable("notification", ev.id, recipient), "m": recipient, "t": ev.type,
+         "ti": title, "b": f"{occ.title if occ else 'Termin'}: {body}",
+         "u": f"/termin/{ev.aggregate_id}"},
+    )
+
+
+CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications}
+
+
+def dispatch_once() -> int:
+    handled = 0
+    for name, fn in CONSUMERS.items():
+        with engine.begin() as conn:
+            off = conn.execute(text("SELECT last_txid, last_seq FROM event_consumer_offset WHERE consumer = :c "
+                                    "FOR UPDATE"), {"c": name}).one_or_none()
+            if off is None:
+                # Startwert bewusst „ab jetzt“: ein neuer Consumer spielt die Historie nicht ab (SPEC-v2 § 4.2)
+                conn.execute(text("""INSERT INTO event_consumer_offset (consumer, last_txid, last_seq)
+                                     SELECT :c, coalesce(max(txid), '0'::xid8), coalesce(max(seq), 0) FROM domain_event"""),
+                             {"c": name})
+                continue
+            rows = conn.execute(
+                text("""SELECT id, type, aggregate_type, aggregate_id, actor_id, payload, txid, seq FROM domain_event
+                        WHERE (txid, seq) > (:t, :s) AND txid < pg_snapshot_xmin(pg_current_snapshot())
+                        ORDER BY txid, seq LIMIT :n"""),
+                {"t": off.last_txid, "s": off.last_seq, "n": BATCH},
+            ).all()
+            for ev in rows:
+                fn(conn, ev)
+            if rows:
+                conn.execute(text("""UPDATE event_consumer_offset SET last_txid = :t, last_seq = :s, updated_at = now()
+                                     WHERE consumer = :c"""), {"t": rows[-1].txid, "s": rows[-1].seq, "c": name})
+            handled += len(rows)
+    return handled
+
+
+def refresh_windows() -> None:
+    """Sync-Fenster: Termine −30 Tage … +12 Monate, Nachrichten 90 Tage, Glocke 90 Tage."""
+    with engine.begin() as conn:
+        conn.execute(text("""UPDATE occurrence SET in_window = w, updated_at = now() FROM (
+                               SELECT id, (start_at >= now() - interval '30 days' AND start_at < now() + interval '12 months') AS w
+                               FROM occurrence) x WHERE occurrence.id = x.id AND occurrence.in_window <> x.w"""))
+        conn.execute(text("""UPDATE message SET in_window = false, updated_at = now()
+                             WHERE in_window AND created_at < now() - interval '90 days'"""))
+        conn.execute(text("""UPDATE notification SET in_window = false, updated_at = now()
+                             WHERE in_window AND created_at < now() - interval '90 days'"""))
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    stop = False
+
+    def _stop(*_: object) -> None:
+        nonlocal stop
+        stop = True
+
+    signal.signal(signal.SIGTERM, _stop)
+    url = engine.url.set(drivername="postgresql").render_as_string(hide_password=False)
+    listen = psycopg.connect(url, autocommit=True)
+    listen.execute("LISTEN cf_outbox")
+    last_window = 0.0
+    log.info("Worker gestartet")
+    while not stop:
+        try:
+            if time.time() - last_window > 3600:
+                refresh_windows()
+                last_window = time.time()
+            n = dispatch_once()
+            if n:
+                log.info("%d Ereignisse verteilt", n)
+                continue
+        except Exception:
+            log.exception("Fehler im Verteiler")
+            time.sleep(2)
+        # warten auf NOTIFY, spätestens nach 2 s erneut prüfen (Absicherung durch Polling)
+        if select.select([listen.fileno()], [], [], 2.0)[0]:
+            for _ in listen.notifies(timeout=0):
+                pass
+
+
+if __name__ == "__main__":
+    main()
+

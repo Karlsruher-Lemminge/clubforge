@@ -1,0 +1,33 @@
+# Secrets und lokale Umgebung
+.env
+deploy/.env
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+apps/mobile/public/@powersync/
+
+# Native (entsteht per expo prebuild, wird nicht eingecheckt)
+apps/mobile/ios/
+apps/mobile/android/
+
+# Testergebnisse
+test-results/
+playwright-report/
+reports/
+
+# App-Pakete
+*.apk
+*.ipa
+*.aab

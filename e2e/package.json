@@ -1,0 +1,7 @@
+{
+  "name": "clubforge-e2e",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "scripts": { "test": "playwright test" },
+  "devDependencies": { "@playwright/test": "1.55.0" }
+}

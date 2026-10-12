@@ -1,0 +1,108 @@
+# Sync Streams (SPEC-v2 § 2.3, Entscheidung B8). Dieselben Regeln wie server/clubforge/authz.py und die
+# RLS-Funktionen; abgesichert durch server/tests/test_contract.py.
+# Zeitfenster laufen über die Spalte in_window (gepflegt vom Worker), weil now() hier nicht erlaubt ist.
+config:
+  edition: 3
+  # Zeitstempel wie JavaScripts toISOString() (2026-10-14T17:30:00.000Z): lokal als Text vergleichbar
+  timestamp_max_precision: milliseconds
+
+with:
+  my_rudel: SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()
+
+streams:
+  # ------------------------------------------------------------ Ich
+  me:
+    auto_subscribe: true
+    priority: 1
+    queries:
+      - >
+        SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at
+        FROM commitment WHERE member_id = auth.user_id()
+      - SELECT * FROM notification WHERE member_id = auth.user_id() AND in_window = true
+      - SELECT * FROM event_responsible WHERE member_id = auth.user_id()
+
+  # ------------------------------------------------------------ Verein
+  directory:
+    auto_subscribe: true
+    priority: 1
+    query: >
+      SELECT id, display_name, first_name, last_name, avatar_color, status, created_at, updated_at
+      FROM member WHERE status = 'active'
+
+  rudel_public:
+    auto_subscribe: true
+    priority: 1
+    query: SELECT * FROM rudel WHERE visibility != 'private'
+
+  rudel_mine:
+    auto_subscribe: true
+    priority: 1
+    query: SELECT * FROM rudel WHERE id IN my_rudel
+
+  memberships_own:
+    auto_subscribe: true
+    priority: 1
+    query: SELECT * FROM rudel_membership WHERE member_id = auth.user_id()
+
+  memberships_of_my_rudel:
+    auto_subscribe: true
+    query: SELECT * FROM rudel_membership WHERE rudel_id IN my_rudel
+
+  # ------------------------------------------------------------ Termine (F-EVT-07, Entscheidung B8)
+  # Die Zielgruppe steht als aud_*-Spalten auf jeder Zeile (Trigger, Migration 0003). Buckets entstehen so pro
+  # Rudel bzw. pro Person statt pro Termin. Spalten explizit: aud_* darf nie auf das Gerät (Teilnehmerliste).
+  # Termine, Belegung und Zusagen anderer nur im Fenster; mit eigener Zusage immer (aud_always).
+
+  # Vereinstermine: ein gemeinsamer Bucket für alle
+  events_club:
+    auto_subscribe: true
+    priority: 1
+    queries:
+      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, created_by, created_at, updated_at FROM event WHERE aud_club = true
+      - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, created_at, updated_at FROM occurrence WHERE aud_club = true AND in_window = true
+      - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE aud_club = true AND in_window = true
+      - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE aud_club = true AND in_window = true
+
+  # Rudel-Termine: ein Bucket pro eigenem Rudel
+  events_rudel:
+    auto_subscribe: true
+    priority: 1
+    queries:
+      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, created_by, created_at, updated_at FROM event WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
+      - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, created_at, updated_at FROM occurrence WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
+      - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
+      - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
+
+  # Eingeladen oder verantwortlich: ein Bucket pro Person
+  events_personal:
+    auto_subscribe: true
+    priority: 1
+    queries:
+      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, created_by, created_at, updated_at FROM event WHERE auth.user_id() IN aud_members
+      - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, created_at, updated_at FROM occurrence WHERE auth.user_id() IN aud_members AND in_window = true
+      - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE auth.user_id() IN aud_members AND in_window = true
+      - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE auth.user_id() IN aud_members AND in_window = true
+
+  # Eigene Zusage: auch außerhalb des Fensters (F-EVT-07 AK3)
+  events_committed:
+    auto_subscribe: true
+    priority: 1
+    queries:
+      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, created_by, created_at, updated_at FROM event WHERE auth.user_id() IN aud_always
+      - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, created_at, updated_at FROM occurrence WHERE auth.user_id() IN aud_always
+      - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE auth.user_id() IN aud_always
+      - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE auth.user_id() IN aud_always
+
+  # ------------------------------------------------------------ Kanäle der eigenen Rudel
+  channels:
+    auto_subscribe: true
+    priority: 2
+    queries:
+      - SELECT * FROM conversation WHERE rudel_id IN my_rudel
+      - >
+        SELECT * FROM message WHERE in_window = true
+        AND conversation_id IN (SELECT id FROM conversation WHERE rudel_id IN my_rudel)
+      # conversation_id und in_window stehen per Trigger auf der Reaktion: Bucket pro Unterhaltung statt pro Nachricht
+      - >
+        SELECT * FROM message_reaction WHERE in_window = true
+        AND conversation_id IN (SELECT id FROM conversation WHERE rudel_id IN my_rudel)

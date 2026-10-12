@@ -1,0 +1,23 @@
+{
+  "name": "@clubforge/core",
+  "version": "0.0.1",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@powersync/common": "*"
+  },
+  "devDependencies": {
+    "@powersync/common": "^2.3.0",
+    "typescript": "~5.9.2",
+    "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "uuid": "^13.0.0"
+  }
+}

@@ -1,0 +1,34 @@
+# E2E-Tests (Playwright)
+
+Browser-Tests gegen den laufenden Stack (Web-Export, API, PowerSync, Zitadel-Login). Sie laufen im Container
+`e2e` (Playwright, arm64-fähig) und messen nebenbei die Spike-Kriterien (Latenz, Speicher, Start).
+
+## Ausführen
+
+Stack muss laufen (`docker compose -f deploy/compose.yaml up -d --build`), im Verzeichnis `deploy/`:
+
+```bash
+# 1. frische Fixture-Termine anlegen (Kapazität, Ablehnung, Latenz); nach Änderungen an seed.py: build migrate
+docker compose --profile tools run --rm -T seed python -m clubforge.seed e2e
+# 2. Suite
+docker compose build -q e2e && docker compose --profile tools run --rm -T e2e npx playwright test
+```
+
+- Die Fixtures liegen außerhalb des E2E-Containers (Datenbankzugriff), deshalb ist Schritt 1 ein eigener Aufruf.
+  Die Tests nehmen jeweils den neuesten Fixture-Termin (Zeitstempel im Titel) und räumen ihre Zusagen auf; die
+  Suite lässt sich mit denselben Fixtures wiederholen.
+- `CF_BASE_URL` und `CF_TEST_PASSWORD` setzt `compose.yaml`. Einzelne Dateien: `npx playwright test 04`.
+- Projekte: `mobile` (390×844) und `desktop` (1280×800, nur `desktop.spec.ts`).
+
+## Ergebnisse
+
+Unter `reports/` (nicht eingecheckt): `results.json`, `measurements.json` (Latenz p50/p95, Speicher,
+Start- und Sync-Zeiten), Screenshots und Traces fehlgeschlagener Tests, `auth/` (gespeicherte Sitzungen).
+
+## Hinweise
+
+- Anmeldung einmal je Persona in `tests/global-setup.ts`; die Tests starten mit leerer lokaler Datenbank.
+- Offline wird mit einem lokalen Proxy simuliert (`helpers.ts`, `openApp(..., offlineable)`), weil
+  `context.setOffline` den Shared Worker der Synchronisation nicht erreicht.
+- Latenzwerte auf dem Raspberry Pi und im Docker-Netz sind nur Richtwerte; gemessen wird vom Klick auf A bis zur
+  Änderung im DOM von B (gleicher Rechner, gleiche Uhr).

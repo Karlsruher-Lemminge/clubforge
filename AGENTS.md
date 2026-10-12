@@ -1,0 +1,111 @@
+# AGENTS.md – Regeln für Mitwirkende und Coding-Agenten
+
+Gilt für Freiwillige genauso wie für KI-Agenten. Überblick und Schnellstart: [README.md](README.md).
+Die Spezifikation liegt in einem separaten Repository; Verweise wie „SPEC-v2 § 2.5" in Kommentaren beziehen
+sich darauf. Wenn Code und Spezifikation sich widersprechen, nachfragen statt raten.
+
+## Entwicklung nur mit Docker
+
+- Es braucht keine lokale Python- oder Node-Installation. Server, Tests, Migrationen und der Web-Export
+  laufen in Containern (`server/Dockerfile`, `apps/mobile/Dockerfile`).
+- Ausnahme: native iOS-/Android-Builds (`expo prebuild`, Simulator, Gerät). `apps/mobile/ios/` und
+  `apps/mobile/android/` entstehen dabei und werden nicht eingecheckt.
+- Keine Geheimnisse einchecken. `deploy/.env` wird von `deploy/gen-env.sh` erzeugt und steht in `.gitignore`.
+- Testdaten sind fiktiv (`example.org`). Keine echten Personen- oder Vereinsdaten in Code, Tests, Seeds oder Doku.
+
+## Checks ausführen
+
+Alle Befehle im Repo-Wurzelverzeichnis, mit laufendem Stack (`docker compose -f deploy/compose.yaml up -d --build`):
+
+```bash
+# Server-Tests (pytest) inkl. Contract-Test, RLS, Sync, Suche, Commands
+docker compose -f deploy/compose.yaml --profile tools run --rm tests
+# einzelne Datei oder Test
+docker compose -f deploy/compose.yaml --profile tools run --rm tests pytest -q tests/test_contract.py
+# Testverein neu anlegen (nur in leere Datenbank)
+docker compose -f deploy/compose.yaml --profile tools run --rm seed
+```
+
+- Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist
+  als Volume eingebunden.
+- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0004`).
+  Der Dienst `migrate` führt `alembic upgrade head` beim Start aus. Bestehende Migrationen nicht umschreiben.
+- TypeScript: `pnpm typecheck` und `pnpm test` (Workspace `apps/*`, `packages/*`). Pakete installiert der
+  Docker-Build des Web-Exports (`pnpm install --frozen-lockfile`); `pnpm-lock.yaml` immer mit einchecken.
+- Vor jedem Abschluss: `tests` grün. Das Web-Image (`docker compose -f deploy/compose.yaml build web`)
+  muss bauen, wenn `apps/mobile` oder `packages/core` betroffen sind.
+
+## Konventionen im Code
+
+### Schreiben nur über Commands
+
+- Der Client schreibt **nie** direkt in synchronisierte Tabellen mit Wirkung auf den Server. Jede Änderung
+  ist ein Command: eine lokale Transaktion schreibt die optimistische Änderung plus genau einen Eintrag in
+  `command_queue` (und `pending_command`); der Connector (`packages/core/src/connector.ts`) schickt ihn an
+  `POST /api/v1/commands/{name}`. Vorlage: `packages/core/src/commands.ts`.
+- Neuer Command heißt: Payload-Typ in `CommandPayloads` (core), Pydantic-Modell und Handler in
+  `server/clubforge/commands.py`, Test in `server/tests/test_commands.py`. Commands sind idempotent über den
+  Idempotency-Key (die UUIDv7 des Queue-Eintrags).
+- Der Server prüft Rechte selbst (`authz.db_*`, RLS), nie dem Client vertrauen.
+- Fachliche Ereignisse über `outbox.emit(...)` in **derselben** Transaktion wie die Fachdaten; Folgen
+  (z. B. Benachrichtigungen) gehören in Consumer im Worker, nicht in den Command-Handler.
+
+### Rechte stehen an drei Stellen
+
+Wer sehen darf, was, ist dreifach umgesetzt und muss **immer gemeinsam** geändert werden:
+
+1. `server/clubforge/authz.py`: Python-Referenzmodell (`Visibility`)
+2. RLS-Funktionen und -Policies in den Alembic-Migrationen (`cf_visible_*`, `cf_my_*`; siehe `0002`)
+3. `deploy/powersync/sync-config.yaml`: Sync Streams
+
+`server/tests/test_contract.py` vergleicht für eine Stichprobe von Mitgliedern Referenzmodell, RLS, Sync und
+Suche. Ändert sich eine Regel, müssen alle drei Stellen und ggf. der Test angepasst werden, sonst schlägt er fehl.
+Den Test nie abschwächen, nur damit er grün wird.
+
+### Zielgruppen-Spalten (`aud_*`)
+
+- `aud_club`, `aud_rudel`, `aud_members`, `aud_always` auf `event`, `occurrence`, `occurrence_stats` und
+  `commitment` pflegen Trigger (Migration `0003`). `in_window` pflegt der Worker. Nie von Hand schreiben.
+- `aud_*` darf **nie** auf ein Gerät gelangen: Sie verraten z. B. die Teilnehmerliste. Deshalb listen die
+  Streams für diese Tabellen die Spalten explizit auf; kein `SELECT *` auf Tabellen mit `aud_*`. Das lokale
+  Schema in `packages/core/src/schema.ts` enthält diese Spalten ebenfalls nicht.
+- Neue synchronisierte Tabelle: Stream in `sync-config.yaml`, Tabelle in `SYNC_TABLES` (Migration),
+  lokales Schema in `schema.ts`, Eintrag in `TABLES` in `authz.py` und in den Contract-Test.
+- Streams so zuschneiden, dass Buckets pro Rudel/Person entstehen, nicht pro Termin (PowerSync-Limit, siehe
+  Docstring von Migration `0003`).
+
+### IDs und Zeit
+
+- Zufällige IDs sind UUIDv7 (`uuid7()`), Zeilen, die Gerät und Server unabhängig erzeugen können, haben
+  **deterministische** IDs: `stableId(...)` in `packages/core/src/ids.ts` und `stable(...)` in
+  `server/clubforge/ids.py`. Beide nutzen UUIDv5 mit demselben Namensraum und `/` als Trenner; ändert man eine
+  Seite, muss die andere folgen. Beispiel: `stableId('commitment', occurrenceId, memberId)`.
+- Zeitstempel zwischen Client und Server sind ISO-Strings mit Millisekunden und `Z`
+  (`new Date().toISOString()`, `timestamp_max_precision: milliseconds` in der Sync-Konfiguration), damit sie
+  lokal als Text vergleichbar bleiben. Keine Sekundenpräzision, keine Offsets.
+- Termine speichern lokale Startzeit plus `tzid`; Anzeige in `Europe/Berlin` über `packages/core/src/format.ts`.
+- PowerSync-Tabellen sind lokal Views: kein `INSERT OR REPLACE`, erst prüfen, dann `INSERT` oder `UPDATE`.
+
+### Abhängigkeiten
+
+- `pnpm-workspace.yaml` setzt `minimumReleaseAge: 10080` (7 Tage): neue Paketversionen werden erst nach
+  einer Woche installiert. Nicht umgehen oder verkürzen; bei Konflikt eine ältere Version wählen.
+- `onlyBuiltDependencies` ist leer: keine Postinstall-Skripte. `nodeLinker: hoisted` ist für Expo/Metro nötig.
+- Python-Abhängigkeiten über `uv` (`server/pyproject.toml`, `uv.lock` mit einchecken). Basis-Images und
+  Dienste in `compose.yaml` sind auf feste Versionen gepinnt; Updates bewusst und einzeln.
+
+### Sprache und Stil
+
+- **UI-Texte auf Deutsch** (App, Fehlermeldungen an Nutzer, Benachrichtigungen). Fachbegriffe des Projekts:
+  Rudel (Gruppe), Termin, Zusage, Warteliste, Glocke (Benachrichtigungen).
+- Kommentare und Docstrings sparsam, **auf Deutsch**, im vorhandenen Stil: erklären das Warum, Befunde und
+  Entscheidungen, mit Verweis auf die Spezifikation (`SPEC-v2 § …`). Keine Kommentare, die nur den Code
+  wiederholen. Bezeichner im Code bleiben Englisch (Ausnahme: Domänenbegriff `rudel`).
+- Fehler der API als `Problem` (`server/clubforge/errors.py`), nicht als rohe Exceptions.
+- Keine echten Personennamen in Doku, Code oder Commits.
+
+## Commits
+
+- Kleine, thematisch geschlossene Commits; Betreff auf Deutsch im Format `typ: Kurzbeschreibung`
+  (`feat`, `fix`, `docs`, `test`, `chore`).
+- Nicht ohne Auftrag committen oder pushen, wenn ein Agent im Auftrag eines Menschen arbeitet.

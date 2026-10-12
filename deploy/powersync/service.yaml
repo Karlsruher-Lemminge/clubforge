@@ -1,0 +1,29 @@
+# PowerSync Service (selbst gehostet, Open Edition). Geheimnisse kommen aus der Umgebung (!env).
+replication:
+  connections:
+    - type: postgresql
+      uri: !env PS_SOURCE_URI
+      sslmode: disable
+
+storage:
+  type: postgresql
+  uri: !env PS_STORAGE_URI
+  sslmode: disable
+
+port: 8080
+
+sync_config:
+  path: sync-config.yaml
+  exit_on_error: true
+
+client_auth:
+  # Access-Tokens der API (EdDSA, SPEC-v2 § 3.5)
+  jwks_uri: http://api:8000/api/v1/auth/jwks.json
+  audience: ["powersync"]
+
+api:
+  tokens:
+    - !env PS_API_TOKEN
+
+telemetry:
+  disable_telemetry_sharing: true

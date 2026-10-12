@@ -1,0 +1,78 @@
+/**
+ * PowerSync-Connector (SPEC-v2 § 2.5): holt Access-Tokens und schickt Commands aus der Upload-Queue.
+ * Plattformunabhängig; die Anmeldung (Cookie im Web, Refresh-Token in der App) steckt im AuthProvider.
+ */
+import type {
+  AbstractPowerSyncDatabase,
+  PowerSyncBackendConnector,
+  PowerSyncCredentials,
+} from '@powersync/common';
+
+export interface AccessToken {
+  token: string;
+  expires_at: number;
+  member_id: string;
+  endpoint: string;
+}
+
+export interface AuthProvider {
+  /** Access-Token oder null, wenn keine Sitzung besteht. Wirft bei Netzfehlern. */
+  getToken(): Promise<AccessToken | null>;
+  /** Header für Commands (Bearer in der App, CSRF-Header im Web). */
+  headers(): Promise<Record<string, string>>;
+  apiBase: string;
+  /** Sitzung serverseitig beendet (z. B. Austritt): App löscht lokale Daten (SPEC-v2 § 3.5). */
+  onSessionRevoked(): void;
+}
+
+/** Vorübergehende Fehler: Command bleibt in der Queue, PowerSync versucht es später erneut. */
+const RETRY = new Set([401, 408, 425, 429]);
+
+export class ClubforgeConnector implements PowerSyncBackendConnector {
+  constructor(private readonly auth: AuthProvider) {}
+
+  async fetchCredentials(): Promise<PowerSyncCredentials | null> {
+    const t = await this.auth.getToken();
+    if (!t) return null;
+    return { endpoint: t.endpoint, token: t.token, expiresAt: new Date(t.expires_at * 1000) };
+  }
+
+  async uploadData(db: AbstractPowerSyncDatabase): Promise<void> {
+    // Transaktionsweise in Reihenfolge; optimistische Zeilenänderungen werden nicht gesendet
+    for (;;) {
+      const tx = await db.getNextCrudTransaction();
+      if (!tx) return;
+      for (const op of tx.crud) {
+        if (op.table !== 'command_queue' || !op.opData) continue;
+        const name = String(op.opData.name);
+        const res = await fetch(`${this.auth.apiBase}/api/v1/commands/${name}`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': op.id, ...(await this.auth.headers()) },
+          body: String(op.opData.payload),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (res.status === 401 && body?.code === 'session_revoked') {
+          this.auth.onSessionRevoked();
+          throw new Error('session_revoked');
+        }
+        if (res.status >= 500 || RETRY.has(res.status)) {
+          throw new Error(`Command ${name}: ${res.status}, wird wiederholt`);
+        }
+        const ok = res.status === 202;
+        await db.writeTransaction(async (w) => {
+          const pending = await w.getOptional<{ target_id: string }>('SELECT target_id FROM pending_command WHERE id = ?', [op.id]);
+          await w.execute('DELETE FROM pending_command WHERE id = ?', [op.id]);
+          await w.execute(
+            'INSERT INTO command_result (id, name, target_id, ok, code, detail, result, created_at, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
+            [op.id, name, pending?.target_id ?? null, ok ? 1 : 0, ok ? null : body?.code ?? String(res.status), ok ? null : body?.detail ?? null,
+              JSON.stringify(ok ? body?.result ?? null : null), new Date().toISOString()],
+          );
+        });
+      }
+      // Auch bei fachlicher Ablehnung abschließen: sonst blockiert die Queue. Der Serverstand setzt die
+      // optimistische Änderung beim nächsten Checkpoint zurück.
+      await tx.complete();
+    }
+  }
+}

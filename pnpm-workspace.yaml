@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Neue Paketversionen erst nach 7 Tagen (NF-SEC-03)
+minimumReleaseAge: 10080
+
+# Expo/Metro erwarten eine flache node_modules-Struktur
+nodeLinker: hoisted
+
+onlyBuiltDependencies: []

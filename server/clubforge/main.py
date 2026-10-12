@@ -1,0 +1,33 @@
+from fastapi import FastAPI
+from sqlalchemy import text
+
+from . import auth, commands, search
+from .auth import CurrentPrincipal
+from .db import tx
+from .errors import Problem, problem_handler
+
+app = FastAPI(title="Clubforge", version="0.0.1", docs_url="/api/docs", openapi_url="/api/openapi.json")
+app.add_exception_handler(Problem, problem_handler)
+app.include_router(auth.router)
+app.include_router(commands.router)
+app.include_router(search.router)
+
+
+@app.get("/api/v1/healthz")
+def healthz() -> dict:
+    return {"ok": True}
+
+
+@app.get("/api/v1/readyz")
+def readyz() -> dict:
+    with tx() as conn:
+        conn.execute(text("SELECT 1"))
+    return {"ok": True}
+
+
+@app.get("/api/v1/me")
+def me(p: CurrentPrincipal) -> dict:
+    with tx(p.member_id) as conn:
+        m = conn.execute(text("SELECT id, display_name, first_name, last_name, is_club_admin FROM member WHERE id = :id"),
+                         {"id": p.member_id}).one()
+    return {**{k: str(v) if k == "id" else v for k, v in m._mapping.items()}, "session_id": str(p.session_id)}

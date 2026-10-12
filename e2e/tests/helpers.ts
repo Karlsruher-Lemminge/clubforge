@@ -1,0 +1,223 @@
+import { type Browser, type BrowserContext, expect, type Locator, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import path from 'node:path';
+
+export const PERSONAS = {
+  ada: 'ada.admin@example.org',
+  tom: 'tom.trainer@example.org',
+  mia: 'mia.mitglied@example.org',
+  pia: 'pia.privat@example.org',
+  ole: 'ole.offline@example.org',
+  eva: 'eva.extern@example.org',
+} as const;
+export type Persona = keyof typeof PERSONAS;
+
+const REPORTS = path.resolve('reports');
+export const authFile = (p: Persona) => path.join(REPORTS, 'auth', `${p}.json`);
+
+/** Zitadel-Login (v2, deutsche Oberfläche): Loginname, Passwort, ggf. Hinweisseiten überspringen. */
+export async function login(page: Page, persona: Persona) {
+  await page.goto('/');
+  await page.getByTestId('login').click();
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline) {
+    if (await page.getByTestId('calendar').isVisible().catch(() => false)) return;
+    const name = page.getByRole('textbox', { name: 'Loginname' });
+    const pw = page.locator('input[type="password"]');
+    if (await name.isVisible().catch(() => false)) {
+      await name.fill(PERSONAS[persona]);
+      await page.getByRole('button', { name: 'Weiter' }).click({ timeout: 5000 }).catch(() => undefined);
+    } else if (await pw.isVisible().catch(() => false)) {
+      await pw.fill(process.env.CF_TEST_PASSWORD!);
+      await page.getByRole('button', { name: 'Weiter' }).click({ timeout: 5000 }).catch(() => undefined);
+    } else {
+      const skip = page.getByRole('button', { name: /Überspringen|Später|Skip/i });
+      if (await skip.isVisible().catch(() => false)) await skip.click();
+    }
+    await page.waitForTimeout(500);
+  }
+  throw new Error(`Login für ${persona} nicht abgeschlossen, URL ${page.url()}`);
+}
+
+export async function saveSession(browser: Browser, persona: Persona) {
+  const ctx = await browser.newContext({ baseURL: process.env.CF_BASE_URL, ignoreHTTPSErrors: true, locale: 'de-DE', timezoneId: 'Europe/Berlin' });
+  const page = await ctx.newPage();
+  await login(page, persona);
+  fs.mkdirSync(path.dirname(authFile(persona)), { recursive: true });
+  await ctx.storageState({ path: authFile(persona) });
+  await ctx.close();
+}
+
+export interface Session {
+  ctx: BrowserContext;
+  page: Page;
+  /** Nur bei `offlineable`: trennt alle Verbindungen des Browsers (auch Sync-Worker) bzw. stellt sie wieder her. */
+  setOffline?: (offline: boolean) => void;
+}
+
+/** Lokaler CONNECT-Proxy als Netzschalter; `context.setOffline` erreicht den Shared Worker der Synchronisation nicht. */
+async function startProxy() {
+  const sockets = new Set<net.Socket>();
+  let offline = false;
+  const track = (s: net.Socket) => {
+    sockets.add(s);
+    s.on('close', () => sockets.delete(s));
+    s.on('error', () => s.destroy());
+  };
+  const server = http.createServer((_, res) => res.writeHead(502).end());
+  server.on('connect', (req, client, head) => {
+    track(client);
+    if (offline) return void client.destroy();
+    const [host, port] = req.url!.split(':');
+    const up = net.connect(Number(port), host, () => {
+      client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      up.write(head);
+      up.pipe(client);
+      client.pipe(up);
+    });
+    track(up);
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  return {
+    url: `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`,
+    setOffline(v: boolean) {
+      offline = v;
+      if (v) sockets.forEach((s) => s.destroy());
+    },
+    close: () => {
+      sockets.forEach((s) => s.destroy());
+      server.close();
+    },
+  };
+}
+
+/** Neuer Browserkontext mit gespeicherter Sitzung (leere lokale Datenbank). Wartet auf den Kalender. */
+export async function openApp(
+  browser: Browser,
+  persona: Persona,
+  viewport = { width: 390, height: 844 },
+  offlineable = false,
+): Promise<Session> {
+  const proxy = offlineable ? await startProxy() : null;
+  const ctx = await browser.newContext({
+    proxy: proxy ? { server: proxy.url } : undefined,
+    storageState: authFile(persona),
+    ignoreHTTPSErrors: true,
+    locale: 'de-DE',
+    timezoneId: 'Europe/Berlin',
+    viewport,
+    baseURL: process.env.CF_BASE_URL,
+  });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
+  await synced(page);
+  if (proxy) ctx.on('close', proxy.close);
+  return { ctx, page, setOffline: proxy?.setOffline };
+}
+
+export const synced = (page: Page) => expect(page.getByTestId('sync-status')).toContainText('aktuell', { timeout: 90_000 });
+
+/** Neuester Fixture-Termin (Titel endet auf Zeitstempel, siehe seed.py e2e): liefert die Occurrence-ID. */
+export async function fixtureId(page: Page, title: string): Promise<string> {
+  const cards = page.locator('[data-testid^="occ-"]', { hasText: title });
+  await expect(cards.first()).toBeVisible({ timeout: 60_000 });
+  const rows = await cards.evaluateAll((els) =>
+    els.map((e) => ({ id: e.getAttribute('data-testid')!.slice(4), text: (e as HTMLElement).innerText })),
+  );
+  rows.sort((a, b) => (b.text.match(/\d{14}/)?.[0] ?? '').localeCompare(a.text.match(/\d{14}/)?.[0] ?? ''));
+  return rows[0].id;
+}
+
+export async function gotoCalendar(page: Page) {
+  await page.getByTestId('nav-kalender').click();
+  await expect(page.getByTestId('calendar')).toBeVisible();
+}
+
+export async function openOccurrence(page: Page, id: string) {
+  if (!(await page.getByTestId('calendar').isVisible().catch(() => false))) await gotoCalendar(page);
+  await page.getByTestId(`occ-${id}`).click();
+  await expect(page.getByTestId('occurrence')).toBeVisible();
+}
+
+export async function openChannel(page: Page, rudelName: string) {
+  await page.getByTestId('nav-rudel').click();
+  await page.getByTestId('rudel-list').getByText(rudelName, { exact: true }).click();
+  await expect(page.getByTestId('channel')).toBeVisible();
+}
+
+/** Setzt die Zusage und wartet, bis der Server bestätigt hat (kein pending mehr). */
+export async function answer(page: Page, status: 'going' | 'maybe' | 'declined') {
+  await page.getByTestId(`rsvp-${status}`).click();
+  await expect(page.getByTestId('pending')).toHaveCount(0, { timeout: 30_000 });
+}
+
+/** Zeitstempel (ms, Date.now) des nächsten Klicks auf das Element; Messung ohne Playwright-Umweg. */
+export async function armClick(el: Locator) {
+  await el.evaluate((n) => {
+    n.addEventListener('click', () => ((window as any).__t0 = Date.now()), { capture: true, once: true });
+  });
+}
+export const clickTime = (page: Page) => page.evaluate<number>('window.__t0');
+
+/** Löst auf, sobald sich der Text des Elements von `before` unterscheidet bzw. `needle` im Seitentext steht. */
+export function watchChange(page: Page, testId: string, before: string): Promise<number> {
+  return page.evaluate(
+    ([id, b]) =>
+      new Promise<number>((resolve) => {
+        const check = () => {
+          const t = document.querySelector(`[data-testid="${id}"]`)?.textContent ?? '';
+          if (t !== b) {
+            obs.disconnect();
+            resolve(Date.now());
+          }
+        };
+        const obs = new MutationObserver(check);
+        obs.observe(document.body, { subtree: true, childList: true, characterData: true });
+        check();
+      }),
+    [testId, before] as const,
+  );
+}
+
+export function watchText(page: Page, needle: string): Promise<number> {
+  return page.evaluate(
+    (n) =>
+      new Promise<number>((resolve) => {
+        const check = () => {
+          if (document.body.innerText.includes(n)) {
+            obs.disconnect();
+            resolve(Date.now());
+          }
+        };
+        const obs = new MutationObserver(check);
+        obs.observe(document.body, { subtree: true, childList: true, characterData: true });
+        check();
+      }),
+    needle,
+  );
+}
+
+export function percentile(xs: number[], p: number) {
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)];
+}
+
+export function stats(xs: number[]) {
+  return { n: xs.length, min: Math.min(...xs), p50: percentile(xs, 50), p95: percentile(xs, 95), max: Math.max(...xs), samples: xs };
+}
+
+export function writeMeasurement(key: string, value: unknown) {
+  const file = path.join(REPORTS, 'measurements.json');
+  fs.mkdirSync(REPORTS, { recursive: true });
+  let cur: Record<string, unknown> = {};
+  try {
+    cur = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    /* neu */
+  }
+  cur[key] = value;
+  fs.writeFileSync(file, JSON.stringify(cur, null, 2));
+}

@@ -1,0 +1,272 @@
+# Clubforge – Spike-Stack (Variante B). Alles läuft in Containern.
+# Start:  ./gen-env.sh <host> <bind-ip> && docker compose up -d --build
+# Tests:  docker compose --profile tools run --rm tests
+
+name: ${COMPOSE_PROJECT_NAME:-clubforge-spike}
+
+x-db-env: &db-env
+  CF_DB_HOST: postgres
+  CF_DB_NAME: clubforge
+
+services:
+  postgres:
+    image: paradedb/paradedb:0.26.1-pg17
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_replication_slots=10
+      - -c
+      - max_wal_senders=10
+      - -c
+      - shared_buffers=512MB
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      CF_OWNER_PASSWORD: ${CF_OWNER_PASSWORD}
+      CF_API_PASSWORD: ${CF_API_PASSWORD}
+      CF_WORKER_PASSWORD: ${CF_WORKER_PASSWORD}
+      CF_POWERSYNC_PASSWORD: ${CF_POWERSYNC_PASSWORD}
+      PS_STORAGE_PASSWORD: ${PS_STORAGE_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/initdb/01-roles-databases.sh:/docker-entrypoint-initdb.d/50-clubforge.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d clubforge"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  zitadel-api:
+    image: ghcr.io/zitadel/zitadel:v4.19.4
+    restart: unless-stopped
+    user: "0"
+    command: start-from-init --masterkey "${ZITADEL_MASTERKEY}"
+    environment:
+      ZITADEL_PORT: 8080
+      ZITADEL_EXTERNALDOMAIN: ${PUBLIC_HOST}
+      ZITADEL_EXTERNALPORT: ${LOGIN_PORT}
+      ZITADEL_EXTERNALSECURE: "true"
+      ZITADEL_TLS_ENABLED: "false"
+      ZITADEL_DATABASE_POSTGRES_DSN: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/zitadel?sslmode=disable
+      ZITADEL_FIRSTINSTANCE_ORG_NAME: Clubforge Spike
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: zitadel-admin
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: "false"
+      # Dienstkonto mit PAT für die automatische Einrichtung (bootstrap.py)
+      ZITADEL_FIRSTINSTANCE_PATPATH: /zitadel/bootstrap/admin.pat
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: clubforge-admin-sa
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_NAME: Clubforge Admin
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
+      # Dienstkonto der Login-Oberfläche v2
+      ZITADEL_FIRSTINSTANCE_LOGINCLIENTPATPATH: /zitadel/bootstrap/login-client.pat
+      ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_USERNAME: login-client
+      ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_NAME: Automatically Initialized IAM_LOGIN_CLIENT
+      ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: "true"
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_BASEURI: https://${PUBLIC_HOST}:${LOGIN_PORT}/ui/v2/login/
+      ZITADEL_OIDC_DEFAULTLOGINURLV2: https://${PUBLIC_HOST}:${LOGIN_PORT}/ui/v2/login/login?authRequest=
+      ZITADEL_OIDC_DEFAULTLOGOUTURLV2: https://${PUBLIC_HOST}:${LOGIN_PORT}/ui/v2/login/logout?post_logout_redirect=
+      ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_ALLOWREGISTER: "false"
+    volumes:
+      - zitadel-bootstrap:/zitadel/bootstrap
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/zitadel", "ready"]
+      interval: 10s
+      timeout: 30s
+      retries: 30
+      start_period: 30s
+
+  zitadel-login:
+    image: ghcr.io/zitadel/zitadel-login:v4.19.4
+    restart: unless-stopped
+    user: "0"
+    environment:
+      ZITADEL_API_URL: http://zitadel-api:8080
+      NEXT_PUBLIC_BASE_PATH: /ui/v2/login
+      ZITADEL_SERVICE_USER_TOKEN_FILE: /zitadel/bootstrap/login-client.pat
+      ZITADEL_SESSION_COOKIE_SECRET: ${LOGIN_SESSION_COOKIE_SECRET}
+      CUSTOM_REQUEST_HEADERS: Host:${PUBLIC_HOST},X-Forwarded-Proto:https
+    volumes:
+      - zitadel-bootstrap:/zitadel/bootstrap:ro
+    depends_on:
+      zitadel-api:
+        condition: service_healthy
+
+  zitadel-bootstrap:
+    image: python:3.13.8-slim-trixie
+    restart: "no"
+    command: ["python", "-u", "/bootstrap.py"]
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+      APP_PORT: ${APP_PORT}
+      LOGIN_PORT: ${LOGIN_PORT}
+      TEST_USER_PASSWORD: ${TEST_USER_PASSWORD}
+    volumes:
+      - zitadel-bootstrap:/zitadel/bootstrap
+      - ./zitadel/bootstrap.py:/bootstrap.py:ro
+    depends_on:
+      zitadel-api:
+        condition: service_healthy
+
+  powersync:
+    image: journeyapps/powersync-service:1.26.1
+    restart: unless-stopped
+    command: ["start", "-r", "unified"]
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.yaml
+      PS_SOURCE_URI: postgresql://cf_powersync:${CF_POWERSYNC_PASSWORD}@postgres:5432/clubforge
+      PS_STORAGE_URI: postgresql://ps_storage:${PS_STORAGE_PASSWORD}@postgres:5432/powersync_storage
+      PS_API_TOKEN: ${POWERSYNC_API_TOKEN}
+      NODE_OPTIONS: --max-old-space-size=768
+    volumes:
+      - ./powersync:/config:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  migrate:
+    build: ../server
+    image: clubforge-server:spike
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *db-env
+      CF_DB_USER: cf_owner
+      CF_DB_PASSWORD: ${CF_OWNER_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: clubforge-server:spike
+    restart: unless-stopped
+    command: ["uvicorn", "clubforge.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    environment:
+      <<: *db-env
+      CF_DB_USER: cf_api
+      CF_DB_PASSWORD: ${CF_API_PASSWORD}
+      CF_PUBLIC_URL: https://${PUBLIC_HOST}:${APP_PORT}
+      CF_SYNC_URL: https://${PUBLIC_HOST}:${SYNC_PORT}
+      CF_OIDC_BOOTSTRAP: /zitadel/bootstrap/oidc.json
+      CF_SECRET_KEY: ${CF_SECRET_KEY}
+      CF_KEY_DIR: /keys
+    volumes:
+      - zitadel-bootstrap:/zitadel/bootstrap:ro
+      - api-keys:/keys
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      zitadel-bootstrap:
+        condition: service_completed_successfully
+
+  worker:
+    image: clubforge-server:spike
+    restart: unless-stopped
+    command: ["python", "-m", "clubforge.worker"]
+    environment:
+      <<: *db-env
+      CF_DB_USER: cf_worker
+      CF_DB_PASSWORD: ${CF_WORKER_PASSWORD}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    # Baut den statischen Web-Export der Expo-App in ein Volume, das Caddy ausliefert
+    build:
+      context: ..
+      dockerfile: apps/mobile/Dockerfile
+      args:
+        PUBLIC_HOST: ${PUBLIC_HOST}
+        APP_PORT: ${APP_PORT}
+        SYNC_PORT: ${SYNC_PORT}
+    image: clubforge-web:spike
+    restart: "no"
+    volumes:
+      - web-dist:/out
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    networks:
+      default:
+        # Container erreichen die öffentlichen HTTPS-Adressen direkt über Caddy (ohne Umweg über die Host-Firewall)
+        aliases:
+          - ${PUBLIC_HOST}
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+      APP_PORT: ${APP_PORT}
+      SYNC_PORT: ${SYNC_PORT}
+      LOGIN_PORT: ${LOGIN_PORT}
+    ports:
+      - ${BIND_IP}:${APP_PORT}:${APP_PORT}
+      - ${BIND_IP}:${SYNC_PORT}:${SYNC_PORT}
+      - ${BIND_IP}:${LOGIN_PORT}:${LOGIN_PORT}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${TLS_CERT}:/certs/cert.pem:ro
+      - ${TLS_KEY}:/certs/key.pem:ro
+      - web-dist:/srv/web:ro
+      - caddy-data:/data
+
+  # Werkzeuge (nur bei Bedarf): Tests, Testverein, Messungen
+  tests:
+    profiles: ["tools"]
+    image: clubforge-server:spike
+    command: ["pytest", "-q", "-p", "no:cacheprovider"]
+    environment:
+      <<: *db-env
+      CF_DB_USER: cf_owner
+      CF_DB_PASSWORD: ${CF_OWNER_PASSWORD}
+      CF_API_DB_PASSWORD: ${CF_API_PASSWORD}
+      CF_WORKER_DB_PASSWORD: ${CF_WORKER_PASSWORD}
+      CF_POWERSYNC_URL: http://powersync:8080
+      CF_API_URL: http://api:8000
+      CF_PUBLIC_URL: https://${PUBLIC_HOST}:${APP_PORT}
+      CF_SYNC_URL: https://${PUBLIC_HOST}:${SYNC_PORT}
+      CF_KEY_DIR: /keys
+    volumes:
+      - api-keys:/keys:ro
+      - ../server/tests:/app/tests:ro
+      # Messwerte für das Messprotokoll (Verzeichnis muss für uid 10001 beschreibbar sein)
+      - ../reports/server:/tmp/reports
+
+  seed:
+    profiles: ["tools"]
+    image: clubforge-server:spike
+    command: ["python", "-m", "clubforge.seed"]
+    environment:
+      <<: *db-env
+      CF_DB_USER: cf_owner
+      CF_DB_PASSWORD: ${CF_OWNER_PASSWORD}
+
+  e2e:
+    profiles: ["tools"]
+    build: ../e2e
+    image: clubforge-e2e:spike
+    environment:
+      CF_BASE_URL: https://${PUBLIC_HOST}:${APP_PORT}
+      CF_TEST_PASSWORD: ${TEST_USER_PASSWORD}
+    volumes:
+      - ../e2e/reports:/e2e/reports
+
+networks:
+  default:
+    driver_opts:
+      # fester Name, damit die Host-Firewall das Netz gezielt freigeben kann
+      com.docker.network.bridge.name: br-clubforge
+
+volumes:
+  pgdata:
+  zitadel-bootstrap:
+  api-keys:
+  web-dist:
+  caddy-data:

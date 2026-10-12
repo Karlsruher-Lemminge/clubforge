@@ -1,0 +1,167 @@
+"""Rechte – erste Prüfschicht (SPEC.md § 4, SPEC-v2 § 4.4).
+
+Zwei Teile:
+- kleine Prüfungen für Commands gegen die Datenbank (db_*),
+- ein reines Python-Referenzmodell (`Visibility`), das für einen geladenen Datenbestand berechnet, was ein
+  Mitglied sehen darf und was auf sein Gerät synchronisiert werden soll. Die Contract-Tests vergleichen
+  es mit RLS, den PowerSync-Sync-Streams und der Suche (SPEC-v2 § 5.3).
+"""
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from uuid import UUID
+
+from sqlalchemy import Connection, text
+
+
+def db_is_rudel_member(conn: Connection, m: UUID, rudel_id: UUID | None) -> bool:
+    if rudel_id is None:
+        return False
+    return bool(conn.execute(text("SELECT 1 FROM rudel_membership WHERE member_id = :m AND rudel_id = :r"),
+                             {"m": m, "r": rudel_id}).first())
+
+
+def db_is_responsible(conn: Connection, m: UUID, event_id: UUID) -> bool:
+    return bool(conn.execute(text("SELECT 1 FROM event_responsible WHERE member_id = :m AND event_id = :e"),
+                             {"m": m, "e": event_id}).first())
+
+
+# ---------------------------------------------------------------- Referenzmodell
+
+TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_invitee", "event_responsible",
+          "occurrence", "occurrence_stats", "commitment", "conversation", "message", "message_reaction",
+          "notification"]
+
+
+@dataclass
+class Dataset:
+    rows: dict[str, dict[UUID, dict]] = field(default_factory=dict)
+
+    @classmethod
+    def load(cls, conn: Connection) -> "Dataset":
+        ds = cls()
+        for t in TABLES:
+            ds.rows[t] = {r["id"]: dict(r) for r in conn.execute(text(f"SELECT * FROM {t}")).mappings()}
+        return ds
+
+
+class Visibility:
+    """Was darf Mitglied m sehen (RLS-Äquivalent) und was soll synchronisiert werden (Sync-Äquivalent)."""
+
+    def __init__(self, ds: Dataset) -> None:
+        self.ds = ds
+        r = ds.rows
+        self.memberships: dict[UUID, set[UUID]] = defaultdict(set)  # member -> rudel
+        for x in r["rudel_membership"].values():
+            self.memberships[x["member_id"]].add(x["rudel_id"])
+        self.event_rudel: dict[UUID, set[UUID]] = defaultdict(set)
+        for x in r["event_rudel"].values():
+            self.event_rudel[x["event_id"]].add(x["rudel_id"])
+        self.invitees: dict[UUID, set[UUID]] = defaultdict(set)
+        for x in r["event_invitee"].values():
+            self.invitees[x["event_id"]].add(x["member_id"])
+        self.responsibles: dict[UUID, set[UUID]] = defaultdict(set)
+        for x in r["event_responsible"].values():
+            self.responsibles[x["event_id"]].add(x["member_id"])
+        self.own_commitment: dict[UUID, set[UUID]] = defaultdict(set)  # member -> occurrence
+        for x in r["commitment"].values():
+            self.own_commitment[x["member_id"]].add(x["occurrence_id"])
+
+    # --- Regeln (eine Stelle pro Regel, Verweise auf die Spec)
+
+    def rudel(self, m: UUID, rid: UUID) -> bool:
+        return self.ds.rows["rudel"][rid]["visibility"] != "private" or rid in self.memberships[m]  # F-RUD-03
+
+    def event_base(self, m: UUID, eid: UUID) -> bool:
+        ev = self.ds.rows["event"][eid]
+        if ev["deleted_at"] is not None:
+            return False
+        if m in self.responsibles[eid]:  # F-EVT-08
+            return True
+        match ev["visibility"]:  # F-EVT-07 AK1
+            case "club":
+                return True
+            case "rudel":
+                return bool(self.event_rudel[eid] & self.memberships[m])
+            case _:
+                return m in self.invitees[eid]
+
+    def occurrence(self, m: UUID, oid: UUID) -> bool:
+        occ = self.ds.rows["occurrence"][oid]
+        if self.ds.rows["event"][occ["event_id"]]["deleted_at"] is not None:
+            return False
+        return self.event_base(m, occ["event_id"]) or oid in self.own_commitment[m]  # F-EVT-07 AK3
+
+    def event(self, m: UUID, eid: UUID) -> bool:
+        if self.event_base(m, eid):
+            return True
+        if self.ds.rows["event"][eid]["deleted_at"] is not None:
+            return False
+        return any(self.ds.rows["occurrence"][o]["event_id"] == eid for o in self.own_commitment[m])
+
+    def commitment(self, m: UUID, cid: UUID) -> bool:
+        c = self.ds.rows["commitment"][cid]
+        if c["member_id"] == m:
+            return True
+        if not self.occurrence(m, c["occurrence_id"]):
+            return False
+        eid = self.ds.rows["occurrence"][c["occurrence_id"]]["event_id"]
+        ev = self.ds.rows["event"][eid]
+        return ev["participants_visibility"] == "all" or m in self.responsibles[eid]  # F-RSVP-02
+
+    def conversation(self, m: UUID, cid: UUID) -> bool:
+        return self.ds.rows["conversation"][cid]["rudel_id"] in self.memberships[m]
+
+    def message(self, m: UUID, mid: UUID) -> bool:
+        return self.conversation(m, self.ds.rows["message"][mid]["conversation_id"])
+
+    # --- Mengen für die Contract-Tests
+
+    def visible(self, m: UUID) -> dict[str, set[UUID]]:
+        """Erwartung für RLS: alles, was m lesen darf (ohne Zeitfenster)."""
+        r = self.ds.rows
+        return {
+            "rudel": {i for i in r["rudel"] if self.rudel(m, i)},
+            "rudel_membership": {i for i, x in r["rudel_membership"].items()
+                                 if x["member_id"] == m or x["rudel_id"] in self.memberships[m]},
+            "event": {i for i in r["event"] if self.event(m, i)},
+            "occurrence": {i for i in r["occurrence"] if self.occurrence(m, i)},
+            "occurrence_stats": {i for i in r["occurrence_stats"] if self.occurrence(m, i)},
+            "commitment": {i for i in r["commitment"] if self.commitment(m, i)},
+            "conversation": {i for i in r["conversation"] if self.conversation(m, i)},
+            "message": {i for i in r["message"] if self.message(m, i)},
+            "message_reaction": {i for i, x in r["message_reaction"].items() if self.message(m, x["message_id"])},
+            "notification": {i for i, x in r["notification"].items() if x["member_id"] == m},
+        }
+
+    def synced(self, m: UUID) -> dict[str, set[UUID]]:
+        """Erwartung für PowerSync: sichtbar UND im Sync-Fenster (SPEC-v2 § 2.3).
+
+        - Termine: in_window, außer eigene Zusage (dann immer);
+        - Nachrichten und Glocke: in_window; Kanäle nur eigener Rudel (keine Vorschau offener Rudel);
+        - Events nur, wenn mindestens ein synchronisierter Termin dazu existiert oder die Event-Zeile selbst
+          sichtbar ist (die Event-Zeile wird unabhängig vom Fenster synchronisiert);
+        - Verzeichnis: alle aktiven Mitglieder.
+        """
+        r = self.ds.rows
+        vis = self.visible(m)
+
+        def occ_synced(o: UUID) -> bool:
+            return o in vis["occurrence"] and (r["occurrence"][o]["in_window"] or o in self.own_commitment[m])
+
+        occs = {o for o in vis["occurrence"] if occ_synced(o)}
+        msgs = {i for i in vis["message"] if r["message"][i]["in_window"]}
+        return {
+            "member": {i for i, x in r["member"].items() if x["status"] == "active"},
+            "rudel": vis["rudel"],
+            "rudel_membership": vis["rudel_membership"],
+            "event": vis["event"],
+            "occurrence": occs,
+            "occurrence_stats": {i for i in vis["occurrence_stats"] if i in occs},
+            "commitment": {i for i in vis["commitment"]
+                           if r["commitment"][i]["member_id"] == m or r["commitment"][i]["occurrence_id"] in occs},
+            "conversation": vis["conversation"],
+            "message": msgs,
+            "message_reaction": {i for i in vis["message_reaction"] if r["message_reaction"][i]["message_id"] in msgs},
+            "notification": {i for i in vis["notification"] if r["notification"][i]["in_window"]},
+        }
