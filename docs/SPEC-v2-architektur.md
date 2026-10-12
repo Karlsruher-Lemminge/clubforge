@@ -1,6 +1,6 @@
 # Lemmingbau – Spezifikation, Teil B: Zielarchitektur „local-first“
 
-> Status: **Entwurf v0.4** · Stand: 2026-10-12 · Ergänzt [`SPEC.md`](SPEC.md)
+> Status: **Entwurf v0.5** · Stand: 2026-10-12 · Ergänzt [`SPEC.md`](SPEC.md)
 >
 > Mockup: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>
 >
@@ -95,9 +95,16 @@ Beides wäre bei 400 Nutzer:innen Overkill.
 - Die **Meldungs-Warteschlange** und Prüfansicht (F-CHAT-08 AK5, F-ADM-06): Sie enthält die meldende Person und Kontext, der sonst nicht sichtbar wäre. Moderation geht nur online.
 - Admin-Ansichten, Audit-Log, Änderungsverlauf, Exporte, iCal-Token, Push-Geräte, Sitzungen.
 
-**Grenzen von PowerSync und wie wir damit umgehen** (Sync Rules; die neueren *Sync Streams* von PowerSync prüft der Spike als Alternative, Entscheidung B8):
-- **Keine Joins in Datenabfragen**: Jede synchronisierte Zeile muss den Bucket-Schlüssel selbst tragen. Deshalb bekommen synchronisierte Tabellen **Zielgruppen-Spalten**: `aud_club` (bool), `aud_rudel_ids` (JSON-Array), `aud_occurrence_id`, `aud_conversation_id` bzw. `aud_ride_id`. Die Regeln filtern mit `bucket.rudel_id IN aud_rudel_ids` (Array-Unterstützung im Spike bestätigen). Ein Termin für mehrere Rudel (F-EVT-07 AK2) erscheint so in allen Rudel-Buckets.
-- Die Zielgruppen-Spalten **pflegt der Server in derselben Transaktion** über eine zentrale Funktion (`sync_audience.refresh(entity)`), nicht über verstreute Trigger. Die Contract-Tests (§ 5.3) prüfen, dass sie mit `authz.py` übereinstimmen.
+**Grenzen von PowerSync und wie wir damit umgehen** (*Sync Streams*, `edition: 3`, Entscheidung B8; im Spike gemessen):
+- **Bucket-Schlüssel auf der Zeile**: Sync Streams erlauben zwar Unterabfragen, CTEs und `INNER JOIN`, aber jede Unterabfrage über eine Elterntabelle erzeugt einen Bucket **pro Elternzeile**. Im Spike lieferte „Zusagen zu Terminen in meinen Rudeln“ so einen Bucket pro Termin; ab rund 200 Terminen pro Person reißt das Limit von 1.000 Parameter-Ergebnissen (`PSYNC_S2305`). Deshalb tragen synchronisierte Tabellen **Zielgruppen-Spalten**:
+  - `aud_club` (bool) – Vereinstermine, ein gemeinsamer Bucket,
+  - `aud_rudel` (JSON-Array der Rudel-IDs) – Filter `aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())`, ein Bucket pro eigenem Rudel; ein Termin für mehrere Rudel (F-EVT-07 AK2) erscheint so in allen Rudel-Buckets,
+  - `aud_members` (JSON-Array) – Eingeladene und Verantwortliche, Filter `auth.user_id() IN aud_members`, ein Bucket pro Person,
+  - `aud_always` (JSON-Array) – Personen mit eigener Zusage; ohne Zeitfenster (F-EVT-07 AK3).
+  Die Spalten stehen auf `event`, `occurrence`, `occurrence_stats` und `commitment`; bei Zusagen hängen sie zusätzlich an der Sichtbarkeit der Teilnehmerliste (F-RSVP-02). Kind-Tabellen ohne eigene Zielgruppe (z. B. `message_reaction`) bekommen den Schlüssel der Elternzeile (`conversation_id`) und deren `in_window`. Gemessen im Spike: 12–57 Buckets pro Person (400 Mitglieder, 100 Rudel, 185 Events, 8.457 Termine).
+- Die Zielgruppen-Spalten pflegen **Trigger in Postgres** (SECURITY DEFINER, eine Migration, eine Funktion pro Ebene: Event, Termin), damit jeder Schreibweg sie aktualisiert – Commands, Admin-Werkzeuge, Generator und Migrationen. Sie schreiben nur geänderte Zeilen (`IS DISTINCT FROM`), um unnötige Replikation zu vermeiden. Die Contract-Tests (§ 5.3) prüfen, dass das Ergebnis mit `authz.py` übereinstimmt.
+- **Zielgruppen-Spalten verlassen nie den Server**: Die Datenabfragen nennen ihre Spalten explizit statt `SELECT *`; `aud_always` würde sonst z. B. eine nur für Verantwortliche sichtbare Teilnehmerliste verraten.
+- **Zeitstempel**: `timestamp_max_precision: milliseconds`, damit synchronisierte Zeitstempel das Format von `toISOString()` haben und sich lokal als Text vergleichen lassen.
 - **Keine Zeitfenster mit `now()`**: Ein Worker-Job setzt nächtlich bzw. bei Änderung die Spalte `in_window` (Termine −30 Tage … +12 Monate, Nachrichten 90 Tage, DMs 12 Monate). Die Regeln filtern auf `in_window = true`.
 - **Eine Spalte `id` pro Zeile**: Tabellen mit zusammengesetztem Schlüssel (`commitment`, `rudel_membership`, `message_reaction`, `poll_vote` …) liefern in der Datenabfrage eine berechnete `id` (z. B. `occurrence_id || ':' || member_id`).
 - **Zusammengefasste Zahlen statt Rohdaten**, wo Rohdaten nicht sichtbar sein dürfen: `occurrence_stats` (dabei, vielleicht, Warteliste, belegte Plätze) und `poll_result` (bei anonymen Umfragen). Beide pflegt der Server transaktional.
@@ -107,7 +114,7 @@ Beides wäre bei 400 Nutzer:innen Overkill.
 
 **Lokales Schema**: Das Client-Schema (`packages/core/src/sync/schema.ts`) spiegelt die synchronisierten Spalten. PowerSync speichert Zeilen intern als JSON und legt das Schema als Views darüber. Zusätzliche Spalten vom Server sind deshalb unschädlich und werden erst mit einem App-Update sichtbar (Grundlage für § 9.5). Dazu kommen **lokale Tabellen**, die nie synchronisiert werden: `command_queue` (§ 2.5), `command_result`, `draft` (Entwürfe, F-CHAT-03 AK11), `recent_search` (F-SRCH-01 AK7), `ui_pref` (Filter, Ansicht). Volltextsuche lokal über FTS5-Tabellen auf Nachrichten, Terminen, Themen und Mitgliedern.
 
-- Die Regeln liegen versioniert in `deploy/powersync/sync-rules.yaml` (Repo-Aufteilung nach SPEC-plattform § 8). Sie werden aus derselben Rechte-Definition abgeleitet wie `authz.py` und RLS und durch Contract-Tests abgesichert (§ 5.3).
+- Die Regeln liegen versioniert in `deploy/powersync/sync-config.yaml` (Repo-Aufteilung nach SPEC-plattform § 8). Sie werden aus derselben Rechte-Definition abgeleitet wie `authz.py` und RLS und durch Contract-Tests abgesichert (§ 5.3).
 - **Größe**: Ziel < 50 MB pro Gerät bei 400 Mitgliedern, 100 Rudeln und 100.000 Nachrichten im Jahr. Der Spike misst das mit generierten Daten.
 - Authentifizierung gegenüber PowerSync: mit dem Access-Token aus § 3.5 (5 min, `sub = member_id`, Zielgruppe `powersync`). PowerSync prüft es über die JWKS-Schlüssel des Backends.
 
@@ -261,7 +268,7 @@ Die Instanzen senden verschlüsselten Web Push über das Push-Gateway (SPEC-plat
 
 - Jeder Command schreibt **in derselben Transaktion** wie die Fachdaten ein oder mehrere **Domain Events** in die Tabelle `domain_event`. Spalten: `id` UUIDv7, `type` (z. B. `OccurrenceCancelled`, `CommitmentChanged`, `WaitlistPromoted`, `MessagePosted`, `RideCancelled`, `MemberDeactivated` …), `aggregate_type`, `aggregate_id`, `actor_id`, `payload` (jsonb, versioniert), `occurred_at`.
 - **Verteilung**:
-  - Ein Dispatcher im Worker liest neue Ereignisse (`FOR UPDATE SKIP LOCKED`, angestoßen per `NOTIFY` und abgesichert durch Polling).
+  - Ein Dispatcher im Worker liest neue Ereignisse, angestoßen per `NOTIFY` und abgesichert durch Polling. **Lückenlos** statt `SKIP LOCKED`: `domain_event.txid xid8 DEFAULT pg_current_xact_id()`; verarbeitet wird nur, was älter ist als die älteste noch offene Transaktion (`txid < pg_snapshot_xmin(pg_current_snapshot())`), in der Reihenfolge `(txid, seq)`. Eine Sequenznummer allein reicht nicht, weil eine später committete Transaktion eine kleinere Nummer haben kann und sonst übersprungen würde.
   - Er reicht sie an **Consumer** mit eigener **Watermark** weiter (Tabelle `event_consumer_offset`, Startwert explizit, siehe Hinweis unten).
   - Consumer:
     - `notifications`: Regeln aus SPEC.md § 5, Bündelung, Ruhezeiten, Digest-Sammlung
@@ -281,7 +288,8 @@ Die Instanzen senden verschlüsselten Web Push über das Push-Gateway (SPEC-plat
 ### 4.4 Row Level Security (zweite Verteidigungslinie)
 
 - Alle fachlichen Tabellen haben **RLS-Policies**. FastAPI setzt pro Transaktion `SET LOCAL app.member_id = '…'` und verbindet sich mit einer Rolle **ohne** `BYPASSRLS`.
-- Hilfs-SQL-Funktionen spiegeln die Regeln aus SPEC.md § 4, z. B. `lb_can_read_rudel(member_id, rudel_id)` und `lb_can_read_occurrence(…)`, und werden von RLS **und** von der Suche (§ 6) verwendet.
+- Hilfs-SQL-Funktionen spiegeln die Regeln aus SPEC.md § 4 und werden von RLS **und** von der Suche (§ 6) verwendet. Sie sind **mengenbasiert** (im Spike gemessen): `cf_visible_event_ids()`, `cf_my_conversation_ids()` usw. liefern einmal pro Abfrage die Menge der sichtbaren IDs; die Policy lautet `id = ANY (ARRAY(SELECT cf_visible_event_ids()))`. Prüffunktionen pro Zeile (`cf_can_see_message(m, id)`) brauchten bei 100.000 Nachrichten Sekunden pro Abfrage, die Mengenform unter 10 ms. Die Form `= ANY (ARRAY(…))` ist Absicht: Nur sie nutzt den B-Tree-Index, bei `IN (SELECT …)` wählte der Planer den BM25-Index als Vollscan.
+- **Ohne Mitglieds-Kontext sieht die API-Rolle nichts** (fail closed): Auch Vereinstermine verlangen `cf_member() IS NOT NULL`.
 - Die Python-Policy-Schicht (`authz.py`) bleibt die **erste** Prüfung mit verständlichen Fehlermeldungen. RLS fängt Programmierfehler ab: Ein vergessener Filter führt zu „keine Zeilen“ statt zu einem Datenleck.
 - **Ausnahmen** mit eigenen DB-Rollen: der Worker (braucht Lesezugriff über alle Mitglieder für Benachrichtigungen) und die Replikation für PowerSync (liest das WAL, RLS greift dort nicht, deshalb Contract-Tests nach § 5.3).
 
@@ -446,6 +454,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 ### 6.2 Details
 
 - BM25-Indizes auf Titel, Betreff, Text, Ort und Dateiname mit deutschem Stemmer, unscharfer Suche (Tippfehler, Editierdistanz 1–2 je nach Wortlänge) und Präfixsuche für das letzte Wort.
+- `pg_search` braucht den Suchbegriff beim Planen als Konstante. Treiber mit serverseitig vorbereiteten Anweisungen (psycopg ab der fünften Ausführung) bekommen sonst einen generischen Plan und einen Fehler; die Suche setzt deshalb `SET LOCAL plan_cache_mode = force_custom_plan`.
 - Synonyme (Rad = Radsport = Soffi …) als Erweiterung der Anfrage im Backend, gepflegt über `search_synonym` (SPEC.md F-ADM-08).
 - **Semantik**:
   - Embeddings über ein mehrsprachiges Modell, **lokal** in einem `text-embeddings-inference`-Container (CPU, kleines Modell wie `multilingual-e5-small`). Es werden keine Chatinhalte an Dritte geschickt.
@@ -689,7 +698,7 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 | B5 | Wer betreut die Store-Konten (Apple und Google, Zugang des Vereins, 2 Personen) | Vorstand benennen |
 | B6 | Admin-Bereich (F-ADM) in allen Apps oder zunächst nur im Web | **zunächst nur im Web**; Rudel-Admin-Funktionen (Mitglieder, Beitrittsanfragen, Meldungen im eigenen Rudel) auch in den Apps |
 | B7 | Mindestversionen der Apps | iOS 16, Android 10 (API 29), im Spike gegen das Expo SDK prüfen |
-| B8 | PowerSync *Sync Rules* oder die neueren *Sync Streams* | im Spike beide an denselben Regeln ausprobieren; entscheidend sind Array-Filter, Zeitfenster und Testbarkeit |
+| B8 | PowerSync *Sync Rules* oder die neueren *Sync Streams* | **Sync Streams** (`edition: 3`) mit Zielgruppen-Spalten nach § 2.3; im Spike umgesetzt, Contract-Test grün, 12–57 Buckets pro Person |
 | B9 | Umsetzung der Push-Entschlüsselung | eigenes Expo-Modul nach § 3.6; Fallback: neutraler Platzhalter ohne Inhalt, bis das Modul fertig ist |
 
 ---
@@ -698,6 +707,7 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.5 | 2026-10-12 | Befunde aus dem Spike: Zielgruppen-Spalten für Sync Streams (§ 2.3, B8 entschieden), lückenloser Outbox-Dispatcher über `txid` (§ 4.2), mengenbasierte RLS und fail closed (§ 4.4), `pg_search` mit individuellen Abfrageplänen (§ 6.2) |
 | 0.4 | 2026-10-12 | Lücken für die Umsetzung geschlossen: Sync-Regeln vollständig inkl. Strecken, Meldungen, Sanktionen, Grenzen von PowerSync und lokalem Schema (§ 2.3); Command-Queue und stabile IDs (§ 2.5, § 2.6); Login und Sitzungen in der App (§ 3.5); Push-Entschlüsselung (§ 3.6); Store-Vorgaben (§ 3.7); Mindestversionen und Entwicklung (§ 3.8); Command-Katalog mit Offline-Regeln (§ 4.5); Ereignis-Katalog (§ 4.6); Versionen und Release-Ablauf (§ 9.5); offene Entscheidungen B6–B9; Umsetzungsplan [`UMSETZUNG-B.md`](UMSETZUNG-B.md) |
 | 0.3 | 2026-10-11 | Strecken und Karten in Variante B (MapLibre, PMTiles); Tabelle in § 13.4 vereinfacht |
 | 0.1 | 2026-10-08 | Erster Entwurf Variante B (local-first mit PowerSync, Expo, Outbox, RLS, pg_search/pgvector, Zitadel-Provisionierung, tus/imgproxy, WAL-G/PITR, OpenTelemetry); ohne k3s/GitOps und ReBAC |

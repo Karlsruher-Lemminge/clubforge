@@ -1,6 +1,6 @@
 # Lemmingbau / clubforge – Umsetzungsplan Variante B
 
-> Status: **Entwurf v0.1** · Stand: 2026-10-12
+> Status: **Entwurf v0.2** · Stand: 2026-10-12
 >
 > Grundlage: [`SPEC.md`](SPEC.md) v0.5 (Fachlichkeit), [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md) v0.4 (Variante B), [`SPEC-plattform.md`](SPEC-plattform.md) v0.2 (clubforge)
 
@@ -95,11 +95,11 @@ Rollen dürfen sich überschneiden. Wichtig ist, dass **jede Rolle eine Vertretu
 | ID | Aufgabe | Fertig, wenn | Größe | Art |
 |---|---|---|---|---|
 | S0 | Vorbereitung prüfen | V2–V6 und V9 erledigt oder mit Datum zugesagt; sonst Ersatz festgelegt (z. B. iOS nur im Simulator auf dem Mac) | S | Pflicht |
-| S1 | **Repo-Gerüst** `clubforge`: pnpm-Workspaces und uv, `apps/mobile` (Expo Router, NativeWind, `expo-dev-client`), `packages/core`, `server/` (FastAPI, Alembic, Procrastinate), `deploy/compose.dev.yaml` mit ParadeDB-Postgres (`wal_level=logical`), PowerSync und Zitadel; CI mit Lint und Tests; `AGENTS.md` | `docker compose up` und `pnpm dev` starten alles auf einem frischen Rechner nach README | M | Pflicht |
+| S1 | **Repo-Gerüst** `clubforge`: pnpm-Workspaces und uv, `apps/mobile` (Expo Router, `expo-dev-client`), `packages/core`, `server/` (FastAPI, Alembic), `deploy/compose.yaml` mit ParadeDB-Postgres (`wal_level=logical`), PowerSync, Zitadel und Caddy; CI mit Lint und Tests; `AGENTS.md`. **Alles läuft in Docker-Containern** (Abhängigkeiten installieren, Tests, Web-Export, E2E); lokal braucht es nur Docker. Ausnahme: native iOS- und Android-Builds (Xcode bzw. EAS) | `deploy/gen-env.sh` und `docker compose up` starten alles auf einem frischen Rechner nach README; Tests laufen per `docker compose --profile tools run --rm tests` | M | Pflicht |
 | S2 | **Datenmodell-Ausschnitt** mit Zielgruppen-Spalten und `in_window`; **Testverein-Generator** (fiktive Daten: 400 Mitglieder, 100 Rudel aller Sichtbarkeiten, Serien, 100.000 Nachrichten) | Migration läuft; Generator erzeugt reproduzierbar denselben Verein aus einem Seed | M | Pflicht |
 | S3 | **Login** nach SPEC-v2 § 3.5: Zitadel-Init (Organisation, Projekt, Native- und Web-App, Testnutzer), PKCE in der App, `/auth/native/session`, Refresh mit Rotation, Cookie-Sitzung im Web, Access-Token für PowerSync | Anmelden, App beenden, nach 10 min wieder öffnen ohne erneuten Login; Sitzung im Backend beenden → App zeigt „Zugang beendet“ und löscht die lokalen Daten | L | Pflicht |
 | S4 | **Vereinswahl** mit Instanz-Manifest und dynamischem Theme (SPEC-plattform § 5) | App verbindet sich per Adresse mit zwei lokalen Instanzen mit unterschiedlichen Farben und Begriffen; Daten bleiben getrennt | M | Kann |
-| S5 | **Sync**: Regeln für `me`, `club`, `rudel:{id}`, `occurrence:{id}` nach SPEC-v2 § 2.3; lokales Schema; Bildschirme Kalenderliste, Termin-Detail mit Zusage, Kanal-Chat (nach Mockup, ohne Feinschliff); **Sync Rules und Sync Streams vergleichen (B8)** | Termin für zwei Rudel erscheint bei Mitgliedern beider Rudel und bei niemandem sonst; privater Termin nur bei Eingeladenen | L | Pflicht |
+| S5 | **Sync**: Regeln für `me`, Verein, Rudel und Person nach SPEC-v2 § 2.3 (keine Buckets pro Termin, siehe Befund dort); lokales Schema; Bildschirme Kalenderliste, Termin-Detail mit Zusage, Kanal-Chat (nach Mockup, ohne Feinschliff); **Sync Rules und Sync Streams vergleichen (B8)** | Termin für zwei Rudel erscheint bei Mitgliedern beider Rudel und bei niemandem sonst; privater Termin nur bei Eingeladenen | L | Pflicht |
 | S6 | **Commands** `commitment.set` (mit Limit, Warteliste, Zeilensperre), `message.send`, `reaction.set`; Command-Queue und Connector nach SPEC-v2 § 2.5; Rücknahme bei Ablehnung | Offline zugesagt, Limit inzwischen voll → nach Wiederverbinden steht „Warteliste Platz n“ mit Hinweis; abgelehnter Command blockiert die Queue nicht | M | Pflicht |
 | S7 | **Outbox** mit Dispatcher, Watermark und einem Consumer `notifications`, der nur die Glocke befüllt | Zusage durch Verantwortliche:n erscheint in der Glocke der betroffenen Person; Consumer neu abspielen erzeugt keine Dubletten | S | Kann |
 | S8 | **Push über das Gateway**: minimales Gateway (`services/push-gateway`), Registrierung in der App, Versand als Web Push; (a) Anzeige mit neutralem Platzhalter, (b) Entschlüsselung nach SPEC-v2 § 3.6 | (a) **Pflicht**: Push kommt bei beendeter App auf iPhone und Android an. (b) **Kann**: Klartext erscheint, Testvektoren in Swift, Kotlin und Python grün | L | Pflicht (a) / Kann (b) |
@@ -240,4 +240,5 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.2 | 2026-10-12 | S1 auf Docker-only-Entwicklung umgestellt; S5 an die Bucket-Befunde des Spikes angepasst |
 | 0.1 | 2026-10-12 | Erster Entwurf: Vorbereitung, Arbeitsweise mit Definition of Done, Spike-Aufgaben S0–S15 mit Messprotokoll, Phasen 1–4, Risiken, Entscheidungen mit Termin |
