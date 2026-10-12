@@ -46,8 +46,9 @@ services:
     command: start-from-init --masterkey "${ZITADEL_MASTERKEY}"
     environment:
       ZITADEL_PORT: 8080
-      ZITADEL_EXTERNALDOMAIN: ${PUBLIC_HOST}
-      ZITADEL_EXTERNALPORT: ${LOGIN_PORT}
+      # Öffentliche Adresse des Logins (Issuer); hinter einem Reverse-Proxy z. B. login.example.org:443
+      ZITADEL_EXTERNALDOMAIN: ${LOGIN_HOST:-${PUBLIC_HOST}}
+      ZITADEL_EXTERNALPORT: ${LOGIN_PUBLIC_PORT:-${LOGIN_PORT}}
       ZITADEL_EXTERNALSECURE: "true"
       ZITADEL_TLS_ENABLED: "false"
       ZITADEL_DATABASE_POSTGRES_DSN: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/zitadel?sslmode=disable
@@ -66,9 +67,9 @@ services:
       ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_NAME: Automatically Initialized IAM_LOGIN_CLIENT
       ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
       ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: "true"
-      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_BASEURI: https://${PUBLIC_HOST}:${LOGIN_PORT}/ui/v2/login/
-      ZITADEL_OIDC_DEFAULTLOGINURLV2: https://${PUBLIC_HOST}:${LOGIN_PORT}/ui/v2/login/login?authRequest=
-      ZITADEL_OIDC_DEFAULTLOGOUTURLV2: https://${PUBLIC_HOST}:${LOGIN_PORT}/ui/v2/login/logout?post_logout_redirect=
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_BASEURI: ${LOGIN_ORIGIN:-https://${PUBLIC_HOST}:${LOGIN_PORT}}/ui/v2/login/
+      ZITADEL_OIDC_DEFAULTLOGINURLV2: ${LOGIN_ORIGIN:-https://${PUBLIC_HOST}:${LOGIN_PORT}}/ui/v2/login/login?authRequest=
+      ZITADEL_OIDC_DEFAULTLOGOUTURLV2: ${LOGIN_ORIGIN:-https://${PUBLIC_HOST}:${LOGIN_PORT}}/ui/v2/login/logout?post_logout_redirect=
       ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_ALLOWREGISTER: "false"
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap
@@ -91,7 +92,7 @@ services:
       NEXT_PUBLIC_BASE_PATH: /ui/v2/login
       ZITADEL_SERVICE_USER_TOKEN_FILE: /zitadel/bootstrap/login-client.pat
       ZITADEL_SESSION_COOKIE_SECRET: ${LOGIN_SESSION_COOKIE_SECRET}
-      CUSTOM_REQUEST_HEADERS: Host:${PUBLIC_HOST},X-Forwarded-Proto:https
+      CUSTOM_REQUEST_HEADERS: Host:${LOGIN_HOST:-${PUBLIC_HOST}},X-Forwarded-Proto:https
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap:ro
     depends_on:
@@ -104,8 +105,8 @@ services:
     command: ["python", "-u", "/bootstrap.py"]
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST}
-      APP_PORT: ${APP_PORT}
-      LOGIN_PORT: ${LOGIN_PORT}
+      APP_ORIGIN: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
+      LOGIN_ORIGIN: ${LOGIN_ORIGIN:-https://${PUBLIC_HOST}:${LOGIN_PORT}}
       TEST_USER_PASSWORD: ${TEST_USER_PASSWORD}
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap
@@ -153,8 +154,8 @@ services:
       <<: *db-env
       CF_DB_USER: cf_api
       CF_DB_PASSWORD: ${CF_API_PASSWORD}
-      CF_PUBLIC_URL: https://${PUBLIC_HOST}:${APP_PORT}
-      CF_SYNC_URL: https://${PUBLIC_HOST}:${SYNC_PORT}
+      CF_PUBLIC_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
+      CF_SYNC_URL: ${SYNC_ORIGIN:-https://${PUBLIC_HOST}:${SYNC_PORT}}
       CF_OIDC_BOOTSTRAP: /zitadel/bootstrap/oidc.json
       CF_SECRET_KEY: ${CF_SECRET_KEY}
       CF_KEY_DIR: /keys
@@ -232,8 +233,8 @@ services:
       CF_WORKER_DB_PASSWORD: ${CF_WORKER_PASSWORD}
       CF_POWERSYNC_URL: http://powersync:8080
       CF_API_URL: http://api:8000
-      CF_PUBLIC_URL: https://${PUBLIC_HOST}:${APP_PORT}
-      CF_SYNC_URL: https://${PUBLIC_HOST}:${SYNC_PORT}
+      CF_PUBLIC_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
+      CF_SYNC_URL: ${SYNC_ORIGIN:-https://${PUBLIC_HOST}:${SYNC_PORT}}
       CF_KEY_DIR: /keys
     volumes:
       - api-keys:/keys:ro
@@ -255,7 +256,7 @@ services:
     build: ../e2e
     image: clubforge-e2e:spike
     environment:
-      CF_BASE_URL: https://${PUBLIC_HOST}:${APP_PORT}
+      CF_BASE_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
       CF_TEST_PASSWORD: ${TEST_USER_PASSWORD}
       # Nur für Tests, die Zeit überspringen müssen (z. B. Nachricht auf „abgelaufen“ setzen, F-CHAT-09)
       CF_E2E_DB_URL: postgres://cf_owner:${CF_OWNER_PASSWORD}@postgres:5432/clubforge

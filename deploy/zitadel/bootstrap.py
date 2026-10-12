@@ -11,12 +11,15 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 
 BOOT = "/zitadel/bootstrap"
 OUT = f"{BOOT}/oidc.json"
-HOST = os.environ["PUBLIC_HOST"]
-APP_PORT = os.environ.get("APP_PORT", "8443")
-LOGIN_PORT = os.environ.get("LOGIN_PORT", "8445")
+# Öffentliche Adressen; hinter einem Reverse-Proxy eigene Namen ohne Port (siehe compose.yaml)
+APP_ORIGIN = os.environ["APP_ORIGIN"].rstrip("/")
+LOGIN_ORIGIN = os.environ["LOGIN_ORIGIN"].rstrip("/")
+HOST = urlsplit(APP_ORIGIN).hostname
+LOGIN_HOST = urlsplit(LOGIN_ORIGIN).hostname
 API = "http://zitadel-api:8080"
 TEST_PASSWORD = os.environ["TEST_USER_PASSWORD"]
 
@@ -41,7 +44,7 @@ def call(method: str, path: str, token: str, body: dict | None = None) -> dict:
             "Content-Type": "application/json",
             "Accept": "application/json",
             # Zitadel ordnet Anfragen der Instanz über den Host zu
-            "Host": HOST,
+            "Host": LOGIN_HOST,
             "X-Forwarded-Proto": "https",
         },
     )
@@ -75,7 +78,7 @@ def main() -> None:
     project = call("POST", "/management/v1/projects", token, {"name": "Clubforge"})
     project_id = project["id"]
 
-    app_base = f"https://{HOST}:{APP_PORT}"
+    app_base = APP_ORIGIN
     web = call(
         "POST",
         f"/management/v1/projects/{project_id}/apps/oidc",
@@ -128,7 +131,7 @@ def main() -> None:
         users.append({"email": email, "user_id": u["userId"]})
 
     result = {
-        "issuer": f"https://{HOST}:{LOGIN_PORT}",
+        "issuer": LOGIN_ORIGIN,
         "org_id": org_id,
         "project_id": project_id,
         "web": {"client_id": web["clientId"], "client_secret": web["clientSecret"]},
