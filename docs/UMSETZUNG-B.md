@@ -1,6 +1,6 @@
 # Lemmingbau / clubforge – Umsetzungsplan Variante B
 
-> Status: **Entwurf v0.2** · Stand: 2026-10-12
+> Status: **Entwurf v0.3** · Stand: 2026-10-12
 >
 > Grundlage: [`SPEC.md`](SPEC.md) v0.5 (Fachlichkeit), [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md) v0.4 (Variante B), [`SPEC-plattform.md`](SPEC-plattform.md) v0.2 (clubforge)
 
@@ -155,6 +155,8 @@ Rollen dürfen sich überschneiden. Wichtig ist, dass **jede Rolle eine Vertretu
 
 Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutzbares entsteht:
 
+> **Stand 2026-10-12** (Repo `clubforge`): P2, P3 und P9 sind im Web umgesetzt und durch Server-, Contract- und E2E-Tests abgedeckt. Noch offen sind bei allen dreien die Prüfung auf iOS und Android, i18n (Englisch) und die Maestro-Flows. Die Testinstanz läuft auf einem Raspberry Pi (arm64) im Docker-Stack; die Host-Firewall gibt die Ports 8443–8445 nur im Site-LAN frei.
+
 | # | Scheibe | Spec | Besonderheiten |
 |---|---|---|---|
 | P1 | Verzeichnis und Profil | F-MEM | Projektionen `sync_member_public` und `sync_member_rudel_field`; `consent_log` |
@@ -240,5 +242,6 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.3 | 2026-10-12 | Stand der Umsetzung in § 5 (P2, P3, P9) |
 | 0.2 | 2026-10-12 | S1 auf Docker-only-Entwicklung umgestellt; S5 an die Bucket-Befunde des Spikes angepasst |
 | 0.1 | 2026-10-12 | Erster Entwurf: Vorbereitung, Arbeitsweise mit Definition of Done, Spike-Aufgaben S0–S15 mit Messprotokoll, Phasen 1–4, Risiken, Entscheidungen mit Termin |

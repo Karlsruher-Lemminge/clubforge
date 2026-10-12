@@ -1,7 +1,7 @@
 # Lemmingbau – Spezifikation
 
 >
-> Status: **Entwurf v0.5** · Stand: 2026-10-11 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
+> Status: **Entwurf v0.6** · Stand: 2026-10-12 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
 >
 > **Plattform/Open Source**: Lemmingbau ist die Instanz der Lemminge auf Basis des Open-Source-Projekts **clubforge** (Arbeitstitel). Produkt vs. Instanz, Konfiguration, de/en, Erweiterungen, gemeinsame App und zentrale Dienste: [`docs/SPEC-plattform.md`](SPEC-plattform.md). Wo diese Spec „Rudel“, Vereinsfarben oder easyVerein nennt, ist das Instanz-Konfiguration bzw. ein Adapter.
 >
@@ -298,6 +298,7 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
 - AK2: Ein Event kann **mehreren Rudeln** zugeordnet sein (z. B. „Koppeltraining“ in Rad und Lauf). Es erscheint dann in allen diesen Rudeln.
 - AK3: Die Sichtbarkeit lässt sich nachträglich ändern. Wer nach einer Einschränkung keinen Zugriff mehr hat, verliert seine Zusage nicht stillschweigend: Die Zusage bleibt bestehen, die Person wird informiert und der Termin bleibt für sie lesbar, solange die Zusage besteht.
 - AK4: Für `EVENT_CREATE` genügt die Capability in **einem** der Ziel-Rudel; für „Verein“ ist `EVENT_CREATE` in „Alle Lemminge“ nötig.
+- AK5: Wer ein Event angelegt hat, sieht es immer, auch ohne Mitgliedschaft im Ziel-Rudel oder ohne sich bei einem privaten Event selbst einzuladen (Folge aus F-EVT-08 AK3).
 
 **F-EVT-08: Verantwortliche**
 - AK1: Ein Event hat Standard-Verantwortliche. Jeder einzelne Termin kann davon abweichen („am 12.05. vertritt Anna“).
@@ -1387,6 +1388,7 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.6 | 2026-10-12 | F-EVT-07 AK5: Ersteller sieht sein Event immer (Befund aus der Umsetzung von P3) |
 | 0.5 | 2026-10-11 | F-EVT-11 Strecken (GPX) mit Karte, Höhenprofil und Bereinigung; § 8.8 Karten (selbst gehostete OSM-Kacheln); F-CHAT-08 Inhalte melden (Zuständigkeit, Eskalation, Entscheidungen, Verhaltensregeln), F-ADM-06 erweitert; Rechte, Benachrichtigungen, Datenmodell, API, Datenschutz, Phasen und offene Punkte 11–12 entsprechend ergänzt |
 | 0.4 | 2026-10-10 | Verweis auf SPEC-plattform (clubforge); NF-I18N-01 auf de+en |
 | 0.3 | 2026-10-10 | § 12.6 Vorbereitung auf Variante B (Verweis auf den Umstiegspfad in SPEC-v2 § 13) |
