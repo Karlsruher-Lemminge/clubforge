@@ -1,0 +1,107 @@
+name: Stack hochfahren
+description: >
+  Baut die Images (mit Docker-Layer-Cache), erzeugt Testzertifikat und deploy/.env, startet den Compose-Stack
+  und legt den Testverein an. Alles läuft in Containern, auf dem Runner wird nichts installiert.
+inputs:
+  host:
+    description: Öffentlicher Hostname des Stacks (nur in der CI gültig, example.org)
+    default: ci.clubforge.example.org
+  web:
+    description: Web-Export bauen und ausliefern ("true"/"false")
+    default: "false"
+  e2e:
+    description: E2E-Image bauen ("true"/"false")
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: docker/setup-buildx-action@v3.11.1
+
+    - name: Server-Image bauen
+      uses: docker/build-push-action@v6.18.0
+      with:
+        context: server
+        load: true
+        tags: clubforge-server:spike
+        cache-from: type=gha,scope=server
+        cache-to: type=gha,scope=server,mode=max
+
+    - name: Web-Image bauen
+      if: inputs.web == 'true'
+      uses: docker/build-push-action@v6.18.0
+      with:
+        context: .
+        file: apps/mobile/Dockerfile
+        load: true
+        tags: clubforge-web:spike
+        build-args: |
+          PUBLIC_HOST=${{ inputs.host }}
+          APP_PORT=8443
+          SYNC_PORT=8444
+        cache-from: type=gha,scope=web
+        cache-to: type=gha,scope=web,mode=max
+
+    - name: E2E-Image bauen
+      if: inputs.e2e == 'true'
+      uses: docker/build-push-action@v6.18.0
+      with:
+        context: e2e
+        load: true
+        tags: clubforge-e2e:spike
+        cache-from: type=gha,scope=e2e
+        cache-to: type=gha,scope=e2e,mode=max
+
+    - name: Zertifikat und deploy/.env erzeugen
+      shell: bash
+      env:
+        HOST: ${{ inputs.host }}
+      run: |
+        set -euo pipefail
+        certs="$RUNNER_TEMP/certs"
+        mkdir -p "$certs"
+        openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=$HOST" \
+          -addext "subjectAltName=DNS:$HOST" -addext "basicConstraints=critical,CA:TRUE" \
+          -keyout "$certs/key.pem" -out "$certs/cert.pem"
+        chmod 644 "$certs/key.pem" "$certs/cert.pem"
+        deploy/gen-env.sh "$HOST" 127.0.0.1
+        sed -i "s|^TLS_CERT=.*|TLS_CERT=$certs/cert.pem|; s|^TLS_KEY=.*|TLS_KEY=$certs/key.pem|" deploy/.env
+        # feste Bridge-Adressen vom Docker-Pool des Runners fernhalten
+        echo "CF_SUBNET=10.77.0.0/16" >> deploy/.env
+        # beschreibbar für uid 10001 (tests) bzw. den Playwright-Container
+        mkdir -p reports/server e2e/reports
+        chmod 777 reports/server e2e/reports
+        echo "COMPOSE=docker compose -f deploy/compose.yaml -f .github/ci/compose.ci.yaml" >> "$GITHUB_ENV"
+        echo "CF_HOST=$HOST" >> "$GITHUB_ENV"
+
+    - name: Web-Export ins Volume kopieren
+      if: inputs.web == 'true'
+      shell: bash
+      run: $COMPOSE run --rm -T --no-deps web
+
+    - name: Stack starten
+      shell: bash
+      run: |
+        set -euo pipefail
+        $COMPOSE up -d --no-build postgres zitadel-api zitadel-login zitadel-bootstrap migrate powersync api worker caddy
+
+    - name: Auf den Stack warten
+      shell: bash
+      run: |
+        set -uo pipefail
+        code() { curl -ks -o /dev/null -w '%{http_code}' --max-time 5 --resolve "$CF_HOST:$2:127.0.0.1" "https://$CF_HOST:$2$1"; }
+        # Zitadel braucht beim ersten Start (start-from-init) mehrere Minuten
+        for i in $(seq 1 120); do
+          a=$(code /api/v1/readyz 8443); s=$(code / 8444); l=$(code /ui/v2/login/ 8445)
+          if [ "$a" = 200 ] && [ "$s" != 000 ] && [ "$s" -lt 500 ] && [ "$l" != 000 ] && [ "$l" -lt 500 ]; then
+            echo "Stack bereit nach $((i * 5)) s (api=$a sync=$s login=$l)"; exit 0
+          fi
+          sleep 5
+        done
+        echo "Stack nicht bereit (api=$a sync=$s login=$l)"
+        $COMPOSE ps -a
+        $COMPOSE logs --tail=80
+        exit 1
+
+    - name: Testverein anlegen
+      shell: bash
+      run: $COMPOSE --profile tools run --rm -T seed

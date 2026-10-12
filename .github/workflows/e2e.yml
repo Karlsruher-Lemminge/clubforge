@@ -1,0 +1,51 @@
+name: e2e
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 2 * * *"
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  playwright:
+    name: Playwright gegen den Stack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Stack hochfahren
+        uses: ./.github/actions/stack-up
+        with:
+          web: "true"
+          e2e: "true"
+
+      - name: Fixture-Termine anlegen
+        run: $COMPOSE --profile tools run --rm -T seed python -m clubforge.seed e2e
+
+      - name: Playwright-Suite
+        run: $COMPOSE --profile tools run --rm -T e2e npx playwright test
+
+      - name: Logs bei Fehler
+        if: failure()
+        run: $COMPOSE logs --tail=200
+
+      - name: Berichte hochladen
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: e2e-reports
+          # auth/ enthält gespeicherte Sitzungen der Testpersonen (nur für diesen Wegwerf-Stack gültig)
+          path: |
+            e2e/reports
+            !e2e/reports/auth
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,0 +1,14 @@
+# Ergänzung zu deploy/compose.yaml nur für die CI.
+# Das Testzertifikat ist selbstsigniert. Die API ruft Zitadel über die öffentliche HTTPS-Adresse (Caddy) ab;
+# dafür muss sie dem Zertifikat vertrauen (auf dem Testhost ist das Zertifikat öffentlich vertrauenswürdig).
+services:
+  api:
+    environment:
+      SSL_CERT_FILE: /certs/ca.pem
+    volumes:
+      - ${TLS_CERT}:/certs/ca.pem:ro
+  tests:
+    environment:
+      SSL_CERT_FILE: /certs/ca.pem
+    volumes:
+      - ${TLS_CERT}:/certs/ca.pem:ro

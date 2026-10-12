@@ -80,6 +80,12 @@ Fiktiv, E-Mail-Domain `example.org`; angelegt von `deploy/zitadel/bootstrap.py` 
 
 Regeln für Mitwirkende und Coding-Agenten stehen in [AGENTS.md](AGENTS.md).
 
+## Continuous Integration
+
+GitHub Actions (`.github/workflows/`) baut den Stack in Containern und führt Lint, Typprüfung, Web-Export und
+die Server-Tests inklusive Contract-Test aus; die Playwright-Suite läuft manuell und nächtlich. Aufbau,
+Laufzeiten und die Prüfung des Contract-Tests stehen in [docs/ci.md](docs/ci.md).
+
 ## Lizenz
 
 [GNU Affero General Public License v3.0 oder später](https://www.gnu.org/licenses/agpl-3.0.html)

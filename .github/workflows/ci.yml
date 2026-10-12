@@ -1,0 +1,105 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+# Neuer Push auf denselben Branch bricht den laufenden Lauf ab
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Vorläufig nicht blockierend: Der bestehende Code verletzt die konfigurierten Regeln (E501, I001),
+    # siehe docs/ci.md. Nach `ruff check --fix` und den Zeilenumbrüchen diese Zeile entfernen.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+      # Version = ruff in server/uv.lock
+      - name: ruff check
+        run: docker run --rm -v "$PWD/server:/io" -w /io ghcr.io/astral-sh/ruff:0.16.10 check .
+
+  app:
+    name: App (tsc, Vitest, Web-Export)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: pnpm-Store-Cache
+        uses: actions/cache@v4.2.4
+        with:
+          path: ~/.cache/pnpm-store
+          key: pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-
+
+      - name: Typprüfung und Tests im Container
+        run: |
+          mkdir -p "$HOME/.cache/pnpm-store"
+          docker run --rm -e CI=1 -v "$PWD:/repo" -v "$HOME/.cache/pnpm-store:/pnpm-store" -w /repo \
+            node:22.20.0-bookworm-slim sh -euc '
+              corepack enable && corepack prepare pnpm@10.18.0 --activate
+              pnpm config set store-dir /pnpm-store
+              pnpm install --frozen-lockfile
+              pnpm typecheck
+              pnpm test
+            '
+
+      - uses: docker/setup-buildx-action@v3.11.1
+
+      # Der Export prüft, dass die App bündelt; das Ergebnis wird nicht gebraucht
+      - name: Web-Export bauen
+        uses: docker/build-push-action@v6.18.0
+        with:
+          context: .
+          file: apps/mobile/Dockerfile
+          build-args: |
+            PUBLIC_HOST=ci.clubforge.example.org
+            APP_PORT=8443
+            SYNC_PORT=8444
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+  server:
+    name: Server (Stack, Migration, Seed, pytest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Stack hochfahren (Migration läuft als Dienst `migrate`)
+        uses: ./.github/actions/stack-up
+
+      - name: pytest inkl. Contract-Test
+        run: |
+          $COMPOSE --profile tools run --rm -T tests \
+            pytest -q -p no:cacheprovider -ra --junitxml=/tmp/reports/junit.xml
+
+      - name: Contract-Test muss gelaufen sein
+        run: python3 .github/ci/check-contract.py reports/server/junit.xml
+
+      - name: Logs bei Fehler
+        if: failure()
+        run: $COMPOSE logs --tail=200
+
+      - name: Berichte hochladen
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: server-reports
+          path: reports/server
+          if-no-files-found: ignore
+          retention-days: 14
