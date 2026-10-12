@@ -10,6 +10,8 @@ export interface AuthClient extends AuthProvider {
   logout(): Promise<void>;
   /** Lesender API-Aufruf mit der passenden Anmeldung (z. B. Suche). */
   apiGet<T>(path: string): Promise<T>;
+  /** Schreibender API-Aufruf außerhalb der Command-Queue (nur online, z. B. Einstellungen). */
+  apiSend<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T>;
 }
 
 export class SessionRevokedError extends Error {

@@ -18,6 +18,7 @@ const NAV = [
   { href: '/rudel', label: 'Rudel', icon: '💬', match: (p: string) => p.startsWith('/rudel') },
   { href: '/suche', label: 'Suche', icon: '🔎', match: (p: string) => p.startsWith('/suche') },
   { href: '/glocke', label: 'Glocke', icon: '🔔', match: (p: string) => p.startsWith('/glocke') },
+  { href: '/profil', label: 'Profil', icon: '👤', match: (p: string) => p.startsWith('/profil') },
 ] as const;
 
 export function Shell({ children }: { children: ReactNode }) {

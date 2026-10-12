@@ -128,5 +128,15 @@ export function createAuth(onSessionRevoked: () => void): AuthClient {
       if (!res.ok) throw new Error(`${path}: ${res.status}`);
       return (await res.json()) as T;
     },
+    async apiSend<T>(method: string, path: string, body?: unknown) {
+      const t = await getToken();
+      const res = await fetch(`${API_URL}${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t.token}` } : {}) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`${path}: ${res.status}`);
+      return (await res.json()) as T;
+    },
   };
 }
