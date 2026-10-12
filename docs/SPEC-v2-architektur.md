@@ -1,6 +1,6 @@
 # Lemmingbau – Spezifikation, Teil B: Zielarchitektur „local-first“
 
-> Status: **Entwurf v0.5** · Stand: 2026-10-12 · Ergänzt [`SPEC.md`](SPEC.md)
+> Status: **Entwurf v0.6** · Stand: 2026-10-12 · Ergänzt [`SPEC.md`](SPEC.md)
 >
 > Mockup: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>
 >
@@ -353,6 +353,7 @@ Er ersetzt die schreibenden Endpunkte aus SPEC.md § 7.2. Die Rechte prüft `aut
 | `conversation.create_topic` | F-CHAT-01 | ✓ | Capability `TOPIC_CREATE` |
 | `conversation.create_dm` | F-CHAT-06 | ✓ | 1:1 mit deterministischer ID (§ 2.6) |
 | `conversation.update` (Betreff, sperren, „nur Admins schreiben“, verschieben) | F-CHAT-07 AK2 | – | |
+| `conversation.set_message_ttl` | F-CHAT-09 | – | Rechte nach F-CHAT-09 AK2; schreibt die Systemnachricht; gilt nur für danach eingehende Nachrichten |
 | `conversation.add_participants`, `conversation.leave` | F-CHAT-06 AK2 | `leave` ✓ | |
 | `message.send` (Text, Antwort auf, Erwähnungen, Anhänge, optional Termin- bzw. Fahrt-Kontext) | F-CHAT-03, F-CHAT-05, F-RIDE-04 | ✓ | erzeugt Event- bzw. Fahrt-Chat beim ersten Mal; abgelehnt bei gesperrtem Thema, Schreibsperre oder fehlender Bestätigung der Verhaltensregeln |
 | `message.edit` | F-CHAT-03 AK5 | ✓ | abgelehnt, wenn die Nachricht inzwischen gelöscht ist; sonst gewinnt die zuletzt eingegangene Bearbeitung, der Verlauf bleibt in `message_edit` |
@@ -404,6 +405,7 @@ Jeder Command schreibt seine Ereignisse in `domain_event` (§ 4.2). Die Nutzdate
 | `RidePassengerJoined`, `RidePassengerLeft`, `RidePassengerRemoved` | `ride.*` | notifications | Jemand fährt mit / steigt aus; ich wurde entfernt |
 | `MessagePosted` | `message.send` | notifications, search, embeddings | Neue Nachricht, Direktnachricht, @Erwähnung, Antwort |
 | `MessageEdited`, `MessageDeleted` | `message.edit`, `message.delete` | search, embeddings | – |
+| `MessagesExpired` | Löschjob für selbstlöschende Nachrichten (F-CHAT-09 AK5), stündlich | search, embeddings | – |
 | `ReactionAdded` | `reaction.set` | notifications | Reaktion auf meine Nachricht (gebündelt) |
 | `PollCreated`, `PollClosed` | `poll.*` | notifications, search | Neue Umfrage |
 | `NewsPublished`, `NewsUpdated` | `news.*`, zeitgesteuerte Veröffentlichung | notifications, search, timeline | Neue Neuigkeit, „Wichtig“ |
@@ -501,7 +503,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 
 ### 9.1 Server und Dienste (Docker Compose)
 
-- **VPS**: 8 vCPU / 16 GB RAM / 160 GB SSD, z. B. Hetzner CX42/CCX23, ca. 20–30 €/Monat.
+- **VPS**: 8 vCPU / 16 GB RAM / 160 GB SSD, z. B. Hetzner CX42/CCX23, ca. 20–30 €/Monat. Nutzdaten auf einem LUKS2-verschlüsselten Datenträger, Entsperren per Clevis/Tang (SPEC.md NF-SEC-04).
 
 | Dienst | Zweck | RAM (Richtwert) |
 |---|---|---|
@@ -520,7 +522,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 ### 9.2 Backups mit Point-in-Time-Recovery
 
 - **WAL-G** im Postgres-Container:
-  - kontinuierliche WAL-Archivierung nach S3 (separater Backup-Bucket, verschlüsselt);
+  - kontinuierliche WAL-Archivierung nach S3 (separater Backup-Bucket, vor dem Hochladen mit libsodium verschlüsselt, Schlüssel und Ablage nach SPEC.md NF-SEC-04);
   - Basis-Backup nächtlich, aufbewahrt 30 Tage.
 - **Wiederherstellung auf eine beliebige Minute** der letzten 30 Tage, z. B. „vor dem fehlerhaften Abgleich um 14:03“. Restore-Übung vierteljährlich auf Staging (Protokoll in `docs/ops/restore-log.md`).
 - **Zusätzlich** einmal pro Woche `pg_dump` als zweites, unabhängiges Format.
@@ -707,6 +709,7 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.6 | 2026-10-12 | Selbstlöschende Nachrichten (SPEC.md F-CHAT-09): Command `conversation.set_message_ttl`, Ereignis `MessagesExpired`; verschlüsselte Datenträger und Backups (SPEC.md NF-SEC-04) in § 9.1 und § 9.2 |
 | 0.5 | 2026-10-12 | Befunde aus dem Spike: Zielgruppen-Spalten für Sync Streams (§ 2.3, B8 entschieden), lückenloser Outbox-Dispatcher über `txid` (§ 4.2), mengenbasierte RLS und fail closed (§ 4.4), `pg_search` mit individuellen Abfrageplänen (§ 6.2) |
 | 0.4 | 2026-10-12 | Lücken für die Umsetzung geschlossen: Sync-Regeln vollständig inkl. Strecken, Meldungen, Sanktionen, Grenzen von PowerSync und lokalem Schema (§ 2.3); Command-Queue und stabile IDs (§ 2.5, § 2.6); Login und Sitzungen in der App (§ 3.5); Push-Entschlüsselung (§ 3.6); Store-Vorgaben (§ 3.7); Mindestversionen und Entwicklung (§ 3.8); Command-Katalog mit Offline-Regeln (§ 4.5); Ereignis-Katalog (§ 4.6); Versionen und Release-Ablauf (§ 9.5); offene Entscheidungen B6–B9; Umsetzungsplan [`UMSETZUNG-B.md`](UMSETZUNG-B.md) |
 | 0.3 | 2026-10-11 | Strecken und Karten in Variante B (MapLibre, PMTiles); Tabelle in § 13.4 vereinfacht |

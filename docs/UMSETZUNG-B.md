@@ -1,6 +1,6 @@
 # Lemmingbau / clubforge – Umsetzungsplan Variante B
 
-> Status: **Entwurf v0.3** · Stand: 2026-10-12
+> Status: **Entwurf v0.4** · Stand: 2026-10-12
 >
 > Grundlage: [`SPEC.md`](SPEC.md) v0.5 (Fachlichkeit), [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md) v0.4 (Variante B), [`SPEC-plattform.md`](SPEC-plattform.md) v0.2 (clubforge)
 
@@ -143,7 +143,7 @@ Rollen dürfen sich überschneiden. Wichtig ist, dass **jede Rolle eine Vertretu
 | F5 | **Identität**: easyVerein-Adapter, Zitadel-Provisionierung (SPEC-v2 § 7), Sitzungen für Web und App (§ 3.5), Sitzungsliste, App-Zugang sperren | Austritt in easyVerein sperrt binnen 1 h und beendet den Sync binnen 5 min danach |
 | F6 | **App-Rahmen**: Navigation nach Mockup, Design-Tokens aus dem Manifest, i18n de/en, Vereinswahl, Onboarding-Gerüst, Fehler an GlitchTip, OTA-Kanäle | App sieht auf allen drei Plattformen aus wie das Mockup (leere Zustände) |
 | F7 | **Medien**: tusd mit Rechte-Hooks, imgproxy mit signierten URLs, `file`/`attachment`, Bild-Cache in der App | Bild-Upload setzt nach Funkloch fort (NF-OFF-B3) |
-| F8 | **Betrieb**: Compose für Produktion und Staging, WAL-G mit PITR, OpenTelemetry und OpenObserve, Alarme, Restore-Übung | erste Restore-Übung protokolliert |
+| F8 | **Betrieb**: Compose für Produktion und Staging, verschlüsselte Datenträger mit Clevis/Tang, WAL-G mit PITR und verschlüsselten Backups (SPEC.md NF-SEC-04), OpenTelemetry und OpenObserve, Alarme, Restore-Übung | erste Restore-Übung mit dem Schlüssel aus dem Passwortmanager protokolliert; Neustart entsperrt automatisch |
 | F9 | **Zentrale Dienste**: Push-Gateway produktiv, Link-Weiterleitung `join.`/`open.` mit `apple-app-site-association` und `assetlinks.json`, Demo-Instanz mit nächtlichem Zurücksetzen | Einladungslink öffnet die App im richtigen Verein |
 | F10 | **Push-Entschlüsselung** nach SPEC-v2 § 3.6, falls im Spike nur Teil (a) fertig wurde | Klartext-Push auf beiden Plattformen |
 
@@ -163,7 +163,7 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 | P2 | Rudel und Abteilungen | F-RUD | automatische Mitgliedschaft aus dem Abgleich; Capabilities |
 | P3 | Termine und Serien | F-EVT-01…10 | Serienlogik mit Hypothesis-Tests (SPEC-v2 § 5.1); Vorschau der Folgen; Materialisierung; Orte |
 | P4 | Zusagen, Warteliste, Verantwortliche | F-RSVP-01…03, 05 | Schwarm-Test (SPEC-v2 § 5.2); `occurrence_stats` |
-| P5 | Unterhaltungen | F-CHAT-01…07 | Kanal, Themen, Event-Chat, Direktnachrichten; Antworten, Reaktionen, Erwähnungen, Anhänge, Pins; Lesestand; Blockieren; ältere Nachrichten über REST |
+| P5 | Unterhaltungen | F-CHAT-01…07, 09 | Kanal, Themen, Event-Chat, Direktnachrichten; Antworten, Reaktionen, Erwähnungen, Anhänge, Pins; Lesestand; Blockieren; ältere Nachrichten über REST; selbstlöschende Nachrichten mit Löschjob |
 | P6 | Melden und Verhaltensregeln | F-CHAT-08 AK1–7, AK10 | Prüfansicht nur online; Rudel-Admin-Ansicht auch in der App (B6) |
 | P7 | Benachrichtigungen | F-NOT, SPEC.md § 5 | Regeln, Bündelung, Ruhezeiten; Glocke, Push, Sofort-Mail |
 | P8 | Suche | F-SRCH-01 | Server und lokal zusammengeführt |
@@ -242,6 +242,7 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.4 | 2026-10-12 | P5 um selbstlöschende Nachrichten (F-CHAT-09) ergänzt; F8 um verschlüsselte Datenträger und Backups (NF-SEC-04) |
 | 0.3 | 2026-10-12 | Stand der Umsetzung in § 5 (P2, P3, P9) |
 | 0.2 | 2026-10-12 | S1 auf Docker-only-Entwicklung umgestellt; S5 an die Bucket-Befunde des Spikes angepasst |
 | 0.1 | 2026-10-12 | Erster Entwurf: Vorbereitung, Arbeitsweise mit Definition of Done, Spike-Aufgaben S0–S15 mit Messprotokoll, Phasen 1–4, Risiken, Entscheidungen mit Termin |

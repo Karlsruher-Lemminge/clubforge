@@ -1,7 +1,7 @@
 # Lemmingbau – Spezifikation
 
 >
-> Status: **Entwurf v0.6** · Stand: 2026-10-12 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
+> Status: **Entwurf v0.7** · Stand: 2026-10-12 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
 >
 > **Plattform/Open Source**: Lemmingbau ist die Instanz der Lemminge auf Basis des Open-Source-Projekts **clubforge** (Arbeitstitel). Produkt vs. Instanz, Konfiguration, de/en, Erweiterungen, gemeinsame App und zentrale Dienste: [`docs/SPEC-plattform.md`](SPEC-plattform.md). Wo diese Spec „Rudel“, Vereinsfarben oder easyVerein nennt, ist das Instanz-Konfiguration bzw. ein Adapter.
 >
@@ -77,6 +77,13 @@ easyVerein bleibt die **führende Quelle** dafür, wer Mitglied ist. Den Login �
 - Zusagen für Kinder oder Familienmitglieder.
 - Mehrere Vereine auf einer Installation: es gibt genau **einen** Verein.
 - Native Apps: kommen in Phase 5, die Architektur ist aber schon darauf vorbereitet.
+- **Ende-zu-Ende-Verschlüsselung** von Unterhaltungen (Entscheidung 2026-10-12):
+  - Die Zielgruppen von Kanälen, Themen und Event-Chats entstehen auf dem Server (Abgleich, Rudel-Beitritt, Zusagen).
+  - Suche, Melden und Moderation, Erwähnungen, Push-Inhalte und die Verarbeitung von Anhängen brauchen den Klartext.
+  - Im Browser kommt der Code vom Server; dort schützt E2EE kaum gegen den Betreiber.
+  - Auf Geräten und im Browser fehlen ausgereifte Bibliotheken.
+  - Stattdessen gibt es selbstlöschende Nachrichten (F-CHAT-09) und verschlüsselte Datenträger und Backups (NF-SEC-04).
+  - E2EE nur für Direktnachrichten bleibt als spätere Option (grob 15–25 Personenwochen).
 
 ### 1.4 Glossar
 
@@ -506,6 +513,29 @@ Als Mitglied will ich beleidigende, belästigende oder unpassende Inhalte melden
 - AK10: **Verhaltensregeln**: Beim ersten Login und nach jeder Änderung der Regeln bestätigt jede Person die Verhaltensregeln des Vereins, eine kurze Seite, die der Vorstand festlegt. Ohne Bestätigung ist nur Lesen möglich. Verhaltensregeln und ein Kontakt für Meldungen sind in der App jederzeit erreichbar (Profil → „Hilfe & Regeln“).
 - AK11: **Nachvollziehbarkeit**: Jede Entscheidung landet im Audit-Log (F-ADM-09). Aufbewahrung siehe § 10.4.
 
+**F-CHAT-09: Selbstlöschende Nachrichten**
+Als Mitglied will ich festlegen können, dass Nachrichten in einer Unterhaltung nach einer bestimmten Zeit verschwinden, damit nicht alles dauerhaft gespeichert bleibt.
+- AK1: **Einstellung pro Unterhaltung**: Aus, 1 Tag, 7 Tage, 30 Tage, 90 Tage, 1 Jahr. Standard ist „Aus“. Vereins-Admins können in der Konfiguration einen anderen Standard für neue Direktnachrichten festlegen.
+- AK2: **Wer einstellt**:
+  - Direktnachricht: jede beteiligte Person.
+  - Kanal und Thema: Rudel-Admins.
+  - Event-Chat: wer den Termin bearbeiten darf (§ 4.3).
+  - Fahrt-Chat: Fahrer:in.
+  - Kommentare zu Neuigkeiten: Autor:in der Neuigkeit.
+- AK3: **Sichtbarkeit**: Eine Änderung erscheint als Systemnachricht („… hat selbstlöschende Nachrichten auf 7 Tage gestellt“). Ist die Funktion an, zeigt die Kopfzeile der Unterhaltung ein Uhr-Symbol mit der Dauer.
+- AK4: **Frist**:
+  - Sie beginnt, wenn die Nachricht beim Server eingeht, und wird dabei an der Nachricht festgeschrieben (`expires_at`).
+  - Eine geänderte Einstellung gilt nur für neue Nachrichten. Bearbeiten verlängert die Frist nicht.
+- AK5: **Endgültiges Löschen**:
+  - Spätestens 1 h nach Ablauf entfernt der Server die Nachricht mit Inhalt, Bearbeitungsverlauf, Anhängen, Reaktionen, Erwähnungen, Pin und Suchindex. Anders als beim Löschen nach F-CHAT-03 AK6 bleibt kein Platzhalter.
+  - Die App blendet abgelaufene Nachrichten sofort lokal aus, auch offline. Die Geräte löschen sie beim nächsten Sync.
+  - Antworten auf eine abgelaufene Nachricht zeigen „Nachricht nicht mehr verfügbar“; Glocke-Einträge dazu verlieren ihre Vorschau.
+- AK6: **Meldungen**:
+  - Wird eine Nachricht vor Ablauf gemeldet (F-CHAT-08), hält die Meldung eine Kopie von Inhalt und Anhängen für die Prüfung fest.
+  - Für die Kopie gelten die Fristen für Meldungen (§ 10.4).
+  - In der Unterhaltung verschwindet die Nachricht trotzdem planmäßig.
+- AK7: **Grenzen**: Beim Einschalten weist die App kurz darauf hin, dass sich Inhalte vorher kopieren oder per Screenshot sichern lassen, dass bereits zugestellte Push-Benachrichtigungen auf Geräten stehen bleiben können und dass Backups abgelaufene Nachrichten noch bis zu 30 Tage enthalten (§ 10.4).
+
 ### 3.8 Umfragen und Terminfindung (`F-POLL`)
 
 **F-POLL-01: Abstimmung**
@@ -683,6 +713,7 @@ Legende: ✓ = erlaubt, (C) = laut Capability, (eig.) = nur eigene, – = nicht 
 | Nachricht bearbeiten | (eig.) | | (eig.) | (eig.) |
 | Nachricht löschen | (eig.) | | ✓ im Rudel | ✓ nach Meldung |
 | Thema sperren / verschieben / anpinnen | – | | ✓ | ✓¹ |
+| Selbstlöschende Nachrichten einstellen (F-CHAT-09 AK2) | (eig.)³ | ✓ Event-Chat | ✓ im Rudel | ✓¹ |
 | Umfrage anlegen | (C) | | ✓ | (C)¹ |
 | Inhalt melden | ✓ | ✓ | ✓ | ✓ |
 | Meldungen prüfen und entscheiden | – | – | ✓ im Rudel² | ✓ |
@@ -696,6 +727,8 @@ Legende: ✓ = erlaubt, (C) = laut Capability, (eig.) = nur eigene, – = nicht 
 ¹ Gilt nur in Rudeln, deren Mitglied die Person ist; Vereins-Admin-Rechte geben keinen Lesezugriff auf fremde private Rudel.
 
 ² Außer bei Meldungen gegen Rudel-Admins dieses Rudels; die gehen an die Vereins-Admins (F-CHAT-08 AK4). Für das Prüfen gemeldeter Inhalte gilt die Ausnahme aus F-CHAT-08 AK5.
+
+³ In Direktnachrichten, an denen die Person beteiligt ist, im Chat der eigenen Fahrt, im Event-Chat eigener Events und in den Kommentaren eigener Neuigkeiten.
 
 ---
 
@@ -821,9 +854,9 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 | Tabelle | Wichtige Spalten | Hinweise |
 |---|---|---|
-| `conversation` | `id`, `kind` (`channel`/`topic`/`event`/`ride`/`dm`/`news`), `rudel_id`, `occurrence_id`, `ride_id`, `news_post_id`, `subject`, `locked`, `admins_only_post`, `created_by`, `last_message_at`, `archived_at` | Check-Constraints je `kind`; unique (`rudel_id`) bei `channel`, unique (`occurrence_id`) bei `event` |
+| `conversation` | `id`, `kind` (`channel`/`topic`/`event`/`ride`/`dm`/`news`), `rudel_id`, `occurrence_id`, `ride_id`, `news_post_id`, `subject`, `locked`, `admins_only_post`, `message_ttl` (interval, null = aus; F-CHAT-09), `created_by`, `last_message_at`, `archived_at` | Check-Constraints je `kind`; unique (`rudel_id`) bei `channel`, unique (`occurrence_id`) bei `event` |
 | `conversation_participant` | `conversation_id`, `member_id`, `last_read_message_id`, `notify_level` (`all`/`mentions`/`mute`), `archived`, `joined_at`, `left_at` | Bei DMs ist das die Mitgliedschaft; bei Rudel-Unterhaltungen entstehen die Zeilen erst mit der Interaktion („lazy“) |
-| `message` | `id`, `conversation_id`, `author_id`, `body` (text), `reply_to_id`, `poll_id`, `edited_at`, `deleted_at`, `deleted_by`, `system_type` (für Systemnachrichten wie „Thema umbenannt“) | Index (`conversation_id`, `id`) |
+| `message` | `id`, `conversation_id`, `author_id`, `body` (text), `reply_to_id`, `poll_id`, `edited_at`, `deleted_at`, `deleted_by`, `expires_at` (F-CHAT-09), `system_type` (für Systemnachrichten wie „Thema umbenannt“) | Index (`conversation_id`, `id`); Teilindex auf `expires_at` für den Löschjob |
 | `message_edit` | `message_id`, `old_body`, `at` | Verlauf für Moderation |
 | `message_mention` | `message_id`, `member_id` bzw. `scope` (`rudel`/`all`) | |
 | `message_reaction` | `message_id`, `member_id`, `emoji` | PK über alle drei |
@@ -1052,6 +1085,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | **NF-SEC-01** | OWASP ASVS Level 2 als Richtschnur: CSP ohne `unsafe-inline` für Skripte, HSTS, sichere Cookies, Rate-Limits, Eingabevalidierung über Pydantic, Ausgabe-Escaping (Markdown wird serverseitig bereinigt gerendert bzw. clientseitig mit Allowlist), keine Secrets im Repo |
 | **NF-SEC-02** | Uploads: MIME-Erkennung per Inhalt, Allowlist der Typen, Bildverarbeitung in eigenem Worker-Prozess mit Ressourcenlimit; optional ClamAV-Scan |
 | **NF-SEC-03** | Abhängigkeiten: Renovate bzw. Dependabot; `pnpm` mit `minimumReleaseAge` (7 Tage); `uv.lock` und `pnpm-lock.yaml` versioniert; Container-Scan (Trivy) in der CI |
+| **NF-SEC-04** | **Verschlüsselung ruhender Daten**: <br>• **Server**: Alles mit Personendaten (Postgres samt WAL, PowerSync-Speicher, Uploads und Bildvarianten, Logs, Docker-Volumes) liegt auf einem LUKS2-verschlüsselten Datenträger. Das Systemlaufwerk enthält keine Nutzdaten, Swap ist aus oder verschlüsselt. Der Stack startet erst nach dem Entsperren. Der Schlüssel liegt nicht im Klartext auf dem Server: Entsperrt wird automatisch per Clevis/Tang mit einem Tang-Server in einem getrennten Hetzner-Projekt; im Notfall von Hand mit der Passphrase aus dem Passwortmanager des Vereins. <br>• **Object Storage**: Dateien werden verschlüsselt abgelegt, mit einem Schlüssel, den der Speicher nicht besitzt (SSE-C oder Verschlüsselung durch die Anwendung). <br>• **Backups**: Sie werden vor dem Hochladen verschlüsselt (WAL-G mit libsodium-Schlüssel, `restic` bzw. `age` für `pg_dump` und Dateien). Ziel ist ein separater Bucket in einem anderen Hetzner-Projekt, mit Zugangsdaten, die nicht löschen dürfen, wo möglich. Die Schlüssel liegen im Passwortmanager des Vereins (zwei Personen), nie beim Backup-Ziel. Jede Restore-Übung entschlüsselt mit dem Schlüssel aus dem Passwortmanager. <br>• **Abgrenzung**: Das schützt bei Zugriff auf Datenträger, Snapshots oder Backups (Hoster, Ausmusterung, gestohlene Zugangsdaten zum Speicher), nicht gegen Angriffe auf das laufende System oder Personen mit Server-Zugang (§ 1.3). |
 | **NF-OBS-01** | Strukturierte JSON-Logs mit Request-ID; Fehler-Tracking über GlitchTip (selbst gehostet, Sentry-kompatibel) oder Sentry EU; Metriken (Prometheus-Endpunkt: Request-Dauer, Länge der Job-Queue, WebSocket-Verbindungen) |
 | **NF-TEST-01** | Backend-Testabdeckung ≥ 80 % für `services/`, `authz.py` und `recurrence.py` (100 % der Fälle in F-EVT-04/05/06); E2E-Smoke-Tests für alle Hauptabläufe (§ 13.3) |
 | **NF-MAINT-01** | Jede Funktion ist von Freiwilligen mit Claude Code wartbar: `AGENTS.md` beschreibt Prüf-Schritte, Architekturregeln und Fallstricke; jede Datenbankänderung läuft über eine Alembic-Migration mit Downgrade |
@@ -1101,6 +1135,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
   - Auf Wunsch (Art. 17) werden zusätzlich die Inhalte eigener Nachrichten gelöscht (der Platzhalter „Nachricht gelöscht“ bleibt).
 - **Wiedereintritt** innerhalb der 30 Tage: Das Konto wird reaktiviert.
 - **Gelöschte Nachrichten und Dateien**: endgültige Löschung nach 30 Tagen.
+- **Selbstlöschende Nachrichten** (F-CHAT-09): endgültige Löschung spätestens 1 h nach Ablauf der eingestellten Frist. In Backups bleiben sie bis zu 30 Tage länger erhalten, verschlüsselt (NF-SEC-04).
 - **Glocke**: 90 Tage. **Server-Logs**: 14 Tage. **Audit-Log**: 2 Jahre. **Backups**: 30 Tage rollierend.
 - **Meldungen**: 12 Monate nach Abschluss gelöscht; durch Moderation entfernte Inhalte wie gelöschte Nachrichten nach 30 Tagen. **Schreibsperren und Verwarnungen**: 12 Monate nach Ablauf.
 - **Zusagen**: 24 Monate nach dem Termin aggregiert (Zählungen bleiben, Personenbezug entfällt). Ausnahme: die künftige Anwesenheitsstatistik, falls beschlossen.
@@ -1144,7 +1179,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 ### 11.3 Backups
 
-- **Postgres**: nächtlich `pg_dump` beider Datenbanken. Die Sicherung läuft mit `restic` verschlüsselt in einen separaten Bucket bzw. auf einen separaten Server, 30 Tage rollierend.
+- **Postgres**: nächtlich `pg_dump` beider Datenbanken. Die Sicherung läuft mit `restic` verschlüsselt in einen separaten Bucket bzw. auf einen separaten Server, 30 Tage rollierend. Schlüssel und Ablage nach NF-SEC-04; die Datenträger des Servers sind ebenfalls verschlüsselt.
 - **Object Storage**: Versionierung bzw. tägliche Spiegelung (`rclone`) in den Backup-Bucket.
 - **Meilisearch**: kein Backup; Neuaufbau per `admin/search/reindex` (< 5 min bei Zielgröße).
 - **Konfiguration und Secrets**: `.env` und Zitadel-Masterkey im Passwortmanager des Vereins (zwei Personen haben Zugriff).
@@ -1388,6 +1423,7 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.7 | 2026-10-12 | F-CHAT-09 selbstlöschende Nachrichten (Rechte § 4.3, Datenmodell, Löschfristen § 10.4); NF-SEC-04 Verschlüsselung von Server-Datenträgern, Object Storage und Backups; Ende-zu-Ende-Verschlüsselung bewusst nicht im Umfang (§ 1.3) |
 | 0.6 | 2026-10-12 | F-EVT-07 AK5: Ersteller sieht sein Event immer (Befund aus der Umsetzung von P3) |
 | 0.5 | 2026-10-11 | F-EVT-11 Strecken (GPX) mit Karte, Höhenprofil und Bereinigung; § 8.8 Karten (selbst gehostete OSM-Kacheln); F-CHAT-08 Inhalte melden (Zuständigkeit, Eskalation, Entscheidungen, Verhaltensregeln), F-ADM-06 erweitert; Rechte, Benachrichtigungen, Datenmodell, API, Datenschutz, Phasen und offene Punkte 11–12 entsprechend ergänzt |
 | 0.4 | 2026-10-10 | Verweis auf SPEC-plattform (clubforge); NF-I18N-01 auf de+en |
