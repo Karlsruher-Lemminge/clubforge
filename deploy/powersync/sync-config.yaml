@@ -19,7 +19,7 @@ streams:
       - >
         SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at
         FROM commitment WHERE member_id = auth.user_id()
-      - SELECT * FROM notification WHERE member_id = auth.user_id() AND in_window = true
+      - SELECT id, member_id, type, title, body, target_url, read_at, in_window, created_at, updated_at FROM notification WHERE member_id = auth.user_id() AND in_window = true
       - SELECT * FROM event_responsible WHERE member_id = auth.user_id()
       - SELECT * FROM member_role WHERE member_id = auth.user_id()
       # Lesestand, Stummschaltung und Archiv je Unterhaltung (F-CHAT-04) sowie eigene Blockaden (F-CHAT-06 AK3)
@@ -99,8 +99,8 @@ streams:
       - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE aud_club = true AND in_window = true
       - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE aud_club = true AND in_window = true
       # Event-Chat des Termins (F-CHAT-05): Zielgruppe wie der Termin, Nachrichten im eigenen Fenster (in_window)
-      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, created_at, updated_at FROM conversation WHERE kind = 'event' AND aud_club = true
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, updated_at FROM message WHERE in_window = true AND aud_club = true
+      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND aud_club = true
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND aud_club = true
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND aud_club = true
 
   # Rudel-Termine: ein Bucket pro eigenem Rudel
@@ -113,8 +113,8 @@ streams:
       - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
       - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
       # Event-Chat (siehe events_club)
-      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, created_at, updated_at FROM conversation WHERE kind = 'event' AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, updated_at FROM message WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
+      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
 
   # Eingeladen oder verantwortlich: ein Bucket pro Person
@@ -127,8 +127,8 @@ streams:
       - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE auth.user_id() IN aud_members AND in_window = true
       - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE auth.user_id() IN aud_members AND in_window = true
       # Event-Chat (siehe events_club)
-      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, created_at, updated_at FROM conversation WHERE kind = 'event' AND auth.user_id() IN aud_members
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_members
+      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND auth.user_id() IN aud_members
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_members
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND auth.user_id() IN aud_members
 
   # Eigene Zusage: auch außerhalb des Fensters (F-EVT-07 AK3)
@@ -141,8 +141,8 @@ streams:
       - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE auth.user_id() IN aud_always
       - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE auth.user_id() IN aud_always
       # Event-Chat (siehe events_club)
-      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, created_at, updated_at FROM conversation WHERE kind = 'event' AND auth.user_id() IN aud_always
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_always
+      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND auth.user_id() IN aud_always
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_always
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND auth.user_id() IN aud_always
 
   # ------------------------------------------------------------ Kanäle, Themen und Direktnachrichten (F-CHAT)
@@ -153,14 +153,14 @@ streams:
     auto_subscribe: true
     priority: 2
     queries:
-      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, created_at, updated_at FROM conversation WHERE rudel_id IN my_rudel
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, updated_at FROM message WHERE rudel_id IN my_rudel AND in_window = true
+      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE rudel_id IN my_rudel
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE rudel_id IN my_rudel AND in_window = true
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE rudel_id IN my_rudel AND in_window = true
 
   direct:
     auto_subscribe: true
     priority: 2
     queries:
-      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, created_at, updated_at FROM conversation WHERE kind = 'dm' AND auth.user_id() IN participant_ids
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, updated_at FROM message WHERE auth.user_id() IN participant_ids AND in_window = true
+      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'dm' AND auth.user_id() IN participant_ids
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE auth.user_id() IN participant_ids AND in_window = true
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE auth.user_id() IN participant_ids AND in_window = true

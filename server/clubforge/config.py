@@ -10,6 +10,14 @@ def _env(name: str, default: str | None = None) -> str:
     return value
 
 
+def _ttl(value: str | None) -> int | None:
+    if not value:
+        return None
+    if int(value) not in (1, 7, 30, 90, 365):
+        raise RuntimeError("CF_DM_DEFAULT_TTL_DAYS muss 1, 7, 30, 90 oder 365 sein")
+    return int(value)
+
+
 @dataclass(frozen=True)
 class Settings:
     db_host: str = field(default_factory=lambda: _env("CF_DB_HOST", "postgres"))
@@ -25,6 +33,8 @@ class Settings:
     session_idle_days: int = 30
     session_max_days: int = 180
     tz: str = "Europe/Berlin"
+    # Standard-Frist für neue Direktnachrichten in Tagen (F-CHAT-09 AK1); leer = aus
+    dm_default_ttl_days: int | None = field(default_factory=lambda: _ttl(os.environ.get("CF_DM_DEFAULT_TTL_DAYS")))
 
     @property
     def db_url(self) -> str:

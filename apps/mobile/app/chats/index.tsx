@@ -1,5 +1,5 @@
 /** Chats (F-CHAT-02): Unterhaltungen mit Ungelesenem oben, Filter nach Art, letzte Nachricht, Zähler und @-Markierung. */
-import { fmtDay, fmtTime } from '@clubforge/core';
+import { fmtDay, fmtTime, systemMessageText } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -49,7 +49,12 @@ export default function Chats() {
       {rows.map((c) => {
         const title = chatTitle(c);
         const sub = chatSubtitle(c);
-        const preview = c.last_at ? `${c.last_author_id === me ? 'Du' : (c.last_author ?? '')}: ${c.last_deleted_at ? 'Nachricht gelöscht' : (c.last_body ?? '')}` : 'Noch keine Nachrichten';
+        const lastText = c.last_deleted_at ? 'Nachricht gelöscht' : (c.last_body ?? '');
+        const preview = !c.last_at
+          ? 'Noch keine Nachrichten'
+          : c.last_system_type
+            ? systemMessageText(c.last_system_type, lastText, c.last_author_id === me ? 'Du' : c.last_author)
+            : `${c.last_author_id === me ? 'Du' : (c.last_author ?? '')}: ${lastText}`;
         return (
           <Card key={c.id} testID={`chat-${c.id}`} onPress={() => router.push(`/chats/${c.id}`)}>
             <Row>

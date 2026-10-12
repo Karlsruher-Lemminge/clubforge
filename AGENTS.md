@@ -28,7 +28,7 @@ docker compose -f deploy/compose.yaml --profile tools run --rm seed
 
 - Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist
   als Volume eingebunden.
-- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0008`).
+- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0009`).
   Der Dienst `migrate` führt `alembic upgrade head` beim Start aus. Bestehende Migrationen nicht umschreiben.
 - TypeScript: `pnpm typecheck` und `pnpm test` (Workspace `apps/*`, `packages/*`). Pakete installiert der
   Docker-Build des Web-Exports (`pnpm install --frozen-lockfile`); `pnpm-lock.yaml` immer mit einchecken.
@@ -49,6 +49,9 @@ docker compose -f deploy/compose.yaml --profile tools run --rm seed
 - Der Server prüft Rechte selbst (`authz.db_*`, RLS), nie dem Client vertrauen.
 - Fachliche Ereignisse über `outbox.emit(...)` in **derselben** Transaktion wie die Fachdaten; Folgen
   (z. B. Benachrichtigungen) gehören in Consumer im Worker, nicht in den Command-Handler.
+- Selbstlöschende Nachrichten (F-CHAT-09): `message.expires_at` setzt der Trigger beim Insert; der stündliche Löschjob
+  `worker.expire_messages` löscht hart. Vor dem Löschen ruft er `cf_before_message_expiry(ids)` auf, den Haken für die
+  Kopie gemeldeter Nachrichten (P6). `reply_to_id` darf ins Leere zeigen.
 
 ### Rechte stehen an drei Stellen
 

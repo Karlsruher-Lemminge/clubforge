@@ -50,11 +50,17 @@ def search(member_id, q: str, limit: int = 20) -> list[Hit]:
                      ORDER BY s DESC LIMIT :n"""),
             {"q": terms, "n": limit},
         ).all()
+        # Weitere Filter in derselben Abfrage verdoppeln die Punkte (pg_search wertet jeden Filter mit) und drängten die
+        # Termine aus den Treffern. Deshalb sucht die innere Abfrage unverändert (mit Reserve) und die äußere filtert:
+        # Systemnachrichten (body = Tage) und abgelaufene Nachrichten vor dem Löschjob (F-CHAT-09 AK5).
         msgs = conn.execute(
-            text(f"""SELECT id, body, pdb.score(id) AS s FROM message
-                     WHERE deleted_at IS NULL AND body ||| {fuzzy}
+            text(f"""SELECT id, body, s FROM (
+                         SELECT id, body, system_type, expires_at, pdb.score(id) AS s FROM message
+                         WHERE deleted_at IS NULL AND body ||| {fuzzy}
+                         ORDER BY s DESC LIMIT :reserve) x
+                     WHERE system_type IS NULL AND (expires_at IS NULL OR expires_at > now())
                      ORDER BY s DESC LIMIT :n"""),
-            {"q": terms, "n": limit},
+            {"q": terms, "n": limit, "reserve": limit * 5},
         ).all()
     hits = [Hit(type="event", id=str(r.id), title=r.title, snippet=r.d[:160], score=r.s) for r in events]
     hits += [Hit(type="message", id=str(r.id), title="Nachricht", snippet=r.body[:160], score=r.s) for r in msgs]

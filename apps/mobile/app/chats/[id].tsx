@@ -1,12 +1,25 @@
 /** Eine Unterhaltung mit Kopf (Titel, stumm, archivieren, bei Gruppen die Beteiligten) und dem Chat darunter. */
-import { addParticipants, archiveForMe, blockMember, leaveConversation, setMuted, unblockMember, updateConversation } from '@clubforge/core';
+import {
+  addParticipants,
+  archiveForMe,
+  blockMember,
+  leaveConversation,
+  setMuted,
+  TTL_DAYS,
+  ttlDays,
+  ttlLabel,
+  unblockMember,
+  updateConversation,
+  type MessageTtlDays,
+} from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { chatTitle, useConversation, useMemberNames, useMemberSearch, useMyBlocks } from '../../src/data';
-import { useMe } from '../../src/session';
+import { errorText, runOnline } from '../../src/online';
+import { useMe, useSession } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
 import { Avatar, Body, Button, Muted, Row, Title } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
@@ -26,12 +39,14 @@ export default function Conversation() {
   const me = useMe();
   const { conversation: c } = useConversation(id);
   const [panel, setPanel] = useState(false);
+  const [ttlPanel, setTtlPanel] = useState(false);
   const people = ids(c?.participant_ids ?? null);
   const group = c?.kind === 'dm' && people.length > 2;
   const other = c?.kind === 'dm' && people.length === 2 ? people.find((p) => p !== me) : undefined;
   const blocks = useMyBlocks();
   const iBlocked = !!other && blocks.data.some((b) => b.member_id === other);
 
+  const ttl = ttlDays(c?.message_ttl);
   const title = c ? chatTitle(c) : occ ? 'Chat zum Termin' : 'Unterhaltung';
   const back = () => (router.canGoBack() ? router.back() : router.replace('/chats'));
 
@@ -47,6 +62,7 @@ export default function Conversation() {
               {c?.locked ? ' · gesperrt' : ''}
               {c?.admins_only_post ? ' · nur Admins schreiben' : ''}
             </Muted>
+            {ttl ? <Muted testID="ttl-badge">{`⏱ ${ttlLabel(ttl)}`}</Muted> : null}
           </View>
         </Row>
         {c ? (
@@ -61,6 +77,7 @@ export default function Conversation() {
                 back();
               }}
             />
+            {c.may_set_ttl ? <Button testID="chat-ttl" kind="toggle" label="Selbstlöschend" active={ttlPanel} onPress={() => setTtlPanel(!ttlPanel)} /> : null}
             {group ? <Button testID="chat-people" kind="toggle" label="Beteiligte" active={panel} onPress={() => setPanel(!panel)} /> : null}
             {other ? (
               <Button
@@ -84,9 +101,55 @@ export default function Conversation() {
             ) : null}
           </Row>
         ) : null}
+        {ttlPanel && c ? <TtlPanel conversationId={c.id} current={ttl} /> : null}
         {group && panel && c ? <People conversationId={c.id} people={people} me={me} /> : null}
       </View>
       <Chat conversationId={id} occurrenceId={occ} />
+    </View>
+  );
+}
+
+/**
+ * Selbstlöschende Nachrichten einstellen (F-CHAT-09): online-only, der Server prüft die Berechtigung. Beim Einschalten
+ * erst der Hinweis auf die Grenzen (AK7), dann die Bestätigung; Ausschalten gilt sofort.
+ */
+function TtlPanel({ conversationId, current }: { conversationId: string; current: number | null }) {
+  const { auth } = useSession();
+  const t = useTheme();
+  const [choice, setChoice] = useState<MessageTtlDays | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const apply = async (days: MessageTtlDays | null) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await runOnline(auth, 'conversation.set_message_ttl', { conversation_id: conversationId, ttl_days: days });
+      setChoice(null);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View testID="ttl-panel" style={{ gap: 8 }}>
+      <Muted>Gilt nur für neue Nachrichten. Bearbeiten verlängert die Frist nicht.</Muted>
+      <Row style={{ flexWrap: 'wrap' }}>
+        <Button testID="ttl-off" kind="toggle" label="Aus" active={current === null} disabled={busy} onPress={() => void apply(null)} />
+        {TTL_DAYS.map((d) => (
+          <Button key={d} testID={`ttl-${d}`} kind="toggle" label={ttlLabel(d)} active={choice === d || (choice === null && current === d)} disabled={busy} onPress={() => (d === current ? setChoice(null) : setChoice(d))} />
+        ))}
+      </Row>
+      {choice ? (
+        <View testID="ttl-hint" style={{ gap: 8, borderWidth: 1, borderRadius: 10, padding: 10, borderColor: t.border }}>
+          <Body>
+            Bitte beachten: Inhalte lassen sich vorher kopieren oder per Screenshot sichern. Bereits zugestellte Push-Benachrichtigungen können auf
+            Geräten stehen bleiben. Backups enthalten abgelaufene Nachrichten noch bis zu 30 Tage.
+          </Body>
+          <Button testID="ttl-confirm" label={`Auf ${ttlLabel(choice)} stellen`} disabled={busy} onPress={() => void apply(choice)} />
+        </View>
+      ) : null}
+      {error ? <Muted testID="ttl-error" style={{ color: t.danger }}>{error}</Muted> : null}
     </View>
   );
 }

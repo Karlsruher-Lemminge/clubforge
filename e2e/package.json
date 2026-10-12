@@ -3,5 +3,5 @@
   "private": true,
   "license": "AGPL-3.0-or-later",
   "scripts": { "test": "playwright test" },
-  "devDependencies": { "@playwright/test": "1.55.0" }
+  "devDependencies": { "@playwright/test": "1.55.0", "@types/pg": "8.15.5", "pg": "8.16.3" }
 }

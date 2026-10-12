@@ -163,6 +163,10 @@ def _is_target_rudel_admin(conn: Connection, actor: UUID, event_id: UUID) -> boo
                              {"e": event_id, "m": actor}).first())
 
 
+def event_row(conn: Connection, event_id: UUID):
+    return _event(conn, event_id)
+
+
 def can_edit_event(conn: Connection, actor: UUID, ev) -> bool:
     return (ev.created_by == actor or authz.db_is_responsible(conn, actor, ev.id)
             or _is_target_rudel_admin(conn, actor, ev.id) or authz.db_is_club_admin(conn, actor))

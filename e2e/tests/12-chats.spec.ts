@@ -136,8 +136,10 @@ test('Event-Chat: entsteht mit der ersten Nachricht, Vorschau am Termin, Filter 
   await openOccurrence(ole.page, await fixtureId(ole.page, 'E2E Latenz'));
   await expect(ole.page.getByTestId('event-chat')).toContainText(text);
   await ole.page.getByTestId('event-chat').click();
-  await say(ole.page, 'Ich nehme zwei mit');
-  await expect(bubble(mia.page, 'Ich nehme zwei mit')).toBeVisible({ timeout: 30_000 });
+  // Der Event-Chat des Fixture-Termins bleibt über Läufe bestehen: Text pro Lauf eindeutig
+  const reply = `Ich nehme zwei mit ${stamp()}`;
+  await say(ole.page, reply);
+  await expect(bubble(mia.page, reply)).toBeVisible({ timeout: 30_000 });
   for (const s of [mia, ole]) await s.ctx.close();
 });
 

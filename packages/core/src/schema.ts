@@ -128,6 +128,8 @@ const conversation = new Table(
     created_by: column.text,
     participant_ids: column.text,
     last_message_at: column.text,
+    /** Selbstlöschende Nachrichten (F-CHAT-09): Postgres-Interval als Text, z. B. `7 days`; null = aus */
+    message_ttl: column.text,
     created_at: column.text,
   },
   { indexes: { rudel: ['rudel_id'], occ: ['occurrence_id'] } },
@@ -158,6 +160,10 @@ const message = new Table(
     edited_at: column.text,
     deleted_at: column.text,
     deleted_by: column.text,
+    /** Server setzt die Frist beim Eingang (F-CHAT-09); die App blendet Abgelaufenes sofort aus */
+    expires_at: column.text,
+    /** Systemnachricht, z. B. `ttl_changed` (body = Tage, `0` = aus) */
+    system_type: column.text,
   },
   { indexes: { conv: ['conversation_id', 'created_at'] } },
 );

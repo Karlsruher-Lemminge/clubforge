@@ -8,7 +8,7 @@ Die Prüfungen für Schreiben, Sperren und Blockieren machen die Handler hier se
 
 import json
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query
@@ -17,16 +17,19 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
 from . import authz
+from . import events as event_cmds
 from .auth import CurrentPrincipal
+from .config import settings
 from .db import tx
 from .errors import Problem
-from .ids import stable
+from .ids import stable, uuid7
 from .outbox import emit
 
 router = APIRouter(prefix="/api/v1")
 
 MAX_DM = 10  # F-CHAT-06: 2–10 Personen
 MENTION_ALL = "*"
+TTL_DAYS = (1, 7, 30, 90, 365)  # F-CHAT-09 AK1
 
 
 def event_chat_id(occurrence_id: UUID) -> UUID:
@@ -71,6 +74,12 @@ class ConversationUpdate(BaseModel):
     subject: str | None = Field(default=None, min_length=1, max_length=120)
     locked: bool | None = None
     admins_only_post: bool | None = None
+
+
+class SetMessageTtl(BaseModel):
+    conversation_id: UUID
+    ttl_days: Literal[1, 7, 30, 90, 365] | None  # None = aus
+    occurrence_id: UUID | None = None  # nur, wenn der Event-Chat des Termins noch nicht existiert
 
 
 class DmCreate(BaseModel):
@@ -190,9 +199,8 @@ def _mentions(conn: Connection, actor: UUID, conv, ids: list[UUID], everyone: bo
             raise Problem(422, "invalid_mention", "Erwähnt werden können nur Personen, die die Unterhaltung lesen")
         out = sorted({str(i) for i in ids if i != actor})
     if everyone:
-        if conv.kind not in (
-            "channel", "topic"
-        ) or not authz.db_has_capability(conn, actor, conv.rudel_id, "MENTION_ALL"):
+        in_rudel = conv.kind in ("channel", "topic")
+        if not (in_rudel and authz.db_has_capability(conn, actor, conv.rudel_id, "MENTION_ALL")):
             raise Problem(403, "forbidden", "@alle ist hier nicht erlaubt")
         out.append(MENTION_ALL)
     return out
@@ -201,22 +209,22 @@ def _mentions(conn: Connection, actor: UUID, conv, ids: list[UUID], everyone: bo
 # ---------------------------------------------------------------- Nachrichten
 
 
-def _event_chat(conn: Connection, actor: UUID, cmd: MessageSend):
+def _event_chat(conn: Connection, actor: UUID, conversation_id: UUID, occurrence_id: UUID | None):
     """Event-Chat entsteht mit der ersten Nachricht (F-CHAT-05); die ID ist deterministisch (Gerät und Server)."""
-    if cmd.occurrence_id is None:
+    if occurrence_id is None:
         raise Problem(404, "not_found", "Unterhaltung nicht gefunden")
-    if cmd.conversation_id != event_chat_id(cmd.occurrence_id):
+    if conversation_id != event_chat_id(occurrence_id):
         raise Problem(422, "invalid_command", "conversation_id passt nicht zum Termin")
-    if not conn.execute(text("SELECT 1 FROM occurrence WHERE id = :o"), {"o": cmd.occurrence_id}).first():
+    if not conn.execute(text("SELECT 1 FROM occurrence WHERE id = :o"), {"o": occurrence_id}).first():
         raise Problem(404, "not_found", "Termin nicht gefunden")  # RLS: nur sichtbare Termine
     try:
         with conn.begin_nested():
             conn.execute(text("""INSERT INTO conversation (id, kind, occurrence_id, created_by)
                                  VALUES (:id, 'event', :o, :a)"""),
-                         {"id": cmd.conversation_id, "o": cmd.occurrence_id, "a": actor})
+                         {"id": conversation_id, "o": occurrence_id, "a": actor})
     except IntegrityError:
         pass  # gleichzeitig von jemand anderem angelegt
-    return _need_conversation(conn, cmd.conversation_id)
+    return _need_conversation(conn, conversation_id)
 
 
 def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
@@ -224,7 +232,7 @@ def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
     if conv is None:
         if cmd.occurrence_id is None:
             raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
-        conv = _event_chat(conn, actor, cmd)
+        conv = _event_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id)
     _check_can_post(conn, actor, conv)
     if cmd.reply_to_id is not None:
         reply = conn.execute(
@@ -337,6 +345,45 @@ def conversation_update(conn: Connection, actor: UUID, cmd: ConversationUpdate) 
     return {"changed": sorted(fields)}
 
 
+def _can_set_ttl(conn: Connection, actor: UUID, conv) -> bool:
+    """F-CHAT-09 AK2: DM jede beteiligte Person, Kanal/Thema Rudel-Admins, Event-Chat wer den Termin bearbeiten darf."""
+    if conv.kind == "dm":
+        return actor in _participants(conv)
+    if conv.kind in ("channel", "topic"):
+        return authz.db_is_rudel_admin(conn, actor, conv.rudel_id)
+    if conv.kind == "event":
+        event_id = conn.execute(text("SELECT event_id FROM occurrence WHERE id = :o"),
+                                {"o": conv.occurrence_id}).scalar_one_or_none()
+        return event_id is not None and event_cmds.can_edit_occurrence(
+            conn, actor, event_cmds.event_row(conn, event_id), conv.occurrence_id)
+    return False
+
+
+def set_message_ttl(conn: Connection, actor: UUID, cmd: SetMessageTtl) -> dict:
+    """Gilt nur für danach eingehende Nachrichten (F-CHAT-09 AK4); schreibt die Systemnachricht (AK3)."""
+    conv = _conversation(conn, cmd.conversation_id)
+    if conv is None:
+        conv = _event_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id)
+    if not _can_set_ttl(conn, actor, conv):
+        raise Problem(403, "forbidden", "Selbstlöschende Nachrichten darfst du hier nicht einstellen")
+    if conv.kind in ("channel", "topic") and _rudel_archived(conn, conv.rudel_id):
+        raise Problem(409, "rudel_archived", "Das Rudel ist archiviert")
+    current = conn.execute(text("SELECT extract(day FROM message_ttl)::int FROM conversation WHERE id = :c"),
+                           {"c": conv.id}).scalar_one()
+    if current == cmd.ttl_days:
+        return {"ttl_days": cmd.ttl_days, "unchanged": True}
+    conn.execute(text("UPDATE conversation SET message_ttl = make_interval(days => :d), updated_at = now() "
+                      "WHERE id = :c"), {"d": cmd.ttl_days, "c": conv.id})
+    conn.execute(
+        text("""INSERT INTO message (id, conversation_id, author_id, body, system_type)
+                VALUES (:id, :c, :a, :b, 'ttl_changed')"""),
+        {"id": uuid7(), "c": conv.id, "a": actor, "b": str(cmd.ttl_days or 0)})
+    conn.execute(text("UPDATE conversation SET last_message_at = now() WHERE id = :c"), {"c": conv.id})
+    emit(conn, "ConversationUpdated", "conversation", conv.id, actor,
+         {"fields": ["message_ttl"], "ttl_days": cmd.ttl_days})
+    return {"ttl_days": cmd.ttl_days}
+
+
 # ---------------------------------------------------------------- Direktnachrichten
 
 
@@ -367,9 +414,10 @@ def dm_create(conn: Connection, actor: UUID, cmd: DmCreate) -> dict:
     subject = cmd.subject.strip() if cmd.subject and len(others) > 1 else None
     try:
         with conn.begin_nested():
-            conn.execute(text("""INSERT INTO conversation (id, kind, subject, created_by, participant_ids)
-                                 VALUES (:id, 'dm', :s, :a, CAST(:p AS jsonb))"""),
-                         {"id": cmd.id, "s": subject, "a": actor, "p": json.dumps(everyone)})
+            conn.execute(text("""INSERT INTO conversation (id, kind, subject, created_by, participant_ids, message_ttl)
+                                 VALUES (:id, 'dm', :s, :a, CAST(:p AS jsonb), make_interval(days => :ttl))"""),
+                         {"id": cmd.id, "s": subject, "a": actor, "p": json.dumps(everyone),
+                          "ttl": settings.dm_default_ttl_days})
     except IntegrityError:
         return {"id": str(cmd.id), "duplicate": True}  # gleichzeitig von der anderen Seite angelegt
     emit(conn, "ConversationCreated", "conversation", cmd.id, actor, {"kind": "dm", "participants": everyone})
@@ -478,6 +526,7 @@ HANDLERS: dict = {
     "message.delete": (MessageRef, message_delete),
     "conversation.create_topic": (TopicCreate, topic_create),
     "conversation.update": (ConversationUpdate, conversation_update),
+    "conversation.set_message_ttl": (SetMessageTtl, set_message_ttl),
     "conversation.create_dm": (DmCreate, dm_create),
     "conversation.add_participants": (DmAdd, dm_add_participants),
     "conversation.leave": (ConversationRef, dm_leave),
@@ -506,22 +555,20 @@ def history(conversation_id: UUID, p: CurrentPrincipal, before: datetime | None 
         rows = conn.execute(
             text("""SELECT x.id, x.author_id, CASE WHEN x.deleted_at IS NULL THEN x.body ELSE '' END AS body,
                            x.created_at, x.edited_at, x.deleted_at, x.deleted_by, x.reply_to_id, x.mention_ids,
-                           x.moderation_state, m.display_name, m.avatar_color,
+                           x.moderation_state, x.expires_at, x.system_type, m.display_name, m.avatar_color,
                            coalesce((SELECT jsonb_agg(jsonb_build_object('emoji', r.emoji, 'member_id', r.member_id))
                                      FROM message_reaction r WHERE r.message_id = x.id), '[]') AS reactions
                     FROM message x JOIN member m ON m.id = x.author_id
                     WHERE x.conversation_id = :c
-                      AND (
-                          CAST(
-                              :b AS timestamptz
-                          ) IS NULL OR (x.created_at, x.id) < (CAST(:b AS timestamptz), CAST(:bi AS uuid))
-                      )
+                      AND (CAST(:b AS timestamptz) IS NULL
+                           OR (x.created_at, x.id) < (CAST(:b AS timestamptz), CAST(:bi AS uuid)))
+                      AND (x.expires_at IS NULL OR x.expires_at > now())
                     ORDER BY x.created_at DESC, x.id DESC LIMIT :n"""),
             {"c": conversation_id, "b": before, "bi": before_id or UUID(int=0), "n": limit + 1}).mappings().all()
     page = []
     for r in rows[:limit]:
         row = {k: (str(v) if isinstance(v, UUID) else v) for k, v in r.items()}
-        for k in ("created_at", "edited_at", "deleted_at"):
+        for k in ("created_at", "edited_at", "deleted_at", "expires_at"):
             row[k] = _iso(r[k])
         page.append(row)
     return {"messages": page, "has_more": len(rows) > limit}

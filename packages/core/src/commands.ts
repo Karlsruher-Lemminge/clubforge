@@ -6,6 +6,8 @@ import type { AbstractPowerSyncDatabase, Transaction } from '@powersync/common';
 
 import { stableId, uuid7 } from './ids';
 
+/** Erlaubte Fristen für selbstlöschende Nachrichten in Tagen (F-CHAT-09 AK1) */
+export type MessageTtlDays = 1 | 7 | 30 | 90 | 365;
 export type CommitmentStatus = 'going' | 'maybe' | 'declined';
 export type RudelVisibility = 'open' | 'request' | 'private';
 export type RudelRole = 'member' | 'admin';
@@ -35,6 +37,8 @@ export interface CommandPayloads {
   'conversation.mark_read': { conversation_id: string; last_read_message_id: string };
   'conversation.set_muted': { conversation_id: string; muted: boolean };
   'conversation.archive_for_me': { conversation_id: string; archived: boolean };
+  /** Online-only (SPEC-v2 § 4.5): `ttl_days` null = aus; `occurrence_id` nur, wenn der Event-Chat noch nicht existiert */
+  'conversation.set_message_ttl': { conversation_id: string; ttl_days: MessageTtlDays | null; occurrence_id?: string };
   'member.block': { member_id: string };
   'member.unblock': { member_id: string };
   'reaction.set': { message_id: string; emoji: string; on: boolean };

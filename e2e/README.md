@@ -27,6 +27,8 @@ Start- und Sync-Zeiten), Screenshots und Traces fehlgeschlagener Tests, `auth/` 
 
 ## Hinweise
 
+- `ownerSql` (helpers.ts) greift über `CF_E2E_DB_URL` als Eigentümer auf die Datenbank zu, nur für Tests, die Zeit
+  überspringen müssen (z. B. Nachricht auf „abgelaufen“ setzen, `14-selbstloeschend.spec.ts`).
 - Anmeldung einmal je Persona in `tests/global-setup.ts`; die Tests starten mit leerer lokaler Datenbank.
 - Offline wird mit einem lokalen Proxy simuliert (`helpers.ts`, `openApp(..., offlineable)`), weil
   `context.setOffline` den Shared Worker der Synchronisation nicht erreicht.

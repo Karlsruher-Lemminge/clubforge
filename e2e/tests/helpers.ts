@@ -247,3 +247,15 @@ export function writeMeasurement(key: string, value: unknown) {
   cur[key] = value;
   fs.writeFileSync(file, JSON.stringify(cur, null, 2));
 }
+
+/** Direkter Datenbankzugriff als Eigentümer (nur für Tests, die Zeit überspringen oder Zustand zurücksetzen). */
+export async function ownerSql<T extends Record<string, unknown> = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+  const { Client } = await import('pg');
+  const client = new Client({ connectionString: process.env.CF_E2E_DB_URL });
+  await client.connect();
+  try {
+    return (await client.query(sql, params)).rows as T[];
+  } finally {
+    await client.end();
+  }
+}

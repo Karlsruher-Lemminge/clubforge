@@ -158,6 +158,8 @@ services:
       CF_OIDC_BOOTSTRAP: /zitadel/bootstrap/oidc.json
       CF_SECRET_KEY: ${CF_SECRET_KEY}
       CF_KEY_DIR: /keys
+      # Standard-Frist für neue Direktnachrichten in Tagen (1, 7, 30, 90, 365; leer = aus), F-CHAT-09 AK1
+      CF_DM_DEFAULT_TTL_DAYS: ${CF_DM_DEFAULT_TTL_DAYS:-}
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap:ro
       - api-keys:/keys
@@ -255,6 +257,8 @@ services:
     environment:
       CF_BASE_URL: https://${PUBLIC_HOST}:${APP_PORT}
       CF_TEST_PASSWORD: ${TEST_USER_PASSWORD}
+      # Nur für Tests, die Zeit überspringen müssen (z. B. Nachricht auf „abgelaufen“ setzen, F-CHAT-09)
+      CF_E2E_DB_URL: postgres://cf_owner:${CF_OWNER_PASSWORD}@postgres:5432/clubforge
     volumes:
       - ../e2e/reports:/e2e/reports
 

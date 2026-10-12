@@ -32,7 +32,7 @@ import {
   fmtTime,
 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { useMe } from './session';
 
@@ -144,6 +144,9 @@ export interface MessageRow {
   avatar_color: string | null;
   reply_body: string | null;
   reply_deleted_at: string | null;
+  reply_gone: number;
+  expires_at: string | null;
+  system_type: string | null;
   reply_author: string | null;
   pending: number;
   blocked: number;
@@ -174,6 +177,7 @@ export interface ChatRow {
   unread: number;
   mentioned: number;
   last_body: string | null;
+  last_system_type: string | null;
   last_at: string | null;
   last_deleted_at: string | null;
   last_author_id: string | null;
@@ -188,9 +192,11 @@ export interface ConversationRow {
   subject: string | null;
   participant_ids: string | null;
   participant_count: number;
+  may_set_ttl: number;
   locked: number | null;
   admins_only_post: number | null;
   created_by: string | null;
+  message_ttl: string | null;
   rudel_name: string | null;
   rudel_archived_at: string | null;
   my_role: 'member' | 'admin' | null;
@@ -285,10 +291,24 @@ export function useIsClubAdmin() {
   return data[0]?.is_club_admin === 1;
 }
 
+/**
+ * „Jetzt“ als ISO-Text, alle 30 s neu: Abfragen, die abgelaufene Nachrichten ausblenden (F-CHAT-09 AK5), laufen damit
+ * auch ohne Sync-Änderung erneut. Der Wert gehört als Parameter in die Abfrage.
+ */
+export function useNowIso(everyMs = 30_000): string {
+  const [now, setNow] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date().toISOString()), everyMs);
+    return () => clearInterval(id);
+  }, [everyMs]);
+  return now;
+}
+
 /** Rohzeilen: Reaktionen bleiben JSON-Text, damit sich Zeilen ohne Änderung als gleich erkennen lassen (siehe MessageItem). */
 export function useMessages(conversationId: string | null | undefined, limit = 60) {
   const me = useMe();
-  const q = useQuery<MessageRow>(Q_MESSAGES, [conversationId ?? '', limit, me]);
+  const now = useNowIso();
+  const q = useQuery<MessageRow>(Q_MESSAGES, [conversationId ?? '', limit, me, now]);
   return { ...q, messages: q.data };
 }
 
@@ -303,7 +323,7 @@ export function useChats() {
   const me = useMe();
   // Grenze fest beim ersten Rendern, sonst startet die Abfrage bei jedem Rendern neu
   const cutoff = useMemo(() => new Date(Date.now() - 7 * 86_400_000).toISOString(), []);
-  return useQuery<ChatRow>(Q_CHATS, [me, cutoff]);
+  return useQuery<ChatRow>(Q_CHATS, [me, cutoff, useNowIso()]);
 }
 
 export function useConversation(id: string) {
@@ -314,12 +334,12 @@ export function useConversation(id: string) {
 
 export const useTopics = (rudelId: string) => {
   const me = useMe();
-  return useQuery<TopicRow>(Q_TOPICS, [rudelId, me]);
+  return useQuery<TopicRow>(Q_TOPICS, [rudelId, me, useNowIso()]);
 };
 
 export function useUnreadTotal(): number {
   const me = useMe();
-  return useQuery<{ n: number }>(Q_UNREAD_TOTAL, [me]).data[0]?.n ?? 0;
+  return useQuery<{ n: number }>(Q_UNREAD_TOTAL, [me, useNowIso()]).data[0]?.n ?? 0;
 }
 
 export function useMentionCandidates(conversationId: string, search: string | null) {
@@ -342,4 +362,4 @@ export function useMyBlocks() {
 }
 
 export const useEventChatPreview = (conversationId: string) =>
-  useQuery<{ id: string; body: string; created_at: string; deleted_at: string | null; display_name: string | null }>(Q_EVENT_CHAT_PREVIEW, [conversationId]);
+  useQuery<{ id: string; body: string; created_at: string; deleted_at: string | null; display_name: string | null }>(Q_EVENT_CHAT_PREVIEW, [conversationId, useNowIso()]);

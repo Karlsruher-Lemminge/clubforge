@@ -13,6 +13,7 @@ import {
   saveDraft,
   sendMessage,
   setReaction,
+  systemMessageText,
   unblockMember,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
@@ -42,6 +43,8 @@ interface HistoryMessage {
   deleted_at: string | null;
   deleted_by: string | null;
   reply_to_id: string | null;
+  expires_at: string | null;
+  system_type: string | null;
   mention_ids: string[];
   moderation_state: string;
   display_name: string | null;
@@ -174,7 +177,8 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
   const blockedIds = useMemo(() => new Set(blocks.data.map((b) => b.member_id)), [blocks.data]);
   const data: Msg[] = useMemo(() => {
     const seen = new Set(local.map((m) => m.id));
-    return [...local, ...older.filter((m) => !seen.has(m.id))];
+    const now = new Date().toISOString();
+    return [...local, ...older.filter((m) => !seen.has(m.id) && (!m.expires_at || m.expires_at > now))];
   }, [local, older]);
 
   const mentionQuery = MENTION_AT_END.exec(draft)?.[1] ?? null;
@@ -250,6 +254,7 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
             mention_ids: JSON.stringify(m.mention_ids),
             reply_body: null,
             reply_deleted_at: null,
+            reply_gone: 0,
             reply_author: null,
             pending: 0,
             blocked: blockedIds.has(m.author_id) ? 1 : 0,
@@ -447,7 +452,7 @@ interface ItemProps {
 
 const WATCHED: (keyof Msg)[] = [
   'id', 'body', 'edited_at', 'deleted_at', 'deleted_by', 'pending', 'blocked', 'reactions', 'reply_to_id', 'reply_body',
-  'reply_deleted_at', 'reply_author', 'mention_ids', 'moderation_state', 'display_name', 'avatar_color', 'created_at',
+  'reply_deleted_at', 'reply_gone', 'reply_author', 'system_type', 'expires_at', 'mention_ids', 'moderation_state', 'display_name', 'avatar_color', 'created_at',
 ];
 
 /**
@@ -466,6 +471,15 @@ const MessageItem = memo(
       return out;
     }, [m.reactions, me]);
 
+    if (m.system_type) {
+      return (
+        <View testID="system-message" style={styles.divider}>
+          <View style={[styles.line, { backgroundColor: t.border }]} />
+          <Text style={{ color: t.muted, fontSize: 12, flexShrink: 1, textAlign: 'center' }}>{systemMessageText(m.system_type, m.body, m.display_name)}</Text>
+          <View style={[styles.line, { backgroundColor: t.border }]} />
+        </View>
+      );
+    }
     if (m.blocked && !revealed && !mine) {
       return (
         <Pressable testID="blocked-message" onPress={() => a.reveal(m.id)} style={[styles.collapsed, { borderColor: t.border }]}>
@@ -519,7 +533,7 @@ const MessageItem = memo(
                 <View testID="reply-quote" style={[styles.quote, { borderLeftColor: mine ? t.onPrimary : t.accent }]}>
                   <Text numberOfLines={2} style={{ color: mine ? t.onPrimary : t.muted, fontSize: 12, opacity: 0.9 }}>
                     {m.reply_author ? `${m.reply_author}: ` : ''}
-                    {m.reply_deleted_at ? 'Nachricht gelöscht' : (m.reply_body ?? 'Ältere Nachricht')}
+                    {m.reply_deleted_at ? 'Nachricht gelöscht' : m.reply_gone ? 'Nachricht nicht mehr verfügbar' : (m.reply_body ?? 'Ältere Nachricht')}
                   </Text>
                 </View>
               ) : null}

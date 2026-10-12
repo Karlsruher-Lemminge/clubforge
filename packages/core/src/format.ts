@@ -20,3 +20,25 @@ export const STATUS_LABEL: Record<string, string> = {
   declined: 'Nicht dabei',
   waitlist: 'Warteliste',
 };
+
+/** Selbstlöschende Nachrichten (F-CHAT-09): erlaubte Fristen in Tagen */
+export const TTL_DAYS = [1, 7, 30, 90, 365] as const;
+
+export const ttlLabel = (days: number) => (days === 1 ? '1 Tag' : days === 365 ? '1 Jahr' : `${days} Tage`);
+
+/** Tage aus dem Postgres-Interval, das der Sync als Text liefert (`7 days`); null = aus. */
+export function ttlDays(interval: string | null | undefined): number | null {
+  const m = /^(\d+) days?$/.exec(interval ?? '');
+  return m ? Number(m[1]) : null;
+}
+
+/** Text einer Systemnachricht; `body` trägt die Tage (`0` = aus), `author` ist, wer sie ausgelöst hat. */
+export function systemMessageText(type: string | null, body: string, author: string | null): string {
+  const who = author ?? 'Jemand';
+  const has = who === 'Du' ? 'hast' : 'hat';
+  if (type === 'ttl_changed') {
+    const days = Number(body);
+    return days > 0 ? `${who} ${has} selbstlöschende Nachrichten auf ${ttlLabel(days)} gestellt.` : `${who} ${has} selbstlöschende Nachrichten ausgeschaltet.`;
+  }
+  return body;
+}

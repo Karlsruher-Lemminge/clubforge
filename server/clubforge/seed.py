@@ -552,6 +552,32 @@ def chats_fixture() -> None:
         if create(g, "dm", ada, subject="Vorstand intern", people=[ada, pia, tom]):
             say(g, "1", ada, "Tagesordnung für die Sitzung steht im Ordner.", 900)
 
+        # ---------------------------------------------- Selbstlöschende Nachrichten (F-CHAT-09)
+        def with_ttl(cid: UUID, days: int, keys_expired: tuple[str, ...], keys_valid: tuple[str, ...]) -> None:
+            conn.execute("UPDATE conversation SET message_ttl = make_interval(days => %s) WHERE id = %s", (days, cid))
+            conn.execute(
+                """INSERT INTO message (id, conversation_id, author_id, body, system_type, created_at)
+                   SELECT %s, %s, created_by, %s, 'ttl_changed', %s FROM conversation WHERE id = %s
+                   ON CONFLICT (id) DO NOTHING""",
+                (stable("chat-message", cid, "ttl"), cid, str(days), now - timedelta(days=days + 1), cid))
+            for key in keys_expired:  # läuft vor dem Löschjob des Workers ab (spätestens 1 h)
+                conn.execute("UPDATE message SET expires_at = now() - interval '1 hour' WHERE id = %s",
+                             (stable("chat-message", cid, key),))
+            for key in keys_valid:
+                conn.execute("UPDATE message SET expires_at = now() + make_interval(days => %s) WHERE id = %s",
+                             (days, stable("chat-message", cid, key)))
+
+        d = dm_id(pia, ole)
+        if create(d, "dm", pia, people=[pia, ole]):
+            say(d, "alt", pia, "Diese Nachricht ist schon abgelaufen.", 60 * 24 * 2)
+            say(d, "neu", ole, "Diese Nachricht verschwindet erst in einem Tag.", 30)
+            with_ttl(d, 1, ("alt",), ("neu",))
+        t = stable("topic", "kurzlebig")
+        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject="Kurzlebig (7 Tage)"):
+            say(t, "alt", tom, "Abgelaufener Beitrag, den der Löschjob entfernt.", 60 * 24 * 9)
+            say(t, "neu", mia, "Gültiger Beitrag, in sieben Tagen weg.", 60)
+            with_ttl(t, 7, ("alt",), ("neu",))
+
         # ---------------------------------------------- Blockade: Ole blockiert Eva (F-CHAT-06 AK3)
         conn.execute("""INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (%s, %s, %s)
                         ON CONFLICT DO NOTHING""", (stable("member_block", ole, eva), ole, eva))

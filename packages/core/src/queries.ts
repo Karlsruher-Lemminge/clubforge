@@ -116,17 +116,25 @@ export const Q_ADDABLE_MEMBERS = `
     AND NOT EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = ?1 AND rm.member_id = m.id)
   ORDER BY m.display_name LIMIT 8`;
 
+/** Selbstlöschende Nachrichten (F-CHAT-09 AK5): Abgelaufenes blendet die App lokal sofort aus, auch offline. */
+const LIVE = (alias: string, now: string) => `(${alias}.expires_at IS NULL OR ${alias}.expires_at > ${now})`;
+
+/** ?4 = jetzt (ISO); ändert sich im Takt, damit Nachrichten beim Ablauf ohne Sync verschwinden. */
 export const Q_MESSAGES = `
   SELECT x.id, x.author_id, x.body, x.created_at, x.edited_at, x.deleted_at, x.deleted_by, x.moderation_state, x.reply_to_id,
-         x.mention_ids, m.display_name, m.avatar_color,
-         rp.body AS reply_body, rp.deleted_at AS reply_deleted_at, rpm.display_name AS reply_author,
+         x.mention_ids, x.expires_at, x.system_type, m.display_name, m.avatar_color,
+         CASE WHEN rp.expires_at <= ?4 THEN NULL ELSE rp.body END AS reply_body, rp.deleted_at AS reply_deleted_at,
+         rpm.display_name AS reply_author,
+         -- Ziel abgelaufen oder gelöscht: lokal abgelaufen, oder in einer Unterhaltung mit Frist nicht (mehr) vorhanden
+         (x.reply_to_id IS NOT NULL AND (rp.expires_at <= ?4 OR (rp.id IS NULL AND c.message_ttl IS NOT NULL))) AS reply_gone,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = x.id) AS pending,
          (SELECT count(*) FROM member_block b WHERE b.member_id = ?3 AND b.blocked_member_id = x.author_id) AS blocked,
          (SELECT json_group_array(json_object('emoji', emoji, 'member_id', member_id))
             FROM message_reaction mr WHERE mr.message_id = x.id) AS reactions
   FROM message x LEFT JOIN member m ON m.id = x.author_id
+  LEFT JOIN conversation c ON c.id = x.conversation_id
   LEFT JOIN message rp ON rp.id = x.reply_to_id LEFT JOIN member rpm ON rpm.id = rp.author_id
-  WHERE x.conversation_id = ?1
+  WHERE x.conversation_id = ?1 AND ${LIVE('x', '?4')}
   ORDER BY x.created_at DESC
   LIMIT ?2`;
 
@@ -134,27 +142,28 @@ export const Q_MESSAGES = `
  * Chat-Liste (F-CHAT-02): alle synchronisierten Unterhaltungen mit letzter Nachricht, Ungelesen-Zähler (Nachrichten
  * anderer nach dem eigenen Lesestand; ohne Lesestand-Zeile ist alles ungelesen) und @-Markierung.
  * ?1 = ich, ?2 = Grenze für alte Event-Chats (ISO): Event-Chats vergangener Termine ohne Aktivität seit 7 Tagen
- * rutschen aus der Standardansicht (F-CHAT-05 AK2).
+ * rutschen aus der Standardansicht (F-CHAT-05 AK2). ?3 = jetzt (ISO) für abgelaufene Nachrichten.
  */
 export const Q_CHATS = `
-  SELECT c.id, c.kind, c.rudel_id, c.occurrence_id, c.subject, c.participant_ids, c.locked, c.last_message_at, c.created_at,
+  SELECT c.id, c.kind, c.rudel_id, c.occurrence_id, c.subject, c.participant_ids, c.locked, c.last_message_at, c.created_at, c.message_ttl,
          r.name AS rudel_name, r.color AS rudel_color, r.archived_at AS rudel_archived_at,
          coalesce(o.title_override, ev.title) AS event_title, o.start_at AS event_start,
          (SELECT group_concat(mm.display_name, ', ') FROM json_each(c.participant_ids) j
             JOIN member mm ON mm.id = j.value WHERE j.value <> ?1) AS dm_names,
          coalesce(p.muted, 0) AS muted, coalesce(p.archived, 0) AS archived, p.last_read_at,
          (SELECT count(*) FROM message m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL AND m.author_id <> ?1
-            AND m.created_at > coalesce(p.last_read_at, '')) AS unread,
+            AND ${LIVE('m', '?3')} AND m.created_at > coalesce(p.last_read_at, '')) AS unread,
          (SELECT count(*) FROM message m, json_each(m.mention_ids) j WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
-            AND m.author_id <> ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')) AS mentioned,
-         lm.body AS last_body, lm.created_at AS last_at, lm.deleted_at AS last_deleted_at, lm.author_id AS last_author_id,
+            AND ${LIVE('m', '?3')} AND m.author_id <> ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')) AS mentioned,
+         lm.body AS last_body, lm.system_type AS last_system_type, lm.created_at AS last_at, lm.deleted_at AS last_deleted_at, lm.author_id AS last_author_id,
          lmm.display_name AS last_author
   FROM conversation c
   LEFT JOIN rudel r ON r.id = c.rudel_id
   LEFT JOIN occurrence o ON o.id = c.occurrence_id
   LEFT JOIN event ev ON ev.id = o.event_id
   LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?1
-  LEFT JOIN message lm ON lm.id = (SELECT id FROM message WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1)
+  LEFT JOIN message lm ON lm.id = (SELECT id FROM message WHERE conversation_id = c.id AND ${LIVE('message', '?3')}
+                                   ORDER BY created_at DESC LIMIT 1)
   LEFT JOIN member lmm ON lmm.id = lm.author_id
   WHERE coalesce(p.archived, 0) = 0
     AND NOT (c.kind = 'event' AND coalesce(o.end_at, '9') < ?2 AND coalesce(c.last_message_at, '') < ?2)
@@ -168,20 +177,30 @@ export const Q_CHATS = `
  */
 export const Q_UNREAD_TOTAL = `
   SELECT coalesce(sum((SELECT count(*) FROM message m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
-                         AND m.author_id <> ?1 AND m.created_at > coalesce(p.last_read_at, ''))), 0) AS n
+                         AND ${LIVE('m', '?2')} AND m.author_id <> ?1
+                         AND m.created_at > coalesce(p.last_read_at, ''))), 0) AS n
   FROM conversation c
   LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?1
   WHERE coalesce(p.muted, 0) = 0 AND coalesce(p.archived, 0) = 0`;
 
 /** Kopf einer Unterhaltung samt Hinweisen, ob ich schreiben darf (verbindlich entscheidet der Server). */
 export const Q_CONVERSATION = `
-  SELECT c.id, c.kind, c.rudel_id, c.occurrence_id, c.subject, c.participant_ids, c.locked, c.admins_only_post, c.created_by,
+  SELECT c.id, c.kind, c.rudel_id, c.occurrence_id, c.subject, c.participant_ids, c.locked, c.admins_only_post, c.created_by, c.message_ttl,
          r.name AS rudel_name, r.archived_at AS rudel_archived_at, rm.role AS my_role,
          coalesce((SELECT is_club_admin FROM member WHERE id = ?2), 0) AS club_admin,
          coalesce(o.title_override, ev.title) AS event_title, o.start_at AS event_start,
          (SELECT group_concat(mm.display_name, ', ') FROM json_each(c.participant_ids) j
             JOIN member mm ON mm.id = j.value WHERE j.value <> ?2) AS dm_names,
          (SELECT count(*) FROM json_each(c.participant_ids)) AS participant_count,
+         -- Hinweis für die Frist-Einstellung (F-CHAT-09 AK2); verbindlich entscheidet der Server
+         CASE c.kind
+           WHEN 'dm' THEN 1
+           WHEN 'event' THEN (ev.created_by = ?2 OR coalesce((SELECT is_club_admin FROM member WHERE id = ?2), 0)
+              OR EXISTS (SELECT 1 FROM event_responsible er WHERE er.event_id = ev.id AND er.member_id = ?2)
+              OR EXISTS (SELECT 1 FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)
+              OR (ev.visibility = 'rudel' AND EXISTS (SELECT 1 FROM rudel_membership x WHERE x.member_id = ?2 AND x.role = 'admin')))
+           ELSE coalesce(rm.role = 'admin', 0)
+         END AS may_set_ttl,
          (SELECT count(*) FROM rudel_capability_grant g WHERE g.rudel_id = c.rudel_id AND g.capability = 'CHANNEL_POST'
             AND (g.subject_type = 'all_members' OR (g.subject_type = 'admins' AND rm.role = 'admin')
                  OR (g.subject_type = 'member' AND g.subject_id = ?2)
@@ -204,7 +223,7 @@ export const Q_CONVERSATION = `
 export const Q_TOPICS = `
   SELECT c.id, c.subject, c.locked, c.admins_only_post, c.last_message_at, c.created_at,
          (SELECT count(*) FROM message m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL AND m.author_id <> ?2
-            AND m.created_at > coalesce(p.last_read_at, '')) AS unread
+            AND ${LIVE('m', '?3')} AND m.created_at > coalesce(p.last_read_at, '')) AS unread
   FROM conversation c
   LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?2
   WHERE c.kind = 'topic' AND c.rudel_id = ?1
@@ -214,7 +233,7 @@ export const Q_TOPICS = `
 export const Q_EVENT_CHAT_PREVIEW = `
   SELECT x.id, x.body, x.created_at, x.deleted_at, m.display_name
   FROM message x LEFT JOIN member m ON m.id = x.author_id
-  WHERE x.conversation_id = ?1
+  WHERE x.conversation_id = ?1 AND x.system_type IS NULL AND ${LIVE('x', '?2')}
   ORDER BY x.created_at DESC LIMIT 3`;
 
 /** Vorschläge für @Erwähnungen: wer die Unterhaltung lesen kann (F-CHAT-03 AK4); ?2 = Suchtext. */

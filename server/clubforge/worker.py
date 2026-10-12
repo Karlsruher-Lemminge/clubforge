@@ -18,7 +18,8 @@ from sqlalchemy import Connection, text
 
 from .db import engine
 from .events import materialize_all
-from .ids import stable
+from .ids import stable, uuid7
+from .outbox import emit
 
 log = logging.getLogger("clubforge.worker")
 BATCH = 500
@@ -27,13 +28,14 @@ BATCH = 500
 # ---------------------------------------------------------------- Consumer
 
 
-def _notify(conn: Connection, ev, recipient: UUID, title: str, body: str, url: str) -> None:
+def _notify(conn: Connection, ev, recipient: UUID, title: str, body: str, url: str,
+            message_id: UUID | None = None) -> None:
     # Deterministische ID: erneutes Abspielen erzeugt keine Dubletten
     conn.execute(
-        text("""INSERT INTO notification (id, member_id, type, title, body, target_url)
-                VALUES (:id, :m, :t, :ti, :b, :u) ON CONFLICT (id) DO NOTHING"""),
+        text("""INSERT INTO notification (id, member_id, type, title, body, target_url, message_id)
+                VALUES (:id, :m, :t, :ti, :b, :u, :msg) ON CONFLICT (id) DO NOTHING"""),
         {"id": stable("notification", ev.id, recipient), "m": recipient, "t": ev.type, "ti": title, "b": body,
-         "u": url})
+         "u": url, "msg": message_id})
 
 
 def rudel_notifications(conn: Connection, ev) -> None:
@@ -75,7 +77,7 @@ def chat_notifications(conn: Connection, ev) -> None:
     mentioned = readers if "*" in msg.mention_ids else {UUID(x) for x in msg.mention_ids if x != "*"} & readers
     url, snippet = f"/chats/{msg.conv}", msg.body[:140]
     for r in sorted(mentioned, key=str):
-        _notify(conn, ev, r, f"{msg.author} hat dich erwähnt", snippet, url)
+        _notify(conn, ev, r, f"{msg.author} hat dich erwähnt", snippet, url, msg.id)
     if msg.kind == "dm":
         muted_rows = conn.execute(
             text("SELECT member_id FROM conversation_participant WHERE conversation_id = :c AND muted"),
@@ -83,7 +85,7 @@ def chat_notifications(conn: Connection, ev) -> None:
         muted = {r[0] for r in muted_rows}
         title = f"Neue Nachricht von {msg.author}" + (f" in {msg.subject}" if msg.subject else "")
         for r in sorted(readers - mentioned - muted, key=str):
-            _notify(conn, ev, r, title, snippet, url)
+            _notify(conn, ev, r, title, snippet, url, msg.id)
 
 
 def notifications(conn: Connection, ev) -> None:
@@ -173,6 +175,34 @@ def refresh_windows() -> None:
                              WHERE in_window AND created_at < now() - interval '90 days'"""))
 
 
+def expire_messages(batch: int = 1000) -> int:
+    """Selbstlöschende Nachrichten (F-CHAT-09 AK5): abgelaufene Nachrichten hart löschen, unabhängig vom Sync-Fenster.
+
+    Reaktionen gehen per Kaskade mit, `reply_to_id` der Antworten zeigt danach ins Leere, Glocke-Einträge
+    behalten ihre Zeile, verlieren aber die Vorschau. Der Suchindex folgt der Tabelle. Pro Lauf ein Ereignis
+    `MessagesExpired`; ohne abgelaufene Nachrichten bleibt es still. Idempotent."""
+    total, conversations = 0, set()
+    while True:
+        with engine.begin() as conn:
+            rows = conn.execute(text("""SELECT id, conversation_id FROM message WHERE expires_at <= now()
+                                        ORDER BY expires_at LIMIT :n FOR UPDATE SKIP LOCKED"""), {"n": batch}).all()
+            if not rows:
+                break
+            ids = [r.id for r in rows]
+            conn.execute(text("SELECT cf_before_message_expiry(:i)"), {"i": ids})  # Haken für P6 (Meldungen)
+            conn.execute(text("UPDATE notification SET body = NULL, updated_at = now() "
+                              "WHERE message_id = ANY(:i) AND body IS NOT NULL"), {"i": ids})
+            conn.execute(text("DELETE FROM message WHERE id = ANY(:i)"), {"i": ids})
+            total += len(ids)
+            conversations.update(r.conversation_id for r in rows)
+    if total:
+        with engine.begin() as conn:
+            emit(conn, "MessagesExpired", "message", uuid7(), None,
+                 {"count": total, "conversations": sorted(str(c) for c in conversations)})
+        log.info("%d abgelaufene Nachrichten gelöscht", total)
+    return total
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     stop = False
@@ -190,6 +220,7 @@ def main() -> None:
     while not stop:
         try:
             if time.time() - last_window > 3600:
+                expire_messages()
                 extend_series()
                 refresh_windows()
                 last_window = time.time()
