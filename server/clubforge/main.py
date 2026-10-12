@@ -31,6 +31,6 @@ def readyz() -> dict:
 @app.get("/api/v1/me")
 def me(p: CurrentPrincipal) -> dict:
     with tx(p.member_id) as conn:
-        m = conn.execute(text("SELECT id, display_name, first_name, last_name, is_club_admin FROM member WHERE id = :id"),
+        m = conn.execute(text("SELECT id, display_name, first_name, last_name, is_club_admin FROM member WHERE id = :id"),  # noqa: E501
                          {"id": p.member_id}).one()
     return {**{k: str(v) if k == "id" else v for k, v in m._mapping.items()}, "session_id": str(p.session_id)}

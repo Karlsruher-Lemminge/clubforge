@@ -124,7 +124,7 @@ def _occurrences(member_id: UUID, scope: Scope) -> list:
         case "all":
             filt = "true"
         case "rudel":
-            filt = "EXISTS (SELECT 1 FROM event_rudel er WHERE er.event_id = e.id AND er.rudel_id = ANY(CAST(:rudel AS uuid[])))"
+            filt = "EXISTS (SELECT 1 FROM event_rudel er WHERE er.event_id = e.id AND er.rudel_id = ANY(CAST(:rudel AS uuid[])))"  # noqa: E501
     with tx(member_id) as conn:  # RLS: nur, was das Mitglied sehen darf
         return conn.execute(text(f"""
             SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason, o.updated_at,

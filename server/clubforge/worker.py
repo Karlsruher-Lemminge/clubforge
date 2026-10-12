@@ -45,34 +45,42 @@ def rudel_notifications(conn: Connection, ev) -> None:
     url = f"/rudel/{ev.aggregate_id}"
     if ev.type == "RudelJoinRequested":
         who = conn.execute(text("SELECT display_name FROM member WHERE id = :id"), {"id": p["member_id"]}).scalar_one()
-        for (admin,) in conn.execute(text("SELECT member_id FROM rudel_membership WHERE rudel_id = :r AND role = 'admin'"),
-                                     {"r": ev.aggregate_id}):
+        admins = conn.execute(text("SELECT member_id FROM rudel_membership WHERE rudel_id = :r AND role = 'admin'"),
+                              {"r": ev.aggregate_id})
+        for (admin,) in admins:
             _notify(conn, ev, admin, "Neue Beitrittsanfrage", f"{who} möchte dem Rudel {rudel.name} beitreten.", url)
     elif ev.type == "RudelJoinDecided":
         ok = p["approved"]
         _notify(conn, ev, UUID(p["member_id"]), "Beitritt bestätigt" if ok else "Beitrittsanfrage abgelehnt",
                 f"{rudel.name}: " + ("Du bist jetzt Mitglied." if ok else "Deine Anfrage wurde abgelehnt."), url)
     elif ev.type == "RudelMemberAdded" and p["member_id"] != p["added_by"]:
-        _notify(conn, ev, UUID(p["member_id"]), "Du wurdest ins Rudel geholt", f"{rudel.name}: Du bist jetzt Mitglied.", url)
+        _notify(
+            conn, ev, UUID(p["member_id"]), "Du wurdest ins Rudel geholt", f"{rudel.name}: Du bist jetzt Mitglied.", url
+        )
 
 
 def chat_notifications(conn: Connection, ev) -> None:
     """F-CHAT-01/03 AK4: Erwähnte Personen erfahren es immer (auch stumm), Direktnachrichten gehen an die übrigen
     Beteiligten, sofern sie nicht stummgeschaltet haben. Push und Mail folgen in P7."""
     msg = conn.execute(
-        text("""SELECT m.id, m.body, m.mention_ids, m.deleted_at, c.id AS conv, c.kind, c.subject, a.display_name AS author,
-                       m.author_id FROM message m JOIN conversation c ON c.id = m.conversation_id
+        text("""SELECT m.id, m.body, m.mention_ids, m.deleted_at, c.id AS conv, c.kind, c.subject,
+                       a.display_name AS author, m.author_id
+                FROM message m JOIN conversation c ON c.id = m.conversation_id
                 JOIN member a ON a.id = m.author_id WHERE m.id = :m"""), {"m": ev.payload["message_id"]}).one_or_none()
     if msg is None or msg.deleted_at is not None:
         return
-    readers = {r[0] for r in conn.execute(text("SELECT cf_conversation_readers(:c)"), {"c": msg.conv})} - {msg.author_id}
+    readers = {
+        r[0] for r in conn.execute(text("SELECT cf_conversation_readers(:c)"), {"c": msg.conv})
+    } - {msg.author_id}
     mentioned = readers if "*" in msg.mention_ids else {UUID(x) for x in msg.mention_ids if x != "*"} & readers
     url, snippet = f"/chats/{msg.conv}", msg.body[:140]
     for r in sorted(mentioned, key=str):
         _notify(conn, ev, r, f"{msg.author} hat dich erwähnt", snippet, url)
     if msg.kind == "dm":
-        muted = {r[0] for r in conn.execute(text("SELECT member_id FROM conversation_participant WHERE conversation_id = :c "
-                                                  "AND muted"), {"c": msg.conv})}
+        muted_rows = conn.execute(
+            text("SELECT member_id FROM conversation_participant WHERE conversation_id = :c AND muted"),
+            {"c": msg.conv})
+        muted = {r[0] for r in muted_rows}
         title = f"Neue Nachricht von {msg.author}" + (f" in {msg.subject}" if msg.subject else "")
         for r in sorted(readers - mentioned - muted, key=str):
             _notify(conn, ev, r, title, snippet, url)
@@ -121,7 +129,8 @@ def dispatch_once() -> int:
             if off is None:
                 # Startwert bewusst „ab jetzt“: ein neuer Consumer spielt die Historie nicht ab (SPEC-v2 § 4.2)
                 conn.execute(text("""INSERT INTO event_consumer_offset (consumer, last_txid, last_seq)
-                                     SELECT :c, coalesce(max(txid), '0'::xid8), coalesce(max(seq), 0) FROM domain_event"""),
+                                     SELECT :c, coalesce(max(txid), '0'::xid8), coalesce(max(seq), 0)
+                                     FROM domain_event"""),
                              {"c": name})
                 continue
             rows = conn.execute(
@@ -151,7 +160,9 @@ def refresh_windows() -> None:
     """Sync-Fenster: Termine −30 Tage … +12 Monate, Nachrichten 90 Tage, Glocke 90 Tage; Aufräumen gelöschter Texte."""
     with engine.begin() as conn:
         conn.execute(text("""UPDATE occurrence SET in_window = w, updated_at = now() FROM (
-                               SELECT id, (start_at >= now() - interval '30 days' AND start_at < now() + interval '12 months') AS w
+                               SELECT id, (
+                                   start_at >= now() - interval '30 days' AND start_at < now() + interval '12 months'
+                               ) AS w
                                FROM occurrence) x WHERE occurrence.id = x.id AND occurrence.in_window <> x.w"""))
         conn.execute(text("""UPDATE message SET in_window = false, updated_at = now()
                              WHERE in_window AND created_at < now() - interval '90 days'"""))

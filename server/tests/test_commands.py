@@ -140,7 +140,9 @@ def test_replay_creates_no_duplicates(owner):
 
     with owner.begin() as c:
         before = c.execute(text("SELECT count(*) FROM notification")).scalar_one()
-        c.execute(text("UPDATE event_consumer_offset SET last_txid = '0', last_seq = 0 WHERE consumer = 'notifications'"))
+        c.execute(
+            text("UPDATE event_consumer_offset SET last_txid = '0', last_seq = 0 WHERE consumer = 'notifications'")
+        )
     while worker.dispatch_once():
         pass
     with owner.connect() as c:

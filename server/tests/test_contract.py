@@ -16,7 +16,7 @@ from sqlalchemy import text
 
 from clubforge.authz import Dataset, Visibility
 
-from .conftest import POWERSYNC, PERSONAS, token_for
+from .conftest import PERSONAS, POWERSYNC, token_for
 from .syncclient import initial_sync
 
 RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_stats", "commitment",
@@ -33,7 +33,8 @@ def vis(owner) -> Visibility:
 
 def _diff(name: str, expected: set, actual: set) -> str:
     missing, extra = expected - actual, actual - expected
-    return f"{name}: {len(missing)} fehlen, {len(extra)} zu viel (z. B. fehlt {list(missing)[:2]}, zu viel {list(extra)[:2]})"
+    return (f"{name}: {len(missing)} fehlen, {len(extra)} zu viel "
+            f"(z. B. fehlt {list(missing)[:2]}, zu viel {list(extra)[:2]})")
 
 
 def test_rls_matches_authz(vis, api_engine, sample_members):

@@ -146,7 +146,9 @@ def test_cancel_uncancel_delete_guard_and_override(client, owner, schwimmen):
     eid, ada = create(client, owner, schwimmen)
     occs = occurrences(owner, eid)
     o = occs[0]
-    assert cmd(client, ada, "occurrence.cancel", {"occurrence_id": str(o.id), "reason": "Halle belegt"}).status_code == 202
+    assert cmd(
+        client, ada, "occurrence.cancel", {"occurrence_id": str(o.id), "reason": "Halle belegt"}
+    ).status_code == 202
     assert occurrences(owner, eid)[0].cancel_reason == "Halle belegt"
     assert cmd(client, ada, "occurrence.uncancel", {"occurrence_id": str(o.id)}).status_code == 202
     assert occurrences(owner, eid)[0].cancelled_at is None

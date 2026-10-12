@@ -18,7 +18,7 @@ CREATED: list[UUID] = []
 
 
 def purge(owner, ids: list[UUID]) -> None:
-    """Entfernt die in Tests angelegten Rudel samt Folgedaten (die Datenbank ist geteilt und wird nicht zurückgesetzt)."""
+    """Entfernt die in Tests angelegten Rudel samt Folgedaten (die Datenbank ist geteilt, kein Zurücksetzen)."""
     if not ids:
         return
     with owner.begin() as c:
@@ -35,7 +35,9 @@ def purge(owner, ids: list[UUID]) -> None:
             "DELETE FROM domain_event WHERE aggregate_id = ANY(:ids)",
         ):
             c.execute(text(sql), p)
-        c.execute(text("DELETE FROM notification WHERE target_url = ANY(:urls)"), {"urls": [f"/rudel/{i}" for i in ids]})
+        c.execute(
+            text("DELETE FROM notification WHERE target_url = ANY(:urls)"), {"urls": [f"/rudel/{i}" for i in ids]}
+        )
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -122,7 +124,9 @@ def test_create_makes_channel_grants_and_admin(client, owner):
     rid = new_rudel(client, "private", description="Nur für Pytest", icon="kraft")
     r = one(owner, "SELECT member_count, visibility, department_id FROM rudel WHERE id = :r", r=rid)
     assert (r.member_count, r.visibility) == (1, "private")
-    assert one(owner, "SELECT role FROM rudel_membership WHERE rudel_id = :r AND member_id = :m", r=rid, m=ADA).role == "admin"
+    assert one(
+        owner, "SELECT role FROM rudel_membership WHERE rudel_id = :r AND member_id = :m", r=rid, m=ADA
+    ).role == "admin"
     assert one(owner, "SELECT count(*) AS n FROM conversation WHERE rudel_id = :r AND kind = 'channel'", r=rid).n == 1
     assert one(owner, "SELECT count(*) AS n FROM rudel_capability_grant WHERE rudel_id = :r", r=rid).n == 6
     assert events(owner, rid) == ["RudelCreated"]
@@ -133,7 +137,9 @@ def test_create_requires_club_admin_and_validates(client):
     assert cmd(client, ADA, "rudel.create", {"id": str(uuid7()), "name": "X"}).status_code == 422
     assert cmd(client, ADA, "rudel.create", {"id": str(uuid7()), "name": "Okay", "color": "rot"}).status_code == 422
     assert cmd(client, ADA, "rudel.create", {"id": str(uuid7()), "name": "Okay", "icon": "ufo"}).status_code == 422
-    assert cmd(client, ADA, "rudel.create", {"id": str(uuid7()), "name": "Okay", "kind": "all_members"}).status_code == 422
+    assert cmd(
+        client, ADA, "rudel.create", {"id": str(uuid7()), "name": "Okay", "kind": "all_members"}
+    ).status_code == 422
 
 
 def test_create_is_idempotent(client, owner):
@@ -162,11 +168,17 @@ def test_update_permissions(client, owner):
 
 def test_visibility_change_updates_public_admin_scope(client, owner):
     rid = new_rudel(client, "open")
-    assert one(owner, "SELECT aud_public FROM rudel_membership WHERE rudel_id = :r AND member_id = :m", r=rid, m=ADA).aud_public
+    assert one(
+        owner, "SELECT aud_public FROM rudel_membership WHERE rudel_id = :r AND member_id = :m", r=rid, m=ADA
+    ).aud_public
     ok(cmd(client, ADA, "rudel.update", {"rudel_id": str(rid), "visibility": "private"}))
-    assert not one(owner, "SELECT aud_public FROM rudel_membership WHERE rudel_id = :r AND member_id = :m", r=rid, m=ADA).aud_public
+    assert not one(
+        owner, "SELECT aud_public FROM rudel_membership WHERE rudel_id = :r AND member_id = :m", r=rid, m=ADA
+    ).aud_public
     ok(cmd(client, ADA, "rudel.update", {"rudel_id": str(rid), "visibility": "request"}))
-    assert one(owner, "SELECT aud_public FROM rudel_membership WHERE rudel_id = :r AND member_id = :m", r=rid, m=ADA).aud_public
+    assert one(
+        owner, "SELECT aud_public FROM rudel_membership WHERE rudel_id = :r AND member_id = :m", r=rid, m=ADA
+    ).aud_public
 
 
 def test_private_rudel_invisible_to_non_members(client):
@@ -224,9 +236,13 @@ def test_join_request_flow(client, owner):
     assert not one(owner, "SELECT 1 FROM rudel_membership WHERE rudel_id = :r AND member_id = :m", r=rid, m=MIA)
     req = UUID(r["request_id"])
     # nur Rudel-Admins entscheiden
-    assert cmd(client, PIA, "rudel.decide_join_request", {"request_id": str(req), "approve": True}).status_code in (403, 404)
+    assert cmd(
+        client, PIA, "rudel.decide_join_request", {"request_id": str(req), "approve": True}
+    ).status_code in (403, 404)
     assert cmd(client, MIA, "rudel.decide_join_request", {"request_id": str(req), "approve": True}).status_code == 403
-    assert ok(cmd(client, ADA, "rudel.decide_join_request", {"request_id": str(req), "approve": True}))["status"] == "approved"
+    assert ok(
+        cmd(client, ADA, "rudel.decide_join_request", {"request_id": str(req), "approve": True})
+    )["status"] == "approved"
     assert one(owner, "SELECT 1 FROM rudel_membership WHERE rudel_id = :r AND member_id = :m", r=rid, m=MIA)
     assert cmd(client, ADA, "rudel.decide_join_request", {"request_id": str(req), "approve": False}).status_code == 409
     assert events(owner, rid) == ["RudelCreated", "RudelJoinRequested", "RudelMemberJoined", "RudelJoinDecided"]
@@ -276,10 +292,14 @@ def test_members_roles_and_last_admin(client, owner):
     r = cmd(client, ADA, "rudel.set_role", {"rudel_id": str(rid), "member_id": str(ADA), "role": "member"})
     assert r.status_code == 409 and r.json()["code"] == "last_admin"
     assert cmd(client, ADA, "rudel.leave", {"rudel_id": str(rid)}).json()["code"] == "last_admin"
-    assert cmd(client, ADA, "rudel.remove_member", {"rudel_id": str(rid), "member_id": str(ADA)}).json()["code"] == "last_admin"
+    assert cmd(
+        client, ADA, "rudel.remove_member", {"rudel_id": str(rid), "member_id": str(ADA)}
+    ).json()["code"] == "last_admin"
     ok(cmd(client, ADA, "rudel.set_role", {"rudel_id": str(rid), "member_id": str(PIA), "role": "admin"}))
     ok(cmd(client, PIA, "rudel.set_role", {"rudel_id": str(rid), "member_id": str(ADA), "role": "member"}))
-    assert ok(cmd(client, PIA, "rudel.remove_member", {"rudel_id": str(rid), "member_id": str(ADA)}))["status"] == "removed"
+    assert ok(
+        cmd(client, PIA, "rudel.remove_member", {"rudel_id": str(rid), "member_id": str(ADA)})
+    )["status"] == "removed"
     assert one(owner, "SELECT member_count FROM rudel WHERE id = :r", r=rid).member_count == 1
 
 

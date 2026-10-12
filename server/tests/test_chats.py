@@ -54,7 +54,8 @@ def wait_dispatched(owner, aggregate: UUID, timeout: float = 15.0) -> None:
     while time.time() < deadline:
         with owner.connect() as c:
             behind = c.execute(text("""SELECT count(*) FROM domain_event e WHERE e.aggregate_id = :a AND e.seq >
-                                       coalesce((SELECT last_seq FROM event_consumer_offset WHERE consumer = 'notifications'), 0)"""),
+                                       coalesce((SELECT last_seq FROM event_consumer_offset
+                                                 WHERE consumer = 'notifications'), 0)"""),
                                {"a": aggregate}).scalar_one()
         if not behind:
             return
@@ -80,7 +81,7 @@ def _cleanup(owner):
         for sql in (f"DELETE FROM message_reaction WHERE conversation_id IN ({conv})",
                     f"DELETE FROM message WHERE conversation_id IN ({conv})",
                     f"DELETE FROM conversation WHERE id IN ({conv})",
-                    "DELETE FROM commitment WHERE occurrence_id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))",
+                    "DELETE FROM commitment WHERE occurrence_id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))",  # noqa: E501
                     "DELETE FROM occurrence_stats WHERE id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))",
                     "DELETE FROM occurrence WHERE event_id = ANY(:e)",
                     "DELETE FROM event_rudel WHERE event_id = ANY(:e)",
@@ -92,7 +93,9 @@ def _cleanup(owner):
                     "DELETE FROM domain_event WHERE aggregate_id = ANY(:r) OR aggregate_id = ANY(:d)"):
             c.execute(text(sql), p)
         for a, b in BLOCKS:
-            c.execute(text("DELETE FROM member_block WHERE member_id = :a AND blocked_member_id = :b"), {"a": a, "b": b})
+            c.execute(
+                text("DELETE FROM member_block WHERE member_id = :a AND blocked_member_id = :b"), {"a": a, "b": b}
+            )
 
 
 @pytest.fixture(scope="module")
@@ -100,7 +103,11 @@ def rudel(client) -> UUID:
     """Rudel „Pytest Chats“: Ada Admin, Tom Admin, Mia und Ole Mitglieder (Eva und Pia nicht)."""
     rid = uuid7()
     RUDEL.append(rid)
-    ok(cmd(client, ADA, "rudel.create", {"id": str(rid), "name": f"Pytest Chats {str(rid)[-6:]}", "visibility": "open"}))
+    ok(
+        cmd(
+            client, ADA, "rudel.create", {"id": str(rid), "name": f"Pytest Chats {str(rid)[-6:]}", "visibility": "open"}
+        )
+    )
     for m in (TOM, MIA, OLE):
         ok(cmd(client, ADA, "rudel.add_member", {"rudel_id": str(rid), "member_id": str(m)}))
     ok(cmd(client, ADA, "rudel.set_role", {"rudel_id": str(rid), "member_id": str(TOM), "role": "admin"}))
@@ -119,7 +126,12 @@ def send(client, who: UUID, conv: UUID, body: str = "hallo", **extra):
 
 def new_topic(client, who: UUID, rid: UUID, subject="Thema", **extra) -> UUID:
     tid = uuid7()
-    ok(cmd(client, who, "conversation.create_topic", {"id": str(tid), "rudel_id": str(rid), "subject": subject, **extra}))
+    ok(
+        cmd(
+            client, who, "conversation.create_topic",
+            {"id": str(tid), "rudel_id": str(rid), "subject": subject, **extra}
+        )
+    )
     return tid
 
 
@@ -179,12 +191,19 @@ def test_topic_admins_only_and_locked(client, rudel):
     assert code(cmd(client, MIA, "conversation.update", {"conversation_id": str(tid), "locked": True})) == "forbidden"
     ok(cmd(client, TOM, "conversation.update", {"conversation_id": str(tid), "locked": True}))
     assert code(send(client, TOM, tid)[1]) == "locked"
-    ok(cmd(client, TOM, "conversation.update", {"conversation_id": str(tid), "locked": False, "admins_only_post": False}))
+    ok(
+        cmd(
+            client, TOM, "conversation.update",
+            {"conversation_id": str(tid), "locked": False, "admins_only_post": False}
+        )
+    )
     assert send(client, MIA, tid)[1].status_code == 202
     # Betreff ändern darf die Ersteller:in oder ein Admin
     mine = new_topic(client, MIA, rudel, "Alt")
     ok(cmd(client, MIA, "conversation.update", {"conversation_id": str(mine), "subject": "Neu"}))
-    assert code(cmd(client, OLE, "conversation.update", {"conversation_id": str(mine), "subject": "Fremd"})) == "forbidden"
+    assert code(
+        cmd(client, OLE, "conversation.update", {"conversation_id": str(mine), "subject": "Fremd"})
+    ) == "forbidden"
 
 
 def test_topic_invisible_to_non_members(client, rudel):
@@ -223,13 +242,15 @@ def occurrence(owner, rudel) -> UUID:
 
 def test_event_chat_lifecycle(client, owner, occurrence):
     chat = event_chat_id(occurrence)
-    assert one(owner, "SELECT 1 AS x FROM conversation WHERE id = :c", c=chat) is None  # entsteht erst mit der ersten Nachricht
+    # entsteht erst mit der ersten Nachricht
+    assert one(owner, "SELECT 1 AS x FROM conversation WHERE id = :c", c=chat) is None
     # falsche ID, nicht sichtbarer Termin, Nicht-Mitglied
     assert code(send(client, MIA, uuid7(), occurrence_id=str(occurrence))[1]) == "invalid_command"
     assert send(client, OLE, chat, occurrence_id=str(occurrence))[1].status_code == 202  # Ole ist im Rudel
     assert send(client, EVA, chat, occurrence_id=str(occurrence))[1].status_code == 404
     assert send(client, MIA, chat)[1].status_code == 202  # existiert jetzt, occurrence_id nicht mehr nötig
-    assert code(send(client, ADA, chat, "@alle", mention_all=True)[1]) == "forbidden"  # @alle gibt es nur in Kanal/Thema
+    # @alle gibt es nur in Kanal/Thema
+    assert code(send(client, ADA, chat, "@alle", mention_all=True)[1]) == "forbidden"
     row = one(owner, "SELECT kind, occurrence_id, rudel_id, aud_rudel FROM conversation WHERE id = :c", c=chat)
     assert (row.kind, row.occurrence_id, row.rudel_id) == ("event", occurrence, None) and row.aud_rudel
     assert one(owner, "SELECT count(*) AS n FROM conversation WHERE occurrence_id = :o", o=occurrence).n == 1
@@ -302,7 +323,9 @@ def test_dm_one_to_one_is_reused(client, owner):
     again = cmd(client, EVA, "conversation.create_dm", {"id": str(cid), "member_ids": [str(MIA)]})
     assert ok(again)["duplicate"]
     # falsche ID für 1:1 wird abgelehnt
-    assert code(cmd(client, MIA, "conversation.create_dm", {"id": str(uuid7()), "member_ids": [str(EVA)]})) == "invalid_command"
+    assert code(
+        cmd(client, MIA, "conversation.create_dm", {"id": str(uuid7()), "member_ids": [str(EVA)]})
+    ) == "invalid_command"
     row = one(owner, "SELECT participant_ids, kind, rudel_id FROM conversation WHERE id = :c", c=cid)
     assert set(row.participant_ids) == {str(MIA), str(EVA)} and row.kind == "dm" and row.rudel_id is None
     mid, r = send(client, MIA, cid, "Hallo Eva")
@@ -317,11 +340,15 @@ def test_dm_one_to_one_is_reused(client, owner):
 
 
 def test_dm_validation(client):
-    assert code(cmd(client, MIA, "conversation.create_dm", {"id": str(uuid7()), "member_ids": [str(MIA), str(OLE)]})) == "invalid_command"
+    assert code(
+        cmd(client, MIA, "conversation.create_dm", {"id": str(uuid7()), "member_ids": [str(MIA), str(OLE)]})
+    ) == "invalid_command"
     many = [str(m) for m in list(PERSONAS.values())] + [str(uuid7()) for _ in range(5)]
     assert cmd(client, MIA, "conversation.create_dm", {"id": str(uuid7()), "member_ids": many}).status_code == 422
     ghost = uuid7()
-    assert cmd(client, MIA, "conversation.create_dm", {"id": str(dm_id(MIA, ghost)), "member_ids": [str(ghost)]}).status_code == 404
+    assert cmd(
+        client, MIA, "conversation.create_dm", {"id": str(dm_id(MIA, ghost)), "member_ids": [str(ghost)]}
+    ).status_code == 404
     assert cmd(client, MIA, "conversation.create_dm", {"id": str(uuid7()), "member_ids": []}).status_code == 422
 
 
@@ -340,7 +367,9 @@ def test_block_prevents_direct_messages(client, owner):
     assert code(send(client, EVA, cid)[1]) == "blocked"
     assert send(client, TOM, cid)[1].status_code == 202
     # Blockaden sieht nur die blockierende Person (RLS)
-    assert one(owner, "SELECT count(*) AS n FROM member_block WHERE blocked_member_id = :e AND member_id = :t", e=EVA, t=TOM).n == 1
+    assert one(
+        owner, "SELECT count(*) AS n FROM member_block WHERE blocked_member_id = :e AND member_id = :t", e=EVA, t=TOM
+    ).n == 1
     ok(cmd(client, TOM, "member.unblock", {"member_id": str(EVA)}))
     assert send(client, EVA, cid)[1].status_code == 202
     assert cmd(client, TOM, "member.block", {"member_id": str(TOM)}).status_code == 422
@@ -352,9 +381,15 @@ def test_group_dm_add_leave(client, owner):
     assert one(owner, "SELECT subject FROM conversation WHERE id = :c", c=cid).subject == "Wochenende"
     assert send(client, PIA, cid)[1].status_code == 202
     # Person hinzufügen: darf nur, wer drin ist
-    assert cmd(client, EVA, "conversation.add_participants", {"conversation_id": str(cid), "member_ids": [str(TOM)]}).status_code == 404
-    assert ok(cmd(client, MIA, "conversation.add_participants", {"conversation_id": str(cid), "member_ids": [str(TOM)]}))["participants"] == 4
-    assert ok(cmd(client, MIA, "conversation.add_participants", {"conversation_id": str(cid), "member_ids": [str(TOM)]}))["duplicate"]
+    assert cmd(
+        client, EVA, "conversation.add_participants", {"conversation_id": str(cid), "member_ids": [str(TOM)]}
+    ).status_code == 404
+    assert ok(
+        cmd(client, MIA, "conversation.add_participants", {"conversation_id": str(cid), "member_ids": [str(TOM)]})
+    )["participants"] == 4
+    assert ok(
+        cmd(client, MIA, "conversation.add_participants", {"conversation_id": str(cid), "member_ids": [str(TOM)]})
+    )["duplicate"]
     # Tom sieht den Verlauf (Nachrichten ziehen mit)
     assert len(client.get(f"/api/v1/conversations/{cid}/messages", headers=auth(TOM)).json()["messages"]) == 1
     assert one(owner, "SELECT count(*) AS n FROM message WHERE conversation_id = :c AND participant_ids ? :t",
@@ -364,7 +399,9 @@ def test_group_dm_add_leave(client, owner):
         c.execute(text("INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (:i, :e, :m)"),
                   {"i": uuid7(), "e": EVA, "m": MIA})
     BLOCKS.append((EVA, MIA))
-    assert code(cmd(client, MIA, "conversation.add_participants", {"conversation_id": str(cid), "member_ids": [str(EVA)]})) == "blocked"
+    assert code(
+        cmd(client, MIA, "conversation.add_participants", {"conversation_id": str(cid), "member_ids": [str(EVA)]})
+    ) == "blocked"
     # Verlassen: danach keine Rechte mehr
     assert ok(cmd(client, PIA, "conversation.leave", {"conversation_id": str(cid)}))["participants"] == 3
     assert code(send(client, PIA, cid)[1]) == "forbidden"
@@ -373,7 +410,9 @@ def test_group_dm_add_leave(client, owner):
     one_id, r = new_dm(client, PIA, [TOM])
     ok(r)
     assert code(cmd(client, PIA, "conversation.leave", {"conversation_id": str(one_id)})) == "not_a_group"
-    assert code(cmd(client, PIA, "conversation.add_participants", {"conversation_id": str(one_id), "member_ids": [str(OLE)]})) == "not_a_group"
+    assert code(
+        cmd(client, PIA, "conversation.add_participants", {"conversation_id": str(one_id), "member_ids": [str(OLE)]})
+    ) == "not_a_group"
 
 
 def test_group_dm_limit(client, owner):
@@ -397,7 +436,8 @@ def test_mentions(client, owner, rudel):
     mid, r = send(client, MIA, chan, "@Ole Offline schau mal", mention_ids=[str(OLE)])
     ok(r)
     assert one(owner, "SELECT mention_ids FROM message WHERE id = :m", m=mid).mention_ids == [str(OLE)]
-    assert code(send(client, MIA, chan, "@Eva", mention_ids=[str(EVA)])[1]) == "invalid_mention"  # liest den Kanal nicht
+    # liest den Kanal nicht
+    assert code(send(client, MIA, chan, "@Eva", mention_ids=[str(EVA)])[1]) == "invalid_mention"
     assert code(send(client, MIA, chan, "@alle", mention_all=True)[1]) == "forbidden"  # kein MENTION_ALL
     mid, r = send(client, ADA, chan, "@alle Training fällt aus", mention_all=True)
     ok(r)
@@ -424,13 +464,17 @@ def test_dm_notification_respects_mute(client, owner):
     ev = SimpleNamespace(id=uuid7(), type="MessagePosted", payload={"message_id": str(mid)})
     with owner.begin() as c:
         chat_notifications(c, ev)
-        n = c.execute(text("SELECT count(*) FROM notification WHERE target_url = :u"), {"u": f"/chats/{cid}"}).scalar_one()
+        n = c.execute(
+            text("SELECT count(*) FROM notification WHERE target_url = :u"), {"u": f"/chats/{cid}"}
+        ).scalar_one()
         c.execute(text("DELETE FROM notification WHERE target_url = :u"), {"u": f"/chats/{cid}"})
     assert n == 0
     ok(cmd(client, OLE, "conversation.set_muted", {"conversation_id": str(cid), "muted": False}))
     with owner.begin() as c:
         chat_notifications(c, ev)
-        n = c.execute(text("SELECT count(*) FROM notification WHERE target_url = :u"), {"u": f"/chats/{cid}"}).scalar_one()
+        n = c.execute(
+            text("SELECT count(*) FROM notification WHERE target_url = :u"), {"u": f"/chats/{cid}"}
+        ).scalar_one()
         c.execute(text("DELETE FROM notification WHERE target_url = :u"), {"u": f"/chats/{cid}"})
     assert n == 1
 
@@ -479,18 +523,26 @@ def test_mark_read_only_moves_forward(client, owner, rudel):
     with owner.connect() as c:
         times = [c.execute(text("SELECT created_at FROM message WHERE id = :m"), {"m": m}).scalar_one() for m in ids]
     ok(cmd(client, OLE, "conversation.mark_read", {"conversation_id": str(tid), "last_read_message_id": str(ids[1])}))
-    ok(cmd(client, OLE, "conversation.mark_read", {"conversation_id": str(tid), "last_read_message_id": str(ids[0])}))  # zurück: ignoriert
+    # zurück: ignoriert
+    ok(cmd(client, OLE, "conversation.mark_read", {"conversation_id": str(tid), "last_read_message_id": str(ids[0])}))
     row = one(owner, "SELECT last_read_message_id, last_read_at FROM conversation_participant "
                      "WHERE conversation_id = :c AND member_id = :m", c=tid, m=OLE)
     assert row.last_read_message_id == ids[1] and row.last_read_at == times[1]
     ok(cmd(client, OLE, "conversation.mark_read", {"conversation_id": str(tid), "last_read_message_id": str(ids[2])}))
-    assert one(owner, "SELECT last_read_message_id AS m FROM conversation_participant WHERE conversation_id = :c AND member_id = :o",
-               c=tid, o=OLE).m == ids[2]
+    assert one(owner, "SELECT last_read_message_id AS m FROM conversation_participant "
+                      "WHERE conversation_id = :c AND member_id = :o", c=tid, o=OLE).m == ids[2]
     # Nachricht aus anderer Unterhaltung oder unsichtbar
-    assert cmd(client, OLE, "conversation.mark_read", {"conversation_id": str(tid), "last_read_message_id": str(uuid7())}).status_code == 404
-    assert cmd(client, EVA, "conversation.mark_read", {"conversation_id": str(tid), "last_read_message_id": str(ids[0])}).status_code == 404
+    assert cmd(
+        client, OLE, "conversation.mark_read", {"conversation_id": str(tid), "last_read_message_id": str(uuid7())}
+    ).status_code == 404
+    assert cmd(
+        client, EVA, "conversation.mark_read", {"conversation_id": str(tid), "last_read_message_id": str(ids[0])}
+    ).status_code == 404
     ok(cmd(client, OLE, "conversation.archive_for_me", {"conversation_id": str(tid), "archived": True}))
-    assert one(owner, "SELECT archived FROM conversation_participant WHERE conversation_id = :c AND member_id = :o", c=tid, o=OLE).archived
+    assert one(
+        owner, "SELECT archived FROM conversation_participant WHERE conversation_id = :c AND member_id = :o", c=tid,
+        o=OLE
+    ).archived
 
 
 def test_history_cursor(client, owner, rudel):
@@ -509,10 +561,14 @@ def test_history_cursor(client, owner, rudel):
     last = page["messages"][-1]
     assert last["created_at"].endswith("Z") and "." in last["created_at"] and last["display_name"]
     page2 = client.get(f"/api/v1/conversations/{tid}/messages",
-                       params={"limit": 3, "before": last["created_at"], "before_id": last["id"]}, headers=auth(OLE)).json()
+                       params={"limit": 3, "before": last["created_at"], "before_id": last["id"]},
+                       headers=auth(OLE)).json()
     assert [m["body"] for m in page2["messages"]] == ["alt 3", "alt 2", "alt 1"] and page2["has_more"]
     page3 = client.get(f"/api/v1/conversations/{tid}/messages",
-                       params={"limit": 3, "before": page2["messages"][-1]["created_at"], "before_id": page2["messages"][-1]["id"]},
+                       params={
+                           "limit": 3, "before": page2["messages"][-1]["created_at"],
+                           "before_id": page2["messages"][-1]["id"]
+                       },
                        headers=auth(OLE)).json()
     assert [m["body"] for m in page3["messages"]] == ["alt 0"] and not page3["has_more"]
     assert client.get(f"/api/v1/conversations/{tid}/messages", headers={}).status_code in (401, 403)
@@ -529,7 +585,13 @@ def test_participant_rows_are_private(api_engine, owner, rudel):
 
 def test_leaving_rudel_drops_read_state(client, owner, rudel):
     chan = channel_of(owner, rudel)
-    assert one(owner, "SELECT 1 AS x FROM conversation_participant WHERE conversation_id = :c AND member_id = :m", c=chan, m=OLE)
+    assert one(
+        owner, "SELECT 1 AS x FROM conversation_participant WHERE conversation_id = :c AND member_id = :m", c=chan,
+        m=OLE
+    )
     ok(cmd(client, OLE, "rudel.leave", {"rudel_id": str(rudel)}))
-    assert one(owner, "SELECT 1 AS x FROM conversation_participant WHERE conversation_id = :c AND member_id = :m", c=chan, m=OLE) is None
+    assert one(
+        owner, "SELECT 1 AS x FROM conversation_participant WHERE conversation_id = :c AND member_id = :m", c=chan,
+        m=OLE
+    ) is None
     assert code(send(client, OLE, chan)[1]) == "forbidden"

@@ -40,7 +40,7 @@ def db_has_capability(conn: Connection, m: UUID, rudel_id: UUID, capability: str
 
 
 def db_is_blocked_by_any(conn: Connection, actor: UUID, others: list[UUID]) -> bool:
-    """Hat eine der Personen `actor` blockiert? Fremde Blockaden sieht die API nur über diese Funktion (F-CHAT-06 AK3)."""
+    """Hat eine der Personen `actor` blockiert? Fremde Blockaden sieht die API nur hierüber (F-CHAT-06 AK3)."""
     return bool(conn.execute(text("SELECT cf_blocked_by_any(:a, :o)"), {"a": actor, "o": others}).scalar_one())
 
 

@@ -136,7 +136,9 @@ def _is_moderator(conn: Connection, actor: UUID, conv) -> bool:
         return authz.db_is_rudel_admin(conn, actor, conv.rudel_id) or (
             authz.db_is_club_admin(conn, actor) and authz.db_is_rudel_member(conn, actor, conv.rudel_id))
     if conv.kind == "event":
-        ev = conn.execute(text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": conv.occurrence_id}).scalar_one_or_none()
+        ev = conn.execute(
+            text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": conv.occurrence_id}
+        ).scalar_one_or_none()
         return ev is not None and (authz.db_is_responsible(conn, actor, ev)
                                    or authz.db_is_occurrence_responsible(conn, actor, conv.occurrence_id))
     return False
@@ -152,7 +154,9 @@ def _is_one_to_one(conv) -> bool:
 
 
 def _rudel_archived(conn: Connection, rudel_id: UUID) -> bool:
-    return conn.execute(text("SELECT archived_at FROM rudel WHERE id = :r"), {"r": rudel_id}).scalar_one_or_none() is not None
+    return conn.execute(
+        text("SELECT archived_at FROM rudel WHERE id = :r"), {"r": rudel_id}
+    ).scalar_one_or_none() is not None
 
 
 def _check_can_post(conn: Connection, actor: UUID, conv) -> None:
@@ -178,7 +182,7 @@ def _check_can_post(conn: Connection, actor: UUID, conv) -> None:
 
 
 def _mentions(conn: Connection, actor: UUID, conv, ids: list[UUID], everyone: bool) -> list[str]:
-    """Erwähnungen prüfen: nur Personen, die die Unterhaltung lesen können; @alle nur mit MENTION_ALL (F-CHAT-03 AK4)."""
+    """Erwähnungen: nur Personen, die die Unterhaltung lesen können; @alle nur mit MENTION_ALL (F-CHAT-03 AK4)."""
     out: list[str] = []
     if ids:
         readers = {r[0] for r in conn.execute(text("SELECT cf_conversation_readers(:c)"), {"c": conv.id})}
@@ -186,7 +190,9 @@ def _mentions(conn: Connection, actor: UUID, conv, ids: list[UUID], everyone: bo
             raise Problem(422, "invalid_mention", "Erwähnt werden können nur Personen, die die Unterhaltung lesen")
         out = sorted({str(i) for i in ids if i != actor})
     if everyone:
-        if conv.kind not in ("channel", "topic") or not authz.db_has_capability(conn, actor, conv.rudel_id, "MENTION_ALL"):
+        if conv.kind not in (
+            "channel", "topic"
+        ) or not authz.db_has_capability(conn, actor, conv.rudel_id, "MENTION_ALL"):
             raise Problem(403, "forbidden", "@alle ist hier nicht erlaubt")
         out.append(MENTION_ALL)
     return out
@@ -221,7 +227,9 @@ def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
         conv = _event_chat(conn, actor, cmd)
     _check_can_post(conn, actor, conv)
     if cmd.reply_to_id is not None:
-        reply = conn.execute(text("SELECT conversation_id FROM message WHERE id = :m"), {"m": cmd.reply_to_id}).one_or_none()
+        reply = conn.execute(
+            text("SELECT conversation_id FROM message WHERE id = :m"), {"m": cmd.reply_to_id}
+        ).one_or_none()
         if reply is None or reply.conversation_id != conv.id:
             raise Problem(422, "invalid_command", "Die Antwort gehört nicht zu dieser Unterhaltung")
     existing = conn.execute(text("SELECT author_id FROM message WHERE id = :id"), {"id": cmd.id}).one_or_none()
@@ -322,8 +330,9 @@ def conversation_update(conn: Connection, actor: UUID, cmd: ConversationUpdate) 
     values = {f: getattr(cmd, f) for f in fields}
     if any(v is None for v in values.values()):
         raise Problem(422, "invalid_command", "Wert darf nicht leer sein")
-    conn.execute(text(f"UPDATE conversation SET {', '.join(f'{f} = :{f}' for f in values)}, updated_at = now() WHERE id = :c"),
-                 {**values, "c": conv.id})
+    assignments = ", ".join(f"{f} = :{f}" for f in values)
+    sql = f"UPDATE conversation SET {assignments}, updated_at = now() WHERE id = :c"
+    conn.execute(text(sql), {**values, "c": conv.id})
     emit(conn, "ConversationUpdated", "conversation", conv.id, actor, {"fields": sorted(fields)})
     return {"changed": sorted(fields)}
 
@@ -332,7 +341,9 @@ def conversation_update(conn: Connection, actor: UUID, cmd: ConversationUpdate) 
 
 
 def _active_members(conn: Connection, ids: list[UUID]) -> None:
-    n = conn.execute(text("SELECT count(*) FROM member WHERE id = ANY(:i) AND status = 'active'"), {"i": ids}).scalar_one()
+    n = conn.execute(
+        text("SELECT count(*) FROM member WHERE id = ANY(:i) AND status = 'active'"), {"i": ids}
+    ).scalar_one()
     if n != len(ids):
         raise Problem(404, "not_found", "Person nicht gefunden")
 
@@ -413,7 +424,8 @@ def mark_read(conn: Connection, actor: UUID, cmd: MarkRead) -> dict:
     if msg is None or msg.conversation_id != cmd.conversation_id:
         raise Problem(404, "not_found", "Nachricht nicht gefunden")
     conn.execute(
-        text("""INSERT INTO conversation_participant AS cp (id, conversation_id, member_id, last_read_message_id, last_read_at)
+        text("""INSERT INTO conversation_participant AS cp
+                    (id, conversation_id, member_id, last_read_message_id, last_read_at)
                 VALUES (:id, :c, :m, :msg, :at)
                 ON CONFLICT (conversation_id, member_id) DO UPDATE SET
                   last_read_message_id = CASE WHEN excluded.last_read_at > coalesce(cp.last_read_at, '-infinity')
@@ -429,7 +441,8 @@ def _participant_flag(conn: Connection, actor: UUID, cid: UUID, column: str, val
     conn.execute(
         text(f"""INSERT INTO conversation_participant AS cp (id, conversation_id, member_id, {column})
                  VALUES (:id, :c, :m, :v)
-                 ON CONFLICT (conversation_id, member_id) DO UPDATE SET {column} = excluded.{column}, updated_at = now()"""),
+                 ON CONFLICT (conversation_id, member_id)
+                 DO UPDATE SET {column} = excluded.{column}, updated_at = now()"""),
         {"id": stable("conversation_participant", cid, actor), "c": cid, "m": actor, "v": value})
     return {column: value}
 
@@ -498,7 +511,11 @@ def history(conversation_id: UUID, p: CurrentPrincipal, before: datetime | None 
                                      FROM message_reaction r WHERE r.message_id = x.id), '[]') AS reactions
                     FROM message x JOIN member m ON m.id = x.author_id
                     WHERE x.conversation_id = :c
-                      AND (CAST(:b AS timestamptz) IS NULL OR (x.created_at, x.id) < (CAST(:b AS timestamptz), CAST(:bi AS uuid)))
+                      AND (
+                          CAST(
+                              :b AS timestamptz
+                          ) IS NULL OR (x.created_at, x.id) < (CAST(:b AS timestamptz), CAST(:bi AS uuid))
+                      )
                     ORDER BY x.created_at DESC, x.id DESC LIMIT :n"""),
             {"c": conversation_id, "b": before, "bi": before_id or UUID(int=0), "n": limit + 1}).mappings().all()
     page = []

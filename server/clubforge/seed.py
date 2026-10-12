@@ -202,14 +202,18 @@ def build() -> None:
                       pvis=rnd.choices(["all", "responsible"], [9, 1])[0])
     for i in range(20):
         d = TODAY + timedelta(days=rnd.randint(-60, 200))
-        add_event(f"verein-{i}", f"{rnd.choice(['Vereinslauf', 'Arbeitseinsatz', 'Infoabend', 'Saisonabschluss'])} {i + 1}",
+        kind = rnd.choice(["Vereinslauf", "Arbeitseinsatz", "Infoabend", "Saisonabschluss"])
+        add_event(f"verein-{i}", f"{kind} {i + 1}",
                   at_local(d, rnd.choice([10, 14, 18]), 0), 120, None, "club", [], [ada], ada)
     for i in range(15):
         inv = rnd.sample(active_ids, rnd.randint(3, 12))
-        add_event(f"privat-{i}", f"Private Runde {i + 1}", at_local(TODAY + timedelta(days=rnd.randint(-40, 90)), 17, 0),
-                  90, None, "private", [], [inv[0]], inv[0], invite=inv[1:], pvis=rnd.choice(["all", "responsible"]))
+        add_event(f"privat-{i}", f"Private Runde {i + 1}",
+                  at_local(TODAY + timedelta(days=rnd.randint(-40, 90)), 17, 0), 90, None, "private", [],
+                  [inv[0]], inv[0], invite=inv[1:], pvis=rnd.choice(["all", "responsible"]))
     # ein gelöschtes Event (darf nirgends auftauchen)
-    add_event("geloescht", "Gelöschter Termin", at_local(TODAY + timedelta(days=3), 18, 0), 60, None, "club", [], [ada], ada)
+    add_event(
+        "geloescht", "Gelöschter Termin", at_local(TODAY + timedelta(days=3), 18, 0), 60, None, "club", [], [ada], ada
+    )
 
     # ------------------------------------------------ Zusagen
     ev_by_id = {e[0]: e for e in events}
@@ -291,11 +295,18 @@ def build() -> None:
         copy(conn, "event_rudel", ["id", "event_id", "rudel_id"], event_rudel)
         copy(conn, "event_invitee", ["id", "event_id", "member_id"], invitees)
         copy(conn, "event_responsible", ["id", "event_id", "member_id"], responsibles)
-        copy(conn, "occurrence", ["id", "event_id", "original_local_date", "start_at", "end_at", "in_window"], occurrences)
+        copy(
+            conn, "occurrence", ["id", "event_id", "original_local_date", "start_at", "end_at", "in_window"],
+            occurrences
+        )
         copy(conn, "commitment", ["id", "occurrence_id", "member_id", "status", "waitlist_pos", "set_by"], commitments)
         conn.execute("""INSERT INTO occurrence_stats (id, going, maybe, declined, waitlist)
-                        SELECT o.id, count(*) FILTER (WHERE c.status = 'going'), count(*) FILTER (WHERE c.status = 'maybe'),
-                               count(*) FILTER (WHERE c.status = 'declined'), count(*) FILTER (WHERE c.status = 'waitlist')
+                        SELECT o.id, count(
+                            *
+                        ) FILTER (WHERE c.status = 'going'), count(*) FILTER (WHERE c.status = 'maybe'),
+                               count(
+                                   *
+                               ) FILTER (WHERE c.status = 'declined'), count(*) FILTER (WHERE c.status = 'waitlist')
                         FROM occurrence o LEFT JOIN commitment c ON c.occurrence_id = o.id GROUP BY o.id""")
         copy(conn, "conversation", ["id", "kind", "rudel_id", "last_message_at"],
              [(c[0], c[1], c[2], last_at.get(c[0])) for c in conversations])
@@ -325,7 +336,7 @@ def rudel_fixture() -> None:
             conn.execute("INSERT INTO department (id, name, sort) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
                          (stable("department", key), name, sort))
         for icon, key in icon_dept.items():
-            conn.execute("UPDATE rudel SET department_id = %s WHERE department_id IS NULL AND icon = %s AND kind = 'normal'",
+            conn.execute("UPDATE rudel SET department_id = %s WHERE department_id IS NULL AND icon = %s AND kind = 'normal'",  # noqa: E501
                          (stable("department", key), icon))
         for who, role in (("ada", "Vorstand"), ("tom", "Trainer:in")):
             conn.execute("""INSERT INTO member_role (id, member_id, club_role_id)
@@ -350,7 +361,8 @@ def rudel_fixture() -> None:
         for who in ("tom", "mia"):
             conn.execute("""INSERT INTO rudel_membership (id, rudel_id, member_id, role, source)
                             VALUES (%s, %s, %s, %s, 'auto') ON CONFLICT DO NOTHING""",
-                         (stable("rudel_membership", auto, p[who]), auto, p[who], "admin" if who == "tom" else "member"))
+                         (stable("rudel_membership", auto, p[who]), auto, p[who],
+                          "admin" if who == "tom" else "member"))
         conn.execute("INSERT INTO conversation (id, kind, rudel_id) VALUES (%s, 'channel', %s) ON CONFLICT DO NOTHING",
                      (stable("channel", auto), auto))
         # Archiviertes Rudel: lesbar, aber kein Schreiben und kein Beitritt (F-RUD-05 AK3)
@@ -398,10 +410,11 @@ def events_fixture() -> None:
             oid = stable("occurrence", eid, start.date().isoformat())
             utc = start.replace(tzinfo=ZoneInfo("Europe/Berlin")).astimezone(UTC)
             conn.execute("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at, in_window)
-                            VALUES (%s, %s, %s, %s, %s, true)""", (oid, eid, start.date(), utc, utc + timedelta(hours=2)))
+                            VALUES (%s, %s, %s, %s, %s, true)""",
+                         (oid, eid, start.date(), utc, utc + timedelta(hours=2)))
             conn.execute("INSERT INTO occurrence_stats (id) VALUES (%s)", (oid,))
         # früherer Titel kollidierte mit dem Termin „Geburtstagsüberraschung“ des Testvereins (E2E zählt nach Titel)
-        conn.execute("UPDATE event SET title = 'Überraschungsfeier (fiktiv)' WHERE id = %s AND title <> 'Überraschungsfeier (fiktiv)'",
+        conn.execute("UPDATE event SET title = 'Überraschungsfeier (fiktiv)' WHERE id = %s AND title <> 'Überraschungsfeier (fiktiv)'",  # noqa: E501
                      (eid,))
         conn.commit()
     print("Termin-Daten ergänzt")
@@ -418,9 +431,9 @@ def chats_fixture() -> None:
     rudel = {k: stable("rudel", k) for k in ("schwimmen", "rad", "lauf", "kasse", "wettkampf")}
 
     with connect() as conn:
-        def create(cid: UUID, kind: str, creator: UUID, *, rudel_id: UUID | None = None, occurrence_id: UUID | None = None,
-                   subject: str | None = None, people: list[UUID] | None = None, admins_only: bool = False,
-                   locked: bool = False) -> bool:
+        def create(cid: UUID, kind: str, creator: UUID, *, rudel_id: UUID | None = None,
+                   occurrence_id: UUID | None = None, subject: str | None = None, people: list[UUID] | None = None,
+                   admins_only: bool = False, locked: bool = False) -> bool:
             done = conn.execute(
                 """INSERT INTO conversation (id, kind, rudel_id, occurrence_id, subject, admins_only_post, locked,
                                              created_by, participant_ids)
@@ -444,7 +457,8 @@ def chats_fixture() -> None:
 
         def read_until(cid: UUID, who: UUID, mid: UUID) -> None:
             conn.execute(
-                """INSERT INTO conversation_participant (id, conversation_id, member_id, last_read_message_id, last_read_at)
+                """INSERT INTO conversation_participant
+                       (id, conversation_id, member_id, last_read_message_id, last_read_at)
                    SELECT %s, %s, %s, id, created_at FROM message WHERE id = %s
                    ON CONFLICT (conversation_id, member_id) DO UPDATE SET
                      last_read_message_id = excluded.last_read_message_id, last_read_at = excluded.last_read_at""",
@@ -470,7 +484,7 @@ def chats_fixture() -> None:
             for i in range(6):
                 say(t, f"alt{i}", tom if i % 2 else mia, f"Alter Beitrag {i + 1}", (100 + 10 * i) * 24 * 60)
             neu = say(t, "neu", tom, "Aktueller Beitrag", 30)
-            conn.execute("UPDATE message SET in_window = false WHERE conversation_id = %s AND created_at < now() - interval '90 days'", (t,))
+            conn.execute("UPDATE message SET in_window = false WHERE conversation_id = %s AND created_at < now() - interval '90 days'", (t,))  # noqa: E501
             read_until(t, mia, neu)
         t = stable("topic", "kassenpruefung")
         if create(t, "topic", ada, rudel_id=rudel["kasse"], subject="Kassenprüfung 2026"):
@@ -493,8 +507,14 @@ def chats_fixture() -> None:
             return row[0] if row else None
 
         for key, creator, lines, whose in (
-            ("ueberraschung", ada, [(ada, "Psst: Treffpunkt ist die Terrasse, nicht der Saal."), (pia, "Ich bringe den Kuchen mit.")], None),
-            ("schwimmtraining", tom, [(tom, "Heute Bahn 3 und 4, bitte Pull-Buoys mitbringen."), (mia, "Komme fünf Minuten später.")], None),
+            (
+                "ueberraschung", ada,
+                [(ada, "Psst: Treffpunkt ist die Terrasse, nicht der Saal."), (pia, "Ich bringe den Kuchen mit.")], None
+            ),
+            (
+                "schwimmtraining", tom,
+                [(tom, "Heute Bahn 3 und 4, bitte Pull-Buoys mitbringen."), (mia, "Komme fünf Minuten später.")], None
+            ),
             ("vereinsabend", ada, [(ada, "Es gibt Suppe und Brot, bitte Anmeldung nicht vergessen.")], None),
             ("kassenpruefung", ada, [(ada, "Unterlagen liegen im Vereinsheim bereit.")], None),
             # Mia ist nicht eingeladen, hat aber zugesagt: Zugang über die eigene Zusage (F-EVT-07 AK3)
@@ -504,7 +524,9 @@ def chats_fixture() -> None:
             if o is None:
                 continue
             c = event_chat_id(o)
-            starter = creator or conn.execute("SELECT created_by FROM event WHERE id = %s", (stable("event", key),)).fetchone()[0]
+            starter = creator or conn.execute(
+                "SELECT created_by FROM event WHERE id = %s", (stable("event", key),)
+            ).fetchone()[0]
             if create(c, "event", starter, occurrence_id=o):
                 for i, (who, body) in enumerate(lines):
                     say(c, str(i), who or starter, body, 120 - 10 * i)
@@ -538,7 +560,7 @@ def chats_fixture() -> None:
 
 
 def e2e_fixture() -> None:
-    """Frische Termine für einen E2E-Lauf: Limit 1 mit Warteliste, Limit 1 ohne Warteliste (Ablehnung), unbegrenzt (Latenz)."""
+    """Frische Termine für einen E2E-Lauf: Limit 1 mit/ohne Warteliste (Ablehnung), unbegrenzt (Latenz)."""
     run = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
     tom = stable("member", PERSONAS["tom"][0])
     schwimmen = stable("rudel", "schwimmen")
@@ -546,7 +568,7 @@ def e2e_fixture() -> None:
     with connect() as conn:
         # Termine früherer Läufe (E2E-Fixtures und Pytest-Reste) entfernen: Die Terminliste der App zeigt höchstens
         # 300 Termine, bei Mia lag der neue Serientermin sonst dahinter (11-termine)
-        conn.execute("UPDATE event SET deleted_at = now() WHERE deleted_at IS NULL AND (title LIKE 'E2E %' OR title LIKE 'Pytest-%')")
+        conn.execute("UPDATE event SET deleted_at = now() WHERE deleted_at IS NULL AND (title LIKE 'E2E %' OR title LIKE 'Pytest-%')")  # noqa: E501
         # Rudel früherer Läufe stilllegen: Sonst wächst mit jedem Lauf die Zahl der Buckets von Tom und Ada
         conn.execute("""DELETE FROM rudel_membership WHERE rudel_id IN (
                           SELECT id FROM rudel WHERE name LIKE 'E2E %' AND kind = 'normal')""")
@@ -563,7 +585,8 @@ def e2e_fixture() -> None:
         for key, title, cap, wl in [("limit", "E2E Kapazität", 1, True), ("ablehnung", "E2E Ablehnung", 1, False),
                                     ("latenz", "E2E Latenz", None, True)]:
             eid = stable("e2e", run, key)
-            conn.execute("""INSERT INTO event (id, title, local_start, duration_min, visibility, capacity, waitlist, created_by)
+            conn.execute("""INSERT INTO event
+                                (id, title, local_start, duration_min, visibility, capacity, waitlist, created_by)
                             VALUES (%s, %s, %s, 60, 'rudel', %s, %s, %s)""",
                          (eid, f"{title} {run}", start.replace(tzinfo=None), cap, wl, tom))
             conn.execute("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (%s, %s, %s)",

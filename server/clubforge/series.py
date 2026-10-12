@@ -46,7 +46,8 @@ class Existing:
 @dataclass
 class Plan:
     insert: list[Occ] = field(default_factory=list)
-    retime: list[tuple[UUID, Occ]] = field(default_factory=list)  # neue Zeit (Einzeltermin: auch Datum), Identität bleibt
+    # neue Zeit (Einzeltermin: auch Datum), Identität bleibt
+    retime: list[tuple[UUID, Occ]] = field(default_factory=list)
     delete: list[UUID] = field(default_factory=list)  # ohne Abhängigkeiten
     cancel: list[UUID] = field(default_factory=list)  # mit Abhängigkeiten: abgesagt, „Serie geändert“
     revive: list[UUID] = field(default_factory=list)  # wegen Serienänderung abgesagt, Datum gibt es wieder
@@ -57,12 +58,13 @@ class Plan:
 
     def summary(self) -> dict:
         """Für den Dialog vor dem Speichern (F-EVT-05 AK4)."""
-        return {"neu": len(self.insert), "verschoben": len(self.retime), "entfallen": len(self.delete) + len(self.cancel),
-                "abgesagt_wegen_zusagen": len(self.cancel), "wieder_aktiv": len(self.revive)}
+        return {"neu": len(self.insert), "verschoben": len(self.retime),
+                "entfallen": len(self.delete) + len(self.cancel), "abgesagt_wegen_zusagen": len(self.cancel),
+                "wieder_aktiv": len(self.revive)}
 
 
 def reconcile(rule: Rule, existing: list[Existing], today: date, horizon_days: int = HORIZON_DAYS) -> Plan:
-    """Soll/Ist-Abgleich ab `today`. Idempotent: Wird der Plan angewendet, ergibt ein zweiter Aufruf einen leeren Plan."""
+    """Soll/Ist-Abgleich ab `today`. Idempotent: Nach Anwenden des Plans ergibt ein zweiter Aufruf einen leeren Plan."""
     window_to = today + timedelta(days=horizon_days)
     plan = Plan()
     if rule.rrule is None:
@@ -110,7 +112,9 @@ def apply(plan: Plan, existing: list[Existing], new_id) -> list[Existing]:
     for i in plan.revive:
         by_id[i] = replace(by_id[i], cancelled=False, cancel_reason=None)
     for i, occ in plan.retime:
-        by_id[i] = replace(by_id[i], original_local_date=occ.original_local_date, start_at=occ.start_at, end_at=occ.end_at)
+        by_id[
+            i
+        ] = replace(by_id[i], original_local_date=occ.original_local_date, start_at=occ.start_at, end_at=occ.end_at)
     for occ in plan.insert:
         i = new_id()
         by_id[i] = Existing(i, occ.original_local_date, occ.start_at, occ.end_at)

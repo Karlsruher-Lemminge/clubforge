@@ -1,6 +1,6 @@
-from alembic import context
 from sqlalchemy import create_engine
 
+from alembic import context
 from clubforge.config import settings
 
 engine = create_engine(settings.db_url)

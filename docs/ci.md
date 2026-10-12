@@ -16,7 +16,7 @@ Runner wird nichts installiert (Docker, `curl`, `openssl` und `python3` bringt `
 ### `ci.yml`
 
 - **lint**: `ruff check` im offiziellen ruff-Image (Version wie in `server/uv.lock`). Konfiguration steht in
-  `server/pyproject.toml`. Der Job ist vorläufig `continue-on-error` (siehe „Bekannte Punkte").
+  `server/pyproject.toml`. Der Job ist blockierend.
 - **app**: im Container `node:22.20.0-bookworm-slim` `pnpm install --frozen-lockfile`, `pnpm typecheck`
   (tsc für `@clubforge/core` und `apps/mobile`) und `pnpm test` (Vitest); danach der Web-Export über
   `apps/mobile/Dockerfile`.
@@ -64,10 +64,6 @@ Der Test darf nie abgeschwächt werden, nur damit er grün wird.
 
 ## Bekannte Punkte
 
-- **Lint ist nicht blockierend.** Der bestehende Code verletzt die konfigurierten Regeln: u. a. Zeilen über 110
-  Zeichen in `tests/test_contract.py`, `test_ical.py`, `test_recurrence.py`, `test_auth_search.py`,
-  `test_series.py` (E501) und unsortierte Importe in `tests/test_contract.py` (I001). Einmal `ruff check --fix`
-  und Umbrüche, dann `continue-on-error` im Job `lint` entfernen.
 - **Laufzeit des Seeds.** Der Seed erzeugt 100.000 Nachrichten; PowerSync repliziert sie mit. Das kostet in
   der CI einige Minuten und gehört in jeden `server`-Lauf. Ein kleinerer Seed für die CI wäre eine Code-Änderung.
 - **Architektur.** Die Spike-Messungen laufen auf arm64; die CI läuft auf amd64. Die verwendeten Images sind
