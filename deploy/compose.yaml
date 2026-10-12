@@ -263,6 +263,10 @@ networks:
     driver_opts:
       # fester Name, damit die Host-Firewall das Netz gezielt freigeben kann
       com.docker.network.bridge.name: br-clubforge
+    ipam:
+      config:
+        # fest statt aus Dockers Pool: Die Host-Firewall prüft Quell- und Zieladressen auf der Bridge
+        - subnet: ${CF_SUBNET:-172.18.0.0/16}
 
 volumes:
   pgdata:
