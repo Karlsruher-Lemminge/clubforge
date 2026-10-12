@@ -10,6 +10,7 @@ import random
 import sys
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import psycopg
 from faker import Faker
@@ -380,6 +381,21 @@ def events_fixture() -> None:
                                   ORDER BY o.start_at LIMIT 1""", (stable("rudel", "schwimmen"),)).fetchone()[0]
             conn.execute("INSERT INTO occurrence_responsible (id, occurrence_id, member_id) VALUES (%s, %s, %s)",
                          (stable("occurrence_responsible", oid, eva), oid, eva))
+        # Privates Event, das Mia angelegt hat, ohne sich einzuladen: sichtbar nur über den Ersteller (F-EVT-08 AK3)
+        mia, pia = stable("member", PERSONAS["mia"][0]), stable("member", PERSONAS["pia"][0])
+        eid = stable("event", "ersteller-privat")
+        start = datetime.combine(date.today() + timedelta(days=10), datetime.min.time()).replace(hour=18)
+        if not conn.execute("SELECT 1 FROM event WHERE id = %s", (eid,)).fetchone():
+            conn.execute("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
+                            VALUES (%s, 'Geburtstagsüberraschung (fiktiv)', %s, 120, 'private', %s)""",
+                         (eid, start, mia))
+            conn.execute("INSERT INTO event_invitee (id, event_id, member_id) VALUES (%s, %s, %s)",
+                         (stable("event_invitee", eid, pia), eid, pia))
+            oid = stable("occurrence", eid, start.date().isoformat())
+            utc = start.replace(tzinfo=ZoneInfo("Europe/Berlin")).astimezone(UTC)
+            conn.execute("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at, in_window)
+                            VALUES (%s, %s, %s, %s, %s, true)""", (oid, eid, start.date(), utc, utc + timedelta(hours=2)))
+            conn.execute("INSERT INTO occurrence_stats (id) VALUES (%s)", (oid,))
         conn.commit()
     print("Termin-Daten ergänzt")
 

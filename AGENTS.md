@@ -62,6 +62,11 @@ Wer sehen darf, was, ist dreifach umgesetzt und muss **immer gemeinsam** geände
 Suche. Ändert sich eine Regel, müssen alle drei Stellen und ggf. der Test angepasst werden, sonst schlägt er fehl.
 Den Test nie abschwächen, nur damit er grün wird.
 
+Schreiben in Commands läuft als `cf_api` unter RLS. Kein `INSERT … ON CONFLICT` und kein `RETURNING` auf
+Zeilen, die für die handelnde Person erst nach dem Schreiben sichtbar werden (z. B. `event_rudel` eines gerade
+angelegten Events): Postgres prüft dabei auch die SELECT-Policy. Muster: vorhandene Zeilen lesen, fehlende
+einfügen (`_set_links` in `server/clubforge/events.py`).
+
 ### Zielgruppen-Spalten (`aud_*`)
 
 - `aud_club`, `aud_rudel`, `aud_members`, `aud_always` auf `event`, `occurrence`, `occurrence_stats` und
