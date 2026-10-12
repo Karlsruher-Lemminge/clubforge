@@ -7,8 +7,9 @@ import { View } from 'react-native';
 
 import { type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel } from '../../src/data';
 import { useMe } from '../../src/session';
-import { Avatar, Body, Button, Card, Empty, Muted, Pill, Row, Screen, Title } from '../../src/ui/kit';
+import { Avatar, Button, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Section, StatusPill } from '../../src/ui/kit';
 import { VISIBILITY } from '../../src/ui/rudel-meta';
+import { useTheme } from '../../src/ui/theme';
 
 const NONE = 'Abteilungsübergreifend';
 
@@ -26,16 +27,16 @@ function Groups({ rows, render }: { rows: RudelRow[]; render: (r: RudelRow) => R
   return (
     <>
       {groups.map(([name, items]) => (
-        <View key={name} style={{ gap: 8 }}>
-          <Muted style={{ fontWeight: '700', textTransform: 'uppercase', fontSize: 12 }}>{name}</Muted>
-          {items.map(render)}
-        </View>
+        <Section key={name} title={name}>
+          <Group>{items.map(render)}</Group>
+        </Section>
       ))}
     </>
   );
 }
 
 export default function RudelList() {
+  const t = useTheme();
   const me = useMe();
   const db = usePowerSync();
   const mine = useMyRudel();
@@ -45,72 +46,60 @@ export default function RudelList() {
   const hidden = mine.data.filter((r) => r.hidden && !r.archived_at);
   const archived = mine.data.filter((r) => r.archived_at);
 
-  const mineCard = (r: RudelRow) => (
-    <Card key={r.id} testID={`rudel-${r.id}`} onPress={() => router.push(`/rudel/${r.id}`)}>
-      <Row>
-        <Avatar name={r.name} color={r.color} size={40} />
-        <View style={{ flex: 1 }}>
-          <Body style={{ fontWeight: '700' }}>{r.name}</Body>
-          <Muted>
-            {r.member_count} Mitglieder
-            {r.last_message_at ? ` · zuletzt ${fmtDay(r.last_message_at)} ${fmtTime(r.last_message_at)}` : ''}
-          </Muted>
-        </View>
-        {r.my_role === 'admin' ? <Pill label="Admin" color="#095291" /> : null}
-      </Row>
-    </Card>
+  const mineRow = (r: RudelRow) => (
+    <ListRow
+      key={r.id}
+      testID={`rudel-${r.id}`}
+      onPress={() => router.push(`/rudel/${r.id}`)}
+      leading={<Avatar name={r.name} color={r.color} size={40} />}
+      title={r.name}
+      subtitle={`${r.member_count} Mitglieder${r.last_message_at ? `, zuletzt ${fmtDay(r.last_message_at)} ${fmtTime(r.last_message_at)}` : ''}`}
+      trailing={r.my_role === 'admin' ? <StatusPill label="Admin" color={t.primary} /> : undefined}
+    />
   );
 
   return (
     <Screen testID="rudel-list">
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Title>Deine Rudel</Title>
-        {isAdmin ? <Button testID="rudel-create" label="Rudel anlegen" onPress={() => router.push('/rudel/neu')} /> : null}
-      </Row>
-      {!mine.isLoading && visible.length === 0 ? <Empty>Du bist noch in keinem Rudel.</Empty> : null}
-      <Groups rows={visible} render={mineCard} />
+      <ScreenHeader title="Rudel" actions={isAdmin ? <PrimaryAction testID="rudel-create" label="Rudel anlegen" onPress={() => router.push('/rudel/neu')} /> : undefined} />
+      {!mine.isLoading && visible.length === 0 ? <EmptyState>Du bist noch in keinem Rudel. Unten findest du offene Rudel zum Beitreten.</EmptyState> : null}
+      <Groups rows={visible} render={mineRow} />
       {hidden.length ? (
-        <View testID="rudel-hidden" style={{ gap: 8 }}>
-          <Muted style={{ fontWeight: '700', textTransform: 'uppercase', fontSize: 12 }}>Ausgeblendet</Muted>
-          {hidden.map(mineCard)}
-        </View>
+        <Section testID="rudel-hidden" title="Ausgeblendet">
+          <Group>{hidden.map(mineRow)}</Group>
+        </Section>
       ) : null}
 
-      <Title style={{ marginTop: 16 }}>Entdecken</Title>
-      <View testID="discover-list" style={{ gap: 12 }}>
-        {!discover.isLoading && discover.data.length === 0 ? <Empty>Keine weiteren Rudel zum Beitreten.</Empty> : null}
+      <View testID="discover-list" style={{ gap: 16 }}>
+        <Section title="Entdecken">
+          {!discover.isLoading && discover.data.length === 0 ? <EmptyState>Keine weiteren Rudel zum Beitreten.</EmptyState> : null}
+        </Section>
         <Groups
           rows={discover.data}
           render={(r) => (
-            <Card key={r.id} testID={`discover-${r.id}`} onPress={() => router.push(`/rudel/${r.id}`)}>
-              <Row>
-                <Avatar name={r.name} color={r.color} size={40} />
-                <View style={{ flex: 1 }}>
-                  <Body style={{ fontWeight: '700' }}>{r.name}</Body>
-                  <Muted>
-                    {r.member_count} Mitglieder · {VISIBILITY[r.visibility].label}
-                  </Muted>
-                </View>
-                {r.request_status === 'pending' ? (
-                  <Pill testID={`requested-${r.id}`} label="Angefragt" color="#7c3aed" />
+            <ListRow
+              key={r.id}
+              testID={`discover-${r.id}`}
+              onPress={() => router.push(`/rudel/${r.id}`)}
+              chevron={false}
+              leading={<Avatar name={r.name} color={r.color} size={40} />}
+              title={r.name}
+              subtitle={`${r.member_count} Mitglieder, ${VISIBILITY[r.visibility].label}`}
+              trailing={
+                r.request_status === 'pending' ? (
+                  <StatusPill testID={`requested-${r.id}`} label="Angefragt" color={t.waitlist} />
                 ) : (
-                  <Button
-                    testID={`join-${r.id}`}
-                    label={r.visibility === 'open' ? 'Beitreten' : 'Anfragen'}
-                    onPress={() => void joinRudel(db, me, r.id, r.visibility)}
-                  />
-                )}
-              </Row>
-            </Card>
+                  <Button testID={`join-${r.id}`} kind="secondary" label={r.visibility === 'open' ? 'Beitreten' : 'Anfragen'} onPress={() => void joinRudel(db, me, r.id, r.visibility)} />
+                )
+              }
+            />
           )}
         />
       </View>
 
       {archived.length ? (
-        <View testID="rudel-archived" style={{ gap: 8 }}>
-          <Muted style={{ fontWeight: '700', textTransform: 'uppercase', fontSize: 12 }}>Archiviert</Muted>
-          {archived.map(mineCard)}
-        </View>
+        <Section testID="rudel-archived" title="Archiviert">
+          <Group>{archived.map(mineRow)}</Group>
+        </Section>
       ) : null}
     </Screen>
   );

@@ -2,10 +2,13 @@
 import { useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Platform, Share } from 'react-native';
+import { Linking, Platform, Share, View } from 'react-native';
 
 import { useMe, useSession } from '../src/session';
-import { Avatar, Body, Button, Card, Muted, Row, Screen, Title } from '../src/ui/kit';
+import { FAMILY, FS } from '../src/ui/fonts';
+import { Bell, Pencil } from '../src/ui/icons';
+import { Avatar, Button, Group, ListRow, Screen, Section, Segmented, Text } from '../src/ui/kit';
+import { useTheme } from '../src/ui/theme';
 
 interface IcalToken {
   url: string;
@@ -14,6 +17,7 @@ interface IcalToken {
 }
 
 export default function Profile() {
+  const t = useTheme();
   const me = useMe();
   const { auth, logout } = useSession();
   const { data } = useQuery<{ display_name: string; avatar_color: string | null }>(
@@ -43,75 +47,74 @@ export default function Profile() {
     else await Share.share({ message: token.url });
     setCopied(true);
   };
+  const setMode = (mode: 'mine' | 'all') => void run(auth.apiSend('PATCH', '/api/v1/me/ical-token', { mode, rudel_ids: [] }));
 
   return (
     <Screen testID="profile">
-      <Row>
-        <Avatar id={me} name={data[0]?.display_name} color={data[0]?.avatar_color} size={48} />
-        <Title>{data[0]?.display_name ?? 'Profil'}</Title>
-      </Row>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64 }}>
+        <Avatar id={me} name={data[0]?.display_name} color={data[0]?.avatar_color} size={56} />
+        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, color: t.text, flex: 1 }}>
+          {data[0]?.display_name ?? 'Profil'}
+        </Text>
+      </View>
 
-      <Card testID="profile-card">
-        <Body style={{ fontWeight: '700' }}>Mein Profil</Body>
-        <Muted>Anzeigename und optionale Angaben wie Telefon oder Strava. Du entscheidest pro Feld, wer es sieht.</Muted>
-        <Button testID="profile-edit-open" label="Profil bearbeiten" onPress={() => router.push('/profil/bearbeiten')} />
-      </Card>
+      <View style={{ maxWidth: 720, gap: 20 }}>
+        <Group testID="profile-card">
+          <ListRow
+            testID="profile-edit-open"
+            icon={Pencil}
+            title="Profil bearbeiten"
+            subtitle="Anzeigename und Angaben wie Telefon oder Strava. Du entscheidest pro Feld, wer es sieht."
+            onPress={() => router.push('/profil/bearbeiten')}
+          />
+        </Group>
 
-      <Card testID="profile-notifications">
-        <Body style={{ fontWeight: '700' }}>Benachrichtigungen</Body>
-        <Muted>Push, Mail und Glocke pro Ereignis sowie deine Ruhezeit.</Muted>
-        <Button testID="profile-notifications-open" label="Benachrichtigungen einstellen" onPress={() => router.push('/profil/benachrichtigungen')} />
-      </Card>
+        <Group testID="profile-notifications">
+          <ListRow
+            testID="profile-notifications-open"
+            icon={Bell}
+            title="Benachrichtigungen einstellen"
+            subtitle="Push, Mail und Glocke pro Ereignis sowie deine Ruhezeit."
+            onPress={() => router.push('/profil/benachrichtigungen')}
+          />
+        </Group>
 
-      <Card testID="ical">
-        <Body style={{ fontWeight: '700' }}>Kalender-Abo</Body>
-        <Muted>
-          Deine Termine in Apple, Google oder Outlook Kalender. Der Link ist geheim – wer ihn kennt, sieht diese Termine.
-        </Muted>
-        {error ? <Muted>{error}</Muted> : null}
-        {!token ? (
-          <Button testID="ical-create" label="Kalender-Abo einrichten" onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
-        ) : (
-          <>
-            <Row style={{ flexWrap: 'wrap' }}>
-              <Button
-                kind="toggle"
-                testID="ical-mode-mine"
-                label="Nur meine Zusagen"
-                active={token.scope.mode === 'mine'}
-                onPress={() => void run(auth.apiSend('PATCH', '/api/v1/me/ical-token', { mode: 'mine', rudel_ids: [] }))}
+        <Section title="Kalender-Abo" testID="ical">
+          <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
+            Deine Termine in Apple, Google oder Outlook Kalender. Der Link ist geheim: Wer ihn kennt, sieht diese Termine.
+          </Text>
+          {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
+          {!token ? (
+            <Button testID="ical-create" label="Kalender-Abo einrichten" onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
+          ) : (
+            <View style={{ gap: 12 }}>
+              <Segmented
+                value={token.scope.mode === 'all' ? 'all' : 'mine'}
+                onChange={setMode}
+                options={[
+                  { key: 'mine', label: 'Nur meine Zusagen', testID: 'ical-mode-mine' },
+                  { key: 'all', label: 'Alle meine Termine', testID: 'ical-mode-all' },
+                ]}
               />
-              <Button
-                kind="toggle"
-                testID="ical-mode-all"
-                label="Alle meine Termine"
-                active={token.scope.mode === 'all'}
-                onPress={() => void run(auth.apiSend('PATCH', '/api/v1/me/ical-token', { mode: 'all', rudel_ids: [] }))}
-              />
-            </Row>
-            <Muted testID="ical-url" style={{ fontSize: 12 }}>
-              {token.url}
-            </Muted>
-            <Row style={{ flexWrap: 'wrap' }}>
-              <Button kind="secondary" label="In Apple Kalender öffnen" onPress={() => void Linking.openURL(token.webcal_url)} />
-              <Button
-                kind="secondary"
-                label="Zu Google Kalender hinzufügen"
-                onPress={() => void Linking.openURL(`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(token.webcal_url)}`)}
-              />
-              <Button kind="secondary" testID="ical-copy" label={copied ? 'Kopiert' : 'Link kopieren'} onPress={() => void copy()} />
-            </Row>
-            <Button
-              kind="secondary"
-              testID="ical-rotate"
-              label="Neuen Link erzeugen (alter wird ungültig)"
-              onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))}
-            />
-          </>
-        )}
-      </Card>
+              <Text testID="ical-url" selectable style={{ fontSize: FS.xs, color: t.muted }}>
+                {token.url}
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Button kind="secondary" label="In Apple Kalender öffnen" onPress={() => void Linking.openURL(token.webcal_url)} />
+                <Button
+                  kind="secondary"
+                  label="Zu Google Kalender hinzufügen"
+                  onPress={() => void Linking.openURL(`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(token.webcal_url)}`)}
+                />
+                <Button kind="secondary" testID="ical-copy" label={copied ? 'Kopiert' : 'Link kopieren'} onPress={() => void copy()} />
+              </View>
+              <Button kind="ghost" testID="ical-rotate" label="Neuen Link erzeugen, der alte wird ungültig" onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
+            </View>
+          )}
+        </Section>
 
-      <Button kind="secondary" testID="profile-logout" label="Abmelden" onPress={() => void logout()} />
+        <Button kind="secondary" testID="profile-logout" label="Abmelden" onPress={() => void logout()} />
+      </View>
     </Screen>
   );
 }

@@ -1,11 +1,11 @@
 /** Suche über den Server (pg_search, Rechte per RLS; SPEC-v2 § 6). Braucht eine Verbindung. */
 import { useStatus } from '@powersync/react';
 import { useEffect, useState } from 'react';
-import { TextInput } from 'react-native';
+import { View } from 'react-native';
 
 import { useSession } from '../src/session';
-import { Body, Card, Muted, Screen, Title } from '../src/ui/kit';
-import { useTheme } from '../src/ui/theme';
+import { CalendarDays, MessageCircle } from '../src/ui/icons';
+import { EmptyState, Group, ListRow, Screen, ScreenHeader, TextField } from '../src/ui/kit';
 
 interface Hit {
   type: 'event' | 'message';
@@ -15,7 +15,6 @@ interface Hit {
 }
 
 export default function Search() {
-  const t = useTheme();
   const { auth } = useSession();
   const status = useStatus();
   const [q, setQ] = useState('');
@@ -41,25 +40,33 @@ export default function Search() {
 
   return (
     <Screen testID="search">
-      <Title>Suche</Title>
-      <TextInput
+      <ScreenHeader title="Suche" />
+      <TextField
         testID="search-input"
+        label="Suchbegriff"
         value={q}
         onChangeText={setQ}
         placeholder="Termine und Nachrichten durchsuchen"
-        placeholderTextColor={t.muted}
         autoFocus
-        style={{ borderWidth: 1, borderColor: t.border, borderRadius: 10, padding: 12, fontSize: 16, color: t.text, backgroundColor: t.surface }}
+        help={!status.connected ? 'Die Suche braucht eine Verbindung.' : undefined}
+        error={error}
       />
-      {!status.connected ? <Muted>Die Suche braucht eine Verbindung.</Muted> : null}
-      {error ? <Muted>{error}</Muted> : null}
-      {hits.map((h) => (
-        <Card key={`${h.type}-${h.id}`} testID="search-hit">
-          <Muted style={{ fontSize: 12 }}>{h.type === 'event' ? 'Termin' : 'Nachricht'}</Muted>
-          <Body style={{ fontWeight: '700' }}>{h.title}</Body>
-          {h.snippet ? <Muted>{h.snippet}</Muted> : null}
-        </Card>
-      ))}
+      {q.trim().length >= 2 && hits.length === 0 && !error && status.connected ? <EmptyState>Nichts gefunden. Probier einen anderen Begriff.</EmptyState> : null}
+      {hits.length ? (
+        <View style={{ maxWidth: 720 }}>
+          <Group>
+            {hits.map((h) => (
+              <ListRow
+                key={`${h.type}-${h.id}`}
+                testID="search-hit"
+                icon={h.type === 'event' ? CalendarDays : MessageCircle}
+                title={h.title}
+                subtitle={h.snippet || (h.type === 'event' ? 'Termin' : 'Nachricht')}
+              />
+            ))}
+          </Group>
+        </View>
+      ) : null}
     </Screen>
   );
 }

@@ -4,11 +4,12 @@
  */
 import { useQuery } from '@powersync/react';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useMyRudel } from '../data';
 import { useSession } from '../session';
-import { Body, Button, Card, Muted, Row } from './kit';
+import { FS } from './fonts';
+import { Button, Card, Chip, Section, SwitchRow, Text } from './kit';
 import { Field } from './rudel-form';
 import { useTheme } from './theme';
 
@@ -120,18 +121,19 @@ export function toFields(v: EventValues) {
   };
 }
 
+const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, alignItems: 'center' as const };
+
 function Choice<T extends string>({ value, options, onChange, testID }: { value: T; options: [T, string][]; onChange: (v: T) => void; testID: string }) {
   return (
-    <Row style={{ flexWrap: 'wrap' }}>
+    <View style={wrap}>
       {options.map(([k, label]) => (
-        <Button key={k} testID={`${testID}-${k}`} kind="toggle" label={label} active={value === k} onPress={() => onChange(k)} />
+        <Chip key={k} testID={`${testID}-${k}`} label={label} selected={value === k} onPress={() => onChange(k)} />
       ))}
-    </Row>
+    </View>
   );
 }
 
 function MemberPicker({ label, selected, onChange, testID }: { label: string; selected: string[]; onChange: (ids: string[]) => void; testID: string }) {
-  const t = useTheme();
   const [q, setQ] = useState('');
   const { data: hits } = useQuery<{ id: string; display_name: string }>(
     "SELECT id, display_name FROM member WHERE ?1 <> '' AND display_name LIKE '%' || ?1 || '%' ORDER BY display_name LIMIT 8",
@@ -142,21 +144,19 @@ function MemberPicker({ label, selected, onChange, testID }: { label: string; se
     [JSON.stringify(selected)],
   );
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 8 }}>
       <Field label={label} value={q} onChange={setQ} testID={testID} />
-      <Row style={{ flexWrap: 'wrap' }}>
-        {chosen.map((m) => (
-          <Pressable key={m.id} onPress={() => onChange(selected.filter((x) => x !== m.id))} style={{ borderWidth: 1, borderColor: t.primary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Text style={{ color: t.primary }}>{m.display_name} ✕</Text>
-          </Pressable>
-        ))}
-      </Row>
+      {chosen.length ? (
+        <View style={wrap}>
+          {chosen.map((m) => (
+            <Chip key={m.id} selected label={`${m.display_name} entfernen`} onPress={() => onChange(selected.filter((x) => x !== m.id))} />
+          ))}
+        </View>
+      ) : null}
       {hits
         .filter((m) => !selected.includes(m.id))
         .map((m) => (
-          <Pressable key={m.id} testID={`${testID}-hit`} onPress={() => (onChange([...selected, m.id]), setQ(''))}>
-            <Body>+ {m.display_name}</Body>
-          </Pressable>
+          <Chip key={m.id} testID={`${testID}-hit`} label={`${m.display_name} hinzufügen`} onPress={() => (onChange([...selected, m.id]), setQ(''))} />
         ))}
     </View>
   );
@@ -201,26 +201,26 @@ export function EventForm({
     return () => clearTimeout(id);
   }, [v, auth]);
 
+  const t = useTheme();
   return (
-    <View testID="event-form" style={{ gap: 12 }}>
+    <View testID="event-form" style={{ gap: 20, maxWidth: 720 }}>
       <Field label="Titel" value={v.title} onChange={(x) => set('title', x)} testID="ev-title" />
-      <Row style={{ gap: 12, flexWrap: 'wrap' }}>
+      <View style={[wrap, { alignItems: 'flex-start' }]}>
         <View style={{ flex: 1, minWidth: 140 }}>
-          <Field label="Datum (JJJJ-MM-TT)" value={v.date} onChange={(x) => set('date', x)} testID="ev-date" />
+          <Field label="Datum" help="JJJJ-MM-TT" value={v.date} onChange={(x) => set('date', x)} testID="ev-date" />
         </View>
         <View style={{ flex: 1, minWidth: 100 }}>
-          <Field label="Beginn (HH:MM)" value={v.time} onChange={(x) => set('time', x)} testID="ev-time" />
+          <Field label="Beginn" help="HH:MM" value={v.time} onChange={(x) => set('time', x)} testID="ev-time" />
         </View>
         <View style={{ flex: 1, minWidth: 100 }}>
-          <Field label="Dauer (Minuten)" value={String(v.duration_min)} onChange={(x) => set('duration_min', Number(x.replace(/\D/g, '')) || 0)} testID="ev-duration" />
+          <Field label="Dauer" help="Minuten" value={String(v.duration_min)} onChange={(x) => set('duration_min', Number(x.replace(/\D/g, '')) || 0)} testID="ev-duration" />
         </View>
-      </Row>
+      </View>
       <Field label="Ort" value={v.location} onChange={(x) => set('location', x)} testID="ev-location" />
       <Field label="Beschreibung" value={v.description} onChange={(x) => set('description', x)} testID="ev-description" multiline />
 
       {!lockRepeat ? (
-        <Card>
-          <Body style={{ fontWeight: '700' }}>Wiederholung</Body>
+        <Section title="Wiederholung">
           <Choice
             testID="ev-repeat"
             value={v.repeat.kind}
@@ -238,18 +238,17 @@ export function EventForm({
             <>
               <Field label="Alle … (Intervall)" value={String(v.repeat.interval)} onChange={(x) => rep({ interval: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-interval" />
               {v.repeat.kind === 'weekly' ? (
-                <Row style={{ flexWrap: 'wrap' }}>
+                <View style={wrap}>
                   {WEEKDAYS.map(([code, label]) => (
-                    <Button
+                    <Chip
                       key={code}
                       testID={`ev-day-${code}`}
-                      kind="toggle"
                       label={label}
-                      active={v.repeat.days.includes(code)}
+                      selected={v.repeat.days.includes(code)}
                       onPress={() => rep({ days: v.repeat.days.includes(code) ? v.repeat.days.filter((d) => d !== code) : [...v.repeat.days, code] })}
                     />
                   ))}
-                </Row>
+                </View>
               ) : null}
               {v.repeat.kind === 'monthly_nth' ? (
                 <Choice testID="ev-nth" value={v.repeat.nth} onChange={(n) => rep({ nth: n })} options={NTH.map(([k, l]) => [k, `am ${l}`])} />
@@ -264,25 +263,24 @@ export function EventForm({
                   ['count', 'Nach Anzahl'],
                 ]}
               />
-              {v.repeat.end === 'until' ? <Field label="Letzter Tag (JJJJ-MM-TT)" value={v.repeat.until} onChange={(x) => rep({ until: x })} testID="ev-until" /> : null}
+              {v.repeat.end === 'until' ? <Field label="Letzter Tag" help="JJJJ-MM-TT" value={v.repeat.until} onChange={(x) => rep({ until: x })} testID="ev-until" /> : null}
               {v.repeat.end === 'count' ? (
                 <Field label="Anzahl Termine" value={String(v.repeat.count)} onChange={(x) => rep({ count: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-count" />
               ) : null}
             </>
           ) : null}
           {preview.length ? (
-            <Muted testID="ev-preview">
+            <Text testID="ev-preview" style={{ fontSize: FS.sm, color: t.muted }}>
               Nächste Termine:{' '}
               {preview
                 .map((x) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(x)))
                 .join(' · ')}
-            </Muted>
+            </Text>
           ) : null}
-        </Card>
+        </Section>
       ) : null}
 
-      <Card>
-        <Body style={{ fontWeight: '700' }}>Wer sieht den Termin?</Body>
+      <Section title="Wer sieht den Termin?">
         <Choice
           testID="ev-visibility"
           value={v.visibility}
@@ -294,44 +292,42 @@ export function EventForm({
           ]}
         />
         {v.visibility === 'rudel' ? (
-          <Row style={{ flexWrap: 'wrap' }}>
+          <View style={wrap}>
             {myRudel.map((r) => (
-              <Button
+              <Chip
                 key={r.id}
                 testID={`ev-rudel-${r.id}`}
-                kind="toggle"
                 label={r.name}
-                active={v.rudel_ids.includes(r.id)}
+                dot={r.color ?? undefined}
+                selected={v.rudel_ids.includes(r.id)}
                 onPress={() => set('rudel_ids', v.rudel_ids.includes(r.id) ? v.rudel_ids.filter((x) => x !== r.id) : [...v.rudel_ids, r.id])}
               />
             ))}
-          </Row>
+          </View>
         ) : null}
         {v.visibility === 'private' ? <MemberPicker label="Eingeladene suchen" selected={v.invitee_ids} onChange={(ids) => set('invitee_ids', ids)} testID="ev-invitees" /> : null}
-      </Card>
+      </Section>
 
-      <Card>
-        <Body style={{ fontWeight: '700' }}>Teilnahme</Body>
-        <Field label="Teilnehmerlimit (leer = keins)" value={v.capacity} onChange={(x) => set('capacity', x.replace(/\D/g, ''))} testID="ev-capacity" />
-        <Field label="Mindestteilnehmer (leer = keine; Verantwortliche bekommen 24 h vorher einen Hinweis)" value={v.min_participants} onChange={(x) => set('min_participants', x.replace(/\D/g, ''))} testID="ev-min-participants" />
-        <Row style={{ flexWrap: 'wrap' }}>
-          <Button kind="toggle" testID="ev-waitlist" label="Warteliste" active={v.waitlist} onPress={() => set('waitlist', !v.waitlist)} />
-          <Button kind="toggle" testID="ev-maybe" label="„Vielleicht“ erlaubt" active={v.allow_maybe} onPress={() => set('allow_maybe', !v.allow_maybe)} />
-          <Button
-            kind="toggle"
+      <Section title="Teilnahme">
+        <Field label="Teilnehmerlimit" help="Leer lassen für kein Limit" value={v.capacity} onChange={(x) => set('capacity', x.replace(/\D/g, ''))} testID="ev-capacity" />
+        <Field label="Mindestteilnehmer" help="Leer lassen für keine. Verantwortliche bekommen 24 Stunden vorher einen Hinweis." value={v.min_participants} onChange={(x) => set('min_participants', x.replace(/\D/g, ''))} testID="ev-min-participants" />
+        <Card>
+          <SwitchRow testID="ev-waitlist" label="Warteliste" value={v.waitlist} onChange={(x) => set('waitlist', x)} />
+          <SwitchRow testID="ev-maybe" label="„Vielleicht“ erlauben" value={v.allow_maybe} onChange={(x) => set('allow_maybe', x)} />
+          <SwitchRow
             testID="ev-pv"
             label="Teilnehmerliste nur für Verantwortliche"
-            active={v.participants_visibility === 'responsible'}
-            onPress={() => set('participants_visibility', v.participants_visibility === 'all' ? 'responsible' : 'all')}
+            value={v.participants_visibility === 'responsible'}
+            onChange={(x) => set('participants_visibility', x ? 'responsible' : 'all')}
           />
-        </Row>
+        </Card>
         <MemberPicker label="Verantwortliche suchen" selected={v.responsible_ids} onChange={(ids) => set('responsible_ids', ids)} testID="ev-responsibles" />
-      </Card>
+      </Section>
 
-      <Row>
+      <View style={wrap}>
         <Button testID="ev-submit" label={submitLabel} disabled={!valid} onPress={() => onSubmit(v)} />
         <Button kind="secondary" label="Abbrechen" onPress={onCancel} />
-      </Row>
+      </View>
     </View>
   );
 }

@@ -2,11 +2,14 @@
 import { fmtDayLong, fmtTime, localDate, STATUS_LABEL } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { type UpcomingRow, useCanCreateEvent, useUpcoming } from '../src/data';
-import { Button, Card, Empty, Muted, Pill, Row, Screen, Title } from '../src/ui/kit';
-import { statusColor, type Theme, useTheme } from '../src/ui/theme';
+import { dayParts } from '../src/ui/dates';
+import { FAMILY, FS } from '../src/ui/fonts';
+import { Plus } from '../src/ui/icons';
+import { Button, EmptyState, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
+import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
 
 const DAY = 86_400_000;
 
@@ -23,18 +26,25 @@ export default function Calendar() {
   const canCreate = useCanCreateEvent();
   return (
     <Screen testID="calendar">
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Title>Kalender</Title>
-        <Row>
-          {wide ? (
-            <>
-              <Button kind="toggle" label="Liste" active={mode === 'list'} onPress={() => setMode('list')} testID="mode-list" />
-              <Button kind="toggle" label="Woche" active={mode === 'week'} onPress={() => setMode('week')} testID="mode-week" />
-            </>
-          ) : null}
-          {canCreate ? <Button testID="event-new-btn" label="+ Termin" onPress={() => router.push('/termin/neu')} /> : null}
-        </Row>
-      </Row>
+      <ScreenHeader
+        title="Kalender"
+        actions={
+          <>
+            {wide ? (
+              <Segmented
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { key: 'list', label: 'Liste', testID: 'mode-list' },
+                  { key: 'week', label: 'Woche', testID: 'mode-week' },
+                ]}
+              />
+            ) : null}
+            {canCreate && wide ? <Button testID="event-new-btn" label="Termin anlegen" onPress={() => router.push('/termin/neu')} /> : null}
+            {canCreate && !wide ? <IconButton testID="event-new-btn" icon={Plus} label="Termin anlegen" filled onPress={() => router.push('/termin/neu')} /> : null}
+          </>
+        }
+      />
       {wide && mode === 'week' ? <WeekView /> : <ListView />}
     </Screen>
   );
@@ -57,49 +67,67 @@ function ListView() {
     return [...map.entries()];
   }, [data]);
 
-  if (!isLoading && data.length === 0) return <Empty>Keine Termine in den nächsten 90 Tagen.</Empty>;
+  if (!isLoading && data.length === 0) return <EmptyState>In den nächsten 90 Tagen steht kein Termin an.</EmptyState>;
   return (
-    <View style={{ gap: 16 }}>
+    <View style={{ gap: 20, maxWidth: 720 }}>
       {days.map(([day, items]) => (
-        <View key={day} style={{ gap: 8 }}>
-          <Muted style={{ fontWeight: '700', textTransform: 'uppercase', fontSize: 12 }}>{fmtDayLong(items[0].start_at)}</Muted>
-          {items.map((o) => (
-            <OccurrenceCard key={o.id} o={o} />
-          ))}
-        </View>
+        <DaySection key={day} items={items} />
       ))}
     </View>
   );
 }
 
-function OccurrenceCard({ o }: { o: UpcomingRow }) {
+/** Tageskopf mit der Tageszahl als „Startnummer“, darunter die Termine des Tages in einer Gruppe. */
+function DaySection({ items }: { items: UpcomingRow[] }) {
   const t = useTheme();
+  const d = dayParts(items[0].start_at);
   return (
-    <Card testID={`occ-${o.id}`} onPress={() => router.push(`/termin/${o.id}`)} style={{ borderLeftWidth: 4, borderLeftColor: o.color ?? t.primary }}>
-      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ color: t.text, fontSize: 16, fontWeight: '700', textDecorationLine: o.cancelled_at ? 'line-through' : 'none' }}>
-            {o.title}
-          </Text>
-          <Muted>
-            {fmtTime(o.start_at)}–{fmtTime(o.end_at)}
-            {o.location ? ` · ${o.location}` : ''}
-          </Muted>
+    <View style={{ gap: 8 }}>
+      <View style={styles.dayHead} accessible accessibilityRole="header" accessibilityLabel={fmtDayLong(items[0].start_at)}>
+        <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxxl, lineHeight: 40, color: d.today ? t.primary : t.text }}>{d.day}</Text>
+        <View style={{ paddingBottom: 3 }}>
+          <Text style={{ fontSize: FS.sm, fontWeight: '900', color: d.today ? t.primary : t.text }}>{d.today ? `Heute, ${d.weekday}` : d.weekday}</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{d.month}</Text>
         </View>
-        <StatusPill t={t} o={o} />
-      </Row>
-      <Muted style={{ fontSize: 13 }}>
-        {o.cancelled_at ? 'Abgesagt' : `${o.going ?? 0}${o.capacity ? `/${o.capacity}` : ''} dabei${o.waitlist ? ` · ${o.waitlist} auf Warteliste` : ''}`}
-      </Muted>
-    </Card>
+      </View>
+      <Group>
+        {items.map((o) => (
+          <OccurrenceRow key={o.id} o={o} t={t} />
+        ))}
+      </Group>
+    </View>
   );
 }
 
-function StatusPill({ t, o }: { t: Theme; o: UpcomingRow }) {
-  if (o.pending > 0) return <Pill testID="pill-pending" label="wird gesendet" color={t.muted} />;
+function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
+  const cancelled = !!o.cancelled_at;
+  const where = o.location ?? '';
+  const count = cancelled ? 'Abgesagt' : `${o.going ?? 0}${o.capacity ? `/${o.capacity}` : ''} dabei${o.waitlist ? `, ${o.waitlist} auf Warteliste` : ''}`;
+  return (
+    <ListRow
+      testID={`occ-${o.id}`}
+      onPress={() => router.push(`/termin/${o.id}`)}
+      chevron={false}
+      stripe={o.color ?? t.primary}
+      leading={
+        <View style={styles.time}>
+          <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: cancelled ? t.muted : t.text }}>{fmtTime(o.start_at)}</Text>
+          <Text style={{ fontSize: FS.xs, color: t.muted }}>{fmtTime(o.end_at)}</Text>
+        </View>
+      }
+      title={o.title}
+      titleStyle={{ textDecorationLine: cancelled ? 'line-through' : 'none', color: cancelled ? t.muted : t.text }}
+      subtitle={[where, count].filter(Boolean).join(', ')}
+      trailing={<MyStatus t={t} o={o} />}
+    />
+  );
+}
+
+function MyStatus({ t, o }: { t: Theme; o: UpcomingRow }) {
+  if (o.pending > 0) return <StatusPill testID="pill-pending" label="wird gesendet" color={t.declined} />;
   if (!o.my_status) return null;
   const label = o.my_status === 'waitlist' ? `Warteliste ${o.my_waitlist_pos ?? ''}` : STATUS_LABEL[o.my_status];
-  return <Pill testID={`pill-${o.my_status}`} label={label} color={statusColor(t, o.my_status)} />;
+  return <StatusPill testID={`pill-${o.my_status}`} label={label} color={statusColor(t, o.my_status)} />;
 }
 
 function WeekView() {
@@ -108,28 +136,37 @@ function WeekView() {
   const start = useMemo(() => new Date(startOfWeek(new Date()).getTime() + offset * 7 * DAY), [offset]);
   const { data } = useUpcoming(start.toISOString(), new Date(start.getTime() + 7 * DAY).toISOString());
   const days = Array.from({ length: 7 }, (_, i) => new Date(start.getTime() + i * DAY));
+  const todayKey = localDate(new Date().toISOString());
   return (
-    <View testID="week-view" style={{ gap: 8 }}>
-      <Row>
-        <Button kind="secondary" label="‹" onPress={() => setOffset(offset - 1)} />
+    <View testID="week-view" style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button kind="secondary" label="Vorige Woche" onPress={() => setOffset(offset - 1)} />
         <Button kind="secondary" label="Heute" onPress={() => setOffset(0)} />
-        <Button kind="secondary" label="›" onPress={() => setOffset(offset + 1)} />
-      </Row>
+        <Button kind="secondary" label="Nächste Woche" onPress={() => setOffset(offset + 1)} />
+      </View>
       <View style={styles.week}>
         {days.map((d) => {
           const key = localDate(d.toISOString());
           const items = data.filter((o) => localDate(o.start_at) === key);
+          const p = dayParts(d.toISOString());
           return (
-            <View key={key} style={[styles.day, { borderColor: t.border, backgroundColor: t.surface }]}>
-              <Muted style={{ fontWeight: '700', fontSize: 12 }}>{fmtDayLong(d.toISOString()).split(',')[0]}</Muted>
-              <Muted style={{ fontSize: 12 }}>{key.slice(8, 10)}.{key.slice(5, 7)}.</Muted>
+            <View key={key} style={[styles.day, { backgroundColor: t.surface, borderColor: key === todayKey ? t.primary : t.border }, t.shadow]}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+                <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: key === todayKey ? t.primary : t.text }}>{p.day}</Text>
+                <Text style={{ fontSize: FS.xs, color: t.muted }}>{p.weekday.slice(0, 2)}</Text>
+              </View>
               {items.map((o) => (
                 <Pressable
                   key={o.id}
+                  accessibilityRole="button"
                   onPress={() => router.push(`/termin/${o.id}`)}
-                  style={[styles.weekItem, { backgroundColor: o.my_status ? statusColor(t, o.my_status) : t.surface2 }]}
+                  style={({ pressed }) => [
+                    styles.weekItem,
+                    { backgroundColor: t.surface2, borderLeftColor: o.my_status ? statusDot(t, o.my_status) : (o.color ?? t.primary) },
+                    pressed && { opacity: 0.8 },
+                  ]}
                 >
-                  <Text numberOfLines={2} style={{ color: o.my_status ? '#fff' : t.text, fontSize: 12, fontWeight: '600' }}>
+                  <Text numberOfLines={3} style={{ color: t.text, fontSize: FS.xs, fontWeight: '700' }}>
                     {fmtTime(o.start_at)} {o.title}
                   </Text>
                 </Pressable>
@@ -143,7 +180,9 @@ function WeekView() {
 }
 
 const styles = StyleSheet.create({
-  week: { flexDirection: 'row', gap: 6 },
-  day: { flex: 1, minHeight: 320, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, padding: 6, gap: 4 },
-  weekItem: { borderRadius: 6, padding: 4 },
+  dayHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  time: { width: 48 },
+  week: { flexDirection: 'row', gap: 8 },
+  day: { flex: 1, minHeight: 320, borderWidth: 1, borderRadius: 14, padding: 8, gap: 6 },
+  weekItem: { borderRadius: 8, borderLeftWidth: 4, padding: 6 },
 });

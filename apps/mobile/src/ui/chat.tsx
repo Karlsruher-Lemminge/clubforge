@@ -7,7 +7,8 @@ import {
   blockMember,
   deleteMessage,
   editMessage,
-  fmtDay,
+  fmtDayLong,
+  localDate,
   fmtTime,
   markRead,
   saveDraft,
@@ -18,12 +19,14 @@ import {
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { type MessageRow, useConversation, useMentionCandidates, useMessages, useMyBlocks } from '../data';
 import { useSession, useMe } from '../session';
-import { Avatar, Button, Loading, Muted, Row } from './kit';
-import { type Theme, useTheme } from './theme';
+import { FS } from './fonts';
+import { CornerUpLeft, SendHorizontal, X } from './icons';
+import { Avatar, Button, EmptyState, Loading, Muted, Row, Text, TextInput } from './kit';
+import { focusRing, type Theme, useTheme } from './theme';
 
 const QUICK = ['👍', '❤️', '😂', '🎉'];
 const READ_DELAY_MS = 1500;
@@ -71,7 +74,7 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
   const me = useMe();
   const { auth } = useSession();
   const [limit, setLimit] = useState(60);
-  const { messages: local } = useMessages(conversationId, limit);
+  const { messages: local, isLoading: messagesLoading } = useMessages(conversationId, limit);
   const { conversation: conv } = useConversation(conversationId);
   const blocks = useMyBlocks();
   const [draft, setDraft] = useState('');
@@ -334,10 +337,15 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
       const snap = readSnapshot.current;
       const prev = data[index + 1];
       const firstUnread = !!snap && !mine && !m.deleted_at && m.created_at > snap && (!prev || prev.created_at <= snap || prev.author_id === me);
+      const sameDay = !!prev && localDate(prev.created_at) === localDate(m.created_at);
+      // Aufeinanderfolgende Nachrichten derselben Person laufen zusammen (nur die erste zeigt Namen und Avatar)
+      const grouped = sameDay && prev.author_id === m.author_id && !prev.system_type && !m.system_type && !firstUnread;
       return (
         <MessageItem
           m={m}
           mine={mine}
+          grouped={grouped}
+          dayBreak={!sameDay}
           firstUnread={firstUnread}
           open={picker === m.id}
           armed={armed?.startsWith(m.id) ? armed : null}
@@ -351,6 +359,7 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
 
   return (
     <KeyboardAvoidingView testID="channel" style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {!messagesLoading && data.length === 0 ? <EmptyState>Noch keine Nachrichten. Schreib die erste.</EmptyState> : null}
       <FlatList
         testID="messages"
         inverted
@@ -366,7 +375,6 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
         windowSize={5}
         maxToRenderPerBatch={8}
         renderItem={renderItem}
-        ListEmptyComponent={<Muted style={{ textAlign: 'center', padding: 24 }}>Noch keine Nachrichten.</Muted>}
         ListFooterComponent={
           showOlderButton ? (
             <View style={{ alignItems: 'center', padding: 8 }}>
@@ -383,21 +391,28 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
       ) : (
         <View style={[styles.composerWrap, { borderTopColor: t.border, backgroundColor: t.surface }]}>
           {reply || editing ? (
-            <Row style={{ justifyContent: 'space-between', paddingHorizontal: 10, paddingTop: 6 }}>
-              <Text testID={editing ? 'edit-bar' : 'reply-bar'} numberOfLines={1} style={{ color: t.muted, fontSize: 12, flex: 1 }}>
+            <Row style={{ paddingLeft: 14, paddingRight: 4, paddingTop: 6 }}>
+              {editing ? null : <CornerUpLeft size={16} color={t.muted} strokeWidth={1.8} />}
+              <Text testID={editing ? 'edit-bar' : 'reply-bar'} numberOfLines={1} style={{ color: t.muted, fontSize: FS.sm, flex: 1 }}>
                 {editing ? 'Nachricht bearbeiten' : `Antwort an ${reply?.display_name ?? ''}: ${reply?.body ?? ''}`}
               </Text>
-              <Pressable testID="composer-cancel" onPress={() => (editing ? (setEditing(null), setDraft('')) : setReply(null))}>
-                <Text style={{ color: t.primary, fontWeight: '700' }}>Abbrechen</Text>
+              <Pressable
+                testID="composer-cancel"
+                accessibilityRole="button"
+                accessibilityLabel={editing ? 'Bearbeiten abbrechen' : 'Antwort abbrechen'}
+                onPress={() => (editing ? (setEditing(null), setDraft('')) : setReply(null))}
+                style={({ pressed, ...st }) => [styles.roundBtn, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
+              >
+                <X size={18} color={t.muted} strokeWidth={1.8} />
               </Pressable>
             </Row>
           ) : null}
           {options.length > 0 && mentionQuery !== null ? (
             <View testID="mention-options" style={[styles.options, { borderColor: t.border, backgroundColor: t.surface }]}>
               {options.map((o) => (
-                <Pressable key={o.id} testID="mention-option" onPress={() => pickMention(o)} style={styles.option}>
-                  <Avatar name={o.display_name} color={o.avatar_color} size={22} />
-                  <Text style={{ color: t.text }}>{o.id === '*' ? '@alle (alle Mitglieder des Rudels)' : o.display_name}</Text>
+                <Pressable key={o.id} testID="mention-option" accessibilityRole="button" onPress={() => pickMention(o)} style={styles.option}>
+                  <Avatar name={o.display_name} color={o.avatar_color} size={24} />
+                  <Text style={{ color: t.text, fontSize: FS.md }}>{o.id === '*' ? '@alle (alle Mitglieder des Rudels)' : o.display_name}</Text>
                 </Pressable>
               ))}
             </View>
@@ -410,9 +425,23 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
               placeholder="Nachricht schreiben"
               placeholderTextColor={t.muted}
               onSubmitEditing={send}
-              style={[styles.input, { color: t.text, borderColor: t.border }]}
+              style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.bg }]}
             />
-            <Button testID="send" label={editing ? 'Speichern' : 'Senden'} onPress={send} disabled={!draft.trim()} />
+            <Pressable
+              testID="send"
+              onPress={send}
+              disabled={!draft.trim()}
+              accessibilityRole="button"
+              accessibilityLabel={editing ? 'Änderung speichern' : 'Nachricht senden'}
+              accessibilityState={{ disabled: !draft.trim() }}
+              style={({ pressed, ...st }) => [
+                styles.roundBtn,
+                { backgroundColor: t.primary, opacity: !draft.trim() ? 0.4 : pressed ? 0.8 : 1 },
+                (st as { focused?: boolean }).focused && focusRing(t),
+              ]}
+            >
+              <SendHorizontal size={20} color={t.onPrimary} strokeWidth={2} />
+            </Pressable>
           </View>
         </View>
       )}
@@ -443,6 +472,8 @@ interface ItemCtx {
 interface ItemProps {
   m: Msg;
   mine: boolean;
+  grouped: boolean;
+  dayBreak: boolean;
   firstUnread: boolean;
   open: boolean;
   armed: string | null;
@@ -460,7 +491,7 @@ const WATCHED: (keyof Msg)[] = [
  * nur, was sich im Inhalt geändert hat (gemessen: das Neuzeichnen aller Zeilen war der größte Teil der Latenz im Chat).
  */
 const MessageItem = memo(
-  function MessageItem({ m, mine, firstUnread, open, armed, revealed, ctx }: ItemProps) {
+  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, ctx }: ItemProps) {
     const { t, me, actions: a } = ctx;
     const counts = useMemo(() => {
       const out = new Map<string, { n: number; mine: boolean }>();
@@ -475,7 +506,7 @@ const MessageItem = memo(
       return (
         <View testID="system-message" style={styles.divider}>
           <View style={[styles.line, { backgroundColor: t.border }]} />
-          <Text style={{ color: t.muted, fontSize: 12, flexShrink: 1, textAlign: 'center' }}>{systemMessageText(m.system_type, m.body, m.display_name)}</Text>
+          <Text style={{ color: t.muted, fontSize: FS.xs, flexShrink: 1, textAlign: 'center' }}>{systemMessageText(m.system_type, m.body, m.display_name)}</Text>
           <View style={[styles.line, { backgroundColor: t.border }]} />
         </View>
       );
@@ -483,12 +514,12 @@ const MessageItem = memo(
     if (m.blocked && !revealed && !mine) {
       return (
         <Pressable testID="blocked-message" onPress={() => a.reveal(m.id)} style={[styles.collapsed, { borderColor: t.border }]}>
-          <Muted>Nachricht einer blockierten Person · Tippen zum Anzeigen</Muted>
+          <Muted>Nachricht einer blockierten Person. Tippen zum Anzeigen.</Muted>
         </Pressable>
       );
     }
     const color = mine ? t.onPrimary : t.text;
-    const italic = { color, fontSize: 15, fontStyle: 'italic' as const };
+    const italic = { color, fontSize: FS.md, fontStyle: 'italic' as const };
     let body;
     if (m.deleted_at) {
       body = <Text style={italic}>{m.deleted_by && m.deleted_by !== m.author_id ? 'Von der Moderation gelöscht' : 'Nachricht gelöscht'}</Text>;
@@ -499,53 +530,73 @@ const MessageItem = memo(
       const parts = mentioned ? m.body.split(MENTION_TOKEN) : [m.body];
       const tokens = mentioned ? (m.body.match(MENTION_TOKEN) ?? []) : [];
       body = (
-        <Text style={{ color, fontSize: 15 }}>
+        <Text style={{ color, fontSize: FS.md, lineHeight: 21 }}>
           {parts.map((p, i) => (
             <Text key={i}>
               {p}
-              {tokens[i] ? <Text style={{ fontWeight: '700', color: mine ? t.onPrimary : t.primary }}>{tokens[i]}</Text> : null}
+              {tokens[i] ? <Text style={{ fontWeight: '900', color: mine ? t.onPrimary : t.primary }}>{tokens[i]}</Text> : null}
             </Text>
           ))}
         </Text>
       );
     }
     const alreadyBlocked = ctx.blockedIds.has(m.author_id);
+    const bubbleBg = mine ? t.primary : t.surface;
+    // Kleine Ecke an der ersten Nachricht einer Reihe (Mockup Chat)
+    const corner = grouped ? {} : mine ? { borderTopRightRadius: 4 } : { borderTopLeftRadius: 4 };
     return (
-      <View>
+      <View style={{ paddingTop: grouped ? 3 : 14 }}>
+        {dayBreak ? (
+          <View style={styles.dayBreak}>
+            <Text style={{ color: t.muted, fontSize: FS.xs, fontWeight: '700' }}>{fmtDayLong(m.created_at)}</Text>
+          </View>
+        ) : null}
         {firstUnread ? (
           <View testID="new-divider" style={styles.divider}>
             <View style={[styles.line, { backgroundColor: t.accent }]} />
-            <Text style={{ color: t.primary, fontWeight: '700', fontSize: 12 }}>Neu</Text>
+            <Text style={{ color: t.primary, fontWeight: '900', fontSize: FS.xs }}>Neu</Text>
             <View style={[styles.line, { backgroundColor: t.accent }]} />
           </View>
         ) : null}
         <View style={[styles.msgRow, mine && { flexDirection: 'row-reverse' }]}>
-          {!mine ? <Avatar name={m.display_name} color={m.avatar_color} size={28} /> : null}
-          <View style={{ maxWidth: '78%', gap: 4, alignItems: mine ? 'flex-end' : 'flex-start' }}>
+          {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} />}</View> : null}
+          <View style={{ maxWidth: '80%', gap: 4, alignItems: mine ? 'flex-end' : 'flex-start' }}>
+            {!mine && !grouped ? <Text style={{ color: t.text, fontWeight: '900', fontSize: FS.sm }}>{m.display_name}</Text> : null}
             <Pressable
               testID="message"
               onLongPress={() => a.toggle(m.id)}
               onPress={() => a.toggle(m.id)}
-              style={[styles.bubble, { backgroundColor: mine ? t.primary : t.surface, borderColor: t.border }]}
+              accessibilityRole="button"
+              accessibilityHint="Zeigt Antworten und Reaktionen"
+              style={({ pressed, ...st }) => [
+                styles.bubble,
+                { backgroundColor: bubbleBg, borderColor: t.border, borderWidth: !mine && t.dark ? 1 : 0 },
+                !mine && t.shadow,
+                corner,
+                (st as { focused?: boolean }).focused && focusRing(t),
+                pressed && { opacity: 0.85 },
+              ]}
             >
-              {!mine ? <Text style={{ color: t.primary, fontWeight: '700', fontSize: 12 }}>{m.display_name}</Text> : null}
               {m.reply_to_id && !m.deleted_at ? (
-                <View testID="reply-quote" style={[styles.quote, { borderLeftColor: mine ? t.onPrimary : t.accent }]}>
-                  <Text numberOfLines={2} style={{ color: mine ? t.onPrimary : t.muted, fontSize: 12, opacity: 0.9 }}>
+                <View
+                  testID="reply-quote"
+                  style={[styles.quote, { borderLeftColor: mine ? t.onPrimary : t.accent, backgroundColor: mine ? 'rgba(255,255,255,0.16)' : t.surface2 }]}
+                >
+                  <Text numberOfLines={2} style={{ color: mine ? t.onPrimary : t.muted, fontSize: FS.sm }}>
                     {m.reply_author ? `${m.reply_author}: ` : ''}
                     {m.reply_deleted_at ? 'Nachricht gelöscht' : m.reply_gone ? 'Nachricht nicht mehr verfügbar' : (m.reply_body ?? 'Ältere Nachricht')}
                   </Text>
                 </View>
               ) : null}
               {body}
-              <Text style={{ color: mine ? t.onPrimary : t.muted, opacity: 0.8, fontSize: 11 }}>
-                {fmtDay(m.created_at)} {fmtTime(m.created_at)}
-                {m.edited_at && !m.deleted_at ? ' · bearbeitet' : ''}
-                {m.pending > 0 ? ' · wird gesendet' : ''}
+              <Text style={{ color: mine ? t.onPrimary : t.muted, opacity: mine ? 0.85 : 1, fontSize: 11, alignSelf: 'flex-end' }}>
+                {fmtTime(m.created_at)}
+                {m.edited_at && !m.deleted_at ? ', bearbeitet' : ''}
+                {m.pending > 0 ? ', wird gesendet' : ''}
               </Text>
             </Pressable>
             {counts.size > 0 || open ? (
-              <Row style={{ flexWrap: 'wrap', gap: 4 }}>
+              <Row style={{ flexWrap: 'wrap', gap: 6 }}>
                 {[
                   ...counts.entries(),
                   ...(open ? QUICK.filter((e) => !counts.has(e)).map((e): [string, { n: number; mine: boolean }] => [e, { n: 0, mine: false }]) : []),
@@ -553,10 +604,17 @@ const MessageItem = memo(
                   <Pressable
                     key={emoji}
                     testID={`reaction-${emoji}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: c.mine }}
                     onPress={() => a.react(m.id, emoji, !c.mine)}
-                    style={[styles.reaction, { borderColor: c.mine ? t.primary : t.border, backgroundColor: t.surface }]}
+                    style={({ pressed, ...st }) => [
+                      styles.reaction,
+                      { borderColor: c.mine ? t.primary : t.border, backgroundColor: c.mine ? t.surface2 : t.surface },
+                      (st as { focused?: boolean }).focused && focusRing(t),
+                      pressed && { opacity: 0.8 },
+                    ]}
                   >
-                    <Text style={{ color: t.text, fontSize: 13 }}>
+                    <Text style={{ color: t.text, fontSize: FS.sm, fontWeight: '700' }}>
                       {emoji}
                       {c.n ? ` ${c.n}` : ''}
                     </Text>
@@ -565,23 +623,16 @@ const MessageItem = memo(
               </Row>
             ) : null}
             {open && !m.deleted_at ? (
-              <Row style={{ flexWrap: 'wrap', gap: 4 }}>
+              <Row style={{ flexWrap: 'wrap', gap: 6 }}>
                 {ctx.canReply ? <Button testID="msg-reply" kind="secondary" label="Antworten" onPress={() => a.reply(m)} /> : null}
                 {mine && m.pending === 0 ? <Button testID="msg-edit" kind="secondary" label="Bearbeiten" onPress={() => a.edit(m)} /> : null}
                 {(mine || ctx.canModerate) && m.pending === 0 ? (
-                  <Button
-                    testID="msg-delete"
-                    kind="secondary"
-                    color="#c53030"
-                    label={armed === `${m.id}:delete` ? 'Wirklich löschen?' : 'Löschen'}
-                    onPress={() => a.remove(m)}
-                  />
+                  <Button testID="msg-delete" kind="danger" label={armed === `${m.id}:delete` ? 'Wirklich löschen?' : 'Löschen'} onPress={() => a.remove(m)} />
                 ) : null}
                 {!mine ? (
                   <Button
                     testID="msg-block"
-                    kind="secondary"
-                    color="#c53030"
+                    kind="danger"
                     label={alreadyBlocked ? 'Blockade aufheben' : armed === `${m.id}:block` ? 'Wirklich blockieren?' : 'Person blockieren'}
                     onPress={() => a.block(m, alreadyBlocked)}
                   />
@@ -594,22 +645,24 @@ const MessageItem = memo(
     );
   },
   (p, n) =>
-    p.ctx === n.ctx && p.mine === n.mine && p.firstUnread === n.firstUnread && p.open === n.open && p.armed === n.armed &&
+    p.ctx === n.ctx && p.mine === n.mine && p.grouped === n.grouped && p.dayBreak === n.dayBreak && p.firstUnread === n.firstUnread && p.open === n.open && p.armed === n.armed &&
     p.revealed === n.revealed && WATCHED.every((k) => p.m[k] === n.m[k]),
 );
 
 const styles = StyleSheet.create({
-  list: { padding: 12, gap: 10 },
-  msgRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  bubble: { borderRadius: 14, padding: 10, borderWidth: StyleSheet.hairlineWidth, gap: 2 },
-  quote: { borderLeftWidth: 3, paddingLeft: 6, marginBottom: 2 },
-  reaction: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  composerWrap: { borderTopWidth: StyleSheet.hairlineWidth },
+  list: { paddingHorizontal: 14, paddingVertical: 8 },
+  msgRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  bubble: { borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, gap: 3 },
+  quote: { borderLeftWidth: 3, paddingLeft: 8, paddingVertical: 4, paddingRight: 6, borderRadius: 4, marginBottom: 2 },
+  reaction: { minHeight: 32, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, justifyContent: 'center' },
+  composerWrap: { borderTopWidth: 1 },
   composer: { flexDirection: 'row', gap: 8, padding: 10, alignItems: 'center' },
-  input: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
-  options: { marginHorizontal: 10, marginTop: 6, borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8 },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
+  input: { flex: 1, minHeight: 44, borderWidth: 1.5, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, fontSize: FS.md },
+  roundBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  options: { marginHorizontal: 10, marginTop: 6, borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, minHeight: 44 },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
+  dayBreak: { alignItems: 'center', paddingBottom: 8 },
   line: { flex: 1, height: 1 },
-  collapsed: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, padding: 8, alignSelf: 'center' },
+  collapsed: { borderWidth: 1, borderRadius: 10, padding: 10, alignSelf: 'center' },
 });

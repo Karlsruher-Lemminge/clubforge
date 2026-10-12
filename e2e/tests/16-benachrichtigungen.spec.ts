@@ -97,6 +97,7 @@ test('Stumm: die Erwähnung kommt trotzdem, die gewöhnliche Nachricht nicht; �
   await openChats(ole.page);
   await chatByTitle(ole.page, 'Schwimmen Frühgruppe').click();
   await expect(ole.page.getByTestId('conversation-page')).toBeVisible();
+  await ole.page.getByTestId('chat-menu').click();
   await ole.page.getByTestId('chat-level-muted').click();
   await expect.poll(level, { timeout: 30_000 }).toBe('muted');
   await openChats(ole.page);
@@ -140,6 +141,7 @@ test('Stumm: die Erwähnung kommt trotzdem, die gewöhnliche Nachricht nicht; �
   await openChats(again.page);
   await chatByTitle(again.page, 'Schwimmen Frühgruppe').click();
   await expect(again.page.getByTestId('conversation-page')).toBeVisible();
+  await again.page.getByTestId('chat-menu').click();
   await again.page.getByTestId('chat-level-default').click();
   await expect.poll(level, { timeout: 30_000 }).toBe(null);
   for (const s of [ole, mia, again]) await s.ctx.close();

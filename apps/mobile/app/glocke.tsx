@@ -2,10 +2,12 @@
 import { fmtDay, fmtTime, markAllNotificationsRead, markNotificationRead } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
+import { View } from 'react-native';
 
 import { useNotifications, useUnreadNotifications } from '../src/data';
 import { useMe } from '../src/session';
-import { Body, Button, Card, Empty, Muted, Pill, Row, Screen, Title } from '../src/ui/kit';
+import { FS } from '../src/ui/fonts';
+import { Button, EmptyState, Group, ListRow, Screen, ScreenHeader, StatusPill, Text } from '../src/ui/kit';
 import { useTheme } from '../src/ui/theme';
 
 export default function Bell() {
@@ -16,38 +18,45 @@ export default function Bell() {
   const unread = useUnreadNotifications();
   return (
     <Screen testID="bell">
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Title>Benachrichtigungen</Title>
-        <Button
-          testID="notifications-read-all"
-          kind="secondary"
-          label="Alle als gelesen markieren"
-          disabled={unread === 0}
-          onPress={() => void markAllNotificationsRead(db, me)}
-        />
-      </Row>
-      <Row>
-        <Button testID="notification-settings" kind="secondary" label="Einstellungen" onPress={() => router.push('/profil/benachrichtigungen')} />
-      </Row>
-      {!isLoading && data.length === 0 ? <Empty>Nichts Neues.</Empty> : null}
-      {data.map((n) => (
-        <Card
-          key={n.id}
-          testID="notification"
-          onPress={() => {
-            void markNotificationRead(db, n.id);
-            if (n.target_url) router.push(n.target_url as never);
-          }}
-          style={n.read_at ? undefined : { borderLeftWidth: 4, borderLeftColor: t.accent }}
-        >
-          {n.read_at ? null : <Pill testID="notification-unread" label="neu" color={t.accent} />}
-          <Body style={{ fontWeight: n.read_at ? '500' : '700' }}>{n.title}</Body>
-          {n.body ? <Body>{n.body}</Body> : null}
-          <Muted style={{ fontSize: 12 }}>
-            {fmtDay(n.created_at)} {fmtTime(n.created_at)}
-          </Muted>
-        </Card>
-      ))}
+      <ScreenHeader
+        title="Benachrichtigungen"
+        actions={
+          <>
+            <Button testID="notification-settings" kind="secondary" label="Einstellungen" onPress={() => router.push('/profil/benachrichtigungen')} />
+            <Button testID="notifications-read-all" kind="secondary" label="Alle als gelesen markieren" disabled={unread === 0} onPress={() => void markAllNotificationsRead(db, me)} />
+          </>
+        }
+      />
+      {!isLoading && data.length === 0 ? <EmptyState>Nichts Neues. Neue Termine, Erwähnungen und Antworten erscheinen hier.</EmptyState> : null}
+      {data.length ? (
+        <View style={{ maxWidth: 720 }}>
+          <Group>
+            {data.map((n) => (
+              <ListRow
+                key={n.id}
+                testID="notification"
+                chevron={false}
+                onPress={() => {
+                  void markNotificationRead(db, n.id);
+                  if (n.target_url) router.push(n.target_url as never);
+                }}
+                stripe={n.read_at ? undefined : t.accent}
+                title={n.title}
+                titleStyle={{ fontWeight: n.read_at ? '700' : '900' }}
+                trailing={n.read_at ? undefined : <StatusPill testID="notification-unread" label="neu" color={t.primary} />}
+                subtitle={
+                  <View style={{ gap: 2 }}>
+                    {n.body ? <Text style={{ fontSize: FS.sm, color: t.text }}>{n.body}</Text> : null}
+                    <Text style={{ fontSize: FS.xs, color: t.muted }}>
+                      {fmtDay(n.created_at)} {fmtTime(n.created_at)}
+                    </Text>
+                  </View>
+                }
+              />
+            ))}
+          </Group>
+        </View>
+      ) : null}
     </Screen>
   );
 }

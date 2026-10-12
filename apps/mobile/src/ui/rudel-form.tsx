@@ -2,10 +2,12 @@
  *  Vereins-Admins zusätzlich Name, Sichtbarkeit und Abteilung (`full`). */
 import type { RudelVisibility } from '@clubforge/core';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useDepartments } from '../data';
-import { Body, Button, Muted, Row } from './kit';
+import { FS } from './fonts';
+import { Check } from './icons';
+import { Button, Chip, readableOn, Section, Text, TextField } from './kit';
 import { ICONS, PALETTE, VISIBILITY } from './rudel-meta';
 import { useTheme } from './theme';
 
@@ -18,21 +20,8 @@ export interface RudelFormValues {
   visibility: RudelVisibility;
 }
 
-export function Field({ label, value, onChange, testID, multiline }: { label: string; value: string; onChange: (v: string) => void; testID: string; multiline?: boolean }) {
-  const t = useTheme();
-  return (
-    <View style={{ gap: 4 }}>
-      <Muted>{label}</Muted>
-      <TextInput
-        testID={testID}
-        value={value}
-        onChangeText={onChange}
-        multiline={multiline}
-        placeholderTextColor={t.muted}
-        style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.surface }, multiline && { minHeight: 80, textAlignVertical: 'top' }]}
-      />
-    </View>
-  );
+export function Field({ label, value, onChange, testID, multiline, help }: { label: string; value: string; onChange: (v: string) => void; testID: string; multiline?: boolean; help?: string }) {
+  return <TextField testID={testID} label={label} value={value} onChangeText={onChange} multiline={multiline} help={help} />;
 }
 
 export function RudelForm({
@@ -49,56 +38,72 @@ export function RudelForm({
   onCancel?: () => void;
 }) {
   const [v, setV] = useState(initial);
+  const t = useTheme();
   const { data: departments } = useDepartments();
   const set = <K extends keyof RudelFormValues>(k: K, x: RudelFormValues[K]) => setV((p) => ({ ...p, [k]: x }));
   const valid = v.name.trim().length >= 2;
   return (
-    <View testID="rudel-form" style={{ gap: 12 }}>
+    <View testID="rudel-form" style={{ gap: 16 }}>
       {full ? <Field label="Name" value={v.name} onChange={(x) => set('name', x)} testID="rudel-name" /> : null}
       <Field label="Beschreibung" value={v.description} onChange={(x) => set('description', x)} testID="rudel-desc" multiline />
 
-      <Muted>Icon</Muted>
-      <Row style={{ flexWrap: 'wrap' }}>
-        {ICONS.map((i) => (
-          <Button key={i.key} kind="toggle" testID={`icon-${i.key}`} label={`${i.emoji} ${i.label}`} active={v.icon === i.key} onPress={() => set('icon', i.key)} />
-        ))}
-      </Row>
+      <Section title="Icon">
+        <View style={styles.wrap}>
+          {ICONS.map((i) => (
+            <Chip key={i.key} testID={`icon-${i.key}`} label={`${i.emoji} ${i.label}`} selected={v.icon === i.key} onPress={() => set('icon', i.key)} />
+          ))}
+        </View>
+      </Section>
 
-      <Muted>Farbe</Muted>
-      <Row style={{ flexWrap: 'wrap' }}>
-        {PALETTE.map((c) => (
-          <Button key={c} kind="toggle" testID={`color-${c.slice(1)}`} label={v.color === c ? '✓' : ' '} color={c} active={v.color === c} onPress={() => set('color', c)} />
-        ))}
-      </Row>
+      <Section title="Farbe">
+        <View style={styles.wrap}>
+          {PALETTE.map((c) => (
+            <Pressable
+              key={c}
+              testID={`color-${c.slice(1)}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Farbe ${c}`}
+              accessibilityState={{ selected: v.color === c }}
+              onPress={() => set('color', c)}
+              style={[styles.swatch, { backgroundColor: c, borderColor: v.color === c ? t.text : 'transparent' }]}
+            >
+              {v.color === c ? <Check size={20} color={readableOn(c, t)} strokeWidth={2.4} /> : null}
+            </Pressable>
+          ))}
+        </View>
+      </Section>
 
       {full ? (
         <>
-          <Muted>Abteilung</Muted>
-          <Row style={{ flexWrap: 'wrap' }}>
-            <Button kind="toggle" testID="dept-none" label="abteilungsübergreifend" active={v.department_id === null} onPress={() => set('department_id', null)} />
-            {departments.map((d) => (
-              <Button key={d.id} kind="toggle" testID={`dept-${d.id}`} label={d.name} active={v.department_id === d.id} onPress={() => set('department_id', d.id)} />
-            ))}
-          </Row>
+          <Section title="Abteilung">
+            <View style={styles.wrap}>
+              <Chip testID="dept-none" label="abteilungsübergreifend" selected={v.department_id === null} onPress={() => set('department_id', null)} />
+              {departments.map((d) => (
+                <Chip key={d.id} testID={`dept-${d.id}`} label={d.name} selected={v.department_id === d.id} onPress={() => set('department_id', d.id)} />
+              ))}
+            </View>
+          </Section>
 
-          <Muted>Sichtbarkeit</Muted>
-          <Row style={{ flexWrap: 'wrap' }}>
-            {(Object.keys(VISIBILITY) as RudelVisibility[]).map((k) => (
-              <Button key={k} kind="toggle" testID={`vis-${k}`} label={VISIBILITY[k].label} active={v.visibility === k} onPress={() => set('visibility', k)} />
-            ))}
-          </Row>
-          <Body style={{ fontSize: 14 }}>{VISIBILITY[v.visibility].hint}</Body>
+          <Section title="Sichtbarkeit">
+            <View style={styles.wrap}>
+              {(Object.keys(VISIBILITY) as RudelVisibility[]).map((k) => (
+                <Chip key={k} testID={`vis-${k}`} label={VISIBILITY[k].label} selected={v.visibility === k} onPress={() => set('visibility', k)} />
+              ))}
+            </View>
+            <Text style={{ fontSize: FS.sm, color: t.muted }}>{VISIBILITY[v.visibility].hint}</Text>
+          </Section>
         </>
       ) : null}
 
-      <Row>
+      <View style={styles.wrap}>
         <Button testID="rudel-save" label={submitLabel} disabled={!valid} onPress={() => onSubmit({ ...v, name: v.name.trim(), description: v.description.trim() })} />
         {onCancel ? <Button testID="rudel-cancel" kind="secondary" label="Abbrechen" onPress={onCancel} /> : null}
-      </Row>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
 });

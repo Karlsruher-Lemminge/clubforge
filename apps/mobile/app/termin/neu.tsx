@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { errorText, runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { EventForm, type EventValues, toFields } from '../../src/ui/event-form';
-import { Muted, Screen, Title } from '../../src/ui/kit';
+import { DetailScreen, Text } from '../../src/ui/kit';
+import { useTheme } from '../../src/ui/theme';
 
 function tomorrow() {
   const d = new Date(Date.now() + 86_400_000);
@@ -14,6 +15,7 @@ function tomorrow() {
 }
 
 export default function EventNew() {
+  const t = useTheme();
   const { auth } = useSession();
   const { rudel } = useLocalSearchParams<{ rudel?: string }>();
   const [error, setError] = useState<string | null>(null);
@@ -36,9 +38,8 @@ export default function EventNew() {
     participants_visibility: 'all',
   };
   return (
-    <Screen testID="event-new">
-      <Title>Termin anlegen</Title>
-      {error ? <Muted testID="ev-error">{error}</Muted> : null}
+    <DetailScreen testID="event-new" title="Termin anlegen" back="/">
+      {error ? <Text testID="ev-error" style={{ color: t.danger, fontSize: 15 }}>{error}</Text> : null}
       <EventForm
         initial={initial}
         submitLabel="Anlegen"
@@ -49,6 +50,6 @@ export default function EventNew() {
             .catch((e) => setError(errorText(e)))
         }
       />
-    </Screen>
+    </DetailScreen>
   );
 }

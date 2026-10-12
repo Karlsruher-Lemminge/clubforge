@@ -39,6 +39,7 @@ test('Thema: Tom legt an, Mia sieht Zähler und „Neu“, nach dem Lesen ist er
   await expect(chatRow(mia.page, subject).getByTestId('chat-preview')).toContainText('Tom: Hallo Thema');
 
   // Sperren (F-CHAT-07 AK2): Mia darf nicht mehr schreiben, Tom auch nicht
+  await tom.page.getByTestId('chat-menu').click(); // Weitere Aktionen bleiben offen
   await tom.page.getByTestId('topic-lock').click();
   await openChat(mia.page, subject);
   await expect(mia.page.getByTestId('post-note')).toContainText('gesperrt', { timeout: 60_000 });
@@ -117,6 +118,7 @@ test('Gruppen-DM: Titel, Beteiligte sehen sie, Verlassen entfernt sie vom Gerät
   await expect(chatRow(ole.page, title)).toBeVisible({ timeout: 60_000 });
   await chatRow(ole.page, title).click();
   await expect(bubble(ole.page, 'Willkommen in der Gruppe')).toBeVisible();
+  await ole.page.getByTestId('chat-menu').click();
   await ole.page.getByTestId('chat-people').click();
   await expect(ole.page.getByTestId('chat-people-panel')).toContainText('Pia');
   await ole.page.getByTestId('chat-leave').click();

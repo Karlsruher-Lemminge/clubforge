@@ -1,4 +1,4 @@
-/** Eine Unterhaltung mit Kopf (Titel, Benachrichtigungen, archivieren, bei Gruppen die Beteiligten) und dem Chat darunter. */
+/** Eine Unterhaltung mit Kopf (Titel, stumm, archivieren, bei Gruppen die Beteiligten) und dem Chat darunter. */
 import {
   addParticipants,
   archiveForMe,
@@ -17,13 +17,15 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 
 import { chatTitle, useConversation, useMemberNames, useMemberSearch, useMyBlocks } from '../../src/data';
 import { errorText, runOnline } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
-import { Avatar, Body, Button, Muted, Row, Title } from '../../src/ui/kit';
+import { FAMILY, FS } from '../../src/ui/fonts';
+import { MoreHorizontal, Timer } from '../../src/ui/icons';
+import { Avatar, Body, Button, Group, IconButton, ListRow, Muted, NavyHeader, Segmented, Row, Text, TextInput } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 const ids = (raw: string | null): string[] => {
@@ -41,6 +43,7 @@ export default function Conversation() {
   const me = useMe();
   const { conversation: c } = useConversation(id);
   const [panel, setPanel] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [ttlPanel, setTtlPanel] = useState(false);
   const people = ids(c?.participant_ids ?? null);
   const group = c?.kind === 'dm' && people.length > 2;
@@ -52,74 +55,86 @@ export default function Conversation() {
   const title = c ? chatTitle(c) : occ ? 'Chat zum Termin' : 'Unterhaltung';
   const back = () => (router.canGoBack() ? router.back() : router.replace('/chats'));
 
+  const meta = [
+    c?.kind === 'topic' ? `Thema in ${c.rudel_name ?? 'Rudel'}` : c?.kind === 'channel' ? 'Kanal' : c?.kind === 'event' ? 'Chat zum Termin' : c?.kind === 'dm' ? `${people.length} Personen` : '',
+    c?.locked ? 'gesperrt' : '',
+    c?.admins_only_post ? 'nur Admins schreiben' : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+
   return (
     <View testID="conversation-page" style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ padding: 12, gap: 8, borderBottomWidth: 1, borderBottomColor: t.border }}>
-        <Row>
-          <Button kind="secondary" label="‹" onPress={back} />
-          <View style={{ flex: 1 }}>
-            <Title style={{ fontSize: 20 }} >{title}</Title>
-            <Muted testID="conversation-meta">
-              {c?.kind === 'topic' ? `Thema in ${c.rudel_name ?? 'Rudel'}` : c?.kind === 'channel' ? 'Kanal' : c?.kind === 'event' ? 'Chat zum Termin' : c?.kind === 'dm' ? `${people.length} Personen` : ''}
-              {c?.locked ? ' · gesperrt' : ''}
-              {c?.admins_only_post ? ' · nur Admins schreiben' : ''}
-            </Muted>
-            {ttl ? <Muted testID="ttl-badge">{`⏱ ${ttlLabel(ttl)}`}</Muted> : null}
-          </View>
-        </Row>
-        {c ? (
-          <View testID="chat-notify" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-            <Muted>Benachrichtigungen:</Muted>
-            {(['default', 'all', 'mentions', 'muted'] as NotifyLevelChoice[]).map((choice) => (
-              <Button
-                key={choice}
-                testID={`chat-level-${choice}`}
-                kind="toggle"
-                label={NOTIFY_LEVEL_LABEL[choice]}
-                active={(c.notify_level ?? 'default') === choice}
-                onPress={() => void setNotifyLevel(db, me, c.id, choice === 'default' ? null : choice)}
-              />
-            ))}
+      <NavyHeader
+        onBack={back}
+        actions={c ? <IconButton testID="chat-menu" icon={MoreHorizontal} label="Weitere Aktionen" onNavy active={menu} onPress={() => setMenu(!menu)} /> : undefined}
+      >
+        <Text accessibilityRole="header" numberOfLines={2} style={{ fontFamily: FAMILY.display, fontSize: FS.xl, lineHeight: 27, color: t.onNavy }}>
+          {title}
+        </Text>
+        <Text testID="conversation-meta" style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>
+          {meta}
+        </Text>
+        {ttl ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Timer size={15} color={t.mutedOnNavy} strokeWidth={2} />
+            <Text testID="ttl-badge" style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>
+              {ttlLabel(ttl)}
+            </Text>
           </View>
         ) : null}
-        {c ? (
-          <Row style={{ flexWrap: 'wrap' }}>
-            <Button
+      </NavyHeader>
+      {menu && c ? (
+        <View style={{ padding: 12, backgroundColor: t.surface, borderBottomWidth: 1, borderBottomColor: t.border }}>
+          <Group>
+            <View testID="chat-notify" style={{ padding: 14, gap: 8 }}>
+              <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>Benachrichtigungen</Text>
+              <Segmented
+                value={(c.notify_level ?? 'default') as NotifyLevelChoice}
+                onChange={(choice) => void setNotifyLevel(db, me, c.id, choice === 'default' ? null : choice)}
+                options={(['default', 'all', 'mentions', 'muted'] as NotifyLevelChoice[]).map((choice) => ({ key: choice, label: NOTIFY_LEVEL_LABEL[choice], testID: `chat-level-${choice}` }))}
+              />
+            </View>
+            <ListRow
               testID="chat-archive"
-              kind="secondary"
-              label="Archivieren"
+              title="Archivieren"
+              chevron={false}
               onPress={() => {
                 void archiveForMe(db, me, c.id, true);
                 back();
               }}
             />
-            {c.may_set_ttl ? <Button testID="chat-ttl" kind="toggle" label="Selbstlöschend" active={ttlPanel} onPress={() => setTtlPanel(!ttlPanel)} /> : null}
-            {group ? <Button testID="chat-people" kind="toggle" label="Beteiligte" active={panel} onPress={() => setPanel(!panel)} /> : null}
+            {c.may_set_ttl ? <ListRow testID="chat-ttl" title="Selbstlöschende Nachrichten" subtitle={ttl ? ttlLabel(ttl) : 'Aus'} onPress={() => setTtlPanel(!ttlPanel)} chevron={false} /> : null}
+            {group ? <ListRow testID="chat-people" title="Beteiligte" onPress={() => setPanel(!panel)} chevron={false} /> : null}
             {other ? (
-              <Button
+              <ListRow
                 testID="chat-block"
-                kind="secondary"
-                color="#c53030"
-                label={iBlocked ? 'Blockade aufheben' : 'Blockieren'}
+                title={iBlocked ? 'Blockade aufheben' : 'Person blockieren'}
+                titleStyle={iBlocked ? undefined : { color: t.danger }}
+                chevron={false}
                 onPress={() => void (iBlocked ? unblockMember(db, me, other) : blockMember(db, me, other))}
               />
             ) : null}
             {c.kind === 'topic' && (c.my_role === 'admin' || c.club_admin) ? (
               <>
-                <Button testID="topic-lock" kind="secondary" label={c.locked ? 'Entsperren' : 'Sperren'} onPress={() => void updateConversation(db, { conversation_id: c.id, locked: !c.locked })} />
-                <Button
+                <ListRow testID="topic-lock" title={c.locked ? 'Thema entsperren' : 'Thema sperren'} chevron={false} onPress={() => void updateConversation(db, { conversation_id: c.id, locked: !c.locked })} />
+                <ListRow
                   testID="topic-admins-only"
-                  kind="secondary"
-                  label={c.admins_only_post ? 'Alle dürfen schreiben' : 'Nur Admins schreiben'}
+                  title={c.admins_only_post ? 'Alle dürfen schreiben' : 'Nur Admins schreiben lassen'}
+                  chevron={false}
                   onPress={() => void updateConversation(db, { conversation_id: c.id, admins_only_post: !c.admins_only_post })}
                 />
               </>
             ) : null}
-          </Row>
-        ) : null}
-        {ttlPanel && c ? <TtlPanel conversationId={c.id} current={ttl} /> : null}
-        {group && panel && c ? <People conversationId={c.id} people={people} me={me} /> : null}
-      </View>
+          </Group>
+        </View>
+      ) : null}
+      {(ttlPanel && c) || (group && panel && c) ? (
+        <View style={{ padding: 12, gap: 12, backgroundColor: t.surface, borderBottomWidth: 1, borderBottomColor: t.border }}>
+          {ttlPanel && c ? <TtlPanel conversationId={c.id} current={ttl} /> : null}
+          {group && panel && c ? <People conversationId={c.id} people={people} me={me} /> : null}
+        </View>
+      ) : null}
       <Chat conversationId={id} occurrenceId={occ} />
     </View>
   );

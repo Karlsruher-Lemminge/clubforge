@@ -18,13 +18,13 @@ import {
   VISIBILITY_LABEL,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 
 import { type MyFieldRow, useMyConsentLog, useMyProfileFields, useProfile } from '../../src/data';
 import { useMe } from '../../src/session';
-import { Avatar, Body, Button, Card, Loading, Muted, Row, Screen, Title } from '../../src/ui/kit';
+import { FAMILY, FS } from '../../src/ui/fonts';
+import { Avatar, Button, Card, Chip, DetailScreen, Group, ListRow, Loading, Section, Segmented, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 const PLACEHOLDER: Partial<Record<ProfileField, string>> = {
@@ -60,7 +60,6 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
   const [done, setDone] = useState(false);
   const [dirty, setDirty] = useState(false);
   const visibility = row?.visibility ?? pendingVis;
-  const input = { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: t.text, borderColor: t.border, backgroundColor: t.surface };
 
   // Neuer Stand vom Server (z. B. von einem anderen Gerät): Eingabe nachziehen, solange nichts getippt wurde
   useEffect(() => {
@@ -105,57 +104,59 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
     else setPendingVis(v);
   };
 
+  const numeric = { keyboardType: 'number-pad' as const };
   return (
     <Card testID={`pf-${field}`}>
-      <Body style={{ fontWeight: '700' }}>{FIELD_LABEL[field]}</Body>
       {field === 'disciplines' ? (
-        <Row style={{ flexWrap: 'wrap' }}>
-          {DISCIPLINES.map((d) => (
-            <Button
-              key={d.id}
-              kind="toggle"
-              testID={`pf-${field}-${d.id}`}
-              active={picked.includes(d.id)}
-              label={d.label}
-              onPress={() => edit(setPicked)(picked.includes(d.id) ? picked.filter((x) => x !== d.id) : [...picked, d.id])}
-            />
-          ))}
-        </Row>
+        <View style={{ gap: 8 }}>
+          <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{FIELD_LABEL[field]}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {DISCIPLINES.map((d) => (
+              <Chip
+                key={d.id}
+                testID={`pf-${field}-${d.id}`}
+                selected={picked.includes(d.id)}
+                label={d.label}
+                onPress={() => edit(setPicked)(picked.includes(d.id) ? picked.filter((x) => x !== d.id) : [...picked, d.id])}
+              />
+            ))}
+          </View>
+        </View>
       ) : field === 'birthday' ? (
         <View style={{ gap: 8 }}>
-          <Row>
-            <TextInput testID="pf-birthday-day" value={bday.day} onChangeText={(v) => edit(setBday)({ ...bday, day: v.replace(/\D/g, '') })} placeholder="Tag" placeholderTextColor={t.muted} keyboardType="number-pad" maxLength={2} style={[input, { width: 70 }]} />
-            <TextInput testID="pf-birthday-month" value={bday.month} onChangeText={(v) => edit(setBday)({ ...bday, month: v.replace(/\D/g, '') })} placeholder="Monat" placeholderTextColor={t.muted} keyboardType="number-pad" maxLength={2} style={[input, { width: 80 }]} />
-            <TextInput testID="pf-birthday-year" value={bday.year} onChangeText={(v) => edit(setBday)({ ...bday, year: v.replace(/\D/g, '') })} placeholder="Jahr (optional)" placeholderTextColor={t.muted} keyboardType="number-pad" maxLength={4} style={[input, { width: 140 }]} />
-          </Row>
-          <Button kind="toggle" testID="pf-birthday-dayonly" active={bday.onlyDayMonth || !bday.year} label="Andere sehen nur Tag und Monat" onPress={() => edit(setBday)({ ...bday, onlyDayMonth: !bday.onlyDayMonth })} />
-          {row ? <Muted>{`Gespeichert: ${formatBirthday(JSON.parse(row.value))}`}</Muted> : null}
+          <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{FIELD_LABEL[field]}</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ width: 80 }}>
+              <TextField testID="pf-birthday-day" label="Tag" value={bday.day} onChangeText={(v) => edit(setBday)({ ...bday, day: v.replace(/\D/g, '') })} {...numeric} maxLength={2} />
+            </View>
+            <View style={{ width: 80 }}>
+              <TextField testID="pf-birthday-month" label="Monat" value={bday.month} onChangeText={(v) => edit(setBday)({ ...bday, month: v.replace(/\D/g, '') })} {...numeric} maxLength={2} />
+            </View>
+            <View style={{ width: 130 }}>
+              <TextField testID="pf-birthday-year" label="Jahr" help="Optional" value={bday.year} onChangeText={(v) => edit(setBday)({ ...bday, year: v.replace(/\D/g, '') })} {...numeric} maxLength={4} />
+            </View>
+          </View>
+          <SwitchRow testID="pf-birthday-dayonly" label="Andere sehen nur Tag und Monat" value={bday.onlyDayMonth || !bday.year} onChange={() => edit(setBday)({ ...bday, onlyDayMonth: !bday.onlyDayMonth })} />
+          {row ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Gespeichert: ${formatBirthday(JSON.parse(row.value))}`}</Text> : null}
         </View>
       ) : (
-        <View style={{ gap: 4 }}>
-          <TextInput
-            testID={`pf-${field}-input`}
-            value={text}
-            onChangeText={edit(setText)}
-            multiline={field === 'about'}
-            maxLength={field === 'about' ? ABOUT_MAX : 200}
-            placeholder={PLACEHOLDER[field]}
-            placeholderTextColor={t.muted}
-            autoCapitalize="none"
-            style={[input, field === 'about' ? { minHeight: 90, textAlignVertical: 'top' } : null]}
-          />
-          {field === 'about' ? <Muted>{`${text.length} / ${ABOUT_MAX}`}</Muted> : null}
-        </View>
+        <TextField
+          testID={`pf-${field}-input`}
+          label={FIELD_LABEL[field]}
+          value={text}
+          onChangeText={edit(setText)}
+          multiline={field === 'about'}
+          maxLength={field === 'about' ? ABOUT_MAX : 200}
+          placeholder={PLACEHOLDER[field]}
+          autoCapitalize="none"
+          help={field === 'about' ? `${text.length} / ${ABOUT_MAX}` : undefined}
+        />
       )}
-      <Muted>Wer darf das sehen?</Muted>
-      <Row style={{ flexWrap: 'wrap' }}>
-        {PROFILE_VISIBILITIES.map((v) => (
-          <Button key={v} kind="toggle" testID={`pf-${field}-vis-${v}`} active={visibility === v} label={VISIBILITY_LABEL[v]} onPress={() => chooseVisibility(v)} />
-        ))}
-      </Row>
-      {error ? <Muted testID={`pf-${field}-error`} style={{ color: t.danger }}>{error}</Muted> : null}
-      <Row>
-        <Button testID={`pf-${field}-save`} label="Speichern" onPress={() => void save()} />
+      <Text style={{ fontSize: FS.sm, color: t.muted, marginTop: 4 }}>Wer darf das sehen?</Text>
+      <Segmented value={visibility} onChange={chooseVisibility} options={PROFILE_VISIBILITIES.map((v) => ({ key: v, label: VISIBILITY_LABEL[v], testID: `pf-${field}-vis-${v}` }))} />
+      {error ? <Text testID={`pf-${field}-error`} style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Button testID={`pf-${field}-save`} kind="secondary" label="Speichern" onPress={() => void save()} />
         {row ? (
           <Button
             kind="secondary"
@@ -171,8 +172,8 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
             }}
           />
         ) : null}
-        {done ? <Muted testID={`pf-${field}-saved`}>Gespeichert</Muted> : null}
-      </Row>
+        {done ? <Text testID={`pf-${field}-saved`} style={{ fontSize: FS.sm, color: t.going }}>Gespeichert</Text> : null}
+      </View>
     </Card>
   );
 }
@@ -198,52 +199,54 @@ export default function EditProfile() {
   };
 
   return (
-    <Screen testID="profile-edit">
-      <Row>
-        <Button kind="secondary" label="‹ Zurück" onPress={() => (router.canGoBack() ? router.back() : router.replace('/profil'))} />
-      </Row>
-      <Row style={{ gap: 12 }}>
-        <Avatar id={me} name={row?.display_name} color={row?.avatar_color} size={56} />
-        <Title>Mein Profil</Title>
-      </Row>
-      <Muted>
-        Andere Mitglieder sehen deinen Anzeigenamen, deinen Namen, deine Abteilungen und Rollen. Alles weitere teilst du nur, wenn du es unten freigibst. Standard ist „Niemand“.
-      </Muted>
+    <DetailScreen
+      testID="profile-edit"
+      title="Mein Profil"
+      subtitle="Andere sehen Anzeigenamen, Namen, Abteilungen und Rollen. Alles Weitere teilst du nur, wenn du es freigibst. Standard ist „Niemand“."
+      back="/profil"
+    >
+      <View style={{ maxWidth: 720, gap: 16 }}>
+        <Card testID="profile-easyverein">
+          <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text }}>Aus der Mitgliederverwaltung</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Avatar id={me} name={row?.display_name} color={row?.avatar_color} size={48} />
+            <View style={{ flex: 1 }}>
+              <Text testID="profile-ev-name" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{row ? `${row.first_name} ${row.last_name}` : ''}</Text>
+              {row?.departments ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Abteilungen: ${row.departments}`}</Text> : null}
+              {row?.joined_year ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Mitglied seit ${row.joined_year}`}</Text> : null}
+            </View>
+          </View>
+          <Text testID="profile-ev-hint" style={{ fontSize: FS.sm, color: t.muted }}>Änderungen bitte an die Mitgliederverwaltung.</Text>
+        </Card>
 
-      <Card testID="profile-easyverein">
-        <Body style={{ fontWeight: '700' }}>Aus der Mitgliederverwaltung</Body>
-        <Body testID="profile-ev-name">{row ? `${row.first_name} ${row.last_name}` : ''}</Body>
-        {row?.departments ? <Body>{`Abteilungen: ${row.departments}`}</Body> : null}
-        {row?.joined_year ? <Body>{`Mitglied seit ${row.joined_year}`}</Body> : null}
-        <Muted testID="profile-ev-hint">Änderungen bitte an die Mitgliederverwaltung.</Muted>
-      </Card>
+        <Card testID="pf-display-name">
+          <TextField testID="pf-display-name-input" label="Anzeigename" value={name} onChangeText={setName} maxLength={40} error={nameError} />
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button testID="pf-display-name-save" label="Speichern" onPress={() => void saveName()} />
+          </View>
+        </Card>
 
-      <Card testID="pf-display-name">
-        <Body style={{ fontWeight: '700' }}>Anzeigename</Body>
-        <TextInput
-          testID="pf-display-name-input"
-          value={name}
-          onChangeText={setName}
-          maxLength={40}
-          style={{ borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: t.text, borderColor: t.border, backgroundColor: t.surface }}
-        />
-        {nameError ? <Muted testID="pf-display-name-error" style={{ color: t.danger }}>{nameError}</Muted> : null}
-        <Button testID="pf-display-name-save" label="Speichern" onPress={() => void saveName()} />
-      </Card>
+        {/* erst nach dem ersten Lesen der gespeicherten Felder, sonst überschreiben sie die Eingabe */}
+        {fields.isLoading ? <Loading /> : PROFILE_FIELDS.map((f) => <FieldCard key={f} field={f} me={me} row={fields.data.find((r) => r.field === f)} />)}
 
-      {/* erst nach dem ersten Lesen der gespeicherten Felder, sonst überschreiben sie die Eingabe */}
-      {fields.isLoading ? <Loading /> : PROFILE_FIELDS.map((f) => <FieldCard key={f} field={f} me={me} row={fields.data.find((r) => r.field === f)} />)}
-
-      <Card testID="consent-log">
-        <Body style={{ fontWeight: '700' }}>Nachweis deiner Freigaben</Body>
-        <Muted>Jede Änderung einer Freigabe wird mit Zeitpunkt festgehalten.</Muted>
-        {log.data.length === 0 ? <Muted testID="consent-empty">Noch keine Änderungen.</Muted> : null}
-        {log.data.slice(0, 10).map((e) => (
-          <Muted key={e.id} testID="consent-entry">
-            {`${new Date(e.at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })} · ${FIELD_LABEL[e.field as ProfileField] ?? e.field}: ${VISIBILITY_LABEL[e.old_visibility]} → ${VISIBILITY_LABEL[e.new_visibility]}`}
-          </Muted>
-        ))}
-      </Card>
-    </Screen>
+        <Section title="Nachweis deiner Freigaben" testID="consent-log">
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>Jede Änderung einer Freigabe wird mit Zeitpunkt festgehalten.</Text>
+          {log.data.length === 0 ? <Text testID="consent-empty" style={{ fontSize: FS.md, color: t.muted }}>Noch keine Änderungen.</Text> : null}
+          {log.data.length ? (
+            <Group>
+              {log.data.slice(0, 10).map((e) => (
+                <ListRow
+                  key={e.id}
+                  testID="consent-entry"
+                  title={`${FIELD_LABEL[e.field as ProfileField] ?? e.field}: ${VISIBILITY_LABEL[e.old_visibility]} → ${VISIBILITY_LABEL[e.new_visibility]}`}
+                  titleStyle={{ fontSize: FS.sm }}
+                  subtitle={new Date(e.at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}
+                />
+              ))}
+            </Group>
+          ) : null}
+        </Section>
+      </View>
+    </DetailScreen>
   );
 }

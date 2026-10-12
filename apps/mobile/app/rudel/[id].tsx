@@ -19,7 +19,7 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import {
   type GrantRow,
@@ -36,12 +36,15 @@ import {
 } from '../../src/data';
 import { useMe } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
-import { Avatar, Body, Button, Card, Empty, Loading, Muted, Pill, Row, Title } from '../../src/ui/kit';
+import { FAMILY, FS } from '../../src/ui/fonts';
+import { Avatar, Badge, Button, Card, Chip, EmptyState, Group, ListRow, Loading, NavyHeader, Section, Segmented, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, iconEmoji, VISIBILITY } from '../../src/ui/rudel-meta';
 import { useTheme } from '../../src/ui/theme';
 
 type Tab = 'kanal' | 'themen' | 'mitglieder' | 'info';
+
+const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, alignItems: 'center' as const };
 
 /** Zweistufig: erst „Sicher?“, dann ausführen – für Austreten, Entfernen, Archivieren. */
 function ConfirmButton({ label, confirmLabel = 'Wirklich?', onConfirm, testID }: { label: string; confirmLabel?: string; onConfirm: () => void; testID: string }) {
@@ -49,8 +52,7 @@ function ConfirmButton({ label, confirmLabel = 'Wirklich?', onConfirm, testID }:
   return (
     <Button
       testID={testID}
-      kind="secondary"
-      color="#c53030"
+      kind={armed ? 'danger' : 'secondary'}
       label={armed ? confirmLabel : label}
       onPress={() => {
         if (armed) {
@@ -70,48 +72,62 @@ export default function RudelPage() {
   const { rudel, isLoading } = useRudel(id);
   const isClubAdmin = useIsClubAdmin();
   const [tab, setTab] = useState<Tab | null>(null);
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/rudel'));
 
-  if (isLoading) return <Loading />;
-  if (!rudel) return <Empty>Dieses Rudel gibt es (für dich) nicht.</Empty>;
+  if (isLoading || !rudel)
+    return (
+      <View testID="rudel-page" style={{ flex: 1, backgroundColor: t.bg }}>
+        <NavyHeader onBack={back} />
+        {isLoading ? <Loading /> : <EmptyState>Dieses Rudel gibt es (für dich) nicht.</EmptyState>}
+      </View>
+    );
 
   const member = rudel.my_role !== null;
   const canManage = rudel.my_role === 'admin' || (isClubAdmin && member);
   const archived = rudel.archived_at !== null;
   const active: Tab = tab ?? (member ? 'kanal' : 'info');
+  const tabs: { key: Tab; label: string; testID: string }[] = [
+    ...(member ? ([{ key: 'kanal', label: 'Kanal', testID: 'tab-kanal' }, { key: 'themen', label: 'Themen', testID: 'tab-themen' }] as const) : []),
+    { key: 'mitglieder', label: 'Mitglieder', testID: 'tab-mitglieder' },
+    { key: 'info', label: 'Infos', testID: 'tab-info' },
+  ];
 
   return (
     <View testID="rudel-page" style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ padding: 12, gap: 8, borderBottomWidth: 1, borderBottomColor: t.border }}>
-        <Row>
-          <Button kind="secondary" label="‹" onPress={() => (router.canGoBack() ? router.back() : router.replace('/rudel'))} />
-          <Avatar name={rudel.name} color={rudel.color} />
+      <NavyHeader onBack={back}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Avatar name={rudel.name} color={rudel.color} size={44} />
           <View style={{ flex: 1 }}>
-            <Title style={{ fontSize: 20 }}>{rudel.name}</Title>
-            <Muted testID="rudel-meta">
-              {[rudel.department_name, VISIBILITY[rudel.visibility].label, `${rudel.member_count} Mitglieder`].filter(Boolean).join(' · ')}
-            </Muted>
+            <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, lineHeight: 27, color: t.onNavy }}>
+              {rudel.name}
+            </Text>
+            <Text testID="rudel-meta" style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>
+              {[rudel.department_name, VISIBILITY[rudel.visibility].label, `${rudel.member_count} Mitglieder`].filter(Boolean).join(', ')}
+            </Text>
           </View>
-          {archived ? <Pill testID="rudel-archived-pill" label="Archiviert" color="#718096" /> : null}
-        </Row>
+          {archived ? <StatusPill testID="rudel-archived-pill" label="Archiviert" color={t.declined} /> : null}
+        </View>
         {!member && !archived ? (
-          <Row>
+          <View style={{ alignSelf: 'flex-start' }}>
             {rudel.request_status === 'pending' ? (
-              <Pill testID="rudel-requested" label="Angefragt – ein Rudel-Admin entscheidet" color="#7c3aed" />
+              <StatusPill testID="rudel-requested" label="Angefragt, ein Rudel-Admin entscheidet" color={t.waitlist} />
             ) : (
               <Button
                 testID="rudel-join"
+                onNavy
+                kind="toggle"
+                active
                 label={rudel.visibility === 'open' ? 'Beitreten' : 'Beitritt anfragen'}
                 onPress={() => void joinRudel(db, me, rudel.id, rudel.visibility)}
               />
             )}
-          </Row>
+          </View>
         ) : null}
-        <Row>
-          {member ? <Tabbtn id="kanal" label="Kanal" active={active} set={setTab} /> : null}
-          {member ? <Tabbtn id="themen" label="Themen" active={active} set={setTab} /> : null}
-          <Tabbtn id="mitglieder" label="Mitglieder" active={active} set={setTab} />
-          <Tabbtn id="info" label="Infos" active={active} set={setTab} />
-        </Row>
+      </NavyHeader>
+      <View style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: t.bg, alignItems: 'center' }}>
+        <View style={{ width: '100%', maxWidth: 960 }}>
+          <Segmented value={active} onChange={setTab} options={tabs.map((x) => ({ key: x.key, label: x.label, testID: x.testID }))} />
+        </View>
       </View>
 
       {active === 'kanal' && member ? <Chat conversationId={rudel.conversation_id} /> : null}
@@ -122,14 +138,10 @@ export default function RudelPage() {
   );
 }
 
-function Tabbtn({ id, label, active, set }: { id: Tab; label: string; active: Tab; set: (t: Tab) => void }) {
-  return <Button kind="toggle" testID={`tab-${id}`} label={label} active={active === id} onPress={() => set(id)} />;
-}
-
 /** Eigene ScrollView statt Screen: Die Seite hat bereits einen festen Kopf. */
 function Scroll({ children, testID }: { children: ReactNode; testID: string }) {
   return (
-    <ScrollView testID={testID} contentContainerStyle={{ padding: 16, gap: 12, maxWidth: 960, width: '100%', alignSelf: 'center' }}>
+    <ScrollView testID={testID} contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 20, maxWidth: 960, width: '100%', alignSelf: 'center' }}>
       {children}
     </ScrollView>
   );
@@ -154,44 +166,45 @@ function TopicsTab({ rudel, me, archived }: { rudel: RudelRow; me: string; archi
   };
   return (
     <Scroll testID="topics-tab">
-      {!archived ? (
-        <Row>
-          <Button testID="topic-new" kind="toggle" label="+ Thema" active={open} onPress={() => setOpen(!open)} />
-          <Button
-            testID="topics-subscribe-new"
-            kind="toggle"
-            label={`Neue Themen abonnieren: ${subscribeNew ? 'an' : 'aus'}`}
-            active={subscribeNew}
-            onPress={() => void setRudelNotificationPref(db, me, rudel.id, !subscribeNew)}
-          />
-        </Row>
-      ) : null}
+      <View style={wrap}>
+        {!archived ? <Button testID="topic-new" kind="toggle" label="Neues Thema" active={open} onPress={() => setOpen(!open)} /> : null}
+        <Chip
+          testID="topics-subscribe-new"
+          label={`Neue Themen abonnieren: ${subscribeNew ? 'an' : 'aus'}`}
+          selected={subscribeNew}
+          onPress={() => void setRudelNotificationPref(db, me, rudel.id, !subscribeNew)}
+        />
+      </View>
       {open ? (
         <Card testID="topic-form">
-          <TextInput
-            testID="topic-subject"
-            value={subject}
-            onChangeText={setSubject}
-            maxLength={120}
-            placeholder="Betreff"
-            placeholderTextColor={t.muted}
-            style={{ borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: t.text, borderColor: t.border, backgroundColor: t.surface }}
-          />
-          <Button testID="topic-admins-only" kind="toggle" label="Nur Admins schreiben" active={adminsOnly} onPress={() => setAdminsOnly(!adminsOnly)} />
-          <Button testID="topic-create" label="Thema anlegen" disabled={!subject.trim()} onPress={() => void create()} />
+          <TextField testID="topic-subject" label="Betreff" value={subject} onChangeText={setSubject} maxLength={120} />
+          <SwitchRow testID="topic-admins-only" label="Nur Admins schreiben" value={adminsOnly} onChange={setAdminsOnly} />
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button testID="topic-create" label="Thema anlegen" disabled={!subject.trim()} onPress={() => void create()} />
+          </View>
         </Card>
       ) : null}
-      {topics.data.length === 0 ? <Empty>Noch keine Themen.</Empty> : null}
-      {topics.data.map((c) => (
-        <Card key={c.id} testID={`topic-${c.id}`} onPress={() => router.push(`/chats/${c.id}`)}>
-          <Row>
-            <Body style={{ flex: 1, fontWeight: c.unread > 0 ? '800' : '600' }}>{c.subject}</Body>
-            {c.locked ? <Pill label="gesperrt" color="#718096" /> : null}
-            {c.admins_only_post ? <Pill label="nur Admins" color="#7c3aed" /> : null}
-            {c.unread > 0 ? <Pill testID="topic-unread" label={String(c.unread)} color={t.primary} /> : null}
-          </Row>
-        </Card>
-      ))}
+      {topics.data.length === 0 ? <EmptyState>Noch keine Themen. Lege das erste an.</EmptyState> : null}
+      {topics.data.length ? (
+        <Group>
+          {topics.data.map((c) => (
+            <ListRow
+              key={c.id}
+              testID={`topic-${c.id}`}
+              onPress={() => router.push(`/chats/${c.id}`)}
+              title={c.subject ?? ''}
+              titleStyle={{ fontWeight: c.unread > 0 ? '900' : '700' }}
+              trailing={
+                <View style={wrap}>
+                  {c.locked ? <StatusPill label="gesperrt" color={t.declined} /> : null}
+                  {c.admins_only_post ? <StatusPill label="nur Admins" color={t.waitlist} /> : null}
+                  {c.unread > 0 ? <Badge testID="topic-unread" count={c.unread} /> : null}
+                </View>
+              }
+            />
+          ))}
+        </Group>
+      ) : null}
     </Scroll>
   );
 }
@@ -208,70 +221,76 @@ function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member:
 
   return (
     <Scroll testID="members-tab">
-      {!member ? <Muted>Die vollständige Mitgliederliste sehen nur Mitglieder. Hier stehen die Admins des Rudels.</Muted> : null}
+      {!member ? <Text style={{ fontSize: FS.md, color: t.muted }}>Die vollständige Mitgliederliste sehen nur Mitglieder. Hier stehen die Admins des Rudels.</Text> : null}
 
       {canManage && requests.data.length > 0 ? (
-        <View testID="join-requests" style={{ gap: 8 }}>
-          <Body style={{ fontWeight: '700' }}>Beitrittsanfragen</Body>
-          {requests.data.map((q) => (
-            <Card key={q.id} testID={`request-${q.id}`}>
-              <Row>
-                <Avatar name={q.display_name} color={q.avatar_color} />
-                <Body style={{ flex: 1 }}>{q.display_name ?? 'Unbekannt'}</Body>
-                <Button testID={`request-accept-${q.id}`} label="Annehmen" disabled={q.pending > 0} onPress={() => void decideJoinRequest(db, q.id, true)} />
-                <Button testID={`request-reject-${q.id}`} kind="secondary" label="Ablehnen" disabled={q.pending > 0} onPress={() => void decideJoinRequest(db, q.id, false)} />
-              </Row>
-            </Card>
-          ))}
-        </View>
+        <Section title="Beitrittsanfragen" testID="join-requests">
+          <Group>
+            {requests.data.map((q) => (
+              <ListRow
+                key={q.id}
+                testID={`request-${q.id}`}
+                leading={<Avatar name={q.display_name} color={q.avatar_color} />}
+                title={q.display_name ?? 'Unbekannt'}
+                subtitle={
+                  <View style={[wrap, { marginTop: 6 }]}>
+                    <Button testID={`request-accept-${q.id}`} label="Annehmen" disabled={q.pending > 0} onPress={() => void decideJoinRequest(db, q.id, true)} />
+                    <Button testID={`request-reject-${q.id}`} kind="secondary" label="Ablehnen" disabled={q.pending > 0} onPress={() => void decideJoinRequest(db, q.id, false)} />
+                  </View>
+                }
+              />
+            ))}
+          </Group>
+        </Section>
       ) : null}
 
-      {members.data.map((m) => (
-        <Card key={m.id} testID={`member-${m.member_id}`}>
-          <Pressable testID={`profile-link-${m.member_id}`} accessibilityRole="link" onPress={() => router.push(`/verzeichnis/${m.member_id}`)}>
-            <Row>
-              <Avatar id={m.member_id} name={m.display_name} color={m.avatar_color} />
-              <Body style={{ flex: 1 }}>{m.display_name ?? 'Unbekannt'}</Body>
-              {m.role === 'admin' ? <Pill testID={`admin-pill-${m.member_id}`} label="Admin" color="#095291" /> : null}
-            </Row>
-          </Pressable>
-          {canManage && m.member_id !== me ? (
-            <Row style={{ flexWrap: 'wrap' }}>
-              <Button
-                testID={`role-${m.member_id}`}
-                kind="secondary"
-                label={m.role === 'admin' ? 'Zum Mitglied machen' : 'Zum Admin machen'}
-                onPress={() => void setRudelRole(db, rudel.id, m.member_id, m.role === 'admin' ? 'member' : 'admin')}
-              />
-              {rudel.kind !== 'all_members' ? (
-                <ConfirmButton testID={`remove-${m.member_id}`} label="Entfernen" onConfirm={() => void removeRudelMember(db, rudel.id, m.member_id)} />
-              ) : null}
-            </Row>
-          ) : null}
-        </Card>
-      ))}
+      <Group>
+        {members.data.map((m) => (
+          <ListRow
+            key={m.id}
+            testID={`member-${m.member_id}`}
+            leading={<Avatar id={m.member_id} name={m.display_name} color={m.avatar_color} />}
+            title={
+              <Pressable testID={`profile-link-${m.member_id}`} accessibilityRole="link" onPress={() => router.push(`/verzeichnis/${m.member_id}`)}>
+                <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{m.display_name ?? 'Unbekannt'}</Text>
+              </Pressable>
+            }
+            trailing={m.role === 'admin' ? <StatusPill testID={`admin-pill-${m.member_id}`} label="Admin" color={t.primary} /> : undefined}
+            subtitle={
+              canManage && m.member_id !== me ? (
+                <View style={[wrap, { marginTop: 6 }]}>
+                  <Button
+                    testID={`role-${m.member_id}`}
+                    kind="secondary"
+                    label={m.role === 'admin' ? 'Zum Mitglied machen' : 'Zum Admin machen'}
+                    onPress={() => void setRudelRole(db, rudel.id, m.member_id, m.role === 'admin' ? 'member' : 'admin')}
+                  />
+                  {rudel.kind !== 'all_members' ? (
+                    <ConfirmButton testID={`remove-${m.member_id}`} label="Entfernen" onConfirm={() => void removeRudelMember(db, rudel.id, m.member_id)} />
+                  ) : null}
+                </View>
+              ) : undefined
+            }
+          />
+        ))}
+      </Group>
 
       {canManage ? (
-        <View style={{ gap: 8 }}>
-          <Body style={{ fontWeight: '700' }}>Mitglied hinzufügen</Body>
-          <TextInput
-            testID="add-member-search"
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Name suchen"
-            placeholderTextColor={t.muted}
-            style={{ borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: t.text, borderColor: t.border, backgroundColor: t.surface }}
-          />
-          {search.trim().length >= 2
-            ? addable.data.map((a) => (
-                <Row key={a.id}>
-                  <Avatar name={a.display_name} color={a.avatar_color} />
-                  <Body style={{ flex: 1 }}>{a.display_name}</Body>
-                  <Button testID={`add-${a.id}`} label="Hinzufügen" onPress={() => void addRudelMember(db, rudel.id, a.id).then(() => setSearch(''))} />
-                </Row>
-              ))
-            : null}
-        </View>
+        <Section title="Mitglied hinzufügen">
+          <TextField testID="add-member-search" label="Name suchen" value={search} onChangeText={setSearch} />
+          {search.trim().length >= 2 && addable.data.length ? (
+            <Group>
+              {addable.data.map((a) => (
+                <ListRow
+                  key={a.id}
+                  leading={<Avatar name={a.display_name} color={a.avatar_color} />}
+                  title={a.display_name}
+                  trailing={<Button testID={`add-${a.id}`} label="Hinzufügen" onPress={() => void addRudelMember(db, rudel.id, a.id).then(() => setSearch(''))} />}
+                />
+              ))}
+            </Group>
+          ) : null}
+        </Section>
       ) : null}
     </Scroll>
   );
@@ -290,6 +309,7 @@ function sentence(cap: Capability, grants: GrantRow[]): string {
 
 function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRow; member: boolean; canManage: boolean; isClubAdmin: boolean; me: string }) {
   const db = usePowerSync();
+  const t = useTheme();
   const members = useRudelMembers(rudel.id);
   const grants = useCapabilityGrants(rudel.id);
   const roles = useClubRoles();
@@ -309,34 +329,54 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
 
   return (
     <Scroll testID="info-tab">
-      <Body testID="rudel-description">{rudel.description || 'Keine Beschreibung.'}</Body>
-      <Muted>
-        {iconEmoji(rudel.icon)} {rudel.department_name ?? 'Abteilungsübergreifend'} · {VISIBILITY[rudel.visibility].label}: {VISIBILITY[rudel.visibility].hint}
-      </Muted>
-      <View style={{ gap: 4 }}>
-        <Body style={{ fontWeight: '700' }}>Admins</Body>
-        {admins.length ? admins.map((a) => <Body key={a.id}>{a.display_name}</Body>) : <Muted>Nicht verfügbar.</Muted>}
+      <View style={{ gap: 8, maxWidth: 720 }}>
+        <Text testID="rudel-description" style={{ fontSize: FS.md, lineHeight: 22, color: t.text }}>
+          {rudel.description || 'Keine Beschreibung.'}
+        </Text>
+        <Text style={{ fontSize: FS.sm, color: t.muted }}>
+          {iconEmoji(rudel.icon)} {rudel.department_name ?? 'Abteilungsübergreifend'}, {VISIBILITY[rudel.visibility].label}: {VISIBILITY[rudel.visibility].hint}
+        </Text>
       </View>
 
+      <Section title="Admins">
+        {admins.length ? (
+          <Group>
+            {admins.map((a) => (
+              <ListRow key={a.id} leading={<Avatar name={a.display_name} color={a.avatar_color} />} title={a.display_name ?? ''} />
+            ))}
+          </Group>
+        ) : (
+          <Text style={{ fontSize: FS.md, color: t.muted }}>Nicht verfügbar.</Text>
+        )}
+      </Section>
+
       {member ? (
-        <View testID="capabilities" style={{ gap: 8 }}>
-          <Body style={{ fontWeight: '700' }}>Wer darf was?</Body>
-          {CAPABILITIES.map((cap) => (
-            <View key={cap} style={{ gap: 6 }}>
-              <Body testID={`cap-${cap}`} style={{ fontSize: 15 }}>{sentence(cap, grants.data)}</Body>
-              {canManage ? (
-                <Row style={{ flexWrap: 'wrap' }}>
-                  <Button kind="toggle" testID={`cap-${cap}-all_members`} label="Alle Mitglieder" active={has(cap, 'all_members')} onPress={() => toggle(cap, { type: 'all_members' })} />
-                  <Button kind="toggle" testID={`cap-${cap}-admins`} label="Rudel-Admins" active={has(cap, 'admins')} onPress={() => toggle(cap, { type: 'admins' })} />
-                  {roles.data.map((r) => (
-                    <Button key={r.id} kind="toggle" testID={`cap-${cap}-role-${r.name}`} label={r.name} active={has(cap, 'role', r.id)} onPress={() => toggle(cap, { type: 'role', id: r.id })} />
-                  ))}
-                </Row>
-              ) : null}
-            </View>
-          ))}
-          <Muted>Rudel-Admins und Vereins-Admins (als Mitglied) dürfen immer alles.</Muted>
-        </View>
+        <Section title="Wer darf was?" testID="capabilities">
+          <Group>
+            {CAPABILITIES.map((cap) => (
+              <ListRow
+                key={cap}
+                title={
+                  <Text testID={`cap-${cap}`} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+                    {sentence(cap, grants.data)}
+                  </Text>
+                }
+                subtitle={
+                  canManage ? (
+                    <View style={[wrap, { marginTop: 6 }]}>
+                      <Chip testID={`cap-${cap}-all_members`} label="Alle Mitglieder" selected={has(cap, 'all_members')} onPress={() => toggle(cap, { type: 'all_members' })} />
+                      <Chip testID={`cap-${cap}-admins`} label="Rudel-Admins" selected={has(cap, 'admins')} onPress={() => toggle(cap, { type: 'admins' })} />
+                      {roles.data.map((r) => (
+                        <Chip key={r.id} testID={`cap-${cap}-role-${r.name}`} label={r.name} selected={has(cap, 'role', r.id)} onPress={() => toggle(cap, { type: 'role', id: r.id })} />
+                      ))}
+                    </View>
+                  ) : undefined
+                }
+              />
+            ))}
+          </Group>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>Rudel-Admins und Vereins-Admins (als Mitglied) dürfen immer alles.</Text>
+        </Section>
       ) : null}
 
       {canManage ? (
@@ -365,12 +405,14 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
             }}
           />
         ) : (
-          <Button testID="rudel-edit" kind="secondary" label="Rudel bearbeiten" onPress={() => setEditing(true)} />
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button testID="rudel-edit" kind="secondary" label="Rudel bearbeiten" onPress={() => setEditing(true)} />
+          </View>
         )
       ) : null}
 
       {member ? (
-        <Row style={{ flexWrap: 'wrap' }}>
+        <View style={wrap}>
           <Button
             testID="rudel-hide"
             kind="secondary"
@@ -388,11 +430,13 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
               }}
             />
           ) : null}
-        </Row>
+        </View>
       ) : null}
-      {member && !canLeave && rudel.archived_at === null ? <Muted>Aus diesem Rudel kann man nicht austreten.</Muted> : null}
+      {member && !canLeave && rudel.archived_at === null ? <Text style={{ fontSize: FS.sm, color: t.muted }}>Aus diesem Rudel kann man nicht austreten.</Text> : null}
       {isClubAdmin && member && rudel.kind !== 'all_members' && rudel.archived_at === null ? (
-        <ConfirmButton testID="rudel-archive" label="Rudel archivieren" confirmLabel="Wirklich archivieren?" onConfirm={() => void archiveRudel(db, rudel.id)} />
+        <View style={{ alignSelf: 'flex-start' }}>
+          <ConfirmButton testID="rudel-archive" label="Rudel archivieren" confirmLabel="Wirklich archivieren?" onConfirm={() => void archiveRudel(db, rudel.id)} />
+        </View>
       ) : null}
     </Scroll>
   );

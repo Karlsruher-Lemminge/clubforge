@@ -12,13 +12,13 @@ import {
   toggleNotificationChannel,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useNotificationPrefs, useQuietHours } from '../../src/data';
 import { useMe } from '../../src/session';
-import { Body, Button, Card, Muted, Row, Screen, Title } from '../../src/ui/kit';
+import { FS } from '../../src/ui/fonts';
+import { Button, Card, Chip, DetailScreen, Section, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 const CHANNELS: { id: NotificationChannel; label: string }[] = [
@@ -30,33 +30,24 @@ const CHANNELS: { id: NotificationChannel; label: string }[] = [
 /** Eine Zeile der Matrix: drei Schalter; abweichend vom Standard ist am Zusatz „geändert“ erkennbar. */
 function MatrixLine({ rule, pref, me }: { rule: MatrixRow; pref: PrefRow | undefined; me: string }) {
   const db = usePowerSync();
+  const t = useTheme();
   const custom = CHANNELS.some((c) => isCustom(pref, c.id));
   const toggle = (channel: NotificationChannel) => void toggleNotificationChannel(db, me, rule, channel);
   return (
-    <View testID={`pref-${rule.key}`} style={{ gap: 6, paddingVertical: 6 }}>
-      <Body>{rule.label}</Body>
-      {rule.hint ? <Muted style={{ fontSize: 12 }}>{rule.hint}</Muted> : null}
-      <Row style={{ flexWrap: 'wrap' }}>
+    <View testID={`pref-${rule.key}`} style={{ gap: 8, paddingVertical: 10 }}>
+      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{rule.label}</Text>
+      {rule.hint ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{rule.hint}</Text> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         {CHANNELS.map((c) => (
-          <Button
-            key={c.id}
-            testID={`pref-${rule.key}-${c.id}`}
-            kind="toggle"
-            label={c.label}
-            active={effectiveChannel(rule, pref, c.id)}
-            onPress={() => toggle(c.id)}
-          />
+          <Chip key={c.id} testID={`pref-${rule.key}-${c.id}`} label={c.label} selected={effectiveChannel(rule, pref, c.id)} onPress={() => toggle(c.id)} />
         ))}
-        {custom ? (
-          <Button
-            testID={`pref-${rule.key}-reset`}
-            kind="secondary"
-            label="Standard"
-            onPress={() => void resetNotificationPref(db, me, rule.key)}
-          />
-        ) : null}
-      </Row>
-      {custom ? <Muted testID={`pref-${rule.key}-changed`} style={{ fontSize: 12 }}>geändert</Muted> : null}
+        {custom ? <Button testID={`pref-${rule.key}-reset`} kind="ghost" label="Standard" onPress={() => void resetNotificationPref(db, me, rule.key)} /> : null}
+      </View>
+      {custom ? (
+        <Text testID={`pref-${rule.key}-changed`} style={{ fontSize: FS.xs, color: t.muted }}>
+          geändert
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -72,63 +63,61 @@ function QuietHours({ me }: { me: string }) {
     setEnd(q.end);
   }, [q.start, q.end]);
   const valid = HM.test(start) && HM.test(end);
-  const input = { borderWidth: 1, borderColor: t.border, borderRadius: 8, padding: 8, width: 90, color: t.text, backgroundColor: t.surface } as const;
   return (
-    <Card testID="quiet-hours">
-      <Body style={{ fontWeight: '700' }}>Ruhezeit</Body>
-      <Muted>In der Ruhezeit kommt kein Push. Ausnahmen: Nachrücken von der Warteliste und eine Absage, wenn der Termin in den nächsten 12 Stunden beginnt.</Muted>
-      <Row style={{ flexWrap: 'wrap' }}>
-        <Button
-          testID="quiet-toggle"
-          kind="toggle"
-          label={q.enabled ? 'Ruhezeit an' : 'Ruhezeit aus'}
-          active={q.enabled}
-          onPress={() => void setQuietHours(db, me, !q.enabled, q.start, q.end)}
-        />
-      </Row>
+    <Section title="Ruhezeit" testID="quiet-hours">
+      <Text style={{ fontSize: FS.sm, color: t.muted }}>
+        In der Ruhezeit kommt kein Push. Ausnahmen: Nachrücken von der Warteliste und eine Absage, wenn der Termin in den nächsten 12 Stunden beginnt.
+      </Text>
+      <View style={{ alignSelf: 'flex-start' }}>
+        <Chip testID="quiet-toggle" label={q.enabled ? 'Ruhezeit an' : 'Ruhezeit aus'} selected={q.enabled} onPress={() => void setQuietHours(db, me, !q.enabled, q.start, q.end)} />
+      </View>
       {q.enabled ? (
-        <Row style={{ flexWrap: 'wrap' }}>
-          <Muted>von</Muted>
-          <TextInput testID="quiet-start" value={start} onChangeText={setStart} placeholder="22:00" placeholderTextColor={t.muted} style={input} />
-          <Muted>bis</Muted>
-          <TextInput testID="quiet-end" value={end} onChangeText={setEnd} placeholder="07:00" placeholderTextColor={t.muted} style={input} />
-          <Button
-            testID="quiet-save"
-            label="Speichern"
-            disabled={!valid || (start === q.start && end === q.end)}
-            onPress={() => void setQuietHours(db, me, true, start, end)}
-          />
-        </Row>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' }}>
+          <View style={{ width: 120 }}>
+            <TextField testID="quiet-start" label="Von" value={start} onChangeText={setStart} placeholder="22:00" />
+          </View>
+          <View style={{ width: 120 }}>
+            <TextField testID="quiet-end" label="Bis" value={end} onChangeText={setEnd} placeholder="07:00" />
+          </View>
+          <View style={{ paddingTop: 22 }}>
+            <Button testID="quiet-save" kind="secondary" label="Speichern" disabled={!valid || (start === q.start && end === q.end)} onPress={() => void setQuietHours(db, me, true, start, end)} />
+          </View>
+        </View>
       ) : null}
-      {!valid ? <Muted testID="quiet-error">Bitte Uhrzeiten als HH:MM angeben, z. B. 22:00.</Muted> : null}
-    </Card>
+      {!valid ? (
+        <Text testID="quiet-error" style={{ fontSize: FS.sm, color: t.danger }}>
+          Bitte Uhrzeiten als HH:MM angeben, z. B. 22:00.
+        </Text>
+      ) : null}
+    </Section>
   );
 }
 
 export default function NotificationSettings() {
+  const t = useTheme();
   const me = useMe();
   const { data: prefs } = useNotificationPrefs();
   const byType = new Map(prefs.map((p) => [p.event_type, p]));
   const groups = [...new Set(NOTIFICATION_MATRIX.map((r) => r.group))];
   return (
-    <Screen testID="notification-settings-page">
-      <Row>
-        <Button kind="secondary" label="‹ Profil" onPress={() => (router.canGoBack() ? router.back() : router.replace('/profil'))} />
-      </Row>
-      <Title>Benachrichtigungen</Title>
-      <Muted>
-        Eingeschaltet ist, was hervorgehoben ist. Die Voreinstellung gilt, bis du etwas änderst; „Standard“ stellt sie wieder her. Pro Unterhaltung
-        (Alles, Nur Erwähnungen, Stumm) stellst du es in der Unterhaltung ein.
-      </Muted>
-      <QuietHours me={me} />
-      {groups.map((g) => (
-        <Card key={g} testID={`pref-group-${g}`}>
-          <Body style={{ fontWeight: '700' }}>{g}</Body>
-          {NOTIFICATION_MATRIX.filter((r) => r.group === g).map((r) => (
-            <MatrixLine key={r.key} rule={r} pref={byType.get(r.key)} me={me} />
-          ))}
-        </Card>
-      ))}
-    </Screen>
+    <DetailScreen
+      testID="notification-settings-page"
+      title="Benachrichtigungen"
+      subtitle="Hervorgehoben ist eingeschaltet. „Standard“ stellt die Voreinstellung wieder her. Pro Unterhaltung stellst du Alles, Nur Erwähnungen oder Stumm in der Unterhaltung ein."
+      back="/profil"
+    >
+      <View style={{ maxWidth: 720, gap: 20 }}>
+        <QuietHours me={me} />
+        {groups.map((g) => (
+          <Section key={g} title={g} testID={`pref-group-${g}`}>
+            <Card>
+              {NOTIFICATION_MATRIX.filter((r) => r.group === g).map((r) => (
+                <MatrixLine key={r.key} rule={r} pref={byType.get(r.key)} me={me} />
+              ))}
+            </Card>
+          </Section>
+        ))}
+      </View>
+    </DetailScreen>
   );
 }

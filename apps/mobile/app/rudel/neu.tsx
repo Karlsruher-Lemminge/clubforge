@@ -4,7 +4,7 @@ import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 
 import { useIsClubAdmin } from '../../src/data';
-import { Empty, Screen, Title } from '../../src/ui/kit';
+import { DetailScreen, EmptyState } from '../../src/ui/kit';
 import { RudelForm } from '../../src/ui/rudel-form';
 
 export default function RudelNew() {
@@ -12,13 +12,12 @@ export default function RudelNew() {
   const isAdmin = useIsClubAdmin();
   if (!isAdmin)
     return (
-      <Screen testID="rudel-new">
-        <Empty>Rudel legen nur Vereins-Admins an.</Empty>
-      </Screen>
+      <DetailScreen testID="rudel-new" title="Rudel anlegen" back="/rudel">
+        <EmptyState>Rudel legen nur Vereins-Admins an.</EmptyState>
+      </DetailScreen>
     );
   return (
-    <Screen testID="rudel-new">
-      <Title>Rudel anlegen</Title>
+    <DetailScreen testID="rudel-new" title="Rudel anlegen" back="/rudel">
       <RudelForm
         full
         submitLabel="Rudel anlegen"
@@ -28,6 +27,6 @@ export default function RudelNew() {
         }}
         onCancel={() => router.replace('/rudel')}
       />
-    </Screen>
+    </DetailScreen>
   );
 }

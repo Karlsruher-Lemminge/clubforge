@@ -8,6 +8,8 @@ COPY apps/mobile/package.json apps/mobile/
 RUN pnpm install --frozen-lockfile
 COPY packages packages
 COPY apps/mobile apps/mobile
+# Logo und weitere Markenwerte des Vereins (EXPO_PUBLIC_CLUB_LOGO=/branding/<datei>)
+COPY deploy/branding apps/mobile/public/branding
 WORKDIR /repo/apps/mobile
 ENV EXPO_NO_TELEMETRY=1 CI=1
 RUN pnpm run export:web

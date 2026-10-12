@@ -1,28 +1,46 @@
 /**
- * App-Rahmen: Navigation unten am Handy, Seitenleiste ab 900 px (Mockup Desktop-Ansicht). Dazu der
- * Verbindungsstatus und Hinweise zu abgelehnten Commands (SPEC-v2 § 2.5: optimistisch, Server entscheidet).
+ * App-Rahmen: fünf Tabs unten am Handy, Navy-Seitenleiste ab 900 px (Mockup Desktop-Ansicht). Suche und Glocke sind
+ * Knöpfe in der Kopfleiste (Handy) bzw. Einträge in der Seitenleiste. Dazu der Verbindungsstatus und Hinweise zu
+ * abgelehnten Commands (SPEC-v2 § 2.5: optimistisch, Server entscheidet).
  */
 import { Q_UNSEEN_RESULTS } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
-import { Link, usePathname } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CLUB } from '../config';
-import { useUnreadTotal } from '../data';
+import { useUnreadNotifications, useUnreadTotal } from '../data';
 import { useSession } from '../session';
-import { FONT, useTheme } from './theme';
+import { Logo } from './brand';
+import { Bell, CalendarDays, Contact, type IconType, LogOut, MessageCircle, Search, User, Users, WifiOff } from './icons';
+import { FAMILY, FS } from './fonts';
+import { Badge, IconButton, Text } from './kit';
+import { focusRing, type Theme, useTheme } from './theme';
 
-const NAV = [
-  { href: '/', label: 'Kalender', icon: '📅', match: (p: string) => p === '/' || p.startsWith('/termin') },
-  { href: '/rudel', label: 'Rudel', icon: '💬', match: (p: string) => p.startsWith('/rudel') },
-  { href: '/chats', label: 'Chats', icon: '✉️', match: (p: string) => p.startsWith('/chats') },
-  { href: '/verzeichnis', label: 'Verzeichnis', icon: '👥', match: (p: string) => p.startsWith('/verzeichnis') },
-  { href: '/suche', label: 'Suche', icon: '🔎', match: (p: string) => p.startsWith('/suche') },
-  { href: '/glocke', label: 'Glocke', icon: '🔔', match: (p: string) => p.startsWith('/glocke') },
-  { href: '/profil', label: 'Profil', icon: '👤', match: (p: string) => p.startsWith('/profil') },
-] as const;
+interface NavItem {
+  href: '/' | '/chats' | '/rudel' | '/verzeichnis' | '/profil';
+  label: string;
+  icon: IconType;
+  /** Fest, nicht aus dem Label abgeleitet: E2E-Tests und Lesezeichen hängen daran. */
+  testID: string;
+  match: (p: string) => boolean;
+}
+
+const NAV: NavItem[] = [
+  { href: '/', label: 'Kalender', icon: CalendarDays, testID: 'nav-kalender', match: (p) => p === '/' || p.startsWith('/termin') },
+  { href: '/chats', label: 'Chats', icon: MessageCircle, testID: 'nav-chats', match: (p) => p.startsWith('/chats') },
+  { href: '/rudel', label: 'Rudel', icon: Users, testID: 'nav-rudel', match: (p) => p.startsWith('/rudel') },
+  { href: '/verzeichnis', label: 'Mitglieder', icon: Contact, testID: 'nav-verzeichnis', match: (p) => p.startsWith('/verzeichnis') },
+  { href: '/profil', label: 'Profil', icon: User, testID: 'nav-profil', match: (p) => p.startsWith('/profil') },
+];
+
+const SEARCH = { href: '/suche' as const, label: 'Suche', icon: Search, testID: 'nav-suche', match: (p: string) => p.startsWith('/suche') };
+const BELL = { href: '/glocke' as const, label: 'Benachrichtigungen', icon: Bell, testID: 'nav-glocke', match: (p: string) => p.startsWith('/glocke') };
+
+/** Alles außer den Tab-Wurzeln ist eine Detailseite mit eigener Navy-Kopfzeile (NavyHeader): dort entfällt die Kopfleiste des Rahmens. */
+const ROOTS = ['/', '/chats', '/rudel', '/verzeichnis', '/profil', '/suche', '/glocke'];
 
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTheme();
@@ -30,38 +48,36 @@ export function Shell({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const path = usePathname();
   const { logout } = useSession();
-
   const unread = useUnreadTotal();
-  const items = NAV.map((n) => {
-    const active = n.match(path);
-    return (
-      <Link key={n.href} href={n.href} asChild>
-        <Pressable testID={`nav-${n.label.toLowerCase()}`} accessibilityRole="link" style={wide ? styles.sideItem : styles.tabItem}>
-          <Text style={{ fontSize: wide ? 18 : 20 }}>{n.icon}</Text>
-          {n.label === 'Chats' && unread > 0 ? (
-            <Text testID="chats-badge" style={styles.badge}>
-              {unread > 99 ? '99+' : unread}
-            </Text>
-          ) : null}
-          <Text style={{ color: active ? (wide ? '#fff' : t.primary) : wide ? '#c9dcee' : t.muted, fontWeight: active ? '700' : '500', fontSize: wide ? 16 : 10 }} numberOfLines={1}>
-            {n.label}
-          </Text>
-        </Pressable>
-      </Link>
-    );
-  });
+  const bell = useUnreadNotifications();
+  const ownHeader = !ROOTS.includes(path);
 
   if (wide) {
+    const entries: (NavItem | typeof SEARCH | typeof BELL)[] = [...NAV.slice(0, 3), NAV[3], SEARCH, BELL, NAV[4]];
     return (
       <View style={[styles.fill, { flexDirection: 'row', backgroundColor: t.bg }]}>
-        <View style={[styles.sidebar, { backgroundColor: t.dark ? '#01101f' : CLUB.dark }]}>
-          <Text style={[styles.brand, FONT.heading]}>{CLUB.name}</Text>
-          {items}
+        <View style={[styles.sidebar, { backgroundColor: t.navy }]}>
+          <View style={styles.sideBrand}>
+            <Brand t={t} size={44} />
+          </View>
+          <View accessibilityRole="menu" style={{ gap: 2, paddingHorizontal: 12 }}>
+            {entries.map((n) => (
+              <SideItem key={n.testID} item={n} active={n.match(path)} t={t} count={n.testID === 'nav-chats' ? unread : n.testID === 'nav-glocke' ? bell : 0} />
+            ))}
+          </View>
           <View style={{ flex: 1 }} />
-          <SyncBadge light />
-          <Pressable testID="logout" onPress={() => void logout()} style={styles.sideItem}>
-            <Text style={{ color: '#c9dcee' }}>Abmelden</Text>
-          </Pressable>
+          <SyncStatus t={t} />
+          <View style={{ paddingHorizontal: 12 }}>
+            <Pressable
+              testID="logout"
+              onPress={() => void logout()}
+              accessibilityRole="button"
+              style={({ pressed, ...s }) => [styles.sideItem, (s as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
+            >
+              <LogOut size={20} color={t.mutedOnNavy} strokeWidth={1.8} />
+              <Text style={{ color: t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>Abmelden</Text>
+            </Pressable>
+          </View>
         </View>
         <View style={styles.fill}>
           <OfflineBanner />
@@ -72,28 +88,113 @@ export function Shell({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <View style={[styles.fill, { backgroundColor: t.bg, paddingTop: insets.top }]}>
-      <View style={[styles.topbar, { backgroundColor: t.dark ? '#01101f' : CLUB.dark }]}>
-        <Text style={[styles.brandSmall, FONT.heading]}>{CLUB.name}</Text>
-        <SyncBadge light />
+    // Der Streifen über der Kopfleiste (Statusleiste) ist Navy, auch wenn die Seite eine eigene Navy-Kopfzeile trägt
+    <View style={[styles.fill, { backgroundColor: t.navy, paddingTop: insets.top }]}>
+      {ownHeader ? null : (
+        <View style={[styles.topbar, { backgroundColor: t.navy }]}>
+          <Brand t={t} size={36} />
+          <View style={{ flex: 1 }} />
+          <SyncStatus t={t} />
+          <IconButton testID={SEARCH.testID} icon={Search} label="Suche" onNavy onPress={() => router.push(SEARCH.href)} active={SEARCH.match(path)} />
+          <IconButton testID={BELL.testID} icon={Bell} label="Benachrichtigungen" onNavy count={bell} onPress={() => router.push(BELL.href)} active={BELL.match(path)} />
+        </View>
+      )}
+      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+        <OfflineBanner />
+        <View style={styles.fill}>{children}</View>
+        <ResultToasts />
       </View>
-      <OfflineBanner />
-      <View style={styles.fill}>{children}</View>
-      <ResultToasts />
-      <View style={[styles.tabbar, { backgroundColor: t.surface, borderTopColor: t.border, paddingBottom: Math.max(insets.bottom, 6) }]}>{items}</View>
+      <View style={[styles.tabbar, { backgroundColor: t.surface, borderTopColor: t.border, paddingBottom: Math.max(insets.bottom, 6) }]} accessibilityRole="tablist">
+        {NAV.map((n) => (
+          <TabItem key={n.testID} item={n} active={n.match(path)} t={t} count={n.testID === 'nav-chats' ? unread : 0} />
+        ))}
+      </View>
     </View>
   );
 }
 
-function SyncBadge({ light }: { light?: boolean }) {
+function Brand({ t, size }: { t: Theme; size: number }) {
+  return (
+    <View style={styles.brand}>
+      <Logo size={size} />
+      <Text accessibilityRole="header" numberOfLines={1} style={{ fontFamily: FAMILY.display, fontSize: CLUB.logo ? FS.lg : FS.xl, color: t.onNavy, flexShrink: 1 }}>
+        {CLUB.name}
+      </Text>
+    </View>
+  );
+}
+
+function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | typeof BELL; active: boolean; t: Theme; count: number }) {
+  const Icon = item.icon;
+  return (
+    <Pressable
+      testID={item.testID}
+      accessibilityRole="link"
+      accessibilityState={{ selected: active }}
+      onPress={() => router.navigate(item.href)}
+      style={({ pressed, ...s }) => [
+        styles.sideItem,
+        active && { backgroundColor: 'rgba(255,255,255,0.08)' },
+        (s as { focused?: boolean }).focused && focusRing(t, true),
+        pressed && { opacity: 0.7 },
+      ]}
+    >
+      {active ? <View style={[styles.activeBar, { backgroundColor: t.accent }]} /> : null}
+      <Icon size={20} color={active ? t.onNavy : t.mutedOnNavy} strokeWidth={active ? 2 : 1.8} />
+      <Text numberOfLines={1} style={{ flex: 1, color: active ? t.onNavy : t.mutedOnNavy, fontSize: FS.md, fontWeight: active ? '900' : '700' }}>
+        {item.label}
+      </Text>
+      {count > 0 ? <Badge testID={item.testID === 'nav-chats' ? 'chats-badge' : undefined} count={count} /> : null}
+    </Pressable>
+  );
+}
+
+function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t: Theme; count: number }) {
+  const Icon = item.icon;
+  const color = active ? t.primary : t.muted;
+  return (
+    <Pressable
+      testID={item.testID}
+      accessibilityRole="tab"
+      accessibilityLabel={count ? `${item.label}, ${count} ungelesen` : item.label}
+      accessibilityState={{ selected: active }}
+      onPress={() => router.navigate(item.href)}
+      style={({ pressed, ...s }) => [styles.tabItem, (s as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
+    >
+      <View>
+        <Icon size={22} color={color} strokeWidth={active ? 2 : 1.8} />
+        {count > 0 ? <Badge testID="chats-badge" count={count} style={{ position: 'absolute', top: -6, left: 12 }} /> : null}
+      </View>
+      <Text numberOfLines={1} style={{ color, fontSize: 11, fontWeight: active ? '900' : '700' }}>
+        {item.label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Dezent: Punkt und Text nur, wenn nicht alles aktuell ist. Bei „aktuell“ bleibt der Text für Screenreader und
+ * Tests im Baum, ist aber unsichtbar.
+ */
+function SyncStatus({ t }: { t: Theme }) {
   const status = useStatus();
   const { data } = useQuery<{ n: number }>('SELECT count(*) AS n FROM pending_command');
   const pending = data[0]?.n ?? 0;
+  const current = status.connected && status.hasSynced && pending === 0;
   const label = !status.connected ? 'offline' : !status.hasSynced ? 'synchronisiert …' : pending > 0 ? `sendet ${pending}` : 'aktuell';
+  if (current)
+    return (
+      <Text testID="sync-status" accessibilityLiveRegion="polite" style={styles.srOnly}>
+        {label}
+      </Text>
+    );
   return (
-    <Text testID="sync-status" style={{ color: light ? '#c9dcee' : undefined, fontSize: 12, paddingHorizontal: 12, paddingVertical: 6 }}>
-      ● {label}
-    </Text>
+    <View style={styles.sync} accessibilityLiveRegion="polite">
+      <View style={[styles.syncDot, { backgroundColor: !status.connected ? t.signal : t.accent }]} />
+      <Text testID="sync-status" style={{ color: t.mutedOnNavy, fontSize: FS.xs }}>
+        {label}
+      </Text>
+    </View>
   );
 }
 
@@ -108,8 +209,9 @@ function OfflineBanner() {
   }, []);
   if (status.connected || !armed) return null;
   return (
-    <View testID="offline-banner" style={{ backgroundColor: t.surface2, padding: 8 }}>
-      <Text style={{ color: t.text, textAlign: 'center', fontSize: 13 }}>
+    <View testID="offline-banner" accessibilityRole="alert" style={[styles.offline, { backgroundColor: t.surface2 }]}>
+      <WifiOff size={16} color={t.muted} strokeWidth={1.8} />
+      <Text style={{ color: t.text, fontSize: FS.sm, flex: 1 }}>
         Offline – du siehst den letzten Stand. Zusagen und Nachrichten werden gesendet, sobald du wieder online bist.
       </Text>
     </View>
@@ -176,11 +278,18 @@ function ResultToasts() {
         <Pressable
           key={m.id}
           testID="toast"
+          accessibilityRole="alert"
+          accessibilityHint="Schließt den Hinweis"
           onPress={() => void db.execute('UPDATE command_result SET seen = 1 WHERE id = ?', [m.id])}
-          style={[styles.toast, { backgroundColor: m.error ? t.danger : t.waitlist }]}
+          style={({ pressed, ...s }) => [
+            styles.toast,
+            { backgroundColor: m.error ? t.danger : t.waitlist },
+            (s as { focused?: boolean }).focused && focusRing(t, true),
+            pressed && { opacity: 0.85 },
+          ]}
         >
-          <Text style={{ color: '#fff', fontWeight: '600' }}>{m.text}</Text>
-          <Text style={{ color: '#fff', opacity: 0.8, fontSize: 12 }}>Tippen zum Schließen</Text>
+          <Text style={{ color: t.dark ? t.onStatus : '#fff', fontWeight: '700', fontSize: FS.md }}>{m.text}</Text>
+          <Text style={{ color: t.dark ? t.onStatus : '#fff', fontSize: FS.xs }}>Tippen zum Schließen</Text>
         </Pressable>
       ))}
     </View>
@@ -189,14 +298,18 @@ function ResultToasts() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sidebar: { width: 230, paddingVertical: 20, gap: 4 },
-  brand: { color: '#fff', fontSize: 24, paddingHorizontal: 20, paddingBottom: 20 },
-  brandSmall: { color: '#fff', fontSize: 20 },
-  sideItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 10 },
-  topbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10 },
-  tabbar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6 },
-  tabItem: { flex: 1, alignItems: 'center', gap: 2, minHeight: 44 },
-  badge: { backgroundColor: '#c53030', color: '#fff', fontSize: 10, fontWeight: '700', borderRadius: 8, paddingHorizontal: 5, overflow: 'hidden', position: 'absolute', top: 2, right: '22%' },
-  toasts: { position: 'absolute', left: 16, right: 16, bottom: 90, gap: 8, alignItems: 'center' },
-  toast: { padding: 12, borderRadius: 10, maxWidth: 520, width: '100%' },
+  sidebar: { width: 248, paddingBottom: 16, gap: 8 },
+  sideBrand: { padding: 20, paddingBottom: 12 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
+  sideItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 44, borderRadius: 10 },
+  activeBar: { position: 'absolute', left: -12, top: 8, bottom: 8, width: 4, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
+  topbar: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 16, paddingRight: 6, minHeight: 56 },
+  tabbar: { flexDirection: 'row', borderTopWidth: 1, paddingTop: 6 },
+  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 48 },
+  sync: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 },
+  syncDot: { width: 8, height: 8, borderRadius: 4 },
+  srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
+  offline: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 16 },
+  toasts: { position: 'absolute', left: 16, right: 16, bottom: 16, gap: 8, alignItems: 'center' },
+  toast: { padding: 12, borderRadius: 12, maxWidth: 520, width: '100%', gap: 2 },
 });

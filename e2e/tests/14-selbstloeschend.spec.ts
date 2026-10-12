@@ -25,6 +25,7 @@ test('Selbstlöschende Nachrichten: Ada stellt 1 Tag ein, beide sehen die System
   await say(ada.page, `Hallo Pia ${stamp()}`);
 
   // Einstellen (F-CHAT-09 AK1/AK3/AK7): erst der Hinweis, dann die Bestätigung
+  await ada.page.getByTestId('chat-menu').click();
   await ada.page.getByTestId('chat-ttl').click();
   await ada.page.getByTestId('ttl-1').click();
   await expect(ada.page.getByTestId('ttl-hint')).toContainText('Screenshot');

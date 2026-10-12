@@ -2,11 +2,13 @@
 import { fmtDay, fmtTime, systemMessageText } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { type ChatRow, chatSubtitle, chatTitle, useChats } from '../../src/data';
 import { useMe } from '../../src/session';
-import { Avatar, Button, Card, Empty, Muted, Pill, Row, Screen, Title } from '../../src/ui/kit';
+import { FS } from '../../src/ui/fonts';
+import { CalendarDays } from '../../src/ui/icons';
+import { Avatar, Badge, Chip, EmptyState, Group, HScroll, ListRow, PrimaryAction, Screen, ScreenHeader, Text } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 type Filter = 'all' | 'unread' | 'dm' | 'rudel' | 'event';
@@ -36,50 +38,63 @@ export default function Chats() {
 
   return (
     <Screen testID="chats">
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Title>Chats</Title>
-        <Button testID="chat-new" label="+ Neue Nachricht" onPress={() => router.push('/chats/neu')} />
-      </Row>
-      <Row style={{ flexWrap: 'wrap' }}>
+      <ScreenHeader title="Chats" actions={<PrimaryAction testID="chat-new" label="Neue Nachricht" onPress={() => router.push('/chats/neu')} />} />
+      <HScroll>
         {FILTERS.map(([id, label]) => (
-          <Button key={id} testID={`chip-${id}`} kind="toggle" label={label} active={filter === id} onPress={() => setFilter(id)} />
+          <Chip key={id} testID={`chip-${id}`} label={label} selected={filter === id} onPress={() => setFilter(id)} />
         ))}
-      </Row>
-      {!isLoading && rows.length === 0 ? <Empty>{filter === 'unread' ? 'Nichts Ungelesenes.' : 'Keine Unterhaltungen.'}</Empty> : null}
-      {rows.map((c) => {
-        const title = chatTitle(c);
-        const sub = chatSubtitle(c);
-        const lastText = c.last_deleted_at ? 'Nachricht gelöscht' : (c.last_body ?? '');
-        const preview = !c.last_at
-          ? 'Noch keine Nachrichten'
-          : c.last_system_type
-            ? systemMessageText(c.last_system_type, lastText, c.last_author_id === me ? 'Du' : c.last_author)
-            : `${c.last_author_id === me ? 'Du' : (c.last_author ?? '')}: ${lastText}`;
-        return (
-          <Card key={c.id} testID={`chat-${c.id}`} onPress={() => router.push(`/chats/${c.id}`)}>
-            <Row>
-              <Avatar name={c.kind === 'dm' ? (c.dm_names ?? title) : title} color={c.rudel_color ?? (c.kind === 'event' ? t.accent : null)} size={40} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <Text testID="chat-title" numberOfLines={1} style={{ color: t.text, fontSize: 16, fontWeight: c.unread > 0 ? '800' : '600', flex: 1 }}>
-                    {title}
-                  </Text>
-                  <Muted style={{ fontSize: 12 }}>{when(c.last_at ?? c.last_message_at)}</Muted>
-                </Row>
-                {sub ? <Muted style={{ fontSize: 12 }}>{sub}</Muted> : null}
-                <Muted numberOfLines={1} style={{ fontSize: 13 }} testID="chat-preview">
-                  {preview}
-                </Muted>
-              </View>
-              <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                {c.mentioned > 0 ? <Pill testID="chat-mention" label="@" color={t.danger} /> : null}
-                {c.unread > 0 ? <Pill testID="chat-unread" label={String(c.unread)} color={c.muted ? t.muted : t.primary} /> : null}
-                {c.muted ? <Muted style={{ fontSize: 11 }}>stumm</Muted> : null}
-              </View>
-            </Row>
-          </Card>
-        );
-      })}
+      </HScroll>
+      {!isLoading && rows.length === 0 ? (
+        <EmptyState action={filter === 'all' || filter === 'dm' ? { label: 'Neue Nachricht', onPress: () => router.push('/chats/neu') } : undefined}>
+          {filter === 'unread' ? 'Nichts Ungelesenes.' : filter === 'all' ? 'Noch keine Unterhaltungen. Schreib jemandem eine Nachricht.' : 'Keine Unterhaltungen in dieser Auswahl.'}
+        </EmptyState>
+      ) : null}
+      {rows.length ? (
+        <View style={{ maxWidth: 720 }}>
+          <Group>
+            {rows.map((c) => {
+              const title = chatTitle(c);
+              const sub = chatSubtitle(c);
+              const lastText = c.last_deleted_at ? 'Nachricht gelöscht' : (c.last_body ?? '');
+              const preview = !c.last_at
+                ? 'Noch keine Nachrichten'
+                : c.last_system_type
+                  ? systemMessageText(c.last_system_type, lastText, c.last_author_id === me ? 'Du' : c.last_author)
+                  : `${c.last_author_id === me ? 'Du' : (c.last_author ?? '')}: ${lastText}`;
+              return (
+                <ListRow
+                  key={c.id}
+                  testID={`chat-${c.id}`}
+                  chevron={false}
+                  onPress={() => router.push(`/chats/${c.id}`)}
+                  leading={<Avatar name={c.kind === 'dm' ? (c.dm_names ?? title) : title} color={c.rudel_color ?? (c.kind === 'event' ? t.primary : null)} icon={c.kind === 'event' ? CalendarDays : undefined} size={44} />}
+                  title={
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Text testID="chat-title" numberOfLines={1} style={{ color: t.text, fontSize: FS.md, fontWeight: c.unread > 0 ? '900' : '700', flex: 1 }}>
+                        {title}
+                      </Text>
+                      <Text style={{ color: c.unread > 0 ? t.primary : t.muted, fontSize: FS.xs, fontWeight: c.unread > 0 ? '700' : '400' }}>{when(c.last_at ?? c.last_message_at)}</Text>
+                    </View>
+                  }
+                  subtitle={
+                    <View style={{ gap: 1 }}>
+                      {sub ? <Text style={{ color: t.muted, fontSize: FS.xs }}>{sub}</Text> : null}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Text numberOfLines={1} testID="chat-preview" style={{ color: t.muted, fontSize: FS.sm, flex: 1 }}>
+                          {preview}
+                        </Text>
+                        {c.muted ? <Text style={{ color: t.muted, fontSize: FS.xs }}>stumm</Text> : null}
+                        {c.mentioned > 0 ? <Badge testID="chat-mention" label="@" /> : null}
+                        {c.unread > 0 ? <Badge testID="chat-unread" count={c.unread} muted={!!c.muted} /> : null}
+                      </View>
+                    </View>
+                  }
+                />
+              );
+            })}
+          </Group>
+        </View>
+      ) : null}
     </Screen>
   );
 }

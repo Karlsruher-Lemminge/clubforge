@@ -10,7 +10,9 @@ import { useOccurrence } from '../../../src/data';
 import { errorText, runOnline } from '../../../src/online';
 import { useSession } from '../../../src/session';
 import { EventForm, type EventValues, fromRRule, toFields } from '../../../src/ui/event-form';
-import { Body, Button, Card, Empty, Loading, Muted, Row, Screen, Title } from '../../../src/ui/kit';
+import { Button, Card, Chip, DetailScreen, EmptyState, Loading, Section, Text } from '../../../src/ui/kit';
+import { FS } from '../../../src/ui/fonts';
+import { useTheme } from '../../../src/ui/theme';
 import { Field } from '../../../src/ui/rudel-form';
 
 interface EventFull {
@@ -51,7 +53,9 @@ const berlin = (iso: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateT
 export default function EditOccurrence() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { auth } = useSession();
+  const t = useTheme();
   const { occurrence: o, isLoading } = useOccurrence(id);
+  const line = { fontSize: FS.md, color: t.text };
   const [ev, setEv] = useState<EventFull | null>(null);
   const [scope, setScope] = useState<Scope | null>(null);
   const [pending, setPending] = useState<{ fields: ReturnType<typeof toFields>; preview: Preview } | null>(null);
@@ -68,21 +72,27 @@ export default function EditOccurrence() {
       .catch((e) => setError(errorText(e)));
   }, [o?.event_id, auth]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (isLoading) return <Loading />;
-  if (!o) return <Empty>Diesen Termin gibt es (für dich) nicht.</Empty>;
-  if (!ev) return error ? <Empty>{error}</Empty> : <Loading />;
-  if (!ev.can_edit) return <Empty>Du darfst diesen Termin nicht bearbeiten.</Empty>;
+  const plain = (children: React.ReactNode) => (
+    <DetailScreen title="Termin bearbeiten" back={`/termin/${id}`}>
+      {children}
+    </DetailScreen>
+  );
+  if (isLoading) return plain(<Loading />);
+  if (!o) return plain(<EmptyState>Diesen Termin gibt es (für dich) nicht.</EmptyState>);
+  if (!ev) return plain(error ? <EmptyState>{error}</EmptyState> : <Loading />);
+  if (!ev.can_edit) return plain(<EmptyState>Du darfst diesen Termin nicht bearbeiten.</EmptyState>);
   const back = () => router.replace(`/termin/${o.id}`);
 
   if (!scope)
     return (
-      <Screen testID="edit-scope">
-        <Title>Was möchtest du ändern?</Title>
-        <Button testID="scope-this" label="Nur diesen Termin" onPress={() => setScope('this')} />
-        <Button testID="scope-following" kind="secondary" label="Diesen und alle folgenden" onPress={() => setScope('this_and_following')} />
-        <Button testID="scope-all" kind="secondary" label="Alle Termine der Serie" onPress={() => setScope('all')} />
-        <Button kind="secondary" label="Abbrechen" onPress={back} />
-      </Screen>
+      <DetailScreen testID="edit-scope" title="Was möchtest du ändern?" subtitle={o.title} back={`/termin/${o.id}`}>
+        <View style={{ gap: 12, maxWidth: 520 }}>
+          <Button testID="scope-this" label="Nur diesen Termin" onPress={() => setScope('this')} />
+          <Button testID="scope-following" kind="secondary" label="Diesen und alle folgenden" onPress={() => setScope('this_and_following')} />
+          <Button testID="scope-all" kind="secondary" label="Alle Termine der Serie" onPress={() => setScope('all')} />
+          <Button kind="ghost" label="Abbrechen" onPress={back} />
+        </View>
+      </DetailScreen>
     );
 
   if (scope === 'this') return <EditSingle id={o.id} start={o.start_at} end={o.end_at} title={o.title} cancelled={!!o.cancelled_at} single={!ev.rrule} ev={ev} onDone={back} />;
@@ -111,20 +121,19 @@ export default function EditOccurrence() {
   if (pending) {
     const p = pending.preview;
     return (
-      <Screen testID="edit-confirm">
-        <Title>Änderung speichern?</Title>
+      <DetailScreen testID="edit-confirm" title="Änderung speichern?" back={`/termin/${o.id}`}>
         <Card testID="edit-consequences">
-          {p.mode === 'split' ? <Body>Die Serie wird ab diesem Termin geteilt.</Body> : null}
-          <Body>{p.verschoben} Termine bekommen die neue Zeit.</Body>
-          {p.neu ? <Body>{p.neu} Termine kommen neu hinzu.</Body> : null}
+          {p.mode === 'split' ? <Text style={line}>Die Serie wird ab diesem Termin geteilt.</Text> : null}
+          <Text style={line}>{p.verschoben} Termine bekommen die neue Zeit.</Text>
+          {p.neu ? <Text style={line}>{p.neu} Termine kommen neu hinzu.</Text> : null}
           {p.entfallen ? (
-            <Body>
+            <Text style={line}>
               {p.entfallen} Termine entfallen{p.abgesagt_wegen_zusagen ? `, ${p.abgesagt_wegen_zusagen} davon haben Zusagen und werden abgesagt` : ''}.
-            </Body>
+            </Text>
           ) : null}
         </Card>
-        {error ? <Muted>{error}</Muted> : null}
-        <Row>
+        {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Button
             testID="edit-save"
             label="Speichern"
@@ -135,15 +144,14 @@ export default function EditOccurrence() {
             }
           />
           <Button kind="secondary" label="Zurück" onPress={() => setPending(null)} />
-        </Row>
-      </Screen>
+        </View>
+      </DetailScreen>
     );
   }
 
   return (
-    <Screen testID="edit-series">
-      <Title>{scope === 'all' ? 'Alle Termine bearbeiten' : 'Diesen und alle folgenden bearbeiten'}</Title>
-      {error ? <Muted>{error}</Muted> : null}
+    <DetailScreen testID="edit-series" title={scope === 'all' ? 'Alle Termine bearbeiten' : 'Diesen und alle folgenden bearbeiten'} back={`/termin/${o.id}`}>
+      {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
       <EventForm
         initial={initial}
         submitLabel="Weiter"
@@ -156,11 +164,12 @@ export default function EditOccurrence() {
             .catch((e) => setError(errorText(e)));
         }}
       />
-    </Screen>
+    </DetailScreen>
   );
 }
 
 function EditSingle({ id, start, end, title, cancelled, single, ev, onDone }: { id: string; start: string; end: string; title: string; cancelled: boolean; single: boolean; ev: EventFull; onDone: () => void }) {
+  const t = useTheme();
   const { auth } = useSession();
   const [date, setDate] = useState(berlin(start, { year: 'numeric', month: '2-digit', day: '2-digit' }));
   const [time, setTime] = useState(berlin(start, { hour: '2-digit', minute: '2-digit' }));
@@ -174,52 +183,60 @@ function EditSingle({ id, start, end, title, cancelled, single, ev, onDone }: { 
   const [orig] = useState(initial);
 
   return (
-    <Screen testID="edit-single">
-      <Title>{single ? 'Termin bearbeiten' : 'Nur diesen Termin bearbeiten'}</Title>
-      {error ? <Muted testID="edit-error">{error}</Muted> : null}
-      <Field label="Titel" value={name} onChange={setName} testID="occ-title" />
-      <Row style={{ gap: 12, flexWrap: 'wrap' }}>
-        <View style={{ flex: 1, minWidth: 140 }}>
-          <Field label="Datum (JJJJ-MM-TT)" value={date} onChange={setDate} testID="occ-date" />
+    <DetailScreen testID="edit-single" title={single ? 'Termin bearbeiten' : 'Nur diesen Termin bearbeiten'} subtitle={title} back={`/termin/${id}`}>
+      <View style={{ gap: 20, maxWidth: 720 }}>
+        {error ? <Text testID="edit-error" style={{ fontSize: FS.md, color: t.danger }}>{error}</Text> : null}
+        <Field label="Titel" value={name} onChange={setName} testID="occ-title" />
+        <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
+          <View style={{ flex: 1, minWidth: 140 }}>
+            <Field label="Datum" help="JJJJ-MM-TT" value={date} onChange={setDate} testID="occ-date" />
+          </View>
+          <View style={{ flex: 1, minWidth: 100 }}>
+            <Field label="Beginn" help="HH:MM" value={time} onChange={setTime} testID="occ-time" />
+          </View>
+          <View style={{ flex: 1, minWidth: 100 }}>
+            <Field label="Dauer" help="Minuten" value={duration} onChange={(x) => setDuration(x.replace(/\D/g, ''))} testID="occ-duration" />
+          </View>
         </View>
-        <View style={{ flex: 1, minWidth: 100 }}>
-          <Field label="Beginn (HH:MM)" value={time} onChange={setTime} testID="occ-time" />
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button
+            testID="occ-save"
+            label="Speichern"
+            onPress={() =>
+              run('occurrence.update', {
+                ...(name !== title ? { title: name } : {}),
+                // Zeit nur senden, wenn geändert: sonst gälte der Termin als einzeln verschoben (F-EVT-04 AK1)
+                ...(date !== orig.date || time !== orig.time || duration !== orig.duration
+                  ? { local_start: `${date}T${time}:00`, duration_min: Number(duration) || ev.duration_min }
+                  : {}),
+              })
+            }
+          />
         </View>
-        <View style={{ flex: 1, minWidth: 100 }}>
-          <Field label="Dauer (Minuten)" value={duration} onChange={(x) => setDuration(x.replace(/\D/g, ''))} testID="occ-duration" />
+        <Section title={cancelled ? 'Termin ist abgesagt' : 'Termin absagen'}>
+          {cancelled ? (
+            <View style={{ alignSelf: 'flex-start' }}>
+              <Button testID="occ-uncancel" kind="secondary" label="Absage zurücknehmen" onPress={() => run('occurrence.uncancel', {})} />
+            </View>
+          ) : (
+            <>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {SUGGESTIONS.map((s) => (
+                  <Chip key={s} label={s} selected={reason === s} onPress={() => setReason(s)} />
+                ))}
+              </View>
+              <Field label="Grund" help="Pflicht, die Teilnehmenden sehen ihn" value={reason} onChange={setReason} testID="occ-reason" />
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Button testID="occ-cancel" kind="danger" label="Termin absagen" disabled={!reason.trim()} onPress={() => run('occurrence.cancel', { reason: reason.trim() })} />
+              </View>
+            </>
+          )}
+        </Section>
+        <View style={{ gap: 8, alignSelf: 'flex-start' }}>
+          <Button testID="occ-delete" kind="secondary" label="Termin löschen (nur ohne Zusagen)" onPress={() => run('occurrence.delete', {}, () => router.replace('/'))} />
+          <Button kind="ghost" label="Abbrechen" onPress={onDone} />
         </View>
-      </Row>
-      <Button
-        testID="occ-save"
-        label="Speichern"
-        onPress={() =>
-          run('occurrence.update', {
-            ...(name !== title ? { title: name } : {}),
-            // Zeit nur senden, wenn geändert: sonst gälte der Termin als einzeln verschoben (F-EVT-04 AK1)
-            ...(date !== orig.date || time !== orig.time || duration !== orig.duration
-              ? { local_start: `${date}T${time}:00`, duration_min: Number(duration) || ev.duration_min }
-              : {}),
-          })
-        }
-      />
-      <Card>
-        <Body style={{ fontWeight: '700' }}>{cancelled ? 'Termin ist abgesagt' : 'Termin absagen'}</Body>
-        {cancelled ? (
-          <Button testID="occ-uncancel" kind="secondary" label="Absage zurücknehmen" onPress={() => run('occurrence.uncancel', {})} />
-        ) : (
-          <>
-            <Row style={{ flexWrap: 'wrap' }}>
-              {SUGGESTIONS.map((s) => (
-                <Button key={s} kind="toggle" label={s} active={reason === s} onPress={() => setReason(s)} />
-              ))}
-            </Row>
-            <Field label="Grund (Pflicht)" value={reason} onChange={setReason} testID="occ-reason" />
-            <Button testID="occ-cancel" label="Absagen" disabled={!reason.trim()} onPress={() => run('occurrence.cancel', { reason: reason.trim() })} />
-          </>
-        )}
-      </Card>
-      <Button testID="occ-delete" kind="secondary" label="Termin löschen (nur ohne Zusagen)" onPress={() => run('occurrence.delete', {}, () => router.replace('/'))} />
-      <Button kind="secondary" label="Abbrechen" onPress={onDone} />
-    </Screen>
+      </View>
+    </DetailScreen>
   );
 }

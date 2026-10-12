@@ -1,0 +1,34 @@
+/**
+ * Linien-Icons (lucide, Strich 1.8). Die Typen von lucide-react-native lösen wegen `moduleSuffixes: .web` auf die
+ * Web-Typen von react-native-svg auf und kennen `color` nicht; hier mit eigenem, schmalem Typ bereitgestellt.
+ */
+import * as L from 'lucide-react-native';
+import type { ComponentType } from 'react';
+
+export type IconType = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+const i = (x: unknown) => x as IconType;
+
+export const Bell = i(L.Bell);
+export const CalendarDays = i(L.CalendarDays);
+export const Check = i(L.Check);
+export const ChevronLeft = i(L.ChevronLeft);
+export const ChevronRight = i(L.ChevronRight);
+export const Clock = i(L.Clock);
+export const Contact = i(L.Contact);
+export const LogOut = i(L.LogOut);
+export const MapPin = i(L.MapPin);
+export const MessageCircle = i(L.MessageCircle);
+export const Pencil = i(L.Pencil);
+export const Repeat = i(L.Repeat);
+export const Search = i(L.Search);
+export const SendHorizontal = i(L.SendHorizontal);
+export const User = i(L.User);
+export const Users = i(L.Users);
+export const WifiOff = i(L.WifiOff);
+export const X = i(L.X);
+export const Plus = i(L.Plus);
+export const CornerUpLeft = i(L.CornerUpLeft);
+export const Timer = i(L.Timer);
+export const SmilePlus = i(L.SmilePlus);
+export const MoreHorizontal = i(L.Ellipsis);
+export const ChevronDown = i(L.ChevronDown);
