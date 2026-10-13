@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Lemmingbau – Chats</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fjalla+One&amp;family=Lato:wght@400;700;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#095291}a:hover{color:#021934}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #F4F7FA; color: #0F1E2E; font-family: 'Lato', sans-serif; overflow: hidden;">
+
+  <header style="flex-shrink: 0; background: #FFFFFF; border-bottom: 1px solid #DCE4EC; padding: 16px 12px 12px 16px; display: flex; flex-direction: column; gap: 12px;">
+    <div style="display: flex; align-items: center; gap: 4px;">
+      <div style="flex-grow: 1; display: flex; flex-direction: column;">
+        <h1 style="margin: 0; font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 26px; color: #021934;">Chats</h1>
+        <span style="font-size: 14px; color: #5A6B7D;">{{ summary }}</span>
+      </div>
+      <a href="Suche.dc.html" aria-label="Chats durchsuchen" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #021934;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      </a>
+      <a href="Chat.dc.html" aria-label="Neue Nachricht" style="width: 44px; height: 44px; border-radius: 12px; background: #095291; color: #FFFFFF; display: flex; align-items: center; justify-content: center;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>
+      </a>
+    </div>
+    <div style="display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px;">
+      <sc-for list="{{ chips }}" as="c" hint-placeholder-count="6">
+        <button type="button" onClick="{{ c.pick }}" aria-pressed="{{ c.pressed }}" style="flex-shrink: 0; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid {{ c.border }}; background: {{ c.bg }}; color: {{ c.fg }}; font: 700 13px 'Lato', sans-serif; cursor: pointer;">{{ c.label }}</button>
+      </sc-for>
+    </div>
+  </header>
+
+  <main style="flex-grow: 1; overflow-y: auto; padding: 8px 0 16px;">
+    <sc-for list="{{ rows }}" as="r" hint-placeholder-count="8">
+      <a href="{{ r.href }}" style="text-decoration: none; color: inherit; display: flex; gap: 12px; align-items: center; padding: 10px 16px; min-height: 64px; background: {{ r.bg }}; border-bottom: 1px solid #E6ECF2;">
+        <span style="width: 46px; height: 46px; flex-shrink: 0; position: relative; display: flex; align-items: center; justify-content: center;">
+          <sc-if value="{{ r.isChannel }}" hint-placeholder-val="{{ false }}">
+            <span style="width: 46px; height: 46px; border-radius: 13px; background: #021934; color: #76cae5; font-family: 'Fjalla One', sans-serif; font-size: 22px; display: flex; align-items: center; justify-content: center;">#</span>
+          </sc-if>
+          <sc-if value="{{ r.isTopic }}" hint-placeholder-val="{{ false }}">
+            <span style="width: 46px; height: 46px; border-radius: 13px; background: #E3F4FA; color: #095291; display: flex; align-items: center; justify-content: center;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"></path></svg>
+            </span>
+          </sc-if>
+          <sc-if value="{{ r.isEvent }}" hint-placeholder-val="{{ false }}">
+            <span style="width: 46px; height: 46px; border-radius: 13px; background: #E5F5EC; color: #1B7F4B; display: flex; align-items: center; justify-content: center;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>
+            </span>
+          </sc-if>
+          <sc-if value="{{ r.isRide }}" hint-placeholder-val="{{ false }}">
+            <span style="width: 46px; height: 46px; border-radius: 13px; background: #FFF1E8; color: #C2410C; display: flex; align-items: center; justify-content: center;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l2-6h14l2 6v4H3z"></path><circle cx="7.5" cy="17" r="1.8"></circle><circle cx="16.5" cy="17" r="1.8"></circle></svg>
+            </span>
+          </sc-if>
+          <sc-if value="{{ r.isDm }}" hint-placeholder-val="{{ false }}">
+            <span style="width: 46px; height: 46px; border-radius: 23px; background: {{ r.color }}; color: #FFFFFF; font-size: 15px; font-weight: 900; display: flex; align-items: center; justify-content: center;">{{ r.ini }}</span>
+          </sc-if>
+          <sc-if value="{{ r.isGroup }}" hint-placeholder-val="{{ false }}">
+            <span style="width: 46px; height: 46px; position: relative;">
+              <span style="position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 15px; background: #2A8DB5; color: #FFFFFF; font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF;">SV</span>
+              <span style="position: absolute; right: 0; bottom: 0; width: 30px; height: 30px; border-radius: 15px; background: #021934; color: #FFFFFF; font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF;">KA</span>
+            </span>
+          </sc-if>
+        </span>
+        <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;">
+          <span style="display: flex; align-items: center; gap: 6px; min-width: 0;">
+            <span style="font-weight: {{ r.weight }}; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ r.title }}</span>
+            <sc-if value="{{ r.muted }}" hint-placeholder-val="{{ false }}">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5A6B7D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="stummgeschaltet" style="flex-shrink: 0;"><path d="M11 5L6 9H3v6h3l5 4z"></path><path d="M22 9l-6 6M16 9l6 6"></path></svg>
+            </sc-if>
+          </span>
+          <span style="font-size: 13px; color: {{ r.lastColor }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><strong style="font-weight: 700;">{{ r.author }}</strong> {{ r.last }}</span>
+          <span style="font-size: 12px; color: #5A6B7D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ r.context }}</span>
+        </span>
+        <span style="flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
+          <span style="font-size: 12px; color: {{ r.timeColor }}; font-weight: {{ r.timeWeight }};">{{ r.time }}</span>
+          <span style="display: flex; gap: 4px; align-items: center;">
+            <sc-if value="{{ r.mention }}" hint-placeholder-val="{{ false }}">
+              <span aria-label="Du wurdest erwähnt" style="width: 22px; height: 22px; border-radius: 11px; background: #E8590C; color: #FFFFFF; font-size: 13px; font-weight: 900; display: flex; align-items: center; justify-content: center;">@</span>
+            </sc-if>
+            <sc-if value="{{ r.hasCount }}" hint-placeholder-val="{{ false }}">
+              <span style="min-width: 22px; height: 22px; border-radius: 11px; background: {{ r.countBg }}; color: #FFFFFF; font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center; padding: 0 6px; box-sizing: border-box;">{{ r.unread }}</span>
+            </sc-if>
+          </span>
+        </span>
+      </a>
+    </sc-for>
+    <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+      <p style="margin: 40px 24px; text-align: center; color: #5A6B7D; font-size: 15px;">Hier ist gerade nichts. Zeit für eine Runde um den Turmberg.</p>
+    </sc-if>
+    <p style="margin: 14px 16px 0; font-size: 12px; color: #5A6B7D; text-align: center;">Tipp: Zeile nach links wischen zum Stummschalten oder Archivieren.</p>
+  </main>
+
+  <nav aria-label="Hauptnavigation" style="flex-shrink: 0; height: 74px; background: #FFFFFF; border-top: 1px solid #DCE4EC; display: flex; padding: 6px 4px 12px; box-sizing: border-box;">
+    <a href="Main.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #5A6B7D; font-size: 11px; font-weight: 700;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Start</a>
+    <a href="Kalender.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #5A6B7D; font-size: 11px; font-weight: 700;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Kalender</a>
+    <a href="Chats.dc.html" aria-current="page" style="position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #095291; font-size: 11px; font-weight: 900;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>Chats
+      <span style="position: absolute; top: 2px; left: 50%; margin-left: 6px; min-width: 18px; height: 18px; border-radius: 9px; background: #E8590C; color: #FFFFFF; font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; padding: 0 4px; box-sizing: border-box;">7</span></a>
+    <a href="Rudel.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #5A6B7D; font-size: 11px; font-weight: 700;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M16 14.5a5 5 0 0 1 5.5 5"></path></svg>Rudel</a>
+    <a href="Profil.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #5A6B7D; font-size: 11px; font-weight: 700;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Profil</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { filter: 'alle' };
+  }
+  renderVals() {
+    const f = this.state.filter;
+    // t = Minuten seit Mitternacht heute (negativ = frühere Tage), für die Sortierung nach Aktivität
+    const DATA = [
+      { kind: 'topic', group: 'rudel', title: 'Sammelbestellung Vereinstrikots 2027', context: 'Thema · Alle Lemminge', author: 'Svenja:', last: 'Umfrage zur Größe ist offen bis Freitag', time: '9:58', t: 598, unread: 4, href: 'Chat.dc.html' },
+      { kind: 'channel', group: 'rudel', title: 'Soffi Rennrad · Kanal', context: 'Radsport', author: 'Tobi M.:', last: '@Jana bringst du die Pumpe mit?', time: '9:05', t: 545, unread: 2, mention: true, href: 'RudelSeite.dc.html' },
+      { kind: 'ride', group: 'fahrten', title: 'Fahrt Kaltenbronn · Tobi M.', context: 'Mitfahrt · Sa 17.10., 8:45 ab Durlach Bf', author: 'Tobi M.:', last: 'Treffpunkt bleibt Durlach Bf, Gleis 1 Seite', time: '8:51', t: 531, unread: 1, href: 'Termin.dc.html' },
+      { kind: 'group', group: 'direkt', title: 'Svenja, Kai, Rudi', context: 'Gruppe · 4 Personen', author: 'Kai:', last: 'Staffel für den Baden-Marathon steht!', time: 'gestern', t: -200, unread: 0, href: 'Chat.dc.html' },
+      { kind: 'channel', group: 'rudel', title: 'Laufrudel Durlach · Kanal', context: 'Triathlon', author: 'Kai:', last: 'Morgen 6:30 Frühlauf am Schloss, wer kommt?', time: '7:12', t: 432, unread: 12, muted: true, href: 'RudelSeite.dc.html' },
+      { kind: 'event', group: 'termine', title: 'Schwimmtraining · Mi 14.10.', context: 'Termin-Chat · Schwimmtraining Fächerbad', author: 'Svenja:', last: 'Bahn 6 ist heute Technik-Bahn, Paddles mitbringen', time: 'gestern', t: -300, unread: 0, href: 'Termin.dc.html' },
+      { kind: 'dm', group: 'direkt', title: 'Tobi M.', context: 'Direktnachricht', author: 'Du:', last: 'Danke dir, bis Samstag!', time: 'gestern', t: -420, unread: 0, ini: 'TM', color: '#1B7F4B', href: 'Chat.dc.html' },
+      { kind: 'event', group: 'termine', title: 'Rollski-Techniktraining · Sa 17.10.', context: 'Termin-Chat · Skilanglauf Nordschwarzwald', author: 'Tobi M.:', last: 'Hab noch Leih-Rollski in Größe 42 im Kofferraum', time: 'Mo', t: -2000, unread: 0, href: 'Termin.dc.html' },
+      { kind: 'topic', group: 'rudel', title: 'Winterpokal 2026/27 – wer macht mit?', context: 'Thema · Soffi Rennrad-Ausfahrt', author: 'Rudi:', last: 'Team-Anmeldung bis 31.10., wir sind schon 9', time: 'So', t: -3500, unread: 0, href: 'Chat.dc.html' }
+    ];
+    const isUnread = (d) => d.unread > 0 && !d.muted;
+    const match = (d) => f === 'alle' || (f === 'ungelesen' ? isUnread(d) : d.group === f);
+    const rows = DATA.filter(match)
+      .sort((a, b) => (isUnread(b) ? 1 : 0) - (isUnread(a) ? 1 : 0) || b.t - a.t)
+      .map((d) => {
+        const u = isUnread(d);
+        return {
+          ...d,
+          mention: !!d.mention,
+          muted: !!d.muted,
+          ini: d.ini || '',
+          color: d.color || '#095291',
+          isChannel: d.kind === 'channel', isTopic: d.kind === 'topic', isEvent: d.kind === 'event',
+          isRide: d.kind === 'ride', isDm: d.kind === 'dm', isGroup: d.kind === 'group',
+          weight: u ? '900' : '700',
+          bg: u ? '#FFFFFF' : '#F4F7FA',
+          lastColor: u ? '#0F1E2E' : '#5A6B7D',
+          timeColor: u ? '#095291' : '#5A6B7D',
+          timeWeight: u ? '900' : '400',
+          hasCount: d.unread > 0,
+          countBg: d.muted ? '#8A99A8' : '#095291'
+        };
+      });
+    const chips = [['alle', 'Alle'], ['ungelesen', 'Ungelesen'], ['direkt', 'Direkt'], ['rudel', 'Rudel'], ['termine', 'Termine'], ['fahrten', 'Fahrten']].map(([k, label]) => {
+      const on = f === k;
+      return {
+        label,
+        pressed: on ? 'true' : 'false',
+        bg: on ? '#021934' : '#FFFFFF',
+        fg: on ? '#FFFFFF' : '#0F1E2E',
+        border: on ? '#021934' : '#DCE4EC',
+        pick: () => this.setState({ filter: k })
+      };
+    });
+    const unreadChats = DATA.filter(isUnread).length;
+    return {
+      chips, rows,
+      empty: rows.length === 0,
+      summary: unreadChats + ' Unterhaltungen mit Neuem · 1 Erwähnung für dich'
+    };
+  }
+}
+</script>
+</body>
+</html>
