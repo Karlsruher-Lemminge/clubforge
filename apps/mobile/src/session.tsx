@@ -1,15 +1,18 @@
 /**
- * Sitzung und lokale Datenbank. Nach dem Login wird die Datenbank geöffnet und verbunden; beim Abmelden
- * oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden lokale Daten gelöscht
- * (SPEC-v2 § 3.5).
+ * Sitzung und lokale Datenbank eines Vereins. Pro Verein gibt es eine Sitzung (`SessionProvider` mit `key={host}`):
+ * Beim Wechsel wird die Datenbank des bisherigen Vereins getrennt und geschlossen (nicht gelöscht), die des neuen
+ * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
+ * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { ClubforgeConnector } from '@clubforge/core';
+import { ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { createAuth } from './auth/auth';
 import type { AuthClient } from './auth/types';
+import { useClubs } from './clubs/context';
 import { openDatabase } from './db/powersync';
 
 type State =
@@ -20,8 +23,13 @@ type State =
 interface Session {
   state: State;
   auth: AuthClient;
+  /** Verein dieser Sitzung. */
+  club: ClubEntry;
   login(): Promise<void>;
+  /** Meldet nur diesen Verein ab; der Eintrag bleibt in der Liste. */
   logout(): Promise<void>;
+  /** Abmelden, lokale Daten löschen und den Verein aus der Liste nehmen. */
+  removeClub(): Promise<void>;
 }
 
 const SessionContext = createContext<Session | null>(null);
@@ -39,45 +47,85 @@ export function useMe(): string {
   return state.me;
 }
 
-export function SessionProvider({ children }: { children: ReactNode }) {
+export function SessionProvider({ club, children }: { club: ClubEntry; children: ReactNode }) {
+  const clubs = useClubs();
   const [state, setState] = useState<State>({ status: 'loading' });
   const dbRef = useRef<AbstractPowerSyncDatabase | null>(null);
+  // Stabil halten: Manifest-Updates sollen die Sitzung nicht neu starten
+  const clubRef = useRef(club);
+  clubRef.current = club;
+  const clubsRef = useRef(clubs);
+  clubsRef.current = clubs;
 
-  const wipe = useCallback(async (reason?: string) => {
+  /** Trennt und schließt die Datenbank; `clear` löscht zusätzlich die lokalen Daten. */
+  const release = useCallback(async (clear: boolean) => {
     const db = dbRef.current;
     dbRef.current = null;
-    if (db) await db.disconnectAndClear().catch(() => undefined);
-    setState({ status: 'anonymous', reason });
+    if (!db) return;
+    if (clear) await db.disconnectAndClear().catch(() => undefined);
+    await db.close().catch(() => undefined);
   }, []);
 
+  const wipe = useCallback(
+    async (reason?: string) => {
+      await release(true);
+      setState({ status: 'anonymous', reason });
+    },
+    [release],
+  );
+
   const authRef = useRef<AuthClient | null>(null);
-  authRef.current ??= createAuth(() => void wipe('Deine Sitzung wurde beendet. Bitte melde dich neu an.'));
+  authRef.current ??= createAuth(
+    { host: club.host, apiBase: Platform.OS === 'web' ? '' : clubApiBase(club), manifest: club.manifest },
+    () => void wipe('Deine Sitzung wurde beendet. Bitte melde dich neu an.'),
+  );
   const auth = authRef.current;
 
   const start = useCallback(
     async (me: string) => {
-      // Eine Datei pro Mitglied: Wer sich auf einem geteilten Gerät anmeldet, sieht nie fremde Daten
-      const db = (dbRef.current ??= openDatabase(me));
+      // Eine Datei pro Verein und Mitglied: Wer sich auf einem geteilten Gerät anmeldet, sieht nie fremde Daten
+      const db = (dbRef.current ??= openDatabase(clubDbFilename(clubRef.current, me)));
       await db.init();
+      if (dbRef.current !== db) return; // währenddessen abgemeldet oder gewechselt
       // Commands sofort senden (Standard bündelt 1 s): Zusagen sollen bei anderen in < 1 s erscheinen
       db.connect(new ClubforgeConnector(auth), { crudUploadThrottleMs: 0 });
       // Messhaken für die E2E-Latenzmessung (e2e/tests/13-latenz-kette.spec.ts); nur mit gesetztem Flag
       if (typeof window !== 'undefined' && (window as unknown as { __CF_DEBUG?: boolean }).__CF_DEBUG) (window as unknown as { __cfdb?: unknown }).__cfdb = db;
       setState({ status: 'ready', me, db });
+      clubsRef.current.rememberMember(clubRef.current.host, me);
     },
     [auth],
   );
 
   useEffect(() => {
-    auth
-      .restore()
-      .then((t) => (t ? start(t.member_id) : setState({ status: 'anonymous' })))
-      .catch(() => setState({ status: 'anonymous', reason: 'Server nicht erreichbar.' }));
-  }, [auth, start]);
+    let cancelled = false;
+    const known = clubRef.current.member_id;
+    void (async () => {
+      // Mitglied bekannt: lokale Daten sofort zeigen, die Anmeldung prüft sich im Hintergrund (auch offline)
+      if (known) await start(known);
+      const token = await auth.restore().catch((e: unknown) => (known ? undefined : Promise.reject(e)));
+      if (cancelled || token === undefined) return; // Netzfehler mit lokalen Daten: weiter offline
+      if (!token) {
+        // Kein Token im Schlüsselbund: ohne Löschen schließen (bei beendeter Sitzung hat `wipe` das schon getan)
+        await release(false);
+        setState((s) => (s.status === 'anonymous' ? s : { status: 'anonymous' }));
+      } else if (token.member_id !== known) {
+        await release(false);
+        await start(token.member_id);
+      }
+    })().catch(() => {
+      if (!cancelled) setState({ status: 'anonymous', reason: 'Server nicht erreichbar.' });
+    });
+    return () => {
+      cancelled = true;
+      void release(false); // Wechsel oder Ende: Daten bleiben auf dem Gerät
+    };
+  }, [auth, start, release]);
 
   const value: Session = {
     state,
     auth,
+    club,
     async login() {
       const t = await auth.login();
       if (t) await start(t.member_id);
@@ -85,6 +133,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     async logout() {
       await auth.logout().catch(() => undefined);
       await wipe();
+    },
+    async removeClub() {
+      await auth.logout().catch(() => undefined);
+      await release(true);
+      await clubs.remove(club.host);
     },
   };
 

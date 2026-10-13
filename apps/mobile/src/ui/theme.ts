@@ -1,6 +1,7 @@
+import { useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { CLUB } from '../config';
+import { type Branding, useBranding } from '../clubs/branding';
 import { FAMILY } from './fonts';
 
 export interface Theme {
@@ -40,64 +41,71 @@ export interface Theme {
   shadow: object;
 }
 
-const NAVY = CLUB.dark;
-
-const light: Theme = {
-  dark: false,
-  bg: '#f4f7fa',
-  surface: '#ffffff',
-  surface2: '#edf1f5',
-  text: '#0f1e2e',
-  muted: '#5a6b7d',
-  border: '#dce4ec',
-  divider: '#edf1f5',
-  primary: CLUB.primary,
-  onPrimary: '#ffffff',
-  accent: CLUB.accent,
-  navy: NAVY,
-  onNavy: '#ffffff',
-  mutedOnNavy: '#c9dceb',
-  signal: CLUB.signal,
-  onSignal: NAVY,
-  going: '#1b7f44',
-  maybe: '#9a6a14',
-  declined: '#5e6b78',
-  declinedDot: '#9aa5b1',
-  waitlist: '#6b46c1',
-  onStatus: '#ffffff',
-  danger: '#c53030',
-  shadow: { boxShadow: '0 1px 2px rgba(2,25,52,0.08)' },
-};
-
-const dark: Theme = {
-  dark: true,
-  bg: NAVY,
-  surface: '#0b2747',
-  surface2: '#123359',
-  text: '#e8f1fa',
-  muted: '#9db3c8',
-  border: '#1d406a',
-  divider: '#16365c',
-  primary: CLUB.accent,
-  onPrimary: NAVY,
-  accent: CLUB.accent,
-  navy: '#01101f',
-  onNavy: '#ffffff',
-  mutedOnNavy: '#c9dceb',
-  signal: '#ff8a4c',
-  onSignal: NAVY,
-  going: '#48bb78',
-  maybe: '#ecc94b',
-  declined: '#8ca0b3',
-  declinedDot: '#8ca0b3',
-  waitlist: '#b794f4',
-  onStatus: NAVY,
-  danger: '#fc8181',
-  shadow: {},
-};
+/** Farben des Vereins (Primär, Kopfzeile, Akzent, Signal) in die festen Töne der App einsetzen. */
+export function buildTheme(b: Branding, isDark: boolean): Theme {
+  if (!isDark) {
+    const c = b.colors.light;
+    return {
+      dark: false,
+      bg: '#f4f7fa',
+      surface: '#ffffff',
+      surface2: '#edf1f5',
+      text: '#0f1e2e',
+      muted: '#5a6b7d',
+      border: '#dce4ec',
+      divider: '#edf1f5',
+      primary: c.primary,
+      onPrimary: '#ffffff',
+      accent: c.accent,
+      navy: c.navy,
+      onNavy: '#ffffff',
+      mutedOnNavy: '#c9dceb',
+      signal: c.signal,
+      onSignal: c.navy,
+      going: '#1b7f44',
+      maybe: '#9a6a14',
+      declined: '#5e6b78',
+      declinedDot: '#9aa5b1',
+      waitlist: '#6b46c1',
+      onStatus: '#ffffff',
+      danger: '#c53030',
+      shadow: { boxShadow: '0 1px 2px rgba(2,25,52,0.08)' },
+    };
+  }
+  const c = b.colors.dark;
+  const bg = c.background ?? b.colors.light.navy;
+  return {
+    dark: true,
+    bg,
+    surface: '#0b2747',
+    surface2: '#123359',
+    text: '#e8f1fa',
+    muted: '#9db3c8',
+    border: '#1d406a',
+    divider: '#16365c',
+    primary: c.primary,
+    onPrimary: bg,
+    accent: c.accent,
+    navy: c.navy,
+    onNavy: '#ffffff',
+    mutedOnNavy: '#c9dceb',
+    signal: c.signal,
+    onSignal: bg,
+    going: '#48bb78',
+    maybe: '#ecc94b',
+    declined: '#8ca0b3',
+    declinedDot: '#8ca0b3',
+    waitlist: '#b794f4',
+    onStatus: bg,
+    danger: '#fc8181',
+    shadow: {},
+  };
+}
 
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? dark : light;
+  const branding = useBranding();
+  const isDark = useColorScheme() === 'dark';
+  return useMemo(() => buildTheme(branding, isDark), [branding, isDark]);
 }
 
 /** Vollfarbe zum Status (Text darauf: `onStatus`). */

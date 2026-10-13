@@ -4,9 +4,9 @@
  */
 import type { AccessToken } from '@clubforge/core';
 
-import { type AuthClient, fetchJson } from './types';
+import { type AuthClient, type AuthTarget, fetchJson } from './types';
 
-export function createAuth(onSessionRevoked: () => void): AuthClient {
+export function createAuth(_target: AuthTarget, onSessionRevoked: () => void): AuthClient {
   const getToken = async (): Promise<AccessToken | null> => {
     const res = await fetch('/api/v1/auth/token', { credentials: 'include' });
     if (res.status === 401) return null;

@@ -1,3 +1,4 @@
+export * from './clubs';
 export * from './commands';
 export * from './connector';
 export * from './format';

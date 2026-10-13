@@ -1,10 +1,14 @@
-import { Slot } from 'expo-router';
+import { Slot, usePathname, useGlobalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
+import { normalizeHost } from '@clubforge/core';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { CLUB } from '../src/config';
-import { useSession, SessionProvider } from '../src/session';
+import { DEFAULT_BRANDING } from '../src/clubs/branding';
+import { ClubProvider, useClubs } from '../src/clubs/context';
+import { SessionProvider, useSession } from '../src/session';
+import { ConnectClubScreen } from '../src/ui/connect-club';
 import { useAppFonts } from '../src/ui/fonts';
 import { LoginScreen } from '../src/ui/login';
 import { Loading } from '../src/ui/kit';
@@ -21,16 +25,55 @@ function Gate() {
   );
 }
 
+/**
+ * Deep Link `org.clubforge.app://join?host=<host>` (Route /join): ein verbundener Verein wird nur aktiviert, sonst
+ * öffnet „Verein verbinden“ mit vorausgefüllter Adresse. Die Route selbst (app/join.tsx) leitet danach zum Start.
+ */
+function useJoinLink() {
+  const { list, switchTo, startAdd, multi } = useClubs();
+  const path = usePathname();
+  const { host } = useGlobalSearchParams<{ host?: string }>();
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    if (path !== '/join') {
+      handled.current = null;
+      return;
+    }
+    const wanted = typeof host === 'string' ? host : '';
+    if (!multi || !wanted || handled.current === wanted) return;
+    handled.current = wanted;
+    let normalized: string | null = null;
+    try {
+      normalized = normalizeHost(wanted);
+    } catch {
+      /* ungültige Adresse: Eingabemaske mit dem Rohwert, die Prüfung meldet den Fehler */
+    }
+    if (normalized && list.clubs.some((c) => c.host === normalized)) switchTo(normalized);
+    else startAdd(wanted);
+  }, [path, host, multi, list.clubs, switchTo, startAdd]);
+}
+
+function ClubGate() {
+  const { active, adding } = useClubs();
+  useJoinLink();
+  if (adding || !active) return <ConnectClubScreen key={adding?.host ?? ''} initialHost={adding?.host} />;
+  return (
+    <SessionProvider key={active.host} club={active}>
+      <Gate />
+    </SessionProvider>
+  );
+}
+
 export default function RootLayout() {
   // Start erst mit den Schriften; nach 3 s oder bei Fehler geht es mit der Systemschrift weiter
   const fontsReady = useAppFonts();
-  if (!fontsReady) return <View style={{ flex: 1, backgroundColor: CLUB.dark }} />;
+  if (!fontsReady) return <View style={{ flex: 1, backgroundColor: DEFAULT_BRANDING.colors.light.navy }} />;
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <SessionProvider>
-        <Gate />
-      </SessionProvider>
+      <ClubProvider>
+        <ClubGate />
+      </ClubProvider>
     </SafeAreaProvider>
   );
 }

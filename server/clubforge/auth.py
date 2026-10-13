@@ -278,9 +278,8 @@ class AuthConfigOut(BaseModel):
 @router.get("/config")
 def auth_config() -> AuthConfigOut:
     """Öffentliche Login-Konfiguration für die nativen Apps (PKCE direkt gegen Zitadel)."""
-    host = settings.public_url.split("://", 1)[1].split(":", 1)[0]
     return AuthConfigOut(issuer=oidc()["issuer"], native_client_id=oidc()["native"]["client_id"],
-                         native_redirect_uri=f"org.clubforge.app:/oauth/{host}")
+                         native_redirect_uri=settings.native_redirect_uri)
 
 
 # Codes, die die App-Seite /anmelden kennt (apps/mobile/src/auth/messages.ts).

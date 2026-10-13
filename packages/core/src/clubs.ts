@@ -1,0 +1,296 @@
+/**
+ * Mehrere Vereine in einer App (SPEC-plattform § 5): Instanz-Manifest prüfen, Adressen normalisieren und die Liste
+ * der verbundenen Vereine führen. Reine Funktionen ohne Speicher und Netz; die App legt Liste und Manifeste ab.
+ */
+
+/** Fehlercodes, auf die die Oberfläche mit einem verständlichen Text antwortet. */
+export type ClubErrorCode =
+  | 'empty' // keine Adresse eingegeben
+  | 'invalid_host' // keine gültige Adresse
+  | 'insecure' // nicht https
+  | 'unreachable' // Manifest nicht erreichbar (setzt die App)
+  | 'invalid_manifest' // kein oder fehlerhaftes Manifest
+  | 'unsupported_schema' // neueres Manifest-Format, App zu alt
+  | 'app_too_old'; // min_app_version höher als die App
+
+export class ClubError extends Error {
+  constructor(readonly code: ClubErrorCode) {
+    super(code);
+  }
+}
+
+export interface ThemeColors {
+  primary: string;
+  /** Kopfzeile (hell: auch Seitenleiste; dunkel: noch dunkler als der Hintergrund). */
+  navy: string;
+  accent: string;
+  /** Nur für Ungelesen-Zähler. */
+  signal: string;
+  /** Seitenhintergrund im dunklen Modus. */
+  background?: string;
+}
+
+export interface ClubManifest {
+  schema: 1;
+  server_version: string;
+  min_app_version: string;
+  club: {
+    name: string;
+    short_name: string;
+    logo: string | null;
+    wordmark: { light: string | null; dark: string | null };
+  };
+  theme: { light: ThemeColors; dark: ThemeColors };
+  /** Je Sprache: z. B. `group.one`, `group.other`. */
+  terms: Record<string, Record<string, string>>;
+  auth: { issuer: string; client_id_native: string; redirect_uri_native: string | null };
+  endpoints: { api: string; sync: string };
+  modules: string[];
+}
+
+/** Heutiges Aussehen der App; fehlende Felder im Manifest werden damit gefüllt. */
+export const DEFAULT_COLORS: { light: ThemeColors; dark: ThemeColors } = {
+  light: { primary: '#095291', navy: '#021934', accent: '#76cae5', signal: '#e8590c' },
+  dark: { primary: '#76cae5', navy: '#01101f', accent: '#76cae5', signal: '#ff8a4c', background: '#021934' },
+};
+
+export const MANIFEST_PATH = '/.well-known/clubforge.json';
+
+const HOSTNAME = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/**
+ * Eingabe zu einem Host (mit Port, falls nicht 443): `https://` ist optional, Pfad, Abfrage und Anker entfallen.
+ * `http://` und Zugangsdaten in der Adresse sind abgelehnt, ebenso Hosts ohne Punkt (kein Namensraum im Netz).
+ */
+export function normalizeHost(input: string): string {
+  let s = input.trim();
+  if (!s) throw new ClubError('empty');
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(s);
+  if (scheme) {
+    if (scheme[1].toLowerCase() !== 'https') throw new ClubError('insecure');
+    s = s.slice(scheme[0].length);
+  }
+  s = s.split(/[/?#]/, 1)[0].toLowerCase();
+  if (s.includes('@')) throw new ClubError('invalid_host');
+  const m = /^([^:]+)(?::(\d{1,5}))?$/.exec(s);
+  if (!m) throw new ClubError('invalid_host');
+  const [, name, port] = m;
+  const host = name.replace(/\.$/, '');
+  if (host.length > 253 || !HOSTNAME.test(host) || host.split('.').some((l) => l.length > 63)) throw new ClubError('invalid_host');
+  if (port !== undefined && (Number(port) < 1 || Number(port) > 65535)) throw new ClubError('invalid_host');
+  return port && port !== '443' ? `${host}:${Number(port)}` : host;
+}
+
+export const manifestUrl = (host: string) => `https://${host}${MANIFEST_PATH}`;
+
+/** Schlüssel für Dateinamen und Schlüsselbund: nur Zeichen, die dort überall erlaubt sind. */
+export const hostKey = (host: string) => host.replace(/[^a-z0-9._-]/g, '_');
+
+/** Version „1.2.3“ vergleichen; fehlende Teile zählen als 0. Negativ: a < b. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = b.split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v.length > 0 ? v : undefined);
+const isHttps = (v: string) => /^https:\/\/[^\s/]+/i.test(v);
+
+function httpsUrl(v: unknown): string {
+  const s = str(v);
+  if (!s) throw new ClubError('invalid_manifest');
+  if (!isHttps(s)) throw new ClubError('insecure');
+  return s;
+}
+
+function optionalHttpsUrl(v: unknown): string | null {
+  return v === undefined || v === null ? null : httpsUrl(v);
+}
+
+function colors(v: unknown, fallback: ThemeColors): ThemeColors {
+  if (v === undefined) return fallback;
+  if (!isObj(v)) throw new ClubError('invalid_manifest');
+  const pick = (k: keyof ThemeColors): string | undefined => {
+    const c = v[k];
+    if (c === undefined || c === null) return fallback[k];
+    if (typeof c !== 'string' || !HEX.test(c)) throw new ClubError('invalid_manifest');
+    return c.toLowerCase();
+  };
+  const background = pick('background');
+  return {
+    primary: pick('primary') as string,
+    navy: pick('navy') as string,
+    accent: pick('accent') as string,
+    signal: pick('signal') as string,
+    ...(background ? { background } : {}),
+  };
+}
+
+/**
+ * Prüft ein geladenes Manifest (Schema, https, Farben, `min_app_version`) und füllt fehlende Farben mit dem
+ * Standard. Wirft `ClubError`; der Rückgabewert hat nur noch bekannte Felder.
+ */
+export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
+  if (!isObj(raw)) throw new ClubError('invalid_manifest');
+  if (typeof raw.schema !== 'number' || raw.schema < 1) throw new ClubError('invalid_manifest');
+  if (raw.schema > 1) throw new ClubError('unsupported_schema');
+  const min = str(raw.min_app_version) ?? '0.0.0';
+  if (!/^\d+(\.\d+){0,2}$/.test(min)) throw new ClubError('invalid_manifest');
+  if (compareVersions(appVersion, min) < 0) throw new ClubError('app_too_old');
+
+  const club = raw.club;
+  const auth = raw.auth;
+  const endpoints = raw.endpoints;
+  if (!isObj(club) || !isObj(auth) || !isObj(endpoints)) throw new ClubError('invalid_manifest');
+  const name = str(club.name);
+  const clientId = str(auth.client_id_native);
+  if (!name || !clientId) throw new ClubError('invalid_manifest');
+  const wordmark = isObj(club.wordmark) ? club.wordmark : {};
+  const theme = isObj(raw.theme) ? raw.theme : {};
+
+  const terms: ClubManifest['terms'] = {};
+  if (isObj(raw.terms)) {
+    for (const [lang, entries] of Object.entries(raw.terms)) {
+      if (!isObj(entries)) continue;
+      terms[lang] = Object.fromEntries(Object.entries(entries).filter((e): e is [string, string] => typeof e[1] === 'string'));
+    }
+  }
+  const redirect = str(auth.redirect_uri_native);
+  // Nur die eigene Rückleitung der App: ein Manifest darf den Login nicht an ein fremdes Schema schicken
+  if (redirect && !redirect.startsWith('org.clubforge.app:/')) throw new ClubError('invalid_manifest');
+  return {
+    schema: 1,
+    server_version: str(raw.server_version) ?? '0.0.0',
+    min_app_version: min,
+    club: {
+      name,
+      short_name: str(club.short_name) ?? name,
+      logo: optionalHttpsUrl(club.logo),
+      wordmark: { light: optionalHttpsUrl(wordmark.light), dark: optionalHttpsUrl(wordmark.dark) },
+    },
+    theme: { light: colors(theme.light, DEFAULT_COLORS.light), dark: colors(theme.dark, DEFAULT_COLORS.dark) },
+    terms,
+    auth: { issuer: httpsUrl(auth.issuer), client_id_native: clientId, redirect_uri_native: redirect ?? null },
+    endpoints: { api: httpsUrl(endpoints.api), sync: httpsUrl(endpoints.sync) },
+    modules: Array.isArray(raw.modules) ? raw.modules.filter((m): m is string => typeof m === 'string') : [],
+  };
+}
+
+/** API-Basis ohne `/api/v1`: Die App hängt Pfade wie `/api/v1/commands/…` selbst an. */
+export const apiBase = (m: ClubManifest) => m.endpoints.api.replace(/\/+$/, '').replace(/\/api\/v1$/, '');
+
+/** API-Basis eines Vereins; ohne geladenes Manifest gilt der Host selbst (die API liegt am Host, SPEC-plattform § 5.1). */
+export const clubApiBase = (club: Pick<ClubEntry, 'host' | 'manifest'>) => (club.manifest ? apiBase(club.manifest) : `https://${club.host}`);
+
+/** Begriff des Vereins („Rudel“, „Gruppe“ …); `fallback` gilt, wenn das Manifest ihn nicht kennt. */
+export function term(m: ClubManifest | null, key: 'group.one' | 'group.other', fallback: string, locale = 'de'): string {
+  return m?.terms[locale]?.[key] ?? m?.terms.de?.[key] ?? fallback;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Liste der verbundenen Vereine
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Platz für die spätere Push-Registrierung je Verein (noch nicht genutzt). */
+export interface PushRegistration {
+  token: string;
+  registered_at: number;
+}
+
+export interface ClubEntry {
+  host: string;
+  /** Zuletzt geladenes Manifest; `null`, solange keins geladen wurde (z. B. übernommene Einzel-Installation). */
+  manifest: ClubManifest | null;
+  /** Bekannt, sobald die Anmeldung einmal gelungen ist. */
+  member_id: string | null;
+  /** ms seit Epoche. */
+  last_used: number;
+  /** Zuletzt bekannter Ungelesen-Zähler (die Datenbank eines inaktiven Vereins ist geschlossen). */
+  unread: number;
+  /** Lokale Datenbank heißt noch `cf-<member>.db` (Installation vor der Mehr-Vereine-Funktion). */
+  legacy_db: boolean;
+  push: PushRegistration | null;
+}
+
+export interface ClubList {
+  clubs: ClubEntry[];
+  active: string | null;
+  /** Der vorbelegte Verein aus der Build-Konfiguration wurde schon einmal angelegt (kommt nach dem Entfernen nicht zurück). */
+  seeded: boolean;
+}
+
+export const emptyClubList = (): ClubList => ({ clubs: [], active: null, seeded: false });
+
+export const findClub = (list: ClubList, host: string | null) => list.clubs.find((c) => c.host === host) ?? null;
+
+export const activeClub = (list: ClubList) => findClub(list, list.active);
+
+/** Neuen Verein anlegen und aktivieren; ein schon verbundener wird nur aktualisiert und aktiviert. */
+export function addClub(list: ClubList, club: { host: string; manifest: ClubManifest | null; member_id?: string | null }, now: number): ClubList {
+  const old = findClub(list, club.host);
+  const entry: ClubEntry = {
+    host: club.host,
+    manifest: club.manifest ?? old?.manifest ?? null,
+    member_id: club.member_id ?? old?.member_id ?? null,
+    last_used: now,
+    unread: old?.unread ?? 0,
+    legacy_db: old?.legacy_db ?? false,
+    push: old?.push ?? null,
+  };
+  return { ...list, clubs: old ? list.clubs.map((c) => (c.host === club.host ? entry : c)) : [...list.clubs, entry], active: club.host };
+}
+
+/** Wechsel zu einem verbundenen Verein; unbekannte Hosts ändern nichts. */
+export function activateClub(list: ClubList, host: string, now: number): ClubList {
+  if (!findClub(list, host)) return list;
+  return { ...list, active: host, clubs: list.clubs.map((c) => (c.host === host ? { ...c, last_used: now } : c)) };
+}
+
+export function updateClub(list: ClubList, host: string, patch: Partial<Pick<ClubEntry, 'manifest' | 'member_id' | 'push' | 'unread'>>): ClubList {
+  return { ...list, clubs: list.clubs.map((c) => (c.host === host ? { ...c, ...patch } : c)) };
+}
+
+/** Verein entfernen; war er aktiv, wird der zuletzt genutzte übrige aktiv (oder keiner). */
+export function removeClub(list: ClubList, host: string): ClubList {
+  const clubs = list.clubs.filter((c) => c.host !== host);
+  if (list.active !== host) return { ...list, clubs };
+  const next = [...clubs].sort((a, b) => b.last_used - a.last_used)[0];
+  return { ...list, clubs, active: next?.host ?? null };
+}
+
+/**
+ * Erster Start mit fester `EXPO_PUBLIC_API_URL` (Build-Konfiguration): Der Verein wird einmalig angelegt und aktiv.
+ * Mit gespeichertem Token aus der Einzel-Installation bleibt die Person angemeldet und behält ihre lokale
+ * Datenbank (`legacy_db`). Ohne API-Adresse, mit nicht-https-Adresse oder bei schon geführter Liste ändert sich nichts.
+ */
+export function seedFromBuild(list: ClubList, build: { apiUrl: string | undefined; hasLegacyToken: boolean }, now: number): ClubList {
+  if (list.seeded || !build.apiUrl) return list;
+  let host: string;
+  try {
+    host = normalizeHost(build.apiUrl);
+  } catch {
+    return list;
+  }
+  const seeded = { ...list, seeded: true };
+  if (findClub(list, host)) return seeded;
+  const added = addClub(seeded, { host, manifest: null }, now);
+  const clubs = added.clubs.map((c) => (c.host === host ? { ...c, legacy_db: build.hasLegacyToken } : c));
+  // Eine schon vorhandene aktive Auswahl bleibt, sonst wird der übernommene Verein aktiv
+  return { ...added, clubs, active: list.active ?? host };
+}
+
+/** Name der lokalen Datenbank: eine Datei je Verein und Mitglied (geteiltes Gerät, mehrere Vereine). */
+export function clubDbFilename(club: Pick<ClubEntry, 'host' | 'legacy_db'>, member: string): string {
+  return club.legacy_db ? `cf-${member}.db` : `cf-${hostKey(club.host)}-${member}.db`;
+}
+
+/** Rückleitung der nativen App; bevorzugt vom Server, sonst die Form `org.clubforge.app:/oauth/<host ohne Port>`. */
+export function nativeRedirectUri(club: Pick<ClubEntry, 'host' | 'manifest'>): string {
+  return club.manifest?.auth.redirect_uri_native ?? `org.clubforge.app:/oauth/${club.host.split(':')[0]}`;
+}

@@ -4,20 +4,19 @@
  * (expo-secure-store). Rotation ist strikt single-flight: Eine doppelt benutzte Rotation gilt als Diebstahl
  * und beendet die Sitzung (Reuse-Detection).
  */
-import type { AccessToken } from '@clubforge/core';
+import { type AccessToken, type ClubManifest, nativeRedirectUri } from '@clubforge/core';
 import * as AuthSession from 'expo-auth-session';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
-import { API_URL, APP_VERSION } from '../config';
+import { refreshKey } from '../clubs/keys';
+import { APP_VERSION } from '../config';
 import { loginErrorText } from './messages';
-import { type AuthClient, fetchJson } from './types';
+import { type AuthClient, type AuthTarget, fetchJson } from './types';
 
 WebBrowser.maybeCompleteAuthSession();
-
-const REFRESH_KEY = 'cf.refresh_token';
 
 interface NativeSession extends AccessToken {
   refresh_token: string;
@@ -29,8 +28,8 @@ interface AuthConfig {
   native_redirect_uri: string;
 }
 
-async function post<T>(path: string, body: unknown, bearer?: string): Promise<{ status: number; body: T }> {
-  const res = await fetch(`${API_URL}${path}`, {
+async function post<T>(apiUrl: string, path: string, body: unknown, bearer?: string): Promise<{ status: number; body: T }> {
+  const res = await fetch(`${apiUrl}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
     body: JSON.stringify(body),
@@ -38,7 +37,22 @@ async function post<T>(path: string, body: unknown, bearer?: string): Promise<{ 
   return { status: res.status, body: (await res.json().catch(() => ({}))) as T };
 }
 
-export function createAuth(onSessionRevoked: () => void): AuthClient {
+/** Login-Konfiguration: aus dem Manifest des Vereins, sonst vom Server (Vereine ohne geladenes Manifest). */
+async function authConfig(apiUrl: string, manifest: ClubManifest | null, host: string): Promise<AuthConfig> {
+  if (manifest) {
+    return {
+      issuer: manifest.auth.issuer,
+      native_client_id: manifest.auth.client_id_native,
+      native_redirect_uri: nativeRedirectUri({ host, manifest }),
+    };
+  }
+  return (await (await fetch(`${apiUrl}/api/v1/auth/config`)).json()) as AuthConfig;
+}
+
+/** Anmeldung bei genau einem Verein: eigener Schlüsselbund-Eintrag und eigene API-Adresse (`target`). */
+export function createAuth(target: AuthTarget, onSessionRevoked: () => void): AuthClient {
+  const API_URL = target.apiBase;
+  const REFRESH_KEY = refreshKey(target.host);
   let current: AccessToken | null = null;
   let inflight: Promise<AccessToken | null> | null = null;
 
@@ -55,7 +69,7 @@ export function createAuth(onSessionRevoked: () => void): AuthClient {
       try {
         const raw = await SecureStore.getItemAsync(REFRESH_KEY);
         if (!raw) return null;
-        const res = await post<NativeSession>('/api/v1/auth/refresh', { refresh_token: raw });
+        const res = await post<NativeSession>(API_URL, '/api/v1/auth/refresh', { refresh_token: raw });
         if (res.status === 401) {
           await SecureStore.deleteItemAsync(REFRESH_KEY);
           current = null;
@@ -87,7 +101,7 @@ export function createAuth(onSessionRevoked: () => void): AuthClient {
     },
     async login() {
       const unreachable = () => new Error(loginErrorText('server_unavailable'));
-      const cfg = (await (await fetch(`${API_URL}/api/v1/auth/config`).catch(() => Promise.reject(unreachable()))).json()) as AuthConfig;
+      const cfg = await authConfig(API_URL, target.manifest, target.host).catch(() => Promise.reject(unreachable()));
       const discovery = await AuthSession.fetchDiscoveryAsync(cfg.issuer).catch(() => Promise.reject(unreachable()));
       const nonce = Crypto.randomUUID();
       const request = new AuthSession.AuthRequest({
@@ -111,7 +125,7 @@ export function createAuth(onSessionRevoked: () => void): AuthClient {
         discovery,
       ).catch(() => Promise.reject(new Error(loginErrorText('token_exchange_failed'))));
       if (!tokens.idToken) throw new Error(loginErrorText('token_exchange_failed'));
-      const res = await post<NativeSession>('/api/v1/auth/native/session', {
+      const res = await post<NativeSession>(API_URL, '/api/v1/auth/native/session', {
         id_token: tokens.idToken,
         nonce,
         platform: Platform.OS,
@@ -127,7 +141,7 @@ export function createAuth(onSessionRevoked: () => void): AuthClient {
       const t = current;
       await SecureStore.deleteItemAsync(REFRESH_KEY);
       current = null;
-      if (t) await post('/api/v1/auth/logout', {}, t.token).catch(() => undefined);
+      if (t) await post(API_URL, '/api/v1/auth/logout', {}, t.token).catch(() => undefined);
     },
     async apiGet<T>(path: string) {
       const t = await getToken();

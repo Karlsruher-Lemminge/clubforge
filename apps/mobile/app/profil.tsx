@@ -2,8 +2,10 @@
 import { useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Platform, Share, View } from 'react-native';
+import { Alert, Linking, Platform, Share, View } from 'react-native';
 
+import { useBranding } from '../src/clubs/branding';
+import { useClubs } from '../src/clubs/context';
 import { useMe, useSession } from '../src/session';
 import { FAMILY, FS } from '../src/ui/fonts';
 import { Bell, Pencil } from '../src/ui/icons';
@@ -19,7 +21,9 @@ interface IcalToken {
 export default function Profile() {
   const t = useTheme();
   const me = useMe();
-  const { auth, logout } = useSession();
+  const { auth, logout, removeClub } = useSession();
+  const { multi } = useClubs();
+  const brand = useBranding();
   const { data } = useQuery<{ display_name: string; avatar_color: string | null }>(
     'SELECT display_name, avatar_color FROM member WHERE id = ?',
     [me],
@@ -116,6 +120,25 @@ export default function Profile() {
         </Section>
 
         <Button kind="secondary" testID="profile-logout" label="Abmelden" onPress={() => void logout()} />
+
+        {multi ? (
+          <Section title="Verein" testID="club-section">
+            <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
+              „Abmelden“ betrifft nur {brand.name}. Entfernst du den Verein, wirst du abgemeldet und die Daten dieses Vereins werden von diesem Gerät gelöscht.
+            </Text>
+            <Button
+              kind="danger"
+              testID="club-remove"
+              label="Verein entfernen"
+              onPress={() =>
+                Alert.alert(`${brand.name} entfernen?`, 'Du wirst abgemeldet und die lokalen Daten dieses Vereins werden gelöscht. Nicht gesendete Änderungen gehen verloren.', [
+                  { text: 'Abbrechen', style: 'cancel' },
+                  { text: 'Entfernen', style: 'destructive', onPress: () => void removeClub() },
+                ])
+              }
+            />
+          </Section>
+        ) : null}
       </View>
     </Screen>
   );

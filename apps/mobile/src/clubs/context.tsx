@@ -1,0 +1,143 @@
+/**
+ * Verbundene Vereine (SPEC-plattform § 5.3): Liste, aktiver Verein, Wechsel, Hinzufügen und Entfernen. Hält Host,
+ * Manifest und Aussehen je Verein; Anmeldung und Datenbank gehören zur Sitzung (src/session.tsx) und werden beim
+ * Wechsel neu aufgebaut.
+ */
+import {
+  activateClub,
+  activeClub,
+  addClub,
+  type ClubEntry,
+  type ClubList,
+  type ClubManifest,
+  ClubError,
+  emptyClubList,
+  findClub,
+  manifestUrl,
+  parseManifest,
+  removeClub,
+  updateClub,
+} from '@clubforge/core';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+
+import { View } from 'react-native';
+
+import { APP_VERSION, MULTI_CLUB } from '../config';
+import { type Branding, BrandingContext, brandingOf, DEFAULT_BRANDING } from './branding';
+import { forgetClub, loadClubs, saveClubs } from './store';
+
+interface Clubs {
+  list: ClubList;
+  /** Aktiver Verein; `null` nur, wenn keiner (mehr) verbunden ist. */
+  active: ClubEntry | null;
+  /** Wechseln und Hinzufügen sind möglich (App mit Mehr-Vereine-Funktion). */
+  multi: boolean;
+  /** Ist gesetzt, solange „Verein verbinden“ offen ist (optional mit vorausgefüllter Adresse). */
+  adding: { host?: string } | null;
+  startAdd(host?: string): void;
+  cancelAdd(): void;
+  switchTo(host: string): void;
+  /** Nach gelungenem Login: Verein speichern und aktivieren. */
+  connect(host: string, manifest: ClubManifest, memberId: string): void;
+  remove(host: string): Promise<void>;
+  rememberMember(host: string, memberId: string): void;
+  setUnread(host: string, unread: number): void;
+}
+
+const ClubsContext = createContext<Clubs | null>(null);
+
+export function useClubs(): Clubs {
+  const c = useContext(ClubsContext);
+  if (!c) throw new Error('useClubs außerhalb von ClubProvider');
+  return c;
+}
+
+/** Lädt und prüft das Manifest eines Vereins; wirft `ClubError`. */
+export async function fetchManifest(host: string): Promise<ClubManifest> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 10_000);
+  let res: Response;
+  try {
+    res = await fetch(manifestUrl(host), { headers: { Accept: 'application/json' }, signal: ctl.signal });
+  } catch {
+    throw new ClubError('unreachable');
+  } finally {
+    clearTimeout(timer);
+  }
+  if (res.status >= 500) throw new ClubError('unreachable');
+  if (!res.ok) throw new ClubError('invalid_manifest');
+  const raw: unknown = await res.json().catch(() => null);
+  return parseManifest(raw, APP_VERSION);
+}
+
+export function ClubProvider({ children }: { children: ReactNode }) {
+  const [list, setList] = useState<ClubList | null>(null);
+  const [adding, setAdding] = useState<{ host?: string } | null>(null);
+  const saving = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    void loadClubs()
+      .then(setList)
+      .catch(() => setList(emptyClubList()));
+  }, []);
+
+  // Änderungen der Reihe nach speichern, damit ein später Schreibvorgang nie einen neueren überholt
+  useEffect(() => {
+    if (!list) return;
+    saving.current = saving.current.then(() => saveClubs(list)).catch(() => undefined);
+  }, [list]);
+
+  const apply = useCallback((fn: (l: ClubList) => ClubList) => setList((l) => (l ? fn(l) : l)), []);
+
+  const active = list ? activeClub(list) : null;
+  const activeHost = active?.host ?? null;
+
+  // Manifest des aktiven Vereins im Hintergrund auffrischen (Name, Farben, Logo ändern sich selten)
+  useEffect(() => {
+    if (!MULTI_CLUB || !activeHost) return;
+    let cancelled = false;
+    fetchManifest(activeHost)
+      .then((m) => {
+        if (!cancelled) apply((l) => (findClub(l, activeHost) && JSON.stringify(findClub(l, activeHost)?.manifest) !== JSON.stringify(m) ? updateClub(l, activeHost, { manifest: m }) : l));
+      })
+      .catch(() => undefined); // offline oder Fehler: das gespeicherte Manifest gilt weiter
+    return () => {
+      cancelled = true;
+    };
+  }, [activeHost, apply]);
+
+  const value = useMemo<Clubs | null>(
+    () =>
+      list && {
+        list,
+        active,
+        multi: MULTI_CLUB,
+        adding,
+        startAdd: (host) => setAdding({ host }),
+        cancelAdd: () => setAdding(null),
+        switchTo(host) {
+          setAdding(null);
+          apply((l) => activateClub(l, host, Date.now()));
+        },
+        connect(host, manifest, memberId) {
+          setAdding(null);
+          apply((l) => addClub(l, { host, manifest, member_id: memberId }, Date.now()));
+        },
+        async remove(host) {
+          await forgetClub(host);
+          apply((l) => removeClub(l, host));
+        },
+        rememberMember: (host, memberId) => apply((l) => (findClub(l, host)?.member_id === memberId ? l : updateClub(l, host, { member_id: memberId }))),
+        setUnread: (host, unread) => apply((l) => (findClub(l, host)?.unread === unread ? l : updateClub(l, host, { unread }))),
+      },
+    [list, active, adding, apply],
+  );
+
+  const branding = useMemo<Branding>(() => brandingOf(active?.manifest ?? null), [active?.manifest]);
+  if (!value) return <View style={{ flex: 1, backgroundColor: DEFAULT_BRANDING.colors.light.navy }} />; // kurz: Liste wird gelesen
+  return (
+    <ClubsContext.Provider value={value}>
+      <BrandingContext.Provider value={branding}>{children}</BrandingContext.Provider>
+    </ClubsContext.Provider>
+  );
+}

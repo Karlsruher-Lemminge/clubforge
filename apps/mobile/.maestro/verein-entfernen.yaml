@@ -1,0 +1,16 @@
+# Aktiven Verein entfernen (Profil > Verein entfernen); danach ist der andere Verein aktiv.
+appId: org.clubforge.app
+---
+- launchApp
+- tapOn:
+    id: nav-profil
+- scrollUntilVisible:
+    element:
+      id: club-remove
+- tapOn:
+    id: club-remove
+- tapOn: "Entfernen"
+- extendedWaitUntil:
+    visible:
+      id: nav-kalender
+    timeout: 15000

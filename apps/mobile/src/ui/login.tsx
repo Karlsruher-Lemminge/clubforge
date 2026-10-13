@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { CLUB } from '../config';
 import { loginError } from '../auth/messages';
+import { useBranding } from '../clubs/branding';
+import { useClubs } from '../clubs/context';
 import { useSession } from '../session';
 import { Logo } from './brand';
 import { FAMILY, FS } from './fonts';
+import { ClubSwitcher } from './club-switcher';
 import { Button, Text } from './kit';
 
 /** Web: Der Server leitet bei Login-Fehlern auf /anmelden?fehler=<code> (server/clubforge/auth.py); nur der Code steht in der URL. */
@@ -17,16 +19,19 @@ function errorCodeFromUrl(): string | null {
 /** Anmeldung auf Navy: Logo oder Wortmarke und ein klarer Knopf. */
 export function LoginScreen({ reason }: { reason?: string }) {
   const { login } = useSession();
+  const brand = useBranding();
+  const { multi } = useClubs();
+  const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [urlCode] = useState(errorCodeFromUrl);
   const fromUrl = urlCode ? loginError(urlCode) : null;
   return (
-    <View style={[styles.fill, { backgroundColor: CLUB.dark }]}>
+    <View style={[styles.fill, { backgroundColor: brand.colors.light.navy }]}>
       <View style={styles.box}>
         <Logo size={120} />
         {/* Mit Logo steht der Name schon darin (Wortmarke): nur für Screenreader */}
-        <Text accessibilityRole="header" style={CLUB.logo ? styles.srOnly : styles.brand}>
-          {CLUB.name}
+        <Text accessibilityRole="header" style={brand.logo ? styles.srOnly : styles.brand}>
+          {brand.name}
         </Text>
         <Text style={styles.sub}>Termine, Zusagen und Rudel – auch offline.</Text>
         {reason ? (
@@ -49,11 +54,17 @@ export function LoginScreen({ reason }: { reason?: string }) {
           <Button
             testID="login"
             label={fromUrl || error ? 'Erneut anmelden' : 'Anmelden'}
-            color={CLUB.accent}
+            color={brand.colors.light.accent}
             style={{ minHeight: 52 }}
             onPress={() => login().catch((e) => setError(String(e?.message ?? e)))}
           />
         </View>
+        {multi ? (
+          <View style={{ alignSelf: 'stretch' }}>
+            <Button testID="club-switcher" kind="secondary" onNavy label="Verein wechseln" onPress={() => setSwitching(true)} />
+            <ClubSwitcher visible={switching} onClose={() => setSwitching(false)} />
+          </View>
+        ) : null}
       </View>
     </View>
   );

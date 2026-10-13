@@ -1,0 +1,39 @@
+# Zwischen zwei verbundenen Vereinen wechseln und zurück (Voraussetzung: verein-hinzufuegen.yaml lief).
+# Ziel: Die Daten stehen aus der lokalen Datenbank in unter einer Sekunde da.
+appId: org.clubforge.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: nav-kalender
+    timeout: 15000
+- tapOn:
+    id: club-switcher
+- tapOn:
+    id: club-item-rcb.w359.de
+- extendedWaitUntil:
+    visible:
+      id: nav-kalender
+    timeout: 1000
+- tapOn:
+    id: club-switcher
+- assertVisible:
+    id: club-item-bau.karlsruher-lemminge.de
+- tapOn:
+    id: club-item-bau.karlsruher-lemminge.de
+- extendedWaitUntil:
+    visible:
+      id: nav-kalender
+    timeout: 1000
+# Deep Link auf einen schon verbundenen Verein aktiviert ihn nur
+- openLink: org.clubforge.app://join?host=rcb.w359.de
+- extendedWaitUntil:
+    visible:
+      id: nav-kalender
+    timeout: 5000
+- assertNotVisible:
+    id: club-host-input
+# Deep Link auf einen noch nicht verbundenen Verein öffnet „Verein verbinden“ mit ausgefüllter Adresse
+- openLink: org.clubforge.app://join?host=neu.example.org
+- assertVisible:
+    id: club-host-input

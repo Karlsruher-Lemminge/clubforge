@@ -1,0 +1,64 @@
+# Zweiten Verein per Adresse verbinden (rcb.w359.de). Voraussetzung: App mit EXPO_PUBLIC_MULTI_CLUB=1 oder ohne
+# feste API-Adresse, erster Verein (bau) verbunden und angemeldet, rcb.w359.de erreichbar.
+#   maestro test -e RCB_USER=<anmeldename> -e RCB_PASSWORD=<passwort> apps/mobile/.maestro/verein-hinzufuegen.yaml
+# Der Login läuft im System-Browser (Zitadel); die Texte dort hängen von iOS und der Anmeldeseite ab und sind
+# deshalb mit „optional“ abgesichert.
+appId: org.clubforge.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: club-switcher
+    timeout: 15000
+- tapOn:
+    id: club-switcher
+- assertVisible:
+    id: club-add
+- tapOn:
+    id: club-add
+- tapOn:
+    id: club-host-input
+- inputText: rcb.w359.de
+- tapOn:
+    id: club-check
+- extendedWaitUntil:
+    visible:
+      id: club-preview
+    timeout: 15000
+- assertVisible:
+    id: club-preview-name
+- tapOn:
+    id: club-connect
+# iOS fragt vor dem Anmeldedialog nach Erlaubnis
+- tapOn:
+    text: "Weiter|Continue"
+    optional: true
+- extendedWaitUntil:
+    visible: "Anmeldename|Loginname|Login name"
+    timeout: 20000
+    optional: true
+- tapOn:
+    text: "Anmeldename|Loginname|Login name"
+    optional: true
+- inputText: ${RCB_USER}
+- tapOn:
+    text: "Weiter|Next|Continue"
+    optional: true
+- tapOn:
+    text: "Passwort|Password"
+    optional: true
+- inputText: ${RCB_PASSWORD}
+- tapOn:
+    text: "Weiter|Next|Continue"
+    optional: true
+# Zurück in der App: Erst-Sync, dann der Kalender des neuen Vereins
+- extendedWaitUntil:
+    visible:
+      id: nav-kalender
+    timeout: 60000
+- tapOn:
+    id: club-switcher
+- assertVisible:
+    id: club-item-rcb.w359.de
+- assertVisible:
+    id: club-item-bau.karlsruher-lemminge.de

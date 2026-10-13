@@ -1,0 +1,325 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  activateClub,
+  addClub,
+  apiBase,
+  clubApiBase,
+  clubDbFilename,
+  ClubError,
+  compareVersions,
+  DEFAULT_COLORS,
+  emptyClubList,
+  hostKey,
+  manifestUrl,
+  nativeRedirectUri,
+  normalizeHost,
+  parseManifest,
+  removeClub,
+  seedFromBuild,
+  term,
+  updateClub,
+} from './clubs';
+
+const code = (f: () => unknown) => {
+  try {
+    f();
+  } catch (e) {
+    return e instanceof ClubError ? e.code : 'other';
+  }
+  return null;
+};
+
+const raw = () => ({
+  schema: 1,
+  server_version: '0.0.1',
+  min_app_version: '0.1.0',
+  club: { name: 'Radtreff Beispiel', short_name: 'Radtreff', logo: 'https://rcb.example.org/branding/logo.svg', wordmark: { light: null, dark: 'https://rcb.example.org/w.svg' } },
+  theme: {
+    light: { primary: '#117733', navy: '#0a2a14', accent: '#88ccaa', signal: '#e8590c' },
+    dark: { primary: '#88ccaa', navy: '#05140a', accent: '#88ccaa', signal: '#ff8a4c', background: '#0a2a14' },
+  },
+  terms: { de: { 'group.one': 'Gruppe', 'group.other': 'Gruppen' } },
+  auth: { issuer: 'https://login.rcb.example.org', client_id_native: 'abc', redirect_uri_native: 'org.clubforge.app:/oauth/rcb.example.org' },
+  endpoints: { api: 'https://rcb.example.org/api/v1', sync: 'https://sync.rcb.example.org' },
+  modules: ['events', 'chat'],
+});
+
+describe('normalizeHost', () => {
+  it.each([
+    ['bau.example.org', 'bau.example.org'],
+    ['  BAU.Example.org  ', 'bau.example.org'],
+    ['https://bau.example.org', 'bau.example.org'],
+    ['https://bau.example.org/', 'bau.example.org'],
+    ['HTTPS://bau.example.org/pfad?x=1#a', 'bau.example.org'],
+    ['bau.example.org/.well-known/clubforge.json', 'bau.example.org'],
+    ['bau.example.org:8443', 'bau.example.org:8443'],
+    ['bau.example.org:443', 'bau.example.org'],
+    ['bau.example.org.', 'bau.example.org'],
+  ])('%s -> %s', (input, host) => expect(normalizeHost(input)).toBe(host));
+
+  it('lehnt http und andere Schemata ab', () => {
+    expect(code(() => normalizeHost('http://bau.example.org'))).toBe('insecure');
+    expect(code(() => normalizeHost('ftp://bau.example.org'))).toBe('insecure');
+  });
+
+  it.each(['', '   '])('leer: %j', (s) => expect(code(() => normalizeHost(s))).toBe('empty'));
+
+  it.each(['bau', 'localhost', 'bau example.org', 'bau..example.org', '-bau.example.org', 'bau.example.org:0', 'bau.example.org:99999', 'bau.example.org:x', 'user@bau.example.org', 'https://user:pw@bau.example.org', '.example.org', 'bau_x.example.org'])(
+    'ungültig: %s',
+    (s) => expect(code(() => normalizeHost(s))).toBe('invalid_host'),
+  );
+
+  it('baut die Manifest-Adresse', () => {
+    expect(manifestUrl('bau.example.org:8443')).toBe('https://bau.example.org:8443/.well-known/clubforge.json');
+  });
+
+  it('hostKey ist für Schlüsselbund und Dateinamen unbedenklich', () => {
+    expect(hostKey('bau.example.org:8443')).toBe('bau.example.org_8443');
+  });
+});
+
+describe('compareVersions', () => {
+  it('vergleicht numerisch', () => {
+    expect(compareVersions('1.10.0', '1.9.9')).toBeGreaterThan(0);
+    expect(compareVersions('0.1.0', '0.1')).toBe(0);
+    expect(compareVersions('0.9', '1.0.0')).toBeLessThan(0);
+  });
+});
+
+describe('parseManifest', () => {
+  it('übernimmt ein gültiges Manifest', () => {
+    const m = parseManifest(raw(), '0.1.0');
+    expect(m.club.name).toBe('Radtreff Beispiel');
+    expect(m.theme.light.primary).toBe('#117733');
+    expect(m.theme.dark.background).toBe('#0a2a14');
+    expect(m.auth.client_id_native).toBe('abc');
+    expect(m.modules).toEqual(['events', 'chat']);
+    expect(apiBase(m)).toBe('https://rcb.example.org');
+  });
+
+  it('füllt fehlende Farben und Logo mit Standardwerten', () => {
+    const r = raw() as Record<string, unknown>;
+    delete r.theme;
+    (r.club as Record<string, unknown>).logo = null;
+    delete (r.club as Record<string, unknown>).wordmark;
+    delete (r.club as Record<string, unknown>).short_name;
+    const m = parseManifest(r, '0.1.0');
+    expect(m.theme).toEqual(DEFAULT_COLORS);
+    expect(m.club.logo).toBeNull();
+    expect(m.club.short_name).toBe('Radtreff Beispiel');
+  });
+
+  it('ergänzt einzelne fehlende Farben', () => {
+    const r = raw();
+    delete (r.theme.light as Record<string, unknown>).signal;
+    expect(parseManifest(r, '0.1.0').theme.light.signal).toBe(DEFAULT_COLORS.light.signal);
+  });
+
+  it('verlangt mindestens ein Objekt mit Schema', () => {
+    expect(code(() => parseManifest(null, '1.0.0'))).toBe('invalid_manifest');
+    expect(code(() => parseManifest('x', '1.0.0'))).toBe('invalid_manifest');
+    expect(code(() => parseManifest([], '1.0.0'))).toBe('invalid_manifest');
+    expect(code(() => parseManifest({ ...raw(), schema: undefined }, '1.0.0'))).toBe('invalid_manifest');
+  });
+
+  it('erkennt ein neueres Schema', () => {
+    expect(code(() => parseManifest({ ...raw(), schema: 2 }, '1.0.0'))).toBe('unsupported_schema');
+  });
+
+  it('verlangt die Pflichtfelder', () => {
+    const noName = raw();
+    (noName.club as Record<string, unknown>).name = '';
+    expect(code(() => parseManifest(noName, '0.1.0'))).toBe('invalid_manifest');
+    const noClient = raw();
+    (noClient.auth as Record<string, unknown>).client_id_native = undefined;
+    expect(code(() => parseManifest(noClient, '0.1.0'))).toBe('invalid_manifest');
+    const noEndpoints = { ...raw(), endpoints: undefined };
+    expect(code(() => parseManifest(noEndpoints, '0.1.0'))).toBe('invalid_manifest');
+  });
+
+  it('lehnt zu alte Apps ab', () => {
+    expect(code(() => parseManifest({ ...raw(), min_app_version: '1.3.0' }, '1.2.9'))).toBe('app_too_old');
+    expect(code(() => parseManifest({ ...raw(), min_app_version: '1.3.0' }, '1.3.0'))).toBeNull();
+    expect(code(() => parseManifest({ ...raw(), min_app_version: 'neu' }, '1.3.0'))).toBe('invalid_manifest');
+  });
+
+  it('lehnt alles außer https ab', () => {
+    for (const patch of [
+      (r: ReturnType<typeof raw>) => (r.endpoints.api = 'http://rcb.example.org/api/v1'),
+      (r: ReturnType<typeof raw>) => (r.endpoints.sync = 'http://sync.rcb.example.org'),
+      (r: ReturnType<typeof raw>) => (r.auth.issuer = 'http://login.rcb.example.org'),
+      (r: ReturnType<typeof raw>) => (r.club.logo = 'http://rcb.example.org/logo.svg'),
+      (r: ReturnType<typeof raw>) => (r.club.wordmark.dark = 'javascript:alert(1)'),
+    ]) {
+      const r = raw();
+      patch(r);
+      expect(code(() => parseManifest(r, '0.1.0'))).toMatch(/insecure|invalid_manifest/);
+      expect(code(() => parseManifest(r, '0.1.0'))).not.toBeNull();
+    }
+    const r = raw();
+    r.endpoints.api = 'http://rcb.example.org/api/v1';
+    expect(code(() => parseManifest(r, '0.1.0'))).toBe('insecure');
+  });
+
+  it('lehnt eine fremde Rückleitung ab', () => {
+    const r = raw();
+    r.auth.redirect_uri_native = 'com.example.fremd:/oauth';
+    expect(code(() => parseManifest(r, '0.1.0'))).toBe('invalid_manifest');
+  });
+
+  it('lehnt ungültige Farben ab', () => {
+    const r = raw();
+    r.theme.light.primary = 'rot';
+    expect(code(() => parseManifest(r, '0.1.0'))).toBe('invalid_manifest');
+    const s = raw();
+    s.theme.dark.accent = 'url(x)';
+    expect(code(() => parseManifest(s, '0.1.0'))).toBe('invalid_manifest');
+  });
+
+  it('gibt unbekannte Felder nicht weiter', () => {
+    const m = parseManifest({ ...raw(), extra: 1, legal: { privacy: {} } }, '0.1.0');
+    expect(Object.keys(m).sort()).toEqual(['auth', 'club', 'endpoints', 'min_app_version', 'modules', 'schema', 'server_version', 'terms', 'theme']);
+  });
+
+  it('clubApiBase fällt ohne Manifest auf den Host zurück', () => {
+    expect(clubApiBase({ host: 'bau.example.org:8443', manifest: null })).toBe('https://bau.example.org:8443');
+    expect(clubApiBase({ host: 'rcb.example.org', manifest: parseManifest(raw(), '0.1.0') })).toBe('https://rcb.example.org');
+  });
+
+  it('apiBase entfernt /api/v1 und Schrägstriche', () => {
+    const m = parseManifest(raw(), '0.1.0');
+    expect(apiBase({ ...m, endpoints: { ...m.endpoints, api: 'https://app.example.org:8443/api/v1/' } })).toBe('https://app.example.org:8443');
+  });
+});
+
+describe('term', () => {
+  it('liest Begriffe des Vereins, sonst den Ersatz', () => {
+    const m = parseManifest(raw(), '0.1.0');
+    expect(term(m, 'group.one', 'Rudel')).toBe('Gruppe');
+    expect(term(m, 'group.other', 'Rudel')).toBe('Gruppen');
+    expect(term(m, 'group.one', 'Rudel', 'en')).toBe('Gruppe');
+    expect(term(null, 'group.one', 'Rudel')).toBe('Rudel');
+    expect(term({ ...m, terms: {} }, 'group.one', 'Rudel')).toBe('Rudel');
+  });
+});
+
+describe('Vereinsliste', () => {
+  const m = () => parseManifest(raw(), '0.1.0');
+
+  it('legt Vereine an und aktiviert den neuen', () => {
+    let l = addClub(emptyClubList(), { host: 'bau.example.org', manifest: null, member_id: 'm1' }, 100);
+    expect(l.active).toBe('bau.example.org');
+    l = addClub(l, { host: 'rcb.example.org', manifest: m() }, 200);
+    expect(l.clubs.map((c) => c.host)).toEqual(['bau.example.org', 'rcb.example.org']);
+    expect(l.active).toBe('rcb.example.org');
+    expect(l.clubs[1]).toMatchObject({ member_id: null, last_used: 200, unread: 0, legacy_db: false, push: null });
+  });
+
+  it('ein schon verbundener Verein wird nur aktiviert und behält seine Daten', () => {
+    let l = addClub(emptyClubList(), { host: 'bau.example.org', manifest: null, member_id: 'm1' }, 100);
+    l = addClub(l, { host: 'rcb.example.org', manifest: m(), member_id: 'm2' }, 200);
+    l = addClub(l, { host: 'bau.example.org', manifest: null }, 300);
+    expect(l.clubs).toHaveLength(2);
+    expect(l.active).toBe('bau.example.org');
+    expect(l.clubs[0]).toMatchObject({ member_id: 'm1', last_used: 300 });
+  });
+
+  it('wechselt zwischen Vereinen und ignoriert unbekannte', () => {
+    let l = addClub(emptyClubList(), { host: 'a.example.org', manifest: null }, 1);
+    l = addClub(l, { host: 'b.example.org', manifest: null }, 2);
+    const back = activateClub(l, 'a.example.org', 5);
+    expect(back.active).toBe('a.example.org');
+    expect(back.clubs.find((c) => c.host === 'a.example.org')?.last_used).toBe(5);
+    expect(activateClub(l, 'x.example.org', 9)).toBe(l);
+  });
+
+  it('entfernt Vereine; der zuletzt genutzte übrige wird aktiv, zuletzt keiner', () => {
+    let l = addClub(emptyClubList(), { host: 'a.example.org', manifest: null }, 1);
+    l = addClub(l, { host: 'b.example.org', manifest: null }, 2);
+    l = addClub(l, { host: 'c.example.org', manifest: null }, 3);
+    l = activateClub(l, 'a.example.org', 10);
+    l = removeClub(l, 'a.example.org');
+    expect(l.clubs.map((c) => c.host)).toEqual(['b.example.org', 'c.example.org']);
+    expect(l.active).toBe('c.example.org');
+    expect(removeClub(l, 'b.example.org').active).toBe('c.example.org'); // inaktiver Verein: Auswahl bleibt
+    l = removeClub(removeClub(l, 'c.example.org'), 'b.example.org');
+    expect(l).toMatchObject({ clubs: [], active: null });
+  });
+
+  it('merkt sich Mitglied, Manifest und Push-Platz je Verein', () => {
+    let l = addClub(emptyClubList(), { host: 'a.example.org', manifest: null }, 1);
+    l = updateClub(l, 'a.example.org', { member_id: 'm9', manifest: m() });
+    expect(l.clubs[0].member_id).toBe('m9');
+    expect(l.clubs[0].manifest?.club.name).toBe('Radtreff Beispiel');
+    l = updateClub(l, 'a.example.org', { unread: 4 });
+    expect(addClub(l, { host: 'a.example.org', manifest: null }, 5).clubs[0].unread).toBe(4);
+    l = updateClub(l, 'a.example.org', { push: { token: 't', registered_at: 1 } });
+    expect(l.clubs[0].push).toEqual({ token: 't', registered_at: 1 });
+  });
+
+  it('ändert die Eingabe nicht', () => {
+    const l = addClub(emptyClubList(), { host: 'a.example.org', manifest: null }, 1);
+    const frozen = JSON.stringify(l);
+    addClub(l, { host: 'b.example.org', manifest: null }, 2);
+    removeClub(l, 'a.example.org');
+    activateClub(l, 'a.example.org', 3);
+    expect(JSON.stringify(l)).toBe(frozen);
+  });
+});
+
+describe('Übernahme aus der Einzel-Installation', () => {
+  it('übernimmt Verein und Anmeldung der festen API-Adresse samt alter Datenbank', () => {
+    const l = seedFromBuild(emptyClubList(), { apiUrl: 'https://bau.example.org', hasLegacyToken: true }, 50);
+    expect(l.active).toBe('bau.example.org');
+    expect(l.seeded).toBe(true);
+    expect(l.clubs).toHaveLength(1);
+    expect(l.clubs[0]).toMatchObject({ host: 'bau.example.org', manifest: null, member_id: null, legacy_db: true, last_used: 50 });
+    expect(clubDbFilename(l.clubs[0], 'm1')).toBe('cf-m1.db');
+  });
+
+  it('ohne gespeichertes Token: vorbelegt, aber mit neuem Datenbanknamen', () => {
+    const l = seedFromBuild(emptyClubList(), { apiUrl: 'https://bau.example.org/', hasLegacyToken: false }, 50);
+    expect(l.clubs[0].legacy_db).toBe(false);
+    expect(clubDbFilename(l.clubs[0], 'm1')).toBe('cf-bau.example.org-m1.db');
+  });
+
+  it('läuft nur einmal: ein entfernter Verein kommt nicht zurück', () => {
+    let l = seedFromBuild(emptyClubList(), { apiUrl: 'https://bau.example.org', hasLegacyToken: true }, 50);
+    l = removeClub(l, 'bau.example.org');
+    const again = seedFromBuild(l, { apiUrl: 'https://bau.example.org', hasLegacyToken: true }, 60);
+    expect(again).toBe(l);
+    expect(again.clubs).toEqual([]);
+    expect(again.active).toBeNull();
+  });
+
+  it('ohne API-Adresse oder mit Adresse ohne https passiert nichts', () => {
+    const e = emptyClubList();
+    expect(seedFromBuild(e, { apiUrl: undefined, hasLegacyToken: true }, 1)).toBe(e);
+    expect(seedFromBuild(e, { apiUrl: '', hasLegacyToken: true }, 1)).toBe(e);
+    expect(seedFromBuild(e, { apiUrl: 'http://192.168.0.2:8000', hasLegacyToken: true }, 1)).toBe(e);
+  });
+
+  it('legt einen schon bekannten Verein nicht doppelt an', () => {
+    const l0 = addClub(emptyClubList(), { host: 'bau.example.org', manifest: null, member_id: 'm1' }, 1);
+    const l = seedFromBuild(l0, { apiUrl: 'https://bau.example.org', hasLegacyToken: true }, 9);
+    expect(l.clubs).toHaveLength(1);
+    expect(l.clubs[0].legacy_db).toBe(false);
+    expect(l.seeded).toBe(true);
+  });
+});
+
+describe('Dateinamen und Rückleitung', () => {
+  it('trennt die Datenbanken nach Verein und Mitglied', () => {
+    const a = { host: 'a.example.org', legacy_db: false };
+    const b = { host: 'b.example.org:8443', legacy_db: false };
+    expect(clubDbFilename(a, 'm1')).not.toBe(clubDbFilename(b, 'm1'));
+    expect(clubDbFilename(b, 'm1')).toBe('cf-b.example.org_8443-m1.db');
+  });
+
+  it('nutzt die Rückleitung des Servers, sonst die Form mit Host', () => {
+    const club = { host: 'rcb.example.org', manifest: parseManifest(raw(), '0.1.0') };
+    expect(nativeRedirectUri(club)).toBe('org.clubforge.app:/oauth/rcb.example.org');
+    expect(nativeRedirectUri({ host: 'bau.example.org:8443', manifest: null })).toBe('org.clubforge.app:/oauth/bau.example.org');
+  });
+});

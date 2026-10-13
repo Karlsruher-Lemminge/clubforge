@@ -10,11 +10,13 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CLUB } from '../config';
+import { useBranding } from '../clubs/branding';
+import { useClubs } from '../clubs/context';
 import { useUnreadNotifications, useUnreadTotal } from '../data';
 import { useSession } from '../session';
 import { Logo } from './brand';
-import { Bell, CalendarDays, Contact, type IconType, LogOut, MessageCircle, Search, User, Users, WifiOff } from './icons';
+import { ClubSwitcher } from './club-switcher';
+import { Bell, CalendarDays, ChevronDown, Contact, type IconType, LogOut, MessageCircle, Search, User, Users, WifiOff } from './icons';
 import { FAMILY, FS } from './fonts';
 import { Badge, HeaderExtras, IconButton, Text } from './kit';
 import { focusRing, type Theme, useTheme } from './theme';
@@ -51,9 +53,18 @@ export function Shell({ children }: { children: ReactNode }) {
   const unread = useUnreadTotal();
   const bell = useUnreadNotifications();
   const ownHeader = !ROOTS.includes(path);
+  const { multi, setUnread } = useClubs();
+  const { club } = useSession();
+  const { groupOther } = useBranding();
+  // Der Verein merkt sich den Zähler, damit ihn die Vereinsliste auch zeigt, wenn seine Datenbank geschlossen ist
+  useEffect(() => {
+    if (multi) setUnread(club.host, unread);
+  }, [multi, setUnread, club.host, unread]);
+  // Begriff des Vereins für die Rudel (Manifest `terms`)
+  const nav = useMemo(() => NAV.map((n) => (n.testID === 'nav-rudel' ? { ...n, label: groupOther } : n)), [groupOther]);
 
   if (wide) {
-    const entries: (NavItem | typeof SEARCH | typeof BELL)[] = [...NAV.slice(0, 3), NAV[3], SEARCH, BELL, NAV[4]];
+    const entries: (NavItem | typeof SEARCH | typeof BELL)[] = [...nav.slice(0, 3), nav[3], SEARCH, BELL, nav[4]];
     return (
       <View style={[styles.fill, { flexDirection: 'row', backgroundColor: t.bg }]}>
         <View style={[styles.sidebar, { backgroundColor: t.navy }]}>
@@ -104,7 +115,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <ResultToasts />
       </View>
       <View style={[styles.tabbar, { backgroundColor: t.surface, borderTopColor: t.border, paddingBottom: Math.max(insets.bottom, 6) }]} accessibilityRole="tablist">
-        {NAV.map((n) => (
+        {nav.map((n) => (
           <TabItem key={n.testID} item={n} active={n.match(path)} t={t} count={n.testID === 'nav-chats' ? unread : 0} />
         ))}
       </View>
@@ -124,14 +135,34 @@ function MobileHeaderActions({ t, path, bell }: { t: Theme; path: string; bell: 
   );
 }
 
+/** Logo und Name des aktiven Vereins; mit mehreren Vereinen öffnet ein Tipp den Vereinswechsel. */
 function Brand({ t, size }: { t: Theme; size: number }) {
-  return (
+  const { multi } = useClubs();
+  const brand = useBranding();
+  const [open, setOpen] = useState(false);
+  const content = (
     <View style={styles.brand}>
       <Logo size={size} />
-      <Text accessibilityRole="header" numberOfLines={1} style={{ fontFamily: FAMILY.display, fontSize: CLUB.logo ? FS.lg : FS.xl, color: t.onNavy, flexShrink: 1 }}>
-        {CLUB.name}
+      <Text accessibilityRole="header" numberOfLines={1} style={{ fontFamily: FAMILY.display, fontSize: brand.logo ? FS.lg : FS.xl, color: t.onNavy, flexShrink: 1 }}>
+        {brand.name}
       </Text>
+      {multi ? <ChevronDown size={18} color={t.mutedOnNavy} strokeWidth={2} /> : null}
     </View>
+  );
+  if (!multi) return content;
+  return (
+    <>
+      <Pressable
+        testID="club-switcher"
+        accessibilityRole="button"
+        accessibilityLabel={`${brand.name}, Verein wechseln`}
+        onPress={() => setOpen(true)}
+        style={({ pressed, ...s }) => [{ minHeight: 44, justifyContent: 'center', borderRadius: 10, flexShrink: 1 }, (s as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
+      >
+        {content}
+      </Pressable>
+      <ClubSwitcher visible={open} onClose={() => setOpen(false)} />
+    </>
   );
 }
 

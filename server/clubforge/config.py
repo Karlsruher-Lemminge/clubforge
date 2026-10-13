@@ -18,6 +18,37 @@ def _ttl(value: str | None) -> int | None:
     return int(value)
 
 
+SERVER_VERSION = "0.0.1"
+
+
+def _csv(value: str) -> tuple[str, ...]:
+    return tuple(v.strip() for v in value.split(",") if v.strip())
+
+
+@dataclass(frozen=True)
+class Club:
+    """Vereinsmarke fürs Instanz-Manifest (SPEC-plattform § 5.1). Standard sind die bisherigen Farben der App
+    (apps/mobile/src/ui/theme.ts); Logo-Pfade mit „/“ am Anfang gelten relativ zur öffentlichen Adresse."""
+
+    name: str = field(default_factory=lambda: os.environ.get("CLUB_NAME") or "Clubforge")
+    short_name: str = field(
+        default_factory=lambda: os.environ.get("CLUB_SHORT_NAME") or os.environ.get("CLUB_NAME") or "Clubforge")
+    logo: str = field(default_factory=lambda: os.environ.get("CLUB_LOGO") or "")
+    logo_light: str = field(default_factory=lambda: os.environ.get("CLUB_LOGO_LIGHT") or "")
+    primary: str = field(default_factory=lambda: os.environ.get("CLUB_PRIMARY") or "#095291")
+    dark: str = field(default_factory=lambda: os.environ.get("CLUB_DARK") or "#021934")
+    accent: str = field(default_factory=lambda: os.environ.get("CLUB_ACCENT") or "#76cae5")
+    signal: str = field(default_factory=lambda: os.environ.get("CLUB_SIGNAL") or "#e8590c")
+    primary_dark: str = field(default_factory=lambda: os.environ.get("CLUB_PRIMARY_DARK") or "")
+    header_dark: str = field(default_factory=lambda: os.environ.get("CLUB_HEADER_DARK") or "#01101f")
+    signal_dark: str = field(default_factory=lambda: os.environ.get("CLUB_SIGNAL_DARK") or "#ff8a4c")
+    group_one: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_ONE") or "Rudel")
+    group_other: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_OTHER") or "Rudel")
+    min_app_version: str = field(default_factory=lambda: os.environ.get("CF_MIN_APP_VERSION") or "0.1.0")
+    modules: tuple[str, ...] = field(default_factory=lambda: _csv(
+        os.environ.get("CF_MODULES") or "events,rudel,chat,directory,notifications"))
+
+
 @dataclass(frozen=True)
 class Settings:
     db_host: str = field(default_factory=lambda: _env("CF_DB_HOST", "postgres"))
@@ -35,6 +66,19 @@ class Settings:
     tz: str = "Europe/Berlin"
     # Standard-Frist für neue Direktnachrichten in Tagen (F-CHAT-09 AK1); leer = aus
     dm_default_ttl_days: int | None = field(default_factory=lambda: _ttl(os.environ.get("CF_DM_DEFAULT_TTL_DAYS")))
+
+    club: Club = field(default_factory=Club)
+    native_redirect_override: str = field(default_factory=lambda: _env("CF_NATIVE_REDIRECT_URI", ""))
+
+    @property
+    def host(self) -> str:
+        """Hostname der öffentlichen Adresse ohne Port."""
+        return self.public_url.split("://", 1)[1].split("/", 1)[0].split(":", 1)[0]
+
+    @property
+    def native_redirect_uri(self) -> str:
+        """Rückleitung der nativen App; je Instanz eindeutig, damit die App den Verein zum Login erkennt."""
+        return self.native_redirect_override or f"org.clubforge.app:/oauth/{self.host}"
 
     @property
     def db_url(self) -> str:

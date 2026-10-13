@@ -1,4 +1,11 @@
-import type { AccessToken, AuthProvider } from '@clubforge/core';
+import type { AccessToken, AuthProvider, ClubManifest } from '@clubforge/core';
+
+/** Bei welchem Verein angemeldet wird: Host (Schlüssel für Token und Datenbank), API-Basis und Manifest, falls geladen. */
+export interface AuthTarget {
+  host: string;
+  apiBase: string;
+  manifest: ClubManifest | null;
+}
 
 /** Anmeldung je Plattform (SPEC-v2 § 3.5): Cookie-Sitzung im Web, rotierendes Refresh-Token in der App. */
 export interface AuthClient extends AuthProvider {

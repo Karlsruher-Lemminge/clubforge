@@ -57,6 +57,21 @@ CLUB_PRIMARY=${CLUB_PRIMARY:-}
 CLUB_DARK=${CLUB_DARK:-}
 CLUB_ACCENT=${CLUB_ACCENT:-}
 CLUB_SIGNAL=${CLUB_SIGNAL:-}
+# Dieselben Werte (plus die folgenden) liefert der Server im Instanz-Manifest /.well-known/clubforge.json, aus dem die
+# native App Name, Logo, Farben und Begriffe lädt. Logo-Pfade mit „/“ am Anfang gelten relativ zur öffentlichen Adresse.
+# Alle optional; leer = Standard (heutige Farben, Begriff „Rudel“).
+CLUB_SHORT_NAME=${CLUB_SHORT_NAME:-}
+CLUB_LOGO_LIGHT=${CLUB_LOGO_LIGHT:-}
+CLUB_PRIMARY_DARK=${CLUB_PRIMARY_DARK:-}
+CLUB_HEADER_DARK=${CLUB_HEADER_DARK:-}
+CLUB_SIGNAL_DARK=${CLUB_SIGNAL_DARK:-}
+CLUB_GROUP_ONE=${CLUB_GROUP_ONE:-}
+CLUB_GROUP_OTHER=${CLUB_GROUP_OTHER:-}
+# Kleinste App-Version, die dieser Server unterstützt (Manifest: min_app_version), und freigeschaltete Module
+# CF_MIN_APP_VERSION=0.1.0
+# CF_MODULES=events,rudel,chat,directory,notifications
+# Rückleitung der nativen App nach dem Login; Standard org.clubforge.app:/oauth/<PUBLIC_HOST ohne Port>
+# NATIVE_REDIRECT_URI=
 
 # Schlüssel zum Verschlüsseln von Server-Geheimnissen (Fernet, 32 Byte base64url)
 CF_SECRET_KEY=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_')

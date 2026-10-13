@@ -1,0 +1,110 @@
+"""Instanz-Manifest (SPEC-plattform § 5.1) und Login-Konfiguration der App.
+
+Ohne Datenbank und ohne laufende API: Die Anwendung läuft im Prozess, die OIDC-Einrichtung ist ersetzt."""
+
+import dataclasses
+import json
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+
+from clubforge import auth, manifest
+from clubforge.config import Club, settings
+from clubforge.main import app
+
+OIDC = {"issuer": "https://login.example.org", "native": {"client_id": "native-123"},
+        "web": {"client_id": "web-1", "client_secret": "geheim"}, "org_id": "o", "project_id": "p",
+        "users": [{"email": "ada.admin@example.org", "user_id": "u1"}]}
+
+
+@pytest.fixture
+def cfg(monkeypatch):
+    for k in ("CLUB_NAME", "CLUB_SHORT_NAME", "CLUB_LOGO", "CLUB_LOGO_LIGHT", "CLUB_PRIMARY", "CLUB_DARK",
+              "CLUB_ACCENT", "CLUB_SIGNAL", "CLUB_PRIMARY_DARK", "CLUB_HEADER_DARK", "CLUB_SIGNAL_DARK",
+              "CLUB_GROUP_ONE", "CLUB_GROUP_OTHER", "CF_MIN_APP_VERSION", "CF_MODULES", "CF_NATIVE_REDIRECT_URI"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(manifest, "oidc", lambda: OIDC)
+    monkeypatch.setattr(auth, "oidc", lambda: OIDC)
+    s = dataclasses.replace(settings, public_url="https://bau.example.org", sync_url="https://sync.bau.example.org",
+                            club=Club(), native_redirect_override="")
+    monkeypatch.setattr(manifest, "settings", s)
+    monkeypatch.setattr(auth, "settings", s)
+    return s
+
+
+@pytest.fixture
+def http(cfg):
+    return TestClient(app)
+
+
+def test_defaults_are_todays_branding(cfg):
+    m = manifest.build_manifest(cfg, OIDC)
+    assert m["schema"] == 1
+    assert m["club"]["name"] == "Clubforge" and m["club"]["logo"] is None
+    assert m["theme"]["light"] == {"primary": "#095291", "navy": "#021934", "accent": "#76cae5", "signal": "#e8590c"}
+    assert m["theme"]["dark"]["primary"] == "#76cae5" and m["theme"]["dark"]["navy"] == "#01101f"
+    assert m["theme"]["dark"]["background"] == "#021934"
+    assert m["terms"]["de"] == {"group.one": "Rudel", "group.other": "Rudel"}
+    assert m["min_app_version"] == "0.1.0"
+    assert re.fullmatch(r"\d+\.\d+\.\d+", m["server_version"])
+
+
+def test_values_from_environment(monkeypatch, cfg):
+    monkeypatch.setenv("CLUB_NAME", "Radtreff Beispiel")
+    monkeypatch.setenv("CLUB_SHORT_NAME", "Radtreff")
+    monkeypatch.setenv("CLUB_LOGO", "/branding/logo.svg")
+    monkeypatch.setenv("CLUB_PRIMARY", "#117733")
+    monkeypatch.setenv("CLUB_GROUP_ONE", "Gruppe")
+    monkeypatch.setenv("CLUB_GROUP_OTHER", "Gruppen")
+    monkeypatch.setenv("CF_MODULES", "events, chat")
+    monkeypatch.setenv("CF_MIN_APP_VERSION", "1.2.0")
+    m = manifest.build_manifest(dataclasses.replace(cfg, club=Club()), OIDC)
+    assert m["club"]["name"] == "Radtreff Beispiel" and m["club"]["short_name"] == "Radtreff"
+    assert m["club"]["logo"] == "https://bau.example.org/branding/logo.svg"
+    assert m["club"]["wordmark"]["dark"] == m["club"]["logo"] and m["club"]["wordmark"]["light"] is None
+    assert m["theme"]["light"]["primary"] == "#117733"
+    assert m["terms"]["de"]["group.one"] == "Gruppe" and m["terms"]["de"]["group.other"] == "Gruppen"
+    assert m["modules"] == ["events", "chat"] and m["min_app_version"] == "1.2.0"
+
+
+def test_endpoints_and_auth(cfg):
+    m = manifest.build_manifest(cfg, OIDC)
+    assert m["endpoints"] == {"api": "https://bau.example.org/api/v1", "sync": "https://sync.bau.example.org"}
+    assert m["auth"] == {"issuer": "https://login.example.org", "client_id_native": "native-123",
+                         "redirect_uri_native": "org.clubforge.app:/oauth/bau.example.org"}
+
+
+def test_public_endpoint_headers_without_login(http):
+    r = http.get("/.well-known/clubforge.json")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/json")
+    assert r.headers["access-control-allow-origin"] == "*"
+    assert "max-age" in r.headers["cache-control"] and r.headers["etag"]
+    assert r.json()["club"]["name"] == "Clubforge"
+
+
+def test_etag_revalidation(http):
+    r1 = http.get("/.well-known/clubforge.json")
+    r2 = http.get("/.well-known/clubforge.json", headers={"If-None-Match": r1.headers["etag"]})
+    assert r2.status_code == 304 and r2.headers["access-control-allow-origin"] == "*" and not r2.content
+    assert http.get("/.well-known/clubforge.json", headers={"If-None-Match": '"anders"'}).status_code == 200
+
+
+def test_manifest_has_no_member_data_or_secrets(http):
+    text = http.get("/.well-known/clubforge.json").text
+    for forbidden in ("geheim", "client_secret", "ada.admin", "user_id", "org_id"):
+        assert forbidden not in text
+    assert set(json.loads(text)) == {"schema", "server_version", "min_app_version", "club", "theme", "terms", "auth",
+                                     "endpoints", "modules"}
+
+
+def test_auth_config_uses_configured_native_redirect(http, cfg, monkeypatch):
+    assert http.get("/api/v1/auth/config").json()["native_redirect_uri"] == "org.clubforge.app:/oauth/bau.example.org"
+    s = dataclasses.replace(cfg, native_redirect_override="org.clubforge.app:/oauth/rcb")
+    monkeypatch.setattr(auth, "settings", s)
+    assert http.get("/api/v1/auth/config").json()["native_redirect_uri"] == "org.clubforge.app:/oauth/rcb"
+
+
+def test_redirect_host_ignores_port(cfg):
+    s = dataclasses.replace(cfg, public_url="https://bau.example.org:8443")
+    assert s.native_redirect_uri == "org.clubforge.app:/oauth/bau.example.org"

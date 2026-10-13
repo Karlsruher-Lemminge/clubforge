@@ -24,6 +24,12 @@ APP_ORIGIN = os.environ["APP_ORIGIN"].rstrip("/")
 LOGIN_ORIGIN = os.environ["LOGIN_ORIGIN"].rstrip("/")
 HOST = urlsplit(APP_ORIGIN).hostname
 LOGIN_HOST = urlsplit(LOGIN_ORIGIN).hostname
+# Rückleitung der nativen App je Instanz (SPEC-plattform § 5.2). Die ältere Form org.clubforge.app:/oauth/<host>
+# bleibt zusätzlich erlaubt, damit installierte Apps weiter anmelden können.
+LEGACY_NATIVE_REDIRECT = f"org.clubforge.app:/oauth/{HOST}"
+NATIVE_REDIRECT = os.environ.get("NATIVE_REDIRECT_URI") or LEGACY_NATIVE_REDIRECT
+NATIVE_REDIRECTS = list(dict.fromkeys([NATIVE_REDIRECT, LEGACY_NATIVE_REDIRECT]))
+NATIVE_LOGOUT_REDIRECTS = [f"{u}/logout" for u in NATIVE_REDIRECTS]
 API = "http://zitadel-api:8080"
 TEST_PASSWORD = os.environ["TEST_USER_PASSWORD"]
 
@@ -137,6 +143,36 @@ def apply_branding(token: str) -> None:
     print("Branding gesetzt")
 
 
+# Felder der OIDC-Konfiguration, die beim Aktualisieren unverändert bleiben müssen (PUT ersetzt die Konfiguration)
+OIDC_KEEP = ("responseTypes", "grantTypes", "appType", "authMethodType", "devMode", "accessTokenType",
+             "idTokenRoleAssertion", "idTokenUserinfoAssertion", "clockSkew", "additionalOrigins",
+             "skipNativeAppSuccessPage")
+
+
+def ensure_native_redirects(token: str, project_id: str) -> None:
+    """Trägt die Rückleitungen der nativen App in eine bestehende Einrichtung nach (nur Ergänzen, nie Entfernen)."""
+    found = call("POST", f"/management/v1/projects/{project_id}/apps/_search", token,
+                 {"queries": [{"nameQuery": {"name": "native", "method": "TEXT_QUERY_METHOD_EQUALS"}}]})
+    apps = found.get("result") or []
+    if not apps:
+        print("native App nicht gefunden – Rückleitungen unverändert")
+        return
+    app_id = apps[0]["id"]
+    cfg = call("GET", f"/management/v1/projects/{project_id}/apps/{app_id}", token)["app"]["oidcConfig"]
+    redirects = list(cfg.get("redirectUris", []))
+    logouts = list(cfg.get("postLogoutRedirectUris", []))
+    want_r = [u for u in NATIVE_REDIRECTS if u not in redirects]
+    want_l = [u for u in NATIVE_LOGOUT_REDIRECTS if u not in logouts]
+    if not want_r and not want_l:
+        print("Rückleitungen der nativen App unverändert")
+        return
+    body = {k: cfg[k] for k in OIDC_KEEP if k in cfg}
+    body["redirectUris"] = redirects + want_r
+    body["postLogoutRedirectUris"] = logouts + want_l
+    call("PUT", f"/management/v1/projects/{project_id}/apps/{app_id}/oidc_config", token, body)
+    print("Rückleitungen der nativen App ergänzt:", want_r)
+
+
 def wait_for_token() -> str:
     for _ in range(120):
         try:
@@ -153,6 +189,7 @@ def main() -> None:
     token = wait_for_token()
     apply_branding(token)
     if os.path.exists(OUT):
+        ensure_native_redirects(token, json.load(open(OUT))["project_id"])
         print("bereits eingerichtet:", OUT)
         return
     me = call("GET", "/auth/v1/users/me", token)
@@ -184,8 +221,8 @@ def main() -> None:
         token,
         {
             "name": "native",
-            "redirectUris": [f"org.clubforge.app:/oauth/{HOST}"],
-            "postLogoutRedirectUris": [f"org.clubforge.app:/oauth/{HOST}/logout"],
+            "redirectUris": NATIVE_REDIRECTS,
+            "postLogoutRedirectUris": NATIVE_LOGOUT_REDIRECTS,
             "responseTypes": ["OIDC_RESPONSE_TYPE_CODE"],
             "grantTypes": ["OIDC_GRANT_TYPE_AUTHORIZATION_CODE"],
             "appType": "OIDC_APP_TYPE_NATIVE",

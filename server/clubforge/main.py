@@ -1,12 +1,13 @@
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from . import auth, chats, commands, events, ical, profile, search
+from . import auth, chats, commands, events, ical, manifest, profile, search
 from .auth import CurrentPrincipal
+from .config import SERVER_VERSION
 from .db import tx
 from .errors import Problem, problem_handler
 
-app = FastAPI(title="Clubforge", version="0.0.1", docs_url="/api/docs", openapi_url="/api/openapi.json")
+app = FastAPI(title="Clubforge", version=SERVER_VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.add_exception_handler(Problem, problem_handler)
 app.include_router(auth.router)
 app.include_router(commands.router)
@@ -15,6 +16,7 @@ app.include_router(ical.router)
 app.include_router(events.router)
 app.include_router(chats.router)
 app.include_router(profile.router)
+app.include_router(manifest.router)
 
 
 @app.get("/api/v1/healthz")

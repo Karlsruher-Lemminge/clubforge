@@ -17,6 +17,10 @@ https://:{$APP_PORT} {
 	handle /api/* {
 		reverse_proxy api:8000
 	}
+	# Instanz-Manifest für die native App (öffentlich, vom Server mit CORS und ETag)
+	handle /.well-known/clubforge.json {
+		reverse_proxy api:8000
+	}
 	handle {
 		root * /srv/web
 		header /_expo/* Cache-Control "public, max-age=31536000, immutable"
