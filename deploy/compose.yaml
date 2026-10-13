@@ -326,6 +326,7 @@ services:
       <<: *db-env
       CF_DB_USER: cf_owner
       CF_DB_PASSWORD: ${CF_OWNER_PASSWORD}
+      CF_SEED_THEME: ${CF_SEED_THEME:-}
 
   e2e:
     profiles: ["tools"]
