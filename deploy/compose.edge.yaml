@@ -1,0 +1,19 @@
+# Optional: Verbindungsnetz zu einem zweiten Verein auf demselben Host (siehe caddy/extra/README.md).
+# Zuschalten in deploy/.env:  COMPOSE_FILE=compose.yaml:compose.edge.yaml
+#
+# Der Caddy dieses Stacks hängt zusätzlich in einem kleinen, internen Netz (ohne Ausgang, nicht geroutet). Der Caddy des
+# zweiten Stacks hängt im selben Netz (dort als `external: true`) und wird von hier per Hostname weitergeleitet. Alle
+# anderen Dienste beider Stacks bleiben in ihren eigenen Netzen und sehen sich nicht.
+# Dieser Stack legt das Netz an und muss deshalb zuerst laufen.
+services:
+  caddy:
+    networks:
+      edge: {}
+
+networks:
+  edge:
+    name: clubforge-edge
+    internal: true
+    ipam:
+      config:
+        - subnet: ${CF_EDGE_SUBNET:-172.29.250.0/24}
