@@ -10,11 +10,11 @@ Nur Standardbibliothek, damit der Container ohne pip auskommt.
 import hashlib
 import json
 import os
-import uuid
 import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 from urllib.parse import urlsplit
 
 BOOT = "/zitadel/bootstrap"
@@ -68,7 +68,7 @@ PERSONAS = [
 ]
 
 
-def call(method: str, path: str, token: str, body: dict | None = None) -> dict:
+def call(method: str, path: str, token: str, body: dict | None = None, unchanged_ok: bool = False) -> dict:
     req = urllib.request.Request(
         API + path,
         method=method,
@@ -86,7 +86,11 @@ def call(method: str, path: str, token: str, body: dict | None = None) -> dict:
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f"{method} {path} -> {e.code}: {e.read().decode()[:500]}") from None
+        text = e.read().decode()
+        # Zitadel meldet „nichts geändert“ als Fehler (400, code 9, z. B. INST-DS3rq); beim erneuten Anwenden ist das ok
+        if unchanged_ok and e.code == 400 and '"code":9' in text.replace(" ", ""):
+            return {}
+        raise RuntimeError(f"{method} {path} -> {e.code}: {text[:500]}") from None
 
 
 def upload(path: str, token: str, filename: str) -> None:
@@ -127,12 +131,13 @@ def apply_branding(token: str) -> None:
     if os.path.exists(BRAND_MARKER) and open(BRAND_MARKER).read().strip() == want:
         print("Branding unverändert")
         return
-    call("PUT", f"/admin/v1/languages/default/{BRAND_LANGUAGE}", token)
+    call("PUT", f"/admin/v1/languages/default/{BRAND_LANGUAGE}", token, unchanged_ok=True)
     call(
         "PUT",
         "/admin/v1/policies/label",
         token,
         {**BRAND_COLORS, "hideLoginNameSuffix": True, "disableWatermark": True, "themeMode": "THEME_MODE_AUTO"},
+        unchanged_ok=True,
     )
     for path, filename in BRAND_ASSETS.items():
         if filename:
