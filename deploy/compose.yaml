@@ -64,7 +64,7 @@ services:
       ZITADEL_EXTERNALSECURE: "true"
       ZITADEL_TLS_ENABLED: "false"
       ZITADEL_DATABASE_POSTGRES_DSN: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/zitadel?sslmode=disable
-      ZITADEL_FIRSTINSTANCE_ORG_NAME: Clubforge Spike
+      ZITADEL_FIRSTINSTANCE_ORG_NAME: ${CLUB_NAME:-Clubforge Spike}
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: zitadel-admin
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD}
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: "false"
@@ -120,6 +120,8 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
       LOGIN_ORIGIN: ${LOGIN_ORIGIN:-https://${PUBLIC_HOST}:${LOGIN_PORT}}
       TEST_USER_PASSWORD: ${TEST_USER_PASSWORD}
+      # false im Produktivbetrieb: keine fiktiven Testpersonen in Zitadel anlegen
+      BOOTSTRAP_TEST_USERS: ${BOOTSTRAP_TEST_USERS:-true}
       NATIVE_REDIRECT_URI: ${NATIVE_REDIRECT_URI:-}
       # Erscheinungsbild der Anmeldeseite; Dateinamen relativ zu deploy/branding, Farben als #rrggbb
       BRAND_PRIMARY: ${BRAND_PRIMARY:-#095291}
@@ -278,8 +280,8 @@ services:
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/extra:/etc/caddy/extra:ro
-      - ${TLS_CERT}:/certs/cert.pem:ro
-      - ${TLS_KEY}:/certs/key.pem:ro
+      - ${TLS_CERT:-/dev/null}:/certs/cert.pem:ro
+      - ${TLS_KEY:-/dev/null}:/certs/key.pem:ro
       - web-dist:/srv/web:ro
       - caddy-data:/data
 

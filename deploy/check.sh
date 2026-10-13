@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# Gesundheitsprüfung: DNS, Zertifikat, alle drei Endpunkte, Instanz-Manifest, Version, Dienste, Backup, Platte.
+# Aufruf: deploy/check.sh [--wait SEKUNDEN] [--no-dns]
+#   --wait N    bis zu N Sekunden auf die Erreichbarkeit warten (nach der Installation: Zertifikat und Zitadel brauchen Zeit)
+#   --no-dns    DNS-Vergleich überspringen (z. B. im Testaufbau ohne öffentliche Namen)
+# Umgebungsvariablen für Tests: CHECK_RESOLVE_IP=127.0.0.1 (alle Namen lokal auflösen), CHECK_INSECURE=1 (Zertifikat nicht
+# prüfen, z. B. selbstsigniert), CHECK_SERVER_IP=<ipv4> (öffentliche Adresse dieses Servers, sonst Abfrage bei ipify).
+# Exit-Code 0 = alles in Ordnung (Warnungen erlaubt), 1 = mindestens ein Fehler.
+set -uo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+wait_s=0 do_dns=1
+while [ $# -gt 0 ]; do
+	case "$1" in
+	--wait) wait_s="${2:?Sekunden fehlen}"; shift ;;
+	--no-dns) do_dns=0 ;;
+	-h | --help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	*) die "Unbekannte Option: $1" ;;
+	esac
+	shift
+done
+need_env
+need_cmd curl openssl
+
+fails=0 warns=0
+ok() { printf '  [ OK ]    %s\n' "$*"; }
+bad() { printf '  [FEHLER]  %s\n' "$*"; fails=$((fails + 1)); }
+hint() { printf '  [WARNUNG] %s\n' "$*"; warns=$((warns + 1)); }
+section() { printf '\n%s\n' "$*"; }
+
+app="$(app_origin)" sync="$(sync_origin)" login="$(login_origin)"
+host_of() { local h="${1#*://}"; h="${h%%/*}"; printf '%s' "${h%%:*}"; }
+port_of() { local h="${1#*://}"; h="${h%%/*}"; case "$h" in *:*) printf '%s' "${h##*:}" ;; *) printf '443' ;; esac; }
+app_h="$(host_of "$app")" sync_h="$(host_of "$sync")" login_h="$(host_of "$login")"
+
+curl_opts=(-sS -m 15)
+[ -z "${CHECK_INSECURE:-}" ] || curl_opts+=(-k)
+body="$(mktemp)"
+trap 'rm -f "$body"' EXIT
+# fetch <url>: setzt $code (000 = keine Verbindung) und $err, Antworttext in $body
+fetch() {
+	local u="$1" h p opts=("${curl_opts[@]}")
+	if [ -n "${CHECK_RESOLVE_IP:-}" ]; then h="$(host_of "$u")"; p="$(port_of "$u")"; opts+=(--resolve "$h:$p:$CHECK_RESOLVE_IP"); fi
+	err="$(curl "${opts[@]}" -o "$body" -w '%{http_code}' "$u" 2>&1 >"$body.code")" || true
+	code="$(cat "$body.code" 2>/dev/null || echo 000)"
+	rm -f "$body.code"
+}
+
+probe() { # probe <Beschriftung> <URL> <erwarteter Code-Bereich: Regex>
+	local n=0
+	while :; do
+		fetch "$2"
+		if [[ "$code" =~ ^($3)$ ]]; then ok "$1 ($code)"; return 0; fi
+		n=$((n + 5))
+		[ "$n" -le "$wait_s" ] || break
+		sleep 5
+	done
+	if [ "$code" = 000 ]; then bad "$1: keine Verbindung ($(printf '%s' "$err" | tr '\n' ' ' | cut -c1-120))"; else bad "$1: Antwort $code"; fi
+	return 1
+}
+
+section "Dienste ($(project))"
+want="postgres zitadel-api zitadel-login powersync api worker caddy"
+running="$(dc ps --status running --services 2>/dev/null)"
+for s in $want; do
+	if printf '%s\n' "$running" | grep -qx "$s"; then ok "$s läuft"; else bad "$s läuft nicht (docker compose ps -a in deploy/)"; fi
+done
+for s in migrate zitadel-bootstrap; do
+	st="$(dc ps -a --format '{{.Service}} {{.State}} {{.ExitCode}}' 2>/dev/null | awk -v s="$s" '$1==s')"
+	case "$st" in
+	*"exited 0") ok "$s: einmaliger Lauf erfolgreich" ;;
+	"") hint "$s: kein Container (noch nicht gelaufen?)" ;;
+	*) bad "$s: $st" ;;
+	esac
+done
+
+if [ "$do_dns" = 1 ] && [ -z "${CHECK_RESOLVE_IP:-}" ]; then
+	section "DNS"
+	srv4="${CHECK_SERVER_IP:-$(curl -4 -sS -m 6 https://api.ipify.org 2>/dev/null || true)}"
+	srv6="$(curl -6 -sS -m 6 https://api64.ipify.org 2>/dev/null || true)"
+	[[ "$srv6" == *:* ]] || srv6=""
+	[ -n "$srv4" ] || hint "Eigene IPv4-Adresse nicht ermittelbar (kein Zugriff auf api.ipify.org); Vergleich entfällt"
+	for h in "$app_h" "$sync_h" "$login_h"; do
+		a="$(getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ')"
+		aaaa="$(getent ahostsv6 "$h" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ')"
+		if [ -z "$a" ] && [ -z "$aaaa" ]; then bad "$h: kein DNS-Eintrag"; continue; fi
+		if [ -n "$a" ] && [ -n "$srv4" ]; then
+			case " $a" in *" $srv4 "*) ok "$h → A $a" ;; *) bad "$h → A $a, dieser Server ist $srv4" ;; esac
+		elif [ -n "$a" ]; then hint "$h → A $a (nicht verglichen)"
+		else hint "$h hat keinen A-Eintrag (nur IPv6)"; fi
+		if [ -n "$aaaa" ]; then
+			if [ -n "$srv6" ]; then
+				case " $aaaa" in *" $srv6 "*) ok "$h → AAAA $aaaa" ;; *) bad "$h → AAAA $aaaa zeigt nicht auf diesen Server ($srv6): Let's Encrypt prüft bevorzugt über IPv6" ;; esac
+			else
+				hint "$h hat AAAA $aaaa, dieser Server hat keine ermittelbare IPv6-Adresse: AAAA-Eintrag entfernen oder IPv6 prüfen"
+			fi
+		fi
+	done
+fi
+
+section "Zertifikat"
+for o in "$app" "$sync" "$login"; do
+	h="$(host_of "$o")"
+	[ -z "${seen:-}" ] || case " $seen " in *" $h "*) continue ;; esac
+	seen="${seen:-} $h"
+	target="${CHECK_RESOLVE_IP:-$h}:$(port_of "$o")"
+	cert="$(openssl s_client -connect "$target" -servername "$h" </dev/null 2>/dev/null | openssl x509 -noout -enddate -issuer 2>/dev/null)" || cert=""
+	if [ -z "$cert" ]; then bad "$h: kein Zertifikat abrufbar ($target)"; continue; fi
+	end="$(printf '%s\n' "$cert" | sed -n 's/^notAfter=//p')"
+	issuer="$(printf '%s\n' "$cert" | sed -n 's/^issuer=//p')"
+	if openssl s_client -connect "$target" -servername "$h" -verify_return_error -verify_hostname "$h" </dev/null >/dev/null 2>&1; then
+		days="$(( ( $(date -d "$end" +%s 2>/dev/null || date -j -f '%b %e %T %Y %Z' "$end" +%s) - $(date +%s) ) / 86400 ))"
+		if [ "$days" -lt 7 ]; then bad "$h: Zertifikat läuft in $days Tagen ab ($issuer)"
+		elif [ "$days" -lt 21 ]; then hint "$h: Zertifikat läuft in $days Tagen ab, Erneuerung prüfen ($issuer)"
+		else ok "$h: gültig, noch $days Tage ($issuer)"; fi
+	elif [ -n "${CHECK_INSECURE:-}" ]; then
+		hint "$h: Zertifikat nicht vertrauenswürdig (CHECK_INSECURE gesetzt)"
+	else
+		case "$issuer" in
+		*STAGING* | *Staging*) bad "$h: Zertifikat von der Let's-Encrypt-Testumgebung (ACME_CA in .env zurücksetzen, Caddy-Daten leeren)" ;;
+		*) bad "$h: Zertifikat nicht vertrauenswürdig oder falscher Name ($issuer)" ;;
+		esac
+	fi
+done
+
+section "Endpunkte"
+probe "App (${app})" "$app/" '200'
+probe "API bereit (/api/v1/readyz)" "$app/api/v1/readyz" '200'
+if probe "Instanz-Manifest (/.well-known/clubforge.json)" "$app/.well-known/clubforge.json" '200'; then
+	if command -v jq >/dev/null 2>&1; then
+		if jq -e '.endpoints.api and .endpoints.sync' "$body" >/dev/null 2>&1; then ok "Manifest enthält api- und sync-Adresse"; else bad "Manifest ohne endpoints.api/sync"; fi
+		msync="$(jq -r '.endpoints.sync // empty' "$body" 2>/dev/null)"
+		[ -z "$msync" ] || [ "${msync%/}" = "${sync%/}" ] || bad "Manifest nennt Sync-Adresse $msync, erwartet $sync"
+	else
+		if grep -q '"sync"' "$body"; then ok "Manifest enthält eine sync-Adresse (jq fehlt, nur grob geprüft)"; else bad "Manifest ohne sync-Adresse"; fi
+	fi
+fi
+fetch "$app/api/v1/version"
+case "$code" in
+200) ok "Version: $(tr -d '\n' <"$body" | cut -c1-120)" ;;
+404) hint "Version: /api/v1/version fehlt (ältere Programmversion)" ;;
+*) bad "Version: Antwort $code" ;;
+esac
+probe "Sync (${sync})" "$sync/probes/liveness" '2[0-9][0-9]|404'
+probe "Anmeldung (${login}/ui/v2/login/)" "$login/ui/v2/login/" '200|30[0-9]'
+if probe "OIDC-Konfiguration" "$login/.well-known/openid-configuration" '200'; then
+	iss="$(sed -n 's/.*"issuer"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$body" | head -n 1)"
+	if [ "${iss%/}" = "${login%/}" ]; then ok "Aussteller (issuer) stimmt: $iss"
+	else bad "Aussteller $iss weicht von $login ab (Zitadel-Domain wird bei der ersten Initialisierung festgelegt)"; fi
+fi
+if [ "$(envget TLS_MODE)" = acme ]; then
+	code="$(curl "${curl_opts[@]}" ${CHECK_RESOLVE_IP:+--resolve "$app_h:80:$CHECK_RESOLVE_IP"} -o /dev/null -w '%{http_code}' "http://$app_h/" 2>/dev/null)" || code=000
+	case "$code" in
+	30[1278]) ok "Port 80 leitet auf HTTPS weiter ($code)" ;;
+	*) hint "Port 80: Antwort $code (für Let's Encrypt muss Port 80 von außen erreichbar sein; Firewall des Anbieters prüfen)" ;;
+	esac
+fi
+
+section "Backup"
+bdir="$(envget BACKUP_DIR /var/backups/clubforge)"
+if [[ "$(envget BACKUP_AGE_RECIPIENT)" == age1* ]]; then
+	ok "Schlüssel für Backups eingetragen"
+else
+	bad "BACKUP_AGE_RECIPIENT fehlt: es werden keine Backups geschrieben"
+fi
+if [ -f "$bdir/.last-success" ]; then
+	age_h="$(( ( $(date +%s) - $(date -r "$bdir/.last-success" +%s) ) / 3600 ))"
+	if [ "$age_h" -le 36 ]; then ok "Letztes erfolgreiches Backup vor $age_h h"; else bad "Letztes erfolgreiches Backup vor $age_h h (erwartet täglich)"; fi
+else
+	hint "Noch kein Backup gelaufen ($bdir/.last-success fehlt): deploy/backup.sh ausführen"
+fi
+[ ! -e /root/clubforge-backup-key.txt ] || hint "/root/clubforge-backup-key.txt liegt noch auf dem Server: in den Passwortmanager kopieren und löschen"
+
+section "Platte"
+used="$(df -P / | awk 'NR==2 {gsub("%",""); print $5}')"
+if [ "$used" -ge 95 ]; then bad "Wurzeldateisystem zu ${used} % belegt"
+elif [ "$used" -ge 85 ]; then hint "Wurzeldateisystem zu ${used} % belegt"
+else ok "Wurzeldateisystem zu ${used} % belegt"; fi
+
+echo
+if [ "$fails" -gt 0 ]; then echo "Ergebnis: $fails Fehler, $warns Warnungen"; exit 1; fi
+echo "Ergebnis: in Ordnung ($warns Warnungen)"

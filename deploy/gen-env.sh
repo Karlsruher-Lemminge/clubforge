@@ -1,14 +1,107 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC1111
 # Erzeugt deploy/.env mit zufälligen Geheimnissen. Läuft auf dem Zielhost, die Datei wird nie eingecheckt.
-# Aufruf: ./gen-env.sh <öffentlicher-hostname> [bind-ip]
+#
+# Testmodus (feste Ports 8443–8445, vorhandenes Zertifikat):
+#   ./gen-env.sh <öffentlicher-hostname> [bind-ip]
+# Produktivmodus (drei Hostnamen auf 443, Zertifikat von Let's Encrypt, siehe docs/betrieb/):
+#   ./gen-env.sh --public --app app.example.org --sync sync.example.org --login login.example.org \
+#                --email admin@example.org [--club "Mein Verein"] [--smtp-host …] [--age-recipient age1…]
+# Fehlende Angaben im Produktivmodus werden bei interaktivem Aufruf erfragt. Die Hostnamen lassen sich später nicht mehr
+# ändern, ohne Zitadel neu einzurichten (Zitadel legt seine Domain bei der ersten Initialisierung fest).
 set -euo pipefail
 cd "$(dirname "$0")"
 if [ -e .env ]; then echo ".env existiert bereits – nichts geändert" >&2; exit 0; fi
-host="${1:?Hostname fehlt, z. B. clubforge.example.org}"
-bind="${2:-0.0.0.0}"
+
+public=0 app_host="" sync_host="" login_host="" acme_email="" club_arg=""
+smtp_host="" smtp_port="" smtp_user="" smtp_security="" smtp_from="" age_recipient="" bind="0.0.0.0"
+if [[ "${1:-}" == --* ]]; then
+	while [ $# -gt 0 ]; do
+		opt="$1"
+		case "$opt" in
+		--public) public=1; shift; continue ;;
+		--help | -h) sed -n '2,10p' "$0"; exit 0 ;;
+		--app | --sync | --login | --email | --club | --smtp-host | --smtp-port | --smtp-user | --smtp-security | --smtp-from | --age-recipient | --bind-ip) ;;
+		*) echo "Unbekannte Option: $opt" >&2; exit 2 ;;
+		esac
+		[ $# -ge 2 ] || { echo "Wert für $opt fehlt" >&2; exit 2; }
+		val="$2"
+		shift 2
+		case "$opt" in
+		--app) app_host="$val" ;;
+		--sync) sync_host="$val" ;;
+		--login) login_host="$val" ;;
+		--email) acme_email="$val" ;;
+		--club) club_arg="$val" ;;
+		--smtp-host) smtp_host="$val" ;;
+		--smtp-port) smtp_port="$val" ;;
+		--smtp-user) smtp_user="$val" ;;
+		--smtp-security) smtp_security="$val" ;;
+		--smtp-from) smtp_from="$val" ;;
+		--age-recipient) age_recipient="$val" ;;
+		--bind-ip) bind="$val" ;;
+		esac
+	done
+	[ "$public" = 1 ] || { echo "Optionen brauchen --public (Testmodus: gen-env.sh <hostname> [bind-ip])" >&2; exit 2; }
+	ask() { # ask <Variable> <Frage>
+		[ -n "${!1}" ] && return 0
+		if [ -t 0 ]; then read -r -p "$2: " "$1"; fi
+		[ -n "${!1}" ] || { echo "$2 fehlt (Option oder Eingabe nötig)" >&2; exit 2; }
+	}
+	ask app_host "Adresse der App (z. B. app.mein-verein.de)"
+	ask sync_host "Adresse des Sync-Dienstes (z. B. sync.mein-verein.de)"
+	ask login_host "Adresse der Anmeldung (z. B. login.mein-verein.de)"
+	ask acme_email "E-Mail-Adresse der Administration (für Let's Encrypt und Hinweise)"
+	for h in "$app_host" "$sync_host" "$login_host"; do
+		[[ "$h" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] ||
+			{ echo "Ungültiger Hostname: $h (Kleinbuchstaben, ohne https:// und Pfad)" >&2; exit 2; }
+	done
+	{ [ "$app_host" != "$sync_host" ] && [ "$app_host" != "$login_host" ] && [ "$sync_host" != "$login_host" ]; } ||
+		{ echo "App, Sync und Anmeldung brauchen drei verschiedene Hostnamen" >&2; exit 2; }
+	[[ "$acme_email" =~ ^[^[:space:]@\"]+@[^[:space:]@\"]+\.[^[:space:]@\"]+$ ]] ||
+		{ echo "Ungültige E-Mail-Adresse: $acme_email" >&2; exit 2; }
+	host="$app_host"
+else
+	host="${1:?Hostname fehlt, z. B. clubforge.example.org}"
+	bind="${2:-0.0.0.0}"
+	# Anpassungen des Testmodus laufen weiter über die Umgebung (CLUB_NAME=… ./gen-env.sh host)
+fi
 rnd() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:-32}"; }
+# Werte, die in Anführungszeichen landen, dürfen weder Anführungszeichen noch Zeilenumbrüche enthalten
+for v in "$club_arg" "$smtp_from" "$smtp_user" "$smtp_host"; do
+	case "$v" in *\"* | *$'\n'* | *'$'*) echo "Unzulässiges Zeichen (\" , \$ oder Zeilenumbruch) in: $v" >&2; exit 2 ;; esac
+done
+case "${CF_SMTP_PASSWORD:-}" in *\'* | *$'\n'*) echo "CF_SMTP_PASSWORD darf kein ' und keinen Zeilenumbruch enthalten" >&2; exit 2 ;; esac
+[ -z "$club_arg" ] || CLUB_NAME="$club_arg"
 umask 077
-cat > .env <<EOF
+{
+	if [ "$public" = 1 ]; then
+		cat <<EOF
+# Produktivmodus: Caddy holt Zertifikate selbst (compose.public.yaml). Die Hostnamen sind nach dem ersten Start fest.
+COMPOSE_PROJECT_NAME=clubforge
+COMPOSE_FILE=compose.yaml:compose.public.yaml
+TLS_MODE=acme
+PUBLIC_HOST=${app_host}
+APP_HOST=${app_host}
+SYNC_HOST=${sync_host}
+LOGIN_HOST=${login_host}
+ACME_EMAIL=${acme_email}
+APP_ORIGIN=https://${app_host}
+SYNC_ORIGIN=https://${sync_host}
+LOGIN_ORIGIN=https://${login_host}
+LOGIN_PUBLIC_PORT=443
+# von compose.yaml noch gelesen, im Produktivmodus ohne Wirkung auf die Erreichbarkeit
+BIND_IP=${bind}
+APP_PORT=443
+SYNC_PORT=443
+LOGIN_PORT=443
+# Keine fiktiven Testpersonen in Zitadel
+BOOTSTRAP_TEST_USERS=false
+# Zum Ausprobieren ohne Ratenlimit: https://acme-staging-v02.api.letsencrypt.org/directory (Zertifikate nicht vertrauenswürdig)
+# ACME_CA=
+EOF
+	else
+		cat <<EOF
 COMPOSE_PROJECT_NAME=clubforge-spike
 PUBLIC_HOST=${host}
 BIND_IP=${bind}
@@ -18,6 +111,9 @@ LOGIN_PORT=8445
 # Pfade zu Zertifikat (volle Kette) und Schlüssel auf dem Host
 TLS_CERT=/usr/local/share/ca-certificates/${host}.crt
 TLS_KEY=/etc/ssl/private/${host}.key
+EOF
+	fi
+	cat <<EOF
 
 POSTGRES_PASSWORD=$(rnd)
 CF_OWNER_PASSWORD=$(rnd)
@@ -30,7 +126,7 @@ POWERSYNC_API_TOKEN=$(rnd 40)
 ZITADEL_MASTERKEY=$(rnd 32)
 ZITADEL_ADMIN_PASSWORD=Adm-$(rnd 16)!1
 LOGIN_SESSION_COOKIE_SECRET=$(rnd 40)
-# Passwort aller fiktiven Testpersonen in Zitadel
+# Passwort aller fiktiven Testpersonen in Zitadel (nur Testbetrieb)
 TEST_USER_PASSWORD=Test-$(rnd 12)!1
 
 # Erscheinungsbild der Anmeldeseite (optional, Standard: Clubforge-Farben ohne Logo, Sprache de).
@@ -78,6 +174,34 @@ CLUB_GROUP_COMPOUND=${CLUB_GROUP_COMPOUND:-}
 # Schlüssel zum Verschlüsseln von Server-Geheimnissen (Fernet, 32 Byte base64url)
 CF_SECRET_KEY=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_')
 
+EOF
+	if [ "$public" = 1 ]; then
+		cat <<EOF
+# Mail-Versand (SMTP). Leer = es wird keine Mail versendet (Benachrichtigungen per Mail entfallen).
+CF_SMTP_HOST=${smtp_host}
+CF_SMTP_PORT=${smtp_port:-587}
+CF_SMTP_USER=${smtp_user}
+CF_SMTP_PASSWORD='${CF_SMTP_PASSWORD:-}'
+CF_SMTP_SECURITY=${smtp_security:-starttls}            # none | starttls | ssl
+CF_MAIL_FROM="${smtp_from:-${CLUB_NAME:-Clubforge} <noreply@${app_host#*.}>}"
+# Web Push: Kontakt im VAPID-Claim (mailto:… oder https://…)
+CF_VAPID_SUBJECT=mailto:${acme_email}
+
+# Backups (deploy/backup.sh): öffentlicher age-Schlüssel (age1…); der geheime Schlüssel gehört NICHT auf diesen Server
+BACKUP_AGE_RECIPIENT=${age_recipient}
+BACKUP_KEEP_DAYS=30
+# Optional: Kopie in S3-kompatiblen Speicher (Hetzner Object Storage, AWS S3, GCS-Interoperabilität) über rclone
+# BACKUP_S3_ENDPOINT=https://fsn1.your-objectstorage.com
+# BACKUP_S3_REGION=fsn1
+# BACKUP_S3_BUCKET=
+# BACKUP_S3_PREFIX=clubforge
+# BACKUP_S3_ACCESS_KEY=
+# BACKUP_S3_SECRET_KEY=
+# Optional: Herzschlag-Adresse (z. B. healthchecks.io), wird nach jedem erfolgreichen Backup aufgerufen
+# BACKUP_HEARTBEAT_URL=
+EOF
+	else
+		cat <<EOF
 # Mail-Versand (SMTP). Leer = es wird keine Mail versendet. Im Testsystem fängt Mailpit alles ab:
 #   CF_SMTP_HOST=mailpit und  docker compose --profile tools up -d mailpit  (nie einen echten Relay eintragen)
 # CF_SMTP_HOST=
@@ -89,4 +213,6 @@ CF_SECRET_KEY=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_')
 # Web Push: Kontakt im VAPID-Claim (mailto:… oder https://…), Standard ist die öffentliche Adresse
 # CF_VAPID_SUBJECT=
 EOF
+	fi
+} >.env
 echo ".env geschrieben"

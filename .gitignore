@@ -33,3 +33,5 @@ reports/
 *.aab
 # Instanzspezifische Zusatz-Sites (zweiter Verein auf demselben Host), siehe caddy/extra/README.md
 deploy/caddy/extra/*.caddy
+# Zustand des letzten Updates (deploy/update.sh)
+deploy/.update-state
