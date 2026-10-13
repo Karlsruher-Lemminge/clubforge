@@ -14,7 +14,8 @@ export type ClubErrorCode =
   | 'app_too_old'; // min_app_version höher als die App
 
 export class ClubError extends Error {
-  constructor(readonly code: ClubErrorCode) {
+  /** `detail` bei `app_too_old`: die verlangte Mindestversion der App. */
+  constructor(readonly code: ClubErrorCode, readonly detail?: string) {
     super(code);
   }
 }
@@ -142,7 +143,7 @@ export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
   if (raw.schema > 1) throw new ClubError('unsupported_schema');
   const min = str(raw.min_app_version) ?? '0.0.0';
   if (!/^\d+(\.\d+){0,2}$/.test(min)) throw new ClubError('invalid_manifest');
-  if (compareVersions(appVersion, min) < 0) throw new ClubError('app_too_old');
+  if (compareVersions(appVersion, min) < 0) throw new ClubError('app_too_old', min);
 
   const club = raw.club;
   const auth = raw.auth;

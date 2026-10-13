@@ -5,6 +5,7 @@
 # clubforge
 
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
+[![Version](https://img.shields.io/badge/Version-0.1.0-informational)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/Status-Pilot%20%2F%20in%20Entwicklung-orange)](#status)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
@@ -44,6 +45,12 @@ Webseite: <https://cygnusb.github.io/clubforge-site/> · Spezifikation: [docs/sp
 Pilotphase: läuft in einem Pilotverein, Funktionen und Schnittstellen ändern sich noch. Die Architekturentscheidungen
 stehen in [docs/spec/](docs/spec/) und werden im Code als „SPEC-v2 § x.y" zitiert; die Umsetzung folgt
 [docs/spec/docs/UMSETZUNG-B.md](docs/spec/docs/UMSETZUNG-B.md).
+
+## Versionen
+
+Aktuelle Version: **0.1.0** (Datei [`VERSION`](VERSION), Änderungen im [CHANGELOG](CHANGELOG.md)). Die App zeigt ihre
+und die Server-Version unter Profil › Über die App; der Server nennt sie unter `/api/v1/version`. Versionsregeln,
+Kompatibilität von App und Server sowie der Release-Ablauf: [docs/versionen.md](docs/versionen.md).
 
 ## Architektur
 

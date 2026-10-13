@@ -44,7 +44,7 @@ export function ClubSwitcher(props: { visible: boolean; onClose: () => void }) {
 function ClubSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { list, active, switchTo, startAdd } = useClubs();
+  const { list, active, switchTo, startAdd, requiredApp } = useClubs();
   const sorted = [...list.clubs].sort((a, b) => b.last_used - a.last_used);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -79,7 +79,13 @@ function ClubSheet({ visible, onClose }: { visible: boolean; onClose: () => void
                   </Text>
                   <Text numberOfLines={1} style={{ color: t.muted, fontSize: FS.xs }}>
                     {c.host}
+                    {c.manifest?.server_version ? ` · Server ${c.manifest.server_version}` : ''}
                   </Text>
+                  {requiredApp(c.host) ? (
+                    <Text testID={`club-update-${c.host}`} numberOfLines={1} style={{ color: t.danger, fontSize: FS.xs, fontWeight: '700' }}>
+                      Bitte App aktualisieren (ab {requiredApp(c.host)})
+                    </Text>
+                  ) : null}
                 </View>
                 {c.unread > 0 && !isActive ? <Badge testID={`club-unread-${c.host}`} count={c.unread} /> : null}
                 {isActive ? <Check size={20} color={t.primary} strokeWidth={2.4} /> : null}

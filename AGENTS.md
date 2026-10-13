@@ -37,6 +37,12 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Vor jedem Abschluss: `tests` grün. Das Web-Image (`docker compose -f deploy/compose.yaml build web`)
   muss bauen, wenn `apps/mobile` oder `packages/core` betroffen sind.
 
+## Versionen
+
+- Quelle ist `VERSION`. Nie einzelne Dateien von Hand umnummerieren: `scripts/set-version.sh <x.y.z>`, danach
+  `scripts/check-version.sh` (läuft in der CI). Regeln, Kompatibilität (`min_app_version`) und Release-Ablauf:
+  [docs/versionen.md](docs/versionen.md). Nutzersichtbare Änderungen kommen in `CHANGELOG.md` unter „Unveröffentlicht“.
+
 ## Konventionen im Code
 
 ### Schreiben nur über Commands

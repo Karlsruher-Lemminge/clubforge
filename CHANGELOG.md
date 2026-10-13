@@ -1,0 +1,38 @@
+# Änderungen
+
+Alle nennenswerten Änderungen aus Sicht der Nutzenden und der Vereine, die clubforge betreiben.
+Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach
+[Semantic Versioning](https://semver.org/lang/de/) (Regeln: [docs/versionen.md](docs/versionen.md)).
+
+## [Unveröffentlicht]
+
+## [0.1.0] - Pilot
+
+Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich noch ändern.
+
+### Hinzugefügt
+
+- **Termine und Serien** mit Zusage, Absage und „vielleicht“, Warteliste, Anmeldeschluss und Teilnehmerlimit;
+  Serientermine mit Ausnahmen.
+- **Gruppen** („Rudel“, im Verein frei benennbar) und Abteilungen: offen, auf Anfrage oder privat, mit Mitgliedern,
+  Verantwortlichen und eigenen Terminen.
+- **Chats**: Gruppen- und Terminchats mit Themen, Direktnachrichten, Erwähnungen, Lesestand und Blockieren;
+  selbstlöschende Nachrichten.
+- **Benachrichtigungen** per Push (App und Browser), E-Mail und Glocke; je Person und Ereignis einstellbar, mit
+  Ruhezeit und Erinnerungen.
+- **Mitgliederverzeichnis und Profil**: Angaben wie Telefon oder Strava, pro Feld freigegeben für niemanden, die
+  eigene Gruppe oder alle.
+- **Suche** über Termine, Chats und Mitglieder.
+- **Kalender-Abo** (iCal) für Apple, Google und Outlook Kalender, wahlweise nur eigene Zusagen oder alle Termine.
+- **Offline zuerst**: Die App liest aus einer lokalen Datenbank; Änderungen werden gesendet, sobald eine Verbindung
+  besteht. Rechte werden in der Datenbank erzwungen, nicht nur in der Oberfläche.
+- **Mehrere Vereine in einer App**: Verein per Adresse oder Einladungslink verbinden und wechseln; jeder Verein
+  betreibt seinen eigenen Server mit eigenem Aussehen, Logo und Begriffen.
+- **Web-Ansicht** mit Seitenleiste und dieselbe Oberfläche für iOS, Android und Browser, hell und dunkel.
+- **Anmeldung** über Zitadel (OIDC) im Vereinsdesign.
+- **Über die App** im Profil: Version der App und des Servers, Lizenz, Hinweis „Bitte App aktualisieren“, wenn ein
+  Verein eine neuere App verlangt.
+- Projektwebseite mit Einladungsseite; Versionsauskunft des Servers unter `/api/v1/version`.
+
+[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/cygnusb/clubforge/releases/tag/v0.1.0

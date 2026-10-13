@@ -16,7 +16,7 @@ import { useUnreadNotifications, useUnreadTotal } from '../data';
 import { useSession } from '../session';
 import { Logo } from './brand';
 import { ClubSwitcher } from './club-switcher';
-import { Bell, CalendarDays, ChevronDown, Contact, type IconType, LogOut, MessageCircle, Search, User, Users, WifiOff } from './icons';
+import { Bell, CalendarDays, ChevronDown, Contact, type IconType, Info, LogOut, MessageCircle, Search, User, Users, WifiOff } from './icons';
 import { FAMILY, FS } from './fonts';
 import { Badge, HeaderExtras, IconButton, Text } from './kit';
 import { focusRing, type Theme, useTheme } from './theme';
@@ -91,6 +91,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </View>
         </View>
         <View style={styles.fill}>
+          <UpdateBanner />
           <OfflineBanner />
           {children}
           <ResultToasts />
@@ -110,6 +111,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </View>
       )}
       <View style={[styles.fill, { backgroundColor: t.bg }]}>
+        <UpdateBanner />
         <OfflineBanner />
         <View style={styles.fill}>{children}</View>
         <ResultToasts />
@@ -253,6 +255,22 @@ function SyncStatus({ t, compact }: { t: Theme; compact?: boolean }) {
       {dot}
       <Text testID="sync-status" style={{ color: t.mutedOnNavy, fontSize: FS.xs }}>
         {label}
+      </Text>
+    </View>
+  );
+}
+
+/** Der Server des aktiven Vereins verlangt eine neuere App (`min_app_version`): dauerhaft sichtbar, bis aktualisiert ist. */
+function UpdateBanner() {
+  const t = useTheme();
+  const { active, requiredApp } = useClubs();
+  const min = active ? requiredApp(active.host) : null;
+  if (!min) return null;
+  return (
+    <View testID="update-banner" accessibilityRole="alert" style={[styles.offline, { backgroundColor: t.surface2 }]}>
+      <Info size={16} color={t.danger} strokeWidth={1.8} />
+      <Text style={{ color: t.text, fontSize: FS.sm, flex: 1 }}>
+        Bitte App aktualisieren: Dieser Verein verlangt mindestens Version {min}. Bis dahin funktioniert nicht alles.
       </Text>
     </View>
   );

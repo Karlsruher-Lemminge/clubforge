@@ -1,0 +1,90 @@
+name: release
+
+# Tag v<x.y.z>: Versionen prüfen, Images bauen, GitHub-Release mit dem CHANGELOG-Abschnitt anlegen.
+# Ablauf und Regeln: docs/versionen.md. Images werden nur gebaut; das Hochladen in eine Registry ist vorbereitet
+# (auskommentiert) und wird erst nach Rückfrage eingeschaltet.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Versionen und CHANGELOG prüfen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+      - name: Tag stimmt mit VERSION und allen Stellen überein
+        run: scripts/check-version.sh "$GITHUB_REF_NAME"
+      - name: CHANGELOG-Abschnitt vorhanden
+        run: scripts/changelog-section.sh "${GITHUB_REF_NAME#v}" >/dev/null
+
+  server:
+    name: Server-Image bauen
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3.11.1
+      - uses: docker/build-push-action@v6.18.0
+        with:
+          context: server
+          push: false # GHCR erst nach Rückfrage: push: true, dazu docker/login-action und tags unten einschalten
+          build-args: |
+            CF_VERSION=${{ github.ref_name }}
+            CF_BUILD=${{ github.sha }}
+          # tags: ghcr.io/cygnusb/clubforge-server:${{ github.ref_name }}
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,scope=server,mode=max
+
+  web:
+    name: Web-Image bauen
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3.11.1
+      - uses: docker/build-push-action@v6.18.0
+        with:
+          context: .
+          file: apps/mobile/Dockerfile
+          push: false # GHCR erst nach Rückfrage, siehe Server-Image
+          build-args: |
+            CF_BUILD=${{ github.sha }}
+            PUBLIC_HOST=release.clubforge.example.org
+            APP_PORT=8443
+            SYNC_PORT=8444
+          # tags: ghcr.io/cygnusb/clubforge-web:${{ github.ref_name }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+  release:
+    name: GitHub-Release anlegen
+    needs: [server, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+      - name: Release mit CHANGELOG-Text
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          scripts/changelog-section.sh "${TAG#v}" >notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "clubforge ${TAG#v}" --notes-file notes.md --verify-tag

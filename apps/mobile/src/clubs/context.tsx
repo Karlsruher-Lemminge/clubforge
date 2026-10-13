@@ -12,6 +12,7 @@ import {
   type ClubList,
   type ClubManifest,
   ClubError,
+  compareVersions,
   emptyClubList,
   findClub,
   MANIFEST_PATH,
@@ -44,6 +45,8 @@ interface Clubs {
   remove(host: string): Promise<void>;
   rememberMember(host: string, memberId: string): void;
   setUnread(host: string, unread: number): void;
+  /** Je Verein, dessen Server eine neuere App verlangt: die Mindestversion (aus dem letzten Abgleich oder dem gespeicherten Manifest). */
+  requiredApp(host: string): string | null;
 }
 
 const ClubsContext = createContext<Clubs | null>(null);
@@ -82,6 +85,7 @@ export function launchBackground(): string {
 export function ClubProvider({ children }: { children: ReactNode }) {
   const [list, setList] = useState<ClubList | null>(null);
   const [adding, setAdding] = useState<{ host?: string } | null>(null);
+  const [outdated, setOutdated] = useState<Record<string, string>>({});
   const saving = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
@@ -108,9 +112,15 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     fetchManifest(activeHost)
       .then((m) => {
-        if (!cancelled) apply((l) => (findClub(l, activeHost) && JSON.stringify(findClub(l, activeHost)?.manifest) !== JSON.stringify(m) ? updateClub(l, activeHost, { manifest: m }) : l));
+        if (cancelled) return;
+        setOutdated((o) => (activeHost in o ? Object.fromEntries(Object.entries(o).filter(([h]) => h !== activeHost)) : o));
+        apply((l) => (findClub(l, activeHost) && JSON.stringify(findClub(l, activeHost)?.manifest) !== JSON.stringify(m) ? updateClub(l, activeHost, { manifest: m }) : l));
       })
-      .catch(() => undefined); // offline oder Fehler: das gespeicherte Manifest gilt weiter
+      .catch((e) => {
+        // Server verlangt eine neuere App: sichtbar machen, nicht still weiterlaufen
+        if (e instanceof ClubError && e.code === 'app_too_old' && !cancelled) setOutdated((o) => ({ ...o, [activeHost]: e.detail ?? '' }));
+        // sonst offline oder Fehler: das gespeicherte Manifest gilt weiter
+      });
     return () => {
       cancelled = true;
     };
@@ -138,9 +148,14 @@ export function ClubProvider({ children }: { children: ReactNode }) {
           apply((l) => removeClub(l, host));
         },
         rememberMember: (host, memberId) => apply((l) => (findClub(l, host)?.member_id === memberId ? l : updateClub(l, host, { member_id: memberId }))),
+        requiredApp(host) {
+          if (host in outdated) return outdated[host];
+          const min = findClub(list, host)?.manifest?.min_app_version;
+          return min && compareVersions(APP_VERSION, min) < 0 ? min : null;
+        },
         setUnread: (host, unread) => apply((l) => (findClub(l, host)?.unread === unread ? l : updateClub(l, host, { unread }))),
       },
-    [list, active, adding, apply],
+    [list, active, adding, apply, outdated],
   );
 
   const branding = useMemo<Branding>(() => (!active && MULTI_CLUB ? CLUBFORGE_BRANDING : brandingOf(active?.manifest ?? null)), [active, active?.manifest]);
