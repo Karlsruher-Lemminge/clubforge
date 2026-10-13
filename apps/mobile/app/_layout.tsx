@@ -2,11 +2,11 @@ import { normalizeHost } from '@clubforge/core';
 import { router, Slot, usePathname, useGlobalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
-import { View } from 'react-native';
+import { useColorScheme, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { DEFAULT_BRANDING } from '../src/clubs/branding';
-import { ClubProvider, useClubs } from '../src/clubs/context';
+import { ClubforgeScope } from '../src/clubs/branding';
+import { ClubProvider, launchBackground, useClubs } from '../src/clubs/context';
 import { listenForOpen } from '../src/push';
 import { SessionProvider, useSession } from '../src/session';
 import { ConnectClubScreen } from '../src/ui/connect-club';
@@ -62,11 +62,23 @@ function useJoinLink() {
 }
 
 function ClubGate() {
-  const { active, adding } = useClubs();
+  const { active, adding, multi } = useClubs();
   useJoinLink();
-  if (adding || !active) return <ConnectClubScreen key={adding?.host ?? ''} initialHost={adding?.host} />;
+  const dark = useColorScheme() === 'dark';
+  if (adding || !active) {
+    const connect = <ConnectClubScreen key={adding?.host ?? ''} initialHost={adding?.host} />;
+    // Mehrvereins-App: das Gerüst trägt das clubforge-Design, die Statusleiste folgt dem hellen/dunklen Papier
+    if (!multi) return connect;
+    return (
+      <ClubforgeScope>
+        <StatusBar style={dark ? 'light' : 'dark'} />
+        {connect}
+      </ClubforgeScope>
+    );
+  }
   return (
     <SessionProvider key={active.host} club={active}>
+      <StatusBar style="light" />
       <Gate />
     </SessionProvider>
   );
@@ -75,10 +87,9 @@ function ClubGate() {
 export default function RootLayout() {
   // Start erst mit den Schriften; nach 3 s oder bei Fehler geht es mit der Systemschrift weiter
   const fontsReady = useAppFonts();
-  if (!fontsReady) return <View style={{ flex: 1, backgroundColor: DEFAULT_BRANDING.colors.light.navy }} />;
+  if (!fontsReady) return <View style={{ flex: 1, backgroundColor: launchBackground() }} />;
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
       <ClubProvider>
         <ClubGate />
       </ClubProvider>

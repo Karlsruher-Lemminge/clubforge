@@ -140,3 +140,92 @@ export function themePairs(t: Theme): [name: string, fg: string, bg: string, min
   ];
 }
 
+
+/**
+ * Farben und Töne der clubforge-Marke (Webseite site/style.css): Ember auf Tinte und Papier. Gilt in der App überall
+ * dort, wo kein Verein aktiv ist (Start ohne Verein, „Verein verbinden“, Vereinswechsel); im Verein gelten dessen Farben.
+ */
+export const CLUBFORGE = {
+  ink: '#1b1714',
+  paper: '#f6f1e9',
+  ember: '#d9540c',
+  glow: '#f26a1b',
+  /** Dunkler Seitenhintergrund wie auf der Webseite. */
+  night: '#14110f',
+} as const;
+
+export const CLUBFORGE_COLORS: { light: ThemeColors; dark: ThemeColors } = {
+  light: { primary: CLUBFORGE.ember, navy: CLUBFORGE.ink, accent: CLUBFORGE.glow, signal: CLUBFORGE.ember },
+  dark: { primary: CLUBFORGE.glow, navy: CLUBFORGE.ink, accent: CLUBFORGE.glow, signal: CLUBFORGE.glow, background: CLUBFORGE.night },
+};
+
+/** Theme der clubforge-Marke; gleiche Kontrastregeln wie `buildTheme` (AA), Flächen warm statt blau. */
+export function buildClubforgeTheme(isDark: boolean): Theme {
+  const navy = CLUBFORGE.ink;
+  const onNavy = readableOn(navy, CLUBFORGE.paper, CLUBFORGE.ink);
+  const mutedOnNavy = ensureContrast('#d9d0c1', navy, 4.5);
+  if (!isDark) {
+    const bg = CLUBFORGE.paper;
+    const surface = '#fffdf9';
+    const surface2 = '#ece5d8';
+    const primary = ensureContrast(CLUBFORGE.ember, [surface, bg, surface2], 4.5, -1);
+    const signal = ensureContrast(CLUBFORGE.ember, '#ffffff', 4.5, -1);
+    return {
+      dark: false,
+      bg,
+      surface,
+      surface2,
+      text: CLUBFORGE.ink,
+      muted: '#5e564d',
+      border: '#d9d0c1',
+      divider: '#ece5d8',
+      primary,
+      onPrimary: readableOn(primary),
+      accent: ensureContrast(CLUBFORGE.glow, navy, 3),
+      navy,
+      onNavy,
+      mutedOnNavy,
+      signal,
+      onSignal: readableOn(signal, '#ffffff', CLUBFORGE.ink),
+      going: '#1b7f44',
+      maybe: '#9a6a14',
+      declined: '#5e6b78',
+      declinedDot: '#9aa5b1',
+      waitlist: '#6b46c1',
+      onStatus: '#ffffff',
+      danger: ensureContrast('#c53030', [surface, bg, surface2], 4.5, -1),
+      shadow: { boxShadow: '0 1px 2px rgba(27,23,20,0.08)' },
+    };
+  }
+  const bg = CLUBFORGE.night;
+  const surface = '#221d19';
+  const surface2 = '#2c2621';
+  const grounds = [bg, surface, surface2];
+  const primary = ensureContrast(CLUBFORGE.glow, grounds, 4.5);
+  return {
+    dark: true,
+    bg,
+    surface,
+    surface2,
+    text: '#f3ece1',
+    muted: '#b3a898',
+    border: '#38312b',
+    divider: '#2c2621',
+    primary,
+    onPrimary: readableOn(primary, '#ffffff', CLUBFORGE.ink),
+    accent: ensureContrast(CLUBFORGE.glow, grounds, 3),
+    navy,
+    onNavy,
+    mutedOnNavy,
+    signal: CLUBFORGE.glow,
+    onSignal: readableOn(CLUBFORGE.glow, '#ffffff', CLUBFORGE.ink),
+    going: '#48bb78',
+    maybe: '#ecc94b',
+    declined: '#8ca0b3',
+    declinedDot: '#8ca0b3',
+    waitlist: '#b794f4',
+    onStatus: bg,
+    danger: ensureContrast('#fc8181', grounds, 4.5),
+    shadow: {},
+  };
+}

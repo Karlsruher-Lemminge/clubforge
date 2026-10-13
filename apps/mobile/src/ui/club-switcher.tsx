@@ -6,10 +6,10 @@ import type { ClubEntry } from '@clubforge/core';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { brandingOf } from '../clubs/branding';
+import { brandingOf, ClubforgeScope } from '../clubs/branding';
 import { useClubs } from '../clubs/context';
-import { LogoImage } from './brand';
-import { FAMILY, FS } from './fonts';
+import { ClubforgeMark, LogoImage } from './brand';
+import { FAMILY, FS, SERIF } from './fonts';
 import { Check, Plus } from './icons';
 import { Badge, Text } from './kit';
 import { focusRing, useTheme } from './theme';
@@ -32,7 +32,16 @@ export function ClubTile({ club, size = 44 }: { club: ClubEntry; size?: number }
   );
 }
 
-export function ClubSwitcher({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+/** Das Sheet gehört zum App-Gerüst und trägt das clubforge-Design, auch wenn gerade ein Verein aktiv ist. */
+export function ClubSwitcher(props: { visible: boolean; onClose: () => void }) {
+  return (
+    <ClubforgeScope>
+      <ClubSheet {...props} />
+    </ClubforgeScope>
+  );
+}
+
+function ClubSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { list, active, switchTo, startAdd } = useClubs();
@@ -41,9 +50,12 @@ export function ClubSwitcher({ visible, onClose }: { visible: boolean; onClose: 
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Schließen" accessibilityRole="button" />
       <View testID="club-sheet" style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 12) }]}>
-        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 }}>
-          Deine Vereine
-        </Text>
+        <View style={styles.head}>
+          <ClubforgeMark size={28} />
+          <Text accessibilityRole="header" style={{ fontFamily: SERIF, fontWeight: '700', fontSize: FS.xl, color: t.text }}>
+            Deine Vereine
+          </Text>
+        </View>
         <ScrollView style={{ maxHeight: 360 }}>
           {sorted.map((c) => {
             const isActive = c.host === active?.host;
@@ -97,6 +109,7 @@ export function ClubSwitcher({ visible, onClose }: { visible: boolean; onClose: 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, minHeight: 64 },
   tile: { borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

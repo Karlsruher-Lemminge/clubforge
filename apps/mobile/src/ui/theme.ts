@@ -1,4 +1,4 @@
-import { buildTheme, type Theme } from '@clubforge/core';
+import { buildClubforgeTheme, buildTheme, type Theme } from '@clubforge/core';
 import { useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 
@@ -8,7 +8,7 @@ import { FAMILY } from './fonts';
 export function useTheme(): Theme {
   const branding = useBranding();
   const isDark = useColorScheme() === 'dark';
-  return useMemo(() => buildTheme(branding.colors, isDark), [branding, isDark]);
+  return useMemo(() => (branding.clubforge ? buildClubforgeTheme(isDark) : buildTheme(branding.colors, isDark)), [branding, isDark]);
 }
 
 export { buildTheme, type Theme };

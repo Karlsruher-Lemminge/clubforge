@@ -1,6 +1,6 @@
 /** Logo und Wortmarke des aktiven Vereins (`useBranding`). Ohne Logo bleibt die Wortmarke in Fjalla One. */
 import { Image, View } from 'react-native';
-import { SvgUri } from 'react-native-svg';
+import Svg, { Circle, Path, Rect, SvgUri } from 'react-native-svg';
 
 import { useBranding } from '../clubs/branding';
 
@@ -21,4 +21,17 @@ export function LogoImage({ uri, size }: { uri: string; size: number }) {
 export function Logo({ size }: { size: number }) {
   const { logo } = useBranding();
   return logo ? <LogoImage uri={logo} size={size} /> : null;
+}
+
+/** Das clubforge-Logo (Ember-Bogen mit Punkt auf Tinte, wie site/favicon.svg). */
+export function ClubforgeMark({ size }: { size: number }) {
+  return (
+    <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width={size} height={size} viewBox="0 0 64 64">
+        <Rect width={64} height={64} rx={14} fill="#1b1714" />
+        <Path d="M44 21a17 17 0 1 0 0 22" fill="none" stroke="#f26a1b" strokeWidth={8} strokeLinecap="round" />
+        <Circle cx={46} cy={32} r={5} fill="#f6f1e9" />
+      </Svg>
+    </View>
+  );
 }

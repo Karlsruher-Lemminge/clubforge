@@ -18,8 +18,25 @@
         "EXPO_PUBLIC_MULTI_CLUB": "1",
         "EXPO_PUBLIC_CLUB_NAME": "Karlsruher Lemminge",
       },
-      "android": { "buildType": "apk" },
-      "ios": { "simulator": true }
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": true
+      }
+    },
+    "multi": {
+      "extends": "base",
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_MULTI_CLUB": "1"
+      },
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": true
+      }
     }
   }
 }
