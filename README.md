@@ -5,7 +5,7 @@ Gruppen („Rudel") mit Kanälen, Benachrichtigungen, Suche. Erster Anwender ist
 Open Source unter AGPL-3.0-or-later; ein Produkt, Branding pro Verein.
 
 Stand: Spike-Stack (Variante B). Die Architekturentscheidungen stehen in der Spezifikation, die in einem
-separaten, nicht öffentlichen Repository liegt. Im Code und in diesem Repo wird sie als „SPEC-v2 § x.y" zitiert.
+unter [docs/spec/](docs/spec/) liegt. Im Code und in diesem Repo wird sie als „SPEC-v2 § x.y" zitiert.
 
 ## Architektur
 

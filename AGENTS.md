@@ -1,7 +1,7 @@
 # AGENTS.md – Regeln für Mitwirkende und Coding-Agenten
 
 Gilt für Freiwillige genauso wie für KI-Agenten. Überblick und Schnellstart: [README.md](README.md).
-Die Spezifikation liegt in einem separaten Repository; Verweise wie „SPEC-v2 § 2.5" in Kommentaren beziehen
+Die Spezifikation liegt unter [docs/spec/](docs/spec/); Verweise wie „SPEC-v2 § 2.5" in Kommentaren beziehen
 sich darauf. Wenn Code und Spezifikation sich widersprechen, nachfragen statt raten.
 
 ## Entwicklung nur mit Docker
