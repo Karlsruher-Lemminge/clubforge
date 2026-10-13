@@ -9,3 +9,8 @@ minimumReleaseAge: 10080
 nodeLinker: hoisted
 
 onlyBuiltDependencies: []
+
+# Sicherheitshinweise (Dependabot): transitive Abhängigkeiten des Expo-Werkzeugs (xcode, query-string) anheben
+overrides:
+  xcode>uuid: ^11.1.1
+  query-string>decode-uri-component: ^0.5.0
