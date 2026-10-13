@@ -8,10 +8,13 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 export default ({ config }: ConfigContext): ExpoConfig => {
   const name = process.env.EXPO_PUBLIC_CLUB_NAME || config.name || 'Clubforge';
   const dark = process.env.EXPO_PUBLIC_CLUB_DARK || '#021934';
+  // Eigene Bundle-ID für lokale Gerätebuilds mit kostenlosem Apple-Team (die Standard-ID gehört einem anderen Team)
+  const bundleId = process.env.APP_BUNDLE_ID;
   return {
     ...config,
     name,
     slug: config.slug ?? 'clubforge',
+    ios: bundleId ? { ...config.ios, bundleIdentifier: bundleId } : config.ios,
     web: {
       ...config.web,
       name,
