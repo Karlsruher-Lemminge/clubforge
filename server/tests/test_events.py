@@ -73,6 +73,21 @@ def test_create_materializes_and_needs_capability(client, owner, schwimmen):
     assert r.status_code == 403
 
 
+def test_rudel_ids_zeigen_die_ziel_rudel_nur_bei_rudel_sichtbarkeit(client, owner, schwimmen):
+    """Anzeige-Kopie der Zielgruppe für den Gruppen-Chip (Migration 0012): folgt event_rudel und der Sichtbarkeit."""
+    eid, ada = create(client, owner, schwimmen)
+
+    def rudel_ids():
+        with owner.connect() as c:
+            return c.execute(text("SELECT rudel_ids FROM event WHERE id = :e"), {"e": eid}).scalar_one()
+
+    assert rudel_ids() == [str(schwimmen)]
+    new = fields(schwimmen, next_weekday(2), visibility="club", rudel_ids=[])
+    assert cmd(client, ada, "event.update", {"event_id": str(eid), "generation": generation(owner, eid),
+                                             "fields": new}).status_code == 202
+    assert rudel_ids() == []
+
+
 def test_time_change_for_all_keeps_identity_and_commitments(client, owner, schwimmen):
     eid, ada = create(client, owner, schwimmen)
     before = occurrences(owner, eid)

@@ -24,6 +24,7 @@ from .db import tx
 from .errors import Problem
 from .ids import stable, uuid7
 from .outbox import emit
+from .terms import cap
 
 router = APIRouter(prefix="/api/v1")
 
@@ -178,7 +179,8 @@ def _check_can_post(conn: Connection, actor: UUID, conv) -> None:
         if not authz.db_is_rudel_member(conn, actor, conv.rudel_id):
             raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
         if _rudel_archived(conn, conv.rudel_id):
-            raise Problem(409, "rudel_archived", "Das Rudel ist archiviert")  # F-RUD-05 AK3
+            # F-RUD-05 AK3
+            raise Problem(409, "rudel_archived", f"{cap(settings.club.group.the['nom'])} ist archiviert")
         if conv.kind == "channel":
             if not authz.db_has_capability(conn, actor, conv.rudel_id, "CHANNEL_POST"):
                 raise Problem(403, "forbidden", "Im Kanal dürfen nur bestimmte Personen schreiben")
@@ -186,7 +188,7 @@ def _check_can_post(conn: Connection, actor: UUID, conv) -> None:
             if conv.locked:
                 raise Problem(409, "locked", "Das Thema ist gesperrt")  # F-CHAT-07 AK2
             if conv.admins_only_post and not _is_moderator(conn, actor, conv):
-                raise Problem(403, "forbidden", "In diesem Thema schreiben nur Rudel-Admins")
+                raise Problem(403, "forbidden", f"In diesem Thema schreiben nur {settings.club.group.compound}-Admins")
     elif conv.kind == "dm":
         ids = _participants(conv)
         if actor not in ids:
@@ -306,11 +308,13 @@ def message_delete(conn: Connection, actor: UUID, cmd: MessageRef) -> dict:
 
 def topic_create(conn: Connection, actor: UUID, cmd: TopicCreate) -> dict:
     if not authz.db_is_rudel_member(conn, actor, cmd.rudel_id):
-        raise Problem(404, "not_found", "Rudel nicht gefunden")
+        raise Problem(404, "not_found", f"{settings.club.group.one} nicht gefunden")
     if _rudel_archived(conn, cmd.rudel_id):
-        raise Problem(409, "rudel_archived", "Das Rudel ist archiviert")
+        raise Problem(409, "rudel_archived", f"{cap(settings.club.group.the['nom'])} ist archiviert")
     if not authz.db_has_capability(conn, actor, cmd.rudel_id, "TOPIC_CREATE"):
-        raise Problem(403, "forbidden", "Themen anlegen dürfen in diesem Rudel nur bestimmte Personen")
+        raise Problem(
+            403, "forbidden", f"Themen anlegen dürfen in {settings.club.group.this['dat']} nur bestimmte Personen"
+        )
     existing = conn.execute(text("SELECT created_by FROM conversation WHERE id = :c"), {"c": cmd.id}).one_or_none()
     if existing is not None:
         if existing.created_by != actor:
@@ -335,9 +339,9 @@ def conversation_update(conn: Connection, actor: UUID, cmd: ConversationUpdate) 
         privileged = fields - {"subject"}
         creator = conv.created_by == actor
         if (privileged or not creator) and not _is_moderator(conn, actor, conv):
-            raise Problem(403, "forbidden", "Das dürfen nur Rudel-Admins")  # F-CHAT-07 AK2
+            raise Problem(403, "forbidden", f"Das dürfen nur {settings.club.group.compound}-Admins")  # F-CHAT-07 AK2
         if _rudel_archived(conn, conv.rudel_id):
-            raise Problem(409, "rudel_archived", "Das Rudel ist archiviert")
+            raise Problem(409, "rudel_archived", f"{cap(settings.club.group.the['nom'])} ist archiviert")
     else:
         raise Problem(422, "invalid_command", "Diese Unterhaltung lässt sich nicht ändern")
     values = {f: getattr(cmd, f) for f in fields}
@@ -372,7 +376,7 @@ def set_message_ttl(conn: Connection, actor: UUID, cmd: SetMessageTtl) -> dict:
     if not _can_set_ttl(conn, actor, conv):
         raise Problem(403, "forbidden", "Selbstlöschende Nachrichten darfst du hier nicht einstellen")
     if conv.kind in ("channel", "topic") and _rudel_archived(conn, conv.rudel_id):
-        raise Problem(409, "rudel_archived", "Das Rudel ist archiviert")
+        raise Problem(409, "rudel_archived", f"{cap(settings.club.group.the['nom'])} ist archiviert")
     current = conn.execute(text("SELECT extract(day FROM message_ttl)::int FROM conversation WHERE id = :c"),
                            {"c": conv.id}).scalar_one()
     if current == cmd.ttl_days:

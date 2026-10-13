@@ -19,10 +19,11 @@ export const FIELD_LABEL: Record<ProfileField, string> = {
   disciplines: 'Disziplinen',
 };
 
+/** Mit Platzhalter für den Begriff des Vereins (`fmtTerms`). */
 export const VISIBILITY_LABEL: Record<ProfileVisibility, string> = {
   nobody: 'Niemand',
   members: 'Alle Mitglieder',
-  my_rudel: 'Nur meine Rudel',
+  my_rudel: 'Nur meine {other}',
 };
 
 export const DISCIPLINES = [

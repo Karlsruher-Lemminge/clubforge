@@ -16,7 +16,7 @@ from .notify_model import MAIL_SOON_WITHIN, UNREAD_MAIL_AFTER, Rule, starts_with
 
 RULES: list[Rule] = [
     # ---- Termine
-    Rule("event_created", "Neuer Termin im Rudel", "Termine", ("EventCreated",), bell=True, digest=True,
+    Rule("event_created", "Neuer Termin {in}", "Termine", ("EventCreated",), bell=True, digest=True,
          recipients=r.event_created),
     Rule("series_new_occurrence", "Neuer Termin in einer Serie, die ich verfolge", "Termine", ("OccurrencesAdded",),
          push=True, bell=True, recipients=r.series_new_occurrence),
@@ -52,10 +52,10 @@ RULES: list[Rule] = [
          recipients=r.mention),
     Rule("reaction", "Reaktion auf meine Nachricht", "Unterhaltungen", ("ReactionAdded",), bell=True,
          hint="Gebündelt: ein Eintrag je Nachricht", recipients=r.reaction),
-    # ---- Rudel
-    Rule("rudel_join_request", "Beitrittsanfrage (an Rudel-Admins)", "Rudel", ("RudelJoinRequested",), push=True,
+    # ---- Rudel/Gruppen (Begriff des Vereins: Platzhalter, siehe terms.fmt)
+    Rule("rudel_join_request", "Beitrittsanfrage (an {compound}-Admins)", "{one}", ("RudelJoinRequested",), push=True,
          bell=True, recipients=r.rudel_join_request),
-    Rule("rudel_join_decided", "Beitritt bestätigt, abgelehnt oder ins Rudel geholt", "Rudel",
+    Rule("rudel_join_decided", "Beitritt bestätigt, abgelehnt oder {into} geholt", "{one}",
          ("RudelJoinDecided", "RudelMemberAdded"), push=True, bell=True, recipients=r.rudel_join_decided),
 ]
 

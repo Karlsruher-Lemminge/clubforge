@@ -12,6 +12,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
+from .config import settings
 from .notify_model import Notice, fmt_when, urgent
 
 COMMITMENT_TEXT = {"going": "Dabei", "maybe": "Vielleicht", "declined": "Nicht dabei", "waitlist": "Warteliste"}
@@ -350,12 +351,13 @@ def rudel_join_request(ctx: Ctx) -> Iterable[Notice]:
     admins = ctx.conn.execute(text("SELECT member_id FROM rudel_membership WHERE rudel_id = :r AND role = 'admin'"),
                               {"r": ctx.aggregate_id}).scalars().all()
     for admin in sorted(admins, key=str):
-        yield Notice(admin, "Neue Beitrittsanfrage", f"{who} möchte dem Rudel {rudel.name} beitreten.",
+        yield Notice(admin, "Neue Beitrittsanfrage",
+                     f"{who} möchte {settings.club.group.the['dat']} {rudel.name} beitreten.",
                      f"/rudel/{ctx.aggregate_id}")
 
 
 def rudel_join_decided(ctx: Ctx) -> Iterable[Notice]:
-    """Beitritt bestätigt/abgelehnt und „ins Rudel geholt“ (nur, wenn es nicht die Person selbst war)."""
+    """Beitritt bestätigt/abgelehnt und „ins Rudel/in die Gruppe geholt“ (nur, wenn es nicht die Person selbst war)."""
     rudel, p, url = _rudel(ctx), ctx.payload, f"/rudel/{ctx.aggregate_id}"
     if rudel is None:
         return
@@ -364,5 +366,5 @@ def rudel_join_decided(ctx: Ctx) -> Iterable[Notice]:
         yield Notice(_uuid(p["member_id"]), "Beitritt bestätigt" if ok else "Beitrittsanfrage abgelehnt",
                      f"{rudel.name}: " + ("Du bist jetzt Mitglied." if ok else "Deine Anfrage wurde abgelehnt."), url)
     elif str(p["member_id"]) != str(p["added_by"]):
-        yield Notice(_uuid(p["member_id"]), "Du wurdest ins Rudel geholt", f"{rudel.name}: Du bist jetzt Mitglied.",
-                     url)
+        yield Notice(_uuid(p["member_id"]), f"Du wurdest {settings.club.group.into} geholt",
+                     f"{rudel.name}: Du bist jetzt Mitglied.", url)

@@ -1,0 +1,93 @@
+/**
+ * Begriffe des Vereins im Satz („Rudel“, „Gruppe“ …). Das Manifest liefert Einzahl, Mehrzahl und das Geschlecht des
+ * Wortes (`group.gender`: `n` Standard, `f`, `m`); daraus bilden wir Artikel und Fälle, damit „Dieses Rudel ist
+ * archiviert“ und „Diese Gruppe ist archiviert“ beide stimmen. Zusammensetzungen („Rudel-Admin“, „Gruppen-Admin“)
+ * nutzen `group.compound`, sonst bei weiblichen Wörtern auf „n“ die Mehrzahl, sonst die Einzahl.
+ */
+import type { ClubManifest } from './clubs';
+
+export type Gender = 'm' | 'f' | 'n';
+export type GrammarCase = 'nom' | 'gen' | 'dat' | 'acc';
+export type Determiner = Record<GrammarCase, string>;
+
+const ARTICLES: Record<'the' | 'a' | 'this' | 'none', Record<Gender, [string, string, string, string]>> = {
+  the: { m: ['der', 'des', 'dem', 'den'], f: ['die', 'der', 'der', 'die'], n: ['das', 'des', 'dem', 'das'] },
+  a: { m: ['ein', 'eines', 'einem', 'einen'], f: ['eine', 'einer', 'einer', 'eine'], n: ['ein', 'eines', 'einem', 'ein'] },
+  this: { m: ['dieser', 'dieses', 'diesem', 'diesen'], f: ['diese', 'dieser', 'dieser', 'diese'], n: ['dieses', 'dieses', 'diesem', 'dieses'] },
+  none: { m: ['kein', 'keines', 'keinem', 'keinen'], f: ['keine', 'keiner', 'keiner', 'keine'], n: ['kein', 'keines', 'keinem', 'kein'] },
+};
+
+/** Genitiv Singular: weiblich unverändert, sonst -s bzw. -es (nach s, ß, x, z). */
+function genitive(noun: string, gender: Gender): string {
+  if (gender === 'f') return noun;
+  return /[sßxz]$/i.test(noun) ? `${noun}es` : `${noun}s`;
+}
+
+export interface GroupTerms {
+  /** „Rudel“ */
+  one: string;
+  /** Mehrzahl ohne Artikel: „Meine Rudel“, „Offene Rudel“. */
+  other: string;
+  gender: Gender;
+  /** Vorderglied von Zusammensetzungen: „Rudel“ in „Rudel-Admin“. */
+  compound: string;
+  /** „das Rudel“, „des Rudels“, „dem Rudel“, „das Rudel“ */
+  the: Determiner;
+  /** „ein Rudel“, „eines Rudels“ … */
+  a: Determiner;
+  /** „dieses Rudel“, „dieses Rudels“ … */
+  this: Determiner;
+  /** „kein Rudel“, „keines Rudels“ … */
+  none: Determiner;
+  /** „im Rudel“, „in der Gruppe“ */
+  in: string;
+  /** „ins Rudel“, „in die Gruppe“ */
+  into: string;
+}
+
+export const DEFAULT_GROUP: { one: string; other: string; gender: Gender; compound?: string } = { one: 'Rudel', other: 'Rudel', gender: 'n' };
+
+export function groupTerms(one: string, other: string, gender: Gender = 'n', compound?: string): GroupTerms {
+  const det = (kind: keyof typeof ARTICLES): Determiner => {
+    const [nom, gen, dat, acc] = ARTICLES[kind][gender];
+    return { nom: `${nom} ${one}`, gen: `${gen} ${genitive(one, gender)}`, dat: `${dat} ${one}`, acc: `${acc} ${one}` };
+  };
+  return {
+    one,
+    other,
+    gender,
+    compound: compound ?? (gender === 'f' && other !== one && /n$/.test(other) ? other : one),
+    the: det('the'),
+    a: det('a'),
+    this: det('this'),
+    none: det('none'),
+    in: gender === 'f' ? `in der ${one}` : `im ${one}`,
+    into: gender === 'n' ? `ins ${one}` : `in ${ARTICLES.the[gender][3]} ${one}`,
+  };
+}
+
+/** Erster Buchstabe groß, für den Satzanfang („das Rudel“ → „Das Rudel“). */
+export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+const asGender = (v: string | undefined): Gender | undefined => (v === 'm' || v === 'f' || v === 'n' ? v : undefined);
+
+/** Begriffe aus dem Manifest; was fehlt, kommt aus `fallback` (Build-Werte bzw. „Rudel“). */
+export function groupTermsOf(m: ClubManifest | null, fallback = DEFAULT_GROUP): GroupTerms {
+  const t = m?.terms.de ?? {};
+  const one = t['group.one'] ?? fallback.one;
+  const other = t['group.other'] ?? (t['group.one'] ? one : fallback.other);
+  return groupTerms(one, other, asGender(t['group.gender']) ?? fallback.gender, t['group.compound'] ?? fallback.compound);
+}
+
+/**
+ * Setzt Begriffe in einen Text mit Platzhaltern ein: `{one}`, `{other}`, `{compound}`, `{the.dat}`, `{this.gen}` …;
+ * ein vorangestelltes `^` macht den ersten Buchstaben groß (`{^this.nom}`). Unbekannte Platzhalter bleiben stehen.
+ * Für feste Texte in `core` (Benachrichtigungsmatrix, Profilfelder); die Bildschirme formulieren mit `GroupTerms` direkt.
+ */
+export function fmtTerms(template: string, g: GroupTerms): string {
+  return template.replace(/\{(\^?)([a-z]+(?:\.[a-z]+)?)\}/g, (whole, up: string, path: string) => {
+    const [a, b] = path.split('.');
+    const v = (b ? (g as unknown as Record<string, Record<string, unknown>>)[a]?.[b] : (g as unknown as Record<string, unknown>)[a]) as unknown;
+    return typeof v === 'string' ? (up ? cap(v) : v) : whole;
+  });
+}

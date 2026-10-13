@@ -72,6 +72,24 @@ export interface UpcomingRow {
   waitlist: number | null;
   pending: number;
   color: string | null;
+  /** JSON `[{id, name, color}]`: Rudel/Gruppen, für die der Termin gilt (leer bei Verein/privat) */
+  groups: string | null;
+}
+
+export interface EventGroup {
+  id: string;
+  name: string;
+  color: string | null;
+}
+
+/** Gruppen eines Termins aus der Abfragespalte `groups`. */
+export function eventGroups(row: { groups: string | null }): EventGroup[] {
+  try {
+    const v: unknown = row.groups ? JSON.parse(row.groups) : [];
+    return Array.isArray(v) ? (v as EventGroup[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export interface OccurrenceRow extends UpcomingRow {
@@ -255,8 +273,8 @@ export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | '
   }
 }
 
-export const chatSubtitle = (c: Pick<ChatRow, 'kind' | 'rudel_name' | 'event_start'>) =>
-  c.kind === 'topic' ? `Thema in ${c.rudel_name ?? 'Rudel'}` : c.kind === 'event' && c.event_start ? `Termin ${fmtDay(c.event_start)} ${fmtTime(c.event_start)}` : null;
+export const chatSubtitle = (c: Pick<ChatRow, 'kind' | 'rudel_name' | 'event_start'>, group = 'Rudel') =>
+  c.kind === 'topic' ? `Thema in ${c.rudel_name ?? group}` : c.kind === 'event' && c.event_start ? `Termin ${fmtDay(c.event_start)} ${fmtTime(c.event_start)}` : null;
 
 export interface NotificationRow {
   id: string;

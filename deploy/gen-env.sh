@@ -67,6 +67,8 @@ CLUB_HEADER_DARK=${CLUB_HEADER_DARK:-}
 CLUB_SIGNAL_DARK=${CLUB_SIGNAL_DARK:-}
 CLUB_GROUP_ONE=${CLUB_GROUP_ONE:-}
 CLUB_GROUP_OTHER=${CLUB_GROUP_OTHER:-}
+CLUB_GROUP_GENDER=${CLUB_GROUP_GENDER:-}
+CLUB_GROUP_COMPOUND=${CLUB_GROUP_COMPOUND:-}
 # Kleinste App-Version, die dieser Server unterstützt (Manifest: min_app_version), und freigeschaltete Module
 # CF_MIN_APP_VERSION=0.1.0
 # CF_MODULES=events,rudel,chat,directory,notifications

@@ -9,6 +9,7 @@ import { useProfile } from '../../src/data';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Avatar, Button, EmptyState, Group, ListRow, Loading, NavyHeader, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
+import { useTerms } from '../../src/clubs/branding';
 import { useTheme } from '../../src/ui/theme';
 
 function fieldText(field: ProfileField, v: ProfileValues): string {
@@ -43,6 +44,7 @@ function linkOf(field: ProfileField, v: ProfileValues): string | null {
 export default function MemberProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
+  const g = useTerms();
   const db = usePowerSync();
   const me = useMe();
   const { row, isLoading, fields, rudel } = useProfile(id);
@@ -107,7 +109,7 @@ export default function MemberProfile() {
           ) : null}
 
           {rudel.length > 0 ? (
-            <Section title="Rudel" testID="profile-rudel">
+            <Section title={g.other} testID="profile-rudel">
               <Group>
                 {rudel.map((r) => (
                   <ListRow

@@ -3,14 +3,14 @@
  * Knöpfe in der Kopfleiste (Handy) bzw. Einträge in der Seitenleiste. Dazu der Verbindungsstatus und Hinweise zu
  * abgelehnten Commands (SPEC-v2 § 2.5: optimistisch, Server entscheidet).
  */
-import { Q_UNSEEN_RESULTS } from '@clubforge/core';
+import { cap, type GroupTerms, Q_UNSEEN_RESULTS } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useBranding } from '../clubs/branding';
+import { useBranding, useTerms } from '../clubs/branding';
 import { useClubs } from '../clubs/context';
 import { useUnreadNotifications, useUnreadTotal } from '../data';
 import { useSession } from '../session';
@@ -55,13 +55,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const ownHeader = !ROOTS.includes(path);
   const { multi, setUnread } = useClubs();
   const { club } = useSession();
-  const { groupOther } = useBranding();
+  const g = useTerms();
   // Der Verein merkt sich den Zähler, damit ihn die Vereinsliste auch zeigt, wenn seine Datenbank geschlossen ist
   useEffect(() => {
     if (multi) setUnread(club.host, unread);
   }, [multi, setUnread, club.host, unread]);
   // Begriff des Vereins für die Rudel (Manifest `terms`)
-  const nav = useMemo(() => NAV.map((n) => (n.testID === 'nav-rudel' ? { ...n, label: groupOther } : n)), [groupOther]);
+  const nav = useMemo(() => NAV.map((n) => (n.testID === 'nav-rudel' ? { ...n, label: g.other } : n)), [g.other]);
 
   if (wide) {
     const entries: (NavItem | typeof SEARCH | typeof BELL)[] = [...nav.slice(0, 3), nav[3], SEARCH, BELL, nav[4]];
@@ -128,7 +128,7 @@ export function Shell({ children }: { children: ReactNode }) {
 function MobileHeaderActions({ t, path, bell }: { t: Theme; path: string; bell: number }) {
   return (
     <>
-      <SyncStatus t={t} />
+      <SyncStatus t={t} compact />
       <IconButton testID={SEARCH.testID} icon={Search} label="Suche" onNavy onPress={() => router.push(SEARCH.href)} active={SEARCH.match(path)} />
       <IconButton testID={BELL.testID} icon={Bell} label="Benachrichtigungen" onNavy count={bell} onPress={() => router.push(BELL.href)} active={BELL.match(path)} />
     </>
@@ -140,10 +140,17 @@ function Brand({ t, size }: { t: Theme; size: number }) {
   const { multi } = useClubs();
   const brand = useBranding();
   const [open, setOpen] = useState(false);
+  // Lange Namen: kleiner und zweizeilig statt mit „…“ gekürzt (auch bei 390 px bis etwa 22 Zeichen ganz sichtbar)
+  const long = brand.name.length > 14;
   const content = (
     <View style={styles.brand}>
       <Logo size={size} />
-      <Text accessibilityRole="header" numberOfLines={1} style={{ fontFamily: FAMILY.display, fontSize: brand.logo ? FS.lg : FS.xl, color: t.onNavy, flexShrink: 1 }}>
+      <Text
+        testID="brand-name"
+        accessibilityRole="header"
+        numberOfLines={long ? 2 : 1}
+        style={{ fontFamily: FAMILY.display, fontSize: long ? FS.md : brand.logo ? FS.lg : FS.xl, lineHeight: long ? 19 : undefined, color: t.onNavy, flexShrink: 1 }}
+      >
         {brand.name}
       </Text>
       {multi ? <ChevronDown size={18} color={t.mutedOnNavy} strokeWidth={2} /> : null}
@@ -218,7 +225,7 @@ function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t
  * Dezent: Punkt und Text nur, wenn nicht alles aktuell ist. Bei „aktuell“ bleibt der Text für Screenreader und
  * Tests im Baum, ist aber unsichtbar.
  */
-function SyncStatus({ t }: { t: Theme }) {
+function SyncStatus({ t, compact }: { t: Theme; compact?: boolean }) {
   const status = useStatus();
   const { data } = useQuery<{ n: number }>('SELECT count(*) AS n FROM pending_command');
   const pending = data[0]?.n ?? 0;
@@ -230,9 +237,20 @@ function SyncStatus({ t }: { t: Theme }) {
         {label}
       </Text>
     );
+  const dot = <View style={[styles.syncDot, { backgroundColor: !status.connected ? t.signal : t.accent }]} />;
+  // Auf dem Handy nur der Punkt: der Vereinsname braucht den Platz. Der Text bleibt für Screenreader und Tests im Baum.
+  if (compact)
+    return (
+      <View testID="sync-dot" style={styles.sync} accessibilityLiveRegion="polite" accessibilityLabel={`Synchronisation: ${label}`}>
+        {dot}
+        <Text testID="sync-status" style={styles.srOnly}>
+          {label}
+        </Text>
+      </View>
+    );
   return (
     <View style={styles.sync} accessibilityLiveRegion="polite">
-      <View style={[styles.syncDot, { backgroundColor: !status.connected ? t.signal : t.accent }]} />
+      {dot}
       <Text testID="sync-status" style={{ color: t.mutedOnNavy, fontSize: FS.xs }}>
         {label}
       </Text>
@@ -260,16 +278,16 @@ function OfflineBanner() {
   );
 }
 
-const REJECTION: Record<string, string> = {
+const rejection = (g: GroupTerms): Record<string, string> => ({
   capacity_full: 'Der Termin ist leider voll.',
   rsvp_closed: 'Die Anmeldefrist ist abgelaufen.',
   occurrence_cancelled: 'Der Termin wurde abgesagt.',
   maybe_not_allowed: '„Vielleicht“ ist für diesen Termin nicht möglich.',
   forbidden: 'Dafür fehlt dir die Berechtigung.',
   not_found: 'Das gibt es nicht mehr.',
-  last_admin: 'Es muss mindestens eine Admin im Rudel bleiben.',
-  cannot_leave: 'Aus diesem Rudel kann man nicht austreten.',
-  rudel_archived: 'Das Rudel ist archiviert.',
+  last_admin: `Es muss mindestens eine Admin ${g.in} bleiben.`,
+  cannot_leave: `Aus ${g.this.dat} kann man nicht austreten.`,
+  rudel_archived: `${cap(g.the.nom)} ist archiviert.`,
   already_decided: 'Die Anfrage ist schon entschieden.',
   blocked: 'Diese Person kannst du nicht anschreiben.',
   locked: 'Das Thema ist gesperrt.',
@@ -277,7 +295,7 @@ const REJECTION: Record<string, string> = {
   too_many_participants: 'Eine Gruppe hat höchstens 10 Personen.',
   message_deleted: 'Die Nachricht wurde gelöscht.',
   not_a_group: 'Das geht nur in Gruppen.',
-};
+});
 
 interface ResultRow {
   id: string;
@@ -291,20 +309,21 @@ interface ResultRow {
 /** Ergebnisse von Commands, die die Person wissen muss: Ablehnung oder Warteliste statt Platz. */
 function ResultToasts() {
   const t = useTheme();
+  const g = useTerms();
   const db = usePowerSync();
   const { data } = useQuery<ResultRow>(Q_UNSEEN_RESULTS);
   const messages = useMemo(
     () =>
       data
         .map((r) => {
-          if (!r.ok) return { id: r.id, text: REJECTION[r.code ?? ''] ?? r.detail ?? 'Das hat nicht geklappt.', error: true };
+          if (!r.ok) return { id: r.id, text: rejection(g)[r.code ?? ''] ?? r.detail ?? 'Das hat nicht geklappt.', error: true };
           const res = r.result ? JSON.parse(r.result) : null;
           if (r.name === 'commitment.set' && res?.status === 'waitlist')
             return { id: r.id, text: `Der Termin ist voll – du stehst auf der Warteliste (Platz ${res.waitlist_pos}).`, error: false };
           return null;
         })
         .filter((m): m is { id: string; text: string; error: boolean } => m !== null),
-    [data],
+    [data, g],
   );
 
   // Erfolgreiche Ergebnisse ohne Hinweis sofort als gesehen markieren

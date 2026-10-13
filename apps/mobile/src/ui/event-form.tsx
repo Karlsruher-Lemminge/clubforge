@@ -6,6 +6,7 @@ import { useQuery } from '@powersync/react';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useTerms } from '../clubs/branding';
 import { useMyRudel } from '../data';
 import { useSession } from '../session';
 import { FS } from './fonts';
@@ -177,6 +178,7 @@ export function EventForm({
 }) {
   const { auth } = useSession();
   const { data: myRudel } = useMyRudel();
+  const g = useTerms();
   const [v, setV] = useState(initial);
   const [preview, setPreview] = useState<string[]>([]);
   const set = <K extends keyof EventValues>(k: K, x: EventValues[K]) => setV((p) => ({ ...p, [k]: x }));
@@ -286,7 +288,7 @@ export function EventForm({
           value={v.visibility}
           onChange={(x) => set('visibility', x)}
           options={[
-            ['rudel', 'Rudel'],
+            ['rudel', g.one],
             ['club', 'Ganzer Verein'],
             ['private', 'Nur Eingeladene'],
           ]}

@@ -1,7 +1,8 @@
 /**
  * Regel-Matrix der Benachrichtigungen (SPEC.md § 5) für die Einstellungsseite: Schlüssel, Beschriftung und Standardwerte.
  * Spiegel von server/clubforge/notify_rules.py (RULES); beide Seiten gemeinsam ändern. Zeilen für Funktionen, die es
- * noch nicht gibt (Mitfahrt, Umfragen, Neuigkeiten, Meldungen), erscheinen erst mit ihnen.
+ * noch nicht gibt (Mitfahrt, Umfragen, Neuigkeiten, Meldungen), erscheinen erst mit ihnen. Begriffe des Vereins stehen
+ * als Platzhalter (`{the.dat}`, siehe `fmtTerms`).
  */
 
 export type NotificationChannel = 'push' | 'mail' | 'bell';
@@ -28,7 +29,7 @@ const row = (key: string, group: string, label: string, ch: string, hint?: strin
 
 /** P = Push, M = Mail sofort, G = Glocke */
 export const NOTIFICATION_MATRIX: MatrixRow[] = [
-  row('event_created', 'Termine', 'Neuer Termin im Rudel', 'G'),
+  row('event_created', 'Termine', 'Neuer Termin {in}', 'G'),
   row('series_new_occurrence', 'Termine', 'Neuer Termin in einer Serie, die ich verfolge', 'PG'),
   row('occurrence_changed', 'Termine', 'Termin geändert (Zeit oder Ort)', 'PMG', 'Mail nur, wenn der Termin in weniger als 48 Stunden beginnt'),
   row('occurrence_cancelled', 'Termine', 'Termin abgesagt', 'PMG', 'Priorität hoch, wenn der Termin in weniger als 12 Stunden beginnt'),
@@ -42,8 +43,8 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('direct_message', 'Unterhaltungen', 'Neue Direktnachricht', 'P'),
   row('mention', 'Unterhaltungen', '@Erwähnung / Antwort auf meine Nachricht', 'PMG', 'Mail nur, wenn die Unterhaltung nach 24 Stunden noch ungelesen ist; kommt auch bei „Stumm“'),
   row('reaction', 'Unterhaltungen', 'Reaktion auf meine Nachricht', 'G', 'Gebündelt: ein Eintrag je Nachricht'),
-  row('rudel_join_request', 'Rudel', 'Beitrittsanfrage (an Rudel-Admins)', 'PG'),
-  row('rudel_join_decided', 'Rudel', 'Beitritt bestätigt, abgelehnt oder ins Rudel geholt', 'PG'),
+  row('rudel_join_request', '{one}', 'Beitrittsanfrage (an {compound}-Admins)', 'PG'),
+  row('rudel_join_decided', '{one}', 'Beitritt bestätigt, abgelehnt oder {into} geholt', 'PG'),
 ];
 
 /** Abweichung einer Person je Kanal; undefined/null = Standard. */

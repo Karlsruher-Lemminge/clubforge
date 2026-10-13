@@ -8,7 +8,7 @@
  * `Text` und `TextInput` ersetzen die aus react-native: sie wählen aus `fontWeight` den passenden Lato-Schnitt (ein
  * `fontWeight` auf einer geladenen Einzelschrift würde im Web Kunst-Fett erzeugen) und lassen `fontFamily` unberührt.
  */
-import { avatarColor, type CommitmentStatus, STATUS_LABEL } from '@clubforge/core';
+import { avatarColor, type CommitmentStatus, ensureContrast, mixHex, STATUS_LABEL } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Children, createContext, Fragment, isValidElement, type ReactNode, useContext, useEffect, useState } from 'react';
 import {
@@ -397,7 +397,7 @@ export function IconButton({
       style={(s) => [styles.iconButton, press(s as never), active && { backgroundColor: onNavy ? 'rgba(255,255,255,0.14)' : t.surface2 }, filled && { backgroundColor: t.primary }]}
     >
       <Icon size={size} color={color} strokeWidth={active ? 2 : 1.8} />
-      {count ? <Badge count={count} style={{ position: 'absolute', top: 2, right: 0 }} /> : null}
+      {count ? <Badge count={count} style={{ position: 'absolute', top: 5, right: 4 }} /> : null}
     </Pressable>
   );
 }
@@ -408,7 +408,7 @@ export function Badge({ count, label, testID, style, muted }: { count?: number; 
   const text = label ?? (count && count > 99 ? '99+' : String(count ?? ''));
   return (
     <View testID={testID} style={[styles.badge, { backgroundColor: muted ? t.surface2 : t.signal }, style]}>
-      <Text style={{ color: muted ? t.muted : t.onSignal, fontSize: FS.xs, fontWeight: '900' }}>{text}</Text>
+      <Text style={{ color: muted ? t.muted : t.onSignal, fontSize: 11, lineHeight: 14, fontWeight: '900' }}>{text}</Text>
     </View>
   );
 }
@@ -623,6 +623,32 @@ export function StatusPill({ label, color, testID }: { label: string; color: str
 }
 export const Pill = StatusPill;
 
+/**
+ * Kleine Chips mit den Rudeln/Gruppen eines Termins in deren Farbe: getönte Fläche, Schrift auf AA gebracht.
+ * `onNavy` für die Kopfzeile der Detailseite (dort bleibt die Schrift weiß, nur der Punkt trägt die Farbe).
+ */
+export function GroupChips({ groups, onNavy, testID }: { groups: { id: string; name: string; color: string | null }[]; onNavy?: boolean; testID?: string }) {
+  const t = useTheme();
+  if (!groups.length) return null;
+  return (
+    <View testID={testID} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      {groups.map((g) => {
+        const color = /^#[0-9a-f]{6}$/i.test(g.color ?? '') ? (g.color as string) : t.primary;
+        const bg = onNavy ? 'rgba(255,255,255,0.14)' : mixHex(t.surface, color, t.dark ? 0.28 : 0.14);
+        const fg = onNavy ? t.onNavy : ensureContrast(color, bg, 4.5, t.dark ? 1 : -1);
+        return (
+          <View key={g.id} testID={`${testID ?? 'group-chip'}-${g.id}`} style={[styles.groupChip, { backgroundColor: bg }]}>
+            <View style={[styles.groupDot, { backgroundColor: color }]} />
+            <Text numberOfLines={1} style={{ color: fg, fontSize: 11, lineHeight: 14, fontWeight: '700', flexShrink: 1 }}>
+              {g.name}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Initialen auf der gespeicherten Farbe; ohne sie leitet sich die Farbe aus der ID ab (F-MEM-04 AK2). */
 export function Avatar({ name, color, size = 32, id, icon: Icon }: { name?: string | null; color?: string | null; size?: number; id?: string | null; icon?: IconType }) {
   const t = useTheme();
@@ -732,7 +758,9 @@ const styles = StyleSheet.create({
   stripe: { width: 4, alignSelf: 'stretch', borderRadius: 2, marginVertical: 2 },
   button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
   iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  groupChip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 20, maxWidth: 220, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
+  groupDot: { width: 7, height: 7, borderRadius: 3.5 },
+  badge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   segmented: { flexDirection: 'row', borderRadius: 10, padding: 3 },

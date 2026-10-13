@@ -1,5 +1,5 @@
 /** Aussehen des aktiven Vereins: aus dem Manifest, sonst aus der Build-Konfiguration (`CLUB`). */
-import { type ClubManifest, DEFAULT_COLORS, type ThemeColors } from '@clubforge/core';
+import { type ClubManifest, DEFAULT_COLORS, DEFAULT_GROUP, type GroupTerms, groupTerms, groupTermsOf, type ThemeColors } from '@clubforge/core';
 import { createContext, useContext } from 'react';
 
 import { CLUB } from '../config';
@@ -9,8 +9,8 @@ export interface Branding {
   /** Weißes Logo für Navy-Grund; `null` heißt: Wortmarke in Fjalla One. */
   logo: string | null;
   colors: { light: ThemeColors; dark: ThemeColors };
-  groupOne: string;
-  groupOther: string;
+  /** Begriff für Rudel/Gruppen samt Artikeln und Fällen (`useTerms`). */
+  terms: GroupTerms;
 }
 
 export const DEFAULT_BRANDING: Branding = {
@@ -20,22 +20,22 @@ export const DEFAULT_BRANDING: Branding = {
     light: { primary: CLUB.primary, navy: CLUB.dark, accent: CLUB.accent, signal: CLUB.signal },
     dark: { ...DEFAULT_COLORS.dark, primary: CLUB.accent, accent: CLUB.accent, background: CLUB.dark },
   },
-  groupOne: 'Rudel',
-  groupOther: 'Rudel',
+  terms: groupTerms(DEFAULT_GROUP.one, DEFAULT_GROUP.other, DEFAULT_GROUP.gender),
 };
 
 export function brandingOf(m: ClubManifest | null): Branding {
   if (!m) return DEFAULT_BRANDING;
-  const terms = m.terms.de ?? {};
   return {
     name: m.club.name,
     logo: m.club.logo ?? m.club.wordmark.dark,
     colors: m.theme,
-    groupOne: terms['group.one'] ?? DEFAULT_BRANDING.groupOne,
-    groupOther: terms['group.other'] ?? DEFAULT_BRANDING.groupOther,
+    terms: groupTermsOf(m),
   };
 }
 
 export const BrandingContext = createContext<Branding>(DEFAULT_BRANDING);
 
 export const useBranding = () => useContext(BrandingContext);
+
+/** Begriffe des aktiven Vereins für Texte: `const g = useTerms(); … ${g.the.nom} …` (Satzanfang: `cap(...)`). */
+export const useTerms = () => useContext(BrandingContext).terms;

@@ -16,11 +16,13 @@ import {
   setReaction,
   systemMessageText,
   unblockMember,
+  cap,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { useTerms } from '../clubs/branding';
 import { type MessageRow, useConversation, useMentionCandidates, useMessages, useMyBlocks } from '../data';
 import { useSession, useMe } from '../session';
 import { FS } from './fonts';
@@ -70,6 +72,7 @@ export function Chat({ conversationId, occurrenceId }: { conversationId: string 
 
 function ChatView({ conversationId, occurrenceId }: { conversationId: string; occurrenceId?: string }) {
   const t = useTheme();
+  const g = useTerms();
   const db = usePowerSync();
   const me = useMe();
   const { auth } = useSession();
@@ -194,10 +197,10 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
   // ------------------------------------------------------------ Schreibrechte als Hinweis (der Server entscheidet)
   let blockedReason: string | null = null;
   if (conv) {
-    if (conv.rudel_archived_at) blockedReason = 'Dieses Rudel ist archiviert – Schreiben ist nicht mehr möglich.';
+    if (conv.rudel_archived_at) blockedReason = `${cap(g.this.nom)} ist archiviert – Schreiben ist nicht mehr möglich.`;
     else if (conv.kind === 'channel' && !(isAdmin || conv.channel_post > 0)) blockedReason = 'In diesem Kanal schreiben nur bestimmte Personen.';
     else if (conv.kind === 'topic' && conv.locked) blockedReason = 'Dieses Thema ist gesperrt.';
-    else if (conv.kind === 'topic' && conv.admins_only_post && !isAdmin) blockedReason = 'In diesem Thema schreiben nur Rudel-Admins.';
+    else if (conv.kind === 'topic' && conv.admins_only_post && !isAdmin) blockedReason = `In diesem Thema schreiben nur ${g.compound}-Admins.`;
     else if (conv.kind === 'dm' && !parseIds(conv.participant_ids).includes(me)) blockedReason = 'Du bist nicht mehr Teil dieser Unterhaltung.';
   }
 
@@ -412,7 +415,7 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
               {options.map((o) => (
                 <Pressable key={o.id} testID="mention-option" accessibilityRole="button" onPress={() => pickMention(o)} style={styles.option}>
                   <Avatar name={o.display_name} color={o.avatar_color} size={24} />
-                  <Text style={{ color: t.text, fontSize: FS.md }}>{o.id === '*' ? '@alle (alle Mitglieder des Rudels)' : o.display_name}</Text>
+                  <Text style={{ color: t.text, fontSize: FS.md }}>{o.id === '*' ? `@alle (alle Mitglieder ${g.the.gen})` : o.display_name}</Text>
                 </Pressable>
               ))}
             </View>

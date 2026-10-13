@@ -102,6 +102,8 @@ const event = new Table({
   place_id: column.text,
   /** JSON-Array der Verantwortlichen (nur Anzeige; Rechte prüft der Server) */
   responsible_ids: column.text,
+  /** JSON-Array der Ziel-Rudel (nur bei Sichtbarkeit „rudel“, sonst []); Anzeige-Kopie von event_rudel */
+  rudel_ids: column.text,
   created_by: column.text,
 });
 

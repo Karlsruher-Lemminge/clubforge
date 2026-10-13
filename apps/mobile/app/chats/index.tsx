@@ -9,14 +9,15 @@ import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { CalendarDays } from '../../src/ui/icons';
 import { Avatar, Badge, Chip, EmptyState, Group, HScroll, ListRow, PrimaryAction, Screen, ScreenHeader, Text } from '../../src/ui/kit';
+import { useTerms } from '../../src/clubs/branding';
 import { useTheme } from '../../src/ui/theme';
 
 type Filter = 'all' | 'unread' | 'dm' | 'rudel' | 'event';
-const FILTERS: [Filter, string][] = [
+const filters = (rudel: string): [Filter, string][] => [
   ['all', 'Alle'],
   ['unread', 'Ungelesen'],
   ['dm', 'Direkt'],
-  ['rudel', 'Rudel'],
+  ['rudel', rudel],
   ['event', 'Termine'],
 ];
 
@@ -31,6 +32,7 @@ function when(iso: string | null): string {
 
 export default function Chats() {
   const t = useTheme();
+  const g = useTerms();
   const me = useMe();
   const { data, isLoading } = useChats();
   const [filter, setFilter] = useState<Filter>('all');
@@ -40,7 +42,7 @@ export default function Chats() {
     <Screen testID="chats">
       <ScreenHeader title="Chats" actions={<PrimaryAction testID="chat-new" label="Neue Nachricht" onPress={() => router.push('/chats/neu')} />} />
       <HScroll>
-        {FILTERS.map(([id, label]) => (
+        {filters(g.one).map(([id, label]) => (
           <Chip key={id} testID={`chip-${id}`} label={label} selected={filter === id} onPress={() => setFilter(id)} />
         ))}
       </HScroll>
@@ -54,7 +56,7 @@ export default function Chats() {
           <Group>
             {rows.map((c) => {
               const title = chatTitle(c);
-              const sub = chatSubtitle(c);
+              const sub = chatSubtitle(c, g.one);
               const lastText = c.last_deleted_at ? 'Nachricht gelöscht' : (c.last_body ?? '');
               const preview = !c.last_at
                 ? 'Noch keine Nachrichten'

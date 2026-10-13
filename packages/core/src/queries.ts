@@ -3,6 +3,13 @@
  * nie eigenes SQL (SPEC-v2 § 13.2 Punkt 5).
  */
 
+/**
+ * Ziel-Rudel/-Gruppen eines Termins als JSON `[{id, name, color}]` für den Chip. Nur Rudel, die die Person selbst
+ * synchronisiert hat (sie sieht den Termin ja als Mitglied); sonst fehlt der Eintrag.
+ */
+const EVENT_GROUPS = `(SELECT json_group_array(json_object('id', r.id, 'name', r.name, 'color', r.color))
+          FROM json_each(coalesce(e.rudel_ids, '[]')) j JOIN rudel r ON r.id = j.value) AS groups`;
+
 /** Kommende Termine mit eigener Zusage, Belegung und offenen Commands. */
 export const Q_UPCOMING = `
   SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason,
@@ -12,7 +19,7 @@ export const Q_UPCOMING = `
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
          s.going, s.maybe, s.waitlist,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
-         e.color
+         e.color, ${EVENT_GROUPS}
   FROM occurrence o
   JOIN event e ON e.id = o.event_id
   LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = ?1
@@ -36,7 +43,8 @@ export const Q_OCCURRENCE = `
          -- Hinweis für den Bearbeiten-Knopf; die verbindliche Prüfung macht der Server (GET /events/{id}: can_edit)
          (e.created_by = ?2 OR coalesce((SELECT is_club_admin FROM member WHERE id = ?2), 0)
           OR (e.visibility = 'rudel' AND EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = ?2 AND rm.role = 'admin')))
-           AS may_edit
+           AS may_edit,
+         ${EVENT_GROUPS}
   FROM occurrence o
   JOIN event e ON e.id = o.event_id
   LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = ?2

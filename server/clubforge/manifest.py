@@ -46,7 +46,8 @@ def build_manifest(s: Settings, oidc: dict) -> dict:
                      "signal": c.signal_dark, "background": c.dark},
             "fonts": {"heading": "Fjalla One", "body": "Lato"},
         },
-        "terms": {"de": {"group.one": c.group_one, "group.other": c.group_other}},
+        "terms": {"de": {"group.one": c.group_one, "group.other": c.group_other, "group.gender": c.group.gender,
+                        **({"group.compound": c.group_compound} if c.group_compound else {})}},
         "auth": {
             "issuer": oidc["issuer"],
             "client_id_native": oidc["native"]["client_id"],

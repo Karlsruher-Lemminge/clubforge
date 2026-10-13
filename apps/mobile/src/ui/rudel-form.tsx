@@ -1,9 +1,10 @@
-/** Formular zum Anlegen und Bearbeiten eines Rudels (F-RUD-05). Rudel-Admins ändern Beschreibung, Icon und Farbe,
+/** Formular zum Anlegen und Bearbeiten eines Rudels/einer Gruppe (F-RUD-05). Rudel-Admins ändern Beschreibung, Icon und Farbe,
  *  Vereins-Admins zusätzlich Name, Sichtbarkeit und Abteilung (`full`). */
 import type { RudelVisibility } from '@clubforge/core';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useTerms } from '../clubs/branding';
 import { useDepartments } from '../data';
 import { FS } from './fonts';
 import { Check } from './icons';
@@ -39,6 +40,7 @@ export function RudelForm({
 }) {
   const [v, setV] = useState(initial);
   const t = useTheme();
+  const g = useTerms();
   const { data: departments } = useDepartments();
   const set = <K extends keyof RudelFormValues>(k: K, x: RudelFormValues[K]) => setV((p) => ({ ...p, [k]: x }));
   const valid = v.name.trim().length >= 2;
@@ -90,7 +92,7 @@ export function RudelForm({
                 <Chip key={k} testID={`vis-${k}`} label={VISIBILITY[k].label} selected={v.visibility === k} onPress={() => set('visibility', k)} />
               ))}
             </View>
-            <Text style={{ fontSize: FS.sm, color: t.muted }}>{VISIBILITY[v.visibility].hint}</Text>
+            <Text style={{ fontSize: FS.sm, color: t.muted }}>{VISIBILITY[v.visibility].hint(g)}</Text>
           </Section>
         </>
       ) : null}

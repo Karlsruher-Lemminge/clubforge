@@ -16,6 +16,7 @@ from sqlalchemy import Connection, text
 
 from . import authz
 from .auth import CurrentPrincipal
+from .config import settings
 from .db import tx
 from .errors import Problem
 from .ids import stable
@@ -86,7 +87,7 @@ class EventFields(BaseModel):
     @model_validator(mode="after")
     def _targets(self) -> "EventFields":
         if self.visibility == "rudel" and not self.rudel_ids:
-            raise ValueError("Mindestens ein Rudel wählen")
+            raise ValueError(f"Mindestens {settings.club.group.a['nom']} wählen")
         if self.until_local and self.until_local < self.local_start.date():
             raise ValueError("Ende der Serie liegt vor dem Beginn")
         return self

@@ -4,11 +4,11 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { type UpcomingRow, useCanCreateEvent, useUpcoming } from '../src/data';
+import { eventGroups, type UpcomingRow, useCanCreateEvent, useUpcoming } from '../src/data';
 import { dayParts } from '../src/ui/dates';
 import { FAMILY, FS } from '../src/ui/fonts';
 import { Plus } from '../src/ui/icons';
-import { Button, EmptyState, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
+import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
 
 const DAY = 86_400_000;
@@ -117,7 +117,12 @@ function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
       }
       title={o.title}
       titleStyle={{ textDecorationLine: cancelled ? 'line-through' : 'none', color: cancelled ? t.muted : t.text }}
-      subtitle={[where, count].filter(Boolean).join(', ')}
+      subtitle={
+        <View style={{ gap: 4 }}>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{[where, count].filter(Boolean).join(', ')}</Text>
+          <GroupChips testID={`occ-groups-${o.id}`} groups={eventGroups(o)} />
+        </View>
+      }
       trailing={<MyStatus t={t} o={o} />}
     />
   );

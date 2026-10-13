@@ -33,7 +33,7 @@ export function LoginScreen({ reason }: { reason?: string }) {
         <Text accessibilityRole="header" style={brand.logo ? styles.srOnly : styles.brand}>
           {brand.name}
         </Text>
-        <Text style={styles.sub}>Termine, Zusagen und Rudel – auch offline.</Text>
+        <Text style={styles.sub}>Termine, Zusagen und {brand.terms.other} – auch offline.</Text>
         {reason ? (
           <Text accessibilityRole="alert" style={styles.reason}>
             {reason}
