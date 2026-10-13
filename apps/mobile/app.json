@@ -6,8 +6,13 @@
     "version": "0.1.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
-    "ios": { "bundleIdentifier": "org.clubforge.app", "supportsTablet": true },
-    "android": { "package": "org.clubforge.app" },
+    "ios": {
+      "bundleIdentifier": "org.clubforge.app",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "org.clubforge.app"
+    },
     "web": {
       "bundler": "metro",
       "output": "single",
@@ -17,6 +22,17 @@
       "themeColor": "#095291",
       "backgroundColor": "#f4f7fb"
     },
-    "plugins": ["expo-router", "expo-secure-store", "expo-web-browser"]
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser"
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "da4240c9-50c1-468c-b2a8-dffa9b04a0a2"
+      }
+    },
+    "owner": "cygnusb"
   }
 }
