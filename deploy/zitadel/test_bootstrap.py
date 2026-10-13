@@ -1,0 +1,172 @@
+"""Test für `ensure_native_redirects` gegen eine gefälschte Zitadel-Management-API (nur Standardbibliothek).
+
+Die Antworten haben die Form der Zitadel-v4-Management-API (`/management/v1/projects/{id}/apps/_search`,
+`GET …/apps/{appId}` mit `app.oidcConfig`, `PUT …/oidc_config`). Aufruf im Repo-Wurzelverzeichnis:
+
+  docker run --rm -v "$PWD/deploy/zitadel:/z:ro" -w /z python:3.13-slim python -B -m unittest -v test_bootstrap
+"""
+
+import json
+import os
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+os.environ.update(APP_ORIGIN="https://app.example.org", LOGIN_ORIGIN="https://login.example.org",
+                  TEST_USER_PASSWORD="x", NATIVE_REDIRECT_URI="org.example.app:/oauth/neu")
+import bootstrap  # noqa: E402
+
+PROJECT = "300000000000000001"
+APP_ID = "300000000000000002"
+
+
+def native_config(redirects: list[str]) -> dict:
+    """oidcConfig, wie Zitadel sie beim Lesen liefert (inkl. Felder, die beim Schreiben nicht zurückgegeben werden)."""
+    return {
+        "redirectUris": redirects,
+        "responseTypes": ["OIDC_RESPONSE_TYPE_CODE"],
+        "grantTypes": ["OIDC_GRANT_TYPE_AUTHORIZATION_CODE"],
+        "appType": "OIDC_APP_TYPE_NATIVE",
+        "clientId": "300000000000000003@clubforge",
+        "authMethodType": "OIDC_AUTH_METHOD_TYPE_NONE",
+        "postLogoutRedirectUris": [f"{u}/logout" for u in redirects],
+        "version": "OIDC_VERSION_1_0",
+        "devMode": True,
+        "accessTokenType": "OIDC_TOKEN_TYPE_JWT",
+        "accessTokenRoleAssertion": False,
+        "idTokenRoleAssertion": False,
+        "idTokenUserinfoAssertion": True,
+        "clockSkew": "0s",
+        "additionalOrigins": [],
+        "allowedOrigins": [],
+        "skipNativeAppSuccessPage": False,
+    }
+
+
+class FakeZitadel(BaseHTTPRequestHandler):
+    state: dict = {}
+
+    def log_message(self, *args):
+        pass
+
+    def _send(self, code: int, body: dict) -> None:
+        data = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _body(self) -> dict:
+        return json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+
+    def do_POST(self):
+        body = self._body()
+        self.state["calls"].append(("POST", self.path, body))
+        assert self.headers["Authorization"] == "Bearer tok"
+        if self.path == f"/management/v1/projects/{PROJECT}/apps/_search":
+            apps = [a for a in self.state["apps"] if a["name"] == body["queries"][0]["nameQuery"]["name"]]
+            return self._send(200, {"details": {"totalResult": str(len(apps))}, "result": apps})
+        self._send(404, {"code": 5, "message": "Not Found"})
+
+    def do_GET(self):
+        self.state["calls"].append(("GET", self.path, None))
+        for app in self.state["apps"]:
+            if self.path == f"/management/v1/projects/{PROJECT}/apps/{app['id']}":
+                return self._send(200, {"app": app})
+        self._send(404, {"code": 5, "message": "Not Found"})
+
+    def do_PUT(self):
+        body = self._body()
+        self.state["calls"].append(("PUT", self.path, body))
+        app = next((a for a in self.state["apps"]
+                    if self.path == f"/management/v1/projects/{PROJECT}/apps/{a['id']}/oidc_config"), None)
+        if app is None:
+            return self._send(404, {"code": 5, "message": "Not Found"})
+        if self.state.get("put_fails"):
+            return self._send(403, {"code": 7, "message": "missing permission"})
+        # Zitadel ersetzt die Konfiguration; lesende Felder (clientId, version, allowedOrigins) sind keine Eingabe
+        app["oidcConfig"].update(body)
+        self._send(200, {"details": {"sequence": "7", "changeDate": "2026-10-13T12:00:00Z"}})
+
+
+class EnsureNativeRedirects(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = HTTPServer(("127.0.0.1", 0), FakeZitadel)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        bootstrap.API = f"http://127.0.0.1:{cls.server.server_port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+
+    def setUp(self):
+        legacy = bootstrap.LEGACY_NATIVE_REDIRECT
+        FakeZitadel.state = {"calls": [], "apps": [
+            {"id": APP_ID, "name": "native", "state": "APP_STATE_ACTIVE", "oidcConfig": native_config([legacy])},
+            {"id": "300000000000000009", "name": "web", "oidcConfig": native_config(["https://app.example.org/cb"])},
+        ]}
+
+    def puts(self):
+        return [c for c in FakeZitadel.state["calls"] if c[0] == "PUT"]
+
+    def test_fehlende_rueckleitung_wird_ergaenzt(self):
+        bootstrap.ensure_native_redirects("tok", PROJECT)
+        (put,) = self.puts()
+        self.assertEqual(put[1], f"/management/v1/projects/{PROJECT}/apps/{APP_ID}/oidc_config")
+        cfg = FakeZitadel.state["apps"][0]["oidcConfig"]
+        # Bestehendes bleibt, Neues kommt hinten dran (auch beim Abmelden)
+        self.assertEqual(cfg["redirectUris"], [bootstrap.LEGACY_NATIVE_REDIRECT, "org.example.app:/oauth/neu"])
+        self.assertEqual(cfg["postLogoutRedirectUris"],
+                         [f"{bootstrap.LEGACY_NATIVE_REDIRECT}/logout", "org.example.app:/oauth/neu/logout"])
+
+    def test_put_ersetzt_nichts_anderes(self):
+        before = native_config([bootstrap.LEGACY_NATIVE_REDIRECT])
+        bootstrap.ensure_native_redirects("tok", PROJECT)
+        (put,) = self.puts()
+        body = put[2]
+        for key in bootstrap.OIDC_KEEP:
+            if key in before:
+                self.assertEqual(body[key], before[key], key)
+        # Nur Eingabefelder der Management-API, keine lesenden (clientId, version, allowedOrigins)
+        self.assertFalse({"clientId", "version", "allowedOrigins"} & set(body))
+        self.assertEqual(body["appType"], "OIDC_APP_TYPE_NATIVE")
+        self.assertEqual(body["authMethodType"], "OIDC_AUTH_METHOD_TYPE_NONE")
+        self.assertTrue(body["devMode"])
+
+    def test_zweiter_lauf_aendert_nichts(self):
+        bootstrap.ensure_native_redirects("tok", PROJECT)
+        bootstrap.ensure_native_redirects("tok", PROJECT)
+        self.assertEqual(len(self.puts()), 1)
+
+    def test_nur_abmelde_rueckleitung_fehlt(self):
+        cfg = FakeZitadel.state["apps"][0]["oidcConfig"]
+        cfg["redirectUris"] = list(bootstrap.NATIVE_REDIRECTS)
+        cfg["postLogoutRedirectUris"] = [bootstrap.NATIVE_LOGOUT_REDIRECTS[1]]
+        bootstrap.ensure_native_redirects("tok", PROJECT)
+        (put,) = self.puts()
+        self.assertEqual(put[2]["redirectUris"], bootstrap.NATIVE_REDIRECTS)
+        self.assertEqual(put[2]["postLogoutRedirectUris"],
+                         [bootstrap.NATIVE_LOGOUT_REDIRECTS[1], bootstrap.NATIVE_LOGOUT_REDIRECTS[0]])
+
+    def test_vollstaendig_kein_put(self):
+        cfg = FakeZitadel.state["apps"][0]["oidcConfig"]
+        cfg["redirectUris"] = list(bootstrap.NATIVE_REDIRECTS)
+        cfg["postLogoutRedirectUris"] = list(bootstrap.NATIVE_LOGOUT_REDIRECTS)
+        bootstrap.ensure_native_redirects("tok", PROJECT)
+        self.assertEqual(self.puts(), [])
+
+    def test_ohne_native_app_kein_put(self):
+        FakeZitadel.state["apps"] = [a for a in FakeZitadel.state["apps"] if a["name"] != "native"]
+        bootstrap.ensure_native_redirects("tok", PROJECT)
+        self.assertEqual(self.puts(), [])
+
+    def test_fehler_der_api_bricht_ab(self):
+        FakeZitadel.state["put_fails"] = True
+        with self.assertRaisesRegex(RuntimeError, "403"):
+            bootstrap.ensure_native_redirects("tok", PROJECT)
+
+
+if __name__ == "__main__":
+    unittest.main()

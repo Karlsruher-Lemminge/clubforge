@@ -24,6 +24,8 @@ docker compose -f deploy/compose.yaml --profile tools run --rm tests
 docker compose -f deploy/compose.yaml --profile tools run --rm tests pytest -q tests/test_contract.py
 # Testverein neu anlegen (nur in leere Datenbank)
 docker compose -f deploy/compose.yaml --profile tools run --rm seed
+# kleiner, rein fiktiver Radsport-Verein „Radtreff Beispiel“ (80 Mitglieder) statt des Standard-Datensatzes
+CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run --rm seed
 ```
 
 - Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist

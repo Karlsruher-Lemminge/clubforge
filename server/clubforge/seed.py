@@ -8,8 +8,13 @@ Aufruf:
   python -m clubforge.seed chats      # Themen, Event-Chats, Direktnachrichten, Blockade, Lesestand (idempotent)
   python -m clubforge.seed profiles   # Eintrittsjahre, Abteilungen, Profilfelder mit Freigaben (idempotent)
   python -m clubforge.seed notifications  # Einstellungen zu Benachrichtigungen, Ruhezeiten, Stufen (idempotent)
+
+Themenvariante: `CF_SEED_THEME=radsport` erzeugt statt des Lemminge-Datensatzes einen kleinen, rein fiktiven
+Radsport-Verein („Radtreff Beispiel“, 80 Mitglieder). Schlüssel (Slugs, IDs) bleiben gleich, nur Anzeigetexte und
+Größen ändern sich. Ohne Wert bleibt der Standard-Datensatz unverändert. `rcb` gilt als alter Name von `radsport`.
 """
 
+import os
 import random
 import sys
 from datetime import UTC, date, datetime, time, timedelta
@@ -58,6 +63,72 @@ PHRASES = [
 ]
 TOPICS = ["Schwimmtraining", "Koppeltraining", "Techniktraining", "Lauftreff", "Radausfahrt", "Loipentraining",
           "Krafttraining", "Freiwasserschwimmen"]
+# Anzeigenamen der festen Rudel und Termine (Schlüssel bleiben, weil die Fixtures und E2E-Tests sie benutzen)
+FIXED_RUDEL = {
+    "alle": "Alle Mitglieder", "schwimmen": "Schwimmen Frühgruppe", "rad": "Radsport Feierabend",
+    "lauf": "Lauf-Treff", "kasse": "Orga Kasse", "wettkampf": "Triathlon Wettkampf",
+}
+EVENT_NAMES = {"schwimmtraining": ("Schwimmtraining", "Hallenbad (fiktiv), Bahn 3"),
+               "koppeltraining": ("Koppeltraining Rad + Lauf", "Parkplatz am Waldrand (fiktiv)"),
+               "vereinsabend": ("Vereinsabend", "Vereinsheim (fiktiv)"),
+               "wettkampfbesprechung": ("Wettkampfbesprechung", None),
+               "club": ["Vereinslauf", "Arbeitseinsatz", "Infoabend", "Saisonabschluss"]}
+# Texte der Fixtures (rudel, events, chats, profiles)
+TEXT = {
+    "dept_triathlon": "Triathlon", "dept_rad": "Radsport", "dept_langlauf": "Skilanglauf",
+    "auto_rudel": "Triathlon allgemein", "auto_rudel_desc": "Abteilungs-Rudel Triathlon (fiktiv)",
+    "archiv_rudel": "Wintertraining 2019 (archiviert)",
+    "place_1": "Hallenbad Nord", "place_2": "Sportpark Süd",
+    "topic_lager": "Trainingslager 2027", "topic_ankuendigung": "Ankündigungen der Trainer",
+    "msg_ankuendigung": "Die Hallenzeiten für den Winter stehen fest.",
+    "topic_altlast": "Saison 2025 (abgeschlossen)", "topic_chronik": "Chronik der Saison",
+    "topic_rad": "Radausfahrt Sonntag",
+    "msg_training": "Heute Bahn 3 und 4, bitte Pull-Buoys mitbringen.",
+    "about_mia": "Triathletin seit 2019, gern früh im Wasser. (fiktiv)",
+    "dm_fahrt": "Fahrgemeinschaft Durlach",
+}
+
+# Themenvariante über CF_SEED_THEME: radsport = kleiner Radsport-Verein „Radtreff Beispiel“ (rein fiktiv)
+THEME = {"rcb": "radsport"}.get(os.environ.get("CF_SEED_THEME", ""), os.environ.get("CF_SEED_THEME", ""))
+if THEME not in ("", "radsport"):
+    sys.exit(f"Unbekanntes CF_SEED_THEME: {THEME!r} (erlaubt: radsport)")
+if THEME == "radsport":
+    N_MEMBERS, N_RUDEL, N_MESSAGES = 80, 14, 2000
+    SPORTS = [("Rennrad", "rad", "#2ea3f2"), ("Gravel", "rad", "#a0522d"), ("MTB", "rad", "#3a9a5b"),
+              ("Stadt", "allgemein", "#4696e3"), ("Werkstatt", "kraft", "#8a5cc2")]
+    GROUPS = ["Frühstart", "Feierabend", "Sonntag", "Hügel", "Langstrecke", "Genuss", "Tempo", "Fluss", "Waldrunde"]
+    PHRASES = [
+        "Wer ist heute bei der {t} dabei?", "Ich komme etwas später, fahrt schon los.", "Denkt an Licht und Helm!",
+        "Treffpunkt wie immer am Brunnen.", "Heute {n} Hügelsprints, wer macht mit?",
+        "Hat jemand einen Ersatzschlauch dabei?", "Super Ausfahrt gestern, danke an alle!",
+        "Wetter sieht gut aus, wir fahren die lange Runde.", "Kann jemand die Führung übernehmen?",
+        "Ich suche noch Mitfahrer zur Tour am Sonntag.", "Die neue Strecke steht im Kalender.",
+        "Wer hat Lust auf eine lockere Runde?", "Bitte tragt euch in die Liste ein.",
+    ]
+    TOPICS = ["Feierabendrunde", "Langstreckentour", "Gravelrunde", "Einsteigerausfahrt", "Technikkurs",
+              "Schrauberabend", "Sonntagstour", "Waldrunde"]
+    FIXED_RUDEL = {
+        "alle": "Alle Mitglieder", "schwimmen": "Feierabendrunde", "rad": "Langstrecke", "lauf": "Gravel",
+        "kasse": "Orga", "wettkampf": "Rennrad-Einsteiger",
+    }
+    EVENT_NAMES = {"schwimmtraining": ("Feierabendrunde", "Treffpunkt Brunnen (fiktiv)"),
+                   "koppeltraining": ("Gravel-Tour Waldrunde", "Parkplatz am Waldrand (fiktiv)"),
+                   "vereinsabend": ("Vereinsabend", "Vereinsheim (fiktiv)"),
+                   "wettkampfbesprechung": ("Einsteiger-Infoabend", None),
+                   "club": ["Saisonauftakt", "Schrauberabend", "Infoabend", "Saisonabschluss"]}
+    TEXT.update({
+        "dept_triathlon": "Rennrad", "dept_rad": "Gravel & MTB", "dept_langlauf": "Werkstatt",
+        "auto_rudel": "Rennrad allgemein", "auto_rudel_desc": "Abteilungs-Rudel Rennrad (fiktiv)",
+        "archiv_rudel": "Rollentraining 2019 (archiviert)",
+        "place_1": "Treffpunkt Brunnen", "place_2": "Waldparkplatz",
+        "topic_lager": "Trainingslager 2027", "topic_ankuendigung": "Ankündigungen der Tourenleitung",
+        "msg_ankuendigung": "Die Startzeiten für den Winter stehen fest.",
+        "topic_altlast": "Saison 2025 (abgeschlossen)", "topic_chronik": "Chronik der Saison",
+        "topic_rad": "Sonntagstour",
+        "msg_training": "Heute Treffpunkt Brunnen, bitte Ersatzschlauch mitbringen.",
+        "about_mia": "Radfahrerin seit 2019, gern früh unterwegs. (fiktiv)",
+        "dm_fahrt": "Fahrgemeinschaft zur Waldrunde",
+    })
 
 
 def connect() -> psycopg.Connection:
@@ -102,12 +173,12 @@ def build() -> None:
     # ------------------------------------------------ Rudel
     rudel: list[tuple] = []
     fixed = {
-        "alle": ("Alle Mitglieder", "open", "all_members", "allgemein", "#095291"),
-        "schwimmen": ("Schwimmen Frühgruppe", "open", "normal", "schwimmen", "#2a7fc1"),
-        "rad": ("Radsport Feierabend", "open", "normal", "rad", "#e0662b"),
-        "lauf": ("Lauf-Treff", "open", "normal", "laufen", "#3a9a5b"),
-        "kasse": ("Orga Kasse", "private", "normal", "allgemein", "#021934"),
-        "wettkampf": ("Triathlon Wettkampf", "request", "normal", "allgemein", "#095291"),
+        "alle": (FIXED_RUDEL["alle"], "open", "all_members", "allgemein", "#095291"),
+        "schwimmen": (FIXED_RUDEL["schwimmen"], "open", "normal", "schwimmen", "#2a7fc1"),
+        "rad": (FIXED_RUDEL["rad"], "open", "normal", "rad", "#e0662b"),
+        "lauf": (FIXED_RUDEL["lauf"], "open", "normal", "laufen", "#3a9a5b"),
+        "kasse": (FIXED_RUDEL["kasse"], "private", "normal", "allgemein", "#021934"),
+        "wettkampf": (FIXED_RUDEL["wettkampf"], "request", "normal", "allgemein", "#095291"),
     }
     rid: dict[str, UUID] = {}
     for key, (name, vis, kind, icon, color) in fixed.items():
@@ -179,19 +250,21 @@ def build() -> None:
         return at_local(d, hh, mm)
 
     tom, mia, pia, ada = persona_id["tom"], persona_id["mia"], persona_id["pia"], persona_id["ada"]
-    add_event("schwimmtraining", "Schwimmtraining", weekday_start(2, 19, 30), 90, "FREQ=WEEKLY;BYDAY=WE", "rudel",
-              [rid["schwimmen"]], [tom], tom, capacity=16, deadline=120, location="Hallenbad (fiktiv), Bahn 3")
-    add_event("koppeltraining", "Koppeltraining Rad + Lauf", weekday_start(5, 9, 0), 150, "FREQ=WEEKLY;BYDAY=SA",
-              "rudel", [rid["rad"], rid["lauf"]], [tom], tom, location="Parkplatz am Waldrand (fiktiv)")
-    add_event("vereinsabend", "Vereinsabend", at_local(TODAY + timedelta(days=21), 19, 0), 180, None, "club", [],
-              [ada], ada, location="Vereinsheim (fiktiv)")
+    add_event("schwimmtraining", EVENT_NAMES["schwimmtraining"][0], weekday_start(2, 19, 30), 90,
+              "FREQ=WEEKLY;BYDAY=WE", "rudel", [rid["schwimmen"]], [tom], tom, capacity=16, deadline=120,
+              location=EVENT_NAMES["schwimmtraining"][1])
+    add_event("koppeltraining", EVENT_NAMES["koppeltraining"][0], weekday_start(5, 9, 0), 150, "FREQ=WEEKLY;BYDAY=SA",
+              "rudel", [rid["rad"], rid["lauf"]], [tom], tom, location=EVENT_NAMES["koppeltraining"][1])
+    add_event("vereinsabend", EVENT_NAMES["vereinsabend"][0], at_local(TODAY + timedelta(days=21), 19, 0), 180, None,
+              "club", [], [ada], ada, location=EVENT_NAMES["vereinsabend"][1])
     add_event("ueberraschung", "Geburtstagsüberraschung", at_local(TODAY + timedelta(days=12), 18, 0), 120, None,
               "private", [], [ada], ada, pvis="responsible", invite=[pia, mia])
     add_event("kassenpruefung", "Kassenprüfung", at_local(TODAY + timedelta(days=30), 18, 30), 60, None, "rudel",
               [rid["kasse"]], [ada], ada)
     # Termin mit verschärfter Teilnehmerliste: nur Verantwortliche sehen die Zusagen
-    add_event("wettkampfbesprechung", "Wettkampfbesprechung", at_local(TODAY + timedelta(days=5), 20, 0), 60, None,
-              "rudel", [rid["wettkampf"]], [tom], tom, pvis="responsible")
+    add_event("wettkampfbesprechung", EVENT_NAMES["wettkampfbesprechung"][0],
+              at_local(TODAY + timedelta(days=5), 20, 0), 60, None, "rudel", [rid["wettkampf"]], [tom], tom,
+              pvis="responsible")
     for i, r in enumerate(normal_rudel):
         for j in range(rnd.choice([1, 1, 2])):
             title = f"{rnd.choice(TOPICS)} {rudel[[x[0] for x in rudel].index(r)][1].split()[-1]}"
@@ -204,7 +277,7 @@ def build() -> None:
                       pvis=rnd.choices(["all", "responsible"], [9, 1])[0])
     for i in range(20):
         d = TODAY + timedelta(days=rnd.randint(-60, 200))
-        kind = rnd.choice(["Vereinslauf", "Arbeitseinsatz", "Infoabend", "Saisonabschluss"])
+        kind = rnd.choice(EVENT_NAMES["club"])
         add_event(f"verein-{i}", f"{kind} {i + 1}",
                   at_local(d, rnd.choice([10, 14, 18]), 0), 120, None, "club", [], [ada], ada)
     for i in range(15):
@@ -329,7 +402,8 @@ def build() -> None:
 def rudel_fixture() -> None:
     """Ergänzt Rudel-Daten (F-RUD): Abteilungen, Vereinsrollen, Beitrittsanfragen, ein Abteilungs-Rudel und ein
     archiviertes Rudel. Idempotent, läuft auch auf einem bestehenden Testverein (Migration 0005 legt die Rollen an)."""
-    depts = {"triathlon": ("Triathlon", 1), "rad": ("Radsport", 2), "langlauf": ("Skilanglauf", 3)}
+    depts = {"triathlon": (TEXT["dept_triathlon"], 1), "rad": (TEXT["dept_rad"], 2),
+             "langlauf": (TEXT["dept_langlauf"], 3)}
     icon_dept = {"schwimmen": "triathlon", "laufen": "triathlon", "allgemein": "triathlon", "rad": "rad",
                  "langlauf": "langlauf"}
     p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
@@ -357,9 +431,9 @@ def rudel_fixture() -> None:
         # Abteilungs-Rudel: Mitgliedschaft kommt später aus easyVerein, hier schon als „auto“ markiert
         auto = stable("rudel", "tri-allgemein")
         conn.execute("""INSERT INTO rudel (id, name, slug, description, color, icon, visibility, kind, department_id)
-                        VALUES (%s, 'Triathlon allgemein', 'tri-allgemein', 'Abteilungs-Rudel Triathlon (fiktiv)',
+                        VALUES (%s, %s, 'tri-allgemein', %s,
                                 '#095291', 'allgemein', 'open', 'department_auto', %s) ON CONFLICT DO NOTHING""",
-                     (auto, stable("department", "triathlon")))
+                     (auto, TEXT["auto_rudel"], TEXT["auto_rudel_desc"], stable("department", "triathlon")))
         for who in ("tom", "mia"):
             conn.execute("""INSERT INTO rudel_membership (id, rudel_id, member_id, role, source)
                             VALUES (%s, %s, %s, %s, 'auto') ON CONFLICT DO NOTHING""",
@@ -370,8 +444,9 @@ def rudel_fixture() -> None:
         # Archiviertes Rudel: lesbar, aber kein Schreiben und kein Beitritt (F-RUD-05 AK3)
         old = stable("rudel", "archiv")
         conn.execute("""INSERT INTO rudel (id, name, slug, description, color, icon, visibility, kind, archived_at)
-                        VALUES (%s, 'Wintertraining 2019 (archiviert)', 'archiv', 'Nicht mehr aktiv (fiktiv)',
-                                '#8a5cc2', 'kraft', 'open', 'normal', now()) ON CONFLICT DO NOTHING""", (old,))
+                        VALUES (%s, %s, 'archiv', 'Nicht mehr aktiv (fiktiv)',
+                                '#8a5cc2', 'kraft', 'open', 'normal', now()) ON CONFLICT DO NOTHING""",
+                     (old, TEXT["archiv_rudel"]))
         conn.execute("""INSERT INTO rudel_membership (id, rudel_id, member_id, role)
                         VALUES (%s, %s, %s, 'admin') ON CONFLICT DO NOTHING""",
                      (stable("rudel_membership", old, p["tom"]), old, p["tom"]))
@@ -386,8 +461,8 @@ def events_fixture() -> None:
     """Ergänzt Daten für Termine und Serien (F-EVT-08/09): Vereinsorte und eine abweichende Verantwortliche für
     einen einzelnen Termin (Eva, nicht im Rudel). Idempotent."""
     eva = stable("member", PERSONAS["eva"][0])
-    places = [("hallenbad", "Hallenbad Nord", "Beispielweg 1, 76000 Musterstadt"),
-              ("sportpark", "Sportpark Süd", "Am Sportpark 5, 76000 Musterstadt")]
+    places = [("hallenbad", TEXT["place_1"], "Beispielweg 1, 76000 Musterstadt"),
+              ("sportpark", TEXT["place_2"], "Am Sportpark 5, 76000 Musterstadt")]
     with connect() as conn:
         for key, name, address in places:
             conn.execute("INSERT INTO place (id, name, address) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
@@ -468,21 +543,22 @@ def chats_fixture() -> None:
 
         # ---------------------------------------------- Themen
         t = stable("topic", "trainingslager")
-        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject="Trainingslager 2027"):
+        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject=TEXT["topic_lager"]):
             first = say(t, "1", tom, "Wir planen das Trainingslager im Frühjahr. Wer hat Interesse?", 300)
             say(t, "2", ole, "Ich wäre dabei, wenn es nicht in den Ferien liegt.", 280, reply="1")
             say(t, "3", mia, "Dabei! Gibt es schon einen Ort?", 240)
             say(t, "4", tom, "@Mia Wir denken an die Jugendherberge am See (fiktiv).", 90, mentions=[mia])
             read_until(t, mia, first)  # Mia: drei ungelesen, eine davon mit Erwähnung
         t = stable("topic", "ankuendigungen")
-        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject="Ankündigungen der Trainer", admins_only=True):
-            say(t, "1", tom, "Die Hallenzeiten für den Winter stehen fest.", 600)
+        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject=TEXT["topic_ankuendigung"],
+                  admins_only=True):
+            say(t, "1", tom, TEXT["msg_ankuendigung"], 600)
         t = stable("topic", "altlast")
-        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject="Saison 2025 (abgeschlossen)", locked=True):
+        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject=TEXT["topic_altlast"], locked=True):
             say(t, "1", tom, "Danke für die Saison! Das Thema ist geschlossen.", 5000)
         # Verlauf außerhalb des Sync-Fensters (90 Tage): die App holt ihn über REST nach (F-CHAT-03 AK12)
         t = stable("topic", "chronik")
-        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject="Chronik der Saison"):
+        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject=TEXT["topic_chronik"]):
             for i in range(6):
                 say(t, f"alt{i}", tom if i % 2 else mia, f"Alter Beitrag {i + 1}", (100 + 10 * i) * 24 * 60)
             neu = say(t, "neu", tom, "Aktueller Beitrag", 30)
@@ -493,7 +569,7 @@ def chats_fixture() -> None:
             say(t, "1", ada, "Bitte die Belege bis Monatsende hochladen.", 200)
             say(t, "2", pia, "Mache ich bis Freitag.", 150)
         t = stable("topic", "radausfahrt")
-        if create(t, "topic", mia, rudel_id=rudel["rad"], subject="Radausfahrt Sonntag"):
+        if create(t, "topic", mia, rudel_id=rudel["rad"], subject=TEXT["topic_rad"]):
             say(t, "1", mia, "Treffpunkt 9 Uhr am Vereinsheim, lockeres Tempo.", 400)
 
         # ---------------------------------------------- Event-Chats
@@ -515,7 +591,7 @@ def chats_fixture() -> None:
             ),
             (
                 "schwimmtraining", tom,
-                [(tom, "Heute Bahn 3 und 4, bitte Pull-Buoys mitbringen."), (mia, "Komme fünf Minuten später.")], None
+                [(tom, TEXT["msg_training"]), (mia, "Komme fünf Minuten später.")], None
             ),
             ("vereinsabend", ada, [(ada, "Es gibt Suppe und Brot, bitte Anmeldung nicht vergessen.")], None),
             ("kassenpruefung", ada, [(ada, "Unterlagen liegen im Vereinsheim bereit.")], None),
@@ -545,7 +621,7 @@ def chats_fixture() -> None:
             say(d, "1", tom, "Kannst du die Hallenmiete bis Freitag anweisen?", 500)
             say(d, "2", ada, "Wird erledigt.", 480)
         g = stable("dm-group", "fahrgemeinschaft")
-        if create(g, "dm", mia, subject="Fahrgemeinschaft Durlach", people=[mia, ole, tom]):
+        if create(g, "dm", mia, subject=TEXT["dm_fahrt"], people=[mia, ole, tom]):
             say(g, "1", mia, "Ich kann drei Personen mitnehmen.", 700)
             say(g, "2", tom, "Ich fahre selbst, danke.", 650)
             say(g, "3", ole, "Ich komme mit dir, Mia.", 640)
@@ -597,7 +673,7 @@ def profiles_fixture() -> None:
     members_vis, rudel_vis, nobody = "members", "my_rudel", "nobody"
     persona_fields: dict[str, list[tuple[str, object, str]]] = {
         "mia": [
-            ("about", "Triathletin seit 2019, gern früh im Wasser. (fiktiv)", members_vis),
+            ("about", TEXT["about_mia"], members_vis),
             ("disciplines", ["schwimmen", "rad", "laufen"], members_vis),
             ("city", "Musterstadt Nord", nobody),
             ("phone", "+49 170 5550101", nobody),
