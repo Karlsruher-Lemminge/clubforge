@@ -31,3 +31,5 @@ reports/
 *.apk
 *.ipa
 *.aab
+# Instanzspezifische Zusatz-Sites (zweiter Verein auf demselben Host), siehe caddy/extra/README.md
+deploy/caddy/extra/*.caddy
