@@ -64,7 +64,7 @@ services:
       ZITADEL_EXTERNALSECURE: "true"
       ZITADEL_TLS_ENABLED: "false"
       ZITADEL_DATABASE_POSTGRES_DSN: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/zitadel?sslmode=disable
-      ZITADEL_FIRSTINSTANCE_ORG_NAME: ${CLUB_NAME:-Clubforge Spike}
+      ZITADEL_FIRSTINSTANCE_ORG_NAME: ${CLUB_NAME:-clubforge}
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: zitadel-admin
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD}
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: "false"
@@ -295,6 +295,8 @@ services:
       CF_DB_USER: cf_owner
       CF_DB_PASSWORD: ${CF_OWNER_PASSWORD}
       CF_API_DB_PASSWORD: ${CF_API_PASSWORD}
+      # nur für test_all_members_rudel.py: legt eine Wegwerf-Datenbank an (ohne die Variable wird der Test übersprungen)
+      CF_ADMIN_DB_PASSWORD: ${POSTGRES_PASSWORD}
       CF_WORKER_DB_PASSWORD: ${CF_WORKER_PASSWORD}
       CF_POWERSYNC_URL: http://powersync:8080
       CF_API_URL: http://api:8000

@@ -1,7 +1,8 @@
 """Legt in Zitadel die Anmeldung der ersten Vereinsadmin-Person an (Einmalpasswort, Änderung beim ersten Login erzwungen).
 
 Läuft im Container des Dienstes zitadel-bootstrap (siehe deploy/admin.sh), nutzt dessen Umgebung und das Dienstkonto-PAT.
-Aufruf: python /create-admin.py <email> <vorname> <nachname>
+Aufruf: python /create-admin.py [--no-password] <email> <vorname> <nachname>
+--no-password: Konto ohne Passwort (Anmeldung nur über einen zusätzlich verknüpften Identitätsanbieter).
 Gibt das Einmalpasswort einmal auf der Standardausgabe aus. Existiert die Person schon, passiert nichts (Exit 0, ohne Passwort).
 Nur Standardbibliothek.
 """
@@ -43,20 +44,24 @@ def one_time_password() -> str:
 
 
 def main() -> int:
-    if len(sys.argv) != 4:
+    no_pw = "--no-password" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--no-password"]
+    if len(args) != 3:
         print(__doc__, file=sys.stderr)
         return 2
-    email, given, family = sys.argv[1].strip().lower(), sys.argv[2].strip(), sys.argv[3].strip()
+    email, given, family = args[0].strip().lower(), args[1].strip(), args[2].strip()
     token = open(f"{BOOT}/admin.pat").read().strip()
     org_id = json.load(open(f"{BOOT}/oidc.json"))["org_id"]
-    password = one_time_password()
-    status, out = call("POST", "/v2/users/human", token, {
+    password = "" if no_pw else one_time_password()
+    body = {
         "username": email,
         "organization": {"orgId": org_id},
         "profile": {"givenName": given, "familyName": family, "preferredLanguage": "de"},
         "email": {"email": email, "isVerified": True},
-        "password": {"password": password, "changeRequired": True},
-    })
+    }
+    if not no_pw:
+        body["password"] = {"password": password, "changeRequired": True}
+    status, out = call("POST", "/v2/users/human", token, body)
     if status == 409 or "already exists" in json.dumps(out).lower():
         print(f"Zitadel: {email} existiert bereits, nichts geändert", file=sys.stderr)
         return 0
@@ -64,7 +69,8 @@ def main() -> int:
         print(f"Zitadel lehnt ab ({status}): {json.dumps(out)[:400]}", file=sys.stderr)
         return 1
     print(f"Zitadel: Nutzer angelegt ({out.get('userId', '?')})", file=sys.stderr)
-    print(password)
+    if password:
+        print(password)
     return 0
 
 
