@@ -334,7 +334,7 @@ def conversation_update(conn: Connection, actor: UUID, cmd: ConversationUpdate) 
         return {"changed": []}
     if conv.kind == "dm":
         if fields != {"subject"} or _is_one_to_one(conv):
-            raise Problem(422, "invalid_command", "Nur Gruppen haben einen Titel")
+            raise Problem(422, "invalid_command", "Nur Unterhaltungen mit mehreren Personen haben einen Titel")
     elif conv.kind == "topic":
         privileged = fields - {"subject"}
         creator = conv.created_by == actor
@@ -438,7 +438,7 @@ def _group(conn: Connection, actor: UUID, cid: UUID):
     if conv.kind != "dm" or actor not in _participants(conv):
         raise Problem(404, "not_found", "Unterhaltung nicht gefunden")
     if _is_one_to_one(conv):
-        raise Problem(409, "not_a_group", "Das geht nur in Gruppen")
+        raise Problem(409, "not_a_group", "Das geht nur in Unterhaltungen mit mehreren Personen")
     return conv
 
 
@@ -449,7 +449,7 @@ def dm_add_participants(conn: Connection, actor: UUID, cmd: DmAdd) -> dict:
     if not new:
         return {"participants": len(current), "duplicate": True}
     if len(current) + len(new) > MAX_DM:
-        raise Problem(422, "too_many_participants", f"Eine Gruppe hat höchstens {MAX_DM} Personen")
+        raise Problem(422, "too_many_participants", f"Eine Unterhaltung hat höchstens {MAX_DM} Personen")
     _active_members(conn, new)
     if authz.db_is_blocked_by_any(conn, actor, new):
         raise Problem(403, "blocked", "Diese Person kannst du nicht hinzufügen.")

@@ -30,7 +30,7 @@ export default function NewChat() {
   };
 
   return (
-    <DetailScreen testID="chat-new-page" title="Neue Nachricht" subtitle="Wähle eine Person oder bis zu neun für eine Gruppe." back="/chats">
+    <DetailScreen testID="chat-new-page" title="Neue Nachricht" subtitle="Wähle eine Person oder bis zu neun für eine Unterhaltung mit mehreren." back="/chats">
       {chosen.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {chosen.map((c) => (
@@ -58,10 +58,10 @@ export default function NewChat() {
       ) : null}
       {chosen.length > 1 ? (
         <Section>
-          <TextField testID="dm-title" label="Titel der Gruppe" help="Optional" value={title} onChangeText={setTitle} maxLength={120} placeholder="z. B. Fahrgemeinschaft" />
+          <TextField testID="dm-title" label="Titel der Unterhaltung" help="Optional" value={title} onChangeText={setTitle} maxLength={120} placeholder="z. B. Fahrgemeinschaft" />
         </Section>
       ) : null}
-      <Button testID="dm-start" label={chosen.length > 1 ? 'Gruppe starten' : 'Chat öffnen'} disabled={chosen.length === 0} onPress={() => void start()} />
+      <Button testID="dm-start" label={chosen.length > 1 ? 'Unterhaltung starten' : 'Chat öffnen'} disabled={chosen.length === 0} onPress={() => void start()} />
     </DetailScreen>
   );
 }

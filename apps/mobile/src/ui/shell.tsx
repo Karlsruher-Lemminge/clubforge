@@ -292,9 +292,9 @@ const rejection = (g: GroupTerms): Record<string, string> => ({
   blocked: 'Diese Person kannst du nicht anschreiben.',
   locked: 'Das Thema ist gesperrt.',
   invalid_mention: 'Erwähnt werden können nur Personen, die die Unterhaltung lesen.',
-  too_many_participants: 'Eine Gruppe hat höchstens 10 Personen.',
+  too_many_participants: 'Eine Unterhaltung hat höchstens 10 Personen.',
   message_deleted: 'Die Nachricht wurde gelöscht.',
-  not_a_group: 'Das geht nur in Gruppen.',
+  not_a_group: 'Das geht nur in Unterhaltungen mit mehreren Personen.',
 });
 
 interface ResultRow {

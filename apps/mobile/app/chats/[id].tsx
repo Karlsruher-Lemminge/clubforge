@@ -187,7 +187,7 @@ function TtlPanel({ conversationId, current }: { conversationId: string; current
   );
 }
 
-/** Gruppen-DM: Beteiligte, Personen hinzufügen, Gruppe verlassen (F-CHAT-06 AK2). */
+/** Unterhaltung mit mehreren: Beteiligte, Personen hinzufügen, verlassen (F-CHAT-06 AK2). */
 function People({ conversationId, people, me }: { conversationId: string; people: string[]; me: string }) {
   const db = usePowerSync();
   const t = useTheme();
@@ -236,7 +236,7 @@ function People({ conversationId, people, me }: { conversationId: string; people
         testID="chat-leave"
         kind="secondary"
         color="#c53030"
-        label={armed ? 'Wirklich verlassen?' : 'Gruppe verlassen'}
+        label={armed ? 'Wirklich verlassen?' : 'Unterhaltung verlassen'}
         onPress={() => {
           if (!armed) return setArmed(true);
           void leaveConversation(db, conversationId);
