@@ -96,6 +96,11 @@ gerendert; die Beschreibung steht in
 
 ## Schnellstart
 
+Zwei Betriebsarten: der **Testmodus** (unten: feste Ports, vorhandenes Zertifikat, fiktiver Testverein) für Entwicklung und
+Tests, und der **Produktivbetrieb** für einen Verein ([weiter unten](#produktivbetrieb-für-einen-verein)).
+
+### Testmodus
+
 Alles läuft in Docker. Voraussetzungen: Docker mit Compose, ein Hostname und ein TLS-Zertifikat
 (volle Kette) samt Schlüssel auf dem Zielhost.
 
@@ -110,6 +115,21 @@ docker compose -f deploy/compose.yaml --profile tools run --rm tests   # pytest,
 Danach: App unter `https://<host>:8443`, PowerSync unter `:8444`, Login unter `:8445`
 (Ports in `deploy/.env`). Beim Start legt `zitadel-bootstrap` Projekt, OIDC-Apps und Testpersonen an.
 Das gemeinsame Passwort der Testpersonen steht als `TEST_USER_PASSWORD` in `deploy/.env`.
+
+### Produktivbetrieb für einen Verein
+
+Ein kleiner Server (4 GB RAM, Debian 12/13 oder Ubuntu 24.04), drei DNS-Namen (`app.`, `sync.`, `login.`) auf seine IP,
+ein Befehl. Zertifikat (Let's Encrypt), Firewall, Sicherheitsupdates und verschlüsselte tägliche Backups richtet der Installer ein:
+
+```bash
+sudo deploy/install.sh --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de \
+  --email vorstand@mein-verein.de --club "Mein Verein" --ref v0.1.0
+deploy/admin.sh vorstand@mein-verein.de Vera Vorstand      # erste Admin-Person
+```
+
+Vorlagen für Hetzner Cloud, AWS und Google Cloud (OpenTofu/cloud-init) liegen in [`deploy/cloud/`](deploy/cloud/README.md).
+Die vollständige Anleitung für Vereins-Ehrenamtliche (Voraussetzungen, Kosten, DNS, Mail, Backups und Restore, Updates,
+Überwachung, Fehlerbehebung, Datenschutz, Deinstallation) steht in [docs/betrieb/](docs/betrieb/README.md).
 
 ## Testpersonen
 

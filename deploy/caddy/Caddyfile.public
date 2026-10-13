@@ -1,0 +1,74 @@
+{
+	# Zertifikate holt Caddy selbst (Let's Encrypt, HTTP-01 über Port 80), Port 80 leitet auf HTTPS weiter.
+	email {$ACME_EMAIL}
+	acme_ca {$ACME_CA}
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+(sicherheit) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin"
+		X-Robots-Tag "none"
+		-Server
+	}
+}
+
+# App (Expo-Web-Export) und API
+{$APP_HOST} {
+	import sicherheit
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	# Instanz-Manifest für die native App (öffentlich, vom Server mit CORS und ETag)
+	handle /.well-known/clubforge.json {
+		reverse_proxy api:8000
+	}
+	handle {
+		root * /srv/web
+		header /_expo/* Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control "no-cache"
+		# Service Worker (Web Push): der Browser soll Änderungen sofort sehen
+		header /sw.js Cache-Control "no-cache"
+		try_files {path} {path}.html /index.html
+		file_server
+	}
+}
+
+# PowerSync
+{$SYNC_HOST} {
+	import sicherheit
+	reverse_proxy powersync:8080 {
+		flush_interval -1
+	}
+}
+
+# Zitadel (API und Login-Oberfläche v2)
+{$LOGIN_HOST} {
+	import sicherheit
+	# Verwaltungsoberfläche und -schnittstellen von Zitadel nur für CONSOLE_ALLOW (CIDR-Liste, Standard: alle).
+	# Empfohlen: auf die eigene Adresse beschränken. Die Anmeldung der Mitglieder ist davon nicht betroffen.
+	@console {
+		path /ui/console* /management/* /admin/* /system/*
+		not remote_ip {$CONSOLE_ALLOW}
+	}
+	respond @console "Nicht erlaubt" 403
+	handle /ui/v2/login* {
+		reverse_proxy zitadel-login:3000
+	}
+	handle / {
+		rewrite * /ui/v2/login/
+		reverse_proxy zitadel-login:3000
+	}
+	handle {
+		reverse_proxy h2c://zitadel-api:8080
+	}
+}
+
+# Weitere Sites (caddy/extra/*.caddy), optional
+import /etc/caddy/extra/*.caddy

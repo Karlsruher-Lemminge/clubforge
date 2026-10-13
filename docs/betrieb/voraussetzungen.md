@@ -1,0 +1,52 @@
+# Voraussetzungen und Kosten
+
+## Was ihr braucht
+
+| Voraussetzung | Details |
+|---|---|
+| **Server** | Linux, Debian 12 oder 13 oder Ubuntu 24.04. x86_64 oder arm64. **Mindestens 2 vCPU und 4 GB RAM**, 40 GB Platte. Mit 2 GB RAM scheitert der Bau der Web-App. |
+| **Öffentliche IPv4-Adresse** | Fest (nicht wechselnd). IPv6 ist möglich, siehe [DNS](dns.md#ipv6). |
+| **Domain** | Ihr müsst drei Einträge setzen können (z. B. `app.`, `sync.`, `login.` unter der Vereins-Domain). |
+| **Offene Ports** | 22 (SSH, am besten nur von eurer Adresse), **80** und **443** aus dem Internet. Port 80 braucht Let's Encrypt zur Prüfung, auch wenn danach alles über 443 läuft. |
+| **Mail-Zugang (SMTP)** | Optional, aber empfohlen: ohne ihn gibt es keine E-Mail-Benachrichtigungen. Siehe [Mail](mail.md). |
+| **Speicher für Backups** | Optional: S3-kompatibler Objektspeicher (Hetzner, AWS, Google) für Kopien außerhalb des Servers. Ohne ihn liegen Backups nur auf dem Server selbst. |
+| **Passwortmanager** | Für den Backup-Schlüssel und die `.env`, mit Zugriff für **zwei** Personen. |
+| **Zeit** | Etwa 1 Stunde, davon 10 bis 20 Minuten Wartezeit beim ersten Bau der Images. |
+
+Auf eurem Rechner: ein SSH-Client. Für die Vorlagen unter `deploy/cloud/` zusätzlich [OpenTofu](https://opentofu.org/)
+oder Terraform.
+
+## Kosten (grobe Richtwerte)
+
+Preise ändern sich und hängen von Steuern und Währung ab. Vor der Bestellung beim Anbieter nachsehen; die Zahlen
+hier sind Größenordnungen, keine Zusagen.
+
+| Posten | Richtwert |
+|---|---|
+| **Hetzner Cloud** CAX11 (arm64, 2 vCPU, 4 GB) oder CX22 (x86, 2 vCPU, 4 GB) | ca. 4 bis 6 € im Monat |
+| Hetzner: Server-Backups (optional, +20 %) | ca. 1 € im Monat |
+| Hetzner Object Storage für Backup-Kopien (optional) | ab ca. 5 € im Monat (Grundpreis) |
+| **AWS** EC2 t4g.medium mit Elastic IP und 40 GB Platte | ca. 25 bis 35 € im Monat |
+| **Google Cloud** e2-medium mit statischer IP und 40 GB Platte | ca. 25 bis 35 € im Monat |
+| Domain | ca. 10 bis 15 € im Jahr |
+| Zertifikat (Let's Encrypt) | 0 € |
+| Software (clubforge, Zitadel, PostgreSQL, Caddy) | 0 € (Open Source) |
+
+Hetzner ist der Hauptweg: günstig, Standorte in Deutschland und Finnland, Auftragsverarbeitungsvertrag direkt in der
+Konsole. AWS und Google Cloud funktionieren genauso, kosten aber ein Vielfaches.
+
+Nicht in dieser Rechnung: die Konten für die Veröffentlichung der App in den App Stores (Apple Developer Program,
+Google Play). Sie sind unabhängig vom Server und stehen in [SPEC-plattform](../spec/docs/SPEC-plattform.md).
+
+## Größe
+
+Die Empfehlung (2 vCPU, 4 GB RAM) trägt einen Verein mit einigen hundert Mitgliedern. Der Speicherbedarf wächst mit
+Nachrichten und Anhängen; bei Platte über 85 % Belegung meldet [`check.sh`](ueberwachung.md) eine Warnung. Eine größere
+Platte bekommt ihr bei allen Anbietern im laufenden Betrieb (der Server startet dann einmal neu).
+
+## Bevor es losgeht: Entscheidungen
+
+- **Namen** festlegen (`app.`, `sync.`, `login.`). Später nicht änderbar.
+- **Wer** verwaltet den Server (SSH-Zugang), **wer** hat den Backup-Schlüssel (zwei Personen)?
+- **Standort** in der EU wählen (Datenschutz, siehe [Datenschutz](datenschutz.md)).
+- **Mail**: Welches Postfach bzw. welcher Dienst versendet die Benachrichtigungen?

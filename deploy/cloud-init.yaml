@@ -1,0 +1,42 @@
+#cloud-config
+# clubforge auf einem frischen Server einrichten (cloud-init user-data, für alle Anbieter nutzbar).
+# Debian 12/13 oder Ubuntu 24.04. Die Werte im Block "Einstellungen" anpassen, den Rest unverändert lassen.
+# Vor dem Start: DNS-Einträge für die drei Namen auf die öffentliche IP des Servers setzen (siehe docs/betrieb/dns.md);
+# sonst bricht die Installation bei der DNS-Prüfung ab (Protokoll: /var/log/clubforge-install.log).
+#
+# Hinweis: user-data ist auf dem Server und beim Anbieter lesbar. Hier keine Passwörter eintragen; ein SMTP-Passwort
+# nach der Installation in /opt/clubforge/deploy/.env ergänzen. Ein privates Git-Repository braucht eine URL mit
+# Lesezugriff (Deploy-Token); besser ist ein öffentliches Repository.
+write_files:
+  - path: /root/clubforge-install.sh
+    permissions: "0700"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      exec > >(tee -a /var/log/clubforge-install.log) 2>&1
+
+      # ---- Einstellungen -------------------------------------------------------------------------
+      APP_HOST="app.mein-verein.example"
+      SYNC_HOST="sync.mein-verein.example"
+      LOGIN_HOST="login.mein-verein.example"
+      ADMIN_EMAIL="admin@mein-verein.example"
+      CLUB_NAME="Mein Verein"
+      REPO_URL="https://github.com/cygnusb/clubforge.git"
+      # Version: Git-Tag (z. B. v0.1.0); leer = neuestes Tag
+      REF=""
+      # Öffentlicher age-Schlüssel (age1…) für Backups; leer = ein Schlüsselpaar wird erzeugt und liegt in /root/clubforge-backup-key.txt
+      AGE_RECIPIENT=""
+      # --------------------------------------------------------------------------------------------
+
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -qq
+      apt-get install -y -qq git ca-certificates
+      rm -rf /root/clubforge-src
+      git clone -q "$REPO_URL" /root/clubforge-src
+      args=(--yes --app "$APP_HOST" --sync "$SYNC_HOST" --login "$LOGIN_HOST" --email "$ADMIN_EMAIL" --club "$CLUB_NAME" --repo "$REPO_URL")
+      [ -z "$REF" ] || { git -C /root/clubforge-src checkout -q "$REF"; args+=(--ref "$REF"); }
+      [ -z "$AGE_RECIPIENT" ] || args+=(--age-recipient "$AGE_RECIPIENT")
+      exec /root/clubforge-src/deploy/install.sh "${args[@]}"
+
+runcmd:
+  - [/root/clubforge-install.sh]

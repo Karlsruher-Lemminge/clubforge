@@ -31,7 +31,9 @@ NATIVE_REDIRECT = os.environ.get("NATIVE_REDIRECT_URI") or LEGACY_NATIVE_REDIREC
 NATIVE_REDIRECTS = list(dict.fromkeys([NATIVE_REDIRECT, LEGACY_NATIVE_REDIRECT]))
 NATIVE_LOGOUT_REDIRECTS = [f"{u}/logout" for u in NATIVE_REDIRECTS]
 API = "http://zitadel-api:8080"
-TEST_PASSWORD = os.environ["TEST_USER_PASSWORD"]
+TEST_PASSWORD = os.environ.get("TEST_USER_PASSWORD", "")
+# Im Produktivbetrieb (BOOTSTRAP_TEST_USERS=false) entstehen keine Testpersonen; die erste Admin-Person legt admin.sh an
+TEST_USERS = os.environ.get("BOOTSTRAP_TEST_USERS", "true").lower() != "false"
 
 # Erscheinungsbild der Anmeldeseite (ein Produkt, Branding pro Verein; Standard sind die Clubforge-Farben).
 # Dateien liegen unter /branding (deploy/branding); leer = nicht setzen.
@@ -240,7 +242,7 @@ def main() -> None:
     )
 
     users = []
-    for email, given, family in PERSONAS:
+    for email, given, family in PERSONAS if TEST_USERS else []:
         u = call(
             "POST",
             "/v2/users/human",

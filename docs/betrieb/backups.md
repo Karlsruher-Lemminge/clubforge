@@ -1,0 +1,122 @@
+# Backups und Wiederherstellen
+
+## Was gesichert wird
+
+Täglich um 03:15 Uhr (systemd-Timer `clubforge-backup.timer`, Verzögerung bis 10 Minuten) läuft `deploy/backup.sh`. Es schreibt
+nach `/var/backups/clubforge/clubforge-<Zeitstempel>/` fünf **verschlüsselte** Dateien:
+
+| Datei | Inhalt |
+|---|---|
+| `clubforge.dump.age` | Datenbank `clubforge` (alle Vereinsdaten) |
+| `zitadel.dump.age` | Datenbank `zitadel` (Anmeldungen, Passwörter, Apps) |
+| `api-keys.tar.age` | Schlüsselverzeichnis der API (Token-Signatur, Web-Push-Schlüssel) |
+| `zitadel-bootstrap.tar.age` | Zitadel-Einrichtung (OIDC-Zugangsdaten, Dienstkonten) |
+| `config.tar.age` | `deploy/.env` (alle Geheimnisse, auch der Zitadel-Masterschlüssel) und eigene Caddy-Dateien |
+| `MANIFEST.txt` | Zeitpunkt, Stand der Datenbankversion, Prüfsummen (unverschlüsselt, ohne Geheimnisse) |
+
+Nicht gesichert wird, was sich neu aufbauen lässt: der Bucket-Speicher von PowerSync (wird bei der Wiederherstellung aus der
+Datenbank neu erzeugt), Images und die Web-App.
+
+Aufbewahrung: **30 Tage** rollierend (`BACKUP_KEEP_DAYS`). Selbstlöschende Nachrichten sind in Backups noch bis zu 30 Tage
+nach ihrem Ablauf enthalten (verschlüsselt); das gehört in die Datenschutzhinweise für die Mitglieder.
+
+## Verschlüsselung und Schlüssel
+
+Verschlüsselt wird mit [age](https://age-encryption.org) für einen **öffentlichen** Schlüssel (`BACKUP_AGE_RECIPIENT=age1...`
+in der `.env`). Der Server kann Backups schreiben, aber nicht lesen. Es liegen nie unverschlüsselte Backup-Dateien auf der Platte.
+
+Der **geheime** Schlüssel (`AGE-SECRET-KEY-1...`) gehört in den Passwortmanager des Vereins, mit Zugriff für **zwei** Personen,
+und **nicht** auf den Server oder zum Backup-Speicher. Ohne ihn sind alle Backups wertlos; mit ihm kann jeder, der ein Backup
+bekommt, alles lesen. Schlüssel selbst erzeugen:
+
+```bash
+age-keygen -o schluessel.txt      # schreibt den geheimen Schlüssel, zeigt den öffentlichen ("Public key: age1...")
+```
+
+Den öffentlichen Schlüssel in die `.env` eintragen (`BACKUP_AGE_RECIPIENT`), die Datei `schluessel.txt` in den Passwortmanager
+und vom Rechner löschen. Schlüssel tauschen (Rotation): neuen Schlüssel erzeugen, `BACKUP_AGE_RECIPIENT` ersetzen; alte
+Backups bleiben mit dem alten Schlüssel lesbar, also auch den alten aufbewahren, solange es alte Backups gibt.
+
+## Kopie außerhalb des Servers
+
+Ein Backup auf demselben Server schützt nicht vor dessen Verlust. Deshalb kann `backup.sh` jedes Backup per `rclone` in
+S3-kompatiblen Speicher kopieren. In der `.env`:
+
+```
+BACKUP_S3_ENDPOINT=https://fsn1.your-objectstorage.com     # Hetzner; AWS: https://s3.eu-central-1.amazonaws.com
+BACKUP_S3_REGION=fsn1
+BACKUP_S3_BUCKET=mein-verein-backups
+BACKUP_S3_PREFIX=clubforge
+BACKUP_S3_ACCESS_KEY=...
+BACKUP_S3_SECRET_KEY=...
+```
+
+| Anbieter | Endpunkt (Beispiel) | Hinweis |
+|---|---|---|
+| Hetzner Object Storage | `https://fsn1.your-objectstorage.com` | Bucket in einem **anderen Hetzner-Projekt** als der Server anlegen |
+| AWS S3 | `https://s3.eu-central-1.amazonaws.com` | Bucket in einer EU-Region, Zugriff per IAM-Benutzer nur auf diesen Bucket |
+| Google Cloud Storage | `https://storage.googleapis.com` | Interoperabilitäts-Zugriff (HMAC-Schlüssel) aktivieren |
+
+Empfehlungen: Zugangsdaten, die **schreiben, aber nicht löschen** dürfen, und eine Lebenszyklus-Regel am Bucket (Löschen nach
+30 Tagen) statt Aufräumen durch das Skript. Kann das Skript nicht löschen, meldet es das als Warnung, nicht als Fehler.
+Optional meldet `BACKUP_HEARTBEAT_URL` (z. B. ein Check bei healthchecks.io) jeden erfolgreichen Lauf; fällt er aus, kommt eine Mail.
+
+## Von Hand sichern und prüfen
+
+```bash
+cd /opt/clubforge/deploy
+sudo -u clubforge ./backup.sh                 # sofort ein Backup (--no-upload: ohne Objektspeicher)
+systemctl list-timers clubforge-backup.timer  # nächster Lauf
+journalctl -u clubforge-backup.service -n 50  # Protokoll
+sudo -u clubforge ./check.sh                  # Abschnitt "Backup": letztes erfolgreiches Backup < 36 h
+```
+
+## Restore-Test (vierteljährlich)
+
+Ein Backup, das nie zurückgespielt wurde, ist nur eine Hoffnung. `restore.sh --verify` entschlüsselt ein Backup, spielt beide
+Datenbanken in einen **Wegwerf-Container** ein und zeigt Kennzahlen. Der laufende Betrieb wird nicht berührt.
+
+```bash
+# Schlüssel aus dem Passwortmanager vorübergehend in eine Datei (z. B. /dev/shm), danach löschen
+install -m 600 /dev/null /dev/shm/age-key.txt && nano /dev/shm/age-key.txt
+cd /opt/clubforge/deploy
+./restore.sh --identity /dev/shm/age-key.txt --verify /var/backups/clubforge/clubforge-<Zeitstempel>
+shred -u /dev/shm/age-key.txt
+```
+
+Erwartet: „Restore-Test bestanden“ mit Zahlen für Mitglieder, Termine, Nachrichten und die Datenbankversion. Das Ergebnis mit Datum
+in ein Protokoll des Vereins eintragen (wer, welches Backup, Ergebnis). Backups aus dem Objektspeicher vorher herunterladen
+(`rclone copy`, S3-Werkzeug des Anbieters); das Verzeichnis muss die `*.age`-Dateien und `MANIFEST.txt` enthalten.
+
+Auch den Schlüssel einmal mit jemand anderem durchspielen: Kommt die zweite Person an ihn heran?
+
+## Wiederherstellen
+
+**Wann:** Datenverlust, defekter Server, Umzug auf einen neuen Server.
+
+### Auf demselben Server (Daten zurücksetzen)
+
+```bash
+cd /opt/clubforge/deploy
+./restore.sh --identity /dev/shm/age-key.txt /var/backups/clubforge/clubforge-<Zeitstempel>
+```
+
+Das Skript fragt nach („ja“ eingeben), hält die Dienste an, spielt beide Datenbanken zurück, ersetzt die Schlüsselverzeichnisse,
+legt den PowerSync-Speicher neu an und startet alles. Alles seit dem Backup Geschriebene geht verloren.
+
+### Auf einem neuen Server (Totalausfall, Umzug)
+
+1. Neuen Server mieten, **DNS umstellen** auf die neue IP (dieselben drei Namen!).
+2. Backup und Schlüssel bereitlegen (Backup auf den neuen Server kopieren).
+3. Installer mit Wiederherstellung statt Neuinstallation:
+
+   ```bash
+   sudo /root/clubforge-src/deploy/install.sh --restore /root/clubforge-20261013T031500Z --identity /root/age-key.txt --ref v0.1.0
+   ```
+
+   Die `.env` (Namen, Passwörter, Zitadel-Masterschlüssel) kommt aus dem Backup; ohne sie wäre die Zitadel-Datenbank nicht
+   lesbar. Der Installer richtet Docker, Firewall, Updates und den Backup-Timer ein, spielt das Backup ein, startet den Stack und
+   führt `deploy/check.sh` aus. Das Zertifikat holt der neue Server selbst, sobald der DNS stimmt.
+4. Ist der Code neuer als das Backup, aktualisiert `docker compose run --rm migrate` die Datenbank.
+5. Geräte synchronisieren sich neu, sobald PowerSync den Speicher aufgebaut hat (je nach Datenmenge Minuten). Geräte, die zwischen
+   Backup und Ausfall Änderungen gemacht haben, können diese nicht mehr hochladen, wenn der Server sie nicht kennt.

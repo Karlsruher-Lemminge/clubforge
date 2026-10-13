@@ -33,3 +33,13 @@ reports/
 *.aab
 # Instanzspezifische Zusatz-Sites (zweiter Verein auf demselben Host), siehe caddy/extra/README.md
 deploy/caddy/extra/*.caddy
+# Zustand des letzten Updates (deploy/update.sh)
+deploy/.update-state
+
+# OpenTofu/Terraform (deploy/cloud): Zustand und Variablen mit Zugangsdaten nie einchecken; die Lock-Dateien schon
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+*.auto.tfvars
+crash.log

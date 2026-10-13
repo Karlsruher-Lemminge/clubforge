@@ -1,0 +1,58 @@
+# Mail
+
+clubforge versendet Benachrichtigungen (Einladungen, Erinnerungen, Erwähnungen) auf Wunsch per E-Mail. Ohne SMTP-Zugang
+wird **keine Mail versendet**; die Benachrichtigungen in der App und per Push funktionieren trotzdem.
+
+## SMTP einrichten
+
+In `/opt/clubforge/deploy/.env` (der Installer schreibt die Platzhalter; `install.sh --smtp-host ...` setzt sie gleich):
+
+```
+CF_SMTP_HOST=smtp.beispiel-mailanbieter.de
+CF_SMTP_PORT=587
+CF_SMTP_USER=benachrichtigung@mein-verein.de
+CF_SMTP_PASSWORD='geheim'
+CF_SMTP_SECURITY=starttls            # none | starttls | ssl
+CF_MAIL_FROM="Mein Verein <noreply@mein-verein.de>"
+```
+
+Dann übernehmen:
+
+```bash
+cd /opt/clubforge/deploy && docker compose up -d api worker
+```
+
+Hinweise:
+
+- **Port 587 (starttls)** oder 465 (ssl) des Mailanbieters. Viele Cloud-Anbieter sperren ausgehend Port 25 (und teils
+  465); bei Hetzner sind 25 und 465 für neue Konten gesperrt. Port 587 funktioniert.
+- Das Passwort in einfachen Anführungszeichen schreiben, wenn es Sonderzeichen enthält.
+- Einen Mailserver auf dem Vereinsserver selbst zu betreiben ist nicht vorgesehen; ein Relay des Domain-Anbieters oder ein
+  Mailversanddienst mit EU-Rechenzentrum ist einfacher und zustellsicherer.
+
+## Absender: SPF, DKIM, DMARC
+
+Damit die Mails nicht im Spam landen, muss die **Absender-Domain** (`mein-verein.de` in `CF_MAIL_FROM`) den Versand
+erlauben:
+
+| Eintrag | Zweck | Wo er herkommt |
+|---|---|---|
+| **SPF** (TXT auf der Domain) | Welche Server dürfen für die Domain senden | Der Mailanbieter nennt den `include:...`-Eintrag |
+| **DKIM** (TXT bzw. CNAME unter `selektor._domainkey`) | Mails sind signiert | Der Mailanbieter erzeugt den Schlüssel; Einträge übernehmen |
+| **DMARC** (TXT auf `_dmarc`) | Was mit Mails ohne gültiges SPF/DKIM passiert | Anfangs `v=DMARC1; p=none; rua=mailto:postmaster@mein-verein.de`, später strenger |
+
+Prüfen lässt sich das mit einer Testmail an ein Postfach bei einem großen Anbieter (Kopfzeilen „SPF: pass“, „DKIM: pass“)
+oder mit einem der frei verfügbaren Prüfdienste für Mailzustellung.
+
+## Mail der Anmeldung (Zitadel)
+
+Zitadel verschickt eigene Mails (Passwort zurücksetzen, E-Mail bestätigen). Sein SMTP-Zugang wird **separat in der
+Zitadel-Verwaltung** eingetragen (Einstellungen, SMTP) und ist nicht der der App. Solange er fehlt, funktioniert „Passwort
+vergessen“ nicht; ein Admin setzt Passwörter dann in der Verwaltung. Die Einmalpasswörter von `admin.sh` brauchen keine
+Mail.
+
+## Web Push
+
+Web-Push-Benachrichtigungen (Browser) brauchen keinen Zusatzdienst. Der Schlüssel (VAPID) wird beim ersten Start erzeugt und liegt
+im Volume `api-keys`; er ist Teil jedes Backups (geht er verloren, müssen alle Browser Push neu erlauben). Push für die
+mobilen Apps läuft später über das Push-Gateway aus der Plattform-Spezifikation und ist nicht Teil der Server-Installation.
