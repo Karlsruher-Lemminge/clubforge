@@ -1,0 +1,248 @@
+# Lemmingbau / clubforge – Umsetzungsplan Variante B
+
+> Status: **Entwurf v0.4** · Stand: 2026-10-12
+>
+> Grundlage: [`SPEC.md`](SPEC.md) v0.5 (Fachlichkeit), [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md) v0.4 (Variante B), [`SPEC-plattform.md`](SPEC-plattform.md) v0.2 (clubforge)
+
+Dieses Dokument sagt, **in welcher Reihenfolge** Variante B gebaut wird, **was vorher organisiert sein muss** und **woran wir merken, dass ein Schritt fertig ist**. Die Fachlichkeit steht in den Specs. Hier stehen nur Verweise darauf.
+
+---
+
+## 0. Überblick
+
+| Phase | Inhalt | Meilenstein |
+|---|---|---|
+| **0a – Vorbereitung** | Konten, Geräte, Server; läuft parallel zu allem anderen (§ 1) | Apple-, Google- und Expo-Konto des Vereins nutzbar |
+| **0b – Spike** | Prototyp mit Messprotokoll und Go/No-go (§ 3) | **Go/No-go-Entscheidung**, ADR 0001 |
+| **1 – Fundament** | Repo, CI, Datenmodell, Rechte in drei Schichten, Outbox, Login, Medien, Betrieb, Push-Gateway (§ 4) | **M1**: Ein echtes Mitglied meldet sich auf iPhone, Android und im Web an |
+| **2 – Pilot-Kern** | zwölf fachliche Scheiben (§ 5) | **M2**: Pilot-Rudel startet mit TestFlight, internem Test in Google Play und Web |
+| **3 – Ausbau** | Mitfahrten, Umfragen, Neuigkeiten, Strecken, Moderation vollständig … (§ 6) | **M3**: alle Funktionen der ersten Version |
+
+Die **Kalenderzeit** hängt davon ab, wie viele Freiwillige wie viel Zeit haben. Deshalb stehen hier Größen statt Termine. Nach dem Spike wird aus der dort gemessenen Geschwindigkeit eine Terminplanung für Phase 1 und 2 (Aufgabe S15).
+
+**Größen**: S ≈ 1–2 Personentage, M ≈ 3–5, L ≈ 6–10.
+
+---
+
+## 1. Vorbereitung ohne Code (Phase 0a, sofort starten)
+
+Einige Konten haben Wochen Vorlauf und blockieren sonst den Spike. Anders als in SPEC.md § 13.5 Punkt 10 (Apple und Google erst in Phase 5) werden sie in Variante B **sofort** gebraucht.
+
+| # | Aufgabe | Wer | Vorlauf | Gebraucht für |
+|---|---|---|---|---|
+| V1 | **D-U-N-S-Nummer** für den Verein beantragen (kostenlos) | Vorstand | Tage bis Wochen | V2, V3 |
+| V2 | **Apple Developer Program als Organisation** (99 $/Jahr); Gebührenbefreiung für Gemeinnützige prüfen (SPEC-plattform P4); zwei Personen mit Zugang (B5) | Vorstand + Store-Verantwortliche | Wochen | iPhone-Tests ohne Mac, TestFlight, APNs-Schlüssel (S8, S14) |
+| V3 | **Google Play Console als Organisationskonto** (25 $ einmalig) | Store-Verantwortliche | Tage | interner Test (S14). Die Pflicht zum geschlossenen Test vor der Veröffentlichung gilt nach unserem Stand nur für neue **private** Konten; bei der Anmeldung bestätigen |
+| V4 | **Expo-Konto** als Organisation (EAS, anfangs kostenloser Tarif, B4) | Admin | sofort | Builds (S14) |
+| V5 | **Firebase-Projekt** (Spark-Tarif) für FCM | Admin | sofort | Android-Push (S8) |
+| V6 | **Hetzner-Projekt** auf den Verein, kleiner Testserver und Object Storage (SPEC.md offener Punkt 1) | Admin | sofort | S1, Staging |
+| V7 | **Domain** für zentrale Dienste: Arbeitstitel `clubforge.org` oder vorläufige Subdomain bis zur Namensentscheidung (SPEC-plattform P1) | Vorstand | sofort | Push-Gateway, Links, Demo |
+| V8 | **GitHub-Organisation** für das Produkt mit zwei Owner:innen (SPEC-plattform § 8) | Owner | sofort | S1 |
+| V9 | **Geräte**: mindestens ein Mac im Team; Projekt-Testgeräte: älteres iPhone mit iOS 16 bzw. der Mindestversion, günstiges Android-Gerät mit Android 10–12 | Team | – | S8, S13, S14 |
+| V10 | Google-Workspace-Admin: OAuth-Client für den Google-Login in Zitadel (SPEC.md offener Punkt 5) | GWS-Admin | Tage | Phase 1 (im Spike reichen Testnutzer mit Passwort) |
+| V11 | easyVerein-Lese-Token für Lemmingbau (SPEC.md offener Punkt 6) | Mitgliederverwaltung | Tage | Phase 1 |
+
+---
+
+## 2. Arbeitsweise
+
+### 2.1 Vertikale Scheiben
+
+Gebaut wird in **fachlichen Scheiben**, nicht in Schichten. Eine Scheibe ist erst fertig, wenn alle Punkte der Definition of Done erfüllt sind:
+
+- [ ] **Commands** nach SPEC-v2 § 4.5 mit Pydantic-Schema, idempotent, Fehler mit stabilem `code`
+- [ ] **Rechte** in drei Schichten: Regel in `authz.py`, RLS-Policy, Sync-Regel bzw. Zielgruppen-Spalten (SPEC-v2 § 2.3)
+- [ ] **Contract-Test** (SPEC-v2 § 5.3) für die neuen Tabellen grün
+- [ ] **Ereignisse** nach SPEC-v2 § 4.6 und die dazugehörigen Benachrichtigungsregeln
+- [ ] **Tests**: pytest für Services, bei Serien Hypothesis, bei Plätzen der Nebenläufigkeitstest (SPEC-v2 § 5.2)
+- [ ] **Domänen-Hooks** in `packages/core`, Bildschirme in `apps/mobile`; geprüft auf iOS, Android und Web
+- [ ] **Offline-Verhalten** wie in der Spalte „Offline“ des Command-Katalogs, inkl. Ablehnung und Rücknahme
+- [ ] **i18n** Deutsch und Englisch, Dark Mode, Screenreader-Labels, Touch-Ziele ≥ 44 px
+- [ ] **E2E**: Maestro-Flow (App) bzw. Playwright (Web) für den Hauptablauf
+- [ ] Changelog-Eintrag; bei Architekturentscheidungen ein ADR in `docs/adr/`
+
+### 2.2 Rollen
+
+| Rolle | Aufgabe | Personen |
+|---|---|---|
+| Produkt | Specs pflegen, Scheiben schneiden, abnehmen, Pilot betreuen | 1 |
+| Server | FastAPI, Datenmodell, Rechte, Outbox, Sync-Regeln | 1–2 |
+| App | Expo, `packages/core`, Bildschirme, natives Push-Modul (braucht Mac) | 1–2 |
+| Betrieb | Server, Backups, Beobachtbarkeit, Push-Gateway | 1 |
+| Store | Konten, Builds, Store-Einträge, Prüfungen (B5) | 2 (Vertretung) |
+| Moderation | Verhaltensregeln, Meldungen im Pilot | Vorstand bzw. Rudel-Admins |
+
+Rollen dürfen sich überschneiden. Wichtig ist, dass **jede Rolle eine Vertretung hat**.
+
+### 2.3 Mit Claude Code arbeiten
+
+- `AGENTS.md` (mit `CLAUDE.md` als Verweis) im Produkt-Repo: Prüf-Schritte, Architekturregeln, Fallstricke (NF-MAINT-01). Insbesondere: keine Datenzugriffe an den Domänen-Hooks vorbei, keine Rechteprüfung außerhalb von `authz.py`, jede Tabelle braucht Zielgruppen-Spalten oder einen Grund, warum sie nicht synchronisiert wird.
+- Jede Scheibe ist ein GitHub-Issue mit der Checkliste aus § 2.1 und den Spec-IDs (z. B. F-RSVP-03). Commits und PRs nennen die IDs.
+- Jeder PR braucht die Freigabe einer zweiten Person, und die CI muss grün sein.
+
+---
+
+## 3. Phase 0b – Spike
+
+**Ziel**: Mit möglichst wenig Code herausfinden, ob Variante B für dieses Team trägt. Der Code des Spikes darf weggeworfen werden; die Erkenntnisse, das Repo-Gerüst und die Testwerkzeuge bleiben.
+
+**Ausschnitt**: `member`, `rudel`, `rudel_membership`, `event` (nur Einzeltermine und eine wöchentliche Serie), `occurrence`, `commitment`, `occurrence_stats`, `conversation` (Kanal, Event-Chat), `message`, `message_reaction`, `notification`, `session`, `domain_event`.
+
+### 3.1 Aufgaben
+
+**Pflicht** = nötig für die Go/No-go-Entscheidung. **Kann** = prüft Plattform-Aspekte (SPEC-plattform § 9) und darf in Phase 1 rutschen.
+
+| ID | Aufgabe | Fertig, wenn | Größe | Art |
+|---|---|---|---|---|
+| S0 | Vorbereitung prüfen | V2–V6 und V9 erledigt oder mit Datum zugesagt; sonst Ersatz festgelegt (z. B. iOS nur im Simulator auf dem Mac) | S | Pflicht |
+| S1 | **Repo-Gerüst** `clubforge`: pnpm-Workspaces und uv, `apps/mobile` (Expo Router, `expo-dev-client`), `packages/core`, `server/` (FastAPI, Alembic), `deploy/compose.yaml` mit ParadeDB-Postgres (`wal_level=logical`), PowerSync, Zitadel und Caddy; CI mit Lint und Tests; `AGENTS.md`. **Alles läuft in Docker-Containern** (Abhängigkeiten installieren, Tests, Web-Export, E2E); lokal braucht es nur Docker. Ausnahme: native iOS- und Android-Builds (Xcode bzw. EAS) | `deploy/gen-env.sh` und `docker compose up` starten alles auf einem frischen Rechner nach README; Tests laufen per `docker compose --profile tools run --rm tests` | M | Pflicht |
+| S2 | **Datenmodell-Ausschnitt** mit Zielgruppen-Spalten und `in_window`; **Testverein-Generator** (fiktive Daten: 400 Mitglieder, 100 Rudel aller Sichtbarkeiten, Serien, 100.000 Nachrichten) | Migration läuft; Generator erzeugt reproduzierbar denselben Verein aus einem Seed | M | Pflicht |
+| S3 | **Login** nach SPEC-v2 § 3.5: Zitadel-Init (Organisation, Projekt, Native- und Web-App, Testnutzer), PKCE in der App, `/auth/native/session`, Refresh mit Rotation, Cookie-Sitzung im Web, Access-Token für PowerSync | Anmelden, App beenden, nach 10 min wieder öffnen ohne erneuten Login; Sitzung im Backend beenden → App zeigt „Zugang beendet“ und löscht die lokalen Daten | L | Pflicht |
+| S4 | **Vereinswahl** mit Instanz-Manifest und dynamischem Theme (SPEC-plattform § 5) | App verbindet sich per Adresse mit zwei lokalen Instanzen mit unterschiedlichen Farben und Begriffen; Daten bleiben getrennt | M | Kann |
+| S5 | **Sync**: Regeln für `me`, Verein, Rudel und Person nach SPEC-v2 § 2.3 (keine Buckets pro Termin, siehe Befund dort); lokales Schema; Bildschirme Kalenderliste, Termin-Detail mit Zusage, Kanal-Chat (nach Mockup, ohne Feinschliff); **Sync Rules und Sync Streams vergleichen (B8)** | Termin für zwei Rudel erscheint bei Mitgliedern beider Rudel und bei niemandem sonst; privater Termin nur bei Eingeladenen | L | Pflicht |
+| S6 | **Commands** `commitment.set` (mit Limit, Warteliste, Zeilensperre), `message.send`, `reaction.set`; Command-Queue und Connector nach SPEC-v2 § 2.5; Rücknahme bei Ablehnung | Offline zugesagt, Limit inzwischen voll → nach Wiederverbinden steht „Warteliste Platz n“ mit Hinweis; abgelehnter Command blockiert die Queue nicht | M | Pflicht |
+| S7 | **Outbox** mit Dispatcher, Watermark und einem Consumer `notifications`, der nur die Glocke befüllt | Zusage durch Verantwortliche:n erscheint in der Glocke der betroffenen Person; Consumer neu abspielen erzeugt keine Dubletten | S | Kann |
+| S8 | **Push über das Gateway**: minimales Gateway (`services/push-gateway`), Registrierung in der App, Versand als Web Push; (a) Anzeige mit neutralem Platzhalter, (b) Entschlüsselung nach SPEC-v2 § 3.6 | (a) **Pflicht**: Push kommt bei beendeter App auf iPhone und Android an. (b) **Kann**: Klartext erscheint, Testvektoren in Swift, Kotlin und Python grün | L | Pflicht (a) / Kann (b) |
+| S9 | **Web am Desktop**: Wochenansicht des Kalenders, Chat mit Seitenleiste, Web Push über eigenen Service Worker, Tastatur und Screenreader-Stichprobe (VoiceOver, NVDA) | Drei Personen aus dem Verein bewerten die Desktop-Ansicht als „akzeptabel“; keine Blocker in der Barrierefreiheit | M | Pflicht |
+| S10 | **Suche**: `pg_search` mit deutschem Stemmer, Tippfehlern und Präfix; Berechtigung per SQL; lokale FTS5-Suche im Gerät | Kriterien aus § 3.2 erfüllt oder Ausweichweg Meilisearch begründet (B3) | M | Pflicht |
+| S11 | **Contract-Test-Prototyp**: für den Testverein pro Mitglied die Mengen aus `authz.py`, RLS, Sync-Regeln und Suche vergleichen | Test läuft in der CI und findet einen absichtlich eingebauten Fehler in einer Sync-Regel | M | Pflicht |
+| S12 | **Server-beschriebene Oberfläche** (Stufe 4): ein Beispiel-Plugin mit einer Karte im Termin-Detail (SPEC-plattform § 4.3) | Karte erscheint in der App, ohne dass die App neu gebaut wird | S | Kann |
+| S13 | **Messungen** nach § 3.2 auf den Testgeräten | Protokoll in `docs/adr/0001-variante-b.md` | S | Pflicht |
+| S14 | **Builds und Verteilung**: Development Builds über EAS für iOS und Android; je einmal TestFlight (intern) und interner Test in Google Play | Zwei Personen ohne Mac installieren die App auf ihrem iPhone bzw. Android-Gerät | M | Pflicht |
+| S15 | **Auswertung**: Go/No-go, ADR 0001, Entscheidungen B1–B4 und B7–B9, Schätzung und Terminplanung für Phase 1 und 2 aus der gemessenen Geschwindigkeit | Vorstand ist informiert, Entscheidung protokolliert | S | Pflicht |
+
+**Umfang**: Pflichtteil rund 40–45 Personentage, mit den Kann-Aufgaben rund 55–60. Das entspricht den 2–3 Wochen aus SPEC-v2 § 11 nur bei etwa drei Personen in Vollzeit; in Freizeit entsprechend länger.
+
+### 3.2 Messprotokoll und Go/No-go
+
+| Kriterium | Messung | Go, wenn | Bei Verfehlen |
+|---|---|---|---|
+| Sync-Latenz | Zusage auf Gerät A bis Anzeige auf Gerät B, 50 Versuche, WLAN und Mobilfunk | p95 < 1 s | **No-go** |
+| Offline-Zusage | Flugmodus, zusagen, App beenden, neu starten, Netz an | 10 von 10 übertragen, keine Dublette | **No-go** |
+| Ablehnung | offline zusagen, während ein anderes Gerät den letzten Platz belegt | richtiger Endzustand mit Hinweis, Queue läuft weiter | **No-go** |
+| Rechte im Sync | Contract-Test (S11) mit Termin für zwei Rudel, privatem Termin, privatem Rudel, Austritt | alle vier Mengen gleich | **No-go**, wenn nur mit Umbauten am Fachmodell lösbar |
+| App-Start offline | Kaltstart bis nutzbare Startseite auf dem älteren Testgerät | < 1 s (NF-OFF-B4) | Optimieren; No-go erst ab > 3 s |
+| Lokale Datenbank | Person in 8 Rudeln im generierten Testverein | < 50 MB | Fenster verkleinern |
+| Suche | „schwimen“ findet „Schwimmtraining“; p95 bei 100.000 Nachrichten | p95 < 100 ms | Ausweichweg Meilisearch (B3) |
+| Web am Desktop | Bewertung aus S9 | „akzeptabel“ | Ausweichweg eigene React-DOM-Oberfläche (SPEC-v2 § 3.2, B2) |
+| Push | S8 (a) | kommt an | ohne Push kein Pilot; Aufwand neu schätzen |
+| Team | mindestens zwei Personen haben selbstständig einen Bildschirm in Expo gebaut | ja | **No-go** |
+
+**Bei No-go** gilt Variante A mit B-Vorbereitung (SPEC-v2 § 13.2). Repo-Gerüst, Datenmodell, Outbox, Login und Contract-Tests aus dem Spike werden weiterverwendet.
+
+---
+
+## 4. Phase 1 – Fundament
+
+| ID | Inhalt | Fertig, wenn |
+|---|---|---|
+| F1 | **CI und Builds**: Lint, Typprüfung, pytest mit Postgres, Contract-Tests, Vitest für `packages/core`, Maestro-Flows im Android-Emulator (jeder PR) und im iOS-Simulator (nächtlich), Playwright für Web, EAS-Builds bei Release-Tags, Images nach GHCR, Renovate, Trivy | ein PR durchläuft alles in < 20 min |
+| F2 | **Datenmodell vollständig** nach SPEC.md § 6.2 mit den Ergänzungen aus SPEC-v2 (Zielgruppen-Spalten, `in_window`, `occurrence_stats`, `poll_result`, `moderation_state`, `domain_event`, `event_consumer_offset`, `command_log`, Sitzungsfelder) | Migrationen mit Downgrade; Testverein-Generator deckt alle Tabellen ab |
+| F3 | **Rechte in drei Schichten**: `authz.py`, SQL-Hilfsfunktionen und RLS, Sync-Regeln; Contract-Test-Rahmen für alle Tabellen | SPEC.md § 4.3 als Testmatrix vollständig grün |
+| F4 | **Outbox**: Dispatcher, Consumer-Rahmen, Wiederabspielen, Metriken | Ausfall des Workers verliert keine Ereignisse (Test) |
+| F5 | **Identität**: easyVerein-Adapter, Zitadel-Provisionierung (SPEC-v2 § 7), Sitzungen für Web und App (§ 3.5), Sitzungsliste, App-Zugang sperren | Austritt in easyVerein sperrt binnen 1 h und beendet den Sync binnen 5 min danach |
+| F6 | **App-Rahmen**: Navigation nach Mockup, Design-Tokens aus dem Manifest, i18n de/en, Vereinswahl, Onboarding-Gerüst, Fehler an GlitchTip, OTA-Kanäle | App sieht auf allen drei Plattformen aus wie das Mockup (leere Zustände) |
+| F7 | **Medien**: tusd mit Rechte-Hooks, imgproxy mit signierten URLs, `file`/`attachment`, Bild-Cache in der App | Bild-Upload setzt nach Funkloch fort (NF-OFF-B3) |
+| F8 | **Betrieb**: Compose für Produktion und Staging, verschlüsselte Datenträger mit Clevis/Tang, WAL-G mit PITR und verschlüsselten Backups (SPEC.md NF-SEC-04), OpenTelemetry und OpenObserve, Alarme, Restore-Übung | erste Restore-Übung mit dem Schlüssel aus dem Passwortmanager protokolliert; Neustart entsperrt automatisch |
+| F9 | **Zentrale Dienste**: Push-Gateway produktiv, Link-Weiterleitung `join.`/`open.` mit `apple-app-site-association` und `assetlinks.json`, Demo-Instanz mit nächtlichem Zurücksetzen | Einladungslink öffnet die App im richtigen Verein |
+| F10 | **Push-Entschlüsselung** nach SPEC-v2 § 3.6, falls im Spike nur Teil (a) fertig wurde | Klartext-Push auf beiden Plattformen |
+
+**M1**: Ein echtes Mitglied meldet sich auf iPhone, Android und im Web an und sieht das leere Gerüst. Ausgetretene kommen nicht hinein.
+
+---
+
+## 5. Phase 2 – Pilot-Kern
+
+Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutzbares entsteht:
+
+> **Stand 2026-10-12** (Repo `clubforge`): P2, P3 und P9 sind im Web umgesetzt und durch Server-, Contract- und E2E-Tests abgedeckt. Noch offen sind bei allen dreien die Prüfung auf iOS und Android, i18n (Englisch) und die Maestro-Flows. Die Testinstanz läuft auf einem Raspberry Pi (arm64) im Docker-Stack; die Host-Firewall gibt die Ports 8443–8445 nur im Site-LAN frei.
+
+| # | Scheibe | Spec | Besonderheiten |
+|---|---|---|---|
+| P1 | Verzeichnis und Profil | F-MEM | Projektionen `sync_member_public` und `sync_member_rudel_field`; `consent_log` |
+| P2 | Rudel und Abteilungen | F-RUD | automatische Mitgliedschaft aus dem Abgleich; Capabilities |
+| P3 | Termine und Serien | F-EVT-01…10 | Serienlogik mit Hypothesis-Tests (SPEC-v2 § 5.1); Vorschau der Folgen; Materialisierung; Orte |
+| P4 | Zusagen, Warteliste, Verantwortliche | F-RSVP-01…03, 05 | Schwarm-Test (SPEC-v2 § 5.2); `occurrence_stats` |
+| P5 | Unterhaltungen | F-CHAT-01…07, 09 | Kanal, Themen, Event-Chat, Direktnachrichten; Antworten, Reaktionen, Erwähnungen, Anhänge, Pins; Lesestand; Blockieren; ältere Nachrichten über REST; selbstlöschende Nachrichten mit Löschjob |
+| P6 | Melden und Verhaltensregeln | F-CHAT-08 AK1–7, AK10 | Prüfansicht nur online; Rudel-Admin-Ansicht auch in der App (B6) |
+| P7 | Benachrichtigungen | F-NOT, SPEC.md § 5 | Regeln, Bündelung, Ruhezeiten; Glocke, Push, Sofort-Mail |
+| P8 | Suche | F-SRCH-01 | Server und lokal zusammengeführt |
+| P9 | iCal-Abo | F-CAL-01 | |
+| P10 | Startseite und Onboarding | F-HOME, F-AUTH-04 | Mitteilungs-Erlaubnis nativ (SPEC-v2 § 3.8) |
+| P11 | Admin-Grundfunktionen (Web) | F-ADM-01…05, 07, 09, 10 | Abgleich-Bericht, Konflikte, Rollen, Orte, Audit-Log, Systemhinweis |
+| P12 | Pilot-Vorbereitung | SPEC-v2 § 3.7 | TestFlight- und Play-Testgruppe für das Pilot-Rudel; Datenschutz-Angaben; Hilfeseite; „Konto und Daten löschen“ |
+
+
+---
+
+## 6. Phase 3 – Ausbau
+
+| # | Inhalt | Spec |
+|---|---|---|
+| A1 | Mitfahrten mit Fahrt-Chat | F-RIDE |
+| A2 | Umfragen und Terminfindung inkl. „Termin daraus anlegen“ | F-POLL |
+| A3 | Neuigkeiten (inkl. „Wichtig“-Mail) | F-NEWS |
+| A4 | Gäste | F-RSVP-04 |
+| A5 | Mail-Digest | F-NOT-01 |
+| A6 | Google-Kalender-Abgleich | F-CAL-02 |
+| A7 | Strecken (GPX) mit Karte und Höhenprofil, PMTiles | F-EVT-11, SPEC.md § 8.8, SPEC-v2 § 8 |
+| A8 | Moderation vollständig: Eskalation, vorläufiges Zuklappen, Schreibsperren | F-CHAT-08 AK8, AK9, AK11 |
+| A9 | Semantische Suche und Widget „Nächster Termin“ | F-SRCH-02, SPEC-v2 § 11 |
+| A10 | Verbesserungen aus dem Pilot | – |
+
+**M3**: alle Funktionen der ersten Version fertig.
+
+---
+
+## 7. Phase 4 – Veröffentlichung und Umstieg
+
+1. **Store-Einträge** auf Deutsch und Englisch: Beschreibung, Screenshots mit fiktiven Daten aus der Demo-Instanz, Datenschutz-Angaben, Support-Kontakt, Altersfreigabe (SPEC-v2 § 3.7).
+2. **Store-Prüfung** mit Testzugang zur Demo-Instanz; Zeitpuffer für Rückfragen einplanen (bei Apple oft mehrere Runden).
+3. **Markenrecherche** zum Namen vor der ersten öffentlichen Veröffentlichung (SPEC-plattform P1).
+4. **Onboarding des Vereins** wie SPEC.md § 13.1 Phase 4: Einladungs-Mail mit Store-Links und Einladungslink, Hilfeseiten, Sprechstunde.
+
+---
+
+## 8. Risiken
+
+| Risiko | Wirkung | Gegenmaßnahme |
+|---|---|---|
+| Sync-Regeln können die Sichtbarkeiten nicht abbilden | Kern von B scheitert | im Spike zuerst prüfen (S5, S11); Zielgruppen-Spalten; Sync Streams als Alternative (B8) |
+| Natives Push-Modul ist für das Team zu schwer | keine Inhalte im Push | Platzhalter-Push als Fallback (B9); Arbeit an einer Person mit Mac bündeln |
+| Konten (D-U-N-S, Apple) dauern zu lange | keine iPhone-Tests ohne Mac, kein TestFlight | Phase 0a sofort starten; bis dahin Simulator auf dem Mac |
+| Store-Prüfung lehnt ab (nutzergenerierte Inhalte, Kontolöschung, Login) | Verzögerung des Umstiegs | Vorgaben aus SPEC-v2 § 3.7 von Anfang an; Pilot über TestFlight und internen Test braucht noch keine öffentliche Freigabe |
+| Zu wenige Freiwillige mit Expo-Erfahrung | langsamer Fortschritt | Team-Kriterium im Spike; klare Domänen-Hooks und Scheiben-Checkliste; Claude Code mit `AGENTS.md` |
+| Lizenz von PowerSync (FSL, nach 2 Jahren Apache 2.0) ändert sich | Abhängigkeit | Selbstbetrieb, Version festhalten; Client-SDKs sind Apache 2.0 |
+| Alte App-Versionen im Feld blockieren Schema-Änderungen | Altlasten | Ablauf nach SPEC-v2 § 9.5, `min_app_version` |
+| Ausfall einer Schlüsselperson (Store, Betrieb) | Stillstand | jede Rolle mit Vertretung (§ 2.2), Zugänge im Vereins-Passwortsafe |
+
+---
+
+## 9. Offene Entscheidungen mit Termin
+
+| # | Entscheidung | Quelle | Bis |
+|---|---|---|---|
+| B1 | Variante A oder B | SPEC-v2 § 14 | Ende Spike (S15) |
+| B2 | eine UI-Codebasis oder eigene Web-Oberfläche | SPEC-v2 § 14 | Ende Spike |
+| B3 | `pg_search` oder Meilisearch | SPEC-v2 § 14 | Ende Spike |
+| B4 | EAS oder eigene Builds | SPEC-v2 § 14 | Ende Spike |
+| B5 | Wer betreut die Store-Konten | SPEC-v2 § 14 | **vor dem Spike** (V2, V3) |
+| B6 | Admin-Bereich zunächst nur im Web | SPEC-v2 § 14 | Phase 1 |
+| B7 | Mindestversionen iOS 16, Android 10 | SPEC-v2 § 14 | Ende Spike |
+| B8 | Sync Rules oder Sync Streams | SPEC-v2 § 14 | Ende Spike |
+| B9 | Push-Entschlüsselung im Spike oder in Phase 1 | SPEC-v2 § 14 | Ende Spike |
+| P1 | Projektname | SPEC-plattform § 10 | vor Phase 4 (Store) |
+| P4 | Apple-Gebührenbefreiung, D-U-N-S | SPEC-plattform § 10 | **sofort** (V1, V2) |
+| 2 | Pilot-Rudel | SPEC.md § 13.5 | M1 |
+| 12 | Verhaltensregeln | SPEC.md § 13.5 | M2 |
+
+---
+
+## 10. Änderungsprotokoll
+
+| Version | Datum | Änderung |
+|---|---|---|
+| 0.4 | 2026-10-12 | P5 um selbstlöschende Nachrichten (F-CHAT-09) ergänzt; F8 um verschlüsselte Datenträger und Backups (NF-SEC-04) |
+| 0.3 | 2026-10-12 | Stand der Umsetzung in § 5 (P2, P3, P9) |
+| 0.2 | 2026-10-12 | S1 auf Docker-only-Entwicklung umgestellt; S5 an die Bucket-Befunde des Spikes angepasst |
+| 0.1 | 2026-10-12 | Erster Entwurf: Vorbereitung, Arbeitsweise mit Definition of Done, Spike-Aufgaben S0–S15 mit Messprotokoll, Phasen 1–4, Risiken, Entscheidungen mit Termin |
