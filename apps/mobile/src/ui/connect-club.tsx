@@ -4,7 +4,7 @@
  */
 import { apiBase, type ClubManifest, ClubError, findClub, normalizeHost, readableOn } from '@clubforge/core';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { createAuth } from '../auth/auth';
 import { brandingOf } from '../clubs/branding';
@@ -122,7 +122,7 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
               placeholderTextColor={t.muted}
               editable={!busy}
               onSubmitEditing={() => void check(input)}
-              style={[styles.input, { color: t.text }]}
+              style={[styles.input, { color: t.text }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
             />
           </View>
 
