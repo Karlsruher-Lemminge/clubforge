@@ -8,10 +8,12 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "org.clubforge.app",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "buildNumber": "100"
     },
     "android": {
-      "package": "org.clubforge.app"
+      "package": "org.clubforge.app",
+      "versionCode": 100
     },
     "web": {
       "bundler": "metro",

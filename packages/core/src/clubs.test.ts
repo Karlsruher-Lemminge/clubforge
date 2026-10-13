@@ -140,6 +140,11 @@ describe('parseManifest', () => {
 
   it('lehnt zu alte Apps ab', () => {
     expect(code(() => parseManifest({ ...raw(), min_app_version: '1.3.0' }, '1.2.9'))).toBe('app_too_old');
+    try {
+      parseManifest({ ...raw(), min_app_version: '1.3.0' }, '1.2.9');
+    } catch (e) {
+      expect((e as ClubError).detail).toBe('1.3.0');
+    }
     expect(code(() => parseManifest({ ...raw(), min_app_version: '1.3.0' }, '1.3.0'))).toBeNull();
     expect(code(() => parseManifest({ ...raw(), min_app_version: 'neu' }, '1.3.0'))).toBe('invalid_manifest');
   });

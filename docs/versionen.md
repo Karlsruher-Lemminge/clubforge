@@ -1,0 +1,67 @@
+# Versionen und Releases
+
+## Eine Quelle
+
+Die Datei `VERSION` im Wurzelverzeichnis (`x.y.z`) ist die einzige Quelle. `scripts/set-version.sh <x.y.z>` schreibt sie
+überall hin, `scripts/check-version.sh` prüft, dass nichts abweicht (läuft in der CI und im Release-Workflow).
+
+| Stelle | Wirkung |
+| --- | --- |
+| `server/clubforge/_version.py` | `SERVER_VERSION`: Manifest (`server_version`), `GET /api/v1/version`, OpenAPI |
+| `server/pyproject.toml`, `server/uv.lock` | Paketversion |
+| `package.json`, `packages/core`, `apps/mobile` | Paketversionen |
+| `apps/mobile/app.json` | `version` der App (Anzeige „Über die App“, Stores) |
+| `site/version.json` | Version auf der Projektwebseite (`site/publish.sh` schreibt sie beim Veröffentlichen neu aus `VERSION`) |
+
+**Im Container gibt es kein Repo.** Der Server liest die Version deshalb aus `_version.py`, das im Image steckt. Der
+Image-Build kann sie mit dem Build-Argument `CF_VERSION` (Umgebungsvariable gleichen Namens) überschreiben; ohne Angabe gilt
+`VERSION`. Das Release setzt beides gleich.
+
+**Build-Info (optional).** `CF_BUILD` (Commit-Kurz-ID) gibt es als Build-Argument für beide Images: Der Server zeigt sie
+als `build` in `/api/v1/version`, die Web-App und native Builds als `EXPO_PUBLIC_BUILD` hinter der Version in „Über die App“.
+Lokale Builds lassen sie leer.
+
+**Store-Nummern.** `ios.buildNumber` und `android.versionCode` leitet `set-version.sh` aus der Version ab:
+`Major * 10000 + Minor * 100 + Patch` (0.1.0 wird 100). Das wächst mit jeder Version, braucht keinen zentralen
+Zähler und bleibt im Repo nachvollziehbar (Minor und Patch bleiben darum unter 100). Ein zweiter Build derselben Version
+für einen Store ist damit nicht vorgesehen: dann den Patch erhöhen. EAS-`autoIncrement` wäre nur mit
+`appVersionSource: remote` möglich und würde den Zähler aus dem Repo nehmen; das ist hier nicht gewollt.
+
+## SemVer
+
+`MAJOR.MINOR.PATCH`, solange `MAJOR` 0 ist, darf sich in `MINOR` noch Inkompatibles ändern (Pilotphase).
+
+- **PATCH**: Fehlerbehebungen, keine neuen Funktionen, keine Schemaänderung, die Ältere brechen würde.
+- **MINOR**: neue Funktionen, neue Migrationen, die abwärtskompatibel bleiben; neue optionale Felder in API und Manifest.
+- **MAJOR**: Bruch in der Schnittstelle zwischen App und Server (Commands, Sync-Schema, Manifest-`schema`).
+
+## Kompatibilität App und Server
+
+Jeder Verein betreibt seinen Server selbst und aktualisiert ihn zu eigener Zeit; die App ist eine für alle.
+
+- Die App unterstützt den **Server der eigenen und der vorigen Hauptversion**. Ab 1.0 bedeutet das: App 2.x spricht mit
+  Servern 1.x und 2.x. Server räumen alte Commands und Spalten erst eine Hauptversion nach ihrer Einführung ab.
+- Der Server nennt im Manifest (`/.well-known/clubforge.json`) und unter `/api/v1/version` die **`min_app_version`**
+  (`CF_MIN_APP_VERSION`, Standard 0.1.0). Ist die App älter, lehnt „Verein verbinden“ ab, und ein bereits verbundener Verein zeigt dauerhaft
+  „Bitte App aktualisieren“ (Banner, Vereinswechsel, Profil › Über die App).
+- `min_app_version` erhöht man nur, wenn der Server wirklich nicht mehr mit älteren Apps arbeiten kann, nicht bei jedem Release.
+- Eine neue App, die einen älteren Server der unterstützten Hauptversion trifft, muss mit fehlenden optionalen Feldern
+  zurechtkommen (Manifest-Felder haben Standardwerte in `parseManifest`).
+- Migrationen laufen beim Start des Servers vorwärts; ein Zurück auf ältere Versionen ist nur über die Downgrade-Skripte
+  der Migrationen möglich und gehört in die Release-Notes, wenn es nötig ist.
+
+## Release-Ablauf
+
+1. Sicherstellen, dass `main` grün ist (CI).
+2. `scripts/set-version.sh 0.2.0` ausführen (setzt alle Stellen).
+3. `CHANGELOG.md`: den Abschnitt „Unveröffentlicht“ in `## [0.2.0] - JJJJ-MM-TT` umbenennen, einen neuen leeren
+   „Unveröffentlicht“ darüber anlegen und die Vergleichslinks am Ende anpassen. Nur Nutzersicht, keine Interna.
+4. `scripts/check-version.sh` und `scripts/changelog-section.sh 0.2.0` lokal prüfen.
+5. Commit „release: 0.2.0“, auf `main` bringen.
+6. Tag setzen und pushen: `git tag -a v0.2.0 -m "clubforge 0.2.0" && git push origin v0.2.0`.
+7. Der Workflow `release.yml` prüft Tag, `VERSION` und CHANGELOG, baut Server- und Web-Image und legt das GitHub-Release mit
+   dem CHANGELOG-Abschnitt als Text an. Das Hochladen der Images (GHCR) ist vorbereitet, aber ausgeschaltet.
+8. Webseite aktualisieren: `site/publish.sh`. Native Apps: `eas build` (Profil siehe `apps/mobile/eas.json`) und Store-Einreichung.
+9. Vereine aktualisieren ihren Server (`docker compose pull`/`build`, siehe Betriebshandbuch).
+
+Vorabversionen (`-rc.1`) gibt es bisher nicht; `check-version.sh` erwartet reines `x.y.z`.

@@ -2,6 +2,7 @@ import os
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
+from ._version import VERSION
 from .terms import Group
 
 
@@ -20,7 +21,9 @@ def _ttl(value: str | None) -> int | None:
     return int(value)
 
 
-SERVER_VERSION = "0.0.1"
+# Version aus VERSION (set-version.sh); der Image-Build kann CF_VERSION/CF_BUILD setzen (im Container kein Repo)
+SERVER_VERSION = os.environ.get("CF_VERSION") or VERSION
+SERVER_BUILD = os.environ.get("CF_BUILD") or None
 
 
 def _csv(value: str) -> tuple[str, ...]:

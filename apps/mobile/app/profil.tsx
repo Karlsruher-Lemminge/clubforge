@@ -8,7 +8,7 @@ import { useBranding } from '../src/clubs/branding';
 import { useClubs } from '../src/clubs/context';
 import { useMe, useSession } from '../src/session';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { Bell, Pencil, Smartphone } from '../src/ui/icons';
+import { Bell, Info, Pencil, Smartphone } from '../src/ui/icons';
 import { Avatar, Button, Group, ListRow, Screen, Section, Segmented, Text } from '../src/ui/kit';
 import { useTheme } from '../src/ui/theme';
 
@@ -89,6 +89,16 @@ export default function Profile() {
             title="Geräte und Push"
             subtitle="Push in diesem Browser einschalten und deine Geräte verwalten."
             onPress={() => router.push('/profil/geraete')}
+          />
+        </Group>
+
+        <Group testID="profile-about">
+          <ListRow
+            testID="profile-about-open"
+            icon={Info}
+            title="Über die App"
+            subtitle="Version, Server, Lizenz und Quelltext."
+            onPress={() => router.push('/profil/ueber')}
           />
         </Group>
 

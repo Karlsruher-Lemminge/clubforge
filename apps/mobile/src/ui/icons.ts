@@ -15,6 +15,7 @@ export const ChevronLeft = i(L.ChevronLeft);
 export const ChevronRight = i(L.ChevronRight);
 export const Clock = i(L.Clock);
 export const Contact = i(L.Contact);
+export const Info = i(L.Info);
 export const LogOut = i(L.LogOut);
 export const MapPin = i(L.MapPin);
 export const MessageCircle = i(L.MessageCircle);

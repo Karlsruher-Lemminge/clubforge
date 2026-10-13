@@ -19,7 +19,8 @@ fi
 
 # Inhalt ersetzen (ohne .git); publish.sh selbst gehört nicht auf die Webseite
 find "$WORK/repo" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-rsync -a --exclude publish.sh --exclude '.DS_Store' "$SRC"/ "$WORK/repo"/
+printf '{"version":"%s"}\n' "$(tr -d '[:space:]' <"$SRC/../VERSION")" >"$WORK/repo/version.json"
+rsync -a --exclude publish.sh --exclude version.json --exclude '.DS_Store' "$SRC"/ "$WORK/repo"/
 touch "$WORK/repo/.nojekyll"
 
 cd "$WORK/repo"

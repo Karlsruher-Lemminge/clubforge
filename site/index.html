@@ -9,6 +9,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script src="config.js" defer></script>
+<script src="version.js" defer></script>
 <meta property="og:type" content="website">
 <meta property="og:title" content="clubforge – die Vereins-App zum Selbsthosten">
 <meta property="og:description" content="Termine, Zusagen, Gruppen, Chats. Offline-fähig, Open Source, jeder Verein betreibt seinen eigenen Server.">
@@ -173,7 +174,7 @@ docker compose -f deploy/compose.yaml up -d --build</pre>
   <div class="wrap">
     <div class="sec-head">
       <h2>Pilotphase: wächst mit dem ersten Verein</h2>
-      <p class="lead">clubforge ist in Entwicklung und läuft in einem Pilotverein. Die Grundfunktionen stehen, die Details ändern sich noch.</p>
+      <p class="lead">clubforge ist in Entwicklung und läuft in einem Pilotverein. Die Grundfunktionen stehen, die Details ändern sich noch.<span data-version-line hidden> Aktuelle Version: <strong data-version></strong>.</span></p>
     </div>
     <ol class="roadmap">
       <li class="done"><small>Fertig</small><strong>Kern</strong><span>Termine, Serien, Zusagen, Warteliste, Gruppen, Chats, Suche, Profil und Verzeichnis, Benachrichtigungen.</span></li>
@@ -187,7 +188,7 @@ docker compose -f deploy/compose.yaml up -d --build</pre>
 
 <footer>
   <div class="wrap">
-    <span>clubforge · AGPL-3.0-or-later</span>
+    <span>clubforge <span data-version></span>· AGPL-3.0-or-later</span>
     <span><span data-repo="" data-label="Quellcode">Quellcode folgt</span> · <a href="join/">Einladungsseite</a></span>
   </div>
 </footer>

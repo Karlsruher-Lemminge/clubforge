@@ -11,6 +11,16 @@ export const BUILD_API_URL = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBL
 export const MULTI_CLUB = Platform.OS !== 'web' && (!BUILD_API_URL || process.env.EXPO_PUBLIC_MULTI_CLUB === '1');
 
 export const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
+/** Commit-Kurz-ID des Builds (CI setzt EXPO_PUBLIC_BUILD); leer bei lokalen Builds. */
+export const APP_BUILD = process.env.EXPO_PUBLIC_BUILD || '';
+
+/**
+ * Adressen für „Über die App“. Solange das Repository privat ist, bleibt `SOURCE_URL` leer; die Seite zeigt dann
+ * „Quelltext wird mit dem Pilot veröffentlicht“. Zum Einschalten hier die Adresse eintragen (oder EXPO_PUBLIC_SOURCE_URL).
+ */
+export const SOURCE_URL = process.env.EXPO_PUBLIC_SOURCE_URL || '';
+export const PROJECT_URL = 'https://cygnusb.github.io/clubforge-site/';
+export const LICENSE_NAME = 'AGPL-3.0-or-later';
 
 /**
  * Vereinsname und Farben aus der Build-Konfiguration (SPEC-v2 § 1: ein Produkt, Branding pro Verein). Im Web und

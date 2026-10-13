@@ -12,3 +12,8 @@ RUN uv sync --frozen --group dev
 
 RUN useradd --system --uid 10001 clubforge && mkdir -p /keys && chown clubforge /keys
 USER clubforge
+
+# Version und Commit-Kurz-ID des Builds (CI: --build-arg; ohne Angabe gilt VERSION aus dem Quelltext)
+ARG CF_VERSION=
+ARG CF_BUILD=
+ENV CF_VERSION=$CF_VERSION CF_BUILD=$CF_BUILD

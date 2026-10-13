@@ -25,6 +25,17 @@ jobs:
       - name: ruff check
         run: docker run --rm -v "$PWD/server:/io" -w /io ghcr.io/astral-sh/ruff:0.16.10 check .
 
+  version:
+    name: Versionen einheitlich
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+      - name: VERSION, Server, Pakete, app.json und Webseite stimmen überein
+        run: scripts/check-version.sh
+
   app:
     name: App (tsc, Vitest, Web-Export)
     runs-on: ubuntu-24.04
