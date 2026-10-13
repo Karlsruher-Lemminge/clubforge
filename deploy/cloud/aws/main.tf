@@ -99,7 +99,11 @@ resource "aws_instance" "clubforge" {
 
 # Feste öffentliche Adresse, damit die DNS-Einträge einen Neustart überleben
 resource "aws_eip" "clubforge" {
-  domain   = "vpc"
-  instance = aws_instance.clubforge.id
-  tags     = { Name = "clubforge" }
+  domain = "vpc"
+  tags   = { Name = "clubforge" }
+}
+
+resource "aws_eip_association" "clubforge" {
+  instance_id   = aws_instance.clubforge.id
+  allocation_id = aws_eip.clubforge.id
 }

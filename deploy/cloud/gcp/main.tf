@@ -24,6 +24,19 @@ data "google_compute_image" "ubuntu" {
   project = "ubuntu-os-cloud"
 }
 
+# Eigenes Netz statt "default": Das Standardnetz bringt Regeln mit (SSH und RDP aus dem ganzen Internet), die ssh_allowed_cidrs aushebeln
+resource "google_compute_network" "clubforge" {
+  name                    = "clubforge"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "clubforge" {
+  name          = "clubforge"
+  region        = var.region
+  network       = google_compute_network.clubforge.id
+  ip_cidr_range = "10.10.0.0/24"
+}
+
 # Feste öffentliche Adresse, damit die DNS-Einträge einen Neustart überleben
 resource "google_compute_address" "clubforge" {
   name         = "clubforge"
@@ -33,7 +46,7 @@ resource "google_compute_address" "clubforge" {
 
 resource "google_compute_firewall" "web" {
   name          = "clubforge-web"
-  network       = "default"
+  network       = google_compute_network.clubforge.name
   direction     = "INGRESS"
   source_ranges = ["0.0.0.0/0"]
   target_tags   = ["clubforge"]
@@ -46,7 +59,7 @@ resource "google_compute_firewall" "web" {
 
 resource "google_compute_firewall" "ssh" {
   name          = "clubforge-ssh"
-  network       = "default"
+  network       = google_compute_network.clubforge.name
   direction     = "INGRESS"
   source_ranges = var.ssh_allowed_cidrs
   target_tags   = ["clubforge"]
@@ -72,7 +85,7 @@ resource "google_compute_instance" "clubforge" {
   }
 
   network_interface {
-    network = "default"
+    subnetwork = google_compute_subnetwork.clubforge.id
     access_config {
       nat_ip = google_compute_address.clubforge.address
     }

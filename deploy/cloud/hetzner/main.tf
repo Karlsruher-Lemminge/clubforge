@@ -108,20 +108,12 @@ locals {
   }
 }
 
+# Nur A-Einträge: ein falscher AAAA-Eintrag würde das Zertifikat verhindern (siehe docs/betrieb/dns.md)
 resource "hcloud_zone_rrset" "a" {
   for_each = local.dns_names
   zone     = var.dns_zone
   name     = each.value
   type     = "A"
   ttl      = 300
-  records  = [{ value = hcloud_server.clubforge.ipv4_address }]
-}
-
-resource "hcloud_zone_rrset" "aaaa" {
-  for_each = local.dns_names
-  zone     = var.dns_zone
-  name     = each.value
-  type     = "AAAA"
-  ttl      = 300
-  records  = [{ value = hcloud_server.clubforge.ipv6_address }]
+  records  = [{ value = hcloud_primary_ip.v4.ip_address }]
 }

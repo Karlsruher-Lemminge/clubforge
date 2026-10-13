@@ -126,6 +126,11 @@ else
 	echo "deb [arch=$arch signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$ID $codename stable" |
 		write_file /etc/apt/sources.list.d/docker.list 644
 	run apt-get update -qq
+	# Container-Logs rotieren (sonst wachsen sie unbegrenzt); nur anlegen, wenn es noch keine Docker-Konfiguration gibt
+	if [ ! -e /etc/docker/daemon.json ]; then
+		run install -d -m 755 /etc/docker
+		printf '{\n  "log-driver": "json-file",\n  "log-opts": { "max-size": "10m", "max-file": "5" }\n}\n' | write_file /etc/docker/daemon.json 644
+	fi
 	run apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 	run systemctl enable --now docker
 fi

@@ -97,6 +97,8 @@ SYNC_PORT=443
 LOGIN_PORT=443
 # Keine fiktiven Testpersonen in Zitadel
 BOOTSTRAP_TEST_USERS=false
+# Zitadel-Verwaltung (Console, Management-API) nur von diesen Adressen (CIDR, durch Leerzeichen getrennt); Standard: alle
+# CONSOLE_ALLOW="203.0.113.7/32"
 # Zum Ausprobieren ohne Ratenlimit: https://acme-staging-v02.api.letsencrypt.org/directory (Zertifikate nicht vertrauenswürdig)
 # ACME_CA=
 EOF

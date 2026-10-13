@@ -1,0 +1,80 @@
+# Betrieb: clubforge auf einem eigenen Server
+
+Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server mieten und betreiben. Etwas Technik-Erfahrung
+(SSH, Texteditor, DNS-Einträge setzen) genügt. Der Ablauf in Kürze:
+
+1. Einen kleinen Server mieten (ab etwa 5 € im Monat), z. B. bei Hetzner.
+2. Bei der Domain des Vereins drei DNS-Namen auf den Server zeigen lassen: `app.`, `sync.`, `login.`.
+3. Einen Befehl ausführen (Installer) oder eine Vorlage für den Anbieter nutzen.
+4. Erste Admin-Person anlegen, anmelden, fertig. Zertifikat (Let's Encrypt), Backups und Sicherheitsupdates laufen von allein.
+
+## Inhalt
+
+| Seite | Wofür |
+|---|---|
+| [Voraussetzungen und Kosten](voraussetzungen.md) | Was ihr braucht und was es kostet |
+| [DNS](dns.md) | Die drei Namen, typische Fehler |
+| [Installation](installation.md) | Installer, cloud-init, manuell, Vorlagen je Anbieter |
+| [Erster Login und Admin](erster-login.md) | Erste Person anlegen, Zitadel-Verwaltung |
+| [Mitglieder](mitglieder.md) | Woher die Mitglieder kommen, Testpersonen |
+| [Mail](mail.md) | SMTP, SPF, DKIM |
+| [Backups und Wiederherstellen](backups.md) | Verschlüsselte Backups, Schlüssel, Restore-Test |
+| [Updates und Versionen](updates.md) | Neue Version einspielen, Rückweg |
+| [Überwachung](ueberwachung.md) | Gesundheitsprüfung, Alarm bei Ausfall |
+| [Fehlerbehebung](fehlerbehebung.md) | Häufige Fehler und Lösungen |
+| [Datenschutz](datenschutz.md) | Auftragsverarbeitung, Serverstandort, Verschlüsselung |
+| [Deinstallation](deinstallation.md) | Sauber abbauen |
+
+## Was läuft wo
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/architektur-dunkel.svg">
+    <img src="../assets/architektur-hell.svg" alt="Architektur: Die App spricht über Caddy mit API, PowerSync und Zitadel; PostgreSQL und Worker liegen auf dem Vereinsserver." width="100%">
+  </picture>
+</p>
+
+Alles läuft in Docker-Containern auf **einem** Server, gesteuert von `deploy/compose.yaml`:
+
+| Dienst | Aufgabe | von außen erreichbar |
+|---|---|---|
+| `caddy` | Webserver und Reverse Proxy, holt und erneuert das Zertifikat | Port 80 und 443 |
+| `api`, `worker` | Server der App (Befehle, Suche, Benachrichtigungen) | nur über Caddy |
+| `powersync` | Synchronisation zwischen Server und Geräten | nur über Caddy |
+| `zitadel-api`, `zitadel-login` | Anmeldung (OIDC) | nur über Caddy |
+| `postgres` | Datenbanken `clubforge` und `zitadel` (ParadeDB, PostgreSQL 17) | nein |
+| `web`, `migrate`, `zitadel-bootstrap` | Einmalige Aufgaben: Web-App bauen, Datenbank aktualisieren, Zitadel einrichten | nein |
+
+Von außen sind nur die Ports 22 (SSH), 80 und 443 offen. Drei Namen laufen über dieselbe IP-Adresse:
+
+| Name (Beispiel) | Inhalt |
+|---|---|
+| `app.mein-verein.de` | Web-App und API |
+| `sync.mein-verein.de` | Synchronisation (PowerSync) |
+| `login.mein-verein.de` | Anmeldung (Zitadel) |
+
+Die Namen sind frei wählbar. Sie lassen sich **nach der Installation nicht mehr ändern**, ohne Zitadel neu
+einzurichten (siehe [Fehlerbehebung](fehlerbehebung.md#hostnamen-nachträglich-ändern)).
+
+Wichtige Orte auf dem Server (bei Installation mit dem Installer):
+
+| Pfad | Inhalt |
+|---|---|
+| `/opt/clubforge/` | Programmcode (Git-Checkout, gehört dem Benutzer `clubforge`) |
+| `/opt/clubforge/deploy/.env` | **Alle Geheimnisse und Einstellungen.** Nie weitergeben, nie einchecken. Ist Teil jedes Backups. |
+| `/var/backups/clubforge/` | Lokale verschlüsselte Backups |
+| Docker-Volumes `clubforge_*` | Datenbank (`pgdata`), Schlüssel (`api-keys`), Zitadel-Einrichtung, Zertifikate (`caddy-data`) |
+
+## Skripte in `deploy/`
+
+| Skript | Zweck |
+|---|---|
+| `install.sh` | Frischer Server komplett einrichten (idempotent, `--dry-run`) |
+| `gen-env.sh` | Erzeugt `.env` mit Zufalls-Geheimnissen (`--public` für den Vereinsbetrieb) |
+| `admin.sh` | Legt die erste Admin-Person (oder Mitglieder) an |
+| `check.sh` | Gesundheitsprüfung: DNS, Zertifikat, Endpunkte, Backup |
+| `backup.sh`, `restore.sh` | Verschlüsseltes Backup, Wiederherstellung und Restore-Test |
+| `update.sh` | Neue Version einspielen, Rückweg |
+
+Der bisherige **Testmodus** (feste Ports 8443 bis 8445, vorhandenes Zertifikat, fiktive Testpersonen) bleibt unverändert
+erhalten; er ist im [README](../../README.md#schnellstart) beschrieben und gehört nicht in den Vereinsbetrieb.

@@ -51,6 +51,13 @@
 # Zitadel (API und Login-Oberfläche v2)
 {$LOGIN_HOST} {
 	import sicherheit
+	# Verwaltungsoberfläche und -schnittstellen von Zitadel nur für CONSOLE_ALLOW (CIDR-Liste, Standard: alle).
+	# Empfohlen: auf die eigene Adresse beschränken. Die Anmeldung der Mitglieder ist davon nicht betroffen.
+	@console {
+		path /ui/console* /management/* /admin/* /system/*
+		not remote_ip {$CONSOLE_ALLOW}
+	}
+	respond @console "Nicht erlaubt" 403
 	handle /ui/v2/login* {
 		reverse_proxy zitadel-login:3000
 	}
