@@ -8,6 +8,18 @@ x-db-env: &db-env
   CF_DB_HOST: postgres
   CF_DB_NAME: clubforge
 
+# Zustellung (Mail per SMTP, Web Push). Ohne CF_SMTP_HOST wird keine Mail versendet. Im Testsystem zeigt CF_SMTP_HOST
+# auf den Mailpit-Container (Profil tools), nie auf einen echten Relay.
+x-notify-env: &notify-env
+  CF_SMTP_HOST: ${CF_SMTP_HOST:-}
+  CF_SMTP_PORT: ${CF_SMTP_PORT:-1025}
+  CF_SMTP_USER: ${CF_SMTP_USER:-}
+  CF_SMTP_PASSWORD: ${CF_SMTP_PASSWORD:-}
+  CF_SMTP_SECURITY: ${CF_SMTP_SECURITY:-none}
+  CF_MAIL_FROM: ${CF_MAIL_FROM:-Karlsruher Lemminge <noreply@karlsruher-lemminge.de>}
+  CF_CLUB_NAME: ${CLUB_NAME:-Karlsruher Lemminge}
+  CF_VAPID_SUBJECT: ${CF_VAPID_SUBJECT:-}
+
 services:
   postgres:
     image: paradedb/paradedb:0.26.1-pg17
@@ -168,7 +180,7 @@ services:
     restart: unless-stopped
     command: ["uvicorn", "clubforge.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
     environment:
-      <<: *db-env
+      <<: [*db-env, *notify-env]
       CF_DB_USER: cf_api
       CF_DB_PASSWORD: ${CF_API_PASSWORD}
       CF_PUBLIC_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
@@ -209,9 +221,15 @@ services:
     restart: unless-stopped
     command: ["python", "-m", "clubforge.worker"]
     environment:
-      <<: *db-env
+      <<: [*db-env, *notify-env]
       CF_DB_USER: cf_worker
       CF_DB_PASSWORD: ${CF_WORKER_PASSWORD}
+      CF_PUBLIC_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
+      CF_SECRET_KEY: ${CF_SECRET_KEY}
+      CF_KEY_DIR: /keys
+    volumes:
+      # VAPID-Schlüssel für Web Push; der erste Start (API oder Worker) legt ihn an
+      - api-keys:/keys
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -257,6 +275,7 @@ services:
       - ${BIND_IP}:${LOGIN_PORT}:${LOGIN_PORT}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/extra:/etc/caddy/extra:ro
       - ${TLS_CERT}:/certs/cert.pem:ro
       - ${TLS_KEY}:/certs/key.pem:ro
       - web-dist:/srv/web:ro
@@ -280,11 +299,24 @@ services:
       CF_KEY_DIR: /keys
       # Der Login-Test (test_auth_search.py) baut ein gültiges Login-Cookie des Servers nach
       CF_SECRET_KEY: ${CF_SECRET_KEY}
+      # Zustellung: Mails landen in Mailpit, geprüft über dessen API (test_mail.py)
+      CF_SMTP_HOST: mailpit
+      CF_MAILPIT_URL: http://mailpit:8025
+    depends_on:
+      - mailpit
     volumes:
       - api-keys:/keys:ro
       - ../server/tests:/app/tests:ro
       # Messwerte für das Messprotokoll (Verzeichnis muss für uid 10001 beschreibbar sein)
       - ../reports/server:/tmp/reports
+
+  # Fängt alle Mails ab (nur Testsystem): SMTP auf 1025, Weboberfläche und API auf 8025, nach außen nichts veröffentlicht
+  mailpit:
+    profiles: ["tools"]
+    image: axllent/mailpit:v1.29.0
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 5000
 
   seed:
     profiles: ["tools"]
@@ -304,6 +336,8 @@ services:
       CF_TEST_PASSWORD: ${TEST_USER_PASSWORD}
       # Nur für Tests, die Zeit überspringen müssen (z. B. Nachricht auf „abgelaufen“ setzen, F-CHAT-09)
       CF_E2E_DB_URL: postgres://cf_owner:${CF_OWNER_PASSWORD}@postgres:5432/clubforge
+      # Mails des Testsystems (Mailpit-API), für den Mail-Weg
+      CF_MAILPIT_URL: http://mailpit:8025
     volumes:
       - ../e2e/reports:/e2e/reports
 

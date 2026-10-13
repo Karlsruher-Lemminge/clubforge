@@ -1,0 +1,174 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Chat.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "Unterhaltung",
+      "w": 390,
+      "x": 1880,
+      "y": 1244
+    },
+    "Chats.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "Chat-Übersicht",
+      "w": 390,
+      "x": 1410,
+      "y": 1244
+    },
+    "Desktop.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "Desktop",
+      "w": 1440,
+      "x": 1410,
+      "y": 2488
+    },
+    "Glocke.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "Benachrichtigungen",
+      "w": 390,
+      "x": 470,
+      "y": 2488
+    },
+    "Kalender.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "Kalender",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Login.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "Login (Zitadel)",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "Start",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Mitfahrt.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "Mitfahrt anbieten",
+      "w": 390,
+      "x": 0,
+      "y": 1244
+    },
+    "Profil.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "Profil & Freigaben",
+      "w": 390,
+      "x": 940,
+      "y": 2488
+    },
+    "Rudel.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "Rudel-Übersicht",
+      "w": 390,
+      "x": 470,
+      "y": 1244
+    },
+    "RudelSeite.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "Rudel-Seite",
+      "w": 390,
+      "x": 940,
+      "y": 1244
+    },
+    "Suche.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "Suche",
+      "w": 390,
+      "x": 0,
+      "y": 2488
+    },
+    "Termin.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 28,
+      "title": "Termin-Detail",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-10-08T12:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "row1": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "Einstieg & Übersicht",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "row2": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "Gemeinschaft",
+      "w": 240,
+      "x": 0,
+      "y": 944
+    },
+    "row3": {
+      "kind": "title1",
+      "maxW": 2850,
+      "text": "Finden & Ich",
+      "w": 240,
+      "x": 0,
+      "y": 2188
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Login.dc.html",
+    "Kalender.dc.html",
+    "Termin.dc.html",
+    "Mitfahrt.dc.html",
+    "Rudel.dc.html",
+    "RudelSeite.dc.html",
+    "Chats.dc.html",
+    "Chat.dc.html",
+    "Suche.dc.html",
+    "Glocke.dc.html",
+    "Profil.dc.html",
+    "Desktop.dc.html"
+  ],
+  "pages": [],
+  "title": "Lemmingbau Mockup"
+}

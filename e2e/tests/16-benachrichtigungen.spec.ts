@@ -1,40 +1,10 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import { chatByTitle, gotoCalendar, openApp, openChannel, openChats, ownerSql, say, synced } from './helpers';
+import { count, createEvent, EMAIL, gotoSettings, stamp } from './notify-helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
-
-const stamp = () => String(Date.now());
-const EMAIL = { tom: 'tom.trainer@example.org', mia: 'mia.mitglied@example.org', ole: 'ole.offline@example.org' } as const;
-
-/** Anzahl Zeilen einer Abfrage, deren erster Parameter die E-Mail der Person ist. */
-const count = async (sql: string, who: keyof typeof EMAIL, ...params: unknown[]) =>
-  (await ownerSql(sql, [EMAIL[who], ...params])).length;
-
-const gotoSettings = async (page: Page) => {
-  await page.getByTestId('nav-profil').click();
-  await page.getByTestId('profile-notifications-open').click();
-  await expect(page.getByTestId('notification-settings-page')).toBeVisible();
-};
-
-/** Einzeltermin im Rudel „Schwimmen“ anlegen (Tom darf das); danach ist der Kalender offen. */
-async function createEvent(page: Page, title: string, weekly = false) {
-  await gotoCalendar(page);
-  await page.getByTestId('event-new-btn').click();
-  await expect(page.getByTestId('event-form')).toBeVisible();
-  await page.getByTestId('ev-title').fill(title);
-  await page.getByTestId('ev-date').fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
-  await page.getByTestId('ev-time').fill('18:30');
-  if (weekly) {
-    await page.getByTestId('ev-repeat-weekly').click();
-    await page.getByTestId('ev-end-count').click();
-    await page.getByTestId('ev-count').fill('3');
-  }
-  await page.locator('[data-testid^="ev-rudel-"]', { hasText: 'Schwimmen' }).first().click();
-  await page.getByTestId('ev-submit').click();
-  await expect(page.getByTestId('calendar')).toBeVisible();
-}
 
 test('Einstellungen: Ole stellt die Glocke für „Neuer Termin“ ab, Mia bekommt den Eintrag, Ole nicht (F-NOT-02 AK1)', async ({ browser }) => {
   const ole = await openApp(browser, 'ole');
@@ -64,7 +34,9 @@ test('Einstellungen: Ole stellt die Glocke für „Neuer Termin“ ab, Mia bekom
   await ole.page.getByTestId('nav-glocke').click();
   await synced(ole.page);
   await expect(ole.page.getByTestId('notification').filter({ hasText: title })).toHaveCount(0);
-  expect(await count(`SELECT 1 FROM notification n JOIN member m ON m.id = n.member_id WHERE m.email = $1 AND n.body LIKE $2`, 'ole', `${title}%`)).toBe(0);
+  // bei einem Fehlschlag zeigt die Ausgabe Art und Zeitpunkt des Eintrags (und die Einstellung zu dem Zeitpunkt)
+  expect(await ownerSql(`SELECT n.type, n.created_at FROM notification n JOIN member m ON m.id = n.member_id
+                         WHERE m.email = $1 AND n.body LIKE $2`, [EMAIL.ole, `${title}%`])).toEqual([]);
   expect(await count(`SELECT 1 FROM notification n JOIN member m ON m.id = n.member_id WHERE m.email = $1 AND n.body LIKE $2`, 'mia', `${title}%`)).toBe(1);
 
   // Der Termin ist Testmüll. Ohne ihn erzeugt ein späteres Abspielen der Outbox (Einstellungen gelten dann „jetzt“,

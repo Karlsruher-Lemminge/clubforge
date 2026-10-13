@@ -1,7 +1,7 @@
 # AGENTS.md – Regeln für Mitwirkende und Coding-Agenten
 
 Gilt für Freiwillige genauso wie für KI-Agenten. Überblick und Schnellstart: [README.md](README.md).
-Die Spezifikation liegt in einem separaten Repository; Verweise wie „SPEC-v2 § 2.5" in Kommentaren beziehen
+Die Spezifikation liegt unter [docs/spec/](docs/spec/); Verweise wie „SPEC-v2 § 2.5" in Kommentaren beziehen
 sich darauf. Wenn Code und Spezifikation sich widersprechen, nachfragen statt raten.
 
 ## Entwicklung nur mit Docker
@@ -28,7 +28,7 @@ docker compose -f deploy/compose.yaml --profile tools run --rm seed
 
 - Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist
   als Volume eingebunden.
-- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0011`).
+- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0012`).
   Der Dienst `migrate` führt `alembic upgrade head` beim Start aus. Bestehende Migrationen nicht umschreiben.
 - TypeScript: `pnpm typecheck` und `pnpm test` (Workspace `apps/*`, `packages/*`). Pakete installiert der
   Docker-Build des Web-Exports (`pnpm install --frozen-lockfile`); `pnpm-lock.yaml` immer mit einchecken.
@@ -63,6 +63,22 @@ docker compose -f deploy/compose.yaml --profile tools run --rm seed
 - Eine Person speichert nur Abweichungen vom Standard (`notification_pref`, `conversation_participant.notify_level`
   mit NULL = Standard der Art, `member_setting` für die Ruhezeit). Die App liest den aktuellen Stand beim Umschalten
   in der Transaktion (`toggleNotificationChannel`), nicht aus dem letzten Rendern.
+
+### Zustellung: Push und Mail (Migration `0011`)
+
+- Der Zustell-Job `server/clubforge/delivery.py` läuft in jedem Durchlauf des Workers und arbeitet fällige
+  `notification_delivery` ab (`FOR UPDATE SKIP LOCKED`, Lease, Backoff, höchstens 5 Versuche). Er prüft vor dem Senden
+  erneut (Person aktiv, Nachricht noch da, „nur wenn ungelesen“) und verwirft sonst mit einem `reason`.
+- Web Push (`push.py`): VAPID-Schlüssel liegt im Schlüsselverzeichnis (`keys.vapid_key`), Abos in `push_subscription`
+  (nur über `cf_push_subscribe` anlegbar, nicht im Sync). **Endpunkte sind Eingaben von Clients:** nur bekannte
+  Push-Dienste per https, keine Weiterleitungen (`push.endpoint_allowed`); eigene Ziele nur in Tests über
+  `CF_PUSH_EXTRA_HOSTS`. Den Service Worker liefert `apps/mobile/public/sw.js` aus.
+- Mail (`mail.py`): SMTP über `CF_SMTP_*`, ohne Host wird nichts versendet. Im Testsystem ist das der Mailpit-Container
+  (`docker compose --profile tools up -d mailpit`, `CF_SMTP_HOST=mailpit` in `deploy/.env`), nie ein echter Relay.
+  Jede Mail trägt `List-Unsubscribe` mit signiertem Token pro Person und Mailtyp (POST ohne Login).
+- Tests: `test_delivery.py` legt Aufträge eine Stunde in der Zukunft an und lässt den Job mit vorgegebener Uhr laufen;
+  der Worker des Stacks fasst sie so nicht an. pytest und E2E nie gleichzeitig laufen lassen: beide ändern die
+  Einstellungen derselben Testpersonen.
 
 ### Rechte stehen an drei Stellen
 

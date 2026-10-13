@@ -14,6 +14,7 @@ import { createAuth } from './auth/auth';
 import type { AuthClient } from './auth/types';
 import { useClubs } from './clubs/context';
 import { openDatabase } from './db/powersync';
+import { leavePush } from './push';
 
 type State =
   | { status: 'loading' }
@@ -47,10 +48,18 @@ export function useMe(): string {
   return state.me;
 }
 
+/**
+ * Dateien, die gerade geschlossen werden: Wer dieselbe Datei erneut öffnen will (schneller Wechsel A→B→A),
+ * wartet vorher darauf.
+ */
+const closing = new Map<string, Promise<void>>();
+
 export function SessionProvider({ club, children }: { club: ClubEntry; children: ReactNode }) {
   const clubs = useClubs();
   const [state, setState] = useState<State>({ status: 'loading' });
   const dbRef = useRef<AbstractPowerSyncDatabase | null>(null);
+  const fileRef = useRef<string | null>(null);
+  const alive = useRef(true);
   // Stabil halten: Manifest-Updates sollen die Sitzung nicht neu starten
   const clubRef = useRef(club);
   clubRef.current = club;
@@ -58,12 +67,20 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   clubsRef.current = clubs;
 
   /** Trennt und schließt die Datenbank; `clear` löscht zusätzlich die lokalen Daten. */
-  const release = useCallback(async (clear: boolean) => {
+  const release = useCallback((clear: boolean): Promise<void> => {
     const db = dbRef.current;
+    const file = fileRef.current;
     dbRef.current = null;
-    if (!db) return;
-    if (clear) await db.disconnectAndClear().catch(() => undefined);
-    await db.close().catch(() => undefined);
+    if (!db || !file) return Promise.resolve();
+    // Synchron eintragen: ein sofort folgendes Öffnen derselben Datei sieht den Eintrag
+    const done = (async () => {
+      if (clear) await db.disconnectAndClear().catch(() => undefined);
+      await db.close().catch(() => undefined);
+    })().finally(() => {
+      if (closing.get(file) === done) closing.delete(file);
+    });
+    closing.set(file, done);
+    return done;
   }, []);
 
   const wipe = useCallback(
@@ -84,7 +101,14 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const start = useCallback(
     async (me: string) => {
       // Eine Datei pro Verein und Mitglied: Wer sich auf einem geteilten Gerät anmeldet, sieht nie fremde Daten
-      const db = (dbRef.current ??= openDatabase(clubDbFilename(clubRef.current, me)));
+      const file = clubDbFilename(clubRef.current, me);
+      await closing.get(file); // eine eben geschlossene Sitzung derselben Datei zuerst fertig schließen
+      if (!alive.current) return; // währenddessen gewechselt
+      if (dbRef.current === null) {
+        fileRef.current = file;
+        dbRef.current = openDatabase(file);
+      }
+      const db = dbRef.current;
       await db.init();
       if (dbRef.current !== db) return; // währenddessen abgemeldet oder gewechselt
       // Commands sofort senden (Standard bündelt 1 s): Zusagen sollen bei anderen in < 1 s erscheinen
@@ -99,6 +123,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
 
   useEffect(() => {
     let cancelled = false;
+    alive.current = true;
     const known = clubRef.current.member_id;
     void (async () => {
       // Mitglied bekannt: lokale Daten sofort zeigen, die Anmeldung prüft sich im Hintergrund (auch offline)
@@ -118,6 +143,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     });
     return () => {
       cancelled = true;
+      alive.current = false;
       void release(false); // Wechsel oder Ende: Daten bleiben auf dem Gerät
     };
   }, [auth, start, release]);
@@ -131,10 +157,12 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       if (t) await start(t.member_id);
     },
     async logout() {
+      await leavePush(auth).catch(() => undefined);
       await auth.logout().catch(() => undefined);
       await wipe();
     },
     async removeClub() {
+      await leavePush(auth).catch(() => undefined);
       await auth.logout().catch(() => undefined);
       await release(true);
       await clubs.remove(club.host);

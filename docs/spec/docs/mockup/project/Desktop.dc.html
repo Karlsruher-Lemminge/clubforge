@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Lemmingbau – Desktop Kalender</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fjalla+One&amp;family=Lato:wght@400;700;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#095291}a:hover{color:#021934}
+</style>
+</helmet>
+<div style="min-height: 900px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #F4F7FA; color: #0F1E2E; font-family: 'Lato', sans-serif;">
+
+  <aside style="flex: 1 1 240px; max-width: 100%; background: #021934; color: #FFFFFF; padding: 20px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px;">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 6px;">
+      <img src="/_blob/fa6c91244a99a3b4c1fec3363f0f7ed5" alt="Karlsruher Lemminge" style="width: 44px; height: 44px; border-radius: 22px; display: block; flex-shrink: 0; box-shadow: 0 0 0 1.5px #76cae5;">
+      <span style="font-family: 'Fjalla One', sans-serif; font-size: 17px; letter-spacing: 1.5px; text-transform: uppercase; color: #76cae5;">Lemmingbau</span>
+    </div>
+    <nav aria-label="Hauptnavigation" style="display: flex; flex-direction: column; gap: 2px;">
+      <a href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 10px; border-radius: 10px; color: #C9DCEB; text-decoration: none; font-weight: 700; font-size: 15px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Start</a>
+      <a href="Kalender.dc.html" aria-current="page" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 10px; border-radius: 10px; background: #095291; color: #FFFFFF; text-decoration: none; font-weight: 900; font-size: 15px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Kalender</a>
+      <a href="Chats.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 10px; border-radius: 10px; color: #C9DCEB; text-decoration: none; font-weight: 700; font-size: 15px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>
+        <span style="flex-grow: 1;">Chats</span><span style="min-width: 22px; height: 22px; border-radius: 11px; background: #E8590C; color: #FFFFFF; font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center; padding: 0 6px; box-sizing: border-box;">7</span></a>
+      <a href="Rudel.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 10px; border-radius: 10px; color: #C9DCEB; text-decoration: none; font-weight: 700; font-size: 15px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M16 14.5a5 5 0 0 1 5.5 5"></path></svg>Rudel</a>
+      <a href="Glocke.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 10px; border-radius: 10px; color: #C9DCEB; text-decoration: none; font-weight: 700; font-size: 15px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"></path><path d="M10 21h4"></path></svg>
+        <span style="flex-grow: 1;">Benachrichtigungen</span><span style="min-width: 22px; height: 22px; border-radius: 11px; background: #E8590C; color: #FFFFFF; font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center; padding: 0 6px; box-sizing: border-box;">3</span></a>
+    </nav>
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <span style="padding: 0 10px; font-family: 'Fjalla One', sans-serif; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #8FB1CC;">Meine Rudel</span>
+      <a href="RudelSeite.dc.html" style="min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #FFFFFF; text-decoration: none; font-size: 14px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #4FA3E0;"></span>Schwimmtraining Fächerbad</a>
+      <a href="RudelSeite.dc.html" style="min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #FFFFFF; text-decoration: none; font-size: 14px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #9C86E0;"></span>Laufrudel Durlach</a>
+      <a href="RudelSeite.dc.html" style="min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #FFFFFF; text-decoration: none; font-size: 14px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #4CC08A;"></span>Soffi Rennrad-Ausfahrt</a>
+      <a href="RudelSeite.dc.html" style="min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #FFFFFF; text-decoration: none; font-size: 14px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #76cae5;"></span>Skilanglauf Nordschwarzwald</a>
+      <a href="RudelSeite.dc.html" style="min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #FFFFFF; text-decoration: none; font-size: 14px;">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Vorstand</a>
+    </div>
+    <a href="Profil.dc.html" style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: #0A2A4D; color: #FFFFFF; text-decoration: none;">
+      <span style="width: 36px; height: 36px; border-radius: 18px; background: #095291; border: 2px solid #76cae5; font-size: 13px; font-weight: 900; display: flex; align-items: center; justify-content: center;">JA</span>
+      <span style="display: flex; flex-direction: column;"><strong style="font-size: 14px;">Jana</strong><span style="font-size: 12px; color: #C9DCEB;">Profil &amp; Einstellungen</span></span>
+    </a>
+  </aside>
+
+  <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column;">
+    <header style="background: #FFFFFF; border-bottom: 1px solid #DCE4EC; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+      <div style="flex: 1 1 220px; display: flex; flex-direction: column;">
+        <h1 style="margin: 0; font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 28px; color: #021934;">Kalender</h1>
+        <span style="font-size: 14px; color: #5A6B7D;">12.–18. Oktober 2026 · KW 42</span>
+      </div>
+      <div style="flex: 1 1 260px; max-width: 420px; position: relative; display: flex; align-items: center;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5A6B7D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: absolute; left: 12px;"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <label for="dq" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">Suchen</label>
+        <input id="dq" type="search" placeholder="Termine, Nachrichten, Lemminge suchen …" style="width: 100%; min-height: 44px; border-radius: 22px; border: 1.5px solid #DCE4EC; padding: 0 16px 0 38px; font: 15px 'Lato', sans-serif; background: #F4F7FA; box-sizing: border-box;">
+      </div>
+      <a href="Termin.dc.html" style="min-height: 44px; padding: 0 16px; border-radius: 12px; background: #095291; color: #FFFFFF; font-weight: 700; font-size: 15px; text-decoration: none; display: flex; align-items: center; gap: 8px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Termin anlegen</a>
+    </header>
+
+    <div style="flex-grow: 1; display: flex; flex-wrap: wrap; gap: 20px; padding: 20px 24px; align-items: flex-start;">
+      <section aria-label="Wochenansicht" style="flex: 999 1 520px; min-width: 0; background: #FFFFFF; border-radius: 16px; box-shadow: 0 1px 2px rgba(2,25,52,0.08); overflow-x: auto;">
+        <div style="min-width: 680px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));">
+          <sc-for list="{{ days }}" as="d" hint-placeholder-count="7">
+            <div style="border-right: 1px solid #EDF1F5; min-height: 640px; display: flex; flex-direction: column;">
+              <div style="padding: 12px 10px; border-bottom: 1px solid #EDF1F5; display: flex; align-items: baseline; gap: 6px; background: {{ d.headBg }};">
+                <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: {{ d.headSub }};">{{ d.dow }}</span>
+                <span style="font-family: 'Fjalla One', sans-serif; font-size: 22px; color: {{ d.headFg }};">{{ d.num }}</span>
+              </div>
+              <div style="padding: 8px 6px; display: flex; flex-direction: column; gap: 6px;">
+                <sc-for list="{{ d.events }}" as="e" hint-placeholder-count="1">
+                  <button type="button" onClick="{{ e.pick }}" aria-pressed="{{ e.pressed }}" style="text-align: left; border: 2px solid {{ e.ring }}; border-radius: 10px; padding: 8px; background: {{ e.bg }}; color: {{ e.fg }}; cursor: pointer; display: flex; flex-direction: column; gap: 3px; font-family: 'Lato', sans-serif; min-height: 72px;">
+                    <span style="font-size: 12px; font-weight: 900;">{{ e.time }}</span>
+                    <span style="font-size: 13px; font-weight: 700; line-height: 1.25; text-decoration: {{ e.deco }};">{{ e.title }}</span>
+                    <span style="font-size: 11px; opacity: 0.85;">{{ e.status }}</span>
+                  </button>
+                </sc-for>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <aside aria-label="Termin-Details" style="flex: 1 1 320px; max-width: 100%; background: #FFFFFF; border-radius: 16px; box-shadow: 0 1px 2px rgba(2,25,52,0.08); overflow: hidden; display: flex; flex-direction: column;">
+        <div style="background: #021934; color: #FFFFFF; padding: 18px; display: flex; flex-direction: column; gap: 8px;">
+          <span style="align-self: flex-start; font-size: 12px; font-weight: 700; color: #021934; background: #76cae5; border-radius: 999px; padding: 4px 10px;">{{ sel.rudel }}</span>
+          <h2 style="margin: 0; font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 24px; text-decoration: {{ sel.deco }};">{{ sel.title }}</h2>
+          <span style="font-size: 14px; color: #C9DCEB;">{{ sel.when }}</span>
+        </div>
+        <div style="padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; font-size: 15px;">
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#095291" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>{{ sel.place }}
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#095291" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>{{ sel.lead }}
+          </div>
+          <sc-if value="{{ sel.cancelled }}" hint-placeholder-val="{{ false }}">
+            <div style="border-radius: 10px; background: #FFF1E8; color: #C2410C; font-weight: 700; padding: 10px 12px; font-size: 14px;">{{ sel.reason }}</div>
+          </sc-if>
+          <sc-if value="{{ sel.active }}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;">
+                <button type="button" style="min-height: 44px; border-radius: 10px; border: 1.5px solid {{ sel.yesBorder }}; background: {{ sel.yesBg }}; color: {{ sel.yesFg }}; font: 700 14px 'Lato', sans-serif; cursor: pointer;">Ja</button>
+                <button type="button" style="min-height: 44px; border-radius: 10px; border: 1.5px solid {{ sel.maybeBorder }}; background: {{ sel.maybeBg }}; color: {{ sel.maybeFg }}; font: 700 14px 'Lato', sans-serif; cursor: pointer;">Vielleicht</button>
+                <button type="button" style="min-height: 44px; border-radius: 10px; border: 1.5px solid #DCE4EC; background: #FFFFFF; color: #0F1E2E; font: 700 14px 'Lato', sans-serif; cursor: pointer;">Nein</button>
+              </div>
+              <div style="display: flex; justify-content: space-between; font-size: 14px;"><span><strong>{{ sel.taken }}</strong> Zusagen</span><span style="color: #5A6B7D;">{{ sel.cap }}</span></div>
+              <div style="height: 8px; border-radius: 4px; background: #EDF1F5; overflow: hidden;"><div style="height: 8px; width: {{ sel.bar }}; background: #095291;"></div></div>
+              <div style="font-size: 14px; color: #34465A;">{{ sel.rides }}</div>
+            </div>
+          </sc-if>
+          <a href="Termin.dc.html" style="min-height: 44px; border-radius: 10px; border: 1.5px solid #DCE4EC; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; text-decoration: none;">Termin öffnen</a>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 'rollski' };
+  }
+  renderVals() {
+    const C = { tri: '#095291', rad: '#1B7F4B', ski: '#2A8DB5', lauf: '#6B4FBF' };
+    const EV = {
+      lauf: { day: 1, r: 'lauf', time: '18:30', title: 'Turmberg-Intervalle', rudel: 'Laufrudel Durlach', when: 'Di 13. Okt · 18:30–19:45', place: 'Turmberg-Parkplatz, Durlach', lead: 'Kai', st: '', taken: 9, cap: 'ohne Limit', rides: 'Keine Mitfahrten' },
+      schwimm: { day: 2, r: 'tri', time: '19:30', title: 'Schwimmtraining Fächerbad', rudel: 'Schwimmtraining Fächerbad', when: 'Mi 14. Okt · 19:30–21:00 · Serie', place: 'Fächerbad Karlsruhe · Bahn 5–6', lead: 'Svenja', st: 'yes', taken: 14, cap: 'von 16', rides: 'Keine Mitfahrten' },
+      loppet: { day: 3, r: 'ski', time: '18:00', title: 'Loppet Helferbesprechung', rudel: 'Skilanglauf Nordschwarzwald', when: 'Do 15. Okt · 18:00–19:30', place: 'Vereinsheim', lead: 'Rudi', st: 'open', taken: 12, cap: 'ohne Limit', rides: 'Keine Mitfahrten' },
+      rollski: { day: 5, r: 'ski', time: '10:00', title: 'Rollski-Techniktraining', rudel: 'Skilanglauf Nordschwarzwald', when: 'Sa 17. Okt · 10:00–12:30 · Serie', place: 'Parkplatz Kaltenbronn, Gernsbach', lead: 'Svenja (vertritt Rudi)', st: 'yes', taken: 14, cap: 'von 16 · Warteliste 2', rides: '2 Mitfahrten · du fährst bei Tobi M. mit' },
+      kraichgau: { day: 6, r: 'rad', time: '9:00', title: 'Ausfahrt Kraichgau', rudel: 'Soffi Rennrad-Ausfahrt', when: 'So 18. Okt · 9:00–13:00 · Serie', place: 'Durlach Schloss · 85 km', lead: 'Rudi', st: 'maybe', taken: 11, cap: 'ohne Limit', rides: 'Keine Mitfahrten' },
+      ausfall: { day: 2, r: 'lauf', time: '7:00', title: 'Frühlauf Schlossgarten', rudel: 'Laufrudel Durlach', when: 'Mi 14. Okt · 7:00 · Serie', place: 'Schlossgarten Karlsruhe', lead: 'Kai', st: 'cancel', reason: 'Fällt aus: Kai ist krank, nächste Woche wieder.', taken: 0, cap: '', rides: '' }
+    };
+    const STATUS = { yes: 'Zugesagt', maybe: 'Vielleicht', open: 'Antwort fehlt', cancel: 'Fällt aus', '': '' };
+    const sel = this.state.sel;
+    const DOW = [['Mo', '12'], ['Di', '13'], ['Mi', '14'], ['Do', '15'], ['Fr', '16'], ['Sa', '17'], ['So', '18']];
+    const days = DOW.map(([dow, num], i) => {
+      const today = i === 2;
+      const events = Object.keys(EV).filter((k) => EV[k].day === i).sort((a, b) => EV[a].time.length - EV[b].time.length || EV[a].time.localeCompare(EV[b].time)).map((k) => {
+        const e = EV[k];
+        const cancelled = e.st === 'cancel';
+        const on = sel === k;
+        return {
+          time: e.time, title: e.title, status: STATUS[e.st],
+          bg: cancelled ? '#EDF1F5' : C[e.r],
+          fg: cancelled ? '#5A6B7D' : '#FFFFFF',
+          deco: cancelled ? 'line-through' : 'none',
+          ring: on ? '#E8590C' : 'transparent',
+          pressed: on ? 'true' : 'false',
+          pick: () => this.setState({ sel: k })
+        };
+      });
+      return { dow, num, events, headBg: today ? '#095291' : '#FFFFFF', headFg: today ? '#FFFFFF' : '#021934', headSub: today ? '#C9DCEB' : '#5A6B7D' };
+    });
+    const e = EV[sel];
+    const cancelled = e.st === 'cancel';
+    return {
+      days,
+      sel: {
+        rudel: e.rudel, title: e.title, when: e.when, place: e.place, lead: 'Leitung: ' + e.lead,
+        deco: cancelled ? 'line-through' : 'none',
+        cancelled, active: !cancelled, reason: e.reason || '',
+        taken: e.taken, cap: e.cap, rides: e.rides,
+        bar: e.cap.indexOf('16') >= 0 ? Math.round(e.taken / 16 * 100) + '%' : '40%',
+        yesBg: e.st === 'yes' ? '#1B7F4B' : '#FFFFFF', yesFg: e.st === 'yes' ? '#FFFFFF' : '#0F1E2E', yesBorder: e.st === 'yes' ? '#1B7F4B' : '#DCE4EC',
+        maybeBg: e.st === 'maybe' ? '#095291' : '#FFFFFF', maybeFg: e.st === 'maybe' ? '#FFFFFF' : '#0F1E2E', maybeBorder: e.st === 'maybe' ? '#095291' : '#DCE4EC'
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

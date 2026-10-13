@@ -1,12 +1,13 @@
-import { Slot, usePathname, useGlobalSearchParams } from 'expo-router';
+import { normalizeHost } from '@clubforge/core';
+import { router, Slot, usePathname, useGlobalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
-import { normalizeHost } from '@clubforge/core';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DEFAULT_BRANDING } from '../src/clubs/branding';
 import { ClubProvider, useClubs } from '../src/clubs/context';
+import { listenForOpen } from '../src/push';
 import { SessionProvider, useSession } from '../src/session';
 import { ConnectClubScreen } from '../src/ui/connect-club';
 import { useAppFonts } from '../src/ui/fonts';
@@ -14,12 +15,19 @@ import { LoginScreen } from '../src/ui/login';
 import { Loading } from '../src/ui/kit';
 import { Shell } from '../src/ui/shell';
 
+/** Tippen auf eine Push-Benachrichtigung bei geöffneter App: zur Ziel-Seite wechseln (Service Worker, public/sw.js). */
+function PushNavigation() {
+  useEffect(() => listenForOpen((url) => router.push(url as never)), []);
+  return null;
+}
+
 function Gate() {
   const { state } = useSession();
   if (state.status === 'loading') return <Loading label="Starte …" />;
   if (state.status === 'anonymous') return <LoginScreen reason={state.reason} />;
   return (
     <Shell>
+      <PushNavigation />
       <Slot />
     </Shell>
   );

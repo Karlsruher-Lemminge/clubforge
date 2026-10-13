@@ -80,6 +80,18 @@ class Settings:
         """Rückleitung der nativen App; je Instanz eindeutig, damit die App den Verein zum Login erkennt."""
         return self.native_redirect_override or f"org.clubforge.app:/oauth/{self.host}"
 
+    # Web Push (VAPID): Kontakt im Claim `sub` (mailto: oder https://), Standard ist die öffentliche Adresse
+    vapid_subject: str = field(default_factory=lambda: _env("CF_VAPID_SUBJECT", ""))
+    # Mail (SMTP); ohne Host wird keine Mail versendet (Aufträge werden verworfen, Grund `mail_off`)
+    smtp_host: str = field(default_factory=lambda: _env("CF_SMTP_HOST", ""))
+    smtp_port: int = field(default_factory=lambda: int(_env("CF_SMTP_PORT", "1025")))
+    smtp_user: str = field(default_factory=lambda: _env("CF_SMTP_USER", ""))
+    smtp_password: str = field(default_factory=lambda: _env("CF_SMTP_PASSWORD", ""))
+    smtp_security: str = field(default_factory=lambda: _env("CF_SMTP_SECURITY", "none"))  # none | starttls | ssl
+    mail_from: str = field(
+        default_factory=lambda: _env("CF_MAIL_FROM", "Karlsruher Lemminge <noreply@karlsruher-lemminge.de>"))
+    club_name: str = field(default_factory=lambda: _env("CF_CLUB_NAME", "Karlsruher Lemminge"))
+
     @property
     def db_url(self) -> str:
         return (
@@ -89,3 +101,9 @@ class Settings:
 
 
 settings = Settings()
+
+
+def push_extra_hosts() -> frozenset[str]:
+    """Zusätzlich erlaubte Push-Ziele (`host:port`, durch Komma getrennt). Nur für Tests mit einem eigenen Empfänger;
+    wird bei jedem Aufruf gelesen, damit Tests die Umgebung setzen können."""
+    return frozenset(h.strip().lower() for h in os.environ.get("CF_PUSH_EXTRA_HOSTS", "").split(",") if h.strip())

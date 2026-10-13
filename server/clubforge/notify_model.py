@@ -56,6 +56,8 @@ class Notice:
     message_id: UUID | None = None
     conversation_id: UUID | None = None
     tag: str | None = None  # Bündelung im Push (Unterhaltung)
+    # Titel, wenn mehrere Push im Bündelfenster zusammenkommen; {n} ist die Zahl („{n} neue Nachrichten in X“)
+    bundle_title: str | None = None
     no_preview: bool = False  # Unterhaltung mit Frist: kein Nachrichtentext in Push und Mail
     bundle: str | None = None  # Glocke: ein Eintrag je Schlüssel, der aktualisiert wird (Reaktionen)
 

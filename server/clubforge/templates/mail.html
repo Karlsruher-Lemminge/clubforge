@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{ title }}</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f7fb;">
+<div style="display:none;max-height:0;overflow:hidden;">{{ preheader }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f7fb;">
+  <tr><td align="center" style="padding:16px 12px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+           style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;font-family:Lato,'Helvetica Neue',Arial,sans-serif;color:#021934;">
+      <tr><td style="background:#021934;padding:16px 24px;color:#ffffff;font-size:18px;font-weight:700;">{{ club }}</td></tr>
+      <tr><td style="padding:24px 24px 8px 24px;">
+        <h1 style="margin:0 0 12px 0;font-size:20px;line-height:1.3;color:#021934;">{{ title }}</h1>
+        {% if body %}<p style="margin:0 0 20px 0;font-size:16px;line-height:1.5;white-space:pre-line;">{{ body }}</p>{% endif %}
+        <p style="margin:0 0 24px 0;">
+          <a href="{{ open_url }}"
+             style="display:inline-block;background:#095291;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:12px 20px;border-radius:8px;">In der App öffnen</a>
+        </p>
+      </td></tr>
+      <tr><td style="padding:16px 24px 24px 24px;border-top:1px solid #dde5ef;font-size:13px;line-height:1.5;color:#4a5b73;">
+        Du bekommst diese Mail, weil für „{{ rule_label }}“ die Mail-Benachrichtigung an ist.<br>
+        <a href="{{ settings_url }}" style="color:#095291;">Einstellungen ändern</a>
+        &middot;
+        <a href="{{ unsubscribe_url }}" style="color:#095291;">Diese Mails abbestellen</a>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

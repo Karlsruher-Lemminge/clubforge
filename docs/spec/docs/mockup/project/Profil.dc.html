@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Lemmingbau – Profil und Freigaben</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fjalla+One&amp;family=Lato:wght@400;700;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#095291}a:hover{color:#021934}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #F4F7FA; color: #0F1E2E; font-family: 'Lato', sans-serif; overflow: hidden;">
+
+  <main style="flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-bottom: 24px;">
+    <header style="background: #021934; color: #FFFFFF; padding: 24px 16px 20px; display: flex; align-items: center; gap: 14px;">
+      <span style="width: 64px; height: 64px; flex-shrink: 0; border-radius: 32px; background: #095291; border: 3px solid #76cae5; color: #FFFFFF; font-family: 'Fjalla One', sans-serif; font-size: 24px; display: flex; align-items: center; justify-content: center;">JA</span>
+      <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 3px;">
+        <h1 style="margin: 0; font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 26px;">Jana</h1>
+        <span style="font-size: 14px; color: #C9DCEB;">Lemming seit 2019 · Triathlon, Skilanglauf</span>
+      </div>
+      <a href="#" style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1.5px solid #76cae5; color: #FFFFFF; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center;">Bearbeiten</a>
+    </header>
+
+    <section style="margin: 0 16px; display: flex; flex-direction: column; gap: 8px;">
+      <h2 style="margin: 0; font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; color: #5A6B7D;">Was andere Lemminge sehen</h2>
+      <div style="background: #FFFFFF; border-radius: 14px; box-shadow: 0 1px 2px rgba(2,25,52,0.08); display: flex; flex-direction: column;">
+        <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #EDF1F5;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5A6B7D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+          <span style="flex-grow: 1; font-size: 15px;">Name, Foto und Rudel</span>
+          <span style="font-size: 13px; color: #5A6B7D;">immer sichtbar</span>
+        </div>
+        <sc-for list="{{ fields }}" as="f" hint-placeholder-count="5">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid {{ f.divider }};">
+            <span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0;">
+              <span id="{{ f.id }}" style="font-size: 15px; font-weight: 700;">{{ f.label }}</span>
+              <span style="font-size: 13px; color: #5A6B7D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ f.value }}</span>
+            </span>
+            <button type="button" role="switch" aria-checked="{{ f.checked }}" aria-labelledby="{{ f.id }}" onClick="{{ f.toggle }}" style="width: 52px; height: 44px; flex-shrink: 0; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+              <span style="width: 48px; height: 28px; border-radius: 14px; background: {{ f.track }}; display: flex; align-items: center; padding: 3px; box-sizing: border-box; justify-content: {{ f.justify }};">
+                <span style="width: 22px; height: 22px; border-radius: 11px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(2,25,52,0.3);"></span>
+              </span>
+            </button>
+          </div>
+        </sc-for>
+      </div>
+      <p style="margin: 0 2px; font-size: 13px; color: #5A6B7D; line-height: 1.4;">Name, E-Mail und Abteilung kommen aus easyVerein. Änderungen dort bitte über die Geschäftsstelle.</p>
+    </section>
+
+    <section style="margin: 0 16px; display: flex; flex-direction: column; gap: 8px;">
+      <h2 style="margin: 0; font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; color: #5A6B7D;">Benachrichtigungen</h2>
+      <div style="background: #FFFFFF; border-radius: 14px; box-shadow: 0 1px 2px rgba(2,25,52,0.08); display: flex; flex-direction: column;">
+        <sc-for list="{{ channels }}" as="c" hint-placeholder-count="2">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid #EDF1F5;">
+            <span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px;">
+              <span id="{{ c.id }}" style="font-size: 15px; font-weight: 700;">{{ c.label }}</span>
+              <span style="font-size: 13px; color: #5A6B7D;">{{ c.hint }}</span>
+            </span>
+            <button type="button" role="switch" aria-checked="{{ c.checked }}" aria-labelledby="{{ c.id }}" onClick="{{ c.toggle }}" style="width: 52px; height: 44px; flex-shrink: 0; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+              <span style="width: 48px; height: 28px; border-radius: 14px; background: {{ c.track }}; display: flex; align-items: center; padding: 3px; box-sizing: border-box; justify-content: {{ c.justify }};">
+                <span style="width: 22px; height: 22px; border-radius: 11px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(2,25,52,0.3);"></span>
+              </span>
+            </button>
+          </div>
+        </sc-for>
+        <div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;">
+          <span style="font-size: 15px; font-weight: 700;">Zusammenfassung per Mail</span>
+          <div role="group" aria-label="Zusammenfassung per Mail" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #EDF1F5; border-radius: 10px; padding: 3px;">
+            <sc-for list="{{ digest }}" as="d" hint-placeholder-count="3">
+              <button type="button" onClick="{{ d.pick }}" aria-pressed="{{ d.pressed }}" style="min-height: 40px; border: none; border-radius: 8px; background: {{ d.bg }}; color: {{ d.fg }}; font: 700 14px 'Lato', sans-serif; cursor: pointer;">{{ d.label }}</button>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section style="margin: 0 16px; display: flex; flex-direction: column; gap: 8px;">
+      <h2 style="margin: 0; font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; color: #5A6B7D;">Kalender-Abo</h2>
+      <div style="background: #FFFFFF; border-radius: 14px; box-shadow: 0 1px 2px rgba(2,25,52,0.08); padding: 14px; display: flex; flex-direction: column; gap: 10px;">
+        <span style="font-size: 14px; color: #34465A; line-height: 1.4;">Deine Termine (Rudel und Zusagen) in Apple-, Google- oder Outlook-Kalender. Der Link ist geheim.</span>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <code style="flex-grow: 1; min-width: 0; font-size: 13px; background: #F4F7FA; border-radius: 8px; padding: 12px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #34465A;">webcal://app.karlsruher-lemminge.de/ical/k7Qx…</code>
+          <button type="button" onClick="{{ copy }}" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: none; background: {{ copyBg }}; color: #FFFFFF; font: 700 14px 'Lato', sans-serif; cursor: pointer; flex-shrink: 0;">{{ copyLabel }}</button>
+        </div>
+        <button type="button" style="align-self: flex-start; min-height: 44px; padding: 0; border: none; background: none; color: #095291; font: 700 14px 'Lato', sans-serif; cursor: pointer;">Neuen Link erzeugen (alter wird ungültig)</button>
+      </div>
+    </section>
+
+    <section style="margin: 0 16px; display: flex; flex-direction: column; gap: 8px;">
+      <h2 style="margin: 0; font-family: 'Fjalla One', sans-serif; font-weight: 400; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; color: #5A6B7D;">Anmeldung</h2>
+      <div style="background: #FFFFFF; border-radius: 14px; box-shadow: 0 1px 2px rgba(2,25,52,0.08); display: flex; flex-direction: column;">
+        <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #EDF1F5; font-size: 15px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B7F4B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+          <span style="flex-grow: 1;">Passkey auf diesem iPhone</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #EDF1F5; font-size: 15px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B7F4B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+          <span style="flex-grow: 1;">Google-Konto verknüpft</span>
+        </div>
+        <a href="#" style="display: flex; align-items: center; padding: 0 14px; min-height: 48px; font-size: 15px; font-weight: 700; text-decoration: none; border-bottom: 1px solid #EDF1F5;">Login &amp; Sicherheit verwalten</a>
+        <a href="Login.dc.html" style="display: flex; align-items: center; padding: 0 14px; min-height: 48px; font-size: 15px; font-weight: 700; text-decoration: none; color: #C2410C;">Abmelden</a>
+      </div>
+    </section>
+  </main>
+
+  <nav aria-label="Hauptnavigation" style="flex-shrink: 0; height: 74px; background: #FFFFFF; border-top: 1px solid #DCE4EC; display: flex; padding: 6px 4px 12px; box-sizing: border-box;">
+    <a href="Main.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #5A6B7D; font-size: 11px; font-weight: 700;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Start</a>
+    <a href="Kalender.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #5A6B7D; font-size: 11px; font-weight: 700;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Kalender</a>
+    <a href="Chats.dc.html" style="position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #5A6B7D; font-size: 11px; font-weight: 700;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>Chats
+      <span style="position: absolute; top: 2px; left: 50%; margin-left: 6px; min-width: 18px; height: 18px; border-radius: 9px; background: #E8590C; color: #FFFFFF; font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; padding: 0 4px; box-sizing: border-box;">7</span></a>
+    <a href="Rudel.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #5A6B7D; font-size: 11px; font-weight: 700;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M16 14.5a5 5 0 0 1 5.5 5"></path></svg>Rudel</a>
+    <a href="Profil.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #095291; font-size: 11px; font-weight: 900;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Profil</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      share: { phone: true, birthday: true, strava: true, address: false, about: true },
+      push: true, mail: true, digest: 'weekly', copied: false
+    };
+  }
+  renderVals() {
+    const s = this.state.share;
+    const sw = (on) => ({ checked: on ? 'true' : 'false', track: on ? '#095291' : '#B9C7D5', justify: on ? 'flex-end' : 'flex-start' });
+    const FIELDS = [
+      ['phone', 'Telefon', '0171 •••• 482'],
+      ['birthday', 'Geburtstag', 'nur Tag und Monat: 12. März'],
+      ['strava', 'Strava-Profil', 'strava.com/athletes/…'],
+      ['address', 'Adresse', 'für Fahrgemeinschaften praktisch'],
+      ['about', 'Über mich', 'Langdistanz-Fan, fährt meistens Gravel']
+    ];
+    const fields = FIELDS.map(([k, label, value], i) => ({
+      id: 'f-' + k, label, value,
+      ...sw(s[k]),
+      divider: i === FIELDS.length - 1 ? 'transparent' : '#EDF1F5',
+      toggle: () => this.setState({ share: { ...s, [k]: !s[k] } })
+    }));
+    const channels = [
+      { id: 'c-push', label: 'Push aufs Handy', hint: 'Zusagen, Erwähnungen, Absagen', on: this.state.push, key: 'push' },
+      { id: 'c-mail', label: 'Wichtiges sofort per Mail', hint: 'Absagen, Mitfahrten, Warteliste', on: this.state.mail, key: 'mail' }
+    ].map((c) => ({ ...c, ...sw(c.on), toggle: () => this.setState({ [c.key]: !c.on }) }));
+    const digest = [['daily', 'Täglich'], ['weekly', 'Wöchentlich'], ['off', 'Aus']].map(([k, label]) => {
+      const on = this.state.digest === k;
+      return { label, pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#021934' : '#5A6B7D', pick: () => this.setState({ digest: k }) };
+    });
+    return {
+      fields, channels, digest,
+      copy: () => this.setState({ copied: true }),
+      copyLabel: this.state.copied ? 'Kopiert' : 'Kopieren',
+      copyBg: this.state.copied ? '#1B7F4B' : '#095291'
+    };
+  }
+}
+</script>
+</body>
+</html>
