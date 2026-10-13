@@ -13,8 +13,6 @@
 # App (Expo-Web-Export) und API
 https://:{$APP_PORT} {
 	import tls_host
-	# Zusätzliche Vereine (Hostname -> eigener Stack), optional: caddy/extra/app-*.caddy
-	import /etc/caddy/extra/app-*.caddy
 	encode zstd gzip
 	handle /api/* {
 		reverse_proxy api:8000
@@ -37,8 +35,6 @@ https://:{$APP_PORT} {
 # PowerSync
 https://:{$SYNC_PORT} {
 	import tls_host
-	# Zusätzliche Vereine (Hostname -> eigener Stack), optional: caddy/extra/sync-*.caddy
-	import /etc/caddy/extra/sync-*.caddy
 	reverse_proxy powersync:8080 {
 		flush_interval -1
 	}
@@ -47,8 +43,6 @@ https://:{$SYNC_PORT} {
 # Zitadel (API und Login-Oberfläche v2)
 https://:{$LOGIN_PORT} {
 	import tls_host
-	# Zusätzliche Vereine (Hostname -> eigener Stack), optional: caddy/extra/login-*.caddy
-	import /etc/caddy/extra/login-*.caddy
 	handle /ui/v2/login* {
 		reverse_proxy zitadel-login:3000
 	}
@@ -60,3 +54,6 @@ https://:{$LOGIN_PORT} {
 		reverse_proxy h2c://zitadel-api:8080
 	}
 }
+
+# Weitere Vereine: je Datei komplette Sites mit Hostnamen (caddy/extra/*.caddy), optional
+import /etc/caddy/extra/*.caddy
