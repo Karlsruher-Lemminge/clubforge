@@ -1,0 +1,15 @@
+# Kopieren nach terraform.tfvars und anpassen. Zugangsdaten kommen aus der AWS-Umgebung (AWS_PROFILE bzw. AWS_ACCESS_KEY_ID …),
+# nie in diese Datei.
+app_host       = "app.mein-verein.example"
+sync_host      = "sync.mein-verein.example"
+login_host     = "login.mein-verein.example"
+admin_email    = "admin@mein-verein.example"
+club_name      = "Mein Verein"
+ssh_public_key = "ssh-ed25519 AAAA… name@rechner"
+
+# region            = "eu-central-1"
+# ssh_allowed_cidrs = ["203.0.113.7/32"]
+# instance_type     = "t4g.medium"
+# architecture      = "arm64"
+# ref               = "v0.1.0"
+# age_recipient     = "age1…"

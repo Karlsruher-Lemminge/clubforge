@@ -1,0 +1,16 @@
+# Kopieren nach terraform.tfvars und anpassen. Das Token nicht hier eintragen: export TF_VAR_hcloud_token=…
+app_host       = "app.mein-verein.example"
+sync_host      = "sync.mein-verein.example"
+login_host     = "login.mein-verein.example"
+admin_email    = "admin@mein-verein.example"
+club_name      = "Mein Verein"
+ssh_public_key = "ssh-ed25519 AAAA… name@rechner"
+
+# ssh_allowed_cidrs = ["203.0.113.7/32"]
+# server_type       = "cax11"
+# location          = "fsn1"
+# server_backups    = true
+# volume_size_gb    = 20
+# dns_zone          = "mein-verein.example"
+# ref               = "v0.1.0"
+# age_recipient     = "age1…"

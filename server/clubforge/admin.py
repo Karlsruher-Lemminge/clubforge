@@ -1,10 +1,12 @@
-"""Betriebswerkzeug: legt die erste Vereinsadmin-Person an (oder macht ein vorhandenes Mitglied zum Vereinsadmin).
+"""Betriebswerkzeug: legt die erste Vereinsadmin-Person (oder weitere Mitglieder) an.
 
 Aufruf im Container mit Eigentümerrechten (siehe deploy/admin.sh):
-  python -m clubforge.admin create-admin --email ada@example.org --first Ada --last Beispiel
-Idempotent: Die Mitgliedszeile wird nach E-Mail-Adresse gefunden, `is_club_admin` und `status = active` werden gesetzt.
-Die Anmeldung selbst (Zitadel-Nutzer) legt deploy/zitadel/create-admin.py an; beide verbinden sich über die E-Mail-Adresse
-(`auth.match_member`).
+  python -m clubforge.admin create-admin  --email ada@example.org --first Ada --last Beispiel
+  python -m clubforge.admin create-member --email tom@example.org --first Tom --last Beispiel
+Idempotent: Die Mitgliedszeile wird nach E-Mail-Adresse gefunden. `create-admin` setzt `is_club_admin` und
+`status = active`, `create-member` lässt vorhandene Zeilen unverändert. Die Anmeldung selbst (Zitadel-Nutzer) legt
+deploy/zitadel/create-admin.py an; beide verbinden sich über die E-Mail-Adresse (`auth.match_member`). Die Anbindung an
+eine Mitgliederquelle (easyVerein) ersetzt das später.
 """
 
 import argparse
@@ -19,7 +21,7 @@ from .ids import uuid7
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-def create_admin(email: str, first: str, last: str) -> str:
+def create_person(email: str, first: str, last: str, admin: bool) -> str:
     email = email.strip().lower()
     if not _EMAIL.match(email):
         raise SystemExit(f"Ungültige E-Mail-Adresse: {email}")
@@ -28,26 +30,29 @@ def create_admin(email: str, first: str, last: str) -> str:
         raise SystemExit("Vor- und Nachname dürfen nicht leer sein")
     with psycopg.connect(host=settings.db_host, dbname=settings.db_name, user=settings.db_user,
                          password=settings.db_password) as conn:
+        on_conflict = "is_club_admin = true, status = 'active', updated_at = now()" if admin else "email = member.email"
         row = conn.execute(
-            """INSERT INTO member (id, display_name, first_name, last_name, email, status, is_club_admin)
-               VALUES (%s, %s, %s, %s, %s, 'active', true)
-               ON CONFLICT (email) DO UPDATE
-                 SET is_club_admin = true, status = 'active', updated_at = now()
-               RETURNING id, (xmax = 0) AS created""",
-            (uuid7(), f"{first} {last}", first, last, email)).fetchone()
+            f"""INSERT INTO member (id, display_name, first_name, last_name, email, status, is_club_admin)
+                VALUES (%s, %s, %s, %s, %s, 'active', %s)
+                ON CONFLICT (email) DO UPDATE
+                  SET {on_conflict}
+                RETURNING id, (xmax = 0) AS created""",
+            (uuid7(), f"{first} {last}", first, last, email, admin)).fetchone()
         assert row is not None
-    return f"{'angelegt' if row[1] else 'vorhanden, jetzt Vereinsadmin'}: {email} ({row[0]})"
+    state = "angelegt" if row[1] else ("vorhanden, jetzt Vereinsadmin" if admin else "vorhanden, unverändert")
+    return f"{state}: {email} ({row[0]})"
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="clubforge.admin", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="cmd", required=True)
-    a = sub.add_parser("create-admin", help="erste Vereinsadmin-Person anlegen")
-    a.add_argument("--email", required=True)
-    a.add_argument("--first", required=True, help="Vorname")
-    a.add_argument("--last", required=True, help="Nachname")
+    for name, text in (("create-admin", "Vereinsadmin-Person anlegen"), ("create-member", "normales Mitglied anlegen")):
+        a = sub.add_parser(name, help=text)
+        a.add_argument("--email", required=True)
+        a.add_argument("--first", required=True, help="Vorname")
+        a.add_argument("--last", required=True, help="Nachname")
     args = p.parse_args(argv)
-    print(create_admin(args.email, args.first, args.last))
+    print(create_person(args.email, args.first, args.last, admin=args.cmd == "create-admin"))
     return 0
 
 

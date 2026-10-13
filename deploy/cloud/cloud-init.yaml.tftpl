@@ -1,0 +1,28 @@
+#cloud-config
+# Von OpenTofu/Terraform gerendert (siehe deploy/cloud/*/main.tf); entspricht deploy/cloud-init.yaml.
+# Protokoll der Installation auf dem Server: /var/log/clubforge-install.log
+write_files:
+  - path: /root/clubforge-install.sh
+    permissions: "0700"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      exec > >(tee -a /var/log/clubforge-install.log) 2>&1
+
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -qq
+      apt-get install -y -qq git ca-certificates
+      rm -rf /root/clubforge-src
+      git clone -q '${repo_url}' /root/clubforge-src
+      args=(--yes --app '${app_host}' --sync '${sync_host}' --login '${login_host}' --email '${admin_email}' --club '${club_name}' --repo '${repo_url}')
+%{ if ref != "" ~}
+      git -C /root/clubforge-src checkout -q '${ref}'
+      args+=(--ref '${ref}')
+%{ endif ~}
+%{ if age_recipient != "" ~}
+      args+=(--age-recipient '${age_recipient}')
+%{ endif ~}
+      exec /root/clubforge-src/deploy/install.sh "$${args[@]}"
+
+runcmd:
+  - [/root/clubforge-install.sh]

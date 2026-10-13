@@ -1,0 +1,16 @@
+# Kopieren nach terraform.tfvars und anpassen. Zugangsdaten kommen aus der gcloud-Anmeldung
+# (gcloud auth application-default login), nie in diese Datei.
+project        = "mein-projekt-id"
+app_host       = "app.mein-verein.example"
+sync_host      = "sync.mein-verein.example"
+login_host     = "login.mein-verein.example"
+admin_email    = "admin@mein-verein.example"
+club_name      = "Mein Verein"
+ssh_public_key = "ssh-ed25519 AAAA… name@rechner"
+
+# region            = "europe-west3"
+# zone              = "europe-west3-a"
+# ssh_allowed_cidrs = ["203.0.113.7/32"]
+# machine_type      = "e2-medium"
+# ref               = "v0.1.0"
+# age_recipient     = "age1…"
