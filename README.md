@@ -1,11 +1,46 @@
 # clubforge
 
-Offline-fähige Vereins-App (Arbeitstitel „clubforge"): Termine mit Zu-/Absagen und Warteliste,
-Gruppen („Rudel") mit Kanälen, Benachrichtigungen, Suche. Erster Anwender ist ein deutscher Triathlon-Verein.
-Open Source unter AGPL-3.0-or-later; ein Produkt, Branding pro Verein.
+[![CI](https://github.com/cygnusb/clubforge/actions/workflows/ci.yml/badge.svg)](https://github.com/cygnusb/clubforge/actions/workflows/ci.yml)
+[![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
+[![Status](https://img.shields.io/badge/Status-Pilot%20%2F%20in%20Entwicklung-orange)](#status)
+![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Expo SDK 57](https://img.shields.io/badge/Expo-SDK%2057-000020?logo=expo&logoColor=white)
+![React Native](https://img.shields.io/badge/React%20Native-61DAFB?logo=react&logoColor=black)
+![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![PowerSync](https://img.shields.io/badge/PowerSync-offline--first-5A67D8)
+![Zitadel](https://img.shields.io/badge/Zitadel-OIDC-FF8F00)
 
-Stand: Spike-Stack (Variante B). Die Architekturentscheidungen stehen in der Spezifikation, die in einem
-unter [docs/spec/](docs/spec/) liegt. Im Code und in diesem Repo wird sie als „SPEC-v2 § x.y" zitiert.
+> Das CI-Badge ist bei einem privaten Repository nur für angemeldete Personen mit Zugriff sichtbar.
+
+**clubforge** ist eine offline-fähige Vereins-App für iOS, Android und Web: Termine und Serien mit Zu- und
+Absagen und Warteliste, Gruppen („Rudel") mit Kanälen und Chats, Benachrichtigungen und Suche. Eine App
+für mehrere Vereine, aber jeder Verein betreibt seinen eigenen Server. Open Source unter AGPL-3.0-or-later.
+
+Webseite: <https://cygnusb.github.io/clubforge-site/> · Spezifikation: [docs/spec/](docs/spec/)
+
+<p>
+  <img src="site/img/web-kalender-hell.webp" alt="Kalender in der Web-Ansicht" width="62%">
+  <img src="site/img/app-termin-hell.webp" alt="Termindetail mit Zusage in der App" width="22%">
+</p>
+
+*Beispieldaten, Bildschirmfotos aus dem Web-Export.*
+
+## Funktionen
+
+- **Termine und Serien** mit Zusage, Absage, „vielleicht", Warteliste und Anmeldeschluss
+- **Gruppen** (offen, auf Anfrage, privat) mit Mitgliedern, Terminen und Themen
+- **Chats**: direkt, in Gruppen und zu Terminen, mit Erwähnungen; selbstlöschende Nachrichten
+- **Benachrichtigungen** per Push, E-Mail und Glocke, je Person einstellbar
+- **Offline zuerst**: lokale Datenbank, Änderungen laufen über eine Command-Warteschlange
+- **Suche** (BM25-Volltext) und Mitgliederverzeichnis mit Freigabe pro Profilfeld
+- Rechte werden in der Datenbank erzwungen (Row Level Security), nicht nur in der Oberfläche
+
+## Status
+
+Pilotphase: läuft in einem Pilotverein, Funktionen und Schnittstellen ändern sich noch. Die Architekturentscheidungen
+stehen in [docs/spec/](docs/spec/) und werden im Code als „SPEC-v2 § x.y" zitiert; die Umsetzung folgt
+[docs/spec/docs/UMSETZUNG-B.md](docs/spec/docs/UMSETZUNG-B.md).
 
 ## Architektur
 
@@ -40,10 +75,13 @@ unter [docs/spec/](docs/spec/) liegt. Im Code und in diesem Repo wird sie als �
 | Pfad | Inhalt |
 |---|---|
 | `deploy/` | `compose.yaml`, `gen-env.sh`, Caddyfile, PowerSync-Konfiguration, Zitadel-Bootstrap, Postgres-Init |
-| `server/` | FastAPI-API und Worker (`clubforge/`), Alembic-Migrationen 0001–0008, pytest-Tests (`tests/`) |
+| `server/` | FastAPI-API und Worker (`clubforge/`), Alembic-Migrationen, pytest-Tests (`tests/`) |
 | `packages/core/` | `@clubforge/core`: lokales Schema, Commands, Connector, IDs, Formatierung (TypeScript) |
 | `apps/mobile/` | Expo-App (Routen in `app/`, Code in `src/`), Dockerfile für den Web-Export |
-| `docs/` | Architecture Decision Records (`docs/adr/`), u. a. das Messprotokoll des Spikes (ADR 0001) |
+| `docs/` | Architecture Decision Records (`docs/adr/`), CI-Beschreibung (`docs/ci.md`) |
+| `docs/spec/` | Spezifikation: Anforderungen, Architektur, Umsetzungsplan (siehe [docs/spec/README.md](docs/spec/README.md)) |
+| `site/` | Projektwebseite und Einladungsseite (statisch), `site/publish.sh` veröffentlicht sie |
+| `e2e/` | Playwright-Ende-zu-Ende-Tests |
 
 ## Schnellstart
 
@@ -76,9 +114,10 @@ Fiktiv, E-Mail-Domain `example.org`; angelegt von `deploy/zitadel/bootstrap.py` 
 | Ole Offline | `ole.offline@example.org` | Mitglied in Schwimmen und Rad (für Offline-/Sync-Tests) |
 | Eva Extern | `eva.extern@example.org` | in keinem Rudel (sieht nur Vereinsweites) |
 
-## Entwicklung
+## Mitmachen
 
-Regeln für Mitwirkende und Coding-Agenten stehen in [AGENTS.md](AGENTS.md).
+Issues und Pull Requests sind willkommen. Regeln für Mitwirkende und Coding-Agenten (Docker-only, Commands,
+Rechte-Dreiklang, Tests) stehen in [AGENTS.md](AGENTS.md). Testdaten sind immer fiktiv (`example.org`).
 
 ## Continuous Integration
 
