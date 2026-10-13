@@ -172,17 +172,18 @@ else
 	echo "Version: $(runuser -u clubforge -- git -C "$dir" describe --tags --always)"
 fi
 
-# ---- Konfiguration
+# ---- Konfiguration bzw. Wiederherstellung
 if [ -n "$restore" ]; then
-	log "Backup einspielen"
+	log "Backup einspielen (holt .env, Datenbanken und Schlüssel, startet den Stack)"
 	run "$dir/deploy/restore.sh" --yes --identity "$identity" "$restore"
-	log "Fertig. Prüfen mit: $dir/deploy/check.sh"
-	exit 0
+	run chown -R clubforge:clubforge "$dir"
 fi
 
 log "Konfiguration (.env)"
 key_note=""
-if [ -f "$dir/deploy/.env" ]; then
+if [ -n "$restore" ]; then
+	echo "kommt aus dem Backup"
+elif [ -f "$dir/deploy/.env" ]; then
 	echo "$dir/deploy/.env existiert – bleibt unverändert"
 else
 	if [ -z "$age_recipient" ]; then
@@ -250,7 +251,12 @@ run systemctl daemon-reload
 run systemctl enable --now clubforge-backup.timer
 
 # ---- Start
-if [ "$no_start" = 1 ]; then
+if [ -n "$restore" ]; then
+	log "Gesundheitsprüfung"
+	if [ "$dry" = 1 ]; then echo "  + $dir/deploy/check.sh --wait 600"; else
+		runuser -u clubforge -- "$dir/deploy/check.sh" --wait 600 || warn "Die Prüfung meldet Fehler; Hinweise stehen in docs/betrieb/fehlerbehebung.md"
+	fi
+elif [ "$no_start" = 1 ]; then
 	log "Stack wird nicht gestartet (--no-start). Start: cd $dir/deploy && docker compose up -d --build"
 else
 	log "Stack bauen und starten (der erste Lauf braucht einige Minuten)"
@@ -264,9 +270,9 @@ fi
 cat <<EOF
 
 ==> Nächste Schritte
-  1. Erste Admin-Person anlegen:
+  1. Erste Admin-Person anlegen (bei --restore entfällt das, die Konten kommen aus dem Backup):
        sudo -u clubforge $dir/deploy/admin.sh <e-mail> <vorname> <nachname>
-  2. Anmelden unter https://${app}
+  2. Anmelden unter https://${app:-<app-adresse>}
   3. Backup-Schlüssel sichern und Restore einmal testen (docs/betrieb/backups.md)
 ${key_note:+
   HINWEIS: $key_note

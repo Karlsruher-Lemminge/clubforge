@@ -111,12 +111,12 @@ legt den PowerSync-Speicher neu an und startet alles. Alles seit dem Backup Gesc
 3. Installer mit Wiederherstellung statt Neuinstallation:
 
    ```bash
-   sudo /root/clubforge-src/deploy/install.sh --restore /root/clubforge-20261013T031500Z --identity /root/age-key.txt \
-     --ref v0.1.0 --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de --email vorstand@mein-verein.de
+   sudo /root/clubforge-src/deploy/install.sh --restore /root/clubforge-20261013T031500Z --identity /root/age-key.txt --ref v0.1.0
    ```
 
-   Die `.env` kommt aus dem Backup (gleiche Passwörter und Zitadel-Masterschlüssel). Ohne sie wäre die Zitadel-Datenbank nicht
-   lesbar. Danach `deploy/check.sh`. Das Zertifikat holt der neue Server selbst, sobald der DNS stimmt.
+   Die `.env` (Namen, Passwörter, Zitadel-Masterschlüssel) kommt aus dem Backup; ohne sie wäre die Zitadel-Datenbank nicht
+   lesbar. Der Installer richtet Docker, Firewall, Updates und den Backup-Timer ein, spielt das Backup ein, startet den Stack und
+   führt `deploy/check.sh` aus. Das Zertifikat holt der neue Server selbst, sobald der DNS stimmt.
 4. Ist der Code neuer als das Backup, aktualisiert `docker compose run --rm migrate` die Datenbank.
 5. Geräte synchronisieren sich neu, sobald PowerSync den Speicher aufgebaut hat (je nach Datenmenge Minuten). Geräte, die zwischen
    Backup und Ausfall Änderungen gemacht haben, können diese nicht mehr hochladen, wenn der Server sie nicht kennt.
