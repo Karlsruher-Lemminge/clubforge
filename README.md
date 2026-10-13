@@ -4,7 +4,6 @@
 
 # clubforge
 
-[![CI](https://github.com/cygnusb/clubforge/actions/workflows/ci.yml/badge.svg)](https://github.com/cygnusb/clubforge/actions/workflows/ci.yml)
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
 [![Status](https://img.shields.io/badge/Status-Pilot%20%2F%20in%20Entwicklung-orange)](#status)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
@@ -14,8 +13,6 @@
 ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![PowerSync](https://img.shields.io/badge/PowerSync-offline--first-5A67D8)
 ![Zitadel](https://img.shields.io/badge/Zitadel-OIDC-FF8F00)
-
-> Das CI-Badge ist bei einem privaten Repository nur für angemeldete Personen mit Zugriff sichtbar.
 
 **clubforge** ist eine offline-fähige Vereins-App für iOS, Android und Web: Termine und Serien mit Zu- und
 Absagen und Warteliste, Gruppen („Rudel") mit Kanälen und Chats, Benachrichtigungen und Suche. Eine App

@@ -53,15 +53,15 @@
   },
   {
    "id": "manifest",
-   "type": "external",
+   "type": "backend",
    "label": "Instanz-Manifest",
-   "sublabel": "Verein wählen (später)",
+   "sublabel": "Name, Logo, Farben, Login",
    "pos": [
-    40,
-    70
+    370,
+    400
    ],
    "size": [
-    170,
+    160,
     64
    ]
   },
@@ -209,7 +209,8 @@
     "sync",
     "zitadel",
     "worker",
-    "pg"
+    "pg",
+    "manifest"
    ]
   }
  ],
@@ -246,7 +247,7 @@
    "from": "caddy",
    "to": "zitadel",
    "label": "Login",
-   "fromSide": "bottom",
+   "fromSide": "right",
    "toSide": "left"
   },
   {
@@ -304,17 +305,12 @@
    "variant": "dashed"
   },
   {
-   "id": "man-app",
-   "from": "manifest",
-   "to": "app",
-   "variant": "dashed",
-   "label": "Vereine",
+   "id": "caddy-man",
+   "from": "caddy",
+   "to": "manifest",
+   "label": "/.well-known/clubforge.json",
    "fromSide": "bottom",
-   "toSide": "top",
-   "labelAt": [
-    125,
-    192
-   ]
+   "toSide": "top"
   }
  ]
 }
