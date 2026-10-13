@@ -89,7 +89,7 @@ backup_dir=""
 if [ "$backup" = 1 ]; then
 	log "Backup vor dem Update …"
 	"$DEPLOY_DIR/backup.sh"
-	backup_dir="$(ls -dt "$(envget BACKUP_DIR /var/backups/clubforge)"/clubforge-* 2>/dev/null | head -n 1)"
+	for d in "$(envget BACKUP_DIR /var/backups/clubforge)"/clubforge-*; do [ -d "$d" ] && backup_dir="$d"; done
 else
 	warn "Ohne Backup – bei Problemen gibt es nur den Rollback des Codes"
 fi
