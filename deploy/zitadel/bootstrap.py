@@ -1,12 +1,16 @@
 """Richtet Zitadel für den Spike ein: Projekt, OIDC-Apps (Web/BFF und Native) und fiktive Testpersonen.
 
 Läuft als einmaliger Container nach dem Start von Zitadel. Idempotent: Ergebnis liegt in
-/zitadel/bootstrap/oidc.json; existiert die Datei, passiert nichts.
+/zitadel/bootstrap/oidc.json; existiert die Datei, entfällt die Einrichtung von Projekt, Apps und Testpersonen.
+Das Erscheinungsbild der Anmeldeseite (Label-Policy, Logo, Schrift, Sprache) wird bei jedem Lauf abgeglichen
+und nur neu gesetzt, wenn sich die Konfiguration geändert hat (Marker branding.sha256).
 Nur Standardbibliothek, damit der Container ohne pip auskommt.
 """
 
+import hashlib
 import json
 import os
+import uuid
 import sys
 import time
 import urllib.error
@@ -22,6 +26,30 @@ HOST = urlsplit(APP_ORIGIN).hostname
 LOGIN_HOST = urlsplit(LOGIN_ORIGIN).hostname
 API = "http://zitadel-api:8080"
 TEST_PASSWORD = os.environ["TEST_USER_PASSWORD"]
+
+# Erscheinungsbild der Anmeldeseite (ein Produkt, Branding pro Verein; Standard sind die Clubforge-Farben).
+# Dateien liegen unter /branding (deploy/branding); leer = nicht setzen.
+BRAND_DIR = "/branding"
+BRAND_MARKER = f"{BOOT}/branding.sha256"
+BRAND_COLORS = {
+    "primaryColor": os.environ.get("BRAND_PRIMARY", "#095291"),
+    "warnColor": os.environ.get("BRAND_WARN", "#b3261e"),
+    "backgroundColor": os.environ.get("BRAND_BACKGROUND", "#f4f7fb"),
+    "fontColor": os.environ.get("BRAND_FONT_COLOR", "#021934"),
+    "primaryColorDark": os.environ.get("BRAND_PRIMARY_DARK", "#76cae5"),
+    "warnColorDark": os.environ.get("BRAND_WARN_DARK", "#ff8a80"),
+    "backgroundColorDark": os.environ.get("BRAND_BACKGROUND_DARK", "#021934"),
+    "fontColorDark": os.environ.get("BRAND_FONT_COLOR_DARK", "#ffffff"),
+}
+# Asset-Pfad -> Dateiname unter /branding (Logo für hellen und dunklen Grund, Icon, Schrift)
+BRAND_ASSETS = {
+    "logo": os.environ.get("BRAND_LOGO", ""),
+    "logo/dark": os.environ.get("BRAND_LOGO_DARK", ""),
+    "icon": os.environ.get("BRAND_ICON", ""),
+    "icon/dark": os.environ.get("BRAND_ICON_DARK", ""),
+    "font": os.environ.get("BRAND_FONT", ""),
+}
+BRAND_LANGUAGE = os.environ.get("BRAND_LANGUAGE", "de")
 
 # Fiktive Testpersonen; die E-Mail-Adressen passen zu den Personas im Testverein (server/clubforge/seed.py)
 PERSONAS = [
@@ -55,6 +83,60 @@ def call(method: str, path: str, token: str, body: dict | None = None) -> dict:
         raise RuntimeError(f"{method} {path} -> {e.code}: {e.read().decode()[:500]}") from None
 
 
+def upload(path: str, token: str, filename: str) -> None:
+    """Lädt eine Datei als multipart/form-data in die Assets-API (Feld „file“)."""
+    data = open(f"{BRAND_DIR}/{filename}", "rb").read()
+    ctype = {"svg": "image/svg+xml", "png": "image/png", "ttf": "font/ttf", "woff2": "font/woff2"}.get(
+        filename.rsplit(".", 1)[-1].lower(), "application/octet-stream"
+    )
+    boundary = uuid.uuid4().hex
+    body = (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{os.path.basename(filename)}"\r\n'
+        f"Content-Type: {ctype}\r\n\r\n"
+    ).encode() + data + f"\r\n--{boundary}--\r\n".encode()
+    req = urllib.request.Request(
+        f"{API}/assets/v1/instance/policy/label/{path}",
+        method="POST",
+        data=body,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "Host": LOGIN_HOST,
+            "X-Forwarded-Proto": "https",
+        },
+    )
+    try:
+        urllib.request.urlopen(req, timeout=30).read()
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"POST assets {path} -> {e.code}: {e.read().decode()[:500]}") from None
+
+
+def apply_branding(token: str) -> None:
+    """Setzt Sprache und Label-Policy der Instanz und aktiviert sie; nur bei geänderter Konfiguration."""
+    digest = hashlib.sha256()
+    digest.update(json.dumps([BRAND_COLORS, BRAND_LANGUAGE, sorted(BRAND_ASSETS.items())]).encode())
+    for name in sorted(f for f in BRAND_ASSETS.values() if f):
+        digest.update(open(f"{BRAND_DIR}/{name}", "rb").read())
+    want = digest.hexdigest()
+    if os.path.exists(BRAND_MARKER) and open(BRAND_MARKER).read().strip() == want:
+        print("Branding unverändert")
+        return
+    call("PUT", f"/admin/v1/languages/default/{BRAND_LANGUAGE}", token)
+    call(
+        "PUT",
+        "/admin/v1/policies/label",
+        token,
+        {**BRAND_COLORS, "hideLoginNameSuffix": True, "disableWatermark": True, "themeMode": "THEME_MODE_AUTO"},
+    )
+    for path, filename in BRAND_ASSETS.items():
+        if filename:
+            upload(path, token, filename)
+    call("POST", "/admin/v1/policies/label/_activate", token, {})
+    with open(BRAND_MARKER, "w") as f:
+        f.write(want)
+    print("Branding gesetzt")
+
+
 def wait_for_token() -> str:
     for _ in range(120):
         try:
@@ -68,10 +150,11 @@ def wait_for_token() -> str:
 
 
 def main() -> None:
+    token = wait_for_token()
+    apply_branding(token)
     if os.path.exists(OUT):
         print("bereits eingerichtet:", OUT)
         return
-    token = wait_for_token()
     me = call("GET", "/auth/v1/users/me", token)
     org_id = me["user"]["details"]["resourceOwner"]
 

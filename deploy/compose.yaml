@@ -108,9 +108,25 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
       LOGIN_ORIGIN: ${LOGIN_ORIGIN:-https://${PUBLIC_HOST}:${LOGIN_PORT}}
       TEST_USER_PASSWORD: ${TEST_USER_PASSWORD}
+      # Erscheinungsbild der Anmeldeseite; Dateinamen relativ zu deploy/branding, Farben als #rrggbb
+      BRAND_PRIMARY: ${BRAND_PRIMARY:-#095291}
+      BRAND_WARN: ${BRAND_WARN:-#b3261e}
+      BRAND_BACKGROUND: ${BRAND_BACKGROUND:-#f4f7fb}
+      BRAND_FONT_COLOR: ${BRAND_FONT_COLOR:-#021934}
+      BRAND_PRIMARY_DARK: ${BRAND_PRIMARY_DARK:-#76cae5}
+      BRAND_WARN_DARK: ${BRAND_WARN_DARK:-#ff8a80}
+      BRAND_BACKGROUND_DARK: ${BRAND_BACKGROUND_DARK:-#021934}
+      BRAND_FONT_COLOR_DARK: ${BRAND_FONT_COLOR_DARK:-#ffffff}
+      BRAND_LOGO: ${BRAND_LOGO:-}
+      BRAND_LOGO_DARK: ${BRAND_LOGO_DARK:-}
+      BRAND_ICON: ${BRAND_ICON:-}
+      BRAND_ICON_DARK: ${BRAND_ICON_DARK:-}
+      BRAND_FONT: ${BRAND_FONT:-}
+      BRAND_LANGUAGE: ${BRAND_LANGUAGE:-de}
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap
       - ./zitadel/bootstrap.py:/bootstrap.py:ro
+      - ./branding:/branding:ro
     depends_on:
       zitadel-api:
         condition: service_healthy
