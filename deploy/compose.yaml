@@ -207,6 +207,14 @@ services:
         PUBLIC_HOST: ${PUBLIC_HOST}
         APP_PORT: ${APP_PORT}
         SYNC_PORT: ${SYNC_PORT}
+        # Vereinsmarke der Web-App (leer = Standard); Logo und Favicon als Pfad unter /branding/ (deploy/branding)
+        CLUB_NAME: ${CLUB_NAME:-Clubforge}
+        CLUB_LOGO: ${CLUB_LOGO:-}
+        CLUB_FAVICON: ${CLUB_FAVICON:-}
+        CLUB_PRIMARY: ${CLUB_PRIMARY:-}
+        CLUB_DARK: ${CLUB_DARK:-}
+        CLUB_ACCENT: ${CLUB_ACCENT:-}
+        CLUB_SIGNAL: ${CLUB_SIGNAL:-}
     image: clubforge-web:spike
     restart: "no"
     volumes:
@@ -252,6 +260,8 @@ services:
       CF_PUBLIC_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
       CF_SYNC_URL: ${SYNC_ORIGIN:-https://${PUBLIC_HOST}:${SYNC_PORT}}
       CF_KEY_DIR: /keys
+      # Der Login-Test (test_auth_search.py) baut ein gültiges Login-Cookie des Servers nach
+      CF_SECRET_KEY: ${CF_SECRET_KEY}
     volumes:
       - api-keys:/keys:ro
       - ../server/tests:/app/tests:ro

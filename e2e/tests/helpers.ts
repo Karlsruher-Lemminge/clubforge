@@ -27,7 +27,8 @@ export async function login(page: Page, persona: Persona) {
     const name = page.getByRole('textbox', { name: 'Loginname' });
     const pw = page.locator('input[type="password"]');
     if (await name.isVisible().catch(() => false)) {
-      await name.fill(PERSONAS[persona]);
+      // Die Zitadel-Seite rendert das Feld gelegentlich neu („detached“): dann im nächsten Durchlauf erneut
+      if (!(await name.fill(PERSONAS[persona], { timeout: 5000 }).then(() => true, () => false))) continue;
       await page.getByRole('button', { name: 'Weiter' }).click({ timeout: 5000 }).catch(() => undefined);
     } else if (await pw.isVisible().catch(() => false)) {
       await pw.fill(process.env.CF_TEST_PASSWORD!);

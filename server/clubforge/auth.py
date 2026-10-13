@@ -9,6 +9,7 @@
 import base64
 import hashlib
 import json
+import logging
 import secrets
 import time
 from dataclasses import dataclass
@@ -22,7 +23,7 @@ import httpx
 import jwt
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, Header, Request, Response
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 
@@ -33,9 +34,11 @@ from .errors import Problem
 from .ids import uuid7
 
 router = APIRouter(prefix="/api/v1/auth")
+log = logging.getLogger(__name__)
 
 SESSION_COOKIE = "cf_session"  # eigener Name, Zitadel nutzt denselben Host (anderer Port)
 OIDC_COOKIE = "cf_oidc"
+IDT_COOKIE = "cf_idt"  # ID-Token als id_token_hint für das Abmelden bei Zitadel (nur Web, HttpOnly)
 
 
 # ---------------------------------------------------------------- OIDC-Konfiguration
@@ -280,8 +283,33 @@ def auth_config() -> AuthConfigOut:
                          native_redirect_uri=f"org.clubforge.app:/oauth/{host}")
 
 
+# Codes, die die App-Seite /anmelden kennt (apps/mobile/src/auth/messages.ts).
+# Nur der Code steht in der URL, nie Freitext.
+LOGIN_ERRORS = frozenset({
+    "not_member", "member_conflict", "email_not_verified", "invalid_state", "oidc_error",
+    "token_exchange_failed", "invalid_id_token", "server_unavailable",
+})
+
+
+def login_error_redirect(code: str) -> Response:
+    """Fehler beim Web-Login: ein Mensch sitzt vor dem Browser, also zurück in die App mit einer verständlichen
+    Seite statt rohem JSON (die API für die App bleibt problem+json)."""
+    resp = RedirectResponse(f"/anmelden?{urlencode({'fehler': code if code in LOGIN_ERRORS else 'login_failed'})}",
+                            status_code=303)
+    resp.delete_cookie(OIDC_COOKIE, path="/api/v1/auth")
+    return resp
+
+
 @router.get("/login")
 def login(next: str = "/") -> Response:
+    try:
+        return _start_login(next)
+    except (httpx.HTTPError, OSError):
+        log.warning("Login: Zitadel nicht erreichbar", exc_info=True)
+        return login_error_redirect("server_unavailable")
+
+
+def _start_login(next: str) -> Response:
     verifier = secrets.token_urlsafe(48)
     state, nonce = secrets.token_urlsafe(16), secrets.token_urlsafe(16)
     params = {
@@ -293,6 +321,9 @@ def login(next: str = "/") -> Response:
         "nonce": nonce,
         "code_challenge": _b64(hashlib.sha256(verifier.encode()).digest()),
         "code_challenge_method": "S256",
+        # Immer Anmeldedaten verlangen, nie still die noch bestehende Zitadel-Sitzung nutzen (select_account zeigt sie
+        # in Zitadel v4 weiter zur Auswahl an): so kann man die Person wechseln
+        "prompt": "login",
     }
     resp = RedirectResponse(f"{discovery()['authorization_endpoint']}?{urlencode(params)}", status_code=302)
     payload = json.dumps({"s": state, "n": nonce, "v": verifier, "next": next if _local_path(next) else "/"})
@@ -303,6 +334,17 @@ def login(next: str = "/") -> Response:
 
 @router.get("/callback")
 def callback(request: Request, code: str = "", state: str = "", error: str = "") -> Response:
+    try:
+        return _finish_login(request, code, state, error)
+    except Problem as e:
+        log.info("Login abgelehnt: %s %s", e.code, e.detail)
+        return login_error_redirect(e.code)
+    except (httpx.HTTPError, OSError):
+        log.warning("Login: Zitadel nicht erreichbar", exc_info=True)
+        return login_error_redirect("server_unavailable")
+
+
+def _finish_login(request: Request, code: str, state: str, error: str) -> Response:
     if error:
         raise Problem(400, "oidc_error", error)
     try:
@@ -320,13 +362,16 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
     )
     if r.status_code != 200:
         raise Problem(401, "token_exchange_failed", r.text[:300])
-    claims = verify_id_token(r.json()["id_token"], web["client_id"], flow["n"])
+    id_token = r.json()["id_token"]
+    claims = verify_id_token(id_token, web["client_id"], flow["n"])
     member_id = match_member(claims)
     _, raw = create_session(member_id, "web", device=request.headers.get("user-agent", "")[:200], platform="web")
     resp = RedirectResponse(flow["next"], status_code=302)
     resp.delete_cookie(OIDC_COOKIE, path="/api/v1/auth")
     resp.set_cookie(SESSION_COOKIE, raw, max_age=settings.session_max_days * 86400, httponly=True, secure=True,
                     samesite="lax", path="/")
+    resp.set_cookie(IDT_COOKIE, id_token, max_age=settings.session_max_days * 86400, httponly=True, secure=True,
+                    samesite="lax", path="/api/v1/auth")
     return resp
 
 
@@ -378,11 +423,30 @@ def refresh(body: RefreshIn) -> NativeSessionOut:
                             refresh_token=new_raw)
 
 
+def end_session_url(id_token: str | None) -> str | None:
+    """RP-initiated Logout (OIDC): beendet auch die SSO-Sitzung bei Zitadel, sonst wäre man beim nächsten Anmelden
+    sofort wieder dieselbe Person. Ohne ID-Token (App, abgelaufenes Cookie) gibt es keine Adresse."""
+    if not id_token:
+        return None
+    try:
+        endpoint = discovery().get("end_session_endpoint")
+    except (httpx.HTTPError, OSError):
+        log.warning("Abmelden: Zitadel-Discovery nicht erreichbar", exc_info=True)
+        return None
+    if not endpoint:
+        return None
+    params = {"id_token_hint": id_token, "client_id": oidc()["web"]["client_id"],
+              "post_logout_redirect_uri": settings.public_url + "/"}
+    return f"{endpoint}?{urlencode(params)}"
+
+
 @router.post("/logout")
-def logout(p: CurrentPrincipal) -> Response:
+def logout(request: Request, p: CurrentPrincipal) -> Response:
     with tx() as conn:
         conn.execute(text("UPDATE session SET revoked_at = now(), revoked_reason = 'logout' WHERE id = :id"),
                      {"id": p.session_id})
-    resp = Response(status_code=204)
+    url = end_session_url(request.cookies.get(IDT_COOKIE))
+    resp = JSONResponse({"end_session_url": url}) if url else Response(status_code=204)
     resp.delete_cookie(SESSION_COOKIE, path="/")
+    resp.delete_cookie(IDT_COOKIE, path="/api/v1/auth")
     return resp

@@ -7,8 +7,10 @@ test('Kalender-Abo: Link anlegen, Feed abrufen, Link erneuern', async ({ browser
   await page.getByTestId('nav-profil').click();
   await expect(page.getByTestId('ical')).toBeVisible();
   const create = page.getByTestId('ical-create');
-  if (await create.isVisible().catch(() => false)) await create.click();
   const urlEl = page.getByTestId('ical-url');
+  // Erst warten, bis die App den vorhandenen Link kennt (sonst erneuert ein früher Klick ihn unter dem Test weg)
+  await expect(urlEl.or(create)).toBeVisible();
+  if (await create.isVisible().catch(() => false)) await create.click();
   await expect(urlEl).toContainText('/api/v1/ical/');
   const url = (await urlEl.innerText()).trim();
 

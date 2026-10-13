@@ -16,7 +16,7 @@ import { useSession } from '../session';
 import { Logo } from './brand';
 import { Bell, CalendarDays, Contact, type IconType, LogOut, MessageCircle, Search, User, Users, WifiOff } from './icons';
 import { FAMILY, FS } from './fonts';
-import { Badge, IconButton, Text } from './kit';
+import { Badge, HeaderExtras, IconButton, Text } from './kit';
 import { focusRing, type Theme, useTheme } from './theme';
 
 interface NavItem {
@@ -89,14 +89,13 @@ export function Shell({ children }: { children: ReactNode }) {
   }
   return (
     // Der Streifen über der Kopfleiste (Statusleiste) ist Navy, auch wenn die Seite eine eigene Navy-Kopfzeile trägt
+    <HeaderExtras.Provider value={<MobileHeaderActions t={t} path={path} bell={bell} />}>
     <View style={[styles.fill, { backgroundColor: t.navy, paddingTop: insets.top }]}>
       {ownHeader ? null : (
         <View style={[styles.topbar, { backgroundColor: t.navy }]}>
           <Brand t={t} size={36} />
           <View style={{ flex: 1 }} />
-          <SyncStatus t={t} />
-          <IconButton testID={SEARCH.testID} icon={Search} label="Suche" onNavy onPress={() => router.push(SEARCH.href)} active={SEARCH.match(path)} />
-          <IconButton testID={BELL.testID} icon={Bell} label="Benachrichtigungen" onNavy count={bell} onPress={() => router.push(BELL.href)} active={BELL.match(path)} />
+          <MobileHeaderActions t={t} path={path} bell={bell} />
         </View>
       )}
       <View style={[styles.fill, { backgroundColor: t.bg }]}>
@@ -110,6 +109,18 @@ export function Shell({ children }: { children: ReactNode }) {
         ))}
       </View>
     </View>
+    </HeaderExtras.Provider>
+  );
+}
+
+/** Sync-Status, Suche und Glocke: in der Kopfleiste der Tab-Seiten und rechts in jeder Navy-Kopfzeile (Handy). */
+function MobileHeaderActions({ t, path, bell }: { t: Theme; path: string; bell: number }) {
+  return (
+    <>
+      <SyncStatus t={t} />
+      <IconButton testID={SEARCH.testID} icon={Search} label="Suche" onNavy onPress={() => router.push(SEARCH.href)} active={SEARCH.match(path)} />
+      <IconButton testID={BELL.testID} icon={Bell} label="Benachrichtigungen" onNavy count={bell} onPress={() => router.push(BELL.href)} active={BELL.match(path)} />
+    </>
   );
 }
 

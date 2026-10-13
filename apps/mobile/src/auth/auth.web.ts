@@ -21,12 +21,17 @@ export function createAuth(onSessionRevoked: () => void): AuthClient {
     headers: async () => ({ 'X-CF-CSRF': '1' }),
     onSessionRevoked,
     async login() {
-      const next = window.location.pathname + window.location.search;
+      // Nach einem Fehler steht die Fehlerseite in der Adresse: dorthin soll der Login nicht zurückführen
+      const here = window.location.pathname + window.location.search;
+      const next = window.location.pathname.startsWith('/anmelden') ? '/' : here;
       window.location.assign(`/api/v1/auth/login?next=${encodeURIComponent(next)}`);
       return null; // die Seite wird verlassen
     },
     async logout() {
-      await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include', headers: { 'X-CF-CSRF': '1' } });
+      const res = await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include', headers: { 'X-CF-CSRF': '1' } });
+      // Auch die SSO-Sitzung bei Zitadel beenden; danach landet der Browser wieder auf der Startseite
+      const body = res.status === 200 ? ((await res.json().catch(() => null)) as { end_session_url?: string } | null) : null;
+      if (body?.end_session_url) window.location.assign(body.end_session_url);
     },
     async apiGet<T>(path: string) {
       return fetchJson<T>(path, { credentials: 'include' });

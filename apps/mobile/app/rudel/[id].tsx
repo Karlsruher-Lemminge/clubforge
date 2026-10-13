@@ -246,32 +246,28 @@ function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member:
 
       <Group>
         {members.data.map((m) => (
-          <ListRow
-            key={m.id}
-            testID={`member-${m.member_id}`}
-            leading={<Avatar id={m.member_id} name={m.display_name} color={m.avatar_color} />}
-            title={
-              <Pressable testID={`profile-link-${m.member_id}`} accessibilityRole="link" onPress={() => router.push(`/verzeichnis/${m.member_id}`)}>
-                <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{m.display_name ?? 'Unbekannt'}</Text>
-              </Pressable>
-            }
-            trailing={m.role === 'admin' ? <StatusPill testID={`admin-pill-${m.member_id}`} label="Admin" color={t.primary} /> : undefined}
-            subtitle={
-              canManage && m.member_id !== me ? (
-                <View style={[wrap, { marginTop: 6 }]}>
-                  <Button
-                    testID={`role-${m.member_id}`}
-                    kind="secondary"
-                    label={m.role === 'admin' ? 'Zum Mitglied machen' : 'Zum Admin machen'}
-                    onPress={() => void setRudelRole(db, rudel.id, m.member_id, m.role === 'admin' ? 'member' : 'admin')}
-                  />
-                  {rudel.kind !== 'all_members' ? (
-                    <ConfirmButton testID={`remove-${m.member_id}`} label="Entfernen" onConfirm={() => void removeRudelMember(db, rudel.id, m.member_id)} />
-                  ) : null}
-                </View>
-              ) : undefined
-            }
-          />
+          <View key={m.id} testID={`member-${m.member_id}`}>
+            <ListRow
+              testID={`profile-link-${m.member_id}`}
+              onPress={() => router.push(`/verzeichnis/${m.member_id}`)}
+              leading={<Avatar id={m.member_id} name={m.display_name} color={m.avatar_color} />}
+              title={m.display_name ?? 'Unbekannt'}
+              trailing={m.role === 'admin' ? <StatusPill testID={`admin-pill-${m.member_id}`} label="Admin" color={t.primary} /> : undefined}
+            />
+            {canManage && m.member_id !== me ? (
+              <View style={[wrap, { paddingHorizontal: 14, paddingBottom: 10 }]}>
+                <Button
+                  testID={`role-${m.member_id}`}
+                  kind="secondary"
+                  label={m.role === 'admin' ? 'Zum Mitglied machen' : 'Zum Admin machen'}
+                  onPress={() => void setRudelRole(db, rudel.id, m.member_id, m.role === 'admin' ? 'member' : 'admin')}
+                />
+                {rudel.kind !== 'all_members' ? (
+                  <ConfirmButton testID={`remove-${m.member_id}`} label="Entfernen" onConfirm={() => void removeRudelMember(db, rudel.id, m.member_id)} />
+                ) : null}
+              </View>
+            ) : null}
+          </View>
         ))}
       </Group>
 

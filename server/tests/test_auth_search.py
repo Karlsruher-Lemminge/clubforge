@@ -74,3 +74,91 @@ def test_logout_revokes(client):
     assert client.post("/api/v1/auth/logout", headers={"Authorization": f"Bearer {t}"}).status_code == 204
     assert client.get("/api/v1/me", headers={"Authorization": f"Bearer {t}"}).status_code == 401
     time.sleep(0)
+
+
+# ---------------------------------------------------------------- Fehler beim Web-Login (Mensch im Browser)
+
+
+def _fehler(r):
+    """Code aus der Weiterleitung auf die App-Seite; der Browser sieht nie das rohe JSON."""
+    assert r.status_code == 303, r.text
+    loc = r.headers["location"]
+    assert loc.startswith("/anmelden?fehler="), loc
+    return loc.split("=", 1)[1]
+
+
+def test_callback_oidc_error_redirects_without_free_text(client):
+    r = client.get("/api/v1/auth/callback", params={"error": "<script>alert(1)</script>"}, follow_redirects=False)
+    assert _fehler(r) == "oidc_error"  # nur der Code, nichts vom Aufrufer in der URL
+    assert "script" not in r.headers["location"]
+
+
+def test_callback_without_login_cookie_is_invalid_state(client):
+    r = client.get("/api/v1/auth/callback", params={"code": "x", "state": "y"}, follow_redirects=False)
+    assert _fehler(r) == "invalid_state"  # z. B. nach dem Zurück-Knopf
+
+
+def test_callback_with_wrong_state_is_invalid_state(client):
+    from clubforge.auth import _fernet
+
+    cookie = _fernet().encrypt(json.dumps({"s": "richtig", "n": "n", "v": "v", "next": "/"}).encode()).decode()
+    r = client.get("/api/v1/auth/callback", params={"code": "x", "state": "falsch"}, cookies={"cf_oidc": cookie},
+                   follow_redirects=False)
+    assert _fehler(r) == "invalid_state"
+
+
+def test_login_error_redirect_maps_codes():
+    from urllib.parse import unquote
+
+    from clubforge.auth import LOGIN_ERRORS, login_error_redirect
+
+    for code in LOGIN_ERRORS:
+        r = login_error_redirect(code)
+        assert r.status_code == 303 and unquote(r.headers["location"]) == f"/anmelden?fehler={code}"
+    # unbekannte Codes (und damit jeder Freitext) werden zu einem festen Code
+    assert login_error_redirect("irgendwas; <b>").headers["location"] == "/anmelden?fehler=login_failed"
+    r = login_error_redirect("not_member")
+    assert "cf_oidc" in r.headers["set-cookie"]  # Login-Vorgang ist beendet
+
+
+def test_member_matching_errors_become_login_errors():
+    from clubforge.auth import login_error_redirect, match_member
+    from clubforge.errors import Problem
+
+    try:
+        match_member({"sub": "unbekannt-sub", "email": "niemand@example.org", "email_verified": False})
+        raise AssertionError("erwartet email_not_verified")
+    except Problem as e:
+        assert login_error_redirect(e.code).headers["location"] == "/anmelden?fehler=email_not_verified"
+    try:
+        match_member({"sub": "unbekannt-sub", "email": "niemand@example.org", "email_verified": True})
+        raise AssertionError("erwartet not_member")
+    except Problem as e:
+        assert login_error_redirect(e.code).headers["location"] == "/anmelden?fehler=not_member"
+
+
+def test_native_session_errors_stay_problem_json(client):
+    r = client.post("/api/v1/auth/refresh", json={"refresh_token": "kaputt"})
+    assert r.status_code == 401 and r.headers["content-type"].startswith("application/problem+json")
+
+
+# ---------------------------------------------------------------- Abmelden bei Zitadel (RP-initiated Logout)
+
+
+def test_end_session_url(monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    from clubforge import auth
+
+    assert auth.end_session_url(None) is None
+    monkeypatch.setattr(auth, "oidc", lambda: {"web": {"client_id": "web-client"}})
+    monkeypatch.setattr(auth, "discovery", lambda: {"end_session_endpoint": "https://login.example.org/oidc/v1/end_session"})
+    url = auth.end_session_url("hint.jwt.token")
+    q = parse_qs(urlsplit(url).query)
+    assert url.startswith("https://login.example.org/oidc/v1/end_session?")
+    assert q["id_token_hint"] == ["hint.jwt.token"]
+    assert q["post_logout_redirect_uri"] == [auth.settings.public_url + "/"]
+    assert q["client_id"] == ["web-client"]
+    monkeypatch.setattr(auth, "discovery", lambda: {})
+    assert auth.end_session_url("hint.jwt.token") is None
+

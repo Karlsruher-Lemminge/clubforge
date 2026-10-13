@@ -220,7 +220,7 @@ export default function EditProfile() {
         </Card>
 
         <Card testID="pf-display-name">
-          <TextField testID="pf-display-name-input" label="Anzeigename" value={name} onChangeText={setName} maxLength={40} error={nameError} />
+          <TextField testID="pf-display-name-input" label="Anzeigename" value={name} onChangeText={setName} maxLength={40} error={nameError} errorTestID="pf-display-name-error" />
           <View style={{ alignSelf: 'flex-start' }}>
             <Button testID="pf-display-name-save" label="Speichern" onPress={() => void saveName()} />
           </View>

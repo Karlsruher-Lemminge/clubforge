@@ -78,3 +78,10 @@ def test_feed_invalid_after_exit(owner, client):
     finally:
         with owner.begin() as c:
             c.execute(text("UPDATE member SET status = 'active' WHERE id = :m"), {"m": m})
+
+
+def test_unknown_feed_is_plain_text_404(client):
+    r = client.get("/api/v1/ical/gibt-es-nicht.ics")
+    assert r.status_code == 404
+    assert r.headers["content-type"].startswith("text/plain")  # ein Mensch im Browser liest einen Satz, kein JSON
+    assert "Kalender-Abo" in r.text

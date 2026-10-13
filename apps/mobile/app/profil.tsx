@@ -25,6 +25,8 @@ export default function Profile() {
     [me],
   );
   const [token, setToken] = useState<IcalToken | null>(null);
+  // Erst nach der ersten Antwort „einrichten“ anbieten, sonst würde ein Tippen einen vorhandenen Link erneuern
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -33,7 +35,7 @@ export default function Profile() {
       p.then((t) => {
         setToken(t);
         setError(null);
-      }).catch(() => setError('Kalender-Abo nicht erreichbar (offline?).')),
+      }).catch(() => setError('Kalender-Abo nicht erreichbar (offline?).')).finally(() => setLoaded(true)),
     [],
   );
 
@@ -84,7 +86,7 @@ export default function Profile() {
             Deine Termine in Apple, Google oder Outlook Kalender. Der Link ist geheim: Wer ihn kennt, sieht diese Termine.
           </Text>
           {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
-          {!token ? (
+          {!loaded ? null : !token ? (
             <Button testID="ical-create" label="Kalender-Abo einrichten" onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
           ) : (
             <View style={{ gap: 12 }}>

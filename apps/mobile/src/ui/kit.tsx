@@ -39,6 +39,9 @@ import { focusRing, statusColor, statusDot, type Theme, useTheme } from './theme
 
 const InText = createContext(false);
 
+/** Vom Rahmen (Handy): Sync-Status, Suche und Glocke, die jede Navy-Kopfzeile rechts zeigt. */
+export const HeaderExtras = createContext<ReactNode>(null);
+
 /** Wählt aus dem Gewicht den Schnitt; Fjalla One (eigene `fontFamily`) bekommt nie ein Gewicht. */
 function fontStyle(style: StyleProp<TextStyle>, nested: boolean): TextStyle {
   const flat = StyleSheet.flatten(style) ?? {};
@@ -114,7 +117,7 @@ export function ScreenHeader({ title, subtitle, actions, testID }: { title: stri
   const t = useTheme();
   return (
     <View style={styles.screenHeader}>
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 160 }}>
         <Text accessibilityRole="header" testID={testID} style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 34, color: t.text }}>
           {title}
         </Text>
@@ -148,6 +151,7 @@ export function NavyHeader({
   subtitle?: string;
 }) {
   const t = useTheme();
+  const extras = useContext(HeaderExtras);
   return (
     <View testID={testID} style={{ backgroundColor: t.navy }}>
       <View style={styles.navyInner}>
@@ -155,6 +159,7 @@ export function NavyHeader({
           {onBack ? <IconButton icon={ChevronLeft} label={backLabel} onPress={onBack} onNavy testID="back" size={24} /> : <View style={{ width: 8 }} />}
           <View style={{ flex: 1 }} />
           {actions}
+          {extras}
         </View>
         {title || subtitle || children ? (
           <View style={styles.navyBody}>
@@ -527,9 +532,10 @@ export function TextField({
   label,
   help,
   error,
+  errorTestID,
   testID,
   ...input
-}: TextInputProps & { label: string; help?: string; error?: string | null; testID?: string }) {
+}: TextInputProps & { label: string; help?: string; error?: string | null; errorTestID?: string; testID?: string }) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
   return (
@@ -556,7 +562,7 @@ export function TextField({
           input.style as TextStyle,
         ]}
       />
-      {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : help ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text> : null}
+      {error ? <Text testID={errorTestID} style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : help ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text> : null}
     </View>
   );
 }
@@ -714,8 +720,9 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { flexGrow: 1 },
   inner: { flex: 1, width: '100%', maxWidth: 960, alignSelf: 'center', padding: 16, gap: 16 },
-  screenHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Reicht der Platz nicht, rutschen die Aktionen unter den Titel (nativ würde der Titel sonst auf ein Zeichen Breite schrumpfen)
+  screenHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 8, minHeight: 44 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   navyInner: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 8, paddingBottom: 16 },
   navyBar: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
   navyBody: { paddingHorizontal: 8, gap: 8, marginTop: 2 },

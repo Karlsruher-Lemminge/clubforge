@@ -1,21 +1,31 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { CLUB } from '../config';
+import { loginError } from '../auth/messages';
 import { useSession } from '../session';
 import { Logo } from './brand';
 import { FAMILY, FS } from './fonts';
 import { Button, Text } from './kit';
 
+/** Web: Der Server leitet bei Login-Fehlern auf /anmelden?fehler=<code> (server/clubforge/auth.py); nur der Code steht in der URL. */
+function errorCodeFromUrl(): string | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.location.pathname.startsWith('/anmelden')) return null;
+  return new URLSearchParams(window.location.search).get('fehler') ?? 'login_failed';
+}
+
 /** Anmeldung auf Navy: Logo oder Wortmarke und ein klarer Knopf. */
 export function LoginScreen({ reason }: { reason?: string }) {
   const { login } = useSession();
   const [error, setError] = useState<string | null>(null);
+  const [urlCode] = useState(errorCodeFromUrl);
+  const fromUrl = urlCode ? loginError(urlCode) : null;
   return (
     <View style={[styles.fill, { backgroundColor: CLUB.dark }]}>
       <View style={styles.box}>
         <Logo size={120} />
-        <Text accessibilityRole="header" style={styles.brand}>
+        {/* Mit Logo steht der Name schon darin (Wortmarke): nur für Screenreader */}
+        <Text accessibilityRole="header" style={CLUB.logo ? styles.srOnly : styles.brand}>
           {CLUB.name}
         </Text>
         <Text style={styles.sub}>Termine, Zusagen und Rudel – auch offline.</Text>
@@ -23,6 +33,12 @@ export function LoginScreen({ reason }: { reason?: string }) {
           <Text accessibilityRole="alert" style={styles.reason}>
             {reason}
           </Text>
+        ) : null}
+        {fromUrl && !error ? (
+          <View testID="login-error" accessibilityRole="alert" style={styles.problem}>
+            <Text style={styles.problemTitle}>{fromUrl.title}</Text>
+            <Text style={styles.problemHint}>{fromUrl.hint}</Text>
+          </View>
         ) : null}
         {error ? (
           <Text accessibilityRole="alert" style={styles.reason}>
@@ -32,7 +48,7 @@ export function LoginScreen({ reason }: { reason?: string }) {
         <View style={{ alignSelf: 'stretch', marginTop: 8 }}>
           <Button
             testID="login"
-            label="Anmelden"
+            label={fromUrl || error ? 'Erneut anmelden' : 'Anmelden'}
             color={CLUB.accent}
             style={{ minHeight: 52 }}
             onPress={() => login().catch((e) => setError(String(e?.message ?? e)))}
@@ -48,5 +64,9 @@ const styles = StyleSheet.create({
   box: { width: '100%', maxWidth: 380, gap: 12, alignItems: 'center' },
   brand: { fontFamily: FAMILY.display, color: '#ffffff', fontSize: FS.xxxl, textAlign: 'center' },
   sub: { color: '#c9dceb', fontSize: FS.md, textAlign: 'center', lineHeight: 22 },
+  srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
+  problem: { alignSelf: 'stretch', gap: 4, padding: 14, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.08)' },
+  problemTitle: { color: '#ffffff', fontFamily: FAMILY.bold, fontSize: FS.md, lineHeight: 22 },
+  problemHint: { color: '#c9dceb', fontSize: FS.md, lineHeight: 22 },
   reason: { color: '#ffd6d6', fontSize: FS.md, textAlign: 'center' },
 });

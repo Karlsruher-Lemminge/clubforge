@@ -33,6 +33,31 @@ LOGIN_SESSION_COOKIE_SECRET=$(rnd 40)
 # Passwort aller fiktiven Testpersonen in Zitadel
 TEST_USER_PASSWORD=Test-$(rnd 12)!1
 
+# Erscheinungsbild der Anmeldeseite (optional, Standard: Clubforge-Farben ohne Logo, Sprache de).
+# Dateien liegen in deploy/branding; Logo für hellen Grund dunkel, Logo für dunklen Grund hell.
+# BRAND_PRIMARY=#095291
+# BRAND_WARN=#b3261e
+# BRAND_BACKGROUND=#f4f7fb
+# BRAND_FONT_COLOR=#021934
+# BRAND_PRIMARY_DARK=#76cae5
+# BRAND_WARN_DARK=#ff8a80
+# BRAND_BACKGROUND_DARK=#021934
+# BRAND_FONT_COLOR_DARK=#ffffff
+# BRAND_FONT=Lato_400Regular.ttf
+# BRAND_LANGUAGE=de
+# Nach Änderungen: docker compose run --rm zitadel-bootstrap && docker compose restart zitadel-login (die Login-App cached das Branding)
+
+# Vereinsmarke der Web-App (Build-Argumente des Dienstes web). Beim Erzeugen aus der Umgebung übernehmbar, z. B.
+# Logo (weiß, für dunklen Grund) und Favicon liegen in deploy/branding und werden unter /branding/ ausgeliefert.
+# Leer lassen heißt: Name „Clubforge“, kein Logo, Standardfarben (#095291, #021934, #76cae5, #e8590c).
+CLUB_NAME="${CLUB_NAME:-Clubforge}"
+CLUB_LOGO=${CLUB_LOGO:-}
+CLUB_FAVICON=${CLUB_FAVICON:-}
+CLUB_PRIMARY=${CLUB_PRIMARY:-}
+CLUB_DARK=${CLUB_DARK:-}
+CLUB_ACCENT=${CLUB_ACCENT:-}
+CLUB_SIGNAL=${CLUB_SIGNAL:-}
+
 # Schlüssel zum Verschlüsseln von Server-Geheimnissen (Fernet, 32 Byte base64url)
 CF_SECRET_KEY=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_')
 EOF

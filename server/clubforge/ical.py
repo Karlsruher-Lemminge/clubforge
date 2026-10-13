@@ -14,6 +14,7 @@ from uuid import UUID
 
 from cryptography.fernet import Fernet
 from fastapi import APIRouter, Header, Response
+from fastapi.responses import PlainTextResponse
 from icalendar import Calendar, Event
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -175,13 +176,14 @@ def render(rows: list, scope: Scope) -> bytes:
 def feed(token: str, if_none_match: str | None = Header(default=None)) -> Response:
     h = _hash(token)
     if _rate_limited(h):
-        raise Problem(429, "rate_limited", "Zu viele Abrufe, bitte später erneut")
+        return PlainTextResponse("Zu viele Abrufe. Bitte später erneut versuchen.\n", status_code=429)
     with tx() as conn:
         row = conn.execute(text("""SELECT t.member_id, t.scope FROM ical_token t JOIN member m ON m.id = t.member_id
                                    WHERE t.token_hash = :h AND t.revoked_at IS NULL AND m.status = 'active'"""),
                            {"h": h}).one_or_none()
     if row is None:  # auch nach Austritt (AK5)
-        raise Problem(404, "not_found", "Unbekanntes oder widerrufenes Kalender-Abo")
+        # Klartext statt JSON: Kalender-Clients lesen nur den Status, ein Mensch im Browser versteht den Satz
+        return PlainTextResponse("Unbekanntes oder widerrufenes Kalender-Abo.\n", status_code=404)
     scope = Scope(**row.scope)
     body = render(_occurrences(row.member_id, scope), scope)
     etag = '"' + hashlib.sha256(body).hexdigest()[:32] + '"'

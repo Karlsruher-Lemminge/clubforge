@@ -12,6 +12,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { API_URL, APP_VERSION } from '../config';
+import { loginErrorText } from './messages';
 import { type AuthClient, fetchJson } from './types';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -85,18 +86,21 @@ export function createAuth(onSessionRevoked: () => void): AuthClient {
       return t ? { Authorization: `Bearer ${t.token}` } : {};
     },
     async login() {
-      const cfg = (await (await fetch(`${API_URL}/api/v1/auth/config`)).json()) as AuthConfig;
-      const discovery = await AuthSession.fetchDiscoveryAsync(cfg.issuer);
+      const unreachable = () => new Error(loginErrorText('server_unavailable'));
+      const cfg = (await (await fetch(`${API_URL}/api/v1/auth/config`).catch(() => Promise.reject(unreachable()))).json()) as AuthConfig;
+      const discovery = await AuthSession.fetchDiscoveryAsync(cfg.issuer).catch(() => Promise.reject(unreachable()));
       const nonce = Crypto.randomUUID();
       const request = new AuthSession.AuthRequest({
         clientId: cfg.native_client_id,
         redirectUri: cfg.native_redirect_uri,
         scopes: ['openid', 'email', 'profile'],
         usePKCE: true,
-        extraParams: { nonce },
+        extraParams: { nonce, prompt: 'login' },
       });
-      const result = await request.promptAsync(discovery);
-      if (result.type !== 'success') return null;
+      // Ephemere Sitzung: der Login-Dialog teilt keine Cookies mit Safari, die SSO-Sitzung bleibt nicht zurück
+      const result = await request.promptAsync(discovery, { preferEphemeralSession: true });
+      if (result.type === 'error') throw new Error(loginErrorText('oidc_error'));
+      if (result.type !== 'success') return null; // abgebrochen: keine Meldung
       const tokens = await AuthSession.exchangeCodeAsync(
         {
           clientId: cfg.native_client_id,
@@ -105,15 +109,18 @@ export function createAuth(onSessionRevoked: () => void): AuthClient {
           extraParams: { code_verifier: request.codeVerifier ?? '' },
         },
         discovery,
-      );
-      if (!tokens.idToken) throw new Error('Kein ID-Token');
+      ).catch(() => Promise.reject(new Error(loginErrorText('token_exchange_failed'))));
+      if (!tokens.idToken) throw new Error(loginErrorText('token_exchange_failed'));
       const res = await post<NativeSession>('/api/v1/auth/native/session', {
         id_token: tokens.idToken,
         nonce,
         platform: Platform.OS,
         app_version: APP_VERSION,
-      });
-      if (res.status !== 200) throw new Error(`Anmeldung: ${res.status}`);
+      }).catch(() => Promise.reject(unreachable()));
+      if (res.status !== 200) {
+        const code = (res.body as unknown as { code?: string }).code;
+        throw new Error(loginErrorText(res.status >= 500 || res.status === 0 ? 'server_unavailable' : code));
+      }
       return store(res.body);
     },
     async logout() {
