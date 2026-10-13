@@ -29,27 +29,27 @@ appId: org.clubforge.app
     id: club-preview-name
 - tapOn:
     id: club-connect
-# iOS fragt vor dem Anmeldedialog nach Erlaubnis
+# iOS fragt evtl. vor dem Anmeldedialog nach Erlaubnis
 - tapOn:
-    text: "Weiter|Continue"
+    text: "Fortfahren|Continue"
     optional: true
+# Zitadel-Anmeldeseite (Login V2): Loginname, Enter, Passwort, Enter. „Weiter“ nicht antippen: auf frischen
+# Simulatoren zeigt iOS zuerst einen Tastatur-Hinweis mit einem eigenen „Weiter“.
 - extendedWaitUntil:
-    visible: "Anmeldename|Loginname|Login name"
+    visible: "Loginname"
     timeout: 20000
-    optional: true
 - tapOn:
-    text: "Anmeldename|Loginname|Login name"
-    optional: true
+    point: "50%,53%"
 - inputText: ${RCB_USER}
-- tapOn:
-    text: "Weiter|Next|Continue"
-    optional: true
-- tapOn:
-    text: "Passwort|Password"
-    optional: true
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ".*Passwort.*"
+    timeout: 20000
 - inputText: ${RCB_PASSWORD}
+- pressKey: Enter
+# iOS bietet an, das Passwort zu sichern
 - tapOn:
-    text: "Weiter|Next|Continue"
+    text: "Später|Not Now"
     optional: true
 # Zurück in der App: Erst-Sync, dann der Kalender des neuen Vereins
 - extendedWaitUntil:
