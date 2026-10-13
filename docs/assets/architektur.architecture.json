@@ -1,0 +1,320 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {
+  "title": "clubforge: eine App, ein Server pro Verein",
+  "output": "architektur.html",
+  "quality_profile": "showcase",
+  "viewBox": [
+   1300,
+   570
+  ],
+  "legend": {
+   "mode": "all",
+   "entries": {
+    "frontend": {
+     "label": "App"
+    },
+    "backend": {
+     "label": "Dienst"
+    },
+    "database": {
+     "label": "Datenbank"
+    },
+    "cloud": {
+     "label": "Proxy"
+    },
+    "security": {
+     "label": "Login"
+    },
+    "external": {
+     "label": "extern / später"
+    },
+    "messagebus": {
+     "visible": false
+    }
+   }
+  }
+ },
+ "components": [
+  {
+   "id": "app",
+   "type": "frontend",
+   "label": "Expo-App",
+   "sublabel": "SQLite + PowerSync-SDK",
+   "pos": [
+    40,
+    246
+   ],
+   "size": [
+    170,
+    72
+   ]
+  },
+  {
+   "id": "manifest",
+   "type": "external",
+   "label": "Instanz-Manifest",
+   "sublabel": "Verein wählen (später)",
+   "pos": [
+    40,
+    70
+   ],
+   "size": [
+    170,
+    64
+   ]
+  },
+  {
+   "id": "caddy",
+   "type": "cloud",
+   "label": "Caddy",
+   "sublabel": "TLS, Reverse Proxy",
+   "pos": [
+    370,
+    250
+   ],
+   "size": [
+    140,
+    64
+   ]
+  },
+  {
+   "id": "api",
+   "type": "backend",
+   "label": "FastAPI-API",
+   "sublabel": "Commands, Auth, Suche",
+   "pos": [
+    600,
+    110
+   ],
+   "size": [
+    150,
+    64
+   ]
+  },
+  {
+   "id": "sync",
+   "type": "backend",
+   "label": "PowerSync",
+   "sublabel": "Sync Streams",
+   "pos": [
+    600,
+    250
+   ],
+   "size": [
+    150,
+    64
+   ]
+  },
+  {
+   "id": "zitadel",
+   "type": "security",
+   "label": "Zitadel v4",
+   "sublabel": "Login v2, OIDC",
+   "pos": [
+    600,
+    400
+   ],
+   "size": [
+    150,
+    64
+   ]
+  },
+  {
+   "id": "worker",
+   "type": "backend",
+   "label": "Worker",
+   "sublabel": "Outbox, Zustellung",
+   "pos": [
+    850,
+    110
+   ],
+   "size": [
+    150,
+    64
+   ]
+  },
+  {
+   "id": "pg",
+   "type": "database",
+   "label": "PostgreSQL 17",
+   "sublabel": "ParadeDB, RLS, BM25",
+   "pos": [
+    850,
+    246
+   ],
+   "size": [
+    150,
+    72
+   ]
+  },
+  {
+   "id": "mail",
+   "type": "external",
+   "label": "Mail-Server",
+   "sublabel": "SMTP",
+   "pos": [
+    1080,
+    70
+   ],
+   "size": [
+    160,
+    60
+   ]
+  },
+  {
+   "id": "webpush",
+   "type": "external",
+   "label": "Web Push",
+   "sublabel": "Browser-Dienste",
+   "pos": [
+    1080,
+    160
+   ],
+   "size": [
+    160,
+    60
+   ]
+  },
+  {
+   "id": "gateway",
+   "type": "external",
+   "label": "Push-Gateway",
+   "sublabel": "APNs / FCM (später)",
+   "pos": [
+    1080,
+    250
+   ],
+   "size": [
+    160,
+    60
+   ]
+  }
+ ],
+ "boundaries": [
+  {
+   "kind": "security-group",
+   "label": "Gerät: iOS, Android, Web",
+   "wraps": [
+    "app"
+   ]
+  },
+  {
+   "kind": "region",
+   "label": "Vereinsserver (Docker Compose, ein Server pro Verein)",
+   "wraps": [
+    "caddy",
+    "api",
+    "sync",
+    "zitadel",
+    "worker",
+    "pg"
+   ]
+  }
+ ],
+ "connections": [
+  {
+   "id": "cmd",
+   "from": "app",
+   "to": "caddy",
+   "label": "Commands (HTTPS)",
+   "variant": "emphasis",
+   "fromSide": "right",
+   "toSide": "left",
+   "labelAt": [
+    290,
+    262
+   ]
+  },
+  {
+   "id": "caddy-api",
+   "from": "caddy",
+   "to": "api",
+   "variant": "emphasis",
+   "fromSide": "top",
+   "toSide": "left"
+  },
+  {
+   "id": "caddy-sync",
+   "from": "caddy",
+   "to": "sync",
+   "label": "Sync (Stream)"
+  },
+  {
+   "id": "caddy-zit",
+   "from": "caddy",
+   "to": "zitadel",
+   "label": "Login",
+   "fromSide": "bottom",
+   "toSide": "left"
+  },
+  {
+   "id": "api-pg",
+   "from": "api",
+   "to": "pg",
+   "label": "SQL (RLS)",
+   "variant": "emphasis",
+   "fromSide": "right",
+   "toSide": "top",
+   "labelAt": [
+    774,
+    188
+   ]
+  },
+  {
+   "id": "sync-pg",
+   "from": "sync",
+   "to": "pg",
+   "label": "Replikation"
+  },
+  {
+   "id": "zit-pg",
+   "from": "zitadel",
+   "to": "pg",
+   "fromSide": "right",
+   "toSide": "bottom"
+  },
+  {
+   "id": "worker-pg",
+   "from": "worker",
+   "to": "pg",
+   "label": "Outbox",
+   "fromSide": "bottom",
+   "toSide": "top",
+   "labelAt": [
+    972,
+    212
+   ]
+  },
+  {
+   "id": "worker-mail",
+   "from": "worker",
+   "to": "mail"
+  },
+  {
+   "id": "worker-push",
+   "from": "worker",
+   "to": "webpush"
+  },
+  {
+   "id": "worker-gw",
+   "from": "worker",
+   "to": "gateway",
+   "variant": "dashed"
+  },
+  {
+   "id": "man-app",
+   "from": "manifest",
+   "to": "app",
+   "variant": "dashed",
+   "label": "Vereine",
+   "fromSide": "bottom",
+   "toSide": "top",
+   "labelAt": [
+    125,
+    192
+   ]
+  }
+ ]
+}

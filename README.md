@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/banner.webp" alt="clubforge: Eure App. Euer Server. Euer Verein." width="100%">
+</p>
+
 # clubforge
 
 [![CI](https://github.com/cygnusb/clubforge/actions/workflows/ci.yml/badge.svg)](https://github.com/cygnusb/clubforge/actions/workflows/ci.yml)
@@ -19,9 +23,11 @@ für mehrere Vereine, aber jeder Verein betreibt seinen eigenen Server. Open Sou
 
 Webseite: <https://cygnusb.github.io/clubforge-site/> · Spezifikation: [docs/spec/](docs/spec/)
 
-<p>
-  <img src="site/img/web-kalender-hell.webp" alt="Kalender in der Web-Ansicht" width="62%">
-  <img src="site/img/app-termin-hell.webp" alt="Termindetail mit Zusage in der App" width="22%">
+<p align="center">
+  <img src="docs/assets/screens-app.webp" alt="Die App in hellem und dunklem Design: Kalender, Termindetail mit Zusage und Chats" width="100%">
+</p>
+<p align="center">
+  <img src="docs/assets/screens-web.webp" alt="Die Web-Ansicht mit Seitenleiste: Kalender und Termindetail" width="100%">
 </p>
 
 *Beispieldaten, Bildschirmfotos aus dem Web-Export.*
@@ -44,16 +50,17 @@ stehen in [docs/spec/](docs/spec/) und werden im Code als „SPEC-v2 § x.y" zit
 
 ## Architektur
 
-```
- Expo-App (iOS/Android/Web) ── lokale SQLite ── PowerSync-SDK
-        │ Commands (HTTPS)                         │ Sync (HTTPS, Streaming)
-        ▼                                          ▼
-      Caddy (TLS, 3 Ports: App+API / Sync / Login)
-        │                  │                       │
-   FastAPI (api)     PowerSync Service        Zitadel v4 (+ Login v2)
-   Worker (outbox)          │                       │
-        └──────────── PostgreSQL 17 (ParadeDB / pg_search) ──────┘
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architektur-dunkel.svg">
+    <img src="docs/assets/architektur-hell.svg" alt="Architektur: Die Expo-App mit lokaler SQLite-Datenbank und PowerSync-SDK spricht über Caddy mit FastAPI-API, PowerSync und Zitadel. Worker und PostgreSQL liegen auf dem Vereinsserver. Mail, Web Push und später ein Push-Gateway sind externe Dienste." width="100%">
+  </picture>
+</p>
+
+Lesen geht immer aus der lokalen Datenbank, Schreiben nur über Commands (HTTPS, idempotent), und Sync Streams
+verteilen das Ergebnis wieder an die Geräte. Die Grafik ist mit [Archify](https://github.com/tt-a1i/archify)
+gerendert; die Beschreibung steht in
+[docs/assets/architektur.architecture.json](docs/assets/architektur.architecture.json).
 
 - **Postgres 17 mit ParadeDB** (`pg_search`): Fachdaten, Row Level Security, BM25-Volltextsuche. Logische
   Replikation für PowerSync. Eigene Rollen: `cf_owner` (Migrationen), `cf_api` (unterliegt RLS),
