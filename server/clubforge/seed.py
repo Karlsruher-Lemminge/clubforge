@@ -33,7 +33,7 @@ from .recurrence import expand
 SEED = 42
 N_MEMBERS = 400
 N_RUDEL = 100
-N_MESSAGES = 100_000
+N_MESSAGES = int(os.environ.get("CF_SEED_MESSAGES", 100_000))
 TODAY = datetime.now(UTC).date()
 
 # Personas: E-Mail-Adressen passen zu deploy/zitadel/bootstrap.py
@@ -358,6 +358,13 @@ def build() -> None:
     with connect() as conn:
         if conn.execute("SELECT count(*) FROM member").fetchone()[0]:
             sys.exit("Datenbank ist nicht leer – Testverein existiert bereits")
+        # Die Migration 0013 legt das Rudel „Alle Mitglieder“ an; der Seed bringt sein eigenes mit (gleiche ID)
+        where = "rudel_id IN (SELECT id FROM rudel WHERE kind = 'all_members')"
+        conn.execute(f"DELETE FROM rudel_membership WHERE {where}")
+        conn.execute(f"DELETE FROM message WHERE conversation_id IN (SELECT id FROM conversation WHERE {where})")
+        conn.execute(f"DELETE FROM conversation WHERE {where}")
+        conn.execute(f"DELETE FROM rudel_capability_grant WHERE {where}")
+        conn.execute("DELETE FROM rudel WHERE kind = 'all_members'")
         copy(conn, "member", ["id", "display_name", "first_name", "last_name", "email", "status", "is_club_admin",
                               "avatar_color"], members)
         copy(conn, "rudel", ["id", "name", "slug", "description", "color", "icon", "visibility", "kind"], rudel)

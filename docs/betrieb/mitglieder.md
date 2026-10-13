@@ -5,6 +5,8 @@
 - **Anmelden** kann nur, wer in der Datenbank als aktives Mitglied steht und ein Zitadel-Konto mit derselben E-Mail-Adresse hat.
 - **Anlegen** geht bisher mit `deploy/admin.sh` (siehe [Erster Login](erster-login.md)): eine Person pro Aufruf, mit
   Einmalpasswort. Für einen kleinen Verein reicht das; eine Oberfläche zum Anlegen und Importieren gibt es noch nicht.
+- **Rudel „Alle Mitglieder“**: Die Datenbank-Migration 0013 legt es bei jeder Instanz an (offen, mit Kanal); jede neu angelegte Person
+  wird automatisch aufgenommen. Vereinsweite Termine hängen daran.
 - **Mitgliederquelle easyVerein**: Die Spezifikation sieht einen regelmäßigen Abgleich mit easyVerein vor (Mitglieder, Eintritts- und
   Austrittsdaten, Abteilungen). Er ist in dieser Version **noch nicht enthalten**. Bis dahin gilt: Die Mitgliederliste pflegt ihr
   an einer Stelle (easyVerein oder Tabelle) und legt neue Personen mit `admin.sh --member` an.

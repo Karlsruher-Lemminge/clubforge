@@ -41,7 +41,9 @@ def world(owner):
         alle = c.execute(text("SELECT id FROM rudel WHERE kind = 'all_members' LIMIT 1")).scalar_one()
         for who, rid in (("a", RUDEL["r1"]), ("b", RUDEL["r1"]), ("c", RUDEL["r2"]), ("a", alle), ("b", alle),
                          ("c", alle)):
-            c.execute(text("INSERT INTO rudel_membership (id, rudel_id, member_id) VALUES (:id, :r, :m)"),
+            # in „Alle Mitglieder“ nimmt der Trigger neue Mitglieder (0013) schon auf
+            c.execute(text("""INSERT INTO rudel_membership (id, rudel_id, member_id) VALUES (:id, :r, :m)
+                              ON CONFLICT DO NOTHING"""),
                       {"id": uuid7(), "r": rid, "m": TEST_MEMBERS[who]})
     yield
     ids = list(TEST_MEMBERS.values())

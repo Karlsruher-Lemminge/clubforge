@@ -295,6 +295,8 @@ services:
       CF_DB_USER: cf_owner
       CF_DB_PASSWORD: ${CF_OWNER_PASSWORD}
       CF_API_DB_PASSWORD: ${CF_API_PASSWORD}
+      # nur für test_all_members_rudel.py: legt eine Wegwerf-Datenbank an (ohne die Variable wird der Test übersprungen)
+      CF_ADMIN_DB_PASSWORD: ${POSTGRES_PASSWORD}
       CF_WORKER_DB_PASSWORD: ${CF_WORKER_PASSWORD}
       CF_POWERSYNC_URL: http://powersync:8080
       CF_API_URL: http://api:8000
