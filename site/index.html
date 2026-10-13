@@ -8,6 +8,7 @@
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<script src="config.js" defer></script>
 <meta property="og:type" content="website">
 <meta property="og:title" content="clubforge – die Vereins-App zum Selbsthosten">
 <meta property="og:description" content="Termine, Zusagen, Gruppen, Chats. Offline-fähig, Open Source, jeder Verein betreibt seinen eigenen Server.">
@@ -35,7 +36,7 @@
       <a class="hide-s" href="#vereine">Mehrere Vereine</a>
       <a class="hide-s" href="#betrieb">Betrieb</a>
       <a class="hide-s" href="#stand">Stand</a>
-      <a href="https://github.com/cygnusb/clubforge">Quellcode</a>
+      <a data-repo="" data-label="Quellcode" href="#stand" hidden>Quellcode</a>
     </nav>
   </div>
 </header>
@@ -44,12 +45,11 @@
 <section class="hero">
   <div class="wrap">
     <div>
-      <p class="eyebrow">Vereins-App · Open Source</p>
       <h1>Eure App. <em>Euer Server.</em> Euer Verein.</h1>
       <p class="lead">clubforge bringt Termine mit Zu- und Absagen, Gruppen, Chats und Benachrichtigungen in eine App für iPhone, Android und Browser. Sie funktioniert auch ohne Netz, und die Daten bleiben auf dem Server eures Vereins.</p>
       <div class="btn-row">
         <a class="btn" href="#betrieb">So betreibt ihr es</a>
-        <a class="btn ghost" href="https://github.com/cygnusb/clubforge">Quellcode ansehen</a>
+        <span class="btn ghost off" data-repo="" data-label="Quellcode ansehen">Quellcode folgt mit dem Pilot</span>
       </div>
       <div class="badges" aria-label="Eckdaten"><span>AGPL-3.0</span><span>iOS · Android · Web</span><span>offline-fähig</span><span>Pilotphase</span></div>
     </div>
@@ -64,7 +64,6 @@
 <section id="funktionen" class="alt">
   <div class="wrap">
     <div class="sec-head">
-      <p class="eyebrow">Funktionen</p>
       <h2>Alles, was ein Verein im Alltag braucht</h2>
     </div>
     <div class="grid">
@@ -81,7 +80,6 @@
 <section id="ansichten">
   <div class="wrap split">
     <div>
-      <p class="eyebrow">Auf jedem Gerät</p>
       <h2>Ein Code, drei Plattformen</h2>
       <p class="lead">Dieselbe App läuft auf iPhone, Android und im Browser. Am Desktop wird aus der Tab-Leiste eine Seitenleiste, am Handy bleibt alles in Daumenreichweite. Hell und dunkel folgen dem System.</p>
       <ul class="check">
@@ -108,7 +106,6 @@
 <section id="vereine" class="alt">
   <div class="wrap split">
     <div>
-      <p class="eyebrow">Eine App, viele Vereine</p>
       <h2>Jeder Verein hat seinen eigenen Server</h2>
       <p class="lead">Wer in mehreren Vereinen aktiv ist, installiert die App einmal und wählt den Verein per Einladungslink oder Adresse. Name, Logo und Farben kommen vom Server des Vereins.</p>
       <p>Es gibt keine zentrale Plattform, die eure Daten sammelt. Euer Verein entscheidet, wo der Server steht, wer Zugriff hat und wie lange Daten bleiben.</p>
@@ -128,7 +125,6 @@ https://cygnusb.github.io/clubforge-site/join/?host=<b>app.verein-a.example</b>
 <section id="datenschutz">
   <div class="wrap">
     <div class="sec-head">
-      <p class="eyebrow">Open Source</p>
       <h2>Offen, prüfbar, unter eurer Kontrolle</h2>
       <p class="lead">clubforge steht unter der GNU Affero General Public License (AGPL-3.0-or-later). Ihr dürft es nutzen, anpassen und weitergeben; Änderungen an gehosteten Versionen müssen offen bleiben.</p>
     </div>
@@ -143,11 +139,10 @@ https://cygnusb.github.io/clubforge-site/join/?host=<b>app.verein-a.example</b>
 <section id="betrieb" class="alt">
   <div class="wrap split">
     <div>
-      <p class="eyebrow">Betrieb</p>
       <h2>So betreibt ihr es</h2>
       <p class="lead">Ein Linux-Server mit Docker, ein Hostname und ein TLS-Zertifikat genügen. Alles andere bringt das Compose-Projekt mit.</p>
-      <p>Eine Installation braucht etwas technisches Geschick; wer im Verein Server betreibt, schafft das in einem Abend. Die Anleitung samt Konfiguration steht im Repository.</p>
-      <div class="btn-row"><a class="btn" href="https://github.com/cygnusb/clubforge#schnellstart">Zur Anleitung</a></div>
+      <p>Eine Installation braucht etwas technisches Geschick; wer im Verein Server betreibt, schafft das in einem Abend. Anleitung und Konfiguration veröffentlichen wir zusammen mit dem Quellcode; das Repository wird mit dem Pilot geöffnet.</p>
+      <div class="btn-row"><span class="btn off" data-repo="#schnellstart" data-label="Zur Anleitung">Anleitung folgt mit dem Quellcode</span></div>
     </div>
     <pre><span class="c"># Zugangsdaten und Konfiguration erzeugen</span>
 deploy/gen-env.sh app.mein-verein.example
@@ -160,7 +155,6 @@ docker compose -f deploy/compose.yaml up -d --build</pre>
 <section id="stand">
   <div class="wrap">
     <div class="sec-head">
-      <p class="eyebrow">Stand</p>
       <h2>Pilotphase: wächst mit dem ersten Verein</h2>
       <p class="lead">clubforge ist in Entwicklung und läuft in einem Pilotverein. Die Grundfunktionen stehen, die Details ändern sich noch.</p>
     </div>
@@ -177,7 +171,7 @@ docker compose -f deploy/compose.yaml up -d --build</pre>
 <footer>
   <div class="wrap">
     <span>clubforge · AGPL-3.0-or-later</span>
-    <span><a href="https://github.com/cygnusb/clubforge">Quellcode</a> · <a href="join/">Einladungsseite</a></span>
+    <span><span data-repo="" data-label="Quellcode">Quellcode folgt</span> · <a href="join/">Einladungsseite</a></span>
   </div>
 </footer>
 </body>
