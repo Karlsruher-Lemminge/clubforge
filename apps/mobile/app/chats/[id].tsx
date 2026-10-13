@@ -19,6 +19,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useTerms } from '../../src/clubs/branding';
 import { chatTitle, useConversation, useMemberNames, useMemberSearch, useMyBlocks } from '../../src/data';
 import { errorText, runOnline } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
@@ -39,6 +40,7 @@ const ids = (raw: string | null): string[] => {
 export default function Conversation() {
   const { id, occ } = useLocalSearchParams<{ id: string; occ?: string }>();
   const t = useTheme();
+  const g = useTerms();
   const db = usePowerSync();
   const me = useMe();
   const { conversation: c } = useConversation(id);
@@ -56,7 +58,7 @@ export default function Conversation() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/chats'));
 
   const meta = [
-    c?.kind === 'topic' ? `Thema in ${c.rudel_name ?? 'Rudel'}` : c?.kind === 'channel' ? 'Kanal' : c?.kind === 'event' ? 'Chat zum Termin' : c?.kind === 'dm' ? `${people.length} Personen` : '',
+    c?.kind === 'topic' ? `Thema in ${c.rudel_name ?? g.one}` : c?.kind === 'channel' ? 'Kanal' : c?.kind === 'event' ? 'Chat zum Termin' : c?.kind === 'dm' ? `${people.length} Personen` : '',
     c?.locked ? 'gesperrt' : '',
     c?.admins_only_post ? 'nur Admins schreiben' : '',
   ]

@@ -13,6 +13,7 @@ import {
   ClubError,
   emptyClubList,
   findClub,
+  MANIFEST_PATH,
   manifestUrl,
   parseManifest,
   removeClub,
@@ -20,7 +21,7 @@ import {
 } from '@clubforge/core';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { APP_VERSION, MULTI_CLUB } from '../config';
 import { type Branding, BrandingContext, brandingOf, DEFAULT_BRANDING } from './branding';
@@ -58,7 +59,8 @@ export async function fetchManifest(host: string): Promise<ClubManifest> {
   const timer = setTimeout(() => ctl.abort(), 10_000);
   let res: Response;
   try {
-    res = await fetch(manifestUrl(host), { headers: { Accept: 'application/json' }, signal: ctl.signal });
+    // Web: derselbe Ursprung wie die Seite (Caddy liefert das Manifest und die API); nativ der Host des Vereins
+    res = await fetch(Platform.OS === 'web' ? MANIFEST_PATH : manifestUrl(host), { headers: { Accept: 'application/json' }, signal: ctl.signal });
   } catch {
     throw new ClubError('unreachable');
   } finally {
@@ -94,7 +96,8 @@ export function ClubProvider({ children }: { children: ReactNode }) {
 
   // Manifest des aktiven Vereins im Hintergrund auffrischen (Name, Farben, Logo ändern sich selten)
   useEffect(() => {
-    if (!MULTI_CLUB || !activeHost) return;
+    // Web hat genau einen Verein (Ursprung der Seite), kennt sein Manifest aber ebenso: Begriffe und Farben
+    if ((!MULTI_CLUB && Platform.OS !== 'web') || !activeHost) return;
     let cancelled = false;
     fetchManifest(activeHost)
       .then((m) => {

@@ -2,6 +2,8 @@ import os
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
+from .terms import Group
+
 
 def _env(name: str, default: str | None = None) -> str:
     value = os.environ.get(name, default)
@@ -44,9 +46,17 @@ class Club:
     signal_dark: str = field(default_factory=lambda: os.environ.get("CLUB_SIGNAL_DARK") or "#ff8a4c")
     group_one: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_ONE") or "Rudel")
     group_other: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_OTHER") or "Rudel")
+    group_gender: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_GENDER") or "n")
+    group_compound: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_COMPOUND") or "")
     min_app_version: str = field(default_factory=lambda: os.environ.get("CF_MIN_APP_VERSION") or "0.1.0")
     modules: tuple[str, ...] = field(default_factory=lambda: _csv(
         os.environ.get("CF_MODULES") or "events,rudel,chat,directory,notifications"))
+
+    @property
+    def group(self) -> Group:
+        """Begriff des Vereins für Rudel/Gruppen samt Artikeln (für Texte, die der Server selbst schreibt)."""
+        gender = self.group_gender if self.group_gender in ("m", "f", "n") else "n"
+        return Group(self.group_one, self.group_other, gender, self.group_compound)
 
 
 @dataclass(frozen=True)

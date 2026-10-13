@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import Connection, text
 
+from .config import settings
 from .errors import Problem
 from .ids import stable
 from .notify_rules import BY_KEY
@@ -84,7 +85,7 @@ def quiet_hours_set(conn: Connection, actor: UUID, cmd: QuietHoursSet) -> dict:
 def rudel_pref_set(conn: Connection, actor: UUID, cmd: RudelPrefSet) -> dict:
     if not conn.execute(text("SELECT 1 FROM rudel_membership WHERE rudel_id = :r AND member_id = :m"),
                         {"r": cmd.rudel_id, "m": actor}).first():
-        raise Problem(403, "forbidden", "Du bist kein Mitglied dieses Rudels")
+        raise Problem(403, "forbidden", f"Du bist kein Mitglied {settings.club.group.this['gen']}")
     conn.execute(
         text("""INSERT INTO rudel_notification_pref (id, member_id, rudel_id, subscribe_new_topics)
                 VALUES (:id, :m, :r, :s)

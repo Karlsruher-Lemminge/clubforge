@@ -9,6 +9,7 @@ import { type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel } from '../
 import { useMe } from '../../src/session';
 import { Avatar, Button, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Section, StatusPill } from '../../src/ui/kit';
 import { VISIBILITY } from '../../src/ui/rudel-meta';
+import { useTerms } from '../../src/clubs/branding';
 import { useTheme } from '../../src/ui/theme';
 
 const NONE = 'Abteilungsübergreifend';
@@ -37,6 +38,7 @@ function Groups({ rows, render }: { rows: RudelRow[]; render: (r: RudelRow) => R
 
 export default function RudelList() {
   const t = useTheme();
+  const g = useTerms();
   const me = useMe();
   const db = usePowerSync();
   const mine = useMyRudel();
@@ -60,8 +62,8 @@ export default function RudelList() {
 
   return (
     <Screen testID="rudel-list">
-      <ScreenHeader title="Rudel" actions={isAdmin ? <PrimaryAction testID="rudel-create" label="Rudel anlegen" onPress={() => router.push('/rudel/neu')} /> : undefined} />
-      {!mine.isLoading && visible.length === 0 ? <EmptyState>Du bist noch in keinem Rudel. Unten findest du offene Rudel zum Beitreten.</EmptyState> : null}
+      <ScreenHeader title={g.other} actions={isAdmin ? <PrimaryAction testID="rudel-create" label={`${g.one} anlegen`} onPress={() => router.push('/rudel/neu')} /> : undefined} />
+      {!mine.isLoading && visible.length === 0 ? <EmptyState>Du bist noch in {g.none.dat}. Unten findest du offene {g.other} zum Beitreten.</EmptyState> : null}
       <Groups rows={visible} render={mineRow} />
       {hidden.length ? (
         <Section testID="rudel-hidden" title="Ausgeblendet">
@@ -71,7 +73,7 @@ export default function RudelList() {
 
       <View testID="discover-list" style={{ gap: 16 }}>
         <Section title="Entdecken">
-          {!discover.isLoading && discover.data.length === 0 ? <EmptyState>Keine weiteren Rudel zum Beitreten.</EmptyState> : null}
+          {!discover.isLoading && discover.data.length === 0 ? <EmptyState>Keine weiteren {g.other} zum Beitreten.</EmptyState> : null}
         </Section>
         <Groups
           rows={discover.data}

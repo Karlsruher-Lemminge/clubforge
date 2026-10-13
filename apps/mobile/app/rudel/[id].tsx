@@ -15,6 +15,8 @@ import {
   setRudelNotificationPref,
   setRudelRole,
   updateRudel,
+  cap as up,
+  type GroupTerms,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -41,6 +43,7 @@ import { Avatar, Badge, Button, Card, Chip, EmptyState, Group, ListRow, Loading,
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, iconEmoji, VISIBILITY } from '../../src/ui/rudel-meta';
 import { useTheme } from '../../src/ui/theme';
+import { useTerms } from '../../src/clubs/branding';
 
 type Tab = 'kanal' | 'themen' | 'mitglieder' | 'info';
 
@@ -67,6 +70,7 @@ function ConfirmButton({ label, confirmLabel = 'Wirklich?', onConfirm, testID }:
 export default function RudelPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
+  const g = useTerms();
   const db = usePowerSync();
   const me = useMe();
   const { rudel, isLoading } = useRudel(id);
@@ -78,7 +82,7 @@ export default function RudelPage() {
     return (
       <View testID="rudel-page" style={{ flex: 1, backgroundColor: t.bg }}>
         <NavyHeader onBack={back} />
-        {isLoading ? <Loading /> : <EmptyState>Dieses Rudel gibt es (für dich) nicht.</EmptyState>}
+        {isLoading ? <Loading /> : <EmptyState>{up(g.this.nom)} gibt es (für dich) nicht.</EmptyState>}
       </View>
     );
 
@@ -110,7 +114,7 @@ export default function RudelPage() {
         {!member && !archived ? (
           <View style={{ alignSelf: 'flex-start' }}>
             {rudel.request_status === 'pending' ? (
-              <StatusPill testID="rudel-requested" label="Angefragt, ein Rudel-Admin entscheidet" color={t.waitlist} />
+              <StatusPill testID="rudel-requested" label={`Angefragt, ein ${g.compound}-Admin entscheidet`} color={t.waitlist} />
             ) : (
               <Button
                 testID="rudel-join"
@@ -214,6 +218,7 @@ function TopicsTab({ rudel, me, archived }: { rudel: RudelRow; me: string; archi
 function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member: boolean; canManage: boolean; me: string }) {
   const db = usePowerSync();
   const t = useTheme();
+  const g = useTerms();
   const members = useRudelMembers(rudel.id);
   const requests = useJoinRequests(rudel.id);
   const [search, setSearch] = useState('');
@@ -221,7 +226,7 @@ function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member:
 
   return (
     <Scroll testID="members-tab">
-      {!member ? <Text style={{ fontSize: FS.md, color: t.muted }}>Die vollständige Mitgliederliste sehen nur Mitglieder. Hier stehen die Admins des Rudels.</Text> : null}
+      {!member ? <Text style={{ fontSize: FS.md, color: t.muted }}>Die vollständige Mitgliederliste sehen nur Mitglieder. Hier stehen die Admins {g.the.gen}.</Text> : null}
 
       {canManage && requests.data.length > 0 ? (
         <Section title="Beitrittsanfragen" testID="join-requests">
@@ -295,17 +300,18 @@ function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member:
 // ---------------------------------------------------------------- Infos
 
 /** „Termine anlegen dürfen: Rudel-Admins und Trainer:innen“ (F-RUD-06 AK3). */
-function sentence(cap: Capability, grants: GrantRow[]): string {
+function sentence(g: GroupTerms, cap: Capability, grants: GrantRow[]): string {
   const who = grants
-    .filter((g) => g.capability === cap)
-    .map((g) => (g.subject_type === 'all_members' ? 'alle Mitglieder' : g.subject_type === 'admins' ? 'Rudel-Admins' : (g.role_name ?? g.member_name ?? 'einzelne Person')));
-  const list = who.length ? who.join(', ') : 'nur Rudel-Admins';
+    .filter((x) => x.capability === cap)
+    .map((x) => (x.subject_type === 'all_members' ? 'alle Mitglieder' : x.subject_type === 'admins' ? `${g.compound}-Admins` : (x.role_name ?? x.member_name ?? 'einzelne Person')));
+  const list = who.length ? who.join(', ') : `nur ${g.compound}-Admins`;
   return `${CAPABILITY_LABEL[cap]} dürfen: ${list}`;
 }
 
 function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRow; member: boolean; canManage: boolean; isClubAdmin: boolean; me: string }) {
   const db = usePowerSync();
   const t = useTheme();
+  const g = useTerms();
   const members = useRudelMembers(rudel.id);
   const grants = useCapabilityGrants(rudel.id);
   const roles = useClubRoles();
@@ -330,7 +336,7 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
           {rudel.description || 'Keine Beschreibung.'}
         </Text>
         <Text style={{ fontSize: FS.sm, color: t.muted }}>
-          {iconEmoji(rudel.icon)} {rudel.department_name ?? 'Abteilungsübergreifend'}, {VISIBILITY[rudel.visibility].label}: {VISIBILITY[rudel.visibility].hint}
+          {iconEmoji(rudel.icon)} {rudel.department_name ?? 'Abteilungsübergreifend'}, {VISIBILITY[rudel.visibility].label}: {VISIBILITY[rudel.visibility].hint(g)}
         </Text>
       </View>
 
@@ -354,14 +360,14 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
                 key={cap}
                 title={
                   <Text testID={`cap-${cap}`} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
-                    {sentence(cap, grants.data)}
+                    {sentence(g, cap, grants.data)}
                   </Text>
                 }
                 subtitle={
                   canManage ? (
                     <View style={[wrap, { marginTop: 6 }]}>
                       <Chip testID={`cap-${cap}-all_members`} label="Alle Mitglieder" selected={has(cap, 'all_members')} onPress={() => toggle(cap, { type: 'all_members' })} />
-                      <Chip testID={`cap-${cap}-admins`} label="Rudel-Admins" selected={has(cap, 'admins')} onPress={() => toggle(cap, { type: 'admins' })} />
+                      <Chip testID={`cap-${cap}-admins`} label={`${g.compound}-Admins`} selected={has(cap, 'admins')} onPress={() => toggle(cap, { type: 'admins' })} />
                       {roles.data.map((r) => (
                         <Chip key={r.id} testID={`cap-${cap}-role-${r.name}`} label={r.name} selected={has(cap, 'role', r.id)} onPress={() => toggle(cap, { type: 'role', id: r.id })} />
                       ))}
@@ -371,7 +377,7 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
               />
             ))}
           </Group>
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>Rudel-Admins und Vereins-Admins (als Mitglied) dürfen immer alles.</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{g.compound}-Admins und Vereins-Admins (als Mitglied) dürfen immer alles.</Text>
         </Section>
       ) : null}
 
@@ -402,7 +408,7 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
           />
         ) : (
           <View style={{ alignSelf: 'flex-start' }}>
-            <Button testID="rudel-edit" kind="secondary" label="Rudel bearbeiten" onPress={() => setEditing(true)} />
+            <Button testID="rudel-edit" kind="secondary" label={`${g.one} bearbeiten`} onPress={() => setEditing(true)} />
           </View>
         )
       ) : null}
@@ -412,13 +418,13 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
           <Button
             testID="rudel-hide"
             kind="secondary"
-            label={rudel.hidden ? 'In „Meine Rudel“ einblenden' : 'In „Meine Rudel“ ausblenden'}
+            label={rudel.hidden ? `In „Meine ${g.other}“ einblenden` : `In „Meine ${g.other}“ ausblenden`}
             onPress={() => void hideRudel(db, me, rudel.id, !rudel.hidden)}
           />
           {canLeave ? (
             <ConfirmButton
               testID="rudel-leave"
-              label="Rudel verlassen"
+              label={`${g.one} verlassen`}
               confirmLabel="Wirklich verlassen?"
               onConfirm={() => {
                 void leaveRudel(db, me, rudel.id);
@@ -428,10 +434,10 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
           ) : null}
         </View>
       ) : null}
-      {member && !canLeave && rudel.archived_at === null ? <Text style={{ fontSize: FS.sm, color: t.muted }}>Aus diesem Rudel kann man nicht austreten.</Text> : null}
+      {member && !canLeave && rudel.archived_at === null ? <Text style={{ fontSize: FS.sm, color: t.muted }}>Aus {g.this.dat} kann man nicht austreten.</Text> : null}
       {isClubAdmin && member && rudel.kind !== 'all_members' && rudel.archived_at === null ? (
         <View style={{ alignSelf: 'flex-start' }}>
-          <ConfirmButton testID="rudel-archive" label="Rudel archivieren" confirmLabel="Wirklich archivieren?" onConfirm={() => void archiveRudel(db, rudel.id)} />
+          <ConfirmButton testID="rudel-archive" label={`${g.one} archivieren`} confirmLabel="Wirklich archivieren?" onConfirm={() => void archiveRudel(db, rudel.id)} />
         </View>
       ) : null}
     </Scroll>

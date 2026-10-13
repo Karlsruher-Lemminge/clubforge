@@ -10,11 +10,13 @@ import {
   resetNotificationPref,
   setQuietHours,
   toggleNotificationChannel,
+  fmtTerms,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useTerms } from '../../src/clubs/branding';
 import { useNotificationPrefs, useQuietHours } from '../../src/data';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
@@ -31,11 +33,12 @@ const CHANNELS: { id: NotificationChannel; label: string }[] = [
 function MatrixLine({ rule, pref, me }: { rule: MatrixRow; pref: PrefRow | undefined; me: string }) {
   const db = usePowerSync();
   const t = useTheme();
+  const g = useTerms();
   const custom = CHANNELS.some((c) => isCustom(pref, c.id));
   const toggle = (channel: NotificationChannel) => void toggleNotificationChannel(db, me, rule, channel);
   return (
     <View testID={`pref-${rule.key}`} style={{ gap: 8, paddingVertical: 10 }}>
-      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{rule.label}</Text>
+      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{fmtTerms(rule.label, g)}</Text>
       {rule.hint ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{rule.hint}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         {CHANNELS.map((c) => (
@@ -98,6 +101,7 @@ export default function NotificationSettings() {
   const me = useMe();
   const { data: prefs } = useNotificationPrefs();
   const byType = new Map(prefs.map((p) => [p.event_type, p]));
+  const g = useTerms();
   const groups = [...new Set(NOTIFICATION_MATRIX.map((r) => r.group))];
   return (
     <DetailScreen
@@ -108,10 +112,10 @@ export default function NotificationSettings() {
     >
       <View style={{ maxWidth: 720, gap: 20 }}>
         <QuietHours me={me} />
-        {groups.map((g) => (
-          <Section key={g} title={g} testID={`pref-group-${g}`}>
+        {groups.map((grp) => (
+          <Section key={grp} title={fmtTerms(grp, g)} testID={`pref-group-${grp}`}>
             <Card>
-              {NOTIFICATION_MATRIX.filter((r) => r.group === g).map((r) => (
+              {NOTIFICATION_MATRIX.filter((r) => r.group === grp).map((r) => (
                 <MatrixLine key={r.key} rule={r} pref={byType.get(r.key)} me={me} />
               ))}
             </Card>

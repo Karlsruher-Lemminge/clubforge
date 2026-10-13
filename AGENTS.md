@@ -53,6 +53,16 @@ docker compose -f deploy/compose.yaml --profile tools run --rm seed
   `worker.expire_messages` löscht hart. Vor dem Löschen ruft er `cf_before_message_expiry(ids)` auf, den Haken für die
   Kopie gemeldeter Nachrichten (P6). `reply_to_id` darf ins Leere zeigen.
 
+### Begriffe und Vereinsfarben
+
+- „Rudel“ steht nie fest in Texten: Bildschirme holen `useTerms()` (apps/mobile/src/clubs/branding.ts) und formulieren mit
+  Artikel und Fall (`g.the.dat`, `g.this.gen`, `g.in`, `g.compound` für „…-Admin“); feste Texte in `core` tragen
+  Platzhalter (`{the.dat}`, `fmtTerms`). Der Server schreibt Texte über `settings.club.group` (`clubforge/terms.py`, gleiche
+  Regeln). Das Geschlecht des Wortes steht im Manifest (`terms.de["group.gender"]`, Server `CLUB_GROUP_GENDER`: n/f/m).
+  Routen und Bezeichner (`/rudel`, `rudel_id`) bleiben.
+- Dunkle Flächen und Textfarben leitet `buildTheme` (packages/core/src/theme.ts) aus dem Dunkel-Hintergrund des Vereins ab
+  und bringt Text auf WCAG AA (`color.ts`); neue Farbpaarungen gehören in `themePairs` und damit in den Test.
+
 ### Benachrichtigungen (Migration `0010`)
 
 - Wer wann was bekommt, steht als Tabelle in `server/clubforge/notify_rules.py` (Regel-Matrix, SPEC.md § 5): auslösende

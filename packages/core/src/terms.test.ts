@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+
+import { cap, fmtTerms, groupTerms, groupTermsOf } from './terms';
+import { parseManifest } from './clubs';
+
+describe('groupTerms', () => {
+  it('Rudel ist sächlich', () => {
+    const g = groupTerms('Rudel', 'Rudel');
+    expect(g.the).toEqual({ nom: 'das Rudel', gen: 'des Rudels', dat: 'dem Rudel', acc: 'das Rudel' });
+    expect(g.this.gen).toBe('dieses Rudels');
+    expect(g.none.dat).toBe('keinem Rudel');
+    expect(g.a.nom).toBe('ein Rudel');
+    expect(g.compound).toBe('Rudel');
+    expect([g.in, g.into]).toEqual(['im Rudel', 'ins Rudel']);
+  });
+
+  it('Gruppe ist weiblich, das Vorderglied ist die Mehrzahl', () => {
+    const g = groupTerms('Gruppe', 'Gruppen', 'f');
+    expect(g.the).toEqual({ nom: 'die Gruppe', gen: 'der Gruppe', dat: 'der Gruppe', acc: 'die Gruppe' });
+    expect(g.this.nom).toBe('diese Gruppe');
+    expect(g.none.dat).toBe('keiner Gruppe');
+    expect(g.a.acc).toBe('eine Gruppe');
+    expect(g.compound).toBe('Gruppen');
+    expect([g.in, g.into]).toEqual(['in der Gruppe', 'in die Gruppe']);
+    expect(`${g.compound}-Admin`).toBe('Gruppen-Admin');
+  });
+
+  it('männlich, Genitiv mit -es nach s', () => {
+    const g = groupTerms('Kreis', 'Kreise', 'm');
+    expect(g.the.gen).toBe('des Kreises');
+    expect(g.this.acc).toBe('diesen Kreis');
+    expect([g.in, g.into]).toEqual(['im Kreis', 'in den Kreis']);
+    expect(groupTerms('Trupp', 'Trupps', 'm').the.gen).toBe('des Trupps');
+  });
+
+  it('cap hebt den ersten Buchstaben', () => {
+    expect(cap('das Rudel')).toBe('Das Rudel');
+    expect(cap('')).toBe('');
+  });
+});
+
+describe('groupTermsOf', () => {
+  const raw = (terms?: object) => ({
+    schema: 1,
+    club: { name: 'Radtreff Beispiel', short_name: 'Radtreff' },
+    auth: { issuer: 'https://login.example.org', client_id_native: 'x' },
+    endpoints: { api: 'https://app.example.org/api/v1', sync: 'https://sync.example.org' },
+    ...(terms ? { terms } : {}),
+  });
+
+  it('ohne Manifest gilt der Ersatz', () => {
+    expect(groupTermsOf(null).the.nom).toBe('das Rudel');
+    expect(groupTermsOf(null, { one: 'Gruppe', other: 'Gruppen', gender: 'f' }).the.nom).toBe('die Gruppe');
+  });
+
+  it('liest Begriff und Geschlecht aus dem Manifest', () => {
+    const m = parseManifest(raw({ de: { 'group.one': 'Gruppe', 'group.other': 'Gruppen', 'group.gender': 'f' } }), '0.1.0');
+    const g = groupTermsOf(m);
+    expect(g.one).toBe('Gruppe');
+    expect(g.other).toBe('Gruppen');
+    expect(g.this.dat).toBe('dieser Gruppe');
+  });
+
+  it('ungültiges Geschlecht und fehlende Mehrzahl fallen zurück', () => {
+    const m = parseManifest(raw({ de: { 'group.one': 'Team', 'group.gender': 'x' } }), '0.1.0');
+    const g = groupTermsOf(m);
+    expect(g.gender).toBe('n');
+    expect(g.other).toBe('Team');
+  });
+});
+
+describe('fmtTerms', () => {
+  const g = groupTerms('Gruppe', 'Gruppen', 'f');
+  it('setzt Platzhalter ein', () => {
+    expect(fmtTerms('Nur meine {other}', g)).toBe('Nur meine Gruppen');
+    expect(fmtTerms('Beitrittsanfrage (an {compound}-Admins)', g)).toBe('Beitrittsanfrage (an Gruppen-Admins)');
+    expect(fmtTerms('Neuer Termin {in}', g)).toBe('Neuer Termin in der Gruppe');
+    expect(fmtTerms('{^this.nom} ist archiviert', g)).toBe('Diese Gruppe ist archiviert');
+    expect(fmtTerms('{the.dat}', groupTerms('Rudel', 'Rudel'))).toBe('dem Rudel');
+  });
+  it('lässt Unbekanntes stehen', () => {
+    expect(fmtTerms('{x} {the.zzz} {gender.q}', g)).toBe('{x} {the.zzz} {gender.q}');
+  });
+});

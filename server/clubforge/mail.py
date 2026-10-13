@@ -32,6 +32,7 @@ from .db import tx
 from .errors import Problem
 from .ids import stable
 from .notify_rules import BY_KEY
+from .terms import fmt
 
 router = APIRouter(prefix="/api/v1/notifications")
 log = logging.getLogger("clubforge.mail")
@@ -85,7 +86,7 @@ def unsubscribe(t: str) -> PlainTextResponse:
     """Ein-Klick-Abmeldung (RFC 8058): das Mailprogramm schickt `List-Unsubscribe=One-Click` als Formular."""
     member, key = read_unsubscribe_token(t)
     _stop_mail(member, key)
-    return PlainTextResponse(f"Abgemeldet: {BY_KEY[key].label}")
+    return PlainTextResponse(f"Abgemeldet: {fmt(BY_KEY[key].label, settings.club.group)}")
 
 
 @router.get("/unsubscribe")
@@ -93,7 +94,7 @@ def unsubscribe_page(t: str) -> HTMLResponse:
     """Wer den Link im Browser öffnet, bestätigt mit einem Knopf; ein bloßes Öffnen (Vorschau, Virenscanner) ändert
     nichts."""
     _, key = read_unsubscribe_token(t)
-    label = BY_KEY[key].label
+    label = fmt(BY_KEY[key].label, settings.club.group)
     return HTMLResponse(
         '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
         "<title>Mails abbestellen</title>"
@@ -126,7 +127,8 @@ def build_mail(*, to: str, member_id: UUID, rule_key: str, title: str, body: str
         "club": settings.club_name, "title": _one_line(title, 200), "body": (body or "").strip()[:1000],
         "preheader": _one_line(body or title, 120), "open_url": settings.public_url + path,
         "settings_url": settings.public_url + "/profil/benachrichtigungen",
-        "unsubscribe_url": unsubscribe_url(member_id, rule_key), "rule_label": BY_KEY[rule_key].label,
+        "unsubscribe_url": unsubscribe_url(member_id, rule_key),
+        "rule_label": fmt(BY_KEY[rule_key].label, settings.club.group),
     }
     msg = EmailMessage(policy=policy.SMTP)
     msg["From"] = settings.mail_from

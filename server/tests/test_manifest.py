@@ -22,7 +22,8 @@ OIDC = {"issuer": "https://login.example.org", "native": {"client_id": "native-1
 def cfg(monkeypatch):
     for k in ("CLUB_NAME", "CLUB_SHORT_NAME", "CLUB_LOGO", "CLUB_LOGO_LIGHT", "CLUB_PRIMARY", "CLUB_DARK",
               "CLUB_ACCENT", "CLUB_SIGNAL", "CLUB_PRIMARY_DARK", "CLUB_HEADER_DARK", "CLUB_SIGNAL_DARK",
-              "CLUB_GROUP_ONE", "CLUB_GROUP_OTHER", "CF_MIN_APP_VERSION", "CF_MODULES", "CF_NATIVE_REDIRECT_URI"):
+              "CLUB_GROUP_ONE", "CLUB_GROUP_OTHER", "CLUB_GROUP_GENDER", "CLUB_GROUP_COMPOUND", "CF_MIN_APP_VERSION",
+              "CF_MODULES", "CF_NATIVE_REDIRECT_URI"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(manifest, "oidc", lambda: OIDC)
     monkeypatch.setattr(auth, "oidc", lambda: OIDC)
@@ -45,7 +46,7 @@ def test_defaults_are_todays_branding(cfg):
     assert m["theme"]["light"] == {"primary": "#095291", "navy": "#021934", "accent": "#76cae5", "signal": "#e8590c"}
     assert m["theme"]["dark"]["primary"] == "#76cae5" and m["theme"]["dark"]["navy"] == "#01101f"
     assert m["theme"]["dark"]["background"] == "#021934"
-    assert m["terms"]["de"] == {"group.one": "Rudel", "group.other": "Rudel"}
+    assert m["terms"]["de"] == {"group.one": "Rudel", "group.other": "Rudel", "group.gender": "n"}
     assert m["min_app_version"] == "0.1.0"
     assert re.fullmatch(r"\d+\.\d+\.\d+", m["server_version"])
 
@@ -57,6 +58,7 @@ def test_values_from_environment(monkeypatch, cfg):
     monkeypatch.setenv("CLUB_PRIMARY", "#117733")
     monkeypatch.setenv("CLUB_GROUP_ONE", "Gruppe")
     monkeypatch.setenv("CLUB_GROUP_OTHER", "Gruppen")
+    monkeypatch.setenv("CLUB_GROUP_GENDER", "f")
     monkeypatch.setenv("CF_MODULES", "events, chat")
     monkeypatch.setenv("CF_MIN_APP_VERSION", "1.2.0")
     m = manifest.build_manifest(dataclasses.replace(cfg, club=Club()), OIDC)
@@ -65,6 +67,7 @@ def test_values_from_environment(monkeypatch, cfg):
     assert m["club"]["wordmark"]["dark"] == m["club"]["logo"] and m["club"]["wordmark"]["light"] is None
     assert m["theme"]["light"]["primary"] == "#117733"
     assert m["terms"]["de"]["group.one"] == "Gruppe" and m["terms"]["de"]["group.other"] == "Gruppen"
+    assert m["terms"]["de"]["group.gender"] == "f"
     assert m["modules"] == ["events", "chat"] and m["min_app_version"] == "1.2.0"
 
 

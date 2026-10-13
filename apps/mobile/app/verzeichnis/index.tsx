@@ -6,6 +6,7 @@ import { ScrollView, View } from 'react-native';
 import { useDepartments, useDirectory, useDirectoryRudel, useProfileRoles } from '../../src/data';
 import { FS } from '../../src/ui/fonts';
 import { Avatar, Button, Chip, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, Text, TextField } from '../../src/ui/kit';
+import { useTerms } from '../../src/clubs/branding';
 import { useTheme } from '../../src/ui/theme';
 
 interface Option {
@@ -21,6 +22,7 @@ function FilterPicker({ id, label, options, value, onToggle }: { id: string; lab
 
 export default function Directory() {
   const t = useTheme();
+  const g = useTerms();
   const [search, setSearch] = useState('');
   const [rudel, setRudel] = useState('');
   const [department, setDepartment] = useState('');
@@ -33,7 +35,7 @@ export default function Directory() {
   const filtered = !!(search.trim() || rudel || department || role);
 
   const pickers = [
-    { id: 'rudel', label: 'Rudel', options: rudelOptions.data, value: rudel, set: setRudel },
+    { id: 'rudel', label: g.one, options: rudelOptions.data, value: rudel, set: setRudel },
     { id: 'abteilung', label: 'Abteilung', options: departments.data, value: department, set: setDepartment },
     { id: 'rolle', label: 'Rolle', options: roles.data, value: role, set: setRole },
   ];

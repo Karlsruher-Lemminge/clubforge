@@ -16,11 +16,13 @@ import {
   setProfileVisibility,
   validateField,
   VISIBILITY_LABEL,
+  fmtTerms,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useTerms } from '../../src/clubs/branding';
 import { type MyFieldRow, useMyConsentLog, useMyProfileFields, useProfile } from '../../src/data';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
@@ -47,6 +49,7 @@ function savedInput(field: ProfileField, row: MyFieldRow | undefined): FieldInpu
 /** Ein Feld mit Eingabe, Speichern/Entfernen und dem Schalter für die Freigabe. */
 function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | undefined; me: string }) {
   const t = useTheme();
+  const g = useTerms();
   const db = usePowerSync();
   const saved = row ? JSON.stringify(savedInput(field, row)) : '';
   const [text, setText] = useState(() => (typeof savedInput(field, row) === 'string' ? (savedInput(field, row) as string) : ''));
@@ -153,7 +156,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
         />
       )}
       <Text style={{ fontSize: FS.sm, color: t.muted, marginTop: 4 }}>Wer darf das sehen?</Text>
-      <Segmented value={visibility} onChange={chooseVisibility} options={PROFILE_VISIBILITIES.map((v) => ({ key: v, label: VISIBILITY_LABEL[v], testID: `pf-${field}-vis-${v}` }))} />
+      <Segmented value={visibility} onChange={chooseVisibility} options={PROFILE_VISIBILITIES.map((v) => ({ key: v, label: fmtTerms(VISIBILITY_LABEL[v], g), testID: `pf-${field}-vis-${v}` }))} />
       {error ? <Text testID={`pf-${field}-error`} style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Button testID={`pf-${field}-save`} kind="secondary" label="Speichern" onPress={() => void save()} />
@@ -180,6 +183,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
 
 export default function EditProfile() {
   const t = useTheme();
+  const g = useTerms();
   const db = usePowerSync();
   const me = useMe();
   const { row } = useProfile(me);
@@ -238,7 +242,7 @@ export default function EditProfile() {
                 <ListRow
                   key={e.id}
                   testID="consent-entry"
-                  title={`${FIELD_LABEL[e.field as ProfileField] ?? e.field}: ${VISIBILITY_LABEL[e.old_visibility]} → ${VISIBILITY_LABEL[e.new_visibility]}`}
+                  title={`${FIELD_LABEL[e.field as ProfileField] ?? e.field}: ${fmtTerms(VISIBILITY_LABEL[e.old_visibility], g)} → ${fmtTerms(VISIBILITY_LABEL[e.new_visibility], g)}`}
                   titleStyle={{ fontSize: FS.sm }}
                   subtitle={new Date(e.at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}
                 />

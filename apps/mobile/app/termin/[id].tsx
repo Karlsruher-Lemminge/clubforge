@@ -15,11 +15,11 @@ import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
-import { useEventChatPreview, useEventNotificationPref, useOccurrence, useParticipants } from '../../src/data';
+import { eventGroups, useEventChatPreview, useEventNotificationPref, useOccurrence, useParticipants } from '../../src/data';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
-import { Avatar, Body, Chip, EmptyState, Group, IconButton, ListRow, Loading, NavyHeader, RsvpBar, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
+import { Avatar, Body, Chip, EmptyState, Group, GroupChips, IconButton, ListRow, Loading, NavyHeader, RsvpBar, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
 import { statusColor, useTheme } from '../../src/ui/theme';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -64,6 +64,7 @@ export default function OccurrenceScreen() {
             {fmtTime(o.start_at)}–{fmtTime(o.end_at)}
           </Text>
         </View>
+        <GroupChips testID="occ-groups" groups={eventGroups(o)} onNavy />
         {o.rrule ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Repeat size={15} color={t.mutedOnNavy} strokeWidth={2} />
