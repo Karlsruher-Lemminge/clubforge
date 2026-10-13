@@ -138,12 +138,18 @@ def test_set_for_other_creates_notification(owner, client, swarm_members):
 def test_replay_creates_no_duplicates(owner):
     from clubforge import worker
 
+    # Erst alles verteilen, was der laufende Worker noch nicht erreicht hat: Ereignisse, die zwischen „vorher“ und
+    # dem Abspielen erstmals verteilt würden, sind keine Dubletten und ließen den Zähler sonst steigen.
+    while worker.dispatch_once():
+        pass
     with owner.begin() as c:
-        before = c.execute(text("SELECT count(*) FROM notification")).scalar_one()
+        before = set(c.execute(text("SELECT id FROM notification")).scalars())
         c.execute(
             text("UPDATE event_consumer_offset SET last_txid = '0', last_seq = 0 WHERE consumer = 'notifications'")
         )
     while worker.dispatch_once():
         pass
     with owner.connect() as c:
-        assert c.execute(text("SELECT count(*) FROM notification")).scalar_one() == before
+        after = c.execute(text("SELECT id, type, title, created_at FROM notification")).all()
+    new = [r for r in after if r.id not in before]
+    assert not new, f"{len(new)} neue Einträge beim Abspielen, z. B. {new[:3]}"

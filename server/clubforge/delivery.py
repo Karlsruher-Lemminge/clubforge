@@ -1,0 +1,206 @@
+"""Zustell-Job (SPEC.md F-NOT-01, SPEC-v2 § 4.6): arbeitet fällige `notification_delivery` ab, Push und Mail.
+
+Die Aufträge legt der Consumer `notifications` an (Teil A); hier wird versendet. Ablauf je Auftrag:
+
+1. Beanspruchen (`FOR UPDATE SKIP LOCKED`): `attempts` hochzählen und `not_before` um eine Frist (Lease) verschieben.
+   Stürzt
+   der Worker beim Senden ab, wird der Auftrag nach der Frist erneut versucht. Es ist keine Zeile während des Sendens
+   gesperrt, mehrere Worker stören sich nicht.
+2. Vorprüfung: Person noch aktiv, Nachricht noch da (selbstlöschende Nachrichten, F-CHAT-09), Mail „nur wenn ungelesen“
+   (Erwähnung nach 24 h) nicht mehr nötig, Auftrag nicht veraltet. Sonst `suppressed` mit Grund.
+3. Senden. Push an alle Geräte der Person; 404/410 löscht das Abo. Mail über SMTP.
+4. Ergebnis: `sent`, `suppressed` oder `failed`; bei vorübergehenden Fehlern bleibt der Auftrag `pending` mit Wartezeit
+   (Backoff), nach `MAX_ATTEMPTS` Versuchen ist er `failed`.
+
+Bündelung (F-NOT-01): Push derselben Unterhaltung, die weniger als `BUNDLE_WINDOW` nach einem gesendeten folgen, werden
+zusammengefasst („3 neue Nachrichten in …“): gleicher `tag` und `Topic`, damit der Push-Dienst und der Browser die
+ältere Anzeige ersetzen; die Zahl zählt der Server aus den gesendeten Aufträgen. In Unterhaltungen mit Frist steht kein
+Nachrichtentext im Push (der Consumer legt den Auftrag dann ohne Text an).
+"""
+
+import logging
+import smtplib
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from py_vapid import Vapid02
+from sqlalchemy import Connection, text
+
+from . import mail, push
+from .config import settings
+from .db import engine
+
+log = logging.getLogger("clubforge.delivery")
+
+LEASE = timedelta(minutes=5)
+BACKOFF = (timedelta(seconds=30), timedelta(minutes=2), timedelta(minutes=10), timedelta(hours=1))
+MAX_ATTEMPTS = 5
+BUNDLE_WINDOW = timedelta(minutes=2)
+STALE = {"push": timedelta(hours=6), "mail": timedelta(days=3)}  # danach ist ein Hinweis nur noch Lärm
+PUSH_TTL = {"low": 3600, "normal": 6 * 3600, "high": 24 * 3600}  # Sekunden, die der Push-Dienst ihn aufhebt
+SUB_MAX_FAILURES = 5  # dauerhaft abgelehnte Versuche, bevor ein Abo gelöscht wird
+
+
+@dataclass
+class Outcome:
+    status: str  # sent | suppressed | failed | retry
+    reason: str | None = None
+    error: str | None = None
+
+
+def deliver_due(now: datetime | None = None, *, only: list[UUID] | None = None, limit: int = 50,
+                signer: Vapid02 | None = None, extra_hosts: frozenset[str] | None = None) -> int:
+    """Fällige Aufträge senden; Rückgabe: Zahl bearbeiteter Aufträge. `now`, `only`, `signer`, `extra_hosts`: Tests."""
+    now = now or datetime.now(UTC)
+    with engine.begin() as conn:
+        rows = conn.execute(
+            text("""WITH due AS (
+                      SELECT id FROM notification_delivery
+                      WHERE status = 'pending' AND not_before <= :now AND (:all OR id = ANY(:only))
+                      ORDER BY not_before, id LIMIT :n FOR UPDATE SKIP LOCKED)
+                    UPDATE notification_delivery d SET attempts = d.attempts + 1, not_before = :lease,
+                      updated_at = now()
+                    FROM due WHERE d.id = due.id RETURNING d.*"""),
+            {"now": now, "lease": now + LEASE, "n": limit, "all": only is None, "only": only or []}).all()
+    for d in rows:
+        try:
+            out = _process(d, now, signer, extra_hosts)
+        except Exception as e:  # ein kaputter Auftrag darf die übrigen nicht aufhalten
+            log.exception("Zustellung %s", d.id)
+            out = Outcome("retry", error=f"{type(e).__name__}: {e}"[:200])
+        _finish(d, out, now)
+    return len(rows)
+
+
+def _finish(d, out: Outcome, now: datetime) -> None:
+    status, not_before = out.status, d.not_before
+    if status == "retry":
+        if d.attempts >= MAX_ATTEMPTS:
+            status, out.reason = "failed", "max_attempts"
+        else:
+            status, not_before = "pending", now + BACKOFF[min(d.attempts - 1, len(BACKOFF) - 1)]
+    with engine.begin() as conn:
+        conn.execute(
+            text("""UPDATE notification_delivery SET status = :s, reason = :r, last_error = :e, not_before = :nb,
+                      sent_at = CASE WHEN :s = 'sent' THEN :now END, updated_at = now()
+                    WHERE id = :id"""),
+            {"s": status, "r": out.reason, "e": out.error, "nb": not_before, "now": now, "id": d.id})
+
+
+def _process(d, now: datetime, signer: Vapid02 | None, extra_hosts: frozenset[str] | None) -> Outcome:
+    with engine.begin() as conn:
+        skip = _precheck(conn, d, now)
+        if skip:
+            return Outcome("suppressed", skip)
+        if d.channel == "push":
+            return _send_push(conn, d, now, signer, extra_hosts)
+        return _send_mail(conn, d)
+
+
+def _precheck(conn: Connection, d, now: datetime) -> str | None:
+    """Grund, den Auftrag zu verwerfen, oder None."""
+    if now - d.created_at.astimezone(UTC) > STALE[d.channel]:
+        return "stale"
+    status = conn.execute(text("SELECT status FROM member WHERE id = :m"), {"m": d.member_id}).scalar()
+    if status != "active":
+        return "member_inactive"
+    if d.message_id is not None:
+        msg = conn.execute(text("SELECT created_at, deleted_at FROM message WHERE id = :m"),
+                           {"m": d.message_id}).one_or_none()
+        if msg is None:
+            return "message_expired"  # selbstlöschend: Nachricht und damit der Anlass sind weg
+        if msg.deleted_at is not None:
+            return "message_deleted"
+        if d.only_if_unread and d.conversation_id is not None:
+            read = conn.execute(
+                text("""SELECT coalesce(last_read_at >= :t, false) FROM conversation_participant
+                        WHERE conversation_id = :c AND member_id = :m"""),
+                {"t": msg.created_at, "c": d.conversation_id, "m": d.member_id}).scalar()
+            if read:
+                return "read"
+    if d.only_if_unread and d.notification_id is not None:
+        if conn.execute(text("SELECT read_at IS NOT NULL FROM notification WHERE id = :n"),
+                        {"n": d.notification_id}).scalar():
+            return "read"
+    return None
+
+
+# ---------------------------------------------------------------- Push
+
+
+def _send_push(conn: Connection, d, now: datetime, signer: Vapid02 | None,
+               extra_hosts: frozenset[str] | None) -> Outcome:
+    subs = conn.execute(text("""SELECT id, endpoint, p256dh, auth FROM push_subscription WHERE member_id = :m
+                                ORDER BY created_at, id"""), {"m": d.member_id}).all()
+    if not subs:
+        return Outcome("suppressed", "no_device")
+    title, count = d.title, 1
+    if d.tag:
+        count += conn.execute(
+            text("""SELECT count(*) FROM notification_delivery WHERE member_id = :m AND channel = 'push' AND tag = :t
+                      AND status = 'sent' AND sent_at > :since AND id <> :id"""),
+            {"m": d.member_id, "t": d.tag, "since": now - BUNDLE_WINDOW, "id": d.id}).scalar_one()
+        if count > 1 and d.bundle_title:
+            title = d.bundle_title.replace("{n}", str(count))
+    payload = {"title": title[:120], "url": d.target_url or "/", "priority": d.priority}
+    if d.body:
+        payload["body"] = d.body[:200]
+    if d.tag:
+        payload["tag"] = d.tag
+        payload["count"] = count
+    signer = signer or push.vapid_signer()
+    ok = retry = gone = 0
+    last_error = ""
+    for s in subs:
+        res, err = push.send_push(s, payload, topic=push.topic_for(d.tag) if d.tag else None, urgency=d.priority,
+                                  ttl=PUSH_TTL[d.priority], signer=signer, extra_hosts=extra_hosts)
+        if res == "ok":
+            ok += 1
+            conn.execute(text("UPDATE push_subscription SET last_success_at = :n, failures = 0 WHERE id = :i"),
+                         {"n": now, "i": s.id})
+            continue
+        last_error = err
+        if res == "gone":
+            gone += 1
+            conn.execute(text("DELETE FROM push_subscription WHERE id = :i"), {"i": s.id})
+        elif res == "rejected":
+            conn.execute(text("""DELETE FROM push_subscription WHERE id = :i AND failures + 1 >= :max"""),
+                         {"i": s.id, "max": SUB_MAX_FAILURES})
+            conn.execute(text("UPDATE push_subscription SET failures = failures + 1 WHERE id = :i"), {"i": s.id})
+        else:
+            retry += 1
+    if ok:
+        return Outcome("sent")
+    if retry:
+        return Outcome("retry", error=last_error)
+    if gone == len(subs):
+        return Outcome("suppressed", "no_device", last_error)  # alle Abos waren erloschen und sind gelöscht
+    return Outcome("failed", "rejected", last_error)
+
+
+# ---------------------------------------------------------------- Mail
+
+
+def _send_mail(conn: Connection, d) -> Outcome:
+    if not settings.smtp_host:
+        return Outcome("suppressed", "mail_off")
+    to = conn.execute(text("SELECT email FROM member WHERE id = :m"), {"m": d.member_id}).scalar()
+    if not to:
+        return Outcome("suppressed", "no_address")
+    msg = mail.build_mail(to=to, member_id=d.member_id, rule_key=d.rule_key, title=d.title, body=d.body,
+                          target_url=d.target_url)
+    try:
+        mail.send_mail(msg)
+    except mail.MailPermanentError as e:
+        return Outcome("failed", "rejected", str(e))
+    except (smtplib.SMTPException, OSError) as e:
+        return Outcome("retry", error=f"{type(e).__name__}: {e}"[:200])
+    return Outcome("sent")
+
+
+def deliver_once() -> int:
+    n = deliver_due()
+    if n:
+        log.info("%d Zustellaufträge bearbeitet", n)
+    return n

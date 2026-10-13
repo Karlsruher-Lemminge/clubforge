@@ -614,6 +614,81 @@ def test_occurrence_changed_mail_when_soon(owner, rudel):
     assert {k[1] for k in deliveries(owner, f"/termin/{oid}")} == {"push", "mail"}
 
 
+def add_occurrence(owner, eid: UUID, start: datetime, **kw) -> UUID:
+    oid = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at, cancelled_at,
+                                                  location_override)
+                          VALUES (:o, :e, :d, :s, :end, :x, :loc)"""),
+                  {"o": oid, "e": eid, "d": start.date(), "s": start, "end": start + timedelta(hours=1),
+                   "x": kw.get("cancelled_at"), "loc": kw.get("location_override")})
+    URLS.append(f"/termin/{oid}")
+    return oid
+
+
+def test_series_location_change_is_one_notice_per_person(owner, rudel):
+    """Neuer Ort über event.update: eine Meldung je Person (nicht je Termin), nur für künftige Termine ohne eigenen
+    Ort, nicht für abgesagte; der Link führt zum nächsten Termin, für den die Person zugesagt hat."""
+    eid, first = make_event(owner, rudel, DAY + timedelta(days=2))
+    with owner.begin() as c:
+        c.execute(text("UPDATE event SET location = 'Hallenbad Süd' WHERE id = :e"), {"e": eid})
+    second = add_occurrence(owner, eid, DAY + timedelta(days=9))
+    own_place = add_occurrence(owner, eid, DAY + timedelta(days=16), location_override="Freibad")
+    cancelled = add_occurrence(owner, eid, DAY + timedelta(days=23), cancelled_at=DAY)
+    past = add_occurrence(owner, eid, DAY - timedelta(days=7))
+    commit(owner, first, MIA, "going")
+    commit(owner, second, MIA, "maybe")
+    commit(owner, own_place, MIA, "going")
+    commit(owner, second, OLE, "waitlist")
+    commit(owner, cancelled, PIA, "going")  # abgesagter Termin zählt nicht
+    commit(owner, past, EVA, "going")  # vergangener Termin zählt nicht
+    commit(owner, first, TOM, "going")  # Urheber:in selbst nie
+    run(owner, "EventLocationChanged", eid, {"old": "Hallenbad Nord", "new": "Hallenbad Süd"}, TOM)
+    mia, ole = bells(owner, f"/termin/{first}"), bells(owner, f"/termin/{second}")
+    assert set(mia) == {MIA} and set(ole) == {OLE}
+    assert not bells(owner, f"/termin/{own_place}") and not bells(owner, f"/termin/{cancelled}")
+    assert not bells(owner, f"/termin/{past}")
+    d = deliveries(owner, f"/termin/{first}")[(MIA, "push")]
+    assert d.title == "Termin geändert" and "Ort: Hallenbad Süd" in d.body and "gilt für 2 Termine" in d.body
+    assert "gilt für" not in deliveries(owner, f"/termin/{second}")[(OLE, "push")].body
+    # dieselbe Wiedergabe der Outbox ergibt keine Dubletten
+    n = len(bells(owner, f"/termin/{first}")[MIA])
+    ev = run(owner, "EventLocationChanged", eid, {"old": None, "new": "Hallenbad Süd"}, TOM)
+    run(owner, "EventLocationChanged", eid, {"old": None, "new": "Hallenbad Süd"}, TOM, ev_id=ev.id)
+    assert len(bells(owner, f"/termin/{first}")[MIA]) == n + 1
+
+
+def test_event_update_emits_location_change_once(client, owner, rudel):
+    """Nur eine geänderte Angabe zum Ort erzeugt das Ereignis; Titel allein nicht."""
+    eid, _ = make_event(owner, rudel, datetime.now(UTC) + timedelta(days=4))
+    with owner.begin() as c:
+        c.execute(text("UPDATE event SET location = 'Halle A', generation = 1 WHERE id = :e"), {"e": eid})
+        fields = c.execute(text("""SELECT title, local_start, duration_min, visibility FROM event WHERE id = :e"""),
+                           {"e": eid}).one()
+
+    def update(generation: int, **kw):
+        payload = {"event_id": str(eid), "generation": generation,
+                   "fields": {"title": fields.title, "local_start": fields.local_start.isoformat(),
+                              "duration_min": 60, "visibility": "rudel", "rudel_ids": [str(rudel)], **kw}}
+        return ok(cmd(client, TOM, "event.update", payload))
+
+    def emitted() -> list:
+        with owner.connect() as c:
+            return c.execute(text("""SELECT payload FROM domain_event WHERE aggregate_id = :e
+                                     AND type = 'EventLocationChanged' ORDER BY seq"""), {"e": eid}).scalars().all()
+
+    update(1, location="Halle A")
+    assert emitted() == []  # unverändert
+    update(2, title=fields.title + " neu", location=" Halle A ")
+    assert emitted() == []  # Titel allein, Leerzeichen am Rand sind keine Änderung
+    update(3, location="Halle B")
+    assert emitted() == [{"old": "Halle A", "new": "Halle B"}]
+    update(4, location=None)
+    assert emitted()[1] == {"old": "Halle B", "new": None}
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM domain_event WHERE aggregate_id = :e"), {"e": eid})
+
+
 def test_occurrence_cancelled_priority_and_quiet_hours(owner, rudel):
     """Hoch nur bei Beginn in weniger als 12 h – nur dann bricht die Absage die Ruhezeit."""
     _, near = make_event(owner, rudel, NIGHT + timedelta(hours=8))

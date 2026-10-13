@@ -60,5 +60,16 @@ CLUB_SIGNAL=${CLUB_SIGNAL:-}
 
 # Schlüssel zum Verschlüsseln von Server-Geheimnissen (Fernet, 32 Byte base64url)
 CF_SECRET_KEY=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_')
+
+# Mail-Versand (SMTP). Leer = es wird keine Mail versendet. Im Testsystem fängt Mailpit alles ab:
+#   CF_SMTP_HOST=mailpit und  docker compose --profile tools up -d mailpit  (nie einen echten Relay eintragen)
+# CF_SMTP_HOST=
+# CF_SMTP_PORT=1025
+# CF_SMTP_USER=
+# CF_SMTP_PASSWORD=
+# CF_SMTP_SECURITY=none            # none | starttls | ssl
+# CF_MAIL_FROM=Karlsruher Lemminge <noreply@karlsruher-lemminge.de>
+# Web Push: Kontakt im VAPID-Claim (mailto:… oder https://…), Standard ist die öffentliche Adresse
+# CF_VAPID_SUBJECT=
 EOF
 echo ".env geschrieben"

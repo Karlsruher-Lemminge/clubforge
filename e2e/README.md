@@ -34,3 +34,9 @@ Start- und Sync-Zeiten), Screenshots und Traces fehlgeschlagener Tests, `auth/` 
   `context.setOffline` den Shared Worker der Synchronisation nicht erreicht.
 - Latenzwerte auf dem Raspberry Pi und im Docker-Netz sind nur Richtwerte; gemessen wird vom Klick auf A bis zur
   Änderung im DOM von B (gleicher Rechner, gleiche Uhr).
+- E2E und die Server-Tests (pytest) nicht gleichzeitig starten: beide ändern die Benachrichtigungs-Einstellungen
+  derselben Testpersonen (`16-benachrichtigungen`, `test_notifications.py`), und die Server-Tests spielen die Outbox
+  neu ab. Läuft beides parallel, kann ein Glocken-Eintrag trotz abgeschalteter Glocke entstehen.
+- `19-zustellung.spec.ts` liest die Mails des Testsystems über die Mailpit-API (`CF_MAILPIT_URL`, im Dienst `e2e`
+  gesetzt). Push selbst (Abo im Browser, Zustellung) prüfen die Server-Tests; Headless-Chromium erreicht den Push-Dienst
+  nicht zuverlässig.

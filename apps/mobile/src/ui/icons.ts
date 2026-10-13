@@ -21,6 +21,7 @@ export const MessageCircle = i(L.MessageCircle);
 export const Pencil = i(L.Pencil);
 export const Repeat = i(L.Repeat);
 export const Search = i(L.Search);
+export const Smartphone = i(L.Smartphone);
 export const SendHorizontal = i(L.SendHorizontal);
 export const User = i(L.User);
 export const Users = i(L.Users);

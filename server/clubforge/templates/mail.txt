@@ -1,0 +1,11 @@
+{{ title }}
+{% if body %}
+{{ body }}
+{% endif %}
+In der App öffnen: {{ open_url }}
+
+--
+{{ club }}
+Du bekommst diese Mail, weil für „{{ rule_label }}“ die Mail-Benachrichtigung an ist.
+Einstellungen ändern: {{ settings_url }}
+Diese Mails abbestellen: {{ unsubscribe_url }}

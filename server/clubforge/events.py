@@ -290,6 +290,13 @@ def _emit_responsible(conn: Connection, actor: UUID, event_id: UUID, member_ids:
                  {"member_id": m, "event_id": str(event_id), "occurrence_id": occurrence_id and str(occurrence_id)})
 
 
+def _emit_location_change(conn: Connection, actor: UUID, event_id: UUID, old: str | None, new: str | None) -> None:
+    """Neuer Ort für die künftigen Termine einer Serie: ein Ereignis je Änderung, nicht je Termin (gebündelt)."""
+    old, new = (old or "").strip() or None, (new or "").strip() or None
+    if old != new:
+        emit(conn, "EventLocationChanged", "event", event_id, actor, {"old": old, "new": new})
+
+
 def _write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID]:
     """Schreibt die Stammdaten; Rückgabe: neu eingetragene Verantwortliche."""
     conn.execute(text("""
@@ -366,10 +373,12 @@ def event_update(conn: Connection, actor: UUID, cmd: EventUpdate) -> dict:
     today = berlin_today()
     mode, plans = _plans_for_update(conn, ev, cmd, today)
     if mode == "all":
+        old_location = conn.execute(text("SELECT location FROM event WHERE id = :e"), {"e": ev.id}).scalar()
         responsible = _write_fields(conn, ev.id, cmd.fields)
         conn.execute(text("UPDATE event SET generation = generation + 1 WHERE id = :e"), {"e": ev.id})
         plan = materialize(conn, ev.id, actor, today)
         emit(conn, "EventUpdated", "event", ev.id, actor, {"scope": "all", **plan.summary()})
+        _emit_location_change(conn, actor, ev.id, old_location, cmd.fields.location)
         _emit_responsible(conn, actor, ev.id, responsible)
         return {"event_id": str(ev.id), "mode": mode, **plan.summary()}
     (_, _), (new_id, _) = plans
@@ -383,6 +392,7 @@ def event_update(conn: Connection, actor: UUID, cmd: EventUpdate) -> dict:
                   "v": cmd.fields.visibility, "by": ev.created_by, "parent": ev.series_parent_id or ev.id})
     before = set(conn.execute(text("SELECT member_id FROM event_responsible WHERE event_id = :e"),
                               {"e": ev.id}).scalars())
+    old_location = conn.execute(text("SELECT location FROM event WHERE id = :e"), {"e": ev.id}).scalar()
     responsible = _write_fields(conn, new_id, cmd.fields.model_copy(update={"local_start": new_rule.local_start}))
     conn.execute(text("UPDATE occurrence SET event_id = :n WHERE event_id = :e AND original_local_date >= :at"),
                  {"n": new_id, "e": ev.id, "at": at})
@@ -391,6 +401,7 @@ def event_update(conn: Connection, actor: UUID, cmd: EventUpdate) -> dict:
     p_old = materialize(conn, ev.id, actor, today)
     p_new = materialize(conn, new_id, actor, today)
     emit(conn, "EventSplit", "event", ev.id, actor, {"new_event_id": str(new_id), "at": at.isoformat()})
+    _emit_location_change(conn, actor, new_id, old_location, cmd.fields.location)
     _emit_responsible(conn, actor, new_id, [m for m in responsible if m not in before])
     total = {k: p_old.summary()[k] + p_new.summary()[k] for k in p_old.summary()}
     return {"event_id": str(new_id), "mode": mode, **total}

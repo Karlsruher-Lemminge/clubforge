@@ -16,6 +16,7 @@ import psycopg
 from sqlalchemy import Connection, text
 
 from .db import engine
+from .delivery import deliver_once
 from .events import materialize_all
 from .ids import uuid7
 from .notify import notifications, reminders_once
@@ -145,6 +146,7 @@ def main() -> None:
             n = dispatch_once()
             if n:
                 log.info("%d Ereignisse verteilt", n)
+            if deliver_once() or n:
                 continue
         except Exception:
             log.exception("Fehler im Verteiler")

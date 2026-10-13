@@ -67,8 +67,11 @@ def attendees(conn: Connection, occ_id: UUID) -> list[UUID]:
 
 
 def occurrence_changed(ctx: Ctx) -> Iterable[Notice]:
-    """Zeit oder Ort geändert (Änderung einzelner Termine und Verschiebung durch die Serienregel)."""
+    """Zeit oder Ort geändert (Änderung einzelner Termine, Verschiebung durch die Serienregel, neuer Ort der Serie)."""
     ev, p = ctx.ev, ctx.payload
+    if ev.type == "EventLocationChanged":
+        yield from _series_location_changed(ctx)
+        return
     fields = set(p.get("fields", [])) if ev.type == "OccurrenceChanged" else {"time"}
     fields &= {"time", "location"}
     occ = occurrence_info(ctx.conn, ctx.aggregate_id)
@@ -82,6 +85,28 @@ def occurrence_changed(ctx: Ctx) -> Iterable[Notice]:
     for m in attendees(ctx.conn, occ.id):
         yield Notice(m, "Termin geändert", f"{occ.title}: {', '.join(parts)}", f"/termin/{occ.id}",
                      starts_at=occ.start_at)
+
+
+def _series_location_changed(ctx: Ctx) -> Iterable[Notice]:
+    """Neuer Ort über `event.update`: gilt für die künftigen Termine ohne eigenen Ort. Eine Meldung je Person, mit dem
+    nächsten Termin, für den sie zugesagt hat (nicht eine je Termin)."""
+    rows = ctx.conn.execute(
+        text("""SELECT o.id, o.start_at, coalesce(o.title_override, e.title) AS title, e.location, c.member_id
+                FROM occurrence o JOIN event e ON e.id = o.event_id AND e.deleted_at IS NULL
+                JOIN commitment c ON c.occurrence_id = o.id AND c.status IN ('going', 'maybe', 'waitlist')
+                WHERE o.event_id = :e AND o.start_at > :now AND o.cancelled_at IS NULL
+                  AND o.location_override IS NULL
+                ORDER BY o.start_at, c.member_id"""), {"e": ctx.aggregate_id, "now": ctx.now}).all()
+    per_member: dict[UUID, list] = {}
+    for r in rows:
+        per_member.setdefault(r.member_id, []).append(r)
+    for m, occs in sorted(per_member.items(), key=lambda kv: str(kv[0])):
+        first = occs[0]
+        where = f"Ort: {first.location}" if first.location else "Ort entfällt"
+        body = f"{first.title}, {fmt_when(first.start_at)}: {where}"
+        if len(occs) > 1:
+            body = f"{first.title}: {where} (gilt für {len(occs)} Termine ab {fmt_when(first.start_at)})"
+        yield Notice(m, "Termin geändert", body, f"/termin/{first.id}", starts_at=first.start_at)
 
 
 def occurrence_cancelled(ctx: Ctx) -> Iterable[Notice]:
@@ -237,9 +262,12 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
         replied = conn.execute(text("SELECT author_id FROM message WHERE id = :m"), {"m": msg.reply_to_id}).scalar()
     url, snippet = f"/chats/{msg.conv}", _snippet(msg.body)
     common = {"message_id": msg.id, "conversation_id": msg.conv, "no_preview": msg.ttl}
+    label = msg.subject if msg.kind == "topic" else (msg.event_title or msg.rudel_name or "Chat")
+    bundled = {"bundle_title": (f"{{n}} neue Nachrichten von {msg.author}" if msg.kind == "dm"
+                                else f"{{n}} neue Nachrichten in {label}")}
     for m in sorted(mentioned | ({replied} & readers if replied else set()), key=str):
         title = f"{msg.author} hat dich erwähnt" if m in mentioned else f"{msg.author} hat dir geantwortet"
-        out["mention"].append(Notice(m, title, snippet, url, tag=str(msg.conv), **common))
+        out["mention"].append(Notice(m, title, snippet, url, tag=str(msg.conv), **bundled, **common))
     others = readers - mentioned - ({replied} if replied else set())
     if not others:
         return out
@@ -262,11 +290,10 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
             continue
         if msg.kind == "dm":
             title = f"Neue Nachricht von {msg.author}" + (f" in {msg.subject}" if msg.subject else "")
-            out["direct_message"].append(Notice(m, title, snippet, url, tag=str(msg.conv), **common))
+            out["direct_message"].append(Notice(m, title, snippet, url, tag=str(msg.conv), **bundled, **common))
         else:
-            label = msg.subject if msg.kind == "topic" else (msg.event_title or msg.rudel_name or "Chat")
             out["chat_message"].append(Notice(m, f"{msg.author} in {label}", snippet, url, tag=str(msg.conv),
-                                              **common))
+                                              **bundled, **common))
     return out
 
 

@@ -6,7 +6,7 @@ import { Linking, Platform, Share, View } from 'react-native';
 
 import { useMe, useSession } from '../src/session';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { Bell, Pencil } from '../src/ui/icons';
+import { Bell, Pencil, Smartphone } from '../src/ui/icons';
 import { Avatar, Button, Group, ListRow, Screen, Section, Segmented, Text } from '../src/ui/kit';
 import { useTheme } from '../src/ui/theme';
 
@@ -78,6 +78,13 @@ export default function Profile() {
             title="Benachrichtigungen einstellen"
             subtitle="Push, Mail und Glocke pro Ereignis sowie deine Ruhezeit."
             onPress={() => router.push('/profil/benachrichtigungen')}
+          />
+          <ListRow
+            testID="profile-devices-open"
+            icon={Smartphone}
+            title="Geräte und Push"
+            subtitle="Push in diesem Browser einschalten und deine Geräte verwalten."
+            onPress={() => router.push('/profil/geraete')}
           />
         </Group>
 

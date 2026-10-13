@@ -11,6 +11,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useR
 import { createAuth } from './auth/auth';
 import type { AuthClient } from './auth/types';
 import { openDatabase } from './db/powersync';
+import { leavePush } from './push';
 
 type State =
   | { status: 'loading' }
@@ -83,6 +84,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (t) await start(t.member_id);
     },
     async logout() {
+      await leavePush(auth).catch(() => undefined);
       await auth.logout().catch(() => undefined);
       await wipe();
     },
