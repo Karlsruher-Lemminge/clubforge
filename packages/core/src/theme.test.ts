@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_COLORS, type ThemeColors } from './clubs';
 import { contrast } from './color';
-import { buildTheme, themePairs } from './theme';
+import { buildClubforgeTheme, buildTheme, themePairs } from './theme';
 
 const LEMMINGE = DEFAULT_COLORS;
 // Fiktiver zweiter Verein: Graphit mit mittlerem Blau
@@ -42,4 +42,15 @@ describe('Dunkelmodus folgt dem Verein', () => {
     expect(blueish(l.surface2)).toBeGreaterThan(40);
     expect(Math.abs(blueish(r.surface2))).toBeLessThan(15);
   });
+});
+
+describe('clubforge-Theme', () => {
+  for (const dark of [false, true]) {
+    it(`${dark ? 'dunkel' : 'hell'}: alle Text-Paarungen erreichen AA`, () => {
+      const t = buildClubforgeTheme(dark);
+      for (const [name, fg, bg, min] of themePairs(t)) {
+        expect(contrast(fg, bg), `${name} ${fg} auf ${bg}`).toBeGreaterThanOrEqual(min);
+      }
+    });
+  }
 });

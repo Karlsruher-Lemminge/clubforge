@@ -31,7 +31,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FAMILY, familyFor, FS } from './fonts';
+import { FAMILY, familyFor, FS, SERIF } from './fonts';
 import { Check, ChevronLeft, ChevronRight, type IconType, Plus } from './icons';
 import { focusRing, statusColor, statusDot, type Theme, useTheme } from './theme';
 
@@ -46,7 +46,8 @@ export const HeaderExtras = createContext<ReactNode>(null);
 function fontStyle(style: StyleProp<TextStyle>, nested: boolean): TextStyle {
   const flat = StyleSheet.flatten(style) ?? {};
   const { fontWeight, fontFamily, ...rest } = flat;
-  if (fontFamily) return { ...rest, fontFamily };
+  // Systemschrift (clubforge-Serif) trägt ihr Gewicht selbst; nur die gebündelten Einzelschnitte bekommen keins
+  if (fontFamily) return fontFamily === SERIF ? { ...rest, fontFamily, fontWeight } : { ...rest, fontFamily };
   // Verschachtelter Text erbt die Familie, solange er kein eigenes Gewicht setzt
   if (nested && fontWeight == null) return rest;
   return { ...rest, fontFamily: familyFor(fontWeight) };

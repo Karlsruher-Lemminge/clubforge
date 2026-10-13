@@ -65,6 +65,12 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Dunkle Flächen und Textfarben leitet `buildTheme` (packages/core/src/theme.ts) aus dem Dunkel-Hintergrund des Vereins ab
   und bringt Text auf WCAG AA (`color.ts`); neue Farbpaarungen gehören in `themePairs` und damit in den Test.
 
+- Die Mehrvereins-App (`MULTI_CLUB`) trägt ohne aktiven Verein und in ihrem Gerüst (Verein verbinden, Vereinswechsel-Sheet)
+  die Marke clubforge: `CLUBFORGE_BRANDING` (`branding.tsx`, `ClubforgeScope`) schaltet `useTheme` auf `buildClubforgeTheme`
+  (core, Ember/Tinte/Papier, AA im Test) und die Überschriften auf `SERIF`. Im Verein gelten dessen Farben, Logo und Fjalla/Lato.
+  Icon, Splash und Gerätename „clubforge“ kommen aus `app.config.ts` (nur Mehrvereins-Build); Grafiken: `assets/brand/*.svg`,
+  PNGs mit `apps/mobile/scripts/build-brand-assets.sh`. Web und Einzel-Vereins-Builds bleiben im Vereinsdesign.
+
 ### Benachrichtigungen (Migration `0010`)
 
 - Wer wann was bekommt, steht als Tabelle in `server/clubforge/notify_rules.py` (Regel-Matrix, SPEC.md § 5): auslösende

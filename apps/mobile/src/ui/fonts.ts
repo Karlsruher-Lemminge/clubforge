@@ -3,6 +3,7 @@ import { FjallaOne_400Regular } from '@expo-google-fonts/fjalla-one';
 import { Lato_400Regular, Lato_700Bold, Lato_900Black } from '@expo-google-fonts/lato';
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
 export const FAMILY = {
   display: 'FjallaOne_400Regular',
@@ -10,6 +11,12 @@ export const FAMILY = {
   bold: 'Lato_700Bold',
   black: 'Lato_900Black',
 } as const;
+
+/**
+ * Serif der clubforge-Marke (Überschriften wie auf der Webseite, dort Iowan Old Style/Palatino/Georgia): Systemschrift,
+ * nichts gebündelt. Wird mit `fontWeight: '700'` gesetzt; Vereine behalten Fjalla One und Lato.
+ */
+export const SERIF = Platform.select({ ios: 'Iowan Old Style', android: 'serif', default: 'Georgia, "Iowan Old Style", Palatino, serif' });
 
 /** Schriftgrößen-Skala. */
 export const FS = { xs: 12, sm: 13, md: 15, lg: 17, xl: 21, xxl: 28, xxxl: 36 } as const;

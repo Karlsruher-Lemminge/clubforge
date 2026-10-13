@@ -4,6 +4,7 @@
  * Wechsel neu aufgebaut.
  */
 import {
+  CLUBFORGE,
   activateClub,
   activeClub,
   addClub,
@@ -21,10 +22,10 @@ import {
 } from '@clubforge/core';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Platform, View } from 'react-native';
+import { Appearance, Platform, View } from 'react-native';
 
 import { APP_VERSION, MULTI_CLUB } from '../config';
-import { type Branding, BrandingContext, brandingOf, DEFAULT_BRANDING } from './branding';
+import { type Branding, BrandingContext, brandingOf, CLUBFORGE_BRANDING, DEFAULT_BRANDING } from './branding';
 import { forgetClub, loadClubs, saveClubs } from './store';
 
 interface Clubs {
@@ -70,6 +71,12 @@ export async function fetchManifest(host: string): Promise<ClubManifest> {
   if (!res.ok) throw new ClubError('invalid_manifest');
   const raw: unknown = await res.json().catch(() => null);
   return parseManifest(raw, APP_VERSION);
+}
+
+/** Hintergrund, solange noch nichts bekannt ist: wie das Startbild (Mehrvereins-App) bzw. Vereinsfarbe. */
+export function launchBackground(): string {
+  if (!MULTI_CLUB) return DEFAULT_BRANDING.colors.light.navy;
+  return Appearance.getColorScheme() === 'dark' ? CLUBFORGE.night : CLUBFORGE.paper;
 }
 
 export function ClubProvider({ children }: { children: ReactNode }) {
@@ -136,8 +143,8 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     [list, active, adding, apply],
   );
 
-  const branding = useMemo<Branding>(() => brandingOf(active?.manifest ?? null), [active?.manifest]);
-  if (!value) return <View style={{ flex: 1, backgroundColor: DEFAULT_BRANDING.colors.light.navy }} />; // kurz: Liste wird gelesen
+  const branding = useMemo<Branding>(() => (!active && MULTI_CLUB ? CLUBFORGE_BRANDING : brandingOf(active?.manifest ?? null)), [active, active?.manifest]);
+  if (!value) return <View style={{ flex: 1, backgroundColor: launchBackground() }} />; // kurz: Liste wird gelesen
   return (
     <ClubsContext.Provider value={value}>
       <BrandingContext.Provider value={branding}>{children}</BrandingContext.Provider>
