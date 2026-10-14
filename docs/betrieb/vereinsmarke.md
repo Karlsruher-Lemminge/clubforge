@@ -60,7 +60,7 @@ sudo -u clubforge /opt/clubforge/deploy/branding.sh --club "Sportfreunde Muster"
 ```
 
 `branding.sh` schreibt `deploy/.env`, legt die Dateien unter `deploy/branding/` ab und startet nur API, Worker und die
-Anmeldeseite neu (dauert wenige Sekunden). Nur angegebene Werte ändern sich. Mit `--no-apply` schreibt es nur, ohne
+Anmeldeseite neu (dauert wenige Sekunden). Nur angegebene Werte ändern sich: ein neues Logo für dunklen Grund (`--logo`) lässt das für hellen Grund (`--logo-light`, Anmeldeseite im hellen Modus) unverändert, beide neu angeben, wenn der Verein wechselt. Mit `--no-apply` schreibt es nur, ohne
 neu zu starten. Geräte holen das Manifest beim nächsten Start; der Browser darf es bis zu 5 Minuten zwischenspeichern.
 Updates (`update.sh`) lassen `.env` und eigene Dateien in `deploy/branding/` unberührt.
 

@@ -131,6 +131,9 @@ fi
 [ -z "$g_one" ] || set_env CLUB_GROUP_ONE "$(quoted "$g_one")"
 [ -z "$g_other" ] || set_env CLUB_GROUP_OTHER "$(quoted "$g_other")"
 [ -z "$g_gender" ] || set_env CLUB_GROUP_GENDER "$g_gender"
+if [ -n "$logo" ] && [ -z "$logo_light" ] && [ -n "$(envget CLUB_LOGO_LIGHT)" ]; then
+	warn "Das Logo für hellen Grund (CLUB_LOGO_LIGHT, Anmeldeseite im hellen Modus) bleibt das bisherige; ein neues mit --logo-light angeben"
+fi
 log "Vereinsmarke in deploy/.env gespeichert"
 
 # ---- Anwenden
