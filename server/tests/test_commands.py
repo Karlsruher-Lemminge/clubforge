@@ -142,14 +142,20 @@ def test_replay_creates_no_duplicates(owner):
     # dem Abspielen erstmals verteilt würden, sind keine Dubletten und ließen den Zähler sonst steigen.
     while worker.dispatch_once():
         pass
+    # Empfänger ergeben sich beim Abspielen aus dem heutigen Stand: Wird ein Termin nachträglich für mehr Personen
+    # sichtbar (test_events: Rudel → Verein), bekommen die Neuen jetzt einen Eintrag. Das ist keine Dublette; Dublette
+    # heißt: dieselbe Person bekommt zum selben Ziel und Typ einen zweiten Eintrag.
+    q = text("SELECT id, member_id, type, target_url, title, created_at FROM notification")
     with owner.begin() as c:
-        before = set(c.execute(text("SELECT id FROM notification")).scalars())
+        before = c.execute(q).all()
         c.execute(
             text("UPDATE event_consumer_offset SET last_txid = '0', last_seq = 0 WHERE consumer = 'notifications'")
         )
     while worker.dispatch_once():
         pass
     with owner.connect() as c:
-        after = c.execute(text("SELECT id, type, title, created_at FROM notification")).all()
-    new = [r for r in after if r.id not in before]
-    assert not new, f"{len(new)} neue Einträge beim Abspielen, z. B. {new[:3]}"
+        after = c.execute(q).all()
+    seen_ids = {r.id for r in before}
+    seen = {(r.member_id, r.type, r.target_url) for r in before}
+    dup = [r for r in after if r.id not in seen_ids and (r.member_id, r.type, r.target_url) in seen]
+    assert not dup, f"{len(dup)} Dubletten beim Abspielen, z. B. {dup[:3]}"
