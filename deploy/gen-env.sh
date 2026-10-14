@@ -161,6 +161,10 @@ TEST_USER_PASSWORD=Test-$(rnd 12)!1
 # BRAND_WARN_DARK=#ff8a80
 # BRAND_BACKGROUND_DARK=#021934
 # BRAND_FONT_COLOR_DARK=#ffffff
+# BRAND_LOGO=mein-logo-dunkel.svg
+# BRAND_LOGO_DARK=mein-logo-weiss.svg
+# BRAND_ICON=mein-logo-dunkel.svg
+# BRAND_ICON_DARK=mein-logo-weiss.svg
 # BRAND_FONT=Lato_400Regular.ttf
 # BRAND_LANGUAGE=de
 # Nach Änderungen: docker compose run --rm zitadel-bootstrap && docker compose restart zitadel-login (die Login-App cached das Branding)
@@ -168,12 +172,13 @@ TEST_USER_PASSWORD=Test-$(rnd 12)!1
 # Vereinsmarke. Der Server liefert sie im Instanz-Manifest, die Web-App und die native App lesen sie dort zur Laufzeit
 # (dasselbe Image passt für jeden Verein). Nach einer Änderung: docker compose up -d --force-recreate api. Beim Erzeugen
 # aus der Umgebung übernehmbar, z. B.
+#   CLUB_NAME="Radtreff Beispiel" CLUB_LOGO=/branding/mein-logo-weiss.svg ./gen-env.sh host
 # Logo (weiß, für dunklen Grund) und Favicon (SVG oder PNG) liegen in deploy/branding und werden unter /branding/
 # ausgeliefert; sie bleiben bei Updates erhalten.
-# Leer lassen heißt: Name „Clubforge“, kein Logo, Standardfarben (#095291, #021934, #76cae5, #e8590c).
+# Ohne Angabe: Name „Clubforge“, das clubforge-Logo, Standardfarben (#095291, #021934, #76cae5, #e8590c).
 CLUB_NAME="${CLUB_NAME:-Clubforge}"
-CLUB_LOGO=${CLUB_LOGO:-}
-CLUB_FAVICON=${CLUB_FAVICON:-}
+CLUB_LOGO=${CLUB_LOGO:-/branding/clubforge-logo.svg}
+CLUB_FAVICON=${CLUB_FAVICON:-/branding/clubforge-logo.svg}
 CLUB_PRIMARY=${CLUB_PRIMARY:-}
 CLUB_DARK=${CLUB_DARK:-}
 CLUB_ACCENT=${CLUB_ACCENT:-}
@@ -234,7 +239,7 @@ EOF
 # CF_SMTP_USER=
 # CF_SMTP_PASSWORD=
 # CF_SMTP_SECURITY=none            # none | starttls | ssl
-# CF_MAIL_FROM=Karlsruher Lemminge <noreply@karlsruher-lemminge.de>
+# CF_MAIL_FROM=Radtreff Beispiel <noreply@example.org>   (Standard: Vereinsname <noreply@App-Host>)
 # Web Push: Kontakt im VAPID-Claim (mailto:… oder https://…), Standard ist https://<App-Host>
 # CF_VAPID_SUBJECT=
 EOF

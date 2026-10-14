@@ -5,6 +5,9 @@ Dasselbe clubforge-Image passt für jeden Verein. Name, Logo, Farben und Begriff
 (`/.well-known/clubforge.json`); die Web-App und die native App lesen sie von dort, und die Anmeldeseite (Zitadel) bekommt
 dieselben Farben und Logos. Ihr müsst nichts bauen.
 
+Ohne Angaben gilt der Name „Clubforge“ mit dem clubforge-Logo und den Standardfarben; Mails kommen von
+„<Vereinsname> <noreply@app-host>“ (mit `CF_MAIL_FROM` in `deploy/.env` änderbar). Das Image enthält keine Logos eines Vereins.
+
 ## Beim Installieren angeben
 
 Alle Angaben sind optional und stehen am Installer (`install.sh`), an der cloud-init-Datei oder in der `terraform.tfvars`

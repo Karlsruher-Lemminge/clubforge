@@ -20,6 +20,8 @@ test-results
 .env
 deploy/.env
 deploy/.update-state
+# Logos der Pilotvereine: bleiben im Repo, gehören nicht in das öffentliche Image
+deploy/branding/lemminge-*
 deploy/caddy/extra/*.caddy
 deploy/cloud/**/.terraform
 deploy/cloud/**/*.tfstate*

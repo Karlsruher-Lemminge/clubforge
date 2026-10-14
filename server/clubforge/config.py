@@ -30,6 +30,13 @@ def _csv(value: str) -> tuple[str, ...]:
     return tuple(v.strip() for v in value.split(",") if v.strip())
 
 
+def _default_mail_from() -> str:
+    url = _env("CF_PUBLIC_URL", "https://localhost:8443")
+    host = url.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0]
+    name = _env("CF_CLUB_NAME", "") or _env("CLUB_NAME", "") or "Clubforge"
+    return f"{name} <noreply@{host}>"
+
+
 @dataclass(frozen=True)
 class Club:
     """Vereinsmarke fürs Instanz-Manifest (SPEC-plattform § 5.1). Standard sind die bisherigen Farben der App
@@ -103,9 +110,9 @@ class Settings:
     smtp_user: str = field(default_factory=lambda: _env("CF_SMTP_USER", ""))
     smtp_password: str = field(default_factory=lambda: _env("CF_SMTP_PASSWORD", ""))
     smtp_security: str = field(default_factory=lambda: _env("CF_SMTP_SECURITY", "none"))  # none | starttls | ssl
-    mail_from: str = field(
-        default_factory=lambda: _env("CF_MAIL_FROM", "Karlsruher Lemminge <noreply@karlsruher-lemminge.de>"))
-    club_name: str = field(default_factory=lambda: _env("CF_CLUB_NAME", "Karlsruher Lemminge"))
+    # Absender: ohne Angabe „<Vereinsname> <noreply@<Host der öffentlichen Adresse>>“
+    mail_from: str = field(default_factory=lambda: _env("CF_MAIL_FROM", "") or _default_mail_from())
+    club_name: str = field(default_factory=lambda: _env("CF_CLUB_NAME", "") or _env("CLUB_NAME", "") or "Clubforge")
 
     @property
     def db_url(self) -> str:

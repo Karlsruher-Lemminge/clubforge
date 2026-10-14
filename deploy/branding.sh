@@ -117,7 +117,7 @@ quoted() { printf '"%s"' "$1"; }
 [ -z "$logo_light" ] || set_env CLUB_LOGO_LIGHT "$logo_light_v"
 if [ -n "$favicon" ]; then
 	set_env CLUB_FAVICON "$favicon_v"
-elif [ -z "$(envget CLUB_FAVICON)" ]; then
+elif [ -z "$(envget CLUB_FAVICON)" ] || { [ "$(envget CLUB_FAVICON)" = /branding/clubforge-logo.svg ] && { [ -n "$logo_v" ] || [ -n "$logo_light_v" ]; }; }; then
 	# Tab-Symbol aus dem Logo für hellen Grund (das weiße Logo wäre auf hellen Tabs unsichtbar), sonst aus dem Logo
 	fav="$(envget CLUB_LOGO_LIGHT)"
 	[ -n "$fav" ] || fav="$(envget CLUB_LOGO)"

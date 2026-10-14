@@ -27,8 +27,9 @@ x-notify-env: &notify-env
   CF_SMTP_USER: ${CF_SMTP_USER:-}
   CF_SMTP_PASSWORD: ${CF_SMTP_PASSWORD:-}
   CF_SMTP_SECURITY: ${CF_SMTP_SECURITY:-none}
-  CF_MAIL_FROM: ${CF_MAIL_FROM:-Karlsruher Lemminge <noreply@karlsruher-lemminge.de>}
-  CF_CLUB_NAME: ${CLUB_NAME:-Karlsruher Lemminge}
+  # leer = „<Vereinsname> <noreply@<Host der App-Adresse>>“ (Server)
+  CF_MAIL_FROM: ${CF_MAIL_FROM:-}
+  CF_CLUB_NAME: ${CLUB_NAME:-Clubforge}
   CF_VAPID_SUBJECT: ${CF_VAPID_SUBJECT:-}
 
 services:
