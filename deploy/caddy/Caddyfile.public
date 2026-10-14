@@ -29,6 +29,12 @@
 	handle /.well-known/clubforge.json {
 		reverse_proxy api:8000
 	}
+	# Logos und Schrift des Vereins: lokal in deploy/branding (nicht im Image), Dateinamen aus CLUB_LOGO/CLUB_FAVICON
+	handle_path /branding/* {
+		root * /srv/branding
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
 	handle {
 		root * /srv/web
 		header /_expo/* Cache-Control "public, max-age=31536000, immutable"

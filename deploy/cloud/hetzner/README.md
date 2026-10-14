@@ -71,6 +71,10 @@ bestellbar, einen anderen Standort oder `cx22` nehmen (`server_type`).
 
    Besser: vorab selbst einen Schlüssel erzeugen und `age_recipient` setzen; dann entsteht keine Schlüsseldatei auf dem Server.
 
+Die Vorlage nimmt auch Vereinsdesign und erste Admin-Person entgegen (`logo`, `color_primary`, `group_one`, `admin_first`, ... in der
+`terraform.tfvars.example`); die ausführliche Anleitung dazu steht in
+[docs/betrieb/vom-konto-zum-verein.md](../../../docs/betrieb/vom-konto-zum-verein.md).
+
 ## Hinweise
 
 - **IPv6:** Der Server bekommt eine IPv6-Adresse (`tofu output ipv6`). Die Vorlage setzt nur A-Einträge. Einen AAAA-Eintrag nur

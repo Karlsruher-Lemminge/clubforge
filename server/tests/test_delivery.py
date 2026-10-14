@@ -568,8 +568,9 @@ def test_mail_arrives_with_working_one_click_unsubscribe(owner, client, member, 
     found = find_mail(subject)
     try:
         assert found["To"][0]["Address"] == email_of
-        assert found["From"]["Address"] == "noreply@karlsruher-lemminge.de"
-        assert found["From"]["Name"] == "Karlsruher Lemminge"
+        # Standard: Vereinsname und noreply@<Host der öffentlichen Adresse> (CF_MAIL_FROM nicht gesetzt)
+        assert found["From"]["Address"] == settings.mail_from.rsplit("<", 1)[1].rstrip(">")
+        assert found["From"]["Name"] == settings.mail_from.rsplit("<", 1)[0].strip()
         h = headers_of(found["ID"])
         assert "reply-to" not in h
         assert h["list-unsubscribe-post"] == ["List-Unsubscribe=One-Click"]

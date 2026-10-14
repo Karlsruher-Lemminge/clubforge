@@ -43,6 +43,7 @@ def test_defaults_are_todays_branding(cfg):
     m = manifest.build_manifest(cfg, OIDC)
     assert m["schema"] == 1
     assert m["club"]["name"] == "Clubforge" and m["club"]["logo"] is None
+    assert m["club"]["favicon"] is None
     assert m["theme"]["light"] == {"primary": "#095291", "navy": "#021934", "accent": "#76cae5", "signal": "#e8590c"}
     assert m["theme"]["dark"]["primary"] == "#76cae5" and m["theme"]["dark"]["navy"] == "#01101f"
     assert m["theme"]["dark"]["background"] == "#021934"
@@ -55,6 +56,7 @@ def test_values_from_environment(monkeypatch, cfg):
     monkeypatch.setenv("CLUB_NAME", "Radtreff Beispiel")
     monkeypatch.setenv("CLUB_SHORT_NAME", "Radtreff")
     monkeypatch.setenv("CLUB_LOGO", "/branding/logo.svg")
+    monkeypatch.setenv("CLUB_FAVICON", "/branding/favicon.svg")
     monkeypatch.setenv("CLUB_PRIMARY", "#117733")
     monkeypatch.setenv("CLUB_GROUP_ONE", "Gruppe")
     monkeypatch.setenv("CLUB_GROUP_OTHER", "Gruppen")
@@ -65,6 +67,7 @@ def test_values_from_environment(monkeypatch, cfg):
     assert m["club"]["name"] == "Radtreff Beispiel" and m["club"]["short_name"] == "Radtreff"
     assert m["club"]["logo"] == "https://bau.example.org/branding/logo.svg"
     assert m["club"]["wordmark"]["dark"] == m["club"]["logo"] and m["club"]["wordmark"]["light"] is None
+    assert m["club"]["favicon"] == "https://bau.example.org/branding/favicon.svg"
     assert m["theme"]["light"]["primary"] == "#117733"
     assert m["terms"]["de"]["group.one"] == "Gruppe" and m["terms"]["de"]["group.other"] == "Gruppen"
     assert m["terms"]["de"]["group.gender"] == "f"

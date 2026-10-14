@@ -1,5 +1,7 @@
 #cloud-config
 # Von OpenTofu/Terraform gerendert (siehe deploy/cloud/*/main.tf); entspricht deploy/cloud-init.yaml.
+# Der Server holt das Installationsskript von der Projektwebseite und das fertige Image aus der Registry; er braucht
+# weder Git noch Zugangsdaten zum Repository.
 # Protokoll der Installation auf dem Server: /var/log/clubforge-install.log
 write_files:
   - path: /root/clubforge-install.sh
@@ -11,18 +13,29 @@ write_files:
 
       export DEBIAN_FRONTEND=noninteractive
       apt-get update -qq
-      apt-get install -y -qq git ca-certificates
-      rm -rf /root/clubforge-src
-      git clone -q '${repo_url}' /root/clubforge-src
-      args=(--yes --app '${app_host}' --sync '${sync_host}' --login '${login_host}' --email '${admin_email}' --club '${club_name}' --repo '${repo_url}')
-%{ if ref != "" ~}
-      git -C /root/clubforge-src checkout -q '${ref}'
-      args+=(--ref '${ref}')
+      apt-get install -y -qq ca-certificates curl
+      cd /root
+      curl -fsSL -o install.sh '${install_url}'
+%{ if install_sha256 != "" ~}
+      echo '${install_sha256}  install.sh' | sha256sum -c -
+%{ else ~}
+      curl -fsSL -o install.sh.sha256 '${install_url}.sha256'
+      echo "$(cut -d' ' -f1 install.sh.sha256)  install.sh" | sha256sum -c -
 %{ endif ~}
+      args=(--yes --app '${app_host}' --sync '${sync_host}' --login '${login_host}' --email '${admin_email}' --club '${club_name}')
+%{ if version != "" ~}
+      args+=(--version '${version}')
+%{ endif ~}
+%{ if image != "" ~}
+      args+=(--image '${image}')
+%{ endif ~}
+%{ for opt, val in brand_args ~}
+      args+=(${opt} '${val}')
+%{ endfor ~}
 %{ if age_recipient != "" ~}
       args+=(--age-recipient '${age_recipient}')
 %{ endif ~}
-      exec /root/clubforge-src/deploy/install.sh "$${args[@]}"
+      exec bash /root/install.sh "$${args[@]}"
 
 runcmd:
   - [/root/clubforge-install.sh]

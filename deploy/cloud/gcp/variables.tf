@@ -74,20 +74,177 @@ variable "disk_size_gb" {
   default     = 40
 }
 
-variable "repo_url" {
-  description = "Git-Adresse des clubforge-Codes"
-  type        = string
-  default     = "https://github.com/cygnusb/clubforge.git"
-}
-
-variable "ref" {
-  description = "Version (Git-Tag, z. B. v0.1.0); leer = neuestes Tag"
+variable "clubforge_version" {
+  description = "Version von clubforge, z. B. 0.1.0 (Image-Tag ohne v); leer = neueste"
   type        = string
   default     = ""
+
+  validation {
+    condition     = var.clubforge_version == "" || can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.-]+)?$", var.clubforge_version))
+    error_message = "Die Version hat die Form x.y.z (ohne v), z. B. 0.1.0."
+  }
+}
+
+variable "clubforge_image" {
+  description = "Image-Name in der Registry, ohne Tag. Leer = docker.io/cygnusbn/clubforge (Alternative: ghcr.io/cygnusb/clubforge)"
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.clubforge_image == "" || can(regex("^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)+$", var.clubforge_image))
+    error_message = "Der Image-Name hat die Form registry/konto/name, ohne Tag."
+  }
+}
+
+variable "install_url" {
+  description = "Adresse des Installationsskripts. Es kommt von der Projektwebseite, nicht aus dem (privaten) Git-Repository."
+  type        = string
+  default     = "https://cygnusb.github.io/clubforge-site/install.sh"
+}
+
+variable "install_sha256" {
+  description = "Erwartete SHA-256-Prüfsumme von install.sh (hex). Leer = die Prüfsumme neben dem Skript auf der Webseite (schützt vor Übertragungsfehlern, nicht vor einer manipulierten Webseite)."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.install_sha256 == "" || can(regex("^[0-9a-f]{64}$", var.install_sha256))
+    error_message = "install_sha256 ist ein SHA-256 in Kleinbuchstaben-Hex (64 Zeichen)."
+  }
 }
 
 variable "age_recipient" {
   description = "Öffentlicher age-Schlüssel (age1…) für die Backups. Leer = der Server erzeugt ein Paar (geheimer Schlüssel in /root/clubforge-backup-key.txt)."
   type        = string
   default     = ""
+}
+
+variable "short_name" {
+  description = "Kurzname des Vereins (Standard: Vereinsname)"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[^'\"$`\\\\]*$", var.short_name))
+    error_message = "Keine Anführungszeichen, kein $, Backtick oder Backslash."
+  }
+}
+
+variable "logo" {
+  description = "Logo für dunklen Grund (weiß/hell): https-Adresse einer SVG-, PNG-, WebP- oder JPEG-Datei bis 2 MB. Der Server lädt sie bei der Installation."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.logo == "" || can(regex("^https://[^'\" ]+\\.(svg|png|webp|jpe?g)(\\?[^'\" ]*)?$", lower(var.logo)))
+    error_message = "https-Adresse einer SVG-, PNG-, WebP- oder JPEG-Datei."
+  }
+}
+
+variable "logo_light" {
+  description = "Logo für hellen Grund (dunkel), z. B. für die Anmeldeseite im hellen Modus; wie logo"
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.logo_light == "" || can(regex("^https://[^'\" ]+\\.(svg|png|webp|jpe?g)(\\?[^'\" ]*)?$", lower(var.logo_light)))
+    error_message = "https-Adresse einer SVG-, PNG-, WebP- oder JPEG-Datei."
+  }
+}
+
+variable "favicon" {
+  description = "Symbol für den Browser-Tab (https-Adresse); ohne Angabe wird das Logo für hellen Grund bzw. das Logo genommen"
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.favicon == "" || can(regex("^https://[^'\" ]+\\.(svg|png|webp|jpe?g)(\\?[^'\" ]*)?$", lower(var.favicon)))
+    error_message = "https-Adresse einer SVG-, PNG-, WebP- oder JPEG-Datei."
+  }
+}
+
+variable "color_primary" {
+  description = "Hauptfarbe als #rrggbb (Schaltflächen, Links); leer = Standard"
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.color_primary == "" || can(regex("^#[0-9a-fA-F]{6}$", var.color_primary))
+    error_message = "Farbe der Form #rrggbb."
+  }
+}
+
+variable "color_dark" {
+  description = "Dunkle Farbe als #rrggbb (Kopfzeile, dunkler Grund; weißer Text muss darauf lesbar sein); leer = Standard"
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.color_dark == "" || can(regex("^#[0-9a-fA-F]{6}$", var.color_dark))
+    error_message = "Farbe der Form #rrggbb."
+  }
+}
+
+variable "color_accent" {
+  description = "Akzentfarbe als #rrggbb (auf dunklem Grund); leer = Standard"
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.color_accent == "" || can(regex("^#[0-9a-fA-F]{6}$", var.color_accent))
+    error_message = "Farbe der Form #rrggbb."
+  }
+}
+
+variable "color_signal" {
+  description = "Signalfarbe als #rrggbb (Ungelesen-Zähler); leer = Standard"
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.color_signal == "" || can(regex("^#[0-9a-fA-F]{6}$", var.color_signal))
+    error_message = "Farbe der Form #rrggbb."
+  }
+}
+
+variable "group_one" {
+  description = "Begriff für eine Gruppe (Einzahl), z. B. Gruppe; leer = Rudel"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[^'\"$`\\\\]*$", var.group_one))
+    error_message = "Keine Anführungszeichen, kein $, Backtick oder Backslash."
+  }
+}
+
+variable "group_other" {
+  description = "Begriff für mehrere Gruppen (Mehrzahl), z. B. Gruppen"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[^'\"$`\\\\]*$", var.group_other))
+    error_message = "Keine Anführungszeichen, kein $, Backtick oder Backslash."
+  }
+}
+
+variable "group_gender" {
+  description = "Grammatisches Geschlecht des Gruppenbegriffs: m, f oder n (leer = n)"
+  type        = string
+  default     = ""
+  validation {
+    condition     = contains(["", "m", "f", "n"], var.group_gender)
+    error_message = "m, f oder n."
+  }
+}
+
+variable "admin_first" {
+  description = "Vorname der ersten Admin-Person; mit admin_last legt der Installer das Konto gleich an (Einmalpasswort in /root/clubforge-erste-anmeldung.txt auf dem Server)"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[^'\"$`\\\\]*$", var.admin_first))
+    error_message = "Keine Anführungszeichen, kein $, Backtick oder Backslash."
+  }
+}
+
+variable "admin_last" {
+  description = "Nachname der ersten Admin-Person (siehe admin_first)"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[^'\"$`\\\\]*$", var.admin_last))
+    error_message = "Keine Anführungszeichen, kein $, Backtick oder Backslash."
+  }
 }

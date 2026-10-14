@@ -1,6 +1,7 @@
 # Erster Login und Admin
 
-Nach der Installation gibt es **noch keine Person, die sich anmelden kann**. Anmelden darf nur, wer als Mitglied in der
+Nach der Installation gibt es **noch keine Person, die sich anmelden kann**, außer ihr habt dem Installer `--admin-first/--admin-last`
+mitgegeben (dann existiert die erste Admin-Person schon; das Einmalpasswort steht auf der Konsole bzw. in `/root/clubforge-erste-anmeldung.txt`). Anmelden darf nur, wer als Mitglied in der
 Datenbank steht **und** ein Konto in Zitadel (der Anmeldung) hat; beide werden über die E-Mail-Adresse verbunden.
 `deploy/admin.sh` legt beides in einem Schritt an:
 

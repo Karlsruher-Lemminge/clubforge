@@ -7,12 +7,17 @@
 # Produktivmodus (drei Hostnamen auf 443, Zertifikat von Let's Encrypt, siehe docs/betrieb/):
 #   ./gen-env.sh --public --app app.example.org --sync sync.example.org --login login.example.org \
 #                --email admin@example.org [--club "Mein Verein"] [--smtp-host …] [--age-recipient age1…]
+#                [--logo DATEI|https://… --logo-light … --favicon … --primary #rrggbb --dark … --accent … --signal …
+#                 --short-name … --group-one Gruppe --group-other Gruppen --group-gender f]   (Vereinsmarke, siehe branding.sh)
+# Das Image kommt aus der Umgebung (install.sh setzt sie): CLUBFORGE_IMAGE (z. B. docker.io/cygnusbn/clubforge) und
+# CLUBFORGE_VERSION (z. B. 0.1.0). Ohne beides baut Compose das Image aus dem Quelltext (Entwicklung).
 # Fehlende Angaben im Produktivmodus werden bei interaktivem Aufruf erfragt. Die Hostnamen lassen sich später nicht mehr
 # ändern, ohne Zitadel neu einzurichten (Zitadel legt seine Domain bei der ersten Initialisierung fest).
 set -euo pipefail
 cd "$(dirname "$0")"
 if [ -e .env ]; then echo ".env existiert bereits – nichts geändert" >&2; exit 0; fi
 
+brand_args=()
 public=0 app_host="" sync_host="" login_host="" acme_email="" club_arg=""
 smtp_host="" smtp_port="" smtp_user="" smtp_security="" smtp_from="" age_recipient="" bind="0.0.0.0"
 if [[ "${1:-}" == --* ]]; then
@@ -20,8 +25,9 @@ if [[ "${1:-}" == --* ]]; then
 		opt="$1"
 		case "$opt" in
 		--public) public=1; shift; continue ;;
-		--help | -h) sed -n '2,10p' "$0"; exit 0 ;;
+		--help | -h) sed -n '2,16p' "$0"; exit 0 ;;
 		--app | --sync | --login | --email | --club | --smtp-host | --smtp-port | --smtp-user | --smtp-security | --smtp-from | --age-recipient | --bind-ip) ;;
+		--short-name | --logo | --logo-light | --favicon | --primary | --dark | --accent | --signal | --primary-dark | --group-one | --group-other | --group-gender) ;;
 		*) echo "Unbekannte Option: $opt" >&2; exit 2 ;;
 		esac
 		[ $# -ge 2 ] || { echo "Wert für $opt fehlt" >&2; exit 2; }
@@ -40,6 +46,9 @@ if [[ "${1:-}" == --* ]]; then
 		--smtp-from) smtp_from="$val" ;;
 		--age-recipient) age_recipient="$val" ;;
 		--bind-ip) bind="$val" ;;
+		# Vereinsmarke: Prüfung, Logo-Dateien und .env-Werte übernimmt branding.sh (siehe dort)
+		--short-name | --logo | --logo-light | --favicon | --primary | --dark | --accent | --signal | --primary-dark | --group-one | --group-other | --group-gender)
+			brand_args+=("$opt" "$val") ;;
 		esac
 	done
 	[ "$public" = 1 ] || { echo "Optionen brauchen --public (Testmodus: gen-env.sh <hostname> [bind-ip])" >&2; exit 2; }
@@ -73,13 +82,20 @@ for v in "$club_arg" "$smtp_from" "$smtp_user" "$smtp_host"; do
 done
 case "${CF_SMTP_PASSWORD:-}" in *\'* | *$'\n'*) echo "CF_SMTP_PASSWORD darf kein ' und keinen Zeilenumbruch enthalten" >&2; exit 2 ;; esac
 [ -z "$club_arg" ] || CLUB_NAME="$club_arg"
+image_lines="" registry_file=""
+if [ -n "${CLUBFORGE_VERSION:-}" ]; then
+	[[ "$CLUBFORGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]] ||
+		{ echo "Ungültige CLUBFORGE_VERSION: $CLUBFORGE_VERSION (erwartet x.y.z)" >&2; exit 2; }
+	image_lines="CLUBFORGE_IMAGE=${CLUBFORGE_IMAGE:-docker.io/cygnusbn/clubforge}"$'\n'"CLUBFORGE_VERSION=${CLUBFORGE_VERSION}"
+	[ "$public" = 0 ] || registry_file=":compose.registry.yaml"
+fi
 umask 077
 {
 	if [ "$public" = 1 ]; then
 		cat <<EOF
 # Produktivmodus: Caddy holt Zertifikate selbst (compose.public.yaml). Die Hostnamen sind nach dem ersten Start fest.
 COMPOSE_PROJECT_NAME=clubforge
-COMPOSE_FILE=compose.yaml:compose.public.yaml
+COMPOSE_FILE=compose.yaml:compose.public.yaml${registry_file}
 TLS_MODE=acme
 PUBLIC_HOST=${app_host}
 APP_HOST=${app_host}
@@ -104,7 +120,7 @@ BOOTSTRAP_TEST_USERS=false
 EOF
 	else
 		cat <<EOF
-COMPOSE_PROJECT_NAME=clubforge-spike
+COMPOSE_PROJECT_NAME=clubforge
 PUBLIC_HOST=${host}
 BIND_IP=${bind}
 APP_PORT=8443
@@ -116,6 +132,10 @@ TLS_KEY=/etc/ssl/private/${host}.key
 EOF
 	fi
 	cat <<EOF
+
+# Fertiges Image aus der Registry (im Produktivmodus mit compose.registry.yaml); update.sh stellt die Version um, nie
+# "latest" eintragen. Ohne diese Zeilen baut Compose das Image aus dem Quelltext (Git-Weg für Entwickler).
+${image_lines}
 
 POSTGRES_PASSWORD=$(rnd)
 CF_OWNER_PASSWORD=$(rnd)
@@ -141,16 +161,24 @@ TEST_USER_PASSWORD=Test-$(rnd 12)!1
 # BRAND_WARN_DARK=#ff8a80
 # BRAND_BACKGROUND_DARK=#021934
 # BRAND_FONT_COLOR_DARK=#ffffff
+# BRAND_LOGO=mein-logo-dunkel.svg
+# BRAND_LOGO_DARK=mein-logo-weiss.svg
+# BRAND_ICON=mein-logo-dunkel.svg
+# BRAND_ICON_DARK=mein-logo-weiss.svg
 # BRAND_FONT=Lato_400Regular.ttf
 # BRAND_LANGUAGE=de
 # Nach Änderungen: docker compose run --rm zitadel-bootstrap && docker compose restart zitadel-login (die Login-App cached das Branding)
 
-# Vereinsmarke der Web-App (Build-Argumente des Dienstes web). Beim Erzeugen aus der Umgebung übernehmbar, z. B.
-# Logo (weiß, für dunklen Grund) und Favicon liegen in deploy/branding und werden unter /branding/ ausgeliefert.
-# Leer lassen heißt: Name „Clubforge“, kein Logo, Standardfarben (#095291, #021934, #76cae5, #e8590c).
+# Vereinsmarke. Der Server liefert sie im Instanz-Manifest, die Web-App und die native App lesen sie dort zur Laufzeit
+# (dasselbe Image passt für jeden Verein). Nach einer Änderung: docker compose up -d --force-recreate api. Beim Erzeugen
+# aus der Umgebung übernehmbar, z. B.
+#   CLUB_NAME="Radtreff Beispiel" CLUB_LOGO=/branding/mein-logo-weiss.svg ./gen-env.sh host
+# Logo (weiß, für dunklen Grund) und Favicon (SVG oder PNG) liegen in deploy/branding und werden unter /branding/
+# ausgeliefert; sie bleiben bei Updates erhalten.
+# Ohne Angabe: Name „Clubforge“, das clubforge-Logo, Standardfarben (#095291, #021934, #76cae5, #e8590c).
 CLUB_NAME="${CLUB_NAME:-Clubforge}"
-CLUB_LOGO=${CLUB_LOGO:-}
-CLUB_FAVICON=${CLUB_FAVICON:-}
+CLUB_LOGO=${CLUB_LOGO:-/branding/clubforge-logo.svg}
+CLUB_FAVICON=${CLUB_FAVICON:-/branding/clubforge-logo.svg}
 CLUB_PRIMARY=${CLUB_PRIMARY:-}
 CLUB_DARK=${CLUB_DARK:-}
 CLUB_ACCENT=${CLUB_ACCENT:-}
@@ -211,10 +239,14 @@ EOF
 # CF_SMTP_USER=
 # CF_SMTP_PASSWORD=
 # CF_SMTP_SECURITY=none            # none | starttls | ssl
-# CF_MAIL_FROM=Karlsruher Lemminge <noreply@karlsruher-lemminge.de>
+# CF_MAIL_FROM=Radtreff Beispiel <noreply@example.org>   (Standard: Vereinsname <noreply@App-Host>)
 # Web Push: Kontakt im VAPID-Claim (mailto:… oder https://…), Standard ist https://<App-Host>
 # CF_VAPID_SUBJECT=
 EOF
 	fi
 } >.env
 echo ".env geschrieben"
+# Vereinsmarke (Logo, Farben, Begriffe): prüft die Werte und legt Dateien unter branding/ ab; startet nichts
+if [ ${#brand_args[@]} -gt 0 ]; then
+	if ! ./branding.sh --no-apply "${brand_args[@]}"; then rm -f .env; echo "Vereinsmarke ungültig, .env wieder entfernt" >&2; exit 2; fi
+fi

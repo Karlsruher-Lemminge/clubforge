@@ -1,0 +1,28 @@
+# Build-Kontext ist die Repo-Wurzel (Dockerfile): nur das, was ins Image gehört
+.git
+.github
+**/node_modules
+**/.pytest_cache
+**/.ruff_cache
+**/__pycache__
+**/.venv
+**/.expo
+apps/mobile/dist
+apps/mobile/ios
+apps/mobile/android
+apps/mobile/public/@powersync
+e2e
+site
+docs
+reports
+test-results
+# Geheimnisse und Zustand des Servers gehören nie ins Image
+.env
+deploy/.env
+deploy/.update-state
+# Logos der Pilotvereine: bleiben im Repo, gehören nicht in das öffentliche Image
+deploy/branding/lemminge-*
+deploy/caddy/extra/*.caddy
+deploy/cloud/**/.terraform
+deploy/cloud/**/*.tfstate*
+deploy/cloud/**/terraform.tfvars

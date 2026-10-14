@@ -10,31 +10,46 @@ und der [DNS](dns.md)-Teil: Server gemietet, drei Namen zeigen auf seine IP.
 | [C. Vorlagen (OpenTofu) je Anbieter](#c-anbieter-vorlagen) | Server, Firewall und feste IP gleich mit anlegen: Hetzner, AWS, Google Cloud |
 | [D. Manuell](#d-manuell) | Wer jeden Schritt selbst machen will |
 
-## Zugriff auf den Code
+## Woher der Code kommt
 
-Der Installer holt den Code per `git clone`. Solange das Repository **privat** ist, braucht der Server Lesezugriff, z. B. mit
-einem schreibgeschützten Deploy-Token in der Adresse:
-`--repo https://<token>@github.com/cygnusb/clubforge.git`. Das Token steht dann in `/opt/clubforge/.git/config`; ein
-Token nur mit Leserecht auf dieses eine Repository verwenden. Öffentlich entfällt das.
+Der Server **baut nichts und braucht kein Git**. Der Installer holt ein fertiges Image aus einer Registry
+(`docker.io/cygnusbn/clubforge`, alternativ `ghcr.io/cygnusb/clubforge`; `--image` wählt) und entpackt daraus die
+Betriebsdateien nach `/opt/clubforge/deploy`. Es braucht keinen Zugang zum GitHub-Repository, auch wenn es noch privat ist.
 
-Versionen sind Git-Tags (`v0.1.0`, ...). Ohne Angabe nimmt der Installer das neueste Tag `v*`; gibt es noch keins,
-bleibt es beim Standardbranch (mit Warnung). Für den Vereinsbetrieb immer ein Tag festlegen: `--ref v0.1.0`.
+Versionen sind Image-Tags (`0.1.0`, `0.2.0`, ...). Ohne `--version` nimmt der Installer die neueste (`latest`) und trägt die
+**konkrete Nummer** in die `.env` ein, nie „latest“. Für den Vereinsbetrieb die Version festlegen: `--version 0.1.0`.
+Verfügbare Versionen: <https://hub.docker.com/r/cygnusbn/clubforge/tags>.
+
+Das **Installationsskript** selbst liegt auf der Projektseite (und hängt am GitHub-Release). Erst laden und prüfen, dann
+ausführen, kein blindes `curl | bash`:
+
+```bash
+curl -fsSLO https://cygnusb.github.io/clubforge-site/install.sh
+curl -fsSL  https://cygnusb.github.io/clubforge-site/install.sh.sha256
+sha256sum install.sh          # die Summe muss mit der angezeigten übereinstimmen
+less install.sh               # wer will: lesen, es ist ein Shell-Skript
+```
+
+Beide Dateien kommen von derselben Adresse; die Prüfsumme erkennt Übertragungsfehler, schützt aber nicht vor einer
+manipulierten Webseite. Wer mehr Sicherheit will, nimmt die Prüfsumme aus dem GitHub-Release oder liest das Skript.
+
+Entwickler können den Code stattdessen per Git holen (`--ref`, `--repo`, siehe [D. Manuell](#d-manuell)); dann wird das
+Image auf dem Server gebaut.
 
 ## A. Installer
 
-Per SSH als root (oder mit `sudo`) auf dem frischen Server:
+Per SSH als root (oder mit `sudo`) auf dem frischen Server, nachdem `install.sh` wie oben geladen und geprüft ist:
 
 ```bash
-git clone https://github.com/cygnusb/clubforge.git /root/clubforge-src
-sudo /root/clubforge-src/deploy/install.sh \
+sudo bash install.sh \
   --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de \
-  --email vorstand@mein-verein.de --club "Mein Verein" --ref v0.1.0
+  --email vorstand@mein-verein.de --club "Mein Verein" --version 0.1.0
 ```
 
 Mit `--dry-run` zeigt das Skript zuerst nur, was es tun würde (nichts wird verändert):
 
 ```bash
-sudo /root/clubforge-src/deploy/install.sh --dry-run --app ... --sync ... --login ... --email ...
+sudo bash install.sh --dry-run --app ... --sync ... --login ... --email ...
 ```
 
 Was der Installer tut (jeweils nur, wenn es noch nicht so ist; ein zweiter Aufruf ist gefahrlos):
@@ -45,11 +60,12 @@ Was der Installer tut (jeweils nur, wenn es noch nicht so ist; ein zweiter Aufru
 3. Richtet die Firewall `ufw` ein: **nur 22, 80 und 443** eingehend. (Docker veröffentlicht Ports an `ufw` vorbei; deshalb
    veröffentlicht der Stack ausschließlich 80 und 443. Alle anderen Dienste sind nur im internen Docker-Netz erreichbar.)
 4. Schaltet automatische Sicherheitsupdates ein (`unattended-upgrades`).
-5. Legt den Benutzer `clubforge` an, klont den Code nach `/opt/clubforge` und checkt die Version aus.
+5. Legt den Benutzer `clubforge` an, zieht das Image und entpackt die Betriebsdateien nach `/opt/clubforge/deploy`.
 6. Erzeugt `deploy/.env` mit Zufalls-Geheimnissen (`gen-env.sh --public`) und einen **Schlüssel für die Backups**
    (siehe unten).
 7. Richtet den täglichen Backup-Timer ein (03:15 Uhr, `clubforge-backup.timer`).
-8. Baut und startet den Stack (`docker compose up -d --build`; **10 bis 20 Minuten** beim ersten Mal) und führt `check.sh` aus.
+8. Startet den Stack (`docker compose up -d`; beim ersten Mal **einige Minuten**, vor allem Zitadel) und führt
+   `check.sh` aus.
 
 ### Der Backup-Schlüssel
 
@@ -67,9 +83,14 @@ Ohne den geheimen Schlüssel lässt sich kein Backup entschlüsseln. Siehe [Back
 
 ### Optionen
 
-`install.sh --help` listet alle. Wichtig: `--ref` (Version), `--repo` (Code-Quelle), `--smtp-host/--smtp-port/--smtp-user/
+`install.sh --help` listet alle. Wichtig: `--version` (Image-Version), `--image` (Registry), `--smtp-host/--smtp-port/--smtp-user/
 --smtp-security/--smtp-from` (Mail; Passwort in der Umgebungsvariablen `CF_SMTP_PASSWORD`), `--age-recipient`,
 `--skip-dns-check`, `--no-start`, `--yes`, `--dry-run`.
+
+**Vereinsmarke und erste Admin-Person** gleich mitgeben: `--club`, `--logo`, `--logo-light`, `--favicon`, `--primary`, `--dark`, `--accent`,
+`--group-one/--group-other/--group-gender`, `--admin-first/--admin-last` (alle Angaben und Beispiele: [Vereinsmarke](vereinsmarke.md)).
+So entsteht in einem Befehl ein laufender Vereinsserver im Vereinsdesign mit Admin-Konto. Schritt für Schritt bei Hetzner:
+[Vom leeren Konto zum Vereinsserver](vom-konto-zum-verein.md).
 
 ### Nach der Installation
 
@@ -82,7 +103,9 @@ Weiter mit [Erster Login und Admin](erster-login.md).
 
 ## B. cloud-init
 
-Die Datei [`deploy/cloud-init.yaml`](../../deploy/cloud-init.yaml) ist ein fertiges „user-data“ für den ersten Start. Die
+Die Datei [`deploy/cloud-init.yaml`](../../deploy/cloud-init.yaml) ist ein fertiges „user-data“ für den ersten Start. Der
+Server lädt `install.sh` von der Projektseite, prüft die Prüfsumme (auf Wunsch eine selbst eingetragene, `INSTALL_SHA256`)
+und zieht das Image; Git oder Zugangsdaten braucht er nicht. Die
 Werte im Block „Einstellungen“ anpassen und beim Anlegen des Servers im Feld „Cloud-Init“ bzw. „User data“ einfügen.
 **Vorher** die DNS-Einträge auf die IP des Servers setzen können, dazu die IP aber vorab kennen: bei den meisten Anbietern
 legt man erst eine feste IP an und weist sie dem Server zu (die Vorlagen unter C tun das). Sind die Namen beim Start noch nicht
@@ -112,23 +135,34 @@ ausgeführt: den ersten `tofu plan` also in Ruhe lesen.
 
 ## D. Manuell
 
-Wer Docker schon hat oder jeden Schritt selbst machen will (Docker Compose **ab 2.24** nötig):
+Wer Docker schon hat oder jeden Schritt selbst machen will (Docker Compose **ab 2.24** nötig). Mit dem fertigen Image, ohne Git:
 
 ```bash
 # Docker Engine mit Compose-Plugin: https://docs.docker.com/engine/install/
-git clone https://github.com/cygnusb/clubforge.git /opt/clubforge
-cd /opt/clubforge && git checkout v0.1.0
+docker pull docker.io/cygnusbn/clubforge:0.1.0
+cid=$(docker create docker.io/cygnusbn/clubforge:0.1.0)
+mkdir -p /opt/clubforge && docker cp "$cid:/opt/clubforge/deploy" /opt/clubforge/deploy && docker rm "$cid"
 
-deploy/gen-env.sh --public --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de \
-  --email vorstand@mein-verein.de --club "Mein Verein" --age-recipient age1...
-
-cd deploy
-docker compose up -d --build          # liest COMPOSE_FILE=compose.yaml:compose.public.yaml aus .env
+cd /opt/clubforge/deploy
+CLUBFORGE_VERSION=0.1.0 ./gen-env.sh --public --app app.mein-verein.de --sync sync.mein-verein.de \
+  --login login.mein-verein.de --email vorstand@mein-verein.de --club "Mein Verein" --age-recipient age1...
+docker compose up -d                   # liest COMPOSE_FILE=compose.yaml:compose.public.yaml:compose.registry.yaml aus .env
 ./check.sh --wait 600
 ./admin.sh vorstand@mein-verein.de Vera Vorstand
 ```
 
-`gen-env.sh --public` schreibt `COMPOSE_FILE=compose.yaml:compose.public.yaml` in die `.env`; deshalb **in `deploy/`
+Für Entwickler (Image aus dem Quelltext bauen): Repository klonen (bei privatem Repository mit Zugang), Tag auswählen und
+ohne `CLUBFORGE_VERSION` arbeiten; Compose baut dann das Image selbst. `install.sh --ref v0.1.0 [--repo URL]` macht das
+auf einem frischen Server.
+
+```bash
+git clone https://github.com/cygnusb/clubforge.git /opt/clubforge && cd /opt/clubforge && git checkout v0.1.0
+deploy/gen-env.sh --public --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de \
+  --email vorstand@mein-verein.de --club "Mein Verein" --age-recipient age1...
+cd deploy && docker compose up -d --build
+```
+
+`gen-env.sh --public` schreibt `COMPOSE_FILE=...` in die `.env`; deshalb **in `deploy/`
 arbeiten** und `docker compose` ohne `-f` aufrufen. Dazu gehören noch: Firewall (nur 22/80/443), automatische Sicherheitsupdates,
 ein täglicher Aufruf von `deploy/backup.sh` (systemd-Timer oder cron) und ein Benutzer ohne root für den Betrieb. Die Dateien, die
 der Installer dafür schreibt, stehen in `install.sh` und sind als Vorlage lesbar.

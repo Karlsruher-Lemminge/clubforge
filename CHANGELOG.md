@@ -6,6 +6,28 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **Fertige Images statt Bau auf dem Vereinsserver.** Server, Web-App und Betriebsdateien liegen in einem Image
+  (`docker.io/cygnusbn/clubforge`, auch als `ghcr.io/cygnusb/clubforge`; `linux/amd64` und `linux/arm64`). Der Installer
+  holt es per `--version`, ohne Git und ohne Zugang zum Repository; `update.sh` zieht neue Versionen, übernimmt die
+  Betriebsdateien aus dem Image (eigene `.env`, `caddy/extra/` und eigenes Branding bleiben) und kennt `--rollback`.
+  `install.sh` steht auf der Projektseite samt Prüfsumme (kein `curl | bash` nötig). Der Weg über Git (`--ref`, `--repo`)
+  bleibt für Entwickler.
+- **Eine Web-App für jeden Verein.** Name, Farben, Logo, Favicon und Begriffe liest die Web-App zur Laufzeit aus dem
+  Instanz-Manifest des Servers; bis es da ist (erster Besuch), zeigt sie einen neutralen Ladezustand statt eines falschen
+  Designs. Seitentitel, Themenfarbe und Tab-Symbol folgen dem Verein. Logos und Favicon liegen in `deploy/branding/` und
+  werden von dort ausgeliefert (`CLUB_LOGO`, neu `CLUB_FAVICON`).
+- **Vereinsmarke und erste Admin-Person beim Installieren.** `install.sh`, `cloud-init.yaml` und die OpenTofu-Vorlagen nehmen Name,
+  Kurzname, Logos (Datei oder https-Adresse), Favicon, Farben, Begriff für Gruppen und die erste Admin-Person entgegen: ein Befehl
+  (oder eine `terraform.tfvars`) bis zum laufenden Vereinsserver. Dieselben Werte prägen Web-App, App und die Zitadel-Anmeldeseite.
+  Nachträglich ändern mit `deploy/branding.sh`, ohne Neuinstallation.
+- `restore.sh` nimmt ohne Angabe das neueste Backup.
+- Der Standard-Projektname ist `clubforge` (vorher `clubforge-spike`), lokale Images heißen `clubforge:dev` und `clubforge-e2e:dev`.
+  Bestehende Installationen behalten den in `.env` gesetzten `COMPOSE_PROJECT_NAME` und damit ihre Volumes.
+- `cloud-init.yaml` und die OpenTofu-Vorlagen holen kein Git mehr: `clubforge_version`, `clubforge_image`,
+  `install_url` und `install_sha256` ersetzen `repo_url` und `ref`.
+
 ## [0.1.0] - 2026-10-14
 
 Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich noch ändern.

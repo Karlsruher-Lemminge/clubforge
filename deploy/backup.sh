@@ -49,13 +49,14 @@ for vol in api-keys zitadel-bootstrap; do
 done
 extra=()
 for f in "$DEPLOY_DIR"/caddy/extra/*.caddy; do [ -e "$f" ] && extra+=("caddy/extra/$(basename "$f")"); done
-(cd "$DEPLOY_DIR" && tar -cf - .env "${extra[@]}") | age -r "$recipient" -o "$dir/config.tar.age"
+(cd "$DEPLOY_DIR" && tar -cf - .env branding "${extra[@]}") | age -r "$recipient" -o "$dir/config.tar.age"
 
 {
 	echo "created_utc=$stamp"
 	echo "project=$proj"
 	echo "alembic_revision=${alembic:-unbekannt}"
-	echo "git_ref=$(git -C "$REPO_DIR" describe --tags --always 2>/dev/null || echo unbekannt)"
+	echo "version=$(installed_version)"
+	echo "image=$(envget CLUBFORGE_IMAGE)"
 	echo "app_host=$(envget APP_HOST "$(envget PUBLIC_HOST)")"
 	if command -v sha256sum >/dev/null 2>&1; then (cd "$dir" && sha256sum -- *.age); else (cd "$dir" && shasum -a 256 -- *.age); fi
 } >"$dir/MANIFEST.txt"

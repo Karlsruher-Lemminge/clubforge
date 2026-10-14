@@ -34,7 +34,7 @@ const raw = () => ({
   schema: 1,
   server_version: '0.0.1',
   min_app_version: '0.1.0',
-  club: { name: 'Radtreff Beispiel', short_name: 'Radtreff', logo: 'https://rcb.example.org/branding/logo.svg', wordmark: { light: null, dark: 'https://rcb.example.org/w.svg' } },
+  club: { name: 'Radtreff Beispiel', short_name: 'Radtreff', logo: 'https://rcb.example.org/branding/logo.svg', favicon: 'https://rcb.example.org/branding/favicon.svg', wordmark: { light: null, dark: 'https://rcb.example.org/w.svg' } },
   theme: {
     light: { primary: '#117733', navy: '#0a2a14', accent: '#88ccaa', signal: '#e8590c' },
     dark: { primary: '#88ccaa', navy: '#05140a', accent: '#88ccaa', signal: '#ff8a4c', background: '#0a2a14' },
@@ -103,10 +103,12 @@ describe('parseManifest', () => {
     delete r.theme;
     (r.club as Record<string, unknown>).logo = null;
     delete (r.club as Record<string, unknown>).wordmark;
+    delete (r.club as Record<string, unknown>).favicon; // ältere Server kennen das Feld nicht
     delete (r.club as Record<string, unknown>).short_name;
     const m = parseManifest(r, '0.1.0');
     expect(m.theme).toEqual(DEFAULT_COLORS);
     expect(m.club.logo).toBeNull();
+    expect(m.club.favicon).toBeNull();
     expect(m.club.short_name).toBe('Radtreff Beispiel');
   });
 
@@ -155,6 +157,7 @@ describe('parseManifest', () => {
       (r: ReturnType<typeof raw>) => (r.endpoints.sync = 'http://sync.rcb.example.org'),
       (r: ReturnType<typeof raw>) => (r.auth.issuer = 'http://login.rcb.example.org'),
       (r: ReturnType<typeof raw>) => (r.club.logo = 'http://rcb.example.org/logo.svg'),
+      (r: ReturnType<typeof raw>) => (r.club.favicon = 'javascript:alert(1)'),
       (r: ReturnType<typeof raw>) => (r.club.wordmark.dark = 'javascript:alert(1)'),
     ]) {
       const r = raw();

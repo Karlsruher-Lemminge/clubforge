@@ -7,6 +7,8 @@
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
 [![Version](https://img.shields.io/badge/Version-0.1.0-informational)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/Status-Pilot%20%2F%20in%20Entwicklung-orange)](#status)
+[![Docker Hub](https://img.shields.io/docker/v/cygnusbn/clubforge?label=Docker%20Hub&logo=docker&logoColor=white)](https://hub.docker.com/r/cygnusbn/clubforge)
+[![GHCR](https://img.shields.io/badge/GHCR-cygnusb%2Fclubforge-2496ED?logo=github&logoColor=white)](https://github.com/cygnusb/clubforge/pkgs/container/clubforge)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Expo SDK 57](https://img.shields.io/badge/Expo-SDK%2057-000020?logo=expo&logoColor=white)
@@ -85,10 +87,11 @@ gerendert; die Beschreibung steht in
 
 | Pfad | Inhalt |
 |---|---|
-| `deploy/` | `compose.yaml`, `gen-env.sh`, Caddyfile, PowerSync-Konfiguration, Zitadel-Bootstrap, Postgres-Init |
+| `Dockerfile` | ein Image für Server, Web-App und Betriebsdateien (siehe [Produktivbetrieb](#produktivbetrieb-für-einen-verein)) |
+| `deploy/` | `compose.yaml`, `gen-env.sh`, Caddyfile, PowerSync-Konfiguration, Zitadel-Bootstrap, Postgres-Init, Installer und Betriebsskripte |
 | `server/` | FastAPI-API und Worker (`clubforge/`), Alembic-Migrationen, pytest-Tests (`tests/`) |
 | `packages/core/` | `@clubforge/core`: lokales Schema, Commands, Connector, IDs, Formatierung (TypeScript) |
-| `apps/mobile/` | Expo-App (Routen in `app/`, Code in `src/`), Dockerfile für den Web-Export |
+| `apps/mobile/` | Expo-App (Routen in `app/`, Code in `src/`), Web-Export (wird im Image gebaut) |
 | `docs/` | Architecture Decision Records (`docs/adr/`), CI-Beschreibung (`docs/ci.md`) |
 | `docs/spec/` | Spezifikation: Anforderungen, Architektur, Umsetzungsplan (siehe [docs/spec/README.md](docs/spec/README.md)) |
 | `site/` | Projektwebseite und Einladungsseite (statisch), `site/publish.sh` veröffentlicht sie |
@@ -119,13 +122,24 @@ Das gemeinsame Passwort der Testpersonen steht als `TEST_USER_PASSWORD` in `depl
 ### Produktivbetrieb für einen Verein
 
 Ein kleiner Server (4 GB RAM, Debian 12/13 oder Ubuntu 24.04), drei DNS-Namen (`app.`, `sync.`, `login.`) auf seine IP,
-ein Befehl. Zertifikat (Let's Encrypt), Firewall, Sicherheitsupdates und verschlüsselte tägliche Backups richtet der Installer ein:
+ein Befehl. Der Server zieht ein **fertiges Image** (`docker.io/cygnusbn/clubforge`, alternativ `ghcr.io/cygnusb/clubforge`;
+`linux/amd64` und `linux/arm64`), baut nichts und braucht weder Git noch Zugang zum Repository. Zertifikat (Let's Encrypt),
+Firewall, Sicherheitsupdates und verschlüsselte tägliche Backups richtet der Installer ein:
 
 ```bash
-sudo deploy/install.sh --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de \
-  --email vorstand@mein-verein.de --club "Mein Verein" --ref v0.1.0
-deploy/admin.sh vorstand@mein-verein.de Vera Vorstand      # erste Admin-Person
+curl -fsSLO https://cygnusb.github.io/clubforge-site/install.sh
+curl -fsSL  https://cygnusb.github.io/clubforge-site/install.sh.sha256 ; sha256sum install.sh    # Summen vergleichen
+sudo bash install.sh --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de \
+  --email vorstand@mein-verein.de --club "Mein Verein" --version 0.1.0
+sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.de Vera Vorstand      # erste Admin-Person
 ```
+
+Vereinsname, Logo, Farben, Begriffe und die erste Admin-Person lassen sich gleich mitgeben
+(`--logo https://…/logo.svg --primary '#117733' --dark '#0a2a14' --group-one Gruppe … --admin-first Vera --admin-last Vorstand`) und später mit
+`deploy/branding.sh` ändern ([Vereinsmarke](docs/betrieb/vereinsmarke.md)). Das Image ist unabhängig vom Verein: Die Web-App liest Name, Farben,
+Logo und Begriffe zur Laufzeit aus dem Instanz-Manifest des Servers; die Anmeldeseite folgt demselben Design. Auf einem Hetzner-Server erprobt
+([Erprobt](docs/betrieb/erprobt.md)); Schritt für Schritt: [Vom leeren Konto zum Vereinsserver](docs/betrieb/vom-konto-zum-verein.md). Updates: `update.sh [--version X.Y.Z | --rollback]`. Entwickler können den Code per Git
+holen (`install.sh --ref v0.1.0 --repo URL`) und das Image selbst bauen (`docker build -t clubforge:dev .`).
 
 Vorlagen für Hetzner Cloud, AWS und Google Cloud (OpenTofu/cloud-init) liegen in [`deploy/cloud/`](deploy/cloud/README.md).
 Die vollständige Anleitung für Vereins-Ehrenamtliche (Voraussetzungen, Kosten, DNS, Mail, Backups und Restore, Updates,

@@ -1,16 +1,22 @@
 #!/usr/bin/env bash
 # Installiert clubforge auf einem frischen Server (Debian 12/13, Ubuntu 24.04; x86_64 und arm64): Docker aus dem
-# offiziellen Repository, Firewall (nur 22/80/443), automatische Sicherheitsupdates, Benutzer "clubforge", Checkout einer
-# Version, Konfiguration mit Zufalls-Geheimnissen, Start, tägliches verschlüsseltes Backup, Gesundheitsprüfung.
+# offiziellen Repository, Firewall (nur 22/80/443), automatische Sicherheitsupdates, Benutzer "clubforge", fertiges Image
+# aus der Registry (kein Git, kein Bau auf dem Server), Konfiguration mit Zufalls-Geheimnissen, Start, tägliches
+# verschlüsseltes Backup, Gesundheitsprüfung.
 # Idempotent: ein zweiter Lauf überspringt, was schon steht (vorhandene .env bleibt unangetastet).
 #
 #   sudo ./install.sh --app app.verein.de --sync sync.verein.de --login login.verein.de --email admin@verein.de \
-#                     --club "Mein Verein" [--ref v0.1.0] [--repo URL] [--age-recipient age1…] [--dry-run]
+#                     --club "Mein Verein" [--version 0.1.0] [--image REGISTRY/NAME] [--age-recipient age1…] [--dry-run]
 #
 # Die drei Namen müssen vorher per DNS auf diesen Server zeigen (A, ggf. AAAA) und Port 80/443 muss von außen offen sein.
 # Optionen:
-#   --ref TAG           Version (Git-Tag, Branch oder Commit); Standard: neuestes Tag v*, sonst der Standardbranch
-#   --repo URL          Quelle des Codes (Standard: $CLUBFORGE_REPO oder https://github.com/cygnusb/clubforge.git)
+#   --version X.Y.Z     Version des Images; Standard: die neueste (Tag "latest"), eingetragen wird die konkrete Nummer
+#   --image NAME        Image (Standard: $CLUBFORGE_IMAGE oder docker.io/cygnusbn/clubforge; Alternative ghcr.io/cygnusb/clubforge)
+#   Vereinsmarke (Details und Beispiele: deploy/branding.sh --help; später änderbar mit deploy/branding.sh):
+#     --club NAME --short-name NAME --logo DATEI|https://… [--logo-light …] [--favicon …]
+#     --primary #rrggbb --dark #rrggbb --accent #rrggbb --signal #rrggbb --primary-dark #rrggbb
+#     --group-one Gruppe --group-other Gruppen --group-gender f
+#   --admin-first VORNAME --admin-last NACHNAME [--admin-email ADRESSE]   erste Admin-Person gleich anlegen (Standard: --email)
 #   --dir PFAD          Installationsverzeichnis (Standard /opt/clubforge)
 #   --smtp-host/--smtp-port/--smtp-user/--smtp-security/--smtp-from   Mailversand (Passwort: Umgebungsvariable CF_SMTP_PASSWORD)
 #   --age-recipient K   öffentlicher age-Schlüssel für Backups; ohne Angabe wird ein Schlüsselpaar erzeugt
@@ -19,14 +25,20 @@
 #   --no-start          alles vorbereiten, aber den Stack nicht starten
 #   --yes               keine Rückfragen (z. B. cloud-init)
 #   --dry-run           nur anzeigen, was getan würde
+# Entwickler: --ref TAG und --repo URL holen den Code stattdessen per Git (Standard: https://github.com/cygnusb/clubforge.git)
+# und bauen das Image auf dem Server.
 set -euo pipefail
 
-app="" sync="" login="" email="" club="" ref="" dir=/opt/clubforge
+app="" sync="" login="" email="" club="" ref="" dir=/opt/clubforge version=""
+image="${CLUBFORGE_IMAGE:-docker.io/cygnusbn/clubforge}"
 repo="${CLUBFORGE_REPO:-https://github.com/cygnusb/clubforge.git}"
+git_mode=0
+brand_args=() admin_email="" admin_first="" admin_last="" brand_tmp=""
+[ -z "${CLUBFORGE_REPO:-}" ] || git_mode=1
 smtp_host="" smtp_port="" smtp_user="" smtp_security="" smtp_from="" age_recipient=""
 restore="" identity="" skip_dns=0 no_start=0 yes=0 dry=0
 
-usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; }
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--dry-run) dry=1; shift; continue ;;
@@ -34,13 +46,16 @@ while [ $# -gt 0 ]; do
 	--skip-dns-check) skip_dns=1; shift; continue ;;
 	--no-start) no_start=1; shift; continue ;;
 	-h | --help) usage; exit 0 ;;
-	--app | --sync | --login | --email | --club | --ref | --repo | --dir | --smtp-host | --smtp-port | --smtp-user | --smtp-security | --smtp-from | --age-recipient | --restore | --identity) ;;
+	--app | --sync | --login | --email | --club | --ref | --repo | --version | --image | --dir | --short-name | --logo | --logo-light | --favicon | --primary | --dark | --accent | --signal | --primary-dark | --group-one | --group-other | --group-gender | --admin-email | --admin-first | --admin-last | --smtp-host | --smtp-port | --smtp-user | --smtp-security | --smtp-from | --age-recipient | --restore | --identity) ;;
 	*) echo "Unbekannte Option: $1" >&2; usage >&2; exit 2 ;;
 	esac
 	[ $# -ge 2 ] || { echo "Wert für $1 fehlt" >&2; exit 2; }
 	case "$1" in
 	--app) app="$2" ;; --sync) sync="$2" ;; --login) login="$2" ;; --email) email="$2" ;; --club) club="$2" ;;
-	--ref) ref="$2" ;; --repo) repo="$2" ;; --dir) dir="$2" ;;
+	--ref) ref="$2"; git_mode=1 ;; --repo) repo="$2"; git_mode=1 ;; --dir) dir="$2" ;;
+	--version) version="${2#v}" ;; --image) image="$2" ;;
+	--admin-email) admin_email="$2" ;; --admin-first) admin_first="$2" ;; --admin-last) admin_last="$2" ;;
+	--short-name | --logo | --logo-light | --favicon | --primary | --dark | --accent | --signal | --primary-dark | --group-one | --group-other | --group-gender) brand_args+=("$1" "$2") ;;
 	--smtp-host) smtp_host="$2" ;; --smtp-port) smtp_port="$2" ;; --smtp-user) smtp_user="$2" ;;
 	--smtp-security) smtp_security="$2" ;; --smtp-from) smtp_from="$2" ;;
 	--age-recipient) age_recipient="$2" ;; --restore) restore="$2" ;; --identity) identity="$2" ;;
@@ -80,9 +95,18 @@ x86_64 | aarch64) ;;
 esac
 echo "System: ${PRETTY_NAME:-$ID $VERSION_ID}, $(uname -m), Docker-Repository: $ID/$codename"
 mem_mb="$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)"
-[ "$mem_mb" -ge 3500 ] || warn "Nur $mem_mb MB Arbeitsspeicher; für den Bau der Web-App und den Betrieb werden 4 GB empfohlen"
+if [ "$git_mode" = 1 ]; then
+	[ "$mem_mb" -ge 3500 ] || warn "Nur $mem_mb MB Arbeitsspeicher; für den Bau der Web-App und den Betrieb werden 4 GB empfohlen"
+else
+	[ "$mem_mb" -ge 3000 ] || warn "Nur $mem_mb MB Arbeitsspeicher; für den Betrieb werden 4 GB empfohlen"
+	[ -z "$version" ] || [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]] || die "Ungültige Version: $version (erwartet x.y.z)"
+	[[ "$image" =~ ^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)+$ ]] || die "Ungültiger Image-Name: $image (ohne Tag, z. B. docker.io/cygnusbn/clubforge)"
+fi
 if [ -z "$restore" ]; then
 	for v in app sync login email; do [ -n "${!v}" ] || die "--$v fehlt (siehe --help)"; done
+	{ [ -z "$admin_first" ] && [ -z "$admin_last" ]; } || { [ -n "$admin_first" ] && [ -n "$admin_last" ]; } || die "--admin-first und --admin-last gehören zusammen"
+	[ -z "$admin_email" ] || [ -n "$admin_first" ] || die "--admin-email braucht --admin-first und --admin-last"
+	[ -z "$admin_first" ] || [ -n "$admin_email" ] || admin_email="$email"
 else
 	[ -d "$restore" ] || die "Backup-Verzeichnis nicht gefunden: $restore"
 	[ -r "$identity" ] || die "--identity SCHLÜSSELDATEI nötig für --restore"
@@ -92,7 +116,8 @@ fi
 log "Pakete installieren"
 export DEBIAN_FRONTEND=noninteractive
 run apt-get update -qq
-run apt-get install -y -qq ca-certificates curl gnupg git ufw unattended-upgrades age openssl jq util-linux
+run apt-get install -y -qq ca-certificates curl gnupg ufw unattended-upgrades age openssl jq util-linux
+[ "$git_mode" = 0 ] || run apt-get install -y -qq git
 
 log "DNS"
 if [ -z "$restore" ] && [ "$skip_dns" = 0 ]; then
@@ -148,28 +173,66 @@ run ufw --force enable
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' | write_file /etc/apt/apt.conf.d/20auto-upgrades 644
 
 # ---- Benutzer und Code
-log "Benutzer clubforge und Code ($repo)"
+log "Benutzer clubforge"
 if ! id clubforge >/dev/null 2>&1; then
 	run useradd --system --create-home --home-dir /home/clubforge --shell /bin/bash clubforge
 fi
 run usermod -aG docker clubforge
 run install -d -o clubforge -g clubforge -m 755 "$dir"
 run install -d -o clubforge -g clubforge -m 700 /var/backups/clubforge
-if [ ! -d "$dir/.git" ]; then
-	as_cf git clone "$repo" "$dir"
-else
-	echo "Checkout $dir vorhanden"
-	as_cf git -C "$dir" fetch --tags --prune -q
-fi
-if [ "$dry" = 1 ]; then
-	echo "  + git checkout ${ref:-<neuestes Tag v*, sonst Standardbranch>}"
-else
-	if [ -z "$ref" ]; then
-		ref="$(runuser -u clubforge -- git -C "$dir" tag --list 'v*' --sort=-v:refname | head -n 1)"
-		[ -n "$ref" ] || { warn "Keine Versions-Tags gefunden; es bleibt der Standardbranch"; ref=""; }
+
+if [ "$git_mode" = 1 ]; then
+	log "Code per Git ($repo)"
+	if [ ! -d "$dir/.git" ]; then
+		as_cf git clone "$repo" "$dir"
+	else
+		echo "Checkout $dir vorhanden"
+		as_cf git -C "$dir" fetch --tags --prune -q
 	fi
-	[ -z "$ref" ] || as_cf git -C "$dir" checkout --detach -q "$ref"
-	echo "Version: $(runuser -u clubforge -- git -C "$dir" describe --tags --always)"
+	if [ "$dry" = 1 ]; then
+		echo "  + git checkout ${ref:-<neuestes Tag v*, sonst Standardbranch>}"
+	else
+		if [ -z "$ref" ]; then
+			ref="$(runuser -u clubforge -- git -C "$dir" tag --list 'v*' --sort=-v:refname | head -n 1)"
+			[ -n "$ref" ] || { warn "Keine Versions-Tags gefunden; es bleibt der Standardbranch"; ref=""; }
+		fi
+		[ -z "$ref" ] || as_cf git -C "$dir" checkout --detach -q "$ref"
+		echo "Version: $(runuser -u clubforge -- git -C "$dir" describe --tags --always)"
+	fi
+else
+	log "Image holen ($image:${version:-latest})"
+	if [ "$dry" = 1 ]; then
+		echo "  + docker pull $image:${version:-latest}"
+		echo "  + Betriebsdateien aus dem Image nach $dir/deploy entpacken (docker create, docker cp)"
+		echo "Version: ${version:-<neueste>}"
+		[ -n "$version" ] || version="<neueste>"
+	else
+		docker pull -q "$image:${version:-latest}" >/dev/null || die "Image $image:${version:-latest} nicht abrufbar (Version und Netzwerk prüfen)"
+		found="$(docker run --rm --pull=never --entrypoint cat "$image:${version:-latest}" /opt/clubforge/deploy/VERSION | tr -d '[:space:]')"
+		[[ "$found" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]] || die "Das Image enthält keine gültige Versionsnummer ($found)"
+		if [ -z "$version" ]; then
+			version="$found"
+			docker pull -q "$image:$version" >/dev/null || die "Image $image:$version nicht abrufbar"
+		elif [ "$found" != "$version" ]; then
+			warn "Das Image $image:$version meldet die Version $found"
+		fi
+		echo "Version: $version"
+		tmp="$(mktemp -d)"
+		cid="$(docker create --pull=never "$image:$version")"
+		docker cp "$cid:/opt/clubforge/deploy/." "$tmp" >/dev/null
+		docker rm -f "$cid" >/dev/null
+		install -d -o clubforge -g clubforge -m 755 "$dir/deploy"
+		# vorhandene Dateien (.env, caddy/extra/*.caddy, eigenes Branding) bleiben
+		(cd "$tmp" && tar -cf - --exclude='./branding' .) | (cd "$dir/deploy" && tar -xpf -)
+		install -d "$dir/deploy/branding"
+		(cd "$tmp/branding" && find . -type f) | while IFS= read -r f; do
+			[ -e "$dir/deploy/branding/$f" ] || cp -p "$tmp/branding/$f" "$dir/deploy/branding/$f"
+		done
+		(cd "$tmp" && find . -type f ! -path './branding/*' | sort) >"$dir/deploy/.managed"
+		rm -rf "$tmp"
+		chown -R clubforge:clubforge "$dir"
+	fi
+	export CLUBFORGE_IMAGE="$image" CLUBFORGE_VERSION="$version"
 fi
 
 # ---- Konfiguration bzw. Wiederherstellung
@@ -220,7 +283,27 @@ else
 	[ -z "$smtp_security" ] || args+=(--smtp-security "$smtp_security")
 	[ -z "$smtp_from" ] || args+=(--smtp-from "$smtp_from")
 	export CF_SMTP_PASSWORD="${CF_SMTP_PASSWORD:-}"
+	# Logo-Dateien lesbar für den Benutzer clubforge bereitstellen (root-Verzeichnisse wie /root sind es nicht)
+	if [ ${#brand_args[@]} -gt 0 ]; then
+		brand_tmp="$(mktemp -d)"
+		chmod 755 "$brand_tmp"
+		i=0
+		while [ $i -lt ${#brand_args[@]} ]; do
+			case "${brand_args[$i]}" in
+			--logo | --logo-light | --favicon)
+				v="${brand_args[$((i + 1))]}"
+				if [ -f "$v" ]; then
+					cp "$v" "$brand_tmp/$(basename "$v")"
+					chmod 644 "$brand_tmp/$(basename "$v")"
+					brand_args[$((i + 1))]="$brand_tmp/$(basename "$v")"
+				fi ;;
+			esac
+			i=$((i + 2))
+		done
+		args+=("${brand_args[@]}")
+	fi
 	as_cf "$dir/deploy/gen-env.sh" "${args[@]}"
+	[ -z "$brand_tmp" ] || rm -rf "$brand_tmp"
 fi
 
 # ---- Backup-Timer
@@ -258,21 +341,52 @@ if [ -n "$restore" ]; then
 		runuser -u clubforge -- "$dir/deploy/check.sh" --wait 600 || warn "Die Prüfung meldet Fehler; Hinweise stehen in docs/betrieb/fehlerbehebung.md"
 	fi
 elif [ "$no_start" = 1 ]; then
-	log "Stack wird nicht gestartet (--no-start). Start: cd $dir/deploy && docker compose up -d --build"
+	log "Stack wird nicht gestartet (--no-start). Start: cd $dir/deploy && docker compose up -d$([ "$git_mode" = 0 ] || echo ' --build')"
 else
-	log "Stack bauen und starten (der erste Lauf braucht einige Minuten)"
-	run runuser -u clubforge -- bash -c "cd '$dir/deploy' && docker compose up -d --build"
+	if [ "$git_mode" = 1 ]; then
+		log "Stack bauen und starten (der erste Lauf braucht einige Minuten)"
+		run runuser -u clubforge -- bash -c "cd '$dir/deploy' && docker compose up -d --build"
+	else
+		log "Stack starten (Zitadel und PowerSync brauchen beim ersten Start einige Minuten)"
+		run runuser -u clubforge -- bash -c "cd '$dir/deploy' && docker compose up -d"
+	fi
 	log "Gesundheitsprüfung (wartet bis zu 10 Minuten auf Zertifikat und Zitadel)"
 	if [ "$dry" = 1 ]; then echo "  + $dir/deploy/check.sh --wait 600"; else
 		runuser -u clubforge -- "$dir/deploy/check.sh" --wait 600 || warn "Die Prüfung meldet Fehler; Hinweise stehen in docs/betrieb/fehlerbehebung.md"
 	fi
 fi
 
+# ---- Erste Admin-Person (wenn angegeben)
+admin_done=0
+if [ -n "$admin_first" ] && [ -z "$restore" ] && [ "$no_start" = 0 ]; then
+	log "Erste Admin-Person anlegen ($admin_email)"
+	if [ "$dry" = 1 ]; then
+		echo "  + $dir/deploy/admin.sh $admin_email '$admin_first' '$admin_last'"
+		admin_done=1
+	else
+		admin_out="$(mktemp)"
+		if runuser -u clubforge -- "$dir/deploy/admin.sh" "$admin_email" "$admin_first" "$admin_last" >"$admin_out" 2>&1; then
+			admin_done=1
+			if [ "$yes" = 0 ] && [ -t 0 ]; then
+				cat "$admin_out"
+				rm -f "$admin_out"
+			else
+				install -m 600 "$admin_out" /root/clubforge-erste-anmeldung.txt
+				rm -f "$admin_out"
+				key_note="${key_note:+$key_note }Die Zugangsdaten der ersten Admin-Person (Einmalpasswort) stehen in /root/clubforge-erste-anmeldung.txt: weitergeben und die Datei löschen."
+			fi
+		else
+			cat "$admin_out" >&2
+			rm -f "$admin_out"
+			warn "Die Admin-Person konnte nicht angelegt werden. Später: sudo -u clubforge $dir/deploy/admin.sh $admin_email '$admin_first' '$admin_last'"
+		fi
+	fi
+fi
+
 cat <<EOF
 
 ==> Nächste Schritte
-  1. Erste Admin-Person anlegen (bei --restore entfällt das, die Konten kommen aus dem Backup):
-       sudo -u clubforge $dir/deploy/admin.sh <e-mail> <vorname> <nachname>
+$([ "$admin_done" = 1 ] || printf '%s\n%s\n' "  1. Erste Admin-Person anlegen (bei --restore entfällt das, die Konten kommen aus dem Backup):" "       sudo -u clubforge $dir/deploy/admin.sh <e-mail> <vorname> <nachname>")
   2. Anmelden unter https://${app:-<app-adresse>}
   3. Backup-Schlüssel sichern und Restore einmal testen (docs/betrieb/backups.md)
 ${key_note:+

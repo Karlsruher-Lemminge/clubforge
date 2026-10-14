@@ -38,6 +38,7 @@ def build_manifest(s: Settings, oidc: dict) -> dict:
             "locales": ["de"],
             "timezone": s.tz,
             "logo": logo,
+            "favicon": _url(s.public_url, c.favicon),
             "wordmark": {"light": _url(s.public_url, c.logo_light), "dark": logo},
         },
         "theme": {

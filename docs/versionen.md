@@ -15,9 +15,10 @@ Die Datei `VERSION` im Wurzelverzeichnis (`x.y.z`) ist die einzige Quelle. `scri
 
 **Im Container gibt es kein Repo.** Der Server liest die Version deshalb aus `_version.py`, das im Image steckt. Der
 Image-Build kann sie mit dem Build-Argument `CF_VERSION` (Umgebungsvariable gleichen Namens) überschreiben; ohne Angabe gilt
-`VERSION`. Das Release setzt beides gleich.
+`VERSION`. Das Release setzt beides gleich (ohne führendes `v`). Dieselbe Nummer steht in `/opt/clubforge/deploy/VERSION` im Image:
+Installer und `update.sh` lesen daran die Version ab, die hinter `latest` steckt.
 
-**Build-Info (optional).** `CF_BUILD` (Commit-Kurz-ID) gibt es als Build-Argument für beide Images: Der Server zeigt sie
+**Build-Info (optional).** `CF_BUILD` (Commit-Kurz-ID) gibt es als Build-Argument des Images (es gilt für Server und Web-Export): Der Server zeigt sie
 als `build` in `/api/v1/version`, die Web-App und native Builds als `EXPO_PUBLIC_BUILD` hinter der Version in „Über die App“.
 Lokale Builds lassen sie leer.
 
@@ -59,9 +60,23 @@ Jeder Verein betreibt seinen Server selbst und aktualisiert ihn zu eigener Zeit;
 4. `scripts/check-version.sh` und `scripts/changelog-section.sh 0.2.0` lokal prüfen.
 5. Commit „release: 0.2.0“, auf `main` bringen.
 6. Tag setzen und pushen: `git tag -a v0.2.0 -m "clubforge 0.2.0" && git push origin v0.2.0`.
-7. Der Workflow `release.yml` prüft Tag, `VERSION` und CHANGELOG, baut Server- und Web-Image und legt das GitHub-Release mit
-   dem CHANGELOG-Abschnitt als Text an. Das Hochladen der Images (GHCR) ist vorbereitet, aber ausgeschaltet.
-8. Webseite aktualisieren: `site/publish.sh`. Native Apps: `eas build` (Profil siehe `apps/mobile/eas.json`) und Store-Einreichung.
-9. Vereine aktualisieren ihren Server (`docker compose pull`/`build`, siehe Betriebshandbuch).
+7. Der Workflow `release.yml` prüft Tag, `VERSION` und CHANGELOG, baut **ein Image** (Server, Web-App, Betriebsdateien) für
+   `linux/amd64` und `linux/arm64` und schiebt es nach GHCR (`ghcr.io/cygnusb/clubforge`) und Docker Hub
+   (`docker.io/cygnusbn/clubforge`) mit den Tags `0.2.0`, `0.2` und `latest` (`latest` nur für Releases, nicht für
+   Vorabversionen), prüft das veröffentlichte Image, aktualisiert die Beschreibung bei Docker Hub aus `deploy/DOCKERHUB.md` und legt das
+   GitHub-Release mit dem CHANGELOG-Abschnitt und `install.sh` samt Prüfsumme an.
+8. Webseite aktualisieren: `site/publish.sh` (legt auch `install.sh` und `install.sh.sha256` auf der Seite ab). Native Apps:
+   `eas build` (Profil siehe `apps/mobile/eas.json`) und Store-Einreichung.
+9. Vereine aktualisieren ihren Server mit `deploy/update.sh` (siehe Betriebshandbuch, [Updates](betrieb/updates.md)).
+
+### Einmalig einzurichten (Registries)
+
+- **Docker Hub**: Repository `cygnusbn/clubforge` (angelegt), Repository-Secret `DOCKERHUB_TOKEN` (Zugriffstoken des Benutzers `cygnusbn`).
+  Zum Pushen genügt „Read & Write“; die Beschreibung (README) zu ändern verlangt „Read, Write, Delete“. Das Token deshalb mit dieser
+  Berechtigung anlegen, oder der Job `dockerhub-readme` schlägt fehl (die Images sind dann trotzdem veröffentlicht).
+- **GHCR**: Das Paket entsteht beim ersten Push und ist zunächst **privat**. Unter Pakete › clubforge › Paket-Einstellungen auf
+  „öffentlich“ stellen (Oberfläche, nicht per Workflow möglich). Solange das Paket privat ist, können Vereinsserver nur von
+  Docker Hub ziehen. Das Repository selbst darf privat bleiben.
+- **Docker-Hub-Paket** ist öffentlich, wenn das Repository dort öffentlich angelegt wurde.
 
 Vorabversionen (`-rc.1`) gibt es bisher nicht; `check-version.sh` erwartet reines `x.y.z`.

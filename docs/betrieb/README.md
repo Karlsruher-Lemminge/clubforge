@@ -12,9 +12,11 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 
 | Seite | Wofür |
 |---|---|
+| [**Vom leeren Konto zum Vereinsserver**](vom-konto-zum-verein.md) | Schritt für Schritt bei Hetzner: Konto, DNS, Vereinsdesign, Server, Admin, Backup |
 | [Voraussetzungen und Kosten](voraussetzungen.md) | Was ihr braucht und was es kostet |
 | [DNS](dns.md) | Die drei Namen, typische Fehler |
 | [Installation](installation.md) | Installer, cloud-init, manuell, Vorlagen je Anbieter |
+| [Vereinsmarke](vereinsmarke.md) | Name, Logo, Farben und Begriffe beim Installieren und später ändern |
 | [Erster Login und Admin](erster-login.md) | Erste Person anlegen, Zitadel-Verwaltung |
 | [Mitglieder](mitglieder.md) | Woher die Mitglieder kommen, Testpersonen |
 | [Mail](mail.md) | SMTP, SPF, DKIM |
@@ -24,6 +26,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Fehlerbehebung](fehlerbehebung.md) | Häufige Fehler und Lösungen |
 | [Datenschutz](datenschutz.md) | Auftragsverarbeitung, Serverstandort, Verschlüsselung |
 | [Deinstallation](deinstallation.md) | Sauber abbauen |
+| [Erprobt](erprobt.md) | Was auf echter Hardware getestet ist |
 
 ## Was läuft wo
 
@@ -43,7 +46,7 @@ Alles läuft in Docker-Containern auf **einem** Server, gesteuert von `deploy/co
 | `powersync` | Synchronisation zwischen Server und Geräten | nur über Caddy |
 | `zitadel-api`, `zitadel-login` | Anmeldung (OIDC) | nur über Caddy |
 | `postgres` | Datenbanken `clubforge` und `zitadel` (ParadeDB, PostgreSQL 17) | nein |
-| `web`, `migrate`, `zitadel-bootstrap` | Einmalige Aufgaben: Web-App bauen, Datenbank aktualisieren, Zitadel einrichten | nein |
+| `web`, `migrate`, `zitadel-bootstrap` | Einmalige Aufgaben: Web-App aus dem Image ins Volume kopieren, Datenbank aktualisieren, Zitadel einrichten | nein |
 
 Von außen sind nur die Ports 22 (SSH), 80 und 443 offen. Drei Namen laufen über dieselbe IP-Adresse:
 
@@ -60,7 +63,7 @@ Wichtige Orte auf dem Server (bei Installation mit dem Installer):
 
 | Pfad | Inhalt |
 |---|---|
-| `/opt/clubforge/` | Programmcode (Git-Checkout, gehört dem Benutzer `clubforge`) |
+| `/opt/clubforge/deploy/` | Betriebsdateien, aus dem Image entpackt (gehört dem Benutzer `clubforge`); `VERSION` nennt die installierte Version |
 | `/opt/clubforge/deploy/.env` | **Alle Geheimnisse und Einstellungen.** Nie weitergeben, nie einchecken. Ist Teil jedes Backups. |
 | `/var/backups/clubforge/` | Lokale verschlüsselte Backups |
 | Docker-Volumes `clubforge_*` | Datenbank (`pgdata`), Schlüssel (`api-keys`), Zitadel-Einrichtung, Zertifikate (`caddy-data`) |

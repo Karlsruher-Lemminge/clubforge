@@ -168,5 +168,67 @@ class EnsureNativeRedirects(unittest.TestCase):
             bootstrap.ensure_native_redirects("tok", PROJECT)
 
 
+class Vereinsmarke(unittest.TestCase):
+    """Die Anmeldeseite übernimmt Farben und Logos der Vereinsmarke (CLUB_*), wenn BRAND_* nicht gesetzt ist."""
+
+    KEYS = ("CLUB_PRIMARY", "CLUB_DARK", "CLUB_ACCENT", "CLUB_PRIMARY_DARK", "CLUB_LOGO", "CLUB_LOGO_LIGHT", "CLUB_FAVICON",
+            "BRAND_PRIMARY", "BRAND_LOGO")
+
+    def load(self, **env):
+        import importlib
+        import tempfile
+
+        d = tempfile.mkdtemp()
+        for name in ("a-weiss.svg", "a-dunkel.svg"):
+            open(f"{d}/{name}", "w").close()
+        old = {k: os.environ.pop(k, None) for k in self.KEYS}
+        os.environ.update(env)
+        try:
+            mod = importlib.reload(bootstrap)
+            # BRAND_DIR gilt beim Import; für den Dateitest nachträglich umbiegen und neu berechnen
+            mod.BRAND_DIR = d
+            return mod, d
+        finally:
+            for k in self.KEYS:
+                os.environ.pop(k, None)
+                if old[k] is not None:
+                    os.environ[k] = old[k]
+
+    def test_standard_ohne_angaben(self):
+        mod, _ = self.load()
+        self.assertEqual(mod.BRAND_COLORS["primaryColor"], "#095291")
+        self.assertEqual(mod.BRAND_COLORS["backgroundColorDark"], "#021934")
+        self.assertEqual(mod.BRAND_ASSETS["logo"], "")
+
+    def test_farben_aus_vereinsmarke(self):
+        mod, _ = self.load(CLUB_PRIMARY="#117733", CLUB_DARK="#0a2a14", CLUB_ACCENT="#88ccaa")
+        self.assertEqual(mod.BRAND_COLORS["primaryColor"], "#117733")
+        self.assertEqual(mod.BRAND_COLORS["fontColor"], "#0a2a14")
+        self.assertEqual(mod.BRAND_COLORS["backgroundColorDark"], "#0a2a14")
+        self.assertEqual(mod.BRAND_COLORS["primaryColorDark"], "#88ccaa")
+
+    def test_brand_hat_vorrang(self):
+        mod, _ = self.load(CLUB_PRIMARY="#117733", BRAND_PRIMARY="#123456")
+        self.assertEqual(mod.BRAND_COLORS["primaryColor"], "#123456")
+
+    def test_logo_dateien_nur_wenn_lokal_vorhanden(self):
+        import importlib
+        import tempfile
+
+        d = tempfile.mkdtemp()
+        open(f"{d}/a-weiss.svg", "w").close()
+        os.environ.update(CLUB_LOGO="/branding/a-weiss.svg", CLUB_LOGO_LIGHT="/branding/fehlt.svg")
+        try:
+            bootstrap.BRAND_DIR = d
+            self.assertEqual(bootstrap._club_file("CLUB_LOGO"), "a-weiss.svg")
+            self.assertEqual(bootstrap._club_file("CLUB_LOGO_LIGHT"), "")
+            os.environ["CLUB_LOGO"] = "https://example.org/x.svg"
+            self.assertEqual(bootstrap._club_file("CLUB_LOGO"), "")
+        finally:
+            os.environ.pop("CLUB_LOGO", None)
+            os.environ.pop("CLUB_LOGO_LIGHT", None)
+            importlib.reload(bootstrap)
+
+
 if __name__ == "__main__":
     unittest.main()

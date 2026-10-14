@@ -12,5 +12,20 @@ ssh_public_key = "ssh-ed25519 AAAA… name@rechner"
 # zone              = "europe-west3-a"
 # ssh_allowed_cidrs = ["203.0.113.7/32"]
 # machine_type      = "e2-medium"
-# ref               = "v0.1.0"
+# clubforge_version = "0.1.0"
 # age_recipient     = "age1…"
+
+# Vereinsmarke (alles optional; später änderbar mit deploy/branding.sh auf dem Server)
+# logo          = "https://mein-verein.example/logo-weiss.svg"   # für dunklen Grund
+# logo_light    = "https://mein-verein.example/logo-dunkel.svg"  # für hellen Grund (Anmeldeseite)
+# favicon       = "https://mein-verein.example/favicon.svg"
+# color_primary = "#117733"
+# color_dark    = "#0a2a14"
+# color_accent  = "#88ccaa"
+# color_signal  = "#e8590c"
+# group_one     = "Gruppe"
+# group_other   = "Gruppen"
+# group_gender  = "f"
+# Erste Admin-Person gleich anlegen (E-Mail = admin_email; Einmalpasswort in /root/clubforge-erste-anmeldung.txt)
+# admin_first   = "Vera"
+# admin_last    = "Vorstand"
