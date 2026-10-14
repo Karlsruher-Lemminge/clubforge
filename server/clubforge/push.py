@@ -190,7 +190,7 @@ def send_push(sub, payload: dict, *, topic: str | None = None, urgency: str = "n
     try:
         webpush({"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}}, data=data,
                 vapid_private_key=signer or vapid_signer(),
-                vapid_claims={"sub": settings.vapid_subject or settings.public_url}, ttl=ttl, headers=headers,
+                vapid_claims={"sub": settings.vapid_subject or f"https://{settings.host}"}, ttl=ttl, headers=headers,
                 timeout=10, requests_session=_http())
     except WebPushException as e:
         code = e.response.status_code if e.response is not None else None

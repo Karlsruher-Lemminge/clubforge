@@ -93,7 +93,8 @@ class Settings:
         """Rückleitung der nativen App; je Instanz eindeutig, damit die App den Verein zum Login erkennt."""
         return self.native_redirect_override or f"org.clubforge.app:/oauth/{self.host}"
 
-    # Web Push (VAPID): Kontakt im Claim `sub` (mailto: oder https://), Standard ist die öffentliche Adresse
+    # Web Push (VAPID): Kontakt im Claim `sub` (mailto: oder https://), Standard ist https://<host> (ohne Port: py_vapid
+    # lehnt URLs mit Port ab)
     vapid_subject: str = field(default_factory=lambda: _env("CF_VAPID_SUBJECT", ""))
     # Mail (SMTP); ohne Host wird keine Mail versendet (Aufträge werden verworfen, Grund `mail_off`)
     smtp_host: str = field(default_factory=lambda: _env("CF_SMTP_HOST", ""))

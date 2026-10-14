@@ -212,7 +212,7 @@ EOF
 # CF_SMTP_PASSWORD=
 # CF_SMTP_SECURITY=none            # none | starttls | ssl
 # CF_MAIL_FROM=Karlsruher Lemminge <noreply@karlsruher-lemminge.de>
-# Web Push: Kontakt im VAPID-Claim (mailto:… oder https://…), Standard ist die öffentliche Adresse
+# Web Push: Kontakt im VAPID-Claim (mailto:… oder https://…), Standard ist https://<App-Host>
 # CF_VAPID_SUBJECT=
 EOF
 	fi
