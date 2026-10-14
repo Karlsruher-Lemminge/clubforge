@@ -269,7 +269,7 @@ def main() -> None:
     with open(tmp, "w") as f:
         json.dump(result, f, indent=2)
     os.chmod(tmp, 0o640)
-    os.chown(tmp, 10001, 10001)  # Benutzer clubforge in api/worker (server/Dockerfile); enthält das Client-Secret
+    os.chown(tmp, 10001, 10001)  # Benutzer clubforge in api/worker (Dockerfile); enthält das Client-Secret
     os.replace(tmp, OUT)
     print("Zitadel eingerichtet:", json.dumps({k: v for k, v in result.items() if k != "web"}))
 

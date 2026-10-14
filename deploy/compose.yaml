@@ -1,8 +1,19 @@
-# Clubforge – Spike-Stack (Variante B). Alles läuft in Containern.
-# Start:  ./gen-env.sh <host> <bind-ip> && docker compose up -d --build
-# Tests:  docker compose --profile tools run --rm tests
+# Clubforge – Stack (Variante B). Alles läuft in Containern.
+# Entwicklung/Test:  ./gen-env.sh <host> <bind-ip> && docker compose up -d --build   (baut das Image aus dem Repo)
+# Produktiv:         install.sh zieht das fertige Image (CLUBFORGE_IMAGE/CLUBFORGE_VERSION in .env), compose.public.yaml baut nie
+# Tests:             docker compose --profile tools run --rm tests
 
 name: ${COMPOSE_PROJECT_NAME:-clubforge-spike}
+
+# Ein Image für Server, Worker, Migration und Web-Export (Dockerfile in der Repo-Wurzel). Ohne Angaben in .env baut
+# Compose es aus dem Quelltext (Entwicklung); im Produktivmodus gibt .env Registry und Version vor.
+x-image: &image ${CLUBFORGE_IMAGE:-clubforge}:${CLUBFORGE_VERSION:-dev}
+x-build: &build
+  context: ..
+  dockerfile: Dockerfile
+  args:
+    CF_VERSION: ${CF_BUILD_VERSION:-}
+    CF_BUILD: ${CF_BUILD_ID:-}
 
 x-db-env: &db-env
   CF_DB_HOST: postgres
@@ -165,8 +176,9 @@ services:
         condition: service_completed_successfully
 
   migrate:
-    build: ../server
-    image: clubforge-server:spike
+    build: *build
+    image: *image
+    pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
     restart: "no"
     command: ["alembic", "upgrade", "head"]
     environment:
@@ -178,7 +190,8 @@ services:
         condition: service_healthy
 
   api:
-    image: clubforge-server:spike
+    image: *image
+    pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
     restart: unless-stopped
     command: ["uvicorn", "clubforge.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
     environment:
@@ -197,6 +210,7 @@ services:
       CLUB_SHORT_NAME: ${CLUB_SHORT_NAME:-}
       CLUB_LOGO: ${CLUB_LOGO:-}
       CLUB_LOGO_LIGHT: ${CLUB_LOGO_LIGHT:-}
+      CLUB_FAVICON: ${CLUB_FAVICON:-}
       CLUB_PRIMARY: ${CLUB_PRIMARY:-}
       CLUB_DARK: ${CLUB_DARK:-}
       CLUB_ACCENT: ${CLUB_ACCENT:-}
@@ -221,7 +235,8 @@ services:
         condition: service_completed_successfully
 
   worker:
-    image: clubforge-server:spike
+    image: *image
+    pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
     restart: unless-stopped
     command: ["python", "-m", "clubforge.worker"]
     environment:
@@ -239,24 +254,15 @@ services:
         condition: service_completed_successfully
 
   web:
-    # Baut den statischen Web-Export der Expo-App in ein Volume, das Caddy ausliefert
-    build:
-      context: ..
-      dockerfile: apps/mobile/Dockerfile
-      args:
-        PUBLIC_HOST: ${PUBLIC_HOST}
-        APP_PORT: ${APP_PORT}
-        SYNC_PORT: ${SYNC_PORT}
-        # Vereinsmarke der Web-App (leer = Standard); Logo und Favicon als Pfad unter /branding/ (deploy/branding)
-        CLUB_NAME: ${CLUB_NAME:-Clubforge}
-        CLUB_LOGO: ${CLUB_LOGO:-}
-        CLUB_FAVICON: ${CLUB_FAVICON:-}
-        CLUB_PRIMARY: ${CLUB_PRIMARY:-}
-        CLUB_DARK: ${CLUB_DARK:-}
-        CLUB_ACCENT: ${CLUB_ACCENT:-}
-        CLUB_SIGNAL: ${CLUB_SIGNAL:-}
-    image: clubforge-web:spike
+    # Kopiert den Web-Export aus dem Image in ein Volume, das Caddy ausliefert. Name, Farben und Logo der Web-App kommen
+    # zur Laufzeit aus dem Instanz-Manifest der API, nicht aus dem Image.
+    build: *build
+    image: *image
+    pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
     restart: "no"
+    # das Volume gehört root, das Image läuft sonst als uid 10001
+    user: "0"
+    command: ["sh", "-c", "rm -rf /out/* && cp -a /opt/clubforge/web/. /out/ && echo Web-Export bereit"]
     volumes:
       - web-dist:/out
 
@@ -283,12 +289,15 @@ services:
       - ${TLS_CERT:-/dev/null}:/certs/cert.pem:ro
       - ${TLS_KEY:-/dev/null}:/certs/key.pem:ro
       - web-dist:/srv/web:ro
+      # Logos und Schrift des Vereins (/branding/…) liegen lokal in deploy/branding, nicht im Image
+      - ./branding:/srv/branding:ro
       - caddy-data:/data
 
   # Werkzeuge (nur bei Bedarf): Tests, Testverein, Messungen
   tests:
     profiles: ["tools"]
-    image: clubforge-server:spike
+    image: *image
+    pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
     command: ["pytest", "-q", "-p", "no:cacheprovider"]
     environment:
       <<: *db-env
@@ -326,7 +335,8 @@ services:
 
   seed:
     profiles: ["tools"]
-    image: clubforge-server:spike
+    image: *image
+    pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
     command: ["python", "-m", "clubforge.seed"]
     environment:
       <<: *db-env

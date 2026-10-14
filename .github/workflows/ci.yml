@@ -71,13 +71,9 @@ jobs:
         uses: docker/build-push-action@v6.18.0
         with:
           context: .
-          file: apps/mobile/Dockerfile
-          build-args: |
-            PUBLIC_HOST=ci.clubforge.example.org
-            APP_PORT=8443
-            SYNC_PORT=8444
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,scope=web,mode=max
+          target: web
+          cache-from: type=gha,scope=image
+          cache-to: type=gha,scope=image,mode=max
 
   server:
     name: Server (Stack, Migration, Seed, pytest)

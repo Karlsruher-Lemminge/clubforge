@@ -1,0 +1,11 @@
+# Produktivbetrieb mit fertigem Image aus der Registry: gebaut wird nie.
+# Zuschalten in deploy/.env:  COMPOSE_FILE=compose.yaml:compose.public.yaml:compose.registry.yaml
+# (gen-env.sh --public erledigt das, wenn CLUBFORGE_VERSION gesetzt ist; der Git-Weg für Entwickler lässt die Datei weg).
+#
+# CLUBFORGE_IMAGE und CLUBFORGE_VERSION in .env bestimmen das Image. Ist es lokal vorhanden, wird es nicht erneut gezogen;
+# install.sh und update.sh ziehen die gewünschte Version ausdrücklich. Braucht Docker Compose ab 2.24 wegen `!reset`.
+services:
+  migrate:
+    build: !reset null
+  web:
+    build: !reset null

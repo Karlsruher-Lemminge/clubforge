@@ -1,13 +1,13 @@
 name: Stack hochfahren
 description: >
-  Baut die Images (mit Docker-Layer-Cache), erzeugt Testzertifikat und deploy/.env, startet den Compose-Stack
+  Baut das clubforge-Image (mit Docker-Layer-Cache) und das E2E-Image, erzeugt Testzertifikat und deploy/.env, startet den Compose-Stack
   und legt den Testverein an. Alles läuft in Containern, auf dem Runner wird nichts installiert.
 inputs:
   host:
     description: Öffentlicher Hostname des Stacks (nur in der CI gültig, example.org)
     default: ci.clubforge.example.org
   web:
-    description: Web-Export bauen und ausliefern ("true"/"false")
+    description: Web-Export aus dem Image ins Volume kopieren und ausliefern ("true"/"false")
     default: "false"
   e2e:
     description: E2E-Image bauen ("true"/"false")
@@ -17,29 +17,14 @@ runs:
   steps:
     - uses: docker/setup-buildx-action@v3.11.1
 
-    - name: Server-Image bauen
-      uses: docker/build-push-action@v6.18.0
-      with:
-        context: server
-        load: true
-        tags: clubforge-server:spike
-        cache-from: type=gha,scope=server
-        cache-to: type=gha,scope=server,mode=max
-
-    - name: Web-Image bauen
-      if: inputs.web == 'true'
+    - name: clubforge-Image bauen (Server, Web-Export und Betriebsdateien in einem Image)
       uses: docker/build-push-action@v6.18.0
       with:
         context: .
-        file: apps/mobile/Dockerfile
         load: true
-        tags: clubforge-web:spike
-        build-args: |
-          PUBLIC_HOST=${{ inputs.host }}
-          APP_PORT=8443
-          SYNC_PORT=8444
-        cache-from: type=gha,scope=web
-        cache-to: type=gha,scope=web,mode=max
+        tags: clubforge:dev
+        cache-from: type=gha,scope=image
+        cache-to: type=gha,scope=image,mode=max
 
     - name: E2E-Image bauen
       if: inputs.e2e == 'true'
