@@ -11,7 +11,7 @@ nach `/var/backups/clubforge/clubforge-<Zeitstempel>/` fünf **verschlüsselte**
 | `zitadel.dump.age` | Datenbank `zitadel` (Anmeldungen, Passwörter, Apps) |
 | `api-keys.tar.age` | Schlüsselverzeichnis der API (Token-Signatur, Web-Push-Schlüssel) |
 | `zitadel-bootstrap.tar.age` | Zitadel-Einrichtung (OIDC-Zugangsdaten, Dienstkonten) |
-| `config.tar.age` | `deploy/.env` (alle Geheimnisse, auch der Zitadel-Masterschlüssel) und eigene Caddy-Dateien |
+| `config.tar.age` | `deploy/.env` (alle Geheimnisse, auch der Zitadel-Masterschlüssel), `deploy/branding/` (Logos, Schrift) und eigene Caddy-Dateien |
 | `MANIFEST.txt` | Zeitpunkt, Stand der Datenbankversion, Prüfsummen (unverschlüsselt, ohne Geheimnisse) |
 
 Nicht gesichert wird, was sich neu aufbauen lässt: der Bucket-Speicher von PowerSync (wird bei der Wiederherstellung aus der
@@ -108,15 +108,15 @@ legt den PowerSync-Speicher neu an und startet alles. Alles seit dem Backup Gesc
 
 1. Neuen Server mieten, **DNS umstellen** auf die neue IP (dieselben drei Namen!).
 2. Backup und Schlüssel bereitlegen (Backup auf den neuen Server kopieren).
-3. Installer mit Wiederherstellung statt Neuinstallation:
+3. Installer (`install.sh`, geladen und geprüft wie in der [Installation](installation.md#woher-der-code-kommt) beschrieben) mit Wiederherstellung statt Neuinstallation. Die Version gleich oder neuer als die des Backups wählen (steht in `MANIFEST.txt`):
 
    ```bash
-   sudo /root/clubforge-src/deploy/install.sh --restore /root/clubforge-20261013T031500Z --identity /root/age-key.txt --ref v0.1.0
+   sudo bash install.sh --restore /root/clubforge-20261013T031500Z --identity /root/age-key.txt --version 0.1.0
    ```
 
    Die `.env` (Namen, Passwörter, Zitadel-Masterschlüssel) kommt aus dem Backup; ohne sie wäre die Zitadel-Datenbank nicht
    lesbar. Der Installer richtet Docker, Firewall, Updates und den Backup-Timer ein, spielt das Backup ein, startet den Stack und
    führt `deploy/check.sh` aus. Das Zertifikat holt der neue Server selbst, sobald der DNS stimmt.
-4. Ist der Code neuer als das Backup, aktualisiert `docker compose run --rm migrate` die Datenbank.
+4. Ist die Version neuer als das Backup, aktualisiert der Start die Datenbank selbst (Dienst `migrate`).
 5. Geräte synchronisieren sich neu, sobald PowerSync den Speicher aufgebaut hat (je nach Datenmenge Minuten). Geräte, die zwischen
    Backup und Ausfall Änderungen gemacht haben, können diese nicht mehr hochladen, wenn der Server sie nicht kennt.

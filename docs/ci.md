@@ -9,7 +9,7 @@ Runner wird nichts installiert (Docker, `curl`, `openssl` und `python3` bringt `
 |---|---|---|
 | `.github/workflows/ci.yml` | Push, Pull Request | Jobs `lint`, `app`, `server` (laufen parallel) |
 | `.github/workflows/e2e.yml` | manuell (`workflow_dispatch`), nächtlich 02:17 UTC | Playwright-Suite gegen den vollen Stack |
-| `.github/actions/stack-up/` | von beiden genutzt | Images bauen, Testzertifikat und `deploy/.env` erzeugen, Stack starten, auf Bereitschaft warten, Testverein anlegen |
+| `.github/actions/stack-up/` | von beiden genutzt | Image bauen (`clubforge:dev`), Testzertifikat und `deploy/.env` erzeugen, Stack starten, auf Bereitschaft warten, Testverein anlegen |
 | `.github/ci/compose.ci.yaml` | von `stack-up` | Compose-Ergänzung: die API vertraut dem selbstsignierten Testzertifikat |
 | `.github/ci/check-contract.py` | `server` | prüft in der JUnit-Datei, dass alle Contract-Tests gelaufen sind |
 
@@ -18,8 +18,8 @@ Runner wird nichts installiert (Docker, `curl`, `openssl` und `python3` bringt `
 - **lint**: `ruff check` im offiziellen ruff-Image (Version wie in `server/uv.lock`). Konfiguration steht in
   `server/pyproject.toml`. Der Job ist blockierend.
 - **app**: im Container `node:22.20.0-bookworm-slim` `pnpm install --frozen-lockfile`, `pnpm typecheck`
-  (tsc für `@clubforge/core` und `apps/mobile`) und `pnpm test` (Vitest); danach der Web-Export über
-  `apps/mobile/Dockerfile`.
+  (tsc für `@clubforge/core` und `apps/mobile`) und `pnpm test` (Vitest); danach der Web-Export (Ziel `web` des
+  `Dockerfile` in der Repo-Wurzel; Docker-Layer-Cache gemeinsam mit dem Stack-Image).
 - **server**: Server-Image bauen, Stack starten (Postgres/ParadeDB, Zitadel mit Login und Bootstrap,
   `migrate` mit `alembic upgrade head`, PowerSync, `api`, `worker`, Caddy), Testverein per `seed`, dann
   `pytest` im Profil `tools` (`tests`) mit JUnit-Ausgabe. `check-contract.py` stellt sicher, dass
@@ -39,7 +39,7 @@ Wie `server`, zusätzlich Web-Export und E2E-Image, danach `seed e2e` (Fixture-T
 - `deploy/gen-env.sh ci.clubforge.example.org 127.0.0.1` erzeugt frische Geheimnisse; das selbstsignierte
   Zertifikat liegt in `$RUNNER_TEMP`. Danach werden `TLS_CERT`/`TLS_KEY` umgeschrieben und `CF_SUBNET` gesetzt.
 - Caches: pnpm-Store (`actions/cache`, Schlüssel aus `pnpm-lock.yaml`) und Docker-Layer
-  (`type=gha`, getrennte Scopes `server`, `web`, `e2e`). Die Basis-Images (Postgres, Zitadel, PowerSync,
+  (`type=gha`, getrennte Scopes `image`, `release`, `e2e`). Die Basis-Images (Postgres, Zitadel, PowerSync,
   Caddy) zieht jeder Lauf neu.
 - Alle Actions sind auf exakte Tags festgelegt, `permissions` ist `contents: read`. Eine Umstellung auf
   Commit-SHAs ist vorgesehen (siehe „Bekannte Punkte").

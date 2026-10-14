@@ -43,7 +43,7 @@ Alles läuft in Docker-Containern auf **einem** Server, gesteuert von `deploy/co
 | `powersync` | Synchronisation zwischen Server und Geräten | nur über Caddy |
 | `zitadel-api`, `zitadel-login` | Anmeldung (OIDC) | nur über Caddy |
 | `postgres` | Datenbanken `clubforge` und `zitadel` (ParadeDB, PostgreSQL 17) | nein |
-| `web`, `migrate`, `zitadel-bootstrap` | Einmalige Aufgaben: Web-App bauen, Datenbank aktualisieren, Zitadel einrichten | nein |
+| `web`, `migrate`, `zitadel-bootstrap` | Einmalige Aufgaben: Web-App aus dem Image ins Volume kopieren, Datenbank aktualisieren, Zitadel einrichten | nein |
 
 Von außen sind nur die Ports 22 (SSH), 80 und 443 offen. Drei Namen laufen über dieselbe IP-Adresse:
 
@@ -60,7 +60,7 @@ Wichtige Orte auf dem Server (bei Installation mit dem Installer):
 
 | Pfad | Inhalt |
 |---|---|
-| `/opt/clubforge/` | Programmcode (Git-Checkout, gehört dem Benutzer `clubforge`) |
+| `/opt/clubforge/deploy/` | Betriebsdateien, aus dem Image entpackt (gehört dem Benutzer `clubforge`); `VERSION` nennt die installierte Version |
 | `/opt/clubforge/deploy/.env` | **Alle Geheimnisse und Einstellungen.** Nie weitergeben, nie einchecken. Ist Teil jedes Backups. |
 | `/var/backups/clubforge/` | Lokale verschlüsselte Backups |
 | Docker-Volumes `clubforge_*` | Datenbank (`pgdata`), Schlüssel (`api-keys`), Zitadel-Einrichtung, Zertifikate (`caddy-data`) |

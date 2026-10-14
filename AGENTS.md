@@ -7,7 +7,8 @@ sich darauf. Wenn Code und Spezifikation sich widersprechen, nachfragen statt ra
 ## Entwicklung nur mit Docker
 
 - Es braucht keine lokale Python- oder Node-Installation. Server, Tests, Migrationen und der Web-Export
-  laufen in Containern (`server/Dockerfile`, `apps/mobile/Dockerfile`).
+  laufen in Containern. Ein `Dockerfile` in der Repo-Wurzel baut das eine Image (Server, Web-Export, Betriebsdateien);
+  Compose baut es ohne weitere Angaben als `clubforge:dev`, im Produktivbetrieb kommt es aus der Registry (`CLUBFORGE_IMAGE`/`CLUBFORGE_VERSION`).
 - Ausnahme: native iOS-/Android-Builds (`expo prebuild`, Simulator, Gerät). `apps/mobile/ios/` und
   `apps/mobile/android/` entstehen dabei und werden nicht eingecheckt.
 - Keine Geheimnisse einchecken. `deploy/.env` wird von `deploy/gen-env.sh` erzeugt und steht in `.gitignore`.
@@ -34,7 +35,7 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   Der Dienst `migrate` führt `alembic upgrade head` beim Start aus. Bestehende Migrationen nicht umschreiben.
 - TypeScript: `pnpm typecheck` und `pnpm test` (Workspace `apps/*`, `packages/*`). Pakete installiert der
   Docker-Build des Web-Exports (`pnpm install --frozen-lockfile`); `pnpm-lock.yaml` immer mit einchecken.
-- Vor jedem Abschluss: `tests` grün. Das Web-Image (`docker compose -f deploy/compose.yaml build web`)
+- Vor jedem Abschluss: `tests` grün. Das Image (`docker compose -f deploy/compose.yaml build web`, enthält den Web-Export)
   muss bauen, wenn `apps/mobile` oder `packages/core` betroffen sind.
 
 ## Versionen

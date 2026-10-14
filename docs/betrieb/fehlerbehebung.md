@@ -11,13 +11,16 @@ Erster Schritt immer: `sudo -u clubforge /opt/clubforge/deploy/check.sh` und, wa
 | Installer: „DNS stimmt nicht“ | Eintrag fehlt, falsch oder noch nicht verbreitet | [DNS](dns.md) prüfen (`dig`), warten, Installer erneut starten |
 | Browser: Zertifikatsfehler / `check.sh`: „kein Zertifikat abrufbar“ | Caddy hat (noch) kein Zertifikat | Siehe [Zertifikat kommt nicht](#zertifikat-kommt-nicht) |
 | `docker compose` meldet „unknown tag `!override`“ oder ähnlich | Compose älter als 2.24 | Docker aus dem offiziellen Repository installieren (der Installer tut das) |
-| Web-App-Bau stürzt ab („Killed“, `exit 137`) | Zu wenig Arbeitsspeicher (unter 4 GB) | Größeren Server wählen oder vorübergehend Swap einrichten |
+| Dienste werden beendet („Killed“, `exit 137`) | Zu wenig Arbeitsspeicher (unter 4 GB) | Größeren Server wählen oder vorübergehend Swap einrichten |
+| Installer/Update: „Image … nicht abrufbar“ | Version gibt es nicht, Registry nicht erreichbar oder Docker-Hub-Ratenlimit | Version prüfen (<https://hub.docker.com/r/cygnusbn/clubforge/tags>); mit `--image ghcr.io/cygnusb/clubforge` die andere Registry nehmen |
+| Web-App zeigt kurz Name/Farben von „Clubforge“ oder nie die des Vereins | Das Manifest `/.well-known/clubforge.json` fehlt oder die API läuft nicht | `check.sh` (Abschnitt Endpunkte); Name und Farben stehen in `.env` (`CLUB_*`), danach `docker compose up -d --force-recreate api` |
+| Logo oder Favicon fehlt | Die Datei liegt nicht in `deploy/branding/` oder `CLUB_LOGO`/`CLUB_FAVICON` zeigt auf einen anderen Namen | Datei nach `deploy/branding/` legen, `CLUB_LOGO=/branding/<datei>` setzen, API neu starten |
 | `api` startet nicht, Log nennt OIDC/Zitadel | Zitadel noch nicht fertig (erster Start dauert Minuten) oder Zertifikat fehlt | Warten, `check.sh --wait 600`; sonst Zertifikat-Abschnitt |
 | Anmeldung: „Kein aktives Mitglied mit dieser Adresse gefunden“ | Person ist nicht als Mitglied angelegt oder die E-Mail weicht ab | `admin.sh` bzw. `admin.sh --member` mit **derselben** Adresse (Groß-/Kleinschreibung egal) |
 | Anmeldung: Zitadel zeigt „Benutzer nicht gefunden“ | Zitadel-Konto fehlt | `admin.sh` erneut aufrufen (legt es an, wenn nur die Datenbankzeile existiert) |
 | Passwort vergessen | – | Zitadel-Verwaltung, Nutzer, „Passwort setzen“; oder Mail-Weg einrichten ([Mail](mail.md#mail-der-anmeldung-zitadel)) |
 | Verwaltung `/ui/console` liefert 403 | `CONSOLE_ALLOW` schränkt ein | Eigene Adresse in `CONSOLE_ALLOW` eintragen, `docker compose up -d caddy` |
-| Platte voll | Logs, Images, Backups | `df -h`; `docker image prune`, `docker builder prune`; Backups älter als `BACKUP_KEEP_DAYS` löschen; Platte vergrößern |
+| Platte voll | Logs, Images, Backups | `df -h`; `docker image prune` (entfernt auch die alten Versionen; für `update.sh --rollback` die vorige Version behalten); Backups älter als `BACKUP_KEEP_DAYS` löschen; Platte vergrößern |
 | Mails kommen nicht an | SMTP nicht gesetzt oder Absender nicht freigegeben | [Mail](mail.md), `docker compose logs worker` |
 | `backup.sh`: „BACKUP_AGE_RECIPIENT fehlt“ | Kein Backup-Schlüssel in der `.env` | Schlüssel erzeugen und eintragen ([Backups](backups.md#verschlüsselung-und-schlüssel)) |
 | Neues Handy/Browser zeigt alte Version der Web-App | Service Worker / Cache | Seite neu laden; `sw.js` und `index.html` sind „no-cache“, nach `update.sh` reicht ein Neuladen |
@@ -59,7 +62,7 @@ Anmeldungen kaputt. Der Weg über ein neues Zitadel (die Vereinsdaten bleiben):
    docker compose up -d postgres
    docker compose exec -T postgres psql -U postgres -c 'DROP DATABASE zitadel WITH (FORCE)' -c 'CREATE DATABASE zitadel'
    docker volume rm clubforge_zitadel-bootstrap
-   docker compose up -d --build
+   docker compose up -d
    ```
 
 4. Alle Personen brauchen neue Zitadel-Konten (`admin.sh` pro Person; die Mitgliedszeilen bleiben). Außerdem melden sich Geräte neu

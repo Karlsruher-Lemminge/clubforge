@@ -19,10 +19,10 @@ Schlüssel gelöscht wird.
 ```bash
 cd /opt/clubforge/deploy
 docker compose down -v --remove-orphans       # stoppt alles und LÖSCHT die Volumes (Datenbank, Schlüssel, Zertifikate)
-docker image rm clubforge-server:spike clubforge-web:spike clubforge-server:rollback clubforge-web:rollback 2>/dev/null
+docker image rm $(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '/clubforge:|^clubforge:') 2>/dev/null
 sudo systemctl disable --now clubforge-backup.timer
 sudo rm -f /etc/systemd/system/clubforge-backup.{service,timer} && sudo systemctl daemon-reload
-sudo rm -rf /opt/clubforge /var/backups/clubforge /root/clubforge-src /root/clubforge-install.sh \
+sudo rm -rf /opt/clubforge /var/backups/clubforge /root/clubforge-src /root/install.sh /root/install.sh.sha256 /root/clubforge-install.sh \
   /root/clubforge-backup-key.txt /var/log/clubforge-install.log
 sudo userdel -r clubforge
 ```

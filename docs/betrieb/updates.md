@@ -12,25 +12,32 @@ Docker selbst kommt aus dem Docker-Repository und wird mit `apt-get upgrade` akt
 
 ## clubforge
 
-Versionen sind Git-Tags (`v0.1.0`, `v0.2.0`, ...). Die Images werden **auf dem Server gebaut** (es gibt keine Registry).
-Verträgliche Updates (kleine Version) sind rückwärtskompatibel zur vorherigen Datenbankversion.
+Versionen sind Image-Tags (`0.1.0`, `0.2.0`, ...). Ein Update **zieht das neue Image** aus der Registry; auf dem Server wird nichts
+gebaut. Verträgliche Updates (kleine Version) sind rückwärtskompatibel zur vorherigen Datenbankversion.
 
 ```bash
 cd /opt/clubforge/deploy
-sudo -u clubforge ./update.sh                  # auf das neueste Tag v*
-sudo -u clubforge ./update.sh --ref v0.2.0     # auf eine bestimmte Version
+sudo -u clubforge ./update.sh                    # auf die neueste Version
+sudo -u clubforge ./update.sh --version 0.2.0    # auf eine bestimmte Version
 ```
 
 Was `update.sh` tut:
 
-1. Holt neue Tags, zeigt die Änderungen (Commit-Liste) und bricht bei lokalen Änderungen im Checkout ab.
+1. Ermittelt die Zielversion (ohne `--version` die des Tags `latest`; Vorabversionen zählen dort nicht) und zieht das Image.
+   Ist sie schon installiert, endet das Skript. Eine ältere Version als die installierte lehnt es ab (dafür gibt es `--rollback`).
 2. **Backup** (`backup.sh`), damit es einen Rückweg gibt. (`--no-backup` überspringt das, nicht empfohlen.)
-3. Merkt sich Stand, Datenbankversion und Backup in `deploy/.update-state` und sichert die laufenden Images als `:rollback`.
-4. Checkt die neue Version aus, baut Images, **migriert die Datenbank**, erneuert die Web-App, startet die Dienste neu.
+3. Merkt sich Version, Datenbankversion und Backup in `deploy/.update-state`.
+4. Übernimmt die **Betriebsdateien aus dem neuen Image** (Compose-Dateien, Caddy, Zitadel, PowerSync, Skripte), trägt die neue
+   Version in `.env` ein, **migriert die Datenbank**, erneuert die Web-App und startet die Dienste neu.
 5. Führt `check.sh` aus. Ist alles in Ordnung, ist das Update fertig; sonst weist es auf den Rückweg hin.
 
-Dauer: auf einem kleinen Server einige Minuten (Bau der Images). Während der Migration und des Neustarts sind App und API kurz
-(Sekunden bis eine Minute) nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
+**Lokale Dateien bleiben**: `.env`, `caddy/extra/*.caddy` und alles, was ihr in `branding/` selbst abgelegt oder geändert habt
+(Logos, Schrift). Dateien, die das Image mitbringt und die in der neuen Version fehlen, werden entfernt; Änderungen an den
+mitgelieferten Betriebsdateien (`compose.yaml` u. a.) gehen dabei verloren. Eigene Anpassungen gehören in `.env` oder
+`caddy/extra/`.
+
+Dauer: Minuten (Download des Images). Während der Migration und des Neustarts sind App und API kurz (Sekunden bis eine Minute)
+nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 
 ## Rückweg
 
@@ -38,7 +45,8 @@ Dauer: auf einem kleinen Server einige Minuten (Bau der Images). Während der Mi
 sudo -u clubforge ./update.sh --rollback
 ```
 
-Stellt Code und Images von vor dem letzten Update wieder her und startet neu. Die **Datenbank** ist davon getrennt zu betrachten:
+Stellt Version und Betriebsdateien von vor dem letzten Update wieder her (das alte Image liegt noch auf dem Server) und
+startet neu. Die **Datenbank** ist davon getrennt zu betrachten:
 
 - Hat das Update keine Migration gebraucht, ist nichts weiter zu tun.
 - Hat es die Datenbank verändert, steht sie auf der neueren Version. Zwei Wege: `update.sh --rollback --downgrade` (macht die
@@ -46,10 +54,13 @@ Stellt Code und Images von vor dem letzten Update wieder her und startet neu. Di
   dem Update zurückspielen** ([Wiederherstellen](backups.md#wiederherstellen), das Skript nennt den Pfad). Letzteres verliert
   alles seit dem Update.
 
+Installationen per Git (Entwickler, ohne `CLUBFORGE_VERSION` in `.env`) aktualisieren mit `update.sh --ref TAG`; das Image wird dabei
+auf dem Server gebaut, der Rückweg geht über das gesicherte Image `clubforge:rollback` und den vorigen Commit.
+
 ## Versionsnummer prüfen
 
-`deploy/check.sh` zeigt die Version (Abschnitt „Endpunkte“, sobald der Server `/api/v1/version` anbietet). Die App zeigt sie unter
-„Über die App“. Auf dem Server: `git -C /opt/clubforge describe --tags`.
+`deploy/check.sh` zeigt Image und Version (Abschnitte „Image und Version“ und „Endpunkte“). Die App zeigt sie unter
+„Über die App“. Auf dem Server: `grep CLUBFORGE_VERSION /opt/clubforge/deploy/.env` oder `curl https://app.mein-verein.de/api/v1/version`.
 
 ## Gepinnte Fremdsoftware
 
