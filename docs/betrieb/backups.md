@@ -111,7 +111,7 @@ legt den PowerSync-Speicher neu an und startet alles. Alles seit dem Backup Gesc
 3. Installer (`install.sh`, geladen und geprüft wie in der [Installation](installation.md#woher-der-code-kommt) beschrieben) mit Wiederherstellung statt Neuinstallation. Die Version gleich oder neuer als die des Backups wählen (steht in `MANIFEST.txt`):
 
    ```bash
-   sudo bash install.sh --restore /root/clubforge-20261013T031500Z --identity /root/age-key.txt --version 0.1.0
+   sudo bash install.sh --restore /root/clubforge-20261013T031500Z --identity /root/age-key.txt --version 0.1.1
    ```
 
    Die `.env` (Namen, Passwörter, Zitadel-Masterschlüssel) kommt aus dem Backup; ohne sie wäre die Zitadel-Datenbank nicht

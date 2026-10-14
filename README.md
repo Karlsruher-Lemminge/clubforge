@@ -130,7 +130,7 @@ Firewall, Sicherheitsupdates und verschlüsselte tägliche Backups richtet der I
 curl -fsSLO https://cygnusb.github.io/clubforge-site/install.sh
 curl -fsSL  https://cygnusb.github.io/clubforge-site/install.sh.sha256 ; sha256sum install.sh    # Summen vergleichen
 sudo bash install.sh --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de \
-  --email vorstand@mein-verein.de --club "Mein Verein" --version 0.1.0
+  --email vorstand@mein-verein.de --club "Mein Verein" --version 0.1.1
 sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.de Vera Vorstand      # erste Admin-Person
 ```
 
@@ -139,7 +139,7 @@ Vereinsname, Logo, Farben, Begriffe und die erste Admin-Person lassen sich gleic
 `deploy/branding.sh` ändern ([Vereinsmarke](docs/betrieb/vereinsmarke.md)). Das Image ist unabhängig vom Verein: Die Web-App liest Name, Farben,
 Logo und Begriffe zur Laufzeit aus dem Instanz-Manifest des Servers; die Anmeldeseite folgt demselben Design. Auf einem Hetzner-Server erprobt
 ([Erprobt](docs/betrieb/erprobt.md)); Schritt für Schritt: [Vom leeren Konto zum Vereinsserver](docs/betrieb/vom-konto-zum-verein.md). Updates: `update.sh [--version X.Y.Z | --rollback]`. Entwickler können den Code per Git
-holen (`install.sh --ref v0.1.0 --repo URL`) und das Image selbst bauen (`docker build -t clubforge:dev .`).
+holen (`install.sh --ref v0.1.1 --repo URL`) und das Image selbst bauen (`docker build -t clubforge:dev .`).
 
 Vorlagen für Hetzner Cloud, AWS und Google Cloud (OpenTofu/cloud-init) liegen in [`deploy/cloud/`](deploy/cloud/README.md).
 Die vollständige Anleitung für Vereins-Ehrenamtliche (Voraussetzungen, Kosten, DNS, Mail, Backups und Restore, Updates,
