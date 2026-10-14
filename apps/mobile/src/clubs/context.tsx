@@ -27,7 +27,8 @@ import { Appearance, Platform, View } from 'react-native';
 
 import { APP_VERSION, MULTI_CLUB } from '../config';
 import { type Branding, BrandingContext, brandingOf, CLUBFORGE_BRANDING, DEFAULT_BRANDING } from './branding';
-import { forgetClub, loadClubs, saveClubs } from './store';
+import { forgetClub, launchColor, loadClubs, saveClubs } from './store';
+import { useWebHead } from './web-head';
 
 interface Clubs {
   list: ClubList;
@@ -76,9 +77,16 @@ export async function fetchManifest(host: string): Promise<ClubManifest> {
   return parseManifest(raw, APP_VERSION);
 }
 
-/** Hintergrund, solange noch nichts bekannt ist: wie das Startbild (Mehrvereins-App) bzw. Vereinsfarbe. */
+/**
+ * Hintergrund, solange noch nichts bekannt ist: wie das Startbild (Mehrvereins-App) bzw. Vereinsfarbe. Im Web gilt
+ * die Farbe des zuletzt gesehenen Manifests, sonst neutrales Papier: dasselbe Image bedient jeden Verein, die
+ * Build-Farben sind dort nur ein Rückfall und sollen nie kurz aufblitzen.
+ */
 export function launchBackground(): string {
-  if (!MULTI_CLUB) return DEFAULT_BRANDING.colors.light.navy;
+  if (Platform.OS === 'web') {
+    const cached = launchColor();
+    if (cached) return cached;
+  } else if (!MULTI_CLUB) return DEFAULT_BRANDING.colors.light.navy;
   return Appearance.getColorScheme() === 'dark' ? CLUBFORGE.night : CLUBFORGE.paper;
 }
 
@@ -86,6 +94,8 @@ export function ClubProvider({ children }: { children: ReactNode }) {
   const [list, setList] = useState<ClubList | null>(null);
   const [adding, setAdding] = useState<{ host?: string } | null>(null);
   const [outdated, setOutdated] = useState<Record<string, string>>({});
+  // Web ohne gespeichertes Manifest: bis die Antwort (oder ein Fehler) da ist, kein Vereinsdesign raten
+  const [webSettled, setWebSettled] = useState(false);
   const saving = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
@@ -113,10 +123,12 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     fetchManifest(activeHost)
       .then((m) => {
         if (cancelled) return;
+        setWebSettled(true);
         setOutdated((o) => (activeHost in o ? Object.fromEntries(Object.entries(o).filter(([h]) => h !== activeHost)) : o));
         apply((l) => (findClub(l, activeHost) && JSON.stringify(findClub(l, activeHost)?.manifest) !== JSON.stringify(m) ? updateClub(l, activeHost, { manifest: m }) : l));
       })
       .catch((e) => {
+        if (!cancelled) setWebSettled(true);
         // Server verlangt eine neuere App: sichtbar machen, nicht still weiterlaufen
         if (e instanceof ClubError && e.code === 'app_too_old' && !cancelled) setOutdated((o) => ({ ...o, [activeHost]: e.detail ?? '' }));
         // sonst offline oder Fehler: das gespeicherte Manifest gilt weiter
@@ -159,7 +171,9 @@ export function ClubProvider({ children }: { children: ReactNode }) {
   );
 
   const branding = useMemo<Branding>(() => (!active && MULTI_CLUB ? CLUBFORGE_BRANDING : brandingOf(active?.manifest ?? null)), [active, active?.manifest]);
-  if (!value) return <View style={{ flex: 1, backgroundColor: launchBackground() }} />; // kurz: Liste wird gelesen
+  useWebHead(active?.manifest ?? null);
+  const awaitingManifest = Platform.OS === 'web' && !!active && !active.manifest && !webSettled;
+  if (!value || awaitingManifest) return <View style={{ flex: 1, backgroundColor: launchBackground() }} />; // kurz: Liste bzw. Manifest werden gelesen
   return (
     <ClubsContext.Provider value={value}>
       <BrandingContext.Provider value={branding}>{children}</BrandingContext.Provider>

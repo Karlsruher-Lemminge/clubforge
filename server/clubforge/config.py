@@ -40,6 +40,7 @@ class Club:
         default_factory=lambda: os.environ.get("CLUB_SHORT_NAME") or os.environ.get("CLUB_NAME") or "Clubforge")
     logo: str = field(default_factory=lambda: os.environ.get("CLUB_LOGO") or "")
     logo_light: str = field(default_factory=lambda: os.environ.get("CLUB_LOGO_LIGHT") or "")
+    favicon: str = field(default_factory=lambda: os.environ.get("CLUB_FAVICON") or "")
     primary: str = field(default_factory=lambda: os.environ.get("CLUB_PRIMARY") or "#095291")
     dark: str = field(default_factory=lambda: os.environ.get("CLUB_DARK") or "#021934")
     accent: str = field(default_factory=lambda: os.environ.get("CLUB_ACCENT") or "#76cae5")

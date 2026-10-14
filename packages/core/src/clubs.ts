@@ -39,6 +39,8 @@ export interface ClubManifest {
     name: string;
     short_name: string;
     logo: string | null;
+    /** Symbol für den Browser-Tab (nur Web); fehlt es, bleibt das Standard-Symbol. */
+    favicon: string | null;
     wordmark: { light: string | null; dark: string | null };
   };
   theme: { light: ThemeColors; dark: ThemeColors };
@@ -173,6 +175,7 @@ export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
       name,
       short_name: str(club.short_name) ?? name,
       logo: optionalHttpsUrl(club.logo),
+      favicon: optionalHttpsUrl(club.favicon),
       wordmark: { light: optionalHttpsUrl(wordmark.light), dark: optionalHttpsUrl(wordmark.dark) },
     },
     theme: { light: colors(theme.light, DEFAULT_COLORS.light), dark: colors(theme.dark, DEFAULT_COLORS.dark) },

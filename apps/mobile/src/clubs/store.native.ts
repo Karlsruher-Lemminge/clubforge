@@ -17,6 +17,11 @@ import * as SecureStore from 'expo-secure-store';
 import { APP_VERSION, BUILD_API_URL } from '../config';
 import { LEGACY_REFRESH_KEY, refreshKey } from './keys';
 
+/** Nur im Web belegt (letztes Manifest aus dem Browser-Speicher). */
+export function launchColor(): string | null {
+  return null;
+}
+
 const LIST_KEY = 'cf.clubs';
 const manifestKey = (host: string) => `cf.manifest.${hostKey(host)}`;
 const OPTIONS = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };

@@ -16,6 +16,11 @@ function cachedManifest(): ClubManifest | null {
   }
 }
 
+/** Hintergrundfarbe des zuletzt gesehenen Vereins (synchron, für den allerersten Frame). */
+export function launchColor(): string | null {
+  return cachedManifest()?.theme.light.navy ?? null;
+}
+
 export async function loadClubs(): Promise<ClubList> {
   const list = addClub(emptyClubList(), { host: window.location.host, manifest: cachedManifest() }, Date.now());
   // Die Browser-Datenbank behält ihren Namen `cf-<member>.db`
