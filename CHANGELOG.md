@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.1.1] - 2026-10-14
+
 ### Geändert
 
 - **Fertige Images statt Bau auf dem Vereinsserver.** Server, Web-App und Betriebsdateien liegen in einem Image
@@ -27,6 +29,16 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Bestehende Installationen behalten den in `.env` gesetzten `COMPOSE_PROJECT_NAME` und damit ihre Volumes.
 - `cloud-init.yaml` und die OpenTofu-Vorlagen holen kein Git mehr: `clubforge_version`, `clubforge_image`,
   `install_url` und `install_sha256` ersetzen `repo_url` und `ref`.
+
+### Behoben
+
+- `install.sh` brach beim Erzeugen des Backup-Schlüssels ohne Meldung ab (gefunden beim Test auf einer Hetzner-VM).
+- Push-Nachrichten schlugen auf Instanzen mit Port in der Adresse fehl, wenn kein `CF_VAPID_SUBJECT` gesetzt war.
+
+### Erprobt
+
+- Installation auf Hetzner Cloud (CAX11, Ubuntu 24.04) mit der OpenTofu-Vorlage: echte Let's-Encrypt-Zertifikate,
+  Backup und Restore-Probe, siehe [docs/betrieb/erprobt.md](docs/betrieb/erprobt.md).
 
 ## [0.1.0] - 2026-10-14
 
@@ -72,5 +84,6 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.1.0...HEAD
+[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/cygnusb/clubforge/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cygnusb/clubforge/releases/tag/v0.1.0
