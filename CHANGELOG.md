@@ -6,7 +6,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
-## [0.1.0] - Pilot
+## [0.1.0] - 2026-10-14
 
 Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich noch ändern.
 
@@ -33,6 +33,22 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - **Über die App** im Profil: Version der App und des Servers, Lizenz, Hinweis „Bitte App aktualisieren“, wenn ein
   Verein eine neuere App verlangt.
 - Projektwebseite mit Einladungsseite; Versionsauskunft des Servers unter `/api/v1/version`.
+
+### Betrieb
+
+- **Installer für einen eigenen Server** (`deploy/install.sh`, Debian 12/13 oder Ubuntu 24.04): drei Hostnamen mit
+  automatischem Let's-Encrypt-Zertifikat, Firewall, Sicherheitsupdates, erste Admin-Person per `deploy/admin.sh`.
+- **Backups und Wiederherstellung**: tägliches verschlüsseltes Backup beider Datenbanken, optional in
+  S3-kompatiblen Speicher; Wiederherstellung auch auf einem neuen Server, Probelauf mit `restore.sh --verify`.
+- **Updates** auf eine neue Version mit Rückweg (`deploy/update.sh`) und Gesundheitsprüfung (`deploy/check.sh`).
+- **Vorlagen für Hetzner Cloud, AWS und Google Cloud** (OpenTofu, cloud-init) mit Schritt-für-Schritt-Anleitung.
+- **Betriebsanleitung** für Vereine unter [docs/betrieb/](docs/betrieb/README.md).
+
+### Bekannte Einschränkungen
+
+- Mitglieder werden noch von Hand angelegt (`deploy/admin.sh --member`); der Abgleich mit easyVerein folgt.
+- Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
+- Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
 [Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/cygnusb/clubforge/releases/tag/v0.1.0
