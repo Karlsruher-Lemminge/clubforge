@@ -191,8 +191,9 @@ else
 			echo "  + age-keygen → Schlüsselpaar für Backups"
 			age_recipient="age1-wird-erzeugt"
 		else
+			# mktemp legt die Datei an; `age-keygen -o` überschreibt keine vorhandene Datei, daher über stdout
 			keyfile="$(mktemp)"
-			age-keygen -o "$keyfile" 2>/dev/null
+			age-keygen >"$keyfile"
 			age_recipient="$(age-keygen -y "$keyfile")"
 			if [ "$yes" = 0 ] && [ -t 0 ]; then
 				echo
