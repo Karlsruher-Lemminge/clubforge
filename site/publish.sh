@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Veröffentlicht den Inhalt von site/ im öffentlichen Repo cygnusb/clubforge-site (Branch main).
-# Es wird frisch geklont und nur der Inhalt ersetzt, ein Force-Push ist nicht nötig.
+# Es wird frisch geklont und nur der Inhalt ersetzt, ein Force-Push ist nicht nötig. Dazu kommen deploy/install.sh und
+# seine SHA-256-Prüfsumme (install.sh.sha256) im Wurzelverzeichnis der Seite.
 # Aufruf: site/publish.sh [Repo-URL]
 set -euo pipefail
 
@@ -22,6 +23,11 @@ find "$WORK/repo" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 printf '{"version":"%s"}\n' "$(tr -d '[:space:]' <"$SRC/../VERSION")" >"$WORK/repo/version.json"
 rsync -a --exclude publish.sh --exclude version.json --exclude '.DS_Store' "$SRC"/ "$WORK/repo"/
 touch "$WORK/repo/.nojekyll"
+
+# Installationsskript samt Prüfsumme: der einzige Weg zum Skript, der keinen Zugriff auf das (private) Code-Repository
+# braucht. Gleiche Dateien hängen am GitHub-Release (release.yml).
+cp "$SRC/../deploy/install.sh" "$WORK/repo/install.sh"
+if command -v sha256sum >/dev/null 2>&1; then (cd "$WORK/repo" && sha256sum install.sh >install.sh.sha256); else (cd "$WORK/repo" && shasum -a 256 install.sh >install.sh.sha256); fi
 
 cd "$WORK/repo"
 git add -A
