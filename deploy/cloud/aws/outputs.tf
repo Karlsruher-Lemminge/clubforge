@@ -27,7 +27,7 @@ output "naechste_schritte" {
     1. DNS: A-Einträge für ${var.app_host}, ${var.sync_host}, ${var.login_host} auf ${aws_eip.clubforge.public_ip} setzen (siehe dns_records).
     2. Die Installation startet beim ersten Boot und bricht bei fehlendem DNS ab; dann auf dem Server erneut starten:
        ssh ubuntu@${aws_eip.clubforge.public_ip} sudo /root/clubforge-install.sh
-    3. Erste Admin-Person: ssh ubuntu@${aws_eip.clubforge.public_ip} sudo -u clubforge /opt/clubforge/deploy/admin.sh <e-mail> <vorname> <nachname>
+    3. Erste Admin-Person: ${var.admin_first == "" ? "anlegen (siehe unten)" : "wurde angelegt; Zugangsdaten stehen auf dem Server in /root/clubforge-erste-anmeldung.txt (weitergeben, Datei löschen)"}. Manuell: ssh ubuntu@${aws_eip.clubforge.public_ip} sudo -u clubforge /opt/clubforge/deploy/admin.sh <e-mail> <vorname> <nachname>
     4. Backup-Schlüssel aus /root/clubforge-backup-key.txt in den Passwortmanager übernehmen und die Datei löschen (außer age_recipient war gesetzt).
   EOT
 }

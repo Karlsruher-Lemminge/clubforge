@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Stellt ein Backup von deploy/backup.sh wieder her oder prüft es.
 #
-#   deploy/restore.sh --identity SCHLÜSSEL.txt --verify  BACKUP-VERZEICHNIS
+#   deploy/restore.sh --identity SCHLÜSSEL.txt --verify  [BACKUP-VERZEICHNIS]
 #       Restore-Test: entschlüsselt, spielt beide Datenbanken in einen Wegwerf-Postgres-Container ein und zeigt
 #       Kennzahlen. Der laufende Betrieb wird nicht berührt.
-#   deploy/restore.sh --identity SCHLÜSSEL.txt [--yes] BACKUP-VERZEICHNIS
+#   deploy/restore.sh --identity SCHLÜSSEL.txt [--yes] [BACKUP-VERZEICHNIS]
 #       Echte Wiederherstellung: ERSETZT Datenbanken und Schlüsselverzeichnisse dieses Servers. Fehlt deploy/.env
 #       (neuer Server), wird sie zuerst aus dem Backup geholt.
 #
 # SCHLÜSSEL.txt ist der geheime age-Schlüssel aus dem Passwortmanager des Vereins (Zeile AGE-SECRET-KEY-1…).
+# Ohne BACKUP-VERZEICHNIS gilt das neueste in BACKUP_DIR (Standard /var/backups/clubforge).
 # Backups aus dem Objektspeicher zuerst herunterladen (z. B. rclone copy), das Verzeichnis enthält *.age und MANIFEST.txt.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -19,12 +20,17 @@ while [ $# -gt 0 ]; do
 	--identity) identity="${2:?Schlüsseldatei fehlt}"; shift ;;
 	--verify) verify=1 ;;
 	--yes) yes=1 ;;
-	-h | --help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	-h | --help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	-*) die "Unbekannte Option: $1" ;;
 	*) backup="$1" ;;
 	esac
 	shift
 done
+# ohne Angabe: das neueste Backup (wie update.sh es findet)
+if [ -z "$backup" ]; then
+	for d in "$(envget BACKUP_DIR /var/backups/clubforge)"/clubforge-*; do [ -d "$d" ] && backup="$d"; done
+	[ -z "$backup" ] || log "Neuestes Backup: $backup"
+fi
 [ -n "$backup" ] && [ -d "$backup" ] || die "Backup-Verzeichnis angeben (clubforge-<Zeitstempel>/)"
 [ -r "$identity" ] || die "--identity SCHLÜSSELDATEI fehlt oder ist nicht lesbar"
 need_cmd docker age

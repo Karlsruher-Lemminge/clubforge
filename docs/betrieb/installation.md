@@ -87,6 +87,11 @@ Ohne den geheimen Schlüssel lässt sich kein Backup entschlüsseln. Siehe [Back
 --smtp-security/--smtp-from` (Mail; Passwort in der Umgebungsvariablen `CF_SMTP_PASSWORD`), `--age-recipient`,
 `--skip-dns-check`, `--no-start`, `--yes`, `--dry-run`.
 
+**Vereinsmarke und erste Admin-Person** gleich mitgeben: `--club`, `--logo`, `--logo-light`, `--favicon`, `--primary`, `--dark`, `--accent`,
+`--group-one/--group-other/--group-gender`, `--admin-first/--admin-last` (alle Angaben und Beispiele: [Vereinsmarke](vereinsmarke.md)).
+So entsteht in einem Befehl ein laufender Vereinsserver im Vereinsdesign mit Admin-Konto. Schritt für Schritt bei Hetzner:
+[Vom leeren Konto zum Vereinsserver](vom-konto-zum-verein.md).
+
 ### Nach der Installation
 
 ```bash

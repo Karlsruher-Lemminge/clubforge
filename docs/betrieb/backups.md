@@ -73,7 +73,7 @@ sudo -u clubforge ./check.sh                  # Abschnitt "Backup": letztes erfo
 
 ## Restore-Test (vierteljährlich)
 
-Ein Backup, das nie zurückgespielt wurde, ist nur eine Hoffnung. `restore.sh --verify` entschlüsselt ein Backup, spielt beide
+Ein Backup, das nie zurückgespielt wurde, ist nur eine Hoffnung. `restore.sh --verify` (ohne Verzeichnisangabe das neueste Backup) entschlüsselt ein Backup, spielt beide
 Datenbanken in einen **Wegwerf-Container** ein und zeigt Kennzahlen. Der laufende Betrieb wird nicht berührt.
 
 ```bash

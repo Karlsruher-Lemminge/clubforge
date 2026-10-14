@@ -44,7 +44,7 @@ Wie `server`, zusätzlich Web-Export und E2E-Image, danach `seed e2e` (Fixture-T
 - Alle Actions sind auf exakte Tags festgelegt, `permissions` ist `contents: read`. Eine Umstellung auf
   Commit-SHAs ist vorgesehen (siehe „Bekannte Punkte").
 
-## Wirksamkeit des Contract-Tests prüfen (Spike S11)
+## Wirksamkeit des Contract-Tests prüfen (S11)
 
 Der Contract-Test soll einen absichtlich eingebauten Fehler in einer Sync-Regel finden. Prüfen, ohne
 den Fehler einzuchecken:
@@ -66,7 +66,7 @@ Der Test darf nie abgeschwächt werden, nur damit er grün wird.
 
 - **Laufzeit des Seeds.** Der Seed erzeugt 100.000 Nachrichten; PowerSync repliziert sie mit. Das kostet in
   der CI einige Minuten und gehört in jeden `server`-Lauf. Ein kleinerer Seed für die CI wäre eine Code-Änderung.
-- **Architektur.** Die Spike-Messungen laufen auf arm64; die CI läuft auf amd64. Die verwendeten Images sind
+- **Architektur.** Die Messungen laufen auf arm64; die CI läuft auf amd64. Die verwendeten Images sind
   Multi-Arch, ein Lauf muss es erst bestätigen.
 - **Action-Versionen** sind exakte Tags (veränderbar). Vor der Veröffentlichung auf Commit-SHAs umstellen
   (z. B. mit Dependabot oder `pinact`).

@@ -1,7 +1,7 @@
 # E2E-Tests (Playwright)
 
 Browser-Tests gegen den laufenden Stack (Web-Export, API, PowerSync, Zitadel-Login). Sie laufen im Container
-`e2e` (Playwright, arm64-fähig) und messen nebenbei die Spike-Kriterien (Latenz, Speicher, Start).
+`e2e` (Playwright, arm64-fähig) und messen nebenbei die Kriterien (Latenz, Speicher, Start).
 
 ## Ausführen
 

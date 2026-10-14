@@ -3,6 +3,21 @@ provider "hcloud" {
 }
 
 locals {
+  brand_args = { for k, v in {
+    "--short-name"   = var.short_name
+    "--logo"         = var.logo
+    "--logo-light"   = var.logo_light
+    "--favicon"      = var.favicon
+    "--primary"      = var.color_primary
+    "--dark"         = var.color_dark
+    "--accent"       = var.color_accent
+    "--signal"       = var.color_signal
+    "--group-one"    = var.group_one
+    "--group-other"  = var.group_other
+    "--group-gender" = var.group_gender
+    "--admin-first"  = var.admin_first
+    "--admin-last"   = var.admin_last
+  } : k => v if v != "" }
   user_data = templatefile("${path.module}/../cloud-init.yaml.tftpl", {
     app_host       = var.app_host
     sync_host      = var.sync_host
@@ -14,6 +29,7 @@ locals {
     install_url    = var.install_url
     install_sha256 = var.install_sha256
     age_recipient  = var.age_recipient
+    brand_args     = local.brand_args
   })
   labels = { app = "clubforge" }
 }

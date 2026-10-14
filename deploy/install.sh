@@ -12,6 +12,11 @@
 # Optionen:
 #   --version X.Y.Z     Version des Images; Standard: die neueste (Tag "latest"), eingetragen wird die konkrete Nummer
 #   --image NAME        Image (Standard: $CLUBFORGE_IMAGE oder docker.io/cygnusbn/clubforge; Alternative ghcr.io/cygnusb/clubforge)
+#   Vereinsmarke (Details und Beispiele: deploy/branding.sh --help; später änderbar mit deploy/branding.sh):
+#     --club NAME --short-name NAME --logo DATEI|https://… [--logo-light …] [--favicon …]
+#     --primary #rrggbb --dark #rrggbb --accent #rrggbb --signal #rrggbb --primary-dark #rrggbb
+#     --group-one Gruppe --group-other Gruppen --group-gender f
+#   --admin-first VORNAME --admin-last NACHNAME [--admin-email ADRESSE]   erste Admin-Person gleich anlegen (Standard: --email)
 #   --dir PFAD          Installationsverzeichnis (Standard /opt/clubforge)
 #   --smtp-host/--smtp-port/--smtp-user/--smtp-security/--smtp-from   Mailversand (Passwort: Umgebungsvariable CF_SMTP_PASSWORD)
 #   --age-recipient K   öffentlicher age-Schlüssel für Backups; ohne Angabe wird ein Schlüsselpaar erzeugt
@@ -28,11 +33,12 @@ app="" sync="" login="" email="" club="" ref="" dir=/opt/clubforge version=""
 image="${CLUBFORGE_IMAGE:-docker.io/cygnusbn/clubforge}"
 repo="${CLUBFORGE_REPO:-https://github.com/cygnusb/clubforge.git}"
 git_mode=0
+brand_args=() admin_email="" admin_first="" admin_last="" brand_tmp=""
 [ -z "${CLUBFORGE_REPO:-}" ] || git_mode=1
 smtp_host="" smtp_port="" smtp_user="" smtp_security="" smtp_from="" age_recipient=""
 restore="" identity="" skip_dns=0 no_start=0 yes=0 dry=0
 
-usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; }
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--dry-run) dry=1; shift; continue ;;
@@ -40,7 +46,7 @@ while [ $# -gt 0 ]; do
 	--skip-dns-check) skip_dns=1; shift; continue ;;
 	--no-start) no_start=1; shift; continue ;;
 	-h | --help) usage; exit 0 ;;
-	--app | --sync | --login | --email | --club | --ref | --repo | --version | --image | --dir | --smtp-host | --smtp-port | --smtp-user | --smtp-security | --smtp-from | --age-recipient | --restore | --identity) ;;
+	--app | --sync | --login | --email | --club | --ref | --repo | --version | --image | --dir | --short-name | --logo | --logo-light | --favicon | --primary | --dark | --accent | --signal | --primary-dark | --group-one | --group-other | --group-gender | --admin-email | --admin-first | --admin-last | --smtp-host | --smtp-port | --smtp-user | --smtp-security | --smtp-from | --age-recipient | --restore | --identity) ;;
 	*) echo "Unbekannte Option: $1" >&2; usage >&2; exit 2 ;;
 	esac
 	[ $# -ge 2 ] || { echo "Wert für $1 fehlt" >&2; exit 2; }
@@ -48,6 +54,8 @@ while [ $# -gt 0 ]; do
 	--app) app="$2" ;; --sync) sync="$2" ;; --login) login="$2" ;; --email) email="$2" ;; --club) club="$2" ;;
 	--ref) ref="$2"; git_mode=1 ;; --repo) repo="$2"; git_mode=1 ;; --dir) dir="$2" ;;
 	--version) version="${2#v}" ;; --image) image="$2" ;;
+	--admin-email) admin_email="$2" ;; --admin-first) admin_first="$2" ;; --admin-last) admin_last="$2" ;;
+	--short-name | --logo | --logo-light | --favicon | --primary | --dark | --accent | --signal | --primary-dark | --group-one | --group-other | --group-gender) brand_args+=("$1" "$2") ;;
 	--smtp-host) smtp_host="$2" ;; --smtp-port) smtp_port="$2" ;; --smtp-user) smtp_user="$2" ;;
 	--smtp-security) smtp_security="$2" ;; --smtp-from) smtp_from="$2" ;;
 	--age-recipient) age_recipient="$2" ;; --restore) restore="$2" ;; --identity) identity="$2" ;;
@@ -96,6 +104,9 @@ else
 fi
 if [ -z "$restore" ]; then
 	for v in app sync login email; do [ -n "${!v}" ] || die "--$v fehlt (siehe --help)"; done
+	{ [ -z "$admin_first" ] && [ -z "$admin_last" ]; } || { [ -n "$admin_first" ] && [ -n "$admin_last" ]; } || die "--admin-first und --admin-last gehören zusammen"
+	[ -z "$admin_email" ] || [ -n "$admin_first" ] || die "--admin-email braucht --admin-first und --admin-last"
+	[ -z "$admin_first" ] || [ -n "$admin_email" ] || admin_email="$email"
 else
 	[ -d "$restore" ] || die "Backup-Verzeichnis nicht gefunden: $restore"
 	[ -r "$identity" ] || die "--identity SCHLÜSSELDATEI nötig für --restore"
@@ -272,7 +283,27 @@ else
 	[ -z "$smtp_security" ] || args+=(--smtp-security "$smtp_security")
 	[ -z "$smtp_from" ] || args+=(--smtp-from "$smtp_from")
 	export CF_SMTP_PASSWORD="${CF_SMTP_PASSWORD:-}"
+	# Logo-Dateien lesbar für den Benutzer clubforge bereitstellen (root-Verzeichnisse wie /root sind es nicht)
+	if [ ${#brand_args[@]} -gt 0 ]; then
+		brand_tmp="$(mktemp -d)"
+		chmod 755 "$brand_tmp"
+		i=0
+		while [ $i -lt ${#brand_args[@]} ]; do
+			case "${brand_args[$i]}" in
+			--logo | --logo-light | --favicon)
+				v="${brand_args[$((i + 1))]}"
+				if [ -f "$v" ]; then
+					cp "$v" "$brand_tmp/$(basename "$v")"
+					chmod 644 "$brand_tmp/$(basename "$v")"
+					brand_args[$((i + 1))]="$brand_tmp/$(basename "$v")"
+				fi ;;
+			esac
+			i=$((i + 2))
+		done
+		args+=("${brand_args[@]}")
+	fi
 	as_cf "$dir/deploy/gen-env.sh" "${args[@]}"
+	[ -z "$brand_tmp" ] || rm -rf "$brand_tmp"
 fi
 
 # ---- Backup-Timer
@@ -325,11 +356,37 @@ else
 	fi
 fi
 
+# ---- Erste Admin-Person (wenn angegeben)
+admin_done=0
+if [ -n "$admin_first" ] && [ -z "$restore" ] && [ "$no_start" = 0 ]; then
+	log "Erste Admin-Person anlegen ($admin_email)"
+	if [ "$dry" = 1 ]; then
+		echo "  + $dir/deploy/admin.sh $admin_email '$admin_first' '$admin_last'"
+		admin_done=1
+	else
+		admin_out="$(mktemp)"
+		if runuser -u clubforge -- "$dir/deploy/admin.sh" "$admin_email" "$admin_first" "$admin_last" >"$admin_out" 2>&1; then
+			admin_done=1
+			if [ "$yes" = 0 ] && [ -t 0 ]; then
+				cat "$admin_out"
+				rm -f "$admin_out"
+			else
+				install -m 600 "$admin_out" /root/clubforge-erste-anmeldung.txt
+				rm -f "$admin_out"
+				key_note="${key_note:+$key_note }Die Zugangsdaten der ersten Admin-Person (Einmalpasswort) stehen in /root/clubforge-erste-anmeldung.txt: weitergeben und die Datei löschen."
+			fi
+		else
+			cat "$admin_out" >&2
+			rm -f "$admin_out"
+			warn "Die Admin-Person konnte nicht angelegt werden. Später: sudo -u clubforge $dir/deploy/admin.sh $admin_email '$admin_first' '$admin_last'"
+		fi
+	fi
+fi
+
 cat <<EOF
 
 ==> Nächste Schritte
-  1. Erste Admin-Person anlegen (bei --restore entfällt das, die Konten kommen aus dem Backup):
-       sudo -u clubforge $dir/deploy/admin.sh <e-mail> <vorname> <nachname>
+$([ "$admin_done" = 1 ] || printf '%s\n%s\n' "  1. Erste Admin-Person anlegen (bei --restore entfällt das, die Konten kommen aus dem Backup):" "       sudo -u clubforge $dir/deploy/admin.sh <e-mail> <vorname> <nachname>")
   2. Anmelden unter https://${app:-<app-adresse>}
   3. Backup-Schlüssel sichern und Restore einmal testen (docs/betrieb/backups.md)
 ${key_note:+

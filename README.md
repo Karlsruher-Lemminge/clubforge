@@ -134,8 +134,11 @@ sudo bash install.sh --app app.mein-verein.de --sync sync.mein-verein.de --login
 sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.de Vera Vorstand      # erste Admin-Person
 ```
 
-Das Image ist unabhängig vom Verein: Name, Farben, Logo und Begriffe liest die Web-App zur Laufzeit aus dem Instanz-Manifest
-des Servers (`CLUB_*` in `deploy/.env`). Updates: `update.sh [--version X.Y.Z | --rollback]`. Entwickler können den Code per Git
+Vereinsname, Logo, Farben, Begriffe und die erste Admin-Person lassen sich gleich mitgeben
+(`--logo https://…/logo.svg --primary '#117733' --dark '#0a2a14' --group-one Gruppe … --admin-first Vera --admin-last Vorstand`) und später mit
+`deploy/branding.sh` ändern ([Vereinsmarke](docs/betrieb/vereinsmarke.md)). Das Image ist unabhängig vom Verein: Die Web-App liest Name, Farben,
+Logo und Begriffe zur Laufzeit aus dem Instanz-Manifest des Servers; die Anmeldeseite folgt demselben Design. Auf einem Hetzner-Server erprobt
+([Erprobt](docs/betrieb/erprobt.md)); Schritt für Schritt: [Vom leeren Konto zum Vereinsserver](docs/betrieb/vom-konto-zum-verein.md). Updates: `update.sh [--version X.Y.Z | --rollback]`. Entwickler können den Code per Git
 holen (`install.sh --ref v0.1.0 --repo URL`) und das Image selbst bauen (`docker build -t clubforge:dev .`).
 
 Vorlagen für Hetzner Cloud, AWS und Google Cloud (OpenTofu/cloud-init) liegen in [`deploy/cloud/`](deploy/cloud/README.md).

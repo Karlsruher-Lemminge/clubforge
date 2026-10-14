@@ -112,3 +112,133 @@ variable "age_recipient" {
   type        = string
   default     = ""
 }
+
+variable "short_name" {
+  description = "Kurzname des Vereins (Standard: Vereinsname)"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[^'\"$`\\\\]*$", var.short_name))
+    error_message = "Keine Anführungszeichen, kein $, Backtick oder Backslash."
+  }
+}
+
+variable "logo" {
+  description = "Logo für dunklen Grund (weiß/hell): https-Adresse einer SVG-, PNG-, WebP- oder JPEG-Datei bis 2 MB. Der Server lädt sie bei der Installation."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.logo == "" || can(regex("^https://[^'\" ]+\\.(svg|png|webp|jpe?g)(\\?[^'\" ]*)?$", lower(var.logo)))
+    error_message = "https-Adresse einer SVG-, PNG-, WebP- oder JPEG-Datei."
+  }
+}
+
+variable "logo_light" {
+  description = "Logo für hellen Grund (dunkel), z. B. für die Anmeldeseite im hellen Modus; wie logo"
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.logo_light == "" || can(regex("^https://[^'\" ]+\\.(svg|png|webp|jpe?g)(\\?[^'\" ]*)?$", lower(var.logo_light)))
+    error_message = "https-Adresse einer SVG-, PNG-, WebP- oder JPEG-Datei."
+  }
+}
+
+variable "favicon" {
+  description = "Symbol für den Browser-Tab (https-Adresse); ohne Angabe wird das Logo für hellen Grund bzw. das Logo genommen"
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.favicon == "" || can(regex("^https://[^'\" ]+\\.(svg|png|webp|jpe?g)(\\?[^'\" ]*)?$", lower(var.favicon)))
+    error_message = "https-Adresse einer SVG-, PNG-, WebP- oder JPEG-Datei."
+  }
+}
+
+variable "color_primary" {
+  description = "Hauptfarbe als #rrggbb (Schaltflächen, Links); leer = Standard"
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.color_primary == "" || can(regex("^#[0-9a-fA-F]{6}$", var.color_primary))
+    error_message = "Farbe der Form #rrggbb."
+  }
+}
+
+variable "color_dark" {
+  description = "Dunkle Farbe als #rrggbb (Kopfzeile, dunkler Grund; weißer Text muss darauf lesbar sein); leer = Standard"
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.color_dark == "" || can(regex("^#[0-9a-fA-F]{6}$", var.color_dark))
+    error_message = "Farbe der Form #rrggbb."
+  }
+}
+
+variable "color_accent" {
+  description = "Akzentfarbe als #rrggbb (auf dunklem Grund); leer = Standard"
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.color_accent == "" || can(regex("^#[0-9a-fA-F]{6}$", var.color_accent))
+    error_message = "Farbe der Form #rrggbb."
+  }
+}
+
+variable "color_signal" {
+  description = "Signalfarbe als #rrggbb (Ungelesen-Zähler); leer = Standard"
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.color_signal == "" || can(regex("^#[0-9a-fA-F]{6}$", var.color_signal))
+    error_message = "Farbe der Form #rrggbb."
+  }
+}
+
+variable "group_one" {
+  description = "Begriff für eine Gruppe (Einzahl), z. B. Gruppe; leer = Rudel"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[^'\"$`\\\\]*$", var.group_one))
+    error_message = "Keine Anführungszeichen, kein $, Backtick oder Backslash."
+  }
+}
+
+variable "group_other" {
+  description = "Begriff für mehrere Gruppen (Mehrzahl), z. B. Gruppen"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[^'\"$`\\\\]*$", var.group_other))
+    error_message = "Keine Anführungszeichen, kein $, Backtick oder Backslash."
+  }
+}
+
+variable "group_gender" {
+  description = "Grammatisches Geschlecht des Gruppenbegriffs: m, f oder n (leer = n)"
+  type        = string
+  default     = ""
+  validation {
+    condition     = contains(["", "m", "f", "n"], var.group_gender)
+    error_message = "m, f oder n."
+  }
+}
+
+variable "admin_first" {
+  description = "Vorname der ersten Admin-Person; mit admin_last legt der Installer das Konto gleich an (Einmalpasswort in /root/clubforge-erste-anmeldung.txt auf dem Server)"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[^'\"$`\\\\]*$", var.admin_first))
+    error_message = "Keine Anführungszeichen, kein $, Backtick oder Backslash."
+  }
+}
+
+variable "admin_last" {
+  description = "Nachname der ersten Admin-Person (siehe admin_first)"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[^'\"$`\\\\]*$", var.admin_last))
+    error_message = "Keine Anführungszeichen, kein $, Backtick oder Backslash."
+  }
+}

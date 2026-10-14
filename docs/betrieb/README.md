@@ -12,9 +12,11 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 
 | Seite | Wofür |
 |---|---|
+| [**Vom leeren Konto zum Vereinsserver**](vom-konto-zum-verein.md) | Schritt für Schritt bei Hetzner: Konto, DNS, Vereinsdesign, Server, Admin, Backup |
 | [Voraussetzungen und Kosten](voraussetzungen.md) | Was ihr braucht und was es kostet |
 | [DNS](dns.md) | Die drei Namen, typische Fehler |
 | [Installation](installation.md) | Installer, cloud-init, manuell, Vorlagen je Anbieter |
+| [Vereinsmarke](vereinsmarke.md) | Name, Logo, Farben und Begriffe beim Installieren und später ändern |
 | [Erster Login und Admin](erster-login.md) | Erste Person anlegen, Zitadel-Verwaltung |
 | [Mitglieder](mitglieder.md) | Woher die Mitglieder kommen, Testpersonen |
 | [Mail](mail.md) | SMTP, SPF, DKIM |
@@ -24,6 +26,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Fehlerbehebung](fehlerbehebung.md) | Häufige Fehler und Lösungen |
 | [Datenschutz](datenschutz.md) | Auftragsverarbeitung, Serverstandort, Verschlüsselung |
 | [Deinstallation](deinstallation.md) | Sauber abbauen |
+| [Erprobt](erprobt.md) | Was auf echter Hardware getestet ist |
 
 ## Was läuft wo
 

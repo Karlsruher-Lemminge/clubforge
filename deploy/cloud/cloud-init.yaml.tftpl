@@ -29,6 +29,9 @@ write_files:
 %{ if image != "" ~}
       args+=(--image '${image}')
 %{ endif ~}
+%{ for opt, val in brand_args ~}
+      args+=(${opt} '${val}')
+%{ endfor ~}
 %{ if age_recipient != "" ~}
       args+=(--age-recipient '${age_recipient}')
 %{ endif ~}

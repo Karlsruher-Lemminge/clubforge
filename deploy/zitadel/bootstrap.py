@@ -1,4 +1,4 @@
-"""Richtet Zitadel für den Spike ein: Projekt, OIDC-Apps (Web/BFF und Native) und fiktive Testpersonen.
+"""Richtet Zitadel ein: Projekt, OIDC-Apps (Web/BFF und Native) und fiktive Testpersonen.
 
 Läuft als einmaliger Container nach dem Start von Zitadel. Idempotent: Ergebnis liegt in
 /zitadel/bootstrap/oidc.json; existiert die Datei, entfällt die Einrichtung von Projekt, Apps und Testpersonen.
@@ -39,23 +39,42 @@ TEST_USERS = os.environ.get("BOOTSTRAP_TEST_USERS", "true").lower() != "false"
 # Dateien liegen unter /branding (deploy/branding); leer = nicht setzen.
 BRAND_DIR = "/branding"
 BRAND_MARKER = f"{BOOT}/branding.sha256"
+
+
+def _brand(name: str, *fallbacks: str) -> str:
+    """BRAND_* hat Vorrang; sonst die Vereinsmarke (CLUB_*), sonst der Standard (letzter Wert)."""
+    for v in (os.environ.get(name, ""), *fallbacks):
+        if v:
+            return v
+    return ""
+
+
+def _club_file(name: str) -> str:
+    """Dateiname unter /branding aus einem CLUB_*-Pfad (/branding/<datei>); leer, wenn nicht gesetzt oder nicht lokal."""
+    v = os.environ.get(name, "")
+    f = v[len("/branding/"):] if v.startswith("/branding/") else ""
+    return f if f and "/" not in f and os.path.exists(f"{BRAND_DIR}/{f}") else ""
+
+
+_dark = os.environ.get("CLUB_DARK", "")
 BRAND_COLORS = {
-    "primaryColor": os.environ.get("BRAND_PRIMARY", "#095291"),
-    "warnColor": os.environ.get("BRAND_WARN", "#b3261e"),
-    "backgroundColor": os.environ.get("BRAND_BACKGROUND", "#f4f7fb"),
-    "fontColor": os.environ.get("BRAND_FONT_COLOR", "#021934"),
-    "primaryColorDark": os.environ.get("BRAND_PRIMARY_DARK", "#76cae5"),
-    "warnColorDark": os.environ.get("BRAND_WARN_DARK", "#ff8a80"),
-    "backgroundColorDark": os.environ.get("BRAND_BACKGROUND_DARK", "#021934"),
-    "fontColorDark": os.environ.get("BRAND_FONT_COLOR_DARK", "#ffffff"),
+    "primaryColor": _brand("BRAND_PRIMARY", os.environ.get("CLUB_PRIMARY", ""), "#095291"),
+    "warnColor": _brand("BRAND_WARN", "#b3261e"),
+    "backgroundColor": _brand("BRAND_BACKGROUND", "#f4f7fb"),
+    "fontColor": _brand("BRAND_FONT_COLOR", _dark, "#021934"),
+    "primaryColorDark": _brand("BRAND_PRIMARY_DARK", os.environ.get("CLUB_PRIMARY_DARK", ""), os.environ.get("CLUB_ACCENT", ""), "#76cae5"),
+    "warnColorDark": _brand("BRAND_WARN_DARK", "#ff8a80"),
+    "backgroundColorDark": _brand("BRAND_BACKGROUND_DARK", _dark, "#021934"),
+    "fontColorDark": _brand("BRAND_FONT_COLOR_DARK", "#ffffff"),
 }
-# Asset-Pfad -> Dateiname unter /branding (Logo für hellen und dunklen Grund, Icon, Schrift)
+# Asset-Pfad -> Dateiname unter /branding (Logo für hellen und dunklen Grund, Icon, Schrift). Ohne BRAND_*-Angabe
+# kommen sie aus der Vereinsmarke: CLUB_LOGO_LIGHT (heller Grund), CLUB_LOGO (dunkler Grund), CLUB_FAVICON (Icon).
 BRAND_ASSETS = {
-    "logo": os.environ.get("BRAND_LOGO", ""),
-    "logo/dark": os.environ.get("BRAND_LOGO_DARK", ""),
-    "icon": os.environ.get("BRAND_ICON", ""),
-    "icon/dark": os.environ.get("BRAND_ICON_DARK", ""),
-    "font": os.environ.get("BRAND_FONT", ""),
+    "logo": _brand("BRAND_LOGO", _club_file("CLUB_LOGO_LIGHT")),
+    "logo/dark": _brand("BRAND_LOGO_DARK", _club_file("CLUB_LOGO")),
+    "icon": _brand("BRAND_ICON", _club_file("CLUB_FAVICON"), _club_file("CLUB_LOGO_LIGHT")),
+    "icon/dark": _brand("BRAND_ICON_DARK", _club_file("CLUB_FAVICON"), _club_file("CLUB_LOGO")),
+    "font": _brand("BRAND_FONT"),
 }
 BRAND_LANGUAGE = os.environ.get("BRAND_LANGUAGE", "de")
 

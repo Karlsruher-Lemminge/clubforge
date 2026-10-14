@@ -32,7 +32,7 @@ runs:
       with:
         context: e2e
         load: true
-        tags: clubforge-e2e:spike
+        tags: clubforge-e2e:dev
         cache-from: type=gha,scope=e2e
         cache-to: type=gha,scope=e2e,mode=max
 

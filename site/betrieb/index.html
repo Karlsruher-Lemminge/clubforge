@@ -18,6 +18,7 @@
       <a class="hide-s" href="#ablauf">Ablauf</a>
       <a class="hide-s" href="#voraussetzungen">Voraussetzungen</a>
       <a class="hide-s" href="#kosten">Kosten</a>
+      <a class="hide-s" href="#erprobt">Erprobt</a>
       <a class="hide-s" href="#danach">Danach</a>
       <a data-repo="" data-label="Quellcode" href="#danach" hidden>Quellcode</a>
     </nav>
@@ -29,7 +30,7 @@
   <div class="wrap">
     <div>
       <h1>Betrieb: <em>euer Server</em> in einem Abend</h1>
-      <p class="lead">Ein kleiner Server, drei Namen im DNS, ein Befehl. Das Zertifikat kommt automatisch von Let's Encrypt, Backups sind verschlüsselt, Sicherheitsupdates laufen von allein.</p>
+      <p class="lead">Ein kleiner Server, drei Namen im DNS, ein Befehl: mit Vereinsname, Logo und Farben, am Ende mit erster Admin-Person. Das Zertifikat kommt automatisch von Let's Encrypt, Backups sind verschlüsselt, Sicherheitsupdates laufen von allein.</p>
       <div class="btn-row">
         <span class="btn off" data-repo="/blob/main/docs/betrieb/README.md" data-label="Die Anleitung lesen">Die Anleitung liegt im Quellcode (folgt mit dem Pilot)</span>
         <a class="btn ghost" href="../">Zurück zur Übersicht</a>
@@ -44,10 +45,10 @@ sudo bash install.sh \
   --sync sync.mein-verein.example \
   --login login.mein-verein.example \
   --email vorstand@mein-verein.example \
-  --club "Mein Verein" --version 0.1.0
-
-<span class="c"># danach die erste Admin-Person</span>
-sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.example Vera Vorstand</pre>
+  --club "Mein Verein" --version 0.1.0 \
+  --logo https://mein-verein.example/logo-weiss.svg \
+  --primary '#117733' --dark '#0a2a14' \
+  --admin-first Vera --admin-last Vorstand</pre>
   </div>
 </section>
 
@@ -98,7 +99,22 @@ sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.example Ve
   </div>
 </section>
 
-<section id="danach">
+<section id="erprobt">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Erprobt</h2>
+      <p class="lead">Auf echter Hardware getestet, nicht nur beschrieben.</p>
+    </div>
+    <div class="grid">
+      <div class="card"><h3>Hetzner CAX11, 14.10.2026</h3><p>2 vCPU arm64, 4 GB RAM, Ubuntu 24.04, Falkenstein, mit der OpenTofu-Vorlage. Vom Booten bis zum grünen Check unter 20 Minuten, echte Let's-Encrypt-Zertifikate für alle drei Namen.</p></div>
+      <div class="card"><h3>Backup und Restore-Test</h3><p>Sechs verschlüsselte Dateien, 676 KB; der Restore-Test in einem Wegwerf-Container bestanden.</p></div>
+      <div class="card"><h3>Im Betrieb</h3><p>Etwa 1,2 von 3,8 GB Arbeitsspeicher und 22 % von 40 GB Platte belegt.</p></div>
+      <div class="card"><h3>Eigenes Design</h3><p>Name, Logo, Farben und Begriffe kommen beim Installieren mit und lassen sich später ohne Neuinstallation ändern; Web-App und Anmeldeseite folgen dem Verein.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="danach" class="alt">
   <div class="wrap">
     <div class="sec-head">
       <h2>Und danach?</h2>

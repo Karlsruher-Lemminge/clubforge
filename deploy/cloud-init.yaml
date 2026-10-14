@@ -30,6 +30,20 @@ write_files:
       # per Download und sha256sum geprüft), trägt sie bei INSTALL_SHA256 ein.
       INSTALL_URL="https://cygnusb.github.io/clubforge-site/install.sh"
       INSTALL_SHA256=""
+      # Vereinsmarke (alles optional, später änderbar mit /opt/clubforge/deploy/branding.sh): Logos als https-Adresse (SVG/PNG, bis 2 MB),
+      # Farben als #rrggbb, Begriff für Gruppen
+      LOGO=""            # Logo für dunklen Grund (weiß/hell)
+      LOGO_LIGHT=""      # Logo für hellen Grund (dunkel), z. B. Anmeldeseite
+      FAVICON=""
+      COLOR_PRIMARY=""   # z. B. #117733
+      COLOR_DARK=""      # Kopfzeile, weißer Text muss lesbar sein
+      COLOR_ACCENT=""
+      GROUP_ONE=""       # z. B. Gruppe
+      GROUP_OTHER=""     # z. B. Gruppen
+      GROUP_GENDER=""    # m, f oder n
+      # Erste Admin-Person gleich anlegen (E-Mail = ADMIN_EMAIL); das Einmalpasswort steht danach in /root/clubforge-erste-anmeldung.txt
+      ADMIN_FIRST=""
+      ADMIN_LAST=""
       # Öffentlicher age-Schlüssel (age1…) für Backups; leer = ein Schlüsselpaar wird erzeugt und liegt in /root/clubforge-backup-key.txt
       AGE_RECIPIENT=""
       # --------------------------------------------------------------------------------------------
@@ -48,6 +62,16 @@ write_files:
       args=(--yes --app "$APP_HOST" --sync "$SYNC_HOST" --login "$LOGIN_HOST" --email "$ADMIN_EMAIL" --club "$CLUB_NAME")
       [ -z "$VERSION" ] || args+=(--version "$VERSION")
       [ -z "$IMAGE" ] || args+=(--image "$IMAGE")
+      [ -z "$LOGO" ] || args+=(--logo "$LOGO")
+      [ -z "$LOGO_LIGHT" ] || args+=(--logo-light "$LOGO_LIGHT")
+      [ -z "$FAVICON" ] || args+=(--favicon "$FAVICON")
+      [ -z "$COLOR_PRIMARY" ] || args+=(--primary "$COLOR_PRIMARY")
+      [ -z "$COLOR_DARK" ] || args+=(--dark "$COLOR_DARK")
+      [ -z "$COLOR_ACCENT" ] || args+=(--accent "$COLOR_ACCENT")
+      [ -z "$GROUP_ONE" ] || args+=(--group-one "$GROUP_ONE")
+      [ -z "$GROUP_OTHER" ] || args+=(--group-other "$GROUP_OTHER")
+      [ -z "$GROUP_GENDER" ] || args+=(--group-gender "$GROUP_GENDER")
+      [ -z "$ADMIN_FIRST" ] || args+=(--admin-first "$ADMIN_FIRST" --admin-last "$ADMIN_LAST")
       [ -z "$AGE_RECIPIENT" ] || args+=(--age-recipient "$AGE_RECIPIENT")
       exec bash /root/install.sh "${args[@]}"
 

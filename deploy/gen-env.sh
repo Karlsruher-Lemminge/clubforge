@@ -7,6 +7,8 @@
 # Produktivmodus (drei Hostnamen auf 443, Zertifikat von Let's Encrypt, siehe docs/betrieb/):
 #   ./gen-env.sh --public --app app.example.org --sync sync.example.org --login login.example.org \
 #                --email admin@example.org [--club "Mein Verein"] [--smtp-host …] [--age-recipient age1…]
+#                [--logo DATEI|https://… --logo-light … --favicon … --primary #rrggbb --dark … --accent … --signal …
+#                 --short-name … --group-one Gruppe --group-other Gruppen --group-gender f]   (Vereinsmarke, siehe branding.sh)
 # Das Image kommt aus der Umgebung (install.sh setzt sie): CLUBFORGE_IMAGE (z. B. docker.io/cygnusbn/clubforge) und
 # CLUBFORGE_VERSION (z. B. 0.1.0). Ohne beides baut Compose das Image aus dem Quelltext (Entwicklung).
 # Fehlende Angaben im Produktivmodus werden bei interaktivem Aufruf erfragt. Die Hostnamen lassen sich später nicht mehr
@@ -15,6 +17,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 if [ -e .env ]; then echo ".env existiert bereits – nichts geändert" >&2; exit 0; fi
 
+brand_args=()
 public=0 app_host="" sync_host="" login_host="" acme_email="" club_arg=""
 smtp_host="" smtp_port="" smtp_user="" smtp_security="" smtp_from="" age_recipient="" bind="0.0.0.0"
 if [[ "${1:-}" == --* ]]; then
@@ -22,8 +25,9 @@ if [[ "${1:-}" == --* ]]; then
 		opt="$1"
 		case "$opt" in
 		--public) public=1; shift; continue ;;
-		--help | -h) sed -n '2,10p' "$0"; exit 0 ;;
+		--help | -h) sed -n '2,16p' "$0"; exit 0 ;;
 		--app | --sync | --login | --email | --club | --smtp-host | --smtp-port | --smtp-user | --smtp-security | --smtp-from | --age-recipient | --bind-ip) ;;
+		--short-name | --logo | --logo-light | --favicon | --primary | --dark | --accent | --signal | --primary-dark | --group-one | --group-other | --group-gender) ;;
 		*) echo "Unbekannte Option: $opt" >&2; exit 2 ;;
 		esac
 		[ $# -ge 2 ] || { echo "Wert für $opt fehlt" >&2; exit 2; }
@@ -42,6 +46,9 @@ if [[ "${1:-}" == --* ]]; then
 		--smtp-from) smtp_from="$val" ;;
 		--age-recipient) age_recipient="$val" ;;
 		--bind-ip) bind="$val" ;;
+		# Vereinsmarke: Prüfung, Logo-Dateien und .env-Werte übernimmt branding.sh (siehe dort)
+		--short-name | --logo | --logo-light | --favicon | --primary | --dark | --accent | --signal | --primary-dark | --group-one | --group-other | --group-gender)
+			brand_args+=("$opt" "$val") ;;
 		esac
 	done
 	[ "$public" = 1 ] || { echo "Optionen brauchen --public (Testmodus: gen-env.sh <hostname> [bind-ip])" >&2; exit 2; }
@@ -113,7 +120,7 @@ BOOTSTRAP_TEST_USERS=false
 EOF
 	else
 		cat <<EOF
-COMPOSE_PROJECT_NAME=clubforge-spike
+COMPOSE_PROJECT_NAME=clubforge
 PUBLIC_HOST=${host}
 BIND_IP=${bind}
 APP_PORT=8443
@@ -234,3 +241,7 @@ EOF
 	fi
 } >.env
 echo ".env geschrieben"
+# Vereinsmarke (Logo, Farben, Begriffe): prüft die Werte und legt Dateien unter branding/ ab; startet nichts
+if [ ${#brand_args[@]} -gt 0 ]; then
+	if ! ./branding.sh --no-apply "${brand_args[@]}"; then rm -f .env; echo "Vereinsmarke ungültig, .env wieder entfernt" >&2; exit 2; fi
+fi
