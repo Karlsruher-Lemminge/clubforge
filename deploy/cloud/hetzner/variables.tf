@@ -81,16 +81,43 @@ variable "dns_zone" {
   default     = ""
 }
 
-variable "repo_url" {
-  description = "Git-Adresse des clubforge-Codes"
-  type        = string
-  default     = "https://github.com/cygnusb/clubforge.git"
-}
-
-variable "ref" {
-  description = "Version (Git-Tag, z. B. v0.1.0); leer = neuestes Tag"
+variable "clubforge_version" {
+  description = "Version von clubforge, z. B. 0.1.0 (Image-Tag ohne v); leer = neueste"
   type        = string
   default     = ""
+
+  validation {
+    condition     = var.clubforge_version == "" || can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.-]+)?$", var.clubforge_version))
+    error_message = "Die Version hat die Form x.y.z (ohne v), z. B. 0.1.0."
+  }
+}
+
+variable "clubforge_image" {
+  description = "Image-Name in der Registry, ohne Tag. Leer = docker.io/cygnusbn/clubforge (Alternative: ghcr.io/cygnusb/clubforge)"
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.clubforge_image == "" || can(regex("^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)+$", var.clubforge_image))
+    error_message = "Der Image-Name hat die Form registry/konto/name, ohne Tag."
+  }
+}
+
+variable "install_url" {
+  description = "Adresse des Installationsskripts. Es kommt von der Projektwebseite, nicht aus dem (privaten) Git-Repository."
+  type        = string
+  default     = "https://cygnusb.github.io/clubforge-site/install.sh"
+}
+
+variable "install_sha256" {
+  description = "Erwartete SHA-256-Prüfsumme von install.sh (hex). Leer = die Prüfsumme neben dem Skript auf der Webseite (schützt vor Übertragungsfehlern, nicht vor einer manipulierten Webseite)."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.install_sha256 == "" || can(regex("^[0-9a-f]{64}$", var.install_sha256))
+    error_message = "install_sha256 ist ein SHA-256 in Kleinbuchstaben-Hex (64 Zeichen)."
+  }
 }
 
 variable "age_recipient" {

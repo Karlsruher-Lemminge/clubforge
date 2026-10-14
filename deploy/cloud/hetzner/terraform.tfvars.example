@@ -12,5 +12,5 @@ ssh_public_key = "ssh-ed25519 AAAA… name@rechner"
 # server_backups    = true
 # volume_size_gb    = 20
 # dns_zone          = "mein-verein.example"
-# ref               = "v0.1.0"
+# clubforge_version = "0.1.0"
 # age_recipient     = "age1…"

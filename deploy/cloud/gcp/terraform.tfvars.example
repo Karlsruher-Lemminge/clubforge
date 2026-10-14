@@ -12,5 +12,5 @@ ssh_public_key = "ssh-ed25519 AAAA… name@rechner"
 # zone              = "europe-west3-a"
 # ssh_allowed_cidrs = ["203.0.113.7/32"]
 # machine_type      = "e2-medium"
-# ref               = "v0.1.0"
+# clubforge_version = "0.1.0"
 # age_recipient     = "age1…"

@@ -11,5 +11,5 @@ ssh_public_key = "ssh-ed25519 AAAA… name@rechner"
 # ssh_allowed_cidrs = ["203.0.113.7/32"]
 # instance_type     = "t4g.medium"
 # architecture      = "arm64"
-# ref               = "v0.1.0"
+# clubforge_version = "0.1.0"
 # age_recipient     = "age1…"

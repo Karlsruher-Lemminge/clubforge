@@ -78,6 +78,12 @@ if [ ! -f "$DEPLOY_DIR/.env" ]; then
 	log "Keine deploy/.env vorhanden: wird aus dem Backup geholt"
 	(umask 077 && dec config.tar.age | tar -C "$DEPLOY_DIR" -xf -)
 	[ -f "$DEPLOY_DIR/.env" ] || die "Die .env fehlt im Backup"
+	# install.sh --restore setzt die gewählte Version (das Image und die Betriebsdateien dazu liegen schon da)
+	if [ -n "${CLUBFORGE_VERSION:-}" ]; then
+		envset CLUBFORGE_IMAGE "${CLUBFORGE_IMAGE:-docker.io/cygnusbn/clubforge}"
+		envset CLUBFORGE_VERSION "$CLUBFORGE_VERSION"
+		case "$(envget COMPOSE_FILE)" in *compose.registry.yaml*) ;; *) envset COMPOSE_FILE "$(envget COMPOSE_FILE compose.yaml:compose.public.yaml):compose.registry.yaml" ;; esac
+	fi
 fi
 proj="$(project)"
 if [ "$yes" != 1 ]; then

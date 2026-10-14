@@ -4,14 +4,16 @@ provider "hcloud" {
 
 locals {
   user_data = templatefile("${path.module}/../cloud-init.yaml.tftpl", {
-    app_host      = var.app_host
-    sync_host     = var.sync_host
-    login_host    = var.login_host
-    admin_email   = var.admin_email
-    club_name     = var.club_name
-    repo_url      = var.repo_url
-    ref           = var.ref
-    age_recipient = var.age_recipient
+    app_host       = var.app_host
+    sync_host      = var.sync_host
+    login_host     = var.login_host
+    admin_email    = var.admin_email
+    club_name      = var.club_name
+    version        = var.clubforge_version
+    image          = var.clubforge_image
+    install_url    = var.install_url
+    install_sha256 = var.install_sha256
+    age_recipient  = var.age_recipient
   })
   labels = { app = "clubforge" }
 }

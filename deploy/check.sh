@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gesundheitsprüfung: DNS, Zertifikat, alle drei Endpunkte, Instanz-Manifest, Version, Dienste, Backup, Platte.
+# Gesundheitsprüfung: Image und Version, DNS, Zertifikat, alle drei Endpunkte, Instanz-Manifest, Version, Dienste, Backup, Platte.
 # Aufruf: deploy/check.sh [--wait SEKUNDEN] [--no-dns]
 #   --wait N    bis zu N Sekunden auf die Erreichbarkeit warten (nach der Installation: Zertifikat und Zitadel brauchen Zeit)
 #   --no-dns    DNS-Vergleich überspringen (z. B. im Testaufbau ohne öffentliche Namen)
@@ -58,6 +58,15 @@ probe() { # probe <Beschriftung> <URL> <erwarteter Code-Bereich: Regex>
 	if [ "$code" = 000 ]; then bad "$1: keine Verbindung ($(printf '%s' "$err" | tr '\n' ' ' | cut -c1-120))"; else bad "$1: Antwort $code"; fi
 	return 1
 }
+
+section "Image und Version"
+if image_mode; then
+	ok "Image $(image_name):$(envget CLUBFORGE_VERSION)"
+else
+	ok "Entwicklungsinstallation: Image wird aus dem Quelltext gebaut (Version $(installed_version))"
+fi
+run_img="$(dc ps --format '{{.Image}}' api 2>/dev/null | head -n 1)"
+[ -z "$run_img" ] || ok "api läuft mit $run_img"
 
 section "Dienste ($(project))"
 want="postgres zitadel-api zitadel-login powersync api worker caddy"

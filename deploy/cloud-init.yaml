@@ -4,9 +4,10 @@
 # Vor dem Start: DNS-Einträge für die drei Namen auf die öffentliche IP des Servers setzen (siehe docs/betrieb/dns.md);
 # sonst bricht die Installation bei der DNS-Prüfung ab (Protokoll: /var/log/clubforge-install.log).
 #
+# Der Server holt das Installationsskript von der Projektwebseite und das fertige Image aus der Registry; er braucht
+# weder Git noch Zugangsdaten zum Repository.
 # Hinweis: user-data ist auf dem Server und beim Anbieter lesbar. Hier keine Passwörter eintragen; ein SMTP-Passwort
-# nach der Installation in /opt/clubforge/deploy/.env ergänzen. Ein privates Git-Repository braucht eine URL mit
-# Lesezugriff (Deploy-Token); besser ist ein öffentliches Repository.
+# nach der Installation in /opt/clubforge/deploy/.env ergänzen.
 write_files:
   - path: /root/clubforge-install.sh
     permissions: "0700"
@@ -21,22 +22,34 @@ write_files:
       LOGIN_HOST="login.mein-verein.example"
       ADMIN_EMAIL="admin@mein-verein.example"
       CLUB_NAME="Mein Verein"
-      REPO_URL="https://github.com/cygnusb/clubforge.git"
-      # Version: Git-Tag (z. B. v0.1.0); leer = neuestes Tag
-      REF=""
+      # Version (z. B. 0.1.0, ohne v); leer = neueste
+      VERSION=""
+      # Image ohne Tag; leer = docker.io/cygnusbn/clubforge (Alternative: ghcr.io/cygnusb/clubforge)
+      IMAGE=""
+      # Installationsskript und seine Prüfsumme. Wer die Prüfsumme selbst festlegen will (aus dem GitHub-Release oder
+      # per Download und sha256sum geprüft), trägt sie bei INSTALL_SHA256 ein.
+      INSTALL_URL="https://cygnusb.github.io/clubforge-site/install.sh"
+      INSTALL_SHA256=""
       # Öffentlicher age-Schlüssel (age1…) für Backups; leer = ein Schlüsselpaar wird erzeugt und liegt in /root/clubforge-backup-key.txt
       AGE_RECIPIENT=""
       # --------------------------------------------------------------------------------------------
 
       export DEBIAN_FRONTEND=noninteractive
       apt-get update -qq
-      apt-get install -y -qq git ca-certificates
-      rm -rf /root/clubforge-src
-      git clone -q "$REPO_URL" /root/clubforge-src
-      args=(--yes --app "$APP_HOST" --sync "$SYNC_HOST" --login "$LOGIN_HOST" --email "$ADMIN_EMAIL" --club "$CLUB_NAME" --repo "$REPO_URL")
-      [ -z "$REF" ] || { git -C /root/clubforge-src checkout -q "$REF"; args+=(--ref "$REF"); }
+      apt-get install -y -qq ca-certificates curl
+      cd /root
+      curl -fsSL -o install.sh "$INSTALL_URL"
+      if [ -n "$INSTALL_SHA256" ]; then
+        echo "$INSTALL_SHA256  install.sh" | sha256sum -c -
+      else
+        curl -fsSL -o install.sh.sha256 "$INSTALL_URL.sha256"
+        echo "$(cut -d' ' -f1 install.sh.sha256)  install.sh" | sha256sum -c -
+      fi
+      args=(--yes --app "$APP_HOST" --sync "$SYNC_HOST" --login "$LOGIN_HOST" --email "$ADMIN_EMAIL" --club "$CLUB_NAME")
+      [ -z "$VERSION" ] || args+=(--version "$VERSION")
+      [ -z "$IMAGE" ] || args+=(--image "$IMAGE")
       [ -z "$AGE_RECIPIENT" ] || args+=(--age-recipient "$AGE_RECIPIENT")
-      exec /root/clubforge-src/deploy/install.sh "${args[@]}"
+      exec bash /root/install.sh "${args[@]}"
 
 runcmd:
   - [/root/clubforge-install.sh]

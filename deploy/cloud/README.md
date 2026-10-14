@@ -39,6 +39,9 @@ den Dauerbetrieb den Zustand sichern (oder ein Remote-Backend konfigurieren).
 
 ## Die cloud-init-Vorlage
 
-[`cloud-init.yaml.tftpl`](cloud-init.yaml.tftpl) ist der gemeinsame Baustein: sie schreibt ein Skript, das den Code klont
-und `install.sh --yes` aufruft. Wer ohne OpenTofu per Hand einen Server anlegt, nimmt
+[`cloud-init.yaml.tftpl`](cloud-init.yaml.tftpl) ist der gemeinsame Baustein: sie schreibt ein Skript, das `install.sh` von der
+Projektseite lädt (Prüfsumme wie dort veröffentlicht oder die selbst eingetragene `install_sha256`) und `install.sh --yes`
+aufruft; der Installer zieht dann das fertige Image. Git oder Zugangsdaten zum Repository braucht der Server nicht.
+Steuerbar über `clubforge_version` (z. B. `0.1.0`; leer = neueste), `clubforge_image` (leer = `docker.io/cygnusbn/clubforge`),
+`install_url` und `install_sha256`. Wer ohne OpenTofu per Hand einen Server anlegt, nimmt
 [`deploy/cloud-init.yaml`](../cloud-init.yaml) (dieselbe Einrichtung als fertige Datei zum Anpassen).

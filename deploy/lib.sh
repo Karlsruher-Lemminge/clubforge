@@ -37,3 +37,57 @@ need_cmd() { for c in "$@"; do command -v "$c" >/dev/null 2>&1 || die "Programm 
 app_origin() { envget APP_ORIGIN "https://$(envget PUBLIC_HOST):$(envget APP_PORT 8443)"; }
 sync_origin() { envget SYNC_ORIGIN "https://$(envget PUBLIC_HOST):$(envget SYNC_PORT 8444)"; }
 login_origin() { envget LOGIN_ORIGIN "https://$(envget PUBLIC_HOST):$(envget LOGIN_PORT 8445)"; }
+
+# envset <SCHLÜSSEL> <WERT>: setzt den Wert in deploy/.env (ersetzt die letzte Zeile bzw. hängt an), Rechte bleiben erhalten
+envset() {
+	local tmp
+	tmp="$(mktemp "$DEPLOY_DIR/.env.XXXXXX")"
+	if grep -q "^$1=" "$DEPLOY_DIR/.env"; then
+		awk -v k="$1" -v v="$2" 'BEGIN { n = length(k) + 1 } index($0, k "=") == 1 { print k "=" v; next } { print }' "$DEPLOY_DIR/.env" >"$tmp"
+	else
+		{ cat "$DEPLOY_DIR/.env"; printf '%s=%s\n' "$1" "$2"; } >"$tmp"
+	fi
+	cat "$tmp" >"$DEPLOY_DIR/.env" && rm -f "$tmp"
+}
+
+# ---- Image-Betrieb (CLUBFORGE_VERSION in .env) und Git-Betrieb (Entwickler: Checkout, Image wird gebaut)
+image_mode() { [ -n "$(envget CLUBFORGE_VERSION)" ]; }
+image_name() { envget CLUBFORGE_IMAGE docker.io/cygnusbn/clubforge; }
+# Installierte Version: Image-Betrieb aus .env, sonst VERSION bzw. Git-Beschreibung
+installed_version() {
+	if image_mode; then envget CLUBFORGE_VERSION
+	elif [ -d "$REPO_DIR/.git" ]; then git -C "$REPO_DIR" describe --tags --always 2>/dev/null || echo unbekannt
+	else tr -d '[:space:]' <"$REPO_DIR/VERSION" 2>/dev/null || echo unbekannt; fi
+}
+# image_version <Image:Tag>: Versionsnummer, die im Image steht (/opt/clubforge/deploy/VERSION)
+image_version() { docker run --rm --pull=never --entrypoint cat "$1" /opt/clubforge/deploy/VERSION 2>/dev/null | tr -d '[:space:]'; }
+# image_extract_deploy <Image:Tag> <Zielverzeichnis>: die Betriebsdateien aus dem Image (kein Git nötig)
+image_extract_deploy() {
+	local cid
+	cid="$(docker create --pull=never "$1")" || return 1
+	mkdir -p "$2"
+	if docker cp "$cid:/opt/clubforge/deploy/." "$2" >/dev/null; then docker rm -f "$cid" >/dev/null; else docker rm -f "$cid" >/dev/null 2>&1; return 1; fi
+}
+# copy_missing <Quelle> <Ziel>: kopiert nur Dateien, die im Ziel fehlen (cp -n meldet je nach System Fehler beim Überspringen)
+copy_missing() {
+	local f
+	[ -d "$1" ] || return 0
+	(cd "$1" && find . -type f) | while IFS= read -r f; do
+		[ -e "$2/$f" ] || { mkdir -p "$(dirname "$2/$f")" && cp -p "$1/$f" "$2/$f"; }
+	done
+}
+# deploy_sync <frisch entpackte Dateien>: übernimmt sie nach deploy/. Nicht angetastet werden .env, .update-state,
+# caddy/extra/*.caddy und vorhandene Dateien in branding/ (eigenes Branding); Dateien, die die vorige Version brachte
+# und die neue nicht mehr kennt, werden entfernt (Liste in .managed). tar -U legt Dateien neu an statt sie zu überschreiben,
+# damit ein laufendes update.sh nicht mitten im Lesen verändert wird.
+deploy_sync() {
+	local src="$1" old="$DEPLOY_DIR/.managed" f
+	( cd "$src" && find . -type f ! -path './branding/*' | sort ) >"$src.list.new"
+	if [ -f "$old" ]; then
+		while IFS= read -r f; do grep -qxF -- "$f" "$src.list.new" || rm -f -- "${DEPLOY_DIR:?}/$f"; done <"$old"
+	fi
+	mkdir -p "$DEPLOY_DIR/branding"
+	copy_missing "$src/branding" "$DEPLOY_DIR/branding"
+	(cd "$src" && tar -cf - --exclude='./branding' .) | (cd "$DEPLOY_DIR" && tar -xpUf -)
+	mv "$src.list.new" "$old"
+}

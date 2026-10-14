@@ -7,6 +7,8 @@
 # Produktivmodus (drei Hostnamen auf 443, Zertifikat von Let's Encrypt, siehe docs/betrieb/):
 #   ./gen-env.sh --public --app app.example.org --sync sync.example.org --login login.example.org \
 #                --email admin@example.org [--club "Mein Verein"] [--smtp-host …] [--age-recipient age1…]
+# Das Image kommt aus der Umgebung (install.sh setzt sie): CLUBFORGE_IMAGE (z. B. docker.io/cygnusbn/clubforge) und
+# CLUBFORGE_VERSION (z. B. 0.1.0). Ohne beides baut Compose das Image aus dem Quelltext (Entwicklung).
 # Fehlende Angaben im Produktivmodus werden bei interaktivem Aufruf erfragt. Die Hostnamen lassen sich später nicht mehr
 # ändern, ohne Zitadel neu einzurichten (Zitadel legt seine Domain bei der ersten Initialisierung fest).
 set -euo pipefail
@@ -73,13 +75,20 @@ for v in "$club_arg" "$smtp_from" "$smtp_user" "$smtp_host"; do
 done
 case "${CF_SMTP_PASSWORD:-}" in *\'* | *$'\n'*) echo "CF_SMTP_PASSWORD darf kein ' und keinen Zeilenumbruch enthalten" >&2; exit 2 ;; esac
 [ -z "$club_arg" ] || CLUB_NAME="$club_arg"
+image_lines="" registry_file=""
+if [ -n "${CLUBFORGE_VERSION:-}" ]; then
+	[[ "$CLUBFORGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]] ||
+		{ echo "Ungültige CLUBFORGE_VERSION: $CLUBFORGE_VERSION (erwartet x.y.z)" >&2; exit 2; }
+	image_lines="CLUBFORGE_IMAGE=${CLUBFORGE_IMAGE:-docker.io/cygnusbn/clubforge}"$'\n'"CLUBFORGE_VERSION=${CLUBFORGE_VERSION}"
+	[ "$public" = 0 ] || registry_file=":compose.registry.yaml"
+fi
 umask 077
 {
 	if [ "$public" = 1 ]; then
 		cat <<EOF
 # Produktivmodus: Caddy holt Zertifikate selbst (compose.public.yaml). Die Hostnamen sind nach dem ersten Start fest.
 COMPOSE_PROJECT_NAME=clubforge
-COMPOSE_FILE=compose.yaml:compose.public.yaml
+COMPOSE_FILE=compose.yaml:compose.public.yaml${registry_file}
 TLS_MODE=acme
 PUBLIC_HOST=${app_host}
 APP_HOST=${app_host}
@@ -117,6 +126,10 @@ EOF
 	fi
 	cat <<EOF
 
+# Fertiges Image aus der Registry (im Produktivmodus mit compose.registry.yaml); update.sh stellt die Version um, nie
+# "latest" eintragen. Ohne diese Zeilen baut Compose das Image aus dem Quelltext (Git-Weg für Entwickler).
+${image_lines}
+
 POSTGRES_PASSWORD=$(rnd)
 CF_OWNER_PASSWORD=$(rnd)
 CF_API_PASSWORD=$(rnd)
@@ -145,8 +158,11 @@ TEST_USER_PASSWORD=Test-$(rnd 12)!1
 # BRAND_LANGUAGE=de
 # Nach Änderungen: docker compose run --rm zitadel-bootstrap && docker compose restart zitadel-login (die Login-App cached das Branding)
 
-# Vereinsmarke der Web-App (Build-Argumente des Dienstes web). Beim Erzeugen aus der Umgebung übernehmbar, z. B.
-# Logo (weiß, für dunklen Grund) und Favicon liegen in deploy/branding und werden unter /branding/ ausgeliefert.
+# Vereinsmarke. Der Server liefert sie im Instanz-Manifest, die Web-App und die native App lesen sie dort zur Laufzeit
+# (dasselbe Image passt für jeden Verein). Nach einer Änderung: docker compose up -d --force-recreate api. Beim Erzeugen
+# aus der Umgebung übernehmbar, z. B.
+# Logo (weiß, für dunklen Grund) und Favicon (SVG oder PNG) liegen in deploy/branding und werden unter /branding/
+# ausgeliefert; sie bleiben bei Updates erhalten.
 # Leer lassen heißt: Name „Clubforge“, kein Logo, Standardfarben (#095291, #021934, #76cae5, #e8590c).
 CLUB_NAME="${CLUB_NAME:-Clubforge}"
 CLUB_LOGO=${CLUB_LOGO:-}
