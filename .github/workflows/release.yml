@@ -134,7 +134,7 @@ jobs:
           username: cygnusbn
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: cygnusbn/clubforge
-          short-description: "Vereinsverwaltung für Sportvereine: Termine, Zusagen, Gruppen, Chat. Server, Web-App und Betriebsdateien in einem Image."
+          short-description: "Vereins-App für Sportvereine: Termine, Zusagen, Gruppen, Chat. Server und Web-App in einem Image."
           readme-filepath: deploy/DOCKERHUB.md
 
   release:
