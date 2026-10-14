@@ -3,7 +3,7 @@
 Diese Anleitung führt Schritt für Schritt von einem frischen Hetzner-Konto zu einem laufenden clubforge im Design des Vereins,
 mit Zertifikat, Backup und erster Admin-Person. Sie nutzt die OpenTofu-Vorlage [`deploy/cloud/hetzner`](../../deploy/cloud/hetzner/README.md).
 Wer lieber auf einem schon gemieteten Server per SSH installiert, nimmt [Installation, Weg A](installation.md#a-installer).
-Dauer: etwa eine Stunde, davon die meiste Zeit Warten auf DNS und Installation. Der Ablauf ist auf echter Hardware erprobt
+Dauer: etwa eine Stunde, davon die meiste Zeit Konto, DNS und Warten auf die DNS-Verbreitung; die Installation selbst dauert wenige Minuten. Der Ablauf ist auf echter Hardware erprobt
 ([Erprobt](erprobt.md)).
 
 ## Was ihr vorher braucht
