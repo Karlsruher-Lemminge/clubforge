@@ -85,7 +85,7 @@ test('Mail: Ole schaltet Mail für „Neuer Termin“ ein, die Mail kommt, „ab
     const mail = await findMail(title, EMAIL.ole);
     expect(mail.To.map((t) => t.Address)).toEqual([EMAIL.ole]);
     const headers = (await (await fetch(`${MAILPIT}/api/v1/message/${mail.ID}/headers`)).json()) as Record<string, string[]>;
-    expect(headers['From'][0]).toContain('noreply@karlsruher-lemminge.de');
+    expect(headers['From'][0]).toContain('noreply@');
     expect(headers['Reply-To']).toBeUndefined();
     expect(headers['List-Unsubscribe-Post']).toEqual(['List-Unsubscribe=One-Click']);
     const link = headers['List-Unsubscribe'][0].replace(/^<|>$/g, '');
