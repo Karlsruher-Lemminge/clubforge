@@ -99,7 +99,8 @@ def match_member(claims: dict) -> UUID:
         raise Problem(403, "email_not_verified", "E-Mail-Adresse ist in Zitadel nicht bestätigt")
     with tx() as conn:
         rows = conn.execute(
-            text("SELECT id, status, zitadel_sub FROM member WHERE zitadel_sub = :s OR lower(email) = :e"),
+            text("""SELECT id, status, app_blocked_at, zitadel_sub FROM member
+                    WHERE zitadel_sub = :s OR lower(email) = :e"""),
             {"s": sub, "e": email},
         ).all()
         by_sub = [r for r in rows if r.zitadel_sub == sub]
@@ -111,6 +112,8 @@ def match_member(claims: dict) -> UUID:
         m = candidates[0]
         if m.status != "active":
             raise Problem(403, "not_member", "Mitgliedschaft nicht aktiv")
+        if m.app_blocked_at is not None:  # App-Sperre (F-CHAT-08 AK6, F-ADM-05), unabhängig vom Status
+            raise Problem(403, "app_blocked", "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein.")
         if m.zitadel_sub is None:
             conn.execute(text("UPDATE member SET zitadel_sub = :s, updated_at = now() WHERE id = :id"),
                          {"s": sub, "id": m.id})
@@ -151,7 +154,8 @@ def _load_session(raw: str, rotate: bool) -> tuple[Principal, str | None]:
     fail: Problem | None = None
     with tx() as conn:
         s = conn.execute(
-            text("""SELECT s.*, m.status AS member_status FROM session s JOIN member m ON m.id = s.member_id
+            text("""SELECT s.*, m.status AS member_status, m.app_blocked_at
+                    FROM session s JOIN member m ON m.id = s.member_id
                     WHERE s.id = :id FOR UPDATE OF s"""), {"id": sid}
         ).one_or_none()
         h = _hash(secret)
@@ -169,6 +173,8 @@ def _load_session(raw: str, rotate: bool) -> tuple[Principal, str | None]:
             fail = Problem(401, "session_expired")
         elif s.member_status != "active":
             revoke_reason = "member_inactive"
+        elif s.app_blocked_at is not None:
+            revoke_reason = "app_blocked"
         if revoke_reason:
             # Widerruf wird festgeschrieben, bevor der Fehler die Anfrage beendet
             conn.execute(text("UPDATE session SET revoked_at = now(), revoked_reason = :r WHERE id = :id"),
@@ -196,7 +202,8 @@ def session_active(sid: UUID) -> bool:
     with tx() as conn:
         return bool(conn.execute(
             text("""SELECT 1 FROM session s JOIN member m ON m.id = s.member_id
-                    WHERE s.id = :id AND s.revoked_at IS NULL AND m.status = 'active'"""), {"id": sid}
+                    WHERE s.id = :id AND s.revoked_at IS NULL AND m.status = 'active'
+                      AND m.app_blocked_at IS NULL"""), {"id": sid}
         ).first())
 
 
@@ -286,7 +293,7 @@ def auth_config() -> AuthConfigOut:
 # Nur der Code steht in der URL, nie Freitext.
 LOGIN_ERRORS = frozenset({
     "not_member", "member_conflict", "email_not_verified", "invalid_state", "oidc_error",
-    "token_exchange_failed", "invalid_id_token", "server_unavailable",
+    "token_exchange_failed", "invalid_id_token", "server_unavailable", "app_blocked",
 })
 
 

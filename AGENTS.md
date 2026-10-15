@@ -160,7 +160,10 @@ einfügen (`_set_links` in `server/clubforge/events.py`).
   `report_target_type`. Schreiben prüft `conduct.check_can_write` (Schreibsperre, Verhaltensregeln) in
   `chats._check_can_post`; gibt es `club_rules`, braucht jede schreibende Person eine `rules_acceptance` der aktuellen
   Version (Seed bestätigt für alle, Tests mit neuen Mitgliedern legen sie selbst an). Protokoll: `audit.write` (nur über
-  `cf_audit`).
+  `cf_audit`). App-Sperre: `member.app_blocked_at`/`app_blocked_reason`, nie `member.status` (den pflegt die
+  Mitgliederquelle); setzen und aufheben nur über `cf_set_app_access(member, blocked, reason)`. Geprüft in `auth.py`
+  (Anmeldung, Sitzung, Token), im Kalender-Abo und im Sync: **jede** Stream-Abfrage endet auf `auth.user_id() IN me_ok`
+  (test_contract.py prüft das).
 - Profil (Migration `0009`): `member_profile_field` und `consent_log` gehen nur an die Person selbst (Stream `me`). Andere
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“

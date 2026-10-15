@@ -3,12 +3,15 @@ Idempotenz der Meldungen, Prüfansicht, Entscheidungen mit Sanktionen, Schreibsp
 die Kopie gemeldeter Nachrichten im Löschjob. Die Gleichheit von authz.py, RLS und Sync für den Seed prüft
 test_contract.py (`seed moderation`)."""
 
+import time
 from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
 from sqlalchemy import text
 
+from clubforge.auth import _load_session, create_session, match_member
+from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
 from clubforge.moderation import escalate_reports, report_id
 from clubforge.worker import expire_messages
@@ -329,13 +332,39 @@ def test_profile_report_and_removal(client, owner, world):
 
 
 def test_block_only_by_club_admins(client, owner, world):
+    """App-Sperre (AK6): eigene Spalte statt member.status (den pflegt später die Mitgliederquelle). Sie sperrt
+    Anmeldung, Sitzungen, Tokens und Sync sofort; „Aufheben“ gibt alles wieder frei."""
     y = MEMBERS["y"]
+    sid, raw = create_session(y, "native", device="pytest", platform="test")
+    old_token = token_for(y)
     rid = reported(client, MEMBERS["b"], post(client, y, world["channel"], "Pytest-Sperre"), reason="threat")
+    r = decide(client, TOM, rid, block={"reason": "Drohung"})
+    assert r.status_code == 403
     res = ok(decide(client, ADA, rid, block={"reason": "Drohung"}))
-    assert one(owner, "SELECT status FROM member WHERE id = :y", y=y).status == "blocked"
+    row = one(owner, "SELECT status, app_blocked_at, app_blocked_reason FROM member WHERE id = :y", y=y)
+    assert (row.status, row.app_blocked_at is not None, row.app_blocked_reason) == ("active", True, "Drohung")
+    assert one(owner, "SELECT revoked_reason FROM session WHERE id = :s", s=sid).revoked_reason == "app_blocked"
     assert one(owner, "SELECT count(*) AS n FROM session WHERE member_id = :y AND revoked_at IS NULL", y=y).n == 0
+    # Token aus der Zeit vor der Sperre, Erneuern, neue Anmeldung
+    assert client.get("/api/v1/reports", headers={"Authorization": f"Bearer {old_token}"}).status_code == 401
+    for session in (raw, create_session(y, "native", device="pytest", platform="test")[1]):  # widerrufen bzw. neu
+        with pytest.raises(Problem) as e:
+            _load_session(session, rotate=True)
+        assert (e.value.status, e.value.detail) == (401, "app_blocked")
+    email = one(owner, "SELECT email FROM member WHERE id = :y", y=y).email
+    with pytest.raises(Problem) as e:
+        match_member({"sub": f"pytest-{y}", "email": email, "email_verified": True})
+    assert (e.value.status, e.value.code) == (403, "app_blocked")
+    # Sync: auch eine Sitzung, die an der Anmeldung vorbei entsteht, bekommt nichts (me_ok in der sync-config)
+    deadline, rows = time.time() + 30, {"x": set()}
+    while rows and time.time() < deadline:
+        rows = initial_sync(POWERSYNC, token_for(y))[0]
+        time.sleep(0 if not rows else 1)
+    assert not rows
     ok(cmd(client, ADA, "sanction.lift", {"sanction_id": res["sanctions"][0]}))
-    assert one(owner, "SELECT status FROM member WHERE id = :y", y=y).status == "active"
+    row = one(owner, "SELECT status, app_blocked_at, app_blocked_reason FROM member WHERE id = :y", y=y)
+    assert (row.status, row.app_blocked_at, row.app_blocked_reason) == ("active", None, None)
+    assert client.get("/api/v1/reports", headers={"Authorization": f"Bearer {token_for(y)}"}).status_code == 200
 
 
 def test_escalation_exactly_once(client, owner, world):

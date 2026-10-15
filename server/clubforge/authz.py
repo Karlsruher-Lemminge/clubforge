@@ -383,7 +383,8 @@ class Visibility:
         - Events nur, wenn mindestens ein synchronisierter Termin dazu existiert oder die Event-Zeile selbst
           sichtbar ist (die Event-Zeile wird unabhängig vom Fenster synchronisiert);
         - Verzeichnis: alle aktiven Mitglieder (`member` und `sync_member_public`); Profilfelder anderer nur über die
-          Projektionen, die Rohtabelle nur für die Person selbst.
+          Projektionen, die Rohtabelle nur für die Person selbst;
+        - App-Sperre (`member.app_blocked_at`, Migration 0018): gar nichts.
         """
         r = self.ds.rows
         vis = self.visible(m)
@@ -393,7 +394,7 @@ class Visibility:
 
         occs = {o for o in vis["occurrence"] if occ_synced(o)}
         msgs = {i for i in vis["message"] if r["message"][i]["in_window"]}
-        return {
+        out = {
             "member": {i for i, x in r["member"].items() if x["status"] == "active"},
             "rudel": vis["rudel"],
             "rudel_membership": vis["rudel_membership"],
@@ -436,3 +437,6 @@ class Visibility:
             "club_rules": vis["club_rules"],
             "rules_acceptance": vis["rules_acceptance"],
         }
+        if r["member"][m]["app_blocked_at"] is not None:
+            return {t: set() for t in out}  # App-Sperre: `me_ok` an jeder Abfrage der sync-config
+        return out

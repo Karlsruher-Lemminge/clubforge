@@ -6,7 +6,9 @@
   werden als `message` gemeldet. `scope`/`rudel_id` legt `report.create` nach F-CHAT-08 AK4 fest; `snapshot` hält den
   Inhalt zum Zeitpunkt der Meldung (Prüfansicht, auch nach dem Löschjob, F-CHAT-09 AK6). `outcome` ist das, was die
   meldende Person erfährt (AK7); Entscheidungsdetails gehen nicht in den Sync.
-- member_sanction: Verwarnung, Schreibsperre (im Rudel oder vereinsweit) und App-Sperre (setzt `member.status`).
+- member_sanction: Verwarnung, Schreibsperre (im Rudel oder vereinsweit) und App-Sperre. Die App-Sperre steht in
+  `member.app_blocked_at`/`app_blocked_reason` (nicht in `status`, das später die Mitgliederquelle pflegt) und wird
+  nur über `cf_set_app_access` gesetzt; Anmeldung, Sitzungen und Sync prüfen sie.
 - club_rules: eine Zeile mit Text, Kontakt und Version der Verhaltensregeln (AK10); rules_acceptance je Person und
   Version. Ohne Zeile in club_rules ist keine Bestätigung nötig (frische Instanz).
 - audit_log: schlankes Protokoll (wer, was, wann, vorher, nachher), geschrieben nur über `cf_audit`; lesen dürfen
@@ -33,6 +35,9 @@ NEW_TABLES = ["report", "member_sanction", "club_rules", "rules_acceptance"]
 REASONS = ["insult", "hate", "threat", "sexual", "personal_data", "spam", "other"]
 
 SCHEMA = f"""
+-- App-Sperre (AK6, F-ADM-05), unabhängig vom Mitgliedsstatus
+ALTER TABLE member ADD COLUMN app_blocked_at timestamptz, ADD COLUMN app_blocked_reason text;
+
 -- Meldeziele (F-CHAT-08 AK1); weitere Ziele mit einer Zeile hier (siehe moderation.TARGETS)
 CREATE TABLE report_target_type (key text PRIMARY KEY);
 INSERT INTO report_target_type (key) VALUES ('message'), ('member_profile');
@@ -202,8 +207,10 @@ BEGIN
 END
 $$;
 
--- App-Zugang sperren bzw. wieder freigeben (AK6, nur Vereins-Admins): Status und Sitzungen
-CREATE FUNCTION cf_set_app_access(p_member uuid, p_blocked boolean) RETURNS boolean
+-- App-Zugang sperren bzw. wieder freigeben (AK6, F-ADM-05; nur Vereins-Admins). Eigene Spalten statt member.status:
+-- status kommt aus der Mitgliederquelle und würde eine Sperre beim nächsten Abgleich überschreiben. Gesperrt heißt:
+-- keine Anmeldung, keine Sitzung, kein Sync (auth.py, sync-config.yaml); Mitglied bleibt die Person.
+CREATE FUNCTION cf_set_app_access(p_member uuid, p_blocked boolean, p_reason text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
 $$
 BEGIN
@@ -211,11 +218,14 @@ BEGIN
     RETURN false;
   END IF;
   IF p_blocked THEN
-    UPDATE member SET status = 'blocked', updated_at = now() WHERE id = p_member AND status = 'active';
-    UPDATE session SET revoked_at = now(), revoked_reason = 'blocked'
+    UPDATE member SET app_blocked_at = coalesce(app_blocked_at, now()), app_blocked_reason = p_reason,
+                      updated_at = now()
+    WHERE id = p_member;
+    UPDATE session SET revoked_at = now(), revoked_reason = 'app_blocked'
     WHERE member_id = p_member AND revoked_at IS NULL;
   ELSE
-    UPDATE member SET status = 'active', updated_at = now() WHERE id = p_member AND status = 'blocked';
+    UPDATE member SET app_blocked_at = NULL, app_blocked_reason = NULL, updated_at = now()
+    WHERE id = p_member AND app_blocked_at IS NOT NULL;
   END IF;
   RETURN true;
 END
@@ -303,7 +313,8 @@ def downgrade() -> None:
     for t in ["audit_log", "rules_acceptance", "club_rules", "member_sanction", "report", "report_target_type"]:
         op.execute(f"DROP TABLE {t}")  # entfernt die Tabellen auch aus der Publication
     op.execute("""
-DROP FUNCTION cf_audit(uuid, uuid, text, text, uuid, uuid, jsonb, jsonb, text), cf_set_app_access(uuid, boolean),
+DROP FUNCTION cf_audit(uuid, uuid, text, text, uuid, uuid, jsonb, jsonb, text), cf_set_app_access(uuid, boolean, text),
   cf_moderate_profile(uuid), cf_moderate_message(uuid, text), cf_reported_message(uuid),
   cf_report_threshold(text, uuid, integer), cf_is_rudel_admin(uuid, uuid), cf_reviews(text, uuid);
+ALTER TABLE member DROP COLUMN app_blocked_reason, DROP COLUMN app_blocked_at;
 """)

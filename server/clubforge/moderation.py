@@ -285,7 +285,7 @@ def report_decide(conn: Connection, actor: UUID, cmd: ReportDecide) -> dict:
         sanctions.append(_sanction(conn, actor, author, "mute", cmd.mute.reason, rep.id, rudel, until))
     if cmd.block:
         sanctions.append(_sanction(conn, actor, author, "block", cmd.block.reason, rep.id))
-        conn.execute(text("SELECT cf_set_app_access(:m, true)"), {"m": author})
+        conn.execute(text("SELECT cf_set_app_access(:m, true, :r)"), {"m": author, "r": cmd.block.reason})
     status = "dismissed" if cmd.dismiss else "actioned"
     outcome = "no_violation" if cmd.dismiss else ("removed" if cmd.remove else "violation")
     conn.execute(text("""UPDATE report SET status = :s, outcome = :o, decided_by = :a, decided_at = now(),
@@ -316,8 +316,10 @@ def sanction_lift(conn: Connection, actor: UUID, cmd: SanctionLift) -> dict:
         return {"id": str(s.id), "duplicate": True}
     conn.execute(text("UPDATE member_sanction SET lifted_at = now(), lifted_by = :a, updated_at = now() WHERE id = :s"),
                  {"a": actor, "s": s.id})
-    if s.kind == "block":
-        conn.execute(text("SELECT cf_set_app_access(:m, false)"), {"m": s.member_id})
+    if s.kind == "block" and not conn.execute(
+            text("SELECT 1 FROM member_sanction WHERE member_id = :m AND kind = 'block' AND lifted_at IS NULL"),
+            {"m": s.member_id}).first():
+        conn.execute(text("SELECT cf_set_app_access(:m, false, NULL)"), {"m": s.member_id})
     emit(conn, "SanctionLifted", "member_sanction", s.id, actor, {"member_id": s.member_id, "kind": s.kind})
     audit.write(conn, actor, "sanction.lift", "member_sanction", s.id, rudel_id=s.rudel_id,
                 before={"kind": s.kind, "until": s.until}, after={"lifted": True})
