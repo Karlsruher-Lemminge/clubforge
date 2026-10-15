@@ -1,0 +1,488 @@
+"""Melden und Moderation über die HTTP-API (SPEC.md F-CHAT-08, F-ADM-06, SPEC-v2 § 4.5): Zuständigkeit, Limit und
+Idempotenz der Meldungen, Prüfansicht, Entscheidungen mit Sanktionen, Schreibsperre, Verhaltensregeln, Eskalation und
+die Kopie gemeldeter Nachrichten im Löschjob. Die Gleichheit von authz.py, RLS und Sync für den Seed prüft
+test_contract.py (`seed moderation`)."""
+
+import time
+from datetime import UTC, datetime
+from uuid import UUID
+
+import pytest
+from sqlalchemy import text
+
+from clubforge import chats
+from clubforge.auth import _load_session, create_session, match_member
+from clubforge.errors import Problem
+from clubforge.ids import stable, uuid7
+from clubforge.moderation import escalate_reports, report_id
+from clubforge.notify_model import APP_BLOCKED_TAG
+from clubforge.worker import expire_messages
+
+from .conftest import PERSONAS, POWERSYNC, token_for
+from .syncclient import initial_sync
+from .test_chats import wait_dispatched
+
+ADA, TOM, MIA, PIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "pia", "ole", "eva"))
+STARTED = datetime.now(UTC)
+RUDEL: list[UUID] = []
+DMS: list[UUID] = []
+MEMBERS: dict[str, UUID] = {}
+
+
+def cmd(client, who: UUID, name: str, payload: dict, key: UUID | None = None):
+    return client.post(f"/api/v1/commands/{name}", json=payload,
+                       headers={"Authorization": f"Bearer {token_for(who)}", "Idempotency-Key": str(key or uuid7())})
+
+
+def ok(r):
+    assert r.status_code == 202, r.text
+    return r.json()["result"]
+
+
+def code(r) -> str:
+    return r.json().get("code", "")
+
+
+def get(client, who: UUID, path: str, **params):
+    return client.get(f"/api/v1{path}", params=params, headers={"Authorization": f"Bearer {token_for(who)}"})
+
+
+def one(owner, sql: str, **p):
+    with owner.connect() as c:
+        return c.execute(text(sql), p).one_or_none()
+
+
+def send(client, who: UUID, conv: UUID, body: str = "Pytest-Moderation"):
+    mid = uuid7()
+    return mid, cmd(client, who, "message.send", {"id": str(mid), "conversation_id": str(conv), "body": body})
+
+
+def post(client, who: UUID, conv: UUID, body: str = "Pytest-Moderation") -> UUID:
+    mid, r = send(client, who, conv, body)
+    ok(r)
+    return mid
+
+
+def report(client, who: UUID, target: UUID, reason: str = "insult", target_type: str = "message", **extra):
+    return cmd(client, who, "report.create", {"target_type": target_type, "target_id": str(target), "reason": reason,
+                                              **extra})
+
+
+def reported(client, who: UUID, target: UUID, **extra) -> UUID:
+    ok(report(client, who, target, **extra))
+    return report_id(extra.get("target_type", "message"), target, who)
+
+
+def decide(client, who: UUID, rid: UUID, **measures):
+    return cmd(client, who, "report.decide", {"report_id": str(rid), **measures})
+
+
+def bells(owner, member: UUID, rule: str) -> list:
+    with owner.connect() as c:
+        return c.execute(text("""SELECT title, body, target_url FROM notification
+                                 WHERE member_id = :m AND type = :t AND created_at >= :s ORDER BY created_at"""),
+                         {"m": member, "t": rule, "s": STARTED}).all()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def world(client, owner):
+    """Rudel „Pytest Moderation“: Ada und Tom Admins; Mia, Ole, Pia sowie neue Personen Mitglieder – X und Y werden
+    gemeldet, A–E melden (das Tageslimit gilt je Person, deshalb nicht die Personas)."""
+    suffix = str(uuid7())[-8:]
+    with owner.begin() as c:
+        version = c.execute(text("SELECT version FROM club_rules")).scalar_one()
+        for key in ("x", "y", "a", "b", "c", "d", "e"):
+            mid = uuid7()
+            MEMBERS[key] = mid
+            c.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, email)
+                              VALUES (:id, :dn, :fn, 'Moderationstest', :e)"""),
+                      {"id": mid, "dn": f"Moderation {key.upper()} {suffix}", "fn": key.upper(),
+                       "e": f"pytest-moderation-{key}-{suffix}@example.org"})
+            c.execute(text("INSERT INTO rules_acceptance (id, member_id, rules_version) VALUES (:id, :m, :v)"),
+                      {"id": stable("rules_acceptance", mid, version), "m": mid, "v": version})
+        c.execute(text("""INSERT INTO member_profile_field (id, member_id, field, value, visibility)
+                          VALUES (:id, :m, 'about', CAST(:v AS jsonb), 'members')"""),
+                  {"id": stable("member_profile_field", MEMBERS["x"], "about"), "m": MEMBERS["x"],
+                   "v": '"Pytest: anstößiger Profiltext"'})
+    rid = uuid7()
+    RUDEL.append(rid)
+    ok(cmd(client, ADA, "rudel.create", {"id": str(rid), "name": f"Pytest Moderation {suffix}", "visibility": "open"}))
+    for m in (TOM, MIA, OLE, PIA, *MEMBERS.values()):
+        ok(cmd(client, ADA, "rudel.add_member", {"rudel_id": str(rid), "member_id": str(m)}))
+    ok(cmd(client, ADA, "rudel.set_role", {"rudel_id": str(rid), "member_id": str(TOM), "role": "admin"}))
+    channel = one(owner, "SELECT id FROM conversation WHERE rudel_id = :r AND kind = 'channel'", r=rid).id
+    yield {"rudel": rid, "channel": channel}
+    ids = list(MEMBERS.values())
+    with owner.begin() as c:
+        conv = "SELECT id FROM conversation WHERE rudel_id = ANY(:r) OR id = ANY(:d)"
+        p = {"r": RUDEL, "d": DMS, "ids": ids, "s": STARTED}
+        targets = f"SELECT id FROM message WHERE conversation_id IN ({conv})"
+        for sql in ("DELETE FROM notification WHERE created_at >= :s AND (type LIKE 'report_%' "
+                    "OR type = 'moderation_action' OR member_id = ANY(:ids))",
+                    "DELETE FROM notification_delivery WHERE created_at >= :s AND (rule_key LIKE 'report_%' "
+                    "OR rule_key = 'moderation_action' OR member_id = ANY(:ids))",
+                    "DELETE FROM member_sanction WHERE member_id = ANY(:ids)",
+                    f"DELETE FROM audit_log WHERE target_id IN ({targets}) OR target_id = ANY(:ids)",
+                    f"DELETE FROM report WHERE target_id IN ({targets}) OR target_id = ANY(:ids) "
+                    "OR reporter_id = ANY(:ids)",
+                    "DELETE FROM news_post WHERE author_id = ANY(:ids)",  # Kommentare per Trigger
+                    f"DELETE FROM message_reaction WHERE conversation_id IN ({conv})",
+                    f"DELETE FROM message WHERE conversation_id IN ({conv})",
+                    f"DELETE FROM conversation_participant WHERE conversation_id IN ({conv})",
+                    f"DELETE FROM conversation WHERE id IN ({conv})",
+                    "DELETE FROM rudel_capability_grant WHERE rudel_id = ANY(:r)",
+                    "DELETE FROM rudel_membership WHERE rudel_id = ANY(:r) OR member_id = ANY(:ids)",
+                    "DELETE FROM rudel WHERE id = ANY(:r)",
+                    "DELETE FROM member_block WHERE member_id = ANY(:ids) OR blocked_member_id = ANY(:ids)",
+                    "DELETE FROM member_block WHERE created_at >= :s",
+                    "DELETE FROM rules_acceptance WHERE member_id = ANY(:ids)",
+                    "DELETE FROM member_profile_field WHERE member_id = ANY(:ids)",
+                    "DELETE FROM consent_log WHERE member_id = ANY(:ids)",
+                    "DELETE FROM sync_member_rudel_field WHERE member_id = ANY(:ids)",
+                    "DELETE FROM sync_member_public WHERE id = ANY(:ids)",
+                    "DELETE FROM session WHERE member_id = ANY(:ids)",
+                    "DELETE FROM command_log WHERE member_id = ANY(:ids)",
+                    "DELETE FROM domain_event WHERE actor_id = ANY(:ids) OR aggregate_id = ANY(:r) "
+                    "OR aggregate_id = ANY(:d) OR (occurred_at >= :s AND type IN ('ReportCreated', 'ReportDecided', "
+                    "'ReportEscalated', 'ContentModerated', 'SanctionImposed', 'SanctionLifted', 'RulesUpdated'))",
+                    "DELETE FROM member WHERE id = ANY(:ids)"):
+            c.execute(text(sql), p)
+
+
+def dm(client, *members: UUID) -> UUID:
+    d = uuid7()
+    DMS.append(d)
+    ok(cmd(client, members[0], "conversation.create_dm", {"id": str(d), "member_ids": [str(m) for m in members[1:]],
+                                                          "subject": "Pytest Moderation"}))
+    return d
+
+
+# ---------------------------------------------------------------- Melden
+
+
+def test_report_id_matches_the_app():
+    a, b = UUID("0a000000-0000-4000-8000-000000000001"), UUID("0b000000-0000-4000-8000-000000000002")
+    assert str(report_id("message", a, b)) == "a66f90c6-b72c-577e-94e5-b60887206ebe"
+
+
+def test_create_is_idempotent_and_assigns_responsibility(client, owner, world):
+    x = MEMBERS["x"]
+    m1 = post(client, x, world["channel"])
+    r = ok(report(client, MEMBERS["a"], m1, reason="spam", comment="  Werbung  "))
+    rid = report_id("message", m1, MEMBERS["a"])
+    assert r == {"id": str(rid)}
+    assert ok(report(client, MEMBERS["a"], m1, reason="other"))["duplicate"]  # eine Meldung je Person und Inhalt (AK9)
+    row = one(owner, "SELECT scope, rudel_id, reason, comment, target_author_id, snapshot FROM report WHERE id = :r",
+              r=rid)
+    assert (row.scope, row.rudel_id, row.reason, row.comment, row.target_author_id) == (
+        "rudel", world["rudel"], "spam", "Werbung", x)
+    assert row.snapshot["body"] == "Pytest-Moderation" and row.snapshot["conversation_kind"] == "channel"
+    assert code(report(client, x, m1)) == "invalid_command"  # eigener Inhalt
+    assert report(client, EVA, m1).status_code == 404  # sieht die Nachricht nicht
+    assert report(client, MEMBERS["a"], m1, target_type="attachment").status_code == 422
+    # gegen eine:n Rudel-Admin dieses Rudels: an die Vereins-Admins (AK4)
+    m2 = post(client, TOM, world["channel"])
+    assert one(owner, "SELECT scope FROM report WHERE id = :r", r=reported(client, MEMBERS["a"], m2)).scope == "club"
+    # „Person außerdem blockieren“ (AK2)
+    reported(client, MEMBERS["b"], m1, block=True)
+    assert one(owner, "SELECT 1 AS x FROM member_block WHERE member_id = :o AND blocked_member_id = :x",
+               o=MEMBERS["b"], x=x)
+    # Direktnachrichten prüfen die Vereins-Admins
+    d = dm(client, MEMBERS["a"], MEMBERS["b"], x)
+    assert one(owner, "SELECT scope FROM report WHERE id = :r",
+               r=reported(client, MEMBERS["a"], post(client, x, d))).scope == "club"
+
+
+def test_daily_limit(client, world):
+    d = MEMBERS["d"]
+    msgs = [post(client, PIA, world["channel"], f"Pytest-Limit {i}") for i in range(11)]
+    for m in msgs[:10]:
+        ok(report(client, d, m, reason="spam"))
+    r = report(client, d, msgs[10], reason="spam")
+    assert (r.status_code, code(r)) == (429, "report_limit")
+    assert ok(report(client, d, msgs[0], reason="spam"))["duplicate"]  # Wiederholung zählt nicht und gelingt
+
+
+def test_new_report_notifies_the_responsible(client, owner, world):
+    rudel_report = reported(client, MEMBERS["b"], post(client, MEMBERS["x"], world["channel"]))
+    club_report = reported(client, MEMBERS["b"], post(client, TOM, world["channel"]))
+    for rid in (rudel_report, club_report):
+        wait_dispatched(owner, rid)
+    tom, ada = bells(owner, TOM, "report_new"), bells(owner, ADA, "report_new")
+    assert f"/meldungen/{rudel_report}" in {b.target_url for b in tom}  # Ada ist hier auch Rudel-Admin
+    assert not bells(owner, MIA, "report_new")
+    assert f"/meldungen/{club_report}" in {b.target_url for b in ada}
+    assert f"/meldungen/{club_report}" not in {b.target_url for b in tom}  # nie an die gemeldete Person
+    assert all("Pytest-Moderation" not in (b.body or "") for b in tom + ada)  # nur Grund und Bereich, nie der Inhalt
+
+
+# ---------------------------------------------------------------- Prüfansicht
+
+
+def test_review_only_for_the_responsible(client, world):
+    x = MEMBERS["x"]
+    before = post(client, PIA, world["channel"], "Pytest-Kontext davor")
+    target = post(client, x, world["channel"], "Pytest-gemeldet")
+    rid = reported(client, MEMBERS["c"], target, comment="Bitte prüfen")
+    queue = get(client, TOM, "/reports", rudel_id=str(world["rudel"])).json()["reports"]
+    group = next(g for g in queue if g["target_id"] == str(target))
+    assert (group["count"], group["status"], group["reasons"]) == (1, "open", {"insult": 1})
+    v = get(client, TOM, f"/reports/{rid}").json()
+    assert v["current"]["body"] == "Pytest-gemeldet"
+    assert [r["reporter_name"] for r in v["reports"]] and v["reports"][0]["comment"] == "Bitte prüfen"
+    assert str(before) in {c["id"] for c in v["context"]}
+    assert "reporter_dismissed" not in v["reports"][0]  # AK9 nur für Vereins-Admins
+    assert "reporter_dismissed" in get(client, ADA, f"/reports/{rid}").json()["reports"][0]
+    for who in (MEMBERS["c"], OLE, x):  # meldende Person, Mitglied, gemeldete Person
+        assert get(client, who, f"/reports/{rid}").status_code == 404
+        assert str(target) not in {g["target_id"] for g in get(client, who, "/reports").json()["reports"]}
+    # Direktnachricht: Ada ist nicht beteiligt, sieht nur die gemeldete Nachricht, keinen Kontext (AK5)
+    d = dm(client, MEMBERS["c"], OLE, x)
+    post(client, OLE, d, "Pytest-DM davor")
+    drid = reported(client, MEMBERS["c"], post(client, x, d, "Pytest-DM gemeldet"))
+    v = get(client, ADA, f"/reports/{drid}").json()
+    assert (v["current"]["body"], v["context"]) == ("Pytest-DM gemeldet", [])
+    assert get(client, TOM, f"/reports/{drid}").status_code == 404
+
+
+# ---------------------------------------------------------------- Entscheidungen
+
+
+def test_remove_warn_and_mute(client, owner, world):
+    x = MEMBERS["x"]
+    target = post(client, x, world["channel"], "Pytest-beleidigend")
+    rid, other = reported(client, MEMBERS["a"], target), reported(client, MEMBERS["b"], target, reason="hate")
+    assert code(decide(client, TOM, rid, mute={"reason": "x", "days": 1, "club": True})) == "forbidden"
+    assert code(decide(client, TOM, rid, block={"reason": "x"})) == "forbidden"
+    assert decide(client, TOM, rid, dismiss=True, warn={"reason": "x"}).status_code == 422
+    res = ok(decide(client, TOM, rid, remove={"reason": "Beleidigung"}, warn={"reason": "Ton im Kanal"},
+                    mute={"reason": "Wiederholt", "days": 1}, note="Pytest"))
+    assert (res["status"], res["outcome"], res["reports"], res["removed"]) == ("actioned", "removed", 2, True)
+    assert ok(decide(client, TOM, rid, dismiss=True))["duplicate"]
+    m = one(owner, "SELECT body, deleted_body, deleted_at, moderation_state FROM message WHERE id = :m", m=target)
+    assert (m.body, m.deleted_body, m.moderation_state) == ("", "Pytest-beleidigend", "removed")
+    statuses = {r.outcome for r in [one(owner, "SELECT outcome FROM report WHERE id = :r", r=i) for i in (rid, other)]}
+    assert statuses == {"removed"}
+    sanctions = {s.kind: s for s in [*owner.connect().execute(
+        text("SELECT * FROM member_sanction WHERE member_id = :x AND lifted_at IS NULL"), {"x": x})]}
+    assert set(sanctions) == {"warning", "mute"} and sanctions["mute"].rudel_id == world["rudel"]
+    assert one(owner, "SELECT note FROM audit_log WHERE action = 'report.decide' AND target_id = :t", t=target).note \
+        == "Pytest"
+    # Schreibsperre im Rudel greift, in einer Direktnachricht nicht
+    assert code(send(client, x, world["channel"])[1]) == "muted"
+    ok(send(client, x, dm(client, x, PIA, OLE))[1])
+    # Benachrichtigungen: Ergebnis an beide Meldenden (ohne Maßnahmen), Moderation an die Person
+    for i in (rid, other):
+        wait_dispatched(owner, i)
+    wait_dispatched(owner, target)
+    assert "Inhalt entfernt" in {b.body for b in bells(owner, MEMBERS["a"], "report_result")}
+    assert "Inhalt entfernt" in {b.body for b in bells(owner, MEMBERS["b"], "report_result")}
+    titles = {b.title for b in bells(owner, x, "moderation_action")}
+    assert {"Von der Moderation entfernt", "Schreibsperre"} <= titles
+    # aufheben: Rudel-Admin ja, die Person selbst und andere nicht
+    mute = sanctions["mute"].id
+    assert code(cmd(client, x, "sanction.lift", {"sanction_id": str(mute)})) == "forbidden"
+    assert cmd(client, MEMBERS["a"], "sanction.lift", {"sanction_id": str(mute)}).status_code == 404
+    ok(cmd(client, TOM, "sanction.lift", {"sanction_id": str(mute)}))
+    ok(send(client, x, world["channel"])[1])
+
+
+def test_dismiss_clears_review_state(client, owner, world):
+    target = post(client, MEMBERS["x"], world["channel"], "Pytest-umstritten")
+    rids = [reported(client, who, target) for who in (MEMBERS["a"], MEMBERS["b"])]
+    assert one(owner, "SELECT moderation_state FROM message WHERE id = :m", m=target).moderation_state == "none"
+    rids.append(reported(client, MEMBERS["c"], target))  # dritte Person: für alle zugeklappt (AK8)
+    assert one(owner, "SELECT moderation_state FROM message WHERE id = :m", m=target).moderation_state == "under_review"
+    assert ok(decide(client, TOM, rids[0], dismiss=True))["outcome"] == "no_violation"
+    assert one(owner, "SELECT moderation_state FROM message WHERE id = :m", m=target).moderation_state == "none"
+    assert {one(owner, "SELECT status FROM report WHERE id = :r", r=r).status for r in rids} == {"dismissed"}
+
+
+def test_poll_is_reported_as_message(client, owner, world):
+    pid = uuid7()
+    ok(cmd(client, MEMBERS["x"], "poll.create", {
+        "id": str(pid), "conversation_id": str(world["channel"]), "question": "Pytest-Umfrage zum Melden?",
+        "options": [{"id": str(uuid7()), "label": "Ja"}, {"id": str(uuid7()), "label": "Nein"}]}))
+    rid = reported(client, MEMBERS["c"], pid, reason="spam")
+    assert one(owner, "SELECT snapshot FROM report WHERE id = :r", r=rid).snapshot["poll"] is True
+    ok(decide(client, TOM, rid, remove={"reason": "Spam"}))
+    assert one(owner, "SELECT 1 AS x FROM poll WHERE id = :p", p=pid) is None
+
+
+def test_removed_message_is_empty_in_sync(client, world):
+    target = post(client, MEMBERS["x"], world["channel"], "Pytest-wird-geleert")
+    rid = reported(client, MEMBERS["c"], target)
+    ok(decide(client, TOM, rid, remove={"reason": "Pytest"}))
+    data: dict = {}
+    initial_sync(POWERSYNC, token_for(OLE), data=data)
+    row = data["message"][str(target)]
+    assert (row["body"], row["moderation_state"]) == ("", "removed")
+    data = {}
+    initial_sync(POWERSYNC, token_for(MEMBERS["c"]), data=data)
+    own = data["report"][str(rid)]
+    assert own["outcome"] == "removed"
+    assert not {"decided_by", "decision_note", "snapshot", "comment"} & set(own)  # ohne Entscheidungsdetails
+
+
+def test_profile_report_and_removal(client, owner, world):
+    x = MEMBERS["x"]
+    rid = reported(client, MEMBERS["a"], x, target_type="member_profile", reason="other")
+    rep = one(owner, "SELECT scope, snapshot FROM report WHERE id = :r", r=rid)
+    assert rep.scope == "club" and rep.snapshot["about"] == "Pytest: anstößiger Profiltext"
+    assert get(client, TOM, f"/reports/{rid}").status_code == 404
+    ok(decide(client, ADA, rid, remove={"reason": "Profiltext"}))
+    assert one(owner, "SELECT 1 AS x FROM member_profile_field WHERE member_id = :x AND field = 'about'", x=x) is None
+
+
+def news(owner, author: UUID, rudel: list[UUID], title: str = "Pytest-Neuigkeit") -> UUID:
+    """Veröffentlichte Neuigkeit an die Rudel (leer: an den Verein), direkt angelegt (Schreibrechte: test_news)."""
+    nid = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO news_post (id, title, body, audience, published, published_at, author_id)
+                          VALUES (:id, :t, 'Pytest: anstößige Neuigkeit', :a, true, now(), :au)"""),
+                  {"id": nid, "t": title, "a": "rudel" if rudel else "club", "au": author})
+        for r in rudel:
+            c.execute(text("INSERT INTO news_post_rudel (id, news_post_id, rudel_id) VALUES (:id, :n, :r)"),
+                      {"id": uuid7(), "n": nid, "r": r})
+    return nid
+
+
+def test_news_report_and_removal(client, owner, api_engine, world):
+    """Neuigkeit an ein Rudel: dessen Admins prüfen; „Entfernen“ zieht sie zurück und leert den Text, danach sieht sie
+    nur noch die verfassende Person (als Entwurf). An den Verein: nur Vereins-Admins."""
+    x, e = MEMBERS["x"], MEMBERS["e"]
+    nid = news(owner, x, [world["rudel"]])
+    assert report(client, x, nid, target_type="news_post").status_code == 422  # eigene
+    rid = reported(client, e, nid, target_type="news_post", reason="spam")
+    rep = one(owner, "SELECT scope, rudel_id, snapshot FROM report WHERE id = :r", r=rid)
+    assert (rep.scope, rep.rudel_id, rep.snapshot["title"]) == ("rudel", world["rudel"], "Pytest-Neuigkeit")
+    view = get(client, TOM, f"/reports/{rid}").json()
+    assert view["current"]["body"] == "Pytest: anstößige Neuigkeit" and view["current"]["published"] is True
+    res = ok(decide(client, TOM, rid, remove={"reason": "Werbung"}))
+    assert res["removed"] is True
+    row = one(owner, "SELECT published, body, title FROM news_post WHERE id = :n", n=nid)
+    assert (row.published, row.body, row.title) == (False, "", "Pytest-Neuigkeit")
+    with api_engine.begin() as c:
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
+        assert c.execute(text("SELECT count(*) FROM news_post WHERE id = :n"), {"n": nid}).scalar_one() == 0
+    assert report(client, MEMBERS["c"], nid, target_type="news_post").status_code == 404  # zurückgezogen
+    wait_dispatched(owner, nid)
+    assert any("Deine Neuigkeit" in (b.body or "") for b in bells(owner, x, "moderation_action"))
+    club = news(owner, x, [], title="Pytest-Vereinsneuigkeit")
+    crid = reported(client, e, club, target_type="news_post")
+    assert one(owner, "SELECT scope FROM report WHERE id = :r", r=crid).scope == "club"
+    assert get(client, TOM, f"/reports/{crid}").status_code == 404
+    assert get(client, ADA, f"/reports/{crid}").status_code == 200
+
+
+def test_news_comment_belongs_to_the_rudel(client, owner, world):
+    """Kommentare sind Nachrichten; bei einer Neuigkeit an genau ein Rudel prüfen dessen Admins."""
+    nid = news(owner, ADA, [world["rudel"]], title="Pytest-Kommentare")
+    cid = chats.news_chat_id(nid)
+    mid = uuid7()
+    ok(cmd(client, MEMBERS["y"], "message.send", {"id": str(mid), "conversation_id": str(cid),
+                                                  "body": "Pytest-Kommentar", "news_post_id": str(nid)}))
+    rid = reported(client, MEMBERS["e"], mid)
+    assert tuple(one(owner, "SELECT scope, rudel_id FROM report WHERE id = :r", r=rid)) == ("rudel", world["rudel"])
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM news_post WHERE id = :n"), {"n": nid})
+
+
+def test_block_only_by_club_admins(client, owner, world):
+    """App-Sperre (AK6): eigene Spalte statt member.status (den pflegt später die Mitgliederquelle). Sie sperrt
+    Anmeldung, Sitzungen, Tokens und Sync sofort; „Aufheben“ gibt alles wieder frei."""
+    y = MEMBERS["y"]
+    sid, raw = create_session(y, "native", device="pytest", platform="test")
+    old_token = token_for(y)
+    rid = reported(client, MEMBERS["b"], post(client, y, world["channel"], "Pytest-Sperre"), reason="threat")
+    r = decide(client, TOM, rid, block={"reason": "Drohung"})
+    assert r.status_code == 403
+    res = ok(decide(client, ADA, rid, block={"reason": "Drohung"}))
+    row = one(owner, "SELECT status, app_blocked_at, app_blocked_reason FROM member WHERE id = :y", y=y)
+    assert (row.status, row.app_blocked_at is not None, row.app_blocked_reason) == ("active", True, "Drohung")
+    assert one(owner, "SELECT revoked_reason FROM session WHERE id = :s", s=sid).revoked_reason == "app_blocked"
+    assert one(owner, "SELECT count(*) AS n FROM session WHERE member_id = :y AND revoked_at IS NULL", y=y).n == 0
+    # Die Mitteilung über die Sperre: Glocke und Mail (die Zustellung lässt nur diese Mail noch durch, test_delivery)
+    wait_dispatched(owner, UUID(res["sanctions"][0]))
+    assert any("gesperrt" in b.title for b in bells(owner, y, "moderation_action"))
+    with owner.connect() as c:
+        mails = c.execute(text("""SELECT tag FROM notification_delivery
+                                  WHERE member_id = :y AND rule_key = 'moderation_action' AND channel = 'mail'"""),
+                          {"y": y}).scalars().all()
+    assert APP_BLOCKED_TAG in mails
+    # Token aus der Zeit vor der Sperre, Erneuern, neue Anmeldung
+    assert client.get("/api/v1/reports", headers={"Authorization": f"Bearer {old_token}"}).status_code == 401
+    for session in (raw, create_session(y, "native", device="pytest", platform="test")[1]):  # widerrufen bzw. neu
+        with pytest.raises(Problem) as e:
+            _load_session(session, rotate=True)
+        assert (e.value.status, e.value.detail) == (401, "app_blocked")
+    email = one(owner, "SELECT email FROM member WHERE id = :y", y=y).email
+    with pytest.raises(Problem) as e:
+        match_member({"sub": f"pytest-{y}", "email": email, "email_verified": True})
+    assert (e.value.status, e.value.code) == (403, "app_blocked")
+    # Sync: auch eine Sitzung, die an der Anmeldung vorbei entsteht, bekommt nichts (me_ok in der sync-config)
+    deadline, rows = time.time() + 30, {"x": set()}
+    while rows and time.time() < deadline:
+        rows = initial_sync(POWERSYNC, token_for(y))[0]
+        time.sleep(0 if not rows else 1)
+    assert not rows
+    ok(cmd(client, ADA, "sanction.lift", {"sanction_id": res["sanctions"][0]}))
+    row = one(owner, "SELECT status, app_blocked_at, app_blocked_reason FROM member WHERE id = :y", y=y)
+    assert (row.status, row.app_blocked_at, row.app_blocked_reason) == ("active", None, None)
+    assert client.get("/api/v1/reports", headers={"Authorization": f"Bearer {token_for(y)}"}).status_code == 200
+
+
+def test_escalation_exactly_once(client, owner, world):
+    rid = reported(client, MEMBERS["c"], post(client, MEMBERS["x"], world["channel"], "Pytest-Eskalation"))
+    with owner.begin() as c:
+        c.execute(text("UPDATE report SET created_at = now() - interval '49 hours' WHERE id = :r"), {"r": rid})
+        assert escalate_reports(c, datetime.now(UTC), only=[rid]) == 1
+        assert escalate_reports(c, datetime.now(UTC), only=[rid]) == 0
+    assert one(owner, "SELECT status FROM report WHERE id = :r", r=rid).status == "escalated"
+    assert one(owner, "SELECT count(*) AS n FROM domain_event WHERE type = 'ReportEscalated' AND aggregate_id = :r",
+               r=rid).n == 1
+    wait_dispatched(owner, rid)
+    assert f"/meldungen/{rid}" in {b.target_url for b in bells(owner, ADA, "report_escalated")}
+    # eskalierte Meldungen prüft weiter auch der Rudel-Admin
+    assert ok(decide(client, TOM, rid, dismiss=True))["status"] == "dismissed"
+
+
+def test_copy_survives_the_expiry_job(client, owner, world):
+    d = dm(client, MEMBERS["a"], MEMBERS["b"], MEMBERS["x"])
+    ok(cmd(client, MEMBERS["a"], "conversation.set_message_ttl", {"conversation_id": str(d), "ttl_days": 1}))
+    target = post(client, MEMBERS["x"], d, "Pytest-verschwindet")
+    rid = reported(client, MEMBERS["a"], target)
+    with owner.begin() as c:
+        c.execute(text("UPDATE message SET expires_at = now() - interval '1 minute' WHERE id = :m"), {"m": target})
+    assert expire_messages() >= 1
+    assert one(owner, "SELECT 1 AS x FROM message WHERE id = :m", m=target) is None
+    snap = one(owner, "SELECT snapshot FROM report WHERE id = :r", r=rid).snapshot
+    assert snap["body"] == "Pytest-verschwindet" and "expired_at" in snap
+    v = get(client, ADA, f"/reports/{rid}").json()
+    assert v["current"] is None and v["snapshot"]["body"] == "Pytest-verschwindet"
+
+
+# ---------------------------------------------------------------- Verhaltensregeln
+
+
+def test_rules_acceptance_is_required(client, owner, world):
+    with owner.connect() as c:
+        old = c.execute(text("SELECT version, body, contact FROM club_rules")).one()
+    try:
+        assert code(cmd(client, MIA, "rules.update", {"body": "x"})) == "forbidden"
+        res = ok(cmd(client, ADA, "rules.update", {"body": old.body + "\n6. Pytest-Regel.", "contact": old.contact}))
+        assert res == {"version": old.version + 1, "changed": True}
+        assert ok(cmd(client, ADA, "rules.update", {"body": old.body + "\n6. Pytest-Regel.",
+                                                    "contact": old.contact}))["changed"] is False
+        assert code(send(client, MIA, world["channel"])[1]) == "rules_not_accepted"
+        assert code(cmd(client, MIA, "rules.accept", {"version": old.version})) == "rules_outdated"
+        ok(cmd(client, MIA, "rules.accept", {"version": old.version + 1}))
+        ok(cmd(client, MIA, "rules.accept", {"version": old.version + 1}))  # Wiederholung
+        ok(send(client, MIA, world["channel"])[1])
+        assert one(owner, "SELECT 1 AS x FROM audit_log WHERE action = 'rules.update' AND at >= :s", s=STARTED)
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE club_rules SET version = :v, body = :b, contact = :c"),
+                      {"v": old.version, "b": old.body, "c": old.contact})
+            c.execute(text("DELETE FROM rules_acceptance WHERE rules_version > :v"), {"v": old.version})
+            c.execute(text("DELETE FROM audit_log WHERE action = 'rules.update' AND at >= :s"), {"s": STARTED})

@@ -5,6 +5,7 @@ export * from './connector';
 export * from './format';
 export * from './guests';
 export * from './ids';
+export * from './moderation';
 export * from './maintenance';
 export * from './markdown';
 export * from './notification-matrix';

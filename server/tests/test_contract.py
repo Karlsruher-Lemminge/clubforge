@@ -9,9 +9,12 @@ Für eine Stichprobe von Mitgliedern (alle Personas + Zufall) müssen übereinst
 
 import json
 import os
+import re
+import time
 from uuid import UUID
 
 import pytest
+import yaml
 from sqlalchemy import text
 
 from clubforge.authz import Dataset, Visibility
@@ -28,7 +31,8 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "member_setting", "rudel_notification_pref", "event_notification_pref", "notification_delivery",
               "poll", "poll_option", "poll_vote", "poll_result", "ride", "ride_passenger",
               "news_post", "news_post_rudel", "news_reaction",
-              "maintenance_window", "system_notice", "commitment_guest"]
+              "maintenance_window", "system_notice", "commitment_guest", "report",
+              "member_sanction", "club_rules", "rules_acceptance", "audit_log"]
 
 
 @pytest.fixture(scope="module")
@@ -197,3 +201,49 @@ def test_polls_sanity(vis):
     hidden = [i for i, p in rows["poll"].items() if p["results_visibility"] == "after_close" and p["closed_at"] is None]
     assert hidden and all(i not in vis.synced(m)["poll_result"] for i in hidden for m in PERSONAS.values())
     assert any(votes[v]["member_id"] == mia and rows["poll"][votes[v]["poll_id"]]["anonymous"] for v in s["poll_vote"])
+
+
+# ---------------------------------------------------------------- App-Sperre (F-CHAT-08 AK6, F-ADM-05, Migration 0021)
+
+
+def test_every_stream_query_honours_app_block():
+    """Gesperrte Personen fallen aus dem Sync, weil jede Abfrage als letzte Bedingung `auth.user_id() IN me_ok`
+    trägt. Eine neue Abfrage ohne diese Bedingung fällt hier auf, auch wenn die Stichprobe sie nicht trifft."""
+    with open("/app/sync-config.yaml") as f:
+        cfg = yaml.safe_load(f)
+    assert re.fullmatch(r"SELECT id FROM member WHERE id = auth\.user_id\(\) AND app_blocked_at IS NULL",
+                        cfg["with"]["me_ok"].strip())
+    queries = [(name, q) for name, st in cfg["streams"].items() for q in st.get("queries", [st.get("query")])]
+    assert len(queries) > 90
+    missing = [name for name, q in queries
+               if not re.search(r"(WHERE|AND) auth\.user_id\(\) IN me_ok$", " ".join(q.split()))
+               or " OR " in q.upper()]
+    assert not missing, f"Abfragen ohne App-Sperre: {missing}"
+
+
+def test_blocked_member_syncs_nothing(owner):
+    """Mit gesetzter App-Sperre liefert PowerSync nichts mehr, auch mit einem gültigen Token (Mia: Daten in fast
+    allen Streams); das Referenzmodell erwartet dasselbe. Danach ist alles wieder da."""
+    mia = PERSONAS["mia"]
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET app_blocked_at = now(), app_blocked_reason = 'Pytest' WHERE id = :m"),
+                  {"m": mia})
+    try:
+        with owner.connect() as c:
+            assert not any(Visibility(Dataset.load(c)).synced(mia).values())
+        deadline, rows = time.time() + 30, {}
+        while time.time() < deadline:
+            rows, _ = initial_sync(POWERSYNC, token_for(mia))
+            if not rows:
+                break
+            time.sleep(1)
+        assert not rows, {t: len(v) for t, v in rows.items()}
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET app_blocked_at = NULL, app_blocked_reason = NULL WHERE id = :m"),
+                      {"m": mia})
+    deadline, rows = time.time() + 30, {}
+    while not rows.get("commitment") and time.time() < deadline:
+        rows, _ = initial_sync(POWERSYNC, token_for(mia))
+        time.sleep(0 if rows.get("commitment") else 1)
+    assert rows.get("commitment"), "nach dem Entsperren kommt nichts zurück"

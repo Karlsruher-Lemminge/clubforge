@@ -58,6 +58,11 @@ import {
   type ProfileValues,
   type ProfileVisibility,
   type RideSummary,
+  Q_MY_REPORTED_TARGETS,
+  Q_MY_REPORTS,
+  Q_MY_SANCTIONS,
+  Q_RULES,
+  type ReportTargetType,
 } from '@clubforge/core';
 import { type GuestRow, type MaintenanceWindow, Q_GUESTS, type SystemNotice } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
@@ -668,4 +673,56 @@ export function useOpenPolls() {
 export function useCanCreatePoll(rudelId: string | null | undefined): boolean {
   const me = useMe();
   return !!useQuery<{ allowed: number }>(Q_CAN_CREATE_POLL, [rudelId ?? '', me]).data[0]?.allowed;
+}
+
+// ---- Moderation (F-CHAT-08)
+
+export interface MyReportRow {
+  id: string;
+  target_type: string;
+  target_id: string;
+  reason: string;
+  status: string;
+  outcome: string | null;
+  created_at: string;
+  decided_at: string | null;
+  target_text: string | null;
+}
+
+export function useMyReports() {
+  return useQuery<MyReportRow>(Q_MY_REPORTS, [useMe()]);
+}
+
+/** Inhalte eines Typs, die ich gemeldet habe (für mich zugeklappt, AK2). */
+export function useReportedTargets(targetType: ReportTargetType): Set<string> {
+  const { data } = useQuery<{ target_id: string }>(Q_MY_REPORTED_TARGETS, [useMe(), targetType]);
+  return useMemo(() => new Set(data.map((r) => r.target_id)), [data]);
+}
+
+export interface RulesRow {
+  version: number;
+  body: string;
+  contact: string | null;
+  updated_at: string;
+  accepted: number;
+}
+
+/** Verhaltensregeln; `needsAcceptance`, solange es Regeln gibt und die aktuelle Version nicht bestätigt ist (AK10). */
+export function useRules() {
+  const { data, isLoading } = useQuery<RulesRow>(Q_RULES, [useMe()]);
+  const rules = data[0] ?? null;
+  return { rules, isLoading, needsAcceptance: !!rules && !rules.accepted };
+}
+
+export interface SanctionRow {
+  id: string;
+  kind: string;
+  rudel_id: string | null;
+  until: string | null;
+  reason: string;
+  created_at: string;
+}
+
+export function useMySanctions() {
+  return useQuery<SanctionRow>(Q_MY_SANCTIONS, [useMe()]).data;
 }

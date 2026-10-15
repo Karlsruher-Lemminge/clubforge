@@ -74,6 +74,15 @@ RULES: list[Rule] = [
     Rule("poll_new", "Neue Umfrage in abonnierter Unterhaltung", "Umfragen", ("PollCreated",), push=True, bell=True,
          digest=True, recipients=r.poll_new),
     Rule("poll_reminder", "Umfrage-Erinnerung (24 h vor Frist)", "Umfragen", push=True, bell=True),
+    # ---- Moderation (F-CHAT-08); Mails ohne den gemeldeten Inhalt, nur Grund und Bereich
+    Rule("report_new", "Neue Meldung", "Moderation", ("ReportCreated",), push=True, mail=True, bell=True,
+         recipients=r.report_new),
+    Rule("report_escalated", "Meldung seit 48 h offen (Eskalation)", "Moderation", ("ReportEscalated",), push=True,
+         mail=True, bell=True, recipients=r.report_escalated),
+    Rule("report_result", "Ergebnis meiner Meldung", "Moderation", ("ReportDecided",), bell=True,
+         recipients=r.report_result),
+    Rule("moderation_action", "Inhalt entfernt, Verwarnung oder Sperre", "Moderation",
+         ("ContentModerated", "SanctionImposed"), push=True, mail=True, bell=True, recipients=r.moderation_action),
     # ---- Neuigkeiten (F-NEWS-02): je Neuigkeit genau eine der beiden Regeln (eine Glocke je Ereignis und Person)
     Rule("news_new", "Neue Neuigkeit", "Neuigkeiten", ("NewsPublished",), push=True, bell=True, digest=True,
          recipients=r.news_new),
@@ -88,11 +97,6 @@ RULES: list[Rule] = [
 PLANNED: list[Rule] = [
     Rule("track_changed", "Strecke an einem Termin hinzugefügt oder geändert", "Termine", push=True, bell=True,
          push_when=starts_within(timedelta(hours=24))),
-    Rule("report_new", "Neue Meldung", "Moderation", push=True, mail=True, bell=True),
-    Rule("report_escalated", "Meldung seit 48 h offen (Eskalation)", "Moderation", push=True, mail=True, bell=True),
-    Rule("report_result", "Ergebnis meiner Meldung", "Moderation", bell=True),
-    Rule("moderation_action", "Inhalt entfernt, Verwarnung oder Sperre", "Moderation", push=True, mail=True,
-         bell=True),
     Rule("sync_conflict", "Abgleich-Konflikt oder -Fehler (Vereins-Admins)", "Verein", mail=True, bell=True),
 ]
 

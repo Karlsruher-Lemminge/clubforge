@@ -38,4 +38,5 @@ export const ChevronDown = i(L.ChevronDown);
 export const Wrench = i(L.Wrench);
 export const TriangleAlert = i(L.TriangleAlert);
 export const ListChecks = i(L.ListChecks);
+export const Flag = i(L.Flag);
 export const Newspaper = i(L.Newspaper);

@@ -455,6 +455,30 @@ export const Q_CAN_CREATE_POLL = `
                      AND (g.subject_type = 'all_members' OR (g.subject_type = 'member' AND g.subject_id = ?2)
                           OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ?2)))))
          AS allowed`;
+
+// ---- Moderation (F-CHAT-08)
+
+/** Eigene Meldungen mit Ziel und Ergebnis (Profil → Meine Meldungen); Text des Ziels, soweit lokal vorhanden. */
+export const Q_MY_REPORTS = `
+  SELECT r.id, r.target_type, r.target_id, r.reason, r.status, r.outcome, r.created_at, r.decided_at,
+         CASE r.target_type WHEN 'message' THEN (SELECT body FROM message WHERE id = r.target_id)
+                            WHEN 'member_profile' THEN (SELECT display_name FROM member WHERE id = r.target_id)
+                            WHEN 'news_post' THEN (SELECT title FROM news_post WHERE id = r.target_id) END AS target_text
+  FROM report r WHERE r.reporter_id = ? ORDER BY r.created_at DESC`;
+
+/** IDs der Inhalte, die ich gemeldet habe: für mich zugeklappt (AK2). */
+export const Q_MY_REPORTED_TARGETS = `SELECT target_id FROM report WHERE reporter_id = ? AND target_type = ?`;
+
+/** Verhaltensregeln und ob ich die aktuelle Version bestätigt habe (AK10). */
+export const Q_RULES = `
+  SELECT r.version, r.body, r.contact, r.updated_at,
+         EXISTS (SELECT 1 FROM rules_acceptance a WHERE a.member_id = ? AND a.rules_version = r.version) AS accepted
+  FROM club_rules r LIMIT 1`;
+
+/** Eigene, nicht aufgehobene Sanktionen; aktiv ist eine Schreibsperre bis `until`. */
+export const Q_MY_SANCTIONS = `SELECT id, kind, rudel_id, until, reason, created_at FROM member_sanction WHERE member_id = ? ORDER BY created_at DESC`;
+
+
 // ---------------------------------------------------------------- Neuigkeiten (F-NEWS)
 
 const NEWS_COLUMNS = `n.id, n.title, n.body, n.audience, n.rudel_ids, n.pinned_until, n.important, n.comments_enabled, n.publish_at,

@@ -19,6 +19,7 @@ from .db import engine
 from .delivery import deliver_once
 from .events import materialize_all
 from .ids import uuid7
+from .moderation import moderation_once
 from .news import publish_due
 from .notify import notifications, reminders_once
 from .outbox import emit
@@ -153,6 +154,10 @@ def main() -> None:
                 except Exception:
                     log.exception("Fehler bei Fristende oder Erinnerung der Umfragen")
                 reminders_once()
+                try:
+                    moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
+                except Exception:
+                    log.exception("Fehler bei Eskalation oder Aufbewahrung der Meldungen")
                 last_reminders = time.time()
             # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
             if publish_due():

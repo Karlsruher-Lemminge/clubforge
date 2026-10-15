@@ -6,12 +6,11 @@ import { Alert, Linking, Platform, Share, View } from 'react-native';
 
 import { useBranding } from '../src/clubs/branding';
 import { useClubs } from '../src/clubs/context';
+import { useIsClubAdmin } from '../src/data';
 import { useMe, useSession } from '../src/session';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { Bell, Info, Pencil, Smartphone } from '../src/ui/icons';
+import { Bell, Flag, Info, Pencil, Smartphone, Wrench } from '../src/ui/icons';
 import { Avatar, Button, Group, ListRow, Screen, Section, Segmented, Text } from '../src/ui/kit';
-import { useIsClubAdmin } from '../src/data';
-import { Wrench } from '../src/ui/icons';
 import { useTheme } from '../src/ui/theme';
 
 interface IcalToken {
@@ -95,6 +94,24 @@ export default function Profile() {
           />
         </Group>
 
+        {/* F-CHAT-08 AK10: Verhaltensregeln und Kontakt jederzeit erreichbar; eigene Meldungen mit Stand (AK7) */}
+        <Group testID="profile-help">
+          <ListRow
+            testID="profile-rules-open"
+            icon={Info}
+            title="Hilfe & Regeln"
+            subtitle="Verhaltensregeln des Vereins und Kontakt für Meldungen."
+            onPress={() => router.push('/profil/regeln' as never)}
+          />
+          <ListRow
+            testID="profile-reports-open"
+            icon={Flag}
+            title="Meine Meldungen"
+            subtitle="Was du gemeldet hast und was daraus geworden ist."
+            onPress={() => router.push('/profil/meldungen' as never)}
+          />
+        </Group>
+
         <Group testID="profile-about">
           <ListRow
             testID="profile-about-open"
@@ -113,6 +130,13 @@ export default function Profile() {
               title="Wartung und Hinweise"
               subtitle="Nur für Vereins-Admins: Wartungsfenster ankündigen und Hinweise für alle setzen."
               onPress={() => router.push('/admin/wartung')}
+            />
+            <ListRow
+              testID="profile-admin-reports-open"
+              icon={Flag}
+              title="Meldungen prüfen"
+              subtitle="Warteschlange aller Meldungen und Verhaltensregeln pflegen."
+              onPress={() => router.push('/admin/meldungen' as never)}
             />
           </Group>
         ) : null}

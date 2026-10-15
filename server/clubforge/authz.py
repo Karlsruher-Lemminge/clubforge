@@ -69,7 +69,9 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Neuigkeiten (Migration 0016)
           "news_post", "news_post_rudel", "news_reaction",
           # Wartung, Systemhinweise und Gäste (Migration 0020)
-          "maintenance_window", "system_notice", "commitment_guest"]
+          "maintenance_window", "system_notice", "commitment_guest",
+          # Moderation (Migration 0021)
+          "report", "member_sanction", "club_rules", "rules_acceptance", "audit_log"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).
@@ -255,6 +257,16 @@ class Visibility:
             return self.occurrence(m, ride["occurrence_id"])
         return self.participants(m, ride["occurrence_id"])
 
+    # --- Moderation (F-CHAT-08, Migration 0021)
+
+    def is_club_admin(self, m: UUID) -> bool:
+        x = self.ds.rows["member"].get(m)
+        return bool(x and x["is_club_admin"] and x["status"] == "active")
+
+    def reviews(self, m: UUID, scope: str, rudel_id: UUID | None) -> bool:
+        """Meldungen prüfen: Vereins-Admins alle, Rudel-Admins die ihres Rudels (cf_reviews)."""
+        return self.is_club_admin(m) or (scope == "rudel" and rudel_id in self.admin_of[m])
+
     # --- Umfragen (F-POLL, Migration 0015): eine Umfrage ist eine Nachricht (poll.id = message.id)
 
     def poll_revealed(self, pid: UUID) -> bool:
@@ -393,6 +405,15 @@ class Visibility:
             "poll_option": {i for i, x in r["poll_option"].items() if self.message(m, x["poll_id"])},
             "poll_vote": {i for i in r["poll_vote"] if self.poll_vote(m, i)},
             "poll_result": {i for i in r["poll_result"] if self.poll_revealed(i) and self.message(m, i)},
+            # Moderation (Migration 0021): eigene Meldungen und die, die m prüft; Sanktionen dazu die des eigenen
+            # Admin-Bereichs; das Audit-Log nur Vereins-Admins
+            "report": {i for i, x in r["report"].items()
+                       if x["reporter_id"] == m or self.reviews(m, x["scope"], x["rudel_id"])},
+            "member_sanction": {i for i, x in r["member_sanction"].items()
+                                if x["member_id"] == m or self.is_club_admin(m) or x["rudel_id"] in self.admin_of[m]},
+            "club_rules": set(r["club_rules"]),
+            "rules_acceptance": {i for i, x in r["rules_acceptance"].items() if x["member_id"] == m},
+            "audit_log": set(r["audit_log"]) if self.is_club_admin(m) else set(),
             "news_post": {i for i in r["news_post"] if self.news(m, i)},
             "news_post_rudel": {i for i, x in r["news_post_rudel"].items() if self.news(m, x["news_post_id"])},
             "news_reaction": {i for i, x in r["news_reaction"].items() if self.news(m, x["news_post_id"])},
@@ -408,7 +429,8 @@ class Visibility:
         - Events nur, wenn mindestens ein synchronisierter Termin dazu existiert oder die Event-Zeile selbst
           sichtbar ist (die Event-Zeile wird unabhängig vom Fenster synchronisiert);
         - Verzeichnis: alle aktiven Mitglieder (`member` und `sync_member_public`); Profilfelder anderer nur über die
-          Projektionen, die Rohtabelle nur für die Person selbst.
+          Projektionen, die Rohtabelle nur für die Person selbst;
+        - App-Sperre (`member.app_blocked_at`, Migration 0021): gar nichts.
         """
         r = self.ds.rows
         vis = self.visible(m)
@@ -419,7 +441,7 @@ class Visibility:
 
         occs = {o for o in vis["occurrence"] if occ_synced(o)}
         msgs = {i for i in vis["message"] if r["message"][i]["in_window"]}
-        return {
+        out = {
             "member": {i for i, x in r["member"].items() if x["status"] == "active"},
             "rudel": vis["rudel"],
             "rudel_membership": vis["rudel_membership"],
@@ -460,7 +482,17 @@ class Visibility:
             "poll_vote": {i for i in vis["poll_vote"]
                           if r["poll_vote"][i]["member_id"] == m or r["poll_vote"][i]["poll_id"] in msgs},
             "poll_result": {i for i in vis["poll_result"] if i in msgs},
+            # Moderation: nur die eigenen Meldungen (ohne Entscheidungsdetails) und eigenen nicht aufgehobenen
+            # Sanktionen (Stream `me`); Warteschlange und Prüfansicht gehen über REST (SPEC-v2 § 2.3)
+            "report": {i for i in vis["report"] if r["report"][i]["reporter_id"] == m},
+            "member_sanction": {i for i in vis["member_sanction"] if r["member_sanction"][i]["member_id"] == m
+                                and r["member_sanction"][i]["lifted_at"] is None},
+            "club_rules": vis["club_rules"],
+            "rules_acceptance": vis["rules_acceptance"],
             # Neuigkeiten ohne Fenster; die Ziel-Rudel nur als Anzeige-Kopie news_post.rudel_ids
             "news_post": vis["news_post"],
             "news_reaction": vis["news_reaction"],
         }
+        if r["member"][m]["app_blocked_at"] is not None:
+            return {t: set() for t in out}  # App-Sperre: `me_ok` an jeder Abfrage der sync-config
+        return out
