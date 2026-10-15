@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyVote, berlinIso, bestOption, optionLabel, pollVoteId, resultsShown } from './polls';
+import { applyVote, berlinIso, bestOption, optionLabel, pollPhase, pollVoteId, resultsShown } from './polls';
 
 describe('Umfragen', () => {
   it('Stimme hat dieselbe ID wie auf dem Server (polls.vote_id)', () => {
@@ -31,6 +31,14 @@ describe('Umfragen', () => {
     expect(resultsShown('after_vote', true, false)).toBe(true);
     expect(resultsShown('after_close', true, false)).toBe(false);
     expect(resultsShown('after_close', false, true)).toBe(true);
+  });
+
+  it('Frist abgelaufen, aber noch nicht beendet', () => {
+    const now = '2026-10-15T12:00:00.000Z';
+    expect(pollPhase({ closed_at: null, deadline: null }, now)).toBe('open');
+    expect(pollPhase({ closed_at: null, deadline: '2026-10-15T12:00:30.000Z' }, now)).toBe('open');
+    expect(pollPhase({ closed_at: null, deadline: '2026-10-15T11:59:30.000Z' }, now)).toBe('closing');
+    expect(pollPhase({ closed_at: '2026-10-15T11:59:30.000Z', deadline: '2026-10-15T11:59:30.000Z' }, now)).toBe('closed');
   });
 
   it('Vereinszeit mit Sommer- und Winterzeit', () => {

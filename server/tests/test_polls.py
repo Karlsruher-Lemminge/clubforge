@@ -3,6 +3,7 @@ vollständiger Auswahl, Frist und Ende, Optionen ergänzen, Sichtbarkeit der Sti
 Benachrichtigung „Neue Umfrage“ und Termin aus einer Terminfindung. Die Gleichheit von authz.py, RLS und Sync für den
 Seed prüft test_contract.py (`seed polls`)."""
 
+import threading
 import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -11,7 +12,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
-from clubforge.chats import event_chat_id, ride_chat_id
+from clubforge.chats import dm_id, event_chat_id, ride_chat_id
 from clubforge.ids import stable, uuid7
 from clubforge.notify import notifications
 from clubforge.polls import close_due_polls, create_poll_reminders, vote_id
@@ -314,6 +315,65 @@ def test_close_and_reopen_only_by_creator(client, owner, channel):
     ok(vote(client, OLE, pid))
 
 
+def test_concurrent_votes_and_close(client, owner, channel):
+    """Gleichzeitige Stimmen (auch derselben Person von zwei Geräten) und Beenden laufen nacheinander: Zahlen passen
+    zu den Stimmen, bei Einfachauswahl bleibt je Person eine, und eine Stimme vor dem Beenden ist freigegeben."""
+    pid, (a, b, _) = poll_in(client, TOM, channel, results_visibility="after_close")
+    calls = [(MIA, "vote", a), (OLE, "vote", b), (ADA, "vote", a), (MIA, "vote", b), (TOM, "close", None)]
+    results: dict[int, object] = {}
+
+    def run_call(i: int, who: UUID, what: str, option: UUID | None):
+        results[i] = (vote(client, who, pid, option) if what == "vote"
+                      else cmd(client, who, "poll.close", {"poll_id": str(pid)}))
+
+    with owner.connect() as lock:
+        tx = lock.begin()
+        lock.execute(text("SELECT 1 FROM poll WHERE id = :p FOR UPDATE"), {"p": pid})
+        threads = [threading.Thread(target=run_call, args=(i, *c)) for i, c in enumerate(calls)]
+        for t in threads:
+            t.start()
+        time.sleep(1.5)  # alle Anfragen hängen an der Sperre
+        assert not results
+        tx.commit()
+        for t in threads:
+            t.join(30)
+    assert all(r.status_code == 202 or code(r) == "poll_closed" for r in results.values())
+    votes = rows(owner, "SELECT member_id, option_id, revealed FROM poll_vote WHERE poll_id = :p", p=pid)
+    per_person = {}
+    for v in votes:
+        per_person[v.member_id] = per_person.get(v.member_id, 0) + 1
+    assert all(n == 1 for n in per_person.values())  # Einfachauswahl, auch von zwei Geräten
+    assert all(v.revealed for v in votes)  # beendet: alle Stimmen freigegeben
+    got, voters = counts(owner, pid)
+    assert voters == len(per_person)
+    assert {o: c["yes"] for o, c in got.items() if c["yes"]} == {
+        o: n for o in {v.option_id for v in votes} if (n := sum(v.option_id == o for v in votes))}
+    assert one(owner, "SELECT revealed FROM poll_result WHERE id = :p", p=pid).revealed
+
+
+def test_no_votes_in_locked_topic_or_blocked_dm(client, owner, rudel):
+    """Abstimmen und Optionen ergänzen wie Schreiben: nicht im gesperrten Thema, nicht in einer 1:1-Unterhaltung mit
+    Blockade."""
+    topic = uuid7()
+    ok(cmd(client, TOM, "conversation.create_topic", {"id": str(topic), "rudel_id": str(rudel), "subject": "Pytest"}))
+    pid, (a, *_) = poll_in(client, TOM, topic, allow_add_options=True)
+    ok(cmd(client, TOM, "conversation.update", {"conversation_id": str(topic), "locked": True}))
+    assert code(vote(client, MIA, pid, a)) == "locked"
+    add = {"poll_id": str(pid), "option": {"id": str(uuid7()), "label": "Neu"}}
+    assert code(cmd(client, MIA, "poll.add_option", add)) == "locked"
+    d = dm_id(TOM, OLE)
+    DMS.append(d)
+    ok(cmd(client, TOM, "conversation.create_dm", {"id": str(d), "member_ids": [str(OLE)]}))
+    pid, (a, *_) = poll_in(client, TOM, d)
+    ok(cmd(client, TOM, "member.block", {"member_id": str(OLE)}))
+    try:
+        assert code(vote(client, OLE, pid, a)) == "blocked"
+        ok(vote(client, TOM, pid, a))  # wer blockiert, stimmt weiter ab
+    finally:
+        ok(cmd(client, TOM, "member.unblock", {"member_id": str(OLE)}))
+    ok(vote(client, OLE, pid, a))
+
+
 def test_message_delete_removes_poll(client, owner, channel):
     pid, (a, *_) = poll_in(client, MIA, channel)
     ok(vote(client, OLE, pid, a))
@@ -438,6 +498,27 @@ def test_reminder_once_and_only_to_non_voters(client, owner, channel):
     assert got == {ADA, OLE}  # nicht Mia (abgestimmt), nicht Tom (angelegt)
 
 
+def test_reminder_hangs_on_message_and_has_no_preview_with_ttl(client, owner):
+    """Wie „Neue Umfrage“: die Glocke hängt an der Nachricht (läuft sie ab, verschwindet sie), und in einer Unterhaltung
+    mit Frist steht die Frage nicht in Push und Mail."""
+    d = uuid7()
+    DMS.append(d)
+    ok(cmd(client, TOM, "conversation.create_dm", {"id": str(d), "member_ids": [str(MIA), str(OLE)],
+                                                     "subject": "Pytest Frist"}))
+    ok(cmd(client, TOM, "conversation.set_message_ttl", {"conversation_id": str(d), "ttl_days": 7}))
+    deadline = datetime.now(UTC) + timedelta(hours=30)
+    pid, _ = poll_in(client, TOM, d, question="Geheime Frage?", deadline=deadline.isoformat(),
+                     remind_before_deadline=True)
+    with owner.begin() as c:
+        assert create_poll_reminders(c, deadline - timedelta(hours=23), only=[pid]) > 0
+    bells = rows(owner, "SELECT member_id, message_id FROM notification WHERE type = 'poll_reminder' "
+                        "AND target_url = :u", u=f"/chats/{d}")
+    assert {b.member_id for b in bells} == {MIA, OLE} and {b.message_id for b in bells} == {pid}
+    sent = rows(owner, "SELECT body, message_id FROM notification_delivery WHERE rule_key = 'poll_reminder' "
+                       "AND target_url = :u AND channel IN ('push', 'mail')", u=f"/chats/{d}")
+    assert sent and all(r.body is None and r.message_id == pid for r in sent)
+
+
 # ---------------------------------------------------------------- Terminfindung
 
 
@@ -466,6 +547,29 @@ def test_scheduling_creates_event_with_commitments(client, owner, rudel, channel
     changed = rows(owner, "SELECT payload FROM domain_event WHERE type = 'CommitmentChanged' AND aggregate_id = :o",
                    o=occ)
     assert {r.payload["member_id"] for r in changed} == {str(MIA), str(ADA)}
+
+
+def test_scheduling_skips_voters_who_cannot_see_the_event(client, owner, rudel):
+    """Terminfindung in einer Direktnachricht mit Eva (nicht im Rudel), Termin fürs Rudel: Eva wird übersprungen statt
+    zugesagt, sonst sähe sie den Termin über die Zusage."""
+    d = uuid7()
+    DMS.append(d)
+    ok(cmd(client, TOM, "conversation.create_dm", {"id": str(d), "member_ids": [str(MIA), str(EVA)],
+                                                     "subject": "Pytest Termin"}))
+    day = (datetime.now(UTC) + timedelta(days=25)).replace(hour=16, minute=0, second=0, microsecond=0)
+    opts = [{"id": str(uuid7()), "starts_at": (day + timedelta(days=i)).isoformat()} for i in range(2)]
+    pid, (o1, _) = poll_in(client, TOM, d, kind="scheduling", opts=opts, question="Pytest-Terminfindung")
+    for m in (MIA, EVA):
+        ok(vote(client, m, pid, o1, answers=("yes",)))
+    eid = uuid7()
+    EVENTS.append(eid)
+    event = {"id": str(eid), "title": "Pytest-Termin für das Rudel", "local_start": day.strftime("%Y-%m-%dT18:00:00"),
+             "duration_min": 60, "visibility": "rudel", "rudel_ids": [str(rudel)]}
+    res = ok(cmd(client, TOM, "poll.create_event", {"poll_id": str(pid), "option_id": str(o1), "commit_yes": True,
+                                                    "event": event}))
+    assert res["committed"] == 1 and res["skipped"] == [str(EVA)]
+    assert {r.member_id for r in rows(owner, "SELECT member_id FROM commitment WHERE occurrence_id = :o",
+                                      o=UUID(res["occurrence_id"]))} == {MIA}
 
 
 def test_scheduling_commit_needs_revealed_votes(client, rudel, channel):
@@ -502,9 +606,21 @@ def test_poll_in_ride_chat(client, owner, api_engine, rudel):
         assert set(r.participant_ids) == {str(TOM), str(MIA), str(OLE)}
     ok(vote(client, OLE, first, a))
     ok(cmd(client, OLE, "ride.leave", {"ride_id": str(rid)}))
-    second, _ = poll_in(client, TOM, chat)
+    deadline = datetime.now(UTC) + timedelta(hours=30)
+    second, _ = poll_in(client, TOM, chat, deadline=deadline.isoformat(), remind_before_deadline=True)
     assert code(vote(client, OLE, first, a)) == "forbidden"
     seen = lambda m: as_member(api_engine, m, "SELECT id FROM poll WHERE conversation_id = :c", c=chat)  # noqa: E731
     assert seen(OLE) == {first}
     assert seen(MIA) == {first, second}
     assert seen(EVA) == set()
+    # Wer wieder einsteigt, sieht die Umfrage aus der Zwischenzeit nicht und wird nicht an sie erinnert
+    ok(cmd(client, OLE, "ride.join", {"ride_id": str(rid)}))
+    assert seen(OLE) == {first}
+    with owner.begin() as c:
+        assert create_poll_reminders(c, deadline - timedelta(hours=23), only=[second]) > 0
+    reminded = {r.member_id for r in rows(owner, "SELECT member_id FROM notification WHERE type = 'poll_reminder' "
+                                                 "AND target_url = :u", u=f"/chats/{chat}")}
+    assert reminded == {MIA}  # nicht Ole, nicht Tom (angelegt)
+    # Wer angelegt hat und ausgestiegen ist, beendet nicht mehr
+    ok(cmd(client, MIA, "ride.leave", {"ride_id": str(rid)}))
+    assert code(cmd(client, MIA, "poll.close", {"poll_id": str(first)})) == "forbidden"

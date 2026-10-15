@@ -65,7 +65,9 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "member_profile_field", "consent_log", "sync_member_public", "sync_member_rudel_field", "member_department",
           "notification_pref", "member_setting", "rudel_notification_pref", "event_notification_pref",
           "notification_delivery", "poll", "poll_option", "poll_vote", "poll_result", "ride",
-          "ride_passenger"]
+          "ride_passenger",
+          # Neuigkeiten (Migration 0016)
+          "news_post", "news_post_rudel", "news_reaction"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).
@@ -130,6 +132,9 @@ class Visibility:
             self.own_ride[x["driver_id"]].add(x["occurrence_id"])
         for x in r["ride_passenger"].values():
             self.own_ride[x["member_id"]].add(r["ride"][x["ride_id"]]["occurrence_id"])
+        self.news_rudel: dict[UUID, set[UUID]] = defaultdict(set)  # Neuigkeit -> Ziel-Rudel
+        for x in r["news_post_rudel"].values():
+            self.news_rudel[x["news_post_id"]].add(x["rudel_id"])
 
     # --- Regeln (eine Stelle pro Regel, Verweise auf die Spec)
 
@@ -222,6 +227,8 @@ class Visibility:
                 return self.occurrence(m, c["occurrence_id"])
             case "dm" | "ride":  # Fahrt-Chat: alle, die je dabei waren (F-RIDE-04)
                 return str(m) in [str(x) for x in c["participant_ids"]]
+            case "news":  # F-NEWS-02 AK2: Zielgruppe der Neuigkeit, nur veröffentlicht
+                return self.ds.rows["news_post"][c["news_post_id"]]["published"] and self.news(m, c["news_post_id"])
         return False
 
     def message(self, m: UUID, mid: UUID) -> bool:
@@ -261,6 +268,15 @@ class Visibility:
             return True
         return (not self.ds.rows["poll"][v["poll_id"]]["anonymous"] and self.poll_revealed(v["poll_id"])
                 and self.message(m, v["poll_id"]))
+
+    def news(self, m: UUID, nid: UUID) -> bool:
+        """F-NEWS-01/02: Entwürfe und geplante nur für die verfassende Person, sonst Verein bzw. die Ziel-Rudel."""
+        p = self.ds.rows["news_post"][nid]
+        if p["author_id"] == m:
+            return True
+        if not p["published"]:
+            return False
+        return p["audience"] == "club" or bool(self.news_rudel[nid] & self.memberships[m])
 
     # --- Verzeichnis und Profil (F-MEM)
 
@@ -370,6 +386,9 @@ class Visibility:
             "poll_option": {i for i, x in r["poll_option"].items() if self.message(m, x["poll_id"])},
             "poll_vote": {i for i in r["poll_vote"] if self.poll_vote(m, i)},
             "poll_result": {i for i in r["poll_result"] if self.poll_revealed(i) and self.message(m, i)},
+            "news_post": {i for i in r["news_post"] if self.news(m, i)},
+            "news_post_rudel": {i for i, x in r["news_post_rudel"].items() if self.news(m, x["news_post_id"])},
+            "news_reaction": {i for i, x in r["news_reaction"].items() if self.news(m, x["news_post_id"])},
         }
 
     def synced(self, m: UUID) -> dict[str, set[UUID]]:
@@ -428,4 +447,7 @@ class Visibility:
             "poll_vote": {i for i in vis["poll_vote"]
                           if r["poll_vote"][i]["member_id"] == m or r["poll_vote"][i]["poll_id"] in msgs},
             "poll_result": {i for i in vis["poll_result"] if i in msgs},
+            # Neuigkeiten ohne Fenster; die Ziel-Rudel nur als Anzeige-Kopie news_post.rudel_ids
+            "news_post": vis["news_post"],
+            "news_reaction": vis["news_reaction"],
         }

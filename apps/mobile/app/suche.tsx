@@ -1,14 +1,15 @@
 /** Suche über den Server (pg_search, Rechte per RLS; SPEC-v2 § 6). Braucht eine Verbindung. */
 import { useStatus } from '@powersync/react';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useSession } from '../src/session';
-import { CalendarDays, MessageCircle } from '../src/ui/icons';
+import { CalendarDays, MessageCircle, Newspaper } from '../src/ui/icons';
 import { EmptyState, Group, ListRow, Screen, ScreenHeader, TextField } from '../src/ui/kit';
 
 interface Hit {
-  type: 'event' | 'message';
+  type: 'event' | 'message' | 'news';
   id: string;
   title: string;
   snippet: string;
@@ -59,9 +60,10 @@ export default function Search() {
               <ListRow
                 key={`${h.type}-${h.id}`}
                 testID="search-hit"
-                icon={h.type === 'event' ? CalendarDays : MessageCircle}
+                icon={h.type === 'event' ? CalendarDays : h.type === 'news' ? Newspaper : MessageCircle}
                 title={h.title}
-                subtitle={h.snippet || (h.type === 'event' ? 'Termin' : 'Nachricht')}
+                subtitle={h.snippet || (h.type === 'event' ? 'Termin' : h.type === 'news' ? 'Neuigkeit' : 'Nachricht')}
+                onPress={h.type === 'news' ? () => router.push(`/neuigkeiten/${h.id}`) : undefined}
               />
             ))}
           </Group>

@@ -1,6 +1,6 @@
 # Lemmingbau – Spezifikation, Teil B: Zielarchitektur „local-first“
 
-> Status: **Entwurf v0.7** · Stand: 2026-10-15 · Ergänzt [`SPEC.md`](SPEC.md)
+> Status: **Entwurf v0.8** · Stand: 2026-10-15 · Ergänzt [`SPEC.md`](SPEC.md)
 >
 > Mockup: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>
 >
@@ -365,9 +365,9 @@ Er ersetzt die schreibenden Endpunkte aus SPEC.md § 7.2. Die Rechte prüft `aut
 
 | Command | Bezug | Offline | Server entscheidet / Konflikt |
 |---|---|---|---|
-| `poll.create` (als Nachricht) | F-POLL-01/02 | ✓ | Capability `POLL_CREATE` |
-| `poll.vote` (vollständige Auswahl) | F-POLL-01 AK4, F-POLL-02 AK2 | ✓ | abgelehnt nach Frist bzw. Ende |
-| `poll.add_option` | F-POLL-01 AK1 | ✓ | |
+| `poll.create` (als Nachricht) | F-POLL-01/02 | ✓ | Schreibrecht in der Unterhaltung; in Kanal und Thema zusätzlich Capability `POLL_CREATE`; nicht in Kommentaren zu Neuigkeiten |
+| `poll.vote` (vollständige Auswahl) | F-POLL-01 AK4, F-POLL-02 AK2 | ✓ | abgelehnt nach Frist bzw. Ende, im gesperrten Thema und in einer 1:1-Unterhaltung mit Blockade; Stimmen derselben Umfrage nacheinander (Sperre) |
+| `poll.add_option` | F-POLL-01 AK1 | ✓ | Regeln wie `poll.vote` |
 | `poll.close`, `poll.reopen` | F-POLL-01 AK5 | – | |
 | `news.create`, `news.update`, `news.publish`, `news.delete` | F-NEWS-01 | – | „Wichtig“ verlangt die Bestätigung mit Empfängerzahl |
 | `news.set_reaction` | F-NEWS-02 | ✓ | |
@@ -709,7 +709,8 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 
 | Version | Datum | Änderung |
 |---|---|---|
-| 0.7 | 2026-10-15 | Mitfahrten wie umgesetzt (§ 2.3): Fahrt-Chat über `participant_ids` pro Person statt Bucket pro Fahrt; eigene Fahrten und Mitfahrten halten den Termin wie eine Zusage; Mitfahrende bei eingeschränkter Teilnehmerliste wie Zusagen |
+| 0.8 | 2026-10-15 | Mitfahrten wie umgesetzt (§ 2.3): Fahrt-Chat über `participant_ids` pro Person statt Bucket pro Fahrt; eigene Fahrten und Mitfahrten halten den Termin wie eine Zusage; Mitfahrende bei eingeschränkter Teilnehmerliste wie Zusagen |
+| 0.7 | 2026-10-15 | Command-Katalog (§ 4.5): Rechte von `poll.create` wie umgesetzt (Schreibrecht, `POLL_CREATE` nur in Kanal und Thema), `poll.vote` und `poll.add_option` wie Schreiben (gesperrtes Thema, Blockade) |
 | 0.6 | 2026-10-12 | Selbstlöschende Nachrichten (SPEC.md F-CHAT-09): Command `conversation.set_message_ttl`, Ereignis `MessagesExpired`; verschlüsselte Datenträger und Backups (SPEC.md NF-SEC-04) in § 9.1 und § 9.2 |
 | 0.5 | 2026-10-12 | Befunde aus dem Spike: Zielgruppen-Spalten für Sync Streams (§ 2.3, B8 entschieden), lückenloser Outbox-Dispatcher über `txid` (§ 4.2), mengenbasierte RLS und fail closed (§ 4.4), `pg_search` mit individuellen Abfrageplänen (§ 6.2) |
 | 0.4 | 2026-10-12 | Lücken für die Umsetzung geschlossen: Sync-Regeln vollständig inkl. Strecken, Meldungen, Sanktionen, Grenzen von PowerSync und lokalem Schema (§ 2.3); Command-Queue und stabile IDs (§ 2.5, § 2.6); Login und Sitzungen in der App (§ 3.5); Push-Entschlüsselung (§ 3.6); Store-Vorgaben (§ 3.7); Mindestversionen und Entwicklung (§ 3.8); Command-Katalog mit Offline-Regeln (§ 4.5); Ereignis-Katalog (§ 4.6); Versionen und Release-Ablauf (§ 9.5); offene Entscheidungen B6–B9; Umsetzungsplan [`UMSETZUNG-B.md`](UMSETZUNG-B.md) |

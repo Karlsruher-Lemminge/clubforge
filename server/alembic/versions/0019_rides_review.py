@@ -24,7 +24,7 @@ from pathlib import Path
 from alembic import op
 
 revision = "0019"
-down_revision = "0015"
+down_revision = "0016"
 
 FUNCTIONS = """
 -- RLS (wie 0006, dazu eigene Fahrten und Mitfahrten wie Zusagen)

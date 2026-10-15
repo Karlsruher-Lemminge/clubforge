@@ -16,6 +16,13 @@ describe('notification matrix', () => {
     expect(isCustom({ event_type: r.key, push: 1, mail: null, bell: null }, 'mail')).toBe(false);
   });
 
+  it('keeps a forced channel on', () => {
+    const r = NOTIFICATION_MATRIX.find((x) => x.key === 'news_important')!;
+    expect(r.forced).toBe('mail');
+    expect(effectiveChannel(r, { event_type: r.key, push: null, mail: 0, bell: null }, 'mail')).toBe(true);
+    expect(effectiveChannel(r, { event_type: r.key, push: 0, mail: null, bell: null }, 'push')).toBe(false);
+  });
+
   it('accepts HH:MM only', () => {
     expect(HM.test('22:00')).toBe(true);
     expect(HM.test('24:00')).toBe(false);

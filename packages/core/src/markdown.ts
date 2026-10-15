@@ -1,0 +1,142 @@
+/**
+ * Markdown-light für Neuigkeiten (F-NEWS-01 AK1): Absätze, Überschriften (#, ##, ###), Listen (-, *, 1.), **fett**,
+ * *kursiv* und Links. Bewusst klein und ohne Abhängigkeit: Ergebnis ist ein Baum, den die App mit eigenen Komponenten
+ * zeichnet – nie HTML. Links nur mit http(s) oder mailto; alles andere bleibt Text.
+ */
+
+export type Inline =
+  | { type: 'text'; text: string }
+  | { type: 'bold'; children: Inline[] }
+  | { type: 'italic'; children: Inline[] }
+  | { type: 'link'; href: string; children: Inline[] };
+
+export type Block =
+  | { type: 'paragraph'; children: Inline[] }
+  | { type: 'heading'; level: 1 | 2 | 3; children: Inline[] }
+  | { type: 'list'; ordered: boolean; items: Inline[][] };
+
+const SAFE_HREF = /^(https?:\/\/[^\s]+|mailto:[^\s]+)$/i;
+const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/y;
+const BARE_URL = /https?:\/\/[^\s<>()]+/y;
+const HEADING = /^(#{1,3})\s+(.*)$/;
+const BULLET = /^\s*[-*]\s+(.*)$/;
+const ORDERED = /^\s*\d{1,3}[.)]\s+(.*)$/;
+
+export const safeHref = (href: string): string | null => (SAFE_HREF.test(href) ? href : null);
+
+const isWord = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
+
+export function parseInline(s: string): Inline[] {
+  const out: Inline[] = [];
+  let buf = '';
+  const flush = () => {
+    if (buf) out.push({ type: 'text', text: buf });
+    buf = '';
+  };
+  let i = 0;
+  while (i < s.length) {
+    const two = s.slice(i, i + 2);
+    if (two === '**' || two === '__') {
+      const end = s.indexOf(two, i + 2);
+      if (end > i + 2) {
+        flush();
+        out.push({ type: 'bold', children: parseInline(s.slice(i + 2, end)) });
+        i = end + 2;
+        continue;
+      }
+    }
+    const c = s[i];
+    // Kursiv: das Zeichen danach und davor ist kein Leerzeichen; `_` nur an Wortgrenzen (snake_case bleibt Text)
+    if ((c === '*' || c === '_') && s[i + 1] && s[i + 1] !== ' ' && s[i + 1] !== c && !(c === '_' && isWord(s[i - 1]))) {
+      let end = s.indexOf(c, i + 1);
+      while (end > 0 && (s[end - 1] === ' ' || (c === '_' && isWord(s[end + 1])))) end = s.indexOf(c, end + 1);
+      if (end > i + 1) {
+        flush();
+        out.push({ type: 'italic', children: parseInline(s.slice(i + 1, end)) });
+        i = end + 1;
+        continue;
+      }
+    }
+    if (c === '[') {
+      LINK.lastIndex = i;
+      const m = LINK.exec(s);
+      if (m) {
+        flush();
+        const href = safeHref(m[2]);
+        if (href) out.push({ type: 'link', href, children: parseInline(m[1]) });
+        else out.push(...parseInline(m[1]));
+        i += m[0].length;
+        continue;
+      }
+    }
+    if ((c === 'h' || c === 'H') && !isWord(s[i - 1])) {
+      BARE_URL.lastIndex = i;
+      const m = BARE_URL.exec(s);
+      if (m) {
+        const url = m[0].replace(/[.,;:!?]+$/, '');
+        flush();
+        out.push({ type: 'link', href: url, children: [{ type: 'text', text: url }] });
+        i += url.length;
+        continue;
+      }
+    }
+    buf += c;
+    i += 1;
+  }
+  flush();
+  return out;
+}
+
+export function parseMarkdown(src: string): Block[] {
+  const blocks: Block[] = [];
+  let para: string[] = [];
+  let list: { ordered: boolean; items: Inline[][] } | null = null;
+  const endPara = () => {
+    if (para.length) blocks.push({ type: 'paragraph', children: parseInline(para.join('\n')) });
+    para = [];
+  };
+  const endList = () => {
+    if (list) blocks.push({ type: 'list', ...list });
+    list = null;
+  };
+  for (const raw of src.replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.trimEnd();
+    if (!line.trim()) {
+      endPara();
+      endList();
+      continue;
+    }
+    const h = HEADING.exec(line);
+    if (h) {
+      endPara();
+      endList();
+      blocks.push({ type: 'heading', level: h[1].length as 1 | 2 | 3, children: parseInline(h[2]) });
+      continue;
+    }
+    const b = BULLET.exec(line);
+    const o = b ? null : ORDERED.exec(line);
+    if (b || o) {
+      endPara();
+      const ordered = !!o;
+      if (list && list.ordered !== ordered) endList();
+      list ??= { ordered, items: [] };
+      list.items.push(parseInline((b ?? o)![1]));
+      continue;
+    }
+    endList();
+    para.push(line);
+  }
+  endPara();
+  endList();
+  return blocks;
+}
+
+/** Klartext für Vorschauen (Startseite, Feed): ohne Auszeichnungen, Absätze als Leerzeichen. */
+export function markdownToPlain(src: string): string {
+  const inline = (xs: Inline[]): string => xs.map((x) => (x.type === 'text' ? x.text : inline(x.children))).join('');
+  return parseMarkdown(src)
+    .map((b) => (b.type === 'list' ? b.items.map((it) => `• ${inline(it)}`).join(' ') : inline(b.children)))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

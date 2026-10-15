@@ -10,6 +10,7 @@ Aufruf:
   python -m clubforge.seed notifications  # Einstellungen zu Benachrichtigungen, Ruhezeiten, Stufen (idempotent)
   python -m clubforge.seed rides      # Mitfahrten und Fahrt-Chats (idempotent)
   python -m clubforge.seed polls      # Umfragen und Terminfindung in allen Unterhaltungsarten (idempotent)
+  python -m clubforge.seed news       # Neuigkeiten mit Entwurf, geplanter, Reaktionen und Kommentaren (idempotent)
 
 Themenvariante: `CF_SEED_THEME=radsport` erzeugt statt des Lemminge-Datensatzes einen kleinen, rein fiktiven
 Radsport-Verein („Radtreff Beispiel“, 80 Mitglieder). Schlüssel (Slugs, IDs) bleiben gleich, nur Anzeigetexte und
@@ -27,7 +28,7 @@ import psycopg
 from faker import Faker
 from psycopg.types.json import Jsonb
 
-from .chats import dm_id, event_chat_id, ride_chat_id
+from .chats import dm_id, event_chat_id, news_chat_id, ride_chat_id
 from .config import settings
 from .ids import stable
 from .recurrence import expand
@@ -1087,6 +1088,83 @@ def polls_fixture() -> None:
     print("Umfragen ergänzt")
 
 
+def news_fixture() -> None:
+    """Neuigkeiten (F-NEWS): an den Verein (angeheftet und „Wichtig“, ältere), an ein Rudel, an ein privates Rudel, an
+    zwei Rudel ohne Kommentare, ein Entwurf (nur Tom sieht ihn) und eine geplante (nur Ada). Dazu Reaktionen und
+    Kommentare. Jede Regel soll im Contract-Test unterscheidbar sein. Benachrichtigungen entstehen dabei nicht (kein
+    Ereignis). Idempotent."""
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    ada, tom, mia, pia, ole = (p[k] for k in ("ada", "tom", "mia", "pia", "ole"))
+    rudel = {k: stable("rudel", k) for k in ("schwimmen", "lauf", "kasse", "wettkampf")}
+    now = datetime.now(UTC)
+    texts = {
+        "versammlung": ("Mitgliederversammlung am 20. November (fiktiv)",
+                        "Liebe Mitglieder,\n\nwir laden herzlich zur **Mitgliederversammlung** ein.\n\n"
+                        "## Tagesordnung\n- Bericht des Vorstands\n- Kassenbericht\n- Wahlen\n\n"
+                        "Ort: Vereinsheim (fiktiv). Mehr unter [example.org](https://example.org)."),
+        "hallenzeiten": ("Neue Hallenzeiten im Winter", "Ab November gelten die *Winterzeiten*. Details im Kalender."),
+        "sommerfest": ("Rückblick Sommerfest", "Danke an alle Helferinnen und Helfer!"),
+        "bahnen": ("Bahnbelegung ab Montag", "Wir bekommen **Bahn 3 und 4**. Bitte pünktlich sein."),
+        "kasse": ("Kassenprüfung", "Die Belege liegen ab Freitag im Ordner (fiktiv)."),
+        "wettkampf": ("Meldeschluss für die Wettkämpfe", "Bitte bis Sonntag melden. Fragen gern direkt an mich."),
+        "entwurf": ("Trainingslager im Frühjahr", "Entwurf – noch nicht abgestimmt."),
+        "geplant": ("Saisonplanung 2027", "Die Saisonplanung steht. Hier die wichtigsten Termine …"),
+    }
+    if THEME == "radsport":
+        texts.update({
+            "hallenzeiten": ("Neue Startzeiten im Winter", "Ab November starten wir *eine Stunde später*."),
+            "bahnen": ("Neue Feierabendrunde ab Montag", "Ab Montag fahren wir die **Waldrunde**. Licht dabei!"),
+            "entwurf": ("Tourenwoche im Frühjahr", "Entwurf – noch nicht abgestimmt."),
+        })
+    # Schlüssel, Autor:in, Zielgruppe, Ziel-Rudel, veröffentlicht vor Tagen (None = Entwurf), geplant in Tagen, Optionen
+    posts = [
+        ("versammlung", ada, "club", [], 3, None, {"important": True, "pinned_days": 30}),
+        ("hallenzeiten", ada, "club", [], 12, None, {}),
+        ("sommerfest", ada, "club", [], 70, None, {}),
+        ("bahnen", tom, "rudel", ["schwimmen"], 1, None, {}),
+        ("kasse", ada, "rudel", ["kasse"], 6, None, {}),
+        ("wettkampf", tom, "rudel", ["wettkampf", "lauf"], 5, None, {"comments": False}),
+        ("entwurf", tom, "rudel", ["schwimmen"], None, None, {}),
+        ("geplant", ada, "club", [], None, 14, {}),
+    ]
+    with connect() as conn:
+        for key, author, audience, targets, days_ago, in_days, opt in posts:
+            nid = stable("news", key)
+            title, body = texts[key]
+            published = None if days_ago is None else now - timedelta(days=days_ago, hours=2)
+            pinned = now + timedelta(days=opt["pinned_days"]) if "pinned_days" in opt else None
+            publish_at = now + timedelta(days=in_days) if in_days else None
+            conn.execute("""INSERT INTO news_post (id, title, body, audience, pinned_until, important, comments_enabled,
+                                                   publish_at, published, published_at, author_id, created_at)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                         (nid, title, body, audience, pinned, opt.get("important", False), opt.get("comments", True),
+                          publish_at, published is not None, published, author, published or now))
+            for r in targets:
+                conn.execute("""INSERT INTO news_post_rudel (id, news_post_id, rudel_id) VALUES (%s, %s, %s)
+                                ON CONFLICT DO NOTHING""", (stable("news_post_rudel", nid, rudel[r]), nid, rudel[r]))
+        for key, who, emoji in (("versammlung", mia, "👍"), ("versammlung", tom, "👍"), ("versammlung", ole, "❤️"),
+                                ("bahnen", mia, "🎉"), ("kasse", pia, "👍"), ("wettkampf", mia, "👍")):
+            nid = stable("news", key)
+            conn.execute("""INSERT INTO news_reaction (id, news_post_id, member_id, emoji) VALUES (%s, %s, %s, %s)
+                            ON CONFLICT DO NOTHING""", (stable("news_reaction", nid, who, emoji), nid, who, emoji))
+        for key, comments in (("versammlung", [(mia, "Ich komme, danke für die Einladung!", 600),
+                                                (tom, "Bin auch dabei.", 300)]),
+                              ("bahnen", [(mia, "Super, dann bis Montag!", 120)])):
+            nid = stable("news", key)
+            cid = news_chat_id(nid)
+            conn.execute("""INSERT INTO conversation (id, kind, news_post_id, created_by) VALUES (%s, 'news', %s, %s)
+                            ON CONFLICT (id) DO NOTHING""", (cid, nid, comments[0][0]))
+            for i, (who, body, minutes_ago) in enumerate(comments):
+                conn.execute("""INSERT INTO message (id, conversation_id, author_id, body, created_at)
+                                VALUES (%s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                             (stable("news-comment", cid, i), cid, who, body, now - timedelta(minutes=minutes_ago)))
+            conn.execute("""UPDATE conversation SET last_message_at = (SELECT max(created_at) FROM message
+                                                                         WHERE conversation_id = %s) WHERE id = %s""",
+                         (cid, cid))
+        conn.commit()
+    print("Neuigkeiten ergänzt")
+
+
 def e2e_fixture() -> None:
     """Frische Termine für einen E2E-Lauf: Limit 1 mit/ohne Warteliste (Ablehnung), unbegrenzt (Latenz, Mitfahrt).
     Setzt außerdem die Profilfelder der Personas zurück (15-verzeichnis ändert sie)."""
@@ -1111,6 +1189,8 @@ def e2e_fixture() -> None:
             conn.execute(sql)
         # Umfragen früherer Läufe entfernen (Optionen, Stimmen und Zahlen gehen per Kaskade mit)
         conn.execute("DELETE FROM message WHERE id IN (SELECT id FROM poll WHERE question LIKE 'E2E %')")
+        # Neuigkeiten früherer Läufe (E2E und Pytest) entfernen; die Kommentare löscht der Trigger mit
+        conn.execute("DELETE FROM news_post WHERE title LIKE 'E2E %' OR title LIKE 'Pytest-%'")
         # Blockaden aus Tests entfernen (nur die des Seeds bleibt: Ole blockiert Eva)
         conn.execute("DELETE FROM member_block WHERE NOT (member_id = %s AND blocked_member_id = %s)",
                      (stable("member", PERSONAS["ole"][0]), stable("member", PERSONAS["eva"][0])))
@@ -1163,6 +1243,8 @@ if __name__ == "__main__":
             rides_fixture()
         case ["polls"]:
             polls_fixture()
+        case ["news"]:
+            news_fixture()
         case _:
             build()
             rudel_fixture()
@@ -1172,3 +1254,4 @@ if __name__ == "__main__":
             profiles_fixture()
             notifications_fixture()
             polls_fixture()
+            news_fixture()

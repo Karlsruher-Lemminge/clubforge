@@ -13,6 +13,7 @@ import {
   localDate,
   optionLabel,
   parseCounts,
+  pollPhase,
   type PollAnswer,
   type PollCounts,
   POLL_MAX_OPTIONS,
@@ -61,10 +62,14 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
   const mine = useMemo(() => Object.fromEntries(votes.filter((v) => v.member_id === me).map((v) => [v.option_id, v.answer])) as Record<string, PollAnswer>, [votes, me]);
   if (!poll) return <Muted>Umfrage wird geladen …</Muted>;
 
-  const closed = !!poll.closed_at || (!!poll.deadline && poll.deadline <= new Date().toISOString());
+  const phase = pollPhase(poll, new Date().toISOString());
+  const closed = phase !== 'open';
   const frozen = closed || readOnly;
   const voted = Object.keys(mine).length > 0;
-  const shown = resultsShown(poll.results_visibility, voted, closed);
+  // Frist vorbei, Worker hat noch nicht beendet: „nach Ende“ ist noch nicht freigegeben, auf dem Gerät läge nur die
+  // eigene Stimme (die wäre kein Ergebnis)
+  const evaluating = phase === 'closing' && poll.results_visibility === 'after_close';
+  const shown = !evaluating && resultsShown(poll.results_visibility, voted, closed);
   const counts = poll.counts !== null ? parseCounts(poll.counts) : countVotes(votes);
   const voters = poll.voters ?? new Set(votes.map((v) => v.member_id)).size;
   const creator = poll.created_by === me;
@@ -96,7 +101,7 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
     setBusy(true);
     setError(null);
     try {
-      await runOnline(auth, closed ? 'poll.reopen' : 'poll.close', { poll_id: poll.id });
+      await runOnline(auth, phase === 'closed' ? 'poll.reopen' : 'poll.close', { poll_id: poll.id });
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -109,7 +114,13 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
     poll.anonymous ? 'anonym' : '',
     closed ? 'beendet' : poll.deadline ? `bis ${fmtDay(poll.deadline)}, ${fmtTime(poll.deadline)}` : '',
   ].filter(Boolean);
-  const hidden = !shown ? (poll.results_visibility === 'after_vote' ? 'Ergebnis nach deiner Stimme' : 'Ergebnis nach Ende der Umfrage') : null;
+  const hidden = evaluating
+    ? 'Ergebnis wird ausgewertet …'
+    : !shown
+      ? poll.results_visibility === 'after_vote'
+        ? 'Ergebnis nach deiner Stimme'
+        : 'Ergebnis nach Ende der Umfrage'
+      : null;
 
   return (
     <View testID="poll" style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }, t.shadow]}>
@@ -149,7 +160,10 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
           {shown ? plural(voters, 'Stimme', 'Stimmen') : hidden}
           {poll.pending > 0 ? ', wird gesendet' : ''}
         </Muted>
-        {creator ? <Button testID={closed ? 'poll-reopen' : 'poll-close'} kind="secondary" label={closed ? 'Wieder öffnen' : 'Beenden'} disabled={busy} onPress={() => void toggleClosed()} /> : null}
+        {/* „Wieder öffnen“ erst, wenn der Server beendet hat (closed_at) */}
+        {creator && phase !== 'closing' ? (
+          <Button testID={phase === 'closed' ? 'poll-reopen' : 'poll-close'} kind="secondary" label={phase === 'closed' ? 'Wieder öffnen' : 'Beenden'} disabled={busy} onPress={() => void toggleClosed()} />
+        ) : null}
       </Row>
       {error ? <Muted testID="poll-error" style={{ color: t.danger }}>{error}</Muted> : null}
     </View>

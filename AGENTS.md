@@ -106,6 +106,20 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   der Worker des Stacks fasst sie so nicht an. pytest und E2E nie gleichzeitig laufen lassen: beide ändern die
   Einstellungen derselben Testpersonen.
 
+### Neuigkeiten (Migration `0016`)
+
+- `news_post` trägt `aud_club`/`aud_rudel` (Trigger `cf_refresh_news_row`) nur, solange veröffentlicht; Entwürfe gehen über
+  `author_id` nur an die verfassende Person. Veröffentlicht wird über die Spalte `published` (Command oder
+  `news.publish_due` im Worker), nie über `now()` im Stream. `rudel_ids` ist die Anzeige-Kopie der Ziel-Rudel.
+- Kommentare sind eine Unterhaltung `kind = 'news'` (ID `stable("news_chat", post)`, entsteht mit dem ersten Kommentar).
+  Ihre Nachrichten reisen über die `aud_*`-Abfragen der Termin-Streams mit; `aud_members` = verfassende Person. Die
+  Chat-Liste zeigt sie nicht, sie stehen bei der Neuigkeit. Umfragen gibt es dort nicht (`poll.create` lehnt ab).
+- `0016` ersetzt `conversation_kind_check`, `conversation_scope_check`, `cf_my_conversation_ids` und
+  `cf_conversation_readers` auf dem Stand von `0014` (Mitfahrten) sowie `cf_trg_conversation_insert` (Stand `0007`);
+  wer diese Objekte später ersetzt, übernimmt die Blöcke „Mitfahrten (0014)“ und „Neuigkeiten (0016)“.
+- Eine Regel mit `mail_forced` (Neuigkeit „Wichtig“) schickt die Mail unabhängig von der Einstellung; die Abmeldung per
+  `List-Unsubscribe` erklärt das, statt eine wirkungslose Einstellung zu speichern. In der App: `MatrixRow.forced`.
+
 ### Rechte stehen an drei Stellen
 
 Wer sehen darf, was, ist dreifach umgesetzt und muss **immer gemeinsam** geändert werden:
@@ -156,7 +170,10 @@ einfügen (`_set_links` in `server/clubforge/events.py`).
   (SECURITY DEFINER, im Command): die API sieht anonyme Stimmen anderer nicht. **„Nach eigener Stimme“ setzt nur die App
   durch** (PowerSync filtert nicht pro Person und Umfrage); die Daten liegen schon auf dem Gerät. Im Fahrt-Chat übernehmen
   die Umfrage-Tabellen `participant_ids` von ihrer Nachricht (Trigger `message_poll`), die RLS prüft sie wie bei `message`;
-  wer ausgestiegen ist, stimmt nicht mehr ab.
+  wer ausgestiegen ist, stimmt nicht mehr ab, beendet nicht und legt keinen Termin an. Bekannt und hingenommen: Wer
+  ausgestiegen ist, bekommt bei Umfragen aus seiner Zeit weiter neue Zahlen (`poll_result` trägt die Beteiligten der
+  Nachricht), wie neue Reaktionen auf alte Nachrichten (`message_reaction`). Erinnerungen gehen nur an Personen, die die
+  Umfrage sehen. `poll.vote` sperrt die Umfrage (`FOR UPDATE`), damit gleichzeitige Stimmen und Beenden richtig zählen.
 - Profil (Migration `0009`): `member_profile_field` und `consent_log` gehen nur an die Person selbst (Stream `me`). Andere
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“

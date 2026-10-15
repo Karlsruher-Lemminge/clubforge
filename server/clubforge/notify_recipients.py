@@ -13,6 +13,7 @@ from uuid import UUID
 from sqlalchemy import Connection, text
 
 from .config import settings
+from .news import plain_text
 from .notify_model import Notice, fmt_when, urgent
 
 COMMITMENT_TEXT = {"going": "Dabei", "maybe": "Vielleicht", "declined": "Nicht dabei", "waitlist": "Warteliste"}
@@ -257,13 +258,15 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
         text("""SELECT m.id, m.body, m.mention_ids, m.deleted_at, m.reply_to_id, m.author_id, m.system_type,
                        c.id AS conv, c.kind, c.subject, c.created_by, o.id AS occurrence_id,
                        c.message_ttl IS NOT NULL AS ttl, a.display_name AS author,
-                       r.name AS rudel_name, coalesce(o.title_override, e.title) AS event_title
+                       r.name AS rudel_name, coalesce(o.title_override, e.title) AS event_title,
+                       c.news_post_id, np.title AS news_title, np.author_id AS news_author
                 FROM message m JOIN conversation c ON c.id = m.conversation_id
                 JOIN member a ON a.id = m.author_id
                 LEFT JOIN rudel r ON r.id = c.rudel_id
                 LEFT JOIN ride rd ON rd.id = c.ride_id
                 LEFT JOIN occurrence o ON o.id = coalesce(c.occurrence_id, rd.occurrence_id)
                 LEFT JOIN event e ON e.id = o.event_id
+                LEFT JOIN news_post np ON np.id = c.news_post_id
                 WHERE m.id = :m"""), {"m": _uuid(ctx.payload["message_id"])}).one_or_none()
     if msg is None or msg.deleted_at is not None or msg.system_type is not None:
         return out
@@ -275,9 +278,11 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
     replied = None
     if msg.reply_to_id is not None:
         replied = conn.execute(text("SELECT author_id FROM message WHERE id = :m"), {"m": msg.reply_to_id}).scalar()
-    url, snippet = f"/chats/{msg.conv}", _snippet(msg.body)
+    # Kommentare zu Neuigkeiten stehen auf der Seite der Neuigkeit
+    url = f"/neuigkeiten/{msg.news_post_id}" if msg.kind == "news" else f"/chats/{msg.conv}"
+    snippet = _snippet(msg.body)
     common = {"message_id": msg.id, "conversation_id": msg.conv, "no_preview": msg.ttl}
-    label = msg.subject if msg.kind == "topic" else (msg.event_title or msg.rudel_name or "Chat")
+    label = msg.subject if msg.kind == "topic" else (msg.event_title or msg.news_title or msg.rudel_name or "Chat")
     if msg.kind == "ride":
         label = f"Fahrt zu {msg.event_title}"
     bundled = {"bundle_title": (f"{{n}} neue Nachrichten von {msg.author}" if msg.kind == "dm"
@@ -302,6 +307,10 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
         default_all = {r[0] for r in conn.execute(
             text("SELECT member_id FROM commitment WHERE occurrence_id = :o AND status = 'going'"),
             {"o": msg.occurrence_id})}
+    elif msg.kind == "news":  # F-CHAT-01: abonniert, wer kommentiert hat; die verfassende Person immer
+        default_all = {msg.news_author} | {r[0] for r in conn.execute(
+            text("SELECT DISTINCT author_id FROM message WHERE conversation_id = :c AND system_type IS NULL"),
+            {"c": msg.conv})}
     for m in sorted(others, key=str):
         if (explicit.get(m) or ("all" if m in default_all else "mentions")) != "all":
             continue
@@ -486,3 +495,43 @@ def poll_new(ctx: Ctx) -> Iterable[Notice]:
     author = ctx.conn.execute(text("SELECT display_name FROM member WHERE id = :a"), {"a": ctx.actor_id}).scalar()
     for n in out["chat_message"] + out["direct_message"]:
         yield replace(n, title=f"{author} hat eine Umfrage gestartet", bundle_title=None)
+
+
+# ---------------------------------------------------------------- Neuigkeiten
+
+
+def _news(ctx: Ctx):
+    """Die veröffentlichte Neuigkeit und ihre Zielgruppe (ohne verfassende Person, das macht `deliver`)."""
+    if "news" in ctx.cache:
+        return ctx.cache["news"]
+    post = ctx.conn.execute(
+        text("""SELECT p.id, p.title, p.body, p.audience, p.important, p.published, m.display_name AS author
+                FROM news_post p JOIN member m ON m.id = p.author_id WHERE p.id = :n"""),
+        {"n": ctx.aggregate_id}).one_or_none()
+    members: list[UUID] = []
+    if post is not None and post.published:
+        rudel = ctx.conn.execute(text("SELECT rudel_id FROM news_post_rudel WHERE news_post_id = :n"),
+                                 {"n": post.id}).scalars().all()
+        members = sorted(ctx.conn.execute(text("SELECT cf_news_audience(:a, CAST(:r AS uuid[]))"),
+                                          {"a": post.audience, "r": list(rudel)}).scalars(), key=str)
+    ctx.cache["news"] = (post, members)
+    return ctx.cache["news"]
+
+
+def news_new(ctx: Ctx) -> Iterable[Notice]:
+    post, members = _news(ctx)
+    if post is None or post.important:
+        return
+    for m in members:
+        snippet = _snippet(plain_text(post.body))
+        yield Notice(m, f"Neuigkeit: {post.title}", f"{post.author}: {snippet}" if snippet else f"von {post.author}",
+                     f"/neuigkeiten/{post.id}")
+
+
+def news_important(ctx: Ctx) -> Iterable[Notice]:
+    """„Wichtig“: Mail an alle in der Zielgruppe (die Regel erzwingt sie); der Text steht vollständig in der Mail."""
+    post, members = _news(ctx)
+    if post is None or not post.important:
+        return
+    for m in members:
+        yield Notice(m, f"Wichtig: {post.title}", plain_text(post.body)[:1000] or None, f"/neuigkeiten/{post.id}")

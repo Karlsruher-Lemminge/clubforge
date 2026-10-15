@@ -1,0 +1,53 @@
+/** Neuigkeit bearbeiten (F-NEWS-01); Entwürfe und geplante lassen sich hier auch veröffentlichen. */
+import { router, useLocalSearchParams } from 'expo-router';
+
+import { parseRudelIds, useNewsPost } from '../../../src/news';
+import { runOnline } from '../../../src/online';
+import { useSession } from '../../../src/session';
+import { DetailScreen, EmptyState, Loading } from '../../../src/ui/kit';
+import { NewsForm, type NewsValues, PUBLISH_LABEL, publishAt, splitIso, toNewsInput } from '../../../src/ui/news-form';
+
+export default function NewsEdit() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { auth } = useSession();
+  const { post, isLoading } = useNewsPost(id);
+  const back = () => (router.canGoBack() ? router.back() : router.replace(`/neuigkeiten/${id}`));
+  if (!post)
+    return (
+      <DetailScreen testID="news-edit-page" title="Neuigkeit bearbeiten" back="/neuigkeiten">
+        {isLoading ? <Loading /> : <EmptyState>Diese Neuigkeit gibt es (für dich) nicht.</EmptyState>}
+      </DetailScreen>
+    );
+  const published = post.published === 1;
+  const scheduled = splitIso(post.publish_at);
+  const initial: NewsValues = {
+    title: post.title,
+    body: post.body,
+    audience: post.audience,
+    rudel_ids: parseRudelIds(post.rudel_ids),
+    pinned: splitIso(post.pinned_until).date,
+    important: post.important === 1,
+    comments_enabled: post.comments_enabled === 1,
+    publish: post.publish_at ? 'scheduled' : 'draft',
+    publish_date: scheduled.date,
+    publish_time: scheduled.time || '08:00',
+  };
+  return (
+    <DetailScreen testID="news-edit-page" title="Neuigkeit bearbeiten" back={`/neuigkeiten/${id}`}>
+      <NewsForm
+        key={post.id}
+        initial={initial}
+        published={published}
+        submitLabel={(m) => (published ? 'Speichern' : PUBLISH_LABEL[m])}
+        onCancel={back}
+        submit={(v, confirm) =>
+          runOnline(auth, 'news.update', {
+            news_post_id: post.id,
+            ...toNewsInput(v),
+            ...(published ? {} : { publish: v.publish, publish_at: publishAt(v), confirm_recipients: confirm }),
+          }).then(() => router.replace(`/neuigkeiten/${post.id}`))
+        }
+      />
+    </DetailScreen>
+  );
+}
