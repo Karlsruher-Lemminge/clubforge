@@ -516,6 +516,29 @@ def test_export_pending_blocks_a_second(client, owner):
     assert r.status_code == 409 and r.json()["code"] == "export_pending"
 
 
+def test_export_link_with_odd_token_is_403(client):
+    assert client.get(f"/api/v1/exports/{uuid7()}/download?token=%C3%A4").status_code == 403
+
+
+def test_export_wait_does_not_block_a_thread():
+    """Das kurze Warten auf den Worker läuft in der Ereignisschleife, nicht in einem Faden des Threadpools."""
+    import inspect
+    assert inspect.iscoroutinefunction(privacy.request_export)
+
+
+def test_access_log_hides_tokens():
+    import logging
+
+    from clubforge import main
+    flt = next(f for f in logging.getLogger("uvicorn.access").filters if isinstance(f, main.RedactTokens))
+    rec = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                            ("10.0.0.1:1", "GET", "/api/v1/exports/abc/download?token=geheim&x=1", "1.1", 200), None)
+    assert flt.filter(rec) and "geheim" not in rec.getMessage() and "x=1" in rec.getMessage()
+    for path in ("/unsubscribe?token=geheim", "/ical/geheim.ics"):
+        rec.args = ("10.0.0.1:1", "GET", path, "1.1", 200)
+        assert flt.filter(rec) and "geheim" not in rec.getMessage(), path
+
+
 def test_export_zip_builds_without_optional_tables(owner):
     with owner.connect() as c:
         files = lifecycle.build_export(c, TOM)
