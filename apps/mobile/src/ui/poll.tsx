@@ -45,7 +45,8 @@ function countVotes(votes: PollVoteRow[]): PollCounts {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function PollCard({ pollId }: { pollId: string }) {
+/** `readOnly`: Abstimmen nicht (mehr) möglich, z. B. nach dem Aussteigen aus der Fahrt (der Server entscheidet). */
+export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnly?: boolean }) {
   const t = useTheme();
   const db = usePowerSync();
   const me = useMe();
@@ -61,6 +62,7 @@ export function PollCard({ pollId }: { pollId: string }) {
   if (!poll) return <Muted>Umfrage wird geladen …</Muted>;
 
   const closed = !!poll.closed_at || (!!poll.deadline && poll.deadline <= new Date().toISOString());
+  const frozen = closed || readOnly;
   const voted = Object.keys(mine).length > 0;
   const shown = resultsShown(poll.results_visibility, voted, closed);
   const counts = poll.counts !== null ? parseCounts(poll.counts) : countVotes(votes);
@@ -70,7 +72,7 @@ export function PollCard({ pollId }: { pollId: string }) {
   const best = scheduling && shown ? bestOption(options.map((o) => o.id), counts) : null;
 
   const vote = (next: Record<string, PollAnswer>) => {
-    if (closed) return;
+    if (frozen) return;
     setError(null);
     void votePoll(db, me, poll.id, Object.entries(next).map(([option_id, answer]) => ({ option_id, answer })));
   };
@@ -118,7 +120,7 @@ export function PollCard({ pollId }: { pollId: string }) {
       <View style={{ gap: 8 }}>
         {options.map((o, i) =>
           scheduling ? (
-            <SchedulingOption key={o.id} o={o} i={i} t={t} mine={mine[o.id]} counts={counts} shown={shown} best={best === o.id} closed={closed} onAnswer={answer} poll={poll} creator={creator} />
+            <SchedulingOption key={o.id} o={o} i={i} t={t} mine={mine[o.id]} counts={counts} shown={shown} best={best === o.id} closed={frozen} onAnswer={answer} poll={poll} creator={creator} />
           ) : (
             <ChoiceOption
               key={o.id}
@@ -130,7 +132,7 @@ export function PollCard({ pollId }: { pollId: string }) {
               count={counts[o.id]?.yes ?? 0}
               voters={voters}
               shown={shown}
-              closed={closed}
+              closed={frozen}
               who={poll.anonymous ? [] : votes.filter((v) => v.option_id === o.id)}
               onPick={pick}
             />
@@ -141,7 +143,7 @@ export function PollCard({ pollId }: { pollId: string }) {
         <Button testID="poll-matrix-toggle" kind="ghost" label={matrix ? 'Ergebnis-Matrix ausblenden' : 'Ergebnis-Matrix anzeigen'} onPress={() => setMatrix(!matrix)} />
       ) : null}
       {matrix && shown ? <Matrix options={options} votes={votes} best={best} t={t} /> : null}
-      {!closed && (creator || poll.allow_add_options) && poll.option_count < POLL_MAX_OPTIONS ? <AddOption pollId={poll.id} scheduling={scheduling} /> : null}
+      {!frozen && (creator || poll.allow_add_options) && poll.option_count < POLL_MAX_OPTIONS ? <AddOption pollId={poll.id} scheduling={scheduling} /> : null}
       <Row style={{ flexWrap: 'wrap', gap: 8 }}>
         <Muted testID="poll-voters" style={{ flex: 1 }}>
           {shown ? plural(voters, 'Stimme', 'Stimmen') : hidden}

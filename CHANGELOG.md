@@ -6,9 +6,20 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
-### Neu
+### Hinzugefügt
 
-- **Umfragen und Terminfindung** in Kanälen, Themen, Event-Chats und Direktnachrichten: Über das Symbol neben dem
+- **Mitfahrten.** Wer mit dem Auto zu einem Termin fährt, bietet im Termin freie Plätze an: Abfahrt, Treffpunkt
+  (frei oder ein Vereinsort), Plätze, Notiz und Rückfahrt; dabei lässt sich gleich zusagen. Andere sehen die Belegung
+  („1 von 3 frei“), steigen mit einem Tipp zu oder wieder aus, auch offline; ist die Fahrt inzwischen voll, sagt die App
+  das. Wer fährt, kann die Fahrt ändern, Mitfahrende entfernen und mit Grund absagen. Wird der Termin abgesagt, sind
+  seine Fahrten als „Termin abgesagt“ gekennzeichnet und leben wieder auf, wenn die Absage zurückgenommen wird.
+- **Hinweis in der Terminliste:** „Du fährst bei … mit, 07:30 ab …“, „Du fährst, 2 Mitfahrende“ oder die freien Plätze.
+- **Fahrt-Chat** für die Person, die fährt, und die Mitfahrenden. Wer aussteigt, kann nicht mehr schreiben und sieht
+  neue Nachrichten nicht mehr; wer neu zusteigt, liest den bisherigen Verlauf.
+- **Benachrichtigungen zu Mitfahrten:** neue Fahrt (an Zugesagte ohne Fahrt), jemand steigt zu oder aus (an die Person,
+  die fährt), Fahrt geändert und Fahrt abgesagt oder aus der Fahrt entfernt (an die Mitfahrenden, kurz vor der Abfahrt
+  mit hoher Priorität).
+- **Umfragen und Terminfindung** in Kanälen, Themen, Event-Chats, Fahrt-Chats und Direktnachrichten: Über das Symbol neben dem
   Eingabefeld entsteht eine Umfrage als Nachricht. Abstimmung mit Einfach- oder Mehrfachauswahl (2–20 Optionen), optional
   anonym, mit Frist, „Mitglieder dürfen Optionen ergänzen“ und Ergebnissen sofort, nach der eigenen Stimme oder nach dem
   Ende. Abgestimmt wird direkt in der Nachricht, auch offline; die Stimme lässt sich bis zur Frist ändern. Wer die Umfrage

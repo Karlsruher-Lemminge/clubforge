@@ -150,12 +150,40 @@ const commitment = new Table(
   { indexes: { occ: ['occurrence_id'], member: ['member_id'] } },
 );
 
-/** kind: channel | topic | event | dm. participant_ids: JSON-Array der Beteiligten (nur DM, sonst []). */
+/**
+ * Mitfahrten (F-RIDE): Angebote zu einem Termin; status active | cancelled | event_cancelled. Zeiten als ISO (UTC),
+ * Rückfahrt rein informativ (null = keine). Mitfahrende mit ID stableId('ride_passenger', ride, member).
+ */
+const ride = new Table(
+  {
+    occurrence_id: column.text,
+    driver_id: column.text,
+    depart_at: column.text,
+    meeting_point: column.text,
+    place_id: column.text,
+    seats: column.integer,
+    note: column.text,
+    return_at: column.text,
+    status: column.text,
+    cancel_reason: column.text,
+    cancelled_at: column.text,
+    created_at: column.text,
+  },
+  { indexes: { occ: ['occurrence_id'] } },
+);
+
+const ride_passenger = new Table({ ride_id: column.text, member_id: column.text, joined_at: column.text }, { indexes: { ride: ['ride_id'], member: ['member_id'] } });
+
+/**
+ * kind: channel | topic | event | dm | ride. participant_ids: JSON-Array der Beteiligten (DM; Fahrt-Chat: alle, die je
+ * dabei waren), sonst [].
+ */
 const conversation = new Table(
   {
     kind: column.text,
     rudel_id: column.text,
     occurrence_id: column.text,
+    ride_id: column.text,
     subject: column.text,
     locked: column.integer,
     admins_only_post: column.integer,
@@ -307,6 +335,8 @@ export const AppSchema = new Schema({
   occurrence,
   occurrence_stats,
   commitment,
+  ride,
+  ride_passenger,
   conversation,
   conversation_participant,
   member_block,

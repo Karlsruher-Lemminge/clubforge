@@ -300,6 +300,7 @@ const rejection = (g: GroupTerms): Record<string, string> => ({
   capacity_full: 'Der Termin ist leider voll.',
   rsvp_closed: 'Die Anmeldefrist ist abgelaufen.',
   occurrence_cancelled: 'Der Termin wurde abgesagt.',
+  ride_full: 'Die Fahrt ist inzwischen voll.',
   maybe_not_allowed: '„Vielleicht“ ist für diesen Termin nicht möglich.',
   forbidden: 'Dafür fehlt dir die Berechtigung.',
   not_found: 'Das gibt es nicht mehr.',

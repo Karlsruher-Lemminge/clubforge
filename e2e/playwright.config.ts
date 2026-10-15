@@ -11,6 +11,8 @@ export default defineConfig({
   use: {
     baseURL: process.env.CF_BASE_URL,
     ignoreHTTPSErrors: true, // Testzertifikat des Hosts
+    // Der Sync läuft im SharedWorker von PowerSync; für dessen Fetches gilt ignoreHTTPSErrors nicht
+    launchOptions: { args: ['--ignore-certificate-errors'] },
     locale: 'de-DE',
     timezoneId: 'Europe/Berlin',
     screenshot: 'only-on-failure',

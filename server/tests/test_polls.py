@@ -11,7 +11,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
-from clubforge.chats import event_chat_id
+from clubforge.chats import event_chat_id, ride_chat_id
 from clubforge.ids import stable, uuid7
 from clubforge.notify import notifications
 from clubforge.polls import close_due_polls, create_poll_reminders, vote_id
@@ -53,9 +53,11 @@ def rows(owner, sql: str, **p) -> list:
 def _cleanup(owner):
     yield
     with owner.begin() as c:
-        conv = ("SELECT id FROM conversation WHERE rudel_id = ANY(:r) OR id = ANY(:d) "
-                "OR occurrence_id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))")
+        occ = "SELECT id FROM occurrence WHERE event_id = ANY(:e)"
+        conv = (f"SELECT id FROM conversation WHERE rudel_id = ANY(:r) OR id = ANY(:d) OR occurrence_id IN ({occ}) "
+                f"OR ride_id IN (SELECT id FROM ride WHERE occurrence_id IN ({occ}))")
         p = {"r": RUDEL, "d": DMS, "e": EVENTS}
+        rides = [r.id for r in c.execute(text(f"SELECT id FROM ride WHERE occurrence_id IN ({occ})"), p)]
         urls = [f"/chats/{r.id}" for r in c.execute(text(conv), p)]
         occs = [r.id for r in c.execute(text("SELECT id FROM occurrence WHERE event_id = ANY(:e)"), p)]
         urls += [f"/termin/{o}" for o in occs]
@@ -65,6 +67,8 @@ def _cleanup(owner):
                     f"DELETE FROM message WHERE conversation_id IN ({conv})",  # Umfragen per Kaskade
                     f"DELETE FROM conversation_participant WHERE conversation_id IN ({conv})",
                     f"DELETE FROM conversation WHERE id IN ({conv})",
+                    f"DELETE FROM ride_passenger WHERE ride_id IN (SELECT id FROM ride WHERE occurrence_id IN ({occ}))",
+                    f"DELETE FROM ride WHERE occurrence_id IN ({occ})",
                     "DELETE FROM commitment WHERE occurrence_id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))",  # noqa: E501
                     "DELETE FROM occurrence_stats WHERE id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))",
                     "DELETE FROM occurrence WHERE event_id = ANY(:e)",
@@ -77,7 +81,7 @@ def _cleanup(owner):
                     "DELETE FROM domain_event WHERE aggregate_id = ANY(:r) OR aggregate_id = ANY(:d) "
                     "OR aggregate_id = ANY(:e)"):
             c.execute(text(sql), p)
-        c.execute(text("DELETE FROM domain_event WHERE aggregate_id = ANY(:o)"), {"o": occs})
+        c.execute(text("DELETE FROM domain_event WHERE aggregate_id = ANY(:o)"), {"o": occs + rides})
 
 
 @pytest.fixture(scope="module")
@@ -124,6 +128,23 @@ def vote(client, who: UUID, pid: UUID, *choices, answers: tuple[str, ...] | None
 def counts(owner, pid: UUID) -> tuple[dict, int]:
     r = one(owner, "SELECT counts, voters FROM poll_result WHERE id = :p", p=pid)
     return {UUID(k): v for k, v in r.counts.items()}, r.voters
+
+
+def make_occurrence(owner, rudel: UUID) -> UUID:
+    """Termin des Rudels in fünf Tagen, angelegt von Tom."""
+    eid, oid = uuid7(), uuid7()
+    EVENTS.append(eid)
+    start = datetime.now(UTC) + timedelta(days=5)
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
+                          VALUES (:e, 'Pytest-Umfrage-Termin', :s, 60, 'rudel', :a)"""),
+                  {"e": eid, "s": start.replace(tzinfo=None), "a": TOM})
+        c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :r)"),
+                  {"i": uuid7(), "e": eid, "r": rudel})
+        c.execute(text("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at)
+                          VALUES (:o, :e, :d, :s, :end)"""),
+                  {"o": oid, "e": eid, "d": start.date(), "s": start, "end": start + timedelta(hours=1)})
+    return oid
 
 
 def as_member(api_engine, m: UUID, sql: str, **p) -> set:
@@ -207,18 +228,7 @@ def test_create_in_dm_and_event_chat(client, owner, rudel):
         [str(MIA), str(OLE), str(TOM)])
     assert create(client, EVA, d)[2].status_code == 403
     # Event-Chat entsteht mit der Umfrage (wie mit der ersten Nachricht)
-    eid, oid = uuid7(), uuid7()
-    EVENTS.append(eid)
-    start = datetime.now(UTC) + timedelta(days=5)
-    with owner.begin() as c:
-        c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
-                          VALUES (:e, 'Pytest-Umfrage-Termin', :s, 60, 'rudel', :a)"""),
-                  {"e": eid, "s": start.replace(tzinfo=None), "a": TOM})
-        c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :r)"),
-                  {"i": uuid7(), "e": eid, "r": rudel})
-        c.execute(text("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at)
-                          VALUES (:o, :e, :d, :s, :end)"""),
-                  {"o": oid, "e": eid, "d": start.date(), "s": start, "end": start + timedelta(hours=1)})
+    oid = make_occurrence(owner, rudel)
     chat = event_chat_id(oid)
     assert create(client, EVA, chat, occurrence_id=str(oid))[2].status_code == 404  # Termin nicht sichtbar
     pid, _ = poll_in(client, OLE, chat, occurrence_id=str(oid))
@@ -471,3 +481,30 @@ def test_scheduling_commit_needs_revealed_votes(client, rudel, channel):
     assert code(cmd(client, TOM, "poll.create_event", payload)) == "poll_open"
     res = ok(cmd(client, TOM, "poll.create_event", {**payload, "commit_yes": False}))
     assert res["committed"] == 0
+
+
+def test_poll_in_ride_chat(client, owner, api_engine, rudel):
+    """Fahrt-Chat (Migration 0014) wie eine Direktnachricht: Beteiligte legen an und stimmen ab; wer zusteigt, sieht die
+    bisherigen Umfragen, wer aussteigt, keine neuen und stimmt nicht mehr ab (F-RIDE-04 AK2)."""
+    oid = make_occurrence(owner, rudel)
+    start = one(owner, "SELECT start_at FROM occurrence WHERE id = :o", o=oid).start_at
+    rid = uuid7()
+    ok(cmd(client, TOM, "ride.offer", {"id": str(rid), "occurrence_id": str(oid), "seats": 3,
+                                       "depart_at": (start - timedelta(hours=1)).isoformat(),
+                                       "meeting_point": "Parkplatz Hallenbad"}))
+    ok(cmd(client, MIA, "ride.join", {"ride_id": str(rid)}))
+    chat = ride_chat_id(rid)
+    assert code(create(client, OLE, chat, ride_id=str(rid))[2]) == "forbidden"  # sieht die Fahrt, fährt nicht mit
+    first, (a, *_) = poll_in(client, MIA, chat, ride_id=str(rid))  # der Fahrt-Chat entsteht mit der Umfrage
+    assert one(owner, "SELECT kind FROM conversation WHERE id = :c", c=chat).kind == "ride"
+    ok(cmd(client, OLE, "ride.join", {"ride_id": str(rid)}))
+    for r in rows(owner, "SELECT participant_ids FROM poll_option WHERE poll_id = :p", p=first):
+        assert set(r.participant_ids) == {str(TOM), str(MIA), str(OLE)}
+    ok(vote(client, OLE, first, a))
+    ok(cmd(client, OLE, "ride.leave", {"ride_id": str(rid)}))
+    second, _ = poll_in(client, TOM, chat)
+    assert code(vote(client, OLE, first, a)) == "forbidden"
+    seen = lambda m: as_member(api_engine, m, "SELECT id FROM poll WHERE conversation_id = :c", c=chat)  # noqa: E731
+    assert seen(OLE) == {first}
+    assert seen(MIA) == {first, second}
+    assert seen(EVA) == set()

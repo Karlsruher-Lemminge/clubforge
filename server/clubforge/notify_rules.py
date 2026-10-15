@@ -52,6 +52,16 @@ RULES: list[Rule] = [
          recipients=r.mention),
     Rule("reaction", "Reaktion auf meine Nachricht", "Unterhaltungen", ("ReactionAdded",), bell=True,
          hint="Gebündelt: ein Eintrag je Nachricht", recipients=r.reaction),
+    # ---- Mitfahrten (F-RIDE)
+    Rule("carpool_new", "Neue Mitfahrt zu meinem Termin", "Mitfahrt", ("RideOffered",), bell=True, digest=True,
+         recipients=r.carpool_new),
+    Rule("carpool_joined", "Jemand fährt bei mir mit / steigt aus", "Mitfahrt",
+         ("RidePassengerJoined", "RidePassengerLeft"), push=True, bell=True, recipients=r.carpool_joined),
+    Rule("carpool_changed", "Fahrt geändert", "Mitfahrt", ("RideUpdated",), push=True, bell=True,
+         recipients=r.carpool_changed),
+    Rule("carpool_cancelled", "Fahrt abgesagt / ich wurde entfernt", "Mitfahrt",
+         ("RideCancelled", "RidePassengerRemoved"), push=True, mail=True, bell=True,
+         hint="Priorität hoch, wenn die Abfahrt in weniger als 12 Stunden ist", recipients=r.carpool_cancelled),
     # ---- Rudel/Gruppen (Begriff des Vereins: Platzhalter, siehe terms.fmt)
     Rule("rudel_join_request", "Beitrittsanfrage (an {compound}-Admins)", "{one}", ("RudelJoinRequested",), push=True,
          bell=True, recipients=r.rudel_join_request),
@@ -63,12 +73,8 @@ RULES: list[Rule] = [
     Rule("poll_reminder", "Umfrage-Erinnerung (24 h vor Frist)", "Umfragen", push=True, bell=True),
 ]
 
-# Vorbereitet, ohne Empfänger-Funktion: die zugehörigen Funktionen gibt es noch nicht (nicht Teil von P7).
+# Vorbereitet, ohne Empfänger-Funktion: die zugehörigen Funktionen gibt es noch nicht.
 PLANNED: list[Rule] = [
-    Rule("carpool_new", "Neue Mitfahrt zu meinem Termin", "Mitfahrt", bell=True, digest=True),
-    Rule("carpool_joined", "Jemand fährt bei mir mit / steigt aus", "Mitfahrt", push=True, bell=True),
-    Rule("carpool_changed", "Fahrt geändert", "Mitfahrt", push=True, bell=True),
-    Rule("carpool_cancelled", "Fahrt abgesagt / ich wurde entfernt", "Mitfahrt", push=True, mail=True, bell=True),
     Rule("news_new", "Neue Neuigkeit", "Neuigkeiten", push=True, bell=True, digest=True),
     Rule("news_important", "Neuigkeit „Wichtig“", "Neuigkeiten", push=True, mail=True, bell=True),
     Rule("track_changed", "Strecke an einem Termin hinzugefügt oder geändert", "Termine", push=True, bell=True,

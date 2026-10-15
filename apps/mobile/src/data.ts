@@ -34,11 +34,13 @@ import {
   Q_POLL,
   Q_POLL_OPTIONS,
   Q_POLL_VOTES,
+  Q_PLACES,
   Q_PROFILE,
   Q_PROFILE_RUDEL,
   Q_PROFILE_RUDEL_FIELDS,
   Q_PROFILE_ROLES,
   Q_QUIET_HOURS,
+  Q_RIDES,
   Q_RUDEL,
   Q_RUDEL_NOTIFICATION_PREF,
   Q_RUDEL_MEMBERS,
@@ -55,13 +57,14 @@ import {
   type ProfileField,
   type ProfileValues,
   type ProfileVisibility,
+  type RideSummary,
 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useMe } from './session';
 
-export interface UpcomingRow {
+export interface UpcomingRow extends RideSummary {
   id: string;
   start_at: string;
   end_at: string;
@@ -111,6 +114,43 @@ export interface OccurrenceRow extends UpcomingRow {
   responsible_ids: string | null;
   may_edit: number;
   min_participants: number | null;
+}
+
+export interface RidePassenger {
+  id: string;
+  name: string | null;
+  color: string | null;
+}
+
+export interface RideRow {
+  id: string;
+  driver_id: string;
+  depart_at: string;
+  meeting_point: string;
+  place_id: string | null;
+  place_name: string | null;
+  seats: number;
+  note: string | null;
+  return_at: string | null;
+  status: 'active' | 'cancelled' | 'event_cancelled';
+  cancel_reason: string | null;
+  driver_name: string | null;
+  driver_color: string | null;
+  taken: number;
+  /** JSON `[{id, name, color}]` */
+  passengers: string;
+  i_ride: number;
+  pending: number;
+}
+
+/** Mitfahrende einer Fahrt aus der Abfragespalte `passengers`. */
+export function ridePassengers(r: Pick<RideRow, 'passengers'>): RidePassenger[] {
+  try {
+    const v: unknown = JSON.parse(r.passengers || '[]');
+    return Array.isArray(v) ? (v as RidePassenger[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export interface ParticipantRow {
@@ -199,13 +239,14 @@ export interface MessageRow {
   poll_kind: string | null;
 }
 
-export type ChatKind = 'channel' | 'topic' | 'event' | 'dm';
+export type ChatKind = 'channel' | 'topic' | 'event' | 'dm' | 'ride';
 
 export interface ChatRow {
   id: string;
   kind: ChatKind;
   rudel_id: string | null;
   occurrence_id: string | null;
+  ride_id: string | null;
   subject: string | null;
   participant_ids: string | null;
   locked: number | null;
@@ -236,6 +277,9 @@ export interface ConversationRow {
   kind: ChatKind;
   rudel_id: string | null;
   occurrence_id: string | null;
+  ride_id: string | null;
+  /** Fahrt-Chat: ich fahre (noch) mit bzw. selbst */
+  in_ride: number | null;
   subject: string | null;
   participant_ids: string | null;
   participant_count: number;
@@ -268,7 +312,7 @@ export interface TopicRow {
   unread: number;
 }
 
-/** Titel nach F-CHAT-02 AK2: Rudel-Name bei Kanälen, Betreff bei Themen, „Termin · Datum“ bei Event-Chats. */
+/** Titel nach F-CHAT-02 AK2: Rudel-Name bei Kanälen, Betreff bei Themen, „Termin · Datum“ bei Event-Chats, „Fahrt · Termin · Datum“ bei Fahrt-Chats. */
 export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | 'event_title' | 'event_start' | 'dm_names'>): string {
   switch (c.kind) {
     case 'channel':
@@ -277,6 +321,8 @@ export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | '
       return c.subject ?? 'Thema';
     case 'event':
       return `${c.event_title ?? 'Termin'}${c.event_start ? ` · ${fmtDay(c.event_start)}` : ''}`;
+    case 'ride':
+      return `Fahrt · ${c.event_title ?? 'Termin'}${c.event_start ? ` · ${fmtDay(c.event_start)}` : ''}`;
     default:
       return c.subject || c.dm_names || 'Direktnachricht';
   }
@@ -307,6 +353,13 @@ export function useOccurrence(id: string) {
 }
 
 export const useParticipants = (occurrenceId: string) => useQuery<ParticipantRow>(Q_PARTICIPANTS, [occurrenceId]);
+
+export function useRides(occurrenceId: string) {
+  const me = useMe();
+  return useQuery<RideRow>(Q_RIDES, [occurrenceId, me]);
+}
+
+export const usePlaces = () => useQuery<{ id: string; name: string; address: string | null }>(Q_PLACES);
 
 export function useMyRudel() {
   const me = useMe();

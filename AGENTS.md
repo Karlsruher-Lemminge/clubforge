@@ -31,7 +31,8 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 
 - Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist
   als Volume eingebunden.
-- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0012`).
+  Das gemeinsame Image bauen die Dienste `migrate` und `web` (`build api` meldet „No services to build“).
+- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0015`).
   Der Dienst `migrate` führt `alembic upgrade head` beim Start aus. Bestehende Migrationen nicht umschreiben.
 - TypeScript: `pnpm typecheck` und `pnpm test` (Workspace `apps/*`, `packages/*`). Pakete installiert der
   Docker-Build des Web-Exports (`pnpm install --frozen-lockfile`); `pnpm-lock.yaml` immer mit einchecken.
@@ -136,13 +137,22 @@ einfügen (`_set_links` in `server/clubforge/events.py`).
 - Unterhaltungen (Migration `0007`): `message` und `message_reaction` tragen den Schlüssel ihrer Unterhaltung per
   Trigger – `rudel_id` (Kanal/Thema, Bucket pro Rudel), `participant_ids` (DM, Bucket pro Person) oder `aud_*` (Event-Chat,
   wie der Termin). Nie über `conversation_id IN (SELECT …)` filtern: das wäre ein Bucket pro Unterhaltung.
+- Mitfahrten (Migration `0014`): `ride` und `ride_passenger` übernehmen `aud_*` und `in_window` per Trigger vom Termin
+  (`cf_trg_occurrence_rides` reicht Änderungen weiter) und liegen in denselben Buckets wie der Termin. Fahrt-Chats
+  (`conversation.kind = 'ride'`) tragen `participant_ids` zweifach: an der Unterhaltung alle, die je dabei waren (wächst
+  nur, für den Bucket pro Person), an jeder Nachricht die Fahrenden zum Zeitpunkt des Schreibens (`cf_ride_people`,
+  Trigger `cf_trg_message_scope`); die RLS von `message` prüft die Zeile. Wer aussteigt, behält so die alten Nachrichten,
+  sieht aber keine neuen. Plätze prüft der Constraint-Trigger `cf_check_ride_seats`, `ride.join` sperrt die Fahrt mit
+  `FOR UPDATE`. Absage und Rücknahme des Termins setzt der Worker-Consumer `rides` (`rides.consume`) um.
 - Umfragen (Migration `0015`): Eine Umfrage **ist eine Nachricht** (`poll.id = message.id`, Frage = `message.body`), damit sie
   in jeder Unterhaltungsart erscheint, gelesen, gesucht und mit der Nachricht gelöscht wird. `poll`, `poll_option`, `poll_vote`
   und `poll_result` tragen den Bucket-Schlüssel per Trigger wie `message_reaction`. `revealed` auf Stimmen und Zahlen
   (nicht „nach Ende“ oder beendet) entscheidet, was an andere geht; anonyme Stimmen gehen nur an die Person selbst (`me`).
   Die Frist beendet der Worker (`closed_at`), weil Streams kein now() kennen. Zahlen nur über `cf_poll_recount`
   (SECURITY DEFINER, im Command): die API sieht anonyme Stimmen anderer nicht. **„Nach eigener Stimme“ setzt nur die App
-  durch** (PowerSync filtert nicht pro Person und Umfrage); die Daten liegen schon auf dem Gerät.
+  durch** (PowerSync filtert nicht pro Person und Umfrage); die Daten liegen schon auf dem Gerät. Im Fahrt-Chat übernehmen
+  die Umfrage-Tabellen `participant_ids` von ihrer Nachricht (Trigger `message_poll`), die RLS prüft sie wie bei `message`;
+  wer ausgestiegen ist, stimmt nicht mehr ab.
 - Profil (Migration `0009`): `member_profile_field` und `consent_log` gehen nur an die Person selbst (Stream `me`). Andere
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“

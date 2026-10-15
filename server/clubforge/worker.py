@@ -22,16 +22,17 @@ from .ids import uuid7
 from .notify import notifications, reminders_once
 from .outbox import emit
 from .polls import polls_once
+from .rides import consume as rides
 
 log = logging.getLogger("clubforge.worker")
 BATCH = 500
 
 
 # ---------------------------------------------------------------- Consumer
-# `notifications` (Regel-Matrix, SPEC.md § 5) steht in notify.py
+# `notifications` (Regel-Matrix, SPEC.md § 5) steht in notify.py, `rides` (Terminabsage → Fahrten) in rides.py
 
 
-CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications}
+CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides}
 
 
 def dispatch_once() -> int:

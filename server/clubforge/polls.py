@@ -17,7 +17,7 @@ from sqlalchemy import Connection, text
 
 from . import authz
 from . import events as event_cmds
-from .chats import _check_can_post, _conversation, _event_chat, _rudel_archived
+from .chats import _check_can_post, _conversation, _in_ride, _lazy_chat, _rudel_archived
 from .config import settings
 from .db import engine
 from .errors import Problem
@@ -65,6 +65,7 @@ class PollCreate(BaseModel):
     id: UUID  # zugleich die ID der Nachricht
     conversation_id: UUID
     occurrence_id: UUID | None = None  # nur, wenn der Event-Chat des Termins noch nicht existiert
+    ride_id: UUID | None = None  # ebenso für den Fahrt-Chat
     kind: Literal["choice", "scheduling"] = "choice"
     question: str = Field(min_length=1, max_length=200)
     options: list[OptionIn] = Field(min_length=2, max_length=MAX_OPTIONS)
@@ -137,7 +138,7 @@ def _poll(conn: Connection, poll_id: UUID, lock: bool = False):
     return row
 
 
-def _check_open(conn: Connection, poll) -> None:
+def _check_open(conn: Connection, actor: UUID, poll) -> None:
     if poll.closed_at is not None:
         raise Problem(409, "poll_closed", "Die Umfrage ist beendet")
     if poll.deadline is not None and poll.deadline <= datetime.now(UTC):
@@ -145,6 +146,8 @@ def _check_open(conn: Connection, poll) -> None:
     conv = _conversation(conn, poll.conversation_id)
     if conv is not None and conv.rudel_id is not None and _rudel_archived(conn, conv.rudel_id):
         raise Problem(409, "rudel_archived", f"{cap(settings.club.group.the['nom'])} ist archiviert")
+    if conv is not None and conv.kind == "ride" and not _in_ride(conn, actor, conv.ride_id):
+        raise Problem(403, "forbidden", "Du fährst bei dieser Fahrt nicht mehr mit")  # wie Schreiben (F-RIDE-04 AK2)
 
 
 def _insert_option(conn: Connection, poll_id: UUID, o: OptionIn, sort: int, actor: UUID) -> None:
@@ -160,9 +163,9 @@ def _insert_option(conn: Connection, poll_id: UUID, o: OptionIn, sort: int, acto
 def poll_create(conn: Connection, actor: UUID, cmd: PollCreate) -> dict:
     conv = _conversation(conn, cmd.conversation_id)
     if conv is None:
-        if cmd.occurrence_id is None:
+        if cmd.occurrence_id is None and cmd.ride_id is None:
             raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
-        conv = _event_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id)
+        conv = _lazy_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id, cmd.ride_id)
     _check_can_post(conn, actor, conv)
     if conv.kind in ("channel", "topic") and not authz.db_has_capability(conn, actor, conv.rudel_id, "POLL_CREATE"):
         raise Problem(403, "forbidden",
@@ -199,7 +202,7 @@ def poll_create(conn: Connection, actor: UUID, cmd: PollCreate) -> dict:
 def poll_vote(conn: Connection, actor: UUID, cmd: PollVote) -> dict:
     """F-POLL-01 AK4 / F-POLL-02 AK2: bis zur Frist änderbar; Einfachauswahl höchstens eine Option."""
     poll = _poll(conn, cmd.poll_id)
-    _check_open(conn, poll)
+    _check_open(conn, actor, poll)
     options = {r[0] for r in conn.execute(text("SELECT id FROM poll_option WHERE poll_id = :p"), {"p": poll.id})}
     if any(c.option_id not in options for c in cmd.choices):
         raise Problem(422, "invalid_command", "Option gehört nicht zur Umfrage")
@@ -239,7 +242,7 @@ def poll_add_option(conn: Connection, actor: UUID, cmd: PollAddOption) -> dict:
         if existing.poll_id != poll.id:
             raise Problem(409, "conflict", "ID bereits vergeben")
         return {"id": str(cmd.option.id), "duplicate": True}
-    _check_open(conn, poll)
+    _check_open(conn, actor, poll)
     _check_option(poll.kind, cmd.option)
     rows = conn.execute(text("SELECT label, sort FROM poll_option WHERE poll_id = :p"), {"p": poll.id}).all()
     if len(rows) >= MAX_OPTIONS:

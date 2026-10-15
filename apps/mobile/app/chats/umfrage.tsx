@@ -36,7 +36,7 @@ export default function PollNew() {
   const t = useTheme();
   const db = usePowerSync();
   const me = useMe();
-  const { conv, occ } = useLocalSearchParams<{ conv: string; occ?: string }>();
+  const { conv, occ, ride } = useLocalSearchParams<{ conv: string; occ?: string; ride?: string }>();
   const [kind, setKind] = useState<PollKind>('choice');
   const [question, setQuestion] = useState('');
   const [choices, setChoices] = useState(['', '']);
@@ -79,7 +79,7 @@ export default function PollNew() {
       deadline,
       remind_before_deadline: !!deadline && remind,
     };
-    void createPoll(db, me, conv, input, occ).then(() => (router.canGoBack() ? router.back() : router.replace(`/chats/${conv}` as never)));
+    void createPoll(db, me, conv, input, { occurrenceId: occ, rideId: ride }).then(() => (router.canGoBack() ? router.back() : router.replace(`/chats/${conv}` as never)));
   };
 
   return (

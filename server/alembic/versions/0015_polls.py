@@ -21,7 +21,7 @@ Revision ID: 0015
 from alembic import op
 
 revision = "0015"
-down_revision = "0013"
+down_revision = "0014"
 
 TABLES = ["poll", "poll_option", "poll_vote", "poll_result"]
 SCOPE = """
@@ -157,7 +157,8 @@ BEGIN
 END
 $$;
 
--- Nachricht gelöscht (Autor:in oder Moderation): die Umfrage geht mit; Fenster der Nachricht übernehmen
+-- Nachricht gelöscht (Autor:in oder Moderation): die Umfrage geht mit. Sonst Fenster und Beteiligte der Nachricht
+-- übernehmen (Fahrt-Chat, 0014: wer neu zusteigt, bekommt die bisherigen Nachrichten und damit die Umfragen)
 CREATE FUNCTION cf_trg_message_poll() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
 $$
@@ -165,16 +166,21 @@ BEGIN
   IF NEW.deleted_at IS NOT NULL THEN
     DELETE FROM poll WHERE id = NEW.id;
   ELSE
-    UPDATE poll SET in_window = NEW.in_window WHERE id = NEW.id AND in_window <> NEW.in_window;
-    UPDATE poll_option SET in_window = NEW.in_window WHERE poll_id = NEW.id AND in_window <> NEW.in_window;
-    UPDATE poll_vote SET in_window = NEW.in_window WHERE poll_id = NEW.id AND in_window <> NEW.in_window;
-    UPDATE poll_result SET in_window = NEW.in_window WHERE id = NEW.id AND in_window <> NEW.in_window;
+    UPDATE poll SET in_window = NEW.in_window, participant_ids = NEW.participant_ids
+    WHERE id = NEW.id AND (in_window, participant_ids) IS DISTINCT FROM (NEW.in_window, NEW.participant_ids);
+    UPDATE poll_option SET in_window = NEW.in_window, participant_ids = NEW.participant_ids
+    WHERE poll_id = NEW.id AND (in_window, participant_ids) IS DISTINCT FROM (NEW.in_window, NEW.participant_ids);
+    UPDATE poll_vote SET in_window = NEW.in_window, participant_ids = NEW.participant_ids
+    WHERE poll_id = NEW.id AND (in_window, participant_ids) IS DISTINCT FROM (NEW.in_window, NEW.participant_ids);
+    UPDATE poll_result SET in_window = NEW.in_window, participant_ids = NEW.participant_ids
+    WHERE id = NEW.id AND (in_window, participant_ids) IS DISTINCT FROM (NEW.in_window, NEW.participant_ids);
   END IF;
   RETURN NULL;
 END
 $$;
 
--- Zielgruppe der Unterhaltung geändert (Beteiligte einer DM, Termin): wie cf_trg_conversation_scope (0007)
+-- Zielgruppe der Unterhaltung geändert (Beteiligte einer DM, Termin): wie cf_trg_conversation_scope (0007), ohne
+-- Fahrt-Chats (0014): deren Beteiligte stehen je Nachricht, siehe cf_trg_message_poll
 CREATE FUNCTION cf_trg_conversation_poll_scope() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
 $$
@@ -223,16 +229,19 @@ CREATE TRIGGER poll_option_scope BEFORE INSERT ON poll_option FOR EACH ROW EXECU
 CREATE TRIGGER poll_vote_scope BEFORE INSERT ON poll_vote FOR EACH ROW EXECUTE FUNCTION cf_trg_poll_child();
 CREATE TRIGGER poll_result_scope BEFORE INSERT ON poll_result FOR EACH ROW EXECUTE FUNCTION cf_trg_poll_child();
 CREATE TRIGGER poll_reveal AFTER UPDATE OF closed_at ON poll FOR EACH ROW EXECUTE FUNCTION cf_trg_poll_reveal();
-CREATE TRIGGER message_poll AFTER UPDATE OF in_window, deleted_at ON message
+CREATE TRIGGER message_poll AFTER UPDATE OF in_window, deleted_at, participant_ids ON message
   FOR EACH ROW WHEN (OLD.in_window IS DISTINCT FROM NEW.in_window
+                     OR OLD.participant_ids IS DISTINCT FROM NEW.participant_ids
                      OR (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL))
   EXECUTE FUNCTION cf_trg_message_poll();
 CREATE TRIGGER conversation_poll_scope
   AFTER UPDATE OF participant_ids, aud_club, aud_rudel, aud_members, aud_always ON conversation
-  FOR EACH ROW EXECUTE FUNCTION cf_trg_conversation_poll_scope();
+  FOR EACH ROW WHEN (NEW.kind <> 'ride') EXECUTE FUNCTION cf_trg_conversation_poll_scope();
 """
 
-CONV = "conversation_id = ANY (ARRAY(SELECT cf_my_conversation_ids()))"
+# wie die RLS von message (0014): Unterhaltung und Beteiligte der Zeile (Fahrt-Chat; bei DMs die der Unterhaltung)
+CONV = ("conversation_id = ANY (ARRAY(SELECT cf_my_conversation_ids()))"
+        " AND (participant_ids = '[]' OR participant_ids ? cf_member()::text)")
 OWN = "member_id = cf_member()"
 # (Tabelle, Lesen, Schreiben). Rechte beim Schreiben prüft der Command (polls.py); poll_result schreibt nur
 # cf_poll_recount.
