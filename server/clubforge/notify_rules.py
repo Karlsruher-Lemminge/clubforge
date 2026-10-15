@@ -57,6 +57,10 @@ RULES: list[Rule] = [
          bell=True, recipients=r.rudel_join_request),
     Rule("rudel_join_decided", "Beitritt bestätigt, abgelehnt oder {into} geholt", "{one}",
          ("RudelJoinDecided", "RudelMemberAdded"), push=True, bell=True, recipients=r.rudel_join_decided),
+    # ---- Umfragen (F-POLL); die Erinnerung legt der Worker-Job an (polls.create_poll_reminders)
+    Rule("poll_new", "Neue Umfrage in abonnierter Unterhaltung", "Umfragen", ("PollCreated",), push=True, bell=True,
+         digest=True, recipients=r.poll_new),
+    Rule("poll_reminder", "Umfrage-Erinnerung (24 h vor Frist)", "Umfragen", push=True, bell=True),
 ]
 
 # Vorbereitet, ohne Empfänger-Funktion: die zugehörigen Funktionen gibt es noch nicht (nicht Teil von P7).
@@ -65,8 +69,6 @@ PLANNED: list[Rule] = [
     Rule("carpool_joined", "Jemand fährt bei mir mit / steigt aus", "Mitfahrt", push=True, bell=True),
     Rule("carpool_changed", "Fahrt geändert", "Mitfahrt", push=True, bell=True),
     Rule("carpool_cancelled", "Fahrt abgesagt / ich wurde entfernt", "Mitfahrt", push=True, mail=True, bell=True),
-    Rule("poll_new", "Neue Umfrage in abonnierter Unterhaltung", "Umfragen", push=True, bell=True, digest=True),
-    Rule("poll_reminder", "Umfrage-Erinnerung (24 h vor Frist)", "Umfragen", push=True, bell=True),
     Rule("news_new", "Neue Neuigkeit", "Neuigkeiten", push=True, bell=True, digest=True),
     Rule("news_important", "Neuigkeit „Wichtig“", "Neuigkeiten", push=True, mail=True, bell=True),
     Rule("track_changed", "Strecke an einem Termin hinzugefügt oder geändert", "Termine", push=True, bell=True,

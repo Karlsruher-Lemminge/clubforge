@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from . import authz, notify_cmds
 from . import chats as chat_cmds
 from . import events as event_cmds
+from . import polls as poll_cmds
 from . import profile as profile_cmds
 from . import rudel as rudel_cmds
 from .auth import CurrentPrincipal
@@ -195,6 +196,8 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     **profile_cmds.HANDLERS,  # type: ignore[dict-item]
     # Benachrichtigungen (F-NOT)
     **notify_cmds.HANDLERS,  # type: ignore[dict-item]
+    # Umfragen und Terminfindung (F-POLL)
+    **poll_cmds.HANDLERS,  # type: ignore[dict-item]
 }
 
 
