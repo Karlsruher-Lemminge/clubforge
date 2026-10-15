@@ -18,7 +18,7 @@ from clubforge.notify import notifications
 from clubforge.polls import close_due_polls, create_poll_reminders, vote_id
 
 from .conftest import PERSONAS, POWERSYNC, token_for
-from .syncclient import initial_sync
+from .syncclient import sync_until
 
 ADA, TOM, MIA, PIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "pia", "ole", "eva"))
 RUDEL: list[UUID] = []
@@ -156,12 +156,12 @@ def as_member(api_engine, m: UUID, sql: str, **p) -> set:
 
 def eventually_synced(m: UUID, table: str, want: set[str], absent: set[str] = frozenset(), timeout: float = 30):
     """PowerSync repliziert asynchron: so lange neu synchronisieren, bis `want` da und `absent` weg ist."""
-    deadline, got = time.time() + timeout, set()
-    while time.time() < deadline:
-        got = initial_sync(POWERSYNC, token_for(m))[0].get(table, set())
-        if want <= got and not (absent & got):
-            return got
-        time.sleep(1)
+    def done(r: dict, _: dict) -> bool:
+        return want <= r[table] and not (absent & r[table])
+
+    got = sync_until(POWERSYNC, token_for(m), done, timeout)[0][table]
+    if want <= got and not (absent & got):
+        return got
     raise AssertionError(f"{table} bei {m}: {got} (erwartet {want}, ohne {absent})")
 
 

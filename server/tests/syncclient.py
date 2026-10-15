@@ -4,6 +4,7 @@ Checkpoint und liefert, welche Zeilen auf dem Gerät landen würden. Nur für Te
 import json
 import time
 from collections import defaultdict
+from collections.abc import Callable
 
 import httpx
 
@@ -52,3 +53,26 @@ def initial_sync(base_url: str, token: str, timeout: float = 120,
         if op == "PUT":
             rows[table].add(oid)
     return rows, stats
+
+
+def sync_until(base_url: str, token: str, ready: Callable[[dict[str, set[str]], dict], bool], timeout: float = 60,
+               ) -> tuple[dict[str, set[str]], dict]:
+    """PowerSync repliziert asynchron: Direkt nach einem Schreiben, und nach einem Neustart erst recht, fehlt die
+    Änderung im Sync noch. Deshalb neu synchronisieren, bis `ready(rows, data)` gilt; Verbindungsfehler und
+    Nicht-200 (PowerSync startet noch) zählen als „noch nicht“. Nach der Frist kommt das letzte Ergebnis zurück, damit
+    die Assertion des Tests zeigt, was fehlt; gab es bis zuletzt nur Fehler, wird der letzte geworfen."""
+    deadline = time.monotonic() + timeout
+    while True:
+        data: dict = {}
+        try:
+            rows, _ = initial_sync(base_url, token, timeout=max(10.0, deadline - time.monotonic()), data=data)
+            error = None
+        except (httpx.HTTPError, RuntimeError) as e:
+            rows, error = defaultdict(set), e
+        if error is None and ready(rows, data):
+            return rows, data
+        if time.monotonic() >= deadline:
+            if error is not None:
+                raise error
+            return rows, data
+        time.sleep(1)

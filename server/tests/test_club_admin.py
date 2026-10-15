@@ -2,7 +2,6 @@
 (F-ADM-05: Liste, Vereins-Admin, Sitzungen, App-Sperre), Orte (F-ADM-07), Audit-Log (F-ADM-09). Alles nur für
 Vereins-Admins; die letzte Admin-Person kann das Recht nicht abgeben; jede Aktion steht im Audit-Log."""
 
-import time
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -15,7 +14,7 @@ from clubforge.errors import Problem
 from clubforge.ids import uuid7
 
 from .conftest import PERSONAS, POWERSYNC, token_for
-from .syncclient import initial_sync
+from .syncclient import sync_until
 from .test_chats import cmd, code, ok, one
 
 ADA, TOM, MIA = PERSONAS["ada"], PERSONAS["tom"], PERSONAS["mia"]
@@ -219,11 +218,8 @@ def test_app_block_and_unblock(client, owner, sample_members):
         sanction = one(owner, """SELECT count(*) AS n FROM member_sanction WHERE member_id = :x AND kind = 'block'
                                    AND report_id IS NULL AND lifted_at IS NULL""", x=x)
         assert sanction.n == 1
-        deadline, rows = time.time() + 30, {"x": set()}
-        while rows and time.time() < deadline:
-            rows = initial_sync(POWERSYNC, token_for(x))[0]
-            time.sleep(0 if not rows else 1)
-        assert not rows
+        rows, _ = sync_until(POWERSYNC, token_for(x), lambda r, _: not any(r.values()))
+        assert not any(rows.values())
         listed = client.get("/api/v1/admin/members", params={"limit": 500}, headers=auth(ADA)).json()["members"]
         m = next(y for y in listed if y["id"] == str(x))
         assert m["app_blocked_at"] and m["app_blocked_reason"] == "Pytest-Sperre"
@@ -233,11 +229,8 @@ def test_app_block_and_unblock(client, owner, sample_members):
         assert (row.app_blocked_at, row.app_blocked_reason) == (None, None)
         assert one(owner, """SELECT count(*) AS n FROM member_sanction WHERE member_id = :x AND kind = 'block'
                                AND lifted_at IS NULL""", x=x).n == 0
-        deadline, rows = time.time() + 30, {}
-        while not rows and time.time() < deadline:
-            rows = initial_sync(POWERSYNC, token_for(x))[0]
-            time.sleep(0 if rows else 1)
-        assert rows
+        rows, _ = sync_until(POWERSYNC, token_for(x), lambda r, _: any(r.values()))
+        assert any(rows.values())
         entries = audited(owner, "member.set_app_access", x)
         assert [(e.after["blocked"], e.actor_id) for e in entries[-2:]] == [(True, ADA), (False, ADA)]
         assert entries[-1].after["lifted"] == [entries[-2].after["sanction"]]
