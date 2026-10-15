@@ -1,5 +1,7 @@
 import os
 import random
+import time
+from pathlib import Path
 from uuid import UUID
 
 import httpx
@@ -21,6 +23,24 @@ def member_id(email: str) -> UUID:
 PERSONAS = {k: member_id(f"{k}.{v}@example.org") for k, v in
             {"ada": "admin", "tom": "trainer", "mia": "mitglied", "pia": "privat", "ole": "offline",
              "eva": "extern"}.items()}
+
+
+@pytest.fixture(scope="session", autouse=True)
+def signing_key_ready():
+    """Vor allen Tests: Den Signaturschlüssel legt die API beim ersten Bedarf an, hier ist /keys nur lesbar. Darum JWKS
+    abrufen und warten, bis die Datei da ist; sonst scheitert token_for im ersten Test auf einem frischen Stack."""
+    path = Path(settings.key_dir) / "signing-ed25519.pem"
+    deadline = time.monotonic() + 60
+    while not path.exists():
+        try:
+            httpx.get(f"{API}/api/v1/auth/jwks.json", timeout=5)
+        except httpx.HTTPError:
+            pass  # API startet noch
+        if path.exists():
+            break
+        if time.monotonic() > deadline:
+            pytest.exit(f"Signaturschlüssel {path} fehlt auch nach dem Abruf von {API}/api/v1/auth/jwks.json", 1)
+        time.sleep(0.5)
 
 
 @pytest.fixture(scope="session")

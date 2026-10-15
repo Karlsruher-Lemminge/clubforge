@@ -3,6 +3,7 @@
 PowerSync prüft die Tokens über /api/v1/auth/jwks.json (EdDSA wird unterstützt)."""
 
 import base64
+import errno
 import hashlib
 import os
 from functools import lru_cache
@@ -28,7 +29,15 @@ def signing_key() -> tuple[Ed25519PrivateKey, str]:
             serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
         )
         tmp = path.with_suffix(".tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except OSError as e:
+            if e.errno not in (errno.EROFS, errno.EACCES):
+                raise
+            # z. B. der tests-Container (/keys nur lesend): den Schlüssel legt die API an, beim ersten Abruf von
+            # /api/v1/auth/jwks.json
+            raise RuntimeError(f"Signaturschlüssel {path} fehlt, und {path.parent} ist nur lesbar; die API legt ihn "
+                               "beim ersten Abruf von /api/v1/auth/jwks.json an") from e
         with os.fdopen(fd, "wb") as f:
             f.write(pem)
         try:
