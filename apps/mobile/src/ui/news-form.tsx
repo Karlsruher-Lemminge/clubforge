@@ -67,7 +67,7 @@ export const publishAt = (v: NewsValues): string | null => (v.publish === 'sched
 
 /**
  * `submit(values, confirm)` führt den Command aus; `confirm` ist die bestätigte Empfängerzahl (nur bei „Wichtig“).
- * `published`: die Neuigkeit ist schon veröffentlicht (dann weder Veröffentlichung noch „Wichtig“ änderbar).
+ * `published`: die Neuigkeit ist schon veröffentlicht (dann weder Veröffentlichung, Zielgruppe noch „Wichtig“ änderbar).
  */
 export function NewsForm({
   initial,
@@ -165,29 +165,31 @@ export function NewsForm({
         ) : null}
       </View>
 
-      <Section title="Wer bekommt die Neuigkeit?">
-        <View style={wrap}>
-          {targets.club ? <Chip testID="news-audience-club" label="Ganzer Verein" selected={v.audience === 'club'} onPress={() => set('audience', 'club')} /> : null}
-          <Chip testID="news-audience-rudel" label={g.other} selected={v.audience === 'rudel'} onPress={() => set('audience', 'rudel')} />
-        </View>
-        {v.audience === 'rudel' ? (
-          targets.rudel.length ? (
-            <View style={wrap}>
-              {targets.rudel.map((r) => (
-                <Chip
-                  key={r.id}
-                  testID={`news-rudel-${r.id}`}
-                  label={r.name}
-                  selected={v.rudel_ids.includes(r.id)}
-                  onPress={() => set('rudel_ids', v.rudel_ids.includes(r.id) ? v.rudel_ids.filter((x) => x !== r.id) : [...v.rudel_ids, r.id])}
-                />
-              ))}
-            </View>
-          ) : (
-            <Text style={{ fontSize: FS.sm, color: t.muted }}>Du darfst hier noch keine Neuigkeiten schreiben.</Text>
-          )
-        ) : null}
-      </Section>
+      {published ? null : (
+        <Section title="Wer bekommt die Neuigkeit?">
+          <View style={wrap}>
+            {targets.club ? <Chip testID="news-audience-club" label="Ganzer Verein" selected={v.audience === 'club'} onPress={() => set('audience', 'club')} /> : null}
+            <Chip testID="news-audience-rudel" label={g.other} selected={v.audience === 'rudel'} onPress={() => set('audience', 'rudel')} />
+          </View>
+          {v.audience === 'rudel' ? (
+            targets.rudel.length ? (
+              <View style={wrap}>
+                {targets.rudel.map((r) => (
+                  <Chip
+                    key={r.id}
+                    testID={`news-rudel-${r.id}`}
+                    label={r.name}
+                    selected={v.rudel_ids.includes(r.id)}
+                    onPress={() => set('rudel_ids', v.rudel_ids.includes(r.id) ? v.rudel_ids.filter((x) => x !== r.id) : [...v.rudel_ids, r.id])}
+                  />
+                ))}
+              </View>
+            ) : (
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>Du darfst hier noch keine Neuigkeiten schreiben.</Text>
+            )
+          ) : null}
+        </Section>
+      )}
 
       <Section title="Optionen">
         <TextField testID="news-pinned" label="Oben anheften bis" help="JJJJ-MM-TT, leer = nicht anheften" value={v.pinned} onChangeText={(x) => set('pinned', x)} />

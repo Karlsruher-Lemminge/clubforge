@@ -379,3 +379,40 @@ def test_seed_covers_the_rules(owner):
     assert len(by) == 4, "Seed fehlt: python -m clubforge.seed news"
     assert not by[stable("news", "entwurf")].published and by[stable("news", "geplant")].publish_at is not None
     assert by[stable("news", "versammlung")].audience == "club" and by[stable("news", "kasse")].published
+
+
+# ---------------------------------------------------------------- Review
+
+
+def test_update_of_scheduled_important_needs_confirmation(client, owner):
+    """„Wichtig“ an einer geplanten Neuigkeit (oder neue Zielgruppe) über news.update ohne `publish`: publish_due
+    verschickt sie später, also auch hier die bestätigte Zahl."""
+    at = TOMORROW.isoformat()
+    nid, r = create(ADA, client, rudel_ids=(KASSE,), publish="scheduled", publish_at=at)
+    ok(r)
+    upd = {"news_post_id": str(nid), "title": "Pytest-wichtig", "audience": "rudel", "rudel_ids": [str(KASSE)],
+           "important": True}
+    r = cmd(client, ADA, "news.update", upd)
+    assert r.status_code == 409 and code(r) == "recipients_changed"
+    assert not row(owner, nid).important
+    n = r.json()["recipients"]
+    ok(cmd(client, ADA, "news.update", {**upd, "confirm_recipients": n}))
+    assert row(owner, nid).important and row(owner, nid).publish_at is not None
+    # Zielgruppe auf den ganzen Verein: neue Zahl, neue Bestätigung
+    club = {**upd, "audience": "club", "rudel_ids": [], "confirm_recipients": n}
+    r = cmd(client, ADA, "news.update", club)
+    assert r.status_code == 409 and r.json()["recipients"] > n and row(owner, nid).audience == "rudel"
+    # Als Entwurf (publish „draft“) braucht es keine Zahl, die Planung ist dann weg
+    ok(cmd(client, ADA, "news.update", {**club, "confirm_recipients": None, "publish": "draft"}))
+    assert row(owner, nid).publish_at is None
+
+
+def test_audience_locked_after_publishing(client, owner):
+    nid, r = create(ADA, client, rudel_ids=(KASSE,), publish="now")
+    ok(r)
+    upd = {"news_post_id": str(nid), "title": "Pytest-fest", "audience": "club", "rudel_ids": []}
+    r = cmd(client, ADA, "news.update", upd)
+    assert r.status_code == 409 and code(r) == "audience_locked" and row(owner, nid).audience == "rudel"
+    ok(cmd(client, ADA, "news.update", {**upd, "audience": "rudel", "rudel_ids": [str(KASSE)]}))
+    assert row(owner, nid).title == "Pytest-fest"
+    wait_dispatched(owner, nid)  # Glocken vor dem Aufräumen am Ende

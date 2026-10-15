@@ -215,8 +215,13 @@ def news_update(conn: Connection, actor: UUID, cmd: NewsUpdate) -> dict:
         if cmd.important != post.important:
             # Die Mail ist verschickt (oder eben nicht); eine Änderung würde nichts mehr auslösen
             raise Problem(409, "important_fixed", "„Wichtig“ lässt sich nach dem Veröffentlichen nicht mehr ändern")
+        if cmd.audience != post.audience or sorted(set(cmd.rudel_ids)) != _rudel_ids(conn, post.id):
+            raise Problem(409, "audience_locked",
+                          "Die Zielgruppe lässt sich nach dem Veröffentlichen nicht mehr ändern")
     mode = cmd.publish
-    if cmd.important and mode in ("now", "scheduled"):
+    # Bleibt die Neuigkeit geplant (publish None), verschickt publish_due sie später: auch dann die Zahl bestätigen
+    scheduled = mode == "scheduled" or (mode is None and not post.published and post.publish_at is not None)
+    if cmd.important and (mode == "now" or scheduled):
         _check_important(conn, actor, cmd.audience, cmd.rudel_ids, cmd.confirm_recipients)
     elif cmd.important and not post.important and not may_send_important(conn, actor):
         raise Problem(403, "forbidden", "„Wichtig“ dürfen nur bestimmte Vereinsrollen verschicken")
