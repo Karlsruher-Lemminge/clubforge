@@ -53,6 +53,14 @@ export interface ClubManifest {
   attachments: boolean;
   /** Module, die der Server technisch nicht anbieten kann (z. B. Anhänge ohne S3); die Verwaltung zeigt den Grund. */
   unavailable?: string[];
+  /** Datenschutz, Impressum, Kontolöschung (SPEC-plattform § 5.1); fehlt bei älteren Servern und gespeicherten Manifesten. */
+  legal?: ClubLegal;
+}
+
+export interface ClubLegal {
+  privacy: string | null;
+  imprint: string | null;
+  account_deletion: string | null;
 }
 
 /** Heutiges Aussehen der App; fehlende Felder im Manifest werden damit gefüllt. */
@@ -118,6 +126,17 @@ function httpsUrl(v: unknown): string {
 
 function optionalHttpsUrl(v: unknown): string | null {
   return v === undefined || v === null ? null : httpsUrl(v);
+}
+
+/** Links unter `legal`: nur https; Unbrauchbares fällt weg, statt das ganze Manifest abzulehnen. */
+function legal(v: unknown): ClubLegal {
+  const o = isObj(v) ? v : {};
+  const link = (x: unknown) => {
+    const s = str(x);
+    return s && isHttps(s) ? s : null;
+  };
+  const privacy = isObj(o.privacy) ? (o.privacy.de ?? Object.values(o.privacy)[0]) : o.privacy;
+  return { privacy: link(privacy), imprint: link(o.imprint), account_deletion: link(o.account_deletion) };
 }
 
 function colors(v: unknown, fallback: ThemeColors): ThemeColors {
@@ -189,6 +208,7 @@ export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
     modules: Array.isArray(raw.modules) ? raw.modules.filter((m): m is string => typeof m === 'string') : [],
     attachments: raw.attachments === true,
     unavailable: Array.isArray(raw.unavailable) ? raw.unavailable.filter((m): m is string => typeof m === 'string') : [],
+    legal: legal(raw.legal),
   };
 }
 

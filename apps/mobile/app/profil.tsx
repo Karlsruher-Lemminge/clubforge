@@ -11,7 +11,7 @@ import { useIsClubAdmin } from '../src/data';
 import { useMe, useSession } from '../src/session';
 import { FAMILY, FS } from '../src/ui/fonts';
 import { ClubLinks } from '../src/ui/club-links';
-import { Bell, Flag, Info, Pencil, Settings, Smartphone, Users, Wrench } from '../src/ui/icons';
+import { Bell, Download, Flag, Info, Pencil, Settings, Shield, Smartphone, Trash2, Users, Wrench } from '../src/ui/icons';
 import { Avatar, Button, Group, ListRow, Screen, Section, Segmented, Text } from '../src/ui/kit';
 import { useTheme } from '../src/ui/theme';
 
@@ -27,7 +27,8 @@ export default function Profile() {
   const ical = useModule('ical');
   const me = useMe();
   const { auth, logout, removeClub } = useSession();
-  const { multi } = useClubs();
+  const { multi, active } = useClubs();
+  const privacyUrl = active?.manifest?.legal?.privacy ?? null;
   const brand = useBranding();
   const { data } = useQuery<{ display_name: string; avatar_color: string | null }>(
     'SELECT display_name, avatar_color FROM member WHERE id = ?',
@@ -115,6 +116,32 @@ export default function Profile() {
           />
         </Group>
 
+        <Group testID="profile-privacy">
+          <ListRow
+            testID="profile-export-open"
+            icon={Download}
+            title="Meine Daten herunterladen"
+            subtitle="Alles, was die App über dich gespeichert hat, als ZIP-Datei."
+            onPress={() => router.push('/profil/daten')}
+          />
+          {privacyUrl ? (
+            <ListRow
+              testID="profile-privacy-open"
+              icon={Shield}
+              title="Datenschutz"
+              subtitle="Welche Daten der Verein in der App verarbeitet und welche Rechte du hast."
+              onPress={() => void Linking.openURL(privacyUrl)}
+            />
+          ) : null}
+          <ListRow
+            testID="profile-delete-open"
+            icon={Trash2}
+            title="Konto und Daten löschen"
+            subtitle="Wie die Löschung über den Verein läuft; Anfrage an die Admins."
+            onPress={() => router.push('/profil/konto-loeschen')}
+          />
+        </Group>
+
         <Group testID="profile-about">
           <ListRow
             testID="profile-about-open"
@@ -154,6 +181,13 @@ export default function Profile() {
               title="Mitgliederquelle"
               subtitle="Abgleich mit easyVerein oder CSV, Probelauf, Bericht und Konflikte."
               onPress={() => router.push('/admin/mitgliederquelle')}
+            />
+            <ListRow
+              testID="profile-admin-deletion-requests"
+              icon={Trash2}
+              title="Löschanfragen"
+              subtitle="Anfragen „Konto und Daten löschen“ von Mitgliedern."
+              onPress={() => router.push('/admin/loeschanfragen')}
             />
           </Group>
         ) : null}

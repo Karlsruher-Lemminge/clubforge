@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { loginError } from '../auth/messages';
 import { useBranding } from '../clubs/branding';
@@ -20,7 +20,8 @@ function errorCodeFromUrl(): string | null {
 export function LoginScreen({ reason }: { reason?: string }) {
   const { login } = useSession();
   const brand = useBranding();
-  const { multi } = useClubs();
+  const { multi, active } = useClubs();
+  const privacyUrl = active?.manifest?.legal?.privacy ?? null;
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [urlCode] = useState(errorCodeFromUrl);
@@ -59,6 +60,11 @@ export function LoginScreen({ reason }: { reason?: string }) {
             onPress={() => login().catch((e) => setError(String(e?.message ?? e)))}
           />
         </View>
+        {privacyUrl ? (
+          <Text testID="login-privacy" accessibilityRole="link" style={styles.link} onPress={() => void Linking.openURL(privacyUrl)}>
+            Datenschutz
+          </Text>
+        ) : null}
         {multi ? (
           <View style={{ alignSelf: 'stretch' }}>
             <Button testID="club-switcher" kind="secondary" onNavy label="Verein wechseln" onPress={() => setSwitching(true)} />
@@ -80,4 +86,5 @@ const styles = StyleSheet.create({
   problemTitle: { color: '#ffffff', fontFamily: FAMILY.bold, fontSize: FS.md, lineHeight: 22 },
   problemHint: { color: '#c9dceb', fontSize: FS.md, lineHeight: 22 },
   reason: { color: '#ffd6d6', fontSize: FS.md, textAlign: 'center' },
+  link: { color: '#c9dceb', fontSize: FS.sm, textDecorationLine: 'underline', marginTop: 4 },
 });

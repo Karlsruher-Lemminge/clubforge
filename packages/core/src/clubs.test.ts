@@ -112,6 +112,17 @@ describe('parseManifest', () => {
     expect(m.club.short_name).toBe('Radtreff Beispiel');
   });
 
+  it('liest die Links unter legal und verwirft unsichere', () => {
+    const r = raw() as Record<string, unknown>;
+    expect(parseManifest(r, '0.1.0').legal).toEqual({ privacy: null, imprint: null, account_deletion: null });
+    r.legal = { privacy: { de: 'https://rcb.example.org/datenschutz' }, imprint: 'http://rcb.example.org/impressum', account_deletion: 'https://rcb.example.org/konto-loeschen' };
+    expect(parseManifest(r, '0.1.0').legal).toEqual({
+      privacy: 'https://rcb.example.org/datenschutz',
+      imprint: null,
+      account_deletion: 'https://rcb.example.org/konto-loeschen',
+    });
+  });
+
   it('ergänzt einzelne fehlende Farben', () => {
     const r = raw();
     delete (r.theme.light as Record<string, unknown>).signal;
@@ -186,8 +197,9 @@ describe('parseManifest', () => {
   });
 
   it('gibt unbekannte Felder nicht weiter', () => {
-    const m = parseManifest({ ...raw(), extra: 1, legal: { privacy: {} } }, '0.1.0');
-    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'min_app_version', 'modules', 'schema', 'server_version', 'terms', 'theme', 'unavailable']);
+    const m = parseManifest({ ...raw(), extra: 1, legal: { privacy: {}, extra: 'x' } }, '0.1.0');
+    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'legal', 'min_app_version', 'modules', 'schema', 'server_version', 'terms', 'theme', 'unavailable']);
+    expect(m.legal).toEqual({ privacy: null, imprint: null, account_deletion: null });
   });
 
   it('liest technisch nicht verfügbare Module (z. B. Anhänge ohne S3); fehlt die Angabe, keine', () => {
