@@ -2,7 +2,7 @@
 
 - H1: Wer gemeldet wurde, prüft die Meldung nie, auch nicht als später ernannte:r Rudel-Admin oder als Vereins-Admin.
   `cf_reviews` bekommt den Autor als dritten Parameter; Policies von `report` und die Prüf- und Entscheidungsfunktionen
-  nutzen ihn.
+  nutzen ihn, auch die für Anhänge (0022); `cf_moderate_profile` behält das Entfernen des Profilbilds aus 0022.
 - M4: Eine entfernte Neuigkeit merkt sich das in `news_post.moderated_at`. Sie bleibt der verfassenden Person als
   Entwurf, lässt sich aber nur noch löschen; `cf_reported_news` liefert sie nicht mehr (die Prüfansicht zeigt den
   Snapshot).
@@ -11,8 +11,9 @@
 - G6: `cf_report_scope` legt den Bereich einer Meldung fest; ein Rudel ohne aktive Admins (außer der gemeldeten Person)
   gibt sie an die Vereins-Admins.
 - G8: SECURITY-DEFINER-Funktionen aus 0020/0021 (und die neuen hier) führt nur die Rolle aus, die sie braucht.
-  `cf_occurrence_counts` zählt nur für sichtbare Termine; `cf_is_club_admin` war ein Doppel von `cf_i_am_club_admin`
-  und entfällt. `cf_promote_waitlist` mit capacity NULL heißt „unbegrenzt“ (Kommentar an der Funktion).
+  `cf_occurrence_counts` zählt nur für sichtbare Termine. `cf_promote_waitlist` mit capacity NULL heißt „unbegrenzt“
+  (Kommentar an der Funktion). `cf_is_club_admin` und ihr Doppel `cf_i_am_club_admin` (0009) bleiben beide, viele
+  Policies nutzen sie.
 
 Revision ID: 0028
 """
@@ -23,7 +24,7 @@ from pathlib import Path
 from alembic import op
 
 revision = "0028"
-down_revision = "0021"
+down_revision = "0024"
 
 
 def _old(filename: str, names: tuple[str, ...]) -> str:
@@ -33,6 +34,15 @@ def _old(filename: str, names: tuple[str, ...]) -> str:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod._functions_of(filename, names)
+
+
+def _old_profile() -> str:
+    """cf_moderate_profile aus 0022 (mit Profilbild) für den Downgrade."""
+    spec = importlib.util.spec_from_file_location("m0022", Path(__file__).parent / "0022_attachments.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.PROFILE
 
 
 REVIEWS = """
@@ -106,7 +116,7 @@ $$;
 CREATE OR REPLACE FUNCTION cf_moderate_profile(p_report uuid) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
 $$
-DECLARE t uuid;
+DECLARE t uuid; about boolean; photo boolean;
 BEGIN
   SELECT r.target_id INTO t FROM report r
   WHERE r.id = p_report AND r.target_type = 'member_profile' AND cf_reviews(r.scope, r.rudel_id, r.target_author_id);
@@ -114,7 +124,37 @@ BEGIN
     RETURN false;
   END IF;
   DELETE FROM member_profile_field WHERE member_id = t AND field = 'about';
-  RETURN FOUND;
+  about := FOUND;
+  photo := EXISTS (SELECT 1 FROM attachment WHERE owner_type = 'member' AND owner_id = t);
+  PERFORM cf_drop_attachments('member', ARRAY[t], interval '0');
+  RETURN about OR photo;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION cf_reported_attachments(p_report uuid)
+RETURNS TABLE (id uuid, file_id uuid, owner_type text, owner_id uuid, kind text, mime text, name text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT a.id, a.file_id, a.owner_type, a.owner_id, a.kind, a.mime, a.name
+  FROM report r JOIN attachment a
+    ON (r.target_type = 'attachment' AND a.id = r.target_id)
+    OR (r.target_type IN ('message', 'news_post') AND a.owner_type = r.target_type AND a.owner_id = r.target_id)
+  WHERE r.id = p_report AND cf_reviews(r.scope, r.rudel_id, r.target_author_id)
+  ORDER BY a.sort, a.id
+$$;
+
+CREATE OR REPLACE FUNCTION cf_moderate_attachment(p_report uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
+$$
+DECLARE t uuid;
+BEGIN
+  SELECT a.id INTO t FROM report r JOIN attachment a ON a.id = r.target_id
+  WHERE r.id = p_report AND r.target_type = 'attachment' AND cf_reviews(r.scope, r.rudel_id, r.target_author_id);
+  IF t IS NULL THEN
+    RETURN false;
+  END IF;
+  PERFORM cf_remove_attachment(t);
+  RETURN true;
 END
 $$;
 """
@@ -169,24 +209,17 @@ COMMENT ON FUNCTION cf_promote_waitlist(uuid, int, boolean) IS
   'capacity NULL = Termin ohne Limit: alle Wartenden rücken nach (z. B. wenn Verantwortliche das Limit aufheben)';
 """
 
-ADMIN_TABLES = ["maintenance_window", "system_notice"]
-
 # G8: wer welche DEFINER-Funktion ausführt (Besitzer immer; Trigger-Funktionen und cf_is_rudel_admin nur intern)
 GRANTS = {
     "cf_api": ["cf_occurrence_counts(uuid)", "cf_promote_waitlist(uuid, int, boolean)", "cf_reviews(text, uuid, uuid)",
                "cf_report_threshold(text, uuid, integer)", "cf_reported_message(uuid)",
                "cf_moderate_message(uuid, text)", "cf_reported_news(uuid)", "cf_moderate_news(uuid)",
                "cf_moderate_profile(uuid)", "cf_reported_profile(uuid)", "cf_report_scope(uuid, uuid)",
-               "cf_set_app_access(uuid, boolean, text)",
+               "cf_set_app_access(uuid, boolean, text)", "cf_is_club_admin()",
                "cf_audit(uuid, uuid, text, text, uuid, uuid, jsonb, jsonb, text)"],
     "cf_worker": ["cf_before_message_expiry(uuid[])"],
     None: ["cf_trg_commitment_guest_insert()", "cf_trg_commitment_guests()", "cf_is_rudel_admin(uuid, uuid)"],
 }
-
-
-def _admin_check(fn: str) -> str:
-    return "\n".join(f"ALTER POLICY {t}_insert ON {t} WITH CHECK ({fn}());\n"
-                     f"ALTER POLICY {t}_update ON {t} WITH CHECK ({fn}());" for t in ADMIN_TABLES)
 
 
 REPORT_POLICIES = """
@@ -208,8 +241,7 @@ $$;
 """
 
 NEW_FUNCTIONS = ("cf_reviews", "cf_reported_profile", "cf_report_scope")  # entfallen im Downgrade
-H1_FUNCTIONS = ("cf_reported_message", "cf_moderate_message", "cf_reported_news", "cf_moderate_news",
-                "cf_moderate_profile")
+H1_FUNCTIONS = ("cf_reported_message", "cf_moderate_message", "cf_reported_news", "cf_moderate_news")
 
 
 def upgrade() -> None:
@@ -220,8 +252,6 @@ def upgrade() -> None:
     op.execute(PROFILE)
     op.execute(SCOPE)
     op.execute(COUNTS)
-    op.execute(_admin_check("cf_i_am_club_admin"))
-    op.execute("DROP FUNCTION cf_is_club_admin()")
     for role, fns in GRANTS.items():
         for fn in fns:
             # PUBLIC (Standard von Postgres) und cf_api/cf_worker (Default Privileges, deploy/postgres/initdb)
@@ -233,13 +263,14 @@ def upgrade() -> None:
 def downgrade() -> None:
     for fn in [f for fns in GRANTS.values() for f in fns if f.split("(")[0] not in NEW_FUNCTIONS]:
         op.execute(f"GRANT EXECUTE ON FUNCTION {fn} TO PUBLIC, cf_api, cf_worker")
-    op.execute(_old("0020_maintenance_guests.py", ("cf_is_club_admin", "cf_occurrence_counts")))
-    op.execute(_admin_check("cf_is_club_admin"))
+    op.execute(_old("0020_maintenance_guests.py", ("cf_occurrence_counts",)))
     op.execute("COMMENT ON FUNCTION cf_promote_waitlist(uuid, int, boolean) IS NULL")
     op.execute("DROP FUNCTION cf_reported_profile(uuid)")
     op.execute("DROP FUNCTION cf_report_scope(uuid, uuid)")
     op.execute(OLD_REVIEWS)
     op.execute(_old("0021_moderation.py", H1_FUNCTIONS))
+    op.execute(_old("0022_attachments.py", ("cf_reported_attachments", "cf_moderate_attachment")))
+    op.execute(_old_profile())
     op.execute(REPORT_POLICIES.replace(", {author}", ""))
     op.execute("DROP FUNCTION cf_reviews(text, uuid, uuid)")
     op.execute("ALTER TABLE news_post DROP COLUMN moderated_at")
