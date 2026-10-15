@@ -32,7 +32,7 @@ export const Q_UPCOMING = `
          coalesce(o.capacity_override, e.capacity) AS capacity, e.id AS event_id,
          e.visibility, e.rrule, o.modified,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
-         s.going, s.maybe, s.waitlist,
+         s.going, s.maybe, s.waitlist, s.guests,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
          e.color, ${EVENT_GROUPS}, ${RIDE_SUMMARY('?1')}
   FROM occurrence o
@@ -51,7 +51,7 @@ export const Q_OCCURRENCE = `
          -- Verantwortliche: abweichende des Termins, sonst die des Events (F-EVT-08)
          CASE WHEN coalesce(o.responsible_ids, '[]') <> '[]' THEN o.responsible_ids ELSE e.responsible_ids END AS responsible_ids,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
-         s.going, s.maybe, s.declined, s.waitlist,
+         s.going, s.maybe, s.declined, s.waitlist, s.guests, e.allow_guests, e.max_guests,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
          ((SELECT count(*) FROM event_responsible er WHERE er.event_id = e.id AND er.member_id = ?2)
           + (SELECT count(*) FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)) AS i_am_responsible,

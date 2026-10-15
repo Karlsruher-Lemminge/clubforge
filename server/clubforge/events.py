@@ -71,6 +71,8 @@ class EventFields(BaseModel):
     allow_decline_after_deadline: bool = True
     participants_visibility: Literal["all", "responsible"] = "all"
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    allow_guests: bool = False  # F-RSVP-04
+    max_guests: int = Field(default=1, ge=1, le=10)
 
     @field_validator("local_start")
     @classmethod
@@ -308,7 +310,8 @@ def _write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID
           min_participants = :min_participants, waitlist = :waitlist,
           allow_maybe = :allow_maybe, rsvp_deadline_min = :rsvp_deadline_min,
           allow_decline_after_deadline = :allow_decline_after_deadline,
-          participants_visibility = :participants_visibility, color = :color, updated_at = now()
+          participants_visibility = :participants_visibility, color = :color,
+          allow_guests = :allow_guests, max_guests = :max_guests, updated_at = now()
         WHERE id = :id"""), {**f.model_dump(exclude={"rudel_ids", "invitee_ids", "responsible_ids"}), "id": event_id})
     added: list[UUID] = []
     for table, col, ids in (("event_rudel", "rudel_id", f.rudel_ids if f.visibility == "rudel" else []),
@@ -540,7 +543,8 @@ def get_event(event_id: UUID, p: CurrentPrincipal) -> dict:
         ev = conn.execute(text("""SELECT id, title, description, location, place_id, all_day, local_start, duration_min,
                                          rrule, until_local, visibility, capacity, waitlist, allow_maybe,
                                          rsvp_deadline_min, allow_decline_after_deadline, participants_visibility,
-                                         min_participants, color, generation, created_by, series_parent_id
+                                         min_participants, color, generation, created_by, series_parent_id,
+                                         allow_guests, max_guests
                                   FROM event WHERE id = :e AND deleted_at IS NULL"""), {"e": event_id}).one_or_none()
         if ev is None:
             raise Problem(404, "not_found", "Termin nicht gefunden")

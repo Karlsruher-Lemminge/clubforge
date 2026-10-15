@@ -106,6 +106,9 @@ const event = new Table({
   /** JSON-Array der Ziel-Rudel (nur bei Sichtbarkeit „rudel“, sonst []); Anzeige-Kopie von event_rudel */
   rudel_ids: column.text,
   created_by: column.text,
+  /** Gäste erlaubt; höchstens so viele pro Zusage (F-RSVP-04) */
+  allow_guests: column.integer,
+  max_guests: column.integer,
 });
 
 const event_responsible = new Table({ event_id: column.text, member_id: column.text }, { indexes: { ev: ['event_id'] } });
@@ -136,6 +139,8 @@ const occurrence_stats = new Table({
   maybe: column.integer,
   declined: column.integer,
   waitlist: column.integer,
+  /** Gäste der Zusagen „Dabei“; belegt = going + guests (F-RSVP-03 AK1) */
+  guests: column.integer,
 });
 
 const commitment = new Table(
@@ -349,6 +354,22 @@ const command_result = new Table(
   { localOnly: true },
 );
 
+/**
+ * Gäste einer Zusage (F-RSVP-04): ID stableId('commitment_guest', occurrence, host, String(pos)); der Server ersetzt die
+ * Liste mit commitment.set. Die eigenen Gäste kommen immer, die anderer wie deren Zusage.
+ */
+const commitment_guest = new Table(
+  { occurrence_id: column.text, commitment_id: column.text, host_member_id: column.text, pos: column.integer, name: column.text, note: column.text },
+  { indexes: { occ: ['occurrence_id'], commitment: ['commitment_id'] } },
+);
+
+/** Wartungsfenster und Systemhinweise (F-ADM-10): an alle, auch abgesagte; was gilt, entscheidet maintenanceState. */
+const maintenance_window = new Table({ starts_at: column.text, ends_at: column.text, message: column.text, cancelled_at: column.text, created_at: column.text });
+const system_notice = new Table({ message: column.text, level: column.text, expires_at: column.text, cancelled_at: column.text, created_at: column.text });
+
+/** Lokal: weggeklickte Hinweise (ID des Fensters bzw. Hinweises). */
+const dismissed_banner = new Table({ dismissed_at: column.text }, { localOnly: true });
+
 export const AppSchema = new Schema({
   member,
   member_profile_field,
@@ -390,6 +411,10 @@ export const AppSchema = new Schema({
   command_queue,
   pending_command,
   command_result,
+  commitment_guest,
+  maintenance_window,
+  system_notice,
+  dismissed_banner,
 });
 
 export type Database = (typeof AppSchema)['types'];

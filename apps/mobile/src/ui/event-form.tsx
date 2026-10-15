@@ -59,6 +59,9 @@ export interface EventValues {
   waitlist: boolean;
   allow_maybe: boolean;
   participants_visibility: 'all' | 'responsible';
+  /** Gäste erlaubt; höchstens so viele pro Zusage (F-RSVP-04), Standard aus; 1 */
+  allow_guests?: boolean;
+  max_guests?: number;
 }
 
 const weekdayCode = (date: string) => WEEKDAYS[(new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7][0];
@@ -119,6 +122,8 @@ export function toFields(v: EventValues) {
     waitlist: v.waitlist,
     allow_maybe: v.allow_maybe,
     participants_visibility: v.participants_visibility,
+    allow_guests: v.allow_guests ?? false,
+    max_guests: v.max_guests ?? 1,
   };
 }
 
@@ -322,7 +327,14 @@ export function EventForm({
             value={v.participants_visibility === 'responsible'}
             onChange={(x) => set('participants_visibility', x ? 'responsible' : 'all')}
           />
+          <SwitchRow testID="ev-guests" label="Gäste erlaubt" help="Zur Zusage „+ Gast“ mit Namen; Gäste zählen zum Limit" value={!!v.allow_guests} onChange={(x) => set('allow_guests', x)} />
         </Card>
+        {v.allow_guests ? (
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>Gäste pro Zusage höchstens</Text>
+            <Choice value={String(v.max_guests ?? 1)} options={[['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']]} onChange={(x) => set('max_guests', Number(x))} testID="ev-max-guests" />
+          </View>
+        ) : null}
         <MemberPicker label="Verantwortliche suchen" selected={v.responsible_ids} onChange={(ids) => set('responsible_ids', ids)} testID="ev-responsibles" />
       </Section>
 

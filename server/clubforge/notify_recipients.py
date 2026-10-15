@@ -14,7 +14,7 @@ from sqlalchemy import Connection, text
 
 from .config import settings
 from .news import plain_text
-from .notify_model import Notice, fmt_when, urgent
+from .notify_model import TZ, Notice, fmt_when, urgent
 
 COMMITMENT_TEXT = {"going": "Dabei", "maybe": "Vielleicht", "declined": "Nicht dabei", "waitlist": "Warteliste"}
 
@@ -535,3 +535,20 @@ def news_important(ctx: Ctx) -> Iterable[Notice]:
         return
     for m in members:
         yield Notice(m, f"Wichtig: {post.title}", plain_text(post.body)[:1000] or None, f"/neuigkeiten/{post.id}")
+
+
+# ---------------------------------------------------------------- Verein (F-ADM-10)
+
+
+def maintenance_announced(ctx: Ctx) -> Iterable[Notice]:
+    """Wartung angekündigt: an alle aktiven Mitglieder, nur mit „alle benachrichtigen“."""
+    if not ctx.payload.get("notify"):
+        return
+    w = ctx.conn.execute(text("""SELECT starts_at, ends_at, message, cancelled_at FROM maintenance_window
+                                 WHERE id = :id"""), {"id": ctx.aggregate_id}).one_or_none()
+    if w is None or w.cancelled_at is not None or w.ends_at < ctx.now:
+        return
+    end = w.ends_at.astimezone(TZ).strftime("%H:%M")
+    body = f"{fmt_when(w.starts_at)} bis {end} Uhr" + (f": {w.message}" if w.message else "")
+    for m in ctx.conn.execute(text("SELECT id FROM member WHERE status = 'active' ORDER BY id")).scalars():
+        yield Notice(m, "Wartung angekündigt", body, "/")

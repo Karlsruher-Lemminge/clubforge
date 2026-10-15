@@ -11,13 +11,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Body, Header
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
 from . import authz, notify_cmds
 from . import chats as chat_cmds
 from . import events as event_cmds
+from . import maintenance as maintenance_cmds
 from . import news as news_cmds
 from . import polls as poll_cmds
 from . import profile as profile_cmds
@@ -32,11 +33,19 @@ from .outbox import emit
 router = APIRouter(prefix="/api/v1/commands")
 
 
+class Guest(BaseModel):
+    """Gast zu einer Zusage (F-RSVP-04 AK1): Name Pflicht, Notiz optional."""
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    note: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=140)] = None
+
+
 class CommitmentSet(BaseModel):
     occurrence_id: UUID
     status: Literal["going", "maybe", "declined"]
     comment: str | None = Field(default=None, max_length=140)
     member_id: UUID | None = None  # für andere setzen (Verantwortliche, F-RSVP-05)
+    guests: list[Guest] | None = Field(default=None, max_length=10)  # None = unverändert (F-RSVP-04)
 
 
 class ReactionSet(BaseModel):
@@ -49,48 +58,34 @@ class ReactionSet(BaseModel):
 
 
 def _recount(conn: Connection, occ_id: UUID) -> dict:
-    row = conn.execute(
-        text("""SELECT count(*) FILTER (WHERE status = 'going') AS going,
-                       count(*) FILTER (WHERE status = 'maybe') AS maybe,
-                       count(*) FILTER (WHERE status = 'declined') AS declined,
-                       count(*) FILTER (WHERE status = 'waitlist') AS waitlist
-                FROM commitment WHERE occurrence_id = :o"""), {"o": occ_id}
-    ).one()
+    # über alle Zusagen, auch die, die die handelnde Person nicht sieht (Teilnehmerliste nur für Verantwortliche)
+    row = conn.execute(text("SELECT going, maybe, declined, waitlist, guests FROM cf_occurrence_counts(:o)"),
+                       {"o": occ_id}).one()
     stats = dict(row._mapping)
     conn.execute(
-        text("""INSERT INTO occurrence_stats (id, going, maybe, declined, waitlist, updated_at)
-                VALUES (:o, :going, :maybe, :declined, :waitlist, now())
+        text("""INSERT INTO occurrence_stats (id, going, maybe, declined, waitlist, guests, updated_at)
+                VALUES (:o, :going, :maybe, :declined, :waitlist, :guests, now())
                 ON CONFLICT (id) DO UPDATE SET going = excluded.going, maybe = excluded.maybe,
-                  declined = excluded.declined, waitlist = excluded.waitlist, updated_at = now()"""),
+                  declined = excluded.declined, waitlist = excluded.waitlist, guests = excluded.guests,
+                  updated_at = now()"""),
         {"o": occ_id, **stats},
     )
     return stats
 
 
-def _promote_waitlist(conn: Connection, occ_id: UUID, capacity: int | None, actor: UUID) -> list[UUID]:
-    """Rückt von der Warteliste nach, solange Plätze frei sind (F-RSVP-03 AK3)."""
-    promoted: list[UUID] = []
-    while True:
-        going = conn.execute(text("SELECT count(*) FROM commitment WHERE occurrence_id = :o AND status = 'going'"),
-                             {"o": occ_id}).scalar_one()
-        if capacity is not None and going >= capacity:
-            break
-        nxt = conn.execute(
-            text("""SELECT id, member_id FROM commitment WHERE occurrence_id = :o AND status = 'waitlist'
-                    ORDER BY waitlist_pos LIMIT 1"""), {"o": occ_id}
-        ).first()
-        if nxt is None:
-            break
-        conn.execute(text("""UPDATE commitment SET status = 'going', waitlist_pos = NULL, updated_at = now()
-                             WHERE id = :id"""), {"id": nxt.id})
-        emit(conn, "WaitlistPromoted", "occurrence", occ_id, actor, {"member_id": nxt.member_id})
-        promoted.append(nxt.member_id)
-    # Positionen lückenlos halten
-    conn.execute(text("""UPDATE commitment c SET waitlist_pos = r.pos FROM (
-                           SELECT id, row_number() OVER (ORDER BY waitlist_pos) AS pos FROM commitment
-                           WHERE occurrence_id = :o AND status = 'waitlist') r
-                         WHERE c.id = r.id AND c.waitlist_pos IS DISTINCT FROM r.pos"""), {"o": occ_id})
+def _promote_waitlist(conn: Connection, occ_id: UUID, capacity: int | None, actor: UUID,
+                      promote: bool = True) -> list[UUID]:
+    """Rückt von der Warteliste nach, solange Plätze und Gäste passen (F-RSVP-03 AK3); hält die Positionen lückenlos."""
+    promoted = list(conn.execute(text("SELECT cf_promote_waitlist(:o, :c, :p)"),
+                                 {"o": occ_id, "c": capacity, "p": promote}).scalars())
+    for m in promoted:
+        emit(conn, "WaitlistPromoted", "occurrence", occ_id, actor, {"member_id": m})
     return promoted
+
+
+def guest_id(occurrence_id: UUID, host_id: UUID, i: int) -> UUID:
+    """Gäste haben feste Plätze je Zusage: Gerät und Server erzeugen dieselbe ID (packages/core: guestId)."""
+    return stable("commitment_guest", occurrence_id, host_id, str(i))
 
 
 def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
@@ -99,7 +94,7 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
     occ = conn.execute(
         text("""SELECT o.id, o.start_at, o.cancelled_at, e.id AS event_id,
                        coalesce(o.capacity_override, e.capacity) AS capacity, e.waitlist, e.allow_maybe,
-                       e.rsvp_deadline_min, e.allow_decline_after_deadline
+                       e.rsvp_deadline_min, e.allow_decline_after_deadline, e.allow_guests, e.max_guests
                 FROM occurrence o JOIN event e ON e.id = o.event_id
                 WHERE o.id = :o AND e.deleted_at IS NULL FOR UPDATE OF o"""), {"o": cmd.occurrence_id}
     ).one_or_none()
@@ -112,30 +107,45 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
         raise Problem(409, "occurrence_cancelled", "Der Termin ist abgesagt")
     if cmd.status == "maybe" and not occ.allow_maybe:
         raise Problem(422, "maybe_not_allowed", "„Vielleicht“ ist für diesen Termin abgeschaltet")
+    if cmd.guests and (cmd.status != "going" or not occ.allow_guests or len(cmd.guests) > occ.max_guests):
+        raise Problem(422, "guests_not_allowed", "Gäste sind hier nicht erlaubt" if not occ.allow_guests
+                      else f"Höchstens {occ.max_guests} Gäste pro Zusage" if cmd.status == "going"
+                      else "Gäste gibt es nur mit „Dabei“")
     deadline = occ.start_at - timedelta(minutes=occ.rsvp_deadline_min)
     after_deadline = datetime.now(UTC) >= deadline
     if after_deadline and target == actor and not (cmd.status == "declined" and occ.allow_decline_after_deadline):
         raise Problem(409, "rsvp_closed", "Die Anmeldefrist ist abgelaufen")
 
-    prev = conn.execute(text("SELECT id, status FROM commitment WHERE occurrence_id = :o AND member_id = :m"),
+    prev = conn.execute(text("""SELECT id, status, waitlist_pos FROM commitment
+                                WHERE occurrence_id = :o AND member_id = :m"""),
                         {"o": cmd.occurrence_id, "m": target}).one_or_none()
+    old_guests = [(g.name, g.note) for g in conn.execute(
+        text("SELECT name, note FROM commitment_guest WHERE commitment_id = :c ORDER BY pos"),
+        {"c": prev.id}).all()] if prev else []
+    # Ohne „Dabei“ entfallen die Gäste (F-RSVP-04 AK3); ohne Angabe bleiben sie, wie sie sind
+    if cmd.status != "going":
+        guests = []
+    elif cmd.guests is None:
+        guests = old_guests
+    else:
+        guests = [(g.name, g.note or None) for g in cmd.guests]
+    counts = conn.execute(text("SELECT going, guests, max_waitlist_pos FROM cf_occurrence_counts(:o)"),
+                          {"o": cmd.occurrence_id}).one()
+    # belegt ohne die eigene Zusage
+    others = counts.going + counts.guests - (1 + len(old_guests) if prev is not None and prev.status == "going" else 0)
+    need = 1 + len(guests)
     status, pos = cmd.status, None
-    if cmd.status == "going" and (prev is None or prev.status not in ("going",)):
-        going = conn.execute(text("SELECT count(*) FROM commitment WHERE occurrence_id = :o AND status = 'going'"),
-                             {"o": cmd.occurrence_id}).scalar_one()
-        if occ.capacity is not None and going >= occ.capacity:
-            if prev is not None and prev.status == "waitlist":
-                status = "waitlist"
-                pos = conn.execute(text("SELECT waitlist_pos FROM commitment WHERE id = :id"),
-                                   {"id": prev.id}).scalar_one()
-            elif not occ.waitlist:
-                raise Problem(409, "capacity_full", "Der Termin ist voll")
-            else:
-                status = "waitlist"
-                pos = 1 + conn.execute(
-                    text("""SELECT coalesce(max(waitlist_pos), 0) FROM commitment
-                            WHERE occurrence_id = :o AND status = 'waitlist'"""), {"o": cmd.occurrence_id}
-                ).scalar_one()
+    full = occ.capacity is not None and others + need > occ.capacity
+    if cmd.status == "going" and full:
+        if prev is not None and prev.status == "going":
+            if len(guests) > len(old_guests):
+                raise Problem(409, "guests_full", "Für weitere Gäste ist kein Platz mehr frei")
+        elif prev is not None and prev.status == "waitlist":
+            status, pos = "waitlist", prev.waitlist_pos
+        elif not occ.waitlist:
+            raise Problem(409, "capacity_full", "Der Termin ist voll")
+        else:
+            status, pos = "waitlist", counts.max_waitlist_pos + 1
     cid = stable("commitment", cmd.occurrence_id, target)
     conn.execute(
         text("""INSERT INTO commitment (id, occurrence_id, member_id, status, waitlist_pos, comment, set_by)
@@ -145,12 +155,23 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
                   updated_at = now()"""),
         {"id": cid, "o": cmd.occurrence_id, "m": target, "s": status, "p": pos, "c": cmd.comment, "by": actor},
     )
+    if guests != old_guests:
+        conn.execute(text("DELETE FROM commitment_guest WHERE commitment_id = :c"), {"c": cid})
+        for i, (name, note) in enumerate(guests):
+            conn.execute(text("""INSERT INTO commitment_guest (id, occurrence_id, commitment_id, host_member_id, pos,
+                                                           name, note)
+                                 VALUES (:id, :o, :c, :m, :i, :n, :note)"""),
+                         {"id": guest_id(cmd.occurrence_id, target, i), "o": cmd.occurrence_id, "c": cid, "m": target,
+                          "i": i, "n": name, "note": note})
     emit(conn, "CommitmentChanged", "occurrence", cmd.occurrence_id, actor,
-         {"member_id": target, "status": status, "previous": prev.status if prev else None, "set_by": actor})
-    if prev is not None and prev.status == "going" and status != "going" and not after_deadline:
-        _promote_waitlist(conn, cmd.occurrence_id, occ.capacity, actor)
+         {"member_id": target, "status": status, "previous": prev.status if prev else None, "set_by": actor,
+          "guests": len(guests)})
+    # Plätze frei geworden (Absage oder weniger Gäste): nachrücken bis zum Anmeldeschluss (AK4), Positionen immer
+    freed = prev is not None and prev.status == "going" and (status != "going" or len(guests) < len(old_guests))
+    if freed or (prev is not None and prev.status == "waitlist" and status != "waitlist"):
+        _promote_waitlist(conn, cmd.occurrence_id, occ.capacity, actor, promote=freed and not after_deadline)
     stats = _recount(conn, cmd.occurrence_id)
-    return {"status": status, "waitlist_pos": pos, "stats": stats}
+    return {"status": status, "waitlist_pos": pos, "guests": len(guests), "stats": stats}
 
 
 # ---------------------------------------------------------------- reaction.set
@@ -200,6 +221,8 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     **profile_cmds.HANDLERS,  # type: ignore[dict-item]
     # Benachrichtigungen (F-NOT)
     **notify_cmds.HANDLERS,  # type: ignore[dict-item]
+    # Wartungsfenster und Systemhinweise (F-ADM-10)
+    **maintenance_cmds.HANDLERS,  # type: ignore[dict-item]
     # Umfragen und Terminfindung (F-POLL)
     **poll_cmds.HANDLERS,  # type: ignore[dict-item]
     # Neuigkeiten (F-NEWS)

@@ -32,6 +32,10 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist
   als Volume eingebunden.
   Das gemeinsame Image bauen die Dienste `migrate` und `web` (`build api` meldet „No services to build“).
+- Läuft ein zweiter Stack mit Override (z. B. in einem Worktree), brauchen auch `deploy/*.sh` das Override in
+  `COMPOSE_FILE`: Ohne startet Compose das Projekt aus `deploy/.env` neu und räumt dabei dessen Netz ab. Auf einem frischen
+  Stack erst `…/api/v1/auth/jwks.json` abrufen, bevor `tests` läuft (der Signierschlüssel entsteht beim ersten Abruf,
+  `/keys` ist im Test-Container nur lesbar).
 - Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0015`).
   Der Dienst `migrate` führt `alembic upgrade head` beim Start aus. Bestehende Migrationen nicht umschreiben.
 - TypeScript: `pnpm typecheck` und `pnpm test` (Workspace `apps/*`, `packages/*`). Pakete installiert der
@@ -137,6 +141,11 @@ Zeilen, die für die handelnde Person erst nach dem Schreiben sichtbar werden (z
 angelegten Events): Postgres prüft dabei auch die SELECT-Policy. Muster: vorhandene Zeilen lesen, fehlende
 einfügen (`_set_links` in `server/clubforge/events.py`).
 
+Was alle Zusagen eines Termins zählt (Belegung, Warteliste, Nachrücken), sieht unter RLS bei „Teilnehmerliste nur für
+Verantwortliche“ nur die eigene Zusage. Dafür gibt es `cf_occurrence_counts` und `cf_promote_waitlist` (SECURITY DEFINER,
+Migration `0020`); nie selbst über `commitment` zählen. Vereinsweite Tabellen, die nur Admins schreiben (Wartungsfenster,
+Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Command mit `authz.db_is_club_admin`.
+
 ### Zielgruppen-Spalten (`aud_*`)
 
 - `aud_club`, `aud_rudel`, `aud_members`, `aud_always` auf `event`, `occurrence`, `occurrence_stats` und
@@ -178,6 +187,9 @@ einfügen (`_set_links` in `server/clubforge/events.py`).
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“
   und archivierte Rudel nicht. Profilspalten nie per `SELECT *` oder über die Rohtabelle an andere ausliefern.
+- Gäste (Migration `0020`): `commitment_guest` übernimmt `aud_*` und `in_window` per Trigger von der Zusage und liegt in
+  denselben Buckets; die Gäste anderer kommen nur mit sichtbarer Teilnehmerliste, die eigenen über den Stream `me`.
+  `commitment.set` ersetzt die Gäste als Ganzes; sie zählen in `occurrence_stats.guests` zum Limit.
 
 ### IDs und Zeit
 

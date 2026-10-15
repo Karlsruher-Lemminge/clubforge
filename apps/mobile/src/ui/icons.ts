@@ -35,5 +35,7 @@ export const Timer = i(L.Timer);
 export const SmilePlus = i(L.SmilePlus);
 export const MoreHorizontal = i(L.Ellipsis);
 export const ChevronDown = i(L.ChevronDown);
+export const Wrench = i(L.Wrench);
+export const TriangleAlert = i(L.TriangleAlert);
 export const ListChecks = i(L.ListChecks);
 export const Newspaper = i(L.Newspaper);

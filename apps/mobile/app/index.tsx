@@ -107,7 +107,7 @@ function DaySection({ items }: { items: UpcomingRow[] }) {
 function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
   const cancelled = !!o.cancelled_at;
   const where = o.location ?? '';
-  const count = cancelled ? 'Abgesagt' : `${o.going ?? 0}${o.capacity ? `/${o.capacity}` : ''} dabei${o.waitlist ? `, ${o.waitlist} auf Warteliste` : ''}`;
+  const count = cancelled ? 'Abgesagt' : `${(o.going ?? 0) + (o.guests ?? 0)}${o.capacity ? `/${o.capacity}` : ''} dabei${o.waitlist ? `, ${o.waitlist} auf Warteliste` : ''}`;
   return (
     <ListRow
       testID={`occ-${o.id}`}

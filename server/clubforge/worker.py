@@ -87,6 +87,10 @@ def refresh_windows() -> None:
                              AND deleted_at < now() - interval '30 days'"""))
         conn.execute(text("""UPDATE notification SET in_window = false, updated_at = now()
                              WHERE in_window AND created_at < now() - interval '90 days'"""))
+        # Gästenamen 3 Monate nach dem Termin entfernen (SPEC.md § 10); die Zahl der Gäste bleibt
+        conn.execute(text("""UPDATE commitment_guest g SET name = 'Gast', note = NULL, updated_at = now()
+                             FROM occurrence o WHERE o.id = g.occurrence_id AND o.end_at < now() - interval '3 months'
+                               AND (g.name <> 'Gast' OR g.note IS NOT NULL)"""))
 
 
 def expire_messages(batch: int = 1000) -> int:
