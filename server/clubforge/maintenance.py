@@ -9,6 +9,7 @@ Kommandozeile im Container mit Datenbankzugang (deploy/maintenance.sh):
   python -m clubforge.maintenance list
   python -m clubforge.maintenance cancel <id>
   python -m clubforge.maintenance close <id>      # Ende auf jetzt (z. B. nach einem Update)
+  python -m clubforge.maintenance extend <id> [--minutes 30]   # Ende später (z. B. Update fehlgeschlagen)
 Zeiten in Vereinszeit (Europe/Berlin), dazu `now` und relative Angaben wie `+10m`, `+2h`. Geschrieben wird über
 dieselben Commands wie aus der App, als die Admin-Person aus `--by` (Standard: die erste aktive Vereins-Admin-Person).
 """
@@ -251,12 +252,17 @@ def main(argv: list[str]) -> int:
     sub.add_parser("list", help="kommende und laufende Fenster")
     for name in ("cancel", "close"):
         sub.add_parser(name).add_argument("id", type=UUID)
+    ext = sub.add_parser("extend", help="Ende verschieben: ab dem bisherigen Ende bzw. ab jetzt")
+    ext.add_argument("id", type=UUID)
+    ext.add_argument("--minutes", type=int, default=30)
     a = ap.parse_args(argv)
 
     with engine.begin() as conn:
         where = "lower(email) = lower(:by)" if a.by else "true"
         actor = conn.execute(text(f"""SELECT id FROM member WHERE is_club_admin AND status = 'active' AND {where}
                                       ORDER BY created_at, id LIMIT 1"""), {"by": a.by}).scalar()
+        w = conn.execute(text("SELECT starts_at, ends_at, message FROM maintenance_window WHERE id = :id"),
+                         {"id": a.id}).one_or_none() if a.cmd == "extend" else None
         if a.cmd == "list":
             rows = conn.execute(text("""SELECT id, starts_at, ends_at, message, cancelled_at FROM maintenance_window
                                         WHERE ends_at > now() - interval '1 day' ORDER BY starts_at""")).all()
@@ -272,6 +278,14 @@ def main(argv: list[str]) -> int:
         payload = {"id": str(wid), "starts_at": parse_time(a.start).isoformat(),
                    "ends_at": parse_time(a.end).isoformat(), "message": a.message, "notify": a.notify}
         name = "maintenance.create"
+    elif a.cmd == "extend":
+        if w is None:
+            print("Wartungsfenster nicht gefunden", file=sys.stderr)
+            return 1
+        end = max(w.ends_at, datetime.now(UTC)) + timedelta(minutes=a.minutes)
+        wid, name = a.id, "maintenance.update"
+        payload = {"id": str(a.id), "starts_at": w.starts_at.isoformat(), "ends_at": end.isoformat(),
+                   "message": w.message}
     else:
         wid, payload, name = a.id, {"id": str(a.id)}, f"maintenance.{a.cmd}"
     try:

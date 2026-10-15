@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from clubforge.ids import uuid7
-from clubforge.maintenance import TZ, parse_time
+from clubforge.maintenance import TZ, main, parse_time
 from clubforge.notify_model import fmt_when
 
 from .conftest import PERSONAS, POWERSYNC, token_for
@@ -209,6 +209,26 @@ def test_change_and_cancel_update_the_bell(owner, client):
     ok(cmd(client, ADA, "maintenance.cancel", {"id": quiet["id"]}))
     wait_dispatched(owner, UUID(quiet["id"]))
     assert not [b for b in mia() if "still" in b.body]
+
+
+def test_cli_extends_a_window(owner):
+    """G9: update.sh --announce verlängert das Fenster bei einem Fehler über die Kommandozeile."""
+    w = window(start_h=-0.25, hours=0.5)
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO maintenance_window (id, starts_at, ends_at, created_by) VALUES (:i, :s, :e, :a)"),
+                  {"i": w["id"], "s": w["starts_at"], "e": w["ends_at"], "a": ADA})
+    assert main(["extend", w["id"], "--minutes", "30"]) == 0
+    row = one(owner, "SELECT starts_at, ends_at FROM maintenance_window WHERE id = :i", i=w["id"])
+    assert row.ends_at == datetime.fromisoformat(w["ends_at"]) + timedelta(minutes=30)
+    assert row.starts_at == datetime.fromisoformat(w["starts_at"])
+    past = window(start_h=-2, hours=1)  # schon vorbei: ab jetzt
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO maintenance_window (id, starts_at, ends_at, created_by) VALUES (:i, :s, :e, :a)"),
+                  {"i": past["id"], "s": past["starts_at"], "e": past["ends_at"], "a": ADA})
+    before = datetime.now(UTC)
+    assert main(["extend", past["id"]]) == 0
+    end = one(owner, "SELECT ends_at FROM maintenance_window WHERE id = :i", i=past["id"]).ends_at
+    assert end >= before + timedelta(minutes=30)
 
 
 def test_parse_time_in_club_zone():

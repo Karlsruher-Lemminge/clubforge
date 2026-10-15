@@ -8,14 +8,15 @@
 # Weitere Optionen: --no-backup (nicht empfohlen), --downgrade (beim Rollback die Datenbank per alembic downgrade
 # zurücksetzen; ohne die Option bleibt sie stehen oder wird aus dem Backup wiederhergestellt, siehe Ausgabe),
 # --announce DAUER (z. B. 10m): vorher ein Wartungsfenster ab jetzt + DAUER anlegen und so lange warten, damit die Apps es
-# synchronisieren; am Ende wird es beendet (deploy/maintenance.sh).
+# synchronisieren; nach einem erfolgreichen Update wird es beendet, sonst um 30 Minuten verlängert (deploy/maintenance.sh).
+# --announce-window DAUER: Länge des Fensters (Standard 30m).
 # Unberührt bleiben .env, caddy/extra/*.caddy und vorhandene Dateien in branding/.
 # Entwickler-Installation (per Git, ohne CLUBFORGE_VERSION in .env): statt --version gilt --ref TAG|BRANCH|COMMIT;
 # das Image wird dann auf dem Server gebaut.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-version="" ref="" rollback=0 backup=1 downgrade=0 announce="" maint_id=""
+version="" ref="" rollback=0 backup=1 downgrade=0 announce="" window=30m maint_id=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--version) version="${2:?Version fehlt}"; version="${version#v}"; shift ;;
@@ -24,11 +25,22 @@ while [ $# -gt 0 ]; do
 	--no-backup) backup=0 ;;
 	--downgrade) downgrade=1 ;;
 	--announce) announce="${2:?Dauer fehlt (z. B. 10m)}"; shift ;;
+	--announce-window) window="${2:?Dauer fehlt (z. B. 45m)}"; shift ;;
 	-h | --help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	*) die "Unbekannte Option: $1" ;;
 	esac
 	shift
 done
+minutes() { # minutes <Dauer> <Option>: 10m, 2h oder 10 (Minuten) als Minuten
+	[[ "$1" =~ ^([0-9]+)([mh]?)$ ]] || die "Ungültige Dauer für $2: $1 (z. B. 10m oder 1h)"
+	if [ "${BASH_REMATCH[2]}" = h ]; then echo $((10#${BASH_REMATCH[1]} * 60)); else echo $((10#${BASH_REMATCH[1]})); fi
+}
+# Dauern vor allem anderen prüfen (nicht erst nach dem Herunterladen des Images)
+if [ -n "$announce" ]; then
+	announce_mins="$(minutes "$announce" --announce)"
+	window_mins="$(minutes "$window" --announce-window)"
+	[ "$window_mins" -gt 0 ] || die "--announce-window muss länger als 0 Minuten sein"
+fi
 need_env
 need_cmd docker
 state="$DEPLOY_DIR/.update-state"
@@ -52,28 +64,37 @@ db_hint() { # db_hint <alembic vorher> <alembic jetzt> <Backup>
 	fi
 }
 
-# Wartung ankündigen (--announce): Fenster ab jetzt + Dauer, 30 Minuten lang; die Apps zeigen es auch ohne Verbindung.
-# Am Ende (auch bei Fehlern) wird es beendet. Ohne die Kommandozeile im laufenden Image (ältere Version) geht es ohne.
+# Wartung ankündigen (--announce): Fenster ab jetzt + Dauer, so lang wie --announce-window; die Apps zeigen es auch ohne
+# Verbindung. Am Ende wird es beendet, wenn das Update geklappt hat (Exit-Code 0), sonst um 30 Minuten verlängert: Die
+# Installation ist dann vermutlich noch nicht wieder benutzbar. Ohne die Kommandozeile im laufenden Image (ältere
+# Version) geht es ohne.
 announce_maintenance() { # announce_maintenance <Text>
 	[ -n "$announce" ] || return 0
-	[[ "$announce" =~ ^([0-9]+)([mh]?)$ ]] || die "Ungültige Dauer für --announce: $announce (z. B. 10m oder 1h)"
-	local mins="${BASH_REMATCH[1]}"
-	[ "${BASH_REMATCH[2]}" = h ] && mins=$((mins * 60))
-	if maint_id="$(dc run --rm -T --no-deps migrate python -m clubforge.maintenance add --start "+${mins}m" \
-		--end "+$((mins + 30))m" --message "$1" 2>/dev/null | tail -n 1)" && [ -n "$maint_id" ]; then
+	if maint_id="$(dc run --rm -T --no-deps migrate python -m clubforge.maintenance add --start "+${announce_mins}m" \
+		--end "+$((announce_mins + window_mins))m" --message "$1" 2>/dev/null | tail -n 1)" && [ -n "$maint_id" ]; then
 		trap end_maintenance EXIT
-		log "Wartung angekündigt ($maint_id); warte $mins Minuten, damit die Apps sie synchronisieren …"
-		sleep $((mins * 60))
+		log "Wartung angekündigt ($maint_id); warte $announce_mins Minuten, damit die Apps sie synchronisieren …"
+		sleep $((announce_mins * 60))
 	else
 		maint_id=""
 		warn "Wartungsfenster konnte nicht angelegt werden – Update ohne Ankündigung"
 	fi
 }
 end_maintenance() {
+	local rc=$?
 	[ -n "$maint_id" ] || return 0
-	dc run --rm -T --no-deps migrate python -m clubforge.maintenance close "$maint_id" >/dev/null 2>&1 ||
-		warn "Wartungsfenster bitte von Hand beenden: deploy/maintenance.sh close $maint_id"
+	if [ "$rc" = 0 ]; then
+		dc run --rm -T --no-deps migrate python -m clubforge.maintenance close "$maint_id" >/dev/null 2>&1 ||
+			warn "Wartungsfenster bitte von Hand beenden: deploy/maintenance.sh close $maint_id"
+	elif dc run --rm -T --no-deps migrate python -m clubforge.maintenance extend "$maint_id" --minutes 30 >/dev/null 2>&1; then
+		warn "Update nicht abgeschlossen (Exit-Code $rc): Wartungsfenster um 30 Minuten verlängert."
+		warn "Nach der Behebung beenden: deploy/maintenance.sh close $maint_id (oder erneut verlängern: … extend $maint_id)"
+	else
+		warn "Update nicht abgeschlossen (Exit-Code $rc), das Wartungsfenster ließ sich nicht verlängern."
+		warn "Bitte von Hand verlängern oder beenden: deploy/maintenance.sh extend|close $maint_id"
+	fi
 	maint_id=""
+	return "$rc"
 }
 
 make_backup() { # setzt $backup_dir
