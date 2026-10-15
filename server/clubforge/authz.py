@@ -269,9 +269,10 @@ class Visibility:
         x = self.ds.rows["member"].get(m)
         return bool(x and x["is_club_admin"] and x["status"] == "active")
 
-    def reviews(self, m: UUID, scope: str, rudel_id: UUID | None) -> bool:
-        """Meldungen prüfen: Vereins-Admins alle, Rudel-Admins die ihres Rudels (cf_reviews)."""
-        return self.is_club_admin(m) or (scope == "rudel" and rudel_id in self.admin_of[m])
+    def reviews(self, m: UUID, scope: str, rudel_id: UUID | None, author: UUID | None) -> bool:
+        """Meldungen prüfen: Vereins-Admins alle, Rudel-Admins die ihres Rudels, nie die gemeldete Person
+        (cf_reviews)."""
+        return m != author and (self.is_club_admin(m) or (scope == "rudel" and rudel_id in self.admin_of[m]))
 
     # --- Umfragen (F-POLL, Migration 0015): eine Umfrage ist eine Nachricht (poll.id = message.id)
 
@@ -446,7 +447,8 @@ class Visibility:
             # Moderation (Migration 0021): eigene Meldungen und die, die m prüft; Sanktionen dazu die des eigenen
             # Admin-Bereichs; das Audit-Log nur Vereins-Admins
             "report": {i for i, x in r["report"].items()
-                       if x["reporter_id"] == m or self.reviews(m, x["scope"], x["rudel_id"])},
+                       if x["reporter_id"] == m
+                       or self.reviews(m, x["scope"], x["rudel_id"], x["target_author_id"])},
             "member_sanction": {i for i, x in r["member_sanction"].items()
                                 if x["member_id"] == m or self.is_club_admin(m) or x["rudel_id"] in self.admin_of[m]},
             "club_rules": set(r["club_rules"]),

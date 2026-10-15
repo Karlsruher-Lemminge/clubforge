@@ -250,6 +250,42 @@ def test_review_only_for_the_responsible(client, world):
     assert get(client, TOM, f"/reports/{drid}").status_code == 404
 
 
+def test_reported_person_never_reviews(client, owner, api_engine, world):
+    """H1: Wer gemeldet wurde, sieht die Meldung nicht und entscheidet nicht, auch nicht als später ernannte:r
+    Rudel-Admin; weder über die REST-Ansicht noch über RLS oder die DEFINER-Funktionen."""
+    x = MEMBERS["x"]
+    target = post(client, x, world["channel"], "Pytest-H1")
+    rid = reported(client, MEMBERS["e"], target)
+    assert one(owner, "SELECT scope FROM report WHERE id = :r", r=rid).scope == "rudel"
+    ok(cmd(client, ADA, "rudel.set_role", {"rudel_id": str(world["rudel"]), "member_id": str(x), "role": "admin"}))
+    try:
+        assert get(client, x, f"/reports/{rid}").status_code == 404
+        assert str(target) not in {g["target_id"] for g in get(client, x, "/reports").json()["reports"]}
+        assert decide(client, x, rid, dismiss=True).status_code == 404
+        with api_engine.begin() as c:
+            c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(x)})
+            assert c.execute(text("SELECT count(*) FROM report WHERE id = :r"), {"r": rid}).scalar_one() == 0
+            assert c.execute(text("SELECT count(*) FROM cf_reported_message(:r)"), {"r": rid}).scalar_one() == 0
+            assert c.execute(text("SELECT cf_moderate_message(:r, 'remove')"), {"r": rid}).scalar_one() is False
+        assert get(client, TOM, f"/reports/{rid}").json()["current"]["body"] == "Pytest-H1"
+    finally:
+        ok(cmd(client, ADA, "rudel.set_role", {"rudel_id": str(world["rudel"]), "member_id": str(x),
+                                               "role": "member"}))
+
+
+def test_report_against_the_only_club_admin(client, owner, world):
+    """H1: Gegen eine Rudel-Admin, die zugleich die einzige Vereins-Admin ist, bleibt die Meldung bei den übrigen
+    Admins des Rudels (sonst prüfte sie niemand); gibt es weitere Vereins-Admins, gehen sie an diese (AK4)."""
+    others = one(owner, "SELECT count(*) AS n FROM member WHERE is_club_admin AND status = 'active' AND id <> :a",
+                 a=ADA).n
+    rid = reported(client, MEMBERS["e"], post(client, ADA, world["channel"], "Pytest-H1-Ada"))
+    rep = one(owner, "SELECT scope, rudel_id FROM report WHERE id = :r", r=rid)
+    assert (rep.scope, rep.rudel_id) == (("club", None) if others else ("rudel", world["rudel"]))
+    assert get(client, ADA, f"/reports/{rid}").status_code == 404
+    if not others:
+        assert get(client, TOM, f"/reports/{rid}").status_code == 200
+
+
 # ---------------------------------------------------------------- Entscheidungen
 
 

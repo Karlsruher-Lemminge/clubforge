@@ -1,0 +1,143 @@
+"""Nacharbeiten aus dem Review der Moderation (0021) und von Wartung/Gästen (0020).
+
+- H1: Wer gemeldet wurde, prüft die Meldung nie, auch nicht als später ernannte:r Rudel-Admin oder als Vereins-Admin.
+  `cf_reviews` bekommt den Autor als dritten Parameter; Policies von `report` und die Prüf- und Entscheidungsfunktionen
+  nutzen ihn.
+
+Revision ID: 0028
+"""
+
+import importlib.util
+from pathlib import Path
+
+from alembic import op
+
+revision = "0028"
+down_revision = "0021"
+
+
+def _old(filename: str, names: tuple[str, ...]) -> str:
+    """Funktionsstände aus einer älteren Migration (für den Downgrade); nutzt deren `_functions_of`."""
+    spec = importlib.util.spec_from_file_location(filename, Path(__file__).parent / filename)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod._functions_of(filename, names)
+
+
+REVIEWS = """
+-- Darf die handelnde Person diese Meldung prüfen? Vereins-Admins alle, Rudel-Admins die ihres Rudels (F-CHAT-08 AK4,
+-- F-ADM-06), nie die gemeldete Person selbst (H1). Gleiche Regel wie authz.Visibility.reviews.
+CREATE FUNCTION cf_reviews(p_scope text, p_rudel uuid, p_author uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT p_author IS DISTINCT FROM cf_member() AND (cf_i_am_club_admin() OR (p_scope = 'rudel' AND EXISTS (
+    SELECT 1 FROM rudel_membership WHERE rudel_id = p_rudel AND member_id = cf_member() AND role = 'admin')))
+$$;
+
+CREATE OR REPLACE FUNCTION cf_reported_message(p_report uuid)
+RETURNS TABLE (id uuid, conversation_id uuid, author_id uuid, body text, deleted_body text, created_at timestamptz,
+               edited_at timestamptz, deleted_at timestamptz, moderation_state text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT m.id, m.conversation_id, m.author_id, m.body, m.deleted_body, m.created_at, m.edited_at, m.deleted_at,
+         m.moderation_state
+  FROM report r JOIN message m ON m.id = r.target_id
+  WHERE r.id = p_report AND r.target_type = 'message' AND cf_reviews(r.scope, r.rudel_id, r.target_author_id)
+$$;
+
+CREATE OR REPLACE FUNCTION cf_moderate_message(p_report uuid, p_action text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
+$$
+DECLARE t uuid;
+BEGIN
+  SELECT r.target_id INTO t FROM report r
+  WHERE r.id = p_report AND r.target_type = 'message' AND cf_reviews(r.scope, r.rudel_id, r.target_author_id);
+  IF t IS NULL THEN
+    RETURN false;
+  END IF;
+  IF p_action = 'remove' THEN
+    UPDATE message SET deleted_at = now(), deleted_by = cf_member(), deleted_body = body, body = '',
+                       mention_ids = '[]', moderation_state = 'removed', updated_at = now()
+    WHERE id = t AND deleted_at IS NULL;
+  ELSIF p_action = 'clear' THEN
+    UPDATE message SET moderation_state = 'none', updated_at = now() WHERE id = t AND moderation_state = 'under_review';
+  END IF;
+  RETURN FOUND;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION cf_reported_news(p_report uuid)
+RETURNS TABLE (id uuid, title text, body text, published boolean, edited_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT n.id, n.title, n.body, n.published, n.edited_at FROM report r JOIN news_post n ON n.id = r.target_id
+  WHERE r.id = p_report AND r.target_type = 'news_post' AND cf_reviews(r.scope, r.rudel_id, r.target_author_id)
+$$;
+
+CREATE OR REPLACE FUNCTION cf_moderate_news(p_report uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
+$$
+DECLARE t uuid;
+BEGIN
+  SELECT r.target_id INTO t FROM report r
+  WHERE r.id = p_report AND r.target_type = 'news_post' AND cf_reviews(r.scope, r.rudel_id, r.target_author_id);
+  IF t IS NULL THEN
+    RETURN false;
+  END IF;
+  UPDATE news_post SET published = false, published_at = NULL, publish_at = NULL, pinned_until = NULL,
+                       important = false, body = '', edited_at = now(), updated_at = now()
+  WHERE id = t;
+  RETURN FOUND;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION cf_moderate_profile(p_report uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
+$$
+DECLARE t uuid;
+BEGIN
+  SELECT r.target_id INTO t FROM report r
+  WHERE r.id = p_report AND r.target_type = 'member_profile' AND cf_reviews(r.scope, r.rudel_id, r.target_author_id);
+  IF t IS NULL THEN
+    RETURN false;
+  END IF;
+  DELETE FROM member_profile_field WHERE member_id = t AND field = 'about';
+  RETURN FOUND;
+END
+$$;
+"""
+
+REPORT_POLICIES = """
+DROP POLICY report_select ON report;
+DROP POLICY report_update ON report;
+CREATE POLICY report_select ON report FOR SELECT TO cf_api
+  USING (reporter_id = cf_member() OR cf_reviews(scope, rudel_id, {author}));
+CREATE POLICY report_update ON report FOR UPDATE TO cf_api USING (cf_reviews(scope, rudel_id, {author}))
+  WITH CHECK (true);
+"""
+
+OLD_REVIEWS = """
+CREATE FUNCTION cf_reviews(p_scope text, p_rudel uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT cf_i_am_club_admin() OR (p_scope = 'rudel' AND EXISTS (
+    SELECT 1 FROM rudel_membership WHERE rudel_id = p_rudel AND member_id = cf_member() AND role = 'admin'))
+$$;
+"""
+
+H1_FUNCTIONS = ("cf_reported_message", "cf_moderate_message", "cf_reported_news", "cf_moderate_news",
+                "cf_moderate_profile")
+
+
+def upgrade() -> None:
+    op.execute(REVIEWS)
+    op.execute(REPORT_POLICIES.format(author="target_author_id"))
+    op.execute("DROP FUNCTION cf_reviews(text, uuid)")
+
+
+def downgrade() -> None:
+    op.execute(OLD_REVIEWS)
+    op.execute(_old("0021_moderation.py", H1_FUNCTIONS))
+    op.execute(REPORT_POLICIES.replace(", {author}", ""))
+    op.execute("DROP FUNCTION cf_reviews(text, uuid, uuid)")

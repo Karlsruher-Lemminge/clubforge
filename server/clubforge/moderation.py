@@ -78,10 +78,17 @@ class Target(Protocol):
 
 
 def _scope(conn: Connection, author: UUID | None, rudel_id: UUID | None) -> tuple[str, UUID | None]:
-    """AK4: im Rudel dessen Admins, außer die Meldung richtet sich gegen eine:n von ihnen."""
-    if rudel_id is None or (author is not None and conn.execute(
-            text("SELECT cf_is_rudel_admin(:m, :r)"), {"m": author, "r": rudel_id}).scalar_one()):
+    """AK4: im Rudel dessen Admins, außer die Meldung richtet sich gegen eine:n von ihnen. Ist die Person zugleich die
+    einzige Vereins-Admin, bleibt die Meldung bei den übrigen Rudel-Admins; sonst prüfte sie niemand (gemeldete
+    Personen prüfen nie selbst, cf_reviews)."""
+    if rudel_id is None:
         return "club", None
+    if author is not None and conn.execute(
+            text("SELECT cf_is_rudel_admin(:m, :r)"), {"m": author, "r": rudel_id}).scalar_one():
+        others = conn.execute(text("""SELECT EXISTS (SELECT 1 FROM member WHERE is_club_admin AND status = 'active'
+                                                       AND id <> :m)"""), {"m": author}).scalar_one()
+        if others:
+            return "club", None
     return "rudel", rudel_id
 
 
@@ -304,9 +311,11 @@ def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
 
 
 def _reviewable(conn: Connection, actor: UUID, rid: UUID, lock: bool = False):
-    """Die Meldung, wenn die Person sie prüfen darf; wer gemeldet hat, sieht die eigene Zeile, prüft sie aber nicht."""
-    rep = conn.execute(text(f"""SELECT r.*, cf_reviews(r.scope, r.rudel_id) AS reviews FROM report r WHERE r.id = :r
-                                {'FOR UPDATE' if lock else ''}"""), {"r": rid}).one_or_none()
+    """Die Meldung, wenn die Person sie prüfen darf; wer gemeldet hat, sieht die eigene Zeile, prüft sie aber nicht,
+    wer gemeldet wurde, sieht sie gar nicht (cf_reviews mit Autor)."""
+    rep = conn.execute(text(f"""SELECT r.*, cf_reviews(r.scope, r.rudel_id, r.target_author_id) AS reviews
+                                FROM report r WHERE r.id = :r {'FOR UPDATE' if lock else ''}"""),
+                       {"r": rid}).one_or_none()
     if rep is None or not rep.reviews:
         raise Problem(404, "not_found", "Meldung nicht gefunden")
     return rep
@@ -341,7 +350,7 @@ def report_decide(conn: Connection, actor: UUID, cmd: ReportDecide) -> dict:
     target = TARGETS[rep.target_type]
     group = conn.execute(
         text("""SELECT id FROM report WHERE target_type = :tt AND target_id = :t AND status IN ('open', 'escalated')
-                  AND cf_reviews(scope, rudel_id) ORDER BY created_at FOR UPDATE"""),
+                  AND cf_reviews(scope, rudel_id, target_author_id) ORDER BY created_at FOR UPDATE"""),
         {"tt": rep.target_type, "t": rep.target_id}).scalars().all()
     author, sanctions, removed = rep.target_author_id, [], False
     if cmd.dismiss:
@@ -477,7 +486,7 @@ def queue(p: CurrentPrincipal, status: Literal["pending", "open", "escalated", "
                             a.display_name AS author_name
                      FROM report r LEFT JOIN rudel rd ON rd.id = r.rudel_id
                      LEFT JOIN member a ON a.id = r.target_author_id
-                     WHERE cf_reviews(r.scope, r.rudel_id) AND {STATUS_FILTER[status]}
+                     WHERE cf_reviews(r.scope, r.rudel_id, r.target_author_id) AND {STATUS_FILTER[status]}
                        AND (CAST(:rudel AS uuid) IS NULL OR r.rudel_id = :rudel)
                      ORDER BY r.created_at"""), {"rudel": rudel_id}).all()
     groups: dict[tuple, dict] = {}
@@ -547,7 +556,8 @@ def review(rid: UUID, p: CurrentPrincipal) -> dict:
             text("""SELECT r.id, r.reporter_id, m.display_name AS reporter_name, r.reason, r.comment, r.status,
                            r.created_at
                     FROM report r JOIN member m ON m.id = r.reporter_id
-                    WHERE r.target_type = :tt AND r.target_id = :t AND cf_reviews(r.scope, r.rudel_id)
+                    WHERE r.target_type = :tt AND r.target_id = :t
+                      AND cf_reviews(r.scope, r.rudel_id, r.target_author_id)
                     ORDER BY r.created_at"""), {"tt": rep.target_type, "t": rep.target_id}).all()
         current, context = None, []
         if rep.target_type == "message":
@@ -577,7 +587,8 @@ def review(rid: UUID, p: CurrentPrincipal) -> dict:
         prior = conn.execute(
             text("""SELECT count(DISTINCT (target_type, target_id)) FROM report
                     WHERE target_author_id = :a AND status = 'actioned'
-                      AND NOT (target_type = :tt AND target_id = :t) AND cf_reviews(scope, rudel_id)"""),
+                      AND NOT (target_type = :tt AND target_id = :t)
+                      AND cf_reviews(scope, rudel_id, target_author_id)"""),
             {"a": author, "tt": rep.target_type, "t": rep.target_id}).scalar_one() if author else 0
         sanctions = conn.execute(
             text("""SELECT id, kind, rudel_id, until, reason, created_at FROM member_sanction
