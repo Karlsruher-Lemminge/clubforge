@@ -563,3 +563,29 @@ def maintenance_announced(ctx: Ctx) -> Iterable[Notice]:
     body = f"{fmt_when(w.starts_at)} bis {end} Uhr" + (f": {w.message}" if w.message else "")
     for m in ctx.conn.execute(text("SELECT id FROM member WHERE status = 'active' ORDER BY id")).scalars():
         yield Notice(m, "Wartung angekündigt", body, "/")
+
+
+# ---------------------------------------------------------------- Mitgliederquelle (F-ADM-03/04)
+
+
+def sync_conflict(ctx: Ctx) -> Iterable[Notice]:
+    """Abgleich mit Konflikten, abgebrochen (Löschschutz) oder gescheitert: an alle aktiven Vereins-Admins. Probeläufe
+    melden nur, wenn sie scheitern; neue Konflikte nur einmal (beim ersten Auftreten)."""
+    p = ctx.payload
+    if ctx.ev.type == "MemberSyncFailed":
+        if p.get("status") == "aborted":
+            title = "Abgleich abgebrochen: Löschschutz"
+        else:
+            title = "Probelauf fehlgeschlagen" if p.get("dry_run") else "Abgleich fehlgeschlagen"
+        body = p.get("error") or None
+    else:
+        parts = []
+        if p.get("new_conflicts"):
+            n = p["new_conflicts"]
+            parts.append(f"{n} neue{'r' if n == 1 else ''} Konflikt{'' if n == 1 else 'e'}")
+        if p.get("provisioning_errors"):
+            parts.append(f"{p['provisioning_errors']} Fehler bei der Anmeldung (Zitadel)")
+        title, body = "Abgleich der Mitglieder: " + ", ".join(parts), "Bitte in der Verwaltung prüfen."
+    for m in ctx.conn.execute(text("""SELECT id FROM member WHERE status = 'active' AND is_club_admin
+                                      ORDER BY id""")).scalars():
+        yield Notice(m, title, body, "/admin/mitgliederquelle")

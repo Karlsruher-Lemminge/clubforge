@@ -57,6 +57,7 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('news_new', 'Neuigkeiten', 'Neue Neuigkeit', 'PG'),
   { ...row('news_important', 'Neuigkeiten', 'Neuigkeit „Wichtig“', 'PMG', 'Die Mail kommt immer, auch wenn Mails abgeschaltet sind'), forced: 'mail' },
   row('news_not_published', 'Neuigkeiten', 'Geplante Neuigkeit nicht veröffentlicht (Berechtigung fehlt)', 'G'),
+  row('sync_conflict', 'Verein', 'Abgleich-Konflikt oder -Fehler (Vereins-Admins)', 'MG'),
 ];
 
 /** Abweichung einer Person je Kanal; undefined/null = Standard. */
