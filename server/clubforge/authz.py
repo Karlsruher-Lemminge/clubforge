@@ -64,7 +64,9 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "rudel_capability_grant", "place", "occurrence_responsible", "conversation_participant", "member_block",
           "member_profile_field", "consent_log", "sync_member_public", "sync_member_rudel_field", "member_department",
           "notification_pref", "member_setting", "rudel_notification_pref", "event_notification_pref",
-          "notification_delivery"]
+          "notification_delivery",
+          # Neuigkeiten (Migration 0016)
+          "news_post", "news_post_rudel", "news_reaction"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).
@@ -123,6 +125,9 @@ class Visibility:
         self.occ_responsible: dict[UUID, set[UUID]] = defaultdict(set)  # member -> occurrence (F-EVT-08 AK1)
         for x in r["occurrence_responsible"].values():
             self.occ_responsible[x["member_id"]].add(x["occurrence_id"])
+        self.news_rudel: dict[UUID, set[UUID]] = defaultdict(set)  # Neuigkeit -> Ziel-Rudel
+        for x in r["news_post_rudel"].values():
+            self.news_rudel[x["news_post_id"]].add(x["rudel_id"])
 
     # --- Regeln (eine Stelle pro Regel, Verweise auf die Spec)
 
@@ -214,10 +219,21 @@ class Visibility:
                 return self.occurrence(m, c["occurrence_id"])
             case "dm":
                 return str(m) in [str(x) for x in c["participant_ids"]]
+            case "news":  # F-NEWS-02 AK2: Zielgruppe der Neuigkeit, nur veröffentlicht
+                return self.ds.rows["news_post"][c["news_post_id"]]["published"] and self.news(m, c["news_post_id"])
         return False
 
     def message(self, m: UUID, mid: UUID) -> bool:
         return self.conversation(m, self.ds.rows["message"][mid]["conversation_id"])
+
+    def news(self, m: UUID, nid: UUID) -> bool:
+        """F-NEWS-01/02: Entwürfe und geplante nur für die verfassende Person, sonst Verein bzw. die Ziel-Rudel."""
+        p = self.ds.rows["news_post"][nid]
+        if p["author_id"] == m:
+            return True
+        if not p["published"]:
+            return False
+        return p["audience"] == "club" or bool(self.news_rudel[nid] & self.memberships[m])
 
     # --- Verzeichnis und Profil (F-MEM)
 
@@ -321,6 +337,9 @@ class Visibility:
             "member_department": set(r["member_department"]),
             **{t: {i for i, x in r[t].items() if x["member_id"] == m}
                for t in [*OWN_ROW_TABLES, "notification_delivery"]},
+            "news_post": {i for i in r["news_post"] if self.news(m, i)},
+            "news_post_rudel": {i for i, x in r["news_post_rudel"].items() if self.news(m, x["news_post_id"])},
+            "news_reaction": {i for i, x in r["news_reaction"].items() if self.news(m, x["news_post_id"])},
         }
 
     def synced(self, m: UUID) -> dict[str, set[UUID]]:
@@ -368,4 +387,7 @@ class Visibility:
             "sync_member_public": vis["sync_member_public"],
             "sync_member_rudel_field": vis["sync_member_rudel_field"],
             **{t: vis[t] for t in OWN_ROW_TABLES},
+            # Neuigkeiten ohne Fenster; die Ziel-Rudel nur als Anzeige-Kopie news_post.rudel_ids
+            "news_post": vis["news_post"],
+            "news_reaction": vis["news_reaction"],
         }

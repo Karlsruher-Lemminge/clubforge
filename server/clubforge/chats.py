@@ -37,6 +37,10 @@ def event_chat_id(occurrence_id: UUID) -> UUID:
     return stable("event_chat", occurrence_id)
 
 
+def news_chat_id(news_post_id: UUID) -> UUID:
+    return stable("news_chat", news_post_id)
+
+
 def dm_id(a: UUID, b: UUID) -> UUID:
     """1:1 wird wiederverwendet (F-CHAT-06 AK2): gleiche ID für dieselben zwei Personen, Gerät wie Server."""
     return stable("dm", *sorted((str(a), str(b))))
@@ -50,6 +54,7 @@ class MessageSend(BaseModel):
     mention_ids: list[UUID] = Field(default_factory=list, max_length=30)
     mention_all: bool = False
     occurrence_id: UUID | None = None  # nur beim ersten Beitrag in den Event-Chat eines Termins
+    news_post_id: UUID | None = None  # nur beim ersten Kommentar zu einer Neuigkeit
 
 
 class MessageEdit(BaseModel):
@@ -134,7 +139,8 @@ class MemberRef(BaseModel):
 def _conversation(conn: Connection, cid: UUID):
     """Die Unterhaltung, soweit die handelnde Person sie sehen darf (RLS), sonst None."""
     return conn.execute(
-        text("""SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids
+        text("""SELECT id, kind, rudel_id, occurrence_id, news_post_id, subject, locked, admins_only_post, created_by,
+                       participant_ids
                 FROM conversation WHERE id = :c"""), {"c": cid}).one_or_none()
 
 
@@ -156,7 +162,13 @@ def _is_moderator(conn: Connection, actor: UUID, conv) -> bool:
         ).scalar_one_or_none()
         return ev is not None and (authz.db_is_responsible(conn, actor, ev)
                                    or authz.db_is_occurrence_responsible(conn, actor, conv.occurrence_id))
+    if conv.kind == "news":
+        return _news_author(conn, conv.news_post_id) == actor
     return False
+
+
+def _news_author(conn: Connection, news_post_id: UUID) -> UUID | None:
+    return conn.execute(text("SELECT author_id FROM news_post WHERE id = :n"), {"n": news_post_id}).scalar_one_or_none()
 
 
 def _participants(conv) -> list[UUID]:
@@ -195,6 +207,19 @@ def _check_can_post(conn: Connection, actor: UUID, conv) -> None:
             raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
         if _is_one_to_one(conv) and authz.db_is_blocked_by_any(conn, actor, [i for i in ids if i != actor]):
             raise Problem(403, "blocked", "Du kannst dieser Person keine Nachricht schicken.")  # F-CHAT-06 AK3
+    elif conv.kind == "news":
+        _check_news_comments(conn, conv.news_post_id)
+
+
+def _check_news_comments(conn: Connection, news_post_id: UUID) -> None:
+    """Kommentare nur zu veröffentlichten Neuigkeiten mit „Kommentare erlaubt“ (F-NEWS-01 AK2); wer die Neuigkeit sieht,
+    darf kommentieren (RLS)."""
+    post = conn.execute(text("SELECT published, comments_enabled FROM news_post WHERE id = :n"),
+                        {"n": news_post_id}).one_or_none()
+    if post is None or not post.published:
+        raise Problem(404, "not_found", "Neuigkeit nicht gefunden")
+    if not post.comments_enabled:
+        raise Problem(403, "comments_disabled", "Zu dieser Neuigkeit sind keine Kommentare erlaubt")
 
 
 def _mentions(conn: Connection, actor: UUID, conv, ids: list[UUID], everyone: bool) -> list[str]:
@@ -234,12 +259,30 @@ def _event_chat(conn: Connection, actor: UUID, conversation_id: UUID, occurrence
     return _need_conversation(conn, conversation_id)
 
 
+def _news_chat(conn: Connection, actor: UUID, conversation_id: UUID, news_post_id: UUID):
+    """Kommentare zu einer Neuigkeit: Unterhaltung entsteht mit dem ersten Kommentar (wie der Event-Chat)."""
+    if conversation_id != news_chat_id(news_post_id):
+        raise Problem(422, "invalid_command", "conversation_id passt nicht zur Neuigkeit")
+    _check_news_comments(conn, news_post_id)
+    try:
+        with conn.begin_nested():
+            conn.execute(text("""INSERT INTO conversation (id, kind, news_post_id, created_by)
+                                 VALUES (:id, 'news', :n, :a)"""),
+                         {"id": conversation_id, "n": news_post_id, "a": actor})
+    except IntegrityError:
+        pass  # gleichzeitig von jemand anderem angelegt
+    return _need_conversation(conn, conversation_id)
+
+
 def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
     conv = _conversation(conn, cmd.conversation_id)
     if conv is None:
-        if cmd.occurrence_id is None:
+        if cmd.news_post_id is not None:
+            conv = _news_chat(conn, actor, cmd.conversation_id, cmd.news_post_id)
+        elif cmd.occurrence_id is None:
             raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
-        conv = _event_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id)
+        else:
+            conv = _event_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id)
     _check_can_post(conn, actor, conv)
     if cmd.reply_to_id is not None:
         reply = conn.execute(
@@ -365,6 +408,8 @@ def _can_set_ttl(conn: Connection, actor: UUID, conv) -> bool:
                                 {"o": conv.occurrence_id}).scalar_one_or_none()
         return event_id is not None and event_cmds.can_edit_occurrence(
             conn, actor, event_cmds.event_row(conn, event_id), conv.occurrence_id)
+    if conv.kind == "news":  # SPEC.md § 4.3 Fußnote 3: in den Kommentaren eigener Neuigkeiten
+        return _news_author(conn, conv.news_post_id) == actor
     return False
 
 

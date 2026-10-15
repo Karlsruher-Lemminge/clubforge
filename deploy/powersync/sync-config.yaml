@@ -186,3 +186,33 @@ streams:
       - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'dm' AND auth.user_id() IN participant_ids
       - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE auth.user_id() IN participant_ids AND in_window = true
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE auth.user_id() IN participant_ids AND in_window = true
+
+  # ------------------------------------------------------------ Neuigkeiten (F-NEWS, Migration 0016)
+  # Zielgruppe als aud_*-Spalten auf der Zeile (nur, solange veröffentlicht): ein Bucket für den Verein, einer pro
+  # eigenem Rudel. Entwürfe und geplante Neuigkeiten gehen nur an die verfassende Person (news_own). Spalten explizit:
+  # aud_* gehört nicht aufs Gerät. Die Kommentare (message, message_reaction) kommen über die aud_*-Abfragen der
+  # Termin-Streams (events_club, events_rudel, events_personal), die nicht nach der Art der Unterhaltung filtern.
+  news_club:
+    auto_subscribe: true
+    priority: 1
+    queries:
+      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, comments_enabled, publish_at, published, published_at, author_id, edited_at, created_at, updated_at FROM news_post WHERE aud_club = true
+      - SELECT id, news_post_id, member_id, emoji, created_at FROM news_reaction WHERE aud_club = true
+      - SELECT id, kind, rudel_id, occurrence_id, news_post_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'news' AND aud_club = true
+
+  news_rudel:
+    auto_subscribe: true
+    priority: 1
+    queries:
+      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, comments_enabled, publish_at, published, published_at, author_id, edited_at, created_at, updated_at FROM news_post WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
+      - SELECT id, news_post_id, member_id, emoji, created_at FROM news_reaction WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
+      - SELECT id, kind, rudel_id, occurrence_id, news_post_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'news' AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
+
+  # Eigene Neuigkeiten (auch Entwürfe), dazu Reaktionen und Kommentare, auch wenn ich nicht (mehr) zur Zielgruppe gehöre
+  news_own:
+    auto_subscribe: true
+    priority: 1
+    queries:
+      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, comments_enabled, publish_at, published, published_at, author_id, edited_at, created_at, updated_at FROM news_post WHERE author_id = auth.user_id()
+      - SELECT id, news_post_id, member_id, emoji, created_at FROM news_reaction WHERE auth.user_id() IN aud_members
+      - SELECT id, kind, rudel_id, occurrence_id, news_post_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'news' AND auth.user_id() IN aud_members
