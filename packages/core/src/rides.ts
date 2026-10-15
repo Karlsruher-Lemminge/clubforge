@@ -1,8 +1,9 @@
 /** Mitfahrten (F-RIDE): Texte und Zeiten für Termin-Detail, Kalenderliste und Formular. */
-import { fmtTime } from './format';
+import { fmtTime, localDate } from './format';
 import { stableId } from './ids';
 
 const TZ = 'Europe/Berlin';
+const HOUR = 3_600_000;
 
 /** Fahrt-Chat einer Fahrt: deterministische ID, Gerät und Server erzeugen dieselbe (server/clubforge/chats.py). */
 export const rideChatId = (rideId: string): string => stableId('ride_chat', rideId);
@@ -71,6 +72,24 @@ export function berlinToIso(date: string, time: string): string {
   };
   const first = guess - offset(guess);
   return new Date(guess - offset(first)).toISOString();
+}
+
+export interface RideFormTimes {
+  departDay: string;
+  departTime: string;
+  returnDay: string;
+  returnTime: string;
+}
+
+/**
+ * Tag (YYYY-MM-DD) und Uhrzeit (HH:MM) in Europe/Berlin für das Fahrt-Formular. Eingegeben wird nur die Uhrzeit, der
+ * Tag steht fest: beim Anbieten der von „Beginn − 1 h“ (Termin um 00:30 → Vortag 23:30) bzw. für die Rückfahrt der
+ * von „Ende + 1 h“, beim Bearbeiten der gespeicherte.
+ */
+export function rideFormTimes(o: { start_at: string; end_at: string }, ride?: { depart_at: string; return_at: string | null } | null): RideFormTimes {
+  const depart = ride?.depart_at ?? new Date(new Date(o.start_at).getTime() - HOUR).toISOString();
+  const back = ride?.return_at ?? new Date(new Date(o.end_at).getTime() + HOUR).toISOString();
+  return { departDay: localDate(depart), departTime: fmtTime(depart), returnDay: localDate(back), returnTime: fmtTime(back) };
 }
 
 /** HH:MM als gültige Uhrzeit? */
