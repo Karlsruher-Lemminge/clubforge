@@ -1,4 +1,5 @@
 import logging
+import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -31,6 +32,24 @@ from .auth import CurrentPrincipal
 from .config import SERVER_VERSION, settings
 from .db import tx
 from .errors import Problem, problem_handler
+
+
+class RedactTokens(logging.Filter):
+    """Zugriffslog ohne Geheimnisse aus der URL: Export- und Abmelde-Link (`token=`), Kalender-Abo (`/ical/<token>`)."""
+
+    PATTERNS = ((re.compile(r"([?&]token=)[^&#]*"), r"\1***"), (re.compile(r"(/ical/)[^/?#]+"), r"\1***.ics"))
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
+            path = args[2]
+            for pat, repl in self.PATTERNS:
+                path = pat.sub(repl, path)
+            record.args = (*args[:2], path, *args[3:])
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(RedactTokens())
 
 
 @asynccontextmanager

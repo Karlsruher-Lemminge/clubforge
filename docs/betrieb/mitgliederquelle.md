@@ -51,6 +51,10 @@ Mehrdeutiges wird nie automatisch aufgelöst. Es landet als Konflikt auf der Adm
 | Vereins-Admin nicht in der Quelle | Ein Admin fehlt in der Quelle und wird deshalb **nicht** deaktiviert, damit sich niemand aus der Verwaltung aussperrt. Ein Austritt in der Quelle wirkt trotzdem. | Person in der Quelle ergänzen oder Admin-Rolle entziehen |
 | Anmeldung abgelehnt | Jemand hat sich mit einem Zitadel-Konto angemeldet, dessen Adresse zu keinem oder mehreren Mitgliedern passt | Auf der Admin-Seite einem Mitglied zuordnen (wird protokolliert) oder die Quelle korrigieren |
 | Fehler bei der Anmeldung (Zitadel) | Ein Konto ließ sich nicht anlegen oder ändern | Meldung lesen; der nächste Lauf versucht es erneut |
+| Nicht übernommen (Fehler) | Eine Änderung an einem Mitglied scheiterte unerwartet; der Rest des Laufs gilt | Meldung lesen, Datensatz in der Quelle prüfen; der nächste Lauf versucht es erneut |
+
+Erledigte Konflikte verschwinden 30 Tage nach der Erledigung, abgelehnte Anmeldungen schließen sich nach 30 Tagen
+([Datenschutz](datenschutz.md#5-speicherdauer-und-löschen-verzeichnis-der-fristen)).
 
 Neue Konflikte und abgebrochene oder fehlgeschlagene Läufe melden sich bei den Vereins-Admins (Benachrichtigung
 „Abgleich-Konflikt oder -Fehler“, abschaltbar unter Profil › Benachrichtigungen).
@@ -60,6 +64,13 @@ Neue Konflikte und abgebrochene oder fehlgeschlagene Läufe melden sich bei den 
 Alle Adressen eines Mitglieds zählen für die Anmeldung, nicht nur die erste. Sie werden vereinheitlicht: Leerzeichen und
 unsichtbare Zeichen entfernt, Kleinschreibung, Unicode in Normalform NFC. Ungültige Adressen erscheinen im Bericht als
 Warnung. Die Reihenfolge ist die Priorität: Die erste gültige Adresse ist die Login-Adresse in Zitadel.
+
+**Geteilte Adressen bei der ersten Anmeldung.** Haben mehrere Mitglieder dieselbe Adresse und ist genau eines davon
+aktiv (z. B. ein Elternteil aktiv, die Kinder ausgetreten), reicht dieser eine Treffer (SPEC.md F-AUTH-02 AK3): Die
+erste Anmeldung mit der Adresse wird dauerhaft diesem Mitglied zugeordnet (`zitadel_sub`), gleich wer sie vornimmt.
+Ein zweites Konto mit derselben Adresse wird danach abgelehnt („Anmeldung abgelehnt“). Darum möglichst jedem Mitglied
+eine eigene Adresse in der Quelle geben. Eine falsche Zuordnung lässt sich in der App noch nicht lösen; im Betrieb
+`zitadel_sub` des Mitglieds leeren und seine Sitzungen beenden (Admin-Bereich › Mitglieder), dann neu anmelden.
 
 ## easyVerein
 
@@ -103,7 +114,9 @@ Die hochgeladene Datei wird nach 7 Tagen gelöscht, die Berichte nach einem Jahr
 Mit „Konten in Zitadel anlegen“ gleicht der Worker nach jedem Abgleich die Anmeldekonten an (SPEC-v2 § 7):
 
 - Neue aktive Mitglieder bekommen ein Konto mit **bestätigter** Login-Adresse und den Metadaten `member_id` und
-  `external_id`. Gibt es schon ein Konto mit dieser Adresse, wird es verknüpft statt doppelt angelegt.
+  `external_id`. Gibt es schon ein Konto mit dieser Adresse, wird es verknüpft statt doppelt angelegt, aber nur, wenn
+  seine Metadaten `member_id` zum Mitglied passen oder es ohne `member_id` eine bestätigte Adresse hat. Sonst entsteht
+  ein Konflikt „Fehler bei der Anmeldung (Zitadel)“: Konto in Zitadel prüfen (löschen oder Adresse bestätigen lassen).
 - Mit „Neue Mitglieder einladen“ bekommen sie eine **Willkommens-Mail** mit Link. Darüber legen sie Passkey oder Passwort
   fest. Dafür braucht Zitadel SMTP (siehe [Mail](mail.md#mail-der-anmeldung-zitadel)).
 - Ändert sich die erste Adresse in der Quelle, ändert sich die Login-Adresse in Zitadel mit. Bei Konten, die schon vor der
@@ -116,6 +129,15 @@ Mit „Konten in Zitadel anlegen“ gleicht der Worker nach jedem Abgleich die A
 Die **Selbstregistrierung** in Zitadel muss aus sein (Standard). Ist sie an, warnt der Bericht.
 
 Der Worker benutzt dafür den Zugang aus `zitadel-bootstrap` (Volume `zitadel-bootstrap`, schreibgeschützt eingebunden).
+
+**Härtung:** Das ist das PAT des Dienstkontos `clubforge-admin-sa`, das Zitadel beim ersten Start mit Rechten über die
+ganze Instanz (IAM-Owner) anlegt, gültig bis 2099. API und Worker lesen es aus demselben Volume. Wer einen der beiden
+Container übernimmt, kann damit Zitadel vollständig verwalten (Konten, Login-Richtlinie, Apps). Gebraucht werden
+weniger Rechte: Konten der Vereins-Organisation anlegen, ändern, sperren, löschen und einladen (mit Metadaten), die
+Login-Einstellungen lesen und, für die Marke der Anmeldeseite aus dem Admin-Bereich (`login_branding`), die
+Label-Policy der Instanz setzen. Ein so eingeschränktes Dienstkonto ist möglich (eigenes PAT mit Ablaufdatum in
+`admin.pat` bzw. `CF_ZITADEL_PAT`, das Owner-PAT außerhalb des Servers), aber noch nicht getestet und nicht
+eingerichtet; `zitadel-bootstrap` braucht für Einrichtung, Marke und SMTP weiter das Owner-PAT.
 
 ## Anmeldung per Mail-Link oder Code
 

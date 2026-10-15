@@ -15,9 +15,10 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from clubforge import lifecycle, privacy
+from clubforge import lifecycle, member_sync, privacy
 from clubforge.auth import Principal, create_session
 from clubforge.ids import stable, uuid7
+from clubforge.member_source import SourceRecord
 from clubforge.zitadel import Zitadel, ZitadelError
 
 from .conftest import PERSONAS, token_for
@@ -57,6 +58,12 @@ def _cleanup(owner):
         p = {"e": EVENTS, "o": occs, "r": rides, "u": urls, "m": MEMBERS, "ms": [str(m) for m in MEMBERS]}
         for sql in ("DELETE FROM notification WHERE target_url = ANY(:u)",
                     "DELETE FROM notification_delivery WHERE target_url = ANY(:u)",
+                    "DELETE FROM attachment WHERE created_by = ANY(:m)",
+                    "DELETE FROM file WHERE uploaded_by = ANY(:m)",
+                    "DELETE FROM member_sanction WHERE member_id = ANY(:m)",
+                    "DELETE FROM report WHERE reporter_id = ANY(:m) OR target_author_id = ANY(:m)",
+                    "DELETE FROM rules_acceptance WHERE member_id = ANY(:m)",
+                    "DELETE FROM extension_record WHERE owner_type = 'member' AND owner_id = ANY(:m)",
                     "DELETE FROM message WHERE author_id = ANY(:m)",
                     "DELETE FROM conversation WHERE ride_id = ANY(:r)",
                     "DELETE FROM ride_passenger WHERE ride_id = ANY(:r)",
@@ -105,6 +112,18 @@ def commit(owner, oid: UUID, m: UUID, status: str, pos: int | None = None) -> No
                   {"id": stable("commitment", oid, m), "o": oid, "m": m, "s": status, "p": pos})
 
 
+def attach(c, who: UUID, owner_type: str, owner_id: UUID, purpose: str = "attachment") -> tuple[UUID, UUID]:
+    """Datei mit Anhang wie nach Upload und attachment.add (ohne S3)."""
+    fid, aid = uuid7(), uuid7()
+    c.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, key_base)
+                      VALUES (:id, :by, 'file', :p, 'application/pdf', 1234, :n, :kb)"""),
+              {"id": fid, "by": who, "p": purpose, "n": f"pytest-{fid.hex[-6:]}.pdf", "kb": f"pytest/{fid}"})
+    c.execute(text("""INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name, created_by)
+                      VALUES (:id, :f, :t, :o, 'file', 'application/pdf', 1234, 'Plan.pdf', :by)"""),
+              {"id": aid, "f": fid, "t": owner_type, "o": owner_id, "by": who})
+    return fid, aid
+
+
 def make_member(owner, tag: str, *, inactive_days: float | None = None) -> UUID:
     mid = uuid7()
     MEMBERS.append(mid)
@@ -122,7 +141,70 @@ def make_member(owner, tag: str, *, inactive_days: float | None = None) -> UUID:
     return mid
 
 
+def overdue(c, mid: UUID) -> None:
+    """Austritt vor 31 Tagen, in der Transaktion des Tests (der laufende Worker sieht es nicht vor dem Commit)."""
+    c.execute(text("UPDATE member SET deactivated_at = now() - interval '31 days' WHERE id = :m"), {"m": mid})
+
+
 # ---------------------------------------------------------------- Anonymisierung
+
+
+def source_record(ext: str, first: str = "Paula") -> SourceRecord:
+    return SourceRecord(ext, first, "Wieder", True, 2019, (("primary", f"pytest.{ext.lower()}@example.net"),))
+
+
+def sync(c, records: list[SourceRecord], only: list[UUID]) -> dict:
+    """Plan und Übernahme wie im Abgleich, aber nur mit diesen Personen als Bestand (sonst deaktivierte er alle)."""
+    current = {k: v for k, v in member_sync.load_current(c).items() if k in only}
+    return member_sync.apply(c, member_sync.plan(current, records, {}), uuid7())
+
+
+def test_reentry_after_anonymization_gets_a_new_member(owner):
+    """H1: Tritt eine anonymisierte Person über die Quelle wieder ein, entsteht eine neue Person (die alte ID ist
+    vergeben); der Abgleich läuft durch. Alles in einer Transaktion, die am Ende zurückgerollt wird."""
+    ext = f"PY-H1-{str(uuid7())[-8:]}"
+    old = stable("member_ext", ext)
+    with owner.connect() as c:
+        t = c.begin()
+        try:
+            sync(c, [source_record(ext)], [])
+            c.execute(text("UPDATE member SET status = 'inactive', deactivated_at = now() - interval '31 days' "
+                           "WHERE id = :m"), {"m": old})
+            assert lifecycle.anonymize_member(c, old) is not None
+            sync(c, [source_record(ext)], [old])
+            rows = c.execute(text("SELECT id, status, anonymized_at FROM member WHERE external_id = :x"),
+                             {"x": ext}).all()
+            assert len(rows) == 1 and rows[0].id != old and rows[0].status == "active"
+            assert rows[0].anonymized_at is None
+        finally:
+            t.rollback()
+
+
+def test_unexpected_error_for_one_person_becomes_a_conflict(owner, monkeypatch):
+    """H1: Ein unerwarteter Fehler bei einer Person hält die anderen nicht auf; Admins sehen einen Konflikt mit Person
+    und Fehlerart."""
+    good, bad = f"PY-OK-{str(uuid7())[-8:]}", f"PY-KO-{str(uuid7())[-8:]}"
+    real = member_sync._set_departments
+
+    def broken(conn, member_id, departments):
+        if member_id == stable("member_ext", bad):
+            raise ValueError("kaputt")
+        real(conn, member_id, departments)
+
+    monkeypatch.setattr(member_sync, "_set_departments", broken)
+    with owner.connect() as c:
+        t = c.begin()
+        try:
+            stats = sync(c, [source_record(good), source_record(bad, "Karl")], [])
+            assert stats["new_conflicts"] >= 1
+            assert c.execute(text("SELECT count(*) FROM member WHERE external_id = :x"), {"x": good}).scalar_one() == 1
+            assert c.execute(text("SELECT count(*) FROM member WHERE external_id = :x"), {"x": bad}).scalar_one() == 0
+            conflict = c.execute(text("SELECT member_ids, detail FROM sync_conflict WHERE kind = 'apply_error' "
+                                      "AND key = :k"), {"k": f"ext:{bad}"}).one()
+            assert conflict.member_ids == [stable("member_ext", bad)]
+            assert "Karl Wieder" in conflict.detail and "ValueError" in conflict.detail
+        finally:
+            t.rollback()
 
 
 def test_deactivated_at_follows_status(owner):
@@ -187,8 +269,26 @@ def leaver(owner):
             c.execute(text("""INSERT INTO message (id, conversation_id, author_id, body)
                               VALUES (:id, :c, :m, :b)"""),
                       {"id": msgs[-1], "c": stable("channel", SCHWIMMEN), "m": mid, "b": body})
+        # Moderation (0021): eigene Meldung mit Kommentar, Meldung gegen sie, Verwarnung, angenommene Regeln
+        rep_by, rep_against = uuid7(), uuid7()
+        for rid_, reporter, author, comment in ((rep_by, mid, TOM, "Ton gegen Paula"), (rep_against, TOM, mid, None)):
+            c.execute(text("""INSERT INTO report (id, target_type, target_id, target_author_id, reporter_id, reason,
+                                                  comment, scope, snapshot)
+                              VALUES (:id, 'message', :t, :a, :r, 'insult', :c, 'club', '{"body": "Beleg"}')"""),
+                      {"id": rid_, "t": msgs[0], "a": author, "r": reporter, "c": comment})
+        c.execute(text("""INSERT INTO member_sanction (id, member_id, kind, reason, report_id, created_by)
+                          VALUES (:id, :m, 'warning', 'Ton', :r, :ada)"""),
+                  {"id": uuid7(), "m": mid, "r": rep_against, "ada": ADA})
+        c.execute(text("INSERT INTO rules_acceptance (id, member_id, rules_version) VALUES (:id, :m, 1)"),
+                  {"id": uuid7(), "m": mid})
+        avatar = attach(c, mid, "member", mid, purpose="avatar")
+        ext = uuid7()
+        c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, owner_id, data)
+                          VALUES (:id, 'pytest-ext', 'lizenz', :k, 'member', :m, '{"nr": "L-123"}')"""),
+                  {"id": ext, "k": f"lizenz-{mid}", "m": mid})
     create_session(mid, "native", device="Telefon von Paula", platform="test")
-    return {"id": mid, "future": future, "past": past, "ride_own": rid_own, "ride_other": rid_other, "msgs": msgs}
+    return {"id": mid, "future": future, "past": past, "ride_own": rid_own, "ride_other": rid_other, "msgs": msgs,
+            "rep_by": rep_by, "rep_against": rep_against, "avatar": avatar, "ext": ext}
 
 
 def test_anonymize_member_applies_every_rule(owner, leaver, monkeypatch):
@@ -196,6 +296,7 @@ def test_anonymize_member_applies_every_rule(owner, leaver, monkeypatch):
     monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: calls.append((a, k)))
     mid = leaver["id"]
     with owner.begin() as c:
+        overdue(c, mid)
         out = lifecycle.anonymize_member(c, mid)
     # Rudel: „schwimmen“ und „Alle Mitglieder“ (automatisch beim Anlegen)
     assert out == {"commitments": 1, "rides_cancelled": 1, "rides_left": 1, "rudel": 2, "messages_erased": 0}
@@ -225,6 +326,19 @@ def test_anonymize_member_applies_every_rule(owner, leaver, monkeypatch):
     assert calls and calls[0][0][2] == "member.anonymize"
     # öffentliches Profil weg
     assert q(owner, "SELECT count(*) FROM sync_member_public WHERE id = :m", m=mid)[0][0] == 0
+    # Moderation: eigene Meldung bleibt ohne Kommentar, die gegen sie mit Beleg bis zur Frist; Sanktionen und
+    # angenommene Regeln weg
+    assert q(owner, "SELECT reporter_id, comment FROM report WHERE id = :r", r=leaver["rep_by"]) == [(mid, None)]
+    assert q(owner, "SELECT snapshot FROM report WHERE id = :r", r=leaver["rep_against"])[0][0] == {"body": "Beleg"}
+    assert q(owner, "SELECT count(*) FROM member_sanction WHERE member_id = :m", m=mid)[0][0] == 0
+    assert q(owner, "SELECT count(*) FROM rules_acceptance WHERE member_id = :m", m=mid)[0][0] == 0
+    # Erweiterungsdaten an der Person (0026): weich gelöscht und ohne Inhalt
+    assert q(owner, "SELECT deleted_at IS NOT NULL, data FROM extension_record WHERE id = :x",
+             x=leaver["ext"]) == [(True, {})]
+    # Profilbild: Anhang weg, Datei zum Löschen vorgemerkt
+    fid, aid = leaver["avatar"]
+    assert q(owner, "SELECT count(*) FROM attachment WHERE id = :a", a=aid)[0][0] == 0
+    assert q(owner, "SELECT purge_after <= now() FROM file WHERE id = :f", f=fid)[0][0]
     # idempotent
     with owner.begin() as c:
         assert lifecycle.anonymize_member(c, mid) is None
@@ -241,13 +355,128 @@ def test_anonymize_with_erase_request_deletes_message_contents(owner, monkeypatc
             mids.append(uuid7())
             c.execute(text("INSERT INTO message (id, conversation_id, author_id, body) VALUES (:id, :c, :m, :b)"),
                       {"id": mids[-1], "c": stable("channel", SCHWIMMEN), "m": mid, "b": body})
+        live = attach(c, mid, "message", mids[0])
+        gone = attach(c, mid, "message", mids[1])
         c.execute(text("""UPDATE message SET deleted_at = now(), deleted_by = author_id, deleted_body = body, body = ''
                           WHERE id = :i"""), {"i": mids[1]})  # schon gelöscht: auch der vorgehaltene Text geht
+        overdue(c, mid)
         out = lifecycle.anonymize_member(c, mid)
     assert out["messages_erased"] == 2
+    # Anhänge eigener Nachrichten sofort weg, auch die einer schon gelöschten Nachricht (sonst erst nach 30 Tagen)
+    for fid, aid in (live, gone):
+        assert q(owner, "SELECT count(*) FROM attachment WHERE id = :a", a=aid)[0][0] == 0
+        assert q(owner, "SELECT purge_after <= now() FROM file WHERE id = :f", f=fid)[0][0], fid
     rows = q(owner, "SELECT body, deleted_body, deleted_at FROM message WHERE id = ANY(:i)", i=mids)
     assert all(r.body == "" and r.deleted_body is None and r.deleted_at is not None for r in rows)
     assert q(owner, "SELECT status FROM deletion_request WHERE member_id = :m", m=mid)[0][0] == "done"
+
+
+def test_anonymize_with_erase_request_removes_poll_texts(owner, monkeypatch):
+    """Art. 17: eigene Umfragen gehen mit der Nachricht, eigene Optionen in fremden Umfragen verlieren den Text."""
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    mid = make_member(owner, "umfrage", inactive_days=1)
+    chan = stable("channel", SCHWIMMEN)
+    own, other, opt = uuid7(), uuid7(), uuid7()
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO deletion_request (id, member_id, erase_messages) VALUES (:id, :m, true)"),
+                  {"id": uuid7(), "m": mid})
+        for pid, author, question in ((own, mid, "Wohin am Sonntag?"), (other, TOM, "Pytest-Umfrage von Tom")):
+            c.execute(text("INSERT INTO message (id, conversation_id, author_id, body) VALUES (:id, :c, :a, :q)"),
+                      {"id": pid, "c": chan, "a": author, "q": question})
+            c.execute(text("""INSERT INTO poll (id, created_by, question, allow_add_options, conversation_id)
+                              VALUES (:id, :a, :q, true, :c)"""), {"id": pid, "a": author, "q": question, "c": chan})
+        c.execute(text("""INSERT INTO poll_option (id, poll_id, label, sort, added_by)
+                          VALUES (:id, :p, 'Zum See bei Paula', 1, :m), (:id2, :p, 'Halle', 0, :t)"""),
+                  {"id": opt, "id2": uuid7(), "p": other, "m": mid, "t": TOM})
+        overdue(c, mid)
+        lifecycle.anonymize_member(c, mid)
+    try:
+        assert q(owner, "SELECT count(*) FROM poll WHERE id = :p", p=own)[0][0] == 0
+        labels = dict(q(owner, "SELECT added_by, label FROM poll_option WHERE poll_id = :p", p=other))
+        assert labels == {mid: "", TOM: "Halle"}
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM message WHERE id = :p"), {"p": other})
+
+
+def test_anonymize_rechecks_under_the_lock(owner, monkeypatch):
+    """M1: Unter der Sperre des Abgleichs prüft die Anonymisierung erneut Status und Frist: Wer inzwischen wieder
+    eingetreten ist oder erst seit Kurzem ausgetreten ist, bleibt unberührt."""
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    back, young = make_member(owner, "wieder", inactive_days=1), make_member(owner, "jung", inactive_days=1)
+    with owner.begin() as c:
+        overdue(c, back)
+        c.execute(text("UPDATE member SET status = 'active' WHERE id = :m"), {"m": back})  # nach der Auswahl zurück
+        assert lifecycle.anonymize_member(c, back) is None
+        assert lifecycle.anonymize_member(c, young) is None
+        assert c.execute(text("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' "
+                              "AND pid = pg_backend_pid()")).scalar_one() == 1
+        overdue(c, young)
+        assert lifecycle.anonymize_member(c, young) is not None
+    assert q(owner, "SELECT anonymized_at IS NULL FROM member WHERE id = :m", m=back)[0][0]
+
+
+def test_anonymize_removes_the_person_from_conflicts_and_reports(owner, monkeypatch):
+    """M4: Konflikte behalten nur IDs (Text und Adresse weg), Berichte der Abgleiche verlieren die Person."""
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    mid = make_member(owner, "bericht", inactive_days=1)
+    cid, rid = uuid7(), uuid7()
+    report = {"changes": [{"op": "update", "member_id": str(mid), "name": "Paula bericht"},
+                          {"op": "update", "member_id": str(MIA), "name": "Mia"}],
+              "conflicts": [{"kind": "no_email", "member_ids": [str(mid)], "detail": "Paula bericht hat keine"}],
+              "warnings": [{"external_id": f"PY-{mid}", "warning": "ohne Namen"}],
+              "provisioning": {"errors": [{"member_id": str(mid), "name": "Paula bericht", "error": "x"}]}}
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO sync_conflict (id, kind, key, member_ids, email, detail)
+                          VALUES (:id, 'no_email', :k, ARRAY[CAST(:m AS uuid)], 'paula@example.net', 'Paula …')"""),
+                  {"id": cid, "k": f"member:{mid}", "m": str(mid)})
+        c.execute(text("""INSERT INTO sync_run (id, source, dry_run, trigger, status, report)
+                          VALUES (:id, 'csv', true, 'manual', 'ok', CAST(:r AS jsonb))"""),
+                  {"id": rid, "r": json.dumps(report)})
+        overdue(c, mid)
+        assert lifecycle.anonymize_member(c, mid) is not None
+        conflict = c.execute(text("SELECT email, detail, member_ids FROM sync_conflict WHERE id = :i"),
+                             {"i": cid}).one()
+        rep = c.execute(text("SELECT report FROM sync_run WHERE id = :i"), {"i": rid}).scalar_one()
+        c.execute(text("DELETE FROM sync_run WHERE id = :i"), {"i": rid})
+        c.execute(text("DELETE FROM sync_conflict WHERE id = :i"), {"i": cid})
+    assert conflict == (None, None, [mid])
+    assert [x["member_id"] for x in rep["changes"]] == [str(MIA)]
+    assert rep["conflicts"] == [] and rep["warnings"] == [] and rep["provisioning"]["errors"] == []
+
+
+class FakeZitadel:
+    def __init__(self, fail: bool) -> None:
+        self.fail, self.deleted = fail, []
+
+    def delete(self, sub: str) -> None:
+        if self.fail:
+            raise ZitadelError("Zitadel → 503")
+        self.deleted.append(sub)
+
+
+def test_zitadel_after_the_database_and_retried(owner, monkeypatch):
+    """M1: Erst die Datenbank, dann Zitadel (auch Konten aus identity_override). Scheitert Zitadel, ist die Person
+    trotzdem anonymisiert; offene Konflikte `provisioning` merken die Konten, ein späterer Lauf löscht sie."""
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    mid = make_member(owner, "zitadel-spaeter", inactive_days=1)
+    subs = {f"pytest-sub-{mid}", f"pytest-override-{mid}"}
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET zitadel_sub = :s WHERE id = :m"), {"s": f"pytest-sub-{mid}", "m": mid})
+        c.execute(text("INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES (:s, :m, :a)"),
+                  {"s": f"pytest-override-{mid}", "m": mid, "a": ADA})
+    later = datetime.now(UTC) + timedelta(days=31)  # der laufende Worker hält die Person noch nicht für fällig
+    assert lifecycle.anonymize_due(later, only=[mid], z=FakeZitadel(fail=True)) == 1
+    assert q(owner, "SELECT anonymized_at IS NOT NULL FROM member WHERE id = :m", m=mid)[0][0]
+
+    def pending() -> set[str]:
+        return {r[0] for r in q(owner, """SELECT zitadel_sub FROM sync_conflict WHERE kind = 'provisioning'
+                                          AND resolved_at IS NULL AND zitadel_sub = ANY(:s)""", s=list(subs))}
+
+    assert pending() == subs
+    ok = FakeZitadel(fail=False)
+    lifecycle.anonymize_due(only=[], z=ok)
+    assert pending() == set() and set(ok.deleted) <= subs
 
 
 def test_anonymize_due_deletes_the_zitadel_account(owner, monkeypatch):
@@ -298,6 +527,16 @@ def test_retention_rules(owner):
     assert q(owner, "SELECT going, declined FROM occurrence_stats WHERE id = :o", o=occ)[0] == (1, 1)
     assert q(owner, "SELECT count(*) FROM deletion_request WHERE id = :i", i=req_old)[0][0] == 0
     assert out["commitments"] >= 2
+
+
+def test_no_commitments_beyond_the_retention(client, owner):
+    """Nach 24 Monaten speichert der Server keine Zusagen mehr, auch nicht von Verantwortlichen für andere."""
+    occ = make_occurrence(owner, -25 * 30 * 24)
+    r = client.post("/api/v1/commands/commitment.set",
+                    json={"occurrence_id": str(occ), "status": "going", "member_id": str(MIA)},
+                    headers={**auth(TOM), "Idempotency-Key": str(uuid7())})
+    assert r.status_code == 409 and r.json()["code"] == "retention_expired", r.text
+    assert q(owner, "SELECT count(*) FROM commitment WHERE occurrence_id = :o", o=occ)[0][0] == 0
 
 
 def test_retention_expires_exports(owner):
@@ -368,6 +607,50 @@ def test_export_pending_blocks_a_second(client, owner):
                   {"id": uuid7(), "m": EVA})
     r = client.post("/api/v1/me/export", headers=auth(EVA))
     assert r.status_code == 409 and r.json()["code"] == "export_pending"
+
+
+def test_export_link_with_odd_token_is_403(client):
+    assert client.get(f"/api/v1/exports/{uuid7()}/download?token=%C3%A4").status_code == 403
+
+
+def test_export_wait_does_not_block_a_thread():
+    """Das kurze Warten auf den Worker läuft in der Ereignisschleife, nicht in einem Faden des Threadpools."""
+    import inspect
+    assert inspect.iscoroutinefunction(privacy.request_export)
+
+
+def test_access_log_hides_tokens():
+    import logging
+
+    from clubforge import main
+    flt = next(f for f in logging.getLogger("uvicorn.access").filters if isinstance(f, main.RedactTokens))
+    rec = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                            ("10.0.0.1:1", "GET", "/api/v1/exports/abc/download?token=geheim&x=1", "1.1", 200), None)
+    assert flt.filter(rec) and "geheim" not in rec.getMessage() and "x=1" in rec.getMessage()
+    for path in ("/unsubscribe?token=geheim", "/ical/geheim.ics"):
+        rec.args = ("10.0.0.1:1", "GET", path, "1.1", 200)
+        assert flt.filter(rec) and "geheim" not in rec.getMessage(), path
+
+
+def test_export_lists_own_files_without_contents(owner):
+    mid = make_member(owner, "dateien")
+    with owner.begin() as c:
+        fid, _ = attach(c, mid, "member", mid, purpose="avatar")
+        for key, data, deleted in (("eigen", '{"nr": "L-1"}', None), ("weg", '{"nr": "L-0"}', "now()")):
+            c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, owner_id, data,
+                                                            deleted_at)
+                              VALUES (:id, 'pytest-ext', 'lizenz', :k, 'member', :m, CAST(:d AS jsonb),
+                                      CAST(:x AS timestamptz))"""),
+                      {"id": uuid7(), "k": f"{key}-{mid}", "m": mid, "d": data,
+                       "x": datetime.now(UTC) if deleted else None})
+        files = lifecycle.build_export(c, mid)
+        readme = lifecycle.README
+    assert [(x["namespace"], x["data"]) for x in files["erweiterungen.json"]] == [("pytest-ext", {"nr": "L-1"})]
+    assert "erweiterungen.json" in readme
+    assert [f["id"] for f in files["dateien.json"]] == [fid]
+    entry = files["dateien.json"][0]
+    assert entry["name"].startswith("pytest-") and entry["size"] == 1234 and "key_base" not in entry
+    assert "dateien.json" in readme and "ohne Inhalt" in readme
 
 
 def test_export_zip_builds_without_optional_tables(owner):

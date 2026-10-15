@@ -41,7 +41,7 @@ log = logging.getLogger("clubforge.member_sync")
 MAX_DEACTIVATE = 0.05
 REPORT_LIMIT = 1000
 # Konfliktarten, die ein Lauf selbst feststellt und auch wieder als behoben markiert
-RUN_CONFLICTS = ("duplicate_email", "no_email", "ambiguous_match", "admin_missing")
+RUN_CONFLICTS = ("duplicate_email", "no_email", "ambiguous_match", "admin_missing", "apply_error")
 
 
 def hash_input(content: str) -> str:
@@ -164,6 +164,8 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
                 skipped_inactive += 1
                 continue
             mid = stable("member_ext", rec.external_id)
+            if mid in current:  # Wiedereintritt nach der Anonymisierung: die alte Person bleibt anonym (H1)
+                mid = uuid7()
             name = _name(rec.first_name, rec.last_name, f"Mitglied {rec.external_id}")
             changes.append(Change("new", mid, name, rec, {
                 "first_name": (None, rec.first_name), "last_name": (None, rec.last_name),
@@ -276,48 +278,64 @@ def sync_department_rudel(conn: Connection) -> tuple[int, int]:
     return len(added), len(removed)
 
 
+def _apply_change(conn: Connection, c: Change, run_id: UUID) -> None:
+    f = c.fields
+    if c.op == "new":
+        rec = c.record
+        assert rec is not None
+        conn.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, email, status,
+                                                 joined_year, external_id)
+                             VALUES (:id, :dn, :fn, :ln, :e, 'active', :y, :x)"""),
+                     {"id": c.member_id, "dn": c.name, "fn": rec.first_name, "ln": rec.last_name,
+                      "e": rec.emails[0][1] if rec.emails else None, "y": rec.joined_year,
+                      "x": rec.external_id})
+        _set_emails(conn, c.member_id, rec.emails)
+        _set_departments(conn, c.member_id, f["departments"][1])
+        emit(conn, "MemberProvisioned", "member", c.member_id, None,
+             {"external_id": rec.external_id, "run_id": run_id})
+        return
+    sets = {k: f[k][1] for k in ("first_name", "last_name", "joined_year", "external_id") if k in f}
+    if "emails" in f:
+        sets["email"] = f["emails"][1][0][1] if f["emails"][1] else None
+        _set_emails(conn, c.member_id, f["emails"][1])
+    if "departments" in f:
+        _set_departments(conn, c.member_id, f["departments"][1])
+    if c.op == "deactivate":
+        sets |= {"status": "inactive", "deactivated_at": datetime.now(UTC)}
+    elif c.op == "reactivate":
+        sets |= {"status": "active", "deactivated_at": None}
+    if sets:
+        assign = ", ".join(f"{k} = :{k}" for k in sets)
+        conn.execute(text(f"UPDATE member SET {assign}, updated_at = now() WHERE id = :id"),
+                     {**sets, "id": c.member_id})
+    if c.op == "deactivate":
+        deactivate_access(conn, c.member_id)
+        emit(conn, "MemberDeactivated", "member", c.member_id, None, {"run_id": run_id})
+    elif c.op == "reactivate":
+        emit(conn, "MemberReactivated", "member", c.member_id, None, {"run_id": run_id})
+    else:
+        emit(conn, "MemberUpdated", "member", c.member_id, None, {"fields": sorted(f), "run_id": run_id})
+
+
 def apply(conn: Connection, p: Plan, run_id: UUID) -> dict:
-    """Führt einen Plan aus (in der Transaktion des Aufrufers); liefert die neu aufgetretenen Konflikte."""
+    """Führt einen Plan aus (in der Transaktion des Aufrufers); liefert die neu aufgetretenen Konflikte. Jede Person in
+    einem eigenen Savepoint: Ein unerwarteter Fehler bei einer Person hält die anderen nicht auf und wird ein Konflikt
+    mit Person und Fehlerart (H1), statt den ganzen Lauf scheitern zu lassen."""
+    errors = []
     for c in p.changes:
-        f = c.fields
-        if c.op == "new":
+        try:
+            with conn.begin_nested():
+                _apply_change(conn, c, run_id)
+        except Exception as e:
+            log.exception("Abgleich: %s (%s) nicht übernommen", c.member_id, c.op)
             rec = c.record
-            assert rec is not None
-            conn.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, email, status,
-                                                     joined_year, external_id)
-                                 VALUES (:id, :dn, :fn, :ln, :e, 'active', :y, :x)"""),
-                         {"id": c.member_id, "dn": c.name, "fn": rec.first_name, "ln": rec.last_name,
-                          "e": rec.emails[0][1] if rec.emails else None, "y": rec.joined_year,
-                          "x": rec.external_id})
-            _set_emails(conn, c.member_id, rec.emails)
-            _set_departments(conn, c.member_id, f["departments"][1])
-            emit(conn, "MemberProvisioned", "member", c.member_id, None,
-                 {"external_id": rec.external_id, "run_id": run_id})
-            continue
-        sets = {k: f[k][1] for k in ("first_name", "last_name", "joined_year", "external_id") if k in f}
-        if "emails" in f:
-            sets["email"] = f["emails"][1][0][1] if f["emails"][1] else None
-            _set_emails(conn, c.member_id, f["emails"][1])
-        if "departments" in f:
-            _set_departments(conn, c.member_id, f["departments"][1])
-        if c.op == "deactivate":
-            sets |= {"status": "inactive", "deactivated_at": datetime.now(UTC)}
-        elif c.op == "reactivate":
-            sets |= {"status": "active", "deactivated_at": None}
-        if sets:
-            assign = ", ".join(f"{k} = :{k}" for k in sets)
-            conn.execute(text(f"UPDATE member SET {assign}, updated_at = now() WHERE id = :id"),
-                         {**sets, "id": c.member_id})
-        if c.op == "deactivate":
-            deactivate_access(conn, c.member_id)
-            emit(conn, "MemberDeactivated", "member", c.member_id, None, {"run_id": run_id})
-        elif c.op == "reactivate":
-            emit(conn, "MemberReactivated", "member", c.member_id, None, {"run_id": run_id})
-        else:
-            emit(conn, "MemberUpdated", "member", c.member_id, None, {"fields": sorted(f), "run_id": run_id})
+            errors.append({"kind": "apply_error", "key": f"ext:{rec.external_id}" if c.op == "new" and rec
+                           else f"member:{c.member_id}", "member_ids": [str(c.member_id)],
+                           "email": rec.emails[0][1] if rec and rec.emails else None,
+                           "detail": f"{c.name}: nicht übernommen ({type(e).__name__}), bitte prüfen"})
     added, removed = sync_department_rudel(conn)
-    new_conflicts = record_conflicts(conn, p.conflicts)
-    return {"rudel_added": added, "rudel_removed": removed, "new_conflicts": new_conflicts}
+    new_conflicts = record_conflicts(conn, p.conflicts + errors)
+    return {"rudel_added": added, "rudel_removed": removed, "new_conflicts": new_conflicts, "apply_errors": len(errors)}
 
 
 def record_conflicts(conn: Connection, conflicts: list[dict]) -> int:
@@ -512,11 +530,41 @@ def check_token(now: datetime | None = None) -> bool:
 
 
 def cleanup(conn: Connection) -> None:
-    """CSV-Inhalte nach 7 Tagen leeren, Läufe nach einem Jahr löschen, Login-Konflikte nach 30 Tagen schließen."""
+    """CSV-Inhalte nach 7 Tagen leeren, Läufe nach einem Jahr löschen, Login-Konflikte nach 30 Tagen schließen
+    (SPEC F-ADM-04: die Liste zeigt die letzten 30 Tage) und erledigte Konflikte 30 Tage danach löschen (M4)."""
     conn.execute(text("""UPDATE sync_run SET input = NULL
                          WHERE input IS NOT NULL AND created_at < now() - interval '7 days'"""))
     conn.execute(text("DELETE FROM sync_run WHERE created_at < now() - interval '1 year'"))
+    conn.execute(text("DELETE FROM sync_conflict WHERE resolved_at < now() - interval '30 days'"))
     conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolution = 'abgelaufen'
                          WHERE kind = 'login_rejected' AND resolved_at IS NULL
                            AND last_seen_at < now() - interval '30 days'"""))
+
+
+def forget(conn: Connection, member_id: UUID, external_id: str | None, subs: list[str]) -> None:
+    """Anonymisierung: Konflikte behalten nur IDs (Text, Adresse und adressbasierter Schlüssel weg), aus den
+    Berichten der Abgleiche fallen alle Einträge der Person."""
+    conn.execute(text("""
+        UPDATE sync_conflict SET email = NULL, detail = NULL,
+          key = CASE WHEN kind = 'duplicate_email' THEN 'anonymisiert:' || id ELSE key END
+        WHERE CAST(:m AS uuid) = ANY(member_ids) OR zitadel_sub = ANY(:s)"""), {"m": str(member_id), "s": subs})
+
+    def mine(x: object) -> bool:
+        if not isinstance(x, dict):
+            return False
+        return (x.get("member_id") == str(member_id) or str(member_id) in (x.get("member_ids") or [])
+                or (external_id is not None and x.get("external_id") == external_id))
+
+    def strip(v: object) -> object:
+        if isinstance(v, list):
+            return [strip(x) for x in v if not mine(x)]
+        if isinstance(v, dict):
+            return {k: strip(x) for k, x in v.items()}
+        return v
+
+    pat = [f"%{member_id}%"] + ([f'%"{external_id}"%'] if external_id else [])
+    for r in conn.execute(text("SELECT id, report FROM sync_run WHERE CAST(report AS text) LIKE ANY(:p)"),
+                          {"p": pat}).all():
+        conn.execute(text("UPDATE sync_run SET report = CAST(:r AS jsonb) WHERE id = :id"),
+                     {"id": r.id, "r": json.dumps(strip(r.report))})
 

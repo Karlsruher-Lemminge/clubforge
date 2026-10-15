@@ -98,7 +98,8 @@ def match_member(claims: dict) -> UUID:
     Zuerst die bekannte Identität (`zitadel_sub`; die Provisionierung setzt sie schon vor der ersten Anmeldung) und die
     manuelle Zuordnung (identity_override, F-ADM-04), sonst die bestätigte Adresse gegen alle Adressen der Quelle
     (member_email), beides über cf_match_member. Passt die Adresse auf mehrere Mitglieder, entscheidet nur ein einziges
-    aktives darunter; sonst Konflikt. Abgelehnte Anmeldungen sehen die Vereins-Admins (cf_note_login_rejection, eigene
+    aktives darunter; sonst Konflikt. Hat das Mitglied schon eine andere Identität, reicht die Adresse nicht
+    (Konflikt). Abgelehnte Anmeldungen sehen die Vereins-Admins (cf_note_login_rejection, eigene
     Transaktion)."""
     sub = claims["sub"]
     email = normalize_email(claims.get("email")) or ""
@@ -116,6 +117,10 @@ def match_member(claims: dict) -> UUID:
             problem = Problem(409, "member_conflict", "Adresse passt auf mehrere Mitglieder")
         elif rows[0].status != "active":
             problem = Problem(403, "not_member", "Mitgliedschaft nicht aktiv")
+        elif rows[0].by_email and rows[0].zitadel_sub is not None and rows[0].zitadel_sub != sub:
+            # zweite Identität nur über die Adresse (M2): nicht still übernehmen; Admins ordnen sie bei Bedarf über
+            # identity_override zu
+            problem = Problem(409, "member_conflict", "Für dieses Mitglied ist schon eine andere Anmeldung hinterlegt")
         if problem is None:
             m = rows[0]
             blocked = conn.execute(text("SELECT app_blocked_at FROM member WHERE id = :id"), {"id": m.id}).scalar()

@@ -74,6 +74,7 @@ def test_matrix_defaults_follow_the_spec():
         "event_created": (0, 0, 1, 1), "occurrence_changed": (1, 1, 1, 0), "occurrence_cancelled": (1, 1, 1, 0),
         "occurrence_uncancelled": (1, 0, 1, 0), "waitlist_promoted": (1, 1, 1, 0), "reminder": (1, 0, 0, 0),
         "min_participants": (1, 0, 1, 0), "commitment_set_for_me": (1, 0, 1, 0), "responsible_assigned": (1, 1, 1, 0),
+        "commitment_removed": (1, 0, 1, 0),
         "chat_message": (1, 0, 0, 1), "direct_message": (1, 0, 0, 1), "mention": (1, 1, 1, 1), "reaction": (0, 0, 1, 0),
         "rudel_join_request": (1, 0, 1, 0), "rudel_join_decided": (1, 0, 1, 0),
         "carpool_changed": (1, 0, 1, 0), "news_important": (1, 1, 1, 0), "report_result": (0, 0, 1, 0),
@@ -717,6 +718,19 @@ def test_uncancelled_and_commitment_set_for_me(owner, occ):
     run(owner, "CommitmentChanged", occ, {"member_id": str(MIA), "status": "going", "set_by": str(MIA)}, MIA)
     assert set(bells(owner, url)) == {OLE}
     assert deliveries(owner, url)[(OLE, "push")].body.endswith("Dabei")
+    clear(owner, url)
+
+
+def test_commitment_removed_by_anonymization_tells_responsibles(owner, occ):
+    """§ 10.4: Die Anonymisierung entfernt künftige Zusagen; die Verantwortlichen erfahren es (ohne Namen)."""
+    url = f"/termin/{occ}"
+    base = {"member_id": str(MIA), "status": "removed", "set_by": None, "source": "anonymized"}
+    run(owner, "CommitmentChanged", occ, {**base, "previous": "declined"})
+    assert bells(owner, url) == {}  # eine Absage ändert nichts an der Planung
+    run(owner, "CommitmentChanged", occ, {**base, "previous": "going"})
+    assert set(bells(owner, url)) == {TOM}
+    d = deliveries(owner, url)[(TOM, "push")]
+    assert d.title == "Zusage entfernt" and "Mia" not in (d.body or "")
     clear(owner, url)
 
 

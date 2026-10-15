@@ -169,6 +169,8 @@ services:
       CF_SMTP_PASSWORD: ${CF_SMTP_PASSWORD:-}
       CF_SMTP_SECURITY: ${CF_SMTP_SECURITY:-none}
       CF_MAIL_FROM: ${CF_MAIL_FROM:-}
+      # nur für den Marker smtp.sha256 (HMAC), damit er das SMTP-Passwort nicht verrät
+      CF_SECRET_KEY: ${CF_SECRET_KEY}
       CF_CLUB_NAME: ${CLUB_NAME:-Clubforge}
       # ohne BRAND_*-Angabe gilt die Vereinsmarke (dieselben CLUB_*-Werte wie für Web und App)
       CLUB_PRIMARY: ${CLUB_PRIMARY:-}
