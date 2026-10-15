@@ -67,7 +67,9 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "notification_delivery", "poll", "poll_option", "poll_vote", "poll_result", "ride",
           "ride_passenger",
           # Neuigkeiten (Migration 0016)
-          "news_post", "news_post_rudel", "news_reaction"]
+          "news_post", "news_post_rudel", "news_reaction",
+          # Anhänge und Strecken (Migration 0020); `file` nur auf dem Server, nicht im Vergleich
+          "attachment", "route"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).
@@ -261,6 +263,34 @@ class Visibility:
             return False
         return p["audience"] == "club" or bool(self.news_rudel[nid] & self.memberships[m])
 
+    # --- Anhänge und Strecken (Migration 0020): wie ihr Besitzer
+
+    def attachment(self, m: UUID, aid: UUID) -> bool:
+        """F-EVT-10, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04: sichtbar, wer den Besitzer sieht; Profilbilder alle."""
+        a = self.ds.rows["attachment"][aid]
+        o = a["owner_id"]
+        match a["owner_type"]:
+            case "event":
+                return self.event(m, o)
+            case "occurrence":
+                return self.occurrence(m, o)
+            case "message":
+                return self.message(m, o)
+            case "news_post":
+                return self.news(m, o)
+        return True  # member: Profilbild wie das Verzeichnis
+
+    def attachment_synced(self, aid: UUID, vis: dict, occs: set, msgs: set) -> bool:
+        """Im Sync wie der Besitzer: Events ohne Fenster, Termine im Fenster oder mit eigener Zusage, Nachrichten im
+        Fenster, Neuigkeiten und Profilbilder immer."""
+        a = self.ds.rows["attachment"][aid]
+        match a["owner_type"]:
+            case "occurrence":
+                return a["owner_id"] in occs
+            case "message":
+                return a["owner_id"] in msgs
+        return aid in vis["attachment"]
+
     # --- Verzeichnis und Profil (F-MEM)
 
     def _counts_for_sharing(self, rid: UUID) -> bool:
@@ -372,6 +402,8 @@ class Visibility:
             "news_post": {i for i in r["news_post"] if self.news(m, i)},
             "news_post_rudel": {i for i, x in r["news_post_rudel"].items() if self.news(m, x["news_post_id"])},
             "news_reaction": {i for i, x in r["news_reaction"].items() if self.news(m, x["news_post_id"])},
+            "attachment": {i for i in r["attachment"] if self.attachment(m, i)},
+            "route": {i for i, x in r["route"].items() if self.attachment(m, x["attachment_id"])},
         }
 
     def synced(self, m: UUID) -> dict[str, set[UUID]]:
@@ -431,4 +463,6 @@ class Visibility:
             # Neuigkeiten ohne Fenster; die Ziel-Rudel nur als Anzeige-Kopie news_post.rudel_ids
             "news_post": vis["news_post"],
             "news_reaction": vis["news_reaction"],
+            "attachment": (atts := {i for i in vis["attachment"] if self.attachment_synced(i, vis, occs, msgs)}),
+            "route": {i for i in vis["route"] if r["route"][i]["attachment_id"] in atts},
         }

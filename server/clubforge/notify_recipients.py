@@ -122,6 +122,30 @@ def _series_location_changed(ctx: Ctx) -> Iterable[Notice]:
         yield Notice(m, "Termin geändert", body, f"/termin/{first.id}", starts_at=first.start_at)
 
 
+def track_changed(ctx: Ctx) -> Iterable[Notice]:
+    """Strecke an einem Termin hinzugefügt oder geändert (SPEC.md § 5, F-EVT-11): an alle mit Zusage „Dabei“. Hängt
+    die Strecke am Event, je Person der nächste kommende Termin ohne eigene Strecken (die ersetzen die des Events)."""
+    route = ctx.conn.execute(text("SELECT name FROM route WHERE id = :r"),
+                             {"r": _uuid(ctx.payload["route_id"])}).one_or_none()
+    if route is None:
+        return
+    at_event = ctx.ev.aggregate_type == "event"
+    rows = ctx.conn.execute(
+        text(f"""SELECT DISTINCT ON (c.member_id) o.id, o.start_at, coalesce(o.title_override, e.title) AS title,
+                        c.member_id
+                 FROM occurrence o JOIN event e ON e.id = o.event_id AND e.deleted_at IS NULL
+                 JOIN commitment c ON c.occurrence_id = o.id AND c.status = 'going'
+                 WHERE {'o.event_id' if at_event else 'o.id'} = :x AND o.start_at > :now AND o.cancelled_at IS NULL
+                   {"AND NOT EXISTS (SELECT 1 FROM route r WHERE r.owner_type = 'occurrence' AND r.owner_id = o.id "
+                    "AND r.status = 'ok')"
+                    if at_event else ""}
+                 ORDER BY c.member_id, o.start_at"""), {"x": ctx.aggregate_id, "now": ctx.now}).all()
+    title = "Strecke hinzugefügt" if ctx.ev.type == "RouteAdded" else "Strecke geändert"
+    for r in sorted(rows, key=lambda x: str(x.member_id)):
+        yield Notice(r.member_id, title, f"{r.title}, {fmt_when(r.start_at)}: {route.name}", f"/termin/{r.id}",
+                     starts_at=r.start_at)
+
+
 def occurrence_cancelled(ctx: Ctx) -> Iterable[Notice]:
     occ = occurrence_info(ctx.conn, ctx.aggregate_id)
     if occ is None:

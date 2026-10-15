@@ -18,6 +18,7 @@ from sqlalchemy import Connection, text
 from .db import engine
 from .delivery import deliver_once
 from .events import materialize_all
+from .files import purge_files
 from .ids import uuid7
 from .news import publish_due
 from .notify import notifications, reminders_once
@@ -148,6 +149,10 @@ def main() -> None:
                     polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
                 except Exception:
                     log.exception("Fehler bei Fristende oder Erinnerung der Umfragen")
+                try:  # Anhänge: Dateien entfernter Anhänge und nie angehängte Uploads aus S3 löschen
+                    purge_files()
+                except Exception:
+                    log.exception("Fehler beim Löschen von Dateien")
                 reminders_once()
                 last_reminders = time.time()
             # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus

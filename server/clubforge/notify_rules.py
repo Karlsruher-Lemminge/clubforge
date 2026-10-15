@@ -40,6 +40,11 @@ RULES: list[Rule] = [
     Rule("reminder", "Erinnerung vor Termin", "Zusagen", push=True),
     Rule("min_participants", "Mindestteilnehmer nicht erreicht (24 h vorher)", "Verantwortliche", push=True,
          bell=True),
+    # Strecken (F-EVT-11): Push nur, wenn der Termin in weniger als 24 Stunden beginnt
+    Rule("track_changed", "Strecke an einem Termin hinzugefügt oder geändert", "Termine",
+         ("RouteAdded", "RouteChanged"),
+         push=True, bell=True, push_when=starts_within(timedelta(hours=24)),
+         hint="Push nur, wenn der Termin in weniger als 24 Stunden beginnt", recipients=r.track_changed),
     # ---- Unterhaltungen
     Rule("chat_message", "Neue Nachricht in abonnierter Unterhaltung", "Unterhaltungen", ("MessagePosted",),
          push=True, digest=True, hint="Mehrere Nachrichten derselben Unterhaltung werden gebündelt",
@@ -81,8 +86,6 @@ RULES: list[Rule] = [
 
 # Vorbereitet, ohne Empfänger-Funktion: die zugehörigen Funktionen gibt es noch nicht.
 PLANNED: list[Rule] = [
-    Rule("track_changed", "Strecke an einem Termin hinzugefügt oder geändert", "Termine", push=True, bell=True,
-         push_when=starts_within(timedelta(hours=24))),
     Rule("report_new", "Neue Meldung", "Moderation", push=True, mail=True, bell=True),
     Rule("report_escalated", "Meldung seit 48 h offen (Eskalation)", "Moderation", push=True, mail=True, bell=True),
     Rule("report_result", "Ergebnis meiner Meldung", "Moderation", bell=True),
