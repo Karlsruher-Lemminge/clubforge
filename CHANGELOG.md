@@ -30,6 +30,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Offene Umfragen** auf der Startseite: Umfragen, bei denen man noch nicht abgestimmt hat.
 - Benachrichtigungen „Neue Umfrage in abonnierter Unterhaltung“ und „Umfrage-Erinnerung“ (24 Stunden vor der Frist an
   alle, die noch nicht abgestimmt haben), einzeln einstellbar.
+- **Neuigkeiten.** Wer darf (Vorstand für den ganzen Verein, Rudel-Admins für ihr Rudel), schreibt Ankündigungen mit Titel
+  und Text (fett, kursiv, Links, Listen, Überschriften) an den Verein oder an ein oder mehrere Rudel – sofort, als Entwurf
+  oder zu einem festen Zeitpunkt. Optionen: oben anheften bis zu einem Datum, Kommentare erlauben, „Wichtig“. Die
+  Startseite zeigt angeheftete und die neuesten drei, „Alle Neuigkeiten“ lässt sich nach Rudel filtern; Mitglieder
+  reagieren mit Emojis und kommentieren. Benachrichtigung „Neue Neuigkeit“ per Push und Glocke. „Wichtig“ dürfen nur
+  Vereinsrollen mit Freigabe (Vorstand) setzen, nach der Rückfrage „An N Personen senden?“; die Mail geht dann an alle in
+  der Zielgruppe, auch an Personen, die Mails abgeschaltet haben. Neuigkeiten erscheinen in der Suche.
 
 ## [0.1.1] - 2026-10-14
 

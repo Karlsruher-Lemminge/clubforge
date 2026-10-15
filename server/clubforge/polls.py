@@ -166,6 +166,8 @@ def poll_create(conn: Connection, actor: UUID, cmd: PollCreate) -> dict:
         if cmd.occurrence_id is None and cmd.ride_id is None:
             raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
         conv = _lazy_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id, cmd.ride_id)
+    if conv.kind == "news":
+        raise Problem(422, "invalid_command", "In Kommentaren zu Neuigkeiten gibt es keine Umfragen")
     _check_can_post(conn, actor, conv)
     if conv.kind in ("channel", "topic") and not authz.db_has_capability(conn, actor, conv.rudel_id, "POLL_CREATE"):
         raise Problem(403, "forbidden",

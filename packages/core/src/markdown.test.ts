@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+
+import { markdownToPlain, parseInline, parseMarkdown, safeHref } from './markdown';
+
+describe('markdown-light', () => {
+  it('parses bold, italic and nesting', () => {
+    expect(parseInline('ein **fettes *und kursives* Wort**!')).toEqual([
+      { type: 'text', text: 'ein ' },
+      {
+        type: 'bold',
+        children: [{ type: 'text', text: 'fettes ' }, { type: 'italic', children: [{ type: 'text', text: 'und kursives' }] }, { type: 'text', text: ' Wort' }],
+      },
+      { type: 'text', text: '!' },
+    ]);
+    expect(parseInline('_kursiv_ und __fett__')).toEqual([
+      { type: 'italic', children: [{ type: 'text', text: 'kursiv' }] },
+      { type: 'text', text: ' und ' },
+      { type: 'bold', children: [{ type: 'text', text: 'fett' }] },
+    ]);
+  });
+
+  it('leaves unmatched markers and snake_case alone', () => {
+    expect(parseInline('2 * 3 = 6')).toEqual([{ type: 'text', text: '2 * 3 = 6' }]);
+    expect(parseInline('datei_name_neu')).toEqual([{ type: 'text', text: 'datei_name_neu' }]);
+    expect(parseInline('**offen')).toEqual([{ type: 'text', text: '**offen' }]);
+  });
+
+  it('allows only http(s) and mailto links', () => {
+    expect(parseInline('[Seite](https://example.org/a?b=1)')).toEqual([
+      { type: 'link', href: 'https://example.org/a?b=1', children: [{ type: 'text', text: 'Seite' }] },
+    ]);
+    expect(parseInline('[Mail](mailto:vorstand@example.org)')[0]).toMatchObject({ type: 'link', href: 'mailto:vorstand@example.org' });
+    expect(parseInline('[böse](javascript:alert(1))')).toEqual([{ type: 'text', text: 'böse' }, { type: 'text', text: ')' }]);
+    expect(parseInline('[Datei](file:///etc/passwd)')).toEqual([{ type: 'text', text: 'Datei' }]);
+    expect(safeHref('JavaScript:alert(1)')).toBeNull();
+    expect(safeHref('https://example.org')).toBe('https://example.org');
+  });
+
+  it('links bare URLs without trailing punctuation', () => {
+    expect(parseInline('Siehe https://example.org/x.')).toEqual([
+      { type: 'text', text: 'Siehe ' },
+      { type: 'link', href: 'https://example.org/x', children: [{ type: 'text', text: 'https://example.org/x' }] },
+      { type: 'text', text: '.' },
+    ]);
+  });
+
+  it('builds headings, paragraphs and lists', () => {
+    const src = '# Titel\nErste Zeile\nzweite Zeile\n\n- eins\n- **zwei**\n1. erstens\n2. zweitens\n\n### Ende';
+    expect(parseMarkdown(src)).toEqual([
+      { type: 'heading', level: 1, children: [{ type: 'text', text: 'Titel' }] },
+      { type: 'paragraph', children: [{ type: 'text', text: 'Erste Zeile\nzweite Zeile' }] },
+      { type: 'list', ordered: false, items: [[{ type: 'text', text: 'eins' }], [{ type: 'bold', children: [{ type: 'text', text: 'zwei' }] }]] },
+      { type: 'list', ordered: true, items: [[{ type: 'text', text: 'erstens' }], [{ type: 'text', text: 'zweitens' }]] },
+      { type: 'heading', level: 3, children: [{ type: 'text', text: 'Ende' }] },
+    ]);
+    expect(parseMarkdown('#### kein Titel')).toEqual([{ type: 'paragraph', children: [{ type: 'text', text: '#### kein Titel' }] }]);
+    expect(parseMarkdown('')).toEqual([]);
+  });
+
+  it('renders plain text previews', () => {
+    expect(markdownToPlain('## Hallo\n**Alle** sind [eingeladen](https://example.org).\n\n- Sekt\n- Saft')).toBe(
+      'Hallo Alle sind eingeladen. • Sekt • Saft',
+    );
+  });
+});

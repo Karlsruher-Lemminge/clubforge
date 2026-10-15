@@ -239,7 +239,7 @@ export interface MessageRow {
   poll_kind: string | null;
 }
 
-export type ChatKind = 'channel' | 'topic' | 'event' | 'dm' | 'ride';
+export type ChatKind = 'channel' | 'topic' | 'event' | 'dm' | 'ride' | 'news';
 
 export interface ChatRow {
   id: string;
@@ -270,6 +270,8 @@ export interface ChatRow {
   last_deleted_at: string | null;
   last_author_id: string | null;
   last_author: string | null;
+  /** Kommentare zu einer Neuigkeit: deren Titel */
+  news_title?: string | null;
 }
 
 export interface ConversationRow {
@@ -301,6 +303,9 @@ export interface ConversationRow {
   notify_level: 'all' | 'mentions' | 'muted' | null;
   last_read_at: string | null;
   draft: string | null;
+  news_title?: string | null;
+  /** Kommentare erlaubt (nur kind = news) */
+  news_comments?: number | null;
 }
 
 export interface TopicRow {
@@ -313,8 +318,10 @@ export interface TopicRow {
 }
 
 /** Titel nach F-CHAT-02 AK2: Rudel-Name bei Kanälen, Betreff bei Themen, „Termin · Datum“ bei Event-Chats, „Fahrt · Termin · Datum“ bei Fahrt-Chats. */
-export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | 'event_title' | 'event_start' | 'dm_names'>): string {
+export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | 'event_title' | 'event_start' | 'dm_names' | 'news_title'>): string {
   switch (c.kind) {
+    case 'news':
+      return c.news_title ?? 'Neuigkeit';
     case 'channel':
       return c.rudel_name ?? 'Kanal';
     case 'topic':

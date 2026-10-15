@@ -130,6 +130,23 @@ export interface CommandPayloads {
   'poll.reopen': { poll_id: string };
   /** Online-only: Termin aus einer Option der Terminfindung, `event` wie bei event.create */
   'poll.create_event': { poll_id: string; option_id: string; commit_yes: boolean; event: Record<string, unknown> };
+  /** Neuigkeiten (F-NEWS): online-only außer `news.set_reaction`. „Wichtig“ verlangt die bestätigte Empfängerzahl. */
+  'news.create': NewsInput & { id: string; publish?: NewsPublishMode; publish_at?: string | null; confirm_recipients?: number | null };
+  'news.update': NewsInput & { news_post_id: string; publish?: NewsPublishMode | null; publish_at?: string | null; confirm_recipients?: number | null };
+  'news.publish': { news_post_id: string; publish_at?: string | null; confirm_recipients?: number | null };
+  'news.delete': { news_post_id: string };
+  'news.set_reaction': { news_post_id: string; emoji: string; on: boolean };
+}
+
+export type NewsPublishMode = 'draft' | 'now' | 'scheduled';
+export interface NewsInput {
+  title: string;
+  body: string;
+  audience: 'club' | 'rudel';
+  rudel_ids: string[];
+  pinned_until: string | null;
+  important: boolean;
+  comments_enabled: boolean;
 }
 
 /** Option einer Umfrage; bei Terminfindung `starts_at` (ISO mit Z), optional `ends_at` (Zeitspanne) oder `all_day`. */
@@ -209,6 +226,8 @@ export interface SendOptions {
   occurrenceId?: string;
   /** Fahrt, wenn `conversationId` der (noch nicht vorhandene) Fahrt-Chat ist */
   rideId?: string;
+  /** Neuigkeit, wenn `conversationId` die (noch nicht vorhandene) Kommentar-Unterhaltung ist */
+  newsPostId?: string;
 }
 
 export async function sendMessage(db: AbstractPowerSyncDatabase, me: string, conversationId: string, body: string, opts: SendOptions = {}) {
@@ -234,6 +253,15 @@ export async function sendMessage(db: AbstractPowerSyncDatabase, me: string, con
         );
       }
     }
+    if (opts.newsPostId) {
+      const conv = await tx.getOptional('SELECT id FROM conversation WHERE id = ?', [conversationId]);
+      if (!conv) {
+        await tx.execute(
+          "INSERT INTO conversation (id, kind, news_post_id, locked, admins_only_post, created_by, participant_ids, created_at) VALUES (?, 'news', ?, 0, 0, ?, '[]', ?)",
+          [conversationId, opts.newsPostId, me, now],
+        );
+      }
+    }
     await tx.execute(
       'INSERT INTO message (id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       [id, conversationId, me, body, opts.replyTo ?? null, JSON.stringify(mentions), 'none', now],
@@ -251,6 +279,7 @@ export async function sendMessage(db: AbstractPowerSyncDatabase, me: string, con
         ...(opts.mentionAll ? { mention_all: true } : {}),
         ...(opts.occurrenceId ? { occurrence_id: opts.occurrenceId } : {}),
         ...(opts.rideId ? { ride_id: opts.rideId } : {}),
+        ...(opts.newsPostId ? { news_post_id: opts.newsPostId } : {}),
       },
       id,
     );
@@ -911,4 +940,28 @@ export async function addPollOption(db: AbstractPowerSyncDatabase, me: string, p
     await enqueue(tx, 'poll.add_option', { poll_id: pollId, option: full }, pollId);
   });
   return full.id;
+}
+// ---------------------------------------------------------------- Neuigkeiten (F-NEWS)
+
+/** Kommentare zu einer Neuigkeit: deterministische ID wie der Event-Chat (server/clubforge/chats.py). */
+export const newsChatId = (newsPostId: string): string => stableId('news_chat', newsPostId);
+
+/** Reaktion auf eine Neuigkeit (offline, F-NEWS-02 AK2); die ID rechnen Gerät und Server gleich. */
+export async function setNewsReaction(db: AbstractPowerSyncDatabase, me: string, newsPostId: string, emoji: string, on: boolean) {
+  const id = stableId('news_reaction', newsPostId, me, emoji);
+  await db.writeTransaction(async (tx) => {
+    const exists = await tx.getOptional('SELECT id FROM news_reaction WHERE id = ?', [id]);
+    if (on && !exists) {
+      await tx.execute('INSERT INTO news_reaction (id, news_post_id, member_id, emoji, created_at) VALUES (?, ?, ?, ?, ?)', [
+        id,
+        newsPostId,
+        me,
+        emoji,
+        nowIso(),
+      ]);
+    } else if (!on) {
+      await tx.execute('DELETE FROM news_reaction WHERE id = ?', [id]);
+    }
+    await enqueue(tx, 'news.set_reaction', { news_post_id: newsPostId, emoji, on }, newsPostId);
+  });
 }

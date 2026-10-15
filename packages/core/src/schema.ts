@@ -67,7 +67,8 @@ const department = new Table({ name: column.text, sort: column.integer });
 /** Vereinseigene Orte (F-EVT-09) */
 const place = new Table({ name: column.text, address: column.text, lat: column.real, lon: column.real, archived_at: column.text });
 
-const club_role = new Table({ name: column.text, description: column.text, show_in_profile: column.integer });
+/** may_send_important: Rolle darf Neuigkeiten als „Wichtig“ verschicken (F-NEWS-01 AK2) */
+const club_role = new Table({ name: column.text, description: column.text, show_in_profile: column.integer, may_send_important: column.integer });
 
 const member_role = new Table({ member_id: column.text, club_role_id: column.text }, { indexes: { member: ['member_id'] } });
 
@@ -175,7 +176,7 @@ const ride = new Table(
 const ride_passenger = new Table({ ride_id: column.text, member_id: column.text, joined_at: column.text }, { indexes: { ride: ['ride_id'], member: ['member_id'] } });
 
 /**
- * kind: channel | topic | event | dm | ride. participant_ids: JSON-Array der Beteiligten (DM; Fahrt-Chat: alle, die je
+ * kind: channel | topic | event | dm | ride | news. participant_ids: JSON-Array der Beteiligten (DM; Fahrt-Chat: alle, die je
  * dabei waren), sonst [].
  */
 const conversation = new Table(
@@ -184,6 +185,8 @@ const conversation = new Table(
     rudel_id: column.text,
     occurrence_id: column.text,
     ride_id: column.text,
+    /** Kommentare zu dieser Neuigkeit (kind = news) */
+    news_post_id: column.text,
     subject: column.text,
     locked: column.integer,
     admins_only_post: column.integer,
@@ -303,6 +306,34 @@ const poll_vote = new Table(
 /** Zahlen je Umfrage, vom Server gepflegt (`id` = Umfrage): counts = JSON {option_id: {yes, maybe, no}}, voters = Personen. */
 const poll_result = new Table({ counts: column.text, voters: column.integer, updated_at: column.text });
 
+/**
+ * Neuigkeiten (F-NEWS): veröffentlichte meiner Zielgruppen und die eigenen (auch Entwürfe: published = 0, geplant mit
+ * publish_at). rudel_ids: JSON-Array der Ziel-Rudel (Anzeige-Kopie), body: Markdown-light.
+ */
+const news_post = new Table(
+  {
+    title: column.text,
+    body: column.text,
+    audience: column.text,
+    rudel_ids: column.text,
+    pinned_until: column.text,
+    important: column.integer,
+    comments_enabled: column.integer,
+    publish_at: column.text,
+    published: column.integer,
+    published_at: column.text,
+    author_id: column.text,
+    edited_at: column.text,
+    created_at: column.text,
+  },
+  { indexes: { published: ['published_at'] } },
+);
+
+const news_reaction = new Table(
+  { news_post_id: column.text, member_id: column.text, emoji: column.text, created_at: column.text },
+  { indexes: { post: ['news_post_id'] } },
+);
+
 /** Command-Queue (SPEC-v2 § 2.5): landet nur in der Upload-Queue, nicht in der lokalen Datenbank. */
 const command_queue = new Table({ name: column.text, payload: column.text, created_at: column.text }, { insertOnly: true });
 
@@ -352,6 +383,8 @@ export const AppSchema = new Schema({
   poll_option,
   poll_vote,
   poll_result,
+  news_post,
+  news_reaction,
   command_queue,
   pending_command,
   command_result,

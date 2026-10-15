@@ -161,6 +161,8 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 >
 > **Stand 2026-10-15**: A2 (Umfragen und Terminfindung, F-POLL-01…03, dazu F-HOME AK5 „Offene Umfragen“) ist vorgezogen und im Web umgesetzt, abgedeckt durch Server-, Contract- und E2E-Tests (`21-umfragen`). Bewusste Abweichung: „Ergebnis nach eigener Stimme“ setzt nur die App durch. Offen wie oben: iOS/Android, i18n, Maestro.
 
+> **Stand 2026-10-15, A3 Neuigkeiten** (F-NEWS-01/02, Migration 0016): im Web umgesetzt mit Server-, Contract- und E2E-Test (`23-neuigkeiten`). Schreiben an Verein oder Rudel, Entwurf, zeitgesteuert (Worker-Job), Anheften, „Wichtig“ mit bestätigter Empfängerzahl und erzwungener Mail, Reaktionen, Kommentare als Unterhaltung `news`, Suche. Offen: Bilder und Anhänge (kommen mit „Anhänge“), Mail-Digest (A5, gibt es noch nicht), Karte im Rudel-Kanal (F-RUD-02 AK3), Prüfung auf iOS und Android.
+
 | # | Scheibe | Spec | Besonderheiten |
 |---|---|---|---|
 | P1 | Verzeichnis und Profil | F-MEM | Projektionen `sync_member_public` und `sync_member_rudel_field`; `consent_log` |
