@@ -38,6 +38,11 @@ streams:
       - SELECT id, member_id, field, old_visibility, new_visibility, at FROM consent_log WHERE member_id = auth.user_id()
       # eigene Umfrage-Stimmen (F-POLL), auch anonyme; die anderer kommen mit der Unterhaltung
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE member_id = auth.user_id()
+      # Moderation (F-CHAT-08, Migration 0018): eigene Meldungen mit Ergebnis, ohne Entscheidungsdetails und ohne Kopie des
+      # Inhalts; eigene nicht aufgehobene Sanktionen; Bestätigung der Verhaltensregeln
+      - SELECT id, target_type, target_id, reporter_id, reason, status, outcome, created_at, decided_at, updated_at FROM report WHERE reporter_id = auth.user_id()
+      - SELECT id, member_id, kind, rudel_id, until, reason, created_at, updated_at FROM member_sanction WHERE member_id = auth.user_id() AND lifted_at IS NULL
+      - SELECT id, member_id, rules_version, accepted_at FROM rules_acceptance WHERE member_id = auth.user_id()
 
   # ------------------------------------------------------------ Verein
   directory:
@@ -64,6 +69,8 @@ streams:
       - SELECT * FROM department
       - SELECT * FROM club_role
       - SELECT * FROM place
+      # aktuelle Verhaltensregeln (F-CHAT-08 AK10)
+      - SELECT id, version, body, contact, updated_at FROM club_rules
 
   # Kopfdaten aller nicht privaten Rudel inkl. Mitgliederzahl (F-RUD-01/03); member_count pflegt ein Trigger
   rudel_public:

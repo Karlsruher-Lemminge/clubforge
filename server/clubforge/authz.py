@@ -65,7 +65,7 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "member_profile_field", "consent_log", "sync_member_public", "sync_member_rudel_field", "member_department",
           "notification_pref", "member_setting", "rudel_notification_pref", "event_notification_pref",
           "notification_delivery", "poll", "poll_option", "poll_vote", "poll_result", "ride",
-          "ride_passenger"]
+          "ride_passenger", "report", "member_sanction", "club_rules", "rules_acceptance", "audit_log"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).
@@ -229,6 +229,16 @@ class Visibility:
         (Migration 0014)."""
         return self.occurrence(m, self.ds.rows["ride"][rid]["occurrence_id"])
 
+    # --- Moderation (F-CHAT-08, Migration 0018)
+
+    def is_club_admin(self, m: UUID) -> bool:
+        x = self.ds.rows["member"].get(m)
+        return bool(x and x["is_club_admin"] and x["status"] == "active")
+
+    def reviews(self, m: UUID, scope: str, rudel_id: UUID | None) -> bool:
+        """Meldungen prüfen: Vereins-Admins alle, Rudel-Admins die ihres Rudels (cf_reviews)."""
+        return self.is_club_admin(m) or (scope == "rudel" and rudel_id in self.admin_of[m])
+
     # --- Umfragen (F-POLL, Migration 0015): eine Umfrage ist eine Nachricht (poll.id = message.id)
 
     def poll_revealed(self, pid: UUID) -> bool:
@@ -353,6 +363,15 @@ class Visibility:
             "poll_option": {i for i, x in r["poll_option"].items() if self.message(m, x["poll_id"])},
             "poll_vote": {i for i in r["poll_vote"] if self.poll_vote(m, i)},
             "poll_result": {i for i in r["poll_result"] if self.poll_revealed(i) and self.message(m, i)},
+            # Moderation (Migration 0018): eigene Meldungen und die, die m prüft; Sanktionen dazu die des eigenen
+            # Admin-Bereichs; das Audit-Log nur Vereins-Admins
+            "report": {i for i, x in r["report"].items()
+                       if x["reporter_id"] == m or self.reviews(m, x["scope"], x["rudel_id"])},
+            "member_sanction": {i for i, x in r["member_sanction"].items()
+                                if x["member_id"] == m or self.is_club_admin(m) or x["rudel_id"] in self.admin_of[m]},
+            "club_rules": set(r["club_rules"]),
+            "rules_acceptance": {i for i, x in r["rules_acceptance"].items() if x["member_id"] == m},
+            "audit_log": set(r["audit_log"]) if self.is_club_admin(m) else set(),
         }
 
     def synced(self, m: UUID) -> dict[str, set[UUID]]:
@@ -409,4 +428,11 @@ class Visibility:
             "poll_vote": {i for i in vis["poll_vote"]
                           if r["poll_vote"][i]["member_id"] == m or r["poll_vote"][i]["poll_id"] in msgs},
             "poll_result": {i for i in vis["poll_result"] if i in msgs},
+            # Moderation: nur die eigenen Meldungen (ohne Entscheidungsdetails) und eigenen nicht aufgehobenen
+            # Sanktionen (Stream `me`); Warteschlange und Prüfansicht gehen über REST (SPEC-v2 § 2.3)
+            "report": {i for i in vis["report"] if r["report"][i]["reporter_id"] == m},
+            "member_sanction": {i for i in vis["member_sanction"] if r["member_sanction"][i]["member_id"] == m
+                                and r["member_sanction"][i]["lifted_at"] is None},
+            "club_rules": vis["club_rules"],
+            "rules_acceptance": vis["rules_acceptance"],
         }
