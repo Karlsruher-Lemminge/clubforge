@@ -163,6 +163,8 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 > **Stand 2026-10-15, A3 Neuigkeiten** (F-NEWS-01/02, Migration 0016): im Web umgesetzt mit Server-, Contract- und E2E-Test (`23-neuigkeiten`). Schreiben an Verein oder Rudel, Entwurf, zeitgesteuert (Worker-Job), Anheften, „Wichtig“ mit bestätigter Empfängerzahl und erzwungener Mail, Reaktionen, Kommentare als Unterhaltung `news`, Suche. Offen: Bilder und Anhänge (kommen mit „Anhänge“), Mail-Digest (A5, gibt es noch nicht), Karte im Rudel-Kanal (F-RUD-02 AK3), Prüfung auf iOS und Android.
 
+> **Stand 2026-10-15, Anhänge** (F-EVT-10/11, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04, SPEC.md § 8.7, Migration 0020): im Web umgesetzt mit Server-, Contract- und E2E-Test (`25-anhaenge`). Upload über REST mit Prüfung per Magic Bytes, Bilder als WebP ohne EXIF, Download über kurzlebige URL nach der Rechteprüfung, Löschen per Worker, GPX-Auswertung mit Höhenprofil und „Start und Ziel ausblenden“, Benachrichtigung „Strecke hinzugefügt oder geändert“, Profilbild. S3 ist optional (Hetzner produktiv, VaultS3 im Testsystem); ohne S3 meldet das Manifest `attachments: false`. Abweichungen: GPX wird beim Upload ausgewertet statt im Worker, Profilbilder werden auf dem Server mittig zugeschnitten. Offen: Kartenkacheln (Karte zeigt nur die Linie), PDF-Vorschau, Suchgruppe „Dateien“, Dateiauswahl in der nativen App, HEIC, Prüfung auf iOS und Android.
+
 | # | Scheibe | Spec | Besonderheiten |
 |---|---|---|---|
 | P1 | Verzeichnis und Profil | F-MEM | Projektionen `sync_member_public` und `sync_member_rudel_field`; `consent_log` |
@@ -248,6 +250,7 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.6 | 2026-10-15 | Stand der Umsetzung in § 5 um Anhänge ergänzt |
 | 0.5 | 2026-10-15 | Stand der Umsetzung in § 5 um A1 (Mitfahrten) ergänzt |
 | 0.4 | 2026-10-12 | P5 um selbstlöschende Nachrichten (F-CHAT-09) ergänzt; F8 um verschlüsselte Datenträger und Backups (NF-SEC-04) |
 | 0.3 | 2026-10-12 | Stand der Umsetzung in § 5 (P2, P3, P9) |

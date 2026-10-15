@@ -191,12 +191,13 @@ Jede Instanz veröffentlicht `https://<host>/.well-known/clubforge.json`:
                  "sync": "https://sync.karlsruher-lemminge.de",
                  "push_gateway": "https://push.clubforge.org" },
   "modules": ["rides", "polls", "news"],
+  "attachments": true,
   "extensions": [{ "id": "lemminge.turmberg", "ui_schema": 1, "min_app_version": "1.3.0" }],
   "legal": { "privacy": { "de": "…", "en": "…" }, "imprint": "…", "account_deletion": "…" }
 }
 ```
 
-Das Manifest ist öffentlich und enthält keine Mitgliederdaten. Es wird nur über HTTPS geladen und gecacht (ETag). Der Instanz-Host ist der Vertrauensanker.
+`attachments` sagt, ob die Instanz Object Storage für Anhänge eingerichtet hat (SPEC.md § 8.7); ohne blendet die App Anhänge, Strecken-Upload und Profilbild aus. Das Manifest ist öffentlich und enthält keine Mitgliederdaten. Es wird nur über HTTPS geladen und gecacht (ETag). Der Instanz-Host ist der Vertrauensanker.
 
 ### 5.2 Ablauf beim ersten Start
 
@@ -413,5 +414,6 @@ Bewusst **nicht** vorgeschlagen:
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.3 | 2026-10-15 | § 5.1 Manifest-Feld `attachments` (Object Storage eingerichtet) |
 | 0.2 | 2026-10-10 | § 10.1 Namensvorschläge mit Domain-Prüfung |
 | 0.1 | 2026-10-10 | Erster Entwurf: Produkt/Instanz, Konfiguration, de/en, Erweiterungsstufen, Vereinswahl in der App, Adapter, Push-Gateway und zentrale Dienste, Kosten für den Verein |
