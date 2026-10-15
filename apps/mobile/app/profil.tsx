@@ -9,7 +9,7 @@ import { useClubs } from '../src/clubs/context';
 import { useIsClubAdmin } from '../src/data';
 import { useMe, useSession } from '../src/session';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { Bell, Flag, Info, Pencil, Smartphone, Wrench } from '../src/ui/icons';
+import { Bell, CalendarDays, Flag, Info, Pencil, Smartphone, Wrench } from '../src/ui/icons';
 import { Avatar, Button, Group, ListRow, Screen, Section, Segmented, Text } from '../src/ui/kit';
 import { useTheme } from '../src/ui/theme';
 
@@ -144,6 +144,13 @@ export default function Profile() {
               title="Meldungen prüfen"
               subtitle="Warteschlange aller Meldungen und Verhaltensregeln pflegen."
               onPress={() => router.push('/admin/meldungen' as never)}
+            />
+            <ListRow
+              testID="profile-admin-gcal"
+              icon={CalendarDays}
+              title="Google-Kalender"
+              subtitle="Termine automatisch in die Google-Kalender des Vereins übertragen."
+              onPress={() => router.push('/admin/google-kalender' as never)}
             />
           </Group>
         ) : null}

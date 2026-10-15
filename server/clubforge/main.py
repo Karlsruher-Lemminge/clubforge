@@ -6,6 +6,7 @@ from . import (
     chats,
     commands,
     events,
+    gcal,
     ical,
     mail,
     manifest,
@@ -38,6 +39,7 @@ app.include_router(mail.router)
 app.include_router(moderation.router)
 app.include_router(news.router)
 app.include_router(participants.router)
+app.include_router(gcal.router)
 
 
 @app.get("/api/v1/healthz")

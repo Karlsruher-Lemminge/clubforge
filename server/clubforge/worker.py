@@ -19,6 +19,8 @@ from .db import engine
 from .delivery import deliver_once
 from .digest import digest_once
 from .events import materialize_all
+from .gcal import consume as gcal_consume
+from .gcal import gcal_once
 from .ids import uuid7
 from .moderation import moderation_once
 from .news import publish_due
@@ -36,6 +38,7 @@ BATCH = 500
 
 
 CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides}
+CONSUMERS["gcal"] = gcal_consume  # Google-Kalender (F-CAL-02): Einzeltermine vormerken, nur wenn eingerichtet
 
 
 def dispatch_once() -> int:
@@ -159,6 +162,10 @@ def main() -> None:
                     digest_once()  # Mail-Zusammenfassung täglich bzw. wöchentlich um 07:00 (F-NOT-01)
                 except Exception:
                     log.exception("Fehler beim Anlegen der Mail-Zusammenfassungen")
+                try:
+                    gcal_once()  # Google-Kalender-Abgleich (F-CAL-02), nur wenn eingerichtet und eingeschaltet
+                except Exception:
+                    log.exception("Fehler beim Google-Kalender-Abgleich")
                 try:
                     moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
                 except Exception:

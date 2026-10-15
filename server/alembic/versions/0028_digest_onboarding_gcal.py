@@ -40,6 +40,7 @@ CREATE TABLE gcal_config (
   default_calendar_id text CHECK (length(default_calendar_id) BETWEEN 1 AND 300),
   last_error text,
   last_sync_at timestamptz,
+  last_full_sync_at timestamptz,
   updated_by uuid REFERENCES member(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -58,6 +59,7 @@ CREATE TABLE gcal_target (
 CREATE TABLE gcal_mapping (
   id uuid PRIMARY KEY,
   occurrence_id uuid NOT NULL,
+  event_id uuid NOT NULL,
   calendar_id text NOT NULL,
   google_event_id text NOT NULL,
   content_hash text,
@@ -66,6 +68,7 @@ CREATE TABLE gcal_mapping (
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (occurrence_id, calendar_id)
 );
+CREATE INDEX ON gcal_mapping (event_id);
 
 CREATE TABLE gcal_queue (
   id uuid PRIMARY KEY,
