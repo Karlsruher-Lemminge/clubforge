@@ -377,8 +377,12 @@ def _process_safe(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -
     _deadline.at = time.monotonic() + TOTAL
     try:
         _process(http, d, now, extra)
-    except Exception:  # ein Fehler (z. B. Datenbank) bei einem Auftrag hält die anderen nicht auf; Lease läuft ab
+    except Exception as e:  # ein Fehler bei einem Auftrag hält die anderen nicht auf
         log.exception("Webhook-Auftrag %s", d.id)
+        try:  # im Zustell-Log sichtbar und durch MAX_ATTEMPTS begrenzt, statt still neu beansprucht zu werden
+            _finish(d, "retry", now, error=f"{type(e).__name__}: {e}"[:200])
+        except Exception:
+            log.exception("Webhook-Auftrag %s: Fehler nicht gespeichert", d.id)
     finally:
         _deadline.at = None
 

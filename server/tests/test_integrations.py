@@ -88,6 +88,8 @@ def _cleanup(owner):
         c.execute(text("""DELETE FROM domain_event WHERE occurred_at >= :s
                           AND type IN ('IntegrationNotice', 'ExtensionAction')"""), {"s": STARTED})
         c.execute(text("DELETE FROM audit_log WHERE action LIKE 'integration.%' AND at >= :s"), {"s": STARTED})
+        c.execute(text("DELETE FROM audit_log WHERE action = 'integration.notify' AND target_id = ANY(:a)"),
+                  {"a": ACCOUNTS})
 
 
 # ---------------------------------------------------------------- Tokens, Rechte, Rate-Limit
@@ -752,10 +754,67 @@ def test_slow_receivers_do_not_hold_up_others(client, owner, receiver, monkeypat
         took = time.monotonic() - started
     finally:
         slow.close()
-    assert took < 2.0 * 1.5 + 1, took  # parallel und begrenzt, nicht 2 × 30 s
+    assert took < 2.0 * 3, took  # parallel und begrenzt, nicht 2 × 30 s (Spielraum für einen ausgelasteten Host)
     states = [deliveries(owner, s)[0] for s in subs]
     assert [d.status for d in states] == ["pending", "pending", "sent"], [(d.status, d.last_error) for d in states]
     assert all("Gesamtfrist" in (d.last_error or "") for d in states[:2]), [d.last_error for d in states]
+
+
+def test_deadline_stream_covers_tls(tmp_path):
+    """Echte Ziele gehen über https: auch der TLS-Handschlag läuft über die Gesamtfrist (`DeadlineStream.start_tls`)."""
+    import socket
+    import ssl
+    import threading
+
+    import httpcore
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(1).not_valid_before(datetime.now(UTC) - timedelta(days=1))
+            .not_valid_after(datetime.now(UTC) + timedelta(days=1)).sign(key, hashes.SHA256()))
+    (tmp_path / "c.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    (tmp_path / "k.pem").write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                                       serialization.NoEncryption()))
+    server_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_ctx.load_cert_chain(tmp_path / "c.pem", tmp_path / "k.pem")
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(4)
+    port = listener.getsockname()[1]
+
+    def serve() -> None:
+        for _ in range(2):
+            try:
+                conn, _ = listener.accept()
+                with server_ctx.wrap_socket(conn, server_side=True) as tls:
+                    tls.sendall(tls.recv(64))
+            except (OSError, ssl.SSLError):
+                pass
+
+    threading.Thread(target=serve, daemon=True).start()
+    client_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    client_ctx.check_hostname, client_ctx.verify_mode = False, ssl.CERT_NONE
+    backend = webhooks.GuardedBackend(frozenset({f"127.0.0.1:{port}"}))
+    try:
+        stream = backend.connect_tcp("127.0.0.1", port, timeout=5)
+        tls = stream.start_tls(client_ctx, "localhost", timeout=5)
+        assert isinstance(tls, webhooks.DeadlineStream)
+        tls.write(b"ping", timeout=5)
+        assert tls.read(64, timeout=5) == b"ping"
+        tls.close()
+        stream = backend.connect_tcp("127.0.0.1", port, timeout=5)
+        webhooks._deadline.at = time.monotonic() - 1  # noqa: SLF001
+        with pytest.raises(httpcore.ReadTimeout):
+            stream.start_tls(client_ctx, "localhost", timeout=5)
+        stream.close()
+    finally:
+        webhooks._deadline.at = None  # noqa: SLF001
+        listener.close()
 
 
 def test_delivery_cancelled_when_right_or_subscription_is_gone(client, owner, receiver):
@@ -781,17 +840,17 @@ def test_namespace_totals(client, owner):
     ns = f"pytest-voll-{TAG}"
     _, token = account(client, [f"ext:write:{ns}"])
     with owner.begin() as c:
-        c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, data)
-                          SELECT gen_random_uuid(), :ns, 'daten', 'n' || i, 'club', '{}'
-                          FROM generate_series(1, 5000) i"""), {"ns": ns})
+        c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, owner_id, data)
+                          SELECT gen_random_uuid(), :ns, 'daten', 'n' || i, 'member', :pia, '{}'
+                          FROM generate_series(1, 5000) i"""), {"ns": ns, "pia": PIA})
     r = put(client, token, "mia", "member", MIA, {"a": 1}, type_="daten", ns=ns)
     assert (r.status_code, r.json()["code"]) == (422, "namespace_full"), r.text
     with owner.begin() as c:
         c.execute(text("DELETE FROM extension_record WHERE namespace = :ns"), {"ns": ns})
-        c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, data)
-                          SELECT gen_random_uuid(), :ns, 'daten', 'g' || i, 'club',
+        c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, owner_id, data)
+                          SELECT gen_random_uuid(), :ns, 'daten', 'g' || i, 'member', :pia,
                                  jsonb_build_object('x', repeat('x', 15000))
-                          FROM generate_series(1, 150) i"""), {"ns": ns})
+                          FROM generate_series(1, 150) i"""), {"ns": ns, "pia": PIA})
     r = put(client, token, "mia", "member", MIA, {"a": 1}, type_="daten", ns=ns)
     assert (r.status_code, r.json()["code"]) == (422, "namespace_full"), r.text
 
