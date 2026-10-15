@@ -660,10 +660,18 @@ def escalate_reports(conn: Connection, now: datetime, only: list[UUID] | None = 
     return len(rows)
 
 
+CONTENT_KEYS = ("body", "title", "about")  # Text im snapshot; der Rest (Autor, Zeitpunkt, Art) bleibt
+
+
 def housekeeping(conn: Connection, now: datetime) -> None:
     """Aufbewahrung (SPEC.md § 10.4): Meldungen 12 Monate nach Abschluss, Sperren und Verwarnungen 12 Monate nach
-    Ablauf, Audit-Log 2 Jahre. Entfernte Inhalte selbst gehen wie gelöschte Nachrichten nach 30 Tagen."""
+    Ablauf, Audit-Log 2 Jahre. Entfernte Inhalte selbst gehen wie gelöschte Nachrichten nach 30 Tagen, ebenso ihr Text
+    in der Meldung (G5)."""
     year = now - timedelta(days=365)
+    conn.execute(text("""UPDATE report SET snapshot = snapshot - CAST(:keys AS text[]), updated_at = now()
+                         WHERE outcome = 'removed' AND decided_at < :m
+                           AND snapshot <> snapshot - CAST(:keys AS text[])"""),
+                 {"m": now - timedelta(days=30), "keys": list(CONTENT_KEYS)})
     conn.execute(text("""DELETE FROM member_sanction
                          WHERE coalesce(lifted_at, until, CASE WHEN kind = 'warning' THEN created_at END) < :y"""),
                  {"y": year})

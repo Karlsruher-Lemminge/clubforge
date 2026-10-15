@@ -15,7 +15,7 @@ from clubforge import chats
 from clubforge.auth import _load_session, create_session, match_member
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
-from clubforge.moderation import escalate_reports, report_id
+from clubforge.moderation import escalate_reports, housekeeping, report_id
 from clubforge.news import publish_due
 from clubforge.notify_model import APP_BLOCKED_TAG
 from clubforge.worker import expire_messages
@@ -673,6 +673,25 @@ def test_block_only_by_club_admins(client, owner, world):
     row = one(owner, "SELECT status, app_blocked_at, app_blocked_reason FROM member WHERE id = :y", y=y)
     assert (row.status, row.app_blocked_at, row.app_blocked_reason) == ("active", None, None)
     assert client.get("/api/v1/reports", headers={"Authorization": f"Bearer {token_for(y)}"}).status_code == 200
+
+
+def test_snapshot_of_removed_content_expires(client, owner, world):
+    """G5: Den Text entfernter Inhalte hält die Meldung nur 30 Tage; verworfene behalten ihn bis zum Löschen."""
+    removed = reported(client, MEMBERS["e"], post(client, MEMBERS["x"], world["channel"], "Pytest-entfernt-alt"))
+    kept = reported(client, MEMBERS["e"], post(client, MEMBERS["x"], world["channel"], "Pytest-verworfen-alt"))
+    ok(decide(client, TOM, removed, remove={"reason": "Pytest"}))
+    ok(decide(client, TOM, kept, dismiss=True))
+    with owner.begin() as c:
+        c.execute(text("UPDATE report SET decided_at = now() - interval '29 days' WHERE id = ANY(:r)"),
+                  {"r": [removed, kept]})
+        housekeeping(c, datetime.now(UTC))
+    snap = one(owner, "SELECT snapshot FROM report WHERE id = :r", r=removed).snapshot
+    assert snap["body"] == "Pytest-entfernt-alt"
+    with owner.begin() as c:
+        housekeeping(c, datetime.now(UTC) + timedelta(days=2))
+    snap = one(owner, "SELECT snapshot FROM report WHERE id = :r", r=removed).snapshot
+    assert "body" not in snap and snap["author_name"]
+    assert one(owner, "SELECT snapshot FROM report WHERE id = :r", r=kept).snapshot["body"] == "Pytest-verworfen-alt"
 
 
 def test_escalation_exactly_once(client, owner, world):
