@@ -50,6 +50,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - Nachrichten dürfen nur aus Anhängen bestehen; Chat-Liste und Benachrichtigung zeigen dann „📷 Foto“ bzw. „📎 Datei“.
 - In der App für iOS und Android: Foto aufnehmen, aus der Mediathek wählen (iPhone-Fotos im HEIC-Format kommen als
   JPEG an) oder eine Datei aus der Dateien-App anhängen.
+- **Karten.** Strecken erscheinen auf einer Karte mit Start, Ziel und Zoom auf die ganze Strecke, auf Wunsch im
+  Vollbild; tippt man ins Höhenprofil, zeigt die Karte die Stelle samt Distanz und Höhe. Am Termin zeigt eine kleine
+  Karte den Vereinsort, bei Mitfahrten den Treffpunkt; „Route planen“ öffnet die Karten-App des Geräts. Die Karte kommt
+  vom Server des Vereins, kein fremder Kartendienst sieht, wer was anschaut. Ohne Netz bleibt es bei der Linie ohne
+  Hintergrund. In den Apps für iOS und Android braucht die Karte eine neue App-Version.
+- **PDF-Vorschau:** PDF-Anhänge zeigen ihre erste Seite statt eines Symbols.
 
 ### Betrieb
 
@@ -57,6 +63,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   `gen-env.sh --s3-…`, `install.sh`, cloud-init und die OpenTofu-Vorlagen nehmen die Angaben auf, `check.sh` prüft die
   Verbindung. Ohne Angaben läuft alles wie bisher, die App blendet Anhänge aus. Im Testsystem speichert der optionale
   Dienst `s3` (VaultS3, Profil `s3`) die Dateien lokal. Siehe [docs/betrieb/anhaenge.md](docs/betrieb/anhaenge.md).
+- Karten sind optional: `deploy/maps.sh --region bw|de|de-alpen` (oder `--bbox`) lädt die Region einmalig in das Volume
+  `maps-data` (Baden-Württemberg rund 1 GB, Deutschland 7,4 GB; mit `--maxzoom 14` etwa die Hälfte), Caddy liefert sie
+  unter `/maps/` aus. Halbjährlich mit `--force` aktualisieren; `update.sh` lässt die Karte unberührt, `check.sh` prüft
+  sie. Siehe [docs/betrieb/karten.md](docs/betrieb/karten.md).
+- Das Image enthält `pdftoppm` (poppler-utils) für die PDF-Vorschau; Migration `0025` merkt sich deren Zustand.
 
 ## [0.1.1] - 2026-10-14
 

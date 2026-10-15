@@ -36,6 +36,9 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   (`python -m clubforge.storage ensure-bucket`), `python -m clubforge.storage check` prüft die Verbindung. Ohne S3
   (`CF_S3=off` beim Erzeugen oder `CF_S3_ENDPOINT` leer) meldet das Manifest `attachments: false`; die S3-Tests in
   `test_attachments.py` werden dann übersprungen, alle anderen laufen. Die Server-Tests müssen in beiden Fällen grün sein.
+- Mit Karten testen: `deploy/maps.sh --bbox 8.30,48.95,8.50,49.08 --maxzoom 14` lädt einen kleinen Ausschnitt (7 MB, dort
+  liegen die Orte und Strecken des Testvereins). Ohne Karte meldet das Manifest `maps: false`, `test_maps.py` wird
+  übersprungen und `28-karten` prüft die Linie ohne Hintergrund; beide Fälle müssen grün sein.
 - Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist
   als Volume eingebunden.
   Das gemeinsame Image bauen die Dienste `migrate` und `web` (`build api` meldet „No services to build“).
@@ -151,6 +154,22 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Strecken am Termin ersetzen die des Events (App: `mergeOccurrenceAttachments`, Server: `track_changed`); eine
   unlesbare GPX-Datei (`status = failed`) zählt nicht als Strecke.
 - `0020` ist rein ergänzend: kein vorhandenes Objekt wird ersetzt.
+
+### Karten und PDF-Vorschau (Migration `0025`)
+
+- Kacheln sind optional wie S3: `deploy/maps.sh` füllt das Volume `maps-data` (PMTiles, `fonts/`, `sprites/v4`), Caddy
+  liefert es unter `/maps/` (Range-Requests). Die API kennt nur `CF_MAPS_PMTILES` und `CF_MAPS_BUILD`; das Manifest
+  meldet `maps` als Objekt (absolute URLs) oder `false`. Die App prüft es in `parseManifest` (unvollständig → `false`).
+- App: `src/maps.ts` (`useMaps`: Manifest und Verbindung), `src/map-style.ts` (Protomaps-Stil, deutsch),
+  `ui/map-canvas.web.tsx` (maplibre-gl, per `import()` erst in Sichtweite; Worker aus `public/maplibre/`, den
+  `scripts/copy-maplibre-worker.mjs` beim Export kopiert) und `ui/map-canvas.native.tsx` (MapLibre Native). Metro
+  ersetzt die jeweils andere Bibliothek durch ein leeres Modul. Jeder Fehler vor dem ersten Laden fällt auf die
+  SVG-Linie zurück (`RouteLine`); die Namensnennung zeichnet die App selbst (`map-attribution`).
+- Kopplung Profil ↔ Karte: `positionAtDistance` skaliert die Profil-Distanz auf die vereinfachte Linie (core).
+- PDF-Vorschau: `file.preview_status` (`pending`/`ok`/`failed`); `files.make_previews` im Worker rendert mit
+  `pdftoppm` ohne Shell, mit Zeit-, CPU-, Speicher- und Ausgabelimit, und setzt `attachment.has_preview`. Fehlt S3,
+  bleibt `pending`; kaputte oder zu teure PDFs werden `failed`.
+- `0025` ist rein ergänzend (vorläufig an `0020` gekettet, bei der Integration an die Vorgängerin der Kette).
 
 ### Rechte stehen an drei Stellen
 

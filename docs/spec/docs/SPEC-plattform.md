@@ -192,12 +192,17 @@ Jede Instanz veröffentlicht `https://<host>/.well-known/clubforge.json`:
                  "push_gateway": "https://push.clubforge.org" },
   "modules": ["rides", "polls", "news"],
   "attachments": true,
+  "maps": { "pmtiles": "https://app.karlsruher-lemminge.de/maps/basemap.pmtiles",
+            "glyphs": "https://app.karlsruher-lemminge.de/maps/fonts/{fontstack}/{range}.pbf",
+            "sprite": "https://app.karlsruher-lemminge.de/maps/sprites/v4",
+            "attribution": "© OpenStreetMap-Mitwirkende",
+            "attribution_url": "https://www.openstreetmap.org/copyright", "build": "20261013" },
   "extensions": [{ "id": "lemminge.turmberg", "ui_schema": 1, "min_app_version": "1.3.0" }],
   "legal": { "privacy": { "de": "…", "en": "…" }, "imprint": "…", "account_deletion": "…" }
 }
 ```
 
-`attachments` sagt, ob die Instanz Object Storage für Anhänge eingerichtet hat (SPEC.md § 8.7); ohne blendet die App Anhänge, Strecken-Upload und Profilbild aus. Das Manifest ist öffentlich und enthält keine Mitgliederdaten. Es wird nur über HTTPS geladen und gecacht (ETag). Der Instanz-Host ist der Vertrauensanker.
+`attachments` sagt, ob die Instanz Object Storage für Anhänge eingerichtet hat (SPEC.md § 8.7); ohne blendet die App Anhänge, Strecken-Upload und Profilbild aus. `maps` beschreibt die Kartenkacheln der Instanz (SPEC.md § 8.8): PMTiles-Datei, Glyphen-Vorlage, Sprite-Basis (die App hängt `/light` bzw. `/dark` an), Namensnennung und Stand; `false`, wenn keine Region geladen ist, dann zeigt die App Strecken ohne Hintergrundkarte. Ein unvollständiges `maps` behandelt die App wie `false`. Das Manifest ist öffentlich und enthält keine Mitgliederdaten. Es wird nur über HTTPS geladen und gecacht (ETag). Der Instanz-Host ist der Vertrauensanker.
 
 ### 5.2 Ablauf beim ersten Start
 
@@ -414,6 +419,7 @@ Bewusst **nicht** vorgeschlagen:
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.4 | 2026-10-15 | § 5.1 Manifest-Feld `maps` (Kartenkacheln vom eigenen Server) |
 | 0.3 | 2026-10-15 | § 5.1 Manifest-Feld `attachments` (Object Storage eingerichtet) |
 | 0.2 | 2026-10-10 | § 10.1 Namensvorschläge mit Domain-Prüfung |
 | 0.1 | 2026-10-10 | Erster Entwurf: Produkt/Instanz, Konfiguration, de/en, Erweiterungsstufen, Vereinswahl in der App, Adapter, Push-Gateway und zentrale Dienste, Kosten für den Verein |
