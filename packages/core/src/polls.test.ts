@@ -47,5 +47,7 @@ describe('Umfragen', () => {
     expect(optionLabel({ label: '', starts_at: '2026-12-01T17:00:00.000Z', ends_at: '2026-12-01T19:30:00.000Z', all_day: 0 })).toBe('Di., 01.12., 18:00–20:30');
     expect(optionLabel({ label: '', starts_at: berlinIso('2026-12-01'), ends_at: null, all_day: 1 })).toBe('Di., 01.12.');
     expect(optionLabel({ label: 'Dienstag', starts_at: null, ends_at: null, all_day: 0 })).toBe('Dienstag');
+    // Text auf Wunsch der Person gelöscht (Art. 17, lifecycle.anonymize_member)
+    expect(optionLabel({ label: '', starts_at: null, ends_at: null, all_day: 0 })).toBe('(Text entfernt)');
   });
 });

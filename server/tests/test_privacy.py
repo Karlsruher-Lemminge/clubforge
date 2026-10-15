@@ -316,6 +316,34 @@ def test_anonymize_with_erase_request_deletes_message_contents(owner, monkeypatc
     assert q(owner, "SELECT status FROM deletion_request WHERE member_id = :m", m=mid)[0][0] == "done"
 
 
+def test_anonymize_with_erase_request_removes_poll_texts(owner, monkeypatch):
+    """Art. 17: eigene Umfragen gehen mit der Nachricht, eigene Optionen in fremden Umfragen verlieren den Text."""
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    mid = make_member(owner, "umfrage", inactive_days=1)
+    chan = stable("channel", SCHWIMMEN)
+    own, other, opt = uuid7(), uuid7(), uuid7()
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO deletion_request (id, member_id, erase_messages) VALUES (:id, :m, true)"),
+                  {"id": uuid7(), "m": mid})
+        for pid, author, question in ((own, mid, "Wohin am Sonntag?"), (other, TOM, "Pytest-Umfrage von Tom")):
+            c.execute(text("INSERT INTO message (id, conversation_id, author_id, body) VALUES (:id, :c, :a, :q)"),
+                      {"id": pid, "c": chan, "a": author, "q": question})
+            c.execute(text("""INSERT INTO poll (id, created_by, question, allow_add_options, conversation_id)
+                              VALUES (:id, :a, :q, true, :c)"""), {"id": pid, "a": author, "q": question, "c": chan})
+        c.execute(text("""INSERT INTO poll_option (id, poll_id, label, sort, added_by)
+                          VALUES (:id, :p, 'Zum See bei Paula', 1, :m), (:id2, :p, 'Halle', 0, :t)"""),
+                  {"id": opt, "id2": uuid7(), "p": other, "m": mid, "t": TOM})
+        overdue(c, mid)
+        lifecycle.anonymize_member(c, mid)
+    try:
+        assert q(owner, "SELECT count(*) FROM poll WHERE id = :p", p=own)[0][0] == 0
+        labels = dict(q(owner, "SELECT added_by, label FROM poll_option WHERE poll_id = :p", p=other))
+        assert labels == {mid: "", TOM: "Halle"}
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM message WHERE id = :p"), {"p": other})
+
+
 def test_anonymize_rechecks_under_the_lock(owner, monkeypatch):
     """M1: Unter der Sperre des Abgleichs prüft die Anonymisierung erneut Status und Frist: Wer inzwischen wieder
     eingetreten ist oder erst seit Kurzem ausgetreten ist, bleibt unberührt."""

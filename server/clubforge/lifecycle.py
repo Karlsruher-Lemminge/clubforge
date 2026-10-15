@@ -131,6 +131,9 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
             conn.execute(text("UPDATE notification_delivery SET body = NULL, updated_at = now() "
                               "WHERE message_id = ANY(:i)"), {"i": ids})
         out["messages_erased"] = len(ids)
+        # eigene Umfragen gehen mit der Nachricht (Trigger cf_trg_message_poll); eigene Optionen in fremden Umfragen
+        # verlieren den Text, die Stimmen der anderen darauf bleiben
+        conn.execute(text("UPDATE poll_option SET label = '' WHERE added_by = :m AND label <> ''"), {"m": member_id})
 
     subs = conn.execute(text("""SELECT zitadel_sub FROM member WHERE id = :m AND zitadel_sub IS NOT NULL
                                 UNION SELECT zitadel_sub FROM identity_override WHERE member_id = :m"""),
