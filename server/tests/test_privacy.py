@@ -333,6 +333,35 @@ def test_anonymize_rechecks_under_the_lock(owner, monkeypatch):
     assert q(owner, "SELECT anonymized_at IS NULL FROM member WHERE id = :m", m=back)[0][0]
 
 
+def test_anonymize_removes_the_person_from_conflicts_and_reports(owner, monkeypatch):
+    """M4: Konflikte behalten nur IDs (Text und Adresse weg), Berichte der Abgleiche verlieren die Person."""
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    mid = make_member(owner, "bericht", inactive_days=1)
+    cid, rid = uuid7(), uuid7()
+    report = {"changes": [{"op": "update", "member_id": str(mid), "name": "Paula bericht"},
+                          {"op": "update", "member_id": str(MIA), "name": "Mia"}],
+              "conflicts": [{"kind": "no_email", "member_ids": [str(mid)], "detail": "Paula bericht hat keine"}],
+              "warnings": [{"external_id": f"PY-{mid}", "warning": "ohne Namen"}],
+              "provisioning": {"errors": [{"member_id": str(mid), "name": "Paula bericht", "error": "x"}]}}
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO sync_conflict (id, kind, key, member_ids, email, detail)
+                          VALUES (:id, 'no_email', :k, ARRAY[CAST(:m AS uuid)], 'paula@example.net', 'Paula …')"""),
+                  {"id": cid, "k": f"member:{mid}", "m": str(mid)})
+        c.execute(text("""INSERT INTO sync_run (id, source, dry_run, trigger, status, report)
+                          VALUES (:id, 'csv', true, 'manual', 'ok', CAST(:r AS jsonb))"""),
+                  {"id": rid, "r": json.dumps(report)})
+        overdue(c, mid)
+        assert lifecycle.anonymize_member(c, mid) is not None
+        conflict = c.execute(text("SELECT email, detail, member_ids FROM sync_conflict WHERE id = :i"),
+                             {"i": cid}).one()
+        rep = c.execute(text("SELECT report FROM sync_run WHERE id = :i"), {"i": rid}).scalar_one()
+        c.execute(text("DELETE FROM sync_run WHERE id = :i"), {"i": rid})
+        c.execute(text("DELETE FROM sync_conflict WHERE id = :i"), {"i": cid})
+    assert conflict == (None, None, [mid])
+    assert [x["member_id"] for x in rep["changes"]] == [str(MIA)]
+    assert rep["conflicts"] == [] and rep["warnings"] == [] and rep["provisioning"]["errors"] == []
+
+
 class FakeZitadel:
     def __init__(self, fail: bool) -> None:
         self.fail, self.deleted = fail, []

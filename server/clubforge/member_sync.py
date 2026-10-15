@@ -530,11 +530,41 @@ def check_token(now: datetime | None = None) -> bool:
 
 
 def cleanup(conn: Connection) -> None:
-    """CSV-Inhalte nach 7 Tagen leeren, Läufe nach einem Jahr löschen, Login-Konflikte nach 30 Tagen schließen."""
+    """CSV-Inhalte nach 7 Tagen leeren, Läufe nach einem Jahr löschen, Login-Konflikte nach 30 Tagen schließen
+    (SPEC F-ADM-04: die Liste zeigt die letzten 30 Tage) und erledigte Konflikte 30 Tage danach löschen (M4)."""
     conn.execute(text("""UPDATE sync_run SET input = NULL
                          WHERE input IS NOT NULL AND created_at < now() - interval '7 days'"""))
     conn.execute(text("DELETE FROM sync_run WHERE created_at < now() - interval '1 year'"))
+    conn.execute(text("DELETE FROM sync_conflict WHERE resolved_at < now() - interval '30 days'"))
     conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolution = 'abgelaufen'
                          WHERE kind = 'login_rejected' AND resolved_at IS NULL
                            AND last_seen_at < now() - interval '30 days'"""))
+
+
+def forget(conn: Connection, member_id: UUID, external_id: str | None, subs: list[str]) -> None:
+    """Anonymisierung: Konflikte behalten nur IDs (Text, Adresse und adressbasierter Schlüssel weg), aus den
+    Berichten der Abgleiche fallen alle Einträge der Person."""
+    conn.execute(text("""
+        UPDATE sync_conflict SET email = NULL, detail = NULL,
+          key = CASE WHEN kind = 'duplicate_email' THEN 'anonymisiert:' || id ELSE key END
+        WHERE CAST(:m AS uuid) = ANY(member_ids) OR zitadel_sub = ANY(:s)"""), {"m": str(member_id), "s": subs})
+
+    def mine(x: object) -> bool:
+        if not isinstance(x, dict):
+            return False
+        return (x.get("member_id") == str(member_id) or str(member_id) in (x.get("member_ids") or [])
+                or (external_id is not None and x.get("external_id") == external_id))
+
+    def strip(v: object) -> object:
+        if isinstance(v, list):
+            return [strip(x) for x in v if not mine(x)]
+        if isinstance(v, dict):
+            return {k: strip(x) for k, x in v.items()}
+        return v
+
+    pat = [f"%{member_id}%"] + ([f'%"{external_id}"%'] if external_id else [])
+    for r in conn.execute(text("SELECT id, report FROM sync_run WHERE CAST(report AS text) LIKE ANY(:p)"),
+                          {"p": pat}).all():
+        conn.execute(text("UPDATE sync_run SET report = CAST(:r AS jsonb) WHERE id = :id"),
+                     {"id": r.id, "r": json.dumps(strip(r.report))})
 

@@ -29,7 +29,7 @@ from .commands import _promote_waitlist, _recount
 from .config import settings
 from .db import engine
 from .ids import uuid7
-from .member_sync import deactivate_access
+from .member_sync import deactivate_access, forget
 from .outbox import emit
 from .rides import RideCancel, RideRef, ride_cancel, ride_leave
 from .zitadel import Zitadel, ZitadelError
@@ -83,8 +83,8 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     now = now or datetime.now(UTC)
     # wie der Abgleich (member_sync.execute): nie gleichzeitig mit einem Wiedereintritt über die Quelle (M1)
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_member_sync'))"))
-    m = conn.execute(text("SELECT id, status, deactivated_at, anonymized_at FROM member WHERE id = :m FOR UPDATE"),
-                     {"m": member_id}).one_or_none()
+    m = conn.execute(text("""SELECT id, status, deactivated_at, anonymized_at, external_id FROM member
+                             WHERE id = :m FOR UPDATE"""), {"m": member_id}).one_or_none()
     # unter der Sperre erneut: inzwischen wieder eingetreten oder die Frist noch nicht um
     if (m is None or m.anonymized_at is not None or m.status != "inactive" or m.deactivated_at is None
             or m.deactivated_at > now - ANONYMIZE_AFTER):
@@ -130,13 +130,16 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
                               "WHERE message_id = ANY(:i)"), {"i": ids})
         out["messages_erased"] = len(ids)
 
-    for sub in conn.execute(text("""SELECT zitadel_sub FROM member WHERE id = :m AND zitadel_sub IS NOT NULL
-                                    UNION SELECT zitadel_sub FROM identity_override WHERE member_id = :m"""),
-                            {"m": member_id}).scalars().all():
+    subs = conn.execute(text("""SELECT zitadel_sub FROM member WHERE id = :m AND zitadel_sub IS NOT NULL
+                                UNION SELECT zitadel_sub FROM identity_override WHERE member_id = :m"""),
+                        {"m": member_id}).scalars().all()
+    forget(conn, member_id, m.external_id, subs)
+    for sub in subs:
         conn.execute(text("""
             INSERT INTO sync_conflict (id, kind, key, member_ids, zitadel_sub, detail)
             VALUES (:id, 'provisioning', :k, ARRAY[CAST(:m AS uuid)], :s, :d)
-            ON CONFLICT (kind, key) DO UPDATE SET last_seen_at = now(), resolved_at = NULL, resolution = NULL"""),
+            ON CONFLICT (kind, key) DO UPDATE SET last_seen_at = now(), resolved_at = NULL, resolution = NULL,
+              detail = excluded.detail"""),
             {"id": uuid7(), "k": f"anonymize:{sub}", "m": str(member_id), "s": sub,
              "d": "Anonymisiert: Zitadel-Konto wird gelöscht"})
     deactivate_access(conn, member_id)

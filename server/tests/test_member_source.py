@@ -770,6 +770,27 @@ def test_rest_resolve_login_conflict(client, owner):
                               WHERE id = :id"""), {"id": cid})
 
 
+def test_cleanup_deletes_old_conflicts(owner):
+    """M4: Erledigte Konflikte 30 Tage nach der Erledigung löschen; abgelehnte Anmeldungen schließen nach 30 Tagen
+    und fallen 30 Tage später weg (höchstens 60 Tage)."""
+    ids = {k: uuid7() for k in ("done_old", "done_new", "login_old", "login_new")}
+    rows = [("done_old", "login_rejected", "now() - interval '31 days'", "now() - interval '61 days'"),
+            ("done_new", "no_email", "now() - interval '29 days'", "now() - interval '29 days'"),
+            ("login_old", "login_rejected", "NULL", "now() - interval '31 days'"),
+            ("login_new", "login_rejected", "NULL", "now() - interval '29 days'")]
+    with owner.begin() as c:
+        for key, kind, resolved, seen in rows:
+            c.execute(text(f"""INSERT INTO sync_conflict (id, kind, key, detail, resolved_at, last_seen_at)
+                               VALUES (:id, :k, :key, 'Pytest', {resolved}, {seen})"""),
+                      {"id": ids[key], "k": kind, "key": f"pytest-{ids[key]}"})
+        member_sync.cleanup(c)
+        left = {r.id: r.resolved_at for r in c.execute(text("SELECT id, resolved_at FROM sync_conflict "
+                                                            "WHERE id = ANY(:i)"), {"i": list(ids.values())})}
+        c.execute(text("DELETE FROM sync_conflict WHERE id = ANY(:i)"), {"i": list(ids.values())})
+    assert set(left) == {ids["done_new"], ids["login_old"], ids["login_new"]}
+    assert left[ids["login_old"]] is not None and left[ids["login_new"]] is None
+
+
 def test_cleanup_job(owner):
     rid = uuid7()
     with owner.begin() as c:

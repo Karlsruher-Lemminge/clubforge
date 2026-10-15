@@ -76,6 +76,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Löschanfragen | 2 Jahre nach Erledigung | `lifecycle.retention` |
 | Datenexporte | Download 48 Stunden, Eintrag 30 Tage | `lifecycle.retention` |
 | Abgleich der Mitgliederquelle | hochgeladene CSV 7 Tage, Berichte 1 Jahr | `member_sync.cleanup` |
+| Konflikte der Mitgliederquelle | erledigte 30 Tage nach der Erledigung; abgelehnte Anmeldungen schließen nach 30 Tagen, also höchstens 60 Tage. Bei der Anonymisierung verlieren Konflikte Text und Adresse, Berichte die Einträge der Person | `member_sync.cleanup`, `member_sync.forget` |
 | Server-Logs | 14 Tage (Container-Logs rotieren nach 10 MB × 5 Dateien) | Docker |
 | Backups | 30 Tage rollierend | [Backups](backups.md) |
 
