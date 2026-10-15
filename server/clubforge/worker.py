@@ -16,7 +16,7 @@ from collections.abc import Callable
 import psycopg
 from sqlalchemy import Connection, text
 
-from . import member_sync
+from . import lifecycle, member_sync
 from .db import engine
 from .delivery import deliver_once
 from .events import materialize_all
@@ -162,10 +162,25 @@ def main() -> None:
     url = engine.url.set(drivername="postgresql").render_as_string(hide_password=False)
     listen = psycopg.connect(url, autocommit=True)
     listen.execute("LISTEN cf_outbox")
-    last_window = last_reminders = last_sync = 0.0
+    last_window = last_reminders = last_sync = last_privacy = 0.0
     threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()
     # Abgleich mit der Mitgliederquelle in eigenem Faden: easyVerein kann dauern, Zustellung und Verteiler laufen weiter
     member_thread: threading.Thread | None = None
+    # Datenexport (die API wartet kurz darauf), stündlich Anonymisierung und Aufbewahrung (SPEC.md § 10.4/10.5)
+    privacy_thread: threading.Thread | None = None
+    last_lifecycle = 0.0
+
+    def privacy_jobs() -> None:
+        nonlocal last_lifecycle
+        try:
+            lifecycle.export_once()
+            if time.time() - last_lifecycle > 3600:
+                last_lifecycle = time.time()
+                lifecycle.anonymize_due()
+                with engine.begin() as conn:
+                    lifecycle.retention(conn)
+        except Exception:
+            log.exception("Fehler bei Export, Anonymisierung oder Aufbewahrung")
 
     def member_jobs() -> None:
         try:
@@ -201,6 +216,10 @@ def main() -> None:
                 member_thread = threading.Thread(target=member_jobs, name="member-sync", daemon=True)
                 member_thread.start()
                 last_sync = time.time()
+            if time.time() - last_privacy > 1 and (privacy_thread is None or not privacy_thread.is_alive()):
+                last_privacy = time.time()
+                privacy_thread = threading.Thread(target=privacy_jobs, name="privacy", daemon=True)
+                privacy_thread.start()
             # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
             if publish_due():
                 log.info("geplante Neuigkeiten veröffentlicht")

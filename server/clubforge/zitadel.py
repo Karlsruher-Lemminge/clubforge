@@ -96,6 +96,14 @@ class Zitadel:
     def reactivate(self, user_id: str) -> None:
         self.call("POST", f"/v2/users/{user_id}/reactivate", {}, ok_already=True)
 
+    def delete(self, user_id: str) -> None:
+        """Konto endgültig löschen (Anonymisierung, SPEC.md § 10.4); schon gelöscht zählt als erledigt."""
+        try:
+            self.call("DELETE", f"/v2/users/{user_id}")
+        except ZitadelError as e:
+            if "→ 404" not in str(e):
+                raise
+
     def invite(self, user_id: str) -> None:
         """Einladung mit Einmal-Code per Mail (Zitadels SMTP). Ohne Vorlage zeigte der Link auf die alte
         Login-Oberfläche und den Host ohne Port; die Vorlage führt in Login V2 (`/verify` mit `invite=true`), dort
