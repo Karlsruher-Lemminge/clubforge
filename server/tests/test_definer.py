@@ -13,7 +13,10 @@ API = ["cf_occurrence_counts(uuid)", "cf_promote_waitlist(uuid, integer, boolean
        "cf_reported_news(uuid)", "cf_moderate_news(uuid)", "cf_moderate_profile(uuid)", "cf_reported_profile(uuid)",
        "cf_report_scope(uuid, uuid)", "cf_set_app_access(uuid, boolean, text)", "cf_is_club_admin()",
        "cf_audit(uuid, uuid, text, text, uuid, uuid, jsonb, jsonb, text)"]
-WORKER = ["cf_before_message_expiry(uuid[])"]
+# Worker: Löschjob, Anonymisierung (Zusagen), Audit (Neuindizierung, Anonymisierung)
+WORKER = ["cf_before_message_expiry(uuid[])", "cf_occurrence_counts(uuid)",
+          "cf_promote_waitlist(uuid, integer, boolean)",
+          "cf_audit(uuid, uuid, text, text, uuid, uuid, jsonb, jsonb, text)"]
 OWNER_ONLY = ["cf_trg_commitment_guest_insert()", "cf_trg_commitment_guests()", "cf_is_rudel_admin(uuid, uuid)"]
 
 
@@ -38,6 +41,8 @@ def test_counts_only_for_visible_occurrences(owner, api_engine):
                                    AND c.occurrence_id = ANY (ARRAY(SELECT cf_visible_occurrence_ids()))
                                  GROUP BY 1 LIMIT 1""")).one()
     assert hidden is not None, "Seed: Termin mit Zusagen, den Mia nicht sieht"
+    with owner.connect() as c:  # ohne cf_api (Worker, Eigentümer): alle Zusagen
+        assert c.execute(text("SELECT going FROM cf_occurrence_counts(:o)"), {"o": hidden}).scalar_one() > 0
     with api_engine.begin() as c:
         c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
         assert c.execute(text("SELECT going FROM cf_occurrence_counts(:o)"), {"o": hidden}).scalar_one() == 0

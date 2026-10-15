@@ -190,13 +190,14 @@ $$;
 """
 
 COUNTS = """
--- Belegung eines Termins über alle Zusagen (0020), aber nur für Termine, die die handelnde Person sieht (wie die RLS
--- von occurrence); sonst überall 0
+-- Belegung eines Termins über alle Zusagen (0020). Für die API (cf_api) nur Termine, die die handelnde Person sieht
+-- (wie die RLS von occurrence), sonst überall 0; der Worker (BYPASSRLS, ohne Person) zählt alle, z. B. bei der
+-- Anonymisierung und der Aufbewahrung der Zusagen
 CREATE OR REPLACE FUNCTION cf_occurrence_counts(o uuid, OUT going int, OUT maybe int, OUT declined int,
                                                 OUT waitlist int, OUT guests int, OUT max_waitlist_pos int)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
 $$
-  WITH v AS (SELECT o = ANY (ARRAY(SELECT cf_visible_occurrence_ids())) AS ok)
+  WITH v AS (SELECT session_user <> 'cf_api' OR o = ANY (ARRAY(SELECT cf_visible_occurrence_ids())) AS ok)
   SELECT count(*) FILTER (WHERE c.status = 'going')::int, count(*) FILTER (WHERE c.status = 'maybe')::int,
          count(*) FILTER (WHERE c.status = 'declined')::int, count(*) FILTER (WHERE c.status = 'waitlist')::int,
          coalesce((SELECT count(*) FROM commitment_guest g JOIN commitment x ON x.id = g.commitment_id
@@ -211,12 +212,15 @@ COMMENT ON FUNCTION cf_promote_waitlist(uuid, int, boolean) IS
 
 # G8: wer welche DEFINER-Funktion ausführt (Besitzer immer; Trigger-Funktionen und cf_is_rudel_admin nur intern)
 GRANTS = {
-    "cf_api": ["cf_occurrence_counts(uuid)", "cf_promote_waitlist(uuid, int, boolean)", "cf_reviews(text, uuid, uuid)",
+    # auch Jobs im Worker: Zusagen (Anonymisierung nach Austritt: Nachrücken und Zählen), Audit (Neuindizierung der
+    # Suche, Anonymisierung)
+    "cf_api, cf_worker": ["cf_occurrence_counts(uuid)", "cf_promote_waitlist(uuid, int, boolean)",
+                          "cf_audit(uuid, uuid, text, text, uuid, uuid, jsonb, jsonb, text)"],
+    "cf_api": ["cf_reviews(text, uuid, uuid)",
                "cf_report_threshold(text, uuid, integer)", "cf_reported_message(uuid)",
                "cf_moderate_message(uuid, text)", "cf_reported_news(uuid)", "cf_moderate_news(uuid)",
                "cf_moderate_profile(uuid)", "cf_reported_profile(uuid)", "cf_report_scope(uuid, uuid)",
-               "cf_set_app_access(uuid, boolean, text)", "cf_is_club_admin()",
-               "cf_audit(uuid, uuid, text, text, uuid, uuid, jsonb, jsonb, text)"],
+               "cf_set_app_access(uuid, boolean, text)", "cf_is_club_admin()"],
     "cf_worker": ["cf_before_message_expiry(uuid[])"],
     None: ["cf_trg_commitment_guest_insert()", "cf_trg_commitment_guests()", "cf_is_rudel_admin(uuid, uuid)"],
 }
