@@ -74,6 +74,17 @@ export function resultsShown(visibility: string, voted: boolean, closed: boolean
   return visibility === 'after_vote' && voted;
 }
 
+/**
+ * Stand nach Gerätezeit: `closing` heißt, die Frist ist vorbei, aber der Worker hat die Umfrage noch nicht beendet (bis
+ * 60 s). Sie nimmt dann keine Stimmen mehr an, Ergebnisse „nach Ende“ sind aber noch nicht freigegeben.
+ */
+export type PollPhase = 'open' | 'closing' | 'closed';
+
+export function pollPhase(p: { closed_at: string | null; deadline: string | null }, nowIso: string): PollPhase {
+  if (p.closed_at) return 'closed';
+  return p.deadline && p.deadline <= nowIso ? 'closing' : 'open';
+}
+
 /** Text einer Option: bei Terminfindung Datum, Datum mit Zeit oder Zeitspanne in Vereinszeit. */
 export function optionLabel(o: { label: string | null; starts_at: string | null; ends_at: string | null; all_day: number | boolean | null }): string {
   if (!o.starts_at) return o.label ?? '';

@@ -17,7 +17,7 @@ from sqlalchemy import Connection, text
 
 from . import authz
 from . import events as event_cmds
-from .chats import _check_can_post, _conversation, _in_ride, _lazy_chat, _rudel_archived
+from .chats import _check_can_post, _conversation, _in_ride, _is_one_to_one, _lazy_chat, _participants, _rudel_archived
 from .config import settings
 from .db import engine
 from .errors import Problem
@@ -144,8 +144,22 @@ def _check_open(conn: Connection, actor: UUID, poll) -> None:
     if poll.deadline is not None and poll.deadline <= datetime.now(UTC):
         raise Problem(409, "poll_closed", "Die Frist ist abgelaufen")  # der Worker beendet sie gleich
     conv = _conversation(conn, poll.conversation_id)
-    if conv is not None and conv.rudel_id is not None and _rudel_archived(conn, conv.rudel_id):
+    if conv is None:
+        return
+    if conv.rudel_id is not None and _rudel_archived(conn, conv.rudel_id):
         raise Problem(409, "rudel_archived", f"{cap(settings.club.group.the['nom'])} ist archiviert")
+    # Abstimmen und Optionen ergänzen wie Schreiben: nicht im gesperrten Thema (F-CHAT-07 AK2), nicht in einer
+    # 1:1-Unterhaltung mit Blockade (F-CHAT-06 AK3)
+    if conv.kind == "topic" and conv.locked:
+        raise Problem(409, "locked", "Das Thema ist gesperrt")
+    if conv.kind == "dm" and _is_one_to_one(conv):
+        others = [i for i in _participants(conv) if i != actor]
+        if authz.db_is_blocked_by_any(conn, actor, others):
+            raise Problem(403, "blocked", "In dieser Unterhaltung ist das nicht möglich.")
+    _check_still_in_ride(conn, actor, conv)
+
+
+def _check_still_in_ride(conn: Connection, actor: UUID, conv) -> None:
     if conv is not None and conv.kind == "ride" and not _in_ride(conn, actor, conv.ride_id):
         raise Problem(403, "forbidden", "Du fährst bei dieser Fahrt nicht mehr mit")  # wie Schreiben (F-RIDE-04 AK2)
 
@@ -203,7 +217,9 @@ def poll_create(conn: Connection, actor: UUID, cmd: PollCreate) -> dict:
 
 def poll_vote(conn: Connection, actor: UUID, cmd: PollVote) -> dict:
     """F-POLL-01 AK4 / F-POLL-02 AK2: bis zur Frist änderbar; Einfachauswahl höchstens eine Option."""
-    poll = _poll(conn, cmd.poll_id)
+    # Sperre: gleichzeitige Stimmen (auch derselben Person von zwei Geräten) und Beenden laufen nacheinander, sonst
+    # zählt cf_poll_recount mit veraltetem Stand oder eine Stimme bleibt beim Beenden unfreigegeben
+    poll = _poll(conn, cmd.poll_id, lock=True)
     _check_open(conn, actor, poll)
     options = {r[0] for r in conn.execute(text("SELECT id FROM poll_option WHERE poll_id = :p"), {"p": poll.id})}
     if any(c.option_id not in options for c in cmd.choices):
@@ -259,6 +275,7 @@ def _own_poll(conn: Connection, actor: UUID, poll_id: UUID):
     poll = _poll(conn, poll_id, lock=True)
     if poll.created_by != actor:
         raise Problem(403, "forbidden", "Nur wer die Umfrage angelegt hat, kann sie beenden oder wieder öffnen")
+    _check_still_in_ride(conn, actor, _conversation(conn, poll.conversation_id))
     return poll
 
 
@@ -268,6 +285,7 @@ def poll_close(conn: Connection, actor: UUID, cmd: PollRef) -> dict:
     if poll.closed_at is not None:
         return {"poll_id": str(poll.id), "duplicate": True}
     conn.execute(text("UPDATE poll SET closed_at = now(), updated_at = now() WHERE id = :p"), {"p": poll.id})
+    conn.execute(text("SELECT cf_poll_recount(:p)"), {"p": poll.id})
     emit(conn, "PollClosed", "poll", poll.id, actor, {"conversation_id": poll.conversation_id})
     return {"poll_id": str(poll.id)}
 
@@ -296,6 +314,7 @@ def poll_create_event(conn: Connection, actor: UUID, cmd: PollCreateEvent) -> di
     poll = _poll(conn, cmd.poll_id)
     if poll.created_by != actor:
         raise Problem(403, "forbidden", "Nur wer die Umfrage angelegt hat, kann daraus einen Termin anlegen")
+    _check_still_in_ride(conn, actor, _conversation(conn, poll.conversation_id))
     if poll.kind != "scheduling":
         raise Problem(422, "invalid_command", "Termine entstehen nur aus Terminfindungen")
     if not conn.execute(text("SELECT 1 FROM poll_option WHERE id = :o AND poll_id = :p"),
@@ -316,7 +335,16 @@ def poll_create_event(conn: Connection, actor: UUID, cmd: PollCreateEvent) -> di
     occ = conn.execute(text("SELECT id FROM occurrence WHERE event_id = :e ORDER BY start_at LIMIT 1"),
                        {"e": event.id}).scalar_one()
     committed, skipped = 0, []
+    # Nur zusagen, wer den Termin ohnehin sieht: die Zusage machte ihn sonst über aud_always sichtbar
+    audience = conn.execute(
+        text("""SELECT aud_club, aud_members, ARRAY(SELECT jsonb_array_elements_text(aud_rudel)) AS rudel
+                FROM occurrence WHERE id = :o"""), {"o": occ}).one()
     for m in voters:
+        if not (m == actor or audience.aud_club or str(m) in audience.aud_members
+                or any(conn.execute(text("SELECT cf_is_rudel_member(:m, CAST(:r AS uuid))"), {"m": m, "r": r}).scalar()
+                       for r in audience.rudel)):
+            skipped.append(str(m))
+            continue
         try:
             with conn.begin_nested():
                 commitment_set(conn, actor, CommitmentSet(occurrence_id=occ, status="going",
@@ -349,6 +377,7 @@ def close_due_polls(conn: Connection, now: datetime, only: list[UUID] | None = N
                 RETURNING id, conversation_id"""),
         {"now": now, "all": only is None, "only": only or []}).all()
     for r in rows:
+        conn.execute(text("SELECT cf_poll_recount(:p)"), {"p": r.id})
         emit(conn, "PollClosed", "poll", r.id, None, {"conversation_id": r.conversation_id, "deadline": True})
     return len(rows)
 
@@ -359,8 +388,9 @@ def create_poll_reminders(conn: Connection, now: datetime, only: list[UUID] | No
     Erinnerungszeitpunkt angelegt hat, erinnert nicht (wie bei Terminen)."""
     rule = BY_KEY["poll_reminder"]
     polls = conn.execute(
-        text("""SELECT p.id, p.conversation_id, p.question, p.deadline, p.created_by FROM poll p
-                JOIN message m ON m.id = p.id
+        text("""SELECT p.id, p.conversation_id, p.question, p.deadline, p.created_by, p.participant_ids,
+                       c.message_ttl IS NOT NULL AS ttl
+                FROM poll p JOIN message m ON m.id = p.id JOIN conversation c ON c.id = p.conversation_id
                 WHERE p.remind_before_deadline AND p.reminded_at IS NULL AND p.closed_at IS NULL
                   AND m.deleted_at IS NULL AND p.deadline > :now AND p.deadline <= :now + :lead
                   AND p.created_at <= p.deadline - :lead AND (:all OR p.id = ANY(:only))
@@ -369,10 +399,15 @@ def create_poll_reminders(conn: Connection, now: datetime, only: list[UUID] | No
     n = 0
     for p in polls:
         readers = {r[0] for r in conn.execute(text("SELECT cf_conversation_readers(:c)"), {"c": p.conversation_id})}
+        if p.participant_ids:  # Fahrt-Chat: nur, wer die Umfrage sieht (nicht, wer erst später wieder eingestiegen ist)
+            readers &= {UUID(m) for m in p.participant_ids}
         voted = {r[0] for r in conn.execute(text("SELECT DISTINCT member_id FROM poll_vote WHERE poll_id = :p"),
                                             {"p": p.id})}
+        # Wie „Neue Umfrage“: an der Nachricht hängen (läuft sie ab, verschwindet auch die Glocke), bei Frist in der
+        # Unterhaltung ohne Frage in Push und Mail
         notices = [Notice(m, "Umfrage endet bald", f"{p.question} · Frist {fmt_when(p.deadline)}",
-                          f"/chats/{p.conversation_id}", conversation_id=p.conversation_id)
+                          f"/chats/{p.conversation_id}", message_id=p.id, conversation_id=p.conversation_id,
+                          no_preview=p.ttl)
                    for m in sorted(readers - voted, key=str)]
         n += deliver(conn, stable("poll_reminder", p.id, p.deadline.isoformat()), rule, notices, now, p.created_by)
         conn.execute(text("UPDATE poll SET reminded_at = :now WHERE id = :p"), {"now": now, "p": p.id})

@@ -489,6 +489,8 @@ def poll_new(ctx: Ctx) -> Iterable[Notice]:
     author = ctx.conn.execute(text("SELECT display_name FROM member WHERE id = :a"), {"a": ctx.actor_id}).scalar()
     for n in out["chat_message"] + out["direct_message"]:
         yield replace(n, title=f"{author} hat eine Umfrage gestartet", bundle_title=None)
+
+
 # ---------------------------------------------------------------- Neuigkeiten
 
 
