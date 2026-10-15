@@ -29,6 +29,7 @@ def initial_sync(base_url: str, token: str, timeout: float = 120,
             msg = json.loads(line)
             if "checkpoint" in msg:
                 stats["buckets"] = len(msg["checkpoint"]["buckets"])
+                stats["bucket_names"] = [b["bucket"] for b in msg["checkpoint"]["buckets"]]
                 errors = [e for s in msg["checkpoint"].get("streams", []) for e in s.get("errors", [])]
                 if errors:
                     raise RuntimeError(f"Stream-Fehler: {errors}")
