@@ -56,8 +56,8 @@ from .test_chats import (  # noqa: F401
     wait_dispatched,
 )
 from .test_manifest import OIDC
+from .test_news import SCHWIMMEN, visible_to
 from .test_news import create as create_news
-from .test_news import visible_to
 from .test_notifications import DAY, bells, commit, deliveries, make_event
 
 ADA, TOM, MIA, PIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "pia", "ole", "eva"))
@@ -689,21 +689,58 @@ def test_avatar_replaces_previous(client, owner):
 # ---------------------------------------------------------------- Melden (ohne S3)
 
 
+@pytest.fixture(scope="module")
+def reporter(owner, rudel):
+    """Eigene meldende Person für dieses Modul, Mitglied im Rudel der Tests: Das Tageslimit (10 Meldungen) gilt je
+    Person, und Mia meldet schon in den E2E-Läufen (24, 25). Am Ende geht sie samt ihren Meldungen wieder. Auch in
+    „Schwimmen“, damit sie die Neuigkeiten der Tests sieht."""
+    mid, suffix = uuid7(), str(uuid7())[-8:]
+    email = f"pytest-anhang-melden-{suffix}@example.org"
+    with owner.begin() as c:
+        version = c.execute(text("SELECT version FROM club_rules")).scalar_one()
+        c.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, email)
+                          VALUES (:id, :dn, 'Melde', 'Anhangtest', :e)"""),
+                  {"id": mid, "dn": f"Melde Anhangtest {suffix}", "e": email})
+        c.execute(text("""INSERT INTO member_email (id, member_id, email_normalized, source, priority)
+                          VALUES (:id, :m, :e, 'manual', 1)"""), {"id": uuid7(), "m": mid, "e": email})
+        c.execute(text("INSERT INTO rules_acceptance (id, member_id, rules_version) VALUES (:id, :m, :v)"),
+                  {"id": stable("rules_acceptance", mid, version), "m": mid, "v": version})
+        for r in {rudel, SCHWIMMEN}:
+            c.execute(text("INSERT INTO rudel_membership (id, rudel_id, member_id) VALUES (:id, :r, :m)"),
+                      {"id": uuid7(), "r": r, "m": mid})
+    yield mid
+    with owner.begin() as c:
+        for sql in ("DELETE FROM notification WHERE member_id = :m",
+                    "DELETE FROM notification_delivery WHERE member_id = :m",
+                    "DELETE FROM audit_log WHERE target_id IN (SELECT id FROM report WHERE reporter_id = :m)",
+                    "DELETE FROM report WHERE reporter_id = :m",
+                    "DELETE FROM rudel_membership WHERE member_id = :m",
+                    "DELETE FROM rules_acceptance WHERE member_id = :m",
+                    "DELETE FROM sync_member_rudel_field WHERE member_id = :m",
+                    "DELETE FROM sync_member_public WHERE id = :m",
+                    "DELETE FROM session WHERE member_id = :m",
+                    "DELETE FROM member_email WHERE member_id = :m",
+                    "DELETE FROM command_log WHERE member_id = :m",
+                    "DELETE FROM domain_event WHERE actor_id = :m",
+                    "DELETE FROM member WHERE id = :m"):
+            c.execute(text(sql), {"m": mid})
+
+
 def report(client, who: UUID, target: UUID, target_type: str = "attachment"):
     REPORTED.append(target)
     return cmd(client, who, "report.create", {"target_type": target_type, "target_id": str(target),
                                               "reason": "personal_data"})
 
 
-def test_attachment_report_and_removal(client, owner, rudel):
+def test_attachment_report_and_removal(client, owner, rudel, reporter):
     """F-CHAT-08: Ein Anhang im Kanal geht an die Rudel-Admins; „Entfernen“ löscht nur den Anhang (Datei sofort
     vorgemerkt), die Nachricht bleibt. Profilbilder prüfen die Vereins-Admins."""
     mid = message(client, OLE, channel_of(owner, rudel), "Foto vom Training")
     fid, aid = fake_file(owner, OLE, "image"), uuid7()
     ok(add(client, OLE, fid, "message", mid, aid))
     assert code(report(client, OLE, aid)) == "invalid_command"  # eigener Anhang
-    ok(report(client, MIA, aid))
-    rid = report_id("attachment", aid, MIA)
+    ok(report(client, reporter, aid))
+    rid = report_id("attachment", aid, reporter)
     rep = one(owner, "SELECT scope, rudel_id, target_author_id, conversation_id, snapshot FROM report WHERE id = :r",
               r=rid)
     name = attachment(owner, aid).name
@@ -713,7 +750,7 @@ def test_attachment_report_and_removal(client, owner, rudel):
     view = client.get(f"/api/v1/reports/{rid}", headers=h).json()
     assert (view["current"]["name"], view["current"]["kind"]) == (name, "image")
     assert (view["current"]["url"] is not None) == settings.s3.enabled
-    assert client.get(f"/api/v1/reports/{rid}", headers={"Authorization": f"Bearer {token_for(MIA)}"}
+    assert client.get(f"/api/v1/reports/{rid}", headers={"Authorization": f"Bearer {token_for(reporter)}"}
                       ).status_code == 404
     res = ok(cmd(client, TOM, "report.decide", {"report_id": str(rid), "remove": {"reason": "Foto ohne Einwilligung"}}))
     assert res["removed"] is True
@@ -728,8 +765,9 @@ def test_attachment_report_and_removal(client, owner, rudel):
     # Profilbild: vereinsweit
     av = uuid7()
     ok(add(client, OLE, fake_file(owner, OLE, "image", purpose="avatar"), "member", OLE, av))
-    ok(report(client, MIA, av))
-    assert one(owner, "SELECT scope FROM report WHERE id = :r", r=report_id("attachment", av, MIA)).scope == "club"
+    ok(report(client, reporter, av))
+    assert one(owner, "SELECT scope FROM report WHERE id = :r", r=report_id("attachment", av, reporter)).scope == \
+        "club"
     # nur die eigenen: ein E2E-Lauf kurz davor hinterlässt ähnliche, ohne sie gäbe es beim Abspielen eine Dublette
     with owner.begin() as c:
         c.execute(text("DELETE FROM notification WHERE member_id = :m AND type = 'moderation_action' "
@@ -737,15 +775,15 @@ def test_attachment_report_and_removal(client, owner, rudel):
                   {"m": OLE})
 
 
-def test_news_removal_takes_its_attachments(client, owner):
+def test_news_removal_takes_its_attachments(client, owner, reporter):
     """Entfernt die Moderation eine Neuigkeit, gehen ihre Bilder und Dateien mit (Dateien nach 30 Tagen)."""
     nid, r = create_news(TOM, client, publish="now")
     ok(r)
     NEWS.append(nid)
     fid, aid = fake_file(owner, TOM, "image"), uuid7()
     ok(add(client, TOM, fid, "news_post", nid, aid))
-    ok(report(client, MIA, nid, "news_post"))
-    rid = report_id("news_post", nid, MIA)
+    ok(report(client, reporter, nid, "news_post"))
+    rid = report_id("news_post", nid, reporter)
     assert one(owner, "SELECT scope FROM report WHERE id = :r", r=rid).scope == "club"  # Tom ist Rudel-Admin
     assert ok(cmd(client, ADA, "report.decide", {"report_id": str(rid), "remove": {"reason": "Werbung"}}))["removed"]
     assert attachment(owner, aid) is None
