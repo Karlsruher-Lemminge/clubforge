@@ -10,6 +10,10 @@
   Warteschlange geänderter Einzeltermine (`gcal_queue.id` = Einzeltermin). Ohne Konfiguration passiert nichts. Alles nur
   für Vereins-Admins (RLS), der Worker arbeitet als cf_worker.
 - Die Spike-Funktionen `cf_can_see_*` (0001) fallen weg (siehe SPIKE_FUNCTIONS).
+- Härtung aller SECURITY-DEFINER-Funktionen in public (HARDEN, am Ende): kein EXECUTE mehr für PUBLIC und keine andere
+  Rolle außer Eigentümer, cf_api und cf_worker; die beiden behalten genau, was sie vorher ausführen durften (sonst
+  explizites GRANT). PowerSync ruft keine Funktion auf. Gezielte Entzüge früherer Migrationen (0011, 0022) bleiben.
+  Funktionen, die vorher PUBLIC hatten, tragen den Kommentar MARK, damit der Downgrade genau dort PUBLIC zurückgibt.
 
 Revision ID: 0029
 """
@@ -151,6 +155,50 @@ $$ SELECT EXISTS (SELECT 1 FROM message x WHERE x.id = msg AND cf_can_see_conver
 """
 
 
+MARK = "cf: EXECUTE für PUBLIC in 0029 entzogen"
+DEFINER = """
+  SELECT p.oid::regprocedure FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prosecdef AND p.proowner = current_user::text::regrole
+    AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid
+                    AND d.deptype = 'e')"""
+HARDEN = f"""
+DO $$
+DECLARE f regprocedure; r text; api boolean; worker boolean;
+BEGIN
+  FOR f IN {DEFINER} LOOP
+    api := has_function_privilege('cf_api', f, 'EXECUTE');
+    worker := has_function_privilege('cf_worker', f, 'EXECUTE');
+    IF has_function_privilege('public', f, 'EXECUTE') THEN
+      EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
+      IF obj_description(f, 'pg_proc') IS NULL THEN
+        EXECUTE format('COMMENT ON FUNCTION %s IS %L', f, '{MARK}');
+      END IF;
+    END IF;
+    FOR r IN SELECT DISTINCT x.grantee::regrole::text FROM pg_proc p, aclexplode(p.proacl) x
+             WHERE p.oid = f AND x.privilege_type = 'EXECUTE' AND x.grantee <> 0 AND x.grantee <> p.proowner
+               AND x.grantee NOT IN ('cf_api'::regrole, 'cf_worker'::regrole) LOOP
+      EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM %s', f, r);
+    END LOOP;
+    -- cf_api und cf_worker behalten genau, was sie hatten, auch wenn es bisher nur über PUBLIC kam
+    IF api AND NOT has_function_privilege('cf_api', f, 'EXECUTE') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO cf_api', f);
+    END IF;
+    IF worker AND NOT has_function_privilege('cf_worker', f, 'EXECUTE') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO cf_worker', f);
+    END IF;
+  END LOOP;
+END $$"""
+UNHARDEN = f"""
+DO $$
+DECLARE f regprocedure;
+BEGIN
+  FOR f IN {DEFINER} AND obj_description(p.oid, 'pg_proc') = '{MARK}' LOOP
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO PUBLIC', f);
+    EXECUTE format('COMMENT ON FUNCTION %s IS NULL', f);
+  END LOOP;
+END $$"""
+
+
 def upgrade() -> None:
     op.execute(SCHEMA)
     op.execute("DROP FUNCTION " + ", ".join(SPIKE_FUNCTIONS))
@@ -164,9 +212,11 @@ def upgrade() -> None:
         conn.execute(text("""INSERT INTO member_setting (id, member_id, onboarded_at) VALUES (:id, :m, now())
                              ON CONFLICT (member_id) DO UPDATE SET onboarded_at = now()"""),
                      {"id": uuid.uuid5(NAMESPACE, f"member_setting/{m}"), "m": m})
+    op.execute(HARDEN)  # zuletzt: auch die Funktionen dieser Migration
 
 
 def downgrade() -> None:
+    op.execute(UNHARDEN)
     op.execute(SPIKE)
     for t in reversed(GCAL_TABLES):
         op.execute(f"DROP TABLE {t}")

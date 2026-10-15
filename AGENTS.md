@@ -184,6 +184,9 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Profilbilder nur aktiver Mitglieder (`aud_club` folgt `member.status`, Trigger `member_attachments`).
 - Aufrufbare DEFINER-Funktionen: `REVOKE ALL … FROM PUBLIC, cf_api, cf_worker` (die Standardrechte aus initdb geben
   sonst allen alles), dann `GRANT EXECUTE` nur an cf_api für das, was die API aufruft.
+- Allgemein (Härtung in `0029`): Keine DEFINER-Funktion in public darf PUBLIC oder einer anderen Rolle als Eigentümer,
+  cf_api und cf_worker gehören; eine neue Migration mit DEFINER-Funktion entzieht PUBLIC selbst
+  (`REVOKE EXECUTE … FROM PUBLIC`). `tests/test_definer_grants.py` prüft das für alle. PowerSync ruft keine Funktion auf.
 
 ### Vereinskonfiguration und Module (Migration `0023`)
 
