@@ -30,6 +30,21 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Offene Umfragen** auf der Startseite: Umfragen, bei denen man noch nicht abgestimmt hat.
 - Benachrichtigungen „Neue Umfrage in abonnierter Unterhaltung“ und „Umfrage-Erinnerung“ (24 Stunden vor der Frist an
   alle, die noch nicht abgestimmt haben), einzeln einstellbar.
+- **Inhalte melden.** Nachrichten (auch Umfragen und Fahrt-Chats) und Profile lassen sich melden: Grund wählen, optional
+  ein Text und „Person außerdem blockieren“, auch offline. Der Inhalt ist danach für einen selbst zugeklappt; melden drei
+  Personen dasselbe, ist er bis zur Entscheidung für alle zugeklappt („Wird geprüft“). Die gemeldete Person erfährt nicht,
+  wer gemeldet hat. Höchstens 10 Meldungen am Tag.
+- **Prüfen und entscheiden.** Meldungen aus Kanälen, Themen und Event-Chats eines Rudels prüfen dessen Admins auf der
+  Rudel-Seite (auch in der App), alles andere die Vereins-Admins unter „Profil → Meldungen prüfen“; nach 48 Stunden geht
+  eine offene Meldung zusätzlich an die Vereins-Admins. Die Prüfansicht zeigt den Inhalt (auch nach Ablauf
+  selbstlöschender Nachrichten), Kontext in Gruppen, Gründe und frühere bestätigte Meldungen. Entscheidungen: verwerfen,
+  Inhalt entfernen („Von der Moderation entfernt“), verwarnen, Schreibsperre für 1, 7 oder 30 Tage (im Rudel oder
+  vereinsweit) und App-Zugang sperren, jeweils mit Begründung. Jede Entscheidung steht im Audit-Log.
+- **Verhaltensregeln** pflegen die Vereins-Admins; alle bestätigen sie vor dem ersten Schreiben und nach jeder neuen
+  Fassung (bis dahin nur lesen). Regeln und Kontakt stehen unter „Profil → Hilfe & Regeln“, eigene Meldungen mit Ergebnis
+  unter „Profil → Meine Meldungen“.
+- Benachrichtigungen „Neue Meldung“, „Meldung seit 48 h offen“, „Ergebnis meiner Meldung“ und „Inhalt entfernt,
+  Verwarnung oder Sperre“, ohne den gemeldeten Inhalt in Push und Mail.
 
 ## [0.1.1] - 2026-10-14
 

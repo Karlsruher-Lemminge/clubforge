@@ -153,6 +153,14 @@ einfügen (`_set_links` in `server/clubforge/events.py`).
   durch** (PowerSync filtert nicht pro Person und Umfrage); die Daten liegen schon auf dem Gerät. Im Fahrt-Chat übernehmen
   die Umfrage-Tabellen `participant_ids` von ihrer Nachricht (Trigger `message_poll`), die RLS prüft sie wie bei `message`;
   wer ausgestiegen ist, stimmt nicht mehr ab.
+- Moderation (Migration `0018`): `report` geht nur an die meldende Person (Stream `me`, ohne Entscheidungsdetails und
+  ohne `snapshot`); Warteschlange und Prüfansicht laufen über REST (`moderation.py`). Prüfende sehen gemeldete Inhalte, die
+  sie sonst nicht sehen dürfen, **nur** über die DEFINER-Funktionen `cf_reported_message`/`cf_moderate_*`, die `cf_reviews`
+  selbst prüfen; RLS auf `message` bleibt unverändert. Neues Meldeziel: Eintrag in `moderation.TARGETS` plus Zeile in
+  `report_target_type`. Schreiben prüft `conduct.check_can_write` (Schreibsperre, Verhaltensregeln) in
+  `chats._check_can_post`; gibt es `club_rules`, braucht jede schreibende Person eine `rules_acceptance` der aktuellen
+  Version (Seed bestätigt für alle, Tests mit neuen Mitgliedern legen sie selbst an). Protokoll: `audit.write` (nur über
+  `cf_audit`).
 - Profil (Migration `0009`): `member_profile_field` und `consent_log` gehen nur an die Person selbst (Stream `me`). Andere
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“
