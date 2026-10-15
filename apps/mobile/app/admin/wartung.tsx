@@ -1,7 +1,7 @@
 /**
  * Verwaltung › Wartung und Hinweise (F-ADM-10): Wartungsfenster ankündigen, beenden, absagen; Systemhinweis für alle
  * setzen und entfernen. Nur Vereins-Admins, nur online (der Server prüft das Recht). Die Banner selbst lesen alle Geräte
- * aus dem Sync (ui/banners.tsx). Wird später Teil des Admin-Bereichs.
+ * aus dem Sync (ui/banners.tsx). Erreichbar über Verwaltung › Wartung und Hinweise und das Profil.
  */
 import { berlinToIso, fmtDay, fmtTime, isTime, localDate, maintenanceState, uuid7 } from '@clubforge/core';
 import { useState } from 'react';

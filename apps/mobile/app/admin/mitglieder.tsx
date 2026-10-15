@@ -10,7 +10,7 @@ import { View } from 'react-native';
 
 import { useAllTerms } from '../../src/club-config';
 import { useMe, useSession } from '../../src/session';
-import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
+import { AdminPage, Hint, SingleAdminWarning, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Avatar, Button, Card, Chip, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
@@ -39,13 +39,13 @@ export default function AdminMembers() {
   const a = useAdminAction();
   const { data: roles } = useQuery<{ id: string; name: string }>('SELECT id, name FROM club_role ORDER BY name');
   const [q, setQ] = useState('');
-  const [list, setList] = useState<{ total: number; members: AdminMember[] } | null>(null);
+  const [list, setList] = useState<{ total: number; active_admins: number; members: AdminMember[] } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [confirm, setConfirm] = useState<string | null>(null);
 
   const load = useCallback(
-    (query: string) => void a.wrap(() => auth.apiGet<{ total: number; members: AdminMember[] }>(`/api/v1/admin/members?q=${encodeURIComponent(query)}&limit=50`)).then((r) => r && setList(r)),
+    (query: string) => void a.wrap(() => auth.apiGet<{ total: number; active_admins: number; members: AdminMember[] }>(`/api/v1/admin/members?q=${encodeURIComponent(query)}&limit=50`)).then((r) => r && setList(r)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [auth],
   );
@@ -58,13 +58,14 @@ export default function AdminMembers() {
   const after = (ok: unknown) => {
     if (ok)
       void auth
-        .apiGet<{ total: number; members: AdminMember[] }>(`/api/v1/admin/members?q=${encodeURIComponent(q)}&limit=50`)
+        .apiGet<{ total: number; active_admins: number; members: AdminMember[] }>(`/api/v1/admin/members?q=${encodeURIComponent(q)}&limit=50`)
         .then(setList)
         .catch(() => undefined);
   };
 
   return (
     <AdminPage testID="admin-members" title={terms.member.other} subtitle="Suche, Rollen, Vereins-Admin, Sitzungen und Sperre" action={a}>
+      <SingleAdminWarning activeAdmins={list?.active_admins} />
       <TextField testID="member-search" label="Suchen" value={q} onChangeText={setQ} placeholder="Name oder E-Mail" autoCapitalize="none" />
       {list ? <Hint>{`${list.total} Treffer${list.total > list.members.length ? `, die ersten ${list.members.length}` : ''}`}</Hint> : null}
       {list?.members.map((m) => (

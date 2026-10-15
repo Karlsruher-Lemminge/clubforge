@@ -2,6 +2,7 @@
  * Mitgliederquelle (SPEC.md § 8.2, F-ADM-03/04): Typen der Admin-API (`/api/v1/admin/member-source`, nur online) und
  * Texte für Bericht und Konflikte. Spiegel von server/clubforge/members_admin.py und member_sync.py.
  */
+import { fmtDay, fmtTime } from './format';
 
 export type SourceKind = 'none' | 'csv' | 'easyverein';
 export type RunStatus = 'queued' | 'running' | 'ok' | 'aborted' | 'failed';
@@ -150,4 +151,16 @@ export function runSummary(s: SyncStats): string {
   add(s.conflicts, 'Konflikt', 'Konflikte');
   if (!parts.length) return s.records === undefined ? '' : 'keine Änderungen';
   return parts.join(', ');
+}
+
+/** Kurzstand für die Admin-Übersicht: Quelle, letzter übernommener Abgleich (Probeläufe zählen nicht), offene Konflikte. */
+export function sourceStatus(s: Pick<SourceState, 'kind' | 'enabled' | 'runs' | 'open_conflicts'>): string {
+  if (s.kind === 'none') return 'Nicht eingerichtet: Mitglieder werden von Hand angelegt';
+  const parts = [s.kind === 'csv' ? 'CSV-Datei' : `easyVerein, ${s.enabled ? 'stündlich' : 'nicht eingeschaltet'}`];
+  const last = s.runs.find((r) => !r.dry_run && r.status !== 'queued' && r.status !== 'running');
+  const at = last && (last.finished_at ?? last.created_at);
+  if (!last || !at) parts.push('noch kein Abgleich');
+  else parts.push(`letzter Abgleich ${fmtDay(at)}, ${fmtTime(at)} Uhr${last.status === 'ok' ? '' : ` (${RUN_STATUS[last.status]})`}`);
+  if (s.open_conflicts) parts.push(`${s.open_conflicts} ${s.open_conflicts === 1 ? 'offener Konflikt' : 'offene Konflikte'}`);
+  return parts.join(' · ');
 }

@@ -2,7 +2,7 @@
  * Bausteine des Admin-Bereichs (SPEC.md § 3.14): Seitenrahmen nur für Vereins-Admins, Aktionen online mit Rückmeldung,
  * Speichern eines Konfigurationsschlüssels und Hochladen von Logos. Der Server prüft das Recht selbst.
  */
-import type { ConfigKey } from '@clubforge/core';
+import { type ConfigKey, singleAdminWarning } from '@clubforge/core';
 import { type ReactNode, useCallback, useState } from 'react';
 import { View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { useIsClubAdmin } from '../data';
 import { errorText, runOnline } from '../online';
 import { useSession } from '../session';
 import { FS } from './fonts';
+import { TriangleAlert } from './icons';
 import { DetailScreen, EmptyState, Text } from './kit';
 import { useTheme } from './theme';
 
@@ -107,5 +108,22 @@ export function Hint({ children, testID }: { children: ReactNode; testID?: strin
     <Text testID={testID} style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>
       {children}
     </Text>
+  );
+}
+
+/** Warnung, wenn nur eine aktive, nicht gesperrte Person den Verein verwaltet (`active_admins` vom Server). */
+export function SingleAdminWarning({ activeAdmins }: { activeAdmins: number | null | undefined }) {
+  const t = useTheme();
+  const text = singleAdminWarning(activeAdmins);
+  if (!text) return null;
+  return (
+    <View
+      testID="single-admin-warning"
+      accessibilityRole="alert"
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 12, backgroundColor: t.surface2 }}
+    >
+      <TriangleAlert size={18} color={t.danger} strokeWidth={1.8} />
+      <Text style={{ flex: 1, fontSize: FS.sm, color: t.text, lineHeight: 20 }}>{text}</Text>
+    </View>
   );
 }

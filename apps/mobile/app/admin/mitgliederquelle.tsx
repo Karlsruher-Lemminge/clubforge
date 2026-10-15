@@ -2,7 +2,7 @@
  * Verwaltung › Mitgliederquelle (F-ADM-03/04, SPEC.md § 8.2): Quelle wählen und einrichten (keine, CSV, easyVerein),
  * Probelauf mit Vorschau, Abgleich, Bericht und Konflikte. Nur Vereins-Admins, nur online über REST (der Server prüft
  * das Recht; die Daten gehen nie an Geräte). Ausgeführt werden Läufe im Worker; die Seite fragt den Stand ab.
- * Web zuerst (SPEC-v2 B6), auf dem Handy benutzbar. Wird später Teil des Admin-Bereichs.
+ * Web zuerst (SPEC-v2 B6), auf dem Handy benutzbar. Erreichbar über Verwaltung › Mitgliederquelle und das Profil.
  */
 import {
   CHANGE_FIELD,
@@ -149,14 +149,14 @@ export default function MemberSourceAdmin() {
 
   if (!admin)
     return (
-      <DetailScreen testID="member-source-admin" title="Mitgliederquelle" back="/profil">
+      <DetailScreen testID="member-source-admin" title="Mitgliederquelle" back="/admin">
         <EmptyState>Diese Seite ist nur für Vereins-Admins.</EmptyState>
       </DetailScreen>
     );
 
   if (!state)
     return (
-      <DetailScreen testID="member-source-admin" title="Mitgliederquelle" back="/profil">
+      <DetailScreen testID="member-source-admin" title="Mitgliederquelle" back="/admin">
         {error ? <Text testID="ms-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : <Loading />}
       </DetailScreen>
     );
@@ -170,7 +170,7 @@ export default function MemberSourceAdmin() {
       testID="member-source-admin"
       title="Mitgliederquelle"
       subtitle="Woher die Mitglieder kommen: Name, Status, Adressen und Abteilungen pflegt die Quelle, nicht die App."
-      back="/profil"
+      back="/admin"
     >
       <View style={{ maxWidth: 820, gap: 20 }}>
         {error ? <Text testID="ms-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}

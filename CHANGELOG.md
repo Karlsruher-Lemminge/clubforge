@@ -147,7 +147,6 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **PDF-Vorschau:** PDF-Anhänge zeigen ihre erste Seite statt eines Symbols.
 - **Vereinsort im Termin-Formular:** Beim Anlegen und Bearbeiten lässt sich ein Vereinsort wählen (der Freitext „Ort“
   bleibt möglich); der Termin zeigt dann die Karte und „Route planen“.
-
 - **Konto und Daten löschen** (Vorgabe der App-Stores): Profil › Konto und Daten löschen erklärt, dass das Konto zur
   Mitgliedschaft gehört, und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Mail und Glocke), optional mit
   dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Die Anfrage lässt sich zurückziehen. Admins sehen
@@ -164,6 +163,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Weiterleitung auf die Seite des Vereins; verlinkt im Profil und auf der Anmeldeseite, im Instanz-Manifest unter `legal`.
 - **Aufbewahrungsfristen**: Glocke und Zustellaufträge nach 90 Tagen gelöscht, abgelaufene Sitzungen nach 90 Tagen,
   Zusagen 24 Monate nach dem Termin nur noch als Zählung. Verzeichnis der Fristen in `docs/betrieb/datenschutz.md`.
+- **Warnung bei nur einer Vereins-Admin-Person** in der Verwaltung und unter „Mitglieder“: Meldungen gegen diese Person
+  könnte sonst niemand prüfen; empfohlen sind mindestens zwei.
 
 ### Geändert
 

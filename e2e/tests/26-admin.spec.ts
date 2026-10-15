@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { fixtureId, openApp, openOccurrence } from './helpers';
+import { fixtureId, openApp, openOccurrence, ownerSql } from './helpers';
 
 test('Admin: Begriff „Gruppe“ und Mitfahrten aus → Mitglied sieht den neuen Begriff und keine Mitfahrten', async ({ browser }) => {
   const a = await openApp(browser, 'ada');
@@ -74,4 +74,48 @@ test('Admin: Begriff „Gruppe“ und Mitfahrten aus → Mitglied sieht den neue
   await expect(a.page.getByTestId('reindex-status')).toContainText('Zuletzt neu indiziert', { timeout: 30_000 });
   await a.ctx.close();
   await b.ctx.close();
+});
+
+test('Admin: Warnung, solange nur eine Person den Verein verwaltet', async ({ browser }) => {
+  const tom = (await ownerSql<{ id: string }>("SELECT id FROM member WHERE email = 'tom.trainer@example.org'"))[0].id;
+  const a = await openApp(browser, 'ada');
+  try {
+    // Im Testverein ist Ada die einzige Vereins-Admin-Person
+    await a.page.getByTestId('nav-profil').click();
+    await a.page.getByTestId('profile-admin-open').click();
+    const warning = a.page.getByTestId('single-admin-warning');
+    await expect(warning).toContainText('Nur eine Person verwaltet den Verein.', { timeout: 30_000 });
+
+    // Mitgliederquelle: echter Eintrag mit Stand statt Platzhalter, führt auf ihre Seite
+    const source = a.page.getByTestId('admin-source');
+    await expect(source).toContainText(/von Hand angelegt|Abgleich/, { timeout: 30_000 });
+    await expect(source).not.toContainText('eigene Funktion');
+    await source.click();
+    await expect(a.page.getByTestId('member-source-admin')).toBeVisible();
+    await a.page.goBack();
+    await a.page.getByTestId('admin-mitglieder').click();
+    await expect(warning).toContainText('mindestens zwei Vereins-Admins');
+
+    // Tom wird Vereins-Admin: die Warnung verschwindet hier und in der Übersicht
+    await a.page.getByTestId('member-search').fill('tom.trainer');
+    const card = a.page.getByTestId(`member-${tom}`);
+    await card.click();
+    await card.getByTestId('member-admin').click();
+    await expect(a.page.getByTestId('admin-done')).toHaveText('Ist jetzt Vereins-Admin.');
+    await expect(warning).toHaveCount(0);
+    await a.page.goBack();
+    await expect(a.page.getByTestId('admin-home')).toBeVisible();
+    await expect(warning).toHaveCount(0);
+
+    // Recht wieder entziehen: die Warnung ist zurück
+    await a.page.getByTestId('admin-mitglieder').click();
+    await a.page.getByTestId('member-search').fill('tom.trainer');
+    await card.click();
+    await card.getByTestId('member-admin').click();
+    await expect(a.page.getByTestId('admin-done')).toHaveText('Ist kein Vereins-Admin mehr.');
+    await expect(warning).toBeVisible();
+  } finally {
+    await ownerSql('UPDATE member SET is_club_admin = false WHERE id = $1', [tom]);
+    await a.ctx.close();
+  }
 });

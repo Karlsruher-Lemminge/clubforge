@@ -46,3 +46,10 @@ export function reportStatusText(status: string, outcome: string | null): string
 export function activeMute<T extends { kind: string; rudel_id: string | null; until: string | null }>(sanctions: T[], rudelId: string | null, now = new Date().toISOString()): T | null {
   return sanctions.find((s) => s.kind === 'mute' && !!s.until && s.until > now && (s.rudel_id === null || s.rudel_id === rudelId)) ?? null;
 }
+
+/** Hinweis im Admin-Bereich: Verwaltet nur eine aktive, nicht gesperrte Person den Verein, prüft Meldungen gegen sie niemand. */
+export const SINGLE_ADMIN_WARNING =
+  'Nur eine Person verwaltet den Verein. Für Meldungen gegen sie gibt es dann niemanden, der prüft. Wir empfehlen mindestens zwei Vereins-Admins.';
+
+/** Warnung bei genau einer Vereins-Admin-Person (`active_admins` aus `/api/v1/admin/members`); unbekannt oder mehr: keine. */
+export const singleAdminWarning = (activeAdmins: number | null | undefined): string | null => (activeAdmins === 1 ? SINGLE_ADMIN_WARNING : null);

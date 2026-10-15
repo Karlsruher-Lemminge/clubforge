@@ -413,7 +413,9 @@ class AdminMember(BaseModel):
 @router.get("/admin/members")
 def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int = 0) -> dict:
     """Mitgliederliste für Admins (F-ADM-05): Suche über Name und E-Mail, Status (nur lesbar), Rollen, Rudel (soweit
-    für die Admin-Person sichtbar), letzte Anmeldung und offene Sitzungen."""
+    für die Admin-Person sichtbar), letzte Anmeldung und offene Sitzungen. `active_admins` zählt die aktiven, nicht
+    gesperrten Vereins-Admins (wie der Schutz in `member_set_club_admin`); ist es nur eine, warnt der Admin-Bereich,
+    weil Meldungen gegen sie sonst niemand prüft."""
     limit = max(1, min(limit, 200))
     with tx(p.member_id) as conn:
         _admin(conn, p.member_id)
@@ -443,7 +445,9 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
                     ORDER BY m.status <> 'active', lower(m.display_name), m.id
                     LIMIT :n OFFSET :o"""),
             {"q": pattern, "n": limit, "o": max(0, offset)}).mappings().all()
-    return {"total": total,
+        active_admins = conn.execute(text("""SELECT count(*) FROM member WHERE is_club_admin AND status = 'active'
+                                             AND app_blocked_at IS NULL""")).scalar()
+    return {"total": total, "active_admins": active_admins,
             "members": [AdminMember(**{**r, "id": str(r["id"]), "role_ids": list(r["role_ids"]),
                                        "rudel": list(r["rudel"])}) for r in rows]}
 
