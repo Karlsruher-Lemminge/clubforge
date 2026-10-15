@@ -94,15 +94,25 @@ def test_powersync_matches_authz(vis, sample_members):
 PER_PERSON = {"me", "memberships_own", "events_personal", "events_committed", "direct", "news_own"}
 
 
-def test_buckets_stay_shared_with_me_ok():
+# PowerSync legt je Stream und Parameterwert einen Bucket an und begrenzt die Buckets je Verbindung (Standard 1000;
+# darüber bricht der Sync ab). Vereins- und Personen-Streams sind eine feste Zahl, dazu kommen je Rudel der Person
+# höchstens BUCKETS_PER_RUDEL (Rudel, Mitgliedschaften, Fähigkeiten, Termine, Unterhaltungen, Neuigkeiten,
+# Beitrittsanfragen als Rudel-Admin). Bei 9 Rudeln sind das rund 70, die Grenze von 1000 läge bei gut 140 Rudeln.
+BUCKETS_FIXED = 15
+BUCKETS_PER_RUDEL = 7
+
+
+def test_buckets_stay_shared_with_me_ok(owner):
     """`auth.user_id() IN me_ok` (App-Sperre, 0021) macht keine Buckets je Person: Vereins-Streams haben für zwei
-    Personas dieselben Namen, Rudel-Streams je gemeinsamem Rudel ebenso; die Zahl liegt im Rahmen des Spikes (12–57)."""
+    Personas dieselben Namen, Rudel-Streams je gemeinsamem Rudel ebenso; die Zahl wächst nur mit den Rudeln."""
     personas = (PERSONAS["ada"], PERSONAS["pia"])
     names = {}
     for m in personas:
         _, stats = initial_sync(POWERSYNC, token_for(m))
         names[m] = set(stats["bucket_names"])
-        assert 12 <= len(names[m]) <= 57, (m, len(names[m]))
+        with owner.connect() as c:
+            rudel = c.execute(text("SELECT count(*) FROM rudel_membership WHERE member_id = :m"), {"m": m}).scalar()
+        assert 12 <= len(names[m]) <= BUCKETS_FIXED + BUCKETS_PER_RUDEL * rudel, (m, len(names[m]), rudel)
         assert {b.split("#", 1)[1].split("|")[0] for b in names[m] if str(m) in b} == PER_PERSON
 
     def shared(m: UUID) -> set[str]:
