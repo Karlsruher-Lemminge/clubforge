@@ -65,7 +65,9 @@ export const Q_OCCURRENCE = `
           + (SELECT count(*) FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)) AS i_am_responsible,
          -- Hinweis für den Bearbeiten-Knopf; die verbindliche Prüfung macht der Server (GET /events/{id}: can_edit)
          (e.created_by = ?2 OR coalesce((SELECT is_club_admin FROM member WHERE id = ?2), 0)
-          OR (e.visibility = 'rudel' AND EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = ?2 AND rm.role = 'admin')))
+          -- Admin eines Ziel-Rudels des Events (wie _is_target_rudel_admin auf dem Server), nicht irgendeines Rudels
+          OR EXISTS (SELECT 1 FROM json_each(coalesce(e.rudel_ids, '[]')) j JOIN rudel_membership rm ON rm.rudel_id = j.value
+                     WHERE rm.member_id = ?2 AND rm.role = 'admin'))
            AS may_edit,
          ${EVENT_GROUPS}, ${RIDE_SUMMARY('?2')}
   FROM occurrence o
@@ -254,7 +256,8 @@ export const Q_CONVERSATION = `
            WHEN 'event' THEN (ev.created_by = ?2 OR coalesce((SELECT is_club_admin FROM member WHERE id = ?2), 0)
               OR EXISTS (SELECT 1 FROM event_responsible er WHERE er.event_id = ev.id AND er.member_id = ?2)
               OR EXISTS (SELECT 1 FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)
-              OR (ev.visibility = 'rudel' AND EXISTS (SELECT 1 FROM rudel_membership x WHERE x.member_id = ?2 AND x.role = 'admin')))
+              OR EXISTS (SELECT 1 FROM json_each(coalesce(ev.rudel_ids, '[]')) j JOIN rudel_membership x ON x.rudel_id = j.value
+                         WHERE x.member_id = ?2 AND x.role = 'admin'))
            WHEN 'ride' THEN coalesce(rd.driver_id = ?2, 0)
            ELSE coalesce(rm.role = 'admin', 0)
          END AS may_set_ttl,
