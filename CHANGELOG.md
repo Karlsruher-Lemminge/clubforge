@@ -81,7 +81,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Profilbild:** im Profil hochladen oder entfernen; es erscheint in Listen und im Verzeichnis.
 - Nachrichten dürfen nur aus Anhängen bestehen; Chat-Liste und Benachrichtigung zeigen dann „📷 Foto“ bzw. „📎 Datei“.
 - Bilder lassen sich aus der Großansicht melden; die Moderation sieht das Bild und kann es entfernen. Entfernt sie eine
-  Neuigkeit oder Nachricht, verschwinden deren Anhänge mit.
+  Neuigkeit oder Nachricht, verschwinden deren Anhänge mit, beim Profil das Profilbild. In der Prüfansicht einer Nachricht
+  oder Neuigkeit stehen ihre Anhänge, auch wenn die prüfende Person die Unterhaltung nicht lesen kann. Vereins-Admins
+  können Profilbilder entfernen.
+- Schutz bei Anhängen: Dateien, die nur GPX heißen, aber keine sind, und Strecken mit mehr als 100.000 Punkten lehnt der
+  Server ab; Dateien außer Fotos kommen immer als Download. Bilder bis 25 Megapixel; je Person höchstens 50 Uploads bzw.
+  200 MB am Tag, die noch nicht angehängt sind. Der Dateiname bekommt die Endung des erkannten Typs, unsichtbare
+  Richtungszeichen fallen weg. Profilbilder ausgetretener Mitglieder sind nicht mehr zu sehen. War eine Datei beim Senden
+  einer Nachricht nicht mehr da (lange offline), kommt der Text trotzdem an.
 - In der App für iOS und Android: Foto aufnehmen, aus der Mediathek wählen (iPhone-Fotos im HEIC-Format kommen als
   JPEG an) oder eine Datei aus der Dateien-App anhängen.
 - **Karten.** Strecken erscheinen auf einer Karte mit Start, Ziel und Zoom auf die ganze Strecke, auf Wunsch im

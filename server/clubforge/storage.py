@@ -137,8 +137,10 @@ class Client:
             return False
         raise StorageError(f"CreateBucket {r.status_code}: {r.text[:200]}")
 
-    def presigned_get(self, key: str, expires_s: int = 300, filename: str | None = None) -> str:
-        """Vorsignierte GET-URL (SPEC.md § 8.7: 5 Minuten). `filename` setzt den Download-Namen."""
+    def presigned_get(self, key: str, expires_s: int = 300, filename: str | None = None,
+                      content_type: str | None = None) -> str:
+        """Vorsignierte GET-URL (SPEC.md § 8.7: 5 Minuten). `filename` erzwingt den Download unter diesem Namen,
+        `content_type` den Typ der Antwort; beide sind mitsigniert."""
         now = datetime.now(UTC)
         _, scope = self._scope(now)
         q = {"X-Amz-Algorithm": "AWS4-HMAC-SHA256", "X-Amz-Credential": f"{self.cfg.access_key}/{scope}",
@@ -146,6 +148,8 @@ class Client:
              "X-Amz-SignedHeaders": "host"}
         if filename:
             q["response-content-disposition"] = f"attachment; filename*=UTF-8''{quote(filename, safe='')}"
+        if content_type:
+            q["response-content-type"] = content_type
         query = "&".join(f"{quote(k, safe='-_.~')}={quote(v, safe='-_.~')}" for k, v in sorted(q.items()))
         path = self._path(key)
         canonical = f"GET\n{path}\n{query}\nhost:{self.host}\n\nhost\n{UNSIGNED}"

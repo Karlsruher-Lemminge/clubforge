@@ -81,6 +81,12 @@ export function uploadErrorText(code: string | undefined, status: number): strin
       return 'Dieser Dateityp wird nicht unterstützt. Erlaubt sind Bilder, PDF, ZIP, Office-Dateien und GPX.';
     case 'invalid_file':
       return 'Die Datei ist beschädigt oder kann nicht gelesen werden.';
+    case 'image_too_large':
+      return 'Das Bild hat zu viele Pixel (höchstens 25 Megapixel).';
+    case 'route_too_large':
+      return 'Die Strecke hat zu viele Punkte (höchstens 100.000).';
+    case 'upload_quota':
+      return 'Du hast in den letzten 24 Stunden viele Dateien hochgeladen, ohne sie anzuhängen. Bitte versuche es später noch einmal.';
     default:
       return status === 0 ? 'Zum Hochladen brauchst du eine Verbindung.' : `Das Hochladen ist fehlgeschlagen (Fehler ${status}).`;
   }

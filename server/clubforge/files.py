@@ -6,10 +6,15 @@ hochladende Person). `attachment.add` hängt sie danach an einen Besitzer, auch 
 
 - Bilder: EXIF und GPS weg durch Neukodieren als WebP, gedreht nach EXIF, `full` ≤ 2048 px und `preview` ≤ 512 px.
   Profilbilder quadratisch aus der Mitte zugeschnitten, 512 und 128 px (F-MEM-04; Zuschneiden in der App fehlt noch).
-- GPX: bereinigt und beim Upload ausgewertet (`gpx.py`); bösartige Dateien (DTD, Entitäten) werden abgelehnt,
-  unlesbare bleiben als Anhang mit `route.status = failed` (F-EVT-11 AK6).
+- GPX: bereinigt und beim Upload ausgewertet (`gpx.py`); bösartige Dateien (DTD, Entitäten), Dateien, die kein GPX
+  sind, und Strecken über 100.000 Punkte werden abgelehnt. GPX ohne Strecke bleibt als Anhang mit
+  `route.status = failed` (F-EVT-11 AK6), neu geschrieben: Gespeichert wird nie, was hochgeladen wurde.
 - PDF: die Vorschau der ersten Seite rendert der Worker (`make_previews`, pdftoppm mit Zeit-, Speicher- und
   Größenlimit, ohne Shell), danach `attachment.has_preview`; scheitert es, bleibt die Datei ohne Vorschau.
+- Ausliefern: nur neu kodierte Bilder (WebP) inline, alles andere als Download mit dem erkannten Typ; durchgereicht
+  zusätzlich mit `nosniff` und einer CSP ohne Skripte (Review: XSS auf dem App-Ursprung).
+- Mengen: Bilder bis 25 Megapixel, höchstens zwei gleichzeitig in Arbeit; je Person höchstens 50 nicht angehängte
+  Uploads bzw. 200 MB in 24 Stunden.
 - Download: `GET /files/{id}/url` liefert eine 5 Minuten gültige URL ohne Header: vorsigniert zum S3-Endpunkt
   (`CF_S3_PRESIGN`, Hetzner) oder, wenn Clients S3 nicht erreichen (VaultS3 im internen Netz), eine signierte
   API-URL, über die die API die Datei durchreicht. So funktionieren Bild-Tags, native Bilder und Downloads gleich,
@@ -27,7 +32,9 @@ import resource
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
+import warnings
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -57,11 +64,16 @@ router = APIRouter(prefix="/api/v1")
 
 MAX_FILE = 20 * 1024 * 1024  # F-CHAT-03 AK7, F-EVT-10 AK1
 MAX_IMAGE = 10 * 1024 * 1024
-MAX_PIXELS = 40_000_000  # Schutz vor Dekompressionsbomben
+MAX_PIXELS = 25_000_000  # Schutz vor Dekompressionsbomben, geprüft an der Größe im Kopf vor dem Dekodieren
 FULL_PX, PREVIEW_PX, AVATAR_PX = 2048, 512, (512, 128)
 URL_TTL = 300  # SPEC.md § 8.7: 5 Minuten
-ORPHAN_AFTER = timedelta(hours=24)
+ORPHAN_AFTER = timedelta(days=7)  # nie angehängt: Zeit für die Offline-Warteschlange
+IMAGE_SLOTS = 2  # Bilder gleichzeitig in Arbeit (Speicher)
+QUOTA_FILES, QUOTA_BYTES, QUOTA_WINDOW = 50, 200 * 1024 * 1024, timedelta(hours=24)  # nicht angehängte Uploads
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+warnings.simplefilter("error", Image.DecompressionBombWarning)  # über MAX_PIXELS ist ein Fehler, keine Warnung
+_image_slots = threading.BoundedSemaphore(IMAGE_SLOTS)
+CSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
 
 # Grenzen je Besitzer (SPEC.md F-CHAT-03 AK7, F-EVT-10 AK1, F-EVT-11 AK1, F-NEWS-01 AK1)
 LIMITS = {"message": 10, "event": 10, "occurrence": 10, "news_post": 20, "member": 1}
@@ -100,7 +112,9 @@ def object_key(file_id: UUID, variant: str) -> str:
 
 
 def clean_name(name: str) -> str:
-    name = re.sub(r"[\x00-\x1f\x7f/\\]", "", name.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]).strip().strip(".")
+    """Ohne Pfad, Steuer- und Format-Steuerzeichen (Bidi-Overrides lassen „fdp.exe“ wie „exe.pdf“ aussehen)."""
+    name = name.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+    name = re.sub(r"[\x00-\x1f\x7f/\\\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", name).strip().strip(".")
     return (name or "Datei")[:200]
 
 
@@ -112,6 +126,11 @@ def _stem(name: str) -> str:
     return name.rsplit(".", 1)[0] if "." in name else name
 
 
+def _with_ext(name: str, ext: str) -> str:
+    """Endung passend zum erkannten Typ."""
+    return name if _ext(name) == ext else _stem(name)[:195] + ext
+
+
 # ---------------------------------------------------------------- Verarbeitung
 
 
@@ -119,17 +138,24 @@ def _webp(im: Image.Image, box: int) -> bytes:
     im = im.copy()
     im.thumbnail((box, box), Image.Resampling.LANCZOS)
     out = io.BytesIO()
-    im.save(out, "WEBP", quality=82, method=4)  # ohne exif=…: keine Metadaten im Ergebnis
+    im.save(out, "WEBP", quality=82, method=4, exif=b"", xmp=b"")  # ausdrücklich ohne EXIF und XMP (GPS)
     return out.getvalue()
 
 
 def _open_image(data: bytes) -> Image.Image | None:
+    too_large = Problem(422, "image_too_large", f"Das Bild hat mehr als {MAX_PIXELS // 1_000_000} Megapixel")
     try:
         im = Image.open(io.BytesIO(data))
         if im.format not in IMAGE_FORMATS:
             return None
+        if im.width * im.height > MAX_PIXELS:  # vor dem Dekodieren
+            raise too_large
+        if im.format == "JPEG":
+            im.draft("RGB", (FULL_PX, FULL_PX))  # verkleinert dekodieren, wo JPEG es kann
         im.load()
-    except (UnidentifiedImageError, Image.DecompressionBombError):
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise too_large from None
+    except UnidentifiedImageError:
         return None
     except (OSError, SyntaxError, ValueError) as e:
         raise Problem(422, "invalid_file", "Das Bild ist beschädigt") from e
@@ -145,15 +171,8 @@ def process(data: bytes, name: str, purpose: str) -> dict:
     if _looks_like_image(data):
         if len(data) > MAX_IMAGE:
             raise Problem(413, "too_large", "Bilder dürfen höchstens 10 MB groß sein")
-        im = _open_image(data)
-        if im is None:
-            raise Problem(422, "invalid_file", "Das Bild lässt sich nicht lesen oder ist zu groß")
-        if purpose == "avatar":
-            side = min(im.size)
-            im = ImageOps.fit(im, (side, side), centering=(0.5, 0.5))
-            variants = {str(px): (_webp(im, px), "image/webp") for px in AVATAR_PX}
-        else:
-            variants = {"full": (_webp(im, FULL_PX), "image/webp"), "preview": (_webp(im, PREVIEW_PX), "image/webp")}
+        with _image_slots:
+            variants = _image_variants(data, purpose)
         full = Image.open(io.BytesIO(variants["512" if purpose == "avatar" else "full"][0]))
         return {"kind": "image", "mime": "image/webp", "name": _stem(name)[:195] + ".webp", "width": full.width,
                 "height": full.height, "variants": variants, "route": None, "had_timestamps": False}
@@ -165,17 +184,29 @@ def process(data: bytes, name: str, purpose: str) -> dict:
     if ext == ".gpx" or gpx.looks_like_gpx(data):
         return _process_gpx(data, name)
     if data.startswith(b"%PDF-"):
-        return {"kind": "file", "mime": "application/pdf", "name": name, "width": None, "height": None,
-                "variants": {"full": (data, "application/pdf")}, "route": None, "had_timestamps": False,
-                "preview_status": "pending"}
+        return {"kind": "file", "mime": "application/pdf", "name": _with_ext(name, ".pdf"), "width": None,
+                "height": None, "variants": {"full": (data, "application/pdf")}, "route": None,
+                "had_timestamps": False, "preview_status": "pending"}
     if data.startswith(b"PK\x03\x04"):
         mime = OFFICE.get(ext, "application/zip")
+        name = name if ext in OFFICE else _with_ext(name, ".zip")
     elif data.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1") and ext in OLE:
         mime = OLE[ext]
     else:
         raise Problem(415, "unsupported_type", "Erlaubt sind Bilder, PDF, Office-Dateien, ZIP und GPX")
     return {"kind": "file", "mime": mime, "name": name, "width": None, "height": None,
             "variants": {"full": (data, mime)}, "route": None, "had_timestamps": False}
+
+
+def _image_variants(data: bytes, purpose: str) -> dict[str, tuple[bytes, str]]:
+    im = _open_image(data)
+    if im is None:
+        raise Problem(422, "invalid_file", "Das Bild lässt sich nicht lesen")
+    if purpose == "avatar":
+        side = min(im.size)
+        im = ImageOps.fit(im, (side, side), centering=(0.5, 0.5))
+        return {str(px): (_webp(im, px), "image/webp") for px in AVATAR_PX}
+    return {"full": (_webp(im, FULL_PX), "image/webp"), "preview": (_webp(im, PREVIEW_PX), "image/webp")}
 
 
 def _looks_like_image(data: bytes) -> bool:
@@ -189,11 +220,15 @@ def _process_gpx(data: bytes, name: str) -> dict:
         g = gpx.parse(data)
     except gpx.GpxUnsafe:
         raise Problem(422, "invalid_file", "Die GPX-Datei enthält unzulässige Verweise (DTD/Entitäten)") from None
-    except gpx.GpxInvalid as e:
-        # AK6: bleibt als Anhang, ohne Strecke; gespeichert wie hochgeladen
-        return {**meta, "name": name, "variants": {"full": (data, "application/gpx+xml")},
-                "route": {"status": "failed", "name": _stem(name)[:120] or "Strecke", "reason": str(e)},
+    except gpx.GpxTooLarge:
+        raise Problem(422, "route_too_large", f"Strecken dürfen höchstens {gpx.MAX_POINTS} Punkte haben") from None
+    except gpx.GpxEmpty as e:
+        # AK6: bleibt als Anhang, ohne Strecke; gespeichert wird ein neu geschriebenes, leeres GPX (nie das Original)
+        return {**meta, "name": _with_ext(name, ".gpx"), "variants": {"full": (gpx.write(e.name, []), meta["mime"])},
+                "route": {"status": "failed", "name": e.name or _stem(name)[:120] or "Strecke", "reason": str(e)},
                 "had_timestamps": False}
+    except gpx.GpxInvalid:
+        raise Problem(415, "unsupported_type", "Die Datei ist keine GPX-Datei") from None
     route_name = (g.name or _stem(name) or "Strecke")[:120]
     clean = gpx.write(g.name, g.segments)
     return {**meta, "name": _stem(name)[:195] + ".gpx", "variants": {"full": (clean, "application/gpx+xml")},
@@ -230,12 +265,25 @@ def _store(file_id: UUID, variants: dict[str, tuple[bytes, str]]) -> None:
             c.put(object_key(file_id, variant), data, mime)
 
 
+def _check_quota(member: UUID, size: int) -> None:
+    """Nicht angehängte Uploads der letzten 24 Stunden (Anhängen gibt das Kontingent wieder frei)."""
+    with tx(member) as conn:
+        n, total = conn.execute(text("""SELECT count(*), coalesce(sum(size), 0) FROM file f
+                                        WHERE uploaded_by = :m AND created_at > now() - :w AND purge_after IS NULL
+                                          AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id)"""),
+                                {"m": member, "w": QUOTA_WINDOW}).one()
+    if n >= QUOTA_FILES or total + size > QUOTA_BYTES:
+        raise Problem(429, "upload_quota", "Zu viele Uploads ohne Anhang in den letzten 24 Stunden, bitte später "
+                                           "noch einmal versuchen")
+
+
 @router.post("/files", status_code=201)
 async def upload(request: Request, p: CurrentPrincipal, name: str = "Datei",
                  purpose: Literal["attachment", "avatar"] = "attachment") -> dict:
     """Datei hochladen (nur online). Antwort: Metadaten für `attachment.add` und den Hinweis auf Zeitstempel."""
     _need_s3()
     data = await _read_body(request)
+    _check_quota(p.member_id, len(data))
     info = await run_in_threadpool(process, data, name, purpose)
     file_id = uuid7()
     try:
@@ -299,8 +347,11 @@ def file_url(a, variant: str, download: bool) -> tuple[str, datetime]:
     if variant not in _variants(a):
         raise Problem(422, "invalid_variant", "Diese Variante gibt es für den Anhang nicht")
     exp = int(time.time()) + URL_TTL
-    if settings.s3.presign:
-        url = Client().presigned_get(object_key(a.file_id, variant), URL_TTL, filename=a.name if download else None)
+    if settings.s3.presign:  # alles außer Bildern als Download mit dem erkannten Typ (wie `raw`)
+        image = a.kind == "image" or variant == "preview"  # auch die Vorschau eines PDF ist ein WebP
+        url = Client().presigned_get(object_key(a.file_id, variant), URL_TTL,
+                                     filename=a.name if download or not image else None,
+                                     content_type=None if image else a.mime)
     else:
         q = {"f": str(a.file_id), "v": variant, "d": int(download), "exp": exp, "n": a.name,
              "sig": _url_sig(a.file_id, variant, download, exp, a.name)}
@@ -326,21 +377,23 @@ def redirect(attachment_id: UUID, p: CurrentPrincipal, variant: str = "full", do
 @router.get("/files/{attachment_id}/raw")
 def raw(attachment_id: UUID, f: UUID, v: str, d: int, exp: int, n: str, sig: str):
     """Durchreichen ohne Anmeldung, aber nur mit gültiger, kurzlebiger Signatur aus `/url` (wie eine vorsignierte
-    S3-URL: die Rechte wurden beim Ausstellen geprüft)."""
+    S3-URL: die Rechte wurden beim Ausstellen geprüft). Inline nur die neu kodierten Bilder (WebP), alles andere als
+    Download; immer mit `nosniff` und einer CSP ohne Skripte."""
     _need_s3()
-    if exp < time.time() or not hmac.compare_digest(sig, _url_sig(f, v, bool(d), exp, n)):
+    if exp < time.time() or not hmac.compare_digest(sig.encode(), _url_sig(f, v, bool(d), exp, n).encode()):
         raise Problem(403, "forbidden", "Der Link ist abgelaufen")
     try:
         chunks, headers = Client().stream(object_key(f, v))
     except FileNotFoundError:
         raise Problem(404, "not_found", "Datei nicht gefunden") from None
-    hdrs = {"cache-control": "private, max-age=300"}
+    mime = headers.get("content-type", "application/octet-stream")
+    hdrs = {"cache-control": "private, max-age=300", "x-content-type-options": "nosniff",
+            "content-security-policy": CSP}
     if "content-length" in headers:
         hdrs["content-length"] = headers["content-length"]
-    if d:
+    if d or mime != "image/webp":
         hdrs["content-disposition"] = f"attachment; filename*=UTF-8''{quote(n, safe='')}"
-    return StreamingResponse(chunks, media_type=headers.get("content-type", "application/octet-stream"),
-                             headers=hdrs)
+    return StreamingResponse(chunks, media_type=mime, headers=hdrs)
 
 
 # ---------------------------------------------------------------- Commands
@@ -373,10 +426,12 @@ def _owner_check(conn: Connection, actor: UUID, owner_type: str, owner_id: UUID,
             occ = event_cmds._occurrence(conn, owner_id)
             ok = event_cmds.can_edit_occurrence(conn, actor, event_cmds.event_row(conn, occ.event_id), owner_id)
         case "message":
-            m = conn.execute(text("SELECT author_id, conversation_id, deleted_at FROM message WHERE id = :m"),
-                             {"m": owner_id}).one_or_none()
+            m = conn.execute(text("""SELECT author_id, conversation_id, deleted_at, moderation_state FROM message
+                                     WHERE id = :m"""), {"m": owner_id}).one_or_none()
             if m is None or m.deleted_at is not None:
                 raise Problem(404, "not_found", "Nachricht nicht gefunden")
+            if adding and m.moderation_state != "none":
+                raise Problem(409, "message_moderated", "Die Nachricht wird geprüft oder wurde entfernt")
             conv = _conversation(conn, m.conversation_id)
             if adding:
                 ok = m.author_id == actor
@@ -389,8 +444,8 @@ def _owner_check(conn: Connection, actor: UUID, owner_type: str, owner_id: UUID,
             if n is None:
                 raise Problem(404, "not_found", "Neuigkeit nicht gefunden")
             ok = n.author_id == actor or (not adding and authz.db_is_club_admin(conn, actor))
-        case _:
-            ok = owner_id == actor
+        case _:  # Profilbild: die Person selbst; entfernen auch Vereins-Admins (F-ADM)
+            ok = owner_id == actor or (not adding and authz.db_is_club_admin(conn, actor))
     if not ok:
         raise Problem(403, "forbidden", "Du darfst hier nichts anhängen" if adding else "Du darfst das nicht entfernen")
 
@@ -523,9 +578,10 @@ HANDLERS: dict = {
 # ---------------------------------------------------------------- Worker: Dateien löschen
 
 
-def purge_files(now: datetime | None = None, batch: int = 200) -> int:
-    """Dateien entfernter Anhänge (ab `purge_after`) und nie angehängte Uploads (nach 24 h) aus S3 und der Datenbank
-    löschen. Ohne S3 nichts zu tun."""
+def purge_files(now: datetime | None = None, batch: int = 200, only: list[UUID] | None = None) -> int:
+    """Dateien entfernter Anhänge (ab `purge_after`) und nie angehängte Uploads (nach 7 Tagen) aus S3 und der
+    Datenbank löschen. Ohne S3 nichts zu tun. Scheitert eine Datei, bleibt sie für den nächsten Lauf, die anderen gehen.
+    `only` beschränkt auf bestimmte Dateien (Tests)."""
     if not enabled():
         return 0
     now = now or datetime.now(UTC)
@@ -535,11 +591,16 @@ def purge_files(now: datetime | None = None, batch: int = 200) -> int:
                                     WHERE NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id)
                                       AND (f.purge_after <= :now
                                            OR (f.purge_after IS NULL AND f.created_at <= :orphan))
+                                      AND (CAST(:only AS uuid[]) IS NULL OR f.id = ANY(:only))
                                     ORDER BY f.created_at LIMIT :n FOR UPDATE SKIP LOCKED"""),
-                            {"now": now, "orphan": now - ORPHAN_AFTER, "n": batch}).all()
+                            {"now": now, "orphan": now - ORPHAN_AFTER, "n": batch, "only": only}).all()
         for r in rows:
-            for variant in r.variants:
-                c.delete(object_key(r.id, variant))
+            try:
+                for variant in r.variants:
+                    c.delete(object_key(r.id, variant))
+            except Exception as e:  # noqa: BLE001 – eine Datei hält den Stapel nicht auf
+                log.warning("Datei %s nicht gelöscht: %s", r.id, e)
+                continue
             conn.execute(text("DELETE FROM file WHERE id = :f"), {"f": r.id})
             n += 1
     if n:

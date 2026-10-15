@@ -65,6 +65,9 @@ describe('Anhänge: Prüfungen', () => {
     expect(uploadErrorText('too_large', 413)).toMatch(/20 MB/);
     expect(uploadErrorText('unsupported_type', 415)).toMatch(/nicht unterstützt/);
     expect(uploadErrorText('attachments_off', 503)).toMatch(/ausgeschaltet/);
+    expect(uploadErrorText('image_too_large', 422)).toMatch(/25 Megapixel/);
+    expect(uploadErrorText('route_too_large', 422)).toMatch(/100.000/);
+    expect(uploadErrorText('upload_quota', 429)).toMatch(/später/);
     expect(uploadErrorText(undefined, 0)).toBe('Zum Hochladen brauchst du eine Verbindung.');
     expect(uploadErrorText(undefined, 500)).toMatch(/500/);
   });
