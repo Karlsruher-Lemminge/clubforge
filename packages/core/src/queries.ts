@@ -371,14 +371,15 @@ const NEWS_COLUMNS = `n.id, n.title, n.body, n.audience, n.rudel_ids, n.pinned_u
      WHERE c.kind = 'news' AND c.news_post_id = n.id AND m.deleted_at IS NULL AND m.system_type IS NULL) AS comment_count`;
 
 /**
- * Startseite (F-HOME AK4, F-NEWS-02 AK1): angeheftete und die neuesten drei veröffentlichten. „Angeheftet bis“ wertet
+ * Startseite (F-HOME AK4, F-NEWS-02 AK1): angeheftete und dazu die neuesten drei nicht angehefteten. „Angeheftet bis“ wertet
  * das Gerät mit ?2 = jetzt aus (reine Anzeige, ohne Folgen für Rechte). ?1 = ich (ungenutzt, für gleiche Parameter).
  */
 export const Q_NEWS_HOME = `
   SELECT ${NEWS_COLUMNS}
   FROM news_post n LEFT JOIN member a ON a.id = n.author_id
   WHERE n.published = 1 AND (n.pinned_until > ?2
-    OR n.id IN (SELECT id FROM news_post WHERE published = 1 ORDER BY published_at DESC LIMIT 3))
+    OR n.id IN (SELECT id FROM news_post WHERE published = 1 AND (pinned_until IS NULL OR pinned_until <= ?2)
+      ORDER BY published_at DESC LIMIT 3))
   ORDER BY pinned DESC, n.published_at DESC`;
 
 /** Feed „Alle Neuigkeiten“: veröffentlichte, neueste zuerst, angeheftete oben; ?3 = Rudel-Filter ('' = alle). */
