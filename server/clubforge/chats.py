@@ -155,8 +155,18 @@ def _conversation(conn: Connection, cid: UUID):
     """Die Unterhaltung, soweit die handelnde Person sie sehen darf (RLS), sonst None."""
     return conn.execute(
         text("""SELECT id, kind, rudel_id, occurrence_id, ride_id, news_post_id, subject, locked, admins_only_post,
-                       created_by, participant_ids
+                       created_by, participant_ids, aud_club, aud_rudel
                 FROM conversation WHERE id = :c"""), {"c": cid}).one_or_none()
+
+
+def conduct_rudel(conv) -> UUID | None:
+    """Das Rudel einer Unterhaltung für Schreibsperren und Meldungen (F-CHAT-08 AK4/AK6): Kanal und Thema, dazu
+    Event-Chats und Kommentare zu Neuigkeiten genau eines Rudels. Alles andere gehört dem Verein."""
+    if conv.kind in ("channel", "topic"):
+        return conv.rudel_id
+    if conv.kind in ("event", "news") and not conv.aud_club and len(conv.aud_rudel) == 1:
+        return UUID(str(conv.aud_rudel[0]))
+    return None
 
 
 def _need_conversation(conn: Connection, cid: UUID):
@@ -232,7 +242,7 @@ def _check_can_post(conn: Connection, actor: UUID, conv) -> None:
     elif conv.kind == "news":
         _check_news_comments(conn, conv.news_post_id)
     # Moderation (0021): Schreibsperre und Verhaltensregeln (F-CHAT-08 AK6, AK10)
-    conduct.check_can_write(conn, actor, conv.rudel_id if conv.kind in ("channel", "topic") else None)
+    conduct.check_can_write(conn, actor, conduct_rudel(conv))
 
 
 def _check_news_comments(conn: Connection, news_post_id: UUID) -> None:
@@ -399,6 +409,7 @@ def message_edit(conn: Connection, actor: UUID, cmd: MessageEdit) -> dict:
             text("SELECT 1 FROM attachment WHERE owner_type = 'message' AND owner_id = :m"), {"m": cmd.id}).first():
         raise Problem(422, "invalid_command", "Die Nachricht ist leer")
     conv = _need_conversation(conn, m.conversation_id)
+    conduct.check_can_write(conn, actor, conduct_rudel(conv))  # Schreibsperre gilt auch fürs Bearbeiten (M1)
     sets, params = "body = :b, edited_at = now(), updated_at = now()", {"b": cmd.body, "m": cmd.id}
     if cmd.mention_ids is not None or cmd.mention_all is not None:
         mentions = _mentions(conn, actor, conv, cmd.mention_ids or [], bool(cmd.mention_all))

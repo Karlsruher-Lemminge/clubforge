@@ -75,7 +75,7 @@ def test_powersync_matches_authz(vis, sample_members):
     for m in sample_members:
         expected = {k: {str(i) for i in v} for k, v in vis.synced(m).items()}
         rows, stats = initial_sync(POWERSYNC, token_for(m))
-        report[str(m)] = stats | {k: len(v) for k, v in rows.items()}
+        report[str(m)] = {k: v for k, v in stats.items() if k != "bucket_names"} | {k: len(v) for k, v in rows.items()}
         for t, exp in expected.items():
             if rows.get(t, set()) != exp:
                 problems.append(f"{m} " + _diff(t, exp, rows.get(t, set())))
@@ -87,6 +87,31 @@ def test_powersync_matches_authz(vis, sample_members):
     with open("/tmp/reports/sync-sizes.json", "w") as f:
         json.dump(report, f, indent=1)
     assert not problems, "\n".join(problems[:40])
+
+
+# Streams mit der Person als Parameter (ein Bucket je Person); alle anderen teilen sich die Buckets
+PER_PERSON = {"me", "memberships_own", "events_personal", "events_committed", "direct", "news_own"}
+
+
+def test_buckets_stay_shared_with_me_ok():
+    """`auth.user_id() IN me_ok` (App-Sperre, 0021) macht keine Buckets je Person: Vereins-Streams haben für zwei
+    Personas dieselben Namen, Rudel-Streams je gemeinsamem Rudel ebenso; die Zahl liegt im Rahmen des Spikes (12–57)."""
+    personas = (PERSONAS["ada"], PERSONAS["pia"])
+    names = {}
+    for m in personas:
+        _, stats = initial_sync(POWERSYNC, token_for(m))
+        names[m] = set(stats["bucket_names"])
+        assert 12 <= len(names[m]) <= 57, (m, len(names[m]))
+        assert {b.split("#", 1)[1].split("|")[0] for b in names[m] if str(m) in b} == PER_PERSON
+
+    def shared(m: UUID) -> set[str]:
+        return {b for b in names[m] if b.split("#", 1)[1].split("|")[0] not in PER_PERSON}
+
+    club = {b for b in shared(personas[0]) if b.endswith("|0[]")}
+    assert club and club == {b for b in shared(personas[1]) if b.endswith("|0[]")}
+    both = shared(personas[0]) & shared(personas[1])
+    assert both - club, "kein gemeinsamer Rudel-Bucket"
+    assert all('|0["' in b for b in both - club)  # je Rudel parametrisiert, nicht je Person
 
 
 def test_search_respects_visibility(vis, sample_members, owner, client):

@@ -39,6 +39,7 @@ export default function NewsDetail() {
     );
 
   const mine = post.author_id === me;
+  const moderated = !!post.moderated_at;
   const remove = () =>
     runOnline(auth, 'news.delete', { news_post_id: post.id })
       .then(() => router.replace('/neuigkeiten'))
@@ -53,7 +54,7 @@ export default function NewsDetail() {
       headerChildren={
         post.pinned || post.important || !post.published ? (
           <View style={{ flexDirection: 'row', gap: 6 }}>
-            {!post.published ? <StatusPill testID="news-draft-pill" label={post.publish_at ? 'Geplant' : 'Entwurf'} color={t.declined} /> : null}
+            {!post.published ? <StatusPill testID="news-draft-pill" label={moderated ? 'Entfernt' : post.publish_at ? 'Geplant' : 'Entwurf'} color={t.declined} /> : null}
             {post.pinned ? <StatusPill label="Angeheftet" color={t.accent} /> : null}
             {post.important ? <StatusPill label="Wichtig" color={t.signal} /> : null}
           </View>
@@ -61,6 +62,11 @@ export default function NewsDetail() {
       }
     >
       <View style={{ gap: 20, maxWidth: 720 }}>
+        {moderated ? (
+          <Text testID="news-moderated" style={{ fontSize: FS.md, color: t.muted }}>
+            Die Moderation hat diese Neuigkeit entfernt. Du kannst sie nicht mehr bearbeiten oder veröffentlichen, nur löschen.
+          </Text>
+        ) : null}
         <Markdown testID="news-body-view" source={post.body} />
         {attachments.length ? (
           <View testID="news-attachments">
@@ -96,7 +102,7 @@ export default function NewsDetail() {
         {error ? <Text testID="news-error" style={{ color: t.danger, fontSize: FS.md }}>{error}</Text> : null}
         {mine ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Button testID="news-edit" kind="secondary" label="Bearbeiten" onPress={() => router.push(`/neuigkeiten/bearbeiten/${post.id}`)} />
+            {moderated ? null : <Button testID="news-edit" kind="secondary" label="Bearbeiten" onPress={() => router.push(`/neuigkeiten/bearbeiten/${post.id}`)} />}
             <Button testID="news-delete" kind={armed ? 'danger' : 'ghost'} label={armed ? 'Wirklich löschen?' : 'Löschen'} onPress={() => (armed ? void remove() : setArmed(true))} />
           </View>
         ) : null}

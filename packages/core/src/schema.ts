@@ -363,6 +363,8 @@ const news_post = new Table(
     published_at: column.text,
     author_id: column.text,
     edited_at: column.text,
+    /** Von der Moderation entfernt (M4): bleibt Entwurf der verfassenden Person, lässt sich nur noch löschen */
+    moderated_at: column.text,
     created_at: column.text,
   },
   { indexes: { published: ['published_at'] } },

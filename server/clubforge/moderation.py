@@ -18,6 +18,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
+from sqlalchemy.exc import IntegrityError
 
 from . import audit, authz, chats, conduct
 from .auth import CurrentPrincipal
@@ -78,11 +79,11 @@ class Target(Protocol):
 
 
 def _scope(conn: Connection, author: UUID | None, rudel_id: UUID | None) -> tuple[str, UUID | None]:
-    """AK4: im Rudel dessen Admins, außer die Meldung richtet sich gegen eine:n von ihnen."""
-    if rudel_id is None or (author is not None and conn.execute(
-            text("SELECT cf_is_rudel_admin(:m, :r)"), {"m": author, "r": rudel_id}).scalar_one()):
-        return "club", None
-    return "rudel", rudel_id
+    """AK4: im Rudel dessen Admins, außer die Meldung richtet sich gegen eine:n von ihnen. Ist die Person zugleich die
+    einzige Vereins-Admin, bleibt die Meldung bei den übrigen Rudel-Admins; sonst prüfte sie niemand (gemeldete
+    Personen prüfen nie selbst, cf_reviews). Ohne aktive Rudel-Admins prüfen die Vereins-Admins (G6)."""
+    scope = conn.execute(text("SELECT cf_report_scope(:m, :r)"), {"m": author, "r": rudel_id}).scalar_one()
+    return ("rudel", rudel_id) if scope == "rudel" else ("club", None)
 
 
 class MessageTarget:
@@ -104,10 +105,7 @@ class MessageTarget:
             raise Problem(409, "message_deleted", "Die Nachricht wurde gelöscht")
         if m.system_type is not None:
             raise Problem(422, "invalid_command", "Systemnachrichten lassen sich nicht melden")
-        rudel = m.rudel_id if m.kind in ("channel", "topic") else None
-        if m.kind in ("event", "news") and not m.aud_club and len(m.aud_rudel) == 1:
-            rudel = UUID(str(m.aud_rudel[0]))
-        scope, rudel = _scope(conn, m.author_id, rudel)
+        scope, rudel = _scope(conn, m.author_id, chats.conduct_rudel(m))
         attachments = conn.execute(text("""SELECT id::text, kind, name FROM attachment
                                            WHERE owner_type = 'message' AND owner_id = :t ORDER BY sort, id"""),
                                    {"t": target_id}).mappings().all()
@@ -125,16 +123,21 @@ class MessageTarget:
 
 
 class ProfileTarget:
-    """Profile (AK1: Foto und freie Profiltexte). Gemeldet wird, was die meldende Person sieht (Projektion für alle
-    Mitglieder); entfernt werden der freie Text „Über mich“ und das Profilbild. Zuständig sind die Vereins-Admins."""
+    """Profile (AK1: Foto und freie Profiltexte). Gemeldet wird, was die meldende Person sieht (Projektionen für alle
+    Mitglieder und für gemeinsame Rudel, beide unter ihrer RLS); entfernt werden der freie Text „Über mich“ und das
+    Profilbild. Zuständig sind die Vereins-Admins."""
 
     def resolve(self, conn: Connection, actor: UUID, target_id: UUID) -> Resolved:
         p = conn.execute(text("SELECT display_name, fields FROM sync_member_public WHERE id = :t"),
                          {"t": target_id}).one_or_none()
         if p is None:
             raise Problem(404, "not_found", "Person nicht gefunden")
-        return Resolved(target_id, "club", None, None,
-                        {"author_name": p.display_name, "about": (p.fields or {}).get("about")})
+        about = (p.fields or {}).get("about")
+        if about is None:  # Freigabe „nur meine Rudel“ (M5)
+            about = conn.execute(text("""SELECT fields -> 'about' FROM sync_member_rudel_field
+                                         WHERE member_id = :t AND fields -> 'about' IS NOT NULL LIMIT 1"""),
+                                 {"t": target_id}).scalar()
+        return Resolved(target_id, "club", None, None, {"author_name": p.display_name, "about": about})
 
     def remove(self, conn: Connection, report: UUID) -> bool:
         return bool(conn.execute(text("SELECT cf_moderate_profile(:r)"), {"r": report}).scalar_one())
@@ -270,12 +273,21 @@ class RulesAccept(BaseModel):
     version: int = Field(ge=1)
 
 
+def _lock_target(conn: Connection, target_type: str, target_id: UUID) -> None:
+    """Alle Meldungen zu einem Inhalt nacheinander (Schwelle zählen, gemeinsam entscheiden; G2, G3)."""
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('report.target'), hashtext(:k))"),
+                 {"k": f"{target_type}/{target_id}"})
+
+
 def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
     """AK2/AK9: eine Meldung je Person und Inhalt (Wiederholung = Erfolg), höchstens 10 in 24 Stunden."""
     target = TARGETS.get(cmd.target_type)
     if target is None:
         raise Problem(422, "invalid_command", "Das lässt sich nicht melden")
     rid = report_id(cmd.target_type, cmd.target_id, actor)
+    # G2: je meldender Person (Tageslimit, Duplikat) und dann je Ziel (Schwelle) nacheinander; report.decide sperrt nur
+    # das Ziel, also keine Verklemmung
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('report.reporter'), hashtext(:a))"), {"a": str(actor)})
     if conn.execute(text("SELECT 1 FROM report WHERE id = :id"), {"id": rid}).first():
         return {"id": str(rid), "duplicate": True}
     r = target.resolve(conn, actor, cmd.target_id)
@@ -285,13 +297,18 @@ def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
                                "'24 hours'"), {"a": actor}).scalar_one()
     if recent >= DAILY_LIMIT:
         raise Problem(429, "report_limit", f"Du kannst höchstens {DAILY_LIMIT} Meldungen am Tag abschicken")
-    conn.execute(
-        text("""INSERT INTO report (id, target_type, target_id, target_author_id, conversation_id, reporter_id, reason,
-                                    comment, scope, rudel_id, snapshot)
-                VALUES (:id, :tt, :t, :au, :c, :a, :re, :co, :s, :r, CAST(:sn AS jsonb))"""),
-        {"id": rid, "tt": cmd.target_type, "t": cmd.target_id, "au": r.author_id, "c": r.conversation_id, "a": actor,
-         "re": cmd.reason, "co": (cmd.comment or "").strip() or None, "s": r.scope, "r": r.rudel_id,
-         "sn": json.dumps(r.snapshot, default=str)})
+    _lock_target(conn, cmd.target_type, cmd.target_id)
+    try:
+        with conn.begin_nested():
+            conn.execute(
+                text("""INSERT INTO report (id, target_type, target_id, target_author_id, conversation_id, reporter_id,
+                                            reason, comment, scope, rudel_id, snapshot)
+                        VALUES (:id, :tt, :t, :au, :c, :a, :re, :co, :s, :r, CAST(:sn AS jsonb))"""),
+                {"id": rid, "tt": cmd.target_type, "t": cmd.target_id, "au": r.author_id, "c": r.conversation_id,
+                 "a": actor, "re": cmd.reason, "co": (cmd.comment or "").strip() or None, "s": r.scope,
+                 "r": r.rudel_id, "sn": json.dumps(r.snapshot, default=str)})
+    except IntegrityError:
+        return {"id": str(rid), "duplicate": True}  # gleichzeitig dieselbe Meldung
     if cmd.block and r.author_id is not None:
         chats.member_block(conn, actor, chats.MemberRef(member_id=r.author_id))
     count = conn.execute(text("SELECT cf_report_threshold(:tt, :t, :n)"),
@@ -304,9 +321,11 @@ def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
 
 
 def _reviewable(conn: Connection, actor: UUID, rid: UUID, lock: bool = False):
-    """Die Meldung, wenn die Person sie prüfen darf; wer gemeldet hat, sieht die eigene Zeile, prüft sie aber nicht."""
-    rep = conn.execute(text(f"""SELECT r.*, cf_reviews(r.scope, r.rudel_id) AS reviews FROM report r WHERE r.id = :r
-                                {'FOR UPDATE' if lock else ''}"""), {"r": rid}).one_or_none()
+    """Die Meldung, wenn die Person sie prüfen darf; wer gemeldet hat, sieht die eigene Zeile, prüft sie aber nicht,
+    wer gemeldet wurde, sieht sie gar nicht (cf_reviews mit Autor)."""
+    rep = conn.execute(text(f"""SELECT r.*, cf_reviews(r.scope, r.rudel_id, r.target_author_id) AS reviews
+                                FROM report r WHERE r.id = :r {'FOR UPDATE' if lock else ''}"""),
+                       {"r": rid}).one_or_none()
     if rep is None or not rep.reviews:
         raise Problem(404, "not_found", "Meldung nicht gefunden")
     return rep
@@ -328,6 +347,8 @@ def _sanction(conn: Connection, actor: UUID, member: UUID, kind: str, reason: st
 def report_decide(conn: Connection, actor: UUID, cmd: ReportDecide) -> dict:
     """AK6: Verwerfen oder Maßnahmen (kombinierbar). Entschieden werden alle offenen Meldungen zum selben Inhalt, die
     die Person prüft; jede meldende Person erfährt das Ergebnis (AK7). Jede Entscheidung kommt ins Audit-Log (AK11)."""
+    rep = _reviewable(conn, actor, cmd.report_id)
+    _lock_target(conn, rep.target_type, rep.target_id)  # G3: erst das Ziel, dann die Zeilen
     rep = _reviewable(conn, actor, cmd.report_id, lock=True)
     if rep.status not in PENDING:
         return {"id": str(rep.id), "status": rep.status, "duplicate": True}
@@ -341,17 +362,17 @@ def report_decide(conn: Connection, actor: UUID, cmd: ReportDecide) -> dict:
     target = TARGETS[rep.target_type]
     group = conn.execute(
         text("""SELECT id FROM report WHERE target_type = :tt AND target_id = :t AND status IN ('open', 'escalated')
-                  AND cf_reviews(scope, rudel_id) ORDER BY created_at FOR UPDATE"""),
+                  AND cf_reviews(scope, rudel_id, target_author_id) ORDER BY created_at FOR UPDATE"""),
         {"tt": rep.target_type, "t": rep.target_id}).scalars().all()
     author, sanctions, removed = rep.target_author_id, [], False
-    if cmd.dismiss:
-        target.clear(conn, rep.id)
     if cmd.remove:
         removed = target.remove(conn, rep.id)
         if removed:
             emit(conn, "ContentModerated", rep.target_type, rep.target_id, actor,
                  {"report_id": rep.id, "member_id": author, "target_type": rep.target_type,
                   "conversation_id": rep.conversation_id, "reason": cmd.remove.reason.strip()})
+    if not removed:  # verworfen, verwarnt oder gesperrt: „Wird geprüft“ wieder aufheben (M3)
+        target.clear(conn, rep.id)
     if cmd.warn:
         sanctions.append(_sanction(conn, actor, author, "warning", cmd.warn.reason, rep.id, rep.rudel_id))
     if cmd.mute:
@@ -381,12 +402,14 @@ def report_decide(conn: Connection, actor: UUID, cmd: ReportDecide) -> dict:
 
 
 def sanction_lift(conn: Connection, actor: UUID, cmd: SanctionLift) -> dict:
-    """Sperre oder Verwarnung aufheben: Vereins-Admins alle, Rudel-Admins die ihres Rudels."""
+    """Sperre oder Verwarnung aufheben: Vereins-Admins alle, Rudel-Admins die ihres Rudels; nie die eigene (G1)."""
     s = conn.execute(text("SELECT * FROM member_sanction WHERE id = :s"), {"s": cmd.sanction_id}).one_or_none()
     if s is None:
         raise Problem(404, "not_found", "Maßnahme nicht gefunden")
     if not (authz.db_is_club_admin(conn, actor) or authz.db_is_rudel_admin(conn, actor, s.rudel_id)):
         raise Problem(403, "forbidden", "Dafür fehlt dir die Berechtigung")
+    if s.member_id == actor:
+        raise Problem(403, "forbidden", "Eine Maßnahme gegen dich selbst hebt jemand anderes auf")
     if s.lifted_at is not None:
         return {"id": str(s.id), "duplicate": True}
     conn.execute(text("UPDATE member_sanction SET lifted_at = now(), lifted_by = :a, updated_at = now() WHERE id = :s"),
@@ -477,7 +500,7 @@ def queue(p: CurrentPrincipal, status: Literal["pending", "open", "escalated", "
                             a.display_name AS author_name
                      FROM report r LEFT JOIN rudel rd ON rd.id = r.rudel_id
                      LEFT JOIN member a ON a.id = r.target_author_id
-                     WHERE cf_reviews(r.scope, r.rudel_id) AND {STATUS_FILTER[status]}
+                     WHERE cf_reviews(r.scope, r.rudel_id, r.target_author_id) AND {STATUS_FILTER[status]}
                        AND (CAST(:rudel AS uuid) IS NULL OR r.rudel_id = :rudel)
                      ORDER BY r.created_at"""), {"rudel": rudel_id}).all()
     groups: dict[tuple, dict] = {}
@@ -547,7 +570,8 @@ def review(rid: UUID, p: CurrentPrincipal) -> dict:
             text("""SELECT r.id, r.reporter_id, m.display_name AS reporter_name, r.reason, r.comment, r.status,
                            r.created_at
                     FROM report r JOIN member m ON m.id = r.reporter_id
-                    WHERE r.target_type = :tt AND r.target_id = :t AND cf_reviews(r.scope, r.rudel_id)
+                    WHERE r.target_type = :tt AND r.target_id = :t
+                      AND cf_reviews(r.scope, r.rudel_id, r.target_author_id)
                     ORDER BY r.created_at"""), {"tt": rep.target_type, "t": rep.target_id}).all()
         current, context = None, []
         if rep.target_type == "message":
@@ -570,14 +594,13 @@ def review(rid: UUID, p: CurrentPrincipal) -> dict:
             a = conn.execute(text("SELECT * FROM cf_reported_attachments(:r)"), {"r": rid}).one_or_none()
             current = _attachment_view(a) if a else None
         elif rep.target_type == "member_profile":
-            prof = conn.execute(text("SELECT fields FROM sync_member_public WHERE id = :t"),
-                                {"t": rep.target_id}).one_or_none()
-            current = {"about": (prof.fields or {}).get("about") if prof else None}
+            current = {"about": conn.execute(text("SELECT cf_reported_profile(:r)"), {"r": rid}).scalar_one()}
         author = rep.target_author_id
         prior = conn.execute(
             text("""SELECT count(DISTINCT (target_type, target_id)) FROM report
                     WHERE target_author_id = :a AND status = 'actioned'
-                      AND NOT (target_type = :tt AND target_id = :t) AND cf_reviews(scope, rudel_id)"""),
+                      AND NOT (target_type = :tt AND target_id = :t)
+                      AND cf_reviews(scope, rudel_id, target_author_id)"""),
             {"a": author, "tt": rep.target_type, "t": rep.target_id}).scalar_one() if author else 0
         sanctions = conn.execute(
             text("""SELECT id, kind, rudel_id, until, reason, created_at FROM member_sanction
@@ -630,10 +653,18 @@ def escalate_reports(conn: Connection, now: datetime, only: list[UUID] | None = 
     return len(rows)
 
 
+CONTENT_KEYS = ("body", "title", "about")  # Text im snapshot; der Rest (Autor, Zeitpunkt, Art) bleibt
+
+
 def housekeeping(conn: Connection, now: datetime) -> None:
     """Aufbewahrung (SPEC.md § 10.4): Meldungen 12 Monate nach Abschluss, Sperren und Verwarnungen 12 Monate nach
-    Ablauf, Audit-Log 2 Jahre. Entfernte Inhalte selbst gehen wie gelöschte Nachrichten nach 30 Tagen."""
+    Ablauf, Audit-Log 2 Jahre. Entfernte Inhalte selbst gehen wie gelöschte Nachrichten nach 30 Tagen, ebenso ihr Text
+    in der Meldung (G5)."""
     year = now - timedelta(days=365)
+    conn.execute(text("""UPDATE report SET snapshot = snapshot - CAST(:keys AS text[]), updated_at = now()
+                         WHERE outcome = 'removed' AND decided_at < :m
+                           AND snapshot <> snapshot - CAST(:keys AS text[])"""),
+                 {"m": now - timedelta(days=30), "keys": list(CONTENT_KEYS)})
     conn.execute(text("""DELETE FROM member_sanction
                          WHERE coalesce(lifted_at, until, CASE WHEN kind = 'warning' THEN created_at END) < :y"""),
                  {"y": year})

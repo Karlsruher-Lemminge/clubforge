@@ -23,6 +23,8 @@ export interface NewsRow {
   published_at: string | null;
   author_id: string;
   edited_at: string | null;
+  /** Von der Moderation entfernt: nur noch löschen */
+  moderated_at: string | null;
   created_at: string;
   author_name: string | null;
   author_color: string | null;

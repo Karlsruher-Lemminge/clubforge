@@ -54,14 +54,17 @@ sudo -u clubforge ./maintenance.sh add --start "2026-10-20 22:00" --end "2026-10
 sudo -u clubforge ./maintenance.sh list
 sudo -u clubforge ./maintenance.sh close <id>    # vorzeitig beenden
 sudo -u clubforge ./maintenance.sh cancel <id>   # absagen
+sudo -u clubforge ./maintenance.sh extend <id> --minutes 30   # verlängern
 ```
 
 Zeiten gelten in der Vereinszeit (Europe/Berlin); `now`, `+10m` und `+2h` gehen auch. `--notify` schreibt allen Mitgliedern
-zusätzlich einen Eintrag in die Glocke. Herunterfahren erst zum Beginn: Bis dahin arbeitet der Server normal.
+zusätzlich einen Eintrag in die Glocke; ändert sich das Fenster oder wird es abgesagt, wird dieser Eintrag aktualisiert.
+Herunterfahren erst zum Beginn: Bis dahin arbeitet der Server normal.
 
-`update.sh --announce 10m` legt vor dem Update ein Fenster ab „jetzt + 10 Minuten“ an (30 Minuten lang), wartet so lange, damit
-die Geräte es bekommen, und beendet es nach dem Update (auch bei Fehlern). Geräte, die in der Wartezeit nicht online waren,
-sehen nur die übliche Offline-Anzeige.
+`update.sh --announce 10m` legt vor dem Update ein Fenster ab „jetzt + 10 Minuten“ an (30 Minuten lang, einstellbar mit
+`--announce-window 1h`), wartet so lange, damit die Geräte es bekommen, und beendet es nach einem erfolgreichen Update. Schlägt
+das Update fehl, verlängert es das Fenster um 30 Minuten und nennt die Befehle zum Beenden oder weiteren Verlängern. Geräte, die
+in der Wartezeit nicht online waren, sehen nur die übliche Offline-Anzeige.
 
 ## Rückweg
 

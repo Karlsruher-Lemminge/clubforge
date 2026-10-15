@@ -145,12 +145,18 @@ def _check_important(conn: Connection, actor: UUID, audience: str, rudel_ids: li
 
 def _post(conn: Connection, nid: UUID, lock: bool = False):
     row = conn.execute(text(f"""SELECT id, title, audience, important, published, publish_at, author_id,
-                                       comments_enabled
+                                       comments_enabled, moderated_at
                                 FROM news_post WHERE id = :n {'FOR UPDATE' if lock else ''}"""),
                        {"n": nid}).one_or_none()
     if row is None:
         raise Problem(404, "not_found", "Neuigkeit nicht gefunden")  # RLS: nur sichtbare
     return row
+
+
+def _not_moderated(post) -> None:
+    """Entfernt (Moderation, M4): bleibt Entwurf der verfassenden Person, lässt sich aber nur noch löschen."""
+    if post.moderated_at is not None:
+        raise Problem(409, "moderated", "Die Moderation hat die Neuigkeit entfernt; sie lässt sich nur noch löschen")
 
 
 def _rudel_ids(conn: Connection, nid: UUID) -> list[UUID]:
@@ -209,6 +215,7 @@ def news_update(conn: Connection, actor: UUID, cmd: NewsUpdate) -> dict:
     post = _post(conn, cmd.news_post_id, lock=True)
     if post.author_id != actor:
         raise Problem(403, "forbidden", "Nur die verfassende Person kann die Neuigkeit bearbeiten")
+    _not_moderated(post)
     if not can_post(conn, actor, cmd.audience, cmd.rudel_ids):
         raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
     if post.published:
@@ -247,6 +254,7 @@ def news_publish(conn: Connection, actor: UUID, cmd: NewsPublish) -> dict:
     post = _post(conn, cmd.news_post_id, lock=True)
     if post.author_id != actor:
         raise Problem(403, "forbidden", "Nur die verfassende Person kann die Neuigkeit veröffentlichen")
+    _not_moderated(post)
     if post.published:
         return {"id": str(post.id), "published": True, "duplicate": True}
     if cmd.publish_at is not None and cmd.publish_at.tzinfo is None:
@@ -352,7 +360,8 @@ def publish_due(now: datetime | None = None, *, only: list[UUID] | None = None) 
     with engine.begin() as conn:
         rows = conn.execute(
             text("""SELECT id, author_id, audience, important FROM news_post
-                    WHERE NOT published AND publish_at <= :now AND (:all OR id = ANY(:only))
+                    WHERE NOT published AND moderated_at IS NULL AND publish_at <= :now
+                      AND (:all OR id = ANY(:only))
                     ORDER BY publish_at, id FOR UPDATE SKIP LOCKED"""),
             {"now": now, "all": only is None, "only": only or []}).all()
         published = 0

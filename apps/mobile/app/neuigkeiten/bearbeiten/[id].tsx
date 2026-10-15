@@ -16,10 +16,16 @@ export default function NewsEdit() {
   const me = useMe();
   const { post, isLoading } = useNewsPost(id);
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/neuigkeiten/${id}`));
-  if (!post)
+  if (!post || post.moderated_at)
     return (
       <DetailScreen testID="news-edit-page" title="Neuigkeit bearbeiten" back="/neuigkeiten">
-        {isLoading ? <Loading /> : <EmptyState>Diese Neuigkeit gibt es (für dich) nicht.</EmptyState>}
+        {post ? (
+          <EmptyState>Die Moderation hat diese Neuigkeit entfernt; du kannst sie nur noch löschen.</EmptyState>
+        ) : isLoading ? (
+          <Loading />
+        ) : (
+          <EmptyState>Diese Neuigkeit gibt es (für dich) nicht.</EmptyState>
+        )}
       </DetailScreen>
     );
   const published = post.published === 1;

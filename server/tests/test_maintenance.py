@@ -10,7 +10,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from clubforge.ids import uuid7
-from clubforge.maintenance import parse_time
+from clubforge.maintenance import TZ, main, parse_time
+from clubforge.notify_model import fmt_when
 
 from .conftest import PERSONAS, POWERSYNC, token_for
 from .syncclient import initial_sync
@@ -31,7 +32,8 @@ def _cleanup(owner):
                     "DELETE FROM notification_delivery WHERE rule_key = 'maintenance_announced' AND created_at >= :t",
                     "DELETE FROM maintenance_window WHERE id = ANY(:w)",
                     "DELETE FROM system_notice WHERE id = ANY(:n)",
-                    "DELETE FROM domain_event WHERE aggregate_id = ANY(:w) OR aggregate_id = ANY(:n)"):
+                    "DELETE FROM domain_event WHERE aggregate_id = ANY(:w) OR aggregate_id = ANY(:n)",
+                    "DELETE FROM audit_log WHERE target_id = ANY(:w) OR target_id = ANY(:n)"):
             c.execute(text(sql), p)
 
 
@@ -103,6 +105,34 @@ def test_validation_and_lifecycle(owner, client):
     assert row.cancelled_at is None and row.ends_at <= datetime.now(UTC)
 
 
+def test_changes_are_audited(owner, client):
+    """G7: Anlegen, Ändern, Absagen und Schließen von Fenstern und Hinweisen stehen im Audit-Log."""
+    w = window(message="Pytest-Audit")
+    ok(cmd(client, ADA, "maintenance.create", w))
+    ok(cmd(client, ADA, "maintenance.update", {**w, "message": "Pytest-Audit geändert"}))
+    ok(cmd(client, ADA, "maintenance.cancel", {"id": w["id"]}))
+    ok(cmd(client, ADA, "maintenance.cancel", {"id": w["id"]}))  # Wiederholung ohne zweiten Eintrag
+    running = window(start_h=-0.5, hours=2)
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO maintenance_window (id, starts_at, ends_at, created_by) VALUES (:i, :s, :e, :a)"),
+                  {"i": running["id"], "s": running["starts_at"], "e": running["ends_at"], "a": ADA})
+    ok(cmd(client, ADA, "maintenance.close", {"id": running["id"]}))
+    nid = uuid7()
+    NOTICES.append(nid)
+    ok(cmd(client, ADA, "notice.set", {"id": str(nid), "message": "Pytest-Audit-Hinweis"}))
+    ok(cmd(client, ADA, "notice.set", {"id": str(nid), "message": "Pytest-Audit-Hinweis 2", "level": "warning"}))
+    ok(cmd(client, ADA, "notice.remove", {"id": str(nid)}))
+
+    def actions(target) -> list[str]:
+        with owner.connect() as c:
+            return list(c.execute(text("SELECT action FROM audit_log WHERE target_id = :t AND actor_id = :a "
+                                       "ORDER BY at, id"), {"t": target, "a": ADA}).scalars())
+
+    assert actions(w["id"]) == ["maintenance.create", "maintenance.update", "maintenance.cancel"]
+    assert actions(running["id"]) == ["maintenance.close"]
+    assert actions(nid) == ["notice.set", "notice.set", "notice.remove"]
+
+
 def test_synced_to_members(client):
     """Fenster und Hinweise gehen an alle Mitglieder (Stream club), auch abgesagte."""
     w = window(message="Pytest-Sync")
@@ -140,6 +170,65 @@ def test_notify_all_is_optional(owner, client):
     assert all("Pytest-laut" in b.body for b in bells)
     assert MIA in {b.member_id for b in bells} and ADA not in {b.member_id for b in bells}
     assert len(bells) <= active and pushes == 0
+
+
+def test_change_and_cancel_update_the_bell(owner, client):
+    """G9: Ein Glocken-Eintrag je Fenster; Ändern und Absagen aktualisieren ihn (wieder ungelesen), ohne „alle
+    benachrichtigen“ beim Anlegen bleibt es still. Mehrtägige Fenster nennen auch das Datum des Endes."""
+    w = window(start_h=30, hours=30, message="Pytest-Glocke", notify=True)
+    ok(cmd(client, ADA, "maintenance.create", w))
+    wid = UUID(w["id"])
+    wait_dispatched(owner, wid)
+
+    def mia() -> list:
+        with owner.connect() as c:
+            return c.execute(text("""SELECT title, body, read_at FROM notification
+                                     WHERE type = 'maintenance_announced' AND member_id = :m AND body LIKE :b"""),
+                             {"m": MIA, "b": "%Pytest-Glocke%"}).all()
+
+    first = mia()
+    end = datetime.fromisoformat(w["ends_at"]).astimezone(TZ)
+    assert len(first) == 1 and f"bis {fmt_when(end)}" in first[0].body
+    with owner.begin() as c:
+        c.execute(text("""UPDATE notification SET read_at = now() WHERE type = 'maintenance_announced'
+                          AND member_id = :m"""), {"m": MIA})
+    later = {**w, "starts_at": (datetime.fromisoformat(w["starts_at"]) + timedelta(hours=2)).isoformat(),
+             "ends_at": (datetime.fromisoformat(w["starts_at"]) + timedelta(hours=3)).isoformat()}
+    ok(cmd(client, ADA, "maintenance.update", later))
+    wait_dispatched(owner, wid)
+    moved = mia()
+    start = datetime.fromisoformat(later["starts_at"])
+    assert len(moved) == 1 and moved[0].title == "Wartung geändert" and moved[0].read_at is None
+    assert fmt_when(start) in moved[0].body
+    ok(cmd(client, ADA, "maintenance.cancel", {"id": w["id"]}))
+    wait_dispatched(owner, wid)
+    gone = mia()
+    assert len(gone) == 1 and gone[0].title == "Wartung abgesagt"
+    quiet = window(message="Pytest-Glocke still")
+    ok(cmd(client, ADA, "maintenance.create", quiet))
+    ok(cmd(client, ADA, "maintenance.cancel", {"id": quiet["id"]}))
+    wait_dispatched(owner, UUID(quiet["id"]))
+    assert not [b for b in mia() if "still" in b.body]
+
+
+def test_cli_extends_a_window(owner):
+    """G9: update.sh --announce verlängert das Fenster bei einem Fehler über die Kommandozeile."""
+    w = window(start_h=-0.25, hours=0.5)
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO maintenance_window (id, starts_at, ends_at, created_by) VALUES (:i, :s, :e, :a)"),
+                  {"i": w["id"], "s": w["starts_at"], "e": w["ends_at"], "a": ADA})
+    assert main(["extend", w["id"], "--minutes", "30"]) == 0
+    row = one(owner, "SELECT starts_at, ends_at FROM maintenance_window WHERE id = :i", i=w["id"])
+    assert row.ends_at == datetime.fromisoformat(w["ends_at"]) + timedelta(minutes=30)
+    assert row.starts_at == datetime.fromisoformat(w["starts_at"])
+    past = window(start_h=-2, hours=1)  # schon vorbei: ab jetzt
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO maintenance_window (id, starts_at, ends_at, created_by) VALUES (:i, :s, :e, :a)"),
+                  {"i": past["id"], "s": past["starts_at"], "e": past["ends_at"], "a": ADA})
+    before = datetime.now(UTC)
+    assert main(["extend", past["id"]]) == 0
+    end = one(owner, "SELECT ends_at FROM maintenance_window WHERE id = :i", i=past["id"]).ends_at
+    assert end >= before + timedelta(minutes=30)
 
 
 def test_parse_time_in_club_zone():

@@ -499,7 +499,7 @@ export const Q_MY_SANCTIONS = `SELECT id, kind, rudel_id, until, reason, created
 // ---------------------------------------------------------------- Neuigkeiten (F-NEWS)
 
 const NEWS_COLUMNS = `n.id, n.title, n.body, n.audience, n.rudel_ids, n.pinned_until, n.important, n.comments_enabled, n.publish_at,
-  n.published, n.published_at, n.author_id, n.edited_at, n.created_at, a.display_name AS author_name, a.avatar_color AS author_color,
+  n.published, n.published_at, n.author_id, n.edited_at, n.moderated_at, n.created_at, a.display_name AS author_name, a.avatar_color AS author_color,
   (n.published = 1 AND n.pinned_until > ?2) AS pinned,
   (SELECT group_concat(r.name, ', ') FROM json_each(n.rudel_ids) j JOIN rudel r ON r.id = j.value) AS rudel_names,
   (SELECT count(*) FROM news_reaction x WHERE x.news_post_id = n.id) AS reaction_count,

@@ -677,18 +677,28 @@ def news_not_published(ctx: Ctx) -> Iterable[Notice]:
 # ---------------------------------------------------------------- Verein (F-ADM-10)
 
 
+MAINTENANCE_TITLES = {"MaintenanceScheduled": "Wartung angekündigt", "MaintenanceUpdated": "Wartung geändert",
+                      "MaintenanceCancelled": "Wartung abgesagt"}
+
+
 def maintenance_announced(ctx: Ctx) -> Iterable[Notice]:
-    """Wartung angekündigt: an alle aktiven Mitglieder, nur mit „alle benachrichtigen“."""
-    if not ctx.payload.get("notify"):
+    """Wartung angekündigt, geändert oder abgesagt: an alle aktiven Mitglieder, nur wenn beim Anlegen „alle
+    benachrichtigen“ gewählt war. Ein Glocken-Eintrag je Fenster, Änderung und Absage aktualisieren ihn (G9)."""
+    notify = ctx.payload.get("notify") if ctx.ev.type == "MaintenanceScheduled" else ctx.conn.execute(
+        text("""SELECT (payload ->> 'notify')::boolean FROM domain_event
+                WHERE aggregate_id = :id AND type = 'MaintenanceScheduled'"""), {"id": ctx.aggregate_id}).scalar()
+    if not notify:
         return
     w = ctx.conn.execute(text("""SELECT starts_at, ends_at, message, cancelled_at FROM maintenance_window
                                  WHERE id = :id"""), {"id": ctx.aggregate_id}).one_or_none()
-    if w is None or w.cancelled_at is not None or w.ends_at < ctx.now:
+    cancelled = ctx.ev.type == "MaintenanceCancelled"
+    if w is None or (w.cancelled_at is not None) != cancelled or w.ends_at < ctx.now:
         return
-    end = w.ends_at.astimezone(TZ).strftime("%H:%M")
-    body = f"{fmt_when(w.starts_at)} bis {end} Uhr" + (f": {w.message}" if w.message else "")
+    start, end = w.starts_at.astimezone(TZ), w.ends_at.astimezone(TZ)
+    until = end.strftime("%H:%M Uhr") if end.date() == start.date() else fmt_when(end)  # mehrtägig: mit Datum
+    body = f"{fmt_when(start)} bis {until}" + (f": {w.message}" if w.message else "")
     for m in ctx.conn.execute(text("SELECT id FROM member WHERE status = 'active' ORDER BY id")).scalars():
-        yield Notice(m, "Wartung angekündigt", body, "/")
+        yield Notice(m, MAINTENANCE_TITLES[ctx.ev.type], body, "/", bundle=f"maintenance/{ctx.aggregate_id}")
 
 
 # ---------------------------------------------------------------- Mitgliederquelle (F-ADM-03/04)
