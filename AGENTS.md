@@ -166,7 +166,10 @@ einfügen (`_set_links` in `server/clubforge/events.py`).
   (SECURITY DEFINER, im Command): die API sieht anonyme Stimmen anderer nicht. **„Nach eigener Stimme“ setzt nur die App
   durch** (PowerSync filtert nicht pro Person und Umfrage); die Daten liegen schon auf dem Gerät. Im Fahrt-Chat übernehmen
   die Umfrage-Tabellen `participant_ids` von ihrer Nachricht (Trigger `message_poll`), die RLS prüft sie wie bei `message`;
-  wer ausgestiegen ist, stimmt nicht mehr ab.
+  wer ausgestiegen ist, stimmt nicht mehr ab, beendet nicht und legt keinen Termin an. Bekannt und hingenommen: Wer
+  ausgestiegen ist, bekommt bei Umfragen aus seiner Zeit weiter neue Zahlen (`poll_result` trägt die Beteiligten der
+  Nachricht), wie neue Reaktionen auf alte Nachrichten (`message_reaction`). Erinnerungen gehen nur an Personen, die die
+  Umfrage sehen. `poll.vote` sperrt die Umfrage (`FOR UPDATE`), damit gleichzeitige Stimmen und Beenden richtig zählen.
 - Profil (Migration `0009`): `member_profile_field` und `consent_log` gehen nur an die Person selbst (Stream `me`). Andere
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“

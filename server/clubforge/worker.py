@@ -144,8 +144,11 @@ def main() -> None:
                 refresh_windows()
                 last_window = time.time()
             if time.time() - last_reminders > 60:
+                try:  # eigener Block: ein Fehler hier hält die Termin-Erinnerungen nicht auf und umgekehrt
+                    polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
+                except Exception:
+                    log.exception("Fehler bei Fristende oder Erinnerung der Umfragen")
                 reminders_once()
-                polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
                 last_reminders = time.time()
             # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
             if publish_due():
