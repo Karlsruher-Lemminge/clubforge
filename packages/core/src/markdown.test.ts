@@ -64,11 +64,18 @@ describe('markdown-light', () => {
   });
 
   it('bleibt linear bei ungünstigem Text (10.000 Zeichen, wie plain_text auf dem Server)', () => {
-    // vorher 40–80 ms je Muster (quadratisch), jetzt 1–2 ms
-    for (const bad of ['_a '.repeat(3400), '*a '.repeat(3400), 'x _a_b'.repeat(1700), '['.repeat(10_000), '[a]('.repeat(2500)]) {
+    // Verhältnis statt fester Zeitgrenze, damit der Test auf einem ausgelasteten Rechner nicht wackelt:
+    // vierfache Länge kostet linear etwa das Vierfache, quadratisch etwa das Sechzehnfache
+    const best = (s: string) => Math.min(...[0, 1, 2].map(() => {
       const t = performance.now();
-      parseMarkdown(bad);
-      expect(performance.now() - t, bad.slice(0, 8)).toBeLessThan(25);
+      parseMarkdown(s);
+      return performance.now() - t;
+    }));
+    const cases = [['_a ', 3400], ['*a ', 3400], ['x _a_b', 1700], ['[', 10_000], ['[a](', 2500]] as const;
+    for (const [unit, n] of cases) best(unit.repeat(n)); // JIT aufwärmen, sonst ist der erste kleine Lauf der langsamste
+    for (const [unit, n] of cases) {
+      const ratio = best(unit.repeat(n * 8)) / Math.max(best(unit.repeat(n * 2)), 0.05);
+      expect(ratio, unit).toBeLessThan(9);
     }
     expect(parseInline('[[a](https://example.org)')).toEqual([
       { type: 'text', text: '[' },
