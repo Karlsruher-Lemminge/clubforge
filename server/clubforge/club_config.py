@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 from sqlalchemy import Connection, text
 
 from . import authz
+from .audit import write as audit_write
 from .config import Club, settings
 from .errors import Problem
 from .ids import stable
@@ -361,7 +362,9 @@ def _admin(conn: Connection, actor: UUID) -> None:
 
 def audit(conn: Connection, actor: UUID, action: str, target_type: str, target_id: UUID | None,
           before: Any = None, after: Any = None) -> None:
-    """Eintrag im Audit-Log (F-ADM-09). Die Tabelle kommt mit der Moderation; bis dahin ohne Wirkung."""
+    """Eintrag im Audit-Log (F-ADM-09, `audit.write`); Listen und Werte stehen dort als {"value": …}."""
+    wrap = lambda v: v if v is None or isinstance(v, dict) else {"value": v}  # noqa: E731
+    audit_write(conn, actor, action, target_type, target_id, before=wrap(before), after=wrap(after))
 
 
 def validate(key: str, value: dict[str, Any]) -> dict[str, Any]:

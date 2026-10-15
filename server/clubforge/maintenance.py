@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 from pydantic import AwareDatetime, BaseModel, StringConstraints, model_validator
 from sqlalchemy import Connection, text
 
-from . import authz
+from . import audit, authz
 from .errors import Problem
 from .outbox import emit
 
@@ -106,6 +106,8 @@ def maintenance_create(conn: Connection, actor: UUID, cmd: MaintenanceCreate) ->
     emit(conn, "MaintenanceScheduled", "maintenance_window", cmd.id, actor,
          {"starts_at": cmd.starts_at.isoformat(), "ends_at": cmd.ends_at.isoformat(), "message": _clean(cmd.message),
           "notify": cmd.notify})
+    audit.write(conn, actor, "maintenance.create", "maintenance_window", cmd.id,
+                after={"starts_at": cmd.starts_at, "ends_at": cmd.ends_at, "message": _clean(cmd.message)})
     return {"id": str(cmd.id)}
 
 
@@ -127,6 +129,9 @@ def maintenance_update(conn: Connection, actor: UUID, cmd: MaintenanceUpdate) ->
                  {"id": cmd.id, "s": cmd.starts_at, "e": cmd.ends_at, "m": _clean(cmd.message)})
     emit(conn, "MaintenanceUpdated", "maintenance_window", cmd.id, actor,
          {"starts_at": cmd.starts_at.isoformat(), "ends_at": cmd.ends_at.isoformat()})
+    audit.write(conn, actor, "maintenance.update", "maintenance_window", cmd.id,
+                before={"starts_at": w.starts_at, "ends_at": w.ends_at},
+                after={"starts_at": cmd.starts_at, "ends_at": cmd.ends_at, "message": _clean(cmd.message)})
     return {"id": str(cmd.id)}
 
 
@@ -137,6 +142,7 @@ def maintenance_cancel(conn: Connection, actor: UUID, cmd: MaintenanceRef) -> di
         conn.execute(text("UPDATE maintenance_window SET cancelled_at = now(), updated_at = now() WHERE id = :id"),
                      {"id": cmd.id})
         emit(conn, "MaintenanceCancelled", "maintenance_window", cmd.id, actor, {})
+        audit.write(conn, actor, "maintenance.cancel", "maintenance_window", cmd.id)
     return {"id": str(cmd.id)}
 
 
@@ -154,13 +160,16 @@ def maintenance_close(conn: Connection, actor: UUID, cmd: MaintenanceRef) -> dic
             conn.execute(text("UPDATE maintenance_window SET ends_at = now(), updated_at = now() WHERE id = :id"),
                          {"id": cmd.id})
         emit(conn, "MaintenanceClosed", "maintenance_window", cmd.id, actor, {})
+        audit.write(conn, actor, "maintenance.close", "maintenance_window", cmd.id,
+                    before={"starts_at": w.starts_at, "ends_at": w.ends_at})
     return {"id": str(cmd.id)}
 
 
 def notice_set(conn: Connection, actor: UUID, cmd: NoticeSet) -> dict:
     """Systemhinweis anlegen oder ändern (F-ADM-10)."""
     _admin(conn, actor)
-    row = conn.execute(text("SELECT cancelled_at FROM system_notice WHERE id = :id FOR UPDATE"),
+    row = conn.execute(text("""SELECT message, level, expires_at, cancelled_at FROM system_notice
+                               WHERE id = :id FOR UPDATE"""),
                        {"id": cmd.id}).one_or_none()
     if row is None:
         conn.execute(text("""INSERT INTO system_notice (id, message, level, expires_at, created_by)
@@ -172,6 +181,10 @@ def notice_set(conn: Connection, actor: UUID, cmd: NoticeSet) -> dict:
         conn.execute(text("""UPDATE system_notice SET message = :m, level = :l, expires_at = :x, updated_at = now()
                              WHERE id = :id"""), {"id": cmd.id, "m": cmd.message, "l": cmd.level, "x": cmd.expires_at})
     emit(conn, "SystemNoticeSet", "system_notice", cmd.id, actor, {"level": cmd.level})
+    audit.write(conn, actor, "notice.set", "system_notice", cmd.id,
+                before=None if row is None else {"message": row.message, "level": row.level,
+                                                 "expires_at": row.expires_at},
+                after={"message": cmd.message, "level": cmd.level, "expires_at": cmd.expires_at})
     return {"id": str(cmd.id)}
 
 
@@ -181,6 +194,7 @@ def notice_remove(conn: Connection, actor: UUID, cmd: NoticeRef) -> dict:
                                 WHERE id = :id AND cancelled_at IS NULL"""), {"id": cmd.id}).rowcount
     if done:
         emit(conn, "SystemNoticeRemoved", "system_notice", cmd.id, actor, {})
+        audit.write(conn, actor, "notice.remove", "system_notice", cmd.id)
     elif not conn.execute(text("SELECT 1 FROM system_notice WHERE id = :id"), {"id": cmd.id}).first():
         raise Problem(404, "not_found", "Hinweis nicht gefunden")
     return {"id": str(cmd.id)}

@@ -1,6 +1,6 @@
 /**
  * Verwaltung › Mitglieder (F-ADM-05): Suche, Status (aus der Mitgliederverwaltung, nur lesbar), Rollen, Rudel, letzte
- * Anmeldung, Vereins-Admin und Sitzungen beenden. Die Liste kommt nur online vom Server (E-Mail und Anmeldungen gehen
+ * Anmeldung, Vereins-Admin, Sitzungen beenden und App sperren/entsperren (Sperre der Moderation, `cf_set_app_access`). Die Liste kommt nur online vom Server (E-Mail und Anmeldungen gehen
  * nicht in den Sync).
  */
 import { fmtDay, fmtTime } from '@clubforge/core';
@@ -25,6 +25,8 @@ interface AdminMember {
   rudel: string[];
   last_login_at: string | null;
   sessions: number;
+  app_blocked_at: string | null;
+  app_blocked_reason: string | null;
 }
 
 export default function AdminMembers() {
@@ -37,6 +39,7 @@ export default function AdminMembers() {
   const [q, setQ] = useState('');
   const [list, setList] = useState<{ total: number; members: AdminMember[] } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
 
   const load = useCallback(
     (query: string) => void a.wrap(() => auth.apiGet<{ total: number; members: AdminMember[] }>(`/api/v1/admin/members?q=${encodeURIComponent(query)}&limit=50`)).then((r) => r && setList(r)),
@@ -53,7 +56,7 @@ export default function AdminMembers() {
   };
 
   return (
-    <AdminPage testID="admin-members" title={terms.member.other} subtitle="Suche, Rollen, Vereins-Admin und Sitzungen" action={a}>
+    <AdminPage testID="admin-members" title={terms.member.other} subtitle="Suche, Rollen, Vereins-Admin, Sitzungen und Sperre" action={a}>
       <TextField testID="member-search" label="Suchen" value={q} onChangeText={setQ} placeholder="Name oder E-Mail" autoCapitalize="none" />
       {list ? <Hint>{`${list.total} Treffer${list.total > list.members.length ? `, die ersten ${list.members.length}` : ''}`}</Hint> : null}
       {list?.members.map((m) => (
@@ -65,6 +68,7 @@ export default function AdminMembers() {
               <Text style={{ fontSize: FS.sm, color: t.muted }}>{[m.email, m.last_login_at ? `zuletzt ${fmtDay(m.last_login_at)}, ${fmtTime(m.last_login_at)}` : 'noch nie angemeldet'].filter(Boolean).join(' · ')}</Text>
             </View>
             {m.is_club_admin ? <StatusPill label="Admin" color={t.primary} /> : null}
+            {m.app_blocked_at ? <StatusPill label="gesperrt" color={t.danger} /> : null}
             {m.status !== 'active' ? <StatusPill label={m.status === 'inactive' ? 'inaktiv' : m.status} color={t.muted} /> : null}
           </View>
           {open === m.id ? (
@@ -102,6 +106,32 @@ export default function AdminMembers() {
                   onPress={() => void a.run<{ ended: number }>('member.end_sessions', { member_id: m.id }, 'Sitzungen beendet; die Person muss sich neu anmelden.').then(after)}
                 />
               </View>
+              {m.id === me ? null : m.app_blocked_at ? (
+                <View testID="member-blocked" style={{ gap: 6 }}>
+                  <Text style={{ fontSize: FS.sm, color: t.danger }}>{`App gesperrt seit ${fmtDay(m.app_blocked_at)}${m.app_blocked_reason ? `: ${m.app_blocked_reason}` : ''}`}</Text>
+                  <View style={{ alignSelf: 'flex-start' }}>
+                    <Button testID="member-unblock" kind="secondary" label="Entsperren" disabled={a.busy} onPress={() => void a.run('member.set_app_access', { member_id: m.id, blocked: false }, 'Entsperrt.').then(after)} />
+                  </View>
+                </View>
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+                  <View style={{ flex: 1, minWidth: 220 }}>
+                    <TextField testID="member-block-reason" label="Grund für eine Sperre" value={reason} onChangeText={setReason} maxLength={300} />
+                  </View>
+                  <Button
+                    testID="member-block"
+                    kind="danger"
+                    label="App sperren"
+                    disabled={!reason.trim() || a.busy}
+                    onPress={() =>
+                      void a.run('member.set_app_access', { member_id: m.id, blocked: true, reason: reason.trim() }, 'Gesperrt: keine Anmeldung, kein Sync.').then((r) => {
+                        if (r) setReason('');
+                        after(r);
+                      })
+                    }
+                  />
+                </View>
+              )}
             </View>
           ) : null}
         </Card>

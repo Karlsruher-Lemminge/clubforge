@@ -80,10 +80,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   - **Standards:** Erinnerung, Zusagefrist, Warteliste und Gäste für neue Termine; Standardkanäle der Benachrichtigungen.
   - **Profil und Sportarten:** welche Profilfelder angeboten werden und welche Sportarten zur Auswahl stehen.
   - **Mitglieder:** Suche, Status, letzte Anmeldung, Vereinsrollen, Vereins-Admin (die letzte Admin-Person bleibt), alle
-    Sitzungen beenden.
+    Sitzungen beenden, App sperren und entsperren (mit Grund; gesperrt heißt keine Anmeldung und kein Sync).
   - **Struktur:** Abteilungen (Name, Reihenfolge, zugeordnete Rudel) und Vereinsrollen (auch „darf Wichtig senden“).
   - **Orte** anlegen, ändern, archivieren und, solange kein Termin und keine Fahrt sie nutzt, löschen.
   - **Suche:** Synonyme („rad“ findet auch „Fahrrad“) und Neuindizierung.
+  - **Protokoll:** jede Änderung in der Verwaltung, an Wartung und Hinweisen und in der Moderation mit Person, Zeit,
+    Stand vorher und nachher; Filter nach Bereich und Zeitraum. Einträge bleiben zwei Jahre.
   - „Mitgliederquelle“ steht als Platzhalter („nicht eingerichtet“).
 
 ### Geändert

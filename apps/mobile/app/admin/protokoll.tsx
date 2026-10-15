@@ -1,0 +1,149 @@
+/**
+ * Verwaltung › Protokoll (F-ADM-09): wer hat wann was geändert, mit Stand vorher und nachher. Kommt nur online vom
+ * Server (nicht im Sync); Filter nach Bereich und Zeitraum, neueste zuerst. Einträge bleiben 2 Jahre.
+ */
+import { fmtDay, fmtTime } from '@clubforge/core';
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
+
+import { useSession } from '../../src/session';
+import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
+import { FS } from '../../src/ui/fonts';
+import { Button, Card, Chip, Segmented, Text } from '../../src/ui/kit';
+import { useTheme } from '../../src/ui/theme';
+
+interface Entry {
+  id: string;
+  at: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  before: unknown;
+  after: unknown;
+  note: string | null;
+}
+interface Page {
+  total: number;
+  actions: string[];
+  entries: Entry[];
+}
+
+const AREA: Record<string, string> = {
+  config: 'Einstellungen',
+  member: 'Mitglieder',
+  department: 'Abteilungen',
+  club_role: 'Rollen',
+  place: 'Orte',
+  search: 'Suche',
+  asset: 'Logos',
+  maintenance: 'Wartung',
+  notice: 'Hinweise',
+  report: 'Meldungen',
+  sanction: 'Maßnahmen',
+  rules: 'Verhaltensregeln',
+};
+const ACTION: Record<string, string> = {
+  'config.set': 'Einstellung gespeichert',
+  'config.unset': 'Einstellung zurückgesetzt',
+  'member.set_roles': 'Rollen geändert',
+  'member.set_club_admin': 'Vereins-Admin geändert',
+  'member.end_sessions': 'Sitzungen beendet',
+  'member.set_app_access': 'App-Zugang geändert',
+  'department.create': 'Abteilung angelegt',
+  'department.update': 'Abteilung umbenannt',
+  'department.sort': 'Abteilungen sortiert',
+  'club_role.create': 'Rolle angelegt',
+  'club_role.update': 'Rolle geändert',
+  'club_role.delete': 'Rolle gelöscht',
+  'place.create': 'Ort angelegt',
+  'place.update': 'Ort geändert',
+  'place.delete': 'Ort gelöscht',
+  'place.archive': 'Ort archiviert',
+  'search.reindex': 'Suche neu indiziert',
+  'asset.upload': 'Bild hochgeladen',
+  'maintenance.create': 'Wartung angekündigt',
+  'maintenance.update': 'Wartung geändert',
+  'maintenance.cancel': 'Wartung abgesagt',
+  'maintenance.close': 'Wartung beendet',
+  'notice.set': 'Hinweis gesetzt',
+  'notice.remove': 'Hinweis entfernt',
+  'report.decide': 'Meldung entschieden',
+  'sanction.lift': 'Maßnahme aufgehoben',
+  'rules.update': 'Verhaltensregeln geändert',
+};
+const SPANS = { d7: 7, d30: 30, y1: 365, all: 0 } as const;
+type Span = keyof typeof SPANS;
+const PAGE = 50;
+const MONO = 'monospace';
+
+const json = (v: unknown) => (v === null || v === undefined ? '–' : JSON.stringify(v, null, 1));
+
+export default function AdminAudit() {
+  const t = useTheme();
+  const { auth } = useSession();
+  const a = useAdminAction();
+  const [area, setArea] = useState('');
+  const [span, setSpan] = useState<Span>('d30');
+  const [page, setPage] = useState<Page | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+
+  const load = useCallback(
+    (offset: number) => {
+      const days = SPANS[span];
+      const since = days ? `&since=${encodeURIComponent(new Date(Date.now() - days * 86_400_000).toISOString())}` : '';
+      const action = area ? `&action=${encodeURIComponent(`${area}.`)}` : '';
+      void a.wrap(() => auth.apiGet<Page>(`/api/v1/admin/audit?limit=${PAGE}&offset=${offset}${action}${since}`)).then((r) => {
+        if (r) setPage((prev) => (offset && prev ? { ...r, entries: [...prev.entries, ...r.entries] } : r));
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [auth, area, span],
+  );
+  useEffect(() => load(0), [load]);
+
+  const areas = [...new Set((page?.actions ?? []).map((x) => x.split('.')[0]))];
+  return (
+    <AdminPage testID="admin-audit" title="Protokoll" subtitle="Wer hat wann was geändert" action={a}>
+      <Segmented
+        options={[
+          { key: 'd7', label: '7 Tage' },
+          { key: 'd30', label: '30 Tage' },
+          { key: 'y1', label: '1 Jahr' },
+          { key: 'all', label: 'Alles' },
+        ]}
+        value={span}
+        onChange={setSpan}
+      />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        <Chip testID="audit-area-all" label="Alle Bereiche" selected={!area} onPress={() => setArea('')} />
+        {areas.map((x) => (
+          <Chip key={x} testID={`audit-area-${x}`} label={AREA[x] ?? x} selected={area === x} onPress={() => setArea(area === x ? '' : x)} />
+        ))}
+      </View>
+      {page ? <Hint>{page.total === 1 ? '1 Eintrag' : `${page.total} Einträge`}</Hint> : null}
+      {page?.entries.map((e) => (
+        <Card key={e.id} testID={`audit-${e.id}`} onPress={() => setOpen(open === e.id ? null : e.id)}>
+          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{ACTION[e.action] ?? e.action}</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>
+            {[`${fmtDay(e.at)}, ${fmtTime(e.at)}`, e.actor_name ?? (e.actor_id ? 'unbekannt' : 'System'), e.note].filter(Boolean).join(' · ')}
+          </Text>
+          {open === e.id ? (
+            <View style={{ gap: 4, marginTop: 6 }}>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{`${e.action} · ${e.target_type ?? '–'} ${e.target_id ?? ''}`}</Text>
+              <Text style={{ fontSize: FS.sm, color: t.text, fontFamily: MONO }}>{`vorher: ${json(e.before)}`}</Text>
+              <Text style={{ fontSize: FS.sm, color: t.text, fontFamily: MONO }}>{`nachher: ${json(e.after)}`}</Text>
+            </View>
+          ) : null}
+        </Card>
+      ))}
+      {page && page.entries.length < page.total ? (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button testID="audit-more" kind="secondary" label="Weitere laden" disabled={a.busy} onPress={() => load(page.entries.length)} />
+        </View>
+      ) : null}
+      <Hint>Einträge werden nach zwei Jahren gelöscht.</Hint>
+    </AdminPage>
+  );
+}

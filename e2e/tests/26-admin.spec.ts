@@ -39,6 +39,13 @@ test('Admin: Begriff „Gruppe“ und Mitfahrten aus → Mitglied sieht den neue
   await expect(a.page.getByTestId('admin-done')).toHaveText('Begriffe zurückgesetzt.');
   await expect(b.page.getByTestId('rides')).toBeVisible({ timeout: 60_000 });
   await expect(b.page.getByTestId('nav-rudel')).toContainText('Rudel');
+
+  // Protokoll (F-ADM-09): die Änderungen stehen mit Person und Zeit drin
+  await a.page.goBack();
+  await a.page.getByTestId('admin-audit').click();
+  await a.page.getByTestId('audit-area-config').click();
+  await expect(a.page.getByTestId('admin-audit').getByText('Einstellung zurückgesetzt').first()).toBeVisible({ timeout: 30_000 });
+  await expect(a.page.getByTestId('admin-audit').getByText(/Ada/).first()).toBeVisible();
   await a.ctx.close();
   await b.ctx.close();
 });

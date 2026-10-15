@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 
 import { useAllTerms } from '../../src/club-config';
 import { AdminPage, Hint } from '../../src/ui/admin';
-import { CalendarDays, Contact, FileText, MapPin, Search, Settings, Users, Wrench } from '../../src/ui/icons';
+import { CalendarDays, Contact, FileText, Flag, History, MapPin, Search, Settings, Users, Wrench } from '../../src/ui/icons';
 import { Group, ListRow, Section } from '../../src/ui/kit';
 
 export default function AdminHome() {
@@ -25,11 +25,13 @@ export default function AdminHome() {
       </Section>
       <Section title="Verwalten">
         <Group>
-          <ListRow testID="admin-mitglieder" icon={Users} title={terms.member.other} subtitle="Suche, Rollen, Vereins-Admin, Sitzungen" onPress={go('/admin/mitglieder')} />
+          <ListRow testID="admin-mitglieder" icon={Users} title={terms.member.other} subtitle="Suche, Rollen, Vereins-Admin, Sitzungen, Sperre" onPress={go('/admin/mitglieder')} />
           <ListRow testID="admin-struktur" icon={Users} title={`${terms.department.other}, Rollen und ${terms.group.other}`} subtitle="Benennen, sortieren, zuordnen" onPress={go('/admin/struktur')} />
           <ListRow testID="admin-orte" icon={MapPin} title="Orte" subtitle="Vereinsorte für Termine und Fahrten" onPress={go('/admin/orte')} />
           <ListRow testID="admin-suche" icon={Search} title="Suche" subtitle="Synonyme und Neuindizierung" onPress={go('/admin/suche')} />
           <ListRow testID="admin-wartung" icon={Wrench} title="Wartung und Hinweise" subtitle="Wartungsfenster und Systemhinweise für alle" onPress={go('/admin/wartung')} />
+          <ListRow testID="admin-meldungen" icon={Flag} title="Meldungen und Verhaltensregeln" subtitle="Gemeldete Inhalte prüfen, Regeln pflegen" onPress={go('/admin/meldungen')} />
+          <ListRow testID="admin-audit" icon={History} title="Protokoll" subtitle="Wer hat wann was geändert (2 Jahre)" onPress={go('/admin/protokoll')} />
         </Group>
       </Section>
       <Section title="Mitgliederquelle">

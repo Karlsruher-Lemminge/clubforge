@@ -1,16 +1,20 @@
 """Verwaltung für Vereins-Admins (SPEC.md § 3.14): Abteilungen (F-ADM-01), Vereinsrollen (F-ADM-02), Mitglieder
-(F-ADM-05: Liste, Vereins-Admin, Sitzungen), Orte (F-ADM-07). Alles nur für Vereins-Admins; die letzte Admin-Person kann
-das Recht nicht abgeben."""
+(F-ADM-05: Liste, Vereins-Admin, Sitzungen, App-Sperre), Orte (F-ADM-07), Audit-Log (F-ADM-09). Alles nur für
+Vereins-Admins; die letzte Admin-Person kann das Recht nicht abgeben; jede Aktion steht im Audit-Log."""
 
+import time
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
 from sqlalchemy import text
 
-from clubforge.auth import create_session
+from clubforge.auth import _load_session, create_session
+from clubforge.errors import Problem
 from clubforge.ids import uuid7
 
-from .conftest import PERSONAS, token_for
+from .conftest import PERSONAS, POWERSYNC, token_for
+from .syncclient import initial_sync
 from .test_chats import cmd, code, ok, one
 
 ADA, TOM, MIA = PERSONAS["ada"], PERSONAS["tom"], PERSONAS["mia"]
@@ -45,6 +49,7 @@ def auth(m: UUID) -> dict:
     ("member.end_sessions", {"member_id": str(TOM)}),
     ("member.set_roles", {"member_id": str(MIA), "role_ids": []}),
     ("department.sort", {"ids": [str(uuid7())]}),
+    ("member.set_app_access", {"member_id": str(TOM), "blocked": True, "reason": "Pytest"}),
 ])
 def test_only_club_admins(client, name, payload):
     r = cmd(client, MIA, name, payload)
@@ -143,3 +148,102 @@ def test_places(client, owner):
     ok(cmd(client, ADA, "place.create", {"id": pid2, "name": "Pytest-Platz"}))
     ok(cmd(client, ADA, "place.archive", {"id": pid2}))
     assert one(owner, "SELECT archived_at FROM place WHERE id = :i", i=pid2).archived_at
+
+
+def audited(owner, action: str, target: UUID | str | None = None) -> list:
+    with owner.connect() as c:
+        return c.execute(text("""SELECT actor_id, before, after FROM audit_log WHERE action = :a
+                                   AND (CAST(:t AS uuid) IS NULL OR target_id = :t) ORDER BY at"""),
+                         {"a": action, "t": target}).all()
+
+
+def test_app_block_and_unblock(client, owner, sample_members):
+    """F-ADM-05 über die Sperre der Moderation (cf_set_app_access): keine Anmeldung, keine Sitzung, kein Sync;
+    Entsperren gibt alles frei. Steht als Maßnahme `block` ohne Meldung und im Audit-Log."""
+    x = sample_members[-1]
+    try:
+        sid, raw = create_session(x, "native", device="pytest", platform="test")
+        assert code(cmd(client, ADA, "member.set_app_access", {"member_id": str(x), "blocked": True})) \
+            == "invalid_command"
+        assert code(cmd(client, ADA, "member.set_app_access",
+                        {"member_id": str(ADA), "blocked": True, "reason": "Pytest"})) == "forbidden"
+        ok(cmd(client, ADA, "member.set_app_access", {"member_id": str(x), "blocked": True, "reason": "Pytest-Sperre"}))
+        ok(cmd(client, ADA, "member.set_app_access", {"member_id": str(x), "blocked": True, "reason": "noch mal"}))
+        row = one(owner, "SELECT app_blocked_at, app_blocked_reason FROM member WHERE id = :x", x=x)
+        assert row.app_blocked_at is not None and row.app_blocked_reason == "Pytest-Sperre"
+        assert one(owner, "SELECT revoked_reason FROM session WHERE id = :s", s=sid).revoked_reason == "app_blocked"
+        with pytest.raises(Problem) as e:
+            _load_session(raw, rotate=True)
+        assert (e.value.status, e.value.detail) == (401, "app_blocked")
+        sanction = one(owner, """SELECT count(*) AS n FROM member_sanction WHERE member_id = :x AND kind = 'block'
+                                   AND report_id IS NULL AND lifted_at IS NULL""", x=x)
+        assert sanction.n == 1
+        deadline, rows = time.time() + 30, {"x": set()}
+        while rows and time.time() < deadline:
+            rows = initial_sync(POWERSYNC, token_for(x))[0]
+            time.sleep(0 if not rows else 1)
+        assert not rows
+        listed = client.get("/api/v1/admin/members", params={"limit": 500}, headers=auth(ADA)).json()["members"]
+        m = next(y for y in listed if y["id"] == str(x))
+        assert m["app_blocked_at"] and m["app_blocked_reason"] == "Pytest-Sperre"
+
+        ok(cmd(client, ADA, "member.set_app_access", {"member_id": str(x), "blocked": False}))
+        row = one(owner, "SELECT app_blocked_at, app_blocked_reason FROM member WHERE id = :x", x=x)
+        assert (row.app_blocked_at, row.app_blocked_reason) == (None, None)
+        assert one(owner, """SELECT count(*) AS n FROM member_sanction WHERE member_id = :x AND kind = 'block'
+                               AND lifted_at IS NULL""", x=x).n == 0
+        deadline, rows = time.time() + 30, {}
+        while not rows and time.time() < deadline:
+            rows = initial_sync(POWERSYNC, token_for(x))[0]
+            time.sleep(0 if rows else 1)
+        assert rows
+        entries = audited(owner, "member.set_app_access", x)
+        assert [(e.after["blocked"], e.actor_id) for e in entries[-2:]] == [(True, ADA), (False, ADA)]
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET app_blocked_at = NULL, app_blocked_reason = NULL WHERE id = :x"),
+                      {"x": x})
+            c.execute(text("""UPDATE member_sanction SET lifted_at = now() WHERE member_id = :x AND kind = 'block'
+                                AND lifted_at IS NULL"""), {"x": x})
+
+
+def test_admin_actions_are_audited(client, owner):
+    """F-ADM-09: wer, was, wann, vorher, nachher; auch Einstellungen und Wartung."""
+    d = new("department")
+    ok(cmd(client, ADA, "department.create", {"id": d, "name": "Pytest-Audit"}))
+    ok(cmd(client, ADA, "department.update", {"id": d, "name": "Pytest-Audit 2"}))
+    (e,) = audited(owner, "department.update", d)
+    assert (e.actor_id, e.before, e.after) == (ADA, {"name": "Pytest-Audit"}, {"name": "Pytest-Audit 2"})
+    # event_defaults hat der Testverein nicht gesetzt; zurücksetzen stellt den Ausgangszustand wieder her
+    ok(cmd(client, ADA, "config.set", {"key": "event_defaults", "value": {"reminder_min": 60}}))
+    ok(cmd(client, ADA, "config.unset", {"key": "event_defaults"}))
+    set_, unset = audited(owner, "config.set")[-1], audited(owner, "config.unset")[-1]
+    assert set_.after == {"reminder_min": 60} and unset.before == set_.after
+    w = uuid7()
+    start = datetime.now(UTC) + timedelta(days=300)
+    try:
+        ok(cmd(client, ADA, "maintenance.create", {"id": str(w), "starts_at": start.isoformat(),
+                                                   "ends_at": (start + timedelta(hours=1)).isoformat()}))
+        ok(cmd(client, ADA, "maintenance.cancel", {"id": str(w)}))
+        assert len(audited(owner, "maintenance.create", w)) == len(audited(owner, "maintenance.cancel", w)) == 1
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM maintenance_window WHERE id = :w"), {"w": w})
+
+
+def test_audit_view_only_for_admins_with_filters(client, owner):
+    assert client.get("/api/v1/admin/audit", headers=auth(MIA)).status_code == 403
+    d = new("department")
+    ok(cmd(client, ADA, "department.create", {"id": d, "name": "Pytest-Protokoll"}))
+    r = client.get("/api/v1/admin/audit", params={"action": "department.", "limit": 5}, headers=auth(ADA))
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["entries"] and all(e["action"].startswith("department.") for e in body["entries"])
+    first = body["entries"][0]
+    assert first["target_id"] == d and first["actor_name"] and "department.create" in body["actions"]
+    later = datetime.now(UTC) + timedelta(minutes=1)
+    assert client.get("/api/v1/admin/audit", params={"since": later.isoformat()},
+                      headers=auth(ADA)).json()["entries"] == []
+    by = client.get("/api/v1/admin/audit", params={"actor_id": str(TOM), "action": "department."},
+                    headers=auth(ADA)).json()
+    assert all(e["actor_id"] == str(TOM) for e in by["entries"])

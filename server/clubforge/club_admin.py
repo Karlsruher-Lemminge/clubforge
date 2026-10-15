@@ -1,5 +1,6 @@
 """Verwaltung für Vereins-Admins (SPEC.md § 3.14): Abteilungen (F-ADM-01), Vereinsrollen (F-ADM-02), Mitglieder
-(F-ADM-05), Orte (F-ADM-07), Neuindizierung der Suche (F-ADM-08) und Logos (Marke im Admin-Bereich).
+(F-ADM-05), Orte (F-ADM-07), Neuindizierung der Suche (F-ADM-08), Audit-Log (F-ADM-09) und Logos (Marke im
+Admin-Bereich).
 
 Schreiben über Commands, nur Vereins-Admins; jede Aktion schreibt einen Audit-Eintrag (`club_config.audit`). Was nicht
 alle Mitglieder sehen dürfen (E-Mail-Adressen, letzte Anmeldung, Sitzungen), liefert REST nur online an Admins
@@ -9,7 +10,7 @@ alle Mitglieder sehen dürfen (E-Mail-Adressen, letzte Anmeldung, Sitzungen), li
 import hashlib
 import re
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
@@ -21,7 +22,8 @@ from .auth import CurrentPrincipal
 from .club_config import audit
 from .db import engine, tx
 from .errors import Problem
-from .ids import stable
+from .ids import stable, uuid7
+from .outbox import emit
 
 router = APIRouter(prefix="/api/v1")
 
@@ -232,6 +234,49 @@ def member_end_sessions(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
     return {"member_id": str(cmd.member_id), "ended": n}
 
 
+class MemberAppAccess(BaseModel):
+    member_id: UUID
+    blocked: bool
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)] | None = None
+
+
+def member_set_app_access(conn: Connection, actor: UUID, cmd: MemberAppAccess) -> dict:
+    """App sperren oder entsperren (F-ADM-05) über `cf_set_app_access` aus der Moderation: gesperrt heißt keine
+    Anmeldung, keine Sitzung, kein Sync. Die Sperre steht wie bei der Moderation als Maßnahme `block` (ohne Meldung)
+    in member_sanction; Entsperren hebt alle offenen Sperren auf, auch die aus Meldungen."""
+    _admin(conn, actor)
+    if cmd.member_id == actor:
+        raise Problem(403, "forbidden", "Dich selbst kannst du nicht sperren")
+    m = conn.execute(text("SELECT app_blocked_at FROM member WHERE id = :id FOR UPDATE"),
+                     {"id": cmd.member_id}).one_or_none()
+    if m is None:
+        raise Problem(404, "not_found", "Mitglied nicht gefunden")
+    if cmd.blocked == (m.app_blocked_at is not None):
+        return {"member_id": str(cmd.member_id), "blocked": cmd.blocked}
+    if cmd.blocked:
+        if not cmd.reason:
+            raise Problem(422, "invalid_command", "Bitte einen Grund angeben")
+        sid = uuid7()
+        conn.execute(text("""INSERT INTO member_sanction (id, member_id, kind, reason, created_by)
+                             VALUES (:id, :m, 'block', :r, :a)"""),
+                     {"id": sid, "m": cmd.member_id, "r": cmd.reason, "a": actor})
+        emit(conn, "SanctionImposed", "member_sanction", sid, actor,
+             {"id": sid, "member_id": cmd.member_id, "kind": "block", "rudel_id": None, "until": None,
+              "reason": cmd.reason})
+    else:
+        lifted = conn.execute(text("""UPDATE member_sanction SET lifted_at = now(), lifted_by = :a, updated_at = now()
+                                      WHERE member_id = :m AND kind = 'block' AND lifted_at IS NULL RETURNING id"""),
+                              {"m": cmd.member_id, "a": actor}).scalars().all()
+        for sid in lifted:
+            emit(conn, "SanctionLifted", "member_sanction", sid, actor, {"member_id": cmd.member_id, "kind": "block"})
+    if not conn.execute(text("SELECT cf_set_app_access(:m, :b, :r)"),
+                        {"m": cmd.member_id, "b": cmd.blocked, "r": cmd.reason if cmd.blocked else None}).scalar():
+        raise Problem(403, "forbidden", "Nur Vereins-Admins dürfen das")
+    audit(conn, actor, "member.set_app_access", "member", cmd.member_id, before={"blocked": not cmd.blocked},
+          after={"blocked": cmd.blocked, "reason": cmd.reason if cmd.blocked else None})
+    return {"member_id": str(cmd.member_id), "blocked": cmd.blocked}
+
+
 # ---------------------------------------------------------------- Orte (F-ADM-07)
 
 class PlaceCreate(BaseModel):
@@ -328,6 +373,7 @@ HANDLERS: dict = {
     "member.set_roles": (MemberRoles, member_set_roles),
     "member.set_club_admin": (MemberAdmin, member_set_club_admin),
     "member.end_sessions": (MemberRef, member_end_sessions),
+    "member.set_app_access": (MemberAppAccess, member_set_app_access),
     "place.create": (PlaceCreate, place_create),
     "place.update": (PlaceUpdate, place_update),
     "place.delete": (PlaceRef, place_delete),
@@ -348,6 +394,8 @@ class AdminMember(BaseModel):
     rudel: list[str]
     last_login_at: datetime | None
     sessions: int
+    app_blocked_at: datetime | None
+    app_blocked_reason: str | None
 
 
 @router.get("/admin/members")
@@ -362,7 +410,8 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
                                      WHERE lower(display_name) LIKE :q OR lower(coalesce(email, '')) LIKE :q"""),
                              {"q": pattern}).scalar()
         rows = conn.execute(
-            text("""SELECT m.id, m.display_name, m.email, m.status, m.is_club_admin,
+            text("""SELECT m.id, m.display_name, m.email, m.status, m.is_club_admin, m.app_blocked_at,
+                           m.app_blocked_reason,
                            (SELECT max(s.last_used_at) FROM session s WHERE s.member_id = m.id) AS last_login_at,
                            (SELECT count(*) FROM session s WHERE s.member_id = m.id AND s.revoked_at IS NULL
                               AND s.expires_at > now()) AS sessions,
@@ -379,6 +428,51 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
     return {"total": total,
             "members": [AdminMember(**{**r, "id": str(r["id"]), "role_ids": list(r["role_ids"]),
                                        "rudel": list(r["rudel"])}) for r in rows]}
+
+
+# ---------------------------------------------------------------- REST: Audit-Log (F-ADM-09)
+
+class AuditEntry(BaseModel):
+    id: str
+    at: datetime
+    actor_id: str | None
+    actor_name: str | None
+    action: str
+    target_type: str | None
+    target_id: str | None
+    rudel_id: str | None
+    before: Any
+    after: Any
+    note: str | None
+
+
+@router.get("/admin/audit")
+def admin_audit(p: CurrentPrincipal, action: str = "", actor_id: UUID | None = None, target_type: str = "",
+                target_id: UUID | None = None, since: datetime | None = None, until: datetime | None = None,
+                limit: int = 50, offset: int = 0) -> dict:
+    """Audit-Log für Vereins-Admins, neueste zuerst. `action` filtert per Präfix („member.“, „report.decide“); Lesen
+    erlaubt RLS nur Vereins-Admins. Aufbewahrung 2 Jahre (moderation.housekeeping)."""
+    limit = max(1, min(limit, 200))
+    where = ["(:act = '' OR a.action LIKE :act || '%')", "(CAST(:actor AS uuid) IS NULL OR a.actor_id = :actor)",
+             "(:tt = '' OR a.target_type = :tt)", "(CAST(:tid AS uuid) IS NULL OR a.target_id = :tid)",
+             "(CAST(:since AS timestamptz) IS NULL OR a.at >= :since)",
+             "(CAST(:until AS timestamptz) IS NULL OR a.at < :until)"]
+    params = {"act": action.strip(), "actor": actor_id, "tt": target_type.strip(), "tid": target_id,
+              "since": since, "until": until}
+    with tx(p.member_id) as conn:
+        _admin(conn, p.member_id)
+        cond = " AND ".join(where)
+        total = conn.execute(text(f"SELECT count(*) FROM audit_log a WHERE {cond}"), params).scalar()
+        rows = conn.execute(
+            text(f"""SELECT a.id, a.at, a.actor_id, m.display_name AS actor_name, a.action, a.target_type,
+                            a.target_id, a.rudel_id, a.before, a.after, a.note
+                     FROM audit_log a LEFT JOIN member m ON m.id = a.actor_id
+                     WHERE {cond} ORDER BY a.at DESC, a.id DESC LIMIT :n OFFSET :o"""),
+            {**params, "n": limit, "o": max(0, offset)}).mappings().all()
+        actions = conn.execute(text("SELECT DISTINCT action FROM audit_log ORDER BY 1")).scalars().all()
+    ids = ("id", "actor_id", "target_id", "rudel_id")
+    return {"total": total, "actions": actions,
+            "entries": [AuditEntry(**{**r, **{k: None if r[k] is None else str(r[k]) for k in ids}}) for r in rows]}
 
 
 # ---------------------------------------------------------------- REST: Logos

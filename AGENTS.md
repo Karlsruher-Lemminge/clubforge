@@ -146,6 +146,9 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Logos liegen als `club_asset` (bytea, ≤ 512 KB, sha256) in der DB, Upload über `POST /api/v1/admin/assets`
   (Magic Bytes, SVG ohne Skripte), Auslieferung öffentlich unter `/api/v1/branding/<sha256>`. Der Worker-Consumer
   `login_branding` überträgt die Marke mit dem Admin-PAT (Volume `zitadel-bootstrap`, nur lesend) auf die Anmeldeseite.
+- Jede Admin-Aktion schreibt in derselben Transaktion einen Eintrag ins Audit-Log (`audit.write`, im Admin-Bereich über
+  `club_config.audit`): stabiler `action`-Schlüssel (`bereich.verb`), Ziel, Stand vorher und nachher. Neue Schlüssel
+  bekommen in `app/admin/protokoll.tsx` eine Beschriftung (`ACTION`, Bereich in `AREA`).
 - Verwaltung im Web: `apps/mobile/app/admin/*`, Bausteine in `src/ui/admin.tsx` (`useAdminAction`, `AdminPage`).
   Was nicht in den Sync darf (E-Mail, Sitzungen), kommt online über `GET /api/v1/admin/…` (nur Vereins-Admins).
 
