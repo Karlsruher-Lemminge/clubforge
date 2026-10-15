@@ -111,10 +111,7 @@ class MessageTarget:
             raise Problem(409, "message_deleted", "Die Nachricht wurde gelöscht")
         if m.system_type is not None:
             raise Problem(422, "invalid_command", "Systemnachrichten lassen sich nicht melden")
-        rudel = m.rudel_id if m.kind in ("channel", "topic") else None
-        if m.kind in ("event", "news") and not m.aud_club and len(m.aud_rudel) == 1:
-            rudel = UUID(str(m.aud_rudel[0]))
-        scope, rudel = _scope(conn, m.author_id, rudel)
+        scope, rudel = _scope(conn, m.author_id, chats.conduct_rudel(m))
         attachments = conn.execute(text("""SELECT id::text, kind, name FROM attachment
                                            WHERE owner_type = 'message' AND owner_id = :t ORDER BY sort, id"""),
                                    {"t": target_id}).mappings().all()

@@ -4,7 +4,7 @@ die Kopie gemeldeter Nachrichten im Löschjob. Die Gleichheit von authz.py, RLS 
 test_contract.py (`seed moderation`)."""
 
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
@@ -26,6 +26,7 @@ ADA, TOM, MIA, PIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "pia"
 STARTED = datetime.now(UTC)
 RUDEL: list[UUID] = []
 DMS: list[UUID] = []
+EVENTS: list[UUID] = []
 MEMBERS: dict[str, UUID] = {}
 
 
@@ -118,8 +119,9 @@ def world(client, owner):
     yield {"rudel": rid, "channel": channel}
     ids = list(MEMBERS.values())
     with owner.begin() as c:
-        conv = "SELECT id FROM conversation WHERE rudel_id = ANY(:r) OR id = ANY(:d)"
-        p = {"r": RUDEL, "d": DMS, "ids": ids, "s": STARTED}
+        conv = ("SELECT id FROM conversation WHERE rudel_id = ANY(:r) OR id = ANY(:d) "
+                "OR occurrence_id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))")
+        p = {"r": RUDEL, "d": DMS, "ids": ids, "s": STARTED, "e": EVENTS}
         targets = f"SELECT id FROM message WHERE conversation_id IN ({conv})"
         for sql in ("DELETE FROM notification WHERE created_at >= :s AND (type LIKE 'report_%' "
                     "OR type = 'moderation_action' OR member_id = ANY(:ids))",
@@ -134,6 +136,10 @@ def world(client, owner):
                     f"DELETE FROM message WHERE conversation_id IN ({conv})",
                     f"DELETE FROM conversation_participant WHERE conversation_id IN ({conv})",
                     f"DELETE FROM conversation WHERE id IN ({conv})",
+                    "DELETE FROM occurrence_stats WHERE id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))",
+                    "DELETE FROM occurrence WHERE event_id = ANY(:e)",
+                    "DELETE FROM event_rudel WHERE event_id = ANY(:e)",
+                    "DELETE FROM event WHERE id = ANY(:e)",
                     "DELETE FROM rudel_capability_grant WHERE rudel_id = ANY(:r)",
                     "DELETE FROM rudel_membership WHERE rudel_id = ANY(:r) OR member_id = ANY(:ids)",
                     "DELETE FROM rudel WHERE id = ANY(:r)",
@@ -326,6 +332,73 @@ def test_remove_warn_and_mute(client, owner, world):
     assert cmd(client, MEMBERS["a"], "sanction.lift", {"sanction_id": str(mute)}).status_code == 404
     ok(cmd(client, TOM, "sanction.lift", {"sanction_id": str(mute)}))
     ok(send(client, x, world["channel"])[1])
+
+
+def mute(owner, member: UUID, rudel: UUID | None) -> UUID:
+    sid = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO member_sanction (id, member_id, kind, rudel_id, until, reason, created_by)
+                          VALUES (:id, :m, 'mute', :r, now() + interval '1 day', 'Pytest', :a)"""),
+                  {"id": sid, "m": member, "r": rudel, "a": ADA})
+    return sid
+
+
+def lift(owner, sid: UUID) -> None:
+    with owner.begin() as c:
+        c.execute(text("UPDATE member_sanction SET lifted_at = now() WHERE id = :s"), {"s": sid})
+
+
+def test_mute_blocks_editing(client, owner, world):
+    """M1: Wer im Rudel gesperrt ist, kann auch eigene Nachrichten dort nicht mehr bearbeiten."""
+    y = MEMBERS["y"]
+    mid = post(client, y, world["channel"], "Pytest-vor-der-Sperre")
+    sid = mute(owner, y, world["rudel"])
+    try:
+        r = cmd(client, y, "message.edit", {"id": str(mid), "body": "Pytest-nach-der-Sperre"})
+        assert code(r) == "muted"
+        assert one(owner, "SELECT body FROM message WHERE id = :m", m=mid).body == "Pytest-vor-der-Sperre"
+    finally:
+        lift(owner, sid)
+    ok(cmd(client, y, "message.edit", {"id": str(mid), "body": "Pytest-nach-der-Sperre"}))
+
+
+def event_in(owner, rudel: list[UUID]) -> UUID:
+    eid, oid = uuid7(), uuid7()
+    start = datetime.now(UTC) + timedelta(days=2)
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
+                          VALUES (:e, 'Pytest-Moderation-Termin', :s, 60, :v, :a)"""),
+                  {"e": eid, "s": start.replace(tzinfo=None), "a": ADA, "v": "rudel" if rudel else "club"})
+        for r in rudel:
+            c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :r)"),
+                      {"i": uuid7(), "e": eid, "r": r})
+        c.execute(text("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at)
+                          VALUES (:o, :e, :d, :s, :end)"""),
+                  {"o": oid, "e": eid, "d": start.date(), "s": start, "end": start + timedelta(hours=1)})
+    EVENTS.append(eid)
+    return oid
+
+
+def test_rudel_mute_covers_event_chat_and_news_comments(client, owner, world):
+    """M2: Die Schreibsperre im Rudel gilt auch im Event-Chat eines Termins und bei Kommentaren zu einer Neuigkeit
+    genau dieses Rudels (dasselbe Rudel, das eine Meldung bekäme); in einem Vereinstermin nicht."""
+    y = MEMBERS["y"]
+    occ, club_occ = event_in(owner, [world["rudel"]]), event_in(owner, [])
+    nid = news(owner, ADA, [world["rudel"]], title="Pytest-Sperre-Kommentare")
+    with owner.begin() as c:
+        c.execute(text("UPDATE news_post SET comments_enabled = true WHERE id = :n"), {"n": nid})
+    sid = mute(owner, y, world["rudel"])
+    try:
+        def say(conv: UUID, **ref):
+            return cmd(client, y, "message.send", {"id": str(uuid7()), "conversation_id": str(conv),
+                                                   "body": "Pytest-gesperrt", **ref})
+        assert code(say(chats.event_chat_id(occ), occurrence_id=str(occ))) == "muted"
+        assert code(say(chats.news_chat_id(nid), news_post_id=str(nid))) == "muted"
+        ok(say(chats.event_chat_id(club_occ), occurrence_id=str(club_occ)))
+    finally:
+        lift(owner, sid)
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM news_post WHERE id = :n"), {"n": nid})
 
 
 def test_dismiss_clears_review_state(client, owner, world):
