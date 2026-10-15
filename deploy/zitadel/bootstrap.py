@@ -4,11 +4,13 @@ Läuft als einmaliger Container nach dem Start von Zitadel. Idempotent: Ergebnis
 /zitadel/bootstrap/oidc.json; existiert die Datei, entfällt die Einrichtung von Projekt, Apps und Testpersonen.
 Das Erscheinungsbild der Anmeldeseite (Label-Policy, Logo, Schrift, Sprache) wird bei jedem Lauf abgeglichen
 und nur neu gesetzt, wenn sich die Konfiguration geändert hat (Marker branding.sha256). Ebenso der Mailversand von
-Zitadel (Einladungen, Codes, Passwort vergessen): derselbe SMTP-Zugang wie für die App (CF_SMTP_*, Marker smtp.sha256).
+Zitadel (Einladungen, Codes, Passwort vergessen): derselbe SMTP-Zugang wie für die App (CF_SMTP_*, Marker smtp.sha256
+als HMAC mit CF_SECRET_KEY).
 Nur Standardbibliothek, damit der Container ohne pip auskommt.
 """
 
 import hashlib
+import hmac
 import json
 import os
 import sys
@@ -193,14 +195,25 @@ def smtp_config() -> dict | None:
     }
 
 
+def smtp_marker(cfg: dict) -> str:
+    """Marker gegen unnötiges Neusetzen. HMAC statt Hash: Der Marker liegt im Volume, das auch API und Worker lesen,
+    und ein kurzes SMTP-Passwort ließe sich aus einem ungesalzenen Hash erraten. Ohne CF_SECRET_KEY kein Marker."""
+    key = os.environ.get("CF_SECRET_KEY", "")
+    if not key:
+        return ""
+    return hmac.new(key.encode(), json.dumps(cfg, sort_keys=True).encode(), hashlib.sha256).hexdigest()
+
+
 def apply_smtp(token: str) -> None:
     """Mailversand von Zitadel einrichten (sonst gehen Einladungen und Codes nirgends hin); nur bei Änderung."""
     cfg = smtp_config()
     if cfg is None:
         print("SMTP für Zitadel nicht eingerichtet (CF_SMTP_HOST leer)")
+        if os.path.exists(SMTP_MARKER):  # auch einen alten, ungesalzenen Marker nicht liegen lassen
+            os.remove(SMTP_MARKER)
         return
-    want = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
-    if os.path.exists(SMTP_MARKER) and open(SMTP_MARKER).read().strip() == want:
+    want = smtp_marker(cfg)
+    if want and os.path.exists(SMTP_MARKER) and open(SMTP_MARKER).read().strip() == want:
         print("SMTP unverändert")
         return
     for old in call("POST", "/admin/v1/smtp/_search", token, {}).get("result") or []:
@@ -211,7 +224,7 @@ def apply_smtp(token: str) -> None:
     new = call("POST", "/admin/v1/smtp", token, cfg)
     call("POST", f"/admin/v1/smtp/{new['id']}/_activate", token, {})
     with open(SMTP_MARKER, "w") as f:
-        f.write(want)
+        f.write(want)  # ohne Schlüssel leer: nächster Lauf setzt neu
     print("SMTP für Zitadel gesetzt:", cfg["host"])
 
 
