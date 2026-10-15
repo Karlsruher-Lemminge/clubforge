@@ -108,7 +108,8 @@ Mit „Konten in Zitadel anlegen“ gleicht der Worker nach jedem Abgleich die A
   fest. Dafür braucht Zitadel SMTP (siehe [Mail](mail.md#mail-der-anmeldung-zitadel)).
 - Ändert sich die erste Adresse in der Quelle, ändert sich die Login-Adresse in Zitadel mit. Bei Konten, die schon vor der
   Quelle bestanden, wird beim ersten Lauf nur der Ausgangsstand gemerkt.
-- Ausgetretene werden in Zitadel **deaktiviert**, beim Wiedereintritt reaktiviert. Gelöscht wird nichts.
+- Ausgetretene werden in Zitadel **deaktiviert**, beim Wiedereintritt reaktiviert. 30 Tage nach dem Austritt
+  anonymisiert der Server das Mitglied und löscht das Konto ([Datenschutz](datenschutz.md#5-speicherdauer-und-löschen-verzeichnis-der-fristen)).
 - Mitglieder ohne oder mit geteilter Adresse bekommen kein Konto (siehe Konflikte).
 - Jeder Lauf ist wiederholbar. Fehler stehen im Bericht und als Konflikt.
 

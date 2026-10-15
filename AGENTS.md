@@ -222,6 +222,22 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   Unterprozess mit `CF_DB_NAME`), weil der Abgleich gegen den Testverein fast alle deaktivieren würde. Die Zitadel-Tests
   laufen gegen das lokale Zitadel (Volume `zitadel-bootstrap` im Test-Container) und löschen ihre Nutzer wieder.
 
+### Datenschutz (Migration `0027`)
+
+- Lebenszyklus im Worker (`lifecycle.py`, Faden `privacy`): Export sofort, Anonymisierung und Aufbewahrung stündlich.
+  `deactivated_at` folgt per Trigger dem Status. Anonymisiert wird 30 Tage danach, je Person in einer Transaktion,
+  idempotent über `anonymized_at`, das Zitadel-Konto vorher (scheitert es, bleibt die Person liegen). Künftige Zusagen und
+  Fahrten gehen über dieselben Funktionen wie die Commands (`ride_cancel`, `ride_leave`, `_promote_waitlist`), damit die
+  Benachrichtigungen gleich bleiben. Neue Tabellen mit `member_id` in `lifecycle.OWN_ROWS` eintragen, sonst überleben
+  sie die Anonymisierung; neue personenbezogene Inhalte in `build_export` aufnehmen (nur eigene Zeilen, keine fremden
+  Texte).
+- Fristen ohne eigenen Job gehören in `lifecycle.retention`; das Verzeichnis steht in `docs/betrieb/datenschutz.md`.
+- `deletion_request` liest die Person selbst und Vereins-Admins, `export_job` nur die Person selbst; beides nicht im Sync.
+  Der Download-Link ist mit `CF_SECRET_KEY` signiert, den Inhalt gibt `cf_export_file` (SECURITY DEFINER) heraus.
+- `/datenschutz` und `/konto-loeschen` rendert die API (Jinja, `templates/legal_*.html`); Caddy leitet sie in beiden
+  Caddyfiles an die API.
+- Tests anonymisieren nur eigens angelegte Personen (`test_privacy.make_member`), nie die Testpersonen.
+
 ### Rechte stehen an drei Stellen
 
 Wer sehen darf, was, ist dreifach umgesetzt und muss **immer gemeinsam** geändert werden:

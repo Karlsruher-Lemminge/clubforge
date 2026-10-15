@@ -11,7 +11,7 @@
 - **Rudel „Alle Mitglieder“**: Die Datenbank-Migration 0013 legt es bei jeder Instanz an (offen, mit Kanal); jede neu angelegte Person
   wird automatisch aufgenommen. Vereinsweite Termine hängen daran.
 - **Austritt**: Mit Quelle deaktiviert der nächste Abgleich die Person; ihre Sitzungen enden sofort, das Zitadel-Konto wird
-  gesperrt. Ohne Quelle geht das über den Status des Mitglieds (`inactive`, `blocked`; ein inaktives Mitglied verliert beim
+  gesperrt. 30 Tage danach anonymisiert der Server die Person ([Datenschutz](datenschutz.md)). Ohne Quelle geht das über den Status des Mitglieds (`inactive`, `blocked`; ein inaktives Mitglied verliert beim
   nächsten Token-Abruf seine Sitzung) und das Sperren des Zitadel-Kontos in der Verwaltung.
 
 ## Testpersonen nur im Testbetrieb

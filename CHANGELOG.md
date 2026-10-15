@@ -124,6 +124,23 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   eine Willkommens-Mail, Adressänderungen werden übernommen, Ausgetretene gesperrt und bei Wiedereintritt entsperrt.
 - Benachrichtigung „Abgleich-Konflikt oder -Fehler“ an die Vereins-Admins (Mail und Glocke).
 
+- **Konto und Daten löschen** (Vorgabe der App-Stores): Profil › Konto und Daten löschen erklärt, dass das Konto zur
+  Mitgliedschaft gehört, und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Mail und Glocke), optional mit
+  dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Die Anfrage lässt sich zurückziehen. Admins sehen
+  die Anfragen unter Profil › Löschanfragen und markieren sie als erledigt. Öffentliche Seite `/konto-loeschen` ohne
+  Anmeldung für Google Play, dazu eine allgemeine Seite auf der Projektwebseite.
+- **Anonymisierung nach dem Austritt**: 30 Tage nach dem Austritt wird ein Mitglied zu „Ehemaliges Mitglied“: Profil,
+  Adressen, Einstellungen, Rudel, künftige Zusagen und Mitfahrten (Fahrer:in und Mitfahrende werden benachrichtigt, von der
+  Warteliste rückt nach), Geräte und das Zitadel-Konto werden gelöscht. Nachrichten bleiben ohne Namen, mit Löschwunsch
+  ohne Inhalt. Wer innerhalb der 30 Tage wieder eintritt, behält alles.
+- **Meine Daten herunterladen**: Export als ZIP mit JSON (Profil, Zusagen, eigene Nachrichten, Reaktionen, Stimmen,
+  Mitfahrten, Neuigkeiten, Einstellungen, Geräte), ohne Inhalte anderer. Kleine Exporte sind sofort fertig, große melden
+  sich in der Glocke; der Link gilt 48 Stunden, höchstens drei Exporte am Tag.
+- **Datenschutzseite** `/datenschutz` mit neutralem Standardtext aus der Vereinskonfiguration (Kontakt, Anschrift) oder
+  Weiterleitung auf die Seite des Vereins; verlinkt im Profil und auf der Anmeldeseite, im Instanz-Manifest unter `legal`.
+- **Aufbewahrungsfristen**: Glocke und Zustellaufträge nach 90 Tagen gelöscht, abgelaufene Sitzungen nach 90 Tagen,
+  Zusagen 24 Monate nach dem Termin nur noch als Zählung. Verzeichnis der Fristen in `docs/betrieb/datenschutz.md`.
+
 ### Geändert
 
 - Ist der Server nicht erreichbar, antwortet Caddy für die API mit „503 Wartungsarbeiten“ und `Retry-After` statt mit einem
@@ -138,6 +155,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   an der ersten. Passt eine Adresse auf mehrere Mitglieder, wird die Anmeldung abgelehnt und als Konflikt gemeldet.
 - `zitadel-bootstrap` richtet den Mailversand von Zitadel aus den `CF_SMTP_*`-Werten ein (vorher von Hand in der
   Verwaltung).
+- Adressen aus der Mitgliederquelle sehen nur noch die Person selbst und Vereins-Admins; der Login ordnet über eine
+  Datenbankfunktion zu.
+- Wird ein Mitglied von Hand auf „ausgetreten“ gesetzt, zählt das Austrittsdatum ab dann (Grundlage der Anonymisierung).
 
 ### Behoben
 
