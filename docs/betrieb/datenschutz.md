@@ -65,6 +65,10 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Ehemalige Mitglieder | **anonymisiert 30 Tage nach dem Austritt**: Name „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen, Rudel, künftige Zusagen und Mitfahrten (mit Benachrichtigung), Geräte, Zitadel-Konto; Nachrichten bleiben ohne Namen, auf Wunsch (Art. 17) ohne Inhalt | `lifecycle.anonymize_due` |
 | Wiedereintritt | innerhalb der 30 Tage: Konto wird reaktiviert, nichts geht verloren | Abgleich bzw. Status `active` |
 | Glocke und Zustellaufträge | 90 Tage | `lifecycle.retention` |
+| Mail-Zusammenfassung (Inhalt im Zustellauftrag) | Inhalt geleert, sobald verschickt oder verworfen; Auftrag nach 30 Tagen gelöscht | `digest.housekeeping` (in `digest_once`, Worker jede Minute) |
+| Erweiterungsdaten von Integrationen | weich gelöscht: sofort weg von den Geräten, endgültig 30 Tage danach | `integrations.housekeeping` (Worker, stündlich) |
+| Webhook-Zustell-Log | 30 Tage (offene Zustellungen bis zum Abschluss) | `webhooks.housekeeping` (Worker, stündlich) |
+| Google-Kalender: übertragene Termine und ihre Zuordnung (`gcal_mapping`) | was nicht mehr übertragen werden soll, beim nächsten Abgleich in Google und in der Zuordnung gelöscht; „Alles aus Google entfernen“ löscht alle übertragenen Termine in Google und alle Zuordnungen | `gcal.sync_occurrence` und `gcal.purge_once` (eigener Faden `gcal.loop` im Worker) |
 | Sitzungen | 90 Tage nach Ablauf bzw. Abmeldung | `lifecycle.retention` |
 | Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt | `lifecycle.retention` |
 | Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
