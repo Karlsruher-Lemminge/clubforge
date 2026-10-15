@@ -6,224 +6,299 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+Eine große Erweiterung für den Vereinsalltag: Mitfahrten, Umfragen, Neuigkeiten, Anhänge und Karten, Moderation, eine
+Verwaltung für Vereins-Admins, der Abgleich mit easyVerein, Datenschutz-Funktionen und Integrationen. Vor dem Update
+bitte [Von 0.1.x auf 0.2.0](docs/betrieb/updates.md#von-01x-auf-020) lesen.
+
 ### Hinzugefügt
 
-- **Mitfahrten.** Wer mit dem Auto zu einem Termin fährt, bietet im Termin freie Plätze an: Abfahrt, Treffpunkt
-  (frei oder ein Vereinsort), Plätze, Notiz und Rückfahrt; dabei lässt sich gleich zusagen. Andere sehen die Belegung
-  („1 von 3 frei“), steigen mit einem Tipp zu oder wieder aus, auch offline; ist die Fahrt inzwischen voll, sagt die App
-  das. Wer fährt, kann die Fahrt ändern, Mitfahrende entfernen und mit Grund absagen. Wird der Termin abgesagt, sind
-  seine Fahrten als „Termin abgesagt“ gekennzeichnet und leben wieder auf, wenn die Absage zurückgenommen wird.
-  Wer fährt oder mitfährt, sieht den Termin weiter, auch nach dem Verlassen des Rudels, und kann aussteigen bzw. die
-  Fahrt absagen. Ist die Teilnehmerliste eingeschränkt, sehen nur Verantwortliche und die Person, die fährt, wer
-  mitfährt; die Belegung sehen alle. Bei einer Person, die man blockiert hat oder von der man blockiert ist, fährt man
-  nicht mit.
+#### Mitfahrten
+
+- **Fahrten zum Termin.** Wer mit dem Auto fährt, bietet im Termin freie Plätze an: Abfahrt, Treffpunkt (frei oder ein
+  Vereinsort), Plätze, Notiz und Rückfahrt; dabei lässt sich gleich zusagen. Andere sehen die Belegung („1 von 3 frei“),
+  steigen mit einem Tipp zu oder wieder aus, auch offline; ist die Fahrt inzwischen voll, sagt die App das. Wer fährt,
+  kann die Fahrt ändern, Mitfahrende entfernen und mit Grund absagen.
+- Wird der Termin abgesagt, sind seine Fahrten als „Termin abgesagt“ gekennzeichnet und leben wieder auf, wenn die
+  Absage zurückgenommen wird. Wer fährt oder mitfährt, sieht den Termin weiter, auch nach dem Verlassen des Rudels.
+- Ist die Teilnehmerliste eingeschränkt, sehen nur Verantwortliche und die Person, die fährt, wer mitfährt; die Belegung
+  sehen alle. Bei einer Person, die man blockiert hat oder von der man blockiert ist, fährt man nicht mit.
 - **Hinweis in der Terminliste:** „Du fährst bei … mit, 07:30 ab …“, „Du fährst, 2 Mitfahrende“ oder die freien Plätze.
-- **Fahrt-Chat** für die Person, die fährt, und die Mitfahrenden. Wer aussteigt, kann nicht mehr schreiben und sieht
-  neue Nachrichten nicht mehr; wer neu zusteigt, liest den bisherigen Verlauf.
-- **Benachrichtigungen zu Mitfahrten:** neue Fahrt (an Zugesagte ohne Fahrt), jemand steigt zu oder aus (an die Person,
-  die fährt), Fahrt geändert und Fahrt abgesagt oder aus der Fahrt entfernt (an die Mitfahrenden, kurz vor der Abfahrt
-  mit hoher Priorität).
-- **Umfragen und Terminfindung** in Kanälen, Themen, Event-Chats, Fahrt-Chats und Direktnachrichten: Über das Symbol neben dem
-  Eingabefeld entsteht eine Umfrage als Nachricht. Abstimmung mit Einfach- oder Mehrfachauswahl (2–20 Optionen), optional
-  anonym, mit Frist, „Mitglieder dürfen Optionen ergänzen“ und Ergebnissen sofort, nach der eigenen Stimme oder nach dem
-  Ende. Abgestimmt wird direkt in der Nachricht, auch offline; die Stimme lässt sich bis zur Frist ändern. Wer die Umfrage
-  angelegt hat, kann sie beenden und wieder öffnen. In Kanal und Thema braucht es das Recht „Umfragen anlegen“.
+- **Fahrt-Chat** für die Person, die fährt, und die Mitfahrenden. Wer aussteigt, sieht neue Nachrichten nicht mehr; wer
+  neu zusteigt, liest den bisherigen Verlauf.
+- **Benachrichtigungen:** neue Fahrt (an Zugesagte ohne Fahrt), jemand steigt zu oder aus (an die Person, die fährt),
+  Fahrt geändert sowie Fahrt abgesagt oder aus der Fahrt entfernt (an die Mitfahrenden, kurz vor der Abfahrt mit hoher
+  Priorität).
+
+#### Umfragen und Terminfindung
+
+- **Umfragen** in Kanälen, Themen, Event-Chats, Fahrt-Chats und Direktnachrichten, angelegt über das Symbol neben dem
+  Eingabefeld: Einfach- oder Mehrfachauswahl (2–20 Optionen), optional anonym, mit Frist, „Mitglieder dürfen Optionen
+  ergänzen“ und Ergebnissen sofort, nach der eigenen Stimme oder nach dem Ende. Abgestimmt wird direkt in der Nachricht,
+  auch offline; die Stimme lässt sich bis zur Frist ändern. Wer die Umfrage angelegt hat, kann sie beenden und wieder
+  öffnen. In Kanal und Thema braucht es das Recht „Umfragen anlegen“.
 - **Terminfindung** mit Datum, Datum und Zeit oder Zeitspanne, Antworten Ja / Wenn nötig / Nein, Ergebnis-Matrix und
   markierter bester Option. „Termin anlegen“ öffnet das Termin-Formular vorbelegt und kann alle mit „Ja“ direkt als
   „Dabei“ vormerken (sie werden benachrichtigt).
 - **Offene Umfragen** auf der Startseite: Umfragen, bei denen man noch nicht abgestimmt hat.
 - Benachrichtigungen „Neue Umfrage in abonnierter Unterhaltung“ und „Umfrage-Erinnerung“ (24 Stunden vor der Frist an
-  alle, die noch nicht abgestimmt haben), einzeln einstellbar.
-- **Inhalte melden.** Nachrichten (auch Umfragen, Fahrt-Chats und Kommentare), Neuigkeiten und Profile lassen sich
-  melden: Grund wählen, optional ein Text und „Person außerdem blockieren“, auch offline. Der Inhalt ist danach für einen
-  selbst zugeklappt; melden drei Personen dieselbe Nachricht, ist sie bis zur Entscheidung für alle zugeklappt („Wird
-  geprüft“). Die gemeldete Person erfährt nicht, wer gemeldet hat. Höchstens 10 Meldungen am Tag.
-- **Prüfen und entscheiden.** Meldungen aus Kanälen, Themen, Event-Chats und Neuigkeiten eines Rudels prüfen dessen
-  Admins auf der Rudel-Seite (auch in der App), alles andere die Vereins-Admins unter „Profil → Meldungen prüfen“; nach
-  48 Stunden geht eine offene Meldung zusätzlich an die Vereins-Admins. Eine entfernte Neuigkeit wird zurückgezogen und
-  geleert. Die Prüfansicht zeigt den Inhalt (auch nach Ablauf
-  selbstlöschender Nachrichten), Kontext in Gruppen, Gründe und frühere bestätigte Meldungen. Entscheidungen: verwerfen,
-  Inhalt entfernen („Von der Moderation entfernt“), verwarnen, Schreibsperre für 1, 7 oder 30 Tage (im Rudel oder
-  vereinsweit) und App-Zugang sperren, jeweils mit Begründung. Jede Entscheidung steht im Audit-Log. Eine App-Sperre
-  beendet Anmeldung, Sitzungen, Kalender-Abo und Synchronisation sofort, Push und Mail gibt es danach keine mehr (bis
-  auf die Mail über die Sperre selbst); die Mitgliedschaft selbst bleibt unberührt.
+  alle, die noch nicht abgestimmt haben).
+
+#### Neuigkeiten
+
+- **Ankündigungen** an den Verein oder an ein oder mehrere Rudel: Wer darf (Vorstand für den ganzen Verein, Rudel-Admins
+  für ihr Rudel), schreibt Titel und Text (fett, kursiv, Links, Listen, Überschriften) – sofort, als Entwurf oder zu
+  einem festen Zeitpunkt. Optionen: oben anheften bis zu einem Datum, Kommentare erlauben, „Wichtig“.
+- Die Startseite zeigt die angehefteten und die neuesten drei, „Alle Neuigkeiten“ lässt sich nach Rudel filtern;
+  Mitglieder reagieren mit Emojis und kommentieren. Neuigkeiten erscheinen in der Suche.
+- **„Wichtig“** dürfen nur Vereinsrollen mit Freigabe (Vorstand) setzen, nach der Rückfrage „An N Personen senden?“. Die
+  Mail mit dem ganzen Text geht dann an alle in der Zielgruppe, auch an Personen, die Mails abgeschaltet haben.
+- Nach dem Veröffentlichen bleibt die Zielgruppe fest. Fehlt zum geplanten Zeitpunkt das Recht, bleibt die Neuigkeit ein
+  Entwurf und die Glocke sagt Bescheid. Benachrichtigung „Neue Neuigkeit“ per Push und Glocke.
+
+#### Gäste
+
+- **„+ Gast“ zur Zusage**, wenn ein Termin Gäste erlaubt: mit Namen und optionaler Notiz („Probetraining“), höchstens so
+  viele wie eingestellt. Gäste zählen zum Limit („12 von 16 dabei, davon 2 Gäste“) und stehen in der Teilnehmerliste als
+  „Gast von …“. Wer absagt, nimmt seine Gäste mit; von der Warteliste rückt nach, wer mit seinen Gästen in die freien
+  Plätze passt. Gästenamen werden drei Monate nach dem Termin entfernt.
+
+#### Anhänge, Strecken und Karten
+
+- **Anhänge** (optional, braucht Object Storage): Bilder und Dateien (PDF, Office, ZIP, GPX) in Nachrichten (bis 10), an
+  Terminen und Events (bis 10) und an Neuigkeiten (bis 10 Bilder, 20 Anhänge); Bilder bis 10 MB und 25 Megapixel, andere
+  Dateien bis 20 MB. Bilder erscheinen als Vorschau, ein Tipp öffnet sie groß; PDF-Anhänge zeigen ihre erste Seite.
+  Nachrichten dürfen nur aus Anhängen bestehen („📷 Foto“ bzw. „📎 Datei“ in Chat-Liste und Benachrichtigung).
+- In der App für iOS und Android: Foto aufnehmen, aus der Mediathek wählen (iPhone-Fotos im HEIC-Format kommen als JPEG
+  an) oder eine Datei aus der Dateien-App anhängen. Ohne Netz zeigen Bilder einen Platzhalter und Dateien einen Hinweis;
+  war eine Datei beim Senden nicht mehr da (lange offline), kommt der Text trotzdem an.
+- **Profilbild:** im Profil hochladen oder entfernen; es erscheint in Listen und im Verzeichnis. Profilbilder
+  ausgetretener Mitglieder sind nicht mehr zu sehen.
+- **Strecken (GPX) an Terminen:** Distanz, Höhenmeter, Rundkurs, Linie und Höhenprofil direkt im Termin, auch offline.
+  Wer hochlädt, erfährt, ob die Datei Zeitstempel enthält, und kann Start und Ziel (je 300 m) ausblenden; Zeitstempel,
+  Puls und Gerätedaten speichert der Server nicht. Strecken eines Termins ersetzen die des Events. Benachrichtigung
+  „Strecke hinzugefügt oder geändert“ an alle mit Zusage (Push nur, wenn der Termin in weniger als 24 Stunden beginnt).
+- **Karten** (optional, vom Server des Vereins): Strecken auf einer Karte mit Start, Ziel und Zoom auf die ganze
+  Strecke, auf Wunsch im Vollbild; ein Tipp ins Höhenprofil zeigt die Stelle samt Distanz und Höhe. Am Termin zeigt eine
+  kleine Karte den Vereinsort, bei Mitfahrten den Treffpunkt; „Route planen“ öffnet die Karten-App des Geräts. Kein
+  fremder Kartendienst sieht, wer was anschaut. Ohne Netz bleibt die Linie ohne Hintergrund. In den Apps für iOS und
+  Android braucht die Karte eine neue App-Version.
+- **Vereinsort im Termin-Formular:** Beim Anlegen und Bearbeiten lässt sich ein Vereinsort wählen (der Freitext „Ort“
+  bleibt möglich); der Termin zeigt dann die Karte und „Route planen“.
+
+#### Moderation
+
+- **Inhalte melden:** Nachrichten (auch Umfragen, Fahrt-Chats und Kommentare), Neuigkeiten, Profile und Bilder (aus der
+  Großansicht) lassen sich melden: Grund wählen, optional ein Text und „Person außerdem blockieren“, auch offline. Der
+  Inhalt ist danach für einen selbst zugeklappt; melden drei Personen dieselbe Nachricht, ist sie bis zur Entscheidung
+  für alle zugeklappt („Wird geprüft“). Die gemeldete Person erfährt nicht, wer gemeldet hat. Höchstens 10 Meldungen am
+  Tag.
+- **Prüfen und entscheiden:** Meldungen aus Kanälen, Themen, Event-Chats und Neuigkeiten eines Rudels prüfen dessen
+  Admins auf der Rudel-Seite, alles andere die Vereins-Admins in der Verwaltung („Meldungen und Verhaltensregeln“). Nach
+  48 Stunden geht eine offene Meldung zusätzlich an die Vereins-Admins, ebenso alle Meldungen aus einem Rudel ohne
+  andere aktive Admins. Wer gemeldet wurde, prüft Meldungen gegen sich nie, auch nicht als Admin.
+- Die Prüfansicht zeigt den Inhalt mit seinen Anhängen (auch nach Ablauf selbstlöschender Nachrichten und ohne Leserecht
+  für die Unterhaltung), Kontext in Gruppen, Gründe und frühere bestätigte Meldungen. Der Text entfernter Inhalte bleibt
+  höchstens 30 Tage im Beleg der Meldung.
+- **Entscheidungen** mit Begründung: verwerfen, Inhalt entfernen („Von der Moderation entfernt“; Anhänge gehen mit, bei
+  Profilen das Profilbild; eine entfernte Neuigkeit lässt sich danach nur noch löschen), verwarnen, Schreibsperre für 1,
+  7 oder 30 Tage (im Rudel oder vereinsweit; im Rudel gilt sie auch beim Bearbeiten, im Event-Chat und für Kommentare zu
+  Neuigkeiten des Rudels) und App-Zugang sperren. Eine App-Sperre beendet Anmeldung, Sitzungen, Kalender-Abo und
+  Synchronisation sofort; Push und Mail gibt es danach keine mehr (bis auf die Mail über die Sperre selbst). Die
+  Mitgliedschaft bleibt unberührt. Jede Entscheidung steht im Protokoll.
 - **Verhaltensregeln** pflegen die Vereins-Admins; alle bestätigen sie vor dem ersten Schreiben und nach jeder neuen
-  Fassung (bis dahin nur lesen). Regeln und Kontakt stehen unter „Profil → Hilfe & Regeln“, eigene Meldungen mit Ergebnis
-  unter „Profil → Meine Meldungen“.
+  Fassung (bis dahin nur lesen). Regeln und Kontakt stehen unter Profil › Hilfe & Regeln, eigene Meldungen mit Ergebnis
+  unter Profil › Meine Meldungen.
 - Benachrichtigungen „Neue Meldung“, „Meldung seit 48 h offen“, „Ergebnis meiner Meldung“ und „Inhalt entfernt,
   Verwarnung oder Sperre“, ohne den gemeldeten Inhalt in Push und Mail.
-- **Neuigkeiten.** Wer darf (Vorstand für den ganzen Verein, Rudel-Admins für ihr Rudel), schreibt Ankündigungen mit Titel
-  und Text (fett, kursiv, Links, Listen, Überschriften) an den Verein oder an ein oder mehrere Rudel – sofort, als Entwurf
-  oder zu einem festen Zeitpunkt. Optionen: oben anheften bis zu einem Datum, Kommentare erlauben, „Wichtig“. Die
-  Startseite zeigt angeheftete und die neuesten drei, „Alle Neuigkeiten“ lässt sich nach Rudel filtern; Mitglieder
-  reagieren mit Emojis und kommentieren. Benachrichtigung „Neue Neuigkeit“ per Push und Glocke. „Wichtig“ dürfen nur
-  Vereinsrollen mit Freigabe (Vorstand) setzen, nach der Rückfrage „An N Personen senden?“; die Mail geht dann an alle in
-  der Zielgruppe, auch an Personen, die Mails abgeschaltet haben, mit dem ganzen Text. Nach dem Veröffentlichen
-  bleibt die Zielgruppe fest. Fehlt beim geplanten Zeitpunkt das Recht, bleibt die Neuigkeit ein Entwurf und die Glocke
-  sagt Bescheid. Neuigkeiten erscheinen in der Suche.
-- **Gäste zur Zusage.** Erlaubt ein Termin Gäste, lässt sich zur Zusage „+ Gast“ wählen, mit Namen und optionaler Notiz
-  („Probetraining“), höchstens so viele wie eingestellt. Gäste zählen zum Limit („12 von 16 dabei, davon 2 Gäste“) und
-  stehen in der Teilnehmerliste als „Gast von …“. Wer absagt, nimmt seine Gäste mit; von der Warteliste rückt nach, wer mit
-  seinen Gästen in die freien Plätze passt. Gästenamen werden drei Monate nach dem Termin entfernt.
-- **Wartungsfenster und Hinweise für alle.** Vereins-Admins kündigen eine Wartung an (in der App unter Profil › Wartung und
-  Hinweise oder mit `deploy/maintenance.sh`), auf Wunsch mit Eintrag in der Glocke. Die Geräte zeigen ab 48 Stunden vorher
-  einen Hinweis und während der Wartung „Wartungsarbeiten im Gange“, auch ohne Verbindung; Änderungen warten so lange in der
-  Warteschlange. Dazu Systemhinweise mit Text, Stufe und Ablauf. `update.sh --announce 10m` kündigt ein Update vorher an.
-- **Mail-Zusammenfassung.** Wer möchte, bekommt täglich (morgens) oder wöchentlich (montags) eine Mail mit den
-  nächsten Terminen und der eigenen Antwort, neuen Terminen der eigenen Rudel, Neuigkeiten, Mitfahrten, offenen Umfragen
-  und ungelesenen Nachrichten je Unterhaltung. Ohne Inhalt geht keine Mail raus; Texte selbstlöschender Nachrichten
-  stehen nie darin. Einstellbar unter Profil › Benachrichtigungen (Standard: wöchentlich), abbestellbar direkt aus der Mail.
+
+#### Wartung und Hinweise
+
+- Vereins-Admins kündigen eine **Wartung** an (Verwaltung › Wartung und Hinweise oder `deploy/maintenance.sh`), auf
+  Wunsch mit Eintrag in der Glocke, der Änderungen und Absagen folgt. Die Geräte zeigen ab 48 Stunden vorher einen
+  Hinweis und während der Wartung „Wartungsarbeiten im Gange“, auch ohne Verbindung; Änderungen warten so lange in der
+  Warteschlange.
+- **Systemhinweise** für alle mit Text, Stufe und Ablauf.
+
+#### Verwaltung für Vereins-Admins
+
+Im Web in der Seitenleiste, in der App unter Profil › Verwaltung:
+
+- **Verein:** Name, Kurzname, Farben und Logos (bis 512 KB) sowie die Begriffe für Gruppe, Abteilung, Mitglied, Termin,
+  Kanal und Thema mit grammatischem Geschlecht („Gruppe“ statt „Rudel“, „Training“ statt „Termin“). Die Apps übernehmen
+  Marke und Begriffe beim nächsten Laden; Farben und Logos im PNG-, JPEG- oder WebP-Format gehen auch an die
+  Anmeldeseite (sichtbar nach spätestens etwa einer Stunde). SVG-Logos prüft der Server über eine Positivliste (keine
+  Skripte, Editor-Daten oder Verweise nach außen).
+- **Module:** Mitfahrten, Umfragen, Neuigkeiten, Anhänge, Gäste, Direktnachrichten, Verzeichnis, Kalender-Abo,
+  Integrationen und Google-Kalender lassen sich je Verein ein- und ausschalten. Ausgeschaltet verschwinden sie aus der
+  App und der Server lehnt sie ab; Daten bleiben erhalten.
+- **Inhalte:** Infoseiten (Markdown) und Links (https) für Seitenleiste und Profil.
+- **Standards:** Erinnerung, Anmeldeschluss, Warteliste und Gäste für neue Termine; Standardkanäle der
+  Benachrichtigungen.
+- **Profil und Sportarten:** welche Profilfelder angeboten werden und welche Sportarten zur Auswahl stehen.
+- **Mitglieder:** Suche, Status, letzte Anmeldung, Vereinsrollen, Vereins-Admin (die letzte Admin-Person bleibt), alle
+  Sitzungen beenden, App sperren und entsperren (mit Grund; Vereins-Admins erst nach Entzug des Rechts; Entsperren zeigt
+  vorher alle offenen Sperren, auch aus Meldungen). Gibt es nur eine aktive Vereins-Admin-Person, warnt die Verwaltung:
+  Meldungen gegen sie könnte sonst niemand prüfen.
+- **Struktur:** Abteilungen (Name, Reihenfolge, zugeordnete Rudel) und Vereinsrollen (auch „darf Wichtig senden“).
+- **Orte** anlegen, ändern, archivieren und, solange kein Termin und keine Fahrt sie nutzt, löschen.
+- **Suche:** Synonyme („rad“ findet auch „Fahrrad“) und Neuindizierung im Hintergrund mit Statusanzeige.
+- **Löschanfragen** von Mitgliedern mit der Zahl offener Anfragen (siehe Datenschutz).
+- **Protokoll:** jede Änderung in der Verwaltung, an Wartung und Hinweisen und in der Moderation mit Person, Zeit, Stand
+  vorher und nachher; Filter nach Bereich und Zeitraum. Einträge bleiben zwei Jahre.
+
+#### Mitgliederquelle (easyVerein oder CSV)
+
+- Vereins-Admins richten unter Verwaltung › Mitgliederquelle ein, woher die Mitglieder kommen. easyVerein wird stündlich
+  und auf Knopfdruck abgeglichen; eine CSV-Datei (Vorlage zum Herunterladen) wird nach einem Probelauf übernommen.
+- Der Abgleich legt Mitglieder an, gleicht Namen, Adressen, Eintrittsjahr und Abteilungs-Rudel an und deaktiviert
+  Ausgetretene sofort (Sitzungen enden). Vor dem ersten Einschalten und vor jeder CSV-Übernahme ist ein Probelauf mit
+  Vorschau Pflicht. Würden mehr als 5 % der Mitglieder deaktiviert, bricht der Lauf ab, bis ein Admin die Zahl
+  bestätigt.
+- **Konflikte:** Mehrdeutiges (geteilte Adressen, unklare Zuordnung, abgelehnte Anmeldungen) und einzelne Mitglieder,
+  die sich nicht übernehmen ließen, erscheinen als Konflikt, der Rest des Laufs gilt. Eine abgelehnte Anmeldung lässt
+  sich einem Mitglied zuordnen. Benachrichtigung „Abgleich-Konflikt oder -Fehler“ an die Vereins-Admins (Mail und
+  Glocke).
+- **Konten in Zitadel:** Neue Mitglieder bekommen ein Konto mit bestätigter Adresse und auf Wunsch eine
+  Willkommens-Mail; Adressänderungen werden übernommen, Ausgetretene gesperrt und bei Wiedereintritt entsperrt. Ein
+  schon vorhandenes Konto mit derselben Adresse wird nur übernommen, wenn es zum Mitglied gehört, sonst entsteht ein
+  Konflikt.
+- Der easyVerein-Schlüssel liegt verschlüsselt in der Datenbank und wird vom Server selbst erneuert; nach einer neuen
+  easyVerein-Adresse ist ein neuer Schlüssel nötig.
+
+#### Datenschutz
+
+- **Konto und Daten löschen** (Vorgabe der App-Stores): Profil › Konto und Daten löschen erklärt, dass das Konto zur
+  Mitgliedschaft gehört, und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Mail und Glocke), optional mit
+  dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Die Anfrage lässt sich zurückziehen. Admins
+  bearbeiten sie unter Verwaltung › Löschanfragen. Öffentliche Seite `/konto-loeschen` ohne Anmeldung für Google Play.
+- **Anonymisierung 30 Tage nach dem Austritt:** Das Mitglied wird zu „Ehemaliges Mitglied“. Gelöscht werden Profil,
+  Profilbild, Adressen, Einstellungen, Rudel, Sanktionen, Daten von Integrationen zur Person, Geräte und das
+  Zitadel-Konto, dazu künftige Zusagen und Mitfahrten (Verantwortliche, Fahrer:in und Mitfahrende werden benachrichtigt,
+  von der Warteliste rückt nach). Nachrichten bleiben ohne Namen; mit Löschwunsch auch ohne Inhalt, ohne Anhänge und
+  ohne eigene Umfragen. Eigene Meldungen bleiben ohne Kommentar. Wer innerhalb der 30 Tage wieder eintritt, behält
+  alles; wer später wiederkommt, beginnt mit einem neuen Profil.
+- **Meine Daten herunterladen:** ZIP mit JSON (Profil, Zusagen, eigene Nachrichten, Reaktionen, Stimmen, Mitfahrten,
+  Neuigkeiten, Einstellungen, Geräte, eigene Meldungen, Daten von Integrationen zur Person und eine Liste der eigenen
+  Dateien ohne deren Inhalt), ohne Inhalte anderer. Kleine Exporte sind sofort fertig, große melden sich in der Glocke;
+  der Link gilt 48 Stunden, höchstens drei Exporte am Tag.
+- **Datenschutzseite** `/datenschutz` mit neutralem Standardtext aus der Vereinskonfiguration (Kontakt, Anschrift) oder
+  Weiterleitung auf die Seite des Vereins; verlinkt im Profil und auf der Anmeldeseite.
+- **Aufbewahrungsfristen:** Glocke und Zustellaufträge nach 90 Tagen, abgelaufene Sitzungen nach 90 Tagen, erledigte
+  Konflikte der Mitgliederquelle nach 30 Tagen. Zusagen gibt es 24 Monate nach dem Termin nur noch als Zählung; danach
+  nimmt der Server auch keine neuen mehr an. Verzeichnis der Fristen in
+  [docs/betrieb/datenschutz.md](docs/betrieb/datenschutz.md).
+
+#### Integrationen (optional)
+
+- Vereins-Admins legen unter Verwaltung › Integrationen **Dienstkonten** für externe Werkzeuge an: mit Rechten (Termine
+  lesen, Mitglieder mit ihren freigegebenen Feldern lesen, Benachrichtigungen senden, eigene Daten schreiben), auf
+  Wunsch auf ein Rudel beschränkt, mit Tokens, die nur einmal angezeigt werden, ablaufen und sich widerrufen lassen, und
+  mit einer Grenze für Anfragen pro Minute.
+- Werkzeuge legen über die Integrations-API eigene **Karten** auf die Startseite, Abschnitte in Termine und Einträge ins
+  Menü (festes Format mit Titel, Text, Kennzahlen, Liste, Link und Knopf). Mitglieder sehen sie auch offline; ein
+  Knopfdruck geht auch offline raus und landet beim Werkzeug.
+- **Webhooks** melden ausgewählte Ereignisse (Termine, Zusagen, Neuigkeiten, Rudel-Mitgliedschaften) signiert an eine
+  öffentliche https-Adresse, mit Wiederholung, Abschalten nach anhaltenden Fehlern und Zustell-Log.
+- **Grenzen:** Private Rudel bleiben für Dienstkonten unsichtbar. Zusagen zu Terminen mit eingeschränkter
+  Teilnehmerliste melden Webhooks nur als Zählung; App-gesperrte Personen fehlen in der Mitgliederliste.
+  Benachrichtigungen haben ein eigenes Kontingent (6 je Stunde, an den ganzen Verein 2 am Tag). Eigene Daten je Werkzeug
+  höchstens 5000 Einträge und 2 MB; Knöpfe höchstens 10 Mal pro Minute; Links in Karten nur per https. Alles Schreiben
+  steht im Protokoll. Anleitung mit Beispiel: [docs/integrationen.md](docs/integrationen.md).
+
+#### Google-Kalender (optional)
+
+- Termine an den Verein gehen automatisch in einen gemeinsamen Google-Kalender des Vereins, Termine offener Rudel nur in
+  Kalender, die dem Rudel oder seiner Abteilung ausdrücklich zugeordnet sind; private Termine und Namen von
+  Teilnehmenden nie. Beim Ausschalten lässt sich alles Übertragene aus Google entfernen. Einrichtung durch
+  Vereins-Admins in der Verwaltung, Anleitung in [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md).
+
+#### Mail-Zusammenfassung, Einführung und Weiteres
+
+- **Mail-Zusammenfassung:** täglich (morgens) oder wöchentlich (montags) die nächsten Termine mit der eigenen Antwort,
+  neue Termine der eigenen Rudel, Neuigkeiten, Mitfahrten, offene Umfragen und ungelesene Nachrichten je Unterhaltung.
+  Ohne Inhalt geht keine Mail raus; Texte selbstlöschender Nachrichten und ausgeschaltete Module stehen nie darin.
+  Einstellbar unter Profil › Benachrichtigungen (Standard: wöchentlich), abbestellbar direkt aus der Mail.
 - **Einführung beim ersten Login:** Begrüßung, Rudel entdecken und beitreten, Benachrichtigungen erlauben,
   Verhaltensregeln bestätigen (falls nötig) und Mail-Zusammenfassung wählen. Jeder Schritt lässt sich überspringen;
   unter Profil › „Einführung erneut ansehen“ jederzeit wieder aufrufbar.
 - **Teilnehmerliste exportieren:** Verantwortliche eines Termins und Admins seiner Rudel laden im Termin eine CSV-Datei
   für Excel (Name, Status, Warteliste, Kommentar, Gäste als „Gast von …“, Mitfahrt). Nur online; jeder Export wird
   protokolliert.
-- **Google-Kalender (optional):** Termine an den Verein gehen automatisch in einen gemeinsamen Google-Kalender des
-  Vereins, Termine offener Rudel nur in Kalender, die dem Rudel oder seiner Abteilung ausdrücklich zugeordnet sind.
-  Private Termine und Namen von Teilnehmenden nie. Beim Ausschalten lässt sich alles Übertragene aus Google entfernen.
-  Das Modul ist standardmäßig aus (Verwaltung › Module). Einrichtung durch Vereins-Admins in der App, Anleitung in
-  [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md).
-- **Integrationen.** Vereins-Admins legen unter „Profil › Integrationen“ Dienstkonten für externe Werkzeuge an: mit
-  Rechten (Termine lesen, Mitglieder mit ihren freigegebenen Feldern lesen, Benachrichtigungen senden, eigene Daten
-  schreiben), auf Wunsch auf ein Rudel beschränkt, mit Tokens, die nur einmal angezeigt werden, ablaufen und sich
-  widerrufen lassen, und mit Grenze für Anfragen pro Minute. Werkzeuge legen über die Integrations-API eigene Karten auf
-  die Startseite, Abschnitte in Termine und Einträge ins Menü (festes Format mit Titel, Text, Kennzahlen, Liste, Link und
-  Knopf); Mitglieder sehen sie per Sync auch offline, ein Knopfdruck geht auch offline raus und landet beim Werkzeug.
-  Webhooks melden ausgewählte Ereignisse (Termine, Zusagen, Neuigkeiten, Rudel-Mitgliedschaften) signiert an eine
-  öffentliche https-Adresse, mit Wiederholung, Abschalten nach anhaltenden Fehlern und Zustell-Log. Alles Schreiben steht
-  im Audit-Log. Das Modul ist standardmäßig aus und wird unter „Verwaltung › Module“ eingeschaltet. Anleitung mit
-  Beispiel: [docs/integrationen.md](docs/integrationen.md).
-- **Integrationen: Grenzen und Schutz.** Private Rudel bleiben für Dienstkonten unsichtbar (Termine, Mitglieder,
-  Beitritte, Karten, Benachrichtigungen). Zusagen zu Terminen mit eingeschränkter Teilnehmerliste melden Webhooks nur als
-  Zählung, ohne Person; App-gesperrte Personen fehlen in der Mitgliederliste. Benachrichtigungen haben ein eigenes
-  Kontingent (6 je Stunde, an den ganzen Verein 2 am Tag), doppelte werden erkannt. Eigene Daten je Werkzeug höchstens
-  5000 Einträge und 2 MB, gelöschte verschwinden nach 30 Tagen ganz; Knöpfe höchstens 10 Mal pro Minute. Links in Karten
-  nur per https und mit Angabe der Zieladresse. Webhooks haben 15 Sekunden insgesamt je Zustellung, laufen parallel und
-  werden abgebrochen, wenn Abo oder Recht inzwischen weg sind.
-- **Anhänge.** Bilder und Dateien (PDF, Office, ZIP, GPX) in Nachrichten (bis 10), an Terminen und Events (bis 10) und
-  an Neuigkeiten (bis 10 Bilder, 20 Anhänge); Bilder bis 10 MB, andere Dateien bis 20 MB. Bilder erscheinen als
-  Vorschau, ein Tipp öffnet sie groß. Der Server entfernt Ortsangaben und andere Metadaten aus Fotos und prüft den
-  Dateityp am Inhalt, nicht am Namen. Ohne Netz zeigen Bilder einen Platzhalter und Dateien einen Hinweis statt eines
-  Fehlers; Strecken mit Höhenprofil sind auch offline da.
-- **Strecken (GPX) an Terminen:** Distanz, Höhenmeter, Rundkurs, eine Linie und das Höhenprofil direkt im Termin. Wer
-  hochlädt, erfährt, ob die Datei Zeitstempel enthält, und kann Start und Ziel (je 300 m) ausblenden; Zeitstempel,
-  Puls und Gerätedaten speichert der Server nicht. Strecken eines Termins ersetzen die des Events. Benachrichtigung
-  „Strecke hinzugefügt oder geändert“ an alle mit Zusage (Push nur, wenn der Termin in weniger als 24 Stunden beginnt).
-- **Profilbild:** im Profil hochladen oder entfernen; es erscheint in Listen und im Verzeichnis.
-- Nachrichten dürfen nur aus Anhängen bestehen; Chat-Liste und Benachrichtigung zeigen dann „📷 Foto“ bzw. „📎 Datei“.
-- Bilder lassen sich aus der Großansicht melden; die Moderation sieht das Bild und kann es entfernen. Entfernt sie eine
-  Neuigkeit oder Nachricht, verschwinden deren Anhänge mit, beim Profil das Profilbild. In der Prüfansicht einer Nachricht
-  oder Neuigkeit stehen ihre Anhänge, auch wenn die prüfende Person die Unterhaltung nicht lesen kann. Vereins-Admins
-  können Profilbilder entfernen.
-- Schutz bei Anhängen: Dateien, die nur GPX heißen, aber keine sind, und Strecken mit mehr als 100.000 Punkten lehnt der
-  Server ab; Dateien außer Fotos kommen immer als Download. Bilder bis 25 Megapixel; je Person höchstens 50 Uploads bzw.
-  200 MB am Tag, die noch nicht angehängt sind. Der Dateiname bekommt die Endung des erkannten Typs, unsichtbare
-  Richtungszeichen fallen weg. Profilbilder ausgetretener Mitglieder sind nicht mehr zu sehen. War eine Datei beim Senden
-  einer Nachricht nicht mehr da (lange offline), kommt der Text trotzdem an.
-- In der App für iOS und Android: Foto aufnehmen, aus der Mediathek wählen (iPhone-Fotos im HEIC-Format kommen als
-  JPEG an) oder eine Datei aus der Dateien-App anhängen.
-- **Verwaltung für Vereins-Admins** (im Web in der Seitenleiste, in der App unter Profil › Verwaltung):
-  - **Verein:** Name, Kurzname, Farben und Logos (bis 512 KB) sowie die Begriffe für Gruppe, Abteilung, Mitglied, Termin,
-    Kanal und Thema mit grammatischem Geschlecht („Gruppe“ statt „Rudel“, „Training“ statt „Termin“). Die Apps übernehmen
-    Marke und Begriffe beim nächsten Laden; Farben und Logos (dort nur PNG, JPEG, WebP) gehen auch an die Anmeldeseite
-    (sichtbar nach spätestens etwa einer Stunde oder sofort nach einem Neustart von `zitadel-login`). SVG-Logos prüft der
-    Server über eine Positivliste (keine Skripte, Editor-Daten oder Verweise nach außen).
-  - **Module:** Mitfahrten, Umfragen, Neuigkeiten, Anhänge, Gäste, Direktnachrichten, Verzeichnis und Kalender-Abo lassen
-    sich je Verein ausschalten. Ausgeschaltet verschwinden sie aus der App, der Server lehnt sie ab; Daten bleiben erhalten.
-  - **Inhalte:** Infoseiten (Markdown) und Links (https) für Seitenleiste und Profil.
-  - **Standards:** Erinnerung, Zusagefrist, Warteliste und Gäste für neue Termine; Standardkanäle der Benachrichtigungen.
-  - **Profil und Sportarten:** welche Profilfelder angeboten werden und welche Sportarten zur Auswahl stehen.
-  - **Mitglieder:** Suche, Status, letzte Anmeldung, Vereinsrollen, Vereins-Admin (die letzte Admin-Person bleibt), alle
-    Sitzungen beenden, App sperren und entsperren (mit Grund; gesperrt heißt keine Anmeldung und kein Sync; Vereins-Admins
-    erst nach Entzug des Rechts; Entsperren zeigt vorher alle offenen Sperren, auch aus Meldungen).
-  - **Struktur:** Abteilungen (Name, Reihenfolge, zugeordnete Rudel) und Vereinsrollen (auch „darf Wichtig senden“).
-  - **Orte** anlegen, ändern, archivieren und, solange kein Termin und keine Fahrt sie nutzt, löschen.
-  - **Suche:** Synonyme („rad“ findet auch „Fahrrad“) und Neuindizierung im Hintergrund mit Statusanzeige.
-  - **Protokoll:** jede Änderung in der Verwaltung, an Wartung und Hinweisen und in der Moderation mit Person, Zeit,
-    Stand vorher und nachher; Filter nach Bereich und Zeitraum. Einträge bleiben zwei Jahre.
-
-- **Mitgliederquelle easyVerein oder CSV.** Vereins-Admins richten unter Profil › Mitgliederquelle ein, woher die
-  Mitglieder kommen. easyVerein wird stündlich abgeglichen und auf Knopfdruck; eine CSV-Datei (Vorlage zum Herunterladen)
-  wird nach einem Probelauf übernommen. Der Abgleich legt Mitglieder an, gleicht Namen, Adressen, Eintrittsjahr und
-  Abteilungs-Rudel an und deaktiviert Ausgetretene sofort (Sitzungen enden). Vor dem ersten Einschalten und vor jeder
-  CSV-Übernahme ist ein Probelauf mit Vorschau Pflicht. Würden mehr als 5 % der Mitglieder deaktiviert, bricht der Lauf ab,
-  bis ein Admin die Zahl bestätigt. Mehrdeutiges (geteilte Adressen, unklare Zuordnung, abgelehnte Anmeldungen) erscheint
-  als Konflikt; eine abgelehnte Anmeldung lässt sich einem Mitglied zuordnen. Der easyVerein-Schlüssel liegt
-  verschlüsselt in der Datenbank und wird vom Server selbst erneuert.
-- **Konten in Zitadel aus der Mitgliederquelle**: neue Mitglieder bekommen ein Konto mit bestätigter Adresse und auf Wunsch
-  eine Willkommens-Mail, Adressänderungen werden übernommen, Ausgetretene gesperrt und bei Wiedereintritt entsperrt.
-- Benachrichtigung „Abgleich-Konflikt oder -Fehler“ an die Vereins-Admins (Mail und Glocke).
-- **Karten.** Strecken erscheinen auf einer Karte mit Start, Ziel und Zoom auf die ganze Strecke, auf Wunsch im
-  Vollbild; tippt man ins Höhenprofil, zeigt die Karte die Stelle samt Distanz und Höhe. Am Termin zeigt eine kleine
-  Karte den Vereinsort, bei Mitfahrten den Treffpunkt; „Route planen“ öffnet die Karten-App des Geräts. Die Karte kommt
-  vom Server des Vereins, kein fremder Kartendienst sieht, wer was anschaut. Ohne Netz bleibt es bei der Linie ohne
-  Hintergrund. In den Apps für iOS und Android braucht die Karte eine neue App-Version.
-- **PDF-Vorschau:** PDF-Anhänge zeigen ihre erste Seite statt eines Symbols.
-- **Vereinsort im Termin-Formular:** Beim Anlegen und Bearbeiten lässt sich ein Vereinsort wählen (der Freitext „Ort“
-  bleibt möglich); der Termin zeigt dann die Karte und „Route planen“.
-- **Konto und Daten löschen** (Vorgabe der App-Stores): Profil › Konto und Daten löschen erklärt, dass das Konto zur
-  Mitgliedschaft gehört, und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Mail und Glocke), optional mit
-  dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Die Anfrage lässt sich zurückziehen. Admins sehen
-  die Anfragen unter Profil › Löschanfragen und markieren sie als erledigt. Öffentliche Seite `/konto-loeschen` ohne
-  Anmeldung für Google Play, dazu eine allgemeine Seite auf der Projektwebseite.
-- **Anonymisierung nach dem Austritt**: 30 Tage nach dem Austritt wird ein Mitglied zu „Ehemaliges Mitglied“: Profil,
-  Adressen, Einstellungen, Rudel, künftige Zusagen und Mitfahrten (Fahrer:in und Mitfahrende werden benachrichtigt, von der
-  Warteliste rückt nach), Geräte und das Zitadel-Konto werden gelöscht. Nachrichten bleiben ohne Namen, mit Löschwunsch
-  ohne Inhalt. Wer innerhalb der 30 Tage wieder eintritt, behält alles.
-- **Meine Daten herunterladen**: Export als ZIP mit JSON (Profil, Zusagen, eigene Nachrichten, Reaktionen, Stimmen,
-  Mitfahrten, Neuigkeiten, Einstellungen, Geräte), ohne Inhalte anderer. Kleine Exporte sind sofort fertig, große melden
-  sich in der Glocke; der Link gilt 48 Stunden, höchstens drei Exporte am Tag.
-- **Datenschutzseite** `/datenschutz` mit neutralem Standardtext aus der Vereinskonfiguration (Kontakt, Anschrift) oder
-  Weiterleitung auf die Seite des Vereins; verlinkt im Profil und auf der Anmeldeseite, im Instanz-Manifest unter `legal`.
-- **Aufbewahrungsfristen**: Glocke und Zustellaufträge nach 90 Tagen gelöscht, abgelaufene Sitzungen nach 90 Tagen,
-  Zusagen 24 Monate nach dem Termin nur noch als Zählung. Verzeichnis der Fristen in `docs/betrieb/datenschutz.md`.
-- **Warnung bei nur einer Vereins-Admin-Person** in der Verwaltung und unter „Mitglieder“: Meldungen gegen diese Person
-  könnte sonst niemand prüfen; empfohlen sind mindestens zwei.
+- Benachrichtigung „Zusage entfernt (Mitglied ausgetreten)“ an die Verantwortlichen eines Termins.
 
 ### Geändert
 
-- Ist der Server nicht erreichbar, antwortet Caddy für die API mit „503 Wartungsarbeiten“ und `Retry-After` statt mit einem
-  leeren 502; die Apps warten dann mit wachsenden Pausen, statt im Takt neu zu senden.
+- Die Anmeldung erkennt ein Mitglied an jeder seiner Adressen aus der Mitgliederquelle (dienstlich, privat, Workspace),
+  nicht nur an der ersten. Passt eine Adresse auf mehrere Mitglieder, wird die Anmeldung abgelehnt und als Konflikt
+  gemeldet, außer genau eines davon ist aktiv.
+- Die Sportarten im Profil kommen aus der Verwaltung statt aus dem Code. Bestehende Installationen behalten beim Update
+  die bisherige Liste; eine neue Installation startet ohne Sportarten.
+- Ist der Server nicht erreichbar, warten die Apps mit wachsenden Pausen, statt im Takt neu zu senden.
 - Die Web-App merkt sich die zuletzt angemeldete Person: Beim Neuladen ohne Server zeigt sie die lokalen Daten statt der
   Anmeldung (wie die App).
-- `CF_MODULES` ist nur noch der Startwert der Modulschalter, danach gilt die Verwaltung. Ohne Angabe sind alle Module an
-  (Anhänge nur mit eingerichtetem Speicher); die alte Liste `events,rudel,chat,directory,notifications` schaltet nichts ab.
-- Die Sportarten im Profil kommen aus der Vereinskonfiguration (Verwaltung › Profil und Sportarten) statt aus dem Code.
-  Bestehende Installationen behalten beim Update die bisherige Liste; eine neue Installation startet ohne Sportarten.
-- Die Anmeldung erkennt ein Mitglied an jeder seiner Adressen aus der Quelle (dienstlich, privat, Workspace), nicht nur
-  an der ersten. Passt eine Adresse auf mehrere Mitglieder, wird die Anmeldung abgelehnt und als Konflikt gemeldet.
-- `zitadel-bootstrap` richtet den Mailversand von Zitadel aus den `CF_SMTP_*`-Werten ein (vorher von Hand in der
-  Verwaltung).
-- Adressen aus der Mitgliederquelle sehen nur noch die Person selbst und Vereins-Admins; der Login ordnet über eine
-  Datenbankfunktion zu.
 - Wird ein Mitglied von Hand auf „ausgetreten“ gesetzt, zählt das Austrittsdatum ab dann (Grundlage der Anonymisierung).
 
 ### Behoben
 
-- Ohne Vereinsstandard für den Anmeldeschluss ließ sich kein Termin anlegen. Der Server nimmt jetzt auch einen leeren
+- Wird das Teilnehmerlimit eines Termins erhöht, rücken Wartende jetzt nach.
+- Bei Terminen mit „Teilnehmerliste nur für Verantwortliche“ griff das Teilnehmerlimit nicht, die Warteliste rückte
+  nicht nach und die Belegung zeigte falsche Zahlen, wenn ein Mitglied ohne Verantwortung zu- oder absagte.
+- Ohne Standard für den Anmeldeschluss ließ sich kein Termin anlegen. Der Server nimmt jetzt auch einen leeren
   Anmeldeschluss an (ältere Apps schicken ihn) und setzt dann den Vereinsstandard bzw. keinen.
-- Bei Terminen mit „Teilnehmerliste nur für Verantwortliche“ griff das Teilnehmerlimit nicht, die Warteliste rückte nicht
-  nach und die Belegung zeigte falsche Zahlen, wenn ein Mitglied ohne Verantwortung zu- oder absagte.
-- Bearbeiten eines Termins in der App setzte einen gespeicherten Vereinsort zurück.
+
+### Sicherheit
+
+- Adressen aus der Mitgliederquelle sehen nur die Person selbst und Vereins-Admins.
+- Eine zweite Anmeldung, die nur über die Adresse zu einem Mitglied mit schon hinterlegter Anmeldung passt, wird
+  abgelehnt (Admins können sie zuordnen). Ein vorhandenes Zitadel-Konto übernimmt die Mitgliederquelle nur, wenn es zur
+  Person gehört. Eine neue easyVerein-Adresse verwirft den gespeicherten Schlüssel, damit er nicht an eine andere
+  Adresse geht.
+- Download-Links des Datenexports sowie Kalender-Abo- und Abmelde-Links stehen nicht mehr im Zugriffslog des Servers.
+- Datenbankfunktionen mit erweiterten Rechten dürfen nur noch die Dienste aufrufen, die sie brauchen.
+- Anhänge: Der Server prüft den Dateityp am Inhalt, nicht am Namen, und entfernt Ortsangaben und andere Metadaten aus
+  Fotos. GPX-Dateien speichert er nur neu geschrieben, Dateien, die nur GPX heißen, lehnt er ab; Dateien außer Fotos
+  kommen immer als Download. Dateinamen bekommen die Endung des erkannten Typs, unsichtbare Richtungszeichen fallen weg.
+  Je Person höchstens 50 noch nicht angehängte Uploads bzw. 200 MB am Tag.
+- PDF-Vorschauen entstehen in einem abgeschotteten Dienst ohne Netz und ohne Zugangsdaten; Karten kommen nur vom eigenen
+  Server.
+- Der Merker für den SMTP-Zugang von Zitadel verrät das Passwort nicht mehr (HMAC statt einfachem Hash).
 
 ### Betrieb
 
-- Anhänge brauchen S3-kompatiblen Speicher (`CF_S3_*`, empfohlen Hetzner Object Storage, getrennt von den Backups):
-  `gen-env.sh --s3-…`, `install.sh`, cloud-init und die OpenTofu-Vorlagen nehmen die Angaben auf, `check.sh` prüft die
-  Verbindung. Ohne Angaben läuft alles wie bisher, die App blendet Anhänge aus. Im Testsystem speichert der optionale
-  Dienst `s3` (VaultS3, Profil `s3`) die Dateien lokal. Siehe [docs/betrieb/anhaenge.md](docs/betrieb/anhaenge.md).
-- Karten sind optional: `deploy/maps.sh --region bw|de|de-alpen` (oder `--bbox`) lädt die Region einmalig in das Volume
-  `maps-data` (Baden-Württemberg rund 1 GB, Deutschland 7,4 GB; mit `--maxzoom 14` etwa die Hälfte), Caddy liefert sie
-  unter `/maps/` aus. Halbjährlich mit `--force` aktualisieren; `update.sh` lässt die Karte unberührt, `check.sh` prüft
-  sie. Siehe [docs/betrieb/karten.md](docs/betrieb/karten.md).
-- PDF-Vorschau im eigenen Dienst `pdfrender` (dasselbe Image, ohne Netz, ohne Geheimnisse, schreibgeschützt, ohne
-  Rechte, eigener Benutzer, Speicher- und Prozessgrenze); der Worker reicht die Dateien über ein tmpfs-Volume durch.
-  Läuft `pdfrender` nicht, gibt es keine Vorschau (Hinweis im Log des Workers und in `check.sh`), sonst läuft alles
-  weiter. `update.sh` startet ihn mit. Migration `0025` merkt sich den Zustand der Vorschau.
-- Karten nur vom eigenen Server: `CF_MAPS_PMTILES`/`CF_MAPS_ASSETS` als volle URL schalten die Karte ab (keine
-  IP-Adressen an Dritte). `maps.sh` legt die Kacheln als `basemap-<Build>.pmtiles` ab, löscht die alte Datei erst nach
-  dem Umschalten, pinnt `go-pmtiles` per Digest und prüft die Prüfsumme der Schriften und Symbole.
+- **Update von 0.1.x:** normales `update.sh --version 0.2.0` (mit `--announce 10m` bekommen die Geräte zehn Minuten
+  Vorlauf). Die Datenbank geht von Migration `0013` auf `0030`. Alles Weitere in [Von 0.1.x auf
+  0.2.0](docs/betrieb/updates.md#von-01x-auf-020).
+- **Neuer Dienst `pdfrender`** für die PDF-Vorschau (dasselbe Image, ohne Netz, ohne Geheimnisse, schreibgeschützt,
+  eigener Benutzer, Speicher- und Prozessgrenze). Läuft er nicht, gibt es keine Vorschau, sonst läuft alles weiter.
+  `update.sh` startet ihn mit, `check.sh` prüft ihn.
+- **Anhänge (optional)** brauchen S3-kompatiblen Speicher (`CF_S3_*`, empfohlen Hetzner Object Storage, getrennt von den
+  Backups): `gen-env.sh --s3-…`, `install.sh`, cloud-init und die OpenTofu-Vorlagen nehmen die Angaben auf, `check.sh`
+  prüft die Verbindung. Ohne Angaben blendet die App Anhänge aus. Im Testsystem speichert der optionale Dienst `s3`
+  (VaultS3, Profil `s3`) die Dateien lokal. Siehe [docs/betrieb/anhaenge.md](docs/betrieb/anhaenge.md).
+- **Karten (optional):** `deploy/maps.sh --region bw|de|de-alpen` (oder `--bbox`) lädt die Region einmalig in das Volume
+  `maps-data` (Baden-Württemberg rund 1 GB, Deutschland 7,4 GB; mit `--maxzoom 14` etwa die Hälfte). Halbjährlich mit
+  `--force` aktualisieren; `update.sh` lässt die Karte unberührt. `CF_MAPS_PMTILES` und `CF_MAPS_ASSETS` nehmen nur
+  Pfade auf dem eigenen Server an. Siehe [docs/betrieb/karten.md](docs/betrieb/karten.md).
+- **Neue `.env`-Variablen**, alle optional: `CF_S3_*` (Anhänge), `CF_MAPS_PMTILES` und `CF_MAPS_BUILD` (trägt `maps.sh`
+  ein), `CF_PRIVACY_CONTACT` und `CF_CLUB_ADDRESS` (Datenschutzseite), `CF_LEGAL_PRIVACY_URL`, `CF_LEGAL_IMPRINT_URL`
+  und `CF_LEGAL_ACCOUNT_DELETION_URL` (eigene Seiten des Vereins). Mitgliederquelle, Google-Kalender und Integrationen
+  richten Vereins-Admins in der App ein.
+- `CF_MODULES` ist nur noch der Startwert der Modulschalter, danach gilt die Verwaltung. Ohne Angabe sind alle Module an
+  (Anhänge nur mit eingerichtetem Speicher); die alte Liste `events,rudel,chat,directory,notifications` schaltet nichts
+  ab. Integrationen und Google-Kalender sind standardmäßig aus.
+- Vereinsmarke aus `.env` und `deploy/branding/` sind nur noch Startwerte; was Vereins-Admins in der Verwaltung setzen,
+  hat Vorrang.
+- `zitadel-bootstrap` richtet den Mailversand von Zitadel aus den `CF_SMTP_*`-Werten ein (Einladungen, „Passwort
+  vergessen“); ein von Hand eingetragener SMTP-Zugang wird dabei ersetzt.
+- Ist der Server nicht erreichbar, antwortet Caddy für die API mit „503 Wartungsarbeiten“ und `Retry-After` statt mit
+  einem leeren 502.
+
+### Bekannte Einschränkungen
+
+- Native Builds für iOS und Android und Tests auf echten Geräten stehen noch aus.
+- Hetzner Object Storage und Google-Kalender sind nur gegen Test-Dienste geprüft.
+- Das Protokoll der Commands (`command_log`) hat noch keine Löschfrist.
+- Die App gibt es nur auf Deutsch.
 
 ## [0.1.1] - 2026-10-14
 
