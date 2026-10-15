@@ -19,6 +19,26 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Benachrichtigungen zu Mitfahrten:** neue Fahrt (an Zugesagte ohne Fahrt), jemand steigt zu oder aus (an die Person,
   die fährt), Fahrt geändert und Fahrt abgesagt oder aus der Fahrt entfernt (an die Mitfahrenden, kurz vor der Abfahrt
   mit hoher Priorität).
+- **Gäste zur Zusage.** Erlaubt ein Termin Gäste, lässt sich zur Zusage „+ Gast“ wählen, mit Namen und optionaler Notiz
+  („Probetraining“), höchstens so viele wie eingestellt. Gäste zählen zum Limit („12 von 16 dabei, davon 2 Gäste“) und
+  stehen in der Teilnehmerliste als „Gast von …“. Wer absagt, nimmt seine Gäste mit; von der Warteliste rückt nach, wer mit
+  seinen Gästen in die freien Plätze passt. Gästenamen werden drei Monate nach dem Termin entfernt.
+- **Wartungsfenster und Hinweise für alle.** Vereins-Admins kündigen eine Wartung an (in der App unter Profil › Wartung und
+  Hinweise oder mit `deploy/maintenance.sh`), auf Wunsch mit Eintrag in der Glocke. Die Geräte zeigen ab 48 Stunden vorher
+  einen Hinweis und während der Wartung „Wartungsarbeiten im Gange“, auch ohne Verbindung; Änderungen warten so lange in der
+  Warteschlange. Dazu Systemhinweise mit Text, Stufe und Ablauf. `update.sh --announce 10m` kündigt ein Update vorher an.
+
+### Geändert
+
+- Ist der Server nicht erreichbar, antwortet Caddy für die API mit „503 Wartungsarbeiten“ und `Retry-After` statt mit einem
+  leeren 502; die Apps warten dann mit wachsenden Pausen, statt im Takt neu zu senden.
+- Die Web-App merkt sich die zuletzt angemeldete Person: Beim Neuladen ohne Server zeigt sie die lokalen Daten statt der
+  Anmeldung (wie die App).
+
+### Behoben
+
+- Bei Terminen mit „Teilnehmerliste nur für Verantwortliche“ griff das Teilnehmerlimit nicht, die Warteliste rückte nicht
+  nach und die Belegung zeigte falsche Zahlen, wenn ein Mitglied ohne Verantwortung zu- oder absagte.
 
 ## [0.1.1] - 2026-10-14
 
