@@ -5,8 +5,10 @@
  * Abruf-URLs sind 5 Minuten gültig und brauchen keinen Header. Der Cache hält sie je Anhang und Variante bis kurz
  * vor Ablauf, gleichzeitige Anfragen teilen sich eine Antwort.
  */
-import { ACCEPT_ALL, type FileVariant, type UploadResult, uploadErrorText } from '@clubforge/core';
-import { Linking, Platform } from 'react-native';
+import { ACCEPT_ALL, ACCEPT_IMAGES, type FileVariant, type UploadResult, uploadErrorText } from '@clubforge/core';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
+import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
 
 import type { AuthClient } from './auth/types';
 import { ApiError } from './auth/types';
@@ -36,15 +38,30 @@ export function fileUrl(auth: AuthClient, attachmentId: string, variant: FileVar
 /** Nur für Tests und Vereinswechsel */
 export const clearFileUrlCache = () => cache.clear();
 
+/** Gewählte Datei: im Web das `File` des Browsers, nativ eine lokale URI (Kamera, Mediathek oder Dateien). */
+export interface PickedFile {
+  name: string;
+  /** 0, wenn das System die Größe nicht nennt (dann prüft nur der Server) */
+  size: number;
+  type: string;
+  file?: File;
+  uri?: string;
+}
+
+/** Abbruch mit Hinweis für die Person (z. B. Kamera nicht erlaubt); `useUploads` zeigt ihn an. */
+export class PickNotice extends Error {}
+
 /** Lädt eine Datei hoch (roher Body, kein multipart). Wirft `ApiError` (Status 0 = keine Verbindung). */
-export async function uploadFile(auth: AuthClient, file: File, purpose: 'attachment' | 'avatar'): Promise<UploadResult> {
+export async function uploadFile(auth: AuthClient, file: PickedFile, purpose: 'attachment' | 'avatar'): Promise<UploadResult> {
   let res: Response;
   try {
+    // nativ: die lokale Datei als Blob lesen (fetch auf file://), dann wie im Web als Body senden
+    const body = file.file ?? (await (await fetch(file.uri ?? '')).blob());
     res = await fetch(`${auth.apiBase}/api/v1/files?name=${encodeURIComponent(file.name)}&purpose=${purpose}`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': file.type || 'application/octet-stream', ...(await auth.headers()) },
-      body: file,
+      body,
     });
   } catch {
     throw new ApiError(0);
@@ -61,15 +78,24 @@ export function uploadFailure(e: unknown): string {
   return e instanceof ApiError ? uploadErrorText(e.code, e.status) : uploadErrorText(undefined, 0);
 }
 
-/** Dateiauswahl gibt es vorerst nur im Web; native Apps folgen (Dokument- und Bildauswahl brauchen neue Pakete). */
-export const canPickFiles = Platform.OS === 'web' && typeof document !== 'undefined';
+/** Web: Dateidialog des Browsers; nativ: Kamera, Mediathek (expo-image-picker) und Dateien (expo-document-picker). */
+export const canPickFiles = Platform.OS !== 'web' || typeof document !== 'undefined';
+
+/**
+ * Dateien wählen. Im Web der Dateidialog des Browsers; nativ zuerst die Quelle (Foto aufnehmen, Mediathek, Datei;
+ * bei `accept = ACCEPT_IMAGES` ohne Datei). Bei Abbruch kommt eine leere Liste.
+ */
+export function pickFiles(opts: { accept?: string; multiple?: boolean; limit?: number } = {}): Promise<PickedFile[]> {
+  if (Platform.OS !== 'web') return pickNative(opts.accept === ACCEPT_IMAGES, opts.multiple ?? true, opts.limit);
+  if (!canPickFiles) return Promise.resolve([]);
+  return pickInBrowser(opts).then((files) => files.map((f) => ({ name: f.name, size: f.size, type: f.type, file: f })));
+}
 
 /**
  * Öffnet den Dateidialog des Browsers über ein dynamisch angelegtes `<input type="file">` (so lässt es sich in E2E-Tests
- * über das `filechooser`-Ereignis bedienen). Bei Abbruch kommt eine leere Liste.
+ * über das `filechooser`-Ereignis bedienen).
  */
-export function pickFiles(opts: { accept?: string; multiple?: boolean } = {}): Promise<File[]> {
-  if (!canPickFiles) return Promise.resolve([]);
+function pickInBrowser(opts: { accept?: string; multiple?: boolean }): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -85,6 +111,70 @@ export function pickFiles(opts: { accept?: string; multiple?: boolean } = {}): P
     document.body.appendChild(input);
     input.click();
   });
+}
+
+type Source = 'camera' | 'library' | 'files';
+
+/** Quelle wählen: iOS als Aktionsblatt, Android als Dialog (höchstens drei Knöpfe; Abbrechen durch Antippen daneben). */
+function chooseSource(imagesOnly: boolean): Promise<Source | null> {
+  const options: [Source, string][] = [
+    ['camera', 'Foto aufnehmen'],
+    ['library', 'Aus der Mediathek'],
+    ...(imagesOnly ? [] : ([['files', 'Datei auswählen']] as [Source, string][])),
+  ];
+  return new Promise((resolve) => {
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions({ options: [...options.map(([, label]) => label), 'Abbrechen'], cancelButtonIndex: options.length }, (i) =>
+        resolve(options[i]?.[0] ?? null),
+      );
+      return;
+    }
+    Alert.alert(
+      imagesOnly ? 'Bild wählen' : 'Anhängen',
+      undefined,
+      options.map(([source, text]) => ({ text, onPress: () => resolve(source) })),
+      { cancelable: true, onDismiss: () => resolve(null) },
+    );
+  });
+}
+
+// Bilder als JPEG: iOS exportiert HEIC beim Auswählen als JPEG (Compatible, quality < 1), der Server kennt kein HEIC
+const IMAGE_OPTIONS: ImagePicker.ImagePickerOptions = {
+  mediaTypes: ['images'],
+  quality: 0.9,
+  exif: false,
+  preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+};
+
+function fromImage(a: ImagePicker.ImagePickerAsset, i: number): PickedFile {
+  const type = a.mimeType ?? 'image/jpeg';
+  let name = a.fileName || `Foto-${new Date().toISOString().slice(0, 10)}-${i + 1}.jpg`;
+  if (type === 'image/jpeg' && !/\.jpe?g$/i.test(name)) name = `${name.replace(/\.[^.]+$/, '')}.jpg`; // z. B. IMG_0001.HEIC
+  return { name, size: a.fileSize ?? 0, type, uri: a.uri };
+}
+
+async function pickNative(imagesOnly: boolean, multiple: boolean, limit?: number): Promise<PickedFile[]> {
+  const source = await chooseSource(imagesOnly);
+  if (source === 'camera') {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) throw new PickNotice('Für Fotos braucht die App Zugriff auf die Kamera. Das lässt sich in den Einstellungen erlauben.');
+    const r = await ImagePicker.launchCameraAsync(IMAGE_OPTIONS);
+    return r.canceled ? [] : r.assets.map(fromImage);
+  }
+  if (source === 'library') {
+    const r = await ImagePicker.launchImageLibraryAsync({
+      ...IMAGE_OPTIONS,
+      allowsMultipleSelection: multiple,
+      ...(multiple && limit ? { selectionLimit: limit } : {}),
+    });
+    return r.canceled ? [] : r.assets.map(fromImage);
+  }
+  if (source === 'files') {
+    // Typ prüft der Server am Inhalt; GPX hat auf Android oft keinen eigenen MIME-Typ
+    const r = await DocumentPicker.getDocumentAsync({ type: '*/*', multiple, copyToCacheDirectory: true });
+    return r.canceled ? [] : r.assets.map((a) => ({ name: a.name, size: a.size ?? 0, type: a.mimeType ?? 'application/octet-stream', uri: a.uri }));
+  }
+  return [];
 }
 
 /** Herunterladen: Web über einen Anker (die URL liefert `Content-Disposition: attachment`), nativ im System. */

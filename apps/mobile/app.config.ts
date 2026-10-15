@@ -20,6 +20,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const bundleId = process.env.APP_BUNDLE_ID;
   const multi = process.env.EXPO_PUBLIC_MULTI_CLUB === '1' || !process.env.EXPO_PUBLIC_API_URL;
   const plugins = [...(config.plugins ?? [])];
+  // Anhänge (F-CHAT-03 AK7, F-EVT-10, F-MEM-04): Fotos aus Kamera und Mediathek; Texte für iOS (Info.plist) auf Deutsch.
+  // Dateien (expo-document-picker) brauchen keine Berechtigung. Kein Mikrofon: Videos gibt es nicht.
+  plugins.push([
+    'expo-image-picker',
+    {
+      photosPermission: '$(PRODUCT_NAME) greift auf deine Fotos zu, wenn du ein Bild in einer Nachricht, an einem Termin oder als Profilbild teilen möchtest.',
+      cameraPermission: '$(PRODUCT_NAME) nutzt die Kamera, wenn du ein Foto aufnimmst, um es zu teilen oder als Profilbild zu verwenden.',
+      microphonePermission: false,
+    },
+  ]);
   let ios = bundleId ? { ...config.ios, bundleIdentifier: bundleId } : config.ios;
   let android = config.android;
   if (multi) {

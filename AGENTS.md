@@ -145,6 +145,9 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Löschen: Besitzer weg (auch weich gelöschte Nachricht und abgelaufene Nachricht) → Anhänge weg, `file.purge_after`
   gesetzt (bei weich gelöschten Nachrichten +30 Tage); der Worker (`files.purge_files`) löscht ab dann aus S3. Nie
   angehängte Uploads nach 24 Stunden. Fremde Anhänge entfernt die Moderation über `cf_remove_attachment` (DEFINER).
+- Nachrichten: `message.send` nimmt die Anhänge mit (`attachments: [{id, file_id}]`, in derselben Transaktion);
+  nur so darf `body` leer sein. Vorschau ohne Text: `attachment_preview` (Server) und `attachmentPreview` (core)
+  gemeinsam ändern. Andere Besitzer hängen per `attachment.add` an.
 - Strecken am Termin ersetzen die des Events (App: `mergeOccurrenceAttachments`, Server: `track_changed`); eine
   unlesbare GPX-Datei (`status = failed`) zählt nicht als Strecke.
 - `0020` ist rein ergänzend: kein vorhandenes Objekt wird ersetzt.

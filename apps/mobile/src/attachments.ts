@@ -16,7 +16,7 @@ import {
 import { useQuery } from '@powersync/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { canPickFiles, pickFiles, uploadFailure, uploadFile } from './files';
+import { canPickFiles, type PickedFile, pickFiles, PickNotice, uploadFailure, uploadFile } from './files';
 import { useSession } from './session';
 
 /** Anhang mit der Strecke, falls es eine gibt (Spalten `route_*` sind sonst null). */
@@ -115,7 +115,7 @@ export interface PickOptions {
 }
 
 /**
- * Dateien wählen und sofort hochladen (nur online, nur Web). `items` ist die Liste der gewählten Dateien mit Stand;
+ * Dateien wählen und sofort hochladen (nur online). `items` ist die Liste der gewählten Dateien mit Stand;
  * `pick` liefert zusätzlich die gelungenen Ergebnisse dieser Auswahl. Wer sofort anhängt (Termin, Profilbild), nutzt
  * den Rückgabewert und räumt mit `clear` auf; Formulare behalten `items` bis zum Senden.
  */
@@ -142,7 +142,13 @@ export function useUploads() {
         setNotice('Zum Hochladen brauchst du eine Verbindung.');
         return [];
       }
-      const chosen = await pickFiles({ accept: opts.accept, multiple: opts.multiple });
+      let chosen: PickedFile[];
+      try {
+        chosen = await pickFiles({ accept: opts.accept, multiple: opts.multiple, limit: opts.slots });
+      } catch (e) {
+        setNotice(e instanceof PickNotice ? e.message : 'Die Auswahl hat nicht geklappt.');
+        return [];
+      }
       if (!chosen.length || !alive.current) return [];
       const slots = opts.slots ?? Infinity;
       const accepted = chosen.slice(0, Math.max(slots, 0));
