@@ -11,7 +11,7 @@ import { useIsClubAdmin } from '../src/data';
 import { useMe, useSession } from '../src/session';
 import { FAMILY, FS } from '../src/ui/fonts';
 import { ClubLinks } from '../src/ui/club-links';
-import { Bell, Flag, Info, Pencil, Settings, Smartphone, Wrench } from '../src/ui/icons';
+import { Bell, Flag, Info, Pencil, Settings, Smartphone, Users, Wrench } from '../src/ui/icons';
 import { Avatar, Button, Group, ListRow, Screen, Section, Segmented, Text } from '../src/ui/kit';
 import { useTheme } from '../src/ui/theme';
 
@@ -147,6 +147,13 @@ export default function Profile() {
               title="Meldungen prüfen"
               subtitle="Warteschlange aller Meldungen und Verhaltensregeln pflegen."
               onPress={() => router.push('/admin/meldungen' as never)}
+            />
+            <ListRow
+              testID="profile-admin-member-source"
+              icon={Users}
+              title="Mitgliederquelle"
+              subtitle="Abgleich mit easyVerein oder CSV, Probelauf, Bericht und Konflikte."
+              onPress={() => router.push('/admin/mitgliederquelle')}
             />
           </Group>
         ) : null}

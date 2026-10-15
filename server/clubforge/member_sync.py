@@ -1,0 +1,522 @@
+"""Abgleich mit der Mitgliederquelle (SPEC.md § 8.2 Schritte 1–7, F-MEM-05, F-RUD-04, F-AUTH-02 AK5, F-ADM-03/04).
+
+`plan()` vergleicht die Datensätze der Quelle mit dem Bestand und liefert Änderungen und Konflikte, `apply()` führt sie
+in derselben Transaktion aus. Ein Probelauf ist `plan()` allein. Schutz (wie in sync-easyverein):
+- Probelauf vor der ersten Aktivierung bzw. vor der Übernahme eines CSV (prüft die API),
+- Löschschutz: mehr als 5 % Deaktivierungen → Abbruch und Alarm an die Vereins-Admins, außer eine Admin-Person hat
+  genau diese Zahl für diesen Lauf bestätigt,
+- Mehrdeutigkeiten (eine Adresse passt auf mehrere Mitglieder ohne externe ID) nie automatisch auflösen,
+- Vereins-Admins, die nicht (mehr) in der Quelle stehen, nicht automatisch deaktivieren: Sonst sperrte der erste Lauf
+  die Person aus, die die Quelle eingerichtet hat (Konflikt `admin_missing`; Austritt in der Quelle wirkt dagegen).
+Mitglieder werden über die externe ID zugeordnet; Bestandsmitglieder ohne externe ID (Admin/CLI, frühere Importe)
+einmalig über eine eindeutige Adresse verknüpft. Anzeigename, Bild und Profilfelder gehören der App (F-MEM-05 AK2).
+"""
+
+import hashlib
+import json
+import logging
+import math
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import Connection, text
+
+from .config import settings
+from .crypto import decrypt, encrypt
+from .db import engine
+from .ids import stable, uuid7
+from .member_source import (
+    EasyVerein,
+    SourceConfig,
+    SourceError,
+    SourceRecord,
+    easyverein_record,
+    parse_csv,
+)
+from .outbox import emit
+
+log = logging.getLogger("clubforge.member_sync")
+MAX_DEACTIVATE = 0.05
+REPORT_LIMIT = 1000
+# Konfliktarten, die ein Lauf selbst feststellt und auch wieder als behoben markiert
+RUN_CONFLICTS = ("duplicate_email", "no_email", "ambiguous_match", "admin_missing")
+
+
+def hash_input(content: str) -> str:
+    return hashlib.sha256(content.encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class Current:
+    id: UUID
+    external_id: str | None
+    first_name: str
+    last_name: str
+    status: str
+    joined_year: int | None
+    is_club_admin: bool
+    emails: tuple[tuple[str, str], ...]
+    departments: frozenset[UUID]
+
+
+@dataclass
+class Change:
+    op: str  # new | update | deactivate | reactivate
+    member_id: UUID
+    name: str
+    record: SourceRecord | None = None
+    fields: dict[str, tuple] = field(default_factory=dict)
+
+
+@dataclass
+class Plan:
+    changes: list[Change]
+    conflicts: list[dict]
+    unmapped_groups: list[str]
+    skipped_inactive: int
+    active_before: int
+    unchanged: int
+
+    def count(self, op: str) -> int:
+        return sum(1 for c in self.changes if c.op == op)
+
+    @property
+    def deactivations(self) -> int:
+        return self.count("deactivate")
+
+    @property
+    def limit(self) -> int:
+        return math.floor(self.active_before * MAX_DEACTIVATE)
+
+    def blocked(self, confirmed: int | None = None) -> bool:
+        """Löschschutz: mehr als 5 % der aktiven Mitglieder würden deaktiviert und niemand hat genau das bestätigt."""
+        return self.deactivations > self.limit and confirmed != self.deactivations
+
+    def stats(self) -> dict:
+        return {"new": self.count("new"), "updated": self.count("update"), "deactivated": self.deactivations,
+                "reactivated": self.count("reactivate"), "unchanged": self.unchanged, "conflicts": len(self.conflicts),
+                "skipped_inactive": self.skipped_inactive, "active_before": self.active_before,
+                "deactivate_limit": self.limit, "would_abort": self.blocked()}
+
+
+def load_current(conn: Connection) -> dict[UUID, Current]:
+    rows = conn.execute(text("""
+        SELECT m.id, m.external_id, m.first_name, m.last_name, m.status, m.joined_year, m.is_club_admin,
+               coalesce((SELECT array_agg(e.source || ' ' || e.email_normalized ORDER BY e.priority, e.email_normalized)
+                         FROM member_email e WHERE e.member_id = m.id), '{}') AS emails,
+               coalesce((SELECT array_agg(d.department_id) FROM member_department d WHERE d.member_id = m.id),
+                        '{}') AS departments
+        FROM member m""")).all()
+    return {r.id: Current(r.id, r.external_id, r.first_name, r.last_name, r.status, r.joined_year, r.is_club_admin,
+                          tuple(tuple(e.split(" ", 1)) for e in r.emails), frozenset(r.departments))  # type: ignore[misc]
+            for r in rows}
+
+
+def _name(first: str, last: str, fallback: str = "") -> str:
+    return f"{first} {last}".strip() or fallback
+
+
+def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dict[str, UUID]) -> Plan:
+    """Reine Funktion: Bestand + Quelle → Änderungen und Konflikte (SPEC.md § 8.2 Schritte 2–7)."""
+    lower_map = {k.strip().lower(): v for k, v in mapping.items()}
+    by_ext = {c.external_id: c for c in current.values() if c.external_id}
+    unlinked: dict[str, set[UUID]] = {}
+    for c in current.values():
+        if c.external_id is None:
+            for _, addr in c.emails:
+                unlinked.setdefault(addr, set()).add(c.id)
+    changes: list[Change] = []
+    conflicts: list[dict] = []
+    unmapped: set[str] = set()
+    seen: set[UUID] = set()
+    skipped_inactive = unchanged = 0
+    # Endzustand je aktivem Mitglied für die Adress-Konflikte: id → (Name, Adressen, Schlüssel)
+    final: dict[UUID, tuple[str, tuple[tuple[str, str], ...], str]] = {}
+
+    def departments(rec: SourceRecord) -> frozenset[UUID]:
+        out = set()
+        for g in rec.groups:
+            d = lower_map.get(g.lower())
+            if d is None:
+                unmapped.add(g)
+            else:
+                out.add(d)
+        return frozenset(out)
+
+    for rec in records:
+        cur = by_ext.get(rec.external_id)
+        linked = False
+        if cur is None:
+            cands = sorted({m for _, a in rec.emails for m in unlinked.get(a, ())} - seen)
+            if len(cands) > 1:
+                conflicts.append({"kind": "ambiguous_match", "key": f"ext:{rec.external_id}",
+                                  "member_ids": [str(m) for m in cands], "email": rec.emails[0][1],
+                                  "detail": f"{_name(rec.first_name, rec.last_name)} (externe ID {rec.external_id}) "
+                                            f"passt auf {len(cands)} Mitglieder ohne externe ID"})
+                seen.update(cands)  # bleiben unverändert, auch nicht deaktiviert
+                continue
+            if cands:
+                cur, linked = current[cands[0]], True
+        if cur is None:
+            if not rec.active:
+                skipped_inactive += 1
+                continue
+            mid = stable("member_ext", rec.external_id)
+            name = _name(rec.first_name, rec.last_name, f"Mitglied {rec.external_id}")
+            changes.append(Change("new", mid, name, rec, {
+                "first_name": (None, rec.first_name), "last_name": (None, rec.last_name),
+                "joined_year": (None, rec.joined_year), "emails": ((), rec.emails),
+                "departments": (frozenset(), departments(rec))}))
+            final[mid] = (name, rec.emails, f"ext:{rec.external_id}")
+            continue
+        seen.add(cur.id)
+        fields: dict[str, tuple] = {}
+        if linked:
+            fields["external_id"] = (None, rec.external_id)
+        for key, new in (("first_name", rec.first_name), ("last_name", rec.last_name),
+                         ("joined_year", rec.joined_year), ("emails", rec.emails), ("departments", departments(rec))):
+            old = getattr(cur, key)
+            if old != new:
+                fields[key] = (old, new)
+        name = _name(rec.first_name, rec.last_name, f"Mitglied {rec.external_id}")
+        if rec.active and cur.status == "inactive":
+            changes.append(Change("reactivate", cur.id, name, rec, {**fields, "status": ("inactive", "active")}))
+        elif not rec.active and cur.status == "active":
+            changes.append(Change("deactivate", cur.id, name, rec, {**fields, "status": ("active", "inactive")}))
+        elif fields:
+            changes.append(Change("update", cur.id, name, rec, fields))
+        else:
+            unchanged += 1
+        if rec.active and cur.status in ("active", "inactive"):
+            final[cur.id] = (name, rec.emails, f"ext:{rec.external_id}")
+
+    for c in current.values():
+        if c.id in seen or c.status != "active":
+            continue
+        name = _name(c.first_name, c.last_name)
+        if c.is_club_admin:
+            conflicts.append({"kind": "admin_missing", "key": f"member:{c.id}", "member_ids": [str(c.id)],
+                              "email": c.emails[0][1] if c.emails else None,
+                              "detail": f"{name} ist Vereins-Admin, steht aber nicht in der Quelle; bleibt aktiv"})
+            final[c.id] = (name, c.emails, f"member:{c.id}")
+            continue
+        changes.append(Change("deactivate", c.id, name, None, {"status": ("active", "inactive")}))
+
+    # Adress-Konflikte im Endzustand (Schritt 7): geteilte Adresse, keine Adresse
+    holders: dict[str, list[UUID]] = {}
+    for mid, (name, emails, key) in final.items():
+        if not emails:
+            conflicts.append({"kind": "no_email", "key": key, "member_ids": [str(mid)], "email": None,
+                              "detail": f"{name} hat keine E-Mail-Adresse und kann sich nicht anmelden"})
+        for _, addr in emails:
+            holders.setdefault(addr, []).append(mid)
+    for addr, mids in sorted(holders.items()):
+        if len(mids) > 1:
+            names = ", ".join(sorted(final[m][0] for m in mids))
+            conflicts.append({"kind": "duplicate_email", "key": addr, "member_ids": sorted(str(m) for m in mids),
+                              "email": addr, "detail": f"Adresse gehört mehreren aktiven Mitgliedern: {names}"})
+    active_before = sum(1 for c in current.values() if c.status == "active")
+    return Plan(changes, conflicts, sorted(unmapped), skipped_inactive, active_before, unchanged)
+
+
+# ---------------------------------------------------------------- Ausführen
+
+
+def _set_emails(conn: Connection, member_id: UUID, emails: tuple[tuple[str, str], ...]) -> None:
+    conn.execute(text("DELETE FROM member_email WHERE member_id = :m"), {"m": member_id})
+    for prio, (kind, addr) in enumerate(emails, start=1):
+        conn.execute(text("""INSERT INTO member_email (id, member_id, email_normalized, source, priority)
+                             VALUES (:id, :m, :e, :s, :p)"""),
+                     {"id": stable("member_email", member_id, addr), "m": member_id, "e": addr, "s": kind, "p": prio})
+
+
+def _set_departments(conn: Connection, member_id: UUID, departments: frozenset[UUID]) -> None:
+    conn.execute(text("DELETE FROM member_department WHERE member_id = :m AND NOT (department_id = ANY(:d))"),
+                 {"m": member_id, "d": list(departments)})
+    for d in departments:
+        conn.execute(text("""INSERT INTO member_department (id, member_id, department_id) VALUES (:id, :m, :d)
+                             ON CONFLICT (member_id, department_id) DO NOTHING"""),
+                     {"id": stable("member_department", member_id, d), "m": member_id, "d": d})
+
+
+def deactivate_access(conn: Connection, member_id: UUID) -> None:
+    """Zugang sofort beenden (§ 10.4): Sitzungen widerrufen, Push-Abos löschen, iCal-Tokens ungültig machen."""
+    conn.execute(text("""UPDATE session SET revoked_at = now(), revoked_reason = 'inactive'
+                         WHERE member_id = :m AND revoked_at IS NULL"""), {"m": member_id})
+    conn.execute(text("DELETE FROM push_subscription WHERE member_id = :m"), {"m": member_id})
+    conn.execute(text("UPDATE ical_token SET revoked_at = now() WHERE member_id = :m AND revoked_at IS NULL"),
+                 {"m": member_id})
+
+
+def sync_department_rudel(conn: Connection) -> tuple[int, int]:
+    """Abteilungs-Rudel (F-RUD-04 AK2): aktive Mitglieder der Abteilung automatisch aufnehmen (source `auto`), bei
+    Wechsel oder Austritt entfernen. Rudel-Admins bleiben (sonst stünde das Rudel ohne Admin da)."""
+    want = set(conn.execute(text("""
+        SELECT r.id, md.member_id FROM rudel r
+        JOIN member_department md ON md.department_id = r.department_id
+        JOIN member m ON m.id = md.member_id AND m.status = 'active'
+        WHERE r.kind = 'department_auto' AND r.archived_at IS NULL""")).tuples().all())
+    have = conn.execute(text("""
+        SELECT rm.rudel_id, rm.member_id, rm.source, rm.role FROM rudel_membership rm
+        JOIN rudel r ON r.id = rm.rudel_id AND r.kind = 'department_auto' AND r.archived_at IS NULL""")).all()
+    present = {(h.rudel_id, h.member_id) for h in have}
+    added = sorted(want - present)
+    removed = sorted((h.rudel_id, h.member_id) for h in have
+                     if (h.rudel_id, h.member_id) not in want and h.source == "auto" and h.role == "member")
+    for rid, mid in added:
+        conn.execute(text("""INSERT INTO rudel_membership (id, rudel_id, member_id, role, source)
+                             VALUES (:id, :r, :m, 'member', 'auto') ON CONFLICT (rudel_id, member_id) DO NOTHING"""),
+                     {"id": stable("rudel_membership", rid, mid), "r": rid, "m": mid})
+        emit(conn, "RudelMemberJoined", "rudel", rid, None, {"member_id": mid, "source": "auto"})
+    for rid, mid in removed:
+        conn.execute(text("DELETE FROM rudel_membership WHERE rudel_id = :r AND member_id = :m"), {"r": rid, "m": mid})
+        emit(conn, "RudelMemberLeft", "rudel", rid, None, {"member_id": mid, "removed_by": None, "source": "auto"})
+    return len(added), len(removed)
+
+
+def apply(conn: Connection, p: Plan, run_id: UUID) -> dict:
+    """Führt einen Plan aus (in der Transaktion des Aufrufers); liefert die neu aufgetretenen Konflikte."""
+    for c in p.changes:
+        f = c.fields
+        if c.op == "new":
+            rec = c.record
+            assert rec is not None
+            conn.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, email, status,
+                                                     joined_year, external_id)
+                                 VALUES (:id, :dn, :fn, :ln, :e, 'active', :y, :x)"""),
+                         {"id": c.member_id, "dn": c.name, "fn": rec.first_name, "ln": rec.last_name,
+                          "e": rec.emails[0][1] if rec.emails else None, "y": rec.joined_year,
+                          "x": rec.external_id})
+            _set_emails(conn, c.member_id, rec.emails)
+            _set_departments(conn, c.member_id, f["departments"][1])
+            emit(conn, "MemberProvisioned", "member", c.member_id, None,
+                 {"external_id": rec.external_id, "run_id": run_id})
+            continue
+        sets = {k: f[k][1] for k in ("first_name", "last_name", "joined_year", "external_id") if k in f}
+        if "emails" in f:
+            sets["email"] = f["emails"][1][0][1] if f["emails"][1] else None
+            _set_emails(conn, c.member_id, f["emails"][1])
+        if "departments" in f:
+            _set_departments(conn, c.member_id, f["departments"][1])
+        if c.op == "deactivate":
+            sets |= {"status": "inactive", "deactivated_at": datetime.now(UTC)}
+        elif c.op == "reactivate":
+            sets |= {"status": "active", "deactivated_at": None}
+        if sets:
+            assign = ", ".join(f"{k} = :{k}" for k in sets)
+            conn.execute(text(f"UPDATE member SET {assign}, updated_at = now() WHERE id = :id"),
+                         {**sets, "id": c.member_id})
+        if c.op == "deactivate":
+            deactivate_access(conn, c.member_id)
+            emit(conn, "MemberDeactivated", "member", c.member_id, None, {"run_id": run_id})
+        elif c.op == "reactivate":
+            emit(conn, "MemberReactivated", "member", c.member_id, None, {"run_id": run_id})
+        else:
+            emit(conn, "MemberUpdated", "member", c.member_id, None, {"fields": sorted(f), "run_id": run_id})
+    added, removed = sync_department_rudel(conn)
+    new_conflicts = record_conflicts(conn, p.conflicts)
+    return {"rudel_added": added, "rudel_removed": removed, "new_conflicts": new_conflicts}
+
+
+def record_conflicts(conn: Connection, conflicts: list[dict]) -> int:
+    """Konflikte festhalten (einer je Ursache); was ein Lauf nicht mehr findet, gilt als behoben."""
+    new = 0
+    for c in conflicts:
+        row = conn.execute(text("""
+            INSERT INTO sync_conflict (id, kind, key, member_ids, email, detail)
+            VALUES (:id, :k, :key, CAST(:m AS uuid[]), :e, :d)
+            ON CONFLICT (kind, key) DO UPDATE SET member_ids = excluded.member_ids, email = excluded.email,
+              detail = excluded.detail, last_seen_at = now(),
+              first_seen_at = CASE WHEN sync_conflict.resolved_at IS NULL THEN sync_conflict.first_seen_at
+                                   ELSE now() END,
+              resolved_at = NULL, resolved_by = NULL, resolution = NULL
+            RETURNING (xmax = 0) AS inserted, first_seen_at = last_seen_at AS fresh"""),
+            {"id": uuid7(), "k": c["kind"], "key": c["key"], "m": c["member_ids"], "e": c["email"],
+             "d": c["detail"]}).one()
+        new += bool(row.inserted or row.fresh)
+    keys = [f"{c['kind']}/{c['key']}" for c in conflicts]
+    conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolution = 'behoben'
+                         WHERE resolved_at IS NULL AND kind = ANY(:kinds) AND NOT (kind || '/' || key = ANY(:keys))"""),
+                 {"kinds": list(RUN_CONFLICTS), "keys": keys})
+    return new
+
+
+def report(p: Plan, names: dict[UUID, str]) -> dict:
+    """Bericht für die Admin-Seite (F-ADM-03): Änderungen mit Vorher/Nachher, Konflikte, unbekannte Gruppen."""
+
+    def show(key: str, v: object) -> object:
+        if key == "emails":
+            return [addr for _, addr in v]  # type: ignore[attr-defined]
+        if key == "departments":
+            return sorted(names.get(d, str(d)) for d in v)  # type: ignore[attr-defined]
+        return v
+
+    order = {"deactivate": 0, "reactivate": 1, "new": 2, "update": 3}
+    changes = [{"op": c.op, "member_id": str(c.member_id), "name": c.name,
+                "external_id": c.record.external_id if c.record else None,
+                "fields": {k: [show(k, old), show(k, new)] for k, (old, new) in c.fields.items()}}
+               for c in sorted(p.changes, key=lambda c: (order[c.op], c.name))]
+    return {"changes": changes[:REPORT_LIMIT], "changes_truncated": max(0, len(changes) - REPORT_LIMIT),
+            "conflicts": p.conflicts[:REPORT_LIMIT], "unmapped_groups": p.unmapped_groups}
+
+
+# ---------------------------------------------------------------- Läufe (Worker)
+
+
+def _source_row(conn: Connection):
+    return conn.execute(text("SELECT * FROM member_source WHERE id = 1")).one()
+
+
+def store_token(token: str) -> None:
+    """Neues easyVerein-Token speichern (eigene Transaktion: das alte ist ab jetzt ungültig)."""
+    with engine.begin() as conn:
+        conn.execute(text("""UPDATE member_source SET secret_enc = :s, secret_refreshed_at = now(), updated_at = now()
+                             WHERE id = 1"""), {"s": encrypt(token)})
+    log.info("easyVerein-Token erneuert")
+
+
+def easyverein_client(src, transport=None) -> EasyVerein:
+    if not src.secret_enc:
+        raise SourceError("Kein easyVerein-Token eingetragen")
+    cfg = SourceConfig.model_validate(src.config)
+    return EasyVerein(cfg.easyverein_url, decrypt(src.secret_enc), store_token, transport=transport)
+
+
+def fetch_records(src, run, transport=None) -> tuple[list[SourceRecord], list[dict], list[dict]]:
+    """Datensätze der Quelle (außerhalb jeder Transaktion: easyVerein kann dauern)."""
+    if run.source == "csv":
+        res = parse_csv(run.input or "")
+        return res.records, res.errors, res.warnings
+    cfg = SourceConfig.model_validate(src.config)
+    client = easyverein_client(src, transport)
+    today = datetime.now(ZoneInfo(settings.tz)).date()  # Austritt „heute“ nach Vereinszeit
+    raw = client.members(today)
+    client.refresh_if_needed()
+    records, warnings = [], []
+    for m in raw:
+        rec = easyverein_record(m, today, cfg.workspace_field)
+        if rec is None:
+            continue
+        if not rec.first_name and not rec.last_name:
+            warnings.append({"external_id": rec.external_id, "warning": "ohne Namen"})
+        records.append(rec)
+    return records, [], warnings
+
+
+def execute(run_id: UUID, transport=None) -> str:
+    """Einen angelegten Lauf ausführen: Quelle lesen, planen, Schutz prüfen, übernehmen, Zitadel nachziehen."""
+    with engine.begin() as conn:
+        run = conn.execute(text("""UPDATE sync_run SET status = 'running', started_at = now()
+                                   WHERE id = :id AND status = 'queued' RETURNING *"""), {"id": run_id}).one_or_none()
+        if run is None:
+            return "skipped"
+        src = _source_row(conn)
+    try:
+        records, errors, warnings = fetch_records(src, run, transport)
+    except SourceError as e:
+        return _finish(run, "failed", {}, {"errors": [{"error": str(e)}]}, str(e))
+    cfg = SourceConfig.model_validate(src.config)
+    with engine.begin() as conn:
+        # ein Abgleich zur Zeit; Probeläufe und Abgleich sehen denselben Bestand
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_member_sync'))"))
+        names = dict(conn.execute(text("SELECT id, name FROM department")).tuples().all())
+        p = plan(load_current(conn), records, cfg.departments)
+        rep = report(p, names) | {"errors": errors, "warnings": warnings[:REPORT_LIMIT]}
+        stats = p.stats() | {"records": len(records)}
+        if errors:
+            status, error = "failed", f"{len(errors)} fehlerhafte Zeilen: nichts übernommen"
+        elif run.dry_run:
+            status, error = "ok", None
+        elif p.blocked(run.confirm_deactivations):
+            status = "aborted"
+            error = (f"Löschschutz: {p.deactivations} von {p.active_before} aktiven Mitgliedern würden deaktiviert "
+                     f"(erlaubt sind {p.limit}); nichts übernommen")
+        else:
+            stats |= apply(conn, p, run.id)
+            status, error = "ok", None
+    if status == "ok" and not run.dry_run and cfg.provision_zitadel:
+        from .zitadel import provision
+
+        rep["provisioning"] = provision(cfg)
+        stats["provisioning_errors"] = len(rep["provisioning"]["errors"])
+    return _finish(run, status, stats, rep, error)
+
+
+def _finish(run, status: str, stats: dict, rep: dict, error: str | None) -> str:
+    with engine.begin() as conn:
+        conn.execute(text("""UPDATE sync_run SET status = :s, stats = CAST(:st AS jsonb), report = CAST(:r AS jsonb),
+                                                 error = :e, finished_at = now() WHERE id = :id"""),
+                     {"s": status, "st": json.dumps(stats, default=str), "r": json.dumps(rep, default=str),
+                      "e": error, "id": run.id})
+        if status in ("failed", "aborted"):
+            emit(conn, "MemberSyncFailed", "sync_run", run.id, run.requested_by,
+                 {"status": status, "error": error, "dry_run": run.dry_run})
+        elif not run.dry_run and (stats.get("new_conflicts") or stats.get("provisioning_errors")):
+            emit(conn, "MemberSyncConflict", "sync_run", run.id, run.requested_by,
+                 {"new_conflicts": stats.get("new_conflicts", 0),
+                  "provisioning_errors": stats.get("provisioning_errors", 0)})
+    log.info("Abgleich %s (%s): %s", run.id, "Probelauf" if run.dry_run else run.source, status)
+    return status
+
+
+def sync_once(now: datetime | None = None) -> int:
+    """Worker: angelegte Läufe ausführen; stündlich einen Abgleich anlegen, wenn die Quelle aktiv ist."""
+    now = now or datetime.now(UTC)
+    with engine.begin() as conn:
+        src = _source_row(conn)
+        if src.kind == "easyverein" and src.enabled:
+            last = conn.execute(text("""SELECT max(created_at) FROM sync_run
+                                        WHERE trigger = 'schedule'""")).scalar()
+            if last is None or now - last >= timedelta(hours=1):
+                conn.execute(text("""INSERT INTO sync_run (id, source, dry_run, trigger)
+                                     VALUES (:id, 'easyverein', false, 'schedule')"""), {"id": uuid7()})
+        queued = conn.execute(text("""SELECT id FROM sync_run WHERE status = 'queued'
+                                      ORDER BY created_at LIMIT 5""")).scalars().all()
+    for rid in queued:
+        try:
+            execute(rid)
+        except Exception as e:  # ein Fehler darf den Worker nicht aufhalten; der Lauf steht dann auf „failed“
+            log.exception("Abgleich %s gescheitert", rid)
+            with engine.begin() as conn:
+                conn.execute(text("""UPDATE sync_run SET status = 'failed', error = :e, finished_at = now()
+                                     WHERE id = :id AND status = 'running'"""),
+                             {"e": f"Interner Fehler: {type(e).__name__}", "id": rid})
+                emit(conn, "MemberSyncFailed", "sync_run", rid, None, {"status": "failed", "error": type(e).__name__})
+    return len(queued)
+
+
+def check_token(now: datetime | None = None) -> bool:
+    """Täglich: easyVerein meldet den bevorstehenden Ablauf auf jeder Antwort; dann sofort erneuern. Läuft auch, wenn
+    der Abgleich noch nicht aktiv ist (sonst verfiele das Token zwischen Einrichtung und Aktivierung)."""
+    now = now or datetime.now(UTC)
+    with engine.begin() as conn:
+        src = _source_row(conn)
+    if src.kind != "easyverein" or not src.secret_enc:
+        return False
+    checked = src.secret_refreshed_at or src.secret_set_at
+    if checked and now - checked < timedelta(days=1):
+        return False
+    try:
+        client = easyverein_client(src)
+        client.check()
+        refreshed = client.refresh_if_needed()
+        if not refreshed:
+            with engine.begin() as conn:
+                conn.execute(text("UPDATE member_source SET secret_refreshed_at = now() WHERE id = 1"))
+        return refreshed
+    except SourceError as e:
+        log.warning("easyVerein-Token: %s", e)
+        return False
+
+
+def cleanup(conn: Connection) -> None:
+    """CSV-Inhalte nach 7 Tagen leeren, Läufe nach einem Jahr löschen, Login-Konflikte nach 30 Tagen schließen."""
+    conn.execute(text("""UPDATE sync_run SET input = NULL
+                         WHERE input IS NOT NULL AND created_at < now() - interval '7 days'"""))
+    conn.execute(text("DELETE FROM sync_run WHERE created_at < now() - interval '1 year'"))
+    conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolution = 'abgelaufen'
+                         WHERE kind = 'login_rejected' AND resolved_at IS NULL
+                           AND last_seen_at < now() - interval '30 days'"""))
+

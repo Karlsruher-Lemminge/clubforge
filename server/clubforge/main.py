@@ -14,6 +14,7 @@ from . import (
     ical,
     mail,
     manifest,
+    members_admin,
     moderation,
     news,
     profile,
@@ -53,6 +54,8 @@ app.include_router(news.router, dependencies=[club_config.module_gate("news")])
 app.include_router(files.router, dependencies=[club_config.module_gate("attachments", switch_only=True)])
 # Admin-Bereich (F-ADM): Mitglieder, Logos
 app.include_router(club_admin.router)
+# Mitgliederquelle (F-ADM-04): easyVerein/CSV, Probelauf, Konflikte
+app.include_router(members_admin.router)
 
 
 @app.get("/api/v1/healthz")

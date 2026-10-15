@@ -75,7 +75,9 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Anhänge und Strecken (Migration 0022); `file` nur auf dem Server, nicht im Vergleich
           "attachment", "route",
           # Vereinskonfiguration (Migration 0023)
-          "club_setting"]
+          "club_setting",
+          # Adressen aus der Mitgliederquelle (Migration 0024)
+          "member_email"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).
@@ -428,6 +430,9 @@ class Visibility:
             # Profil: Rohdaten und Nachweis nur für die Person selbst (Vereins-Admins lesen ihn über die REST-API)
             "member_profile_field": {i for i, x in r["member_profile_field"].items() if x["member_id"] == m},
             "consent_log": {i for i, x in r["consent_log"].items() if x["member_id"] == m},
+            # Alle Adressen aus der Mitgliederquelle: die Person selbst und Vereins-Admins (Login über cf_match_member)
+            "member_email": {i for i, x in r["member_email"].items()
+                             if x["member_id"] == m or self.is_club_admin(m)},
             "sync_member_public": {i for i in r["member"] if self.is_active(i)},
             "sync_member_rudel_field": {i for i, x in self.rudel_field_rows().items()
                                         if x["rudel_id"] in self.memberships[m]},

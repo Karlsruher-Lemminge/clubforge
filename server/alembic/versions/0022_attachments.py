@@ -13,10 +13,12 @@ SPEC-v2 § 2.3, § 4.5).
   Anhangs.
 - Besitzer weg (Nachricht gelöscht oder abgelaufen, Termin, Event, Neuigkeit, Mitglied gelöscht): Anhänge und Strecken
   gehen mit, die Datei wird zum Löschen vorgemerkt.
+- Profilbild: nur aktive Mitglieder (`aud_club` folgt `member.status`), wie das Verzeichnis.
 - Melden (0021): `attachment` ist ein Meldeziel (`report_target_type`, `moderation.AttachmentTarget`), zuständig wie
-  für den Besitzer. Prüfende lesen und entfernen den Anhang über DEFINER-Funktionen, weil sie ihn oft nicht sehen.
-
-Rein ergänzend: keine vorhandene Funktion, kein vorhandener Constraint wird ersetzt.
+  für den Besitzer. Prüfende lesen (auch die Anhänge gemeldeter Nachrichten und Neuigkeiten) und entfernen über
+  DEFINER-Funktionen, weil sie den Inhalt oft nicht sehen. `cf_moderate_profile` (0021) nimmt jetzt das Profilbild mit;
+  das ist die einzige ersetzte Funktion, die Rückmigration stellt sie wieder her.
+- Die aufrufbaren DEFINER-Funktionen gehören nicht PUBLIC, nur cf_api darf die nötigen ausführen.
 
 Revision ID: 0022
 """
@@ -135,8 +137,8 @@ BEGIN
     WHEN 'news_post' THEN  -- veröffentlicht an die Zielgruppe, die verfassende Person immer (auch Entwürfe)
       SELECT n.aud_club, n.aud_rudel, jsonb_build_array(n.author_id::text)
         INTO s_aud_club, s_aud_rudel, s_aud_members FROM news_post n WHERE n.id = o;
-    WHEN 'member' THEN  -- Profilbild: alle Mitglieder (wie das Verzeichnis)
-      s_aud_club := true;
+    WHEN 'member' THEN  -- Profilbild: alle Mitglieder (wie das Verzeichnis), nur von aktiven Personen
+      s_aud_club := EXISTS (SELECT 1 FROM member m WHERE m.id = o AND m.status = 'active');
   END CASE;
 END
 $$;
@@ -227,14 +229,18 @@ BEGIN
 END
 $$;
 
--- Melden (0021): Anhang in der Prüfansicht und entfernen, auch ohne Leserecht; nur wer die Meldung prüft
-CREATE FUNCTION cf_reported_attachment(p_report uuid)
+-- Melden (0021): der gemeldete Anhang bzw. die Anhänge einer gemeldeten Nachricht oder Neuigkeit in der Prüfansicht,
+-- auch ohne Leserecht; nur wer die Meldung prüft
+CREATE FUNCTION cf_reported_attachments(p_report uuid)
 RETURNS TABLE (id uuid, file_id uuid, owner_type text, owner_id uuid, kind text, mime text, name text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
 $$
   SELECT a.id, a.file_id, a.owner_type, a.owner_id, a.kind, a.mime, a.name
-  FROM report r JOIN attachment a ON a.id = r.target_id
-  WHERE r.id = p_report AND r.target_type = 'attachment' AND cf_reviews(r.scope, r.rudel_id)
+  FROM report r JOIN attachment a
+    ON (r.target_type = 'attachment' AND a.id = r.target_id)
+    OR (r.target_type IN ('message', 'news_post') AND a.owner_type = r.target_type AND a.owner_id = r.target_id)
+  WHERE r.id = p_report AND cf_reviews(r.scope, r.rudel_id)
+  ORDER BY a.sort, a.id
 $$;
 
 CREATE FUNCTION cf_moderate_attachment(p_report uuid) RETURNS boolean
@@ -303,6 +309,8 @@ CREATE TRIGGER event_attachments_delete BEFORE DELETE ON event
   FOR EACH ROW EXECUTE FUNCTION cf_trg_attachment_owner_delete('event');
 CREATE TRIGGER news_post_attachments_delete BEFORE DELETE ON news_post
   FOR EACH ROW EXECUTE FUNCTION cf_trg_attachment_owner_delete('news_post');
+CREATE TRIGGER member_attachments AFTER UPDATE OF status ON member
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_attachment_owner('member');
 CREATE TRIGGER member_attachments_delete BEFORE DELETE ON member
   FOR EACH ROW EXECUTE FUNCTION cf_trg_attachment_owner_delete('member');
 CREATE TRIGGER message_attachments_soft_delete AFTER UPDATE OF deleted_at ON message
@@ -313,6 +321,49 @@ CREATE TRIGGER event_attachments_soft_delete AFTER UPDATE OF deleted_at ON event
   EXECUTE FUNCTION cf_trg_attachment_owner_soft_delete('event');
 """
 
+# Profil entfernen (0021, AK1 „Foto und freie Profiltexte“): jetzt mit Profilbild; PROFILE_0021 für die Rückmigration
+PROFILE = """
+CREATE OR REPLACE FUNCTION cf_moderate_profile(p_report uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
+$$
+DECLARE t uuid; about boolean; photo boolean;
+BEGIN
+  SELECT r.target_id INTO t FROM report r
+  WHERE r.id = p_report AND r.target_type = 'member_profile' AND cf_reviews(r.scope, r.rudel_id);
+  IF t IS NULL THEN
+    RETURN false;
+  END IF;
+  DELETE FROM member_profile_field WHERE member_id = t AND field = 'about';
+  about := FOUND;
+  photo := EXISTS (SELECT 1 FROM attachment WHERE owner_type = 'member' AND owner_id = t);
+  PERFORM cf_drop_attachments('member', ARRAY[t], interval '0');
+  RETURN about OR photo;
+END
+$$;
+"""
+PROFILE_0021 = """
+CREATE OR REPLACE FUNCTION cf_moderate_profile(p_report uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
+$$
+DECLARE t uuid;
+BEGIN
+  SELECT r.target_id INTO t FROM report r
+  WHERE r.id = p_report AND r.target_type = 'member_profile' AND cf_reviews(r.scope, r.rudel_id);
+  IF t IS NULL THEN
+    RETURN false;
+  END IF;
+  DELETE FROM member_profile_field WHERE member_id = t AND field = 'about';
+  RETURN FOUND;
+END
+$$;
+"""
+
+# DEFINER-Funktionen, die man aufrufen kann (Trigger-Funktionen nicht): nicht für PUBLIC und den Worker; cf_api nur, was
+# die API braucht
+CALLABLE = ["cf_attachment_scope(text, uuid)", "cf_refresh_attachments(text, uuid)"]
+API_CALLS = ["cf_drop_attachments(text, uuid[], interval)", "cf_remove_attachment(uuid)",
+             "cf_reported_attachments(uuid)", "cf_moderate_attachment(uuid)"]
+
 # Lesen: wer den Besitzer sieht (Nachricht wie die RLS von message, 0014); Schreiben prüft der Command
 ATTACHMENT_READ = """
   (owner_type = 'event' AND owner_id = ANY (ARRAY(SELECT cf_visible_event_ids())))
@@ -320,7 +371,7 @@ ATTACHMENT_READ = """
   OR (owner_type = 'message' AND conversation_id = ANY (ARRAY(SELECT cf_my_conversation_ids()))
       AND (participant_ids = '[]' OR participant_ids ? cf_member()::text))
   OR (owner_type = 'news_post' AND owner_id = ANY (ARRAY(SELECT cf_visible_news_ids())))
-  OR (owner_type = 'member' AND cf_member() IS NOT NULL)"""
+  OR (owner_type = 'member' AND cf_member() IS NOT NULL AND (aud_club OR owner_id = cf_member()))"""
 POLICIES = [
     ("attachment", ATTACHMENT_READ, "true"),
     ("route", "attachment_id = ANY (ARRAY(SELECT id FROM attachment))", "true"),  # RLS von attachment
@@ -331,6 +382,10 @@ POLICIES = [
 def upgrade() -> None:
     op.execute(SCHEMA)
     op.execute(FUNCTIONS)
+    op.execute(PROFILE)
+    # die Standardrechte aus initdb (01-roles-databases.sh) geben cf_api und cf_worker alles: gezielt zurücknehmen
+    op.execute(f"REVOKE ALL ON FUNCTION {', '.join(CALLABLE + API_CALLS)} FROM PUBLIC, cf_api, cf_worker")
+    op.execute(f"GRANT EXECUTE ON FUNCTION {', '.join(API_CALLS)} TO cf_api")
     for table, read, write in POLICIES:
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
         op.execute(f"CREATE POLICY {table}_select ON {table} FOR SELECT TO cf_api USING ({read})")
@@ -342,6 +397,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute(PROFILE_0021)
     op.execute("""
 DELETE FROM report WHERE target_type = 'attachment';
 DELETE FROM report_target_type WHERE key = 'attachment';
@@ -353,6 +409,7 @@ DROP TRIGGER message_attachments_delete ON message;
 DROP TRIGGER occurrence_attachments_delete ON occurrence;
 DROP TRIGGER event_attachments_delete ON event;
 DROP TRIGGER news_post_attachments_delete ON news_post;
+DROP TRIGGER member_attachments ON member;
 DROP TRIGGER member_attachments_delete ON member;
 DROP TRIGGER message_attachments_soft_delete ON message;
 DROP TRIGGER event_attachments_soft_delete ON event;
@@ -362,7 +419,7 @@ DROP TRIGGER event_attachments_soft_delete ON event;
     op.execute("""
 DROP FUNCTION cf_trg_attachment_owner_soft_delete(), cf_trg_attachment_owner_delete(),
   cf_drop_attachments(text, uuid[], interval), cf_remove_attachment(uuid), cf_trg_attachment_route_scope(),
-  cf_moderate_attachment(uuid), cf_reported_attachment(uuid),
+  cf_moderate_attachment(uuid), cf_reported_attachments(uuid),
   cf_trg_attachment_owner(),
   cf_refresh_attachments(text, uuid), cf_trg_route_insert(), cf_trg_attachment_insert(),
   cf_attachment_scope(text, uuid);

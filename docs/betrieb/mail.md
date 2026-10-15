@@ -46,10 +46,18 @@ oder mit einem der frei verfügbaren Prüfdienste für Mailzustellung.
 
 ## Mail der Anmeldung (Zitadel)
 
-Zitadel verschickt eigene Mails (Passwort zurücksetzen, E-Mail bestätigen). Sein SMTP-Zugang wird **separat in der
-Zitadel-Verwaltung** eingetragen (Einstellungen, SMTP) und ist nicht der der App. Solange er fehlt, funktioniert „Passwort
-vergessen“ nicht; ein Admin setzt Passwörter dann in der Verwaltung. Die Einmalpasswörter von `admin.sh` brauchen keine
-Mail.
+Zitadel verschickt eigene Mails (Willkommens-Mail neuer Mitglieder, Passwort vergessen, E-Mail bestätigen). Den
+SMTP-Zugang dafür richtet `zitadel-bootstrap` aus denselben `CF_SMTP_*`-Werten ein. Nach einer Änderung in `.env`:
+
+```bash
+cd /opt/clubforge/deploy && docker compose run --rm zitadel-bootstrap
+```
+
+Ohne `CF_SMTP_HOST` hat Zitadel keinen Mailversand. Dann funktionieren „Passwort vergessen“ und die Einladungen aus der
+[Mitgliederquelle](mitgliederquelle.md) nicht; ein Admin setzt Passwörter in der Verwaltung. Die Einmalpasswörter von
+`admin.sh` brauchen keine Mail. Ist `CF_SMTP_HOST` leer, lässt `zitadel-bootstrap` die SMTP-Einstellungen von Zitadel in
+Ruhe; ein von Hand in der Verwaltung eingetragener Zugang gilt dann weiter. Ist er gesetzt, wird der Zugang „clubforge“
+aktiv und ersetzt einen von Hand aktivierten.
 
 ## Web Push
 

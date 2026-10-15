@@ -121,7 +121,7 @@ def test_login_error_redirect_maps_codes():
     assert "cf_oidc" in r.headers["set-cookie"]  # Login-Vorgang ist beendet
 
 
-def test_member_matching_errors_become_login_errors():
+def test_member_matching_errors_become_login_errors(owner):
     from clubforge.auth import login_error_redirect, match_member
     from clubforge.errors import Problem
 
@@ -135,6 +135,9 @@ def test_member_matching_errors_become_login_errors():
         raise AssertionError("erwartet not_member")
     except Problem as e:
         assert login_error_redirect(e.code).headers["location"] == "/anmelden?fehler=not_member"
+    finally:  # die Ablehnung steht für die Admins in sync_conflict (F-ADM-04)
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM sync_conflict WHERE kind = 'login_rejected' AND key = 'unbekannt-sub'"))
 
 
 def test_native_session_errors_stay_problem_json(client):

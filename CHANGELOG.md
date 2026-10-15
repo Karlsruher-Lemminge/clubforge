@@ -81,7 +81,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Profilbild:** im Profil hochladen oder entfernen; es erscheint in Listen und im Verzeichnis.
 - Nachrichten dürfen nur aus Anhängen bestehen; Chat-Liste und Benachrichtigung zeigen dann „📷 Foto“ bzw. „📎 Datei“.
 - Bilder lassen sich aus der Großansicht melden; die Moderation sieht das Bild und kann es entfernen. Entfernt sie eine
-  Neuigkeit oder Nachricht, verschwinden deren Anhänge mit.
+  Neuigkeit oder Nachricht, verschwinden deren Anhänge mit, beim Profil das Profilbild. In der Prüfansicht einer Nachricht
+  oder Neuigkeit stehen ihre Anhänge, auch wenn die prüfende Person die Unterhaltung nicht lesen kann. Vereins-Admins
+  können Profilbilder entfernen.
+- Schutz bei Anhängen: Dateien, die nur GPX heißen, aber keine sind, und Strecken mit mehr als 100.000 Punkten lehnt der
+  Server ab; Dateien außer Fotos kommen immer als Download. Bilder bis 25 Megapixel; je Person höchstens 50 Uploads bzw.
+  200 MB am Tag, die noch nicht angehängt sind. Der Dateiname bekommt die Endung des erkannten Typs, unsichtbare
+  Richtungszeichen fallen weg. Profilbilder ausgetretener Mitglieder sind nicht mehr zu sehen. War eine Datei beim Senden
+  einer Nachricht nicht mehr da (lange offline), kommt der Text trotzdem an.
 - In der App für iOS und Android: Foto aufnehmen, aus der Mediathek wählen (iPhone-Fotos im HEIC-Format kommen als
   JPEG an) oder eine Datei aus der Dateien-App anhängen.
 - **Verwaltung für Vereins-Admins** (im Web in der Seitenleiste, in der App unter Profil › Verwaltung):
@@ -105,6 +112,18 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
     Stand vorher und nachher; Filter nach Bereich und Zeitraum. Einträge bleiben zwei Jahre.
   - „Mitgliederquelle“ steht als Platzhalter („nicht eingerichtet“).
 
+- **Mitgliederquelle easyVerein oder CSV.** Vereins-Admins richten unter Profil › Mitgliederquelle ein, woher die
+  Mitglieder kommen. easyVerein wird stündlich abgeglichen und auf Knopfdruck; eine CSV-Datei (Vorlage zum Herunterladen)
+  wird nach einem Probelauf übernommen. Der Abgleich legt Mitglieder an, gleicht Namen, Adressen, Eintrittsjahr und
+  Abteilungs-Rudel an und deaktiviert Ausgetretene sofort (Sitzungen enden). Vor dem ersten Einschalten und vor jeder
+  CSV-Übernahme ist ein Probelauf mit Vorschau Pflicht. Würden mehr als 5 % der Mitglieder deaktiviert, bricht der Lauf ab,
+  bis ein Admin die Zahl bestätigt. Mehrdeutiges (geteilte Adressen, unklare Zuordnung, abgelehnte Anmeldungen) erscheint
+  als Konflikt; eine abgelehnte Anmeldung lässt sich einem Mitglied zuordnen. Der easyVerein-Schlüssel liegt
+  verschlüsselt in der Datenbank und wird vom Server selbst erneuert.
+- **Konten in Zitadel aus der Mitgliederquelle**: neue Mitglieder bekommen ein Konto mit bestätigter Adresse und auf Wunsch
+  eine Willkommens-Mail, Adressänderungen werden übernommen, Ausgetretene gesperrt und bei Wiedereintritt entsperrt.
+- Benachrichtigung „Abgleich-Konflikt oder -Fehler“ an die Vereins-Admins (Mail und Glocke).
+
 ### Geändert
 
 - Ist der Server nicht erreichbar, antwortet Caddy für die API mit „503 Wartungsarbeiten“ und `Retry-After` statt mit einem
@@ -115,6 +134,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   (Anhänge nur mit eingerichtetem Speicher); die alte Liste `events,rudel,chat,directory,notifications` schaltet nichts ab.
 - Die Sportarten im Profil kommen aus der Vereinskonfiguration (Verwaltung › Profil und Sportarten) statt aus dem Code.
   Bestehende Installationen behalten beim Update die bisherige Liste; eine neue Installation startet ohne Sportarten.
+- Die Anmeldung erkennt ein Mitglied an jeder seiner Adressen aus der Quelle (dienstlich, privat, Workspace), nicht nur
+  an der ersten. Passt eine Adresse auf mehrere Mitglieder, wird die Anmeldung abgelehnt und als Konflikt gemeldet.
+- `zitadel-bootstrap` richtet den Mailversand von Zitadel aus den `CF_SMTP_*`-Werten ein (vorher von Hand in der
+  Verwaltung).
 
 ### Behoben
 

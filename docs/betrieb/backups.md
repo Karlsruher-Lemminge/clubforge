@@ -68,7 +68,7 @@ Wer [Anhänge](anhaenge.md) nutzt, hat zwei Teile, die zusammengehören:
 
 | Teil | Wo | Im Backup |
 |---|---|---|
-| Metadaten (welche Datei, an welchem Beitrag, Name, Größe, Prüfsumme) | Datenbank `clubforge` | ja |
+| Metadaten (welche Datei, an welchem Beitrag, Name, Typ, Größe; keine Prüfsumme der Datei) | Datenbank `clubforge` | ja |
 | Die Dateien selbst | Bucket im Object Storage | **nein** |
 
 Nach einer Wiederherstellung kennt der Server also alle Anhänge, findet die Dateien aber nur, wenn der Bucket noch da ist. Der

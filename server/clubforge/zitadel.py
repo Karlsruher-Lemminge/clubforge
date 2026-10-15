@@ -1,0 +1,200 @@
+"""Provisionierung nach Zitadel (SPEC-v2 § 7): Mitglieder der Quelle vorab anlegen, E-Mail nachziehen, bei Austritt
+sperren (DeactivateUser), bei Wiedereintritt entsperren.
+
+Der Worker nutzt das PAT des Bootstrap-Dienstkontos (Volume zitadel-bootstrap, nur lesend). Jeder Lauf vergleicht den
+Sollzustand mit dem zuletzt geschickten Stand (member.idp_email, idp_locked) und schickt nur Unterschiede: idempotent
+und billig. Fehler landen im Bericht und als Konflikt `provisioning`; der Abgleich selbst bleibt gültig.
+Nicht angelegt werden Mitglieder ohne Adresse oder mit einer Adresse, die sich mehrere aktive Mitglieder teilen (das
+ist ein Konflikt des Abgleichs und wird nie automatisch aufgelöst). Login-E-Mail ist die Adresse mit der höchsten
+Priorität, als bestätigt markiert: Die Quelle ist führend. Konten, die schon vor der Quelle verknüpft waren
+(`zitadel_sub` aus einer Anmeldung), behalten beim ersten Lauf ihre Adresse; erst spätere Änderungen werden übertragen.
+"""
+
+import base64
+import json
+import os
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+from uuid import UUID
+
+import httpx
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
+from .config import settings
+from .db import engine
+from .ids import uuid7
+from .member_source import SourceConfig
+
+API = os.environ.get("CF_ZITADEL_API", "http://zitadel-api:8080")
+
+
+class ZitadelError(Exception):
+    pass
+
+
+class Zitadel:
+    def __init__(self, transport: httpx.BaseTransport | None = None, boot_dir: str | None = None) -> None:
+        boot = Path(boot_dir or Path(settings.oidc_bootstrap).parent)
+        try:
+            pat = (boot / "admin.pat").read_text().strip()
+            oidc = json.loads((boot / "oidc.json").read_text())
+        except OSError as e:
+            raise ZitadelError(f"Zitadel-Zugang fehlt ({e.__class__.__name__}): Volume zitadel-bootstrap eingebunden?"
+                               ) from None
+        self.org_id = oidc["org_id"]
+        self.issuer = oidc["issuer"].rstrip("/")
+        # Zitadel ordnet Anfragen der Instanz über den Host zu (wie deploy/zitadel/bootstrap.py)
+        host = urlsplit(oidc["issuer"]).hostname or ""
+        self.http = httpx.Client(base_url=API, timeout=20, transport=transport,
+                                 headers={"Authorization": f"Bearer {pat}", "Host": host, "X-Forwarded-Proto": "https"})
+
+    def call(self, method: str, path: str, body: dict | None = None, ok_already: bool = False) -> dict:
+        try:
+            r = self.http.request(method, path, json=body)
+        except httpx.HTTPError as e:
+            raise ZitadelError(f"Zitadel nicht erreichbar: {type(e).__name__}") from None
+        if r.status_code < 300:
+            return r.json() if r.content else {}
+        data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+        # „schon gesperrt“ bzw. „nichts geändert“ meldet Zitadel als code 9 (FailedPrecondition)
+        if ok_already and r.status_code == 400 and data.get("code") == 9:
+            return {}
+        raise ZitadelError(f"{method} {path.split('/')[2] if path.count('/') > 1 else path} → {r.status_code}: "
+                           f"{str(data.get('message') or r.text)[:200]}")
+
+    def find_by_email(self, email: str) -> list[str]:
+        data = self.call("POST", "/v2/users", {"queries": [
+            {"emailQuery": {"emailAddress": email, "method": "TEXT_QUERY_METHOD_EQUALS_IGNORE_CASE"}},
+            {"organizationIdQuery": {"organizationId": self.org_id}}]})
+        return [u["userId"] for u in data.get("result") or []]
+
+    def create(self, member_id: UUID, external_id: str | None, email: str, first: str, last: str) -> str | None:
+        """Neues Konto mit bestätigter Login-E-Mail und Metadaten; None, wenn es den Benutzernamen schon gibt."""
+        meta = [{"key": "member_id", "value": base64.b64encode(str(member_id).encode()).decode()}]
+        if external_id:
+            meta.append({"key": "external_id", "value": base64.b64encode(external_id.encode()).decode()})
+        try:
+            data = self.call("POST", "/v2/users/human", {
+                "username": email, "organization": {"orgId": self.org_id},
+                "profile": {"givenName": first or "-", "familyName": last or "-", "preferredLanguage": "de"},
+                "email": {"email": email, "isVerified": True}, "metadata": meta})
+        except ZitadelError as e:
+            if "409" in str(e):
+                return None
+            raise
+        return data["userId"]
+
+    def set_email(self, user_id: str, email: str) -> None:
+        self.call("POST", f"/v2/users/{user_id}/email", {"email": email, "isVerified": True})
+        self.call("PUT", f"/v2/users/human/{user_id}", {"username": email})
+
+    def deactivate(self, user_id: str) -> None:
+        self.call("POST", f"/v2/users/{user_id}/deactivate", {}, ok_already=True)
+
+    def reactivate(self, user_id: str) -> None:
+        self.call("POST", f"/v2/users/{user_id}/reactivate", {}, ok_already=True)
+
+    def invite(self, user_id: str) -> None:
+        """Einladung mit Einmal-Code per Mail (Zitadels SMTP). Ohne Vorlage zeigte der Link auf die alte
+        Login-Oberfläche und den Host ohne Port; die Vorlage führt in Login V2 (`/verify` mit `invite=true`), dort
+        richtet die Person Passkey oder Passwort ein."""
+        url = (f"{self.issuer}/ui/v2/login/verify?userId={{{{.UserID}}}}&code={{{{.Code}}}}&invite=true"
+               f"&organization={{{{.OrgID}}}}")
+        self.call("POST", f"/v2/users/{user_id}/invite_code",
+                  {"sendCode": {"applicationName": settings.club.name, "urlTemplate": url}})
+
+    def registration_allowed(self) -> bool:
+        return bool(self.call("GET", "/v2/settings/login").get("settings", {}).get("allowRegister"))
+
+
+def provision(cfg: SourceConfig, z: Zitadel | None = None, sleep=time.sleep) -> dict:
+    """Zitadel an den Bestand angleichen (nach einem Abgleich, außerhalb seiner Transaktion)."""
+    out: dict = {"created": 0, "linked": 0, "email_updated": 0, "locked": 0, "unlocked": 0, "invited": 0,
+                 "errors": [], "warnings": []}
+    try:
+        z = z or Zitadel()
+        if z.registration_allowed():
+            out["warnings"].append("Selbstregistrierung ist in Zitadel an: Mit einer aktiven Quelle sollte sie aus "
+                                   "sein (Login-Richtlinie der Organisation)")
+    except ZitadelError as e:
+        out["errors"].append({"member_id": None, "name": "Zitadel", "error": str(e)})
+        return out
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT m.id, m.external_id, m.first_name, m.last_name, m.email, m.status, m.zitadel_sub, m.idp_email,
+                   m.idp_locked,
+                   EXISTS (SELECT 1 FROM member o WHERE o.id <> m.id AND o.status = 'active' AND o.email = m.email)
+                     AS shared
+            FROM member m WHERE m.external_id IS NOT NULL ORDER BY m.id""")).all()
+    ok: list[UUID] = []
+    for r in rows:
+        try:
+            _one(z, cfg, r, out, sleep)
+            ok.append(r.id)
+        except (ZitadelError, IntegrityError) as e:
+            msg = str(e.orig) if isinstance(e, IntegrityError) else str(e)
+            name = f"{r.first_name} {r.last_name}".strip()
+            out["errors"].append({"member_id": str(r.id), "name": name, "error": msg[:300]})
+            with engine.begin() as conn:
+                conn.execute(text("""
+                    INSERT INTO sync_conflict (id, kind, key, member_ids, email, detail)
+                    VALUES (:id, 'provisioning', :k, ARRAY[CAST(:m AS uuid)], :e, :d)
+                    ON CONFLICT (kind, key) DO UPDATE SET detail = excluded.detail, email = excluded.email,
+                      last_seen_at = now(), resolved_at = NULL, resolution = NULL"""),
+                    {"id": uuid7(), "k": f"member:{r.id}", "m": str(r.id), "e": r.email,
+                     "d": f"Zitadel ({name}): {msg[:250]}"})
+    with engine.begin() as conn:
+        conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolution = 'behoben'
+                             WHERE kind = 'provisioning' AND resolved_at IS NULL AND member_ids[1] = ANY(:ok)"""),
+                     {"ok": ok})
+    return out
+
+
+def _one(z: Zitadel, cfg: SourceConfig, r, out: dict, sleep) -> None:
+    def save(**cols: object) -> None:
+        assign = ", ".join(f"{k} = :{k}" for k in cols)
+        with engine.begin() as conn:
+            conn.execute(text(f"UPDATE member SET {assign}, updated_at = now() WHERE id = :id"), {**cols, "id": r.id})
+
+    if r.status != "active":
+        if r.zitadel_sub and not r.idp_locked:
+            z.deactivate(r.zitadel_sub)
+            save(idp_locked=True)
+            out["locked"] += 1
+        return
+    if r.zitadel_sub is None:
+        if not r.email or r.shared:
+            return
+        uid = z.create(r.id, r.external_id, r.email, r.first_name, r.last_name)
+        created = uid is not None
+        if uid is None:
+            # Benutzername vergeben: vorhandenes Konto derselben Adresse übernehmen (Suche ist leicht verzögert)
+            ids: list[str] = []
+            for _ in range(3):
+                ids = z.find_by_email(r.email)
+                if ids:
+                    break
+                sleep(1)
+            if len(ids) != 1:
+                raise ZitadelError(f"Konto zu {r.email} nicht eindeutig ({len(ids)} Treffer)")
+            uid = ids[0]
+        save(zitadel_sub=uid, idp_email=r.email, idp_locked=False)
+        out["created" if created else "linked"] += 1
+        if created and cfg.invite_new:
+            z.invite(uid)
+            out["invited"] += 1
+        return
+    if r.idp_locked:
+        z.reactivate(r.zitadel_sub)
+        save(idp_locked=False)
+        out["unlocked"] += 1
+    if r.idp_email is None:
+        if r.email:
+            save(idp_email=r.email)  # Ausgangsstand übernehmen, nichts überschreiben
+        return
+    if r.email and r.email != r.idp_email and not r.shared:
+        z.set_email(r.zitadel_sub, r.email)
+        save(idp_email=r.email)
+        out["email_updated"] += 1
