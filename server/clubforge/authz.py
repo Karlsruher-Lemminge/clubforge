@@ -69,7 +69,9 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Neuigkeiten (Migration 0016)
           "news_post", "news_post_rudel", "news_reaction",
           # Wartung, Systemhinweise und Gäste (Migration 0020)
-          "maintenance_window", "system_notice", "commitment_guest"]
+          "maintenance_window", "system_notice", "commitment_guest",
+          # Adressen aus der Mitgliederquelle (Migration 0024)
+          "member_email"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).
@@ -290,6 +292,10 @@ class Visibility:
     def shared_rudel(self, a: UUID, b: UUID) -> set[UUID]:
         return {rid for rid in self.memberships[a] & self.memberships[b] if self._counts_for_sharing(rid)}
 
+    def is_club_admin(self, m: UUID) -> bool:
+        me = self.ds.rows["member"].get(m)
+        return bool(me and me["is_club_admin"] and me["status"] == "active")
+
     def is_active(self, m: UUID) -> bool:
         return self.ds.rows["member"][m]["status"] == "active"
 
@@ -383,6 +389,9 @@ class Visibility:
             # Profil: Rohdaten und Nachweis nur für die Person selbst (Vereins-Admins lesen ihn über die REST-API)
             "member_profile_field": {i for i, x in r["member_profile_field"].items() if x["member_id"] == m},
             "consent_log": {i for i, x in r["consent_log"].items() if x["member_id"] == m},
+            # Alle Adressen aus der Mitgliederquelle: die Person selbst und Vereins-Admins (Login über cf_match_member)
+            "member_email": {i for i, x in r["member_email"].items()
+                             if x["member_id"] == m or self.is_club_admin(m)},
             "sync_member_public": {i for i in r["member"] if self.is_active(i)},
             "sync_member_rudel_field": {i for i, x in self.rudel_field_rows().items()
                                         if x["rudel_id"] in self.memberships[m]},

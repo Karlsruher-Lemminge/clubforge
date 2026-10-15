@@ -586,9 +586,18 @@ def test_identity_override_wins(owner, cleanup_login):
 def test_api_cannot_write_member_email_or_override(api_engine):
     with api_engine.begin() as c:
         c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
-        assert c.execute(text("SELECT count(*) FROM member_email")).scalar() > 0  # lesen offen (Login)
-        assert c.execute(text("SELECT count(*) FROM sync_conflict")).scalar() == 0  # nur Admins
+        # Adressen nur die eigenen (Login läuft über cf_match_member), Override und Konflikte nur Admins
+        assert {r[0] for r in c.execute(text("SELECT DISTINCT member_id FROM member_email"))} == {MIA}
+        assert c.execute(text("SELECT count(*) FROM identity_override")).scalar() == 0
+        assert c.execute(text("SELECT count(*) FROM sync_conflict")).scalar() == 0
         assert c.execute(text("SELECT count(*) FROM sync_run")).scalar() == 0
+    with api_engine.begin() as c:
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(ADA)})
+        assert c.execute(text("SELECT count(DISTINCT member_id) FROM member_email")).scalar() > 100
+    with api_engine.begin() as c:  # ohne Kontext (wie beim Login) nichts, die Zuordnung geht nur über die Funktion
+        assert c.execute(text("SELECT count(*) FROM member_email")).scalar() == 0
+        addr = c.execute(text("SELECT email FROM member WHERE id = :m"), {"m": MIA}).scalar()
+        assert [r.id for r in c.execute(text("SELECT * FROM cf_match_member('unbekannt', :e)"), {"e": addr})] == [MIA]
     for sql in ("INSERT INTO member_email (id, member_id, email_normalized, source, priority) "
                 "VALUES (gen_random_uuid(), :m, 'x@example.org', 'manual', 9)",
                 "INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES ('x', :m, :m)",

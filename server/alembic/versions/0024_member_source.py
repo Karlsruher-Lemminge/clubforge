@@ -14,10 +14,11 @@
 - sync_conflict, identity_override: Konflikte (doppelte oder fehlende Adresse, abgelehnte Anmeldungen) und die manuelle
   Zuordnung einer Zitadel-Identität zu einem Mitglied (F-ADM-04).
 
-Nichts davon geht an Geräte. member_source, sync_run und sync_conflict lesen und schreiben (als cf_api) nur
-Vereins-Admins. member_email und identity_override braucht die Login-Zuordnung ohne Mitglieds-Kontext: Lesen ist offen
-wie bei member, schreiben dürfen cf_api nur Vereins-Admins (Override); member_email schreibt nur der Worker.
-Abgelehnte Anmeldungen hält cf_note_login_rejection fest (SECURITY DEFINER).
+Nichts davon geht an Geräte. member_source, sync_run, sync_conflict und identity_override lesen und schreiben (als
+cf_api) nur Vereins-Admins. member_email (auch private und dienstliche Adressen) liest die Person selbst und
+Vereins-Admins; schreiben darf nur der Worker. Die Login-Zuordnung läuft ohne Mitglieds-Kontext und geht deshalb über
+cf_match_member (SECURITY DEFINER, Adresse bzw. Identität → Mitglied), abgelehnte Anmeldungen hält
+cf_note_login_rejection fest.
 
 Revision ID: 0024
 """
@@ -117,6 +118,22 @@ CREATE TABLE identity_override (
 """
 
 FUNCTIONS = """
+-- Login-Zuordnung (F-AUTH-02): bekannte Identität oder manuelle Zuordnung, sonst alle Mitglieder mit dieser Adresse.
+-- SECURITY DEFINER, weil member_email und identity_override für cf_api nicht offen lesbar sind.
+CREATE FUNCTION cf_match_member(p_sub text, p_email text) RETURNS TABLE (id uuid, status text, zitadel_sub text,
+                                                                  by_email boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  WITH by_sub AS (
+    SELECT m.id, m.status, m.zitadel_sub, false FROM member m WHERE m.zitadel_sub = p_sub
+    UNION SELECT m.id, m.status, m.zitadel_sub, false FROM identity_override o JOIN member m ON m.id = o.member_id
+          WHERE o.zitadel_sub = p_sub)
+  SELECT * FROM by_sub
+  UNION ALL
+  SELECT DISTINCT m.id, m.status, m.zitadel_sub, true FROM member_email e JOIN member m ON m.id = e.member_id
+  WHERE e.email_normalized = p_email AND NOT EXISTS (SELECT 1 FROM by_sub)
+$$;
+
 -- Abgelehnte Anmeldung festhalten (F-ADM-04: „abgelehnte Anmeldungen der letzten 30 Tage“). Die Login-Zuordnung
 -- läuft ohne Mitglieds-Kontext, sync_conflict ist sonst nur für Vereins-Admins schreibbar.
 CREATE FUNCTION cf_note_login_rejection(p_sub text, p_email text, p_reason text, p_members uuid[]) RETURNS void
@@ -144,9 +161,11 @@ def upgrade() -> None:
         op.execute(f"CREATE POLICY {table}_update ON {table} FOR UPDATE TO cf_api USING (cf_is_club_admin())"
                    " WITH CHECK (cf_is_club_admin())")
     op.execute("ALTER TABLE member_email ENABLE ROW LEVEL SECURITY")
-    op.execute("CREATE POLICY member_email_select ON member_email FOR SELECT TO cf_api USING (true)")
+    op.execute("CREATE POLICY member_email_select ON member_email FOR SELECT TO cf_api"
+               " USING (member_id = cf_member() OR cf_is_club_admin())")
     op.execute("ALTER TABLE identity_override ENABLE ROW LEVEL SECURITY")
-    op.execute("CREATE POLICY identity_override_select ON identity_override FOR SELECT TO cf_api USING (true)")
+    op.execute("CREATE POLICY identity_override_select ON identity_override FOR SELECT TO cf_api"
+               " USING (cf_is_club_admin())")
     op.execute("CREATE POLICY identity_override_insert ON identity_override FOR INSERT TO cf_api"
                " WITH CHECK (cf_is_club_admin())")
     op.execute("CREATE POLICY identity_override_update ON identity_override FOR UPDATE TO cf_api"
@@ -159,6 +178,7 @@ def downgrade() -> None:
     # Scheitert, wenn inzwischen Mitglieder ohne oder mit geteilter Adresse existieren (vorher bereinigen)
     op.execute("""
 DROP FUNCTION cf_note_login_rejection(text, text, text, uuid[]);
+DROP FUNCTION cf_match_member(text, text);
 DROP TABLE identity_override, sync_conflict, sync_run, member_source, member_email;
 ALTER TABLE member DROP COLUMN idp_locked, DROP COLUMN idp_email, DROP COLUMN deactivated_at, DROP COLUMN external_id;
 ALTER TABLE member ALTER COLUMN email SET NOT NULL;

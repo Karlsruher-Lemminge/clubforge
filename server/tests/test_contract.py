@@ -28,7 +28,7 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "member_setting", "rudel_notification_pref", "event_notification_pref", "notification_delivery",
               "poll", "poll_option", "poll_vote", "poll_result", "ride", "ride_passenger",
               "news_post", "news_post_rudel", "news_reaction",
-              "maintenance_window", "system_notice", "commitment_guest"]
+              "maintenance_window", "system_notice", "commitment_guest", "member_email"]
 
 
 @pytest.fixture(scope="module")
