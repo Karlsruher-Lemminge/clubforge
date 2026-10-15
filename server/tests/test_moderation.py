@@ -492,7 +492,16 @@ def test_poll_is_reported_as_message(client, owner, world):
     rid = reported(client, MEMBERS["c"], pid, reason="spam")
     assert one(owner, "SELECT snapshot FROM report WHERE id = :r", r=rid).snapshot["poll"] is True
     ok(decide(client, TOM, rid, remove={"reason": "Spam"}))
+    # G4: Frage und Antworten gehen mit (Trigger cf_trg_message_poll), auch beim Löschen durch die Autorin
     assert one(owner, "SELECT 1 AS x FROM poll WHERE id = :p", p=pid) is None
+    assert one(owner, "SELECT 1 AS x FROM poll_option WHERE poll_id = :p LIMIT 1", p=pid) is None
+    own = uuid7()
+    ok(cmd(client, MEMBERS["x"], "poll.create", {
+        "id": str(own), "conversation_id": str(world["channel"]), "question": "Pytest-Umfrage zum Löschen?",
+        "options": [{"id": str(uuid7()), "label": "Ja"}, {"id": str(uuid7()), "label": "Nein"}]}))
+    ok(cmd(client, MEMBERS["x"], "message.delete", {"id": str(own)}))
+    assert one(owner, "SELECT 1 AS x FROM poll WHERE id = :p", p=own) is None
+    assert one(owner, "SELECT 1 AS x FROM poll_option WHERE poll_id = :p LIMIT 1", p=own) is None
 
 
 def test_removed_message_is_empty_in_sync(client, world):
