@@ -1,22 +1,22 @@
 /**
  * Anhänge anzeigen und verwalten (F-CHAT-03 AK7, F-EVT-10/11, F-NEWS-01 AK1): Bilder als Galerie mit Großansicht,
- * Dateien als Zeile, GPX als Strecke (Linie ohne Hintergrundkarte, Kennzahlen, Höhenprofil). Alles liest aus der lokalen
- * Datenbank; Hochladen und Abruf-URLs kommen aus `src/files.ts`.
+ * Dateien als Zeile (PDF mit Vorschau der ersten Seite), GPX als Strecke (Karte bzw. Linie ohne Hintergrund, Kennzahlen,
+ * Höhenprofil mit Punkt auf der Karte). Alles liest aus der lokalen Datenbank; Hochladen und Abruf-URLs kommen aus
+ * `src/files.ts`.
  */
 import {
   dropAttachmentLocal,
   fmtBytes,
   fmtDistance,
-  parseLine,
   parseProfile,
+  profileAt,
   profileShape,
-  projectLine,
   routeSummary,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useState } from 'react';
-import { Image, Modal, Pressable, View, type ViewStyle } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { Image, Modal, Platform, Pressable, View, type ViewStyle } from 'react-native';
+import Svg, { Line, Path } from 'react-native-svg';
 
 import { useAttachmentsEnabled, useFileUrl, useGetFileUrl } from '../attachment-context';
 import type { AttachmentRow, Staged, Uploads } from '../attachments';
@@ -26,6 +26,7 @@ import { useSession } from '../session';
 import { FS } from './fonts';
 import { Download, FileText, ImageIcon, Paperclip, RouteIcon, X } from './icons';
 import { Button, Card, Text, TextField } from './kit';
+import { RouteLine, RouteMap } from './route-map';
 import { focusRing, useTheme } from './theme';
 
 /** Hinweis vor dem Anhängen, wenn die GPX-Datei Zeitstempel enthielt (F-EVT-11 AK5). */
@@ -159,7 +160,13 @@ export function FileRow({ att, testID, canEdit }: { att: AttachmentRow; testID?:
             pressed && { opacity: 0.8 },
           ]}
         >
-          <FileText size={20} color={t.primary} strokeWidth={1.8} />
+          {att.has_preview ? (
+            <View testID="file-preview" style={{ marginVertical: 6, borderRadius: 4, overflow: 'hidden', borderWidth: 1, borderColor: t.border }}>
+              <Photo att={att} variant="preview" style={{ width: 60, height: 80, backgroundColor: '#fff' }} resizeMode="contain" />
+            </View>
+          ) : (
+            <FileText size={20} color={t.primary} strokeWidth={1.8} />
+          )}
           <View style={{ flexShrink: 1 }}>
             <Text numberOfLines={1} style={{ color: t.text, fontSize: FS.md, fontWeight: '700' }}>
               {att.name}
@@ -176,30 +183,26 @@ export function FileRow({ att, testID, canEdit }: { att: AttachmentRow; testID?:
 
 // ------------------------------------------------------------------------------------------------- Strecken
 
-const LINE_W = 320;
-const LINE_H = 200;
-
-/** Linie der Strecke mit Start (grün) und Ziel (Signalfarbe) als SVG. */
-export function RouteLine({ line, height = LINE_H, label }: { line: string | null; height?: number; label: string }) {
-  const t = useTheme();
-  const shape = projectLine(parseLine(line), LINE_W, LINE_H, 14);
-  if (!shape.d) return null;
-  return (
-    <Svg width="100%" height={height} viewBox={`0 0 ${LINE_W} ${LINE_H}`} accessibilityLabel={label} testID="route-line">
-      <Path d={shape.d} stroke={t.primary} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" fill="none" />
-      {shape.end ? <Circle cx={shape.end[0]} cy={shape.end[1]} r={6} fill={t.signal} stroke={t.surface} strokeWidth={2} /> : null}
-      {shape.start ? <Circle cx={shape.start[0]} cy={shape.start[1]} r={6} fill={t.going} stroke={t.surface} strokeWidth={2} /> : null}
-    </Svg>
-  );
-}
-
 const PROFILE_W = 320;
 const PROFILE_H = 90;
 
-/** Höhenprofil als Fläche unter der Linie; ohne Profil der Text „keine Höhendaten“. */
-export function RouteProfile({ profile }: { profile: string | null }) {
+const PROFILE_PAD = 4;
+
+/**
+ * Höhenprofil als Fläche unter der Linie; ohne Profil der Text „keine Höhendaten“. Mit `onCursor` zeigt Tippen,
+ * Ziehen oder (im Browser) Zeigen eine Stelle an: Distanz und Höhe darunter, der Punkt erscheint auf der Karte.
+ */
+export function RouteProfile({ profile, cursorM, onCursor }: { profile: string | null; cursorM?: number | null; onCursor?: (m: number) => void }) {
   const t = useTheme();
-  const shape = profileShape(parseProfile(profile), PROFILE_W, PROFILE_H, 4);
+  const [width, setWidth] = useState(0);
+  const points = parseProfile(profile);
+  const shape = profileShape(points, PROFILE_W, PROFILE_H, PROFILE_PAD);
+  const at = (x: number) => {
+    const hit = width > 0 ? profileAt(points, ((x / width) * PROFILE_W - PROFILE_PAD) / (PROFILE_W - 2 * PROFILE_PAD)) : null;
+    if (hit) onCursor?.(hit.distance);
+  };
+  const cursor = shape && cursorM != null && shape.totalM > 0 ? profileAt(points, cursorM / shape.totalM) : null;
+  const cursorX = cursor && shape ? PROFILE_PAD + (cursor.distance / shape.totalM) * (PROFILE_W - 2 * PROFILE_PAD) : null;
   if (!shape)
     return (
       <Text testID="route-profile" style={{ fontSize: FS.sm, color: t.muted }}>
@@ -208,12 +211,25 @@ export function RouteProfile({ profile }: { profile: string | null }) {
     );
   return (
     <View testID="route-profile" style={{ gap: 2 }}>
-      <Svg width="100%" height={PROFILE_H} viewBox={`0 0 ${PROFILE_W} ${PROFILE_H}`} accessibilityLabel={`Höhenprofil von ${Math.round(shape.minEle)} bis ${Math.round(shape.maxEle)} Metern`}>
-        <Path d={shape.area} fill={t.primary} fillOpacity={0.18} />
-        <Path d={shape.d} stroke={t.primary} strokeWidth={2} strokeLinejoin="round" fill="none" />
-      </Svg>
+      <View
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        onStartShouldSetResponder={() => !!onCursor}
+        onResponderGrant={(e) => at(e.nativeEvent.locationX)}
+        onResponderMove={(e) => at(e.nativeEvent.locationX)}
+        onPointerMove={Platform.OS === 'web' && onCursor ? (e) => e.nativeEvent.pointerType === 'mouse' && at(e.nativeEvent.offsetX) : undefined}
+      >
+        <Svg width="100%" height={PROFILE_H} viewBox={`0 0 ${PROFILE_W} ${PROFILE_H}`} accessibilityLabel={`Höhenprofil von ${Math.round(shape.minEle)} bis ${Math.round(shape.maxEle)} Metern`}>
+          <Path d={shape.area} fill={t.primary} fillOpacity={0.18} />
+          <Path d={shape.d} stroke={t.primary} strokeWidth={2} strokeLinejoin="round" fill="none" />
+          {cursorX !== null ? <Line x1={cursorX} x2={cursorX} y1={0} y2={PROFILE_H} stroke={t.text} strokeWidth={1.5} /> : null}
+        </Svg>
+      </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={{ fontSize: FS.xs, color: t.muted }}>{`${Math.round(shape.minEle)}–${Math.round(shape.maxEle)} m`}</Text>
+        {cursor ? (
+          <Text testID="profile-cursor" style={{ fontSize: FS.xs, color: t.text, fontWeight: '700' }}>{`${fmtDistance(cursor.distance)} · ${Math.round(cursor.ele)} m`}</Text>
+        ) : (
+          <Text style={{ fontSize: FS.xs, color: t.muted }}>{`${Math.round(shape.minEle)}–${Math.round(shape.maxEle)} m`}</Text>
+        )}
         <Text style={{ fontSize: FS.xs, color: t.muted }}>{fmtDistance(shape.totalM)}</Text>
       </View>
     </View>
@@ -232,6 +248,7 @@ export function RouteView({ att, canEdit, testID = 'route-view' }: { att: Attach
   const [trimArmed, setTrimArmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [cursorM, setCursorM] = useState<number | null>(null);
 
   // Noch keine Strecke vom Server (frisch angehängt): wie eine Datei zeigen
   if (!att.route_id) return <FileRow att={att} canEdit={canEdit} testID="route-pending" />;
@@ -264,11 +281,11 @@ export function RouteView({ att, canEdit, testID = 'route-view' }: { att: Attach
         </Text>
       ) : (
         <>
-          <RouteLine line={att.line} label={`Streckenverlauf ${title}`} />
+          <RouteMap line={att.line} profile={att.profile} trimmed={!!att.trimmed_m} title={title} cursorM={cursorM} />
           <Text testID="route-stats" style={{ color: t.text, fontSize: FS.md, fontWeight: '700' }}>
             {stats(att)}
           </Text>
-          <RouteProfile profile={att.profile} />
+          <RouteProfile profile={att.profile} cursorM={cursorM} onCursor={setCursorM} />
           {att.trimmed_m ? <Text style={{ color: t.muted, fontSize: FS.xs }}>Start und Ziel sind ausgeblendet.</Text> : null}
         </>
       )}
@@ -322,7 +339,7 @@ export function RouteCompact({ att, testID = 'msg-route' }: { att: AttachmentRow
       ]}
     >
       <View style={{ width: 72 }}>
-        <RouteLine line={att.line} height={54} label={`Streckenverlauf ${att.route_name || att.name}`} />
+        <RouteLine line={att.line} height={54} label={`Streckenverlauf ${att.route_name || att.name}`} markers={!att.trimmed_m} />
       </View>
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={{ color: t.text, fontSize: FS.sm, fontWeight: '700' }}>

@@ -2,16 +2,22 @@ import { describe, expect, it } from 'vitest';
 
 import {
   attachmentPreview,
+  boundsOf,
   checkUploadSize,
   fmtAscent,
   fmtBytes,
   fmtDistance,
+  haversine,
+  lineCumulative,
   looksLikeImage,
   mergeOccurrenceAttachments,
   parseLine,
   parseProfile,
+  positionAtDistance,
+  profileAt,
   profileShape,
   projectLine,
+  routePlanUrl,
   routeSummary,
   uploadErrorText,
 } from './attachments';
@@ -127,5 +133,70 @@ describe('Anhänge: Termin', () => {
     expect(mergeOccurrenceAttachments(rows.slice(0, 2)).map((r) => r.id)).toEqual(['e1', 'e2']);
     const failed = [...rows.slice(0, 2), { id: 'o2', owner_type: 'occurrence', kind: 'gpx', route_status: 'failed' }];
     expect(mergeOccurrenceAttachments(failed).map((r) => r.id)).toEqual(['e1', 'e2', 'o2']);
+  });
+});
+
+describe('Anhänge: Karte', () => {
+  const line: [number, number][] = [
+    [8.4, 49.0],
+    [8.41, 49.0],
+    [8.41, 49.01],
+  ];
+
+  it('berechnet das Rechteck um die Linie', () => {
+    expect(boundsOf(line)).toEqual([8.4, 49.0, 8.41, 49.01]);
+    expect(boundsOf([[8.4, 49.0]])).toEqual([8.4, 49.0, 8.4, 49.0]);
+    expect(boundsOf([])).toBeNull();
+  });
+
+  it('misst Abstände wie der Server (Haversine)', () => {
+    // 0,01° Breite ≈ 1112 m, 0,01° Länge bei 49° ≈ 730 m
+    expect(haversine([8.41, 49.0], [8.41, 49.01])).toBeCloseTo(1112, -1);
+    expect(haversine([8.4, 49.0], [8.41, 49.0])).toBeCloseTo(730, -1);
+    const cum = lineCumulative(line);
+    expect(cum[0]).toBe(0);
+    expect(cum[2]).toBeCloseTo(cum[1] + 1112, -1);
+    expect(lineCumulative([])).toEqual([]);
+  });
+
+  it('koppelt das Profil an die Linie, auch wenn die vereinfachte Linie kürzer ist', () => {
+    const cum = lineCumulative(line);
+    const total = 2000; // Profil misst die ganze Aufzeichnung, die Linie nur ~1842 m
+    expect(positionAtDistance(line, cum, 0, total)).toEqual(line[0]);
+    expect(positionAtDistance(line, cum, total, total)).toEqual(line[2]);
+    expect(positionAtDistance(line, cum, total + 500, total)).toEqual(line[2]);
+    expect(positionAtDistance(line, cum, -5, total)).toEqual(line[0]);
+    // Am Knick: Anteil der ersten Kante an der Linie
+    const corner = positionAtDistance(line, cum, (cum[1] / cum[2]) * total, total)!;
+    expect(corner[0]).toBeCloseTo(8.41, 6);
+    expect(corner[1]).toBeCloseTo(49.0, 6);
+    // Mitte der ersten Kante
+    const mid = positionAtDistance(line, cum, (cum[1] / cum[2]) * total * 0.5, total)!;
+    expect(mid[0]).toBeCloseTo(8.405, 6);
+    expect(positionAtDistance([], [], 10, total)).toBeNull();
+    expect(positionAtDistance([line[0]], [0], 10, total)).toEqual(line[0]);
+  });
+
+  it('liest Distanz und Höhe an einer Stelle des Profils', () => {
+    const profile: [number, number][] = [
+      [0, 100],
+      [1000, 200],
+      [2000, 150],
+    ];
+    expect(profileAt(profile, 0)).toEqual({ distance: 0, ele: 100 });
+    expect(profileAt(profile, 0.25)).toEqual({ distance: 500, ele: 150 });
+    expect(profileAt(profile, 0.75)).toEqual({ distance: 1500, ele: 175 });
+    expect(profileAt(profile, 2)).toEqual({ distance: 2000, ele: 150 });
+    expect(profileAt([[0, 1]], 0.5)).toBeNull();
+    // Profil, das nicht bei 0 beginnt (gekürzter Start): Distanz ab dem ersten Punkt
+    expect(profileAt([[300, 10], [1300, 20]], 0.5)).toEqual({ distance: 500, ele: 15 });
+  });
+
+  it('baut den Link „Route planen“ für die Kartenapp des Systems', () => {
+    expect(routePlanUrl('ios', 49.01, 8.4, 'Hallenbad Nord')).toBe('https://maps.apple.com/?daddr=49.010000,8.400000&q=Hallenbad%20Nord');
+    expect(routePlanUrl('android', 49.01, 8.4, 'Hallenbad Nord')).toBe('geo:49.010000,8.400000?q=49.010000,8.400000(Hallenbad%20Nord)');
+    expect(routePlanUrl('web', 49.01, 8.4, 'x', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')).toMatch(/^https:\/\/maps\.apple\.com\//);
+    expect(routePlanUrl('web', 49.01, 8.4, 'x', 'Mozilla/5.0 (Linux; Android 15)')).toMatch(/^geo:/);
+    expect(routePlanUrl('web', 49.01, 8.4, 'x', 'Mozilla/5.0 (X11; Linux x86_64)')).toBe('https://www.openstreetmap.org/directions?route=%3B49.010000%2C8.400000');
   });
 });

@@ -116,6 +116,11 @@ export interface OccurrenceRow extends UpcomingRow {
   responsible_ids: string | null;
   may_edit: number;
   min_participants: number | null;
+  /** Vereinsort des Events (F-EVT-09); Koordinaten nur, wenn gepflegt */
+  place_name: string | null;
+  place_address: string | null;
+  place_lat: number | null;
+  place_lon: number | null;
 }
 
 export interface RidePassenger {
@@ -131,6 +136,8 @@ export interface RideRow {
   meeting_point: string;
   place_id: string | null;
   place_name: string | null;
+  place_lat: number | null;
+  place_lon: number | null;
   seats: number;
   note: string | null;
   return_at: string | null;

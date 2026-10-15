@@ -476,12 +476,18 @@ def events_fixture() -> None:
     """Ergänzt Daten für Termine und Serien (F-EVT-08/09): Vereinsorte und eine abweichende Verantwortliche für
     einen einzelnen Termin (Eva, nicht im Rudel). Idempotent."""
     eva = stable("member", PERSONAS["eva"][0])
-    places = [("hallenbad", TEXT["place_1"], "Beispielweg 1, 76000 Musterstadt"),
-              ("sportpark", TEXT["place_2"], "Am Sportpark 5, 76000 Musterstadt")]
+    # Koordinaten erfunden, aber im Kartenausschnitt der lokalen Entwicklung (deploy/maps.sh, docs/betrieb/karten.md)
+    places = [("hallenbad", TEXT["place_1"], "Beispielweg 1, 76000 Musterstadt", 49.0212, 8.3921),
+              ("sportpark", TEXT["place_2"], "Am Sportpark 5, 76000 Musterstadt", 48.9958, 8.4012)]
     with connect() as conn:
-        for key, name, address in places:
+        for key, name, address, lat, lon in places:
             conn.execute("INSERT INTO place (id, name, address) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
                          (stable("place", key), name, address))
+            conn.execute("UPDATE place SET lat = %s, lon = %s WHERE id = %s AND lat IS NULL",
+                         (lat, lon, stable("place", key)))
+        # Ort mit Karte am Termin (F-EVT-09): das Koppeltraining (hat auch die Strecke) startet am Sportpark
+        conn.execute("UPDATE event SET place_id = %s WHERE id = %s AND place_id IS NULL",
+                     (stable("place", "sportpark"), stable("event", "koppeltraining")))
         if not conn.execute("SELECT 1 FROM occurrence_responsible WHERE member_id = %s", (eva,)).fetchone():
             oid = conn.execute("""SELECT o.id FROM occurrence o JOIN event_rudel er ON er.event_id = o.event_id
                                   WHERE er.rudel_id = %s AND o.start_at > now() + interval '7 days'
@@ -852,6 +858,9 @@ def rides_fixture() -> None:
         o = next_occ("schwimmtraining")
         if o:
             offer("schwimmen-mia", o, mia, 2, [ole])
+            # Treffpunkt mit Karte (F-RIDE, SPEC.md § 8.8): Vereinsort mit Koordinaten aus events_fixture
+            conn.execute("UPDATE ride SET place_id = %s WHERE id = %s AND place_id IS NULL",
+                         (stable("place", "hallenbad"), stable("ride", "schwimmen-mia")))
         o = next_occ("koppeltraining")
         pool = [m for m in audience(o) if m not in (mia, tom)] if o else []
         if pool:

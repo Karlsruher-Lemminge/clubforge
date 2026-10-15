@@ -100,7 +100,8 @@ test('Strecke am Termin: Tom lädt eine GPX-Datei hoch, Mia sieht Kennzahlen und
   await expect(seen).toBeVisible({ timeout: 60_000 });
   await expect(seen.getByTestId('route-stats')).toContainText('4,4 km');
   await expect(seen.getByTestId('route-profile')).toContainText(/\d+–\d+ m/);
-  await expect(seen.getByTestId('route-line')).toBeVisible();
+  // mit Kacheln (Manifest maps) die Karte, sonst die Linie ohne Hintergrund (28-karten prüft beides genauer)
+  await expect(seen.getByTestId('route-line').or(seen.getByTestId('route-map'))).toBeVisible();
   await expect(seen.getByTestId('route-trim')).toHaveCount(0);
   await expect(mia.page.getByTestId('occurrence-attach')).toHaveCount(0);
   for (const s of [tom, mia]) await s.ctx.close();

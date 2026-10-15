@@ -30,6 +30,7 @@ import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { Car, MessageCircle, X } from './icons';
 import { Avatar, Body, Button, Chip, Group, IconButton, StatusPill, SwitchRow, Text, TextField } from './kit';
+import { PlaceMap } from './route-map';
 import { useTheme } from './theme';
 
 const HOUR = 3_600_000;
@@ -110,6 +111,8 @@ function RideCard(props: {
   const active = r.status === 'active';
   const full = r.taken >= r.seats;
   const people = ridePassengers(r);
+  const [showPlace, setShowPlace] = useState(false);
+  const hasPlace = r.place_lat !== null && r.place_lon !== null;
   const state = r.status === 'cancelled' ? `Abgesagt${r.cancel_reason ? `: ${r.cancel_reason}` : ''}` : r.status === 'event_cancelled' ? 'Termin abgesagt' : null;
   return (
     <View testID={`ride-${r.id}`} style={{ padding: 14, gap: 10, opacity: active ? 1 : 0.7 }}>
@@ -151,10 +154,14 @@ function RideCard(props: {
         {r.i_ride ? <Button testID={`ride-leave-${r.id}`} kind="secondary" label="Aussteigen" onPress={props.onLeave} /> : null}
         {mine && active ? <Button testID={`ride-edit-${r.id}`} kind="secondary" label="Bearbeiten" onPress={props.onEdit} /> : null}
         {mine && r.status !== 'cancelled' ? <Button testID={`ride-cancel-${r.id}`} kind="ghost" color={t.danger} label="Absagen" onPress={props.onCancel} /> : null}
+        {hasPlace && active ? (
+          <Button testID={`ride-place-${r.id}`} kind="ghost" label={showPlace ? 'Treffpunkt ausblenden' : 'Treffpunkt zeigen'} onPress={() => setShowPlace(!showPlace)} />
+        ) : null}
         {mine || r.i_ride ? (
           <IconButton testID={`ride-chat-${r.id}`} icon={MessageCircle} label="Chat zur Fahrt" onPress={() => router.push(`/chats/${rideChatId(r.id)}?ride=${r.id}`)} />
         ) : null}
       </View>
+      {hasPlace && showPlace ? <PlaceMap name={r.place_name || r.meeting_point} lat={r.place_lat as number} lon={r.place_lon as number} testID={`ride-place-map-${r.id}`} /> : null}
     </View>
   );
 }

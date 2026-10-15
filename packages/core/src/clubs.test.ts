@@ -187,13 +187,31 @@ describe('parseManifest', () => {
 
   it('gibt unbekannte Felder nicht weiter', () => {
     const m = parseManifest({ ...raw(), extra: 1, legal: { privacy: {} } }, '0.1.0');
-    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'min_app_version', 'modules', 'schema', 'server_version', 'terms', 'theme']);
+    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'maps', 'min_app_version', 'modules', 'schema', 'server_version', 'terms', 'theme']);
   });
 
   it('liest den Schalter für Anhänge; fehlt er, gelten Anhänge als aus', () => {
     expect(parseManifest(raw(), '0.1.0').attachments).toBe(false);
     expect(parseManifest({ ...raw(), attachments: true }, '0.1.0').attachments).toBe(true);
     expect(parseManifest({ ...raw(), attachments: 'ja' }, '0.1.0').attachments).toBe(false);
+  });
+
+  it('liest die Karte; fehlt sie oder ist sie unvollständig oder unsicher, gibt es keine', () => {
+    const maps = {
+      pmtiles: 'https://bau.example.org/maps/basemap.pmtiles',
+      glyphs: 'https://bau.example.org/maps/fonts/{fontstack}/{range}.pbf',
+      sprite: 'https://bau.example.org/maps/sprites/v4/',
+      attribution: '© OpenStreetMap-Mitwirkende',
+      attribution_url: 'https://www.openstreetmap.org/copyright',
+      build: '20261013',
+    };
+    expect(parseManifest(raw(), '0.1.0').maps).toBe(false);
+    expect(parseManifest({ ...raw(), maps: false }, '0.1.0').maps).toBe(false);
+    expect(parseManifest({ ...raw(), maps }, '0.1.0').maps).toEqual({ ...maps, sprite: 'https://bau.example.org/maps/sprites/v4' });
+    expect(parseManifest({ ...raw(), maps: { ...maps, build: null, attribution_url: 'javascript:x' } }, '0.1.0').maps).toMatchObject({ build: null, attribution_url: null });
+    expect(parseManifest({ ...raw(), maps: { ...maps, pmtiles: 'http://bau.example.org/x.pmtiles' } }, '0.1.0').maps).toBe(false);
+    expect(parseManifest({ ...raw(), maps: { ...maps, glyphs: 'https://bau.example.org/fonts.pbf' } }, '0.1.0').maps).toBe(false);
+    expect(parseManifest({ ...raw(), maps: { pmtiles: maps.pmtiles } }, '0.1.0').maps).toBe(false);
   });
 
   it('clubApiBase fällt ohne Manifest auf den Host zurück', () => {
