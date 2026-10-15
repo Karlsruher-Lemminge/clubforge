@@ -599,8 +599,8 @@ def moderation_action(ctx: Ctx) -> Iterable[Notice]:
         return
     member, reason = _uuid(p["member_id"]), p.get("reason") or ""
     if ctx.ev.type == "ContentModerated":
-        what = {"member_profile": "Dein Profiltext", "news_post": "Deine Neuigkeit"}.get(p.get("target_type"),
-                                                                                       "Dein Beitrag")
+        what = {"member_profile": "Dein Profiltext", "news_post": "Deine Neuigkeit",
+                "attachment": "Dein Anhang"}.get(p.get("target_type"), "Dein Beitrag")
         url = f"/chats/{p['conversation_id']}" if p.get("conversation_id") else "/profil"
         if p.get("target_type") == "news_post":
             url = f"/neuigkeiten/{ctx.aggregate_id}"  # bleibt ein Entwurf der verfassenden Person

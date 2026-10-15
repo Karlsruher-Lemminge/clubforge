@@ -59,6 +59,14 @@ test('Bild ohne Text: Tom schickt es im Kanal, Mia sieht Vorschau in der Chat-Li
   // Tippen öffnet das Bild groß
   await image.click();
   await expect(mia.page.getByTestId('image-viewer')).toBeVisible();
+  // Melden aus der Großansicht (F-CHAT-08): kommt als Meldung zum Anhang beim Server an
+  await mia.page.getByTestId('image-viewer-report').click();
+  await mia.page.getByTestId('report-reason-personal_data').click();
+  await mia.page.getByTestId('report-submit').click();
+  await expect(mia.page.getByTestId('report-thanks')).toBeVisible();
+  const reports = () =>
+    ownerSql<{ n: number }>(`SELECT count(*)::int AS n FROM report r JOIN attachment a ON a.id = r.target_id WHERE r.target_type = 'attachment' AND a.name = $1`, [label]);
+  await expect.poll(async () => (await reports())[0].n, { timeout: 30_000 }).toBe(1);
   for (const s of [tom, mia]) await s.ctx.close();
 });
 

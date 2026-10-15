@@ -160,6 +160,10 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   gemeinsam ändern. Andere Besitzer hängen per `attachment.add` an.
 - Strecken am Termin ersetzen die des Events (App: `mergeOccurrenceAttachments`, Server: `track_changed`); eine
   unlesbare GPX-Datei (`status = failed`) zählt nicht als Strecke.
+- Melden: `attachment` ist ein Meldeziel (`moderation.AttachmentTarget`, Zeile in `report_target_type`), zuständig
+  wie der Besitzer; Prüfende lesen und entfernen über `cf_reported_attachment`/`cf_moderate_attachment` (DEFINER,
+  prüfen `cf_reviews`). Entfernt die Moderation eine Neuigkeit, gehen ihre Anhänge mit (`NewsTarget.remove`, Dateien
+  nach 30 Tagen); entfernte Nachrichten nehmen ihre Anhänge über den Lösch-Trigger mit.
 - `0022` ist rein ergänzend: kein vorhandenes Objekt wird ersetzt.
 
 ### Rechte stehen an drei Stellen

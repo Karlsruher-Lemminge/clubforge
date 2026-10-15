@@ -31,6 +31,7 @@ from clubforge import files, gpx, manifest
 from clubforge.config import S3, settings
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
+from clubforge.moderation import report_id
 from clubforge.notify import notifications
 from clubforge.notify_recipients import _message_snippet, attachment_preview
 from clubforge.storage import Client
@@ -59,12 +60,20 @@ ADA, TOM, MIA, PIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "pia"
 FILES: list[UUID] = []
 NEWS: list[UUID] = []
 URLS: list[str] = []
+REPORTED: list[UUID] = []  # gemeldete Anhänge und Neuigkeiten
 
 
 @pytest.fixture(scope="module", autouse=True)
 def _cleanup_files(owner):
     yield
     with owner.begin() as c:
+        if REPORTED:
+            c.execute(text("DELETE FROM audit_log WHERE target_id = ANY(:t)"), {"t": REPORTED})
+            reports = list(c.execute(text("DELETE FROM report WHERE target_id = ANY(:t) RETURNING id"),
+                                     {"t": REPORTED}).scalars())
+            c.execute(text("DELETE FROM notification WHERE type LIKE 'report_%' AND target_url = ANY(:u)"),
+                      {"u": [f"/meldungen/{r}" for r in reports]})
+            c.execute(text("DELETE FROM domain_event WHERE aggregate_id = ANY(:a)"), {"a": [*REPORTED, *reports]})
         if NEWS:
             c.execute(text("DELETE FROM news_post WHERE id = ANY(:n)"), {"n": NEWS})
         c.execute(text("DELETE FROM attachment WHERE file_id = ANY(:f)"), {"f": FILES})
@@ -499,6 +508,74 @@ def test_avatar_replaces_previous(client, owner):
     a = attachment(owner, a2)
     assert (a.kind, a.has_preview, a.aud_club) == ("image", True, True)
     ok(cmd(client, PIA, "attachment.remove", {"attachment_id": str(a2)}))
+
+
+# ---------------------------------------------------------------- Melden (ohne S3)
+
+
+def report(client, who: UUID, target: UUID, target_type: str = "attachment"):
+    REPORTED.append(target)
+    return cmd(client, who, "report.create", {"target_type": target_type, "target_id": str(target),
+                                              "reason": "personal_data"})
+
+
+def test_attachment_report_and_removal(client, owner, rudel):
+    """F-CHAT-08: Ein Anhang im Kanal geht an die Rudel-Admins; „Entfernen“ löscht nur den Anhang (Datei sofort
+    vorgemerkt), die Nachricht bleibt. Profilbilder prüfen die Vereins-Admins."""
+    mid = message(client, OLE, channel_of(owner, rudel), "Foto vom Training")
+    fid, aid = fake_file(owner, OLE, "image"), uuid7()
+    ok(add(client, OLE, fid, "message", mid, aid))
+    assert code(report(client, OLE, aid)) == "invalid_command"  # eigener Anhang
+    ok(report(client, MIA, aid))
+    rid = report_id("attachment", aid, MIA)
+    rep = one(owner, "SELECT scope, rudel_id, target_author_id, conversation_id, snapshot FROM report WHERE id = :r",
+              r=rid)
+    name = attachment(owner, aid).name
+    assert (rep.scope, rep.rudel_id, rep.target_author_id, rep.snapshot["name"]) == ("rudel", rudel, OLE, name)
+    assert rep.conversation_id == channel_of(owner, rudel)
+    h = {"Authorization": f"Bearer {token_for(TOM)}"}
+    view = client.get(f"/api/v1/reports/{rid}", headers=h).json()
+    assert (view["current"]["name"], view["current"]["kind"]) == (name, "image")
+    assert (view["current"]["url"] is not None) == settings.s3.enabled
+    assert client.get(f"/api/v1/reports/{rid}", headers={"Authorization": f"Bearer {token_for(MIA)}"}
+                      ).status_code == 404
+    res = ok(cmd(client, TOM, "report.decide", {"report_id": str(rid), "remove": {"reason": "Foto ohne Einwilligung"}}))
+    assert res["removed"] is True
+    assert attachment(owner, aid) is None and purge_after(owner, fid) <= datetime.now(UTC)
+    assert one(owner, "SELECT deleted_at FROM message WHERE id = :m", m=mid).deleted_at is None
+    assert client.get(f"/api/v1/reports/{rid}", headers=h).json()["current"] is None
+    wait_dispatched(owner, aid)
+    with owner.connect() as c:
+        bodies = c.execute(text("""SELECT body FROM notification WHERE member_id = :m AND type = 'moderation_action'
+                                     AND created_at > now() - interval '5 minutes'"""), {"m": OLE}).scalars().all()
+    assert any(b.startswith("Dein Anhang wurde entfernt") for b in bodies)
+    # Profilbild: vereinsweit
+    av = uuid7()
+    ok(add(client, OLE, fake_file(owner, OLE, "image", purpose="avatar"), "member", OLE, av))
+    ok(report(client, MIA, av))
+    assert one(owner, "SELECT scope FROM report WHERE id = :r", r=report_id("attachment", av, MIA)).scope == "club"
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM notification WHERE member_id = :m AND type = 'moderation_action' "
+                       "AND created_at > now() - interval '5 minutes'"), {"m": OLE})
+
+
+def test_news_removal_takes_its_attachments(client, owner):
+    """Entfernt die Moderation eine Neuigkeit, gehen ihre Bilder und Dateien mit (Dateien nach 30 Tagen)."""
+    nid, r = create_news(TOM, client, publish="now")
+    ok(r)
+    NEWS.append(nid)
+    fid, aid = fake_file(owner, TOM, "image"), uuid7()
+    ok(add(client, TOM, fid, "news_post", nid, aid))
+    ok(report(client, MIA, nid, "news_post"))
+    rid = report_id("news_post", nid, MIA)
+    assert one(owner, "SELECT scope FROM report WHERE id = :r", r=rid).scope == "club"  # Tom ist Rudel-Admin
+    assert ok(cmd(client, ADA, "report.decide", {"report_id": str(rid), "remove": {"reason": "Werbung"}}))["removed"]
+    assert attachment(owner, aid) is None
+    assert timedelta(days=29) < purge_after(owner, fid) - datetime.now(UTC) <= timedelta(days=30)
+    wait_dispatched(owner, nid)
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM notification WHERE type = 'moderation_action' AND target_url = :u"),
+                  {"u": f"/neuigkeiten/{nid}"})
 
 
 # ---------------------------------------------------------------- Strecken und Benachrichtigung (ohne S3)

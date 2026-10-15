@@ -476,7 +476,8 @@ export const Q_MY_REPORTS = `
   SELECT r.id, r.target_type, r.target_id, r.reason, r.status, r.outcome, r.created_at, r.decided_at,
          CASE r.target_type WHEN 'message' THEN (SELECT body FROM message WHERE id = r.target_id)
                             WHEN 'member_profile' THEN (SELECT display_name FROM member WHERE id = r.target_id)
-                            WHEN 'news_post' THEN (SELECT title FROM news_post WHERE id = r.target_id) END AS target_text
+                            WHEN 'news_post' THEN (SELECT title FROM news_post WHERE id = r.target_id)
+                            WHEN 'attachment' THEN (SELECT name FROM attachment WHERE id = r.target_id) END AS target_text
   FROM report r WHERE r.reporter_id = ? ORDER BY r.created_at DESC`;
 
 /** IDs der Inhalte, die ich gemeldet habe: für mich zugeklappt (AK2). */

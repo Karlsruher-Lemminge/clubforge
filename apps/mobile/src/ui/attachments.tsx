@@ -22,10 +22,12 @@ import { useAttachmentsEnabled, useFileUrl, useGetFileUrl } from '../attachment-
 import type { AttachmentRow, Staged, Uploads } from '../attachments';
 import { canPickFiles, openUrl } from '../files';
 import { errorText, runOnline } from '../online';
-import { useSession } from '../session';
+import { useReportedTargets } from '../data';
+import { useMe, useSession } from '../session';
 import { FS } from './fonts';
-import { Download, FileText, ImageIcon, Paperclip, RouteIcon, X } from './icons';
+import { Download, FileText, Flag, ImageIcon, Paperclip, RouteIcon, X } from './icons';
 import { Button, Card, Text, TextField } from './kit';
+import { ReportDialog } from './report';
 import { focusRing, useTheme } from './theme';
 
 /** Hinweis vor dem Anhängen, wenn die GPX-Datei Zeitstempel enthielt (F-EVT-11 AK5). */
@@ -51,8 +53,10 @@ export function Photo({ att, variant, style, resizeMode = 'cover' }: { att: Pick
 
 export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () => void }) {
   const t = useTheme();
+  const me = useMe();
   const getUrl = useGetFileUrl();
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose} visible>
       <View testID="image-viewer" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', padding: 12 }}>
@@ -69,6 +73,17 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
           >
             <Download size={22} color="#fff" strokeWidth={1.8} />
           </Pressable>
+          {att.created_by !== me ? (
+            <Pressable
+              testID="image-viewer-report"
+              accessibilityRole="button"
+              accessibilityLabel="Bild melden"
+              onPress={() => setReporting(true)}
+              style={({ pressed, ...st }) => [{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, (st as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
+            >
+              <Flag size={20} color="#fff" strokeWidth={1.8} />
+            </Pressable>
+          ) : null}
           <Pressable
             testID="image-viewer-close"
             accessibilityRole="button"
@@ -84,14 +99,25 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
           <Photo att={att} variant="full" resizeMode="contain" style={{ flex: 1, width: '100%' } as ViewStyle} />
         </Pressable>
       </View>
+      {reporting ? (
+        <ReportDialog
+          target={{ type: 'attachment', id: att.id, authorId: att.created_by, label: `Bild „${att.name}“` }}
+          onClose={() => {
+            setReporting(false);
+            onClose();
+          }}
+        />
+      ) : null}
     </Modal>
   );
 }
 
-/** Vorschau-Galerie; Tippen öffnet die volle Größe. */
-export function ImageGallery({ images, testID, size = 120 }: { images: AttachmentRow[]; testID?: string; size?: number }) {
+/** Vorschau-Galerie; Tippen öffnet die volle Größe. Selbst gemeldete Bilder sind für mich ausgeblendet (F-CHAT-08 AK2). */
+export function ImageGallery({ images: all, testID, size = 120 }: { images: AttachmentRow[]; testID?: string; size?: number }) {
   const t = useTheme();
   const [open, setOpen] = useState<AttachmentRow | null>(null);
+  const reported = useReportedTargets('attachment');
+  const images = all.filter((a) => !reported.has(a.id));
   if (images.length === 0) return null;
   return (
     <>
