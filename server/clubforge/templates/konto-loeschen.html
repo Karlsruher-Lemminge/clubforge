@@ -1,0 +1,33 @@
+{% extends "legal_base.html" %}
+{% block title %}Konto und Daten löschen{% endblock %}
+{% block heading %}Konto und Daten löschen{% endblock %}
+{% block content %}
+<p>Die App von {{ club }} ist für Mitglieder des Vereins. Konten entstehen mit der Mitgliedschaft und enden mit ihr:
+Wer austritt, verliert den Zugang sofort, und 30 Tage später werden die Daten in der App anonymisiert.</p>
+
+<h2>So beantragst du die Löschung</h2>
+<ul>
+  <li><strong>In der App:</strong> Profil › Konto und Daten löschen. Die Anfrage geht an die Admins des Vereins.</li>
+  <li><strong>Ohne App:</strong> eine Nachricht an {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}{{ contact }}{% endif %}
+    mit deinem Namen und der E-Mail-Adresse, mit der du dich anmeldest.</li>
+</ul>
+<p>Der Verein beendet dann den Zugang zur App bzw. die Mitgliedschaft und bestätigt dir die Löschung.</p>
+
+<h2>Was gelöscht wird</h2>
+<ul>
+  <li>Sofort: Anmeldung, Sitzungen auf allen Geräten, Push-Benachrichtigungen, Kalender-Abo.</li>
+  <li>Nach 30 Tagen: Name (wird zu „Ehemaliges Mitglied“), Profilangaben, E-Mail-Adressen, Einstellungen,
+    Mitgliedschaft in Gruppen, künftige Zusagen und Mitfahrten sowie das Anmeldekonto.</li>
+  <li>Auf Wunsch zusätzlich die Inhalte deiner Nachrichten; an ihrer Stelle steht dann „Nachricht gelöscht“.</li>
+</ul>
+
+<h2>Was bleibt</h2>
+<ul>
+  <li>Nachrichten in Gruppen und Unterhaltungen, ohne deinen Namen (außer du wünschst die Löschung der Inhalte).</li>
+  <li>Zählungen vergangener Termine (wie viele dabei waren), ohne Personenbezug.</li>
+  <li>Datensicherungen enthalten die Daten noch bis zu 30 Tage, verschlüsselt.</li>
+  <li>Die Mitgliederverwaltung des Vereins folgt eigenen gesetzlichen Fristen (z. B. für Beiträge).</li>
+</ul>
+
+<p>Deine Daten kannst du vorher in der App herunterladen: Profil › Meine Daten herunterladen.</p>
+{% endblock %}

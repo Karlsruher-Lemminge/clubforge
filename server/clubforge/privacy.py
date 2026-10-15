@@ -1,0 +1,253 @@
+"""Datenschutz in der API (SPEC.md § 10.5, SPEC-v2 § 3.7): Löschanfrage, Datenexport, öffentliche Seiten.
+
+- „Konto und Daten löschen“: Konten legt der Verein an, nicht die App. Die Anfrage geht an die Vereins-Admins (Glocke
+  und Mail, Audit-Log), die sie in der Mitgliederverwaltung umsetzen; 30 Tage nach dem Austritt anonymisiert der
+  Worker (lifecycle). Online über REST (Command-Katalog: `account.request_deletion` ohne Offline).
+- Datenexport: Die API legt einen Auftrag an und wartet kurz auf den Worker; kleine Exporte sind so sofort fertig,
+  große melden sich mit der Glocke. Der Download-Link ist signiert und 48 Stunden gültig, damit ihn auch die native
+  App im Browser öffnen kann. Höchstens ein laufender und drei Exporte in 24 Stunden.
+- /datenschutz und /konto-loeschen: öffentliche Seiten ohne Anmeldung (Google Play verlangt eine Webseite zur
+  Kontolöschung), Inhalt aus der Vereinskonfiguration; hat der Verein eigene Seiten, leiten sie dorthin weiter.
+"""
+
+import base64
+import hashlib
+import hmac
+import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+from pydantic import BaseModel, Field
+from sqlalchemy import Connection, text
+
+from . import audit, authz
+from .auth import CurrentPrincipal
+from .chats import _iso
+from .config import settings
+from .db import tx
+from .errors import Problem
+from .ids import uuid7
+from .outbox import emit
+
+router = APIRouter()
+
+EXPORT_WAIT_S = 6.0
+EXPORTS_PER_DAY = 3
+
+
+def _admin(conn: Connection, p) -> None:
+    if not authz.db_is_club_admin(conn, p.member_id):
+        raise Problem(403, "forbidden", "Nur für Vereins-Admins")
+
+
+# ---------------------------------------------------------------- Löschanfrage
+
+
+class DeletionIn(BaseModel):
+    erase_messages: bool = False
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class DoneIn(BaseModel):
+    note: str | None = Field(default=None, max_length=1000)
+
+
+def _request_out(r) -> dict:
+    return {"id": str(r.id), "erase_messages": r.erase_messages, "note": r.note, "status": r.status,
+            "created_at": _iso(r.created_at), "done_at": _iso(r.done_at), "admin_note": r.admin_note}
+
+
+@router.get("/api/v1/me/deletion-request")
+def my_deletion_request(p: CurrentPrincipal) -> dict:
+    with tx(p.member_id) as conn:
+        r = conn.execute(text("""SELECT * FROM deletion_request WHERE member_id = :m
+                                 ORDER BY (status = 'open') DESC, created_at DESC LIMIT 1"""),
+                         {"m": p.member_id}).one_or_none()
+    return {"request": _request_out(r) if r else None}
+
+
+@router.post("/api/v1/me/deletion-request")
+def request_deletion(body: DeletionIn, p: CurrentPrincipal) -> dict:
+    note = (body.note or "").strip() or None
+    with tx(p.member_id) as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_deletion_request'), hashtext(:m))"),
+                     {"m": str(p.member_id)})
+        open_ = conn.execute(text("SELECT * FROM deletion_request WHERE member_id = :m AND status = 'open'"),
+                             {"m": p.member_id}).one_or_none()
+        if open_ is None:
+            rid = uuid7()
+            conn.execute(text("""INSERT INTO deletion_request (id, member_id, erase_messages, note)
+                                 VALUES (:id, :m, :e, :n)"""),
+                         {"id": rid, "m": p.member_id, "e": body.erase_messages, "n": note})
+            emit(conn, "DeletionRequested", "member", p.member_id, p.member_id,
+                 {"request_id": rid, "erase_messages": body.erase_messages})
+            audit.write(conn, p.member_id, "deletion_request.create", "member", p.member_id,
+                        after={"erase_messages": body.erase_messages})
+        else:
+            rid = open_.id
+            conn.execute(text("""UPDATE deletion_request SET erase_messages = :e, note = :n, updated_at = now()
+                                 WHERE id = :id"""), {"e": body.erase_messages, "n": note, "id": rid})
+            if open_.erase_messages != body.erase_messages:
+                audit.write(conn, p.member_id, "deletion_request.update", "member", p.member_id,
+                            before={"erase_messages": open_.erase_messages},
+                            after={"erase_messages": body.erase_messages})
+        r = conn.execute(text("SELECT * FROM deletion_request WHERE id = :id"), {"id": rid}).one()
+    return {"request": _request_out(r)}
+
+
+@router.delete("/api/v1/me/deletion-request")
+def withdraw_deletion(p: CurrentPrincipal) -> dict:
+    with tx(p.member_id) as conn:
+        rid = conn.execute(text("""UPDATE deletion_request SET status = 'withdrawn', updated_at = now()
+                                   WHERE member_id = :m AND status = 'open' RETURNING id"""),
+                           {"m": p.member_id}).scalar()
+        if rid is None:
+            raise Problem(404, "not_found", "Keine offene Löschanfrage")
+        audit.write(conn, p.member_id, "deletion_request.withdraw", "member", p.member_id)
+    return {"withdrawn": True}
+
+
+@router.get("/api/v1/admin/deletion-requests")
+def admin_deletion_requests(p: CurrentPrincipal, status: Literal["open", "all"] = "open") -> dict:
+    with tx(p.member_id) as conn:
+        _admin(conn, p)
+        rows = conn.execute(text("""
+            SELECT d.*, m.display_name, m.first_name, m.last_name, m.status AS member_status, m.deactivated_at,
+                   m.anonymized_at, m.external_id
+            FROM deletion_request d JOIN member m ON m.id = d.member_id
+            WHERE :all OR d.status = 'open' ORDER BY (d.status = 'open') DESC, d.created_at DESC LIMIT 200"""),
+            {"all": status == "all"}).all()
+    return {"requests": [{
+        **_request_out(r), "member_id": str(r.member_id), "name": f"{r.first_name} {r.last_name}".strip(),
+        "display_name": r.display_name, "member_status": r.member_status, "external_id": r.external_id,
+        "deactivated_at": _iso(r.deactivated_at), "anonymized_at": _iso(r.anonymized_at),
+        "anonymize_at": _iso(r.deactivated_at + timedelta(days=30)) if r.deactivated_at and not r.anonymized_at
+        else None} for r in rows]}
+
+
+@router.post("/api/v1/admin/deletion-requests/{request_id}/done")
+def admin_deletion_done(request_id: UUID, body: DoneIn, p: CurrentPrincipal) -> dict:
+    with tx(p.member_id) as conn:
+        _admin(conn, p)
+        r = conn.execute(text("""UPDATE deletion_request SET status = 'done', done_at = now(), done_by = :a,
+                                   admin_note = :n, updated_at = now()
+                                 WHERE id = :id AND status = 'open' RETURNING member_id"""),
+                         {"a": p.member_id, "n": (body.note or "").strip() or None, "id": request_id}).one_or_none()
+        if r is None:
+            raise Problem(404, "not_found", "Keine offene Löschanfrage")
+        audit.write(conn, p.member_id, "deletion_request.done", "member", r.member_id, note=body.note)
+    return {"done": True}
+
+
+# ---------------------------------------------------------------- Datenexport
+
+
+def _sign(export_id: UUID) -> str:
+    if not settings.secret_key:
+        raise RuntimeError("CF_SECRET_KEY fehlt")
+    key = hashlib.sha256(b"clubforge-export|" + settings.secret_key.encode()).digest()
+    mac = hmac.new(key, str(export_id).encode(), hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(mac).decode().rstrip("=")
+
+
+def _job_out(j) -> dict:
+    ready = j.status == "ready" and j.expires_at and j.expires_at > datetime.now(UTC)
+    return {"id": str(j.id), "status": "expired" if j.status == "ready" and not ready else j.status, "size": j.size,
+            "created_at": _iso(j.created_at), "finished_at": _iso(j.finished_at), "expires_at": _iso(j.expires_at),
+            "download_url": f"/api/v1/exports/{j.id}/download?token={_sign(j.id)}" if ready else None}
+
+
+JOB_COLS = "id, status, size, created_at, finished_at, expires_at"
+
+
+@router.get("/api/v1/me/export")
+def my_exports(p: CurrentPrincipal) -> dict:
+    with tx(p.member_id) as conn:
+        rows = conn.execute(text(f"SELECT {JOB_COLS} FROM export_job WHERE member_id = :m "
+                                 "ORDER BY created_at DESC LIMIT 10"), {"m": p.member_id}).all()
+    return {"exports": [_job_out(r) for r in rows]}
+
+
+@router.post("/api/v1/me/export")
+def request_export(p: CurrentPrincipal) -> dict:
+    with tx(p.member_id) as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_export'), hashtext(:m))"),
+                     {"m": str(p.member_id)})
+        recent = conn.execute(text("""SELECT count(*) FILTER (WHERE status IN ('queued', 'running')) AS pending,
+                                             count(*) AS total
+                                      FROM export_job
+                                      WHERE member_id = :m AND created_at > now() - interval '1 day'"""),
+                              {"m": p.member_id}).one()
+        if recent.pending:
+            raise Problem(409, "export_pending", "Ein Export wird gerade erstellt")
+        if recent.total >= EXPORTS_PER_DAY:
+            raise Problem(429, "rate_limited", f"Höchstens {EXPORTS_PER_DAY} Exporte in 24 Stunden")
+        jid = uuid7()
+        conn.execute(text("INSERT INTO export_job (id, member_id) VALUES (:id, :m)"), {"id": jid, "m": p.member_id})
+        conn.execute(text("SELECT pg_notify('cf_outbox', '')"))  # weckt den Worker
+    # kurz warten: kleine Exporte sind dann schon fertig, große melden sich über die Glocke
+    deadline = time.monotonic() + EXPORT_WAIT_S
+    while True:
+        with tx(p.member_id) as conn:
+            j = conn.execute(text(f"SELECT {JOB_COLS} FROM export_job WHERE id = :id"), {"id": jid}).one()
+        if j.status not in ("queued", "running") or time.monotonic() > deadline:
+            return _job_out(j)
+        time.sleep(0.25)
+
+
+@router.get("/api/v1/exports/{export_id}/download", include_in_schema=False)
+def download_export(export_id: UUID, token: str) -> Response:
+    if not hmac.compare_digest(token, _sign(export_id)):
+        raise Problem(403, "invalid_token", "Der Link ist ungültig")
+    with tx() as conn:
+        f = conn.execute(text("SELECT member_id, data, created_at FROM cf_export_file(:id)"),
+                         {"id": export_id}).one_or_none()
+    if f is None:
+        raise Problem(410, "export_expired", "Der Export ist abgelaufen; bitte in der App neu anfordern")
+    name = f"datenexport-{f.created_at.astimezone(UTC):%Y-%m-%d}.zip"
+    return Response(bytes(f.data), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store",
+                             "Referrer-Policy": "no-referrer"})
+
+
+# ---------------------------------------------------------------- Öffentliche Seiten
+
+
+def _env() -> Environment:
+    return Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"),
+                       autoescape=select_autoescape(["html"]), trim_blocks=True, lstrip_blocks=True)
+
+
+def legal_context() -> dict:
+    """Werte für die Standardtexte; fehlende Angaben bleiben als sichtbarer Platzhalter in eckigen Klammern."""
+    s = settings
+    return {"club": s.club_name, "address": s.club_address or "[Anschrift des Vereins]",
+            "contact": s.privacy_contact or "[Kontakt für Datenschutzfragen]",
+            "contact_is_mail": "@" in s.privacy_contact and " " not in s.privacy_contact.strip(),
+            "imprint": s.legal_imprint_url or None, "host": s.host,
+            "privacy_url": s.legal_privacy_url or "/datenschutz",
+            "deletion_url": s.legal_account_deletion_url or "/konto-loeschen"}
+
+
+def _page(template: str) -> HTMLResponse:
+    return HTMLResponse(_env().get_template(template).render(**legal_context()),
+                        headers={"Cache-Control": "public, max-age=300"})
+
+
+@router.get("/datenschutz", include_in_schema=False)
+def privacy_page() -> Response:
+    if settings.legal_privacy_url:
+        return RedirectResponse(settings.legal_privacy_url, status_code=302)
+    return _page("datenschutz.html")
+
+
+@router.get("/konto-loeschen", include_in_schema=False)
+def deletion_page() -> Response:
+    if settings.legal_account_deletion_url:
+        return RedirectResponse(settings.legal_account_deletion_url, status_code=302)
+    return _page("konto-loeschen.html")

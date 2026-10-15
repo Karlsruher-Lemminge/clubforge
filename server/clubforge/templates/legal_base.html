@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}{% endblock %} – {{ club }}</title>
+<style>
+  :root { --bg: #f4f7fb; --card: #ffffff; --text: #021934; --muted: #4a5b73; --line: #dde5ef; --link: #095291; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #021934; --card: #0b2747; --text: #eef3f9; --muted: #a9b8cc; --line: #1d3a5e; --link: #76cae5; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 Lato, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 46rem; margin: 0 auto; padding: 24px 16px 48px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 24px; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 28px 0 8px; }
+  .club { color: var(--muted); margin: 0 0 20px; }
+  a { color: var(--link); }
+  ul { padding-left: 1.25rem; }
+  li { margin: 4px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-top: 1px solid var(--line); }
+  .note { color: var(--muted); font-size: 0.9rem; margin-top: 28px; }
+</style>
+</head>
+<body>
+<main>
+<div class="card">
+<h1>{% block heading %}{% endblock %}</h1>
+<p class="club">{{ club }}</p>
+{% block content %}{% endblock %}
+<p class="note">
+  <a href="{{ privacy_url }}">Datenschutz</a> · <a href="{{ deletion_url }}">Konto und Daten löschen</a>{% if imprint %} · <a href="{{ imprint }}">Impressum</a>{% endif %}
+</p>
+</div>
+</main>
+</body>
+</html>
