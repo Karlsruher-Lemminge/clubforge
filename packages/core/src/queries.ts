@@ -327,6 +327,8 @@ export const Q_UNREAD_NOTIFICATIONS = `SELECT count(*) AS n FROM notification WH
 /** Eigene Abweichungen von der Regel-Matrix und die Ruhezeit (Profil › Benachrichtigungen). */
 export const Q_NOTIFICATION_PREFS = `SELECT event_type, push, mail, bell FROM notification_pref WHERE member_id = ?1`;
 export const Q_QUIET_HOURS = `SELECT quiet_enabled, quiet_from, quiet_to FROM member_setting WHERE member_id = ?1`;
+/** Mail-Zusammenfassung und Onboarding-Merker (F-NOT-01, F-AUTH-04) */
+export const Q_MY_SETTING = `SELECT digest, onboarded_at FROM member_setting WHERE member_id = ?1`;
 /** Rudel-Einstellung „neue Themen abonnieren“. */
 export const Q_RUDEL_NOTIFICATION_PREF = `SELECT subscribe_new_topics FROM rudel_notification_pref WHERE member_id = ?1 AND rudel_id = ?2`;
 /** Termin-Einstellungen: neue Termine der Serie, Erinnerungsvorlauf. */

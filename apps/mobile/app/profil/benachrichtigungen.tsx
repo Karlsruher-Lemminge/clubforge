@@ -19,6 +19,7 @@ import { View } from 'react-native';
 import { useTerms } from '../../src/clubs/branding';
 import { useNotificationPrefs, useQuietHours } from '../../src/data';
 import { useMe } from '../../src/session';
+import { DigestChoice } from '../../src/ui/digest';
 import { FS } from '../../src/ui/fonts';
 import { Button, Card, Chip, DetailScreen, Section, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
@@ -118,6 +119,7 @@ export default function NotificationSettings() {
       back="/profil"
     >
       <View style={{ maxWidth: 720, gap: 20 }}>
+        <DigestChoice />
         <QuietHours me={me} />
         {groups.map((grp) => (
           <Section key={grp} title={fmtTerms(grp, g)} testID={`pref-group-${grp}`}>

@@ -18,6 +18,7 @@ zusammengefasst („3 neue Nachrichten in …“): gleicher `tag` und `Topic`, d
 Nachrichtentext im Push (der Consumer legt den Auftrag dann ohne Text an).
 """
 
+import json
 import logging
 import smtplib
 from dataclasses import dataclass
@@ -198,8 +199,15 @@ def _send_mail(conn: Connection, d) -> Outcome:
     to = conn.execute(text("SELECT email FROM member WHERE id = :m"), {"m": d.member_id}).scalar()
     if not to:
         return Outcome("suppressed", "no_address")
-    msg = mail.build_mail(to=to, member_id=d.member_id, rule_key=d.rule_key, title=d.title, body=d.body,
-                          target_url=d.target_url)
+    if d.rule_key == mail.DIGEST_KEY:  # Mail-Zusammenfassung (digest.py): Inhalt als JSON im Auftrag
+        freq = conn.execute(text("SELECT digest FROM member_setting WHERE member_id = :m"), {"m": d.member_id}).scalar()
+        if freq == "off":
+            return Outcome("suppressed", "digest_off")
+        msg = mail.build_digest_mail(to=to, member_id=d.member_id, title=d.title,
+                                     sections=json.loads(d.body or "{}").get("sections", {}))
+    else:
+        msg = mail.build_mail(to=to, member_id=d.member_id, rule_key=d.rule_key, title=d.title, body=d.body,
+                              target_url=d.target_url)
     try:
         mail.send_mail(msg)
     except mail.MailPermanentError as e:

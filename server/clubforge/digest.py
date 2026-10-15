@@ -1,0 +1,234 @@
+"""Mail-Digest (SPEC.md F-NOT-01, F-NOT-03, § 5 Spalte „D“): die Zusammenfassung per Mail, täglich um 07:00 oder
+wöchentlich am Montag um 07:00 (Europe/Berlin), je Person einstellbar (`member_setting.digest`, Standard wöchentlich).
+
+Der Worker-Job `digest_once` legt je Person und Zeitraum genau einen Auftrag in `notification_delivery` an (Regel
+`digest`, `tag` = Zeitraum, ID `stable("digest", Person, Zeitraum)`); verschickt wird wie jede andere Mail
+(`delivery._send_mail`), mit Wiederholung und Vorprüfung (inaktiv, App-Sperre). Der Inhalt wird beim Anlegen
+berechnet und steht als JSON im Auftrag. Ein leerer Digest wird nicht verschickt: Der Auftrag entsteht trotzdem, als
+`suppressed` mit Grund `empty`, damit der Zeitraum erledigt ist.
+
+Inhalt, jeweils nur, was die Person sieht (die `cf_can_see_*`-Funktionen, der Worker umgeht RLS):
+- meine Termine der nächsten 7 Tage mit Zusage-Status und Termine meiner Rudel ohne Antwort;
+- neue Termine in meinen Rudeln, Neuigkeiten, neue Mitfahrten zu Terminen mit meiner Zusage (im Zeitraum);
+- offene Umfragen ohne meine Stimme;
+- ungelesene Nachrichten des Zeitraums je Unterhaltung (Zahl und erste Zeile der neuesten; in Unterhaltungen mit
+  selbstlöschenden Nachrichten ohne Text, stummgeschaltete und Nachrichten blockierter Personen nicht).
+Ruhezeiten gelten für Mails nicht. Nachholen nach einem Ausfall nur innerhalb von 24 Stunden nach dem Zeitpunkt.
+"""
+
+import json
+import logging
+import re
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy import Connection, text
+
+from .db import engine
+from .ids import stable
+from .news import plain_text
+from .notify_model import TZ, fmt_when
+
+log = logging.getLogger("clubforge.digest")
+
+RULE_KEY = "digest"
+LABEL = "Mail-Zusammenfassung"
+FREQUENCIES = ("off", "daily", "weekly")
+DEFAULT = "weekly"
+SEND_AT = 7  # Uhr, Vereinszeit
+CATCH_UP = timedelta(hours=24)
+LIMIT = 10
+STATUS_TEXT = {"going": "Dabei", "maybe": "Vielleicht", "waitlist": "Warteliste"}
+
+
+def period(freq: str, now: datetime) -> tuple[str, datetime, datetime] | None:
+    """Fälliger Zeitraum (Schlüssel, Beginn, Ende) zu `now`, oder None. Ende ist der Versandzeitpunkt."""
+    local = now.astimezone(TZ)
+    end = local.replace(hour=SEND_AT, minute=0, second=0, microsecond=0)
+    if freq == "daily":
+        if local < end:
+            end -= timedelta(days=1)
+        key, start = f"daily:{end.date().isoformat()}", end - timedelta(days=1)
+    elif freq == "weekly":
+        end -= timedelta(days=end.weekday())
+        if local < end:
+            end -= timedelta(days=7)
+        year, week, _ = end.isocalendar()
+        key, start = f"weekly:{year}-W{week:02d}", end - timedelta(days=7)
+    else:
+        return None
+    if local - end > CATCH_UP:
+        return None
+    return key, start.astimezone(UTC), end.astimezone(UTC)
+
+
+def _line(s: str | None, n: int = 120) -> str | None:
+    if not s:
+        return None
+    first = next((x for x in plain_text(s).splitlines() if x.strip()), "")
+    first = re.sub(r"\s+", " ", first).strip()
+    return first if len(first) <= n else first[: n - 1].rstrip() + "…"
+
+
+def collect(conn: Connection, m: UUID, start: datetime, end: datetime) -> dict[str, list[dict]]:
+    """Abschnitte des Digests für Person `m` und Zeitraum [start, end); leere Abschnitte fehlen."""
+    p = {"m": m, "s": start, "e": end, "n": LIMIT}
+    out: dict[str, list[dict]] = {}
+
+    upcoming = conn.execute(text("""
+        SELECT o.id, coalesce(o.title_override, e.title) AS title, o.start_at, o.cancelled_at, c.status,
+               c.waitlist_pos
+        FROM occurrence o JOIN event e ON e.id = o.event_id
+        LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = :m
+        WHERE o.start_at >= :e AND o.start_at < :e + interval '7 days' AND e.deleted_at IS NULL
+          AND (c.status IN ('going', 'maybe', 'waitlist')
+               OR (c.id IS NULL AND o.cancelled_at IS NULL AND EXISTS (
+                     SELECT 1 FROM event_rudel er JOIN rudel_membership rm ON rm.rudel_id = er.rudel_id
+                     WHERE er.event_id = e.id AND rm.member_id = :m)))
+          AND cf_can_see_occurrence(:m, o.id)
+        ORDER BY o.start_at LIMIT :n"""), p).all()
+    out["upcoming"] = [{
+        "title": r.title, "when": fmt_when(r.start_at), "url": f"/termin/{r.id}",
+        "status": ("Abgesagt" if r.cancelled_at else
+                   f"Warteliste {r.waitlist_pos}" if r.status == "waitlist" and r.waitlist_pos else
+                   STATUS_TEXT.get(r.status or "", "Noch keine Antwort")),
+        "open": r.status is None,
+    } for r in upcoming]
+
+    events = conn.execute(text("""
+        SELECT e.id, e.title, nxt.id AS occ, nxt.start_at
+        FROM event e
+        JOIN LATERAL (SELECT o.id, o.start_at FROM occurrence o WHERE o.event_id = e.id AND o.start_at >= :e
+                      AND o.cancelled_at IS NULL ORDER BY o.start_at LIMIT 1) nxt ON true
+        WHERE e.created_at >= :s AND e.created_at < :e AND e.deleted_at IS NULL AND e.series_parent_id IS NULL
+          AND e.created_by IS DISTINCT FROM :m
+          AND EXISTS (SELECT 1 FROM event_rudel er JOIN rudel_membership rm ON rm.rudel_id = er.rudel_id
+                      WHERE er.event_id = e.id AND rm.member_id = :m)
+          AND cf_can_see_event(:m, e.id)
+        ORDER BY nxt.start_at LIMIT :n"""), p).all()
+    out["new_events"] = [{"title": r.title, "when": fmt_when(r.start_at), "url": f"/termin/{r.occ}"} for r in events]
+
+    news = conn.execute(text("""
+        SELECT n.id, n.title, n.body, a.display_name AS author
+        FROM news_post n JOIN member a ON a.id = n.author_id
+        WHERE n.published AND n.published_at >= :s AND n.published_at < :e AND n.author_id <> :m
+          AND (n.audience = 'club' OR EXISTS (
+                 SELECT 1 FROM news_post_rudel nr JOIN rudel_membership rm ON rm.rudel_id = nr.rudel_id
+                 WHERE nr.news_post_id = n.id AND rm.member_id = :m))
+        ORDER BY n.published_at DESC LIMIT :n"""), p).all()
+    out["news"] = [{"title": r.title, "text": _line(r.body), "author": r.author, "url": f"/neuigkeiten/{r.id}"}
+                   for r in news]
+
+    rides = conn.execute(text("""
+        SELECT r.occurrence_id, coalesce(o.title_override, e.title) AS title, r.depart_at, d.display_name AS driver,
+               r.seats - r.taken AS free
+        FROM ride r JOIN occurrence o ON o.id = r.occurrence_id JOIN event e ON e.id = o.event_id
+        JOIN member d ON d.id = r.driver_id
+        JOIN commitment c ON c.occurrence_id = r.occurrence_id AND c.member_id = :m AND c.status = 'going'
+        WHERE r.created_at >= :s AND r.created_at < :e AND r.status = 'active' AND r.driver_id <> :m
+          AND o.start_at >= :e
+          AND NOT EXISTS (SELECT 1 FROM ride own WHERE own.occurrence_id = r.occurrence_id AND own.driver_id = :m
+                          AND own.status = 'active')
+          AND NOT EXISTS (SELECT 1 FROM member_block b WHERE (b.member_id = :m AND b.blocked_member_id = r.driver_id)
+                          OR (b.member_id = r.driver_id AND b.blocked_member_id = :m))
+          AND cf_can_see_occurrence(:m, r.occurrence_id)
+        ORDER BY r.depart_at LIMIT :n"""), p).all()
+    out["rides"] = [{"title": r.title, "when": fmt_when(r.depart_at), "driver": r.driver, "free": max(r.free, 0),
+                     "url": f"/termin/{r.occurrence_id}"} for r in rides]
+
+    polls = conn.execute(text("""
+        SELECT p.id, p.question, p.deadline, p.conversation_id, c.kind, c.news_post_id
+        FROM poll p JOIN message msg ON msg.id = p.id JOIN conversation c ON c.id = p.conversation_id
+        WHERE p.closed_at IS NULL AND (p.deadline IS NULL OR p.deadline > :e) AND p.created_by <> :m
+          AND p.created_at < :e
+          AND msg.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM poll_vote v WHERE v.poll_id = p.id AND v.member_id = :m)
+          AND cf_can_see_message(:m, p.id)
+        ORDER BY p.created_at DESC LIMIT :n"""), p).all()
+    out["polls"] = [{"title": r.question, "until": fmt_when(r.deadline) if r.deadline else None,
+                     "url": f"/neuigkeiten/{r.news_post_id}" if r.kind == "news" else f"/chats/{r.conversation_id}"}
+                    for r in polls]
+
+    unread = conn.execute(text("""
+        SELECT c.id, c.kind, c.subject, c.news_post_id, c.message_ttl IS NOT NULL AS ttl, r.name AS rudel_name,
+               coalesce(o.title_override, e.title) AS event_title, np.title AS news_title,
+               count(*) AS n, (array_agg(m.body ORDER BY m.created_at DESC))[1] AS body,
+               (array_agg(a.display_name ORDER BY m.created_at DESC))[1] AS author,
+               bool_or(m.expires_at IS NOT NULL) AS expiring, max(m.created_at) AS last_at
+        FROM conversation_participant cp JOIN conversation c ON c.id = cp.conversation_id
+        JOIN message m ON m.conversation_id = c.id JOIN member a ON a.id = m.author_id
+        LEFT JOIN rudel r ON r.id = c.rudel_id
+        LEFT JOIN ride rd ON rd.id = c.ride_id
+        LEFT JOIN occurrence o ON o.id = coalesce(c.occurrence_id, rd.occurrence_id)
+        LEFT JOIN event e ON e.id = o.event_id
+        LEFT JOIN news_post np ON np.id = c.news_post_id
+        WHERE cp.member_id = :m AND NOT cp.archived AND cp.notify_level IS DISTINCT FROM 'muted'
+          AND m.created_at >= :s AND m.created_at < :e AND m.created_at > coalesce(cp.last_read_at, '-infinity')
+          AND m.author_id <> :m AND m.deleted_at IS NULL AND m.system_type IS NULL
+          AND NOT EXISTS (SELECT 1 FROM member_block b WHERE b.member_id = :m AND b.blocked_member_id = m.author_id)
+          AND cf_can_see_conversation(:m, c.id)
+        GROUP BY c.id, r.name, o.title_override, e.title, np.title
+        ORDER BY max(m.created_at) DESC LIMIT :n"""), p).all()
+
+    def label(r) -> str:
+        if r.kind == "dm":
+            return f"Direktnachricht von {r.author}" + (f": {r.subject}" if r.subject else "")
+        if r.kind == "topic":
+            return r.subject or r.rudel_name or "Thema"
+        if r.kind == "ride":
+            return f"Fahrt zu {r.event_title}"
+        return r.event_title or r.news_title or r.rudel_name or "Unterhaltung"
+
+    out["unread"] = [{
+        "title": label(r), "count": r.n, "author": r.author,
+        # selbstlöschend: kein Text in der Mail (wie no_preview bei Push)
+        "text": None if r.ttl or r.expiring else _line(r.body),
+        "url": f"/neuigkeiten/{r.news_post_id}" if r.kind == "news" else f"/chats/{r.id}",
+    } for r in unread]
+    return {k: v for k, v in out.items() if v}
+
+
+def title_for(freq: str, end: datetime) -> str:
+    local = end.astimezone(TZ)
+    if freq == "daily":
+        return f"Deine Zusammenfassung vom {local.day:02d}.{local.month:02d}."
+    return f"Deine Wochenzusammenfassung, KW {local.isocalendar()[1]}"
+
+
+def create_digests(conn: Connection, now: datetime, only: list[UUID] | None = None) -> int:
+    """Aufträge für alle fälligen Personen anlegen (`only`: Tests); idempotent je Person und Zeitraum. Rückgabe:
+    angelegte, nicht leere Aufträge."""
+    made = 0
+    for freq in ("daily", "weekly"):
+        per = period(freq, now)
+        if per is None:
+            continue
+        key, start, end = per
+        members = conn.execute(text("""
+            SELECT m.id FROM member m LEFT JOIN member_setting s ON s.member_id = m.id
+            WHERE m.status = 'active' AND m.app_blocked_at IS NULL AND m.email IS NOT NULL
+              AND coalesce(s.digest, :default) = :f AND (:all OR m.id = ANY(:only))
+              AND NOT EXISTS (SELECT 1 FROM notification_delivery d WHERE d.member_id = m.id
+                              AND d.rule_key = 'digest' AND d.tag = :k)
+            ORDER BY m.id"""),
+            {"default": DEFAULT, "f": freq, "k": key, "all": only is None, "only": only or []}).scalars().all()
+        for m in members:
+            sections = collect(conn, m, start, end)
+            conn.execute(text("""
+                INSERT INTO notification_delivery (id, member_id, rule_key, channel, status, reason, title, body,
+                                                   target_url, tag, not_before, created_at)
+                VALUES (:id, :m, 'digest', 'mail', :st, :r, :t, :b, '/', :k, :nb, :nb)
+                ON CONFLICT (id) DO NOTHING"""),
+                {"id": stable("digest", m, key), "m": m, "st": "pending" if sections else "suppressed",
+                 "r": None if sections else "empty", "t": title_for(freq, end),
+                 "b": json.dumps({"freq": freq, "sections": sections}, ensure_ascii=False), "k": key, "nb": now})
+            made += 1 if sections else 0
+    return made
+
+
+def digest_once(now: datetime | None = None) -> int:
+    with engine.begin() as conn:
+        n = create_digests(conn, now or datetime.now(UTC))
+    if n:
+        log.info("%d Mail-Zusammenfassungen angelegt", n)
+    return n

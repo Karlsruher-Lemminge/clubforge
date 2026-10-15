@@ -17,6 +17,7 @@ from sqlalchemy import Connection, text
 
 from .db import engine
 from .delivery import deliver_once
+from .digest import digest_once
 from .events import materialize_all
 from .ids import uuid7
 from .moderation import moderation_once
@@ -154,6 +155,10 @@ def main() -> None:
                 except Exception:
                     log.exception("Fehler bei Fristende oder Erinnerung der Umfragen")
                 reminders_once()
+                try:
+                    digest_once()  # Mail-Zusammenfassung täglich bzw. wöchentlich um 07:00 (F-NOT-01)
+                except Exception:
+                    log.exception("Fehler beim Anlegen der Mail-Zusammenfassungen")
                 try:
                     moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
                 except Exception:
