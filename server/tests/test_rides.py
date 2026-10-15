@@ -557,3 +557,37 @@ def test_concurrent_ride_commands_do_not_deadlock(client, owner):
     aud = set(one(owner, "SELECT aud_always FROM occurrence WHERE id = :o", o=oid).aud_always)
     assert {str(x) for x in (TOM, MIA, a, OLE, b, c, d)} <= aud
 
+
+def test_blocked_people_do_not_ride_together(client, owner):
+    """Blockade in einer der beiden Richtungen: kein Mitfahren (neutrale Meldung), keine „Neue Mitfahrt“ an die
+    blockierende Person, kein „steigt aus“ an die Person, die fährt, wenn sie blockiert hat."""
+    oid = make_occurrence(owner)
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO commitment (id, occurrence_id, member_id, status, set_by)
+                          VALUES (:i, :o, :m, 'going', :m)"""),
+                  {"i": stable("commitment", oid, MIA), "o": oid, "m": MIA})
+    blocks = [(MIA, TOM), (TOM, OLE)]
+    try:
+        with owner.begin() as c:
+            c.execute(text("INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (:i, :a, :b)"),
+                      {"i": uuid7(), "a": MIA, "b": TOM})
+        rid, r = offer(client, owner, TOM, oid)
+        ok(r)
+        wait_dispatched(owner, rid)
+        assert MIA not in bells(owner, oid, "carpool_new")
+        r = join(client, MIA, rid)
+        assert (r.status_code, code(r), r.json()["detail"]) == (403, "ride_unavailable",
+                                                                "Mitfahren ist bei dieser Fahrt nicht möglich")
+        ok(join(client, OLE, rid))
+        with owner.begin() as c:
+            c.execute(text("INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (:i, :a, :b)"),
+                      {"i": uuid7(), "a": TOM, "b": OLE})
+        ok(cmd(client, OLE, "ride.leave", {"ride_id": str(rid)}))
+        assert code(join(client, OLE, rid)) == "ride_unavailable"
+        wait_dispatched(owner, rid)
+        assert len(bells(owner, oid, "carpool_joined")[TOM]) == 1  # nur der Einstieg vor der Blockade
+    finally:
+        with owner.begin() as c:
+            for a, b in blocks:
+                c.execute(text("DELETE FROM member_block WHERE member_id = :a AND blocked_member_id = :b"),
+                          {"a": a, "b": b})

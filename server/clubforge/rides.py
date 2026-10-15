@@ -3,7 +3,8 @@
 Alle Commands gehen offline in der App. Plätze vergibt nur der Server: `ride.join` sperrt die Fahrt (`FOR UPDATE`) und
 zählt erst dann die Mitfahrenden; ist sie inzwischen voll, wird abgelehnt und die App nimmt die lokale Änderung zurück.
 Wer eine Fahrt sieht, darf mitfahren und selbst eine anbieten (Sichtbarkeit wie der Termin, RLS). Ändern, absagen und
-Mitfahrende entfernen darf nur die Person, die fährt (SPEC.md § 4.3).
+Mitfahrende entfernen darf nur die Person, die fährt (SPEC.md § 4.3). Mitfahren geht nicht, wenn zwischen den beiden
+eine Blockade besteht, gleich in welcher Richtung (F-CHAT-06).
 
 Eine Person ist pro Termin entweder Fahrer:in einer aktiven Fahrt oder Mitfahrende:r in höchstens einer (F-RIDE-01 AK2,
 dazu die naheliegende Regel für Mitfahrende).
@@ -22,6 +23,7 @@ from uuid import UUID
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from sqlalchemy import Connection, text
 
+from .authz import db_is_blocked_by_any
 from .errors import Problem
 from .ids import stable
 from .outbox import emit
@@ -211,6 +213,11 @@ def ride_join(conn: Connection, actor: UUID, cmd: RideRef) -> dict:
         raise Problem(409, "occurrence_cancelled", "Der Termin ist abgesagt")
     if ride.end_at < datetime.now(UTC):
         raise Problem(409, "occurrence_past", "Der Termin ist schon vorbei")
+    # eigene Blockaden liest die API selbst (RLS), fremde nur über cf_blocked_by_any; die Meldung verrät keine Richtung
+    if db_is_blocked_by_any(conn, actor, [ride.driver_id]) or conn.execute(
+            text("SELECT 1 FROM member_block WHERE member_id = :a AND blocked_member_id = :d"),
+            {"a": actor, "d": ride.driver_id}).first():
+        raise Problem(403, "ride_unavailable", "Mitfahren ist bei dieser Fahrt nicht möglich")
     _check_free(conn, actor, ride.occurrence_id, except_ride=ride.id)
     if _passengers(conn, ride.id) >= ride.seats:
         raise Problem(409, "ride_full", "Fahrt ist inzwischen voll")
