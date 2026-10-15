@@ -93,7 +93,8 @@ def apply(conn: Connection) -> bool:
     colors, assets = policy(club_config.load(conn).get("brand") or {})
     # Zitadel ordnet Anfragen der Instanz über den Host zu
     headers = {"Authorization": f"Bearer {token}", "Host": _login_host(), "X-Forwarded-Proto": "https"}
-    with httpx.Client(base_url=API, headers=headers, timeout=30) as http:
+    # kurze Fristen: der Consumer läuft im Verteiler, ein hängendes Zitadel hielte sonst die Benachrichtigungen auf
+    with httpx.Client(base_url=API, headers=headers, timeout=httpx.Timeout(10, connect=3)) as http:
         r = http.put("/admin/v1/policies/label",
                      json={**colors, "hideLoginNameSuffix": True, "disableWatermark": True,
                            "themeMode": "THEME_MODE_AUTO"})
