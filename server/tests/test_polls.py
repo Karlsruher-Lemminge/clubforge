@@ -307,6 +307,8 @@ def test_close_and_reopen_only_by_creator(client, owner, channel):
 def test_message_delete_removes_poll(client, owner, channel):
     pid, (a, *_) = poll_in(client, MIA, channel)
     ok(vote(client, OLE, pid, a))
+    # Die Frage ist der Nachrichtentext: Bearbeiten würde Vorschau und Suche von der Umfrage lösen
+    assert code(cmd(client, MIA, "message.edit", {"id": str(pid), "body": "Andere Frage?"})) == "is_poll"
     ok(cmd(client, TOM, "message.delete", {"id": str(pid)}))  # Moderation (Rudel-Admin)
     assert one(owner, "SELECT 1 AS x FROM poll WHERE id = :p", p=pid) is None
     assert one(owner, "SELECT count(*) AS n FROM poll_vote WHERE poll_id = :p", p=pid).n == 0
