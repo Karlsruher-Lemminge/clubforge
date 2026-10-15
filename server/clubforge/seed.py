@@ -971,6 +971,8 @@ def e2e_fixture() -> None:
                     f"DELETE FROM message WHERE conversation_id IN ({old})",
                     f"DELETE FROM conversation WHERE id IN ({old})"):
             conn.execute(sql)
+        # Umfragen früherer Läufe entfernen (Optionen, Stimmen und Zahlen gehen per Kaskade mit)
+        conn.execute("DELETE FROM message WHERE id IN (SELECT id FROM poll WHERE question LIKE 'E2E %')")
         # Blockaden aus Tests entfernen (nur die des Seeds bleibt: Ole blockiert Eva)
         conn.execute("DELETE FROM member_block WHERE NOT (member_id = %s AND blocked_member_id = %s)",
                      (stable("member", PERSONAS["ole"][0]), stable("member", PERSONAS["eva"][0])))
