@@ -36,8 +36,8 @@ def test_one_club_admin_function(owner):
 
 
 def test_counts_only_for_visible_occurrences(owner, api_engine):
-    with owner.connect() as c:
-        c.execute(text("SELECT set_config('app.member_id', :m, false)"), {"m": str(MIA)})
+    with owner.begin() as c:
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
         hidden = c.execute(text("""SELECT c.occurrence_id FROM commitment c WHERE c.status = 'going'
                                      AND NOT c.occurrence_id = ANY (ARRAY(SELECT cf_visible_occurrence_ids()))
                                    LIMIT 1""")).scalar()
