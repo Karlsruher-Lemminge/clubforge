@@ -166,6 +166,10 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     conn.execute(text("UPDATE report SET comment = NULL WHERE reporter_id = :m AND comment IS NOT NULL"),
                  {"m": member_id})
     conn.execute(text("DELETE FROM member_sanction WHERE member_id = :m"), {"m": member_id})
+    # Erweiterungsdaten an der Person (Integrationen, 0026): weich löschen wie `ext.delete`, damit Geräte und
+    # Integrationen es mitbekommen; der Inhalt geht sofort, die Zeile nach 30 Tagen (`integrations.housekeeping`)
+    conn.execute(text("""UPDATE extension_record SET data = '{}', deleted_at = now(), updated_at = now()
+                         WHERE owner_type = 'member' AND owner_id = :m AND deleted_at IS NULL"""), {"m": member_id})
     conn.execute(text("""
         UPDATE member SET display_name = :n, first_name = :f, last_name = :l, email = NULL, external_id = NULL,
           zitadel_sub = NULL, idp_email = NULL, idp_locked = false, joined_year = NULL, avatar_color = NULL,
@@ -353,6 +357,10 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
     }
     files["loeschanfragen.json"] = _rows(conn, """SELECT erase_messages, note, status, created_at, done_at
                                                   FROM deletion_request WHERE member_id = :member_id""", **m)
+    files["erweiterungen.json"] = _rows(conn, """
+        SELECT namespace, type, key, data, created_at, updated_at FROM extension_record
+        WHERE owner_type = 'member' AND owner_id = :member_id AND deleted_at IS NULL ORDER BY namespace, type, key""",
+                                        **m)
     files["dateien.json"] = _rows(conn, """
         SELECT f.id, f.kind, f.purpose, f.mime, f.size, f.name, f.created_at, f.purge_after,
                a.owner_type AS angehaengt_an, a.owner_id AS angehaengt_an_id
@@ -381,6 +389,7 @@ einstellungen.json  Benachrichtigungen, Ruhezeit, Unterhaltungen, Blockierungen
 geraete.json        Sitzungen und Push-Geräte
 loeschanfragen.json Löschanfragen
 meldungen.json      eigene Meldungen (ohne den gemeldeten Inhalt), falls vorhanden
+erweiterungen.json  Daten, die Integrationen des Vereins zur eigenen Person speichern
 dateien.json        hochgeladene Bilder, Dateien und Strecken als Liste (Name, Art, Größe, wo angehängt),
                     ohne Inhalt: Die Dateien selbst lassen sich in der App öffnen und speichern
 

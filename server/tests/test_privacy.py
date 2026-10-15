@@ -63,6 +63,7 @@ def _cleanup(owner):
                     "DELETE FROM member_sanction WHERE member_id = ANY(:m)",
                     "DELETE FROM report WHERE reporter_id = ANY(:m) OR target_author_id = ANY(:m)",
                     "DELETE FROM rules_acceptance WHERE member_id = ANY(:m)",
+                    "DELETE FROM extension_record WHERE owner_type = 'member' AND owner_id = ANY(:m)",
                     "DELETE FROM message WHERE author_id = ANY(:m)",
                     "DELETE FROM conversation WHERE ride_id = ANY(:r)",
                     "DELETE FROM ride_passenger WHERE ride_id = ANY(:r)",
@@ -281,9 +282,13 @@ def leaver(owner):
         c.execute(text("INSERT INTO rules_acceptance (id, member_id, rules_version) VALUES (:id, :m, 1)"),
                   {"id": uuid7(), "m": mid})
         avatar = attach(c, mid, "member", mid, purpose="avatar")
+        ext = uuid7()
+        c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, owner_id, data)
+                          VALUES (:id, 'pytest-ext', 'lizenz', :k, 'member', :m, '{"nr": "L-123"}')"""),
+                  {"id": ext, "k": f"lizenz-{mid}", "m": mid})
     create_session(mid, "native", device="Telefon von Paula", platform="test")
     return {"id": mid, "future": future, "past": past, "ride_own": rid_own, "ride_other": rid_other, "msgs": msgs,
-            "rep_by": rep_by, "rep_against": rep_against, "avatar": avatar}
+            "rep_by": rep_by, "rep_against": rep_against, "avatar": avatar, "ext": ext}
 
 
 def test_anonymize_member_applies_every_rule(owner, leaver, monkeypatch):
@@ -327,6 +332,9 @@ def test_anonymize_member_applies_every_rule(owner, leaver, monkeypatch):
     assert q(owner, "SELECT snapshot FROM report WHERE id = :r", r=leaver["rep_against"])[0][0] == {"body": "Beleg"}
     assert q(owner, "SELECT count(*) FROM member_sanction WHERE member_id = :m", m=mid)[0][0] == 0
     assert q(owner, "SELECT count(*) FROM rules_acceptance WHERE member_id = :m", m=mid)[0][0] == 0
+    # Erweiterungsdaten an der Person (0026): weich gelöscht und ohne Inhalt
+    assert q(owner, "SELECT deleted_at IS NOT NULL, data FROM extension_record WHERE id = :x",
+             x=leaver["ext"]) == [(True, {})]
     # Profilbild: Anhang weg, Datei zum Löschen vorgemerkt
     fid, aid = leaver["avatar"]
     assert q(owner, "SELECT count(*) FROM attachment WHERE id = :a", a=aid)[0][0] == 0
@@ -628,8 +636,17 @@ def test_export_lists_own_files_without_contents(owner):
     mid = make_member(owner, "dateien")
     with owner.begin() as c:
         fid, _ = attach(c, mid, "member", mid, purpose="avatar")
+        for key, data, deleted in (("eigen", '{"nr": "L-1"}', None), ("weg", '{"nr": "L-0"}', "now()")):
+            c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, owner_id, data,
+                                                            deleted_at)
+                              VALUES (:id, 'pytest-ext', 'lizenz', :k, 'member', :m, CAST(:d AS jsonb),
+                                      CAST(:x AS timestamptz))"""),
+                      {"id": uuid7(), "k": f"{key}-{mid}", "m": mid, "d": data,
+                       "x": datetime.now(UTC) if deleted else None})
         files = lifecycle.build_export(c, mid)
         readme = lifecycle.README
+    assert [(x["namespace"], x["data"]) for x in files["erweiterungen.json"]] == [("pytest-ext", {"nr": "L-1"})]
+    assert "erweiterungen.json" in readme
     assert [f["id"] for f in files["dateien.json"]] == [fid]
     entry = files["dateien.json"][0]
     assert entry["name"].startswith("pytest-") and entry["size"] == 1234 and "key_base" not in entry
