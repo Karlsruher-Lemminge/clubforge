@@ -1,0 +1,444 @@
+"""Datenschutz (SPEC.md § 10.4/10.5, SPEC-v2 § 3.7): Anonymisierung nach Austritt, Aufbewahrung, Datenexport,
+Löschanfrage, öffentliche Seiten.
+
+Die Anonymisierung läuft an einer eigens angelegten Person (nie an den Testpersonen) und direkt über
+`lifecycle.anonymize_member`; der laufende Worker fasst sie nicht an, solange `deactivated_at` jünger als 30 Tage ist.
+Zitadel ist das lokale (Volume zitadel-bootstrap im Test-Container)."""
+
+import io
+import json
+import zipfile
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+
+from clubforge import lifecycle, privacy
+from clubforge.auth import Principal, create_session
+from clubforge.ids import stable, uuid7
+from clubforge.zitadel import Zitadel, ZitadelError
+
+from .conftest import PERSONAS, token_for
+from .test_chats import wait_dispatched
+
+ADA, TOM, MIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "ole", "eva"))
+SCHWIMMEN = stable("rudel", "schwimmen")
+EVENTS: list[UUID] = []
+MEMBERS: list[UUID] = []
+
+
+def q(owner, sql: str, **p) -> list:
+    with owner.connect() as c:
+        return c.execute(text(sql), p).all()
+
+
+def auth(m: UUID) -> dict:
+    return {"Authorization": f"Bearer {token_for(m)}"}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _cleanup(owner):
+    def clean():
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM export_job WHERE member_id = ANY(:m)"), {"m": [MIA, EVA]})
+            c.execute(text("DELETE FROM deletion_request WHERE member_id = ANY(:m)"), {"m": [MIA, EVA]})
+            c.execute(text("DELETE FROM notification WHERE target_url IN ('/admin/loeschanfragen', '/profil/daten')"))
+            c.execute(text("""DELETE FROM notification_delivery
+                              WHERE target_url IN ('/admin/loeschanfragen', '/profil/daten')"""))
+    clean()
+    yield
+    clean()
+    with owner.begin() as c:
+        occs = [r[0] for r in c.execute(text("SELECT id FROM occurrence WHERE event_id = ANY(:e)"), {"e": EVENTS})]
+        rides = [r[0] for r in c.execute(text("SELECT id FROM ride WHERE occurrence_id = ANY(:o)"), {"o": occs})]
+        urls = [f"/termin/{o}" for o in occs]
+        p = {"e": EVENTS, "o": occs, "r": rides, "u": urls, "m": MEMBERS, "ms": [str(m) for m in MEMBERS]}
+        for sql in ("DELETE FROM notification WHERE target_url = ANY(:u)",
+                    "DELETE FROM notification_delivery WHERE target_url = ANY(:u)",
+                    "DELETE FROM message WHERE author_id = ANY(:m)",
+                    "DELETE FROM conversation WHERE ride_id = ANY(:r)",
+                    "DELETE FROM ride_passenger WHERE ride_id = ANY(:r)",
+                    "DELETE FROM ride WHERE id = ANY(:r)",
+                    "DELETE FROM commitment_guest WHERE occurrence_id = ANY(:o)",
+                    "DELETE FROM commitment WHERE occurrence_id = ANY(:o)",
+                    "DELETE FROM occurrence_stats WHERE id = ANY(:o)",
+                    "DELETE FROM occurrence WHERE id = ANY(:o)",
+                    "DELETE FROM event_rudel WHERE event_id = ANY(:e)",
+                    "DELETE FROM event_responsible WHERE event_id = ANY(:e)",
+                    "DELETE FROM event WHERE id = ANY(:e)",
+                    "DELETE FROM deletion_request WHERE member_id = ANY(:m)",
+                    *(f"DELETE FROM {t} WHERE member_id = ANY(:m)" for t in lifecycle.OWN_ROWS),
+                    "DELETE FROM rudel_membership WHERE member_id = ANY(:m)",
+                    "DELETE FROM domain_event WHERE aggregate_id = ANY(:e) OR aggregate_id = ANY(:o) "
+                    "OR aggregate_id = ANY(:r) OR aggregate_id = ANY(:m) OR payload->>'member_id' = ANY(:ms)",
+                    "DELETE FROM sync_conflict WHERE member_ids && CAST(:m AS uuid[])",
+                    "DELETE FROM member WHERE id = ANY(:m)"):
+            c.execute(text(sql), p)
+
+
+def make_occurrence(owner, hours: float, capacity: int | None = None) -> UUID:
+    """Termin im Rudel „schwimmen“, Beginn in `hours` Stunden (negativ: vorbei), Tom verantwortlich."""
+    eid, oid = uuid7(), uuid7()
+    EVENTS.append(eid)
+    start = datetime.now(UTC) + timedelta(hours=hours)
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by, capacity,
+                                             waitlist)
+                          VALUES (:e, 'Pytest-Datenschutz', :s, 60, 'rudel', :tom, :cap, true)"""),
+                  {"e": eid, "s": start.replace(tzinfo=None), "tom": TOM, "cap": capacity})
+        c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :r)"),
+                  {"i": uuid7(), "e": eid, "r": SCHWIMMEN})
+        c.execute(text("INSERT INTO event_responsible (id, event_id, member_id) VALUES (:i, :e, :m)"),
+                  {"i": uuid7(), "e": eid, "m": TOM})
+        c.execute(text("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at)
+                          VALUES (:o, :e, :d, :s, :end)"""),
+                  {"o": oid, "e": eid, "d": start.date(), "s": start, "end": start + timedelta(hours=1)})
+    return oid
+
+
+def commit(owner, oid: UUID, m: UUID, status: str, pos: int | None = None) -> None:
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO commitment (id, occurrence_id, member_id, status, waitlist_pos, set_by)
+                          VALUES (:id, :o, :m, :s, :p, :m)"""),
+                  {"id": stable("commitment", oid, m), "o": oid, "m": m, "s": status, "p": pos})
+
+
+def make_member(owner, tag: str, *, inactive_days: float | None = None) -> UUID:
+    mid = uuid7()
+    MEMBERS.append(mid)
+    mail = f"pytest.{tag}.{str(mid)[-8:]}@example.net"
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, email, status, joined_year,
+                                              external_id, avatar_color)
+                          VALUES (:id, :d, 'Paula', 'Beispiel', :e, 'active', 2019, :x, '#123456')"""),
+                  {"id": mid, "d": f"Paula {tag}", "e": mail, "x": f"PY-{mid}"})
+        c.execute(text("""INSERT INTO member_email (id, member_id, email_normalized, source, priority)
+                          VALUES (:id, :m, :e, 'primary', 1)"""), {"id": uuid7(), "m": mid, "e": mail})
+        if inactive_days is not None:
+            c.execute(text("UPDATE member SET status = 'inactive', deactivated_at = :d WHERE id = :m"),
+                      {"d": datetime.now(UTC) - timedelta(days=inactive_days), "m": mid})
+    return mid
+
+
+# ---------------------------------------------------------------- Anonymisierung
+
+
+def test_deactivated_at_follows_status(owner):
+    mid = make_member(owner, "status")
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET status = 'inactive' WHERE id = :m"), {"m": mid})
+    assert q(owner, "SELECT deactivated_at FROM member WHERE id = :m", m=mid)[0][0] is not None
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET status = 'active' WHERE id = :m"), {"m": mid})
+    assert q(owner, "SELECT deactivated_at FROM member WHERE id = :m", m=mid)[0][0] is None
+
+
+def test_due_only_after_30_days_and_not_after_reentry(owner):
+    early = make_member(owner, "frueh", inactive_days=29)
+    late = make_member(owner, "spaet", inactive_days=31)
+    back = make_member(owner, "zurueck", inactive_days=31)
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET status = 'active' WHERE id = :m"), {"m": back})  # Wiedereintritt
+        ids = lifecycle.due(c, datetime.now(UTC))
+    assert late in ids and early not in ids and back not in ids
+    assert q(owner, "SELECT deactivated_at FROM member WHERE id = :m", m=back)[0][0] is None
+    # in 2 Tagen ist auch die frühe Person dran
+    with owner.connect() as c:
+        assert early in lifecycle.due(c, datetime.now(UTC) + timedelta(days=2))
+
+
+@pytest.fixture(scope="module")
+def leaver(owner):
+    """Person mit allem, was die Anonymisierung betrifft; deaktiviert vor 1 Tag (der Worker fasst sie nicht an)."""
+    mid = make_member(owner, "weg", inactive_days=1)
+    future = make_occurrence(owner, 72, capacity=1)
+    past = make_occurrence(owner, -48)
+    driven, passenger_of = make_occurrence(owner, 96), make_occurrence(owner, 120)
+    commit(owner, future, mid, "going")
+    commit(owner, future, MIA, "waitlist", 1)
+    commit(owner, past, mid, "going")
+    rid_own, rid_other = uuid7(), uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO rudel_membership (id, rudel_id, member_id, role, source)
+                          VALUES (:id, :r, :m, 'member', 'manual')"""),
+                  {"id": stable("rudel_membership", SCHWIMMEN, mid), "r": SCHWIMMEN, "m": mid})
+        c.execute(text("""INSERT INTO member_profile_field (id, member_id, field, value, visibility)
+                          VALUES (:id, :m, 'phone', '"0123 456"', 'members')"""), {"id": uuid7(), "m": mid})
+        c.execute(text("INSERT INTO notification_pref (id, member_id, event_type, push) "
+                       "VALUES (:id, :m, 'reaction', false)"), {"id": uuid7(), "m": mid})
+        c.execute(text("""INSERT INTO ical_token (id, member_id, token_hash, token_enc) VALUES (:id, :m, :h, 'x')"""),
+                  {"id": uuid7(), "m": mid, "h": f"h-{mid}"})
+        c.execute(text("""INSERT INTO push_subscription (id, member_id, endpoint, p256dh, auth)
+                          VALUES (:id, :m, 'https://push.example.org/x', :k, :a)"""),
+                  {"id": uuid7(), "m": mid, "k": "k" * 87, "a": "a" * 22})
+        for rid, occ, driver in ((rid_own, driven, mid), (rid_other, passenger_of, TOM)):
+            c.execute(text("""INSERT INTO ride (id, occurrence_id, driver_id, depart_at, meeting_point, seats)
+                              VALUES (:r, :o, :d, now() + interval '3 days', 'Parkplatz', 3)"""),
+                      {"r": rid, "o": occ, "d": driver})
+        c.execute(text("INSERT INTO ride_passenger (id, ride_id, member_id) VALUES (:id, :r, :m)"),
+                  {"id": stable("ride_passenger", rid_own, OLE), "r": rid_own, "m": OLE})
+        c.execute(text("INSERT INTO ride_passenger (id, ride_id, member_id) VALUES (:id, :r, :m)"),
+                  {"id": stable("ride_passenger", rid_other, mid), "r": rid_other, "m": mid})
+        msgs = []
+        for body in ("Hallo zusammen", "Ich bin raus"):
+            msgs.append(uuid7())
+            c.execute(text("""INSERT INTO message (id, conversation_id, author_id, body)
+                              VALUES (:id, :c, :m, :b)"""),
+                      {"id": msgs[-1], "c": stable("channel", SCHWIMMEN), "m": mid, "b": body})
+    create_session(mid, "native", device="Telefon von Paula", platform="test")
+    return {"id": mid, "future": future, "past": past, "ride_own": rid_own, "ride_other": rid_other, "msgs": msgs}
+
+
+def test_anonymize_member_applies_every_rule(owner, leaver, monkeypatch):
+    calls = []
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: calls.append((a, k)))
+    mid = leaver["id"]
+    with owner.begin() as c:
+        out = lifecycle.anonymize_member(c, mid)
+    # Rudel: „schwimmen“ und „Alle Mitglieder“ (automatisch beim Anlegen)
+    assert out == {"commitments": 1, "rides_cancelled": 1, "rides_left": 1, "rudel": 2, "messages_erased": 0}
+    m = q(owner, "SELECT * FROM member WHERE id = :m", m=mid)[0]
+    assert (m.display_name, m.first_name, m.last_name) == ("Ehemaliges Mitglied", "Ehemaliges", "Mitglied")
+    assert (m.email, m.external_id, m.zitadel_sub, m.joined_year, m.avatar_color) == (None,) * 5
+    assert m.anonymized_at is not None and m.status == "inactive"
+    for t in lifecycle.OWN_ROWS:
+        assert q(owner, f"SELECT count(*) FROM {t} WHERE member_id = :m", m=mid)[0][0] == 0, t
+    assert q(owner, "SELECT count(*) FROM rudel_membership WHERE member_id = :m", m=mid)[0][0] == 0
+    # künftige Zusage weg, Mia rückt nach; vergangene bleibt (wird erst nach 24 Monaten aggregiert)
+    assert q(owner, "SELECT member_id, status FROM commitment WHERE occurrence_id = :o", o=leaver["future"]) == [
+        (MIA, "going")]
+    assert q(owner, "SELECT count(*) FROM commitment WHERE occurrence_id = :o AND member_id = :m",
+             o=leaver["past"], m=mid)[0][0] == 1
+    # eigene Fahrt abgesagt (Ole erfährt es), aus Toms Fahrt ausgestiegen (Tom erfährt es)
+    assert q(owner, "SELECT status FROM ride WHERE id = :r", r=leaver["ride_own"])[0][0] == "cancelled"
+    assert q(owner, "SELECT count(*) FROM ride_passenger WHERE ride_id = :r", r=leaver["ride_other"])[0][0] == 0
+    types = {r[0] for r in q(owner, """SELECT type FROM domain_event WHERE aggregate_id = ANY(:a)
+                                      OR (type = 'RudelMemberLeft' AND payload->>'member_id' = :m)""",
+                             a=[leaver["ride_own"], leaver["ride_other"], leaver["future"], mid], m=str(mid))}
+    assert {"RideCancelled", "RidePassengerLeft", "WaitlistPromoted", "CommitmentChanged", "MemberAnonymized",
+            "RudelMemberLeft"} <= types
+    # Nachrichten bleiben mit Inhalt (ohne Art.-17-Wunsch), Autor ist jetzt „Ehemaliges Mitglied“
+    assert {r[0] for r in q(owner, "SELECT body FROM message WHERE author_id = :m", m=mid)} == {
+        "Hallo zusammen", "Ich bin raus"}
+    assert calls and calls[0][0][2] == "member.anonymize"
+    # öffentliches Profil weg
+    assert q(owner, "SELECT count(*) FROM sync_member_public WHERE id = :m", m=mid)[0][0] == 0
+    # idempotent
+    with owner.begin() as c:
+        assert lifecycle.anonymize_member(c, mid) is None
+
+
+def test_anonymize_with_erase_request_deletes_message_contents(owner, monkeypatch):
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    mid = make_member(owner, "art17", inactive_days=1)
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO deletion_request (id, member_id, erase_messages) VALUES (:id, :m, true)"""),
+                  {"id": uuid7(), "m": mid})
+        mids = []
+        for body in ("Erste", "Zweite"):
+            mids.append(uuid7())
+            c.execute(text("INSERT INTO message (id, conversation_id, author_id, body) VALUES (:id, :c, :m, :b)"),
+                      {"id": mids[-1], "c": stable("channel", SCHWIMMEN), "m": mid, "b": body})
+        c.execute(text("""UPDATE message SET deleted_at = now(), deleted_by = author_id, deleted_body = body, body = ''
+                          WHERE id = :i"""), {"i": mids[1]})  # schon gelöscht: auch der vorgehaltene Text geht
+        out = lifecycle.anonymize_member(c, mid)
+    assert out["messages_erased"] == 2
+    rows = q(owner, "SELECT body, deleted_body, deleted_at FROM message WHERE id = ANY(:i)", i=mids)
+    assert all(r.body == "" and r.deleted_body is None and r.deleted_at is not None for r in rows)
+    assert q(owner, "SELECT status FROM deletion_request WHERE member_id = :m", m=mid)[0][0] == "done"
+
+
+def test_anonymize_due_deletes_the_zitadel_account(owner, monkeypatch):
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    mid = make_member(owner, "zitadel")
+    mail = q(owner, "SELECT email FROM member WHERE id = :m", m=mid)[0][0]
+    z = Zitadel()
+    uid = z.create(mid, None, mail, "Paula", "Beispiel")
+    assert uid
+    try:
+        with owner.begin() as c:
+            c.execute(text("""UPDATE member SET zitadel_sub = :s, status = 'inactive',
+                              deactivated_at = now() - interval '31 days' WHERE id = :m"""), {"s": uid, "m": mid})
+        lifecycle.anonymize_due(only=[mid], z=z)
+        assert q(owner, "SELECT anonymized_at IS NOT NULL, zitadel_sub FROM member WHERE id = :m", m=mid)[0] == (
+            True, None)
+        with pytest.raises(ZitadelError, match="404"):
+            z.call("GET", f"/v2/users/{uid}")
+    finally:
+        z.delete(uid)
+
+
+# ---------------------------------------------------------------- Aufbewahrung
+
+
+def test_retention_rules(owner):
+    old, recent = datetime.now(UTC) - timedelta(days=100), datetime.now(UTC) - timedelta(days=10)
+    nid_old, nid_new, sid_old = uuid7(), uuid7(), uuid7()
+    occ = make_occurrence(owner, -25 * 30 * 24)  # vor gut 24 Monaten
+    commit(owner, occ, MIA, "going")
+    commit(owner, occ, TOM, "declined")
+    req_old = uuid7()
+    with owner.begin() as c:
+        for nid, at in ((nid_old, old), (nid_new, recent)):
+            c.execute(text("""INSERT INTO notification (id, member_id, type, title, target_url, created_at, in_window)
+                              VALUES (:id, :m, 'reaction', 'Pytest-Aufbewahrung', '/profil/daten', :at, false)"""),
+                      {"id": nid, "m": EVA, "at": at})
+        c.execute(text("""INSERT INTO session (id, member_id, kind, token_hash, expires_at, max_expires_at, created_at)
+                          VALUES (:id, :m, 'native', :h, :e, :e, :e)"""),
+                  {"id": sid_old, "m": EVA, "h": f"h-{sid_old}", "e": old})
+        c.execute(text("""INSERT INTO deletion_request (id, member_id, status, created_at, done_at)
+                          VALUES (:id, :m, 'withdrawn', now() - interval '3 years', now() - interval '3 years')"""),
+                  {"id": req_old, "m": EVA})
+        out = lifecycle.retention(c)
+    assert q(owner, "SELECT id FROM notification WHERE id = ANY(:i)", i=[nid_old, nid_new]) == [(nid_new,)]
+    assert q(owner, "SELECT count(*) FROM session WHERE id = :s", s=sid_old)[0][0] == 0
+    assert q(owner, "SELECT count(*) FROM commitment WHERE occurrence_id = :o", o=occ)[0][0] == 0
+    assert q(owner, "SELECT going, declined FROM occurrence_stats WHERE id = :o", o=occ)[0] == (1, 1)
+    assert q(owner, "SELECT count(*) FROM deletion_request WHERE id = :i", i=req_old)[0][0] == 0
+    assert out["commitments"] >= 2
+
+
+def test_retention_expires_exports(owner):
+    jid = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO export_job (id, member_id, status, data, size, finished_at, expires_at)
+                          VALUES (:id, :m, 'ready', '\\x00', 1, now() - interval '3 days',
+                                  now() - interval '1 day')"""),
+                  {"id": jid, "m": EVA})
+        lifecycle.retention(c)
+    assert q(owner, "SELECT status, data FROM export_job WHERE id = :i", i=jid)[0] == ("expired", None)
+
+
+# ---------------------------------------------------------------- Datenexport
+
+
+def test_export_contains_only_own_data_and_is_rate_limited(client, owner):
+    r = client.post("/api/v1/me/export", headers=auth(MIA))
+    assert r.status_code == 200, r.text
+    job = r.json()
+    if job["status"] != "ready":  # Worker unter Last: noch einmal nachsehen
+        import time
+        for _ in range(40):
+            time.sleep(0.5)
+            job = next(j for j in client.get("/api/v1/me/export", headers=auth(MIA)).json()["exports"]
+                       if j["id"] == job["id"])
+            if job["status"] == "ready":
+                break
+    assert job["status"] == "ready" and job["download_url"]
+    # Link ohne Anmeldung, aber nur mit Signatur
+    dl = client.get(job["download_url"])
+    assert dl.status_code == 200 and dl.headers["content-type"] == "application/zip"
+    assert client.get(job["download_url"].replace("token=", "token=x")).status_code == 403
+    z = zipfile.ZipFile(io.BytesIO(dl.content))
+    files = {n: z.read(n) for n in z.namelist()}
+    assert "LIESMICH.txt" in files
+    data = {n: json.loads(v) for n, v in files.items() if n.endswith(".json")}
+    assert data["profil.json"]["mitglied"]["id"] == str(MIA)
+    own = {str(r[0]) for r in q(owner, "SELECT id FROM message WHERE author_id = :m", m=MIA)}
+    exported = {m["id"] for m in data["nachrichten.json"]}
+    assert exported == own and exported
+    assert {z["status"] for z in data["zusagen.json"]} <= {"going", "maybe", "declined", "waitlist"}
+    # keine fremden Inhalte: kein Text fremder Nachrichten im ganzen Export (der Seed wiederholt Texte, daher nur
+    # solche, die Mia nicht selbst auch geschrieben hat)
+    foreign = [r[0] for r in q(owner, """SELECT body FROM message WHERE author_id <> :m AND length(body) > 30
+                                         AND conversation_id IN (SELECT conversation_id FROM message
+                                                                 WHERE author_id = :m)
+                                         AND body NOT IN (SELECT body FROM message WHERE author_id = :m)
+                                         LIMIT 50""", m=MIA)]
+    assert foreign
+    blob = b"".join(files.values()).decode()
+    assert not any(f in blob for f in foreign)
+    # nur die Person selbst sieht ihre Exporte
+    assert all(j["id"] != job["id"] for j in client.get("/api/v1/me/export", headers=auth(EVA)).json()["exports"])
+    # Rate-Limit: drei in 24 Stunden
+    with owner.begin() as c:
+        for _ in range(2):
+            c.execute(text("INSERT INTO export_job (id, member_id, status) VALUES (:id, :m, 'failed')"),
+                      {"id": uuid7(), "m": MIA})
+    r = client.post("/api/v1/me/export", headers=auth(MIA))
+    assert r.status_code == 429 and r.json()["code"] == "rate_limited"
+
+
+def test_export_pending_blocks_a_second(client, owner):
+    with owner.begin() as c:
+        # „running“ fasst der Worker nicht an
+        c.execute(text("INSERT INTO export_job (id, member_id, status) VALUES (:id, :m, 'running')"),
+                  {"id": uuid7(), "m": EVA})
+    r = client.post("/api/v1/me/export", headers=auth(EVA))
+    assert r.status_code == 409 and r.json()["code"] == "export_pending"
+
+
+def test_export_zip_builds_without_optional_tables(owner):
+    with owner.connect() as c:
+        files = lifecycle.build_export(c, TOM)
+    assert files["profil.json"]["mitglied"]["id"] == TOM
+    assert "glocke.json" not in files
+    assert ("meldungen.json" in files) == bool(q(owner, "SELECT to_regclass('report') IS NOT NULL")[0][0])
+
+
+# ---------------------------------------------------------------- Löschanfrage
+
+
+def test_deletion_request_flow(client, owner, api_engine):
+    r = client.post("/api/v1/me/deletion-request", json={"erase_messages": False, "note": "Ich ziehe weg"},
+                    headers=auth(MIA))
+    assert r.status_code == 200, r.text
+    req = r.json()["request"]
+    assert req["status"] == "open" and not req["erase_messages"]
+    # zweimal: dieselbe offene Anfrage, Wunsch aktualisiert
+    r = client.post("/api/v1/me/deletion-request", json={"erase_messages": True}, headers=auth(MIA))
+    assert r.json()["request"]["id"] == req["id"] and r.json()["request"]["erase_messages"]
+    assert client.get("/api/v1/me/deletion-request", headers=auth(MIA)).json()["request"]["id"] == req["id"]
+    # Glocke und Mail an Vereins-Admins (Regel deletion_request)
+    wait_dispatched(owner, MIA)
+    bells = q(owner, """SELECT member_id, body FROM notification WHERE type = 'deletion_request'
+                        AND target_url = '/admin/loeschanfragen'""")
+    assert ADA in {b.member_id for b in bells} and MIA not in {b.member_id for b in bells}
+    # Rechte: nur Admins sehen die Liste
+    assert client.get("/api/v1/admin/deletion-requests", headers=auth(TOM)).status_code == 403
+    lst = client.get("/api/v1/admin/deletion-requests", headers=auth(ADA)).json()["requests"]
+    mine = next(x for x in lst if x["id"] == req["id"])
+    assert mine["member_id"] == str(MIA) and mine["erase_messages"]
+    # RLS: Tom sieht die Anfrage nicht, Ada schon, Mia ihre eigene
+    for who, n in ((TOM, 0), (ADA, 1), (MIA, 1)):
+        with api_engine.begin() as c:
+            c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(who)})
+            assert c.execute(text("SELECT count(*) FROM deletion_request WHERE member_id = :m"),
+                             {"m": MIA}).scalar() == n, who
+    # erledigt
+    assert client.post(f"/api/v1/admin/deletion-requests/{req['id']}/done", json={"note": "in easyVerein"},
+                       headers=auth(TOM)).status_code == 403
+    assert client.post(f"/api/v1/admin/deletion-requests/{req['id']}/done", json={"note": "in easyVerein"},
+                       headers=auth(ADA)).json() == {"done": True}
+    assert client.get("/api/v1/me/deletion-request", headers=auth(MIA)).json()["request"]["status"] == "done"
+
+
+def test_deletion_request_withdraw_and_audit(owner, monkeypatch):
+    calls = []
+    monkeypatch.setattr(privacy.audit, "write", lambda *a, **k: calls.append(a[2]))
+    p = Principal(EVA, uuid7())
+    privacy.request_deletion(privacy.DeletionIn(erase_messages=False), p)
+    assert privacy.withdraw_deletion(p) == {"withdrawn": True}
+    assert calls == ["deletion_request.create", "deletion_request.withdraw"]
+    assert q(owner, "SELECT status FROM deletion_request WHERE member_id = :m", m=EVA) == [("withdrawn",)]
+
+
+def test_api_cannot_insert_a_request_for_someone_else(api_engine):
+    with api_engine.connect() as c:
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(TOM)})
+        with pytest.raises(DBAPIError):  # RLS-Verletzung (WITH CHECK)
+            c.execute(text("INSERT INTO deletion_request (id, member_id) VALUES (:id, :m)"), {"id": uuid7(), "m": MIA})
+        c.rollback()
+
+
+# ---------------------------------------------------------------- Öffentliche Seiten und Manifest
+
+
+def test_public_pages_and_manifest(client):
+    for path, needle in (("/konto-loeschen", "Konto und Daten löschen"), ("/datenschutz", "Deine Rechte")):
+        r = client.get(path)
+        assert r.status_code == 200 and needle in r.text and "text/html" in r.headers["content-type"]
+    legal = client.get("/.well-known/clubforge.json").json()["legal"]
+    assert legal["account_deletion"].endswith("/konto-loeschen") and legal["privacy"]["de"].endswith("/datenschutz")

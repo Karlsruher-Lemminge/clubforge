@@ -1732,6 +1732,27 @@ def members_fixture() -> None:
     print("Mitgliederquelle ergänzt (externe IDs, Adressen, Probelauf, Konflikte)")
 
 
+def privacy_fixture() -> None:
+    """Datenschutz (SPEC.md § 10.4, SPEC-v2 § 3.7): eine offene Löschanfrage mit Art.-17-Wunsch und eine erledigte,
+    beide von Mitgliedern ohne Testperson, damit die Admin-Seite Löschanfragen etwas zeigt. Anonymisiert wird nichts:
+    Ausgetretene im Seed haben kein Austrittsdatum. Idempotent."""
+    with connect() as conn:
+        # erzeugte Mitglieder haben eine Nummer in der Adresse (vorname.nachname.12@…), Testpersonen nicht
+        rows = conn.execute("""SELECT id FROM member WHERE status = 'active' AND NOT is_club_admin
+                               AND email ~ '\\.[0-9]+@' ORDER BY id LIMIT 2""").fetchall()
+        now = datetime.now(UTC)
+        for (mid,), (status, erase, note) in zip(rows, (("open", True, "Ich verlasse den Verein zum Monatsende."),
+                                                        ("done", False, None)), strict=False):
+            conn.execute("""INSERT INTO deletion_request (id, member_id, erase_messages, note, status, created_at,
+                                                          done_at, admin_note)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                         (stable("deletion_request", mid), mid, erase, note, status, now - timedelta(days=3),
+                          now - timedelta(days=1) if status == "done" else None,
+                          "Austritt in der Mitgliederverwaltung eingetragen" if status == "done" else None))
+        conn.commit()
+    print("Löschanfragen ergänzt")
+
+
 if __name__ == "__main__":
     match sys.argv[1:]:
         case ["e2e"]:
@@ -1764,6 +1785,8 @@ if __name__ == "__main__":
             attachments_fixture()
         case ["members"]:
             members_fixture()
+        case ["privacy"]:
+            privacy_fixture()
         case _:
             build()
             rudel_fixture()
@@ -1780,3 +1803,4 @@ if __name__ == "__main__":
             integrations_fixture()
             attachments_fixture()
             members_fixture()
+            privacy_fixture()

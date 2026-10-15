@@ -55,19 +55,34 @@ das laufende System oder Personen mit Server-Zugang.
 - Sicherheitsupdates laufen automatisch; Neustarts nach Kernel-Updates nicht ([Updates](updates.md)).
 - Nach Weggang einer Admin-Person: SSH-Schlüssel entfernen, `.env`-Geheimnisse bei Bedarf wechseln, Zitadel-Admin-Passwort ändern.
 
-## 5. Speicherdauer und Löschen
+## 5. Speicherdauer und Löschen (Verzeichnis der Fristen)
 
-| Daten | Dauer |
-|---|---|
-| Glocke (Benachrichtigungen in der App) | 90 Tage |
-| Server-Logs | 14 Tage (Container-Logs rotieren nach 10 MB × 5 Dateien) |
-| Audit-Log | 2 Jahre |
-| Selbstlöschende Nachrichten | endgültig gelöscht spätestens 1 Stunde nach Ablauf; **in Backups bis zu 30 Tage länger** |
-| Backups | 30 Tage rollierend |
+Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs laufen im Worker, stündlich.
+
+| Daten | Frist | Umgesetzt in |
+|---|---|---|
+| Zugang nach Austritt (Sitzungen, Push, Kalender-Abo) | sofort | Abgleich der Mitgliederquelle (`member_sync.deactivate_access`) |
+| Ehemalige Mitglieder | **anonymisiert 30 Tage nach dem Austritt**: Name „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen, Rudel, künftige Zusagen und Mitfahrten (mit Benachrichtigung), Geräte, Zitadel-Konto; Nachrichten bleiben ohne Namen, auf Wunsch (Art. 17) ohne Inhalt | `lifecycle.anonymize_due` |
+| Wiedereintritt | innerhalb der 30 Tage: Konto wird reaktiviert, nichts geht verloren | Abgleich bzw. Status `active` |
+| Glocke und Zustellaufträge | 90 Tage | `lifecycle.retention` |
+| Sitzungen | 90 Tage nach Ablauf bzw. Abmeldung | `lifecycle.retention` |
+| Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt | `lifecycle.retention` |
+| Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
+| Gelöschte Nachrichten (vorgehaltener Text) | 30 Tage | `worker.refresh_windows` |
+| Selbstlöschende Nachrichten | spätestens 1 Stunde nach Ablauf; **in Backups bis zu 30 Tage länger** | `worker.expire_messages` |
+| Meldungen | 12 Monate nach Abschluss | `moderation.housekeeping` (mit der Moderation) |
+| Schreibsperren und Verwarnungen | 12 Monate nach Ablauf | `moderation.housekeeping` (mit der Moderation) |
+| Audit-Log | 2 Jahre | `moderation.housekeeping` (mit der Moderation) |
+| Löschanfragen | 2 Jahre nach Erledigung | `lifecycle.retention` |
+| Datenexporte | Download 48 Stunden, Eintrag 30 Tage | `lifecycle.retention` |
+| Abgleich der Mitgliederquelle | hochgeladene CSV 7 Tage, Berichte 1 Jahr | `member_sync.cleanup` |
+| Server-Logs | 14 Tage (Container-Logs rotieren nach 10 MB × 5 Dateien) | Docker |
+| Backups | 30 Tage rollierend | [Backups](backups.md) |
+
+Noch offen: gelöschte Dateien und Anhänge (30 Tage) kommen mit den Anhängen; das Protokoll der Ereignisse
+(`domain_event`) und der Commands (`command_log`) hat noch keine Frist.
 
 Das gehört in die Datenschutzerklärung des Vereins (und in den Hinweis der App beim Einschalten selbstlöschender Nachrichten).
-Die genauen Fristen stehen in der Spezifikation (§ 10.4); einzelne Fristen setzt die Software mit späteren Versionen um, prüft
-den Stand in den Release-Hinweisen.
 
 ## Anhänge
 
@@ -98,8 +113,40 @@ ein Anhang hängt; gelöschte Anhänge bleiben bei aktivierter Versionierung am 
 - **Restore-Protokoll** ([Backups](backups.md#restore-test-vierteljährlich)) als Nachweis, dass die Wiederherstellung funktioniert.
 - **Meldeweg bei Datenpannen** (72 Stunden, Art. 33): wer informiert wen.
 
-## 7. Auskunft und Löschung
+## 7. Datenschutzseite, Auskunft und Löschung
 
-Personen können Auskunft und Löschung verlangen. Technisch: Mitglied auf `inactive`/`blocked` setzen oder löschen, das
-Zitadel-Konto in der Verwaltung entfernen. Beachten, dass Backups bis zu 30 Tage alte Stände enthalten; sie laufen von selbst
-aus.
+**Datenschutzseite.** Der Server liefert unter `/datenschutz` einen neutralen Standardtext (Verantwortlicher, Zwecke,
+Rechtsgrundlagen, Empfänger, Fristen, Rechte). Die App verlinkt ihn im Profil und auf der Anmeldeseite. In `deploy/.env`:
+
+```
+CF_PRIVACY_CONTACT=datenschutz@mein-verein.de     # füllt [Kontakt für Datenschutzfragen]
+CF_CLUB_ADDRESS="Mein Verein e. V., Musterstraße 1, 12345 Musterstadt"
+# Hat der Verein eigene Seiten, leiten /datenschutz bzw. /konto-loeschen dorthin weiter:
+CF_LEGAL_PRIVACY_URL=https://mein-verein.de/datenschutz
+CF_LEGAL_IMPRINT_URL=https://mein-verein.de/impressum
+CF_LEGAL_ACCOUNT_DELETION_URL=
+```
+
+Danach `docker compose up -d api`. Die Platzhalter in eckigen Klammern (z. B. Hosting-Anbieter) ergänzt der Verein; am
+einfachsten mit einer eigenen Seite. Die Links stehen auch im Instanz-Manifest (`legal`).
+
+**Auskunft.** Jedes Mitglied lädt seine Daten selbst herunter: Profil › Meine Daten herunterladen (ZIP mit JSON:
+Profil, Zusagen, eigene Nachrichten, Reaktionen, Stimmen, Mitfahrten, Neuigkeiten, Einstellungen, Geräte, eigene
+Meldungen). Höchstens drei Exporte in 24 Stunden, jeder 48 Stunden abrufbar. Stammdaten aus easyVerein gibt die
+Mitgliederverwaltung heraus.
+
+**Konto und Daten löschen** (Pflicht für die App-Stores). Konten entstehen mit der Mitgliedschaft; die App erklärt das
+unter Profil › Konto und Daten löschen und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail,
+Audit-Log), optional mit dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Für Google Play gibt es die
+öffentliche Seite `https://<app-adresse>/konto-loeschen` (ohne Anmeldung); sie gehört in die Store-Angaben.
+
+Ablauf für die Admins (Profil › Löschanfragen):
+
+1. Die Person in der Mitgliederverwaltung austragen (easyVerein: Austrittsdatum; CSV: Zeile entfernen oder `ausgetreten`;
+   ohne Quelle: Status `inactive`). Der nächste Abgleich sperrt den Zugang sofort.
+2. Die Anfrage als erledigt markieren.
+3. 30 Tage später anonymisiert der Server von selbst (mit dem Art.-17-Wunsch auch die Nachrichten-Inhalte) und löscht
+   das Zitadel-Konto. Scheitert Zitadel, erscheint ein Konflikt auf der Seite Mitgliederquelle und der nächste Lauf
+   versucht es erneut.
+
+Backups enthalten bis zu 30 Tage alte Stände; sie laufen von selbst aus.

@@ -14,6 +14,7 @@ export * from './markdown';
 export * from './member-source';
 export * from './notification-matrix';
 export * from './polls';
+export * from './privacy';
 export * from './profile';
 export * from './queries';
 export * from './rides';

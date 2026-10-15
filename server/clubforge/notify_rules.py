@@ -102,6 +102,11 @@ RULES: list[Rule] = [
     # ---- Verein: Mitgliederquelle (F-ADM-03/04)
     Rule("sync_conflict", "Abgleich-Konflikt oder -Fehler (Vereins-Admins)", "Verein",
          ("MemberSyncConflict", "MemberSyncFailed"), mail=True, bell=True, recipients=r.sync_conflict),
+    # ---- Datenschutz (SPEC.md § 10, SPEC-v2 § 3.7)
+    Rule("deletion_request", "Löschanfrage eines Mitglieds (Vereins-Admins)", "Verein", ("DeletionRequested",),
+         mail=True, bell=True, recipients=r.deletion_request),
+    Rule("data_export_ready", "Datenexport bereit", "Verein", ("DataExportReady",), bell=True,
+         recipients=r.data_export_ready),
 ]
 
 # Vorbereitet, ohne Empfänger-Funktion: die zugehörigen Funktionen gibt es noch nicht.

@@ -79,7 +79,9 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Vereinskonfiguration (Migration 0023)
           "club_setting",
           # Adressen aus der Mitgliederquelle (Migration 0024)
-          "member_email"]
+          "member_email",
+          # Löschanfragen und Datenexporte (Migration 0027)
+          "deletion_request", "export_job"]
 INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
@@ -458,6 +460,10 @@ class Visibility:
             # Alle Adressen aus der Mitgliederquelle: die Person selbst und Vereins-Admins (Login über cf_match_member)
             "member_email": {i for i, x in r["member_email"].items()
                              if x["member_id"] == m or self.is_club_admin(m)},
+            # Löschanfragen: die Person selbst und Vereins-Admins; Exporte nur die Person selbst (nie im Sync)
+            "deletion_request": {i for i, x in r["deletion_request"].items()
+                                 if x["member_id"] == m or self.is_club_admin(m)},
+            "export_job": {i for i, x in r["export_job"].items() if x["member_id"] == m},
             "sync_member_public": {i for i in r["member"] if self.is_active(i)},
             "sync_member_rudel_field": {i for i, x in self.rudel_field_rows().items()
                                         if x["rudel_id"] in self.memberships[m]},

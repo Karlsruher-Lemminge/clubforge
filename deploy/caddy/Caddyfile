@@ -31,6 +31,11 @@ https://:{$APP_PORT} {
 	handle /.well-known/clubforge.json {
 		reverse_proxy api:8000
 	}
+	# Öffentliche Seiten zu Datenschutz und Kontolöschung (ohne Anmeldung, Store-Vorgabe), vom Server gerendert
+	@legal path /datenschutz /konto-loeschen
+	handle @legal {
+		reverse_proxy api:8000
+	}
 	# Logos und Schrift des Vereins: lokal in deploy/branding (nicht im Image), Dateinamen aus CLUB_LOGO/CLUB_FAVICON
 	handle_path /branding/* {
 		root * /srv/branding

@@ -84,6 +84,11 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
         # Anhänge, Bilder und Strecken nur mit Object Storage (CF_S3_*); ohne blendet die App alle Knöpfe dafür aus
         "attachments": s.s3.enabled,
         "maps": _maps(s),
+        "legal": {
+            "privacy": {"de": s.legal_privacy_url or _url(s.public_url, "/datenschutz")},
+            "imprint": s.legal_imprint_url or None,
+            "account_deletion": s.legal_account_deletion_url or _url(s.public_url, "/konto-loeschen"),
+        },
     }
 
 

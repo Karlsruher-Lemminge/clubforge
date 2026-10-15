@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 import psycopg
 from sqlalchemy import Connection, text
 
-from . import member_sync
+from . import lifecycle, member_sync
 from .db import engine
 from .delivery import deliver_once
 from .events import materialize_all
@@ -242,6 +242,21 @@ def main() -> None:
     threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()
     # Abgleich mit der Mitgliederquelle in eigenem Faden: easyVerein kann dauern, Zustellung und Verteiler laufen weiter
     member_thread: threading.Thread | None = None
+    # Datenexport (die API wartet kurz darauf), stündlich Anonymisierung und Aufbewahrung (SPEC.md § 10.4/10.5)
+    privacy_thread: threading.Thread | None = None
+    last_lifecycle = 0.0
+
+    def privacy_jobs() -> None:
+        nonlocal last_lifecycle
+        try:
+            lifecycle.export_once()
+            if time.time() - last_lifecycle > 3600:
+                last_lifecycle = time.time()
+                lifecycle.anonymize_due()
+                with engine.begin() as conn:
+                    lifecycle.retention(conn)
+        except Exception:
+            log.exception("Fehler bei Export, Anonymisierung oder Aufbewahrung")
 
     def member_jobs() -> None:
         try:
@@ -257,6 +272,10 @@ def main() -> None:
                 member_thread = threading.Thread(target=member_jobs, name="member-sync", daemon=True)
                 member_thread.start()
                 last["sync"] = time.time()
+            if time.time() - last.get("privacy", 0) > 1 and (privacy_thread is None or not privacy_thread.is_alive()):
+                last["privacy"] = time.time()
+                privacy_thread = threading.Thread(target=privacy_jobs, name="privacy", daemon=True)
+                privacy_thread.start()
             if tick(last):
                 continue
         except Exception:

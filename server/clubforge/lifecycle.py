@@ -1,0 +1,373 @@
+"""Lebenszyklus der Daten im Worker (SPEC.md § 10.4/10.5): Anonymisierung nach Austritt, Aufbewahrungsfristen, Export.
+
+Anonymisierung 30 Tage nach `deactivated_at` (Abgleich mit der Quelle oder Status von Hand, Trigger aus 0027): Name
+„Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen und Rudel-Mitgliedschaften weg, künftige Zusagen und
+Mitfahrten entfernt (über dieselben Ereignisse wie in der App: Fahrer:in und Mitfahrende werden benachrichtigt, von der
+Warteliste rückt nach), Sitzungen, Push und iCal weg, Zitadel-Konto gelöscht. Nachrichten bleiben ohne Personenbezug;
+mit dem Wunsch nach Art. 17 (Löschanfrage) wird ihr Inhalt gelöscht, der Platzhalter „Nachricht gelöscht“ bleibt.
+Wer innerhalb der Frist wieder eintritt, ist aktiv und fällt aus der Auswahl. Jede Person in eigener Transaktion,
+`anonymized_at` macht den Lauf idempotent.
+
+Aufbewahrung, soweit nicht schon anderswo erledigt (Verzeichnis in docs/betrieb/datenschutz.md): Glocke und
+Zustellaufträge 90 Tage, Sitzungen 90 Tage nach Ablauf, Zusagen 24 Monate nach dem Termin aggregiert
+(occurrence_stats bleibt), erledigte Löschanfragen 2 Jahre, Exporte nach Ablauf.
+"""
+
+import io
+import json
+import logging
+import zipfile
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy import Connection, text
+
+from . import audit
+from .commands import _promote_waitlist, _recount
+from .config import settings
+from .db import engine
+from .ids import uuid7
+from .member_sync import deactivate_access
+from .outbox import emit
+from .rides import RideCancel, RideRef, ride_cancel, ride_leave
+from .zitadel import Zitadel, ZitadelError
+
+log = logging.getLogger("clubforge.lifecycle")
+
+ANON_FIRST, ANON_LAST = "Ehemaliges", "Mitglied"
+ANON_NAME = f"{ANON_FIRST} {ANON_LAST}"
+ANONYMIZE_AFTER = timedelta(days=30)
+EXPORT_TTL = timedelta(hours=48)
+
+# Tabellen mit Zeilen nur dieser Person, die mit der Anonymisierung wegfallen
+OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setting", "notification_pref",
+            "rudel_notification_pref", "event_notification_pref", "member_block", "member_department", "member_role",
+            "rudel_join_request", "notification", "notification_delivery", "push_subscription", "ical_token",
+            "session", "export_job", "member_mail_state", "identity_override"]
+
+
+# ---------------------------------------------------------------- Anonymisierung
+
+
+def due(conn: Connection, now: datetime) -> list[UUID]:
+    return list(conn.execute(text("""
+        SELECT id FROM member WHERE status = 'inactive' AND anonymized_at IS NULL AND deactivated_at <= :cut
+        ORDER BY deactivated_at"""), {"cut": now - ANONYMIZE_AFTER}).scalars())
+
+
+def _drop_commitment(conn: Connection, member_id: UUID, occurrence_id: UUID, now: datetime) -> None:
+    occ = conn.execute(text("""
+        SELECT o.id, o.start_at, coalesce(o.capacity_override, e.capacity) AS capacity, e.rsvp_deadline_min
+        FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = :o FOR UPDATE OF o"""),
+        {"o": occurrence_id}).one()
+    prev = conn.execute(text("SELECT id, status FROM commitment WHERE occurrence_id = :o AND member_id = :m"),
+                        {"o": occurrence_id, "m": member_id}).one_or_none()
+    if prev is None:
+        return
+    conn.execute(text("DELETE FROM commitment_guest WHERE commitment_id = :c"), {"c": prev.id})
+    conn.execute(text("DELETE FROM commitment WHERE id = :c"), {"c": prev.id})
+    # set_by leer: keine Benachrichtigung „Zusage für dich gesetzt“; Nachrücken wie bei einer Absage
+    emit(conn, "CommitmentChanged", "occurrence", occurrence_id, None,
+         {"member_id": member_id, "status": "removed", "previous": prev.status, "set_by": None, "guests": 0})
+    if prev.status in ("going", "waitlist"):
+        before_deadline = now < occ.start_at - timedelta(minutes=occ.rsvp_deadline_min)
+        _promote_waitlist(conn, occurrence_id, occ.capacity, None, promote=prev.status == "going" and before_deadline)
+    _recount(conn, occurrence_id)
+
+
+def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = None) -> dict | None:
+    """Eine Person anonymisieren (ohne Zitadel, das macht `anonymize_due` vorher). None, wenn nichts zu tun ist."""
+    now = now or datetime.now(UTC)
+    m = conn.execute(text("SELECT id, status, deactivated_at, anonymized_at FROM member WHERE id = :m FOR UPDATE"),
+                     {"m": member_id}).one_or_none()
+    if m is None or m.anonymized_at is not None:
+        return None
+    erase = bool(conn.execute(text("""SELECT 1 FROM deletion_request WHERE member_id = :m AND erase_messages
+                                      AND status IN ('open', 'done')"""), {"m": member_id}).first())
+    out = {"commitments": 0, "rides_cancelled": 0, "rides_left": 0, "rudel": 0, "messages_erased": 0}
+
+    future = conn.execute(text("""SELECT c.occurrence_id FROM commitment c JOIN occurrence o ON o.id = c.occurrence_id
+                                  WHERE c.member_id = :m AND o.start_at > :now ORDER BY o.start_at"""),
+                          {"m": member_id, "now": now}).scalars().all()
+    for occ in future:
+        _drop_commitment(conn, member_id, occ, now)
+    out["commitments"] = len(future)
+    for ride in conn.execute(text("""SELECT r.id FROM ride r JOIN occurrence o ON o.id = r.occurrence_id
+                                     WHERE r.driver_id = :m AND r.status = 'active' AND o.end_at > :now"""),
+                             {"m": member_id, "now": now}).scalars().all():
+        ride_cancel(conn, member_id, RideCancel(ride_id=ride))
+        out["rides_cancelled"] += 1
+    for ride in conn.execute(text("""SELECT p.ride_id FROM ride_passenger p JOIN ride r ON r.id = p.ride_id
+                                     JOIN occurrence o ON o.id = r.occurrence_id
+                                     WHERE p.member_id = :m AND o.end_at > :now"""),
+                             {"m": member_id, "now": now}).scalars().all():
+        ride_leave(conn, member_id, RideRef(ride_id=ride))
+        out["rides_left"] += 1
+
+    for rid in conn.execute(text("DELETE FROM rudel_membership WHERE member_id = :m RETURNING rudel_id"),
+                            {"m": member_id}).scalars().all():
+        emit(conn, "RudelMemberLeft", "rudel", rid, None, {"member_id": member_id, "removed_by": None,
+                                                            "source": "anonymized"})
+        out["rudel"] += 1
+
+    if erase:
+        ids = conn.execute(text("""
+            UPDATE message SET body = '', deleted_body = NULL, mention_ids = '[]',
+              deleted_at = coalesce(deleted_at, :now), deleted_by = coalesce(deleted_by, author_id), updated_at = now()
+            WHERE author_id = :m AND (body <> '' OR deleted_body IS NOT NULL) RETURNING id"""),
+            {"m": member_id, "now": now}).scalars().all()
+        if ids:
+            conn.execute(text("UPDATE notification SET body = NULL, updated_at = now() WHERE message_id = ANY(:i)"),
+                         {"i": ids})
+            conn.execute(text("UPDATE notification_delivery SET body = NULL, updated_at = now() "
+                              "WHERE message_id = ANY(:i)"), {"i": ids})
+        out["messages_erased"] = len(ids)
+
+    deactivate_access(conn, member_id)
+    for t in OWN_ROWS:
+        conn.execute(text(f"DELETE FROM {t} WHERE member_id = :m"), {"m": member_id})
+    conn.execute(text("""
+        UPDATE member SET display_name = :n, first_name = :f, last_name = :l, email = NULL, external_id = NULL,
+          zitadel_sub = NULL, idp_email = NULL, idp_locked = false, joined_year = NULL, avatar_color = NULL,
+          is_club_admin = false, anonymized_at = :now, updated_at = now()
+        WHERE id = :m"""), {"n": ANON_NAME, "f": ANON_FIRST, "l": ANON_LAST, "now": now, "m": member_id})
+    conn.execute(text("""UPDATE deletion_request SET status = 'done', done_at = :now, updated_at = now(),
+                           admin_note = coalesce(admin_note, 'anonymisiert')
+                         WHERE member_id = :m AND status = 'open'"""), {"m": member_id, "now": now})
+    audit.write(conn, None, "member.anonymize", "member", member_id,
+                before={"deactivated_at": m.deactivated_at}, after={**out, "erase_messages": erase})
+    emit(conn, "MemberAnonymized", "member", member_id, None, {**out, "erase_messages": erase})
+    return out
+
+
+def anonymize_due(now: datetime | None = None, only: list[UUID] | None = None, z: Zitadel | None = None) -> int:
+    """Alle fälligen Personen; das Zitadel-Konto zuerst, damit kein verwaistes Konto bleibt. Scheitert Zitadel, bleibt
+    die Person für den nächsten Lauf liegen und die Vereins-Admins sehen einen Konflikt."""
+    now = now or datetime.now(UTC)
+    with engine.connect() as conn:
+        ids = [i for i in due(conn, now) if only is None or i in only]
+    done = 0
+    for mid in ids:
+        with engine.connect() as conn:
+            sub = conn.execute(text("SELECT zitadel_sub FROM member WHERE id = :m"), {"m": mid}).scalar()
+        if sub:
+            try:
+                z = z or Zitadel()
+                z.delete(sub)
+            except ZitadelError as e:
+                log.warning("Zitadel-Konto von %s nicht gelöscht: %s", mid, e)
+                with engine.begin() as conn:
+                    conn.execute(text("""
+                        INSERT INTO sync_conflict (id, kind, key, member_ids, detail)
+                        VALUES (:id, 'provisioning', :k, ARRAY[CAST(:m AS uuid)], :d)
+                        ON CONFLICT (kind, key) DO UPDATE SET detail = excluded.detail, last_seen_at = now(),
+                          resolved_at = NULL, resolution = NULL"""),
+                        {"id": uuid7(), "k": f"anonymize:{mid}", "m": str(mid),
+                         "d": f"Anonymisierung wartet: Zitadel-Konto nicht gelöscht ({str(e)[:200]})"})
+                continue
+        with engine.begin() as conn:
+            if anonymize_member(conn, mid, now) is not None:
+                done += 1
+            conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolution = 'behoben'
+                                 WHERE kind = 'provisioning' AND key = :k AND resolved_at IS NULL"""),
+                         {"k": f"anonymize:{mid}"})
+    if done:
+        log.info("%d ehemalige Mitglieder anonymisiert", done)
+    return done
+
+
+# ---------------------------------------------------------------- Aufbewahrung
+
+
+def retention(conn: Connection, now: datetime | None = None) -> dict:
+    """Fristen aus § 10.4, die kein anderer Job erledigt (Meldungen, Sperren und Audit-Log: moderation.housekeeping;
+    gelöschte Nachrichten, Gästenamen und Sync-Fenster: worker.refresh_windows)."""
+    now = now or datetime.now(UTC)
+    out = {}
+    out["notifications"] = conn.execute(text("DELETE FROM notification WHERE created_at < :t"),
+                                        {"t": now - timedelta(days=90)}).rowcount
+    out["deliveries"] = conn.execute(text("DELETE FROM notification_delivery WHERE created_at < :t"),
+                                     {"t": now - timedelta(days=90)}).rowcount
+    out["sessions"] = conn.execute(text("""DELETE FROM session WHERE least(coalesce(revoked_at, 'infinity'),
+                                             expires_at, max_expires_at) < :t"""),
+                                   {"t": now - timedelta(days=90)}).rowcount
+    # Zusagen 24 Monate nach dem Termin: Zählungen festhalten, dann Zusagen und Gäste löschen
+    cut = now - timedelta(days=730)
+    conn.execute(text("""
+        INSERT INTO occurrence_stats (id, going, maybe, declined, waitlist, guests, updated_at)
+        SELECT o.id, c.going, c.maybe, c.declined, c.waitlist, c.guests, now()
+        FROM occurrence o CROSS JOIN LATERAL cf_occurrence_counts(o.id) c
+        WHERE o.end_at < :cut AND EXISTS (SELECT 1 FROM commitment x WHERE x.occurrence_id = o.id)
+        ON CONFLICT (id) DO UPDATE SET going = excluded.going, maybe = excluded.maybe, declined = excluded.declined,
+          waitlist = excluded.waitlist, guests = excluded.guests, updated_at = now()"""), {"cut": cut})
+    conn.execute(text("""DELETE FROM commitment_guest g USING occurrence o
+                         WHERE o.id = g.occurrence_id AND o.end_at < :cut"""), {"cut": cut})
+    out["commitments"] = conn.execute(text("""DELETE FROM commitment c USING occurrence o
+                                              WHERE o.id = c.occurrence_id AND o.end_at < :cut"""),
+                                      {"cut": cut}).rowcount
+    out["deletion_requests"] = conn.execute(text("""DELETE FROM deletion_request WHERE status <> 'open'
+                                                    AND coalesce(done_at, updated_at) < :t"""),
+                                            {"t": now - timedelta(days=730)}).rowcount
+    conn.execute(text("""UPDATE export_job SET status = 'expired', data = NULL
+                         WHERE status = 'ready' AND expires_at < :now"""), {"now": now})
+    conn.execute(text("DELETE FROM export_job WHERE created_at < :t"), {"t": now - timedelta(days=30)})
+    return out
+
+
+# ---------------------------------------------------------------- Datenexport (§ 10.5)
+
+
+def _rows(conn: Connection, sql: str, **params) -> list[dict]:
+    return [dict(r) for r in conn.execute(text(sql), params).mappings()]
+
+
+def _optional(conn: Connection, table: str) -> bool:
+    return conn.execute(text("SELECT to_regclass(:t) IS NOT NULL"), {"t": table}).scalar()
+
+
+def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
+    """Alles, was zur Person gehört, als Dateiname → JSON-Inhalt. Nur eigene Zeilen, keine fremden Inhalte: Bei
+    Nachrichten nur die selbst geschriebenen, bei Meldungen nicht den gemeldeten Inhalt, keine Glocke (ihre Texte
+    zitieren Nachrichten anderer), bei Umfragen nicht die Frage."""
+    m = dict(member_id=member_id)
+    files: dict[str, object] = {}
+    files["profil.json"] = {
+        "mitglied": _rows(conn, """SELECT id, display_name, first_name, last_name, email, status, joined_year,
+                                          external_id, is_club_admin, created_at, deactivated_at
+                                   FROM member WHERE id = :member_id""", **m)[0],
+        "adressen": _rows(conn, "SELECT email_normalized, source, priority FROM member_email WHERE member_id = "
+                                ":member_id ORDER BY priority", **m),
+        "profilfelder": _rows(conn, "SELECT field, value, visibility, updated_at FROM member_profile_field "
+                                    "WHERE member_id = :member_id", **m),
+        "freigaben_verlauf": _rows(conn, "SELECT field, old_visibility, new_visibility, at FROM consent_log "
+                                         "WHERE member_id = :member_id ORDER BY at", **m),
+        "abteilungen": _rows(conn, """SELECT d.name FROM member_department md
+                                      JOIN department d ON d.id = md.department_id
+                                      WHERE md.member_id = :member_id""", **m),
+        "vereinsrollen": _rows(conn, """SELECT r.name FROM member_role mr JOIN club_role r ON r.id = mr.club_role_id
+                                        WHERE mr.member_id = :member_id""", **m),
+        "rudel": _rows(conn, """SELECT r.name, rm.role, rm.source, rm.created_at FROM rudel_membership rm
+                                JOIN rudel r ON r.id = rm.rudel_id WHERE rm.member_id = :member_id""", **m),
+    }
+    files["zusagen.json"] = _rows(conn, """
+        SELECT c.status, c.waitlist_pos, c.comment, c.created_at, c.updated_at, o.start_at,
+               coalesce(o.title_override, e.title) AS termin,
+               (SELECT coalesce(json_agg(json_build_object('name', g.name, 'notiz', g.note) ORDER BY g.pos), '[]')
+                FROM commitment_guest g WHERE g.commitment_id = c.id) AS gaeste
+        FROM commitment c JOIN occurrence o ON o.id = c.occurrence_id JOIN event e ON e.id = o.event_id
+        WHERE c.member_id = :member_id ORDER BY o.start_at""", **m)
+    files["nachrichten.json"] = _rows(conn, """
+        SELECT msg.id, msg.conversation_id, c.kind AS unterhaltung, msg.body, msg.reply_to_id,
+               msg.created_at, msg.edited_at, msg.deleted_at
+        FROM message msg JOIN conversation c ON c.id = msg.conversation_id
+        WHERE msg.author_id = :member_id ORDER BY msg.created_at""", **m)
+    files["reaktionen.json"] = {
+        "nachrichten": _rows(conn, "SELECT message_id, emoji, created_at FROM message_reaction "
+                                   "WHERE member_id = :member_id", **m),
+        "neuigkeiten": _rows(conn, "SELECT news_post_id, emoji, created_at FROM news_reaction "
+                                   "WHERE member_id = :member_id", **m),
+    }
+    files["umfragen.json"] = _rows(conn, """
+        SELECT v.poll_id, p.kind, o.label AS option, o.starts_at, v.answer, v.anonymous, v.created_at, v.updated_at
+        FROM poll_vote v JOIN poll p ON p.id = v.poll_id JOIN poll_option o ON o.id = v.option_id
+        WHERE v.member_id = :member_id ORDER BY v.created_at""", **m)
+    files["mitfahrten.json"] = {
+        "als_fahrer": _rows(conn, """SELECT r.depart_at, r.meeting_point, r.seats, r.note, r.return_at, r.status,
+                                            r.cancel_reason, r.created_at FROM ride r WHERE r.driver_id = :member_id
+                                     ORDER BY r.depart_at""", **m),
+        "als_mitfahrer": _rows(conn, """SELECT r.depart_at, r.meeting_point, p.joined_at FROM ride_passenger p
+                                        JOIN ride r ON r.id = p.ride_id WHERE p.member_id = :member_id
+                                        ORDER BY r.depart_at""", **m),
+    }
+    files["neuigkeiten.json"] = _rows(conn, """
+        SELECT id, title, body, audience, important, published, published_at, created_at, edited_at
+        FROM news_post WHERE author_id = :member_id ORDER BY created_at""", **m)
+    files["termine.json"] = _rows(conn, """SELECT id, title, description, created_at, deleted_at FROM event
+                                           WHERE created_by = :member_id ORDER BY created_at""", **m)
+    files["einstellungen.json"] = {
+        "benachrichtigungen": _rows(conn, "SELECT event_type, push, mail, bell FROM notification_pref "
+                                          "WHERE member_id = :member_id", **m),
+        "ruhezeit": _rows(conn, "SELECT quiet_enabled, quiet_from, quiet_to FROM member_setting "
+                                "WHERE member_id = :member_id", **m),
+        "rudel": _rows(conn, "SELECT rudel_id, subscribe_new_topics FROM rudel_notification_pref "
+                             "WHERE member_id = :member_id", **m),
+        "termine": _rows(conn, "SELECT event_id, notify_new_occurrences, reminder_min FROM event_notification_pref "
+                               "WHERE member_id = :member_id", **m),
+        "unterhaltungen": _rows(conn, "SELECT conversation_id, notify_level, archived, joined_at FROM "
+                                      "conversation_participant WHERE member_id = :member_id", **m),
+        "blockiert": _rows(conn, """SELECT x.display_name, b.created_at FROM member_block b
+                                    JOIN member x ON x.id = b.blocked_member_id WHERE b.member_id = :member_id""", **m),
+    }
+    files["geraete.json"] = {
+        "sitzungen": _rows(conn, """SELECT kind, device_name, platform, app_version, created_at, last_used_at,
+                                           revoked_at FROM session WHERE member_id = :member_id ORDER BY created_at""",
+                           **m),
+        "push": _rows(conn, """SELECT device_name, user_agent, split_part(endpoint, '/', 3) AS dienst, created_at
+                               FROM push_subscription WHERE member_id = :member_id""", **m),
+    }
+    files["loeschanfragen.json"] = _rows(conn, """SELECT erase_messages, note, status, created_at, done_at
+                                                  FROM deletion_request WHERE member_id = :member_id""", **m)
+    if _optional(conn, "report"):  # Meldungen (Moderation, Migration 0021)
+        files["meldungen.json"] = _rows(conn, """SELECT target_type, reason, comment, status, outcome, created_at,
+                                                        decided_at FROM report WHERE reporter_id = :member_id
+                                                 ORDER BY created_at""", **m)
+    return files
+
+
+README = """Datenexport aus {club}
+
+Erstellt am {at} für {name}. Die Dateien sind JSON (UTF-8):
+
+profil.json         Stammdaten, Adressen, Profilfelder, Verlauf der Freigaben, Abteilungen, Rollen, Rudel
+zusagen.json        Zusagen zu Terminen, mit Gästen
+nachrichten.json    selbst geschriebene Nachrichten
+reaktionen.json     eigene Reaktionen
+umfragen.json       eigene Stimmen
+mitfahrten.json     angebotene Fahrten und Mitfahrten
+neuigkeiten.json    selbst geschriebene Neuigkeiten
+termine.json        selbst angelegte Termine
+einstellungen.json  Benachrichtigungen, Ruhezeit, Unterhaltungen, Blockierungen
+geraete.json        Sitzungen und Push-Geräte
+loeschanfragen.json Löschanfragen
+meldungen.json      eigene Meldungen (ohne den gemeldeten Inhalt), falls vorhanden
+
+Stammdaten wie Name und Austrittsdatum kommen aus der Mitgliederverwaltung des Vereins;
+dort lassen sie sich berichtigen.
+"""
+
+
+def export_zip(conn: Connection, member_id: UUID, now: datetime) -> bytes:
+    files = build_export(conn, member_id)
+    name = files["profil.json"]["mitglied"]["display_name"]  # type: ignore[index]
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("LIESMICH.txt", README.format(club=settings.club_name, at=now.isoformat(timespec="minutes"),
+                                                 name=name))
+        for fn, content in files.items():
+            z.writestr(fn, json.dumps(content, ensure_ascii=False, indent=2, default=str))
+    return buf.getvalue()
+
+
+def export_once(now: datetime | None = None) -> int:
+    """Wartende Exporte bauen; danach Glocke „Export bereit“ (Ereignis DataExportReady)."""
+    now = now or datetime.now(UTC)
+    n = 0
+    while True:
+        with engine.begin() as conn:
+            job = conn.execute(text("""SELECT id, member_id FROM export_job WHERE status = 'queued'
+                                       ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED""")).one_or_none()
+            if job is None:
+                return n
+            try:
+                with conn.begin_nested():
+                    data = export_zip(conn, job.member_id, now)
+            except Exception as e:
+                log.exception("Export %s fehlgeschlagen", job.id)
+                conn.execute(text("""UPDATE export_job SET status = 'failed', error = :e, finished_at = now()
+                                     WHERE id = :id"""), {"e": type(e).__name__, "id": job.id})
+                continue
+            conn.execute(text("""UPDATE export_job SET status = 'ready', data = :d, size = :s, finished_at = now(),
+                                   expires_at = :exp WHERE id = :id"""),
+                         {"d": data, "s": len(data), "exp": now + EXPORT_TTL, "id": job.id})
+            emit(conn, "DataExportReady", "member", job.member_id, job.member_id, {"export_id": job.id})
+            n += 1

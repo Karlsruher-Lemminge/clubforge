@@ -725,3 +725,19 @@ def integration_notice(ctx: Ctx) -> Iterable[Notice]:
                           {"a": p["audience"], "r": p.get("rudel_ids") or []}).scalars()
     for m in sorted(to, key=str):
         yield Notice(m, f"Integration {p['name']}: {p['title']}", p.get("body"), p.get("url") or "/")
+
+
+def deletion_request(ctx: Ctx) -> Iterable[Notice]:
+    """„Konto und Daten löschen“ aus der App (SPEC-v2 § 3.7): an alle aktiven Vereins-Admins außer der Person selbst."""
+    p = ctx.payload
+    name = ctx.conn.execute(text("SELECT display_name FROM member WHERE id = :m"), {"m": ctx.aggregate_id}).scalar()
+    body = f"{name or 'Ein Mitglied'} bittet darum, Konto und Daten zu löschen"
+    body += " – auch die Inhalte der eigenen Nachrichten." if p.get("erase_messages") else "."
+    for m in ctx.conn.execute(text("""SELECT id FROM member WHERE status = 'active' AND is_club_admin AND id <> :me
+                                      ORDER BY id"""), {"me": ctx.aggregate_id}).scalars():
+        yield Notice(m, "Löschanfrage", body, "/admin/loeschanfragen")
+
+
+def data_export_ready(ctx: Ctx) -> Iterable[Notice]:
+    yield Notice(ctx.aggregate_id, "Datenexport bereit", "Dein Export liegt 48 Stunden zum Herunterladen bereit.",
+                 "/profil/daten")

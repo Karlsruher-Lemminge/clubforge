@@ -1,0 +1,54 @@
+{% extends "legal_base.html" %}
+{% block title %}Datenschutz{% endblock %}
+{% block heading %}Datenschutz in der App{% endblock %}
+{% block content %}
+<p>Diese Hinweise gelten für die App und die Web-App des Vereins unter {{ host }}. Sie ergänzen die
+Datenschutzinformation des Vereins zur Mitgliedschaft.</p>
+
+<h2>Verantwortlich</h2>
+<p>{{ club }}<br>{{ address }}<br>
+Kontakt für Datenschutzfragen: {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}{{ contact }}{% endif %}</p>
+
+<h2>Welche Daten und wozu</h2>
+<table>
+  <tr><th>Daten</th><th>Zweck</th><th>Rechtsgrundlage</th></tr>
+  <tr><td>Name, E-Mail-Adressen, Status, Abteilungen aus der Mitgliederverwaltung</td><td>Anmeldung, Verzeichnis, Gruppen</td><td>Mitgliedschaft (Art. 6 Abs. 1 lit. b DSGVO)</td></tr>
+  <tr><td>Termine, Zusagen, Mitfahrten, Nachrichten, Umfragen, Neuigkeiten</td><td>Training und Vereinsleben organisieren</td><td>Mitgliedschaft (Art. 6 Abs. 1 lit. b DSGVO)</td></tr>
+  <tr><td>Freiwillige Profilangaben (z. B. Telefon, Geburtstag)</td><td>Austausch unter Mitgliedern</td><td>Einwilligung je Feld, jederzeit widerrufbar (Art. 6 Abs. 1 lit. a DSGVO)</td></tr>
+  <tr><td>Push-Benachrichtigungen</td><td>Hinweise aufs Gerät</td><td>Einwilligung über die Berechtigung des Geräts</td></tr>
+  <tr><td>Sitzungen, Geräte, Protokoll von Verwaltungsaktionen</td><td>Sicherheit und Nachvollziehbarkeit</td><td>Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO)</td></tr>
+</table>
+<p>Es gibt kein Tracking und keine Werbung.</p>
+
+<h2>Wer die Daten sieht</h2>
+<ul>
+  <li>Mitglieder sehen, was zu ihren Gruppen, Terminen und Unterhaltungen gehört. Freiwillige Profilangaben sieht nur,
+    wen du je Feld auswählst.</li>
+  <li>Admins des Vereins bzw. einer Gruppe, soweit es ihre Aufgabe erfordert (z. B. Meldungen prüfen).</li>
+  <li>Der Server wird für den Verein betrieben [Name des Hosting-Anbieters, Serverstandort]; mit dem Anbieter besteht
+    ein Vertrag zur Auftragsverarbeitung.</li>
+  <li>Für Push-Benachrichtigungen erhalten die Dienste von Apple, Google bzw. Mozilla eine Geräteadresse und einen
+    Kurztext.</li>
+</ul>
+
+<h2>Wie lange</h2>
+<ul>
+  <li>Nach dem Austritt: Zugang sofort gesperrt, nach 30 Tagen anonymisiert (Name, Profil, Adressen, Einstellungen,
+    Gruppen, künftige Zusagen und Mitfahrten). Nachrichten bleiben ohne Namen erhalten, auf Wunsch ohne Inhalt.</li>
+  <li>Glocke 90 Tage, gelöschte Nachrichten 30 Tage, Zusagen 24 Monate nach dem Termin (danach nur noch Zählungen),
+    Meldungen 12 Monate nach Abschluss, Protokoll der Verwaltung 2 Jahre, Sitzungen 90 Tage nach Ablauf,
+    Datensicherungen 30 Tage.</li>
+</ul>
+
+<h2>Deine Rechte</h2>
+<ul>
+  <li><strong>Auskunft und Datenübertragbarkeit:</strong> In der App unter Profil › Meine Daten herunterladen (ZIP mit JSON).</li>
+  <li><strong>Berichtigung:</strong> Profilangaben selbst in der App; Name und Adresse über die Mitgliederverwaltung des Vereins.</li>
+  <li><strong>Löschung:</strong> siehe <a href="{{ deletion_url }}">Konto und Daten löschen</a>.</li>
+  <li><strong>Widerruf:</strong> Freigaben und Benachrichtigungen jederzeit im Profil.</li>
+  <li><strong>Beschwerde</strong> bei einer Aufsichtsbehörde für den Datenschutz, z. B. der des Bundeslandes, in dem der Verein seinen Sitz hat.</li>
+</ul>
+
+<p class="note">Standardtext der Software clubforge. Der Verein ergänzt die Angaben in eckigen Klammern oder verweist
+auf eine eigene Seite.</p>
+{% endblock %}

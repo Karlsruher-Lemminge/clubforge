@@ -55,6 +55,8 @@ export interface ClubManifest {
   unavailable?: string[];
   /** Kartenkacheln vom Vereinsserver (SPEC.md § 8.8); `false` = Strecken ohne Hintergrundkarte. */
   maps: ClubMaps | false;
+  /** Datenschutz, Impressum, Kontolöschung (SPEC-plattform § 5.1); fehlt bei älteren Servern und gespeicherten Manifesten. */
+  legal?: ClubLegal;
 }
 
 export interface ClubMaps {
@@ -68,6 +70,12 @@ export interface ClubMaps {
   attribution: string;
   attribution_url: string | null;
   build: string | null;
+}
+
+export interface ClubLegal {
+  privacy: string | null;
+  imprint: string | null;
+  account_deletion: string | null;
 }
 
 /** Heutiges Aussehen der App; fehlende Felder im Manifest werden damit gefüllt. */
@@ -155,6 +163,17 @@ function maps(v: unknown): ClubMaps | false {
   };
 }
 
+/** Links unter `legal`: nur https; Unbrauchbares fällt weg, statt das ganze Manifest abzulehnen. */
+function legal(v: unknown): ClubLegal {
+  const o = isObj(v) ? v : {};
+  const link = (x: unknown) => {
+    const s = str(x);
+    return s && isHttps(s) ? s : null;
+  };
+  const privacy = isObj(o.privacy) ? (o.privacy.de ?? Object.values(o.privacy)[0]) : o.privacy;
+  return { privacy: link(privacy), imprint: link(o.imprint), account_deletion: link(o.account_deletion) };
+}
+
 function colors(v: unknown, fallback: ThemeColors): ThemeColors {
   if (v === undefined) return fallback;
   if (!isObj(v)) throw new ClubError('invalid_manifest');
@@ -225,6 +244,7 @@ export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
     attachments: raw.attachments === true,
     unavailable: Array.isArray(raw.unavailable) ? raw.unavailable.filter((m): m is string => typeof m === 'string') : [],
     maps: maps(raw.maps),
+    legal: legal(raw.legal),
   };
 }
 

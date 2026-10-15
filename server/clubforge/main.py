@@ -19,6 +19,7 @@ from . import (
     members_admin,
     moderation,
     news,
+    privacy,
     profile,
     push,
     search,
@@ -63,6 +64,7 @@ app.include_router(files.router, dependencies=[club_config.module_gate("attachme
 app.include_router(club_admin.router)
 # Mitgliederquelle (F-ADM-04): easyVerein/CSV, Probelauf, Konflikte
 app.include_router(members_admin.router)
+app.include_router(privacy.router)
 
 
 @app.get("/api/v1/healthz")
