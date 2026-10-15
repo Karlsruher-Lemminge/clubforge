@@ -17,10 +17,15 @@ Ein Dienstkonto steht für ein Werkzeug. Es hat einen Namen, Rechte und optional
 es nur Termine dieses Rudels (und vereinsweite), schreibt Erweiterungsdaten nur an dieses Rudel, seine Termine und
 seine Mitglieder und benachrichtigt nur dieses Rudel.
 
+**Private Rudel sieht kein Dienstkonto** (wie auch Vereins-Admins sie nicht sehen): keine Termine, die nur an private
+Rudel gehen, keine Mitglieder, Beitritte oder Austritte, keine Erweiterungsdaten und keine Benachrichtigungen dorthin,
+und private Rudel tauchen in `rudel_ids` nicht auf. Auf ein privates Rudel lässt sich ein Konto nicht beschränken; wird
+das Rudel eines beschränkten Kontos später privat, sieht das Konto nur noch Vereinstermine.
+
 | Recht | Erlaubt |
 |---|---|
-| `events:read` | Termine lesen (an den Verein und an Rudel, nie private), Webhooks zu Terminen und Zusagen |
-| `members:read` | Mitglieder lesen, nur Felder mit Freigabe „alle Mitglieder“; Webhooks zu Rudel-Mitgliedschaften |
+| `events:read` | Termine lesen (an den Verein und an nicht private Rudel, nie private Termine), Webhooks zu Terminen und Zusagen |
+| `members:read` | Mitglieder lesen, nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; Webhooks zu Rudel-Mitgliedschaften |
 | `news:read` | Webhook „Neuigkeit veröffentlicht“ |
 | `notify:send` | Benachrichtigungen senden (`POST /notify`) |
 | `ext:write:<namespace>` | Erweiterungsdaten im eigenen Namespace schreiben, lesen und löschen |
@@ -72,9 +77,10 @@ PUT /ext/halle/ui.card/heute
 {"owner_type": "club", "data": {"v": 1, "title": "Hallenbelegung", "text": "**Halle 1** ist ab 18 Uhr frei."}}
 ```
 
-Grenzen: `data` höchstens 16 KB, 50 Einträge je Namespace und Besitzer, Namespace `^[a-z][a-z0-9-]{1,39}$`, Typ
-`^[a-z][a-z0-9_.-]{0,39}$`, Schlüssel bis 100 Zeichen. Löschen ist weich: Die Einträge verschwinden aus der App und
-werden beim nächsten Sync von den Geräten entfernt. Wird der Besitzer gelöscht (Termin, Einzeltermin), gehen seine
+Grenzen: `data` höchstens 16 KB, 50 Einträge je Namespace und Besitzer, je Namespace insgesamt höchstens 5000 Einträge
+und 2 MB (sonst `422 namespace_full`), Namespace `^[a-z][a-z0-9-]{1,39}$`, Typ `^[a-z][a-z0-9_.-]{0,39}$`, Schlüssel bis
+100 Zeichen. Löschen ist weich: Die Einträge verschwinden aus der App und werden beim nächsten Sync von den Geräten
+entfernt; nach 30 Tagen löscht clubforge sie endgültig. Wird der Besitzer gelöscht (Termin, Einzeltermin), gehen seine
 Einträge mit. Admins können unter **Integrationen › Erweiterungsdaten** alle Einträge eines Namespace löschen.
 
 Eigene Typen (alles ohne `ui.`) speichert clubforge nur, die App zeigt sie nicht an.
@@ -108,7 +114,11 @@ Ausdrücke, kein HTML und kein Skript. Ältere Apps blenden Bausteine einer neue
 **Knopf**: Drückt ein Mitglied den Knopf, geht das als Command `ext.action` in die Warteschlange der App (auch
 offline, wird später gesendet). Der Server prüft, dass die Person den Baustein sieht und die Aktion dort steht, und
 schickt dem Dienstkonto, dem der Baustein gehört, den Webhook `ExtensionAction` (das Konto muss ihn abonniert haben).
-Ein Knopfdruck, der mehrfach gesendet wird, zählt einmal.
+Ein Knopfdruck, der mehrfach gesendet wird, zählt einmal. Je Person und Baustein höchstens 10 Knopfdrücke pro Minute;
+darüber lehnt der Server ab (`429 rate_limited` im Ergebnis des Commands).
+
+Links im `text` eines Bausteins sind nur mit `https` klickbar, andere bleiben Text; neben dem Linktext zeigt die App den
+Host (wie bei `ui.menu`), damit niemand einem harmlos benannten Link auf eine fremde Seite folgt.
 
 ### Benachrichtigungen
 
@@ -118,9 +128,14 @@ POST /notify
  "rudel_ids": ["‹rudel-id›"], "url": "/rudel"}
 ```
 
-Titel bis 80, Text bis 300 Zeichen, `url` ist ein Pfad in der App. Die Glocke zeigt „Integration ‹Name›: ‹Titel›“; Push
-gibt es je nach Einstellung der Person (Ereignis „Hinweis einer Integration“, abschaltbar). Mit Rudel-Beschränkung nur
-an das eigene Rudel.
+Titel bis 80, Text bis 300 Zeichen, `url` ist ein Pfad in der App (`/…`, nie `//host`). Die Glocke zeigt
+„Integration ‹Name›: ‹Titel›“; Push gibt es je nach Einstellung der Person (Ereignis „Hinweis einer Integration“,
+abschaltbar). Mit Rudel-Beschränkung nur an das eigene Rudel, nie an private Rudel (`422 invalid_rudel`).
+
+Eigenes **Kontingent** je Dienstkonto, unabhängig vom Rate-Limit der API: höchstens 6 Benachrichtigungen je Stunde, an
+den ganzen Verein (`audience: club`) höchstens 2 am Tag. Darüber antwortet die API mit `429 notify_limit` und
+`Retry-After`. Gleicher Titel und Text binnen einer Stunde gilt als **Dublette** (etwa eine Wiederholung nach einem
+Netzfehler): Antwort `200` mit `{"id": "‹ID der ersten›", "duplicate": true}`, es geht nichts ein zweites Mal hinaus.
 
 ## Webhooks
 
@@ -140,14 +155,16 @@ Jede Zustellung ist ein `POST` mit JSON:
 |---|---|---|
 | `EventCreated`, `EventUpdated`, `EventDeleted` | `events:read` | `event_id` |
 | `OccurrenceChanged`, `OccurrenceRescheduled`, `OccurrenceCancelled`, `OccurrenceUncancelled`, `OccurrenceDeleted` | `events:read` | `occurrence_id`, `event_id` |
-| `CommitmentChanged` | `events:read` | `occurrence_id`, `event_id`, `member_id`, `status` (`going`, `maybe`, `declined`, `waitlist`), `previous`, `guests` |
+| `CommitmentChanged` | `events:read` | `occurrence_id`, `event_id`, `member_id`, `status` (`going`, `maybe`, `declined`, `waitlist`), `previous`, `guests`; bei eingeschränkter Teilnehmerliste nur `occurrence_id`, `event_id`, `counts` (`going`, `maybe`, `waitlist`, `guests`) |
 | `NewsPublished` | `news:read` | `news_post_id`, `audience`, `rudel_ids` |
 | `RudelMemberJoined`, `RudelMemberAdded`, `RudelMemberLeft` | `members:read` | `rudel_id`, `member_id` |
 | `ExtensionAction` | – (nur das besitzende Konto) | `record_id`, `namespace`, `type`, `key`, `owner_type`, `owner_id`, `action`, `member_id` |
 
 Die Nutzlast enthält bewusst nur IDs und Zustände; Einzelheiten holt das Werkzeug über die API mit seinen Rechten.
-Private Termine, Kommentare zu Zusagen und Mitgliedschaften in privaten Rudeln gehen nie hinaus. Ein Konto mit
-Rudel-Beschränkung bekommt nur Ereignisse seines Rudels (und vereinsweite Termine).
+Private Termine, Termine und Neuigkeiten nur an private Rudel, Kommentare zu Zusagen und Mitgliedschaften in privaten
+Rudeln gehen nie hinaus. Sieht die Teilnehmerliste eines Termins nur die Verantwortlichen, enthält `CommitmentChanged`
+keine Person, nur die Zählung. Ein Konto mit Rudel-Beschränkung bekommt nur Ereignisse seines Rudels (und vereinsweite
+Termine).
 
 ### Kopfzeilen und Signatur
 
@@ -194,8 +211,11 @@ curl -sS https://hooks.example.org/clubforge -H 'Content-Type: application/json'
 
 ### Zustellung, Wiederholung, Abschalten
 
-- Erfolg ist jede Antwort `2xx` innerhalb von 10 Sekunden. Weiterleitungen (`3xx`) werden **nicht** verfolgt und
-  zählen als Fehler.
+- Erfolg ist jede Antwort `2xx`. Jede Zustellung hat **15 Sekunden insgesamt** (Verbinden, TLS, Senden, Lesen), auch
+  wenn der Empfänger die Antwort langsam tröpfeln lässt. Bis zu 4 Zustellungen laufen gleichzeitig; ein langsamer
+  Empfänger hält die anderen nicht auf. Weiterleitungen (`3xx`) werden **nicht** verfolgt und zählen als Fehler.
+- Vor jeder Zustellung prüft clubforge erneut, ob Abo und Konto noch bestehen, die Ereignisart noch abonniert ist und
+  das Konto das nötige Recht noch hat; sonst wird die Zustellung **abgebrochen** (`cancelled`) statt gesendet.
 - Wiederholung nach 1 min, 5 min, 30 min, 2 h, 6 h und 12 h; nach 7 Versuchen gilt die Zustellung als fehlgeschlagen.
 - Nach 20 Fehlversuchen in Folge schaltet clubforge das Abo ab; die Admin-Seite zeigt den Grund und schaltet es
   wieder ein. Ein Erfolg setzt den Zähler zurück.
@@ -206,8 +226,13 @@ curl -sS https://hooks.example.org/clubforge -H 'Content-Type: application/json'
 
 Nur `https` auf Port 443, ohne Zugangsdaten in der Adresse. Ziele im eigenen Netz sind gesperrt: `localhost`, Namen
 ohne Punkt, `.local`, `.internal`, private, Loopback-, Link-local-, CGNAT- und Multicast-Adressen, auch als
-IPv4-in-IPv6. clubforge löst den Namen bei jeder Zustellung selbst auf, prüft alle Adressen und verbindet sich mit einer
-geprüften (kein Umweg über DNS-Rebinding). Proxy-Variablen der Umgebung werden ignoriert.
+IPv4-in-IPv6. Bei NAT64 (`64:ff9b::/96`) zählt die eingebettete IPv4; `64:ff9b:1::/48`, 6to4 (`2002::/16`) und Teredo
+(`2001::/32`) sind gesperrt. clubforge löst den Namen bei jeder Zustellung selbst auf, prüft alle Adressen und verbindet
+sich mit einer geprüften (kein Umweg über DNS-Rebinding). Proxy-Variablen der Umgebung werden ignoriert.
+
+`CF_WEBHOOK_EXTRA_HOSTS` (`host:port`, durch Komma getrennt) erlaubt zusätzliche Ziele auch per http. Das ist **nur für
+Tests** mit einem eigenen Empfänger gedacht und darf **nie in Produktion** gesetzt werden: es hebelt den Schutz vor
+internen Zielen aus. `CF_PUSH_EXTRA_HOSTS` gilt nur für Push, nicht für Webhooks.
 
 ## Beispiel
 
