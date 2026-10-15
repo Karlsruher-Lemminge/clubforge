@@ -736,6 +736,17 @@ def test_rest_easyverein_needs_token_and_dry_run(client, restore_source):
     assert api(client, ADA, "POST", "/runs", {"dry_run": False}).json()["code"] == "dry_run_required"
 
 
+def test_rest_new_easyverein_url_drops_the_token(client, restore_source):
+    """M3: Das Token gehört zur Adresse von easyVerein; eine neue Adresse braucht ein neues Token."""
+    assert api(client, ADA, "PUT", "", {"kind": "easyverein", "token": "t" * 40}).json()["has_token"] is True
+    r = api(client, ADA, "PUT", "", {"kind": "easyverein",
+                                      "config": {"easyverein_url": "https://ev.example.org/api/v2.0"}}).json()
+    assert r["has_token"] is False
+    r = api(client, ADA, "PUT", "", {"kind": "easyverein", "token": "u" * 40,
+                                      "config": {"easyverein_url": "https://ev.example.org/api/v2.0"}}).json()
+    assert r["has_token"] is True
+
+
 def test_rest_resolve_login_conflict(client, owner):
     """Abgelehnte Anmeldung (Seed) einem Mitglied zuordnen: protokolliertes Override, Login landet dort."""
     with owner.connect() as c:
