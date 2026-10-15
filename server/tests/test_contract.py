@@ -24,7 +24,8 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "rudel_join_request", "rudel_capability_grant", "place", "occurrence_responsible",
               "conversation_participant", "member_block", "member_profile_field", "consent_log",
               "sync_member_public", "sync_member_rudel_field", "member_department", "notification_pref",
-              "member_setting", "rudel_notification_pref", "event_notification_pref", "notification_delivery"]
+              "member_setting", "rudel_notification_pref", "event_notification_pref", "notification_delivery",
+              "poll", "poll_option", "poll_vote", "poll_result"]
 
 
 @pytest.fixture(scope="module")
@@ -155,3 +156,22 @@ def test_personas_sanity(vis):
     assert len(s_eva["message"]) < len(s_mia["message"])
     assert any(not vis.ds.rows["occurrence"][o]["in_window"] for o in s_mia["occurrence"]), \
         "eigene Zusage außerhalb des Fensters fehlt"
+
+
+def test_polls_sanity(vis):
+    """Die Umfragen des Seeds (`seed polls`) decken die Sichtbarkeitsregeln ab: Stimmen anderer bei nicht anonymen,
+    freigegebenen Umfragen kommen an, anonyme und noch nicht freigegebene nie, die eigenen immer."""
+    rows = vis.ds.rows
+    assert len(rows["poll"]) >= 8, "Seed (seed polls) fehlt"
+    mia = PERSONAS["mia"]
+    s = vis.synced(mia)
+    votes = rows["poll_vote"]
+    assert any(votes[v]["member_id"] != mia for v in s["poll_vote"]), "keine fremden Stimmen bei Mia"
+    for m in PERSONAS.values():
+        for v in vis.synced(m)["poll_vote"]:
+            p = rows["poll"][votes[v]["poll_id"]]
+            if votes[v]["member_id"] != m:
+                assert not p["anonymous"] and vis.poll_revealed(p["id"]), (m, v)
+    hidden = [i for i, p in rows["poll"].items() if p["results_visibility"] == "after_close" and p["closed_at"] is None]
+    assert hidden and all(i not in vis.synced(m)["poll_result"] for i in hidden for m in PERSONAS.values())
+    assert any(votes[v]["member_id"] == mia and rows["poll"][votes[v]["poll_id"]]["anonymous"] for v in s["poll_vote"])

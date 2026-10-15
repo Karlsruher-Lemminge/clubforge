@@ -36,6 +36,8 @@ streams:
       # eigene Profilfelder mit Freigabe und der Nachweis jeder Änderung der Freigabe (F-MEM-03); die Rohdaten sieht sonst niemand
       - SELECT id, member_id, field, value, visibility, created_at, updated_at FROM member_profile_field WHERE member_id = auth.user_id()
       - SELECT id, member_id, field, old_visibility, new_visibility, at FROM consent_log WHERE member_id = auth.user_id()
+      # eigene Umfrage-Stimmen (F-POLL), auch anonyme; die anderer kommen mit der Unterhaltung
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE member_id = auth.user_id()
 
   # ------------------------------------------------------------ Verein
   directory:
@@ -124,6 +126,11 @@ streams:
       - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND aud_club = true
       - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND aud_club = true
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND aud_club = true
+      # Umfragen der Unterhaltung (F-POLL, Migration 0015): Stimmen anderer nur nicht anonym und freigegeben, Zahlen nur freigegeben
+      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND aud_club = true
+      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND aud_club = true
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_club = true AND anonymous = false AND revealed = true
+      - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_club = true AND revealed = true
 
   # Rudel-Termine: ein Bucket pro eigenem Rudel
   events_rudel:
@@ -138,6 +145,11 @@ streams:
       - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
       - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
+      # Umfragen (siehe events_club)
+      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
+      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND anonymous = false AND revealed = true
+      - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND revealed = true
 
   # Eingeladen oder verantwortlich: ein Bucket pro Person
   events_personal:
@@ -152,6 +164,11 @@ streams:
       - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND auth.user_id() IN aud_members
       - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_members
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND auth.user_id() IN aud_members
+      # Umfragen (siehe events_club)
+      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND auth.user_id() IN aud_members
+      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND auth.user_id() IN aud_members
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_members AND anonymous = false AND revealed = true
+      - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_members AND revealed = true
 
   # Eigene Zusage: auch außerhalb des Fensters (F-EVT-07 AK3)
   events_committed:
@@ -166,6 +183,11 @@ streams:
       - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND auth.user_id() IN aud_always
       - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_always
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND auth.user_id() IN aud_always
+      # Umfragen (siehe events_club)
+      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND auth.user_id() IN aud_always
+      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND auth.user_id() IN aud_always
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_always AND anonymous = false AND revealed = true
+      - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_always AND revealed = true
 
   # ------------------------------------------------------------ Kanäle, Themen und Direktnachrichten (F-CHAT)
   # Der Bucket-Schlüssel steht auf jeder Zeile (Migration 0007): rudel_id (ein Bucket pro Rudel, nicht pro Thema)
@@ -178,6 +200,11 @@ streams:
       - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE rudel_id IN my_rudel
       - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE rudel_id IN my_rudel AND in_window = true
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE rudel_id IN my_rudel AND in_window = true
+      # Umfragen (siehe events_club)
+      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE rudel_id IN my_rudel AND in_window = true
+      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE rudel_id IN my_rudel AND in_window = true
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE rudel_id IN my_rudel AND in_window = true AND anonymous = false AND revealed = true
+      - SELECT id, counts, voters, updated_at FROM poll_result WHERE rudel_id IN my_rudel AND in_window = true AND revealed = true
 
   direct:
     auto_subscribe: true
@@ -186,3 +213,8 @@ streams:
       - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'dm' AND auth.user_id() IN participant_ids
       - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE auth.user_id() IN participant_ids AND in_window = true
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE auth.user_id() IN participant_ids AND in_window = true
+      # Umfragen (siehe events_club)
+      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE auth.user_id() IN participant_ids AND in_window = true
+      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE auth.user_id() IN participant_ids AND in_window = true
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE auth.user_id() IN participant_ids AND in_window = true AND anonymous = false AND revealed = true
+      - SELECT id, counts, voters, updated_at FROM poll_result WHERE auth.user_id() IN participant_ids AND in_window = true AND revealed = true
