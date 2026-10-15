@@ -51,7 +51,8 @@ dem Server (sie liegen im Object Storage), Karten schon:
 
 | Optionaler Dienst | Platte | Arbeitsspeicher |
 |---|---|---|
-| Anhänge | nichts (Object Storage beim Anbieter, nach Verbrauch) | kein eigener Dienst; Bilder wandelt die API beim Hochladen um |
+| Anhänge | nichts (Object Storage beim Anbieter, nach Verbrauch) | Bilder wandelt die API beim Hochladen um |
+| PDF-Vorschau (Dienst `pdfrender`, läuft immer mit) | nichts (Austausch über ein tmpfs-Volume, höchstens 256 MB) | höchstens 768 MB (`mem_limit`) |
 | Karten, Baden-Württemberg | 1,0 GB (bis Zoom 14: 470 MB) | nichts zusätzlich, Caddy liefert die Datei aus |
 | Karten, Deutschland | 7,4 GB (bis Zoom 14: 3,5 GB) | wie oben |
 | Karten, Deutschland mit Alpenraum | 9,9 GB (bis Zoom 14: 4,9 GB) | wie oben |

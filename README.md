@@ -118,8 +118,8 @@ Optionale Bausteine, jeder für sich abschaltbar; ohne sie läuft alles andere u
 
 | Baustein | Wofür | Einrichten |
 |---|---|---|
-| S3-kompatibler Object Storage | Anhänge, Profilbilder, PDF-Vorschau (produktiv Hetzner Object Storage, im Testmodus VaultS3) | [docs/betrieb/anhaenge.md](docs/betrieb/anhaenge.md) |
-| Kartenkacheln (Volume `maps-data`, Caddy unter `/maps/`) | Karten zu Strecken und Orten | [docs/betrieb/karten.md](docs/betrieb/karten.md) |
+| S3-kompatibler Object Storage | Anhänge, Profilbilder, PDF-Vorschau (produktiv Hetzner Object Storage, im Testmodus VaultS3); die Vorschau rendert der Dienst `pdfrender` aus demselben Image, ohne Netz und ohne Geheimnisse | [docs/betrieb/anhaenge.md](docs/betrieb/anhaenge.md) |
+| Kartenkacheln (Volume `maps-data`, `basemap-<Build>.pmtiles`, Caddy unter `/maps/`) | Karten zu Strecken und Orten, nur vom eigenen Server | [docs/betrieb/karten.md](docs/betrieb/karten.md) |
 | Mitgliederquelle (easyVerein oder CSV) | Mitglieder abgleichen, Konten in Zitadel anlegen | [docs/betrieb/mitgliederquelle.md](docs/betrieb/mitgliederquelle.md) |
 | Integrationen von außen | Dienstkonten, Erweiterungsdaten, Webhooks | [docs/integrationen.md](docs/integrationen.md) |
 | Google-Kalender (Modul `gcal`) | Termine in Google-Kalender des Vereins übertragen | [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md) |

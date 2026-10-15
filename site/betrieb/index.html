@@ -79,8 +79,8 @@ sudo bash install.sh \
       <div class="card"><h3>Offene Ports</h3><p>22 (SSH), 80 und 443. Port 80 braucht Let's Encrypt zur Prüfung des Zertifikats.</p></div>
       <div class="card"><h3>Mail <span class="opt">optional</span></h3><p>Ein SMTP-Zugang für E-Mail-Benachrichtigungen. Ohne ihn funktionieren App und Push trotzdem.</p></div>
       <div class="card"><h3>Speicher für Kopien <span class="opt">optional</span></h3><p>S3-kompatibler Objektspeicher (Hetzner, AWS, Google) für Backup-Kopien außerhalb des Servers.</p></div>
-      <div class="card"><h3>Speicher für Anhänge <span class="opt">optional</span></h3><p>Ein eigener S3-Bucket für Fotos, Dateien und GPX-Strecken, z. B. Hetzner Object Storage. Ohne ihn läuft alles, nur ohne Anhänge.</p></div>
-      <div class="card"><h3>Platz für Karten <span class="opt">optional</span></h3><p>Die Kartenkacheln eurer Region liegen auf dem Server: Baden-Württemberg etwa 1&nbsp;GB, ganz Deutschland etwa 7,4&nbsp;GB. Ein Befehl lädt sie, ohne sie zeigt die App Strecken als Linie.</p></div>
+      <div class="card"><h3>Speicher für Anhänge <span class="opt">optional</span></h3><p>Ein eigener S3-Bucket für Fotos, Dateien und GPX-Strecken, z. B. Hetzner Object Storage. Ohne ihn läuft alles, nur ohne Anhänge. PDF-Vorschauen rendert ein abgeschotteter Dienst ohne Netz auf eurem Server.</p></div>
+      <div class="card"><h3>Platz für Karten <span class="opt">optional</span></h3><p>Die Kartenkacheln eurer Region liegen auf dem Server: Baden-Württemberg etwa 1&nbsp;GB, ganz Deutschland etwa 7,4&nbsp;GB. Ein Befehl lädt sie, Updates lassen sie in Ruhe; ohne sie zeigt die App Strecken als Linie.</p></div>
       <div class="card"><h3>Mitgliederliste <span class="opt">optional</span></h3><p>Ein API-Schlüssel für easyVerein oder eine CSV-Datei. Ohne sie legt ihr Mitglieder von Hand an.</p></div>
       <div class="card"><h3>Einen Passwortmanager</h3><p>Für Backup-Schlüssel und die <code>.env</code>, mit Zugriff für zwei Personen.</p></div>
     </div>

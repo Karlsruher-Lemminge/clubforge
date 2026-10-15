@@ -60,7 +60,7 @@ selbst ist ein normales `update.sh --version 0.2.0`; vorher lesen:
   | Variable | Wofür | Standard |
   |---|---|---|
   | `CF_S3_ENDPOINT`, `CF_S3_REGION`, `CF_S3_BUCKET`, `CF_S3_ACCESS_KEY`, `CF_S3_SECRET_KEY`, `CF_S3_PREFIX`, `CF_S3_PRESIGN` | Object Storage für Anhänge, siehe [Anhänge](anhaenge.md) | leer: keine Anhänge |
-  | `CF_MAPS_PMTILES`, `CF_MAPS_BUILD` | Kartenkacheln; trägt `maps.sh` selbst ein, siehe [Karten](karten.md) | leer: Strecken ohne Hintergrundkarte |
+  | `CF_MAPS_PMTILES`, `CF_MAPS_BUILD` | Kartenkacheln; trägt `maps.sh` selbst ein (nur Pfade wie `/maps/basemap-<Build>.pmtiles`, keine fremden Adressen), siehe [Karten](karten.md) | leer: Strecken ohne Hintergrundkarte |
   | `CF_PRIVACY_CONTACT`, `CF_CLUB_ADDRESS` | Kontakt und Anschrift im Standardtext der Seite `/datenschutz`, siehe [Datenschutz](datenschutz.md) | leer |
   | `CF_LEGAL_PRIVACY_URL`, `CF_LEGAL_IMPRINT_URL`, `CF_LEGAL_ACCOUNT_DELETION_URL` | eigene Datenschutz-, Impressums- und Kontolöschungsseite des Vereins statt der des Servers | leer: Seiten des Servers |
   | `CF_MODULES` | nur noch **Startwert** der Module; danach schalten Vereins-Admins sie im Admin-Bereich | alle an |
@@ -73,6 +73,8 @@ selbst ist ein normales `update.sh --version 0.2.0`; vorher lesen:
 - **Vereinsmarke**: Name, Logos, Farben und Begriffe aus `.env` und `branding/` sind Startwerte. Ab 0.2.0 pflegen
   Vereins-Admins sie im Admin-Bereich; was dort gesetzt ist, hat Vorrang. Die Anmeldeseite übernimmt Änderungen nach
   spätestens etwa einer Stunde (Zwischenspeicher von Zitadel), siehe [Vereinsmarke](vereinsmarke.md).
+- **Neuer Dienst `pdfrender`** für die PDF-Vorschau: aus demselben Image, ohne Netz und ohne Zugangsdaten, bis 768 MB
+  Arbeitsspeicher. `update.sh` startet ihn mit, `check.sh` prüft ihn.
 - **Karten** sind neu und optional: Nach dem Update eine Region mit `maps.sh` laden. Spätere Updates lassen die Kacheln im
   Volume `maps-data` unangetastet.
 - **App-Version**: Der Server verlangt weiter mindestens App 0.1.0 (`min_app_version` unverändert). Ältere Apps verbinden

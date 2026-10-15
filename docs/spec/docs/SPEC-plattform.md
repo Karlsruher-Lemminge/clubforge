@@ -1,6 +1,6 @@
 # clubforge – Plattform-Spezifikation (Open Source, mehrere Vereine)
 
-> Status: **Entwurf v0.3** · Stand: 2026-10-15 · Ergänzt [`SPEC.md`](SPEC.md) und [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md)
+> Status: **Entwurf v0.6** · Stand: 2026-10-15 · Ergänzt [`SPEC.md`](SPEC.md) und [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md)
 >
 > Arbeitstitel des Projekts: **clubforge** (bis ein besserer Name gefunden ist). **Lemmingbau** ist die Instanz der Karlsruher Lemminge.
 
@@ -167,10 +167,25 @@ Fremder Code läuft nur **außerhalb** der Instanz, beim Verein oder bei einem D
   - **Offen: wird entfernt oder bleibt reine Entwickleroption (Entscheidung des Projektverantwortlichen).**
   - Auch als Entwickleroption bleibt es derselbe Code; es ändern sich nur Name, Icon und die feste Instanz.
 
-### 4.6 Stand der Umsetzung (2026-10-15)
+### 4.6 Stand der Umsetzung (0.2.0)
 
 | Punkt | Stand | Ziel |
 |---|---|---|
+| Instanz-Manifest | `server/clubforge/manifest.py`, gelesen in `packages/core/src/clubs.ts`. Werte aus der Datenbank (`club_setting`) vor ENV, dazu `unavailable`, `attachments`, `maps` und `legal` | erledigt |
+| Begriffe | alle sechs Grundbegriffe (Gruppe, Abteilung, Mitglied, Termin, Kanal, Thema) mit Einzahl, Mehrzahl und Geschlecht im Admin-Bereich (`club_config.TERM_KEYS`). Ohne Eintrag kommt „Gruppe“ weiter aus `CLUB_GROUP_*` mit dem Standard „Rudel“ in `config.py` | neutraler Standard auch für „Gruppe“ |
+| Marke | Name, Farben, Logos und Favicon in der Datenbank (`club_asset`), auch für die Zitadel-Anmeldeseite; ENV und `deploy/branding/` sind Startwerte | erledigt |
+| Sportarten | Konfiguration im Admin-Bereich; Startwert für bestehende Instanzen aus Migration `0023`, Vereinswerte im Seed | erledigt |
+| Module | Schalter im Admin-Bereich, geprüft in App (`useModule`) und Server (`module_disabled`); `CF_MODULES` nur Startwert. Was technisch nicht geht (Anhänge ohne S3), steht im Manifest unter `unavailable` | erledigt; `integrations` und `gcal` kommen mit ihren Zweigen, standardmäßig aus |
+| Register im Code | `HANDLERS`, `CONSUMERS`, `SLOW_CONSUMERS`, `RULES` sind geschlossene Literale | bleibt so (§ 4.3) |
+| Sync-Regeln | `sync-config.yaml` gehört zum Checkout; lokale Änderungen blockieren `update.sh` | bleibt so (§ 4.5) |
+| Integrationen von außen | umgesetzt auf `feat/integrationen` (für 0.2.0): Dienstkonten mit Tokens, `extension_record` mit `aud_*`, Anzeige-Bausteine, signierte Webhooks im eigenen Worker-Faden | § 4.4 |
+| Isolierte Hilfsdienste | Die PDF-Vorschau rendert der Compose-Dienst `pdfrender` aus **demselben** Image: ohne Netz, ohne Geheimnisse, schreibgeschützt, eigene UID. Kein eigenes Image, kein Fremdcode | bleibt so (§ 4.1) |
+| Karten | Kacheln vom eigenen Server (`/maps/`, `deploy/maps.sh`); `CF_MAPS_*` nehmen nur Pfade, keine fremden Adressen | bleibt so |
+| OTA-Updates | `expo-updates` fehlt in der App | § 5.4 |
+| Mehrsprachigkeit | fehlt; Texte stehen deutsch im Code | § 3, kommt nach den Funktionen |
+| White-Label-Build | Entscheidung offen | § 4.5 |
+
+---|---|---|
 | Instanz-Manifest | vorhanden (`server/clubforge/manifest.py`, gelesen in `packages/core/src/clubs.ts`), Werte nur aus ENV | Datenbank vor ENV (§ 4.2) |
 | Begriffe | genau **einer**: Gruppe (`CLUB_GROUP_*`) mit Artikel- und Fall-Logik in `terms.py`/`terms.ts`. Der Standardwert „Rudel“ steht im Produktcode (`config.py`) | alle Begriffe aus § 2 als Konfiguration, neutraler Standard |
 | Marke | Name, Farben und Logo über ENV, Schriften fest im Manifest | Konfiguration im Admin-Bereich |
@@ -197,23 +212,28 @@ Jede Instanz veröffentlicht `https://<host>/.well-known/clubforge.json`:
   "schema": 1,
   "server_version": "1.4.2",
   "min_app_version": "1.3.0",
-  "club": { "name": "Karlsruher Lemminge e.V.", "app_name": "Lemmingbau", "locale_default": "de",
+  "club": { "name": "Beispielverein e.V.", "app_name": "Beispiel-App", "locale_default": "de",
             "locales": ["de", "en"], "timezone": "Europe/Berlin",
             "logo": "https://…/logo.png", "wordmark": { "light": "…", "dark": "…" } },
   "theme": { "light": { "primary": "#095291", "…": "…" }, "dark": { "…": "…" },
              "fonts": { "heading": "Fjalla One", "body": "Lato" } },
   "terms": { "de": { "group.one": "Rudel", "group.other": "Rudel" }, "en": { "group.one": "Pack" } },
-  "auth": { "issuer": "https://login.karlsruher-lemminge.de", "client_id_native": "…", "client_id_web": "…" },
-  "endpoints": { "api": "https://app.karlsruher-lemminge.de/api/v1",
-                 "sync": "https://sync.karlsruher-lemminge.de",
+  "auth": { "issuer": "https://login.example.org", "client_id_native": "…", "client_id_web": "…" },
+  "endpoints": { "api": "https://app.example.org/api/v1",
+                 "sync": "https://sync.example.org",
                  "push_gateway": "https://push.clubforge.org" },
   "modules": ["rides", "polls", "news"],
   "attachments": true,
+  "maps": { "pmtiles": "https://app.example.org/maps/basemap-20261013.pmtiles",
+            "glyphs": "https://app.example.org/maps/fonts/{fontstack}/{range}.pbf",
+            "sprite": "https://app.example.org/maps/sprites/v4",
+            "attribution": "© OpenStreetMap-Mitwirkende",
+            "attribution_url": "https://www.openstreetmap.org/copyright", "build": "20261013" },
   "legal": { "privacy": { "de": "…", "en": "…" }, "imprint": "…", "account_deletion": "…" }
 }
 ```
 
-`attachments` sagt, ob die Instanz Object Storage für Anhänge eingerichtet hat (SPEC.md § 8.7); ohne blendet die App Anhänge, Strecken-Upload und Profilbild aus. Das Manifest ist öffentlich und enthält keine Mitgliederdaten. Es wird nur über HTTPS geladen und gecacht (ETag). Der Instanz-Host ist der Vertrauensanker.
+`attachments` sagt, ob die Instanz Object Storage für Anhänge eingerichtet hat (SPEC.md § 8.7); ohne blendet die App Anhänge, Strecken-Upload und Profilbild aus. `maps` beschreibt die Kartenkacheln der Instanz (SPEC.md § 8.8): PMTiles-Datei, Glyphen-Vorlage, Sprite-Basis (die App hängt `/light` bzw. `/dark` an), Namensnennung und Stand; `false`, wenn keine Region geladen ist, dann zeigt die App Strecken ohne Hintergrundkarte. Ein unvollständiges `maps` behandelt die App wie `false`. Das Manifest ist öffentlich und enthält keine Mitgliederdaten. Es wird nur über HTTPS geladen und gecacht (ETag). Der Instanz-Host ist der Vertrauensanker.
 
 ### 5.2 Ablauf beim ersten Start
 
@@ -431,6 +451,8 @@ Bewusst **nicht** vorgeschlagen:
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.6 | 2026-10-15 | § 4.6 auf den Stand von 0.2.0: Konfiguration, Marke, Sportarten und Module erledigt; Integrationen, `pdfrender` aus demselben Image, Karten nur vom eigenen Server |
+| 0.5 | 2026-10-15 | § 5.1 Manifest-Feld `maps` (Kartenkacheln vom eigenen Server) |
 | 0.4 | 2026-10-15 | § 5.1 Manifest-Feld `attachments` (Object Storage eingerichtet) |
 | 0.3 | 2026-10-15 | § 4 neu nach Vorgabe des Auftraggebers: eine App, ein zentrales Image, kein Fremdcode im Prozess oder in der App. Drei Wege: Konfiguration als synchronisierte Daten, Module im Image, Integrationen von außen (Webhooks, Dienstkonten, Erweiterungstabelle mit `aud_*`, feste Anzeigeblöcke). Server-Plugins, Web-Mini-Apps und Ausdruckssprache entfallen; White-Label offen (P7). Korrektur: Erweiterungstabelle nicht „nach Scope“ synchronisiert (ADR 0001 Befund 2). § 4.6 Stand der Umsetzung. Folgeänderungen in § 0, 1, 2, 3, 5.1, 5.4, 6, 7, 8, 9, 10 |
 | 0.2 | 2026-10-10 | § 10.1 Namensvorschläge mit Domain-Prüfung |
