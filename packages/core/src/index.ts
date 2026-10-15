@@ -4,6 +4,7 @@ export * from './commands';
 export * from './connector';
 export * from './format';
 export * from './ids';
+export * from './markdown';
 export * from './notification-matrix';
 export * from './profile';
 export * from './queries';

@@ -38,7 +38,7 @@ const ids = (raw: string | null): string[] => {
 };
 
 export default function Conversation() {
-  const { id, occ } = useLocalSearchParams<{ id: string; occ?: string }>();
+  const { id, occ, news } = useLocalSearchParams<{ id: string; occ?: string; news?: string }>();
   const t = useTheme();
   const g = useTerms();
   const db = usePowerSync();
@@ -54,11 +54,11 @@ export default function Conversation() {
   const iBlocked = !!other && blocks.data.some((b) => b.member_id === other);
 
   const ttl = ttlDays(c?.message_ttl);
-  const title = c ? chatTitle(c) : occ ? 'Chat zum Termin' : 'Unterhaltung';
+  const title = c ? chatTitle(c) : occ ? 'Chat zum Termin' : news ? 'Kommentare' : 'Unterhaltung';
   const back = () => (router.canGoBack() ? router.back() : router.replace('/chats'));
 
   const meta = [
-    c?.kind === 'topic' ? `Thema in ${c.rudel_name ?? g.one}` : c?.kind === 'channel' ? 'Kanal' : c?.kind === 'event' ? 'Chat zum Termin' : c?.kind === 'dm' ? `${people.length} Personen` : '',
+    c?.kind === 'topic' ? `Thema in ${c.rudel_name ?? g.one}` : c?.kind === 'channel' ? 'Kanal' : c?.kind === 'event' ? 'Chat zum Termin' : c?.kind === 'dm' ? `${people.length} Personen` : c?.kind === 'news' || news ? 'Kommentare zur Neuigkeit' : '',
     c?.locked ? 'gesperrt' : '',
     c?.admins_only_post ? 'nur Admins schreiben' : '',
   ]
@@ -137,7 +137,7 @@ export default function Conversation() {
           {group && panel && c ? <People conversationId={c.id} people={people} me={me} /> : null}
         </View>
       ) : null}
-      <Chat conversationId={id} occurrenceId={occ} />
+      <Chat conversationId={id} occurrenceId={occ} newsPostId={news} />
     </View>
   );
 }

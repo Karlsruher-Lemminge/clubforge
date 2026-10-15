@@ -9,6 +9,7 @@ import { dayParts } from '../src/ui/dates';
 import { FAMILY, FS } from '../src/ui/fonts';
 import { Plus } from '../src/ui/icons';
 import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
+import { NewsSection } from '../src/ui/news';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
 
 const DAY = 86_400_000;
@@ -45,6 +46,7 @@ export default function Calendar() {
           </>
         }
       />
+      <NewsSection />
       {wide && mode === 'week' ? <WeekView /> : <ListView />}
     </Screen>
   );

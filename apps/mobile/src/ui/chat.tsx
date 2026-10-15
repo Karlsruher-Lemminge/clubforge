@@ -66,11 +66,11 @@ const parseIds = (raw: string | null): string[] => {
 };
 
 /** `conversationId` fehlt kurz nach dem Beitritt, bis der Kanal über den Sync ankommt. */
-export function Chat({ conversationId, occurrenceId }: { conversationId: string | null; occurrenceId?: string }) {
-  return conversationId ? <ChatView conversationId={conversationId} occurrenceId={occurrenceId} /> : <Loading label="Kanal wird geladen …" />;
+export function Chat({ conversationId, occurrenceId, newsPostId }: { conversationId: string | null; occurrenceId?: string; newsPostId?: string }) {
+  return conversationId ? <ChatView conversationId={conversationId} occurrenceId={occurrenceId} newsPostId={newsPostId} /> : <Loading label="Kanal wird geladen …" />;
 }
 
-function ChatView({ conversationId, occurrenceId }: { conversationId: string; occurrenceId?: string }) {
+function ChatView({ conversationId, occurrenceId, newsPostId }: { conversationId: string; occurrenceId?: string; newsPostId?: string }) {
   const t = useTheme();
   const g = useTerms();
   const db = usePowerSync();
@@ -202,6 +202,7 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
     else if (conv.kind === 'topic' && conv.locked) blockedReason = 'Dieses Thema ist gesperrt.';
     else if (conv.kind === 'topic' && conv.admins_only_post && !isAdmin) blockedReason = `In diesem Thema schreiben nur ${g.compound}-Admins.`;
     else if (conv.kind === 'dm' && !parseIds(conv.participant_ids).includes(me)) blockedReason = 'Du bist nicht mehr Teil dieser Unterhaltung.';
+    else if (conv.kind === 'news' && conv.news_comments === 0) blockedReason = 'Zu dieser Neuigkeit sind keine Kommentare mehr erlaubt.';
   }
 
   const resetComposer = () => {
@@ -234,6 +235,7 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
       mentionIds,
       mentionAll,
       occurrenceId: eventChat && !conv ? occurrenceId : undefined,
+      newsPostId: !conv ? newsPostId : undefined,
     });
     resetComposer();
   };

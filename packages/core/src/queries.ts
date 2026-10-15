@@ -175,6 +175,7 @@ export const Q_CHATS = `
   LEFT JOIN member lmm ON lmm.id = lm.author_id
   WHERE coalesce(p.archived, 0) = 0
     AND NOT (c.kind = 'event' AND coalesce(o.end_at, '9') < ?2 AND coalesce(c.last_message_at, '') < ?2)
+    AND c.kind <> 'news' -- Kommentare zu Neuigkeiten stehen bei der Neuigkeit, nicht in der Chat-Liste
   ORDER BY (unread > 0) DESC, coalesce(c.last_message_at, c.created_at) DESC
   LIMIT 300`;
 
@@ -189,7 +190,7 @@ export const Q_UNREAD_TOTAL = `
                          AND m.created_at > coalesce(p.last_read_at, ''))), 0) AS n
   FROM conversation c
   LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?1
-  WHERE coalesce(p.notify_level, '') <> 'muted' AND coalesce(p.archived, 0) = 0`;
+  WHERE coalesce(p.notify_level, '') <> 'muted' AND coalesce(p.archived, 0) = 0 AND c.kind <> 'news'`;
 
 /** Kopf einer Unterhaltung samt Hinweisen, ob ich schreiben darf (verbindlich entscheidet der Server). */
 export const Q_CONVERSATION = `
@@ -220,12 +221,14 @@ export const Q_CONVERSATION = `
          (SELECT count(*) FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2 AND p.notify_level = 'muted') AS muted,
          (SELECT notify_level FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2) AS notify_level,
          (SELECT last_read_at FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2) AS last_read_at,
-         (SELECT body FROM draft WHERE id = c.id) AS draft
+         (SELECT body FROM draft WHERE id = c.id) AS draft,
+         np.title AS news_title, np.comments_enabled AS news_comments
   FROM conversation c
   LEFT JOIN rudel r ON r.id = c.rudel_id
   LEFT JOIN rudel_membership rm ON rm.rudel_id = c.rudel_id AND rm.member_id = ?2
   LEFT JOIN occurrence o ON o.id = c.occurrence_id
   LEFT JOIN event ev ON ev.id = o.event_id
+  LEFT JOIN news_post np ON np.id = c.news_post_id
   WHERE c.id = ?1`;
 
 /** Themen eines Rudels mit Ungelesen-Zähler (Tab „Themen“ der Rudel-Seite). */
@@ -356,3 +359,69 @@ export const Q_MY_PROFILE_FIELDS = `SELECT field, value, visibility, updated_at 
 /** Einwilligungsnachweis der eigenen Freigaben, neueste zuerst (F-MEM-03 AK4). */
 export const Q_MY_CONSENT_LOG = `
   SELECT id, field, old_visibility, new_visibility, at FROM consent_log WHERE member_id = ?1 ORDER BY at DESC LIMIT 50`;
+
+// ---------------------------------------------------------------- Neuigkeiten (F-NEWS)
+
+const NEWS_COLUMNS = `n.id, n.title, n.body, n.audience, n.rudel_ids, n.pinned_until, n.important, n.comments_enabled, n.publish_at,
+  n.published, n.published_at, n.author_id, n.edited_at, n.created_at, a.display_name AS author_name, a.avatar_color AS author_color,
+  (n.published = 1 AND n.pinned_until > ?2) AS pinned,
+  (SELECT group_concat(r.name, ', ') FROM json_each(n.rudel_ids) j JOIN rudel r ON r.id = j.value) AS rudel_names,
+  (SELECT count(*) FROM news_reaction x WHERE x.news_post_id = n.id) AS reaction_count,
+  (SELECT count(*) FROM message m JOIN conversation c ON c.id = m.conversation_id
+     WHERE c.kind = 'news' AND c.news_post_id = n.id AND m.deleted_at IS NULL AND m.system_type IS NULL) AS comment_count`;
+
+/**
+ * Startseite (F-HOME AK4, F-NEWS-02 AK1): angeheftete und die neuesten drei veröffentlichten. „Angeheftet bis“ wertet
+ * das Gerät mit ?2 = jetzt aus (reine Anzeige, ohne Folgen für Rechte). ?1 = ich (ungenutzt, für gleiche Parameter).
+ */
+export const Q_NEWS_HOME = `
+  SELECT ${NEWS_COLUMNS}
+  FROM news_post n LEFT JOIN member a ON a.id = n.author_id
+  WHERE n.published = 1 AND (n.pinned_until > ?2
+    OR n.id IN (SELECT id FROM news_post WHERE published = 1 ORDER BY published_at DESC LIMIT 3))
+  ORDER BY pinned DESC, n.published_at DESC`;
+
+/** Feed „Alle Neuigkeiten“: veröffentlichte, neueste zuerst, angeheftete oben; ?3 = Rudel-Filter ('' = alle). */
+export const Q_NEWS_FEED = `
+  SELECT ${NEWS_COLUMNS}
+  FROM news_post n LEFT JOIN member a ON a.id = n.author_id
+  WHERE n.published = 1 AND (?3 = '' OR EXISTS (SELECT 1 FROM json_each(n.rudel_ids) j WHERE j.value = ?3))
+  ORDER BY pinned DESC, n.published_at DESC
+  LIMIT 200`;
+
+/** Eigene Entwürfe und geplante Neuigkeiten (nur die verfassende Person hat sie auf dem Gerät). */
+export const Q_NEWS_DRAFTS = `
+  SELECT ${NEWS_COLUMNS}
+  FROM news_post n LEFT JOIN member a ON a.id = n.author_id
+  WHERE n.published = 0 AND n.author_id = ?1
+  ORDER BY coalesce(n.publish_at, '9999'), n.created_at DESC`;
+
+/** Rudel, die im Feed als Filter taugen: meine, an die es Neuigkeiten gibt. */
+export const Q_NEWS_FILTER_RUDEL = `
+  SELECT DISTINCT r.id, r.name FROM news_post n, json_each(n.rudel_ids) j JOIN rudel r ON r.id = j.value
+  WHERE n.published = 1 ORDER BY r.name`;
+
+/** Eine Neuigkeit; ?1 = ID, ?2 = jetzt, ?3 = ich. */
+export const Q_NEWS_POST = `
+  SELECT ${NEWS_COLUMNS},
+         (SELECT json_group_array(json_object('emoji', emoji, 'member_id', member_id)) FROM news_reaction x WHERE x.news_post_id = n.id) AS reactions,
+         (SELECT count(*) FROM pending_command p WHERE p.target_id = n.id) AS pending
+  FROM news_post n LEFT JOIN member a ON a.id = n.author_id
+  WHERE n.id = ?1 AND ?3 = ?3`;
+
+/**
+ * Rudel, in denen ich Neuigkeiten schreiben darf (NEWS_POST, SPEC.md § 4.2; nur als Hinweis, der Server prüft): Rudel-Admin,
+ * Vereins-Admin als Mitglied oder ein passender Grant. Das Rudel „Alle Mitglieder“ steht für die Zielgruppe „Verein“.
+ */
+export const Q_NEWS_TARGETS = `
+  SELECT r.id, r.name, r.kind FROM rudel_membership rm JOIN rudel r ON r.id = rm.rudel_id
+  WHERE rm.member_id = ?1 AND r.archived_at IS NULL AND (
+    rm.role = 'admin' OR coalesce((SELECT is_club_admin FROM member WHERE id = ?1), 0) = 1
+    OR EXISTS (SELECT 1 FROM rudel_capability_grant g WHERE g.rudel_id = r.id AND g.capability = 'NEWS_POST'
+               AND (g.subject_type = 'all_members' OR (g.subject_type = 'member' AND g.subject_id = ?1)
+                    OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ?1)))))
+  ORDER BY r.kind = 'all_members' DESC, r.name`;
+
+/** Darf ich „Wichtig“ verschicken (Vereinsrolle mit Freigabe)? Nur Hinweis; die Empfängerzahl kommt vom Server. */
+export const Q_MAY_SEND_IMPORTANT = `
+  SELECT count(*) AS n FROM member_role mr JOIN club_role r ON r.id = mr.club_role_id WHERE mr.member_id = ?1 AND r.may_send_important = 1`;
