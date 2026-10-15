@@ -12,7 +12,7 @@ werden beim nächsten Abgleich überschrieben.
 | Termin | Kalender |
 |---|---|
 | Sichtbarkeit „Verein“ | gemeinsamer Kalender |
-| Termin eines **offenen** Rudels | Kalender des Rudels, sonst der seiner Abteilung, sonst der gemeinsame |
+| Termin eines **offenen** Rudels | nur wenn zugeordnet: Kalender des Rudels, sonst der seiner Abteilung; sonst gar nicht |
 | Termin eines Rudels „auf Anfrage“ oder eines privaten Rudels | **nie** |
 | privater Termin | **nie** |
 
@@ -23,8 +23,12 @@ ganze Tage), Ort, eine gekürzte Beschreibung, ein Link zum Termin in der App un
 
 **Nie** übertragen werden: wer zugesagt hat, Kommentare, Gäste, Mitfahrten, Nachrichten, Telefonnummern oder sonst
 irgendetwas über einzelne Personen. Ein Termin, der gelöscht wird oder nicht mehr zu einem Kalender passt (z. B. weil
-das Rudel privat wird), wird auch in Google gelöscht. Übertragen werden die Termine im Planungsfenster der App (etwa
-ein Jahr voraus); vergangene Termine bleiben in Google, wie sie sind.
+das Rudel privat wird), wird auch in Google gelöscht, auch wenn er schon vorbei ist. Neu übertragen und aktualisiert
+werden die Termine im Planungsfenster der App (etwa ein Jahr voraus); vergangene Termine bleiben sonst in Google, wie
+sie sind.
+
+Rudel-Termine landen **nie automatisch** im gemeinsamen Kalender: In der App sehen sie nur die Mitglieder des Rudels.
+Wer sie in Google haben möchte, ordnet dem Rudel oder seiner Abteilung ausdrücklich einen Kalender zu.
 
 ## Einrichten
 
@@ -46,7 +50,8 @@ Ihr braucht ein Google-Konto mit Zugriff auf die Kalender des Vereins und etwa 1
      Adresse des Dienstkontos; den Schlüssel selbst zeigt die App nie wieder an.
    - Die Kalender-ID des **gemeinsamen Kalenders** eintragen (leer lassen, wenn Vereinstermine nicht übertragen werden
      sollen).
-   - Optional für einzelne **Abteilungen** oder **offene Rudel** einen eigenen Kalender zuordnen.
+   - Optional für einzelne **Abteilungen** oder **offene Rudel** einen eigenen Kalender zuordnen; nur dann gehen
+     deren Termine nach Google.
    - **Abgleich einschalten.** Binnen etwa einer Minute erscheinen die Termine in Google.
 
 Der Status zeigt, wann zuletzt abgeglichen wurde, wie viele Termine in Google stehen und wie viele noch warten. Schlägt
@@ -56,7 +61,11 @@ erneut (1, 5, 30 Minuten, dann alle 2 Stunden).
 ## Wie der Abgleich läuft
 
 - Jede Änderung an einem Termin oder Rudel stellt die betroffenen Termine in eine Warteschlange; der `worker` arbeitet
-  sie jede Minute ab.
+  sie in einem eigenen Faden ab (binnen etwa einer Minute), damit ein langsames Google Benachrichtigungen und Mails nicht
+  aufhält.
+- Ist Google oder der Zugang gestört (Netz, Schlüssel ungültig, Google meldet einen Fehler auf seiner Seite), bricht der
+  Durchlauf ab und die ganze Warteschlange wartet (1, 5, 30 Minuten, dann alle 2 Stunden), statt jeden Termin einzeln
+  scheitern zu lassen.
 - Jeder Termin hat in Google eine feste ID (aus der ID in der App), deshalb entstehen keine doppelten Einträge, auch
   nicht nach einem Neustart oder einer Wiederherstellung aus dem Backup.
 - Einmal am Tag gleicht der Worker alle Termine vollständig ab und setzt dabei Änderungen zurück, die jemand direkt in
@@ -65,9 +74,13 @@ erneut (1, 5, 30 Minuten, dann alle 2 Stunden).
 
 ## Ausschalten und Entfernen
 
-- **Ausschalten:** Schalter „Abgleich eingeschaltet“ aus. Es wird nichts mehr übertragen; was in Google steht, bleibt.
-- **Ganz entfernen:** Ausschalten, in der Google Cloud Console den Schlüssel des Dienstkontos löschen (oder das ganze
-  Projekt) und die Termine in Google bei Bedarf von Hand löschen bzw. den Kalender löschen.
+- **Ausschalten:** Schalter „Abgleich eingeschaltet“ aus. Stehen schon Termine in Google, fragt die App, ob sie dort
+  gelöscht werden sollen („Ausschalten und aus Google entfernen“) oder stehen bleiben („Nur ausschalten“; sie werden
+  dann nicht mehr aktualisiert).
+- **Alles aus Google entfernen:** schaltet ab und löscht alle übertragenen Termine in Google (der Schlüssel muss dafür
+  noch hinterlegt sein). Der Status zeigt „Wird aus Google entfernt …“, bis alles weg ist.
+- **Ganz entfernen:** Erst „Alles aus Google entfernen“, dann den Schlüssel in der App und in der Google Cloud Console
+  löschen (oder das ganze Projekt).
 
 ## Warum der Schlüssel in der Datenbank liegt (und nicht in `deploy/.env`)
 

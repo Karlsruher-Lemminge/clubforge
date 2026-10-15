@@ -79,9 +79,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Teilnehmerliste exportieren:** Verantwortliche eines Termins und Admins seiner Rudel laden im Termin eine CSV-Datei
   für Excel (Name, Status, Warteliste, Kommentar, Gäste als „Gast von …“, Mitfahrt). Nur online; jeder Export wird
   protokolliert.
-- **Google-Kalender (optional):** Termine an den Verein und Termine offener Rudel gehen automatisch in die
-  Google-Kalender des Vereins, je Rudel oder Abteilung oder in einen gemeinsamen Kalender. Private Termine und Namen von
-  Teilnehmenden nie. Einrichtung durch Vereins-Admins in der App, Anleitung in
+- **Google-Kalender (optional):** Termine an den Verein gehen automatisch in einen gemeinsamen Google-Kalender des
+  Vereins, Termine offener Rudel nur in Kalender, die dem Rudel oder seiner Abteilung ausdrücklich zugeordnet sind.
+  Private Termine und Namen von Teilnehmenden nie. Beim Ausschalten lässt sich alles Übertragene aus Google entfernen.
+  Einrichtung durch Vereins-Admins in der App, Anleitung in
   [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md).
 
 ### Geändert

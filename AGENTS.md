@@ -113,8 +113,11 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Mail-Zusammenfassung (`digest.py`, Migration `0029`): eine Zeile in `notification_delivery` mit `rule_key = 'digest'`,
   `tag` = Zeitraum (`daily:2026-10-15`, `weekly:2026-W42`), ID `stable("digest", person, tag)`, Inhalt als JSON im `body`;
   die Mail baut erst der Zustell-Job (`mail.build_digest_mail`). Leere Zusammenfassungen stehen als `suppressed`/`empty`
-  da, damit der Zeitraum erledigt ist. Inhalt nur, was die Person sieht (`cf_can_see_*` mit expliziter Person, der Worker
-  hat BYPASSRLS); Texte selbstlöschender Nachrichten nie. Tests lassen `create_digests` mit fester Uhr in der Zukunft laufen.
+  da, damit der Zeitraum erledigt ist. Inhalt nur, was die Person sieht: der Worker hat BYPASSRLS, `digest.collect` setzt
+  deshalb `app.member_id` und prüft mit denselben Ausdrücken wie die RLS (`cf_visible_*`, `cf_my_conversation_ids`,
+  `participant_ids` der Nachricht). Die Spike-Funktionen `cf_can_see_*` gibt es seit `0029` nicht mehr; für
+  Sichtbarkeit im Worker diesen Weg nehmen. Texte selbstlöschender Nachrichten nie. Angelegt in Stücken (`CHUNK`), nach
+  dem Versand leert `housekeeping` den Inhalt. Tests lassen `create_digests` mit fester Uhr in der Zukunft laufen.
 
 ### Neuigkeiten (Migration `0016`)
 
@@ -220,8 +223,10 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 - Google-Kalender (`gcal.py`, Migration `0029`): Tabellen `gcal_*` nur für Vereins-Admins (RLS), nicht im Sync. Der Consumer
   `gcal` stellt Einzeltermine in `gcal_queue`, `gcal_once` überträgt sie (Google-ID = Einzeltermin-ID in Hex, idempotent
   über `gcal_mapping`). Die API sieht unter RLS nicht alle Termine; Änderungen an der Konfiguration setzen deshalb
-  `last_full_sync_at = NULL`, und der Worker gleicht alles neu ab. Im Stack bleibt `gcal_config.enabled` in Tests aus,
-  damit der laufende Worker nie Google anspricht; Tests nutzen einen Fake mit eigenem `Client`.
+  `last_full_sync_at = NULL`, und der Worker gleicht alles neu ab. Google läuft im eigenen Faden des Workers
+  (`gcal.loop`) und nie innerhalb einer Datenbank-Transaktion (`plan` lesen, senden, Ergebnis neu schreiben). Im Stack
+  bleibt `gcal_config.enabled` in Tests aus, und ein Merker `purge_requested_at` nie zusammen mit einem Schlüssel, damit
+  der laufende Worker nie Google anspricht; Tests nutzen einen Fake mit eigenem `Client`.
 
 ### IDs und Zeit
 
