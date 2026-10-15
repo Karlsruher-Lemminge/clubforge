@@ -38,7 +38,7 @@ export function RidesSection({ o }: { o: OccurrenceRow }) {
   const t = useTheme();
   const me = useMe();
   const db = usePowerSync();
-  const { data: rides } = useRides(o.id);
+  const { data: rides, isLoading } = useRides(o.id);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const active = rides.filter((r) => r.status === 'active');
   const drivingId = active.find((r) => r.driver_id === me)?.id;
@@ -51,9 +51,9 @@ export function RidesSection({ o }: { o: OccurrenceRow }) {
         <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text, flex: 1 }}>
           {active.length ? `Mitfahrten (${active.length})` : 'Mitfahrten'}
         </Text>
-        {open && !drivingId && !ridingId ? <Button testID="ride-offer" kind="secondary" label="Mitfahrt anbieten" onPress={() => setSheet({ mode: 'offer' })} /> : null}
+        {open && !isLoading && !drivingId && !ridingId ? <Button testID="ride-offer" kind="secondary" label="Mitfahrt anbieten" onPress={() => setSheet({ mode: 'offer' })} /> : null}
       </View>
-      {rides.length === 0 ? (
+      {isLoading ? null : rides.length === 0 ? (
         <Text style={{ fontSize: FS.md, color: t.muted }}>Noch keine Fahrten. Wenn du mit dem Auto kommst, biete Plätze an.</Text>
       ) : (
         <Group testID="ride-list">

@@ -986,7 +986,7 @@ def notifications_fixture() -> None:
 
 
 def e2e_fixture() -> None:
-    """Frische Termine für einen E2E-Lauf: Limit 1 mit/ohne Warteliste (Ablehnung), unbegrenzt (Latenz).
+    """Frische Termine für einen E2E-Lauf: Limit 1 mit/ohne Warteliste (Ablehnung), unbegrenzt (Latenz, Mitfahrt).
     Setzt außerdem die Profilfelder der Personas zurück (15-verzeichnis ändert sie)."""
     profiles_fixture()
     run = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
@@ -1011,7 +1011,7 @@ def e2e_fixture() -> None:
         conn.execute("DELETE FROM member_block WHERE NOT (member_id = %s AND blocked_member_id = %s)",
                      (stable("member", PERSONAS["ole"][0]), stable("member", PERSONAS["eva"][0])))
         for key, title, cap, wl in [("limit", "E2E Kapazität", 1, True), ("ablehnung", "E2E Ablehnung", 1, False),
-                                    ("latenz", "E2E Latenz", None, True)]:
+                                    ("latenz", "E2E Latenz", None, True), ("mitfahrt", "E2E Mitfahrt", None, True)]:
             eid = stable("e2e", run, key)
             conn.execute("""INSERT INTO event
                                 (id, title, local_start, duration_min, visibility, capacity, waitlist, created_by)
