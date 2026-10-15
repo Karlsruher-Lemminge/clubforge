@@ -251,6 +251,7 @@ export const Q_CONVERSATION = `
          END AS may_set_ttl,
          -- Fahrt-Chat: schreiben nur Fahrer:in und aktuelle Mitfahrende (F-RIDE-04 AK2)
          (rd.driver_id = ?2 OR EXISTS (SELECT 1 FROM ride_passenger rp WHERE rp.ride_id = rd.id AND rp.member_id = ?2)) AS in_ride,
+         rd.taken + 1 AS ride_people,
          (SELECT count(*) FROM rudel_capability_grant g WHERE g.rudel_id = c.rudel_id AND g.capability = 'CHANNEL_POST'
             AND (g.subject_type = 'all_members' OR (g.subject_type = 'admins' AND rm.role = 'admin')
                  OR (g.subject_type = 'member' AND g.subject_id = ?2)
