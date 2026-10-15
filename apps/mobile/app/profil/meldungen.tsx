@@ -21,7 +21,7 @@ export default function MyReports() {
               <Text numberOfLines={2} style={{ fontSize: FS.md, color: t.text }}>
                 {r.target_type === 'member_profile'
                   ? `Profil von ${r.target_text ?? 'unbekannt'}`
-                  : r.target_text || (r.target_type === 'news_post' ? 'Neuigkeit' : 'Nachricht')}
+                  : r.target_text || (r.target_type === 'news_post' ? 'Neuigkeit' : r.target_type === 'attachment' ? 'Anhang' : 'Nachricht')}
               </Text>
               <Muted>
                 {REPORT_REASON_LABEL[r.reason] ?? r.reason} · gemeldet am {fmtDay(r.created_at)}

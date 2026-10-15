@@ -8,6 +8,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from . import club_config
 from .auth import CurrentPrincipal
 from .db import tx
 
@@ -32,6 +33,13 @@ def _terms(q: str) -> str:
     return " ".join(re.findall(r"[\wäöüß]+", q.lower()))[:200]
 
 
+def expand(terms: str, groups: list[list[str]]) -> str:
+    """Synonyme des Vereins (F-ADM-08) als weitere Suchwörter: „rad“ findet mit [rad, fahrrad, bike] auch „Fahrrad“."""
+    words = terms.split()
+    extra = [s for w in words for g in groups if w in g for s in g]
+    return " ".join(dict.fromkeys(words + extra))[:400]
+
+
 def search(member_id, q: str, limit: int = 20) -> list[Hit]:
     terms = _terms(q)
     if len(terms) < 2:
@@ -42,6 +50,7 @@ def search(member_id, q: str, limit: int = 20) -> list[Hit]:
         # pg_search braucht den Suchbegriff beim Planen als Konstante. psycopg bereitet Anweisungen ab der
         # fünften Ausführung serverseitig vor; ein generischer Plan hätte dort nur einen Parameter.
         conn.execute(text("SET LOCAL plan_cache_mode = force_custom_plan"))
+        terms = expand(terms, club_config.synonyms(club_config.load(conn)))
         # expliziter text-Cast: bei vorbereiteten Anweisungen ist der Parametertyp sonst unbestimmt
         fuzzy = f"CAST(CAST(:q AS text) AS pdb.fuzzy({distance}, t))"
         events = conn.execute(

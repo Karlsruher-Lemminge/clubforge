@@ -14,7 +14,8 @@ nach `/var/backups/clubforge/clubforge-<Zeitstempel>/` fünf **verschlüsselte**
 | `config.tar.age` | `deploy/.env` (alle Geheimnisse, auch der Zitadel-Masterschlüssel), `deploy/branding/` (Logos, Schrift) und eigene Caddy-Dateien |
 | `MANIFEST.txt` | Zeitpunkt, Stand der Datenbankversion, Prüfsummen (unverschlüsselt, ohne Geheimnisse) |
 
-Nicht gesichert wird, was sich neu aufbauen lässt: der Bucket-Speicher von PowerSync (wird bei der Wiederherstellung aus der
+Nicht gesichert werden außerdem die **Dateien der Anhänge** im Object Storage (siehe [unten](#anhänge-im-object-storage)).
+Außerdem nicht gesichert wird, was sich neu aufbauen lässt: der Bucket-Speicher von PowerSync (wird bei der Wiederherstellung aus der
 Datenbank neu erzeugt), Images und die Web-App.
 
 Aufbewahrung: **30 Tage** rollierend (`BACKUP_KEEP_DAYS`). Selbstlöschende Nachrichten sind in Backups noch bis zu 30 Tage
@@ -60,6 +61,30 @@ BACKUP_S3_SECRET_KEY=...
 Empfehlungen: Zugangsdaten, die **schreiben, aber nicht löschen** dürfen, und eine Lebenszyklus-Regel am Bucket (Löschen nach
 30 Tagen) statt Aufräumen durch das Skript. Kann das Skript nicht löschen, meldet es das als Warnung, nicht als Fehler.
 Optional meldet `BACKUP_HEARTBEAT_URL` (z. B. ein Check bei healthchecks.io) jeden erfolgreichen Lauf; fällt er aus, kommt eine Mail.
+
+## Anhänge im Object Storage
+
+Wer [Anhänge](anhaenge.md) nutzt, hat zwei Teile, die zusammengehören:
+
+| Teil | Wo | Im Backup |
+|---|---|---|
+| Metadaten (welche Datei, an welchem Beitrag, Name, Typ, Größe; keine Prüfsumme der Datei) | Datenbank `clubforge` | ja |
+| Die Dateien selbst | Bucket im Object Storage | **nein** |
+
+Nach einer Wiederherstellung kennt der Server also alle Anhänge, findet die Dateien aber nur, wenn der Bucket noch da ist. Der
+Verein sichert den Bucket deshalb selbst:
+
+- **Versionierung** am Bucket einschalten, damit versehentlich oder böswillig gelöschte und überschriebene Dateien zurückkehren,
+  und eine **Lebenszyklus-Regel**, die alte Versionen nach einer Frist (z. B. 30 Tage) endgültig entfernt. Was der Anbieter
+  dafür bietet (Konsole oder S3-Schnittstelle, z. B. mit `aws s3api` oder `rclone`), beim Anbieter nachlesen.
+- Alternativ oder zusätzlich den Bucket regelmäßig in einen zweiten Bucket bei einem anderen Konto oder Anbieter spiegeln
+  (`rclone sync`); die Dateien sind dort unverschlüsselt, der Zugang gehört entsprechend geschützt.
+- **Eigener Bucket oder eigenes Präfix**, getrennt von den Backup-Kopien (`BACKUP_S3_*`). Die Lebenszyklus-Regel der Backups (Löschen
+  nach 30 Tagen) darf nie die Anhänge treffen.
+- Die Zugangsdaten des Buckets stehen in der `.env` und damit im Backup. Geht der Bucket verloren, wird er ohne Dateien neu
+  angelegt (`python -m clubforge.storage ensure-bucket`); die zugehörigen Anhänge fehlen dann in der App.
+
+Den Zugangsschlüssel für Anhänge so berechtigen, dass er nur diesen Bucket lesen, schreiben und löschen kann.
 
 ## Von Hand sichern und prüfen
 

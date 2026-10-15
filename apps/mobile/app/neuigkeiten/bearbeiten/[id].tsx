@@ -1,15 +1,19 @@
 /** Neuigkeit bearbeiten (F-NEWS-01); Entwürfe und geplante lassen sich hier auch veröffentlichen. */
+import { addAttachments } from '@clubforge/core';
+import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { parseRudelIds, useNewsPost } from '../../../src/news';
 import { runOnline } from '../../../src/online';
-import { useSession } from '../../../src/session';
+import { useMe, useSession } from '../../../src/session';
 import { DetailScreen, EmptyState, Loading } from '../../../src/ui/kit';
 import { NewsForm, type NewsValues, PUBLISH_LABEL, publishAt, splitIso, toNewsInput } from '../../../src/ui/news-form';
 
 export default function NewsEdit() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { auth } = useSession();
+  const db = usePowerSync();
+  const me = useMe();
   const { post, isLoading } = useNewsPost(id);
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/neuigkeiten/${id}`));
   if (!post)
@@ -36,16 +40,19 @@ export default function NewsEdit() {
     <DetailScreen testID="news-edit-page" title="Neuigkeit bearbeiten" back={`/neuigkeiten/${id}`}>
       <NewsForm
         key={post.id}
+        postId={post.id}
         initial={initial}
         published={published}
         submitLabel={(m) => (published ? 'Speichern' : PUBLISH_LABEL[m])}
         onCancel={back}
-        submit={(v, confirm) =>
+        submit={(v, confirm, files) =>
           runOnline(auth, 'news.update', {
             news_post_id: post.id,
             ...toNewsInput(v),
             ...(published ? {} : { publish: v.publish, publish_at: publishAt(v), confirm_recipients: confirm }),
-          }).then(() => router.replace(`/neuigkeiten/${post.id}`))
+          })
+            .then(() => (files.length ? addAttachments(db, me, 'news_post', post.id, files) : undefined))
+            .then(() => router.replace(`/neuigkeiten/${post.id}`))
         }
       />
     </DetailScreen>

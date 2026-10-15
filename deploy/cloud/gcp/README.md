@@ -50,3 +50,20 @@ Einrichtung als Metadatenfeld `user-data`, das die Ubuntu-Images lesen.
 - **SSH-Schlüssel:** Projektweite Schlüssel sind abgeschaltet (`block-project-ssh-keys`); es gilt der Schlüssel aus der Vorlage.
 - **Shielded VM** (Secure Boot, vTPM) ist eingeschaltet.
 - **Abbau:** `tofu destroy` entfernt VM, Adresse und Regeln.
+
+## Object Storage für Anhänge (optional)
+
+Ohne Object Storage gibt es keine Anhänge, alles andere läuft ([docs/betrieb/anhaenge.md](../../../docs/betrieb/anhaenge.md)).
+Die Vorlage legt keinen Bucket an. Von Hand: Cloud-Storage-Bucket in einer EU-Region (z. B. `europe-west3`) mit einheitlichem
+Zugriff und ohne öffentlichen Zugriff, dazu ein Dienstkonto mit der Rolle „Storage-Objekt-Administrator“ nur auf diesem Bucket und
+unter Cloud Storage, Einstellungen, Interoperabilität ein HMAC-Schlüssel für das Dienstkonto. Dann in der `terraform.tfvars`:
+
+```
+s3_endpoint   = "https://storage.googleapis.com"
+s3_region     = "europe-west3"
+s3_bucket     = "mein-verein-anhaenge"
+s3_access_key = "HMAC-ZUGRIFFSSCHLÜSSEL"
+```
+
+Der Secret Key (`s3_secret_key`, sensitiv) landet im user-data und ist dort lesbar. Sicherer: weglassen und nach der Installation
+`CF_S3_SECRET_KEY=…` in `/opt/clubforge/deploy/.env` eintragen, dann `docker compose up -d api worker`.

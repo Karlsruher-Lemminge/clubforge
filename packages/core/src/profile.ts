@@ -26,17 +26,11 @@ export const VISIBILITY_LABEL: Record<ProfileVisibility, string> = {
   my_rudel: 'Nur meine {other}',
 };
 
-export const DISCIPLINES = [
-  { id: 'schwimmen', label: 'Schwimmen' },
-  { id: 'rad', label: 'Radsport' },
-  { id: 'laufen', label: 'Laufen' },
-  { id: 'triathlon', label: 'Triathlon' },
-  { id: 'langlauf', label: 'Skilanglauf' },
-  { id: 'mountainbike', label: 'Mountainbike' },
-  { id: 'freiwasser', label: 'Freiwasser' },
-  { id: 'kraft', label: 'Kraft' },
-  { id: 'wandern', label: 'Wandern' },
-] as const;
+/** Sportarten bzw. Disziplinen sind Vereinsinhalt: Sie kommen aus der Vereinskonfiguration (`disciplinesOf`). */
+export interface DisciplineOption {
+  id: string;
+  label: string;
+}
 
 export const ABOUT_MAX = 500;
 
@@ -98,8 +92,11 @@ function url(raw: string): URL | null {
   }
 }
 
-/** Prüft eine Eingabe; liefert eine Fehlermeldung oder null. Leere Eingaben löschen das Feld und werden nicht geprüft. */
-export function validateField(field: ProfileField, input: FieldInput): string | null {
+/**
+ * Prüft eine Eingabe; liefert eine Fehlermeldung oder null. Leere Eingaben löschen das Feld und werden nicht geprüft.
+ * `disciplines`: die Sportarten des Vereins.
+ */
+export function validateField(field: ProfileField, input: FieldInput, disciplines: readonly DisciplineOption[] = []): string | null {
   const text = typeof input === 'string' ? input.trim() : '';
   switch (field) {
     case 'phone':
@@ -126,7 +123,7 @@ export function validateField(field: ProfileField, input: FieldInput): string | 
       return HANDLE.test(name.replace(/^@/, '')) ? null : 'Bitte deinen Instagram-Namen eingeben (Buchstaben, Ziffern, Punkt, Unterstrich).';
     }
     case 'disciplines':
-      return Array.isArray(input) && input.length >= 1 && input.every((d) => DISCIPLINES.some((x) => x.id === d)) ? null : 'Bitte mindestens eine Disziplin wählen.';
+      return Array.isArray(input) && input.length >= 1 && input.every((d) => disciplines.some((x) => x.id === d)) ? null : 'Bitte mindestens eine Disziplin wählen.';
     case 'birthday': {
       const b = input as Birthday;
       if (typeof b !== 'object' || !Number.isInteger(b.day) || !Number.isInteger(b.month)) return 'Bitte Tag und Monat eingeben.';

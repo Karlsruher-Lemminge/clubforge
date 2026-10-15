@@ -1,0 +1,608 @@
+"""Anhänge, Bilder und Strecken (SPEC.md F-EVT-10/11, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04, § 8.7; SPEC-v2 § 4.5).
+
+Ablauf: Die App lädt die Datei online hoch (`POST /api/v1/files`, Rohdaten im Body), der Server prüft den Inhalt
+(Magic Bytes, nicht Content-Type), bereinigt ihn und legt die Varianten in S3 ab (Tabelle `file`, nur für die
+hochladende Person). `attachment.add` hängt sie danach an einen Besitzer, auch aus der Offline-Warteschlange.
+
+- Bilder: EXIF und GPS weg durch Neukodieren als WebP, gedreht nach EXIF, `full` ≤ 2048 px und `preview` ≤ 512 px.
+  Profilbilder quadratisch aus der Mitte zugeschnitten, 512 und 128 px (F-MEM-04; Zuschneiden in der App fehlt noch).
+- GPX: bereinigt und beim Upload ausgewertet (`gpx.py`); bösartige Dateien (DTD, Entitäten), Dateien, die kein GPX
+  sind, und Strecken über 100.000 Punkte werden abgelehnt. GPX ohne Strecke bleibt als Anhang mit
+  `route.status = failed` (F-EVT-11 AK6), neu geschrieben: Gespeichert wird nie, was hochgeladen wurde.
+- Ausliefern: nur neu kodierte Bilder (WebP) inline, alles andere als Download mit dem erkannten Typ; durchgereicht
+  zusätzlich mit `nosniff` und einer CSP ohne Skripte (Review: XSS auf dem App-Ursprung).
+- Mengen: Bilder bis 25 Megapixel, höchstens zwei gleichzeitig in Arbeit; je Person höchstens 50 nicht angehängte
+  Uploads bzw. 200 MB in 24 Stunden.
+- Download: `GET /files/{id}/url` liefert eine 5 Minuten gültige URL ohne Header: vorsigniert zum S3-Endpunkt
+  (`CF_S3_PRESIGN`, Hetzner) oder, wenn Clients S3 nicht erreichen (VaultS3 im internen Netz), eine signierte
+  API-URL, über die die API die Datei durchreicht. So funktionieren Bild-Tags, native Bilder und Downloads gleich,
+  ohne Token in der URL und ohne CORS am Bucket.
+- Ohne S3 gibt es keine Anhänge (Manifest `attachments: false`); Upload und Download antworten mit 503.
+"""
+
+import hashlib
+import hmac
+import io
+import json
+import logging
+import re
+import threading
+import time
+import warnings
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+from urllib.parse import quote, urlencode
+from uuid import UUID
+
+from fastapi import APIRouter, Request
+from fastapi.responses import RedirectResponse, StreamingResponse
+from PIL import Image, ImageOps, UnidentifiedImageError
+from pydantic import BaseModel, Field
+from sqlalchemy import Connection, text
+from starlette.concurrency import run_in_threadpool
+
+from . import authz, gpx
+from . import events as event_cmds
+from .auth import CurrentPrincipal
+from .chats import _check_can_post, _conversation, _is_moderator
+from .config import settings
+from .db import engine, tx
+from .errors import Problem
+from .ids import stable, uuid7
+from .outbox import emit
+from .storage import Client, StorageError
+
+log = logging.getLogger("clubforge.files")
+router = APIRouter(prefix="/api/v1")
+
+MAX_FILE = 20 * 1024 * 1024  # F-CHAT-03 AK7, F-EVT-10 AK1
+MAX_IMAGE = 10 * 1024 * 1024
+MAX_PIXELS = 25_000_000  # Schutz vor Dekompressionsbomben, geprüft an der Größe im Kopf vor dem Dekodieren
+FULL_PX, PREVIEW_PX, AVATAR_PX = 2048, 512, (512, 128)
+URL_TTL = 300  # SPEC.md § 8.7: 5 Minuten
+ORPHAN_AFTER = timedelta(days=7)  # nie angehängt: Zeit für die Offline-Warteschlange
+IMAGE_SLOTS = 2  # Bilder gleichzeitig in Arbeit (Speicher)
+QUOTA_FILES, QUOTA_BYTES, QUOTA_WINDOW = 50, 200 * 1024 * 1024, timedelta(hours=24)  # nicht angehängte Uploads
+Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+warnings.simplefilter("error", Image.DecompressionBombWarning)  # über MAX_PIXELS ist ein Fehler, keine Warnung
+_image_slots = threading.BoundedSemaphore(IMAGE_SLOTS)
+CSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+
+# Grenzen je Besitzer (SPEC.md F-CHAT-03 AK7, F-EVT-10 AK1, F-EVT-11 AK1, F-NEWS-01 AK1)
+LIMITS = {"message": 10, "event": 10, "occurrence": 10, "news_post": 20, "member": 1}
+MAX_ROUTES, MAX_NEWS_IMAGES = 5, 10
+
+OFFICE = {
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".odt": "application/vnd.oasis.opendocument.text",
+    ".ods": "application/vnd.oasis.opendocument.spreadsheet",
+    ".odp": "application/vnd.oasis.opendocument.presentation",
+}
+OLE = {".doc": "application/msword", ".xls": "application/vnd.ms-excel", ".ppt": "application/vnd.ms-powerpoint"}
+IMAGE_FORMATS = {"JPEG", "PNG", "WEBP", "GIF"}
+
+OwnerType = Literal["event", "occurrence", "message", "news_post", "member"]
+
+
+def enabled() -> bool:
+    return settings.s3.enabled
+
+
+def _need_s3() -> None:
+    if not enabled():
+        raise Problem(503, "attachments_off", "Anhänge sind auf diesem Server nicht eingerichtet")
+
+
+def object_key(file_id: UUID, variant: str) -> str:
+    """`files/{yyyy}/{mm}/{file_id}/{variant}` (SPEC.md § 8.7); Jahr und Monat aus dem Zeitstempel der UUIDv7, damit
+    der Download die Tabelle `file` nicht braucht. Deterministische IDs (Testverein) liegen unter `files/seed/`."""
+    if file_id.version != 7:
+        return f"files/seed/{file_id}/{variant}"
+    at = datetime.fromtimestamp(int(file_id.hex[:12], 16) / 1000, UTC)
+    return f"files/{at:%Y}/{at:%m}/{file_id}/{variant}"
+
+
+def clean_name(name: str) -> str:
+    """Ohne Pfad, Steuer- und Format-Steuerzeichen (Bidi-Overrides lassen „fdp.exe“ wie „exe.pdf“ aussehen)."""
+    name = name.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+    name = re.sub(r"[\x00-\x1f\x7f/\\\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", name).strip().strip(".")
+    return (name or "Datei")[:200]
+
+
+def _ext(name: str) -> str:
+    return ("." + name.rsplit(".", 1)[-1].lower()) if "." in name else ""
+
+
+def _stem(name: str) -> str:
+    return name.rsplit(".", 1)[0] if "." in name else name
+
+
+def _with_ext(name: str, ext: str) -> str:
+    """Endung passend zum erkannten Typ."""
+    return name if _ext(name) == ext else _stem(name)[:195] + ext
+
+
+# ---------------------------------------------------------------- Verarbeitung
+
+
+def _webp(im: Image.Image, box: int) -> bytes:
+    im = im.copy()
+    im.thumbnail((box, box), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    im.save(out, "WEBP", quality=82, method=4, exif=b"", xmp=b"")  # ausdrücklich ohne EXIF und XMP (GPS)
+    return out.getvalue()
+
+
+def _open_image(data: bytes) -> Image.Image | None:
+    too_large = Problem(422, "image_too_large", f"Das Bild hat mehr als {MAX_PIXELS // 1_000_000} Megapixel")
+    try:
+        im = Image.open(io.BytesIO(data))
+        if im.format not in IMAGE_FORMATS:
+            return None
+        if im.width * im.height > MAX_PIXELS:  # vor dem Dekodieren
+            raise too_large
+        if im.format == "JPEG":
+            im.draft("RGB", (FULL_PX, FULL_PX))  # verkleinert dekodieren, wo JPEG es kann
+        im.load()
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise too_large from None
+    except UnidentifiedImageError:
+        return None
+    except (OSError, SyntaxError, ValueError) as e:
+        raise Problem(422, "invalid_file", "Das Bild ist beschädigt") from e
+    im = ImageOps.exif_transpose(im)
+    return im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB")
+
+
+def process(data: bytes, name: str, purpose: str) -> dict:
+    """Prüft und bereinigt die Datei; liefert Metadaten und die Varianten {name: (bytes, mime)}."""
+    name = clean_name(name)
+    if len(data) == 0:
+        raise Problem(422, "invalid_file", "Die Datei ist leer")
+    if _looks_like_image(data):
+        if len(data) > MAX_IMAGE:
+            raise Problem(413, "too_large", "Bilder dürfen höchstens 10 MB groß sein")
+        with _image_slots:
+            variants = _image_variants(data, purpose)
+        full = Image.open(io.BytesIO(variants["512" if purpose == "avatar" else "full"][0]))
+        return {"kind": "image", "mime": "image/webp", "name": _stem(name)[:195] + ".webp", "width": full.width,
+                "height": full.height, "variants": variants, "route": None, "had_timestamps": False}
+    if purpose == "avatar":
+        raise Problem(415, "unsupported_type", "Als Profilbild gehen nur Bilder (JPEG, PNG, WebP, GIF)")
+    if len(data) > MAX_FILE:
+        raise Problem(413, "too_large", "Dateien dürfen höchstens 20 MB groß sein")
+    ext = _ext(name)
+    if ext == ".gpx" or gpx.looks_like_gpx(data):
+        return _process_gpx(data, name)
+    if data.startswith(b"%PDF-"):
+        mime, name = "application/pdf", _with_ext(name, ".pdf")
+    elif data.startswith(b"PK\x03\x04"):
+        mime = OFFICE.get(ext, "application/zip")
+        name = name if ext in OFFICE else _with_ext(name, ".zip")
+    elif data.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1") and ext in OLE:
+        mime = OLE[ext]
+    else:
+        raise Problem(415, "unsupported_type", "Erlaubt sind Bilder, PDF, Office-Dateien, ZIP und GPX")
+    return {"kind": "file", "mime": mime, "name": name, "width": None, "height": None,
+            "variants": {"full": (data, mime)}, "route": None, "had_timestamps": False}
+
+
+def _image_variants(data: bytes, purpose: str) -> dict[str, tuple[bytes, str]]:
+    im = _open_image(data)
+    if im is None:
+        raise Problem(422, "invalid_file", "Das Bild lässt sich nicht lesen")
+    if purpose == "avatar":
+        side = min(im.size)
+        im = ImageOps.fit(im, (side, side), centering=(0.5, 0.5))
+        return {str(px): (_webp(im, px), "image/webp") for px in AVATAR_PX}
+    return {"full": (_webp(im, FULL_PX), "image/webp"), "preview": (_webp(im, PREVIEW_PX), "image/webp")}
+
+
+def _looks_like_image(data: bytes) -> bool:
+    return (data.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a"))
+            or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"))
+
+
+def _process_gpx(data: bytes, name: str) -> dict:
+    meta = {"kind": "gpx", "mime": "application/gpx+xml", "width": None, "height": None}
+    try:
+        g = gpx.parse(data)
+    except gpx.GpxUnsafe:
+        raise Problem(422, "invalid_file", "Die GPX-Datei enthält unzulässige Verweise (DTD/Entitäten)") from None
+    except gpx.GpxTooLarge:
+        raise Problem(422, "route_too_large", f"Strecken dürfen höchstens {gpx.MAX_POINTS} Punkte haben") from None
+    except gpx.GpxEmpty as e:
+        # AK6: bleibt als Anhang, ohne Strecke; gespeichert wird ein neu geschriebenes, leeres GPX (nie das Original)
+        return {**meta, "name": _with_ext(name, ".gpx"), "variants": {"full": (gpx.write(e.name, []), meta["mime"])},
+                "route": {"status": "failed", "name": e.name or _stem(name)[:120] or "Strecke", "reason": str(e)},
+                "had_timestamps": False}
+    except gpx.GpxInvalid:
+        raise Problem(415, "unsupported_type", "Die Datei ist keine GPX-Datei") from None
+    route_name = (g.name or _stem(name) or "Strecke")[:120]
+    clean = gpx.write(g.name, g.segments)
+    return {**meta, "name": _stem(name)[:195] + ".gpx", "variants": {"full": (clean, "application/gpx+xml")},
+            "route": {**gpx.evaluate(g.segments), "name": route_name}, "had_timestamps": g.had_timestamps}
+
+
+# ---------------------------------------------------------------- REST
+
+
+async def _read_body(request: Request) -> bytes:
+    """Größe vor dem Puffern prüfen: Content-Length und gezählter Strom (nicht auf Proxy oder Uvicorn verlassen)."""
+    try:
+        declared = int(request.headers.get("content-length") or 0)
+    except ValueError:
+        declared = 0
+    if declared > MAX_FILE:
+        raise Problem(413, "too_large", "Dateien dürfen höchstens 20 MB groß sein")
+    buf, size = bytearray(), 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_FILE:
+            raise Problem(413, "too_large", "Dateien dürfen höchstens 20 MB groß sein")
+        buf += chunk
+    return bytes(buf)
+
+
+def _store(file_id: UUID, variants: dict[str, tuple[bytes, str]]) -> None:
+    c = Client()
+    for variant, (data, mime) in variants.items():
+        try:
+            c.put(object_key(file_id, variant), data, mime)
+        except StorageError:  # VaultS3 war beim Start der API noch nicht bereit: Bucket anlegen, einmal wiederholen
+            c.ensure_bucket()
+            c.put(object_key(file_id, variant), data, mime)
+
+
+def _check_quota(member: UUID, size: int) -> None:
+    """Nicht angehängte Uploads der letzten 24 Stunden (Anhängen gibt das Kontingent wieder frei)."""
+    with tx(member) as conn:
+        n, total = conn.execute(text("""SELECT count(*), coalesce(sum(size), 0) FROM file f
+                                        WHERE uploaded_by = :m AND created_at > now() - :w AND purge_after IS NULL
+                                          AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id)"""),
+                                {"m": member, "w": QUOTA_WINDOW}).one()
+    if n >= QUOTA_FILES or total + size > QUOTA_BYTES:
+        raise Problem(429, "upload_quota", "Zu viele Uploads ohne Anhang in den letzten 24 Stunden, bitte später "
+                                           "noch einmal versuchen")
+
+
+@router.post("/files", status_code=201)
+async def upload(request: Request, p: CurrentPrincipal, name: str = "Datei",
+                 purpose: Literal["attachment", "avatar"] = "attachment") -> dict:
+    """Datei hochladen (nur online). Antwort: Metadaten für `attachment.add` und den Hinweis auf Zeitstempel."""
+    _need_s3()
+    data = await _read_body(request)
+    _check_quota(p.member_id, len(data))
+    info = await run_in_threadpool(process, data, name, purpose)
+    file_id = uuid7()
+    try:
+        await run_in_threadpool(_store, file_id, info["variants"])
+    except StorageError as e:
+        log.error("Upload nach S3 fehlgeschlagen: %s", e)
+        raise Problem(502, "storage_error", "Die Datei konnte nicht gespeichert werden") from None
+    size = len(info["variants"]["512" if purpose == "avatar" else "full"][0])
+    route = info["route"]
+    with tx(p.member_id) as conn:
+        conn.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, width, height,
+                                               key_base, variants, route)
+                             VALUES (:id, :by, :k, :pu, :m, :s, :n, :w, :h, :kb, CAST(:v AS jsonb),
+                                     CAST(:r AS jsonb))"""),
+                     {"id": file_id, "by": p.member_id, "k": info["kind"], "pu": purpose, "m": info["mime"],
+                      "s": size, "n": info["name"], "w": info["width"], "h": info["height"],
+                      "kb": object_key(file_id, "").rstrip("/"), "v": _json(sorted(info["variants"])),
+                      "r": _json({**route, "had_timestamps": info["had_timestamps"]}) if route else None})
+    summary = None
+    if route:
+        summary = {k: route.get(k) for k in ("status", "name", "distance_m", "ascent_m", "descent_m", "is_loop",
+                                             "point_count")}
+    return {"file_id": str(file_id), "kind": info["kind"], "mime": info["mime"], "size": size, "name": info["name"],
+            "width": info["width"], "height": info["height"],
+            "has_preview": "preview" in info["variants"] or purpose == "avatar",
+            "had_timestamps": info["had_timestamps"], "route": summary}
+
+
+def _json(v) -> str | None:
+    return None if v is None else json.dumps(v)
+
+
+def _variants(a) -> tuple[str, ...]:
+    if a.kind == "image":
+        return ("512", "128") if a.owner_type == "member" else ("full", "preview")
+    return ("full",)
+
+
+def _url_key() -> bytes:
+    """Eigener Schlüssel für Download-Signaturen, abgeleitet aus CF_SECRET_KEY (nicht der Fernet-Schlüssel selbst)."""
+    return hmac.new(settings.secret_key.encode(), b"clubforge-file-url", hashlib.sha256).digest()
+
+
+def _url_sig(fid: UUID, variant: str, download: bool, exp: int, name: str) -> str:
+    msg = f"{fid}|{variant}|{int(download)}|{exp}|{name}".encode()
+    return hmac.new(_url_key(), msg, hashlib.sha256).hexdigest()
+
+
+def _visible_attachment(p, attachment_id: UUID):
+    with tx(p.member_id) as conn:
+        a = conn.execute(text("SELECT id, file_id, owner_type, kind, mime, name FROM attachment WHERE id = :a"),
+                         {"a": attachment_id}).one_or_none()
+    if a is None:
+        raise Problem(404, "not_found", "Anhang nicht gefunden")
+    return a
+
+
+def file_url(a, variant: str, download: bool) -> tuple[str, datetime]:
+    if variant not in _variants(a):
+        raise Problem(422, "invalid_variant", "Diese Variante gibt es für den Anhang nicht")
+    exp = int(time.time()) + URL_TTL
+    if settings.s3.presign:  # alles außer Bildern als Download mit dem erkannten Typ (wie `raw`)
+        image = a.kind == "image"
+        url = Client().presigned_get(object_key(a.file_id, variant), URL_TTL,
+                                     filename=a.name if download or not image else None,
+                                     content_type=None if image else a.mime)
+    else:
+        q = {"f": str(a.file_id), "v": variant, "d": int(download), "exp": exp, "n": a.name,
+             "sig": _url_sig(a.file_id, variant, download, exp, a.name)}
+        url = f"{settings.public_url}/api/v1/files/{a.id}/raw?{urlencode(q)}"
+    return url, datetime.fromtimestamp(exp, UTC)
+
+
+@router.get("/files/{attachment_id}/url")
+def get_url(attachment_id: UUID, p: CurrentPrincipal, variant: str = "full", download: bool = False) -> dict:
+    """Kurzlebige URL ohne Header (Bild-Tag, natives Bild, Download) nach der Rechteprüfung (RLS)."""
+    _need_s3()
+    url, exp = file_url(_visible_attachment(p, attachment_id), variant, download)
+    return {"url": url, "expires_at": exp.isoformat(timespec="milliseconds").replace("+00:00", "Z")}
+
+
+@router.get("/files/{attachment_id}")
+def redirect(attachment_id: UUID, p: CurrentPrincipal, variant: str = "full", download: bool = False):
+    _need_s3()
+    url, _ = file_url(_visible_attachment(p, attachment_id), variant, download)
+    return RedirectResponse(url, status_code=302)
+
+
+@router.get("/files/{attachment_id}/raw")
+def raw(attachment_id: UUID, f: UUID, v: str, d: int, exp: int, n: str, sig: str):
+    """Durchreichen ohne Anmeldung, aber nur mit gültiger, kurzlebiger Signatur aus `/url` (wie eine vorsignierte
+    S3-URL: die Rechte wurden beim Ausstellen geprüft). Inline nur die neu kodierten Bilder (WebP), alles andere als
+    Download; immer mit `nosniff` und einer CSP ohne Skripte."""
+    _need_s3()
+    if exp < time.time() or not hmac.compare_digest(sig.encode(), _url_sig(f, v, bool(d), exp, n).encode()):
+        raise Problem(403, "forbidden", "Der Link ist abgelaufen")
+    try:
+        chunks, headers = Client().stream(object_key(f, v))
+    except FileNotFoundError:
+        raise Problem(404, "not_found", "Datei nicht gefunden") from None
+    mime = headers.get("content-type", "application/octet-stream")
+    hdrs = {"cache-control": "private, max-age=300", "x-content-type-options": "nosniff",
+            "content-security-policy": CSP}
+    if "content-length" in headers:
+        hdrs["content-length"] = headers["content-length"]
+    if d or mime != "image/webp":
+        hdrs["content-disposition"] = f"attachment; filename*=UTF-8''{quote(n, safe='')}"
+    return StreamingResponse(chunks, media_type=mime, headers=hdrs)
+
+
+# ---------------------------------------------------------------- Commands
+
+
+class AttachmentAdd(BaseModel):
+    id: UUID
+    file_id: UUID
+    owner_type: OwnerType
+    owner_id: UUID
+
+
+class AttachmentRef(BaseModel):
+    attachment_id: UUID
+
+
+class RouteUpdate(BaseModel):
+    route_id: UUID
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    trim_ends: bool | None = None  # „Start und Ziel ausblenden“, endgültig (das Original wird nicht aufbewahrt)
+
+
+def _owner_check(conn: Connection, actor: UUID, owner_type: str, owner_id: UUID, adding: bool) -> None:
+    """Anhängen darf, wer den Besitzer bearbeiten darf (Strecke an Termin: § 4.3 wie Termin bearbeiten)."""
+    match owner_type:
+        case "event":
+            ev = event_cmds.event_row(conn, owner_id)
+            ok = event_cmds.can_edit_event(conn, actor, ev)
+        case "occurrence":
+            occ = event_cmds._occurrence(conn, owner_id)
+            ok = event_cmds.can_edit_occurrence(conn, actor, event_cmds.event_row(conn, occ.event_id), owner_id)
+        case "message":
+            m = conn.execute(text("""SELECT author_id, conversation_id, deleted_at, moderation_state FROM message
+                                     WHERE id = :m"""), {"m": owner_id}).one_or_none()
+            if m is None or m.deleted_at is not None:
+                raise Problem(404, "not_found", "Nachricht nicht gefunden")
+            if adding and m.moderation_state != "none":
+                raise Problem(409, "message_moderated", "Die Nachricht wird geprüft oder wurde entfernt")
+            conv = _conversation(conn, m.conversation_id)
+            if adding:
+                ok = m.author_id == actor
+                if ok:
+                    _check_can_post(conn, actor, conv)
+            else:
+                ok = m.author_id == actor or _is_moderator(conn, actor, conv)
+        case "news_post":
+            n = conn.execute(text("SELECT author_id FROM news_post WHERE id = :n"), {"n": owner_id}).one_or_none()
+            if n is None:
+                raise Problem(404, "not_found", "Neuigkeit nicht gefunden")
+            ok = n.author_id == actor or (not adding and authz.db_is_club_admin(conn, actor))
+        case _:  # Profilbild: die Person selbst; entfernen auch Vereins-Admins (F-ADM)
+            ok = owner_id == actor or (not adding and authz.db_is_club_admin(conn, actor))
+    if not ok:
+        raise Problem(403, "forbidden", "Du darfst hier nichts anhängen" if adding else "Du darfst das nicht entfernen")
+
+
+def _route_event(conn: Connection, actor: UUID, kind: str, owner_type: str, owner_id: UUID, route_id: UUID) -> None:
+    """RouteAdded/RouteChanged nur für Strecken an Termin oder Event (Matrix „Strecke hinzugefügt oder geändert“)."""
+    if owner_type in ("event", "occurrence"):
+        emit(conn, kind, owner_type, owner_id, actor, {"route_id": route_id})
+
+
+def attachment_add(conn: Connection, actor: UUID, cmd: AttachmentAdd) -> dict:
+    existing = conn.execute(text("SELECT file_id, created_by FROM attachment WHERE id = :a"), {"a": cmd.id}).first()
+    if existing is not None:
+        if existing.file_id != cmd.file_id or existing.created_by != actor:
+            raise Problem(409, "conflict", "ID bereits vergeben")
+        return {"id": str(cmd.id), "duplicate": True}
+    f = conn.execute(text("SELECT * FROM file WHERE id = :f AND purge_after IS NULL"),
+                     {"f": cmd.file_id}).one_or_none()  # RLS: nur eigene Uploads
+    if f is None:
+        raise Problem(404, "not_found", "Datei nicht gefunden (hochgeladen von jemand anderem oder abgelaufen)")
+    if conn.execute(text("SELECT 1 FROM attachment WHERE file_id = :f"), {"f": f.id}).first():
+        raise Problem(409, "conflict", "Die Datei ist schon angehängt")
+    if (f.purpose == "avatar") != (cmd.owner_type == "member"):
+        raise Problem(422, "invalid_command", "Profilbilder gehören zum Mitglied, andere Dateien nicht")
+    _owner_check(conn, actor, cmd.owner_type, cmd.owner_id, adding=True)
+    have = conn.execute(text("""SELECT count(*) AS n, count(*) FILTER (WHERE kind = 'gpx') AS gpx,
+                                       count(*) FILTER (WHERE kind = 'image') AS img
+                                FROM attachment WHERE owner_type = :t AND owner_id = :o"""),
+                        {"t": cmd.owner_type, "o": cmd.owner_id}).one()
+    if cmd.owner_type == "member":
+        conn.execute(text("SELECT cf_drop_attachments('member', ARRAY[CAST(:o AS uuid)], interval '0')"),
+                     {"o": cmd.owner_id})  # neues Profilbild ersetzt das alte
+    elif have.n >= LIMITS[cmd.owner_type]:
+        raise Problem(422, "too_many_attachments", f"Höchstens {LIMITS[cmd.owner_type]} Anhänge")
+    elif f.kind == "gpx" and have.gpx >= MAX_ROUTES:
+        raise Problem(422, "too_many_routes", f"Höchstens {MAX_ROUTES} Strecken")
+    elif cmd.owner_type == "news_post" and f.kind == "image" and have.img >= MAX_NEWS_IMAGES:
+        raise Problem(422, "too_many_images", f"Höchstens {MAX_NEWS_IMAGES} Bilder")
+    conn.execute(text("""INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name, width,
+                                                 height, has_preview, sort, created_by)
+                         VALUES (:id, :f, :t, :o, :k, :m, :s, :n, :w, :h, :p, :sort, :by)"""),
+                 {"id": cmd.id, "f": f.id, "t": cmd.owner_type, "o": cmd.owner_id, "k": f.kind, "m": f.mime,
+                  "s": f.size, "n": f.name, "w": f.width, "h": f.height,
+                  "p": "preview" in f.variants or f.purpose == "avatar", "sort": have.n, "by": actor})
+    out: dict = {"id": str(cmd.id)}
+    if f.kind == "gpx" and f.route:
+        rid = stable("route", cmd.id)
+        _insert_route(conn, rid, cmd.id, cmd.owner_type, cmd.owner_id, f.route)
+        out["route_id"] = str(rid)
+        if f.route.get("status") == "ok":
+            _route_event(conn, actor, "RouteAdded", cmd.owner_type, cmd.owner_id, rid)
+    return out
+
+
+ROUTE_COLS = ("distance_m", "ascent_m", "descent_m", "ele_min", "ele_max", "is_loop", "start_lat", "start_lon",
+              "end_lat", "end_lon", "point_count")
+
+
+def _insert_route(conn: Connection, rid: UUID, aid: UUID, owner_type: str, owner_id: UUID, r: dict) -> None:
+    conn.execute(text(f"""INSERT INTO route (id, attachment_id, owner_type, owner_id, name, status, bbox, line,
+                                             profile, had_timestamps, {', '.join(ROUTE_COLS)})
+                          VALUES (:id, :a, :ot, :oi, :name, :status, CAST(:bbox AS jsonb), CAST(:line AS jsonb),
+                                  CAST(:profile AS jsonb), :ts, {', '.join(':' + c for c in ROUTE_COLS)})"""),
+                 {"id": rid, "a": aid, "ot": owner_type, "oi": owner_id, "name": r["name"], "status": r["status"],
+                  "bbox": _json(r.get("bbox")), "line": _json(r.get("line")), "profile": _json(r.get("profile")),
+                  "ts": bool(r.get("had_timestamps")), **{c: r.get(c) for c in ROUTE_COLS}})
+
+
+def attachment_remove(conn: Connection, actor: UUID, cmd: AttachmentRef) -> dict:
+    a = conn.execute(text("SELECT id, owner_type, owner_id, created_by FROM attachment WHERE id = :a"),
+                     {"a": cmd.attachment_id}).one_or_none()
+    if a is None:
+        return {"attachment_id": str(cmd.attachment_id), "duplicate": True}  # schon entfernt (oder nie sichtbar)
+    if a.created_by != actor:
+        _owner_check(conn, actor, a.owner_type, a.owner_id, adding=False)
+    conn.execute(text("SELECT cf_remove_attachment(:a)"), {"a": a.id})
+    return {"attachment_id": str(a.id)}
+
+
+def route_update(conn: Connection, actor: UUID, cmd: RouteUpdate) -> dict:
+    r = conn.execute(text("""SELECT r.id, r.attachment_id, r.owner_type, r.owner_id, r.status, r.trimmed_m, r.name,
+                                    a.file_id, a.created_by
+                             FROM route r JOIN attachment a ON a.id = r.attachment_id WHERE r.id = :r
+                             FOR UPDATE OF r"""), {"r": cmd.route_id}).one_or_none()
+    if r is None:
+        raise Problem(404, "not_found", "Strecke nicht gefunden")
+    if r.created_by != actor:
+        _owner_check(conn, actor, r.owner_type, r.owner_id, adding=True)
+    changed = False
+    if cmd.name is not None and cmd.name.strip() != r.name:
+        conn.execute(text("UPDATE route SET name = :n, updated_at = now() WHERE id = :r"),
+                     {"n": cmd.name.strip(), "r": r.id})
+        changed = True
+    if cmd.trim_ends and r.trimmed_m == 0:
+        if r.status != "ok":
+            raise Problem(422, "invalid_command", "Die Strecke konnte nicht gelesen werden")
+        _need_s3()
+        c = Client()
+        key = object_key(r.file_id, "full")
+        try:
+            g = gpx.parse(c.get(key))
+            segments = gpx.trim(g.segments)
+        except (gpx.GpxInvalid, gpx.GpxUnsafe) as e:
+            raise Problem(422, "invalid_command", str(e)) from None
+        if not segments:
+            raise Problem(422, "invalid_command", "Strecke zu kurz zum Ausblenden von Start und Ziel")
+        data = gpx.write(g.name, segments)
+        c.put(key, data, "application/gpx+xml")  # AK5: auch aus der Datei entfernt, das Original bleibt nicht
+        ev = gpx.evaluate(segments)
+        conn.execute(text(f"""UPDATE route SET trimmed_m = :t, bbox = CAST(:bbox AS jsonb), line = CAST(:line AS jsonb),
+                                 profile = CAST(:profile AS jsonb), updated_at = now(),
+                                 {', '.join(f'{c_} = :{c_}' for c_ in ROUTE_COLS)} WHERE id = :r"""),
+                     {"t": int(gpx.TRIM_M), "bbox": _json(ev["bbox"]), "line": _json(ev["line"]),
+                      "profile": _json(ev["profile"]), "r": r.id, **{c_: ev[c_] for c_ in ROUTE_COLS}})
+        conn.execute(text("UPDATE attachment SET size = :s, updated_at = now() WHERE id = :a"),
+                     {"s": len(data), "a": r.attachment_id})
+        changed = True
+    if changed and r.status == "ok":
+        _route_event(conn, actor, "RouteChanged", r.owner_type, r.owner_id, r.id)
+    return {"route_id": str(r.id), "changed": changed}
+
+
+HANDLERS: dict = {
+    "attachment.add": (AttachmentAdd, attachment_add),
+    "attachment.remove": (AttachmentRef, attachment_remove),
+    "route.update": (RouteUpdate, route_update),
+}
+
+
+# ---------------------------------------------------------------- Worker: Dateien löschen
+
+
+def purge_files(now: datetime | None = None, batch: int = 200, only: list[UUID] | None = None) -> int:
+    """Dateien entfernter Anhänge (ab `purge_after`) und nie angehängte Uploads (nach 7 Tagen) aus S3 und der
+    Datenbank löschen. Ohne S3 nichts zu tun. Scheitert eine Datei, bleibt sie für den nächsten Lauf, die anderen gehen.
+    `only` beschränkt auf bestimmte Dateien (Tests)."""
+    if not enabled():
+        return 0
+    now = now or datetime.now(UTC)
+    c, n = Client(), 0
+    with engine.begin() as conn:
+        rows = conn.execute(text("""SELECT f.id, f.variants FROM file f
+                                    WHERE NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id)
+                                      AND (f.purge_after <= :now
+                                           OR (f.purge_after IS NULL AND f.created_at <= :orphan))
+                                      AND (CAST(:only AS uuid[]) IS NULL OR f.id = ANY(:only))
+                                    ORDER BY f.created_at LIMIT :n FOR UPDATE SKIP LOCKED"""),
+                            {"now": now, "orphan": now - ORPHAN_AFTER, "n": batch, "only": only}).all()
+        for r in rows:
+            try:
+                for variant in r.variants:
+                    c.delete(object_key(r.id, variant))
+            except Exception as e:  # noqa: BLE001 – eine Datei hält den Stapel nicht auf
+                log.warning("Datei %s nicht gelöscht: %s", r.id, e)
+                continue
+            conn.execute(text("DELETE FROM file WHERE id = :f"), {"f": r.id})
+            n += 1
+    if n:
+        log.info("%d Dateien gelöscht", n)
+    return n
+
+
+def ensure_bucket() -> None:
+    """Beim Start der API: Bucket anlegen, falls er fehlt (VaultS3); Fehler nur protokollieren."""
+    if not enabled():
+        return
+    try:
+        if Client(timeout=10).ensure_bucket():
+            log.info("Bucket %s angelegt", settings.s3.bucket)
+    except Exception as e:  # noqa: BLE001 – die API startet auch ohne erreichbaren Speicher
+        log.warning("S3 nicht erreichbar: %s", e)

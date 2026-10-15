@@ -108,9 +108,13 @@ class MessageTarget:
         if m.kind in ("event", "news") and not m.aud_club and len(m.aud_rudel) == 1:
             rudel = UUID(str(m.aud_rudel[0]))
         scope, rudel = _scope(conn, m.author_id, rudel)
+        attachments = conn.execute(text("""SELECT id::text, kind, name FROM attachment
+                                           WHERE owner_type = 'message' AND owner_id = :t ORDER BY sort, id"""),
+                                   {"t": target_id}).mappings().all()
         snapshot = {"body": m.body, "author_id": m.author_id, "author_name": m.author_name,
                     "created_at": chats._iso(m.created_at), "edited_at": chats._iso(m.edited_at),
-                    "conversation_kind": m.kind, "subject": m.subject, "poll": m.question is not None}
+                    "conversation_kind": m.kind, "subject": m.subject, "poll": m.question is not None,
+                    "attachments": [dict(a) for a in attachments]}
         return Resolved(m.author_id, scope, rudel, m.conversation_id, snapshot)  # type: ignore[arg-type]
 
     def remove(self, conn: Connection, report: UUID) -> bool:
@@ -122,7 +126,7 @@ class MessageTarget:
 
 class ProfileTarget:
     """Profile (AK1: Foto und freie Profiltexte). Gemeldet wird, was die meldende Person sieht (Projektion für alle
-    Mitglieder); entfernt wird der freie Text „Über mich“. Zuständig sind die Vereins-Admins."""
+    Mitglieder); entfernt werden der freie Text „Über mich“ und das Profilbild. Zuständig sind die Vereins-Admins."""
 
     def resolve(self, conn: Connection, actor: UUID, target_id: UUID) -> Resolved:
         p = conn.execute(text("SELECT display_name, fields FROM sync_member_public WHERE id = :t"),
@@ -161,17 +165,58 @@ class NewsTarget:
         return Resolved(n.author_id, scope, rudel, None, snapshot)  # type: ignore[arg-type]
 
     def remove(self, conn: Connection, report: UUID) -> bool:
-        return bool(conn.execute(text("SELECT cf_moderate_news(:r)"), {"r": report}).scalar_one())
+        removed = bool(conn.execute(text("SELECT cf_moderate_news(:r)"), {"r": report}).scalar_one())
+        if removed:  # Bilder und Dateien gehen mit; Dateien bleiben wie bei Nachrichten 30 Tage, dann löscht der Worker
+            conn.execute(text("""SELECT cf_drop_attachments('news_post', ARRAY[target_id], interval '30 days')
+                                 FROM report WHERE id = :r"""), {"r": report})
+        return removed
 
     def clear(self, conn: Connection, report: UUID) -> None:
         pass
 
 
-# Neue Ziele (z. B. attachment): hier eintragen und in report_target_type ergänzen
+class AttachmentTarget:
+    """Anhänge (Bild, Datei, Strecke): zuständig wie für den Besitzer – Nachricht in Kanal oder Thema das Rudel,
+    Termin, Event und Neuigkeit genau eines Rudels dessen Admins, sonst und bei Profilbildern die Vereins-Admins.
+    Gemeldet wird, wer angehängt hat. Entfernen löscht den Anhang (`cf_remove_attachment`, Datei sofort vorgemerkt)."""
+
+    def resolve(self, conn: Connection, actor: UUID, target_id: UUID) -> Resolved:
+        a = conn.execute(
+            text("""SELECT a.owner_type, a.owner_id, a.kind, a.mime, a.name, a.created_by, a.created_at, a.aud_club,
+                           a.aud_rudel, a.conversation_id, m.display_name AS author_name, c.kind AS conversation_kind,
+                           c.rudel_id AS conversation_rudel
+                    FROM attachment a JOIN member m ON m.id = a.created_by
+                    LEFT JOIN conversation c ON c.id = a.conversation_id WHERE a.id = :t"""),
+            {"t": target_id}).one_or_none()
+        if a is None:
+            raise Problem(404, "not_found", "Anhang nicht gefunden")  # RLS: nur sichtbare
+        rudel = None
+        if a.owner_type == "message":
+            if a.conversation_kind in ("channel", "topic"):
+                rudel = a.conversation_rudel
+            elif a.conversation_kind in ("event", "news") and not a.aud_club and len(a.aud_rudel) == 1:
+                rudel = UUID(str(a.aud_rudel[0]))
+        elif a.owner_type != "member" and not a.aud_club and len(a.aud_rudel) == 1:
+            rudel = UUID(str(a.aud_rudel[0]))
+        scope, rudel = _scope(conn, a.created_by, rudel)
+        snapshot = {"name": a.name, "kind": a.kind, "mime": a.mime, "owner_type": a.owner_type,
+                    "owner_id": a.owner_id, "author_id": a.created_by, "author_name": a.author_name,
+                    "created_at": chats._iso(a.created_at), "conversation_kind": a.conversation_kind}
+        return Resolved(a.created_by, scope, rudel, a.conversation_id, snapshot)  # type: ignore[arg-type]
+
+    def remove(self, conn: Connection, report: UUID) -> bool:
+        return bool(conn.execute(text("SELECT cf_moderate_attachment(:r)"), {"r": report}).scalar_one())
+
+    def clear(self, conn: Connection, report: UUID) -> None:
+        pass
+
+
+# Neue Ziele: hier eintragen und in report_target_type ergänzen
 TARGETS: dict[str, Target] = {
     "message": MessageTarget(),
     "member_profile": ProfileTarget(),
     "news_post": NewsTarget(),
+    "attachment": AttachmentTarget(),
 }
 
 
@@ -415,7 +460,7 @@ STATUS_FILTER = {
 
 
 def _preview(snapshot: dict) -> str | None:
-    body = snapshot.get("title") or snapshot.get("body") or snapshot.get("about")
+    body = snapshot.get("title") or snapshot.get("body") or snapshot.get("about") or snapshot.get("name")
     return None if not body else (body if len(body) <= 140 else body[:139] + "…")
 
 
@@ -478,6 +523,19 @@ def _context(conn: Connection, conversation_id: UUID, at: datetime, mid: UUID) -
             for r in [*reversed(before), *after]]
 
 
+def _attachment_view(a) -> dict:
+    """Gemeldeter Anhang für Prüfende: Bilder als Vorschau, andere Dateien zum Herunterladen, über eine kurzlebige URL
+    wie `GET /files/{id}/url`. Die Rechte prüfte `cf_reported_attachments` (Prüfende sehen den Anhang oft nicht)."""
+    from . import files  # files importiert chats; spät wie in chats.message_send
+
+    view = {"id": str(a.id), "name": a.name, "kind": a.kind, "mime": a.mime, "url": None}
+    if files.enabled():
+        image = a.kind == "image"
+        variant = ("512" if a.owner_type == "member" else "preview") if image else "full"
+        view["url"] = files.file_url(a, variant, not image)[0]
+    return view
+
+
 @router.get("/reports/{rid}")
 def review(rid: UUID, p: CurrentPrincipal) -> dict:
     """Prüfansicht (AK5): Inhalt im aktuellen Stand bzw. als Kopie, Gründe und Zahl der Meldungen, die meldenden
@@ -497,13 +555,20 @@ def review(rid: UUID, p: CurrentPrincipal) -> dict:
             if m is not None:
                 current = {"body": m.body if m.deleted_at is None else (m.deleted_body or ""),
                            "edited_at": chats._iso(m.edited_at), "deleted_at": chats._iso(m.deleted_at),
-                           "moderation_state": m.moderation_state}
+                           "moderation_state": m.moderation_state,
+                           "attachments": [_attachment_view(a) for a in conn.execute(
+                               text("SELECT * FROM cf_reported_attachments(:r)"), {"r": rid})]}
                 if rep.snapshot.get("conversation_kind") != "dm":
                     context = _context(conn, m.conversation_id, m.created_at, m.id)
         elif rep.target_type == "news_post":
             n = conn.execute(text("SELECT * FROM cf_reported_news(:r)"), {"r": rid}).one_or_none()
             current = {"title": n.title, "body": n.body, "published": n.published,
-                       "edited_at": chats._iso(n.edited_at)} if n else None
+                       "edited_at": chats._iso(n.edited_at),
+                       "attachments": [_attachment_view(a) for a in conn.execute(
+                           text("SELECT * FROM cf_reported_attachments(:r)"), {"r": rid})]} if n else None
+        elif rep.target_type == "attachment":
+            a = conn.execute(text("SELECT * FROM cf_reported_attachments(:r)"), {"r": rid}).one_or_none()
+            current = _attachment_view(a) if a else None
         elif rep.target_type == "member_profile":
             prof = conn.execute(text("SELECT fields FROM sync_member_public WHERE id = :t"),
                                 {"t": rep.target_id}).one_or_none()

@@ -32,9 +32,6 @@ router = APIRouter(prefix="/api/v1")
 
 FieldName = Literal["phone", "contact_email", "birthday", "city", "strava", "instagram", "about", "disciplines"]
 Visibility = Literal["nobody", "members", "my_rudel"]
-# Auswahl für „Disziplinen“; die Beschriftungen stehen in packages/core (profile.ts)
-DISCIPLINES = ["schwimmen", "rad", "laufen", "triathlon", "langlauf", "mountainbike", "freiwasser", "kraft",
-               "wandern"]
 ABOUT_MAX = 500
 
 PHONE = re.compile(r"^\+?[0-9 ()/.\-]{5,30}$")
@@ -106,7 +103,12 @@ def _birthday(v: Any) -> dict:
 
 
 def _disciplines(v: Any) -> list[str]:
-    if not isinstance(v, list) or not 1 <= len(v) <= len(DISCIPLINES) or any(x not in DISCIPLINES for x in v):
+    from . import club_config  # Auswahl aus der Vereinskonfiguration (Admin-Bereich)
+
+    allowed = club_config.disciplines(club_config.cached())
+    if not allowed:
+        raise ValueError("Disziplinen: Für diesen Verein sind keine Sportarten eingerichtet")
+    if not isinstance(v, list) or not 1 <= len(v) <= len(allowed) or any(x not in allowed for x in v):
         raise ValueError("Disziplinen: eine bis mehrere aus der Liste")
     return list(dict.fromkeys(v))
 
@@ -160,6 +162,10 @@ def field_id(member_id: UUID, field: str) -> UUID:
 
 
 def profile_set_field(conn: Connection, actor: UUID, cmd: SetField) -> dict:
+    from . import club_config
+
+    if cmd.value is not None and cmd.field not in club_config.profile_fields(club_config.load(conn)):
+        raise Problem(422, "field_disabled", "Dieses Profilfeld bietet der Verein nicht an")
     fid = field_id(actor, cmd.field)
     # Eigene Zeile, sichtbar unter RLS: ON CONFLICT ist hier unbedenklich (AGENTS.md, Falle bei fremd sichtbaren Zeilen)
     prev = conn.execute(text("SELECT visibility FROM member_profile_field WHERE id = :id"), {"id": fid}).one_or_none()

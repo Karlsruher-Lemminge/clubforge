@@ -38,9 +38,14 @@ describe('Prüfung wie auf dem Server', () => {
     expect(validateField('birthday', { day: 31, month: 4, day_month_only: true })).not.toBeNull();
   });
   it('Disziplinen nur aus der Liste', () => {
-    expect(validateField('disciplines', ['rad', 'laufen'])).toBeNull();
-    expect(validateField('disciplines', ['quidditch'])).not.toBeNull();
-    expect(validateField('disciplines', [])).not.toBeNull();
+    const club = [
+      { id: 'rad', label: 'Radsport' },
+      { id: 'laufen', label: 'Laufen' },
+    ];
+    expect(validateField('disciplines', ['rad', 'laufen'], club)).toBeNull();
+    expect(validateField('disciplines', ['quidditch'], club)).not.toBeNull();
+    expect(validateField('disciplines', [], club)).not.toBeNull();
+    expect(validateField('disciplines', ['rad'])).not.toBeNull(); // ohne Sportarten des Vereins
   });
 });
 

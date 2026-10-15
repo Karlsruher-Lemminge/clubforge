@@ -20,14 +20,17 @@ from .db import engine
 from .delivery import deliver_once
 from .digest import digest_once
 from .events import materialize_all
+from .files import purge_files
 from .gcal import consume as gcal_consume
 from .gcal import loop as gcal_loop
 from .ids import uuid7
+from .login_branding import consume as login_branding
 from .moderation import moderation_once
 from .news import publish_due
 from .notify import notifications, reminders_once
 from .outbox import emit
 from .polls import polls_once
+from .reindex import reindex_once
 from .rides import consume as rides
 
 log = logging.getLogger("clubforge.worker")
@@ -35,16 +38,19 @@ BATCH = 500
 
 
 # ---------------------------------------------------------------- Consumer
-# `notifications` (Regel-Matrix, SPEC.md § 5) steht in notify.py, `rides` (Terminabsage → Fahrten) in rides.py
+# `notifications` (Regel-Matrix, SPEC.md § 5) steht in notify.py, `rides` (Terminabsage → Fahrten) in rides.py,
+# `login_branding` (Vereinsmarke → Zitadel-Anmeldeseite) in login_branding.py. Langsame Consumer, die auf fremde Dienste
+# warten, laufen in einem eigenen Faden (`slow_loop`), damit sie Benachrichtigungen und Zustellung nicht aufhalten.
 
 
 CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides}
 CONSUMERS["gcal"] = gcal_consume  # Google-Kalender (F-CAL-02): Einzeltermine vormerken, nur wenn eingerichtet
+SLOW_CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"login_branding": login_branding}
 
 
-def dispatch_once() -> int:
+def dispatch_once(consumers: dict[str, Callable[[Connection, object], None]] | None = None) -> int:
     handled = 0
-    for name, fn in CONSUMERS.items():
+    for name, fn in (CONSUMERS if consumers is None else consumers).items():
         with engine.begin() as conn:
             off = conn.execute(text("SELECT last_txid, last_seq FROM event_consumer_offset WHERE consumer = :c "
                                     "FOR UPDATE"), {"c": name}).one_or_none()
@@ -132,6 +138,20 @@ def expire_messages(batch: int = 1000) -> int:
     return total
 
 
+def slow_loop(stopped: Callable[[], bool]) -> None:
+    """Zweiter Faden: Anmeldeseite (Zitadel) und Neuindizierung der Suche (F-ADM-08), alle 2 s."""
+    while not stopped():
+        try:
+            dispatch_once(SLOW_CONSUMERS)
+        except Exception:
+            log.exception("Fehler bei den langsamen Consumern")
+        try:
+            reindex_once()
+        except Exception:
+            log.exception("Fehler bei der Neuindizierung der Suche")
+        time.sleep(2)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     stop = False
@@ -147,6 +167,7 @@ def main() -> None:
     last_window = last_reminders = 0.0
     # Google-Kalender (F-CAL-02) im eigenen Faden: ein langsames oder gestörtes Google hält den Worker nicht auf
     threading.Thread(target=gcal_loop, args=(lambda: stop,), name="gcal", daemon=True).start()
+    threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()
     log.info("Worker gestartet")
     while not stop:
         try:
@@ -160,6 +181,10 @@ def main() -> None:
                     polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
                 except Exception:
                     log.exception("Fehler bei Fristende oder Erinnerung der Umfragen")
+                try:  # Anhänge: Dateien entfernter Anhänge und nie angehängte Uploads aus S3 löschen
+                    purge_files()
+                except Exception:
+                    log.exception("Fehler beim Löschen von Dateien")
                 reminders_once()
                 try:
                     digest_once()  # Mail-Zusammenfassung täglich bzw. wöchentlich um 07:00 (F-NOT-01)

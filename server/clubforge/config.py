@@ -60,14 +60,42 @@ class Club:
     group_gender: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_GENDER") or "n")
     group_compound: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_COMPOUND") or "")
     min_app_version: str = field(default_factory=lambda: os.environ.get("CF_MIN_APP_VERSION") or "0.1.0")
-    modules: tuple[str, ...] = field(default_factory=lambda: _csv(
-        os.environ.get("CF_MODULES") or "events,rudel,chat,directory,notifications"))
+    # Startwert der Modulschalter (club_config.MODULES); ohne Angabe alle an, danach gilt der Admin-Bereich
+    modules: tuple[str, ...] = field(default_factory=lambda: _csv(os.environ.get("CF_MODULES") or ""))
+
+    @property
+    def env_group(self) -> Group:
+        """Startwert aus CLUB_GROUP_* (gilt, solange der Admin-Bereich keinen Begriff gesetzt hat)."""
+        gender = self.group_gender if self.group_gender in ("m", "f", "n") else "n"
+        return Group(self.group_one, self.group_other, gender, self.group_compound)
 
     @property
     def group(self) -> Group:
-        """Begriff des Vereins für Rudel/Gruppen samt Artikeln (für Texte, die der Server selbst schreibt)."""
-        gender = self.group_gender if self.group_gender in ("m", "f", "n") else "n"
-        return Group(self.group_one, self.group_other, gender, self.group_compound)
+        """Begriff des Vereins für Rudel/Gruppen samt Artikeln (für Texte, die der Server selbst schreibt): aus der
+        Vereinskonfiguration, sonst der Startwert."""
+        from . import club_config
+
+        return club_config.term("group", club_config.cached(), self)
+
+
+@dataclass(frozen=True)
+class S3:
+    """Object Storage für Anhänge (SPEC.md § 8.7), S3-kompatibel (Hetzner, VaultS3). Ohne Endpunkt gibt es keine
+    Anhänge; alles andere läuft unverändert. `presign`: Clients erreichen den Endpunkt selbst (Hetzner), Downloads gehen
+    per vorsignierter URL direkt dorthin; sonst (VaultS3 im internen Netz) reicht die API die Dateien durch."""
+
+    endpoint: str = field(default_factory=lambda: os.environ.get("CF_S3_ENDPOINT", "").rstrip("/"))
+    region: str = field(default_factory=lambda: os.environ.get("CF_S3_REGION") or "us-east-1")
+    bucket: str = field(default_factory=lambda: os.environ.get("CF_S3_BUCKET", ""))
+    access_key: str = field(default_factory=lambda: os.environ.get("CF_S3_ACCESS_KEY", ""))
+    secret_key: str = field(default_factory=lambda: os.environ.get("CF_S3_SECRET_KEY", ""))
+    prefix: str = field(default_factory=lambda: os.environ.get("CF_S3_PREFIX", "").strip("/"))
+    presign: bool = field(default_factory=lambda: os.environ.get("CF_S3_PRESIGN", "true").lower() not in ("0", "false",
+                                                                                                         "no"))
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.endpoint and self.bucket and self.access_key and self.secret_key)
 
 
 @dataclass(frozen=True)
@@ -92,6 +120,7 @@ class Settings:
     report_review_threshold: int = field(default_factory=lambda: int(_env("CF_REPORT_REVIEW_THRESHOLD", "3")))
 
     club: Club = field(default_factory=Club)
+    s3: S3 = field(default_factory=S3)
     native_redirect_override: str = field(default_factory=lambda: _env("CF_NATIVE_REDIRECT_URI", ""))
 
     @property

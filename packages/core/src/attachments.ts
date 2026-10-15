@@ -1,0 +1,230 @@
+/**
+ * Anhänge, Bilder und Strecken (F-CHAT-03 AK7, F-EVT-10/11, F-NEWS-01 AK1, F-MEM-04): reine Hilfen ohne Netz und
+ * Datenbank. Das Hochladen selbst ist online-only (REST), das Anhängen ein Command (`attachment.add`).
+ */
+
+export type AttachmentOwner = 'event' | 'occurrence' | 'message' | 'news_post' | 'member';
+export type AttachmentKind = 'image' | 'file' | 'gpx';
+/** Bild: `preview` (≤ 512 px) und `full` (≤ 2048 px); Profilbild: `128` und `512`; Datei/GPX: `full`. */
+export type FileVariant = 'full' | 'preview' | '512' | '128';
+
+/** Antwort von `POST /api/v1/files` */
+export interface UploadResult {
+  file_id: string;
+  kind: AttachmentKind;
+  mime: string;
+  size: number;
+  name: string;
+  width: number | null;
+  height: number | null;
+  has_preview: boolean;
+  /** Die GPX-Datei enthielt Zeitstempel (aufgezeichnete Aktivität); der Server hat sie entfernt (F-EVT-11 AK5). */
+  had_timestamps: boolean;
+  route: null | {
+    status: 'ok' | 'failed';
+    name: string;
+    distance_m: number;
+    ascent_m: number;
+    descent_m: number;
+    is_loop: boolean;
+    point_count: number;
+  };
+}
+
+/** Grenzen, die der Server durchsetzt; die App prüft vorab nur, um unnötige Uploads zu sparen. */
+export const ATTACH_LIMITS = {
+  fileBytes: 20 * 1024 * 1024,
+  imageBytes: 10 * 1024 * 1024,
+  message: 10,
+  occurrence: 10,
+  occurrenceGpx: 5,
+  newsImages: 10,
+  newsFiles: 10,
+} as const;
+
+/** Endungen für `<input type="file" accept>`; der Server prüft den Inhalt. */
+export const ACCEPT_IMAGES = '.jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif';
+export const ACCEPT_FILES = '.pdf,.zip,.docx,.xlsx,.pptx,.odt,.ods,.doc,.xls,.gpx';
+export const ACCEPT_ALL = `${ACCEPT_IMAGES},${ACCEPT_FILES}`;
+
+const IMAGE_EXT = /\.(jpe?g|png|webp|gif)$/i;
+export const looksLikeImage = (name: string, mime?: string | null): boolean =>
+  /^image\/(jpeg|png|webp|gif)$/.test(mime ?? '') || IMAGE_EXT.test(name);
+
+/** Hinweistext zu einer Datei, die der Server sicher abweisen würde; null = in Ordnung. */
+export function checkUploadSize(name: string, size: number, mime?: string | null): string | null {
+  if (size <= 0) return 'Die Datei ist leer.';
+  if (looksLikeImage(name, mime) && size > ATTACH_LIMITS.imageBytes) return 'Das Bild ist zu groß (höchstens 10 MB).';
+  if (size > ATTACH_LIMITS.fileBytes) return 'Die Datei ist zu groß (höchstens 20 MB).';
+  return null;
+}
+
+/** Text zu einem Fehlercode des Upload-Endpunkts (Problem-JSON `code`). */
+/**
+ * Vorschau einer Nachricht ohne Text (Chat-Liste, Antwort-Zitat), wie `attachment_preview` auf dem Server:
+ * „📷 Foto“, „📷 3 Fotos“, „📎 Datei“, „📎 3 Anhänge“. `kinds` kommt als Liste oder als `group_concat` (Komma).
+ */
+export function attachmentPreview(kinds: readonly string[] | string | null | undefined): string | null {
+  const list = (typeof kinds === 'string' ? kinds.split(',') : (kinds ?? [])).filter(Boolean);
+  if (!list.length) return null;
+  if (list.every((k) => k === 'image')) return list.length === 1 ? '📷 Foto' : `📷 ${list.length} Fotos`;
+  return list.length === 1 ? '📎 Datei' : `📎 ${list.length} Anhänge`;
+}
+
+export function uploadErrorText(code: string | undefined, status: number): string {
+  switch (code) {
+    case 'attachments_off':
+      return 'Auf diesem Server sind Anhänge ausgeschaltet.';
+    case 'too_large':
+      return 'Die Datei ist zu groß (Dateien bis 20 MB, Bilder bis 10 MB).';
+    case 'unsupported_type':
+      return 'Dieser Dateityp wird nicht unterstützt. Erlaubt sind Bilder, PDF, ZIP, Office-Dateien und GPX.';
+    case 'invalid_file':
+      return 'Die Datei ist beschädigt oder kann nicht gelesen werden.';
+    case 'image_too_large':
+      return 'Das Bild hat zu viele Pixel (höchstens 25 Megapixel).';
+    case 'route_too_large':
+      return 'Die Strecke hat zu viele Punkte (höchstens 100.000).';
+    case 'upload_quota':
+      return 'Du hast in den letzten 24 Stunden viele Dateien hochgeladen, ohne sie anzuhängen. Bitte versuche es später noch einmal.';
+    default:
+      return status === 0 ? 'Zum Hochladen brauchst du eine Verbindung.' : `Das Hochladen ist fehlgeschlagen (Fehler ${status}).`;
+  }
+}
+
+const nf = (digits = 0) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: digits });
+
+/** „950 B“, „12 KB“, „1,3 MB“ (Dezimalkomma, 1024er-Schritte). */
+export function fmtBytes(n: number): string {
+  if (!Number.isFinite(n) || n < 0) return '';
+  if (n < 1024) return `${nf().format(n)} B`;
+  if (n < 1024 * 1024) return `${nf().format(Math.round(n / 1024))} KB`;
+  const mb = n / (1024 * 1024);
+  return `${nf(mb < 10 ? 1 : 0).format(mb)} MB`;
+}
+
+/** „850 m“, „12,3 km“, „84 km“: ab 100 km ohne Nachkommastelle. */
+export function fmtDistance(m: number): string {
+  if (!Number.isFinite(m) || m < 0) return '';
+  if (m < 1000) return `${nf().format(Math.round(m))} m`;
+  const km = m / 1000;
+  return `${nf(km >= 100 ? 0 : 1).format(km)} km`;
+}
+
+/** Höhenmeter: „1.150 hm“ */
+export const fmtAscent = (m: number): string => `${nf().format(Math.round(m))} hm`;
+
+export interface RouteStats {
+  distance_m: number;
+  ascent_m: number;
+  is_loop: number | boolean | null;
+}
+
+/** Kennzahlen in einer Zeile: „84 km · 1.150 hm · Rundkurs“; ohne Höhendaten „keine Höhendaten“. */
+export function routeSummary(r: RouteStats, hasElevation: boolean): string {
+  return [fmtDistance(r.distance_m), hasElevation ? fmtAscent(r.ascent_m) : 'keine Höhendaten', r.is_loop ? 'Rundkurs' : null].filter(Boolean).join(' · ');
+}
+
+// ------------------------------------------------------------------------------------------------- Geometrie
+
+export type LonLat = [number, number];
+export type ProfilePoint = [number, number];
+
+function parseJsonArray(raw: string | null | undefined): unknown[] {
+  try {
+    const v: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+const isPair = (p: unknown): p is [number, number] =>
+  Array.isArray(p) && p.length >= 2 && typeof p[0] === 'number' && typeof p[1] === 'number' && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+
+/** `[[lon, lat], …]` aus der Spalte `route.line`; ungültige Einträge entfallen. */
+export const parseLine = (raw: string | null | undefined): LonLat[] => parseJsonArray(raw).filter(isPair).map((p) => [p[0], p[1]]);
+
+/** `[[distanz_m, höhe_m], …]` aus der Spalte `route.profile`; leer heißt „keine Höhendaten“. */
+export const parseProfile = (raw: string | null | undefined): ProfilePoint[] => parseJsonArray(raw).filter(isPair).map((p) => [p[0], p[1]]);
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+const path = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${r1(x)} ${r1(y)}`).join(' ');
+
+export interface ProjectedLine {
+  /** SVG-Pfad `M x y L …` */
+  d: string;
+  start: [number, number] | null;
+  end: [number, number] | null;
+}
+
+/**
+ * Linie ohne Hintergrundkarte in eine Box einpassen: x = lon · cos(mittlere lat), y = lat (nach oben = Norden),
+ * Seitenverhältnis bleibt erhalten, die Linie liegt mittig mit `pad` Rand.
+ */
+export function projectLine(line: LonLat[], width: number, height: number, pad = 8): ProjectedLine {
+  if (line.length === 0) return { d: '', start: null, end: null };
+  const meanLat = line.reduce((s, p) => s + p[1], 0) / line.length;
+  const k = Math.cos((meanLat * Math.PI) / 180);
+  const xs = line.map((p) => p[0] * k);
+  const ys = line.map((p) => p[1]);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  const spanX = Math.max(...xs) - minX;
+  const spanY = Math.max(...ys) - minY;
+  const availW = Math.max(width - 2 * pad, 1);
+  const availH = Math.max(height - 2 * pad, 1);
+  // Ein einzelner Punkt oder eine senkrechte/waagerechte Linie hat auf einer Achse keine Ausdehnung
+  const scale = Math.min(spanX > 0 ? availW / spanX : Infinity, spanY > 0 ? availH / spanY : Infinity);
+  const s = Number.isFinite(scale) ? scale : 1;
+  const offX = pad + (availW - spanX * s) / 2;
+  const offY = pad + (availH - spanY * s) / 2;
+  const pts = line.map((_, i): [number, number] => [offX + (xs[i] - minX) * s, offY + (spanY - (ys[i] - minY)) * s]);
+  return { d: path(pts), start: pts[0], end: pts[pts.length - 1] };
+}
+
+export interface ProfileShape {
+  /** Linie der Höhe */
+  d: string;
+  /** Geschlossene Fläche unter der Linie */
+  area: string;
+  minEle: number;
+  maxEle: number;
+  totalM: number;
+}
+
+/** Höhenprofil in eine Box einpassen; flache Profile bekommen einen sichtbaren Höhenbereich. */
+export function profileShape(profile: ProfilePoint[], width: number, height: number, pad = 6): ProfileShape | null {
+  if (profile.length < 2) return null;
+  const totalM = profile[profile.length - 1][0] - profile[0][0];
+  const eles = profile.map((p) => p[1]);
+  const minEle = Math.min(...eles);
+  const maxEle = Math.max(...eles);
+  const range = Math.max(maxEle - minEle, 10);
+  const w = Math.max(width - 2 * pad, 1);
+  const h = Math.max(height - 2 * pad, 1);
+  const pts = profile.map((p): [number, number] => [pad + (totalM > 0 ? ((p[0] - profile[0][0]) / totalM) * w : 0), pad + h - ((p[1] - minEle) / range) * h]);
+  const d = path(pts);
+  const last = pts[pts.length - 1];
+  return { d, area: `${d} L${r1(last[0])} ${r1(pad + h)} L${r1(pts[0][0])} ${r1(pad + h)} Z`, minEle, maxEle, totalM };
+}
+
+// ------------------------------------------------------------------------------------------------- Auswahl
+
+export interface OwnedAttachment {
+  id: string;
+  owner_type: string;
+  kind: string;
+  sort?: number | null;
+  route_status?: string | null;
+}
+
+/**
+ * Anhänge eines Termins (F-EVT-10): Die des Events gelten für alle Termine; hat der Termin eigene Strecken (GPX),
+ * ersetzen sie die Strecken des Events. Andere Dateien beider Ebenen bleiben. Eine unlesbare GPX-Datei (`failed`) ist
+ * keine Strecke (wie die Benachrichtigung „Strecke geändert“ auf dem Server).
+ */
+export function mergeOccurrenceAttachments<T extends OwnedAttachment>(rows: T[]): T[] {
+  const ownRoutes = rows.some((r) => r.owner_type === 'occurrence' && r.kind === 'gpx' && r.route_status !== 'failed');
+  return rows.filter((r) => !(ownRoutes && r.owner_type === 'event' && r.kind === 'gpx'));
+}

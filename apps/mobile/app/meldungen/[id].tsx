@@ -2,7 +2,7 @@
 import { fmtDay, fmtTime, MUTE_DAYS, REPORT_OUTCOME_TEXT, REPORT_REASON_LABEL, type ReportOutcome } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Image, Linking, View } from 'react-native';
 
 import { useTerms } from '../../src/clubs/branding';
 import { useIsClubAdmin } from '../../src/data';
@@ -20,9 +20,15 @@ interface ContextMsg {
   created_at: string;
   deleted: boolean;
 }
+interface ReviewAttachment {
+  id: string;
+  name: string;
+  kind: string;
+  url: string | null;
+}
 interface Detail {
   id: string;
-  target_type: 'message' | 'member_profile' | 'news_post';
+  target_type: 'message' | 'member_profile' | 'news_post' | 'attachment';
   target_id: string;
   target_author_id: string | null;
   target_author_name: string | null;
@@ -32,8 +38,8 @@ interface Detail {
   rudel_name: string | null;
   status: 'escalated' | 'open' | 'actioned' | 'dismissed';
   outcome: string | null;
-  snapshot: { title?: string; body?: string; about?: string; author_name?: string; created_at?: string; edited_at?: string; conversation_kind?: string; poll?: boolean; expired_at?: string };
-  current: null | { title?: string; body?: string; published?: boolean; edited_at?: string | null; deleted_at?: string | null; moderation_state?: string | null; about?: string };
+  snapshot: { title?: string; body?: string; about?: string; name?: string; kind?: string; author_name?: string; created_at?: string; edited_at?: string; conversation_kind?: string; poll?: boolean; expired_at?: string; attachments?: { id: string; kind: string; name: string }[] };
+  current: null | { name?: string; kind?: string; url?: string | null; title?: string; body?: string; published?: boolean; edited_at?: string | null; deleted_at?: string | null; moderation_state?: string | null; about?: string; attachments?: ReviewAttachment[] };
   context: ContextMsg[];
   reports: { id: string; reporter_id: string; reporter_name: string | null; reason: string; comment: string | null; status: string; created_at: string; reporter_dismissed?: number }[];
   prior_actioned: number;
@@ -147,6 +153,7 @@ export default function ReviewPage() {
 
   const isMessage = d.target_type === 'message';
   const isNews = d.target_type === 'news_post';
+  const isAttachment = d.target_type === 'attachment';
   const open = d.status === 'open' || d.status === 'escalated';
   const removed = !!d.current && (!!d.current.deleted_at || d.current.moderation_state === 'removed' || (isNews && !d.current.published));
   const gone = (isMessage || isNews) && d.current === null;
@@ -169,8 +176,26 @@ export default function ReviewPage() {
   return (
     <DetailScreen testID="review" title="Meldung prüfen" subtitle={d.scope === 'club' ? 'vereinsweit' : (d.rudel_name ?? undefined)} back="/">
       <View style={{ maxWidth: 720, gap: 20 }}>
-        <Section title={isMessage ? 'Gemeldete Nachricht' : isNews ? 'Gemeldete Neuigkeit' : 'Gemeldetes Profil'}>
+        <Section title={isMessage ? 'Gemeldete Nachricht' : isNews ? 'Gemeldete Neuigkeit' : isAttachment ? 'Gemeldeter Anhang' : 'Gemeldetes Profil'}>
           {before.map(ctx)}
+          {isAttachment ? (
+            <Card testID="review-content" style={{ gap: 8, borderWidth: 2, borderColor: t.accent }}>
+              <Text style={small}>
+                {d.target_author_name ?? d.snapshot.author_name ?? 'Unbekannt'}
+                {reportedAt ? ` · ${when(reportedAt)}` : ''}
+              </Text>
+              <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{d.current?.name ?? d.snapshot.name}</Text>
+              {!d.current ? (
+                <Text style={{ fontSize: FS.sm, color: t.danger }}>Der Anhang ist nicht mehr vorhanden.</Text>
+              ) : d.current.url && d.current.kind === 'image' ? (
+                <Image testID="review-image" source={{ uri: d.current.url }} style={{ width: '100%', maxWidth: 480, aspectRatio: 4 / 3, backgroundColor: t.surface2 }} resizeMode="contain" accessibilityLabel={d.current.name ?? 'Bild'} />
+              ) : d.current.url ? (
+                <Button testID="review-download" kind="secondary" label="Datei öffnen" onPress={() => void Linking.openURL(d.current?.url ?? '')} />
+              ) : (
+                <Muted>Datei gerade nicht abrufbar.</Muted>
+              )}
+            </Card>
+          ) : (
           <Card testID="review-content" style={{ gap: 6, borderWidth: 2, borderColor: t.accent }}>
             <Text style={small}>
               {d.target_author_name ?? d.snapshot.author_name ?? 'Unbekannt'}
@@ -182,7 +207,21 @@ export default function ReviewPage() {
             {gone ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{what} ist nicht mehr vorhanden, Kopie aus der Meldung.</Text> : null}
             {isNews ? <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{(d.current && !removed ? d.current.title : null) ?? d.snapshot.title}</Text> : null}
             <Text style={body}>{shownBody || (isMessage || isNews ? '(ohne Text)' : '(kein Profiltext)')}</Text>
+            {/* Anhänge: aktuell mit kurzlebiger URL (auch ohne Leserecht), sonst die Namen aus der Kopie */}
+            {((d.current?.attachments ?? d.snapshot.attachments ?? []) as { id: string; name: string; kind: string; url?: string | null }[]).map((a) => {
+              const url = a.url ?? null;
+              return url && a.kind === 'image' ? (
+                <Image key={a.id} testID={`review-attachment-${a.id}`} source={{ uri: url }} style={{ width: '100%', maxWidth: 320, aspectRatio: 4 / 3, backgroundColor: t.surface2 }} resizeMode="contain" accessibilityLabel={a.name} />
+              ) : url ? (
+                <Button key={a.id} testID={`review-attachment-${a.id}`} kind="secondary" label={`${a.name} öffnen`} onPress={() => void Linking.openURL(url)} />
+              ) : (
+                <Text key={a.id} testID={`review-attachment-${a.id}`} style={small}>
+                  📎 {a.name}
+                </Text>
+              );
+            })}
           </Card>
+          )}
           {after.map(ctx)}
         </Section>
 

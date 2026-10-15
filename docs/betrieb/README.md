@@ -21,6 +21,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Mitglieder](mitglieder.md) | Woher die Mitglieder kommen, Testpersonen |
 | [Mail](mail.md) | SMTP, SPF, DKIM |
 | [Google-Kalender](google-kalender.md) | Optional: Termine automatisch in die Google-Kalender des Vereins |
+| [Anhänge](anhaenge.md) | Object Storage (S3) einrichten, optional; Hetzner, andere Anbieter, Testsystem |
 | [Backups und Wiederherstellen](backups.md) | Verschlüsselte Backups, Schlüssel, Restore-Test |
 | [Updates und Versionen](updates.md) | Neue Version einspielen, Rückweg |
 | [Überwachung](ueberwachung.md) | Gesundheitsprüfung, Alarm bei Ausfall |
@@ -46,6 +47,7 @@ Alles läuft in Docker-Containern auf **einem** Server, gesteuert von `deploy/co
 | `api`, `worker` | Server der App (Befehle, Suche, Benachrichtigungen) | nur über Caddy |
 | `powersync` | Synchronisation zwischen Server und Geräten | nur über Caddy |
 | `zitadel-api`, `zitadel-login` | Anmeldung (OIDC) | nur über Caddy |
+| `s3` (nur Testsystem, Profil `s3`) | VaultS3 als Object Storage für Anhänge, siehe [Anhänge](anhaenge.md) | nein |
 | `postgres` | Datenbanken `clubforge` und `zitadel` (ParadeDB, PostgreSQL 17) | nein |
 | `web`, `migrate`, `zitadel-bootstrap` | Einmalige Aufgaben: Web-App aus dem Image ins Volume kopieren, Datenbank aktualisieren, Zitadel einrichten | nein |
 

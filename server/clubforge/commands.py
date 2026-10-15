@@ -15,9 +15,11 @@ from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
-from . import authz, notify_cmds
+from . import authz, club_config, notify_cmds
 from . import chats as chat_cmds
+from . import club_admin as club_admin_cmds
 from . import events as event_cmds
+from . import files as file_cmds
 from . import maintenance as maintenance_cmds
 from . import moderation as moderation_cmds
 from . import news as news_cmds
@@ -108,6 +110,8 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
         raise Problem(409, "occurrence_cancelled", "Der Termin ist abgesagt")
     if cmd.status == "maybe" and not occ.allow_maybe:
         raise Problem(422, "maybe_not_allowed", "„Vielleicht“ ist für diesen Termin abgeschaltet")
+    if cmd.guests:
+        club_config.require_module(conn, "guests")
     if cmd.guests and (cmd.status != "going" or not occ.allow_guests or len(cmd.guests) > occ.max_guests):
         raise Problem(422, "guests_not_allowed", "Gäste sind hier nicht erlaubt" if not occ.allow_guests
                       else f"Höchstens {occ.max_guests} Gäste pro Zusage" if cmd.status == "going"
@@ -224,12 +228,17 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     **notify_cmds.HANDLERS,  # type: ignore[dict-item]
     # Wartungsfenster und Systemhinweise (F-ADM-10)
     **maintenance_cmds.HANDLERS,  # type: ignore[dict-item]
+    # Admin-Bereich: Vereinskonfiguration und Verwaltung (F-ADM)
+    **club_config.HANDLERS,  # type: ignore[dict-item]
+    **club_admin_cmds.HANDLERS,  # type: ignore[dict-item]
     # Umfragen und Terminfindung (F-POLL)
     **poll_cmds.HANDLERS,  # type: ignore[dict-item]
     # Melden und Moderation (F-CHAT-08)
     **moderation_cmds.HANDLERS,  # type: ignore[dict-item]
     # Neuigkeiten (F-NEWS)
     **news_cmds.HANDLERS,  # type: ignore[dict-item]
+    # Anhänge, Bilder und Strecken (F-EVT-10/11, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04)
+    **file_cmds.HANDLERS,  # type: ignore[dict-item]
 }
 
 
@@ -248,6 +257,7 @@ def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID) -> tuple[i
                                     {"id": idempotency_key}).one_or_none()
                 if done is not None:
                     return done.status_code, done.result
+                club_config.require_command(conn, name)  # Modul ausgeschaltet → module_disabled
                 savepoint = conn.begin_nested()
                 try:
                     status, result = 202, handler(conn, actor, cmd)

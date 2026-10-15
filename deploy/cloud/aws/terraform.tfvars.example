@@ -28,3 +28,11 @@ ssh_public_key = "ssh-ed25519 AAAA… name@rechner"
 # Erste Admin-Person gleich anlegen (E-Mail = admin_email; Einmalpasswort in /root/clubforge-erste-anmeldung.txt)
 # admin_first   = "Vera"
 # admin_last    = "Vorstand"
+
+# Object Storage für Anhänge (optional; Bucket und Schlüssel beim Anbieter anlegen, siehe docs/betrieb/anhaenge.md).
+# Den Secret Key besser nicht hier eintragen: export TF_VAR_s3_secret_key=… oder nach der Installation in die .env.
+# s3_endpoint   = "https://fsn1.your-objectstorage.com"
+# s3_region     = "fsn1"
+# s3_bucket     = "mein-verein-anhaenge"
+# s3_access_key = "ACCESS-KEY"
+# s3_prefix     = "anhaenge"

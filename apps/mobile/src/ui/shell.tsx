@@ -12,18 +12,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBranding, useTerms } from '../clubs/branding';
 import { useClubs } from '../clubs/context';
-import { useUnreadNotifications, useUnreadTotal } from '../data';
+import { useAllTerms, useModules } from '../club-config';
+import { useIsClubAdmin, useUnreadNotifications, useUnreadTotal } from '../data';
 import { useSession } from '../session';
 import { Logo } from './brand';
+import { ClubLinks } from './club-links';
 import { ClubSwitcher } from './club-switcher';
 import { NoticeBanners, useMaintenance } from './banners';
-import { Bell, CalendarDays, ChevronDown, Contact, type IconType, Info, LogOut, MessageCircle, Search, User, Users, WifiOff } from './icons';
+import { Bell, CalendarDays, ChevronDown, Contact, type IconType, Info, LogOut, MessageCircle, Search, Settings, User, Users, WifiOff } from './icons';
 import { FAMILY, FS } from './fonts';
 import { Badge, HeaderExtras, IconButton, Text } from './kit';
 import { focusRing, type Theme, useTheme } from './theme';
 
 interface NavItem {
-  href: '/' | '/chats' | '/rudel' | '/verzeichnis' | '/profil';
+  href: '/' | '/chats' | '/rudel' | '/verzeichnis' | '/profil' | '/admin';
   label: string;
   icon: IconType;
   /** Fest, nicht aus dem Label abgeleitet: E2E-Tests und Lesezeichen hängen daran. */
@@ -41,6 +43,8 @@ const NAV: NavItem[] = [
 
 const SEARCH = { href: '/suche' as const, label: 'Suche', icon: Search, testID: 'nav-suche', match: (p: string) => p.startsWith('/suche') };
 const BELL = { href: '/glocke' as const, label: 'Benachrichtigungen', icon: Bell, testID: 'nav-glocke', match: (p: string) => p.startsWith('/glocke') };
+/** Verwaltung (F-ADM): nur Vereins-Admins, in der Seitenleiste; am Handy über das Profil */
+const ADMIN: NavItem = { href: '/admin', label: 'Verwaltung', icon: Settings, testID: 'nav-admin', match: (p) => p.startsWith('/admin') };
 
 /** Alles außer den Tab-Wurzeln ist eine Detailseite mit eigener Navy-Kopfzeile (NavyHeader): dort entfällt die Kopfleiste des Rahmens. */
 const ROOTS = ['/', '/chats', '/rudel', '/verzeichnis', '/profil', '/suche', '/glocke'];
@@ -61,11 +65,21 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (multi) setUnread(club.host, unread);
   }, [multi, setUnread, club.host, unread]);
-  // Begriff des Vereins für die Rudel (Manifest `terms`)
-  const nav = useMemo(() => NAV.map((n) => (n.testID === 'nav-rudel' ? { ...n, label: g.other } : n)), [g.other]);
+  const terms = useAllTerms();
+  const modules = useModules();
+  const admin = useIsClubAdmin();
+  // Begriffe des Vereins für Rudel und Mitglieder; ohne Verzeichnis (Modul aus) kein Tab dafür
+  const nav = useMemo(
+    () =>
+      NAV.filter((n) => n.testID !== 'nav-verzeichnis' || modules.directory).map((n) =>
+        n.testID === 'nav-rudel' ? { ...n, label: g.other } : n.testID === 'nav-verzeichnis' ? { ...n, label: terms.member.other } : n,
+      ),
+    [g.other, terms.member.other, modules.directory],
+  );
 
   if (wide) {
-    const entries: (NavItem | typeof SEARCH | typeof BELL)[] = [...nav.slice(0, 3), nav[3], SEARCH, BELL, nav[4]];
+    const profile = nav[nav.length - 1];
+    const entries: (NavItem | typeof SEARCH | typeof BELL)[] = [...nav.slice(0, -1), SEARCH, BELL, ...(admin ? [ADMIN] : []), profile];
     return (
       <View style={[styles.fill, { flexDirection: 'row', backgroundColor: t.bg }]}>
         <View style={[styles.sidebar, { backgroundColor: t.navy }]}>
@@ -77,6 +91,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <SideItem key={n.testID} item={n} active={n.match(path)} t={t} count={n.testID === 'nav-chats' ? unread : n.testID === 'nav-glocke' ? bell : 0} />
             ))}
           </View>
+          <ClubLinks variant="sidebar" />
           <View style={{ flex: 1 }} />
           <SyncStatus t={t} />
           <View style={{ paddingHorizontal: 12 }}>

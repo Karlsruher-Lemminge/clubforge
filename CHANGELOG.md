@@ -84,6 +84,48 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Private Termine und Namen von Teilnehmenden nie. Beim Ausschalten lässt sich alles Übertragene aus Google entfernen.
   Einrichtung durch Vereins-Admins in der App, Anleitung in
   [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md).
+- **Anhänge.** Bilder und Dateien (PDF, Office, ZIP, GPX) in Nachrichten (bis 10), an Terminen und Events (bis 10) und
+  an Neuigkeiten (bis 10 Bilder, 20 Anhänge); Bilder bis 10 MB, andere Dateien bis 20 MB. Bilder erscheinen als
+  Vorschau, ein Tipp öffnet sie groß. Der Server entfernt Ortsangaben und andere Metadaten aus Fotos und prüft den
+  Dateityp am Inhalt, nicht am Namen. Ohne Netz zeigen Bilder einen Platzhalter und Dateien einen Hinweis statt eines
+  Fehlers; Strecken mit Höhenprofil sind auch offline da.
+- **Strecken (GPX) an Terminen:** Distanz, Höhenmeter, Rundkurs, eine Linie und das Höhenprofil direkt im Termin. Wer
+  hochlädt, erfährt, ob die Datei Zeitstempel enthält, und kann Start und Ziel (je 300 m) ausblenden; Zeitstempel,
+  Puls und Gerätedaten speichert der Server nicht. Strecken eines Termins ersetzen die des Events. Benachrichtigung
+  „Strecke hinzugefügt oder geändert“ an alle mit Zusage (Push nur, wenn der Termin in weniger als 24 Stunden beginnt).
+- **Profilbild:** im Profil hochladen oder entfernen; es erscheint in Listen und im Verzeichnis.
+- Nachrichten dürfen nur aus Anhängen bestehen; Chat-Liste und Benachrichtigung zeigen dann „📷 Foto“ bzw. „📎 Datei“.
+- Bilder lassen sich aus der Großansicht melden; die Moderation sieht das Bild und kann es entfernen. Entfernt sie eine
+  Neuigkeit oder Nachricht, verschwinden deren Anhänge mit, beim Profil das Profilbild. In der Prüfansicht einer Nachricht
+  oder Neuigkeit stehen ihre Anhänge, auch wenn die prüfende Person die Unterhaltung nicht lesen kann. Vereins-Admins
+  können Profilbilder entfernen.
+- Schutz bei Anhängen: Dateien, die nur GPX heißen, aber keine sind, und Strecken mit mehr als 100.000 Punkten lehnt der
+  Server ab; Dateien außer Fotos kommen immer als Download. Bilder bis 25 Megapixel; je Person höchstens 50 Uploads bzw.
+  200 MB am Tag, die noch nicht angehängt sind. Der Dateiname bekommt die Endung des erkannten Typs, unsichtbare
+  Richtungszeichen fallen weg. Profilbilder ausgetretener Mitglieder sind nicht mehr zu sehen. War eine Datei beim Senden
+  einer Nachricht nicht mehr da (lange offline), kommt der Text trotzdem an.
+- In der App für iOS und Android: Foto aufnehmen, aus der Mediathek wählen (iPhone-Fotos im HEIC-Format kommen als
+  JPEG an) oder eine Datei aus der Dateien-App anhängen.
+- **Verwaltung für Vereins-Admins** (im Web in der Seitenleiste, in der App unter Profil › Verwaltung):
+  - **Verein:** Name, Kurzname, Farben und Logos (bis 512 KB) sowie die Begriffe für Gruppe, Abteilung, Mitglied, Termin,
+    Kanal und Thema mit grammatischem Geschlecht („Gruppe“ statt „Rudel“, „Training“ statt „Termin“). Die Apps übernehmen
+    Marke und Begriffe beim nächsten Laden; Farben und Logos (dort nur PNG, JPEG, WebP) gehen auch an die Anmeldeseite
+    (sichtbar nach spätestens etwa einer Stunde oder sofort nach einem Neustart von `zitadel-login`). SVG-Logos prüft der
+    Server über eine Positivliste (keine Skripte, Editor-Daten oder Verweise nach außen).
+  - **Module:** Mitfahrten, Umfragen, Neuigkeiten, Anhänge, Gäste, Direktnachrichten, Verzeichnis und Kalender-Abo lassen
+    sich je Verein ausschalten. Ausgeschaltet verschwinden sie aus der App, der Server lehnt sie ab; Daten bleiben erhalten.
+  - **Inhalte:** Infoseiten (Markdown) und Links (https) für Seitenleiste und Profil.
+  - **Standards:** Erinnerung, Zusagefrist, Warteliste und Gäste für neue Termine; Standardkanäle der Benachrichtigungen.
+  - **Profil und Sportarten:** welche Profilfelder angeboten werden und welche Sportarten zur Auswahl stehen.
+  - **Mitglieder:** Suche, Status, letzte Anmeldung, Vereinsrollen, Vereins-Admin (die letzte Admin-Person bleibt), alle
+    Sitzungen beenden, App sperren und entsperren (mit Grund; gesperrt heißt keine Anmeldung und kein Sync; Vereins-Admins
+    erst nach Entzug des Rechts; Entsperren zeigt vorher alle offenen Sperren, auch aus Meldungen).
+  - **Struktur:** Abteilungen (Name, Reihenfolge, zugeordnete Rudel) und Vereinsrollen (auch „darf Wichtig senden“).
+  - **Orte** anlegen, ändern, archivieren und, solange kein Termin und keine Fahrt sie nutzt, löschen.
+  - **Suche:** Synonyme („rad“ findet auch „Fahrrad“) und Neuindizierung im Hintergrund mit Statusanzeige.
+  - **Protokoll:** jede Änderung in der Verwaltung, an Wartung und Hinweisen und in der Moderation mit Person, Zeit,
+    Stand vorher und nachher; Filter nach Bereich und Zeitraum. Einträge bleiben zwei Jahre.
+  - „Mitgliederquelle“ steht als Platzhalter („nicht eingerichtet“).
 
 ### Geändert
 
@@ -91,11 +133,22 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   leeren 502; die Apps warten dann mit wachsenden Pausen, statt im Takt neu zu senden.
 - Die Web-App merkt sich die zuletzt angemeldete Person: Beim Neuladen ohne Server zeigt sie die lokalen Daten statt der
   Anmeldung (wie die App).
+- `CF_MODULES` ist nur noch der Startwert der Modulschalter, danach gilt die Verwaltung. Ohne Angabe sind alle Module an
+  (Anhänge nur mit eingerichtetem Speicher); die alte Liste `events,rudel,chat,directory,notifications` schaltet nichts ab.
+- Die Sportarten im Profil kommen aus der Vereinskonfiguration (Verwaltung › Profil und Sportarten) statt aus dem Code.
+  Bestehende Installationen behalten beim Update die bisherige Liste; eine neue Installation startet ohne Sportarten.
 
 ### Behoben
 
 - Bei Terminen mit „Teilnehmerliste nur für Verantwortliche“ griff das Teilnehmerlimit nicht, die Warteliste rückte nicht
   nach und die Belegung zeigte falsche Zahlen, wenn ein Mitglied ohne Verantwortung zu- oder absagte.
+
+### Betrieb
+
+- Anhänge brauchen S3-kompatiblen Speicher (`CF_S3_*`, empfohlen Hetzner Object Storage, getrennt von den Backups):
+  `gen-env.sh --s3-…`, `install.sh`, cloud-init und die OpenTofu-Vorlagen nehmen die Angaben auf, `check.sh` prüft die
+  Verbindung. Ohne Angaben läuft alles wie bisher, die App blendet Anhänge aus. Im Testsystem speichert der optionale
+  Dienst `s3` (VaultS3, Profil `s3`) die Dateien lokal. Siehe [docs/betrieb/anhaenge.md](docs/betrieb/anhaenge.md).
 
 ## [0.1.1] - 2026-10-14
 

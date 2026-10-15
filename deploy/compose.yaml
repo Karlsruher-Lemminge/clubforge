@@ -19,6 +19,18 @@ x-db-env: &db-env
   CF_DB_HOST: postgres
   CF_DB_NAME: clubforge
 
+# Object Storage für Anhänge (S3-kompatibel, SPEC.md § 8.7). Ohne CF_S3_ENDPOINT gibt es keine Anhänge, alles andere
+# läuft unverändert. Produktiv Hetzner Object Storage; Demo/Entwicklung der Dienst `s3` (VaultS3, Profil s3) mit
+# CF_S3_ENDPOINT=http://s3:9000 und CF_S3_PRESIGN=false (Clients erreichen ihn nicht, die API reicht Dateien durch).
+x-s3-env: &s3-env
+  CF_S3_ENDPOINT: ${CF_S3_ENDPOINT:-}
+  CF_S3_REGION: ${CF_S3_REGION:-}
+  CF_S3_BUCKET: ${CF_S3_BUCKET:-}
+  CF_S3_ACCESS_KEY: ${CF_S3_ACCESS_KEY:-}
+  CF_S3_SECRET_KEY: ${CF_S3_SECRET_KEY:-}
+  CF_S3_PREFIX: ${CF_S3_PREFIX:-}
+  CF_S3_PRESIGN: ${CF_S3_PRESIGN:-true}
+
 # Zustellung (Mail per SMTP, Web Push). Ohne CF_SMTP_HOST wird keine Mail versendet. Im Testsystem zeigt CF_SMTP_HOST
 # auf den Mailpit-Container (Profil tools), nie auf einen echten Relay.
 x-notify-env: &notify-env
@@ -204,7 +216,7 @@ services:
     restart: unless-stopped
     command: ["uvicorn", "clubforge.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
     environment:
-      <<: [*db-env, *notify-env]
+      <<: [*db-env, *notify-env, *s3-env]
       CF_DB_USER: cf_api
       CF_DB_PASSWORD: ${CF_API_PASSWORD}
       CF_PUBLIC_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
@@ -249,15 +261,27 @@ services:
     restart: unless-stopped
     command: ["python", "-m", "clubforge.worker"]
     environment:
-      <<: [*db-env, *notify-env]
+      <<: [*db-env, *notify-env, *s3-env]
       CF_DB_USER: cf_worker
       CF_DB_PASSWORD: ${CF_WORKER_PASSWORD}
       CF_PUBLIC_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
       CF_SECRET_KEY: ${CF_SECRET_KEY}
       CF_KEY_DIR: /keys
+      # Anmeldeseite nach der Vereinsmarke aus dem Admin-Bereich (login_branding.py); was dort fehlt, kommt aus CLUB_*
+      CF_LOGIN_ORIGIN: ${LOGIN_ORIGIN:-https://${PUBLIC_HOST}:${LOGIN_PORT}}
+      CLUB_PRIMARY: ${CLUB_PRIMARY:-}
+      CLUB_DARK: ${CLUB_DARK:-}
+      CLUB_ACCENT: ${CLUB_ACCENT:-}
+      CLUB_PRIMARY_DARK: ${CLUB_PRIMARY_DARK:-}
+      CLUB_LOGO: ${CLUB_LOGO:-}
+      CLUB_LOGO_LIGHT: ${CLUB_LOGO_LIGHT:-}
+      CLUB_FAVICON: ${CLUB_FAVICON:-}
     volumes:
       # VAPID-Schlüssel für Web Push; der erste Start (API oder Worker) legt ihn an
       - api-keys:/keys
+      # Admin-PAT und Logo-Dateien für die Label-Policy der Anmeldeseite, nur lesend
+      - zitadel-bootstrap:/zitadel/bootstrap:ro
+      - ./branding:/branding:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -302,6 +326,24 @@ services:
       - ./branding:/srv/branding:ro
       - caddy-data:/data
 
+  # S3-kompatibler Speicher für Anhänge in Demo und Entwicklung (VaultS3), nur mit Profil s3. Nach außen nichts
+  # veröffentlicht; die API legt den Bucket beim Start an. Zugangsdaten aus .env (gen-env.sh).
+  s3:
+    profiles: ["s3"]
+    image: eniz1806/vaults3:4.4.77
+    restart: unless-stopped
+    environment:
+      VAULTS3_ACCESS_KEY: ${CF_S3_ACCESS_KEY:-}
+      VAULTS3_SECRET_KEY: ${CF_S3_SECRET_KEY:-}
+    volumes:
+      - s3-data:/data
+      - s3-meta:/metadata
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:9000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   # Werkzeuge (nur bei Bedarf): Tests, Testverein, Messungen
   tests:
     profiles: ["tools"]
@@ -309,7 +351,7 @@ services:
     pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
     command: ["pytest", "-q", "-p", "no:cacheprovider"]
     environment:
-      <<: *db-env
+      <<: [*db-env, *s3-env]
       CF_DB_USER: cf_owner
       CF_DB_PASSWORD: ${CF_OWNER_PASSWORD}
       CF_API_DB_PASSWORD: ${CF_API_PASSWORD}
@@ -350,7 +392,7 @@ services:
     pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
     command: ["python", "-m", "clubforge.seed"]
     environment:
-      <<: *db-env
+      <<: [*db-env, *s3-env]
       CF_DB_USER: cf_owner
       CF_DB_PASSWORD: ${CF_OWNER_PASSWORD}
       CF_SEED_THEME: ${CF_SEED_THEME:-}
@@ -385,3 +427,5 @@ volumes:
   api-keys:
   web-dist:
   caddy-data:
+  s3-data:
+  s3-meta:

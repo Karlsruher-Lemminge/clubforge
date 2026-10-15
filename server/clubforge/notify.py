@@ -6,11 +6,13 @@ Erneutes Abspielen der Outbox erzeugt keine Dubletten.
 """
 
 import logging
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import Connection, text
 
+from . import club_config
 from .chats import news_chat_id
 from .db import engine
 from .ids import stable
@@ -20,7 +22,6 @@ from .notify_rules import BY_EVENT, BY_KEY
 
 log = logging.getLogger("clubforge.notify")
 
-DEFAULT_REMINDER_MIN = 120  # F-NOT-02 AK4: Standard 2 h vorher
 
 
 def _context(conn: Connection, ids: list[UUID], key: str) -> tuple[set[UUID], dict[UUID, Pref], dict[UUID, Quiet]]:
@@ -67,6 +68,8 @@ def deliver(conn: Connection, source: UUID, rule: Rule, notices: list[Notice], n
     if not notices:
         return 0
     active, prefs, quiet = _context(conn, sorted({n.member_id for n in notices}, key=str), rule.key)
+    if club := club_config.rule_channels(club_config.load(conn), rule.key):  # Standard des Vereins (Admin-Bereich)
+        rule = replace(rule, **club)
     created = 0
     for n in notices:
         if n.member_id not in active:
@@ -156,7 +159,7 @@ def create_reminders(conn: Connection, now: datetime, only: list[UUID] | None = 
                   AND o.start_at - make_interval(mins => l.lead) <= :now
                   AND c.updated_at <= o.start_at - make_interval(mins => l.lead)
                 ORDER BY o.start_at, c.member_id"""),
-        {"now": now, "d": DEFAULT_REMINDER_MIN, "all": only is None, "only": scope}).all()
+        {"now": now, "d": club_config.reminder_min(club_config.load(conn)), "all": only is None, "only": scope}).all()
     for r in rows:
         body = fmt_when(r.start_at) + (f" · {r.location}" if r.location else "")
         notice = Notice(r.member_id, f"Erinnerung: {r.title}", body, f"/termin/{r.occ}", starts_at=r.start_at)

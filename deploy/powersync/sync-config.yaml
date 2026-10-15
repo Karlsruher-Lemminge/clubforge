@@ -82,6 +82,8 @@ streams:
       - SELECT id, message, level, expires_at, created_by, cancelled_at, created_at, updated_at FROM system_notice WHERE auth.user_id() IN me_ok
       # aktuelle Verhaltensregeln (F-CHAT-08 AK10)
       - SELECT id, version, body, contact, updated_at FROM club_rules WHERE auth.user_id() IN me_ok
+      # Vereinskonfiguration (SPEC-plattform § 4.2, Migration 0023): Begriffe, Marke, Module, Standardwerte …
+      - SELECT id, key, value, created_at, updated_at FROM club_setting WHERE auth.user_id() IN me_ok
 
   # Kopfdaten aller nicht privaten Rudel inkl. Mitgliederzahl (F-RUD-01/03); member_count pflegt ein Trigger
   rudel_public:
@@ -153,6 +155,9 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND aud_club = true AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_club = true AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_club = true AND revealed = true AND auth.user_id() IN me_ok
+      # Anhänge und Strecken (Migration 0022): Bucket-Spalten des Besitzers (Event, Termin, Nachricht, Neuigkeit, Profilbild)
+      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
 
   # Rudel-Termine: ein Bucket pro eigenem Rudel
   events_rudel:
@@ -176,6 +181,9 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND revealed = true AND auth.user_id() IN me_ok
+      # Anhänge und Strecken (siehe events_club)
+      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND auth.user_id() IN me_ok
 
   # Eingeladen oder verantwortlich: ein Bucket pro Person
   events_personal:
@@ -199,6 +207,9 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_members AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_members AND revealed = true AND auth.user_id() IN me_ok
+      # Anhänge und Strecken (siehe events_club)
+      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
 
   # Eigene Zusage, Fahrt oder Mitfahrt: auch außerhalb des Fensters (F-EVT-07 AK3, Migration 0019)
   events_committed:
@@ -222,6 +233,9 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND auth.user_id() IN aud_always AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_always AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_always AND revealed = true AND auth.user_id() IN me_ok
+      # Anhänge und Strecken: Termine mit eigener Zusage immer, Nachrichten nur im Fenster (in_window_committed)
+      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN aud_always AND in_window_committed = true AND auth.user_id() IN me_ok
+      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE auth.user_id() IN aud_always AND in_window_committed = true AND auth.user_id() IN me_ok
 
   # ------------------------------------------------------------ Kanäle, Themen und Direktnachrichten (F-CHAT)
   # Der Bucket-Schlüssel steht auf jeder Zeile (Migration 0007): rudel_id (ein Bucket pro Rudel, nicht pro Thema)
@@ -239,6 +253,9 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE rudel_id IN my_rudel AND in_window = true AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE rudel_id IN my_rudel AND in_window = true AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE rudel_id IN my_rudel AND in_window = true AND revealed = true AND auth.user_id() IN me_ok
+      # Anhänge und Strecken (siehe events_club)
+      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE rudel_id IN my_rudel AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE rudel_id IN my_rudel AND in_window = true AND auth.user_id() IN me_ok
 
   direct:
     auto_subscribe: true
@@ -254,6 +271,9 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE auth.user_id() IN participant_ids AND in_window = true AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE auth.user_id() IN participant_ids AND in_window = true AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE auth.user_id() IN participant_ids AND in_window = true AND revealed = true AND auth.user_id() IN me_ok
+      # Anhänge und Strecken (siehe events_club)
+      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN participant_ids AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE auth.user_id() IN participant_ids AND in_window = true AND auth.user_id() IN me_ok
 
   # ------------------------------------------------------------ Neuigkeiten (F-NEWS, Migration 0016)
   # Zielgruppe als aud_*-Spalten auf der Zeile (nur, solange veröffentlicht): ein Bucket für den Verein, einer pro
