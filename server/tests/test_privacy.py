@@ -123,6 +123,11 @@ def make_member(owner, tag: str, *, inactive_days: float | None = None) -> UUID:
     return mid
 
 
+def overdue(c, mid: UUID) -> None:
+    """Austritt vor 31 Tagen, in der Transaktion des Tests (der laufende Worker sieht es nicht vor dem Commit)."""
+    c.execute(text("UPDATE member SET deactivated_at = now() - interval '31 days' WHERE id = :m"), {"m": mid})
+
+
 # ---------------------------------------------------------------- Anonymisierung
 
 
@@ -255,6 +260,7 @@ def test_anonymize_member_applies_every_rule(owner, leaver, monkeypatch):
     monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: calls.append((a, k)))
     mid = leaver["id"]
     with owner.begin() as c:
+        overdue(c, mid)
         out = lifecycle.anonymize_member(c, mid)
     # Rudel: „schwimmen“ und „Alle Mitglieder“ (automatisch beim Anlegen)
     assert out == {"commitments": 1, "rides_cancelled": 1, "rides_left": 1, "rudel": 2, "messages_erased": 0}
@@ -302,11 +308,63 @@ def test_anonymize_with_erase_request_deletes_message_contents(owner, monkeypatc
                       {"id": mids[-1], "c": stable("channel", SCHWIMMEN), "m": mid, "b": body})
         c.execute(text("""UPDATE message SET deleted_at = now(), deleted_by = author_id, deleted_body = body, body = ''
                           WHERE id = :i"""), {"i": mids[1]})  # schon gelöscht: auch der vorgehaltene Text geht
+        overdue(c, mid)
         out = lifecycle.anonymize_member(c, mid)
     assert out["messages_erased"] == 2
     rows = q(owner, "SELECT body, deleted_body, deleted_at FROM message WHERE id = ANY(:i)", i=mids)
     assert all(r.body == "" and r.deleted_body is None and r.deleted_at is not None for r in rows)
     assert q(owner, "SELECT status FROM deletion_request WHERE member_id = :m", m=mid)[0][0] == "done"
+
+
+def test_anonymize_rechecks_under_the_lock(owner, monkeypatch):
+    """M1: Unter der Sperre des Abgleichs prüft die Anonymisierung erneut Status und Frist: Wer inzwischen wieder
+    eingetreten ist oder erst seit Kurzem ausgetreten ist, bleibt unberührt."""
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    back, young = make_member(owner, "wieder", inactive_days=1), make_member(owner, "jung", inactive_days=1)
+    with owner.begin() as c:
+        overdue(c, back)
+        c.execute(text("UPDATE member SET status = 'active' WHERE id = :m"), {"m": back})  # nach der Auswahl zurück
+        assert lifecycle.anonymize_member(c, back) is None
+        assert lifecycle.anonymize_member(c, young) is None
+        assert c.execute(text("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' "
+                              "AND pid = pg_backend_pid()")).scalar_one() == 1
+        overdue(c, young)
+        assert lifecycle.anonymize_member(c, young) is not None
+    assert q(owner, "SELECT anonymized_at IS NULL FROM member WHERE id = :m", m=back)[0][0]
+
+
+class FakeZitadel:
+    def __init__(self, fail: bool) -> None:
+        self.fail, self.deleted = fail, []
+
+    def delete(self, sub: str) -> None:
+        if self.fail:
+            raise ZitadelError("Zitadel → 503")
+        self.deleted.append(sub)
+
+
+def test_zitadel_after_the_database_and_retried(owner, monkeypatch):
+    """M1: Erst die Datenbank, dann Zitadel (auch Konten aus identity_override). Scheitert Zitadel, ist die Person
+    trotzdem anonymisiert; offene Konflikte `provisioning` merken die Konten, ein späterer Lauf löscht sie."""
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    mid = make_member(owner, "zitadel-spaeter", inactive_days=1)
+    subs = {f"pytest-sub-{mid}", f"pytest-override-{mid}"}
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET zitadel_sub = :s WHERE id = :m"), {"s": f"pytest-sub-{mid}", "m": mid})
+        c.execute(text("INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES (:s, :m, :a)"),
+                  {"s": f"pytest-override-{mid}", "m": mid, "a": ADA})
+    later = datetime.now(UTC) + timedelta(days=31)  # der laufende Worker hält die Person noch nicht für fällig
+    assert lifecycle.anonymize_due(later, only=[mid], z=FakeZitadel(fail=True)) == 1
+    assert q(owner, "SELECT anonymized_at IS NOT NULL FROM member WHERE id = :m", m=mid)[0][0]
+
+    def pending() -> set[str]:
+        return {r[0] for r in q(owner, """SELECT zitadel_sub FROM sync_conflict WHERE kind = 'provisioning'
+                                          AND resolved_at IS NULL AND zitadel_sub = ANY(:s)""", s=list(subs))}
+
+    assert pending() == subs
+    ok = FakeZitadel(fail=False)
+    lifecycle.anonymize_due(only=[], z=ok)
+    assert pending() == set() and set(ok.deleted) <= subs
 
 
 def test_anonymize_due_deletes_the_zitadel_account(owner, monkeypatch):

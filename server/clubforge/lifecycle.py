@@ -3,10 +3,12 @@
 Anonymisierung 30 Tage nach `deactivated_at` (Abgleich mit der Quelle oder Status von Hand, Trigger aus 0027): Name
 „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen und Rudel-Mitgliedschaften weg, künftige Zusagen und
 Mitfahrten entfernt (über dieselben Ereignisse wie in der App: Fahrer:in und Mitfahrende werden benachrichtigt, von der
-Warteliste rückt nach), Sitzungen, Push und iCal weg, Zitadel-Konto gelöscht. Nachrichten bleiben ohne Personenbezug;
-mit dem Wunsch nach Art. 17 (Löschanfrage) wird ihr Inhalt gelöscht, der Platzhalter „Nachricht gelöscht“ bleibt.
-Wer innerhalb der Frist wieder eintritt, ist aktiv und fällt aus der Auswahl. Jede Person in eigener Transaktion,
-`anonymized_at` macht den Lauf idempotent.
+Warteliste rückt nach), Sitzungen, Push und iCal weg. Danach die Zitadel-Konten (auch aus identity_override): Bis sie
+gelöscht sind, merkt sie ein offener Konflikt `provisioning`; scheitert Zitadel, versucht der nächste Lauf es erneut.
+Nachrichten bleiben ohne Personenbezug; mit dem Wunsch nach Art. 17 (Löschanfrage) wird ihr Inhalt gelöscht, der
+Platzhalter „Nachricht gelöscht“ bleibt. Wer innerhalb der Frist wieder eintritt, ist aktiv und fällt aus der Auswahl
+(unter der Sperre des Abgleichs erneut geprüft). Jede Person in eigener Transaktion, `anonymized_at` macht den Lauf
+idempotent.
 
 Aufbewahrung, soweit nicht schon anderswo erledigt (Verzeichnis in docs/betrieb/datenschutz.md): Glocke und
 Zustellaufträge 90 Tage, Sitzungen 90 Tage nach Ablauf, Zusagen 24 Monate nach dem Termin aggregiert
@@ -76,11 +78,16 @@ def _drop_commitment(conn: Connection, member_id: UUID, occurrence_id: UUID, now
 
 
 def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = None) -> dict | None:
-    """Eine Person anonymisieren (ohne Zitadel, das macht `anonymize_due` vorher). None, wenn nichts zu tun ist."""
+    """Eine Person anonymisieren; die Zitadel-Konten merkt sie als offene Konflikte vor (gelöscht werden sie danach,
+    `delete_zitadel_accounts`). None, wenn nichts zu tun ist."""
     now = now or datetime.now(UTC)
+    # wie der Abgleich (member_sync.execute): nie gleichzeitig mit einem Wiedereintritt über die Quelle (M1)
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_member_sync'))"))
     m = conn.execute(text("SELECT id, status, deactivated_at, anonymized_at FROM member WHERE id = :m FOR UPDATE"),
                      {"m": member_id}).one_or_none()
-    if m is None or m.anonymized_at is not None:
+    # unter der Sperre erneut: inzwischen wieder eingetreten oder die Frist noch nicht um
+    if (m is None or m.anonymized_at is not None or m.status != "inactive" or m.deactivated_at is None
+            or m.deactivated_at > now - ANONYMIZE_AFTER):
         return None
     erase = bool(conn.execute(text("""SELECT 1 FROM deletion_request WHERE member_id = :m AND erase_messages
                                       AND status IN ('open', 'done')"""), {"m": member_id}).first())
@@ -123,6 +130,15 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
                               "WHERE message_id = ANY(:i)"), {"i": ids})
         out["messages_erased"] = len(ids)
 
+    for sub in conn.execute(text("""SELECT zitadel_sub FROM member WHERE id = :m AND zitadel_sub IS NOT NULL
+                                    UNION SELECT zitadel_sub FROM identity_override WHERE member_id = :m"""),
+                            {"m": member_id}).scalars().all():
+        conn.execute(text("""
+            INSERT INTO sync_conflict (id, kind, key, member_ids, zitadel_sub, detail)
+            VALUES (:id, 'provisioning', :k, ARRAY[CAST(:m AS uuid)], :s, :d)
+            ON CONFLICT (kind, key) DO UPDATE SET last_seen_at = now(), resolved_at = NULL, resolution = NULL"""),
+            {"id": uuid7(), "k": f"anonymize:{sub}", "m": str(member_id), "s": sub,
+             "d": "Anonymisiert: Zitadel-Konto wird gelöscht"})
     deactivate_access(conn, member_id)
     for t in OWN_ROWS:
         conn.execute(text(f"DELETE FROM {t} WHERE member_id = :m"), {"m": member_id})
@@ -141,39 +157,45 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
 
 
 def anonymize_due(now: datetime | None = None, only: list[UUID] | None = None, z: Zitadel | None = None) -> int:
-    """Alle fälligen Personen; das Zitadel-Konto zuerst, damit kein verwaistes Konto bleibt. Scheitert Zitadel, bleibt
-    die Person für den nächsten Lauf liegen und die Vereins-Admins sehen einen Konflikt."""
+    """Alle fälligen Personen, jede in eigener Transaktion; danach die Zitadel-Konten (M1: erst die Datenbank, ein
+    Ausfall von Zitadel hält die Anonymisierung nicht auf)."""
     now = now or datetime.now(UTC)
     with engine.connect() as conn:
         ids = [i for i in due(conn, now) if only is None or i in only]
     done = 0
     for mid in ids:
-        with engine.connect() as conn:
-            sub = conn.execute(text("SELECT zitadel_sub FROM member WHERE id = :m"), {"m": mid}).scalar()
-        if sub:
-            try:
-                z = z or Zitadel()
-                z.delete(sub)
-            except ZitadelError as e:
-                log.warning("Zitadel-Konto von %s nicht gelöscht: %s", mid, e)
-                with engine.begin() as conn:
-                    conn.execute(text("""
-                        INSERT INTO sync_conflict (id, kind, key, member_ids, detail)
-                        VALUES (:id, 'provisioning', :k, ARRAY[CAST(:m AS uuid)], :d)
-                        ON CONFLICT (kind, key) DO UPDATE SET detail = excluded.detail, last_seen_at = now(),
-                          resolved_at = NULL, resolution = NULL"""),
-                        {"id": uuid7(), "k": f"anonymize:{mid}", "m": str(mid),
-                         "d": f"Anonymisierung wartet: Zitadel-Konto nicht gelöscht ({str(e)[:200]})"})
-                continue
         with engine.begin() as conn:
             if anonymize_member(conn, mid, now) is not None:
                 done += 1
-            conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolution = 'behoben'
-                                 WHERE kind = 'provisioning' AND key = :k AND resolved_at IS NULL"""),
-                         {"k": f"anonymize:{mid}"})
     if done:
         log.info("%d ehemalige Mitglieder anonymisiert", done)
+    delete_zitadel_accounts(z)
     return done
+
+
+def delete_zitadel_accounts(z: Zitadel | None = None) -> int:
+    """Vorgemerkte Zitadel-Konten anonymisierter Personen löschen (offene Konflikte `provisioning`, Schlüssel
+    `anonymize:<sub>`); gelöscht oder schon weg heißt behoben, sonst bleibt der Konflikt für den nächsten Lauf."""
+    with engine.connect() as conn:
+        rows = conn.execute(text("""SELECT id, zitadel_sub FROM sync_conflict
+                                    WHERE kind = 'provisioning' AND key LIKE 'anonymize:%' AND resolved_at IS NULL
+                                      AND zitadel_sub IS NOT NULL ORDER BY first_seen_at""")).all()
+    deleted = 0
+    for r in rows:
+        try:
+            z = z or Zitadel()
+            z.delete(r.zitadel_sub)
+        except ZitadelError as e:
+            log.warning("Zitadel-Konto %s nicht gelöscht: %s", r.zitadel_sub, e)
+            with engine.begin() as conn:
+                conn.execute(text("""UPDATE sync_conflict SET last_seen_at = now(), detail = :d WHERE id = :id"""),
+                             {"id": r.id, "d": f"Anonymisiert, Zitadel-Konto noch nicht gelöscht ({str(e)[:200]})"})
+            continue
+        with engine.begin() as conn:
+            conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolution = 'behoben'
+                                 WHERE id = :id"""), {"id": r.id})
+        deleted += 1
+    return deleted
 
 
 # ---------------------------------------------------------------- Aufbewahrung
