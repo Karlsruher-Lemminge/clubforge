@@ -583,6 +583,34 @@ def test_identity_override_wins(owner, cleanup_login):
     assert match_member({"sub": sub, "email": "irgendwer@example.net", "email_verified": True}) == MIA
 
 
+def test_second_identity_by_address_is_rejected(owner, cleanup_login):
+    """M2: Hat das Mitglied schon eine Zitadel-Identität, reicht die Adresse für eine zweite nicht; Admins sehen die
+    Ablehnung und lösen sie über identity_override."""
+    sub = f"pytest-{uuid.uuid4().hex}"
+    cleanup_login.append(sub)
+    with owner.connect() as c:
+        mid, addr, known = c.execute(text("""SELECT m.id, e.email_normalized, m.zitadel_sub FROM member_email e
+                                             JOIN member m ON m.id = e.member_id
+                                             WHERE m.status = 'active' AND m.zitadel_sub IS NOT NULL
+                                               AND m.app_blocked_at IS NULL
+                                               AND (SELECT count(*) FROM member_email x
+                                                    WHERE x.email_normalized = e.email_normalized) = 1
+                                             LIMIT 1""")).one()
+    with pytest.raises(Problem) as e:
+        match_member({"sub": sub, "email": addr, "email_verified": True})
+    assert e.value.code == "member_conflict"
+    with owner.connect() as c:
+        row = c.execute(text("""SELECT member_ids, resolved_at FROM sync_conflict
+                                WHERE kind = 'login_rejected' AND key = :s"""), {"s": sub}).one()
+        assert row == ([mid], None)
+        assert c.execute(text("SELECT zitadel_sub FROM member WHERE id = :m"), {"m": mid}).scalar() == known
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES (:s, :m, :a)"),
+                  {"s": sub, "m": mid, "a": ADA})
+    assert match_member({"sub": sub, "email": addr, "email_verified": True}) == mid
+    assert match_member({"sub": known, "email": addr, "email_verified": True}) == mid  # die bekannte geht weiter
+
+
 def test_api_cannot_write_member_email_or_override(api_engine):
     with api_engine.begin() as c:
         c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
