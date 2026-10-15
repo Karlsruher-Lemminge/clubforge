@@ -133,7 +133,7 @@ def test_manifest_has_no_member_data_or_secrets(http):
     for forbidden in ("geheim", "client_secret", "ada.admin", "user_id", "org_id"):
         assert forbidden not in text
     assert set(json.loads(text)) == {"schema", "server_version", "min_app_version", "club", "theme", "terms", "auth",
-                                     "endpoints", "modules", "unavailable", "attachments"}
+                                     "endpoints", "modules", "unavailable", "attachments", "legal"}
 
 
 def test_auth_config_uses_configured_native_redirect(http, cfg, monkeypatch):
@@ -146,3 +146,17 @@ def test_auth_config_uses_configured_native_redirect(http, cfg, monkeypatch):
 def test_redirect_host_ignores_port(cfg):
     s = dataclasses.replace(cfg, public_url="https://bau.example.org:8443")
     assert s.native_redirect_uri == "org.clubforge.app:/oauth/bau.example.org"
+
+
+def test_legal_links_default_to_own_pages_or_club_urls():
+    """SPEC-plattform § 5.1 `legal`: ohne Angaben die Seiten des Servers, sonst die des Vereins."""
+    cfg = dataclasses.replace(settings, public_url="https://app.example.org", legal_privacy_url="",
+                              legal_imprint_url="", legal_account_deletion_url="")
+    legal = manifest.build_manifest(cfg, OIDC)["legal"]
+    assert legal == {"privacy": {"de": "https://app.example.org/datenschutz"}, "imprint": None,
+                     "account_deletion": "https://app.example.org/konto-loeschen"}
+    own = dataclasses.replace(cfg, legal_privacy_url="https://verein.example.org/datenschutz",
+                              legal_imprint_url="https://verein.example.org/impressum")
+    legal = manifest.build_manifest(own, OIDC)["legal"]
+    assert legal["privacy"]["de"] == "https://verein.example.org/datenschutz"
+    assert legal["imprint"] == "https://verein.example.org/impressum"
