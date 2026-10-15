@@ -1011,7 +1011,8 @@ def e2e_fixture() -> None:
         conn.execute("DELETE FROM member_block WHERE NOT (member_id = %s AND blocked_member_id = %s)",
                      (stable("member", PERSONAS["ole"][0]), stable("member", PERSONAS["eva"][0])))
         for key, title, cap, wl in [("limit", "E2E Kapazität", 1, True), ("ablehnung", "E2E Ablehnung", 1, False),
-                                    ("latenz", "E2E Latenz", None, True), ("mitfahrt", "E2E Mitfahrt", None, True)]:
+                                    ("latenz", "E2E Latenz", None, True), ("mitfahrt", "E2E Mitfahrt", None, True),
+                                    ("gaeste", "E2E Gäste", 3, True)]:
             eid = stable("e2e", run, key)
             conn.execute("""INSERT INTO event
                                 (id, title, local_start, duration_min, visibility, capacity, waitlist, created_by)
@@ -1026,6 +1027,15 @@ def e2e_fixture() -> None:
                             VALUES (%s, %s, %s, %s, %s)""", (oid, eid, start.date(), start, start + timedelta(hours=1)))
             conn.execute("INSERT INTO occurrence_stats (id) VALUES (%s)", (oid,))
             print(f"{key}={oid}")
+        # Gäste (F-RSVP-04): ein Termin mit „Gäste erlaubt“, höchstens zwei pro Zusage
+        conn.execute("UPDATE event SET allow_guests = true, max_guests = 2 WHERE id = %s",
+                     (stable("e2e", run, "gaeste"),))
+        # Wartungsfenster und Hinweise früherer Läufe absagen (sonst stünde ein Banner in allen Tests), ihre Glocken weg
+        conn.execute("""UPDATE maintenance_window SET cancelled_at = now(), updated_at = now()
+                        WHERE cancelled_at IS NULL AND message LIKE 'E2E %%'""")
+        conn.execute("""UPDATE system_notice SET cancelled_at = now(), updated_at = now()
+                        WHERE cancelled_at IS NULL AND message LIKE 'E2E %%'""")
+        conn.execute("DELETE FROM notification WHERE type = 'maintenance_announced' AND body LIKE '%%E2E %%'")
         # Rudel für F-RUD: Tom ist Admin; Beitritt sofort bzw. auf Anfrage
         for key, name, vis in (("offen", "E2E Offen", "open"), ("anfrage", "E2E Anfrage", "request")):
             rid = stable("e2e-rudel", run, key)
