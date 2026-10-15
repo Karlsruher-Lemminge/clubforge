@@ -458,6 +458,33 @@ def test_profile_report_and_removal(client, owner, world):
     assert one(owner, "SELECT 1 AS x FROM member_profile_field WHERE member_id = :x AND field = 'about'", x=x) is None
 
 
+def test_profile_text_shared_with_my_rudel(client, owner, world):
+    """M5: „Über mich“ mit Freigabe „nur meine Rudel“ landet im Snapshot, wenn die meldende Person das Rudel teilt; die
+    prüfende Person sieht den aktuellen Text auch ohne gemeinsames Rudel."""
+    z = uuid7()
+    MEMBERS["z"] = z
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, email)
+                          VALUES (:id, 'Moderation Z', 'Z', 'Moderationstest', :e)"""),
+                  {"id": z, "e": f"pytest-moderation-z-{z}@example.org"})
+    rid = uuid7()
+    RUDEL.append(rid)
+    ok(cmd(client, ADA, "rudel.create", {"id": str(rid), "name": f"Pytest Moderation Z {z}", "visibility": "private"}))
+    for m in (z, MEMBERS["a"]):
+        ok(cmd(client, ADA, "rudel.add_member", {"rudel_id": str(rid), "member_id": str(m)}))
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM rudel_membership WHERE rudel_id = :r AND member_id = :m"), {"r": rid, "m": ADA})
+        c.execute(text("""INSERT INTO member_profile_field (id, member_id, field, value, visibility)
+                          VALUES (:id, :m, 'about', CAST(:v AS jsonb), 'my_rudel')"""),
+                  {"id": uuid7(), "m": z, "v": '"Pytest: Text nur fürs Rudel"'})
+    rep = reported(client, MEMBERS["a"], z, target_type="member_profile", reason="other")
+    snap = one(owner, "SELECT snapshot FROM report WHERE id = :r", r=rep).snapshot
+    assert snap["about"] == "Pytest: Text nur fürs Rudel"
+    other = reported(client, MEMBERS["c"], z, target_type="member_profile", reason="other")  # teilt kein Rudel
+    assert one(owner, "SELECT snapshot FROM report WHERE id = :r", r=other).snapshot["about"] is None
+    assert get(client, ADA, f"/reports/{rep}").json()["current"] == {"about": "Pytest: Text nur fürs Rudel"}
+
+
 def news(owner, author: UUID, rudel: list[UUID], title: str = "Pytest-Neuigkeit") -> UUID:
     """Veröffentlichte Neuigkeit an die Rudel (leer: an den Verein), direkt angelegt (Schreibrechte: test_news)."""
     nid = uuid7()

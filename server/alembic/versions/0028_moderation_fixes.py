@@ -6,6 +6,8 @@
 - M4: Eine entfernte Neuigkeit merkt sich das in `news_post.moderated_at`. Sie bleibt der verfassenden Person als
   Entwurf, lässt sich aber nur noch löschen; `cf_reported_news` liefert sie nicht mehr (die Prüfansicht zeigt den
   Snapshot).
+- M5: Die Prüfansicht einer Profilmeldung liest „Über mich“ über `cf_reported_profile`, auch mit Freigabe „nur meine
+  Rudel“ und ohne gemeinsames Rudel.
 
 Revision ID: 0028
 """
@@ -112,6 +114,17 @@ END
 $$;
 """
 
+PROFILE = """
+-- Aktueller Text „Über mich“ einer gemeldeten Person für die prüfende (M5); nur, was Mitglieder überhaupt sehen können
+CREATE FUNCTION cf_reported_profile(p_report uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT f.value FROM report r JOIN member_profile_field f ON f.member_id = r.target_id AND f.field = 'about'
+  WHERE r.id = p_report AND r.target_type = 'member_profile' AND f.visibility <> 'nobody'
+    AND cf_reviews(r.scope, r.rudel_id, r.target_author_id)
+$$;
+"""
+
 REPORT_POLICIES = """
 DROP POLICY report_select ON report;
 DROP POLICY report_update ON report;
@@ -139,9 +152,11 @@ def upgrade() -> None:
     op.execute(REVIEWS)
     op.execute(REPORT_POLICIES.format(author="target_author_id"))
     op.execute("DROP FUNCTION cf_reviews(text, uuid)")
+    op.execute(PROFILE)
 
 
 def downgrade() -> None:
+    op.execute("DROP FUNCTION cf_reported_profile(uuid)")
     op.execute(OLD_REVIEWS)
     op.execute(_old("0021_moderation.py", H1_FUNCTIONS))
     op.execute(REPORT_POLICIES.replace(", {author}", ""))

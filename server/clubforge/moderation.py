@@ -129,16 +129,21 @@ class MessageTarget:
 
 
 class ProfileTarget:
-    """Profile (AK1: Foto und freie Profiltexte). Gemeldet wird, was die meldende Person sieht (Projektion für alle
-    Mitglieder); entfernt werden der freie Text „Über mich“ und das Profilbild. Zuständig sind die Vereins-Admins."""
+    """Profile (AK1: Foto und freie Profiltexte). Gemeldet wird, was die meldende Person sieht (Projektionen für alle
+    Mitglieder und für gemeinsame Rudel, beide unter ihrer RLS); entfernt werden der freie Text „Über mich“ und das
+    Profilbild. Zuständig sind die Vereins-Admins."""
 
     def resolve(self, conn: Connection, actor: UUID, target_id: UUID) -> Resolved:
         p = conn.execute(text("SELECT display_name, fields FROM sync_member_public WHERE id = :t"),
                          {"t": target_id}).one_or_none()
         if p is None:
             raise Problem(404, "not_found", "Person nicht gefunden")
-        return Resolved(target_id, "club", None, None,
-                        {"author_name": p.display_name, "about": (p.fields or {}).get("about")})
+        about = (p.fields or {}).get("about")
+        if about is None:  # Freigabe „nur meine Rudel“ (M5)
+            about = conn.execute(text("""SELECT fields -> 'about' FROM sync_member_rudel_field
+                                         WHERE member_id = :t AND fields -> 'about' IS NOT NULL LIMIT 1"""),
+                                 {"t": target_id}).scalar()
+        return Resolved(target_id, "club", None, None, {"author_name": p.display_name, "about": about})
 
     def remove(self, conn: Connection, report: UUID) -> bool:
         return bool(conn.execute(text("SELECT cf_moderate_profile(:r)"), {"r": report}).scalar_one())
@@ -577,9 +582,7 @@ def review(rid: UUID, p: CurrentPrincipal) -> dict:
             a = conn.execute(text("SELECT * FROM cf_reported_attachments(:r)"), {"r": rid}).one_or_none()
             current = _attachment_view(a) if a else None
         elif rep.target_type == "member_profile":
-            prof = conn.execute(text("SELECT fields FROM sync_member_public WHERE id = :t"),
-                                {"t": rep.target_id}).one_or_none()
-            current = {"about": (prof.fields or {}).get("about") if prof else None}
+            current = {"about": conn.execute(text("SELECT cf_reported_profile(:r)"), {"r": rid}).scalar_one()}
         author = rep.target_author_id
         prior = conn.execute(
             text("""SELECT count(DISTINCT (target_type, target_id)) FROM report
