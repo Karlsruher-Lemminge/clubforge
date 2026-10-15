@@ -14,7 +14,7 @@ from clubforge.maintenance import TZ, main, parse_time
 from clubforge.notify_model import fmt_when
 
 from .conftest import PERSONAS, POWERSYNC, token_for
-from .syncclient import initial_sync
+from .syncclient import sync_until
 from .test_chats import cmd, code, ok, one, wait_dispatched
 
 ADA, MIA = PERSONAS["ada"], PERSONAS["mia"]
@@ -143,8 +143,9 @@ def test_synced_to_members(client):
     ok(cmd(client, ADA, "notice.set", {"id": str(nid), "message": "Pytest-Hinweis 2", "level": "info",
                                         "expires_at": (datetime.now(UTC) + timedelta(days=1)).isoformat()}))
     ok(cmd(client, ADA, "maintenance.cancel", {"id": w["id"]}))
-    data: dict = {}
-    rows, _ = initial_sync(POWERSYNC, token_for(MIA), data=data)
+    rows, data = sync_until(POWERSYNC, token_for(MIA), lambda r, d: (
+        w["id"] in r["maintenance_window"] and bool(d["maintenance_window"][w["id"]]["cancelled_at"])
+        and d.get("system_notice", {}).get(str(nid), {}).get("message") == "Pytest-Hinweis 2"))
     assert w["id"] in rows["maintenance_window"] and str(nid) in rows["system_notice"]
     assert data["system_notice"][str(nid)]["message"] == "Pytest-Hinweis 2"
     assert data["maintenance_window"][w["id"]]["cancelled_at"]

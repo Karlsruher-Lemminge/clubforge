@@ -19,7 +19,7 @@ from clubforge.ids import stable, uuid7
 from clubforge.integrations import MAX_PER_OWNER, new_token, record_id, token_hash
 
 from .conftest import PERSONAS, POWERSYNC, token_for
-from .syncclient import initial_sync
+from .syncclient import sync_until
 from .test_chats import wait_dispatched
 from .test_delivery import Receiver
 
@@ -291,15 +291,9 @@ def test_records_reach_the_device(client):
     assert put(client, token, "sync-verein", data=card("Pytest-Sync")).status_code == 200
     assert put(client, token, "sync-pia", "member", PIA, card("Nur Pia")).status_code == 200
     want, pia_only = str(record_id(NS, "ui.card", "sync-verein")), str(record_id(NS, "ui.card", "sync-pia"))
-    deadline, got = time.time() + 30, set()
-    while time.time() < deadline:
-        got = initial_sync(POWERSYNC, token_for(MIA))[0].get("extension_record", set())
-        if want in got:
-            break
-        time.sleep(1)
+    got = sync_until(POWERSYNC, token_for(MIA), lambda r, _: want in r["extension_record"])[0]["extension_record"]
     assert want in got and pia_only not in got
-    data: dict = {}
-    initial_sync(POWERSYNC, token_for(PIA), data=data)
+    _, data = sync_until(POWERSYNC, token_for(PIA), lambda r, _: pia_only in r["extension_record"])
     row = data["extension_record"][pia_only]
     assert json.loads(row["data"])["title"] == "Nur Pia" and "aud_members" not in row
 

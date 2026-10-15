@@ -26,7 +26,7 @@ from clubforge.notify_rules import BY_KEY
 from clubforge.search import expand
 
 from .conftest import PERSONAS, POWERSYNC, token_for
-from .syncclient import initial_sync
+from .syncclient import sync_until
 from .test_chats import cmd, code, ok, one
 
 ADA, TOM, MIA = PERSONAS["ada"], PERSONAS["tom"], PERSONAS["mia"]
@@ -125,9 +125,13 @@ def test_unset_falls_back_and_set_is_idempotent(client, owner):
 
 def test_all_members_get_the_configuration_by_sync(client):
     ok(setc(client, ADA, "terms", {"group": {"one": "Gruppe", "other": "Gruppen", "gender": "f"}}))
-    data: dict = {}
-    rows, _ = initial_sync(POWERSYNC, token_for(MIA), data=data)
     sid = str(stable("club_setting", "terms"))
+
+    def terms_arrived(rows: dict, data: dict) -> bool:
+        row = data.get("club_setting", {}).get(sid)
+        return sid in rows["club_setting"] and json.loads(row["value"])["group"]["one"] == "Gruppe"
+
+    rows, data = sync_until(POWERSYNC, token_for(MIA), terms_arrived)
     assert sid in rows["club_setting"]
     assert json.loads(data["club_setting"][sid]["value"])["group"]["one"] == "Gruppe"
     assert {r["key"] for r in data["club_setting"].values()} >= {"terms", "profile", "info_pages", "menu_links"}

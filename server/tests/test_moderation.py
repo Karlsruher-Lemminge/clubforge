@@ -3,7 +3,6 @@ Idempotenz der Meldungen, Prüfansicht, Entscheidungen mit Sanktionen, Schreibsp
 die Kopie gemeldeter Nachrichten im Löschjob. Die Gleichheit von authz.py, RLS und Sync für den Seed prüft
 test_contract.py (`seed moderation`)."""
 
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -21,7 +20,7 @@ from clubforge.notify_model import APP_BLOCKED_TAG
 from clubforge.worker import expire_messages
 
 from .conftest import PERSONAS, POWERSYNC, token_for
-from .syncclient import initial_sync
+from .syncclient import sync_until
 from .test_chats import wait_dispatched
 
 ADA, TOM, MIA, PIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "pia", "ole", "eva"))
@@ -522,12 +521,12 @@ def test_removed_message_is_empty_in_sync(client, world):
     target = post(client, MEMBERS["x"], world["channel"], "Pytest-wird-geleert")
     rid = reported(client, MEMBERS["c"], target)
     ok(decide(client, TOM, rid, remove={"reason": "Pytest"}))
-    data: dict = {}
-    initial_sync(POWERSYNC, token_for(OLE), data=data)
+    _, data = sync_until(POWERSYNC, token_for(OLE), lambda _, d: (
+        d.get("message", {}).get(str(target), {}).get("moderation_state") == "removed"))
     row = data["message"][str(target)]
     assert (row["body"], row["moderation_state"]) == ("", "removed")
-    data = {}
-    initial_sync(POWERSYNC, token_for(MEMBERS["c"]), data=data)
+    _, data = sync_until(POWERSYNC, token_for(MEMBERS["c"]), lambda _, d: (
+        d.get("report", {}).get(str(rid), {}).get("outcome") == "removed"))
     own = data["report"][str(rid)]
     assert own["outcome"] == "removed"
     assert not {"decided_by", "decision_note", "snapshot", "comment"} & set(own)  # ohne Entscheidungsdetails
@@ -678,11 +677,8 @@ def test_block_only_by_club_admins(client, owner, world):
         match_member({"sub": f"pytest-{y}", "email": email, "email_verified": True})
     assert (e.value.status, e.value.code) == (403, "app_blocked")
     # Sync: auch eine Sitzung, die an der Anmeldung vorbei entsteht, bekommt nichts (me_ok in der sync-config)
-    deadline, rows = time.time() + 30, {"x": set()}
-    while rows and time.time() < deadline:
-        rows = initial_sync(POWERSYNC, token_for(y))[0]
-        time.sleep(0 if not rows else 1)
-    assert not rows
+    rows, _ = sync_until(POWERSYNC, token_for(y), lambda r, _: not any(r.values()))
+    assert not any(rows.values())
     ok(cmd(client, ADA, "sanction.lift", {"sanction_id": res["sanctions"][0]}))
     row = one(owner, "SELECT status, app_blocked_at, app_blocked_reason FROM member WHERE id = :y", y=y)
     assert (row.status, row.app_blocked_at, row.app_blocked_reason) == ("active", None, None)
