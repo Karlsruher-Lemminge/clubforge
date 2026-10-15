@@ -547,3 +547,14 @@ export const Q_NEWS_TARGETS = `
 /** Darf ich „Wichtig“ verschicken (Vereinsrolle mit Freigabe)? Nur Hinweis; die Empfängerzahl kommt vom Server. */
 export const Q_MAY_SEND_IMPORTANT = `
   SELECT count(*) AS n FROM member_role mr JOIN club_role r ON r.id = mr.club_role_id WHERE mr.member_id = ?1 AND r.may_send_important = 1`;
+
+/**
+ * Darf ich die Teilnehmerliste exportieren (F-RSVP-05 AK2, § 4.3)? Verantwortliche des Termins oder Einzeltermins und
+ * Admins eines Rudels des Termins; nur Hinweis für den Knopf, die Prüfung macht der Server.
+ */
+export const Q_CAN_EXPORT_PARTICIPANTS = `
+  SELECT ((SELECT count(*) FROM event_responsible er WHERE er.event_id = o.event_id AND er.member_id = ?2)
+          + (SELECT count(*) FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)
+          + (SELECT count(*) FROM json_each(coalesce(e.rudel_ids, '[]')) r
+               JOIN rudel_membership rm ON rm.rudel_id = r.value AND rm.member_id = ?2 AND rm.role = 'admin')) > 0 AS may_export
+  FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = ?1`;

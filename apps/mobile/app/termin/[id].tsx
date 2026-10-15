@@ -22,6 +22,7 @@ import { FAMILY, FS } from '../../src/ui/fonts';
 import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
 import { Avatar, Body, Chip, EmptyState, Group, GroupChips, IconButton, ListRow, Loading, NavyHeader, RsvpBar, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
 import { RidesSection } from '../../src/ui/rides';
+import { ExportParticipants } from '../../src/ui/export';
 import { GuestList, MyGuests } from '../../src/ui/guests';
 import { statusColor, useTheme } from '../../src/ui/theme';
 
@@ -193,6 +194,7 @@ export default function OccurrenceScreen() {
             </Group>
           )}
           {hideList ? null : <GuestList occurrenceId={o.id} />}
+          <ExportParticipants occurrenceId={o.id} />
         </Section>
       </Screen>
     </View>
