@@ -1343,6 +1343,14 @@ def e2e_fixture() -> None:
         conn.execute("DELETE FROM notification WHERE type = 'maintenance_announced' AND body LIKE '%%E2E %%'")
         # Admin-Bereich: Begriffe und Module zurück auf den Startwert (E2E 26 ändert sie)
         conn.execute("DELETE FROM club_setting WHERE key IN ('terms', 'modules')")
+        # Admin-Bereich: fiktive Person ohne Anmeldung zum Sperren und Entsperren (E2E 26), ungesperrt
+        sina = stable("member", "e2e-sperrprobe")
+        conn.execute("""INSERT INTO member (id, display_name, first_name, last_name, email, status)
+                        VALUES (%s, 'Sina Sperrprobe', 'Sina', 'Sperrprobe', 'sina.sperrprobe@example.org', 'active')
+                        ON CONFLICT (id) DO UPDATE SET app_blocked_at = NULL, app_blocked_reason = NULL,
+                                                       is_club_admin = false, updated_at = now()""", (sina,))
+        conn.execute("""UPDATE member_sanction SET lifted_at = now(), updated_at = now()
+                        WHERE member_id = %s AND lifted_at IS NULL""", (sina,))
         # Rudel für F-RUD: Tom ist Admin; Beitritt sofort bzw. auf Anfrage
         for key, name, vis in (("offen", "E2E Offen", "open"), ("anfrage", "E2E Anfrage", "request")):
             rid = stable("e2e-rudel", run, key)

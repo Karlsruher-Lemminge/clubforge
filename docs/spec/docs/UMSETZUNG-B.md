@@ -106,7 +106,7 @@ Rollen dürfen sich überschneiden. Wichtig ist, dass **jede Rolle eine Vertretu
 | S9 | **Web am Desktop**: Wochenansicht des Kalenders, Chat mit Seitenleiste, Web Push über eigenen Service Worker, Tastatur und Screenreader-Stichprobe (VoiceOver, NVDA) | Drei Personen aus dem Verein bewerten die Desktop-Ansicht als „akzeptabel“; keine Blocker in der Barrierefreiheit | M | Pflicht |
 | S10 | **Suche**: `pg_search` mit deutschem Stemmer, Tippfehlern und Präfix; Berechtigung per SQL; lokale FTS5-Suche im Gerät | Kriterien aus § 3.2 erfüllt oder Ausweichweg Meilisearch begründet (B3) | M | Pflicht |
 | S11 | **Contract-Test-Prototyp**: für den Testverein pro Mitglied die Mengen aus `authz.py`, RLS, Sync-Regeln und Suche vergleichen | Test läuft in der CI und findet einen absichtlich eingebauten Fehler in einer Sync-Regel | M | Pflicht |
-| S12 | **Server-beschriebene Oberfläche** (Stufe 4): ein Beispiel-Plugin mit einer Karte im Termin-Detail (SPEC-plattform § 4.3) | Karte erscheint in der App, ohne dass die App neu gebaut wird | S | Kann |
+| S12 | **Integrationen von außen** (SPEC-plattform § 4.4; ersetzt seit SPEC-plattform v0.3 das Beispiel-Plugin der Stufe 4): Dienstkonten mit eng begrenzten, widerrufbaren Tokens, signierte Webhooks aus der Outbox, Erweiterungsdaten (`extension_record` mit Zielgruppe vom Besitzer) und feste Anzeige-Bausteine (Karte auf der Startseite, Abschnitt im Termin, Menüeintrag). **Stand 2026-10-15: in Arbeit auf `feat/integrationen`** | Eine externe Integration schreibt über ein Dienstkonto Erweiterungsdaten zu einem Termin; sie erscheinen als Abschnitt im Termin bei genau den Personen, die den Termin sehen, ohne neuen App-Build; ein Webhook zu `CommitmentChanged` kommt signiert beim Ziel an | M | Kann |
 | S13 | **Messungen** nach § 3.2 auf den Testgeräten | Protokoll in `docs/adr/0001-variante-b.md` | S | Pflicht |
 | S14 | **Builds und Verteilung**: Development Builds über EAS für iOS und Android; je einmal TestFlight (intern) und interner Test in Google Play | Zwei Personen ohne Mac installieren die App auf ihrem iPhone bzw. Android-Gerät | M | Pflicht |
 | S15 | **Auswertung**: Go/No-go, ADR 0001, Entscheidungen B1–B4 und B7–B9, Schätzung und Terminplanung für Phase 1 und 2 aus der gemessenen Geschwindigkeit | Vorstand ist informiert, Entscheidung protokolliert | S | Pflicht |
@@ -254,7 +254,7 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 | Version | Datum | Änderung |
 |---|---|---|
-| 0.7 | 2026-10-15 | Stand in § 5 um den Admin-Bereich (P11) ergänzt |
+| 0.7 | 2026-10-15 | Stand in § 5 um den Admin-Bereich (P11) ergänzt; S12 von „Beispiel-Plugin“ auf Integrationen von außen (SPEC-plattform § 4.4) umgeschrieben |
 | 0.6 | 2026-10-15 | Stand in § 5 um Wartung, Systemhinweise (F-ADM-10) und Gäste (A4) ergänzt |
 | 0.5 | 2026-10-15 | Stand der Umsetzung in § 5 um A1 (Mitfahrten) ergänzt |
 | 0.4 | 2026-10-12 | P5 um selbstlöschende Nachrichten (F-CHAT-09) ergänzt; F8 um verschlüsselte Datenträger und Backups (NF-SEC-04) |

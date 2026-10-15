@@ -47,6 +47,25 @@ test('Admin: Begriff „Gruppe“ und Mitfahrten aus → Mitglied sieht den neue
   await expect(a.page.getByTestId('admin-audit').getByText('Einstellung zurückgesetzt').first()).toBeVisible({ timeout: 30_000 });
   await expect(a.page.getByTestId('admin-audit').getByText(/Ada/).first()).toBeVisible();
 
+  // Mitglieder (F-ADM-05): sperren mit Grund, entsperren nach Rückfrage mit der Liste der offenen Sperren
+  await a.page.goBack();
+  await a.page.getByTestId('admin-mitglieder').click();
+  await a.page.getByTestId('member-search').fill('sina.sperrprobe');
+  const sina = a.page.locator('[data-testid^="member-"]').filter({ hasText: 'Sina Sperrprobe' }).first();
+  await sina.click();
+  await sina.getByTestId('member-block-reason').fill('E2E Sperre');
+  await sina.getByTestId('member-block').click();
+  await expect(a.page.getByTestId('admin-done')).toHaveText('Gesperrt: keine Anmeldung, kein Sync.');
+  await expect(sina.getByText('gesperrt', { exact: true })).toBeVisible();
+  await sina.getByTestId('member-unblock').click();
+  const confirm = sina.getByTestId('member-unblock-confirm');
+  await expect(confirm).toContainText('Diese Sperre wird aufgehoben');
+  await expect(confirm).toContainText('E2E Sperre');
+  await sina.getByTestId('member-unblock-yes').click();
+  await expect(a.page.getByTestId('admin-done')).toHaveText('Entsperrt.');
+  await expect(sina.getByTestId('member-block-reason')).toBeVisible();
+  await expect(sina.getByText('gesperrt', { exact: true })).toHaveCount(0);
+
   // Suche neu indizieren: Auftrag an den Worker, die Seite zeigt den Stand
   await a.page.goBack();
   await a.page.getByTestId('admin-suche').click();
