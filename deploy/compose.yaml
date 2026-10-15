@@ -255,9 +255,13 @@ services:
       CF_PUBLIC_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
       CF_SECRET_KEY: ${CF_SECRET_KEY}
       CF_KEY_DIR: /keys
+      # Name des Vereins in Einladungs-Mails der Zitadel-Provisionierung
+      CLUB_NAME: ${CLUB_NAME:-}
     volumes:
       # VAPID-Schlüssel für Web Push; der erste Start (API oder Worker) legt ihn an
       - api-keys:/keys
+      # Zitadel-Provisionierung der Mitgliederquelle: PAT des Bootstrap-Dienstkontos, nur lesend
+      - zitadel-bootstrap:/zitadel/bootstrap:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -331,6 +335,8 @@ services:
     volumes:
       - api-keys:/keys:ro
       - ../server/tests:/app/tests:ro
+      # Provisionierungstest gegen den Zitadel des Stacks (test_member_source.py)
+      - zitadel-bootstrap:/zitadel/bootstrap:ro
       # Messwerte für das Messprotokoll (Verzeichnis muss für uid 10001 beschreibbar sein)
       - ../reports/server:/tmp/reports
 
