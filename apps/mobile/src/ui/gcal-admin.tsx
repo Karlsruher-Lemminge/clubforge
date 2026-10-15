@@ -25,6 +25,7 @@ interface Status {
   last_error: string | null;
   queue: number;
   mapped: number;
+  purge_pending: boolean;
   targets: { id: string; kind: 'rudel' | 'department'; ref_id: string; name: string; calendar_id: string }[];
   departments: { id: string; name: string }[];
   rudel: { id: string; name: string }[];
@@ -45,6 +46,8 @@ export function GcalPanel() {
   const [defaultCal, setDefaultCal] = useState<string | null>(null);
   const [pick, setPick] = useState<{ kind: 'rudel' | 'department'; id: string } | null>(null);
   const [cal, setCal] = useState('');
+  // Ausschalten oder „Alles entfernen“: erst fragen, ob die übertragenen Termine in Google bleiben sollen
+  const [ask, setAsk] = useState<'off' | 'purge' | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -78,8 +81,8 @@ export function GcalPanel() {
   return (
     <View testID="gcal-panel" style={{ maxWidth: 720, gap: 20 }}>
       <Text style={{ fontSize: FS.sm, color: t.muted }}>
-        Termine an den Verein und Termine offener {g.other} gehen automatisch in die Google-Kalender des Vereins: in den Kalender {g.the.gen}, sonst den der Abteilung,
-        sonst den gemeinsamen. Private Termine und private {g.other} nie, Namen von Teilnehmenden auch nicht. Anleitung: docs/betrieb/google-kalender.md
+        Termine an den Verein gehen automatisch in den gemeinsamen Google-Kalender, Termine offener {g.other} nur in einen ausdrücklich zugeordneten Kalender{' '}
+        {g.the.gen} oder seiner Abteilung. Private Termine und private {g.other} nie, Namen von Teilnehmenden auch nicht. Anleitung: docs/betrieb/google-kalender.md
       </Text>
       {error ? <Text testID="admin-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
       {done ? <Text testID="admin-done" style={{ fontSize: FS.sm, color: t.text }}>{done}</Text> : null}
@@ -110,20 +113,62 @@ export function GcalPanel() {
           label="Abgleich eingeschaltet"
           help={s.configured ? 'Änderungen gehen binnen einer Minute an Google.' : 'Erst einen Schlüssel hinterlegen.'}
           value={s.enabled}
-          onChange={(v) => void send('PUT', '', { enabled: v }, v ? 'Abgleich eingeschaltet.' : 'Abgleich ausgeschaltet.')}
+          onChange={(v) =>
+            !v && s.mapped > 0 ? setAsk('off') : void send('PUT', '', { enabled: v }, v ? 'Abgleich eingeschaltet.' : 'Abgleich ausgeschaltet.')
+          }
         />
+        {ask ? (
+          <View testID="gcal-ask" style={{ gap: 8 }}>
+            <Text style={{ fontSize: FS.sm, color: t.text }}>
+              {s.mapped} Termine stehen in Google. Sollen sie dort gelöscht werden? Sonst bleiben sie stehen und werden nicht mehr aktualisiert.
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <Button
+                testID="gcal-purge-confirm"
+                kind="secondary"
+                color={t.danger}
+                label="Ausschalten und aus Google entfernen"
+                disabled={busy}
+                onPress={() => void send('POST', '/purge', {}, 'Ausgeschaltet; die Termine werden aus Google entfernt.').then(() => setAsk(null))}
+              />
+              {ask === 'off' ? (
+                <Button
+                  testID="gcal-off-keep"
+                  kind="secondary"
+                  label="Nur ausschalten"
+                  disabled={busy}
+                  onPress={() => void send('PUT', '', { enabled: false }, 'Abgleich ausgeschaltet.').then(() => setAsk(null))}
+                />
+              ) : null}
+              <Button testID="gcal-ask-cancel" kind="ghost" label="Abbrechen" onPress={() => setAsk(null)} />
+            </View>
+          </View>
+        ) : null}
         <Text testID="gcal-state" style={{ fontSize: FS.sm, color: t.muted }}>
           Zuletzt abgeglichen: {when(s.last_sync_at)} · {s.mapped} Termine in Google · {s.queue} warten
         </Text>
+        {s.purge_pending ? (
+          <Text testID="gcal-purge-pending" style={{ fontSize: FS.sm, color: t.muted }}>
+            Wird aus Google entfernt …
+          </Text>
+        ) : null}
         {s.last_error ? <Text testID="gcal-last-error" style={{ fontSize: FS.sm, color: t.danger }}>Letzter Fehler: {s.last_error}</Text> : null}
         <Button testID="gcal-resync" kind="ghost" label="Jetzt alles neu abgleichen" disabled={busy || !s.configured} onPress={() => void send('POST', '/resync', {}, 'Wird neu abgeglichen.')} />
+        <Button
+          testID="gcal-purge"
+          kind="ghost"
+          color={t.danger}
+          label="Alles aus Google entfernen"
+          disabled={busy || !s.configured || s.mapped === 0 || s.purge_pending}
+          onPress={() => setAsk('purge')}
+        />
       </Section>
 
       <Section title="Kalender" testID="gcal-calendars">
         <TextField
           testID="gcal-default"
           label="Gemeinsamer Kalender"
-          help="Kalender-ID, z. B. …@group.calendar.google.com. Für Termine an den Verein und alles ohne eigenen Kalender; leer lassen, um sie nicht zu übertragen."
+          help="Kalender-ID, z. B. …@group.calendar.google.com. Nur für Termine an den Verein; leer lassen, um sie nicht zu übertragen."
           value={defaultValue}
           onChangeText={setDefaultCal}
           autoCapitalize="none"

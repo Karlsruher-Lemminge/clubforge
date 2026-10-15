@@ -550,11 +550,13 @@ export const Q_MAY_SEND_IMPORTANT = `
 
 /**
  * Darf ich die Teilnehmerliste exportieren (F-RSVP-05 AK2, § 4.3)? Verantwortliche des Termins oder Einzeltermins und
- * Admins eines Rudels des Termins; nur Hinweis für den Knopf, die Prüfung macht der Server.
+ * Admins eines Rudels des Termins (nicht bei Teilnehmerliste nur für Verantwortliche); nur Hinweis für den Knopf, die
+ * Prüfung macht der Server.
  */
 export const Q_CAN_EXPORT_PARTICIPANTS = `
   SELECT ((SELECT count(*) FROM event_responsible er WHERE er.event_id = o.event_id AND er.member_id = ?2)
           + (SELECT count(*) FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)
           + (SELECT count(*) FROM json_each(coalesce(e.rudel_ids, '[]')) r
-               JOIN rudel_membership rm ON rm.rudel_id = r.value AND rm.member_id = ?2 AND rm.role = 'admin')) > 0 AS may_export
+               JOIN rudel_membership rm ON rm.rudel_id = r.value AND rm.member_id = ?2 AND rm.role = 'admin'
+             WHERE e.participants_visibility <> 'responsible')) > 0 AS may_export
   FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = ?1`;

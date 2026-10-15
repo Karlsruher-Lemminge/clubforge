@@ -1,9 +1,10 @@
 """Teilnehmerliste exportieren (SPEC.md F-RSVP-05 AK2, Rechte-Matrix § 4.3): CSV für Verantwortliche des Termins (auch
 abweichende des Einzeltermins) und Rudel-Admins eines Rudels des Termins; Vereins-Admins ohne Rolle im Termin nicht.
+Ist die Teilnehmerliste nur für Verantwortliche (`participants_visibility = 'responsible'`), auch Rudel-Admins nicht.
 
 Nur online über REST. UTF-8 mit BOM und `;` als Trenner, damit Excel Umlaute und Spalten richtig liest; Zellen, die mit
-`=`, `+`, `-` oder `@` beginnen, bekommen ein `'` davor (keine Formeln aus Kommentaren oder Namen). Gelesen wird im
-RLS-Kontext der Person. Jeder Export steht im Audit-Log (Export personenbezogener Daten).
+`=`, `+`, `-`, `@`, Tab oder Wagenrücklauf beginnen, bekommen ein `'` davor (keine Formeln aus Kommentaren oder Namen).
+Gelesen wird im RLS-Kontext der Person. Jeder Export steht im Audit-Log (Export personenbezogener Daten).
 """
 
 import csv
@@ -28,17 +29,23 @@ STATUS = {"going": "Dabei", "maybe": "Vielleicht", "waitlist": "Warteliste", "de
 ORDER = {"going": 0, "maybe": 1, "waitlist": 2, "declined": 3}
 
 
-def may_export(conn: Connection, m: UUID, occurrence_id: UUID, event_id: UUID) -> bool:
+def may_export(conn: Connection, m: UUID, occurrence_id: UUID, event_id: UUID) -> None:
     if authz.db_is_responsible(conn, m, event_id) or authz.db_is_occurrence_responsible(conn, m, occurrence_id):
-        return True
+        return
     rudel = conn.execute(text("SELECT rudel_id FROM event_rudel WHERE event_id = :e"), {"e": event_id}).scalars()
-    return any(authz.db_is_rudel_admin(conn, m, r) for r in rudel)
+    if not any(authz.db_is_rudel_admin(conn, m, r) for r in rudel):
+        raise Problem(403, "forbidden", "Exportieren dürfen Verantwortliche des Termins und Admins seiner Gruppe")
+    restricted = conn.execute(text("SELECT participants_visibility = 'responsible' FROM event WHERE id = :e"),
+                              {"e": event_id}).scalar()
+    if restricted:  # dann sehen auch Rudel-Admins die Liste in der App nicht
+        raise Problem(403, "forbidden", "Teilnehmerliste nur für Verantwortliche des Termins")
 
 
 def _cell(v: object) -> str:
     s = "" if v is None else str(v)
+    guard = s[:1] in ("=", "+", "-", "@", "\t", "\r")  # vor dem Zusammenfassen der Zeilen prüfen
     s = re.sub(r"[\r\n]+", " ", s)
-    return "'" + s if s[:1] in ("=", "+", "-", "@") else s
+    return "'" + s if guard else s
 
 
 def rows(conn: Connection, occurrence_id: UUID) -> list[list[str]]:
@@ -85,8 +92,7 @@ def export_participants(occurrence_id: UUID, p: CurrentPrincipal) -> Response:
                                    WHERE o.id = :o AND e.deleted_at IS NULL"""), {"o": occurrence_id}).one_or_none()
         if occ is None:
             raise Problem(404, "not_found", "Termin nicht gefunden")
-        if not may_export(conn, p.member_id, occ.id, occ.event_id):
-            raise Problem(403, "forbidden", "Exportieren dürfen Verantwortliche des Termins und Admins seiner Gruppe")
+        may_export(conn, p.member_id, occ.id, occ.event_id)
         body = rows(conn, occ.id)
         audit.write(conn, p.member_id, "participants.export", "occurrence", occ.id,
                     after={"event_id": occ.event_id, "rows": len(body)})

@@ -9,6 +9,7 @@ Im Spike ohne Procrastinate: ein einfacher Prozess mit LISTEN/NOTIFY und Polling
 import logging
 import select
 import signal
+import threading
 import time
 from collections.abc import Callable
 
@@ -20,7 +21,7 @@ from .delivery import deliver_once
 from .digest import digest_once
 from .events import materialize_all
 from .gcal import consume as gcal_consume
-from .gcal import gcal_once
+from .gcal import loop as gcal_loop
 from .ids import uuid7
 from .moderation import moderation_once
 from .news import publish_due
@@ -144,6 +145,8 @@ def main() -> None:
     listen = psycopg.connect(url, autocommit=True)
     listen.execute("LISTEN cf_outbox")
     last_window = last_reminders = 0.0
+    # Google-Kalender (F-CAL-02) im eigenen Faden: ein langsames oder gestörtes Google hält den Worker nicht auf
+    threading.Thread(target=gcal_loop, args=(lambda: stop,), name="gcal", daemon=True).start()
     log.info("Worker gestartet")
     while not stop:
         try:
@@ -162,10 +165,6 @@ def main() -> None:
                     digest_once()  # Mail-Zusammenfassung täglich bzw. wöchentlich um 07:00 (F-NOT-01)
                 except Exception:
                     log.exception("Fehler beim Anlegen der Mail-Zusammenfassungen")
-                try:
-                    gcal_once()  # Google-Kalender-Abgleich (F-CAL-02), nur wenn eingerichtet und eingeschaltet
-                except Exception:
-                    log.exception("Fehler beim Google-Kalender-Abgleich")
                 try:
                     moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
                 except Exception:

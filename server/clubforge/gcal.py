@@ -1,17 +1,23 @@
 """Google-Kalender-Abgleich (SPEC.md F-CAL-02, § 8.3) als optionales Modul `gcal`: Termine gehen in eine Richtung
-(App → Google) in die Kalender des Vereins-Workspace, je Rudel oder Abteilung konfigurierbar, sonst in einen
-gemeinsamen Kalender. Ohne Konfiguration (oder abgeschaltet) passiert nichts.
+(App → Google) in die Kalender des Vereins-Workspace: Vereinstermine in einen gemeinsamen Kalender, Termine offener
+Rudel nur in ausdrücklich zugeordnete Kalender je Rudel oder Abteilung. Ohne Konfiguration (oder abgeschaltet) passiert
+nichts.
 
 - Was übertragen wird (`resolve_targets`): Termine mit Sichtbarkeit „Verein“ in den gemeinsamen Kalender, Termine
-  offener Rudel in den Kalender des Rudels, sonst seiner Abteilung, sonst den gemeinsamen. Rudel „auf Anfrage“, private
-  Rudel und private Termine nie (AK1). Nur Einzeltermine im Sync-Fenster; ältere bleiben in Google, wie sie sind.
+  offener Rudel in den Kalender des Rudels, sonst seiner Abteilung, sonst nirgends (in der App sehen sie nur
+  Mitglieder). Rudel „auf Anfrage“, private Rudel und private Termine nie (AK1). Angelegt und geändert wird nur im
+  Sync-Fenster (ältere bleiben in Google, wie sie sind); was nicht mehr dazugehört, wird immer gelöscht (`plan`).
 - Inhalt (`payload`): Titel (abgesagt mit „ABGESAGT: “ davor), Zeit mit Zeitzone bzw. ganztägig, Ort, gekürzte
   Beschreibung mit Link zur App und dem Hinweis, dass Änderungen in Google überschrieben werden. Keine Namen (AK3).
 - Idempotent über `gcal_mapping`: die Google-ID ist die Einzeltermin-ID in Hex (gültige base32hex-Zeichen); Anlegen
   mit dieser ID, bei 409 ersetzen. Unveränderte Inhalte (Hash) werden übersprungen, außer beim täglichen vollen
   Abgleich, der Änderungen in Google zurücksetzt (AK4). Ziele, die wegfallen, werden in Google gelöscht.
 - Auslöser: Consumer `gcal` auf die Termin- und Rudel-Ereignisse legt Einzeltermine in `gcal_queue`; `gcal_once` im
-  Worker arbeitet sie ab (binnen einer Minute, AK2), mit Wiederholung und Fehlertext in der Konfiguration.
+  eigenen Faden des Workers (`loop`) arbeitet sie ab (binnen einer Minute, AK2), mit Wiederholung und Fehlertext in der
+  Konfiguration. Google wird nie innerhalb einer Datenbank-Transaktion gerufen. Ist Google oder der Zugang gestört
+  (`GcalUnavailable`), bricht der Durchlauf ab und die ganze Warteschlange wartet.
+- Aufräumen: „Alles aus Google entfernen“ (`request_purge`, `purge_once`) schaltet ab und löscht alle Zuordnungen in
+  Google.
 - Zugang: ein Service Account mit Schreibrecht auf die Kalender (keine domänenweite Delegation). Sein JSON liegt mit
   CF_SECRET_KEY verschlüsselt in `gcal_config` (wie die iCal-Tokens): Admins richten es in der App ein, ohne Zugang zum
   Server; die API gibt es nie wieder heraus. Eigener schlanker Client: JWT (RS256) gegen den Token-Endpunkt, dann die
@@ -68,6 +74,11 @@ RUDEL_TYPES = {"RudelUpdated", "RudelVisibilityChanged", "RudelArchived"}
 
 class GcalError(Exception):
     """Google hat abgelehnt oder ist nicht erreichbar; der Auftrag wird wiederholt."""
+
+
+class GcalUnavailable(GcalError):
+    """Google oder der Zugang ist gerade nicht nutzbar (Netz, Token, 5xx, 429): betrifft alle Aufträge, deshalb bricht
+    der Durchlauf ab und die ganze Warteschlange wartet (statt jeden Termin einzeln scheitern zu lassen)."""
 
 
 # ---------------------------------------------------------------- Konfiguration
@@ -148,9 +159,9 @@ class Client:
             r = self.http.post(self.token_url, data={"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
                                                      "assertion": assertion})
         except httpx.HTTPError as e:
-            raise GcalError(f"Token: {type(e).__name__}") from e
+            raise GcalUnavailable(f"Token: {type(e).__name__}") from e
         if r.status_code != 200:
-            raise GcalError(f"Token: HTTP {r.status_code} {r.text[:200]}")
+            raise GcalUnavailable(f"Token: HTTP {r.status_code} {r.text[:200]}")
         body = r.json()
         self._token = (body["access_token"], time.time() + int(body.get("expires_in", 3600)))
         return self._token[0]
@@ -161,7 +172,7 @@ class Client:
                 r = self.http.request(method, self.api_base + path, json=body,
                                       headers={"Authorization": f"Bearer {self.token()}"})
             except httpx.HTTPError as e:
-                raise GcalError(f"{method} {path}: {type(e).__name__}") from e
+                raise GcalUnavailable(f"{method} {path}: {type(e).__name__}") from e
             if r.status_code == 401 and attempt == 1:
                 self._token = None  # abgelaufen oder widerrufen: einmal neu holen
                 continue
@@ -192,14 +203,16 @@ class Client:
     @staticmethod
     def _check(r: httpx.Response, what: str) -> None:
         if not 200 <= r.status_code < 300:
-            raise GcalError(f"{what}: HTTP {r.status_code} {r.text[:200]}")
+            kind = GcalUnavailable if r.status_code >= 500 or r.status_code == 429 else GcalError
+            raise kind(f"{what}: HTTP {r.status_code} {r.text[:200]}")
 
 
 # ---------------------------------------------------------------- Ziele und Inhalt
 
 
 def resolve_targets(visibility: str, rudel: list[tuple[UUID, str, UUID | None]], cfg: Config) -> set[str]:
-    """Kalender eines Termins: Verein → gemeinsamer; offene Rudel → Rudel, sonst Abteilung, sonst gemeinsamer.
+    """Kalender eines Termins: Verein → gemeinsamer; offene Rudel → der zugeordnete Kalender des Rudels, sonst der
+    seiner Abteilung, sonst keiner (in der App sehen Rudel-Termine nur Mitglieder; nie automatisch in den gemeinsamen).
     `rudel`: (ID, Sichtbarkeit, Abteilung) der Rudel des Termins. Private Termine und nicht offene Rudel: keiner."""
     if visibility == "club":
         return {cfg.default_calendar_id} if cfg.default_calendar_id else set()
@@ -209,7 +222,7 @@ def resolve_targets(visibility: str, rudel: list[tuple[UUID, str, UUID | None]],
     for rid, vis, dep in rudel:
         if vis != "open":
             continue
-        cal = cfg.by_rudel.get(rid) or (cfg.by_department.get(dep) if dep else None) or cfg.default_calendar_id
+        cal = cfg.by_rudel.get(rid) or (cfg.by_department.get(dep) if dep else None)
         if cal:
             out.add(cal)
     return out
@@ -246,16 +259,27 @@ def _hash(body: dict) -> str:
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
 
-def sync_occurrence(conn: Connection, client: Client, cfg: Config, occurrence_id: UUID, force: bool = False) -> int:
-    """Einen Einzeltermin abgleichen; Rückgabe: Zahl der Aufrufe bei Google."""
+@dataclass
+class Plan:
+    """Was für einen Einzeltermin in Google zu tun ist (aus der Datenbank gelesen, noch nichts gesendet)."""
+
+    occurrence_id: UUID
+    event_id: UUID | None = None
+    body: dict | None = None
+    digest: str | None = None
+    delete: list[tuple[UUID, str, str]] = field(default_factory=list)  # (Zuordnung, Kalender, Google-ID)
+    upsert: list[tuple[str, str, bool]] = field(default_factory=list)  # (Kalender, Google-ID, schon da)
+
+
+def plan(conn: Connection, cfg: Config, occurrence_id: UUID, force: bool = False) -> Plan:
+    """Erst das Ziel bestimmen; was nicht mehr dazugehört, wird immer gelöscht (auch außerhalb des Sync-Fensters),
+    angelegt und geändert nur im Fenster (ältere bleiben in Google, wie sie sind)."""
     o = conn.execute(text("""
         SELECT o.id, o.event_id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason, o.in_window,
                coalesce(o.title_override, e.title) AS title, coalesce(o.description_override, e.description)
                  AS description, coalesce(o.location_override, e.location) AS location, e.all_day, e.tzid,
                e.visibility, e.deleted_at
         FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = :o"""), {"o": occurrence_id}).one_or_none()
-    if o is not None and not o.in_window and o.deleted_at is None:
-        return 0  # außerhalb des Fensters: so lassen, wie es in Google steht
     desired: set[str] = set()
     if o is not None and o.deleted_at is None:
         rudel = conn.execute(text("""SELECT r.id, r.visibility, r.department_id FROM event_rudel er
@@ -264,30 +288,40 @@ def sync_occurrence(conn: Connection, client: Client, cfg: Config, occurrence_id
         desired = resolve_targets(o.visibility, [(r.id, r.visibility, r.department_id) for r in rudel], cfg)
     existing = {m.calendar_id: m for m in conn.execute(
         text("SELECT * FROM gcal_mapping WHERE occurrence_id = :o"), {"o": occurrence_id})}
-    calls = 0
-    for cal in sorted(set(existing) - desired):
-        client.delete(cal, existing[cal].google_event_id)
-        conn.execute(text("DELETE FROM gcal_mapping WHERE id = :i"), {"i": existing[cal].id})
-        calls += 1
-    if not desired:
-        return calls
-    body = payload(o)
-    digest = _hash(body)
+    p = Plan(occurrence_id, delete=[(existing[c].id, c, existing[c].google_event_id)
+                                    for c in sorted(set(existing) - desired)])
+    if not desired or not o.in_window:
+        return p
+    p.event_id, p.body = o.event_id, payload(o)
+    p.digest = _hash(p.body)
     for cal in sorted(desired):
         m = existing.get(cal)
-        if m is not None and m.content_hash == digest and not force:
-            continue
-        gid = m.google_event_id if m else google_id(o.id)
-        client.upsert(cal, gid, body, exists=m is not None)
-        calls += 1
-        conn.execute(text("""
-            INSERT INTO gcal_mapping (id, occurrence_id, event_id, calendar_id, google_event_id, content_hash,
-                                      synced_at)
-            VALUES (:id, :o, :e, :c, :g, :h, now())
-            ON CONFLICT (occurrence_id, calendar_id) DO UPDATE SET content_hash = excluded.content_hash,
-              event_id = excluded.event_id, synced_at = now(), updated_at = now()"""),
-            {"id": stable("gcal_mapping", o.id, cal), "o": o.id, "e": o.event_id, "c": cal, "g": gid, "h": digest})
-    return calls
+        if m is None or m.content_hash != p.digest or force:
+            p.upsert.append((cal, m.google_event_id if m else google_id(o.id), m is not None))
+    return p
+
+
+def sync_occurrence(client: Client, cfg: Config, occurrence_id: UUID, force: bool = False) -> int:
+    """Einen Einzeltermin abgleichen; Rückgabe: Zahl der Aufrufe bei Google. Google wird nie innerhalb einer
+    Datenbank-Transaktion gerufen: lesen, Transaktion schließen, senden, Ergebnis je Aufruf in einer neuen schreiben."""
+    with engine.begin() as conn:
+        p = plan(conn, cfg, occurrence_id, force)
+    for mid, cal, gid in p.delete:
+        client.delete(cal, gid)
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM gcal_mapping WHERE id = :i"), {"i": mid})
+    for cal, gid, exists in p.upsert:
+        client.upsert(cal, gid, p.body, exists=exists)
+        with engine.begin() as conn:
+            conn.execute(text("""
+                INSERT INTO gcal_mapping (id, occurrence_id, event_id, calendar_id, google_event_id, content_hash,
+                                          synced_at)
+                VALUES (:id, :o, :e, :c, :g, :h, now())
+                ON CONFLICT (occurrence_id, calendar_id) DO UPDATE SET content_hash = excluded.content_hash,
+                  event_id = excluded.event_id, synced_at = now(), updated_at = now()"""),
+                {"id": stable("gcal_mapping", p.occurrence_id, cal), "o": p.occurrence_id, "e": p.event_id,
+                 "c": cal, "g": gid, "h": p.digest})
+    return len(p.delete) + len(p.upsert)
 
 
 # ---------------------------------------------------------------- Warteschlange
@@ -364,18 +398,29 @@ def gcal_once(now: datetime | None = None, *, client: Client | None = None, cfg:
     client = client or Client(cfg.sa or {})
     error = None
     try:
-        for r in rows:
+        for i, r in enumerate(rows):
+            nb = now + BACKOFF[min(r.attempts - 1, len(BACKOFF) - 1)]
             try:
+                sync_occurrence(client, cfg, r.id)
                 with engine.begin() as conn:
-                    sync_occurrence(conn, client, cfg, r.id)
                     conn.execute(text("DELETE FROM gcal_queue WHERE id = :i"), {"i": r.id})
+            except GcalUnavailable as e:  # Google oder Zugang gestört: abbrechen, die ganze Warteschlange wartet
+                error = f"{type(e).__name__}: {e}"[:300]
+                log.warning("Google-Kalender nicht erreichbar, Pause bis %s: %s", nb, error)
+                rest = [x.id for x in rows[i + 1:]]
+                with engine.begin() as conn:
+                    conn.execute(text("""UPDATE gcal_queue SET not_before = greatest(not_before, :nb),
+                                           updated_at = now(),
+                                           last_error = CASE WHEN id = :i THEN :e ELSE last_error END,
+                                           attempts = CASE WHEN id = ANY(:rest) THEN attempts - 1 ELSE attempts END"""),
+                                 {"nb": nb, "e": error, "i": r.id, "rest": rest})
+                break
             except Exception as e:  # ein kaputter Termin hält die anderen nicht auf
                 error = f"{type(e).__name__}: {e}"[:300]
                 log.warning("Google-Kalender, Termin %s: %s", r.id, error)
                 with engine.begin() as conn:
                     conn.execute(text("UPDATE gcal_queue SET not_before = :nb, last_error = :e, updated_at = now() "
-                                      "WHERE id = :i"),
-                                 {"nb": now + BACKOFF[min(r.attempts - 1, len(BACKOFF) - 1)], "e": error, "i": r.id})
+                                      "WHERE id = :i"), {"nb": nb, "e": error, "i": r.id})
     finally:
         if own:
             client.close()
@@ -391,6 +436,57 @@ def _full_sync_due(conn: Connection, now: datetime) -> bool:
         return False
     conn.execute(text("UPDATE gcal_config SET last_full_sync_at = :now WHERE id = :i"), {"now": now, "i": CONFIG_ID})
     return True
+
+
+def purge_once(*, client: Client | None = None, cfg: Config | None = None) -> int:
+    """„Alles aus Google entfernen“: alle Zuordnungen in Google löschen, dann den Merker zurücksetzen. Braucht den
+    Schlüssel (auch abgeschaltet). Bei Störung bei Google endet der Lauf, der nächste macht weiter."""
+    with engine.begin() as conn:
+        if conn.execute(text("SELECT purge_requested_at FROM gcal_config WHERE id = :i"),
+                        {"i": CONFIG_ID}).scalar() is None:
+            return 0
+        cfg = cfg or load_config(conn)
+    if cfg is None or cfg.sa is None:
+        return 0
+    own = client is None
+    client = client or Client(cfg.sa)
+    done = 0
+    try:
+        while True:
+            with engine.begin() as conn:
+                rows = conn.execute(text("SELECT id, calendar_id, google_event_id FROM gcal_mapping ORDER BY id "
+                                         "LIMIT :n"), {"n": BATCH}).all()
+                if not rows:
+                    conn.execute(text("UPDATE gcal_config SET purge_requested_at = NULL, last_error = NULL, "
+                                      "updated_at = now() WHERE id = :i"), {"i": CONFIG_ID})
+                    break
+            for m in rows:
+                client.delete(m.calendar_id, m.google_event_id)
+                with engine.begin() as conn:
+                    conn.execute(text("DELETE FROM gcal_mapping WHERE id = :i"), {"i": m.id})
+                done += 1
+    except GcalError as e:
+        log.warning("Google-Kalender aufräumen: %s", e)
+        with engine.begin() as conn:
+            conn.execute(text("UPDATE gcal_config SET last_error = :e, updated_at = now() WHERE id = :i"),
+                         {"e": f"Aufräumen: {e}"[:300], "i": CONFIG_ID})
+    finally:
+        if own:
+            client.close()
+    if done:
+        log.info("Google-Kalender: %d Termine entfernt", done)
+    return done
+
+
+def loop(stop) -> None:
+    """Eigener Faden im Worker: Google kann langsam oder weg sein, ohne Benachrichtigungen und Digest aufzuhalten."""
+    while not stop():
+        busy = 0
+        try:
+            busy = purge_once() + gcal_once()
+        except Exception:
+            log.exception("Fehler beim Google-Kalender-Abgleich")
+        time.sleep(1 if busy else 10)
 
 
 # ---------------------------------------------------------------- Verwaltung (Vereins-Admins, REST)
@@ -456,6 +552,7 @@ def status(p: CurrentPrincipal) -> dict:
         "client_email": c.client_email if c else None, "default_calendar_id": c.default_calendar_id if c else None,
         "last_sync_at": _iso(c.last_sync_at) if c else None, "last_error": c.last_error if c else None,
         "queue": counts.queue, "mapped": counts.mapped,
+        "purge_pending": bool(c and c.purge_requested_at),
         "targets": [{"id": str(t.id), "kind": "rudel" if t.rudel_id else "department",
                      "ref_id": str(t.rudel_id or t.department_id), "name": t.name, "calendar_id": t.calendar_id}
                     for t in targets],
@@ -539,4 +636,24 @@ def resync(p: CurrentPrincipal) -> dict:
             raise Problem(409, "not_configured", "Google-Kalender ist nicht eingerichtet")
         _resync_soon(conn)
         audit.write(conn, p.member_id, "gcal.resync", "gcal_config", CONFIG_ID)
+    return {"queued": True}
+
+
+def request_purge(conn: Connection, member: UUID) -> None:
+    """Abschalten und alles Übertragene zum Löschen vormerken (der Worker sieht alle Zuordnungen, die API nicht)."""
+    row = conn.execute(text("SELECT service_account_enc FROM gcal_config WHERE id = :i"),
+                       {"i": CONFIG_ID}).one_or_none()
+    if row is None or row.service_account_enc is None:
+        raise Problem(409, "not_configured", "Ohne Service-Account-Schlüssel lässt sich in Google nichts löschen")
+    conn.execute(text("""UPDATE gcal_config SET enabled = false, purge_requested_at = now(), updated_by = :m,
+                           updated_at = now() WHERE id = :i"""), {"m": member, "i": CONFIG_ID})
+    conn.execute(text("DELETE FROM gcal_queue"))
+    audit.write(conn, member, "gcal.purge", "gcal_config", CONFIG_ID)
+
+
+@router.post("/purge", status_code=202)
+def purge(p: CurrentPrincipal) -> dict:
+    """„Alles aus Google entfernen“: schaltet ab; der Worker löscht danach alle übertragenen Termine in Google."""
+    with _admin(p) as conn:
+        request_purge(conn, p.member_id)
     return {"queued": True}

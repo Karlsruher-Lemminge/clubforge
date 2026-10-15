@@ -9,6 +9,7 @@
   Kalender, an/aus), Zielkalender je Abteilung oder Rudel, Zuordnung Einzeltermin × Kalender → Google-Ereignis und eine
   Warteschlange geänderter Einzeltermine (`gcal_queue.id` = Einzeltermin). Ohne Konfiguration passiert nichts. Alles nur
   für Vereins-Admins (RLS), der Worker arbeitet als cf_worker.
+- Die Spike-Funktionen `cf_can_see_*` (0001) fallen weg (siehe SPIKE_FUNCTIONS).
 
 Revision ID: 0029
 """
@@ -41,6 +42,7 @@ CREATE TABLE gcal_config (
   last_error text,
   last_sync_at timestamptz,
   last_full_sync_at timestamptz,
+  purge_requested_at timestamptz,  -- „Alles aus Google entfernen“: der Worker löscht alle Zuordnungen in Google
   updated_by uuid REFERENCES member(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -82,8 +84,76 @@ CREATE INDEX gcal_queue_due ON gcal_queue (not_before);
 """
 
 
+# Sichtbarkeitsfunktionen aus dem Spike (0001): Sie kennen nur Rudel-Unterhaltungen und den Stand vor Serien,
+# Fahrten und Neuigkeiten; seit 0002 nutzt sie keine Policy mehr. Entfernt, damit niemand sie arglos verwendet; es
+# gelten die mengenbasierten Funktionen der RLS (`cf_visible_*`, `cf_my_conversation_ids`). Der Rückweg legt sie wieder
+# so an wie 0001.
+SPIKE_FUNCTIONS = ["cf_can_see_message(uuid, uuid)", "cf_can_see_commitment(uuid, uuid, uuid)",
+                   "cf_can_see_event(uuid, uuid)", "cf_can_see_occurrence(uuid, uuid)",
+                   "cf_can_see_event_base(uuid, uuid)", "cf_can_see_conversation(uuid, uuid)",
+                   "cf_can_see_rudel(uuid, uuid)"]
+SPIKE = """
+CREATE FUNCTION cf_can_see_rudel(m uuid, r uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$ SELECT EXISTS (SELECT 1 FROM rudel WHERE id = r AND (visibility <> 'private' OR cf_is_rudel_member(m, r))) $$;
+
+CREATE FUNCTION cf_can_see_event_base(m uuid, e uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT EXISTS (
+    SELECT 1 FROM event ev WHERE ev.id = e AND ev.deleted_at IS NULL AND (
+      ev.visibility = 'club'
+      OR (ev.visibility = 'rudel' AND EXISTS (
+            SELECT 1 FROM event_rudel er JOIN rudel_membership rm ON rm.rudel_id = er.rudel_id
+            WHERE er.event_id = ev.id AND rm.member_id = m))
+      OR (ev.visibility = 'private' AND EXISTS (
+            SELECT 1 FROM event_invitee ei WHERE ei.event_id = ev.id AND ei.member_id = m))
+      OR cf_is_responsible(m, ev.id)
+    ))
+$$;
+
+CREATE FUNCTION cf_can_see_occurrence(m uuid, o uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT EXISTS (
+    SELECT 1 FROM occurrence oc JOIN event ev ON ev.id = oc.event_id
+    WHERE oc.id = o AND ev.deleted_at IS NULL AND (
+      cf_can_see_event_base(m, oc.event_id)
+      OR EXISTS (SELECT 1 FROM commitment c WHERE c.occurrence_id = oc.id AND c.member_id = m)
+    ))
+$$;
+
+CREATE FUNCTION cf_can_see_event(m uuid, e uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT cf_can_see_event_base(m, e) OR EXISTS (
+    SELECT 1 FROM occurrence oc JOIN commitment c ON c.occurrence_id = oc.id
+    JOIN event ev ON ev.id = oc.event_id
+    WHERE oc.event_id = e AND c.member_id = m AND ev.deleted_at IS NULL)
+$$;
+
+CREATE FUNCTION cf_can_see_commitment(m uuid, c_occ uuid, c_member uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT c_member = m OR (
+    cf_can_see_occurrence(m, c_occ) AND EXISTS (
+      SELECT 1 FROM occurrence oc JOIN event ev ON ev.id = oc.event_id
+      WHERE oc.id = c_occ AND (ev.participants_visibility = 'all' OR cf_is_responsible(m, ev.id))))
+$$;
+
+CREATE FUNCTION cf_can_see_conversation(m uuid, conv uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$ SELECT EXISTS (SELECT 1 FROM conversation c WHERE c.id = conv AND cf_is_rudel_member(m, c.rudel_id)) $$;
+
+CREATE FUNCTION cf_can_see_message(m uuid, msg uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$ SELECT EXISTS (SELECT 1 FROM message x WHERE x.id = msg AND cf_can_see_conversation(m, x.conversation_id)) $$;
+"""
+
+
 def upgrade() -> None:
     op.execute(SCHEMA)
+    op.execute("DROP FUNCTION " + ", ".join(SPIKE_FUNCTIONS))
     for t in GCAL_TABLES:
         op.execute(f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY")
         op.execute(f"CREATE POLICY {t}_admin ON {t} TO cf_api USING (cf_is_club_admin()) "
@@ -97,6 +167,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute(SPIKE)
     for t in reversed(GCAL_TABLES):
         op.execute(f"DROP TABLE {t}")
     op.execute("""

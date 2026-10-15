@@ -43,6 +43,8 @@ class FakeGoogle:
         self.tokens: set[str] = set()
         self.fail: dict[str, int] = {}
         self.issued = 0
+        self.token_requests = 0
+        self.token_status = 200  # anderer Wert: Token-Endpunkt antwortet mit diesem Fehler
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -58,6 +60,9 @@ class FakeGoogle:
                 raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
                 path = urlsplit(self.path).path
                 if path == "/token":
+                    outer.token_requests += 1
+                    if outer.token_status != 200:
+                        return self._send(outer.token_status, {"error": "backend_error"})
                     form = {k: v[0] for k, v in parse_qs(raw.decode()).items()}
                     claims = jwt.decode(form["assertion"], KEY.public_key(), algorithms=["RS256"],
                                         audience=outer.url + "/token")
@@ -192,7 +197,9 @@ def test_targets():
     assert gcal.resolve_targets("club", [], c) == {"verein@group.calendar.google.com"}
     assert gcal.resolve_targets("rudel", [(r1, "open", dep)], c) == {"rudel@x"}
     assert gcal.resolve_targets("rudel", [(r2, "open", dep)], c) == {"abteilung@x"}
-    assert gcal.resolve_targets("rudel", [(r3, "open", None)], c) == {"verein@group.calendar.google.com"}
+    # Rudel-Termine nur in ausdrücklich zugeordnete Kalender, nie automatisch in den gemeinsamen
+    assert gcal.resolve_targets("rudel", [(r3, "open", None)], c) == set()
+    assert gcal.resolve_targets("rudel", [(r3, "open", uuid7())], c) == set()
     assert gcal.resolve_targets("rudel", [(r1, "request", dep), (r2, "private", dep)], c) == set()  # nur offene
     assert gcal.resolve_targets("rudel", [(r1, "open", dep), (r2, "open", dep)], c) == {"rudel@x", "abteilung@x"}
     assert gcal.resolve_targets("private", [(r1, "open", dep)], c) == set()
@@ -391,3 +398,113 @@ def test_admin_only_and_key_never_returned(client, owner, open_rudel):
                                            {"s": STARTED})}
     assert {"gcal.config", "gcal.target.set", "gcal.target.delete", "gcal.resync"} <= actions
     assert stable("gcal_target", "rudel_id", rudel) != stable("gcal_target", "department_id", dep)
+
+
+# ---------------------------------------------------------------- Nacharbeiten aus dem Review
+
+
+def test_removed_targets_are_deleted_outside_the_window(owner, google):
+    """Erst das Ziel bestimmen, dann Wegfallendes immer löschen; nur Anlegen/Ändern ist auf das Fenster beschränkt."""
+    occ = event(owner, None, visibility="club", title="Pytest-Kalender Alt")
+    run(owner, google, cfg(), occ)
+    assert mappings(owner, occ)
+    with owner.begin() as conn:
+        conn.execute(text("UPDATE occurrence SET in_window = false WHERE id = :o"), {"o": occ})
+        conn.execute(text("UPDATE event SET visibility = 'private' WHERE id = (SELECT event_id FROM occurrence "
+                          "WHERE id = :o)"), {"o": occ})
+    run(owner, google, cfg(), occ)
+    assert mappings(owner, occ) == {} and occ.hex not in google.events["verein@group.calendar.google.com"]
+    fresh = event(owner, None, visibility="club", title="Pytest-Kalender Außerhalb")
+    with owner.begin() as conn:
+        conn.execute(text("UPDATE occurrence SET in_window = false WHERE id = :o"), {"o": fresh})
+    n = len(google.calls)
+    run(owner, google, cfg(), fresh)
+    assert len(google.calls) == n and mappings(owner, fresh) == {}  # außerhalb: nicht neu anlegen
+
+
+def test_unavailable_google_stops_the_batch_and_backs_off_the_queue(owner, google):
+    occs = [event(owner, None, visibility="club", title=f"Pytest-Kalender Netz {i}") for i in range(3)]
+    google.token_status = 503
+    try:
+        run(owner, google, cfg(), *occs)
+    finally:
+        google.token_status = 200
+    with owner.connect() as conn:
+        q = conn.execute(text("SELECT id, not_before, last_error FROM gcal_queue WHERE id = ANY(:o)"),
+                         {"o": occs}).all()
+    assert len(q) == 3 and all(r.not_before > datetime.now(UTC) + timedelta(seconds=50) for r in q)
+    assert sum(1 for r in q if r.last_error) >= 1
+
+
+def test_unavailable_google_tries_only_once(owner, google):
+    occs = [event(owner, None, visibility="club", title=f"Pytest-Kalender Einmal {i}") for i in range(3)]
+    before = google.token_requests
+    google.token_status = 503
+    try:
+        run(owner, google, cfg(), *occs)
+    finally:
+        google.token_status = 200
+    assert google.token_requests - before == 1  # erster Fehler bricht den Durchlauf ab
+
+
+def test_no_database_transaction_during_http(owner, google):
+    seen: list[int] = []
+
+    class Watching(gcal.Client):
+        def upsert(self, *a, **kw):
+            seen.append(gcal.engine.pool.checkedout())
+            return super().upsert(*a, **kw)
+
+        def delete(self, *a, **kw):
+            seen.append(gcal.engine.pool.checkedout())
+            return super().delete(*a, **kw)
+
+    occ = event(owner, None, visibility="club", title="Pytest-Kalender Ohne Transaktion")
+    with owner.begin() as conn:
+        gcal.enqueue(conn, [occ])
+    client = Watching(gcal.parse_service_account(json.dumps(SA)), token_url=google.url + "/token",
+                      api_base=google.url)
+    try:
+        gcal.gcal_once(client=client, cfg=cfg(), only=[occ])
+    finally:
+        client.close()
+    assert seen and all(n == 0 for n in seen), seen
+
+
+def test_purge_removes_everything_from_google(owner, google):
+    occ = event(owner, None, visibility="club", title="Pytest-Kalender Aufräumen")
+    run(owner, google, cfg(), occ)
+    assert occ.hex in google.events["verein@group.calendar.google.com"]
+    with owner.begin() as conn:  # Merker direkt setzen: ohne Schlüssel in der DB räumt der Worker des Stacks nicht
+        conn.execute(text("""INSERT INTO gcal_config (id, enabled, purge_requested_at) VALUES (:i, false, now())
+                             ON CONFLICT (id) DO UPDATE SET purge_requested_at = now(), enabled = false,
+                               service_account_enc = NULL, client_email = NULL"""), {"i": gcal.CONFIG_ID})
+    client = google.client()
+    try:
+        gcal.purge_once(client=client, cfg=cfg())
+    finally:
+        client.close()
+    assert mappings(owner, occ) == {} and occ.hex not in google.events["verein@group.calendar.google.com"]
+    with owner.connect() as conn:
+        assert conn.execute(text("SELECT purge_requested_at FROM gcal_config WHERE id = :i"),
+                            {"i": gcal.CONFIG_ID}).scalar() is None
+
+
+def test_purge_request(client, owner):
+    """„Alles aus Google entfernen“: nur Vereins-Admins, nur mit Schlüssel; schaltet ab und merkt das Aufräumen vor."""
+    assert admin(client, "POST", "/purge", who=TOM).status_code == 403
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM gcal_config"))
+    r = admin(client, "POST", "/purge")
+    assert (r.status_code, r.json()["code"]) == (409, "not_configured")
+    with owner.connect() as c:  # mit Schlüssel nur in einer Transaktion, die zurückgerollt wird
+        tx = c.begin()
+        c.execute(text("""INSERT INTO gcal_config (id, enabled, service_account_enc) VALUES (:i, true, 'x')"""),
+                  {"i": gcal.CONFIG_ID})
+        gcal.request_purge(c, ADA)
+        row = c.execute(text("SELECT enabled, purge_requested_at FROM gcal_config WHERE id = :i"),
+                        {"i": gcal.CONFIG_ID}).one()
+        assert not row.enabled and row.purge_requested_at is not None
+        assert c.execute(text("SELECT count(*) FROM audit_log WHERE action = 'gcal.purge' AND at >= :s"),
+                         {"s": STARTED}).scalar() == 1
+        tx.rollback()

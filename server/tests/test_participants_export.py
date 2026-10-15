@@ -136,3 +136,22 @@ def test_each_export_is_audited(client, owner, occ):
         row = c.execute(text("""SELECT actor_id, target_id, after FROM audit_log WHERE action = 'participants.export'
                                 AND actor_id = :t ORDER BY at DESC LIMIT 1"""), {"t": TOM}).one()
     assert row.target_id == occ and row.after["rows"] == 5
+
+
+def test_tab_counts_as_formula_start():
+    from clubforge.participants import _cell
+
+    assert _cell("\t=1+1").startswith("'") and _cell("\r=1").startswith("'")
+
+
+def test_restricted_list_only_for_responsible(client, owner, occ):
+    """Teilnehmerliste nur für Verantwortliche: Rudel-Admins ohne diese Rolle bekommen 403 mit Begründung."""
+    with owner.begin() as c:
+        c.execute(text("UPDATE event SET participants_visibility = 'responsible' WHERE id = :e"), {"e": EVENTS[0]})
+    try:
+        r = get(client, TOM, occ)
+        assert r.status_code == 403 and "nur für Verantwortliche" in r.json()["detail"]
+        assert get(client, OLE, occ).status_code == 200
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE event SET participants_visibility = 'all' WHERE id = :e"), {"e": EVENTS[0]})

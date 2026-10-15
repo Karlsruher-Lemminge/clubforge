@@ -29,6 +29,8 @@ STARTED = datetime.now(UTC)
 EVENTS: list[UUID] = []
 NEWS: list[UUID] = []
 MESSAGES: list[UUID] = []
+CONVS: list[UUID] = []
+EXTRA: list[UUID] = []  # weitere Personen mit Digest-Zeilen (Stücke)
 
 
 def next_monday(hour: int = 7, minute: int = 5) -> datetime:
@@ -57,14 +59,21 @@ def _cleanup(owner, member):
     yield
     with owner.begin() as c:
         occs = list(c.execute(text("SELECT id FROM occurrence WHERE event_id = ANY(:e)"), {"e": EVENTS}).scalars())
-        p = {"e": EVENTS, "o": occs, "n": NEWS, "msg": MESSAGES, "m": member, "s": STARTED}
+        p = {"e": EVENTS, "o": occs, "n": NEWS, "msg": MESSAGES, "m": member, "s": STARTED, "cv": CONVS, "x": EXTRA}
         for sql in ("DELETE FROM notification_delivery WHERE rule_key = 'digest' AND member_id = :m",
+                    "DELETE FROM notification_delivery WHERE rule_key = 'digest' AND member_id = ANY(:x) "
+                    "AND created_at >= :s",
+                    "DELETE FROM report WHERE target_id = ANY(:msg)",
+                    "DELETE FROM message WHERE conversation_id = ANY(:cv)",
+                    "DELETE FROM conversation_participant WHERE conversation_id = ANY(:cv)",
+                    "DELETE FROM conversation WHERE id = ANY(:cv)",
                     "DELETE FROM notification_delivery WHERE message_id = ANY(:msg)",
                     "DELETE FROM notification WHERE message_id = ANY(:msg)",
                     "DELETE FROM poll_vote WHERE poll_id = ANY(:msg)",
                     "DELETE FROM poll_option WHERE poll_id = ANY(:msg)",
                     "DELETE FROM poll_result WHERE id = ANY(:msg)", "DELETE FROM poll WHERE id = ANY(:msg)",
                     "DELETE FROM message WHERE id = ANY(:msg)",
+                    "DELETE FROM ride_passenger WHERE ride_id IN (SELECT id FROM ride WHERE occurrence_id = ANY(:o))",
                     "DELETE FROM ride WHERE occurrence_id = ANY(:o)",
                     "DELETE FROM commitment WHERE occurrence_id = ANY(:o)",
                     "DELETE FROM occurrence_stats WHERE id = ANY(:o)", "DELETE FROM occurrence WHERE id = ANY(:o)",
@@ -320,3 +329,129 @@ def test_mail_layout_and_escaping(member):
     assert "evil.example" not in html  # nur Pfade in die App
     assert "Bcc" not in m and m["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
     assert m["Subject"].endswith("Deine Wochenzusammenfassung, KW 42")
+
+
+# ---------------------------------------------------------------- Nacharbeiten aus dem Review
+
+
+def conversation(owner, **cols) -> UUID:
+    cid = uuid7()
+    CONVS.append(cid)
+    keys = ", ".join(cols)
+    vals = ", ".join(f"CAST(:{k} AS jsonb)" if k == "participant_ids" else f":{k}" for k in cols)
+    with owner.begin() as c:
+        c.execute(text(f"INSERT INTO conversation (id, {keys}) VALUES (:id, {vals})"),
+                  {"id": cid, **{k: json.dumps(v) if k == "participant_ids" else v for k, v in cols.items()}})
+    return cid
+
+
+def unread_urls(owner, member: UUID) -> dict[str, int]:
+    return {x["url"]: x["count"] for x in sections(owner, member).get("unread", [])}
+
+
+def test_unread_in_dm_event_and_ride_chats(owner, member):
+    """Auch Direktnachrichten, Event- und Fahrt-Chats (vorher nur Rudel-Unterhaltungen); ohne Lesestand ist alles neu,
+    wie in der Chat-Liste der App. Im Fahrt-Chat nur, was die Person lesen darf (nach dem Aussteigen nichts mehr)."""
+    dm = conversation(owner, kind="dm", participant_ids=sorted([str(member), str(TOM)]))
+    message(owner, dm, TOM, "Pytest-Digest DM")
+    occ = event(owner, "Pytest-Digest Chat-Termin", NOW + timedelta(days=3))
+    ev = conversation(owner, kind="event", occurrence_id=occ)
+    message(owner, ev, TOM, "Pytest-Digest Event-Chat")
+    ride = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO ride (id, occurrence_id, driver_id, depart_at, meeting_point, seats)
+                          VALUES (:id, :o, :t, :d, 'Parkplatz (fiktiv)', 3)"""),
+                  {"id": ride, "o": occ, "t": TOM, "d": NOW + timedelta(days=3)})
+        c.execute(text("INSERT INTO ride_passenger (id, ride_id, member_id) VALUES (:i, :r, :m)"),
+                  {"i": uuid7(), "r": ride, "m": member})
+    rc = conversation(owner, kind="ride", ride_id=ride, participant_ids=sorted([str(member), str(TOM)]))
+    message(owner, rc, TOM, "Pytest-Digest Fahrt 1")  # der Trigger setzt participant_ids = Fahrer und Mitfahrende
+    with owner.begin() as c:  # ausgestiegen: die Unterhaltung bleibt, spätere Nachrichten sind nicht mehr lesbar
+        c.execute(text("DELETE FROM ride_passenger WHERE ride_id = :r AND member_id = :m"), {"r": ride, "m": member})
+    message(owner, rc, TOM, "Pytest-Digest Fahrt 2")
+    got = unread_urls(owner, member)
+    assert got.get(f"/chats/{dm}") == 1 and got.get(f"/chats/{ev}") == 1
+    assert got.get(f"/chats/{rc}") == 1, got
+
+
+def test_moderated_and_own_reported_messages_left_out(owner, member):
+    dm = conversation(owner, kind="dm", participant_ids=sorted([str(member), str(TOM)]))
+    message(owner, dm, TOM, "Pytest-Digest normal")
+    review = message(owner, dm, TOM, "Pytest-Digest wird geprüft")
+    reported = message(owner, dm, TOM, "Pytest-Digest gemeldet")
+    with owner.begin() as c:
+        c.execute(text("UPDATE message SET moderation_state = 'under_review' WHERE id = :i"), {"i": review})
+        c.execute(text("""INSERT INTO report (id, target_type, target_id, reporter_id, reason, scope, status)
+                          VALUES (:id, 'message', :t, :m, 'spam', 'club', 'open')"""),
+                  {"id": uuid7(), "t": reported, "m": member})
+    assert unread_urls(owner, member).get(f"/chats/{dm}") == 1
+
+
+def test_poll_in_expiring_conversation_without_question(owner, client, member):
+    with owner.connect() as c:
+        conv = c.execute(text("""SELECT id FROM conversation WHERE rudel_id = :r AND kind = 'topic' AND NOT locked
+                                 ORDER BY id LIMIT 1"""), {"r": SCHWIMMEN}).scalar_one()
+    with owner.begin() as c:
+        c.execute(text("UPDATE conversation SET message_ttl = interval '30 days' WHERE id = :c"), {"c": conv})
+    try:
+        pid = uuid7()
+        MESSAGES.append(pid)
+        opts = [{"id": str(uuid7()), "label": x} for x in ("Ja", "Nein")]
+        ok(cmd(client, TOM, "poll.create", {"id": str(pid), "conversation_id": str(conv),
+                                            "question": "Pytest-Digest geheime Frage?", "options": opts}))
+        polls = sections(owner, member).get("polls", [])
+        mine = [x for x in polls if x["url"] == f"/chats/{conv}"]
+        assert mine and all(x["title"] == "Umfrage" for x in mine)
+        assert "Pytest-Digest geheime Frage?" not in json.dumps(polls)
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE conversation SET message_ttl = NULL WHERE id = :c"), {"c": conv})
+
+
+def test_content_cleared_after_sending_and_deleted_after_30_days(owner, member):
+    sent, pending, old = uuid7(), uuid7(), uuid7()
+    with owner.begin() as c:
+        for i, st, age in ((sent, "sent", 1), (pending, "pending", 1), (old, "suppressed", 31)):
+            c.execute(text("""INSERT INTO notification_delivery (id, member_id, rule_key, channel, status, title, body,
+                                                                 target_url, tag, not_before, created_at)
+                              VALUES (:id, :m, 'digest', 'mail', :st, 'Pytest-Digest', '{"sections": {}}', '/', :tag,
+                                      now() + interval '1 day', now() - make_interval(days => :a))"""),
+                      {"id": i, "m": member, "st": st, "tag": f"pytest:{i}", "a": age})
+    with owner.begin() as c:
+        digest.housekeeping(c, datetime.now(UTC))
+        rows = dict(c.execute(text("SELECT id, body FROM notification_delivery WHERE id = ANY(:i)"),
+                              {"i": [sent, pending, old]}).all())
+    assert rows == {sent: None, pending: '{"sections": {}}'}
+
+
+def test_created_in_chunks(owner, member, monkeypatch):
+    with owner.connect() as c:
+        others = list(c.execute(text("""SELECT m.id FROM member m WHERE m.status = 'active' AND m.app_blocked_at IS NULL
+                                         AND m.email IS NOT NULL AND m.id <> :m AND NOT (m.id = ANY(:p))
+                                         ORDER BY m.id LIMIT 2"""),
+                                {"m": member, "p": list(PERSONAS.values())}).scalars())
+    EXTRA.extend(others)
+    who = [member, *others]
+    later = (NOW.astimezone(TZ) + timedelta(days=14)).astimezone(UTC)
+    with owner.begin() as c:
+        c.execute(text("UPDATE member_setting SET digest = 'weekly' WHERE member_id = ANY(:w)"), {"w": who})
+    calls: list[int] = []
+    real = digest.create_digests
+
+    def counting(conn, now, only=None, **kw):
+        calls.append(1)
+        return real(conn, now, only=only, **kw)
+
+    monkeypatch.setattr(digest, "CHUNK", 1)
+    monkeypatch.setattr(digest, "create_digests", counting)
+    digest.digest_once(later, only=who)
+    with owner.connect() as c:
+        n = c.execute(text("SELECT count(*) FROM notification_delivery WHERE rule_key = 'digest' AND tag = :k "
+                           "AND member_id = ANY(:w)"), {"k": digest.period("weekly", later)[0], "w": who}).scalar()
+    assert n == 3 and len(calls) >= 3
+
+
+def test_spike_visibility_functions_are_gone(owner):
+    """Die `cf_can_see_*` aus dem Spike kannten nur Rudel-Unterhaltungen; niemand soll sie mehr arglos benutzen."""
+    with owner.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM pg_proc WHERE proname LIKE 'cf_can_see%'")).scalar() == 0
