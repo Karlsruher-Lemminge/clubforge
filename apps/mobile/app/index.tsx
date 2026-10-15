@@ -12,6 +12,7 @@ import { OpenPolls } from '../src/ui/poll';
 import { RulesPrompt } from '../src/ui/report';
 import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
 import { NewsSection } from '../src/ui/news';
+import { OnboardingGate } from '../src/ui/onboarding';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
 import { RideHint } from '../src/ui/rides';
 
@@ -49,6 +50,7 @@ export default function Calendar() {
           </>
         }
       />
+      <OnboardingGate />
       <RulesPrompt />
       <NewsSection />
       <OpenPolls />

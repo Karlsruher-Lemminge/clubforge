@@ -114,6 +114,13 @@ export default function Profile() {
 
         <Group testID="profile-about">
           <ListRow
+            testID="profile-onboarding-open"
+            icon={Info}
+            title="Einführung erneut ansehen"
+            subtitle="Anzeigename, Beitreten, Benachrichtigungen, Mail-Zusammenfassung und Kalender in wenigen Schritten."
+            onPress={() => router.push('/willkommen' as never)}
+          />
+          <ListRow
             testID="profile-about-open"
             icon={Info}
             title="Über die App"

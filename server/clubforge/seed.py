@@ -8,6 +8,7 @@ Aufruf:
   python -m clubforge.seed chats      # Themen, Event-Chats, Direktnachrichten, Blockade, Lesestand (idempotent)
   python -m clubforge.seed profiles   # Eintrittsjahre, Abteilungen, Profilfelder mit Freigaben (idempotent)
   python -m clubforge.seed notifications  # Einstellungen zu Benachrichtigungen, Ruhezeiten, Stufen (idempotent)
+  python -m clubforge.seed onboarding # Onboarding für alle erledigt, Mail-Zusammenfassung (idempotent)
   python -m clubforge.seed rides      # Mitfahrten und Fahrt-Chats (idempotent)
   python -m clubforge.seed polls      # Umfragen und Terminfindung in allen Unterhaltungsarten (idempotent)
   python -m clubforge.seed moderation # Verhaltensregeln (von allen bestätigt), Meldungen, Sanktionen (idempotent)
@@ -997,6 +998,25 @@ def notifications_fixture() -> None:
                 level(m, conv, rnd.choice([None, "all", "mentions", "muted"]))
         conn.commit()
     print("notifications ok")
+    onboarding_fixture()
+
+
+def onboarding_fixture() -> None:
+    """Onboarding (F-AUTH-04) gilt im Testverein für alle als erledigt, sonst landen alle Tests auf /willkommen (E2E 31
+    setzt es für eine Person zurück). Mail-Zusammenfassung: Eva täglich, Pia aus, alle anderen der Standard
+    (wöchentlich). Läuft am Ende von `notifications_fixture`, das die Einstellungen der Personas zurücksetzt.
+    Idempotent."""
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    digest = {p["eva"]: "daily", p["pia"]: "off"}
+    with connect() as conn:
+        for (m,) in conn.execute("SELECT id FROM member").fetchall():
+            conn.execute("""INSERT INTO member_setting (id, member_id, onboarded_at, digest)
+                            VALUES (%s, %s, now(), %s)
+                            ON CONFLICT (member_id) DO UPDATE SET onboarded_at = coalesce(member_setting.onboarded_at,
+                              now()), digest = excluded.digest""",
+                         (stable("member_setting", m), m, digest.get(m, "weekly")))
+        conn.commit()
+    print("onboarding ok")
 
 
 def polls_fixture() -> None:
@@ -1428,6 +1448,8 @@ if __name__ == "__main__":
             profiles_fixture()
         case ["notifications"]:
             notifications_fixture()
+        case ["onboarding"]:
+            onboarding_fixture()
         case ["rides"]:
             rides_fixture()
         case ["maintenance"]:
