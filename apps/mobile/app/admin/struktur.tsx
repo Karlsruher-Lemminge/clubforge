@@ -86,7 +86,7 @@ export default function AdminStructure() {
       </Section>
 
       <Section title={`${cap(terms.group.other)} den ${D.other} zuordnen`} testID="department-rudel">
-        <Hint>{`Welche ${terms.group.one} zu welcher ${D.one} gehört; Mitglieder ${D.the.gen} kommen später automatisch aus der Mitgliederquelle hinein.`}</Hint>
+        <Hint>{`Welche ${terms.group.one} zu welcher ${D.one} gehört; mit einer Mitgliederquelle kommen die Mitglieder ${D.the.gen} automatisch aus ihr hinein.`}</Hint>
         <Group>
           {rudel.map((r) => (
             <View key={r.id} style={{ padding: 12, gap: 6 }}>

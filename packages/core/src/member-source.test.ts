@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fmtReportValue, runSummary } from './member-source';
+import { fmtReportValue, runSummary, sourceStatus, type SyncRun } from './member-source';
 
 describe('Mitgliederquelle', () => {
   it('fasst einen Lauf kurz zusammen', () => {
@@ -16,5 +16,20 @@ describe('Mitgliederquelle', () => {
     expect(fmtReportValue(null)).toBe('–');
     expect(fmtReportValue('inactive')).toBe('ausgetreten');
     expect(fmtReportValue(2019)).toBe('2019');
+  });
+
+  it('Kurzstand für die Admin-Übersicht', () => {
+    const run = (over: Partial<SyncRun>): SyncRun => ({
+      id: 'r', source: 'easyverein', dry_run: false, trigger: 'schedule', status: 'ok', stats: {}, error: null,
+      created_at: '2026-10-15T11:58:00Z', started_at: null, finished_at: '2026-10-15T12:00:00Z', can_apply: false, ...over,
+    });
+    expect(sourceStatus({ kind: 'none', enabled: false, runs: [], open_conflicts: 0 })).toBe('Nicht eingerichtet: Mitglieder werden von Hand angelegt');
+    expect(sourceStatus({ kind: 'easyverein', enabled: false, runs: [run({ dry_run: true })], open_conflicts: 0 })).toBe('easyVerein, nicht eingeschaltet · noch kein Abgleich');
+    expect(sourceStatus({ kind: 'easyverein', enabled: true, runs: [run({ status: 'running' }), run({})], open_conflicts: 2 })).toBe(
+      'easyVerein, stündlich · letzter Abgleich Do., 15.10., 14:00 Uhr · 2 offene Konflikte',
+    );
+    expect(sourceStatus({ kind: 'csv', enabled: false, runs: [run({ source: 'csv', status: 'failed' })], open_conflicts: 1 })).toBe(
+      'CSV-Datei · letzter Abgleich Do., 15.10., 14:00 Uhr (fehlgeschlagen) · 1 offener Konflikt',
+    );
   });
 });

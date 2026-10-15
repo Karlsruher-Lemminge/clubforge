@@ -85,6 +85,14 @@ test('Admin: Warnung, solange nur eine Person den Verein verwaltet', async ({ br
     await a.page.getByTestId('profile-admin-open').click();
     const warning = a.page.getByTestId('single-admin-warning');
     await expect(warning).toContainText('Nur eine Person verwaltet den Verein.', { timeout: 30_000 });
+
+    // Mitgliederquelle: echter Eintrag mit Stand statt Platzhalter, führt auf ihre Seite
+    const source = a.page.getByTestId('admin-source');
+    await expect(source).toContainText(/von Hand angelegt|Abgleich/, { timeout: 30_000 });
+    await expect(source).not.toContainText('eigene Funktion');
+    await source.click();
+    await expect(a.page.getByTestId('member-source-admin')).toBeVisible();
+    await a.page.goBack();
     await a.page.getByTestId('admin-mitglieder').click();
     await expect(warning).toContainText('mindestens zwei Vereins-Admins');
 

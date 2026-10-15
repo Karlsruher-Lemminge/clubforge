@@ -2,12 +2,13 @@
  * Verwaltung (SPEC.md § 3.14, SPEC-plattform § 4.2/4.3): Übersicht für Vereins-Admins. Einstellungen des Vereins sind
  * Daten, keine Programmversion: Was hier steht, gilt sofort auf allen Geräten.
  */
+import { type SourceState, sourceStatus } from '@clubforge/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { useAllTerms } from '../../src/club-config';
 import { useSession } from '../../src/session';
-import { AdminPage, Hint, SingleAdminWarning } from '../../src/ui/admin';
+import { AdminPage, SingleAdminWarning } from '../../src/ui/admin';
 import { CalendarDays, Contact, FileText, Flag, History, MapPin, Search, Settings, Users, Wrench } from '../../src/ui/icons';
 import { Group, ListRow, Section } from '../../src/ui/kit';
 
@@ -15,13 +16,19 @@ export default function AdminHome() {
   const terms = useAllTerms();
   const go = (path: string) => () => router.push(path as never);
   const { auth } = useSession();
-  // Zahl der Vereins-Admins nur online; bei jedem Öffnen neu, damit eine Änderung unter „Mitglieder“ sofort wirkt
+  // Zahl der Vereins-Admins und Stand der Mitgliederquelle nur online; bei jedem Öffnen neu, damit Änderungen auf den
+  // Unterseiten sofort wirken
   const [activeAdmins, setActiveAdmins] = useState<number | null>(null);
+  const [source, setSource] = useState<SourceState | null>(null);
   useFocusEffect(
     useCallback(() => {
       void auth
         .apiGet<{ active_admins: number }>('/api/v1/admin/members?limit=1')
         .then((r) => setActiveAdmins(r.active_admins))
+        .catch(() => undefined);
+      void auth
+        .apiGet<SourceState>('/api/v1/admin/member-source')
+        .then(setSource)
         .catch(() => undefined);
     }, [auth]),
   );
@@ -50,9 +57,14 @@ export default function AdminHome() {
       </Section>
       <Section title="Mitgliederquelle">
         <Group>
-          <ListRow testID="admin-source" title="Mitgliederquelle: nicht eingerichtet" subtitle="Abgleich mit der Mitgliederverwaltung (z. B. easyVerein) kommt als eigene Funktion." />
+          <ListRow
+            testID="admin-source"
+            icon={Users}
+            title="Mitgliederquelle"
+            subtitle={source ? sourceStatus(source) : 'Abgleich mit easyVerein oder CSV, Probelauf, Bericht und Konflikte'}
+            onPress={go('/admin/mitgliederquelle')}
+          />
         </Group>
-        <Hint>Bis dahin legt der Betrieb Mitglieder an (deploy/admin.sh); Status und Abteilungen kommen später aus der Quelle.</Hint>
       </Section>
     </AdminPage>
   );
