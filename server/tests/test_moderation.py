@@ -412,6 +412,15 @@ def test_dismiss_clears_review_state(client, owner, world):
     assert {one(owner, "SELECT status FROM report WHERE id = :r", r=r).status for r in rids} == {"dismissed"}
 
 
+def test_warning_without_removal_clears_review_state(client, owner, world):
+    """M3: Wird nicht entfernt (Verwarnung, Sperre), klappt „Wird geprüft“ wieder auf."""
+    target = post(client, MEMBERS["x"], world["channel"], "Pytest-verwarnt")
+    rids = [reported(client, who, target) for who in (MEMBERS["a"], MEMBERS["b"], MEMBERS["c"])]
+    assert one(owner, "SELECT moderation_state FROM message WHERE id = :m", m=target).moderation_state == "under_review"
+    assert ok(decide(client, TOM, rids[0], warn={"reason": "Ton"}))["outcome"] == "violation"
+    assert one(owner, "SELECT moderation_state FROM message WHERE id = :m", m=target).moderation_state == "none"
+
+
 def test_poll_is_reported_as_message(client, owner, world):
     pid = uuid7()
     ok(cmd(client, MEMBERS["x"], "poll.create", {

@@ -350,14 +350,14 @@ def report_decide(conn: Connection, actor: UUID, cmd: ReportDecide) -> dict:
                   AND cf_reviews(scope, rudel_id, target_author_id) ORDER BY created_at FOR UPDATE"""),
         {"tt": rep.target_type, "t": rep.target_id}).scalars().all()
     author, sanctions, removed = rep.target_author_id, [], False
-    if cmd.dismiss:
-        target.clear(conn, rep.id)
     if cmd.remove:
         removed = target.remove(conn, rep.id)
         if removed:
             emit(conn, "ContentModerated", rep.target_type, rep.target_id, actor,
                  {"report_id": rep.id, "member_id": author, "target_type": rep.target_type,
                   "conversation_id": rep.conversation_id, "reason": cmd.remove.reason.strip()})
+    if not removed:  # verworfen, verwarnt oder gesperrt: „Wird geprüft“ wieder aufheben (M3)
+        target.clear(conn, rep.id)
     if cmd.warn:
         sanctions.append(_sanction(conn, actor, author, "warning", cmd.warn.reason, rep.id, rep.rudel_id))
     if cmd.mute:
