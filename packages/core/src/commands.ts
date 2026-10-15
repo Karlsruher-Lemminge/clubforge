@@ -6,6 +6,7 @@ import type { AbstractPowerSyncDatabase, Transaction } from '@powersync/common';
 
 import { stableId, uuid7 } from './ids';
 import { applyVote, parseCounts, pollVoteId, type PollAnswer, type PollKind, type PollResultsVisibility } from './polls';
+import { reportId, type ReportReason, type ReportTargetType, rulesAcceptanceId } from './moderation';
 import type { FieldInput, ProfileField, ProfileVisibility } from './profile';
 
 /** Erlaubte Fristen für selbstlöschende Nachrichten in Tagen (F-CHAT-09 AK1) */
@@ -130,6 +131,23 @@ export interface CommandPayloads {
   'poll.reopen': { poll_id: string };
   /** Online-only: Termin aus einer Option der Terminfindung, `event` wie bei event.create */
   'poll.create_event': { poll_id: string; option_id: string; commit_yes: boolean; event: Record<string, unknown> };
+  /** Melden (F-CHAT-08 AK2), offline; eine Meldung je Person und Inhalt, „außerdem blockieren“ macht der Server mit */
+  'report.create': { target_type: ReportTargetType; target_id: string; reason: ReportReason; comment?: string | null; block?: boolean };
+  /** Online-only: verwerfen oder Maßnahmen, jede mit kurzer Begründung (AK6) */
+  'report.decide': {
+    report_id: string;
+    dismiss?: boolean;
+    remove?: { reason: string };
+    warn?: { reason: string };
+    mute?: { reason: string; days: 1 | 7 | 30; club?: boolean };
+    block?: { reason: string };
+    note?: string | null;
+  };
+  'sanction.lift': { sanction_id: string };
+  /** Online-only, Vereins-Admins: ein geänderter Text ist eine neue Version (AK10) */
+  'rules.update': { body: string; contact?: string | null };
+  /** Bestätigung der aktuellen Version, offline */
+  'rules.accept': { version: number };
 }
 
 /** Option einer Umfrage; bei Terminfindung `starts_at` (ISO mit Z), optional `ends_at` (Zeitspanne) oder `all_day`. */
@@ -911,4 +929,47 @@ export async function addPollOption(db: AbstractPowerSyncDatabase, me: string, p
     await enqueue(tx, 'poll.add_option', { poll_id: pollId, option: full }, pollId);
   });
   return full.id;
+}
+
+/**
+ * Melden (F-CHAT-08 AK2), auch offline: Die eigene Meldung steht sofort lokal und klappt den Inhalt für mich zu; mit
+ * „außerdem blockieren“ auch die Blockade. Beides schickt ein Command, der Server blockiert mit.
+ */
+export async function reportContent(
+  db: AbstractPowerSyncDatabase,
+  me: string,
+  input: { targetType: ReportTargetType; targetId: string; reason: ReportReason; comment?: string; block?: boolean; authorId?: string | null },
+) {
+  const id = reportId(input.targetType, input.targetId, me);
+  await db.writeTransaction(async (tx) => {
+    if (!(await tx.getOptional('SELECT id FROM report WHERE id = ?', [id]))) {
+      await tx.execute(
+        "INSERT INTO report (id, target_type, target_id, reporter_id, reason, status, outcome, created_at) VALUES (?, ?, ?, ?, ?, 'open', NULL, ?)",
+        [id, input.targetType, input.targetId, me, input.reason, nowIso()],
+      );
+    }
+    if (input.block && input.authorId && input.authorId !== me) {
+      const bid = stableId('member_block', me, input.authorId);
+      if (!(await tx.getOptional('SELECT id FROM member_block WHERE id = ?', [bid])))
+        await tx.execute('INSERT INTO member_block (id, member_id, blocked_member_id, created_at) VALUES (?, ?, ?, ?)', [bid, me, input.authorId, nowIso()]);
+    }
+    const comment = input.comment?.trim();
+    await enqueue(
+      tx,
+      'report.create',
+      { target_type: input.targetType, target_id: input.targetId, reason: input.reason, ...(comment ? { comment } : {}), ...(input.block ? { block: true } : {}) },
+      id,
+    );
+  });
+  return id;
+}
+
+/** Verhaltensregeln bestätigen (AK10), auch offline. */
+export async function acceptRules(db: AbstractPowerSyncDatabase, me: string, version: number) {
+  await db.writeTransaction(async (tx) => {
+    const id = rulesAcceptanceId(me, version);
+    if (!(await tx.getOptional('SELECT id FROM rules_acceptance WHERE id = ?', [id])))
+      await tx.execute('INSERT INTO rules_acceptance (id, member_id, rules_version, accepted_at) VALUES (?, ?, ?, ?)', [id, me, version, nowIso()]);
+    await enqueue(tx, 'rules.accept', { version }, id);
+  });
 }

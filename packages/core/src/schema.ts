@@ -303,6 +303,37 @@ const poll_vote = new Table(
 /** Zahlen je Umfrage, vom Server gepflegt (`id` = Umfrage): counts = JSON {option_id: {yes, maybe, no}}, voters = Personen. */
 const poll_result = new Table({ counts: column.text, voters: column.integer, updated_at: column.text });
 
+/** Eigene Meldungen mit Ergebnis (F-CHAT-08 AK7), ohne Entscheidungsdetails; zugleich „für mich zugeklappt“ (AK2). */
+const report = new Table(
+  {
+    target_type: column.text,
+    target_id: column.text,
+    reporter_id: column.text,
+    reason: column.text,
+    status: column.text,
+    outcome: column.text,
+    created_at: column.text,
+    decided_at: column.text,
+    updated_at: column.text,
+  },
+  { indexes: { target: ['target_type', 'target_id'] } },
+);
+
+/** Eigene, nicht aufgehobene Sanktionen (Verwarnung, Schreibsperre); „aktiv“ entscheidet `until`. */
+const member_sanction = new Table({
+  member_id: column.text,
+  kind: column.text,
+  rudel_id: column.text,
+  until: column.text,
+  reason: column.text,
+  created_at: column.text,
+  updated_at: column.text,
+});
+
+/** Verhaltensregeln des Vereins (eine Zeile) und die eigenen Bestätigungen je Version (AK10). */
+const club_rules = new Table({ version: column.integer, body: column.text, contact: column.text, updated_at: column.text });
+const rules_acceptance = new Table({ member_id: column.text, rules_version: column.integer, accepted_at: column.text });
+
 /** Command-Queue (SPEC-v2 § 2.5): landet nur in der Upload-Queue, nicht in der lokalen Datenbank. */
 const command_queue = new Table({ name: column.text, payload: column.text, created_at: column.text }, { insertOnly: true });
 
@@ -352,6 +383,10 @@ export const AppSchema = new Schema({
   poll_option,
   poll_vote,
   poll_result,
+  report,
+  member_sanction,
+  club_rules,
+  rules_acceptance,
   command_queue,
   pending_command,
   command_result,

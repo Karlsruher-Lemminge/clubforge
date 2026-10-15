@@ -36,3 +36,4 @@ export const SmilePlus = i(L.SmilePlus);
 export const MoreHorizontal = i(L.Ellipsis);
 export const ChevronDown = i(L.ChevronDown);
 export const ListChecks = i(L.ListChecks);
+export const Flag = i(L.Flag);

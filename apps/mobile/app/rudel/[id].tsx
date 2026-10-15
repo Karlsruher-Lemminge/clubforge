@@ -40,6 +40,7 @@ import { useMe } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Avatar, Badge, Button, Card, Chip, EmptyState, Group, ListRow, Loading, NavyHeader, Section, Segmented, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { ReportQueue } from '../../src/ui/report-queue';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, iconEmoji, VISIBILITY } from '../../src/ui/rudel-meta';
 import { useTheme } from '../../src/ui/theme';
@@ -246,6 +247,12 @@ function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member:
               />
             ))}
           </Group>
+        </Section>
+      ) : null}
+
+      {canManage ? (
+        <Section title="Meldungen" testID="rudel-reports">
+          <ReportQueue rudelId={rudel.id} />
         </Section>
       ) : null}
 
