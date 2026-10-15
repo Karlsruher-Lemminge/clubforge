@@ -110,6 +110,11 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Tests: `test_delivery.py` legt Aufträge eine Stunde in der Zukunft an und lässt den Job mit vorgegebener Uhr laufen;
   der Worker des Stacks fasst sie so nicht an. pytest und E2E nie gleichzeitig laufen lassen: beide ändern die
   Einstellungen derselben Testpersonen.
+- Mail-Zusammenfassung (`digest.py`, Migration `0028`): eine Zeile in `notification_delivery` mit `rule_key = 'digest'`,
+  `tag` = Zeitraum (`daily:2026-10-15`, `weekly:2026-W42`), ID `stable("digest", person, tag)`, Inhalt als JSON im `body`;
+  die Mail baut erst der Zustell-Job (`mail.build_digest_mail`). Leere Zusammenfassungen stehen als `suppressed`/`empty`
+  da, damit der Zeitraum erledigt ist. Inhalt nur, was die Person sieht (`cf_can_see_*` mit expliziter Person, der Worker
+  hat BYPASSRLS); Texte selbstlöschender Nachrichten nie. Tests lassen `create_digests` mit fester Uhr in der Zukunft laufen.
 
 ### Neuigkeiten (Migration `0016`)
 
@@ -209,6 +214,14 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 - Gäste (Migration `0020`): `commitment_guest` übernimmt `aud_*` und `in_window` per Trigger von der Zusage und liegt in
   denselben Buckets; die Gäste anderer kommen nur mit sichtbarer Teilnehmerliste, die eigenen über den Stream `me`.
   `commitment.set` ersetzt die Gäste als Ganzes; sie zählen in `occurrence_stats.guests` zum Limit.
+- Onboarding (Migration `0028`): `member_setting.onboarded_at` (einmalig, `onboarding.done` behält den ersten Zeitpunkt).
+  `OnboardingGate` auf der Startseite leitet erst nach dem ersten Sync nach `/willkommen`. Seed und Migration setzen es für
+  bestehende Personen; Tests und E2E mit neuen Mitgliedern landen sonst in der Einführung.
+- Google-Kalender (`gcal.py`, Migration `0028`): Tabellen `gcal_*` nur für Vereins-Admins (RLS), nicht im Sync. Der Consumer
+  `gcal` stellt Einzeltermine in `gcal_queue`, `gcal_once` überträgt sie (Google-ID = Einzeltermin-ID in Hex, idempotent
+  über `gcal_mapping`). Die API sieht unter RLS nicht alle Termine; Änderungen an der Konfiguration setzen deshalb
+  `last_full_sync_at = NULL`, und der Worker gleicht alles neu ab. Im Stack bleibt `gcal_config.enabled` in Tests aus,
+  damit der laufende Worker nie Google anspricht; Tests nutzen einen Fake mit eigenem `Client`.
 
 ### IDs und Zeit
 

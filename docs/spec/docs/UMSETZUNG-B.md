@@ -1,6 +1,6 @@
 # Lemmingbau / clubforge – Umsetzungsplan Variante B
 
-> Status: **Entwurf v0.6** · Stand: 2026-10-15
+> Status: **Entwurf v0.7** · Stand: 2026-10-15
 >
 > Grundlage: [`SPEC.md`](SPEC.md) v0.5 (Fachlichkeit), [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md) v0.4 (Variante B), [`SPEC-plattform.md`](SPEC-plattform.md) v0.2 (clubforge)
 
@@ -167,6 +167,8 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 > **Stand 2026-10-15 (Wartung)**: F-ADM-10 (Systemhinweise) und Wartungsfenster (NF-AVAIL-01) sind umgesetzt: Banner aus dem Sync, ohne Server entschieden (vorher, während, überzogen), Admin-Seite im Web, `deploy/maintenance.sh`, `update.sh --announce`, 503 mit `Retry-After` über Caddy. Aus Phase 3 ist A4 (Gäste, F-RSVP-04) umgesetzt, mit Nachrücken nach Platzbedarf. Server-, Contract- und E2E-Tests (`22-wartung-gaeste`). Offen: Gäste je Termin abweichend einstellen, CSV-Export der Teilnehmerliste (F-RSVP-05), übriger Admin-Bereich (P11).
 
+> **Stand 2026-10-15 (Digest, Onboarding, Export, Google-Kalender)**: A5 Mail-Digest (F-NOT-01/03, SPEC § 5 Spalte D) ist umgesetzt: täglich 07:00 oder wöchentlich montags (Europe/Berlin), je Person einstellbar (Standard wöchentlich), gruppiert nach nächsten Terminen, neuen Terminen, Neuigkeiten, Mitfahrten, offenen Umfragen und ungelesenen Nachrichten; leer wird nichts verschickt, Texte selbstlöschender Nachrichten nie, `List-Unsubscribe` setzt auf „aus“ (Worker-Job, Zeile in `notification_delivery`, Migration 0028). Aus P10 ist das Onboarding (F-AUTH-04) umgesetzt: Begrüßung, Rudel entdecken, Mitteilungen, Verhaltensregeln, Mail-Zusammenfassung; einmalig, überspringbar, im Profil erneut aufrufbar (E2E `31-onboarding`). F-RSVP-05 AK2 (CSV-Export für Verantwortliche und Rudel-Admins, Audit) mit E2E `32-teilnehmer-export`. A6 Google-Kalender (F-CAL-02) als optionales Modul `gcal`: Service Account verschlüsselt in der DB, Kalender je Rudel/Abteilung/gemeinsam, nur Vereins- und offene Rudel-Termine, Verwaltung unter `/admin/google-kalender`, Anleitung `docs/betrieb/google-kalender.md`; getestet gegen ein gemocktes Google. Abweichungen: im Onboarding nur der Anzeigename, Freigaben je Feld über den Link „Profil bearbeiten“, kein Profilbild (AK2, gibt es noch nicht); der Modul-Schalter kommt mit dem Admin-Bereich (P11); bis dahin ist `gcal` aus, solange nichts eingerichtet ist. Offen wie oben: iOS/Android, i18n, Maestro.
+
 | # | Scheibe | Spec | Besonderheiten |
 |---|---|---|---|
 | P1 | Verzeichnis und Profil | F-MEM | Projektionen `sync_member_public` und `sync_member_rudel_field`; `consent_log` |
@@ -252,6 +254,7 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.7 | 2026-10-15 | Stand in § 5 um Mail-Digest (A5), Onboarding (P10), Teilnehmer-Export (F-RSVP-05) und Google-Kalender (A6) ergänzt |
 | 0.6 | 2026-10-15 | Stand in § 5 um Wartung, Systemhinweise (F-ADM-10) und Gäste (A4) ergänzt |
 | 0.5 | 2026-10-15 | Stand der Umsetzung in § 5 um A1 (Mitfahrten) ergänzt |
 | 0.4 | 2026-10-12 | P5 um selbstlöschende Nachrichten (F-CHAT-09) ergänzt; F8 um verschlüsselte Datenträger und Backups (NF-SEC-04) |
