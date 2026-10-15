@@ -21,7 +21,7 @@ Der Hoster verarbeitet in eurem Auftrag Daten auf seinen Servern. Dafür braucht
 | Google Cloud | Cloud Data Processing Addendum, in den Kontoeinstellungen/ der Konsole annehmen |
 
 Ablegen: Vertrag, Datum, Ansprechperson in der Dokumentation des Vereins. Dasselbe gilt für weitere Dienstleister in der Kette:
-**Mailversand** (SMTP-Anbieter), **Objektspeicher für Backup-Kopien**, **Domain/DNS**-Anbieter, ggf. der
+**Mailversand** (SMTP-Anbieter), **Objektspeicher für Anhänge** und **für Backup-Kopien**, **Domain/DNS**-Anbieter, ggf. der
 Überwachungsdienst (er sieht nur die Adresse und die Erreichbarkeit, keine Vereinsdaten).
 
 ## 2. Serverstandort
@@ -68,6 +68,22 @@ das laufende System oder Personen mit Server-Zugang.
 Das gehört in die Datenschutzerklärung des Vereins (und in den Hinweis der App beim Einschalten selbstlöschender Nachrichten).
 Die genauen Fristen stehen in der Spezifikation (§ 10.4); einzelne Fristen setzt die Software mit späteren Versionen um, prüft
 den Stand in den Release-Hinweisen.
+
+## Anhänge
+
+Fotos, Dokumente und GPX-Strecken liegen im **Object Storage des Vereins** ([Anhänge](anhaenge.md)), nicht beim Anbieter der App.
+Der Anbieter des Speichers ist Auftragsverarbeiter: AVV abschließen (siehe oben), Standort in der EU, Bucket privat. Die
+Dateien sind nicht Ende-zu-Ende-verschlüsselt; wer Zugang zum Bucket und zur `.env` hat, kann sie lesen. Die Backups des Vereinsservers
+enthalten nur die Metadaten, nicht die Dateien ([Backups](backups.md#anhänge-im-object-storage)).
+
+Der Server bereinigt Anhänge vor dem Speichern:
+
+- **Bilder** werden von EXIF- und GPS-Angaben befreit (Aufnahmeort, Zeit, Gerät).
+- **GPX-Dateien** verlieren Zeitstempel, Herzfrequenz und ähnliche Sensordaten; es bleibt die Strecke.
+
+Ohne Object Storage gibt es keine Anhänge, dann entfällt dieser Abschnitt. Die Speicherdauer richtet sich nach dem Beitrag, an dem
+ein Anhang hängt; gelöschte Anhänge bleiben bei aktivierter Versionierung am Bucket bis zum Ablauf der Lebenszyklus-Regel erhalten
+(in die Datenschutzerklärung aufnehmen).
 
 ## 6. Dokumentation, die ihr braucht
 

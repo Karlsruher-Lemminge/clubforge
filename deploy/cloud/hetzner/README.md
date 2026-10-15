@@ -75,6 +75,34 @@ Die Vorlage nimmt auch Vereinsdesign und erste Admin-Person entgegen (`logo`, `c
 `terraform.tfvars.example`); die ausführliche Anleitung dazu steht in
 [docs/betrieb/vom-konto-zum-verein.md](../../../docs/betrieb/vom-konto-zum-verein.md).
 
+## Object Storage für Anhänge (optional)
+
+Fotos, Dokumente und GPX-Strecken liegen im Object Storage; ohne ihn gibt es keine Anhänge, alles andere läuft
+([docs/betrieb/anhaenge.md](../../../docs/betrieb/anhaenge.md)). Die Vorlage legt den Bucket **nicht** an (Object Storage
+verwaltet Hetzner getrennt vom Server, in der Konsole bzw. über die S3-Schnittstelle). Bucket und Zugangsschlüssel entstehen von Hand:
+
+1. Konsole, Projekt, **Object Storage, Bucket erstellen**: Standort in der EU (`fsn1`, `nbg1`, `hel1`), Name z. B.
+   `mein-verein-anhaenge`, privat. Ein eigener Bucket, nicht der der Backups.
+2. **Sicherheit, S3-Zugangsdaten, Zugangsdaten erstellen**: Access Key und Secret Key (der Secret Key erscheint nur einmal) in den
+   Passwortmanager.
+3. In der `terraform.tfvars` eintragen (Endpunkt = `https://<Standort>.your-objectstorage.com`):
+
+   ```
+   s3_endpoint   = "https://fsn1.your-objectstorage.com"
+   s3_region     = "fsn1"
+   s3_bucket     = "mein-verein-anhaenge"
+   s3_access_key = "ACCESS-KEY"
+   s3_prefix     = "anhaenge"     # optional
+   ```
+
+4. **Secret Key:** Variable `s3_secret_key` (sensitiv, am besten `export TF_VAR_s3_secret_key=…`) reicht ihn ins user-data durch; dort
+   ist er beim Anbieter und auf dem Server lesbar. Sicherer: weglassen und nach der Installation `CF_S3_SECRET_KEY=…` in
+   `/opt/clubforge/deploy/.env` ergänzen, dann `docker compose up -d api worker`.
+5. Prüfen: `sudo -u clubforge /opt/clubforge/deploy/check.sh`, Abschnitt „Anhänge (Object Storage)“.
+
+Den Bucket später nachzurüsten geht ohne Neubau des Servers: Werte direkt in die `.env` eintragen (ein `tofu apply` ändert das
+user-data eines laufenden Servers nicht, siehe oben).
+
 ## Hinweise
 
 - **IPv6:** Der Server bekommt eine IPv6-Adresse (`tofu output ipv6`). Die Vorlage setzt nur A-Einträge. Einen AAAA-Eintrag nur

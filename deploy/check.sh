@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gesundheitsprüfung: Image und Version, DNS, Zertifikat, alle drei Endpunkte, Instanz-Manifest, Version, Dienste, Backup, Platte.
+# Gesundheitsprüfung: Image und Version, DNS, Zertifikat, alle drei Endpunkte, Instanz-Manifest, Version, Dienste, Backup, Anhänge (falls eingerichtet), Platte.
 # Aufruf: deploy/check.sh [--wait SEKUNDEN] [--no-dns]
 #   --wait N    bis zu N Sekunden auf die Erreichbarkeit warten (nach der Installation: Zertifikat und Zitadel brauchen Zeit)
 #   --no-dns    DNS-Vergleich überspringen (z. B. im Testaufbau ohne öffentliche Namen)
@@ -70,6 +70,7 @@ run_img="$(dc ps --format '{{.Image}}' api 2>/dev/null | head -n 1)"
 
 section "Dienste ($(project))"
 want="postgres zitadel-api zitadel-login powersync api worker caddy"
+case ",$(envget COMPOSE_PROFILES)," in *,s3,*) want="$want s3" ;; esac
 running="$(dc ps --status running --services 2>/dev/null)"
 for s in $want; do
 	if printf '%s\n' "$running" | grep -qx "$s"; then ok "$s läuft"; else bad "$s läuft nicht (docker compose ps -a in deploy/)"; fi
@@ -179,6 +180,19 @@ else
 	hint "Noch kein Backup gelaufen ($bdir/.last-success fehlt): deploy/backup.sh ausführen"
 fi
 [ ! -e /root/clubforge-backup-key.txt ] || hint "/root/clubforge-backup-key.txt liegt noch auf dem Server: in den Passwortmanager kopieren und löschen"
+
+section "Anhänge (Object Storage)"
+if [ -z "$(envget CF_S3_ENDPOINT)" ]; then
+	echo "  [ INFO ]  Anhänge: nicht eingerichtet (CF_S3_ENDPOINT leer; alles andere läuft, die App blendet die Knöpfe aus)"
+else
+	s3_out="$(dc exec -T api python -m clubforge.storage check 2>&1)" && s3_rc=0 || s3_rc=$?
+	s3_msg="$(printf '%s' "$s3_out" | tail -n 1 | cut -c1-160)"
+	case "$s3_rc" in
+	0) ok "Anhänge: Testobjekt in $(envget CF_S3_BUCKET) geschrieben, gelesen und gelöscht" ;;
+	2) hint "Anhänge: Server meldet \"nicht eingerichtet\" trotz CF_S3_ENDPOINT (Zugangsdaten vollständig? docker compose up -d --force-recreate api worker)" ;;
+	*) bad "Anhänge: Prüfung fehlgeschlagen: ${s3_msg:-keine Ausgabe} (docs/betrieb/anhaenge.md)" ;;
+	esac
+fi
 
 section "Platte"
 used="$(df -P / | awk 'NR==2 {gsub("%",""); print $5}')"
