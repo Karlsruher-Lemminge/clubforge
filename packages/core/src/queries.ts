@@ -24,6 +24,15 @@ const RIDE_SUMMARY = (me: string) => `
             FROM ride_passenger p JOIN ride r ON r.id = p.ride_id LEFT JOIN member dm ON dm.id = r.driver_id
             WHERE p.member_id = ${me} AND r.occurrence_id = o.id AND r.status = 'active') AS my_ride`;
 
+/** Kennzahlen der Strecke eines Termins für die Liste (eigene vor denen des Events); `occ`/`ev` sind SQL-Ausdrücke für die IDs. */
+export const ROUTE_BADGE = (occ: string, ev: string) => `
+  (SELECT json_object('distance_m', r.distance_m, 'ascent_m', r.ascent_m, 'is_loop', r.is_loop, 'has_profile', r.profile <> '[]')
+     FROM route r WHERE r.status = 'ok' AND ((r.owner_type = 'occurrence' AND r.owner_id = ${occ})
+       OR (r.owner_type = 'event' AND r.owner_id = ${ev}
+           AND NOT EXISTS (SELECT 1 FROM route o2 WHERE o2.owner_type = 'occurrence' AND o2.owner_id = ${occ}
+                           AND o2.status = 'ok')))
+     ORDER BY r.owner_type = 'occurrence' DESC, r.created_at LIMIT 1) AS route_badge`;
+
 /** Kommende Termine mit eigener Zusage, Belegung, Mitfahrten und offenen Commands. */
 export const Q_UPCOMING = `
   SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason,
@@ -33,7 +42,7 @@ export const Q_UPCOMING = `
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
          s.going, s.maybe, s.waitlist,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
-         e.color, ${EVENT_GROUPS}, ${RIDE_SUMMARY('?1')}
+         e.color, ${EVENT_GROUPS}, ${RIDE_SUMMARY('?1')}, ${ROUTE_BADGE('o.id', 'e.id')}
   FROM occurrence o
   JOIN event e ON e.id = o.event_id
   LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = ?1
@@ -519,3 +528,44 @@ export const Q_NEWS_TARGETS = `
 /** Darf ich „Wichtig“ verschicken (Vereinsrolle mit Freigabe)? Nur Hinweis; die Empfängerzahl kommt vom Server. */
 export const Q_MAY_SEND_IMPORTANT = `
   SELECT count(*) AS n FROM member_role mr JOIN club_role r ON r.id = mr.club_role_id WHERE mr.member_id = ?1 AND r.may_send_important = 1`;
+
+// ------------------------------------------------------------------------------------------------- Anhänge
+
+/** Spalten eines Anhangs samt Strecke (GPX); `pending` > 0, solange `attachment.add` noch nicht beim Server ist. */
+const ATTACHMENT_COLUMNS = `
+  a.id, a.file_id, a.owner_type, a.owner_id, a.kind, a.mime, a.size, a.name, a.width, a.height, a.has_preview, a.sort,
+  a.created_by, a.created_at,
+  r.id AS route_id, r.name AS route_name, r.status AS route_status, r.distance_m, r.ascent_m, r.descent_m, r.ele_min,
+  r.ele_max, r.is_loop, r.start_lat, r.start_lon, r.end_lat, r.end_lon, r.line, r.profile, r.point_count, r.trimmed_m,
+  r.had_timestamps AS route_had_timestamps,
+  (SELECT count(*) FROM pending_command p WHERE p.target_id = a.id) AS pending`;
+
+/** Anhänge eines Besitzers; ?1 = owner_type, ?2 = owner_id. */
+export const Q_ATTACHMENTS_OF_OWNER = `
+  SELECT ${ATTACHMENT_COLUMNS}
+  FROM attachment a LEFT JOIN route r ON r.attachment_id = a.id
+  WHERE a.owner_type = ?1 AND a.owner_id = ?2
+  ORDER BY a.sort, a.created_at`;
+
+/** Anhänge eines Termins und seines Events (F-EVT-10); ?1 = Termin, ?2 = Event. Die Strecken-Regel wendet `mergeOccurrenceAttachments` an. */
+export const Q_ATTACHMENTS_OF_OCCURRENCE = `
+  SELECT ${ATTACHMENT_COLUMNS}
+  FROM attachment a LEFT JOIN route r ON r.attachment_id = a.id
+  WHERE (a.owner_type = 'occurrence' AND a.owner_id = ?1) OR (a.owner_type = 'event' AND a.owner_id = ?2)
+  ORDER BY a.owner_type = 'occurrence' DESC, a.sort, a.created_at`;
+
+/** Anhänge aller Nachrichten einer Unterhaltung (F-CHAT-03 AK7); ?1 = Unterhaltung. */
+export const Q_ATTACHMENTS_OF_CONVERSATION = `
+  SELECT ${ATTACHMENT_COLUMNS}
+  FROM message m JOIN attachment a ON a.owner_type = 'message' AND a.owner_id = m.id
+  LEFT JOIN route r ON r.attachment_id = a.id
+  WHERE m.conversation_id = ?1
+  ORDER BY a.sort, a.created_at`;
+
+/** Profilbilder aller Mitglieder, die eines haben: eine Abfrage für alle Avatare in Listen (F-MEM-04). */
+export const Q_MEMBER_PHOTOS = `SELECT owner_id AS member_id, id FROM attachment WHERE owner_type = 'member' AND kind = 'image' ORDER BY created_at`;
+
+/** Erstes Bild je Neuigkeit für das Vorschaubild auf Karten. */
+export const Q_NEWS_THUMBS = `
+  SELECT owner_id AS news_post_id, id FROM attachment
+  WHERE owner_type = 'news_post' AND kind = 'image' AND has_preview = 1 ORDER BY sort, created_at`;

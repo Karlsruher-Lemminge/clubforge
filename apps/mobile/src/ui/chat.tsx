@@ -4,6 +4,8 @@
  * Senden ist optimistisch und offline möglich; verbindlich entscheidet der Server (Rechte nur als Hinweis).
  */
 import {
+  addAttachments,
+  ATTACH_LIMITS,
   blockMember,
   deleteMessage,
   editMessage,
@@ -24,11 +26,13 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useTerms } from '../clubs/branding';
+import { type AttachmentRow, useConversationAttachments, useUploads } from '../attachments';
 import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks } from '../data';
 import { useSession, useMe } from '../session';
 import { FS } from './fonts';
 import { CornerUpLeft, ListChecks, SendHorizontal, X } from './icons';
 import { Avatar, Button, EmptyState, Loading, Muted, Row, Text, TextInput } from './kit';
+import { AttachIconButton, AttachmentBlock, StagedList } from './attachments';
 import { PollCard } from './poll';
 import { focusRing, type Theme, useTheme } from './theme';
 
@@ -94,6 +98,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
   const [noMoreOlder, setNoMoreOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  const uploads = useUploads();
+  const attachments = useConversationAttachments(conversationId);
   const atBottom = useRef(true);
   // Lesestand beim Öffnen: davor liegende Nachrichten sind „gelesen“, danach beginnt die Markierung „Neu“
   const readSnapshot = useRef<string | null>(null);
@@ -121,7 +127,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     setEditing(null);
     setPicked({});
     setHint(null);
-  }, [conversationId]);
+    uploads.clear();
+  }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Entwurf laden (einmal je Unterhaltung) und mit kleiner Verzögerung speichern (F-CHAT-03 AK11)
   useEffect(() => {
@@ -218,6 +225,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     setReply(null);
     setEditing(null);
     setHint(null);
+    uploads.clear();
     void saveDraft(db, conversationId, '');
   };
 
@@ -237,6 +245,9 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
       return;
     }
     atBottom.current = true;
+    if (uploads.busy) return;
+    // Erst die Nachricht, dann je Datei `attachment.add`: die Queue arbeitet in dieser Reihenfolge ab
+    const files = uploads.uploaded;
     void sendMessage(db, me, conversationId, body, {
       replyTo: reply?.id ?? null,
       mentionIds,
@@ -244,7 +255,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
       occurrenceId: eventChat && !conv ? occurrenceId : undefined,
       rideId: rideChat,
       newsPostId: !conv ? newsPostId : undefined,
-    });
+    }).then((id) => (files.length ? addAttachments(db, me, 'message', id, files) : undefined));
     resetComposer();
   };
 
@@ -364,11 +375,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
           open={picker === m.id}
           armed={armed?.startsWith(m.id) ? armed : null}
           revealed={!!shown[m.id]}
+          atts={attachments.get(m.id)}
           ctx={ctx}
         />
       );
     },
-    [data, me, picker, armed, shown, ctx],
+    [data, me, picker, armed, shown, ctx, attachments],
   );
 
   return (
@@ -421,6 +433,19 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
               </Pressable>
             </Row>
           ) : null}
+          {!editing && (uploads.items.length > 0 || uploads.notice) ? (
+            <View style={{ paddingHorizontal: 14, paddingTop: 8 }}>
+              <StagedList
+                uploads={uploads}
+                testID="chat-staged"
+                footer={
+                  uploads.uploaded.length > 0 && !draft.trim() ? (
+                    <Muted testID="chat-attach-hint">Schreib eine kurze Nachricht dazu – Anhänge ohne Text lassen sich nicht senden.</Muted>
+                  ) : null
+                }
+              />
+            </View>
+          ) : null}
           {options.length > 0 && mentionQuery !== null ? (
             <View testID="mention-options" style={[styles.options, { borderColor: t.border, backgroundColor: t.surface }]}>
               {options.map((o) => (
@@ -432,6 +457,14 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
             </View>
           ) : null}
           <View style={styles.composer}>
+            {!editing ? (
+              <AttachIconButton
+                testID="chat-attach"
+                label="Datei anhängen"
+                disabled={uploads.items.length >= ATTACH_LIMITS.message}
+                onPress={() => void uploads.pick({ slots: ATTACH_LIMITS.message - uploads.items.length })}
+              />
+            ) : null}
             {!editing && (conv ? conv.kind === 'dm' || conv.kind === 'event' || conv.kind === 'ride' || pollInRudel : eventChat || !!rideChat) ? (
               <Pressable
                 testID="poll-new-btn"
@@ -455,13 +488,13 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
             <Pressable
               testID="send"
               onPress={send}
-              disabled={!draft.trim()}
+              disabled={!draft.trim() || (!editing && uploads.busy)}
               accessibilityRole="button"
               accessibilityLabel={editing ? 'Änderung speichern' : 'Nachricht senden'}
-              accessibilityState={{ disabled: !draft.trim() }}
+              accessibilityState={{ disabled: !draft.trim() || (!editing && uploads.busy) }}
               style={({ pressed, ...st }) => [
                 styles.roundBtn,
-                { backgroundColor: t.primary, opacity: !draft.trim() ? 0.4 : pressed ? 0.8 : 1 },
+                { backgroundColor: t.primary, opacity: !draft.trim() || (!editing && uploads.busy) ? 0.4 : pressed ? 0.8 : 1 },
                 (st as { focused?: boolean }).focused && focusRing(t),
               ]}
             >
@@ -505,6 +538,8 @@ interface ItemProps {
   open: boolean;
   armed: string | null;
   revealed: boolean;
+  /** Anhänge der Nachricht (stabile Liste, solange sich der Inhalt nicht ändert) */
+  atts?: AttachmentRow[];
   ctx: ItemCtx;
 }
 
@@ -519,7 +554,7 @@ const WATCHED: (keyof Msg)[] = [
  * nur, was sich im Inhalt geändert hat (gemessen: das Neuzeichnen aller Zeilen war der größte Teil der Latenz im Chat).
  */
 const MessageItem = memo(
-  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, ctx }: ItemProps) {
+  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, atts, ctx }: ItemProps) {
     const { t, me, actions: a } = ctx;
     const counts = useMemo(() => {
       const out = new Map<string, { n: number; mine: boolean }>();
@@ -630,6 +665,9 @@ const MessageItem = memo(
                   </View>
                 ) : null}
                 {body}
+                {atts?.length && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden' ? (
+                  <AttachmentBlock rows={atts} compact imageSize={140} testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route' }} />
+                ) : null}
                 <Text style={{ color: mine ? t.onPrimary : t.muted, opacity: mine ? 0.85 : 1, fontSize: 11, alignSelf: 'flex-end' }}>
                   {fmtTime(m.created_at)}
                   {m.edited_at && !m.deleted_at ? ', bearbeitet' : ''}
@@ -688,7 +726,7 @@ const MessageItem = memo(
   },
   (p, n) =>
     p.ctx === n.ctx && p.mine === n.mine && p.grouped === n.grouped && p.dayBreak === n.dayBreak && p.firstUnread === n.firstUnread && p.open === n.open && p.armed === n.armed &&
-    p.revealed === n.revealed && WATCHED.every((k) => p.m[k] === n.m[k]),
+    p.revealed === n.revealed && p.atts === n.atts && WATCHED.every((k) => p.m[k] === n.m[k]),
 );
 
 const styles = StyleSheet.create({

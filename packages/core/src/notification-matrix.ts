@@ -41,6 +41,7 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('commitment_set_for_me', 'Zusagen', 'Zusage für mich gesetzt (durch andere)', 'PG'),
   row('reminder', 'Zusagen', 'Erinnerung vor Termin', 'P'),
   row('min_participants', 'Verantwortliche', 'Mindestteilnehmer nicht erreicht (24 h vorher)', 'PG'),
+  row('track_changed', 'Termine', 'Strecke an einem Termin hinzugefügt oder geändert', 'PG', 'Push nur, wenn der Termin in weniger als 24 Stunden beginnt'),
   row('chat_message', 'Unterhaltungen', 'Neue Nachricht in abonnierter Unterhaltung', 'P', 'Mehrere Nachrichten derselben Unterhaltung werden gebündelt'),
   row('direct_message', 'Unterhaltungen', 'Neue Direktnachricht', 'P'),
   row('mention', 'Unterhaltungen', '@Erwähnung / Antwort auf meine Nachricht', 'PMG', 'Mail nur, wenn die Unterhaltung nach 24 Stunden noch ungelesen ist; kommt auch bei „Stumm“'),

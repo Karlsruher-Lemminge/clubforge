@@ -334,6 +334,60 @@ const news_reaction = new Table(
   { indexes: { post: ['news_post_id'] } },
 );
 
+/**
+ * Anhänge (F-CHAT-03 AK7, F-EVT-10, F-NEWS-01, F-MEM-04). `owner_type`: event | occurrence | message | news_post | member;
+ * `kind`: image | file | gpx. Die Datei selbst liegt nur auf dem Server (Abruf über eine kurzlebige URL).
+ */
+const attachment = new Table(
+  {
+    file_id: column.text,
+    owner_type: column.text,
+    owner_id: column.text,
+    kind: column.text,
+    mime: column.text,
+    size: column.integer,
+    name: column.text,
+    width: column.integer,
+    height: column.integer,
+    has_preview: column.integer,
+    sort: column.integer,
+    created_by: column.text,
+    created_at: column.text,
+  },
+  { indexes: { owner: ['owner_type', 'owner_id'] } },
+);
+
+/** Strecke einer GPX-Datei (F-EVT-11): `line` = JSON [[lon, lat], …] (≤ 1000), `profile` = JSON [[distanz_m, höhe_m], …] (≤ 500). */
+const route = new Table(
+  {
+    attachment_id: column.text,
+    owner_type: column.text,
+    owner_id: column.text,
+    name: column.text,
+    status: column.text,
+    distance_m: column.integer,
+    ascent_m: column.integer,
+    descent_m: column.integer,
+    ele_min: column.integer,
+    ele_max: column.integer,
+    is_loop: column.integer,
+    /** JSON [minLon, minLat, maxLon, maxLat] */
+    bbox: column.text,
+    start_lat: column.real,
+    start_lon: column.real,
+    end_lat: column.real,
+    end_lon: column.real,
+    line: column.text,
+    profile: column.text,
+    point_count: column.integer,
+    trimmed_m: column.integer,
+    had_timestamps: column.integer,
+    created_at: column.text,
+    updated_at: column.text,
+  },
+  { indexes: { owner: ['owner_type', 'owner_id'] } },
+);
+
 /** Command-Queue (SPEC-v2 § 2.5): landet nur in der Upload-Queue, nicht in der lokalen Datenbank. */
 const command_queue = new Table({ name: column.text, payload: column.text, created_at: column.text }, { insertOnly: true });
 
@@ -385,6 +439,8 @@ export const AppSchema = new Schema({
   poll_result,
   news_post,
   news_reaction,
+  attachment,
+  route,
   command_queue,
   pending_command,
   command_result,

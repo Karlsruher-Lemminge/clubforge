@@ -84,6 +84,8 @@ export interface UpcomingRow extends RideSummary {
   color: string | null;
   /** JSON `[{id, name, color}]`: Rudel/Gruppen, für die der Termin gilt (leer bei Verein/privat) */
   groups: string | null;
+  /** JSON `{distance_m, ascent_m, is_loop, has_profile}` der Strecke des Termins (nur in der Liste) */
+  route_badge?: string | null;
 }
 
 export interface EventGroup {

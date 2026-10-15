@@ -49,6 +49,8 @@ export interface ClubManifest {
   auth: { issuer: string; client_id_native: string; redirect_uri_native: string | null };
   endpoints: { api: string; sync: string };
   modules: string[];
+  /** Server nimmt Anhänge, Bilder und Strecken an; `false` blendet die Knöpfe aus, vorhandene Anhänge bleiben sichtbar. */
+  attachments: boolean;
 }
 
 /** Heutiges Aussehen der App; fehlende Felder im Manifest werden damit gefüllt. */
@@ -183,6 +185,7 @@ export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
     auth: { issuer: httpsUrl(auth.issuer), client_id_native: clientId, redirect_uri_native: redirect ?? null },
     endpoints: { api: httpsUrl(endpoints.api), sync: httpsUrl(endpoints.sync) },
     modules: Array.isArray(raw.modules) ? raw.modules.filter((m): m is string => typeof m === 'string') : [],
+    attachments: raw.attachments === true,
   };
 }
 

@@ -27,6 +27,7 @@ import { type MyFieldRow, useMyConsentLog, useMyProfileFields, useProfile } from
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Avatar, Button, Card, Chip, DetailScreen, Group, ListRow, Loading, Section, Segmented, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { ProfilePhoto } from '../../src/ui/profile-photo';
 import { useTheme } from '../../src/ui/theme';
 
 const PLACEHOLDER: Partial<Record<ProfileField, string>> = {
@@ -222,6 +223,8 @@ export default function EditProfile() {
           </View>
           <Text testID="profile-ev-hint" style={{ fontSize: FS.sm, color: t.muted }}>Änderungen bitte an die Mitgliederverwaltung.</Text>
         </Card>
+
+        <ProfilePhoto name={row?.display_name} color={row?.avatar_color} />
 
         <Card testID="pf-display-name">
           <TextField testID="pf-display-name-input" label="Anzeigename" value={name} onChangeText={setName} maxLength={40} error={nameError} errorTestID="pf-display-name-error" />

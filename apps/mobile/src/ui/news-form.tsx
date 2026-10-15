@@ -6,16 +6,19 @@
  * schickt sie den Command mit genau dieser Zahl. Hat sich die Zahl inzwischen geändert, lehnt der Server ab und die
  * App fragt mit der neuen Zahl erneut.
  */
-import { type NewsInput, type NewsPublishMode } from '@clubforge/core';
+import { ACCEPT_FILES, ACCEPT_IMAGES, ATTACH_LIMITS, looksLikeImage, type NewsInput, type NewsPublishMode, type UploadResult } from '@clubforge/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useAttachmentsEnabled } from '../attachment-context';
+import { useOwnerAttachments, useUploads } from '../attachments';
 import { ApiError } from '../auth/types';
 import { useTerms } from '../clubs/branding';
 import { useMaySendImportant, useNewsTargets } from '../news';
 import { errorText } from '../online';
 import { useSession } from '../session';
 import { FS } from './fonts';
+import { AttachButton, AttachmentBlock, StagedList } from './attachments';
 import { Markdown } from './markdown';
 import { Button, Card, Chip, Section, SwitchRow, Text, TextField } from './kit';
 import { useTheme } from './theme';
@@ -66,7 +69,9 @@ export function toNewsInput(v: NewsValues): NewsInput {
 export const publishAt = (v: NewsValues): string | null => (v.publish === 'scheduled' ? localIso(v.publish_date, v.publish_time) : null);
 
 /**
- * `submit(values, confirm)` führt den Command aus; `confirm` ist die bestätigte Empfängerzahl (nur bei „Wichtig“).
+ * `submit(values, confirm, files)` führt den Command aus; `confirm` ist die bestätigte Empfängerzahl (nur bei „Wichtig“),
+ * `files` sind die schon hochgeladenen Anhänge, die der Aufrufer nach dem Speichern per `attachment.add` anhängt.
+ * `postId`: bei einer vorhandenen Neuigkeit, deren Anhänge hier entfernbar sind.
  * `published`: die Neuigkeit ist schon veröffentlicht (dann weder Veröffentlichung noch „Wichtig“ änderbar).
  */
 export function NewsForm({
@@ -75,12 +80,14 @@ export function NewsForm({
   submitLabel,
   submit,
   onCancel,
+  postId,
 }: {
   initial: NewsValues;
   published?: boolean;
   submitLabel: (mode: NewsPublishMode) => string;
-  submit: (v: NewsValues, confirm: number | null) => Promise<unknown>;
+  submit: (v: NewsValues, confirm: number | null, files: UploadResult[]) => Promise<unknown>;
   onCancel: () => void;
+  postId?: string;
 }) {
   const t = useTheme();
   const g = useTerms();
@@ -92,6 +99,13 @@ export function NewsForm({
   const [confirm, setConfirm] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const attachEnabled = useAttachmentsEnabled();
+  const uploads = useUploads();
+  const existing = useOwnerAttachments('news_post', postId ?? '').data;
+  const kindOf = (i: (typeof uploads.items)[number]) => i.result?.kind ?? (looksLikeImage(i.name) ? 'image' : 'file');
+  const live = uploads.items.filter((i) => i.status !== 'error');
+  const imageCount = existing.filter((a) => a.kind === 'image').length + live.filter((i) => kindOf(i) === 'image').length;
+  const fileCount = existing.filter((a) => a.kind !== 'image').length + live.filter((i) => kindOf(i) !== 'image').length;
   const set = <K extends keyof NewsValues>(k: K, x: NewsValues[K]) => {
     setV((p) => ({ ...p, [k]: x }));
     setConfirm(null);
@@ -111,7 +125,7 @@ export function NewsForm({
     setBusy(true);
     setError(null);
     try {
-      await submit(v, count);
+      await submit(v, count, uploads.uploaded);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'recipients_changed') {
         // Zahl hat sich geändert: mit der neuen Zahl erneut fragen
@@ -164,6 +178,28 @@ export function NewsForm({
           </Card>
         ) : null}
       </View>
+
+      {attachEnabled || existing.length ? (
+        <Section title="Bilder und Anhänge" testID="news-attachments">
+          {existing.length ? <AttachmentBlock rows={existing} canEdit testIDs={{ image: 'news-image', file: 'news-file' }} imageSize={96} /> : null}
+          <View style={wrap}>
+            <AttachButton
+              testID="news-attach-image"
+              label="Bild hinzufügen"
+              disabled={imageCount >= ATTACH_LIMITS.newsImages}
+              onPress={() => void uploads.pick({ accept: ACCEPT_IMAGES, slots: ATTACH_LIMITS.newsImages - imageCount })}
+            />
+            <AttachButton
+              testID="news-attach-file"
+              label="Datei anhängen"
+              disabled={fileCount >= ATTACH_LIMITS.newsFiles}
+              onPress={() => void uploads.pick({ accept: ACCEPT_FILES, slots: ATTACH_LIMITS.newsFiles - fileCount })}
+            />
+          </View>
+          <StagedList uploads={uploads} testID="news-staged" />
+          {uploads.items.length ? <Text style={{ fontSize: FS.sm, color: t.muted }}>Die Anhänge werden mit der Neuigkeit gespeichert.</Text> : null}
+        </Section>
+      ) : null}
 
       <Section title="Wer bekommt die Neuigkeit?">
         <View style={wrap}>
@@ -241,7 +277,7 @@ export function NewsForm({
         </Card>
       ) : null}
       <View style={wrap}>
-        <Button testID="news-submit" label={submitLabel(v.publish)} disabled={!valid || busy || (confirm !== null && needsConfirm)} onPress={onSubmit} />
+        <Button testID="news-submit" label={submitLabel(v.publish)} disabled={!valid || busy || uploads.busy || (confirm !== null && needsConfirm)} onPress={onSubmit} />
         <Button kind="ghost" label="Abbrechen" onPress={onCancel} />
       </View>
     </View>

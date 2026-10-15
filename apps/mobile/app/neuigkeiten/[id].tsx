@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useOwnerAttachments } from '../../src/attachments';
 import { useEventChatPreview } from '../../src/data';
 import { useNewsPost } from '../../src/news';
 import { errorText, runOnline } from '../../src/online';
@@ -11,6 +12,7 @@ import { useMe, useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { MessageCircle } from '../../src/ui/icons';
 import { Button, DetailScreen, EmptyState, Group, ListRow, Loading, StatusPill, Text } from '../../src/ui/kit';
+import { AttachmentBlock } from '../../src/ui/attachments';
 import { Markdown } from '../../src/ui/markdown';
 import { NewsReactions, newsMeta } from '../../src/ui/news';
 import { useTheme } from '../../src/ui/theme';
@@ -22,6 +24,7 @@ export default function NewsDetail() {
   const { auth } = useSession();
   const { post, isLoading } = useNewsPost(id);
   const preview = useEventChatPreview(newsChatId(id));
+  const attachments = useOwnerAttachments('news_post', id).data;
   const [armed, setArmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,6 +59,11 @@ export default function NewsDetail() {
     >
       <View style={{ gap: 20, maxWidth: 720 }}>
         <Markdown testID="news-body-view" source={post.body} />
+        {attachments.length ? (
+          <View testID="news-attachments">
+            <AttachmentBlock rows={attachments} imageSize={160} testIDs={{ image: 'news-image', file: 'news-file' }} />
+          </View>
+        ) : null}
         {post.edited_at ? <Text style={{ fontSize: FS.xs, color: t.muted }}>{`Bearbeitet am ${fmtDay(post.edited_at)}, ${fmtTime(post.edited_at)}`}</Text> : null}
         {post.published ? <NewsReactions newsId={post.id} raw={post.reactions} /> : null}
         {post.published && post.comments_enabled ? (
