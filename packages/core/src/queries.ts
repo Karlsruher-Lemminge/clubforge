@@ -13,12 +13,13 @@ const EVENT_GROUPS = `(SELECT json_group_array(json_object('id', r.id, 'name', r
 /**
  * Mitfahrten eines Termins in Kurzform (F-RIDE-02 AK5/AK6): aktive Fahrten, freie Plätze, Mitfahrende der eigenen
  * Fahrt (NULL = ich fahre nicht) und die eigene Mitfahrt als JSON {driver, depart_at, point}. `me` ist der Platzhalter.
+ * Belegung aus `ride.taken`: Bei eingeschränkter Teilnehmerliste sind die Mitfahrenden nicht auf dem Gerät.
  */
 const RIDE_SUMMARY = (me: string) => `
          (SELECT count(*) FROM ride r WHERE r.occurrence_id = o.id AND r.status = 'active') AS rides,
-         (SELECT sum(max(r.seats - (SELECT count(*) FROM ride_passenger p WHERE p.ride_id = r.id), 0))
+         (SELECT sum(max(r.seats - r.taken, 0))
             FROM ride r WHERE r.occurrence_id = o.id AND r.status = 'active') AS ride_free,
-         (SELECT (SELECT count(*) FROM ride_passenger p WHERE p.ride_id = r.id)
+         (SELECT r.taken
             FROM ride r WHERE r.occurrence_id = o.id AND r.status = 'active' AND r.driver_id = ${me}) AS my_ride_passengers,
          (SELECT json_object('driver', dm.display_name, 'depart_at', r.depart_at, 'point', r.meeting_point)
             FROM ride_passenger p JOIN ride r ON r.id = p.ride_id LEFT JOIN member dm ON dm.id = r.driver_id
@@ -79,7 +80,7 @@ export const Q_PARTICIPANTS = `
 export const Q_RIDES = `
   SELECT r.id, r.driver_id, r.depart_at, r.meeting_point, r.place_id, pl.name AS place_name, r.seats, r.note, r.return_at,
          r.status, r.cancel_reason, m.display_name AS driver_name, m.avatar_color AS driver_color,
-         (SELECT count(*) FROM ride_passenger p WHERE p.ride_id = r.id) AS taken,
+         r.taken,
          (SELECT json_group_array(json_object('id', x.member_id, 'name', x.display_name, 'color', x.avatar_color))
             FROM (SELECT p.member_id, pm.display_name, pm.avatar_color FROM ride_passenger p
                   LEFT JOIN member pm ON pm.id = p.member_id WHERE p.ride_id = r.id ORDER BY p.joined_at) x) AS passengers,

@@ -482,24 +482,34 @@ export async function cancelRide(db: AbstractPowerSyncDatabase, rideId: string, 
 export async function joinRide(db: AbstractPowerSyncDatabase, me: string, rideId: string) {
   await db.writeTransaction(async (tx) => {
     const id = ridePassengerId(rideId, me);
-    if (!(await tx.getOptional('SELECT id FROM ride_passenger WHERE id = ?', [id])))
+    if (!(await tx.getOptional('SELECT id FROM ride_passenger WHERE id = ?', [id]))) {
       await tx.execute('INSERT INTO ride_passenger (id, ride_id, member_id, joined_at) VALUES (?, ?, ?, ?)', [id, rideId, me, nowIso()]);
+      await tx.execute('UPDATE ride SET taken = taken + 1 WHERE id = ?', [rideId]);
+    }
     await enqueue(tx, 'ride.join', { ride_id: rideId }, rideId);
   });
 }
 
 export async function leaveRide(db: AbstractPowerSyncDatabase, me: string, rideId: string) {
   await db.writeTransaction(async (tx) => {
-    await tx.execute('DELETE FROM ride_passenger WHERE id = ?', [ridePassengerId(rideId, me)]);
+    await dropPassenger(tx, rideId, me);
     await enqueue(tx, 'ride.leave', { ride_id: rideId }, rideId);
   });
 }
 
 export async function removePassenger(db: AbstractPowerSyncDatabase, rideId: string, memberId: string) {
   await db.writeTransaction(async (tx) => {
-    await tx.execute('DELETE FROM ride_passenger WHERE id = ?', [ridePassengerId(rideId, memberId)]);
+    await dropPassenger(tx, rideId, memberId);
     await enqueue(tx, 'ride.remove_passenger', { ride_id: rideId, member_id: memberId }, rideId);
   });
+}
+
+/** Mitfahrende:n lokal austragen; die Belegung (`ride.taken`) zählt der Server, bis zum Sync hier mit. */
+async function dropPassenger(tx: Transaction, rideId: string, memberId: string) {
+  const id = ridePassengerId(rideId, memberId);
+  if (!(await tx.getOptional('SELECT id FROM ride_passenger WHERE id = ?', [id]))) return;
+  await tx.execute('DELETE FROM ride_passenger WHERE id = ?', [id]);
+  await tx.execute('UPDATE ride SET taken = max(taken - 1, 0) WHERE id = ?', [rideId]);
 }
 
 // ---------------------------------------------------------------- Rudel (F-RUD)
