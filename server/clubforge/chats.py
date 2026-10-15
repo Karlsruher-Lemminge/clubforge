@@ -40,6 +40,8 @@ def event_chat_id(occurrence_id: UUID) -> UUID:
 
 def ride_chat_id(ride_id: UUID) -> UUID:
     return stable("ride_chat", ride_id)
+
+
 def news_chat_id(news_post_id: UUID) -> UUID:
     return stable("news_chat", news_post_id)
 
@@ -175,6 +177,8 @@ def _is_moderator(conn: Connection, actor: UUID, conv) -> bool:
 def _in_ride(conn: Connection, actor: UUID, ride_id: UUID) -> bool:
     """Fährt die Person (noch) mit bzw. fährt sie selbst? Frühere Mitfahrende stehen nur in participant_ids."""
     return bool(conn.execute(text("SELECT cf_ride_people(:r) ? CAST(:m AS text)"), {"r": ride_id, "m": actor}).scalar())
+
+
 def _news_author(conn: Connection, news_post_id: UUID) -> UUID | None:
     return conn.execute(text("SELECT author_id FROM news_post WHERE id = :n"), {"n": news_post_id}).scalar_one_or_none()
 

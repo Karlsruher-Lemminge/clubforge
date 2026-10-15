@@ -1,7 +1,7 @@
 # Lemmingbau – Spezifikation
 
 >
-> Status: **Entwurf v0.7** · Stand: 2026-10-12 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
+> Status: **Entwurf v0.8** · Stand: 2026-10-15 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
 >
 > **Plattform/Open Source**: Lemmingbau ist die Instanz der Lemminge auf Basis des Open-Source-Projekts **clubforge** (Arbeitstitel). Produkt vs. Instanz, Konfiguration, de/en, Erweiterungen, gemeinsame App und zentrale Dienste: [`docs/SPEC-plattform.md`](SPEC-plattform.md). Wo diese Spec „Rudel“, Vereinsfarben oder easyVerein nennt, ist das Instanz-Konfiguration bzw. ein Adapter.
 >
@@ -718,7 +718,7 @@ Legende: ✓ = erlaubt, (C) = laut Capability, (eig.) = nur eigene, – = nicht 
 | Inhalt melden | ✓ | ✓ | ✓ | ✓ |
 | Meldungen prüfen und entscheiden | – | – | ✓ im Rudel² | ✓ |
 | Schreibsperre verhängen | – | – | ✓ im Rudel | ✓ vereinsweit |
-| Neuigkeit schreiben | (C) | | (C) | (C)¹ |
+| Neuigkeit schreiben | (C) | | (C)⁴ | (C)¹ |
 | „Wichtig“-Mail an alle | – | | – | nur mit Rolle „Vorstand“ |
 | Rollen vergeben | – | | – | ✓ |
 | easyVerein-Abgleich, Konflikte | – | | – | ✓ |
@@ -729,6 +729,8 @@ Legende: ✓ = erlaubt, (C) = laut Capability, (eig.) = nur eigene, – = nicht 
 ² Außer bei Meldungen gegen Rudel-Admins dieses Rudels; die gehen an die Vereins-Admins (F-CHAT-08 AK4). Für das Prüfen gemeldeter Inhalte gilt die Ausnahme aus F-CHAT-08 AK5.
 
 ³ In Direktnachrichten, an denen die Person beteiligt ist, im Chat der eigenen Fahrt, im Event-Chat eigener Events und in den Kommentaren eigener Neuigkeiten.
+
+⁴ Bearbeiten und Löschen einer Neuigkeit darf nur die verfassende Person, löschen auch Vereins-Admins. Rudel-Admins entfernen Inhalte über die Moderation (F-CHAT-08).
 
 ---
 
@@ -759,6 +761,7 @@ Legende: **P** = Push, **M** = Mail sofort, **D** = im Digest, **G** = Glocke. D
 | Umfrage-Erinnerung (24 h vor Frist) | wer nicht abgestimmt hat | ✓ | – | – | ✓ | normal |
 | Neue Neuigkeit | Zielgruppe | ✓ | – | ✓ | ✓ | normal |
 | Neuigkeit „Wichtig“ | Zielgruppe | ✓ | ✓ (immer) | – | ✓ | normal |
+| Geplante Neuigkeit nicht veröffentlicht (Berechtigung fehlt) | Autor:in | – | – | – | ✓ | normal |
 | Beitrittsanfrage | Rudel-Admins | ✓ | – | – | ✓ | normal |
 | Beitritt bestätigt / abgelehnt, ins Rudel geholt | Betroffene:r | ✓ | – | – | ✓ | normal |
 | Strecke an einem Termin hinzugefügt oder geändert | Zusage dabei | ✓ wenn < 24 h | – | – | ✓ | normal |
@@ -1423,6 +1426,7 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.8 | 2026-10-15 | § 4.3 Fußnote ⁴: Neuigkeiten bearbeitet nur die verfassende Person, löschen auch Vereins-Admins; Rudel-Admins über die Moderation. § 5: „Geplante Neuigkeit nicht veröffentlicht“ (Glocke) |
 | 0.7 | 2026-10-12 | F-CHAT-09 selbstlöschende Nachrichten (Rechte § 4.3, Datenmodell, Löschfristen § 10.4); NF-SEC-04 Verschlüsselung von Server-Datenträgern, Object Storage und Backups; Ende-zu-Ende-Verschlüsselung bewusst nicht im Umfang (§ 1.3) |
 | 0.6 | 2026-10-12 | F-EVT-07 AK5: Ersteller sieht sein Event immer (Befund aus der Umsetzung von P3) |
 | 0.5 | 2026-10-11 | F-EVT-11 Strecken (GPX) mit Karte, Höhenprofil und Bereinigung; § 8.8 Karten (selbst gehostete OSM-Kacheln); F-CHAT-08 Inhalte melden (Zuständigkeit, Eskalation, Entscheidungen, Verhaltensregeln), F-ADM-06 erweitert; Rechte, Benachrichtigungen, Datenmodell, API, Datenschutz, Phasen und offene Punkte 11–12 entsprechend ergänzt |

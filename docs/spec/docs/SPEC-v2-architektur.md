@@ -1,6 +1,6 @@
 # Lemmingbau – Spezifikation, Teil B: Zielarchitektur „local-first“
 
-> Status: **Entwurf v0.8** · Stand: 2026-10-15 · Ergänzt [`SPEC.md`](SPEC.md)
+> Status: **Entwurf v0.9** · Stand: 2026-10-15 · Ergänzt [`SPEC.md`](SPEC.md)
 >
 > Mockup: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>
 >
@@ -409,6 +409,7 @@ Jeder Command schreibt seine Ereignisse in `domain_event` (§ 4.2). Die Nutzdate
 | `ReactionAdded` | `reaction.set` | notifications | Reaktion auf meine Nachricht (gebündelt) |
 | `PollCreated`, `PollClosed` | `poll.*` | notifications, search | Neue Umfrage |
 | `NewsPublished`, `NewsUpdated` | `news.*`, zeitgesteuerte Veröffentlichung | notifications, search, timeline | Neue Neuigkeit, „Wichtig“ |
+| `NewsPublishFailed`, `NewsDeleted` | zeitgesteuerte Veröffentlichung ohne Recht, `news.delete` | notifications | Hinweis an Autor:in; Glocke und offene Zustellungen der Neuigkeit abräumen |
 | `ReportCreated`, `ReportEscalated` | `report.create`, Eskalationsjob | notifications | Neue Meldung; Eskalation 48 h |
 | `ReportDecided`, `ContentModerated`, `SanctionImposed`, `SanctionLifted` | `report.decide`, `sanction.lift` | notifications, history | Ergebnis meiner Meldung; Moderation betrifft mich |
 | `RulesUpdated` | `admin.*` | notifications | Hinweis „Regeln geändert“ beim nächsten Öffnen |
@@ -709,6 +710,7 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.9 | 2026-10-15 | Ereignis-Katalog (§ 4.6): `NewsPublishFailed`, `NewsDeleted` |
 | 0.8 | 2026-10-15 | Mitfahrten wie umgesetzt (§ 2.3): Fahrt-Chat über `participant_ids` pro Person statt Bucket pro Fahrt; eigene Fahrten und Mitfahrten halten den Termin wie eine Zusage; Mitfahrende bei eingeschränkter Teilnehmerliste wie Zusagen |
 | 0.7 | 2026-10-15 | Command-Katalog (§ 4.5): Rechte von `poll.create` wie umgesetzt (Schreibrecht, `POLL_CREATE` nur in Kanal und Thema), `poll.vote` und `poll.add_option` wie Schreiben (gesperrtes Thema, Blockade) |
 | 0.6 | 2026-10-12 | Selbstlöschende Nachrichten (SPEC.md F-CHAT-09): Command `conversation.set_message_ttl`, Ereignis `MessagesExpired`; verschlüsselte Datenträger und Backups (SPEC.md NF-SEC-04) in § 9.1 und § 9.2 |
