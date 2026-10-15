@@ -282,6 +282,8 @@ export interface ConversationRow {
   ride_id: string | null;
   /** Fahrt-Chat: ich fahre (noch) mit bzw. selbst */
   in_ride: number | null;
+  /** Fahrt-Chat: Fahrer:in und aktuelle Mitfahrende (null ohne die Fahrt auf dem Gerät) */
+  ride_people: number | null;
   subject: string | null;
   participant_ids: string | null;
   participant_count: number;

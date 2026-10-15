@@ -153,7 +153,8 @@ const commitment = new Table(
 
 /**
  * Mitfahrten (F-RIDE): Angebote zu einem Termin; status active | cancelled | event_cancelled. Zeiten als ISO (UTC),
- * Rückfahrt rein informativ (null = keine). Mitfahrende mit ID stableId('ride_passenger', ride, member).
+ * Rückfahrt rein informativ (null = keine). Mitfahrende mit ID stableId('ride_passenger', ride, member); `taken` zählt sie
+ * auch dann, wenn sie bei eingeschränkter Teilnehmerliste nicht auf dem Gerät sind (Server-Trigger, Migration 0019).
  */
 const ride = new Table(
   {
@@ -168,6 +169,7 @@ const ride = new Table(
     status: column.text,
     cancel_reason: column.text,
     cancelled_at: column.text,
+    taken: column.integer,
     created_at: column.text,
   },
   { indexes: { occ: ['occurrence_id'] } },

@@ -151,8 +151,12 @@ einfügen (`_set_links` in `server/clubforge/events.py`).
 - Unterhaltungen (Migration `0007`): `message` und `message_reaction` tragen den Schlüssel ihrer Unterhaltung per
   Trigger – `rudel_id` (Kanal/Thema, Bucket pro Rudel), `participant_ids` (DM, Bucket pro Person) oder `aud_*` (Event-Chat,
   wie der Termin). Nie über `conversation_id IN (SELECT …)` filtern: das wäre ein Bucket pro Unterhaltung.
-- Mitfahrten (Migration `0014`): `ride` und `ride_passenger` übernehmen `aud_*` und `in_window` per Trigger vom Termin
-  (`cf_trg_occurrence_rides` reicht Änderungen weiter) und liegen in denselben Buckets wie der Termin. Fahrt-Chats
+- Mitfahrten (Migration `0014`, Review `0019`): Eigene Fahrten und Mitfahrten halten den Termin sichtbar wie eine Zusage
+  (`cf_visible_occurrence_ids`, `aud_always`). `cf_refresh_occurrence_audience` setzt die Zielgruppe von `ride` (wie der
+  Termin) und `ride_passenger` (wie Zusagen, dazu die Person, die fährt; die eigene Zeile über den Stream `me`). Die
+  Belegung zählt `ride.taken` (Trigger), weil Mitfahrende bei eingeschränkter Teilnehmerliste nicht auf jedem Gerät sind.
+  Die Ride-Commands sperren erst den Termin, dann die Fahrt: Ihre Trigger schreiben die Zielgruppe des Termins neu, eine
+  andere Reihenfolge verklemmt sich mit Zusagen. Fahrt-Chats
   (`conversation.kind = 'ride'`) tragen `participant_ids` zweifach: an der Unterhaltung alle, die je dabei waren (wächst
   nur, für den Bucket pro Person), an jeder Nachricht die Fahrenden zum Zeitpunkt des Schreibens (`cf_ride_people`,
   Trigger `cf_trg_message_scope`); die RLS von `message` prüft die Zeile. Wer aussteigt, behält so die alten Nachrichten,

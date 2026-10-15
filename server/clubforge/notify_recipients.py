@@ -368,7 +368,7 @@ def ride_info(conn: Connection, ride_id: UUID):
         text("""SELECT r.id, r.occurrence_id, r.driver_id, r.depart_at, r.meeting_point, r.seats, r.status,
                        r.cancel_reason, d.display_name AS driver, o.start_at, o.cancelled_at,
                        coalesce(o.title_override, e.title) AS title,
-                       (SELECT count(*) FROM ride_passenger p WHERE p.ride_id = r.id) AS taken
+                       r.taken
                 FROM ride r JOIN member d ON d.id = r.driver_id JOIN occurrence o ON o.id = r.occurrence_id
                 JOIN event e ON e.id = o.event_id WHERE r.id = :r"""), {"r": ride_id}).one_or_none()
 
@@ -388,7 +388,8 @@ def _name(conn: Connection, member_id) -> str:
 
 
 def carpool_new(ctx: Ctx) -> Iterable[Notice]:
-    """Neue Mitfahrt zu meinem Termin: Zusage „dabei“, ohne selbst zu fahren oder schon mitzufahren."""
+    """Neue Mitfahrt zu meinem Termin: Zusage „dabei“, ohne selbst zu fahren oder schon mitzufahren. Wer die Person,
+    die fährt, blockiert hat, bekommt nichts (wie bei Nachrichten, F-CHAT-06)."""
     r = ride_info(ctx.conn, ctx.aggregate_id)
     if r is None or r.status != "active" or r.cancelled_at is not None or r.start_at < ctx.now:
         return
@@ -397,16 +398,21 @@ def carpool_new(ctx: Ctx) -> Iterable[Notice]:
                 AND NOT EXISTS (SELECT 1 FROM ride x LEFT JOIN ride_passenger p ON p.ride_id = x.id
                                 WHERE x.occurrence_id = :o AND x.status = 'active'
                                   AND c.member_id IN (x.driver_id, p.member_id))
-                ORDER BY c.member_id"""), {"o": r.occurrence_id}).scalars()
+                  AND NOT EXISTS (SELECT 1 FROM member_block b WHERE b.member_id = c.member_id
+                                    AND b.blocked_member_id = :d)
+                ORDER BY c.member_id"""), {"o": r.occurrence_id, "d": r.driver_id}).scalars()
     body = f"{r.title}: {r.driver} fährt {fmt_when(r.depart_at)} ab {r.meeting_point}, {_free(r)}"
     for m in rows:
         yield Notice(m, "Neue Mitfahrt", body, f"/termin/{r.occurrence_id}", starts_at=r.start_at)
 
 
 def carpool_joined(ctx: Ctx) -> Iterable[Notice]:
-    """Jemand fährt bei mir mit / steigt aus: an die Person, die fährt."""
+    """Jemand fährt bei mir mit / steigt aus: an die Person, die fährt, außer sie hat die andere blockiert."""
     r = ride_info(ctx.conn, ctx.aggregate_id)
     if r is None or r.status == "cancelled":
+        return
+    if ctx.conn.execute(text("SELECT 1 FROM member_block WHERE member_id = :d AND blocked_member_id = :m"),
+                        {"d": r.driver_id, "m": _uuid(ctx.payload["member_id"])}).first():
         return
     who = _name(ctx.conn, ctx.payload["member_id"])
     title = f"{who} fährt bei dir mit" if ctx.ev.type == "RidePassengerJoined" else f"{who} steigt aus"

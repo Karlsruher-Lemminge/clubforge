@@ -167,6 +167,16 @@ def test_personas_sanity(vis):
     ole = PERSONAS["ole"]
     assert chats <= vis.synced(ole)["conversation"], "Fahrt-Chat fehlt (seed rides)"
     assert 0 < len(in_chat & vis.synced(ole)["message"]) < len(in_chat & s_mia["message"])
+    # Migration 0019: Eva und Pia sehen den Termin nur über die Fahrt (nicht im Rudel); bei eingeschränkter
+    # Teilnehmerliste sieht jemand die Fahrt, aber nicht die Mitfahrenden
+    occ = rows["ride"][stable("ride", "schwimmen-ehemals")]["occurrence_id"]
+    for k in ("eva", "pia"):
+        assert occ in vis.synced(PERSONAS[k])["occurrence"], k
+        assert not vis.event_base(PERSONAS[k], rows["occurrence"][occ]["event_id"]), k
+    restricted = stable("ride", "wettkampf-ada")
+    hidden = {i for i, x in rows["ride_passenger"].items() if x["ride_id"] == restricted}
+    assert hidden and any(vis.ride(m, restricted) and not any(vis.ride_passenger(m, i) for i in hidden)
+                          for m in rows["member"]), "eingeschränkte Teilnehmerliste ohne Fall (seed rides)"
 
 
 def test_polls_sanity(vis):
