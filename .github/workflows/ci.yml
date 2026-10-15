@@ -88,8 +88,11 @@ jobs:
         uses: ./.github/actions/stack-up
 
       - name: pytest inkl. Contract-Test
+        # Suchlatenz: Der CI-Runner ist nicht die Zielhardware (geteilte VM, ganzer Stack auf einem Host); das NF-Ziel
+        # bleibt p95 < 300 ms und gilt lokal als Standard. Hier nur im Job, nicht in compose.ci.yaml, weil die lokalen
+        # Stacks diese Datei mitladen
         run: |
-          $COMPOSE --profile tools run --rm -T tests \
+          $COMPOSE --profile tools run --rm -T -e CF_SEARCH_P95_MS=600 tests \
             pytest -q -p no:cacheprovider -ra --junitxml=/tmp/reports/junit.xml
 
       - name: Contract-Test muss gelaufen sein

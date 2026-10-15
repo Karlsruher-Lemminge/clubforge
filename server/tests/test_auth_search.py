@@ -57,16 +57,28 @@ def test_search_typo_finds_training(client):
 
 
 def test_search_latency_p95(client):
+    """NF-Ziel p95 < 300 ms (Zielserver < 100 ms). Erst aufwärmen, dann drei Runden; maßgeblich ist der Median der drei
+    p95, damit eine einzelne Lastspitze nicht entscheidet. CF_SEARCH_P95_MS hebt die Grenze dort an, wo nicht die
+    Zielhardware läuft (CI)."""
+    limit = float(os.environ.get("CF_SEARCH_P95_MS", "300"))
     t = token_for(PERSONAS["mia"])
-    took = []
-    for q in ["schwimen", "intervalle", "treffpunkt", "radausfahrt", "loipe", "kontrollwort", "bahn", "startplatz"] * 8:
+    words = ["schwimen", "intervalle", "treffpunkt", "radausfahrt", "loipe", "kontrollwort", "bahn", "startplatz"]
+
+    def took(q: str) -> float:
         r = client.get("/api/v1/search", params={"q": q}, headers={"Authorization": f"Bearer {t}"})
-        took.append(r.json()["took_ms"])
-    p95 = statistics.quantiles(took, n=20)[18]
+        return r.json()["took_ms"]
+
+    for q in words * 2:  # aufwärmen: Verbindungen, Abfragepläne, Caches
+        took(q)
+    rounds = [[took(q) for q in words * 12] for _ in range(3)]
+    p95s = [statistics.quantiles(r, n=20)[18] for r in rounds]
+    p95 = statistics.median(p95s)
+    every = [x for r in rounds for x in r]
     os.makedirs("/tmp/reports", exist_ok=True)
     with open("/tmp/reports/search.json", "w") as f:
-        json.dump({"p50_ms": statistics.median(took), "p95_ms": p95, "n": len(took)}, f)
-    assert p95 < 300  # Ziel auf dem Zielserver < 100 ms; auf dem Pi nur Richtwert
+        json.dump({"p50_ms": statistics.median(every), "p95_ms": p95, "p95_rounds_ms": p95s, "n": len(every),
+                   "limit_ms": limit}, f)
+    assert p95 < limit, p95s
 
 
 def test_logout_revokes(client):
