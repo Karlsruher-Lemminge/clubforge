@@ -35,6 +35,13 @@ test('Mitfahrt: Tom bietet an, Mia steigt zu, Tom sieht die Belegung, Mia steigt
   await expect(b.page.getByTestId(`ride-occupancy-${ride}`)).toHaveText('1 von 2 frei', { timeout: 30_000 });
   await synced(b.page);
 
+  // Fahrt-Chat (F-RIDE-04): Der Kopf zählt Fahrer:in und aktuelle Mitfahrende
+  await b.page.getByTestId(`ride-chat-${ride}`).click();
+  await b.page.getByTestId('composer').fill('Ich stehe am Eingang');
+  await b.page.getByTestId('send').click();
+  await expect(b.page.getByTestId('conversation-meta')).toHaveText('Fahrt, 2 Personen', { timeout: 30_000 });
+  await openOccurrence(b.page, id);
+
   // Tom sieht die Belegung und wer mitfährt
   await expect(a.page.getByTestId(`ride-occupancy-${ride}`)).toHaveText('1 von 2 frei', { timeout: 30_000 });
   await expect(a.page.getByTestId(`ride-passengers-${ride}`)).toContainText('Mia');
@@ -53,6 +60,10 @@ test('Mitfahrt: Tom bietet an, Mia steigt zu, Tom sieht die Belegung, Mia steigt
   await openOccurrence(a.page, id);
   await expect(a.page.getByTestId(`ride-occupancy-${ride}`)).toHaveText('2 von 2 frei', { timeout: 30_000 });
   await expect(a.page.getByTestId(`ride-passengers-${ride}`)).toHaveCount(0);
+  // Mia war im Chat, fährt aber nicht mehr mit
+  await a.page.getByTestId(`ride-chat-${ride}`).click();
+  await expect(a.page.getByTestId('conversation-meta')).toHaveText('Fahrt, 1 Person', { timeout: 30_000 });
+  await openOccurrence(a.page, id);
 
   // Tom sagt ab (F-RIDE-03); die Fahrt bleibt als abgesagt stehen, die Spec lässt sich mit denselben Fixtures wiederholen
   await a.page.getByTestId(`ride-cancel-${ride}`).click();
