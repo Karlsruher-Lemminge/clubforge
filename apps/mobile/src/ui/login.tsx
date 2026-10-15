@@ -21,7 +21,8 @@ export function LoginScreen({ reason }: { reason?: string }) {
   const { login } = useSession();
   const brand = useBranding();
   const { multi, active } = useClubs();
-  const privacyUrl = active?.manifest?.legal?.privacy ?? null;
+  // Im Web liefert dieselbe Herkunft die Seite immer, auch bevor ein Verein gespeichert ist (erster Besuch)
+  const privacyUrl = active?.manifest?.legal?.privacy ?? (Platform.OS === 'web' ? '/datenschutz' : null);
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [urlCode] = useState(errorCodeFromUrl);

@@ -18,6 +18,14 @@ async function cleanup() {
 // Store-Vorgabe „Konto löschen in der App“ (SPEC-v2 § 3.7) und Datenexport (SPEC.md § 10.5): Mia stellt über das Profil
 // eine Löschanfrage mit dem Wunsch, auch ihre Nachrichten-Inhalte zu löschen, und lädt ihren Export herunter. Ada sieht
 // die Anfrage unter den Löschanfragen und markiert sie als erledigt. Anonymisiert wird dabei nichts.
+test('Datenschutz: Die Anmeldeseite verlinkt die Datenschutzseite, auch beim ersten Besuch', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('login-privacy')).toBeVisible();
+  const res = await page.request.get('/datenschutz');
+  expect(res.status()).toBe(200);
+  expect(await res.text()).toContain('Deine Rechte');
+});
+
 test('Datenschutz: Mia stellt eine Löschanfrage und lädt ihren Export, Ada erledigt die Anfrage', async ({ browser }) => {
   await cleanup();
   try {
