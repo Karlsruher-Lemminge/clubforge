@@ -123,7 +123,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   `maps-data` (Baden-Württemberg rund 1 GB, Deutschland 7,4 GB; mit `--maxzoom 14` etwa die Hälfte), Caddy liefert sie
   unter `/maps/` aus. Halbjährlich mit `--force` aktualisieren; `update.sh` lässt die Karte unberührt, `check.sh` prüft
   sie. Siehe [docs/betrieb/karten.md](docs/betrieb/karten.md).
-- Das Image enthält `pdftoppm` (poppler-utils) für die PDF-Vorschau; Migration `0025` merkt sich deren Zustand.
+- PDF-Vorschau im eigenen Dienst `pdfrender` (dasselbe Image, ohne Netz, ohne Geheimnisse, schreibgeschützt, ohne
+  Rechte, eigener Benutzer, Speicher- und Prozessgrenze); der Worker reicht die Dateien über ein tmpfs-Volume durch.
+  Läuft `pdfrender` nicht, gibt es keine Vorschau (Hinweis im Log des Workers und in `check.sh`), sonst läuft alles
+  weiter. `update.sh` startet ihn mit. Migration `0025` merkt sich den Zustand der Vorschau.
+- Karten nur vom eigenen Server: `CF_MAPS_PMTILES`/`CF_MAPS_ASSETS` als volle URL schalten die Karte ab (keine
+  IP-Adressen an Dritte). `maps.sh` legt die Kacheln als `basemap-<Build>.pmtiles` ab, löscht die alte Datei erst nach
+  dem Umschalten, pinnt `go-pmtiles` per Digest und prüft die Prüfsumme der Schriften und Symbole.
 
 ## [0.1.1] - 2026-10-14
 

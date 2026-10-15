@@ -94,15 +94,23 @@ class S3:
 class Maps:
     """Kartenkacheln (SPEC.md § 8.8): eine PMTiles-Datei (Protomaps-Basemap) samt Schriften und Symbolen, selbst
     gehostet unter `/maps/` (Caddy, Volume `maps-data`, `deploy/maps.sh`). Ohne `CF_MAPS_PMTILES` zeigt die App Strecken
-    als Linie ohne Hintergrund. Pfade mit „/“ am Anfang gelten relativ zur öffentlichen Adresse."""
+    als Linie ohne Hintergrund. Nur Pfade mit „/“ am Anfang (relativ zur öffentlichen Adresse): Kacheln von einem
+    fremden Server gäben dort die IP-Adressen der Mitglieder preis; volle URLs schalten die Karte ab (`problem`)."""
 
     pmtiles: str = field(default_factory=lambda: os.environ.get("CF_MAPS_PMTILES", "").strip())
     assets: str = field(default_factory=lambda: (os.environ.get("CF_MAPS_ASSETS") or "/maps").rstrip("/"))
     build: str = field(default_factory=lambda: os.environ.get("CF_MAPS_BUILD", "").strip())
 
     @property
+    def problem(self) -> str | None:
+        for name, v in (("CF_MAPS_PMTILES", self.pmtiles), ("CF_MAPS_ASSETS", self.assets)):
+            if v and (not v.startswith("/") or v.startswith("//")):
+                return f"{name} muss ein Pfad auf dem eigenen Server sein (/…), keine URL: {v}"
+        return None
+
+    @property
     def enabled(self) -> bool:
-        return bool(self.pmtiles)
+        return bool(self.pmtiles) and self.problem is None
 
 
 @dataclass(frozen=True)

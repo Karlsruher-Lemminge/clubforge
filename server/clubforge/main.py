@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -20,7 +21,7 @@ from . import (
     version,
 )
 from .auth import CurrentPrincipal
-from .config import SERVER_VERSION
+from .config import SERVER_VERSION, settings
 from .db import tx
 from .errors import Problem, problem_handler
 
@@ -28,6 +29,8 @@ from .errors import Problem, problem_handler
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     files.ensure_bucket()  # Anhänge: Bucket anlegen, falls er fehlt (VaultS3); ohne S3 nichts
+    if settings.maps.problem:  # Karten nur vom eigenen Server; sonst ohne Karte (Manifest `maps: false`)
+        logging.getLogger("clubforge.maps").warning("Karte abgeschaltet: %s", settings.maps.problem)
     yield
 
 

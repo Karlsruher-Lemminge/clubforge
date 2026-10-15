@@ -27,11 +27,8 @@ import hmac
 import io
 import json
 import logging
+import os
 import re
-import resource
-import shutil
-import subprocess
-import tempfile
 import threading
 import time
 import warnings
@@ -48,7 +45,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
 
-from . import authz, gpx
+from . import authz, gpx, pdfrender
 from . import events as event_cmds
 from .auth import CurrentPrincipal
 from .chats import _check_can_post, _conversation, _is_moderator
@@ -609,66 +606,117 @@ def purge_files(now: datetime | None = None, batch: int = 200, only: list[UUID] 
 
 
 # ---------------------------------------------------------------- Worker: PDF-Vorschau
+# Gerendert wird im Dienst `pdfrender` (pdfrender.py: ohne Netz, ohne Geheimnisse); der Worker reicht die Datei über das
+# gemeinsame Verzeichnis durch, wartet mit Frist und macht aus dem PNG die WebP-Vorschau. Eigener Faden im Worker.
 
-PDFTOPPM = shutil.which("pdftoppm") or "/usr/bin/pdftoppm"
-PDF_TIMEOUT_S = 20  # Wanduhr je Datei; danach wird pdftoppm beendet
-PDF_CPU_S = 15
-PDF_MEMORY = 512 * 1024 * 1024  # Adressraum von pdftoppm
-PDF_OUTPUT = 64 * 1024 * 1024  # größte Datei, die pdftoppm schreiben darf
-PDF_RENDER_PX = 1024  # längere Seite beim Rendern, danach WebP ≤ PREVIEW_PX
-
-
-def _pdf_limits() -> None:
-    """Im Kindprozess vor exec: Grenzen gegen bösartige PDFs (Endlosschleifen, Speicher, riesige Ausgabe)."""
-    resource.setrlimit(resource.RLIMIT_AS, (PDF_MEMORY, PDF_MEMORY))
-    resource.setrlimit(resource.RLIMIT_CPU, (PDF_CPU_S, PDF_CPU_S))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (PDF_OUTPUT, PDF_OUTPUT))
+PDF_DIR = Path(os.environ.get("CF_PDFRENDER_DIR", "/pdfrender"))
+PDF_WAIT_S = 30  # Frist für eine Datei (pdfrender selbst bricht nach pdfrender.TIMEOUT_S ab)
+PDF_READY_S = 30  # so alt darf das Lebenszeichen von pdfrender sein
+PDF_STALE = timedelta(minutes=10)  # hängengebliebenes `rendering` wieder freigeben
+PDF_ATTEMPTS = 3
+_pdf_hint = {"off": False}
 
 
-def pdf_preview(data: bytes) -> bytes:
-    """Erste Seite als WebP (≤ 512 px). Feste Argumente, keine Shell, kein Netz (poppler lädt nichts nach), eigenes
-    Temp-Verzeichnis; wirft bei jedem Fehler (kaputt, Zeit- oder Speicherlimit)."""
-    with tempfile.TemporaryDirectory(prefix="cf-pdf-") as d:
-        src, out = Path(d) / "in.pdf", Path(d) / "page"
-        src.write_bytes(data)
-        subprocess.run([PDFTOPPM, "-f", "1", "-l", "1", "-singlefile", "-scale-to", str(PDF_RENDER_PX), "-png",
-                        str(src), str(out)],
-                       check=True, timeout=PDF_TIMEOUT_S, capture_output=True, stdin=subprocess.DEVNULL,
-                       env={"PATH": "/usr/bin:/bin"}, preexec_fn=_pdf_limits, cwd=d)
-        with Image.open(out.with_suffix(".png")) as im:
-            im.load()
-            return _webp(im.convert("RGB"), PREVIEW_PX)
+class PreviewRetry(Exception):
+    """Vorübergehend (pdfrender antwortet nicht rechtzeitig): später noch einmal versuchen."""
+
+
+def pdfrender_ready() -> bool:
+    try:
+        return time.time() - (PDF_DIR / "ready").stat().st_mtime < PDF_READY_S
+    except OSError:
+        return False
+
+
+def pdf_preview(file_id: UUID, data: bytes, wait: float = PDF_WAIT_S) -> bytes:
+    """Erste Seite als WebP (≤ 512 px) über pdfrender. Wirft `pdfrender.RenderError` (PDF unbrauchbar) oder
+    `PreviewRetry` (keine Antwort in der Frist)."""
+    fid = str(file_id)
+    src, png, err = PDF_DIR / "in" / f"{fid}.pdf", PDF_DIR / "out" / f"{fid}.png", PDF_DIR / "out" / f"{fid}.err"
+    part = src.with_suffix(".part")
+    part.write_bytes(data)
+    part.chmod(0o644)
+    part.replace(src)
+    deadline = time.time() + wait
+    try:
+        while time.time() < deadline:
+            if err.exists():
+                raise pdfrender.RenderError(err.read_text()[:200])
+            if png.exists():
+                try:
+                    im = _open_image(png.read_bytes())  # aus der Sandbox: wie ein Upload prüfen
+                except Problem as e:
+                    raise pdfrender.RenderError(e.detail) from None
+                if im is None or max(im.size) > 2 * pdfrender.RENDER_PX:
+                    raise pdfrender.RenderError("unerwartete Ausgabe")
+                return _webp(im.convert("RGB"), PREVIEW_PX)
+            time.sleep(0.2)
+        raise PreviewRetry("pdfrender antwortet nicht")
+    finally:
+        for p in (src, png, err):
+            p.unlink(missing_ok=True)
 
 
 def make_previews(batch: int = 5) -> int:
-    """Offene PDF-Vorschauen rendern (`file.preview_status = pending`); ohne S3 nichts zu tun. Jede Datei in eigener
-    Transaktion, damit ein Fehler die anderen nicht aufhält."""
+    """Vorschauen angehängter PDFs (`file.preview_status = pending`). Die Zeile wird als `rendering` markiert und die
+    Transaktion geschlossen, bevor S3 und pdfrender arbeiten; das Ergebnis kommt in einer eigenen Transaktion. Ohne S3
+    oder ohne laufenden pdfrender nichts zu tun (ein Hinweis im Log)."""
     if not enabled():
         return 0
+    with engine.begin() as conn:  # hängengeblieben (Worker beendet): wieder freigeben, nach drei Versuchen aufgeben
+        conn.execute(text("""UPDATE file SET preview_status = CASE WHEN preview_attempts >= :max THEN 'failed'
+                                                                   ELSE 'pending' END
+                             WHERE preview_status = 'rendering' AND preview_started_at < now() - :stale"""),
+                     {"max": PDF_ATTEMPTS, "stale": PDF_STALE})
+    if not pdfrender_ready():
+        if not _pdf_hint["off"]:
+            log.warning("PDF-Vorschau aus: Dienst pdfrender läuft nicht (Lebenszeichen in %s fehlt)", PDF_DIR)
+            _pdf_hint["off"] = True
+        return 0
+    if _pdf_hint["off"]:
+        log.info("PDF-Vorschau wieder an: pdfrender läuft")
+        _pdf_hint["off"] = False
     c, n = Client(), 0
     for _ in range(batch):
         with engine.begin() as conn:
-            f = conn.execute(text("""SELECT id FROM file WHERE preview_status = 'pending' ORDER BY created_at LIMIT 1
-                                     FOR UPDATE SKIP LOCKED""")).one_or_none()
-            if f is None:
-                break
-            try:
-                preview = pdf_preview(c.get(object_key(f.id, "full")))
-            except (subprocess.SubprocessError, OSError, UnidentifiedImageError, ValueError,
-                    Image.DecompressionBombError) as e:
-                # auch FileNotFoundError (Objekt fehlt); S3 nicht erreichbar (StorageError) bleibt dagegen offen
-                log.info("PDF-Vorschau für %s nicht möglich: %s", f.id, type(e).__name__)
-                conn.execute(text("UPDATE file SET preview_status = 'failed' WHERE id = :f"), {"f": f.id})
-                continue
-            c.put(object_key(f.id, "preview"), preview, "image/webp")
-            conn.execute(text("""UPDATE file SET preview_status = 'ok',
-                                   variants = CASE WHEN variants ? 'preview' THEN variants
-                                                   ELSE variants || '["preview"]' END
-                                 WHERE id = :f"""), {"f": f.id})
-            conn.execute(text("UPDATE attachment SET has_preview = true, updated_at = now() WHERE file_id = :f"),
-                         {"f": f.id})
-            n += 1
+            f = conn.execute(text("""UPDATE file SET preview_status = 'rendering', preview_started_at = now(),
+                                                     preview_attempts = preview_attempts + 1
+                                     WHERE id = (SELECT f.id FROM file f
+                                                 WHERE f.preview_status = 'pending'
+                                                   AND EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id)
+                                                 ORDER BY f.created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+                                     RETURNING id, preview_attempts""")).one_or_none()
+        if f is None:
+            break
+        status = "failed"
+        try:
+            c.put(object_key(f.id, "preview"), pdf_preview(f.id, c.get(object_key(f.id, "full"))), "image/webp")
+            status = "ok"
+        except (pdfrender.RenderError, FileNotFoundError) as e:  # kaputt oder zu aufwendig, Objekt fehlt
+            log.info("PDF-Vorschau für %s nicht möglich: %s", f.id, e)
+        except Exception as e:  # noqa: BLE001 – S3 oder pdfrender gerade nicht da: später erneut, höchstens dreimal
+            log.warning("PDF-Vorschau für %s verschoben: %s", f.id, e)
+            status = "failed" if f.preview_attempts >= PDF_ATTEMPTS else "pending"
+        with engine.begin() as conn:
+            done = conn.execute(text("""UPDATE file SET preview_status = :s,
+                                          variants = CASE WHEN :s <> 'ok' OR variants ? 'preview' THEN variants
+                                                          ELSE variants || '["preview"]' END
+                                        WHERE id = :f AND preview_status = 'rendering'"""),
+                                {"s": status, "f": f.id}).rowcount
+            if done and status == "ok":
+                conn.execute(text("UPDATE attachment SET has_preview = true, updated_at = now() WHERE file_id = :f"),
+                             {"f": f.id})
+        n += status == "ok"
     return n
+
+
+def cleanup_previews() -> None:
+    """Beim Start des Worker-Fadens: eigene Reste im Austauschverzeichnis (abgebrochene Übergaben) entfernen."""
+    for p in [*(PDF_DIR / "in").glob("*"), *(PDF_DIR / "out").glob("*")]:
+        try:
+            p.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def ensure_bucket() -> None:

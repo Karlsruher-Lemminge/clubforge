@@ -16,10 +16,11 @@ cd /opt/clubforge/deploy
 ./maps.sh --region bw                # laden und einschalten
 ```
 
-`maps.sh` holt mit dem `pmtiles`-Werkzeug (Container `protomaps/go-pmtiles`) nur den gewünschten Ausschnitt aus dem
-aktuellen Protomaps-Build, ohne die ganze Weltkarte herunterzuladen. Schriften und Symbole kommen aus
-`protomaps/basemaps-assets` (fester Stand). Alles landet im Docker-Volume `maps-data`; danach trägt das Skript
-`CF_MAPS_PMTILES` und `CF_MAPS_BUILD` in die `.env` ein und startet die API neu. Die App zeigt die Karte, sobald sie das
+`maps.sh` holt mit dem `pmtiles`-Werkzeug (Container `protomaps/go-pmtiles`, per Digest gepinnt) nur den gewünschten
+Ausschnitt aus dem aktuellen Protomaps-Build, ohne die ganze Weltkarte herunterzuladen. Schriften und Symbole kommen aus
+`protomaps/basemaps-assets` (fester Stand, mit Prüfsumme). Alles landet im Docker-Volume `maps-data`, die Kacheln als
+`basemap-<Build>.pmtiles`; danach trägt das Skript `CF_MAPS_PMTILES` und `CF_MAPS_BUILD` in die `.env` ein und startet
+die API neu. Die App zeigt die Karte, sobald sie das
 Manifest neu lädt (beim nächsten Start bzw. Neuladen der Seite).
 
 | Region | Option | Volle Auflösung (Zoom 15) | Bis Zoom 14 (`--maxzoom 14`) |
@@ -46,7 +47,9 @@ OpenStreetMap ändert sich laufend; **halbjährlich** dieselbe Region neu laden 
 ./maps.sh --region bw --force
 ```
 
-Der neue Ausschnitt entsteht neben dem alten und ersetzt ihn erst am Ende; die Karte bleibt währenddessen nutzbar.
+Der neue Ausschnitt entsteht neben dem alten unter eigenem Namen (`basemap-<Build>.pmtiles`); erst nach dem Umschalten
+der `.env` und dem Neustart der API löscht das Skript die alte Datei. Die Karte bleibt währenddessen nutzbar, und Geräte
+sehen nach dem Wechsel eine neue Adresse statt alter Teilstücke aus dem Cache.
 `update.sh` lässt die Kacheln unberührt, sie überstehen jedes Update. In die Backups gehen sie nicht ein (sie lassen sich
 jederzeit neu laden): Nach einer Wiederherstellung auf einem neuen Server meldet `check.sh` die fehlende Kacheldatei;
 `maps.sh` mit derselben Region erneut ausführen. Bis dahin zeigt die App Linien ohne Hintergrund.
@@ -67,6 +70,13 @@ für den Verein nicht zu tun.
 Kacheln, Schriften und Symbole liegen unter `https://<app-domain>/maps/` **ohne Anmeldung**, wie die Web-App selbst. Sie
 enthalten nur allgemeine OpenStreetMap-Daten der Region, nichts über den Verein. Strecken und Orte des Vereins kommen nie
 von dort, sondern wie alle anderen Inhalte über die Synchronisierung mit Rechteprüfung.
+
+## Nur vom eigenen Server
+
+`CF_MAPS_PMTILES` und `CF_MAPS_ASSETS` nehmen nur Pfade auf dem eigenen Server (`/maps/…`). Eine volle Adresse, etwa ein
+CDN, lehnt der Server ab: Die API schreibt beim Start „Karte abgeschaltet“ ins Log und die App zeigt Strecken ohne
+Hintergrund. Grund: Jede Kartenansicht lädt Kacheln; von einem fremden Server kämen dort die IP-Adressen der Mitglieder
+und die angesehenen Gegenden an.
 
 ## Warum ein Volume und kein Object Storage
 

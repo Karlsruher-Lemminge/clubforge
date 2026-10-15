@@ -69,7 +69,7 @@ run_img="$(dc ps --format '{{.Image}}' api 2>/dev/null | head -n 1)"
 [ -z "$run_img" ] || ok "api läuft mit $run_img"
 
 section "Dienste ($(project))"
-want="postgres zitadel-api zitadel-login powersync api worker caddy"
+want="postgres zitadel-api zitadel-login powersync api worker pdfrender caddy"
 case ",$(envget COMPOSE_PROFILES)," in *,s3,*) want="$want s3" ;; esac
 running="$(dc ps --status running --services 2>/dev/null)"
 for s in $want; do
@@ -192,6 +192,12 @@ else
 	2) hint "Anhänge: Server meldet \"nicht eingerichtet\" trotz CF_S3_ENDPOINT (Zugangsdaten vollständig? docker compose up -d --force-recreate api worker)" ;;
 	*) bad "Anhänge: Prüfung fehlgeschlagen: ${s3_msg:-keine Ausgabe} (docs/betrieb/anhaenge.md)" ;;
 	esac
+	# Lebenszeichen des isolierten Dienstes, gesehen vom Worker (gemeinsames Volume)
+	if dc exec -T worker python -c 'from clubforge.files import pdfrender_ready; raise SystemExit(0 if pdfrender_ready() else 1)' >/dev/null 2>&1; then
+		ok "PDF-Vorschau: pdfrender antwortet"
+	else
+		bad "PDF-Vorschau: pdfrender antwortet nicht (docker compose up -d pdfrender; ohne ihn gibt es keine PDF-Vorschau)"
+	fi
 fi
 
 section "Karten"

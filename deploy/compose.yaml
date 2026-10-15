@@ -270,12 +270,37 @@ services:
       CF_PUBLIC_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
       CF_SECRET_KEY: ${CF_SECRET_KEY}
       CF_KEY_DIR: /keys
+      CF_PDFRENDER_DIR: /pdfrender
     volumes:
       # VAPID-Schlüssel für Web Push; der erste Start (API oder Worker) legt ihn an
       - api-keys:/keys
+      # Austausch mit pdfrender (PDF-Vorschau)
+      - pdfrender:/pdfrender
     depends_on:
       migrate:
         condition: service_completed_successfully
+
+  pdfrender:
+    # PDF-Vorschau: pdftoppm isoliert, aus demselben Image. Kein Netz, keine Geheimnisse (keine Umgebung außer HOME),
+    # schreibgeschützt, ohne Capabilities, eigene UID; Austausch mit dem Worker nur über das tmpfs-Volume pdfrender.
+    # Läuft der Dienst nicht, bleibt die Vorschau aus (Hinweis im Log des Workers).
+    image: *image
+    pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
+    restart: unless-stopped
+    command: ["python", "-m", "clubforge.pdfrender", "/pdfrender"]
+    user: "10002:10002"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    pids_limit: 64
+    environment:
+      HOME: /tmp  # fontconfig-Cache von poppler
+    tmpfs:
+      - /tmp:size=32m
+    volumes:
+      - pdfrender:/pdfrender
 
   web:
     # Kopiert den Web-Export aus dem Image in ein Volume, das Caddy ausliefert. Name, Farben und Logo der Web-App kommen
@@ -423,3 +448,11 @@ volumes:
   s3-data:
   s3-meta:
   maps-data:
+  # tmpfs, für Worker (uid 10001) und pdfrender (uid 10002) beschreibbar; ohne Sticky-Bit, weil jede Seite die Dateien
+  # der anderen löscht (Eingabe bzw. Ergebnis)
+  pdfrender:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=256m,mode=0777"

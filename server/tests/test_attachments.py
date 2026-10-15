@@ -15,8 +15,9 @@ Die Server-Tests laufen so mit und ohne S3 (`CF_S3_*` leer, Dienst `s3` aus).
 import dataclasses
 import io
 import json
+import logging
 import math
-import subprocess
+import threading
 import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -29,7 +30,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import text
 
-from clubforge import files, gpx, manifest
+from clubforge import files, gpx, manifest, pdfrender, worker
 from clubforge.config import S3, settings
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
@@ -346,33 +347,127 @@ def test_gpx_segments_and_trim():
         gpx.trim(gpx.parse(track(40)).segments)  # 430 m: kürzer als zweimal 300 m
 
 
-def test_pdf_preview_first_page():
+@pytest.fixture
+def renderer(tmp_path, monkeypatch):
+    """pdfrender als Faden auf eigenem Austauschverzeichnis (Ablauf des Compose-Dienstes, ohne Abschottung)."""
+    stop = threading.Event()
+    t = threading.Thread(target=pdfrender.serve, args=(tmp_path, stop.is_set, 0.05), daemon=True)
+    t.start()
+    monkeypatch.setattr(files, "PDF_DIR", tmp_path)
+    deadline = time.time() + 5
+    while not files.pdfrender_ready() and time.time() < deadline:
+        time.sleep(0.05)
+    yield tmp_path
+    stop.set()
+    t.join(5)
+
+
+def exchange_empty(root) -> bool:
+    return not [p for sub in ("in", "out") for p in (root / sub).iterdir()]
+
+
+def test_pdf_preview_via_pdfrender(renderer):
     info = files.process(real_pdf(), "Plan.pdf", "attachment")
     assert (info["kind"], info["mime"], info["preview_status"]) == ("file", "application/pdf", "pending")
     assert files.process(b"PK\x03\x04" + bytes(64), "a.zip", "attachment").get("preview_status") is None
-    im = Image.open(io.BytesIO(files.pdf_preview(real_pdf())))
+    im = Image.open(io.BytesIO(files.pdf_preview(uuid7(), real_pdf())))
     assert im.format == "WEBP" and im.size == (384, 512)  # Hochformat, längere Seite 512
     assert im.getpixel((10, 10))[2] > 120 and im.getpixel((10, 500))[0] > 240  # oben blau, unten weiß: erste Seite
-
-
-def test_pdf_preview_limits(monkeypatch):
-    """Kaputte und zu aufwendige PDFs scheitern sauber (der Worker setzt dann `failed` und läuft weiter)."""
-    with pytest.raises((subprocess.SubprocessError, OSError)):
-        files.pdf_preview(b"%PDF-1.4\n" + b"kein pdf " * 200)
-    monkeypatch.setattr(files, "PDF_TIMEOUT_S", 0.001)
-    with pytest.raises(subprocess.TimeoutExpired):
-        files.pdf_preview(real_pdf())
-    monkeypatch.setattr(files, "PDF_TIMEOUT_S", 20)
-    monkeypatch.setattr(files, "PDF_MEMORY", 4 * 1024 * 1024)  # pdftoppm startet mit 4 MB Adressraum nicht
-    with pytest.raises((subprocess.SubprocessError, OSError)):
-        files.pdf_preview(real_pdf())
-    monkeypatch.setattr(files, "PDF_MEMORY", 512 * 1024 * 1024)
+    # kaputt: Fehler von pdfrender, kein Warten auf die Frist
+    start = time.time()
+    with pytest.raises(pdfrender.RenderError):
+        files.pdf_preview(uuid7(), b"%PDF-1.4\n" + b"kein pdf " * 200)
+    assert time.time() - start < 10
     # riesige Seite (600 × 800 Pixel bei 1 dpi = 15 × 20 m): -scale-to begrenzt das Rendern, also schnell und klein
     out = io.BytesIO()
     Image.new("RGB", (600, 800), "#ffffff").save(out, "PDF", resolution=1)
-    start = time.time()
-    assert max(Image.open(io.BytesIO(files.pdf_preview(out.getvalue()))).size) == 512
-    assert time.time() - start < 10
+    assert max(Image.open(io.BytesIO(files.pdf_preview(uuid7(), out.getvalue()))).size) == 512
+    assert time.time() - start < 15
+    assert exchange_empty(renderer)  # beide Seiten räumen auf
+
+
+def test_pdfrender_limits(tmp_path):
+    """Zeit- und Speicherlimit über prlimit bzw. Zeitlimit: scheitert sauber mit RenderError (dann `failed`)."""
+    src = tmp_path / "in.pdf"
+    src.write_bytes(real_pdf())
+    with pytest.raises(pdfrender.RenderError, match="Zeitlimit"):
+        pdfrender.render(src, tmp_path / "a", timeout=0.001)
+    with pytest.raises(pdfrender.RenderError):  # pdftoppm startet mit 4 MB Adressraum nicht
+        pdfrender.render(src, tmp_path / "b", memory=4 * 1024 * 1024)
+    pdfrender.render(src, tmp_path / "c")
+    assert (tmp_path / "c.png").is_file()
+    # Zeitlimit über das Austauschverzeichnis: Ergebnis .err, Eingabe weg; Namen, die keine UUID sind, werden verworfen
+    pdfrender.setup(tmp_path)
+    fid = str(uuid7())
+    (tmp_path / "in" / f"{fid}.pdf").write_bytes(real_pdf())
+    (tmp_path / "in" / "boese.pdf").write_bytes(real_pdf())
+    assert pdfrender.once(tmp_path, timeout=0.001) == 1
+    assert (tmp_path / "out" / f"{fid}.err").read_text() == "Zeitlimit"
+    assert not list((tmp_path / "in").iterdir()) and (tmp_path / "ready").exists()
+    # Reste eines abgebrochenen Laufs verschwinden beim Start
+    (tmp_path / "in" / f"{fid}.part").write_bytes(b"x")
+    (tmp_path / "out" / f".{fid}.png").write_bytes(b"x")
+    pdfrender.setup(tmp_path)
+    assert not list((tmp_path / "in").iterdir()) and [p.name for p in (tmp_path / "out").iterdir()] == [f"{fid}.err"]
+
+
+def test_pdf_preview_without_pdfrender(tmp_path, monkeypatch, caplog):
+    """Dienst fehlt: keine Vorschau, nichts wird beansprucht, ein Hinweis im Log statt einer Fehlerflut; antwortet
+    pdfrender nicht in der Frist, ist das vorübergehend (`PreviewRetry`)."""
+    monkeypatch.setattr(files, "PDF_DIR", tmp_path)
+    monkeypatch.setattr(files, "enabled", lambda: True)
+    monkeypatch.setattr(files, "Client", lambda *a, **k: pytest.fail("ohne pdfrender kein Zugriff auf S3"))
+    monkeypatch.setitem(files._pdf_hint, "off", False)
+    with caplog.at_level(logging.INFO, logger="clubforge.files"):
+        assert files.make_previews() == 0 and files.make_previews() == 0
+    assert len([r for r in caplog.records if "pdfrender läuft nicht" in r.getMessage()]) == 1
+    pdfrender.setup(tmp_path)
+    (tmp_path / "ready").touch()  # Lebenszeichen da, aber niemand rendert
+    with pytest.raises(files.PreviewRetry):
+        files.pdf_preview(uuid7(), real_pdf(), wait=0.3)
+    assert exchange_empty(tmp_path)
+
+
+def test_stuck_previews_are_released(owner, tmp_path, monkeypatch):
+    """`rendering` länger als 10 Minuten (Worker beendet): wieder `pending`, nach drei Versuchen `failed`. Die Dateien
+    hängen an nichts, damit der Worker des Stacks sie nicht selbst rendert."""
+    monkeypatch.setattr(files, "PDF_DIR", tmp_path)  # ohne pdfrender: nur das Freigeben
+    monkeypatch.setattr(files, "enabled", lambda: True)
+    rows = {}
+    for key, attempts, age in (("retry", 1, "11 minutes"), ("give_up", 3, "11 minutes"), ("busy", 1, "1 minute")):
+        rows[key] = fake_file(owner, MIA)
+        with owner.begin() as c:
+            c.execute(text("""UPDATE file SET preview_status = 'rendering', preview_attempts = :a,
+                                preview_started_at = now() - CAST(:age AS interval) WHERE id = :f"""),
+                      {"a": attempts, "age": age, "f": rows[key]})
+    files.make_previews()
+    got = {k: one(owner, "SELECT preview_status FROM file WHERE id = :f", f=f).preview_status for k, f in rows.items()}
+    assert got == {"retry": "pending", "give_up": "failed", "busy": "rendering"}
+
+
+def test_slow_preview_does_not_block_main_loop(monkeypatch):
+    """Die Vorschau läuft in einem eigenen Faden: hängt sie, läuft die Hauptschleife (Verteiler, Push, Mail) weiter."""
+    gate, started = threading.Event(), threading.Event()
+
+    def slow():
+        started.set()
+        gate.wait(10)
+        return 0
+
+    for name in ("publish_due", "dispatch_once", "deliver_once"):
+        monkeypatch.setattr(worker, name, lambda: 0)
+    monkeypatch.setattr(worker, "make_previews", slow)
+    monkeypatch.setattr(worker, "cleanup_previews", lambda: None)
+    stop = threading.Event()
+    try:
+        worker.start_threads(stop.is_set)
+        assert started.wait(5), "Vorschau-Faden läuft nicht"
+        t0 = time.time()
+        worker.tick({"window": time.time(), "reminders": time.time()})
+        assert time.time() - t0 < 1
+    finally:
+        stop.set()
+        gate.set()
 
 
 # ---------------------------------------------------------------- Ohne S3 (App im Prozess)
@@ -805,8 +900,7 @@ def test_purge_removes_objects(client, owner, rudel, s3):
 def wait_for(owner, sql: str, timeout: float = 30, **p):
     deadline = time.time() + timeout
     while time.time() < deadline:
-        files.make_previews()  # der Worker des Stacks kann schneller sein; geprüft wird nur das Ergebnis
-        row = one(owner, sql, **p)
+        row = one(owner, sql, **p)  # rendert der Worker des Stacks über pdfrender
         if row is not None:
             return row
         time.sleep(0.5)
@@ -823,6 +917,11 @@ def test_pdf_preview_in_worker(client, owner, rudel, s3):
     ok(add(client, MIA, UUID(bad["file_id"]), "message", message(client, MIA, conv), bid))
     wait_for(owner, "SELECT 1 AS x FROM attachment WHERE id = :a AND has_preview", a=aid)
     wait_for(owner, "SELECT 1 AS x FROM file WHERE id = :f AND preview_status = 'failed'", f=UUID(bad["file_id"]))
+    # nicht angehängt: keine Vorschau (erst, wenn die Datei an etwas hängt)
+    loose = upload(client, MIA, real_pdf(), "Lose.pdf").json()
+    time.sleep(6)
+    assert one(owner, "SELECT preview_status FROM file WHERE id = :f", f=UUID(loose["file_id"])).preview_status == \
+        "pending"
     assert one(owner, "SELECT has_preview FROM attachment WHERE id = :a", a=bid).has_preview is False
     r = file_url(client, OLE, aid, variant="preview")
     assert r.status_code == 200, r.text

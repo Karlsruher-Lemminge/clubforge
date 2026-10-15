@@ -120,7 +120,7 @@ if image_mode; then
 		db_hint "$prev_alembic" "$now_alembic" "$prev_backup"
 		dc run --rm -T --no-deps web
 		dc up -d --remove-orphans
-		dc up -d --force-recreate api worker caddy
+		dc up -d --force-recreate api worker pdfrender caddy
 		"$DEPLOY_DIR/check.sh" --wait 120 --no-dns || warn "Prüfung meldet Fehler"
 		exit 0
 	fi

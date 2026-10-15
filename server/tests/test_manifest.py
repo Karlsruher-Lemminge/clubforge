@@ -120,11 +120,12 @@ def test_maps_off_and_on(cfg):
                  "glyphs": "https://bau.example.org/maps/fonts/{fontstack}/{range}.pbf",
                  "sprite": "https://bau.example.org/maps/sprites/v4", "attribution": "© OpenStreetMap-Mitwirkende",
                  "attribution_url": "https://www.openstreetmap.org/copyright", "build": "20261013"}
-    # eigener Speicherort (z. B. ein CDN des Vereins) als volle URL
-    other = Maps(pmtiles="https://karten.example.org/de.pmtiles", assets="https://karten.example.org/assets", build="")
-    m = manifest.build_manifest(dataclasses.replace(cfg, maps=other), OIDC)["maps"]
-    assert m["pmtiles"] == "https://karten.example.org/de.pmtiles" and m["build"] is None
-    assert m["sprite"] == "https://karten.example.org/assets/sprites/v4"
+    # nur vom eigenen Server: volle oder protokollrelative URLs (CDN, fremder Server) schalten die Karte ab
+    for other in (Maps(pmtiles="https://karten.example.org/de.pmtiles", assets="/maps", build=""),
+                  Maps(pmtiles="/maps/basemap.pmtiles", assets="https://karten.example.org/assets", build=""),
+                  Maps(pmtiles="//karten.example.org/de.pmtiles", assets="/maps", build="")):
+        assert other.problem and not other.enabled, other
+        assert manifest.build_manifest(dataclasses.replace(cfg, maps=other), OIDC)["maps"] is False
 
 
 def test_redirect_host_ignores_port(cfg):

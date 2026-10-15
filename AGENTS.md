@@ -181,16 +181,24 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 
 - Kacheln sind optional wie S3: `deploy/maps.sh` füllt das Volume `maps-data` (PMTiles, `fonts/`, `sprites/v4`), Caddy
   liefert es unter `/maps/` (Range-Requests). Die API kennt nur `CF_MAPS_PMTILES` und `CF_MAPS_BUILD`; das Manifest
-  meldet `maps` als Objekt (absolute URLs) oder `false`. Die App prüft es in `parseManifest` (unvollständig → `false`).
+  meldet `maps` als Objekt (absolute URLs) oder `false`. Nur Pfade auf dem eigenen Server (`Maps.problem`: volle oder
+  protokollrelative URLs schalten die Karte ab, Warnung beim Start der API). Die Kacheldatei heißt
+  `basemap-<Build>.pmtiles`; `maps.sh` löscht die alte erst nach dem Umschalten. Die App prüft es in `parseManifest` (unvollständig → `false`).
 - App: `src/maps.ts` (`useMaps`: Manifest und Verbindung), `src/map-style.ts` (Protomaps-Stil, deutsch),
   `ui/map-canvas.web.tsx` (maplibre-gl, per `import()` erst in Sichtweite; Worker aus `public/maplibre/`, den
   `scripts/copy-maplibre-worker.mjs` beim Export kopiert) und `ui/map-canvas.native.tsx` (MapLibre Native). Metro
   ersetzt die jeweils andere Bibliothek durch ein leeres Modul. Jeder Fehler vor dem ersten Laden fällt auf die
   SVG-Linie zurück (`RouteLine`); die Namensnennung zeichnet die App selbst (`map-attribution`).
 - Kopplung Profil ↔ Karte: `positionAtDistance` skaliert die Profil-Distanz auf die vereinfachte Linie (core).
-- PDF-Vorschau: `file.preview_status` (`pending`/`ok`/`failed`); `files.make_previews` im Worker rendert mit
-  `pdftoppm` ohne Shell, mit Zeit-, CPU-, Speicher- und Ausgabelimit, und setzt `attachment.has_preview`. Fehlt S3,
-  bleibt `pending`; kaputte oder zu teure PDFs werden `failed`.
+- PDF-Vorschau: `file.preview_status` (`pending`/`rendering`/`ok`/`failed`), nur für angehängte Dateien. Gerendert
+  wird im Compose-Dienst `pdfrender` (`clubforge/pdfrender.py`, gleiches Image, `network_mode: none`, keine Umgebung,
+  read-only, ohne Capabilities, uid 10002, nur Standardbibliothek): Austausch über das tmpfs-Volume `pdfrender`
+  (`in/<id>.pdf` → `out/<id>.png|.err`, `ready` als Lebenszeichen), pdftoppm über `prlimit` mit Zeitlimit. Der Worker
+  (`files.make_previews` im Faden `previews`, nicht in der Hauptschleife) markiert `rendering`, schließt die
+  Transaktion, holt aus S3, wartet mit Frist und schreibt das Ergebnis in einer eigenen Transaktion. `.err` → `failed`;
+  keine Antwort, S3 weg → wieder `pending` (`preview_attempts`, nach 3 `failed`); `rendering` über 10 min wird
+  freigegeben. Ohne Lebenszeichen beansprucht der Worker nichts und meldet das einmal im Log; `check.sh` prüft es.
+  Neue Geheimnisse oder Netz für `pdfrender` sind tabu; was er braucht, kommt über das Volume.
 - `0025` ist rein ergänzend (vorläufig an `0022` gekettet, bei der Integration an die Vorgängerin der Kette).
 
 ### Rechte stehen an drei Stellen
