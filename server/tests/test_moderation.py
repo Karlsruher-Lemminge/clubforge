@@ -343,6 +343,20 @@ def test_report_against_the_only_club_admin(client, owner, world):
         assert get(client, TOM, f"/reports/{rid}").status_code == 200
 
 
+def test_rudel_without_admins_reports_to_the_club(client, owner, world):
+    """G6: Hat das Rudel keine aktiven Admins (mehr), geht die Meldung an die Vereins-Admins."""
+    rid = uuid7()
+    RUDEL.append(rid)
+    ok(cmd(client, ADA, "rudel.create", {"id": str(rid), "name": f"Pytest Moderation ohne Admin {rid}",
+                                         "visibility": "open"}))
+    for m in (MEMBERS["x"], MEMBERS["y"]):
+        ok(cmd(client, ADA, "rudel.add_member", {"rudel_id": str(rid), "member_id": str(m)}))
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM rudel_membership WHERE rudel_id = :r AND member_id = :m"), {"r": rid, "m": ADA})
+    rep = reported(client, MEMBERS["y"], post(client, MEMBERS["x"], stable("channel", rid), "Pytest-ohne-Admin"))
+    assert one(owner, "SELECT scope, rudel_id FROM report WHERE id = :r", r=rep) == ("club", None)
+
+
 # ---------------------------------------------------------------- Entscheidungen
 
 

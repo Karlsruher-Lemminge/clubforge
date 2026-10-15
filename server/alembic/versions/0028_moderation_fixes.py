@@ -8,6 +8,8 @@
   Snapshot).
 - M5: Die Prüfansicht einer Profilmeldung liest „Über mich“ über `cf_reported_profile`, auch mit Freigabe „nur meine
   Rudel“ und ohne gemeinsames Rudel.
+- G6: `cf_report_scope` legt den Bereich einer Meldung fest; ein Rudel ohne aktive Admins (außer der gemeldeten Person)
+  gibt sie an die Vereins-Admins.
 
 Revision ID: 0028
 """
@@ -125,6 +127,25 @@ $$
 $$;
 """
 
+SCOPE = """
+-- Bereich einer Meldung (F-CHAT-08 AK4, H1, G6); DEFINER, weil die meldende Person Admins und Status nicht sieht.
+-- Ist die gemeldete Person Rudel-Admin, prüfen die Vereins-Admins, außer sie ist selbst die einzige; hat das Rudel
+-- sonst keine aktiven Admins, ebenfalls die Vereins-Admins.
+CREATE FUNCTION cf_report_scope(p_author uuid, p_rudel uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT CASE
+    WHEN p_rudel IS NULL THEN 'club'
+    WHEN cf_is_rudel_admin(p_author, p_rudel)
+         AND EXISTS (SELECT 1 FROM member WHERE is_club_admin AND status = 'active' AND id <> p_author) THEN 'club'
+    WHEN NOT EXISTS (SELECT 1 FROM rudel_membership rm JOIN member m ON m.id = rm.member_id
+                     WHERE rm.rudel_id = p_rudel AND rm.role = 'admin' AND m.status = 'active'
+                       AND m.id IS DISTINCT FROM p_author) THEN 'club'
+    ELSE 'rudel'
+  END
+$$;
+"""
+
 REPORT_POLICIES = """
 DROP POLICY report_select ON report;
 DROP POLICY report_update ON report;
@@ -153,10 +174,12 @@ def upgrade() -> None:
     op.execute(REPORT_POLICIES.format(author="target_author_id"))
     op.execute("DROP FUNCTION cf_reviews(text, uuid)")
     op.execute(PROFILE)
+    op.execute(SCOPE)
 
 
 def downgrade() -> None:
     op.execute("DROP FUNCTION cf_reported_profile(uuid)")
+    op.execute("DROP FUNCTION cf_report_scope(uuid, uuid)")
     op.execute(OLD_REVIEWS)
     op.execute(_old("0021_moderation.py", H1_FUNCTIONS))
     op.execute(REPORT_POLICIES.replace(", {author}", ""))

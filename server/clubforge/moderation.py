@@ -81,16 +81,9 @@ class Target(Protocol):
 def _scope(conn: Connection, author: UUID | None, rudel_id: UUID | None) -> tuple[str, UUID | None]:
     """AK4: im Rudel dessen Admins, außer die Meldung richtet sich gegen eine:n von ihnen. Ist die Person zugleich die
     einzige Vereins-Admin, bleibt die Meldung bei den übrigen Rudel-Admins; sonst prüfte sie niemand (gemeldete
-    Personen prüfen nie selbst, cf_reviews)."""
-    if rudel_id is None:
-        return "club", None
-    if author is not None and conn.execute(
-            text("SELECT cf_is_rudel_admin(:m, :r)"), {"m": author, "r": rudel_id}).scalar_one():
-        others = conn.execute(text("""SELECT EXISTS (SELECT 1 FROM member WHERE is_club_admin AND status = 'active'
-                                                       AND id <> :m)"""), {"m": author}).scalar_one()
-        if others:
-            return "club", None
-    return "rudel", rudel_id
+    Personen prüfen nie selbst, cf_reviews). Ohne aktive Rudel-Admins prüfen die Vereins-Admins (G6)."""
+    scope = conn.execute(text("SELECT cf_report_scope(:m, :r)"), {"m": author, "r": rudel_id}).scalar_one()
+    return ("rudel", rudel_id) if scope == "rudel" else ("club", None)
 
 
 class MessageTarget:
