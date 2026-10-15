@@ -65,7 +65,7 @@ export interface EventValues {
   /** Gäste erlaubt; höchstens so viele pro Zusage (F-RSVP-04), Standard aus; 1 */
   allow_guests?: boolean;
   max_guests?: number;
-  /** Anmeldeschluss in Minuten vor Beginn; nur beim Anlegen aus den Standardwerten des Vereins */
+  /** Anmeldeschluss in Minuten vor Beginn; nur beim Anlegen aus den Standardwerten des Vereins, ohne Standard (null) nicht gesendet */
   rsvp_deadline_min?: number | null;
 }
 
@@ -130,7 +130,7 @@ export function toFields(v: EventValues) {
     participants_visibility: v.participants_visibility,
     allow_guests: v.allow_guests ?? false,
     max_guests: v.max_guests ?? 1,
-    ...(v.rsvp_deadline_min !== undefined ? { rsvp_deadline_min: v.rsvp_deadline_min } : {}),
+    ...(v.rsvp_deadline_min != null ? { rsvp_deadline_min: v.rsvp_deadline_min } : {}),
   };
 }
 
