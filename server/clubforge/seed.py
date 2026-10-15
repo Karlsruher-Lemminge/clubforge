@@ -372,6 +372,8 @@ def build() -> None:
         conn.execute("DELETE FROM rudel WHERE kind = 'all_members'")
         copy(conn, "member", ["id", "display_name", "first_name", "last_name", "email", "status", "is_club_admin",
                               "avatar_color"], members)
+        copy(conn, "member_email", ["id", "member_id", "email_normalized", "source", "priority"],
+             [(stable("member_email", m[0], m[4]), m[0], m[4], "manual", 1) for m in members])
         copy(conn, "rudel", ["id", "name", "slug", "description", "color", "icon", "visibility", "kind"], rudel)
         copy(conn, "rudel_membership", ["id", "rudel_id", "member_id", "role"],
              [(stable("rudel_membership", r, m), r, m, role) for r, ms in membership.items() for m, role in ms.items()])
