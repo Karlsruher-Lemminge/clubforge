@@ -31,7 +31,8 @@ def _cleanup(owner):
                     "DELETE FROM notification_delivery WHERE rule_key = 'maintenance_announced' AND created_at >= :t",
                     "DELETE FROM maintenance_window WHERE id = ANY(:w)",
                     "DELETE FROM system_notice WHERE id = ANY(:n)",
-                    "DELETE FROM domain_event WHERE aggregate_id = ANY(:w) OR aggregate_id = ANY(:n)"):
+                    "DELETE FROM domain_event WHERE aggregate_id = ANY(:w) OR aggregate_id = ANY(:n)",
+                    "DELETE FROM audit_log WHERE target_id = ANY(:w) OR target_id = ANY(:n)"):
             c.execute(text(sql), p)
 
 
@@ -101,6 +102,34 @@ def test_validation_and_lifecycle(owner, client):
     ok(cmd(client, ADA, "maintenance.close", {"id": now["id"]}))
     row = one(owner, "SELECT ends_at, cancelled_at FROM maintenance_window WHERE id = :i", i=now["id"])
     assert row.cancelled_at is None and row.ends_at <= datetime.now(UTC)
+
+
+def test_changes_are_audited(owner, client):
+    """G7: Anlegen, Ändern, Absagen und Schließen von Fenstern und Hinweisen stehen im Audit-Log."""
+    w = window(message="Pytest-Audit")
+    ok(cmd(client, ADA, "maintenance.create", w))
+    ok(cmd(client, ADA, "maintenance.update", {**w, "message": "Pytest-Audit geändert"}))
+    ok(cmd(client, ADA, "maintenance.cancel", {"id": w["id"]}))
+    ok(cmd(client, ADA, "maintenance.cancel", {"id": w["id"]}))  # Wiederholung ohne zweiten Eintrag
+    running = window(start_h=-0.5, hours=2)
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO maintenance_window (id, starts_at, ends_at, created_by) VALUES (:i, :s, :e, :a)"),
+                  {"i": running["id"], "s": running["starts_at"], "e": running["ends_at"], "a": ADA})
+    ok(cmd(client, ADA, "maintenance.close", {"id": running["id"]}))
+    nid = uuid7()
+    NOTICES.append(nid)
+    ok(cmd(client, ADA, "notice.set", {"id": str(nid), "message": "Pytest-Audit-Hinweis"}))
+    ok(cmd(client, ADA, "notice.set", {"id": str(nid), "message": "Pytest-Audit-Hinweis 2", "level": "warning"}))
+    ok(cmd(client, ADA, "notice.remove", {"id": str(nid)}))
+
+    def actions(target) -> list[str]:
+        with owner.connect() as c:
+            return list(c.execute(text("SELECT action FROM audit_log WHERE target_id = :t AND actor_id = :a "
+                                       "ORDER BY at, id"), {"t": target, "a": ADA}).scalars())
+
+    assert actions(w["id"]) == ["maintenance.create", "maintenance.update", "maintenance.cancel"]
+    assert actions(running["id"]) == ["maintenance.close"]
+    assert actions(nid) == ["notice.set", "notice.set", "notice.remove"]
 
 
 def test_synced_to_members(client):
