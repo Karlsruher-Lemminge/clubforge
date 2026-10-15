@@ -15,6 +15,7 @@ from clubforge.auth import _load_session, create_session, match_member
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
 from clubforge.moderation import escalate_reports, report_id
+from clubforge.news import publish_due
 from clubforge.notify_model import APP_BLOCKED_TAG
 from clubforge.worker import expire_messages
 
@@ -496,6 +497,27 @@ def test_news_report_and_removal(client, owner, api_engine, world):
     assert one(owner, "SELECT scope FROM report WHERE id = :r", r=crid).scope == "club"
     assert get(client, TOM, f"/reports/{crid}").status_code == 404
     assert get(client, ADA, f"/reports/{crid}").status_code == 200
+
+
+def test_removed_news_can_only_be_deleted(client, owner, world):
+    """M4: Eine entfernte Neuigkeit bleibt beim Autor als gesperrter Entwurf: weder bearbeiten noch (geplant)
+    veröffentlichen, nur löschen; die Prüfansicht zeigt nur noch den Snapshot."""
+    x = MEMBERS["x"]
+    nid = news(owner, x, [world["rudel"]])
+    rid = reported(client, MEMBERS["e"], nid, target_type="news_post")
+    ok(decide(client, TOM, rid, remove={"reason": "Werbung"}))
+    assert one(owner, "SELECT moderated_at FROM news_post WHERE id = :n", n=nid).moderated_at is not None
+    upd = {"news_post_id": str(nid), "title": "Pytest-neu", "body": "harmlos", "audience": "rudel",
+           "rudel_ids": [str(world["rudel"])]}
+    assert code(cmd(client, x, "news.update", upd)) == "moderated"
+    assert code(cmd(client, x, "news.publish", {"news_post_id": str(nid)})) == "moderated"
+    with owner.begin() as c:  # auch ein vorher geplanter Zeitpunkt veröffentlicht sie nicht
+        c.execute(text("UPDATE news_post SET publish_at = now() - interval '1 minute' WHERE id = :n"), {"n": nid})
+    assert publish_due(only=[nid]) == 0
+    view = get(client, TOM, f"/reports/{rid}").json()
+    assert view["current"] is None and view["snapshot"]["body"] == "Pytest: anstößige Neuigkeit"
+    ok(cmd(client, x, "news.delete", {"news_post_id": str(nid)}))
+    assert one(owner, "SELECT 1 AS x FROM news_post WHERE id = :n", n=nid) is None
 
 
 def test_news_comment_belongs_to_the_rudel(client, owner, world):

@@ -3,6 +3,9 @@
 - H1: Wer gemeldet wurde, prüft die Meldung nie, auch nicht als später ernannte:r Rudel-Admin oder als Vereins-Admin.
   `cf_reviews` bekommt den Autor als dritten Parameter; Policies von `report` und die Prüf- und Entscheidungsfunktionen
   nutzen ihn.
+- M4: Eine entfernte Neuigkeit merkt sich das in `news_post.moderated_at`. Sie bleibt der verfassenden Person als
+  Entwurf, lässt sich aber nur noch löschen; `cf_reported_news` liefert sie nicht mehr (die Prüfansicht zeigt den
+  Snapshot).
 
 Revision ID: 0028
 """
@@ -73,6 +76,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
 $$
   SELECT n.id, n.title, n.body, n.published, n.edited_at FROM report r JOIN news_post n ON n.id = r.target_id
   WHERE r.id = p_report AND r.target_type = 'news_post' AND cf_reviews(r.scope, r.rudel_id, r.target_author_id)
+    AND n.moderated_at IS NULL
 $$;
 
 CREATE OR REPLACE FUNCTION cf_moderate_news(p_report uuid) RETURNS boolean
@@ -86,7 +90,7 @@ BEGIN
     RETURN false;
   END IF;
   UPDATE news_post SET published = false, published_at = NULL, publish_at = NULL, pinned_until = NULL,
-                       important = false, body = '', edited_at = now(), updated_at = now()
+                       important = false, body = '', edited_at = now(), moderated_at = now(), updated_at = now()
   WHERE id = t;
   RETURN FOUND;
 END
@@ -131,6 +135,7 @@ H1_FUNCTIONS = ("cf_reported_message", "cf_moderate_message", "cf_reported_news"
 
 
 def upgrade() -> None:
+    op.execute("ALTER TABLE news_post ADD COLUMN moderated_at timestamptz")
     op.execute(REVIEWS)
     op.execute(REPORT_POLICIES.format(author="target_author_id"))
     op.execute("DROP FUNCTION cf_reviews(text, uuid)")
@@ -141,3 +146,4 @@ def downgrade() -> None:
     op.execute(_old("0021_moderation.py", H1_FUNCTIONS))
     op.execute(REPORT_POLICIES.replace(", {author}", ""))
     op.execute("DROP FUNCTION cf_reviews(text, uuid, uuid)")
+    op.execute("ALTER TABLE news_post DROP COLUMN moderated_at")
