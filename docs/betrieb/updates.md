@@ -52,7 +52,7 @@ für alle: [Wartung und Hinweise](wartung.md).
 Mitgliederquelle, Datenschutz-Funktionen, Integrationen, Mail-Zusammenfassung, Onboarding und Google-Kalender. Das Update
 selbst ist ein normales `update.sh --version 0.2.0`; vorher lesen:
 
-- **Migrationen**: Die Datenbank geht von `0013` (Stand 0.1.x) auf `0029`, in einem Schritt (`0017` und `0018` gibt es nicht).
+- **Migrationen**: Die Datenbank geht von `0013` (Stand 0.1.x) auf `0030`, in einem Schritt (`0017` und `0018` gibt es nicht).
   Alle Migrationen haben eine Rückführung (`--rollback --downgrade`); sicherer ist das Backup von vor dem Update, das
   `update.sh` selbst anlegt.
 - **`.env` bleibt, wie sie ist.** Alle neuen Einstellungen sind optional und haben Standardwerte; ohne sie läuft 0.2.0 wie
