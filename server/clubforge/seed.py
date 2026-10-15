@@ -1424,13 +1424,18 @@ def moderation_fixture() -> None:
 
 
 def integrations_fixture() -> None:
-    """Integrationen von außen (SPEC-plattform § 4.4): ein Dienstkonto „Hallenbelegung (fiktiv)“ ohne Token (Tokens legt
-    der Admin-Bereich an und zeigt sie nur einmal) und Erweiterungsdaten an jeder Art von Besitzer: Verein, offenes und
-    privates Rudel, Rudel-Termin, privater Termin, Einzeltermin im Fenster und Mias Zusage außerhalb, Personen, dazu
-    ein gelöschter Baustein. Der Contract-Test sieht so jede Regel. Idempotent."""
+    """Integrationen von außen (SPEC-plattform § 4.4): Modul an, ein Dienstkonto „Hallenbelegung (fiktiv)“ ohne Token
+    (Tokens legt der Admin-Bereich an und zeigt sie nur einmal) und Erweiterungsdaten an jeder Art von Besitzer: Verein,
+    offenes und privates Rudel, Rudel-Termin, privater Termin, Einzeltermin im Fenster und Mias Zusage außerhalb,
+    Personen, dazu ein gelöschter Baustein. Der Contract-Test sieht so jede Regel. Idempotent."""
     p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
     account = stable("service_account", "halle")
     with connect() as conn:
+        # Modul einschalten (standardmäßig aus), andere Schalter bleiben
+        conn.execute("""INSERT INTO club_setting (id, key, value) VALUES (%s, 'modules', '{"integrations": true}')
+                        ON CONFLICT (key) DO UPDATE SET value = club_setting.value || EXCLUDED.value,
+                                                        updated_at = now()""",
+                     (stable("club_setting", "modules"),))
         conn.execute("""INSERT INTO service_account (id, name, scopes, created_by) VALUES (%s, %s, %s, %s)
                         ON CONFLICT (id) DO NOTHING""",
                      (account, "Hallenbelegung (fiktiv)", ["events:read", "ext:write:halle"], p["ada"]))
@@ -1548,6 +1553,9 @@ def e2e_fixture() -> None:
         conn.execute("DELETE FROM notification WHERE type = 'maintenance_announced' AND body LIKE '%%E2E %%'")
         # Admin-Bereich: Begriffe und Module zurück auf den Startwert (E2E 26 ändert sie)
         conn.execute("DELETE FROM club_setting WHERE key IN ('terms', 'modules')")
+        # Integrationen sind standardmäßig aus; E2E 29 braucht sie an
+        conn.execute("""INSERT INTO club_setting (id, key, value) VALUES (%s, 'modules', '{"integrations": true}')""",
+                     (stable("club_setting", "modules"),))
         # Admin-Bereich: fiktive Person ohne Anmeldung zum Sperren und Entsperren (E2E 26), ungesperrt
         sina = stable("member", "e2e-sperrprobe")
         conn.execute("""INSERT INTO member (id, display_name, first_name, last_name, email, status)

@@ -154,7 +154,7 @@ export default function OccurrenceScreen() {
           />
         </Group>
 
-        <ExtSections occurrenceId={o.id} />
+        {modules.integrations ? <ExtSections occurrenceId={o.id} /> : null}
 
         {modules.rides ? <RidesSection o={o} /> : null}
 

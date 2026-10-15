@@ -26,6 +26,7 @@ export default function Profile() {
   const t = useTheme();
   const admin = useIsClubAdmin();
   const ical = useModule('ical');
+  const integrations = useModule('integrations');
   const me = useMe();
   const { auth, logout, removeClub } = useSession();
   const { multi } = useClubs();
@@ -116,7 +117,7 @@ export default function Profile() {
           />
         </Group>
 
-        <ExtMenu />
+        {integrations ? <ExtMenu /> : null}
 
         <Group testID="profile-about">
           <ListRow
@@ -151,13 +152,15 @@ export default function Profile() {
               subtitle="Warteschlange aller Meldungen und Verhaltensregeln pflegen."
               onPress={() => router.push('/admin/meldungen' as never)}
             />
-            <ListRow
-              testID="profile-admin-integrations"
-              icon={Plug}
-              title="Integrationen"
-              subtitle="Dienstkonten, Tokens und Webhooks für externe Werkzeuge."
-              onPress={() => router.push('/admin/integrationen' as never)}
-            />
+            {integrations ? (
+              <ListRow
+                testID="profile-admin-integrations"
+                icon={Plug}
+                title="Integrationen"
+                subtitle="Dienstkonten, Tokens und Webhooks für externe Werkzeuge."
+                onPress={() => router.push('/admin/integrationen' as never)}
+              />
+            ) : null}
           </Group>
         ) : null}
 

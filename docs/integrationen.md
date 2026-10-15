@@ -9,7 +9,10 @@ können mit clubforge zusammenarbeiten, ohne die App zu verändern:
 - **Benachrichtigen**: Glocke und Push an Mitglieder, Absender „Integration ‹Name›“.
 - **Ereignisse empfangen** per Webhook: signiert, mit Wiederholung, nur an öffentliche https-Adressen.
 
-Grundlage ist SPEC-plattform § 4.4. Eingerichtet wird alles von Vereins-Admins unter **Profil › Integrationen**.
+Grundlage ist SPEC-plattform § 4.4. Das Modul ist **standardmäßig aus**: Vereins-Admins schalten es unter
+**Verwaltung › Module › Integrationen** ein und richten danach alles unter **Verwaltung › Integrationen** (auch
+**Profil › Integrationen**) ein. Ausgeschaltet antworten Integrations-API und Verwaltung mit 404, Webhooks gehen nicht
+mehr raus und die App blendet Karten, Abschnitte und Menüeinträge aus; gespeicherte Daten und Dienstkonten bleiben.
 
 ## Dienstkonten und Tokens
 

@@ -77,7 +77,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Knopf); Mitglieder sehen sie per Sync auch offline, ein Knopfdruck geht auch offline raus und landet beim Werkzeug.
   Webhooks melden ausgewählte Ereignisse (Termine, Zusagen, Neuigkeiten, Rudel-Mitgliedschaften) signiert an eine
   öffentliche https-Adresse, mit Wiederholung, Abschalten nach anhaltenden Fehlern und Zustell-Log. Alles Schreiben steht
-  im Audit-Log. Anleitung mit Beispiel: [docs/integrationen.md](docs/integrationen.md).
+  im Audit-Log. Das Modul ist standardmäßig aus und wird unter „Verwaltung › Module“ eingeschaltet. Anleitung mit
+  Beispiel: [docs/integrationen.md](docs/integrationen.md).
 - **Integrationen: Grenzen und Schutz.** Private Rudel bleiben für Dienstkonten unsichtbar (Termine, Mitglieder,
   Beitritte, Karten, Benachrichtigungen). Zusagen zu Terminen mit eingeschränkter Teilnehmerliste melden Webhooks nur als
   Zählung, ohne Person; App-gesperrte Personen fehlen in der Mitgliederliste. Benachrichtigungen haben ein eigenes

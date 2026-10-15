@@ -75,6 +75,24 @@ def as_member(api_engine, m: UUID, sql: str, **p) -> list:
         return c.execute(text(sql), p).all()
 
 
+def set_modules(owner, value: dict | None) -> None:
+    """Schalter der Verwaltung (`club_setting` „modules“) direkt setzen; None = kein Wert, es gilt der Startwert."""
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM club_setting WHERE key = 'modules'"))
+        if value is not None:
+            c.execute(text("INSERT INTO club_setting (id, key, value) VALUES (:id, 'modules', CAST(:v AS jsonb))"),
+                      {"id": stable("club_setting", "modules"), "v": json.dumps(value)})
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _module_on(owner):
+    """Das Modul `integrations` ist standardmäßig aus; für diese Tests an, danach wieder der vorherige Stand."""
+    before = one(owner, "SELECT value FROM club_setting WHERE key = 'modules'")
+    set_modules(owner, {**(before[0] if before else {}), "integrations": True})
+    yield
+    set_modules(owner, before[0] if before else None)
+
+
 @pytest.fixture(scope="module", autouse=True)
 def _cleanup(owner):
     yield
@@ -898,3 +916,38 @@ def test_module_gate_is_wired(owner, monkeypatch):
     with pytest.raises(integrations.Problem) as e:
         integrations.require_module()
     assert e.value.status == 404
+
+
+def test_module_off_by_default_and_switchable(client, owner):
+    """Modul „Integrationen“ (Verwaltung › Module): Standard aus. Aus heißt Verwaltung und Integrations-API 404,
+    `ext.action` 403 `module_disabled`, Manifest ohne „integrations“; eingeschaltet ist alles wieder da."""
+    from clubforge import club_config, integrations
+
+    assert "integrations" in club_config.MODULES and club_config.modules({})["integrations"] is False
+    _, token = account(client, ["events:read"])
+    before = one(owner, "SELECT value FROM club_setting WHERE key = 'modules'")[0]
+    try:
+        set_modules(owner, {k: v for k, v in before.items() if k != "integrations"})
+        with owner.connect() as c:
+            assert integrations.module_on(c) is False
+        assert admin(client, "GET", "").status_code == 404
+        assert api(client, token, "GET", "/me").status_code == 404
+        r = client.post("/api/v1/commands/ext.action", json={"record_id": str(uuid7()), "action": "join"},
+                        headers={"Authorization": f"Bearer {token_for(MIA)}", "Idempotency-Key": str(uuid7())})
+        assert r.status_code == 403 and r.json()["code"] == "module_disabled", r.text
+        assert manifest_says(client, False)
+    finally:
+        set_modules(owner, before)
+    assert admin(client, "GET", "").status_code == 200
+    assert api(client, token, "GET", "/me").status_code == 200
+    assert manifest_says(client, True)
+
+
+def manifest_says(client, on: bool) -> bool:
+    """Das Manifest liest die Konfiguration mit kurzem Zwischenspeicher (`club_config.cached`, 5 s)."""
+    deadline = time.monotonic() + 8
+    while ("integrations" in client.get("/.well-known/clubforge.json").json()["modules"]) != on:
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.5)
+    return True

@@ -55,7 +55,7 @@ export default function Calendar() {
       />
       <RulesPrompt />
       {modules.news ? <NewsSection /> : null}
-      <ExtCards />
+      {modules.integrations ? <ExtCards /> : null}
       {modules.polls ? <OpenPolls /> : null}
       {wide && mode === 'week' ? <WeekView /> : <ListView />}
     </Screen>

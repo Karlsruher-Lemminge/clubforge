@@ -28,8 +28,10 @@ höchstens `NS_MAX_ROWS` Zeilen und `NS_MAX_BYTES`; weich gelöschte Zeilen lös
 Private Rudel sieht kein Dienstkonto (SPEC.md § 4.1 Regel 2): keine Termine, Mitglieder, Bausteine, Beitritte und
 Benachrichtigungen dorthin, keine Beschränkung eines Kontos auf ein privates Rudel.
 
-Modulschalter `integrations` (`module_on`): kommt mit dem Admin-Bereich (club_config, Standard aus). Bis dahin immer an;
-die Stellen, die er abschaltet, rufen ihn schon: Integrations-API und Verwaltung (404), Consumer und Webhook-Thread.
+Modul `integrations` (Verwaltung › Module, `club_config.DEFAULT_OFF`: Standard aus). Aus heißt: Integrations-API und
+Verwaltung antworten 404, `ext.action` 403 `module_disabled`, der Webhook-Consumer legt nichts an und der Webhook-Faden
+stellt nichts zu; die App blendet Bausteine und Verwaltung aus. Erweiterungsdaten bleiben und werden weiter
+synchronisiert.
 """
 
 import hashlib
@@ -49,7 +51,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
-from . import audit, authz, webhooks
+from . import audit, authz, club_config, webhooks
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import engine, tx
@@ -190,9 +192,11 @@ def validate_record(type_: str, owner_type: str, data: dict) -> dict:
 
 
 def module_on(conn: Connection | None = None) -> bool:
-    """Ist das Modul `integrations` an? Vorbereitet für den Modulschalter aus dem Admin-Bereich (feat/admin,
-    `club_config.modules`, Standard aus); bis zu dessen Merge immer an."""
-    return True
+    """Ist das Modul `integrations` an (Schalter der Verwaltung vor `CF_MODULES`, Standard aus)?"""
+    if conn is None:
+        with engine.connect() as c:
+            return module_on(c)
+    return club_config.modules(club_config.load(conn))["integrations"]
 
 
 def require_module() -> None:

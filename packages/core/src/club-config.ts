@@ -41,7 +41,7 @@ export type AllTerms = Record<TermKey, GroupTerms>;
 
 // ---------------------------------------------------------------- Module
 
-export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical';
+export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations';
 export const MODULES: { key: ModuleKey; label: string; help: string }[] = [
   { key: 'rides', label: 'Mitfahrten', help: 'Fahrten zu Terminen anbieten und mitfahren' },
   { key: 'polls', label: 'Umfragen', help: 'Abstimmungen und Terminfindung in Unterhaltungen' },
@@ -51,7 +51,10 @@ export const MODULES: { key: ModuleKey; label: string; help: string }[] = [
   { key: 'direct_messages', label: 'Direktnachrichten', help: 'Neue Unterhaltungen zwischen Mitgliedern' },
   { key: 'directory', label: 'Verzeichnis', help: 'Mitgliederliste mit Profilen' },
   { key: 'ical', label: 'Kalender-Abo', help: 'Termine im eigenen Kalender abonnieren' },
+  { key: 'integrations', label: 'Integrationen', help: 'Externe Werkzeuge mit Dienstkonten, Webhooks und eigenen Karten (standardmäßig aus)' },
 ];
+/** Standardmäßig aus, bis ein Admin sie einschaltet (wie `club_config.DEFAULT_OFF` auf dem Server). */
+export const DEFAULT_OFF: ModuleKey[] = ['integrations'];
 export const MODULE_KEYS = MODULES.map((m) => m.key);
 export type Modules = Record<ModuleKey, boolean>;
 
@@ -144,13 +147,13 @@ export function allTermsOf(m: ClubManifest | null, cfg: ClubConfig = {}, fallbac
 
 /**
  * Wirksame Modulschalter: der synchronisierte Schalter, sonst das Manifest (Liste der eingeschalteten Module; ältere
- * Server kennen die Module noch nicht, dann sind alle an). Anhänge brauchen zusätzlich den Server (S3), deshalb gilt dort
- * das Manifest immer mit.
+ * Server kennen die Module noch nicht, dann sind alle an außer `DEFAULT_OFF`). Anhänge brauchen zusätzlich den Server
+ * (S3), deshalb gilt dort das Manifest immer mit.
  */
 export function modulesOf(m: ClubManifest | null, cfg: ClubConfig = {}): Modules {
   const listed = m?.modules ?? [];
   const known = listed.some((x) => (MODULE_KEYS as string[]).includes(x));
-  const server = (k: ModuleKey) => !known || listed.includes(k);
+  const server = (k: ModuleKey) => (known ? listed.includes(k) : !DEFAULT_OFF.includes(k));
   // technisch möglich? Anhänge nur, wenn der Server S3 hat (Manifest `attachments`, nicht in `unavailable`). Bewusst
   // nicht über `modules`: Dort fehlt ein ausgeschaltetes Modul, und Wiedereinschalten soll sofort wirken.
   const capable = (k: ModuleKey) => !(m?.unavailable ?? []).includes(k) && (k !== 'attachments' || !!m?.attachments);

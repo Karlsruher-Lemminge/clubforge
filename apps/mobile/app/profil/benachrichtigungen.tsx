@@ -107,6 +107,7 @@ function QuietHours({ me }: { me: string }) {
 }
 
 const GROUP_MODULE: Record<string, ModuleKey> = { Mitfahrt: 'rides', Umfragen: 'polls', Neuigkeiten: 'news' };
+const RULE_MODULE: Record<string, ModuleKey> = { integration_notice: 'integrations' };
 
 export default function NotificationSettings() {
   const t = useTheme();
@@ -118,7 +119,7 @@ export default function NotificationSettings() {
   const modules = useModules();
   // Standardkanäle des Vereins; Regeln ausgeschalteter Module entfallen
   const matrix = matrixWithDefaults(NOTIFICATION_MATRIX, cfg).filter((r) => {
-    const m = GROUP_MODULE[r.group];
+    const m = RULE_MODULE[r.key] ?? GROUP_MODULE[r.group];
     return !m || modules[m];
   });
   const groups = [...new Set(matrix.map((r) => r.group))];

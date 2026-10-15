@@ -286,6 +286,9 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   `webhook_loop` im Worker stellt zu; SSRF-Schutz löst selbst auf und verbindet zur geprüften IP (`GuardedBackend`),
   keine Weiterleitungen. Neuer Katalog-Eintrag: Builder in `webhooks.CATALOG`, der nur IDs und Zustände liefert und
   Sichtbarkeit sowie Rudel-Beschränkung prüft. Tests stellen Webhooks im Testprozess zu (`extra_hosts`), nie über den Worker.
+  Modul `integrations` ist standardmäßig aus (`club_config.DEFAULT_OFF`, in core `DEFAULT_OFF`): `module_on` sperrt API
+  und Verwaltung (404), Consumer und Webhook-Faden; `ext.action` steht in `MODULE_COMMANDS`. Tests schalten es in
+  `test_integrations.py` selbst ein, die Seeds `integrations` und `e2e` ebenso.
 
 ### IDs und Zeit
 
