@@ -32,6 +32,7 @@ from .config import settings
 from .db import tx
 from .errors import Problem
 from .ids import uuid7
+from .member_source import normalize_email
 
 router = APIRouter(prefix="/api/v1/auth")
 log = logging.getLogger(__name__)
@@ -92,32 +93,42 @@ def _hash(token: str) -> str:
 
 
 def match_member(claims: dict) -> UUID:
-    """Ordnet die Zitadel-Identität einem aktiven Mitglied zu (F-AUTH-02, vereinfacht auf eine Adresse)."""
+    """Ordnet die Zitadel-Identität einem aktiven Mitglied zu (F-AUTH-02, SPEC.md § 8.2).
+
+    Zuerst die bekannte Identität (`zitadel_sub`; die Provisionierung setzt sie schon vor der ersten Anmeldung) und die
+    manuelle Zuordnung (identity_override, F-ADM-04), sonst die bestätigte Adresse gegen alle Adressen der Quelle
+    (member_email), beides über cf_match_member. Passt die Adresse auf mehrere Mitglieder, entscheidet nur ein einziges
+    aktives darunter; sonst Konflikt. Abgelehnte Anmeldungen sehen die Vereins-Admins (cf_note_login_rejection, eigene
+    Transaktion)."""
     sub = claims["sub"]
-    email = (claims.get("email") or "").strip().lower()
+    email = normalize_email(claims.get("email")) or ""
     if not claims.get("email_verified"):
         raise Problem(403, "email_not_verified", "E-Mail-Adresse ist in Zitadel nicht bestätigt")
     with tx() as conn:
-        rows = conn.execute(
-            text("""SELECT id, status, app_blocked_at, zitadel_sub FROM member
-                    WHERE zitadel_sub = :s OR lower(email) = :e"""),
-            {"s": sub, "e": email},
-        ).all()
-        by_sub = [r for r in rows if r.zitadel_sub == sub]
-        candidates = by_sub or rows
-        if not candidates:
-            raise Problem(403, "not_member", "Kein aktives Mitglied mit dieser Adresse gefunden", email=email)
-        if len(candidates) > 1:
-            raise Problem(409, "member_conflict", "Adresse passt auf mehrere Mitglieder")
-        m = candidates[0]
-        if m.status != "active":
-            raise Problem(403, "not_member", "Mitgliedschaft nicht aktiv")
-        if m.app_blocked_at is not None:  # App-Sperre (F-CHAT-08 AK6, F-ADM-05), unabhängig vom Status
-            raise Problem(403, "app_blocked", "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein.")
-        if m.zitadel_sub is None:
-            conn.execute(text("UPDATE member SET zitadel_sub = :s, updated_at = now() WHERE id = :id"),
-                         {"s": sub, "id": m.id})
-        return m.id
+        rows = conn.execute(text("SELECT * FROM cf_match_member(:s, :e)"), {"s": sub, "e": email}).all()
+        active = [r for r in rows if r.status == "active"]
+        if len(rows) > 1 and len(active) == 1 and rows[0].by_email:
+            rows = active
+        problem = None
+        if not rows:
+            problem = Problem(403, "not_member", "Kein aktives Mitglied mit dieser Adresse gefunden", email=email)
+        elif len(rows) > 1:
+            problem = Problem(409, "member_conflict", "Adresse passt auf mehrere Mitglieder")
+        elif rows[0].status != "active":
+            problem = Problem(403, "not_member", "Mitgliedschaft nicht aktiv")
+        if problem is None:
+            m = rows[0]
+            blocked = conn.execute(text("SELECT app_blocked_at FROM member WHERE id = :id"), {"id": m.id}).scalar()
+            if blocked is not None:  # App-Sperre (F-CHAT-08 AK6, F-ADM-05), unabhängig vom Status
+                raise Problem(403, "app_blocked", "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein.")
+            if m.zitadel_sub is None:
+                conn.execute(text("UPDATE member SET zitadel_sub = :s, updated_at = now() WHERE id = :id"),
+                             {"s": sub, "id": m.id})
+            return m.id
+    with tx() as conn:
+        conn.execute(text("SELECT cf_note_login_rejection(:s, :e, :r, CAST(:m AS uuid[]))"),
+                     {"s": sub, "e": email or None, "r": problem.code, "m": [str(r.id) for r in rows]})
+    raise problem
 
 
 def create_session(member_id: UUID, kind: str, device: str | None = None, platform: str | None = None,

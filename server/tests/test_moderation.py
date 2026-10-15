@@ -98,6 +98,10 @@ def world(client, owner):
                               VALUES (:id, :dn, :fn, 'Moderationstest', :e)"""),
                       {"id": mid, "dn": f"Moderation {key.upper()} {suffix}", "fn": key.upper(),
                        "e": f"pytest-moderation-{key}-{suffix}@example.org"})
+            # Login-Grundlage seit der Mitgliederquelle (0024): die Adressen in member_email
+            c.execute(text("""INSERT INTO member_email (id, member_id, email_normalized, source, priority)
+                              VALUES (:id, :m, :e, 'manual', 1)"""),
+                      {"id": uuid7(), "m": mid, "e": f"pytest-moderation-{key}-{suffix}@example.org"})
             c.execute(text("INSERT INTO rules_acceptance (id, member_id, rules_version) VALUES (:id, :m, :v)"),
                       {"id": stable("rules_acceptance", mid, version), "m": mid, "v": version})
         c.execute(text("""INSERT INTO member_profile_field (id, member_id, field, value, visibility)
@@ -141,6 +145,7 @@ def world(client, owner):
                     "DELETE FROM sync_member_rudel_field WHERE member_id = ANY(:ids)",
                     "DELETE FROM sync_member_public WHERE id = ANY(:ids)",
                     "DELETE FROM session WHERE member_id = ANY(:ids)",
+                    "DELETE FROM member_email WHERE member_id = ANY(:ids)",
                     "DELETE FROM command_log WHERE member_id = ANY(:ids)",
                     "DELETE FROM domain_event WHERE actor_id = ANY(:ids) OR aggregate_id = ANY(:r) "
                     "OR aggregate_id = ANY(:d) OR (occurred_at >= :s AND type IN ('ReportCreated', 'ReportDecided', "

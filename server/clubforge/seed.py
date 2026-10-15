@@ -377,6 +377,8 @@ def build() -> None:
         conn.execute("DELETE FROM rudel WHERE kind = 'all_members'")
         copy(conn, "member", ["id", "display_name", "first_name", "last_name", "email", "status", "is_club_admin",
                               "avatar_color"], members)
+        copy(conn, "member_email", ["id", "member_id", "email_normalized", "source", "priority"],
+             [(stable("member_email", m[0], m[4]), m[0], m[4], "manual", 1) for m in members])
         copy(conn, "rudel", ["id", "name", "slug", "description", "color", "icon", "visibility", "kind"], rudel)
         copy(conn, "rudel_membership", ["id", "rudel_id", "member_id", "role"],
              [(stable("rudel_membership", r, m), r, m, role) for r, ms in membership.items() for m, role in ms.items()])
@@ -1599,6 +1601,58 @@ def admin_fixture() -> None:
         conn.commit()
     print("Vereinskonfiguration ergänzt")
 
+
+def members_fixture() -> None:
+    """Mitgliederquelle (SPEC.md § 8.2, F-ADM-03/04): externe IDs wie aus easyVerein, weitere Adressen, ein Probelauf
+    mit Bericht und offene Konflikte (geteilte Familienadresse, Mitglied ohne Adresse, abgelehnte Anmeldung). Die
+    Quelle bleibt `none`: Ein echter Abgleich gegen den Testverein würde fast alle deaktivieren. Idempotent."""
+    rnd = random.Random(SEED + 23)
+    with connect() as conn:
+        rows = conn.execute("SELECT id, email FROM member WHERE status = 'active' ORDER BY id").fetchall()
+        for i, (mid, _) in enumerate(rows):
+            conn.execute("UPDATE member SET external_id = %s WHERE id = %s AND external_id IS NULL",
+                         (f"EV-{10000 + i}", mid))
+        for mid, email in rnd.sample(rows, min(40, len(rows))):
+            extra = email.replace("@example.org", "@example.net")
+            conn.execute("""INSERT INTO member_email (id, member_id, email_normalized, source, priority)
+                            VALUES (%s, %s, %s, 'private', 2) ON CONFLICT (member_id, email_normalized) DO NOTHING""",
+                         (stable("member_email", mid, extra), mid, extra))
+        conn.execute("""UPDATE member_source SET config = %s WHERE id = 1 AND config = '{}'::jsonb""",
+                     (Jsonb({"departments": {"Triathlon": str(stable("department", "triathlon")),
+                                                  "Radsport": str(stable("department", "rad"))}}),))
+        (a, ae), (b, _) = rows[5], rows[6]
+        family = "familie.beispiel@example.org"
+        for mid in (a, b):
+            conn.execute("""INSERT INTO member_email (id, member_id, email_normalized, source, priority)
+                            VALUES (%s, %s, %s, 'company', 3) ON CONFLICT (member_id, email_normalized) DO NOTHING""",
+                         (stable("member_email", mid, family), mid, family))
+        now = datetime.now(UTC)
+        conflicts = [
+            ("duplicate_email", family, [a, b], family, "Adresse gehört mehreren aktiven Mitgliedern (fiktiv)", None),
+            ("login_rejected", "seed-unbekannt", [], "neu.im.verein@example.net", "not_member", "seed-unbekannt"),
+        ]
+        for kind, key, mids, email, detail, sub in conflicts:
+            conn.execute("""INSERT INTO sync_conflict (id, kind, key, member_ids, email, zitadel_sub, detail)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (kind, key) DO NOTHING""",
+                         (stable("sync_conflict", kind, key), kind, key, mids, email, sub, detail))
+        stats = {"records": len(rows), "new": 2, "updated": 3, "deactivated": 1, "reactivated": 0,
+                 "unchanged": len(rows) - 4, "conflicts": 1, "skipped_inactive": 0, "active_before": len(rows),
+                 "deactivate_limit": len(rows) // 20, "would_abort": False}
+        report = {"changes": [
+            {"op": "new", "member_id": str(stable("member_ext", "EV-20001")), "name": "Nele Neu",
+             "external_id": "EV-20001", "fields": {"emails": [[], ["nele.neu@example.org"]]}},
+            {"op": "update", "member_id": str(a), "name": "Beispiel", "external_id": "EV-10005",
+             "fields": {"emails": [[ae], [ae, family]]}}], "conflicts": [], "unmapped_groups": ["Vorstand"],
+            "errors": [], "warnings": []}
+        conn.execute("""INSERT INTO sync_run (id, source, dry_run, trigger, status, stats, report, created_at,
+                                              started_at, finished_at)
+                        VALUES (%s, 'csv', true, 'manual', 'ok', %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                     (stable("sync_run", "seed"), Jsonb(stats), Jsonb(report), now - timedelta(days=1),
+                      now - timedelta(days=1), now - timedelta(days=1)))
+        conn.commit()
+    print("Mitgliederquelle ergänzt (externe IDs, Adressen, Probelauf, Konflikte)")
+
+
 if __name__ == "__main__":
     match sys.argv[1:]:
         case ["e2e"]:
@@ -1627,6 +1681,8 @@ if __name__ == "__main__":
             moderation_fixture()
         case ["attachments"]:
             attachments_fixture()
+        case ["members"]:
+            members_fixture()
         case _:
             build()
             rudel_fixture()
@@ -1641,3 +1697,4 @@ if __name__ == "__main__":
             news_fixture()
             moderation_fixture()
             attachments_fixture()
+            members_fixture()

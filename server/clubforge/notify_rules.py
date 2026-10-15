@@ -96,11 +96,13 @@ RULES: list[Rule] = [
          recipients=r.news_important),
     Rule("news_not_published", "Geplante Neuigkeit nicht veröffentlicht (Berechtigung fehlt)", "Neuigkeiten",
          ("NewsPublishFailed",), bell=True, recipients=r.news_not_published),
+    # ---- Verein: Mitgliederquelle (F-ADM-03/04)
+    Rule("sync_conflict", "Abgleich-Konflikt oder -Fehler (Vereins-Admins)", "Verein",
+         ("MemberSyncConflict", "MemberSyncFailed"), mail=True, bell=True, recipients=r.sync_conflict),
 ]
 
 # Vorbereitet, ohne Empfänger-Funktion: die zugehörigen Funktionen gibt es noch nicht.
 PLANNED: list[Rule] = [
-    Rule("sync_conflict", "Abgleich-Konflikt oder -Fehler (Vereins-Admins)", "Verein", mail=True, bell=True),
 ]
 
 BY_KEY = {rule.key: rule for rule in RULES + PLANNED}

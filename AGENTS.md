@@ -204,6 +204,24 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Verwaltung im Web: `apps/mobile/app/admin/*`, Bausteine in `src/ui/admin.tsx` (`useAdminAction`, `AdminPage`).
   Was nicht in den Sync darf (E-Mail, Sitzungen), kommt online über `GET /api/v1/admin/…` (nur Vereins-Admins).
 
+### Mitgliederquelle (Migration `0024`)
+
+- Login-Grundlage ist `member_email` (alle normalisierten Adressen aus der Quelle, `source` und `priority`), nicht
+  `member.email`. `member.email` ist die erste Adresse (Login-Adresse in Zitadel), nicht eindeutig und kann NULL sein.
+  Adressen immer über `member_source.normalize_email` speichern und suchen. `member_email` lesen nur die Person selbst
+  und Vereins-Admins; die Login-Zuordnung (`auth.match_member`, ohne Mitglieds-Kontext) geht deshalb über
+  `cf_match_member` (SECURITY DEFINER: `zitadel_sub`, `identity_override`, dann Adresse). Ablehnungen notiert
+  `cf_note_login_rejection` als Konflikt.
+- Der Abgleich (`member_sync.py`) ist `plan()` (rein, ohne DB) plus `apply()` in einer Transaktion. Er läuft im Worker
+  in einem eigenen Thread (`member-sync`) unter dem Advisory Lock `cf_member_sync`; die API legt nur `sync_run`-Zeilen an
+  (`queued`). Die Provisionierung nach Zitadel (`zitadel.provision`) läuft nach dem Commit und darf scheitern, ohne den
+  Abgleich zurückzunehmen.
+- `member_source`, `sync_run`, `sync_conflict`, `identity_override` liest und schreibt nur ein Vereins-Admin (Policy
+  `cf_is_club_admin()`); `member_email` schreibt nur der Worker. Endpunkte unter `/api/v1/admin/member-source`, nur online, nicht im Sync.
+- Tests, die den Abgleich laufen lassen, nutzen eine **Wegwerf-Datenbank** (`CREATE DATABASE`, `alembic upgrade head`,
+  Unterprozess mit `CF_DB_NAME`), weil der Abgleich gegen den Testverein fast alle deaktivieren würde. Die Zitadel-Tests
+  laufen gegen das lokale Zitadel (Volume `zitadel-bootstrap` im Test-Container) und löschen ihre Nutzer wieder.
+
 ### Rechte stehen an drei Stellen
 
 Wer sehen darf, was, ist dreifach umgesetzt und muss **immer gemeinsam** geändert werden:

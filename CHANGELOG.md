@@ -112,6 +112,18 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
     Stand vorher und nachher; Filter nach Bereich und Zeitraum. Einträge bleiben zwei Jahre.
   - „Mitgliederquelle“ steht als Platzhalter („nicht eingerichtet“).
 
+- **Mitgliederquelle easyVerein oder CSV.** Vereins-Admins richten unter Profil › Mitgliederquelle ein, woher die
+  Mitglieder kommen. easyVerein wird stündlich abgeglichen und auf Knopfdruck; eine CSV-Datei (Vorlage zum Herunterladen)
+  wird nach einem Probelauf übernommen. Der Abgleich legt Mitglieder an, gleicht Namen, Adressen, Eintrittsjahr und
+  Abteilungs-Rudel an und deaktiviert Ausgetretene sofort (Sitzungen enden). Vor dem ersten Einschalten und vor jeder
+  CSV-Übernahme ist ein Probelauf mit Vorschau Pflicht. Würden mehr als 5 % der Mitglieder deaktiviert, bricht der Lauf ab,
+  bis ein Admin die Zahl bestätigt. Mehrdeutiges (geteilte Adressen, unklare Zuordnung, abgelehnte Anmeldungen) erscheint
+  als Konflikt; eine abgelehnte Anmeldung lässt sich einem Mitglied zuordnen. Der easyVerein-Schlüssel liegt
+  verschlüsselt in der Datenbank und wird vom Server selbst erneuert.
+- **Konten in Zitadel aus der Mitgliederquelle**: neue Mitglieder bekommen ein Konto mit bestätigter Adresse und auf Wunsch
+  eine Willkommens-Mail, Adressänderungen werden übernommen, Ausgetretene gesperrt und bei Wiedereintritt entsperrt.
+- Benachrichtigung „Abgleich-Konflikt oder -Fehler“ an die Vereins-Admins (Mail und Glocke).
+
 ### Geändert
 
 - Ist der Server nicht erreichbar, antwortet Caddy für die API mit „503 Wartungsarbeiten“ und `Retry-After` statt mit einem
@@ -122,6 +134,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   (Anhänge nur mit eingerichtetem Speicher); die alte Liste `events,rudel,chat,directory,notifications` schaltet nichts ab.
 - Die Sportarten im Profil kommen aus der Vereinskonfiguration (Verwaltung › Profil und Sportarten) statt aus dem Code.
   Bestehende Installationen behalten beim Update die bisherige Liste; eine neue Installation startet ohne Sportarten.
+- Die Anmeldung erkennt ein Mitglied an jeder seiner Adressen aus der Quelle (dienstlich, privat, Workspace), nicht nur
+  an der ersten. Passt eine Adresse auf mehrere Mitglieder, wird die Anmeldung abgelehnt und als Konflikt gemeldet.
+- `zitadel-bootstrap` richtet den Mailversand von Zitadel aus den `CF_SMTP_*`-Werten ein (vorher von Hand in der
+  Verwaltung).
 
 ### Behoben
 

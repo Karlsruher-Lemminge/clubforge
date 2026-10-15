@@ -16,6 +16,7 @@ from collections.abc import Callable
 import psycopg
 from sqlalchemy import Connection, text
 
+from . import member_sync
 from .db import engine
 from .delivery import deliver_once
 from .events import materialize_all
@@ -99,6 +100,7 @@ def refresh_windows() -> None:
         conn.execute(text("""UPDATE commitment_guest g SET name = 'Gast', note = NULL, updated_at = now()
                              FROM occurrence o WHERE o.id = g.occurrence_id AND o.end_at < now() - interval '3 months'
                                AND (g.name <> 'Gast' OR g.note IS NOT NULL)"""))
+        member_sync.cleanup(conn)
 
 
 def expire_messages(batch: int = 1000) -> int:
@@ -160,8 +162,18 @@ def main() -> None:
     url = engine.url.set(drivername="postgresql").render_as_string(hide_password=False)
     listen = psycopg.connect(url, autocommit=True)
     listen.execute("LISTEN cf_outbox")
-    last_window = last_reminders = 0.0
+    last_window = last_reminders = last_sync = 0.0
     threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()
+    # Abgleich mit der Mitgliederquelle in eigenem Faden: easyVerein kann dauern, Zustellung und Verteiler laufen weiter
+    member_thread: threading.Thread | None = None
+
+    def member_jobs() -> None:
+        try:
+            member_sync.check_token()  # höchstens einmal am Tag (prüft selbst)
+            member_sync.sync_once()
+        except Exception:
+            log.exception("Fehler beim Abgleich der Mitgliederquelle")
+
     log.info("Worker gestartet")
     while not stop:
         try:
@@ -185,6 +197,10 @@ def main() -> None:
                 except Exception:
                     log.exception("Fehler bei Eskalation oder Aufbewahrung der Meldungen")
                 last_reminders = time.time()
+            if time.time() - last_sync > 5 and (member_thread is None or not member_thread.is_alive()):
+                member_thread = threading.Thread(target=member_jobs, name="member-sync", daemon=True)
+                member_thread.start()
+                last_sync = time.time()
             # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
             if publish_due():
                 log.info("geplante Neuigkeiten veröffentlicht")
