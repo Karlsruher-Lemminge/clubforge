@@ -19,6 +19,17 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Benachrichtigungen zu Mitfahrten:** neue Fahrt (an Zugesagte ohne Fahrt), jemand steigt zu oder aus (an die Person,
   die fährt), Fahrt geändert und Fahrt abgesagt oder aus der Fahrt entfernt (an die Mitfahrenden, kurz vor der Abfahrt
   mit hoher Priorität).
+- **Umfragen und Terminfindung** in Kanälen, Themen, Event-Chats, Fahrt-Chats und Direktnachrichten: Über das Symbol neben dem
+  Eingabefeld entsteht eine Umfrage als Nachricht. Abstimmung mit Einfach- oder Mehrfachauswahl (2–20 Optionen), optional
+  anonym, mit Frist, „Mitglieder dürfen Optionen ergänzen“ und Ergebnissen sofort, nach der eigenen Stimme oder nach dem
+  Ende. Abgestimmt wird direkt in der Nachricht, auch offline; die Stimme lässt sich bis zur Frist ändern. Wer die Umfrage
+  angelegt hat, kann sie beenden und wieder öffnen. In Kanal und Thema braucht es das Recht „Umfragen anlegen“.
+- **Terminfindung** mit Datum, Datum und Zeit oder Zeitspanne, Antworten Ja / Wenn nötig / Nein, Ergebnis-Matrix und
+  markierter bester Option. „Termin anlegen“ öffnet das Termin-Formular vorbelegt und kann alle mit „Ja“ direkt als
+  „Dabei“ vormerken (sie werden benachrichtigt).
+- **Offene Umfragen** auf der Startseite: Umfragen, bei denen man noch nicht abgestimmt hat.
+- Benachrichtigungen „Neue Umfrage in abonnierter Unterhaltung“ und „Umfrage-Erinnerung“ (24 Stunden vor der Frist an
+  alle, die noch nicht abgestimmt haben), einzeln einstellbar.
 
 ## [0.1.1] - 2026-10-14
 

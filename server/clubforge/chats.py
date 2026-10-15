@@ -318,6 +318,8 @@ def message_edit(conn: Connection, actor: UUID, cmd: MessageEdit) -> dict:
         raise Problem(403, "forbidden", "Du kannst nur eigene Nachrichten bearbeiten")
     if m.deleted_at is not None:
         raise Problem(409, "message_deleted", "Die Nachricht wurde gelöscht")
+    if conn.execute(text("SELECT 1 FROM poll WHERE id = :m"), {"m": cmd.id}).first():  # Frage = Text (F-POLL)
+        raise Problem(409, "is_poll", "Umfragen lassen sich nicht bearbeiten")
     conv = _need_conversation(conn, m.conversation_id)
     sets, params = "body = :b, edited_at = now(), updated_at = now()", {"b": cmd.body, "m": cmd.id}
     if cmd.mention_ids is not None or cmd.mention_all is not None:

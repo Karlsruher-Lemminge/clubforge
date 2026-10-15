@@ -6,7 +6,7 @@ Sie lesen mit der Worker-Verbindung (ohne RLS) und liefern `Notice`s. Was alle R
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -466,3 +466,17 @@ def rudel_join_decided(ctx: Ctx) -> Iterable[Notice]:
     elif str(p["member_id"]) != str(p["added_by"]):
         yield Notice(_uuid(p["member_id"]), f"Du wurdest {settings.club.group.into} geholt",
                      f"{rudel.name}: Du bist jetzt Mitglied.", url)
+
+
+# ---------------------------------------------------------------- Umfragen
+
+
+def poll_new(ctx: Ctx) -> Iterable[Notice]:
+    """Neue Umfrage (F-POLL, SPEC.md § 5): dieselben Personen wie bei einer neuen Nachricht in der Unterhaltung
+    (Stufe „Alles“ bzw. Standard der Art), aber eigene Regel. Die Umfrage ist eine Nachricht ohne Erwähnungen."""
+    out = _chat(ctx)
+    if not out["chat_message"] and not out["direct_message"]:
+        return
+    author = ctx.conn.execute(text("SELECT display_name FROM member WHERE id = :a"), {"a": ctx.actor_id}).scalar()
+    for n in out["chat_message"] + out["direct_message"]:
+        yield replace(n, title=f"{author} hat eine Umfrage gestartet", bundle_title=None)

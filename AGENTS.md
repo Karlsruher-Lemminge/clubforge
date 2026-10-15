@@ -144,6 +144,15 @@ einfügen (`_set_links` in `server/clubforge/events.py`).
   Trigger `cf_trg_message_scope`); die RLS von `message` prüft die Zeile. Wer aussteigt, behält so die alten Nachrichten,
   sieht aber keine neuen. Plätze prüft der Constraint-Trigger `cf_check_ride_seats`, `ride.join` sperrt die Fahrt mit
   `FOR UPDATE`. Absage und Rücknahme des Termins setzt der Worker-Consumer `rides` (`rides.consume`) um.
+- Umfragen (Migration `0015`): Eine Umfrage **ist eine Nachricht** (`poll.id = message.id`, Frage = `message.body`), damit sie
+  in jeder Unterhaltungsart erscheint, gelesen, gesucht und mit der Nachricht gelöscht wird. `poll`, `poll_option`, `poll_vote`
+  und `poll_result` tragen den Bucket-Schlüssel per Trigger wie `message_reaction`. `revealed` auf Stimmen und Zahlen
+  (nicht „nach Ende“ oder beendet) entscheidet, was an andere geht; anonyme Stimmen gehen nur an die Person selbst (`me`).
+  Die Frist beendet der Worker (`closed_at`), weil Streams kein now() kennen. Zahlen nur über `cf_poll_recount`
+  (SECURITY DEFINER, im Command): die API sieht anonyme Stimmen anderer nicht. **„Nach eigener Stimme“ setzt nur die App
+  durch** (PowerSync filtert nicht pro Person und Umfrage); die Daten liegen schon auf dem Gerät. Im Fahrt-Chat übernehmen
+  die Umfrage-Tabellen `participant_ids` von ihrer Nachricht (Trigger `message_poll`), die RLS prüft sie wie bei `message`;
+  wer ausgestiegen ist, stimmt nicht mehr ab.
 - Profil (Migration `0009`): `member_profile_field` und `consent_log` gehen nur an die Person selbst (Stream `me`). Andere
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“

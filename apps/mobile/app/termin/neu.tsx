@@ -1,4 +1,5 @@
-/** Termin oder Serie anlegen (F-EVT-03). Online-only: Die Serie berechnet der Server. */
+/** Termin oder Serie anlegen (F-EVT-03). Online-only: Die Serie berechnet der Server. Aus einer Terminfindung
+ *  (F-POLL-02 AK4) vorbelegt; dann legt `poll.create_event` den Termin an und merkt auf Wunsch alle mit „Ja“ vor. */
 import { uuid7 } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -6,7 +7,7 @@ import { useState } from 'react';
 import { errorText, runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { EventForm, type EventValues, toFields } from '../../src/ui/event-form';
-import { DetailScreen, Text } from '../../src/ui/kit';
+import { Card, DetailScreen, SwitchRow, Text } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 function tomorrow() {
@@ -17,15 +18,17 @@ function tomorrow() {
 export default function EventNew() {
   const t = useTheme();
   const { auth } = useSession();
-  const { rudel } = useLocalSearchParams<{ rudel?: string }>();
+  const p = useLocalSearchParams<{ rudel?: string; poll?: string; option?: string; title?: string; date?: string; time?: string; duration?: string }>();
+  const { rudel, poll } = p;
   const [error, setError] = useState<string | null>(null);
+  const [commitYes, setCommitYes] = useState(true);
   const initial: EventValues = {
-    title: '',
+    title: p.title ?? '',
     description: '',
     location: '',
-    date: tomorrow(),
-    time: '18:00',
-    duration_min: 90,
+    date: p.date ?? tomorrow(),
+    time: p.time ?? '18:00',
+    duration_min: Number(p.duration) || 90,
     repeat: { kind: 'none', interval: 1, days: [], nth: '1', end: 'never', until: '', count: 10 },
     visibility: 'rudel',
     rudel_ids: rudel ? [rudel] : [],
@@ -37,19 +40,30 @@ export default function EventNew() {
     allow_maybe: true,
     participants_visibility: 'all',
   };
+  const create = (v: EventValues) => {
+    const event = { id: uuid7(), ...toFields(v) };
+    const run = poll
+      ? runOnline<{ occurrence_id: string }>(auth, 'poll.create_event', { poll_id: poll, option_id: p.option, commit_yes: commitYes, event }).then((r) =>
+          router.replace(`/termin/${r.occurrence_id}` as never),
+        )
+      : runOnline(auth, 'event.create', event).then(() => router.replace('/'));
+    run.catch((e) => setError(errorText(e)));
+  };
   return (
     <DetailScreen testID="event-new" title="Termin anlegen" back="/">
       {error ? <Text testID="ev-error" style={{ color: t.danger, fontSize: 15 }}>{error}</Text> : null}
-      <EventForm
-        initial={initial}
-        submitLabel="Anlegen"
-        onCancel={() => router.replace('/')}
-        onSubmit={(v) =>
-          runOnline(auth, 'event.create', { id: uuid7(), ...toFields(v) })
-            .then(() => router.replace('/'))
-            .catch((e) => setError(errorText(e)))
-        }
-      />
+      {poll ? (
+        <Card style={{ maxWidth: 720 }}>
+          <SwitchRow
+            testID="ev-commit-yes"
+            label="Alle mit „Ja“ als „Dabei“ vormerken"
+            help="Sie werden benachrichtigt und müssen nichts bestätigen. Du wirst dafür verantwortlich."
+            value={commitYes}
+            onChange={setCommitYes}
+          />
+        </Card>
+      ) : null}
+      <EventForm initial={initial} submitLabel="Anlegen" onCancel={() => router.replace('/')} onSubmit={create} />
     </DetailScreen>
   );
 }

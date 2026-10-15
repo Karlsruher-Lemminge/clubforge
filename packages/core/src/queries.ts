@@ -174,7 +174,8 @@ export const Q_MESSAGES = `
          (SELECT count(*) FROM pending_command p WHERE p.target_id = x.id) AS pending,
          (SELECT count(*) FROM member_block b WHERE b.member_id = ?3 AND b.blocked_member_id = x.author_id) AS blocked,
          (SELECT json_group_array(json_object('emoji', emoji, 'member_id', member_id))
-            FROM message_reaction mr WHERE mr.message_id = x.id) AS reactions
+            FROM message_reaction mr WHERE mr.message_id = x.id) AS reactions,
+         (SELECT kind FROM poll WHERE poll.id = x.id) AS poll_kind
   FROM message x LEFT JOIN member m ON m.id = x.author_id
   LEFT JOIN conversation c ON c.id = x.conversation_id
   LEFT JOIN message rp ON rp.id = x.reply_to_id LEFT JOIN member rpm ON rpm.id = rp.author_id
@@ -399,3 +400,53 @@ export const Q_MY_PROFILE_FIELDS = `SELECT field, value, visibility, updated_at 
 /** Einwilligungsnachweis der eigenen Freigaben, neueste zuerst (F-MEM-03 AK4). */
 export const Q_MY_CONSENT_LOG = `
   SELECT id, field, old_visibility, new_visibility, at FROM consent_log WHERE member_id = ?1 ORDER BY at DESC LIMIT 50`;
+
+// ------------------------------------------------------------------ Umfragen (F-POLL)
+
+/** Eine Umfrage mit Zahlen (falls freigegeben) und eigener Stimme; ?2 = ich. */
+export const Q_POLL = `
+  SELECT p.id, p.conversation_id, p.created_by, p.kind, p.question, p.multi, p.allow_add_options, p.anonymous, p.results_visibility,
+         p.deadline, p.closed_at, p.remind_before_deadline, r.counts, r.voters, c.kind AS conv_kind, c.rudel_id,
+         (SELECT count(*) FROM poll_vote v WHERE v.poll_id = p.id AND v.member_id = ?2) AS my_votes,
+         (SELECT count(*) FROM poll_option o WHERE o.poll_id = p.id) AS option_count,
+         (SELECT count(*) FROM pending_command pc WHERE pc.target_id = p.id) AS pending
+  FROM poll p LEFT JOIN poll_result r ON r.id = p.id LEFT JOIN conversation c ON c.id = p.conversation_id
+  WHERE p.id = ?1`;
+
+export const Q_POLL_OPTIONS = `SELECT id, label, starts_at, ends_at, all_day, sort FROM poll_option WHERE poll_id = ?1 ORDER BY sort, created_at`;
+
+/** Stimmen, soweit auf dem Gerät: die eigenen immer, fremde nur nicht anonym und freigegeben. */
+export const Q_POLL_VOTES = `
+  SELECT v.id, v.option_id, v.member_id, v.answer, m.display_name, m.avatar_color
+  FROM poll_vote v LEFT JOIN member m ON m.id = v.member_id
+  WHERE v.poll_id = ?1 ORDER BY m.display_name`;
+
+/** Startseite (F-HOME AK5): offene Umfragen ohne eigene Stimme, die mit der nächsten Frist zuerst. ?1 = ich, ?2 = jetzt (ISO). */
+export const Q_OPEN_POLLS = `
+  SELECT p.id, p.question, p.kind, p.deadline, p.conversation_id, c.kind AS conv_kind, c.subject, r.name AS rudel_name,
+         coalesce(o.title_override, ev.title) AS event_title,
+         (SELECT group_concat(mm.display_name, ', ') FROM json_each(c.participant_ids) j
+            JOIN member mm ON mm.id = j.value WHERE j.value <> ?1) AS dm_names,
+         a.display_name AS author
+  FROM poll p
+  JOIN message x ON x.id = p.id
+  JOIN conversation c ON c.id = p.conversation_id
+  LEFT JOIN rudel r ON r.id = c.rudel_id
+  LEFT JOIN occurrence o ON o.id = c.occurrence_id
+  LEFT JOIN event ev ON ev.id = o.event_id
+  LEFT JOIN member a ON a.id = p.created_by
+  LEFT JOIN conversation_participant cp ON cp.conversation_id = c.id AND cp.member_id = ?1
+  WHERE p.closed_at IS NULL AND (p.deadline IS NULL OR p.deadline > ?2) AND x.deleted_at IS NULL AND ${LIVE('x', '?2')}
+    AND coalesce(cp.archived, 0) = 0
+    AND NOT EXISTS (SELECT 1 FROM poll_vote v WHERE v.poll_id = p.id AND v.member_id = ?1)
+  ORDER BY coalesce(p.deadline, '9999'), p.created_at DESC
+  LIMIT 5`;
+
+/** Hinweis, ob ich in einem Rudel Umfragen anlegen darf (F-RUD-06; verbindlich entscheidet der Server). ?1 = Rudel, ?2 = ich. */
+export const Q_CAN_CREATE_POLL = `
+  SELECT (coalesce((SELECT role FROM rudel_membership WHERE rudel_id = ?1 AND member_id = ?2), '') = 'admin'
+          OR coalesce((SELECT is_club_admin FROM member WHERE id = ?2), 0) = 1
+          OR EXISTS (SELECT 1 FROM rudel_capability_grant g WHERE g.rudel_id = ?1 AND g.capability = 'POLL_CREATE'
+                     AND (g.subject_type = 'all_members' OR (g.subject_type = 'member' AND g.subject_id = ?2)
+                          OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ?2)))))
+         AS allowed`;

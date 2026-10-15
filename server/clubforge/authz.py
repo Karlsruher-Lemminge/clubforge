@@ -64,7 +64,8 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "rudel_capability_grant", "place", "occurrence_responsible", "conversation_participant", "member_block",
           "member_profile_field", "consent_log", "sync_member_public", "sync_member_rudel_field", "member_department",
           "notification_pref", "member_setting", "rudel_notification_pref", "event_notification_pref",
-          "notification_delivery", "ride", "ride_passenger"]
+          "notification_delivery", "poll", "poll_option", "poll_vote", "poll_result", "ride",
+          "ride_passenger"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).
@@ -228,6 +229,22 @@ class Visibility:
         (Migration 0014)."""
         return self.occurrence(m, self.ds.rows["ride"][rid]["occurrence_id"])
 
+    # --- Umfragen (F-POLL, Migration 0015): eine Umfrage ist eine Nachricht (poll.id = message.id)
+
+    def poll_revealed(self, pid: UUID) -> bool:
+        """Ergebnisse für andere freigegeben: nicht „nach Ende“ oder beendet (F-POLL-01 AK2). „Nach eigener Stimme“
+        setzt nur die App durch, die Daten liegen schon auf dem Gerät."""
+        p = self.ds.rows["poll"][pid]
+        return p["results_visibility"] != "after_close" or p["closed_at"] is not None
+
+    def poll_vote(self, m: UUID, vid: UUID) -> bool:
+        """Eigene Stimmen immer; fremde nur, wenn nicht anonym, freigegeben und die Nachricht sichtbar."""
+        v = self.ds.rows["poll_vote"][vid]
+        if v["member_id"] == m:
+            return True
+        return (not self.ds.rows["poll"][v["poll_id"]]["anonymous"] and self.poll_revealed(v["poll_id"])
+                and self.message(m, v["poll_id"]))
+
     # --- Verzeichnis und Profil (F-MEM)
 
     def _counts_for_sharing(self, rid: UUID) -> bool:
@@ -332,6 +349,10 @@ class Visibility:
             "member_department": set(r["member_department"]),
             **{t: {i for i, x in r[t].items() if x["member_id"] == m}
                for t in [*OWN_ROW_TABLES, "notification_delivery"]},
+            "poll": {i for i in r["poll"] if self.message(m, i)},
+            "poll_option": {i for i, x in r["poll_option"].items() if self.message(m, x["poll_id"])},
+            "poll_vote": {i for i in r["poll_vote"] if self.poll_vote(m, i)},
+            "poll_result": {i for i in r["poll_result"] if self.poll_revealed(i) and self.message(m, i)},
         }
 
     def synced(self, m: UUID) -> dict[str, set[UUID]]:
@@ -382,4 +403,10 @@ class Visibility:
             "sync_member_public": vis["sync_member_public"],
             "sync_member_rudel_field": vis["sync_member_rudel_field"],
             **{t: vis[t] for t in OWN_ROW_TABLES},
+            # Umfragen im Fenster ihrer Nachricht; eigene Stimmen immer (Stream `me`)
+            "poll": {i for i in vis["poll"] if i in msgs},
+            "poll_option": {i for i in vis["poll_option"] if r["poll_option"][i]["poll_id"] in msgs},
+            "poll_vote": {i for i in vis["poll_vote"]
+                          if r["poll_vote"][i]["member_id"] == m or r["poll_vote"][i]["poll_id"] in msgs},
+            "poll_result": {i for i in vis["poll_result"] if i in msgs},
         }

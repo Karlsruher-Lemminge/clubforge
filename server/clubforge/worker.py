@@ -21,6 +21,7 @@ from .events import materialize_all
 from .ids import uuid7
 from .notify import notifications, reminders_once
 from .outbox import emit
+from .polls import polls_once
 from .rides import consume as rides
 
 log = logging.getLogger("clubforge.worker")
@@ -143,6 +144,7 @@ def main() -> None:
                 last_window = time.time()
             if time.time() - last_reminders > 60:
                 reminders_once()
+                polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
                 last_reminders = time.time()
             n = dispatch_once()
             if n:

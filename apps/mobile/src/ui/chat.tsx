@@ -19,15 +19,17 @@ import {
   cap,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
+import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useTerms } from '../clubs/branding';
-import { type MessageRow, useConversation, useMentionCandidates, useMessages, useMyBlocks } from '../data';
+import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks } from '../data';
 import { useSession, useMe } from '../session';
 import { FS } from './fonts';
-import { CornerUpLeft, SendHorizontal, X } from './icons';
+import { CornerUpLeft, ListChecks, SendHorizontal, X } from './icons';
 import { Avatar, Button, EmptyState, Loading, Muted, Row, Text, TextInput } from './kit';
+import { PollCard } from './poll';
 import { focusRing, type Theme, useTheme } from './theme';
 
 const QUICK = ['👍', '❤️', '😂', '🎉'];
@@ -101,6 +103,8 @@ function ChatView({ conversationId, occurrenceId, rideId }: { conversationId: st
   const rideChat = conv?.kind === 'ride' ? (conv.ride_id ?? undefined) : !conv ? rideId : undefined;
   const isAdmin = conv?.my_role === 'admin' || (!!conv?.club_admin && conv?.my_role != null);
   const canMentionAll = !!conv && (conv.kind === 'channel' || conv.kind === 'topic') && (isAdmin || conv.mention_all > 0);
+  // Umfrage anlegen (F-CHAT-03 AK9): in Kanal und Thema nur mit POLL_CREATE, sonst wer schreiben darf (Hinweis)
+  const pollInRudel = useCanCreatePoll(conv?.rudel_id);
 
   // Wechselt die Unterhaltung in derselben Ansicht, beginnt alles von vorn
   const shownConversation = useRef(conversationId);
@@ -205,6 +209,7 @@ function ChatView({ conversationId, occurrenceId, rideId }: { conversationId: st
     else if (conv.kind === 'dm' && !parseIds(conv.participant_ids).includes(me)) blockedReason = 'Du bist nicht mehr Teil dieser Unterhaltung.';
     else if (conv.kind === 'ride' && !conv.in_ride) blockedReason = 'Du fährst bei dieser Fahrt nicht mehr mit – Schreiben ist nicht mehr möglich.';
   }
+  const canVote = !conv || !(conv.rudel_archived_at || (conv.kind === 'dm' && !parseIds(conv.participant_ids).includes(me)) || (conv.kind === 'ride' && !conv.in_ride));
 
   const resetComposer = () => {
     setDraft('');
@@ -267,6 +272,7 @@ function ChatView({ conversationId, occurrenceId, rideId }: { conversationId: st
             reply_author: null,
             pending: 0,
             blocked: blockedIds.has(m.author_id) ? 1 : 0,
+            poll_kind: null,
           }),
         ),
       ]);
@@ -332,8 +338,8 @@ function ChatView({ conversationId, occurrenceId, rideId }: { conversationId: st
     };
   }, [db, me]);
   const ctx = useMemo<ItemCtx>(
-    () => ({ me, t, canModerate: isAdmin && (conv?.kind === 'channel' || conv?.kind === 'topic'), canReply: !blockedReason, blockedIds, actions }),
-    [me, t, isAdmin, conv?.kind, blockedReason, blockedIds, actions],
+    () => ({ me, t, canModerate: isAdmin && (conv?.kind === 'channel' || conv?.kind === 'topic'), canReply: !blockedReason, canVote, blockedIds, actions }),
+    [me, t, isAdmin, conv?.kind, blockedReason, canVote, blockedIds, actions],
   );
 
   const renderItem = useCallback(
@@ -424,6 +430,17 @@ function ChatView({ conversationId, occurrenceId, rideId }: { conversationId: st
             </View>
           ) : null}
           <View style={styles.composer}>
+            {!editing && (conv ? conv.kind === 'dm' || conv.kind === 'event' || conv.kind === 'ride' || pollInRudel : eventChat || !!rideChat) ? (
+              <Pressable
+                testID="poll-new-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Umfrage anlegen"
+                onPress={() => router.push(`/chats/umfrage?conv=${conversationId}${!conv && occurrenceId ? `&occ=${occurrenceId}` : ''}${!conv && rideChat ? `&ride=${rideChat}` : ''}` as never)}
+                style={({ pressed, ...st }) => [styles.roundBtn, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
+              >
+                <ListChecks size={22} color={t.muted} strokeWidth={1.8} />
+              </Pressable>
+            ) : null}
             <TextInput
               testID="composer"
               value={draft}
@@ -471,6 +488,8 @@ interface ItemCtx {
   t: Theme;
   canModerate: boolean;
   canReply: boolean;
+  /** Abstimmen in Umfragen: anders als Schreiben auch in Kanälen mit Schreibbeschränkung */
+  canVote: boolean;
   blockedIds: Set<string>;
   actions: ItemActions;
 }
@@ -490,6 +509,7 @@ interface ItemProps {
 const WATCHED: (keyof Msg)[] = [
   'id', 'body', 'edited_at', 'deleted_at', 'deleted_by', 'pending', 'blocked', 'reactions', 'reply_to_id', 'reply_body',
   'reply_deleted_at', 'reply_gone', 'reply_author', 'system_type', 'expires_at', 'mention_ids', 'moderation_state', 'display_name', 'avatar_color', 'created_at',
+  'poll_kind',
 ];
 
 /**
@@ -547,6 +567,7 @@ const MessageItem = memo(
       );
     }
     const alreadyBlocked = ctx.blockedIds.has(m.author_id);
+    const poll = !!m.poll_kind && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden';
     const bubbleBg = mine ? t.primary : t.surface;
     // Kleine Ecke an der ersten Nachricht einer Reihe (Mockup Chat)
     const corner = grouped ? {} : mine ? { borderTopRightRadius: 4 } : { borderTopLeftRadius: 4 };
@@ -568,39 +589,52 @@ const MessageItem = memo(
           {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} />}</View> : null}
           <View style={{ maxWidth: '80%', gap: 4, alignItems: mine ? 'flex-end' : 'flex-start' }}>
             {!mine && !grouped ? <Text style={{ color: t.text, fontWeight: '900', fontSize: FS.sm }}>{m.display_name}</Text> : null}
-            <Pressable
-              testID="message"
-              onLongPress={() => a.toggle(m.id)}
-              onPress={() => a.toggle(m.id)}
-              accessibilityRole="button"
-              accessibilityHint="Zeigt Antworten und Reaktionen"
-              style={({ pressed, ...st }) => [
-                styles.bubble,
-                { backgroundColor: bubbleBg, borderColor: t.border, borderWidth: !mine && t.dark ? 1 : 0 },
-                !mine && t.shadow,
-                corner,
-                (st as { focused?: boolean }).focused && focusRing(t),
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              {m.reply_to_id && !m.deleted_at ? (
-                <View
-                  testID="reply-quote"
-                  style={[styles.quote, { borderLeftColor: mine ? t.onPrimary : t.accent, backgroundColor: mine ? 'rgba(255,255,255,0.16)' : t.surface2 }]}
-                >
-                  <Text numberOfLines={2} style={{ color: mine ? t.onPrimary : t.muted, fontSize: FS.sm }}>
-                    {m.reply_author ? `${m.reply_author}: ` : ''}
-                    {m.reply_deleted_at ? 'Nachricht gelöscht' : m.reply_gone ? 'Nachricht nicht mehr verfügbar' : (m.reply_body ?? 'Ältere Nachricht')}
+            {poll ? (
+              // Umfrage (F-POLL-01 AK3): Abstimmen direkt in der Nachricht; Antworten, Reaktionen und Löschen wie sonst
+              <>
+                <PollCard pollId={m.id} readOnly={!ctx.canVote} />
+                <Pressable testID="message" onPress={() => a.toggle(m.id)} accessibilityRole="button" accessibilityLabel="Aktionen zur Umfrage">
+                  <Text style={{ color: t.muted, fontSize: 11 }}>
+                    {fmtTime(m.created_at)}
+                    {m.pending > 0 ? ', wird gesendet' : ''}
                   </Text>
-                </View>
-              ) : null}
-              {body}
-              <Text style={{ color: mine ? t.onPrimary : t.muted, opacity: mine ? 0.85 : 1, fontSize: 11, alignSelf: 'flex-end' }}>
-                {fmtTime(m.created_at)}
-                {m.edited_at && !m.deleted_at ? ', bearbeitet' : ''}
-                {m.pending > 0 ? ', wird gesendet' : ''}
-              </Text>
-            </Pressable>
+                </Pressable>
+              </>
+            ) : (
+              <Pressable
+                testID="message"
+                onLongPress={() => a.toggle(m.id)}
+                onPress={() => a.toggle(m.id)}
+                accessibilityRole="button"
+                accessibilityHint="Zeigt Antworten und Reaktionen"
+                style={({ pressed, ...st }) => [
+                  styles.bubble,
+                  { backgroundColor: bubbleBg, borderColor: t.border, borderWidth: !mine && t.dark ? 1 : 0 },
+                  !mine && t.shadow,
+                  corner,
+                  (st as { focused?: boolean }).focused && focusRing(t),
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                {m.reply_to_id && !m.deleted_at ? (
+                  <View
+                    testID="reply-quote"
+                    style={[styles.quote, { borderLeftColor: mine ? t.onPrimary : t.accent, backgroundColor: mine ? 'rgba(255,255,255,0.16)' : t.surface2 }]}
+                  >
+                    <Text numberOfLines={2} style={{ color: mine ? t.onPrimary : t.muted, fontSize: FS.sm }}>
+                      {m.reply_author ? `${m.reply_author}: ` : ''}
+                      {m.reply_deleted_at ? 'Nachricht gelöscht' : m.reply_gone ? 'Nachricht nicht mehr verfügbar' : (m.reply_body ?? 'Ältere Nachricht')}
+                    </Text>
+                  </View>
+                ) : null}
+                {body}
+                <Text style={{ color: mine ? t.onPrimary : t.muted, opacity: mine ? 0.85 : 1, fontSize: 11, alignSelf: 'flex-end' }}>
+                  {fmtTime(m.created_at)}
+                  {m.edited_at && !m.deleted_at ? ', bearbeitet' : ''}
+                  {m.pending > 0 ? ', wird gesendet' : ''}
+                </Text>
+              </Pressable>
+            )}
             {counts.size > 0 || open ? (
               <Row style={{ flexWrap: 'wrap', gap: 6 }}>
                 {[
@@ -631,7 +665,7 @@ const MessageItem = memo(
             {open && !m.deleted_at ? (
               <Row style={{ flexWrap: 'wrap', gap: 6 }}>
                 {ctx.canReply ? <Button testID="msg-reply" kind="secondary" label="Antworten" onPress={() => a.reply(m)} /> : null}
-                {mine && m.pending === 0 ? <Button testID="msg-edit" kind="secondary" label="Bearbeiten" onPress={() => a.edit(m)} /> : null}
+                {mine && m.pending === 0 && !poll ? <Button testID="msg-edit" kind="secondary" label="Bearbeiten" onPress={() => a.edit(m)} /> : null}
                 {(mine || ctx.canModerate) && m.pending === 0 ? (
                   <Button testID="msg-delete" kind="danger" label={armed === `${m.id}:delete` ? 'Wirklich löschen?' : 'Löschen'} onPress={() => a.remove(m)} />
                 ) : null}

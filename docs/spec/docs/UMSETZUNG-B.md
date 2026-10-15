@@ -158,6 +158,8 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 > **Stand 2026-10-12** (Repo `clubforge`): P2, P3 und P9 sind im Web umgesetzt und durch Server-, Contract- und E2E-Tests abgedeckt. Noch offen sind bei allen dreien die Prüfung auf iOS und Android, i18n (Englisch) und die Maestro-Flows. Die Testinstanz läuft auf einem Raspberry Pi (arm64) im Docker-Stack; die Host-Firewall gibt die Ports 8443–8445 nur im Site-LAN frei.
 >
 > **Stand 2026-10-15**: Aus Phase 3 ist A1 (Mitfahrten mit Fahrt-Chat, F-RIDE-01…04) im Web umgesetzt: Anbieten, Zusteigen und Aussteigen offline über die Command-Queue, Plätze serverseitig unter Sperre geprüft, Fahrt-Chat mit Lesegrenze für Ausgestiegene, Benachrichtigungen nach der Matrix, Hinweis in der Terminliste; abgedeckt durch Server-, Contract- und E2E-Tests (`20-mitfahrten`). Offen: Mitfahrten in der Suche (F-SRCH-01), iOS/Android, i18n, Maestro.
+>
+> **Stand 2026-10-15**: A2 (Umfragen und Terminfindung, F-POLL-01…03, dazu F-HOME AK5 „Offene Umfragen“) ist vorgezogen und im Web umgesetzt, abgedeckt durch Server-, Contract- und E2E-Tests (`21-umfragen`). Bewusste Abweichung: „Ergebnis nach eigener Stimme“ setzt nur die App durch. Offen wie oben: iOS/Android, i18n, Maestro.
 
 | # | Scheibe | Spec | Besonderheiten |
 |---|---|---|---|
