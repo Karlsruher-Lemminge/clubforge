@@ -1,0 +1,826 @@
+"""Integrationen von außen (SPEC-plattform § 4.4): Dienstkonten, Integrations-API, Erweiterungsdaten, Verwaltung.
+
+Fremder Code läuft nur außerhalb der Instanz und spricht über diese Schnittstellen mit ihr:
+
+- **Integrations-API** unter `/api/v1/integration` (eigene FastAPI-Anwendung mit eigener OpenAPI-Beschreibung,
+  `docs/integrationen.md`). Anmeldung mit `Authorization: Bearer cfi_…`; gespeichert ist nur der SHA-256 des Tokens.
+  Ein Dienstkonto ist kein Mitglied: Die Mitglieder-API und ihre RLS (`cf_member()`) passen nicht, weil jede Regel dort
+  von einer Person ausgeht (eigene Zusagen, eigene Rudel). Deshalb ein eigener Kontext `app.integration_id`; RLS lässt
+  damit nur das Schreiben in die eigenen Namespaces zu, gelesen wird über DEFINER-Funktionen, die Recht und Rudel prüfen
+  (Migration 0026). Rate-Limit je Token auf der Token-Zeile (gilt über alle API-Prozesse).
+- **Erweiterungsdaten** (`extension_record`): je Namespace, Typ und Schlüssel eine Zeile an einem Besitzer. Die Typen
+  `ui.card`, `ui.section`, `ui.menu` zeigt die App an festen Stellen (Startseite, Termin, Menü); ihr Schema ist fest
+  und versioniert (`UI_SCHEMAS`, Spiegel in `packages/core/src/extensions.ts`). Andere Typen sind reine Daten.
+- **Verwaltung** unter `/api/v1/admin/integrations` (nur Vereins-Admins, nur online): Konten, Tokens (werden genau
+  einmal angezeigt), Webhook-Abos (Geheimnis ebenso), Zustell-Log, Namespaces löschen. Tokens und Geheimnisse gehen nie
+  über Commands, weil `command_log` die Antworten speichert.
+- **Command `ext.action`** (offline): Knopf in einem Anzeige-Baustein; der Server prüft und schickt das Ereignis
+  `ExtensionAction` als Webhook an das Dienstkonto (`webhooks.py`).
+
+Audit: jede schreibende Nutzung (Erweiterungsdaten, Benachrichtigung) und jede Verwaltungsaktion; lesende Abrufe
+zählen nur `last_used_at`/`use_count` hoch, sonst würde eine Integration, die minütlich abfragt, das Audit-Log füllen.
+
+Grenzen: Benachrichtigungen haben ein eigenes Kontingent je Konto (`NOTIFY_PER_HOUR`, an den ganzen Verein
+`NOTIFY_CLUB_PER_DAY`; gleicher Titel und Text binnen einer Stunde ist eine Dublette). Erweiterungsdaten je Namespace
+höchstens `NS_MAX_ROWS` Zeilen und `NS_MAX_BYTES`; weich gelöschte Zeilen löscht `housekeeping` nach `PURGE_AFTER`.
+`ext.action` je Person und Baustein höchstens `ACTION_PER_MINUTE`. Gezählt wird jeweils unter einem Advisory-Lock.
+
+Private Rudel sieht kein Dienstkonto (SPEC.md § 4.1 Regel 2): keine Termine, Mitglieder, Bausteine, Beitritte und
+Benachrichtigungen dorthin, keine Beschränkung eines Kontos auf ein privates Rudel.
+
+Modul `integrations` (Verwaltung › Module, `club_config.DEFAULT_OFF`: Standard aus). Aus heißt: Integrations-API und
+Verwaltung antworten 404, `ext.action` 403 `module_disabled`, der Webhook-Consumer legt nichts an und der Webhook-Faden
+stellt nichts zu; die App blendet Bausteine und Verwaltung aus. Erweiterungsdaten bleiben und werden weiter
+synchronisiert.
+"""
+
+import hashlib
+import re
+import secrets
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Literal
+from urllib.parse import urlsplit
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, FastAPI, Header, Query
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
+from sqlalchemy import Connection, text
+from sqlalchemy.exc import IntegrityError
+
+from . import audit, authz, club_config, webhooks
+from .auth import CurrentPrincipal
+from .config import settings
+from .db import engine, tx
+from .errors import Problem, problem_handler
+from .ids import stable, uuid7
+from .outbox import emit
+
+TOKEN_PREFIX = "cfi_"
+NAMESPACE = r"^[a-z][a-z0-9-]{1,39}$"
+TYPE = r"^[a-z][a-z0-9_.-]{0,39}$"
+FIXED_SCOPES = ("events:read", "members:read", "news:read", "notify:send")
+SCOPE_LABEL = {
+    "events:read": "Termine lesen (an den Verein und an nicht private Rudel; keine privaten Termine und Rudel)",
+    "members:read": "Mitglieder lesen (nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen)",
+    "news:read": "Ereignisse zu Neuigkeiten empfangen",
+    "notify:send": "Benachrichtigungen an Mitglieder senden (Glocke und Push, Absender „Integration …“; höchstens 6 je "
+                   "Stunde, an den ganzen Verein 2 je Tag)",
+}
+MAX_PER_OWNER = 50  # Zeilen je Namespace und Besitzer
+NS_MAX_ROWS = 5000  # Zeilen je Namespace
+NS_MAX_BYTES = 2_000_000  # Daten je Namespace (JSON-Text)
+PURGE_AFTER = timedelta(days=30)  # weich gelöschte Erweiterungsdaten danach endgültig löschen
+NOTIFY_PER_HOUR = 6
+NOTIFY_CLUB_PER_DAY = 2
+ACTION_PER_MINUTE = 10  # ext.action je Person und Baustein
+MAX_TOKEN_DAYS = 730
+OWNER_TYPES = ("club", "rudel", "event", "occurrence", "member")
+UI_PLACEMENT = {  # Typ → erlaubte Besitzer (wo die App den Baustein zeigt)
+    "ui.card": ("club", "rudel", "member"),  # Startseite
+    "ui.section": ("event", "occurrence"),  # Termin
+    "ui.menu": ("club", "rudel", "member"),  # Menü
+}
+
+
+def valid_scope(s: str) -> bool:
+    return s in FIXED_SCOPES or bool(re.fullmatch(r"ext:write:[a-z][a-z0-9-]{1,39}", s))
+
+
+def token_hash(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def new_token() -> tuple[str, str, str]:
+    """Neues Token: Klartext (nur einmal angezeigt), Hash (gespeichert), Präfix (zur Anzeige im Admin)."""
+    raw = TOKEN_PREFIX + secrets.token_urlsafe(32)
+    return raw, token_hash(raw), raw[:12]
+
+
+# ---------------------------------------------------------------- Anzeige-Bausteine (festes Schema, Version 1)
+
+Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+def https_url(v: str) -> str:
+    u = urlsplit(v)
+    if u.scheme != "https" or not u.hostname or u.username or u.password or len(v) > 500:
+        raise ValueError("nur https-Links")
+    return v
+
+
+class Metric(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: Short
+    value: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
+
+
+class Item(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: Label
+    value: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] | None = None
+
+
+class Link(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: Short
+    url: str
+
+    @model_validator(mode="after")
+    def _url(self) -> "Link":
+        https_url(self.url)
+        return self
+
+
+class Button(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: Short
+    action: Annotated[str, StringConstraints(pattern=r"^[a-z0-9_-]{1,40}$")]
+
+
+class UiBlock(BaseModel):
+    """`ui.card` (Startseite) und `ui.section` (Termin): Titel, Markdown-light, Kennzahlen, Liste, Link, Knopf."""
+
+    model_config = ConfigDict(extra="forbid")
+    v: Literal[1]
+    title: Label
+    text: Annotated[str, StringConstraints(max_length=2000)] | None = None
+    metrics: list[Metric] = Field(default_factory=list, max_length=4)
+    items: list[Item] = Field(default_factory=list, max_length=10)
+    link: Link | None = None
+    button: Button | None = None
+    order: int = Field(default=100, ge=0, le=1000)
+
+
+class UiMenu(BaseModel):
+    """`ui.menu`: Menüeintrag, öffnet einen https-Link im System-Browser."""
+
+    model_config = ConfigDict(extra="forbid")
+    v: Literal[1]
+    title: Short
+    url: str
+    order: int = Field(default=100, ge=0, le=1000)
+
+    @model_validator(mode="after")
+    def _url(self) -> "UiMenu":
+        https_url(self.url)
+        return self
+
+
+UI_SCHEMAS: dict[str, type[BaseModel]] = {"ui.card": UiBlock, "ui.section": UiBlock, "ui.menu": UiMenu}
+
+
+def validate_record(type_: str, owner_type: str, data: dict) -> dict:
+    """Anzeige-Bausteine gegen ihr Schema prüfen (unbekannte Felder abgelehnt); andere Typen nur in der Größe."""
+    if type_.startswith("ui.") and type_ not in UI_SCHEMAS:
+        raise Problem(422, "invalid_record", f"Unbekannter Anzeige-Baustein {type_}")
+    if type_ in UI_SCHEMAS:
+        if owner_type not in UI_PLACEMENT[type_]:
+            raise Problem(422, "invalid_record", f"{type_} passt nicht zu Besitzer {owner_type}")
+        try:
+            return UI_SCHEMAS[type_].model_validate(data).model_dump(exclude_none=True, exclude_defaults=False)
+        except ValidationError as e:
+            raise Problem(422, "invalid_record", str(e.errors(include_url=False))[:500]) from None
+    return data
+
+
+# ---------------------------------------------------------------- Modulschalter
+
+
+def module_on(conn: Connection | None = None) -> bool:
+    """Ist das Modul `integrations` an (Schalter der Verwaltung vor `CF_MODULES`, Standard aus)?"""
+    if conn is None:
+        with engine.connect() as c:
+            return module_on(c)
+    return club_config.modules(club_config.load(conn))["integrations"]
+
+
+def require_module() -> None:
+    """Abhängigkeit für Integrations-API und Verwaltung: ist das Modul aus, gibt es diese Endpunkte nicht."""
+    if not module_on():
+        raise Problem(404, "not_found", "Integrationen sind nicht eingeschaltet")
+
+
+# ---------------------------------------------------------------- Anmeldung und Kontext
+
+
+@dataclass(frozen=True)
+class Integration:
+    account_id: UUID
+    token_id: UUID
+    name: str
+    scopes: tuple[str, ...]
+    rudel_id: UUID | None
+
+    def need(self, scope: str) -> None:
+        if scope not in self.scopes:
+            raise Problem(403, "missing_scope", f"Dem Dienstkonto fehlt das Recht {scope}", scope=scope)
+
+    @property
+    def label(self) -> str:
+        return f"Integration {self.name}"
+
+
+def current_integration(authorization: Annotated[str | None, Header()] = None) -> Integration:
+    if not authorization or not authorization.lower().startswith("bearer ") or \
+            not authorization[7:].startswith(TOKEN_PREFIX):
+        raise Problem(401, "unauthenticated", "Token fehlt (Authorization: Bearer cfi_…)")
+    with tx() as conn:
+        row = conn.execute(text("SELECT * FROM cf_integration_login(:h)"),
+                           {"h": token_hash(authorization[7:].strip())}).one_or_none()
+    if row is None:
+        raise Problem(401, "invalid_token", "Unbekanntes Token")
+    if row.state != "ok":
+        raise Problem(401, f"token_{row.state}", "Token abgelaufen" if row.state == "expired" else "Token widerrufen")
+    if row.used > settings.integration_rate_limit:
+        raise RateLimited()
+    return Integration(row.account_id, row.token_id, row.name, tuple(row.scopes), row.rudel_id)
+
+
+class RateLimited(Problem):
+    def __init__(self) -> None:
+        super().__init__(429, "rate_limited", f"Höchstens {settings.integration_rate_limit} Anfragen pro Minute")
+
+
+CurrentIntegration = Annotated[Integration, Depends(current_integration)]
+
+
+@contextmanager
+def itx(i: Integration) -> Iterator[Connection]:
+    """Transaktion im Kontext des Dienstkontos (RLS: `cf_integration()`)."""
+    with engine.begin() as conn:
+        conn.execute(text("SELECT set_config('app.integration_id', :a, true)"), {"a": str(i.account_id)})
+        yield conn
+
+
+# ---------------------------------------------------------------- Integrations-API
+
+api = FastAPI(title="Clubforge Integrations-API", version="1", docs_url="/docs", openapi_url="/openapi.json",
+              description="Schnittstelle für Integrationen von außen (SPEC-plattform § 4.4). Siehe "
+                          "docs/integrationen.md.", dependencies=[Depends(require_module)])
+api.add_exception_handler(Problem, problem_handler)
+
+
+async def _rate_limited(_, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, Problem)
+    return JSONResponse(exc.body(), status_code=429, media_type="application/problem+json",
+                        headers={"Retry-After": "60"})
+
+
+api.add_exception_handler(RateLimited, _rate_limited)
+
+
+class NotifyLimited(Problem):
+    def __init__(self, detail: str, retry_after: int) -> None:
+        super().__init__(429, "notify_limit", detail)
+        self.retry_after = retry_after
+
+
+async def _notify_limited(_, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, NotifyLimited)
+    return JSONResponse(exc.body(), status_code=429, media_type="application/problem+json",
+                        headers={"Retry-After": str(exc.retry_after)})
+
+
+api.add_exception_handler(NotifyLimited, _notify_limited)
+
+
+class AccountOut(BaseModel):
+    id: UUID
+    name: str
+    scopes: list[str]
+    rudel_id: UUID | None
+
+
+@api.get("/me", summary="Eigenes Dienstkonto")
+def me(i: CurrentIntegration) -> AccountOut:
+    return AccountOut(id=i.account_id, name=i.name, scopes=list(i.scopes), rudel_id=i.rudel_id)
+
+
+class OccurrenceOut(BaseModel):
+    id: UUID
+    event_id: UUID
+    title: str
+    start_at: datetime
+    end_at: datetime
+    all_day: bool
+    location: str | None
+    cancelled_at: datetime | None
+    rudel_ids: list[UUID]
+    capacity: int | None
+    going: int
+    maybe: int
+    waitlist: int
+    updated_at: datetime
+
+
+@api.get("/events", summary="Termine in einem Zeitraum (events:read)")
+def events(i: CurrentIntegration, from_: Annotated[datetime | None, Query(alias="from")] = None,
+           to: datetime | None = None) -> dict[str, list[OccurrenceOut]]:
+    i.need("events:read")
+    start = from_ or datetime.now(UTC)
+    end = to or start + timedelta(days=30)
+    if start.tzinfo is None or end.tzinfo is None:
+        raise Problem(422, "invalid_query", "from und to brauchen eine Zeitzone")
+    if not timedelta(0) < end - start <= timedelta(days=400):
+        raise Problem(422, "invalid_query", "Zeitraum zwischen 0 und 400 Tagen")
+    with itx(i) as conn:
+        rows = conn.execute(text("SELECT * FROM cf_integration_occurrences(:f, :t)"), {"f": start, "t": end}).mappings()
+        return {"occurrences": [OccurrenceOut.model_validate(dict(r)) for r in rows]}
+
+
+class MemberOut(BaseModel):
+    id: UUID
+    display_name: str
+    first_name: str | None
+    last_name: str | None
+    joined_year: int | None
+    fields: dict
+
+
+@api.get("/members", summary="Mitglieder mit den Feldern für alle Mitglieder (members:read)")
+def members(i: CurrentIntegration) -> dict[str, list[MemberOut]]:
+    i.need("members:read")
+    with itx(i) as conn:
+        rows = conn.execute(text("SELECT * FROM cf_integration_members()")).mappings()
+        return {"members": [MemberOut.model_validate({**r, "fields": r["fields"] or {}}) for r in rows]}
+
+
+class RecordIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    owner_type: Literal["club", "rudel", "event", "occurrence", "member"]
+    owner_id: UUID | None = None
+    data: dict
+
+    @model_validator(mode="after")
+    def _owner(self) -> "RecordIn":
+        if (self.owner_type == "club") != (self.owner_id is None):
+            raise ValueError("owner_id genau dann, wenn owner_type nicht club ist")
+        return self
+
+
+class RecordOut(BaseModel):
+    id: UUID
+    namespace: str
+    type: str
+    key: str
+    owner_type: str
+    owner_id: UUID | None
+    data: dict
+    updated_at: datetime
+
+
+def record_id(namespace: str, type_: str, key: str) -> UUID:
+    return stable("extension_record", namespace, type_, key)
+
+
+def _check_names(namespace: str, type_: str, key: str | None = None) -> None:
+    if not re.fullmatch(NAMESPACE, namespace) or not re.fullmatch(TYPE, type_) or \
+            (key is not None and not 1 <= len(key) <= 100):
+        raise Problem(422, "invalid_record", "Namespace, Typ oder Schlüssel ungültig")
+
+
+@api.put("/ext/{namespace}/{type_}/{key}", summary="Erweiterungsdaten anlegen oder ersetzen (ext:write:<namespace>)")
+def put_record(namespace: str, type_: str, key: str, body: RecordIn, i: CurrentIntegration) -> RecordOut:
+    _check_names(namespace, type_, key)
+    i.need(f"ext:write:{namespace}")
+    data = validate_record(type_, body.owner_type, body.data)
+    rid = record_id(namespace, type_, key)
+    with itx(i) as conn:
+        if not conn.execute(text("SELECT cf_integration_owner_ok(:t, :o)"),
+                            {"t": body.owner_type, "o": body.owner_id}).scalar_one():
+            raise Problem(422, "invalid_owner", "Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt")
+        # Zählen und Einfügen unter einem Lock je Namespace, damit gleichzeitige Anfragen die Grenzen nicht überholen
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('extension_record'), hashtext(:ns))"),
+                     {"ns": namespace})
+        total = conn.execute(text("""SELECT count(*) AS n, coalesce(sum(length(data::text)), 0) AS bytes
+                                     FROM extension_record
+                                     WHERE namespace = :ns AND deleted_at IS NULL AND id <> :id"""),
+                             {"ns": namespace, "id": rid}).one()
+        if total.n >= NS_MAX_ROWS or total.bytes + len(webhooks.dumps(data)) > NS_MAX_BYTES:
+            raise Problem(422, "namespace_full",
+                          f"Höchstens {NS_MAX_ROWS} Zeilen und {NS_MAX_BYTES // 1_000_000} MB je Namespace")
+        n = conn.execute(text("""SELECT count(*) FROM extension_record WHERE namespace = :ns AND owner_type = :t
+                                   AND owner_id IS NOT DISTINCT FROM :o AND deleted_at IS NULL AND id <> :id"""),
+                         {"ns": namespace, "t": body.owner_type, "o": body.owner_id, "id": rid}).scalar_one()
+        if n >= MAX_PER_OWNER:
+            raise Problem(422, "too_many_records", f"Höchstens {MAX_PER_OWNER} Zeilen je Namespace und Besitzer")
+        try:
+            row = conn.execute(
+                text("""INSERT INTO extension_record (id, account_id, namespace, type, key, owner_type, owner_id, data)
+                        VALUES (:id, :a, :ns, :ty, :k, :t, :o, CAST(:d AS jsonb))
+                        ON CONFLICT (id) DO UPDATE SET account_id = excluded.account_id,
+                          owner_type = excluded.owner_type,
+                          owner_id = excluded.owner_id, data = excluded.data, deleted_at = NULL, updated_at = now()
+                        RETURNING id, namespace, type, key, owner_type, owner_id, data, updated_at"""),
+                {"id": rid, "a": i.account_id, "ns": namespace, "ty": type_, "k": key, "t": body.owner_type,
+                 "o": body.owner_id, "d": webhooks.dumps(data)}).mappings().one()
+        except IntegrityError as e:
+            raise Problem(422, "invalid_record", str(e.orig).splitlines()[0][:200]) from None
+        audit.write(conn, None, "integration.ext.put", "extension_record", rid,
+                    after={"account_id": i.account_id, "namespace": namespace, "type": type_, "key": key,
+                           "owner_type": body.owner_type, "owner_id": body.owner_id}, note=i.label)
+        return RecordOut.model_validate(dict(row))
+
+
+@api.delete("/ext/{namespace}/{type_}/{key}", summary="Erweiterungsdaten löschen (ext:write:<namespace>)")
+def delete_record(namespace: str, type_: str, key: str, i: CurrentIntegration) -> dict:
+    _check_names(namespace, type_, key)
+    i.need(f"ext:write:{namespace}")
+    rid = record_id(namespace, type_, key)
+    with itx(i) as conn:
+        n = conn.execute(text("""UPDATE extension_record SET deleted_at = now(), updated_at = now()
+                                 WHERE id = :id AND deleted_at IS NULL"""), {"id": rid}).rowcount
+        if n:
+            audit.write(conn, None, "integration.ext.delete", "extension_record", rid,
+                        after={"account_id": i.account_id, "namespace": namespace}, note=i.label)
+    return {"id": str(rid), "deleted": bool(n)}
+
+
+@api.get("/ext/{namespace}", summary="Eigene Erweiterungsdaten eines Namespace (ext:write:<namespace>)")
+def list_records(namespace: str, i: CurrentIntegration, type_: Annotated[str | None, Query(alias="type")] = None,
+                 limit: int = Query(default=500, ge=1, le=5000)) -> dict[str, list[RecordOut]]:
+    _check_names(namespace, type_ or "x")
+    i.need(f"ext:write:{namespace}")
+    with itx(i) as conn:
+        rows = conn.execute(
+            text("""SELECT id, namespace, type, key, owner_type, owner_id, data, updated_at FROM extension_record
+                    WHERE namespace = :ns AND deleted_at IS NULL AND (CAST(:t AS text) IS NULL OR type = :t)
+                    ORDER BY type, key LIMIT :n"""), {"ns": namespace, "t": type_, "n": limit}).mappings()
+        return {"records": [RecordOut.model_validate(dict(r)) for r in rows]}
+
+
+class NotifyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: Label
+    body: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
+    # Ziel in der App: ein Pfad, nie `//host` (protokollrelativ, führte aus der App hinaus)
+    url: Annotated[str, StringConstraints(pattern=r"^/(?:[A-Za-z0-9_?=&.-][A-Za-z0-9/_?=&.-]{0,199})?$")] | None = None
+    audience: Literal["club", "rudel"]
+    rudel_ids: list[UUID] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def _targets(self) -> "NotifyIn":
+        if (self.audience == "rudel") != bool(self.rudel_ids):
+            raise ValueError("rudel_ids genau bei audience = rudel")
+        return self
+
+
+@api.post("/notify", summary="Benachrichtigung an Mitglieder (notify:send)", status_code=202,
+          responses={200: {"description": "Dublette: dieselbe Benachrichtigung ging binnen einer Stunde schon hinaus"},
+                     429: {"description": "Kontingent erschöpft (notify_limit), mit Retry-After"}})
+def notify(body: NotifyIn, i: CurrentIntegration):
+    i.need("notify:send")
+    if i.rudel_id is not None and (body.audience == "club" or set(body.rudel_ids) != {i.rudel_id}):
+        raise Problem(403, "forbidden", "Dieses Dienstkonto darf nur sein Rudel benachrichtigen")
+    digest = hashlib.sha256(f"{body.title}\0{body.body or ''}".encode()).hexdigest()
+    nid = uuid7()
+    with itx(i) as conn:
+        for r in body.rudel_ids:  # nur bekannte, nicht private Rudel
+            if not conn.execute(text("SELECT cf_integration_owner_ok('rudel', :r)"), {"r": r}).scalar_one():
+                raise Problem(422, "invalid_rudel", "Rudel unbekannt oder für dieses Dienstkonto nicht erlaubt")
+        # Kontingent je Konto, gegen gleichzeitige Anfragen unter einem Lock gezählt
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('integration_notify'), hashtext(:a))"),
+                     {"a": str(i.account_id)})
+        now = conn.execute(text("SELECT now()")).scalar_one()
+        sent = conn.execute(text("SELECT * FROM cf_integration_notices(:s)"), {"s": now - timedelta(days=1)}).all()
+        hour = [r for r in sent if r.at > now - timedelta(hours=1)]
+        dup = next((r for r in hour if r.digest == digest), None)
+        if dup is not None:
+            return JSONResponse({"id": dup.notice_id, "duplicate": True}, status_code=200)
+        if len(hour) >= NOTIFY_PER_HOUR:
+            wait = hour[-NOTIFY_PER_HOUR].at + timedelta(hours=1) - now
+            raise NotifyLimited(f"Höchstens {NOTIFY_PER_HOUR} Benachrichtigungen je Stunde", _seconds(wait))
+        club = [r for r in sent if r.audience == "club"]
+        if body.audience == "club" and len(club) >= NOTIFY_CLUB_PER_DAY:
+            wait = club[-NOTIFY_CLUB_PER_DAY].at + timedelta(days=1) - now
+            raise NotifyLimited(f"An den ganzen Verein höchstens {NOTIFY_CLUB_PER_DAY} Benachrichtigungen am Tag",
+                                _seconds(wait))
+        emit(conn, "IntegrationNotice", "service_account", i.account_id, None,
+             {"notice_id": nid, "name": i.name, "title": body.title, "body": body.body, "url": body.url,
+              "audience": body.audience, "rudel_ids": body.rudel_ids})
+        audit.write(conn, None, "integration.notify", "service_account", i.account_id,
+                    after={"title": body.title, "audience": body.audience, "rudel_ids": body.rudel_ids,
+                           "notice_id": nid, "digest": digest}, note=i.label)
+    return {"id": str(nid)}
+
+
+def _seconds(d: timedelta) -> int:
+    return max(1, int(d.total_seconds()) + 1)
+
+
+# ---------------------------------------------------------------- Command ext.action (Mitglieder, offline)
+
+
+class ExtAction(BaseModel):
+    record_id: UUID
+    action: Annotated[str, StringConstraints(pattern=r"^[a-z0-9_-]{1,40}$")]
+
+
+def ext_action(conn: Connection, actor: UUID, cmd: ExtAction) -> dict:
+    """Knopf in einem Anzeige-Baustein: nur an sichtbaren Bausteinen (RLS) und nur die Aktion, die dort steht."""
+    rec = conn.execute(text("""SELECT id, account_id, namespace, type, key, owner_type, owner_id, data
+                               FROM extension_record WHERE id = :id"""), {"id": cmd.record_id}).one_or_none()
+    if rec is None:
+        raise Problem(404, "not_found", "Baustein nicht gefunden")
+    if rec.type not in ("ui.card", "ui.section") or (rec.data.get("button") or {}).get("action") != cmd.action:
+        raise Problem(422, "invalid_command", "Dieser Baustein hat keine solche Aktion")
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('ext_action'), hashtext(:k))"), {"k": f"{actor}/{rec.id}"})
+    recent = conn.execute(text("""SELECT count(*) FROM domain_event WHERE type = 'ExtensionAction'
+                                   AND aggregate_id = :r AND actor_id = :m
+                                   AND occurred_at > now() - interval '1 minute'"""),
+                          {"r": rec.id, "m": actor}).scalar_one()
+    if recent >= ACTION_PER_MINUTE:
+        raise Problem(429, "rate_limited", f"Höchstens {ACTION_PER_MINUTE} Mal pro Minute")
+    emit(conn, "ExtensionAction", "extension_record", rec.id, actor,
+         {"account_id": rec.account_id, "namespace": rec.namespace, "type": rec.type, "key": rec.key,
+          "owner_type": rec.owner_type, "owner_id": rec.owner_id, "action": cmd.action, "member_id": actor})
+    return {"id": str(rec.id), "action": cmd.action}
+
+
+HANDLERS = {"ext.action": (ExtAction, ext_action)}
+
+
+def housekeeping(conn: Connection, now: datetime) -> int:
+    """Weich gelöschte Erweiterungsdaten nach `PURGE_AFTER` endgültig löschen (die Geräte haben sie längst entfernt)."""
+    return conn.execute(text("DELETE FROM extension_record WHERE deleted_at < :t"), {"t": now - PURGE_AFTER}).rowcount
+
+
+# ---------------------------------------------------------------- Verwaltung (Vereins-Admins, REST)
+
+router = APIRouter(prefix="/api/v1/admin/integrations", dependencies=[Depends(require_module)])
+
+
+@contextmanager
+def admin_tx(p) -> Iterator[Connection]:
+    with tx(p.member_id) as conn:
+        if not authz.db_is_club_admin(conn, p.member_id):
+            raise Problem(403, "forbidden", "Das dürfen nur Vereins-Admins")
+        yield conn
+
+
+class AccountIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    scopes: list[str] = Field(default_factory=list, max_length=20)
+    rudel_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def _scopes(self) -> "AccountIn":
+        bad = [s for s in self.scopes if not valid_scope(s)]
+        if bad:
+            raise ValueError(f"unbekannte Rechte: {bad}")
+        self.scopes = sorted(set(self.scopes))
+        return self
+
+
+class AccountPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)] | None = None
+    scopes: list[str] | None = Field(default=None, max_length=20)
+    rudel_id: UUID | None = None
+    clear_rudel: bool = False
+    disabled: bool | None = None
+
+    @model_validator(mode="after")
+    def _scopes(self) -> "AccountPatch":
+        if self.scopes is not None:
+            bad = [s for s in self.scopes if not valid_scope(s)]
+            if bad:
+                raise ValueError(f"unbekannte Rechte: {bad}")
+            self.scopes = sorted(set(self.scopes))
+        return self
+
+
+def _iso(v: datetime | None) -> str | None:
+    return None if v is None else v.astimezone(UTC).isoformat()
+
+
+@router.get("")
+def overview(p: CurrentPrincipal) -> dict:
+    """Alles für die Admin-Seite: Konten mit Tokens (ohne Hash) und Abos (ohne Geheimnis), Namespaces, Katalog."""
+    with admin_tx(p) as conn:
+        accounts = conn.execute(text("""SELECT a.*, r.name AS rudel_name FROM service_account a
+                                        LEFT JOIN rudel r ON r.id = a.rudel_id ORDER BY lower(a.name)""")
+                                ).mappings().all()
+        tokens = conn.execute(text("""SELECT id, account_id, prefix, expires_at, revoked_at, last_used_at, use_count,
+                                             created_at FROM service_token ORDER BY created_at DESC""")
+                              ).mappings().all()
+        subs = conn.execute(text("""SELECT id, account_id, url, event_types, failures, disabled_at, disabled_reason,
+                                           created_at FROM webhook_subscription ORDER BY created_at""")
+                            ).mappings().all()
+        spaces = conn.execute(text("SELECT * FROM cf_ext_namespaces()")).mappings().all()
+    return {
+        "accounts": [{
+            "id": str(a["id"]), "name": a["name"], "scopes": a["scopes"],
+            "rudel_id": a["rudel_id"] and str(a["rudel_id"]),
+            "rudel_name": a["rudel_name"], "disabled_at": _iso(a["disabled_at"]), "created_at": _iso(a["created_at"]),
+            "tokens": [{"id": str(t["id"]), "prefix": t["prefix"], "expires_at": _iso(t["expires_at"]),
+                        "revoked_at": _iso(t["revoked_at"]), "last_used_at": _iso(t["last_used_at"]),
+                        "use_count": t["use_count"], "created_at": _iso(t["created_at"])}
+                       for t in tokens if t["account_id"] == a["id"]],
+            "webhooks": [{"id": str(s["id"]), "url": s["url"], "event_types": s["event_types"],
+                          "failures": s["failures"], "disabled_at": _iso(s["disabled_at"]),
+                          "disabled_reason": s["disabled_reason"], "created_at": _iso(s["created_at"])}
+                         for s in subs if s["account_id"] == a["id"]],
+        } for a in accounts],
+        "namespaces": [{"namespace": s["namespace"], "records": s["records"], "updated_at": _iso(s["updated_at"])}
+                       for s in spaces],
+        "scopes": [{"scope": s, "label": SCOPE_LABEL[s]} for s in FIXED_SCOPES],
+        "events": [{"type": t, "scope": e.scope, "label": e.label} for t, e in webhooks.CATALOG.items()],
+    }
+
+
+def _check_rudel(conn: Connection, rid: UUID | None) -> None:
+    if rid is None:
+        return
+    vis = conn.execute(text("SELECT visibility FROM rudel WHERE id = :r"), {"r": rid}).scalar()
+    if vis is None:
+        raise Problem(422, "invalid_rudel", "Rudel nicht gefunden")
+    if vis == "private":  # private Rudel sieht kein Dienstkonto (SPEC.md § 4.1 Regel 2)
+        raise Problem(422, "invalid_rudel", "Auf ein privates Rudel lässt sich ein Dienstkonto nicht beschränken")
+
+
+def _account(conn: Connection, aid: UUID):
+    a = conn.execute(text("SELECT * FROM service_account WHERE id = :a"), {"a": aid}).one_or_none()
+    if a is None:
+        raise Problem(404, "not_found", "Dienstkonto nicht gefunden")
+    return a
+
+
+@router.post("/accounts", status_code=201)
+def create_account(body: AccountIn, p: CurrentPrincipal) -> dict:
+    aid = uuid7()
+    with admin_tx(p) as conn:
+        _check_rudel(conn, body.rudel_id)
+        try:
+            with conn.begin_nested():
+                conn.execute(text("""INSERT INTO service_account (id, name, scopes, rudel_id, created_by)
+                                     VALUES (:id, :n, :s, :r, :m)"""),
+                             {"id": aid, "n": body.name, "s": body.scopes, "r": body.rudel_id, "m": p.member_id})
+        except IntegrityError:
+            raise Problem(409, "name_taken", "Ein Dienstkonto mit diesem Namen gibt es schon") from None
+        audit.write(conn, p.member_id, "integration.account.create", "service_account", aid,
+                    after={"name": body.name, "scopes": body.scopes, "rudel_id": body.rudel_id})
+    return {"id": str(aid)}
+
+
+@router.patch("/accounts/{aid}")
+def update_account(aid: UUID, body: AccountPatch, p: CurrentPrincipal) -> dict:
+    with admin_tx(p) as conn:
+        a = _account(conn, aid)
+        _check_rudel(conn, body.rudel_id)
+        name = body.name if body.name is not None else a.name
+        scopes = body.scopes if body.scopes is not None else a.scopes
+        rudel = None if body.clear_rudel else (body.rudel_id or a.rudel_id)
+        disabled = a.disabled_at if body.disabled is None else (a.disabled_at or datetime.now(UTC)) if body.disabled \
+            else None
+        try:
+            with conn.begin_nested():
+                conn.execute(text("""UPDATE service_account SET name = :n, scopes = :s, rudel_id = :r, disabled_at = :d,
+                                       updated_at = now() WHERE id = :a"""),
+                             {"n": name, "s": scopes, "r": rudel, "d": disabled, "a": aid})
+        except IntegrityError:
+            raise Problem(409, "name_taken", "Ein Dienstkonto mit diesem Namen gibt es schon") from None
+        audit.write(conn, p.member_id, "integration.account.update", "service_account", aid,
+                    before={"name": a.name, "scopes": a.scopes, "rudel_id": a.rudel_id,
+                            "disabled": bool(a.disabled_at)},
+                    after={"name": name, "scopes": scopes, "rudel_id": rudel, "disabled": bool(disabled)})
+    return {"id": str(aid)}
+
+
+@router.delete("/accounts/{aid}")
+def delete_account(aid: UUID, p: CurrentPrincipal) -> dict:
+    """Konto mit Tokens, Abos und Zustell-Log entfernen; Erweiterungsdaten bleiben (eigener Knopf je Namespace)."""
+    with admin_tx(p) as conn:
+        a = _account(conn, aid)
+        conn.execute(text("DELETE FROM service_account WHERE id = :a"), {"a": aid})
+        audit.write(conn, p.member_id, "integration.account.delete", "service_account", aid,
+                    before={"name": a.name, "scopes": a.scopes})
+    return {"id": str(aid), "deleted": True}
+
+
+class TokenIn(BaseModel):
+    days: int = Field(default=365, ge=1, le=MAX_TOKEN_DAYS)
+
+
+@router.post("/accounts/{aid}/tokens", status_code=201)
+def create_token(aid: UUID, body: TokenIn, p: CurrentPrincipal) -> dict:
+    """Neues Token. Der Klartext steht nur in dieser Antwort; gespeichert wird der Hash."""
+    raw, digest, prefix = new_token()
+    tid = uuid7()
+    expires = datetime.now(UTC) + timedelta(days=body.days)
+    with admin_tx(p) as conn:
+        _account(conn, aid)
+        conn.execute(text("""INSERT INTO service_token (id, account_id, token_hash, prefix, expires_at, created_by)
+                             VALUES (:id, :a, :h, :p, :e, :m)"""),
+                     {"id": tid, "a": aid, "h": digest, "p": prefix, "e": expires, "m": p.member_id})
+        audit.write(conn, p.member_id, "integration.token.create", "service_account", aid,
+                    after={"token_id": tid, "prefix": prefix, "expires_at": expires})
+    return {"id": str(tid), "token": raw, "prefix": prefix, "expires_at": _iso(expires)}
+
+
+@router.delete("/tokens/{tid}")
+def revoke_token(tid: UUID, p: CurrentPrincipal) -> dict:
+    with admin_tx(p) as conn:
+        t = conn.execute(text("""UPDATE service_token SET revoked_at = coalesce(revoked_at, now()) WHERE id = :t
+                                 RETURNING account_id, prefix"""), {"t": tid}).one_or_none()
+        if t is None:
+            raise Problem(404, "not_found", "Token nicht gefunden")
+        audit.write(conn, p.member_id, "integration.token.revoke", "service_account", t.account_id,
+                    after={"token_id": tid, "prefix": t.prefix})
+    return {"id": str(tid), "revoked": True}
+
+
+class WebhookIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
+    event_types: list[str] = Field(min_length=1, max_length=len(webhooks.CATALOG))
+
+
+@router.post("/accounts/{aid}/webhooks", status_code=201)
+def create_webhook(aid: UUID, body: WebhookIn, p: CurrentPrincipal) -> dict:
+    """Webhook-Abo. Ziel nur https auf Port 443, kein privates Netz (`webhooks.url_allowed`); das Geheimnis für die
+    Signatur steht nur in dieser Antwort."""
+    unknown = sorted(set(body.event_types) - set(webhooks.CATALOG))
+    if unknown:
+        raise Problem(422, "invalid_event_type", f"Unbekannte Ereignisarten: {unknown}")
+    reason = webhooks.url_problem(body.url)
+    if reason:
+        raise Problem(422, "invalid_url", reason)
+    secret = "whsec_" + secrets.token_urlsafe(32)
+    sid = uuid7()
+    with admin_tx(p) as conn:
+        a = _account(conn, aid)
+        missing = sorted({webhooks.CATALOG[t].scope for t in body.event_types} - {None, *a.scopes})
+        if missing:
+            raise Problem(422, "missing_scope", f"Dem Dienstkonto fehlen die Rechte {missing}")
+        conn.execute(text("""INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types, created_by)
+                             VALUES (:id, :a, :u, :s, :e, :m)"""),
+                     {"id": sid, "a": aid, "u": body.url, "s": webhooks.encrypt(secret),
+                      "e": sorted(set(body.event_types)), "m": p.member_id})
+        audit.write(conn, p.member_id, "integration.webhook.create", "service_account", aid,
+                    after={"webhook_id": sid, "url": body.url, "event_types": sorted(set(body.event_types))})
+    return {"id": str(sid), "secret": secret}
+
+
+class WebhookPatch(BaseModel):
+    enabled: bool
+
+
+@router.patch("/webhooks/{sid}")
+def update_webhook(sid: UUID, body: WebhookPatch, p: CurrentPrincipal) -> dict:
+    """Wieder einschalten (nach Abschalten wegen Dauerfehlern) oder abschalten."""
+    with admin_tx(p) as conn:
+        s = conn.execute(text("""UPDATE webhook_subscription SET
+                                   disabled_at = CASE WHEN :on THEN NULL ELSE coalesce(disabled_at, now()) END,
+                                   disabled_reason = CASE WHEN :on THEN NULL ELSE 'Von Hand abgeschaltet' END,
+                                   failures = CASE WHEN :on THEN 0 ELSE failures END, updated_at = now()
+                                 WHERE id = :s RETURNING account_id"""), {"on": body.enabled, "s": sid}).one_or_none()
+        if s is None:
+            raise Problem(404, "not_found", "Webhook nicht gefunden")
+        audit.write(conn, p.member_id, "integration.webhook.update", "service_account", s.account_id,
+                    after={"webhook_id": sid, "enabled": body.enabled})
+    return {"id": str(sid), "enabled": body.enabled}
+
+
+@router.delete("/webhooks/{sid}")
+def delete_webhook(sid: UUID, p: CurrentPrincipal) -> dict:
+    with admin_tx(p) as conn:
+        s = conn.execute(text("DELETE FROM webhook_subscription WHERE id = :s RETURNING account_id, url"),
+                         {"s": sid}).one_or_none()
+        if s is None:
+            raise Problem(404, "not_found", "Webhook nicht gefunden")
+        audit.write(conn, p.member_id, "integration.webhook.delete", "service_account", s.account_id,
+                    before={"webhook_id": sid, "url": s.url})
+    return {"id": str(sid), "deleted": True}
+
+
+@router.get("/deliveries")
+def deliveries(p: CurrentPrincipal, account_id: UUID | None = None,
+               limit: int = Query(default=100, ge=1, le=500)) -> dict:
+    """Zustell-Log (neueste zuerst), ohne Nutzlast."""
+    with admin_tx(p) as conn:
+        rows = conn.execute(text("""SELECT d.id, d.account_id, d.subscription_id, d.event_type, d.status, d.reason,
+                                           d.attempts, d.last_status, d.last_error, d.not_before, d.sent_at,
+                                           d.created_at, s.url
+                                    FROM webhook_delivery d JOIN webhook_subscription s ON s.id = d.subscription_id
+                                    WHERE CAST(:a AS uuid) IS NULL OR d.account_id = :a
+                                    ORDER BY d.created_at DESC LIMIT :n"""),
+                            {"a": account_id, "n": limit}).mappings().all()
+    return {"deliveries": [{**{k: (str(v) if isinstance(v, UUID) else _iso(v) if isinstance(v, datetime) else v)
+                               for k, v in r.items()}} for r in rows]}
+
+
+@router.delete("/namespaces/{namespace}")
+def delete_namespace(namespace: str, p: CurrentPrincipal) -> dict:
+    if not re.fullmatch(NAMESPACE, namespace):
+        raise Problem(422, "invalid_record", "Namespace ungültig")
+    with admin_tx(p) as conn:
+        n = conn.execute(text("SELECT cf_ext_delete_namespace(:ns)"), {"ns": namespace}).scalar_one()
+        audit.write(conn, p.member_id, "integration.namespace.delete", note=namespace, after={"records": n})
+    return {"namespace": namespace, "deleted": n}

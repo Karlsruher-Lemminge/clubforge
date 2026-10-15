@@ -1,0 +1,158 @@
+/**
+ * Anzeige-Bausteine aus Integrationen (SPEC-plattform § 4.4): Dienstkonten schreiben `extension_record`-Zeilen, die App
+ * zeigt die Typen `ui.card` (Startseite), `ui.section` (Termin) und `ui.menu` (Menü). Das Schema ist fest und versioniert
+ * wie auf dem Server (`clubforge/integrations.py`); es gibt keine Ausdrücke oder Skripte. Unbekannte Typen oder
+ * Versionen blendet die App aus, ungültige Teile lässt sie weg.
+ */
+import { stableId } from './ids';
+
+export const EXT_UI_TYPES = ['ui.card', 'ui.section', 'ui.menu'] as const;
+export type ExtUiType = (typeof EXT_UI_TYPES)[number];
+
+export interface ExtMetric {
+  label: string;
+  value: string;
+}
+export interface ExtItem {
+  label: string;
+  value?: string;
+}
+export interface ExtLink {
+  label: string;
+  url: string;
+}
+export interface ExtButton {
+  label: string;
+  action: string;
+}
+/** `ui.card` und `ui.section`: Titel, Markdown-light, Kennzahlen, Liste, Link, Knopf */
+export interface ExtBlock {
+  v: 1;
+  title: string;
+  text?: string;
+  metrics: ExtMetric[];
+  items: ExtItem[];
+  link?: ExtLink;
+  button?: ExtButton;
+  order: number;
+}
+/** `ui.menu`: Eintrag, der einen https-Link öffnet */
+export interface ExtMenu {
+  v: 1;
+  title: string;
+  url: string;
+  order: number;
+}
+
+/** Zeile wie aus der lokalen Datenbank (`data` als JSON-Text) */
+export interface ExtRecordRow {
+  id: string;
+  namespace: string;
+  type: string;
+  key: string;
+  owner_type: string;
+  owner_id: string | null;
+  data: string | null;
+}
+
+/** ID einer Zeile wie `integrations.record_id`: Namespace, Typ und Schlüssel bestimmen sie. */
+export const extRecordId = (namespace: string, type: string, key: string): string => stableId('extension_record', namespace, type, key);
+
+const ACTION = /^[a-z0-9_-]{1,40}$/;
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function str(v: unknown, max: number, min = 1): string | null {
+  if (typeof v !== 'string') return null;
+  const t = v.trim();
+  return t.length >= min && t.length <= max ? t : null;
+}
+
+/** Nur https mit Host und ohne Zugangsdaten, höchstens 500 Zeichen (wie `https_url` auf dem Server). */
+export function extHttpsUrl(v: unknown): string | null {
+  if (typeof v !== 'string' || v.length > 500) return null;
+  const m = /^https:\/\/([^/?#]+)/i.exec(v);
+  if (!m || m[1].includes('@') || !/^[a-z0-9.-]+(:\d+)?$/i.test(m[1]) || m[1].startsWith('.')) return null;
+  return v;
+}
+
+function order(v: unknown): number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1000 ? v : 100;
+}
+
+function parseJson(data: string | Record<string, unknown> | null): Record<string, unknown> | null {
+  if (data === null) return null;
+  if (typeof data !== 'string') return isObj(data) ? data : null;
+  try {
+    const v: unknown = JSON.parse(data);
+    return isObj(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Karte oder Abschnitt; null bei fremder Version oder fehlendem Titel. */
+export function parseExtBlock(data: string | Record<string, unknown> | null): ExtBlock | null {
+  const d = parseJson(data);
+  if (!d || d.v !== 1) return null;
+  const title = str(d.title, 80);
+  if (!title) return null;
+  const text = str(d.text, 2000);
+  const metrics = (Array.isArray(d.metrics) ? d.metrics : [])
+    .slice(0, 4)
+    .map((m) => (isObj(m) ? { label: str(m.label, 40), value: str(m.value, 20) } : null))
+    .filter((m): m is ExtMetric => !!m && !!m.label && !!m.value);
+  const items = (Array.isArray(d.items) ? d.items : [])
+    .slice(0, 10)
+    .map((i) => {
+      if (!isObj(i)) return null;
+      const label = str(i.label, 80);
+      const value = str(i.value, 40);
+      return label ? (value ? { label, value } : { label }) : null;
+    })
+    .filter((i): i is ExtItem => !!i);
+  const block: ExtBlock = { v: 1, title, metrics, items, order: order(d.order) };
+  if (text) block.text = text;
+  if (isObj(d.link)) {
+    const label = str(d.link.label, 40);
+    const url = extHttpsUrl(d.link.url);
+    if (label && url) block.link = { label, url };
+  }
+  if (isObj(d.button)) {
+    const label = str(d.button.label, 40);
+    const action = typeof d.button.action === 'string' && ACTION.test(d.button.action) ? d.button.action : null;
+    if (label && action) block.button = { label, action };
+  }
+  return block;
+}
+
+/** Menüeintrag; null ohne gültigen Titel oder https-Link. */
+export function parseExtMenu(data: string | Record<string, unknown> | null): ExtMenu | null {
+  const d = parseJson(data);
+  if (!d || d.v !== 1) return null;
+  const title = str(d.title, 40);
+  const url = extHttpsUrl(d.url);
+  return title && url ? { v: 1, title, url, order: order(d.order) } : null;
+}
+
+/** Zeilen eines Typs auslesen und sortieren (Reihenfolge, dann Titel); Ungültiges fällt weg. */
+export function extBlocks(rows: ExtRecordRow[], type: 'ui.card' | 'ui.section'): (ExtBlock & { id: string; namespace: string })[] {
+  return rows
+    .filter((r) => r.type === type)
+    .map((r) => {
+      const b = parseExtBlock(r.data);
+      return b ? { ...b, id: r.id, namespace: r.namespace } : null;
+    })
+    .filter((b): b is ExtBlock & { id: string; namespace: string } => !!b)
+    .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'de'));
+}
+
+export function extMenus(rows: ExtRecordRow[]): (ExtMenu & { id: string; namespace: string })[] {
+  return rows
+    .filter((r) => r.type === 'ui.menu')
+    .map((r) => {
+      const m = parseExtMenu(r.data);
+      return m ? { ...m, id: r.id, namespace: r.namespace } : null;
+    })
+    .filter((m): m is ExtMenu & { id: string; namespace: string } => !!m)
+    .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'de'));
+}

@@ -130,3 +130,14 @@ stehen; im Log steht „Datei … nicht gelöscht“.
 - Ausgeliefert werden nur die neu kodierten Bilder (WebP) zum Anzeigen, alles andere als Download mit dem erkannten Typ. Reicht
   die API die Dateien durch (`CF_S3_PRESIGN=false`), sendet sie zusätzlich `X-Content-Type-Options: nosniff` und eine
   Content-Security-Policy ohne Skripte; bei vorsignierten Adressen sind Typ und Download in der Signatur festgelegt.
+
+## PDF-Vorschau (Dienst `pdfrender`)
+
+PDF-Anhänge zeigen ihre erste Seite. Gerendert wird sie im Compose-Dienst `pdfrender`: dasselbe Image wie API und Worker,
+aber ohne Netz, ohne Zugangsdaten, mit schreibgeschütztem Dateisystem, ohne Rechte und unter eigenem Benutzer. Ein
+bösartiges PDF erreicht dort weder Datenbank noch Speicher noch das Internet. Der Worker legt die Datei in ein gemeinsames
+tmpfs-Volume, `pdfrender` legt das Bild zurück.
+
+Läuft `pdfrender` nicht, gibt es keine neuen Vorschauen; alles andere läuft weiter. Der Worker schreibt dann einmal „PDF-Vorschau
+aus: Dienst pdfrender läuft nicht“ ins Log, `check.sh` meldet es im Abschnitt „Anhänge“. Starten mit
+`docker compose up -d pdfrender`; offene Vorschauen holt der Worker danach nach.

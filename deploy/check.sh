@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gesundheitsprüfung: Image und Version, DNS, Zertifikat, alle drei Endpunkte, Instanz-Manifest, Version, Dienste, Backup, Anhänge (falls eingerichtet), Platte.
+# Gesundheitsprüfung: Image und Version, DNS, Zertifikat, alle drei Endpunkte, Instanz-Manifest, Version, Dienste, Backup, Anhänge und Karten (falls eingerichtet), Platte.
 # Aufruf: deploy/check.sh [--wait SEKUNDEN] [--no-dns]
 #   --wait N    bis zu N Sekunden auf die Erreichbarkeit warten (nach der Installation: Zertifikat und Zitadel brauchen Zeit)
 #   --no-dns    DNS-Vergleich überspringen (z. B. im Testaufbau ohne öffentliche Namen)
@@ -69,7 +69,7 @@ run_img="$(dc ps --format '{{.Image}}' api 2>/dev/null | head -n 1)"
 [ -z "$run_img" ] || ok "api läuft mit $run_img"
 
 section "Dienste ($(project))"
-want="postgres zitadel-api zitadel-login powersync api worker caddy"
+want="postgres zitadel-api zitadel-login powersync api worker pdfrender caddy"
 case ",$(envget COMPOSE_PROFILES)," in *,s3,*) want="$want s3" ;; esac
 running="$(dc ps --status running --services 2>/dev/null)"
 for s in $want; do
@@ -192,6 +192,29 @@ else
 	2) hint "Anhänge: Server meldet \"nicht eingerichtet\" trotz CF_S3_ENDPOINT (Zugangsdaten vollständig? docker compose up -d --force-recreate api worker)" ;;
 	*) bad "Anhänge: Prüfung fehlgeschlagen: ${s3_msg:-keine Ausgabe} (docs/betrieb/anhaenge.md)" ;;
 	esac
+	# Lebenszeichen des isolierten Dienstes, gesehen vom Worker (gemeinsames Volume)
+	if dc exec -T worker python -c 'from clubforge.files import pdfrender_ready; raise SystemExit(0 if pdfrender_ready() else 1)' >/dev/null 2>&1; then
+		ok "PDF-Vorschau: pdfrender antwortet"
+	else
+		bad "PDF-Vorschau: pdfrender antwortet nicht (docker compose up -d pdfrender; ohne ihn gibt es keine PDF-Vorschau)"
+	fi
+fi
+
+section "Karten"
+maps_path="$(envget CF_MAPS_PMTILES)"
+if [ -z "$maps_path" ]; then
+	echo "  [ INFO ]  Karten: keine Region geladen (deploy/maps.sh; die App zeigt Strecken ohne Hintergrund)"
+else
+	maps_url="$maps_path"
+	case "$maps_url" in /*) maps_url="$(app_origin)$maps_url" ;; esac
+	opts=("${curl_opts[@]}")
+	if [ -n "${CHECK_RESOLVE_IP:-}" ]; then opts+=(--resolve "$(host_of "$maps_url"):$(port_of "$maps_url"):$CHECK_RESOLVE_IP"); fi
+	maps_code="$(curl "${opts[@]}" -H 'Range: bytes=0-6' -o /dev/null -w '%{http_code}' "$maps_url" 2>/dev/null)" || maps_code=000
+	if [ "$maps_code" = 206 ]; then
+		ok "Karten: Kacheldatei mit Range-Requests erreichbar (Build $(envget CF_MAPS_BUILD '?'))"
+	else
+		bad "Karten: $maps_url antwortet $maps_code statt 206 (Volume maps-data leer? deploy/maps.sh, docs/betrieb/karten.md)"
+	fi
 fi
 
 section "Platte"

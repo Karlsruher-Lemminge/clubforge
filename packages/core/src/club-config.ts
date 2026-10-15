@@ -41,7 +41,7 @@ export type AllTerms = Record<TermKey, GroupTerms>;
 
 // ---------------------------------------------------------------- Module
 
-export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'gcal';
+export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations' | 'gcal';
 export const MODULES: { key: ModuleKey; label: string; help: string }[] = [
   { key: 'rides', label: 'Mitfahrten', help: 'Fahrten zu Terminen anbieten und mitfahren' },
   { key: 'polls', label: 'Umfragen', help: 'Abstimmungen und Terminfindung in Unterhaltungen' },
@@ -51,10 +51,11 @@ export const MODULES: { key: ModuleKey; label: string; help: string }[] = [
   { key: 'direct_messages', label: 'Direktnachrichten', help: 'Neue Unterhaltungen zwischen Mitgliedern' },
   { key: 'directory', label: 'Verzeichnis', help: 'Mitgliederliste mit Profilen' },
   { key: 'ical', label: 'Kalender-Abo', help: 'Termine im eigenen Kalender abonnieren' },
+  { key: 'integrations', label: 'Integrationen', help: 'Externe Werkzeuge mit Dienstkonten, Webhooks und eigenen Karten (standardmäßig aus)' },
   { key: 'gcal', label: 'Google-Kalender', help: 'Termine in die Google-Kalender des Vereins übertragen. Ausschalten lässt Übertragenes in Google stehen, vorher „Alles aus Google entfernen“' },
 ];
 /** Standardmäßig aus, bis ein Admin sie einschaltet (wie `club_config.DEFAULT_OFF` auf dem Server). */
-export const DEFAULT_OFF: ModuleKey[] = ['gcal'];
+export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal'];
 export const MODULE_KEYS = MODULES.map((m) => m.key);
 export type Modules = Record<ModuleKey, boolean>;
 

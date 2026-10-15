@@ -17,6 +17,7 @@ node_modules/
 dist/
 web-build/
 apps/mobile/public/@powersync/
+apps/mobile/public/maplibre/
 
 # Native (entsteht per expo prebuild, wird nicht eingecheckt)
 apps/mobile/ios/

@@ -9,7 +9,7 @@
 # zurücksetzen; ohne die Option bleibt sie stehen oder wird aus dem Backup wiederhergestellt, siehe Ausgabe),
 # --announce DAUER (z. B. 10m): vorher ein Wartungsfenster ab jetzt + DAUER anlegen und so lange warten, damit die Apps es
 # synchronisieren; am Ende wird es beendet (deploy/maintenance.sh).
-# Unberührt bleiben .env, caddy/extra/*.caddy und vorhandene Dateien in branding/.
+# Unberührt bleiben .env, caddy/extra/*.caddy, vorhandene Dateien in branding/ und die Kartenkacheln (Volume maps-data).
 # Entwickler-Installation (per Git, ohne CLUBFORGE_VERSION in .env): statt --version gilt --ref TAG|BRANCH|COMMIT;
 # das Image wird dann auf dem Server gebaut.
 set -euo pipefail
@@ -120,7 +120,7 @@ if image_mode; then
 		db_hint "$prev_alembic" "$now_alembic" "$prev_backup"
 		dc run --rm -T --no-deps web
 		dc up -d --remove-orphans
-		dc up -d --force-recreate api worker caddy
+		dc up -d --force-recreate api worker pdfrender caddy
 		"$DEPLOY_DIR/check.sh" --wait 120 --no-dns || warn "Prüfung meldet Fehler"
 		exit 0
 	fi

@@ -84,6 +84,23 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Private Termine und Namen von Teilnehmenden nie. Beim Ausschalten lässt sich alles Übertragene aus Google entfernen.
   Das Modul ist standardmäßig aus (Verwaltung › Module). Einrichtung durch Vereins-Admins in der App, Anleitung in
   [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md).
+- **Integrationen.** Vereins-Admins legen unter „Profil › Integrationen“ Dienstkonten für externe Werkzeuge an: mit
+  Rechten (Termine lesen, Mitglieder mit ihren freigegebenen Feldern lesen, Benachrichtigungen senden, eigene Daten
+  schreiben), auf Wunsch auf ein Rudel beschränkt, mit Tokens, die nur einmal angezeigt werden, ablaufen und sich
+  widerrufen lassen, und mit Grenze für Anfragen pro Minute. Werkzeuge legen über die Integrations-API eigene Karten auf
+  die Startseite, Abschnitte in Termine und Einträge ins Menü (festes Format mit Titel, Text, Kennzahlen, Liste, Link und
+  Knopf); Mitglieder sehen sie per Sync auch offline, ein Knopfdruck geht auch offline raus und landet beim Werkzeug.
+  Webhooks melden ausgewählte Ereignisse (Termine, Zusagen, Neuigkeiten, Rudel-Mitgliedschaften) signiert an eine
+  öffentliche https-Adresse, mit Wiederholung, Abschalten nach anhaltenden Fehlern und Zustell-Log. Alles Schreiben steht
+  im Audit-Log. Das Modul ist standardmäßig aus und wird unter „Verwaltung › Module“ eingeschaltet. Anleitung mit
+  Beispiel: [docs/integrationen.md](docs/integrationen.md).
+- **Integrationen: Grenzen und Schutz.** Private Rudel bleiben für Dienstkonten unsichtbar (Termine, Mitglieder,
+  Beitritte, Karten, Benachrichtigungen). Zusagen zu Terminen mit eingeschränkter Teilnehmerliste melden Webhooks nur als
+  Zählung, ohne Person; App-gesperrte Personen fehlen in der Mitgliederliste. Benachrichtigungen haben ein eigenes
+  Kontingent (6 je Stunde, an den ganzen Verein 2 am Tag), doppelte werden erkannt. Eigene Daten je Werkzeug höchstens
+  5000 Einträge und 2 MB, gelöschte verschwinden nach 30 Tagen ganz; Knöpfe höchstens 10 Mal pro Minute. Links in Karten
+  nur per https und mit Angabe der Zieladresse. Webhooks haben 15 Sekunden insgesamt je Zustellung, laufen parallel und
+  werden abgebrochen, wenn Abo oder Recht inzwischen weg sind.
 - **Anhänge.** Bilder und Dateien (PDF, Office, ZIP, GPX) in Nachrichten (bis 10), an Terminen und Events (bis 10) und
   an Neuigkeiten (bis 10 Bilder, 20 Anhänge); Bilder bis 10 MB, andere Dateien bis 20 MB. Bilder erscheinen als
   Vorschau, ein Tipp öffnet sie groß. Der Server entfernt Ortsangaben und andere Metadaten aus Fotos und prüft den
@@ -125,7 +142,26 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   - **Suche:** Synonyme („rad“ findet auch „Fahrrad“) und Neuindizierung im Hintergrund mit Statusanzeige.
   - **Protokoll:** jede Änderung in der Verwaltung, an Wartung und Hinweisen und in der Moderation mit Person, Zeit,
     Stand vorher und nachher; Filter nach Bereich und Zeitraum. Einträge bleiben zwei Jahre.
-  - „Mitgliederquelle“ steht als Platzhalter („nicht eingerichtet“).
+
+- **Mitgliederquelle easyVerein oder CSV.** Vereins-Admins richten unter Profil › Mitgliederquelle ein, woher die
+  Mitglieder kommen. easyVerein wird stündlich abgeglichen und auf Knopfdruck; eine CSV-Datei (Vorlage zum Herunterladen)
+  wird nach einem Probelauf übernommen. Der Abgleich legt Mitglieder an, gleicht Namen, Adressen, Eintrittsjahr und
+  Abteilungs-Rudel an und deaktiviert Ausgetretene sofort (Sitzungen enden). Vor dem ersten Einschalten und vor jeder
+  CSV-Übernahme ist ein Probelauf mit Vorschau Pflicht. Würden mehr als 5 % der Mitglieder deaktiviert, bricht der Lauf ab,
+  bis ein Admin die Zahl bestätigt. Mehrdeutiges (geteilte Adressen, unklare Zuordnung, abgelehnte Anmeldungen) erscheint
+  als Konflikt; eine abgelehnte Anmeldung lässt sich einem Mitglied zuordnen. Der easyVerein-Schlüssel liegt
+  verschlüsselt in der Datenbank und wird vom Server selbst erneuert.
+- **Konten in Zitadel aus der Mitgliederquelle**: neue Mitglieder bekommen ein Konto mit bestätigter Adresse und auf Wunsch
+  eine Willkommens-Mail, Adressänderungen werden übernommen, Ausgetretene gesperrt und bei Wiedereintritt entsperrt.
+- Benachrichtigung „Abgleich-Konflikt oder -Fehler“ an die Vereins-Admins (Mail und Glocke).
+- **Karten.** Strecken erscheinen auf einer Karte mit Start, Ziel und Zoom auf die ganze Strecke, auf Wunsch im
+  Vollbild; tippt man ins Höhenprofil, zeigt die Karte die Stelle samt Distanz und Höhe. Am Termin zeigt eine kleine
+  Karte den Vereinsort, bei Mitfahrten den Treffpunkt; „Route planen“ öffnet die Karten-App des Geräts. Die Karte kommt
+  vom Server des Vereins, kein fremder Kartendienst sieht, wer was anschaut. Ohne Netz bleibt es bei der Linie ohne
+  Hintergrund. In den Apps für iOS und Android braucht die Karte eine neue App-Version.
+- **PDF-Vorschau:** PDF-Anhänge zeigen ihre erste Seite statt eines Symbols.
+- **Vereinsort im Termin-Formular:** Beim Anlegen und Bearbeiten lässt sich ein Vereinsort wählen (der Freitext „Ort“
+  bleibt möglich); der Termin zeigt dann die Karte und „Route planen“.
 
 ### Geändert
 
@@ -137,11 +173,16 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   (Anhänge nur mit eingerichtetem Speicher); die alte Liste `events,rudel,chat,directory,notifications` schaltet nichts ab.
 - Die Sportarten im Profil kommen aus der Vereinskonfiguration (Verwaltung › Profil und Sportarten) statt aus dem Code.
   Bestehende Installationen behalten beim Update die bisherige Liste; eine neue Installation startet ohne Sportarten.
+- Die Anmeldung erkennt ein Mitglied an jeder seiner Adressen aus der Quelle (dienstlich, privat, Workspace), nicht nur
+  an der ersten. Passt eine Adresse auf mehrere Mitglieder, wird die Anmeldung abgelehnt und als Konflikt gemeldet.
+- `zitadel-bootstrap` richtet den Mailversand von Zitadel aus den `CF_SMTP_*`-Werten ein (vorher von Hand in der
+  Verwaltung).
 
 ### Behoben
 
 - Bei Terminen mit „Teilnehmerliste nur für Verantwortliche“ griff das Teilnehmerlimit nicht, die Warteliste rückte nicht
   nach und die Belegung zeigte falsche Zahlen, wenn ein Mitglied ohne Verantwortung zu- oder absagte.
+- Bearbeiten eines Termins in der App setzte einen gespeicherten Vereinsort zurück.
 
 ### Betrieb
 
@@ -149,6 +190,17 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   `gen-env.sh --s3-…`, `install.sh`, cloud-init und die OpenTofu-Vorlagen nehmen die Angaben auf, `check.sh` prüft die
   Verbindung. Ohne Angaben läuft alles wie bisher, die App blendet Anhänge aus. Im Testsystem speichert der optionale
   Dienst `s3` (VaultS3, Profil `s3`) die Dateien lokal. Siehe [docs/betrieb/anhaenge.md](docs/betrieb/anhaenge.md).
+- Karten sind optional: `deploy/maps.sh --region bw|de|de-alpen` (oder `--bbox`) lädt die Region einmalig in das Volume
+  `maps-data` (Baden-Württemberg rund 1 GB, Deutschland 7,4 GB; mit `--maxzoom 14` etwa die Hälfte), Caddy liefert sie
+  unter `/maps/` aus. Halbjährlich mit `--force` aktualisieren; `update.sh` lässt die Karte unberührt, `check.sh` prüft
+  sie. Siehe [docs/betrieb/karten.md](docs/betrieb/karten.md).
+- PDF-Vorschau im eigenen Dienst `pdfrender` (dasselbe Image, ohne Netz, ohne Geheimnisse, schreibgeschützt, ohne
+  Rechte, eigener Benutzer, Speicher- und Prozessgrenze); der Worker reicht die Dateien über ein tmpfs-Volume durch.
+  Läuft `pdfrender` nicht, gibt es keine Vorschau (Hinweis im Log des Workers und in `check.sh`), sonst läuft alles
+  weiter. `update.sh` startet ihn mit. Migration `0025` merkt sich den Zustand der Vorschau.
+- Karten nur vom eigenen Server: `CF_MAPS_PMTILES`/`CF_MAPS_ASSETS` als volle URL schalten die Karte ab (keine
+  IP-Adressen an Dritte). `maps.sh` legt die Kacheln als `basemap-<Build>.pmtiles` ab, löscht die alte Datei erst nach
+  dem Umschalten, pinnt `go-pmtiles` per Digest und prüft die Prüfsumme der Schriften und Symbole.
 
 ## [0.1.1] - 2026-10-14
 

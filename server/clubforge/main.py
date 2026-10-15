@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -13,8 +14,10 @@ from . import (
     files,
     gcal,
     ical,
+    integrations,
     mail,
     manifest,
+    members_admin,
     moderation,
     news,
     participants,
@@ -24,7 +27,7 @@ from . import (
     version,
 )
 from .auth import CurrentPrincipal
-from .config import SERVER_VERSION
+from .config import SERVER_VERSION, settings
 from .db import tx
 from .errors import Problem, problem_handler
 
@@ -32,6 +35,8 @@ from .errors import Problem, problem_handler
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     files.ensure_bucket()  # Anhänge: Bucket anlegen, falls er fehlt (VaultS3); ohne S3 nichts
+    if settings.maps.problem:  # Karten nur vom eigenen Server; sonst ohne Karte (Manifest `maps: false`)
+        logging.getLogger("clubforge.maps").warning("Karte abgeschaltet: %s", settings.maps.problem)
     yield
 
 
@@ -50,6 +55,9 @@ app.include_router(version.router)
 app.include_router(push.router)
 app.include_router(mail.router)
 app.include_router(moderation.router)
+app.include_router(integrations.router)
+# Integrations-API: eigene Anwendung mit eigener OpenAPI-Beschreibung (/api/v1/integration/openapi.json)
+app.mount("/api/v1/integration", integrations.api)
 app.include_router(participants.router)
 app.include_router(gcal.router, dependencies=[club_config.module_gate("gcal")])
 app.include_router(news.router, dependencies=[club_config.module_gate("news")])
@@ -57,6 +65,8 @@ app.include_router(news.router, dependencies=[club_config.module_gate("news")])
 app.include_router(files.router, dependencies=[club_config.module_gate("attachments", switch_only=True)])
 # Admin-Bereich (F-ADM): Mitglieder, Logos
 app.include_router(club_admin.router)
+# Mitgliederquelle (F-ADM-04): easyVerein/CSV, Probelauf, Konflikte
+app.include_router(members_admin.router)
 
 
 @app.get("/api/v1/healthz")

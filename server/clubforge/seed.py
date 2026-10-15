@@ -13,6 +13,7 @@ Aufruf:
   python -m clubforge.seed polls      # Umfragen und Terminfindung in allen Unterhaltungsarten (idempotent)
   python -m clubforge.seed moderation # Verhaltensregeln (von allen bestätigt), Meldungen, Sanktionen (idempotent)
   python -m clubforge.seed news       # Neuigkeiten mit Entwurf, geplanter, Reaktionen und Kommentaren (idempotent)
+  python -m clubforge.seed integrations  # Dienstkonto und Erweiterungsdaten an jeder Art von Besitzer (idempotent)
   python -m clubforge.seed attachments  # Bilder, PDFs, Strecke und Profilbilder; Dateien nur mit S3 (idempotent)
 
 Themenvariante: `CF_SEED_THEME=radsport` erzeugt statt des Lemminge-Datensatzes einen kleinen, rein fiktiven
@@ -378,6 +379,8 @@ def build() -> None:
         conn.execute("DELETE FROM rudel WHERE kind = 'all_members'")
         copy(conn, "member", ["id", "display_name", "first_name", "last_name", "email", "status", "is_club_admin",
                               "avatar_color"], members)
+        copy(conn, "member_email", ["id", "member_id", "email_normalized", "source", "priority"],
+             [(stable("member_email", m[0], m[4]), m[0], m[4], "manual", 1) for m in members])
         copy(conn, "rudel", ["id", "name", "slug", "description", "color", "icon", "visibility", "kind"], rudel)
         copy(conn, "rudel_membership", ["id", "rudel_id", "member_id", "role"],
              [(stable("rudel_membership", r, m), r, m, role) for r, ms in membership.items() for m, role in ms.items()])
@@ -479,12 +482,18 @@ def events_fixture() -> None:
     """Ergänzt Daten für Termine und Serien (F-EVT-08/09): Vereinsorte und eine abweichende Verantwortliche für
     einen einzelnen Termin (Eva, nicht im Rudel). Idempotent."""
     eva = stable("member", PERSONAS["eva"][0])
-    places = [("hallenbad", TEXT["place_1"], "Beispielweg 1, 76000 Musterstadt"),
-              ("sportpark", TEXT["place_2"], "Am Sportpark 5, 76000 Musterstadt")]
+    # Koordinaten erfunden, aber im Kartenausschnitt der lokalen Entwicklung (deploy/maps.sh, docs/betrieb/karten.md)
+    places = [("hallenbad", TEXT["place_1"], "Beispielweg 1, 76000 Musterstadt", 49.0212, 8.3921),
+              ("sportpark", TEXT["place_2"], "Am Sportpark 5, 76000 Musterstadt", 48.9958, 8.4012)]
     with connect() as conn:
-        for key, name, address in places:
+        for key, name, address, lat, lon in places:
             conn.execute("INSERT INTO place (id, name, address) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
                          (stable("place", key), name, address))
+            conn.execute("UPDATE place SET lat = %s, lon = %s WHERE id = %s AND lat IS NULL",
+                         (lat, lon, stable("place", key)))
+        # Ort mit Karte am Termin (F-EVT-09): das Koppeltraining (hat auch die Strecke) startet am Sportpark
+        conn.execute("UPDATE event SET place_id = %s WHERE id = %s AND place_id IS NULL",
+                     (stable("place", "sportpark"), stable("event", "koppeltraining")))
         if not conn.execute("SELECT 1 FROM occurrence_responsible WHERE member_id = %s", (eva,)).fetchone():
             oid = conn.execute("""SELECT o.id FROM occurrence o JOIN event_rudel er ON er.event_id = o.event_id
                                   WHERE er.rudel_id = %s AND o.start_at > now() + interval '7 days'
@@ -859,6 +868,9 @@ def rides_fixture() -> None:
         o = next_occ("schwimmtraining")
         if o:
             offer("schwimmen-mia", o, mia, 2, [ole])
+            # Treffpunkt mit Karte (F-RIDE, SPEC.md § 8.8): Vereinsort mit Koordinaten aus events_fixture
+            conn.execute("UPDATE ride SET place_id = %s WHERE id = %s AND place_id IS NULL",
+                         (stable("place", "hallenbad"), stable("ride", "schwimmen-mia")))
         o = next_occ("koppeltraining")
         pool = [m for m in audience(o) if m not in (mia, tom)] if o else []
         if pool:
@@ -1284,12 +1296,13 @@ def attachments_fixture() -> None:
                         store.put(files.object_key(fid, v), b, mime)
             size = len(info["variants"]["512" if purpose == "avatar" else "full"][0])
             route = info["route"]
+            # PDF: Vorschau rendert der Worker (nur mit S3, sonst gibt es die Datei nicht)
             conn.execute("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, width, height,
-                                              key_base, variants, route)
-                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                                              key_base, variants, route, preview_status)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
                          (fid, by, info["kind"], purpose, info["mime"], size, info["name"], info["width"],
                           info["height"], files.object_key(fid, "").rstrip("/"), Jsonb(sorted(info["variants"])),
-                          Jsonb(route) if route else None))
+                          Jsonb(route) if route else None, info.get("preview_status") if store else None))
             done = conn.execute(
                 """INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name, width, height,
                                            has_preview, sort, created_by)
@@ -1442,6 +1455,71 @@ def moderation_fixture() -> None:
     print("Moderation ergänzt")
 
 
+def integrations_fixture() -> None:
+    """Integrationen von außen (SPEC-plattform § 4.4): Modul an, ein Dienstkonto „Hallenbelegung (fiktiv)“ ohne Token
+    (Tokens legt der Admin-Bereich an und zeigt sie nur einmal) und Erweiterungsdaten an jeder Art von Besitzer: Verein,
+    offenes und privates Rudel, Rudel-Termin, privater Termin, Einzeltermin im Fenster und Mias Zusage außerhalb,
+    Personen, dazu ein gelöschter Baustein. Der Contract-Test sieht so jede Regel. Idempotent."""
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    account = stable("service_account", "halle")
+    with connect() as conn:
+        # Modul einschalten (standardmäßig aus), andere Schalter bleiben
+        conn.execute("""INSERT INTO club_setting (id, key, value) VALUES (%s, 'modules', '{"integrations": true}')
+                        ON CONFLICT (key) DO UPDATE SET value = club_setting.value || EXCLUDED.value,
+                                                        updated_at = now()""",
+                     (stable("club_setting", "modules"),))
+        conn.execute("""INSERT INTO service_account (id, name, scopes, created_by) VALUES (%s, %s, %s, %s)
+                        ON CONFLICT (id) DO NOTHING""",
+                     (account, "Hallenbelegung (fiktiv)", ["events:read", "ext:write:halle"], p["ada"]))
+        schwimmen, kasse = stable("rudel", "schwimmen"), stable("rudel", "kasse")
+
+        def one(sql: str, *args):
+            row = conn.execute(sql, args).fetchone()
+            return row[0] if row else None
+
+        rudel_event = one("""SELECT e.id FROM event e JOIN event_rudel er ON er.event_id = e.id
+                             WHERE er.rudel_id = %s AND e.deleted_at IS NULL ORDER BY e.id LIMIT 1""", schwimmen)
+        private_event = one("""SELECT id FROM event WHERE visibility = 'private' AND deleted_at IS NULL
+                               ORDER BY id LIMIT 1""")
+        club_occ = one("""SELECT o.id FROM occurrence o JOIN event e ON e.id = o.event_id
+                          WHERE e.visibility = 'club' AND e.deleted_at IS NULL AND o.in_window AND o.start_at > now()
+                          ORDER BY o.start_at, o.id LIMIT 1""")
+        mia_old = one("""SELECT o.id FROM commitment c JOIN occurrence o ON o.id = c.occurrence_id
+                         WHERE c.member_id = %s AND NOT o.in_window ORDER BY o.start_at, o.id LIMIT 1""", p["mia"])
+        card = {"v": 1, "title": "Hallenbelegung heute (fiktiv)", "text": "Halle 1 **frei** ab 18 Uhr.",
+                "metrics": [{"label": "Freie Bahnen", "value": "3"}],
+                "items": [{"label": "Halle 2", "value": "Volleyball"}],
+                "link": {"label": "Hallenplan", "url": "https://example.org/hallenplan"},
+                "button": {"label": "Ich nutze Halle 1", "action": "reserve"}}
+        section = {"v": 1, "title": "Hallenbelegung (fiktiv)", "metrics": [{"label": "Belegt", "value": "2 von 4"}]}
+        rows = [
+            ("ui.card", "verein", "club", None, card, False),
+            ("ui.menu", "hallenplan", "club", None, {"v": 1, "title": "Hallenplan (fiktiv)",
+                                                     "url": "https://example.org/hallenplan"}, False),
+            ("ui.card", "alt", "club", None, {**card, "title": "Alte Karte (gelöscht)"}, True),
+            ("ui.card", "schwimmen", "rudel", schwimmen, {**card, "title": "Bahnbelegung Schwimmen (fiktiv)"}, False),
+            ("kasse.stand", "kasse", "rudel", kasse, {"saldo": "123,45 € (fiktiv)"}, False),
+            ("ui.section", "rudel-termin", "event", rudel_event, section, False),
+            ("ui.section", "privat", "event", private_event, section, False),
+            ("ui.section", "verein-termin", "occurrence", club_occ, section, False),
+            ("ui.section", "mia-alt", "occurrence", mia_old, section, False),
+            ("ui.card", "mia", "member", p["mia"], {"v": 1, "title": "Dein Hallenschlüssel liegt bereit (fiktiv)"},
+             False),
+            ("schluessel", "pia", "member", p["pia"], {"fach": 12}, False),
+        ]
+        for type_, key, owner_type, owner, data, deleted in rows:
+            if owner_type != "club" and owner is None:
+                continue  # passendes Objekt fehlt in diesem Datensatz
+            conn.execute("""INSERT INTO extension_record (id, account_id, namespace, type, key, owner_type, owner_id,
+                                                          data, deleted_at)
+                            VALUES (%s, %s, 'halle', %s, %s, %s, %s, %s, CASE WHEN %s THEN now() END)
+                            ON CONFLICT (id) DO NOTHING""",
+                         (stable("extension_record", "halle", type_, key), account, type_, key, owner_type, owner,
+                          Jsonb(data), deleted))
+        conn.commit()
+    print("Integrationen ergänzt")
+
+
 def e2e_fixture() -> None:
     """Frische Termine für einen E2E-Lauf: Limit 1 mit/ohne Warteliste (Ablehnung), unbegrenzt (Latenz, Mitfahrt).
     Setzt außerdem die Profilfelder der Personas zurück (15-verzeichnis ändert sie)."""
@@ -1507,6 +1585,9 @@ def e2e_fixture() -> None:
         conn.execute("DELETE FROM notification WHERE type = 'maintenance_announced' AND body LIKE '%%E2E %%'")
         # Admin-Bereich: Begriffe und Module zurück auf den Startwert (E2E 26 ändert sie)
         conn.execute("DELETE FROM club_setting WHERE key IN ('terms', 'modules')")
+        # Integrationen sind standardmäßig aus; E2E 29 braucht sie an
+        conn.execute("""INSERT INTO club_setting (id, key, value) VALUES (%s, 'modules', '{"integrations": true}')""",
+                     (stable("club_setting", "modules"),))
         # Admin-Bereich: fiktive Person ohne Anmeldung zum Sperren und Entsperren (E2E 26), ungesperrt
         sina = stable("member", "e2e-sperrprobe")
         conn.execute("""INSERT INTO member (id, display_name, first_name, last_name, email, status)
@@ -1619,6 +1700,58 @@ def admin_fixture() -> None:
         conn.commit()
     print("Vereinskonfiguration ergänzt")
 
+
+def members_fixture() -> None:
+    """Mitgliederquelle (SPEC.md § 8.2, F-ADM-03/04): externe IDs wie aus easyVerein, weitere Adressen, ein Probelauf
+    mit Bericht und offene Konflikte (geteilte Familienadresse, Mitglied ohne Adresse, abgelehnte Anmeldung). Die
+    Quelle bleibt `none`: Ein echter Abgleich gegen den Testverein würde fast alle deaktivieren. Idempotent."""
+    rnd = random.Random(SEED + 23)
+    with connect() as conn:
+        rows = conn.execute("SELECT id, email FROM member WHERE status = 'active' ORDER BY id").fetchall()
+        for i, (mid, _) in enumerate(rows):
+            conn.execute("UPDATE member SET external_id = %s WHERE id = %s AND external_id IS NULL",
+                         (f"EV-{10000 + i}", mid))
+        for mid, email in rnd.sample(rows, min(40, len(rows))):
+            extra = email.replace("@example.org", "@example.net")
+            conn.execute("""INSERT INTO member_email (id, member_id, email_normalized, source, priority)
+                            VALUES (%s, %s, %s, 'private', 2) ON CONFLICT (member_id, email_normalized) DO NOTHING""",
+                         (stable("member_email", mid, extra), mid, extra))
+        conn.execute("""UPDATE member_source SET config = %s WHERE id = 1 AND config = '{}'::jsonb""",
+                     (Jsonb({"departments": {"Triathlon": str(stable("department", "triathlon")),
+                                                  "Radsport": str(stable("department", "rad"))}}),))
+        (a, ae), (b, _) = rows[5], rows[6]
+        family = "familie.beispiel@example.org"
+        for mid in (a, b):
+            conn.execute("""INSERT INTO member_email (id, member_id, email_normalized, source, priority)
+                            VALUES (%s, %s, %s, 'company', 3) ON CONFLICT (member_id, email_normalized) DO NOTHING""",
+                         (stable("member_email", mid, family), mid, family))
+        now = datetime.now(UTC)
+        conflicts = [
+            ("duplicate_email", family, [a, b], family, "Adresse gehört mehreren aktiven Mitgliedern (fiktiv)", None),
+            ("login_rejected", "seed-unbekannt", [], "neu.im.verein@example.net", "not_member", "seed-unbekannt"),
+        ]
+        for kind, key, mids, email, detail, sub in conflicts:
+            conn.execute("""INSERT INTO sync_conflict (id, kind, key, member_ids, email, zitadel_sub, detail)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (kind, key) DO NOTHING""",
+                         (stable("sync_conflict", kind, key), kind, key, mids, email, sub, detail))
+        stats = {"records": len(rows), "new": 2, "updated": 3, "deactivated": 1, "reactivated": 0,
+                 "unchanged": len(rows) - 4, "conflicts": 1, "skipped_inactive": 0, "active_before": len(rows),
+                 "deactivate_limit": len(rows) // 20, "would_abort": False}
+        report = {"changes": [
+            {"op": "new", "member_id": str(stable("member_ext", "EV-20001")), "name": "Nele Neu",
+             "external_id": "EV-20001", "fields": {"emails": [[], ["nele.neu@example.org"]]}},
+            {"op": "update", "member_id": str(a), "name": "Beispiel", "external_id": "EV-10005",
+             "fields": {"emails": [[ae], [ae, family]]}}], "conflicts": [], "unmapped_groups": ["Vorstand"],
+            "errors": [], "warnings": []}
+        conn.execute("""INSERT INTO sync_run (id, source, dry_run, trigger, status, stats, report, created_at,
+                                              started_at, finished_at)
+                        VALUES (%s, 'csv', true, 'manual', 'ok', %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                     (stable("sync_run", "seed"), Jsonb(stats), Jsonb(report), now - timedelta(days=1),
+                      now - timedelta(days=1), now - timedelta(days=1)))
+        conn.commit()
+    print("Mitgliederquelle ergänzt (externe IDs, Adressen, Probelauf, Konflikte)")
+
+
 if __name__ == "__main__":
     match sys.argv[1:]:
         case ["e2e"]:
@@ -1647,8 +1780,12 @@ if __name__ == "__main__":
             news_fixture()
         case ["moderation"]:
             moderation_fixture()
+        case ["integrations"]:
+            integrations_fixture()
         case ["attachments"]:
             attachments_fixture()
+        case ["members"]:
+            members_fixture()
         case _:
             build()
             rudel_fixture()
@@ -1662,4 +1799,6 @@ if __name__ == "__main__":
             polls_fixture()
             news_fixture()
             moderation_fixture()
+            integrations_fixture()
             attachments_fixture()
+            members_fixture()

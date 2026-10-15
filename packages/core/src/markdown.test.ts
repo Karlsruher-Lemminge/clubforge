@@ -64,8 +64,8 @@ describe('markdown-light', () => {
   });
 
   it('bleibt linear bei ungünstigem Text (10.000 Zeichen, wie plain_text auf dem Server)', () => {
-    // Verhältnis statt fester Zeitgrenze, damit der Test auf einem ausgelasteten Rechner nicht wackelt:
-    // vierfache Länge kostet linear etwa das Vierfache, quadratisch etwa das Sechzehnfache
+    // Verhältnis statt fester Zeitgrenze, damit der Test auf einem ausgelasteten Rechner nicht wackelt: achtfache
+    // Länge kostet linear etwa das Achtfache, quadratisch etwa das 64-Fache; die Grenze 24 lässt Last genug Spielraum
     const best = (s: string) => Math.min(...[0, 1, 2].map(() => {
       const t = performance.now();
       parseMarkdown(s);
@@ -74,12 +74,26 @@ describe('markdown-light', () => {
     const cases = [['_a ', 3400], ['*a ', 3400], ['x _a_b', 1700], ['[', 10_000], ['[a](', 2500]] as const;
     for (const [unit, n] of cases) best(unit.repeat(n)); // JIT aufwärmen, sonst ist der erste kleine Lauf der langsamste
     for (const [unit, n] of cases) {
-      const ratio = best(unit.repeat(n * 8)) / Math.max(best(unit.repeat(n * 2)), 0.05);
-      expect(ratio, unit).toBeLessThan(9);
+      const ratio = best(unit.repeat(n * 8)) / Math.max(best(unit.repeat(n)), 0.05);
+      expect(ratio, unit).toBeLessThan(24);
     }
     expect(parseInline('[[a](https://example.org)')).toEqual([
       { type: 'text', text: '[' },
       { type: 'link', href: 'https://example.org', children: [{ type: 'text', text: 'a' }] },
     ]);
+  });
+});
+
+describe('markdown-light, nur https (Anzeige-Bausteine von Integrationen)', () => {
+  it('lässt http- und mailto-Links als Text stehen, https bleibt Link', () => {
+    const [p] = parseMarkdown('[a](http://x.example) [b](mailto:a@example.org) [c](https://ok.example) http://y.example', {
+      httpsOnly: true,
+    });
+    expect(p.type === 'paragraph' && p.children.filter((x) => x.type === 'link')).toEqual([
+      { type: 'link', href: 'https://ok.example', children: [{ type: 'text', text: 'c' }] },
+    ]);
+    // ohne Option unverändert
+    const [q] = parseMarkdown('[a](http://x.example)');
+    expect(q.type === 'paragraph' && q.children[0].type).toBe('link');
   });
 });

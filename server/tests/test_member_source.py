@@ -1,0 +1,741 @@
+"""Mitgliederquelle (SPEC.md § 8.2, F-ADM-03/04, F-AUTH-02, SPEC-v2 § 7): E-Mail-Normalisierung, CSV, Fake-easyVerein,
+Planung (rein), Abgleich und Provisionierung in einer Wegwerf-Datenbank, Login-Zuordnung und REST im Testverein.
+
+Der Abgleich läuft in einer eigenen Datenbank (Migrationen von Grund auf): Gegen den Testverein würde er fast alle
+deaktivieren. Im Testverein prüfen die REST-Tests nur Rechte, Probelauf und den Löschschutz (der echte Worker führt
+die Läufe aus und bricht ab). Die Provisionierung läuft gegen den Zitadel des Stacks (Volume zitadel-bootstrap), mit
+Wegwerf-Adressen, die der Test am Ende wieder löscht: Gemockt bliebe ungeprüft, ob Zitadel die Aufrufe so annimmt.
+"""
+
+import json
+import os
+import subprocess
+import time
+import uuid
+from datetime import UTC, date, datetime
+from types import SimpleNamespace
+from uuid import UUID
+
+import httpx
+import psycopg
+import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import DBAPIError
+
+from clubforge import member_sync
+from clubforge.auth import match_member
+from clubforge.config import settings
+from clubforge.errors import Problem
+from clubforge.ids import stable, uuid7
+from clubforge.member_source import (
+    CSV_TEMPLATE,
+    EasyVerein,
+    SourceError,
+    SourceRecord,
+    easyverein_record,
+    email_list,
+    normalize_email,
+    parse_csv,
+)
+from clubforge.member_sync import Current, plan
+from clubforge.notify_recipients import Ctx, sync_conflict
+
+from .conftest import PERSONAS, token_for
+
+ADA, MIA = PERSONAS["ada"], PERSONAS["mia"]
+ADMIN_PW = os.environ.get("CF_ADMIN_DB_PASSWORD")
+
+
+# ---------------------------------------------------------------- E-Mail-Normalisierung
+
+
+def test_normalize_email():
+    assert normalize_email("  Max.Muster@Example.COM ") == "max.muster@example.com"
+    assert normalize_email("max .muster@example.org") == "max.muster@example.org"  # Leerzeichen innen
+    assert normalize_email("max muster@example.org") == "maxmuster@example.org"  # geschütztes Leerzeichen
+    assert normalize_email("​jo@example.org") == "jo@example.org"
+    # Unicode-NFC: zerlegtes „ö“ wird zum zusammengesetzten
+    assert normalize_email("Jörg@Example.org") == "jörg@example.org"
+    # Punkte in Gmail-Adressen bleiben (konservativ)
+    assert normalize_email("Vor.Name@gmail.com") == "vor.name@gmail.com"
+    for bad in (None, "", "   ", "keine-adresse", "a@b", "a@@b.de", "a..b@example.org", "x@example.o"):
+        assert normalize_email(bad) is None, bad
+
+
+def test_email_list_priority_and_duplicates():
+    assert email_list([("primary", " A@Example.org"), ("company", "a@example.org"), ("private", "kaputt"),
+                       ("workspace", "b@example.org")]) == (("primary", "a@example.org"),
+                                                            ("workspace", "b@example.org"))
+
+
+# ---------------------------------------------------------------- CSV
+
+
+def test_csv_template_parses():
+    res = parse_csv(CSV_TEMPLATE)
+    assert res.errors == [] and res.warnings == []
+    a, b = res.records
+    assert (a.external_id, a.first_name, a.active, a.joined_year, a.groups) == ("1001", "Erika", True, 2019,
+                                                                                  ("Triathlon", "Laufen"))
+    assert not b.active and b.emails == (("primary", "max.muster@example.org"), ("other", "max@example.net"))
+
+
+def test_csv_errors_and_warnings():
+    content = ("﻿Externe_ID,Vorname,Nachname,Status,Email,Extra\n"
+               "1,Ina,Iks,,ina@example.org,x\n"
+               "2,,Ohne,aktiv,ohne@example.org,\n"
+               "1,Ina,Doppelt,aktiv,ina2@example.org,\n"
+               "3,Uli,Ungültig,vielleicht,uli@example.org,\n"
+               "4,Kai,Kaputt,aktiv,keine-adresse,\n"
+               "\n")
+    res = parse_csv(content)
+    assert [r.external_id for r in res.records] == ["1", "4"]
+    assert res.records[1].emails == ()
+    assert [e["line"] for e in res.errors] == [3, 4, 5]
+    assert "doppelt" in res.errors[1]["error"] and "Status" in res.errors[2]["error"]
+    assert any("extra" in w["warning"] for w in res.warnings)
+    assert any("keine-adresse" in w.get("warning", "") for w in res.warnings)
+    assert parse_csv("vorname;nachname\nA;B\n").errors[0]["error"].startswith("Spalten fehlen")
+
+
+# ---------------------------------------------------------------- Fake-easyVerein (API v2.0)
+
+EV_BASE = "https://easyverein.example.org/api/v2.0"
+
+
+def ev_member(i: int, first: str, last: str, *, primary: str | None = None, private: str | None = None,
+              groups: tuple[tuple[str, str], ...] = (), resigned: str | None = None, workspace: str | None = None):
+    return {"id": i, "joinDate": "2018-03-01T00:00:00", "resignationDate": resigned,
+            "contactDetails": {"firstName": first, "familyName": last, "primaryEmail": primary,
+                               "companyEmail": None, "companyEmailInvoice": "", "privateEmail": private},
+            "memberGroups": [{"memberGroup": {"id": 70 + n, "name": name, "short": short}}
+                             for n, (name, short) in enumerate(groups)],
+            "customFields": [{"value": workspace, "customField": {"name": "Workspace-Adresse"}}] if workspace else []}
+
+
+class FakeEasyVerein:
+    """Antwortet wie easyVerein: Seiten mit `next`, zwei Filter, `tokenRefreshNeeded`, Token-Erneuerung, 429."""
+
+    def __init__(self, members: list[dict], token: str = "a" * 40, refresh_needed: bool = False,
+                 rate_limited: int = 0):
+        self.members, self.token, self.refresh_needed, self.rate_limited = members, token, refresh_needed, rate_limited
+        self.calls: list[str] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.calls.append(f"{request.url.path}?{request.url.query.decode()}")
+        if request.headers.get("Authorization") != f"Bearer {self.token}":
+            return httpx.Response(401, json={"detail": "Invalid token."})
+        if self.rate_limited:
+            self.rate_limited -= 1
+            return httpx.Response(429, headers={"Retry-After": "2"}, json={})
+        headers = {"tokenRefreshNeeded": "True" if self.refresh_needed else "False"}
+        if request.url.path.endswith("/refresh-token"):
+            self.token, self.refresh_needed = "b" * 40, False
+            return httpx.Response(200, json={"Bearer": self.token}, headers=headers)
+        q = request.url.params
+        if "resignationDate__isnull" in q:
+            pool = [m for m in self.members if m["resignationDate"] is None]
+        else:
+            pool = [m for m in self.members if m["resignationDate"] and m["resignationDate"][:10]
+                    >= q["resignationDate__gte"]]
+        page = int(q.get("page", "1"))
+        chunk = pool[(page - 1) * 2: page * 2]  # kleine Seiten, damit `next` greift
+        nxt = None
+        if page * 2 < len(pool):
+            params = {k: v for k, v in q.items() if k != "page"} | {"page": str(page + 1)}
+            nxt = str(httpx.URL(f"{EV_BASE}/member", params=params))
+        return httpx.Response(200, json={"count": len(pool), "next": nxt, "results": chunk}, headers=headers)
+
+
+def test_easyverein_fake_pages_and_mapping():
+    members = [ev_member(1, "Erika", "Beispiel", primary="Erika@Example.org", private="erika@example.net",
+                         groups=(("Triathlon", "TRI"),), workspace="erika@verein.example.org"),
+               ev_member(2, "Max", "Muster", private="max@example.org", resigned="2099-12-31T00:00:00"),
+               ev_member(3, "Ina", "Alt", primary="ina@example.org", resigned="2020-01-31T00:00:00"),
+               ev_member(4, "Kim", "Ohne"), ev_member(5, "Lou", "Fünf", primary="lou@example.org")]
+    fake = FakeEasyVerein(members)
+    ev = EasyVerein(EV_BASE, fake.token, lambda t: None, transport=httpx.MockTransport(fake))
+    today = date(2026, 10, 15)
+    raw = ev.members(today)
+    assert sorted(m["id"] for m in raw) == [1, 2, 4, 5]  # Ausgetretene kommen nicht, Austritt in Zukunft schon
+    assert any("page=2" in c for c in fake.calls)
+    assert all("_isApplication=false" in c for c in fake.calls)
+    recs = {r.external_id: r for r in (easyverein_record(m, today, "Workspace-Adresse") for m in raw) if r}
+    assert recs["1"].emails == (("primary", "erika@example.org"), ("private", "erika@example.net"),
+                                ("workspace", "erika@verein.example.org"))
+    assert recs["1"].groups == ("Triathlon", "TRI") and recs["1"].joined_year == 2018
+    assert recs["2"].active and recs["2"].emails == (("private", "max@example.org"),)
+    assert recs["4"].emails == ()
+    assert not easyverein_record(members[2], today).active
+
+
+def test_easyverein_token_refresh_is_stored_before_use():
+    fake = FakeEasyVerein([ev_member(1, "A", "B", primary="a@example.org")], refresh_needed=True)
+    stored: list[str] = []
+    ev = EasyVerein(EV_BASE, fake.token, stored.append, transport=httpx.MockTransport(fake))
+    ev.members(date(2026, 10, 15))
+    assert ev.refresh_needed
+    assert ev.refresh_if_needed() is True
+    assert stored == ["b" * 40] and ev.token == "b" * 40
+    assert ev.refresh_if_needed() is False
+    ev.check()  # das neue Token funktioniert, das alte nicht mehr
+    with pytest.raises(SourceError, match="Token"):
+        EasyVerein(EV_BASE, "a" * 40, stored.append, transport=httpx.MockTransport(fake)).check()
+
+
+def test_easyverein_rate_limit_and_foreign_next():
+    fake = FakeEasyVerein([ev_member(1, "A", "B")], rate_limited=2)
+    waits: list[float] = []
+    ev = EasyVerein(EV_BASE, fake.token, lambda t: None, transport=httpx.MockTransport(fake), sleep=waits.append)
+    assert len(ev.members(date(2026, 10, 15))) == 1 and waits == [2.0, 2.0]
+
+    def evil(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"results": [], "next": "https://anderswo.example.org/member?page=2"})
+
+    ev = EasyVerein(EV_BASE, "t" * 40, lambda t: None, transport=httpx.MockTransport(evil))
+    with pytest.raises(SourceError, match="Folgeseite"):
+        ev.members(date(2026, 10, 15))
+
+
+# ---------------------------------------------------------------- Planung (rein)
+
+D1, D2 = uuid.uuid4(), uuid.uuid4()
+
+
+def cur(n: int, ext: str | None, *, status="active", admin=False, emails=(), deps=frozenset(), first="Vor",
+        last=None, year=None) -> Current:
+    return Current(UUID(int=n), ext, first, last or f"Nach{n}", status, year, admin,
+                   tuple(("primary", e) for e in emails), frozenset(deps))
+
+
+def rec(ext: str, *, emails=(), active=True, groups=(), first="Vor", last=None, n=None, year=None) -> SourceRecord:
+    return SourceRecord(ext, first, last or f"Nach{n or ext}", active, year, tuple(("primary", e) for e in emails),
+                        groups)
+
+
+def test_plan_new_update_unchanged_deactivate():
+    current = {c.id: c for c in (
+        cur(1, "e1", emails=("a@example.org",), last="Nach1"),
+        cur(2, "e2", emails=("b@example.org",), last="Nach2"),
+        cur(3, "e3", emails=("c@example.org",)),
+        cur(4, "e4", status="inactive", emails=("d@example.org",)),
+        cur(5, None, admin=True, emails=("admin@example.org",)),
+    )}
+    records = [rec("e1", emails=("a@example.org",), n=1),
+               rec("e2", emails=("b2@example.org",), last="Neu", groups=("Triathlon", "Unbekannt")),
+               rec("e4", emails=("d@example.org",), n=4),
+               rec("e9", emails=("neu@example.org",), groups=("tri",))]
+    p = plan(current, records, {"Triathlon": D1, "TRI": D1})
+    ops = {c.member_id: c for c in p.changes}
+    assert ops[UUID(int=2)].op == "update"
+    assert set(ops[UUID(int=2)].fields) == {"last_name", "emails", "departments"}
+    assert ops[UUID(int=3)].op == "deactivate"  # nicht mehr in der Quelle
+    assert ops[UUID(int=4)].op == "reactivate"
+    new = [c for c in p.changes if c.op == "new"]
+    assert len(new) == 1 and new[0].member_id == stable("member_ext", "e9")
+    assert new[0].fields["departments"][1] == frozenset({D1})  # Zuordnung ohne Groß-/Kleinschreibung
+    assert UUID(int=1) not in ops and p.unchanged == 1
+    assert p.unmapped_groups == ["Unbekannt"]
+    # Admin ohne Eintrag in der Quelle bleibt aktiv, als Konflikt
+    assert [c["kind"] for c in p.conflicts] == ["admin_missing"]
+    assert UUID(int=5) not in ops
+
+
+def test_plan_links_by_unique_address_and_refuses_ambiguity():
+    current = {c.id: c for c in (
+        cur(1, None, emails=("solo@example.org",)),
+        cur(2, None, emails=("familie@example.org",)),
+        cur(3, None, emails=("familie@example.org", "drei@example.org")),
+    )}
+    p = plan(current, [rec("x1", emails=("SOLO@example.org".lower(),)), rec("x2", emails=("familie@example.org",))],
+             {})
+    link = next(c for c in p.changes if c.member_id == UUID(int=1))
+    assert link.op == "update" and link.fields["external_id"] == (None, "x1")
+    amb = [c for c in p.conflicts if c["kind"] == "ambiguous_match"]
+    assert len(amb) == 1 and set(amb[0]["member_ids"]) == {str(UUID(int=2)), str(UUID(int=3))}
+    # Mehrdeutige werden nie automatisch geändert oder deaktiviert
+    assert not [c for c in p.changes if c.member_id in (UUID(int=2), UUID(int=3))]
+
+
+def test_plan_address_conflicts_and_deletion_guard():
+    current = {c.id: c for c in [cur(i, f"e{i}", emails=(f"m{i}@example.org",)) for i in range(1, 41)]}
+    records = [rec(f"e{i}", emails=(f"m{i}@example.org",), n=i) for i in range(1, 39)]  # e39, e40 fehlen
+    records[0] = rec("e1", emails=("familie@example.org",), n=1)
+    records[1] = rec("e2", emails=("familie@example.org",), n=2)
+    records[2] = rec("e3", n=3)  # ohne Adresse
+    p = plan(current, records, {})
+    kinds = sorted((c["kind"], c["key"]) for c in p.conflicts)
+    assert kinds == [("duplicate_email", "familie@example.org"), ("no_email", "ext:e3")]
+    assert p.deactivations == 2 and p.limit == 2 and not p.blocked()
+    p = plan(current, records[:-1], {})  # drei von 40 > 5 %
+    assert p.deactivations == 3 and p.blocked() and p.blocked(confirmed=2) and not p.blocked(confirmed=3)
+    assert p.stats()["would_abort"] is True
+
+
+def test_plan_inactive_new_records_are_skipped():
+    p = plan({}, [rec("e1", emails=("a@example.org",), active=False)], {})
+    assert p.changes == [] and p.skipped_inactive == 1
+
+
+# ---------------------------------------------------------------- Abgleich und Provisionierung (Wegwerf-Datenbank)
+
+needs_db = pytest.mark.skipif(not ADMIN_PW, reason="CF_ADMIN_DB_PASSWORD fehlt")
+RUN = uuid.uuid4().hex[:8]
+
+
+def mail(name: str) -> str:
+    return f"{name}.{RUN}@example.org"
+
+
+def _env(db: str) -> dict[str, str]:
+    return {**os.environ, "CF_DB_NAME": db, "CF_DB_USER": settings.db_user, "CF_DB_PASSWORD": settings.db_password}
+
+
+def _py(db: str, code: str) -> str:
+    r = subprocess.run(["python", "-c", code], env=_env(db), capture_output=True, text=True, cwd="/app")
+    assert r.returncode == 0, f"{r.stdout}\n{r.stderr}"
+    return r.stdout.strip()
+
+
+@pytest.fixture(scope="module")
+def ms_db():
+    if not ADMIN_PW:
+        pytest.skip("CF_ADMIN_DB_PASSWORD fehlt")
+    name = f"cf_ms_{RUN}"
+    dsn = f"host={settings.db_host} user=postgres password={ADMIN_PW}"
+    with psycopg.connect(f"{dsn} dbname=postgres", autocommit=True) as c:
+        c.execute(f'CREATE DATABASE "{name}" OWNER cf_owner')
+    with psycopg.connect(f"{dsn} dbname={name}", autocommit=True) as c:
+        c.execute("CREATE EXTENSION IF NOT EXISTS pg_search")
+    r = subprocess.run(["alembic", "upgrade", "head"], env=_env(name), capture_output=True, text=True, cwd="/app")
+    assert r.returncode == 0, r.stderr
+    yield name
+    with psycopg.connect(f"{dsn} dbname=postgres", autocommit=True) as c:
+        c.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
+@pytest.fixture(scope="module")
+def ms(ms_db):
+    e = create_engine(settings.db_url.replace(f"/{settings.db_name}", f"/{ms_db}"))
+    yield e
+    e.dispose()
+
+
+def q(eng, sql: str, **params):
+    with eng.connect() as c:
+        return c.execute(text(sql), params).all()
+
+
+def run_csv(db: str, eng, content: str, *, dry_run: bool, confirm: int | None = None) -> tuple[str, dict, dict]:
+    rid = uuid7()
+    with eng.begin() as c:
+        c.execute(text("""INSERT INTO sync_run (id, source, dry_run, trigger, input, input_hash, confirm_deactivations)
+                          VALUES (:id, 'csv', :d, 'manual', :i, :h, :c)"""),
+                  {"id": rid, "d": dry_run, "i": content, "h": member_sync.hash_input(content), "c": confirm})
+    status = _py(db, f"from uuid import UUID; from clubforge import member_sync; "
+                     f"print(member_sync.execute(UUID('{rid}')))")
+    row = q(eng, "SELECT status, stats, report, error FROM sync_run WHERE id = :id", id=rid)[0]
+    assert row.status == status
+    return status, row.stats, row.report
+
+
+def csv_rows(*rows: str) -> str:
+    return "externe_id;vorname;nachname;status;eintrittsjahr;email;email_2;abteilungen\n" + "\n".join(rows) + "\n"
+
+
+DEPT_A, DEPT_B = stable("department", "ms-a"), stable("department", "ms-b")
+AUTO = stable("rudel", "ms-auto")
+
+
+@needs_db
+def test_a_setup_bestand(ms_db, ms):
+    """Admin per CLI (nicht in der Quelle), ein Bestandsmitglied mit passender Adresse, eines, das gehen wird."""
+    r = subprocess.run(["python", "-m", "clubforge.admin", "create-admin", "--email", mail("vorstand"), "--first",
+                        "Vera", "--last", "Vorstand"], env=_env(ms_db), capture_output=True, text=True, cwd="/app")
+    assert r.returncode == 0 and "angelegt" in r.stdout, r.stderr
+    for who in ("alt", "weg"):
+        subprocess.run(["python", "-m", "clubforge.admin", "create-member", "--email", mail(who), "--first",
+                        who.title(), "--last", "Bestand"], env=_env(ms_db), check=True, capture_output=True, cwd="/app")
+    weg = q(ms, "SELECT member_id FROM member_email WHERE email_normalized = :e", e=mail("weg"))[0][0]
+    with ms.begin() as c:
+        for key, name in (("ms-a", "Abteilung A"), ("ms-b", "Abteilung B")):
+            c.execute(text("INSERT INTO department (id, name) VALUES (:id, :n)"), {"id": stable("department", key),
+                                                                                    "n": name})
+        c.execute(text("""INSERT INTO rudel (id, name, slug, kind, department_id)
+                          VALUES (:id, 'A allgemein', 'ms-auto', 'department_auto', :d)"""), {"id": AUTO, "d": DEPT_A})
+        c.execute(text("""INSERT INTO session (id, member_id, kind, token_hash, expires_at, max_expires_at)
+                          VALUES (:id, :m, 'web', :h, now() + interval '1 day', now() + interval '2 days')"""),
+                  {"id": uuid7(), "m": weg, "h": uuid.uuid4().hex})
+        c.execute(text("""INSERT INTO push_subscription (id, member_id, endpoint, p256dh, auth)
+                          VALUES (:id, :m, 'https://fcm.googleapis.com/fcm/send/ms', :k, :a)"""),
+                  {"id": uuid7(), "m": weg, "k": "B" * 87, "a": "A" * 22})
+        c.execute(text("INSERT INTO ical_token (id, member_id, token_hash, token_enc) VALUES (:id, :m, :h, 'x')"),
+                  {"id": uuid7(), "m": weg, "h": uuid.uuid4().hex})
+        c.execute(text("UPDATE member_source SET kind = 'csv', config = CAST(:c AS jsonb) WHERE id = 1"),
+                  {"c": json.dumps({"departments": {"Abt-A": str(DEPT_A), "Abt-B": str(DEPT_B)}})})
+
+
+CSV_V1 = None
+
+
+@needs_db
+def test_b_probelauf_aendert_nichts_und_zeigt_bericht(ms_db, ms):
+    global CSV_V1
+    CSV_V1 = csv_rows(f"1001;Alt;Bestand;aktiv;2010;{mail('alt').upper()};;Abt-A",
+                      f"1002;Nele;Neu;aktiv;2024;{mail('nele')};;Abt-A|Vorstand",
+                      f"1003;Fa;Milie;aktiv;;{mail('familie')};;",
+                      f"1004;Fe;Milie;aktiv;;{mail('familie')};;",
+                      "1005;Ohne;Adresse;aktiv;;;;",
+                      f"1006;Ex;Mitglied;ausgetreten;;{mail('ex')};;")
+    snap = "SELECT (SELECT count(*) FROM member), (SELECT count(*) FROM member_email), (SELECT max(updated_at) FROM " \
+           "member), (SELECT count(*) FROM sync_conflict), (SELECT count(*) FROM domain_event)"
+    before = q(ms, snap)
+    status, stats, rep = run_csv(ms_db, ms, CSV_V1, dry_run=True)
+    assert status == "ok" and q(ms, snap) == before
+    assert (stats["new"], stats["updated"], stats["deactivated"], stats["skipped_inactive"]) == (4, 1, 1, 1)
+    assert stats["would_abort"] is True  # 1 von 3 aktiven > 5 %
+    assert rep["unmapped_groups"] == ["Vorstand"]
+    assert {c["kind"] for c in rep["conflicts"]} == {"admin_missing", "duplicate_email", "no_email"}
+    link = next(c for c in rep["changes"] if c["external_id"] == "1001")
+    assert link["fields"]["external_id"] == [None, "1001"] and link["fields"]["departments"] == [[], ["Abteilung A"]]
+
+
+@needs_db
+def test_c_loeschschutz_und_fehlerzeilen(ms_db, ms):
+    status, stats, _ = run_csv(ms_db, ms, CSV_V1, dry_run=False)
+    assert status == "aborted" and q(ms, "SELECT count(*) FROM member")[0][0] == 3
+    status, _, _ = run_csv(ms_db, ms, CSV_V1, dry_run=False, confirm=2)  # falsche Zahl bestätigt
+    assert status == "aborted"
+    broken = CSV_V1 + "1007;;Ohne Vorname;aktiv;;x@example.org;;\n"
+    status, _, rep = run_csv(ms_db, ms, broken, dry_run=False, confirm=1)
+    assert status == "failed" and rep["errors"][0]["line"] == 8
+    assert q(ms, "SELECT count(*) FROM member")[0][0] == 3
+    events = [r[0] for r in q(ms, "SELECT type FROM domain_event WHERE type LIKE 'MemberSync%'")]
+    assert events.count("MemberSyncFailed") == 3
+
+
+@needs_db
+def test_d_abgleich_uebernimmt(ms_db, ms):
+    status, stats, _ = run_csv(ms_db, ms, CSV_V1, dry_run=False, confirm=1)
+    assert status == "ok", stats
+    alt = q(ms, "SELECT id, external_id, joined_year, status FROM member WHERE external_id = '1001'")[0]
+    assert alt.status == "active" and alt.joined_year == 2010
+    assert q(ms, "SELECT email_normalized, source FROM member_email WHERE member_id = :m", m=alt.id) == [
+        (mail("alt"), "primary")]
+    nele = stable("member_ext", "1002")
+    assert q(ms, "SELECT display_name, email FROM member WHERE id = :m", m=nele) == [("Nele Neu", mail("nele"))]
+    # Abteilung → Abteilungs-Rudel (F-RUD-04), „Alle Mitglieder“ per Trigger
+    auto = q(ms, "SELECT member_id, source FROM rudel_membership WHERE rudel_id = :r ORDER BY member_id", r=AUTO)
+    assert sorted(auto) == sorted([(alt.id, "auto"), (nele, "auto")])
+    assert q(ms, """SELECT count(*) FROM rudel_membership rm JOIN rudel r ON r.id = rm.rudel_id
+                    WHERE r.kind = 'all_members'""")[0][0] == 7
+    # Austritt: Zugang sofort beendet
+    weg = q(ms, "SELECT id, status, deactivated_at FROM member WHERE email = :e", e=mail("weg"))[0]
+    assert weg.status == "inactive" and weg.deactivated_at is not None
+    assert q(ms, "SELECT revoked_reason FROM session WHERE member_id = :m", m=weg.id) == [("inactive",)]
+    assert q(ms, "SELECT count(*) FROM push_subscription WHERE member_id = :m", m=weg.id)[0][0] == 0
+    assert q(ms, "SELECT revoked_at IS NOT NULL FROM ical_token WHERE member_id = :m", m=weg.id) == [(True,)]
+    conflicts = {(r.kind, r.key) for r in q(ms, "SELECT kind, key FROM sync_conflict WHERE resolved_at IS NULL")}
+    assert conflicts == {("duplicate_email", mail("familie")), ("no_email", "ext:1005"),
+                         ("admin_missing", f"member:{q(ms, 'SELECT id FROM member WHERE is_club_admin')[0][0]}")}
+    types = [r[0] for r in q(ms, "SELECT type FROM domain_event ORDER BY seq")]
+    assert types.count("MemberProvisioned") == 4 and "MemberDeactivated" in types and "MemberSyncConflict" in types
+    assert types.count("RudelMemberJoined") == 2
+    # derselbe Stand noch einmal: nichts zu tun, keine neuen Konflikte
+    status, stats, _ = run_csv(ms_db, ms, CSV_V1, dry_run=False)
+    assert status == "ok" and stats["unchanged"] == 5 and stats["new_conflicts"] == 0
+
+
+@needs_db
+def test_e_aenderung_austritt_wiedereintritt(ms_db, ms):
+    v2 = csv_rows(f"1001;Alt;Bestand;aktiv;2010;{mail('alt')};;Abt-A",
+                  f"1002;Nele;Neu-Name;aktiv;2024;{mail('nele2')};{mail('nele')};Abt-B",
+                  f"1003;Fa;Milie;ausgetreten;;{mail('familie')};;",
+                  f"1004;Fe;Milie;aktiv;;{mail('familie')};;",
+                  f"1005;Ohne;Adresse;aktiv;;{mail('ohne')};;",
+                  f"1008;Weg;Bestand;aktiv;;{mail('weg')};;")  # verknüpft über die Adresse, kommt zurück
+    status, stats, rep = run_csv(ms_db, ms, v2, dry_run=False, confirm=1)
+    assert status == "ok", rep
+    assert (stats["updated"], stats["deactivated"], stats["reactivated"]) == (2, 1, 1)
+    nele = stable("member_ext", "1002")
+    assert q(ms, "SELECT last_name, display_name, email FROM member WHERE id = :m", m=nele) == [
+        ("Neu-Name", "Nele Neu", mail("nele2"))]  # Anzeigename gehört der App
+    assert q(ms, "SELECT email_normalized, priority FROM member_email WHERE member_id = :m ORDER BY priority",
+             m=nele) == [(mail("nele2"), 1), (mail("nele"), 2)]
+    assert q(ms, "SELECT count(*) FROM rudel_membership WHERE rudel_id = :r AND member_id = :m", r=AUTO,
+             m=nele)[0][0] == 0
+    weg = q(ms, "SELECT status, deactivated_at, external_id FROM member WHERE email = :e", e=mail("weg"))[0]
+    assert weg == ("active", None, "1008")
+    open_ = {r.kind for r in q(ms, "SELECT kind FROM sync_conflict WHERE resolved_at IS NULL")}
+    assert open_ == {"admin_missing"}  # Familienadresse und fehlende Adresse sind behoben
+    assert "MemberReactivated" in [r[0] for r in q(ms, "SELECT type FROM domain_event")]
+
+
+@needs_db
+def test_f_provisionierung_gegen_zitadel(ms_db, ms):
+    if not os.path.exists("/zitadel/bootstrap/admin.pat"):
+        pytest.skip("Zitadel-Bootstrap nicht eingebunden")
+    code = ("import json; from clubforge import zitadel; from clubforge.member_source import SourceConfig; "
+            "print(json.dumps(zitadel.provision(SourceConfig(provision_zitadel=True))))")
+    z = zitadel_client()
+    smtp = z.get("/admin/v1/smtp").status_code == 200  # Mailversand von Zitadel eingerichtet (bootstrap.apply_smtp)
+    try:
+        first = code.replace("provision_zitadel=True", f"provision_zitadel=True, invite_new={smtp}")
+        out = json.loads(_py(ms_db, first))
+        assert out["errors"] == [] and out["created"] == 5, out  # alt, nele, fe, ohne, weg
+        if smtp:  # Einladung führt in Login V2 (nicht die alte Oberfläche ohne Port)
+            assert out["invited"] == 5
+            text_ = mailpit_text(mail("nele2"))
+            assert f"{json.load(open('/zitadel/bootstrap/oidc.json'))['issuer']}/ui/v2/login/verify?userId=" in text_
+        rows = {r.external_id: r for r in q(ms, """SELECT external_id, zitadel_sub, idp_email, idp_locked, email
+                                                   FROM member WHERE external_id IS NOT NULL""")}
+        assert rows["1003"].zitadel_sub is None  # ausgetreten, nie angelegt
+        user = z.get(f"/v2/users/{rows['1002'].zitadel_sub}").json()["user"]
+        assert user["human"]["email"] == {"email": mail("nele2"), "isVerified": True}
+        assert user["username"] == mail("nele2")
+        # unverändert: nichts zu tun
+        again = json.loads(_py(ms_db, code))
+        assert {k: v for k, v in again.items() if isinstance(v, int)} == dict.fromkeys(
+            ("created", "linked", "email_updated", "locked", "unlocked", "invited"), 0)
+        # Adresse ändert sich, Austritt sperrt, Wiedereintritt entsperrt
+        with ms.begin() as c:
+            c.execute(text("UPDATE member SET email = :e WHERE external_id = '1002'"), {"e": mail("nele3")})
+            c.execute(text("UPDATE member SET status = 'inactive' WHERE external_id = '1001'"))
+        out = json.loads(_py(ms_db, code))
+        assert (out["email_updated"], out["locked"]) == (1, 1), out
+        user = z.get(f"/v2/users/{rows['1002'].zitadel_sub}").json()["user"]
+        assert user["human"]["email"]["email"] == mail("nele3") and user["username"] == mail("nele3")
+        assert z.get(f"/v2/users/{rows['1001'].zitadel_sub}").json()["user"]["state"] == "USER_STATE_INACTIVE"
+        with ms.begin() as c:
+            c.execute(text("UPDATE member SET status = 'active' WHERE external_id = '1001'"))
+        assert json.loads(_py(ms_db, code))["unlocked"] == 1
+        assert z.get(f"/v2/users/{rows['1001'].zitadel_sub}").json()["user"]["state"] == "USER_STATE_ACTIVE"
+        # Konto mit derselben Adresse gibt es schon: wird übernommen statt doppelt angelegt
+        with ms.begin() as c:
+            c.execute(text("UPDATE member SET zitadel_sub = NULL, idp_email = NULL WHERE external_id = '1004'"))
+        assert json.loads(_py(ms_db, code))["linked"] == 1
+        assert q(ms, "SELECT zitadel_sub FROM member WHERE external_id = '1004'")[0][0] == rows["1004"].zitadel_sub
+    finally:
+        z = zitadel_client()
+        for (sub,) in q(ms, "SELECT zitadel_sub FROM member WHERE zitadel_sub IS NOT NULL"):
+            z.delete(f"/v2/users/{sub}")
+
+
+def mailpit_text(to: str, timeout: float = 20) -> str:
+    m = httpx.Client(base_url=os.environ.get("CF_MAILPIT_URL", "http://mailpit:8025"), timeout=10)
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        found = m.get("/api/v1/search", params={"query": f"to:{to}"}).json().get("messages") or []
+        if found:
+            return m.get(f"/api/v1/message/{found[0]['ID']}").json().get("Text", "")
+        time.sleep(0.5)
+    raise AssertionError(f"keine Mail an {to}")
+
+
+def zitadel_client() -> httpx.Client:
+    pat = open("/zitadel/bootstrap/admin.pat").read().strip()
+    issuer = json.load(open("/zitadel/bootstrap/oidc.json"))["issuer"]
+    return httpx.Client(base_url="http://zitadel-api:8080", timeout=20, headers={
+        "Authorization": f"Bearer {pat}", "Host": httpx.URL(issuer).host, "X-Forwarded-Proto": "https"})
+
+
+# ---------------------------------------------------------------- Login-Zuordnung (Testverein)
+
+
+@pytest.fixture
+def cleanup_login(owner):
+    subs: list[str] = []
+    yield subs
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM identity_override WHERE zitadel_sub = ANY(:s)"), {"s": subs})
+        c.execute(text("DELETE FROM sync_conflict WHERE kind = 'login_rejected' AND key = ANY(:s)"), {"s": subs})
+
+
+def test_login_matches_any_source_address_and_records_rejections(owner, cleanup_login):
+    sub = f"pytest-{uuid.uuid4().hex}"
+    cleanup_login.append(sub)
+    with owner.connect() as c:
+        # zweite Adresse eines Mitglieds (Seed: @example.net), dessen sub noch frei ist
+        mid, addr = c.execute(text("""SELECT m.id, e.email_normalized FROM member_email e JOIN member m
+                                       ON m.id = e.member_id WHERE e.priority = 2 AND m.status = 'active'
+                                       AND m.zitadel_sub IS NULL AND e.source = 'private' LIMIT 1""")).one()
+    try:
+        assert match_member({"sub": sub, "email": addr.upper(), "email_verified": True}) == mid
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET zitadel_sub = NULL WHERE id = :m"), {"m": mid})
+    # geteilte Familienadresse (Seed): Konflikt, kein Login, für die Admins festgehalten
+    with pytest.raises(Problem) as e:
+        match_member({"sub": sub, "email": "familie.beispiel@example.org", "email_verified": True})
+    assert e.value.code == "member_conflict"
+    with owner.connect() as c:
+        row = c.execute(text("""SELECT detail, cardinality(member_ids), resolved_at FROM sync_conflict
+                                WHERE kind = 'login_rejected' AND key = :s"""), {"s": sub}).one()
+    assert row == ("member_conflict", 2, None)
+
+
+def test_identity_override_wins(owner, cleanup_login):
+    sub = f"pytest-{uuid.uuid4().hex}"
+    cleanup_login.append(sub)
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES (:s, :m, :a)"),
+                  {"s": sub, "m": MIA, "a": ADA})
+    assert match_member({"sub": sub, "email": "irgendwer@example.net", "email_verified": True}) == MIA
+
+
+def test_api_cannot_write_member_email_or_override(api_engine):
+    with api_engine.begin() as c:
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
+        # Adressen nur die eigenen (Login läuft über cf_match_member), Override und Konflikte nur Admins
+        assert {r[0] for r in c.execute(text("SELECT DISTINCT member_id FROM member_email"))} == {MIA}
+        assert c.execute(text("SELECT count(*) FROM identity_override")).scalar() == 0
+        assert c.execute(text("SELECT count(*) FROM sync_conflict")).scalar() == 0
+        assert c.execute(text("SELECT count(*) FROM sync_run")).scalar() == 0
+    with api_engine.begin() as c:
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(ADA)})
+        assert c.execute(text("SELECT count(DISTINCT member_id) FROM member_email")).scalar() > 100
+    with api_engine.begin() as c:  # ohne Kontext (wie beim Login) nichts, die Zuordnung geht nur über die Funktion
+        assert c.execute(text("SELECT count(*) FROM member_email")).scalar() == 0
+        addr = c.execute(text("SELECT email FROM member WHERE id = :m"), {"m": MIA}).scalar()
+        assert [r.id for r in c.execute(text("SELECT * FROM cf_match_member('unbekannt', :e)"), {"e": addr})] == [MIA]
+    for sql in ("INSERT INTO member_email (id, member_id, email_normalized, source, priority) "
+                "VALUES (gen_random_uuid(), :m, 'x@example.org', 'manual', 9)",
+                "INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES ('x', :m, :m)",
+                "UPDATE member_source SET kind = 'csv'"):
+        with api_engine.connect() as c:
+            c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
+            try:
+                n = c.execute(text(sql), {"m": MIA}).rowcount  # UPDATE unter RLS trifft nichts
+            except DBAPIError:
+                n = 0  # INSERT verletzt die Policy
+            c.rollback()
+        assert n == 0, sql
+
+
+def test_sync_conflict_notifies_club_admins(owner):
+    ev = SimpleNamespace(type="MemberSyncFailed", aggregate_id=uuid7(), actor_id=None,
+                         payload={"status": "aborted", "error": "Löschschutz: …", "dry_run": False})
+    with owner.connect() as c:
+        notices = list(sync_conflict(Ctx(c, ev, datetime.now(UTC))))
+        admins = set(c.execute(text("SELECT id FROM member WHERE is_club_admin AND status = 'active'")).scalars())
+    assert {n.member_id for n in notices} == admins and ADA in admins
+    assert notices[0].title == "Abgleich abgebrochen: Löschschutz" and notices[0].url == "/admin/mitgliederquelle"
+    ev.type, ev.payload = "MemberSyncConflict", {"new_conflicts": 2, "provisioning_errors": 0}
+    with owner.connect() as c:
+        assert next(iter(sync_conflict(Ctx(c, ev, datetime.now(UTC))))).title == "Abgleich der Mitglieder: 2 neue " \
+                                                                                  "Konflikte"
+
+
+# ---------------------------------------------------------------- REST (Testverein)
+
+
+def api(client, who: UUID, method: str, path: str, body: dict | None = None) -> httpx.Response:
+    return client.request(method, f"/api/v1/admin/member-source{path}", json=body,
+                          headers={"Authorization": f"Bearer {token_for(who)}"})
+
+
+@pytest.fixture
+def restore_source(owner):
+    with owner.connect() as c:
+        src = c.execute(text("SELECT kind, config, enabled, config_changed_at FROM member_source")).one()
+        t0 = c.execute(text("SELECT now()")).scalar()
+    yield
+    with owner.begin() as c:
+        c.execute(text("""UPDATE member_source SET kind = :k, config = CAST(:c AS jsonb), enabled = :e,
+                                                   config_changed_at = :t, secret_enc = NULL, secret_set_at = NULL
+                          WHERE id = 1"""),
+                  {"k": src.kind, "c": json.dumps(src.config), "e": src.enabled, "t": src.config_changed_at})
+        c.execute(text("DELETE FROM sync_run WHERE created_at >= :t"), {"t": t0})
+        c.execute(text("DELETE FROM notification WHERE type = 'sync_conflict' AND created_at >= :t"), {"t": t0})
+        c.execute(text("DELETE FROM notification_delivery WHERE rule_key = 'sync_conflict' AND created_at >= :t"),
+                  {"t": t0})
+
+
+def wait_run(client, run_id: str, timeout: float = 60) -> dict:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        r = api(client, ADA, "GET", f"/runs/{run_id}").json()
+        if r["status"] not in ("queued", "running"):
+            return r
+        time.sleep(0.5)
+    raise AssertionError(f"Lauf {run_id} nicht fertig")
+
+
+def test_rest_only_club_admins(client):
+    for method, path, body in (("GET", "", None), ("PUT", "", {"kind": "csv"}), ("POST", "/enable", {"enabled": True}),
+                               ("POST", "/runs", {"dry_run": True, "csv": CSV_TEMPLATE}), ("GET", "/conflicts", None),
+                               ("GET", "/csv-template", None),
+                               ("POST", f"/conflicts/{uuid7()}/resolve", {"member_id": str(MIA), "reason": "abc"})):
+        r = api(client, MIA, method, path, body)
+        assert r.status_code == 403 and r.json()["code"] == "forbidden", (method, path)
+    assert api(client, ADA, "GET", "").status_code == 200
+
+
+def test_rest_csv_dry_run_then_deletion_guard(client, owner, restore_source):
+    """Im Testverein: Probelauf zeigt den Abbruch an, Übernahme bricht am Löschschutz ab; nichts ändert sich."""
+    r = api(client, ADA, "PUT", "", {"kind": "csv", "config": {"departments": {}}})
+    assert r.status_code == 200 and r.json()["kind"] == "csv"
+    assert api(client, ADA, "POST", "/enable", {"enabled": True}).json()["code"] == "not_scheduled"
+    r = api(client, ADA, "POST", "/runs", {"dry_run": False, "from_run": str(uuid7())})
+    assert r.status_code == 409 and r.json()["code"] == "dry_run_required"
+    content = csv_rows("T-1;Ada;Admin;aktiv;;ada.admin@example.org;;",
+                       "T-2;Mia;Mitglied;aktiv;;mia.mitglied@example.org;;")
+    with owner.connect() as c:
+        before = c.execute(text("SELECT count(*), max(updated_at) FROM member WHERE status = 'active'")).one()
+    dry = api(client, ADA, "POST", "/runs", {"dry_run": True, "csv": content}).json()["id"]
+    assert api(client, ADA, "POST", "/runs", {"dry_run": True, "csv": content}).json()["code"] == "run_pending"
+    run = wait_run(client, dry)
+    assert run["status"] == "ok" and run["stats"]["would_abort"] is True
+    assert run["stats"]["deactivated"] > run["stats"]["deactivate_limit"]
+    listing = api(client, ADA, "GET", "").json()
+    assert listing["runs"][0]["id"] == dry and listing["runs"][0]["can_apply"] is True
+    applied = api(client, ADA, "POST", "/runs", {"dry_run": False, "from_run": dry}).json()["id"]
+    run = wait_run(client, applied)
+    assert run["status"] == "aborted" and "Löschschutz" in run["error"]
+    with owner.connect() as c:
+        assert c.execute(text("SELECT count(*), max(updated_at) FROM member WHERE status = 'active'")).one() == before
+
+
+def test_rest_easyverein_needs_token_and_dry_run(client, restore_source):
+    r = api(client, ADA, "PUT", "", {"kind": "easyverein", "config": {"easyverein_url": "http://unsicher.example.org"}})
+    assert r.status_code == 422
+    assert api(client, ADA, "PUT", "", {"kind": "easyverein"}).status_code == 200
+    assert api(client, ADA, "POST", "/runs", {"dry_run": True}).json()["code"] == "token_missing"
+    r = api(client, ADA, "PUT", "", {"kind": "easyverein", "token": "t" * 40}).json()
+    assert r["has_token"] is True and r["enabled"] is False and r["can_enable"] is False
+    assert "token" not in json.dumps(r["config"])
+    assert api(client, ADA, "POST", "/enable", {"enabled": True}).json()["code"] == "dry_run_required"
+    assert api(client, ADA, "POST", "/runs", {"dry_run": False}).json()["code"] == "dry_run_required"
+
+
+def test_rest_resolve_login_conflict(client, owner):
+    """Abgelehnte Anmeldung (Seed) einem Mitglied zuordnen: protokolliertes Override, Login landet dort."""
+    with owner.connect() as c:
+        cid = c.execute(text("SELECT id FROM sync_conflict WHERE kind = 'login_rejected' AND key = 'seed-unbekannt'")
+                        ).scalar_one()
+        dup = c.execute(text("SELECT id FROM sync_conflict WHERE kind = 'duplicate_email' LIMIT 1")).scalar_one()
+    try:
+        r = api(client, ADA, "POST", f"/conflicts/{dup}/resolve", {"member_id": str(MIA), "reason": "Test"})
+        assert r.status_code == 409 and r.json()["code"] == "not_resolvable"
+        conflicts = api(client, ADA, "GET", "/conflicts").json()["conflicts"]
+        assert any(c["id"] == str(cid) and c["resolvable"] for c in conflicts)
+        r = api(client, ADA, "POST", f"/conflicts/{cid}/resolve", {"member_id": str(MIA), "reason": "neue Adresse"})
+        assert r.status_code == 200, r.text
+        assert match_member({"sub": "seed-unbekannt", "email": "neu.im.verein@example.net",
+                             "email_verified": True}) == MIA
+        assert all(c["id"] != str(cid) for c in api(client, ADA, "GET", "/conflicts").json()["conflicts"])
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM identity_override WHERE zitadel_sub = 'seed-unbekannt'"))
+            c.execute(text("""UPDATE sync_conflict SET resolved_at = NULL, resolved_by = NULL, resolution = NULL
+                              WHERE id = :id"""), {"id": cid})
+
+
+def test_cleanup_job(owner):
+    rid = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO sync_run (id, source, dry_run, trigger, status, input, created_at)
+                          VALUES (:id, 'csv', true, 'manual', 'ok', 'x', now() - interval '8 days')"""), {"id": rid})
+        member_sync.cleanup(c)
+        assert c.execute(text("SELECT input FROM sync_run WHERE id = :id"), {"id": rid}).scalar() is None
+        c.execute(text("DELETE FROM sync_run WHERE id = :id"), {"id": rid})

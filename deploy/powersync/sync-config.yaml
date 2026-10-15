@@ -155,6 +155,8 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND aud_club = true AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_club = true AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_club = true AND revealed = true AND auth.user_id() IN me_ok
+      # Erweiterungsdaten von Integrationen (SPEC-plattform § 4.4, Migration 0026): Zielgruppe vom Besitzer auf der Zeile
+      - SELECT id, namespace, type, key, owner_type, owner_id, data, created_at, updated_at FROM extension_record WHERE in_window = true AND aud_club = true AND deleted_at IS NULL AND auth.user_id() IN me_ok
       # Anhänge und Strecken (Migration 0022): Bucket-Spalten des Besitzers (Event, Termin, Nachricht, Neuigkeit, Profilbild)
       - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
       - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
@@ -181,6 +183,8 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND revealed = true AND auth.user_id() IN me_ok
+      # Erweiterungsdaten (siehe events_club), auch die an einem Rudel selbst
+      - SELECT id, namespace, type, key, owner_type, owner_id, data, created_at, updated_at FROM extension_record WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND deleted_at IS NULL AND auth.user_id() IN me_ok
       # Anhänge und Strecken (siehe events_club)
       - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND auth.user_id() IN me_ok
       - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND auth.user_id() IN me_ok
@@ -207,6 +211,8 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_members AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_members AND revealed = true AND auth.user_id() IN me_ok
+      # Erweiterungsdaten (siehe events_club), auch die an der Person selbst
+      - SELECT id, namespace, type, key, owner_type, owner_id, data, created_at, updated_at FROM extension_record WHERE in_window = true AND auth.user_id() IN aud_members AND deleted_at IS NULL AND auth.user_id() IN me_ok
       # Anhänge und Strecken (siehe events_club)
       - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
       - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
@@ -233,6 +239,8 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND auth.user_id() IN aud_always AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_always AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_always AND revealed = true AND auth.user_id() IN me_ok
+      # Erweiterungsdaten (siehe events_club)
+      - SELECT id, namespace, type, key, owner_type, owner_id, data, created_at, updated_at FROM extension_record WHERE auth.user_id() IN aud_always AND deleted_at IS NULL AND auth.user_id() IN me_ok
       # Anhänge und Strecken: Termine mit eigener Zusage immer, Nachrichten nur im Fenster (in_window_committed)
       - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN aud_always AND in_window_committed = true AND auth.user_id() IN me_ok
       - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE auth.user_id() IN aud_always AND in_window_committed = true AND auth.user_id() IN me_ok

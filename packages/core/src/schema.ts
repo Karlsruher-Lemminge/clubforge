@@ -463,6 +463,21 @@ const commitment_guest = new Table(
 const maintenance_window = new Table({ starts_at: column.text, ends_at: column.text, message: column.text, cancelled_at: column.text, created_at: column.text });
 const system_notice = new Table({ message: column.text, level: column.text, expires_at: column.text, cancelled_at: column.text, created_at: column.text });
 
+/** Erweiterungsdaten aus Integrationen (SPEC-plattform § 4.4): `data` als JSON-Text; die App zeigt die Typen ui.* */
+const extension_record = new Table(
+  {
+    namespace: column.text,
+    type: column.text,
+    key: column.text,
+    owner_type: column.text,
+    owner_id: column.text,
+    data: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+  },
+  { indexes: { owner: ['owner_type', 'owner_id'], type: ['type'] } },
+);
+
 /** Lokal: weggeklickte Hinweise (ID des Fensters bzw. Hinweises). */
 const dismissed_banner = new Table({ dismissed_at: column.text }, { localOnly: true });
 
@@ -519,6 +534,7 @@ export const AppSchema = new Schema({
   commitment_guest,
   maintenance_window,
   system_notice,
+  extension_record,
   dismissed_banner,
   club_setting,
 });

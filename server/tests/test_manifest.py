@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from clubforge import auth, club_config, manifest
-from clubforge.config import Club, settings
+from clubforge.config import Club, Maps, settings
 from clubforge.main import app
 
 OIDC = {"issuer": "https://login.example.org", "native": {"client_id": "native-123"},
@@ -53,10 +53,10 @@ def test_defaults_are_todays_branding(cfg):
     # weitere Begriffe mit neutralem Standard (SPEC-plattform § 2)
     assert (terms["event.one"], terms["event.other"], terms["event.gender"]) == ("Termin", "Termine", "m")
     assert {k.split(".")[0] for k in terms} == {"group", "department", "member", "event", "channel", "topic"}
-    # alle Module an außer denen, die standardmäßig aus sind (Google-Kalender); Anhänge nur mit S3
+    # alle Module an außer denen, die standardmäßig aus sind (Integrationen, Google-Kalender); Anhänge nur mit S3
     assert m["modules"] == [x for x in club_config.MODULES
                             if x not in club_config.unavailable() and x not in club_config.DEFAULT_OFF]
-    assert "gcal" not in m["modules"]
+    assert "integrations" not in m["modules"] and "gcal" not in m["modules"]
     assert m["unavailable"] == ([] if settings.s3.enabled else ["attachments"])
     assert m["min_app_version"] == "0.1.0"
     assert re.fullmatch(r"\d+\.\d+\.\d+", m["server_version"])
@@ -82,6 +82,8 @@ def test_values_from_environment(monkeypatch, cfg):
     assert m["terms"]["de"]["group.one"] == "Gruppe" and m["terms"]["de"]["group.other"] == "Gruppen"
     assert m["terms"]["de"]["group.gender"] == "f"
     assert m["modules"] == ["rides", "news"] and m["min_app_version"] == "1.2.0"
+    monkeypatch.setenv("CF_MODULES", "rides, integrations")
+    assert manifest.build_manifest(dataclasses.replace(cfg, club=Club()), OIDC)["modules"] == ["rides", "integrations"]
     monkeypatch.setenv("CF_MODULES", "rides, gcal")
     assert manifest.build_manifest(dataclasses.replace(cfg, club=Club()), OIDC)["modules"] == ["rides", "gcal"]
 
@@ -90,7 +92,8 @@ def test_old_module_list_switches_nothing_off(monkeypatch, cfg):
     """Die alte Liste aus CF_MODULES (vor dem Admin-Bereich) kennt die Module noch nicht: alle bleiben an."""
     monkeypatch.setenv("CF_MODULES", "events,rudel,chat,directory,notifications")
     m = manifest.build_manifest(dataclasses.replace(cfg, club=Club()), OIDC)
-    assert "rides" in m["modules"] and "polls" in m["modules"] and "gcal" not in m["modules"]
+    assert "rides" in m["modules"] and "polls" in m["modules"] and "integrations" not in m["modules"]
+    assert "gcal" not in m["modules"]
 
 
 def test_database_before_environment(monkeypatch, cfg):
@@ -137,7 +140,7 @@ def test_manifest_has_no_member_data_or_secrets(http):
     for forbidden in ("geheim", "client_secret", "ada.admin", "user_id", "org_id"):
         assert forbidden not in text
     assert set(json.loads(text)) == {"schema", "server_version", "min_app_version", "club", "theme", "terms", "auth",
-                                     "endpoints", "modules", "unavailable", "attachments"}
+                                     "endpoints", "modules", "unavailable", "attachments", "maps"}
 
 
 def test_auth_config_uses_configured_native_redirect(http, cfg, monkeypatch):
@@ -145,6 +148,23 @@ def test_auth_config_uses_configured_native_redirect(http, cfg, monkeypatch):
     s = dataclasses.replace(cfg, native_redirect_override="org.clubforge.app:/oauth/rcb")
     monkeypatch.setattr(auth, "settings", s)
     assert http.get("/api/v1/auth/config").json()["native_redirect_uri"] == "org.clubforge.app:/oauth/rcb"
+
+
+def test_maps_off_and_on(cfg):
+    """Karten nur mit Kacheln vom eigenen Server (SPEC.md § 8.8); alle URLs absolut, Namensnennung dabei."""
+    assert manifest.build_manifest(dataclasses.replace(cfg, maps=Maps(pmtiles="")), OIDC)["maps"] is False
+    m = manifest.build_manifest(dataclasses.replace(cfg, maps=Maps(pmtiles="/maps/basemap.pmtiles", assets="/maps",
+                                                                   build="20261013")), OIDC)["maps"]
+    assert m == {"pmtiles": "https://bau.example.org/maps/basemap.pmtiles",
+                 "glyphs": "https://bau.example.org/maps/fonts/{fontstack}/{range}.pbf",
+                 "sprite": "https://bau.example.org/maps/sprites/v4", "attribution": "© OpenStreetMap-Mitwirkende",
+                 "attribution_url": "https://www.openstreetmap.org/copyright", "build": "20261013"}
+    # nur vom eigenen Server: volle oder protokollrelative URLs (CDN, fremder Server) schalten die Karte ab
+    for other in (Maps(pmtiles="https://karten.example.org/de.pmtiles", assets="/maps", build=""),
+                  Maps(pmtiles="/maps/basemap.pmtiles", assets="https://karten.example.org/assets", build=""),
+                  Maps(pmtiles="//karten.example.org/de.pmtiles", assets="/maps", build="")):
+        assert other.problem and not other.enabled, other
+        assert manifest.build_manifest(dataclasses.replace(cfg, maps=other), OIDC)["maps"] is False
 
 
 def test_redirect_host_ignores_port(cfg):

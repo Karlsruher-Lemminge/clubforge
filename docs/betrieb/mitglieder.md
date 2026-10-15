@@ -2,17 +2,17 @@
 
 ## Stand heute
 
-- **Anmelden** kann nur, wer in der Datenbank als aktives Mitglied steht und ein Zitadel-Konto mit derselben E-Mail-Adresse hat.
-- **Anlegen** geht bisher mit `deploy/admin.sh` (siehe [Erster Login](erster-login.md)): eine Person pro Aufruf, mit
-  Einmalpasswort. Für einen kleinen Verein reicht das; eine Oberfläche zum Anlegen und Importieren gibt es noch nicht.
+- **Anmelden** kann nur, wer in der Datenbank als aktives Mitglied steht und ein Zitadel-Konto mit einer seiner E-Mail-Adressen
+  hat (alle Adressen aus der Quelle zählen, nicht nur die erste).
+- **Mitgliederquelle**: easyVerein (stündlicher Abgleich) oder CSV, eingerichtet in der Web-App unter Profil ›
+  Mitgliederquelle. Der Abgleich legt Mitglieder an, gleicht sie an, deaktiviert Ausgetretene (mit Probelauf und
+  Löschschutz) und auf Wunsch die Konten in Zitadel. Siehe [Mitgliederquelle](mitgliederquelle.md).
+- **Ohne Quelle** legt `deploy/admin.sh` eine Person pro Aufruf an, mit Einmalpasswort (siehe [Erster Login](erster-login.md)).
 - **Rudel „Alle Mitglieder“**: Die Datenbank-Migration 0013 legt es bei jeder Instanz an (offen, mit Kanal); jede neu angelegte Person
   wird automatisch aufgenommen. Vereinsweite Termine hängen daran.
-- **Mitgliederquelle easyVerein**: Die Spezifikation sieht einen regelmäßigen Abgleich mit easyVerein vor (Mitglieder, Eintritts- und
-  Austrittsdaten, Abteilungen). Er ist in dieser Version **noch nicht enthalten**. Bis dahin gilt: Die Mitgliederliste pflegt ihr
-  an einer Stelle (easyVerein oder Tabelle) und legt neue Personen mit `admin.sh --member` an.
-- Wer den Verein verlässt, wird nicht automatisch gesperrt. Das Sperren geht über den Status des Mitglieds (`inactive`,
-  `blocked`; ein inaktives Mitglied verliert beim nächsten Token-Abruf seine Sitzung) und das Löschen des Zitadel-Kontos in der
-  Verwaltung. Die Anbindung an die Mitgliederquelle soll das später automatisieren.
+- **Austritt**: Mit Quelle deaktiviert der nächste Abgleich die Person; ihre Sitzungen enden sofort, das Zitadel-Konto wird
+  gesperrt. Ohne Quelle geht das über den Status des Mitglieds (`inactive`, `blocked`; ein inaktives Mitglied verliert beim
+  nächsten Token-Abruf seine Sitzung) und das Sperren des Zitadel-Kontos in der Verwaltung.
 
 ## Testpersonen nur im Testbetrieb
 

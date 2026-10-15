@@ -46,7 +46,7 @@ describe('Begriffe', () => {
 describe('Module', () => {
   it('ältere Server ohne Modulliste: alles an außer DEFAULT_OFF (Anhänge nur mit S3)', () => {
     const all = modulesOf(manifest({}, ['events', 'chat'], true));
-    expect(MODULES.filter((m) => !all[m.key]).map((m) => m.key)).toEqual(['gcal']);
+    expect(MODULES.filter((m) => !all[m.key]).map((m) => m.key)).toEqual(['integrations', 'gcal']);
     expect(modulesOf(null).rides).toBe(true);
   });
 
@@ -65,6 +65,16 @@ describe('Module', () => {
     const m = manifest({}, ['rides'], false, ['attachments']);
     expect(modulesOf(m, { modules: { attachments: true } }).attachments).toBe(false);
     expect(modulesOf(manifest({}, ['attachments']), { modules: { attachments: true } }).attachments).toBe(true);
+  });
+
+  it('Integrationen sind standardmäßig aus, auch bei Servern, die die Module noch nicht kennen', () => {
+    expect(modulesOf(null).integrations).toBe(false);
+    expect(modulesOf(manifest({}, ['events', 'chat'])).integrations).toBe(false);
+    expect(modulesOf(manifest({}, ['events', 'chat'])).rides).toBe(true);
+    expect(modulesOf(manifest({}, ['rides'])).integrations).toBe(false);
+    expect(modulesOf(manifest({}, ['rides', 'integrations'])).integrations).toBe(true);
+    expect(modulesOf(manifest({}, ['rides']), { modules: { integrations: true } }).integrations).toBe(true);
+    expect(MODULES.find((m) => m.key === 'integrations')?.label).toBe('Integrationen');
   });
 
   it('Google-Kalender ist standardmäßig aus, auch bei Servern, die die Module noch nicht kennen', () => {

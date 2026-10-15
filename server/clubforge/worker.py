@@ -12,18 +12,21 @@ import signal
 import threading
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 import psycopg
 from sqlalchemy import Connection, text
 
+from . import member_sync
 from .db import engine
 from .delivery import deliver_once
 from .digest import digest_once
 from .events import materialize_all
-from .files import purge_files
+from .files import cleanup_previews, make_previews, purge_files
 from .gcal import consume as gcal_consume
 from .gcal import loop as gcal_loop
 from .ids import uuid7
+from .integrations import housekeeping as ext_housekeeping
 from .login_branding import consume as login_branding
 from .moderation import moderation_once
 from .news import publish_due
@@ -32,6 +35,9 @@ from .outbox import emit
 from .polls import polls_once
 from .reindex import reindex_once
 from .rides import consume as rides
+from .webhooks import consume as webhooks
+from .webhooks import deliver_once as deliver_webhooks
+from .webhooks import housekeeping as webhook_housekeeping
 
 log = logging.getLogger("clubforge.worker")
 BATCH = 500
@@ -39,11 +45,13 @@ BATCH = 500
 
 # ---------------------------------------------------------------- Consumer
 # `notifications` (Regel-Matrix, SPEC.md § 5) steht in notify.py, `rides` (Terminabsage → Fahrten) in rides.py,
+# `webhooks` (Integrationen von außen, SPEC-plattform § 4.4) in webhooks.py,
 # `login_branding` (Vereinsmarke → Zitadel-Anmeldeseite) in login_branding.py. Langsame Consumer, die auf fremde Dienste
 # warten, laufen in einem eigenen Faden (`slow_loop`), damit sie Benachrichtigungen und Zustellung nicht aufhalten.
 
 
-CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides}
+CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides,
+                                                              "webhooks": webhooks}
 CONSUMERS["gcal"] = gcal_consume  # Google-Kalender (F-CAL-02): Einzeltermine vormerken, nur wenn eingerichtet
 SLOW_CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"login_branding": login_branding}
 
@@ -103,6 +111,7 @@ def refresh_windows() -> None:
         conn.execute(text("""UPDATE commitment_guest g SET name = 'Gast', note = NULL, updated_at = now()
                              FROM occurrence o WHERE o.id = g.occurrence_id AND o.end_at < now() - interval '3 months'
                                AND (g.name <> 'Gast' OR g.note IS NOT NULL)"""))
+        member_sync.cleanup(conn)
 
 
 def expire_messages(batch: int = 1000) -> int:
@@ -138,6 +147,17 @@ def expire_messages(batch: int = 1000) -> int:
     return total
 
 
+def webhook_loop(stop: Callable[[], bool]) -> None:
+    """Webhooks in einem eigenen Thread: langsame Empfänger der Integrationen halten Push und Mail nicht auf."""
+    while not stop():
+        try:
+            if deliver_webhooks():
+                continue
+        except Exception:
+            log.exception("Fehler bei der Zustellung von Webhooks")
+        time.sleep(2)
+
+
 def slow_loop(stopped: Callable[[], bool]) -> None:
     """Zweiter Faden: Anmeldeseite (Zitadel) und Neuindizierung der Suche (F-ADM-08), alle 2 s."""
     while not stopped():
@@ -152,6 +172,66 @@ def slow_loop(stopped: Callable[[], bool]) -> None:
         time.sleep(2)
 
 
+def preview_loop(stop: Callable[[], bool], pause: float = 5) -> None:
+    """PDF-Vorschau in eigenem Faden und Takt: langsames Rendern hält Verteiler, Push und Mail nicht auf."""
+    try:
+        cleanup_previews()
+    except Exception:
+        log.exception("Fehler beim Aufräumen der PDF-Vorschau")
+    while not stop():
+        try:
+            if make_previews():
+                continue
+        except Exception:
+            log.exception("Fehler bei der PDF-Vorschau")
+        time.sleep(pause)
+
+
+def start_threads(stop: Callable[[], bool]) -> list[threading.Thread]:
+    threads = [threading.Thread(target=preview_loop, args=(stop,), name="previews", daemon=True)]
+    for t in threads:
+        t.start()
+    return threads
+
+
+def tick(last: dict[str, float]) -> bool:
+    """Ein Durchlauf der Hauptschleife; True = gleich weiter (es gab etwas zu tun)."""
+    if time.time() - last.get("window", 0) > 3600:
+        expire_messages()
+        extend_series()
+        refresh_windows()
+        with engine.begin() as conn:
+            webhook_housekeeping(conn, datetime.now(UTC))
+            ext_housekeeping(conn, datetime.now(UTC))  # gelöschte Erweiterungsdaten nach 30 Tagen
+        last["window"] = time.time()
+    if time.time() - last.get("reminders", 0) > 60:
+        try:  # eigener Block: ein Fehler hier hält die Termin-Erinnerungen nicht auf und umgekehrt
+            polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
+        except Exception:
+            log.exception("Fehler bei Fristende oder Erinnerung der Umfragen")
+        try:  # Anhänge: Dateien entfernter Anhänge und nie angehängte Uploads aus S3 löschen
+            purge_files()
+        except Exception:
+            log.exception("Fehler beim Löschen von Dateien")
+        reminders_once()
+        try:
+            digest_once()  # Mail-Zusammenfassung täglich bzw. wöchentlich um 07:00 (F-NOT-01)
+        except Exception:
+            log.exception("Fehler beim Anlegen der Mail-Zusammenfassungen")
+        try:
+            moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
+        except Exception:
+            log.exception("Fehler bei Eskalation oder Aufbewahrung der Meldungen")
+        last["reminders"] = time.time()
+    # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
+    if publish_due():
+        log.info("geplante Neuigkeiten veröffentlicht")
+    n = dispatch_once()
+    if n:
+        log.info("%d Ereignisse verteilt", n)
+    return bool(deliver_once() or n)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     stop = False
@@ -164,44 +244,30 @@ def main() -> None:
     url = engine.url.set(drivername="postgresql").render_as_string(hide_password=False)
     listen = psycopg.connect(url, autocommit=True)
     listen.execute("LISTEN cf_outbox")
-    last_window = last_reminders = 0.0
+    last: dict[str, float] = {}
+    start_threads(lambda: stop)
+    threading.Thread(target=webhook_loop, args=(lambda: stop,), name="webhooks", daemon=True).start()
     # Google-Kalender (F-CAL-02) im eigenen Faden: ein langsames oder gestörtes Google hält den Worker nicht auf
     threading.Thread(target=gcal_loop, args=(lambda: stop,), name="gcal", daemon=True).start()
     threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()
+    # Abgleich mit der Mitgliederquelle in eigenem Faden: easyVerein kann dauern, Zustellung und Verteiler laufen weiter
+    member_thread: threading.Thread | None = None
+
+    def member_jobs() -> None:
+        try:
+            member_sync.check_token()  # höchstens einmal am Tag (prüft selbst)
+            member_sync.sync_once()
+        except Exception:
+            log.exception("Fehler beim Abgleich der Mitgliederquelle")
+
     log.info("Worker gestartet")
     while not stop:
         try:
-            if time.time() - last_window > 3600:
-                expire_messages()
-                extend_series()
-                refresh_windows()
-                last_window = time.time()
-            if time.time() - last_reminders > 60:
-                try:  # eigener Block: ein Fehler hier hält die Termin-Erinnerungen nicht auf und umgekehrt
-                    polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
-                except Exception:
-                    log.exception("Fehler bei Fristende oder Erinnerung der Umfragen")
-                try:  # Anhänge: Dateien entfernter Anhänge und nie angehängte Uploads aus S3 löschen
-                    purge_files()
-                except Exception:
-                    log.exception("Fehler beim Löschen von Dateien")
-                reminders_once()
-                try:
-                    digest_once()  # Mail-Zusammenfassung täglich bzw. wöchentlich um 07:00 (F-NOT-01)
-                except Exception:
-                    log.exception("Fehler beim Anlegen der Mail-Zusammenfassungen")
-                try:
-                    moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
-                except Exception:
-                    log.exception("Fehler bei Eskalation oder Aufbewahrung der Meldungen")
-                last_reminders = time.time()
-            # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
-            if publish_due():
-                log.info("geplante Neuigkeiten veröffentlicht")
-            n = dispatch_once()
-            if n:
-                log.info("%d Ereignisse verteilt", n)
-            if deliver_once() or n:
+            if time.time() - last.get("sync", 0) > 5 and (member_thread is None or not member_thread.is_alive()):
+                member_thread = threading.Thread(target=member_jobs, name="member-sync", daemon=True)
+                member_thread.start()
+                last["sync"] = time.time()
+            if tick(last):
                 continue
         except Exception:
             log.exception("Fehler im Verteiler")

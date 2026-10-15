@@ -36,6 +36,9 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   (`python -m clubforge.storage ensure-bucket`), `python -m clubforge.storage check` prüft die Verbindung. Ohne S3
   (`CF_S3=off` beim Erzeugen oder `CF_S3_ENDPOINT` leer) meldet das Manifest `attachments: false`; die S3-Tests in
   `test_attachments.py` werden dann übersprungen, alle anderen laufen. Die Server-Tests müssen in beiden Fällen grün sein.
+- Mit Karten testen: `deploy/maps.sh --bbox 8.30,48.95,8.50,49.08 --maxzoom 14` lädt einen kleinen Ausschnitt (7 MB, dort
+  liegen die Orte und Strecken des Testvereins). Ohne Karte meldet das Manifest `maps: false`, `test_maps.py` wird
+  übersprungen und `28-karten` prüft die Linie ohne Hintergrund; beide Fälle müssen grün sein.
 - Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist
   als Volume eingebunden.
   Das gemeinsame Image bauen die Dienste `migrate` und `web` (`build api` meldet „No services to build“).
@@ -212,6 +215,48 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Verwaltung im Web: `apps/mobile/app/admin/*`, Bausteine in `src/ui/admin.tsx` (`useAdminAction`, `AdminPage`).
   Was nicht in den Sync darf (E-Mail, Sitzungen), kommt online über `GET /api/v1/admin/…` (nur Vereins-Admins).
 
+### Mitgliederquelle (Migration `0024`)
+
+- Login-Grundlage ist `member_email` (alle normalisierten Adressen aus der Quelle, `source` und `priority`), nicht
+  `member.email`. `member.email` ist die erste Adresse (Login-Adresse in Zitadel), nicht eindeutig und kann NULL sein.
+  Adressen immer über `member_source.normalize_email` speichern und suchen. `member_email` lesen nur die Person selbst
+  und Vereins-Admins; die Login-Zuordnung (`auth.match_member`, ohne Mitglieds-Kontext) geht deshalb über
+  `cf_match_member` (SECURITY DEFINER: `zitadel_sub`, `identity_override`, dann Adresse). Ablehnungen notiert
+  `cf_note_login_rejection` als Konflikt.
+- Der Abgleich (`member_sync.py`) ist `plan()` (rein, ohne DB) plus `apply()` in einer Transaktion. Er läuft im Worker
+  in einem eigenen Thread (`member-sync`) unter dem Advisory Lock `cf_member_sync`; die API legt nur `sync_run`-Zeilen an
+  (`queued`). Die Provisionierung nach Zitadel (`zitadel.provision`) läuft nach dem Commit und darf scheitern, ohne den
+  Abgleich zurückzunehmen.
+- `member_source`, `sync_run`, `sync_conflict`, `identity_override` liest und schreibt nur ein Vereins-Admin (Policy
+  `cf_is_club_admin()`); `member_email` schreibt nur der Worker. Endpunkte unter `/api/v1/admin/member-source`, nur online, nicht im Sync.
+- Tests, die den Abgleich laufen lassen, nutzen eine **Wegwerf-Datenbank** (`CREATE DATABASE`, `alembic upgrade head`,
+  Unterprozess mit `CF_DB_NAME`), weil der Abgleich gegen den Testverein fast alle deaktivieren würde. Die Zitadel-Tests
+  laufen gegen das lokale Zitadel (Volume `zitadel-bootstrap` im Test-Container) und löschen ihre Nutzer wieder.
+
+### Karten und PDF-Vorschau (Migration `0025`)
+
+- Kacheln sind optional wie S3: `deploy/maps.sh` füllt das Volume `maps-data` (PMTiles, `fonts/`, `sprites/v4`), Caddy
+  liefert es unter `/maps/` (Range-Requests). Die API kennt nur `CF_MAPS_PMTILES` und `CF_MAPS_BUILD`; das Manifest
+  meldet `maps` als Objekt (absolute URLs) oder `false`. Nur Pfade auf dem eigenen Server (`Maps.problem`: volle oder
+  protokollrelative URLs schalten die Karte ab, Warnung beim Start der API). Die Kacheldatei heißt
+  `basemap-<Build>.pmtiles`; `maps.sh` löscht die alte erst nach dem Umschalten. Die App prüft es in `parseManifest` (unvollständig → `false`).
+- App: `src/maps.ts` (`useMaps`: Manifest und Verbindung), `src/map-style.ts` (Protomaps-Stil, deutsch),
+  `ui/map-canvas.web.tsx` (maplibre-gl, per `import()` erst in Sichtweite; Worker aus `public/maplibre/`, den
+  `scripts/copy-maplibre-worker.mjs` beim Export kopiert) und `ui/map-canvas.native.tsx` (MapLibre Native). Metro
+  ersetzt die jeweils andere Bibliothek durch ein leeres Modul. Jeder Fehler vor dem ersten Laden fällt auf die
+  SVG-Linie zurück (`RouteLine`); die Namensnennung zeichnet die App selbst (`map-attribution`).
+- Kopplung Profil ↔ Karte: `positionAtDistance` skaliert die Profil-Distanz auf die vereinfachte Linie (core).
+- PDF-Vorschau: `file.preview_status` (`pending`/`rendering`/`ok`/`failed`), nur für angehängte Dateien. Gerendert
+  wird im Compose-Dienst `pdfrender` (`clubforge/pdfrender.py`, gleiches Image, `network_mode: none`, keine Umgebung,
+  read-only, ohne Capabilities, uid 10002, nur Standardbibliothek): Austausch über das tmpfs-Volume `pdfrender`
+  (`in/<id>.pdf` → `out/<id>.png|.err`, `ready` als Lebenszeichen), pdftoppm über `prlimit` mit Zeitlimit. Der Worker
+  (`files.make_previews` im Faden `previews`, nicht in der Hauptschleife) markiert `rendering`, schließt die
+  Transaktion, holt aus S3, wartet mit Frist und schreibt das Ergebnis in einer eigenen Transaktion. `.err` → `failed`;
+  keine Antwort, S3 weg → wieder `pending` (`preview_attempts`, nach 3 `failed`); `rendering` über 10 min wird
+  freigegeben. Ohne Lebenszeichen beansprucht der Worker nichts und meldet das einmal im Log; `check.sh` prüft es.
+  Neue Geheimnisse oder Netz für `pdfrender` sind tabu; was er braucht, kommt über das Volume.
+- `0025` ist rein ergänzend (an `0024` gekettet).
+
 ### Rechte stehen an drei Stellen
 
 Wer sehen darf, was, ist dreifach umgesetzt und muss **immer gemeinsam** geändert werden:
@@ -291,6 +336,20 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 - Gäste (Migration `0020`): `commitment_guest` übernimmt `aud_*` und `in_window` per Trigger von der Zusage und liegt in
   denselben Buckets; die Gäste anderer kommen nur mit sichtbarer Teilnehmerliste, die eigenen über den Stream `me`.
   `commitment.set` ersetzt die Gäste als Ganzes; sie zählen in `occurrence_stats.guests` zum Limit.
+- Integrationen (Migration `0026`, `integrations.py`, `webhooks.py`): eigene Sub-App unter `/api/v1/integration` mit
+  Dienstkonto-Tokens (nur SHA-256 gespeichert, Rate-Limit in `cf_integration_login`), Kontext `app.integration_id` statt
+  `app.member_id`; gelesen wird nur über DEFINER-Funktionen (`cf_integration_occurrences`/`_members`), die Recht und
+  Rudel-Beschränkung prüfen. Tokens und Webhook-Geheimnisse entstehen über REST (`/api/v1/admin/integrations`), nie als
+  Command (`command_log` speichert Ergebnisse). `extension_record` übernimmt `aud_*`/`in_window` per Trigger vom Besitzer
+  (Verein, Rudel, Termin, Einzeltermin, Person) und liegt in den Termin-Streams; Mitglieder schreiben nie (RLS), nur
+  Dienstkonten mit `ext:write:<ns>`. Anzeige-Bausteine `ui.*` haben ein festes Schema (Pydantic auf dem Server,
+  `packages/core/src/extensions.ts` in der App). Webhooks: Consumer `webhooks` legt nur Aufträge an, der Thread
+  `webhook_loop` im Worker stellt zu; SSRF-Schutz löst selbst auf und verbindet zur geprüften IP (`GuardedBackend`),
+  keine Weiterleitungen. Neuer Katalog-Eintrag: Builder in `webhooks.CATALOG`, der nur IDs und Zustände liefert und
+  Sichtbarkeit sowie Rudel-Beschränkung prüft. Tests stellen Webhooks im Testprozess zu (`extra_hosts`), nie über den Worker.
+  Modul `integrations` ist standardmäßig aus (`club_config.DEFAULT_OFF`, in core `DEFAULT_OFF`): `module_on` sperrt API
+  und Verwaltung (404), Consumer und Webhook-Faden; `ext.action` steht in `MODULE_COMMANDS`. Tests schalten es in
+  `test_integrations.py` selbst ein, die Seeds `integrations` und `e2e` ebenso.
 - Onboarding (Migration `0029`): `member_setting.onboarded_at` (einmalig, `onboarding.done` behält den ersten Zeitpunkt).
   `OnboardingGate` auf der Startseite leitet erst nach dem ersten Sync nach `/willkommen`. Seed und Migration setzen es für
   bestehende Personen; Tests und E2E mit neuen Mitgliedern landen sonst in der Einführung.

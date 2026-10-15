@@ -19,9 +19,11 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Vereinsmarke](vereinsmarke.md) | Name, Logo, Farben und Begriffe beim Installieren und später ändern |
 | [Erster Login und Admin](erster-login.md) | Erste Person anlegen, Zitadel-Verwaltung |
 | [Mitglieder](mitglieder.md) | Woher die Mitglieder kommen, Testpersonen |
+| [Mitgliederquelle](mitgliederquelle.md) | Abgleich mit easyVerein oder CSV, Konten in Zitadel |
 | [Mail](mail.md) | SMTP, SPF, DKIM |
 | [Google-Kalender](google-kalender.md) | Optional: Termine automatisch in die Google-Kalender des Vereins |
 | [Anhänge](anhaenge.md) | Object Storage (S3) einrichten, optional; Hetzner, andere Anbieter, Testsystem |
+| [Karten](karten.md) | Kartenkacheln der Region laden, optional; Speicherbedarf, Aktualisieren, Namensnennung |
 | [Backups und Wiederherstellen](backups.md) | Verschlüsselte Backups, Schlüssel, Restore-Test |
 | [Updates und Versionen](updates.md) | Neue Version einspielen, Rückweg |
 | [Überwachung](ueberwachung.md) | Gesundheitsprüfung, Alarm bei Ausfall |

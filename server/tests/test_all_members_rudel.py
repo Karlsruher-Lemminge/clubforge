@@ -91,7 +91,7 @@ def test_d_seed_auf_frischer_instanz_ohne_duplikat(dbname):
     dsn = f"host={settings.db_host} user=postgres password={ADMIN_PW}"
     # Seed verlangt eine leere Mitgliedertabelle: Admin und Mitglied des vorigen Tests entfernen
     with psycopg.connect(f"{dsn} dbname={dbname}", autocommit=True) as c:
-        c.execute("DELETE FROM rudel_membership; DELETE FROM member")
+        c.execute("DELETE FROM rudel_membership; DELETE FROM member_email; DELETE FROM member")
     _run(["python", "-m", "clubforge.seed"], dbname, CF_SEED_MESSAGES="300", **pw)
     e = create_engine(settings.db_url.replace(f"/{settings.db_name}", f"/{dbname}"))
     assert _count(e, "SELECT count(*) FROM rudel WHERE kind = 'all_members'") == 1

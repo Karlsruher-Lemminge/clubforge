@@ -16,6 +16,7 @@ services:
       - ./caddy/extra:/etc/caddy/extra:ro
       - web-dist:/srv/web:ro
       - ./branding:/srv/branding:ro
+      - maps-data:/srv/maps:ro
       - caddy-data:/data
     environment:
       APP_HOST: ${APP_HOST:?APP_HOST fehlt}

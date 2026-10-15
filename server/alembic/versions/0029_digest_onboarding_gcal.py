@@ -21,7 +21,7 @@ from sqlalchemy import text
 from alembic import op
 
 revision = "0029"
-down_revision = "0023"  # vorläufig hinter dem Admin-Bereich; Umketten an 0028 macht der Integrator
+down_revision = "0026"  # vorläufig hinter den Integrationen; Umketten an 0028 macht der Integrator
 
 GCAL_TABLES = ["gcal_config", "gcal_target", "gcal_mapping", "gcal_queue"]
 NAMESPACE = uuid.UUID("6f2b8d0e-3c1a-4e57-9a51-0c1f0b7d2a10")  # wie clubforge.ids.stable

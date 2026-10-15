@@ -90,15 +90,18 @@ class Brand(_Strict):
 
 # ---------------------------------------------------------------- Module
 
-MODULES = ("rides", "polls", "news", "attachments", "guests", "direct_messages", "directory", "ical", "gcal")
+MODULES = ("rides", "polls", "news", "attachments", "guests", "direct_messages", "directory", "ical", "integrations",
+           "gcal")
 MODULE_LABEL = {"rides": "Mitfahrten", "polls": "Umfragen", "news": "Neuigkeiten", "attachments": "Anhänge",
                 "guests": "Gäste", "direct_messages": "Direktnachrichten", "directory": "Verzeichnis",
-                "ical": "Kalender-Abo", "gcal": "Google-Kalender"}
-# Standardmäßig aus, bis ein Admin sie einschaltet oder CF_MODULES sie nennt: Der Abgleich gibt Termine an Google
-DEFAULT_OFF = ("gcal",)
+                "ical": "Kalender-Abo", "integrations": "Integrationen", "gcal": "Google-Kalender"}
+# Standardmäßig aus, bis ein Admin sie einschaltet oder CF_MODULES sie nennt: Integrationen öffnen den Verein nach
+# außen, der Google-Kalender-Abgleich gibt Termine an Google
+DEFAULT_OFF = ("integrations", "gcal")
 # Commands je Modul (Präfix oder voller Name); Gäste prüft commitment.set selbst
 MODULE_COMMANDS = {"rides": ("ride.",), "polls": ("poll.",), "news": ("news.",),
-                   "direct_messages": ("conversation.create_dm",), "attachments": ("attachment.", "route.update")}
+                   "direct_messages": ("conversation.create_dm",), "attachments": ("attachment.", "route.update"),
+                   "integrations": ("ext.",)}
 
 
 class Modules(_Strict):
@@ -110,6 +113,7 @@ class Modules(_Strict):
     direct_messages: bool | None = None
     directory: bool | None = None
     ical: bool | None = None
+    integrations: bool | None = None
     gcal: bool | None = None
 
 

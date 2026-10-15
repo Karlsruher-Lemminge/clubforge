@@ -28,6 +28,7 @@ export default function EventNew() {
     title: p.title ?? '',
     description: '',
     location: '',
+    place_id: null,
     date: p.date ?? tomorrow(),
     time: p.time ?? '18:00',
     duration_min: Number(p.duration) || 90,
