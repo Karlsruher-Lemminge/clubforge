@@ -6,6 +6,7 @@ import { ScrollView, View } from 'react-native';
 import { useDepartments, useDirectory, useDirectoryRudel, useProfileRoles } from '../../src/data';
 import { FS } from '../../src/ui/fonts';
 import { Avatar, Button, Chip, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, Text, TextField } from '../../src/ui/kit';
+import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useTheme } from '../../src/ui/theme';
 
@@ -23,6 +24,7 @@ function FilterPicker({ id, label, options, value, onToggle }: { id: string; lab
 export default function Directory() {
   const t = useTheme();
   const g = useTerms();
+  const terms = useAllTerms();
   const [search, setSearch] = useState('');
   const [rudel, setRudel] = useState('');
   const [department, setDepartment] = useState('');
@@ -86,7 +88,7 @@ export default function Directory() {
         </View>
       ) : null}
       <Text testID="dir-count" style={{ fontSize: FS.sm, color: t.muted }}>
-        {list.data.length >= 200 ? 'Mehr als 200 Treffer, bitte weiter eingrenzen' : `${list.data.length} ${list.data.length === 1 ? 'Mitglied' : 'Mitglieder'}`}
+        {list.data.length >= 200 ? 'Mehr als 200 Treffer, bitte weiter eingrenzen' : `${list.data.length} ${list.data.length === 1 ? terms.member.one : terms.member.other}`}
       </Text>
       {!list.isLoading && list.data.length === 0 ? <EmptyState>Niemand gefunden.</EmptyState> : null}
       {list.data.length ? (

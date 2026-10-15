@@ -11,12 +11,12 @@ import {
   setEventNotificationPref,
   STATUS_LABEL,
 } from '@clubforge/core';
-import { occupancy } from '@clubforge/core';
+import { cap, occupancy } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
-import { useClubConfig, useModules } from '../../src/club-config';
+import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
 import { eventGroups, useEventChatPreview, useEventNotificationPref, useOccurrence, useParticipants } from '../../src/data';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
@@ -32,6 +32,7 @@ export default function OccurrenceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const modules = useModules();
+  const E = useAllTerms().event;
   const reminderDefault = eventDefaultsOf(useClubConfig()).reminder_min;
   const db = usePowerSync();
   const me = useMe();
@@ -44,7 +45,7 @@ export default function OccurrenceScreen() {
     return (
       <View testID="occurrence" style={{ flex: 1, backgroundColor: t.bg }}>
         <NavyHeader onBack={back} />
-        {isLoading ? <Loading /> : <EmptyState>Diesen Termin gibt es (für dich) nicht.</EmptyState>}
+        {isLoading ? <Loading /> : <EmptyState>{`${cap(E.this.acc)} gibt es (für dich) nicht.`}</EmptyState>}
       </View>
     );
 

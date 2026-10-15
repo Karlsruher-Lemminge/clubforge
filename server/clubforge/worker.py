@@ -19,6 +19,7 @@ from .db import engine
 from .delivery import deliver_once
 from .events import materialize_all
 from .ids import uuid7
+from .login_branding import consume as login_branding
 from .news import publish_due
 from .notify import notifications, reminders_once
 from .outbox import emit
@@ -30,10 +31,12 @@ BATCH = 500
 
 
 # ---------------------------------------------------------------- Consumer
-# `notifications` (Regel-Matrix, SPEC.md § 5) steht in notify.py, `rides` (Terminabsage → Fahrten) in rides.py
+# `notifications` (Regel-Matrix, SPEC.md § 5) steht in notify.py, `rides` (Terminabsage → Fahrten) in rides.py,
+# `login_branding` (Vereinsmarke → Zitadel-Anmeldeseite) in login_branding.py
 
 
-CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides}
+CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides,
+                                                              "login_branding": login_branding}
 
 
 def dispatch_once() -> int:

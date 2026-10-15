@@ -10,7 +10,7 @@ import { FAMILY, FS } from '../src/ui/fonts';
 import { Plus } from '../src/ui/icons';
 import { OpenPolls } from '../src/ui/poll';
 import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
-import { useModule, useModules } from '../src/club-config';
+import { useAllTerms, useModule, useModules } from '../src/club-config';
 import { NewsSection } from '../src/ui/news';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
 import { RideHint } from '../src/ui/rides';
@@ -65,6 +65,7 @@ function ListView() {
     return { from: from.toISOString(), to: new Date(from.getTime() + 90 * DAY).toISOString() };
   });
   const { data, isLoading } = useUpcoming(range.from, range.to);
+  const terms = useAllTerms();
   const days = useMemo(() => {
     const map = new Map<string, UpcomingRow[]>();
     for (const o of data) {
@@ -74,7 +75,7 @@ function ListView() {
     return [...map.entries()];
   }, [data]);
 
-  if (!isLoading && data.length === 0) return <EmptyState>In den nächsten 90 Tagen steht kein Termin an.</EmptyState>;
+  if (!isLoading && data.length === 0) return <EmptyState>{`In den nächsten 90 Tagen steht ${terms.event.none.nom} an.`}</EmptyState>;
   return (
     <View style={{ gap: 20, maxWidth: 720 }}>
       {days.map(([day, items]) => (

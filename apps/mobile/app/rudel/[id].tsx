@@ -44,6 +44,7 @@ import { RudelNews } from '../../src/ui/news';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, iconEmoji, VISIBILITY } from '../../src/ui/rudel-meta';
 import { useTheme } from '../../src/ui/theme';
+import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 
 type Tab = 'kanal' | 'themen' | 'mitglieder' | 'info';
@@ -72,6 +73,7 @@ export default function RudelPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const g = useTerms();
+  const M = useAllTerms().member;
   const db = usePowerSync();
   const me = useMe();
   const { rudel, isLoading } = useRudel(id);
@@ -93,7 +95,7 @@ export default function RudelPage() {
   const active: Tab = tab ?? (member ? 'kanal' : 'info');
   const tabs: { key: Tab; label: string; testID: string }[] = [
     ...(member ? ([{ key: 'kanal', label: 'Kanal', testID: 'tab-kanal' }, { key: 'themen', label: 'Themen', testID: 'tab-themen' }] as const) : []),
-    { key: 'mitglieder', label: 'Mitglieder', testID: 'tab-mitglieder' },
+    { key: 'mitglieder', label: M.other, testID: 'tab-mitglieder' },
     { key: 'info', label: 'Infos', testID: 'tab-info' },
   ];
 
@@ -107,7 +109,7 @@ export default function RudelPage() {
               {rudel.name}
             </Text>
             <Text testID="rudel-meta" style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>
-              {[rudel.department_name, VISIBILITY[rudel.visibility].label, `${rudel.member_count} Mitglieder`].filter(Boolean).join(', ')}
+              {[rudel.department_name, VISIBILITY[rudel.visibility].label, `${rudel.member_count} ${M.other}`].filter(Boolean).join(', ')}
             </Text>
           </View>
           {archived ? <StatusPill testID="rudel-archived-pill" label="Archiviert" color={t.declined} /> : null}

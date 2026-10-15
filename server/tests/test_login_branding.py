@@ -1,0 +1,55 @@
+"""Anmeldeseite nach der Vereinsmarke (login_branding.py): Abbildung auf die Label-Policy von Zitadel und Consumer.
+Den Aufruf gegen Zitadel prüft der Testcontainer nicht (kein Admin-PAT); er läuft nur im Worker."""
+
+from types import SimpleNamespace
+
+from clubforge import login_branding
+from clubforge.config import settings
+
+
+def test_policy_db_vor_env():
+    c = settings.club
+    colors, assets = login_branding.policy({})
+    assert colors["primaryColor"] == c.primary and colors["fontColor"] == c.dark
+    assert colors["backgroundColorDark"] == c.dark and assets == {}
+
+    colors, assets = login_branding.policy({"primary": "#117733", "dark": "#0a2a14", "accent": "#88ccaa",
+                                            "logo": "a" * 64, "logo_light": "b" * 64})
+    assert colors["primaryColor"] == "#117733" and colors["fontColor"] == "#0a2a14"
+    assert colors["backgroundColorDark"] == "#0a2a14"
+    assert colors["primaryColorDark"] == (c.primary_dark or "#88ccaa")
+    assert assets == {"logo": "b" * 64, "logo/dark": "a" * 64, "icon": "b" * 64, "icon/dark": "a" * 64}
+
+    _, assets = login_branding.policy({"logo": "a" * 64, "favicon": "c" * 64})
+    assert assets == {"logo/dark": "a" * 64, "icon": "c" * 64, "icon/dark": "c" * 64}
+    colors, _ = login_branding.policy({"primary_dark": "#123456", "accent": "#88ccaa"})
+    assert colors["primaryColorDark"] == "#123456"
+
+
+def test_consumer_nur_fuer_brand(owner, monkeypatch):
+    calls = []
+    monkeypatch.setattr(login_branding, "apply", lambda conn: calls.append(conn) or False)
+    ev = lambda key: SimpleNamespace(type="ClubConfigChanged", payload={"key": key})  # noqa: E731
+    with owner.begin() as conn:
+        login_branding.consume(conn, ev("terms"))
+        login_branding.consume(conn, SimpleNamespace(type="OccurrenceCancelled", payload={}))
+        assert calls == []
+        login_branding.consume(conn, ev("brand"))
+        assert len(calls) == 1
+
+
+def test_apply_ohne_pat_aendert_nichts(owner, monkeypatch):
+    monkeypatch.setattr(login_branding, "PAT", "/nicht/vorhanden/admin.pat")
+    with owner.begin() as conn:
+        assert login_branding.apply(conn) is False
+
+
+def test_consumer_wirft_nie(owner, monkeypatch):
+    import httpx
+
+    def boom(conn):
+        raise httpx.ConnectError("zitadel weg")
+
+    monkeypatch.setattr(login_branding, "apply", boom)
+    with owner.begin() as conn:
+        login_branding.consume(conn, SimpleNamespace(type="ClubConfigChanged", payload={"key": "brand"}))
