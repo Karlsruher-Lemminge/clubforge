@@ -212,7 +212,8 @@ export const Q_CHATS = `
          (SELECT count(*) FROM message m, json_each(m.mention_ids) j WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
             AND ${LIVE('m', '?3')} AND m.author_id <> ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')) AS mentioned,
          lm.body AS last_body, lm.system_type AS last_system_type, lm.created_at AS last_at, lm.deleted_at AS last_deleted_at, lm.author_id AS last_author_id,
-         lmm.display_name AS last_author
+         lmm.display_name AS last_author,
+         (SELECT group_concat(la.kind) FROM attachment la WHERE la.owner_type = 'message' AND la.owner_id = lm.id) AS last_attachment_kinds
   FROM conversation c
   LEFT JOIN rudel r ON r.id = c.rudel_id
   LEFT JOIN ride rd ON rd.id = c.ride_id

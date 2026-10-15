@@ -1,11 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { openApp, openChannel, openOccurrence, ownerSql } from './helpers';
+import { chatByTitle, openApp, openChannel, openChats, openOccurrence, ownerSql } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
-
-const bubble = (page: Page, text: string) => page.getByTestId('message').filter({ hasText: text });
 
 /** 1 × 1 Pixel PNG: der Server prüft den Inhalt, kodiert als WebP neu und legt eine Vorschau an. */
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
@@ -35,23 +33,25 @@ test.beforeAll(async () => {
   expect(on, 'Migration 0020 fehlt').toBe(true);
 });
 
-test('Bild in einer Nachricht: Tom hängt es im Kanal an, Mia sieht die Vorschau', async ({ browser }) => {
-  const text = `E2E Bild ${Date.now()}`;
+test('Bild ohne Text: Tom schickt es im Kanal, Mia sieht Vorschau in der Chat-Liste und das Bild', async ({ browser }) => {
+  const stamp = String(Date.now());
+  const label = `E2E-${stamp}.webp`; // der Server kodiert als WebP neu und behält den Namen
   const tom = await openApp(browser, 'tom');
   await openChannel(tom.page, 'Schwimmen Frühgruppe');
-  await choose(tom.page, 'chat-attach', { name: 'Treffpunkt.png', mimeType: 'image/png', buffer: PNG });
-  await expect(tom.page.getByTestId('chat-staged')).toContainText('Treffpunkt.png');
-  // Hochgeladen, aber ohne Text: Hinweis statt stiller Sperre
-  await expect(tom.page.getByTestId('chat-attach-hint')).toBeVisible({ timeout: 30_000 });
-  await tom.page.getByTestId('composer').fill(text);
+  await choose(tom.page, 'chat-attach', { name: `E2E-${stamp}.png`, mimeType: 'image/png', buffer: PNG });
+  await expect(tom.page.getByTestId('chat-staged')).toContainText(label, { timeout: 30_000 });
+  // ohne Text: Senden geht, sobald das Bild hochgeladen ist (F-CHAT-03 AK7)
   await tom.page.getByTestId('send').click();
-  await expect(bubble(tom.page, text).getByTestId('msg-image')).toBeVisible({ timeout: 30_000 });
+  const mine = tom.page.getByTestId('msg-image').and(tom.page.getByLabel(label));
+  await expect(mine).toBeVisible({ timeout: 30_000 });
   await expect(tom.page.getByTestId('chat-staged')).toHaveCount(0);
 
-  // Mia: Nachricht samt Bild kommt über den Sync, die Vorschau lädt über die kurzlebige URL
+  // Mia: Chat-Liste zeigt „📷 Foto“, im Kanal lädt die Vorschau über die kurzlebige URL
   const mia = await openApp(browser, 'mia');
+  await openChats(mia.page);
+  await expect(chatByTitle(mia.page, 'Schwimmen Frühgruppe').getByTestId('chat-preview')).toContainText('Tom: 📷 Foto', { timeout: 60_000 });
   await openChannel(mia.page, 'Schwimmen Frühgruppe');
-  const image = bubble(mia.page, text).getByTestId('msg-image');
+  const image = mia.page.getByTestId('msg-image').and(mia.page.getByLabel(label));
   await expect(image).toBeVisible({ timeout: 60_000 });
   const img = image.locator('img');
   await expect(img).toHaveAttribute('src', /\/api\/v1\/files\/|X-Amz-Signature/, { timeout: 30_000 });
@@ -92,7 +92,7 @@ test('Strecke am Termin: Tom lädt eine GPX-Datei hoch, Mia sieht Kennzahlen und
   await expect(route.getByTestId('route-name-text')).toHaveText('E2E Abendrunde');
   await expect(route.getByTestId('route-stats')).toContainText('4,4 km');
 
-  // Mia ist im Rudel: dieselbe Strecke mit Höhenprofil (ob sie bearbeiten darf, prüft der Server-Test)
+  // Mia ist im Rudel: dieselbe Strecke mit Höhenprofil, ohne Bearbeiten
   const mia = await openApp(browser, 'mia');
   await expect(mia.page.getByTestId(`occ-${occ}`)).toBeVisible({ timeout: 60_000 });
   await openOccurrence(mia.page, occ);
@@ -101,5 +101,7 @@ test('Strecke am Termin: Tom lädt eine GPX-Datei hoch, Mia sieht Kennzahlen und
   await expect(seen.getByTestId('route-stats')).toContainText('4,4 km');
   await expect(seen.getByTestId('route-profile')).toContainText(/\d+–\d+ m/);
   await expect(seen.getByTestId('route-line')).toBeVisible();
+  await expect(seen.getByTestId('route-trim')).toHaveCount(0);
+  await expect(mia.page.getByTestId('occurrence-attach')).toHaveCount(0);
   for (const s of [tom, mia]) await s.ctx.close();
 });

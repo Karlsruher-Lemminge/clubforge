@@ -14,7 +14,7 @@ import {
   routeSummary,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { Image, Modal, Pressable, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -428,7 +428,7 @@ function StagedRow({ item, onRemove, testID }: { item: Staged; onRemove: () => v
 }
 
 /** Gewählte Dateien mit Stand (Hochladen, fertig, Fehler) und Entfernen; dazu der Hinweis „Verbindung nötig“. */
-export function StagedList({ uploads, testID = 'staged-list', footer }: { uploads: Uploads; testID?: string; footer?: ReactNode }) {
+export function StagedList({ uploads, testID = 'staged-list' }: { uploads: Uploads; testID?: string }) {
   const t = useTheme();
   if (uploads.items.length === 0 && !uploads.notice) return null;
   return (
@@ -441,7 +441,6 @@ export function StagedList({ uploads, testID = 'staged-list', footer }: { upload
           {uploads.notice}
         </Text>
       ) : null}
-      {footer}
     </View>
   );
 }

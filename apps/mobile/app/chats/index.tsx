@@ -1,5 +1,5 @@
 /** Chats (F-CHAT-02): Unterhaltungen mit Ungelesenem oben, Filter nach Art, letzte Nachricht, Zähler und @-Markierung. */
-import { fmtDay, fmtTime, systemMessageText } from '@clubforge/core';
+import { attachmentPreview, fmtDay, fmtTime, systemMessageText } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -58,7 +58,7 @@ export default function Chats() {
             {rows.map((c) => {
               const title = chatTitle(c);
               const sub = chatSubtitle(c, g.one);
-              const lastText = c.last_deleted_at ? 'Nachricht gelöscht' : (c.last_body ?? '');
+              const lastText = c.last_deleted_at ? 'Nachricht gelöscht' : c.last_body?.trim() ? c.last_body : (attachmentPreview(c.last_attachment_kinds) ?? c.last_body ?? '');
               const preview = !c.last_at
                 ? 'Noch keine Nachrichten'
                 : c.last_system_type

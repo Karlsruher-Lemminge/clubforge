@@ -272,6 +272,8 @@ export interface ChatRow {
   last_deleted_at: string | null;
   last_author_id: string | null;
   last_author: string | null;
+  /** Arten der Anhänge der letzten Nachricht (Komma-Liste), für die Vorschau ohne Text */
+  last_attachment_kinds: string | null;
   /** Kommentare zu einer Neuigkeit: deren Titel */
   news_title?: string | null;
 }

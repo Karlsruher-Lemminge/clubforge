@@ -32,6 +32,7 @@ from clubforge.config import S3, settings
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
 from clubforge.notify import notifications
+from clubforge.notify_recipients import _message_snippet, attachment_preview
 from clubforge.storage import Client
 from clubforge.worker import expire_messages
 
@@ -417,6 +418,37 @@ def test_bucket_columns_follow_changes(client, owner, rudel):
         c.execute(text("UPDATE message SET in_window = false WHERE id = :m"), {"m": mid})
     m = attachment(owner, maid)
     assert (m.in_window, m.in_window_committed) == (False, False)
+
+
+def test_message_with_attachments_only(client, owner, rudel):
+    conv = channel_of(owner, rudel)
+    # leer ohne Anhang: abgelehnt; leer mit Anhängen: eine Nachricht, Anhänge in derselben Transaktion
+    assert code(send(client, MIA, conv, "  ")[1]) == "invalid_command"
+    mid, a1, a2 = uuid7(), uuid7(), uuid7()
+    f1, f2 = fake_file(owner, MIA, "image"), fake_file(owner, MIA, "image")
+    payload = {"id": str(mid), "conversation_id": str(conv), "body": "",
+               "attachments": [{"id": str(a1), "file_id": str(f1)}, {"id": str(a2), "file_id": str(f2)}]}
+    ok(cmd(client, MIA, "message.send", payload))
+    assert ok(cmd(client, MIA, "message.send", payload))["duplicate"] is True
+    rows = [attachment(owner, a) for a in (a1, a2)]
+    assert [(r.owner_type, r.owner_id, r.sort, r.rudel_id) for r in rows] == \
+        [("message", mid, 0, rudel), ("message", mid, 1, rudel)]
+    # fremder Upload: die ganze Nachricht scheitert (keine Nachricht ohne ihre Anhänge)
+    bad = uuid7()
+    r = cmd(client, TOM, "message.send", {"id": str(bad), "conversation_id": str(conv), "body": "",
+                                          "attachments": [{"id": str(uuid7()), "file_id": str(fake_file(owner, MIA))}]})
+    assert r.status_code == 404 and one(owner, "SELECT 1 AS x FROM message WHERE id = :m", m=bad) is None
+    # Vorschau in Push, Glocke und Chat-Liste
+    with owner.connect() as c:
+        assert _message_snippet(c, mid, "") == "📷 2 Fotos"
+        assert _message_snippet(c, mid, "Hallo") == "Hallo"
+    assert attachment_preview(["image"]) == "📷 Foto" and attachment_preview(["gpx"]) == "📎 Datei"
+    assert attachment_preview(["image", "file", "gpx"]) == "📎 3 Anhänge" and attachment_preview([]) is None
+    # Bearbeiten: leer nur mit Anhängen
+    ok(cmd(client, MIA, "message.edit", {"id": str(mid), "body": "jetzt mit Text"}))
+    ok(cmd(client, MIA, "message.edit", {"id": str(mid), "body": ""}))
+    plain = message(client, MIA, conv, "ohne Anhang")
+    assert code(cmd(client, MIA, "message.edit", {"id": str(plain), "body": " "})) == "invalid_command"
 
 
 # ---------------------------------------------------------------- Löschen (ohne S3)

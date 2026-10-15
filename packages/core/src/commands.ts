@@ -33,6 +33,9 @@ export interface CommandPayloads {
     occurrence_id?: string;
     /** ebenso für den Fahrt-Chat (F-RIDE-04) */
     ride_id?: string;
+    news_post_id?: string;
+    /** Anhänge in derselben Transaktion; mit mindestens einem darf `body` leer sein (F-CHAT-03 AK7) */
+    attachments?: { id: string; file_id: string }[];
   };
   'message.edit': { id: string; body: string; mention_ids?: string[]; mention_all?: boolean };
   'message.delete': { id: string };
@@ -235,6 +238,8 @@ export interface SendOptions {
   rideId?: string;
   /** Neuigkeit, wenn `conversationId` die (noch nicht vorhandene) Kommentar-Unterhaltung ist */
   newsPostId?: string;
+  /** Hochgeladene Dateien: gehen mit `message.send` in einem Command an den Server; dann darf der Text leer sein */
+  attachments?: UploadResult[];
 }
 
 export async function sendMessage(db: AbstractPowerSyncDatabase, me: string, conversationId: string, body: string, opts: SendOptions = {}) {
@@ -274,6 +279,7 @@ export async function sendMessage(db: AbstractPowerSyncDatabase, me: string, con
       [id, conversationId, me, body, opts.replyTo ?? null, JSON.stringify(mentions), 'none', now],
     );
     await tx.execute('UPDATE conversation SET last_message_at = ? WHERE id = ?', [now, conversationId]);
+    const attached = opts.attachments?.length ? await insertAttachments(tx, me, 'message', id, opts.attachments) : [];
     await enqueue(
       tx,
       'message.send',
@@ -287,6 +293,7 @@ export async function sendMessage(db: AbstractPowerSyncDatabase, me: string, con
         ...(opts.occurrenceId ? { occurrence_id: opts.occurrenceId } : {}),
         ...(opts.rideId ? { ride_id: opts.rideId } : {}),
         ...(opts.newsPostId ? { news_post_id: opts.newsPostId } : {}),
+        ...(attached.length ? { attachments: attached } : {}),
       },
       id,
     );
@@ -987,26 +994,38 @@ export async function addAttachments(
 ): Promise<string[]> {
   const ids: string[] = [];
   await db.writeTransaction(async (tx) => {
-    const now = nowIso();
     if (ownerType === 'member' && files.length) {
       await tx.execute("DELETE FROM attachment WHERE owner_type = 'member' AND owner_id = ?", [ownerId]);
     }
-    const existing = await tx.getOptional<{ n: number }>('SELECT count(*) AS n FROM attachment WHERE owner_type = ? AND owner_id = ?', [ownerType, ownerId]);
-    let sort = existing?.n ?? 0;
-    for (const f of files) {
-      const id = uuid7();
-      const exists = await tx.getOptional('SELECT id FROM attachment WHERE id = ?', [id]);
-      if (!exists) {
-        await tx.execute(
-          'INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [id, f.file_id, ownerType, ownerId, f.kind, f.mime, f.size, f.name, f.width, f.height, f.has_preview ? 1 : 0, sort++, me, now],
-        );
-      }
-      await enqueue(tx, 'attachment.add', { id, file_id: f.file_id, owner_type: ownerType, owner_id: ownerId }, id);
-      ids.push(id);
+    for (const a of await insertAttachments(tx, me, ownerType, ownerId, files)) {
+      await enqueue(tx, 'attachment.add', { id: a.id, file_id: a.file_id, owner_type: ownerType, owner_id: ownerId }, a.id);
+      ids.push(a.id);
     }
   });
   return ids;
+}
+
+/** Anhang-Zeilen lokal anlegen (ohne Command); liefert IDs und Dateien in der Reihenfolge der Liste. */
+async function insertAttachments(
+  tx: Transaction,
+  me: string,
+  ownerType: AttachmentOwner,
+  ownerId: string,
+  files: UploadResult[],
+): Promise<{ id: string; file_id: string }[]> {
+  const now = nowIso();
+  const existing = await tx.getOptional<{ n: number }>('SELECT count(*) AS n FROM attachment WHERE owner_type = ? AND owner_id = ?', [ownerType, ownerId]);
+  let sort = existing?.n ?? 0;
+  const out: { id: string; file_id: string }[] = [];
+  for (const f of files) {
+    const id = uuid7();
+    await tx.execute(
+      'INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, f.file_id, ownerType, ownerId, f.kind, f.mime, f.size, f.name, f.width, f.height, f.has_preview ? 1 : 0, sort++, me, now],
+    );
+    out.push({ id, file_id: f.file_id });
+  }
+  return out;
 }
 
 /** Nach `attachment.remove` (online): den Anhang auch lokal entfernen, bis der Sync es bestätigt. */

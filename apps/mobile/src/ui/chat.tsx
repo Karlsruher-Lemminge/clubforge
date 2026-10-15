@@ -4,7 +4,6 @@
  * Senden ist optimistisch und offline möglich; verbindlich entscheidet der Server (Rechte nur als Hinweis).
  */
 import {
-  addAttachments,
   ATTACH_LIMITS,
   blockMember,
   deleteMessage,
@@ -229,9 +228,13 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     void saveDraft(db, conversationId, '');
   };
 
+  // Ohne Text geht es nur mit Anhang (F-CHAT-03 AK7): beim Senden mit hochgeladenen Dateien, beim Bearbeiten, wenn die
+  // Nachricht Anhänge hat
+  const canSend = editing ? !!draft.trim() || !!attachments.get(editing.id)?.length : !uploads.busy && (!!draft.trim() || uploads.uploaded.length > 0);
+
   const send = () => {
     const body = draft.trim();
-    if (!body) return;
+    if (!canSend) return;
     const names = Object.keys(picked).filter((n) => body.includes(`@${n}`));
     const mentionIds = names.map((n) => picked[n]);
     const mentionAll = canMentionAll && /(^|\s)@alle(\s|$)/.test(body);
@@ -245,9 +248,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
       return;
     }
     atBottom.current = true;
-    if (uploads.busy) return;
-    // Erst die Nachricht, dann je Datei `attachment.add`: die Queue arbeitet in dieser Reihenfolge ab
-    const files = uploads.uploaded;
+    // Die Anhänge gehen mit `message.send` in einem Command: so darf der Text leer sein
     void sendMessage(db, me, conversationId, body, {
       replyTo: reply?.id ?? null,
       mentionIds,
@@ -255,7 +256,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
       occurrenceId: eventChat && !conv ? occurrenceId : undefined,
       rideId: rideChat,
       newsPostId: !conv ? newsPostId : undefined,
-    }).then((id) => (files.length ? addAttachments(db, me, 'message', id, files) : undefined));
+      attachments: uploads.uploaded,
+    });
     resetComposer();
   };
 
@@ -420,7 +422,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
             <Row style={{ paddingLeft: 14, paddingRight: 4, paddingTop: 6 }}>
               {editing ? null : <CornerUpLeft size={16} color={t.muted} strokeWidth={1.8} />}
               <Text testID={editing ? 'edit-bar' : 'reply-bar'} numberOfLines={1} style={{ color: t.muted, fontSize: FS.sm, flex: 1 }}>
-                {editing ? 'Nachricht bearbeiten' : `Antwort an ${reply?.display_name ?? ''}: ${reply?.body ?? ''}`}
+                {editing ? 'Nachricht bearbeiten' : `Antwort an ${reply?.display_name ?? ''}: ${reply?.body || 'Anhang'}`}
               </Text>
               <Pressable
                 testID="composer-cancel"
@@ -435,15 +437,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
           ) : null}
           {!editing && (uploads.items.length > 0 || uploads.notice) ? (
             <View style={{ paddingHorizontal: 14, paddingTop: 8 }}>
-              <StagedList
-                uploads={uploads}
-                testID="chat-staged"
-                footer={
-                  uploads.uploaded.length > 0 && !draft.trim() ? (
-                    <Muted testID="chat-attach-hint">Schreib eine kurze Nachricht dazu – Anhänge ohne Text lassen sich nicht senden.</Muted>
-                  ) : null
-                }
-              />
+              <StagedList uploads={uploads} testID="chat-staged" />
             </View>
           ) : null}
           {options.length > 0 && mentionQuery !== null ? (
@@ -488,13 +482,13 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
             <Pressable
               testID="send"
               onPress={send}
-              disabled={!draft.trim() || (!editing && uploads.busy)}
+              disabled={!canSend}
               accessibilityRole="button"
               accessibilityLabel={editing ? 'Änderung speichern' : 'Nachricht senden'}
-              accessibilityState={{ disabled: !draft.trim() || (!editing && uploads.busy) }}
+              accessibilityState={{ disabled: !canSend }}
               style={({ pressed, ...st }) => [
                 styles.roundBtn,
-                { backgroundColor: t.primary, opacity: !draft.trim() || (!editing && uploads.busy) ? 0.4 : pressed ? 0.8 : 1 },
+                { backgroundColor: t.primary, opacity: !canSend ? 0.4 : pressed ? 0.8 : 1 },
                 (st as { focused?: boolean }).focused && focusRing(t),
               ]}
             >
@@ -588,6 +582,8 @@ const MessageItem = memo(
       body = <Text style={italic}>{m.deleted_by && m.deleted_by !== m.author_id ? 'Von der Moderation gelöscht' : 'Nachricht gelöscht'}</Text>;
     } else if (m.moderation_state === 'removed' || m.moderation_state === 'hidden') {
       body = <Text style={italic}>Ausgeblendet</Text>;
+    } else if (!m.body.trim()) {
+      body = null; // nur Anhänge
     } else {
       const mentioned = parseIds(m.mention_ids).length > 0;
       const parts = mentioned ? m.body.split(MENTION_TOKEN) : [m.body];
@@ -660,7 +656,7 @@ const MessageItem = memo(
                   >
                     <Text numberOfLines={2} style={{ color: mine ? t.onPrimary : t.muted, fontSize: FS.sm }}>
                       {m.reply_author ? `${m.reply_author}: ` : ''}
-                      {m.reply_deleted_at ? 'Nachricht gelöscht' : m.reply_gone ? 'Nachricht nicht mehr verfügbar' : (m.reply_body ?? 'Ältere Nachricht')}
+                      {m.reply_deleted_at ? 'Nachricht gelöscht' : m.reply_gone ? 'Nachricht nicht mehr verfügbar' : m.reply_body === '' ? 'Anhang' : (m.reply_body ?? 'Ältere Nachricht')}
                     </Text>
                   </View>
                 ) : null}

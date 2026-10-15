@@ -49,6 +49,25 @@ def _snippet(body: str | None) -> str | None:
     return body[:140] if body else body
 
 
+def attachment_preview(kinds: list[str]) -> str | None:
+    """Vorschau einer Nachricht ohne Text (wie `attachmentPreview` in packages/core): „📷 Foto“, „📷 3 Fotos“,
+    „📎 Datei“, „📎 3 Anhänge“."""
+    if not kinds:
+        return None
+    if all(k == "image" for k in kinds):
+        return "📷 Foto" if len(kinds) == 1 else f"📷 {len(kinds)} Fotos"
+    return "📎 Datei" if len(kinds) == 1 else f"📎 {len(kinds)} Anhänge"
+
+
+def _message_snippet(conn: Connection, message_id: UUID, body: str | None) -> str | None:
+    """Text der Nachricht, ohne Text die Anhänge (F-CHAT-03 AK7)."""
+    if body and body.strip():
+        return _snippet(body)
+    kinds = conn.execute(text("SELECT kind FROM attachment WHERE owner_type = 'message' AND owner_id = :m"),
+                         {"m": message_id}).scalars().all()
+    return attachment_preview(list(kinds)) or _snippet(body)
+
+
 # ---------------------------------------------------------------- Termine
 
 
@@ -304,7 +323,7 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
         replied = conn.execute(text("SELECT author_id FROM message WHERE id = :m"), {"m": msg.reply_to_id}).scalar()
     # Kommentare zu Neuigkeiten stehen auf der Seite der Neuigkeit
     url = f"/neuigkeiten/{msg.news_post_id}" if msg.kind == "news" else f"/chats/{msg.conv}"
-    snippet = _snippet(msg.body)
+    snippet = _message_snippet(conn, msg.id, msg.body)
     common = {"message_id": msg.id, "conversation_id": msg.conv, "no_preview": msg.ttl}
     label = msg.subject if msg.kind == "topic" else (msg.event_title or msg.news_title or msg.rudel_name or "Chat")
     if msg.kind == "ride":
@@ -380,7 +399,8 @@ def reaction(ctx: Ctx) -> Iterable[Notice]:
         title = f"{names[0]} und {names[1]} haben reagiert"
     else:
         title = f"{names[0]} und {len(names) - 1} weitere haben reagiert"
-    yield Notice(msg.author_id, title, _snippet(msg.body), f"/chats/{msg.conversation_id}", priority="low",
+    yield Notice(msg.author_id, title, _message_snippet(ctx.conn, msg.id, msg.body), f"/chats/{msg.conversation_id}",
+                 priority="low",
                  message_id=msg.id, bundle=f"reaction/{msg.id}")
 
 

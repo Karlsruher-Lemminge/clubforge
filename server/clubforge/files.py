@@ -216,7 +216,7 @@ def _store(file_id: UUID, variants: dict[str, tuple[bytes, str]]) -> None:
     for variant, (data, mime) in variants.items():
         try:
             c.put(object_key(file_id, variant), data, mime)
-        except StorageError:  # z. B. VaultS3 war beim Start der API noch nicht bereit: Bucket anlegen, einmal wiederholen
+        except StorageError:  # VaultS3 war beim Start der API noch nicht bereit: Bucket anlegen, einmal wiederholen
             c.ensure_bucket()
             c.put(object_key(file_id, variant), data, mime)
 

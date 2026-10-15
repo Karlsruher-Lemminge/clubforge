@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  attachmentPreview,
   checkUploadSize,
   fmtAscent,
   fmtBytes,
@@ -101,6 +102,17 @@ describe('Anhänge: Strecken-Geometrie', () => {
     expect(profileShape([[0, 5]], 100, 50)).toBeNull();
     // flaches Profil: kein Teilen durch null
     expect(profileShape([[0, 5], [100, 5]], 100, 50, 0)?.d).toBe('M0 50 L100 50');
+  });
+});
+
+describe('Anhänge: Vorschau ohne Text', () => {
+  it('wie der Server: Fotos, Datei, gemischt', () => {
+    expect(attachmentPreview([])).toBeNull();
+    expect(attachmentPreview(null)).toBeNull();
+    expect(attachmentPreview(['image'])).toBe('📷 Foto');
+    expect(attachmentPreview('image,image,image')).toBe('📷 3 Fotos');
+    expect(attachmentPreview(['gpx'])).toBe('📎 Datei');
+    expect(attachmentPreview('image,file')).toBe('📎 2 Anhänge');
   });
 });
 

@@ -60,6 +60,17 @@ export function checkUploadSize(name: string, size: number, mime?: string | null
 }
 
 /** Text zu einem Fehlercode des Upload-Endpunkts (Problem-JSON `code`). */
+/**
+ * Vorschau einer Nachricht ohne Text (Chat-Liste, Antwort-Zitat), wie `attachment_preview` auf dem Server:
+ * „📷 Foto“, „📷 3 Fotos“, „📎 Datei“, „📎 3 Anhänge“. `kinds` kommt als Liste oder als `group_concat` (Komma).
+ */
+export function attachmentPreview(kinds: readonly string[] | string | null | undefined): string | null {
+  const list = (typeof kinds === 'string' ? kinds.split(',') : (kinds ?? [])).filter(Boolean);
+  if (!list.length) return null;
+  if (list.every((k) => k === 'image')) return list.length === 1 ? '📷 Foto' : `📷 ${list.length} Fotos`;
+  return list.length === 1 ? '📎 Datei' : `📎 ${list.length} Anhänge`;
+}
+
 export function uploadErrorText(code: string | undefined, status: number): string {
   switch (code) {
     case 'attachments_off':
