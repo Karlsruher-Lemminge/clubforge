@@ -198,7 +198,12 @@ export default function MemberSourceAdmin() {
               <TextField
                 testID="ms-token"
                 label="API-Token"
-                help={state.has_token ? `Gespeichert seit ${when(state.token_set_at)}; leer lassen, um es zu behalten.` : 'In easyVerein unter Einstellungen › API erzeugen.'}
+                help={
+                  state.has_token
+                    ? `Gespeichert seit ${when(state.token_set_at)}; leer lassen, um es zu behalten.`
+                    : // ohne Token (noch nie gesetzt oder mit einer neuen easyVerein-Adresse verworfen) geht kein Abgleich
+                      'Kein Token gespeichert, ein neues ist nötig (auch nach einer neuen easyVerein-Adresse). In easyVerein unter Einstellungen › API erzeugen.'
+                }
                 value={token}
                 onChangeText={setToken}
                 secureTextEntry

@@ -92,21 +92,25 @@ def put_source(body: SourceIn, p: CurrentPrincipal) -> dict:
         src = _source(conn)
         cfg = body.config.model_dump(mode="json")
         changed = src.kind != body.kind or src.config != cfg or body.token is not None
+        # das Token gilt für genau diese easyVerein-Adresse: neue Adresse ohne neues Token heißt kein Token (M3)
+        drop_token = body.token is None and (src.config or {}).get("easyverein_url") != cfg.get("easyverein_url")
         if changed:
             # neue Konfiguration: der stündliche Abgleich ruht bis zum nächsten erfolgreichen Probelauf
             conn.execute(text("""
                 UPDATE member_source SET kind = :k, config = CAST(:c AS jsonb), enabled = false,
                   config_changed_at = now(), updated_by = :m, updated_at = now(),
-                  secret_enc = CASE WHEN CAST(:t AS text) IS NULL THEN secret_enc ELSE :t END,
-                  secret_set_at = CASE WHEN CAST(:t AS text) IS NULL THEN secret_set_at ELSE now() END,
-                  secret_refreshed_at = CASE WHEN CAST(:t AS text) IS NULL THEN secret_refreshed_at END
+                  secret_enc = CASE WHEN :drop THEN NULL WHEN CAST(:t AS text) IS NULL THEN secret_enc ELSE :t END,
+                  secret_set_at = CASE WHEN :drop THEN NULL WHEN CAST(:t AS text) IS NULL THEN secret_set_at
+                                       ELSE now() END,
+                  secret_refreshed_at = CASE WHEN CAST(:t AS text) IS NULL AND NOT :drop THEN secret_refreshed_at END
                 WHERE id = 1"""),
-                {"k": body.kind, "c": body.config.model_dump_json(), "m": p.member_id,
+                {"k": body.kind, "c": body.config.model_dump_json(), "m": p.member_id, "drop": drop_token,
                  "t": encrypt(body.token.strip()) if body.token else None})
             audit.write(conn, p.member_id, "member_source.update", "member_source", None,
                         before={"kind": src.kind, "config": src.config, "enabled": src.enabled},
                         after={"kind": body.kind, "config": cfg, "enabled": False},
-                        note="Token ersetzt" if body.token else None)
+                        note=("Token ersetzt" if body.token else
+                              "Token verworfen (neue Adresse)" if drop_token else None))
     return get_source(p)
 
 

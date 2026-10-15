@@ -155,7 +155,7 @@ Als Mitglied will ich mich mit Google, Passkey, Mail-Link (Einmal-Code) oder Pas
 Als Verein will ich, dass nur Personen mit aktivem easyVerein-Datensatz die App nutzen können.
 - AK1: Nach dem OIDC-Callback ordnet das Backend die **von Zitadel bestätigte** E-Mail-Adresse einem Mitglied zu (Regeln wie in § 8.2).
 - AK2: Gibt es kein aktives Mitglied mit dieser Adresse, erscheint die Seite „Kein aktives Mitglied gefunden“. Sie nennt die verwendete Adresse, empfiehlt eine andere Anmeldemethode bzw. Adresse und nennt einen Kontakt (`mitglieder@…`). Eine Sitzung entsteht nicht.
-- AK3: Passt die Adresse auf mehrere Mitglieder, gilt das als Konflikt: Der Zugang wird verweigert und ein Konflikt-Eintrag für die Admins angelegt (F-ADM-04).
+- AK3: Passt die Adresse auf mehrere Mitglieder, gilt das als Konflikt: Der Zugang wird verweigert und ein Konflikt-Eintrag für die Admins angelegt (F-ADM-04). Ausnahme: Ist genau eines davon aktiv (z. B. ausgetretene Familienmitglieder mit derselben Adresse), reicht dieser eine aktive Treffer. Hat das Mitglied schon eine andere Anmeldung (`zitadel_sub`), wird eine zweite Identität nicht über die Adresse übernommen, sondern abgelehnt; Admins können sie zuordnen.
 - AK4: Ist die Zuordnung einmal erfolgt, wird sie über `zitadel_sub` gespeichert. Spätere Anmeldungen mit weiteren in Zitadel verknüpften Methoden landen beim selben Mitglied.
 - AK5: Endet die Mitgliedschaft (Status nicht mehr aktiv), werden alle Sitzungen spätestens beim nächsten Abgleich ungültig (F-ADM-03, ≤ 1 h).
 
@@ -747,6 +747,7 @@ Legende: **P** = Push, **M** = Mail sofort, **D** = im Digest, **G** = Glocke. D
 | Nachgerückt von der Warteliste | Betroffene:r | ✓ | ✓ | – | ✓ | hoch |
 | Erinnerung vor Termin | Zusage dabei | ✓ | – | – | – | normal |
 | Mindestteilnehmer nicht erreicht (24 h vorher) | Verantwortliche | ✓ | – | – | ✓ | normal |
+| Zusage entfernt (Mitglied ausgetreten, § 10.4) | Verantwortliche | ✓ | – | – | ✓ | normal |
 | Zusage für mich gesetzt (durch andere) | Betroffene:r | ✓ | – | – | ✓ | normal |
 | Als Verantwortliche:r eingetragen | Betroffene:r | ✓ | ✓ | – | ✓ | normal |
 | Neue Mitfahrt zu meinem Termin | Zusage dabei ohne eigene Fahrt | – | – | ✓ | ✓ | normal |

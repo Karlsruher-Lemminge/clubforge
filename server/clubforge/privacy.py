@@ -10,6 +10,7 @@
   Kontolöschung), Inhalt aus der Vereinskonfiguration; hat der Verein eigene Seiten, leiten sie dorthin weiter.
 """
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -24,6 +25,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
+from starlette.concurrency import run_in_threadpool
 
 from . import audit, authz
 from .auth import CurrentPrincipal
@@ -173,36 +175,46 @@ def my_exports(p: CurrentPrincipal) -> dict:
     return {"exports": [_job_out(r) for r in rows]}
 
 
-@router.post("/api/v1/me/export")
-def request_export(p: CurrentPrincipal) -> dict:
-    with tx(p.member_id) as conn:
+def _queue_export(member_id: UUID) -> UUID:
+    with tx(member_id) as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_export'), hashtext(:m))"),
-                     {"m": str(p.member_id)})
+                     {"m": str(member_id)})
         recent = conn.execute(text("""SELECT count(*) FILTER (WHERE status IN ('queued', 'running')) AS pending,
                                              count(*) AS total
                                       FROM export_job
                                       WHERE member_id = :m AND created_at > now() - interval '1 day'"""),
-                              {"m": p.member_id}).one()
+                              {"m": member_id}).one()
         if recent.pending:
             raise Problem(409, "export_pending", "Ein Export wird gerade erstellt")
         if recent.total >= EXPORTS_PER_DAY:
             raise Problem(429, "rate_limited", f"Höchstens {EXPORTS_PER_DAY} Exporte in 24 Stunden")
         jid = uuid7()
-        conn.execute(text("INSERT INTO export_job (id, member_id) VALUES (:id, :m)"), {"id": jid, "m": p.member_id})
+        conn.execute(text("INSERT INTO export_job (id, member_id) VALUES (:id, :m)"), {"id": jid, "m": member_id})
         conn.execute(text("SELECT pg_notify('cf_outbox', '')"))  # weckt den Worker
-    # kurz warten: kleine Exporte sind dann schon fertig, große melden sich über die Glocke
+    return jid
+
+
+def _export_job(member_id: UUID, jid: UUID):
+    with tx(member_id) as conn:
+        return conn.execute(text(f"SELECT {JOB_COLS} FROM export_job WHERE id = :id"), {"id": jid}).one()
+
+
+@router.post("/api/v1/me/export")
+async def request_export(p: CurrentPrincipal) -> dict:
+    jid = await run_in_threadpool(_queue_export, p.member_id)
+    # kurz warten: kleine Exporte sind dann schon fertig, große melden sich über die Glocke. Das Warten belegt
+    # keinen Faden des Threadpools, nur die DB-Abfragen.
     deadline = time.monotonic() + EXPORT_WAIT_S
     while True:
-        with tx(p.member_id) as conn:
-            j = conn.execute(text(f"SELECT {JOB_COLS} FROM export_job WHERE id = :id"), {"id": jid}).one()
+        j = await run_in_threadpool(_export_job, p.member_id, jid)
         if j.status not in ("queued", "running") or time.monotonic() > deadline:
             return _job_out(j)
-        time.sleep(0.25)
+        await asyncio.sleep(0.25)
 
 
 @router.get("/api/v1/exports/{export_id}/download", include_in_schema=False)
 def download_export(export_id: UUID, token: str) -> Response:
-    if not hmac.compare_digest(token, _sign(export_id)):
+    if not hmac.compare_digest(token.encode(), _sign(export_id).encode()):  # Bytes: auch Nicht-ASCII ergibt 403
         raise Problem(403, "invalid_token", "Der Link ist ungültig")
     with tx() as conn:
         f = conn.execute(text("SELECT member_id, data, created_at FROM cf_export_file(:id)"),

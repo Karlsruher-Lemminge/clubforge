@@ -48,8 +48,10 @@ test('Datenschutz: Mia stellt eine Löschanfrage und lädt ihren Export, Ada erl
     await mia.ctx.close();
 
     const ada = await openApp(browser, 'ada', { width: 1280, height: 900 });
-    await ada.page.goto('/profil');
-    await ada.page.getByTestId('profile-admin-deletion-requests').click();
+    // über die Verwaltung (Zeile mit der Zahl offener Anfragen); der Rücksprung führt dorthin zurück
+    await ada.page.goto('/admin');
+    await expect(ada.page.getByTestId('admin-deletions')).toContainText(/\d+ offen/);
+    await ada.page.getByTestId('admin-deletions').click();
     const card = ada.page.getByTestId('deletion-list').locator('[data-testid^="deletion-request-"]').filter({ hasText: NOTE });
     await expect(card).toContainText('auch Nachrichten-Inhalte löschen');
     await expect(card).toContainText('noch Mitglied');

@@ -9,7 +9,7 @@ import { useCallback, useState } from 'react';
 import { useAllTerms, useModule } from '../../src/club-config';
 import { useSession } from '../../src/session';
 import { AdminPage, SingleAdminWarning } from '../../src/ui/admin';
-import { CalendarDays, Contact, FileText, Flag, History, MapPin, Plug, Search, Settings, Users, Wrench } from '../../src/ui/icons';
+import { CalendarDays, Contact, FileText, Flag, History, MapPin, Plug, Search, Settings, Trash2, Users, Wrench } from '../../src/ui/icons';
 import { Group, ListRow, Section } from '../../src/ui/kit';
 
 export default function AdminHome() {
@@ -22,6 +22,7 @@ export default function AdminHome() {
   // Unterseiten sofort wirken
   const [activeAdmins, setActiveAdmins] = useState<number | null>(null);
   const [source, setSource] = useState<SourceState | null>(null);
+  const [openDeletions, setOpenDeletions] = useState<number | null>(null);
   useFocusEffect(
     useCallback(() => {
       void auth
@@ -31,6 +32,10 @@ export default function AdminHome() {
       void auth
         .apiGet<SourceState>('/api/v1/admin/member-source')
         .then(setSource)
+        .catch(() => undefined);
+      void auth
+        .apiGet<{ requests: unknown[] }>('/api/v1/admin/deletion-requests?status=open')
+        .then((r) => setOpenDeletions(r.requests.length))
         .catch(() => undefined);
     }, [auth]),
   );
@@ -54,6 +59,13 @@ export default function AdminHome() {
           <ListRow testID="admin-suche" icon={Search} title="Suche" subtitle="Synonyme und Neuindizierung" onPress={go('/admin/suche')} />
           <ListRow testID="admin-wartung" icon={Wrench} title="Wartung und Hinweise" subtitle="Wartungsfenster und Systemhinweise für alle" onPress={go('/admin/wartung')} />
           <ListRow testID="admin-meldungen" icon={Flag} title="Meldungen und Verhaltensregeln" subtitle="Gemeldete Inhalte prüfen, Regeln pflegen" onPress={go('/admin/meldungen')} />
+          <ListRow
+            testID="admin-deletions"
+            icon={Trash2}
+            title="Löschanfragen"
+            subtitle={openDeletions ? `${openDeletions} offen` : 'Wünsche, Konto und Daten zu löschen'}
+            onPress={go('/admin/loeschanfragen')}
+          />
           <ListRow testID="admin-audit" icon={History} title="Protokoll" subtitle="Wer hat wann was geändert (2 Jahre)" onPress={go('/admin/protokoll')} />
           {integrations ? (
             <ListRow testID="admin-integrations" icon={Plug} title="Integrationen" subtitle="Dienstkonten, Tokens und Webhooks für externe Werkzeuge" onPress={go('/admin/integrationen')} />

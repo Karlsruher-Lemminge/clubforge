@@ -36,6 +36,8 @@ from .outbox import emit
 
 router = APIRouter(prefix="/api/v1/commands")
 
+COMMITMENT_RETENTION = timedelta(days=730)  # § 10.4: Zusagen 24 Monate nach dem Termin (lifecycle.retention)
+
 
 class Guest(BaseModel):
     """Gast zu einer Zusage (F-RSVP-04 AK1): Name Pflicht, Notiz optional."""
@@ -96,7 +98,7 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
     target = cmd.member_id or actor
     # Zeilensperre auf dem Termin: Plätze und Warteliste werden nacheinander vergeben (F-RSVP-03 AK6)
     occ = conn.execute(
-        text("""SELECT o.id, o.start_at, o.cancelled_at, e.id AS event_id,
+        text("""SELECT o.id, o.start_at, o.end_at, o.cancelled_at, e.id AS event_id,
                        coalesce(o.capacity_override, e.capacity) AS capacity, e.waitlist, e.allow_maybe,
                        e.rsvp_deadline_min, e.allow_decline_after_deadline, e.allow_guests, e.max_guests
                 FROM occurrence o JOIN event e ON e.id = o.event_id
@@ -104,6 +106,10 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
     ).one_or_none()
     if occ is None:
         raise Problem(404, "not_found", "Termin nicht gefunden")
+    # § 10.4: Nach der Frist sind die Zusagen zu Zahlen verdichtet (lifecycle.retention); keine neuen mehr
+    if occ.end_at < datetime.now(UTC) - COMMITMENT_RETENTION:
+        raise Problem(409, "retention_expired", "Der Termin liegt über 24 Monate zurück; Zusagen werden nicht mehr "
+                      "gespeichert")
     if target != actor and not (authz.db_is_responsible(conn, actor, occ.event_id)
                                 or authz.db_is_occurrence_responsible(conn, actor, occ.id)):
         raise Problem(403, "forbidden", "Nur Verantwortliche dürfen für andere zusagen")

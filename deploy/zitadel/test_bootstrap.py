@@ -230,5 +230,33 @@ class Vereinsmarke(unittest.TestCase):
             importlib.reload(bootstrap)
 
 
+class SmtpMarker(unittest.TestCase):
+    """Der Marker liegt im Volume, das auch API und Worker lesen: kein ungesalzener Hash über das SMTP-Passwort."""
+
+    CFG = {"host": "smtp.example.org:587", "user": "u", "password": "kurz"}
+
+    def marker(self, key: str | None) -> str:
+        old = os.environ.pop("CF_SECRET_KEY", None)
+        if key is not None:
+            os.environ["CF_SECRET_KEY"] = key
+        try:
+            return bootstrap.smtp_marker(self.CFG)
+        finally:
+            os.environ.pop("CF_SECRET_KEY", None)
+            if old is not None:
+                os.environ["CF_SECRET_KEY"] = old
+
+    def test_hmac_mit_dem_schluessel(self):
+        import hashlib
+        plain = hashlib.sha256(json.dumps(self.CFG, sort_keys=True).encode()).hexdigest()
+        a, b = self.marker("schluessel-a"), self.marker("schluessel-b")
+        self.assertNotIn(plain, (a, b))
+        self.assertNotEqual(a, b)
+        self.assertEqual(a, self.marker("schluessel-a"))
+
+    def test_ohne_schluessel_kein_marker(self):
+        self.assertEqual(self.marker(None), "")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1247,6 +1247,8 @@ def test_definer_functions_are_not_public(owner):
                                    'cf_remove_attachment', 'cf_reported_attachments', 'cf_moderate_attachment')
                               """)).all()
     assert len(rows) == 6, rows
-    assert not [r.f for r in rows if r.pub or r.worker], rows
+    assert not [r.f for r in rows if r.pub], rows
+    # der Worker nur cf_drop_attachments: Anonymisierung, Profilbild und Art. 17 (0030)
+    assert [r.f.split("(")[0] for r in rows if r.worker] == ["cf_drop_attachments"], rows
     assert {r.f.split("(")[0] for r in rows if r.api} == {
         "cf_drop_attachments", "cf_remove_attachment", "cf_reported_attachments", "cf_moderate_attachment"}

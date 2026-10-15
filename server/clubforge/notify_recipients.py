@@ -205,6 +205,24 @@ def commitment_set_for_me(ctx: Ctx) -> Iterable[Notice]:
                  f"/termin/{ctx.aggregate_id}", starts_at=occ.start_at if occ else None)
 
 
+def commitment_removed(ctx: Ctx) -> Iterable[Notice]:
+    """§ 10.4: Die Anonymisierung entfernt künftige Zusagen; die Verantwortlichen des Termins erfahren es, ohne Namen
+    (die Person ist dann schon „Ehemaliges Mitglied“). Absagen ändern an der Planung nichts."""
+    p = ctx.payload
+    if p.get("source") != "anonymized" or p.get("previous") not in ("going", "maybe", "waitlist"):
+        return
+    occ = occurrence_info(ctx.conn, ctx.aggregate_id)
+    if occ is None or occ.cancelled_at is not None:
+        return
+    who = ctx.conn.execute(text("""SELECT member_id FROM event_responsible WHERE event_id = :e
+                                   UNION SELECT member_id FROM occurrence_responsible WHERE occurrence_id = :o"""),
+                           {"e": occ.event_id, "o": occ.id}).scalars().all()
+    body = (f"{occ.title}, {fmt_when(occ.start_at)}: Ein ausgetretenes Mitglied ist nicht mehr angemeldet "
+            f"(war „{COMMITMENT_TEXT[p['previous']]}“).")
+    for m in sorted(who, key=str):
+        yield Notice(m, "Zusage entfernt", body, f"/termin/{occ.id}", starts_at=occ.start_at)
+
+
 def _event_url(conn: Connection, event_id: UUID, now: datetime) -> str:
     """Ein Termin des Events für den Link: der nächste kommende, sonst der letzte."""
     row = conn.execute(

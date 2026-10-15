@@ -43,13 +43,13 @@ export default function DeletionRequests() {
 
   if (!admin) {
     return (
-      <DetailScreen testID="deletion-admin" title="Löschanfragen" back="/profil">
+      <DetailScreen testID="deletion-admin" title="Löschanfragen" back="/admin">
         <Text style={{ fontSize: FS.md, color: t.muted }}>Diese Seite ist nur für Vereins-Admins.</Text>
       </DetailScreen>
     );
   }
   return (
-    <DetailScreen testID="deletion-admin" title="Löschanfragen" back="/profil">
+    <DetailScreen testID="deletion-admin" title="Löschanfragen" back="/admin">
       <View style={{ maxWidth: 820, gap: 16 }}>
         <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
           Mitglieder bitten hier darum, Konto und Daten zu löschen. Tragt die Person in der Mitgliederverwaltung aus; der

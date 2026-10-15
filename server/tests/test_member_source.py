@@ -479,6 +479,7 @@ def test_f_provisionierung_gegen_zitadel(ms_db, ms):
             "print(json.dumps(zitadel.provision(SourceConfig(provision_zitadel=True))))")
     z = zitadel_client()
     smtp = z.get("/admin/v1/smtp").status_code == 200  # Mailversand von Zitadel eingerichtet (bootstrap.apply_smtp)
+    foreign: list[str] = []
     try:
         first = code.replace("provision_zitadel=True", f"provision_zitadel=True, invite_new={smtp}")
         out = json.loads(_py(ms_db, first))
@@ -515,9 +516,25 @@ def test_f_provisionierung_gegen_zitadel(ms_db, ms):
             c.execute(text("UPDATE member SET zitadel_sub = NULL, idp_email = NULL WHERE external_id = '1004'"))
         assert json.loads(_py(ms_db, code))["linked"] == 1
         assert q(ms, "SELECT zitadel_sub FROM member WHERE external_id = '1004'")[0][0] == rows["1004"].zitadel_sub
+        # fremdes Konto mit unbestätigter Adresse und ohne passende member_id: nicht übernehmen, Konflikt
+        other = z.post("/v2/users/human", json={
+            "username": mail("fremd"), "organization": {"orgId": json.load(open("/zitadel/bootstrap/oidc.json"))[
+                "org_id"]}, "profile": {"givenName": "Fremd", "familyName": "Konto"},
+            "email": {"email": mail("fremd"), "isVerified": False}}).json()["userId"]
+        foreign.append(other)
+        with ms.begin() as c:
+            c.execute(text("UPDATE member SET zitadel_sub = NULL, idp_email = NULL, email = :e "
+                           "WHERE external_id = '1005'"), {"e": mail("fremd")})
+        out = json.loads(_py(ms_db, code))
+        assert out["linked"] == 0 and [e["name"] for e in out["errors"]] == ["Ohne Adresse"], out
+        assert q(ms, "SELECT zitadel_sub FROM member WHERE external_id = '1005'")[0][0] is None
+        assert q(ms, "SELECT count(*) FROM sync_conflict WHERE kind = 'provisioning' AND resolved_at IS NULL "
+                     "AND detail LIKE '%unbestätigt%'")[0][0] == 1
     finally:
         z = zitadel_client()
         for (sub,) in q(ms, "SELECT zitadel_sub FROM member WHERE zitadel_sub IS NOT NULL"):
+            z.delete(f"/v2/users/{sub}")
+        for sub in foreign:
             z.delete(f"/v2/users/{sub}")
 
 
@@ -581,6 +598,34 @@ def test_identity_override_wins(owner, cleanup_login):
         c.execute(text("INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES (:s, :m, :a)"),
                   {"s": sub, "m": MIA, "a": ADA})
     assert match_member({"sub": sub, "email": "irgendwer@example.net", "email_verified": True}) == MIA
+
+
+def test_second_identity_by_address_is_rejected(owner, cleanup_login):
+    """M2: Hat das Mitglied schon eine Zitadel-Identität, reicht die Adresse für eine zweite nicht; Admins sehen die
+    Ablehnung und lösen sie über identity_override."""
+    sub = f"pytest-{uuid.uuid4().hex}"
+    cleanup_login.append(sub)
+    with owner.connect() as c:
+        mid, addr, known = c.execute(text("""SELECT m.id, e.email_normalized, m.zitadel_sub FROM member_email e
+                                             JOIN member m ON m.id = e.member_id
+                                             WHERE m.status = 'active' AND m.zitadel_sub IS NOT NULL
+                                               AND m.app_blocked_at IS NULL
+                                               AND (SELECT count(*) FROM member_email x
+                                                    WHERE x.email_normalized = e.email_normalized) = 1
+                                             LIMIT 1""")).one()
+    with pytest.raises(Problem) as e:
+        match_member({"sub": sub, "email": addr, "email_verified": True})
+    assert e.value.code == "member_conflict"
+    with owner.connect() as c:
+        row = c.execute(text("""SELECT member_ids, resolved_at FROM sync_conflict
+                                WHERE kind = 'login_rejected' AND key = :s"""), {"s": sub}).one()
+        assert row == ([mid], None)
+        assert c.execute(text("SELECT zitadel_sub FROM member WHERE id = :m"), {"m": mid}).scalar() == known
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES (:s, :m, :a)"),
+                  {"s": sub, "m": mid, "a": ADA})
+    assert match_member({"sub": sub, "email": addr, "email_verified": True}) == mid
+    assert match_member({"sub": known, "email": addr, "email_verified": True}) == mid  # die bekannte geht weiter
 
 
 def test_api_cannot_write_member_email_or_override(api_engine):
@@ -708,6 +753,17 @@ def test_rest_easyverein_needs_token_and_dry_run(client, restore_source):
     assert api(client, ADA, "POST", "/runs", {"dry_run": False}).json()["code"] == "dry_run_required"
 
 
+def test_rest_new_easyverein_url_drops_the_token(client, restore_source):
+    """M3: Das Token gehört zur Adresse von easyVerein; eine neue Adresse braucht ein neues Token."""
+    assert api(client, ADA, "PUT", "", {"kind": "easyverein", "token": "t" * 40}).json()["has_token"] is True
+    r = api(client, ADA, "PUT", "", {"kind": "easyverein",
+                                      "config": {"easyverein_url": "https://ev.example.org/api/v2.0"}}).json()
+    assert r["has_token"] is False
+    r = api(client, ADA, "PUT", "", {"kind": "easyverein", "token": "u" * 40,
+                                      "config": {"easyverein_url": "https://ev.example.org/api/v2.0"}}).json()
+    assert r["has_token"] is True
+
+
 def test_rest_resolve_login_conflict(client, owner):
     """Abgelehnte Anmeldung (Seed) einem Mitglied zuordnen: protokolliertes Override, Login landet dort."""
     with owner.connect() as c:
@@ -729,6 +785,27 @@ def test_rest_resolve_login_conflict(client, owner):
             c.execute(text("DELETE FROM identity_override WHERE zitadel_sub = 'seed-unbekannt'"))
             c.execute(text("""UPDATE sync_conflict SET resolved_at = NULL, resolved_by = NULL, resolution = NULL
                               WHERE id = :id"""), {"id": cid})
+
+
+def test_cleanup_deletes_old_conflicts(owner):
+    """M4: Erledigte Konflikte 30 Tage nach der Erledigung löschen; abgelehnte Anmeldungen schließen nach 30 Tagen
+    und fallen 30 Tage später weg (höchstens 60 Tage)."""
+    ids = {k: uuid7() for k in ("done_old", "done_new", "login_old", "login_new")}
+    rows = [("done_old", "login_rejected", "now() - interval '31 days'", "now() - interval '61 days'"),
+            ("done_new", "no_email", "now() - interval '29 days'", "now() - interval '29 days'"),
+            ("login_old", "login_rejected", "NULL", "now() - interval '31 days'"),
+            ("login_new", "login_rejected", "NULL", "now() - interval '29 days'")]
+    with owner.begin() as c:
+        for key, kind, resolved, seen in rows:
+            c.execute(text(f"""INSERT INTO sync_conflict (id, kind, key, detail, resolved_at, last_seen_at)
+                               VALUES (:id, :k, :key, 'Pytest', {resolved}, {seen})"""),
+                      {"id": ids[key], "k": kind, "key": f"pytest-{ids[key]}"})
+        member_sync.cleanup(c)
+        left = {r.id: r.resolved_at for r in c.execute(text("SELECT id, resolved_at FROM sync_conflict "
+                                                            "WHERE id = ANY(:i)"), {"i": list(ids.values())})}
+        c.execute(text("DELETE FROM sync_conflict WHERE id = ANY(:i)"), {"i": list(ids.values())})
+    assert set(left) == {ids["done_new"], ids["login_old"], ids["login_new"]}
+    assert left[ids["login_old"]] is not None and left[ids["login_new"]] is None
 
 
 def test_cleanup_job(owner):
