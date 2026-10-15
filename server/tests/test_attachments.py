@@ -16,6 +16,8 @@ import dataclasses
 import io
 import json
 import math
+import subprocess
+import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from urllib.parse import urlsplit
@@ -110,6 +112,15 @@ def png(w: int = 64, h: int = 64) -> bytes:
 
 
 PDF = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
+
+
+def real_pdf(w: int = 600, h: int = 800) -> bytes:
+    """Gültiges einseitiges PDF (Pillow), das pdftoppm rendern kann."""
+    out = io.BytesIO()
+    im = Image.new("RGB", (w, h), "#ffffff")
+    im.paste((9, 82, 145), (0, 0, w, h // 4))
+    im.save(out, "PDF")
+    return out.getvalue()
 
 
 def track(n: int, *, lat0: float = 49.0, lon0: float = 8.4, step_deg: float = 0.0001, rise: float = 0.0,
@@ -303,6 +314,35 @@ def test_gpx_segments_and_trim():
         gpx.trim(gpx.parse(track(40)).segments)  # 430 m: kürzer als zweimal 300 m
 
 
+def test_pdf_preview_first_page():
+    info = files.process(real_pdf(), "Plan.pdf", "attachment")
+    assert (info["kind"], info["mime"], info["preview_status"]) == ("file", "application/pdf", "pending")
+    assert files.process(b"PK\x03\x04" + bytes(64), "a.zip", "attachment").get("preview_status") is None
+    im = Image.open(io.BytesIO(files.pdf_preview(real_pdf())))
+    assert im.format == "WEBP" and im.size == (384, 512)  # Hochformat, längere Seite 512
+    assert im.getpixel((10, 10))[2] > 120 and im.getpixel((10, 500))[0] > 240  # oben blau, unten weiß: erste Seite
+
+
+def test_pdf_preview_limits(monkeypatch):
+    """Kaputte und zu aufwendige PDFs scheitern sauber (der Worker setzt dann `failed` und läuft weiter)."""
+    with pytest.raises((subprocess.SubprocessError, OSError)):
+        files.pdf_preview(b"%PDF-1.4\n" + b"kein pdf " * 200)
+    monkeypatch.setattr(files, "PDF_TIMEOUT_S", 0.001)
+    with pytest.raises(subprocess.TimeoutExpired):
+        files.pdf_preview(real_pdf())
+    monkeypatch.setattr(files, "PDF_TIMEOUT_S", 20)
+    monkeypatch.setattr(files, "PDF_MEMORY", 4 * 1024 * 1024)  # pdftoppm startet mit 4 MB Adressraum nicht
+    with pytest.raises((subprocess.SubprocessError, OSError)):
+        files.pdf_preview(real_pdf())
+    monkeypatch.setattr(files, "PDF_MEMORY", 512 * 1024 * 1024)
+    # riesige Seite (600 × 800 Pixel bei 1 dpi = 15 × 20 m): -scale-to begrenzt das Rendern, also schnell und klein
+    out = io.BytesIO()
+    Image.new("RGB", (600, 800), "#ffffff").save(out, "PDF", resolution=1)
+    start = time.time()
+    assert max(Image.open(io.BytesIO(files.pdf_preview(out.getvalue()))).size) == 512
+    assert time.time() - start < 10
+
+
 # ---------------------------------------------------------------- Ohne S3 (App im Prozess)
 
 
@@ -321,6 +361,7 @@ def test_without_s3_no_attachments(monkeypatch):
     assert r.json()["detail"] == "Anhänge sind auf diesem Server nicht eingerichtet"
     assert api.get(f"/api/v1/files/{uuid7()}/url", headers=h).status_code == 503
     assert files.purge_files() == 0
+    assert files.make_previews() == 0
 
 
 # ---------------------------------------------------------------- Rechte und Grenzen (ohne S3)
@@ -649,6 +690,41 @@ def test_purge_removes_objects(client, owner, rudel, s3):
     assert one(owner, "SELECT count(*) AS n FROM file WHERE id = ANY(:f)", f=[fid, orphan]).n == 0
     for key in (files.object_key(fid, "full"), files.object_key(fid, "preview"), files.object_key(orphan, "full")):
         assert not s3.exists(key), key
+
+
+def wait_for(owner, sql: str, timeout: float = 30, **p):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        files.make_previews()  # der Worker des Stacks kann schneller sein; geprüft wird nur das Ergebnis
+        row = one(owner, sql, **p)
+        if row is not None:
+            return row
+        time.sleep(0.5)
+    raise AssertionError(f"nicht erreicht: {sql}")
+
+
+def test_pdf_preview_in_worker(client, owner, rudel, s3):
+    up = upload(client, MIA, real_pdf(), "Plan.pdf").json()
+    bad = upload(client, MIA, b"%PDF-1.4\n" + b"kaputt " * 300, "Kaputt.pdf").json()
+    assert up["has_preview"] is False and up["mime"] == "application/pdf"
+    conv = channel_of(owner, rudel)
+    aid, bid = uuid7(), uuid7()
+    ok(add(client, MIA, UUID(up["file_id"]), "message", message(client, MIA, conv), aid))
+    ok(add(client, MIA, UUID(bad["file_id"]), "message", message(client, MIA, conv), bid))
+    wait_for(owner, "SELECT 1 AS x FROM attachment WHERE id = :a AND has_preview", a=aid)
+    wait_for(owner, "SELECT 1 AS x FROM file WHERE id = :f AND preview_status = 'failed'", f=UUID(bad["file_id"]))
+    assert one(owner, "SELECT has_preview FROM attachment WHERE id = :a", a=bid).has_preview is False
+    r = file_url(client, OLE, aid, variant="preview")
+    assert r.status_code == 200, r.text
+    im = Image.open(io.BytesIO(fetch(client, r.json()["url"]).content))
+    assert im.format == "WEBP" and max(im.size) == 512
+    assert file_url(client, OLE, bid, variant="preview").status_code == 422  # ohne Vorschau keine Variante
+    # später angehängt: übernimmt die schon fertige Vorschau
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM attachment WHERE id = :a"), {"a": aid})
+    again = uuid7()
+    ok(add(client, MIA, UUID(up["file_id"]), "message", message(client, MIA, conv), again))
+    assert attachment(owner, again).has_preview is True
 
 
 def test_route_upload_and_trim(client, owner, rudel, s3):

@@ -1252,12 +1252,13 @@ def attachments_fixture() -> None:
                         store.put(files.object_key(fid, v), b, mime)
             size = len(info["variants"]["512" if purpose == "avatar" else "full"][0])
             route = info["route"]
+            # PDF: Vorschau rendert der Worker (nur mit S3, sonst gibt es die Datei nicht)
             conn.execute("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, width, height,
-                                              key_base, variants, route)
-                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                                              key_base, variants, route, preview_status)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
                          (fid, by, info["kind"], purpose, info["mime"], size, info["name"], info["width"],
                           info["height"], files.object_key(fid, "").rstrip("/"), Jsonb(sorted(info["variants"])),
-                          Jsonb(route) if route else None))
+                          Jsonb(route) if route else None, info.get("preview_status") if store else None))
             done = conn.execute(
                 """INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name, width, height,
                                            has_preview, sort, created_by)

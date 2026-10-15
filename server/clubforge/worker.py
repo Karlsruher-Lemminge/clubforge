@@ -18,7 +18,7 @@ from sqlalchemy import Connection, text
 from .db import engine
 from .delivery import deliver_once
 from .events import materialize_all
-from .files import purge_files
+from .files import make_previews, purge_files
 from .ids import uuid7
 from .news import publish_due
 from .notify import notifications, reminders_once
@@ -135,7 +135,7 @@ def main() -> None:
     url = engine.url.set(drivername="postgresql").render_as_string(hide_password=False)
     listen = psycopg.connect(url, autocommit=True)
     listen.execute("LISTEN cf_outbox")
-    last_window = last_reminders = 0.0
+    last_window = last_reminders = last_previews = 0.0
     log.info("Worker gestartet")
     while not stop:
         try:
@@ -155,6 +155,12 @@ def main() -> None:
                     log.exception("Fehler beim Löschen von Dateien")
                 reminders_once()
                 last_reminders = time.time()
+            if time.time() - last_previews > 5:
+                try:  # PDF-Vorschau: kurzer Takt, damit sie bald nach dem Upload da ist; Grenzen je Datei in files.py
+                    make_previews()
+                except Exception:
+                    log.exception("Fehler bei der PDF-Vorschau")
+                last_previews = time.time()
             # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
             if publish_due():
                 log.info("geplante Neuigkeiten veröffentlicht")

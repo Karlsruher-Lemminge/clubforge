@@ -8,6 +8,8 @@ hochladende Person). `attachment.add` hängt sie danach an einen Besitzer, auch 
   Profilbilder quadratisch aus der Mitte zugeschnitten, 512 und 128 px (F-MEM-04; Zuschneiden in der App fehlt noch).
 - GPX: bereinigt und beim Upload ausgewertet (`gpx.py`); bösartige Dateien (DTD, Entitäten) werden abgelehnt,
   unlesbare bleiben als Anhang mit `route.status = failed` (F-EVT-11 AK6).
+- PDF: die Vorschau der ersten Seite rendert der Worker (`make_previews`, pdftoppm mit Zeit-, Speicher- und
+  Größenlimit, ohne Shell), danach `attachment.has_preview`; scheitert es, bleibt die Datei ohne Vorschau.
 - Download: `GET /files/{id}/url` liefert eine 5 Minuten gültige URL ohne Header: vorsigniert zum S3-Endpunkt
   (`CF_S3_PRESIGN`, Hetzner) oder, wenn Clients S3 nicht erreichen (VaultS3 im internen Netz), eine signierte
   API-URL, über die die API die Datei durchreicht. So funktionieren Bild-Tags, native Bilder und Downloads gleich,
@@ -21,8 +23,13 @@ import io
 import json
 import logging
 import re
+import resource
+import shutil
+import subprocess
+import tempfile
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Literal
 from urllib.parse import quote, urlencode
 from uuid import UUID
@@ -158,8 +165,10 @@ def process(data: bytes, name: str, purpose: str) -> dict:
     if ext == ".gpx" or gpx.looks_like_gpx(data):
         return _process_gpx(data, name)
     if data.startswith(b"%PDF-"):
-        mime = "application/pdf"
-    elif data.startswith(b"PK\x03\x04"):
+        return {"kind": "file", "mime": "application/pdf", "name": name, "width": None, "height": None,
+                "variants": {"full": (data, "application/pdf")}, "route": None, "had_timestamps": False,
+                "preview_status": "pending"}
+    if data.startswith(b"PK\x03\x04"):
         mime = OFFICE.get(ext, "application/zip")
     elif data.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1") and ext in OLE:
         mime = OLE[ext]
@@ -238,10 +247,11 @@ async def upload(request: Request, p: CurrentPrincipal, name: str = "Datei",
     route = info["route"]
     with tx(p.member_id) as conn:
         conn.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, width, height,
-                                               key_base, variants, route)
+                                               key_base, variants, route, preview_status)
                              VALUES (:id, :by, :k, :pu, :m, :s, :n, :w, :h, :kb, CAST(:v AS jsonb),
-                                     CAST(:r AS jsonb))"""),
+                                     CAST(:r AS jsonb), :ps)"""),
                      {"id": file_id, "by": p.member_id, "k": info["kind"], "pu": purpose, "m": info["mime"],
+                      "ps": info.get("preview_status"),
                       "s": size, "n": info["name"], "w": info["width"], "h": info["height"],
                       "kb": object_key(file_id, "").rstrip("/"), "v": _json(sorted(info["variants"])),
                       "r": _json({**route, "had_timestamps": info["had_timestamps"]}) if route else None})
@@ -262,7 +272,7 @@ def _json(v) -> str | None:
 def _variants(a) -> tuple[str, ...]:
     if a.kind == "image":
         return ("512", "128") if a.owner_type == "member" else ("full", "preview")
-    return ("full",)
+    return ("full", "preview") if a.has_preview else ("full",)  # PDF mit Vorschau der ersten Seite
 
 
 def _url_key() -> bytes:
@@ -277,8 +287,8 @@ def _url_sig(fid: UUID, variant: str, download: bool, exp: int, name: str) -> st
 
 def _visible_attachment(p, attachment_id: UUID):
     with tx(p.member_id) as conn:
-        a = conn.execute(text("SELECT id, file_id, owner_type, kind, mime, name FROM attachment WHERE id = :a"),
-                         {"a": attachment_id}).one_or_none()
+        a = conn.execute(text("""SELECT id, file_id, owner_type, kind, mime, name, has_preview FROM attachment
+                                 WHERE id = :a"""), {"a": attachment_id}).one_or_none()
     if a is None:
         raise Problem(404, "not_found", "Anhang nicht gefunden")
     return a
@@ -533,6 +543,69 @@ def purge_files(now: datetime | None = None, batch: int = 200) -> int:
             n += 1
     if n:
         log.info("%d Dateien gelöscht", n)
+    return n
+
+
+# ---------------------------------------------------------------- Worker: PDF-Vorschau
+
+PDFTOPPM = shutil.which("pdftoppm") or "/usr/bin/pdftoppm"
+PDF_TIMEOUT_S = 20  # Wanduhr je Datei; danach wird pdftoppm beendet
+PDF_CPU_S = 15
+PDF_MEMORY = 512 * 1024 * 1024  # Adressraum von pdftoppm
+PDF_OUTPUT = 64 * 1024 * 1024  # größte Datei, die pdftoppm schreiben darf
+PDF_RENDER_PX = 1024  # längere Seite beim Rendern, danach WebP ≤ PREVIEW_PX
+
+
+def _pdf_limits() -> None:
+    """Im Kindprozess vor exec: Grenzen gegen bösartige PDFs (Endlosschleifen, Speicher, riesige Ausgabe)."""
+    resource.setrlimit(resource.RLIMIT_AS, (PDF_MEMORY, PDF_MEMORY))
+    resource.setrlimit(resource.RLIMIT_CPU, (PDF_CPU_S, PDF_CPU_S))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (PDF_OUTPUT, PDF_OUTPUT))
+
+
+def pdf_preview(data: bytes) -> bytes:
+    """Erste Seite als WebP (≤ 512 px). Feste Argumente, keine Shell, kein Netz (poppler lädt nichts nach), eigenes
+    Temp-Verzeichnis; wirft bei jedem Fehler (kaputt, Zeit- oder Speicherlimit)."""
+    with tempfile.TemporaryDirectory(prefix="cf-pdf-") as d:
+        src, out = Path(d) / "in.pdf", Path(d) / "page"
+        src.write_bytes(data)
+        subprocess.run([PDFTOPPM, "-f", "1", "-l", "1", "-singlefile", "-scale-to", str(PDF_RENDER_PX), "-png",
+                        str(src), str(out)],
+                       check=True, timeout=PDF_TIMEOUT_S, capture_output=True, stdin=subprocess.DEVNULL,
+                       env={"PATH": "/usr/bin:/bin"}, preexec_fn=_pdf_limits, cwd=d)
+        with Image.open(out.with_suffix(".png")) as im:
+            im.load()
+            return _webp(im.convert("RGB"), PREVIEW_PX)
+
+
+def make_previews(batch: int = 5) -> int:
+    """Offene PDF-Vorschauen rendern (`file.preview_status = pending`); ohne S3 nichts zu tun. Jede Datei in eigener
+    Transaktion, damit ein Fehler die anderen nicht aufhält."""
+    if not enabled():
+        return 0
+    c, n = Client(), 0
+    for _ in range(batch):
+        with engine.begin() as conn:
+            f = conn.execute(text("""SELECT id FROM file WHERE preview_status = 'pending' ORDER BY created_at LIMIT 1
+                                     FOR UPDATE SKIP LOCKED""")).one_or_none()
+            if f is None:
+                break
+            try:
+                preview = pdf_preview(c.get(object_key(f.id, "full")))
+            except (subprocess.SubprocessError, OSError, UnidentifiedImageError, ValueError,
+                    Image.DecompressionBombError) as e:
+                # auch FileNotFoundError (Objekt fehlt); S3 nicht erreichbar (StorageError) bleibt dagegen offen
+                log.info("PDF-Vorschau für %s nicht möglich: %s", f.id, type(e).__name__)
+                conn.execute(text("UPDATE file SET preview_status = 'failed' WHERE id = :f"), {"f": f.id})
+                continue
+            c.put(object_key(f.id, "preview"), preview, "image/webp")
+            conn.execute(text("""UPDATE file SET preview_status = 'ok',
+                                   variants = CASE WHEN variants ? 'preview' THEN variants
+                                                   ELSE variants || '["preview"]' END
+                                 WHERE id = :f"""), {"f": f.id})
+            conn.execute(text("UPDATE attachment SET has_preview = true, updated_at = now() WHERE file_id = :f"),
+                         {"f": f.id})
+            n += 1
     return n
 
 
