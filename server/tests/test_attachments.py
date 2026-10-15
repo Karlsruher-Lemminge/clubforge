@@ -3,7 +3,8 @@
 Drei Gruppen:
 - Verarbeitung (Typ, Größe, EXIF, GPX) als reine Funktionen, ohne Stack.
 - Rechte, Grenzen, Bucket-Spalten, Löschen und Benachrichtigungen über Commands: die Datei-Zeile legen die Tests
-  direkt an (wie nach einem Upload), dafür braucht es kein S3.
+  direkt an (wie nach einem Upload). Ohne S3 ist das Modul „Anhänge“ aus und die Commands antworten
+  `module_disabled`; diese Tests laufen deshalb nur mit S3 (CI, Testsystem).
 - Upload, Download, Kürzen und das Löschen aus S3 nur, wenn der Stack S3 eingerichtet hat (Manifest
   `attachments`), sonst übersprungen. Das Verhalten ohne S3 prüft ein Test mit der App im Prozess.
 
@@ -27,7 +28,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import text
 
-from clubforge import files, gpx, manifest
+from clubforge import club_config, files, gpx, manifest
 from clubforge.config import S3, settings
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
@@ -333,6 +334,14 @@ def test_without_s3_no_attachments(monkeypatch):
 
 
 # ---------------------------------------------------------------- Rechte und Grenzen (ohne S3)
+
+
+@pytest.fixture(autouse=True)
+def _module_available(request):
+    """Ohne S3 ist das Modul „Anhänge“ aus (club_config.unavailable): Commands antworten dann `module_disabled`
+    (test_admin_config). Die Tests mit Commands brauchen deshalb einen Stack mit S3 wie in der CI."""
+    if "client" in request.fixturenames and "attachments" in club_config.unavailable():
+        pytest.skip("Anhänge ohne S3 nicht verfügbar")
 
 
 def test_attach_rights_and_idempotence(client, owner, rudel):

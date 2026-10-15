@@ -1,15 +1,17 @@
 """Instanz-Manifest (SPEC-plattform § 5.1): öffentlich, ohne Login, ohne Mitgliederdaten.
 
 Die App lädt es unter `/.well-known/clubforge.json`, um einen Verein zu verbinden (Name, Farben, Anmeldung,
-Endpunkte). Der Instanz-Host ist der Vertrauensanker; deshalb nur Werte aus der Server-Konfiguration."""
+Endpunkte). Der Instanz-Host ist der Vertrauensanker; deshalb nur Werte aus der Server-Konfiguration: die
+Vereinskonfiguration aus dem Admin-Bereich (Datenbank) vor den Startwerten aus der Umgebung (SPEC-plattform § 4.2)."""
 
 import hashlib
 import json
 
 from fastapi import APIRouter, Request, Response
 
+from . import club_config
 from .auth import oidc
-from .config import SERVER_VERSION, Settings, settings
+from .config import SERVER_VERSION, Club, Settings, settings
 
 router = APIRouter()
 
@@ -22,40 +24,63 @@ def _url(base: str, value: str) -> str | None:
     return base.rstrip("/") + value if value.startswith("/") else value
 
 
-def build_manifest(s: Settings, oidc: dict) -> dict:
-    """Reine Funktion aus Konfiguration und OIDC-Einrichtung; kein Zugriff auf die Datenbank."""
+def _terms(cfg: dict, club: Club) -> dict[str, str]:
+    """Begriffe als `<begriff>.one/other/gender/compound` (die App bildet daraus Artikel und Fälle)."""
+    out: dict[str, str] = {}
+    for key, g in club_config.terms(cfg, club).items():
+        out |= {f"{key}.one": g.one, f"{key}.other": g.other, f"{key}.gender": g.gender}
+        if g.compound_override:
+            out[f"{key}.compound"] = g.compound_override
+    return out
+
+
+def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
+    """Reine Funktion aus Konfiguration, Vereinskonfiguration (`club_config.load`) und OIDC-Einrichtung."""
+    cfg = cfg or {}
+    b = cfg.get("brand") or {}
     c = s.club
-    logo = _url(s.public_url, c.logo)
+
+    def asset(key: str, env: str) -> str | None:
+        return f"{s.public_url.rstrip('/')}/api/v1/branding/{b[key]}" if b.get(key) else _url(s.public_url, env)
+
+    def color(key: str, env: str) -> str:
+        return b.get(key) or env
+
+    logo = asset("logo", c.logo)
+    name = b.get("name") or c.name
     return {
         "schema": SCHEMA,
         "server_version": SERVER_VERSION,
         "min_app_version": c.min_app_version,
         "club": {
-            "name": c.name,
-            "short_name": c.short_name,
-            "app_name": c.name,
+            "name": name,
+            "short_name": b.get("short_name") or (c.short_name if not b.get("name") else name),
+            "app_name": name,
             "locale_default": "de",
             "locales": ["de"],
             "timezone": s.tz,
             "logo": logo,
-            "favicon": _url(s.public_url, c.favicon),
-            "wordmark": {"light": _url(s.public_url, c.logo_light), "dark": logo},
+            "favicon": asset("favicon", c.favicon),
+            "wordmark": {"light": asset("logo_light", c.logo_light), "dark": logo},
         },
         "theme": {
-            "light": {"primary": c.primary, "navy": c.dark, "accent": c.accent, "signal": c.signal},
-            "dark": {"primary": c.primary_dark or c.accent, "navy": c.header_dark, "accent": c.accent,
-                     "signal": c.signal_dark, "background": c.dark},
+            "light": {"primary": color("primary", c.primary), "navy": color("dark", c.dark),
+                      "accent": color("accent", c.accent), "signal": color("signal", c.signal)},
+            "dark": {"primary": color("primary_dark", c.primary_dark) or color("accent", c.accent),
+                     "navy": color("header_dark", c.header_dark), "accent": color("accent", c.accent),
+                     "signal": color("signal_dark", c.signal_dark), "background": color("dark", c.dark)},
             "fonts": {"heading": "Fjalla One", "body": "Lato"},
         },
-        "terms": {"de": {"group.one": c.group_one, "group.other": c.group_other, "group.gender": c.group.gender,
-                        **({"group.compound": c.group_compound} if c.group_compound else {})}},
+        "terms": {"de": _terms(cfg, c)},
         "auth": {
             "issuer": oidc["issuer"],
             "client_id_native": oidc["native"]["client_id"],
             "redirect_uri_native": s.native_redirect_uri,
         },
         "endpoints": {"api": f"{s.public_url.rstrip('/')}/api/v1", "sync": s.sync_url.rstrip("/")},
-        "modules": list(c.modules),
+        "modules": [m for m, on in club_config.modules(cfg, c).items() if on],
+        # Module, die dieser Server technisch nicht anbieten kann (Anhänge ohne S3); der Admin-Bereich zeigt den Grund
+        "unavailable": sorted(club_config.unavailable(s)),
         # Anhänge, Bilder und Strecken nur mit Object Storage (CF_S3_*); ohne blendet die App alle Knöpfe dafür aus
         "attachments": s.s3.enabled,
     }
@@ -63,7 +88,8 @@ def build_manifest(s: Settings, oidc: dict) -> dict:
 
 @router.get("/.well-known/clubforge.json", include_in_schema=False)
 def well_known(request: Request) -> Response:
-    body = json.dumps(build_manifest(settings, oidc()), ensure_ascii=False, separators=(",", ":")).encode()
+    m = build_manifest(settings, oidc(), club_config.cached())
+    body = json.dumps(m, ensure_ascii=False, separators=(",", ":")).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:32] + '"'
     headers = {"ETag": etag, "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*"}
     if request.headers.get("if-none-match") == etag:

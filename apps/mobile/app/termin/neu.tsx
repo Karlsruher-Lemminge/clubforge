@@ -1,9 +1,10 @@
 /** Termin oder Serie anlegen (F-EVT-03). Online-only: Die Serie berechnet der Server. Aus einer Terminfindung
  *  (F-POLL-02 AK4) vorbelegt; dann legt `poll.create_event` den Termin an und merkt auf Wunsch alle mit „Ja“ vor. */
-import { uuid7 } from '@clubforge/core';
+import { eventDefaultsOf, uuid7 } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { useClubConfig } from '../../src/club-config';
 import { errorText, runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { EventForm, type EventValues, toFields } from '../../src/ui/event-form';
@@ -22,6 +23,7 @@ export default function EventNew() {
   const { rudel, poll } = p;
   const [error, setError] = useState<string | null>(null);
   const [commitYes, setCommitYes] = useState(true);
+  const defaults = eventDefaultsOf(useClubConfig());
   const initial: EventValues = {
     title: p.title ?? '',
     description: '',
@@ -36,9 +38,11 @@ export default function EventNew() {
     responsible_ids: [],
     capacity: '',
     min_participants: '',
-    waitlist: true,
+    waitlist: defaults.waitlist,
     allow_maybe: true,
     participants_visibility: 'all',
+    allow_guests: defaults.allow_guests,
+    rsvp_deadline_min: defaults.rsvp_deadline_min,
   };
   const create = (v: EventValues) => {
     const event = { id: uuid7(), ...toFields(v) };

@@ -1485,6 +1485,16 @@ def e2e_fixture() -> None:
         conn.execute("""UPDATE system_notice SET cancelled_at = now(), updated_at = now()
                         WHERE cancelled_at IS NULL AND message LIKE 'E2E %%'""")
         conn.execute("DELETE FROM notification WHERE type = 'maintenance_announced' AND body LIKE '%%E2E %%'")
+        # Admin-Bereich: Begriffe und Module zurück auf den Startwert (E2E 26 ändert sie)
+        conn.execute("DELETE FROM club_setting WHERE key IN ('terms', 'modules')")
+        # Admin-Bereich: fiktive Person ohne Anmeldung zum Sperren und Entsperren (E2E 26), ungesperrt
+        sina = stable("member", "e2e-sperrprobe")
+        conn.execute("""INSERT INTO member (id, display_name, first_name, last_name, email, status)
+                        VALUES (%s, 'Sina Sperrprobe', 'Sina', 'Sperrprobe', 'sina.sperrprobe@example.org', 'active')
+                        ON CONFLICT (id) DO UPDATE SET app_blocked_at = NULL, app_blocked_reason = NULL,
+                                                       is_club_admin = false, updated_at = now()""", (sina,))
+        conn.execute("""UPDATE member_sanction SET lifted_at = now(), updated_at = now()
+                        WHERE member_id = %s AND lifted_at IS NULL""", (sina,))
         # Rudel für F-RUD: Tom ist Admin; Beitritt sofort bzw. auf Anfrage
         for key, name, vis in (("offen", "E2E Offen", "open"), ("anfrage", "E2E Anfrage", "request")):
             rid = stable("e2e-rudel", run, key)
@@ -1558,6 +1568,37 @@ def maintenance_fixture() -> None:
         conn.commit()
     print(f"Wartung, Hinweise und Gäste ergänzt ({len(occs)} Termine mit Gästen)")
 
+
+# Vereinsinhalt gehört in die Konfiguration, nicht in den Produktcode (SPEC-plattform § 4.2): Sportarten, Info-Seiten,
+# Menü-Links und Synonyme der Suche des Testvereins
+SEED_DISCIPLINES = [("schwimmen", "Schwimmen"), ("rad", "Radsport"), ("laufen", "Laufen"), ("triathlon", "Triathlon"),
+                    ("langlauf", "Skilanglauf"), ("mountainbike", "Mountainbike"), ("freiwasser", "Freiwasser"),
+                    ("kraft", "Kraft"), ("wandern", "Wandern")]
+
+
+def admin_fixture() -> None:
+    """Vereinskonfiguration des Testvereins (Admin-Bereich). Begriffe, Marke und Module bleiben beim Startwert.
+    Setzt die Werte bei jedem Lauf neu."""
+    ada = stable("member", PERSONAS["ada"][0])
+    values = {
+        "profile": {"disciplines": [{"id": i, "label": label} for i, label in SEED_DISCIPLINES]},
+        "info_pages": {"pages": [
+            {"id": "verein", "title": "Über den Verein",
+             "body": "Wir sind ein **fiktiver** Testverein. Training gibt es fast jeden Tag, Gäste sind willkommen.\n\n"
+                     "- Training: siehe Termine\n- Fragen: an den Vorstand"},
+            {"id": "hallenordnung", "title": "Hallenordnung",
+             "body": "Bitte nur mit sauberen Hallenschuhen. Das Licht macht aus, wer zuletzt geht."}]},
+        "menu_links": {"links": [{"title": "Satzung (Beispiel)", "url": "https://example.org/satzung"}]},
+        "search": {"synonyms": [["rad", "fahrrad", "radsport"], ["schwimmen", "schwimmtraining", "bahnen"]]},
+    }
+    with connect() as conn:
+        for key, value in values.items():
+            conn.execute("""INSERT INTO club_setting (id, key, value, updated_by) VALUES (%s, %s, %s, %s)
+                            ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = now()""",
+                         (stable("club_setting", key), key, json.dumps(value, ensure_ascii=False), ada))
+        conn.commit()
+    print("Vereinskonfiguration ergänzt")
+
 if __name__ == "__main__":
     match sys.argv[1:]:
         case ["e2e"]:
@@ -1576,6 +1617,8 @@ if __name__ == "__main__":
             rides_fixture()
         case ["maintenance"]:
             maintenance_fixture()
+        case ["admin"]:
+            admin_fixture()
         case ["polls"]:
             polls_fixture()
         case ["news"]:
@@ -1592,6 +1635,7 @@ if __name__ == "__main__":
             rides_fixture()
             profiles_fixture()
             notifications_fixture()
+            admin_fixture()
             maintenance_fixture()
             polls_fixture()
             news_fixture()

@@ -51,6 +51,8 @@ export interface ClubManifest {
   modules: string[];
   /** Server nimmt Anhänge, Bilder und Strecken an; `false` blendet die Knöpfe aus, vorhandene Anhänge bleiben sichtbar. */
   attachments: boolean;
+  /** Module, die der Server technisch nicht anbieten kann (z. B. Anhänge ohne S3); die Verwaltung zeigt den Grund. */
+  unavailable?: string[];
 }
 
 /** Heutiges Aussehen der App; fehlende Felder im Manifest werden damit gefüllt. */
@@ -186,6 +188,7 @@ export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
     endpoints: { api: httpsUrl(endpoints.api), sync: httpsUrl(endpoints.sync) },
     modules: Array.isArray(raw.modules) ? raw.modules.filter((m): m is string => typeof m === 'string') : [],
     attachments: raw.attachments === true,
+    unavailable: Array.isArray(raw.unavailable) ? raw.unavailable.filter((m): m is string => typeof m === 'string') : [],
   };
 }
 

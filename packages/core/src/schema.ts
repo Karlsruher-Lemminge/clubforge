@@ -456,6 +456,9 @@ const system_notice = new Table({ message: column.text, level: column.text, expi
 /** Lokal: weggeklickte Hinweise (ID des Fensters bzw. Hinweises). */
 const dismissed_banner = new Table({ dismissed_at: column.text }, { localOnly: true });
 
+/** Vereinskonfiguration (SPEC-plattform § 4.2): ein Schlüssel je Zeile, Wert als JSON (club-config.ts). */
+const club_setting = new Table({ key: column.text, value: column.text, updated_at: column.text }, { indexes: { key: ['key'] } });
+
 export const AppSchema = new Schema({
   member,
   member_profile_field,
@@ -507,6 +510,7 @@ export const AppSchema = new Schema({
   maintenance_window,
   system_notice,
   dismissed_banner,
+  club_setting,
 });
 
 export type Database = (typeof AppSchema)['types'];

@@ -82,6 +82,8 @@ streams:
       - SELECT id, message, level, expires_at, created_by, cancelled_at, created_at, updated_at FROM system_notice WHERE auth.user_id() IN me_ok
       # aktuelle Verhaltensregeln (F-CHAT-08 AK10)
       - SELECT id, version, body, contact, updated_at FROM club_rules WHERE auth.user_id() IN me_ok
+      # Vereinskonfiguration (SPEC-plattform § 4.2, Migration 0023): Begriffe, Marke, Module, Standardwerte …
+      - SELECT id, key, value, created_at, updated_at FROM club_setting WHERE auth.user_id() IN me_ok
 
   # Kopfdaten aller nicht privaten Rudel inkl. Mitgliederzahl (F-RUD-01/03); member_count pflegt ein Trigger
   rudel_public:

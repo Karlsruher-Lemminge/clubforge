@@ -6,6 +6,8 @@ from sqlalchemy import text
 from . import (
     auth,
     chats,
+    club_admin,
+    club_config,
     commands,
     events,
     files,
@@ -37,7 +39,7 @@ app.add_exception_handler(Problem, problem_handler)
 app.include_router(auth.router)
 app.include_router(commands.router)
 app.include_router(search.router)
-app.include_router(ical.router)
+app.include_router(ical.router, dependencies=[club_config.module_gate("ical")])
 app.include_router(events.router)
 app.include_router(chats.router)
 app.include_router(profile.router)
@@ -46,8 +48,11 @@ app.include_router(version.router)
 app.include_router(push.router)
 app.include_router(mail.router)
 app.include_router(moderation.router)
-app.include_router(news.router)
-app.include_router(files.router)
+app.include_router(news.router, dependencies=[club_config.module_gate("news")])
+# ohne S3 antwortet files selbst mit 503 `attachments_off`; der Schalter der Verwaltung gilt zusätzlich
+app.include_router(files.router, dependencies=[club_config.module_gate("attachments", switch_only=True)])
+# Admin-Bereich (F-ADM): Mitglieder, Logos
+app.include_router(club_admin.router)
 
 
 @app.get("/api/v1/healthz")

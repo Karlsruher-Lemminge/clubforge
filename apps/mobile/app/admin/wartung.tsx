@@ -64,7 +64,7 @@ export default function MaintenanceAdmin() {
 
   if (!admin)
     return (
-      <DetailScreen testID="maintenance-admin" title="Wartung und Hinweise" back="/profil">
+      <DetailScreen testID="maintenance-admin" title="Wartung und Hinweise" back="/admin">
         <EmptyState>Diese Seite ist nur für Vereins-Admins.</EmptyState>
       </DetailScreen>
     );
@@ -79,7 +79,7 @@ export default function MaintenanceAdmin() {
       testID="maintenance-admin"
       title="Wartung und Hinweise"
       subtitle="Alle Geräte bekommen Wartungsfenster und Hinweise vorher per Sync und zeigen sie auch ohne Verbindung an."
-      back="/profil"
+      back="/admin"
     >
       <View style={{ maxWidth: 720, gap: 20 }}>
         {error ? <Text testID="admin-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}

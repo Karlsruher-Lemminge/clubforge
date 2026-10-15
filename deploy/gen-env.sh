@@ -218,9 +218,10 @@ CLUB_GROUP_ONE=${CLUB_GROUP_ONE:-}
 CLUB_GROUP_OTHER=${CLUB_GROUP_OTHER:-}
 CLUB_GROUP_GENDER=${CLUB_GROUP_GENDER:-}
 CLUB_GROUP_COMPOUND=${CLUB_GROUP_COMPOUND:-}
-# Kleinste App-Version, die dieser Server unterstützt (Manifest: min_app_version), und freigeschaltete Module
+# Kleinste App-Version, die dieser Server unterstützt (Manifest: min_app_version), und Startwert der Module (ohne
+# Angabe alle an; danach schalten Vereins-Admins sie im Admin-Bereich)
 # CF_MIN_APP_VERSION=0.1.0
-# CF_MODULES=events,rudel,chat,directory,notifications
+# CF_MODULES=rides,polls,news,attachments,guests,direct_messages,directory,ical
 # Rückleitung der nativen App nach dem Login; Standard org.clubforge.app:/oauth/<PUBLIC_HOST ohne Port>
 # NATIVE_REDIRECT_URI=
 

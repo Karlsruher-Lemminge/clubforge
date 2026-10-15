@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useAllTerms } from '../src/club-config';
 import { useSession } from '../src/session';
 import { CalendarDays, MessageCircle, Newspaper } from '../src/ui/icons';
 import { EmptyState, Group, ListRow, Screen, ScreenHeader, TextField } from '../src/ui/kit';
@@ -17,6 +18,7 @@ interface Hit {
 
 export default function Search() {
   const { auth } = useSession();
+  const terms = useAllTerms();
   const status = useStatus();
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<Hit[]>([]);
@@ -62,7 +64,7 @@ export default function Search() {
                 testID="search-hit"
                 icon={h.type === 'event' ? CalendarDays : h.type === 'news' ? Newspaper : MessageCircle}
                 title={h.title}
-                subtitle={h.snippet || (h.type === 'event' ? 'Termin' : h.type === 'news' ? 'Neuigkeit' : 'Nachricht')}
+                subtitle={h.snippet || (h.type === 'event' ? terms.event.one : h.type === 'news' ? 'Neuigkeit' : 'Nachricht')}
                 onPress={h.type === 'news' ? () => router.push(`/neuigkeiten/${h.id}`) : undefined}
               />
             ))}

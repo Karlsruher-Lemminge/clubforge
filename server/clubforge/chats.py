@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
-from . import authz, conduct
+from . import authz, club_config, conduct
 from . import events as event_cmds
 from .auth import CurrentPrincipal
 from .config import settings
@@ -334,6 +334,9 @@ def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
             raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
         conv = _lazy_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id, cmd.ride_id,
                           cmd.news_post_id)
+    club_config.require_conversation(conn, conv.kind)  # Modulschalter (Admin-Bereich)
+    if cmd.attachments:
+        club_config.require_module(conn, "attachments")
     _check_can_post(conn, actor, conv)
     if cmd.reply_to_id is not None:
         reply = conn.execute(

@@ -11,6 +11,7 @@ import { Plus } from '../src/ui/icons';
 import { OpenPolls } from '../src/ui/poll';
 import { RulesPrompt } from '../src/ui/report';
 import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
+import { useAllTerms, useModule, useModules } from '../src/club-config';
 import { NewsSection } from '../src/ui/news';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
 import { RouteBadge } from '../src/ui/occurrence-attachments';
@@ -26,6 +27,7 @@ function startOfWeek(d: Date) {
 }
 
 export default function Calendar() {
+  const modules = useModules();
   const wide = useWindowDimensions().width >= 900;
   const [mode, setMode] = useState<'list' | 'week'>('list');
   const canCreate = useCanCreateEvent();
@@ -51,8 +53,8 @@ export default function Calendar() {
         }
       />
       <RulesPrompt />
-      <NewsSection />
-      <OpenPolls />
+      {modules.news ? <NewsSection /> : null}
+      {modules.polls ? <OpenPolls /> : null}
       {wide && mode === 'week' ? <WeekView /> : <ListView />}
     </Screen>
   );
@@ -66,6 +68,7 @@ function ListView() {
     return { from: from.toISOString(), to: new Date(from.getTime() + 90 * DAY).toISOString() };
   });
   const { data, isLoading } = useUpcoming(range.from, range.to);
+  const terms = useAllTerms();
   const days = useMemo(() => {
     const map = new Map<string, UpcomingRow[]>();
     for (const o of data) {
@@ -75,7 +78,7 @@ function ListView() {
     return [...map.entries()];
   }, [data]);
 
-  if (!isLoading && data.length === 0) return <EmptyState>In den nächsten 90 Tagen steht kein Termin an.</EmptyState>;
+  if (!isLoading && data.length === 0) return <EmptyState>{`In den nächsten 90 Tagen steht ${terms.event.none.nom} an.`}</EmptyState>;
   return (
     <View style={{ gap: 20, maxWidth: 720 }}>
       {days.map(([day, items]) => (
@@ -108,6 +111,7 @@ function DaySection({ items }: { items: UpcomingRow[] }) {
 }
 
 function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
+  const rides = useModule('rides');
   const cancelled = !!o.cancelled_at;
   const where = o.location ?? '';
   const count = cancelled ? 'Abgesagt' : `${(o.going ?? 0) + (o.guests ?? 0)}${o.capacity ? `/${o.capacity}` : ''} dabei${o.waitlist ? `, ${o.waitlist} auf Warteliste` : ''}`;
@@ -128,7 +132,7 @@ function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
       subtitle={
         <View style={{ gap: 4 }}>
           <Text style={{ fontSize: FS.sm, color: t.muted }}>{[where, count].filter(Boolean).join(', ')}</Text>
-          {cancelled ? null : <RideHint o={o} />}
+          {cancelled || !rides ? null : <RideHint o={o} />}
           {cancelled ? null : <RouteBadge o={o} />}
           <GroupChips testID={`occ-groups-${o.id}`} groups={eventGroups(o)} />
         </View>

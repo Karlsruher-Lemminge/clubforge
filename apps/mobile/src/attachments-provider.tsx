@@ -3,16 +3,18 @@ import { useQuery } from '@powersync/react';
 import { type ReactNode, useCallback, useMemo } from 'react';
 
 import { type AttachmentsCtx, AttachmentsContext } from './attachment-context';
+import { useModule } from './club-config';
 import { fileUrl } from './files';
 import { useSession } from './session';
 
 /** Innerhalb einer angemeldeten Sitzung (braucht die lokale Datenbank). */
 export function AttachmentsProvider({ children }: { children: ReactNode }) {
-  const { auth, club } = useSession();
+  const { auth } = useSession();
   const photos = useQuery<{ member_id: string; id: string }>(Q_MEMBER_PHOTOS);
   const thumbs = useQuery<{ news_post_id: string; id: string }>(Q_NEWS_THUMBS);
   const getUrl = useCallback<AttachmentsCtx['getUrl']>((id, variant, download) => fileUrl(auth, id, variant, download), [auth]);
-  const enabled = !!club.manifest?.attachments;
+  // Server kann Anhänge (S3) und das Modul ist im Verein eingeschaltet (Verwaltung › Module)
+  const enabled = useModule('attachments');
   const avatars = useMemo(() => {
     // Mehrere Zeilen je Mitglied (Ersetzen noch nicht synchron): das neueste gewinnt, sortiert nach created_at
     const m = new Map<string, string>();

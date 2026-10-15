@@ -166,6 +166,36 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   nach 30 Tagen); entfernte Nachrichten nehmen ihre Anhänge über den Lösch-Trigger mit.
 - `0022` ist rein ergänzend: kein vorhandenes Objekt wird ersetzt.
 
+### Vereinskonfiguration und Module (Migration `0023`)
+
+- Was sich je Verein unterscheidet, ist Konfiguration, nie Code: `club_setting` (Schlüssel → JSON, im Stream `club` an
+  alle Mitglieder) mit dem Katalog in `server/clubforge/club_config.py` (pydantic, `CATALOG`); Spiegel und Lesehilfen in
+  `packages/core/src/club-config.ts`. Neuer Schlüssel: Modell in `CATALOG`, Typ in `ClubConfig`, Lesehilfe mit neutralem
+  Standard in beiden. Geschrieben wird nur über `config.set`/`config.unset` (Vereins-Admin, geprüft, `ClubConfigChanged`);
+  vereinsspezifische Startwerte (z. B. Sportarten) gehören in `seed.py`, nicht in den Code.
+- Lesen: im Request `club_config.load(conn)`, außerhalb (Manifest, `Club.group`) `club_config.cached()` (5 s). Das
+  Manifest legt die Marke aus der DB über die `CLUB_*`-Werte. Die App liest `useClubConfig()`, `useAllTerms()`
+  (`t.event.one`, `t.member.other` …) und `useModule('rides')` aus `apps/mobile/src/club-config.tsx`.
+- Module (`club_config.MODULES`): Ein neues Command eines Moduls gehört in `MODULE_COMMANDS`, ein REST-Router bekommt
+  `dependencies=[club_config.module_gate("…")]`, eine Teilfunktion ruft `require_module(conn, "…")`; Antwort ist
+  `Problem` `module_disabled`. Schreiben in Unterhaltungen eines Moduls (DM, Kommentare, Fahrt-Chat) prüft
+  `require_conversation` in `message.send`. Die App blendet aus, Daten bleiben und werden weiter synchronisiert.
+  `CF_MODULES` ist nur der Startwert. Was technisch nicht geht (Anhänge ohne S3), steht in `club_config.unavailable()`
+  und im Manifest unter `unavailable`; ein Router mit eigener technischer Antwort (files: 503 `attachments_off`)
+  prüft nur den Schalter (`module_gate(…, switch_only=True)`).
+- Logos liegen als `club_asset` (bytea, ≤ 512 KB, sha256) in der DB, Upload über `POST /api/v1/admin/assets`
+  (Magic Bytes; SVG nur über die Positivliste in `svg.py` mit defusedxml, nie über eine Sperrliste), Auslieferung
+  öffentlich unter `/api/v1/branding/<sha256>`. Der Worker-Consumer `login_branding` überträgt die Marke mit dem
+  Admin-PAT (Volume `zitadel-bootstrap`, nur lesend) auf die Anmeldeseite, aus der DB nur Rasterbilder.
+- Was auf fremde Dienste wartet oder lange läuft, gehört in den zweiten Faden des Workers (`worker.slow_loop`:
+  `SLOW_CONSUMERS`, `reindex_once`), nicht zwischen Benachrichtigungen und Zustellung. Die Neuindizierung der Suche
+  nimmt ihre Aufträge aus dem Audit-Log (`search.reindex` → `search.reindexed`).
+- Jede Admin-Aktion schreibt in derselben Transaktion einen Eintrag ins Audit-Log (`audit.write`, im Admin-Bereich über
+  `club_config.audit`): stabiler `action`-Schlüssel (`bereich.verb`), Ziel, Stand vorher und nachher. Neue Schlüssel
+  bekommen in `app/admin/protokoll.tsx` eine Beschriftung (`ACTION`, Bereich in `AREA`).
+- Verwaltung im Web: `apps/mobile/app/admin/*`, Bausteine in `src/ui/admin.tsx` (`useAdminAction`, `AdminPage`).
+  Was nicht in den Sync darf (E-Mail, Sitzungen), kommt online über `GET /api/v1/admin/…` (nur Vereins-Admins).
+
 ### Rechte stehen an drei Stellen
 
 Wer sehen darf, was, ist dreifach umgesetzt und muss **immer gemeinsam** geändert werden:
