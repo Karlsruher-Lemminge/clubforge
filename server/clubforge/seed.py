@@ -1565,8 +1565,11 @@ def maintenance_fixture() -> None:
             occs.add(occ)
         # Belegung inkl. Gäste; Überbuchung durch den Seed bleibt als „überbucht“ sichtbar (F-RSVP-03 AK5)
         for occ in occs:
-            conn.execute("""UPDATE occurrence_stats s SET guests = c.guests, updated_at = now()
-                            FROM cf_occurrence_counts(%s) c WHERE s.id = %s""", (occ, occ))
+            # direkt statt cf_occurrence_counts: die zählt nur für sichtbare Termine, der Seed hat keine Person
+            conn.execute("""UPDATE occurrence_stats s SET updated_at = now(), guests = (
+                              SELECT count(*) FROM commitment_guest g JOIN commitment x ON x.id = g.commitment_id
+                              WHERE x.occurrence_id = s.id AND x.status = 'going')
+                            WHERE s.id = %s""", (occ,))
         conn.commit()
     print(f"Wartung, Hinweise und Gäste ergänzt ({len(occs)} Termine mit Gästen)")
 

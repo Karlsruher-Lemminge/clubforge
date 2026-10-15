@@ -10,6 +10,9 @@
   Rudel“ und ohne gemeinsames Rudel.
 - G6: `cf_report_scope` legt den Bereich einer Meldung fest; ein Rudel ohne aktive Admins (außer der gemeldeten Person)
   gibt sie an die Vereins-Admins.
+- G8: SECURITY-DEFINER-Funktionen aus 0020/0021 (und die neuen hier) führt nur die Rolle aus, die sie braucht.
+  `cf_occurrence_counts` zählt nur für sichtbare Termine; `cf_is_club_admin` war ein Doppel von `cf_i_am_club_admin`
+  und entfällt. `cf_promote_waitlist` mit capacity NULL heißt „unbegrenzt“ (Kommentar an der Funktion).
 
 Revision ID: 0028
 """
@@ -24,8 +27,8 @@ down_revision = "0021"
 
 
 def _old(filename: str, names: tuple[str, ...]) -> str:
-    """Funktionsstände aus einer älteren Migration (für den Downgrade); nutzt deren `_functions_of`."""
-    spec = importlib.util.spec_from_file_location(filename, Path(__file__).parent / filename)
+    """Funktionsstände aus einer älteren Migration (für den Downgrade); nutzt `_functions_of` aus 0021."""
+    spec = importlib.util.spec_from_file_location("m0021", Path(__file__).parent / "0021_moderation.py")
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -146,6 +149,46 @@ $$
 $$;
 """
 
+COUNTS = """
+-- Belegung eines Termins über alle Zusagen (0020), aber nur für Termine, die die handelnde Person sieht (wie die RLS
+-- von occurrence); sonst überall 0
+CREATE OR REPLACE FUNCTION cf_occurrence_counts(o uuid, OUT going int, OUT maybe int, OUT declined int,
+                                                OUT waitlist int, OUT guests int, OUT max_waitlist_pos int)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  WITH v AS (SELECT o = ANY (ARRAY(SELECT cf_visible_occurrence_ids())) AS ok)
+  SELECT count(*) FILTER (WHERE c.status = 'going')::int, count(*) FILTER (WHERE c.status = 'maybe')::int,
+         count(*) FILTER (WHERE c.status = 'declined')::int, count(*) FILTER (WHERE c.status = 'waitlist')::int,
+         coalesce((SELECT count(*) FROM commitment_guest g JOIN commitment x ON x.id = g.commitment_id
+                   WHERE x.occurrence_id = o AND x.status = 'going' AND (SELECT ok FROM v)), 0)::int,
+         coalesce(max(c.waitlist_pos), 0)::int
+  FROM commitment c WHERE c.occurrence_id = o AND (SELECT ok FROM v)
+$$;
+
+COMMENT ON FUNCTION cf_promote_waitlist(uuid, int, boolean) IS
+  'capacity NULL = Termin ohne Limit: alle Wartenden rücken nach (z. B. wenn Verantwortliche das Limit aufheben)';
+"""
+
+ADMIN_TABLES = ["maintenance_window", "system_notice"]
+
+# G8: wer welche DEFINER-Funktion ausführt (Besitzer immer; Trigger-Funktionen und cf_is_rudel_admin nur intern)
+GRANTS = {
+    "cf_api": ["cf_occurrence_counts(uuid)", "cf_promote_waitlist(uuid, int, boolean)", "cf_reviews(text, uuid, uuid)",
+               "cf_report_threshold(text, uuid, integer)", "cf_reported_message(uuid)",
+               "cf_moderate_message(uuid, text)", "cf_reported_news(uuid)", "cf_moderate_news(uuid)",
+               "cf_moderate_profile(uuid)", "cf_reported_profile(uuid)", "cf_report_scope(uuid, uuid)",
+               "cf_set_app_access(uuid, boolean, text)",
+               "cf_audit(uuid, uuid, text, text, uuid, uuid, jsonb, jsonb, text)"],
+    "cf_worker": ["cf_before_message_expiry(uuid[])"],
+    None: ["cf_trg_commitment_guest_insert()", "cf_trg_commitment_guests()", "cf_is_rudel_admin(uuid, uuid)"],
+}
+
+
+def _admin_check(fn: str) -> str:
+    return "\n".join(f"ALTER POLICY {t}_insert ON {t} WITH CHECK ({fn}());\n"
+                     f"ALTER POLICY {t}_update ON {t} WITH CHECK ({fn}());" for t in ADMIN_TABLES)
+
+
 REPORT_POLICIES = """
 DROP POLICY report_select ON report;
 DROP POLICY report_update ON report;
@@ -164,6 +207,7 @@ $$
 $$;
 """
 
+NEW_FUNCTIONS = ("cf_reviews", "cf_reported_profile", "cf_report_scope")  # entfallen im Downgrade
 H1_FUNCTIONS = ("cf_reported_message", "cf_moderate_message", "cf_reported_news", "cf_moderate_news",
                 "cf_moderate_profile")
 
@@ -175,9 +219,23 @@ def upgrade() -> None:
     op.execute("DROP FUNCTION cf_reviews(text, uuid)")
     op.execute(PROFILE)
     op.execute(SCOPE)
+    op.execute(COUNTS)
+    op.execute(_admin_check("cf_i_am_club_admin"))
+    op.execute("DROP FUNCTION cf_is_club_admin()")
+    for role, fns in GRANTS.items():
+        for fn in fns:
+            # PUBLIC (Standard von Postgres) und cf_api/cf_worker (Default Privileges, deploy/postgres/initdb)
+            op.execute(f"REVOKE ALL ON FUNCTION {fn} FROM PUBLIC, cf_api, cf_worker")
+            if role:
+                op.execute(f"GRANT EXECUTE ON FUNCTION {fn} TO {role}")
 
 
 def downgrade() -> None:
+    for fn in [f for fns in GRANTS.values() for f in fns if f.split("(")[0] not in NEW_FUNCTIONS]:
+        op.execute(f"GRANT EXECUTE ON FUNCTION {fn} TO PUBLIC, cf_api, cf_worker")
+    op.execute(_old("0020_maintenance_guests.py", ("cf_is_club_admin", "cf_occurrence_counts")))
+    op.execute(_admin_check("cf_is_club_admin"))
+    op.execute("COMMENT ON FUNCTION cf_promote_waitlist(uuid, int, boolean) IS NULL")
     op.execute("DROP FUNCTION cf_reported_profile(uuid)")
     op.execute("DROP FUNCTION cf_report_scope(uuid, uuid)")
     op.execute(OLD_REVIEWS)
