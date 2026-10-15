@@ -27,9 +27,22 @@ export interface AuthProvider {
 
 /** Vorübergehende Fehler: Command bleibt in der Queue, PowerSync versucht es später erneut. */
 const RETRY = new Set([401, 408, 425, 429]);
+/** Server nicht da (Wartung, Neustart): zusätzlich wachsende Pause, damit die Geräte ihn nicht im Takt bestürmen */
+const DOWN = new Set([502, 503, 504]);
+const MAX_PAUSE_MS = 60_000;
 
 export class ClubforgeConnector implements PowerSyncBackendConnector {
+  /** Fehlversuche in Folge, solange der Server nicht antwortet (502/503/504) */
+  private down = 0;
+
   constructor(private readonly auth: AuthProvider) {}
+
+  /** Pause vor dem nächsten Versuch: 2, 4, 8 … s bis 60 s, mindestens `Retry-After` (Caddy während der Wartung). */
+  private async pause(retryAfter: string | null): Promise<void> {
+    this.down += 1;
+    const ms = Math.max(Math.min(MAX_PAUSE_MS, 1000 * 2 ** Math.min(this.down, 6)), Math.min(MAX_PAUSE_MS, Number(retryAfter) * 1000 || 0));
+    await new Promise((r) => setTimeout(r, ms));
+  }
 
   async fetchCredentials(): Promise<PowerSyncCredentials | null> {
     const t = await this.auth.getToken();
@@ -56,9 +69,11 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
           this.auth.onSessionRevoked();
           throw new Error('session_revoked');
         }
+        if (DOWN.has(res.status)) await this.pause(res.headers.get('Retry-After'));
         if (res.status >= 500 || RETRY.has(res.status)) {
           throw new Error(`Command ${name}: ${res.status}, wird wiederholt`);
         }
+        this.down = 0;
         const ok = res.status === 202;
         await db.writeTransaction(async (w) => {
           const pending = await w.getOptional<{ target_id: string }>('SELECT target_id FROM pending_command WHERE id = ?', [op.id]);

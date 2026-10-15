@@ -1,11 +1,21 @@
 /**
  * Web: genau ein Verein, nämlich der Ursprung der Seite (relative API über Caddy). Gespeichert wird nur sein Manifest
  * (Name, Farben, Begriffe), damit der erste Aufbau nach dem Neuladen schon im Aussehen des Vereins erscheint statt kurz
- * mit den Build-Werten; die Liste selbst wird nicht abgelegt.
+ * mit den Build-Werten; die Liste selbst wird nicht abgelegt. Dazu die zuletzt angemeldete Person: Wie in der App zeigt
+ * die Seite dann beim Neuladen ohne Server (Wartung, kein Netz) die lokalen Daten, statt zur Anmeldung zu springen.
  */
 import { addClub, type ClubList, type ClubManifest, emptyClubList } from '@clubforge/core';
 
 const KEY = 'cf-club-manifest';
+const MEMBER_KEY = 'cf-club-member';
+
+function cachedMember(): string | null {
+  try {
+    return window.localStorage.getItem(MEMBER_KEY);
+  } catch {
+    return null;
+  }
+}
 
 function cachedManifest(): ClubManifest | null {
   try {
@@ -22,15 +32,18 @@ export function launchColor(): string | null {
 }
 
 export async function loadClubs(): Promise<ClubList> {
-  const list = addClub(emptyClubList(), { host: window.location.host, manifest: cachedManifest() }, Date.now());
+  const list = addClub(emptyClubList(), { host: window.location.host, manifest: cachedManifest(), member_id: cachedMember() }, Date.now());
   // Die Browser-Datenbank behält ihren Namen `cf-<member>.db`
   return { ...list, clubs: list.clubs.map((c) => ({ ...c, legacy_db: true })) };
 }
 
 export async function saveClubs(list: ClubList): Promise<void> {
   const m = list.clubs[0]?.manifest;
+  const member = list.clubs[0]?.member_id;
   try {
     if (m) window.localStorage.setItem(KEY, JSON.stringify(m));
+    if (member) window.localStorage.setItem(MEMBER_KEY, member);
+    else window.localStorage.removeItem(MEMBER_KEY);
   } catch {
     // ohne Speicher gilt beim nächsten Laden wieder der Build-Wert, bis das Manifest da ist
   }

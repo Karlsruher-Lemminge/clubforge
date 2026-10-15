@@ -19,7 +19,7 @@ export type Capability = (typeof CAPABILITIES)[number];
 export type CapabilitySubject = { type: 'all_members' | 'admins' } | { type: 'role' | 'member'; id: string };
 
 export interface CommandPayloads {
-  'commitment.set': { occurrence_id: string; status: CommitmentStatus; comment?: string | null; member_id?: string };
+  'commitment.set': { occurrence_id: string; status: CommitmentStatus; comment?: string | null; member_id?: string; guests?: GuestInput[] };
   'message.send': {
     id: string;
     conversation_id: string;
@@ -105,6 +105,11 @@ export interface CommandPayloads {
   'notification.mark_read': { notification_id: string };
   /** `up_to`: Zeitpunkt der neuesten gesehenen Zeile; später eingetroffene bleiben ungelesen */
   'notification.mark_all_read': { up_to?: string };
+}
+/** Gast zu einer Zusage (F-RSVP-04): Name Pflicht, Notiz optional */
+export interface GuestInput {
+  name: string;
+  note?: string | null;
 }
 export type CommandName = keyof CommandPayloads;
 
@@ -782,5 +787,26 @@ export async function markAllNotificationsRead(db: AbstractPowerSyncDatabase, me
     await tx.execute('UPDATE notification SET read_at = ? WHERE read_at IS NULL', [nowIso()]);
     await enqueue(tx, 'notification.mark_all_read', { up_to: newest.at }, me);
     return true;
+  });
+}
+
+/** Gast einer Zusage: feste ID je Platz, Gerät und Server erzeugen dieselbe (server/clubforge/commands.py: guest_id). */
+export const guestId = (occurrenceId: string, hostId: string, pos: number): string => stableId('commitment_guest', occurrenceId, hostId, String(pos));
+
+/**
+ * Gäste zur eigenen Zusage setzen (F-RSVP-04): ersetzt die Liste, mit „Dabei“. Optimistisch lokal; ob Platz ist,
+ * entscheidet der Server (sonst bleibt die Zusage ohne die neuen Gäste und ein Hinweis erscheint).
+ */
+export async function setGuests(db: AbstractPowerSyncDatabase, me: string, occurrenceId: string, guests: GuestInput[]): Promise<string> {
+  return db.writeTransaction(async (tx) => {
+    const commitmentId = stableId('commitment', occurrenceId, me);
+    await tx.execute('DELETE FROM commitment_guest WHERE commitment_id = ?', [commitmentId]);
+    for (const [pos, g] of guests.entries()) {
+      await tx.execute(
+        'INSERT INTO commitment_guest (id, occurrence_id, commitment_id, host_member_id, pos, name, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [guestId(occurrenceId, me, pos), occurrenceId, commitmentId, me, pos, g.name, g.note ?? null],
+      );
+    }
+    return enqueue(tx, 'commitment.set', { occurrence_id: occurrenceId, status: 'going', guests: guests.map((g) => ({ name: g.name, note: g.note ?? null })) }, occurrenceId);
   });
 }

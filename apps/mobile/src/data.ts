@@ -52,6 +52,7 @@ import {
   type ProfileVisibility,
   type RideSummary,
 } from '@clubforge/core';
+import { type GuestRow, type MaintenanceWindow, Q_GUESTS, type SystemNotice } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -77,6 +78,8 @@ export interface UpcomingRow extends RideSummary {
   color: string | null;
   /** JSON `[{id, name, color}]`: Rudel/Gruppen, für die der Termin gilt (leer bei Verein/privat) */
   groups: string | null;
+  /** Gäste der Zusagen „Dabei“ (F-RSVP-04) */
+  guests: number | null;
 }
 
 export interface EventGroup {
@@ -107,6 +110,8 @@ export interface OccurrenceRow extends UpcomingRow {
   responsible_ids: string | null;
   may_edit: number;
   min_participants: number | null;
+  allow_guests: number | null;
+  max_guests: number | null;
 }
 
 export interface RidePassenger {
@@ -551,4 +556,20 @@ export function useMyProfileFields() {
 export function useMyConsentLog() {
   const me = useMe();
   return useQuery<ConsentRow>(Q_MY_CONSENT_LOG, [me]);
+}
+
+// ---------------------------------------------------------------- Gäste, Wartung und Systemhinweise (F-RSVP-04, F-ADM-10)
+
+export const useGuests = (occurrenceId: string) => useQuery<GuestRow>(Q_GUESTS, [occurrenceId]);
+
+export const useMaintenanceWindows = () =>
+  useQuery<MaintenanceWindow & { created_at: string | null }>('SELECT id, starts_at, ends_at, message, cancelled_at, created_at FROM maintenance_window ORDER BY starts_at DESC');
+
+export const useSystemNotices = () =>
+  useQuery<SystemNotice & { created_at: string | null }>('SELECT id, message, level, expires_at, cancelled_at, created_at FROM system_notice ORDER BY created_at DESC');
+
+/** Weggeklickte Hinweise (lokal) */
+export function useDismissed(): Set<string> {
+  const { data } = useQuery<{ id: string }>('SELECT id FROM dismissed_banner');
+  return useMemo(() => new Set(data.map((d) => d.id)), [data]);
 }
