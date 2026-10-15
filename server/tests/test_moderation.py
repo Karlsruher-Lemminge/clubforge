@@ -4,6 +4,7 @@ die Kopie gemeldeter Nachrichten im Löschjob. Die Gleichheit von authz.py, RLS 
 test_contract.py (`seed moderation`)."""
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -213,6 +214,55 @@ def test_daily_limit(client, world):
     r = report(client, d, msgs[10], reason="spam")
     assert (r.status_code, code(r)) == (429, "report_limit")
     assert ok(report(client, d, msgs[0], reason="spam"))["duplicate"]  # Wiederholung zählt nicht und gelingt
+
+
+def test_concurrent_reports(client, owner, world):
+    """G2: Gleichzeitige Meldungen halten das Tageslimit ein, und dieselbe Meldung mehrfach zugleich ist ein Duplikat
+    (kein Konflikt)."""
+    b = MEMBERS["b"]
+    with owner.connect() as c:
+        used = c.execute(text("SELECT count(*) FROM report WHERE reporter_id = :b AND created_at > now() - "
+                              "interval '24 hours'"), {"b": b}).scalar_one()
+    left = 2
+    filler = 10 - left - used
+    with owner.begin() as c:  # bis auf zwei aufgebraucht
+        for _ in range(filler):
+            c.execute(text("""INSERT INTO report (id, target_type, target_id, target_author_id, reporter_id, reason,
+                                                  scope, snapshot)
+                              VALUES (:id, 'message', :t, :au, :b, 'spam', 'club', '{}')"""),
+                      {"id": uuid7(), "t": uuid7(), "au": PIA, "b": b})
+    try:
+        msgs = [post(client, PIA, world["channel"], f"Pytest-gleichzeitig {i}") for i in range(6)]
+        with ThreadPoolExecutor(len(msgs)) as pool:
+            codes = sorted(pool.map(lambda m: report(client, b, m, reason="spam").status_code, msgs))
+        assert codes == [202] * left + [429] * (len(msgs) - left)
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM report WHERE reporter_id = :b AND conversation_id IS NULL AND snapshot = '{}'"),
+                      {"b": b})
+    same = post(client, PIA, world["channel"], "Pytest-gleichzeitig dieselbe")
+    with ThreadPoolExecutor(4) as pool:
+        res = list(pool.map(lambda _: report(client, MEMBERS["c"], same, reason="spam"), range(4)))
+    assert [r.status_code for r in res] == [202] * 4
+    assert sum(not r.json()["result"].get("duplicate") for r in res) == 1
+
+
+def test_concurrent_decisions_on_the_same_content(client, owner, world):
+    """G3: Zwei Prüfende entscheiden gleichzeitig über zwei Meldungen zum selben Inhalt: eine Entscheidung gilt für
+    beide, die andere ist ein Duplikat – keine Verklemmung."""
+    rids: list[UUID] = []
+    try:
+        for i in range(3):
+            m = post(client, PIA, world["channel"], f"Pytest-zugleich-entschieden {i}")
+            pair = [reported(client, MEMBERS[k], m, reason="spam") for k in ("x", "y")]
+            rids += pair
+            with ThreadPoolExecutor(2) as pool:
+                res = list(pool.map(lambda w: decide(client, *w, dismiss=True), zip((TOM, ADA), pair, strict=True)))
+            assert [r.status_code for r in res] == [202, 202], [r.text for r in res]
+            assert sum(not r.json()["result"].get("duplicate") for r in res) == 1
+    finally:
+        with owner.begin() as c:  # Tageslimit von x und y nicht aufbrauchen
+            c.execute(text("DELETE FROM report WHERE id = ANY(:r)"), {"r": rids})
 
 
 def test_new_report_notifies_the_responsible(client, owner, world):

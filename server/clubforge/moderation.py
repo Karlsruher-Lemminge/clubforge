@@ -18,6 +18,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
+from sqlalchemy.exc import IntegrityError
 
 from . import audit, authz, chats, conduct
 from .auth import CurrentPrincipal
@@ -279,12 +280,21 @@ class RulesAccept(BaseModel):
     version: int = Field(ge=1)
 
 
+def _lock_target(conn: Connection, target_type: str, target_id: UUID) -> None:
+    """Alle Meldungen zu einem Inhalt nacheinander (Schwelle zählen, gemeinsam entscheiden; G2, G3)."""
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('report.target'), hashtext(:k))"),
+                 {"k": f"{target_type}/{target_id}"})
+
+
 def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
     """AK2/AK9: eine Meldung je Person und Inhalt (Wiederholung = Erfolg), höchstens 10 in 24 Stunden."""
     target = TARGETS.get(cmd.target_type)
     if target is None:
         raise Problem(422, "invalid_command", "Das lässt sich nicht melden")
     rid = report_id(cmd.target_type, cmd.target_id, actor)
+    # G2: je meldender Person (Tageslimit, Duplikat) und dann je Ziel (Schwelle) nacheinander; report.decide sperrt nur
+    # das Ziel, also keine Verklemmung
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('report.reporter'), hashtext(:a))"), {"a": str(actor)})
     if conn.execute(text("SELECT 1 FROM report WHERE id = :id"), {"id": rid}).first():
         return {"id": str(rid), "duplicate": True}
     r = target.resolve(conn, actor, cmd.target_id)
@@ -294,13 +304,18 @@ def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
                                "'24 hours'"), {"a": actor}).scalar_one()
     if recent >= DAILY_LIMIT:
         raise Problem(429, "report_limit", f"Du kannst höchstens {DAILY_LIMIT} Meldungen am Tag abschicken")
-    conn.execute(
-        text("""INSERT INTO report (id, target_type, target_id, target_author_id, conversation_id, reporter_id, reason,
-                                    comment, scope, rudel_id, snapshot)
-                VALUES (:id, :tt, :t, :au, :c, :a, :re, :co, :s, :r, CAST(:sn AS jsonb))"""),
-        {"id": rid, "tt": cmd.target_type, "t": cmd.target_id, "au": r.author_id, "c": r.conversation_id, "a": actor,
-         "re": cmd.reason, "co": (cmd.comment or "").strip() or None, "s": r.scope, "r": r.rudel_id,
-         "sn": json.dumps(r.snapshot, default=str)})
+    _lock_target(conn, cmd.target_type, cmd.target_id)
+    try:
+        with conn.begin_nested():
+            conn.execute(
+                text("""INSERT INTO report (id, target_type, target_id, target_author_id, conversation_id, reporter_id,
+                                            reason, comment, scope, rudel_id, snapshot)
+                        VALUES (:id, :tt, :t, :au, :c, :a, :re, :co, :s, :r, CAST(:sn AS jsonb))"""),
+                {"id": rid, "tt": cmd.target_type, "t": cmd.target_id, "au": r.author_id, "c": r.conversation_id,
+                 "a": actor, "re": cmd.reason, "co": (cmd.comment or "").strip() or None, "s": r.scope,
+                 "r": r.rudel_id, "sn": json.dumps(r.snapshot, default=str)})
+    except IntegrityError:
+        return {"id": str(rid), "duplicate": True}  # gleichzeitig dieselbe Meldung
     if cmd.block and r.author_id is not None:
         chats.member_block(conn, actor, chats.MemberRef(member_id=r.author_id))
     count = conn.execute(text("SELECT cf_report_threshold(:tt, :t, :n)"),
@@ -339,6 +354,8 @@ def _sanction(conn: Connection, actor: UUID, member: UUID, kind: str, reason: st
 def report_decide(conn: Connection, actor: UUID, cmd: ReportDecide) -> dict:
     """AK6: Verwerfen oder Maßnahmen (kombinierbar). Entschieden werden alle offenen Meldungen zum selben Inhalt, die
     die Person prüft; jede meldende Person erfährt das Ergebnis (AK7). Jede Entscheidung kommt ins Audit-Log (AK11)."""
+    rep = _reviewable(conn, actor, cmd.report_id)
+    _lock_target(conn, rep.target_type, rep.target_id)  # G3: erst das Ziel, dann die Zeilen
     rep = _reviewable(conn, actor, cmd.report_id, lock=True)
     if rep.status not in PENDING:
         return {"id": str(rep.id), "status": rep.status, "duplicate": True}
