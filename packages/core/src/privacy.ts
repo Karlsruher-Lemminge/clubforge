@@ -49,14 +49,6 @@ export const EXPORT_STATUS: Record<ExportStatus, string> = {
   expired: 'abgelaufen',
 };
 
-/** Größe für Menschen: „850 B“, „12 KB“, „3,4 MB“. */
-export function fmtBytes(n: number | null | undefined): string {
-  if (n === null || n === undefined) return '–';
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
-}
-
 /** Stand der Mitgliedschaft in der Admin-Liste. */
 export function memberState(r: Pick<AdminDeletionRequest, 'member_status' | 'anonymized_at' | 'anonymize_at'>, fmtDate: (iso: string) => string): string {
   if (r.anonymized_at) return 'anonymisiert';

@@ -92,7 +92,7 @@ export default function MyData() {
                   testID={`export-${j.status}`}
                   chevron={false}
                   title={`Export vom ${when(j.created_at)}`}
-                  subtitle={j.status === 'ready' ? `${fmtBytes(j.size)} · bis ${when(j.expires_at)}` : undefined}
+                  subtitle={j.status === 'ready' ? `${j.size == null ? '–' : fmtBytes(j.size)} · bis ${when(j.expires_at)}` : undefined}
                   trailing={
                     j.download_url ? (
                       <Button testID="export-download" kind="secondary" label="Herunterladen" onPress={() => download(j)} />
