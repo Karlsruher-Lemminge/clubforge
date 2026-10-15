@@ -41,27 +41,45 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 
 ## Wartung ankündigen
 
-Wer den Server für längere Zeit herunterfährt (Update, Umzug, Hardware), kündigt das vorher an. Die Apps synchronisieren das
-Wartungsfenster, zeigen ab 48 Stunden vorher einen Hinweis und während der Wartung „Wartungsarbeiten im Gange, voraussichtlich bis
-…“, auch ohne Verbindung. Lokale Daten bleiben lesbar, Zusagen und Nachrichten warten in der Warteschlange; niemand wird abgemeldet.
-Ist der Server aus, antwortet Caddy für die API mit einer 503-Antwort und `Retry-After`, die Web-App selbst bleibt erreichbar.
+`update.sh --announce 10m` kündigt das Update vorher in der App an: Es legt ein Wartungsfenster ab „jetzt + 10 Minuten“ an
+(30 Minuten lang), wartet so lange, damit die Geräte es bekommen, und beendet es nach dem Update (auch bei Fehlern). Längere
+Wartungen und Hinweise für alle: [Wartung und Hinweise](wartung.md).
 
-In der App: **Profil › Wartung und Hinweise** (nur Vereins-Admins). Dort gibt es auch Systemhinweise für alle (Text, Info oder
-Warnung, optional mit Ablauf). Auf dem Server:
+## Von 0.1.x auf 0.2.0
 
-```bash
-sudo -u clubforge ./maintenance.sh add --start "2026-10-20 22:00" --end "2026-10-20 23:00" --message "Umzug auf neuen Server"
-sudo -u clubforge ./maintenance.sh list
-sudo -u clubforge ./maintenance.sh close <id>    # vorzeitig beenden
-sudo -u clubforge ./maintenance.sh cancel <id>   # absagen
-```
+0.2.0 bringt Mitfahrten, Umfragen, Neuigkeiten, Gäste, Anhänge, Karten, Moderation, den Admin-Bereich, die
+Mitgliederquelle, Datenschutz-Funktionen, Integrationen, Mail-Zusammenfassung, Onboarding und Google-Kalender. Das Update
+selbst ist ein normales `update.sh --version 0.2.0`; vorher lesen:
 
-Zeiten gelten in der Vereinszeit (Europe/Berlin); `now`, `+10m` und `+2h` gehen auch. `--notify` schreibt allen Mitgliedern
-zusätzlich einen Eintrag in die Glocke. Herunterfahren erst zum Beginn: Bis dahin arbeitet der Server normal.
+- **Migrationen**: Die Datenbank geht von `0013` (Stand 0.1.x) auf `0029`, in einem Schritt (`0017` und `0018` gibt es nicht).
+  Alle Migrationen haben eine Rückführung (`--rollback --downgrade`); sicherer ist das Backup von vor dem Update, das
+  `update.sh` selbst anlegt.
+- **`.env` bleibt, wie sie ist.** Alle neuen Einstellungen sind optional und haben Standardwerte; ohne sie läuft 0.2.0 wie
+  0.1.x plus die neuen Funktionen. Neu sind:
 
-`update.sh --announce 10m` legt vor dem Update ein Fenster ab „jetzt + 10 Minuten“ an (30 Minuten lang), wartet so lange, damit
-die Geräte es bekommen, und beendet es nach dem Update (auch bei Fehlern). Geräte, die in der Wartezeit nicht online waren,
-sehen nur die übliche Offline-Anzeige.
+  | Variable | Wofür | Standard |
+  |---|---|---|
+  | `CF_S3_ENDPOINT`, `CF_S3_REGION`, `CF_S3_BUCKET`, `CF_S3_ACCESS_KEY`, `CF_S3_SECRET_KEY`, `CF_S3_PREFIX`, `CF_S3_PRESIGN` | Object Storage für Anhänge, siehe [Anhänge](anhaenge.md) | leer: keine Anhänge |
+  | `CF_MAPS_PMTILES`, `CF_MAPS_BUILD` | Kartenkacheln; trägt `maps.sh` selbst ein, siehe [Karten](karten.md) | leer: Strecken ohne Hintergrundkarte |
+  | `CF_PRIVACY_CONTACT`, `CF_CLUB_ADDRESS` | Kontakt und Anschrift im Standardtext der Seite `/datenschutz`, siehe [Datenschutz](datenschutz.md) | leer |
+  | `CF_LEGAL_PRIVACY_URL`, `CF_LEGAL_IMPRINT_URL`, `CF_LEGAL_ACCOUNT_DELETION_URL` | eigene Datenschutz-, Impressums- und Kontolöschungsseite des Vereins statt der des Servers | leer: Seiten des Servers |
+  | `CF_MODULES` | nur noch **Startwert** der Module; danach schalten Vereins-Admins sie im Admin-Bereich | alle an |
+
+  Mitgliederquelle, Google-Kalender und Integrationen richtet ihr in der Web-App ein, nicht in `.env`.
+- **Mail von Zitadel**: `zitadel-bootstrap` richtet den Mailversand von Zitadel jetzt aus denselben `CF_SMTP_*`-Werten ein
+  wie den der App (Einladungen, „Passwort vergessen“). Ein von Hand in der Zitadel-Verwaltung eingetragener SMTP-Zugang
+  wird dabei ersetzt, wenn `CF_SMTP_HOST` gesetzt ist. SPF und DKIM der Absenderadresse müssen also auch für diese Mails
+  passen, siehe [Mail](mail.md).
+- **Vereinsmarke**: Name, Logos, Farben und Begriffe aus `.env` und `branding/` sind Startwerte. Ab 0.2.0 pflegen
+  Vereins-Admins sie im Admin-Bereich; was dort gesetzt ist, hat Vorrang. Die Anmeldeseite übernimmt Änderungen nach
+  spätestens etwa einer Stunde (Zwischenspeicher von Zitadel), siehe [Vereinsmarke](vereinsmarke.md).
+- **Karten** sind neu und optional: Nach dem Update eine Region mit `maps.sh` laden. Spätere Updates lassen die Kacheln im
+  Volume `maps-data` unangetastet.
+- **App-Version**: Der Server verlangt weiter mindestens App 0.1.0 (`min_app_version` unverändert). Ältere Apps verbinden
+  sich also weiter; Karten zeigen die nativen Apps erst ab einem neuen App-Build, bis dahin Strecken als Linie. Siehe
+  [Versionen](../versionen.md).
+- **Ankündigen**: `update.sh --version 0.2.0 --announce 10m` gibt den Geräten zehn Minuten Vorlauf.
+- Danach `check.sh` lesen: Neu sind die Abschnitte für Anhänge und Karten (Hinweis statt Fehler, wenn nicht eingerichtet).
 
 ## Rückweg
 
