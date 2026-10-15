@@ -3,6 +3,7 @@ und RLS), Schlüssel und Werte sind geprüft, alle Mitglieder bekommen sie per S
 Startwerten. Module: ausgeschaltet lehnen Commands und REST-Endpunkte mit `module_disabled` ab, Daten bleiben.
 Dazu Sportarten, Profilfelder, Standardkanäle der Benachrichtigungen, Synonyme der Suche und Logos."""
 
+import dataclasses
 import hashlib
 import importlib.util
 import json
@@ -16,7 +17,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from clubforge import chats, club_config, reindex
+from clubforge.config import S3, settings
 from clubforge.ids import stable, uuid7
+from clubforge.manifest import build_manifest
 from clubforge.notify import deliver
 from clubforge.notify_model import Notice
 from clubforge.notify_rules import BY_KEY
@@ -178,9 +181,48 @@ def test_switched_off_module_rejects_commands_and_rest(client, owner):
 
 
 def test_unavailable_module_stays_off():
-    """Anhänge ohne S3: aus, auch wenn eingeschaltet (der Admin-Bereich zeigt den Grund)."""
-    assert "attachments" in club_config.unavailable()
-    assert club_config.modules({"modules": {"attachments": True}})["attachments"] is False
+    """Anhänge ohne S3 (settings.s3.enabled): aus, auch wenn eingeschaltet; das Manifest nennt sie in `unavailable`,
+    damit die Verwaltung den Grund zeigt und „ausgeschaltet“ von „nicht möglich“ unterscheidet."""
+    off = dataclasses.replace(settings, s3=S3(endpoint="", bucket="", access_key="", secret_key=""))
+    on = dataclasses.replace(settings, s3=S3(endpoint="http://s3:9000", bucket="b", access_key="a", secret_key="s"))
+    assert "attachments" in club_config.unavailable(off) and club_config.unavailable(on) == {}
+    oidc = {"issuer": "https://login.example.org", "native": {"client_id": "native-123"}}
+    assert build_manifest(off, oidc)["unavailable"] == ["attachments"]
+    assert build_manifest(on, oidc)["unavailable"] == []
+    if not settings.s3.enabled:
+        assert club_config.modules({"modules": {"attachments": True}})["attachments"] is False
+
+
+def test_attachments_follow_the_module_switch(client, owner):
+    """Modul „Anhänge“ aus: Upload (REST), attachment.*, route.update und Anhänge in message.send werden abgelehnt."""
+    fid = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, key_base, variants)
+                          VALUES (:id, :by, 'file', 'attachment', 'application/pdf', 10, 'pytest.pdf', :kb,
+                                  '["full"]')"""), {"id": fid, "by": MIA, "kb": f"files/pytest/{fid}"})
+    try:
+        ok(setc(client, ADA, "modules", {"attachments": False}))
+        occ = one(owner, """SELECT o.id FROM occurrence o JOIN commitment c ON c.occurrence_id = o.id
+                            WHERE c.member_id = :m AND o.start_at > now() LIMIT 1""", m=MIA).id
+        for name, payload in [
+            ("attachment.add", {"id": str(uuid7()), "file_id": str(fid), "owner_type": "occurrence",
+                                "owner_id": str(occ)}),
+            ("attachment.remove", {"attachment_id": str(uuid7())}),
+            ("route.update", {"route_id": str(uuid7()), "trim_ends": True}),
+        ]:
+            r = cmd(client, MIA, name, payload)
+            assert (r.status_code, code(r)) == (403, "module_disabled"), (name, r.text)
+        conv = one(owner, """SELECT conversation_id FROM conversation_participant WHERE member_id = :m
+                             LIMIT 1""", m=MIA).conversation_id
+        r = cmd(client, MIA, "message.send", {"id": str(uuid7()), "conversation_id": str(conv), "body": "",
+                                              "attachments": [{"id": str(uuid7()), "file_id": str(fid)}]})
+        assert code(r) == "module_disabled", r.text
+        r = client.post("/api/v1/files", params={"name": "a.pdf"}, content=b"%PDF-1.4", headers=auth(MIA))
+        assert (r.status_code, r.json()["code"]) == (403, "module_disabled")
+    finally:
+        ok(setc(client, ADA, "modules", {}))
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM file WHERE id = :f"), {"f": fid})
 
 
 def test_disciplines_come_from_the_configuration(client):

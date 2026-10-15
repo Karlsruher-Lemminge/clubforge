@@ -69,6 +69,21 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Hinweise oder mit `deploy/maintenance.sh`), auf Wunsch mit Eintrag in der Glocke. Die Geräte zeigen ab 48 Stunden vorher
   einen Hinweis und während der Wartung „Wartungsarbeiten im Gange“, auch ohne Verbindung; Änderungen warten so lange in der
   Warteschlange. Dazu Systemhinweise mit Text, Stufe und Ablauf. `update.sh --announce 10m` kündigt ein Update vorher an.
+- **Anhänge.** Bilder und Dateien (PDF, Office, ZIP, GPX) in Nachrichten (bis 10), an Terminen und Events (bis 10) und
+  an Neuigkeiten (bis 10 Bilder, 20 Anhänge); Bilder bis 10 MB, andere Dateien bis 20 MB. Bilder erscheinen als
+  Vorschau, ein Tipp öffnet sie groß. Der Server entfernt Ortsangaben und andere Metadaten aus Fotos und prüft den
+  Dateityp am Inhalt, nicht am Namen. Ohne Netz zeigen Bilder einen Platzhalter und Dateien einen Hinweis statt eines
+  Fehlers; Strecken mit Höhenprofil sind auch offline da.
+- **Strecken (GPX) an Terminen:** Distanz, Höhenmeter, Rundkurs, eine Linie und das Höhenprofil direkt im Termin. Wer
+  hochlädt, erfährt, ob die Datei Zeitstempel enthält, und kann Start und Ziel (je 300 m) ausblenden; Zeitstempel,
+  Puls und Gerätedaten speichert der Server nicht. Strecken eines Termins ersetzen die des Events. Benachrichtigung
+  „Strecke hinzugefügt oder geändert“ an alle mit Zusage (Push nur, wenn der Termin in weniger als 24 Stunden beginnt).
+- **Profilbild:** im Profil hochladen oder entfernen; es erscheint in Listen und im Verzeichnis.
+- Nachrichten dürfen nur aus Anhängen bestehen; Chat-Liste und Benachrichtigung zeigen dann „📷 Foto“ bzw. „📎 Datei“.
+- Bilder lassen sich aus der Großansicht melden; die Moderation sieht das Bild und kann es entfernen. Entfernt sie eine
+  Neuigkeit oder Nachricht, verschwinden deren Anhänge mit.
+- In der App für iOS und Android: Foto aufnehmen, aus der Mediathek wählen (iPhone-Fotos im HEIC-Format kommen als
+  JPEG an) oder eine Datei aus der Dateien-App anhängen.
 - **Verwaltung für Vereins-Admins** (im Web in der Seitenleiste, in der App unter Profil › Verwaltung):
   - **Verein:** Name, Kurzname, Farben und Logos (bis 512 KB) sowie die Begriffe für Gruppe, Abteilung, Mitglied, Termin,
     Kanal und Thema mit grammatischem Geschlecht („Gruppe“ statt „Rudel“, „Training“ statt „Termin“). Die Apps übernehmen
@@ -105,6 +120,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 - Bei Terminen mit „Teilnehmerliste nur für Verantwortliche“ griff das Teilnehmerlimit nicht, die Warteliste rückte nicht
   nach und die Belegung zeigte falsche Zahlen, wenn ein Mitglied ohne Verantwortung zu- oder absagte.
+
+### Betrieb
+
+- Anhänge brauchen S3-kompatiblen Speicher (`CF_S3_*`, empfohlen Hetzner Object Storage, getrennt von den Backups):
+  `gen-env.sh --s3-…`, `install.sh`, cloud-init und die OpenTofu-Vorlagen nehmen die Angaben auf, `check.sh` prüft die
+  Verbindung. Ohne Angaben läuft alles wie bisher, die App blendet Anhänge aus. Im Testsystem speichert der optionale
+  Dienst `s3` (VaultS3, Profil `s3`) die Dateien lokal. Siehe [docs/betrieb/anhaenge.md](docs/betrieb/anhaenge.md).
 
 ## [0.1.1] - 2026-10-14
 

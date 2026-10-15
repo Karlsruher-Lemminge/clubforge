@@ -14,9 +14,9 @@ export default function AdminModules() {
   const on = useModules();
   const { active } = useClubs();
   const a = useAdminAction();
-  const listed = active?.manifest?.modules ?? [];
-  // Der Server meldet technisch verfügbare Module im Manifest; Anhänge brauchen einen Dateispeicher (S3)
-  const unavailable = (k: ModuleKey) => k === 'attachments' && !listed.includes('attachments');
+  // Was der Server technisch nicht kann, meldet das Manifest in `unavailable` (Anhänge ohne Dateispeicher, S3)
+  const missing = active?.manifest?.unavailable ?? [];
+  const unavailable = (k: ModuleKey) => missing.includes(k) || (k === 'attachments' && active?.manifest?.attachments === false);
   const toggle = (k: ModuleKey, v: boolean) => void a.save('modules', { ...cfg.modules, [k]: v }, v ? 'Eingeschaltet.' : 'Ausgeschaltet.');
   return (
     <AdminPage testID="admin-modules" title="Module" subtitle="Funktionen für den ganzen Verein ein- und ausschalten" action={a}>

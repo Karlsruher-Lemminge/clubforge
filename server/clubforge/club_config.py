@@ -96,7 +96,7 @@ MODULE_LABEL = {"rides": "Mitfahrten", "polls": "Umfragen", "news": "Neuigkeiten
                 "ical": "Kalender-Abo"}
 # Commands je Modul (Präfix oder voller Name); Gäste prüft commitment.set selbst
 MODULE_COMMANDS = {"rides": ("ride.",), "polls": ("poll.",), "news": ("news.",),
-                   "direct_messages": ("conversation.create_dm",)}
+                   "direct_messages": ("conversation.create_dm",), "attachments": ("attachment.", "route.update")}
 
 
 class Modules(_Strict):
@@ -279,12 +279,10 @@ def _env_modules(club: Club) -> dict[str, bool]:
     return {m: m in listed for m in MODULES}
 
 
-def unavailable() -> dict[str, str]:
-    """Module, die technisch nicht gehen, mit Grund (bleiben aus, auch wenn eingeschaltet)."""
-    import os
-
+def unavailable(s: Any = None) -> dict[str, str]:
+    """Module, die technisch nicht gehen, mit Grund (bleiben aus, auch wenn eingeschaltet). Anhänge brauchen S3."""
     out: dict[str, str] = {}
-    if not os.environ.get("CF_S3_ENDPOINT"):
+    if not (s or settings).s3.enabled:
         out["attachments"] = "Kein Speicher für Dateien (S3) eingerichtet"
     return out
 
@@ -298,18 +296,26 @@ def modules(cfg: dict[str, dict], club: Club | None = None) -> dict[str, bool]:
     return on
 
 
-def require_module(conn: Connection, name: str) -> None:
-    if not modules(load(conn)).get(name, True):
+def require_module(conn: Connection, name: str, *, switch_only: bool = False) -> None:
+    """403 `module_disabled`, wenn das Modul aus ist: vom Admin ausgeschaltet oder technisch nicht verfügbar (dann mit
+    dem Grund). `switch_only` prüft nur den Schalter; die technische Prüfung macht dann der Aufrufer selbst."""
+    cfg = load(conn)
+    if name in unavailable() and not switch_only:
+        raise Problem(403, "module_disabled", f"„{MODULE_LABEL[name]}“ gibt es auf diesem Server nicht: "
+                      f"{unavailable()[name]}")
+    on = _env_modules(settings.club)
+    on.update({k: v for k, v in (cfg.get("modules") or {}).items() if v is not None and k in on})
+    if not on.get(name, True):
         raise Problem(403, "module_disabled", f"„{MODULE_LABEL[name]}“ ist in diesem Verein ausgeschaltet")
 
 
-def module_gate(name: str) -> Any:
+def module_gate(name: str, *, switch_only: bool = False) -> Any:
     """Abhängigkeit für REST-Router eines Moduls (`include_router(…, dependencies=[module_gate("ical")])`)."""
     def check() -> None:
         from .db import engine
 
         with engine.connect() as conn:
-            require_module(conn, name)
+            require_module(conn, name, switch_only=switch_only)
     return Depends(check)
 
 

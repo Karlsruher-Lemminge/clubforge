@@ -51,21 +51,29 @@ def dm_id(a: UUID, b: UUID) -> UUID:
     return stable("dm", *sorted((str(a), str(b))))
 
 
+class MessageAttachment(BaseModel):
+    id: UUID
+    file_id: UUID
+
+
 class MessageSend(BaseModel):
     id: UUID
     conversation_id: UUID
-    body: str = Field(min_length=1, max_length=4000)
+    body: str = Field(max_length=4000)  # leer nur mit Anhang (F-CHAT-03 AK7)
     reply_to_id: UUID | None = None
     mention_ids: list[UUID] = Field(default_factory=list, max_length=30)
     mention_all: bool = False
     occurrence_id: UUID | None = None  # nur beim ersten Beitrag in den Event-Chat eines Termins
     ride_id: UUID | None = None  # nur beim ersten Beitrag in den Fahrt-Chat (F-RIDE-04 AK1)
     news_post_id: UUID | None = None  # nur beim ersten Kommentar zu einer Neuigkeit
+    # Hochgeladene Dateien, die mit der Nachricht angehängt werden (wie je ein `attachment.add`, aber in derselben
+    # Transaktion: so kann der Text leer sein und die Vorschau kennt die Anhänge)
+    attachments: list[MessageAttachment] = Field(default_factory=list, max_length=10)
 
 
 class MessageEdit(BaseModel):
     id: UUID
-    body: str = Field(min_length=1, max_length=4000)
+    body: str = Field(max_length=4000)  # leer nur, wenn die Nachricht Anhänge hat
     mention_ids: list[UUID] | None = Field(default=None, max_length=30)
     mention_all: bool | None = None
 
@@ -318,6 +326,8 @@ def _lazy_chat(conn: Connection, actor: UUID, conversation_id: UUID, occurrence_
 
 
 def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
+    if not cmd.body.strip() and not cmd.attachments:
+        raise Problem(422, "invalid_command", "Die Nachricht ist leer")
     conv = _conversation(conn, cmd.conversation_id)
     if conv is None:
         if cmd.occurrence_id is None and cmd.ride_id is None and cmd.news_post_id is None:
@@ -325,6 +335,8 @@ def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
         conv = _lazy_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id, cmd.ride_id,
                           cmd.news_post_id)
     club_config.require_conversation(conn, conv.kind)  # Modulschalter (Admin-Bereich)
+    if cmd.attachments:
+        club_config.require_module(conn, "attachments")
     _check_can_post(conn, actor, conv)
     if cmd.reply_to_id is not None:
         reply = conn.execute(
@@ -343,6 +355,12 @@ def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
                 VALUES (:id, :c, :a, :b, :r, CAST(:m AS jsonb))"""),
         {"id": cmd.id, "c": conv.id, "a": actor, "b": cmd.body, "r": cmd.reply_to_id, "m": json.dumps(mentions)},
     )
+    if cmd.attachments:
+        from . import files  # files braucht chats (Rechte zum Schreiben)
+
+        for a in cmd.attachments:
+            files.attachment_add(conn, actor, files.AttachmentAdd(id=a.id, file_id=a.file_id, owner_type="message",
+                                                                  owner_id=cmd.id))
     conn.execute(text("UPDATE conversation SET last_message_at = now(), updated_at = now() WHERE id = :c"),
                  {"c": conv.id})
     emit(conn, "MessagePosted", "conversation", conv.id, actor, {"message_id": cmd.id, "kind": conv.kind})
@@ -365,6 +383,9 @@ def message_edit(conn: Connection, actor: UUID, cmd: MessageEdit) -> dict:
         raise Problem(409, "message_deleted", "Die Nachricht wurde gelöscht")
     if conn.execute(text("SELECT 1 FROM poll WHERE id = :m"), {"m": cmd.id}).first():  # Frage = Text (F-POLL)
         raise Problem(409, "is_poll", "Umfragen lassen sich nicht bearbeiten")
+    if not cmd.body.strip() and not conn.execute(
+            text("SELECT 1 FROM attachment WHERE owner_type = 'message' AND owner_id = :m"), {"m": cmd.id}).first():
+        raise Problem(422, "invalid_command", "Die Nachricht ist leer")
     conv = _need_conversation(conn, m.conversation_id)
     sets, params = "body = :b, edited_at = now(), updated_at = now()", {"b": cmd.body, "m": cmd.id}
     if cmd.mention_ids is not None or cmd.mention_all is not None:

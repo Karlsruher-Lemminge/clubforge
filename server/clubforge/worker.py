@@ -19,6 +19,7 @@ from sqlalchemy import Connection, text
 from .db import engine
 from .delivery import deliver_once
 from .events import materialize_all
+from .files import purge_files
 from .ids import uuid7
 from .login_branding import consume as login_branding
 from .moderation import moderation_once
@@ -174,6 +175,10 @@ def main() -> None:
                     polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
                 except Exception:
                     log.exception("Fehler bei Fristende oder Erinnerung der Umfragen")
+                try:  # Anhänge: Dateien entfernter Anhänge und nie angehängte Uploads aus S3 löschen
+                    purge_files()
+                except Exception:
+                    log.exception("Fehler beim Löschen von Dateien")
                 reminders_once()
                 try:
                     moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)

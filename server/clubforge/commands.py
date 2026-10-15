@@ -19,6 +19,7 @@ from . import authz, club_config, notify_cmds
 from . import chats as chat_cmds
 from . import club_admin as club_admin_cmds
 from . import events as event_cmds
+from . import files as file_cmds
 from . import maintenance as maintenance_cmds
 from . import moderation as moderation_cmds
 from . import news as news_cmds
@@ -236,6 +237,8 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     **moderation_cmds.HANDLERS,  # type: ignore[dict-item]
     # Neuigkeiten (F-NEWS)
     **news_cmds.HANDLERS,  # type: ignore[dict-item]
+    # Anhänge, Bilder und Strecken (F-EVT-10/11, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04)
+    **file_cmds.HANDLERS,  # type: ignore[dict-item]
 }
 
 

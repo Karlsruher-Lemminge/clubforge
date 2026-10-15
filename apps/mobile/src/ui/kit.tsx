@@ -14,6 +14,7 @@ import { Children, createContext, Fragment, isValidElement, type ReactNode, useC
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  Image,
   Pressable,
   type PressableProps,
   ScrollView,
@@ -31,6 +32,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useFileUrl, useMemberPhoto } from '../attachment-context';
 import { FAMILY, familyFor, FS, SERIF } from './fonts';
 import { Check, ChevronLeft, ChevronRight, type IconType, Plus } from './icons';
 import { focusRing, statusColor, statusDot, type Theme, useTheme } from './theme';
@@ -650,9 +652,15 @@ export function GroupChips({ groups, onNavy, testID }: { groups: { id: string; n
   );
 }
 
-/** Initialen auf der gespeicherten Farbe; ohne sie leitet sich die Farbe aus der ID ab (F-MEM-04 AK2). */
+/**
+ * Profilbild, wenn das Mitglied eines hat (Variante 128, ab 64 px 512), sonst Initialen auf der gespeicherten Farbe; ohne
+ * sie leitet sich die Farbe aus der ID ab (F-MEM-04 AK2). Auch bei fehlender oder fehlerhafter Datei bleiben die Initialen.
+ */
 export function Avatar({ name, color, size = 32, id, icon: Icon }: { name?: string | null; color?: string | null; size?: number; id?: string | null; icon?: IconType }) {
   const t = useTheme();
+  const photoId = useMemberPhoto(Icon ? null : id);
+  const { url } = useFileUrl(photoId, size > 64 ? '512' : '128');
+  const [broken, setBroken] = useState<string | null>(null);
   const initials = (name ?? '?')
     .split(/\s+/)
     .map((p) => /[\p{L}\p{N}]/u.exec(p)?.[0] ?? '')
@@ -664,9 +672,12 @@ export function Avatar({ name, color, size = 32, id, icon: Icon }: { name?: stri
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: id || color ? avatarColor(id, color) : '#7a8a9a', alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', backgroundColor: id || color ? avatarColor(id, color) : '#7a8a9a', alignItems: 'center', justifyContent: 'center' }}
     >
       {Icon ? <Icon size={size * 0.5} color={readableOn(avatarColor(id, color), t)} strokeWidth={2} /> : <Text style={{ color: '#fff', fontWeight: '900', fontSize: size * 0.38 }}>{initials || '?'}</Text>}
+      {url && broken !== url ? (
+        <Image testID="avatar-photo" source={{ uri: url }} onError={() => setBroken(url)} style={{ position: 'absolute', width: size, height: size }} resizeMode="cover" alt="" />
+      ) : null}
     </View>
   );
 }

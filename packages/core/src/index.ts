@@ -1,3 +1,4 @@
+export * from './attachments';
 export * from './club-config';
 export * from './clubs';
 export * from './color';

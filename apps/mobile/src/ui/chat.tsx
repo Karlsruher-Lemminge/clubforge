@@ -5,6 +5,7 @@
  */
 import {
   activeMute,
+  ATTACH_LIMITS,
   blockMember,
   deleteMessage,
   editMessage,
@@ -27,11 +28,13 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View }
 
 import { useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
+import { type AttachmentRow, useConversationAttachments, useUploads } from '../attachments';
 import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks, useMySanctions, useReportedTargets, useRules } from '../data';
 import { useSession, useMe } from '../session';
 import { FS } from './fonts';
 import { CornerUpLeft, ListChecks, SendHorizontal, X } from './icons';
 import { Avatar, Button, EmptyState, Loading, Muted, Row, Text, TextInput } from './kit';
+import { AttachIconButton, AttachmentBlock, StagedList } from './attachments';
 import { PollCard } from './poll';
 import { ReportDialog, type ReportTarget } from './report';
 import { focusRing, type Theme, useTheme } from './theme';
@@ -98,6 +101,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
   const [noMoreOlder, setNoMoreOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  const uploads = useUploads();
+  const attachments = useConversationAttachments(conversationId);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const reported = useReportedTargets('message');
   const { needsAcceptance } = useRules();
@@ -130,7 +135,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     setEditing(null);
     setPicked({});
     setHint(null);
-  }, [conversationId]);
+    uploads.clear();
+  }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Entwurf laden (einmal je Unterhaltung) und mit kleiner Verzögerung speichern (F-CHAT-03 AK11)
   useEffect(() => {
@@ -232,12 +238,17 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     setReply(null);
     setEditing(null);
     setHint(null);
+    uploads.clear();
     void saveDraft(db, conversationId, '');
   };
 
+  // Ohne Text geht es nur mit Anhang (F-CHAT-03 AK7): beim Senden mit hochgeladenen Dateien, beim Bearbeiten, wenn die
+  // Nachricht Anhänge hat
+  const canSend = editing ? !!draft.trim() || !!attachments.get(editing.id)?.length : !uploads.busy && (!!draft.trim() || uploads.uploaded.length > 0);
+
   const send = () => {
     const body = draft.trim();
-    if (!body) return;
+    if (!canSend) return;
     const names = Object.keys(picked).filter((n) => body.includes(`@${n}`));
     const mentionIds = names.map((n) => picked[n]);
     const mentionAll = canMentionAll && /(^|\s)@alle(\s|$)/.test(body);
@@ -251,6 +262,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
       return;
     }
     atBottom.current = true;
+    // Die Anhänge gehen mit `message.send` in einem Command: so darf der Text leer sein
     void sendMessage(db, me, conversationId, body, {
       replyTo: reply?.id ?? null,
       mentionIds,
@@ -258,6 +270,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
       occurrenceId: eventChat && !conv ? occurrenceId : undefined,
       rideId: rideChat,
       newsPostId: !conv ? newsPostId : undefined,
+      attachments: uploads.uploaded,
     });
     resetComposer();
   };
@@ -382,11 +395,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
           open={picker === m.id}
           armed={armed?.startsWith(m.id) ? armed : null}
           revealed={!!shown[m.id]}
+          atts={attachments.get(m.id)}
           ctx={ctx}
         />
       );
     },
-    [data, me, picker, armed, shown, ctx],
+    [data, me, picker, armed, shown, ctx, attachments],
   );
 
   return (
@@ -430,7 +444,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
             <Row style={{ paddingLeft: 14, paddingRight: 4, paddingTop: 6 }}>
               {editing ? null : <CornerUpLeft size={16} color={t.muted} strokeWidth={1.8} />}
               <Text testID={editing ? 'edit-bar' : 'reply-bar'} numberOfLines={1} style={{ color: t.muted, fontSize: FS.sm, flex: 1 }}>
-                {editing ? 'Nachricht bearbeiten' : `Antwort an ${reply?.display_name ?? ''}: ${reply?.body ?? ''}`}
+                {editing ? 'Nachricht bearbeiten' : `Antwort an ${reply?.display_name ?? ''}: ${reply?.body || 'Anhang'}`}
               </Text>
               <Pressable
                 testID="composer-cancel"
@@ -443,6 +457,11 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
               </Pressable>
             </Row>
           ) : null}
+          {!editing && (uploads.items.length > 0 || uploads.notice) ? (
+            <View style={{ paddingHorizontal: 14, paddingTop: 8 }}>
+              <StagedList uploads={uploads} testID="chat-staged" />
+            </View>
+          ) : null}
           {options.length > 0 && mentionQuery !== null ? (
             <View testID="mention-options" style={[styles.options, { borderColor: t.border, backgroundColor: t.surface }]}>
               {options.map((o) => (
@@ -454,6 +473,14 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
             </View>
           ) : null}
           <View style={styles.composer}>
+            {!editing ? (
+              <AttachIconButton
+                testID="chat-attach"
+                label="Datei anhängen"
+                disabled={uploads.items.length >= ATTACH_LIMITS.message}
+                onPress={() => void uploads.pick({ slots: ATTACH_LIMITS.message - uploads.items.length })}
+              />
+            ) : null}
             {!editing && polls && (conv ? conv.kind === 'dm' || conv.kind === 'event' || conv.kind === 'ride' || pollInRudel : eventChat || !!rideChat) ? (
               <Pressable
                 testID="poll-new-btn"
@@ -477,13 +504,13 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
             <Pressable
               testID="send"
               onPress={send}
-              disabled={!draft.trim()}
+              disabled={!canSend}
               accessibilityRole="button"
               accessibilityLabel={editing ? 'Änderung speichern' : 'Nachricht senden'}
-              accessibilityState={{ disabled: !draft.trim() }}
+              accessibilityState={{ disabled: !canSend }}
               style={({ pressed, ...st }) => [
                 styles.roundBtn,
-                { backgroundColor: t.primary, opacity: !draft.trim() ? 0.4 : pressed ? 0.8 : 1 },
+                { backgroundColor: t.primary, opacity: !canSend ? 0.4 : pressed ? 0.8 : 1 },
                 (st as { focused?: boolean }).focused && focusRing(t),
               ]}
             >
@@ -530,6 +557,8 @@ interface ItemProps {
   open: boolean;
   armed: string | null;
   revealed: boolean;
+  /** Anhänge der Nachricht (stabile Liste, solange sich der Inhalt nicht ändert) */
+  atts?: AttachmentRow[];
   ctx: ItemCtx;
 }
 
@@ -544,7 +573,7 @@ const WATCHED: (keyof Msg)[] = [
  * nur, was sich im Inhalt geändert hat (gemessen: das Neuzeichnen aller Zeilen war der größte Teil der Latenz im Chat).
  */
 const MessageItem = memo(
-  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, ctx }: ItemProps) {
+  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, atts, ctx }: ItemProps) {
     const { t, me, actions: a } = ctx;
     const counts = useMemo(() => {
       const out = new Map<string, { n: number; mine: boolean }>();
@@ -591,6 +620,8 @@ const MessageItem = memo(
       );
     } else if (m.moderation_state === 'removed' || m.moderation_state === 'hidden') {
       body = <Text style={italic}>Ausgeblendet</Text>;
+    } else if (!m.body.trim()) {
+      body = null; // nur Anhänge
     } else {
       const mentioned = parseIds(m.mention_ids).length > 0;
       const parts = mentioned ? m.body.split(MENTION_TOKEN) : [m.body];
@@ -663,11 +694,14 @@ const MessageItem = memo(
                   >
                     <Text numberOfLines={2} style={{ color: mine ? t.onPrimary : t.muted, fontSize: FS.sm }}>
                       {m.reply_author ? `${m.reply_author}: ` : ''}
-                      {m.reply_deleted_at ? 'Nachricht gelöscht' : m.reply_gone ? 'Nachricht nicht mehr verfügbar' : (m.reply_body ?? 'Ältere Nachricht')}
+                      {m.reply_deleted_at ? 'Nachricht gelöscht' : m.reply_gone ? 'Nachricht nicht mehr verfügbar' : m.reply_body === '' ? 'Anhang' : (m.reply_body ?? 'Ältere Nachricht')}
                     </Text>
                   </View>
                 ) : null}
                 {body}
+                {atts?.length && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden' ? (
+                  <AttachmentBlock rows={atts} compact imageSize={140} testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route' }} />
+                ) : null}
                 <Text style={{ color: mine ? t.onPrimary : t.muted, opacity: mine ? 0.85 : 1, fontSize: 11, alignSelf: 'flex-end' }}>
                   {fmtTime(m.created_at)}
                   {m.edited_at && !m.deleted_at ? ', bearbeitet' : ''}
@@ -727,7 +761,7 @@ const MessageItem = memo(
   },
   (p, n) =>
     p.ctx === n.ctx && p.mine === n.mine && p.grouped === n.grouped && p.dayBreak === n.dayBreak && p.firstUnread === n.firstUnread && p.open === n.open && p.armed === n.armed &&
-    p.revealed === n.revealed && WATCHED.every((k) => p.m[k] === n.m[k]),
+    p.revealed === n.revealed && p.atts === n.atts && WATCHED.every((k) => p.m[k] === n.m[k]),
 );
 
 const styles = StyleSheet.create({

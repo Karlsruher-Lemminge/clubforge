@@ -14,6 +14,7 @@ import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, Scr
 import { useAllTerms, useModule, useModules } from '../src/club-config';
 import { NewsSection } from '../src/ui/news';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
+import { RouteBadge } from '../src/ui/occurrence-attachments';
 import { RideHint } from '../src/ui/rides';
 
 const DAY = 86_400_000;
@@ -132,6 +133,7 @@ function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
         <View style={{ gap: 4 }}>
           <Text style={{ fontSize: FS.sm, color: t.muted }}>{[where, count].filter(Boolean).join(', ')}</Text>
           {cancelled || !rides ? null : <RideHint o={o} />}
+          {cancelled ? null : <RouteBadge o={o} />}
           <GroupChips testID={`occ-groups-${o.id}`} groups={eventGroups(o)} />
         </View>
       }

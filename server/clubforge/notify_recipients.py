@@ -50,6 +50,25 @@ def _snippet(body: str | None) -> str | None:
     return body[:140] if body else body
 
 
+def attachment_preview(kinds: list[str]) -> str | None:
+    """Vorschau einer Nachricht ohne Text (wie `attachmentPreview` in packages/core): „📷 Foto“, „📷 3 Fotos“,
+    „📎 Datei“, „📎 3 Anhänge“."""
+    if not kinds:
+        return None
+    if all(k == "image" for k in kinds):
+        return "📷 Foto" if len(kinds) == 1 else f"📷 {len(kinds)} Fotos"
+    return "📎 Datei" if len(kinds) == 1 else f"📎 {len(kinds)} Anhänge"
+
+
+def _message_snippet(conn: Connection, message_id: UUID, body: str | None) -> str | None:
+    """Text der Nachricht, ohne Text die Anhänge (F-CHAT-03 AK7)."""
+    if body and body.strip():
+        return _snippet(body)
+    kinds = conn.execute(text("SELECT kind FROM attachment WHERE owner_type = 'message' AND owner_id = :m"),
+                         {"m": message_id}).scalars().all()
+    return attachment_preview(list(kinds)) or _snippet(body)
+
+
 # ---------------------------------------------------------------- Termine
 
 
@@ -121,6 +140,30 @@ def _series_location_changed(ctx: Ctx) -> Iterable[Notice]:
         if len(occs) > 1:
             body = f"{first.title}: {where} (gilt für {len(occs)} Termine ab {fmt_when(first.start_at)})"
         yield Notice(m, "Termin geändert", body, f"/termin/{first.id}", starts_at=first.start_at)
+
+
+def track_changed(ctx: Ctx) -> Iterable[Notice]:
+    """Strecke an einem Termin hinzugefügt oder geändert (SPEC.md § 5, F-EVT-11): an alle mit Zusage „Dabei“. Hängt
+    die Strecke am Event, je Person der nächste kommende Termin ohne eigene Strecken (die ersetzen die des Events)."""
+    route = ctx.conn.execute(text("SELECT name FROM route WHERE id = :r"),
+                             {"r": _uuid(ctx.payload["route_id"])}).one_or_none()
+    if route is None:
+        return
+    at_event = ctx.ev.aggregate_type == "event"
+    rows = ctx.conn.execute(
+        text(f"""SELECT DISTINCT ON (c.member_id) o.id, o.start_at, coalesce(o.title_override, e.title) AS title,
+                        c.member_id
+                 FROM occurrence o JOIN event e ON e.id = o.event_id AND e.deleted_at IS NULL
+                 JOIN commitment c ON c.occurrence_id = o.id AND c.status = 'going'
+                 WHERE {'o.event_id' if at_event else 'o.id'} = :x AND o.start_at > :now AND o.cancelled_at IS NULL
+                   {"AND NOT EXISTS (SELECT 1 FROM route r WHERE r.owner_type = 'occurrence' AND r.owner_id = o.id "
+                    "AND r.status = 'ok')"
+                    if at_event else ""}
+                 ORDER BY c.member_id, o.start_at"""), {"x": ctx.aggregate_id, "now": ctx.now}).all()
+    title = "Strecke hinzugefügt" if ctx.ev.type == "RouteAdded" else "Strecke geändert"
+    for r in sorted(rows, key=lambda x: str(x.member_id)):
+        yield Notice(r.member_id, title, f"{r.title}, {fmt_when(r.start_at)}: {route.name}", f"/termin/{r.id}",
+                     starts_at=r.start_at)
 
 
 def occurrence_cancelled(ctx: Ctx) -> Iterable[Notice]:
@@ -281,7 +324,7 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
         replied = conn.execute(text("SELECT author_id FROM message WHERE id = :m"), {"m": msg.reply_to_id}).scalar()
     # Kommentare zu Neuigkeiten stehen auf der Seite der Neuigkeit
     url = f"/neuigkeiten/{msg.news_post_id}" if msg.kind == "news" else f"/chats/{msg.conv}"
-    snippet = _snippet(msg.body)
+    snippet = _message_snippet(conn, msg.id, msg.body)
     common = {"message_id": msg.id, "conversation_id": msg.conv, "no_preview": msg.ttl}
     label = msg.subject if msg.kind == "topic" else (msg.event_title or msg.news_title or msg.rudel_name or "Chat")
     if msg.kind == "ride":
@@ -357,7 +400,8 @@ def reaction(ctx: Ctx) -> Iterable[Notice]:
         title = f"{names[0]} und {names[1]} haben reagiert"
     else:
         title = f"{names[0]} und {len(names) - 1} weitere haben reagiert"
-    yield Notice(msg.author_id, title, _snippet(msg.body), f"/chats/{msg.conversation_id}", priority="low",
+    yield Notice(msg.author_id, title, _message_snippet(ctx.conn, msg.id, msg.body), f"/chats/{msg.conversation_id}",
+                 priority="low",
                  message_id=msg.id, bundle=f"reaction/{msg.id}")
 
 
@@ -555,8 +599,8 @@ def moderation_action(ctx: Ctx) -> Iterable[Notice]:
         return
     member, reason = _uuid(p["member_id"]), p.get("reason") or ""
     if ctx.ev.type == "ContentModerated":
-        what = {"member_profile": "Dein Profiltext", "news_post": "Deine Neuigkeit"}.get(p.get("target_type"),
-                                                                                       "Dein Beitrag")
+        what = {"member_profile": "Dein Profiltext", "news_post": "Deine Neuigkeit",
+                "attachment": "Dein Anhang"}.get(p.get("target_type"), "Dein Beitrag")
         url = f"/chats/{p['conversation_id']}" if p.get("conversation_id") else "/profil"
         if p.get("target_type") == "news_post":
             url = f"/neuigkeiten/{ctx.aggregate_id}"  # bleibt ein Entwurf der verfassenden Person

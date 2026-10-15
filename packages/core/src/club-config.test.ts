@@ -16,8 +16,8 @@ import type { ClubManifest } from './clubs';
 import { NOTIFICATION_MATRIX } from './notification-matrix';
 import { PROFILE_FIELDS } from './profile';
 
-const manifest = (terms: Record<string, string>, modules: string[]): ClubManifest =>
-  ({ terms: { de: terms }, modules }) as unknown as ClubManifest;
+const manifest = (terms: Record<string, string>, modules: string[], attachments = modules.includes('attachments'), unavailable: string[] = []): ClubManifest =>
+  ({ terms: { de: terms }, modules, attachments, unavailable }) as unknown as ClubManifest;
 
 describe('Begriffe', () => {
   it('alle Begriffe mit neutralem Standard, Gruppe aus dem Build', () => {
@@ -43,8 +43,8 @@ describe('Begriffe', () => {
 });
 
 describe('Module', () => {
-  it('ältere Server ohne Modulliste: alles an', () => {
-    expect(Object.values(modulesOf(manifest({}, ['events', 'chat'])))).toEqual(Array(8).fill(true));
+  it('ältere Server ohne Modulliste: alles an (Anhänge nur mit S3)', () => {
+    expect(Object.values(modulesOf(manifest({}, ['events', 'chat'], true)))).toEqual(Array(8).fill(true));
     expect(modulesOf(null).rides).toBe(true);
   });
 
@@ -60,9 +60,15 @@ describe('Module', () => {
   });
 
   it('Anhänge brauchen den Server (S3), der Schalter allein reicht nicht', () => {
-    const m = manifest({}, ['rides']);
+    const m = manifest({}, ['rides'], false, ['attachments']);
     expect(modulesOf(m, { modules: { attachments: true } }).attachments).toBe(false);
     expect(modulesOf(manifest({}, ['attachments']), { modules: { attachments: true } }).attachments).toBe(true);
+  });
+
+  it('ausgeschaltete Anhänge lassen sich sofort wieder einschalten (Manifest noch ohne „attachments“ in modules)', () => {
+    const stale = manifest({}, ['rides'], true);
+    expect(modulesOf(stale, { modules: { attachments: false } }).attachments).toBe(false);
+    expect(modulesOf(stale, { modules: { attachments: true } }).attachments).toBe(true);
   });
 });
 

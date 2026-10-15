@@ -9,7 +9,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from clubforge import auth, manifest
+from clubforge import auth, club_config, manifest
 from clubforge.config import Club, settings
 from clubforge.main import app
 
@@ -54,7 +54,8 @@ def test_defaults_are_todays_branding(cfg):
     assert (terms["event.one"], terms["event.other"], terms["event.gender"]) == ("Termin", "Termine", "m")
     assert {k.split(".")[0] for k in terms} == {"group", "department", "member", "event", "channel", "topic"}
     # alle Module an, Anhänge nur mit S3
-    assert m["modules"] == ["rides", "polls", "news", "guests", "direct_messages", "directory", "ical"]
+    assert m["modules"] == [x for x in club_config.MODULES if x not in club_config.unavailable()]
+    assert m["unavailable"] == ([] if settings.s3.enabled else ["attachments"])
     assert m["min_app_version"] == "0.1.0"
     assert re.fullmatch(r"\d+\.\d+\.\d+", m["server_version"])
 
@@ -132,7 +133,7 @@ def test_manifest_has_no_member_data_or_secrets(http):
     for forbidden in ("geheim", "client_secret", "ada.admin", "user_id", "org_id"):
         assert forbidden not in text
     assert set(json.loads(text)) == {"schema", "server_version", "min_app_version", "club", "theme", "terms", "auth",
-                                     "endpoints", "modules"}
+                                     "endpoints", "modules", "unavailable", "attachments"}
 
 
 def test_auth_config_uses_configured_native_redirect(http, cfg, monkeypatch):

@@ -179,7 +179,7 @@ def test_create_is_idempotent_and_assigns_responsibility(client, owner, world):
     assert row.snapshot["body"] == "Pytest-Moderation" and row.snapshot["conversation_kind"] == "channel"
     assert code(report(client, x, m1)) == "invalid_command"  # eigener Inhalt
     assert report(client, EVA, m1).status_code == 404  # sieht die Nachricht nicht
-    assert report(client, MEMBERS["a"], m1, target_type="attachment").status_code == 422
+    assert report(client, MEMBERS["a"], m1, target_type="poll").status_code == 422  # Umfragen sind Nachrichten
     # gegen eine:n Rudel-Admin dieses Rudels: an die Vereins-Admins (AK4)
     m2 = post(client, TOM, world["channel"])
     assert one(owner, "SELECT scope FROM report WHERE id = :r", r=reported(client, MEMBERS["a"], m2)).scope == "club"

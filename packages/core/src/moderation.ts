@@ -5,7 +5,7 @@
 import { stableId } from './ids';
 
 export type ReportReason = 'insult' | 'hate' | 'threat' | 'sexual' | 'personal_data' | 'spam' | 'other';
-export type ReportTargetType = 'message' | 'member_profile' | 'news_post';
+export type ReportTargetType = 'message' | 'member_profile' | 'news_post' | 'attachment';
 export type ReportOutcome = 'removed' | 'violation' | 'no_violation';
 
 /** AK2: Reihenfolge wie im Dialog */

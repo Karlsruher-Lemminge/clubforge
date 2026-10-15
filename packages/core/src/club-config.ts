@@ -151,11 +151,13 @@ export function modulesOf(m: ClubManifest | null, cfg: ClubConfig = {}): Modules
   const listed = m?.modules ?? [];
   const known = listed.some((x) => (MODULE_KEYS as string[]).includes(x));
   const server = (k: ModuleKey) => !known || listed.includes(k);
+  // technisch möglich? Anhänge nur, wenn der Server S3 hat (Manifest `attachments`, nicht in `unavailable`). Bewusst
+  // nicht über `modules`: Dort fehlt ein ausgeschaltetes Modul, und Wiedereinschalten soll sofort wirken.
+  const capable = (k: ModuleKey) => !(m?.unavailable ?? []).includes(k) && (k !== 'attachments' || !!m?.attachments);
   return Object.fromEntries(
     MODULE_KEYS.map((k) => {
       const set = cfg.modules?.[k];
-      const on = set ?? server(k);
-      return [k, k === 'attachments' ? on && server(k) : on];
+      return [k, (set ?? server(k)) && capable(k)];
     }),
   ) as Modules;
 }

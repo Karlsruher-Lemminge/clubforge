@@ -187,7 +187,18 @@ describe('parseManifest', () => {
 
   it('gibt unbekannte Felder nicht weiter', () => {
     const m = parseManifest({ ...raw(), extra: 1, legal: { privacy: {} } }, '0.1.0');
-    expect(Object.keys(m).sort()).toEqual(['auth', 'club', 'endpoints', 'min_app_version', 'modules', 'schema', 'server_version', 'terms', 'theme']);
+    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'min_app_version', 'modules', 'schema', 'server_version', 'terms', 'theme', 'unavailable']);
+  });
+
+  it('liest technisch nicht verfügbare Module (z. B. Anhänge ohne S3); fehlt die Angabe, keine', () => {
+    expect(parseManifest(raw(), '0.1.0').unavailable).toEqual([]);
+    expect(parseManifest({ ...raw(), unavailable: ['attachments', 3] }, '0.1.0').unavailable).toEqual(['attachments']);
+  });
+
+  it('liest den Schalter für Anhänge; fehlt er, gelten Anhänge als aus', () => {
+    expect(parseManifest(raw(), '0.1.0').attachments).toBe(false);
+    expect(parseManifest({ ...raw(), attachments: true }, '0.1.0').attachments).toBe(true);
+    expect(parseManifest({ ...raw(), attachments: 'ja' }, '0.1.0').attachments).toBe(false);
   });
 
   it('clubApiBase fällt ohne Manifest auf den Host zurück', () => {
