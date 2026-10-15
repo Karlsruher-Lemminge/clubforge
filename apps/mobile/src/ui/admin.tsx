@@ -7,6 +7,7 @@ import { type ReactNode, useCallback, useState } from 'react';
 import { View } from 'react-native';
 
 import { fetchJson } from '../auth/types';
+import { useMarkConfigSent } from '../club-config';
 import { useIsClubAdmin } from '../data';
 import { errorText, runOnline } from '../online';
 import { useSession } from '../session';
@@ -29,6 +30,7 @@ export interface AdminAction {
 
 export function useAdminAction(): AdminAction {
   const { auth } = useSession();
+  const markSent = useMarkConfigSent();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -47,7 +49,21 @@ export function useAdminAction(): AdminAction {
       setBusy(false);
     }
   }, []);
-  const run = useCallback(<T,>(name: string, payload: unknown, ok?: string) => wrap(() => runOnline<T>(auth, name, payload), ok), [auth, wrap]);
+  const run = useCallback(
+    async <T,>(name: string, payload: unknown, ok?: string) => {
+      const r = await wrap(() => runOnline<T>(auth, name, payload), ok);
+      // Vereinskonfiguration wirkt sofort, nicht erst mit dem Sync: sonst sendet ein zweites schnelles Tippen den alten Stand
+      if (r !== null && (name === 'config.set' || name === 'config.unset')) {
+        const p = payload as { key: ConfigKey; value?: object };
+        // gespeichert wird der vom Server geprüfte Wert; `updated_at` sagt, wann der Sync ihn erreicht hat
+        const res = r as { value?: object; updated_at?: string };
+        if (name === 'config.set') markSent(p.key, res.value ?? p.value, res.updated_at);
+        else markSent(p.key, undefined);
+      }
+      return r;
+    },
+    [auth, wrap, markSent],
+  );
   const save = useCallback(
     async (key: ConfigKey, value: object, ok = 'Gespeichert.') => (await run('config.set', { key, value }, ok)) !== null,
     [run],

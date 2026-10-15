@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   allTermsOf,
+  configUpdatedAt,
   eventDefaultsOf,
   isColor,
   isHttpsUrl,
@@ -10,8 +11,13 @@ import {
   MODULES,
   modulesOf,
   parseClubConfig,
+  PENDING_CONFIG_MS,
+  type PendingConfig,
   profileFieldsOf,
+  sameJson,
+  settlePending,
   slugify,
+  withPending,
 } from './club-config';
 import type { ClubManifest } from './clubs';
 import { NOTIFICATION_MATRIX } from './notification-matrix';
@@ -133,5 +139,58 @@ describe('Prüfung', () => {
     expect(isHttpsUrl('https://example.org/satzung')).toBe(true);
     expect(isHttpsUrl('http://example.org')).toBe(false);
     expect(slugify('Über den Verein!')).toBe('ueber-den-verein');
+  });
+
+  it('Schalter: gesendete Werte gelten, bis der Sync den Stand erreicht (aus, an, aus schnell hintereinander)', () => {
+    const t0 = 1_000_000;
+    const iso = (s: number) => `2026-10-15T12:00:0${s}.000Z`;
+    const row = (value: string, s: number) => [{ key: 'modules', value, updated_at: iso(s) }];
+    let rows = row('{"rides": true, "polls": true}', 0);
+    let pending: PendingConfig = {};
+    let server = 0;
+    const view = () => modulesOf(null, withPending(parseClubConfig(rows), pending));
+    const settle = (now: number) => (pending = settlePending(parseClubConfig(rows), configUpdatedAt(rows), pending, now));
+    const tap = (k: 'rides' | 'polls', now: number) => {
+      // wie admin/module.tsx: neuer Wert aus dem wirksamen Stand, gesendet als ganzer Schlüssel; Antwort mit updated_at
+      const cfg = withPending(parseClubConfig(rows), pending);
+      const v = !modulesOf(null, cfg)[k];
+      pending = { ...pending, modules: { value: { ...cfg.modules, [k]: v }, updatedAt: iso(++server), at: now } };
+      return v;
+    };
+    expect(tap('rides', t0)).toBe(false);
+    settle(t0 + 100);
+    expect(view().rides).toBe(false);
+    // noch nicht synchronisiert: das zweite Tippen schaltet wieder ein, statt noch einmal „aus“ zu senden
+    expect(tap('rides', t0 + 200)).toBe(true);
+    expect(tap('rides', t0 + 300)).toBe(false);
+    // ein anderes Modul direkt danach nimmt den gesendeten Stand mit, nicht den alten aus dem Sync
+    expect(tap('polls', t0 + 400)).toBe(false);
+    expect(pending.modules?.value).toEqual({ rides: false, polls: false });
+    // der Sync liefert erst Zwischenstände, auch einen mit gleichem Wert für rides: der gesendete Stand bleibt
+    rows = row('{"rides": false, "polls": true}', 1);
+    settle(t0 + 1000);
+    rows = row('{"rides": true, "polls": true}', 2);
+    settle(t0 + 1100);
+    expect(view()).toMatchObject({ rides: false, polls: false });
+    // dann den letzten Stand (andere Reihenfolge der Schlüssel): erledigt, es gilt wieder nur der Sync
+    rows = row('{"polls": false, "rides": false}', 4);
+    settle(t0 + 2000);
+    expect(pending).toEqual({});
+    expect(view()).toMatchObject({ rides: false, polls: false });
+  });
+
+  it('Schalter: Zurücksetzen und Frist', () => {
+    const synced = parseClubConfig([{ key: 'terms', value: '{"group": {"one": "Gruppe"}}' }]);
+    const at = { terms: '2026-10-15T12:00:00.000Z' };
+    const unset: PendingConfig = { terms: { value: undefined, at: 0 } };
+    expect(withPending(synced, unset).terms).toBeUndefined();
+    expect(settlePending(synced, at, unset, 10)).toBe(unset);
+    expect(settlePending({}, {}, unset, 10)).toEqual({});
+    // bleibt der Sync zurück (oder hängt), gewinnt er nach der Frist
+    const stale: PendingConfig = { terms: { value: { group: { one: 'Team' } }, updatedAt: '2026-10-15T12:00:05.000Z', at: 0 } };
+    expect(settlePending(synced, at, stale, PENDING_CONFIG_MS - 1)).toBe(stale);
+    expect(settlePending(synced, at, stale, PENDING_CONFIG_MS)).toEqual({});
+    expect(sameJson({ a: 1, b: [1, { c: 2 }] }, { b: [1, { c: 2 }], a: 1 })).toBe(true);
+    expect(sameJson([1, 2], [2, 1])).toBe(false);
   });
 });

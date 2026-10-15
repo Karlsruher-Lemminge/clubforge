@@ -116,8 +116,13 @@ def test_unknown_key_is_rejected(client):
 
 def test_unset_falls_back_and_set_is_idempotent(client, owner):
     v = {"rsvp_deadline_min": 60, "waitlist": True}
-    assert ok(setc(client, ADA, "event_defaults", v))["value"] == v
-    assert ok(setc(client, ADA, "event_defaults", v))["value"] == v
+    first = ok(setc(client, ADA, "event_defaults", v))
+    assert first["value"] == v
+    # updated_at wie im Sync (UTC, Millisekunden): daran erkennt die App, wann der Sync den Stand erreicht hat
+    db = one(owner, "SELECT updated_at FROM club_setting WHERE key = 'event_defaults'").updated_at
+    assert first["updated_at"] == db.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    again = ok(setc(client, ADA, "event_defaults", v))
+    assert again == first
     ok(cmd(client, ADA, "config.unset", {"key": "event_defaults"}))
     assert one(owner, "SELECT 1 FROM club_setting WHERE key = 'event_defaults'") is None
     ok(cmd(client, ADA, "config.unset", {"key": "event_defaults"}))  # schon weg
