@@ -2,18 +2,32 @@
  * Verwaltung (SPEC.md § 3.14, SPEC-plattform § 4.2/4.3): Übersicht für Vereins-Admins. Einstellungen des Vereins sind
  * Daten, keine Programmversion: Was hier steht, gilt sofort auf allen Geräten.
  */
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 
 import { useAllTerms } from '../../src/club-config';
-import { AdminPage, Hint } from '../../src/ui/admin';
+import { useSession } from '../../src/session';
+import { AdminPage, Hint, SingleAdminWarning } from '../../src/ui/admin';
 import { CalendarDays, Contact, FileText, Flag, History, MapPin, Search, Settings, Users, Wrench } from '../../src/ui/icons';
 import { Group, ListRow, Section } from '../../src/ui/kit';
 
 export default function AdminHome() {
   const terms = useAllTerms();
   const go = (path: string) => () => router.push(path as never);
+  const { auth } = useSession();
+  // Zahl der Vereins-Admins nur online; bei jedem Öffnen neu, damit eine Änderung unter „Mitglieder“ sofort wirkt
+  const [activeAdmins, setActiveAdmins] = useState<number | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      void auth
+        .apiGet<{ active_admins: number }>('/api/v1/admin/members?limit=1')
+        .then((r) => setActiveAdmins(r.active_admins))
+        .catch(() => undefined);
+    }, [auth]),
+  );
   return (
     <AdminPage testID="admin-home" title="Verwaltung" subtitle="Nur für Vereins-Admins. Änderungen gelten sofort auf allen Geräten.">
+      <SingleAdminWarning activeAdmins={activeAdmins} />
       <Section title="Verein einstellen">
         <Group>
           <ListRow testID="admin-verein" icon={Settings} title="Name, Farben, Logo und Begriffe" subtitle={`z. B. „${terms.group.one}“ statt „Gruppe“`} onPress={go('/admin/verein')} />

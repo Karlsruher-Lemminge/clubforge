@@ -141,6 +141,30 @@ def test_member_list_only_for_admins(client):
     assert full["total"] >= len(full["members"]) > 50
 
 
+def test_active_admins_counts_only_active_unblocked(client, owner, sample_members):
+    """Der Admin-Bereich warnt bei nur einer Vereins-Admin-Person; gezählt werden aktive, nicht gesperrte, unabhängig
+    von der Suche."""
+    def count(q: str = "") -> int:
+        r = client.get("/api/v1/admin/members", params={"q": q, "limit": 1}, headers=auth(ADA))
+        return r.json()["active_admins"]
+
+    base = count()
+    assert base >= 1 and count("niemand-heisst-so") == base
+    x, y = sample_members[-2], sample_members[-1]
+    try:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET is_club_admin = true WHERE id = :x"), {"x": x})
+            c.execute(text("UPDATE member SET is_club_admin = true, app_blocked_at = now() WHERE id = :y"), {"y": y})
+        assert count() == base + 1
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET status = 'inactive' WHERE id = :x"), {"x": x})
+        assert count() == base
+    finally:
+        with owner.begin() as c:
+            c.execute(text("""UPDATE member SET is_club_admin = false, app_blocked_at = NULL, status = 'active'
+                              WHERE id = ANY(:i)"""), {"i": [x, y]})
+
+
 def test_places(client, owner):
     pid = new("place")
     ok(cmd(client, ADA, "place.create", {"id": pid, "name": "Pytest-Halle", "address": "Beispielweg 1",

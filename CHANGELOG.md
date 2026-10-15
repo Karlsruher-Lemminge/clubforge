@@ -123,6 +123,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Konten in Zitadel aus der Mitgliederquelle**: neue Mitglieder bekommen ein Konto mit bestätigter Adresse und auf Wunsch
   eine Willkommens-Mail, Adressänderungen werden übernommen, Ausgetretene gesperrt und bei Wiedereintritt entsperrt.
 - Benachrichtigung „Abgleich-Konflikt oder -Fehler“ an die Vereins-Admins (Mail und Glocke).
+- **Warnung bei nur einer Vereins-Admin-Person** in der Verwaltung und unter „Mitglieder“: Meldungen gegen diese Person
+  könnte sonst niemand prüfen; empfohlen sind mindestens zwei.
 
 ### Geändert
 
