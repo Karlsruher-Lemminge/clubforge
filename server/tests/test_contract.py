@@ -33,7 +33,8 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "news_post", "news_post_rudel", "news_reaction",
               "maintenance_window", "system_notice", "commitment_guest", "report",
               "member_sanction", "club_rules", "rules_acceptance", "audit_log", "attachment", "route",
-              "club_setting", "member_email"]
+              "club_setting", "member_email",
+              "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record"]
 
 
 @pytest.fixture(scope="module")

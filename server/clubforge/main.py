@@ -13,6 +13,7 @@ from . import (
     events,
     files,
     ical,
+    integrations,
     mail,
     manifest,
     members_admin,
@@ -52,6 +53,9 @@ app.include_router(version.router)
 app.include_router(push.router)
 app.include_router(mail.router)
 app.include_router(moderation.router)
+app.include_router(integrations.router)
+# Integrations-API: eigene Anwendung mit eigener OpenAPI-Beschreibung (/api/v1/integration/openapi.json)
+app.mount("/api/v1/integration", integrations.api)
 app.include_router(news.router, dependencies=[club_config.module_gate("news")])
 # ohne S3 antwortet files selbst mit 503 `attachments_off`; der Schalter der Verwaltung gilt zusätzlich
 app.include_router(files.router, dependencies=[club_config.module_gate("attachments", switch_only=True)])

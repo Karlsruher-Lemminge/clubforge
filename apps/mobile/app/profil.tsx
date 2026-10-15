@@ -11,7 +11,8 @@ import { useIsClubAdmin } from '../src/data';
 import { useMe, useSession } from '../src/session';
 import { FAMILY, FS } from '../src/ui/fonts';
 import { ClubLinks } from '../src/ui/club-links';
-import { Bell, Flag, Info, Pencil, Settings, Smartphone, Users, Wrench } from '../src/ui/icons';
+import { ExtMenu } from '../src/ui/extensions';
+import { Bell, Flag, Info, Pencil, Plug, Settings, Smartphone, Users, Wrench } from '../src/ui/icons';
 import { Avatar, Button, Group, ListRow, Screen, Section, Segmented, Text } from '../src/ui/kit';
 import { useTheme } from '../src/ui/theme';
 
@@ -25,6 +26,7 @@ export default function Profile() {
   const t = useTheme();
   const admin = useIsClubAdmin();
   const ical = useModule('ical');
+  const integrations = useModule('integrations');
   const me = useMe();
   const { auth, logout, removeClub } = useSession();
   const { multi } = useClubs();
@@ -115,6 +117,8 @@ export default function Profile() {
           />
         </Group>
 
+        {integrations ? <ExtMenu /> : null}
+
         <Group testID="profile-about">
           <ListRow
             testID="profile-about-open"
@@ -155,6 +159,15 @@ export default function Profile() {
               subtitle="Abgleich mit easyVerein oder CSV, Probelauf, Bericht und Konflikte."
               onPress={() => router.push('/admin/mitgliederquelle')}
             />
+            {integrations ? (
+              <ListRow
+                testID="profile-admin-integrations"
+                icon={Plug}
+                title="Integrationen"
+                subtitle="Dienstkonten, Tokens und Webhooks für externe Werkzeuge."
+                onPress={() => router.push('/admin/integrationen' as never)}
+              />
+            ) : null}
           </Group>
         ) : null}
 

@@ -12,6 +12,7 @@ import signal
 import threading
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 import psycopg
 from sqlalchemy import Connection, text
@@ -22,6 +23,7 @@ from .delivery import deliver_once
 from .events import materialize_all
 from .files import cleanup_previews, make_previews, purge_files
 from .ids import uuid7
+from .integrations import housekeeping as ext_housekeeping
 from .login_branding import consume as login_branding
 from .moderation import moderation_once
 from .news import publish_due
@@ -30,6 +32,9 @@ from .outbox import emit
 from .polls import polls_once
 from .reindex import reindex_once
 from .rides import consume as rides
+from .webhooks import consume as webhooks
+from .webhooks import deliver_once as deliver_webhooks
+from .webhooks import housekeeping as webhook_housekeeping
 
 log = logging.getLogger("clubforge.worker")
 BATCH = 500
@@ -37,11 +42,13 @@ BATCH = 500
 
 # ---------------------------------------------------------------- Consumer
 # `notifications` (Regel-Matrix, SPEC.md § 5) steht in notify.py, `rides` (Terminabsage → Fahrten) in rides.py,
+# `webhooks` (Integrationen von außen, SPEC-plattform § 4.4) in webhooks.py,
 # `login_branding` (Vereinsmarke → Zitadel-Anmeldeseite) in login_branding.py. Langsame Consumer, die auf fremde Dienste
 # warten, laufen in einem eigenen Faden (`slow_loop`), damit sie Benachrichtigungen und Zustellung nicht aufhalten.
 
 
-CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides}
+CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides,
+                                                              "webhooks": webhooks}
 SLOW_CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"login_branding": login_branding}
 
 
@@ -136,6 +143,17 @@ def expire_messages(batch: int = 1000) -> int:
     return total
 
 
+def webhook_loop(stop: Callable[[], bool]) -> None:
+    """Webhooks in einem eigenen Thread: langsame Empfänger der Integrationen halten Push und Mail nicht auf."""
+    while not stop():
+        try:
+            if deliver_webhooks():
+                continue
+        except Exception:
+            log.exception("Fehler bei der Zustellung von Webhooks")
+        time.sleep(2)
+
+
 def slow_loop(stopped: Callable[[], bool]) -> None:
     """Zweiter Faden: Anmeldeseite (Zitadel) und Neuindizierung der Suche (F-ADM-08), alle 2 s."""
     while not stopped():
@@ -178,6 +196,9 @@ def tick(last: dict[str, float]) -> bool:
         expire_messages()
         extend_series()
         refresh_windows()
+        with engine.begin() as conn:
+            webhook_housekeeping(conn, datetime.now(UTC))
+            ext_housekeeping(conn, datetime.now(UTC))  # gelöschte Erweiterungsdaten nach 30 Tagen
         last["window"] = time.time()
     if time.time() - last.get("reminders", 0) > 60:
         try:  # eigener Block: ein Fehler hier hält die Termin-Erinnerungen nicht auf und umgekehrt
@@ -217,6 +238,7 @@ def main() -> None:
     listen.execute("LISTEN cf_outbox")
     last: dict[str, float] = {}
     start_threads(lambda: stop)
+    threading.Thread(target=webhook_loop, args=(lambda: stop,), name="webhooks", daemon=True).start()
     threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()
     # Abgleich mit der Mitgliederquelle in eigenem Faden: easyVerein kann dauern, Zustellung und Verteiler laufen weiter
     member_thread: threading.Thread | None = None

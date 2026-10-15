@@ -53,6 +53,7 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('rudel_join_request', '{one}', 'Beitrittsanfrage (an {compound}-Admins)', 'PG'),
   row('rudel_join_decided', '{one}', 'Beitritt bestätigt, abgelehnt oder {into} geholt', 'PG'),
   row('maintenance_announced', 'Verein', 'Wartung angekündigt', 'G', 'Nur wenn die Admins beim Anlegen „alle benachrichtigen“ wählen'),
+  row('integration_notice', 'Verein', 'Hinweis einer Integration', 'PG', 'Absender „Integration …“; nur wenn der Verein eine Integration eingerichtet hat'),
   row('poll_new', 'Umfragen', 'Neue Umfrage in abonnierter Unterhaltung', 'PG'),
   row('poll_reminder', 'Umfragen', 'Umfrage-Erinnerung (24 h vor Frist)', 'PG'),
   row('report_new', 'Moderation', 'Neue Meldung', 'PMG', 'Nur für Admins, die Meldungen prüfen'),

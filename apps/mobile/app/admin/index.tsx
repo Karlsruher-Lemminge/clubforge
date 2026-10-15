@@ -4,13 +4,14 @@
  */
 import { router } from 'expo-router';
 
-import { useAllTerms } from '../../src/club-config';
+import { useAllTerms, useModule } from '../../src/club-config';
 import { AdminPage, Hint } from '../../src/ui/admin';
-import { CalendarDays, Contact, FileText, Flag, History, MapPin, Search, Settings, Users, Wrench } from '../../src/ui/icons';
+import { CalendarDays, Contact, FileText, Flag, History, MapPin, Plug, Search, Settings, Users, Wrench } from '../../src/ui/icons';
 import { Group, ListRow, Section } from '../../src/ui/kit';
 
 export default function AdminHome() {
   const terms = useAllTerms();
+  const integrations = useModule('integrations');
   const go = (path: string) => () => router.push(path as never);
   return (
     <AdminPage testID="admin-home" title="Verwaltung" subtitle="Nur für Vereins-Admins. Änderungen gelten sofort auf allen Geräten.">
@@ -32,6 +33,9 @@ export default function AdminHome() {
           <ListRow testID="admin-wartung" icon={Wrench} title="Wartung und Hinweise" subtitle="Wartungsfenster und Systemhinweise für alle" onPress={go('/admin/wartung')} />
           <ListRow testID="admin-meldungen" icon={Flag} title="Meldungen und Verhaltensregeln" subtitle="Gemeldete Inhalte prüfen, Regeln pflegen" onPress={go('/admin/meldungen')} />
           <ListRow testID="admin-audit" icon={History} title="Protokoll" subtitle="Wer hat wann was geändert (2 Jahre)" onPress={go('/admin/protokoll')} />
+          {integrations ? (
+            <ListRow testID="admin-integrations" icon={Plug} title="Integrationen" subtitle="Dienstkonten, Tokens und Webhooks für externe Werkzeuge" onPress={go('/admin/integrationen')} />
+          ) : null}
         </Group>
       </Section>
       <Section title="Mitgliederquelle">

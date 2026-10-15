@@ -4,6 +4,7 @@ export * from './clubs';
 export * from './color';
 export * from './commands';
 export * from './connector';
+export * from './extensions';
 export * from './format';
 export * from './guests';
 export * from './ids';

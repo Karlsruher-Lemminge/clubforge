@@ -12,6 +12,7 @@ Aufruf:
   python -m clubforge.seed polls      # Umfragen und Terminfindung in allen Unterhaltungsarten (idempotent)
   python -m clubforge.seed moderation # Verhaltensregeln (von allen bestätigt), Meldungen, Sanktionen (idempotent)
   python -m clubforge.seed news       # Neuigkeiten mit Entwurf, geplanter, Reaktionen und Kommentaren (idempotent)
+  python -m clubforge.seed integrations  # Dienstkonto und Erweiterungsdaten an jeder Art von Besitzer (idempotent)
   python -m clubforge.seed attachments  # Bilder, PDFs, Strecke und Profilbilder; Dateien nur mit S3 (idempotent)
 
 Themenvariante: `CF_SEED_THEME=radsport` erzeugt statt des Lemminge-Datensatzes einen kleinen, rein fiktiven
@@ -1434,6 +1435,71 @@ def moderation_fixture() -> None:
     print("Moderation ergänzt")
 
 
+def integrations_fixture() -> None:
+    """Integrationen von außen (SPEC-plattform § 4.4): Modul an, ein Dienstkonto „Hallenbelegung (fiktiv)“ ohne Token
+    (Tokens legt der Admin-Bereich an und zeigt sie nur einmal) und Erweiterungsdaten an jeder Art von Besitzer: Verein,
+    offenes und privates Rudel, Rudel-Termin, privater Termin, Einzeltermin im Fenster und Mias Zusage außerhalb,
+    Personen, dazu ein gelöschter Baustein. Der Contract-Test sieht so jede Regel. Idempotent."""
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    account = stable("service_account", "halle")
+    with connect() as conn:
+        # Modul einschalten (standardmäßig aus), andere Schalter bleiben
+        conn.execute("""INSERT INTO club_setting (id, key, value) VALUES (%s, 'modules', '{"integrations": true}')
+                        ON CONFLICT (key) DO UPDATE SET value = club_setting.value || EXCLUDED.value,
+                                                        updated_at = now()""",
+                     (stable("club_setting", "modules"),))
+        conn.execute("""INSERT INTO service_account (id, name, scopes, created_by) VALUES (%s, %s, %s, %s)
+                        ON CONFLICT (id) DO NOTHING""",
+                     (account, "Hallenbelegung (fiktiv)", ["events:read", "ext:write:halle"], p["ada"]))
+        schwimmen, kasse = stable("rudel", "schwimmen"), stable("rudel", "kasse")
+
+        def one(sql: str, *args):
+            row = conn.execute(sql, args).fetchone()
+            return row[0] if row else None
+
+        rudel_event = one("""SELECT e.id FROM event e JOIN event_rudel er ON er.event_id = e.id
+                             WHERE er.rudel_id = %s AND e.deleted_at IS NULL ORDER BY e.id LIMIT 1""", schwimmen)
+        private_event = one("""SELECT id FROM event WHERE visibility = 'private' AND deleted_at IS NULL
+                               ORDER BY id LIMIT 1""")
+        club_occ = one("""SELECT o.id FROM occurrence o JOIN event e ON e.id = o.event_id
+                          WHERE e.visibility = 'club' AND e.deleted_at IS NULL AND o.in_window AND o.start_at > now()
+                          ORDER BY o.start_at, o.id LIMIT 1""")
+        mia_old = one("""SELECT o.id FROM commitment c JOIN occurrence o ON o.id = c.occurrence_id
+                         WHERE c.member_id = %s AND NOT o.in_window ORDER BY o.start_at, o.id LIMIT 1""", p["mia"])
+        card = {"v": 1, "title": "Hallenbelegung heute (fiktiv)", "text": "Halle 1 **frei** ab 18 Uhr.",
+                "metrics": [{"label": "Freie Bahnen", "value": "3"}],
+                "items": [{"label": "Halle 2", "value": "Volleyball"}],
+                "link": {"label": "Hallenplan", "url": "https://example.org/hallenplan"},
+                "button": {"label": "Ich nutze Halle 1", "action": "reserve"}}
+        section = {"v": 1, "title": "Hallenbelegung (fiktiv)", "metrics": [{"label": "Belegt", "value": "2 von 4"}]}
+        rows = [
+            ("ui.card", "verein", "club", None, card, False),
+            ("ui.menu", "hallenplan", "club", None, {"v": 1, "title": "Hallenplan (fiktiv)",
+                                                     "url": "https://example.org/hallenplan"}, False),
+            ("ui.card", "alt", "club", None, {**card, "title": "Alte Karte (gelöscht)"}, True),
+            ("ui.card", "schwimmen", "rudel", schwimmen, {**card, "title": "Bahnbelegung Schwimmen (fiktiv)"}, False),
+            ("kasse.stand", "kasse", "rudel", kasse, {"saldo": "123,45 € (fiktiv)"}, False),
+            ("ui.section", "rudel-termin", "event", rudel_event, section, False),
+            ("ui.section", "privat", "event", private_event, section, False),
+            ("ui.section", "verein-termin", "occurrence", club_occ, section, False),
+            ("ui.section", "mia-alt", "occurrence", mia_old, section, False),
+            ("ui.card", "mia", "member", p["mia"], {"v": 1, "title": "Dein Hallenschlüssel liegt bereit (fiktiv)"},
+             False),
+            ("schluessel", "pia", "member", p["pia"], {"fach": 12}, False),
+        ]
+        for type_, key, owner_type, owner, data, deleted in rows:
+            if owner_type != "club" and owner is None:
+                continue  # passendes Objekt fehlt in diesem Datensatz
+            conn.execute("""INSERT INTO extension_record (id, account_id, namespace, type, key, owner_type, owner_id,
+                                                          data, deleted_at)
+                            VALUES (%s, %s, 'halle', %s, %s, %s, %s, %s, CASE WHEN %s THEN now() END)
+                            ON CONFLICT (id) DO NOTHING""",
+                         (stable("extension_record", "halle", type_, key), account, type_, key, owner_type, owner,
+                          Jsonb(data), deleted))
+        conn.commit()
+    print("Integrationen ergänzt")
+
+
 def e2e_fixture() -> None:
     """Frische Termine für einen E2E-Lauf: Limit 1 mit/ohne Warteliste (Ablehnung), unbegrenzt (Latenz, Mitfahrt).
     Setzt außerdem die Profilfelder der Personas zurück (15-verzeichnis ändert sie)."""
@@ -1499,6 +1565,9 @@ def e2e_fixture() -> None:
         conn.execute("DELETE FROM notification WHERE type = 'maintenance_announced' AND body LIKE '%%E2E %%'")
         # Admin-Bereich: Begriffe und Module zurück auf den Startwert (E2E 26 ändert sie)
         conn.execute("DELETE FROM club_setting WHERE key IN ('terms', 'modules')")
+        # Integrationen sind standardmäßig aus; E2E 29 braucht sie an
+        conn.execute("""INSERT INTO club_setting (id, key, value) VALUES (%s, 'modules', '{"integrations": true}')""",
+                     (stable("club_setting", "modules"),))
         # Admin-Bereich: fiktive Person ohne Anmeldung zum Sperren und Entsperren (E2E 26), ungesperrt
         sina = stable("member", "e2e-sperrprobe")
         conn.execute("""INSERT INTO member (id, display_name, first_name, last_name, email, status)
@@ -1689,6 +1758,8 @@ if __name__ == "__main__":
             news_fixture()
         case ["moderation"]:
             moderation_fixture()
+        case ["integrations"]:
+            integrations_fixture()
         case ["attachments"]:
             attachments_fixture()
         case ["members"]:
@@ -1706,5 +1777,6 @@ if __name__ == "__main__":
             polls_fixture()
             news_fixture()
             moderation_fixture()
+            integrations_fixture()
             attachments_fixture()
             members_fixture()

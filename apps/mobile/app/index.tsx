@@ -13,6 +13,7 @@ import { RulesPrompt } from '../src/ui/report';
 import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
 import { useAllTerms, useModule, useModules } from '../src/club-config';
 import { NewsSection } from '../src/ui/news';
+import { ExtCards } from '../src/ui/extensions';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
 import { RouteBadge } from '../src/ui/occurrence-attachments';
 import { RideHint } from '../src/ui/rides';
@@ -54,6 +55,7 @@ export default function Calendar() {
       />
       <RulesPrompt />
       {modules.news ? <NewsSection /> : null}
+      {modules.integrations ? <ExtCards /> : null}
       {modules.polls ? <OpenPolls /> : null}
       {wide && mode === 'week' ? <WeekView /> : <ListView />}
     </Screen>

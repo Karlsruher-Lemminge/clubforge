@@ -141,6 +141,8 @@ class Settings:
     # Ab so vielen verschiedenen Meldungen ist ein Inhalt bis zur Entscheidung für alle zugeklappt (F-CHAT-08 AK8);
     # 0 schaltet das ab
     report_review_threshold: int = field(default_factory=lambda: int(_env("CF_REPORT_REVIEW_THRESHOLD", "3")))
+    # Integrationen von außen (SPEC-plattform § 4.4): Anfragen je Token und Minute
+    integration_rate_limit: int = field(default_factory=lambda: int(_env("CF_INTEGRATION_RATE_LIMIT", "120")))
 
     club: Club = field(default_factory=Club)
     s3: S3 = field(default_factory=S3)
@@ -185,3 +187,9 @@ def push_extra_hosts() -> frozenset[str]:
     """Zusätzlich erlaubte Push-Ziele (`host:port`, durch Komma getrennt). Nur für Tests mit einem eigenen Empfänger;
     wird bei jedem Aufruf gelesen, damit Tests die Umgebung setzen können."""
     return frozenset(h.strip().lower() for h in os.environ.get("CF_PUSH_EXTRA_HOSTS", "").split(",") if h.strip())
+
+
+def webhook_extra_hosts() -> frozenset[str]:
+    """Zusätzlich erlaubte Webhook-Ziele (`host:port`, auch per http) aus `CF_WEBHOOK_EXTRA_HOSTS`. Nur für Tests mit
+    einem eigenen Empfänger, nie in Produktion setzen: es hebelt den Schutz vor internen Zielen aus."""
+    return frozenset(h.strip().lower() for h in os.environ.get("CF_WEBHOOK_EXTRA_HOSTS", "").split(",") if h.strip())

@@ -42,6 +42,7 @@ export const ListChecks = i(L.ListChecks);
 export const Flag = i(L.Flag);
 export const History = i(L.History);
 export const Newspaper = i(L.Newspaper);
+export const Plug = i(L.Plug);
 export const Settings = i(L.Settings);
 export const ExternalLink = i(L.ExternalLink);
 export const Paperclip = i(L.Paperclip);

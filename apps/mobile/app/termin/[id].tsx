@@ -25,6 +25,7 @@ import { Avatar, Body, Chip, EmptyState, Group, GroupChips, IconButton, ListRow,
 import { OccurrenceAttachments } from '../../src/ui/occurrence-attachments';
 import { PlaceMap } from '../../src/ui/route-map';
 import { RidesSection } from '../../src/ui/rides';
+import { ExtSections } from '../../src/ui/extensions';
 import { GuestList, MyGuests } from '../../src/ui/guests';
 import { statusColor, useTheme } from '../../src/ui/theme';
 
@@ -159,6 +160,8 @@ export default function OccurrenceScreen() {
             }
           />
         </Group>
+
+        {modules.integrations ? <ExtSections occurrenceId={o.id} /> : null}
 
         {modules.rides ? <RidesSection o={o} /> : null}
 

@@ -83,3 +83,17 @@ describe('markdown-light', () => {
     ]);
   });
 });
+
+describe('markdown-light, nur https (Anzeige-Bausteine von Integrationen)', () => {
+  it('lässt http- und mailto-Links als Text stehen, https bleibt Link', () => {
+    const [p] = parseMarkdown('[a](http://x.example) [b](mailto:a@example.org) [c](https://ok.example) http://y.example', {
+      httpsOnly: true,
+    });
+    expect(p.type === 'paragraph' && p.children.filter((x) => x.type === 'link')).toEqual([
+      { type: 'link', href: 'https://ok.example', children: [{ type: 'text', text: 'c' }] },
+    ]);
+    // ohne Option unverändert
+    const [q] = parseMarkdown('[a](http://x.example)');
+    expect(q.type === 'paragraph' && q.children[0].type).toBe('link');
+  });
+});

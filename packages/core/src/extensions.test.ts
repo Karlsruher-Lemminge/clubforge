@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+
+import { extBlocks, extHttpsUrl, extMenus, extRecordId, parseExtBlock, parseExtMenu, type ExtRecordRow } from './extensions';
+
+const row = (type: string, data: unknown, id = type + JSON.stringify(data)): ExtRecordRow => ({
+  id,
+  namespace: 'halle',
+  type,
+  key: id,
+  owner_type: 'club',
+  owner_id: null,
+  data: typeof data === 'string' ? data : JSON.stringify(data),
+});
+
+describe('Anzeige-Bausteine', () => {
+  it('liest eine vollständige Karte', () => {
+    const b = parseExtBlock({
+      v: 1,
+      title: 'Hallenbelegung',
+      text: '**Halle 1** frei',
+      metrics: [{ label: 'Frei', value: '3' }],
+      items: [{ label: 'Mo 18 Uhr', value: 'Schwimmen' }, { label: 'Di' }],
+      link: { label: 'Plan', url: 'https://halle.example.org/plan' },
+      button: { label: 'Ich komme', action: 'join' },
+      order: 10,
+    });
+    expect(b).toEqual({
+      v: 1,
+      title: 'Hallenbelegung',
+      text: '**Halle 1** frei',
+      metrics: [{ label: 'Frei', value: '3' }],
+      items: [{ label: 'Mo 18 Uhr', value: 'Schwimmen' }, { label: 'Di' }],
+      link: { label: 'Plan', url: 'https://halle.example.org/plan' },
+      button: { label: 'Ich komme', action: 'join' },
+      order: 10,
+    });
+  });
+
+  it('blendet fremde Versionen und Kaputtes aus', () => {
+    expect(parseExtBlock({ v: 2, title: 'Neu' })).toBeNull();
+    expect(parseExtBlock({ title: 'ohne Version' })).toBeNull();
+    expect(parseExtBlock({ v: 1, title: '' })).toBeNull();
+    expect(parseExtBlock({ v: 1, title: 'x'.repeat(81) })).toBeNull();
+    expect(parseExtBlock('kein json')).toBeNull();
+    expect(parseExtBlock('[1, 2]')).toBeNull();
+    expect(parseExtBlock(null)).toBeNull();
+  });
+
+  it('lässt ungültige Teile weg', () => {
+    const b = parseExtBlock({
+      v: 1,
+      title: 'Teile',
+      metrics: [{ label: 'a', value: '1' }, { label: 'b' }, 'c', { label: 'd', value: '4' }, { label: 'e', value: '5' }, { label: 'f', value: '6' }],
+      items: Array.from({ length: 12 }, (_, i) => ({ label: `P${i}` })),
+      link: { label: 'Unsicher', url: 'http://example.org' },
+      button: { label: 'Los', action: 'Böse Aktion' },
+      order: 5000,
+    });
+    expect(b?.metrics.map((m) => m.label)).toEqual(['a', 'd']); // höchstens 4 Einträge, ungültige fallen weg
+    expect(b?.items).toHaveLength(10);
+    expect(b?.link).toBeUndefined();
+    expect(b?.button).toBeUndefined();
+    expect(b?.order).toBe(100);
+  });
+
+  it('erlaubt nur https-Links ohne Zugangsdaten', () => {
+    expect(extHttpsUrl('https://example.org/a?b=1')).toBe('https://example.org/a?b=1');
+    expect(extHttpsUrl('https://example.org:8443/x')).toBe('https://example.org:8443/x');
+    for (const bad of ['http://example.org', 'javascript:alert(1)', 'https://user:pw@example.org', 'https://', 'https:///x', 'https://' + 'a'.repeat(500), 42])
+      expect(extHttpsUrl(bad), String(bad)).toBeNull();
+  });
+
+  it('liest Menüeinträge', () => {
+    expect(parseExtMenu({ v: 1, title: 'Hallenplan', url: 'https://halle.example.org' })).toEqual({ v: 1, title: 'Hallenplan', url: 'https://halle.example.org', order: 100 });
+    expect(parseExtMenu({ v: 1, title: 'Hallenplan', url: 'mailto:x@example.org' })).toBeNull();
+    expect(parseExtMenu({ v: 1, title: 'x'.repeat(41), url: 'https://example.org' })).toBeNull();
+  });
+
+  it('sortiert nach Reihenfolge und Titel, filtert nach Typ', () => {
+    const rows = [
+      row('ui.card', { v: 1, title: 'B', order: 1 }),
+      row('ui.card', { v: 1, title: 'A', order: 1 }),
+      row('ui.card', { v: 1, title: 'Zuerst', order: 0 }),
+      row('ui.card', { v: 9, title: 'Zukunft' }),
+      row('ui.section', { v: 1, title: 'Abschnitt' }),
+      row('ui.menu', { v: 1, title: 'Plan', url: 'https://example.org' }),
+      row('ui.unbekannt', { v: 1, title: 'Neu' }),
+      row('halle.stand', { frei: 3 }),
+    ];
+    expect(extBlocks(rows, 'ui.card').map((b) => b.title)).toEqual(['Zuerst', 'A', 'B']);
+    expect(extBlocks(rows, 'ui.section').map((b) => b.title)).toEqual(['Abschnitt']);
+    expect(extMenus(rows).map((m) => m.title)).toEqual(['Plan']);
+  });
+
+  it('rechnet die Zeilen-ID wie der Server', () => {
+    // python: stable("extension_record", "halle", "ui.card", "verein")
+    expect(extRecordId('halle', 'ui.card', 'verein')).toBe('2202cf7d-876d-54bd-b67f-facefff041d2');
+  });
+});

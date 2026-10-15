@@ -69,6 +69,23 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Hinweise oder mit `deploy/maintenance.sh`), auf Wunsch mit Eintrag in der Glocke. Die Geräte zeigen ab 48 Stunden vorher
   einen Hinweis und während der Wartung „Wartungsarbeiten im Gange“, auch ohne Verbindung; Änderungen warten so lange in der
   Warteschlange. Dazu Systemhinweise mit Text, Stufe und Ablauf. `update.sh --announce 10m` kündigt ein Update vorher an.
+- **Integrationen.** Vereins-Admins legen unter „Profil › Integrationen“ Dienstkonten für externe Werkzeuge an: mit
+  Rechten (Termine lesen, Mitglieder mit ihren freigegebenen Feldern lesen, Benachrichtigungen senden, eigene Daten
+  schreiben), auf Wunsch auf ein Rudel beschränkt, mit Tokens, die nur einmal angezeigt werden, ablaufen und sich
+  widerrufen lassen, und mit Grenze für Anfragen pro Minute. Werkzeuge legen über die Integrations-API eigene Karten auf
+  die Startseite, Abschnitte in Termine und Einträge ins Menü (festes Format mit Titel, Text, Kennzahlen, Liste, Link und
+  Knopf); Mitglieder sehen sie per Sync auch offline, ein Knopfdruck geht auch offline raus und landet beim Werkzeug.
+  Webhooks melden ausgewählte Ereignisse (Termine, Zusagen, Neuigkeiten, Rudel-Mitgliedschaften) signiert an eine
+  öffentliche https-Adresse, mit Wiederholung, Abschalten nach anhaltenden Fehlern und Zustell-Log. Alles Schreiben steht
+  im Audit-Log. Das Modul ist standardmäßig aus und wird unter „Verwaltung › Module“ eingeschaltet. Anleitung mit
+  Beispiel: [docs/integrationen.md](docs/integrationen.md).
+- **Integrationen: Grenzen und Schutz.** Private Rudel bleiben für Dienstkonten unsichtbar (Termine, Mitglieder,
+  Beitritte, Karten, Benachrichtigungen). Zusagen zu Terminen mit eingeschränkter Teilnehmerliste melden Webhooks nur als
+  Zählung, ohne Person; App-gesperrte Personen fehlen in der Mitgliederliste. Benachrichtigungen haben ein eigenes
+  Kontingent (6 je Stunde, an den ganzen Verein 2 am Tag), doppelte werden erkannt. Eigene Daten je Werkzeug höchstens
+  5000 Einträge und 2 MB, gelöschte verschwinden nach 30 Tagen ganz; Knöpfe höchstens 10 Mal pro Minute. Links in Karten
+  nur per https und mit Angabe der Zieladresse. Webhooks haben 15 Sekunden insgesamt je Zustellung, laufen parallel und
+  werden abgebrochen, wenn Abo oder Recht inzwischen weg sind.
 - **Anhänge.** Bilder und Dateien (PDF, Office, ZIP, GPX) in Nachrichten (bis 10), an Terminen und Events (bis 10) und
   an Neuigkeiten (bis 10 Bilder, 20 Anhänge); Bilder bis 10 MB, andere Dateien bis 20 MB. Bilder erscheinen als
   Vorschau, ein Tipp öffnet sie groß. Der Server entfernt Ortsangaben und andere Metadaten aus Fotos und prüft den
