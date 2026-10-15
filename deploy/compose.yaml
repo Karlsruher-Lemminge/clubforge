@@ -254,6 +254,12 @@ services:
       CF_MIN_APP_VERSION: ${CF_MIN_APP_VERSION:-}
       CF_MODULES: ${CF_MODULES:-}
       CF_NATIVE_REDIRECT_URI: ${NATIVE_REDIRECT_URI:-}
+      # Datenschutz (Manifest `legal`, Seiten /datenschutz und /konto-loeschen); leer = Seiten des Servers mit Standardtext
+      CF_LEGAL_PRIVACY_URL: ${CF_LEGAL_PRIVACY_URL:-}
+      CF_LEGAL_IMPRINT_URL: ${CF_LEGAL_IMPRINT_URL:-}
+      CF_LEGAL_ACCOUNT_DELETION_URL: ${CF_LEGAL_ACCOUNT_DELETION_URL:-}
+      CF_PRIVACY_CONTACT: ${CF_PRIVACY_CONTACT:-}
+      CF_CLUB_ADDRESS: ${CF_CLUB_ADDRESS:-}
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap:ro
       - api-keys:/keys
