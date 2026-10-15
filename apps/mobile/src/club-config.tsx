@@ -5,10 +5,29 @@
  *
  *   const t = useAllTerms();  // t.event.other → „Termine“
  *   const on = useModules();  // on.rides → Mitfahrten zeigen
+ *
+ * Was die Verwaltung gesendet hat, gilt sofort (`useMarkConfigSent`), bis der Sync diesen Stand erreicht
+ * (`settlePending` über `updated_at`); sonst sähe ein Schalter bis zum Sync noch den alten Stand.
  */
-import { type AllTerms, allTermsOf, apiBase, type ClubConfig, DEFAULT_GROUP, type ModuleKey, type Modules, modulesOf, parseClubConfig } from '@clubforge/core';
+import {
+  type AllTerms,
+  allTermsOf,
+  apiBase,
+  type ClubConfig,
+  type ConfigKey,
+  configUpdatedAt,
+  DEFAULT_GROUP,
+  type ModuleKey,
+  type Modules,
+  modulesOf,
+  parseClubConfig,
+  PENDING_CONFIG_MS,
+  type PendingConfig,
+  settlePending,
+  withPending,
+} from '@clubforge/core';
 import { useQuery } from '@powersync/react';
-import { createContext, type ReactNode, useContext, useMemo } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import { type Branding, BrandingContext, useBranding } from './clubs/branding';
 import { useClubs } from './clubs/context';
@@ -17,19 +36,40 @@ interface ClubConfigValue {
   config: ClubConfig;
   terms: AllTerms;
   modules: Modules;
+  /** Gesendeten Wert sofort wirken lassen (`undefined` = zurückgesetzt), bis der Sync `updatedAt` erreicht. */
+  markSent: (key: ConfigKey, value: object | undefined, updatedAt?: string) => void;
 }
 
-const ClubConfigContext = createContext<ClubConfigValue>({ config: {}, terms: allTermsOf(null), modules: modulesOf(null) });
+const ClubConfigContext = createContext<ClubConfigValue>({ config: {}, terms: allTermsOf(null), modules: modulesOf(null), markSent: () => undefined });
 
 export function ClubConfigProvider({ children }: { children: ReactNode }) {
   const { active } = useClubs();
   const manifest = active?.manifest ?? null;
   const outer = useBranding();
-  const { data } = useQuery<{ key: string; value: string }>('SELECT key, value FROM club_setting');
+  const { data } = useQuery<{ key: string; value: string; updated_at: string }>('SELECT key, value, updated_at FROM club_setting');
+  const synced = useMemo(() => parseClubConfig(data), [data]);
+  const syncedAt = useMemo(() => configUpdatedAt(data), [data]);
+  const [pending, setPending] = useState<PendingConfig>({});
+  const markSent = useCallback(
+    (key: ConfigKey, v: object | undefined, updatedAt?: string) => setPending((p) => ({ ...p, [key]: { value: v, updatedAt, at: Date.now() } })),
+    [],
+  );
+  // Erledigtes abräumen, sobald der Sync nachzieht; spätestens nach der Frist noch einmal prüfen
+  useEffect(() => {
+    setPending((p) => settlePending(synced, syncedAt, p, Date.now()));
+    if (Object.keys(pending).length === 0) return;
+    const h = setTimeout(() => setPending((p) => settlePending(synced, syncedAt, p, Date.now())), PENDING_CONFIG_MS + 100);
+    return () => clearTimeout(h);
+  }, [synced, syncedAt, pending]);
   const value = useMemo<ClubConfigValue>(() => {
-    const config = parseClubConfig(data);
-    return { config, terms: allTermsOf(manifest, config, outer.clubforge ? DEFAULT_GROUP : { one: outer.terms.one, other: outer.terms.other, gender: outer.terms.gender }), modules: modulesOf(manifest, config) };
-  }, [data, manifest, outer]);
+    const config = withPending(synced, pending);
+    return {
+      config,
+      terms: allTermsOf(manifest, config, outer.clubforge ? DEFAULT_GROUP : { one: outer.terms.one, other: outer.terms.other, gender: outer.terms.gender }),
+      modules: modulesOf(manifest, config),
+      markSent,
+    };
+  }, [synced, pending, manifest, outer, markSent]);
   const branding = useMemo<Branding>(() => {
     const b = value.config.brand ?? {};
     const asset = (sha?: string) => (sha && manifest ? `${apiBase(manifest)}/api/v1/branding/${sha}` : undefined);
@@ -60,3 +100,5 @@ export const useClubConfig = () => useContext(ClubConfigContext).config;
 export const useAllTerms = () => useContext(ClubConfigContext).terms;
 export const useModules = () => useContext(ClubConfigContext).modules;
 export const useModule = (key: ModuleKey) => useContext(ClubConfigContext).modules[key];
+/** Für die Verwaltung: nach einem erfolgreichen `config.set`/`config.unset` den Wert sofort wirken lassen. */
+export const useMarkConfigSent = () => useContext(ClubConfigContext).markSent;

@@ -11,6 +11,7 @@ Module: Ausgeschaltet heißt, die Commands und REST-Endpunkte der Funktion antwo
 
 import json
 import time
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -405,6 +406,11 @@ def validate(key: str, value: dict[str, Any]) -> dict[str, Any]:
     return model.model_dump(mode="json", exclude_none=True)
 
 
+def _ms(t: datetime) -> str:
+    """Zeitpunkt wie im Sync (UTC, Millisekunden, abgeschnitten) zum Vergleich mit `club_setting.updated_at`."""
+    return t.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def config_set(conn: Connection, actor: UUID, cmd: ConfigSet) -> dict:
     _admin(conn, actor)
     value = validate(cmd.key, cmd.value)
@@ -414,20 +420,25 @@ def config_set(conn: Connection, actor: UUID, cmd: ConfigSet) -> dict:
         if missing := [s for s in shas if s not in known]:
             raise Problem(422, "invalid_config", f"Datei nicht hochgeladen: {missing[0][:12]}…")
     sid = setting_id(cmd.key)
-    before = conn.execute(text("SELECT value FROM club_setting WHERE id = :id FOR UPDATE"), {"id": sid}).scalar()
-    if before == value:
-        return {"key": cmd.key, "value": value}
+    # `updated_at` in der Antwort: Daran erkennt die App, wann der Sync diesen Stand erreicht hat (optimistisch)
+    row = conn.execute(text("SELECT value, updated_at FROM club_setting WHERE id = :id FOR UPDATE"),
+                       {"id": sid}).first()
+    before = row.value if row else None
+    if row and before == value:
+        return {"key": cmd.key, "value": value, "updated_at": _ms(row.updated_at)}
     params = {"id": sid, "k": cmd.key, "v": json.dumps(value), "by": actor}
-    if before is None:
-        conn.execute(text("""INSERT INTO club_setting (id, key, value, updated_by)
-                             VALUES (:id, :k, CAST(:v AS jsonb), :by)"""), params)
+    if row is None:
+        updated = conn.execute(text("""INSERT INTO club_setting (id, key, value, updated_by)
+                                       VALUES (:id, :k, CAST(:v AS jsonb), :by) RETURNING updated_at"""),
+                               params).scalar()
     else:
-        conn.execute(text("""UPDATE club_setting SET value = CAST(:v AS jsonb), updated_by = :by, updated_at = now()
-                             WHERE id = :id"""), params)
+        updated = conn.execute(text("""UPDATE club_setting SET value = CAST(:v AS jsonb), updated_by = :by,
+                                       updated_at = now() WHERE id = :id RETURNING updated_at"""),
+                               params).scalar()
     emit(conn, "ClubConfigChanged", "club_setting", sid, actor, {"key": cmd.key})
     audit(conn, actor, "config.set", "club_setting", sid, before=before, after=value)
     forget()
-    return {"key": cmd.key, "value": value}
+    return {"key": cmd.key, "value": value, "updated_at": _ms(updated)}
 
 
 def config_unset(conn: Connection, actor: UUID, cmd: ConfigUnset) -> dict:

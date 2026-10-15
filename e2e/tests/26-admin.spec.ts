@@ -25,6 +25,11 @@ test('Admin: Begriff „Gruppe“ und Mitfahrten aus → Mitglied sieht den neue
   await a.page.getByTestId('admin-module').click();
   await a.page.getByTestId('module-rides').click();
   await expect(a.page.getByTestId('admin-done')).toHaveText('Ausgeschaltet.');
+  // Schnell hintereinander, ohne auf den Sync zu warten: jedes Tippen kehrt den gesendeten Stand um
+  await a.page.getByTestId('module-rides').click();
+  await expect(a.page.getByTestId('admin-done')).toHaveText('Eingeschaltet.');
+  await a.page.getByTestId('module-rides').click();
+  await expect(a.page.getByTestId('admin-done')).toHaveText('Ausgeschaltet.');
 
   // Mia bekommt beides per Sync, ohne neu zu laden
   await expect(b.page.getByTestId('nav-rudel')).toContainText('Gruppen', { timeout: 60_000 });

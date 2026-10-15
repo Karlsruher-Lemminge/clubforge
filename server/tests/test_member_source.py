@@ -561,9 +561,13 @@ def zitadel_client() -> httpx.Client:
 
 @pytest.fixture
 def cleanup_login(owner):
+    """Test-Subs wieder entfernen. match_member bindet ein Mitglied ohne Identität an den Sub (setzt zitadel_sub nur,
+    wenn es NULL war); ohne Zurücksetzen hinge z. B. Mia nach den Tests an einem Fake-Sub, und ihr echter Login in
+    E2E scheiterte an member_conflict."""
     subs: list[str] = []
     yield subs
     with owner.begin() as c:
+        c.execute(text("UPDATE member SET zitadel_sub = NULL WHERE zitadel_sub = ANY(:s)"), {"s": subs})
         c.execute(text("DELETE FROM identity_override WHERE zitadel_sub = ANY(:s)"), {"s": subs})
         c.execute(text("DELETE FROM sync_conflict WHERE kind = 'login_rejected' AND key = ANY(:s)"), {"s": subs})
 
@@ -782,6 +786,8 @@ def test_rest_resolve_login_conflict(client, owner):
         assert all(c["id"] != str(cid) for c in api(client, ADA, "GET", "/conflicts").json()["conflicts"])
     finally:
         with owner.begin() as c:
+            # match_member hat Mia an den Sub gebunden, falls sie noch keine Identität hatte: zurück auf den alten Stand
+            c.execute(text("UPDATE member SET zitadel_sub = NULL WHERE zitadel_sub = 'seed-unbekannt'"))
             c.execute(text("DELETE FROM identity_override WHERE zitadel_sub = 'seed-unbekannt'"))
             c.execute(text("""UPDATE sync_conflict SET resolved_at = NULL, resolved_by = NULL, resolution = NULL
                               WHERE id = :id"""), {"id": cid})

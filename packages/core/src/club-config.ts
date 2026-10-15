@@ -127,6 +127,56 @@ export function parseClubConfig(rows: { key: string | null; value: string | null
   return out as ClubConfig;
 }
 
+/**
+ * Gesendete, aber noch nicht synchronisierte Werte der Verwaltung (optimistisch). Ohne sie liest ein Schalter nach dem
+ * ersten Tippen noch den alten Stand aus dem Sync, und ein zweites schnelles Tippen schickt denselben Wert noch einmal.
+ * `updatedAt` kommt aus der Antwort von `config.set`: Erst wenn der Sync für den Schlüssel diesen Stand (oder einen
+ * neueren) zeigt, gilt wieder der Sync. Ein Wertvergleich allein reicht nicht: Bei „aus, an, aus“ käme sonst der
+ * Zwischenstand „an“ kurz zurück. `value: undefined` steht für `config.unset` (ohne Zeile, dort zählt der Wert).
+ * Höchstens `PENDING_CONFIG_MS` lang, danach gewinnt der Sync.
+ */
+export type PendingConfig = Partial<Record<ConfigKey, { value: object | undefined; updatedAt?: string; at: number }>>;
+export const PENDING_CONFIG_MS = 30_000;
+
+/** JSON-Gleichheit unabhängig von der Reihenfolge der Schlüssel (der Sync liefert jsonb, das sortiert um). */
+export function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a).filter((k) => (a as Record<string, unknown>)[k] !== undefined);
+  const kb = Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined);
+  return ka.length === kb.length && ka.every((k) => sameJson((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
+/** `updated_at` je Schlüssel aus den Zeilen von `club_setting`. */
+export function configUpdatedAt(rows: { key: string | null; updated_at: string | null }[]): Partial<Record<ConfigKey, string>> {
+  return Object.fromEntries(rows.filter((r) => r.key && r.updated_at).map((r) => [r.key, r.updated_at])) as Partial<Record<ConfigKey, string>>;
+}
+
+/** Noch offene Einträge: Was der Sync schon erreicht hat oder älter als die Frist ist, fällt weg. Unverändert → dasselbe Objekt. */
+export function settlePending(synced: ClubConfig, syncedAt: Partial<Record<ConfigKey, string>>, pending: PendingConfig, now: number): PendingConfig {
+  const reached = (k: ConfigKey, p: { value: object | undefined; updatedAt?: string }) => {
+    if (p.updatedAt === undefined) return sameJson(synced[k], p.value);
+    const at = syncedAt[k];
+    return at !== undefined && Date.parse(at) >= Date.parse(p.updatedAt);
+  };
+  const keep = (Object.entries(pending) as [ConfigKey, { value: object | undefined; updatedAt?: string; at: number }][]).filter(
+    ([k, p]) => now - p.at < PENDING_CONFIG_MS && !reached(k, p),
+  );
+  return keep.length === Object.keys(pending).length ? pending : (Object.fromEntries(keep) as PendingConfig);
+}
+
+/** Wirksame Konfiguration: Sync-Stand mit den offenen gesendeten Werten darüber. */
+export function withPending(synced: ClubConfig, pending: PendingConfig): ClubConfig {
+  const out: Record<string, unknown> = { ...synced };
+  for (const [k, p] of Object.entries(pending)) {
+    if (!p) continue;
+    if (p.value === undefined) delete out[k];
+    else out[k] = p.value;
+  }
+  return out as ClubConfig;
+}
+
 const asGender = (v: string | undefined): Gender | undefined => (v === 'm' || v === 'f' || v === 'n' ? v : undefined);
 
 /**
