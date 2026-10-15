@@ -25,7 +25,7 @@ from uuid import UUID
 from sqlalchemy import Connection, text
 
 from . import audit
-from .commands import _promote_waitlist, _recount
+from .commands import COMMITMENT_RETENTION, _promote_waitlist, _recount
 from .config import settings
 from .db import engine
 from .ids import uuid7
@@ -217,7 +217,7 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
                                              expires_at, max_expires_at) < :t"""),
                                    {"t": now - timedelta(days=90)}).rowcount
     # Zusagen 24 Monate nach dem Termin: Zählungen festhalten, dann Zusagen und Gäste löschen
-    cut = now - timedelta(days=730)
+    cut = now - COMMITMENT_RETENTION
     conn.execute(text("""
         INSERT INTO occurrence_stats (id, going, maybe, declined, waitlist, guests, updated_at)
         SELECT o.id, c.going, c.maybe, c.declined, c.waitlist, c.guests, now()

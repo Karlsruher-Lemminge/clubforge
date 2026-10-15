@@ -66,7 +66,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Wiedereintritt | innerhalb der 30 Tage: Konto wird reaktiviert, nichts geht verloren | Abgleich bzw. Status `active` |
 | Glocke und Zustellaufträge | 90 Tage | `lifecycle.retention` |
 | Sitzungen | 90 Tage nach Ablauf bzw. Abmeldung | `lifecycle.retention` |
-| Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt | `lifecycle.retention` |
+| Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt; danach nimmt der Server keine Zusagen mehr an (`retention_expired`) | `lifecycle.retention`, `commitment.set` |
 | Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
 | Gelöschte Nachrichten (vorgehaltener Text) | 30 Tage | `worker.refresh_windows` |
 | Selbstlöschende Nachrichten | spätestens 1 Stunde nach Ablauf; **in Backups bis zu 30 Tage länger** | `worker.expire_messages` |

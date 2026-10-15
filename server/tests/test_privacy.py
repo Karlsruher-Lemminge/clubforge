@@ -446,6 +446,16 @@ def test_retention_rules(owner):
     assert out["commitments"] >= 2
 
 
+def test_no_commitments_beyond_the_retention(client, owner):
+    """Nach 24 Monaten speichert der Server keine Zusagen mehr, auch nicht von Verantwortlichen für andere."""
+    occ = make_occurrence(owner, -25 * 30 * 24)
+    r = client.post("/api/v1/commands/commitment.set",
+                    json={"occurrence_id": str(occ), "status": "going", "member_id": str(MIA)},
+                    headers={**auth(TOM), "Idempotency-Key": str(uuid7())})
+    assert r.status_code == 409 and r.json()["code"] == "retention_expired", r.text
+    assert q(owner, "SELECT count(*) FROM commitment WHERE occurrence_id = :o", o=occ)[0][0] == 0
+
+
 def test_retention_expires_exports(owner):
     jid = uuid7()
     with owner.begin() as c:
