@@ -173,6 +173,43 @@ def test_promotion_skips_who_does_not_fit(owner, client, members):
     assert promoted == [str(d), str(c)]
 
 
+def promoted(owner, oid: UUID) -> list[str]:
+    with owner.connect() as conn:
+        return conn.execute(text("""SELECT payload->>'member_id' FROM domain_event
+                                    WHERE type = 'WaitlistPromoted' AND aggregate_id = :o ORDER BY seq"""),
+                            {"o": oid}).scalars().all()
+
+
+def test_raising_the_limit_promotes(owner, client, members):
+    """F-RSVP-03 AK5: Erhöhen Verantwortliche das Limit am Termin oder an der Serie, rücken entsprechend viele nach;
+    Senken nimmt niemandem den bestätigten Platz."""
+    a, b, c, d = members[:4]
+    oid = make_occurrence(owner, 1, [a, b, c, d])
+    ok(rsvp(client, a, oid, "going"))
+    for m in (b, c, d):
+        assert ok(rsvp(client, m, oid, "going"))["status"] == "waitlist"
+    ok(cmd(client, TOM, "occurrence.update", {"occurrence_id": str(oid), "capacity": 2}))
+    s = state(owner, oid)
+    assert s[b] == ("going", None, 0) and s[c] == ("waitlist", 1, 0) and s[d] == ("waitlist", 2, 0)
+    assert stats(owner, oid) == (2, 2, 0) and promoted(owner, oid) == [str(b)]
+    ok(cmd(client, TOM, "occurrence.update", {"occurrence_id": str(oid), "capacity": 1}))  # überbucht
+    assert state(owner, oid)[b] == ("going", None, 0) and stats(owner, oid) == (2, 2, 0)
+
+    series = make_occurrence(owner, 1, [a, b, c, d])
+    ok(rsvp(client, a, series, "going"))
+    for m in (b, c):
+        ok(rsvp(client, m, series, "going"))
+    ev = one(owner, """SELECT e.id, e.local_start, e.generation FROM event e JOIN occurrence o ON o.event_id = e.id
+                       WHERE o.id = :o""", o=series)
+    fields = {"title": "Pytest-Gäste", "local_start": ev.local_start.isoformat(), "duration_min": 60,
+              "visibility": "private", "invitee_ids": [str(m) for m in (a, b, c, d)], "responsible_ids": [str(TOM)],
+              "capacity": 3, "allow_guests": True, "max_guests": 2}
+    ok(cmd(client, TOM, "event.update", {"event_id": str(ev.id), "generation": ev.generation, "fields": fields}))
+    s = state(owner, series)
+    assert s[b] == ("going", None, 0) and s[c] == ("going", None, 0)
+    assert stats(owner, series) == (3, 0, 0) and promoted(owner, series) == [str(b), str(c)]
+
+
 def test_restricted_list_counts_everyone(owner, client, members):
     """Teilnehmerliste nur für Verantwortliche: Limit, Warteliste, Nachrücken und Belegung zählen alle Zusagen,
     auch die, die die handelnde Person unter RLS nicht sieht."""
