@@ -10,6 +10,7 @@ const i = (x: unknown) => x as IconType;
 
 export const Bell = i(L.Bell);
 export const CalendarDays = i(L.CalendarDays);
+export const Car = i(L.Car);
 export const Check = i(L.Check);
 export const ChevronLeft = i(L.ChevronLeft);
 export const ChevronRight = i(L.ChevronRight);

@@ -1,0 +1,268 @@
+/**
+ * Mitfahrten im Termin-Detail (F-RIDE-01…04, Mockup „Mitfahrt“): Liste der Fahrten mit Belegung und Mitfahrenden,
+ * Mitfahren/Aussteigen, für die Person, die fährt, Bearbeiten, Absagen und Entfernen; Formular als Bottom Sheet.
+ * Alles geht offline über die Command-Queue; Plätze vergibt der Server.
+ */
+import {
+  berlinToIso,
+  cancelRide,
+  fmtTime,
+  isTime,
+  joinRide,
+  leaveRide,
+  localDate,
+  occupancyLabel,
+  offerRide,
+  removePassenger,
+  rideChatId,
+  updateRide,
+} from '@clubforge/core';
+import { usePowerSync } from '@powersync/react';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { type OccurrenceRow, ridePassengers, type RideRow, usePlaces, useRides } from '../data';
+import { useMe } from '../session';
+import { FAMILY, FS } from './fonts';
+import { Car, MessageCircle, X } from './icons';
+import { Avatar, Body, Button, Chip, Group, IconButton, StatusPill, SwitchRow, Text, TextField } from './kit';
+import { useTheme } from './theme';
+
+const HOUR = 3_600_000;
+
+type Sheet = { mode: 'offer' } | { mode: 'edit'; ride: RideRow } | { mode: 'cancel'; ride: RideRow };
+
+export function RidesSection({ o }: { o: OccurrenceRow }) {
+  const t = useTheme();
+  const me = useMe();
+  const db = usePowerSync();
+  const { data: rides } = useRides(o.id);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const active = rides.filter((r) => r.status === 'active');
+  const drivingId = active.find((r) => r.driver_id === me)?.id;
+  const ridingId = active.find((r) => r.i_ride)?.id;
+  const open = !o.cancelled_at && new Date(o.end_at).getTime() > Date.now();
+
+  return (
+    <View testID="rides" style={{ gap: 8 }}>
+      <View style={styles.head}>
+        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text, flex: 1 }}>
+          {active.length ? `Mitfahrten (${active.length})` : 'Mitfahrten'}
+        </Text>
+        {open && !drivingId && !ridingId ? <Button testID="ride-offer" kind="secondary" label="Mitfahrt anbieten" onPress={() => setSheet({ mode: 'offer' })} /> : null}
+      </View>
+      {rides.length === 0 ? (
+        <Text style={{ fontSize: FS.md, color: t.muted }}>Noch keine Fahrten. Wenn du mit dem Auto kommst, biete Plätze an.</Text>
+      ) : (
+        <Group testID="ride-list">
+          {rides.map((r) => (
+            <RideCard
+              key={r.id}
+              r={r}
+              me={me}
+              open={open}
+              busy={(!!drivingId && drivingId !== r.id) || (!!ridingId && ridingId !== r.id)}
+              onJoin={() => void joinRide(db, me, r.id)}
+              onLeave={() => void leaveRide(db, me, r.id)}
+              onRemove={(m) => void removePassenger(db, r.id, m)}
+              onEdit={() => setSheet({ mode: 'edit', ride: r })}
+              onCancel={() => setSheet({ mode: 'cancel', ride: r })}
+            />
+          ))}
+        </Group>
+      )}
+      {sheet ? <RideSheet o={o} sheet={sheet} onClose={() => setSheet(null)} /> : null}
+    </View>
+  );
+}
+
+function RideCard(props: {
+  r: RideRow;
+  me: string;
+  open: boolean;
+  busy: boolean;
+  onJoin: () => void;
+  onLeave: () => void;
+  onRemove: (memberId: string) => void;
+  onEdit: () => void;
+  onCancel: () => void;
+}) {
+  const { r, me, open, busy } = props;
+  const t = useTheme();
+  const mine = r.driver_id === me;
+  const active = r.status === 'active';
+  const full = r.taken >= r.seats;
+  const people = ridePassengers(r);
+  const state = r.status === 'cancelled' ? `Abgesagt${r.cancel_reason ? `: ${r.cancel_reason}` : ''}` : r.status === 'event_cancelled' ? 'Termin abgesagt' : null;
+  return (
+    <View testID={`ride-${r.id}`} style={{ padding: 14, gap: 10, opacity: active ? 1 : 0.7 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Avatar name={r.driver_name} color={r.driver_color} id={r.driver_id} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text, textDecorationLine: active ? 'none' : 'line-through' }}>
+            {mine ? 'Du fährst' : (r.driver_name ?? 'Ehemaliges Mitglied')}
+          </Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>
+            {`Abfahrt ${fmtTime(r.depart_at)} · ${r.meeting_point}${r.place_name && r.place_name !== r.meeting_point ? ` (${r.place_name})` : ''}`}
+          </Text>
+        </View>
+        {r.pending > 0 ? (
+          <StatusPill testID={`ride-pending-${r.id}`} label="wird gesendet" color={t.declined} />
+        ) : state ? (
+          <StatusPill testID={`ride-state-${r.id}`} label={state} color={t.danger} />
+        ) : (
+          <StatusPill testID={`ride-occupancy-${r.id}`} label={occupancyLabel(r.seats, r.taken)} color={full ? t.declined : t.going} />
+        )}
+      </View>
+      {r.note ? <Body>{r.note}</Body> : null}
+      {r.return_at ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Rückfahrt gegen ${fmtTime(r.return_at)}`}</Text> : null}
+      {people.length ? (
+        <View testID={`ride-passengers-${r.id}`} style={{ gap: 6 }}>
+          {people.map((p) => (
+            <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Avatar name={p.name} color={p.color} id={p.id} size={24} />
+              <Text style={{ flex: 1, fontSize: FS.sm, color: t.text }}>{p.id === me ? 'Du' : (p.name ?? 'Ehemaliges Mitglied')}</Text>
+              {mine && active ? <IconButton testID={`ride-remove-${p.id}`} icon={X} size={16} label={`${p.name ?? 'Person'} entfernen`} onPress={() => props.onRemove(p.id)} /> : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {active && open && !mine && !r.i_ride ? (
+          <Button testID={`ride-join-${r.id}`} label={full ? 'Voll' : 'Mitfahren'} disabled={full || busy} onPress={props.onJoin} />
+        ) : null}
+        {r.i_ride ? <Button testID={`ride-leave-${r.id}`} kind="secondary" label="Aussteigen" onPress={props.onLeave} /> : null}
+        {mine && active ? <Button testID={`ride-edit-${r.id}`} kind="secondary" label="Bearbeiten" onPress={props.onEdit} /> : null}
+        {mine && r.status !== 'cancelled' ? <Button testID={`ride-cancel-${r.id}`} kind="ghost" color={t.danger} label="Absagen" onPress={props.onCancel} /> : null}
+        {mine || r.i_ride ? (
+          <IconButton testID={`ride-chat-${r.id}`} icon={MessageCircle} label="Chat zur Fahrt" onPress={() => router.push(`/chats/${rideChatId(r.id)}?ride=${r.id}`)} />
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** Bottom Sheet: anbieten bzw. bearbeiten (F-RIDE-01 AK1, F-RIDE-03 AK1) oder absagen mit optionalem Grund (AK2). */
+function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onClose: () => void }) {
+  const t = useTheme();
+  const db = usePowerSync();
+  const me = useMe();
+  const insets = useSafeAreaInsets();
+  const { data: places } = usePlaces();
+  const ride = sheet.mode === 'offer' ? null : sheet.ride;
+  const day = localDate(o.start_at);
+  const [time, setTime] = useState(fmtTime(ride?.depart_at ?? new Date(new Date(o.start_at).getTime() - HOUR).toISOString()));
+  const [point, setPoint] = useState(ride?.meeting_point ?? '');
+  const [placeId, setPlaceId] = useState<string | null>(ride?.place_id ?? null);
+  const [seats, setSeats] = useState(ride?.seats ?? 3);
+  const [note, setNote] = useState(ride?.note ?? '');
+  const [back, setBack] = useState(!!ride?.return_at);
+  const [backTime, setBackTime] = useState(ride?.return_at ? fmtTime(ride.return_at) : fmtTime(new Date(new Date(o.end_at).getTime() + HOUR).toISOString()));
+  const [commit, setCommit] = useState(o.my_status !== 'going');
+  const [reason, setReason] = useState('');
+  const minSeats = Math.max(1, ride?.taken ?? 1);
+  const valid = isTime(time) && point.trim().length > 0 && (!back || isTime(backTime));
+
+  const submit = () => {
+    if (sheet.mode === 'cancel') {
+      void cancelRide(db, sheet.ride.id, reason.trim() || null);
+      onClose();
+      return;
+    }
+    if (!valid) return;
+    const fields = {
+      depart_at: berlinToIso(day, time),
+      meeting_point: point.trim(),
+      place_id: placeId,
+      seats,
+      note: note.trim() || null,
+      return_at: back ? berlinToIso(day, backTime) : null,
+    };
+    if (sheet.mode === 'edit') void updateRide(db, { ride_id: sheet.ride.id, ...fields });
+    else void offerRide(db, me, o.id, fields, commit && o.my_status !== 'going');
+    onClose();
+  };
+
+  const title = sheet.mode === 'offer' ? 'Mitfahrt anbieten' : sheet.mode === 'edit' ? 'Fahrt bearbeiten' : 'Fahrt absagen';
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Schließen" accessibilityRole="button" />
+      <View testID="ride-sheet" style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Car size={22} color={t.primary} strokeWidth={1.8} />
+            <View style={{ flex: 1 }}>
+              <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
+                {title}
+              </Text>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{o.title}</Text>
+            </View>
+          </View>
+          {sheet.mode === 'cancel' ? (
+            <>
+              <Text style={{ fontSize: FS.md, color: t.text }}>Alle Mitfahrenden werden benachrichtigt. Die Fahrt bleibt als „abgesagt“ sichtbar.</Text>
+              <TextField testID="ride-cancel-reason" label="Grund (optional)" value={reason} onChangeText={setReason} maxLength={200} />
+            </>
+          ) : (
+            <>
+              <TextField testID="ride-time" label="Abfahrt" help="HH:MM, am Tag des Termins" value={time} onChangeText={setTime} maxLength={5} />
+              <TextField testID="ride-point" label="Treffpunkt" value={point} onChangeText={setPoint} maxLength={200} placeholder="z. B. Parkplatz am Bahnhof" />
+              {places.length ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {places.map((p) => (
+                    <Chip
+                      key={p.id}
+                      testID={`ride-place-${p.id}`}
+                      label={p.name}
+                      selected={placeId === p.id}
+                      onPress={() => {
+                        const on = placeId !== p.id;
+                        setPlaceId(on ? p.id : null);
+                        if (on && !point.trim()) setPoint(p.name);
+                      }}
+                    />
+                  ))}
+                </View>
+              ) : null}
+              <View style={{ gap: 4 }}>
+                <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>Freie Plätze</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                  <Button testID="ride-seats-minus" kind="secondary" label="−" disabled={seats <= minSeats} onPress={() => setSeats(Math.max(minSeats, seats - 1))} />
+                  <Text testID="ride-seats" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text, minWidth: 24, textAlign: 'center' }}>
+                    {seats}
+                  </Text>
+                  <Button testID="ride-seats-plus" kind="secondary" label="+" disabled={seats >= 8} onPress={() => setSeats(Math.min(8, seats + 1))} />
+                </View>
+                {ride && ride.taken > 1 ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Es fahren schon ${ride.taken} Personen mit.`}</Text> : null}
+              </View>
+              <TextField testID="ride-note" label="Notiz (optional)" value={note} onChangeText={setNote} maxLength={300} multiline placeholder="z. B. Platz für 2 Paar Ski" />
+              <SwitchRow testID="ride-return" label="Rückfahrt" help="Rein informativ" value={back} onChange={setBack} />
+              {back ? <TextField testID="ride-return-time" label="Rückfahrt gegen" help="HH:MM" value={backTime} onChangeText={setBackTime} maxLength={5} /> : null}
+              {sheet.mode === 'offer' && o.my_status !== 'going' ? (
+                <SwitchRow testID="ride-commit" label="Ich bin dabei" help="Sagt gleichzeitig für den Termin zu" value={commit} onChange={setCommit} />
+              ) : null}
+            </>
+          )}
+          <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
+            <Button kind="ghost" label="Zurück" onPress={onClose} />
+            <Button
+              testID="ride-submit"
+              kind={sheet.mode === 'cancel' ? 'danger' : 'primary'}
+              disabled={sheet.mode !== 'cancel' && !valid}
+              label={sheet.mode === 'cancel' ? 'Fahrt absagen' : sheet.mode === 'edit' ? 'Speichern' : seats === 1 ? '1 Platz anbieten' : `${seats} Plätze anbieten`}
+              onPress={submit}
+            />
+          </View>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
+  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 560, alignSelf: 'center', maxHeight: '90%' },
+});

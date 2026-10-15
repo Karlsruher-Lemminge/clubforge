@@ -7,6 +7,7 @@ export * from './ids';
 export * from './notification-matrix';
 export * from './profile';
 export * from './queries';
+export * from './rides';
 export * from './schema';
 export * from './terms';
 export * from './theme';

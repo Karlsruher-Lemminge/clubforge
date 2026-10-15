@@ -66,11 +66,11 @@ const parseIds = (raw: string | null): string[] => {
 };
 
 /** `conversationId` fehlt kurz nach dem Beitritt, bis der Kanal über den Sync ankommt. */
-export function Chat({ conversationId, occurrenceId }: { conversationId: string | null; occurrenceId?: string }) {
-  return conversationId ? <ChatView conversationId={conversationId} occurrenceId={occurrenceId} /> : <Loading label="Kanal wird geladen …" />;
+export function Chat({ conversationId, occurrenceId, rideId }: { conversationId: string | null; occurrenceId?: string; rideId?: string }) {
+  return conversationId ? <ChatView conversationId={conversationId} occurrenceId={occurrenceId} rideId={rideId} /> : <Loading label="Kanal wird geladen …" />;
 }
 
-function ChatView({ conversationId, occurrenceId }: { conversationId: string; occurrenceId?: string }) {
+function ChatView({ conversationId, occurrenceId, rideId }: { conversationId: string; occurrenceId?: string; rideId?: string }) {
   const t = useTheme();
   const g = useTerms();
   const db = usePowerSync();
@@ -98,6 +98,7 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
   if (readSnapshot.current === null && conv) readSnapshot.current = conv.last_read_at ?? '';
 
   const eventChat = conv?.kind === 'event' || (!conv && !!occurrenceId);
+  const rideChat = conv?.kind === 'ride' ? (conv.ride_id ?? undefined) : !conv ? rideId : undefined;
   const isAdmin = conv?.my_role === 'admin' || (!!conv?.club_admin && conv?.my_role != null);
   const canMentionAll = !!conv && (conv.kind === 'channel' || conv.kind === 'topic') && (isAdmin || conv.mention_all > 0);
 
@@ -202,6 +203,7 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
     else if (conv.kind === 'topic' && conv.locked) blockedReason = 'Dieses Thema ist gesperrt.';
     else if (conv.kind === 'topic' && conv.admins_only_post && !isAdmin) blockedReason = `In diesem Thema schreiben nur ${g.compound}-Admins.`;
     else if (conv.kind === 'dm' && !parseIds(conv.participant_ids).includes(me)) blockedReason = 'Du bist nicht mehr Teil dieser Unterhaltung.';
+    else if (conv.kind === 'ride' && !conv.in_ride) blockedReason = 'Du fährst bei dieser Fahrt nicht mehr mit – Schreiben ist nicht mehr möglich.';
   }
 
   const resetComposer = () => {
@@ -234,6 +236,7 @@ function ChatView({ conversationId, occurrenceId }: { conversationId: string; oc
       mentionIds,
       mentionAll,
       occurrenceId: eventChat && !conv ? occurrenceId : undefined,
+      rideId: rideChat,
     });
     resetComposer();
   };

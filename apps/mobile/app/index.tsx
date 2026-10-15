@@ -1,5 +1,5 @@
 /** Kalender: Liste der kommenden Termine; am Desktop zusätzlich Wochenansicht (Mockup Bildschirm 2). */
-import { fmtDayLong, fmtTime, localDate, STATUS_LABEL } from '@clubforge/core';
+import { fmtDayLong, fmtTime, localDate, rideHint, STATUS_LABEL } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { eventGroups, type UpcomingRow, useCanCreateEvent, useUpcoming } from '../src/data';
 import { dayParts } from '../src/ui/dates';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { Plus } from '../src/ui/icons';
+import { Car, Plus } from '../src/ui/icons';
 import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
 
@@ -102,6 +102,7 @@ function DaySection({ items }: { items: UpcomingRow[] }) {
 function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
   const cancelled = !!o.cancelled_at;
   const where = o.location ?? '';
+  const ride = rideHint(o);
   const count = cancelled ? 'Abgesagt' : `${o.going ?? 0}${o.capacity ? `/${o.capacity}` : ''} dabei${o.waitlist ? `, ${o.waitlist} auf Warteliste` : ''}`;
   return (
     <ListRow
@@ -120,6 +121,12 @@ function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
       subtitle={
         <View style={{ gap: 4 }}>
           <Text style={{ fontSize: FS.sm, color: t.muted }}>{[where, count].filter(Boolean).join(', ')}</Text>
+          {ride && !cancelled ? (
+            <View testID={`occ-ride-${o.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Car size={14} color={ride.mine ? t.primary : t.muted} strokeWidth={2} />
+              <Text style={{ fontSize: FS.sm, color: ride.mine ? t.text : t.muted, fontWeight: ride.mine ? '700' : '400' }}>{ride.text}</Text>
+            </View>
+          ) : null}
           <GroupChips testID={`occ-groups-${o.id}`} groups={eventGroups(o)} />
         </View>
       }
