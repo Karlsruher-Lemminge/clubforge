@@ -37,12 +37,19 @@ TOUCHED = ("brand", "terms", "modules", "notify_defaults", "event_defaults")
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _cleanup(client):
-    """Geänderte Schlüssel über den Command zurücksetzen (leert auch den Zwischenspeicher der API). Der Worker hält
-    die Begriffe bis zu 5 s (club_config.cached): so lange warten, damit folgende Tests wieder „Rudel“ lesen."""
+def _cleanup(client, owner):
+    """Geänderte Schlüssel über den Command auf den Stand vor den Tests zurücksetzen (leert auch den Zwischenspeicher
+    der API); was vorher gesetzt war (z. B. `modules` mit `integrations` aus dem E2E-Seed), bleibt erhalten. Der Worker
+    hält die Begriffe bis zu 5 s (club_config.cached): so lange warten, damit folgende Tests wieder „Rudel“ lesen."""
+    with owner.connect() as c:
+        before = dict(c.execute(text("SELECT key, value FROM club_setting WHERE key = ANY(:k)"),
+                                {"k": list(TOUCHED)}).all())
     yield
     for key in TOUCHED:
-        ok(cmd(client, ADA, "config.unset", {"key": key}))
+        if key in before:
+            ok(cmd(client, ADA, "config.set", {"key": key, "value": before[key]}))
+        else:
+            ok(cmd(client, ADA, "config.unset", {"key": key}))
     profile = {"disciplines": [{"id": i, "label": label} for i, label in SEED]}
     ok(cmd(client, ADA, "config.set", {"key": "profile", "value": profile}))
     time.sleep(5.5)
@@ -212,7 +219,7 @@ def test_attachments_follow_the_module_switch(client, owner):
     try:
         ok(setc(client, ADA, "modules", {"attachments": False}))
         occ = one(owner, """SELECT o.id FROM occurrence o JOIN commitment c ON c.occurrence_id = o.id
-                            WHERE c.member_id = :m AND o.start_at > now() LIMIT 1""", m=MIA).id
+                            WHERE c.member_id = :m AND o.start_at > now() ORDER BY o.id LIMIT 1""", m=MIA).id
         for name, payload in [
             ("attachment.add", {"id": str(uuid7()), "file_id": str(fid), "owner_type": "occurrence",
                                 "owner_id": str(occ)}),
@@ -221,8 +228,12 @@ def test_attachments_follow_the_module_switch(client, owner):
         ]:
             r = cmd(client, MIA, name, payload)
             assert (r.status_code, code(r)) == (403, "module_disabled"), (name, r.text)
-        conv = one(owner, """SELECT conversation_id FROM conversation_participant WHERE member_id = :m
-                             LIMIT 1""", m=MIA).conversation_id
+        # Kanal eines Rudels, in dem Mia Mitglied ist: dort darf sie sicher schreiben. Eine beliebige Zeile aus
+        # conversation_participant kann eine Unterhaltung sein, auf die sie keinen Zugriff mehr hat (forbidden)
+        conv = one(owner, """SELECT c.id FROM conversation c JOIN rudel r ON r.id = c.rudel_id
+                             JOIN rudel_membership m ON m.rudel_id = r.id AND m.member_id = :m
+                             WHERE c.kind = 'channel' AND r.kind <> 'all_members' AND r.archived_at IS NULL
+                             ORDER BY r.id LIMIT 1""", m=MIA).id
         r = cmd(client, MIA, "message.send", {"id": str(uuid7()), "conversation_id": str(conv), "body": "",
                                               "attachments": [{"id": str(uuid7()), "file_id": str(fid)}]})
         assert code(r) == "module_disabled", r.text
