@@ -455,3 +455,58 @@ def test_spike_visibility_functions_are_gone(owner):
     """Die `cf_can_see_*` aus dem Spike kannten nur Rudel-Unterhaltungen; niemand soll sie mehr arglos benutzen."""
     with owner.connect() as c:
         assert c.execute(text("SELECT count(*) FROM pg_proc WHERE proname LIKE 'cf_can_see%'")).scalar() == 0
+
+
+def test_switched_off_modules_left_out(owner, client, member):
+    """Ausgeschaltete Module (Verwaltung › Module) fehlen im Digest: Mitfahrten samt Fahrt-Chat, Umfragen, Neuigkeiten
+    samt Kommentaren und Direktnachrichten. Termine und andere Unterhaltungen bleiben."""
+    occ = event(owner, "Pytest-Digest Modul-Termin", NOW + timedelta(days=2))
+    nid = news(owner, "Pytest-Digest Modul-Neuigkeit", "club")
+    ride = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO commitment (id, occurrence_id, member_id, status, set_by)
+                          VALUES (:id, :o, :m, 'going', :m)"""), {"id": uuid7(), "o": occ, "m": member})
+        c.execute(text("""INSERT INTO ride (id, occurrence_id, driver_id, depart_at, meeting_point, seats)
+                          VALUES (:id, :o, :t, :d, 'Parkplatz (fiktiv)', 3)"""),
+                  {"id": ride, "o": occ, "t": TOM, "d": NOW + timedelta(days=2)})
+        c.execute(text("INSERT INTO ride_passenger (id, ride_id, member_id) VALUES (:i, :r, :m)"),
+                  {"i": uuid7(), "r": ride, "m": member})
+    dm = conversation(owner, kind="dm", participant_ids=sorted([str(member), str(TOM)]))
+    message(owner, dm, TOM, "Pytest-Digest Modul-DM")
+    rc = conversation(owner, kind="ride", ride_id=ride, participant_ids=sorted([str(member), str(TOM)]))
+    message(owner, rc, TOM, "Pytest-Digest Modul-Fahrt")
+    comments = conversation(owner, kind="news", news_post_id=nid)
+    with owner.begin() as c:  # die Person folgt den Kommentaren
+        c.execute(text("""INSERT INTO conversation_participant (id, conversation_id, member_id)
+                          VALUES (:id, :c, :m)"""), {"id": uuid7(), "c": comments, "m": member})
+    message(owner, comments, TOM, "Pytest-Digest Modul-Kommentar")
+    ev = conversation(owner, kind="event", occurrence_id=occ)
+    message(owner, ev, TOM, "Pytest-Digest Modul-Event-Chat")
+    pid = uuid7()
+    MESSAGES.append(pid)
+    opts = [{"id": str(uuid7()), "label": x} for x in ("Ja", "Nein")]
+    ok(cmd(client, TOM, "poll.create", {"id": str(pid), "conversation_id": str(ev),
+                                        "question": "Pytest-Digest Modul-Umfrage?", "options": opts}))
+    _, start, end = digest.period("weekly", NOW)
+
+    def check(on: bool) -> None:
+        sec = digest.collect(c, member, start, end)
+        urls = {x["url"]: x["count"] for x in sec.get("unread", [])}
+        assert ("Pytest-Digest Modul-Termin" in titles(sec, "rides")) is on
+        assert ("Pytest-Digest Modul-Neuigkeit" in titles(sec, "news")) is on
+        assert ("Pytest-Digest Modul-Umfrage?" in titles(sec, "polls")) is on
+        assert (f"/chats/{dm}" in urls) is on and (f"/chats/{rc}" in urls) is on
+        assert (f"/neuigkeiten/{nid}" in urls) is on
+        # Event-Chat bleibt; die Umfrage zählt dort nur mit eingeschaltetem Modul mit
+        assert urls[f"/chats/{ev}"] == (2 if on else 1)
+        assert "Pytest-Digest Modul-Termin" in titles(sec, "new_events")
+
+    with owner.connect() as c:  # Schalter nur in dieser Transaktion
+        tx = c.begin()
+        check(True)
+        c.execute(text("""INSERT INTO club_setting (id, key, value) VALUES (:id, 'modules', CAST(:v AS jsonb))
+                          ON CONFLICT (key) DO UPDATE SET value = club_setting.value || EXCLUDED.value"""),
+                  {"id": stable("club_setting", "modules"),
+                   "v": json.dumps({"rides": False, "polls": False, "news": False, "direct_messages": False})})
+        check(False)
+        tx.rollback()

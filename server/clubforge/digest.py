@@ -17,6 +17,8 @@ denselben Ausdrücken wie die RLS (`cf_visible_occurrence_ids`, `cf_visible_even
   ist alles neu wie in der Chat-Liste, Kommentare zu Neuigkeiten nur, wenn die Person ihnen folgt (Zahl und erste
   Zeile der neuesten; in Unterhaltungen mit selbstlöschenden Nachrichten ohne Text; stummgeschaltete, Nachrichten
   blockierter Personen, gemeldete in Prüfung und selbst gemeldete nicht).
+Ausgeschaltete Module (Verwaltung › Module) fehlen: Neuigkeiten samt Kommentaren, Mitfahrten samt Fahrt-Chats, Umfragen
+(auch als ungelesene Nachricht) und Direktnachrichten (`club_config.CONVERSATION_MODULE`).
 Ruhezeiten gelten für Mails nicht. Nachholen nach einem Ausfall nur innerhalb von 24 Stunden nach dem Zeitpunkt.
 Angelegt wird in Stücken (`CHUNK` Personen je Transaktion). Nach dem Versand leert `housekeeping` den Inhalt, nach
 30 Tagen löscht es den Auftrag.
@@ -30,6 +32,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
+from . import club_config
 from .db import engine
 from .ids import stable
 from .news import plain_text
@@ -88,18 +91,21 @@ def _line(s: str | None, n: int = 120) -> str | None:
 
 def collect(conn: Connection, m: UUID, start: datetime, end: datetime) -> dict[str, list[dict]]:
     """Abschnitte des Digests für Person `m` und Zeitraum [start, end); leere Abschnitte fehlen."""
-    p = {"m": m, "s": start, "e": end, "n": LIMIT}
+    on = club_config.modules(club_config.load(conn))
+    # Unterhaltungen ausgeschalteter Module (Direktnachrichten, Kommentare, Fahrt-Chats) fehlen ganz
+    off = [kind for kind, module in club_config.CONVERSATION_MODULE.items() if not on[module]]
+    p = {"m": m, "s": start, "e": end, "n": LIMIT, "off": off, "polls": on["polls"]}
     out: dict[str, list[dict]] = {}
     # Sichtbarkeit wie in der App: die RLS-Funktionen lesen die Person aus `app.member_id` (nur in dieser Transaktion)
     conn.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(m)})
     try:
-        _collect(conn, p, out)
+        _collect(conn, p, out, on)
     finally:
         conn.execute(text("SELECT set_config('app.member_id', '', true)"))
     return {k: v for k, v in out.items() if v}
 
 
-def _collect(conn: Connection, p: dict, out: dict[str, list[dict]]) -> None:
+def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str, bool]) -> None:
 
     upcoming = conn.execute(text("""
         SELECT o.id, coalesce(o.title_override, e.title) AS title, o.start_at, o.cancelled_at, c.status,
@@ -134,7 +140,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]]) -> None:
         ORDER BY nxt.start_at LIMIT :n"""), p).all()
     out["new_events"] = [{"title": r.title, "when": fmt_when(r.start_at), "url": f"/termin/{r.occ}"} for r in events]
 
-    news = conn.execute(text("""
+    news = [] if not on["news"] else conn.execute(text("""
         SELECT n.id, n.title, n.body, a.display_name AS author
         FROM news_post n JOIN member a ON a.id = n.author_id
         WHERE n.published AND n.published_at >= :s AND n.published_at < :e AND n.author_id <> :m
@@ -145,7 +151,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]]) -> None:
     out["news"] = [{"title": r.title, "text": _line(r.body), "author": r.author, "url": f"/neuigkeiten/{r.id}"}
                    for r in news]
 
-    rides = conn.execute(text("""
+    rides = [] if not on["rides"] else conn.execute(text("""
         SELECT r.occurrence_id, coalesce(o.title_override, e.title) AS title, r.depart_at, d.display_name AS driver,
                r.seats - r.taken AS free
         FROM ride r JOIN occurrence o ON o.id = r.occurrence_id JOIN event e ON e.id = o.event_id
@@ -162,13 +168,13 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]]) -> None:
     out["rides"] = [{"title": r.title, "when": fmt_when(r.depart_at), "driver": r.driver, "free": max(r.free, 0),
                      "url": f"/termin/{r.occurrence_id}"} for r in rides]
 
-    polls = conn.execute(text(f"""
+    polls = [] if not on["polls"] else conn.execute(text(f"""
         SELECT p.id, p.question, p.deadline, p.conversation_id, c.kind, c.news_post_id,
                c.message_ttl IS NOT NULL OR msg.expires_at IS NOT NULL AS expiring
         FROM poll p JOIN message msg ON msg.id = p.id JOIN conversation c ON c.id = p.conversation_id
         WHERE p.closed_at IS NULL AND (p.deadline IS NULL OR p.deadline > :e) AND p.created_by <> :m
           AND p.created_at < :e
-          AND msg.deleted_at IS NULL
+          AND msg.deleted_at IS NULL AND NOT (c.kind = ANY(:off))
           AND NOT EXISTS (SELECT 1 FROM poll_vote v WHERE v.poll_id = p.id AND v.member_id = :m)
           AND {VISIBLE_MESSAGE.format(m="msg")}
         ORDER BY p.created_at DESC LIMIT :n"""), p).all()
@@ -195,6 +201,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]]) -> None:
         WHERE c.id = ANY (ARRAY(SELECT cf_my_conversation_ids()))
           AND NOT coalesce(cp.archived, false) AND cp.notify_level IS DISTINCT FROM 'muted'
           AND (c.kind <> 'news' OR cp.id IS NOT NULL)  -- Kommentare nur, wenn die Person ihnen folgt
+          AND NOT (c.kind = ANY(:off)) AND (:polls OR NOT EXISTS (SELECT 1 FROM poll pl WHERE pl.id = m.id))
           AND m.created_at >= :s AND m.created_at < :e AND m.created_at > coalesce(cp.last_read_at, '-infinity')
           AND m.author_id <> :m AND m.deleted_at IS NULL AND m.system_type IS NULL
           AND NOT EXISTS (SELECT 1 FROM member_block b WHERE b.member_id = :m AND b.blocked_member_id = m.author_id)
