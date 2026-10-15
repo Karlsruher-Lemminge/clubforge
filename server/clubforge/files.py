@@ -272,7 +272,8 @@ def _json(v) -> str | None:
 def _variants(a) -> tuple[str, ...]:
     if a.kind == "image":
         return ("512", "128") if a.owner_type == "member" else ("full", "preview")
-    return ("full", "preview") if a.has_preview else ("full",)  # PDF mit Vorschau der ersten Seite
+    # PDF mit Vorschau der ersten Seite; Zeilen ohne die Spalte (Prüfansicht der Moderation) nur das Original
+    return ("full", "preview") if getattr(a, "has_preview", False) else ("full",)
 
 
 def _url_key() -> bytes:

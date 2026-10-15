@@ -6,15 +6,16 @@
 import {
   berlinToIso,
   cancelRide,
+  fmtDay,
   fmtTime,
   isTime,
   joinRide,
   leaveRide,
-  localDate,
   occupancyLabel,
   offerRide,
   removePassenger,
   rideChatId,
+  rideFormTimes,
   rideHint,
   type RideSummary,
   updateRide,
@@ -32,8 +33,6 @@ import { Car, MessageCircle, X } from './icons';
 import { Avatar, Body, Button, Chip, Group, IconButton, StatusPill, SwitchRow, Text, TextField } from './kit';
 import { PlaceMap } from './route-map';
 import { useTheme } from './theme';
-
-const HOUR = 3_600_000;
 
 /** Hinweis in der Terminliste (F-RIDE-02 AK5/AK6): eigene Mitfahrt, eigene Fahrt oder freie Plätze. */
 export function RideHint({ o }: { o: RideSummary & { id: string } }) {
@@ -174,14 +173,14 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
   const insets = useSafeAreaInsets();
   const { data: places } = usePlaces();
   const ride = sheet.mode === 'offer' ? null : sheet.ride;
-  const day = localDate(o.start_at);
-  const [time, setTime] = useState(fmtTime(ride?.depart_at ?? new Date(new Date(o.start_at).getTime() - HOUR).toISOString()));
+  const times = rideFormTimes(o, ride);
+  const [time, setTime] = useState(times.departTime);
   const [point, setPoint] = useState(ride?.meeting_point ?? '');
   const [placeId, setPlaceId] = useState<string | null>(ride?.place_id ?? null);
   const [seats, setSeats] = useState(ride?.seats ?? 3);
   const [note, setNote] = useState(ride?.note ?? '');
   const [back, setBack] = useState(!!ride?.return_at);
-  const [backTime, setBackTime] = useState(ride?.return_at ? fmtTime(ride.return_at) : fmtTime(new Date(new Date(o.end_at).getTime() + HOUR).toISOString()));
+  const [backTime, setBackTime] = useState(times.returnTime);
   const [commit, setCommit] = useState(o.my_status !== 'going');
   const [reason, setReason] = useState('');
   const minSeats = Math.max(1, ride?.taken ?? 1);
@@ -195,12 +194,12 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
     }
     if (!valid) return;
     const fields = {
-      depart_at: berlinToIso(day, time),
+      depart_at: berlinToIso(times.departDay, time),
       meeting_point: point.trim(),
       place_id: placeId,
       seats,
       note: note.trim() || null,
-      return_at: back ? berlinToIso(day, backTime) : null,
+      return_at: back ? berlinToIso(times.returnDay, backTime) : null,
     };
     if (sheet.mode === 'edit') void updateRide(db, { ride_id: sheet.ride.id, ...fields });
     else void offerRide(db, me, o.id, fields, commit && o.my_status !== 'going');
@@ -229,7 +228,7 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
             </>
           ) : (
             <>
-              <TextField testID="ride-time" label="Abfahrt" help="HH:MM, am Tag des Termins" value={time} onChangeText={setTime} maxLength={5} />
+              <TextField testID="ride-time" label="Abfahrt" help={`HH:MM, ${fmtDay(berlinToIso(times.departDay, '12:00'))}`} value={time} onChangeText={setTime} maxLength={5} />
               <TextField testID="ride-point" label="Treffpunkt" value={point} onChangeText={setPoint} maxLength={200} placeholder="z. B. Parkplatz am Bahnhof" />
               {places.length ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -261,7 +260,7 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
               </View>
               <TextField testID="ride-note" label="Notiz (optional)" value={note} onChangeText={setNote} maxLength={300} multiline placeholder="z. B. Platz für 2 Paar Ski" />
               <SwitchRow testID="ride-return" label="Rückfahrt" help="Rein informativ" value={back} onChange={setBack} />
-              {back ? <TextField testID="ride-return-time" label="Rückfahrt gegen" help="HH:MM" value={backTime} onChangeText={setBackTime} maxLength={5} /> : null}
+              {back ? <TextField testID="ride-return-time" label="Rückfahrt gegen" help={`HH:MM, ${fmtDay(berlinToIso(times.returnDay, '12:00'))}`} value={backTime} onChangeText={setBackTime} maxLength={5} /> : null}
               {sheet.mode === 'offer' && o.my_status !== 'going' ? (
                 <SwitchRow testID="ride-commit" label="Ich bin dabei" help="Sagt gleichzeitig für den Termin zu" value={commit} onChange={setCommit} />
               ) : null}

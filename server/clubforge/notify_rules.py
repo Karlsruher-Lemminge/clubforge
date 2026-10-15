@@ -72,25 +72,34 @@ RULES: list[Rule] = [
          bell=True, recipients=r.rudel_join_request),
     Rule("rudel_join_decided", "Beitritt bestätigt, abgelehnt oder {into} geholt", "{one}",
          ("RudelJoinDecided", "RudelMemberAdded"), push=True, bell=True, recipients=r.rudel_join_decided),
+    # ---- Verein (F-ADM-10): nur wenn beim Anlegen „alle benachrichtigen“ gewählt ist, sonst nur das Banner
+    Rule("maintenance_announced", "Wartung angekündigt", "Verein", ("MaintenanceScheduled",), bell=True,
+         hint="Nur wenn die Admins beim Anlegen „alle benachrichtigen“ wählen", recipients=r.maintenance_announced),
     # ---- Umfragen (F-POLL); die Erinnerung legt der Worker-Job an (polls.create_poll_reminders)
     Rule("poll_new", "Neue Umfrage in abonnierter Unterhaltung", "Umfragen", ("PollCreated",), push=True, bell=True,
          digest=True, recipients=r.poll_new),
     Rule("poll_reminder", "Umfrage-Erinnerung (24 h vor Frist)", "Umfragen", push=True, bell=True),
+    # ---- Moderation (F-CHAT-08); Mails ohne den gemeldeten Inhalt, nur Grund und Bereich
+    Rule("report_new", "Neue Meldung", "Moderation", ("ReportCreated",), push=True, mail=True, bell=True,
+         recipients=r.report_new),
+    Rule("report_escalated", "Meldung seit 48 h offen (Eskalation)", "Moderation", ("ReportEscalated",), push=True,
+         mail=True, bell=True, recipients=r.report_escalated),
+    Rule("report_result", "Ergebnis meiner Meldung", "Moderation", ("ReportDecided",), bell=True,
+         recipients=r.report_result),
+    Rule("moderation_action", "Inhalt entfernt, Verwarnung oder Sperre", "Moderation",
+         ("ContentModerated", "SanctionImposed"), push=True, mail=True, bell=True, recipients=r.moderation_action),
     # ---- Neuigkeiten (F-NEWS-02): je Neuigkeit genau eine der beiden Regeln (eine Glocke je Ereignis und Person)
     Rule("news_new", "Neue Neuigkeit", "Neuigkeiten", ("NewsPublished",), push=True, bell=True, digest=True,
          recipients=r.news_new),
     Rule("news_important", "Neuigkeit „Wichtig“", "Neuigkeiten", ("NewsPublished",), push=True, mail=True,
          bell=True, mail_forced=True, hint="Die Mail kommt immer, auch wenn Mails abgeschaltet sind",
          recipients=r.news_important),
+    Rule("news_not_published", "Geplante Neuigkeit nicht veröffentlicht (Berechtigung fehlt)", "Neuigkeiten",
+         ("NewsPublishFailed",), bell=True, recipients=r.news_not_published),
 ]
 
 # Vorbereitet, ohne Empfänger-Funktion: die zugehörigen Funktionen gibt es noch nicht.
 PLANNED: list[Rule] = [
-    Rule("report_new", "Neue Meldung", "Moderation", push=True, mail=True, bell=True),
-    Rule("report_escalated", "Meldung seit 48 h offen (Eskalation)", "Moderation", push=True, mail=True, bell=True),
-    Rule("report_result", "Ergebnis meiner Meldung", "Moderation", bell=True),
-    Rule("moderation_action", "Inhalt entfernt, Verwarnung oder Sperre", "Moderation", push=True, mail=True,
-         bell=True),
     Rule("sync_conflict", "Abgleich-Konflikt oder -Fehler (Vereins-Admins)", "Verein", mail=True, bell=True),
 ]
 

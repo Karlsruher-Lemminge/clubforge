@@ -6,14 +6,16 @@
 #   deploy/update.sh --version 0.3.0    auf eine bestimmte Version
 #   deploy/update.sh --rollback         zurück auf die vorige Version (Image und Betriebsdateien)
 # Weitere Optionen: --no-backup (nicht empfohlen), --downgrade (beim Rollback die Datenbank per alembic downgrade
-# zurücksetzen; ohne die Option bleibt sie stehen oder wird aus dem Backup wiederhergestellt, siehe Ausgabe).
+# zurücksetzen; ohne die Option bleibt sie stehen oder wird aus dem Backup wiederhergestellt, siehe Ausgabe),
+# --announce DAUER (z. B. 10m): vorher ein Wartungsfenster ab jetzt + DAUER anlegen und so lange warten, damit die Apps es
+# synchronisieren; am Ende wird es beendet (deploy/maintenance.sh).
 # Unberührt bleiben .env, caddy/extra/*.caddy, vorhandene Dateien in branding/ und die Kartenkacheln (Volume maps-data).
 # Entwickler-Installation (per Git, ohne CLUBFORGE_VERSION in .env): statt --version gilt --ref TAG|BRANCH|COMMIT;
 # das Image wird dann auf dem Server gebaut.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-version="" ref="" rollback=0 backup=1 downgrade=0
+version="" ref="" rollback=0 backup=1 downgrade=0 announce="" maint_id=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--version) version="${2:?Version fehlt}"; version="${version#v}"; shift ;;
@@ -21,7 +23,8 @@ while [ $# -gt 0 ]; do
 	--rollback) rollback=1 ;;
 	--no-backup) backup=0 ;;
 	--downgrade) downgrade=1 ;;
-	-h | --help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	--announce) announce="${2:?Dauer fehlt (z. B. 10m)}"; shift ;;
+	-h | --help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	*) die "Unbekannte Option: $1" ;;
 	esac
 	shift
@@ -47,6 +50,30 @@ db_hint() { # db_hint <alembic vorher> <alembic jetzt> <Backup>
 			warn "von vor dem Update einspielen: deploy/restore.sh --identity SCHLÜSSEL ${3:-<Backup>}"
 		fi
 	fi
+}
+
+# Wartung ankündigen (--announce): Fenster ab jetzt + Dauer, 30 Minuten lang; die Apps zeigen es auch ohne Verbindung.
+# Am Ende (auch bei Fehlern) wird es beendet. Ohne die Kommandozeile im laufenden Image (ältere Version) geht es ohne.
+announce_maintenance() { # announce_maintenance <Text>
+	[ -n "$announce" ] || return 0
+	[[ "$announce" =~ ^([0-9]+)([mh]?)$ ]] || die "Ungültige Dauer für --announce: $announce (z. B. 10m oder 1h)"
+	local mins="${BASH_REMATCH[1]}"
+	[ "${BASH_REMATCH[2]}" = h ] && mins=$((mins * 60))
+	if maint_id="$(dc run --rm -T --no-deps migrate python -m clubforge.maintenance add --start "+${mins}m" \
+		--end "+$((mins + 30))m" --message "$1" 2>/dev/null | tail -n 1)" && [ -n "$maint_id" ]; then
+		trap end_maintenance EXIT
+		log "Wartung angekündigt ($maint_id); warte $mins Minuten, damit die Apps sie synchronisieren …"
+		sleep $((mins * 60))
+	else
+		maint_id=""
+		warn "Wartungsfenster konnte nicht angelegt werden – Update ohne Ankündigung"
+	fi
+}
+end_maintenance() {
+	[ -n "$maint_id" ] || return 0
+	dc run --rm -T --no-deps migrate python -m clubforge.maintenance close "$maint_id" >/dev/null 2>&1 ||
+		warn "Wartungsfenster bitte von Hand beenden: deploy/maintenance.sh close $maint_id"
+	maint_id=""
 }
 
 make_backup() { # setzt $backup_dir
@@ -110,6 +137,7 @@ if image_mode; then
 		die "$version ist älter als die installierte Version $cur. Zurück geht es mit --rollback (nur auf den Stand vor dem letzten Update)"
 
 	log "Aktualisierung: $cur → $version ($img)"
+	announce_maintenance "Update auf Version $version"
 	make_backup
 	{
 		echo "prev_version=$cur"
@@ -184,6 +212,7 @@ if [ "$target" = "$current" ]; then log "Bereits auf $(git_ describe --tags --al
 log "Aktualisierung: $(git_ describe --tags --always) → $ref"
 git_ log --oneline --no-decorate -n 20 "$current..$target" | sed 's/^/    /' || true
 
+announce_maintenance "Update auf $ref"
 make_backup
 {
 	echo "prev_ref=$current"

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useOwnerAttachments } from '../../src/attachments';
-import { useEventChatPreview } from '../../src/data';
+import { useEventChatPreview, useReportedTargets } from '../../src/data';
 import { useNewsPost } from '../../src/news';
 import { errorText, runOnline } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
@@ -15,6 +15,7 @@ import { Button, DetailScreen, EmptyState, Group, ListRow, Loading, StatusPill, 
 import { AttachmentBlock } from '../../src/ui/attachments';
 import { Markdown } from '../../src/ui/markdown';
 import { NewsReactions, newsMeta } from '../../src/ui/news';
+import { ReportDialog } from '../../src/ui/report';
 import { useTheme } from '../../src/ui/theme';
 
 export default function NewsDetail() {
@@ -27,6 +28,8 @@ export default function NewsDetail() {
   const attachments = useOwnerAttachments('news_post', id).data;
   const [armed, setArmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const reported = useReportedTargets('news_post').has(id);
 
   if (!post)
     return (
@@ -97,7 +100,23 @@ export default function NewsDetail() {
             <Button testID="news-delete" kind={armed ? 'danger' : 'ghost'} label={armed ? 'Wirklich löschen?' : 'Löschen'} onPress={() => (armed ? void remove() : setArmed(true))} />
           </View>
         ) : null}
+        {/* F-CHAT-08 AK1: Neuigkeiten lassen sich melden */}
+        {!mine && post.published ? (
+          <Button
+            testID="news-report"
+            kind="ghost"
+            label={reported ? 'Neuigkeit gemeldet' : 'Neuigkeit melden'}
+            disabled={reported}
+            onPress={() => setReporting(true)}
+          />
+        ) : null}
       </View>
+      {reporting ? (
+        <ReportDialog
+          target={{ type: 'news_post', id: post.id, authorId: post.author_id, authorName: post.author_name, label: `Neuigkeit „${post.title}“` }}
+          onClose={() => setReporting(false)}
+        />
+      ) : null}
     </DetailScreen>
   );
 }

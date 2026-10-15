@@ -58,7 +58,7 @@ export default function Conversation() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/chats'));
 
   const meta = [
-    c?.kind === 'topic' ? `Thema in ${c.rudel_name ?? g.one}` : c?.kind === 'channel' ? 'Kanal' : c?.kind === 'event' ? 'Chat zum Termin' : c?.kind === 'ride' ? `Fahrt, ${people.length} Personen` : c?.kind === 'dm' ? `${people.length} Personen` : c?.kind === 'news' || news ? 'Kommentare zur Neuigkeit' : '',
+    c?.kind === 'topic' ? `Thema in ${c.rudel_name ?? g.one}` : c?.kind === 'channel' ? 'Kanal' : c?.kind === 'event' ? 'Chat zum Termin' : c?.kind === 'ride' ? (c.ride_people ? `Fahrt, ${c.ride_people === 1 ? '1 Person' : `${c.ride_people} Personen`}` : 'Fahrt') : c?.kind === 'dm' ? `${people.length} Personen` : c?.kind === 'news' || news ? 'Kommentare zur Neuigkeit' : '',
     c?.locked ? 'gesperrt' : '',
     c?.admins_only_post ? 'nur Admins schreiben' : '',
   ]

@@ -13,12 +13,13 @@ const EVENT_GROUPS = `(SELECT json_group_array(json_object('id', r.id, 'name', r
 /**
  * Mitfahrten eines Termins in Kurzform (F-RIDE-02 AK5/AK6): aktive Fahrten, freie Plätze, Mitfahrende der eigenen
  * Fahrt (NULL = ich fahre nicht) und die eigene Mitfahrt als JSON {driver, depart_at, point}. `me` ist der Platzhalter.
+ * Belegung aus `ride.taken`: Bei eingeschränkter Teilnehmerliste sind die Mitfahrenden nicht auf dem Gerät.
  */
 const RIDE_SUMMARY = (me: string) => `
          (SELECT count(*) FROM ride r WHERE r.occurrence_id = o.id AND r.status = 'active') AS rides,
-         (SELECT sum(max(r.seats - (SELECT count(*) FROM ride_passenger p WHERE p.ride_id = r.id), 0))
+         (SELECT sum(max(r.seats - r.taken, 0))
             FROM ride r WHERE r.occurrence_id = o.id AND r.status = 'active') AS ride_free,
-         (SELECT (SELECT count(*) FROM ride_passenger p WHERE p.ride_id = r.id)
+         (SELECT r.taken
             FROM ride r WHERE r.occurrence_id = o.id AND r.status = 'active' AND r.driver_id = ${me}) AS my_ride_passengers,
          (SELECT json_object('driver', dm.display_name, 'depart_at', r.depart_at, 'point', r.meeting_point)
             FROM ride_passenger p JOIN ride r ON r.id = p.ride_id LEFT JOIN member dm ON dm.id = r.driver_id
@@ -40,7 +41,7 @@ export const Q_UPCOMING = `
          coalesce(o.capacity_override, e.capacity) AS capacity, e.id AS event_id,
          e.visibility, e.rrule, o.modified,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
-         s.going, s.maybe, s.waitlist,
+         s.going, s.maybe, s.waitlist, s.guests,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
          e.color, ${EVENT_GROUPS}, ${RIDE_SUMMARY('?1')}, ${ROUTE_BADGE('o.id', 'e.id')}
   FROM occurrence o
@@ -61,7 +62,7 @@ export const Q_OCCURRENCE = `
          -- Verantwortliche: abweichende des Termins, sonst die des Events (F-EVT-08)
          CASE WHEN coalesce(o.responsible_ids, '[]') <> '[]' THEN o.responsible_ids ELSE e.responsible_ids END AS responsible_ids,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
-         s.going, s.maybe, s.declined, s.waitlist,
+         s.going, s.maybe, s.declined, s.waitlist, s.guests, e.allow_guests, e.max_guests,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
          ((SELECT count(*) FROM event_responsible er WHERE er.event_id = e.id AND er.member_id = ?2)
           + (SELECT count(*) FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)) AS i_am_responsible,
@@ -93,7 +94,7 @@ export const Q_PARTICIPANTS = `
 export const Q_RIDES = `
   SELECT r.id, r.driver_id, r.depart_at, r.meeting_point, r.place_id, pl.name AS place_name, pl.lat AS place_lat, pl.lon AS place_lon, r.seats, r.note, r.return_at,
          r.status, r.cancel_reason, m.display_name AS driver_name, m.avatar_color AS driver_color,
-         (SELECT count(*) FROM ride_passenger p WHERE p.ride_id = r.id) AS taken,
+         r.taken,
          (SELECT json_group_array(json_object('id', x.member_id, 'name', x.display_name, 'color', x.avatar_color))
             FROM (SELECT p.member_id, pm.display_name, pm.avatar_color FROM ride_passenger p
                   LEFT JOIN member pm ON pm.id = p.member_id WHERE p.ride_id = r.id ORDER BY p.joined_at) x) AS passengers,
@@ -267,6 +268,7 @@ export const Q_CONVERSATION = `
          END AS may_set_ttl,
          -- Fahrt-Chat: schreiben nur Fahrer:in und aktuelle Mitfahrende (F-RIDE-04 AK2)
          (rd.driver_id = ?2 OR EXISTS (SELECT 1 FROM ride_passenger rp WHERE rp.ride_id = rd.id AND rp.member_id = ?2)) AS in_ride,
+         rd.taken + 1 AS ride_people,
          (SELECT count(*) FROM rudel_capability_grant g WHERE g.rudel_id = c.rudel_id AND g.capability = 'CHANNEL_POST'
             AND (g.subject_type = 'all_members' OR (g.subject_type = 'admins' AND rm.role = 'admin')
                  OR (g.subject_type = 'member' AND g.subject_id = ?2)
@@ -469,6 +471,31 @@ export const Q_CAN_CREATE_POLL = `
                      AND (g.subject_type = 'all_members' OR (g.subject_type = 'member' AND g.subject_id = ?2)
                           OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ?2)))))
          AS allowed`;
+
+// ---- Moderation (F-CHAT-08)
+
+/** Eigene Meldungen mit Ziel und Ergebnis (Profil → Meine Meldungen); Text des Ziels, soweit lokal vorhanden. */
+export const Q_MY_REPORTS = `
+  SELECT r.id, r.target_type, r.target_id, r.reason, r.status, r.outcome, r.created_at, r.decided_at,
+         CASE r.target_type WHEN 'message' THEN (SELECT body FROM message WHERE id = r.target_id)
+                            WHEN 'member_profile' THEN (SELECT display_name FROM member WHERE id = r.target_id)
+                            WHEN 'news_post' THEN (SELECT title FROM news_post WHERE id = r.target_id)
+                            WHEN 'attachment' THEN (SELECT name FROM attachment WHERE id = r.target_id) END AS target_text
+  FROM report r WHERE r.reporter_id = ? ORDER BY r.created_at DESC`;
+
+/** IDs der Inhalte, die ich gemeldet habe: für mich zugeklappt (AK2). */
+export const Q_MY_REPORTED_TARGETS = `SELECT target_id FROM report WHERE reporter_id = ? AND target_type = ?`;
+
+/** Verhaltensregeln und ob ich die aktuelle Version bestätigt habe (AK10). */
+export const Q_RULES = `
+  SELECT r.version, r.body, r.contact, r.updated_at,
+         EXISTS (SELECT 1 FROM rules_acceptance a WHERE a.member_id = ? AND a.rules_version = r.version) AS accepted
+  FROM club_rules r LIMIT 1`;
+
+/** Eigene, nicht aufgehobene Sanktionen; aktiv ist eine Schreibsperre bis `until`. */
+export const Q_MY_SANCTIONS = `SELECT id, kind, rudel_id, until, reason, created_at FROM member_sanction WHERE member_id = ? ORDER BY created_at DESC`;
+
+
 // ---------------------------------------------------------------- Neuigkeiten (F-NEWS)
 
 const NEWS_COLUMNS = `n.id, n.title, n.body, n.audience, n.rudel_ids, n.pinned_until, n.important, n.comments_enabled, n.publish_at,

@@ -1,6 +1,6 @@
 # Lemmingbau – Spezifikation, Teil B: Zielarchitektur „local-first“
 
-> Status: **Entwurf v0.7** · Stand: 2026-10-15 · Ergänzt [`SPEC.md`](SPEC.md)
+> Status: **Entwurf v0.9** · Stand: 2026-10-15 · Ergänzt [`SPEC.md`](SPEC.md)
 >
 > Mockup: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>
 >
@@ -82,11 +82,11 @@ Beides wäre bei 400 Nutzer:innen Overkill.
 
 | Bucket | Inhalt | Parameter (pro Gerät) |
 |---|---|---|
-| `me` | eigenes Mitglied mit allen eigenen Profilfeldern, Einstellungen (`notification_pref`), eigene Glocke (90 Tage), eigene Zeilen aus `conversation_participant` (Lesestand, Benachrichtigungsstufe, archiviert), `rudel_membership`, `rudel_join_request`, `member_block`, eigene Meldungen (`report`: Ziel, Grund, Status, **ohne** Entscheidungsdetails), eigene aktive Sanktionen (`member_sanction`: Art, Rudel, bis, Grund), `rules_acceptance`, eigene Umfrage-Stimmen | `member_id` aus dem Token |
+| `me` | eigenes Mitglied mit allen eigenen Profilfeldern, Einstellungen (`notification_pref`), eigene Glocke (90 Tage), eigene Zeilen aus `conversation_participant` (Lesestand, Benachrichtigungsstufe, archiviert), `rudel_membership`, `rudel_join_request`, `member_block`, eigene Meldungen (`report`: Ziel, Grund, Status, **ohne** Entscheidungsdetails), eigene aktive Sanktionen (`member_sanction`: Art, Rudel, bis, Grund), `rules_acceptance`, eigene Umfrage-Stimmen, eigene Mitfahrten (`ride_passenger`) | `member_id` aus dem Token |
 | `club` | Abteilungen, Vereinsrollen, Vereinsorte, aktuelle Version der Verhaltensregeln, Systemhinweis, Verzeichnis aller aktiven Mitglieder (Projektion `sync_member_public`: Name, Foto, Abteilungen, Rollen und **nur** die für `alle Mitglieder` freigegebenen Profilfelder), Kopfdaten aller offenen und „auf Anfrage“-Rudel inkl. Mitgliederzahl, vereinsweite Termine (Fenster s. u.) mit Strecken, Mitfahrten und Event-Chat, vereinsweite Neuigkeiten | – (alle aktiven Mitglieder) |
 | `rudel:{rudel_id}` | Rudel-Kopf (auch privat), Mitgliederliste, Capabilities, Kanal und Themen mit Nachrichten (90 Tage) inkl. Reaktionen, Erwähnungen, Anhang-Metadaten und Pins, Termine des Rudels (Fenster s. u.) mit Strecken, Zusagen (sofern die Teilnehmerliste für alle sichtbar ist, F-RSVP-02), Mitfahrten und Event-Chat, Umfragen mit Ergebnis-Aggregaten, Neuigkeiten an das Rudel, Profilfelder mit Freigabe `nur meine Rudel` der Rudel-Mitglieder (Projektion `sync_member_rudel_field`) | pro Rudel, in dem ich Mitglied bin |
-| `occurrence:{occurrence_id}` | Termine, die ich nicht über `club` oder `rudel` bekomme: private Termine (eingeladen oder verantwortlich), Termine, deren Sichtbarkeit nach meiner Zusage eingeschränkt wurde (F-EVT-07 AK3), Termine mit eingeschränkter Teilnehmerliste, für die ich verantwortlich bin (dann inkl. Teilnehmerliste); jeweils mit Strecken, Mitfahrten und Event-Chat | pro Termin aus `occurrence_access(member_id)` |
-| `ride:{ride_id}` | Fahrt-Chat der Fahrten, bei denen ich Fahrer:in oder Mitfahrer:in bin | pro Fahrt |
+| `occurrence:{occurrence_id}` | Termine, die ich nicht über `club` oder `rudel` bekomme: private Termine (eingeladen oder verantwortlich), Termine, deren Sichtbarkeit nach meiner Zusage eingeschränkt wurde (F-EVT-07 AK3), Termine mit eingeschränkter Teilnehmerliste, für die ich verantwortlich bin (dann inkl. Teilnehmerliste), Termine, zu denen ich fahre oder mitfahre (wie mit einer Zusage); jeweils mit Strecken, Mitfahrten und Event-Chat. Mitfahrende einer Fahrt gehen wie Zusagen nur dorthin, wo die Teilnehmerliste sichtbar ist, dazu an die Person, die fährt; die Belegung steht als Zahl auf der Fahrt | pro Termin aus `occurrence_access(member_id)` |
+| `ride` (Fahrt-Chat) | Fahrt-Chats der Fahrten, bei denen ich Fahrer:in oder Mitfahrer:in bin oder war: Die Unterhaltung trägt in `participant_ids` alle, die je dabei waren, jede Nachricht die Beteiligten beim Schreiben. Wer aussteigt, behält die bisherigen Nachrichten und bekommt keine neuen (F-RIDE-04 AK2) | pro Person (`participant_ids`, wie Direktnachrichten), nicht pro Fahrt |
 | `dm:{conversation_id}` | Direktnachrichten (12 Monate) mit Reaktionen und Anhang-Metadaten | pro Unterhaltung, an der ich aktuell beteiligt bin |
 
 **Bewusst nicht synchronisiert** (nur online über die REST-Lese-API, § 4.1):
@@ -409,6 +409,7 @@ Jeder Command schreibt seine Ereignisse in `domain_event` (§ 4.2). Die Nutzdate
 | `ReactionAdded` | `reaction.set` | notifications | Reaktion auf meine Nachricht (gebündelt) |
 | `PollCreated`, `PollClosed` | `poll.*` | notifications, search | Neue Umfrage |
 | `NewsPublished`, `NewsUpdated` | `news.*`, zeitgesteuerte Veröffentlichung | notifications, search, timeline | Neue Neuigkeit, „Wichtig“ |
+| `NewsPublishFailed`, `NewsDeleted` | zeitgesteuerte Veröffentlichung ohne Recht, `news.delete` | notifications | Hinweis an Autor:in; Glocke und offene Zustellungen der Neuigkeit abräumen |
 | `ReportCreated`, `ReportEscalated` | `report.create`, Eskalationsjob | notifications | Neue Meldung; Eskalation 48 h |
 | `ReportDecided`, `ContentModerated`, `SanctionImposed`, `SanctionLifted` | `report.decide`, `sanction.lift` | notifications, history | Ergebnis meiner Meldung; Moderation betrifft mich |
 | `RulesUpdated` | `admin.*` | notifications | Hinweis „Regeln geändert“ beim nächsten Öffnen |
@@ -709,6 +710,8 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.9 | 2026-10-15 | Ereignis-Katalog (§ 4.6): `NewsPublishFailed`, `NewsDeleted` |
+| 0.8 | 2026-10-15 | Mitfahrten wie umgesetzt (§ 2.3): Fahrt-Chat über `participant_ids` pro Person statt Bucket pro Fahrt; eigene Fahrten und Mitfahrten halten den Termin wie eine Zusage; Mitfahrende bei eingeschränkter Teilnehmerliste wie Zusagen |
 | 0.7 | 2026-10-15 | Command-Katalog (§ 4.5): Rechte von `poll.create` wie umgesetzt (Schreibrecht, `POLL_CREATE` nur in Kanal und Thema), `poll.vote` und `poll.add_option` wie Schreiben (gesperrtes Thema, Blockade) |
 | 0.6 | 2026-10-12 | Selbstlöschende Nachrichten (SPEC.md F-CHAT-09): Command `conversation.set_message_ttl`, Ereignis `MessagesExpired`; verschlüsselte Datenträger und Backups (SPEC.md NF-SEC-04) in § 9.1 und § 9.2 |
 | 0.5 | 2026-10-12 | Befunde aus dem Spike: Zielgruppen-Spalten für Sync Streams (§ 2.3, B8 entschieden), lückenloser Outbox-Dispatcher über `txid` (§ 4.2), mengenbasierte RLS und fail closed (§ 4.4), `pg_search` mit individuellen Abfrageplänen (§ 6.2) |

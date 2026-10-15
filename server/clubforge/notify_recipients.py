@@ -13,8 +13,9 @@ from uuid import UUID
 from sqlalchemy import Connection, text
 
 from .config import settings
+from .moderation import OUTCOME_TEXT, REASON_LABEL
 from .news import plain_text
-from .notify_model import Notice, fmt_when, urgent
+from .notify_model import APP_BLOCKED_TAG, TZ, Notice, fmt_when, urgent
 
 COMMITMENT_TEXT = {"going": "Dabei", "maybe": "Vielleicht", "declined": "Nicht dabei", "waitlist": "Warteliste"}
 
@@ -412,7 +413,7 @@ def ride_info(conn: Connection, ride_id: UUID):
         text("""SELECT r.id, r.occurrence_id, r.driver_id, r.depart_at, r.meeting_point, r.seats, r.status,
                        r.cancel_reason, d.display_name AS driver, o.start_at, o.cancelled_at,
                        coalesce(o.title_override, e.title) AS title,
-                       (SELECT count(*) FROM ride_passenger p WHERE p.ride_id = r.id) AS taken
+                       r.taken
                 FROM ride r JOIN member d ON d.id = r.driver_id JOIN occurrence o ON o.id = r.occurrence_id
                 JOIN event e ON e.id = o.event_id WHERE r.id = :r"""), {"r": ride_id}).one_or_none()
 
@@ -432,7 +433,8 @@ def _name(conn: Connection, member_id) -> str:
 
 
 def carpool_new(ctx: Ctx) -> Iterable[Notice]:
-    """Neue Mitfahrt zu meinem Termin: Zusage „dabei“, ohne selbst zu fahren oder schon mitzufahren."""
+    """Neue Mitfahrt zu meinem Termin: Zusage „dabei“, ohne selbst zu fahren oder schon mitzufahren. Wer die Person,
+    die fährt, blockiert hat, bekommt nichts (wie bei Nachrichten, F-CHAT-06)."""
     r = ride_info(ctx.conn, ctx.aggregate_id)
     if r is None or r.status != "active" or r.cancelled_at is not None or r.start_at < ctx.now:
         return
@@ -441,16 +443,21 @@ def carpool_new(ctx: Ctx) -> Iterable[Notice]:
                 AND NOT EXISTS (SELECT 1 FROM ride x LEFT JOIN ride_passenger p ON p.ride_id = x.id
                                 WHERE x.occurrence_id = :o AND x.status = 'active'
                                   AND c.member_id IN (x.driver_id, p.member_id))
-                ORDER BY c.member_id"""), {"o": r.occurrence_id}).scalars()
+                  AND NOT EXISTS (SELECT 1 FROM member_block b WHERE b.member_id = c.member_id
+                                    AND b.blocked_member_id = :d)
+                ORDER BY c.member_id"""), {"o": r.occurrence_id, "d": r.driver_id}).scalars()
     body = f"{r.title}: {r.driver} fährt {fmt_when(r.depart_at)} ab {r.meeting_point}, {_free(r)}"
     for m in rows:
         yield Notice(m, "Neue Mitfahrt", body, f"/termin/{r.occurrence_id}", starts_at=r.start_at)
 
 
 def carpool_joined(ctx: Ctx) -> Iterable[Notice]:
-    """Jemand fährt bei mir mit / steigt aus: an die Person, die fährt."""
+    """Jemand fährt bei mir mit / steigt aus: an die Person, die fährt, außer sie hat die andere blockiert."""
     r = ride_info(ctx.conn, ctx.aggregate_id)
     if r is None or r.status == "cancelled":
+        return
+    if ctx.conn.execute(text("SELECT 1 FROM member_block WHERE member_id = :d AND blocked_member_id = :m"),
+                        {"d": r.driver_id, "m": _uuid(ctx.payload["member_id"])}).first():
         return
     who = _name(ctx.conn, ctx.payload["member_id"])
     title = f"{who} fährt bei dir mit" if ctx.ev.type == "RidePassengerJoined" else f"{who} steigt aus"
@@ -535,11 +542,93 @@ def poll_new(ctx: Ctx) -> Iterable[Notice]:
         yield replace(n, title=f"{author} hat eine Umfrage gestartet", bundle_title=None)
 
 
+# ---------------------------------------------------------------- Moderation (F-CHAT-08)
+
+
+def _club_admins(conn: Connection) -> list[UUID]:
+    return conn.execute(text("SELECT id FROM member WHERE is_club_admin AND status = 'active' ORDER BY id")
+                        ).scalars().all()
+
+
+def _report_text(conn: Connection, p: dict) -> str:
+    """Grund und Bereich, nie der gemeldete Inhalt (Mail und Push verlassen den Server)."""
+    where = "vereinsweit"
+    if p.get("rudel_id"):
+        name = conn.execute(text("SELECT name FROM rudel WHERE id = :r"), {"r": _uuid(p["rudel_id"])}).scalar()
+        where = f"{settings.club.group.one} {name}" if name else where
+    return f"{REASON_LABEL.get(p.get('reason'), 'Meldung')} · {where}"
+
+
+def report_new(ctx: Ctx) -> Iterable[Notice]:
+    """AK4: die Rudel-Admins des Rudels bzw. die Vereins-Admins; nie die gemeldete Person selbst."""
+    p = ctx.payload
+    if p.get("scope") == "rudel" and p.get("rudel_id"):
+        to = ctx.conn.execute(text("""SELECT member_id FROM rudel_membership WHERE rudel_id = :r AND role = 'admin'
+                                      ORDER BY member_id"""), {"r": _uuid(p["rudel_id"])}).scalars().all()
+    else:
+        to = _club_admins(ctx.conn)
+    author = str(p.get("target_author_id"))
+    for m in to:
+        if str(m) != author:
+            yield Notice(m, "Neue Meldung", _report_text(ctx.conn, p), f"/meldungen/{ctx.aggregate_id}")
+
+
+def report_escalated(ctx: Ctx) -> Iterable[Notice]:
+    """AK4: nach 48 h noch offen, zusätzlich an die Vereins-Admins."""
+    author = ctx.conn.execute(text("SELECT target_author_id FROM report WHERE id = :r"),
+                              {"r": ctx.aggregate_id}).scalar()
+    for m in _club_admins(ctx.conn):
+        if m != author:
+            yield Notice(m, "Meldung seit 48 Stunden offen", _report_text(ctx.conn, ctx.payload),
+                         f"/meldungen/{ctx.aggregate_id}")
+
+
+def report_result(ctx: Ctx) -> Iterable[Notice]:
+    """AK7: das Ergebnis an die meldende Person, ohne Details zu Maßnahmen gegen andere."""
+    p = ctx.payload
+    yield Notice(_uuid(p["reporter_id"]), "Ergebnis deiner Meldung", OUTCOME_TEXT.get(p["outcome"], ""),
+                 f"/profil/meldungen?id={ctx.aggregate_id}", priority="low")
+
+
+def moderation_action(ctx: Ctx) -> Iterable[Notice]:
+    """AK6: Moderation betrifft mich – entfernter Inhalt, Verwarnung, Schreibsperre oder App-Sperre mit Grund. Nach
+    einer App-Sperre verwirft die Zustellung Push und Mail (delivery._precheck); nur die Mail über die Sperre selbst
+    (`APP_BLOCKED_TAG`) geht noch hinaus."""
+    p = ctx.payload
+    if not p.get("member_id"):
+        return
+    member, reason = _uuid(p["member_id"]), p.get("reason") or ""
+    if ctx.ev.type == "ContentModerated":
+        what = {"member_profile": "Dein Profiltext", "news_post": "Deine Neuigkeit",
+                "attachment": "Dein Anhang"}.get(p.get("target_type"), "Dein Beitrag")
+        url = f"/chats/{p['conversation_id']}" if p.get("conversation_id") else "/profil"
+        if p.get("target_type") == "news_post":
+            url = f"/neuigkeiten/{ctx.aggregate_id}"  # bleibt ein Entwurf der verfassenden Person
+        yield Notice(member, "Von der Moderation entfernt", f"{what} wurde entfernt. Grund: {reason}", url)
+    elif p.get("kind") == "warning":
+        yield Notice(member, f"Verwarnung von {settings.club_name}", f"Grund: {reason}", "/profil/regeln")
+    elif p.get("kind") == "mute":
+        where = "im Verein"
+        if p.get("rudel_id"):
+            name = ctx.conn.execute(text("SELECT name FROM rudel WHERE id = :r"), {"r": _uuid(p["rudel_id"])}).scalar()
+            where = f"in {settings.club.group.the['dat']} {name}"
+        until = datetime.fromisoformat(str(p["until"]))
+        yield Notice(member, "Schreibsperre",
+                     f"Du kannst bis {fmt_when(until)} {where} nicht schreiben. Grund: {reason}", "/profil/regeln")
+    elif p.get("kind") == "block":
+        contact = ctx.conn.execute(text("SELECT contact FROM club_rules")).scalar()
+        ask = f" Fragen an: {contact}" if contact else " Bei Fragen wende dich an den Verein."
+        yield Notice(member, f"App-Zugang bei {settings.club_name} gesperrt",
+                     f"Dein Zugang zur App ist gesperrt (Grund: {reason}).{ask}", "/profil/regeln", tag=APP_BLOCKED_TAG)
+
+
+
 # ---------------------------------------------------------------- Neuigkeiten
 
 
 def _news(ctx: Ctx):
-    """Die veröffentlichte Neuigkeit und ihre Zielgruppe (ohne verfassende Person, das macht `deliver`)."""
+    """Die veröffentlichte Neuigkeit, ihre Zielgruppe (ohne verfassende Person, das macht `deliver`) und der Text als
+    Klartext, einmal je Neuigkeit (nicht je Person)."""
     if "news" in ctx.cache:
         return ctx.cache["news"]
     post = ctx.conn.execute(
@@ -552,24 +641,51 @@ def _news(ctx: Ctx):
                                  {"n": post.id}).scalars().all()
         members = sorted(ctx.conn.execute(text("SELECT cf_news_audience(:a, CAST(:r AS uuid[]))"),
                                           {"a": post.audience, "r": list(rudel)}).scalars(), key=str)
-    ctx.cache["news"] = (post, members)
+    ctx.cache["news"] = (post, members, plain_text(post.body) if post is not None else "")
     return ctx.cache["news"]
 
 
 def news_new(ctx: Ctx) -> Iterable[Notice]:
-    post, members = _news(ctx)
+    post, members, plain = _news(ctx)
     if post is None or post.important:
         return
+    snippet = _snippet(plain)
     for m in members:
-        snippet = _snippet(plain_text(post.body))
         yield Notice(m, f"Neuigkeit: {post.title}", f"{post.author}: {snippet}" if snippet else f"von {post.author}",
                      f"/neuigkeiten/{post.id}")
 
 
 def news_important(ctx: Ctx) -> Iterable[Notice]:
-    """„Wichtig“: Mail an alle in der Zielgruppe (die Regel erzwingt sie); der Text steht vollständig in der Mail."""
-    post, members = _news(ctx)
+    """„Wichtig“: Mail an alle in der Zielgruppe (die Regel erzwingt sie); der Text steht vollständig in der Mail,
+    Glocke und Push bekommen den Anfang."""
+    post, members, plain = _news(ctx)
     if post is None or not post.important:
         return
     for m in members:
-        yield Notice(m, f"Wichtig: {post.title}", plain_text(post.body)[:1000] or None, f"/neuigkeiten/{post.id}")
+        yield Notice(m, f"Wichtig: {post.title}", _snippet(plain) or None, f"/neuigkeiten/{post.id}",
+                     mail_body=plain or None)
+
+
+def news_not_published(ctx: Ctx) -> Iterable[Notice]:
+    """Geplante Neuigkeit nicht veröffentlicht, weil das Recht inzwischen fehlt: an die verfassende Person."""
+    title = ctx.conn.execute(text("SELECT title FROM news_post WHERE id = :n"), {"n": ctx.aggregate_id}).scalar()
+    if title is not None:
+        yield Notice(_uuid(ctx.payload["author_id"]), "Neuigkeit nicht veröffentlicht: Berechtigung fehlt",
+                     f"„{title}“ ist wieder ein Entwurf.", f"/neuigkeiten/{ctx.aggregate_id}")
+
+
+# ---------------------------------------------------------------- Verein (F-ADM-10)
+
+
+def maintenance_announced(ctx: Ctx) -> Iterable[Notice]:
+    """Wartung angekündigt: an alle aktiven Mitglieder, nur mit „alle benachrichtigen“."""
+    if not ctx.payload.get("notify"):
+        return
+    w = ctx.conn.execute(text("""SELECT starts_at, ends_at, message, cancelled_at FROM maintenance_window
+                                 WHERE id = :id"""), {"id": ctx.aggregate_id}).one_or_none()
+    if w is None or w.cancelled_at is not None or w.ends_at < ctx.now:
+        return
+    end = w.ends_at.astimezone(TZ).strftime("%H:%M")
+    body = f"{fmt_when(w.starts_at)} bis {end} Uhr" + (f": {w.message}" if w.message else "")
+    for m in ctx.conn.execute(text("SELECT id FROM member WHERE status = 'active' ORDER BY id")).scalars():
+        yield Notice(m, "Wartung angekündigt", body, "/")

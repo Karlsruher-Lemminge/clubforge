@@ -1,6 +1,6 @@
 # clubforge – Plattform-Spezifikation (Open Source, mehrere Vereine)
 
-> Status: **Entwurf v0.2** · Stand: 2026-10-10 · Ergänzt [`SPEC.md`](SPEC.md) und [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md)
+> Status: **Entwurf v0.3** · Stand: 2026-10-15 · Ergänzt [`SPEC.md`](SPEC.md) und [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md)
 >
 > Arbeitstitel des Projekts: **clubforge** (bis ein besserer Name gefunden ist). **Lemmingbau** ist die Instanz der Karlsruher Lemminge.
 
@@ -9,12 +9,13 @@
 | Thema | Entscheidung |
 |---|---|
 | Produkt | **clubforge**: Open-Source-Vereins-App für beliebige Vereine |
-| Instanz der Lemminge | **Lemmingbau** (Name, Theme, Begriffe wie „Rudel“, Erweiterungen) |
+| Instanz der Lemminge | **Lemmingbau** (Name, Theme, Begriffe wie „Rudel“, Module) |
 | Lizenz | **AGPL-3.0** (Server, App, Push-Gateway); Dokumentation unter CC BY-SA 4.0 |
 | Herausgeber der App und Betreiber der zentralen Dienste | zunächst **Karlsruher Lemminge e.V.** |
 | Sprachen | **Deutsch und Englisch** von Anfang an |
 | Architektur | Variante B ([`SPEC-v2-architektur.md`](SPEC-v2-architektur.md)) mit **einer** gemeinsamen App für alle Vereine; Variante A bleibt Ausweichweg |
 | Mandanten | **ein Server (Instanz) pro Verein**; ein Server für mehrere Vereine ist nicht Ziel von v1 |
+| Erweiterungen | **eine** App und **ein** zentrales Image für alle Vereine; Vereinsspezifisches nur als Konfiguration, Modul oder Integration von außen, nie als Code (§ 4) |
 | Domain des Projekts | Vorschlag `clubforge.org` (am 2026-10-10 noch frei; `.dev` ebenfalls frei; `.app`, `.de`, `.io` und `.eu` vergeben) |
 
 Alles Fachliche aus `SPEC.md` gilt weiter. Wo dort „Rudel“, „Lemminge“, Vereinsfarben oder easyVerein fest genannt sind, gilt: **Das ist die Konfiguration der Instanz Lemmingbau**, kein fester Bestandteil des Produkts (§ 2).
@@ -25,16 +26,15 @@ Alles Fachliche aus `SPEC.md` gilt weiter. Wo dort „Rudel“, „Lemminge“, 
 
 ```
 clubforge (Produkt, AGPL, github.com/<org>/clubforge)
-├─ Server-Image (FastAPI, Worker, Sync-Regeln, Migrationen)
+├─ zentrales Server-Image (FastAPI, Worker, Sync-Regeln, Migrationen) – dasselbe für alle Vereine
 ├─ App (Expo: iOS, Android, Web) – EINE App in den Stores: „clubforge“
-├─ Module (Mitfahrten, Umfragen, Neuigkeiten, … – im Produkt enthalten, pro Instanz schaltbar)
-├─ Adapter (Mitglieder: easyVerein, CSV, Einladungen, SCIM; Login: Zitadel, beliebiges OIDC)
+├─ Module (Mitfahrten, Umfragen, Neuigkeiten, … – im Image enthalten, pro Instanz schaltbar)
+├─ Adapter (Mitglieder: easyVerein, CSV, Einladungen, SCIM; Login: Zitadel, beliebiges OIDC) – im Image enthalten
 └─ zentrale Dienste (Push-Gateway, Link-Weiterleitung, Instanz-Verzeichnis, Demo)
 
-Lemmingbau (Instanz, eigenes Repo z. B. cygnusb/lemmingbau)
+Lemmingbau (Instanz, eigenes Repo z. B. cygnusb/lemmingbau) – kein Code, nur Startwerte und Betrieb
 ├─ instance.yaml (Name, Theme, Begriffe, Module, Abteilungen, Rollen, Rechte-Standards)
 ├─ assets/ (Logo, Icon, Schriften)
-├─ plugins/ (vereinsspezifische Server-Plugins, optional)
 └─ deploy/ (Compose-Overrides, .env.example, Backup-Ziele)
 ```
 
@@ -56,7 +56,7 @@ Die Konfiguration liegt in der Datenbank und ist in der Admin-Oberfläche bearbe
 | Module | an/aus und Einstellungen je Modul | Mitfahrten an, Umfragen an, Anwesenheit aus |
 | Mitgliederquelle | Adapter und Zuordnungen (§ 6) | easyVerein, Abteilungs-Zuordnung über Gruppen |
 | Login | OIDC-Issuer, Client-IDs (Web/Native), Provisionierung ja/nein | Zitadel unter `login.karlsruher-lemminge.de` |
-| Integrationen | SMTP, Google-Kalender, Geocoder, Embeddings | GWS-Relay, Abteilungskalender |
+| Integrationen | SMTP, Google-Kalender, Geocoder, Embeddings; Webhooks und Dienstkonten (§ 4.4) | GWS-Relay, Abteilungskalender |
 | Sprachen | angebotene Sprachen, Standard | de (Standard), en |
 
 **Regel für den Code**: Im Produkt-Code gibt es **keine** vereinsspezifischen Texte, Farben oder Begriffe. Farben kommen nur aus Tokens, Begriffe nur aus i18n-Schlüsseln mit Platzhaltern (`{{term.group}}`). Ein Lint-Schritt in der CI sucht nach fest eingebauten Farbwerten und deutschen bzw. englischen Texten in Komponenten.
@@ -64,6 +64,8 @@ Die Konfiguration liegt in der Datenbank und ist in der Admin-Oberfläche bearbe
 ---
 
 ## 3. Mehrsprachigkeit (Deutsch und Englisch)
+
+> Stand 2026-10-15: noch nicht umgesetzt; kommt nach den Funktionen (§ 4.6).
 
 - **Oberfläche**: `i18next` mit Namespaces je Modul; Dateien `locales/{de,en}/*.json` in `packages/core`. Die CI bricht ab, wenn ein Schlüssel in einer Sprache fehlt.
 - **Backend**: Mails, Push-Texte, iCal-Texte und Fehlermeldungen über Babel bzw. gettext. Problem-Details enthalten einen stabilen `code`, und die App übersetzt anhand des `code`.
@@ -80,92 +82,107 @@ Die Konfiguration liegt in der Datenbank und ist in der Admin-Oberfläche bearbe
 
 ### 4.1 Grundsatz
 
-**Eine** App in den Stores bedient alle Vereine. Die Store-Regeln, insbesondere die von Apple, verbieten das Nachladen von ausführbarem Code, der die Funktion der App ändert. Deshalb **laden Erweiterungen in der App keinen eigenen Code**. Sie wirken in sechs Stufen:
+Es gibt **eine** vereinsunabhängige App in den Stores und **ein** zentrales clubforge-Image. Jeder Verein betreibt genau dieses Image:
+- keine geänderten oder abgeleiteten Images,
+- keine Server-Plugins im Prozess,
+- kein Code, der zur Laufzeit in die App geladen wird.
 
-| Stufe | Mechanismus | Läuft | Offline | gemeinsame App |
+Die Store-Regeln, insbesondere die von Apple, verbieten das Nachladen von ausführbarem Code ohnehin. Wichtiger ist: Jede Instanz bekommt mit jedem Update dasselbe getestete Produkt, und der Contract-Test (Rechte in `authz.py`, RLS und Sync) gilt für alle Vereine.
+
+Was ein Verein anders haben will, kommt auf genau einem von drei Wegen:
+
+| Weg | Mechanismus | Läuft | Offline | Wer ändert |
 |---|---|---|---|---|
-| **1. Konfiguration** | Theme, Begriffe, Zusatzfelder (Profil, Termin, Zusage-Fragen), Termintypen, Menü-Links, Info-Seiten (Markdown) | Daten | ✓ | ✓ |
-| **2. Eingebaute Module** | Mitfahrten, Umfragen, Neuigkeiten, Anwesenheit, Kurse/Anmeldungen, Hallen-/Bahnenbelegung, Wettkampf-Meldungen … werden im Produkt entwickelt und pro Instanz geschaltet | App + Server | ✓ | ✓ |
-| **3. Server-Plugins** | Python-Pakete mit Entry Points: Commands, Outbox-Consumer, periodische Jobs, Adapter, Benachrichtigungsregeln, ausgehende Webhooks | Server | – | ✓ (unsichtbar für die App) |
-| **4. Server-beschriebene Oberfläche** | Plugins liefern Bildschirme und Karten als **deklaratives JSON**; die App rendert sie mit eigenen Komponenten | Daten | ✓ | ✓ |
-| **5. Web-Mini-Apps** | HTML-Seite eines Plugins in einer WebView mit Brücke (Token, Theme, Sprache, Navigation) | WebView | eingeschränkt | ✓ unter Auflagen |
-| **6. Eigener nativer Code** | eigene, gebrandete App aus dem Open-Source-Repo (White-Label-Build) | eigene App | ✓ | ✗ |
+| **a) Konfiguration** | Begriffe, Marke, Profil-Zusatzfelder, Sportarten, Info-Seiten, Menü-Links, Standardwerte; synchronisierte Daten, gepflegt im Admin-Bereich | Daten | ✓ | Vereins-Admin |
+| **b) Module** | Funktionen im zentralen Image, pro Verein ein- und ausschaltbar | App + Server | ✓ | Vereins-Admin schaltet; neue Funktionen kommen über das Hauptprojekt zu allen Vereinen |
+| **c) Integrationen von außen** | signierte Webhooks aus der Outbox, Dienstkonten mit eng begrenzten API-Tokens, generische Erweiterungstabelle im Kern, feste Anzeigeblöcke in der App | fremder Code nur außerhalb der Instanz | Anzeige ✓ | Verein bzw. sein Dienstleister |
 
-**Empfehlung für Mitwirkende**: Was mehreren Vereinen nützt, soll als **Modul (Stufe 2)** ins Produkt. Stufe 4 ist für Vereinsspezifisches gedacht, Stufe 5 nur für Sonderfälle.
+**Empfehlung für Mitwirkende**: Was mehreren Vereinen nützt, kommt als **Modul** ins Hauptprojekt. Vereinsspezifisches ist Konfiguration oder eine Integration von außen.
 
-### 4.2 Server-Plugins (Stufe 3)
+**Entfallen** (bis v0.2 als Stufen 3–5 vorgesehen):
+- **Server-Plugins** als Python-Pakete mit Entry Points (Stufe 3): Das wäre fremder Code im Prozess, mit eigenen Images und eigenen Alembic-Zweigen. Ersetzt durch Integrationen von außen (§ 4.4).
+- **Web-Mini-Apps** in einer WebView (Stufe 5): fremder Code in der App und Apple-Richtlinie 4.7.4. Ersatzlos gestrichen; Menü-Links öffnen externe Seiten im System-Browser.
+- **Server-beschriebene Oberfläche** mit Komponenten-Katalog und **Ausdruckssprache** (Stufe 4): umgewidmet zu festen Anzeigeblöcken (§ 4.4). Es gibt keine Ausdruckssprache, keine Bedingungen und kein `ui-schema`.
 
-```toml
-# pyproject.toml eines Plugins
-[project.entry-points."clubforge.plugins"]
-lemminge_turmberg = "lemminge_turmberg:plugin"
-```
+### 4.2 Konfiguration (Daten)
 
-```python
-from clubforge.plugins import Plugin, command, on_event, job, ui
+- **Ort**: Tabellen im gemeinsamen Vereins-Bucket (Stream `club`), damit alles offline auf dem Gerät liegt.
+  - Schreiben dürfen nur Vereins-Admins, über Commands; die Rechte stehen an den drei üblichen Stellen plus Contract-Test.
+  - Der Schlüsselkatalog ist fest und validiert: Der Server prüft, die Typen stehen in `packages/core`. Es gibt kein freies JSON.
+  - ENV-Werte und `instance.yaml` sind nur Startwerte (§ 2).
+- **Inhalte**:
+  - **Begriffe**: alle aus § 2, mit Einzahl, Mehrzahl und Geschlecht, damit Deutsch grammatisch korrekt bleibt.
+  - **Marke**: Name, Kurzname, Farben (mit Kontrastprüfung), Logo, Favicon.
+  - **Profil-Zusatzfelder** und **Sportarten** bzw. Disziplinen.
+  - **Info-Seiten** in Markdown-light (Renderer aus `packages/core`).
+  - **Menü-Links**: Titel und https-URL.
+  - **Standardwerte** für neue Termine und für die Kanäle der Benachrichtigungsregeln. Die Einstellungen der einzelnen Person haben weiter Vorrang.
+- Im Produktcode stehen nur **neutrale Standardwerte**. Die Werte eines bestimmten Vereins stehen nur im Seed bzw. in seiner Konfiguration.
+- Das Instanz-Manifest (§ 5.1) liest Datenbankwerte vor ENV-Werten, damit die Vereinswahl schon vor dem Login richtig aussieht.
 
-plugin = Plugin(id="lemminge.turmberg", version="1.0.0", requires="clubforge>=1.2,<2")
+### 4.3 Module
 
-@on_event("CommitmentChanged")            # Outbox-Consumer mit eigener Watermark
-async def count_helpers(evt, ctx): ...
+- **Was ein Modul ist**: eine Funktion im zentralen Image, pro Verein schaltbar. Beispiele: Mitfahrten, Umfragen, Neuigkeiten, Anhänge, Gäste, Direktnachrichten, Verzeichnis, Kalender-Abo.
+- **Ausgeschaltet** heißt:
+  - Die App blendet Tabs, Abschnitte und Knöpfe aus.
+  - Der Server lehnt zugehörige Commands und REST-Endpunkte mit `Problem` `module_disabled` ab.
+  - Vorhandene Daten bleiben erhalten.
+- Ein Modul, das technisch nicht verfügbar ist (z. B. Anhänge ohne S3), bleibt aus, auch wenn es eingeschaltet ist; der Admin-Bereich zeigt den Grund.
+- **Neue Funktionen** entstehen nur im Hauptprojekt und kommen mit dem nächsten Update zu allen Vereinen.
+- **Keine Erweiterungspunkte im Code**: Die Register für Commands (`HANDLERS`), Outbox-Consumer (`CONSUMERS`) und Benachrichtigungsregeln (`RULES`) bleiben geschlossene Literale. Von außen lassen sie sich nicht erweitern, und das ist Absicht.
 
-@command("turmberg.register_result")      # erscheint als POST /api/v1/commands/ext/lemminge.turmberg/register_result
-async def register_result(cmd, ctx): ...  # ctx.authz, ctx.records, ctx.notify, ctx.i18n
+### 4.4 Integrationen von außen
 
-@job(cron="0 6 * * *")
-async def nightly(ctx): ...
+Fremder Code läuft nur **außerhalb** der Instanz, beim Verein oder bei einem Dienstleister. Mit der Instanz spricht er nur über feste Schnittstellen des zentralen Images.
 
-ui.register(...)                          # Stufe-4-Beschreibungen, siehe 4.3
-```
-
-- **Datenhaltung**: Standard ist die generische Tabelle `extension_record` (`plugin_id`, `type`, `id`, `scope_type` ∈ {club, gruppe, termin, member}, `scope_id`, `data` jsonb, `updated_at`, `deleted_at`).
-  - Diese Tabelle wird über die Sync-Regeln **nach Scope** synchronisiert, mit denselben Rechten wie der Scope, und ist damit offline verfügbar.
-  - Plugins mit größerem Bedarf bringen eigene Tabellen mit eigenen Alembic-Zweigen mit; sie sind dann nur über REST erreichbar und nicht synchronisiert.
-- **Rechte**: Plugins definieren eigene Capabilities (`lemminge.turmberg.manage`). Diese werden wie die Standard-Capabilities pro Gruppe vergeben, und die Prüfung läuft über `ctx.authz`.
-- **Isolation**: Plugins laufen im selben Prozess (vertrauenswürdig, vom Instanz-Admin installiert). Instanz-Admins installieren nur Plugins, deren Code sie kennen; es gibt **keinen** Plugin-Marktplatz mit automatischer Installation in v1.
-- **Stabile API**: `clubforge.plugins` folgt Semver. Interne Module sind nicht Teil der API.
-
-### 4.3 Server-beschriebene Oberfläche (Stufe 4)
-
-- **Andockpunkte** (Slots):
-  - `home.card`
-  - `event.section` und `occurrence.section`
-  - `group.tab`
-  - `profile.tab`
-  - `menu.item`
-  - `chat.message_type` (Darstellung eines eigenen Nachrichtentyps)
-  - `admin.page`
-  - `screen` (eigener Bildschirm, per Menü bzw. Deep Link erreichbar)
-- **Komponenten-Katalog** (versioniert, `ui-schema v1`):
-  - Darstellung: `stack`, `card`, `list`, `list_item`, `table`, `stat`, `chart` (Balken/Linie), `text` (Markdown), `image`, `badge`, `avatar_row`, `empty_state`
-  - Interaktion: `form` (Felder: Text, Zahl, Datum, Auswahl, Schalter, Mitglied, Datei), `button` (löst einen Plugin-Command aus oder navigiert), `link`
-- **Datenbindung**: Ausdrücke greifen auf `extension_record`-Abfragen bzw. Kontext-Variablen zu (`occurrence.id`, `me.id`). Es gibt **keine** freien Skripte, nur eine begrenzte, sichere Ausdruckssprache (z. B. JSONata-Teilmenge oder eigene Mini-Syntax), die in Python und TypeScript gleich ausgewertet wird.
-- **Theme und Sprache**: Komponenten erben das Instanz-Theme. Texte im Schema sind i18n-Schlüssel des Plugins (`plugin.lemminge.turmberg.title`) mit Übersetzungen für de und en.
-- **Rückwärtskompatibel**: Unbekannte Komponenten oder Slots blendet die App aus (mit Hinweis im Admin-Modus). Das Manifest nennt `min_app_version`.
-- **Beispiel**:
-
-```json
-{ "slot": "occurrence.section", "when": "occurrence.event.tags contains 'turmbergrennen'",
-  "component": { "type": "card", "title": "plugin.lemminge.turmberg.helpers",
-    "children": [
-      { "type": "stat", "label": "plugin.lemminge.turmberg.slots_open",
-        "value": "{{ records('helper_slot', scope=occurrence.id) | where(taken=false) | count }}" },
-      { "type": "button", "label": "plugin.lemminge.turmberg.signup",
-        "action": { "command": "turmberg.take_slot", "args": { "occurrence": "{{ occurrence.id }}" } } } ] } }
-```
-
-### 4.4 Web-Mini-Apps (Stufe 5)
-
-- Ein Plugin liefert eine HTML-Seite unter `/ext/<plugin>/…` aus, mit derselben Herkunft wie die API und einer CSP.
-- Die App öffnet sie in einer WebView (iOS/Android) bzw. einem `iframe` mit Sandbox (Web).
-- **Brücke** über `postMessage`: `getContext()` (Mitglied, Sprache, Theme-Tokens), `getToken()` (kurzlebig, nur für Plugin-Endpunkte), `navigate(route)`, `close()`, `share()`.
-- **Store-Auflagen** (Apple-Richtlinie 4.7): kein Nachladen nativer Funktionen, keine Zahlungen, Inhalte unter der Verantwortung der Instanz, und Melden muss möglich sein. Mini-Apps sind daher **abschaltbar**, für den Store-Review-Demo-Server aus, und werden nur für Sonderfälle empfohlen.
+- **Ausgehend: signierte Webhooks aus der Outbox.**
+  - Ein Outbox-Consumer im zentralen Image schickt ausgewählte Ereignisse (z. B. `CommitmentChanged`, `NewsPublished`) an https-Ziele, die der Vereins-Admin einträgt.
+  - Signatur per HMAC-SHA256 über Zeitstempel und Inhalt; Wiederholung mit Backoff; eigene Watermark.
+  - Die Nutzdaten enthalten nur, was der Integration freigegeben ist.
+- **Eingehend: Dienstkonten mit eng begrenzten API-Tokens.**
+  - Ein Dienstkonto ist kein Mitglied. Der Vereins-Admin gibt ihm einzelne Rechte (z. B. „Erweiterungsdaten vom Typ X schreiben“, „Termine lesen“), optional beschränkt auf eine Gruppe.
+  - Tokens laufen ab, sind widerrufbar und werden nur gehasht gespeichert.
+  - Jede Nutzung landet im Audit-Log.
+- **Daten: generische Erweiterungstabelle im Kern** (Arbeitsname `extension_record`).
+  - Felder: `integration_id`, `type`, `id`, Besitzer (`owner_type` ∈ {club, gruppe, event, occurrence, member}, `owner_id`), `data` jsonb, `updated_at`, `deleted_at`.
+  - Die Tabelle ist Teil des zentralen Schemas mit eigener Migration; eine Integration legt keine Tabellen an.
+  - **Zielgruppe wie bei Terminen**: Ein Trigger überträgt die Zielgruppe des Besitzers auf die Zeile (`aud_club`, `aud_rudel`, `aud_members`, `aud_always`). Der Sync filtert über diese Spalten, die Daten liegen damit offline auf dem Gerät. Die `aud_*`-Spalten gehen nie an Geräte (explizite Spaltenlisten).
+  - `authz.py` und RLS leiten die Sichtbarkeit ebenfalls vom Besitzer ab; der Contract-Test deckt die Tabelle ab.
+  - **Korrektur gegenüber v0.2**: Dort sollte `extension_record` „nach Scope“ synchronisiert werden, also über eine Unterabfrage auf den Scope. Das erzeugt einen Bucket pro Termin und reißt das Limit von PowerSync (`PSYNC_S2305`, [ADR 0001](../../adr/0001-variante-b.md) Befund 2). Deshalb liegt der Bucket-Schlüssel auf der Zeile.
+  - Die Größe ist begrenzt (`data` und Zahl der Zeilen je Besitzer). Für jeden `type` hinterlegt der Vereins-Admin ein JSON-Schema, das der Server prüft.
+- **Anzeige: feste, deklarative Blöcke in der App.**
+  - Eine Integration kann ihre Daten an genau drei Stellen zeigen:
+    - als Karte auf der Startseite,
+    - als Abschnitt im Termin,
+    - als Menüeintrag (Link nach außen).
+  - Die Blöcke sind fest im Produkt gebaut: Titel, Text in Markdown-light, Kennzahlen, Liste, Link-Knopf. Befüllt werden sie aus Erweiterungsdaten mit fester Feldzuordnung.
+  - Es gibt keinen Komponenten-Katalog und keine Ausdruckssprache. Knöpfe lösen keine Aktionen in der Instanz aus, sie öffnen nur Links im System-Browser.
 
 ### 4.5 Was nicht geht
 
-- Eigener nativer Code oder eigene native Bibliotheken pro Verein in der gemeinsamen App.
-- Eigenes App-Icon oder eigener App-Name pro Verein in der gemeinsamen App: Die App heißt „clubforge“. Im Inneren erscheint der Verein mit Namen, Logo und Farben.
-- **Ausweg**: **White-Label-Build** (Stufe 6). Das Repo enthält eine `app.config.ts`, die per Umgebungsvariablen Name, Bundle-ID, Icon, Splash und eine **feste** Instanz setzt. Der Verein braucht dafür eigene Store-Konten und, für Push, entweder ein eigenes Gateway oder einen Gateway-Eintrag mit eigenen APNs- und FCM-Schlüsseln (§ 7).
+- Eigener Code eines Vereins in App oder Server, auch nicht als Plugin, Patch oder abgeleitetes Image.
+- Eigene Sync-Regeln oder Rechte pro Verein. `deploy/powersync/sync-config.yaml` gehört zum Checkout des Produkts, und lokale Änderungen blockieren `update.sh`. Rechte ändern sich nur im Hauptprojekt (drei Stellen plus Contract-Test).
+- Eigenes App-Icon oder eigener App-Name pro Verein in der gemeinsamen App. Die App heißt „clubforge“; im Inneren erscheint der Verein mit Namen, Logo und Farben.
+- **White-Label-Build** (bis v0.2 Stufe 6): Eine `app.config.ts` setzt per Umgebungsvariablen Name, Bundle-ID, Icon, Splash und eine feste Instanz. Der Verein braucht dafür eigene Store-Konten und eigene Push-Schlüssel (§ 7).
+  - **Offen: wird entfernt oder bleibt reine Entwickleroption (Entscheidung des Projektverantwortlichen).**
+  - Auch als Entwickleroption bleibt es derselbe Code; es ändern sich nur Name, Icon und die feste Instanz.
+
+### 4.6 Stand der Umsetzung (2026-10-15)
+
+| Punkt | Stand | Ziel |
+|---|---|---|
+| Instanz-Manifest | vorhanden (`server/clubforge/manifest.py`, gelesen in `packages/core/src/clubs.ts`), Werte nur aus ENV | Datenbank vor ENV (§ 4.2) |
+| Begriffe | genau **einer**: Gruppe (`CLUB_GROUP_*`) mit Artikel- und Fall-Logik in `terms.py`/`terms.ts`. Der Standardwert „Rudel“ steht im Produktcode (`config.py`) | alle Begriffe aus § 2 als Konfiguration, neutraler Standard |
+| Marke | Name, Farben und Logo über ENV, Schriften fest im Manifest | Konfiguration im Admin-Bereich |
+| Sportarten | `DISCIPLINES` in `packages/core/src/profile.ts` ist Vereinsinhalt im Produktcode | Konfiguration; neutrale Standardwerte, Vereinswerte nur im Seed |
+| Module | `modules` steht nur im Manifest (Quelle `CF_MODULES`) und wird weder in der App noch auf dem Server ausgewertet: alle Funktionen sind immer an | Schalter mit Prüfung in App und Server (§ 4.3) |
+| Register im Code | `HANDLERS`, `CONSUMERS`, `RULES` sind geschlossene Literale | bleibt so (§ 4.3) |
+| Sync-Regeln | `sync-config.yaml` gehört zum Checkout; lokale Änderungen blockieren `update.sh` | bleibt so (§ 4.5) |
+| Integrationen von außen | nicht vorhanden: `CONSUMERS` kennt nur `notifications` und `rides`; keine Webhooks, keine Dienstkonten (Sitzungen gehören immer zu Mitgliedern), keine Erweiterungstabelle | § 4.4, nach dem Admin-Bereich |
+| OTA-Updates | `expo-updates` fehlt in der App | § 5.4 |
+| Mehrsprachigkeit | fehlt; Texte stehen deutsch im Code | § 3, kommt nach den Funktionen |
+
+**In Umsetzung**: der Admin-Bereich mit Vereinskonfiguration als synchronisierten Daten (Begriffe, Marke, Profil-Zusatzfelder und Sportarten, Info-Seiten, Menü-Links, Standardwerte) und den Modulschaltern. Damit sind die Zeilen Manifest, Begriffe, Marke, Sportarten und Module erledigt.
 
 ---
 
@@ -197,7 +214,6 @@ Jede Instanz veröffentlicht `https://<host>/.well-known/clubforge.json`:
             "sprite": "https://app.karlsruher-lemminge.de/maps/sprites/v4",
             "attribution": "© OpenStreetMap-Mitwirkende",
             "attribution_url": "https://www.openstreetmap.org/copyright", "build": "20261013" },
-  "extensions": [{ "id": "lemminge.turmberg", "ui_schema": 1, "min_app_version": "1.3.0" }],
   "legal": { "privacy": { "de": "…", "en": "…" }, "imprint": "…", "account_deletion": "…" }
 }
 ```
@@ -224,9 +240,9 @@ Jede Instanz veröffentlicht `https://<host>/.well-known/clubforge.json`:
 
 ### 5.4 Versionen
 
-- **App**: Store-Releases plus OTA-Updates für JavaScript-Änderungen (`expo-updates`, Kanal pro Hauptversion).
+- **App**: Store-Releases plus OTA-Updates für JavaScript-Änderungen (`expo-updates`, Kanal pro Hauptversion). `expo-updates` ist noch nicht eingebaut (§ 4.6). OTA-Updates kommen nur aus dem Hauptprojekt, nie von einer Instanz.
 - **Kompatibilität**: Die App unterstützt die aktuelle und die vorherige Server-Hauptversion. Server-Upgrades halten Sync-Schema und Commands rückwärtskompatibel (Expand-Contract-Muster).
-- **Fähigkeiten statt Versionen**: Die App liest Module und Erweiterungen aus dem Manifest und zeigt nur, was beide Seiten können.
+- **Fähigkeiten statt Versionen**: Die App liest die Module aus dem Manifest und zeigt nur, was beide Seiten können.
 
 ### 5.5 Deep Links ohne Vereinsdomain in der App
 
@@ -248,7 +264,7 @@ Mails und Push der Instanzen verwenden diese Links.
 | Kalender | iCal-Abo (immer), Google-Kalender | CalDAV, Microsoft 365 |
 | Speicher | S3-kompatibel | – |
 
-- Adapter sind Server-Plugins (§ 4.2) mit festen Schnittstellen: `MemberSource.fetch() → [MemberRecord]` bzw. `IdentityProvisioner.upsert/deactivate`.
+- Adapter sind Teil des zentralen Images und werden pro Verein eingeschaltet und eingerichtet wie Module (§ 4.3). Sie haben feste Schnittstellen: `MemberSource.fetch() → [MemberRecord]` bzw. `IdentityProvisioner.upsert/deactivate`. Ein neuer Adapter kommt über das Hauptprojekt.
 - easyVerein wird damit vom festen Bestandteil (SPEC.md § 8.2) zum ersten Adapter. Die Regeln dort, etwa zur E-Mail-Zuordnung, zu Konflikten und zum Löschschutz, gelten für **alle** Mitgliederquellen.
 
 ---
@@ -263,7 +279,7 @@ Weil es **eine** App gibt, braucht das Projekt wenige zentrale Dienste. Betreibe
 | **Link-Weiterleitung** `join.`/`open.clubforge.org` | Einladungen und Deep Links (§ 5.5), `apple-app-site-association` und `assetlinks.json` | ja |
 | **Instanz-Verzeichnis** | Freiwilliges Verzeichnis zum Finden des Vereins in der App | nein |
 | **Demo-Instanz** `demo.clubforge.org` | Für die Store-Prüfung (Apple und Google verlangen Testzugänge) und für Interessierte; fiktive Daten, nächtlich zurückgesetzt | ja, für die Store-Prüfung |
-| **Projekt-Website und Doku** | Installation, Konfiguration, Plugin-Entwicklung | empfohlen (statisch, z. B. GitHub Pages) |
+| **Projekt-Website und Doku** | Installation, Konfiguration, Integrationen von außen | empfohlen (statisch, z. B. GitHub Pages) |
 
 ### 7.1 Push-Gateway
 
@@ -328,21 +344,20 @@ Weil es **eine** App gibt, braucht das Projekt wenige zentrale Dienste. Betreibe
 ```
 github.com/<org>/clubforge          # Produkt (AGPL-3.0)
 ├─ apps/mobile/                     # Expo-App (iOS, Android, Web)
-├─ packages/core/                   # Sync-Schema, i18n (de/en), ui-schema-Renderer, API-Client
-├─ packages/ui-schema/              # JSON-Schema des Komponenten-Katalogs + Referenz-Auswertung
-├─ server/                          # FastAPI, Worker, Module, Plugin-API (clubforge.plugins)
-├─ adapters/                        # easyverein/, csv/, zitadel/ …
+├─ packages/core/                   # Sync-Schema, i18n (de/en), Begriffe, Markdown-light, API-Client
+├─ server/                          # FastAPI, Worker, Module, Webhooks, Dienstkonten
+├─ adapters/                        # easyverein/, csv/, zitadel/ … (Teil des zentralen Images)
 ├─ services/push-gateway/           # zentrales Gateway
 ├─ services/links/                  # join./open.-Weiterleitung, Verzeichnis
 ├─ deploy/                          # Compose-Referenz, Caddy, PowerSync-Regeln, Zitadel-Init
-├─ examples/plugin-hello/           # Beispiel-Plugin (Stufen 3 + 4)
-└─ docs/                            # Installations-, Admin- und Plugin-Handbuch (de/en)
+└─ docs/                            # Installations-, Admin- und Integrations-Handbuch (de/en)
 
 github.com/cygnusb/lemmingbau       # Instanz der Lemminge (privat oder öffentlich ohne Secrets)
-├─ instance.yaml, assets/, plugins/, deploy/
+├─ instance.yaml, assets/, deploy/  # kein Code
 └─ docs/                            # SPEC*, Mockup (bisheriger Inhalt)
 ```
 
+- **Ein Image**: Aus dem Produkt-Repo entsteht genau ein Server-Image (`ghcr.io/<org>/clubforge-api`) für alle Vereine. Instanz-Repos enthalten keinen Code, nur Startwerte und Betriebsdateien.
 - **GitHub-Organisation** für das Produkt, z. B. `clubforge`, sofern der Name verfügbar ist; sonst `clubforge-app`. Sie wird vom Verein verwaltet, mit zwei Owner:innen.
 - **Beiträge** laufen über das Developer Certificate of Origin (DCO, Sign-off) statt über eine Contributor License Agreement (CLA). Dazu kommen ein Verhaltenskodex und `SECURITY.md` mit Meldeweg.
 - **Releases**: Semver. Server-Images und App-Releases sind versioniert, ein Changelog ist Pflicht. LTS-Linien gibt es erst bei Bedarf.
@@ -360,7 +375,8 @@ github.com/cygnusb/lemmingbau       # Instanz der Lemminge (privat oder öffentl
 | SPEC.md § 8.4 / SPEC-v2 § 3.3 | Native Push läuft über das **Push-Gateway** (§ 7.1); Instanzen senden einheitlich Web Push |
 | SPEC.md § 12.3 / SPEC-v2 § 10 | Repo-Aufteilung Produkt/Instanz (§ 8) |
 | SPEC-v2 § 3.4 | Store-Konten auf den **Verein**; App-Name „clubforge“; Demo-Instanz für die Prüfung |
-| SPEC-v2 § 11 | Phase 0b prüft zusätzlich: Vereinswahl mit Manifest, dynamisches Theme, ein Stufe-4-Beispiel, Push über das Gateway |
+| SPEC-v2 § 11 | Phase 0b prüft zusätzlich: Vereinswahl mit Manifest, dynamisches Theme, Push über das Gateway |
+| UMSETZUNG-B S12 | „Server-beschriebene Oberfläche (Stufe 4)“ mit Beispiel-Plugin entfällt; an ihre Stelle treten die festen Anzeigeblöcke für Integrationen (§ 4.4) |
 
 ### 9.1 Mehraufwand
 
@@ -368,10 +384,10 @@ Gegenüber einer reinen Lemminge-App geschätzt **+15–25 % bis zum Pilot**. De
 - Theme- und Begriffs-Schicht
 - zweite Sprache
 - Instanz-Manifest und Vereinswahl
-- Plugin-API (Stufe 3)
+- Admin-Bereich mit Vereinskonfiguration und Modulschaltern (§ 4.2, § 4.3)
 - Push-Gateway und Link-Weiterleitung
 
-Stufe 4 (server-beschriebene Oberfläche) und Stufe 5 (Mini-Apps) können **nach** dem Pilot kommen. Die Andockpunkte werden aber von Anfang an vorgesehen.
+Integrationen von außen (§ 4.4) können **nach** dem Pilot kommen. Die drei Anzeigestellen (Startseite, Termin, Menü) werden aber von Anfang an vorgesehen.
 
 ---
 
@@ -383,8 +399,9 @@ Stufe 4 (server-beschriebene Oberfläche) und Stufe 5 (Mini-Apps) können **nach
 | P2 | Domain | `clubforge.org` registrieren (frei am 2026-10-10) |
 | P3 | GitHub-Organisation | `clubforge` (prüfen), Verwaltung durch den Verein |
 | P4 | Apple-Gebührenbefreiung für Gemeinnützige | prüfen und ggf. beantragen; D-U-N-S-Nummer für den Verein beantragen |
-| P5 | Ausdruckssprache für ui-schema | JSONata-Teilmenge oder eigene Mini-Syntax; Entscheidung im Spike |
-| P6 | Lemmingbau-Repo öffentlich? | Konfiguration und Plugins können öffentlich sein, Secrets nie; Vorstands-Unterlagen ggf. in ein privates Repo auslagern |
+| P5 | ~~Ausdruckssprache für ui-schema~~ | entfällt mit v0.3: keine Ausdruckssprache, feste Anzeigeblöcke (§ 4.4) |
+| P6 | Lemmingbau-Repo öffentlich? | Startwerte und Assets können öffentlich sein, Secrets nie; Vorstands-Unterlagen ggf. in ein privates Repo auslagern |
+| P7 | White-Label-Build (bis v0.2 Stufe 6) | offen: wird entfernt oder bleibt reine Entwickleroption (Entscheidung des Projektverantwortlichen, § 4.5) |
 
 ### 10.1 Namensvorschläge (alle englisch)
 
@@ -419,7 +436,8 @@ Bewusst **nicht** vorgeschlagen:
 
 | Version | Datum | Änderung |
 |---|---|---|
-| 0.4 | 2026-10-15 | § 5.1 Manifest-Feld `maps` (Kartenkacheln vom eigenen Server) |
-| 0.3 | 2026-10-15 | § 5.1 Manifest-Feld `attachments` (Object Storage eingerichtet) |
+| 0.5 | 2026-10-15 | § 5.1 Manifest-Feld `maps` (Kartenkacheln vom eigenen Server) |
+| 0.4 | 2026-10-15 | § 5.1 Manifest-Feld `attachments` (Object Storage eingerichtet) |
+| 0.3 | 2026-10-15 | § 4 neu nach Vorgabe des Auftraggebers: eine App, ein zentrales Image, kein Fremdcode im Prozess oder in der App. Drei Wege: Konfiguration als synchronisierte Daten, Module im Image, Integrationen von außen (Webhooks, Dienstkonten, Erweiterungstabelle mit `aud_*`, feste Anzeigeblöcke). Server-Plugins, Web-Mini-Apps und Ausdruckssprache entfallen; White-Label offen (P7). Korrektur: Erweiterungstabelle nicht „nach Scope“ synchronisiert (ADR 0001 Befund 2). § 4.6 Stand der Umsetzung. Folgeänderungen in § 0, 1, 2, 3, 5.1, 5.4, 6, 7, 8, 9, 10 |
 | 0.2 | 2026-10-10 | § 10.1 Namensvorschläge mit Domain-Prüfung |
 | 0.1 | 2026-10-10 | Erster Entwurf: Produkt/Instanz, Konfiguration, de/en, Erweiterungsstufen, Vereinswahl in der App, Adapter, Push-Gateway und zentrale Dienste, Kosten für den Verein |

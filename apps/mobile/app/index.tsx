@@ -9,6 +9,7 @@ import { dayParts } from '../src/ui/dates';
 import { FAMILY, FS } from '../src/ui/fonts';
 import { Plus } from '../src/ui/icons';
 import { OpenPolls } from '../src/ui/poll';
+import { RulesPrompt } from '../src/ui/report';
 import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
 import { NewsSection } from '../src/ui/news';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
@@ -49,6 +50,7 @@ export default function Calendar() {
           </>
         }
       />
+      <RulesPrompt />
       <NewsSection />
       <OpenPolls />
       {wide && mode === 'week' ? <WeekView /> : <ListView />}
@@ -108,7 +110,7 @@ function DaySection({ items }: { items: UpcomingRow[] }) {
 function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
   const cancelled = !!o.cancelled_at;
   const where = o.location ?? '';
-  const count = cancelled ? 'Abgesagt' : `${o.going ?? 0}${o.capacity ? `/${o.capacity}` : ''} dabei${o.waitlist ? `, ${o.waitlist} auf Warteliste` : ''}`;
+  const count = cancelled ? 'Abgesagt' : `${(o.going ?? 0) + (o.guests ?? 0)}${o.capacity ? `/${o.capacity}` : ''} dabei${o.waitlist ? `, ${o.waitlist} auf Warteliste` : ''}`;
   return (
     <ListRow
       testID={`occ-${o.id}`}

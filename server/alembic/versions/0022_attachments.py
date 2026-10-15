@@ -13,16 +13,18 @@ SPEC-v2 § 2.3, § 4.5).
   Anhangs.
 - Besitzer weg (Nachricht gelöscht oder abgelaufen, Termin, Event, Neuigkeit, Mitglied gelöscht): Anhänge und Strecken
   gehen mit, die Datei wird zum Löschen vorgemerkt.
+- Melden (0021): `attachment` ist ein Meldeziel (`report_target_type`, `moderation.AttachmentTarget`), zuständig wie
+  für den Besitzer. Prüfende lesen und entfernen den Anhang über DEFINER-Funktionen, weil sie ihn oft nicht sehen.
 
 Rein ergänzend: keine vorhandene Funktion, kein vorhandener Constraint wird ersetzt.
 
-Revision ID: 0020
+Revision ID: 0022
 """
 
 from alembic import op
 
-revision = "0020"
-down_revision = "0016"
+revision = "0022"
+down_revision = "0021"
 
 NEW_TABLES = ["attachment", "route"]
 SCOPE_COLS = "rudel_id, participant_ids, aud_club, aud_rudel, aud_members, aud_always, in_window"
@@ -225,6 +227,31 @@ BEGIN
 END
 $$;
 
+-- Melden (0021): Anhang in der Prüfansicht und entfernen, auch ohne Leserecht; nur wer die Meldung prüft
+CREATE FUNCTION cf_reported_attachment(p_report uuid)
+RETURNS TABLE (id uuid, file_id uuid, owner_type text, owner_id uuid, kind text, mime text, name text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT a.id, a.file_id, a.owner_type, a.owner_id, a.kind, a.mime, a.name
+  FROM report r JOIN attachment a ON a.id = r.target_id
+  WHERE r.id = p_report AND r.target_type = 'attachment' AND cf_reviews(r.scope, r.rudel_id)
+$$;
+
+CREATE FUNCTION cf_moderate_attachment(p_report uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
+$$
+DECLARE t uuid;
+BEGIN
+  SELECT a.id INTO t FROM report r JOIN attachment a ON a.id = r.target_id
+  WHERE r.id = p_report AND r.target_type = 'attachment' AND cf_reviews(r.scope, r.rudel_id);
+  IF t IS NULL THEN
+    RETURN false;
+  END IF;
+  PERFORM cf_remove_attachment(t);
+  RETURN true;
+END
+$$;
+
 CREATE FUNCTION cf_trg_attachment_owner_delete() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
 $$
@@ -311,10 +338,13 @@ def upgrade() -> None:
         op.execute(f"CREATE POLICY {table}_update ON {table} FOR UPDATE TO cf_api USING ({read}) WITH CHECK ({write})")
         op.execute(f"CREATE POLICY {table}_delete ON {table} FOR DELETE TO cf_api USING ({read})")
     op.execute(f"ALTER PUBLICATION powersync ADD TABLE {', '.join(NEW_TABLES)}")
+    op.execute("INSERT INTO report_target_type (key) VALUES ('attachment')")
 
 
 def downgrade() -> None:
     op.execute("""
+DELETE FROM report WHERE target_type = 'attachment';
+DELETE FROM report_target_type WHERE key = 'attachment';
 DROP TRIGGER message_attachments ON message;
 DROP TRIGGER occurrence_attachments ON occurrence;
 DROP TRIGGER event_attachments ON event;
@@ -332,6 +362,7 @@ DROP TRIGGER event_attachments_soft_delete ON event;
     op.execute("""
 DROP FUNCTION cf_trg_attachment_owner_soft_delete(), cf_trg_attachment_owner_delete(),
   cf_drop_attachments(text, uuid[], interval), cf_remove_attachment(uuid), cf_trg_attachment_route_scope(),
+  cf_moderate_attachment(uuid), cf_reported_attachment(uuid),
   cf_trg_attachment_owner(),
   cf_refresh_attachments(text, uuid), cf_trg_route_insert(), cf_trg_attachment_insert(),
   cf_attachment_scope(text, uuid);

@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
-from . import authz
+from . import authz, conduct
 from . import events as event_cmds
 from .auth import CurrentPrincipal
 from .config import settings
@@ -40,6 +40,8 @@ def event_chat_id(occurrence_id: UUID) -> UUID:
 
 def ride_chat_id(ride_id: UUID) -> UUID:
     return stable("ride_chat", ride_id)
+
+
 def news_chat_id(news_post_id: UUID) -> UUID:
     return stable("news_chat", news_post_id)
 
@@ -183,6 +185,8 @@ def _is_moderator(conn: Connection, actor: UUID, conv) -> bool:
 def _in_ride(conn: Connection, actor: UUID, ride_id: UUID) -> bool:
     """Fährt die Person (noch) mit bzw. fährt sie selbst? Frühere Mitfahrende stehen nur in participant_ids."""
     return bool(conn.execute(text("SELECT cf_ride_people(:r) ? CAST(:m AS text)"), {"r": ride_id, "m": actor}).scalar())
+
+
 def _news_author(conn: Connection, news_post_id: UUID) -> UUID | None:
     return conn.execute(text("SELECT author_id FROM news_post WHERE id = :n"), {"n": news_post_id}).scalar_one_or_none()
 
@@ -227,6 +231,8 @@ def _check_can_post(conn: Connection, actor: UUID, conv) -> None:
         raise Problem(403, "forbidden", "Du fährst bei dieser Fahrt nicht mehr mit")  # F-RIDE-04 AK2
     elif conv.kind == "news":
         _check_news_comments(conn, conv.news_post_id)
+    # Moderation (0021): Schreibsperre und Verhaltensregeln (F-CHAT-08 AK6, AK10)
+    conduct.check_can_write(conn, actor, conv.rudel_id if conv.kind in ("channel", "topic") else None)
 
 
 def _check_news_comments(conn: Connection, news_post_id: UUID) -> None:

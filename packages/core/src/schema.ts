@@ -106,6 +106,9 @@ const event = new Table({
   /** JSON-Array der Ziel-Rudel (nur bei Sichtbarkeit „rudel“, sonst []); Anzeige-Kopie von event_rudel */
   rudel_ids: column.text,
   created_by: column.text,
+  /** Gäste erlaubt; höchstens so viele pro Zusage (F-RSVP-04) */
+  allow_guests: column.integer,
+  max_guests: column.integer,
 });
 
 const event_responsible = new Table({ event_id: column.text, member_id: column.text }, { indexes: { ev: ['event_id'] } });
@@ -136,6 +139,8 @@ const occurrence_stats = new Table({
   maybe: column.integer,
   declined: column.integer,
   waitlist: column.integer,
+  /** Gäste der Zusagen „Dabei“; belegt = going + guests (F-RSVP-03 AK1) */
+  guests: column.integer,
 });
 
 const commitment = new Table(
@@ -153,7 +158,8 @@ const commitment = new Table(
 
 /**
  * Mitfahrten (F-RIDE): Angebote zu einem Termin; status active | cancelled | event_cancelled. Zeiten als ISO (UTC),
- * Rückfahrt rein informativ (null = keine). Mitfahrende mit ID stableId('ride_passenger', ride, member).
+ * Rückfahrt rein informativ (null = keine). Mitfahrende mit ID stableId('ride_passenger', ride, member); `taken` zählt sie
+ * auch dann, wenn sie bei eingeschränkter Teilnehmerliste nicht auf dem Gerät sind (Server-Trigger, Migration 0019).
  */
 const ride = new Table(
   {
@@ -168,6 +174,7 @@ const ride = new Table(
     status: column.text,
     cancel_reason: column.text,
     cancelled_at: column.text,
+    taken: column.integer,
     created_at: column.text,
   },
   { indexes: { occ: ['occurrence_id'] } },
@@ -306,6 +313,38 @@ const poll_vote = new Table(
 /** Zahlen je Umfrage, vom Server gepflegt (`id` = Umfrage): counts = JSON {option_id: {yes, maybe, no}}, voters = Personen. */
 const poll_result = new Table({ counts: column.text, voters: column.integer, updated_at: column.text });
 
+/** Eigene Meldungen mit Ergebnis (F-CHAT-08 AK7), ohne Entscheidungsdetails; zugleich „für mich zugeklappt“ (AK2). */
+const report = new Table(
+  {
+    target_type: column.text,
+    target_id: column.text,
+    reporter_id: column.text,
+    reason: column.text,
+    status: column.text,
+    outcome: column.text,
+    created_at: column.text,
+    decided_at: column.text,
+    updated_at: column.text,
+  },
+  { indexes: { target: ['target_type', 'target_id'] } },
+);
+
+/** Eigene, nicht aufgehobene Sanktionen (Verwarnung, Schreibsperre); „aktiv“ entscheidet `until`. */
+const member_sanction = new Table({
+  member_id: column.text,
+  kind: column.text,
+  rudel_id: column.text,
+  until: column.text,
+  reason: column.text,
+  created_at: column.text,
+  updated_at: column.text,
+});
+
+/** Verhaltensregeln des Vereins (eine Zeile) und die eigenen Bestätigungen je Version (AK10). */
+const club_rules = new Table({ version: column.integer, body: column.text, contact: column.text, updated_at: column.text });
+const rules_acceptance = new Table({ member_id: column.text, rules_version: column.integer, accepted_at: column.text });
+
+
 /**
  * Neuigkeiten (F-NEWS): veröffentlichte meiner Zielgruppen und die eigenen (auch Entwürfe: published = 0, geplant mit
  * publish_at). rudel_ids: JSON-Array der Ziel-Rudel (Anzeige-Kopie), body: Markdown-light.
@@ -401,6 +440,22 @@ const command_result = new Table(
   { localOnly: true },
 );
 
+/**
+ * Gäste einer Zusage (F-RSVP-04): ID stableId('commitment_guest', occurrence, host, String(pos)); der Server ersetzt die
+ * Liste mit commitment.set. Die eigenen Gäste kommen immer, die anderer wie deren Zusage.
+ */
+const commitment_guest = new Table(
+  { occurrence_id: column.text, commitment_id: column.text, host_member_id: column.text, pos: column.integer, name: column.text, note: column.text },
+  { indexes: { occ: ['occurrence_id'], commitment: ['commitment_id'] } },
+);
+
+/** Wartungsfenster und Systemhinweise (F-ADM-10): an alle, auch abgesagte; was gilt, entscheidet maintenanceState. */
+const maintenance_window = new Table({ starts_at: column.text, ends_at: column.text, message: column.text, cancelled_at: column.text, created_at: column.text });
+const system_notice = new Table({ message: column.text, level: column.text, expires_at: column.text, cancelled_at: column.text, created_at: column.text });
+
+/** Lokal: weggeklickte Hinweise (ID des Fensters bzw. Hinweises). */
+const dismissed_banner = new Table({ dismissed_at: column.text }, { localOnly: true });
+
 export const AppSchema = new Schema({
   member,
   member_profile_field,
@@ -437,6 +492,10 @@ export const AppSchema = new Schema({
   poll_option,
   poll_vote,
   poll_result,
+  report,
+  member_sanction,
+  club_rules,
+  rules_acceptance,
   news_post,
   news_reaction,
   attachment,
@@ -444,6 +503,10 @@ export const AppSchema = new Schema({
   command_queue,
   pending_command,
   command_result,
+  commitment_guest,
+  maintenance_window,
+  system_notice,
+  dismissed_banner,
 });
 
 export type Database = (typeof AppSchema)['types'];

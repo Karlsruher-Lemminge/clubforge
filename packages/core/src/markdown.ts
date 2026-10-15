@@ -16,7 +16,9 @@ export type Block =
   | { type: 'list'; ordered: boolean; items: Inline[][] };
 
 const SAFE_HREF = /^(https?:\/\/[^\s]+|mailto:[^\s]+)$/i;
-const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/y;
+// Wie plain_text auf dem Server: Linktext und Ziel ohne `[`, damit `[[[…` und `[a](…` nicht quadratisch werden
+const LINK = /\[([^[\]\n]+)\]\(([^)\s[]+)\)/y;
+const MARK = /[*_\n]/g;
 const BARE_URL = /https?:\/\/[^\s<>()]+/y;
 const HEADING = /^(#{1,3})\s+(.*)$/;
 const BULLET = /^\s*[-*]\s+(.*)$/;
@@ -46,11 +48,12 @@ export function parseInline(s: string): Inline[] {
       }
     }
     const c = s[i];
-    // Kursiv: das Zeichen danach und davor ist kein Leerzeichen; `_` nur an Wortgrenzen (snake_case bleibt Text)
+    // Kursiv: das Zeichen danach und davor ist kein Leerzeichen; `_` nur an Wortgrenzen (snake_case bleibt Text).
+    // Inhalt ohne `*`, `_` und Zeilenumbruch wie auf dem Server: die Suche endet am nächsten dieser Zeichen (linear)
     if ((c === '*' || c === '_') && s[i + 1] && s[i + 1] !== ' ' && s[i + 1] !== c && !(c === '_' && isWord(s[i - 1]))) {
-      let end = s.indexOf(c, i + 1);
-      while (end > 0 && (s[end - 1] === ' ' || (c === '_' && isWord(s[end + 1])))) end = s.indexOf(c, end + 1);
-      if (end > i + 1) {
+      MARK.lastIndex = i + 1;
+      const end = MARK.exec(s)?.index ?? -1;
+      if (end > i + 1 && s[end] === c && s[end - 1] !== ' ' && !(c === '_' && isWord(s[end + 1]))) {
         flush();
         out.push({ type: 'italic', children: parseInline(s.slice(i + 1, end)) });
         i = end + 1;

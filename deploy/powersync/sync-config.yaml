@@ -7,6 +7,10 @@ config:
   timestamp_max_precision: milliseconds
 
 with:
+  # App-Sperre (F-CHAT-08 AK6, F-ADM-05, Migration 0021): jede Abfrage unten endet auf `auth.user_id() IN me_ok`.
+  # Gesperrte Personen bekommen so sofort nichts mehr, auch mit einem noch gültigen Token. Die Bedingung hängt nur an
+  # der anfragenden Person und teilt keine Buckets auf. test_contract.py prüft, dass keine Abfrage sie auslässt.
+  me_ok: SELECT id FROM member WHERE id = auth.user_id() AND app_blocked_at IS NULL
   my_rudel: SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()
   my_admin_rudel: SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id() AND role = 'admin'
 
@@ -18,26 +22,35 @@ streams:
     queries:
       - >
         SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at
-        FROM commitment WHERE member_id = auth.user_id()
-      - SELECT id, member_id, type, title, body, target_url, read_at, in_window, created_at, updated_at FROM notification WHERE member_id = auth.user_id() AND in_window = true
-      - SELECT * FROM event_responsible WHERE member_id = auth.user_id()
-      - SELECT * FROM member_role WHERE member_id = auth.user_id()
+        FROM commitment WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      # eigene Mitfahrten wie die eigenen Zusagen (Migration 0019)
+      - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      - SELECT id, member_id, type, title, body, target_url, read_at, in_window, created_at, updated_at FROM notification WHERE member_id = auth.user_id() AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT * FROM event_responsible WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      - SELECT * FROM member_role WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       # Lesestand, Benachrichtigungsstufe und Archiv je Unterhaltung (F-CHAT-04) sowie eigene Blockaden (F-CHAT-06 AK3)
-      - SELECT id, conversation_id, member_id, last_read_message_id, last_read_at, notify_level, archived, joined_at, updated_at FROM conversation_participant WHERE member_id = auth.user_id()
-      - SELECT id, member_id, blocked_member_id, created_at FROM member_block WHERE member_id = auth.user_id()
+      - SELECT id, conversation_id, member_id, last_read_message_id, last_read_at, notify_level, archived, joined_at, updated_at FROM conversation_participant WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      - SELECT id, member_id, blocked_member_id, created_at FROM member_block WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       # Einstellungen zu Benachrichtigungen (F-NOT-02, Migration 0010): nur Abweichungen vom Standard der Regel-Matrix.
       # notification_delivery (Zustellaufträge) bleibt auf dem Server.
-      - SELECT id, member_id, event_type, push, mail, bell, updated_at FROM notification_pref WHERE member_id = auth.user_id()
-      - SELECT id, member_id, quiet_enabled, quiet_from, quiet_to, updated_at FROM member_setting WHERE member_id = auth.user_id()
-      - SELECT id, member_id, rudel_id, subscribe_new_topics, updated_at FROM rudel_notification_pref WHERE member_id = auth.user_id()
-      - SELECT id, member_id, event_id, notify_new_occurrences, reminder_min, updated_at FROM event_notification_pref WHERE member_id = auth.user_id()
+      - SELECT id, member_id, event_type, push, mail, bell, updated_at FROM notification_pref WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      - SELECT id, member_id, quiet_enabled, quiet_from, quiet_to, updated_at FROM member_setting WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      - SELECT id, member_id, rudel_id, subscribe_new_topics, updated_at FROM rudel_notification_pref WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      - SELECT id, member_id, event_id, notify_new_occurrences, reminder_min, updated_at FROM event_notification_pref WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       # eigene Beitrittsanfragen (F-RUD-03); die Anfragen eines Rudels sehen dessen Admins (join_requests_admin)
-      - SELECT id, rudel_id, member_id, status, decided_by, decided_at, created_at, updated_at FROM rudel_join_request WHERE member_id = auth.user_id()
+      - SELECT id, rudel_id, member_id, status, decided_by, decided_at, created_at, updated_at FROM rudel_join_request WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       # eigene Profilfelder mit Freigabe und der Nachweis jeder Änderung der Freigabe (F-MEM-03); die Rohdaten sieht sonst niemand
-      - SELECT id, member_id, field, value, visibility, created_at, updated_at FROM member_profile_field WHERE member_id = auth.user_id()
-      - SELECT id, member_id, field, old_visibility, new_visibility, at FROM consent_log WHERE member_id = auth.user_id()
+      - SELECT id, member_id, field, value, visibility, created_at, updated_at FROM member_profile_field WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      - SELECT id, member_id, field, old_visibility, new_visibility, at FROM consent_log WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      # eigene Gäste (F-RSVP-04, Migration 0020): auch bei Teilnehmerliste nur für Verantwortliche
+      - SELECT id, occurrence_id, commitment_id, host_member_id, pos, name, note, created_at, updated_at FROM commitment_guest WHERE host_member_id = auth.user_id() AND auth.user_id() IN me_ok
       # eigene Umfrage-Stimmen (F-POLL), auch anonyme; die anderer kommen mit der Unterhaltung
-      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE member_id = auth.user_id()
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      # Moderation (F-CHAT-08, Migration 0021): eigene Meldungen mit Ergebnis, ohne Entscheidungsdetails und ohne Kopie des
+      # Inhalts; eigene nicht aufgehobene Sanktionen; Bestätigung der Verhaltensregeln
+      - SELECT id, target_type, target_id, reporter_id, reason, status, outcome, created_at, decided_at, updated_at FROM report WHERE reporter_id = auth.user_id() AND auth.user_id() IN me_ok
+      - SELECT id, member_id, kind, rudel_id, until, reason, created_at, updated_at FROM member_sanction WHERE member_id = auth.user_id() AND lifted_at IS NULL AND auth.user_id() IN me_ok
+      - SELECT id, member_id, rules_version, accepted_at FROM rules_acceptance WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
 
   # ------------------------------------------------------------ Verein
   directory:
@@ -45,7 +58,7 @@ streams:
     priority: 1
     query: >
       SELECT id, display_name, first_name, last_name, avatar_color, status, is_club_admin, created_at, updated_at
-      FROM member WHERE status = 'active'
+      FROM member WHERE status = 'active' AND auth.user_id() IN me_ok
 
   # Verzeichnis der aktiven Mitglieder (F-MEM-01/02): Projektion mit nur den Feldern, die für alle Mitglieder freigegeben sind
   # (Migration 0009). Rohdaten (member_profile_field) und Felder „nur meine Rudel“ stehen nicht darin.
@@ -54,164 +67,173 @@ streams:
     priority: 1
     query: >
       SELECT id, display_name, first_name, last_name, avatar_color, joined_year, department_ids, role_ids, rudel_ids, fields
-      FROM sync_member_public
+      FROM sync_member_public WHERE auth.user_id() IN me_ok
 
   # Abteilungen, Vereinsrollen und Orte (SPEC.md § 2.1, § 6.2, F-EVT-09): ein gemeinsamer Bucket für alle
   club:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT * FROM department
-      - SELECT * FROM club_role
-      - SELECT * FROM place
+      - SELECT * FROM department WHERE auth.user_id() IN me_ok
+      - SELECT * FROM club_role WHERE auth.user_id() IN me_ok
+      - SELECT * FROM place WHERE auth.user_id() IN me_ok
+      # Wartungsfenster und Systemhinweise (F-ADM-10, Migration 0020), auch abgesagte: die App entscheidet, was gilt
+      - SELECT id, starts_at, ends_at, message, created_by, cancelled_at, created_at, updated_at FROM maintenance_window WHERE auth.user_id() IN me_ok
+      - SELECT id, message, level, expires_at, created_by, cancelled_at, created_at, updated_at FROM system_notice WHERE auth.user_id() IN me_ok
+      # aktuelle Verhaltensregeln (F-CHAT-08 AK10)
+      - SELECT id, version, body, contact, updated_at FROM club_rules WHERE auth.user_id() IN me_ok
 
   # Kopfdaten aller nicht privaten Rudel inkl. Mitgliederzahl (F-RUD-01/03); member_count pflegt ein Trigger
   rudel_public:
     auto_subscribe: true
     priority: 1
-    query: SELECT * FROM rudel WHERE visibility != 'private'
+    query: SELECT * FROM rudel WHERE visibility != 'private' AND auth.user_id() IN me_ok
 
   rudel_mine:
     auto_subscribe: true
     priority: 1
-    query: SELECT * FROM rudel WHERE id IN my_rudel
+    query: SELECT * FROM rudel WHERE id IN my_rudel AND auth.user_id() IN me_ok
 
   # Spalten explizit: aud_public ist Zielgruppen-Spalte (Migration 0005) und gehört nicht aufs Gerät
   memberships_own:
     auto_subscribe: true
     priority: 1
-    query: SELECT id, rudel_id, member_id, role, source, hidden, created_at, updated_at FROM rudel_membership WHERE member_id = auth.user_id()
+    query: SELECT id, rudel_id, member_id, role, source, hidden, created_at, updated_at FROM rudel_membership WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
 
   # Dazu die Profilfelder mit Freigabe „nur meine Rudel“ (Projektion sync_member_rudel_field, rudel_id auf der Zeile):
   # derselbe Bucket pro Rudel, kein zusätzlicher
   memberships_of_my_rudel:
     auto_subscribe: true
     queries:
-      - SELECT id, rudel_id, member_id, role, source, hidden, created_at, updated_at FROM rudel_membership WHERE rudel_id IN my_rudel
-      - SELECT id, rudel_id, member_id, fields FROM sync_member_rudel_field WHERE rudel_id IN my_rudel
+      - SELECT id, rudel_id, member_id, role, source, hidden, created_at, updated_at FROM rudel_membership WHERE rudel_id IN my_rudel AND auth.user_id() IN me_ok
+      - SELECT id, rudel_id, member_id, fields FROM sync_member_rudel_field WHERE rudel_id IN my_rudel AND auth.user_id() IN me_ok
 
   # Admins nicht privater Rudel sind für alle sichtbar (F-RUD-03: Name, Beschreibung, Admins); ein gemeinsamer Bucket
   # über die Zeilenspalte aud_public statt einer Unterabfrage pro Rudel
   rudel_admins_public:
     auto_subscribe: true
     priority: 1
-    query: SELECT id, rudel_id, member_id, role, source, hidden, created_at, updated_at FROM rudel_membership WHERE aud_public = true
+    query: SELECT id, rudel_id, member_id, role, source, hidden, created_at, updated_at FROM rudel_membership WHERE aud_public = true AND auth.user_id() IN me_ok
 
   # Capabilities der eigenen Rudel (F-RUD-06)
   rudel_capabilities:
     auto_subscribe: true
-    query: SELECT * FROM rudel_capability_grant WHERE rudel_id IN my_rudel
+    query: SELECT * FROM rudel_capability_grant WHERE rudel_id IN my_rudel AND auth.user_id() IN me_ok
 
   # Beitrittsanfragen an Rudel, in denen ich Admin bin (die eigenen kommen über den Stream me)
   join_requests_admin:
     auto_subscribe: true
     priority: 1
-    query: SELECT id, rudel_id, member_id, status, decided_by, decided_at, created_at, updated_at FROM rudel_join_request WHERE rudel_id IN my_admin_rudel
+    query: SELECT id, rudel_id, member_id, status, decided_by, decided_at, created_at, updated_at FROM rudel_join_request WHERE rudel_id IN my_admin_rudel AND auth.user_id() IN me_ok
 
   # ------------------------------------------------------------ Termine (F-EVT-07, Entscheidung B8)
   # Die Zielgruppe steht als aud_*-Spalten auf jeder Zeile (Trigger, Migration 0003). Buckets entstehen so pro
   # Rudel bzw. pro Person statt pro Termin. Spalten explizit: aud_* darf nie auf das Gerät (Teilnehmerliste).
-  # Termine, Belegung und Zusagen anderer nur im Fenster; mit eigener Zusage immer (aud_always).
+  # Termine, Belegung und Zusagen anderer nur im Fenster; mit eigener Zusage, Fahrt oder Mitfahrt immer (aud_always).
 
   # Vereinstermine: ein gemeinsamer Bucket für alle
   events_club:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at FROM event WHERE aud_club = true
-      - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, location_override, description_override, capacity_override, start_overridden, modified, responsible_ids, created_at, updated_at FROM occurrence WHERE aud_club = true AND in_window = true
-      - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE aud_club = true AND in_window = true
-      - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE aud_club = true AND in_window = true
-      # Mitfahrten (F-RIDE): wie der Termin, auch bei eingeschränkter Teilnehmerliste (Migration 0014)
-      - SELECT id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats, note, return_at, status, cancel_reason, cancelled_at, created_at, updated_at FROM ride WHERE aud_club = true AND in_window = true
-      - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE aud_club = true AND in_window = true
+      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at, allow_guests, max_guests FROM event WHERE aud_club = true AND auth.user_id() IN me_ok
+      - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, location_override, description_override, capacity_override, start_overridden, modified, responsible_ids, created_at, updated_at FROM occurrence WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, going, maybe, declined, waitlist, updated_at, guests FROM occurrence_stats WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, occurrence_id, commitment_id, host_member_id, pos, name, note, created_at, updated_at FROM commitment_guest WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
+      # Mitfahrten (F-RIDE): Fahrten wie der Termin, Mitfahrende wie Zusagen und für die Person, die fährt (Migration 0019)
+      - SELECT id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats, note, return_at, status, cancel_reason, cancelled_at, taken, created_at, updated_at FROM ride WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
       # Event-Chat des Termins (F-CHAT-05): Zielgruppe wie der Termin, Nachrichten im eigenen Fenster (in_window)
-      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND aud_club = true
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND aud_club = true
-      - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND aud_club = true
+      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND aud_club = true AND auth.user_id() IN me_ok
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND aud_club = true AND auth.user_id() IN me_ok
+      - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND aud_club = true AND auth.user_id() IN me_ok
       # Umfragen der Unterhaltung (F-POLL, Migration 0015): Stimmen anderer nur nicht anonym und freigegeben, Zahlen nur freigegeben
-      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND aud_club = true
-      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND aud_club = true
-      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_club = true AND anonymous = false AND revealed = true
-      - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_club = true AND revealed = true
-      # Anhänge und Strecken (Migration 0020): Bucket-Spalten des Besitzers (Event, Termin, Nachricht, Neuigkeit, Profilbild)
-      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE aud_club = true AND in_window = true
-      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE aud_club = true AND in_window = true
+      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND aud_club = true AND auth.user_id() IN me_ok
+      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND aud_club = true AND auth.user_id() IN me_ok
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_club = true AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
+      - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_club = true AND revealed = true AND auth.user_id() IN me_ok
+      # Anhänge und Strecken (Migration 0022): Bucket-Spalten des Besitzers (Event, Termin, Nachricht, Neuigkeit, Profilbild)
+      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
 
   # Rudel-Termine: ein Bucket pro eigenem Rudel
   events_rudel:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at FROM event WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
-      - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, location_override, description_override, capacity_override, start_overridden, modified, responsible_ids, created_at, updated_at FROM occurrence WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
-      - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
-      - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
-      # Mitfahrten (F-RIDE): wie der Termin, auch bei eingeschränkter Teilnehmerliste (Migration 0014)
-      - SELECT id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats, note, return_at, status, cancel_reason, cancelled_at, created_at, updated_at FROM ride WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
-      - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
+      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at, allow_guests, max_guests FROM event WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
+      - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, location_override, description_override, capacity_override, start_overridden, modified, responsible_ids, created_at, updated_at FROM occurrence WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, going, maybe, declined, waitlist, updated_at, guests FROM occurrence_stats WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, occurrence_id, commitment_id, host_member_id, pos, name, note, created_at, updated_at FROM commitment_guest WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND auth.user_id() IN me_ok
+      # Mitfahrten (siehe events_club)
+      - SELECT id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats, note, return_at, status, cancel_reason, cancelled_at, taken, created_at, updated_at FROM ride WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND auth.user_id() IN me_ok
       # Event-Chat (siehe events_club)
-      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
-      - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
+      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
+      - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
       # Umfragen (siehe events_club)
-      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
-      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
-      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND anonymous = false AND revealed = true
-      - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND revealed = true
+      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
+      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
+      - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND revealed = true AND auth.user_id() IN me_ok
       # Anhänge und Strecken (siehe events_club)
-      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
-      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
+      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND auth.user_id() IN me_ok
 
   # Eingeladen oder verantwortlich: ein Bucket pro Person
   events_personal:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at FROM event WHERE auth.user_id() IN aud_members
-      - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, location_override, description_override, capacity_override, start_overridden, modified, responsible_ids, created_at, updated_at FROM occurrence WHERE auth.user_id() IN aud_members AND in_window = true
-      - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE auth.user_id() IN aud_members AND in_window = true
-      - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE auth.user_id() IN aud_members AND in_window = true
-      # Mitfahrten (F-RIDE): wie der Termin, auch bei eingeschränkter Teilnehmerliste (Migration 0014)
-      - SELECT id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats, note, return_at, status, cancel_reason, cancelled_at, created_at, updated_at FROM ride WHERE auth.user_id() IN aud_members AND in_window = true
-      - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE auth.user_id() IN aud_members AND in_window = true
+      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at, allow_guests, max_guests FROM event WHERE auth.user_id() IN aud_members AND auth.user_id() IN me_ok
+      - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, location_override, description_override, capacity_override, start_overridden, modified, responsible_ids, created_at, updated_at FROM occurrence WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, going, maybe, declined, waitlist, updated_at, guests FROM occurrence_stats WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, occurrence_id, commitment_id, host_member_id, pos, name, note, created_at, updated_at FROM commitment_guest WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
+      # Mitfahrten (siehe events_club)
+      - SELECT id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats, note, return_at, status, cancel_reason, cancelled_at, taken, created_at, updated_at FROM ride WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
       # Event-Chat (siehe events_club)
-      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND auth.user_id() IN aud_members
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_members
-      - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND auth.user_id() IN aud_members
+      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok
+      - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok
       # Umfragen (siehe events_club)
-      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND auth.user_id() IN aud_members
-      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND auth.user_id() IN aud_members
-      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_members AND anonymous = false AND revealed = true
-      - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_members AND revealed = true
+      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok
+      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_members AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
+      - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_members AND revealed = true AND auth.user_id() IN me_ok
       # Anhänge und Strecken (siehe events_club)
-      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN aud_members AND in_window = true
-      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE auth.user_id() IN aud_members AND in_window = true
+      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
 
-  # Eigene Zusage: auch außerhalb des Fensters (F-EVT-07 AK3)
+  # Eigene Zusage, Fahrt oder Mitfahrt: auch außerhalb des Fensters (F-EVT-07 AK3, Migration 0019)
   events_committed:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at FROM event WHERE auth.user_id() IN aud_always
-      - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, location_override, description_override, capacity_override, start_overridden, modified, responsible_ids, created_at, updated_at FROM occurrence WHERE auth.user_id() IN aud_always
-      - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE auth.user_id() IN aud_always
-      - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE auth.user_id() IN aud_always
-      # Mitfahrten (F-RIDE): wie der Termin, auch bei eingeschränkter Teilnehmerliste (Migration 0014)
-      - SELECT id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats, note, return_at, status, cancel_reason, cancelled_at, created_at, updated_at FROM ride WHERE auth.user_id() IN aud_always
-      - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE auth.user_id() IN aud_always
+      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at, allow_guests, max_guests FROM event WHERE auth.user_id() IN aud_always AND auth.user_id() IN me_ok
+      - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, location_override, description_override, capacity_override, start_overridden, modified, responsible_ids, created_at, updated_at FROM occurrence WHERE auth.user_id() IN aud_always AND auth.user_id() IN me_ok
+      - SELECT id, going, maybe, declined, waitlist, updated_at, guests FROM occurrence_stats WHERE auth.user_id() IN aud_always AND auth.user_id() IN me_ok
+      - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE auth.user_id() IN aud_always AND auth.user_id() IN me_ok
+      - SELECT id, occurrence_id, commitment_id, host_member_id, pos, name, note, created_at, updated_at FROM commitment_guest WHERE auth.user_id() IN aud_always AND auth.user_id() IN me_ok
+      # Mitfahrten (siehe events_club)
+      - SELECT id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats, note, return_at, status, cancel_reason, cancelled_at, taken, created_at, updated_at FROM ride WHERE auth.user_id() IN aud_always AND auth.user_id() IN me_ok
+      - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE auth.user_id() IN aud_always AND auth.user_id() IN me_ok
       # Event-Chat (siehe events_club)
-      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND auth.user_id() IN aud_always
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_always
-      - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND auth.user_id() IN aud_always
+      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND auth.user_id() IN aud_always AND auth.user_id() IN me_ok
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_always AND auth.user_id() IN me_ok
+      - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND auth.user_id() IN aud_always AND auth.user_id() IN me_ok
       # Umfragen (siehe events_club)
-      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND auth.user_id() IN aud_always
-      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND auth.user_id() IN aud_always
-      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_always AND anonymous = false AND revealed = true
-      - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_always AND revealed = true
+      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND auth.user_id() IN aud_always AND auth.user_id() IN me_ok
+      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND auth.user_id() IN aud_always AND auth.user_id() IN me_ok
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_always AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
+      - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_always AND revealed = true AND auth.user_id() IN me_ok
       # Anhänge und Strecken: Termine mit eigener Zusage immer, Nachrichten nur im Fenster (in_window_committed)
-      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN aud_always AND in_window_committed = true
-      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE auth.user_id() IN aud_always AND in_window_committed = true
+      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN aud_always AND in_window_committed = true AND auth.user_id() IN me_ok
+      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE auth.user_id() IN aud_always AND in_window_committed = true AND auth.user_id() IN me_ok
 
   # ------------------------------------------------------------ Kanäle, Themen und Direktnachrichten (F-CHAT)
   # Der Bucket-Schlüssel steht auf jeder Zeile (Migration 0007): rudel_id (ein Bucket pro Rudel, nicht pro Thema)
@@ -221,35 +243,35 @@ streams:
     auto_subscribe: true
     priority: 2
     queries:
-      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE rudel_id IN my_rudel
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE rudel_id IN my_rudel AND in_window = true
-      - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE rudel_id IN my_rudel AND in_window = true
+      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE rudel_id IN my_rudel AND auth.user_id() IN me_ok
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE rudel_id IN my_rudel AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE rudel_id IN my_rudel AND in_window = true AND auth.user_id() IN me_ok
       # Umfragen (siehe events_club)
-      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE rudel_id IN my_rudel AND in_window = true
-      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE rudel_id IN my_rudel AND in_window = true
-      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE rudel_id IN my_rudel AND in_window = true AND anonymous = false AND revealed = true
-      - SELECT id, counts, voters, updated_at FROM poll_result WHERE rudel_id IN my_rudel AND in_window = true AND revealed = true
+      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE rudel_id IN my_rudel AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE rudel_id IN my_rudel AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE rudel_id IN my_rudel AND in_window = true AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
+      - SELECT id, counts, voters, updated_at FROM poll_result WHERE rudel_id IN my_rudel AND in_window = true AND revealed = true AND auth.user_id() IN me_ok
       # Anhänge und Strecken (siehe events_club)
-      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE rudel_id IN my_rudel AND in_window = true
-      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE rudel_id IN my_rudel AND in_window = true
+      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE rudel_id IN my_rudel AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE rudel_id IN my_rudel AND in_window = true AND auth.user_id() IN me_ok
 
   direct:
     auto_subscribe: true
     priority: 2
     queries:
-      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'dm' AND auth.user_id() IN participant_ids
+      - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'dm' AND auth.user_id() IN participant_ids AND auth.user_id() IN me_ok
       # Fahrt-Chat (F-RIDE-04): alle, die je dabei waren; die Nachrichten tragen die Beteiligten beim Schreiben (Migration 0014)
-      - SELECT id, kind, rudel_id, occurrence_id, ride_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'ride' AND auth.user_id() IN participant_ids
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE auth.user_id() IN participant_ids AND in_window = true
-      - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE auth.user_id() IN participant_ids AND in_window = true
+      - SELECT id, kind, rudel_id, occurrence_id, ride_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'ride' AND auth.user_id() IN participant_ids AND auth.user_id() IN me_ok
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE auth.user_id() IN participant_ids AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE auth.user_id() IN participant_ids AND in_window = true AND auth.user_id() IN me_ok
       # Umfragen (siehe events_club)
-      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE auth.user_id() IN participant_ids AND in_window = true
-      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE auth.user_id() IN participant_ids AND in_window = true
-      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE auth.user_id() IN participant_ids AND in_window = true AND anonymous = false AND revealed = true
-      - SELECT id, counts, voters, updated_at FROM poll_result WHERE auth.user_id() IN participant_ids AND in_window = true AND revealed = true
+      - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE auth.user_id() IN participant_ids AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE auth.user_id() IN participant_ids AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE auth.user_id() IN participant_ids AND in_window = true AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
+      - SELECT id, counts, voters, updated_at FROM poll_result WHERE auth.user_id() IN participant_ids AND in_window = true AND revealed = true AND auth.user_id() IN me_ok
       # Anhänge und Strecken (siehe events_club)
-      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN participant_ids AND in_window = true
-      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE auth.user_id() IN participant_ids AND in_window = true
+      - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN participant_ids AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE auth.user_id() IN participant_ids AND in_window = true AND auth.user_id() IN me_ok
 
   # ------------------------------------------------------------ Neuigkeiten (F-NEWS, Migration 0016)
   # Zielgruppe als aud_*-Spalten auf der Zeile (nur, solange veröffentlicht): ein Bucket für den Verein, einer pro
@@ -260,23 +282,23 @@ streams:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, comments_enabled, publish_at, published, published_at, author_id, edited_at, created_at, updated_at FROM news_post WHERE aud_club = true
-      - SELECT id, news_post_id, member_id, emoji, created_at FROM news_reaction WHERE aud_club = true
-      - SELECT id, kind, rudel_id, occurrence_id, news_post_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'news' AND aud_club = true
+      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, comments_enabled, publish_at, published, published_at, author_id, edited_at, created_at, updated_at FROM news_post WHERE aud_club = true AND auth.user_id() IN me_ok
+      - SELECT id, news_post_id, member_id, emoji, created_at FROM news_reaction WHERE aud_club = true AND auth.user_id() IN me_ok
+      - SELECT id, kind, rudel_id, occurrence_id, news_post_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'news' AND aud_club = true AND auth.user_id() IN me_ok
 
   news_rudel:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, comments_enabled, publish_at, published, published_at, author_id, edited_at, created_at, updated_at FROM news_post WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
-      - SELECT id, news_post_id, member_id, emoji, created_at FROM news_reaction WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
-      - SELECT id, kind, rudel_id, occurrence_id, news_post_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'news' AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
+      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, comments_enabled, publish_at, published, published_at, author_id, edited_at, created_at, updated_at FROM news_post WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
+      - SELECT id, news_post_id, member_id, emoji, created_at FROM news_reaction WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
+      - SELECT id, kind, rudel_id, occurrence_id, news_post_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'news' AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
 
   # Eigene Neuigkeiten (auch Entwürfe), dazu Reaktionen und Kommentare, auch wenn ich nicht (mehr) zur Zielgruppe gehöre
   news_own:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, comments_enabled, publish_at, published, published_at, author_id, edited_at, created_at, updated_at FROM news_post WHERE author_id = auth.user_id()
-      - SELECT id, news_post_id, member_id, emoji, created_at FROM news_reaction WHERE auth.user_id() IN aud_members
-      - SELECT id, kind, rudel_id, occurrence_id, news_post_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'news' AND auth.user_id() IN aud_members
+      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, comments_enabled, publish_at, published, published_at, author_id, edited_at, created_at, updated_at FROM news_post WHERE author_id = auth.user_id() AND auth.user_id() IN me_ok
+      - SELECT id, news_post_id, member_id, emoji, created_at FROM news_reaction WHERE auth.user_id() IN aud_members AND auth.user_id() IN me_ok
+      - SELECT id, kind, rudel_id, occurrence_id, news_post_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'news' AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok

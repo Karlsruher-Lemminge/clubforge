@@ -15,7 +15,7 @@ Revision ID: 0025
 from alembic import op
 
 revision = "0025"
-down_revision = "0020"  # vorläufig: wird bei der Integration auf "0024" umgekettet
+down_revision = "0022"  # vorläufig (Vorgänger auf feat/karten): wird bei der Integration auf "0024" umgekettet
 
 
 def upgrade() -> None:

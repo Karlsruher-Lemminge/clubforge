@@ -20,6 +20,7 @@ from .delivery import deliver_once
 from .events import materialize_all
 from .files import make_previews, purge_files
 from .ids import uuid7
+from .moderation import moderation_once
 from .news import publish_due
 from .notify import notifications, reminders_once
 from .outbox import emit
@@ -88,6 +89,10 @@ def refresh_windows() -> None:
                              AND deleted_at < now() - interval '30 days'"""))
         conn.execute(text("""UPDATE notification SET in_window = false, updated_at = now()
                              WHERE in_window AND created_at < now() - interval '90 days'"""))
+        # Gästenamen 3 Monate nach dem Termin entfernen (SPEC.md § 10); die Zahl der Gäste bleibt
+        conn.execute(text("""UPDATE commitment_guest g SET name = 'Gast', note = NULL, updated_at = now()
+                             FROM occurrence o WHERE o.id = g.occurrence_id AND o.end_at < now() - interval '3 months'
+                               AND (g.name <> 'Gast' OR g.note IS NOT NULL)"""))
 
 
 def expire_messages(batch: int = 1000) -> int:
@@ -154,6 +159,10 @@ def main() -> None:
                 except Exception:
                     log.exception("Fehler beim Löschen von Dateien")
                 reminders_once()
+                try:
+                    moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
+                except Exception:
+                    log.exception("Fehler bei Eskalation oder Aufbewahrung der Meldungen")
                 last_reminders = time.time()
             if time.time() - last_previews > 5:
                 try:  # PDF-Vorschau: kurzer Takt, damit sie bald nach dem Upload da ist; Grenzen je Datei in files.py
