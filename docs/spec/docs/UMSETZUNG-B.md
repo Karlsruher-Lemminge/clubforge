@@ -157,7 +157,7 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 > **Stand 2026-10-12** (Repo `clubforge`): P2, P3 und P9 sind im Web umgesetzt und durch Server-, Contract- und E2E-Tests abgedeckt. Noch offen sind bei allen dreien die Prüfung auf iOS und Android, i18n (Englisch) und die Maestro-Flows. Die Testinstanz läuft auf einem Raspberry Pi (arm64) im Docker-Stack; die Host-Firewall gibt die Ports 8443–8445 nur im Site-LAN frei.
 
-> **Stand 2026-10-15, A3 Neuigkeiten** (F-NEWS-01/02, Migration 0016): im Web umgesetzt mit Server-, Contract- und E2E-Test (`20-neuigkeiten`). Schreiben an Verein oder Rudel, Entwurf, zeitgesteuert (Worker-Job), Anheften, „Wichtig“ mit bestätigter Empfängerzahl und erzwungener Mail, Reaktionen, Kommentare als Unterhaltung `news`, Suche. Offen: Bilder und Anhänge (kommen mit „Anhänge“), Mail-Digest (A5, gibt es noch nicht), Karte im Rudel-Kanal (F-RUD-02 AK3), Prüfung auf iOS und Android.
+> **Stand 2026-10-15, A3 Neuigkeiten** (F-NEWS-01/02, Migration 0016): im Web umgesetzt mit Server-, Contract- und E2E-Test (`23-neuigkeiten`). Schreiben an Verein oder Rudel, Entwurf, zeitgesteuert (Worker-Job), Anheften, „Wichtig“ mit bestätigter Empfängerzahl und erzwungener Mail, Reaktionen, Kommentare als Unterhaltung `news`, Suche. Offen: Bilder und Anhänge (kommen mit „Anhänge“), Mail-Digest (A5, gibt es noch nicht), Karte im Rudel-Kanal (F-RUD-02 AK3), Prüfung auf iOS und Android.
 
 | # | Scheibe | Spec | Besonderheiten |
 |---|---|---|---|
