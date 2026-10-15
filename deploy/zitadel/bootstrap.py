@@ -1,9 +1,10 @@
-"""Richtet Zitadel ein: Projekt, OIDC-Apps (Web/BFF und Native) und fiktive Testpersonen.
+"""Richtet Zitadel ein: Projekt, OIDC-Apps (Web/BFF und Native), SMTP und fiktive Testpersonen.
 
 Läuft als einmaliger Container nach dem Start von Zitadel. Idempotent: Ergebnis liegt in
 /zitadel/bootstrap/oidc.json; existiert die Datei, entfällt die Einrichtung von Projekt, Apps und Testpersonen.
 Das Erscheinungsbild der Anmeldeseite (Label-Policy, Logo, Schrift, Sprache) wird bei jedem Lauf abgeglichen
-und nur neu gesetzt, wenn sich die Konfiguration geändert hat (Marker branding.sha256).
+und nur neu gesetzt, wenn sich die Konfiguration geändert hat (Marker branding.sha256). Ebenso der Mailversand von
+Zitadel (Einladungen, Codes, Passwort vergessen): derselbe SMTP-Zugang wie für die App (CF_SMTP_*, Marker smtp.sha256).
 Nur Standardbibliothek, damit der Container ohne pip auskommt.
 """
 
@@ -169,6 +170,51 @@ def apply_branding(token: str) -> None:
     print("Branding gesetzt")
 
 
+SMTP_MARKER = f"{BOOT}/smtp.sha256"
+SMTP_DESCRIPTION = "clubforge"
+
+
+def smtp_config() -> dict | None:
+    """SMTP-Konfiguration für Zitadel aus CF_SMTP_* und CF_MAIL_FROM („Name <adresse>“); ohne Host None."""
+    host = os.environ.get("CF_SMTP_HOST", "")
+    if not host:
+        return None
+    sender = os.environ.get("CF_MAIL_FROM", "")
+    name, _, addr = sender.rpartition("<")
+    addr = addr.rstrip(">").strip() or f"noreply@{HOST}"
+    return {
+        "senderAddress": addr,
+        "senderName": name.strip().strip('"') or os.environ.get("CF_CLUB_NAME", "") or "Clubforge",
+        "host": f"{host}:{os.environ.get('CF_SMTP_PORT', '1025')}",
+        "user": os.environ.get("CF_SMTP_USER", ""),
+        "password": os.environ.get("CF_SMTP_PASSWORD", ""),
+        "tls": os.environ.get("CF_SMTP_SECURITY", "none") != "none",
+        "description": SMTP_DESCRIPTION,
+    }
+
+
+def apply_smtp(token: str) -> None:
+    """Mailversand von Zitadel einrichten (sonst gehen Einladungen und Codes nirgends hin); nur bei Änderung."""
+    cfg = smtp_config()
+    if cfg is None:
+        print("SMTP für Zitadel nicht eingerichtet (CF_SMTP_HOST leer)")
+        return
+    want = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
+    if os.path.exists(SMTP_MARKER) and open(SMTP_MARKER).read().strip() == want:
+        print("SMTP unverändert")
+        return
+    for old in call("POST", "/admin/v1/smtp/_search", token, {}).get("result") or []:
+        if old.get("description") == SMTP_DESCRIPTION:
+            if old.get("state") == "SMTP_CONFIG_ACTIVE":
+                call("POST", f"/admin/v1/smtp/{old['id']}/_deactivate", token, {})
+            call("DELETE", f"/admin/v1/smtp/{old['id']}", token)
+    new = call("POST", "/admin/v1/smtp", token, cfg)
+    call("POST", f"/admin/v1/smtp/{new['id']}/_activate", token, {})
+    with open(SMTP_MARKER, "w") as f:
+        f.write(want)
+    print("SMTP für Zitadel gesetzt:", cfg["host"])
+
+
 # Felder der OIDC-Konfiguration, die beim Aktualisieren unverändert bleiben müssen (PUT ersetzt die Konfiguration)
 OIDC_KEEP = ("responseTypes", "grantTypes", "appType", "authMethodType", "devMode", "accessTokenType",
              "idTokenRoleAssertion", "idTokenUserinfoAssertion", "clockSkew", "additionalOrigins",
@@ -214,6 +260,7 @@ def wait_for_token() -> str:
 def main() -> None:
     token = wait_for_token()
     apply_branding(token)
+    apply_smtp(token)
     if os.path.exists(OUT):
         ensure_native_redirects(token, json.load(open(OUT))["project_id"])
         print("bereits eingerichtet:", OUT)

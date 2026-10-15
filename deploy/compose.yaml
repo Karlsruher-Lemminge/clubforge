@@ -150,6 +150,14 @@ services:
       BRAND_ICON_DARK: ${BRAND_ICON_DARK:-}
       BRAND_FONT: ${BRAND_FONT:-}
       BRAND_LANGUAGE: ${BRAND_LANGUAGE:-de}
+      # Mailversand von Zitadel (Einladungen, Codes): derselbe SMTP-Zugang wie für die App
+      CF_SMTP_HOST: ${CF_SMTP_HOST:-}
+      CF_SMTP_PORT: ${CF_SMTP_PORT:-1025}
+      CF_SMTP_USER: ${CF_SMTP_USER:-}
+      CF_SMTP_PASSWORD: ${CF_SMTP_PASSWORD:-}
+      CF_SMTP_SECURITY: ${CF_SMTP_SECURITY:-none}
+      CF_MAIL_FROM: ${CF_MAIL_FROM:-}
+      CF_CLUB_NAME: ${CLUB_NAME:-Clubforge}
       # ohne BRAND_*-Angabe gilt die Vereinsmarke (dieselben CLUB_*-Werte wie für Web und App)
       CLUB_PRIMARY: ${CLUB_PRIMARY:-}
       CLUB_DARK: ${CLUB_DARK:-}
