@@ -13,6 +13,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   („1 von 3 frei“), steigen mit einem Tipp zu oder wieder aus, auch offline; ist die Fahrt inzwischen voll, sagt die App
   das. Wer fährt, kann die Fahrt ändern, Mitfahrende entfernen und mit Grund absagen. Wird der Termin abgesagt, sind
   seine Fahrten als „Termin abgesagt“ gekennzeichnet und leben wieder auf, wenn die Absage zurückgenommen wird.
+  Wer fährt oder mitfährt, sieht den Termin weiter, auch nach dem Verlassen des Rudels, und kann aussteigen bzw. die
+  Fahrt absagen. Ist die Teilnehmerliste eingeschränkt, sehen nur Verantwortliche und die Person, die fährt, wer
+  mitfährt; die Belegung sehen alle. Bei einer Person, die man blockiert hat oder von der man blockiert ist, fährt man
+  nicht mit.
 - **Hinweis in der Terminliste:** „Du fährst bei … mit, 07:30 ab …“, „Du fährst, 2 Mitfahrende“ oder die freien Plätze.
 - **Fahrt-Chat** für die Person, die fährt, und die Mitfahrenden. Wer aussteigt, kann nicht mehr schreiben und sieht
   neue Nachrichten nicht mehr; wer neu zusteigt, liest den bisherigen Verlauf.
@@ -30,13 +34,41 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Offene Umfragen** auf der Startseite: Umfragen, bei denen man noch nicht abgestimmt hat.
 - Benachrichtigungen „Neue Umfrage in abonnierter Unterhaltung“ und „Umfrage-Erinnerung“ (24 Stunden vor der Frist an
   alle, die noch nicht abgestimmt haben), einzeln einstellbar.
+- **Inhalte melden.** Nachrichten (auch Umfragen, Fahrt-Chats und Kommentare), Neuigkeiten und Profile lassen sich
+  melden: Grund wählen, optional ein Text und „Person außerdem blockieren“, auch offline. Der Inhalt ist danach für einen
+  selbst zugeklappt; melden drei Personen dieselbe Nachricht, ist sie bis zur Entscheidung für alle zugeklappt („Wird
+  geprüft“). Die gemeldete Person erfährt nicht, wer gemeldet hat. Höchstens 10 Meldungen am Tag.
+- **Prüfen und entscheiden.** Meldungen aus Kanälen, Themen, Event-Chats und Neuigkeiten eines Rudels prüfen dessen
+  Admins auf der Rudel-Seite (auch in der App), alles andere die Vereins-Admins unter „Profil → Meldungen prüfen“; nach
+  48 Stunden geht eine offene Meldung zusätzlich an die Vereins-Admins. Eine entfernte Neuigkeit wird zurückgezogen und
+  geleert. Die Prüfansicht zeigt den Inhalt (auch nach Ablauf
+  selbstlöschender Nachrichten), Kontext in Gruppen, Gründe und frühere bestätigte Meldungen. Entscheidungen: verwerfen,
+  Inhalt entfernen („Von der Moderation entfernt“), verwarnen, Schreibsperre für 1, 7 oder 30 Tage (im Rudel oder
+  vereinsweit) und App-Zugang sperren, jeweils mit Begründung. Jede Entscheidung steht im Audit-Log. Eine App-Sperre
+  beendet Anmeldung, Sitzungen, Kalender-Abo und Synchronisation sofort, Push und Mail gibt es danach keine mehr (bis
+  auf die Mail über die Sperre selbst); die Mitgliedschaft selbst bleibt unberührt.
+- **Verhaltensregeln** pflegen die Vereins-Admins; alle bestätigen sie vor dem ersten Schreiben und nach jeder neuen
+  Fassung (bis dahin nur lesen). Regeln und Kontakt stehen unter „Profil → Hilfe & Regeln“, eigene Meldungen mit Ergebnis
+  unter „Profil → Meine Meldungen“.
+- Benachrichtigungen „Neue Meldung“, „Meldung seit 48 h offen“, „Ergebnis meiner Meldung“ und „Inhalt entfernt,
+  Verwarnung oder Sperre“, ohne den gemeldeten Inhalt in Push und Mail.
 - **Neuigkeiten.** Wer darf (Vorstand für den ganzen Verein, Rudel-Admins für ihr Rudel), schreibt Ankündigungen mit Titel
   und Text (fett, kursiv, Links, Listen, Überschriften) an den Verein oder an ein oder mehrere Rudel – sofort, als Entwurf
   oder zu einem festen Zeitpunkt. Optionen: oben anheften bis zu einem Datum, Kommentare erlauben, „Wichtig“. Die
   Startseite zeigt angeheftete und die neuesten drei, „Alle Neuigkeiten“ lässt sich nach Rudel filtern; Mitglieder
   reagieren mit Emojis und kommentieren. Benachrichtigung „Neue Neuigkeit“ per Push und Glocke. „Wichtig“ dürfen nur
   Vereinsrollen mit Freigabe (Vorstand) setzen, nach der Rückfrage „An N Personen senden?“; die Mail geht dann an alle in
-  der Zielgruppe, auch an Personen, die Mails abgeschaltet haben. Neuigkeiten erscheinen in der Suche.
+  der Zielgruppe, auch an Personen, die Mails abgeschaltet haben, mit dem ganzen Text. Nach dem Veröffentlichen
+  bleibt die Zielgruppe fest. Fehlt beim geplanten Zeitpunkt das Recht, bleibt die Neuigkeit ein Entwurf und die Glocke
+  sagt Bescheid. Neuigkeiten erscheinen in der Suche.
+- **Gäste zur Zusage.** Erlaubt ein Termin Gäste, lässt sich zur Zusage „+ Gast“ wählen, mit Namen und optionaler Notiz
+  („Probetraining“), höchstens so viele wie eingestellt. Gäste zählen zum Limit („12 von 16 dabei, davon 2 Gäste“) und
+  stehen in der Teilnehmerliste als „Gast von …“. Wer absagt, nimmt seine Gäste mit; von der Warteliste rückt nach, wer mit
+  seinen Gästen in die freien Plätze passt. Gästenamen werden drei Monate nach dem Termin entfernt.
+- **Wartungsfenster und Hinweise für alle.** Vereins-Admins kündigen eine Wartung an (in der App unter Profil › Wartung und
+  Hinweise oder mit `deploy/maintenance.sh`), auf Wunsch mit Eintrag in der Glocke. Die Geräte zeigen ab 48 Stunden vorher
+  einen Hinweis und während der Wartung „Wartungsarbeiten im Gange“, auch ohne Verbindung; Änderungen warten so lange in der
+  Warteschlange. Dazu Systemhinweise mit Text, Stufe und Ablauf. `update.sh --announce 10m` kündigt ein Update vorher an.
 - **Anhänge.** Bilder und Dateien (PDF, Office, ZIP, GPX) in Nachrichten (bis 10), an Terminen und Events (bis 10) und
   an Neuigkeiten (bis 10 Bilder, 20 Anhänge); Bilder bis 10 MB, andere Dateien bis 20 MB. Bilder erscheinen als
   Vorschau, ein Tipp öffnet sie groß. Der Server entfernt Ortsangaben und andere Metadaten aus Fotos und prüft den
@@ -50,6 +82,18 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - Nachrichten dürfen nur aus Anhängen bestehen; Chat-Liste und Benachrichtigung zeigen dann „📷 Foto“ bzw. „📎 Datei“.
 - In der App für iOS und Android: Foto aufnehmen, aus der Mediathek wählen (iPhone-Fotos im HEIC-Format kommen als
   JPEG an) oder eine Datei aus der Dateien-App anhängen.
+
+### Geändert
+
+- Ist der Server nicht erreichbar, antwortet Caddy für die API mit „503 Wartungsarbeiten“ und `Retry-After` statt mit einem
+  leeren 502; die Apps warten dann mit wachsenden Pausen, statt im Takt neu zu senden.
+- Die Web-App merkt sich die zuletzt angemeldete Person: Beim Neuladen ohne Server zeigt sie die lokalen Daten statt der
+  Anmeldung (wie die App).
+
+### Behoben
+
+- Bei Terminen mit „Teilnehmerliste nur für Verantwortliche“ griff das Teilnehmerlimit nicht, die Warteliste rückte nicht
+  nach und die Belegung zeigte falsche Zahlen, wenn ein Mitglied ohne Verantwortung zu- oder absagte.
 
 ### Betrieb
 

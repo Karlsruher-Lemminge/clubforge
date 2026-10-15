@@ -3,7 +3,22 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from . import auth, chats, commands, events, files, ical, mail, manifest, news, profile, push, search, version
+from . import (
+    auth,
+    chats,
+    commands,
+    events,
+    files,
+    ical,
+    mail,
+    manifest,
+    moderation,
+    news,
+    profile,
+    push,
+    search,
+    version,
+)
 from .auth import CurrentPrincipal
 from .config import SERVER_VERSION
 from .db import tx
@@ -30,6 +45,7 @@ app.include_router(manifest.router)
 app.include_router(version.router)
 app.include_router(push.router)
 app.include_router(mail.router)
+app.include_router(moderation.router)
 app.include_router(news.router)
 app.include_router(files.router)
 

@@ -58,7 +58,13 @@ import {
   type ProfileValues,
   type ProfileVisibility,
   type RideSummary,
+  Q_MY_REPORTED_TARGETS,
+  Q_MY_REPORTS,
+  Q_MY_SANCTIONS,
+  Q_RULES,
+  type ReportTargetType,
 } from '@clubforge/core';
+import { type GuestRow, type MaintenanceWindow, Q_GUESTS, type SystemNotice } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -86,6 +92,8 @@ export interface UpcomingRow extends RideSummary {
   groups: string | null;
   /** JSON `{distance_m, ascent_m, is_loop, has_profile}` der Strecke des Termins (nur in der Liste) */
   route_badge?: string | null;
+  /** Gäste der Zusagen „Dabei“ (F-RSVP-04) */
+  guests: number | null;
 }
 
 export interface EventGroup {
@@ -116,6 +124,8 @@ export interface OccurrenceRow extends UpcomingRow {
   responsible_ids: string | null;
   may_edit: number;
   min_participants: number | null;
+  allow_guests: number | null;
+  max_guests: number | null;
 }
 
 export interface RidePassenger {
@@ -286,6 +296,8 @@ export interface ConversationRow {
   ride_id: string | null;
   /** Fahrt-Chat: ich fahre (noch) mit bzw. selbst */
   in_ride: number | null;
+  /** Fahrt-Chat: Fahrer:in und aktuelle Mitfahrende (null ohne die Fahrt auf dem Gerät) */
+  ride_people: number | null;
   subject: string | null;
   participant_ids: string | null;
   participant_count: number;
@@ -573,6 +585,22 @@ export function useMyConsentLog() {
   return useQuery<ConsentRow>(Q_MY_CONSENT_LOG, [me]);
 }
 
+// ---------------------------------------------------------------- Gäste, Wartung und Systemhinweise (F-RSVP-04, F-ADM-10)
+
+export const useGuests = (occurrenceId: string) => useQuery<GuestRow>(Q_GUESTS, [occurrenceId]);
+
+export const useMaintenanceWindows = () =>
+  useQuery<MaintenanceWindow & { created_at: string | null }>('SELECT id, starts_at, ends_at, message, cancelled_at, created_at FROM maintenance_window ORDER BY starts_at DESC');
+
+export const useSystemNotices = () =>
+  useQuery<SystemNotice & { created_at: string | null }>('SELECT id, message, level, expires_at, cancelled_at, created_at FROM system_notice ORDER BY created_at DESC');
+
+/** Weggeklickte Hinweise (lokal) */
+export function useDismissed(): Set<string> {
+  const { data } = useQuery<{ id: string }>('SELECT id FROM dismissed_banner');
+  return useMemo(() => new Set(data.map((d) => d.id)), [data]);
+}
+
 // ------------------------------------------------------------------ Umfragen (F-POLL)
 
 export interface PollRow {
@@ -649,4 +677,56 @@ export function useOpenPolls() {
 export function useCanCreatePoll(rudelId: string | null | undefined): boolean {
   const me = useMe();
   return !!useQuery<{ allowed: number }>(Q_CAN_CREATE_POLL, [rudelId ?? '', me]).data[0]?.allowed;
+}
+
+// ---- Moderation (F-CHAT-08)
+
+export interface MyReportRow {
+  id: string;
+  target_type: string;
+  target_id: string;
+  reason: string;
+  status: string;
+  outcome: string | null;
+  created_at: string;
+  decided_at: string | null;
+  target_text: string | null;
+}
+
+export function useMyReports() {
+  return useQuery<MyReportRow>(Q_MY_REPORTS, [useMe()]);
+}
+
+/** Inhalte eines Typs, die ich gemeldet habe (für mich zugeklappt, AK2). */
+export function useReportedTargets(targetType: ReportTargetType): Set<string> {
+  const { data } = useQuery<{ target_id: string }>(Q_MY_REPORTED_TARGETS, [useMe(), targetType]);
+  return useMemo(() => new Set(data.map((r) => r.target_id)), [data]);
+}
+
+export interface RulesRow {
+  version: number;
+  body: string;
+  contact: string | null;
+  updated_at: string;
+  accepted: number;
+}
+
+/** Verhaltensregeln; `needsAcceptance`, solange es Regeln gibt und die aktuelle Version nicht bestätigt ist (AK10). */
+export function useRules() {
+  const { data, isLoading } = useQuery<RulesRow>(Q_RULES, [useMe()]);
+  const rules = data[0] ?? null;
+  return { rules, isLoading, needsAcceptance: !!rules && !rules.accepted };
+}
+
+export interface SanctionRow {
+  id: string;
+  kind: string;
+  rudel_id: string | null;
+  until: string | null;
+  reason: string;
+  created_at: string;
+}
+
+export function useMySanctions() {
+  return useQuery<SanctionRow>(Q_MY_SANCTIONS, [useMe()]).data;
 }

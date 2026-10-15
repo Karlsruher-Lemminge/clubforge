@@ -7,6 +7,7 @@ import type { AbstractPowerSyncDatabase, Transaction } from '@powersync/common';
 import type { AttachmentOwner, UploadResult } from './attachments';
 import { stableId, uuid7 } from './ids';
 import { applyVote, parseCounts, pollVoteId, type PollAnswer, type PollKind, type PollResultsVisibility } from './polls';
+import { reportId, type ReportReason, type ReportTargetType, rulesAcceptanceId } from './moderation';
 import type { FieldInput, ProfileField, ProfileVisibility } from './profile';
 
 /** Erlaubte Fristen für selbstlöschende Nachrichten in Tagen (F-CHAT-09 AK1) */
@@ -21,7 +22,7 @@ export type Capability = (typeof CAPABILITIES)[number];
 export type CapabilitySubject = { type: 'all_members' | 'admins' } | { type: 'role' | 'member'; id: string };
 
 export interface CommandPayloads {
-  'commitment.set': { occurrence_id: string; status: CommitmentStatus; comment?: string | null; member_id?: string };
+  'commitment.set': { occurrence_id: string; status: CommitmentStatus; comment?: string | null; member_id?: string; guests?: GuestInput[] };
   'message.send': {
     id: string;
     conversation_id: string;
@@ -134,6 +135,23 @@ export interface CommandPayloads {
   'poll.reopen': { poll_id: string };
   /** Online-only: Termin aus einer Option der Terminfindung, `event` wie bei event.create */
   'poll.create_event': { poll_id: string; option_id: string; commit_yes: boolean; event: Record<string, unknown> };
+  /** Melden (F-CHAT-08 AK2), offline; eine Meldung je Person und Inhalt, „außerdem blockieren“ macht der Server mit */
+  'report.create': { target_type: ReportTargetType; target_id: string; reason: ReportReason; comment?: string | null; block?: boolean };
+  /** Online-only: verwerfen oder Maßnahmen, jede mit kurzer Begründung (AK6) */
+  'report.decide': {
+    report_id: string;
+    dismiss?: boolean;
+    remove?: { reason: string };
+    warn?: { reason: string };
+    mute?: { reason: string; days: 1 | 7 | 30; club?: boolean };
+    block?: { reason: string };
+    note?: string | null;
+  };
+  'sanction.lift': { sanction_id: string };
+  /** Online-only, Vereins-Admins: ein geänderter Text ist eine neue Version (AK10) */
+  'rules.update': { body: string; contact?: string | null };
+  /** Bestätigung der aktuellen Version, offline */
+  'rules.accept': { version: number };
   /** Neuigkeiten (F-NEWS): online-only außer `news.set_reaction`. „Wichtig“ verlangt die bestätigte Empfängerzahl. */
   'news.create': NewsInput & { id: string; publish?: NewsPublishMode; publish_at?: string | null; confirm_recipients?: number | null };
   'news.update': NewsInput & { news_post_id: string; publish?: NewsPublishMode | null; publish_at?: string | null; confirm_recipients?: number | null };
@@ -166,6 +184,11 @@ export interface PollOptionInput {
   starts_at: string | null;
   ends_at: string | null;
   all_day: boolean;
+}
+/** Gast zu einer Zusage (F-RSVP-04): Name Pflicht, Notiz optional */
+export interface GuestInput {
+  name: string;
+  note?: string | null;
 }
 export type CommandName = keyof CommandPayloads;
 
@@ -525,24 +548,34 @@ export async function cancelRide(db: AbstractPowerSyncDatabase, rideId: string, 
 export async function joinRide(db: AbstractPowerSyncDatabase, me: string, rideId: string) {
   await db.writeTransaction(async (tx) => {
     const id = ridePassengerId(rideId, me);
-    if (!(await tx.getOptional('SELECT id FROM ride_passenger WHERE id = ?', [id])))
+    if (!(await tx.getOptional('SELECT id FROM ride_passenger WHERE id = ?', [id]))) {
       await tx.execute('INSERT INTO ride_passenger (id, ride_id, member_id, joined_at) VALUES (?, ?, ?, ?)', [id, rideId, me, nowIso()]);
+      await tx.execute('UPDATE ride SET taken = taken + 1 WHERE id = ?', [rideId]);
+    }
     await enqueue(tx, 'ride.join', { ride_id: rideId }, rideId);
   });
 }
 
 export async function leaveRide(db: AbstractPowerSyncDatabase, me: string, rideId: string) {
   await db.writeTransaction(async (tx) => {
-    await tx.execute('DELETE FROM ride_passenger WHERE id = ?', [ridePassengerId(rideId, me)]);
+    await dropPassenger(tx, rideId, me);
     await enqueue(tx, 'ride.leave', { ride_id: rideId }, rideId);
   });
 }
 
 export async function removePassenger(db: AbstractPowerSyncDatabase, rideId: string, memberId: string) {
   await db.writeTransaction(async (tx) => {
-    await tx.execute('DELETE FROM ride_passenger WHERE id = ?', [ridePassengerId(rideId, memberId)]);
+    await dropPassenger(tx, rideId, memberId);
     await enqueue(tx, 'ride.remove_passenger', { ride_id: rideId, member_id: memberId }, rideId);
   });
+}
+
+/** Mitfahrende:n lokal austragen; die Belegung (`ride.taken`) zählt der Server, bis zum Sync hier mit. */
+async function dropPassenger(tx: Transaction, rideId: string, memberId: string) {
+  const id = ridePassengerId(rideId, memberId);
+  if (!(await tx.getOptional('SELECT id FROM ride_passenger WHERE id = ?', [id]))) return;
+  await tx.execute('DELETE FROM ride_passenger WHERE id = ?', [id]);
+  await tx.execute('UPDATE ride SET taken = max(taken - 1, 0) WHERE id = ?', [rideId]);
 }
 
 // ---------------------------------------------------------------- Rudel (F-RUD)
@@ -862,6 +895,27 @@ export async function markAllNotificationsRead(db: AbstractPowerSyncDatabase, me
   });
 }
 
+/** Gast einer Zusage: feste ID je Platz, Gerät und Server erzeugen dieselbe (server/clubforge/commands.py: guest_id). */
+export const guestId = (occurrenceId: string, hostId: string, pos: number): string => stableId('commitment_guest', occurrenceId, hostId, String(pos));
+
+/**
+ * Gäste zur eigenen Zusage setzen (F-RSVP-04): ersetzt die Liste, mit „Dabei“. Optimistisch lokal; ob Platz ist,
+ * entscheidet der Server (sonst bleibt die Zusage ohne die neuen Gäste und ein Hinweis erscheint).
+ */
+export async function setGuests(db: AbstractPowerSyncDatabase, me: string, occurrenceId: string, guests: GuestInput[]): Promise<string> {
+  return db.writeTransaction(async (tx) => {
+    const commitmentId = stableId('commitment', occurrenceId, me);
+    await tx.execute('DELETE FROM commitment_guest WHERE commitment_id = ?', [commitmentId]);
+    for (const [pos, g] of guests.entries()) {
+      await tx.execute(
+        'INSERT INTO commitment_guest (id, occurrence_id, commitment_id, host_member_id, pos, name, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [guestId(occurrenceId, me, pos), occurrenceId, commitmentId, me, pos, g.name, g.note ?? null],
+      );
+    }
+    return enqueue(tx, 'commitment.set', { occurrence_id: occurrenceId, status: 'going', guests: guests.map((g) => ({ name: g.name, note: g.note ?? null })) }, occurrenceId);
+  });
+}
+
 // ------------------------------------------------------------------ Umfragen (F-POLL)
 
 export type PollInput = Omit<CommandPayloads['poll.create'], 'id' | 'conversation_id' | 'occurrence_id' | 'options'> & {
@@ -955,6 +1009,50 @@ export async function addPollOption(db: AbstractPowerSyncDatabase, me: string, p
   });
   return full.id;
 }
+
+/**
+ * Melden (F-CHAT-08 AK2), auch offline: Die eigene Meldung steht sofort lokal und klappt den Inhalt für mich zu; mit
+ * „außerdem blockieren“ auch die Blockade. Beides schickt ein Command, der Server blockiert mit.
+ */
+export async function reportContent(
+  db: AbstractPowerSyncDatabase,
+  me: string,
+  input: { targetType: ReportTargetType; targetId: string; reason: ReportReason; comment?: string; block?: boolean; authorId?: string | null },
+) {
+  const id = reportId(input.targetType, input.targetId, me);
+  await db.writeTransaction(async (tx) => {
+    if (!(await tx.getOptional('SELECT id FROM report WHERE id = ?', [id]))) {
+      await tx.execute(
+        "INSERT INTO report (id, target_type, target_id, reporter_id, reason, status, outcome, created_at) VALUES (?, ?, ?, ?, ?, 'open', NULL, ?)",
+        [id, input.targetType, input.targetId, me, input.reason, nowIso()],
+      );
+    }
+    if (input.block && input.authorId && input.authorId !== me) {
+      const bid = stableId('member_block', me, input.authorId);
+      if (!(await tx.getOptional('SELECT id FROM member_block WHERE id = ?', [bid])))
+        await tx.execute('INSERT INTO member_block (id, member_id, blocked_member_id, created_at) VALUES (?, ?, ?, ?)', [bid, me, input.authorId, nowIso()]);
+    }
+    const comment = input.comment?.trim();
+    await enqueue(
+      tx,
+      'report.create',
+      { target_type: input.targetType, target_id: input.targetId, reason: input.reason, ...(comment ? { comment } : {}), ...(input.block ? { block: true } : {}) },
+      id,
+    );
+  });
+  return id;
+}
+
+/** Verhaltensregeln bestätigen (AK10), auch offline. */
+export async function acceptRules(db: AbstractPowerSyncDatabase, me: string, version: number) {
+  await db.writeTransaction(async (tx) => {
+    const id = rulesAcceptanceId(me, version);
+    if (!(await tx.getOptional('SELECT id FROM rules_acceptance WHERE id = ?', [id])))
+      await tx.execute('INSERT INTO rules_acceptance (id, member_id, rules_version, accepted_at) VALUES (?, ?, ?, ?)', [id, me, version, nowIso()]);
+    await enqueue(tx, 'rules.accept', { version }, id);
+  });
+}
+
 // ---------------------------------------------------------------- Neuigkeiten (F-NEWS)
 
 /** Kommentare zu einer Neuigkeit: deterministische ID wie der Event-Chat (server/clubforge/chats.py). */

@@ -16,6 +16,7 @@ import { useUnreadNotifications, useUnreadTotal } from '../data';
 import { useSession } from '../session';
 import { Logo } from './brand';
 import { ClubSwitcher } from './club-switcher';
+import { NoticeBanners, useMaintenance } from './banners';
 import { Bell, CalendarDays, ChevronDown, Contact, type IconType, Info, LogOut, MessageCircle, Search, User, Users, WifiOff } from './icons';
 import { FAMILY, FS } from './fonts';
 import { Badge, HeaderExtras, IconButton, Text } from './kit';
@@ -93,6 +94,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <View style={styles.fill}>
           <UpdateBanner />
           <OfflineBanner />
+          <NoticeBanners />
           {children}
           <ResultToasts />
         </View>
@@ -113,6 +115,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <View style={[styles.fill, { backgroundColor: t.bg }]}>
         <UpdateBanner />
         <OfflineBanner />
+        <NoticeBanners />
         <View style={styles.fill}>{children}</View>
         <ResultToasts />
       </View>
@@ -279,13 +282,15 @@ function UpdateBanner() {
 function OfflineBanner() {
   const t = useTheme();
   const status = useStatus();
+  // Während der Wartung sagt das Wartungs-Banner, warum keine Verbindung besteht
+  const maintenance = useMaintenance().kind;
   // Erst nach dem ersten Verbindungsversuch anzeigen, sonst blinkt der Hinweis beim Start
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setArmed(true), 3000);
     return () => clearTimeout(id);
   }, []);
-  if (status.connected || !armed) return null;
+  if (status.connected || !armed || maintenance === 'active' || maintenance === 'overdue') return null;
   return (
     <View testID="offline-banner" accessibilityRole="alert" style={[styles.offline, { backgroundColor: t.surface2 }]}>
       <WifiOff size={16} color={t.muted} strokeWidth={1.8} />
@@ -301,6 +306,7 @@ const rejection = (g: GroupTerms): Record<string, string> => ({
   rsvp_closed: 'Die Anmeldefrist ist abgelaufen.',
   occurrence_cancelled: 'Der Termin wurde abgesagt.',
   ride_full: 'Die Fahrt ist inzwischen voll.',
+  guests_full: 'Für weitere Gäste ist kein Platz mehr frei.',
   maybe_not_allowed: '„Vielleicht“ ist für diesen Termin nicht möglich.',
   forbidden: 'Dafür fehlt dir die Berechtigung.',
   not_found: 'Das gibt es nicht mehr.',

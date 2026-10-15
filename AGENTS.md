@@ -39,7 +39,12 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist
   als Volume eingebunden.
   Das gemeinsame Image bauen die Dienste `migrate` und `web` (`build api` meldet „No services to build“).
-- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0015`).
+- Läuft ein zweiter Stack mit Override (z. B. in einem Worktree), brauchen auch `deploy/*.sh` das Override in
+  `COMPOSE_FILE`: Ohne startet Compose das Projekt aus `deploy/.env` neu und räumt dabei dessen Netz ab. Auf einem frischen
+  Stack erst `…/api/v1/auth/jwks.json` abrufen, bevor `tests` läuft (der Signierschlüssel entsteht beim ersten Abruf,
+  `/keys` ist im Test-Container nur lesbar).
+- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste freie Nummer:
+  `ls server/alembic/versions`).
   Der Dienst `migrate` führt `alembic upgrade head` beim Start aus. Bestehende Migrationen nicht umschreiben.
 - TypeScript: `pnpm typecheck` und `pnpm test` (Workspace `apps/*`, `packages/*`). Pakete installiert der
   Docker-Build des Web-Exports (`pnpm install --frozen-lockfile`); `pnpm-lock.yaml` immer mit einchecken.
@@ -117,7 +122,12 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 
 - `news_post` trägt `aud_club`/`aud_rudel` (Trigger `cf_refresh_news_row`) nur, solange veröffentlicht; Entwürfe gehen über
   `author_id` nur an die verfassende Person. Veröffentlicht wird über die Spalte `published` (Command oder
-  `news.publish_due` im Worker), nie über `now()` im Stream. `rudel_ids` ist die Anzeige-Kopie der Ziel-Rudel.
+  `news.publish_due` im Worker), nie über `now()` im Stream. `rudel_ids` ist die Anzeige-Kopie der Ziel-Rudel; sie
+  verrät auch IDs privater Ziel-Rudel (nicht deren Namen), bewusst hingenommen wie bei `event.rudel_ids`.
+- `publish_due` prüft die Rechte beim Veröffentlichen erneut (aktiv, `NEWS_POST`, bei „Wichtig“ die Vereinsrolle); fehlen
+  sie, bleibt die Neuigkeit Entwurf und die Glocke meldet es (`news_not_published`). Nach dem Veröffentlichen ist die
+  Zielgruppe fest (`audience_locked`). Zustellungen zu gelöschten Neuigkeiten verwirft `delivery._precheck`, die
+  Glocken-Einträge räumt der Consumer bei `NewsDeleted` ab.
 - Kommentare sind eine Unterhaltung `kind = 'news'` (ID `stable("news_chat", post)`, entsteht mit dem ersten Kommentar).
   Ihre Nachrichten reisen über die `aud_*`-Abfragen der Termin-Streams mit; `aud_members` = verfassende Person. Die
   Chat-Liste zeigt sie nicht, sie stehen bei der Neuigkeit. Umfragen gibt es dort nicht (`poll.create` lehnt ab).
@@ -127,7 +137,7 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Eine Regel mit `mail_forced` (Neuigkeit „Wichtig“) schickt die Mail unabhängig von der Einstellung; die Abmeldung per
   `List-Unsubscribe` erklärt das, statt eine wirkungslose Einstellung zu speichern. In der App: `MatrixRow.forced`.
 
-### Anhänge (Migration `0020`)
+### Anhänge (Migration `0022`)
 
 - Die Datei liegt in S3 (`files/{yyyy}/{mm}/{file_id}/{variant}`, Jahr und Monat aus der UUIDv7; Testverein unter
   `files/seed/`), nie in Postgres. `file` kennt nur der Server (RLS: nur wer hochgeladen hat, kein Sync); `attachment`
@@ -150,7 +160,7 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   gemeinsam ändern. Andere Besitzer hängen per `attachment.add` an.
 - Strecken am Termin ersetzen die des Events (App: `mergeOccurrenceAttachments`, Server: `track_changed`); eine
   unlesbare GPX-Datei (`status = failed`) zählt nicht als Strecke.
-- `0020` ist rein ergänzend: kein vorhandenes Objekt wird ersetzt.
+- `0022` ist rein ergänzend: kein vorhandenes Objekt wird ersetzt.
 
 ### Rechte stehen an drei Stellen
 
@@ -169,6 +179,11 @@ Zeilen, die für die handelnde Person erst nach dem Schreiben sichtbar werden (z
 angelegten Events): Postgres prüft dabei auch die SELECT-Policy. Muster: vorhandene Zeilen lesen, fehlende
 einfügen (`_set_links` in `server/clubforge/events.py`).
 
+Was alle Zusagen eines Termins zählt (Belegung, Warteliste, Nachrücken), sieht unter RLS bei „Teilnehmerliste nur für
+Verantwortliche“ nur die eigene Zusage. Dafür gibt es `cf_occurrence_counts` und `cf_promote_waitlist` (SECURITY DEFINER,
+Migration `0020`); nie selbst über `commitment` zählen. Vereinsweite Tabellen, die nur Admins schreiben (Wartungsfenster,
+Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Command mit `authz.db_is_club_admin`.
+
 ### Zielgruppen-Spalten (`aud_*`)
 
 - `aud_club`, `aud_rudel`, `aud_members`, `aud_always` auf `event`, `occurrence`, `occurrence_stats` und
@@ -183,8 +198,12 @@ einfügen (`_set_links` in `server/clubforge/events.py`).
 - Unterhaltungen (Migration `0007`): `message` und `message_reaction` tragen den Schlüssel ihrer Unterhaltung per
   Trigger – `rudel_id` (Kanal/Thema, Bucket pro Rudel), `participant_ids` (DM, Bucket pro Person) oder `aud_*` (Event-Chat,
   wie der Termin). Nie über `conversation_id IN (SELECT …)` filtern: das wäre ein Bucket pro Unterhaltung.
-- Mitfahrten (Migration `0014`): `ride` und `ride_passenger` übernehmen `aud_*` und `in_window` per Trigger vom Termin
-  (`cf_trg_occurrence_rides` reicht Änderungen weiter) und liegen in denselben Buckets wie der Termin. Fahrt-Chats
+- Mitfahrten (Migration `0014`, Review `0019`): Eigene Fahrten und Mitfahrten halten den Termin sichtbar wie eine Zusage
+  (`cf_visible_occurrence_ids`, `aud_always`). `cf_refresh_occurrence_audience` setzt die Zielgruppe von `ride` (wie der
+  Termin) und `ride_passenger` (wie Zusagen, dazu die Person, die fährt; die eigene Zeile über den Stream `me`). Die
+  Belegung zählt `ride.taken` (Trigger), weil Mitfahrende bei eingeschränkter Teilnehmerliste nicht auf jedem Gerät sind.
+  Die Ride-Commands sperren erst den Termin, dann die Fahrt: Ihre Trigger schreiben die Zielgruppe des Termins neu, eine
+  andere Reihenfolge verklemmt sich mit Zusagen. Fahrt-Chats
   (`conversation.kind = 'ride'`) tragen `participant_ids` zweifach: an der Unterhaltung alle, die je dabei waren (wächst
   nur, für den Bucket pro Person), an jeder Nachricht die Fahrenden zum Zeitpunkt des Schreibens (`cf_ride_people`,
   Trigger `cf_trg_message_scope`); die RLS von `message` prüft die Zeile. Wer aussteigt, behält so die alten Nachrichten,
@@ -202,10 +221,26 @@ einfügen (`_set_links` in `server/clubforge/events.py`).
   ausgestiegen ist, bekommt bei Umfragen aus seiner Zeit weiter neue Zahlen (`poll_result` trägt die Beteiligten der
   Nachricht), wie neue Reaktionen auf alte Nachrichten (`message_reaction`). Erinnerungen gehen nur an Personen, die die
   Umfrage sehen. `poll.vote` sperrt die Umfrage (`FOR UPDATE`), damit gleichzeitige Stimmen und Beenden richtig zählen.
+- Moderation (Migration `0021`): `report` geht nur an die meldende Person (Stream `me`, ohne Entscheidungsdetails und
+  ohne `snapshot`); Warteschlange und Prüfansicht laufen über REST (`moderation.py`). Prüfende sehen gemeldete Inhalte, die
+  sie sonst nicht sehen dürfen, **nur** über die DEFINER-Funktionen `cf_reported_message`/`cf_moderate_*`, die `cf_reviews`
+  selbst prüfen; RLS auf `message` bleibt unverändert. Meldeziele: `message` (auch Umfragen und Kommentare zu
+  Neuigkeiten), `member_profile`, `news_post` (Entfernen = zurückziehen und leeren, `cf_moderate_news`). Neues Meldeziel:
+  Eintrag in `moderation.TARGETS` plus Zeile in `report_target_type`. Schreiben prüft `conduct.check_can_write` (Schreibsperre, Verhaltensregeln) in
+  `chats._check_can_post`; gibt es `club_rules`, braucht jede schreibende Person eine `rules_acceptance` der aktuellen
+  Version (Seed bestätigt für alle, Tests mit neuen Mitgliedern legen sie selbst an). Protokoll: `audit.write` (nur über
+  `cf_audit`). App-Sperre: `member.app_blocked_at`/`app_blocked_reason`, nie `member.status` (den pflegt die
+  Mitgliederquelle); setzen und aufheben nur über `cf_set_app_access(member, blocked, reason)`. Geprüft in `auth.py`
+  (Anmeldung, Sitzung, Token), im Kalender-Abo und im Sync: **jede** Stream-Abfrage endet auf `auth.user_id() IN me_ok`
+  (test_contract.py prüft das). Push und Mail verwirft `delivery._precheck` (Grund `app_blocked`), außer der Mail über
+  die Sperre selbst (`moderation_action` mit `APP_BLOCKED_TAG`).
 - Profil (Migration `0009`): `member_profile_field` und `consent_log` gehen nur an die Person selbst (Stream `me`). Andere
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“
   und archivierte Rudel nicht. Profilspalten nie per `SELECT *` oder über die Rohtabelle an andere ausliefern.
+- Gäste (Migration `0020`): `commitment_guest` übernimmt `aud_*` und `in_window` per Trigger von der Zusage und liegt in
+  denselben Buckets; die Gäste anderer kommen nur mit sichtbarer Teilnehmerliste, die eigenen über den Stream `me`.
+  `commitment.set` ersetzt die Gäste als Ganzes; sie zählen in `occurrence_stats.guests` zum Limit.
 
 ### IDs und Zeit
 

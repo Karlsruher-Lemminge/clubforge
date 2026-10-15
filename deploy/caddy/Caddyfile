@@ -17,6 +17,16 @@ https://:{$APP_PORT} {
 	handle /api/* {
 		reverse_proxy api:8000
 	}
+	# API nicht erreichbar (Wartung, Neustart): 503 mit Hinweis und Retry-After statt eines nackten 502; die Web-App
+	# selbst (statische Dateien) bleibt erreichbar und zeigt die Wartung aus den synchronisierten Fenstern
+	handle_errors 502 503 504 {
+		@api path /api/* /.well-known/clubforge.json
+		handle @api {
+			header Content-Type application/problem+json
+			header Retry-After 60
+			respond `{"type":"about:blank","title":"Wartungsarbeiten","status":503,"code":"maintenance","detail":"Der Server ist gerade nicht erreichbar, vermutlich wegen Wartungsarbeiten. Bitte später erneut versuchen."}` 503
+		}
+	}
 	# Instanz-Manifest für die native App (öffentlich, vom Server mit CORS und ETag)
 	handle /.well-known/clubforge.json {
 		reverse_proxy api:8000

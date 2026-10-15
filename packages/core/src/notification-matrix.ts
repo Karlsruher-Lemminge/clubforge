@@ -52,10 +52,16 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('carpool_cancelled', 'Mitfahrt', 'Fahrt abgesagt / ich wurde entfernt', 'PMG', 'Priorität hoch, wenn die Abfahrt in weniger als 12 Stunden ist'),
   row('rudel_join_request', '{one}', 'Beitrittsanfrage (an {compound}-Admins)', 'PG'),
   row('rudel_join_decided', '{one}', 'Beitritt bestätigt, abgelehnt oder {into} geholt', 'PG'),
+  row('maintenance_announced', 'Verein', 'Wartung angekündigt', 'G', 'Nur wenn die Admins beim Anlegen „alle benachrichtigen“ wählen'),
   row('poll_new', 'Umfragen', 'Neue Umfrage in abonnierter Unterhaltung', 'PG'),
   row('poll_reminder', 'Umfragen', 'Umfrage-Erinnerung (24 h vor Frist)', 'PG'),
+  row('report_new', 'Moderation', 'Neue Meldung', 'PMG', 'Nur für Admins, die Meldungen prüfen'),
+  row('report_escalated', 'Moderation', 'Meldung seit 48 h offen (Eskalation)', 'PMG', 'Nur für Vereins-Admins'),
+  row('report_result', 'Moderation', 'Ergebnis meiner Meldung', 'G'),
+  row('moderation_action', 'Moderation', 'Inhalt entfernt, Verwarnung oder Sperre', 'PMG'),
   row('news_new', 'Neuigkeiten', 'Neue Neuigkeit', 'PG'),
   { ...row('news_important', 'Neuigkeiten', 'Neuigkeit „Wichtig“', 'PMG', 'Die Mail kommt immer, auch wenn Mails abgeschaltet sind'), forced: 'mail' },
+  row('news_not_published', 'Neuigkeiten', 'Geplante Neuigkeit nicht veröffentlicht (Berechtigung fehlt)', 'G'),
 ];
 
 /** Abweichung einer Person je Kanal; undefined/null = Standard. */

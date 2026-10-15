@@ -2,7 +2,7 @@
 {% if body %}
 {{ body }}
 {% endif %}
-In der App öffnen: {{ open_url }}
+{{ open_label }}: {{ open_url }}
 
 --
 {{ club }}

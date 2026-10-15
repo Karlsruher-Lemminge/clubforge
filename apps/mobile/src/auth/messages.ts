@@ -39,6 +39,10 @@ const MESSAGES: Record<string, LoginError> = {
     title: 'Der Anmeldedienst hat die Anmeldung nicht bestätigt.',
     hint: `${RETRY} Bleibt es dabei, melde dich bei der Vereinsverwaltung.`,
   },
+  app_blocked: {
+    title: 'Dein Zugang zur App ist gesperrt.',
+    hint: 'Bitte wende dich an den Verein.',
+  },
   server_unavailable: {
     title: 'Der Anmeldedienst ist gerade nicht erreichbar.',
     hint: 'Versuche es in einer Minute noch einmal.',

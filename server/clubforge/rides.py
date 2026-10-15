@@ -3,10 +3,17 @@
 Alle Commands gehen offline in der App. Plätze vergibt nur der Server: `ride.join` sperrt die Fahrt (`FOR UPDATE`) und
 zählt erst dann die Mitfahrenden; ist sie inzwischen voll, wird abgelehnt und die App nimmt die lokale Änderung zurück.
 Wer eine Fahrt sieht, darf mitfahren und selbst eine anbieten (Sichtbarkeit wie der Termin, RLS). Ändern, absagen und
-Mitfahrende entfernen darf nur die Person, die fährt (SPEC.md § 4.3).
+Mitfahrende entfernen darf nur die Person, die fährt (SPEC.md § 4.3). Mitfahren geht nicht, wenn zwischen den beiden
+eine Blockade besteht, gleich in welcher Richtung (F-CHAT-06).
 
 Eine Person ist pro Termin entweder Fahrer:in einer aktiven Fahrt oder Mitfahrende:r in höchstens einer (F-RIDE-01 AK2,
 dazu die naheliegende Regel für Mitfahrende).
+
+Sperren: Jeder Command sperrt zuerst den Termin (`FOR UPDATE`), dann die Fahrt. Neue Fahrten und Mitfahrende schreiben
+per Trigger die Zielgruppe des Termins neu (eigene Fahrten halten ihn sichtbar, Migration 0019) und von dort aus seine
+Fahrten; eine Zusage sperrt ebenso erst den Termin. `FOR SHARE` reicht nicht: Zwei gleichzeitige Angebote hielten
+beide die geteilte Sperre und warteten dann aufeinander. Die Termin-Sperre schützt auch gegen eine gleichzeitige Absage
+oder Änderung der Sichtbarkeit.
 """
 
 from datetime import UTC, datetime
@@ -16,6 +23,7 @@ from uuid import UUID
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from sqlalchemy import Connection, text
 
+from .authz import db_is_blocked_by_any
 from .errors import Problem
 from .ids import stable
 from .outbox import emit
@@ -75,20 +83,36 @@ class RidePassengerRef(BaseModel):
 # ---------------------------------------------------------------- Hilfen
 
 
-def _ride(conn: Connection, ride_id: UUID, lock: bool = False):
-    """Die Fahrt samt Termin, soweit die handelnde Person sie sehen darf (RLS)."""
-    row = conn.execute(text(f"""SELECT r.id, r.occurrence_id, r.driver_id, r.seats, r.status, o.cancelled_at,
-                                       o.end_at
-                                FROM ride r JOIN occurrence o ON o.id = r.occurrence_id
-                                WHERE r.id = :r {'FOR UPDATE OF r' if lock else ''}"""),
-                       {"r": ride_id}).one_or_none()
+def _lock_occurrence(conn: Connection, occurrence_id: UUID):
+    """Termin sperren (Reihenfolge siehe oben); RLS: nur sichtbare Termine."""
+    return conn.execute(text("SELECT id, cancelled_at, end_at FROM occurrence WHERE id = :o FOR UPDATE"),
+                        {"o": occurrence_id}).one_or_none()
+
+
+def _lock_member(conn: Connection, occurrence_id: UUID, actor: UUID) -> None:
+    """Eine Rolle pro Termin (`_check_free`) auch bei gleichzeitigen Commands von zwei Geräten."""
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:o), hashtext(:m))"),
+                 {"o": str(occurrence_id), "m": str(actor)})
+
+
+def _lock_ride(conn: Connection, ride_id: UUID, member: UUID | None = None):
+    """Termin und Fahrt sperren, in dieser Reihenfolge; mit `member` vorher dessen Rolle am Termin."""
+    occ = conn.execute(text("SELECT occurrence_id FROM ride WHERE id = :r"), {"r": ride_id}).scalar()
+    if occ is not None:
+        if member is not None:
+            _lock_member(conn, occ, member)
+        _lock_occurrence(conn, occ)
+    # soweit die handelnde Person die Fahrt sehen darf (RLS)
+    row = conn.execute(text("""SELECT r.id, r.occurrence_id, r.driver_id, r.seats, r.status, o.cancelled_at, o.end_at
+                               FROM ride r JOIN occurrence o ON o.id = r.occurrence_id
+                               WHERE r.id = :r FOR UPDATE OF r"""), {"r": ride_id}).one_or_none()
     if row is None:
         raise Problem(404, "not_found", "Fahrt nicht gefunden")
     return row
 
 
-def _own_ride(conn: Connection, actor: UUID, ride_id: UUID, lock: bool = False):
-    ride = _ride(conn, ride_id, lock)
+def _own_ride(conn: Connection, actor: UUID, ride_id: UUID):
+    ride = _lock_ride(conn, ride_id)
     if ride.driver_id != actor:
         raise Problem(403, "forbidden", "Das darf nur die Person, die fährt")
     return ride
@@ -120,8 +144,8 @@ def ride_offer(conn: Connection, actor: UUID, cmd: RideOffer) -> dict:
         if existing.driver_id != actor:
             raise Problem(409, "conflict", "ID bereits vergeben")
         return {"id": str(cmd.id), "duplicate": True}
-    occ = conn.execute(text("SELECT id, cancelled_at, end_at FROM occurrence WHERE id = :o"),
-                       {"o": cmd.occurrence_id}).one_or_none()  # RLS: nur sichtbare Termine
+    _lock_member(conn, cmd.occurrence_id, actor)
+    occ = _lock_occurrence(conn, cmd.occurrence_id)
     if occ is None:
         raise Problem(404, "not_found", "Termin nicht gefunden")
     if occ.cancelled_at is not None:
@@ -140,7 +164,7 @@ def ride_offer(conn: Connection, actor: UUID, cmd: RideOffer) -> dict:
 
 def ride_update(conn: Connection, actor: UUID, cmd: RideUpdate) -> dict:
     """F-RIDE-03 AK1: Plätze nie unter die Zahl der Mitfahrenden."""
-    ride = _own_ride(conn, actor, cmd.ride_id, lock=True)
+    ride = _own_ride(conn, actor, cmd.ride_id)
     if ride.status != "active":
         raise Problem(409, "ride_cancelled", "Die Fahrt ist abgesagt")
     fields = [f for f in EDITABLE if f in cmd.model_fields_set]
@@ -162,7 +186,7 @@ def ride_update(conn: Connection, actor: UUID, cmd: RideUpdate) -> dict:
 
 def ride_cancel(conn: Connection, actor: UUID, cmd: RideCancel) -> dict:
     """F-RIDE-03 AK2: Die Fahrt bleibt mit „abgesagt“ sichtbar, die Mitfahrenden bleiben für die Anzeige eingetragen."""
-    ride = _own_ride(conn, actor, cmd.ride_id, lock=True)
+    ride = _own_ride(conn, actor, cmd.ride_id)
     if ride.status == "cancelled":
         return {"status": "cancelled", "duplicate": True}
     reason = (cmd.reason or "").strip() or None
@@ -177,7 +201,7 @@ def ride_cancel(conn: Connection, actor: UUID, cmd: RideCancel) -> dict:
 
 def ride_join(conn: Connection, actor: UUID, cmd: RideRef) -> dict:
     """F-RIDE-02 AK2: Platzvergabe nur hier, unter Zeilensperre auf der Fahrt (wie Plätze und Warteliste am Termin)."""
-    ride = _ride(conn, cmd.ride_id, lock=True)
+    ride = _lock_ride(conn, cmd.ride_id, member=actor)
     pid = stable("ride_passenger", ride.id, actor)
     if conn.execute(text("SELECT 1 FROM ride_passenger WHERE id = :p"), {"p": pid}).first():
         return {"id": str(pid), "duplicate": True}
@@ -187,6 +211,13 @@ def ride_join(conn: Connection, actor: UUID, cmd: RideRef) -> dict:
         raise Problem(409, "ride_cancelled", "Die Fahrt ist abgesagt")
     if ride.cancelled_at is not None:
         raise Problem(409, "occurrence_cancelled", "Der Termin ist abgesagt")
+    if ride.end_at < datetime.now(UTC):
+        raise Problem(409, "occurrence_past", "Der Termin ist schon vorbei")
+    # eigene Blockaden liest die API selbst (RLS), fremde nur über cf_blocked_by_any; die Meldung verrät keine Richtung
+    if db_is_blocked_by_any(conn, actor, [ride.driver_id]) or conn.execute(
+            text("SELECT 1 FROM member_block WHERE member_id = :a AND blocked_member_id = :d"),
+            {"a": actor, "d": ride.driver_id}).first():
+        raise Problem(403, "ride_unavailable", "Mitfahren ist bei dieser Fahrt nicht möglich")
     _check_free(conn, actor, ride.occurrence_id, except_ride=ride.id)
     if _passengers(conn, ride.id) >= ride.seats:
         raise Problem(409, "ride_full", "Fahrt ist inzwischen voll")
@@ -199,7 +230,7 @@ def ride_join(conn: Connection, actor: UUID, cmd: RideRef) -> dict:
 
 def ride_leave(conn: Connection, actor: UUID, cmd: RideRef) -> dict:
     """F-RIDE-02 AK3, idempotent."""
-    ride = _ride(conn, cmd.ride_id)
+    ride = _lock_ride(conn, cmd.ride_id)
     gone = conn.execute(text("DELETE FROM ride_passenger WHERE ride_id = :r AND member_id = :m"),
                         {"r": ride.id, "m": actor}).rowcount
     if gone:

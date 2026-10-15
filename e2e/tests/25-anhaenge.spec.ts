@@ -30,7 +30,7 @@ async function choose(page: Page, trigger: string, file: { name: string; mimeTyp
 
 test.beforeAll(async () => {
   const [{ on }] = await ownerSql<{ on: boolean }>(`SELECT to_regclass('attachment') IS NOT NULL AS on`);
-  expect(on, 'Migration 0020 fehlt').toBe(true);
+  expect(on, 'Migration 0022 fehlt').toBe(true);
 });
 
 test('Bild ohne Text: Tom schickt es im Kanal, Mia sieht Vorschau in der Chat-Liste und das Bild', async ({ browser }) => {

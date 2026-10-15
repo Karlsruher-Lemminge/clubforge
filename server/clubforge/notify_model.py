@@ -21,6 +21,8 @@ QUIET_FROM, QUIET_TO = "22:00", "07:00"
 URGENT_WITHIN = timedelta(hours=12)
 MAIL_SOON_WITHIN = timedelta(hours=48)  # „Termin geändert“: Mail nur, wenn der Termin in weniger als 48 h beginnt
 UNREAD_MAIL_AFTER = timedelta(hours=24)  # „@Erwähnung“: Mail, wenn nach 24 h noch ungelesen
+# Mitteilung über die App-Sperre: die einzige Mail, die eine gesperrte Person noch bekommt (delivery._precheck)
+APP_BLOCKED_TAG = "app_blocked"
 
 
 def fmt_when(dt: datetime) -> str:
@@ -60,6 +62,7 @@ class Notice:
     bundle_title: str | None = None
     no_preview: bool = False  # Unterhaltung mit Frist: kein Nachrichtentext in Push und Mail
     bundle: str | None = None  # Glocke: ein Eintrag je Schlüssel, der aktualisiert wird (Reaktionen)
+    mail_body: str | None = None  # eigener, längerer Text nur für die Mail („Wichtig“: der ganze Text), sonst `body`
 
 
 @dataclass(frozen=True)

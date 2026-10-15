@@ -16,13 +16,13 @@ SPEC-v2 § 2.3, § 4.5).
 
 Rein ergänzend: keine vorhandene Funktion, kein vorhandener Constraint wird ersetzt.
 
-Revision ID: 0020
+Revision ID: 0022
 """
 
 from alembic import op
 
-revision = "0020"
-down_revision = "0016"
+revision = "0022"
+down_revision = "0021"
 
 NEW_TABLES = ["attachment", "route"]
 SCOPE_COLS = "rudel_id, participant_ids, aud_club, aud_rudel, aud_members, aud_always, in_window"

@@ -2,14 +2,15 @@
 import { DISCIPLINES, FIELD_LABEL, formatBirthday, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
-import { useProfile } from '../../src/data';
+import { useProfile, useReportedTargets } from '../../src/data';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Avatar, Button, EmptyState, Group, ListRow, Loading, NavyHeader, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
 import { useTerms } from '../../src/clubs/branding';
+import { ReportDialog } from '../../src/ui/report';
 import { useTheme } from '../../src/ui/theme';
 
 function fieldText(field: ProfileField, v: ProfileValues): string {
@@ -49,6 +50,8 @@ export default function MemberProfile() {
   const me = useMe();
   const { row, isLoading, fields, rudel } = useProfile(id);
   const own = id === me;
+  const [reporting, setReporting] = useState(false);
+  const reported = useReportedTargets('member_profile').has(id);
 
   // Das eigene Profil bearbeitet man unter „Profil“
   useEffect(() => {
@@ -150,8 +153,22 @@ export default function MemberProfile() {
               </Group>
             )}
           </Section>
+          {/* F-CHAT-08 AK1: Profile lassen sich melden (Foto und freie Texte) */}
+          <Button
+            testID="profile-report"
+            kind="ghost"
+            label={reported ? 'Profil gemeldet' : 'Profil melden'}
+            disabled={reported}
+            onPress={() => setReporting(true)}
+          />
         </View>
       </Screen>
+      {reporting ? (
+        <ReportDialog
+          target={{ type: 'member_profile', id, authorId: id, authorName: row.display_name, label: `Profil von ${row.display_name}` }}
+          onClose={() => setReporting(false)}
+        />
+      ) : null}
     </View>
   );
 }
