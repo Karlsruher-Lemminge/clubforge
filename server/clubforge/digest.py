@@ -213,17 +213,25 @@ def create_digests(conn: Connection, now: datetime, only: list[UUID] | None = No
             ORDER BY m.id"""),
             {"default": DEFAULT, "f": freq, "k": key, "all": only is None, "only": only or []}).scalars().all()
         for m in members:
-            sections = collect(conn, m, start, end)
-            conn.execute(text("""
-                INSERT INTO notification_delivery (id, member_id, rule_key, channel, status, reason, title, body,
-                                                   target_url, tag, not_before, created_at)
-                VALUES (:id, :m, 'digest', 'mail', :st, :r, :t, :b, '/', :k, :nb, :nb)
-                ON CONFLICT (id) DO NOTHING"""),
-                {"id": stable("digest", m, key), "m": m, "st": "pending" if sections else "suppressed",
-                 "r": None if sections else "empty", "t": title_for(freq, end),
-                 "b": json.dumps({"freq": freq, "sections": sections}, ensure_ascii=False), "k": key, "nb": now})
-            made += 1 if sections else 0
+            try:  # eigener Sicherungspunkt: ein Fehler bei einer Person hält die anderen nicht auf
+                with conn.begin_nested():
+                    made += _create_one(conn, m, freq, key, start, end, now)
+            except Exception:
+                log.exception("Mail-Zusammenfassung für %s", m)
     return made
+
+
+def _create_one(conn: Connection, m: UUID, freq: str, key: str, start: datetime, end: datetime, now: datetime) -> int:
+    sections = collect(conn, m, start, end)
+    conn.execute(text("""
+        INSERT INTO notification_delivery (id, member_id, rule_key, channel, status, reason, title, body, target_url,
+                                           tag, not_before, created_at)
+        VALUES (:id, :m, 'digest', 'mail', :st, :r, :t, :b, '/', :k, :nb, :nb)
+        ON CONFLICT (id) DO NOTHING"""),
+        {"id": stable("digest", m, key), "m": m, "st": "pending" if sections else "suppressed",
+         "r": None if sections else "empty", "t": title_for(freq, end),
+         "b": json.dumps({"freq": freq, "sections": sections}, ensure_ascii=False), "k": key, "nb": now})
+    return 1 if sections else 0
 
 
 def digest_once(now: datetime | None = None) -> int:
