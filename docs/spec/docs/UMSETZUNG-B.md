@@ -1,6 +1,6 @@
 # Lemmingbau / clubforge – Umsetzungsplan Variante B
 
-> Status: **Entwurf v0.8** · Stand: 2026-10-15
+> Status: **Entwurf v0.9** · Stand: 2026-10-15
 >
 > Grundlage: [`SPEC.md`](SPEC.md) v0.5 (Fachlichkeit), [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md) v0.4 (Variante B), [`SPEC-plattform.md`](SPEC-plattform.md) v0.2 (clubforge)
 
@@ -106,7 +106,7 @@ Rollen dürfen sich überschneiden. Wichtig ist, dass **jede Rolle eine Vertretu
 | S9 | **Web am Desktop**: Wochenansicht des Kalenders, Chat mit Seitenleiste, Web Push über eigenen Service Worker, Tastatur und Screenreader-Stichprobe (VoiceOver, NVDA) | Drei Personen aus dem Verein bewerten die Desktop-Ansicht als „akzeptabel“; keine Blocker in der Barrierefreiheit | M | Pflicht |
 | S10 | **Suche**: `pg_search` mit deutschem Stemmer, Tippfehlern und Präfix; Berechtigung per SQL; lokale FTS5-Suche im Gerät | Kriterien aus § 3.2 erfüllt oder Ausweichweg Meilisearch begründet (B3) | M | Pflicht |
 | S11 | **Contract-Test-Prototyp**: für den Testverein pro Mitglied die Mengen aus `authz.py`, RLS, Sync-Regeln und Suche vergleichen | Test läuft in der CI und findet einen absichtlich eingebauten Fehler in einer Sync-Regel | M | Pflicht |
-| S12 | **Integrationen von außen** (SPEC-plattform § 4.4; ersetzt seit SPEC-plattform v0.3 das Beispiel-Plugin der Stufe 4): Dienstkonten mit eng begrenzten, widerrufbaren Tokens, signierte Webhooks aus der Outbox, Erweiterungsdaten (`extension_record` mit Zielgruppe vom Besitzer) und feste Anzeige-Bausteine (Karte auf der Startseite, Abschnitt im Termin, Menüeintrag). **Stand 2026-10-15: in Arbeit auf `feat/integrationen`** | Eine externe Integration schreibt über ein Dienstkonto Erweiterungsdaten zu einem Termin; sie erscheinen als Abschnitt im Termin bei genau den Personen, die den Termin sehen, ohne neuen App-Build; ein Webhook zu `CommitmentChanged` kommt signiert beim Ziel an | M | Kann |
+| S12 | **Integrationen von außen** (SPEC-plattform § 4.4; ersetzt seit SPEC-plattform v0.3 das Beispiel-Plugin der Stufe 4): Dienstkonten mit eng begrenzten, widerrufbaren Tokens, signierte Webhooks aus der Outbox, Erweiterungsdaten (`extension_record` mit Zielgruppe vom Besitzer) und feste Anzeige-Bausteine (Karte auf der Startseite, Abschnitt im Termin, Menüeintrag). **Stand: umgesetzt in 0.2.0 (Web), siehe § 5** | Eine externe Integration schreibt über ein Dienstkonto Erweiterungsdaten zu einem Termin; sie erscheinen als Abschnitt im Termin bei genau den Personen, die den Termin sehen, ohne neuen App-Build; ein Webhook zu `CommitmentChanged` kommt signiert beim Ziel an | M | Kann |
 | S13 | **Messungen** nach § 3.2 auf den Testgeräten | Protokoll in `docs/adr/0001-variante-b.md` | S | Pflicht |
 | S14 | **Builds und Verteilung**: Development Builds über EAS für iOS und Android; je einmal TestFlight (intern) und interner Test in Google Play | Zwei Personen ohne Mac installieren die App auf ihrem iPhone bzw. Android-Gerät | M | Pflicht |
 | S15 | **Auswertung**: Go/No-go, ADR 0001, Entscheidungen B1–B4 und B7–B9, Schätzung und Terminplanung für Phase 1 und 2 aus der gemessenen Geschwindigkeit | Vorstand ist informiert, Entscheidung protokolliert | S | Pflicht |
@@ -171,38 +171,50 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 > **Stand 2026-10-15 (Admin-Bereich, P11)**: Vereinskonfiguration `club_setting` (Migration 0023) mit Begriffen für alle sechs Grundbegriffe, Marke samt Logos in der DB (auch für die Zitadel-Anmeldeseite über einen Worker-Consumer), Modulschaltern (App blendet aus, Server antwortet `module_disabled`), Infoseiten und Links, Standards für Termine und Benachrichtigungen, Profilfeldern und Sportarten. Verwaltung im Web: F-ADM-01, -02, -05 (mit App-Sperre der Moderation), -07, -08, -09 (Protokoll über `audit_log` der Moderation, auch für Wartung und Hinweise); F-ADM-03/04 als Platzhalter. Server-, Contract-, Vitest- und E2E-Tests (`26-admin`). Das Modul „Anhänge“ hängt am Dateispeicher (ohne S3 nicht verfügbar, Manifest `unavailable`). Offen: Logo-Upload nur im Web.
 
-| # | Scheibe | Spec | Besonderheiten |
-|---|---|---|---|
-| P1 | Verzeichnis und Profil | F-MEM | Projektionen `sync_member_public` und `sync_member_rudel_field`; `consent_log` |
-| P2 | Rudel und Abteilungen | F-RUD | automatische Mitgliedschaft aus dem Abgleich; Capabilities |
-| P3 | Termine und Serien | F-EVT-01…10 | Serienlogik mit Hypothesis-Tests (SPEC-v2 § 5.1); Vorschau der Folgen; Materialisierung; Orte |
-| P4 | Zusagen, Warteliste, Verantwortliche | F-RSVP-01…03, 05 | Schwarm-Test (SPEC-v2 § 5.2); `occurrence_stats` |
-| P5 | Unterhaltungen | F-CHAT-01…07, 09 | Kanal, Themen, Event-Chat, Direktnachrichten; Antworten, Reaktionen, Erwähnungen, Anhänge, Pins; Lesestand; Blockieren; ältere Nachrichten über REST; selbstlöschende Nachrichten mit Löschjob |
-| P6 | Melden und Verhaltensregeln | F-CHAT-08 AK1–7, AK10 | Prüfansicht nur online; Rudel-Admin-Ansicht auch in der App (B6) |
-| P7 | Benachrichtigungen | F-NOT, SPEC.md § 5 | Regeln, Bündelung, Ruhezeiten; Glocke, Push, Sofort-Mail |
-| P8 | Suche | F-SRCH-01 | Server und lokal zusammengeführt |
-| P9 | iCal-Abo | F-CAL-01 | |
-| P10 | Startseite und Onboarding | F-HOME, F-AUTH-04 | Mitteilungs-Erlaubnis nativ (SPEC-v2 § 3.8) |
-| P11 | Admin-Grundfunktionen (Web) | F-ADM-01…05, 07, 09, 10 | Abgleich-Bericht, Konflikte, Rollen, Orte, Audit-Log, Systemhinweis |
-| P12 | Pilot-Vorbereitung | SPEC-v2 § 3.7 | TestFlight- und Play-Testgruppe für das Pilot-Rudel; Datenschutz-Angaben; Hilfeseite; „Konto und Daten löschen“ |
+| # | Scheibe | Spec | Besonderheiten | Stand 0.2.0 (Web) |
+|---|---|---|---|---|
+| P1 | Verzeichnis und Profil | F-MEM | Projektionen `sync_member_public` und `sync_member_rudel_field`; `consent_log` | seit 0.1.0; Profilbild umgesetzt in 0.2.0 |
+| P2 | Rudel und Abteilungen | F-RUD | automatische Mitgliedschaft aus dem Abgleich; Capabilities | seit 0.1.0; Mitgliedschaft aus dem Abgleich umgesetzt in 0.2.0 (Mitgliederquelle). Offen: Karte im Rudel-Kanal (F-RUD-02 AK3) |
+| P3 | Termine und Serien | F-EVT-01…10 | Serienlogik mit Hypothesis-Tests (SPEC-v2 § 5.1); Vorschau der Folgen; Materialisierung; Orte | seit 0.1.0; Anhänge (F-EVT-10), Vereinsort mit Karte im Formular (F-EVT-09) umgesetzt in 0.2.0 |
+| P4 | Zusagen, Warteliste, Verantwortliche | F-RSVP-01…03, 05 | Schwarm-Test (SPEC-v2 § 5.2); `occurrence_stats` | seit 0.1.0; CSV-Export der Teilnehmerliste (F-RSVP-05 AK2) umgesetzt in 0.2.0 |
+| P5 | Unterhaltungen | F-CHAT-01…07, 09 | Kanal, Themen, Event-Chat, Direktnachrichten; Antworten, Reaktionen, Erwähnungen, Anhänge, Pins; Lesestand; Blockieren; ältere Nachrichten über REST; selbstlöschende Nachrichten mit Löschjob | seit 0.1.0; Anhänge umgesetzt in 0.2.0 |
+| P6 | Melden und Verhaltensregeln | F-CHAT-08 AK1–7, AK10 | Prüfansicht nur online; Rudel-Admin-Ansicht auch in der App (B6) | umgesetzt in 0.2.0 |
+| P7 | Benachrichtigungen | F-NOT, SPEC.md § 5 | Regeln, Bündelung, Ruhezeiten; Glocke, Push, Sofort-Mail | seit 0.1.0 (Push im Browser); Mail-Digest umgesetzt in 0.2.0. Offen: nativer Push (APNs/FCM) |
+| P8 | Suche | F-SRCH-01 | Server und lokal zusammengeführt | seit 0.1.0; Neuigkeiten in 0.2.0. Offen: Mitfahrten und Dateien in der Suche |
+| P9 | iCal-Abo | F-CAL-01 | | seit 0.1.0 |
+| P10 | Startseite und Onboarding | F-HOME, F-AUTH-04 | Mitteilungs-Erlaubnis nativ (SPEC-v2 § 3.8) | Onboarding umgesetzt in 0.2.0, Startseite um Neuigkeiten und offene Umfragen ergänzt. Offen: Mitteilungs-Erlaubnis nativ |
+| P11 | Admin-Grundfunktionen (Web) | F-ADM-01…05, 07, 09, 10 | Abgleich-Bericht, Konflikte, Rollen, Orte, Audit-Log, Systemhinweis | umgesetzt in 0.2.0, F-ADM-03/04 mit der Mitgliederquelle |
+| P12 | Pilot-Vorbereitung | SPEC-v2 § 3.7 | TestFlight- und Play-Testgruppe für das Pilot-Rudel; Datenschutz-Angaben; Hilfeseite; „Konto und Daten löschen“ | „Konto und Daten löschen“, Datenschutzseite und Hilfe & Regeln umgesetzt in 0.2.0. Offen: TestFlight und Play-Testgruppe |
+
+**Stand 0.2.0, offene Punkte über alle Scheiben** (ehrlich, damit niemand sie für erledigt hält):
+
+- **Englisch (i18n)**: fehlt; alle Texte stehen deutsch im Code (F6, SPEC-plattform § 3).
+- **Native Builds und Gerätetests**: Alles ist im Web geprüft (Server-, Contract-, Vitest- und Playwright-Tests). Auf iOS und
+  Android ist nur der Typecheck gelaufen; es gibt noch keine Development Builds, keine Maestro-Flows, kein TestFlight und
+  keinen internen Test in Google Play (S14, F1, P12). Nativer Push über das Push-Gateway (S8, F9, F10) fehlt; Karten
+  brauchen nativ einen neuen App-Build (MapLibre Native).
+- **Hetzner Object Storage**: Anhänge sind nur gegen VaultS3 im Testsystem getestet, noch nicht live gegen Hetzner.
+- **Google-Kalender**: nur gegen ein gemocktes Google getestet.
+- **White-Label-Builds**: Entscheidung offen, ob entfernt oder reine Entwickleroption (SPEC-plattform § 4.5).
+- Weitere offene Einzelpunkte stehen in den Stand-Zeilen oben.
 
 
 ---
 
 ## 6. Phase 3 – Ausbau
 
-| # | Inhalt | Spec |
-|---|---|---|
-| A1 | Mitfahrten mit Fahrt-Chat | F-RIDE |
-| A2 | Umfragen und Terminfindung inkl. „Termin daraus anlegen“ | F-POLL |
-| A3 | Neuigkeiten (inkl. „Wichtig“-Mail) | F-NEWS |
-| A4 | Gäste | F-RSVP-04 |
-| A5 | Mail-Digest | F-NOT-01 |
-| A6 | Google-Kalender-Abgleich | F-CAL-02 |
-| A7 | Strecken (GPX) mit Karte und Höhenprofil, PMTiles | F-EVT-11, SPEC.md § 8.8, SPEC-v2 § 8 |
-| A8 | Moderation vollständig: Eskalation, vorläufiges Zuklappen, Schreibsperren | F-CHAT-08 AK8, AK9, AK11 |
-| A9 | Semantische Suche und Widget „Nächster Termin“ | F-SRCH-02, SPEC-v2 § 11 |
-| A10 | Verbesserungen aus dem Pilot | – |
+| # | Inhalt | Spec | Stand 0.2.0 (Web) |
+|---|---|---|---|
+| A1 | Mitfahrten mit Fahrt-Chat | F-RIDE | umgesetzt in 0.2.0 |
+| A2 | Umfragen und Terminfindung inkl. „Termin daraus anlegen“ | F-POLL | umgesetzt in 0.2.0 |
+| A3 | Neuigkeiten (inkl. „Wichtig“-Mail) | F-NEWS | umgesetzt in 0.2.0 |
+| A4 | Gäste | F-RSVP-04 | umgesetzt in 0.2.0 |
+| A5 | Mail-Digest | F-NOT-01 | umgesetzt in 0.2.0 |
+| A6 | Google-Kalender-Abgleich | F-CAL-02 | umgesetzt in 0.2.0 (optionales Modul, gegen gemocktes Google getestet) |
+| A7 | Strecken (GPX) mit Karte und Höhenprofil, PMTiles | F-EVT-11, SPEC.md § 8.8, SPEC-v2 § 8 | umgesetzt in 0.2.0; Kacheln im Volume statt im Object Storage |
+| A8 | Moderation vollständig: Eskalation, vorläufiges Zuklappen, Schreibsperren | F-CHAT-08 AK8, AK9, AK11 | umgesetzt in 0.2.0 (mit P6) |
+| A9 | Semantische Suche und Widget „Nächster Termin“ | F-SRCH-02, SPEC-v2 § 11 | offen |
+| A10 | Verbesserungen aus dem Pilot | – | offen |
 
 **M3**: alle Funktionen der ersten Version fertig.
 
@@ -256,6 +268,7 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.9 | 2026-10-15 | Spalte „Stand 0.2.0“ in den Tabellen von § 5 und § 6, offene Punkte über alle Scheiben (i18n, native Builds und Gerätetests, Hetzner Object Storage, Google-Kalender, White-Label); S12 umgesetzt |
 | 0.8 | 2026-10-15 | Stand in § 5 um den Admin-Bereich (P11) ergänzt; S12 von „Beispiel-Plugin“ auf Integrationen von außen (SPEC-plattform § 4.4) umgeschrieben |
 | 0.7 | 2026-10-15 | Stand der Umsetzung in § 5 um Anhänge ergänzt |
 | 0.6 | 2026-10-15 | Stand in § 5 um Wartung, Systemhinweise (F-ADM-10) und Gäste (A4) ergänzt |

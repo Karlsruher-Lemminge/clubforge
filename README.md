@@ -18,8 +18,9 @@
 ![Zitadel](https://img.shields.io/badge/Zitadel-OIDC-FF8F00)
 
 **clubforge** ist eine offline-fähige Vereins-App für iOS, Android und Web: Termine und Serien mit Zu- und
-Absagen und Warteliste, Gruppen („Rudel") mit Kanälen und Chats, Benachrichtigungen und Suche. Eine App
-für mehrere Vereine, aber jeder Verein betreibt seinen eigenen Server. Open Source unter AGPL-3.0-or-later.
+Absagen und Warteliste, Gruppen („Rudel") mit Kanälen und Chats, Mitfahrten, Umfragen, Neuigkeiten,
+Benachrichtigungen und Suche, dazu ein Admin-Bereich für den Vorstand. Eine App für mehrere Vereine, aber jeder
+Verein betreibt seinen eigenen Server. Open Source unter AGPL-3.0-or-later.
 
 Webseite: <https://cygnusb.github.io/clubforge-site/> · Spezifikation: [docs/spec/](docs/spec/)
 
@@ -34,13 +35,41 @@ Webseite: <https://cygnusb.github.io/clubforge-site/> · Spezifikation: [docs/sp
 
 ## Funktionen
 
-- **Termine und Serien** mit Zusage, Absage, „vielleicht", Warteliste und Anmeldeschluss
+Für alle im Verein:
+
+- **Termine und Serien** mit Zusage, Absage, „vielleicht", Warteliste, Anmeldeschluss und Gästen; Teilnehmerliste als
+  CSV für Verantwortliche
 - **Gruppen** (offen, auf Anfrage, privat) mit Mitgliedern, Terminen und Themen
 - **Chats**: direkt, in Gruppen und zu Terminen, mit Erwähnungen; selbstlöschende Nachrichten
-- **Benachrichtigungen** per Push, E-Mail und Glocke, je Person einstellbar
+- **Mitfahrten** zu Terminen mit Fahrt-Chat
+- **Umfragen und Terminfindung** als Nachricht im Chat
+- **Neuigkeiten** an Verein oder Gruppen, geplant, angeheftet oder als „Wichtig" mit Mail an alle
+- **Anhänge**: Bilder, Dateien und GPX-Strecken mit Höhenprofil (optional, braucht S3)
+- **Karten** für Strecken und Vereinsorte, Kacheln vom eigenen Server (optional)
+- **Benachrichtigungen** per Push, E-Mail und Glocke, je Person einstellbar, dazu eine Mail-Zusammenfassung täglich
+  oder wöchentlich
+- **Onboarding** beim ersten Login: Gruppen entdecken, Mitteilungen, Verhaltensregeln
 - **Offline zuerst**: lokale Datenbank, Änderungen laufen über eine Command-Warteschlange
-- **Suche** (BM25-Volltext) und Mitgliederverzeichnis mit Freigabe pro Profilfeld
+- **Suche** (BM25-Volltext), Mitgliederverzeichnis mit Freigabe pro Profilfeld, Kalender-Abo (iCal)
+- **Datenschutz**: Löschanfrage und Datenexport in der App, Anonymisierung 30 Tage nach dem Austritt, feste
+  Aufbewahrungsfristen
 - Rechte werden in der Datenbank erzwungen (Row Level Security), nicht nur in der Oberfläche
+
+Für Vorstand und Admins (Web):
+
+- **Admin-Bereich**: Module ein- und ausschalten, Begriffe, Marke mit Logos (auch für die Anmeldeseite), Profilfelder,
+  Sportarten, Infoseiten, Standardwerte, Protokoll aller Admin-Aktionen, App-Zugang sperren
+- **Moderation**: Meldungen, Prüfansicht, Verwarnung, Schreib- und App-Sperre, Verhaltensregeln mit Bestätigung
+- **Wartungsfenster und Systemhinweise**, die alle Geräte vorher bekommen (auch `deploy/maintenance.sh`,
+  `update.sh --announce`)
+- **Mitgliederquelle**: Abgleich mit easyVerein oder CSV, Konten in Zitadel (optional)
+- **Google-Kalender**: Vereinstermine automatisch in Google-Kalender übertragen (optionales Modul)
+- **Integrationen von außen**: Dienstkonten mit begrenzten Tokens, Erweiterungsdaten mit festen Anzeige-Bausteinen,
+  signierte Webhooks ([docs/integrationen.md](docs/integrationen.md))
+
+**Eine App, ein Image**: Jeder Verein betreibt dasselbe zentrale Image; es gibt keine vereinseigenen Builds und keine
+Plugins im Server oder in der App. Was ein Verein anders haben will, ist Konfiguration (Admin-Bereich), ein Modul im
+Hauptprojekt oder eine Integration von außen ([SPEC-plattform § 4](docs/spec/docs/SPEC-plattform.md#4-erweiterungen)).
 
 ## Status
 
@@ -76,12 +105,24 @@ gerendert; die Beschreibung steht in
 - **FastAPI-API** (`server/`): Commands (`POST /api/v1/commands/{name}`, idempotent über Idempotency-Key),
   Auth, Suche. Verbindet sich als `cf_api` und setzt pro Transaktion `app.member_id` für RLS.
 - **Worker**: verteilt Domain Events aus der Outbox (`domain_event`, LISTEN/NOTIFY) an Consumer
-  (z. B. Benachrichtigungen) und pflegt das Sync-Fenster (`in_window`).
+  (z. B. Benachrichtigungen, Webhooks) und pflegt das Sync-Fenster (`in_window`). Was lange dauert oder auf fremde
+  Dienste wartet (z. B. Anmeldeseite, Neuindizierung, Mitgliederquelle, Webhooks, Löschfristen), läuft in
+  eigenen Fäden.
 - **PowerSync (selbst gehostet)** mit Sync Streams (`deploy/powersync/sync-config.yaml`): bestimmt, welche
   Zeilen auf welches Gerät gelangen.
 - **Expo SDK 57 / React Native** (`apps/mobile/`): eine Codebasis für iOS, Android und den statischen
   Web-Export, den Caddy ausliefert. Lesen aus der lokalen DB, Schreiben nur über die Command-Queue.
 - **Caddy**: TLS mit vorhandenem Zertifikat (kein ACME), Reverse Proxy für alle Dienste.
+
+Optionale Bausteine, jeder für sich abschaltbar; ohne sie läuft alles andere unverändert:
+
+| Baustein | Wofür | Einrichten |
+|---|---|---|
+| S3-kompatibler Object Storage | Anhänge, Profilbilder, PDF-Vorschau (produktiv Hetzner Object Storage, im Testmodus VaultS3) | [docs/betrieb/anhaenge.md](docs/betrieb/anhaenge.md) |
+| Kartenkacheln (Volume `maps-data`, Caddy unter `/maps/`) | Karten zu Strecken und Orten | [docs/betrieb/karten.md](docs/betrieb/karten.md) |
+| Mitgliederquelle (easyVerein oder CSV) | Mitglieder abgleichen, Konten in Zitadel anlegen | [docs/betrieb/mitgliederquelle.md](docs/betrieb/mitgliederquelle.md) |
+| Integrationen von außen | Dienstkonten, Erweiterungsdaten, Webhooks | [docs/integrationen.md](docs/integrationen.md) |
+| Google-Kalender (Modul `gcal`) | Termine in Google-Kalender des Vereins übertragen | [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md) |
 
 ## Repo-Layout
 
@@ -92,7 +133,7 @@ gerendert; die Beschreibung steht in
 | `server/` | FastAPI-API und Worker (`clubforge/`), Alembic-Migrationen, pytest-Tests (`tests/`) |
 | `packages/core/` | `@clubforge/core`: lokales Schema, Commands, Connector, IDs, Formatierung (TypeScript) |
 | `apps/mobile/` | Expo-App (Routen in `app/`, Code in `src/`), Web-Export (wird im Image gebaut) |
-| `docs/` | Architecture Decision Records (`docs/adr/`), CI-Beschreibung (`docs/ci.md`) |
+| `docs/` | Betrieb für Vereine (`docs/betrieb/`), Integrationen (`docs/integrationen.md`, Beispiel in `docs/beispiele/`), Versionen (`docs/versionen.md`), Architecture Decision Records (`docs/adr/`), CI-Beschreibung (`docs/ci.md`) |
 | `docs/spec/` | Spezifikation: Anforderungen, Architektur, Umsetzungsplan (siehe [docs/spec/README.md](docs/spec/README.md)) |
 | `site/` | Projektwebseite und Einladungsseite (statisch), `site/publish.sh` veröffentlicht sie |
 | `e2e/` | Playwright-Ende-zu-Ende-Tests |
@@ -142,8 +183,9 @@ Logo und Begriffe zur Laufzeit aus dem Instanz-Manifest des Servers; die Anmelde
 holen (`install.sh --ref v0.1.1 --repo URL`) und das Image selbst bauen (`docker build -t clubforge:dev .`).
 
 Vorlagen für Hetzner Cloud, AWS und Google Cloud (OpenTofu/cloud-init) liegen in [`deploy/cloud/`](deploy/cloud/README.md).
-Die vollständige Anleitung für Vereins-Ehrenamtliche (Voraussetzungen, Kosten, DNS, Mail, Backups und Restore, Updates,
-Überwachung, Fehlerbehebung, Datenschutz, Deinstallation) steht in [docs/betrieb/](docs/betrieb/README.md).
+Die vollständige Anleitung für Vereins-Ehrenamtliche (Voraussetzungen, Kosten, DNS, Mail, Anhänge, Karten, Mitgliederquelle,
+Backups und Restore, Updates und Wartung, Überwachung, Fehlerbehebung, Datenschutz, Deinstallation) steht in
+[docs/betrieb/](docs/betrieb/README.md).
 
 ## Testpersonen
 
