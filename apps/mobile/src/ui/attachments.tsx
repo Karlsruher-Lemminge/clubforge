@@ -14,7 +14,7 @@ import {
   routeSummary,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
-import { useState } from 'react';
+import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
 import { Image, Modal, Platform, Pressable, View, type ViewStyle } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
@@ -113,13 +113,32 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
   );
 }
 
+const ImageViewerContext = createContext<((att: AttachmentRow) => void) | null>(null);
+
+/**
+ * Großansicht oberhalb der Inhalte (einmal im Layout): Meldet man ein Bild, wird es für einen selbst ausgeblendet
+ * (F-CHAT-08 AK2) und Galerie oder Nachricht verschwinden. Hinge die Großansicht samt Melde-Dialog an der Galerie,
+ * verschwänden sie mit, bevor „Danke“ und „Fertig“ erscheinen.
+ */
+export function ImageViewerHost({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState<AttachmentRow | null>(null);
+  return (
+    <ImageViewerContext.Provider value={setOpen}>
+      {children}
+      {open ? <ImageViewer att={open} onClose={() => setOpen(null)} /> : null}
+    </ImageViewerContext.Provider>
+  );
+}
+
 /** Vorschau-Galerie; Tippen öffnet die volle Größe. Selbst gemeldete Bilder sind für mich ausgeblendet (F-CHAT-08 AK2). */
 export function ImageGallery({ images: all, testID, size = 120 }: { images: AttachmentRow[]; testID?: string; size?: number }) {
   const t = useTheme();
-  const [open, setOpen] = useState<AttachmentRow | null>(null);
+  const host = useContext(ImageViewerContext);
+  const [local, setLocal] = useState<AttachmentRow | null>(null); // ohne ImageViewerHost (z. B. außerhalb des Layouts)
   const reported = useReportedTargets('attachment');
-  const images = all.filter((a) => !reported.has(a.id));
-  if (images.length === 0) return null;
+  const images = useMemo(() => all.filter((a) => !reported.has(a.id)), [all, reported]);
+  const setOpen = host ?? setLocal;
+  if (images.length === 0) return local ? <ImageViewer att={local} onClose={() => setLocal(null)} /> : null;
   return (
     <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GALLERY_GAP }}>
@@ -137,7 +156,7 @@ export function ImageGallery({ images: all, testID, size = 120 }: { images: Atta
           </Pressable>
         ))}
       </View>
-      {open ? <ImageViewer att={open} onClose={() => setOpen(null)} /> : null}
+      {local ? <ImageViewer att={local} onClose={() => setLocal(null)} /> : null}
     </>
   );
 }

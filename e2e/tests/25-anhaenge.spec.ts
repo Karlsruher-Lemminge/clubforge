@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { chatByTitle, openApp, openChannel, openChats, openOccurrence, ownerSql } from './helpers';
+import { chatByTitle, openApp, openChannel, openChats, openOccurrence, ownerSql, resetReportLimit } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -60,10 +60,15 @@ test('Bild ohne Text: Tom schickt es im Kanal, Mia sieht Vorschau in der Chat-Li
   await image.click();
   await expect(mia.page.getByTestId('image-viewer')).toBeVisible();
   // Melden aus der Großansicht (F-CHAT-08): kommt als Meldung zum Anhang beim Server an
+  await resetReportLimit('mia');
   await mia.page.getByTestId('image-viewer-report').click();
   await mia.page.getByTestId('report-reason-personal_data').click();
   await mia.page.getByTestId('report-submit').click();
+  // Dialog und Großansicht bleiben bis „Fertig“, obwohl das Bild für Mia schon ausgeblendet ist (hängen am Layout)
   await expect(mia.page.getByTestId('report-thanks')).toBeVisible();
+  await expect(image).toHaveCount(0);
+  await mia.page.getByTestId('report-done').click();
+  await expect(mia.page.getByTestId('image-viewer')).toHaveCount(0);
   const reports = () =>
     ownerSql<{ n: number }>(`SELECT count(*)::int AS n FROM report r JOIN attachment a ON a.id = r.target_id WHERE r.target_type = 'attachment' AND a.name = $1`, [label]);
   await expect.poll(async () => (await reports())[0].n, { timeout: 30_000 }).toBe(1);

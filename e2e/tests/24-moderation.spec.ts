@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp, openChannel, say } from './helpers';
+import { openApp, openChannel, resetReportLimit, say } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -17,6 +17,7 @@ test('Melden: Mia meldet, Tom entfernt im Rudel, Mia sieht das Ergebnis', async 
   await say(ole.page, text);
 
   // Melden (AK2): Grund wählen, danach ist die Nachricht für Mia zugeklappt
+  await resetReportLimit('mia');
   await openChannel(mia.page, 'Schwimmen Frühgruppe');
   const msg = mia.page.getByTestId('message').filter({ hasText: text });
   await expect(msg).toBeVisible({ timeout: 60_000 });
