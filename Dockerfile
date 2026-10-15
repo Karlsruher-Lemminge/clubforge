@@ -26,6 +26,8 @@ RUN pnpm run export:web
 FROM python:3.13.8-slim-trixie
 
 COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /uvx /bin/
+# pdftoppm (poppler-utils) für die PDF-Vorschau im Worker; nur das Programm, ohne empfohlene Pakete
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils && rm -rf /var/lib/apt/lists/*
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/venv PATH="/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 

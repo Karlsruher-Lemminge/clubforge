@@ -57,6 +57,8 @@ export const Q_OCCURRENCE = `
          coalesce(o.title_override, e.title) AS title, coalesce(o.description_override, e.description) AS description,
          coalesce(o.location_override, e.location) AS location, coalesce(o.capacity_override, e.capacity) AS capacity,
          e.allow_maybe, e.rsvp_deadline_min, e.participants_visibility, e.rrule, e.id AS event_id, o.modified, e.min_participants,
+         -- Vereinsort des Events mit Koordinaten für die kleine Karte (F-EVT-09, SPEC.md § 8.8)
+         pl.name AS place_name, pl.address AS place_address, pl.lat AS place_lat, pl.lon AS place_lon,
          -- Verantwortliche: abweichende des Termins, sonst die des Events (F-EVT-08)
          CASE WHEN coalesce(o.responsible_ids, '[]') <> '[]' THEN o.responsible_ids ELSE e.responsible_ids END AS responsible_ids,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
@@ -75,6 +77,7 @@ export const Q_OCCURRENCE = `
   JOIN event e ON e.id = o.event_id
   LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = ?2
   LEFT JOIN occurrence_stats s ON s.id = o.id
+  LEFT JOIN place pl ON pl.id = e.place_id
   WHERE o.id = ?1`;
 
 export const Q_PARTICIPANTS = `
@@ -89,7 +92,7 @@ export const Q_PARTICIPANTS = `
  * `[{id, name, color}]` in der Reihenfolge des Einstiegs; ?2 = ich.
  */
 export const Q_RIDES = `
-  SELECT r.id, r.driver_id, r.depart_at, r.meeting_point, r.place_id, pl.name AS place_name, r.seats, r.note, r.return_at,
+  SELECT r.id, r.driver_id, r.depart_at, r.meeting_point, r.place_id, pl.name AS place_name, pl.lat AS place_lat, pl.lon AS place_lon, r.seats, r.note, r.return_at,
          r.status, r.cancel_reason, m.display_name AS driver_name, m.avatar_color AS driver_color,
          r.taken,
          (SELECT json_group_array(json_object('id', x.member_id, 'name', x.display_name, 'color', x.avatar_color))

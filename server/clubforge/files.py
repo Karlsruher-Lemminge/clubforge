@@ -9,6 +9,8 @@ hochladende Person). `attachment.add` hängt sie danach an einen Besitzer, auch 
 - GPX: bereinigt und beim Upload ausgewertet (`gpx.py`); bösartige Dateien (DTD, Entitäten), Dateien, die kein GPX
   sind, und Strecken über 100.000 Punkte werden abgelehnt. GPX ohne Strecke bleibt als Anhang mit
   `route.status = failed` (F-EVT-11 AK6), neu geschrieben: Gespeichert wird nie, was hochgeladen wurde.
+- PDF: die Vorschau der ersten Seite rendert der Worker (`make_previews`, pdftoppm mit Zeit-, Speicher- und
+  Größenlimit, ohne Shell), danach `attachment.has_preview`; scheitert es, bleibt die Datei ohne Vorschau.
 - Ausliefern: nur neu kodierte Bilder (WebP) inline, alles andere als Download mit dem erkannten Typ; durchgereicht
   zusätzlich mit `nosniff` und einer CSP ohne Skripte (Review: XSS auf dem App-Ursprung).
 - Mengen: Bilder bis 25 Megapixel, höchstens zwei gleichzeitig in Arbeit; je Person höchstens 50 nicht angehängte
@@ -25,11 +27,13 @@ import hmac
 import io
 import json
 import logging
+import os
 import re
 import threading
 import time
 import warnings
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Literal
 from urllib.parse import quote, urlencode
 from uuid import UUID
@@ -41,7 +45,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
 
-from . import authz, gpx
+from . import authz, gpx, pdfrender
 from . import events as event_cmds
 from .auth import CurrentPrincipal
 from .chats import _check_can_post, _conversation, _is_moderator
@@ -177,8 +181,10 @@ def process(data: bytes, name: str, purpose: str) -> dict:
     if ext == ".gpx" or gpx.looks_like_gpx(data):
         return _process_gpx(data, name)
     if data.startswith(b"%PDF-"):
-        mime, name = "application/pdf", _with_ext(name, ".pdf")
-    elif data.startswith(b"PK\x03\x04"):
+        return {"kind": "file", "mime": "application/pdf", "name": _with_ext(name, ".pdf"), "width": None,
+                "height": None, "variants": {"full": (data, "application/pdf")}, "route": None,
+                "had_timestamps": False, "preview_status": "pending"}
+    if data.startswith(b"PK\x03\x04"):
         mime = OFFICE.get(ext, "application/zip")
         name = name if ext in OFFICE else _with_ext(name, ".zip")
     elif data.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1") and ext in OLE:
@@ -286,10 +292,11 @@ async def upload(request: Request, p: CurrentPrincipal, name: str = "Datei",
     route = info["route"]
     with tx(p.member_id) as conn:
         conn.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, width, height,
-                                               key_base, variants, route)
+                                               key_base, variants, route, preview_status)
                              VALUES (:id, :by, :k, :pu, :m, :s, :n, :w, :h, :kb, CAST(:v AS jsonb),
-                                     CAST(:r AS jsonb))"""),
+                                     CAST(:r AS jsonb), :ps)"""),
                      {"id": file_id, "by": p.member_id, "k": info["kind"], "pu": purpose, "m": info["mime"],
+                      "ps": info.get("preview_status"),
                       "s": size, "n": info["name"], "w": info["width"], "h": info["height"],
                       "kb": object_key(file_id, "").rstrip("/"), "v": _json(sorted(info["variants"])),
                       "r": _json({**route, "had_timestamps": info["had_timestamps"]}) if route else None})
@@ -310,7 +317,8 @@ def _json(v) -> str | None:
 def _variants(a) -> tuple[str, ...]:
     if a.kind == "image":
         return ("512", "128") if a.owner_type == "member" else ("full", "preview")
-    return ("full",)
+    # PDF mit Vorschau der ersten Seite; Zeilen ohne die Spalte (Prüfansicht der Moderation) nur das Original
+    return ("full", "preview") if getattr(a, "has_preview", False) else ("full",)
 
 
 def _url_key() -> bytes:
@@ -325,8 +333,8 @@ def _url_sig(fid: UUID, variant: str, download: bool, exp: int, name: str) -> st
 
 def _visible_attachment(p, attachment_id: UUID):
     with tx(p.member_id) as conn:
-        a = conn.execute(text("SELECT id, file_id, owner_type, kind, mime, name FROM attachment WHERE id = :a"),
-                         {"a": attachment_id}).one_or_none()
+        a = conn.execute(text("""SELECT id, file_id, owner_type, kind, mime, name, has_preview FROM attachment
+                                 WHERE id = :a"""), {"a": attachment_id}).one_or_none()
     if a is None:
         raise Problem(404, "not_found", "Anhang nicht gefunden")
     return a
@@ -337,7 +345,7 @@ def file_url(a, variant: str, download: bool) -> tuple[str, datetime]:
         raise Problem(422, "invalid_variant", "Diese Variante gibt es für den Anhang nicht")
     exp = int(time.time()) + URL_TTL
     if settings.s3.presign:  # alles außer Bildern als Download mit dem erkannten Typ (wie `raw`)
-        image = a.kind == "image"
+        image = a.kind == "image" or variant == "preview"  # auch die Vorschau eines PDF ist ein WebP
         url = Client().presigned_get(object_key(a.file_id, variant), URL_TTL,
                                      filename=a.name if download or not image else None,
                                      content_type=None if image else a.mime)
@@ -595,6 +603,120 @@ def purge_files(now: datetime | None = None, batch: int = 200, only: list[UUID] 
     if n:
         log.info("%d Dateien gelöscht", n)
     return n
+
+
+# ---------------------------------------------------------------- Worker: PDF-Vorschau
+# Gerendert wird im Dienst `pdfrender` (pdfrender.py: ohne Netz, ohne Geheimnisse); der Worker reicht die Datei über das
+# gemeinsame Verzeichnis durch, wartet mit Frist und macht aus dem PNG die WebP-Vorschau. Eigener Faden im Worker.
+
+PDF_DIR = Path(os.environ.get("CF_PDFRENDER_DIR", "/pdfrender"))
+PDF_WAIT_S = 30  # Frist für eine Datei (pdfrender selbst bricht nach pdfrender.TIMEOUT_S ab)
+PDF_READY_S = 30  # so alt darf das Lebenszeichen von pdfrender sein
+PDF_STALE = timedelta(minutes=10)  # hängengebliebenes `rendering` wieder freigeben
+PDF_ATTEMPTS = 3
+_pdf_hint = {"off": False}
+
+
+class PreviewRetry(Exception):
+    """Vorübergehend (pdfrender antwortet nicht rechtzeitig): später noch einmal versuchen."""
+
+
+def pdfrender_ready() -> bool:
+    try:
+        return time.time() - (PDF_DIR / "ready").stat().st_mtime < PDF_READY_S
+    except OSError:
+        return False
+
+
+def pdf_preview(file_id: UUID, data: bytes, wait: float = PDF_WAIT_S) -> bytes:
+    """Erste Seite als WebP (≤ 512 px) über pdfrender. Wirft `pdfrender.RenderError` (PDF unbrauchbar) oder
+    `PreviewRetry` (keine Antwort in der Frist)."""
+    fid = str(file_id)
+    src, png, err = PDF_DIR / "in" / f"{fid}.pdf", PDF_DIR / "out" / f"{fid}.png", PDF_DIR / "out" / f"{fid}.err"
+    part = src.with_suffix(".part")
+    part.write_bytes(data)
+    part.chmod(0o644)
+    part.replace(src)
+    deadline = time.time() + wait
+    try:
+        while time.time() < deadline:
+            if err.exists():
+                raise pdfrender.RenderError(err.read_text()[:200])
+            if png.exists():
+                try:
+                    im = _open_image(png.read_bytes())  # aus der Sandbox: wie ein Upload prüfen
+                except Problem as e:
+                    raise pdfrender.RenderError(e.detail) from None
+                if im is None or max(im.size) > 2 * pdfrender.RENDER_PX:
+                    raise pdfrender.RenderError("unerwartete Ausgabe")
+                return _webp(im.convert("RGB"), PREVIEW_PX)
+            time.sleep(0.2)
+        raise PreviewRetry("pdfrender antwortet nicht")
+    finally:
+        for p in (src, png, err):
+            p.unlink(missing_ok=True)
+
+
+def make_previews(batch: int = 5) -> int:
+    """Vorschauen angehängter PDFs (`file.preview_status = pending`). Die Zeile wird als `rendering` markiert und die
+    Transaktion geschlossen, bevor S3 und pdfrender arbeiten; das Ergebnis kommt in einer eigenen Transaktion. Ohne S3
+    oder ohne laufenden pdfrender nichts zu tun (ein Hinweis im Log)."""
+    if not enabled():
+        return 0
+    with engine.begin() as conn:  # hängengeblieben (Worker beendet): wieder freigeben, nach drei Versuchen aufgeben
+        conn.execute(text("""UPDATE file SET preview_status = CASE WHEN preview_attempts >= :max THEN 'failed'
+                                                                   ELSE 'pending' END
+                             WHERE preview_status = 'rendering' AND preview_started_at < now() - :stale"""),
+                     {"max": PDF_ATTEMPTS, "stale": PDF_STALE})
+    if not pdfrender_ready():
+        if not _pdf_hint["off"]:
+            log.warning("PDF-Vorschau aus: Dienst pdfrender läuft nicht (Lebenszeichen in %s fehlt)", PDF_DIR)
+            _pdf_hint["off"] = True
+        return 0
+    if _pdf_hint["off"]:
+        log.info("PDF-Vorschau wieder an: pdfrender läuft")
+        _pdf_hint["off"] = False
+    c, n = Client(), 0
+    for _ in range(batch):
+        with engine.begin() as conn:
+            f = conn.execute(text("""UPDATE file SET preview_status = 'rendering', preview_started_at = now(),
+                                                     preview_attempts = preview_attempts + 1
+                                     WHERE id = (SELECT f.id FROM file f
+                                                 WHERE f.preview_status = 'pending'
+                                                   AND EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id)
+                                                 ORDER BY f.created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+                                     RETURNING id, preview_attempts""")).one_or_none()
+        if f is None:
+            break
+        status = "failed"
+        try:
+            c.put(object_key(f.id, "preview"), pdf_preview(f.id, c.get(object_key(f.id, "full"))), "image/webp")
+            status = "ok"
+        except (pdfrender.RenderError, FileNotFoundError) as e:  # kaputt oder zu aufwendig, Objekt fehlt
+            log.info("PDF-Vorschau für %s nicht möglich: %s", f.id, e)
+        except Exception as e:  # noqa: BLE001 – S3 oder pdfrender gerade nicht da: später erneut, höchstens dreimal
+            log.warning("PDF-Vorschau für %s verschoben: %s", f.id, e)
+            status = "failed" if f.preview_attempts >= PDF_ATTEMPTS else "pending"
+        with engine.begin() as conn:
+            done = conn.execute(text("""UPDATE file SET preview_status = :s,
+                                          variants = CASE WHEN :s <> 'ok' OR variants ? 'preview' THEN variants
+                                                          ELSE variants || '["preview"]' END
+                                        WHERE id = :f AND preview_status = 'rendering'"""),
+                                {"s": status, "f": f.id}).rowcount
+            if done and status == "ok":
+                conn.execute(text("UPDATE attachment SET has_preview = true, updated_at = now() WHERE file_id = :f"),
+                             {"f": f.id})
+        n += status == "ok"
+    return n
+
+
+def cleanup_previews() -> None:
+    """Beim Start des Worker-Fadens: eigene Reste im Austauschverzeichnis (abgebrochene Übergaben) entfernen."""
+    for p in [*(PDF_DIR / "in").glob("*"), *(PDF_DIR / "out").glob("*")]:
+        try:
+            p.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def ensure_bucket() -> None:

@@ -36,6 +36,9 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   (`python -m clubforge.storage ensure-bucket`), `python -m clubforge.storage check` prüft die Verbindung. Ohne S3
   (`CF_S3=off` beim Erzeugen oder `CF_S3_ENDPOINT` leer) meldet das Manifest `attachments: false`; die S3-Tests in
   `test_attachments.py` werden dann übersprungen, alle anderen laufen. Die Server-Tests müssen in beiden Fällen grün sein.
+- Mit Karten testen: `deploy/maps.sh --bbox 8.30,48.95,8.50,49.08 --maxzoom 14` lädt einen kleinen Ausschnitt (7 MB, dort
+  liegen die Orte und Strecken des Testvereins). Ohne Karte meldet das Manifest `maps: false`, `test_maps.py` wird
+  übersprungen und `28-karten` prüft die Linie ohne Hintergrund; beide Fälle müssen grün sein.
 - Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist
   als Volume eingebunden.
   Das gemeinsame Image bauen die Dienste `migrate` und `web` (`build api` meldet „No services to build“).
@@ -221,6 +224,30 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Tests, die den Abgleich laufen lassen, nutzen eine **Wegwerf-Datenbank** (`CREATE DATABASE`, `alembic upgrade head`,
   Unterprozess mit `CF_DB_NAME`), weil der Abgleich gegen den Testverein fast alle deaktivieren würde. Die Zitadel-Tests
   laufen gegen das lokale Zitadel (Volume `zitadel-bootstrap` im Test-Container) und löschen ihre Nutzer wieder.
+
+### Karten und PDF-Vorschau (Migration `0025`)
+
+- Kacheln sind optional wie S3: `deploy/maps.sh` füllt das Volume `maps-data` (PMTiles, `fonts/`, `sprites/v4`), Caddy
+  liefert es unter `/maps/` (Range-Requests). Die API kennt nur `CF_MAPS_PMTILES` und `CF_MAPS_BUILD`; das Manifest
+  meldet `maps` als Objekt (absolute URLs) oder `false`. Nur Pfade auf dem eigenen Server (`Maps.problem`: volle oder
+  protokollrelative URLs schalten die Karte ab, Warnung beim Start der API). Die Kacheldatei heißt
+  `basemap-<Build>.pmtiles`; `maps.sh` löscht die alte erst nach dem Umschalten. Die App prüft es in `parseManifest` (unvollständig → `false`).
+- App: `src/maps.ts` (`useMaps`: Manifest und Verbindung), `src/map-style.ts` (Protomaps-Stil, deutsch),
+  `ui/map-canvas.web.tsx` (maplibre-gl, per `import()` erst in Sichtweite; Worker aus `public/maplibre/`, den
+  `scripts/copy-maplibre-worker.mjs` beim Export kopiert) und `ui/map-canvas.native.tsx` (MapLibre Native). Metro
+  ersetzt die jeweils andere Bibliothek durch ein leeres Modul. Jeder Fehler vor dem ersten Laden fällt auf die
+  SVG-Linie zurück (`RouteLine`); die Namensnennung zeichnet die App selbst (`map-attribution`).
+- Kopplung Profil ↔ Karte: `positionAtDistance` skaliert die Profil-Distanz auf die vereinfachte Linie (core).
+- PDF-Vorschau: `file.preview_status` (`pending`/`rendering`/`ok`/`failed`), nur für angehängte Dateien. Gerendert
+  wird im Compose-Dienst `pdfrender` (`clubforge/pdfrender.py`, gleiches Image, `network_mode: none`, keine Umgebung,
+  read-only, ohne Capabilities, uid 10002, nur Standardbibliothek): Austausch über das tmpfs-Volume `pdfrender`
+  (`in/<id>.pdf` → `out/<id>.png|.err`, `ready` als Lebenszeichen), pdftoppm über `prlimit` mit Zeitlimit. Der Worker
+  (`files.make_previews` im Faden `previews`, nicht in der Hauptschleife) markiert `rendering`, schließt die
+  Transaktion, holt aus S3, wartet mit Frist und schreibt das Ergebnis in einer eigenen Transaktion. `.err` → `failed`;
+  keine Antwort, S3 weg → wieder `pending` (`preview_attempts`, nach 3 `failed`); `rendering` über 10 min wird
+  freigegeben. Ohne Lebenszeichen beansprucht der Worker nichts und meldet das einmal im Log; `check.sh` prüft es.
+  Neue Geheimnisse oder Netz für `pdfrender` sind tabu; was er braucht, kommt über das Volume.
+- `0025` ist rein ergänzend (an `0024` gekettet).
 
 ### Rechte stehen an drei Stellen
 

@@ -9,10 +9,11 @@ config.resolver.unstable_conditionsByPlatform.web.push('react-native-web');
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (platform === 'web') {
-    if (['@powersync/react-native', '@op-engineering/op-sqlite'].includes(moduleName)) {
+    if (['@powersync/react-native', '@op-engineering/op-sqlite', '@maplibre/maplibre-react-native'].includes(moduleName)) {
       return { type: 'empty' };
     }
-  } else if (moduleName === '@powersync/web') {
+  } else if (['@powersync/web', 'maplibre-gl', 'pmtiles'].includes(moduleName)) {
+    // Karten: im Web maplibre-gl, in den Apps MapLibre Native
     return { type: 'empty' };
   }
   return context.resolveRequest(context, moduleName, platform);

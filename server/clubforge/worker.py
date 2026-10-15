@@ -20,7 +20,7 @@ from . import member_sync
 from .db import engine
 from .delivery import deliver_once
 from .events import materialize_all
-from .files import purge_files
+from .files import cleanup_previews, make_previews, purge_files
 from .ids import uuid7
 from .login_branding import consume as login_branding
 from .moderation import moderation_once
@@ -150,6 +150,59 @@ def slow_loop(stopped: Callable[[], bool]) -> None:
         time.sleep(2)
 
 
+def preview_loop(stop: Callable[[], bool], pause: float = 5) -> None:
+    """PDF-Vorschau in eigenem Faden und Takt: langsames Rendern hält Verteiler, Push und Mail nicht auf."""
+    try:
+        cleanup_previews()
+    except Exception:
+        log.exception("Fehler beim Aufräumen der PDF-Vorschau")
+    while not stop():
+        try:
+            if make_previews():
+                continue
+        except Exception:
+            log.exception("Fehler bei der PDF-Vorschau")
+        time.sleep(pause)
+
+
+def start_threads(stop: Callable[[], bool]) -> list[threading.Thread]:
+    threads = [threading.Thread(target=preview_loop, args=(stop,), name="previews", daemon=True)]
+    for t in threads:
+        t.start()
+    return threads
+
+
+def tick(last: dict[str, float]) -> bool:
+    """Ein Durchlauf der Hauptschleife; True = gleich weiter (es gab etwas zu tun)."""
+    if time.time() - last.get("window", 0) > 3600:
+        expire_messages()
+        extend_series()
+        refresh_windows()
+        last["window"] = time.time()
+    if time.time() - last.get("reminders", 0) > 60:
+        try:  # eigener Block: ein Fehler hier hält die Termin-Erinnerungen nicht auf und umgekehrt
+            polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
+        except Exception:
+            log.exception("Fehler bei Fristende oder Erinnerung der Umfragen")
+        try:  # Anhänge: Dateien entfernter Anhänge und nie angehängte Uploads aus S3 löschen
+            purge_files()
+        except Exception:
+            log.exception("Fehler beim Löschen von Dateien")
+        reminders_once()
+        try:
+            moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
+        except Exception:
+            log.exception("Fehler bei Eskalation oder Aufbewahrung der Meldungen")
+        last["reminders"] = time.time()
+    # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
+    if publish_due():
+        log.info("geplante Neuigkeiten veröffentlicht")
+    n = dispatch_once()
+    if n:
+        log.info("%d Ereignisse verteilt", n)
+    return bool(deliver_once() or n)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     stop = False
@@ -162,7 +215,8 @@ def main() -> None:
     url = engine.url.set(drivername="postgresql").render_as_string(hide_password=False)
     listen = psycopg.connect(url, autocommit=True)
     listen.execute("LISTEN cf_outbox")
-    last_window = last_reminders = last_sync = 0.0
+    last: dict[str, float] = {}
+    start_threads(lambda: stop)
     threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()
     # Abgleich mit der Mitgliederquelle in eigenem Faden: easyVerein kann dauern, Zustellung und Verteiler laufen weiter
     member_thread: threading.Thread | None = None
@@ -177,37 +231,11 @@ def main() -> None:
     log.info("Worker gestartet")
     while not stop:
         try:
-            if time.time() - last_window > 3600:
-                expire_messages()
-                extend_series()
-                refresh_windows()
-                last_window = time.time()
-            if time.time() - last_reminders > 60:
-                try:  # eigener Block: ein Fehler hier hält die Termin-Erinnerungen nicht auf und umgekehrt
-                    polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
-                except Exception:
-                    log.exception("Fehler bei Fristende oder Erinnerung der Umfragen")
-                try:  # Anhänge: Dateien entfernter Anhänge und nie angehängte Uploads aus S3 löschen
-                    purge_files()
-                except Exception:
-                    log.exception("Fehler beim Löschen von Dateien")
-                reminders_once()
-                try:
-                    moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
-                except Exception:
-                    log.exception("Fehler bei Eskalation oder Aufbewahrung der Meldungen")
-                last_reminders = time.time()
-            if time.time() - last_sync > 5 and (member_thread is None or not member_thread.is_alive()):
+            if time.time() - last.get("sync", 0) > 5 and (member_thread is None or not member_thread.is_alive()):
                 member_thread = threading.Thread(target=member_jobs, name="member-sync", daemon=True)
                 member_thread.start()
-                last_sync = time.time()
-            # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
-            if publish_due():
-                log.info("geplante Neuigkeiten veröffentlicht")
-            n = dispatch_once()
-            if n:
-                log.info("%d Ereignisse verteilt", n)
-            if deliver_once() or n:
+                last["sync"] = time.time()
+            if tick(last):
                 continue
         except Exception:
             log.exception("Fehler im Verteiler")

@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useTerms } from '../clubs/branding';
-import { useMyRudel } from '../data';
+import { useMyRudel, usePlaces } from '../data';
 import { useSession } from '../session';
 import { useModule } from '../club-config';
 import { FS } from './fonts';
@@ -47,6 +47,8 @@ export interface EventValues {
   title: string;
   description: string;
   location: string;
+  /** Vereinsort (F-EVT-09): Karte und „Route planen“ am Termin; der Freitext „Ort“ bleibt daneben möglich */
+  place_id?: string | null;
   date: string; // YYYY-MM-DD (Wandzeit Europe/Berlin)
   time: string; // HH:MM
   duration_min: number;
@@ -112,6 +114,7 @@ export function toFields(v: EventValues) {
     title: v.title.trim(),
     description: v.description.trim() || null,
     location: v.location.trim() || null,
+    place_id: v.place_id ?? null,
     local_start: `${v.date}T${v.time}:00`,
     duration_min: v.duration_min,
     rrule: toRRule(v.repeat, v.date),
@@ -188,6 +191,7 @@ export function EventForm({
   const guests = useModule('guests');
   const { auth } = useSession();
   const { data: myRudel } = useMyRudel();
+  const { data: places } = usePlaces();
   const g = useTerms();
   const [v, setV] = useState(initial);
   const [preview, setPreview] = useState<string[]>([]);
@@ -229,6 +233,26 @@ export function EventForm({
         </View>
       </View>
       <Field label="Ort" value={v.location} onChange={(x) => set('location', x)} testID="ev-location" />
+      {places.length ? (
+        <View style={{ gap: 6 }}>
+          <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>Vereinsort</Text>
+          <View style={wrap}>
+            {places.map((p) => (
+              <Chip
+                key={p.id}
+                testID={`ev-place-${p.id}`}
+                label={p.name}
+                selected={v.place_id === p.id}
+                onPress={() => {
+                  const on = v.place_id !== p.id;
+                  setV((x) => ({ ...x, place_id: on ? p.id : null, location: on && !x.location.trim() ? p.name : x.location }));
+                }}
+              />
+            ))}
+          </View>
+          <Text style={{ fontSize: FS.xs, color: t.muted }}>Mit Vereinsort zeigt der Termin eine Karte und „Route planen“.</Text>
+        </View>
+      ) : null}
       <Field label="Beschreibung" value={v.description} onChange={(x) => set('description', x)} testID="ev-description" multiline />
 
       {!lockRepeat ? (

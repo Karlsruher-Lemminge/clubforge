@@ -81,6 +81,9 @@ Der Server bereinigt Anhänge vor dem Speichern:
 - **Bilder** werden von EXIF- und GPS-Angaben befreit (Aufnahmeort, Zeit, Gerät).
 - **GPX-Dateien** verlieren Zeitstempel, Herzfrequenz und ähnliche Sensordaten; es bleibt die Strecke.
 
+Karten kommen vom eigenen Server ([Karten](karten.md)); kein Kartendienst eines Dritten erfährt, wer welche Strecke oder
+welchen Ort ansieht. Erst „Route planen“ übergibt die Koordinaten des Ziels an die Karten-App des Geräts.
+
 Ohne Object Storage gibt es keine Anhänge, dann entfällt dieser Abschnitt. Die Speicherdauer richtet sich nach dem Beitrag, an dem
 ein Anhang hängt; gelöschte Anhänge bleiben bei aktivierter Versionierung am Bucket bis zum Ablauf der Lebenszyklus-Regel erhalten
 (in die Datenschutzerklärung aufnehmen).

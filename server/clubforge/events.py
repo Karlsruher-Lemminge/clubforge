@@ -303,6 +303,9 @@ def _emit_location_change(conn: Connection, actor: UUID, event_id: UUID, old: st
 
 def _write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID]:
     """Schreibt die Stammdaten; Rückgabe: neu eingetragene Verantwortliche."""
+    if f.place_id is not None and conn.execute(text("SELECT 1 FROM place WHERE id = :p"),
+                                               {"p": f.place_id}).first() is None:
+        raise Problem(422, "invalid_command", "Unbekannter Vereinsort")
     conn.execute(text("""
         UPDATE event SET title = :title, description = :description, location = :location, place_id = :place_id,
           all_day = :all_day, local_start = :local_start, duration_min = :duration_min, rrule = :rrule,

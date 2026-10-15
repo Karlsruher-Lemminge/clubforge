@@ -23,6 +23,7 @@ import { FAMILY, FS } from '../../src/ui/fonts';
 import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
 import { Avatar, Body, Chip, EmptyState, Group, GroupChips, IconButton, ListRow, Loading, NavyHeader, RsvpBar, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
 import { OccurrenceAttachments } from '../../src/ui/occurrence-attachments';
+import { PlaceMap } from '../../src/ui/route-map';
 import { RidesSection } from '../../src/ui/rides';
 import { GuestList, MyGuests } from '../../src/ui/guests';
 import { statusColor, useTheme } from '../../src/ui/theme';
@@ -56,6 +57,7 @@ export default function OccurrenceScreen() {
   const options: CommitmentStatus[] = o.allow_maybe ? ['going', 'maybe', 'declined'] : ['going', 'declined'];
   const canEdit = !!(o.may_edit || o.i_am_responsible);
   const hideList = o.participants_visibility === 'responsible' && !o.i_am_responsible;
+  const hasPlace = o.place_lat !== null && o.place_lon !== null;
 
   return (
     <View testID="occurrence" style={{ flex: 1, backgroundColor: t.bg }}>
@@ -83,9 +85,14 @@ export default function OccurrenceScreen() {
       </NavyHeader>
 
       <Screen>
-        {o.location || o.description ? (
+        {o.location || o.description || hasPlace ? (
           <Group>
-            {o.location ? <ListRow icon={MapPin} title={o.location} /> : null}
+            {o.location || o.place_name ? <ListRow icon={MapPin} title={o.location || o.place_name || ''} subtitle={o.place_address && o.place_address !== o.location ? o.place_address : undefined} /> : null}
+            {hasPlace ? (
+              <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}>
+                <PlaceMap name={o.place_name || o.location || o.title} lat={o.place_lat as number} lon={o.place_lon as number} testID="occurrence-place" />
+              </View>
+            ) : null}
             {o.description ? (
               <View style={{ padding: 14 }}>
                 <Body>{o.description}</Body>

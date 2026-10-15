@@ -30,6 +30,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       microphonePermission: false,
     },
   ]);
+  // Karten (SPEC.md § 8.8): MapLibre Native, Kacheln vom Vereinsserver (pmtiles://); kein Standort, keine Berechtigung
+  plugins.push('@maplibre/maplibre-react-native');
   let ios = bundleId ? { ...config.ios, bundleIdentifier: bundleId } : config.ios;
   let android = config.android;
   if (multi) {

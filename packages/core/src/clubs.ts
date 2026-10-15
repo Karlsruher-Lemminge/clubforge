@@ -53,6 +53,21 @@ export interface ClubManifest {
   attachments: boolean;
   /** Module, die der Server technisch nicht anbieten kann (z. B. Anhänge ohne S3); die Verwaltung zeigt den Grund. */
   unavailable?: string[];
+  /** Kartenkacheln vom Vereinsserver (SPEC.md § 8.8); `false` = Strecken ohne Hintergrundkarte. */
+  maps: ClubMaps | false;
+}
+
+export interface ClubMaps {
+  /** PMTiles-Datei (Range-Requests) */
+  pmtiles: string;
+  /** Glyphen-Vorlage mit `{fontstack}` und `{range}` */
+  glyphs: string;
+  /** Sprite-Basis; die App hängt `/light` bzw. `/dark` an */
+  sprite: string;
+  /** Pflicht-Namensnennung (ODbL), steht sichtbar auf jeder Karte */
+  attribution: string;
+  attribution_url: string | null;
+  build: string | null;
 }
 
 /** Heutiges Aussehen der App; fehlende Felder im Manifest werden damit gefüllt. */
@@ -118,6 +133,26 @@ function httpsUrl(v: unknown): string {
 
 function optionalHttpsUrl(v: unknown): string | null {
   return v === undefined || v === null ? null : httpsUrl(v);
+}
+
+/** Karten sind optional: Ein unvollständiges oder unsicheres `maps` schaltet sie aus, statt den Verein zu sperren. */
+function maps(v: unknown): ClubMaps | false {
+  if (!isObj(v)) return false;
+  const pmtiles = str(v.pmtiles);
+  const glyphs = str(v.glyphs);
+  const sprite = str(v.sprite);
+  const urls = [pmtiles, glyphs, sprite];
+  if (!pmtiles || !glyphs || !sprite || !urls.every((u) => u && isHttps(u))) return false;
+  if (!glyphs.includes('{fontstack}') || !glyphs.includes('{range}')) return false;
+  const link = str(v.attribution_url);
+  return {
+    pmtiles,
+    glyphs,
+    sprite: sprite.replace(/\/+$/, ''),
+    attribution: str(v.attribution) ?? '© OpenStreetMap-Mitwirkende',
+    attribution_url: link && isHttps(link) ? link : null,
+    build: str(v.build) ?? null,
+  };
 }
 
 function colors(v: unknown, fallback: ThemeColors): ThemeColors {
@@ -189,6 +224,7 @@ export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
     modules: Array.isArray(raw.modules) ? raw.modules.filter((m): m is string => typeof m === 'string') : [],
     attachments: raw.attachments === true,
     unavailable: Array.isArray(raw.unavailable) ? raw.unavailable.filter((m): m is string => typeof m === 'string') : [],
+    maps: maps(raw.maps),
   };
 }
 

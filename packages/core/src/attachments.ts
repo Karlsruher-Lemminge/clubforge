@@ -209,6 +209,93 @@ export function profileShape(profile: ProfilePoint[], width: number, height: num
   return { d, area: `${d} L${r1(last[0])} ${r1(pad + h)} L${r1(pts[0][0])} ${r1(pad + h)} Z`, minEle, maxEle, totalM };
 }
 
+// ------------------------------------------------------------------------------------------------- Karte
+
+/** `[west, süd, ost, nord]` wie MapLibre `fitBounds`. */
+export type Bounds = [number, number, number, number];
+
+/** Rechteck um die Linie; leer = null. */
+export function boundsOf(line: LonLat[]): Bounds | null {
+  if (line.length === 0) return null;
+  let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [lon, lat] of line) {
+    w = Math.min(w, lon);
+    e = Math.max(e, lon);
+    s = Math.min(s, lat);
+    n = Math.max(n, lat);
+  }
+  return [w, s, e, n];
+}
+
+const EARTH_M = 6371008.8;
+const rad = (d: number) => (d * Math.PI) / 180;
+
+/** Abstand zweier Punkte in Metern (Haversine, wie `gpx._dist` auf dem Server). */
+export function haversine(a: LonLat, b: LonLat): number {
+  const dLat = rad(b[1] - a[1]);
+  const dLon = rad(b[0] - a[0]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[1])) * Math.cos(rad(b[1])) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_M * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Zurückgelegte Meter bis zu jedem Punkt der Linie; `[0, …, gesamt]`. */
+export function lineCumulative(line: LonLat[]): number[] {
+  const cum: number[] = [];
+  let d = 0;
+  line.forEach((p, i) => {
+    if (i > 0) d += haversine(line[i - 1], p);
+    cum.push(d);
+  });
+  return cum;
+}
+
+/**
+ * Punkt auf der Linie zu einer Distanz im Höhenprofil (Kopplung Profil ↔ Karte). Das Profil misst entlang der ganzen
+ * Aufzeichnung, die Linie ist vereinfacht und damit kürzer: Die Distanz wird auf die Länge der Linie skaliert, damit
+ * das Ende des Profils auf dem Ende der Linie landet.
+ */
+export function positionAtDistance(line: LonLat[], cum: number[], d: number, totalM: number): LonLat | null {
+  if (line.length === 0 || cum.length !== line.length) return null;
+  const lineM = cum[cum.length - 1];
+  if (line.length === 1 || lineM <= 0 || totalM <= 0) return line[0];
+  const target = Math.min(Math.max(d, 0), totalM) * (lineM / totalM);
+  let hi = cum.findIndex((c) => c >= target);
+  if (hi <= 0) return hi === 0 ? line[0] : line[line.length - 1];
+  const lo = hi - 1;
+  const span = cum[hi] - cum[lo];
+  const f = span > 0 ? (target - cum[lo]) / span : 0;
+  return [line[lo][0] + (line[hi][0] - line[lo][0]) * f, line[lo][1] + (line[hi][1] - line[lo][1]) * f];
+}
+
+/** Distanz und Höhe an einer Stelle des Profils; `fraction` 0 = Start, 1 = Ziel (Position des Fingers/Zeigers). */
+export function profileAt(profile: ProfilePoint[], fraction: number): { distance: number; ele: number } | null {
+  if (profile.length < 2) return null;
+  const start = profile[0][0];
+  const distance = start + Math.min(Math.max(fraction, 0), 1) * (profile[profile.length - 1][0] - start);
+  const hi = Math.max(1, profile.findIndex((p) => p[0] >= distance));
+  const [d0, e0] = profile[hi - 1];
+  const [d1, e1] = profile[hi];
+  const ele = d1 > d0 ? e0 + ((e1 - e0) * (distance - d0)) / (d1 - d0) : e1;
+  return { distance: distance - start, ele };
+}
+
+export type MapPlatform = 'ios' | 'android' | 'web';
+
+/**
+ * Link „Route planen“ zu einem Ort: öffnet die Kartenapp des Systems (iOS Apple Karten, Android `geo:`). Im Browser
+ * entscheidet das Gerät; am Desktop die Routenplanung von OpenStreetMap. Es wird nichts eingebettet.
+ */
+export function routePlanUrl(platform: MapPlatform, lat: number, lon: number, label: string, userAgent = ''): string {
+  const at = `${lat.toFixed(6)},${lon.toFixed(6)}`;
+  const apple = `https://maps.apple.com/?daddr=${at}&q=${encodeURIComponent(label)}`;
+  const geo = `geo:${at}?q=${at}(${encodeURIComponent(label)})`;
+  if (platform === 'ios') return apple;
+  if (platform === 'android') return geo;
+  if (/iPhone|iPad|iPod|Macintosh/.test(userAgent)) return apple;
+  if (/Android/.test(userAgent)) return geo;
+  return `https://www.openstreetmap.org/directions?route=%3B${encodeURIComponent(at)}`;
+}
+
 // ------------------------------------------------------------------------------------------------- Auswahl
 
 export interface OwnedAttachment {

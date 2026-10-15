@@ -83,6 +83,26 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
         "unavailable": sorted(club_config.unavailable(s)),
         # Anhänge, Bilder und Strecken nur mit Object Storage (CF_S3_*); ohne blendet die App alle Knöpfe dafür aus
         "attachments": s.s3.enabled,
+        "maps": _maps(s),
+    }
+
+
+OSM_ATTRIBUTION = "© OpenStreetMap-Mitwirkende"
+
+
+def _maps(s: Settings) -> dict | bool:
+    """Kartenkacheln vom eigenen Server (SPEC.md § 8.8); `false` = Strecken ohne Hintergrundkarte."""
+    m = s.maps
+    if not m.enabled:
+        return False
+    assets = _url(s.public_url, m.assets)
+    return {
+        "pmtiles": _url(s.public_url, m.pmtiles),
+        "glyphs": f"{assets}/fonts/{{fontstack}}/{{range}}.pbf",
+        "sprite": f"{assets}/sprites/v4",
+        "attribution": OSM_ATTRIBUTION,
+        "attribution_url": "https://www.openstreetmap.org/copyright",
+        "build": m.build or None,
     }
 
 

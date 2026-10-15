@@ -110,7 +110,6 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   - **Suche:** Synonyme („rad“ findet auch „Fahrrad“) und Neuindizierung im Hintergrund mit Statusanzeige.
   - **Protokoll:** jede Änderung in der Verwaltung, an Wartung und Hinweisen und in der Moderation mit Person, Zeit,
     Stand vorher und nachher; Filter nach Bereich und Zeitraum. Einträge bleiben zwei Jahre.
-  - „Mitgliederquelle“ steht als Platzhalter („nicht eingerichtet“).
 
 - **Mitgliederquelle easyVerein oder CSV.** Vereins-Admins richten unter Profil › Mitgliederquelle ein, woher die
   Mitglieder kommen. easyVerein wird stündlich abgeglichen und auf Knopfdruck; eine CSV-Datei (Vorlage zum Herunterladen)
@@ -123,6 +122,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Konten in Zitadel aus der Mitgliederquelle**: neue Mitglieder bekommen ein Konto mit bestätigter Adresse und auf Wunsch
   eine Willkommens-Mail, Adressänderungen werden übernommen, Ausgetretene gesperrt und bei Wiedereintritt entsperrt.
 - Benachrichtigung „Abgleich-Konflikt oder -Fehler“ an die Vereins-Admins (Mail und Glocke).
+- **Karten.** Strecken erscheinen auf einer Karte mit Start, Ziel und Zoom auf die ganze Strecke, auf Wunsch im
+  Vollbild; tippt man ins Höhenprofil, zeigt die Karte die Stelle samt Distanz und Höhe. Am Termin zeigt eine kleine
+  Karte den Vereinsort, bei Mitfahrten den Treffpunkt; „Route planen“ öffnet die Karten-App des Geräts. Die Karte kommt
+  vom Server des Vereins, kein fremder Kartendienst sieht, wer was anschaut. Ohne Netz bleibt es bei der Linie ohne
+  Hintergrund. In den Apps für iOS und Android braucht die Karte eine neue App-Version.
+- **PDF-Vorschau:** PDF-Anhänge zeigen ihre erste Seite statt eines Symbols.
+- **Vereinsort im Termin-Formular:** Beim Anlegen und Bearbeiten lässt sich ein Vereinsort wählen (der Freitext „Ort“
+  bleibt möglich); der Termin zeigt dann die Karte und „Route planen“.
 
 ### Geändert
 
@@ -143,6 +150,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 - Bei Terminen mit „Teilnehmerliste nur für Verantwortliche“ griff das Teilnehmerlimit nicht, die Warteliste rückte nicht
   nach und die Belegung zeigte falsche Zahlen, wenn ein Mitglied ohne Verantwortung zu- oder absagte.
+- Bearbeiten eines Termins in der App setzte einen gespeicherten Vereinsort zurück.
 
 ### Betrieb
 
@@ -150,6 +158,17 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   `gen-env.sh --s3-…`, `install.sh`, cloud-init und die OpenTofu-Vorlagen nehmen die Angaben auf, `check.sh` prüft die
   Verbindung. Ohne Angaben läuft alles wie bisher, die App blendet Anhänge aus. Im Testsystem speichert der optionale
   Dienst `s3` (VaultS3, Profil `s3`) die Dateien lokal. Siehe [docs/betrieb/anhaenge.md](docs/betrieb/anhaenge.md).
+- Karten sind optional: `deploy/maps.sh --region bw|de|de-alpen` (oder `--bbox`) lädt die Region einmalig in das Volume
+  `maps-data` (Baden-Württemberg rund 1 GB, Deutschland 7,4 GB; mit `--maxzoom 14` etwa die Hälfte), Caddy liefert sie
+  unter `/maps/` aus. Halbjährlich mit `--force` aktualisieren; `update.sh` lässt die Karte unberührt, `check.sh` prüft
+  sie. Siehe [docs/betrieb/karten.md](docs/betrieb/karten.md).
+- PDF-Vorschau im eigenen Dienst `pdfrender` (dasselbe Image, ohne Netz, ohne Geheimnisse, schreibgeschützt, ohne
+  Rechte, eigener Benutzer, Speicher- und Prozessgrenze); der Worker reicht die Dateien über ein tmpfs-Volume durch.
+  Läuft `pdfrender` nicht, gibt es keine Vorschau (Hinweis im Log des Workers und in `check.sh`), sonst läuft alles
+  weiter. `update.sh` startet ihn mit. Migration `0025` merkt sich den Zustand der Vorschau.
+- Karten nur vom eigenen Server: `CF_MAPS_PMTILES`/`CF_MAPS_ASSETS` als volle URL schalten die Karte ab (keine
+  IP-Adressen an Dritte). `maps.sh` legt die Kacheln als `basemap-<Build>.pmtiles` ab, löscht die alte Datei erst nach
+  dem Umschalten, pinnt `go-pmtiles` per Digest und prüft die Prüfsumme der Schriften und Symbole.
 
 ## [0.1.1] - 2026-10-14
 
