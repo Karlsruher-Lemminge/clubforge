@@ -108,6 +108,25 @@ def test_place_is_stored_kept_and_checked(client, owner, schwimmen):
     assert r.status_code == 422 and r.json()["detail"] == "Unbekannter Vereinsort"
 
 
+def test_rsvp_deadline_null_means_club_default(client, owner, schwimmen):
+    """Ältere Apps schicken `rsvp_deadline_min: null`: Vereinsstandard aus `event_defaults`, ohne ihn 0."""
+    def stored(eid):
+        with owner.connect() as c:
+            return c.execute(text("SELECT rsvp_deadline_min FROM event WHERE id = :e"), {"e": eid}).scalar_one()
+
+    eid, ada = create(client, owner, schwimmen, rsvp_deadline_min=None)
+    assert stored(eid) == 0
+    assert cmd(client, ada, "config.set", {"key": "event_defaults",
+                                           "value": {"rsvp_deadline_min": 120}}).status_code == 202
+    try:
+        eid, _ = create(client, owner, schwimmen, rsvp_deadline_min=None)
+        assert stored(eid) == 120
+        eid, _ = create(client, owner, schwimmen, rsvp_deadline_min=30)  # ein Wert gilt wie bisher
+        assert stored(eid) == 30
+    finally:
+        assert cmd(client, ada, "config.unset", {"key": "event_defaults"}).status_code == 202
+
+
 def test_time_change_for_all_keeps_identity_and_commitments(client, owner, schwimmen):
     eid, ada = create(client, owner, schwimmen)
     before = occurrences(owner, eid)

@@ -71,7 +71,9 @@ test('Karte am Termin: Strecke mit Grundkarte, Höhenprofil koppelt, Ort mit „
   await expect(place.locator('canvas')).toHaveCount(maps ? 1 : 0, { timeout: 30_000 });
 
   // Strecke hochladen (ohne Zeitstempel: kein Hinweis)
-  const tiles = maps ? tom.page.waitForResponse((r) => r.url().includes('/maps/basemap.pmtiles') && r.status() === 206, { timeout: 60_000 }) : null;
+  // Pfad aus dem Manifest: maps.sh legt basemap-<Build>.pmtiles ab, ältere Installationen haben basemap.pmtiles
+  const tilesPath = maps ? new URL(manifest.maps.pmtiles).pathname : '';
+  const tiles = maps ? tom.page.waitForResponse((r) => new URL(r.url()).pathname === tilesPath && r.status() === 206, { timeout: 60_000 }) : null;
   const gpxChooser = tom.page.waitForEvent('filechooser');
   await tom.page.getByTestId('occurrence-attach').click();
   await (await gpxChooser).setFiles({ name: 'Kartenrunde.gpx', mimeType: 'application/gpx+xml', buffer: gpx() });

@@ -14,7 +14,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import Connection, text
 
-from . import authz
+from . import authz, club_config
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import tx
@@ -67,7 +67,7 @@ class EventFields(BaseModel):
     min_participants: int | None = Field(default=None, ge=1, le=10_000)
     waitlist: bool = True
     allow_maybe: bool = True
-    rsvp_deadline_min: int = Field(default=0, ge=0, le=60 * 24 * 60)
+    rsvp_deadline_min: int | None = Field(default=0, ge=0, le=60 * 24 * 60)  # None: Vereinsstandard, sonst 0
     allow_decline_after_deadline: bool = True
     participants_visibility: Literal["all", "responsible"] = "all"
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
@@ -306,6 +306,9 @@ def _write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID
     if f.place_id is not None and conn.execute(text("SELECT 1 FROM place WHERE id = :p"),
                                                {"p": f.place_id}).first() is None:
         raise Problem(422, "invalid_command", "Unbekannter Vereinsort")
+    deadline = f.rsvp_deadline_min
+    if deadline is None:  # ältere Apps schicken null, wenn das Formular keinen Wert hatte
+        deadline = club_config.rsvp_deadline_min(club_config.load(conn))
     conn.execute(text("""
         UPDATE event SET title = :title, description = :description, location = :location, place_id = :place_id,
           all_day = :all_day, local_start = :local_start, duration_min = :duration_min, rrule = :rrule,
@@ -315,7 +318,8 @@ def _write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID
           allow_decline_after_deadline = :allow_decline_after_deadline,
           participants_visibility = :participants_visibility, color = :color,
           allow_guests = :allow_guests, max_guests = :max_guests, updated_at = now()
-        WHERE id = :id"""), {**f.model_dump(exclude={"rudel_ids", "invitee_ids", "responsible_ids"}), "id": event_id})
+        WHERE id = :id"""), {**f.model_dump(exclude={"rudel_ids", "invitee_ids", "responsible_ids"}), "id": event_id,
+                             "rsvp_deadline_min": deadline})
     added: list[UUID] = []
     for table, col, ids in (("event_rudel", "rudel_id", f.rudel_ids if f.visibility == "rudel" else []),
                             ("event_invitee", "member_id", f.invitee_ids if f.visibility == "private" else []),
