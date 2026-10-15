@@ -154,7 +154,7 @@ function RideCard(props: {
         {mine && active ? <Button testID={`ride-edit-${r.id}`} kind="secondary" label="Bearbeiten" onPress={props.onEdit} /> : null}
         {mine && r.status !== 'cancelled' ? <Button testID={`ride-cancel-${r.id}`} kind="ghost" color={t.danger} label="Absagen" onPress={props.onCancel} /> : null}
         {hasPlace && active ? (
-          <Button testID={`ride-place-${r.id}`} kind="ghost" label={showPlace ? 'Treffpunkt ausblenden' : 'Treffpunkt zeigen'} onPress={() => setShowPlace(!showPlace)} />
+          <Button testID={`ride-show-place-${r.id}`} kind="ghost" label={showPlace ? 'Treffpunkt ausblenden' : 'Treffpunkt zeigen'} onPress={() => setShowPlace(!showPlace)} />
         ) : null}
         {mine || r.i_ride ? (
           <IconButton testID={`ride-chat-${r.id}`} icon={MessageCircle} label="Chat zur Fahrt" onPress={() => router.push(`/chats/${rideChatId(r.id)}?ride=${r.id}`)} />

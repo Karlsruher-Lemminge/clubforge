@@ -88,6 +88,26 @@ def test_rudel_ids_zeigen_die_ziel_rudel_nur_bei_rudel_sichtbarkeit(client, owne
     assert rudel_ids() == []
 
 
+def test_place_is_stored_kept_and_checked(client, owner, schwimmen):
+    """F-EVT-09: Vereinsort (place_id) neben dem Freitext; Bearbeiten behält ihn, ein unbekannter wird abgelehnt."""
+    with owner.connect() as c:
+        place = c.execute(text("SELECT id FROM place ORDER BY name LIMIT 1")).scalar_one()
+
+    def stored(eid):
+        with owner.connect() as c:
+            return c.execute(text("SELECT place_id, location FROM event WHERE id = :e"), {"e": eid}).one()
+
+    eid, ada = create(client, owner, schwimmen, place_id=str(place), location="Halle 2")
+    assert tuple(stored(eid)) == (place, "Halle 2")
+    new = fields(schwimmen, next_weekday(2), place_id=str(place), title="Pytest-Serie mit Ort")
+    assert cmd(client, ada, "event.update", {"event_id": str(eid), "generation": generation(owner, eid),
+                                             "fields": new}).status_code == 202
+    assert stored(eid).place_id == place
+    r = cmd(client, ada, "event.create", {"id": str(uuid7()), **fields(schwimmen, next_weekday(2),
+                                                                         place_id=str(uuid7()))})
+    assert r.status_code == 422 and r.json()["detail"] == "Unbekannter Vereinsort"
+
+
 def test_time_change_for_all_keeps_identity_and_commitments(client, owner, schwimmen):
     eid, ada = create(client, owner, schwimmen)
     before = occurrences(owner, eid)

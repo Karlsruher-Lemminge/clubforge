@@ -20,6 +20,7 @@ interface EventFull {
   title: string;
   description: string | null;
   location: string | null;
+  place_id: string | null;
   local_start: string;
   duration_min: number;
   rrule: string | null;
@@ -104,6 +105,7 @@ export default function EditOccurrence() {
     title: ev.title,
     description: ev.description ?? '',
     location: ev.location ?? '',
+    place_id: ev.place_id,
     date: start.slice(0, 10),
     time: start.slice(11, 16),
     duration_min: ev.duration_min,

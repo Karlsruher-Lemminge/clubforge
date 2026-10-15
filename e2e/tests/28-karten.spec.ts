@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp, openOccurrence, ownerSql } from './helpers';
+import { gotoCalendar, openApp, openOccurrence, ownerSql } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -81,6 +81,7 @@ test('Karte am Termin: Strecke mit Grundkarte, Höhenprofil koppelt, Ort mit „
   if (maps) {
     // Grundkarte vom eigenen Server (Range-Requests), Namensnennung sichtbar (ODbL)
     const map = route.getByTestId('route-map');
+    await map.scrollIntoViewIfNeeded(); // die Karte lädt erst in Sichtweite
     await expect(map.locator('canvas')).toBeVisible({ timeout: 30_000 });
     await expect(map.getByTestId('map-attribution')).toHaveText('© OpenStreetMap-Mitwirkende');
     await expect(map.getByTestId('map-attribution')).toBeVisible();
@@ -111,5 +112,30 @@ test('Karte am Termin: Strecke mit Grundkarte, Höhenprofil koppelt, Ort mit „
   const preview = tom.page.getByTestId('file-preview').locator('img');
   await expect(preview).toHaveAttribute('src', /\/api\/v1\/files\/|X-Amz-Signature/, { timeout: 90_000 });
   await expect.poll(() => preview.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0), { timeout: 30_000 }).toBe(true);
+  await tom.ctx.close();
+});
+
+test('Vereinsort im Termin-Formular: Tom wählt ihn aus, der Termin zeigt Ort und „Route planen“', async ({ browser }) => {
+  const [place] = await ownerSql<{ id: string; name: string }>(`SELECT id, name FROM place WHERE lat IS NOT NULL AND archived_at IS NULL ORDER BY name LIMIT 1`);
+  const title = `E2E Ort ${Date.now()}`;
+  const date = new Date(Date.now() + 4 * 86_400_000).toISOString().slice(0, 10);
+  const tom = await openApp(browser, 'tom');
+  const t = tom.page;
+  await gotoCalendar(t);
+  await t.getByTestId('event-new-btn').click();
+  await t.getByTestId('ev-title').fill(title);
+  await t.getByTestId('ev-date').fill(date);
+  await t.getByTestId('ev-time').fill('18:00');
+  // Vereinsort wählen: füllt den leeren Freitext „Ort“ mit dem Namen (F-EVT-09)
+  await t.getByTestId(`ev-place-${place.id}`).click();
+  await expect(t.getByTestId('ev-location')).toHaveValue(place.name);
+  await t.locator('[data-testid^="ev-rudel-"]', { hasText: 'Schwimmen' }).first().click();
+  await t.getByTestId('ev-submit').click();
+  await expect(t.getByTestId('calendar')).toBeVisible();
+  await t.locator('[data-testid^="occ-"]', { hasText: title }).first().click();
+  await expect(t.getByTestId('occurrence')).toBeVisible();
+  await expect(t.getByTestId('occurrence-place').getByTestId('place-route')).toBeVisible();
+  const [ev] = await ownerSql<{ place_id: string }>(`SELECT place_id FROM event WHERE title = $1`, [title]);
+  expect(ev.place_id).toBe(place.id);
   await tom.ctx.close();
 });

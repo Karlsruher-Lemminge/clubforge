@@ -90,6 +90,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   vom Server des Vereins, kein fremder Kartendienst sieht, wer was anschaut. Ohne Netz bleibt es bei der Linie ohne
   Hintergrund. In den Apps für iOS und Android braucht die Karte eine neue App-Version.
 - **PDF-Vorschau:** PDF-Anhänge zeigen ihre erste Seite statt eines Symbols.
+- **Vereinsort im Termin-Formular:** Beim Anlegen und Bearbeiten lässt sich ein Vereinsort wählen (der Freitext „Ort“
+  bleibt möglich); der Termin zeigt dann die Karte und „Route planen“.
 
 ### Geändert
 
@@ -102,6 +104,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 - Bei Terminen mit „Teilnehmerliste nur für Verantwortliche“ griff das Teilnehmerlimit nicht, die Warteliste rückte nicht
   nach und die Belegung zeigte falsche Zahlen, wenn ein Mitglied ohne Verantwortung zu- oder absagte.
+- Bearbeiten eines Termins in der App setzte einen gespeicherten Vereinsort zurück.
 
 ### Betrieb
 
