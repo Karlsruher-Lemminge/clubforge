@@ -9,6 +9,7 @@ import { type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel } from '../
 import { useMe } from '../../src/session';
 import { Avatar, Button, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Section, StatusPill } from '../../src/ui/kit';
 import { VISIBILITY } from '../../src/ui/rudel-meta';
+import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useTheme } from '../../src/ui/theme';
 
@@ -39,6 +40,7 @@ function Groups({ rows, render }: { rows: RudelRow[]; render: (r: RudelRow) => R
 export default function RudelList() {
   const t = useTheme();
   const g = useTerms();
+  const M = useAllTerms().member;
   const me = useMe();
   const db = usePowerSync();
   const mine = useMyRudel();
@@ -55,7 +57,7 @@ export default function RudelList() {
       onPress={() => router.push(`/rudel/${r.id}`)}
       leading={<Avatar name={r.name} color={r.color} size={40} />}
       title={r.name}
-      subtitle={`${r.member_count} Mitglieder${r.last_message_at ? `, zuletzt ${fmtDay(r.last_message_at)} ${fmtTime(r.last_message_at)}` : ''}`}
+      subtitle={`${r.member_count} ${M.other}${r.last_message_at ? `, zuletzt ${fmtDay(r.last_message_at)} ${fmtTime(r.last_message_at)}` : ''}`}
       trailing={r.my_role === 'admin' ? <StatusPill label="Admin" color={t.primary} /> : undefined}
     />
   );
@@ -85,7 +87,7 @@ export default function RudelList() {
               chevron={false}
               leading={<Avatar name={r.name} color={r.color} size={40} />}
               title={r.name}
-              subtitle={`${r.member_count} Mitglieder, ${VISIBILITY[r.visibility].label}`}
+              subtitle={`${r.member_count} ${M.other}, ${VISIBILITY[r.visibility].label}`}
               trailing={
                 r.request_status === 'pending' ? (
                   <StatusPill testID={`requested-${r.id}`} label="Angefragt" color={t.waitlist} />

@@ -1,11 +1,16 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from sqlalchemy import text
 
 from . import (
     auth,
     chats,
+    club_admin,
+    club_config,
     commands,
     events,
+    files,
     ical,
     integrations,
     mail,
@@ -22,12 +27,20 @@ from .config import SERVER_VERSION
 from .db import tx
 from .errors import Problem, problem_handler
 
-app = FastAPI(title="Clubforge", version=SERVER_VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    files.ensure_bucket()  # Anhänge: Bucket anlegen, falls er fehlt (VaultS3); ohne S3 nichts
+    yield
+
+
+app = FastAPI(title="Clubforge", version=SERVER_VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json",
+              lifespan=lifespan)
 app.add_exception_handler(Problem, problem_handler)
 app.include_router(auth.router)
 app.include_router(commands.router)
 app.include_router(search.router)
-app.include_router(ical.router)
+app.include_router(ical.router, dependencies=[club_config.module_gate("ical")])
 app.include_router(events.router)
 app.include_router(chats.router)
 app.include_router(profile.router)
@@ -36,10 +49,14 @@ app.include_router(version.router)
 app.include_router(push.router)
 app.include_router(mail.router)
 app.include_router(moderation.router)
-app.include_router(news.router)
 app.include_router(integrations.router)
 # Integrations-API: eigene Anwendung mit eigener OpenAPI-Beschreibung (/api/v1/integration/openapi.json)
 app.mount("/api/v1/integration", integrations.api)
+app.include_router(news.router, dependencies=[club_config.module_gate("news")])
+# ohne S3 antwortet files selbst mit 503 `attachments_off`; der Schalter der Verwaltung gilt zusätzlich
+app.include_router(files.router, dependencies=[club_config.module_gate("attachments", switch_only=True)])
+# Admin-Bereich (F-ADM): Mitglieder, Logos
+app.include_router(club_admin.router)
 
 
 @app.get("/api/v1/healthz")

@@ -48,7 +48,7 @@ export default function NewChat() {
                 testID={`dm-person-${m.id}`}
                 chevron={false}
                 onPress={m.blocked ? undefined : () => toggle(m.id, m.display_name)}
-                leading={<Avatar name={m.display_name} color={m.avatar_color} />}
+                leading={<Avatar id={m.id} name={m.display_name} color={m.avatar_color} />}
                 title={m.display_name}
                 trailing={m.blocked ? <StatusPill label="blockiert" color={t.declined} /> : chosen.some((c) => c.id === m.id) ? <StatusPill label="ausgewählt" color={t.primary} /> : undefined}
               />

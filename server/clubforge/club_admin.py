@@ -1,0 +1,570 @@
+"""Verwaltung für Vereins-Admins (SPEC.md § 3.14): Abteilungen (F-ADM-01), Vereinsrollen (F-ADM-02), Mitglieder
+(F-ADM-05), Orte (F-ADM-07), Neuindizierung der Suche (F-ADM-08), Audit-Log (F-ADM-09) und Logos (Marke im
+Admin-Bereich).
+
+Schreiben über Commands, nur Vereins-Admins; jede Aktion schreibt einen Audit-Eintrag (`club_config.audit`). Was nicht
+alle Mitglieder sehen dürfen (E-Mail-Adressen, letzte Anmeldung, Sitzungen), liefert REST nur online an Admins
+(`/api/v1/admin/members`). Rudel selbst verwalten die vorhandenen `rudel.*`-Commands (Vereins-Admins dürfen dort alles).
+"""
+
+import hashlib
+import re
+from datetime import datetime
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Request, Response
+from pydantic import BaseModel, Field, StringConstraints
+from sqlalchemy import Connection, text
+
+from . import authz, svg
+from .auth import CurrentPrincipal
+from .club_config import audit
+from .db import engine, tx
+from .errors import Problem
+from .ids import stable, uuid7
+from .outbox import emit
+
+router = APIRouter(prefix="/api/v1")
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+
+
+def _admin(conn: Connection, actor: UUID) -> None:
+    if not authz.db_is_club_admin(conn, actor):
+        raise Problem(403, "forbidden", "Nur Vereins-Admins dürfen das")
+
+
+def _row(conn: Connection, table: str, rid: UUID, cols: str) -> dict:
+    row = conn.execute(text(f"SELECT {cols} FROM {table} WHERE id = :id FOR UPDATE"), {"id": rid}).mappings().first()
+    if row is None:
+        raise Problem(404, "not_found", "Nicht gefunden")
+    return {k: (str(v) if isinstance(v, UUID) else v) for k, v in row.items()}
+
+
+def _unique(conn: Connection, table: str, name: str, rid: UUID) -> None:
+    if conn.execute(text(f"SELECT 1 FROM {table} WHERE lower(name) = lower(:n) AND id <> :id"),
+                    {"n": name, "id": rid}).first():
+        raise Problem(409, "name_taken", f"„{name}“ gibt es schon")
+
+
+# ---------------------------------------------------------------- Abteilungen (F-ADM-01)
+
+class DepartmentCreate(BaseModel):
+    id: UUID
+    name: Name
+
+
+class DepartmentUpdate(BaseModel):
+    id: UUID
+    name: Name
+
+
+class DepartmentSort(BaseModel):
+    ids: list[UUID] = Field(min_length=1, max_length=100)
+
+
+def department_create(conn: Connection, actor: UUID, cmd: DepartmentCreate) -> dict:
+    _admin(conn, actor)
+    if conn.execute(text("SELECT 1 FROM department WHERE id = :id"), {"id": cmd.id}).first():
+        return {"id": str(cmd.id)}
+    _unique(conn, "department", cmd.name, cmd.id)
+    sort = conn.execute(text("SELECT coalesce(max(sort), 0) + 1 FROM department")).scalar()
+    conn.execute(text("INSERT INTO department (id, name, sort) VALUES (:id, :n, :s)"),
+                 {"id": cmd.id, "n": cmd.name, "s": sort})
+    audit(conn, actor, "department.create", "department", cmd.id, after={"name": cmd.name})
+    return {"id": str(cmd.id)}
+
+
+def department_update(conn: Connection, actor: UUID, cmd: DepartmentUpdate) -> dict:
+    _admin(conn, actor)
+    before = _row(conn, "department", cmd.id, "name")
+    _unique(conn, "department", cmd.name, cmd.id)
+    conn.execute(text("UPDATE department SET name = :n, updated_at = now() WHERE id = :id"),
+                 {"id": cmd.id, "n": cmd.name})
+    audit(conn, actor, "department.update", "department", cmd.id, before=before, after={"name": cmd.name})
+    return {"id": str(cmd.id)}
+
+
+def department_sort(conn: Connection, actor: UUID, cmd: DepartmentSort) -> dict:
+    """Reihenfolge wie übergeben; nicht genannte Abteilungen kommen danach."""
+    _admin(conn, actor)
+    before = [str(i) for i in conn.execute(text("SELECT id FROM department ORDER BY sort, name")).scalars()]
+    order = list(dict.fromkeys(str(i) for i in cmd.ids)) + [i for i in before if i not in {str(x) for x in cmd.ids}]
+    for pos, did in enumerate(order, start=1):
+        conn.execute(text("UPDATE department SET sort = :s, updated_at = now() WHERE id = :id AND sort <> :s"),
+                     {"id": did, "s": pos})
+    audit(conn, actor, "department.sort", "department", None, before=before, after=order)
+    return {"ids": order}
+
+
+# ---------------------------------------------------------------- Vereinsrollen (F-ADM-02)
+
+class RoleCreate(BaseModel):
+    id: UUID
+    name: Name
+    description: Text | None = None
+    show_in_profile: bool = True
+    may_send_important: bool = False  # darf Neuigkeiten als „Wichtig“ senden (F-NEWS-01)
+
+
+class RoleUpdate(BaseModel):
+    id: UUID
+    name: Name
+    description: Text | None = None
+    show_in_profile: bool
+    may_send_important: bool
+
+
+class RoleRef(BaseModel):
+    id: UUID
+
+
+class MemberRoles(BaseModel):
+    member_id: UUID
+    role_ids: list[UUID] = Field(max_length=50)
+
+
+ROLE_COLS = "name, description, show_in_profile, may_send_important"
+
+
+def role_create(conn: Connection, actor: UUID, cmd: RoleCreate) -> dict:
+    _admin(conn, actor)
+    if conn.execute(text("SELECT 1 FROM club_role WHERE id = :id"), {"id": cmd.id}).first():
+        return {"id": str(cmd.id)}
+    _unique(conn, "club_role", cmd.name, cmd.id)
+    conn.execute(text("""INSERT INTO club_role (id, name, description, show_in_profile, may_send_important)
+                         VALUES (:id, :n, :d, :p, :i)"""),
+                 {"id": cmd.id, "n": cmd.name, "d": cmd.description or None, "p": cmd.show_in_profile,
+                  "i": cmd.may_send_important})
+    audit(conn, actor, "club_role.create", "club_role", cmd.id, after=cmd.model_dump(mode="json", exclude={"id"}))
+    return {"id": str(cmd.id)}
+
+
+def role_update(conn: Connection, actor: UUID, cmd: RoleUpdate) -> dict:
+    _admin(conn, actor)
+    before = _row(conn, "club_role", cmd.id, ROLE_COLS)
+    _unique(conn, "club_role", cmd.name, cmd.id)
+    conn.execute(text("""UPDATE club_role SET name = :n, description = :d, show_in_profile = :p,
+                                              may_send_important = :i, updated_at = now() WHERE id = :id"""),
+                 {"id": cmd.id, "n": cmd.name, "d": cmd.description or None, "p": cmd.show_in_profile,
+                  "i": cmd.may_send_important})
+    audit(conn, actor, "club_role.update", "club_role", cmd.id, before=before,
+          after=cmd.model_dump(mode="json", exclude={"id"}))
+    return {"id": str(cmd.id)}
+
+
+def role_delete(conn: Connection, actor: UUID, cmd: RoleRef) -> dict:
+    _admin(conn, actor)
+    before = conn.execute(text(f"SELECT {ROLE_COLS} FROM club_role WHERE id = :id"), {"id": cmd.id}).mappings().first()
+    if before is None:
+        return {"id": str(cmd.id)}  # schon gelöscht
+    holders = conn.execute(text("SELECT count(*) FROM cf_admin_member_roles() WHERE club_role_id = :id"),
+                           {"id": cmd.id}).scalar()
+    conn.execute(text("SELECT cf_delete_club_role(:id)"), {"id": cmd.id})
+    audit(conn, actor, "club_role.delete", "club_role", cmd.id, before={**before, "members": holders})
+    return {"id": str(cmd.id)}
+
+
+def member_set_roles(conn: Connection, actor: UUID, cmd: MemberRoles) -> dict:
+    _admin(conn, actor)
+    _member(conn, cmd.member_id)
+    roles = sorted({str(r) for r in cmd.role_ids})
+    known = {str(r) for r in conn.execute(text("SELECT id FROM club_role WHERE id = ANY(:r)"),
+                                          {"r": roles}).scalars()}
+    if missing := [r for r in roles if r not in known]:
+        raise Problem(422, "invalid_command", f"Unbekannte Rolle {missing[0]}")
+    before = sorted(str(r) for r in conn.execute(
+        text("SELECT club_role_id FROM cf_admin_member_roles() WHERE member_id = :m"), {"m": cmd.member_id}).scalars())
+    if before != roles:
+        conn.execute(text("SELECT cf_set_member_roles(:m, CAST(:r AS uuid[]))"), {"m": cmd.member_id, "r": roles})
+        audit(conn, actor, "member.set_roles", "member", cmd.member_id, before=before, after=roles)
+    return {"member_id": str(cmd.member_id), "role_ids": roles}
+
+
+# ---------------------------------------------------------------- Mitglieder (F-ADM-05)
+
+class MemberAdmin(BaseModel):
+    member_id: UUID
+    admin: bool
+
+
+class MemberRef(BaseModel):
+    member_id: UUID
+
+
+def _member(conn: Connection, mid: UUID):
+    row = conn.execute(text("SELECT id, status, is_club_admin, app_blocked_at FROM member WHERE id = :id"),
+                       {"id": mid}).first()
+    if row is None:
+        raise Problem(404, "not_found", "Mitglied nicht gefunden")
+    return row
+
+
+def member_set_club_admin(conn: Connection, actor: UUID, cmd: MemberAdmin) -> dict:
+    """Vereins-Admin ja/nein. Die letzte aktive, nicht gesperrte Admin-Person kann das Recht nicht abgeben (sonst kann
+    niemand mehr verwalten); die Sperre auf allen Admin-Zeilen verhindert, dass sich zwei gleichzeitig entziehen."""
+    _admin(conn, actor)
+    m = _member(conn, cmd.member_id)
+    if m.is_club_admin == cmd.admin:
+        return {"member_id": str(cmd.member_id), "admin": cmd.admin}
+    if cmd.admin and m.status != "active":
+        raise Problem(409, "member_inactive", "Nur aktive Mitglieder können Vereins-Admin werden")
+    if cmd.admin and m.app_blocked_at is not None:
+        raise Problem(409, "member_blocked", "Gesperrte Personen können nicht Vereins-Admin werden")
+    if not cmd.admin:
+        admins = conn.execute(text("""SELECT id FROM member WHERE is_club_admin AND status = 'active'
+                                        AND app_blocked_at IS NULL ORDER BY id FOR UPDATE""")).scalars().all()
+        if admins == [cmd.member_id]:
+            raise Problem(409, "last_admin", "Das ist die letzte Vereins-Admin-Person")
+    conn.execute(text("UPDATE member SET is_club_admin = :a, updated_at = now() WHERE id = :id"),
+                 {"id": cmd.member_id, "a": cmd.admin})
+    audit(conn, actor, "member.set_club_admin", "member", cmd.member_id, before={"admin": not cmd.admin},
+          after={"admin": cmd.admin})
+    return {"member_id": str(cmd.member_id), "admin": cmd.admin}
+
+
+def member_end_sessions(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
+    """Alle Sitzungen beenden: Refresh scheitert sofort, Zugriffstoken prüft die Sitzung bei jedem Aufruf (auth.py);
+    der Sync läuft höchstens bis zum Ablauf des Tokens (5 Minuten) weiter."""
+    _admin(conn, actor)
+    _member(conn, cmd.member_id)
+    n = conn.execute(text("""UPDATE session SET revoked_at = now(), revoked_reason = 'admin'
+                             WHERE member_id = :m AND revoked_at IS NULL"""), {"m": cmd.member_id}).rowcount
+    if n:
+        audit(conn, actor, "member.end_sessions", "member", cmd.member_id, after={"sessions": n})
+    return {"member_id": str(cmd.member_id), "ended": n}
+
+
+class MemberAppAccess(BaseModel):
+    member_id: UUID
+    blocked: bool
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)] | None = None
+
+
+def member_set_app_access(conn: Connection, actor: UUID, cmd: MemberAppAccess) -> dict:
+    """App sperren oder entsperren (F-ADM-05) über `cf_set_app_access` aus der Moderation: gesperrt heißt keine
+    Anmeldung, keine Sitzung, kein Sync. Die Sperre steht wie bei der Moderation als Maßnahme `block` (ohne Meldung)
+    in member_sanction. Vereins-Admins lassen sich nicht sperren (erst das Recht entziehen). Entsperren hebt alle
+    offenen Sperren auf, auch die aus Meldungen, und auch dann, wenn `app_blocked_at` schon leer ist."""
+    _admin(conn, actor)
+    if cmd.member_id == actor:
+        raise Problem(403, "forbidden", "Dich selbst kannst du nicht sperren")
+    m = conn.execute(text("SELECT app_blocked_at, is_club_admin FROM member WHERE id = :id FOR UPDATE"),
+                     {"id": cmd.member_id}).one_or_none()
+    if m is None:
+        raise Problem(404, "not_found", "Mitglied nicht gefunden")
+    if cmd.blocked:
+        if m.app_blocked_at is not None:
+            return {"member_id": str(cmd.member_id), "blocked": True}
+        if m.is_club_admin:
+            raise Problem(409, "member_is_admin", "Vereins-Admins lassen sich nicht sperren; erst das Recht entziehen")
+        if not cmd.reason:
+            raise Problem(422, "invalid_command", "Bitte einen Grund angeben")
+        sid = uuid7()
+        conn.execute(text("""INSERT INTO member_sanction (id, member_id, kind, reason, created_by)
+                             VALUES (:id, :m, 'block', :r, :a)"""),
+                     {"id": sid, "m": cmd.member_id, "r": cmd.reason, "a": actor})
+        emit(conn, "SanctionImposed", "member_sanction", sid, actor,
+             {"id": sid, "member_id": cmd.member_id, "kind": "block", "rudel_id": None, "until": None,
+              "reason": cmd.reason})
+        after: dict = {"blocked": True, "reason": cmd.reason, "sanction": str(sid)}
+    else:
+        lifted = conn.execute(text("""UPDATE member_sanction SET lifted_at = now(), lifted_by = :a, updated_at = now()
+                                      WHERE member_id = :m AND kind = 'block' AND lifted_at IS NULL RETURNING id"""),
+                              {"m": cmd.member_id, "a": actor}).scalars().all()
+        if m.app_blocked_at is None and not lifted:
+            return {"member_id": str(cmd.member_id), "blocked": False}
+        for sid in lifted:
+            emit(conn, "SanctionLifted", "member_sanction", sid, actor, {"member_id": cmd.member_id, "kind": "block"})
+        after = {"blocked": False, "lifted": [str(x) for x in lifted]}
+    if not conn.execute(text("SELECT cf_set_app_access(:m, :b, :r)"),
+                        {"m": cmd.member_id, "b": cmd.blocked, "r": cmd.reason if cmd.blocked else None}).scalar():
+        raise Problem(403, "forbidden", "Nur Vereins-Admins dürfen das")
+    audit(conn, actor, "member.set_app_access", "member", cmd.member_id,
+          before={"blocked": m.app_blocked_at is not None}, after=after)
+    return {"member_id": str(cmd.member_id), "blocked": cmd.blocked}
+
+
+# ---------------------------------------------------------------- Orte (F-ADM-07)
+
+class PlaceCreate(BaseModel):
+    id: UUID
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    address: Text | None = None
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
+
+
+class PlaceUpdate(PlaceCreate):
+    pass
+
+
+class PlaceRef(BaseModel):
+    id: UUID
+
+
+PLACE_COLS = "name, address, lat, lon, archived_at"
+
+
+def _place_values(cmd: PlaceCreate) -> dict:
+    return {"id": cmd.id, "n": cmd.name, "a": cmd.address or None, "lat": cmd.lat, "lon": cmd.lon}
+
+
+def place_create(conn: Connection, actor: UUID, cmd: PlaceCreate) -> dict:
+    _admin(conn, actor)
+    if conn.execute(text("SELECT 1 FROM place WHERE id = :id"), {"id": cmd.id}).first():
+        return {"id": str(cmd.id)}
+    conn.execute(text("""INSERT INTO place (id, name, address, lat, lon, created_by)
+                         VALUES (:id, :n, :a, :lat, :lon, :by)"""), {**_place_values(cmd), "by": actor})
+    audit(conn, actor, "place.create", "place", cmd.id, after=cmd.model_dump(mode="json", exclude={"id"}))
+    return {"id": str(cmd.id)}
+
+
+def place_update(conn: Connection, actor: UUID, cmd: PlaceUpdate) -> dict:
+    _admin(conn, actor)
+    before = _row(conn, "place", cmd.id, PLACE_COLS)
+    conn.execute(text("""UPDATE place SET name = :n, address = :a, lat = :lat, lon = :lon, updated_at = now()
+                         WHERE id = :id"""), _place_values(cmd))
+    audit(conn, actor, "place.update", "place", cmd.id, before=_jsonable(before),
+          after=cmd.model_dump(mode="json", exclude={"id"}))
+    return {"id": str(cmd.id)}
+
+
+def place_delete(conn: Connection, actor: UUID, cmd: PlaceRef) -> dict:
+    """Löschen nur, wenn kein Event und keine Fahrt den Ort nutzt; sonst archivieren (bleibt an alten Terminen)."""
+    _admin(conn, actor)
+    if not conn.execute(text("SELECT 1 FROM place WHERE id = :id"), {"id": cmd.id}).first():
+        return {"id": str(cmd.id)}
+    before = _row(conn, "place", cmd.id, PLACE_COLS)
+    used = conn.execute(text("""SELECT EXISTS (SELECT 1 FROM event WHERE place_id = :id)
+                                    OR EXISTS (SELECT 1 FROM ride WHERE place_id = :id)"""), {"id": cmd.id}).scalar()
+    if used:
+        raise Problem(409, "place_in_use", "Der Ort wird verwendet; archivieren statt löschen")
+    conn.execute(text("DELETE FROM place WHERE id = :id"), {"id": cmd.id})
+    audit(conn, actor, "place.delete", "place", cmd.id, before=_jsonable(before))
+    return {"id": str(cmd.id)}
+
+
+def place_archive(conn: Connection, actor: UUID, cmd: PlaceRef) -> dict:
+    _admin(conn, actor)
+    before = _row(conn, "place", cmd.id, PLACE_COLS)
+    if before["archived_at"] is None:
+        conn.execute(text("UPDATE place SET archived_at = now(), updated_at = now() WHERE id = :id"), {"id": cmd.id})
+        audit(conn, actor, "place.archive", "place", cmd.id, before=_jsonable(before))
+    return {"id": str(cmd.id)}
+
+
+def _jsonable(d: dict) -> dict:
+    return {k: v.isoformat() if isinstance(v, datetime) else v for k, v in d.items()}
+
+
+# ---------------------------------------------------------------- Suche (F-ADM-08)
+
+class Empty(BaseModel):
+    pass
+
+
+def search_reindex(conn: Connection, actor: UUID, cmd: Empty) -> dict:
+    """Auftrag an den Worker (reindex.py); der Eintrag im Audit-Log ist der Auftrag selbst."""
+    _admin(conn, actor)
+    audit(conn, actor, "search.reindex", "search", None)
+    return {"queued": True}
+
+
+HANDLERS: dict = {
+    "department.create": (DepartmentCreate, department_create),
+    "department.update": (DepartmentUpdate, department_update),
+    "department.sort": (DepartmentSort, department_sort),
+    "club_role.create": (RoleCreate, role_create),
+    "club_role.update": (RoleUpdate, role_update),
+    "club_role.delete": (RoleRef, role_delete),
+    "member.set_roles": (MemberRoles, member_set_roles),
+    "member.set_club_admin": (MemberAdmin, member_set_club_admin),
+    "member.end_sessions": (MemberRef, member_end_sessions),
+    "member.set_app_access": (MemberAppAccess, member_set_app_access),
+    "place.create": (PlaceCreate, place_create),
+    "place.update": (PlaceUpdate, place_update),
+    "place.delete": (PlaceRef, place_delete),
+    "place.archive": (PlaceRef, place_archive),
+    "search.reindex": (Empty, search_reindex),
+}
+
+
+# ---------------------------------------------------------------- REST: Mitglieder
+
+class AdminMember(BaseModel):
+    id: str
+    display_name: str
+    email: str | None
+    status: str
+    is_club_admin: bool
+    role_ids: list[str]
+    rudel: list[str]
+    last_login_at: datetime | None
+    sessions: int
+    app_blocked_at: datetime | None
+    app_blocked_reason: str | None
+    # offene Sperren (Maßnahme `block`), für die Rückfrage beim Entsperren
+    blocks: list[dict]
+
+
+@router.get("/admin/members")
+def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int = 0) -> dict:
+    """Mitgliederliste für Admins (F-ADM-05): Suche über Name und E-Mail, Status (nur lesbar), Rollen, Rudel (soweit
+    für die Admin-Person sichtbar), letzte Anmeldung und offene Sitzungen."""
+    limit = max(1, min(limit, 200))
+    with tx(p.member_id) as conn:
+        _admin(conn, p.member_id)
+        pattern = f"%{q.strip().lower()}%"
+        total = conn.execute(text("""SELECT count(*) FROM member
+                                     WHERE lower(display_name) LIKE :q OR lower(coalesce(email, '')) LIKE :q"""),
+                             {"q": pattern}).scalar()
+        rows = conn.execute(
+            text("""SELECT m.id, m.display_name, m.email, m.status, m.is_club_admin, m.app_blocked_at,
+                           m.app_blocked_reason,
+                           coalesce((SELECT jsonb_agg(jsonb_build_object('id', b.id, 'reason', b.reason,
+                                                                         'report_id', b.report_id,
+                                                                         'created_at', b.created_at)
+                                                      ORDER BY b.created_at)
+                                     FROM member_sanction b WHERE b.member_id = m.id AND b.kind = 'block'
+                                       AND b.lifted_at IS NULL), '[]'::jsonb) AS blocks,
+                           (SELECT max(s.last_used_at) FROM session s WHERE s.member_id = m.id) AS last_login_at,
+                           (SELECT count(*) FROM session s WHERE s.member_id = m.id AND s.revoked_at IS NULL
+                              AND s.expires_at > now()) AS sessions,
+                           ARRAY(SELECT r.club_role_id::text FROM cf_admin_member_roles() r
+                                 WHERE r.member_id = m.id ORDER BY 1) AS role_ids,
+                           ARRAY(SELECT g.name FROM rudel_membership x JOIN rudel g ON g.id = x.rudel_id
+                                 WHERE x.member_id = m.id AND g.kind <> 'all_members' AND g.archived_at IS NULL
+                                 ORDER BY g.name) AS rudel
+                    FROM member m
+                    WHERE lower(m.display_name) LIKE :q OR lower(coalesce(m.email, '')) LIKE :q
+                    ORDER BY m.status <> 'active', lower(m.display_name), m.id
+                    LIMIT :n OFFSET :o"""),
+            {"q": pattern, "n": limit, "o": max(0, offset)}).mappings().all()
+    return {"total": total,
+            "members": [AdminMember(**{**r, "id": str(r["id"]), "role_ids": list(r["role_ids"]),
+                                       "rudel": list(r["rudel"])}) for r in rows]}
+
+
+# ---------------------------------------------------------------- REST: Audit-Log (F-ADM-09)
+
+class AuditEntry(BaseModel):
+    id: str
+    at: datetime
+    actor_id: str | None
+    actor_name: str | None
+    action: str
+    target_type: str | None
+    target_id: str | None
+    rudel_id: str | None
+    before: Any
+    after: Any
+    note: str | None
+
+
+@router.get("/admin/audit")
+def admin_audit(p: CurrentPrincipal, action: str = "", actor_id: UUID | None = None, target_type: str = "",
+                target_id: UUID | None = None, since: datetime | None = None, until: datetime | None = None,
+                limit: int = 50, offset: int = 0) -> dict:
+    """Audit-Log für Vereins-Admins, neueste zuerst. `action` filtert per Präfix („member.“, „report.decide“); Lesen
+    erlaubt RLS nur Vereins-Admins. Aufbewahrung 2 Jahre (moderation.housekeeping)."""
+    limit = max(1, min(limit, 200))
+    where = ["(:act = '' OR a.action LIKE :act || '%')", "(CAST(:actor AS uuid) IS NULL OR a.actor_id = :actor)",
+             "(:tt = '' OR a.target_type = :tt)", "(CAST(:tid AS uuid) IS NULL OR a.target_id = :tid)",
+             "(CAST(:since AS timestamptz) IS NULL OR a.at >= :since)",
+             "(CAST(:until AS timestamptz) IS NULL OR a.at < :until)"]
+    params = {"act": action.strip(), "actor": actor_id, "tt": target_type.strip(), "tid": target_id,
+              "since": since, "until": until}
+    with tx(p.member_id) as conn:
+        _admin(conn, p.member_id)
+        cond = " AND ".join(where)
+        total = conn.execute(text(f"SELECT count(*) FROM audit_log a WHERE {cond}"), params).scalar()
+        rows = conn.execute(
+            text(f"""SELECT a.id, a.at, a.actor_id, m.display_name AS actor_name, a.action, a.target_type,
+                            a.target_id, a.rudel_id, a.before, a.after, a.note
+                     FROM audit_log a LEFT JOIN member m ON m.id = a.actor_id
+                     WHERE {cond} ORDER BY a.at DESC, a.id DESC LIMIT :n OFFSET :o"""),
+            {**params, "n": limit, "o": max(0, offset)}).mappings().all()
+        actions = conn.execute(text("SELECT DISTINCT action FROM audit_log ORDER BY 1")).scalars().all()
+    ids = ("id", "actor_id", "target_id", "rudel_id")
+    return {"total": total, "actions": actions,
+            "entries": [AuditEntry(**{**r, **{k: None if r[k] is None else str(r[k]) for k in ids}}) for r in rows]}
+
+
+# ---------------------------------------------------------------- REST: Logos
+
+MAX_ASSET = 512 * 1024
+
+
+def sniff(data: bytes) -> str | None:
+    """Dateityp nach Inhalt (nicht nach Angabe des Browsers); SVG nur nach der Positivliste in svg.py."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    if data.startswith(b"\x00\x00\x01\x00"):
+        return "image/x-icon"
+    head = data[:1024].lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+    if (head.startswith(b"<svg") or head.startswith(b"<?xml")) and b"<svg" in data[:4096].lower():
+        return None if svg.check(data) else "image/svg+xml"
+    return None
+
+
+async def _read_body(request: Request, limit: int) -> bytes:
+    """Body höchstens bis `limit` lesen; größere Uploads brechen ab, ohne sie ganz in den Speicher zu holen."""
+    if int(request.headers.get("content-length") or 0) > limit:
+        raise Problem(413, "too_large", "Die Datei darf höchstens 512 KB groß sein")
+    buf = bytearray()
+    async for chunk in request.stream():
+        buf += chunk
+        if len(buf) > limit:
+            raise Problem(413, "too_large", "Die Datei darf höchstens 512 KB groß sein")
+    return bytes(buf)
+
+
+@router.post("/admin/assets", status_code=201)
+async def upload_asset(request: Request, p: CurrentPrincipal) -> dict:
+    """Logo oder Favicon hochladen (Rohdaten im Body, höchstens 512 KB). Die Marke verweist danach per `sha256` darauf
+    (Command `config.set` mit Schlüssel `brand`). Erst das Recht, dann der Body."""
+    with tx(p.member_id) as conn:
+        _admin(conn, p.member_id)
+    data = await _read_body(request, MAX_ASSET)
+    if not data:
+        raise Problem(415, "unsupported_type", "Die Datei ist leer")
+    ctype = sniff(data)
+    if ctype is None:
+        why = svg.check(data) if b"<svg" in data[:4096].lower() else None
+        raise Problem(415, "unsupported_type", f"SVG nicht angenommen ({why}); bitte als einfaches SVG ohne Skripte, "
+                      "Editor-Daten und Verweise nach außen exportieren oder als PNG" if why else
+                      "Bitte ein Bild als PNG, JPEG, WebP, SVG (ohne Skripte) oder ICO")
+    sha = hashlib.sha256(data).hexdigest()
+    with tx(p.member_id) as conn:
+        _admin(conn, p.member_id)
+        if not conn.execute(text("SELECT 1 FROM club_asset WHERE sha256 = :s"), {"s": sha}).first():
+            aid = stable("club_asset", sha)
+            conn.execute(text("""INSERT INTO club_asset (id, sha256, content_type, data, created_by)
+                                 VALUES (:id, :s, :t, :d, :by)"""),
+                         {"id": aid, "s": sha, "t": ctype, "d": data, "by": p.member_id})
+            audit(conn, p.member_id, "asset.upload", "club_asset", aid, after={"sha256": sha, "type": ctype,
+                                                                              "size": len(data)})
+    return {"sha256": sha, "content_type": ctype, "url": f"/api/v1/branding/{sha}"}
+
+
+@router.get("/branding/{sha}", include_in_schema=False)
+def branding_asset(sha: str) -> Response:
+    """Öffentlich (Manifest, Anmeldeseite, Favicon), unveränderlich: der Name ist der Inhalt."""
+    if not re.fullmatch(r"[0-9a-f]{64}", sha):
+        raise Problem(404, "not_found", "Nicht gefunden")
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT content_type, data FROM cf_club_asset(:s)"), {"s": sha}).first()
+    if row is None:
+        raise Problem(404, "not_found", "Nicht gefunden")
+    return Response(bytes(row.data), media_type=row.content_type, headers={
+        "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*",
+        "X-Content-Type-Options": "nosniff",
+        # hochgeladenes SVG darf nichts nachladen und nichts ausführen, auch direkt geöffnet
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox"})

@@ -1,6 +1,6 @@
 # Lemmingbau / clubforge – Umsetzungsplan Variante B
 
-> Status: **Entwurf v0.7** · Stand: 2026-10-15
+> Status: **Entwurf v0.8** · Stand: 2026-10-15
 >
 > Grundlage: [`SPEC.md`](SPEC.md) v0.5 (Fachlichkeit), [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md) v0.4 (Variante B), [`SPEC-plattform.md`](SPEC-plattform.md) v0.2 (clubforge)
 
@@ -106,7 +106,7 @@ Rollen dürfen sich überschneiden. Wichtig ist, dass **jede Rolle eine Vertretu
 | S9 | **Web am Desktop**: Wochenansicht des Kalenders, Chat mit Seitenleiste, Web Push über eigenen Service Worker, Tastatur und Screenreader-Stichprobe (VoiceOver, NVDA) | Drei Personen aus dem Verein bewerten die Desktop-Ansicht als „akzeptabel“; keine Blocker in der Barrierefreiheit | M | Pflicht |
 | S10 | **Suche**: `pg_search` mit deutschem Stemmer, Tippfehlern und Präfix; Berechtigung per SQL; lokale FTS5-Suche im Gerät | Kriterien aus § 3.2 erfüllt oder Ausweichweg Meilisearch begründet (B3) | M | Pflicht |
 | S11 | **Contract-Test-Prototyp**: für den Testverein pro Mitglied die Mengen aus `authz.py`, RLS, Sync-Regeln und Suche vergleichen | Test läuft in der CI und findet einen absichtlich eingebauten Fehler in einer Sync-Regel | M | Pflicht |
-| S12 | **Server-beschriebene Oberfläche** (Stufe 4): ein Beispiel-Plugin mit einer Karte im Termin-Detail (SPEC-plattform § 4.3) | Karte erscheint in der App, ohne dass die App neu gebaut wird | S | Kann |
+| S12 | **Integrationen von außen** (SPEC-plattform § 4.4; ersetzt seit SPEC-plattform v0.3 das Beispiel-Plugin der Stufe 4): Dienstkonten mit eng begrenzten, widerrufbaren Tokens, signierte Webhooks aus der Outbox, Erweiterungsdaten (`extension_record` mit Zielgruppe vom Besitzer) und feste Anzeige-Bausteine (Karte auf der Startseite, Abschnitt im Termin, Menüeintrag). **Stand 2026-10-15: in Arbeit auf `feat/integrationen`** | Eine externe Integration schreibt über ein Dienstkonto Erweiterungsdaten zu einem Termin; sie erscheinen als Abschnitt im Termin bei genau den Personen, die den Termin sehen, ohne neuen App-Build; ein Webhook zu `CommitmentChanged` kommt signiert beim Ziel an | M | Kann |
 | S13 | **Messungen** nach § 3.2 auf den Testgeräten | Protokoll in `docs/adr/0001-variante-b.md` | S | Pflicht |
 | S14 | **Builds und Verteilung**: Development Builds über EAS für iOS und Android; je einmal TestFlight (intern) und interner Test in Google Play | Zwei Personen ohne Mac installieren die App auf ihrem iPhone bzw. Android-Gerät | M | Pflicht |
 | S15 | **Auswertung**: Go/No-go, ADR 0001, Entscheidungen B1–B4 und B7–B9, Schätzung und Terminplanung für Phase 1 und 2 aus der gemessenen Geschwindigkeit | Vorstand ist informiert, Entscheidung protokolliert | S | Pflicht |
@@ -168,6 +168,10 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 > **Stand 2026-10-15 (Wartung)**: F-ADM-10 (Systemhinweise) und Wartungsfenster (NF-AVAIL-01) sind umgesetzt: Banner aus dem Sync, ohne Server entschieden (vorher, während, überzogen), Admin-Seite im Web, `deploy/maintenance.sh`, `update.sh --announce`, 503 mit `Retry-After` über Caddy. Aus Phase 3 ist A4 (Gäste, F-RSVP-04) umgesetzt, mit Nachrücken nach Platzbedarf. Server-, Contract- und E2E-Tests (`22-wartung-gaeste`). Offen: Gäste je Termin abweichend einstellen, CSV-Export der Teilnehmerliste (F-RSVP-05), übriger Admin-Bereich (P11).
 
 > **Stand 2026-10-15 (Integrationen)**: SPEC-plattform § 4.4 ist im Web umgesetzt: Dienstkonten mit Rechten, Rudel-Beschränkung, Tokens (Hash, Ablauf, Widerruf, Rate-Limit), Integrations-API mit OpenAPI, Erweiterungsdaten mit Sichtbarkeit vom Besitzer und Sync, Anzeige-Bausteine (Karte, Abschnitt, Menü, Knopf als Webhook), Benachrichtigungen, Webhooks mit Signatur, Wiederholung, SSRF-Schutz und Zustell-Log, Admin-Seite, Doku mit Beispiel (Migration `0026`); Server-, Contract-, Vitest- und E2E-Tests (`29-integrationen`). Offen: Einhängen in den Admin-Bereich und Modulschalter, iOS/Android, i18n.
+
+> **Stand 2026-10-15, Anhänge** (F-EVT-10/11, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04, SPEC.md § 8.7, Migration 0022): im Web umgesetzt mit Server-, Contract- und E2E-Test (`25-anhaenge`). Upload über REST mit Prüfung per Magic Bytes, Bilder als WebP ohne EXIF, Download über kurzlebige URL nach der Rechteprüfung, Löschen per Worker, GPX-Auswertung mit Höhenprofil und „Start und Ziel ausblenden“, Benachrichtigung „Strecke hinzugefügt oder geändert“, Profilbild. S3 ist optional (Hetzner produktiv, VaultS3 im Testsystem); ohne S3 meldet das Manifest `attachments: false`. Abweichungen: GPX wird beim Upload ausgewertet statt im Worker, Profilbilder werden auf dem Server mittig zugeschnitten. Nachrichten dürfen nur aus Anhängen bestehen (Vorschau „📷 Foto“ bzw. „📎 Datei“). Anhänge sind Meldeziel der Moderation (zuständig wie ihr Besitzer); entfernte Neuigkeiten und Nachrichten nehmen ihre Anhänge mit. Nativ wählt die App über expo-image-picker (Kamera, Mediathek; HEIC exportiert iOS dabei als JPEG) und expo-document-picker; geprüft sind dort nur Typecheck und Web. Offen: Kartenkacheln (Karte zeigt nur die Linie), PDF-Vorschau, Suchgruppe „Dateien“, HEIC aus der Dateien-App, Prüfung auf iOS und Android.
+
+> **Stand 2026-10-15 (Admin-Bereich, P11)**: Vereinskonfiguration `club_setting` (Migration 0023) mit Begriffen für alle sechs Grundbegriffe, Marke samt Logos in der DB (auch für die Zitadel-Anmeldeseite über einen Worker-Consumer), Modulschaltern (App blendet aus, Server antwortet `module_disabled`), Infoseiten und Links, Standards für Termine und Benachrichtigungen, Profilfeldern und Sportarten. Verwaltung im Web: F-ADM-01, -02, -05 (mit App-Sperre der Moderation), -07, -08, -09 (Protokoll über `audit_log` der Moderation, auch für Wartung und Hinweise); F-ADM-03/04 als Platzhalter. Server-, Contract-, Vitest- und E2E-Tests (`26-admin`). Das Modul „Anhänge“ hängt am Dateispeicher (ohne S3 nicht verfügbar, Manifest `unavailable`). Offen: Logo-Upload nur im Web.
 
 | # | Scheibe | Spec | Besonderheiten |
 |---|---|---|---|
@@ -254,7 +258,8 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 | Version | Datum | Änderung |
 |---|---|---|
-| 0.7 | 2026-10-15 | Stand in § 5 um Integrationen (SPEC-plattform § 4.4) ergänzt |
+| 0.8 | 2026-10-15 | Stand in § 5 um den Admin-Bereich (P11) ergänzt; S12 von „Beispiel-Plugin“ auf Integrationen von außen (SPEC-plattform § 4.4) umgeschrieben |
+| 0.7 | 2026-10-15 | Stand der Umsetzung in § 5 um Anhänge und Integrationen (SPEC-plattform § 4.4) ergänzt |
 | 0.6 | 2026-10-15 | Stand in § 5 um Wartung, Systemhinweise (F-ADM-10) und Gäste (A4) ergänzt |
 | 0.5 | 2026-10-15 | Stand der Umsetzung in § 5 um A1 (Mitfahrten) ergänzt |
 | 0.4 | 2026-10-12 | P5 um selbstlöschende Nachrichten (F-CHAT-09) ergänzt; F8 um verschlüsselte Datenträger und Backups (NF-SEC-04) |

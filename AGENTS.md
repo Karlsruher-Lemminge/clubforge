@@ -29,6 +29,13 @@ docker compose -f deploy/compose.yaml --profile tools run --rm seed
 CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run --rm seed
 ```
 
+- Mit Anhängen (S3) testen: `deploy/gen-env.sh` schaltet im Testmodus VaultS3 ein (`COMPOSE_PROFILES=s3`, Dienst `s3`,
+  `CF_S3_ENDPOINT=http://s3:9000`, `CF_S3_PRESIGN=false`: die API reicht Dateien durch, weil Geräte den Dienst nicht
+  erreichen). Bestehende `.env` ohne diese Zeilen: die Zeilen aus `gen-env.sh` übernehmen, dann
+  `docker compose -f deploy/compose.yaml up -d s3 api worker`. Den Bucket legen API und Seed selbst an
+  (`python -m clubforge.storage ensure-bucket`), `python -m clubforge.storage check` prüft die Verbindung. Ohne S3
+  (`CF_S3=off` beim Erzeugen oder `CF_S3_ENDPOINT` leer) meldet das Manifest `attachments: false`; die S3-Tests in
+  `test_attachments.py` werden dann übersprungen, alle anderen laufen. Die Server-Tests müssen in beiden Fällen grün sein.
 - Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist
   als Volume eingebunden.
   Das gemeinsame Image bauen die Dienste `migrate` und `web` (`build api` meldet „No services to build“).
@@ -129,6 +136,65 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   wer diese Objekte später ersetzt, übernimmt die Blöcke „Mitfahrten (0014)“ und „Neuigkeiten (0016)“.
 - Eine Regel mit `mail_forced` (Neuigkeit „Wichtig“) schickt die Mail unabhängig von der Einstellung; die Abmeldung per
   `List-Unsubscribe` erklärt das, statt eine wirkungslose Einstellung zu speichern. In der App: `MatrixRow.forced`.
+
+### Anhänge (Migration `0022`)
+
+- Die Datei liegt in S3 (`files/{yyyy}/{mm}/{file_id}/{variant}`, Jahr und Monat aus der UUIDv7; Testverein unter
+  `files/seed/`), nie in Postgres. `file` kennt nur der Server (RLS: nur wer hochgeladen hat, kein Sync); `attachment`
+  hängt sie an einen Besitzer (`owner_type`: `event`, `occurrence`, `message`, `news_post`, `member`) und kopiert die
+  Metadaten, damit nur diese Tabelle aufs Gerät muss. `route` ist die ausgewertete Strecke einer GPX-Datei.
+- Hochladen geht nur online (`POST /api/v1/files`, Rohdaten im Body); `attachment.add` hängt die Datei danach an, auch aus
+  der Offline-Warteschlange. Der Server prüft den Inhalt per Magic Bytes, kodiert Bilder als WebP neu (EXIF und GPS weg)
+  und liest GPX nur mit defusedxml (DTD und Entitäten → 422). Lesen: `GET /files/{id}/url` liefert nach der RLS-Prüfung
+  eine 5 Minuten gültige URL (vorsigniert bei S3 oder `/raw` mit HMAC, je nach `CF_S3_PRESIGN`).
+- Bucket-Schlüssel wie `message_reaction`: `attachment` und `route` übernehmen `conversation_id`, `rudel_id`,
+  `participant_ids`, `aud_*` und `in_window` ihres Besitzers per Trigger (`cf_attachment_scope`); Änderungen am
+  Besitzer ziehen nach. `in_window_committed` trennt im Stream der Zusagen Termine (immer) von Nachrichten (nur im
+  Fenster), weil Streams kein OR kennen. Neue Besitzerart: `cf_attachment_scope`, die Policy `ATTACHMENT_READ`,
+  `authz.attachment`, die Streams und die Lösch-Trigger gemeinsam ändern.
+- Löschen: Besitzer weg (auch weich gelöschte Nachricht und abgelaufene Nachricht) → Anhänge weg, `file.purge_after`
+  gesetzt (bei weich gelöschten Nachrichten +30 Tage); der Worker (`files.purge_files`) löscht ab dann aus S3. Nie
+  angehängte Uploads nach 24 Stunden. Fremde Anhänge entfernt die Moderation über `cf_remove_attachment` (DEFINER).
+- Nachrichten: `message.send` nimmt die Anhänge mit (`attachments: [{id, file_id}]`, in derselben Transaktion);
+  nur so darf `body` leer sein. Vorschau ohne Text: `attachment_preview` (Server) und `attachmentPreview` (core)
+  gemeinsam ändern. Andere Besitzer hängen per `attachment.add` an.
+- Strecken am Termin ersetzen die des Events (App: `mergeOccurrenceAttachments`, Server: `track_changed`); eine
+  unlesbare GPX-Datei (`status = failed`) zählt nicht als Strecke.
+- Melden: `attachment` ist ein Meldeziel (`moderation.AttachmentTarget`, Zeile in `report_target_type`), zuständig
+  wie der Besitzer; Prüfende lesen und entfernen über `cf_reported_attachment`/`cf_moderate_attachment` (DEFINER,
+  prüfen `cf_reviews`). Entfernt die Moderation eine Neuigkeit, gehen ihre Anhänge mit (`NewsTarget.remove`, Dateien
+  nach 30 Tagen); entfernte Nachrichten nehmen ihre Anhänge über den Lösch-Trigger mit.
+- `0022` ist rein ergänzend: kein vorhandenes Objekt wird ersetzt.
+
+### Vereinskonfiguration und Module (Migration `0023`)
+
+- Was sich je Verein unterscheidet, ist Konfiguration, nie Code: `club_setting` (Schlüssel → JSON, im Stream `club` an
+  alle Mitglieder) mit dem Katalog in `server/clubforge/club_config.py` (pydantic, `CATALOG`); Spiegel und Lesehilfen in
+  `packages/core/src/club-config.ts`. Neuer Schlüssel: Modell in `CATALOG`, Typ in `ClubConfig`, Lesehilfe mit neutralem
+  Standard in beiden. Geschrieben wird nur über `config.set`/`config.unset` (Vereins-Admin, geprüft, `ClubConfigChanged`);
+  vereinsspezifische Startwerte (z. B. Sportarten) gehören in `seed.py`, nicht in den Code.
+- Lesen: im Request `club_config.load(conn)`, außerhalb (Manifest, `Club.group`) `club_config.cached()` (5 s). Das
+  Manifest legt die Marke aus der DB über die `CLUB_*`-Werte. Die App liest `useClubConfig()`, `useAllTerms()`
+  (`t.event.one`, `t.member.other` …) und `useModule('rides')` aus `apps/mobile/src/club-config.tsx`.
+- Module (`club_config.MODULES`): Ein neues Command eines Moduls gehört in `MODULE_COMMANDS`, ein REST-Router bekommt
+  `dependencies=[club_config.module_gate("…")]`, eine Teilfunktion ruft `require_module(conn, "…")`; Antwort ist
+  `Problem` `module_disabled`. Schreiben in Unterhaltungen eines Moduls (DM, Kommentare, Fahrt-Chat) prüft
+  `require_conversation` in `message.send`. Die App blendet aus, Daten bleiben und werden weiter synchronisiert.
+  `CF_MODULES` ist nur der Startwert. Was technisch nicht geht (Anhänge ohne S3), steht in `club_config.unavailable()`
+  und im Manifest unter `unavailable`; ein Router mit eigener technischer Antwort (files: 503 `attachments_off`)
+  prüft nur den Schalter (`module_gate(…, switch_only=True)`).
+- Logos liegen als `club_asset` (bytea, ≤ 512 KB, sha256) in der DB, Upload über `POST /api/v1/admin/assets`
+  (Magic Bytes; SVG nur über die Positivliste in `svg.py` mit defusedxml, nie über eine Sperrliste), Auslieferung
+  öffentlich unter `/api/v1/branding/<sha256>`. Der Worker-Consumer `login_branding` überträgt die Marke mit dem
+  Admin-PAT (Volume `zitadel-bootstrap`, nur lesend) auf die Anmeldeseite, aus der DB nur Rasterbilder.
+- Was auf fremde Dienste wartet oder lange läuft, gehört in den zweiten Faden des Workers (`worker.slow_loop`:
+  `SLOW_CONSUMERS`, `reindex_once`), nicht zwischen Benachrichtigungen und Zustellung. Die Neuindizierung der Suche
+  nimmt ihre Aufträge aus dem Audit-Log (`search.reindex` → `search.reindexed`).
+- Jede Admin-Aktion schreibt in derselben Transaktion einen Eintrag ins Audit-Log (`audit.write`, im Admin-Bereich über
+  `club_config.audit`): stabiler `action`-Schlüssel (`bereich.verb`), Ziel, Stand vorher und nachher. Neue Schlüssel
+  bekommen in `app/admin/protokoll.tsx` eine Beschriftung (`ACTION`, Bereich in `AREA`).
+- Verwaltung im Web: `apps/mobile/app/admin/*`, Bausteine in `src/ui/admin.tsx` (`useAdminAction`, `AdminPage`).
+  Was nicht in den Sync darf (E-Mail, Sitzungen), kommt online über `GET /api/v1/admin/…` (nur Vereins-Admins).
 
 ### Rechte stehen an drei Stellen
 

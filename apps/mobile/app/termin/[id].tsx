@@ -1,7 +1,7 @@
 /** Termin-Detail mit Zusage und Teilnehmerliste (Mockup Bildschirm 3, F-RSVP-01…03). */
 import {
   type CommitmentStatus,
-  DEFAULT_REMINDER_MIN,
+  eventDefaultsOf,
   eventChatId,
   fmtDay,
   fmtDayLong,
@@ -11,16 +11,18 @@ import {
   setEventNotificationPref,
   STATUS_LABEL,
 } from '@clubforge/core';
-import { occupancy } from '@clubforge/core';
+import { cap, occupancy } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
+import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
 import { eventGroups, useEventChatPreview, useEventNotificationPref, useOccurrence, useParticipants } from '../../src/data';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
 import { Avatar, Body, Chip, EmptyState, Group, GroupChips, IconButton, ListRow, Loading, NavyHeader, RsvpBar, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
+import { OccurrenceAttachments } from '../../src/ui/occurrence-attachments';
 import { RidesSection } from '../../src/ui/rides';
 import { ExtSections } from '../../src/ui/extensions';
 import { GuestList, MyGuests } from '../../src/ui/guests';
@@ -31,6 +33,9 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 export default function OccurrenceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
+  const modules = useModules();
+  const E = useAllTerms().event;
+  const reminderDefault = eventDefaultsOf(useClubConfig()).reminder_min;
   const db = usePowerSync();
   const me = useMe();
   const { occurrence: o, isLoading } = useOccurrence(id);
@@ -42,7 +47,7 @@ export default function OccurrenceScreen() {
     return (
       <View testID="occurrence" style={{ flex: 1, backgroundColor: t.bg }}>
         <NavyHeader onBack={back} />
-        {isLoading ? <Loading /> : <EmptyState>Diesen Termin gibt es (für dich) nicht.</EmptyState>}
+        {isLoading ? <Loading /> : <EmptyState>{`${cap(E.this.acc)} gibt es (für dich) nicht.`}</EmptyState>}
       </View>
     );
 
@@ -105,7 +110,7 @@ export default function OccurrenceScreen() {
           }
         >
           <RsvpBar options={options} value={o.my_status} onSelect={answer} disabled={!!o.cancelled_at} isDisabled={(s) => closed && s !== 'declined'} />
-          <MyGuests o={o} />
+          {modules.guests ? <MyGuests o={o} /> : null}
           <Text testID="capacity" style={{ fontSize: FS.sm, color: t.muted }}>
             <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text }}>{occupancy(o.going, o.guests).taken}</Text>
             {o.capacity ? ` von ${o.capacity}` : ''} dabei{occupancy(o.going, o.guests).guestsText}
@@ -151,7 +156,9 @@ export default function OccurrenceScreen() {
 
         <ExtSections occurrenceId={o.id} />
 
-        <RidesSection o={o} />
+        {modules.rides ? <RidesSection o={o} /> : null}
+
+        <OccurrenceAttachments occurrenceId={o.id} eventId={o.event_id} canEdit={canEdit} />
 
         <Section title="Benachrichtigungen" testID="event-notify">
           {o.rrule ? (
@@ -170,9 +177,9 @@ export default function OccurrenceScreen() {
               <Chip
                 key={r.min}
                 testID={`event-reminder-${r.min}`}
-                label={r.min === DEFAULT_REMINDER_MIN ? `${r.label} (Standard)` : r.label}
-                selected={(notifyPref.reminderMin ?? DEFAULT_REMINDER_MIN) === r.min}
-                onPress={() => void setEventNotificationPref(db, me, o.event_id, { reminderMin: r.min === DEFAULT_REMINDER_MIN ? null : r.min })}
+                label={r.min === reminderDefault ? `${r.label} (Standard)` : r.label}
+                selected={(notifyPref.reminderMin ?? reminderDefault) === r.min}
+                onPress={() => void setEventNotificationPref(db, me, o.event_id, { reminderMin: r.min === reminderDefault ? null : r.min })}
               />
             ))}
           </View>
@@ -188,7 +195,7 @@ export default function OccurrenceScreen() {
               {participants.map((p) => (
                 <ListRow
                   key={p.id}
-                  leading={<Avatar name={p.display_name} color={p.avatar_color} />}
+                  leading={<Avatar id={p.member_id} name={p.display_name} color={p.avatar_color} />}
                   title={p.display_name ?? 'Ehemaliges Mitglied'}
                   trailing={<StatusPill label={p.status === 'waitlist' ? `Warteliste ${p.waitlist_pos}` : STATUS_LABEL[p.status]} color={statusColor(t, p.status)} />}
                 />

@@ -85,6 +85,8 @@ Ohne den geheimen Schlüssel lässt sich kein Backup entschlüsseln. Siehe [Back
 
 `install.sh --help` listet alle. Wichtig: `--version` (Image-Version), `--image` (Registry), `--smtp-host/--smtp-port/--smtp-user/
 --smtp-security/--smtp-from` (Mail; Passwort in der Umgebungsvariablen `CF_SMTP_PASSWORD`), `--age-recipient`,
+`--s3-endpoint/--s3-region/--s3-bucket/--s3-access-key/--s3-prefix` (Object Storage für [Anhänge](anhaenge.md); Secret Key in der
+Umgebungsvariablen `CF_S3_SECRET_KEY`; ohne `--s3-endpoint` gibt es keine Anhänge),
 `--skip-dns-check`, `--no-start`, `--yes`, `--dry-run`.
 
 **Vereinsmarke und erste Admin-Person** gleich mitgeben: `--club`, `--logo`, `--logo-light`, `--favicon`, `--primary`, `--dark`, `--accent`,
@@ -112,7 +114,8 @@ legt man erst eine feste IP an und weist sie dem Server zu (die Vorlagen unter C
 aufgelöst, bricht die Installation ab. Dann nach dem DNS-Eintrag erneut starten: `sudo /root/clubforge-install.sh`.
 
 Fortschritt und Fehler: `sudo tail -f /var/log/clubforge-install.log`. Hinweis: user-data ist für den Anbieter und auf dem
-Server lesbar; keine Passwörter darin ablegen.
+Server lesbar; keine Passwörter darin ablegen. Das gilt auch für den Secret Key des Object Storage für [Anhänge](anhaenge.md): `S3_ENDPOINT` und Verwandte stehen im
+Block „Einstellungen“, den Secret Key danach in die `.env` eintragen.
 
 Anbieter-Besonderheiten: Hetzner und AWS (Ubuntu-Image) lesen user-data direkt. Bei **Google Cloud** bringen die
 Debian-Images kein cloud-init mit; das Ubuntu-24.04-Image nutzen und das Metadatenfeld `user-data` setzen (die Vorlage

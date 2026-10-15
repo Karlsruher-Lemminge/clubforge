@@ -73,7 +73,11 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Moderation (Migration 0021)
           "report", "member_sanction", "club_rules", "rules_acceptance", "audit_log",
           # Integrationen von außen (Migration 0026)
-          "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record"]
+          "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record",
+          # Anhänge und Strecken (Migration 0022); `file` nur auf dem Server, nicht im Vergleich
+          "attachment", "route",
+          # Vereinskonfiguration (Migration 0023)
+          "club_setting"]
 INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
@@ -317,6 +321,34 @@ class Visibility:
                 return o == m
         return False
 
+    # --- Anhänge und Strecken (Migration 0022): wie ihr Besitzer
+
+    def attachment(self, m: UUID, aid: UUID) -> bool:
+        """F-EVT-10, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04: sichtbar, wer den Besitzer sieht; Profilbilder alle."""
+        a = self.ds.rows["attachment"][aid]
+        o = a["owner_id"]
+        match a["owner_type"]:
+            case "event":
+                return self.event(m, o)
+            case "occurrence":
+                return self.occurrence(m, o)
+            case "message":
+                return self.message(m, o)
+            case "news_post":
+                return self.news(m, o)
+        return True  # member: Profilbild wie das Verzeichnis
+
+    def attachment_synced(self, aid: UUID, vis: dict, occs: set, msgs: set) -> bool:
+        """Im Sync wie der Besitzer: Events ohne Fenster, Termine im Fenster oder mit eigener Zusage, Nachrichten im
+        Fenster, Neuigkeiten und Profilbilder immer."""
+        a = self.ds.rows["attachment"][aid]
+        match a["owner_type"]:
+            case "occurrence":
+                return a["owner_id"] in occs
+            case "message":
+                return a["owner_id"] in msgs
+        return aid in vis["attachment"]
+
     # --- Verzeichnis und Profil (F-MEM)
 
     def _counts_for_sharing(self, rid: UUID) -> bool:
@@ -415,6 +447,7 @@ class Visibility:
             # Wartungsfenster und Systemhinweise lesen alle Mitglieder, Gäste wer die Zusage sieht (Migration 0020)
             "maintenance_window": set(r["maintenance_window"]),
             "system_notice": set(r["system_notice"]),
+            "club_setting": set(r["club_setting"]),
             "commitment_guest": {i for i, x in r["commitment_guest"].items()
                                  if self.commitment(m, x["commitment_id"])},
             # Profil: Rohdaten und Nachweis nur für die Person selbst (Vereins-Admins lesen ihn über die REST-API)
@@ -445,6 +478,8 @@ class Visibility:
             # Integrationen: Verwaltung nur Vereins-Admins, Erweiterungsdaten wie ihr Besitzer
             **{t: set(r[t]) if self.is_club_admin(m) else set() for t in INTEGRATION_ADMIN_TABLES},
             "extension_record": {i for i in r["extension_record"] if self.extension_record(m, i)},
+            "attachment": {i for i in r["attachment"] if self.attachment(m, i)},
+            "route": {i for i, x in r["route"].items() if self.attachment(m, x["attachment_id"])},
         }
 
     def synced(self, m: UUID) -> dict[str, set[UUID]]:
@@ -495,6 +530,7 @@ class Visibility:
                                or r["ride"][r["ride_passenger"][i]["ride_id"]]["occurrence_id"] in occs},
             "maintenance_window": vis["maintenance_window"],
             "system_notice": vis["system_notice"],
+            "club_setting": vis["club_setting"],
             # Gäste wie die Zusage; die eigenen immer (Stream me)
             "commitment_guest": {i for i in vis["commitment_guest"]
                                  if r["commitment_guest"][i]["host_member_id"] == m
@@ -524,6 +560,8 @@ class Visibility:
             "extension_record": {i for i in vis["extension_record"]
                                  if r["extension_record"][i]["owner_type"] != "occurrence"
                                  or r["extension_record"][i]["owner_id"] in occs},
+            "attachment": (atts := {i for i in vis["attachment"] if self.attachment_synced(i, vis, occs, msgs)}),
+            "route": {i for i in vis["route"] if r["route"][i]["attachment_id"] in atts},
         }
         if r["member"][m]["app_blocked_at"] is not None:
             return {t: set() for t in out}  # App-Sperre: `me_ok` an jeder Abfrage der sync-config

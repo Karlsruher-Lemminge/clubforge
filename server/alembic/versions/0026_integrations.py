@@ -25,7 +25,7 @@ Revision ID: 0026
 from alembic import op
 
 revision = "0026"
-down_revision = "0021"  # vorläufig; auf Signal an 0025 (Karten) hängen
+down_revision = "0023"  # vorläufig hinter dem Admin-Bereich; Umketten an 0025 (Karten) macht der Integrator
 
 AUD = """
   aud_club boolean NOT NULL DEFAULT false,

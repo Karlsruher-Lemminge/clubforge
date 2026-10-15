@@ -36,6 +36,8 @@ den Dauerbetrieb den Zustand sichern (oder ein Remote-Backend konfigurieren).
   `tofu validate` geprüft, nicht mit `tofu apply`. Den ersten `tofu plan` genau ansehen.
 - Kein verschlüsselter Datenträger (LUKS), siehe [Datenschutz](../../docs/betrieb/datenschutz.md#3-verschlüsselung).
 - Keine Überwachung und keine Backup-Kopie im Objektspeicher; beides in `deploy/.env` bzw. beim Anbieter ergänzen.
+- Kein Bucket für Anhänge: Object Storage (optional, [Anhänge](../../docs/betrieb/anhaenge.md)) legt ihr beim Anbieter an; die Vorlagen
+  reichen nur Endpunkt, Bucket und Zugangsschlüssel (`s3_*`) durch.
 
 ## Die cloud-init-Vorlage
 
@@ -43,5 +45,6 @@ den Dauerbetrieb den Zustand sichern (oder ein Remote-Backend konfigurieren).
 Projektseite lädt (Prüfsumme wie dort veröffentlicht oder die selbst eingetragene `install_sha256`) und `install.sh --yes`
 aufruft; der Installer zieht dann das fertige Image. Git oder Zugangsdaten zum Repository braucht der Server nicht.
 Steuerbar über `clubforge_version` (z. B. `0.1.0`; leer = neueste), `clubforge_image` (leer = `docker.io/cygnusbn/clubforge`),
-`install_url` und `install_sha256`. Wer ohne OpenTofu per Hand einen Server anlegt, nimmt
+`install_url` und `install_sha256`. Für Anhänge: `s3_endpoint`, `s3_region`, `s3_bucket`, `s3_access_key`, `s3_prefix` und `s3_secret_key` (sensitiv; steht dann im user-data, lieber
+nach der Installation in die `.env`). Wer ohne OpenTofu per Hand einen Server anlegt, nimmt
 [`deploy/cloud-init.yaml`](../cloud-init.yaml) (dieselbe Einrichtung als fertige Datei zum Anpassen).

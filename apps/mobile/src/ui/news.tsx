@@ -9,8 +9,10 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { type NewsRow, useNewsFeed, useNewsHome, useNewsTargets } from '../news';
+import { useNewsThumb } from '../attachment-context';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
+import { Photo } from './attachments';
 import { MessageCircle } from './icons';
 import { Button, Card, Chip, EmptyState, Section, StatusPill, Text } from './kit';
 import { useTheme } from './theme';
@@ -30,21 +32,27 @@ export function newsMeta(n: NewsRow): string {
 export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
   const t = useTheme();
   const preview = useMemo(() => markdownToPlain(n.body), [n.body]);
+  const thumb = useNewsThumb(n.id);
   return (
     <Card testID={testID ?? `news-${n.id}`} onPress={() => router.push(`/neuigkeiten/${n.id}`)} style={{ gap: 6 }}>
-      {n.pinned || n.important ? (
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {n.pinned ? <StatusPill testID="news-pinned" label="Angeheftet" color={t.primary} /> : null}
-          {n.important ? <StatusPill testID="news-important" label="Wichtig" color={t.signal} /> : null}
+      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+        <View style={{ flex: 1, gap: 6 }}>
+          {n.pinned || n.important ? (
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {n.pinned ? <StatusPill testID="news-pinned" label="Angeheftet" color={t.primary} /> : null}
+              {n.important ? <StatusPill testID="news-important" label="Wichtig" color={t.signal} /> : null}
+            </View>
+          ) : null}
+          <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text }}>{n.title}</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{newsMeta(n)}</Text>
+          {preview ? (
+            <Text numberOfLines={3} style={{ fontSize: FS.md, lineHeight: 21, color: t.text }}>
+              {preview}
+            </Text>
+          ) : null}
         </View>
-      ) : null}
-      <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text }}>{n.title}</Text>
-      <Text style={{ fontSize: FS.sm, color: t.muted }}>{newsMeta(n)}</Text>
-      {preview ? (
-        <Text numberOfLines={3} style={{ fontSize: FS.md, lineHeight: 21, color: t.text }}>
-          {preview}
-        </Text>
-      ) : null}
+        {thumb ? <Photo att={{ id: thumb, name: '' }} variant="preview" style={{ width: 72, height: 72, borderRadius: 8 }} /> : null}
+      </View>
       {n.reaction_count || n.comment_count ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           {n.reaction_count ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`${n.reaction_count} Reaktion${n.reaction_count === 1 ? '' : 'en'}`}</Text> : null}

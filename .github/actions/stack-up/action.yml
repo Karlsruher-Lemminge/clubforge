@@ -67,7 +67,8 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        $COMPOSE up -d --no-build postgres zitadel-api zitadel-login zitadel-bootstrap migrate powersync api worker caddy
+        # s3: VaultS3 für Anhänge (Profil s3, gen-env.sh schaltet es im Testmodus ein)
+        $COMPOSE up -d --no-build postgres zitadel-api zitadel-login zitadel-bootstrap migrate powersync api worker caddy s3
 
     - name: Auf den Stack warten
       shell: bash

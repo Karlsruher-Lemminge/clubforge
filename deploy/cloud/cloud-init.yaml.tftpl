@@ -35,6 +35,18 @@ write_files:
 %{ if age_recipient != "" ~}
       args+=(--age-recipient '${age_recipient}')
 %{ endif ~}
+%{ if s3_endpoint != "" ~}
+      args+=(--s3-endpoint '${s3_endpoint}' --s3-bucket '${s3_bucket}' --s3-access-key '${s3_access_key}')
+%{ if s3_region != "" ~}
+      args+=(--s3-region '${s3_region}')
+%{ endif ~}
+%{ if s3_prefix != "" ~}
+      args+=(--s3-prefix '${s3_prefix}')
+%{ endif ~}
+%{ if s3_secret_key != "" ~}
+      export CF_S3_SECRET_KEY='${s3_secret_key}'
+%{ endif ~}
+%{ endif ~}
       exec bash /root/install.sh "$${args[@]}"
 
 runcmd:

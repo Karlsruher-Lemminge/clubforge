@@ -90,6 +90,8 @@ export interface UpcomingRow extends RideSummary {
   color: string | null;
   /** JSON `[{id, name, color}]`: Rudel/Gruppen, für die der Termin gilt (leer bei Verein/privat) */
   groups: string | null;
+  /** JSON `{distance_m, ascent_m, is_loop, has_profile}` der Strecke des Termins (nur in der Liste) */
+  route_badge?: string | null;
   /** Gäste der Zusagen „Dabei“ (F-RSVP-04) */
   guests: number | null;
 }
@@ -280,6 +282,8 @@ export interface ChatRow {
   last_deleted_at: string | null;
   last_author_id: string | null;
   last_author: string | null;
+  /** Arten der Anhänge der letzten Nachricht (Komma-Liste), für die Vorschau ohne Text */
+  last_attachment_kinds: string | null;
   /** Kommentare zu einer Neuigkeit: deren Titel */
   news_title?: string | null;
 }

@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import { useTerms } from '../clubs/branding';
 import { useMyRudel } from '../data';
 import { useSession } from '../session';
+import { useModule } from '../club-config';
 import { FS } from './fonts';
 import { Button, Card, Chip, Section, SwitchRow, Text } from './kit';
 import { Field } from './rudel-form';
@@ -62,6 +63,8 @@ export interface EventValues {
   /** Gäste erlaubt; höchstens so viele pro Zusage (F-RSVP-04), Standard aus; 1 */
   allow_guests?: boolean;
   max_guests?: number;
+  /** Anmeldeschluss in Minuten vor Beginn; nur beim Anlegen aus den Standardwerten des Vereins */
+  rsvp_deadline_min?: number | null;
 }
 
 const weekdayCode = (date: string) => WEEKDAYS[(new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7][0];
@@ -124,6 +127,7 @@ export function toFields(v: EventValues) {
     participants_visibility: v.participants_visibility,
     allow_guests: v.allow_guests ?? false,
     max_guests: v.max_guests ?? 1,
+    ...(v.rsvp_deadline_min !== undefined ? { rsvp_deadline_min: v.rsvp_deadline_min } : {}),
   };
 }
 
@@ -181,6 +185,7 @@ export function EventForm({
   onCancel: () => void;
   lockRepeat?: boolean; // Einzeltermin einer Serie: Wiederholung nicht änderbar
 }) {
+  const guests = useModule('guests');
   const { auth } = useSession();
   const { data: myRudel } = useMyRudel();
   const g = useTerms();
@@ -327,9 +332,9 @@ export function EventForm({
             value={v.participants_visibility === 'responsible'}
             onChange={(x) => set('participants_visibility', x ? 'responsible' : 'all')}
           />
-          <SwitchRow testID="ev-guests" label="Gäste erlaubt" help="Zur Zusage „+ Gast“ mit Namen; Gäste zählen zum Limit" value={!!v.allow_guests} onChange={(x) => set('allow_guests', x)} />
+          {guests ? <SwitchRow testID="ev-guests" label="Gäste erlaubt" help="Zur Zusage „+ Gast“ mit Namen; Gäste zählen zum Limit" value={!!v.allow_guests} onChange={(x) => set('allow_guests', x)} /> : null}
         </Card>
-        {v.allow_guests ? (
+        {guests && v.allow_guests ? (
           <View style={{ gap: 6 }}>
             <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>Gäste pro Zusage höchstens</Text>
             <Choice value={String(v.max_guests ?? 1)} options={[['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']]} onChange={(x) => set('max_guests', Number(x))} testID="ev-max-guests" />

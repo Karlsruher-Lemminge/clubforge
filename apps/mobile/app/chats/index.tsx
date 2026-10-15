@@ -1,5 +1,5 @@
 /** Chats (F-CHAT-02): Unterhaltungen mit Ungelesenem oben, Filter nach Art, letzte Nachricht, Zähler und @-Markierung. */
-import { fmtDay, fmtTime, systemMessageText } from '@clubforge/core';
+import { attachmentPreview, fmtDay, fmtTime, systemMessageText } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -9,16 +9,17 @@ import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { CalendarDays, Car } from '../../src/ui/icons';
 import { Avatar, Badge, Chip, EmptyState, Group, HScroll, ListRow, PrimaryAction, Screen, ScreenHeader, Text } from '../../src/ui/kit';
+import { useAllTerms, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useTheme } from '../../src/ui/theme';
 
 type Filter = 'all' | 'unread' | 'dm' | 'rudel' | 'event' | 'ride';
-const filters = (rudel: string): [Filter, string][] => [
+const filters = (rudel: string, events = 'Termine'): [Filter, string][] => [
   ['all', 'Alle'],
   ['unread', 'Ungelesen'],
   ['dm', 'Direkt'],
   ['rudel', rudel],
-  ['event', 'Termine'],
+  ['event', events],
   ['ride', 'Fahrten'],
 ];
 
@@ -34,6 +35,8 @@ function when(iso: string | null): string {
 export default function Chats() {
   const t = useTheme();
   const g = useTerms();
+  const terms = useAllTerms();
+  const dm = useModule('direct_messages');
   const me = useMe();
   const { data, isLoading } = useChats();
   const [filter, setFilter] = useState<Filter>('all');
@@ -41,14 +44,14 @@ export default function Chats() {
 
   return (
     <Screen testID="chats">
-      <ScreenHeader title="Chats" actions={<PrimaryAction testID="chat-new" label="Neue Nachricht" onPress={() => router.push('/chats/neu')} />} />
+      <ScreenHeader title="Chats" actions={dm ? <PrimaryAction testID="chat-new" label="Neue Nachricht" onPress={() => router.push('/chats/neu')} /> : undefined} />
       <HScroll>
-        {filters(g.one).map(([id, label]) => (
+        {filters(g.one, terms.event.other).map(([id, label]) => (
           <Chip key={id} testID={`chip-${id}`} label={label} selected={filter === id} onPress={() => setFilter(id)} />
         ))}
       </HScroll>
       {!isLoading && rows.length === 0 ? (
-        <EmptyState action={filter === 'all' || filter === 'dm' ? { label: 'Neue Nachricht', onPress: () => router.push('/chats/neu') } : undefined}>
+        <EmptyState action={dm && (filter === 'all' || filter === 'dm') ? { label: 'Neue Nachricht', onPress: () => router.push('/chats/neu') } : undefined}>
           {filter === 'unread' ? 'Nichts Ungelesenes.' : filter === 'all' ? 'Noch keine Unterhaltungen. Schreib jemandem eine Nachricht.' : 'Keine Unterhaltungen in dieser Auswahl.'}
         </EmptyState>
       ) : null}
@@ -58,7 +61,7 @@ export default function Chats() {
             {rows.map((c) => {
               const title = chatTitle(c);
               const sub = chatSubtitle(c, g.one);
-              const lastText = c.last_deleted_at ? 'Nachricht gelöscht' : (c.last_body ?? '');
+              const lastText = c.last_deleted_at ? 'Nachricht gelöscht' : c.last_body?.trim() ? c.last_body : (attachmentPreview(c.last_attachment_kinds) ?? c.last_body ?? '');
               const preview = !c.last_at
                 ? 'Noch keine Nachrichten'
                 : c.last_system_type

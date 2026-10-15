@@ -2,10 +2,12 @@
  * Termin bearbeiten (F-EVT-04/05): „Nur dieser Termin“, „Dieser und alle folgenden“ oder „Alle Termine“.
  * Vor dem Speichern einer Serienänderung zeigt der Dialog die Folgen, die der Server berechnet (AK4).
  */
+import { cap } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useAllTerms } from '../../../src/club-config';
 import { useOccurrence } from '../../../src/data';
 import { errorText, runOnline } from '../../../src/online';
 import { useSession } from '../../../src/session';
@@ -56,6 +58,7 @@ export default function EditOccurrence() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { auth } = useSession();
   const t = useTheme();
+  const E = useAllTerms().event;
   const { occurrence: o, isLoading } = useOccurrence(id);
   const line = { fontSize: FS.md, color: t.text };
   const [ev, setEv] = useState<EventFull | null>(null);
@@ -75,14 +78,14 @@ export default function EditOccurrence() {
   }, [o?.event_id, auth]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const plain = (children: React.ReactNode) => (
-    <DetailScreen title="Termin bearbeiten" back={`/termin/${id}`}>
+    <DetailScreen title={`${E.one} bearbeiten`} back={`/termin/${id}`}>
       {children}
     </DetailScreen>
   );
   if (isLoading) return plain(<Loading />);
-  if (!o) return plain(<EmptyState>Diesen Termin gibt es (für dich) nicht.</EmptyState>);
+  if (!o) return plain(<EmptyState>{`${cap(E.this.acc)} gibt es (für dich) nicht.`}</EmptyState>);
   if (!ev) return plain(error ? <EmptyState>{error}</EmptyState> : <Loading />);
-  if (!ev.can_edit) return plain(<EmptyState>Du darfst diesen Termin nicht bearbeiten.</EmptyState>);
+  if (!ev.can_edit) return plain(<EmptyState>{`Du darfst ${E.this.acc} nicht bearbeiten.`}</EmptyState>);
   const back = () => router.replace(`/termin/${o.id}`);
 
   if (!scope)
@@ -174,6 +177,7 @@ export default function EditOccurrence() {
 
 function EditSingle({ id, start, end, title, cancelled, single, ev, onDone }: { id: string; start: string; end: string; title: string; cancelled: boolean; single: boolean; ev: EventFull; onDone: () => void }) {
   const t = useTheme();
+  const E = useAllTerms().event;
   const { auth } = useSession();
   const [date, setDate] = useState(berlin(start, { year: 'numeric', month: '2-digit', day: '2-digit' }));
   const [time, setTime] = useState(berlin(start, { hour: '2-digit', minute: '2-digit' }));
@@ -187,7 +191,7 @@ function EditSingle({ id, start, end, title, cancelled, single, ev, onDone }: { 
   const [orig] = useState(initial);
 
   return (
-    <DetailScreen testID="edit-single" title={single ? 'Termin bearbeiten' : 'Nur diesen Termin bearbeiten'} subtitle={title} back={`/termin/${id}`}>
+    <DetailScreen testID="edit-single" title={single ? `${E.one} bearbeiten` : `Nur ${E.this.acc} bearbeiten`} subtitle={title} back={`/termin/${id}`}>
       <View style={{ gap: 20, maxWidth: 720 }}>
         {error ? <Text testID="edit-error" style={{ fontSize: FS.md, color: t.danger }}>{error}</Text> : null}
         <Field label="Titel" value={name} onChange={setName} testID="occ-title" />
@@ -217,7 +221,7 @@ function EditSingle({ id, start, end, title, cancelled, single, ev, onDone }: { 
             }
           />
         </View>
-        <Section title={cancelled ? 'Termin ist abgesagt' : 'Termin absagen'}>
+        <Section title={cancelled ? `${cap(E.the.nom)} ist abgesagt` : `${E.one} absagen`}>
           {cancelled ? (
             <View style={{ alignSelf: 'flex-start' }}>
               <Button testID="occ-uncancel" kind="secondary" label="Absage zurücknehmen" onPress={() => run('occurrence.uncancel', {})} />
@@ -231,13 +235,13 @@ function EditSingle({ id, start, end, title, cancelled, single, ev, onDone }: { 
               </View>
               <Field label="Grund" help="Pflicht, die Teilnehmenden sehen ihn" value={reason} onChange={setReason} testID="occ-reason" />
               <View style={{ alignSelf: 'flex-start' }}>
-                <Button testID="occ-cancel" kind="danger" label="Termin absagen" disabled={!reason.trim()} onPress={() => run('occurrence.cancel', { reason: reason.trim() })} />
+                <Button testID="occ-cancel" kind="danger" label={`${E.one} absagen`} disabled={!reason.trim()} onPress={() => run('occurrence.cancel', { reason: reason.trim() })} />
               </View>
             </>
           )}
         </Section>
         <View style={{ gap: 8, alignSelf: 'flex-start' }}>
-          <Button testID="occ-delete" kind="secondary" label="Termin löschen (nur ohne Zusagen)" onPress={() => run('occurrence.delete', {}, () => router.replace('/'))} />
+          <Button testID="occ-delete" kind="secondary" label={`${E.one} löschen (nur ohne Zusagen)`} onPress={() => run('occurrence.delete', {}, () => router.replace('/'))} />
           <Button kind="ghost" label="Abbrechen" onPress={onDone} />
         </View>
       </View>
