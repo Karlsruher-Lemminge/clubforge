@@ -64,6 +64,7 @@ ORPHAN_AFTER = timedelta(days=7)  # nie angehängt: Zeit für die Offline-Wartes
 IMAGE_SLOTS = 2  # Bilder gleichzeitig in Arbeit (Speicher)
 QUOTA_FILES, QUOTA_BYTES, QUOTA_WINDOW = 50, 200 * 1024 * 1024, timedelta(hours=24)  # nicht angehängte Uploads
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+warnings.simplefilter("error", Image.DecompressionBombWarning)  # über MAX_PIXELS ist ein Fehler, keine Warnung
 _image_slots = threading.BoundedSemaphore(IMAGE_SLOTS)
 CSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
 
@@ -137,16 +138,14 @@ def _webp(im: Image.Image, box: int) -> bytes:
 def _open_image(data: bytes) -> Image.Image | None:
     too_large = Problem(422, "image_too_large", f"Das Bild hat mehr als {MAX_PIXELS // 1_000_000} Megapixel")
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            im = Image.open(io.BytesIO(data))
-            if im.format not in IMAGE_FORMATS:
-                return None
-            if im.width * im.height > MAX_PIXELS:  # vor dem Dekodieren
-                raise too_large
-            if im.format == "JPEG":
-                im.draft("RGB", (FULL_PX, FULL_PX))  # verkleinert dekodieren, wo JPEG es kann
-            im.load()
+        im = Image.open(io.BytesIO(data))
+        if im.format not in IMAGE_FORMATS:
+            return None
+        if im.width * im.height > MAX_PIXELS:  # vor dem Dekodieren
+            raise too_large
+        if im.format == "JPEG":
+            im.draft("RGB", (FULL_PX, FULL_PX))  # verkleinert dekodieren, wo JPEG es kann
+        im.load()
     except (Image.DecompressionBombError, Image.DecompressionBombWarning):
         raise too_large from None
     except UnidentifiedImageError:

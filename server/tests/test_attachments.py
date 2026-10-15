@@ -585,9 +585,11 @@ def test_attachment_report_and_removal(client, owner, rudel):
     ok(add(client, OLE, fake_file(owner, OLE, "image", purpose="avatar"), "member", OLE, av))
     ok(report(client, MIA, av))
     assert one(owner, "SELECT scope FROM report WHERE id = :r", r=report_id("attachment", av, MIA)).scope == "club"
+    # nur die eigenen: ein E2E-Lauf kurz davor hinterlässt ähnliche, ohne sie gäbe es beim Abspielen eine Dublette
     with owner.begin() as c:
         c.execute(text("DELETE FROM notification WHERE member_id = :m AND type = 'moderation_action' "
-                       "AND created_at > now() - interval '5 minutes'"), {"m": OLE})
+                       "AND body LIKE 'Dein Anhang wurde entfernt%' AND created_at > now() - interval '5 minutes'"),
+                  {"m": OLE})
 
 
 def test_news_removal_takes_its_attachments(client, owner):
@@ -1017,7 +1019,7 @@ def test_profile_removal_takes_the_avatar(client, owner):
                       {"t": [PIA, rid], "s": start})
             c.execute(text("DELETE FROM report WHERE id = :r"), {"r": rid})
             c.execute(text("DELETE FROM notification WHERE (target_url = :u OR (member_id = :m AND type = "
-                           "'moderation_action')) AND created_at >= :s"),
+                           "'moderation_action' AND body LIKE 'Dein Profiltext%')) AND created_at >= :s"),
                       {"u": f"/meldungen/{rid}", "m": PIA, "s": start})
             c.execute(text("DELETE FROM domain_event WHERE aggregate_id = ANY(:a) AND occurred_at >= :s"),
                       {"a": [PIA, rid], "s": start})
