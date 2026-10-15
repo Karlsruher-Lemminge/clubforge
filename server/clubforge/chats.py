@@ -352,16 +352,28 @@ def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
                 VALUES (:id, :c, :a, :b, :r, CAST(:m AS jsonb))"""),
         {"id": cmd.id, "c": conv.id, "a": actor, "b": cmd.body, "r": cmd.reply_to_id, "m": json.dumps(mentions)},
     )
+    skipped: list[str] = []
     if cmd.attachments:
         from . import files  # files braucht chats (Rechte zum Schreiben)
 
+        # Datei abgelaufen oder gelöscht (lange offline): überspringen statt den Text zu verlieren (RLS: nur eigene)
+        present = set(conn.execute(text("SELECT id FROM file WHERE id = ANY(:f) AND purge_after IS NULL"),
+                                   {"f": [a.file_id for a in cmd.attachments]}).scalars())
         for a in cmd.attachments:
+            if a.file_id not in present:
+                skipped.append(str(a.id))
+                continue
             files.attachment_add(conn, actor, files.AttachmentAdd(id=a.id, file_id=a.file_id, owner_type="message",
                                                                   owner_id=cmd.id))
+        if len(skipped) == len(cmd.attachments) and not cmd.body.strip():
+            raise Problem(422, "invalid_command", "Die Nachricht ist leer (die Anhänge sind nicht mehr da)")
     conn.execute(text("UPDATE conversation SET last_message_at = now(), updated_at = now() WHERE id = :c"),
                  {"c": conv.id})
     emit(conn, "MessagePosted", "conversation", conv.id, actor, {"message_id": cmd.id, "kind": conv.kind})
-    return {"id": str(cmd.id), "conversation_id": str(conv.id)}
+    out = {"id": str(cmd.id), "conversation_id": str(conv.id)}
+    if skipped:
+        out["skipped_attachments"] = skipped  # Hinweis für die App: diese Anhänge fehlen
+    return out
 
 
 def _message(conn: Connection, mid: UUID):

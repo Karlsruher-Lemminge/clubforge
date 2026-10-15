@@ -20,6 +20,12 @@ interface ContextMsg {
   created_at: string;
   deleted: boolean;
 }
+interface ReviewAttachment {
+  id: string;
+  name: string;
+  kind: string;
+  url: string | null;
+}
 interface Detail {
   id: string;
   target_type: 'message' | 'member_profile' | 'news_post' | 'attachment';
@@ -32,8 +38,8 @@ interface Detail {
   rudel_name: string | null;
   status: 'escalated' | 'open' | 'actioned' | 'dismissed';
   outcome: string | null;
-  snapshot: { title?: string; body?: string; about?: string; name?: string; kind?: string; author_name?: string; created_at?: string; edited_at?: string; conversation_kind?: string; poll?: boolean; expired_at?: string };
-  current: null | { name?: string; kind?: string; url?: string | null; title?: string; body?: string; published?: boolean; edited_at?: string | null; deleted_at?: string | null; moderation_state?: string | null; about?: string };
+  snapshot: { title?: string; body?: string; about?: string; name?: string; kind?: string; author_name?: string; created_at?: string; edited_at?: string; conversation_kind?: string; poll?: boolean; expired_at?: string; attachments?: { id: string; kind: string; name: string }[] };
+  current: null | { name?: string; kind?: string; url?: string | null; title?: string; body?: string; published?: boolean; edited_at?: string | null; deleted_at?: string | null; moderation_state?: string | null; about?: string; attachments?: ReviewAttachment[] };
   context: ContextMsg[];
   reports: { id: string; reporter_id: string; reporter_name: string | null; reason: string; comment: string | null; status: string; created_at: string; reporter_dismissed?: number }[];
   prior_actioned: number;
@@ -201,6 +207,19 @@ export default function ReviewPage() {
             {gone ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{what} ist nicht mehr vorhanden, Kopie aus der Meldung.</Text> : null}
             {isNews ? <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{(d.current && !removed ? d.current.title : null) ?? d.snapshot.title}</Text> : null}
             <Text style={body}>{shownBody || (isMessage || isNews ? '(ohne Text)' : '(kein Profiltext)')}</Text>
+            {/* Anhänge: aktuell mit kurzlebiger URL (auch ohne Leserecht), sonst die Namen aus der Kopie */}
+            {((d.current?.attachments ?? d.snapshot.attachments ?? []) as { id: string; name: string; kind: string; url?: string | null }[]).map((a) => {
+              const url = a.url ?? null;
+              return url && a.kind === 'image' ? (
+                <Image key={a.id} testID={`review-attachment-${a.id}`} source={{ uri: url }} style={{ width: '100%', maxWidth: 320, aspectRatio: 4 / 3, backgroundColor: t.surface2 }} resizeMode="contain" accessibilityLabel={a.name} />
+              ) : url ? (
+                <Button key={a.id} testID={`review-attachment-${a.id}`} kind="secondary" label={`${a.name} öffnen`} onPress={() => void Linking.openURL(url)} />
+              ) : (
+                <Text key={a.id} testID={`review-attachment-${a.id}`} style={small}>
+                  📎 {a.name}
+                </Text>
+              );
+            })}
           </Card>
           )}
           {after.map(ctx)}

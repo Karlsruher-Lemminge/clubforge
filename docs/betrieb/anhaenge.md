@@ -115,3 +115,18 @@ gesperrt.
 
 Das Backup von clubforge enthält die Datenbank mit den Metadaten der Anhänge, **nicht** die Dateien im Bucket. Wie ihr den
 Bucket absichert, steht in [Backups](backups.md#anhänge-im-object-storage).
+
+Der Worker löscht Dateien entfernter Anhänge (Nachrichten nach 30 Tagen, sonst sofort) und Uploads, die nie angehängt
+wurden, nach 7 Tagen. Scheitert das Löschen einer Datei (Speicher kurz nicht erreichbar), bleibt sie für den nächsten Lauf
+stehen; im Log steht „Datei … nicht gelöscht“.
+
+## Grenzen und Schutz
+
+- Dateien bis 20 MB, Bilder bis 10 MB und 25 Megapixel; der Server bearbeitet höchstens zwei Bilder gleichzeitig.
+- Je Person höchstens 50 Uploads bzw. 200 MB in 24 Stunden, die noch an nichts hängen (sonst `429`). Anhängen gibt das
+  Kontingent frei.
+- Der Typ wird am Inhalt erkannt, die Endung des Dateinamens passt der Server an. GPX-Dateien werden immer neu geschrieben;
+  was kein GPX ist oder mehr als 100.000 Punkte hat, lehnt er ab.
+- Ausgeliefert werden nur die neu kodierten Bilder (WebP) zum Anzeigen, alles andere als Download mit dem erkannten Typ. Reicht
+  die API die Dateien durch (`CF_S3_PRESIGN=false`), sendet sie zusätzlich `X-Content-Type-Options: nosniff` und eine
+  Content-Security-Policy ohne Skripte; bei vorsignierten Adressen sind Typ und Download in der Signatur festgelegt.

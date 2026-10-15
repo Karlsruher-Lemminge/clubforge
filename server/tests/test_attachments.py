@@ -200,6 +200,9 @@ def test_clean_name():
     assert files.clean_name("../../etc/passwd") == "passwd"
     assert files.clean_name("C:\\Users\\x\\Bild.jpg") == "Bild.jpg"
     assert files.clean_name("a\x00b\x1f.pdf") == "ab.pdf"
+    # Format-Steuerzeichen (Bidi): „Rechnung\u202efdp.exe“ sähe aus wie „Rechnungexe.pdf“
+    assert files.clean_name("Rechnung\u202efdp.exe") == "Rechnungfdp.exe"
+    assert files.clean_name("\u2066a\u2069\u200eb\u200f\u202ac\u202c.pdf") == "abc.pdf"
     assert files.clean_name("...") == "Datei"
     assert len(files.clean_name("x" * 500)) == 200
 
@@ -242,6 +245,11 @@ def test_type_is_checked_by_content_not_name():
     expect(files.process, 415, b"MZ\x90\x00" + b"\0" * 64, "rechnung.pdf", "attachment")
     expect(files.process, 415, b"<html><script>alert(1)</script></html>", "bild.png", "attachment")
     expect(files.process, 422, b"", "leer.pdf", "attachment")
+    # die Endung folgt dem erkannten Typ
+    assert files.process(PDF, "seite.html", "attachment")["name"] == "seite.pdf"
+    assert files.process(PDF, "ohne-endung", "attachment")["name"] == "ohne-endung.pdf"
+    assert files.process(zip_, "setup.exe", "attachment")["name"] == "setup.zip"
+    assert files.process(zip_, "Plan.docx", "attachment")["name"] == "Plan.docx"
     expect(files.process, 422, b"\x89PNG\r\n\x1a\n" + b"kaputt" * 20, "kaputt.png", "attachment")
 
 
@@ -279,8 +287,9 @@ def test_gpx_line_is_simplified_and_point_limit():
     zig = "".join(f'<trkpt lat="{49 + i * 0.001}" lon="{8 + (i % 2) * 0.001}"/>' for i in range(50))
     z = files.process(f"<gpx><trk><trkseg>{zig}</trkseg></trk></gpx>".encode(), "z.gpx", "attachment")["route"]
     assert len(z["line"]) == 50 and z["ascent_m"] is None and z["profile"] == []
-    over = files.process(track(gpx.MAX_POINTS + 1, step_deg=0.00001), "zu-viel.gpx", "attachment")
-    assert over["kind"] == "gpx" and over["route"]["status"] == "failed"  # AK6: bleibt normaler Anhang
+    # zu große Strecken: abgelehnt, nicht roh gespeichert
+    over = expect(files.process, 422, track(gpx.MAX_POINTS + 1, step_deg=0.00001), "zu-viel.gpx", "attachment")
+    assert over.code == "route_too_large"
 
 
 def test_gpx_with_dtd_or_entities_is_rejected():
@@ -292,11 +301,25 @@ def test_gpx_with_dtd_or_entities_is_rejected():
         assert expect(files.process, 422, data, "boese.gpx", "attachment").code == "invalid_file"
 
 
-def test_unreadable_gpx_stays_an_attachment():
-    for data in (b"<gpx><trk><trkseg><trkpt lat='x' lon='8'/></trkseg></trk></gpx>",
-                 b"<gpx version='1.1'><trk><name>leer</name></trk></gpx>", b"kein xml, aber .gpx"):
+XHTML = (b'<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><gpx/>'
+         b"<script>alert(document.domain)</script></body></html>")
+GPX_SCRIPT = (b'<gpx xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>Leer</name></metadata>'
+              b'<x:script xmlns:x="http://www.w3.org/1999/xhtml">alert(document.domain)</x:script></gpx>')
+
+
+def test_gpx_without_route_is_rewritten_other_content_rejected():
+    """Review: „unlesbare“ GPX wurden roh gespeichert und inline ausgeliefert (XSS über XHTML). Wohlgeformtes GPX ohne
+    Strecke wird neu geschrieben (AK6: bleibt Anhang mit `failed`), alles andere unter `.gpx` ist kein GPX (415)."""
+    for data in (GPX_SCRIPT, b"<gpx><trk><trkseg><trkpt lat='x' lon='8'/></trkseg></trk></gpx>",
+                 b"<gpx version='1.1'><trk><name>leer</name></trk></gpx>"):
         info = files.process(data, "kaputt.gpx", "attachment")
         assert info["kind"] == "gpx" and info["route"]["status"] == "failed", data
+        stored = info["variants"]["full"][0]
+        assert b"script" not in stored and stored.startswith(b"<?xml") and b"<trkpt" not in stored, stored
+    assert b"<name>Leer</name>" in files.process(GPX_SCRIPT, "a.gpx", "attachment")["variants"]["full"][0]
+    for data, name in ((XHTML, "x.gpx"), (XHTML, "x.xml"), (b"kein xml, aber .gpx", "kaputt.gpx"), (PDF, "tarnung.gpx"),
+                       (b"<kml><Document/></kml>", "karte.gpx")):
+        assert expect(files.process, 415, data, name, "attachment").code == "unsupported_type", name
 
 
 def test_gpx_segments_and_trim():
@@ -442,11 +465,19 @@ def test_message_with_attachments_only(client, owner, rudel):
     rows = [attachment(owner, a) for a in (a1, a2)]
     assert [(r.owner_type, r.owner_id, r.sort, r.rudel_id) for r in rows] == \
         [("message", mid, 0, rudel), ("message", mid, 1, rudel)]
-    # fremder Upload: die ganze Nachricht scheitert (keine Nachricht ohne ihre Anhänge)
+    # fehlende Datei (abgelaufen, gelöscht oder fremd): übersprungen mit Hinweis, der Text bleibt erhalten
+    gone, missing = uuid7(), uuid7()
+    res = ok(cmd(client, TOM, "message.send", {
+        "id": str(gone), "conversation_id": str(conv), "body": "Text bleibt",
+        "attachments": [{"id": str(missing), "file_id": str(fake_file(owner, MIA))}]}))
+    assert res["skipped_attachments"] == [str(missing)]
+    assert one(owner, "SELECT body FROM message WHERE id = :m", m=gone).body == "Text bleibt"
+    assert attachment(owner, missing) is None
+    # ohne Text und ohne einen einzigen Anhang: leer, abgelehnt
     bad = uuid7()
     r = cmd(client, TOM, "message.send", {"id": str(bad), "conversation_id": str(conv), "body": "",
-                                          "attachments": [{"id": str(uuid7()), "file_id": str(fake_file(owner, MIA))}]})
-    assert r.status_code == 404 and one(owner, "SELECT 1 AS x FROM message WHERE id = :m", m=bad) is None
+                                          "attachments": [{"id": str(uuid7()), "file_id": str(uuid7())}]})
+    assert code(r) == "invalid_command" and one(owner, "SELECT 1 AS x FROM message WHERE id = :m", m=bad) is None
     # Vorschau in Push, Glocke und Chat-Liste
     with owner.connect() as c:
         assert _message_snippet(c, mid, "") == "📷 2 Fotos"
@@ -721,7 +752,7 @@ def test_purge_removes_objects(client, owner, rudel, s3):
     ok(add(client, MIA, fid, "message", message(client, MIA, channel_of(owner, rudel)), aid))
     ok(cmd(client, MIA, "attachment.remove", {"attachment_id": str(aid)}))
     with owner.begin() as c:
-        c.execute(text("UPDATE file SET created_at = now() - interval '25 hours' WHERE id = :f"), {"f": orphan})
+        c.execute(text("UPDATE file SET created_at = now() - interval '8 days' WHERE id = :f"), {"f": orphan})
     files.purge_files()  # der Worker des Stacks kann schneller sein: geprüft wird nur das Ergebnis
     assert one(owner, "SELECT count(*) AS n FROM file WHERE id = ANY(:f)", f=[fid, orphan]).n == 0
     for key in (files.object_key(fid, "full"), files.object_key(fid, "preview"), files.object_key(orphan, "full")):
@@ -745,3 +776,284 @@ def test_route_upload_and_trim(client, owner, rudel, s3):
     first = gpx.parse(s3.get(files.object_key(fid, "full"))).segments[0][0]
     assert math.isclose(first.lat, after.start_lat) and first.lat > 49.0025
     assert ok(cmd(client, TOM, "route.update", {"route_id": str(rid), "trim_ends": True}))["changed"] is False
+
+
+# ---------------------------------------------------------------- Nacharbeiten aus dem Review (76daf64)
+
+
+def fake_png(w: int, h: int) -> bytes:
+    """PNG, das nur im Kopf (IHDR) groß ist: Pillow liest die Größe, ohne zu dekodieren."""
+    import struct
+    import zlib
+
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IEND", b"")
+
+
+def jpeg_with_xmp() -> bytes:
+    """JPEG mit XMP-Block (APP1) samt GPS-Koordinaten, wie ihn Handys und Bildbearbeitungen schreiben."""
+    xmp = (b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+           b'<rdf:Description xmlns:exif="http://ns.adobe.com/exif/1.0/" exif:GPSLatitude="49,0.5N" '
+           b'exif:GPSLongitude="8,24.0E"/></rdf:RDF></x:xmpmeta>')
+    body = b"http://ns.adobe.com/xap/1.0/\x00" + xmp
+    data = jpeg_with_exif(orientation=1)
+    return data[:2] + b"\xff\xe1" + (len(body) + 2).to_bytes(2, "big") + body + data[2:]
+
+
+def test_image_pixel_limit_draft_and_metadata(monkeypatch):
+    # eigenes Limit 25 MP über die Größe im Kopf, bevor dekodiert wird; darüber hinaus Pillows Bombenschutz
+    for w, h in ((6000, 5000), (10_000, 10_000)):
+        assert expect(files.process, 422, fake_png(w, h), "riesig.png", "attachment").code == "image_too_large"
+    # JPEG wird verkleinert dekodiert (draft) statt in voller Größe
+    from PIL import JpegImagePlugin
+
+    calls = []
+    orig = JpegImagePlugin.JpegImageFile.draft
+    monkeypatch.setattr(JpegImagePlugin.JpegImageFile, "draft",
+                        lambda self, mode, size: calls.append(size) or orig(self, mode, size))
+    files.process(jpeg_with_exif(3000, 1500, 1), "gross.jpg", "attachment")
+    assert calls, "draft() nicht aufgerufen"
+    # XMP mit GPS fällt weg (WebP ausdrücklich ohne EXIF und XMP)
+    data = jpeg_with_xmp()
+    assert b"GPSLatitude" in data and Image.open(io.BytesIO(data)).info.get("xmp")
+    for variant, _ in files.process(data, "xmp.jpg", "attachment")["variants"].values():
+        out = Image.open(io.BytesIO(variant))
+        assert b"GPSLatitude" not in variant and not out.info.get("xmp") and not out.info.get("exif")
+
+
+def test_image_processing_is_limited(monkeypatch):
+    """Höchstens zwei Bilder gleichzeitig in Arbeit (Speicher)."""
+    import threading
+    import time as _time
+
+    active, peak, lock = 0, 0, threading.Lock()
+    real = files._webp
+
+    def slow(im, box):
+        nonlocal active, peak
+        with lock:
+            active += 1
+            peak = max(peak, active)
+        _time.sleep(0.15)
+        with lock:
+            active -= 1
+        return real(im, box)
+
+    monkeypatch.setattr(files, "_webp", slow)
+    threads = [threading.Thread(target=files.process, args=(png(), f"{i}.png", "attachment")) for i in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert peak <= files.IMAGE_SLOTS == 2, peak
+
+
+class FakeS3:
+    """Statt S3: Objekte im Speicher, Löschen schlägt für ausgewählte Schlüssel fehl."""
+
+    def __init__(self, objects: dict | None = None, broken: tuple = ()):
+        self.objects, self.broken, self.deleted = objects or {}, broken, []
+
+    def delete(self, key: str) -> None:
+        if any(b in key for b in self.broken):
+            raise OSError("S3 nicht erreichbar")
+        self.deleted.append(key)
+
+    def stream(self, key: str):
+        data, mime = self.objects[key]
+        return iter([data]), {"content-type": mime, "content-length": str(len(data))}
+
+
+def test_purge_waits_seven_days_and_survives_errors(owner, monkeypatch):
+    young, old, broken = fake_file(owner, MIA), fake_file(owner, MIA), fake_file(owner, MIA)
+    with owner.begin() as c:
+        c.execute(text("UPDATE file SET created_at = now() - interval '25 hours' WHERE id = :f"), {"f": young})
+        c.execute(text("UPDATE file SET created_at = now() - interval '8 days' WHERE id = ANY(:f)"),
+                  {"f": [old, broken]})
+    fake = FakeS3(broken=(str(broken),))
+    monkeypatch.setattr(files, "enabled", lambda: True)
+    monkeypatch.setattr(files, "Client", lambda *a, **k: fake)
+    assert files.purge_files(only=[young, old, broken]) == 1  # kein Abbruch des Stapels
+    left = {r.id for r in owner.connect().execute(text("SELECT id FROM file WHERE id = ANY(:f)"),
+                                                  {"f": [young, old, broken]})}
+    assert left == {young, broken}  # die fehlgeschlagene Datei bleibt für den nächsten Lauf
+    assert fake.deleted == [files.object_key(old, "full")]
+
+
+def raw_settings(presign: bool):
+    s3 = S3(endpoint="http://s3:9000", bucket="b", access_key="a", secret_key="s", presign=presign)
+    return dataclasses.replace(settings, s3=s3)
+
+
+def test_presigned_urls_force_download_except_images(monkeypatch):
+    """CF_S3_PRESIGN=true: Content-Disposition und Content-Type sind für alles außer Bildern mitsigniert."""
+    from clubforge import storage
+
+    on = raw_settings(True)
+    monkeypatch.setattr(files, "settings", on)
+    monkeypatch.setattr(storage, "settings", on)
+    fid = uuid7()
+    gpx_a = SimpleNamespace(id=uuid7(), file_id=fid, kind="gpx", owner_type="message", mime="application/gpx+xml",
+                            name="runde.gpx")
+    q = dict(p.split("=", 1) for p in urlsplit(files.file_url(gpx_a, "full", False)[0]).query.split("&"))
+    assert q["response-content-disposition"].startswith("attachment")
+    assert q["response-content-type"] == "application%2Fgpx%2Bxml"
+    img = SimpleNamespace(id=uuid7(), file_id=fid, kind="image", owner_type="message", mime="image/webp",
+                          name="bild.webp")
+    q = dict(p.split("=", 1) for p in urlsplit(files.file_url(img, "preview", False)[0]).query.split("&"))
+    assert "response-content-disposition" not in q and "response-content-type" not in q
+
+
+def test_raw_headers_block_scripts(monkeypatch):
+    """CF_S3_PRESIGN=false: die API reicht durch, mit nosniff, CSP und Download für alles außer WebP – auch bei d=0;
+    eine Signatur mit Nicht-ASCII-Zeichen ist 403, nicht 500."""
+    off = raw_settings(False)
+    monkeypatch.setattr(files, "settings", off)
+    fid = uuid7()
+    fake = FakeS3({files.object_key(fid, "full"): (XHTML, "application/gpx+xml"),
+                   files.object_key(fid, "preview"): (b"RIFF0000WEBP", "image/webp")})
+    monkeypatch.setattr(files, "Client", lambda *a, **k: fake)
+    from clubforge.main import app
+
+    api = TestClient(app)
+    csp = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+    a = SimpleNamespace(id=uuid7(), file_id=fid, kind="gpx", owner_type="message", mime="application/gpx+xml",
+                        name="runde.gpx")
+    u = urlsplit(files.file_url(a, "full", False)[0])
+    r = api.get(f"{u.path}?{u.query}")
+    assert r.status_code == 200
+    assert r.headers["x-content-type-options"] == "nosniff" and r.headers["content-security-policy"] == csp
+    assert r.headers["content-disposition"].startswith("attachment") and "runde.gpx" in r.headers["content-disposition"]
+    img = SimpleNamespace(**{**vars(a), "kind": "image", "mime": "image/webp", "name": "bild.webp"})
+    u = urlsplit(files.file_url(img, "preview", False)[0])
+    r = api.get(f"{u.path}?{u.query}")
+    assert r.status_code == 200 and "content-disposition" not in r.headers
+    assert r.headers["x-content-type-options"] == "nosniff" and r.headers["content-security-policy"] == csp
+    assert api.get(f"{u.path}?{u.query.rsplit('sig=', 1)[0]}sig=%C3%A4").status_code == 403
+
+
+def test_xhtml_upload_both_modes(client, owner, rudel, s3):
+    """Ende zu Ende mit dem Stack (der Modus, in dem er läuft): XHTML unter .gpx ist 415, ein GPX mit Skript kommt
+    bereinigt und als Download zurück."""
+    assert upload(client, MIA, XHTML, "karte.gpx").status_code == 415
+    r = upload(client, MIA, GPX_SCRIPT, "leer.gpx")
+    assert r.status_code == 201 and r.json()["route"]["status"] == "failed"
+    aid = uuid7()
+    ok(add(client, MIA, UUID(r.json()["file_id"]), "message", message(client, MIA, channel_of(owner, rudel)), aid))
+    url = file_url(client, OLE, aid).json()["url"]
+    body = fetch(client, url)
+    assert body.status_code == 200 and b"script" not in body.content
+    assert body.headers["content-disposition"].startswith("attachment")
+    if not settings.s3.presign:
+        assert body.headers["x-content-type-options"] == "nosniff"
+        assert "sandbox" in body.headers["content-security-policy"]
+
+
+def test_upload_quota(client, owner, s3):
+    """Je Person höchstens 50 nicht angehängte Uploads bzw. 200 MB in 24 Stunden (429)."""
+    many = [fake_file(owner, EVA) for _ in range(files.QUOTA_FILES)]
+    try:
+        r = upload(client, EVA, PDF, "noch-eine.pdf")
+        assert r.status_code == 429 and r.json()["code"] == "upload_quota", r.text
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM file WHERE id = ANY(:f)"), {"f": many[1:]})
+            c.execute(text("UPDATE file SET size = :s WHERE id = :f"), {"s": files.QUOTA_BYTES, "f": many[0]})
+        assert upload(client, EVA, PDF, "noch-eine.pdf").status_code == 429
+        with owner.begin() as c:
+            c.execute(text("UPDATE file SET created_at = now() - interval '25 hours' WHERE id = :f"), {"f": many[0]})
+        assert upload(client, EVA, PDF, "jetzt-wieder.pdf").status_code == 201
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM file WHERE id = ANY(:f)"), {"f": many})
+
+
+def test_attach_to_message_under_review_or_removed(client, owner, rudel):
+    mid = message(client, MIA, channel_of(owner, rudel))
+    for state in ("under_review", "removed"):
+        with owner.begin() as c:
+            c.execute(text("UPDATE message SET moderation_state = :s WHERE id = :m"), {"s": state, "m": mid})
+        r = add(client, MIA, fake_file(owner, MIA), "message", mid)
+        assert r.status_code == 409 and code(r) == "message_moderated", (state, r.text)
+
+
+def test_inactive_members_avatar_is_not_synced(client, owner):
+    aid = uuid7()
+    ok(add(client, EVA, fake_file(owner, EVA, "image", "avatar"), "member", EVA, aid))
+    try:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET status = 'inactive' WHERE id = :m"), {"m": EVA})
+        assert attachment(owner, aid).aud_club is False
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET status = 'active' WHERE id = :m"), {"m": EVA})
+    assert attachment(owner, aid).aud_club is True
+    ok(cmd(client, EVA, "attachment.remove", {"attachment_id": str(aid)}))
+
+
+def test_club_admin_removes_avatar(client, owner):
+    aid = uuid7()
+    ok(add(client, PIA, fake_file(owner, PIA, "image", "avatar"), "member", PIA, aid))
+    assert cmd(client, MIA, "attachment.remove", {"attachment_id": str(aid)}).status_code == 403
+    ok(cmd(client, ADA, "attachment.remove", {"attachment_id": str(aid)}))  # Vereins-Admin
+    assert attachment(owner, aid) is None
+
+
+def test_profile_removal_takes_the_avatar(client, owner):
+    """Profil entfernen (AK1: Foto und freie Profiltexte) nimmt das Profilbild mit."""
+    start = datetime.now(UTC)
+    aid, fid = uuid7(), fake_file(owner, PIA, "image", "avatar")
+    ok(add(client, PIA, fid, "member", PIA, aid))
+    ok(cmd(client, MIA, "report.create", {"target_type": "member_profile", "target_id": str(PIA), "reason": "other"}))
+    rid = report_id("member_profile", PIA, MIA)
+    try:
+        assert ok(cmd(client, ADA, "report.decide", {"report_id": str(rid), "remove": {"reason": "Foto"}}))["removed"]
+        assert attachment(owner, aid) is None and purge_after(owner, fid) <= datetime.now(UTC)
+        wait_dispatched(owner, PIA)
+    finally:  # nur, was dieser Test angelegt hat (Pia hat Meldungen aus dem Testverein)
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM audit_log WHERE target_id = ANY(:t) AND at >= :s"),
+                      {"t": [PIA, rid], "s": start})
+            c.execute(text("DELETE FROM report WHERE id = :r"), {"r": rid})
+            c.execute(text("DELETE FROM notification WHERE (target_url = :u OR (member_id = :m AND type = "
+                           "'moderation_action')) AND created_at >= :s"),
+                      {"u": f"/meldungen/{rid}", "m": PIA, "s": start})
+            c.execute(text("DELETE FROM domain_event WHERE aggregate_id = ANY(:a) AND occurred_at >= :s"),
+                      {"a": [PIA, rid], "s": start})
+
+
+def test_reported_message_shows_its_attachments(client, owner):
+    """Snapshot mit den Anhängen; die Prüfansicht zeigt sie auch Vereins-Admins, die die Direktnachricht nicht lesen."""
+    conv, r = new_dm(client, MIA, [OLE])
+    ok(r)
+    mid, aid, fid = uuid7(), uuid7(), fake_file(owner, MIA)
+    ok(cmd(client, MIA, "message.send", {"id": str(mid), "conversation_id": str(conv), "body": "siehe Anhang",
+                                         "attachments": [{"id": str(aid), "file_id": str(fid)}]}))
+    ok(report(client, OLE, mid, "message"))
+    rid = report_id("message", mid, OLE)
+    snap = one(owner, "SELECT snapshot FROM report WHERE id = :r", r=rid).snapshot
+    name = attachment(owner, aid).name
+    assert snap["attachments"] == [{"id": str(aid), "kind": "file", "name": name}]
+    h = {"Authorization": f"Bearer {token_for(ADA)}"}
+    assert file_url(client, ADA, aid).status_code in (404, 503)  # kein Leserecht (bzw. ohne S3)
+    view = client.get(f"/api/v1/reports/{rid}", headers=h).json()
+    [att] = view["current"]["attachments"]
+    assert (att["id"], att["name"], att["kind"]) == (str(aid), name, "file")
+    assert (att["url"] is not None) == settings.s3.enabled
+    ok(cmd(client, ADA, "report.decide", {"report_id": str(rid), "dismiss": True}))
+
+
+def test_definer_functions_are_not_public(owner):
+    with owner.connect() as c:
+        rows = c.execute(text("""SELECT p.oid::regprocedure::text AS f, has_function_privilege('public', p.oid,
+                                        'EXECUTE') AS pub, has_function_privilege('cf_api', p.oid, 'EXECUTE') AS api,
+                                        has_function_privilege('cf_worker', p.oid, 'EXECUTE') AS worker
+                                 FROM pg_proc p WHERE p.prosecdef AND p.proname IN (
+                                   'cf_attachment_scope', 'cf_refresh_attachments', 'cf_drop_attachments',
+                                   'cf_remove_attachment', 'cf_reported_attachments', 'cf_moderate_attachment')
+                              """)).all()
+    assert len(rows) == 6, rows
+    assert not [r.f for r in rows if r.pub or r.worker], rows
+    assert {r.f.split("(")[0] for r in rows if r.api} == {
+        "cf_drop_attachments", "cf_remove_attachment", "cf_reported_attachments", "cf_moderate_attachment"}
