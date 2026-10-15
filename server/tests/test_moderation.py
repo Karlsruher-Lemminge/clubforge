@@ -137,7 +137,8 @@ def world(client, owner):
                     "DELETE FROM session WHERE member_id = ANY(:ids)",
                     "DELETE FROM command_log WHERE member_id = ANY(:ids)",
                     "DELETE FROM domain_event WHERE actor_id = ANY(:ids) OR aggregate_id = ANY(:r) "
-                    "OR aggregate_id = ANY(:d)",
+                    "OR aggregate_id = ANY(:d) OR (occurred_at >= :s AND type IN ('ReportCreated', 'ReportDecided', "
+                    "'ReportEscalated', 'ContentModerated', 'SanctionImposed', 'SanctionLifted', 'RulesUpdated'))",
                     "DELETE FROM member WHERE id = ANY(:ids)"):
             c.execute(text(sql), p)
 

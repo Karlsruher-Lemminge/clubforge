@@ -528,7 +528,7 @@ def report_result(ctx: Ctx) -> Iterable[Notice]:
     """AK7: das Ergebnis an die meldende Person, ohne Details zu Maßnahmen gegen andere."""
     p = ctx.payload
     yield Notice(_uuid(p["reporter_id"]), "Ergebnis deiner Meldung", OUTCOME_TEXT.get(p["outcome"], ""),
-                 "/profil/meldungen", priority="low")
+                 f"/profil/meldungen?id={ctx.aggregate_id}", priority="low")
 
 
 def moderation_action(ctx: Ctx) -> Iterable[Notice]:
