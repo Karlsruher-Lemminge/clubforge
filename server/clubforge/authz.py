@@ -64,7 +64,9 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "rudel_capability_grant", "place", "occurrence_responsible", "conversation_participant", "member_block",
           "member_profile_field", "consent_log", "sync_member_public", "sync_member_rudel_field", "member_department",
           "notification_pref", "member_setting", "rudel_notification_pref", "event_notification_pref",
-          "notification_delivery", "ride", "ride_passenger"]
+          "notification_delivery", "ride", "ride_passenger",
+          # Wartung, Systemhinweise und Gäste (Migration 0017)
+          "maintenance_window", "system_notice", "commitment_guest"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).
@@ -323,6 +325,11 @@ class Visibility:
                                        if self.occurrence(m, x["occurrence_id"])},
             "ride": {i for i in r["ride"] if self.ride(m, i)},
             "ride_passenger": {i for i, x in r["ride_passenger"].items() if self.ride(m, x["ride_id"])},
+            # Wartungsfenster und Systemhinweise lesen alle Mitglieder, Gäste wer die Zusage sieht (Migration 0017)
+            "maintenance_window": set(r["maintenance_window"]),
+            "system_notice": set(r["system_notice"]),
+            "commitment_guest": {i for i, x in r["commitment_guest"].items()
+                                 if self.commitment(m, x["commitment_id"])},
             # Profil: Rohdaten und Nachweis nur für die Person selbst (Vereins-Admins lesen ihn über die REST-API)
             "member_profile_field": {i for i, x in r["member_profile_field"].items() if x["member_id"] == m},
             "consent_log": {i for i, x in r["consent_log"].items() if x["member_id"] == m},
@@ -377,6 +384,12 @@ class Visibility:
             "ride": {i for i in vis["ride"] if r["ride"][i]["occurrence_id"] in occs},
             "ride_passenger": {i for i in vis["ride_passenger"]
                                if r["ride"][r["ride_passenger"][i]["ride_id"]]["occurrence_id"] in occs},
+            "maintenance_window": vis["maintenance_window"],
+            "system_notice": vis["system_notice"],
+            # Gäste wie die Zusage; die eigenen immer (Stream me)
+            "commitment_guest": {i for i in vis["commitment_guest"]
+                                 if r["commitment_guest"][i]["host_member_id"] == m
+                                 or r["commitment_guest"][i]["occurrence_id"] in occs},
             "member_profile_field": vis["member_profile_field"],
             "consent_log": vis["consent_log"],
             "sync_member_public": vis["sync_member_public"],

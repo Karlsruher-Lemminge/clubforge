@@ -1041,6 +1041,64 @@ def e2e_fixture() -> None:
         conn.commit()
 
 
+
+def maintenance_fixture() -> None:
+    """Ergänzt Wartungsfenster, Systemhinweise (F-ADM-10) und Gäste (F-RSVP-04). Kein Fenster in den nächsten 48 h und
+    kein gültiger Hinweis: Sonst trügen alle Geräte und E2E-Tests ein Banner. Gäste bei ausgewählten Terminen, auch bei
+    eingeschränkter Teilnehmerliste, damit der Contract-Test die Fälle sieht. Idempotent."""
+    ada = stable("member", PERSONAS["ada"][0])
+    now = datetime.now(UTC)
+    rnd = random.Random(SEED + 17)
+    names = ["Robin", "Kim", "Sascha", "Jo", "Nika", "Lou", "Mika", "Toni"]
+    with connect() as conn:
+        for key, start, hours, msg, cancelled in (
+                ("vergangen", now - timedelta(days=10), 1, "Update auf eine neue Version", False),
+                ("abgesagt", now + timedelta(days=5), 2, "Umzug auf einen neuen Server", True),
+                ("geplant", now + timedelta(days=30), 1, None, False)):
+            conn.execute("""INSERT INTO maintenance_window (id, starts_at, ends_at, message, created_by, cancelled_at)
+                            VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                         (stable("maintenance", key), start, start + timedelta(hours=hours), msg, ada,
+                          now if cancelled else None))
+        for key, msg, level, expires, cancelled in (
+                ("abgelaufen", "Die Halle ist am Wochenende gesperrt (fiktiv).", "warning", now - timedelta(days=2),
+                 False),
+                ("entfernt", "Neue App-Version verfügbar.", "info", None, True)):
+            conn.execute("""INSERT INTO system_notice (id, message, level, expires_at, created_by, cancelled_at)
+                            VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                         (stable("notice", key), msg, level, expires, ada, now if cancelled else None))
+        # Gäste: feste Termine (Vereinsabend, Schwimmtraining, Wettkampfbesprechung mit eingeschränkter Liste) und
+        # zufällige Vereins- und Rudel-Termine
+        fixed = [stable("event", k) for k in ("vereinsabend", "schwimmtraining", "wettkampfbesprechung")]
+        others = [r[0] for r in conn.execute(
+            """SELECT id FROM event WHERE deleted_at IS NULL AND visibility <> 'private' AND title NOT LIKE 'E2E %%'
+               AND id <> ALL(%s) ORDER BY id""", (fixed,)).fetchall()]
+        events = fixed + rnd.sample(others, min(10, len(others)))
+        conn.execute("UPDATE event SET allow_guests = true, max_guests = 2 WHERE id = ANY(%s)", (events,))
+        rows = conn.execute(
+            """SELECT c.id, c.occurrence_id, c.member_id, o.event_id FROM commitment c
+               JOIN occurrence o ON o.id = c.occurrence_id
+               WHERE o.event_id = ANY(%s) AND c.status = 'going' AND o.in_window AND o.start_at > now()
+                 AND NOT EXISTS (SELECT 1 FROM commitment_guest g WHERE g.commitment_id = c.id)
+               ORDER BY c.id""", (events,)).fetchall()
+        occs = set()
+        # je fester Termin zwei Zusagen mit Gästen, dazu zufällige
+        pinned = [r for k in fixed for r in [x for x in rows if x[3] == k][:2]]
+        rest = [r for r in rows if r not in pinned]
+        for cid, occ, host, _ in pinned + rnd.sample(rest, min(34, len(rest))):
+            for i in range(rnd.randint(1, 2)):
+                conn.execute("""INSERT INTO commitment_guest (id, occurrence_id, commitment_id, host_member_id, pos,
+                                                              name, note)
+                                VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                             (stable("commitment_guest", occ, host, str(i)), occ, cid, host, i, rnd.choice(names),
+                              "Probetraining" if rnd.random() < 0.3 else None))
+            occs.add(occ)
+        # Belegung inkl. Gäste; Überbuchung durch den Seed bleibt als „überbucht“ sichtbar (F-RSVP-03 AK5)
+        for occ in occs:
+            conn.execute("""UPDATE occurrence_stats s SET guests = c.guests, updated_at = now()
+                            FROM cf_occurrence_counts(%s) c WHERE s.id = %s""", (occ, occ))
+        conn.commit()
+    print(f"Wartung, Hinweise und Gäste ergänzt ({len(occs)} Termine mit Gästen)")
+
 if __name__ == "__main__":
     match sys.argv[1:]:
         case ["e2e"]:
@@ -1057,6 +1115,8 @@ if __name__ == "__main__":
             notifications_fixture()
         case ["rides"]:
             rides_fixture()
+        case ["maintenance"]:
+            maintenance_fixture()
         case _:
             build()
             rudel_fixture()
@@ -1065,3 +1125,4 @@ if __name__ == "__main__":
             rides_fixture()
             profiles_fixture()
             notifications_fixture()
+            maintenance_fixture()

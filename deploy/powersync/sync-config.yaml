@@ -36,6 +36,8 @@ streams:
       # eigene Profilfelder mit Freigabe und der Nachweis jeder Änderung der Freigabe (F-MEM-03); die Rohdaten sieht sonst niemand
       - SELECT id, member_id, field, value, visibility, created_at, updated_at FROM member_profile_field WHERE member_id = auth.user_id()
       - SELECT id, member_id, field, old_visibility, new_visibility, at FROM consent_log WHERE member_id = auth.user_id()
+      # eigene Gäste (F-RSVP-04, Migration 0017): auch bei Teilnehmerliste nur für Verantwortliche
+      - SELECT id, occurrence_id, commitment_id, host_member_id, pos, name, note, created_at, updated_at FROM commitment_guest WHERE host_member_id = auth.user_id()
 
   # ------------------------------------------------------------ Verein
   directory:
@@ -62,6 +64,9 @@ streams:
       - SELECT * FROM department
       - SELECT * FROM club_role
       - SELECT * FROM place
+      # Wartungsfenster und Systemhinweise (F-ADM-10, Migration 0017), auch abgesagte: die App entscheidet, was gilt
+      - SELECT id, starts_at, ends_at, message, created_by, cancelled_at, created_at, updated_at FROM maintenance_window
+      - SELECT id, message, level, expires_at, created_by, cancelled_at, created_at, updated_at FROM system_notice
 
   # Kopfdaten aller nicht privaten Rudel inkl. Mitgliederzahl (F-RUD-01/03); member_count pflegt ein Trigger
   rudel_public:
@@ -116,10 +121,11 @@ streams:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at FROM event WHERE aud_club = true
+      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at, allow_guests, max_guests FROM event WHERE aud_club = true
       - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, location_override, description_override, capacity_override, start_overridden, modified, responsible_ids, created_at, updated_at FROM occurrence WHERE aud_club = true AND in_window = true
-      - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE aud_club = true AND in_window = true
+      - SELECT id, going, maybe, declined, waitlist, updated_at, guests FROM occurrence_stats WHERE aud_club = true AND in_window = true
       - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE aud_club = true AND in_window = true
+      - SELECT id, occurrence_id, commitment_id, host_member_id, pos, name, note, created_at, updated_at FROM commitment_guest WHERE aud_club = true AND in_window = true
       # Mitfahrten (F-RIDE): wie der Termin, auch bei eingeschränkter Teilnehmerliste (Migration 0014)
       - SELECT id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats, note, return_at, status, cancel_reason, cancelled_at, created_at, updated_at FROM ride WHERE aud_club = true AND in_window = true
       - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE aud_club = true AND in_window = true
@@ -133,10 +139,11 @@ streams:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at FROM event WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
+      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at, allow_guests, max_guests FROM event WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id())
       - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, location_override, description_override, capacity_override, start_overridden, modified, responsible_ids, created_at, updated_at FROM occurrence WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
-      - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
+      - SELECT id, going, maybe, declined, waitlist, updated_at, guests FROM occurrence_stats WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
       - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
+      - SELECT id, occurrence_id, commitment_id, host_member_id, pos, name, note, created_at, updated_at FROM commitment_guest WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
       # Mitfahrten (F-RIDE): wie der Termin, auch bei eingeschränkter Teilnehmerliste (Migration 0014)
       - SELECT id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats, note, return_at, status, cancel_reason, cancelled_at, created_at, updated_at FROM ride WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
       - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true
@@ -150,10 +157,11 @@ streams:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at FROM event WHERE auth.user_id() IN aud_members
+      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at, allow_guests, max_guests FROM event WHERE auth.user_id() IN aud_members
       - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, location_override, description_override, capacity_override, start_overridden, modified, responsible_ids, created_at, updated_at FROM occurrence WHERE auth.user_id() IN aud_members AND in_window = true
-      - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE auth.user_id() IN aud_members AND in_window = true
+      - SELECT id, going, maybe, declined, waitlist, updated_at, guests FROM occurrence_stats WHERE auth.user_id() IN aud_members AND in_window = true
       - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE auth.user_id() IN aud_members AND in_window = true
+      - SELECT id, occurrence_id, commitment_id, host_member_id, pos, name, note, created_at, updated_at FROM commitment_guest WHERE auth.user_id() IN aud_members AND in_window = true
       # Mitfahrten (F-RIDE): wie der Termin, auch bei eingeschränkter Teilnehmerliste (Migration 0014)
       - SELECT id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats, note, return_at, status, cancel_reason, cancelled_at, created_at, updated_at FROM ride WHERE auth.user_id() IN aud_members AND in_window = true
       - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE auth.user_id() IN aud_members AND in_window = true
@@ -167,10 +175,11 @@ streams:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at FROM event WHERE auth.user_id() IN aud_always
+      - SELECT id, title, description, location, all_day, local_start, duration_min, tzid, rrule, until_local, visibility, participants_visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min, allow_decline_after_deadline, color, place_id, responsible_ids, rudel_ids, created_by, created_at, updated_at, allow_guests, max_guests FROM event WHERE auth.user_id() IN aud_always
       - SELECT id, event_id, original_local_date, start_at, end_at, title_override, cancelled_at, cancel_reason, location_override, description_override, capacity_override, start_overridden, modified, responsible_ids, created_at, updated_at FROM occurrence WHERE auth.user_id() IN aud_always
-      - SELECT id, going, maybe, declined, waitlist, updated_at FROM occurrence_stats WHERE auth.user_id() IN aud_always
+      - SELECT id, going, maybe, declined, waitlist, updated_at, guests FROM occurrence_stats WHERE auth.user_id() IN aud_always
       - SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at FROM commitment WHERE auth.user_id() IN aud_always
+      - SELECT id, occurrence_id, commitment_id, host_member_id, pos, name, note, created_at, updated_at FROM commitment_guest WHERE auth.user_id() IN aud_always
       # Mitfahrten (F-RIDE): wie der Termin, auch bei eingeschränkter Teilnehmerliste (Migration 0014)
       - SELECT id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats, note, return_at, status, cancel_reason, cancelled_at, created_at, updated_at FROM ride WHERE auth.user_id() IN aud_always
       - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE auth.user_id() IN aud_always

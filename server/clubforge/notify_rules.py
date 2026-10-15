@@ -67,6 +67,9 @@ RULES: list[Rule] = [
          bell=True, recipients=r.rudel_join_request),
     Rule("rudel_join_decided", "Beitritt bestätigt, abgelehnt oder {into} geholt", "{one}",
          ("RudelJoinDecided", "RudelMemberAdded"), push=True, bell=True, recipients=r.rudel_join_decided),
+    # ---- Verein (F-ADM-10): nur wenn beim Anlegen „alle benachrichtigen“ gewählt ist, sonst nur das Banner
+    Rule("maintenance_announced", "Wartung angekündigt", "Verein", ("MaintenanceScheduled",), bell=True,
+         hint="Nur wenn die Admins beim Anlegen „alle benachrichtigen“ wählen", recipients=r.maintenance_announced),
 ]
 
 # Vorbereitet, ohne Empfänger-Funktion: die zugehörigen Funktionen gibt es noch nicht.
