@@ -10,6 +10,9 @@
   geht über einen signierten Link ohne Anmeldung (native App öffnet ihn im Browser); den Inhalt gibt dann nur
   cf_export_file heraus (SECURITY DEFINER, prüft Status und Ablauf).
 
+- sync_conflict (0024): neue Art `apply_error` – eine Person, die der Abgleich nicht übernehmen konnte (unerwarteter
+  Fehler), statt eines gescheiterten Laufs.
+
 Nichts davon geht an Geräte. Löschanfragen lesen die Person selbst und Vereins-Admins, Exporte nur die Person selbst.
 
 Revision ID: 0027
@@ -65,6 +68,13 @@ CREATE TABLE export_job (
 CREATE INDEX ON export_job (member_id, created_at);
 """
 
+CONFLICT_KINDS = ["duplicate_email", "no_email", "ambiguous_match", "admin_missing", "login_rejected", "provisioning"]
+
+
+def _conflict_kinds(kinds: list[str]) -> str:
+    return ("ALTER TABLE sync_conflict DROP CONSTRAINT sync_conflict_kind_check,"
+            f" ADD CONSTRAINT sync_conflict_kind_check CHECK (kind IN ({', '.join(repr(k) for k in kinds)}))")
+
 FUNCTIONS = """
 -- Download über den signierten Link (ohne Mitglieds-Kontext); die Signatur prüft die API vorher
 CREATE FUNCTION cf_export_file(p_id uuid) RETURNS TABLE (member_id uuid, data bytea, created_at timestamptz)
@@ -79,6 +89,7 @@ $$;
 def upgrade() -> None:
     op.execute(SCHEMA)
     op.execute(FUNCTIONS)
+    op.execute(_conflict_kinds([*CONFLICT_KINDS, "apply_error"]))
     op.execute("ALTER TABLE deletion_request ENABLE ROW LEVEL SECURITY")
     own_or_admin = "member_id = cf_member() OR cf_is_club_admin()"
     op.execute(f"CREATE POLICY deletion_request_select ON deletion_request FOR SELECT TO cf_api USING ({own_or_admin})")
@@ -93,6 +104,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("DELETE FROM sync_conflict WHERE kind = 'apply_error'")
+    op.execute(_conflict_kinds(CONFLICT_KINDS))
     op.execute("""
 DROP FUNCTION cf_export_file(uuid);
 DROP TABLE export_job, deletion_request;

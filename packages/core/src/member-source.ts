@@ -7,7 +7,7 @@ import { fmtDay, fmtTime } from './format';
 export type SourceKind = 'none' | 'csv' | 'easyverein';
 export type RunStatus = 'queued' | 'running' | 'ok' | 'aborted' | 'failed';
 export type ChangeOp = 'new' | 'update' | 'deactivate' | 'reactivate';
-export type ConflictKind = 'duplicate_email' | 'no_email' | 'ambiguous_match' | 'admin_missing' | 'login_rejected' | 'provisioning';
+export type ConflictKind = 'duplicate_email' | 'no_email' | 'ambiguous_match' | 'admin_missing' | 'login_rejected' | 'provisioning' | 'apply_error';
 
 export interface SourceConfig {
   /** Gruppe bzw. Abteilung der Quelle (Name oder Kürzel) → department.id */
@@ -112,6 +112,7 @@ export const CONFLICT_KIND: Record<ConflictKind, string> = {
   admin_missing: 'Vereins-Admin nicht in der Quelle',
   login_rejected: 'Anmeldung abgelehnt',
   provisioning: 'Fehler bei der Anmeldung (Zitadel)',
+  apply_error: 'Nicht übernommen (Fehler)',
 };
 
 export const LOGIN_REJECTION: Record<string, string> = {

@@ -15,9 +15,10 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from clubforge import lifecycle, privacy
+from clubforge import lifecycle, member_sync, privacy
 from clubforge.auth import Principal, create_session
 from clubforge.ids import stable, uuid7
+from clubforge.member_source import SourceRecord
 from clubforge.zitadel import Zitadel, ZitadelError
 
 from .conftest import PERSONAS, token_for
@@ -123,6 +124,64 @@ def make_member(owner, tag: str, *, inactive_days: float | None = None) -> UUID:
 
 
 # ---------------------------------------------------------------- Anonymisierung
+
+
+def source_record(ext: str, first: str = "Paula") -> SourceRecord:
+    return SourceRecord(ext, first, "Wieder", True, 2019, (("primary", f"pytest.{ext.lower()}@example.net"),))
+
+
+def sync(c, records: list[SourceRecord], only: list[UUID]) -> dict:
+    """Plan und Übernahme wie im Abgleich, aber nur mit diesen Personen als Bestand (sonst deaktivierte er alle)."""
+    current = {k: v for k, v in member_sync.load_current(c).items() if k in only}
+    return member_sync.apply(c, member_sync.plan(current, records, {}), uuid7())
+
+
+def test_reentry_after_anonymization_gets_a_new_member(owner):
+    """H1: Tritt eine anonymisierte Person über die Quelle wieder ein, entsteht eine neue Person (die alte ID ist
+    vergeben); der Abgleich läuft durch. Alles in einer Transaktion, die am Ende zurückgerollt wird."""
+    ext = f"PY-H1-{str(uuid7())[-8:]}"
+    old = stable("member_ext", ext)
+    with owner.connect() as c:
+        t = c.begin()
+        try:
+            sync(c, [source_record(ext)], [])
+            c.execute(text("UPDATE member SET status = 'inactive', deactivated_at = now() - interval '31 days' "
+                           "WHERE id = :m"), {"m": old})
+            assert lifecycle.anonymize_member(c, old) is not None
+            sync(c, [source_record(ext)], [old])
+            rows = c.execute(text("SELECT id, status, anonymized_at FROM member WHERE external_id = :x"),
+                             {"x": ext}).all()
+            assert len(rows) == 1 and rows[0].id != old and rows[0].status == "active"
+            assert rows[0].anonymized_at is None
+        finally:
+            t.rollback()
+
+
+def test_unexpected_error_for_one_person_becomes_a_conflict(owner, monkeypatch):
+    """H1: Ein unerwarteter Fehler bei einer Person hält die anderen nicht auf; Admins sehen einen Konflikt mit Person
+    und Fehlerart."""
+    good, bad = f"PY-OK-{str(uuid7())[-8:]}", f"PY-KO-{str(uuid7())[-8:]}"
+    real = member_sync._set_departments
+
+    def broken(conn, member_id, departments):
+        if member_id == stable("member_ext", bad):
+            raise ValueError("kaputt")
+        real(conn, member_id, departments)
+
+    monkeypatch.setattr(member_sync, "_set_departments", broken)
+    with owner.connect() as c:
+        t = c.begin()
+        try:
+            stats = sync(c, [source_record(good), source_record(bad, "Karl")], [])
+            assert stats["new_conflicts"] >= 1
+            assert c.execute(text("SELECT count(*) FROM member WHERE external_id = :x"), {"x": good}).scalar_one() == 1
+            assert c.execute(text("SELECT count(*) FROM member WHERE external_id = :x"), {"x": bad}).scalar_one() == 0
+            conflict = c.execute(text("SELECT member_ids, detail FROM sync_conflict WHERE kind = 'apply_error' "
+                                      "AND key = :k"), {"k": f"ext:{bad}"}).one()
+            assert conflict.member_ids == [stable("member_ext", bad)]
+            assert "Karl Wieder" in conflict.detail and "ValueError" in conflict.detail
+        finally:
+            t.rollback()
 
 
 def test_deactivated_at_follows_status(owner):
