@@ -181,6 +181,7 @@ BEGIN
          c.ride_id
     INTO NEW.rudel_id, NEW.participant_ids, NEW.aud_club, NEW.aud_rudel, NEW.aud_members, NEW.aud_always, ttl, k, r
     FROM conversation c WHERE c.id = NEW.conversation_id;
+  -- Mitfahrten (0014)
   IF k = 'ride' THEN
     NEW.participant_ids := cf_ride_people(r);
   END IF;
@@ -197,6 +198,7 @@ $$
   UNION SELECT id FROM conversation WHERE kind = 'event' AND cf_member() IS NOT NULL
         AND occurrence_id = ANY (ARRAY(SELECT cf_visible_occurrence_ids()))
   UNION SELECT id FROM conversation WHERE kind = 'dm' AND participant_ids ? cf_member()::text
+  -- Mitfahrten (0014)
   UNION SELECT id FROM conversation WHERE kind = 'ride' AND participant_ids ? cf_member()::text
 $$;
 
@@ -208,6 +210,7 @@ $$
     (c.kind IN ('channel', 'topic') AND EXISTS (SELECT 1 FROM rudel_membership rm
                                                 WHERE rm.rudel_id = c.rudel_id AND rm.member_id = m.id))
     OR (c.kind = 'dm' AND c.participant_ids ? m.id::text)
+    -- Mitfahrten (0014)
     OR (c.kind = 'ride' AND cf_ride_people(c.ride_id) ? m.id::text)
     OR (c.kind = 'event' AND (c.aud_club OR c.aud_members ? m.id::text OR c.aud_always ? m.id::text
         OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = m.id AND c.aud_rudel ? rm.rudel_id::text))))

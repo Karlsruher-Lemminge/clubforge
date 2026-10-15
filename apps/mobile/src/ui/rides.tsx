@@ -15,6 +15,8 @@ import {
   offerRide,
   removePassenger,
   rideChatId,
+  rideHint,
+  type RideSummary,
   updateRide,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
@@ -31,6 +33,19 @@ import { Avatar, Body, Button, Chip, Group, IconButton, StatusPill, SwitchRow, T
 import { useTheme } from './theme';
 
 const HOUR = 3_600_000;
+
+/** Hinweis in der Terminliste (F-RIDE-02 AK5/AK6): eigene Mitfahrt, eigene Fahrt oder freie Plätze. */
+export function RideHint({ o }: { o: RideSummary & { id: string } }) {
+  const t = useTheme();
+  const ride = rideHint(o);
+  if (!ride) return null;
+  return (
+    <View testID={`occ-ride-${o.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Car size={14} color={ride.mine ? t.primary : t.muted} strokeWidth={2} />
+      <Text style={{ fontSize: FS.sm, color: ride.mine ? t.text : t.muted, fontWeight: ride.mine ? '700' : '400' }}>{ride.text}</Text>
+    </View>
+  );
+}
 
 type Sheet = { mode: 'offer' } | { mode: 'edit'; ride: RideRow } | { mode: 'cancel'; ride: RideRow };
 
