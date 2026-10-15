@@ -823,7 +823,11 @@ def rides_fixture() -> None:
                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s <> 'active' THEN now() END)""",
                 (rid, o, driver, start - timedelta(hours=1), rnd.choice(points), seats, note,
                  start + timedelta(hours=3) if rnd.random() < 0.5 else None, status, reason, status))
-            for m in [x for x in passengers if x != driver and x not in busy(o)][:seats]:
+            blocked = {r[0] for r in conn.execute(  # wie ride.join: keine Mitfahrt bei Blockade (F-CHAT-06)
+                """SELECT member_id FROM member_block WHERE blocked_member_id = %s
+                   UNION SELECT blocked_member_id FROM member_block WHERE member_id = %s""",
+                (driver, driver)).fetchall()}
+            for m in [x for x in passengers if x != driver and x not in busy(o) and x not in blocked][:seats]:
                 conn.execute("INSERT INTO ride_passenger (id, ride_id, member_id) VALUES (%s, %s, %s)",
                              (stable("ride_passenger", rid, m), rid, m))
             return rid
