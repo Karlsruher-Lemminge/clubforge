@@ -747,6 +747,7 @@ Legende: **P** = Push, **M** = Mail sofort, **D** = im Digest, **G** = Glocke. D
 | Nachgerückt von der Warteliste | Betroffene:r | ✓ | ✓ | – | ✓ | hoch |
 | Erinnerung vor Termin | Zusage dabei | ✓ | – | – | – | normal |
 | Mindestteilnehmer nicht erreicht (24 h vorher) | Verantwortliche | ✓ | – | – | ✓ | normal |
+| Zusage entfernt (Mitglied ausgetreten, § 10.4) | Verantwortliche | ✓ | – | – | ✓ | normal |
 | Zusage für mich gesetzt (durch andere) | Betroffene:r | ✓ | – | – | ✓ | normal |
 | Als Verantwortliche:r eingetragen | Betroffene:r | ✓ | ✓ | – | ✓ | normal |
 | Neue Mitfahrt zu meinem Termin | Zusage dabei ohne eigene Fahrt | – | – | ✓ | ✓ | normal |

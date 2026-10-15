@@ -40,6 +40,8 @@ RULES: list[Rule] = [
     Rule("reminder", "Erinnerung vor Termin", "Zusagen", push=True),
     Rule("min_participants", "Mindestteilnehmer nicht erreicht (24 h vorher)", "Verantwortliche", push=True,
          bell=True),
+    Rule("commitment_removed", "Zusage entfernt (Mitglied ausgetreten)", "Verantwortliche", ("CommitmentChanged",),
+         push=True, bell=True, recipients=r.commitment_removed),
     # Strecken (F-EVT-11): Push nur, wenn der Termin in weniger als 24 Stunden beginnt
     Rule("track_changed", "Strecke an einem Termin hinzugefügt oder geändert", "Termine",
          ("RouteAdded", "RouteChanged"),

@@ -68,9 +68,11 @@ def _drop_commitment(conn: Connection, member_id: UUID, occurrence_id: UUID, now
         return
     conn.execute(text("DELETE FROM commitment_guest WHERE commitment_id = :c"), {"c": prev.id})
     conn.execute(text("DELETE FROM commitment WHERE id = :c"), {"c": prev.id})
-    # set_by leer: keine Benachrichtigung „Zusage für dich gesetzt“; Nachrücken wie bei einer Absage
+    # set_by leer: keine Benachrichtigung „Zusage für dich gesetzt“; Nachrücken wie bei einer Absage. Die
+    # Verantwortlichen erfahren es über die Regel commitment_removed (§ 10.4)
     emit(conn, "CommitmentChanged", "occurrence", occurrence_id, None,
-         {"member_id": member_id, "status": "removed", "previous": prev.status, "set_by": None, "guests": 0})
+         {"member_id": member_id, "status": "removed", "previous": prev.status, "set_by": None, "guests": 0,
+          "source": "anonymized"})
     if prev.status in ("going", "waitlist"):
         before_deadline = now < occ.start_at - timedelta(minutes=occ.rsvp_deadline_min)
         _promote_waitlist(conn, occurrence_id, occ.capacity, None, promote=prev.status == "going" and before_deadline)
