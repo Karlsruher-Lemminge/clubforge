@@ -167,6 +167,8 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 > **Stand 2026-10-15 (Wartung)**: F-ADM-10 (Systemhinweise) und Wartungsfenster (NF-AVAIL-01) sind umgesetzt: Banner aus dem Sync, ohne Server entschieden (vorher, während, überzogen), Admin-Seite im Web, `deploy/maintenance.sh`, `update.sh --announce`, 503 mit `Retry-After` über Caddy. Aus Phase 3 ist A4 (Gäste, F-RSVP-04) umgesetzt, mit Nachrücken nach Platzbedarf. Server-, Contract- und E2E-Tests (`22-wartung-gaeste`). Offen: Gäste je Termin abweichend einstellen, CSV-Export der Teilnehmerliste (F-RSVP-05), übriger Admin-Bereich (P11).
 
+> **Stand 2026-10-15 (Integrationen)**: SPEC-plattform § 4.4 ist im Web umgesetzt: Dienstkonten mit Rechten, Rudel-Beschränkung, Tokens (Hash, Ablauf, Widerruf, Rate-Limit), Integrations-API mit OpenAPI, Erweiterungsdaten mit Sichtbarkeit vom Besitzer und Sync, Anzeige-Bausteine (Karte, Abschnitt, Menü, Knopf als Webhook), Benachrichtigungen, Webhooks mit Signatur, Wiederholung, SSRF-Schutz und Zustell-Log, Admin-Seite, Doku mit Beispiel (Migration `0026`); Server-, Contract-, Vitest- und E2E-Tests (`29-integrationen`). Offen: Einhängen in den Admin-Bereich und Modulschalter, iOS/Android, i18n.
+
 | # | Scheibe | Spec | Besonderheiten |
 |---|---|---|---|
 | P1 | Verzeichnis und Profil | F-MEM | Projektionen `sync_member_public` und `sync_member_rudel_field`; `consent_log` |
@@ -252,6 +254,7 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.7 | 2026-10-15 | Stand in § 5 um Integrationen (SPEC-plattform § 4.4) ergänzt |
 | 0.6 | 2026-10-15 | Stand in § 5 um Wartung, Systemhinweise (F-ADM-10) und Gäste (A4) ergänzt |
 | 0.5 | 2026-10-15 | Stand der Umsetzung in § 5 um A1 (Mitfahrten) ergänzt |
 | 0.4 | 2026-10-12 | P5 um selbstlöschende Nachrichten (F-CHAT-09) ergänzt; F8 um verschlüsselte Datenträger und Backups (NF-SEC-04) |

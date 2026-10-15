@@ -69,6 +69,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Hinweise oder mit `deploy/maintenance.sh`), auf Wunsch mit Eintrag in der Glocke. Die Geräte zeigen ab 48 Stunden vorher
   einen Hinweis und während der Wartung „Wartungsarbeiten im Gange“, auch ohne Verbindung; Änderungen warten so lange in der
   Warteschlange. Dazu Systemhinweise mit Text, Stufe und Ablauf. `update.sh --announce 10m` kündigt ein Update vorher an.
+- **Integrationen.** Vereins-Admins legen unter „Profil › Integrationen“ Dienstkonten für externe Werkzeuge an: mit
+  Rechten (Termine lesen, Mitglieder mit ihren freigegebenen Feldern lesen, Benachrichtigungen senden, eigene Daten
+  schreiben), auf Wunsch auf ein Rudel beschränkt, mit Tokens, die nur einmal angezeigt werden, ablaufen und sich
+  widerrufen lassen, und mit Grenze für Anfragen pro Minute. Werkzeuge legen über die Integrations-API eigene Karten auf
+  die Startseite, Abschnitte in Termine und Einträge ins Menü (festes Format mit Titel, Text, Kennzahlen, Liste, Link und
+  Knopf); Mitglieder sehen sie per Sync auch offline, ein Knopfdruck geht auch offline raus und landet beim Werkzeug.
+  Webhooks melden ausgewählte Ereignisse (Termine, Zusagen, Neuigkeiten, Rudel-Mitgliedschaften) signiert an eine
+  öffentliche https-Adresse, mit Wiederholung, Abschalten nach anhaltenden Fehlern und Zustell-Log. Alles Schreiben steht
+  im Audit-Log. Anleitung mit Beispiel: [docs/integrationen.md](docs/integrationen.md).
 
 ### Geändert
 

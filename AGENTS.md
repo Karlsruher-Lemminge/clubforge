@@ -209,6 +209,17 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 - Gäste (Migration `0020`): `commitment_guest` übernimmt `aud_*` und `in_window` per Trigger von der Zusage und liegt in
   denselben Buckets; die Gäste anderer kommen nur mit sichtbarer Teilnehmerliste, die eigenen über den Stream `me`.
   `commitment.set` ersetzt die Gäste als Ganzes; sie zählen in `occurrence_stats.guests` zum Limit.
+- Integrationen (Migration `0026`, `integrations.py`, `webhooks.py`): eigene Sub-App unter `/api/v1/integration` mit
+  Dienstkonto-Tokens (nur SHA-256 gespeichert, Rate-Limit in `cf_integration_login`), Kontext `app.integration_id` statt
+  `app.member_id`; gelesen wird nur über DEFINER-Funktionen (`cf_integration_occurrences`/`_members`), die Recht und
+  Rudel-Beschränkung prüfen. Tokens und Webhook-Geheimnisse entstehen über REST (`/api/v1/admin/integrations`), nie als
+  Command (`command_log` speichert Ergebnisse). `extension_record` übernimmt `aud_*`/`in_window` per Trigger vom Besitzer
+  (Verein, Rudel, Termin, Einzeltermin, Person) und liegt in den Termin-Streams; Mitglieder schreiben nie (RLS), nur
+  Dienstkonten mit `ext:write:<ns>`. Anzeige-Bausteine `ui.*` haben ein festes Schema (Pydantic auf dem Server,
+  `packages/core/src/extensions.ts` in der App). Webhooks: Consumer `webhooks` legt nur Aufträge an, der Thread
+  `webhook_loop` im Worker stellt zu; SSRF-Schutz löst selbst auf und verbindet zur geprüften IP (`GuardedBackend`),
+  keine Weiterleitungen. Neuer Katalog-Eintrag: Builder in `webhooks.CATALOG`, der nur IDs und Zustände liefert und
+  Sichtbarkeit sowie Rudel-Beschränkung prüft. Tests stellen Webhooks im Testprozess zu (`extra_hosts`), nie über den Worker.
 
 ### IDs und Zeit
 
