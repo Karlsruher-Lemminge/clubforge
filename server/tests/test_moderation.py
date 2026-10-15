@@ -363,6 +363,18 @@ def test_mute_blocks_editing(client, owner, world):
     ok(cmd(client, y, "message.edit", {"id": str(mid), "body": "Pytest-nach-der-Sperre"}))
 
 
+def test_nobody_lifts_their_own_sanction(client, owner, world):
+    """G1: Auch Admins heben eine Sperre gegen sich selbst nicht auf."""
+    own = [mute(owner, TOM, world["rudel"]), mute(owner, ADA, None)]
+    try:
+        for who, sid in zip((TOM, ADA), own, strict=True):
+            assert cmd(client, who, "sanction.lift", {"sanction_id": str(sid)}).status_code == 403
+        ok(cmd(client, ADA, "sanction.lift", {"sanction_id": str(own[0])}))
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM member_sanction WHERE id = ANY(:s)"), {"s": own})
+
+
 def event_in(owner, rudel: list[UUID]) -> UUID:
     eid, oid = uuid7(), uuid7()
     start = datetime.now(UTC) + timedelta(days=2)

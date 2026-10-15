@@ -392,12 +392,14 @@ def report_decide(conn: Connection, actor: UUID, cmd: ReportDecide) -> dict:
 
 
 def sanction_lift(conn: Connection, actor: UUID, cmd: SanctionLift) -> dict:
-    """Sperre oder Verwarnung aufheben: Vereins-Admins alle, Rudel-Admins die ihres Rudels."""
+    """Sperre oder Verwarnung aufheben: Vereins-Admins alle, Rudel-Admins die ihres Rudels; nie die eigene (G1)."""
     s = conn.execute(text("SELECT * FROM member_sanction WHERE id = :s"), {"s": cmd.sanction_id}).one_or_none()
     if s is None:
         raise Problem(404, "not_found", "Maßnahme nicht gefunden")
     if not (authz.db_is_club_admin(conn, actor) or authz.db_is_rudel_admin(conn, actor, s.rudel_id)):
         raise Problem(403, "forbidden", "Dafür fehlt dir die Berechtigung")
+    if s.member_id == actor:
+        raise Problem(403, "forbidden", "Eine Maßnahme gegen dich selbst hebt jemand anderes auf")
     if s.lifted_at is not None:
         return {"id": str(s.id), "duplicate": True}
     conn.execute(text("UPDATE member_sanction SET lifted_at = now(), lifted_by = :a, updated_at = now() WHERE id = :s"),
