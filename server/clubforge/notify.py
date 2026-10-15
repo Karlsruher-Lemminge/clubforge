@@ -40,13 +40,14 @@ def _bell(conn: Connection, source: UUID, rule: Rule, n: Notice) -> tuple[UUID, 
     """Glocken-Eintrag anlegen; Rückgabe: ID und ob die Zeile neu ist bzw. geändert wurde."""
     if n.bundle:
         nid = stable("notification", "bundle", n.bundle, n.member_id)
-        # Ein Eintrag je Schlüssel: ändert sich der Text (neue Reaktion), wird er wieder ungelesen und rückt nach oben
+        # Ein Eintrag je Schlüssel: ändert sich der Text (neue Reaktion, Wartung verschoben), wird er wieder ungelesen
+        # und rückt nach oben
         res = conn.execute(
             text("""INSERT INTO notification (id, member_id, type, title, body, target_url, message_id)
                     VALUES (:id, :m, :t, :ti, :b, :u, :msg)
                     ON CONFLICT (id) DO UPDATE SET title = excluded.title, body = excluded.body, read_at = NULL,
                       created_at = now(), updated_at = now(), in_window = true
-                    WHERE notification.title IS DISTINCT FROM excluded.title"""),
+                    WHERE (notification.title, notification.body) IS DISTINCT FROM (excluded.title, excluded.body)"""),
             {"id": nid, "m": n.member_id, "t": rule.key, "ti": n.title, "b": n.body, "u": n.url, "msg": n.message_id})
         return nid, res.rowcount > 0
     # Dieselbe Formel wie vor der Regel-Matrix: schon verteilte Ereignisse erzeugen beim Abspielen keine Dubletten.

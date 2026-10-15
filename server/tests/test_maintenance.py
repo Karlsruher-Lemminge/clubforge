@@ -10,7 +10,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from clubforge.ids import uuid7
-from clubforge.maintenance import parse_time
+from clubforge.maintenance import TZ, parse_time
+from clubforge.notify_model import fmt_when
 
 from .conftest import PERSONAS, POWERSYNC, token_for
 from .syncclient import initial_sync
@@ -169,6 +170,45 @@ def test_notify_all_is_optional(owner, client):
     assert all("Pytest-laut" in b.body for b in bells)
     assert MIA in {b.member_id for b in bells} and ADA not in {b.member_id for b in bells}
     assert len(bells) <= active and pushes == 0
+
+
+def test_change_and_cancel_update_the_bell(owner, client):
+    """G9: Ein Glocken-Eintrag je Fenster; Ändern und Absagen aktualisieren ihn (wieder ungelesen), ohne „alle
+    benachrichtigen“ beim Anlegen bleibt es still. Mehrtägige Fenster nennen auch das Datum des Endes."""
+    w = window(start_h=30, hours=30, message="Pytest-Glocke", notify=True)
+    ok(cmd(client, ADA, "maintenance.create", w))
+    wid = UUID(w["id"])
+    wait_dispatched(owner, wid)
+
+    def mia() -> list:
+        with owner.connect() as c:
+            return c.execute(text("""SELECT title, body, read_at FROM notification
+                                     WHERE type = 'maintenance_announced' AND member_id = :m AND body LIKE :b"""),
+                             {"m": MIA, "b": "%Pytest-Glocke%"}).all()
+
+    first = mia()
+    end = datetime.fromisoformat(w["ends_at"]).astimezone(TZ)
+    assert len(first) == 1 and f"bis {fmt_when(end)}" in first[0].body
+    with owner.begin() as c:
+        c.execute(text("""UPDATE notification SET read_at = now() WHERE type = 'maintenance_announced'
+                          AND member_id = :m"""), {"m": MIA})
+    later = {**w, "starts_at": (datetime.fromisoformat(w["starts_at"]) + timedelta(hours=2)).isoformat(),
+             "ends_at": (datetime.fromisoformat(w["starts_at"]) + timedelta(hours=3)).isoformat()}
+    ok(cmd(client, ADA, "maintenance.update", later))
+    wait_dispatched(owner, wid)
+    moved = mia()
+    start = datetime.fromisoformat(later["starts_at"])
+    assert len(moved) == 1 and moved[0].title == "Wartung geändert" and moved[0].read_at is None
+    assert fmt_when(start) in moved[0].body
+    ok(cmd(client, ADA, "maintenance.cancel", {"id": w["id"]}))
+    wait_dispatched(owner, wid)
+    gone = mia()
+    assert len(gone) == 1 and gone[0].title == "Wartung abgesagt"
+    quiet = window(message="Pytest-Glocke still")
+    ok(cmd(client, ADA, "maintenance.create", quiet))
+    ok(cmd(client, ADA, "maintenance.cancel", {"id": quiet["id"]}))
+    wait_dispatched(owner, UUID(quiet["id"]))
+    assert not [b for b in mia() if "still" in b.body]
 
 
 def test_parse_time_in_club_zone():
