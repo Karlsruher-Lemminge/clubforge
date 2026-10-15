@@ -71,6 +71,26 @@ class Club:
 
 
 @dataclass(frozen=True)
+class S3:
+    """Object Storage für Anhänge (SPEC.md § 8.7), S3-kompatibel (Hetzner, VaultS3). Ohne Endpunkt gibt es keine
+    Anhänge; alles andere läuft unverändert. `presign`: Clients erreichen den Endpunkt selbst (Hetzner), Downloads gehen
+    per vorsignierter URL direkt dorthin; sonst (VaultS3 im internen Netz) reicht die API die Dateien durch."""
+
+    endpoint: str = field(default_factory=lambda: os.environ.get("CF_S3_ENDPOINT", "").rstrip("/"))
+    region: str = field(default_factory=lambda: os.environ.get("CF_S3_REGION") or "us-east-1")
+    bucket: str = field(default_factory=lambda: os.environ.get("CF_S3_BUCKET", ""))
+    access_key: str = field(default_factory=lambda: os.environ.get("CF_S3_ACCESS_KEY", ""))
+    secret_key: str = field(default_factory=lambda: os.environ.get("CF_S3_SECRET_KEY", ""))
+    prefix: str = field(default_factory=lambda: os.environ.get("CF_S3_PREFIX", "").strip("/"))
+    presign: bool = field(default_factory=lambda: os.environ.get("CF_S3_PRESIGN", "true").lower() not in ("0", "false",
+                                                                                                         "no"))
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.endpoint and self.bucket and self.access_key and self.secret_key)
+
+
+@dataclass(frozen=True)
 class Settings:
     db_host: str = field(default_factory=lambda: _env("CF_DB_HOST", "postgres"))
     db_name: str = field(default_factory=lambda: _env("CF_DB_NAME", "clubforge"))
@@ -92,6 +112,7 @@ class Settings:
     report_review_threshold: int = field(default_factory=lambda: int(_env("CF_REPORT_REVIEW_THRESHOLD", "3")))
 
     club: Club = field(default_factory=Club)
+    s3: S3 = field(default_factory=S3)
     native_redirect_override: str = field(default_factory=lambda: _env("CF_NATIVE_REDIRECT_URI", ""))
 
     @property

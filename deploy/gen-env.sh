@@ -7,8 +7,10 @@
 # Produktivmodus (drei Hostnamen auf 443, Zertifikat von Let's Encrypt, siehe docs/betrieb/):
 #   ./gen-env.sh --public --app app.example.org --sync sync.example.org --login login.example.org \
 #                --email admin@example.org [--club "Mein Verein"] [--smtp-host …] [--age-recipient age1…]
+#                [--s3-endpoint https://… --s3-region fsn1 --s3-bucket NAME --s3-access-key … --s3-prefix …]   (Anhänge, Secret Key in CF_S3_SECRET_KEY)
 #                [--logo DATEI|https://… --logo-light … --favicon … --primary #rrggbb --dark … --accent … --signal …
 #                 --short-name … --group-one Gruppe --group-other Gruppen --group-gender f]   (Vereinsmarke, siehe branding.sh)
+# Anhänge brauchen S3-kompatiblen Speicher (docs/betrieb/anhaenge.md). Testmodus: VaultS3 ist eingeschaltet, mit CF_S3=off nicht.
 # Das Image kommt aus der Umgebung (install.sh setzt sie): CLUBFORGE_IMAGE (z. B. docker.io/cygnusbn/clubforge) und
 # CLUBFORGE_VERSION (z. B. 0.1.0). Ohne beides baut Compose das Image aus dem Quelltext (Entwicklung).
 # Fehlende Angaben im Produktivmodus werden bei interaktivem Aufruf erfragt. Die Hostnamen lassen sich später nicht mehr
@@ -20,13 +22,15 @@ if [ -e .env ]; then echo ".env existiert bereits – nichts geändert" >&2; exi
 brand_args=()
 public=0 app_host="" sync_host="" login_host="" acme_email="" club_arg=""
 smtp_host="" smtp_port="" smtp_user="" smtp_security="" smtp_from="" age_recipient="" bind="0.0.0.0"
+s3_endpoint="" s3_region="" s3_bucket="" s3_access_key="" s3_prefix=""
 if [[ "${1:-}" == --* ]]; then
 	while [ $# -gt 0 ]; do
 		opt="$1"
 		case "$opt" in
 		--public) public=1; shift; continue ;;
-		--help | -h) sed -n '2,16p' "$0"; exit 0 ;;
+		--help | -h) sed -n '2,17p' "$0"; exit 0 ;;
 		--app | --sync | --login | --email | --club | --smtp-host | --smtp-port | --smtp-user | --smtp-security | --smtp-from | --age-recipient | --bind-ip) ;;
+		--s3-endpoint | --s3-region | --s3-bucket | --s3-access-key | --s3-prefix) ;;
 		--short-name | --logo | --logo-light | --favicon | --primary | --dark | --accent | --signal | --primary-dark | --group-one | --group-other | --group-gender) ;;
 		*) echo "Unbekannte Option: $opt" >&2; exit 2 ;;
 		esac
@@ -46,6 +50,11 @@ if [[ "${1:-}" == --* ]]; then
 		--smtp-from) smtp_from="$val" ;;
 		--age-recipient) age_recipient="$val" ;;
 		--bind-ip) bind="$val" ;;
+		--s3-endpoint) s3_endpoint="$val" ;;
+		--s3-region) s3_region="$val" ;;
+		--s3-bucket) s3_bucket="$val" ;;
+		--s3-access-key) s3_access_key="$val" ;;
+		--s3-prefix) s3_prefix="$val" ;;
 		# Vereinsmarke: Prüfung, Logo-Dateien und .env-Werte übernimmt branding.sh (siehe dort)
 		--short-name | --logo | --logo-light | --favicon | --primary | --dark | --accent | --signal | --primary-dark | --group-one | --group-other | --group-gender)
 			brand_args+=("$opt" "$val") ;;
@@ -81,6 +90,20 @@ for v in "$club_arg" "$smtp_from" "$smtp_user" "$smtp_host"; do
 	case "$v" in *\"* | *$'\n'* | *'$'*) echo "Unzulässiges Zeichen (\" , \$ oder Zeilenumbruch) in: $v" >&2; exit 2 ;; esac
 done
 case "${CF_SMTP_PASSWORD:-}" in *\'* | *$'\n'*) echo "CF_SMTP_PASSWORD darf kein ' und keinen Zeilenumbruch enthalten" >&2; exit 2 ;; esac
+case "${CF_S3_SECRET_KEY:-}" in *\'* | *\"* | *'$'* | *[[:space:]]*) echo "CF_S3_SECRET_KEY darf kein ', \", \$, Leerzeichen und keinen Zeilenumbruch enthalten" >&2; exit 2 ;; esac
+# S3-Angaben landen unquotiert in der .env: nur Zeichen, die in Endpunkt, Region, Bucket, Schlüssel und Präfix vorkommen
+if [ -n "$s3_endpoint" ]; then
+	[[ "$s3_endpoint" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] ||
+		{ echo "Ungültiger --s3-endpoint: $s3_endpoint (https://host, ohne Pfad und Bucket)" >&2; exit 2; }
+	[ -n "$s3_bucket" ] || { echo "--s3-endpoint braucht --s3-bucket" >&2; exit 2; }
+	[ -n "$s3_access_key" ] || { echo "--s3-endpoint braucht --s3-access-key" >&2; exit 2; }
+	[ -n "${CF_S3_SECRET_KEY:-}" ] || echo "Hinweis: CF_S3_SECRET_KEY ist leer; ohne Secret Key in der .env gibt es keine Anhänge" >&2
+elif [ -n "$s3_region$s3_bucket$s3_access_key$s3_prefix${CF_S3_SECRET_KEY:-}" ]; then
+	echo "S3-Angaben ohne --s3-endpoint" >&2; exit 2
+fi
+for v in "$s3_region" "$s3_bucket" "$s3_access_key" "$s3_prefix"; do
+	[[ "$v" =~ ^[A-Za-z0-9._/-]*$ ]] || { echo "Unzulässiges Zeichen in der S3-Angabe: $v (erlaubt: Buchstaben, Ziffern, . _ - /)" >&2; exit 2; }
+done
 [ -z "$club_arg" ] || CLUB_NAME="$club_arg"
 image_lines="" registry_file=""
 if [ -n "${CLUBFORGE_VERSION:-}" ]; then
@@ -230,6 +253,35 @@ BACKUP_KEEP_DAYS=30
 # Optional: Herzschlag-Adresse (z. B. healthchecks.io), wird nach jedem erfolgreichen Backup aufgerufen
 # BACKUP_HEARTBEAT_URL=
 EOF
+		if [ -n "$s3_endpoint" ]; then
+			cat <<EOF
+
+# Anhänge (Object Storage, S3-kompatibel). Eigener Bucket oder mindestens eigenes Präfix, getrennt von BACKUP_S3_*:
+# Backups nie im selben Präfix ablegen. Ohne CF_S3_ENDPOINT gibt es keine Anhänge, alles andere läuft unverändert.
+CF_S3_ENDPOINT=${s3_endpoint}
+CF_S3_REGION=${s3_region:-us-east-1}
+CF_S3_BUCKET=${s3_bucket}
+CF_S3_ACCESS_KEY=${s3_access_key}
+CF_S3_SECRET_KEY=${CF_S3_SECRET_KEY:-}
+CF_S3_PREFIX=${s3_prefix}
+# true = Geräte laden Dateien direkt per vorsignierter URL vom Endpunkt (Standard, richtig für Hetzner)
+CF_S3_PRESIGN=true
+EOF
+		else
+			cat <<EOF
+
+# Anhänge (Object Storage, S3-kompatibel; siehe docs/betrieb/anhaenge.md). Ohne CF_S3_ENDPOINT gibt es keine Anhänge, alles
+# andere läuft unverändert. Eigener Bucket oder mindestens eigenes Präfix, getrennt von BACKUP_S3_*: Backups nie im selben Präfix.
+# CF_S3_ENDPOINT=https://fsn1.your-objectstorage.com
+# CF_S3_REGION=fsn1
+# CF_S3_BUCKET=mein-verein-anhaenge
+# CF_S3_ACCESS_KEY=
+# CF_S3_SECRET_KEY=
+# CF_S3_PREFIX=
+# true = Geräte laden Dateien direkt per vorsignierter URL vom Endpunkt (Standard, richtig für Hetzner)
+# CF_S3_PRESIGN=true
+EOF
+		fi
 	else
 		cat <<EOF
 # Mail-Versand (SMTP). Leer = es wird keine Mail versendet. Im Testsystem fängt Mailpit alles ab:
@@ -243,6 +295,31 @@ EOF
 # Web Push: Kontakt im VAPID-Claim (mailto:… oder https://…), Standard ist https://<App-Host>
 # CF_VAPID_SUBJECT=
 EOF
+		if [ "${CF_S3:-on}" = off ]; then
+			cat <<EOF
+
+# Anhänge: S3-kompatibler Speicher. Ohne CF_S3_ENDPOINT gibt es keine Anhänge (CF_S3=off beim Erzeugen).
+# Einschalten: COMPOSE_PROFILES=s3 und die folgenden Zeilen, danach docker compose up -d. Testsystem: VaultS3 im Compose-Dienst s3.
+# COMPOSE_PROFILES=s3
+# CF_S3_ENDPOINT=http://s3:9000
+# CF_S3_BUCKET=clubforge-files
+# CF_S3_ACCESS_KEY=
+# CF_S3_SECRET_KEY=
+# CF_S3_PRESIGN=false
+EOF
+		else
+			cat <<EOF
+
+# Anhänge: Der Compose-Dienst s3 (VaultS3, Profil s3) speichert sie im Testsystem lokal; die API reicht Dateien durch
+# (CF_S3_PRESIGN=false), denn Geräte erreichen ihn nicht. Ausschalten: beim Erzeugen CF_S3=off, danach gibt es keine Anhänge.
+COMPOSE_PROFILES=s3
+CF_S3_ENDPOINT=http://s3:9000
+CF_S3_BUCKET=clubforge-files
+CF_S3_ACCESS_KEY=$(rnd 20)
+CF_S3_SECRET_KEY=$(rnd 40)
+CF_S3_PRESIGN=false
+EOF
+		fi
 	fi
 } >.env
 echo ".env geschrieben"

@@ -21,6 +21,7 @@ import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
 import { Avatar, Body, Chip, EmptyState, Group, GroupChips, IconButton, ListRow, Loading, NavyHeader, RsvpBar, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
+import { OccurrenceAttachments } from '../../src/ui/occurrence-attachments';
 import { RidesSection } from '../../src/ui/rides';
 import { GuestList, MyGuests } from '../../src/ui/guests';
 import { statusColor, useTheme } from '../../src/ui/theme';
@@ -150,6 +151,8 @@ export default function OccurrenceScreen() {
 
         <RidesSection o={o} />
 
+        <OccurrenceAttachments occurrenceId={o.id} eventId={o.event_id} canEdit={canEdit} />
+
         <Section title="Benachrichtigungen" testID="event-notify">
           {o.rrule ? (
             <View style={{ alignSelf: 'flex-start' }}>
@@ -185,7 +188,7 @@ export default function OccurrenceScreen() {
               {participants.map((p) => (
                 <ListRow
                   key={p.id}
-                  leading={<Avatar name={p.display_name} color={p.avatar_color} />}
+                  leading={<Avatar id={p.member_id} name={p.display_name} color={p.avatar_color} />}
                   title={p.display_name ?? 'Ehemaliges Mitglied'}
                   trailing={<StatusPill label={p.status === 'waitlist' ? `Warteliste ${p.waitlist_pos}` : STATUS_LABEL[p.status]} color={statusColor(t, p.status)} />}
                 />

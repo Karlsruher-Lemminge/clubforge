@@ -56,6 +56,8 @@ def build_manifest(s: Settings, oidc: dict) -> dict:
         },
         "endpoints": {"api": f"{s.public_url.rstrip('/')}/api/v1", "sync": s.sync_url.rstrip("/")},
         "modules": list(c.modules),
+        # Anhänge, Bilder und Strecken nur mit Object Storage (CF_S3_*); ohne blendet die App alle Knöpfe dafür aus
+        "attachments": s.s3.enabled,
     }
 
 

@@ -34,6 +34,12 @@ locals {
     install_sha256 = var.install_sha256
     age_recipient  = var.age_recipient
     brand_args     = local.brand_args
+    s3_endpoint    = var.s3_endpoint
+    s3_region      = var.s3_region
+    s3_bucket      = var.s3_bucket
+    s3_access_key  = var.s3_access_key
+    s3_secret_key  = var.s3_secret_key
+    s3_prefix      = var.s3_prefix
   })
 }
 

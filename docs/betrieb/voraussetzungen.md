@@ -10,6 +10,7 @@
 | **Offene Ports** | 22 (SSH, am besten nur von eurer Adresse), **80** und **443** aus dem Internet. Port 80 braucht Let's Encrypt zur Prüfung, auch wenn danach alles über 443 läuft. |
 | **Mail-Zugang (SMTP)** | Optional, aber empfohlen: ohne ihn gibt es keine E-Mail-Benachrichtigungen. Siehe [Mail](mail.md). |
 | **Speicher für Backups** | Optional: S3-kompatibler Objektspeicher (Hetzner, AWS, Google) für Kopien außerhalb des Servers. Ohne ihn liegen Backups nur auf dem Server selbst. |
+| **Object Storage für Anhänge** | Optional: S3-kompatibler Speicher (Hetzner, AWS, Google) für Fotos, Dokumente und GPX-Strecken. Ohne ihn läuft alles, nur ohne Anhänge. Eigener Bucket, getrennt von den Backups. Siehe [Anhänge](anhaenge.md). |
 | **Zugang zur Image-Registry** | Docker Hub (`docker.io/cygnusbn/clubforge`) oder GHCR (`ghcr.io/cygnusb/clubforge`) müssen vom Server erreichbar sein. Die Images sind öffentlich, ein Konto braucht es nicht. |
 | **Passwortmanager** | Für den Backup-Schlüssel und die `.env`, mit Zugriff für **zwei** Personen. |
 | **Zeit** | Etwa 1 Stunde, davon einige Minuten Wartezeit beim ersten Start (Image laden, Zertifikat, Zitadel). |
@@ -27,6 +28,7 @@ hier sind Größenordnungen, keine Zusagen.
 | **Hetzner Cloud** CAX11 (arm64, 2 vCPU, 4 GB) oder CX22 (x86, 2 vCPU, 4 GB) | ca. 4 bis 6 € im Monat |
 | Hetzner: Server-Backups (optional, +20 %) | ca. 1 € im Monat |
 | Hetzner Object Storage für Backup-Kopien (optional) | ab ca. 5 € im Monat (Grundpreis) |
+| Hetzner Object Storage für Anhänge (optional) | Grundpreis wie oben, Speicher und Datenverkehr nach Verbrauch (Preisliste des Anbieters) |
 | **AWS** EC2 t4g.medium mit Elastic IP und 40 GB Platte | ca. 25 bis 35 € im Monat |
 | **Google Cloud** e2-medium mit statischer IP und 40 GB Platte | ca. 25 bis 35 € im Monat |
 | Domain | ca. 10 bis 15 € im Jahr |

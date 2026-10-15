@@ -242,3 +242,64 @@ variable "admin_last" {
     error_message = "Keine Anführungszeichen, kein $, Backtick oder Backslash."
   }
 }
+
+variable "s3_endpoint" {
+  description = "Endpunkt des Object Storage für Anhänge (S3-kompatibel), z. B. https://fsn1.your-objectstorage.com; leer = keine Anhänge. Bucket und Zugangsschlüssel legt ihr beim Anbieter an (docs/betrieb/anhaenge.md)."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.s3_endpoint == "" || can(regex("^https://[A-Za-z0-9.-]+(:[0-9]+)?$", var.s3_endpoint))
+    error_message = "https-Adresse ohne Pfad, z. B. https://fsn1.your-objectstorage.com."
+  }
+}
+
+variable "s3_region" {
+  description = "Region des Object Storage, z. B. fsn1 (Hetzner) oder eu-central-1 (AWS)"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[A-Za-z0-9._-]*$", var.s3_region))
+    error_message = "Nur Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich."
+  }
+}
+
+variable "s3_bucket" {
+  description = "Bucket für Anhänge; eigener Bucket, nicht der der Backups"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[A-Za-z0-9._-]*$", var.s3_bucket))
+    error_message = "Nur Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich."
+  }
+}
+
+variable "s3_access_key" {
+  description = "Access Key des Object Storage (nur für den Anhänge-Bucket berechtigt)"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[A-Za-z0-9._-]*$", var.s3_access_key))
+    error_message = "Nur Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich."
+  }
+}
+
+variable "s3_secret_key" {
+  description = "Secret Key des Object Storage. Landet im user-data des Servers (beim Anbieter und auf dem Server lesbar); sicherer: leer lassen und CF_S3_SECRET_KEY nach der Installation in /opt/clubforge/deploy/.env eintragen. Besser über TF_VAR_s3_secret_key setzen als in einer Datei."
+  type        = string
+  default     = ""
+  sensitive   = true
+  validation {
+    condition     = can(regex("^[A-Za-z0-9+/=._-]*$", var.s3_secret_key))
+    error_message = "Nur Buchstaben, Ziffern und + / = . _ -."
+  }
+}
+
+variable "s3_prefix" {
+  description = "Präfix im Bucket (optional), z. B. anhaenge; nie dasselbe wie bei den Backups"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[A-Za-z0-9._/-]*$", var.s3_prefix))
+    error_message = "Nur Buchstaben, Ziffern, Punkt, Unterstrich, Bindestrich und Schrägstrich."
+  }
+}

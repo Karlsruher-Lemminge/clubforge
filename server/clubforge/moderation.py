@@ -161,17 +161,58 @@ class NewsTarget:
         return Resolved(n.author_id, scope, rudel, None, snapshot)  # type: ignore[arg-type]
 
     def remove(self, conn: Connection, report: UUID) -> bool:
-        return bool(conn.execute(text("SELECT cf_moderate_news(:r)"), {"r": report}).scalar_one())
+        removed = bool(conn.execute(text("SELECT cf_moderate_news(:r)"), {"r": report}).scalar_one())
+        if removed:  # Bilder und Dateien gehen mit; Dateien bleiben wie bei Nachrichten 30 Tage, dann löscht der Worker
+            conn.execute(text("""SELECT cf_drop_attachments('news_post', ARRAY[target_id], interval '30 days')
+                                 FROM report WHERE id = :r"""), {"r": report})
+        return removed
 
     def clear(self, conn: Connection, report: UUID) -> None:
         pass
 
 
-# Neue Ziele (z. B. attachment): hier eintragen und in report_target_type ergänzen
+class AttachmentTarget:
+    """Anhänge (Bild, Datei, Strecke): zuständig wie für den Besitzer – Nachricht in Kanal oder Thema das Rudel,
+    Termin, Event und Neuigkeit genau eines Rudels dessen Admins, sonst und bei Profilbildern die Vereins-Admins.
+    Gemeldet wird, wer angehängt hat. Entfernen löscht den Anhang (`cf_remove_attachment`, Datei sofort vorgemerkt)."""
+
+    def resolve(self, conn: Connection, actor: UUID, target_id: UUID) -> Resolved:
+        a = conn.execute(
+            text("""SELECT a.owner_type, a.owner_id, a.kind, a.mime, a.name, a.created_by, a.created_at, a.aud_club,
+                           a.aud_rudel, a.conversation_id, m.display_name AS author_name, c.kind AS conversation_kind,
+                           c.rudel_id AS conversation_rudel
+                    FROM attachment a JOIN member m ON m.id = a.created_by
+                    LEFT JOIN conversation c ON c.id = a.conversation_id WHERE a.id = :t"""),
+            {"t": target_id}).one_or_none()
+        if a is None:
+            raise Problem(404, "not_found", "Anhang nicht gefunden")  # RLS: nur sichtbare
+        rudel = None
+        if a.owner_type == "message":
+            if a.conversation_kind in ("channel", "topic"):
+                rudel = a.conversation_rudel
+            elif a.conversation_kind in ("event", "news") and not a.aud_club and len(a.aud_rudel) == 1:
+                rudel = UUID(str(a.aud_rudel[0]))
+        elif a.owner_type != "member" and not a.aud_club and len(a.aud_rudel) == 1:
+            rudel = UUID(str(a.aud_rudel[0]))
+        scope, rudel = _scope(conn, a.created_by, rudel)
+        snapshot = {"name": a.name, "kind": a.kind, "mime": a.mime, "owner_type": a.owner_type,
+                    "owner_id": a.owner_id, "author_id": a.created_by, "author_name": a.author_name,
+                    "created_at": chats._iso(a.created_at), "conversation_kind": a.conversation_kind}
+        return Resolved(a.created_by, scope, rudel, a.conversation_id, snapshot)  # type: ignore[arg-type]
+
+    def remove(self, conn: Connection, report: UUID) -> bool:
+        return bool(conn.execute(text("SELECT cf_moderate_attachment(:r)"), {"r": report}).scalar_one())
+
+    def clear(self, conn: Connection, report: UUID) -> None:
+        pass
+
+
+# Neue Ziele: hier eintragen und in report_target_type ergänzen
 TARGETS: dict[str, Target] = {
     "message": MessageTarget(),
     "member_profile": ProfileTarget(),
     "news_post": NewsTarget(),
+    "attachment": AttachmentTarget(),
 }
 
 
@@ -415,7 +456,7 @@ STATUS_FILTER = {
 
 
 def _preview(snapshot: dict) -> str | None:
-    body = snapshot.get("title") or snapshot.get("body") or snapshot.get("about")
+    body = snapshot.get("title") or snapshot.get("body") or snapshot.get("about") or snapshot.get("name")
     return None if not body else (body if len(body) <= 140 else body[:139] + "…")
 
 
@@ -478,6 +519,19 @@ def _context(conn: Connection, conversation_id: UUID, at: datetime, mid: UUID) -
             for r in [*reversed(before), *after]]
 
 
+def _attachment_view(a) -> dict:
+    """Gemeldeter Anhang für Prüfende: Bilder als Vorschau, andere Dateien zum Herunterladen, über eine kurzlebige URL
+    wie `GET /files/{id}/url`. Die Rechte prüfte `cf_reported_attachment` (Prüfende sehen den Anhang oft nicht)."""
+    from . import files  # files importiert chats; spät wie in chats.message_send
+
+    view = {"name": a.name, "kind": a.kind, "mime": a.mime, "url": None}
+    if files.enabled():
+        image = a.kind == "image"
+        variant = ("512" if a.owner_type == "member" else "preview") if image else "full"
+        view["url"] = files.file_url(a, variant, not image)[0]
+    return view
+
+
 @router.get("/reports/{rid}")
 def review(rid: UUID, p: CurrentPrincipal) -> dict:
     """Prüfansicht (AK5): Inhalt im aktuellen Stand bzw. als Kopie, Gründe und Zahl der Meldungen, die meldenden
@@ -504,6 +558,9 @@ def review(rid: UUID, p: CurrentPrincipal) -> dict:
             n = conn.execute(text("SELECT * FROM cf_reported_news(:r)"), {"r": rid}).one_or_none()
             current = {"title": n.title, "body": n.body, "published": n.published,
                        "edited_at": chats._iso(n.edited_at)} if n else None
+        elif rep.target_type == "attachment":
+            a = conn.execute(text("SELECT * FROM cf_reported_attachment(:r)"), {"r": rid}).one_or_none()
+            current = _attachment_view(a) if a else None
         elif rep.target_type == "member_profile":
             prof = conn.execute(text("SELECT fields FROM sync_member_public WHERE id = :t"),
                                 {"t": rep.target_id}).one_or_none()

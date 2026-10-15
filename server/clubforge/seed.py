@@ -12,13 +12,16 @@ Aufruf:
   python -m clubforge.seed polls      # Umfragen und Terminfindung in allen Unterhaltungsarten (idempotent)
   python -m clubforge.seed moderation # Verhaltensregeln (von allen bestätigt), Meldungen, Sanktionen (idempotent)
   python -m clubforge.seed news       # Neuigkeiten mit Entwurf, geplanter, Reaktionen und Kommentaren (idempotent)
+  python -m clubforge.seed attachments  # Bilder, PDFs, Strecke und Profilbilder; Dateien nur mit S3 (idempotent)
 
 Themenvariante: `CF_SEED_THEME=radsport` erzeugt statt des Lemminge-Datensatzes einen kleinen, rein fiktiven
 Radsport-Verein („Radtreff Beispiel“, 80 Mitglieder). Schlüssel (Slugs, IDs) bleiben gleich, nur Anzeigetexte und
 Größen ändern sich. Ohne Wert bleibt der Standard-Datensatz unverändert. `rcb` gilt als alter Name von `radsport`.
 """
 
+import io
 import json
+import math
 import os
 import random
 import sys
@@ -1167,6 +1170,147 @@ def news_fixture() -> None:
     print("Neuigkeiten ergänzt")
 
 
+def _seed_image(seed: int, w: int, h: int, colors: list[str], fmt: str = "JPEG") -> bytes:
+    """Abstraktes Testbild (Kreise auf Fläche), reproduzierbar."""
+    from PIL import Image, ImageDraw
+
+    rnd = random.Random(seed)
+    im = Image.new("RGB", (w, h), colors[0])
+    d = ImageDraw.Draw(im)
+    for _ in range(14):
+        x, y, r = rnd.randrange(w), rnd.randrange(h), rnd.randrange(h // 12, h // 3)
+        d.ellipse((x - r, y - r, x + r, y + r), fill=rnd.choice(colors[1:]))
+    out = io.BytesIO()
+    im.save(out, fmt, **({"quality": 85} if fmt == "JPEG" else {}))
+    return out.getvalue()
+
+
+def _seed_pdf(title: str) -> bytes:
+    """Einseitiges PDF mit einer Zeile Text."""
+    stream = f"BT /F1 20 Tf 72 760 Td ({title}) Tj ET".encode("latin-1")
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
+            b"/Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream),
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"]
+    out, offsets = bytearray(b"%PDF-1.4\n"), []
+    for i, o in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (i, o)
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    return bytes(out)
+
+
+def _seed_gpx(name: str, lat0: float, lon0: float, n: int = 800) -> bytes:
+    """Rundkurs (Ellipse, gut 20 km) mit welligem Höhenprofil; Koordinaten fiktiv."""
+    pts = []
+    for i in range(n):
+        t = 2 * math.pi * i / (n - 1)
+        lat, lon = lat0 + 0.03 * math.sin(t), lon0 + 0.05 * (1 - math.cos(t))
+        ele = 120 + 70 * math.sin(1.5 * t) ** 2 + 8 * math.sin(11 * t)
+        pts.append(f'<trkpt lat="{lat:.6f}" lon="{lon:.6f}"><ele>{ele:.1f}</ele></trkpt>')
+    return (f'<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="seed" '
+            f'xmlns="http://www.topografix.com/GPX/1/1"><trk><name>{name}</name><trkseg>{"".join(pts)}'
+            f"</trkseg></trk></gpx>").encode()
+
+
+def attachments_fixture() -> None:
+    """Anhänge (F-EVT-10/11, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04): Bilder in einem Thema und einer
+    Direktnachricht, ein PDF in einer Gruppe ohne Mia, Bild und PDF an Neuigkeiten (auch am Entwurf, den nur Tom
+    sieht), eine Strecke am Koppeltraining, PDF am Vereinsabend, Bild am privaten Termin, Profilbilder von Tom und
+    Ada. Jede Regel soll im Contract-Test unterscheidbar sein. Die Metadaten entstehen immer, die Dateien nur, wenn
+    S3 eingerichtet und erreichbar ist (sonst zeigt die App „Datei nicht verfügbar“). Idempotent."""
+    import httpx
+
+    from . import files
+    from .storage import Client, StorageError
+
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    ada, tom, mia, ole = (p[k] for k in ("ada", "tom", "mia", "ole"))
+    store = None
+    if settings.s3.enabled:
+        try:
+            store = Client(timeout=15)
+            store.ensure_bucket()
+        except (StorageError, httpx.HTTPError) as e:
+            print(f"S3 nicht erreichbar, nur Metadaten: {e}")
+            store = None
+    blue, warm = ["#095291", "#76cae5", "#2a7fc1", "#ffffff"], ["#e0662b", "#f2c14e", "#3a9a5b", "#fdf6e3"]
+
+    with connect() as conn:
+        def exists(table: str, i: UUID | None) -> bool:
+            return i is not None and conn.execute(f"SELECT 1 FROM {table} WHERE id = %s", (i,)).fetchone() is not None
+
+        def next_occurrence(event_key: str) -> UUID | None:
+            row = conn.execute("""SELECT id FROM occurrence WHERE event_id = %s AND start_at > now()
+                                  AND cancelled_at IS NULL ORDER BY start_at LIMIT 1""",
+                               (stable("event", event_key),)).fetchone()
+            return row[0] if row else None
+
+        def attach(key: str, owner_type: str, table: str, owner_id: UUID | None, by: UUID, name: str, data: bytes,
+                   sort: int = 0) -> None:
+            if not exists(table, owner_id):
+                return
+            purpose = "avatar" if owner_type == "member" else "attachment"
+            fid, aid = stable("seed-file", key), stable("seed-attachment", key)
+            info = files.process(data, name, purpose)
+            if store is not None:
+                variants = info["variants"]
+                if not store.exists(files.object_key(fid, next(iter(variants)))):
+                    for v, (b, mime) in variants.items():
+                        store.put(files.object_key(fid, v), b, mime)
+            size = len(info["variants"]["512" if purpose == "avatar" else "full"][0])
+            route = info["route"]
+            conn.execute("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, width, height,
+                                              key_base, variants, route)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                         (fid, by, info["kind"], purpose, info["mime"], size, info["name"], info["width"],
+                          info["height"], files.object_key(fid, "").rstrip("/"), Jsonb(sorted(info["variants"])),
+                          Jsonb(route) if route else None))
+            done = conn.execute(
+                """INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name, width, height,
+                                           has_preview, sort, created_by)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                (aid, fid, owner_type, owner_id, info["kind"], info["mime"], size, info["name"], info["width"],
+                 info["height"], "preview" in info["variants"] or purpose == "avatar", sort, by)).rowcount
+            if done and route:
+                cols = list(files.ROUTE_COLS)
+                conn.execute(
+                    f"""INSERT INTO route (id, attachment_id, owner_type, owner_id, name, status, bbox, line, profile,
+                                           {", ".join(cols)})
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, {", ".join(["%s"] * len(cols))})""",
+                    (stable("route", aid), aid, owner_type, owner_id, route["name"], route["status"],
+                     Jsonb(route.get("bbox")), Jsonb(route.get("line")), Jsonb(route.get("profile")),
+                     *[route.get(c) for c in cols]))
+
+        lager, gruppe = stable("topic", "trainingslager"), stable("dm-group", "vorstand-intern")
+        attach("lager-foto", "message", "message", stable("chat-message", lager, "4"), tom, "Jugendherberge.jpg",
+               _seed_image(1, 1600, 1066, blue))
+        attach("dm-foto", "message", "message", stable("chat-message", dm_id(mia, ole), "3"), ole,
+               "Ersatzschlauch.jpg", _seed_image(2, 1200, 1200, warm))
+        attach("vorstand-pdf", "message", "message", stable("chat-message", gruppe, "1"), ada, "Tagesordnung.pdf",
+               _seed_pdf("Tagesordnung Vorstandssitzung (fiktiv)"))
+        attach("versammlung-bild", "news_post", "news_post", stable("news", "versammlung"), ada, "Vereinsheim.jpg",
+               _seed_image(3, 1800, 1200, blue))
+        attach("versammlung-pdf", "news_post", "news_post", stable("news", "versammlung"), ada, "Einladung.pdf",
+               _seed_pdf("Einladung zur Mitgliederversammlung (fiktiv)"), sort=1)
+        attach("entwurf-bild", "news_post", "news_post", stable("news", "entwurf"), tom, "Trainingslager.jpg",
+               _seed_image(4, 1400, 900, warm))
+        attach("koppel-strecke", "event", "event", stable("event", "koppeltraining"), tom, "Waldrunde.gpx",
+               _seed_gpx("Waldrunde (fiktiv)", 49.0, 8.4))
+        attach("vereinsabend-pdf", "event", "event", stable("event", "vereinsabend"), ada, "Speiseplan.pdf",
+               _seed_pdf("Speiseplan Vereinsabend (fiktiv)"))
+        attach("ueberraschung-plan", "occurrence", "occurrence", next_occurrence("ueberraschung"), ada,
+               "Lageplan.png", _seed_image(5, 900, 600, warm, "PNG"))
+        attach("avatar-tom", "member", "member", tom, tom, "tom.jpg", _seed_image(6, 800, 600, blue))
+        attach("avatar-ada", "member", "member", ada, ada, "ada.jpg", _seed_image(7, 600, 800, warm))
+        conn.commit()
+    print("Anhänge ergänzt" + ("" if store else " (nur Metadaten, ohne S3)"))
+
+
 RULES_TEXT = """Wir gehen freundlich und respektvoll miteinander um – im Training wie in der App.
 
 1. Keine Beleidigungen, keine Belästigung, keine Drohungen.
@@ -1438,6 +1582,8 @@ if __name__ == "__main__":
             news_fixture()
         case ["moderation"]:
             moderation_fixture()
+        case ["attachments"]:
+            attachments_fixture()
         case _:
             build()
             rudel_fixture()
@@ -1450,3 +1596,4 @@ if __name__ == "__main__":
             polls_fixture()
             news_fixture()
             moderation_fixture()
+            attachments_fixture()

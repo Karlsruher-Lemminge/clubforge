@@ -1,5 +1,5 @@
 /** Warteschlange der Meldungen (F-CHAT-08, F-ADM-06): Vereins-Admins sehen alles, Rudel-Admins nur ihr Rudel (das erzwingt der Server). Braucht eine Verbindung. */
-import { REPORT_REASON_LABEL, REPORT_REASONS } from '@clubforge/core';
+import { REPORT_REASON_LABEL, REPORT_REASONS, type ReportTargetType } from '@clubforge/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -10,9 +10,11 @@ import { FS } from './fonts';
 import { Card, Chip, EmptyState, Segmented, StatusPill, Text } from './kit';
 import { useTheme } from './theme';
 
+const TARGET_LABEL: Record<ReportTargetType, string> = { message: 'Nachricht', news_post: 'Neuigkeit', member_profile: 'Profil', attachment: 'Anhang' };
+
 export interface ReportGroup {
   id: string;
-  target_type: 'message' | 'member_profile' | 'news_post';
+  target_type: ReportTargetType;
   target_id: string;
   target_author_id: string | null;
   target_author_name: string | null;
@@ -112,7 +114,7 @@ export function ReportQueue({ rudelId }: { rudelId?: string }) {
                 <Text numberOfLines={3} style={{ flex: 1, fontSize: FS.md, fontWeight: '700', color: t.text }}>
                   {r.target_type === 'member_profile'
                     ? `Profil von ${r.target_author_name ?? 'Unbekannt'}`
-                    : (r.preview ?? (r.target_type === 'news_post' ? 'Neuigkeit' : 'Nachricht'))}
+                    : (r.preview ?? TARGET_LABEL[r.target_type])}
                 </Text>
                 <StatusPill label={b.label} color={b.color} />
               </View>

@@ -7,7 +7,8 @@
 # Der Server holt das Installationsskript von der Projektwebseite und das fertige Image aus der Registry; er braucht
 # weder Git noch Zugangsdaten zum Repository.
 # Hinweis: user-data ist auf dem Server und beim Anbieter lesbar. Hier keine Passwörter eintragen; ein SMTP-Passwort
-# nach der Installation in /opt/clubforge/deploy/.env ergänzen.
+# und den Secret Key des Object Storage (CF_S3_SECRET_KEY) nach der Installation in /opt/clubforge/deploy/.env ergänzen
+# und danach `docker compose up -d` ausführen.
 write_files:
   - path: /root/clubforge-install.sh
     permissions: "0700"
@@ -46,6 +47,13 @@ write_files:
       ADMIN_LAST=""
       # Öffentlicher age-Schlüssel (age1…) für Backups; leer = ein Schlüsselpaar wird erzeugt und liegt in /root/clubforge-backup-key.txt
       AGE_RECIPIENT=""
+      # Object Storage für Anhänge (S3-kompatibel, docs/betrieb/anhaenge.md). Leer = keine Anhänge, alles andere läuft.
+      # Eigener Bucket oder Präfix, getrennt von den Backups. Den Secret Key nicht hier eintragen (siehe Hinweis oben).
+      S3_ENDPOINT=""     # z. B. https://fsn1.your-objectstorage.com
+      S3_REGION=""       # z. B. fsn1
+      S3_BUCKET=""
+      S3_ACCESS_KEY=""
+      S3_PREFIX=""       # optional
       # --------------------------------------------------------------------------------------------
 
       export DEBIAN_FRONTEND=noninteractive
@@ -73,6 +81,11 @@ write_files:
       [ -z "$GROUP_GENDER" ] || args+=(--group-gender "$GROUP_GENDER")
       [ -z "$ADMIN_FIRST" ] || args+=(--admin-first "$ADMIN_FIRST" --admin-last "$ADMIN_LAST")
       [ -z "$AGE_RECIPIENT" ] || args+=(--age-recipient "$AGE_RECIPIENT")
+      if [ -n "$S3_ENDPOINT" ]; then
+        args+=(--s3-endpoint "$S3_ENDPOINT" --s3-bucket "$S3_BUCKET" --s3-access-key "$S3_ACCESS_KEY")
+        [ -z "$S3_REGION" ] || args+=(--s3-region "$S3_REGION")
+        [ -z "$S3_PREFIX" ] || args+=(--s3-prefix "$S3_PREFIX")
+      fi
       exec bash /root/install.sh "${args[@]}"
 
 runcmd:

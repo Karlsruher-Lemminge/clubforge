@@ -1,13 +1,38 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from . import auth, chats, commands, events, ical, mail, manifest, moderation, news, profile, push, search, version
+from . import (
+    auth,
+    chats,
+    commands,
+    events,
+    files,
+    ical,
+    mail,
+    manifest,
+    moderation,
+    news,
+    profile,
+    push,
+    search,
+    version,
+)
 from .auth import CurrentPrincipal
 from .config import SERVER_VERSION
 from .db import tx
 from .errors import Problem, problem_handler
 
-app = FastAPI(title="Clubforge", version=SERVER_VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    files.ensure_bucket()  # Anhänge: Bucket anlegen, falls er fehlt (VaultS3); ohne S3 nichts
+    yield
+
+
+app = FastAPI(title="Clubforge", version=SERVER_VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json",
+              lifespan=lifespan)
 app.add_exception_handler(Problem, problem_handler)
 app.include_router(auth.router)
 app.include_router(commands.router)
@@ -22,6 +47,7 @@ app.include_router(push.router)
 app.include_router(mail.router)
 app.include_router(moderation.router)
 app.include_router(news.router)
+app.include_router(files.router)
 
 
 @app.get("/api/v1/healthz")

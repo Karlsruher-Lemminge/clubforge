@@ -51,3 +51,20 @@ Gesamt grob 25 bis 35 € im Monat. `t4g.small` (2 GB) reicht für den Bau der W
   ([Installation A](../../../docs/betrieb/installation.md#a-installer)). Die Vorlage hier deckt Lightsail nicht ab.
 - **Abbau:** `tofu destroy`; Elastic IP, Instanz, Sicherheitsgruppe und Platte werden entfernt. Snapshots, die ihr selbst
   angelegt habt, nicht.
+
+## Object Storage für Anhänge (optional)
+
+Ohne Object Storage gibt es keine Anhänge, alles andere läuft ([docs/betrieb/anhaenge.md](../../../docs/betrieb/anhaenge.md)).
+Die Vorlage legt keinen Bucket an. Von Hand: S3-Bucket in einer EU-Region (z. B. `eu-central-1`) ohne öffentlichen Zugriff, dazu ein
+IAM-Benutzer mit Zugriffsschlüssel, dessen Richtlinie nur `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` und `s3:ListBucket` auf
+diesen Bucket erlaubt. Dann in der `terraform.tfvars`:
+
+```
+s3_endpoint   = "https://s3.eu-central-1.amazonaws.com"
+s3_region     = "eu-central-1"
+s3_bucket     = "mein-verein-anhaenge"
+s3_access_key = "ACCESS-KEY"
+```
+
+Der Secret Key (`s3_secret_key`, sensitiv) landet im user-data und ist dort lesbar. Sicherer: weglassen und nach der Installation
+`CF_S3_SECRET_KEY=…` in `/opt/clubforge/deploy/.env` eintragen, dann `docker compose up -d api worker`.

@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ClubforgeScope } from '../src/clubs/branding';
 import { ClubProvider, launchBackground, useClubs } from '../src/clubs/context';
+import { AttachmentsProvider } from '../src/attachments-provider';
 import { listenForOpen } from '../src/push';
 import { SessionProvider, useSession } from '../src/session';
 import { ConnectClubScreen } from '../src/ui/connect-club';
@@ -26,10 +27,12 @@ function Gate() {
   if (state.status === 'loading') return <Loading label="Starte …" />;
   if (state.status === 'anonymous') return <LoginScreen reason={state.reason} />;
   return (
-    <Shell>
-      <PushNavigation />
-      <Slot />
-    </Shell>
+    <AttachmentsProvider>
+      <Shell>
+        <PushNavigation />
+        <Slot />
+      </Shell>
+    </AttachmentsProvider>
   );
 }
 

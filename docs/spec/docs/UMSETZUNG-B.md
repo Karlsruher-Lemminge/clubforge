@@ -167,6 +167,8 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 > **Stand 2026-10-15 (Wartung)**: F-ADM-10 (Systemhinweise) und Wartungsfenster (NF-AVAIL-01) sind umgesetzt: Banner aus dem Sync, ohne Server entschieden (vorher, während, überzogen), Admin-Seite im Web, `deploy/maintenance.sh`, `update.sh --announce`, 503 mit `Retry-After` über Caddy. Aus Phase 3 ist A4 (Gäste, F-RSVP-04) umgesetzt, mit Nachrücken nach Platzbedarf. Server-, Contract- und E2E-Tests (`22-wartung-gaeste`). Offen: Gäste je Termin abweichend einstellen, CSV-Export der Teilnehmerliste (F-RSVP-05), übriger Admin-Bereich (P11).
 
+> **Stand 2026-10-15, Anhänge** (F-EVT-10/11, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04, SPEC.md § 8.7, Migration 0022): im Web umgesetzt mit Server-, Contract- und E2E-Test (`25-anhaenge`). Upload über REST mit Prüfung per Magic Bytes, Bilder als WebP ohne EXIF, Download über kurzlebige URL nach der Rechteprüfung, Löschen per Worker, GPX-Auswertung mit Höhenprofil und „Start und Ziel ausblenden“, Benachrichtigung „Strecke hinzugefügt oder geändert“, Profilbild. S3 ist optional (Hetzner produktiv, VaultS3 im Testsystem); ohne S3 meldet das Manifest `attachments: false`. Abweichungen: GPX wird beim Upload ausgewertet statt im Worker, Profilbilder werden auf dem Server mittig zugeschnitten. Nachrichten dürfen nur aus Anhängen bestehen (Vorschau „📷 Foto“ bzw. „📎 Datei“). Anhänge sind Meldeziel der Moderation (zuständig wie ihr Besitzer); entfernte Neuigkeiten und Nachrichten nehmen ihre Anhänge mit. Nativ wählt die App über expo-image-picker (Kamera, Mediathek; HEIC exportiert iOS dabei als JPEG) und expo-document-picker; geprüft sind dort nur Typecheck und Web. Offen: Kartenkacheln (Karte zeigt nur die Linie), PDF-Vorschau, Suchgruppe „Dateien“, HEIC aus der Dateien-App, Prüfung auf iOS und Android.
+
 | # | Scheibe | Spec | Besonderheiten |
 |---|---|---|---|
 | P1 | Verzeichnis und Profil | F-MEM | Projektionen `sync_member_public` und `sync_member_rudel_field`; `consent_log` |
@@ -252,6 +254,7 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.7 | 2026-10-15 | Stand der Umsetzung in § 5 um Anhänge ergänzt |
 | 0.6 | 2026-10-15 | Stand in § 5 um Wartung, Systemhinweise (F-ADM-10) und Gäste (A4) ergänzt |
 | 0.5 | 2026-10-15 | Stand der Umsetzung in § 5 um A1 (Mitfahrten) ergänzt |
 | 0.4 | 2026-10-12 | P5 um selbstlöschende Nachrichten (F-CHAT-09) ergänzt; F8 um verschlüsselte Datenträger und Backups (NF-SEC-04) |
