@@ -51,6 +51,10 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('rudel_join_decided', '{one}', 'Beitritt bestätigt, abgelehnt oder {into} geholt', 'PG'),
   row('poll_new', 'Umfragen', 'Neue Umfrage in abonnierter Unterhaltung', 'PG'),
   row('poll_reminder', 'Umfragen', 'Umfrage-Erinnerung (24 h vor Frist)', 'PG'),
+  row('report_new', 'Moderation', 'Neue Meldung', 'PMG', 'Nur für Admins, die Meldungen prüfen'),
+  row('report_escalated', 'Moderation', 'Meldung seit 48 h offen (Eskalation)', 'PMG', 'Nur für Vereins-Admins'),
+  row('report_result', 'Moderation', 'Ergebnis meiner Meldung', 'G'),
+  row('moderation_action', 'Moderation', 'Inhalt entfernt, Verwarnung oder Sperre', 'PMG'),
 ];
 
 /** Abweichung einer Person je Kanal; undefined/null = Standard. */

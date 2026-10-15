@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
-from . import authz
+from . import authz, conduct
 from . import events as event_cmds
 from .auth import CurrentPrincipal
 from .config import settings
@@ -210,6 +210,8 @@ def _check_can_post(conn: Connection, actor: UUID, conv) -> None:
             raise Problem(403, "blocked", "Du kannst dieser Person keine Nachricht schicken.")  # F-CHAT-06 AK3
     elif conv.kind == "ride" and not _in_ride(conn, actor, conv.ride_id):
         raise Problem(403, "forbidden", "Du fährst bei dieser Fahrt nicht mehr mit")  # F-RIDE-04 AK2
+    # Moderation (0018): Schreibsperre und Verhaltensregeln (F-CHAT-08 AK6, AK10)
+    conduct.check_can_write(conn, actor, conv.rudel_id if conv.kind in ("channel", "topic") else None)
 
 
 def _mentions(conn: Connection, actor: UUID, conv, ids: list[UUID], everyone: bool) -> list[str]:

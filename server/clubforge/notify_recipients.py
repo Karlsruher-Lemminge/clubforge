@@ -13,6 +13,7 @@ from uuid import UUID
 from sqlalchemy import Connection, text
 
 from .config import settings
+from .moderation import OUTCOME_TEXT, REASON_LABEL
 from .notify_model import Notice, fmt_when, urgent
 
 COMMITMENT_TEXT = {"going": "Dabei", "maybe": "Vielleicht", "declined": "Nicht dabei", "waitlist": "Warteliste"}
@@ -480,3 +481,74 @@ def poll_new(ctx: Ctx) -> Iterable[Notice]:
     author = ctx.conn.execute(text("SELECT display_name FROM member WHERE id = :a"), {"a": ctx.actor_id}).scalar()
     for n in out["chat_message"] + out["direct_message"]:
         yield replace(n, title=f"{author} hat eine Umfrage gestartet", bundle_title=None)
+
+
+# ---------------------------------------------------------------- Moderation (F-CHAT-08)
+
+
+def _club_admins(conn: Connection) -> list[UUID]:
+    return conn.execute(text("SELECT id FROM member WHERE is_club_admin AND status = 'active' ORDER BY id")
+                        ).scalars().all()
+
+
+def _report_text(conn: Connection, p: dict) -> str:
+    """Grund und Bereich, nie der gemeldete Inhalt (Mail und Push verlassen den Server)."""
+    where = "vereinsweit"
+    if p.get("rudel_id"):
+        name = conn.execute(text("SELECT name FROM rudel WHERE id = :r"), {"r": _uuid(p["rudel_id"])}).scalar()
+        where = f"{settings.club.group.one} {name}" if name else where
+    return f"{REASON_LABEL.get(p.get('reason'), 'Meldung')} · {where}"
+
+
+def report_new(ctx: Ctx) -> Iterable[Notice]:
+    """AK4: die Rudel-Admins des Rudels bzw. die Vereins-Admins; nie die gemeldete Person selbst."""
+    p = ctx.payload
+    if p.get("scope") == "rudel" and p.get("rudel_id"):
+        to = ctx.conn.execute(text("""SELECT member_id FROM rudel_membership WHERE rudel_id = :r AND role = 'admin'
+                                      ORDER BY member_id"""), {"r": _uuid(p["rudel_id"])}).scalars().all()
+    else:
+        to = _club_admins(ctx.conn)
+    author = str(p.get("target_author_id"))
+    for m in to:
+        if str(m) != author:
+            yield Notice(m, "Neue Meldung", _report_text(ctx.conn, p), f"/meldungen/{ctx.aggregate_id}")
+
+
+def report_escalated(ctx: Ctx) -> Iterable[Notice]:
+    """AK4: nach 48 h noch offen, zusätzlich an die Vereins-Admins."""
+    author = ctx.conn.execute(text("SELECT target_author_id FROM report WHERE id = :r"),
+                              {"r": ctx.aggregate_id}).scalar()
+    for m in _club_admins(ctx.conn):
+        if m != author:
+            yield Notice(m, "Meldung seit 48 Stunden offen", _report_text(ctx.conn, ctx.payload),
+                         f"/meldungen/{ctx.aggregate_id}")
+
+
+def report_result(ctx: Ctx) -> Iterable[Notice]:
+    """AK7: das Ergebnis an die meldende Person, ohne Details zu Maßnahmen gegen andere."""
+    p = ctx.payload
+    yield Notice(_uuid(p["reporter_id"]), "Ergebnis deiner Meldung", OUTCOME_TEXT.get(p["outcome"], ""),
+                 "/profil/meldungen", priority="low")
+
+
+def moderation_action(ctx: Ctx) -> Iterable[Notice]:
+    """AK6: Moderation betrifft mich – entfernter Inhalt, Verwarnung oder Schreibsperre mit Grund. Eine App-Sperre
+    erreicht die Person nicht mehr (nur aktive Mitglieder bekommen Benachrichtigungen)."""
+    p = ctx.payload
+    if not p.get("member_id"):
+        return
+    member, reason = _uuid(p["member_id"]), p.get("reason") or ""
+    if ctx.ev.type == "ContentModerated":
+        what = "Dein Profiltext" if p.get("target_type") == "member_profile" else "Dein Beitrag"
+        url = f"/chats/{p['conversation_id']}" if p.get("conversation_id") else "/profil"
+        yield Notice(member, "Von der Moderation entfernt", f"{what} wurde entfernt. Grund: {reason}", url)
+    elif p.get("kind") == "warning":
+        yield Notice(member, f"Verwarnung von {settings.club_name}", f"Grund: {reason}", "/profil/regeln")
+    elif p.get("kind") == "mute":
+        where = "im Verein"
+        if p.get("rudel_id"):
+            name = ctx.conn.execute(text("SELECT name FROM rudel WHERE id = :r"), {"r": _uuid(p["rudel_id"])}).scalar()
+            where = f"in {settings.club.group.the['dat']} {name}"
+        until = datetime.fromisoformat(str(p["until"]))
+        yield Notice(member, "Schreibsperre",
+                     f"Du kannst bis {fmt_when(until)} {where} nicht schreiben. Grund: {reason}", "/profil/regeln")

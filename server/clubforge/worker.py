@@ -19,6 +19,7 @@ from .db import engine
 from .delivery import deliver_once
 from .events import materialize_all
 from .ids import uuid7
+from .moderation import moderation_once
 from .notify import notifications, reminders_once
 from .outbox import emit
 from .polls import polls_once
@@ -145,6 +146,7 @@ def main() -> None:
             if time.time() - last_reminders > 60:
                 reminders_once()
                 polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
+                moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
                 last_reminders = time.time()
             n = dispatch_once()
             if n:
