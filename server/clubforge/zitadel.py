@@ -6,7 +6,9 @@ Sollzustand mit dem zuletzt geschickten Stand (member.idp_email, idp_locked) und
 und billig. Fehler landen im Bericht und als Konflikt `provisioning`; der Abgleich selbst bleibt gültig.
 Nicht angelegt werden Mitglieder ohne Adresse oder mit einer Adresse, die sich mehrere aktive Mitglieder teilen (das
 ist ein Konflikt des Abgleichs und wird nie automatisch aufgelöst). Login-E-Mail ist die Adresse mit der höchsten
-Priorität, als bestätigt markiert: Die Quelle ist führend. Konten, die schon vor der Quelle verknüpft waren
+Priorität, als bestätigt markiert: Die Quelle ist führend. Gibt es den Benutzernamen schon, wird das Konto nur
+übernommen, wenn es zur Person gehört (Metadaten member_id) oder ohne member_id eine bestätigte Adresse hat; sonst
+Konflikt. Konten, die schon vor der Quelle verknüpft waren
 (`zitadel_sub` aus einer Anmeldung), behalten beim ersten Lauf ihre Adresse; erst spätere Änderungen werden übertragen.
 """
 
@@ -85,6 +87,17 @@ class Zitadel:
                 return None
             raise
         return data["userId"]
+
+    def may_take_over(self, user_id: str, member_id: UUID) -> bool:
+        """Ein vorhandenes Konto gehört zu dieser Person, wenn die Metadaten member_id passen; ohne member_id reicht
+        eine bestätigte Adresse. Ein Konto einer anderen Person oder mit unbestätigter Adresse bleibt unberührt."""
+        meta = self.call("POST", f"/v2/users/{user_id}/metadata/search", {}).get("metadata") or []
+        owner = next((base64.b64decode(m.get("value") or "").decode(errors="replace") for m in meta
+                      if m.get("key") == "member_id"), None)
+        if owner is not None:
+            return owner == str(member_id)
+        email = ((self.call("GET", f"/v2/users/{user_id}").get("user") or {}).get("human") or {}).get("email") or {}
+        return bool(email.get("isVerified"))
 
     def set_email(self, user_id: str, email: str) -> None:
         self.call("POST", f"/v2/users/{user_id}/email", {"email": email, "isVerified": True})
@@ -188,6 +201,9 @@ def _one(z: Zitadel, cfg: SourceConfig, r, out: dict, sleep) -> None:
             if len(ids) != 1:
                 raise ZitadelError(f"Konto zu {r.email} nicht eindeutig ({len(ids)} Treffer)")
             uid = ids[0]
+            if not z.may_take_over(uid, r.id):
+                raise ZitadelError(f"Konto zu {r.email} gibt es schon, Adresse unbestätigt oder einer anderen Person "
+                                   "zugeordnet: nicht übernommen, bitte prüfen")
         save(zitadel_sub=uid, idp_email=r.email, idp_locked=False)
         out["created" if created else "linked"] += 1
         if created and cfg.invite_new:

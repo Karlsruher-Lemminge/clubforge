@@ -479,6 +479,7 @@ def test_f_provisionierung_gegen_zitadel(ms_db, ms):
             "print(json.dumps(zitadel.provision(SourceConfig(provision_zitadel=True))))")
     z = zitadel_client()
     smtp = z.get("/admin/v1/smtp").status_code == 200  # Mailversand von Zitadel eingerichtet (bootstrap.apply_smtp)
+    foreign: list[str] = []
     try:
         first = code.replace("provision_zitadel=True", f"provision_zitadel=True, invite_new={smtp}")
         out = json.loads(_py(ms_db, first))
@@ -515,9 +516,25 @@ def test_f_provisionierung_gegen_zitadel(ms_db, ms):
             c.execute(text("UPDATE member SET zitadel_sub = NULL, idp_email = NULL WHERE external_id = '1004'"))
         assert json.loads(_py(ms_db, code))["linked"] == 1
         assert q(ms, "SELECT zitadel_sub FROM member WHERE external_id = '1004'")[0][0] == rows["1004"].zitadel_sub
+        # fremdes Konto mit unbestätigter Adresse und ohne passende member_id: nicht übernehmen, Konflikt
+        other = z.post("/v2/users/human", json={
+            "username": mail("fremd"), "organization": {"orgId": json.load(open("/zitadel/bootstrap/oidc.json"))[
+                "org_id"]}, "profile": {"givenName": "Fremd", "familyName": "Konto"},
+            "email": {"email": mail("fremd"), "isVerified": False}}).json()["userId"]
+        foreign.append(other)
+        with ms.begin() as c:
+            c.execute(text("UPDATE member SET zitadel_sub = NULL, idp_email = NULL, email = :e "
+                           "WHERE external_id = '1005'"), {"e": mail("fremd")})
+        out = json.loads(_py(ms_db, code))
+        assert out["linked"] == 0 and [e["name"] for e in out["errors"]] == ["Ohne Adresse"], out
+        assert q(ms, "SELECT zitadel_sub FROM member WHERE external_id = '1005'")[0][0] is None
+        assert q(ms, "SELECT count(*) FROM sync_conflict WHERE kind = 'provisioning' AND resolved_at IS NULL "
+                     "AND detail LIKE '%unbestätigt%'")[0][0] == 1
     finally:
         z = zitadel_client()
         for (sub,) in q(ms, "SELECT zitadel_sub FROM member WHERE zitadel_sub IS NOT NULL"):
+            z.delete(f"/v2/users/{sub}")
+        for sub in foreign:
             z.delete(f"/v2/users/{sub}")
 
 

@@ -103,7 +103,9 @@ Die hochgeladene Datei wird nach 7 Tagen gelöscht, die Berichte nach einem Jahr
 Mit „Konten in Zitadel anlegen“ gleicht der Worker nach jedem Abgleich die Anmeldekonten an (SPEC-v2 § 7):
 
 - Neue aktive Mitglieder bekommen ein Konto mit **bestätigter** Login-Adresse und den Metadaten `member_id` und
-  `external_id`. Gibt es schon ein Konto mit dieser Adresse, wird es verknüpft statt doppelt angelegt.
+  `external_id`. Gibt es schon ein Konto mit dieser Adresse, wird es verknüpft statt doppelt angelegt, aber nur, wenn
+  seine Metadaten `member_id` zum Mitglied passen oder es ohne `member_id` eine bestätigte Adresse hat. Sonst entsteht
+  ein Konflikt „Fehler bei der Anmeldung (Zitadel)“: Konto in Zitadel prüfen (löschen oder Adresse bestätigen lassen).
 - Mit „Neue Mitglieder einladen“ bekommen sie eine **Willkommens-Mail** mit Link. Darüber legen sie Passkey oder Passwort
   fest. Dafür braucht Zitadel SMTP (siehe [Mail](mail.md#mail-der-anmeldung-zitadel)).
 - Ändert sich die erste Adresse in der Quelle, ändert sich die Login-Adresse in Zitadel mit. Bei Konten, die schon vor der
