@@ -25,6 +25,7 @@ export default function Profile() {
   const t = useTheme();
   const admin = useIsClubAdmin();
   const ical = useModule('ical');
+  const gcal = useModule('gcal');
   const me = useMe();
   const { auth, logout, removeClub } = useSession();
   const { multi } = useClubs();
@@ -155,13 +156,15 @@ export default function Profile() {
               subtitle="Warteschlange aller Meldungen und Verhaltensregeln pflegen."
               onPress={() => router.push('/admin/meldungen' as never)}
             />
-            <ListRow
-              testID="profile-admin-gcal"
-              icon={CalendarDays}
-              title="Google-Kalender"
-              subtitle="Termine automatisch in die Google-Kalender des Vereins übertragen."
-              onPress={() => router.push('/admin/google-kalender' as never)}
-            />
+            {gcal ? (
+              <ListRow
+                testID="profile-admin-gcal"
+                icon={CalendarDays}
+                title="Google-Kalender"
+                subtitle="Termine automatisch in die Google-Kalender des Vereins übertragen."
+                onPress={() => router.push('/admin/google-kalender' as never)}
+              />
+            ) : null}
           </Group>
         ) : null}
 

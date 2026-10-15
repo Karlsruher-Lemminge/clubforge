@@ -300,7 +300,9 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   `last_full_sync_at = NULL`, und der Worker gleicht alles neu ab. Google läuft im eigenen Faden des Workers
   (`gcal.loop`) und nie innerhalb einer Datenbank-Transaktion (`plan` lesen, senden, Ergebnis neu schreiben). Im Stack
   bleibt `gcal_config.enabled` in Tests aus, und ein Merker `purge_requested_at` nie zusammen mit einem Schlüssel, damit
-  der laufende Worker nie Google anspricht; Tests nutzen einen Fake mit eigenem `Client`.
+  der laufende Worker nie Google anspricht; Tests nutzen einen Fake mit eigenem `Client`. Modul `gcal` ist
+  standardmäßig aus (`club_config.DEFAULT_OFF`): Router mit `module_gate`, `enabled` und `Config.usable` prüfen es,
+  `purge_once` nicht. `test_gcal.py` schaltet es selbst ein, der Stack-Seed nicht.
 
 ### IDs und Zeit
 

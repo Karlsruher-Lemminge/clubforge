@@ -51,7 +51,7 @@ app.include_router(push.router)
 app.include_router(mail.router)
 app.include_router(moderation.router)
 app.include_router(participants.router)
-app.include_router(gcal.router)
+app.include_router(gcal.router, dependencies=[club_config.module_gate("gcal")])
 app.include_router(news.router, dependencies=[club_config.module_gate("news")])
 # ohne S3 antwortet files selbst mit 503 `attachments_off`; der Schalter der Verwaltung gilt zusätzlich
 app.include_router(files.router, dependencies=[club_config.module_gate("attachments", switch_only=True)])

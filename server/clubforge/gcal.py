@@ -18,6 +18,9 @@ nichts.
   (`GcalUnavailable`), bricht der Durchlauf ab und die ganze Warteschlange wartet.
 - Aufräumen: „Alles aus Google entfernen“ (`request_purge`, `purge_once`) schaltet ab und löscht alle Zuordnungen in
   Google.
+- Modul `gcal` (Verwaltung › Module, standardmäßig aus): Aus heißt Verwaltung 403 `module_disabled`, der Consumer merkt
+  nichts vor und der Faden gleicht nicht ab (`Config.usable`). Ein schon angefordertes Aufräumen läuft zu Ende;
+  Termine, die schon in Google stehen, bleiben dort, bis jemand aufräumt.
 - Zugang: ein Service Account mit Schreibrecht auf die Kalender (keine domänenweite Delegation). Sein JSON liegt mit
   CF_SECRET_KEY verschlüsselt in `gcal_config` (wie die iCal-Tokens): Admins richten es in der App ein, ohne Zugang zum
   Server; die API gibt es nie wieder heraus. Eigener schlanker Client: JWT (RS256) gegen den Token-Endpunkt, dann die
@@ -44,7 +47,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 from sqlalchemy import Connection, text
 
-from . import audit, authz
+from . import audit, authz, club_config
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import engine, tx
@@ -113,10 +116,16 @@ class Config:
     default_calendar_id: str | None
     by_rudel: dict[UUID, str] = field(default_factory=dict)
     by_department: dict[UUID, str] = field(default_factory=dict)
+    module: bool = True  # Schalter der Verwaltung (Modul `gcal`)
 
     @property
     def usable(self) -> bool:
-        return self.enabled and self.sa is not None
+        return self.module and self.enabled and self.sa is not None
+
+
+def module_on(conn: Connection) -> bool:
+    """Modul `gcal` (Verwaltung › Module, `club_config.DEFAULT_OFF`: Standard aus)."""
+    return club_config.modules(club_config.load(conn))["gcal"]
 
 
 def load_config(conn: Connection) -> Config | None:
@@ -124,7 +133,7 @@ def load_config(conn: Connection) -> Config | None:
     if row is None:
         return None
     sa = json.loads(_fernet().decrypt(row.service_account_enc.encode())) if row.service_account_enc else None
-    cfg = Config(row.enabled, sa, row.default_calendar_id)
+    cfg = Config(row.enabled, sa, row.default_calendar_id, module=module_on(conn))
     for t in conn.execute(text("SELECT rudel_id, department_id, calendar_id FROM gcal_target")):
         if t.rudel_id:
             cfg.by_rudel[t.rudel_id] = t.calendar_id
@@ -342,7 +351,7 @@ def _event_occurrences(conn: Connection, event_ids: list) -> list[UUID]:
 
 def enabled(conn: Connection) -> bool:
     return bool(conn.execute(text("""SELECT enabled AND service_account_enc IS NOT NULL FROM gcal_config
-                                     WHERE id = :i"""), {"i": CONFIG_ID}).scalar())
+                                     WHERE id = :i"""), {"i": CONFIG_ID}).scalar()) and module_on(conn)
 
 
 def consume(conn: Connection, ev) -> None:

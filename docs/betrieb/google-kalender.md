@@ -45,7 +45,8 @@ Ihr braucht ein Google-Konto mit Zugriff auf die Kalender des Vereins und etwa 1
    `…iam.gserviceaccount.com`) mit der Berechtigung **„Änderungen an Terminen vornehmen“** eintragen. Unter
    „Kalender integrieren“ steht die **Kalender-ID** (oft `…@group.calendar.google.com`); die braucht ihr gleich.
    Tipp: In die Beschreibung des Kalenders den obigen Hinweis schreiben, damit niemand dort Termine pflegt.
-4. **In der App hinterlegen.** Als Vereins-Admin in der App: Profil › **Google-Kalender** (nur für Vereins-Admins sichtbar).
+4. **In der App hinterlegen.** Das Modul ist standardmäßig aus: Als Vereins-Admin zuerst unter Verwaltung › **Module**
+   „Google-Kalender“ einschalten, dann Verwaltung (oder Profil) › **Google-Kalender** öffnen.
    - Den Inhalt der JSON-Datei in das Feld „Schlüssel des Service Accounts“ einfügen und speichern. Danach erscheint die
      Adresse des Dienstkontos; den Schlüssel selbst zeigt die App nie wieder an.
    - Die Kalender-ID des **gemeinsamen Kalenders** eintragen (leer lassen, wenn Vereinstermine nicht übertragen werden
@@ -81,6 +82,9 @@ erneut (1, 5, 30 Minuten, dann alle 2 Stunden).
   noch hinterlegt sein). Der Status zeigt „Wird aus Google entfernt …“, bis alles weg ist.
 - **Ganz entfernen:** Erst „Alles aus Google entfernen“, dann den Schlüssel in der App und in der Google Cloud Console
   löschen (oder das ganze Projekt).
+- **Modul ausschalten** (Verwaltung › Module): Der Abgleich hält an und die Seite „Google-Kalender“ verschwindet;
+  übertragene Termine bleiben in Google stehen. Wer sie dort nicht mehr haben will, wählt vorher „Alles aus Google
+  entfernen“. Ein schon angefordertes Entfernen läuft auch bei ausgeschaltetem Modul zu Ende.
 
 ## Warum der Schlüssel in der Datenbank liegt (und nicht in `deploy/.env`)
 

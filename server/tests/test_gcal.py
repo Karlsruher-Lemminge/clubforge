@@ -132,6 +132,25 @@ def open_rudel(owner) -> tuple[UUID, UUID]:
     return r.id, r.department_id
 
 
+def set_modules(owner, value: dict | None) -> None:
+    """Schalter der Verwaltung (`club_setting` „modules“) direkt setzen; None = kein Wert, es gilt der Startwert."""
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM club_setting WHERE key = 'modules'"))
+        if value is not None:
+            c.execute(text("INSERT INTO club_setting (id, key, value) VALUES (:id, 'modules', CAST(:v AS jsonb))"),
+                      {"id": stable("club_setting", "modules"), "v": json.dumps(value)})
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _module_on(owner):
+    """Das Modul `gcal` ist standardmäßig aus; für diese Tests an, danach wieder der vorherige Stand."""
+    with owner.connect() as c:
+        before = c.execute(text("SELECT value FROM club_setting WHERE key = 'modules'")).scalar()
+    set_modules(owner, {**(before or {}), "gcal": True})
+    yield
+    set_modules(owner, before)
+
+
 @pytest.fixture(scope="module", autouse=True)
 def _cleanup(owner):
     yield
@@ -508,3 +527,37 @@ def test_purge_request(client, owner):
         assert c.execute(text("SELECT count(*) FROM audit_log WHERE action = 'gcal.purge' AND at >= :s"),
                          {"s": STARTED}).scalar() == 1
         tx.rollback()
+
+
+def test_module_off_by_default_and_switchable(client, owner, open_rudel):
+    """Modul „Google-Kalender“ (Verwaltung › Module), standardmäßig aus: Verwaltung 403 `module_disabled`, der
+    Consumer merkt nichts vor und der Faden gleicht nicht ab (Konfiguration nicht nutzbar). Eingeschaltet wieder da."""
+    from clubforge import club_config
+
+    assert "gcal" in club_config.MODULES and club_config.modules({})["gcal"] is False
+    occ = event(owner, open_rudel[0], title="Pytest-Kalender Modul")
+    ev = SimpleNamespace(id=uuid7(), type="OccurrenceCancelled", aggregate_type="occurrence", aggregate_id=occ,
+                         actor_id=TOM, payload={})
+    with owner.connect() as c:
+        before = c.execute(text("SELECT value FROM club_setting WHERE key = 'modules'")).scalar()
+    try:
+        set_modules(owner, {k: v for k, v in before.items() if k != "gcal"})
+        r = admin(client, "GET")
+        assert (r.status_code, r.json()["code"]) == (403, "module_disabled"), r.text
+        with owner.connect() as c:  # eingeschaltet mit Schlüssel nur in dieser Transaktion: der Worker sieht es nie
+            tx = c.begin()
+            c.execute(text("DELETE FROM gcal_queue WHERE id = :o"), {"o": occ})
+            c.execute(text("""INSERT INTO gcal_config (id, enabled, service_account_enc) VALUES (:i, true, :k)
+                              ON CONFLICT (id) DO UPDATE SET enabled = true, service_account_enc = :k"""),
+                      {"i": gcal.CONFIG_ID, "k": gcal.encrypt_sa(SA)})
+            assert not gcal.enabled(c) and not gcal.load_config(c).usable
+            gcal.consume(c, ev)
+            assert not c.execute(text("SELECT 1 FROM gcal_queue WHERE id = :o"), {"o": occ}).first()
+            c.execute(text("""UPDATE club_setting SET value = value || '{"gcal": true}' WHERE key = 'modules'"""))
+            assert gcal.enabled(c) and gcal.load_config(c).usable
+            gcal.consume(c, ev)
+            assert c.execute(text("SELECT 1 FROM gcal_queue WHERE id = :o"), {"o": occ}).first()
+            tx.rollback()
+    finally:
+        set_modules(owner, before)
+    assert admin(client, "GET").status_code == 200

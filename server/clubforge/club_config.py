@@ -90,10 +90,12 @@ class Brand(_Strict):
 
 # ---------------------------------------------------------------- Module
 
-MODULES = ("rides", "polls", "news", "attachments", "guests", "direct_messages", "directory", "ical")
+MODULES = ("rides", "polls", "news", "attachments", "guests", "direct_messages", "directory", "ical", "gcal")
 MODULE_LABEL = {"rides": "Mitfahrten", "polls": "Umfragen", "news": "Neuigkeiten", "attachments": "Anhänge",
                 "guests": "Gäste", "direct_messages": "Direktnachrichten", "directory": "Verzeichnis",
-                "ical": "Kalender-Abo"}
+                "ical": "Kalender-Abo", "gcal": "Google-Kalender"}
+# Standardmäßig aus, bis ein Admin sie einschaltet oder CF_MODULES sie nennt: Der Abgleich gibt Termine an Google
+DEFAULT_OFF = ("gcal",)
 # Commands je Modul (Präfix oder voller Name); Gäste prüft commitment.set selbst
 MODULE_COMMANDS = {"rides": ("ride.",), "polls": ("poll.",), "news": ("news.",),
                    "direct_messages": ("conversation.create_dm",), "attachments": ("attachment.", "route.update")}
@@ -108,6 +110,7 @@ class Modules(_Strict):
     direct_messages: bool | None = None
     directory: bool | None = None
     ical: bool | None = None
+    gcal: bool | None = None
 
 
 # ---------------------------------------------------------------- Profil, Seiten, Links
@@ -272,10 +275,10 @@ def terms(cfg: dict[str, dict], club: Club | None = None) -> dict[str, Group]:
 
 def _env_modules(club: Club) -> dict[str, bool]:
     """Startwert aus CF_MODULES: genau die genannten Module des Katalogs. Ohne Angabe und bei der alten Liste vor dem
-    Admin-Bereich (events, rudel, chat …) sind alle an."""
+    Admin-Bereich (events, rudel, chat …) sind alle an außer `DEFAULT_OFF`."""
     listed = set(club.modules)
     if not listed & set(MODULES) or listed & {"events", "rudel", "chat", "notifications"}:
-        return dict.fromkeys(MODULES, True)
+        return {m: m not in DEFAULT_OFF or m in listed for m in MODULES}
     return {m: m in listed for m in MODULES}
 
 

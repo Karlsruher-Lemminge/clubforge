@@ -82,7 +82,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Google-Kalender (optional):** Termine an den Verein gehen automatisch in einen gemeinsamen Google-Kalender des
   Vereins, Termine offener Rudel nur in Kalender, die dem Rudel oder seiner Abteilung ausdrücklich zugeordnet sind.
   Private Termine und Namen von Teilnehmenden nie. Beim Ausschalten lässt sich alles Übertragene aus Google entfernen.
-  Einrichtung durch Vereins-Admins in der App, Anleitung in
+  Das Modul ist standardmäßig aus (Verwaltung › Module). Einrichtung durch Vereins-Admins in der App, Anleitung in
   [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md).
 - **Anhänge.** Bilder und Dateien (PDF, Office, ZIP, GPX) in Nachrichten (bis 10), an Terminen und Events (bis 10) und
   an Neuigkeiten (bis 10 Bilder, 20 Anhänge); Bilder bis 10 MB, andere Dateien bis 20 MB. Bilder erscheinen als
