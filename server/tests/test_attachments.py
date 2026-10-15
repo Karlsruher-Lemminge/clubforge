@@ -1007,8 +1007,9 @@ def test_profile_removal_takes_the_avatar(client, owner):
     start = datetime.now(UTC)
     aid, fid = uuid7(), fake_file(owner, PIA, "image", "avatar")
     ok(add(client, PIA, fid, "member", PIA, aid))
-    ok(cmd(client, MIA, "report.create", {"target_type": "member_profile", "target_id": str(PIA), "reason": "other"}))
-    rid = report_id("member_profile", PIA, MIA)
+    # Tom meldet (Mia meldet in diesem Modul schon oft; höchstens 10 Meldungen am Tag, E2E-Läufe zählen mit)
+    ok(cmd(client, TOM, "report.create", {"target_type": "member_profile", "target_id": str(PIA), "reason": "other"}))
+    rid = report_id("member_profile", PIA, TOM)
     try:
         assert ok(cmd(client, ADA, "report.decide", {"report_id": str(rid), "remove": {"reason": "Foto"}}))["removed"]
         assert attachment(owner, aid) is None and purge_after(owner, fid) <= datetime.now(UTC)
