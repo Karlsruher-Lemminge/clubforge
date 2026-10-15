@@ -13,7 +13,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | Seite | Wofür |
 |---|---|
 | [**Vom leeren Konto zum Vereinsserver**](vom-konto-zum-verein.md) | Schritt für Schritt bei Hetzner: Konto, DNS, Vereinsdesign, Server, Admin, Backup |
-| [Voraussetzungen und Kosten](voraussetzungen.md) | Was ihr braucht und was es kostet |
+| [Voraussetzungen und Kosten](voraussetzungen.md) | Was ihr braucht und was es kostet, optionale Dienste |
 | [DNS](dns.md) | Die drei Namen, typische Fehler |
 | [Installation](installation.md) | Installer, cloud-init, manuell, Vorlagen je Anbieter |
 | [Vereinsmarke](vereinsmarke.md) | Name, Logo, Farben und Begriffe beim Installieren und später ändern |
@@ -21,16 +21,22 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Mitglieder](mitglieder.md) | Woher die Mitglieder kommen, Testpersonen |
 | [Mitgliederquelle](mitgliederquelle.md) | Abgleich mit easyVerein oder CSV, Konten in Zitadel |
 | [Mail](mail.md) | SMTP, SPF, DKIM |
-| [Google-Kalender](google-kalender.md) | Optional: Termine automatisch in die Google-Kalender des Vereins |
 | [Anhänge](anhaenge.md) | Object Storage (S3) einrichten, optional; Hetzner, andere Anbieter, Testsystem |
 | [Karten](karten.md) | Kartenkacheln der Region laden, optional; Speicherbedarf, Aktualisieren, Namensnennung |
+| [Google-Kalender](google-kalender.md) | Optional: Termine automatisch in die Google-Kalender des Vereins |
+| [Integrationen](../integrationen.md) | Optional: Dienstkonten, Erweiterungsdaten und Webhooks für eigene Werkzeuge des Vereins |
 | [Backups und Wiederherstellen](backups.md) | Verschlüsselte Backups, Schlüssel, Restore-Test |
-| [Updates und Versionen](updates.md) | Neue Version einspielen, Rückweg |
+| [Updates und Versionen](updates.md) | Neue Version einspielen, Rückweg, Hinweise zu 0.2.0 |
+| [Wartung und Hinweise](wartung.md) | Wartungsfenster ankündigen, Systemhinweise für alle |
 | [Überwachung](ueberwachung.md) | Gesundheitsprüfung, Alarm bei Ausfall |
+| [Datenschutz](datenschutz.md) | Auftragsverarbeitung, Serverstandort, Verschlüsselung, Löschanfragen und Fristen |
 | [Fehlerbehebung](fehlerbehebung.md) | Häufige Fehler und Lösungen |
-| [Datenschutz](datenschutz.md) | Auftragsverarbeitung, Serverstandort, Verschlüsselung |
 | [Deinstallation](deinstallation.md) | Sauber abbauen |
 | [Erprobt](erprobt.md) | Was auf echter Hardware getestet ist |
+
+Was der Verein in der App selbst einstellt (Module, Begriffe, Marke, Verhaltensregeln, Infoseiten, Mitgliederquelle,
+Google-Kalender, Integrationen), pflegen Vereins-Admins in der Web-App unter **Profil › Verwaltung**; dafür braucht es
+keinen Zugang zum Server.
 
 ## Was läuft wo
 
@@ -45,11 +51,12 @@ Alles läuft in Docker-Containern auf **einem** Server, gesteuert von `deploy/co
 
 | Dienst | Aufgabe | von außen erreichbar |
 |---|---|---|
-| `caddy` | Webserver und Reverse Proxy, holt und erneuert das Zertifikat | Port 80 und 443 |
+| `caddy` | Webserver und Reverse Proxy, holt und erneuert das Zertifikat, liefert Web-App und Kartenkacheln aus | Port 80 und 443 |
 | `api`, `worker` | Server der App (Befehle, Suche, Benachrichtigungen) | nur über Caddy |
 | `powersync` | Synchronisation zwischen Server und Geräten | nur über Caddy |
 | `zitadel-api`, `zitadel-login` | Anmeldung (OIDC) | nur über Caddy |
-| `s3` (nur Testsystem, Profil `s3`) | VaultS3 als Object Storage für Anhänge, siehe [Anhänge](anhaenge.md) | nein |
+| `s3` (nur Testsystem, Profil `s3`) | VaultS3 als Object Storage für Anhänge, siehe [Anhänge](anhaenge.md); produktiv ein Bucket beim Anbieter | nein |
+| `pdfrender` | PDF-Vorschau, abgeschottet: ohne Netz, ohne Zugangsdaten, schreibgeschützt (siehe [Anhänge](anhaenge.md)) | nein |
 | `postgres` | Datenbanken `clubforge` und `zitadel` (ParadeDB, PostgreSQL 17) | nein |
 | `web`, `migrate`, `zitadel-bootstrap` | Einmalige Aufgaben: Web-App aus dem Image ins Volume kopieren, Datenbank aktualisieren, Zitadel einrichten | nein |
 
@@ -71,7 +78,7 @@ Wichtige Orte auf dem Server (bei Installation mit dem Installer):
 | `/opt/clubforge/deploy/` | Betriebsdateien, aus dem Image entpackt (gehört dem Benutzer `clubforge`); `VERSION` nennt die installierte Version |
 | `/opt/clubforge/deploy/.env` | **Alle Geheimnisse und Einstellungen.** Nie weitergeben, nie einchecken. Ist Teil jedes Backups. |
 | `/var/backups/clubforge/` | Lokale verschlüsselte Backups |
-| Docker-Volumes `clubforge_*` | Datenbank (`pgdata`), Schlüssel (`api-keys`), Zitadel-Einrichtung, Zertifikate (`caddy-data`) |
+| Docker-Volumes `clubforge_*` | Datenbank (`pgdata`), Schlüssel (`api-keys`), Zitadel-Einrichtung, Zertifikate (`caddy-data`), Kartenkacheln (`maps-data`, nur mit [Karten](karten.md), nicht im Backup) |
 
 ## Skripte in `deploy/`
 
@@ -80,9 +87,12 @@ Wichtige Orte auf dem Server (bei Installation mit dem Installer):
 | `install.sh` | Frischer Server komplett einrichten (idempotent, `--dry-run`) |
 | `gen-env.sh` | Erzeugt `.env` mit Zufalls-Geheimnissen (`--public` für den Vereinsbetrieb) |
 | `admin.sh` | Legt die erste Admin-Person (oder Mitglieder) an |
+| `branding.sh` | Vereinsmarke nachträglich ändern (Startwerte; im Betrieb pflegen Admins sie in der App) |
 | `check.sh` | Gesundheitsprüfung: DNS, Zertifikat, Endpunkte, Backup |
 | `backup.sh`, `restore.sh` | Verschlüsseltes Backup, Wiederherstellung und Restore-Test |
-| `update.sh` | Neue Version einspielen, Rückweg |
+| `update.sh` | Neue Version einspielen, Rückweg, `--announce` |
+| `maintenance.sh` | Wartungsfenster ankündigen, beenden, absagen ([Wartung](wartung.md)) |
+| `maps.sh` | Kartenkacheln einer Region laden, erneuern oder entfernen ([Karten](karten.md)) |
 
 Der bisherige **Testmodus** (feste Ports 8443 bis 8445, vorhandenes Zertifikat, fiktive Testpersonen) bleibt unverändert
 erhalten; er ist im [README](../../README.md#schnellstart) beschrieben und gehört nicht in den Vereinsbetrieb.

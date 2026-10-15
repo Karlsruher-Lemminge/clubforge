@@ -11,6 +11,9 @@
 | **Mail-Zugang (SMTP)** | Optional, aber empfohlen: ohne ihn gibt es keine E-Mail-Benachrichtigungen. Siehe [Mail](mail.md). |
 | **Speicher für Backups** | Optional: S3-kompatibler Objektspeicher (Hetzner, AWS, Google) für Kopien außerhalb des Servers. Ohne ihn liegen Backups nur auf dem Server selbst. |
 | **Object Storage für Anhänge** | Optional: S3-kompatibler Speicher (Hetzner, AWS, Google) für Fotos, Dokumente und GPX-Strecken. Ohne ihn läuft alles, nur ohne Anhänge. Eigener Bucket, getrennt von den Backups. Siehe [Anhänge](anhaenge.md). |
+| **Platz für Karten** | Optional: Die Kartenkacheln der Region liegen auf dem Server (etwa 1 GB für Baden-Württemberg, 7,4 GB für Deutschland). Ohne sie zeigt die App Strecken als Linie ohne Karte. Siehe [Karten](karten.md). |
+| **Mitgliederverwaltung** | Optional: ein API-Schlüssel für easyVerein oder eine CSV-Datei aus eurer Mitgliederverwaltung. Ohne legt ihr Mitglieder von Hand an. Siehe [Mitgliederquelle](mitgliederquelle.md). |
+| **Google Workspace** | Optional: nur, wenn Termine automatisch in Google-Kalender des Vereins sollen. Siehe [Google-Kalender](google-kalender.md). |
 | **Zugang zur Image-Registry** | Docker Hub (`docker.io/cygnusbn/clubforge`) oder GHCR (`ghcr.io/cygnusb/clubforge`) müssen vom Server erreichbar sein. Die Images sind öffentlich, ein Konto braucht es nicht. |
 | **Passwortmanager** | Für den Backup-Schlüssel und die `.env`, mit Zugriff für **zwei** Personen. |
 | **Zeit** | Etwa 1 Stunde, davon einige Minuten Wartezeit beim ersten Start (Image laden, Zertifikat, Zitadel). |
@@ -43,9 +46,21 @@ Google Play). Sie sind unabhängig vom Server und stehen in [SPEC-plattform](../
 
 ## Größe
 
-Die Empfehlung (2 vCPU, 4 GB RAM) trägt einen Verein mit einigen hundert Mitgliedern. Der Speicherbedarf wächst mit
-Nachrichten und Anhängen; bei Platte über 85 % Belegung meldet [`check.sh`](ueberwachung.md) eine Warnung. Eine größere
-Platte bekommt ihr bei allen Anbietern im laufenden Betrieb (der Server startet dann einmal neu).
+Die Empfehlung (2 vCPU, 4 GB RAM) trägt einen Verein mit einigen hundert Mitgliedern. Anhänge belegen keinen Platz auf
+dem Server (sie liegen im Object Storage), Karten schon:
+
+| Optionaler Dienst | Platte | Arbeitsspeicher |
+|---|---|---|
+| Anhänge | nichts (Object Storage beim Anbieter, nach Verbrauch) | Bilder wandelt die API beim Hochladen um |
+| PDF-Vorschau (Dienst `pdfrender`, läuft immer mit) | nichts (Austausch über ein tmpfs-Volume, höchstens 256 MB) | höchstens 768 MB (`mem_limit`) |
+| Karten, Baden-Württemberg | 1,0 GB (bis Zoom 14: 470 MB) | nichts zusätzlich, Caddy liefert die Datei aus |
+| Karten, Deutschland | 7,4 GB (bis Zoom 14: 3,5 GB) | wie oben |
+| Karten, Deutschland mit Alpenraum | 9,9 GB (bis Zoom 14: 4,9 GB) | wie oben |
+| Mitgliederquelle, Google-Kalender, Integrationen | vernachlässigbar (Datenbank) | läuft im vorhandenen Worker |
+
+Mit Karten für Deutschland reicht die 40-GB-Platte weiterhin (ein frischer Server belegt etwa 16 %, siehe
+[Erprobt](erprobt.md)). Der Speicherbedarf wächst sonst mit Nachrichten; bei Platte über 85 % Belegung meldet
+[`check.sh`](ueberwachung.md) eine Warnung. Eine größere Platte bekommt ihr bei allen Anbietern im laufenden Betrieb (der Server startet dann einmal neu).
 
 ## Bevor es losgeht: Entscheidungen
 

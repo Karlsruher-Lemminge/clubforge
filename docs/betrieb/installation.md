@@ -103,6 +103,24 @@ sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.de Vera Vo
 
 Weiter mit [Erster Login und Admin](erster-login.md).
 
+### Optionale Dienste
+
+Alles Folgende lässt sich bei der Installation oder später einrichten; ohne läuft der Vereinsserver vollständig, nur ohne
+die jeweilige Funktion. Es gibt dafür keine eigenen Images: Alles steckt im selben clubforge-Image, auch der abgeschottete
+Dienst `pdfrender` (ohne Netz, ohne Zugangsdaten, schreibgeschützt, eigener Benutzer), den `check.sh` mitprüft.
+
+| Dienst | Bei der Installation | Später | Bedarf |
+|---|---|---|---|
+| Object Storage für Anhänge (und PDF-Vorschau) | `--s3-*` | Werte `CF_S3_*` in `.env`, dann `docker compose up -d --force-recreate api worker` ([Anhänge](anhaenge.md)) | eigener Bucket beim Anbieter, z. B. Hetzner Object Storage. Die PDF-Vorschau rendert der Dienst `pdfrender`, der immer mitläuft (höchstens 768 MB Arbeitsspeicher) |
+| Karten | – | `./maps.sh --region bw` ([Karten](karten.md)) | Platte: etwa 1 GB (Baden-Württemberg) bis 10 GB (Deutschland mit Alpenraum), Volume `maps-data` als `basemap-<Build>.pmtiles`; `maps.sh` trägt `CF_MAPS_*` selbst ein |
+| Mitgliederquelle | – | in der Web-App ([Mitgliederquelle](mitgliederquelle.md)) | API-Schlüssel von easyVerein oder eine CSV-Datei; SMTP für die Einladungs-Mails |
+| Google-Kalender | – | in der Web-App ([Google-Kalender](google-kalender.md)) | Google Workspace mit einem Service Account |
+| Integrationen | – | in der Web-App ([Integrationen](../integrationen.md)) | ein eigener Dienst des Vereins außerhalb des Servers |
+
+Im Testmodus (siehe [README](../../README.md#testmodus)) läuft für Anhänge VaultS3 als Dienst `s3` im selben Stack mit
+(Profil `s3`). Für den Vereinsbetrieb ist das nicht gedacht: Dateien gehören in einen Object Storage beim Anbieter, getrennt
+von Server und Backups.
+
 ## B. cloud-init
 
 Die Datei [`deploy/cloud-init.yaml`](../../deploy/cloud-init.yaml) ist ein fertiges „user-data“ für den ersten Start. Der
