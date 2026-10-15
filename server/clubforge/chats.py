@@ -37,6 +37,10 @@ def event_chat_id(occurrence_id: UUID) -> UUID:
     return stable("event_chat", occurrence_id)
 
 
+def ride_chat_id(ride_id: UUID) -> UUID:
+    return stable("ride_chat", ride_id)
+
+
 def dm_id(a: UUID, b: UUID) -> UUID:
     """1:1 wird wiederverwendet (F-CHAT-06 AK2): gleiche ID für dieselben zwei Personen, Gerät wie Server."""
     return stable("dm", *sorted((str(a), str(b))))

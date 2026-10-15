@@ -15,6 +15,7 @@ import pytest
 from sqlalchemy import text
 
 from clubforge.authz import Dataset, Visibility
+from clubforge.ids import stable
 
 from .conftest import PERSONAS, POWERSYNC, token_for
 from .syncclient import initial_sync
@@ -24,7 +25,8 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "rudel_join_request", "rudel_capability_grant", "place", "occurrence_responsible",
               "conversation_participant", "member_block", "member_profile_field", "consent_log",
               "sync_member_public", "sync_member_rudel_field", "member_department", "notification_pref",
-              "member_setting", "rudel_notification_pref", "event_notification_pref", "notification_delivery"]
+              "member_setting", "rudel_notification_pref", "event_notification_pref", "notification_delivery",
+              "ride", "ride_passenger"]
 
 
 @pytest.fixture(scope="module")
@@ -155,3 +157,12 @@ def test_personas_sanity(vis):
     assert len(s_eva["message"]) < len(s_mia["message"])
     assert any(not vis.ds.rows["occurrence"][o]["in_window"] for o in s_mia["occurrence"]), \
         "eigene Zusage außerhalb des Fensters fehlt"
+    # Mitfahrten (`seed rides`): Mia hat eine Fahrt außerhalb des Fensters; Ole ist nach zwei Nachrichten aus dem
+    # Fahrt-Chat ausgestiegen und sieht die dritte nicht (F-RIDE-04 AK2)
+    rows = vis.ds.rows
+    assert any(not rows["ride"][r]["in_window"] for r in s_mia["ride"]), "Fahrt außerhalb des Fensters fehlt"
+    chats = {stable("ride_chat", stable("ride", "vereinsabend-tom"))}
+    in_chat = {i for i, x in rows["message"].items() if x["conversation_id"] in chats}
+    ole = PERSONAS["ole"]
+    assert chats <= vis.synced(ole)["conversation"], "Fahrt-Chat fehlt (seed rides)"
+    assert 0 < len(in_chat & vis.synced(ole)["message"]) < len(in_chat & s_mia["message"])
