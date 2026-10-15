@@ -480,6 +480,16 @@ def test_restricted_participants_hide_passengers(client, owner, api_engine):
     assert one(owner, "SELECT taken FROM ride WHERE id = :r", r=rid).taken == 1
 
 
+def test_join_rejects_past_occurrence(client, owner):
+    oid = make_occurrence(owner)
+    rid, r = offer(client, owner, TOM, oid)
+    ok(r)
+    with owner.begin() as c:
+        c.execute(text("""UPDATE occurrence SET start_at = now() - interval '3 hours',
+                          end_at = now() - interval '2 hours' WHERE id = :o"""), {"o": oid})
+    assert code(join(client, MIA, rid)) == "occurrence_past"
+
+
 def test_offer_waits_for_occurrence_lock(client, owner):
     """ride.offer sperrt den Termin: Eine gleichzeitige Absage wartet nicht ins Leere, sondern wird gesehen."""
     oid = make_occurrence(owner)
@@ -496,6 +506,28 @@ def test_offer_waits_for_occurrence_lock(client, owner):
         tx.commit()
         t.join(30)
     assert code(result[0]) == "occurrence_cancelled"
+
+
+def test_one_role_per_occurrence_from_two_devices(client, owner):
+    """Anbieten und Mitfahren gleichzeitig von zwei Geräten derselben Person: genau eins gelingt (F-RIDE-01 AK2)."""
+    oid = make_occurrence(owner)
+    rid, r = offer(client, owner, TOM, oid)
+    ok(r)
+    results: dict[str, object] = {}
+    with owner.connect() as lock:
+        tx = lock.begin()
+        lock.execute(text("SELECT pg_advisory_xact_lock(hashtext(:o), hashtext(:m))"), {"o": str(oid), "m": str(MIA)})
+        threads = [threading.Thread(target=lambda: results.__setitem__("offer", offer(client, owner, MIA, oid)[1])),
+                   threading.Thread(target=lambda: results.__setitem__("join", join(client, MIA, rid)))]
+        for t in threads:
+            t.start()
+        time.sleep(1.5)
+        assert not results
+        tx.commit()
+        for t in threads:
+            t.join(30)
+    assert sorted(r.status_code for r in results.values()) == [202, 409]
+    assert {code(r) for r in results.values()} - {""} <= {"already_driving", "already_passenger"}
 
 
 def test_concurrent_ride_commands_do_not_deadlock(client, owner):

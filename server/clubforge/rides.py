@@ -87,10 +87,18 @@ def _lock_occurrence(conn: Connection, occurrence_id: UUID):
                         {"o": occurrence_id}).one_or_none()
 
 
-def _lock_ride(conn: Connection, ride_id: UUID):
-    """Termin und Fahrt sperren, in dieser Reihenfolge."""
+def _lock_member(conn: Connection, occurrence_id: UUID, actor: UUID) -> None:
+    """Eine Rolle pro Termin (`_check_free`) auch bei gleichzeitigen Commands von zwei Geräten."""
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:o), hashtext(:m))"),
+                 {"o": str(occurrence_id), "m": str(actor)})
+
+
+def _lock_ride(conn: Connection, ride_id: UUID, member: UUID | None = None):
+    """Termin und Fahrt sperren, in dieser Reihenfolge; mit `member` vorher dessen Rolle am Termin."""
     occ = conn.execute(text("SELECT occurrence_id FROM ride WHERE id = :r"), {"r": ride_id}).scalar()
     if occ is not None:
+        if member is not None:
+            _lock_member(conn, occ, member)
         _lock_occurrence(conn, occ)
     # soweit die handelnde Person die Fahrt sehen darf (RLS)
     row = conn.execute(text("""SELECT r.id, r.occurrence_id, r.driver_id, r.seats, r.status, o.cancelled_at, o.end_at
@@ -134,6 +142,7 @@ def ride_offer(conn: Connection, actor: UUID, cmd: RideOffer) -> dict:
         if existing.driver_id != actor:
             raise Problem(409, "conflict", "ID bereits vergeben")
         return {"id": str(cmd.id), "duplicate": True}
+    _lock_member(conn, cmd.occurrence_id, actor)
     occ = _lock_occurrence(conn, cmd.occurrence_id)
     if occ is None:
         raise Problem(404, "not_found", "Termin nicht gefunden")
@@ -190,7 +199,7 @@ def ride_cancel(conn: Connection, actor: UUID, cmd: RideCancel) -> dict:
 
 def ride_join(conn: Connection, actor: UUID, cmd: RideRef) -> dict:
     """F-RIDE-02 AK2: Platzvergabe nur hier, unter Zeilensperre auf der Fahrt (wie Plätze und Warteliste am Termin)."""
-    ride = _lock_ride(conn, cmd.ride_id)
+    ride = _lock_ride(conn, cmd.ride_id, member=actor)
     pid = stable("ride_passenger", ride.id, actor)
     if conn.execute(text("SELECT 1 FROM ride_passenger WHERE id = :p"), {"p": pid}).first():
         return {"id": str(pid), "duplicate": True}
@@ -200,6 +209,8 @@ def ride_join(conn: Connection, actor: UUID, cmd: RideRef) -> dict:
         raise Problem(409, "ride_cancelled", "Die Fahrt ist abgesagt")
     if ride.cancelled_at is not None:
         raise Problem(409, "occurrence_cancelled", "Der Termin ist abgesagt")
+    if ride.end_at < datetime.now(UTC):
+        raise Problem(409, "occurrence_past", "Der Termin ist schon vorbei")
     _check_free(conn, actor, ride.occurrence_id, except_ride=ride.id)
     if _passengers(conn, ride.id) >= ride.seats:
         raise Problem(409, "ride_full", "Fahrt ist inzwischen voll")
