@@ -45,7 +45,7 @@ EXPORT_TTL = timedelta(hours=48)
 OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setting", "notification_pref",
             "rudel_notification_pref", "event_notification_pref", "member_block", "member_department", "member_role",
             "rudel_join_request", "notification", "notification_delivery", "push_subscription", "ical_token",
-            "session", "export_job", "member_mail_state", "identity_override"]
+            "session", "export_job", "member_mail_state", "identity_override", "rules_acceptance"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -119,7 +119,18 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
                                                             "source": "anonymized"})
         out["rudel"] += 1
 
+    # Profilbild (0022); über die Funktion wie in der API: Anhang weg, Datei zum Löschen vorgemerkt (Recht: 0030)
+    conn.execute(text("SELECT cf_drop_attachments('member', ARRAY[CAST(:m AS uuid)], interval '0')"),
+                 {"m": str(member_id)})
     if erase:
+        # Art. 17: Anhänge eigener Nachrichten sofort, nicht erst 30 Tage nach dem Löschen (Trigger der Nachricht);
+        # Dateien schon gelöschter Nachrichten hängen an keinem Anhang mehr und werden direkt vorgemerkt
+        conn.execute(text("""SELECT cf_drop_attachments('message', ARRAY(SELECT id FROM message WHERE author_id = :m),
+                                                        interval '0')"""), {"m": member_id})
+        conn.execute(text("""UPDATE file f SET purge_after = now()
+                             WHERE f.uploaded_by = :m AND f.purge_after > now()
+                               AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id)"""),
+                     {"m": member_id})
         ids = conn.execute(text("""
             UPDATE message SET body = '', deleted_body = NULL, mention_ids = '[]',
               deleted_at = coalesce(deleted_at, :now), deleted_by = coalesce(deleted_by, author_id), updated_at = now()
@@ -150,6 +161,11 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     deactivate_access(conn, member_id)
     for t in OWN_ROWS:
         conn.execute(text(f"DELETE FROM {t} WHERE member_id = :m"), {"m": member_id})
+    # Moderation (0021): eigene Meldungen bleiben (reporter_id für Auswertung und Frist), aber ohne Kommentar; Meldungen
+    # gegen die Person behalten ihren Beleg (snapshot) bis zur Frist (moderation.housekeeping); Sanktionen entfallen
+    conn.execute(text("UPDATE report SET comment = NULL WHERE reporter_id = :m AND comment IS NOT NULL"),
+                 {"m": member_id})
+    conn.execute(text("DELETE FROM member_sanction WHERE member_id = :m"), {"m": member_id})
     conn.execute(text("""
         UPDATE member SET display_name = :n, first_name = :f, last_name = :l, email = NULL, external_id = NULL,
           zitadel_sub = NULL, idp_email = NULL, idp_locked = false, joined_year = NULL, avatar_color = NULL,
@@ -337,6 +353,11 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
     }
     files["loeschanfragen.json"] = _rows(conn, """SELECT erase_messages, note, status, created_at, done_at
                                                   FROM deletion_request WHERE member_id = :member_id""", **m)
+    files["dateien.json"] = _rows(conn, """
+        SELECT f.id, f.kind, f.purpose, f.mime, f.size, f.name, f.created_at, f.purge_after,
+               a.owner_type AS angehaengt_an, a.owner_id AS angehaengt_an_id
+        FROM file f LEFT JOIN attachment a ON a.file_id = f.id
+        WHERE f.uploaded_by = :member_id ORDER BY f.created_at""", **m)
     if _optional(conn, "report"):  # Meldungen (Moderation, Migration 0021)
         files["meldungen.json"] = _rows(conn, """SELECT target_type, reason, comment, status, outcome, created_at,
                                                         decided_at FROM report WHERE reporter_id = :member_id
@@ -360,6 +381,8 @@ einstellungen.json  Benachrichtigungen, Ruhezeit, Unterhaltungen, Blockierungen
 geraete.json        Sitzungen und Push-Geräte
 loeschanfragen.json Löschanfragen
 meldungen.json      eigene Meldungen (ohne den gemeldeten Inhalt), falls vorhanden
+dateien.json        hochgeladene Bilder, Dateien und Strecken als Liste (Name, Art, Größe, wo angehängt),
+                    ohne Inhalt: Die Dateien selbst lassen sich in der App öffnen und speichern
 
 Stammdaten wie Name und Austrittsdatum kommen aus der Mitgliederverwaltung des Vereins;
 dort lassen sie sich berichtigen.

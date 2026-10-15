@@ -58,6 +58,11 @@ def _cleanup(owner):
         p = {"e": EVENTS, "o": occs, "r": rides, "u": urls, "m": MEMBERS, "ms": [str(m) for m in MEMBERS]}
         for sql in ("DELETE FROM notification WHERE target_url = ANY(:u)",
                     "DELETE FROM notification_delivery WHERE target_url = ANY(:u)",
+                    "DELETE FROM attachment WHERE created_by = ANY(:m)",
+                    "DELETE FROM file WHERE uploaded_by = ANY(:m)",
+                    "DELETE FROM member_sanction WHERE member_id = ANY(:m)",
+                    "DELETE FROM report WHERE reporter_id = ANY(:m) OR target_author_id = ANY(:m)",
+                    "DELETE FROM rules_acceptance WHERE member_id = ANY(:m)",
                     "DELETE FROM message WHERE author_id = ANY(:m)",
                     "DELETE FROM conversation WHERE ride_id = ANY(:r)",
                     "DELETE FROM ride_passenger WHERE ride_id = ANY(:r)",
@@ -104,6 +109,18 @@ def commit(owner, oid: UUID, m: UUID, status: str, pos: int | None = None) -> No
         c.execute(text("""INSERT INTO commitment (id, occurrence_id, member_id, status, waitlist_pos, set_by)
                           VALUES (:id, :o, :m, :s, :p, :m)"""),
                   {"id": stable("commitment", oid, m), "o": oid, "m": m, "s": status, "p": pos})
+
+
+def attach(c, who: UUID, owner_type: str, owner_id: UUID, purpose: str = "attachment") -> tuple[UUID, UUID]:
+    """Datei mit Anhang wie nach Upload und attachment.add (ohne S3)."""
+    fid, aid = uuid7(), uuid7()
+    c.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, key_base)
+                      VALUES (:id, :by, 'file', :p, 'application/pdf', 1234, :n, :kb)"""),
+              {"id": fid, "by": who, "p": purpose, "n": f"pytest-{fid.hex[-6:]}.pdf", "kb": f"pytest/{fid}"})
+    c.execute(text("""INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name, created_by)
+                      VALUES (:id, :f, :t, :o, 'file', 'application/pdf', 1234, 'Plan.pdf', :by)"""),
+              {"id": aid, "f": fid, "t": owner_type, "o": owner_id, "by": who})
+    return fid, aid
 
 
 def make_member(owner, tag: str, *, inactive_days: float | None = None) -> UUID:
@@ -251,8 +268,22 @@ def leaver(owner):
             c.execute(text("""INSERT INTO message (id, conversation_id, author_id, body)
                               VALUES (:id, :c, :m, :b)"""),
                       {"id": msgs[-1], "c": stable("channel", SCHWIMMEN), "m": mid, "b": body})
+        # Moderation (0021): eigene Meldung mit Kommentar, Meldung gegen sie, Verwarnung, angenommene Regeln
+        rep_by, rep_against = uuid7(), uuid7()
+        for rid_, reporter, author, comment in ((rep_by, mid, TOM, "Ton gegen Paula"), (rep_against, TOM, mid, None)):
+            c.execute(text("""INSERT INTO report (id, target_type, target_id, target_author_id, reporter_id, reason,
+                                                  comment, scope, snapshot)
+                              VALUES (:id, 'message', :t, :a, :r, 'insult', :c, 'club', '{"body": "Beleg"}')"""),
+                      {"id": rid_, "t": msgs[0], "a": author, "r": reporter, "c": comment})
+        c.execute(text("""INSERT INTO member_sanction (id, member_id, kind, reason, report_id, created_by)
+                          VALUES (:id, :m, 'warning', 'Ton', :r, :ada)"""),
+                  {"id": uuid7(), "m": mid, "r": rep_against, "ada": ADA})
+        c.execute(text("INSERT INTO rules_acceptance (id, member_id, rules_version) VALUES (:id, :m, 1)"),
+                  {"id": uuid7(), "m": mid})
+        avatar = attach(c, mid, "member", mid, purpose="avatar")
     create_session(mid, "native", device="Telefon von Paula", platform="test")
-    return {"id": mid, "future": future, "past": past, "ride_own": rid_own, "ride_other": rid_other, "msgs": msgs}
+    return {"id": mid, "future": future, "past": past, "ride_own": rid_own, "ride_other": rid_other, "msgs": msgs,
+            "rep_by": rep_by, "rep_against": rep_against, "avatar": avatar}
 
 
 def test_anonymize_member_applies_every_rule(owner, leaver, monkeypatch):
@@ -290,6 +321,16 @@ def test_anonymize_member_applies_every_rule(owner, leaver, monkeypatch):
     assert calls and calls[0][0][2] == "member.anonymize"
     # öffentliches Profil weg
     assert q(owner, "SELECT count(*) FROM sync_member_public WHERE id = :m", m=mid)[0][0] == 0
+    # Moderation: eigene Meldung bleibt ohne Kommentar, die gegen sie mit Beleg bis zur Frist; Sanktionen und
+    # angenommene Regeln weg
+    assert q(owner, "SELECT reporter_id, comment FROM report WHERE id = :r", r=leaver["rep_by"]) == [(mid, None)]
+    assert q(owner, "SELECT snapshot FROM report WHERE id = :r", r=leaver["rep_against"])[0][0] == {"body": "Beleg"}
+    assert q(owner, "SELECT count(*) FROM member_sanction WHERE member_id = :m", m=mid)[0][0] == 0
+    assert q(owner, "SELECT count(*) FROM rules_acceptance WHERE member_id = :m", m=mid)[0][0] == 0
+    # Profilbild: Anhang weg, Datei zum Löschen vorgemerkt
+    fid, aid = leaver["avatar"]
+    assert q(owner, "SELECT count(*) FROM attachment WHERE id = :a", a=aid)[0][0] == 0
+    assert q(owner, "SELECT purge_after <= now() FROM file WHERE id = :f", f=fid)[0][0]
     # idempotent
     with owner.begin() as c:
         assert lifecycle.anonymize_member(c, mid) is None
@@ -306,11 +347,17 @@ def test_anonymize_with_erase_request_deletes_message_contents(owner, monkeypatc
             mids.append(uuid7())
             c.execute(text("INSERT INTO message (id, conversation_id, author_id, body) VALUES (:id, :c, :m, :b)"),
                       {"id": mids[-1], "c": stable("channel", SCHWIMMEN), "m": mid, "b": body})
+        live = attach(c, mid, "message", mids[0])
+        gone = attach(c, mid, "message", mids[1])
         c.execute(text("""UPDATE message SET deleted_at = now(), deleted_by = author_id, deleted_body = body, body = ''
                           WHERE id = :i"""), {"i": mids[1]})  # schon gelöscht: auch der vorgehaltene Text geht
         overdue(c, mid)
         out = lifecycle.anonymize_member(c, mid)
     assert out["messages_erased"] == 2
+    # Anhänge eigener Nachrichten sofort weg, auch die einer schon gelöschten Nachricht (sonst erst nach 30 Tagen)
+    for fid, aid in (live, gone):
+        assert q(owner, "SELECT count(*) FROM attachment WHERE id = :a", a=aid)[0][0] == 0
+        assert q(owner, "SELECT purge_after <= now() FROM file WHERE id = :f", f=fid)[0][0], fid
     rows = q(owner, "SELECT body, deleted_body, deleted_at FROM message WHERE id = ANY(:i)", i=mids)
     assert all(r.body == "" and r.deleted_body is None and r.deleted_at is not None for r in rows)
     assert q(owner, "SELECT status FROM deletion_request WHERE member_id = :m", m=mid)[0][0] == "done"
@@ -575,6 +622,18 @@ def test_access_log_hides_tokens():
     for path in ("/unsubscribe?token=geheim", "/ical/geheim.ics"):
         rec.args = ("10.0.0.1:1", "GET", path, "1.1", 200)
         assert flt.filter(rec) and "geheim" not in rec.getMessage(), path
+
+
+def test_export_lists_own_files_without_contents(owner):
+    mid = make_member(owner, "dateien")
+    with owner.begin() as c:
+        fid, _ = attach(c, mid, "member", mid, purpose="avatar")
+        files = lifecycle.build_export(c, mid)
+        readme = lifecycle.README
+    assert [f["id"] for f in files["dateien.json"]] == [fid]
+    entry = files["dateien.json"][0]
+    assert entry["name"].startswith("pytest-") and entry["size"] == 1234 and "key_base" not in entry
+    assert "dateien.json" in readme and "ohne Inhalt" in readme
 
 
 def test_export_zip_builds_without_optional_tables(owner):
