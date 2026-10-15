@@ -11,6 +11,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
+from .chats import news_chat_id
 from .db import engine
 from .ids import stable
 from .notify_model import Notice, Pref, Quiet, Rule, decide, fmt_when
@@ -103,11 +104,23 @@ def subscribe_new_topic(conn: Connection, ev) -> None:
         {"c": ev.aggregate_id, "r": UUID(str(ev.payload["rudel_id"]))})
 
 
+def remove_news_notices(conn: Connection, ev) -> None:
+    """Gelöschte Neuigkeit: Glocken-Einträge zur Neuigkeit und zu ihren Kommentaren weg, offene Zustellungen verworfen
+    (wie bei abgelaufenen Nachrichten). Bis der Worker hier ist, verwirft `delivery._precheck` sie ebenso."""
+    urls = [f"/neuigkeiten/{ev.aggregate_id}", f"/chats/{news_chat_id(ev.aggregate_id)}"]
+    conn.execute(text("DELETE FROM notification WHERE target_url = ANY(:u)"), {"u": urls})
+    conn.execute(text("""UPDATE notification_delivery SET status = 'suppressed', reason = 'news_deleted', body = NULL,
+                           updated_at = now()
+                         WHERE target_url = ANY(:u) AND status = 'pending'"""), {"u": urls})
+
+
 def notifications(conn: Connection, ev, now: datetime | None = None) -> None:
     """Consumer: ein Ereignis der Outbox durch die Regel-Matrix schicken. `now` nur für Tests."""
     now = now or datetime.now(UTC)
     if ev.type == "TopicCreated":
         subscribe_new_topic(conn, ev)
+    elif ev.type == "NewsDeleted":
+        remove_news_notices(conn, ev)
     rules = BY_EVENT.get(ev.type)
     if not rules:
         return

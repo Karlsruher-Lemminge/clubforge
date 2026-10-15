@@ -539,3 +539,10 @@ def news_important(ctx: Ctx) -> Iterable[Notice]:
         yield Notice(m, f"Wichtig: {post.title}", _snippet(plain) or None, f"/neuigkeiten/{post.id}",
                      mail_body=plain or None)
 
+
+def news_not_published(ctx: Ctx) -> Iterable[Notice]:
+    """Geplante Neuigkeit nicht veröffentlicht, weil das Recht inzwischen fehlt: an die verfassende Person."""
+    title = ctx.conn.execute(text("SELECT title FROM news_post WHERE id = :n"), {"n": ctx.aggregate_id}).scalar()
+    if title is not None:
+        yield Notice(_uuid(ctx.payload["author_id"]), "Neuigkeit nicht veröffentlicht: Berechtigung fehlt",
+                     f"„{title}“ ist wieder ein Entwurf.", f"/neuigkeiten/{ctx.aggregate_id}")
