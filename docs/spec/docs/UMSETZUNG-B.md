@@ -1,6 +1,6 @@
 # Lemmingbau / clubforge – Umsetzungsplan Variante B
 
-> Status: **Entwurf v0.4** · Stand: 2026-10-12
+> Status: **Entwurf v0.5** · Stand: 2026-10-15
 >
 > Grundlage: [`SPEC.md`](SPEC.md) v0.5 (Fachlichkeit), [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md) v0.4 (Variante B), [`SPEC-plattform.md`](SPEC-plattform.md) v0.2 (clubforge)
 
@@ -156,6 +156,8 @@ Rollen dürfen sich überschneiden. Wichtig ist, dass **jede Rolle eine Vertretu
 Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutzbares entsteht:
 
 > **Stand 2026-10-12** (Repo `clubforge`): P2, P3 und P9 sind im Web umgesetzt und durch Server-, Contract- und E2E-Tests abgedeckt. Noch offen sind bei allen dreien die Prüfung auf iOS und Android, i18n (Englisch) und die Maestro-Flows. Die Testinstanz läuft auf einem Raspberry Pi (arm64) im Docker-Stack; die Host-Firewall gibt die Ports 8443–8445 nur im Site-LAN frei.
+>
+> **Stand 2026-10-15**: Aus Phase 3 ist A1 (Mitfahrten mit Fahrt-Chat, F-RIDE-01…04) im Web umgesetzt: Anbieten, Zusteigen und Aussteigen offline über die Command-Queue, Plätze serverseitig unter Sperre geprüft, Fahrt-Chat mit Lesegrenze für Ausgestiegene, Benachrichtigungen nach der Matrix, Hinweis in der Terminliste; abgedeckt durch Server-, Contract- und E2E-Tests (`20-mitfahrten`). Offen: Mitfahrten in der Suche (F-SRCH-01), iOS/Android, i18n, Maestro.
 
 | # | Scheibe | Spec | Besonderheiten |
 |---|---|---|---|
@@ -242,6 +244,7 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.5 | 2026-10-15 | Stand der Umsetzung in § 5 um A1 (Mitfahrten) ergänzt |
 | 0.4 | 2026-10-12 | P5 um selbstlöschende Nachrichten (F-CHAT-09) ergänzt; F8 um verschlüsselte Datenträger und Backups (NF-SEC-04) |
 | 0.3 | 2026-10-12 | Stand der Umsetzung in § 5 (P2, P3, P9) |
 | 0.2 | 2026-10-12 | S1 auf Docker-only-Entwicklung umgestellt; S5 an die Bucket-Befunde des Spikes angepasst |
