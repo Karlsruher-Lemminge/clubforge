@@ -30,6 +30,7 @@ from clubforge import delivery, keys, push
 from clubforge.config import settings
 from clubforge.ids import uuid7
 from clubforge.mail import build_mail, read_unsubscribe_token, unsubscribe_token
+from clubforge.notify_model import APP_BLOCKED_TAG
 from clubforge.notify_rules import BY_KEY
 
 from .conftest import PERSONAS, token_for
@@ -437,6 +438,31 @@ def test_inactive_member_gets_nothing(owner, receiver):
     did = make_delivery(owner, gone)
     go(did)
     assert row(owner, did).reason == "member_inactive"
+
+
+def test_blocked_member_gets_only_the_block_mail(owner, member, receiver):
+    """App-Sperre (Migration 0018): Push und Mail werden verworfen, nur die Mail über die Sperre selbst geht noch
+    hinaus. Die Glocke bleibt (die Person sieht sie nicht, der Sync liefert ihr nichts)."""
+    dev = Device(owner, member, receiver)
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET app_blocked_at = now(), app_blocked_reason = 'Pytest' WHERE id = :m"),
+                  {"m": member})
+    try:
+        push_ = make_delivery(owner, member)
+        mail_ = make_delivery(owner, member, "mail", rule_key="occurrence_cancelled")
+        block_push = make_delivery(owner, member, rule_key="moderation_action", tag=APP_BLOCKED_TAG)
+        other_mod = make_delivery(owner, member, "mail", rule_key="moderation_action")
+        block_mail = make_delivery(owner, member, "mail", rule_key="moderation_action", tag=APP_BLOCKED_TAG,
+                                   title="App-Zugang gesperrt", body=f"Sperre {uuid4().hex[:8]}")
+        go(push_, mail_, block_push, other_mod, block_mail)
+        for did in (push_, mail_, block_push, other_mod):
+            assert (row(owner, did).status, row(owner, did).reason) == ("suppressed", "app_blocked")
+        assert row(owner, block_mail).status == "sent", row(owner, block_mail).last_error
+        assert dev.received() == []
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET app_blocked_at = NULL, app_blocked_reason = NULL WHERE id = :m"),
+                      {"m": member})
 
 
 def test_only_if_unread_is_dropped_when_read(owner, member, rudel):

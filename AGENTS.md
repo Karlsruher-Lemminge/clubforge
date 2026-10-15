@@ -163,7 +163,8 @@ einfügen (`_set_links` in `server/clubforge/events.py`).
   `cf_audit`). App-Sperre: `member.app_blocked_at`/`app_blocked_reason`, nie `member.status` (den pflegt die
   Mitgliederquelle); setzen und aufheben nur über `cf_set_app_access(member, blocked, reason)`. Geprüft in `auth.py`
   (Anmeldung, Sitzung, Token), im Kalender-Abo und im Sync: **jede** Stream-Abfrage endet auf `auth.user_id() IN me_ok`
-  (test_contract.py prüft das).
+  (test_contract.py prüft das). Push und Mail verwirft `delivery._precheck` (Grund `app_blocked`), außer der Mail über
+  die Sperre selbst (`moderation_action` mit `APP_BLOCKED_TAG`).
 - Profil (Migration `0009`): `member_profile_field` und `consent_log` gehen nur an die Person selbst (Stream `me`). Andere
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“

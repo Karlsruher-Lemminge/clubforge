@@ -40,7 +40,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   selbstlöschender Nachrichten), Kontext in Gruppen, Gründe und frühere bestätigte Meldungen. Entscheidungen: verwerfen,
   Inhalt entfernen („Von der Moderation entfernt“), verwarnen, Schreibsperre für 1, 7 oder 30 Tage (im Rudel oder
   vereinsweit) und App-Zugang sperren, jeweils mit Begründung. Jede Entscheidung steht im Audit-Log. Eine App-Sperre
-  beendet Anmeldung, Sitzungen, Kalender-Abo und Synchronisation sofort; die Mitgliedschaft selbst bleibt unberührt.
+  beendet Anmeldung, Sitzungen, Kalender-Abo und Synchronisation sofort, Push und Mail gibt es danach keine mehr (bis
+  auf die Mail über die Sperre selbst); die Mitgliedschaft selbst bleibt unberührt.
 - **Verhaltensregeln** pflegen die Vereins-Admins; alle bestätigen sie vor dem ersten Schreiben und nach jeder neuen
   Fassung (bis dahin nur lesen). Regeln und Kontakt stehen unter „Profil → Hilfe & Regeln“, eigene Meldungen mit Ergebnis
   unter „Profil → Meine Meldungen“.

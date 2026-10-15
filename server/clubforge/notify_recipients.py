@@ -14,7 +14,7 @@ from sqlalchemy import Connection, text
 
 from .config import settings
 from .moderation import OUTCOME_TEXT, REASON_LABEL
-from .notify_model import Notice, fmt_when, urgent
+from .notify_model import APP_BLOCKED_TAG, Notice, fmt_when, urgent
 
 COMMITMENT_TEXT = {"going": "Dabei", "maybe": "Vielleicht", "declined": "Nicht dabei", "waitlist": "Warteliste"}
 
@@ -532,8 +532,9 @@ def report_result(ctx: Ctx) -> Iterable[Notice]:
 
 
 def moderation_action(ctx: Ctx) -> Iterable[Notice]:
-    """AK6: Moderation betrifft mich – entfernter Inhalt, Verwarnung oder Schreibsperre mit Grund. Eine App-Sperre
-    erreicht die Person nicht mehr (nur aktive Mitglieder bekommen Benachrichtigungen)."""
+    """AK6: Moderation betrifft mich – entfernter Inhalt, Verwarnung, Schreibsperre oder App-Sperre mit Grund. Nach
+    einer App-Sperre verwirft die Zustellung Push und Mail (delivery._precheck); nur die Mail über die Sperre selbst
+    (`APP_BLOCKED_TAG`) geht noch hinaus."""
     p = ctx.payload
     if not p.get("member_id"):
         return
@@ -552,3 +553,8 @@ def moderation_action(ctx: Ctx) -> Iterable[Notice]:
         until = datetime.fromisoformat(str(p["until"]))
         yield Notice(member, "Schreibsperre",
                      f"Du kannst bis {fmt_when(until)} {where} nicht schreiben. Grund: {reason}", "/profil/regeln")
+    elif p.get("kind") == "block":
+        contact = ctx.conn.execute(text("SELECT contact FROM club_rules")).scalar()
+        ask = f" Fragen an: {contact}" if contact else " Bei Fragen wende dich an den Verein."
+        yield Notice(member, f"App-Zugang bei {settings.club_name} gesperrt",
+                     f"Dein Zugang zur App ist gesperrt (Grund: {reason}).{ask}", "/profil/regeln", tag=APP_BLOCKED_TAG)

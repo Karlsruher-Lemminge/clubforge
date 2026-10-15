@@ -14,6 +14,7 @@ from clubforge.auth import _load_session, create_session, match_member
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
 from clubforge.moderation import escalate_reports, report_id
+from clubforge.notify_model import APP_BLOCKED_TAG
 from clubforge.worker import expire_messages
 
 from .conftest import PERSONAS, POWERSYNC, token_for
@@ -345,6 +346,14 @@ def test_block_only_by_club_admins(client, owner, world):
     assert (row.status, row.app_blocked_at is not None, row.app_blocked_reason) == ("active", True, "Drohung")
     assert one(owner, "SELECT revoked_reason FROM session WHERE id = :s", s=sid).revoked_reason == "app_blocked"
     assert one(owner, "SELECT count(*) AS n FROM session WHERE member_id = :y AND revoked_at IS NULL", y=y).n == 0
+    # Die Mitteilung über die Sperre: Glocke und Mail (die Zustellung lässt nur diese Mail noch durch, test_delivery)
+    wait_dispatched(owner, UUID(res["sanctions"][0]))
+    assert any("gesperrt" in b.title for b in bells(owner, y, "moderation_action"))
+    with owner.connect() as c:
+        mails = c.execute(text("""SELECT tag FROM notification_delivery
+                                  WHERE member_id = :y AND rule_key = 'moderation_action' AND channel = 'mail'"""),
+                          {"y": y}).scalars().all()
+    assert APP_BLOCKED_TAG in mails
     # Token aus der Zeit vor der Sperre, Erneuern, neue Anmeldung
     assert client.get("/api/v1/reports", headers={"Authorization": f"Bearer {old_token}"}).status_code == 401
     for session in (raw, create_session(y, "native", device="pytest", platform="test")[1]):  # widerrufen bzw. neu

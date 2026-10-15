@@ -30,6 +30,7 @@ from sqlalchemy import Connection, text
 from . import mail, push
 from .config import settings
 from .db import engine
+from .notify_model import APP_BLOCKED_TAG
 
 log = logging.getLogger("clubforge.delivery")
 
@@ -102,9 +103,12 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
     """Grund, den Auftrag zu verwerfen, oder None."""
     if now - d.created_at.astimezone(UTC) > STALE[d.channel]:
         return "stale"
-    status = conn.execute(text("SELECT status FROM member WHERE id = :m"), {"m": d.member_id}).scalar()
-    if status != "active":
+    m = conn.execute(text("SELECT status, app_blocked_at FROM member WHERE id = :m"), {"m": d.member_id}).one_or_none()
+    if m is None or m.status != "active":
         return "member_inactive"
+    if m.app_blocked_at is not None and not (d.rule_key == "moderation_action" and d.channel == "mail"
+                                             and d.tag == APP_BLOCKED_TAG):
+        return "app_blocked"  # App-Sperre: kein Push, keine Mail, außer der Mitteilung über die Sperre
     if d.message_id is not None:
         msg = conn.execute(text("SELECT created_at, deleted_at FROM message WHERE id = :m"),
                            {"m": d.message_id}).one_or_none()
