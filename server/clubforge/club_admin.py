@@ -17,7 +17,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import Connection, text
 
-from . import authz
+from . import authz, svg
 from .auth import CurrentPrincipal
 from .club_config import audit
 from .db import engine, tx
@@ -195,24 +195,27 @@ class MemberRef(BaseModel):
 
 
 def _member(conn: Connection, mid: UUID):
-    row = conn.execute(text("SELECT id, status, is_club_admin FROM member WHERE id = :id"), {"id": mid}).first()
+    row = conn.execute(text("SELECT id, status, is_club_admin, app_blocked_at FROM member WHERE id = :id"),
+                       {"id": mid}).first()
     if row is None:
         raise Problem(404, "not_found", "Mitglied nicht gefunden")
     return row
 
 
 def member_set_club_admin(conn: Connection, actor: UUID, cmd: MemberAdmin) -> dict:
-    """Vereins-Admin ja/nein. Die letzte aktive Admin-Person kann das Recht nicht abgeben (sonst kann niemand mehr
-    verwalten); die Sperre auf allen Admin-Zeilen verhindert, dass sich zwei gleichzeitig entziehen."""
+    """Vereins-Admin ja/nein. Die letzte aktive, nicht gesperrte Admin-Person kann das Recht nicht abgeben (sonst kann
+    niemand mehr verwalten); die Sperre auf allen Admin-Zeilen verhindert, dass sich zwei gleichzeitig entziehen."""
     _admin(conn, actor)
     m = _member(conn, cmd.member_id)
     if m.is_club_admin == cmd.admin:
         return {"member_id": str(cmd.member_id), "admin": cmd.admin}
     if cmd.admin and m.status != "active":
         raise Problem(409, "member_inactive", "Nur aktive Mitglieder können Vereins-Admin werden")
+    if cmd.admin and m.app_blocked_at is not None:
+        raise Problem(409, "member_blocked", "Gesperrte Personen können nicht Vereins-Admin werden")
     if not cmd.admin:
         admins = conn.execute(text("""SELECT id FROM member WHERE is_club_admin AND status = 'active'
-                                      ORDER BY id FOR UPDATE""")).scalars().all()
+                                        AND app_blocked_at IS NULL ORDER BY id FOR UPDATE""")).scalars().all()
         if admins == [cmd.member_id]:
             raise Problem(409, "last_admin", "Das ist die letzte Vereins-Admin-Person")
     conn.execute(text("UPDATE member SET is_club_admin = :a, updated_at = now() WHERE id = :id"),
@@ -243,17 +246,20 @@ class MemberAppAccess(BaseModel):
 def member_set_app_access(conn: Connection, actor: UUID, cmd: MemberAppAccess) -> dict:
     """App sperren oder entsperren (F-ADM-05) über `cf_set_app_access` aus der Moderation: gesperrt heißt keine
     Anmeldung, keine Sitzung, kein Sync. Die Sperre steht wie bei der Moderation als Maßnahme `block` (ohne Meldung)
-    in member_sanction; Entsperren hebt alle offenen Sperren auf, auch die aus Meldungen."""
+    in member_sanction. Vereins-Admins lassen sich nicht sperren (erst das Recht entziehen). Entsperren hebt alle
+    offenen Sperren auf, auch die aus Meldungen, und auch dann, wenn `app_blocked_at` schon leer ist."""
     _admin(conn, actor)
     if cmd.member_id == actor:
         raise Problem(403, "forbidden", "Dich selbst kannst du nicht sperren")
-    m = conn.execute(text("SELECT app_blocked_at FROM member WHERE id = :id FOR UPDATE"),
+    m = conn.execute(text("SELECT app_blocked_at, is_club_admin FROM member WHERE id = :id FOR UPDATE"),
                      {"id": cmd.member_id}).one_or_none()
     if m is None:
         raise Problem(404, "not_found", "Mitglied nicht gefunden")
-    if cmd.blocked == (m.app_blocked_at is not None):
-        return {"member_id": str(cmd.member_id), "blocked": cmd.blocked}
     if cmd.blocked:
+        if m.app_blocked_at is not None:
+            return {"member_id": str(cmd.member_id), "blocked": True}
+        if m.is_club_admin:
+            raise Problem(409, "member_is_admin", "Vereins-Admins lassen sich nicht sperren; erst das Recht entziehen")
         if not cmd.reason:
             raise Problem(422, "invalid_command", "Bitte einen Grund angeben")
         sid = uuid7()
@@ -263,17 +269,21 @@ def member_set_app_access(conn: Connection, actor: UUID, cmd: MemberAppAccess) -
         emit(conn, "SanctionImposed", "member_sanction", sid, actor,
              {"id": sid, "member_id": cmd.member_id, "kind": "block", "rudel_id": None, "until": None,
               "reason": cmd.reason})
+        after: dict = {"blocked": True, "reason": cmd.reason, "sanction": str(sid)}
     else:
         lifted = conn.execute(text("""UPDATE member_sanction SET lifted_at = now(), lifted_by = :a, updated_at = now()
                                       WHERE member_id = :m AND kind = 'block' AND lifted_at IS NULL RETURNING id"""),
                               {"m": cmd.member_id, "a": actor}).scalars().all()
+        if m.app_blocked_at is None and not lifted:
+            return {"member_id": str(cmd.member_id), "blocked": False}
         for sid in lifted:
             emit(conn, "SanctionLifted", "member_sanction", sid, actor, {"member_id": cmd.member_id, "kind": "block"})
+        after = {"blocked": False, "lifted": [str(x) for x in lifted]}
     if not conn.execute(text("SELECT cf_set_app_access(:m, :b, :r)"),
                         {"m": cmd.member_id, "b": cmd.blocked, "r": cmd.reason if cmd.blocked else None}).scalar():
         raise Problem(403, "forbidden", "Nur Vereins-Admins dürfen das")
-    audit(conn, actor, "member.set_app_access", "member", cmd.member_id, before={"blocked": not cmd.blocked},
-          after={"blocked": cmd.blocked, "reason": cmd.reason if cmd.blocked else None})
+    audit(conn, actor, "member.set_app_access", "member", cmd.member_id,
+          before={"blocked": m.app_blocked_at is not None}, after=after)
     return {"member_id": str(cmd.member_id), "blocked": cmd.blocked}
 
 
@@ -357,10 +367,10 @@ class Empty(BaseModel):
 
 
 def search_reindex(conn: Connection, actor: UUID, cmd: Empty) -> dict:
+    """Auftrag an den Worker (reindex.py); der Eintrag im Audit-Log ist der Auftrag selbst."""
     _admin(conn, actor)
-    conn.execute(text("SELECT cf_reindex_search()"))
     audit(conn, actor, "search.reindex", "search", None)
-    return {"ok": True}
+    return {"queued": True}
 
 
 HANDLERS: dict = {
@@ -396,6 +406,8 @@ class AdminMember(BaseModel):
     sessions: int
     app_blocked_at: datetime | None
     app_blocked_reason: str | None
+    # offene Sperren (Maßnahme `block`), für die Rückfrage beim Entsperren
+    blocks: list[dict]
 
 
 @router.get("/admin/members")
@@ -412,6 +424,12 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
         rows = conn.execute(
             text("""SELECT m.id, m.display_name, m.email, m.status, m.is_club_admin, m.app_blocked_at,
                            m.app_blocked_reason,
+                           coalesce((SELECT jsonb_agg(jsonb_build_object('id', b.id, 'reason', b.reason,
+                                                                         'report_id', b.report_id,
+                                                                         'created_at', b.created_at)
+                                                      ORDER BY b.created_at)
+                                     FROM member_sanction b WHERE b.member_id = m.id AND b.kind = 'block'
+                                       AND b.lifted_at IS NULL), '[]'::jsonb) AS blocks,
                            (SELECT max(s.last_used_at) FROM session s WHERE s.member_id = m.id) AS last_login_at,
                            (SELECT count(*) FROM session s WHERE s.member_id = m.id AND s.revoked_at IS NULL
                               AND s.expires_at > now()) AS sessions,
@@ -478,11 +496,10 @@ def admin_audit(p: CurrentPrincipal, action: str = "", actor_id: UUID | None = N
 # ---------------------------------------------------------------- REST: Logos
 
 MAX_ASSET = 512 * 1024
-SVG_DANGER = re.compile(rb"<script|<foreignobject|javascript:|\son[a-z]+\s*=", re.I)
 
 
 def sniff(data: bytes) -> str | None:
-    """Dateityp nach Inhalt (nicht nach Angabe des Browsers); SVG nur ohne Skripte."""
+    """Dateityp nach Inhalt (nicht nach Angabe des Browsers); SVG nur nach der Positivliste in svg.py."""
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
     if data.startswith(b"\xff\xd8\xff"):
@@ -493,20 +510,37 @@ def sniff(data: bytes) -> str | None:
         return "image/x-icon"
     head = data[:1024].lstrip(b"\xef\xbb\xbf \t\r\n").lower()
     if (head.startswith(b"<svg") or head.startswith(b"<?xml")) and b"<svg" in data[:4096].lower():
-        return None if SVG_DANGER.search(data) else "image/svg+xml"
+        return None if svg.check(data) else "image/svg+xml"
     return None
+
+
+async def _read_body(request: Request, limit: int) -> bytes:
+    """Body höchstens bis `limit` lesen; größere Uploads brechen ab, ohne sie ganz in den Speicher zu holen."""
+    if int(request.headers.get("content-length") or 0) > limit:
+        raise Problem(413, "too_large", "Die Datei darf höchstens 512 KB groß sein")
+    buf = bytearray()
+    async for chunk in request.stream():
+        buf += chunk
+        if len(buf) > limit:
+            raise Problem(413, "too_large", "Die Datei darf höchstens 512 KB groß sein")
+    return bytes(buf)
 
 
 @router.post("/admin/assets", status_code=201)
 async def upload_asset(request: Request, p: CurrentPrincipal) -> dict:
     """Logo oder Favicon hochladen (Rohdaten im Body, höchstens 512 KB). Die Marke verweist danach per `sha256` darauf
-    (Command `config.set` mit Schlüssel `brand`)."""
-    data = await request.body()
-    if not data or len(data) > MAX_ASSET:
-        raise Problem(413, "too_large", "Die Datei darf höchstens 512 KB groß sein")
+    (Command `config.set` mit Schlüssel `brand`). Erst das Recht, dann der Body."""
+    with tx(p.member_id) as conn:
+        _admin(conn, p.member_id)
+    data = await _read_body(request, MAX_ASSET)
+    if not data:
+        raise Problem(415, "unsupported_type", "Die Datei ist leer")
     ctype = sniff(data)
     if ctype is None:
-        raise Problem(415, "unsupported_type", "Bitte ein Bild als PNG, JPEG, WebP, SVG (ohne Skripte) oder ICO")
+        why = svg.check(data) if b"<svg" in data[:4096].lower() else None
+        raise Problem(415, "unsupported_type", f"SVG nicht angenommen ({why}); bitte als einfaches SVG ohne Skripte, "
+                      "Editor-Daten und Verweise nach außen exportieren oder als PNG" if why else
+                      "Bitte ein Bild als PNG, JPEG, WebP, SVG (ohne Skripte) oder ICO")
     sha = hashlib.sha256(data).hexdigest()
     with tx(p.member_id) as conn:
         _admin(conn, p.member_id)

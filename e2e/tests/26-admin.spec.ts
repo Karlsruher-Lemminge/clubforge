@@ -46,6 +46,13 @@ test('Admin: Begriff „Gruppe“ und Mitfahrten aus → Mitglied sieht den neue
   await a.page.getByTestId('audit-area-config').click();
   await expect(a.page.getByTestId('admin-audit').getByText('Einstellung zurückgesetzt').first()).toBeVisible({ timeout: 30_000 });
   await expect(a.page.getByTestId('admin-audit').getByText(/Ada/).first()).toBeVisible();
+
+  // Suche neu indizieren: Auftrag an den Worker, die Seite zeigt den Stand
+  await a.page.goBack();
+  await a.page.getByTestId('admin-suche').click();
+  await a.page.getByTestId('reindex-run').click();
+  await expect(a.page.getByTestId('admin-done')).toHaveText('Auftrag angenommen.');
+  await expect(a.page.getByTestId('reindex-status')).toContainText('Zuletzt neu indiziert', { timeout: 30_000 });
   await a.ctx.close();
   await b.ctx.close();
 });

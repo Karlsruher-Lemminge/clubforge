@@ -4,16 +4,18 @@ Startwerten. Module: ausgeschaltet lehnen Commands und REST-Endpunkte mit `modul
 Dazu Sportarten, Profilfelder, Standardkanäle der Benachrichtigungen, Synonyme der Suche und Logos."""
 
 import hashlib
+import importlib.util
 import json
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import UUID
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from clubforge import club_config
+from clubforge import chats, club_config, reindex
 from clubforge.ids import stable, uuid7
 from clubforge.notify import deliver
 from clubforge.notify_model import Notice
@@ -27,6 +29,7 @@ from .test_chats import cmd, code, ok, one
 ADA, TOM, MIA = PERSONAS["ada"], PERSONAS["tom"], PERSONAS["mia"]
 PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
        b"\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x35\x81\x84\x00\x00\x00\x00IEND\xaeB`\x82")
+MIGRATIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
 TOUCHED = ("brand", "terms", "modules", "notify_defaults", "event_defaults")
 
 
@@ -226,10 +229,69 @@ def test_synonyms_find_more(client):
     assert any(h["type"] == "event" and "Schwimmtraining" in h["title"] for h in r.json()["hits"]), r.text
 
 
-def test_reindex_only_for_admins(client):
+def test_reindex_runs_in_the_worker(client, owner):
+    """Das Command legt nur den Auftrag an (Audit-Log); der Worker indiziert mit REINDEX CONCURRENTLY neu und meldet
+    die Erledigung mit Dauer. Läuft der Worker des Stacks schneller, hat er den Auftrag erledigt."""
     assert code(cmd(client, MIA, "search.reindex", {})) == "forbidden"
-    ok(cmd(client, ADA, "search.reindex", {}))
+    assert ok(cmd(client, ADA, "search.reindex", {})) == {"queued": True}
+    with owner.connect() as c:
+        req = c.execute(text("SELECT max(at) FROM audit_log WHERE action = 'search.reindex'")).scalar()
+    reindex.reindex_once()
+    deadline, done = time.time() + 30, None
+    while done is None and time.time() < deadline:
+        with owner.connect() as c:
+            done = c.execute(text("""SELECT actor_id, after FROM audit_log WHERE action = 'search.reindexed'
+                                       AND (after ->> 'requested_at')::timestamptz >= :r"""), {"r": req}).first()
+        time.sleep(0 if done else 0.5)
+    assert done is not None and done.actor_id == ADA
+    assert "event_search" in done.after["indexes"] and done.after["ms"] >= 0
+    assert reindex.reindex_once() is False  # nichts mehr offen
     assert client.get("/api/v1/search", params={"q": "schwimmen"}, headers=auth(MIA)).json()["hits"]
+
+
+def test_module_off_blocks_writing_in_dms_and_news_comments(client, owner):
+    """direct_messages aus: auch in bestehende Direktnachrichten nicht schreiben; news aus: keine Kommentare."""
+    dm = uuid7()  # Gruppe statt 1:1, damit die feste ID der Einzelunterhaltung anderer Tests unberührt bleibt
+    ok(cmd(client, MIA, "conversation.create_dm", {"id": str(dm), "member_ids": [str(TOM), str(ADA)]}))
+    nid = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO news_post (id, title, body, audience, published, published_at, author_id)
+                          VALUES (:id, 'Pytest-Modul', 'Pytest', 'club', true, now(), :a)"""), {"id": nid, "a": ADA})
+    try:
+        ok(setc(client, ADA, "modules", {"direct_messages": False, "news": False}))
+        r = cmd(client, MIA, "message.send", {"id": str(uuid7()), "conversation_id": str(dm), "body": "Pytest"})
+        assert code(r) == "module_disabled", r.text
+        r = cmd(client, MIA, "message.send", {"id": str(uuid7()), "conversation_id": str(chats.news_chat_id(nid)),
+                                              "body": "Pytest", "news_post_id": str(nid)})
+        assert code(r) == "module_disabled", r.text
+        ok(setc(client, ADA, "modules", {}))
+        ok(cmd(client, MIA, "message.send", {"id": str(uuid7()), "conversation_id": str(dm), "body": "Pytest"}))
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM news_post WHERE id = :n"), {"n": nid})
+            for table in ("notification", "notification_delivery"):
+                c.execute(text(f"DELETE FROM {table} WHERE target_url = :u"), {"u": f"/chats/{dm}"})
+            c.execute(text("DELETE FROM message WHERE conversation_id = :c"), {"c": dm})
+            c.execute(text("DELETE FROM conversation WHERE id = :c"), {"c": dm})
+
+
+def test_legacy_disciplines_for_existing_instances(owner):
+    """0023 gibt bestehenden Instanzen die bisher eingebauten Sportarten als Startwert, ohne einen Wert zu
+    überschreiben; eine frische Instanz (ohne Mitglieder) bleibt neutral."""
+    spec = importlib.util.spec_from_file_location("m0023", MIGRATIONS / "0023_admin_config.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    assert m.PROFILE_ID == club_config.setting_id("profile")
+    with owner.connect() as c:
+        c.execute(text("DELETE FROM club_setting WHERE key = 'profile'"))
+        c.execute(text(m.LEGACY_PROFILE))
+        got = c.execute(text("SELECT id, value FROM club_setting WHERE key = 'profile'")).one()
+        assert got.id == m.PROFILE_ID and [d["id"] for d in got.value["disciplines"]][:3] == ["schwimmen", "rad",
+                                                                                              "laufen"]
+        c.execute(text("UPDATE club_setting SET value = '{\"disciplines\": []}' WHERE key = 'profile'"))
+        c.execute(text(m.LEGACY_PROFILE))
+        assert c.execute(text("SELECT value FROM club_setting WHERE key = 'profile'")).scalar() == {"disciplines": []}
+        c.rollback()
 
 
 def test_logo_upload_and_delivery(client, owner):
@@ -257,8 +319,40 @@ def test_logo_upload_rejects(client, body, status):
     assert client.post("/api/v1/admin/assets", content=body, headers=auth(ADA)).status_code == status
 
 
+SVG_NS = b'xmlns="http://www.w3.org/2000/svg"'
+
+
+@pytest.mark.parametrize("body", [
+    # an der alten Sperrliste vorbei: Präfix vor script, Ereignis ohne Leerzeichen davor, Entität, fremde Elemente
+    b'<svg ' + SVG_NS + b' xmlns:h="http://www.w3.org/1999/xhtml"><h:script>alert(1)</h:script></svg>',
+    b'<svg ' + SVG_NS + b'><rect/><circle\nonclick="alert(1)"/></svg>',
+    b'<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY x "&#60;script&#62;">]><svg ' + SVG_NS + b'>&x;</svg>',
+    b'<svg ' + SVG_NS + b' xmlns:x="http://www.w3.org/1999/xlink"><a x:href="javascript:alert(1)"><rect/></a></svg>',
+    b'<svg ' + SVG_NS + b'><image href="https://example.org/x.png"/></svg>',
+    b'<svg ' + SVG_NS + b'><use href="https://example.org/s.svg#a"/></svg>',
+    b'<svg ' + SVG_NS + b'><style>@import url(https://example.org/x.css);</style></svg>',
+    b'<svg ' + SVG_NS + b'><rect style="fill:url(https://example.org/p)"/></svg>',
+    b'<?xml-stylesheet href="https://example.org/x.css"?><svg ' + SVG_NS + b'/>',
+    b'<svg ' + SVG_NS + b' xmlns:i="http://www.inkscape.org/namespaces/inkscape"><g i:label="x"/></svg>',
+    b'<svg><circle r="1"/></svg>',  # ohne SVG-Namensraum
+])
+def test_svg_only_by_whitelist(client, body):
+    """SVG über eine Positivliste (svg.py), nicht über eine Sperrliste: alles andere ist 415."""
+    r = client.post("/api/v1/admin/assets", content=body, headers=auth(ADA))
+    assert r.status_code == 415, r.text
+
+
+def test_upload_checks_rights_before_body(client):
+    """Erst das Recht, dann der Body: Mitglieder bekommen 403, auch bei zu großen Dateien."""
+    r = client.post("/api/v1/admin/assets", content=b"\x00" * (600 * 1024), headers=auth(MIA))
+    assert r.status_code == 403
+
+
 def test_clean_svg_is_accepted(client):
-    svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>'
+    svg = (b'<?xml version="1.0" encoding="UTF-8"?><svg ' + SVG_NS + b' xmlns:xlink="http://www.w3.org/1999/xlink"'
+           b' viewBox="0 0 10 10"><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient>'
+           b'</defs><circle cx="5" cy="5" r="4" fill="url(#g)"/><use xlink:href="#g"/>'
+           b'<text x="1" y="9" style="font-weight:bold">A</text></svg>')
     r = client.post("/api/v1/admin/assets", content=svg, headers=auth(ADA))
     assert r.status_code == 201 and r.json()["content_type"] == "image/svg+xml"
     got = client.get(r.json()["url"])

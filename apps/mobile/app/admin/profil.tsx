@@ -55,6 +55,7 @@ export default function AdminProfile() {
           ))}
         </View>
         <Hint>„Disziplinen“ erscheint nur, wenn unten Sportarten eingetragen sind.</Hint>
+        <Hint testID="fields-keep-data">Ein abgeschaltetes Feld löscht nichts: Gespeicherte Angaben bleiben und werden weiter synchronisiert; die App blendet sie nur aus.</Hint>
       </Section>
 
       <Section title="Sportarten" testID="disciplines">

@@ -9,6 +9,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from clubforge import worker
 from clubforge.auth import _load_session, create_session
 from clubforge.errors import Problem
 from clubforge.ids import uuid7
@@ -98,6 +99,22 @@ def test_last_club_admin_cannot_resign(client, owner):
     ok(cmd(client, TOM, "department.sort", {"ids": [str(uuid7())]}))
     ok(cmd(client, ADA, "member.set_club_admin", {"member_id": str(TOM), "admin": False}))
     assert code(cmd(client, TOM, "department.sort", {"ids": [str(uuid7())]})) == "forbidden"
+
+
+def test_blocked_admin_does_not_count_and_admins_cannot_be_blocked(client, owner):
+    """Eine gesperrte Admin-Person zählt nicht für „letzte Admin-Person“; Vereins-Admins lassen sich erst sperren,
+    wenn ihnen das Recht entzogen ist."""
+    ok(cmd(client, ADA, "member.set_club_admin", {"member_id": str(TOM), "admin": True}))
+    try:
+        r = cmd(client, ADA, "member.set_app_access", {"member_id": str(TOM), "blocked": True, "reason": "Pytest"})
+        assert r.status_code == 409 and code(r) == "member_is_admin"
+        with owner.begin() as c:  # z. B. aus der Zeit vor der Regel: Admin und gesperrt
+            c.execute(text("UPDATE member SET app_blocked_at = now() WHERE id = :t"), {"t": TOM})
+        r = cmd(client, ADA, "member.set_club_admin", {"member_id": str(ADA), "admin": False})
+        assert r.status_code == 409 and code(r) == "last_admin"
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET app_blocked_at = NULL, is_club_admin = false WHERE id = :t"), {"t": TOM})
 
 
 def test_end_sessions(client, owner):
@@ -199,6 +216,7 @@ def test_app_block_and_unblock(client, owner, sample_members):
         assert rows
         entries = audited(owner, "member.set_app_access", x)
         assert [(e.after["blocked"], e.actor_id) for e in entries[-2:]] == [(True, ADA), (False, ADA)]
+        assert entries[-1].after["lifted"] == [entries[-2].after["sanction"]]
     finally:
         with owner.begin() as c:
             c.execute(text("UPDATE member SET app_blocked_at = NULL, app_blocked_reason = NULL WHERE id = :x"),
@@ -247,3 +265,27 @@ def test_audit_view_only_for_admins_with_filters(client, owner):
     by = client.get("/api/v1/admin/audit", params={"actor_id": str(TOM), "action": "department."},
                     headers=auth(ADA)).json()
     assert all(e["actor_id"] == str(TOM) for e in by["entries"])
+
+
+def test_unblock_lifts_open_block_without_app_blocked_at(client, owner, sample_members):
+    """Randfall: Die Spalte ist schon leer, eine Maßnahme `block` aber noch offen; Entsperren hebt sie trotzdem auf."""
+    x = sample_members[-2]
+    sid = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO member_sanction (id, member_id, kind, reason, created_by)
+                          VALUES (:id, :m, 'block', 'Pytest-Altlast', :a)"""), {"id": sid, "m": x, "a": ADA})
+    try:
+        listed = client.get("/api/v1/admin/members", params={"limit": 500}, headers=auth(ADA)).json()["members"]
+        m = next(y for y in listed if y["id"] == str(x))
+        assert [b["id"] for b in m["blocks"]] == [str(sid)] and m["blocks"][0]["reason"] == "Pytest-Altlast"
+        ok(cmd(client, ADA, "member.set_app_access", {"member_id": str(x), "blocked": False}))
+        assert one(owner, "SELECT lifted_by FROM member_sanction WHERE id = :s", s=sid).lifted_by == ADA
+        assert audited(owner, "member.set_app_access", x)[-1].after == {"blocked": False, "lifted": [str(sid)]}
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM member_sanction WHERE id = :s"), {"s": sid})
+
+
+def test_slow_consumers_run_apart():
+    """Die Anmeldeseite (Zitadel) läuft im eigenen Faden, nicht zwischen Benachrichtigungen und Fahrten."""
+    assert "login_branding" not in worker.CONSUMERS and "login_branding" in worker.SLOW_CONSUMERS

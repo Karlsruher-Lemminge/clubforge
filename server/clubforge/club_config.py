@@ -320,6 +320,16 @@ def require_command(conn: Connection, command: str) -> None:
             require_module(conn, module)
 
 
+# Unterhaltungen, die zu einem Modul gehören: Schreiben dort (message.send) prüft das Modul
+CONVERSATION_MODULE = {"dm": "direct_messages", "news": "news", "ride": "rides"}
+
+
+def require_conversation(conn: Connection, kind: str) -> None:
+    """In message.send: Direktnachrichten, Kommentare zu Neuigkeiten und Fahrt-Chats nur bei eingeschaltetem Modul."""
+    if module := CONVERSATION_MODULE.get(kind):
+        require_module(conn, module)
+
+
 def disciplines(cfg: dict[str, dict]) -> list[str]:
     return [d["id"] for d in (cfg.get("profile") or {}).get("disciplines", [])]
 

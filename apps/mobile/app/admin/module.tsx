@@ -21,7 +21,9 @@ export default function AdminModules() {
   return (
     <AdminPage testID="admin-modules" title="Module" subtitle="Funktionen für den ganzen Verein ein- und ausschalten" action={a}>
       <Section>
-        <Hint>Ausgeschaltete Funktionen verschwinden auf allen Geräten; Daten bleiben erhalten.</Hint>
+        <Hint testID="modules-keep-data">
+          Ausschalten löscht nichts: Die App blendet die Funktion aus und der Server nimmt keine neuen Einträge mehr an. Vorhandene Daten (z. B. Fahrten, Direktnachrichten, Verzeichnisangaben) bleiben gespeichert und werden weiter auf die Geräte synchronisiert; nach dem Einschalten sind sie wieder sichtbar.
+        </Hint>
         <Group>
           {MODULES.map((m) => (
             <SwitchRow

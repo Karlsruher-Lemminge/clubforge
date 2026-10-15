@@ -2,10 +2,10 @@
 
 Consumer `login_branding`: Ändert sich der Schlüssel `brand` in club_setting, setzt der Worker die Label-Policy der
 Zitadel-Instanz neu (Farben, Logos, Icon) und aktiviert sie. Dieselbe Abbildung wie deploy/zitadel/bootstrap.py, nur
-mit der Vereinskonfiguration vor den CLUB_*-Werten (Logos aus club_asset, sonst aus /branding wie beim Bootstrap; ohne
-beides entfernt der Worker das Logo). BRAND_* aus der .env gelten nur über branding.sh. Den Zugang liefert das
-Admin-PAT aus dem Volume zitadel-bootstrap (im Worker nur lesend eingehängt); fehlt es, bleibt die Anmeldeseite
-unverändert und deploy/branding.sh ist der Weg.
+mit der Vereinskonfiguration vor den CLUB_*-Werten (Logos aus club_asset, nur Rasterbilder; sonst aus /branding wie
+beim Bootstrap; ohne beides entfernt der Worker das Logo). BRAND_* aus der .env gelten nur über branding.sh. Den
+Zugang liefert das Admin-PAT aus dem Volume zitadel-bootstrap (im Worker nur lesend eingehängt); fehlt es, bleibt die
+Anmeldeseite unverändert und deploy/branding.sh ist der Weg. Läuft im langsamen Faden des Workers (worker.slow_loop).
 """
 
 import logging
@@ -26,8 +26,9 @@ PAT = os.environ.get("CF_ZITADEL_PAT", "/zitadel/bootstrap/admin.pat")
 # Standardwerte wie in bootstrap.py (dort über BRAND_* änderbar)
 FIXED = {"warnColor": "#b3261e", "backgroundColor": "#f4f7fb", "warnColorDark": "#ff8a80",
          "fontColorDark": "#ffffff"}
-# Zitadel nimmt für Logos und Icons nur Bilder an, die es selbst ausliefern kann
-UPLOADABLE = {"image/png", "image/jpeg", "image/svg+xml", "image/webp"}
+# Aus der Verwaltung gehen nur Rasterbilder an Zitadel: Ein hochgeladenes SVG ist ein Dokument und würde auf der
+# Anmeldeseite (Zitadels Domain) ausgeliefert. SVG-Dateien aus deploy/branding legt der Betrieb ab, die bleiben erlaubt.
+UPLOADABLE = {"image/png", "image/jpeg", "image/webp"}
 BY_EXT = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "svg": "image/svg+xml", "webp": "image/webp"}
 BRAND_DIR = "/branding"
 # Asset-Pfad zum Hochladen → Pfad zum Entfernen in der Admin-API

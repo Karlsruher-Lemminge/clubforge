@@ -27,6 +27,8 @@ interface AdminMember {
   sessions: number;
   app_blocked_at: string | null;
   app_blocked_reason: string | null;
+  /** offene Sperren (Maßnahme „block“), auch aus Meldungen */
+  blocks: { id: string; reason: string; report_id: string | null; created_at: string }[];
 }
 
 export default function AdminMembers() {
@@ -40,6 +42,7 @@ export default function AdminMembers() {
   const [list, setList] = useState<{ total: number; members: AdminMember[] } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const [confirm, setConfirm] = useState<string | null>(null);
 
   const load = useCallback(
     (query: string) => void a.wrap(() => auth.apiGet<{ total: number; members: AdminMember[] }>(`/api/v1/admin/members?q=${encodeURIComponent(query)}&limit=50`)).then((r) => r && setList(r)),
@@ -51,8 +54,13 @@ export default function AdminMembers() {
     return () => clearTimeout(h);
   }, [q, load]);
 
+  // nach einer Aktion still neu laden: die Rückmeldung der Aktion bleibt stehen
   const after = (ok: unknown) => {
-    if (ok) load(q);
+    if (ok)
+      void auth
+        .apiGet<{ total: number; members: AdminMember[] }>(`/api/v1/admin/members?q=${encodeURIComponent(q)}&limit=50`)
+        .then(setList)
+        .catch(() => undefined);
   };
 
   return (
@@ -106,13 +114,42 @@ export default function AdminMembers() {
                   onPress={() => void a.run<{ ended: number }>('member.end_sessions', { member_id: m.id }, 'Sitzungen beendet; die Person muss sich neu anmelden.').then(after)}
                 />
               </View>
-              {m.id === me ? null : m.app_blocked_at ? (
+              {m.id === me ? null : m.app_blocked_at || m.blocks.length ? (
                 <View testID="member-blocked" style={{ gap: 6 }}>
-                  <Text style={{ fontSize: FS.sm, color: t.danger }}>{`App gesperrt seit ${fmtDay(m.app_blocked_at)}${m.app_blocked_reason ? `: ${m.app_blocked_reason}` : ''}`}</Text>
-                  <View style={{ alignSelf: 'flex-start' }}>
-                    <Button testID="member-unblock" kind="secondary" label="Entsperren" disabled={a.busy} onPress={() => void a.run('member.set_app_access', { member_id: m.id, blocked: false }, 'Entsperrt.').then(after)} />
-                  </View>
+                  <Text style={{ fontSize: FS.sm, color: t.danger }}>
+                    {m.app_blocked_at ? `App gesperrt seit ${fmtDay(m.app_blocked_at)}${m.app_blocked_reason ? `: ${m.app_blocked_reason}` : ''}` : 'Offene Sperre ohne Wirkung'}
+                  </Text>
+                  {confirm === m.id ? (
+                    <View testID="member-unblock-confirm" style={{ gap: 6, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: t.border }}>
+                      <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>
+                        {m.blocks.length === 1 ? 'Diese Sperre wird aufgehoben:' : `Alle ${m.blocks.length} offenen Sperren werden aufgehoben:`}
+                      </Text>
+                      {m.blocks.map((b) => (
+                        <Text key={b.id} style={{ fontSize: FS.sm, color: t.muted }}>{`• ${fmtDay(b.created_at)}: ${b.reason}${b.report_id ? ' (aus einer Meldung)' : ''}`}</Text>
+                      ))}
+                      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                        <Button
+                          testID="member-unblock-yes"
+                          label="Entsperren"
+                          disabled={a.busy}
+                          onPress={() =>
+                            void a.run('member.set_app_access', { member_id: m.id, blocked: false }, 'Entsperrt.').then((r) => {
+                              setConfirm(null);
+                              after(r);
+                            })
+                          }
+                        />
+                        <Button kind="ghost" label="Abbrechen" onPress={() => setConfirm(null)} />
+                      </View>
+                    </View>
+                  ) : (
+                    <View style={{ alignSelf: 'flex-start' }}>
+                      <Button testID="member-unblock" kind="secondary" label="Entsperren …" disabled={a.busy} onPress={() => setConfirm(m.id)} />
+                    </View>
+                  )}
                 </View>
+              ) : m.is_club_admin ? (
+                <Hint>Vereins-Admins lassen sich nicht sperren; erst das Recht „Vereins-Admin“ entziehen.</Hint>
               ) : (
                 <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
                   <View style={{ flex: 1, minWidth: 220 }}>

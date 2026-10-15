@@ -101,7 +101,11 @@ export function AdminPage({
 }
 
 /** Kleiner Hinweistext unter einem Abschnitt. */
-export function Hint({ children }: { children: ReactNode }) {
+export function Hint({ children, testID }: { children: ReactNode; testID?: string }) {
   const t = useTheme();
-  return <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{children}</Text>;
+  return (
+    <Text testID={testID} style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>
+      {children}
+    </Text>
+  );
 }

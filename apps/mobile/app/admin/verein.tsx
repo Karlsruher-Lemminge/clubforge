@@ -91,7 +91,9 @@ export default function AdminClub() {
       </Section>
 
       <Section title="Logos" testID="brand-logos">
-        <Hint>PNG, JPEG, WebP, SVG (ohne Skripte) oder ICO, höchstens 512 KB. Farben und Logos gehen beim Speichern auch an die Anmeldeseite (ICO nur in der App); sie zeigt sie nach spätestens etwa einer Stunde, sofort nach einem Neustart des Dienstes zitadel-login.</Hint>
+        <Hint>
+          PNG, JPEG, WebP, ICO oder ein einfaches SVG (ohne Skripte, Editor-Daten und Verweise nach außen), höchstens 512 KB. Farben und Logos gehen beim Speichern auch an die Anmeldeseite, dort aber nur PNG, JPEG und WebP: Bei SVG oder ICO zeigt sie das Logo aus der Installation bzw. keins. Die Anmeldeseite zeigt Änderungen nach spätestens etwa einer Stunde, sofort nach einem Neustart des Dienstes zitadel-login.
+        </Hint>
         {LOGOS.map((l) => (
           <Card key={l.key}>
             <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{l.label}</Text>

@@ -3,6 +3,8 @@ Den Aufruf gegen Zitadel prüft der Testcontainer nicht (kein Admin-PAT); er lä
 
 from types import SimpleNamespace
 
+from sqlalchemy import text
+
 from clubforge import login_branding
 from clubforge.config import settings
 
@@ -68,3 +70,15 @@ def test_consumer_wirft_nie(owner, monkeypatch):
     monkeypatch.setattr(login_branding, "apply", boom)
     with owner.begin() as conn:
         login_branding.consume(conn, SimpleNamespace(type="ClubConfigChanged", payload={"key": "brand"}))
+
+
+def test_only_raster_images_from_the_db_go_to_zitadel(owner):
+    """Ein hochgeladenes SVG ist ein Dokument: an Zitadel nur PNG, JPEG, WebP; sonst greift der Rückfall."""
+    svg, png = "e" * 64, "f" * 64
+    with owner.connect() as conn:
+        conn.execute(text("""INSERT INTO club_asset (id, sha256, content_type, data)
+                             VALUES (gen_random_uuid(), :s, 'image/svg+xml', '<svg/>'),
+                                    (gen_random_uuid(), :p, 'image/png', 'x')"""), {"s": svg, "p": png})
+        assert login_branding._load(conn, ("db", svg)) is None
+        assert login_branding._load(conn, ("db", png))[1] == "image/png"
+        conn.rollback()
