@@ -70,6 +70,18 @@ Von Hand geht es auch: die `CLUB_*`-Werte in `deploy/.env` ändern (`CLUB_NAME`,
 Feinere Einstellungen der Anmeldeseite (`BRAND_*`, eigene Schrift) stehen als Kommentar in der `.env`; sie haben Vorrang vor den
 `CLUB_*`-Werten.
 
+## In der App ändern (Verwaltung)
+
+Vereins-Admins ändern Name, Kurzname, Farben, Logos (PNG, JPEG, WebP, SVG ohne Skripte oder ICO, höchstens 512 KB) und
+die Begriffe auch in der App unter **Verwaltung › Verein** (im Web in der Seitenleiste, in der App unter Profil). Die
+Werte liegen in der Datenbank und gehen der `.env` vor; „Zurücksetzen“ dort lässt wieder die `.env` gelten. Web und App
+übernehmen sie beim nächsten Laden des Manifests. Die Anmeldeseite setzt der Worker gleich mit (Farben, Logos, Icon;
+ein ICO nur in der App); was in der Verwaltung fehlt, kommt aus `CLUB_*` und `deploy/branding/`. Die Anmeldeseite
+hält ihre Gestaltung bis zu etwa einer Stunde zwischengespeichert; sofort sichtbar wird die
+neue Marke mit `docker compose restart zitadel-login`. `BRAND_*` aus der `.env` gelten nur beim Abgleich durch
+`branding.sh` bzw. `zitadel-bootstrap`: Ändert `branding.sh` die Marke, gilt auf der Anmeldeseite wieder die `.env`, bis
+jemand in der Verwaltung speichert.
+
 ## Was nicht aus dem Image kommt
 
 - Das App-Symbol und der Name unter dem Symbol der **nativen** App sind Teil der veröffentlichten App (eine App für alle

@@ -130,6 +130,25 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Eine Regel mit `mail_forced` (Neuigkeit „Wichtig“) schickt die Mail unabhängig von der Einstellung; die Abmeldung per
   `List-Unsubscribe` erklärt das, statt eine wirkungslose Einstellung zu speichern. In der App: `MatrixRow.forced`.
 
+### Vereinskonfiguration und Module (Migration `0023`)
+
+- Was sich je Verein unterscheidet, ist Konfiguration, nie Code: `club_setting` (Schlüssel → JSON, im Stream `club` an
+  alle Mitglieder) mit dem Katalog in `server/clubforge/club_config.py` (pydantic, `CATALOG`); Spiegel und Lesehilfen in
+  `packages/core/src/club-config.ts`. Neuer Schlüssel: Modell in `CATALOG`, Typ in `ClubConfig`, Lesehilfe mit neutralem
+  Standard in beiden. Geschrieben wird nur über `config.set`/`config.unset` (Vereins-Admin, geprüft, `ClubConfigChanged`);
+  vereinsspezifische Startwerte (z. B. Sportarten) gehören in `seed.py`, nicht in den Code.
+- Lesen: im Request `club_config.load(conn)`, außerhalb (Manifest, `Club.group`) `club_config.cached()` (5 s). Das
+  Manifest legt die Marke aus der DB über die `CLUB_*`-Werte. Die App liest `useClubConfig()`, `useAllTerms()`
+  (`t.event.one`, `t.member.other` …) und `useModule('rides')` aus `apps/mobile/src/club-config.tsx`.
+- Module (`club_config.MODULES`): Ein neues Command eines Moduls gehört in `MODULE_COMMANDS`, ein REST-Router bekommt
+  `dependencies=[club_config.module_gate("…")]`, eine Teilfunktion ruft `require_module(conn, "…")`; Antwort ist
+  `Problem` `module_disabled`. Die App blendet aus, Daten bleiben. `CF_MODULES` ist nur der Startwert.
+- Logos liegen als `club_asset` (bytea, ≤ 512 KB, sha256) in der DB, Upload über `POST /api/v1/admin/assets`
+  (Magic Bytes, SVG ohne Skripte), Auslieferung öffentlich unter `/api/v1/branding/<sha256>`. Der Worker-Consumer
+  `login_branding` überträgt die Marke mit dem Admin-PAT (Volume `zitadel-bootstrap`, nur lesend) auf die Anmeldeseite.
+- Verwaltung im Web: `apps/mobile/app/admin/*`, Bausteine in `src/ui/admin.tsx` (`useAdminAction`, `AdminPage`).
+  Was nicht in den Sync darf (E-Mail, Sitzungen), kommt online über `GET /api/v1/admin/…` (nur Vereins-Admins).
+
 ### Rechte stehen an drei Stellen
 
 Wer sehen darf, was, ist dreifach umgesetzt und muss **immer gemeinsam** geändert werden:

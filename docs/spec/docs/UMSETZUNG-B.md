@@ -1,6 +1,6 @@
 # Lemmingbau / clubforge – Umsetzungsplan Variante B
 
-> Status: **Entwurf v0.6** · Stand: 2026-10-15
+> Status: **Entwurf v0.7** · Stand: 2026-10-15
 >
 > Grundlage: [`SPEC.md`](SPEC.md) v0.5 (Fachlichkeit), [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md) v0.4 (Variante B), [`SPEC-plattform.md`](SPEC-plattform.md) v0.2 (clubforge)
 
@@ -165,6 +165,8 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 > **Stand 2026-10-15 (Wartung)**: F-ADM-10 (Systemhinweise) und Wartungsfenster (NF-AVAIL-01) sind umgesetzt: Banner aus dem Sync, ohne Server entschieden (vorher, während, überzogen), Admin-Seite im Web, `deploy/maintenance.sh`, `update.sh --announce`, 503 mit `Retry-After` über Caddy. Aus Phase 3 ist A4 (Gäste, F-RSVP-04) umgesetzt, mit Nachrücken nach Platzbedarf. Server-, Contract- und E2E-Tests (`22-wartung-gaeste`). Offen: Gäste je Termin abweichend einstellen, CSV-Export der Teilnehmerliste (F-RSVP-05), übriger Admin-Bereich (P11).
 
+> **Stand 2026-10-15 (Admin-Bereich, P11)**: Vereinskonfiguration `club_setting` (Migration 0023) mit Begriffen für alle sechs Grundbegriffe, Marke samt Logos in der DB (auch für die Zitadel-Anmeldeseite über einen Worker-Consumer), Modulschaltern (App blendet aus, Server antwortet `module_disabled`), Infoseiten und Links, Standards für Termine und Benachrichtigungen, Profilfeldern und Sportarten. Verwaltung im Web: F-ADM-01, -02, -05 (ohne Sperren), -07, -08; F-ADM-03/04 als Platzhalter. Server-, Contract-, Vitest- und E2E-Tests (`26-admin`). Offen bis zur Moderation (0021): Audit-Einträge und -Ansicht (F-ADM-09), Sperren/Entsperren in F-ADM-05; Logo-Upload nur im Web.
+
 | # | Scheibe | Spec | Besonderheiten |
 |---|---|---|---|
 | P1 | Verzeichnis und Profil | F-MEM | Projektionen `sync_member_public` und `sync_member_rudel_field`; `consent_log` |
@@ -250,6 +252,7 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.7 | 2026-10-15 | Stand in § 5 um den Admin-Bereich (P11) ergänzt |
 | 0.6 | 2026-10-15 | Stand in § 5 um Wartung, Systemhinweise (F-ADM-10) und Gäste (A4) ergänzt |
 | 0.5 | 2026-10-15 | Stand der Umsetzung in § 5 um A1 (Mitfahrten) ergänzt |
 | 0.4 | 2026-10-12 | P5 um selbstlöschende Nachrichten (F-CHAT-09) ergänzt; F8 um verschlüsselte Datenträger und Backups (NF-SEC-04) |
