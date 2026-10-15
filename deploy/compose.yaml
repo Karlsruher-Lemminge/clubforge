@@ -226,6 +226,9 @@ services:
       CF_KEY_DIR: /keys
       # Standard-Frist für neue Direktnachrichten in Tagen (1, 7, 30, 90, 365; leer = aus), F-CHAT-09 AK1
       CF_DM_DEFAULT_TTL_DAYS: ${CF_DM_DEFAULT_TTL_DAYS:-}
+      # Kartenkacheln (SPEC.md § 8.8): setzt deploy/maps.sh nach dem Laden einer Region; leer = Strecken ohne Hintergrund
+      CF_MAPS_PMTILES: ${CF_MAPS_PMTILES:-}
+      CF_MAPS_BUILD: ${CF_MAPS_BUILD:-}
       # Vereinsmarke fürs Instanz-Manifest (/.well-known/clubforge.json); leer = Standard
       CLUB_NAME: ${CLUB_NAME:-}
       CLUB_SHORT_NAME: ${CLUB_SHORT_NAME:-}
@@ -312,6 +315,8 @@ services:
       - web-dist:/srv/web:ro
       # Logos und Schrift des Vereins (/branding/…) liegen lokal in deploy/branding, nicht im Image
       - ./branding:/srv/branding:ro
+      # Kartenkacheln (deploy/maps.sh); leer, solange keine Region geladen ist
+      - maps-data:/srv/maps:ro
       - caddy-data:/data
 
   # S3-kompatibler Speicher für Anhänge in Demo und Entwicklung (VaultS3), nur mit Profil s3. Nach außen nichts
@@ -415,3 +420,4 @@ volumes:
   caddy-data:
   s3-data:
   s3-meta:
+  maps-data:

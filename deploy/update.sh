@@ -7,7 +7,7 @@
 #   deploy/update.sh --rollback         zurück auf die vorige Version (Image und Betriebsdateien)
 # Weitere Optionen: --no-backup (nicht empfohlen), --downgrade (beim Rollback die Datenbank per alembic downgrade
 # zurücksetzen; ohne die Option bleibt sie stehen oder wird aus dem Backup wiederhergestellt, siehe Ausgabe).
-# Unberührt bleiben .env, caddy/extra/*.caddy und vorhandene Dateien in branding/.
+# Unberührt bleiben .env, caddy/extra/*.caddy, vorhandene Dateien in branding/ und die Kartenkacheln (Volume maps-data).
 # Entwickler-Installation (per Git, ohne CLUBFORGE_VERSION in .env): statt --version gilt --ref TAG|BRANCH|COMMIT;
 # das Image wird dann auf dem Server gebaut.
 set -euo pipefail

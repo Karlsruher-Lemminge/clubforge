@@ -35,6 +35,13 @@
 		header Cache-Control "public, max-age=3600"
 		file_server
 	}
+	# Kartenkacheln (SPEC.md § 8.8): PMTiles-Datei, Schriften und Symbole aus dem Volume maps-data (deploy/maps.sh).
+	# file_server beantwortet Range-Requests (206), die der PMTiles-Client je Kachel stellt. Ohne Inhalt: 404.
+	handle_path /maps/* {
+		root * /srv/maps
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
 	handle {
 		root * /srv/web
 		header /_expo/* Cache-Control "public, max-age=31536000, immutable"

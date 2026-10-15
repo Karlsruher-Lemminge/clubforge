@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from clubforge import auth, manifest
-from clubforge.config import Club, settings
+from clubforge.config import Club, Maps, settings
 from clubforge.main import app
 
 OIDC = {"issuer": "https://login.example.org", "native": {"client_id": "native-123"},
@@ -101,7 +101,7 @@ def test_manifest_has_no_member_data_or_secrets(http):
     for forbidden in ("geheim", "client_secret", "ada.admin", "user_id", "org_id"):
         assert forbidden not in text
     assert set(json.loads(text)) == {"schema", "server_version", "min_app_version", "club", "theme", "terms", "auth",
-                                     "endpoints", "modules", "attachments"}
+                                     "endpoints", "modules", "attachments", "maps"}
 
 
 def test_auth_config_uses_configured_native_redirect(http, cfg, monkeypatch):
@@ -109,6 +109,22 @@ def test_auth_config_uses_configured_native_redirect(http, cfg, monkeypatch):
     s = dataclasses.replace(cfg, native_redirect_override="org.clubforge.app:/oauth/rcb")
     monkeypatch.setattr(auth, "settings", s)
     assert http.get("/api/v1/auth/config").json()["native_redirect_uri"] == "org.clubforge.app:/oauth/rcb"
+
+
+def test_maps_off_and_on(cfg):
+    """Karten nur mit Kacheln vom eigenen Server (SPEC.md § 8.8); alle URLs absolut, Namensnennung dabei."""
+    assert manifest.build_manifest(dataclasses.replace(cfg, maps=Maps(pmtiles="")), OIDC)["maps"] is False
+    m = manifest.build_manifest(dataclasses.replace(cfg, maps=Maps(pmtiles="/maps/basemap.pmtiles", assets="/maps",
+                                                                   build="20261013")), OIDC)["maps"]
+    assert m == {"pmtiles": "https://bau.example.org/maps/basemap.pmtiles",
+                 "glyphs": "https://bau.example.org/maps/fonts/{fontstack}/{range}.pbf",
+                 "sprite": "https://bau.example.org/maps/sprites/v4", "attribution": "© OpenStreetMap-Mitwirkende",
+                 "attribution_url": "https://www.openstreetmap.org/copyright", "build": "20261013"}
+    # eigener Speicherort (z. B. ein CDN des Vereins) als volle URL
+    other = Maps(pmtiles="https://karten.example.org/de.pmtiles", assets="https://karten.example.org/assets", build="")
+    m = manifest.build_manifest(dataclasses.replace(cfg, maps=other), OIDC)["maps"]
+    assert m["pmtiles"] == "https://karten.example.org/de.pmtiles" and m["build"] is None
+    assert m["sprite"] == "https://karten.example.org/assets/sprites/v4"
 
 
 def test_redirect_host_ignores_port(cfg):

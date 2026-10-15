@@ -91,6 +91,21 @@ class S3:
 
 
 @dataclass(frozen=True)
+class Maps:
+    """Kartenkacheln (SPEC.md § 8.8): eine PMTiles-Datei (Protomaps-Basemap) samt Schriften und Symbolen, selbst
+    gehostet unter `/maps/` (Caddy, Volume `maps-data`, `deploy/maps.sh`). Ohne `CF_MAPS_PMTILES` zeigt die App Strecken
+    als Linie ohne Hintergrund. Pfade mit „/“ am Anfang gelten relativ zur öffentlichen Adresse."""
+
+    pmtiles: str = field(default_factory=lambda: os.environ.get("CF_MAPS_PMTILES", "").strip())
+    assets: str = field(default_factory=lambda: (os.environ.get("CF_MAPS_ASSETS") or "/maps").rstrip("/"))
+    build: str = field(default_factory=lambda: os.environ.get("CF_MAPS_BUILD", "").strip())
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.pmtiles)
+
+
+@dataclass(frozen=True)
 class Settings:
     db_host: str = field(default_factory=lambda: _env("CF_DB_HOST", "postgres"))
     db_name: str = field(default_factory=lambda: _env("CF_DB_NAME", "clubforge"))
@@ -110,6 +125,7 @@ class Settings:
 
     club: Club = field(default_factory=Club)
     s3: S3 = field(default_factory=S3)
+    maps: Maps = field(default_factory=Maps)
     native_redirect_override: str = field(default_factory=lambda: _env("CF_NATIVE_REDIRECT_URI", ""))
 
     @property
