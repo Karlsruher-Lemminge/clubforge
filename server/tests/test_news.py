@@ -34,7 +34,8 @@ def _cleanup(owner):
         ids = list(c.execute(text("SELECT id FROM news_post WHERE title LIKE 'Pytest-%'")).scalars())
         c.execute(text("DELETE FROM notification_delivery WHERE target_url = ANY(:u)"),
                   {"u": [f"/neuigkeiten/{i}" for i in ids]})
-        c.execute(text("DELETE FROM notification WHERE target_url = ANY(:u)"), {"u": [f"/neuigkeiten/{i}" for i in ids]})
+        c.execute(text("DELETE FROM notification WHERE target_url = ANY(:u)"),
+                  {"u": [f"/neuigkeiten/{i}" for i in ids]})
         c.execute(text("DELETE FROM news_post WHERE id = ANY(:i)"), {"i": ids})
         c.execute(text("DELETE FROM notification_pref WHERE event_type LIKE 'news_%' AND member_id = ANY(:m)"),
                   {"m": list(PERSONAS.values())})
@@ -78,7 +79,8 @@ def insert_published(owner, author: UUID, audience: str, rudel_ids: list[UUID], 
     with owner.begin() as c:
         c.execute(text("""INSERT INTO news_post (id, title, body, audience, important, published, published_at,
                                                  author_id)
-                          VALUES (:id, :t, '**Bitte lesen:** [Link](https://example.org)', :a, :imp, true, now(), :by)"""),
+                          VALUES (:id, :t, '**Bitte lesen:** [Link](https://example.org)', :a, :imp, true, now(),
+                                  :by)"""),
                   {"id": nid, "t": f"Pytest-{nid.hex[-6:]}", "a": audience, "imp": important, "by": author})
         for r in rudel_ids:
             c.execute(text("INSERT INTO news_post_rudel (id, news_post_id, rudel_id) VALUES (:i, :n, :r)"),
@@ -153,8 +155,9 @@ def test_draft_only_for_author(client, owner, api_engine):
         assert visible_to(api_engine, other, "news_post", [nid]) == set()
     assert events(owner, nid, "NewsPublished") == 0
     # Reaktion und Kommentar auf einen Entwurf: unsichtbar
-    assert cmd(client, MIA, "news.set_reaction", {"news_post_id": str(nid), "emoji": "👍", "on": True}).status_code == 404
-    assert cmd(client, TOM, "news.set_reaction", {"news_post_id": str(nid), "emoji": "👍", "on": True}).status_code == 404
+    react = {"news_post_id": str(nid), "emoji": "👍", "on": True}
+    assert cmd(client, MIA, "news.set_reaction", react).status_code == 404
+    assert cmd(client, TOM, "news.set_reaction", react).status_code == 404
     # Andere dürfen ihn nicht veröffentlichen; Tom schon, genau einmal
     assert cmd(client, MIA, "news.publish", {"news_post_id": str(nid)}).status_code == 404
     ok(cmd(client, TOM, "news.publish", {"news_post_id": str(nid)}))
@@ -241,7 +244,8 @@ def test_news_new_goes_to_audience_without_author(owner):
 
 def test_important_mail_even_when_mail_switched_off(owner):
     with owner.begin() as c:
-        c.execute(text("""INSERT INTO notification_pref (id, member_id, event_type, mail) VALUES (:i, :m, 'news_important', false)
+        c.execute(text("""INSERT INTO notification_pref (id, member_id, event_type, mail)
+                          VALUES (:i, :m, 'news_important', false)
                           ON CONFLICT (member_id, event_type) DO UPDATE SET mail = false"""),
                   {"i": stable("notification_pref", MIA, "news_important"), "m": MIA})
     nid = insert_published(owner, ADA, "rudel", [SCHWIMMEN], important=True)
@@ -289,6 +293,11 @@ def test_comments_only_when_allowed_and_for_audience(client, owner):
         k = c.execute(text("SELECT kind, news_post_id, aud_rudel, aud_members FROM conversation WHERE id = :c"),
                       {"c": conv}).one()
     assert (k.kind, k.news_post_id, k.aud_rudel, k.aud_members) == ("news", nid, [str(SCHWIMMEN)], [str(TOM)])
+    # Umfragen gibt es in Kommentaren nicht (0015)
+    poll = {"id": str(uuid7()), "conversation_id": str(conv), "question": "Pytest-Frage?",
+            "options": [{"id": str(uuid7()), "label": x} for x in ("Ja", "Nein")]}
+    r = cmd(client, TOM, "poll.create", poll)
+    assert r.status_code == 422 and code(r) == "invalid_command"
     # Kommentare abschalten: keine weiteren
     upd = {"news_post_id": str(nid), "title": "Pytest-zu", "audience": "rudel", "rudel_ids": [str(SCHWIMMEN)],
            "comments_enabled": False}
@@ -334,7 +343,8 @@ def test_reactions_idempotent(client, owner):
     assert cmd(client, PIA, "news.set_reaction", payload).status_code == 404  # nicht in der Zielgruppe
     ok(cmd(client, MIA, "news.set_reaction", {**payload, "on": False}))
     with owner.connect() as c:
-        assert c.execute(text("SELECT count(*) FROM news_reaction WHERE news_post_id = :n"), {"n": nid}).scalar_one() == 0
+        n = c.execute(text("SELECT count(*) FROM news_reaction WHERE news_post_id = :n"), {"n": nid}).scalar_one()
+    assert n == 0
 
 
 # ---------------------------------------------------------------- Suche, Text, Seed

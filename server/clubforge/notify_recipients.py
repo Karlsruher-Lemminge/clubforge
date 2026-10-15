@@ -6,7 +6,7 @@ Sie lesen mit der Worker-Verbindung (ohne RLS) und liefern `Notice`s. Was alle R
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -60,12 +60,23 @@ def occurrence_info(conn: Connection, occ_id: UUID):
                 FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = :o"""), {"o": occ_id}).one_or_none()
 
 
+# Wer an einem Termin hängt: Zusage dabei / vielleicht / Warteliste, dazu Fahrer:innen und Mitfahrende von Fahrten, die
+# nicht abgesagt sind (SPEC.md § 5; Fahrer:innen erfahren so auch von der Terminabsage, F-RIDE-03 AK3)
+ATTENDEES = """SELECT occurrence_id, member_id FROM commitment WHERE status IN ('going', 'maybe', 'waitlist')
+               UNION SELECT occurrence_id, driver_id FROM ride WHERE status <> 'cancelled'
+               UNION SELECT r.occurrence_id, p.member_id FROM ride_passenger p JOIN ride r ON r.id = p.ride_id
+                     WHERE r.status <> 'cancelled'"""
+
+
 def attendees(conn: Connection, occ_id: UUID) -> list[UUID]:
-    """Zusage dabei / vielleicht / Warteliste (Mitfahrende folgen mit der Mitfahrt-Funktion)."""
-    rows = conn.execute(
-        text("""SELECT member_id FROM commitment WHERE occurrence_id = :o
-                AND status IN ('going', 'maybe', 'waitlist') ORDER BY member_id"""), {"o": occ_id})
+    rows = conn.execute(text(f"SELECT DISTINCT member_id FROM ({ATTENDEES}) a WHERE occurrence_id = :o ORDER BY 1"),
+                        {"o": occ_id})
     return [r[0] for r in rows]
+
+
+def drivers(conn: Connection, occ_id: UUID) -> set[UUID]:
+    return set(conn.execute(text("SELECT driver_id FROM ride WHERE occurrence_id = :o AND status <> 'cancelled'"),
+                            {"o": occ_id}).scalars())
 
 
 def occurrence_changed(ctx: Ctx) -> Iterable[Notice]:
@@ -93,9 +104,9 @@ def _series_location_changed(ctx: Ctx) -> Iterable[Notice]:
     """Neuer Ort über `event.update`: gilt für die künftigen Termine ohne eigenen Ort. Eine Meldung je Person, mit dem
     nächsten Termin, für den sie zugesagt hat (nicht eine je Termin)."""
     rows = ctx.conn.execute(
-        text("""SELECT o.id, o.start_at, coalesce(o.title_override, e.title) AS title, e.location, c.member_id
+        text(f"""SELECT o.id, o.start_at, coalesce(o.title_override, e.title) AS title, e.location, c.member_id
                 FROM occurrence o JOIN event e ON e.id = o.event_id AND e.deleted_at IS NULL
-                JOIN commitment c ON c.occurrence_id = o.id AND c.status IN ('going', 'maybe', 'waitlist')
+                JOIN ({ATTENDEES}) c ON c.occurrence_id = o.id
                 WHERE o.event_id = :e AND o.start_at > :now AND o.cancelled_at IS NULL
                   AND o.location_override IS NULL
                 ORDER BY o.start_at, c.member_id"""), {"e": ctx.aggregate_id, "now": ctx.now}).all()
@@ -117,8 +128,10 @@ def occurrence_cancelled(ctx: Ctx) -> Iterable[Notice]:
         return
     reason = ctx.payload.get("reason")
     body = f"{occ.title}, {fmt_when(occ.start_at)}" + (f": {reason}" if reason else "")
+    driving = drivers(ctx.conn, occ.id)
     for m in attendees(ctx.conn, occ.id):
-        yield Notice(m, "Termin abgesagt", body, f"/termin/{occ.id}",
+        extra = " Deine Fahrt ist als „Termin abgesagt“ gekennzeichnet." if m in driving else ""
+        yield Notice(m, "Termin abgesagt", body + extra, f"/termin/{occ.id}",
                      priority=urgent(occ.start_at, ctx.now), starts_at=occ.start_at)
 
 
@@ -235,7 +248,7 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
     Stufe je Person (`conversation_participant.notify_level`, F-NOT-02 AK2, F-CHAT-03 AK4): Erwähnungen und Antworten
     kommen immer, auch bei „Stumm“; alles andere nur bei „Alles“. Ohne eigene Wahl gilt der Standard der Art:
     Kanal nur Erwähnungen, Thema alles für die, die es angelegt oder darin geschrieben haben, Event-Chat alles bei
-    Zusage „dabei“, Direktnachricht alles."""
+    Zusage „dabei“, Direktnachricht und Fahrt-Chat alles."""
     if "chat" in ctx.cache:
         return ctx.cache["chat"]
     out: dict[str, list[Notice]] = {"mention": [], "direct_message": [], "chat_message": []}
@@ -243,14 +256,15 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
     conn = ctx.conn
     msg = conn.execute(
         text("""SELECT m.id, m.body, m.mention_ids, m.deleted_at, m.reply_to_id, m.author_id, m.system_type,
-                       c.id AS conv, c.kind, c.subject, c.created_by, c.occurrence_id,
+                       c.id AS conv, c.kind, c.subject, c.created_by, o.id AS occurrence_id,
                        c.message_ttl IS NOT NULL AS ttl, a.display_name AS author,
                        r.name AS rudel_name, coalesce(o.title_override, e.title) AS event_title,
                        c.news_post_id, np.title AS news_title, np.author_id AS news_author
                 FROM message m JOIN conversation c ON c.id = m.conversation_id
                 JOIN member a ON a.id = m.author_id
                 LEFT JOIN rudel r ON r.id = c.rudel_id
-                LEFT JOIN occurrence o ON o.id = c.occurrence_id
+                LEFT JOIN ride rd ON rd.id = c.ride_id
+                LEFT JOIN occurrence o ON o.id = coalesce(c.occurrence_id, rd.occurrence_id)
                 LEFT JOIN event e ON e.id = o.event_id
                 LEFT JOIN news_post np ON np.id = c.news_post_id
                 WHERE m.id = :m"""), {"m": _uuid(ctx.payload["message_id"])}).one_or_none()
@@ -269,6 +283,8 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
     snippet = _snippet(msg.body)
     common = {"message_id": msg.id, "conversation_id": msg.conv, "no_preview": msg.ttl}
     label = msg.subject if msg.kind == "topic" else (msg.event_title or msg.news_title or msg.rudel_name or "Chat")
+    if msg.kind == "ride":
+        label = f"Fahrt zu {msg.event_title}"
     bundled = {"bundle_title": (f"{{n}} neue Nachrichten von {msg.author}" if msg.kind == "dm"
                                 else f"{{n}} neue Nachrichten in {label}")}
     for m in sorted(mentioned | ({replied} & readers if replied else set()), key=str):
@@ -281,7 +297,7 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
         text("""SELECT member_id, notify_level FROM conversation_participant
                 WHERE conversation_id = :c AND notify_level IS NOT NULL"""), {"c": msg.conv}).all())
     default_all: set[UUID] = set()
-    if msg.kind == "dm":
+    if msg.kind in ("dm", "ride"):
         default_all = others
     elif msg.kind == "topic":
         default_all = {msg.created_by} | {r[0] for r in conn.execute(
@@ -344,6 +360,88 @@ def reaction(ctx: Ctx) -> Iterable[Notice]:
                  message_id=msg.id, bundle=f"reaction/{msg.id}")
 
 
+# ---------------------------------------------------------------- Mitfahrten (F-RIDE)
+
+
+def ride_info(conn: Connection, ride_id: UUID):
+    return conn.execute(
+        text("""SELECT r.id, r.occurrence_id, r.driver_id, r.depart_at, r.meeting_point, r.seats, r.status,
+                       r.cancel_reason, d.display_name AS driver, o.start_at, o.cancelled_at,
+                       coalesce(o.title_override, e.title) AS title,
+                       (SELECT count(*) FROM ride_passenger p WHERE p.ride_id = r.id) AS taken
+                FROM ride r JOIN member d ON d.id = r.driver_id JOIN occurrence o ON o.id = r.occurrence_id
+                JOIN event e ON e.id = o.event_id WHERE r.id = :r"""), {"r": ride_id}).one_or_none()
+
+
+def ride_passengers(conn: Connection, ride_id: UUID) -> list[UUID]:
+    return list(conn.execute(text("SELECT member_id FROM ride_passenger WHERE ride_id = :r ORDER BY member_id"),
+                             {"r": ride_id}).scalars())
+
+
+def _free(r) -> str:
+    free = r.seats - r.taken
+    return "voll" if free <= 0 else ("1 Platz frei" if free == 1 else f"{free} Plätze frei")
+
+
+def _name(conn: Connection, member_id) -> str:
+    return conn.execute(text("SELECT display_name FROM member WHERE id = :m"), {"m": _uuid(member_id)}).scalar() or ""
+
+
+def carpool_new(ctx: Ctx) -> Iterable[Notice]:
+    """Neue Mitfahrt zu meinem Termin: Zusage „dabei“, ohne selbst zu fahren oder schon mitzufahren."""
+    r = ride_info(ctx.conn, ctx.aggregate_id)
+    if r is None or r.status != "active" or r.cancelled_at is not None or r.start_at < ctx.now:
+        return
+    rows = ctx.conn.execute(
+        text("""SELECT c.member_id FROM commitment c WHERE c.occurrence_id = :o AND c.status = 'going'
+                AND NOT EXISTS (SELECT 1 FROM ride x LEFT JOIN ride_passenger p ON p.ride_id = x.id
+                                WHERE x.occurrence_id = :o AND x.status = 'active'
+                                  AND c.member_id IN (x.driver_id, p.member_id))
+                ORDER BY c.member_id"""), {"o": r.occurrence_id}).scalars()
+    body = f"{r.title}: {r.driver} fährt {fmt_when(r.depart_at)} ab {r.meeting_point}, {_free(r)}"
+    for m in rows:
+        yield Notice(m, "Neue Mitfahrt", body, f"/termin/{r.occurrence_id}", starts_at=r.start_at)
+
+
+def carpool_joined(ctx: Ctx) -> Iterable[Notice]:
+    """Jemand fährt bei mir mit / steigt aus: an die Person, die fährt."""
+    r = ride_info(ctx.conn, ctx.aggregate_id)
+    if r is None or r.status == "cancelled":
+        return
+    who = _name(ctx.conn, ctx.payload["member_id"])
+    title = f"{who} fährt bei dir mit" if ctx.ev.type == "RidePassengerJoined" else f"{who} steigt aus"
+    yield Notice(r.driver_id, title, f"{r.title}, {fmt_when(r.start_at)}: {_free(r)}", f"/termin/{r.occurrence_id}",
+                 starts_at=r.start_at)
+
+
+def carpool_changed(ctx: Ctx) -> Iterable[Notice]:
+    """Fahrt geändert (Abfahrt, Treffpunkt, Plätze, Notiz): an die Mitfahrenden."""
+    r = ride_info(ctx.conn, ctx.aggregate_id)
+    if r is None or r.status != "active":
+        return
+    body = f"{r.title}: {r.driver} fährt {fmt_when(r.depart_at)} ab {r.meeting_point}"
+    for m in ride_passengers(ctx.conn, r.id):
+        yield Notice(m, "Fahrt geändert", body, f"/termin/{r.occurrence_id}", starts_at=r.start_at)
+
+
+def carpool_cancelled(ctx: Ctx) -> Iterable[Notice]:
+    """Fahrt abgesagt (an die Mitfahrenden) bzw. „ich wurde entfernt“ (an die Person). Priorität hoch, wenn die Abfahrt
+    in weniger als 12 Stunden ist."""
+    r = ride_info(ctx.conn, ctx.aggregate_id)
+    if r is None:
+        return
+    prio, url = urgent(r.depart_at, ctx.now), f"/termin/{r.occurrence_id}"
+    if ctx.ev.type == "RidePassengerRemoved":
+        yield Notice(_uuid(ctx.payload["member_id"]), "Du fährst nicht mehr mit",
+                     f"{r.driver} hat dich aus der Fahrt zu {r.title} ({fmt_when(r.start_at)}) genommen.", url,
+                     priority=prio, starts_at=r.start_at)
+        return
+    reason = ctx.payload.get("reason")
+    body = f"{r.title}, {fmt_when(r.start_at)}: {r.driver} fährt nicht" + (f" – {reason}" if reason else "")
+    for m in ride_passengers(ctx.conn, r.id):
+        yield Notice(m, "Fahrt abgesagt", body, url, priority=prio, starts_at=r.start_at)
+
+
 # ---------------------------------------------------------------- Rudel
 
 
@@ -379,6 +477,18 @@ def rudel_join_decided(ctx: Ctx) -> Iterable[Notice]:
                      f"{rudel.name}: Du bist jetzt Mitglied.", url)
 
 
+# ---------------------------------------------------------------- Umfragen
+
+
+def poll_new(ctx: Ctx) -> Iterable[Notice]:
+    """Neue Umfrage (F-POLL, SPEC.md § 5): dieselben Personen wie bei einer neuen Nachricht in der Unterhaltung
+    (Stufe „Alles“ bzw. Standard der Art), aber eigene Regel. Die Umfrage ist eine Nachricht ohne Erwähnungen."""
+    out = _chat(ctx)
+    if not out["chat_message"] and not out["direct_message"]:
+        return
+    author = ctx.conn.execute(text("SELECT display_name FROM member WHERE id = :a"), {"a": ctx.actor_id}).scalar()
+    for n in out["chat_message"] + out["direct_message"]:
+        yield replace(n, title=f"{author} hat eine Umfrage gestartet", bundle_title=None)
 # ---------------------------------------------------------------- Neuigkeiten
 
 

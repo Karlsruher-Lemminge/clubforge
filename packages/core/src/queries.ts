@@ -10,7 +10,21 @@
 const EVENT_GROUPS = `(SELECT json_group_array(json_object('id', r.id, 'name', r.name, 'color', r.color))
           FROM json_each(coalesce(e.rudel_ids, '[]')) j JOIN rudel r ON r.id = j.value) AS groups`;
 
-/** Kommende Termine mit eigener Zusage, Belegung und offenen Commands. */
+/**
+ * Mitfahrten eines Termins in Kurzform (F-RIDE-02 AK5/AK6): aktive Fahrten, freie Plätze, Mitfahrende der eigenen
+ * Fahrt (NULL = ich fahre nicht) und die eigene Mitfahrt als JSON {driver, depart_at, point}. `me` ist der Platzhalter.
+ */
+const RIDE_SUMMARY = (me: string) => `
+         (SELECT count(*) FROM ride r WHERE r.occurrence_id = o.id AND r.status = 'active') AS rides,
+         (SELECT sum(max(r.seats - (SELECT count(*) FROM ride_passenger p WHERE p.ride_id = r.id), 0))
+            FROM ride r WHERE r.occurrence_id = o.id AND r.status = 'active') AS ride_free,
+         (SELECT (SELECT count(*) FROM ride_passenger p WHERE p.ride_id = r.id)
+            FROM ride r WHERE r.occurrence_id = o.id AND r.status = 'active' AND r.driver_id = ${me}) AS my_ride_passengers,
+         (SELECT json_object('driver', dm.display_name, 'depart_at', r.depart_at, 'point', r.meeting_point)
+            FROM ride_passenger p JOIN ride r ON r.id = p.ride_id LEFT JOIN member dm ON dm.id = r.driver_id
+            WHERE p.member_id = ${me} AND r.occurrence_id = o.id AND r.status = 'active') AS my_ride`;
+
+/** Kommende Termine mit eigener Zusage, Belegung, Mitfahrten und offenen Commands. */
 export const Q_UPCOMING = `
   SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason,
          coalesce(o.title_override, e.title) AS title, coalesce(o.location_override, e.location) AS location,
@@ -19,7 +33,7 @@ export const Q_UPCOMING = `
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
          s.going, s.maybe, s.waitlist,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
-         e.color, ${EVENT_GROUPS}
+         e.color, ${EVENT_GROUPS}, ${RIDE_SUMMARY('?1')}
   FROM occurrence o
   JOIN event e ON e.id = o.event_id
   LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = ?1
@@ -44,7 +58,7 @@ export const Q_OCCURRENCE = `
          (e.created_by = ?2 OR coalesce((SELECT is_club_admin FROM member WHERE id = ?2), 0)
           OR (e.visibility = 'rudel' AND EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = ?2 AND rm.role = 'admin')))
            AS may_edit,
-         ${EVENT_GROUPS}
+         ${EVENT_GROUPS}, ${RIDE_SUMMARY('?2')}
   FROM occurrence o
   JOIN event e ON e.id = o.event_id
   LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = ?2
@@ -57,6 +71,28 @@ export const Q_PARTICIPANTS = `
   FROM commitment c LEFT JOIN member m ON m.id = c.member_id
   WHERE c.occurrence_id = ?1 AND c.status IN ('going', 'maybe', 'waitlist')
   ORDER BY CASE c.status WHEN 'going' THEN 0 WHEN 'maybe' THEN 1 ELSE 2 END, c.waitlist_pos, m.display_name`;
+
+/**
+ * Mitfahrten eines Termins (F-RIDE-02 AK1): aktive zuerst nach Abfahrt, dann abgesagte. `passengers` ist JSON
+ * `[{id, name, color}]` in der Reihenfolge des Einstiegs; ?2 = ich.
+ */
+export const Q_RIDES = `
+  SELECT r.id, r.driver_id, r.depart_at, r.meeting_point, r.place_id, pl.name AS place_name, r.seats, r.note, r.return_at,
+         r.status, r.cancel_reason, m.display_name AS driver_name, m.avatar_color AS driver_color,
+         (SELECT count(*) FROM ride_passenger p WHERE p.ride_id = r.id) AS taken,
+         (SELECT json_group_array(json_object('id', x.member_id, 'name', x.display_name, 'color', x.avatar_color))
+            FROM (SELECT p.member_id, pm.display_name, pm.avatar_color FROM ride_passenger p
+                  LEFT JOIN member pm ON pm.id = p.member_id WHERE p.ride_id = r.id ORDER BY p.joined_at) x) AS passengers,
+         EXISTS (SELECT 1 FROM ride_passenger p WHERE p.ride_id = r.id AND p.member_id = ?2) AS i_ride,
+         (SELECT count(*) FROM pending_command pc WHERE pc.target_id = r.id) AS pending
+  FROM ride r
+  LEFT JOIN member m ON m.id = r.driver_id
+  LEFT JOIN place pl ON pl.id = r.place_id
+  WHERE r.occurrence_id = ?1
+  ORDER BY r.status <> 'active', r.depart_at, r.id`;
+
+/** Vereinsorte für den Treffpunkt (F-RIDE-01 AK1, F-EVT-09). */
+export const Q_PLACES = `SELECT id, name, address FROM place WHERE archived_at IS NULL ORDER BY name`;
 
 const RUDEL_COLS = `r.id, r.name, r.description, r.color, r.icon, r.visibility, r.kind, r.archived_at, r.department_id,
   r.member_count, d.name AS department_name, d.sort AS department_sort`;
@@ -138,7 +174,8 @@ export const Q_MESSAGES = `
          (SELECT count(*) FROM pending_command p WHERE p.target_id = x.id) AS pending,
          (SELECT count(*) FROM member_block b WHERE b.member_id = ?3 AND b.blocked_member_id = x.author_id) AS blocked,
          (SELECT json_group_array(json_object('emoji', emoji, 'member_id', member_id))
-            FROM message_reaction mr WHERE mr.message_id = x.id) AS reactions
+            FROM message_reaction mr WHERE mr.message_id = x.id) AS reactions,
+         (SELECT kind FROM poll WHERE poll.id = x.id) AS poll_kind
   FROM message x LEFT JOIN member m ON m.id = x.author_id
   LEFT JOIN conversation c ON c.id = x.conversation_id
   LEFT JOIN message rp ON rp.id = x.reply_to_id LEFT JOIN member rpm ON rpm.id = rp.author_id
@@ -149,15 +186,15 @@ export const Q_MESSAGES = `
 /**
  * Chat-Liste (F-CHAT-02): alle synchronisierten Unterhaltungen mit letzter Nachricht, Ungelesen-Zähler (Nachrichten
  * anderer nach dem eigenen Lesestand; ohne Lesestand-Zeile ist alles ungelesen) und @-Markierung.
- * ?1 = ich, ?2 = Grenze für alte Event-Chats (ISO): Event-Chats vergangener Termine ohne Aktivität seit 7 Tagen
- * rutschen aus der Standardansicht (F-CHAT-05 AK2). ?3 = jetzt (ISO) für abgelaufene Nachrichten.
+ * ?1 = ich, ?2 = Grenze für alte Event-Chats (ISO): Event- und Fahrt-Chats vergangener Termine ohne Aktivität seit
+ * 7 Tagen rutschen aus der Standardansicht (F-CHAT-05 AK2). ?3 = jetzt (ISO) für abgelaufene Nachrichten.
  */
 export const Q_CHATS = `
-  SELECT c.id, c.kind, c.rudel_id, c.occurrence_id, c.subject, c.participant_ids, c.locked, c.last_message_at, c.created_at, c.message_ttl,
+  SELECT c.id, c.kind, c.rudel_id, c.occurrence_id, c.ride_id, c.subject, c.participant_ids, c.locked, c.last_message_at, c.created_at, c.message_ttl,
          r.name AS rudel_name, r.color AS rudel_color, r.archived_at AS rudel_archived_at,
          coalesce(o.title_override, ev.title) AS event_title, o.start_at AS event_start,
          (SELECT group_concat(mm.display_name, ', ') FROM json_each(c.participant_ids) j
-            JOIN member mm ON mm.id = j.value WHERE j.value <> ?1) AS dm_names,
+            JOIN member mm ON mm.id = j.value WHERE j.value <> ?1 AND c.kind = 'dm') AS dm_names,
          coalesce(p.notify_level = 'muted', 0) AS muted, p.notify_level AS notify_level, coalesce(p.archived, 0) AS archived, p.last_read_at,
          (SELECT count(*) FROM message m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL AND m.author_id <> ?1
             AND ${LIVE('m', '?3')} AND m.created_at > coalesce(p.last_read_at, '')) AS unread,
@@ -167,14 +204,15 @@ export const Q_CHATS = `
          lmm.display_name AS last_author
   FROM conversation c
   LEFT JOIN rudel r ON r.id = c.rudel_id
-  LEFT JOIN occurrence o ON o.id = c.occurrence_id
+  LEFT JOIN ride rd ON rd.id = c.ride_id
+  LEFT JOIN occurrence o ON o.id = coalesce(c.occurrence_id, rd.occurrence_id)
   LEFT JOIN event ev ON ev.id = o.event_id
   LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?1
   LEFT JOIN message lm ON lm.id = (SELECT id FROM message WHERE conversation_id = c.id AND ${LIVE('message', '?3')}
                                    ORDER BY created_at DESC LIMIT 1)
   LEFT JOIN member lmm ON lmm.id = lm.author_id
   WHERE coalesce(p.archived, 0) = 0
-    AND NOT (c.kind = 'event' AND coalesce(o.end_at, '9') < ?2 AND coalesce(c.last_message_at, '') < ?2)
+    AND NOT (c.kind IN ('event', 'ride') AND coalesce(o.end_at, '9') < ?2 AND coalesce(c.last_message_at, '') < ?2)
     AND c.kind <> 'news' -- Kommentare zu Neuigkeiten stehen bei der Neuigkeit, nicht in der Chat-Liste
   ORDER BY (unread > 0) DESC, coalesce(c.last_message_at, c.created_at) DESC
   LIMIT 300`;
@@ -194,7 +232,7 @@ export const Q_UNREAD_TOTAL = `
 
 /** Kopf einer Unterhaltung samt Hinweisen, ob ich schreiben darf (verbindlich entscheidet der Server). */
 export const Q_CONVERSATION = `
-  SELECT c.id, c.kind, c.rudel_id, c.occurrence_id, c.subject, c.participant_ids, c.locked, c.admins_only_post, c.created_by, c.message_ttl,
+  SELECT c.id, c.kind, c.rudel_id, c.occurrence_id, c.ride_id, c.subject, c.participant_ids, c.locked, c.admins_only_post, c.created_by, c.message_ttl,
          r.name AS rudel_name, r.archived_at AS rudel_archived_at, rm.role AS my_role,
          coalesce((SELECT is_club_admin FROM member WHERE id = ?2), 0) AS club_admin,
          coalesce(o.title_override, ev.title) AS event_title, o.start_at AS event_start,
@@ -208,8 +246,11 @@ export const Q_CONVERSATION = `
               OR EXISTS (SELECT 1 FROM event_responsible er WHERE er.event_id = ev.id AND er.member_id = ?2)
               OR EXISTS (SELECT 1 FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)
               OR (ev.visibility = 'rudel' AND EXISTS (SELECT 1 FROM rudel_membership x WHERE x.member_id = ?2 AND x.role = 'admin')))
+           WHEN 'ride' THEN coalesce(rd.driver_id = ?2, 0)
            ELSE coalesce(rm.role = 'admin', 0)
          END AS may_set_ttl,
+         -- Fahrt-Chat: schreiben nur Fahrer:in und aktuelle Mitfahrende (F-RIDE-04 AK2)
+         (rd.driver_id = ?2 OR EXISTS (SELECT 1 FROM ride_passenger rp WHERE rp.ride_id = rd.id AND rp.member_id = ?2)) AS in_ride,
          (SELECT count(*) FROM rudel_capability_grant g WHERE g.rudel_id = c.rudel_id AND g.capability = 'CHANNEL_POST'
             AND (g.subject_type = 'all_members' OR (g.subject_type = 'admins' AND rm.role = 'admin')
                  OR (g.subject_type = 'member' AND g.subject_id = ?2)
@@ -226,7 +267,8 @@ export const Q_CONVERSATION = `
   FROM conversation c
   LEFT JOIN rudel r ON r.id = c.rudel_id
   LEFT JOIN rudel_membership rm ON rm.rudel_id = c.rudel_id AND rm.member_id = ?2
-  LEFT JOIN occurrence o ON o.id = c.occurrence_id
+  LEFT JOIN ride rd ON rd.id = c.ride_id
+  LEFT JOIN occurrence o ON o.id = coalesce(c.occurrence_id, rd.occurrence_id)
   LEFT JOIN event ev ON ev.id = o.event_id
   LEFT JOIN news_post np ON np.id = c.news_post_id
   WHERE c.id = ?1`;
@@ -254,7 +296,9 @@ export const Q_MENTION_CANDIDATES = `
   WHERE m.status = 'active' AND m.id <> ?3 AND m.display_name LIKE ?2 || '%'
     AND (EXISTS (SELECT 1 FROM conversation c JOIN rudel_membership rm ON rm.rudel_id = c.rudel_id
                  WHERE c.id = ?1 AND rm.member_id = m.id)
-         OR EXISTS (SELECT 1 FROM conversation c, json_each(c.participant_ids) j WHERE c.id = ?1 AND j.value = m.id)
+         OR EXISTS (SELECT 1 FROM conversation c, json_each(c.participant_ids) j WHERE c.id = ?1 AND c.kind = 'dm' AND j.value = m.id)
+         OR EXISTS (SELECT 1 FROM conversation c JOIN ride r ON r.id = c.ride_id WHERE c.id = ?1
+                    AND (r.driver_id = m.id OR EXISTS (SELECT 1 FROM ride_passenger p WHERE p.ride_id = r.id AND p.member_id = m.id)))
          OR EXISTS (SELECT 1 FROM conversation c JOIN commitment cm ON cm.occurrence_id = c.occurrence_id
                     WHERE c.id = ?1 AND cm.member_id = m.id))
   ORDER BY m.display_name LIMIT 6`;
@@ -360,6 +404,55 @@ export const Q_MY_PROFILE_FIELDS = `SELECT field, value, visibility, updated_at 
 export const Q_MY_CONSENT_LOG = `
   SELECT id, field, old_visibility, new_visibility, at FROM consent_log WHERE member_id = ?1 ORDER BY at DESC LIMIT 50`;
 
+// ------------------------------------------------------------------ Umfragen (F-POLL)
+
+/** Eine Umfrage mit Zahlen (falls freigegeben) und eigener Stimme; ?2 = ich. */
+export const Q_POLL = `
+  SELECT p.id, p.conversation_id, p.created_by, p.kind, p.question, p.multi, p.allow_add_options, p.anonymous, p.results_visibility,
+         p.deadline, p.closed_at, p.remind_before_deadline, r.counts, r.voters, c.kind AS conv_kind, c.rudel_id,
+         (SELECT count(*) FROM poll_vote v WHERE v.poll_id = p.id AND v.member_id = ?2) AS my_votes,
+         (SELECT count(*) FROM poll_option o WHERE o.poll_id = p.id) AS option_count,
+         (SELECT count(*) FROM pending_command pc WHERE pc.target_id = p.id) AS pending
+  FROM poll p LEFT JOIN poll_result r ON r.id = p.id LEFT JOIN conversation c ON c.id = p.conversation_id
+  WHERE p.id = ?1`;
+
+export const Q_POLL_OPTIONS = `SELECT id, label, starts_at, ends_at, all_day, sort FROM poll_option WHERE poll_id = ?1 ORDER BY sort, created_at`;
+
+/** Stimmen, soweit auf dem Gerät: die eigenen immer, fremde nur nicht anonym und freigegeben. */
+export const Q_POLL_VOTES = `
+  SELECT v.id, v.option_id, v.member_id, v.answer, m.display_name, m.avatar_color
+  FROM poll_vote v LEFT JOIN member m ON m.id = v.member_id
+  WHERE v.poll_id = ?1 ORDER BY m.display_name`;
+
+/** Startseite (F-HOME AK5): offene Umfragen ohne eigene Stimme, die mit der nächsten Frist zuerst. ?1 = ich, ?2 = jetzt (ISO). */
+export const Q_OPEN_POLLS = `
+  SELECT p.id, p.question, p.kind, p.deadline, p.conversation_id, c.kind AS conv_kind, c.subject, r.name AS rudel_name,
+         coalesce(o.title_override, ev.title) AS event_title,
+         (SELECT group_concat(mm.display_name, ', ') FROM json_each(c.participant_ids) j
+            JOIN member mm ON mm.id = j.value WHERE j.value <> ?1) AS dm_names,
+         a.display_name AS author
+  FROM poll p
+  JOIN message x ON x.id = p.id
+  JOIN conversation c ON c.id = p.conversation_id
+  LEFT JOIN rudel r ON r.id = c.rudel_id
+  LEFT JOIN occurrence o ON o.id = c.occurrence_id
+  LEFT JOIN event ev ON ev.id = o.event_id
+  LEFT JOIN member a ON a.id = p.created_by
+  LEFT JOIN conversation_participant cp ON cp.conversation_id = c.id AND cp.member_id = ?1
+  WHERE p.closed_at IS NULL AND (p.deadline IS NULL OR p.deadline > ?2) AND x.deleted_at IS NULL AND ${LIVE('x', '?2')}
+    AND coalesce(cp.archived, 0) = 0
+    AND NOT EXISTS (SELECT 1 FROM poll_vote v WHERE v.poll_id = p.id AND v.member_id = ?1)
+  ORDER BY coalesce(p.deadline, '9999'), p.created_at DESC
+  LIMIT 5`;
+
+/** Hinweis, ob ich in einem Rudel Umfragen anlegen darf (F-RUD-06; verbindlich entscheidet der Server). ?1 = Rudel, ?2 = ich. */
+export const Q_CAN_CREATE_POLL = `
+  SELECT (coalesce((SELECT role FROM rudel_membership WHERE rudel_id = ?1 AND member_id = ?2), '') = 'admin'
+          OR coalesce((SELECT is_club_admin FROM member WHERE id = ?2), 0) = 1
+          OR EXISTS (SELECT 1 FROM rudel_capability_grant g WHERE g.rudel_id = ?1 AND g.capability = 'POLL_CREATE'
+                     AND (g.subject_type = 'all_members' OR (g.subject_type = 'member' AND g.subject_id = ?2)
+                          OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ?2)))))
+         AS allowed`;
 // ---------------------------------------------------------------- Neuigkeiten (F-NEWS)
 
 const NEWS_COLUMNS = `n.id, n.title, n.body, n.audience, n.rudel_ids, n.pinned_until, n.important, n.comments_enabled, n.publish_at,

@@ -64,7 +64,8 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "rudel_capability_grant", "place", "occurrence_responsible", "conversation_participant", "member_block",
           "member_profile_field", "consent_log", "sync_member_public", "sync_member_rudel_field", "member_department",
           "notification_pref", "member_setting", "rudel_notification_pref", "event_notification_pref",
-          "notification_delivery",
+          "notification_delivery", "poll", "poll_option", "poll_vote", "poll_result", "ride",
+          "ride_passenger",
           # Neuigkeiten (Migration 0016)
           "news_post", "news_post_rudel", "news_reaction"]
 
@@ -217,14 +218,39 @@ class Visibility:
                 return c["rudel_id"] in self.memberships[m]
             case "event":
                 return self.occurrence(m, c["occurrence_id"])
-            case "dm":
+            case "dm" | "ride":  # Fahrt-Chat: alle, die je dabei waren (F-RIDE-04)
                 return str(m) in [str(x) for x in c["participant_ids"]]
             case "news":  # F-NEWS-02 AK2: Zielgruppe der Neuigkeit, nur veröffentlicht
                 return self.ds.rows["news_post"][c["news_post_id"]]["published"] and self.news(m, c["news_post_id"])
         return False
 
     def message(self, m: UUID, mid: UUID) -> bool:
-        return self.conversation(m, self.ds.rows["message"][mid]["conversation_id"])
+        """Dazu die Beteiligten der Nachricht: im Fahrt-Chat die, die beim Schreiben dabei waren (F-RIDE-04 AK2);
+        bei Direktnachrichten dieselben wie die der Unterhaltung, sonst leer."""
+        x = self.ds.rows["message"][mid]
+        return self.conversation(m, x["conversation_id"]) and (
+            not x["participant_ids"] or str(m) in [str(i) for i in x["participant_ids"]])
+
+    def ride(self, m: UUID, rid: UUID) -> bool:
+        """Fahrten und ihre Mitfahrenden sieht, wer den Termin sieht, auch bei eingeschränkter Teilnehmerliste
+        (Migration 0014)."""
+        return self.occurrence(m, self.ds.rows["ride"][rid]["occurrence_id"])
+
+    # --- Umfragen (F-POLL, Migration 0015): eine Umfrage ist eine Nachricht (poll.id = message.id)
+
+    def poll_revealed(self, pid: UUID) -> bool:
+        """Ergebnisse für andere freigegeben: nicht „nach Ende“ oder beendet (F-POLL-01 AK2). „Nach eigener Stimme“
+        setzt nur die App durch, die Daten liegen schon auf dem Gerät."""
+        p = self.ds.rows["poll"][pid]
+        return p["results_visibility"] != "after_close" or p["closed_at"] is not None
+
+    def poll_vote(self, m: UUID, vid: UUID) -> bool:
+        """Eigene Stimmen immer; fremde nur, wenn nicht anonym, freigegeben und die Nachricht sichtbar."""
+        v = self.ds.rows["poll_vote"][vid]
+        if v["member_id"] == m:
+            return True
+        return (not self.ds.rows["poll"][v["poll_id"]]["anonymous"] and self.poll_revealed(v["poll_id"])
+                and self.message(m, v["poll_id"]))
 
     def news(self, m: UUID, nid: UUID) -> bool:
         """F-NEWS-01/02: Entwürfe und geplante nur für die verfassende Person, sonst Verein bzw. die Ziel-Rudel."""
@@ -328,6 +354,8 @@ class Visibility:
             "place": set(r["place"]),
             "occurrence_responsible": {i for i, x in r["occurrence_responsible"].items()
                                        if self.occurrence(m, x["occurrence_id"])},
+            "ride": {i for i in r["ride"] if self.ride(m, i)},
+            "ride_passenger": {i for i, x in r["ride_passenger"].items() if self.ride(m, x["ride_id"])},
             # Profil: Rohdaten und Nachweis nur für die Person selbst (Vereins-Admins lesen ihn über die REST-API)
             "member_profile_field": {i for i, x in r["member_profile_field"].items() if x["member_id"] == m},
             "consent_log": {i for i, x in r["consent_log"].items() if x["member_id"] == m},
@@ -337,6 +365,10 @@ class Visibility:
             "member_department": set(r["member_department"]),
             **{t: {i for i, x in r[t].items() if x["member_id"] == m}
                for t in [*OWN_ROW_TABLES, "notification_delivery"]},
+            "poll": {i for i in r["poll"] if self.message(m, i)},
+            "poll_option": {i for i, x in r["poll_option"].items() if self.message(m, x["poll_id"])},
+            "poll_vote": {i for i in r["poll_vote"] if self.poll_vote(m, i)},
+            "poll_result": {i for i in r["poll_result"] if self.poll_revealed(i) and self.message(m, i)},
             "news_post": {i for i in r["news_post"] if self.news(m, i)},
             "news_post_rudel": {i for i, x in r["news_post_rudel"].items() if self.news(m, x["news_post_id"])},
             "news_reaction": {i for i, x in r["news_reaction"].items() if self.news(m, x["news_post_id"])},
@@ -345,7 +377,7 @@ class Visibility:
     def synced(self, m: UUID) -> dict[str, set[UUID]]:
         """Erwartung für PowerSync: sichtbar UND im Sync-Fenster (SPEC-v2 § 2.3).
 
-        - Termine: in_window, außer eigene Zusage (dann immer);
+        - Termine: in_window, außer eigene Zusage (dann immer); Fahrten und Mitfahrende wie ihr Termin;
         - Nachrichten und Glocke: in_window; Kanäle und Themen nur eigener Rudel (keine Vorschau offener Rudel);
           Unterhaltungen selbst ohne Fenster (auch Event-Chats, unabhängig vom Fenster des Termins);
         - Events nur, wenn mindestens ein synchronisierter Termin dazu existiert oder die Event-Zeile selbst
@@ -382,11 +414,20 @@ class Visibility:
             "conversation_participant": vis["conversation_participant"],
             "member_block": vis["member_block"],
             "place": vis["place"],
+            "ride": {i for i in vis["ride"] if r["ride"][i]["occurrence_id"] in occs},
+            "ride_passenger": {i for i in vis["ride_passenger"]
+                               if r["ride"][r["ride_passenger"][i]["ride_id"]]["occurrence_id"] in occs},
             "member_profile_field": vis["member_profile_field"],
             "consent_log": vis["consent_log"],
             "sync_member_public": vis["sync_member_public"],
             "sync_member_rudel_field": vis["sync_member_rudel_field"],
             **{t: vis[t] for t in OWN_ROW_TABLES},
+            # Umfragen im Fenster ihrer Nachricht; eigene Stimmen immer (Stream `me`)
+            "poll": {i for i in vis["poll"] if i in msgs},
+            "poll_option": {i for i in vis["poll_option"] if r["poll_option"][i]["poll_id"] in msgs},
+            "poll_vote": {i for i in vis["poll_vote"]
+                          if r["poll_vote"][i]["member_id"] == m or r["poll_vote"][i]["poll_id"] in msgs},
+            "poll_result": {i for i in vis["poll_result"] if i in msgs},
             # Neuigkeiten ohne Fenster; die Ziel-Rudel nur als Anzeige-Kopie news_post.rudel_ids
             "news_post": vis["news_post"],
             "news_reaction": vis["news_reaction"],

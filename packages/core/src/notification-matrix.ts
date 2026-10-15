@@ -1,7 +1,7 @@
 /**
  * Regel-Matrix der Benachrichtigungen (SPEC.md § 5) für die Einstellungsseite: Schlüssel, Beschriftung und Standardwerte.
  * Spiegel von server/clubforge/notify_rules.py (RULES); beide Seiten gemeinsam ändern. Zeilen für Funktionen, die es
- * noch nicht gibt (Mitfahrt, Umfragen, Meldungen), erscheinen erst mit ihnen. Begriffe des Vereins stehen
+ * noch nicht gibt (Meldungen), erscheinen erst mit ihnen. Begriffe des Vereins stehen
  * als Platzhalter (`{the.dat}`, siehe `fmtTerms`).
  */
 
@@ -45,8 +45,14 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('direct_message', 'Unterhaltungen', 'Neue Direktnachricht', 'P'),
   row('mention', 'Unterhaltungen', '@Erwähnung / Antwort auf meine Nachricht', 'PMG', 'Mail nur, wenn die Unterhaltung nach 24 Stunden noch ungelesen ist; kommt auch bei „Stumm“'),
   row('reaction', 'Unterhaltungen', 'Reaktion auf meine Nachricht', 'G', 'Gebündelt: ein Eintrag je Nachricht'),
+  row('carpool_new', 'Mitfahrt', 'Neue Mitfahrt zu meinem Termin', 'G'),
+  row('carpool_joined', 'Mitfahrt', 'Jemand fährt bei mir mit / steigt aus', 'PG'),
+  row('carpool_changed', 'Mitfahrt', 'Fahrt geändert', 'PG'),
+  row('carpool_cancelled', 'Mitfahrt', 'Fahrt abgesagt / ich wurde entfernt', 'PMG', 'Priorität hoch, wenn die Abfahrt in weniger als 12 Stunden ist'),
   row('rudel_join_request', '{one}', 'Beitrittsanfrage (an {compound}-Admins)', 'PG'),
   row('rudel_join_decided', '{one}', 'Beitritt bestätigt, abgelehnt oder {into} geholt', 'PG'),
+  row('poll_new', 'Umfragen', 'Neue Umfrage in abonnierter Unterhaltung', 'PG'),
+  row('poll_reminder', 'Umfragen', 'Umfrage-Erinnerung (24 h vor Frist)', 'PG'),
   row('news_new', 'Neuigkeiten', 'Neue Neuigkeit', 'PG'),
   { ...row('news_important', 'Neuigkeiten', 'Neuigkeit „Wichtig“', 'PMG', 'Die Mail kommt immer, auch wenn Mails abgeschaltet sind'), forced: 'mail' },
 ];

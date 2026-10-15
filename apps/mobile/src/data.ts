@@ -29,11 +29,18 @@ import {
   Q_NOTIFICATIONS,
   Q_OCCURRENCE,
   Q_PARTICIPANTS,
+  Q_CAN_CREATE_POLL,
+  Q_OPEN_POLLS,
+  Q_POLL,
+  Q_POLL_OPTIONS,
+  Q_POLL_VOTES,
+  Q_PLACES,
   Q_PROFILE,
   Q_PROFILE_RUDEL,
   Q_PROFILE_RUDEL_FIELDS,
   Q_PROFILE_ROLES,
   Q_QUIET_HOURS,
+  Q_RIDES,
   Q_RUDEL,
   Q_RUDEL_NOTIFICATION_PREF,
   Q_RUDEL_MEMBERS,
@@ -44,17 +51,20 @@ import {
   fmtDay,
   fmtTime,
   mergeFields,
+  type PollAnswer,
+  type PollKind,
   type PrefRow,
   type ProfileField,
   type ProfileValues,
   type ProfileVisibility,
+  type RideSummary,
 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useMe } from './session';
 
-export interface UpcomingRow {
+export interface UpcomingRow extends RideSummary {
   id: string;
   start_at: string;
   end_at: string;
@@ -104,6 +114,43 @@ export interface OccurrenceRow extends UpcomingRow {
   responsible_ids: string | null;
   may_edit: number;
   min_participants: number | null;
+}
+
+export interface RidePassenger {
+  id: string;
+  name: string | null;
+  color: string | null;
+}
+
+export interface RideRow {
+  id: string;
+  driver_id: string;
+  depart_at: string;
+  meeting_point: string;
+  place_id: string | null;
+  place_name: string | null;
+  seats: number;
+  note: string | null;
+  return_at: string | null;
+  status: 'active' | 'cancelled' | 'event_cancelled';
+  cancel_reason: string | null;
+  driver_name: string | null;
+  driver_color: string | null;
+  taken: number;
+  /** JSON `[{id, name, color}]` */
+  passengers: string;
+  i_ride: number;
+  pending: number;
+}
+
+/** Mitfahrende einer Fahrt aus der Abfragespalte `passengers`. */
+export function ridePassengers(r: Pick<RideRow, 'passengers'>): RidePassenger[] {
+  try {
+    const v: unknown = JSON.parse(r.passengers || '[]');
+    return Array.isArray(v) ? (v as RidePassenger[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export interface ParticipantRow {
@@ -188,15 +235,18 @@ export interface MessageRow {
   pending: number;
   blocked: number;
   reactions: string;
+  /** Umfrage in der Nachricht (F-POLL): choice | scheduling, sonst null */
+  poll_kind: string | null;
 }
 
-export type ChatKind = 'channel' | 'topic' | 'event' | 'dm' | 'news';
+export type ChatKind = 'channel' | 'topic' | 'event' | 'dm' | 'ride' | 'news';
 
 export interface ChatRow {
   id: string;
   kind: ChatKind;
   rudel_id: string | null;
   occurrence_id: string | null;
+  ride_id: string | null;
   subject: string | null;
   participant_ids: string | null;
   locked: number | null;
@@ -229,6 +279,9 @@ export interface ConversationRow {
   kind: ChatKind;
   rudel_id: string | null;
   occurrence_id: string | null;
+  ride_id: string | null;
+  /** Fahrt-Chat: ich fahre (noch) mit bzw. selbst */
+  in_ride: number | null;
   subject: string | null;
   participant_ids: string | null;
   participant_count: number;
@@ -264,7 +317,7 @@ export interface TopicRow {
   unread: number;
 }
 
-/** Titel nach F-CHAT-02 AK2: Rudel-Name bei Kanälen, Betreff bei Themen, „Termin · Datum“ bei Event-Chats. */
+/** Titel nach F-CHAT-02 AK2: Rudel-Name bei Kanälen, Betreff bei Themen, „Termin · Datum“ bei Event-Chats, „Fahrt · Termin · Datum“ bei Fahrt-Chats. */
 export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | 'event_title' | 'event_start' | 'dm_names' | 'news_title'>): string {
   switch (c.kind) {
     case 'news':
@@ -275,6 +328,8 @@ export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | '
       return c.subject ?? 'Thema';
     case 'event':
       return `${c.event_title ?? 'Termin'}${c.event_start ? ` · ${fmtDay(c.event_start)}` : ''}`;
+    case 'ride':
+      return `Fahrt · ${c.event_title ?? 'Termin'}${c.event_start ? ` · ${fmtDay(c.event_start)}` : ''}`;
     default:
       return c.subject || c.dm_names || 'Direktnachricht';
   }
@@ -305,6 +360,13 @@ export function useOccurrence(id: string) {
 }
 
 export const useParticipants = (occurrenceId: string) => useQuery<ParticipantRow>(Q_PARTICIPANTS, [occurrenceId]);
+
+export function useRides(occurrenceId: string) {
+  const me = useMe();
+  return useQuery<RideRow>(Q_RIDES, [occurrenceId, me]);
+}
+
+export const usePlaces = () => useQuery<{ id: string; name: string; address: string | null }>(Q_PLACES);
 
 export function useMyRudel() {
   const me = useMe();
@@ -505,4 +567,82 @@ export function useMyProfileFields() {
 export function useMyConsentLog() {
   const me = useMe();
   return useQuery<ConsentRow>(Q_MY_CONSENT_LOG, [me]);
+}
+
+// ------------------------------------------------------------------ Umfragen (F-POLL)
+
+export interface PollRow {
+  id: string;
+  conversation_id: string;
+  created_by: string;
+  kind: PollKind;
+  question: string;
+  multi: number;
+  allow_add_options: number;
+  anonymous: number;
+  results_visibility: string;
+  deadline: string | null;
+  closed_at: string | null;
+  remind_before_deadline: number;
+  /** null, solange das Ergebnis nicht freigegeben ist („nach Ende“) */
+  counts: string | null;
+  voters: number | null;
+  conv_kind: ChatKind | null;
+  rudel_id: string | null;
+  my_votes: number;
+  option_count: number;
+  pending: number;
+}
+
+export interface PollOptionRow {
+  id: string;
+  label: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  all_day: number | null;
+  sort: number;
+}
+
+export interface PollVoteRow {
+  id: string;
+  option_id: string;
+  member_id: string;
+  answer: PollAnswer;
+  display_name: string | null;
+  avatar_color: string | null;
+}
+
+export interface OpenPollRow {
+  id: string;
+  question: string;
+  kind: PollKind;
+  deadline: string | null;
+  conversation_id: string;
+  conv_kind: ChatKind;
+  subject: string | null;
+  rudel_name: string | null;
+  event_title: string | null;
+  dm_names: string | null;
+  author: string | null;
+}
+
+export function usePoll(id: string) {
+  const me = useMe();
+  const q = useQuery<PollRow>(Q_POLL, [id, me]);
+  return { ...q, poll: q.data[0] };
+}
+
+export const usePollOptions = (id: string) => useQuery<PollOptionRow>(Q_POLL_OPTIONS, [id]);
+export const usePollVotes = (id: string) => useQuery<PollVoteRow>(Q_POLL_VOTES, [id]);
+
+/** Startseite (F-HOME AK5): offene Umfragen ohne eigene Stimme. */
+export function useOpenPolls() {
+  const me = useMe();
+  return useQuery<OpenPollRow>(Q_OPEN_POLLS, [me, useNowIso(60_000)]);
+}
+
+/** Hinweis für Kanal und Thema: `POLL_CREATE` im Rudel (Rudel-Admins immer). */
+export function useCanCreatePoll(rudelId: string | null | undefined): boolean {
+  const me = useMe();
+  return !!useQuery<{ allowed: number }>(Q_CAN_CREATE_POLL, [rudelId ?? '', me]).data[0]?.allowed;
 }

@@ -14,16 +14,22 @@
   vorhandenen Trigger (0007) und reisen in den Streams der Termine mit, die nur nach `aud_*` filtern.
 - club_role.may_send_important: welche Vereinsrolle „Wichtig“ verschicken darf (SPEC.md § 4.3: Vorstand).
 
-Gemeinsame Funktionen und Constraints der Unterhaltungen (aus 0007) werden ersetzt: der Stand aus 0007 plus je ein
-abgegrenzter Block „Neuigkeiten (0016)“.
+Gemeinsame Funktionen und Constraints der Unterhaltungen werden ersetzt: der Stand aus 0014 (Mitfahrten; 0015 ändert
+sie nicht) plus je ein abgegrenzter Block „Neuigkeiten (0016)“. Ersetzt: conversation_kind_check,
+conversation_scope_check, cf_my_conversation_ids, cf_conversation_readers (Stand 0014), cf_trg_conversation_insert
+(Stand 0007). Kommentar-Unterhaltungen haben participant_ids '[]', die Nachrichten-RLS aus 0014 schränkt sie also nicht
+ein. Umfragen (0015) gibt es in Kommentaren nicht (der Command lehnt sie ab).
 
 Revision ID: 0016
 """
 
+import importlib.util
+from pathlib import Path
+
 from alembic import op
 
 revision = "0016"
-down_revision = "0013"
+down_revision = "0015"
 
 NEW_TABLES = ["news_post", "news_post_rudel", "news_reaction"]
 
@@ -81,16 +87,18 @@ CREATE UNIQUE INDEX conversation_news_per_post ON conversation (news_post_id) WH
 
 ALTER TABLE conversation DROP CONSTRAINT conversation_kind_check;
 ALTER TABLE conversation DROP CONSTRAINT conversation_scope_check;
-ALTER TABLE conversation ADD CONSTRAINT conversation_kind_check CHECK (kind IN ('channel', 'topic', 'event', 'dm'
+ALTER TABLE conversation ADD CONSTRAINT conversation_kind_check CHECK (kind IN ('channel', 'topic', 'event', 'dm', 'ride'
   -- Neuigkeiten (0016)
   , 'news'
   ));
 ALTER TABLE conversation ADD CONSTRAINT conversation_scope_check CHECK (
-  (kind IN ('channel', 'topic') AND rudel_id IS NOT NULL AND occurrence_id IS NULL AND news_post_id IS NULL)
-  OR (kind = 'event' AND occurrence_id IS NOT NULL AND rudel_id IS NULL AND news_post_id IS NULL)
-  OR (kind = 'dm' AND rudel_id IS NULL AND occurrence_id IS NULL AND news_post_id IS NULL)
+  (kind IN ('channel', 'topic') AND rudel_id IS NOT NULL AND occurrence_id IS NULL AND ride_id IS NULL
+   AND news_post_id IS NULL)
+  OR (kind = 'event' AND occurrence_id IS NOT NULL AND rudel_id IS NULL AND ride_id IS NULL AND news_post_id IS NULL)
+  OR (kind = 'dm' AND rudel_id IS NULL AND occurrence_id IS NULL AND ride_id IS NULL AND news_post_id IS NULL)
+  OR (kind = 'ride' AND ride_id IS NOT NULL AND rudel_id IS NULL AND occurrence_id IS NULL AND news_post_id IS NULL)
   -- Neuigkeiten (0016)
-  OR (kind = 'news' AND news_post_id IS NOT NULL AND rudel_id IS NULL AND occurrence_id IS NULL));
+  OR (kind = 'news' AND news_post_id IS NOT NULL AND rudel_id IS NULL AND occurrence_id IS NULL AND ride_id IS NULL));
 
 CREATE INDEX news_post_search ON news_post USING paradedb
   (id, (title::pdb.simple('stemmer=german')), (body::pdb.simple('stemmer=german')));
@@ -193,7 +201,7 @@ CREATE TRIGGER news_reaction_scope BEFORE INSERT ON news_reaction
 CREATE TRIGGER news_post_delete BEFORE DELETE ON news_post
   FOR EACH ROW EXECUTE FUNCTION cf_trg_news_post_delete();
 
--- ---------------------------------------------------------------- Unterhaltungen (Stand 0007 + Neuigkeiten)
+-- ---------------------------------------------------------------- Unterhaltungen (Stand 0014 + Neuigkeiten)
 
 CREATE OR REPLACE FUNCTION cf_my_conversation_ids() RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
@@ -202,6 +210,8 @@ $$
   UNION SELECT id FROM conversation WHERE kind = 'event' AND cf_member() IS NOT NULL
         AND occurrence_id = ANY (ARRAY(SELECT cf_visible_occurrence_ids()))
   UNION SELECT id FROM conversation WHERE kind = 'dm' AND participant_ids ? cf_member()::text
+  -- Mitfahrten (0014)
+  UNION SELECT id FROM conversation WHERE kind = 'ride' AND participant_ids ? cf_member()::text
   -- Neuigkeiten (0016): Kommentare zu sichtbaren, veröffentlichten Neuigkeiten
   UNION SELECT c.id FROM conversation c JOIN news_post p ON p.id = c.news_post_id
         WHERE c.kind = 'news' AND p.published AND p.id = ANY (ARRAY(SELECT cf_visible_news_ids()))
@@ -211,8 +221,11 @@ CREATE OR REPLACE FUNCTION cf_conversation_readers(conv uuid) RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
 $$
   SELECT m.id FROM conversation c JOIN member m ON m.status = 'active' WHERE c.id = conv AND (
-    (c.kind IN ('channel', 'topic') AND EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = c.rudel_id AND rm.member_id = m.id))
+    (c.kind IN ('channel', 'topic') AND EXISTS (SELECT 1 FROM rudel_membership rm
+                                                WHERE rm.rudel_id = c.rudel_id AND rm.member_id = m.id))
     OR (c.kind = 'dm' AND c.participant_ids ? m.id::text)
+    -- Mitfahrten (0014)
+    OR (c.kind = 'ride' AND cf_ride_people(c.ride_id) ? m.id::text)
     OR (c.kind = 'event' AND (c.aud_club OR c.aud_members ? m.id::text OR c.aud_always ? m.id::text
         OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = m.id AND c.aud_rudel ? rm.rudel_id::text)))
     -- Neuigkeiten (0016): Zielgruppe der Neuigkeit und die verfassende Person (aud_members)
@@ -246,40 +259,14 @@ POLICIES = [
     ("news_reaction", "news_post_id = ANY (ARRAY(SELECT cf_visible_news_ids()))"),
 ]
 
-# Stand aus 0007 für den Downgrade
-FUNCTIONS_0007 = """
-CREATE OR REPLACE FUNCTION cf_my_conversation_ids() RETURNS SETOF uuid
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
-$$
-  SELECT id FROM conversation WHERE rudel_id = ANY (ARRAY(SELECT cf_my_rudel_ids()))
-  UNION SELECT id FROM conversation WHERE kind = 'event' AND cf_member() IS NOT NULL
-        AND occurrence_id = ANY (ARRAY(SELECT cf_visible_occurrence_ids()))
-  UNION SELECT id FROM conversation WHERE kind = 'dm' AND participant_ids ? cf_member()::text
-$$;
 
-CREATE OR REPLACE FUNCTION cf_conversation_readers(conv uuid) RETURNS SETOF uuid
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
-$$
-  SELECT m.id FROM conversation c JOIN member m ON m.status = 'active' WHERE c.id = conv AND (
-    (c.kind IN ('channel', 'topic') AND EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = c.rudel_id AND rm.member_id = m.id))
-    OR (c.kind = 'dm' AND c.participant_ids ? m.id::text)
-    OR (c.kind = 'event' AND (c.aud_club OR c.aud_members ? m.id::text OR c.aud_always ? m.id::text
-        OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = m.id AND c.aud_rudel ? rm.rudel_id::text))))
-$$;
-
-CREATE OR REPLACE FUNCTION cf_trg_conversation_insert() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
-$$
-BEGIN
-  IF NEW.kind = 'event' THEN
-    SELECT aud_club, aud_rudel, aud_members, aud_always
-      INTO NEW.aud_club, NEW.aud_rudel, NEW.aud_members, NEW.aud_always
-      FROM occurrence WHERE id = NEW.occurrence_id;
-  END IF;
-  RETURN NEW;
-END
-$$;
-"""
+def _functions_of(filename: str, names: tuple[str, ...]) -> str:
+    """Funktionsstände aus einer älteren Migration für den Downgrade (Hilfsfunktion aus 0014)."""
+    spec = importlib.util.spec_from_file_location("m0014", Path(__file__).parent / "0014_rides.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod._functions_of(filename, names)
 
 
 def upgrade() -> None:
@@ -302,15 +289,18 @@ UPDATE message SET reply_to_id = NULL WHERE conversation_id IN (SELECT id FROM c
 DELETE FROM message WHERE conversation_id IN (SELECT id FROM conversation WHERE kind = 'news');
 DELETE FROM conversation WHERE kind = 'news';
 """)
-    op.execute(FUNCTIONS_0007)
+    op.execute(_functions_of("0014_rides.py", ("cf_my_conversation_ids", "cf_conversation_readers")))
+    op.execute(_functions_of("0007_conversations.py", ("cf_trg_conversation_insert",)))
     op.execute("""
 ALTER TABLE conversation DROP CONSTRAINT conversation_scope_check;
 ALTER TABLE conversation DROP CONSTRAINT conversation_kind_check;
-ALTER TABLE conversation ADD CONSTRAINT conversation_kind_check CHECK (kind IN ('channel', 'topic', 'event', 'dm'));
+ALTER TABLE conversation ADD CONSTRAINT conversation_kind_check
+  CHECK (kind IN ('channel', 'topic', 'event', 'dm', 'ride'));
 ALTER TABLE conversation ADD CONSTRAINT conversation_scope_check CHECK (
-  (kind IN ('channel', 'topic') AND rudel_id IS NOT NULL AND occurrence_id IS NULL)
-  OR (kind = 'event' AND occurrence_id IS NOT NULL AND rudel_id IS NULL)
-  OR (kind = 'dm' AND rudel_id IS NULL AND occurrence_id IS NULL));
+  (kind IN ('channel', 'topic') AND rudel_id IS NOT NULL AND occurrence_id IS NULL AND ride_id IS NULL)
+  OR (kind = 'event' AND occurrence_id IS NOT NULL AND rudel_id IS NULL AND ride_id IS NULL)
+  OR (kind = 'dm' AND rudel_id IS NULL AND occurrence_id IS NULL AND ride_id IS NULL)
+  OR (kind = 'ride' AND ride_id IS NOT NULL AND rudel_id IS NULL AND occurrence_id IS NULL));
 DROP INDEX conversation_news_per_post;
 ALTER TABLE conversation DROP COLUMN news_post_id;
 """)

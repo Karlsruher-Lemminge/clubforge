@@ -8,6 +8,8 @@ Aufruf:
   python -m clubforge.seed chats      # Themen, Event-Chats, Direktnachrichten, Blockade, Lesestand (idempotent)
   python -m clubforge.seed profiles   # Eintrittsjahre, Abteilungen, Profilfelder mit Freigaben (idempotent)
   python -m clubforge.seed notifications  # Einstellungen zu Benachrichtigungen, Ruhezeiten, Stufen (idempotent)
+  python -m clubforge.seed rides      # Mitfahrten und Fahrt-Chats (idempotent)
+  python -m clubforge.seed polls      # Umfragen und Terminfindung in allen Unterhaltungsarten (idempotent)
   python -m clubforge.seed news       # Neuigkeiten mit Entwurf, geplanter, Reaktionen und Kommentaren (idempotent)
 
 Themenvariante: `CF_SEED_THEME=radsport` erzeugt statt des Lemminge-Datensatzes einen kleinen, rein fiktiven
@@ -26,7 +28,7 @@ import psycopg
 from faker import Faker
 from psycopg.types.json import Jsonb
 
-from .chats import dm_id, event_chat_id, news_chat_id
+from .chats import dm_id, event_chat_id, news_chat_id, ride_chat_id
 from .config import settings
 from .ids import stable
 from .recurrence import expand
@@ -87,6 +89,7 @@ TEXT = {
     "msg_training": "Heute Bahn 3 und 4, bitte Pull-Buoys mitbringen.",
     "about_mia": "Triathletin seit 2019, gern früh im Wasser. (fiktiv)",
     "dm_fahrt": "Fahrgemeinschaft Durlach",
+    "ride_point_1": "Parkplatz Hallenbad Nord", "ride_point_2": "Bahnhof Musterstadt", "ride_point_3": "Vereinsheim",
 }
 
 # Themenvariante über CF_SEED_THEME: radsport = kleiner Radsport-Verein „Radtreff Beispiel“ (rein fiktiv)
@@ -129,6 +132,7 @@ if THEME == "radsport":
         "msg_training": "Heute Treffpunkt Brunnen, bitte Ersatzschlauch mitbringen.",
         "about_mia": "Radfahrerin seit 2019, gern früh unterwegs. (fiktiv)",
         "dm_fahrt": "Fahrgemeinschaft zur Waldrunde",
+        "ride_point_1": "Treffpunkt Brunnen", "ride_point_2": "Bahnhof Musterstadt", "ride_point_3": "Waldparkplatz",
     })
 
 
@@ -771,6 +775,131 @@ def profiles_fixture() -> None:
     print("Profildaten ergänzt")
 
 
+def rides_fixture() -> None:
+    """Ergänzt Mitfahrten (F-RIDE): Fahrten zu Vereins-, Rudel- und privaten Terminen, auch bei eingeschränkter
+    Teilnehmerliste, eine abgesagte Fahrt, eine Fahrt außerhalb des Fensters (Zugang über die eigene Zusage) und einen
+    Fahrt-Chat, aus dem Ole nach den ersten Nachrichten ausgestiegen ist (F-RIDE-04 AK2). Dazu zufällige Fahrten,
+    damit die Stichprobe des Contract-Tests viele Fälle sieht. Idempotent: Fahrten, die es schon gibt, bleiben
+    unangetastet."""
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    ada, tom, mia, pia, ole = (p[k] for k in ("ada", "tom", "mia", "pia", "ole"))
+    rnd = random.Random(SEED + 13)
+    now = datetime.now(UTC)
+    points = [TEXT["ride_point_1"], TEXT["ride_point_2"], TEXT["ride_point_3"]]
+
+    with connect() as conn:
+        def audience(o: UUID) -> list[UUID]:
+            """Wer den Termin sieht (wie cf_visible_event_base_ids) und zugesagt hat bzw. ihn sehen darf."""
+            return [r[0] for r in conn.execute(
+                """SELECT m.id FROM member m, occurrence o JOIN event e ON e.id = o.event_id
+                   WHERE o.id = %s AND m.status = 'active' AND (
+                     e.visibility = 'club'
+                     OR (e.visibility = 'rudel' AND EXISTS (SELECT 1 FROM event_rudel er JOIN rudel_membership rm
+                                                             ON rm.rudel_id = er.rudel_id
+                                                            WHERE er.event_id = e.id AND rm.member_id = m.id))
+                     OR EXISTS (SELECT 1 FROM event_invitee i WHERE i.event_id = e.id AND i.member_id = m.id)
+                     OR EXISTS (SELECT 1 FROM event_responsible r WHERE r.event_id = e.id AND r.member_id = m.id)
+                     OR EXISTS (SELECT 1 FROM commitment c WHERE c.occurrence_id = o.id AND c.member_id = m.id))
+                   ORDER BY m.id""", (o,)).fetchall()]
+
+        def busy(o: UUID) -> set[UUID]:
+            return {r[0] for r in conn.execute(
+                """SELECT driver_id FROM ride WHERE occurrence_id = %s AND status = 'active'
+                   UNION SELECT p.member_id FROM ride_passenger p JOIN ride r ON r.id = p.ride_id
+                   WHERE r.occurrence_id = %s AND r.status = 'active'""", (o, o)).fetchall()}
+
+        def offer(key: str, o: UUID | None, driver: UUID, seats: int, passengers: list[UUID], *,
+                  note: str | None = None, status: str = "active", reason: str | None = None) -> UUID | None:
+            if o is None:
+                return None
+            rid = stable("ride", key)
+            start = conn.execute("SELECT start_at FROM occurrence WHERE id = %s", (o,)).fetchone()[0]
+            if conn.execute("SELECT 1 FROM ride WHERE id = %s", (rid,)).fetchone():
+                return rid
+            if status == "active" and driver in busy(o):
+                return None
+            conn.execute(
+                """INSERT INTO ride (id, occurrence_id, driver_id, depart_at, meeting_point, seats, note, return_at,
+                                     status, cancel_reason, cancelled_at)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s <> 'active' THEN now() END)""",
+                (rid, o, driver, start - timedelta(hours=1), rnd.choice(points), seats, note,
+                 start + timedelta(hours=3) if rnd.random() < 0.5 else None, status, reason, status))
+            for m in [x for x in passengers if x != driver and x not in busy(o)][:seats]:
+                conn.execute("INSERT INTO ride_passenger (id, ride_id, member_id) VALUES (%s, %s, %s)",
+                             (stable("ride_passenger", rid, m), rid, m))
+            return rid
+
+        def next_occ(event_key: str, whose: UUID | None = None, past: bool = False) -> UUID | None:
+            eid = stable("event", event_key)
+            if whose:
+                row = conn.execute("""SELECT o.id FROM occurrence o JOIN commitment c ON c.occurrence_id = o.id
+                                      WHERE o.event_id = %s AND c.member_id = %s AND (o.start_at < now()) = %s
+                                      ORDER BY o.start_at LIMIT 1""", (eid, whose, past)).fetchone()
+            else:
+                row = conn.execute("""SELECT id FROM occurrence WHERE event_id = %s AND start_at > now()
+                                        AND cancelled_at IS NULL ORDER BY start_at LIMIT 1""", (eid,)).fetchone()
+            return row[0] if row else None
+
+        # Vereinsabend: Tom nimmt Mia und Ole mit; Pia hat ihre Fahrt abgesagt
+        abend = next_occ("vereinsabend")
+        r_abend = offer("vereinsabend-tom", abend, tom, 3, [mia, ole], note="Platz für einen Kuchen im Kofferraum")
+        offer("vereinsabend-pia", abend, pia, 2, [], status="cancelled", reason="Auto in der Werkstatt")
+        # Rudel-Termine: Schwimmtraining (Mia fährt), Koppeltraining, Wettkampfbesprechung mit eingeschränkter
+        # Teilnehmerliste (Fahrten sieht trotzdem das ganze Rudel)
+        o = next_occ("schwimmtraining")
+        if o:
+            offer("schwimmen-mia", o, mia, 2, [ole])
+        o = next_occ("koppeltraining")
+        pool = [m for m in audience(o) if m not in (mia, tom)] if o else []
+        if pool:
+            offer("koppel-1", o, pool[0], 4, [mia, *rnd.sample(pool[1:], min(2, len(pool) - 1))])
+        o = next_occ("wettkampfbesprechung")
+        if o:
+            offer("wettkampf-ada", o, ada, 3, [tom])
+        # Privater Termin, Zugang über die eigene Zusage: Mia fährt mit
+        o = next_occ("privat-3", mia)
+        if o:
+            others = [m for m in audience(o) if m != mia]
+            if others:
+                offer("privat-3", o, others[0], 2, [mia])
+        # Außerhalb des Fensters, eigene Zusage: bleibt für Mia synchronisiert (F-EVT-07 AK3)
+        offer("altlast-mia", next_occ("schwimmtraining", mia, past=True), mia, 1, [])
+        # zufällige Fahrten zu kommenden Terminen im Fenster
+        occs = [r[0] for r in conn.execute(
+            """SELECT o.id FROM occurrence o JOIN event e ON e.id = o.event_id
+               WHERE e.deleted_at IS NULL AND o.in_window AND o.cancelled_at IS NULL
+                 AND o.start_at BETWEEN now() AND now() + interval '28 days' AND e.title NOT LIKE 'E2E %%'
+               ORDER BY o.id""").fetchall()]
+        for i, o in enumerate(rnd.sample(occs, min(40, len(occs)))):
+            pool = audience(o)
+            if len(pool) < 2:
+                continue
+            driver, *rest = rnd.sample(pool, min(len(pool), 5))
+            offer(f"zufall-{i}", o, driver, rnd.randint(1, 4), rest[:rnd.randint(0, len(rest))])
+
+        # Fahrt-Chat zum Vereinsabend: Ole steigt nach zwei Nachrichten aus und sieht die dritte nicht (F-RIDE-04 AK2)
+        if r_abend:
+            c = ride_chat_id(r_abend)
+            created = conn.execute("""INSERT INTO conversation (id, kind, ride_id, created_by)
+                                      VALUES (%s, 'ride', %s, %s) ON CONFLICT (id) DO NOTHING""",
+                                   (c, r_abend, tom)).rowcount
+            if created:
+                for key, who, body, ago in (("1", tom, "Ich hole euch um 18 Uhr ab.", 300),
+                                            ("2", ole, "Danke, ich warte an der Ecke.", 280)):
+                    conn.execute("""INSERT INTO message (id, conversation_id, author_id, body, created_at)
+                                    VALUES (%s, %s, %s, %s, %s)""",
+                                 (stable("chat-message", c, key), c, who, body, now - timedelta(minutes=ago)))
+                conn.execute("DELETE FROM ride_passenger WHERE ride_id = %s AND member_id = %s", (r_abend, ole))
+                conn.execute("""INSERT INTO message (id, conversation_id, author_id, body, created_at)
+                                VALUES (%s, %s, %s, %s, %s)""",
+                             (stable("chat-message", c, "3"), c, mia, "Dann fahren wir zu zweit.",
+                              now - timedelta(minutes=200)))
+                conn.execute("UPDATE conversation SET last_message_at = %s WHERE id = %s",
+                             (now - timedelta(minutes=200), c))
+        conn.commit()
+    print("Mitfahrten ergänzt")
+
+
 def notifications_fixture() -> None:
     """Ergänzt Einstellungen zu Benachrichtigungen (F-NOT-02/04), damit Contract-Test und Regeln unterscheidbar sind:
     Abweichungen von der Matrix, Ruhezeit an/aus/anders, Stufen „Alles“, „Nur Erwähnungen“ und „Stumm“ je Unterhaltung,
@@ -858,6 +987,97 @@ def notifications_fixture() -> None:
     print("notifications ok")
 
 
+def polls_fixture() -> None:
+    """Ergänzt Umfragen (F-POLL): jede Regel der Sichtbarkeit soll im Contract-Test unterscheidbar sein – sofort und
+    nicht anonym (Stimmen an alle), anonym (Stimmen nur an die Person selbst), „nach Ende“ offen (noch nichts an
+    andere) und beendet, in Kanal, Thema, Gruppen-Direktnachricht und Event-Chat, dazu eine Terminfindung mit
+    Ja/Wenn nötig/Nein. Abstimmen dürfen nur Personen, die die Unterhaltung lesen. Idempotent: vorhandene Umfragen
+    bleiben unangetastet."""
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    ada, tom, mia, pia, ole = (p[k] for k in ("ada", "tom", "mia", "pia", "ole"))
+    now = datetime.now(UTC)
+    with connect() as conn:
+        def channel(rudel_key: str) -> UUID | None:
+            row = conn.execute("SELECT id FROM conversation WHERE rudel_id = %s AND kind = 'channel'",
+                               (stable("rudel", rudel_key),)).fetchone()
+            return row[0] if row else None
+
+        def event_chat(event_key: str) -> UUID | None:
+            row = conn.execute("""SELECT c.id FROM conversation c JOIN occurrence o ON o.id = c.occurrence_id
+                                  WHERE c.kind = 'event' AND o.event_id = %s ORDER BY o.start_at LIMIT 1""",
+                               (stable("event", event_key),)).fetchone()
+            return row[0] if row else None
+
+        def poll(key: str, conv: UUID | None, author: UUID, question: str, options: list, votes: dict,
+                 minutes_ago: int, **opts) -> None:
+            if conv is None:
+                return
+            mid = stable("poll-message", key)
+            if conn.execute("SELECT 1 FROM poll WHERE id = %s", (mid,)).fetchone():
+                return
+            at = now - timedelta(minutes=minutes_ago)
+            conn.execute("""INSERT INTO message (id, conversation_id, author_id, body, created_at)
+                            VALUES (%s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                         (mid, conv, author, question, at))
+            conn.execute("""UPDATE conversation SET last_message_at = greatest(last_message_at, %s) WHERE id = %s""",
+                         (at, conv))
+            conn.execute(
+                """INSERT INTO poll (id, created_by, kind, question, multi, allow_add_options, anonymous,
+                                     results_visibility, deadline, closed_at, remind_before_deadline, created_at)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                (mid, author, opts.get("kind", "choice"), question, opts.get("multi", False),
+                 opts.get("allow_add", False), opts.get("anonymous", False), opts.get("visibility", "immediate"),
+                 opts.get("deadline"), opts.get("closed_at"), opts.get("remind", False), at))
+            readers = {r[0] for r in conn.execute("SELECT cf_conversation_readers(%s)", (conv,))}
+            for i, o in enumerate(options):
+                label, starts, ends, all_day = (o, None, None, False) if isinstance(o, str) else o
+                oid = stable("poll-option", key, i)
+                conn.execute("""INSERT INTO poll_option (id, poll_id, label, starts_at, ends_at, all_day, sort,
+                                                         added_by)
+                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                             (oid, mid, label, starts, ends, all_day, i, author))
+                for who, answers in votes.items():
+                    picked = answers if isinstance(answers, tuple) else (answers,)
+                    answer = answers[i] if isinstance(answers, str) else ("y" if i in picked else None)
+                    if who not in readers or answer is None:
+                        continue
+                    conn.execute("""INSERT INTO poll_vote (id, poll_id, option_id, member_id, answer)
+                                    VALUES (%s, %s, %s, %s, %s)""",
+                                 (stable("poll_vote", mid, who, oid), mid, oid, who,
+                                  {"y": "yes", "m": "maybe", "n": "no"}[answer]))
+            conn.execute("SELECT cf_poll_recount(%s)", (mid,))
+
+        # Stimmen: Zahl = Index der gewählten Option, Tupel = mehrere, Text = Antwort je Option (Terminfindung)
+        poll("techniktag", channel("schwimmen"), tom, "Welcher Tag passt für das Techniktraining?",
+             ["Dienstag", "Mittwoch", "Donnerstag"], {mia: 1, ole: 1, tom: 2}, 400)
+        poll("zufriedenheit", channel("schwimmen"), tom, "Wie zufrieden seid ihr mit den Trainingszeiten?",
+             ["Sehr zufrieden", "Geht so", "Gar nicht"], {mia: 0, ole: 1}, 380, anonymous=True)
+        poll("unterkunft", stable("topic", "trainingslager"), tom, "Welche Unterkunft bevorzugt ihr?",
+             ["Jugendherberge am See (fiktiv)", "Pension im Ort (fiktiv)", "Zeltplatz"], {mia: (0, 2), ole: 0}, 200,
+             multi=True, allow_add=True, visibility="after_close", deadline=now + timedelta(days=5), remind=True)
+        poll("kassentermin", stable("topic", "kassenpruefung"), ada, "Passt der 15. für die Kassenprüfung?",
+             ["Ja", "Nein"], {ada: 0, pia: 0}, 3000, visibility="after_close",
+             deadline=now - timedelta(days=1), closed_at=now - timedelta(days=1))
+        poll("geheim", channel("kasse"), ada, "Neuer Kassenwart: Vorschlag annehmen?", ["Ja", "Nein", "Enthaltung"],
+             {ada: 0, pia: 2}, 900, anonymous=True, visibility="after_close")
+        poll("abfahrt", stable("dm-group", "fahrgemeinschaft"), mia, "Wann fahren wir los?", ["7:30 Uhr", "8:00 Uhr"],
+             {mia: 0, ole: 0, tom: 1}, 600)
+        poll("pullbuoys", event_chat("schwimmtraining"), tom, "Wer bringt Pullbuoys mit?", ["Ich", "Ich nicht"],
+             {mia: 0}, 100)
+        day = TODAY + timedelta(days=30)
+        berlin = ZoneInfo("Europe/Berlin")
+
+        def local(d: date, hh: int, mm: int = 0) -> datetime:
+            return datetime.combine(d, time(hh, mm), tzinfo=berlin)
+
+        poll("abschlussfahrt", stable("topic", "radausfahrt"), mia, "Termin für die Saisonabschlussfahrt",
+             [("", local(day, 0), None, True), ("", local(day + timedelta(days=1), 10), None, False),
+              ("", local(day + timedelta(days=7), 9), local(day + timedelta(days=7), 13), False)],
+             {mia: "yyn", tom: "myn", ole: "nym"}, 150, kind="scheduling")
+        conn.commit()
+    print("Umfragen ergänzt")
+
+
 def news_fixture() -> None:
     """Neuigkeiten (F-NEWS): an den Verein (angeheftet und „Wichtig“, ältere), an ein Rudel, an ein privates Rudel, an
     zwei Rudel ohne Kommentare, ein Entwurf (nur Tom sieht ihn) und eine geplante (nur Ada). Dazu Reaktionen und
@@ -936,7 +1156,7 @@ def news_fixture() -> None:
 
 
 def e2e_fixture() -> None:
-    """Frische Termine für einen E2E-Lauf: Limit 1 mit/ohne Warteliste (Ablehnung), unbegrenzt (Latenz).
+    """Frische Termine für einen E2E-Lauf: Limit 1 mit/ohne Warteliste (Ablehnung), unbegrenzt (Latenz, Mitfahrt).
     Setzt außerdem die Profilfelder der Personas zurück (15-verzeichnis ändert sie)."""
     profiles_fixture()
     run = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
@@ -957,13 +1177,15 @@ def e2e_fixture() -> None:
                     f"DELETE FROM message WHERE conversation_id IN ({old})",
                     f"DELETE FROM conversation WHERE id IN ({old})"):
             conn.execute(sql)
+        # Umfragen früherer Läufe entfernen (Optionen, Stimmen und Zahlen gehen per Kaskade mit)
+        conn.execute("DELETE FROM message WHERE id IN (SELECT id FROM poll WHERE question LIKE 'E2E %')")
         # Neuigkeiten früherer Läufe (E2E und Pytest) entfernen; die Kommentare löscht der Trigger mit
         conn.execute("DELETE FROM news_post WHERE title LIKE 'E2E %' OR title LIKE 'Pytest-%'")
         # Blockaden aus Tests entfernen (nur die des Seeds bleibt: Ole blockiert Eva)
         conn.execute("DELETE FROM member_block WHERE NOT (member_id = %s AND blocked_member_id = %s)",
                      (stable("member", PERSONAS["ole"][0]), stable("member", PERSONAS["eva"][0])))
         for key, title, cap, wl in [("limit", "E2E Kapazität", 1, True), ("ablehnung", "E2E Ablehnung", 1, False),
-                                    ("latenz", "E2E Latenz", None, True)]:
+                                    ("latenz", "E2E Latenz", None, True), ("mitfahrt", "E2E Mitfahrt", None, True)]:
             eid = stable("e2e", run, key)
             conn.execute("""INSERT INTO event
                                 (id, title, local_start, duration_min, visibility, capacity, waitlist, created_by)
@@ -1007,6 +1229,10 @@ if __name__ == "__main__":
             profiles_fixture()
         case ["notifications"]:
             notifications_fixture()
+        case ["rides"]:
+            rides_fixture()
+        case ["polls"]:
+            polls_fixture()
         case ["news"]:
             news_fixture()
         case _:
@@ -1014,6 +1240,8 @@ if __name__ == "__main__":
             rudel_fixture()
             events_fixture()
             chats_fixture()
+            rides_fixture()
             profiles_fixture()
             notifications_fixture()
+            polls_fixture()
             news_fixture()

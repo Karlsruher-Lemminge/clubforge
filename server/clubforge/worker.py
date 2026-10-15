@@ -22,16 +22,18 @@ from .ids import uuid7
 from .news import publish_due
 from .notify import notifications, reminders_once
 from .outbox import emit
+from .polls import polls_once
+from .rides import consume as rides
 
 log = logging.getLogger("clubforge.worker")
 BATCH = 500
 
 
 # ---------------------------------------------------------------- Consumer
-# `notifications` (Regel-Matrix, SPEC.md § 5) steht in notify.py
+# `notifications` (Regel-Matrix, SPEC.md § 5) steht in notify.py, `rides` (Terminabsage → Fahrten) in rides.py
 
 
-CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications}
+CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides}
 
 
 def dispatch_once() -> int:
@@ -143,6 +145,7 @@ def main() -> None:
                 last_window = time.time()
             if time.time() - last_reminders > 60:
                 reminders_once()
+                polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
                 last_reminders = time.time()
             # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
             if publish_due():

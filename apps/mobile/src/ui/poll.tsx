@@ -1,0 +1,416 @@
+/**
+ * Umfragen und Terminfindung (F-POLL): die Umfrage in der Nachricht, die Ergebnis-Matrix und der Abschnitt
+ * „Offene Umfragen“ der Startseite. Abstimmen ist optimistisch und offline möglich; beenden, wieder öffnen und
+ * „Termin anlegen“ brauchen eine Verbindung. „Ergebnis nach eigener Stimme“ setzt nur die App durch (AGENTS.md).
+ */
+import {
+  addPollOption,
+  ANSWER_LABEL,
+  berlinIso,
+  bestOption,
+  fmtDay,
+  fmtTime,
+  localDate,
+  optionLabel,
+  parseCounts,
+  type PollAnswer,
+  type PollCounts,
+  POLL_MAX_OPTIONS,
+  resultsShown,
+  votePoll,
+} from '@clubforge/core';
+import { usePowerSync } from '@powersync/react';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { chatTitle, type OpenPollRow, type PollOptionRow, type PollRow, type PollVoteRow, useOpenPolls, usePoll, usePollOptions, usePollVotes } from '../data';
+import { errorText, runOnline } from '../online';
+import { useMe, useSession } from '../session';
+import { FS } from './fonts';
+import { Check } from './icons';
+import { Avatar, Button, Group, ListRow, Muted, Row, Section, StatusPill, Text, TextInput } from './kit';
+import { focusRing, statusColor, type Theme, useTheme } from './theme';
+
+const ANSWERS: PollAnswer[] = ['yes', 'maybe', 'no'];
+const ANSWER_STATUS: Record<PollAnswer, 'going' | 'maybe' | 'declined'> = { yes: 'going', maybe: 'maybe', no: 'declined' };
+const MATRIX_MARK: Record<PollAnswer, string> = { yes: '✓', maybe: '(✓)', no: '✗' };
+
+/** Zahlen aus den Stimmen auf dem Gerät, falls `poll_result` (noch) fehlt; nur bei nicht anonymen Umfragen vollständig. */
+function countVotes(votes: PollVoteRow[]): PollCounts {
+  const out: PollCounts = {};
+  for (const v of votes) (out[v.option_id] ??= { yes: 0, maybe: 0, no: 0 })[v.answer] += 1;
+  return out;
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** `readOnly`: Abstimmen nicht (mehr) möglich, z. B. nach dem Aussteigen aus der Fahrt (der Server entscheidet). */
+export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnly?: boolean }) {
+  const t = useTheme();
+  const db = usePowerSync();
+  const me = useMe();
+  const { auth } = useSession();
+  const { poll } = usePoll(pollId);
+  const { data: options } = usePollOptions(pollId);
+  const { data: votes } = usePollVotes(pollId);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [matrix, setMatrix] = useState(false);
+
+  const mine = useMemo(() => Object.fromEntries(votes.filter((v) => v.member_id === me).map((v) => [v.option_id, v.answer])) as Record<string, PollAnswer>, [votes, me]);
+  if (!poll) return <Muted>Umfrage wird geladen …</Muted>;
+
+  const closed = !!poll.closed_at || (!!poll.deadline && poll.deadline <= new Date().toISOString());
+  const frozen = closed || readOnly;
+  const voted = Object.keys(mine).length > 0;
+  const shown = resultsShown(poll.results_visibility, voted, closed);
+  const counts = poll.counts !== null ? parseCounts(poll.counts) : countVotes(votes);
+  const voters = poll.voters ?? new Set(votes.map((v) => v.member_id)).size;
+  const creator = poll.created_by === me;
+  const scheduling = poll.kind === 'scheduling';
+  const best = scheduling && shown ? bestOption(options.map((o) => o.id), counts) : null;
+
+  const vote = (next: Record<string, PollAnswer>) => {
+    if (frozen) return;
+    setError(null);
+    void votePoll(db, me, poll.id, Object.entries(next).map(([option_id, answer]) => ({ option_id, answer })));
+  };
+  const pick = (optionId: string) => {
+    if (poll.multi) {
+      const next = { ...mine };
+      if (next[optionId]) delete next[optionId];
+      else next[optionId] = 'yes';
+      vote(next);
+    } else {
+      vote(mine[optionId] ? {} : { [optionId]: 'yes' });
+    }
+  };
+  const answer = (optionId: string, a: PollAnswer) => {
+    const next = { ...mine };
+    if (next[optionId] === a) delete next[optionId];
+    else next[optionId] = a;
+    vote(next);
+  };
+  const toggleClosed = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await runOnline(auth, closed ? 'poll.reopen' : 'poll.close', { poll_id: poll.id });
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const meta = [
+    scheduling ? 'Terminfindung' : poll.multi ? 'Mehrfachauswahl' : 'Umfrage',
+    poll.anonymous ? 'anonym' : '',
+    closed ? 'beendet' : poll.deadline ? `bis ${fmtDay(poll.deadline)}, ${fmtTime(poll.deadline)}` : '',
+  ].filter(Boolean);
+  const hidden = !shown ? (poll.results_visibility === 'after_vote' ? 'Ergebnis nach deiner Stimme' : 'Ergebnis nach Ende der Umfrage') : null;
+
+  return (
+    <View testID="poll" style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }, t.shadow]}>
+      <Text style={{ color: t.muted, fontSize: FS.xs, fontWeight: '700', textTransform: 'uppercase' }}>{meta.join(' · ')}</Text>
+      <Text testID="poll-question" style={{ color: t.text, fontSize: FS.md, fontWeight: '900' }}>
+        {poll.question}
+      </Text>
+      <View style={{ gap: 8 }}>
+        {options.map((o, i) =>
+          scheduling ? (
+            <SchedulingOption key={o.id} o={o} i={i} t={t} mine={mine[o.id]} counts={counts} shown={shown} best={best === o.id} closed={frozen} onAnswer={answer} poll={poll} creator={creator} />
+          ) : (
+            <ChoiceOption
+              key={o.id}
+              o={o}
+              i={i}
+              t={t}
+              multi={!!poll.multi}
+              selected={!!mine[o.id]}
+              count={counts[o.id]?.yes ?? 0}
+              voters={voters}
+              shown={shown}
+              closed={frozen}
+              who={poll.anonymous ? [] : votes.filter((v) => v.option_id === o.id)}
+              onPick={pick}
+            />
+          ),
+        )}
+      </View>
+      {scheduling && shown && voters > 0 ? (
+        <Button testID="poll-matrix-toggle" kind="ghost" label={matrix ? 'Ergebnis-Matrix ausblenden' : 'Ergebnis-Matrix anzeigen'} onPress={() => setMatrix(!matrix)} />
+      ) : null}
+      {matrix && shown ? <Matrix options={options} votes={votes} best={best} t={t} /> : null}
+      {!frozen && (creator || poll.allow_add_options) && poll.option_count < POLL_MAX_OPTIONS ? <AddOption pollId={poll.id} scheduling={scheduling} /> : null}
+      <Row style={{ flexWrap: 'wrap', gap: 8 }}>
+        <Muted testID="poll-voters" style={{ flex: 1 }}>
+          {shown ? plural(voters, 'Stimme', 'Stimmen') : hidden}
+          {poll.pending > 0 ? ', wird gesendet' : ''}
+        </Muted>
+        {creator ? <Button testID={closed ? 'poll-reopen' : 'poll-close'} kind="secondary" label={closed ? 'Wieder öffnen' : 'Beenden'} disabled={busy} onPress={() => void toggleClosed()} /> : null}
+      </Row>
+      {error ? <Muted testID="poll-error" style={{ color: t.danger }}>{error}</Muted> : null}
+    </View>
+  );
+}
+
+function ChoiceOption({
+  o,
+  i,
+  t,
+  multi,
+  selected,
+  count,
+  voters,
+  shown,
+  closed,
+  who,
+  onPick,
+}: {
+  o: PollOptionRow;
+  i: number;
+  t: Theme;
+  multi: boolean;
+  selected: boolean;
+  count: number;
+  voters: number;
+  shown: boolean;
+  closed: boolean;
+  who: PollVoteRow[];
+  onPick: (id: string) => void;
+}) {
+  const pct = shown && voters > 0 ? Math.round((100 * count) / voters) : 0;
+  return (
+    <Pressable
+      testID={`poll-option-${i}`}
+      accessibilityRole={multi ? 'checkbox' : 'radio'}
+      accessibilityState={{ checked: selected, disabled: closed }}
+      accessibilityLabel={`${optionLabel(o)}${shown ? `, ${count} Stimmen` : ''}`}
+      disabled={closed}
+      onPress={() => onPick(o.id)}
+      style={({ pressed, ...st }) => [styles.option, { borderColor: selected ? t.primary : t.border }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.8 }]}
+    >
+      {shown ? <View style={[styles.bar, { width: `${pct}%`, backgroundColor: t.surface2 }]} /> : null}
+      <Row style={{ gap: 8 }}>
+        <View style={[multi ? styles.box : styles.radio, { borderColor: selected ? t.primary : t.muted, backgroundColor: selected ? t.primary : 'transparent' }]}>
+          {selected ? <Check size={12} color={t.onPrimary} strokeWidth={3} /> : null}
+        </View>
+        <Text style={{ flex: 1, color: t.text, fontSize: FS.md }}>{optionLabel(o)}</Text>
+        {shown ? (
+          <Text testID={`poll-count-${i}`} style={{ color: t.text, fontWeight: '700', fontSize: FS.sm }}>
+            {count}
+          </Text>
+        ) : null}
+      </Row>
+      {shown && who.length ? (
+        <Row style={{ gap: 2, paddingLeft: 26 }}>
+          {who.slice(0, 6).map((v) => (
+            <Avatar key={v.id} name={v.display_name} color={v.avatar_color} size={20} id={v.member_id} />
+          ))}
+          {who.length > 6 ? <Muted>+{who.length - 6}</Muted> : null}
+        </Row>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function SchedulingOption({
+  o,
+  i,
+  t,
+  mine,
+  counts,
+  shown,
+  best,
+  closed,
+  onAnswer,
+  poll,
+  creator,
+}: {
+  o: PollOptionRow;
+  i: number;
+  t: Theme;
+  mine: PollAnswer | undefined;
+  counts: PollCounts;
+  shown: boolean;
+  best: boolean;
+  closed: boolean;
+  onAnswer: (id: string, a: PollAnswer) => void;
+  poll: PollRow;
+  creator: boolean;
+}) {
+  const c = counts[o.id] ?? { yes: 0, maybe: 0, no: 0 };
+  const createEvent = () => {
+    // Formular vorbelegen (F-POLL-02 AK4): Titel, Datum und Zeit der Option, Rudel der Unterhaltung
+    const start = o.starts_at ?? new Date().toISOString();
+    const duration = o.ends_at ? Math.round((Date.parse(o.ends_at) - Date.parse(start)) / 60_000) : 90;
+    const q = new URLSearchParams({
+      poll: poll.id,
+      option: o.id,
+      title: poll.question,
+      date: localDate(start),
+      time: o.all_day ? '18:00' : fmtTime(start),
+      duration: String(duration),
+      ...(poll.rudel_id && poll.conv_kind !== 'dm' ? { rudel: poll.rudel_id } : {}),
+    });
+    router.push(`/termin/neu?${q.toString()}` as never);
+  };
+  return (
+    <View testID={`poll-date-${i}`} style={[styles.option, { borderColor: best ? t.primary : t.border, borderWidth: best ? 2 : 1 }]}>
+      <Row style={{ gap: 8, flexWrap: 'wrap' }}>
+        <Text style={{ flex: 1, color: t.text, fontSize: FS.md, fontWeight: '700' }}>{optionLabel(o)}</Text>
+        {best ? <StatusPill testID="poll-best" label="Beste Option" color={t.primary} /> : null}
+      </Row>
+      <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+        {ANSWERS.map((a) => {
+          const on = mine === a;
+          const color = statusColor(t, ANSWER_STATUS[a]);
+          return (
+            <Pressable
+              key={a}
+              testID={`poll-answer-${i}-${a}`}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on, disabled: closed }}
+              disabled={closed}
+              onPress={() => onAnswer(o.id, a)}
+              style={({ pressed, ...st }) => [
+                styles.answer,
+                { borderColor: color, backgroundColor: on ? color : t.surface },
+                (st as { focused?: boolean }).focused && focusRing(t),
+                pressed && { opacity: 0.8 },
+                closed && { opacity: 0.5 },
+              ]}
+            >
+              <Text style={{ color: on ? t.onStatus : t.text, fontWeight: '700', fontSize: FS.sm }}>{ANSWER_LABEL[a]}</Text>
+            </Pressable>
+          );
+        })}
+      </Row>
+      {shown ? (
+        <Muted testID={`poll-tally-${i}`}>
+          {c.yes} Ja · {c.maybe} Wenn nötig · {c.no} Nein
+        </Muted>
+      ) : null}
+      {creator && shown ? <Button testID={`poll-event-${i}`} kind="secondary" label="Termin anlegen" onPress={createEvent} /> : null}
+    </View>
+  );
+}
+
+/** Ergebnis-Matrix (F-POLL-02 AK3): Personen × Optionen, die beste Option hervorgehoben. */
+function Matrix({ options, votes, best, t }: { options: PollOptionRow[]; votes: PollVoteRow[]; best: string | null; t: Theme }) {
+  const people = useMemo(() => {
+    const map = new Map<string, { name: string; answers: Record<string, PollAnswer> }>();
+    for (const v of votes) {
+      const p = map.get(v.member_id) ?? { name: v.display_name ?? 'Unbekannt', answers: {} };
+      p.answers[v.option_id] = v.answer;
+      map.set(v.member_id, p);
+    }
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  }, [votes]);
+  const cell = (id: string) => [styles.cell, id === best && { backgroundColor: t.surface2 }];
+  return (
+    <ScrollView horizontal testID="poll-matrix">
+      <View>
+        <View style={styles.matrixRow}>
+          <Text style={[styles.nameCell, { color: t.muted, fontSize: FS.xs }]} />
+          {options.map((o) => (
+            <Text key={o.id} style={[cell(o.id), { color: t.text, fontSize: FS.xs, fontWeight: '700' }]}>
+              {optionLabel(o)}
+            </Text>
+          ))}
+        </View>
+        {people.map((p) => (
+          <View key={p.name} style={styles.matrixRow}>
+            <Text numberOfLines={1} style={[styles.nameCell, { color: t.text, fontSize: FS.sm }]}>
+              {p.name}
+            </Text>
+            {options.map((o) => {
+              const a = p.answers[o.id];
+              return (
+                <Text key={o.id} accessibilityLabel={a ? ANSWER_LABEL[a] : 'keine Antwort'} style={[cell(o.id), { color: a ? statusColor(t, ANSWER_STATUS[a]) : t.muted, fontSize: FS.sm, fontWeight: '700' }]}>
+                  {a ? MATRIX_MARK[a] : '–'}
+                </Text>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+/** Option ergänzen (F-POLL-01 AK1): Text bzw. Datum (JJJJ-MM-TT) mit optionaler Uhrzeit. */
+function AddOption({ pollId, scheduling }: { pollId: string; scheduling: boolean }) {
+  const t = useTheme();
+  const db = usePowerSync();
+  const me = useMe();
+  const [open, setOpen] = useState(false);
+  const [label, setLabel] = useState('');
+  const [time, setTime] = useState('');
+  if (!open) return <Button testID="poll-add-option" kind="ghost" label="Option hinzufügen" onPress={() => setOpen(true)} />;
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(label);
+  const validTime = time === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+  const valid = scheduling ? validDate && validTime : label.trim().length > 0 && label.trim().length <= 100;
+  const add = () => {
+    if (!valid) return;
+    void addPollOption(
+      db,
+      me,
+      pollId,
+      scheduling
+        ? { label: '', starts_at: berlinIso(label, time || '00:00'), ends_at: null, all_day: time === '' }
+        : { label: label.trim(), starts_at: null, ends_at: null, all_day: false },
+    );
+    setLabel('');
+    setTime('');
+    setOpen(false);
+  };
+  const input = [styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.bg }];
+  return (
+    <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+      <TextInput testID="poll-add-input" value={label} onChangeText={setLabel} placeholder={scheduling ? 'Datum JJJJ-MM-TT' : 'Neue Option'} placeholderTextColor={t.muted} style={[input, { flex: 1, minWidth: 140 }]} />
+      {scheduling ? <TextInput testID="poll-add-time" value={time} onChangeText={setTime} placeholder="HH:MM (optional)" placeholderTextColor={t.muted} style={[input, { width: 130 }]} /> : null}
+      <Button testID="poll-add-submit" label="Hinzufügen" disabled={!valid} onPress={add} />
+    </Row>
+  );
+}
+
+function where(p: OpenPollRow): string {
+  return chatTitle({ kind: p.conv_kind, subject: p.subject, rudel_name: p.rudel_name, event_title: p.event_title, event_start: null, dm_names: p.dm_names });
+}
+
+/** Startseite (F-HOME AK5): offene Umfragen, bei denen ich noch nicht abgestimmt habe. Ohne solche bleibt der Abschnitt weg. */
+export function OpenPolls() {
+  const { data } = useOpenPolls();
+  if (!data.length) return null;
+  return (
+    <Section title="Offene Umfragen" testID="open-polls">
+      <Group>
+        {data.map((p) => (
+          <ListRow
+            key={p.id}
+            testID={`open-poll-${p.id}`}
+            title={p.question}
+            subtitle={[p.kind === 'scheduling' ? 'Terminfindung' : null, where(p), p.deadline ? `bis ${fmtDay(p.deadline)}, ${fmtTime(p.deadline)}` : null].filter(Boolean).join(' · ')}
+            onPress={() => router.push(`/chats/${p.conversation_id}` as never)}
+          />
+        ))}
+      </Group>
+    </Section>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 10, width: 340, maxWidth: '100%' },
+  option: { borderWidth: 1, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, gap: 6, overflow: 'hidden' },
+  bar: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  box: { width: 18, height: 18, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  answer: { minHeight: 32, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 12, justifyContent: 'center' },
+  matrixRow: { flexDirection: 'row', alignItems: 'center' },
+  nameCell: { width: 110, paddingVertical: 4, paddingRight: 6 },
+  cell: { width: 92, paddingVertical: 4, paddingHorizontal: 4, textAlign: 'center' },
+  input: { minHeight: 40, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 10, fontSize: FS.md },
+});

@@ -5,6 +5,7 @@
 import type { AbstractPowerSyncDatabase, Transaction } from '@powersync/common';
 
 import { stableId, uuid7 } from './ids';
+import { applyVote, parseCounts, pollVoteId, type PollAnswer, type PollKind, type PollResultsVisibility } from './polls';
 import type { FieldInput, ProfileField, ProfileVisibility } from './profile';
 
 /** Erlaubte Fristen für selbstlöschende Nachrichten in Tagen (F-CHAT-09 AK1) */
@@ -29,6 +30,8 @@ export interface CommandPayloads {
     mention_all?: boolean;
     /** nur beim ersten Beitrag in den Event-Chat: der Server legt die Unterhaltung an */
     occurrence_id?: string;
+    /** ebenso für den Fahrt-Chat (F-RIDE-04) */
+    ride_id?: string;
   };
   'message.edit': { id: string; body: string; mention_ids?: string[]; mention_all?: boolean };
   'message.delete': { id: string };
@@ -41,7 +44,7 @@ export interface CommandPayloads {
   'conversation.set_notify_level': { conversation_id: string; level: NotifyLevel | null };
   'conversation.archive_for_me': { conversation_id: string; archived: boolean };
   /** Online-only (SPEC-v2 § 4.5): `ttl_days` null = aus; `occurrence_id` nur, wenn der Event-Chat noch nicht existiert */
-  'conversation.set_message_ttl': { conversation_id: string; ttl_days: MessageTtlDays | null; occurrence_id?: string };
+  'conversation.set_message_ttl': { conversation_id: string; ttl_days: MessageTtlDays | null; occurrence_id?: string; ride_id?: string };
   'member.block': { member_id: string };
   'member.unblock': { member_id: string };
   'reaction.set': { message_id: string; emoji: string; on: boolean };
@@ -83,9 +86,50 @@ export interface CommandPayloads {
   'rudel_notification_pref.set': { rudel_id: string; subscribe_new_topics: boolean };
   /** `reminder_min`: null = Standard (2 h), 0 = aus */
   'event_notification_pref.set': { event_id: string; notify_new_occurrences: boolean; reminder_min: number | null };
+  /** Mitfahrten (F-RIDE): Zeiten als ISO mit Z; `return_at` null = keine Rückfahrt (rein informativ) */
+  'ride.offer': {
+    id: string;
+    occurrence_id: string;
+    depart_at: string;
+    meeting_point: string;
+    place_id?: string | null;
+    seats: number;
+    note?: string | null;
+    return_at?: string | null;
+  };
+  /** Nur die angegebenen Felder ändern sich */
+  'ride.update': { ride_id: string; depart_at?: string; meeting_point?: string; place_id?: string | null; seats?: number; note?: string | null; return_at?: string | null };
+  'ride.cancel': { ride_id: string; reason?: string | null };
+  'ride.join': { ride_id: string };
+  'ride.leave': { ride_id: string };
+  'ride.remove_passenger': { ride_id: string; member_id: string };
   'notification.mark_read': { notification_id: string };
   /** `up_to`: Zeitpunkt der neuesten gesehenen Zeile; später eingetroffene bleiben ungelesen */
   'notification.mark_all_read': { up_to?: string };
+  /** Umfrage als Nachricht (F-POLL): `id` ist zugleich die Nachricht; `occurrence_id`/`ride_id` nur für den ersten Beitrag im Event- bzw. Fahrt-Chat */
+  'poll.create': {
+    id: string;
+    conversation_id: string;
+    occurrence_id?: string;
+    ride_id?: string;
+    kind: PollKind;
+    question: string;
+    options: PollOptionInput[];
+    multi: boolean;
+    allow_add_options: boolean;
+    anonymous: boolean;
+    results_visibility: PollResultsVisibility;
+    deadline: string | null;
+    remind_before_deadline: boolean;
+  };
+  /** Vollständige Auswahl, ersetzt die bisherige; leer = Stimme zurückziehen */
+  'poll.vote': { poll_id: string; choices: { option_id: string; answer: PollAnswer }[] };
+  'poll.add_option': { poll_id: string; option: PollOptionInput };
+  /** Online-only (SPEC-v2 § 4.5) */
+  'poll.close': { poll_id: string };
+  'poll.reopen': { poll_id: string };
+  /** Online-only: Termin aus einer Option der Terminfindung, `event` wie bei event.create */
+  'poll.create_event': { poll_id: string; option_id: string; commit_yes: boolean; event: Record<string, unknown> };
   /** Neuigkeiten (F-NEWS): online-only außer `news.set_reaction`. „Wichtig“ verlangt die bestätigte Empfängerzahl. */
   'news.create': NewsInput & { id: string; publish?: NewsPublishMode; publish_at?: string | null; confirm_recipients?: number | null };
   'news.update': NewsInput & { news_post_id: string; publish?: NewsPublishMode | null; publish_at?: string | null; confirm_recipients?: number | null };
@@ -103,6 +147,15 @@ export interface NewsInput {
   pinned_until: string | null;
   important: boolean;
   comments_enabled: boolean;
+}
+
+/** Option einer Umfrage; bei Terminfindung `starts_at` (ISO mit Z), optional `ends_at` (Zeitspanne) oder `all_day`. */
+export interface PollOptionInput {
+  id: string;
+  label: string;
+  starts_at: string | null;
+  ends_at: string | null;
+  all_day: boolean;
 }
 export type CommandName = keyof CommandPayloads;
 
@@ -171,6 +224,8 @@ export interface SendOptions {
   mentionAll?: boolean;
   /** Termin, wenn `conversationId` der (noch nicht vorhandene) Event-Chat ist */
   occurrenceId?: string;
+  /** Fahrt, wenn `conversationId` der (noch nicht vorhandene) Fahrt-Chat ist */
+  rideId?: string;
   /** Neuigkeit, wenn `conversationId` die (noch nicht vorhandene) Kommentar-Unterhaltung ist */
   newsPostId?: string;
 }
@@ -187,6 +242,14 @@ export async function sendMessage(db: AbstractPowerSyncDatabase, me: string, con
         await tx.execute(
           "INSERT INTO conversation (id, kind, occurrence_id, locked, admins_only_post, created_by, participant_ids, created_at) VALUES (?, 'event', ?, 0, 0, ?, '[]', ?)",
           [conversationId, opts.occurrenceId, me, now],
+        );
+      }
+    } else if (opts.rideId) {
+      const conv = await tx.getOptional('SELECT id FROM conversation WHERE id = ?', [conversationId]);
+      if (!conv) {
+        await tx.execute(
+          "INSERT INTO conversation (id, kind, ride_id, locked, admins_only_post, created_by, participant_ids, created_at) VALUES (?, 'ride', ?, 0, 0, ?, ?, ?)",
+          [conversationId, opts.rideId, me, JSON.stringify([me]), now],
         );
       }
     }
@@ -215,6 +278,7 @@ export async function sendMessage(db: AbstractPowerSyncDatabase, me: string, con
         ...(opts.mentionIds?.length ? { mention_ids: opts.mentionIds } : {}),
         ...(opts.mentionAll ? { mention_all: true } : {}),
         ...(opts.occurrenceId ? { occurrence_id: opts.occurrenceId } : {}),
+        ...(opts.rideId ? { ride_id: opts.rideId } : {}),
         ...(opts.newsPostId ? { news_post_id: opts.newsPostId } : {}),
       },
       id,
@@ -396,6 +460,74 @@ export async function setReaction(db: AbstractPowerSyncDatabase, me: string, mes
       await tx.execute('DELETE FROM message_reaction WHERE id = ?', [id]);
     }
     await enqueue(tx, 'reaction.set', { message_id: messageId, emoji, on }, messageId);
+  });
+}
+
+// ---------------------------------------------------------------- Mitfahrten (F-RIDE)
+
+export const ridePassengerId = (rideId: string, memberId: string): string => stableId('ride_passenger', rideId, memberId);
+
+export type RideInput = Omit<CommandPayloads['ride.offer'], 'id' | 'occurrence_id'>;
+
+/**
+ * Fahrt anbieten (F-RIDE-01), auch offline: Sie erscheint sofort; lehnt der Server ab (z. B. schon eine aktive Fahrt),
+ * nimmt der Sync sie zurück. `commit` sagt zugleich „Dabei“ zu (AK3), als eigener Command wie im Termin.
+ */
+export async function offerRide(db: AbstractPowerSyncDatabase, me: string, occurrenceId: string, input: RideInput, commit = false): Promise<string> {
+  const id = uuid7();
+  await db.writeTransaction(async (tx) => {
+    await tx.execute(
+      "INSERT INTO ride (id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats, note, return_at, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)",
+      [id, occurrenceId, me, input.depart_at, input.meeting_point, input.place_id ?? null, input.seats, input.note ?? null, input.return_at ?? null, nowIso()],
+    );
+    await enqueue(tx, 'ride.offer', { id, occurrence_id: occurrenceId, ...input }, id);
+  });
+  if (commit) await setCommitment(db, me, occurrenceId, 'going');
+  return id;
+}
+
+/** Fahrt ändern (F-RIDE-03 AK1); weniger Plätze als Mitfahrende lehnt der Server ab. */
+export async function updateRide(db: AbstractPowerSyncDatabase, payload: CommandPayloads['ride.update']) {
+  await db.writeTransaction(async (tx) => {
+    const { ride_id, ...fields } = payload;
+    const cols = Object.keys(fields) as (keyof typeof fields)[];
+    if (cols.length) await tx.execute(`UPDATE ride SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, [...cols.map((c) => fields[c] ?? null), ride_id]);
+    await enqueue(tx, 'ride.update', payload, ride_id);
+  });
+}
+
+/** Fahrt absagen (F-RIDE-03 AK2): bleibt mit „abgesagt“ sichtbar. */
+export async function cancelRide(db: AbstractPowerSyncDatabase, rideId: string, reason: string | null) {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute("UPDATE ride SET status = 'cancelled', cancel_reason = ?, cancelled_at = ? WHERE id = ?", [reason, nowIso(), rideId]);
+    await enqueue(tx, 'ride.cancel', { ride_id: rideId, reason }, rideId);
+  });
+}
+
+/**
+ * Mitfahren (F-RIDE-02 AK2): Der Platz erscheint sofort, vergeben wird er nur auf dem Server. Ist die Fahrt inzwischen
+ * voll, lehnt er ab, der Sync nimmt den Platz zurück und die App zeigt den Grund.
+ */
+export async function joinRide(db: AbstractPowerSyncDatabase, me: string, rideId: string) {
+  await db.writeTransaction(async (tx) => {
+    const id = ridePassengerId(rideId, me);
+    if (!(await tx.getOptional('SELECT id FROM ride_passenger WHERE id = ?', [id])))
+      await tx.execute('INSERT INTO ride_passenger (id, ride_id, member_id, joined_at) VALUES (?, ?, ?, ?)', [id, rideId, me, nowIso()]);
+    await enqueue(tx, 'ride.join', { ride_id: rideId }, rideId);
+  });
+}
+
+export async function leaveRide(db: AbstractPowerSyncDatabase, me: string, rideId: string) {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute('DELETE FROM ride_passenger WHERE id = ?', [ridePassengerId(rideId, me)]);
+    await enqueue(tx, 'ride.leave', { ride_id: rideId }, rideId);
+  });
+}
+
+export async function removePassenger(db: AbstractPowerSyncDatabase, rideId: string, memberId: string) {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute('DELETE FROM ride_passenger WHERE id = ?', [ridePassengerId(rideId, memberId)]);
+    await enqueue(tx, 'ride.remove_passenger', { ride_id: rideId, member_id: memberId }, rideId);
   });
 }
 
@@ -716,6 +848,99 @@ export async function markAllNotificationsRead(db: AbstractPowerSyncDatabase, me
   });
 }
 
+// ------------------------------------------------------------------ Umfragen (F-POLL)
+
+export type PollInput = Omit<CommandPayloads['poll.create'], 'id' | 'conversation_id' | 'occurrence_id' | 'options'> & {
+  options: Omit<PollOptionInput, 'id'>[];
+};
+
+async function insertOption(tx: Transaction, pollId: string, me: string, o: PollOptionInput, sort: number) {
+  await tx.execute(
+    'INSERT INTO poll_option (id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [o.id, pollId, o.label, o.starts_at, o.ends_at, o.all_day ? 1 : 0, sort, me, nowIso()],
+  );
+}
+
+/**
+ * Umfrage anlegen (F-POLL-01/02): Nachricht und Umfrage erscheinen sofort, auch offline. Wie bei Nachrichten entsteht ein
+ * noch fehlender Event-Chat auf dem Server (`occurrenceId`).
+ */
+export async function createPoll(db: AbstractPowerSyncDatabase, me: string, conversationId: string, input: PollInput, chat: Pick<SendOptions, 'occurrenceId' | 'rideId'> = {}) {
+  const { occurrenceId, rideId } = chat;
+  const id = uuid7();
+  const options = input.options.map((o) => ({ ...o, id: uuid7() }));
+  const question = input.question.trim();
+  await db.writeTransaction(async (tx) => {
+    const now = nowIso();
+    if (occurrenceId && !(await tx.getOptional('SELECT id FROM conversation WHERE id = ?', [conversationId]))) {
+      await tx.execute(
+        "INSERT INTO conversation (id, kind, occurrence_id, locked, admins_only_post, created_by, participant_ids, created_at) VALUES (?, 'event', ?, 0, 0, ?, '[]', ?)",
+        [conversationId, occurrenceId, me, now],
+      );
+    } else if (rideId && !(await tx.getOptional('SELECT id FROM conversation WHERE id = ?', [conversationId]))) {
+      await tx.execute(
+        "INSERT INTO conversation (id, kind, ride_id, locked, admins_only_post, created_by, participant_ids, created_at) VALUES (?, 'ride', ?, 0, 0, ?, ?, ?)",
+        [conversationId, rideId, me, JSON.stringify([me]), now],
+      );
+    }
+    await tx.execute(
+      "INSERT INTO message (id, conversation_id, author_id, body, mention_ids, moderation_state, created_at) VALUES (?, ?, ?, ?, '[]', 'none', ?)",
+      [id, conversationId, me, question, now],
+    );
+    await tx.execute('UPDATE conversation SET last_message_at = ? WHERE id = ?', [now, conversationId]);
+    await tx.execute(
+      'INSERT INTO poll (id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)',
+      [id, conversationId, me, input.kind, question, input.multi ? 1 : 0, input.allow_add_options ? 1 : 0, input.anonymous ? 1 : 0, input.results_visibility, input.deadline, input.remind_before_deadline ? 1 : 0, now],
+    );
+    for (const [i, o] of options.entries()) await insertOption(tx, id, me, o, i);
+    await enqueue(tx, 'poll.create', { ...input, question, options, id, conversation_id: conversationId, ...(occurrenceId ? { occurrence_id: occurrenceId } : {}), ...(rideId ? { ride_id: rideId } : {}) }, id);
+  });
+  return id;
+}
+
+/**
+ * Abstimmen (F-POLL-01 AK4, F-POLL-02 AK2): die vollständige Auswahl ersetzt die eigene bisherige. Optimistisch: eigene
+ * Stimmen und, falls auf dem Gerät, die Zahlen; der Server rechnet sie verbindlich neu. Offline möglich.
+ */
+export async function votePoll(db: AbstractPowerSyncDatabase, me: string, pollId: string, choices: { option_id: string; answer: PollAnswer }[]) {
+  await db.writeTransaction(async (tx) => {
+    const own = await tx.getAll<{ id: string; option_id: string; answer: PollAnswer }>('SELECT id, option_id, answer FROM poll_vote WHERE poll_id = ? AND member_id = ?', [pollId, me]);
+    const before = Object.fromEntries(own.map((v) => [v.option_id, v.answer]));
+    const after = Object.fromEntries(choices.map((c) => [c.option_id, c.answer]));
+    for (const v of own) if (!(v.option_id in after)) await tx.execute('DELETE FROM poll_vote WHERE id = ?', [v.id]);
+    for (const c of choices) {
+      if (!(c.option_id in before)) {
+        await tx.execute('INSERT INTO poll_vote (id, poll_id, option_id, member_id, answer, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [
+          pollVoteId(pollId, me, c.option_id),
+          pollId,
+          c.option_id,
+          me,
+          c.answer,
+          nowIso(),
+        ]);
+      } else if (before[c.option_id] !== c.answer) {
+        await tx.execute('UPDATE poll_vote SET answer = ?, updated_at = ? WHERE id = ?', [c.answer, nowIso(), pollVoteId(pollId, me, c.option_id)]);
+      }
+    }
+    const result = await tx.getOptional<{ counts: string; voters: number }>('SELECT counts, voters FROM poll_result WHERE id = ?', [pollId]);
+    if (result) {
+      const next = applyVote(parseCounts(result.counts), result.voters, before, after);
+      await tx.execute('UPDATE poll_result SET counts = ?, voters = ? WHERE id = ?', [JSON.stringify(next.counts), next.voters, pollId]);
+    }
+    await enqueue(tx, 'poll.vote', { poll_id: pollId, choices }, pollId);
+  });
+}
+
+/** Option ergänzen (F-POLL-01 AK1), wenn die Umfrage es erlaubt; erscheint sofort am Ende der Liste. */
+export async function addPollOption(db: AbstractPowerSyncDatabase, me: string, pollId: string, option: Omit<PollOptionInput, 'id'>) {
+  const full = { ...option, id: uuid7() };
+  await db.writeTransaction(async (tx) => {
+    const last = await tx.getOptional<{ n: number | null }>('SELECT max(sort) AS n FROM poll_option WHERE poll_id = ?', [pollId]);
+    await insertOption(tx, pollId, me, full, (last?.n ?? -1) + 1);
+    await enqueue(tx, 'poll.add_option', { poll_id: pollId, option: full }, pollId);
+  });
+  return full.id;
+}
 // ---------------------------------------------------------------- Neuigkeiten (F-NEWS)
 
 /** Kommentare zu einer Neuigkeit: deterministische ID wie der Event-Chat (server/clubforge/chats.py). */
