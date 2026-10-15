@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from . import auth, chats, commands, events, ical, mail, manifest, moderation, profile, push, search, version
+from . import auth, chats, commands, events, ical, mail, manifest, moderation, news, profile, push, search, version
 from .auth import CurrentPrincipal
 from .config import SERVER_VERSION
 from .db import tx
@@ -21,6 +21,7 @@ app.include_router(version.router)
 app.include_router(push.router)
 app.include_router(mail.router)
 app.include_router(moderation.router)
+app.include_router(news.router)
 
 
 @app.get("/api/v1/healthz")

@@ -39,6 +39,30 @@ mitgelieferten Betriebsdateien (`compose.yaml` u. a.) gehen dabei verloren. Eige
 Dauer: Minuten (Download des Images). Während der Migration und des Neustarts sind App und API kurz (Sekunden bis eine Minute)
 nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 
+## Wartung ankündigen
+
+Wer den Server für längere Zeit herunterfährt (Update, Umzug, Hardware), kündigt das vorher an. Die Apps synchronisieren das
+Wartungsfenster, zeigen ab 48 Stunden vorher einen Hinweis und während der Wartung „Wartungsarbeiten im Gange, voraussichtlich bis
+…“, auch ohne Verbindung. Lokale Daten bleiben lesbar, Zusagen und Nachrichten warten in der Warteschlange; niemand wird abgemeldet.
+Ist der Server aus, antwortet Caddy für die API mit einer 503-Antwort und `Retry-After`, die Web-App selbst bleibt erreichbar.
+
+In der App: **Profil › Wartung und Hinweise** (nur Vereins-Admins). Dort gibt es auch Systemhinweise für alle (Text, Info oder
+Warnung, optional mit Ablauf). Auf dem Server:
+
+```bash
+sudo -u clubforge ./maintenance.sh add --start "2026-10-20 22:00" --end "2026-10-20 23:00" --message "Umzug auf neuen Server"
+sudo -u clubforge ./maintenance.sh list
+sudo -u clubforge ./maintenance.sh close <id>    # vorzeitig beenden
+sudo -u clubforge ./maintenance.sh cancel <id>   # absagen
+```
+
+Zeiten gelten in der Vereinszeit (Europe/Berlin); `now`, `+10m` und `+2h` gehen auch. `--notify` schreibt allen Mitgliedern
+zusätzlich einen Eintrag in die Glocke. Herunterfahren erst zum Beginn: Bis dahin arbeitet der Server normal.
+
+`update.sh --announce 10m` legt vor dem Update ein Fenster ab „jetzt + 10 Minuten“ an (30 Minuten lang), wartet so lange, damit
+die Geräte es bekommen, und beendet es nach dem Update (auch bei Fehlern). Geräte, die in der Wartezeit nicht online waren,
+sehen nur die übliche Offline-Anzeige.
+
 ## Rückweg
 
 ```bash

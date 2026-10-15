@@ -81,10 +81,19 @@ def _stop_mail(member_id: UUID, rule_key: str) -> None:
             {"id": stable("notification_pref", member_id, rule_key), "m": member_id, "k": rule_key})
 
 
+# Mails einer Regel mit `mail_forced` (Neuigkeit „Wichtig“, SPEC.md § 5 „✓ (immer)“) lassen sich nicht abbestellen.
+# Der Kopf `List-Unsubscribe` bleibt trotzdem (Vorgabe der Mail-Anbieter); die Abmeldung erklärt das, statt eine
+# Einstellung zu speichern, die nichts bewirkt.
+FORCED_TEXT = ("Mails zu Neuigkeiten, die der Verein als „Wichtig“ markiert, gehen an alle in der Zielgruppe "
+               "und lassen sich nicht abbestellen.")
+
+
 @router.post("/unsubscribe")
 def unsubscribe(t: str) -> PlainTextResponse:
     """Ein-Klick-Abmeldung (RFC 8058): das Mailprogramm schickt `List-Unsubscribe=One-Click` als Formular."""
     member, key = read_unsubscribe_token(t)
+    if BY_KEY[key].mail_forced:
+        return PlainTextResponse(FORCED_TEXT)
     _stop_mail(member, key)
     return PlainTextResponse(f"Abgemeldet: {fmt(BY_KEY[key].label, settings.club.group)}")
 
@@ -95,6 +104,13 @@ def unsubscribe_page(t: str) -> HTMLResponse:
     nichts."""
     _, key = read_unsubscribe_token(t)
     label = fmt(BY_KEY[key].label, settings.club.group)
+    if BY_KEY[key].mail_forced:
+        return HTMLResponse(
+            '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+            "<title>Mails abbestellen</title>"
+            '<body style="font-family:sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem">'
+            f"<h1>Mails abbestellen</h1><p>{html.escape(FORCED_TEXT)}</p>"
+            "<p>Alle anderen Mails stellst du in der App unter Profil › Benachrichtigungen ein.</p></body></html>")
     return HTMLResponse(
         '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
         "<title>Mails abbestellen</title>"
@@ -118,13 +134,26 @@ def _one_line(s: str, n: int) -> str:
     return re.sub(r"\s+", " ", s).strip()[:n]
 
 
+# Mails mit dem ganzen Text („Wichtig“, F-NEWS-02); sonst gekürzt mit Hinweis auf die App
+FULL_TEXT = {"news_important"}
+BODY_MAX, FULL_TEXT_MAX = 1000, 10_000
+
+
+def _mail_body(rule_key: str, body: str | None) -> str:
+    b = (body or "").strip()
+    if rule_key in FULL_TEXT:
+        return b[:FULL_TEXT_MAX]
+    return b if len(b) <= BODY_MAX else b[:BODY_MAX].rstrip() + " … weiter in der App"
+
+
 def build_mail(*, to: str, member_id: UUID, rule_key: str, title: str, body: str | None, target_url: str | None
                ) -> EmailMessage:
     """Eine Benachrichtigungs-Mail (Text und HTML). Titel und Text stammen teils aus Nachrichten anderer Personen:
     Kopfzeilen bekommen sie nur einzeilig, im HTML werden sie maskiert."""
     path = target_url if target_url and target_url.startswith("/") else "/"
     ctx = {
-        "club": settings.club_name, "title": _one_line(title, 200), "body": (body or "").strip()[:1000],
+        "club": settings.club_name, "title": _one_line(title, 200), "body": _mail_body(rule_key, body),
+        "open_label": "In der App ansehen" if rule_key in FULL_TEXT else "In der App öffnen",
         "preheader": _one_line(body or title, 120), "open_url": settings.public_url + path,
         "settings_url": settings.public_url + "/profil/benachrichtigungen",
         "unsubscribe_url": unsubscribe_url(member_id, rule_key),

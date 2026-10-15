@@ -11,6 +11,7 @@ import {
   setEventNotificationPref,
   STATUS_LABEL,
 } from '@clubforge/core';
+import { occupancy } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
@@ -21,6 +22,7 @@ import { FAMILY, FS } from '../../src/ui/fonts';
 import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
 import { Avatar, Body, Chip, EmptyState, Group, GroupChips, IconButton, ListRow, Loading, NavyHeader, RsvpBar, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
 import { RidesSection } from '../../src/ui/rides';
+import { GuestList, MyGuests } from '../../src/ui/guests';
 import { statusColor, useTheme } from '../../src/ui/theme';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -102,9 +104,10 @@ export default function OccurrenceScreen() {
           }
         >
           <RsvpBar options={options} value={o.my_status} onSelect={answer} disabled={!!o.cancelled_at} isDisabled={(s) => closed && s !== 'declined'} />
+          <MyGuests o={o} />
           <Text testID="capacity" style={{ fontSize: FS.sm, color: t.muted }}>
-            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text }}>{o.going ?? 0}</Text>
-            {o.capacity ? ` von ${o.capacity}` : ''} dabei
+            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text }}>{occupancy(o.going, o.guests).taken}</Text>
+            {o.capacity ? ` von ${o.capacity}` : ''} dabei{occupancy(o.going, o.guests).guestsText}
             {o.maybe ? `, ${o.maybe} vielleicht` : ''}
             {o.waitlist ? `, ${o.waitlist} auf der Warteliste` : ''}
           </Text>
@@ -189,6 +192,7 @@ export default function OccurrenceScreen() {
               ))}
             </Group>
           )}
+          {hideList ? null : <GuestList occurrenceId={o.id} />}
         </Section>
       </Screen>
     </View>

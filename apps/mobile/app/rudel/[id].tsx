@@ -41,6 +41,7 @@ import { Chat } from '../../src/ui/chat';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Avatar, Badge, Button, Card, Chip, EmptyState, Group, ListRow, Loading, NavyHeader, Section, Segmented, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { ReportQueue } from '../../src/ui/report-queue';
+import { RudelNews } from '../../src/ui/news';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, iconEmoji, VISIBILITY } from '../../src/ui/rudel-meta';
 import { useTheme } from '../../src/ui/theme';
@@ -338,6 +339,7 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
 
   return (
     <Scroll testID="info-tab">
+      {member ? <RudelNews rudelId={rudel.id} /> : null}
       <View style={{ gap: 8, maxWidth: 720 }}>
         <Text testID="rudel-description" style={{ fontSize: FS.md, lineHeight: 22, color: t.text }}>
           {rudel.description || 'Keine Beschreibung.'}

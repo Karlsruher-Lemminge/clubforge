@@ -19,7 +19,9 @@ export default function MyReports() {
           return (
             <Card key={r.id} testID={`my-report-${r.target_id}`} style={{ maxWidth: 720, gap: 6 }}>
               <Text numberOfLines={2} style={{ fontSize: FS.md, color: t.text }}>
-                {r.target_type === 'member_profile' ? `Profil von ${r.target_text ?? 'unbekannt'}` : r.target_text || 'Nachricht'}
+                {r.target_type === 'member_profile'
+                  ? `Profil von ${r.target_text ?? 'unbekannt'}`
+                  : r.target_text || (r.target_type === 'news_post' ? 'Neuigkeit' : 'Nachricht')}
               </Text>
               <Muted>
                 {REPORT_REASON_LABEL[r.reason] ?? r.reason} · gemeldet am {fmtDay(r.created_at)}

@@ -30,6 +30,8 @@ interface EventFull {
   waitlist: boolean;
   allow_maybe: boolean;
   participants_visibility: 'all' | 'responsible';
+  allow_guests: boolean;
+  max_guests: number;
   generation: number;
   rudel_ids: string[];
   invitee_ids: string[];
@@ -115,6 +117,8 @@ export default function EditOccurrence() {
     waitlist: ev.waitlist,
     allow_maybe: ev.allow_maybe,
     participants_visibility: ev.participants_visibility,
+    allow_guests: ev.allow_guests,
+    max_guests: ev.max_guests,
   };
   const body = (fields: ReturnType<typeof toFields>) => ({ scope: scope === 'all' ? 'all' : 'this_and_following', occurrence_id: o.id, fields });
 

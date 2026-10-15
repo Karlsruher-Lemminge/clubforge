@@ -20,6 +20,7 @@ from .delivery import deliver_once
 from .events import materialize_all
 from .ids import uuid7
 from .moderation import moderation_once
+from .news import publish_due
 from .notify import notifications, reminders_once
 from .outbox import emit
 from .polls import polls_once
@@ -87,6 +88,10 @@ def refresh_windows() -> None:
                              AND deleted_at < now() - interval '30 days'"""))
         conn.execute(text("""UPDATE notification SET in_window = false, updated_at = now()
                              WHERE in_window AND created_at < now() - interval '90 days'"""))
+        # Gästenamen 3 Monate nach dem Termin entfernen (SPEC.md § 10); die Zahl der Gäste bleibt
+        conn.execute(text("""UPDATE commitment_guest g SET name = 'Gast', note = NULL, updated_at = now()
+                             FROM occurrence o WHERE o.id = g.occurrence_id AND o.end_at < now() - interval '3 months'
+                               AND (g.name <> 'Gast' OR g.note IS NOT NULL)"""))
 
 
 def expire_messages(batch: int = 1000) -> int:
@@ -144,10 +149,19 @@ def main() -> None:
                 refresh_windows()
                 last_window = time.time()
             if time.time() - last_reminders > 60:
+                try:  # eigener Block: ein Fehler hier hält die Termin-Erinnerungen nicht auf und umgekehrt
+                    polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
+                except Exception:
+                    log.exception("Fehler bei Fristende oder Erinnerung der Umfragen")
                 reminders_once()
-                polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
-                moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
+                try:
+                    moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
+                except Exception:
+                    log.exception("Fehler bei Eskalation oder Aufbewahrung der Meldungen")
                 last_reminders = time.time()
+            # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
+            if publish_due():
+                log.info("geplante Neuigkeiten veröffentlicht")
             n = dispatch_once()
             if n:
                 log.info("%d Ereignisse verteilt", n)

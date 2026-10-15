@@ -1,7 +1,7 @@
 /**
  * Regel-Matrix der Benachrichtigungen (SPEC.md § 5) für die Einstellungsseite: Schlüssel, Beschriftung und Standardwerte.
  * Spiegel von server/clubforge/notify_rules.py (RULES); beide Seiten gemeinsam ändern. Zeilen für Funktionen, die es
- * noch nicht gibt (Umfragen, Neuigkeiten, Meldungen), erscheinen erst mit ihnen. Begriffe des Vereins stehen
+ * noch nicht gibt (Meldungen), erscheinen erst mit ihnen. Begriffe des Vereins stehen
  * als Platzhalter (`{the.dat}`, siehe `fmtTerms`).
  */
 
@@ -15,6 +15,8 @@ export interface MatrixRow {
   mail: boolean;
   bell: boolean;
   hint?: string;
+  /** Kanal, den die Person nicht abschalten kann (Mail bei Neuigkeit „Wichtig“, Regel `mail_forced`) */
+  forced?: NotificationChannel;
 }
 
 const row = (key: string, group: string, label: string, ch: string, hint?: string): MatrixRow => ({
@@ -55,6 +57,9 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('report_escalated', 'Moderation', 'Meldung seit 48 h offen (Eskalation)', 'PMG', 'Nur für Vereins-Admins'),
   row('report_result', 'Moderation', 'Ergebnis meiner Meldung', 'G'),
   row('moderation_action', 'Moderation', 'Inhalt entfernt, Verwarnung oder Sperre', 'PMG'),
+  row('news_new', 'Neuigkeiten', 'Neue Neuigkeit', 'PG'),
+  { ...row('news_important', 'Neuigkeiten', 'Neuigkeit „Wichtig“', 'PMG', 'Die Mail kommt immer, auch wenn Mails abgeschaltet sind'), forced: 'mail' },
+  row('news_not_published', 'Neuigkeiten', 'Geplante Neuigkeit nicht veröffentlicht (Berechtigung fehlt)', 'G'),
 ];
 
 /** Abweichung einer Person je Kanal; undefined/null = Standard. */
@@ -67,6 +72,7 @@ export interface PrefRow {
 
 /** Wirksamer Wert eines Kanals: eigene Wahl, sonst Standard der Matrix. */
 export function effectiveChannel(r: MatrixRow, pref: PrefRow | undefined, channel: NotificationChannel): boolean {
+  if (r.forced === channel) return true;
   const own = pref?.[channel];
   return own === null || own === undefined ? r[channel] : own === 1;
 }

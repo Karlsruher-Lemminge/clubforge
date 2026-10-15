@@ -4,7 +4,7 @@
 
 Meldeziele stehen in `TARGETS` (je Ziel: Zuständigkeit, Kopie, Entfernen); ein neues Ziel ist ein Eintrag hier plus
 eine Zeile in `report_target_type` (Migration). Umfragen sind Nachrichten und werden als `message` gemeldet.
-Gemeldete Inhalte lesen und entfernen die Prüfenden über DEFINER-Funktionen (Migration 0018), weil sie die Unterhaltung
+Gemeldete Inhalte lesen und entfernen die Prüfenden über DEFINER-Funktionen (Migration 0021), weil sie die Unterhaltung
 oft nicht sehen (Direktnachricht, fremdes Rudel); die Funktionen prüfen selbst, ob die Person die Meldung bearbeitet.
 """
 
@@ -86,9 +86,10 @@ def _scope(conn: Connection, author: UUID | None, rudel_id: UUID | None) -> tupl
 
 
 class MessageTarget:
-    """Nachrichten aller Unterhaltungsarten, auch Umfragen (Frage = Text). Kanal und Thema gehören dem Rudel, ebenso
-    Event-Chats von Terminen genau eines Rudels; Direktnachrichten, Fahrt-Chats, vereinsweite Termine und Termine
-    mehrerer Rudel prüfen die Vereins-Admins."""
+    """Nachrichten aller Unterhaltungsarten, auch Umfragen (Frage = Text) und Kommentare zu Neuigkeiten. Kanal und Thema
+    gehören dem Rudel, ebenso Event-Chats von Terminen und Kommentare zu Neuigkeiten genau eines Rudels;
+    Direktnachrichten, Fahrt-Chats, Vereinstermine und -neuigkeiten und solche mehrerer Rudel prüfen die
+    Vereins-Admins."""
 
     def resolve(self, conn: Connection, actor: UUID, target_id: UUID) -> Resolved:
         m = conn.execute(
@@ -104,7 +105,7 @@ class MessageTarget:
         if m.system_type is not None:
             raise Problem(422, "invalid_command", "Systemnachrichten lassen sich nicht melden")
         rudel = m.rudel_id if m.kind in ("channel", "topic") else None
-        if m.kind == "event" and not m.aud_club and len(m.aud_rudel) == 1:
+        if m.kind in ("event", "news") and not m.aud_club and len(m.aud_rudel) == 1:
             rudel = UUID(str(m.aud_rudel[0]))
         scope, rudel = _scope(conn, m.author_id, rudel)
         snapshot = {"body": m.body, "author_id": m.author_id, "author_name": m.author_name,
@@ -138,10 +139,39 @@ class ProfileTarget:
         pass
 
 
-# Neue Ziele (z. B. news_post, news_comment, attachment): hier eintragen und in report_target_type ergänzen
+class NewsTarget:
+    """Neuigkeiten (F-NEWS): an den Verein prüfen die Vereins-Admins, an genau ein Rudel dessen Admins, an mehrere Rudel
+    wieder die Vereins-Admins (wie bei Terminen; eine Meldung hat einen Bereich). Entfernen zieht die Neuigkeit zurück
+    und leert den Text (`cf_moderate_news`); „Wird geprüft“ gibt es für Neuigkeiten nicht."""
+
+    def resolve(self, conn: Connection, actor: UUID, target_id: UUID) -> Resolved:
+        n = conn.execute(
+            text("""SELECT p.id, p.title, p.body, p.audience, p.published, p.published_at, p.edited_at, p.author_id,
+                           a.display_name AS author_name,
+                           ARRAY(SELECT rudel_id FROM news_post_rudel WHERE news_post_id = p.id) AS rudel_ids
+                    FROM news_post p JOIN member a ON a.id = p.author_id WHERE p.id = :t"""),
+            {"t": target_id}).one_or_none()
+        if n is None or not n.published:
+            raise Problem(404, "not_found", "Neuigkeit nicht gefunden")  # RLS: nur sichtbare
+        rudel = n.rudel_ids[0] if n.audience == "rudel" and len(n.rudel_ids) == 1 else None
+        scope, rudel = _scope(conn, n.author_id, rudel)
+        snapshot = {"title": n.title, "body": n.body, "author_id": n.author_id, "author_name": n.author_name,
+                    "created_at": chats._iso(n.published_at), "edited_at": chats._iso(n.edited_at),
+                    "audience": n.audience}
+        return Resolved(n.author_id, scope, rudel, None, snapshot)  # type: ignore[arg-type]
+
+    def remove(self, conn: Connection, report: UUID) -> bool:
+        return bool(conn.execute(text("SELECT cf_moderate_news(:r)"), {"r": report}).scalar_one())
+
+    def clear(self, conn: Connection, report: UUID) -> None:
+        pass
+
+
+# Neue Ziele (z. B. attachment): hier eintragen und in report_target_type ergänzen
 TARGETS: dict[str, Target] = {
     "message": MessageTarget(),
     "member_profile": ProfileTarget(),
+    "news_post": NewsTarget(),
 }
 
 
@@ -385,7 +415,7 @@ STATUS_FILTER = {
 
 
 def _preview(snapshot: dict) -> str | None:
-    body = snapshot.get("body") or snapshot.get("about")
+    body = snapshot.get("title") or snapshot.get("body") or snapshot.get("about")
     return None if not body else (body if len(body) <= 140 else body[:139] + "…")
 
 
@@ -470,6 +500,10 @@ def review(rid: UUID, p: CurrentPrincipal) -> dict:
                            "moderation_state": m.moderation_state}
                 if rep.snapshot.get("conversation_kind") != "dm":
                     context = _context(conn, m.conversation_id, m.created_at, m.id)
+        elif rep.target_type == "news_post":
+            n = conn.execute(text("SELECT * FROM cf_reported_news(:r)"), {"r": rid}).one_or_none()
+            current = {"title": n.title, "body": n.body, "published": n.published,
+                       "edited_at": chats._iso(n.edited_at)} if n else None
         elif rep.target_type == "member_profile":
             prof = conn.execute(text("SELECT fields FROM sync_member_public WHERE id = :t"),
                                 {"t": rep.target_id}).one_or_none()

@@ -21,7 +21,7 @@ export type Capability = (typeof CAPABILITIES)[number];
 export type CapabilitySubject = { type: 'all_members' | 'admins' } | { type: 'role' | 'member'; id: string };
 
 export interface CommandPayloads {
-  'commitment.set': { occurrence_id: string; status: CommitmentStatus; comment?: string | null; member_id?: string };
+  'commitment.set': { occurrence_id: string; status: CommitmentStatus; comment?: string | null; member_id?: string; guests?: GuestInput[] };
   'message.send': {
     id: string;
     conversation_id: string;
@@ -148,6 +148,23 @@ export interface CommandPayloads {
   'rules.update': { body: string; contact?: string | null };
   /** Bestätigung der aktuellen Version, offline */
   'rules.accept': { version: number };
+  /** Neuigkeiten (F-NEWS): online-only außer `news.set_reaction`. „Wichtig“ verlangt die bestätigte Empfängerzahl. */
+  'news.create': NewsInput & { id: string; publish?: NewsPublishMode; publish_at?: string | null; confirm_recipients?: number | null };
+  'news.update': NewsInput & { news_post_id: string; publish?: NewsPublishMode | null; publish_at?: string | null; confirm_recipients?: number | null };
+  'news.publish': { news_post_id: string; publish_at?: string | null; confirm_recipients?: number | null };
+  'news.delete': { news_post_id: string };
+  'news.set_reaction': { news_post_id: string; emoji: string; on: boolean };
+}
+
+export type NewsPublishMode = 'draft' | 'now' | 'scheduled';
+export interface NewsInput {
+  title: string;
+  body: string;
+  audience: 'club' | 'rudel';
+  rudel_ids: string[];
+  pinned_until: string | null;
+  important: boolean;
+  comments_enabled: boolean;
 }
 
 /** Option einer Umfrage; bei Terminfindung `starts_at` (ISO mit Z), optional `ends_at` (Zeitspanne) oder `all_day`. */
@@ -157,6 +174,11 @@ export interface PollOptionInput {
   starts_at: string | null;
   ends_at: string | null;
   all_day: boolean;
+}
+/** Gast zu einer Zusage (F-RSVP-04): Name Pflicht, Notiz optional */
+export interface GuestInput {
+  name: string;
+  note?: string | null;
 }
 export type CommandName = keyof CommandPayloads;
 
@@ -227,6 +249,8 @@ export interface SendOptions {
   occurrenceId?: string;
   /** Fahrt, wenn `conversationId` der (noch nicht vorhandene) Fahrt-Chat ist */
   rideId?: string;
+  /** Neuigkeit, wenn `conversationId` die (noch nicht vorhandene) Kommentar-Unterhaltung ist */
+  newsPostId?: string;
 }
 
 export async function sendMessage(db: AbstractPowerSyncDatabase, me: string, conversationId: string, body: string, opts: SendOptions = {}) {
@@ -252,6 +276,15 @@ export async function sendMessage(db: AbstractPowerSyncDatabase, me: string, con
         );
       }
     }
+    if (opts.newsPostId) {
+      const conv = await tx.getOptional('SELECT id FROM conversation WHERE id = ?', [conversationId]);
+      if (!conv) {
+        await tx.execute(
+          "INSERT INTO conversation (id, kind, news_post_id, locked, admins_only_post, created_by, participant_ids, created_at) VALUES (?, 'news', ?, 0, 0, ?, '[]', ?)",
+          [conversationId, opts.newsPostId, me, now],
+        );
+      }
+    }
     await tx.execute(
       'INSERT INTO message (id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       [id, conversationId, me, body, opts.replyTo ?? null, JSON.stringify(mentions), 'none', now],
@@ -269,6 +302,7 @@ export async function sendMessage(db: AbstractPowerSyncDatabase, me: string, con
         ...(opts.mentionAll ? { mention_all: true } : {}),
         ...(opts.occurrenceId ? { occurrence_id: opts.occurrenceId } : {}),
         ...(opts.rideId ? { ride_id: opts.rideId } : {}),
+        ...(opts.newsPostId ? { news_post_id: opts.newsPostId } : {}),
       },
       id,
     );
@@ -500,24 +534,34 @@ export async function cancelRide(db: AbstractPowerSyncDatabase, rideId: string, 
 export async function joinRide(db: AbstractPowerSyncDatabase, me: string, rideId: string) {
   await db.writeTransaction(async (tx) => {
     const id = ridePassengerId(rideId, me);
-    if (!(await tx.getOptional('SELECT id FROM ride_passenger WHERE id = ?', [id])))
+    if (!(await tx.getOptional('SELECT id FROM ride_passenger WHERE id = ?', [id]))) {
       await tx.execute('INSERT INTO ride_passenger (id, ride_id, member_id, joined_at) VALUES (?, ?, ?, ?)', [id, rideId, me, nowIso()]);
+      await tx.execute('UPDATE ride SET taken = taken + 1 WHERE id = ?', [rideId]);
+    }
     await enqueue(tx, 'ride.join', { ride_id: rideId }, rideId);
   });
 }
 
 export async function leaveRide(db: AbstractPowerSyncDatabase, me: string, rideId: string) {
   await db.writeTransaction(async (tx) => {
-    await tx.execute('DELETE FROM ride_passenger WHERE id = ?', [ridePassengerId(rideId, me)]);
+    await dropPassenger(tx, rideId, me);
     await enqueue(tx, 'ride.leave', { ride_id: rideId }, rideId);
   });
 }
 
 export async function removePassenger(db: AbstractPowerSyncDatabase, rideId: string, memberId: string) {
   await db.writeTransaction(async (tx) => {
-    await tx.execute('DELETE FROM ride_passenger WHERE id = ?', [ridePassengerId(rideId, memberId)]);
+    await dropPassenger(tx, rideId, memberId);
     await enqueue(tx, 'ride.remove_passenger', { ride_id: rideId, member_id: memberId }, rideId);
   });
+}
+
+/** Mitfahrende:n lokal austragen; die Belegung (`ride.taken`) zählt der Server, bis zum Sync hier mit. */
+async function dropPassenger(tx: Transaction, rideId: string, memberId: string) {
+  const id = ridePassengerId(rideId, memberId);
+  if (!(await tx.getOptional('SELECT id FROM ride_passenger WHERE id = ?', [id]))) return;
+  await tx.execute('DELETE FROM ride_passenger WHERE id = ?', [id]);
+  await tx.execute('UPDATE ride SET taken = max(taken - 1, 0) WHERE id = ?', [rideId]);
 }
 
 // ---------------------------------------------------------------- Rudel (F-RUD)
@@ -837,6 +881,27 @@ export async function markAllNotificationsRead(db: AbstractPowerSyncDatabase, me
   });
 }
 
+/** Gast einer Zusage: feste ID je Platz, Gerät und Server erzeugen dieselbe (server/clubforge/commands.py: guest_id). */
+export const guestId = (occurrenceId: string, hostId: string, pos: number): string => stableId('commitment_guest', occurrenceId, hostId, String(pos));
+
+/**
+ * Gäste zur eigenen Zusage setzen (F-RSVP-04): ersetzt die Liste, mit „Dabei“. Optimistisch lokal; ob Platz ist,
+ * entscheidet der Server (sonst bleibt die Zusage ohne die neuen Gäste und ein Hinweis erscheint).
+ */
+export async function setGuests(db: AbstractPowerSyncDatabase, me: string, occurrenceId: string, guests: GuestInput[]): Promise<string> {
+  return db.writeTransaction(async (tx) => {
+    const commitmentId = stableId('commitment', occurrenceId, me);
+    await tx.execute('DELETE FROM commitment_guest WHERE commitment_id = ?', [commitmentId]);
+    for (const [pos, g] of guests.entries()) {
+      await tx.execute(
+        'INSERT INTO commitment_guest (id, occurrence_id, commitment_id, host_member_id, pos, name, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [guestId(occurrenceId, me, pos), occurrenceId, commitmentId, me, pos, g.name, g.note ?? null],
+      );
+    }
+    return enqueue(tx, 'commitment.set', { occurrence_id: occurrenceId, status: 'going', guests: guests.map((g) => ({ name: g.name, note: g.note ?? null })) }, occurrenceId);
+  });
+}
+
 // ------------------------------------------------------------------ Umfragen (F-POLL)
 
 export type PollInput = Omit<CommandPayloads['poll.create'], 'id' | 'conversation_id' | 'occurrence_id' | 'options'> & {
@@ -971,5 +1036,30 @@ export async function acceptRules(db: AbstractPowerSyncDatabase, me: string, ver
     if (!(await tx.getOptional('SELECT id FROM rules_acceptance WHERE id = ?', [id])))
       await tx.execute('INSERT INTO rules_acceptance (id, member_id, rules_version, accepted_at) VALUES (?, ?, ?, ?)', [id, me, version, nowIso()]);
     await enqueue(tx, 'rules.accept', { version }, id);
+  });
+}
+
+// ---------------------------------------------------------------- Neuigkeiten (F-NEWS)
+
+/** Kommentare zu einer Neuigkeit: deterministische ID wie der Event-Chat (server/clubforge/chats.py). */
+export const newsChatId = (newsPostId: string): string => stableId('news_chat', newsPostId);
+
+/** Reaktion auf eine Neuigkeit (offline, F-NEWS-02 AK2); die ID rechnen Gerät und Server gleich. */
+export async function setNewsReaction(db: AbstractPowerSyncDatabase, me: string, newsPostId: string, emoji: string, on: boolean) {
+  const id = stableId('news_reaction', newsPostId, me, emoji);
+  await db.writeTransaction(async (tx) => {
+    const exists = await tx.getOptional('SELECT id FROM news_reaction WHERE id = ?', [id]);
+    if (on && !exists) {
+      await tx.execute('INSERT INTO news_reaction (id, news_post_id, member_id, emoji, created_at) VALUES (?, ?, ?, ?, ?)', [
+        id,
+        newsPostId,
+        me,
+        emoji,
+        nowIso(),
+      ]);
+    } else if (!on) {
+      await tx.execute('DELETE FROM news_reaction WHERE id = ?', [id]);
+    }
+    await enqueue(tx, 'news.set_reaction', { news_post_id: newsPostId, emoji, on }, newsPostId);
   });
 }

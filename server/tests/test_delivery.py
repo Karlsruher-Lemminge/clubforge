@@ -441,7 +441,7 @@ def test_inactive_member_gets_nothing(owner, receiver):
 
 
 def test_blocked_member_gets_only_the_block_mail(owner, member, receiver):
-    """App-Sperre (Migration 0018): Push und Mail werden verworfen, nur die Mail über die Sperre selbst geht noch
+    """App-Sperre (Migration 0021): Push und Mail werden verworfen, nur die Mail über die Sperre selbst geht noch
     hinaus. Die Glocke bleibt (die Person sieht sie nicht, der Sync liefert ihr nichts)."""
     dev = Device(owner, member, receiver)
     with owner.begin() as c:

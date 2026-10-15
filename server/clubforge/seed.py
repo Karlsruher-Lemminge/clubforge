@@ -11,6 +11,7 @@ Aufruf:
   python -m clubforge.seed rides      # Mitfahrten und Fahrt-Chats (idempotent)
   python -m clubforge.seed polls      # Umfragen und Terminfindung in allen Unterhaltungsarten (idempotent)
   python -m clubforge.seed moderation # Verhaltensregeln (von allen bestätigt), Meldungen, Sanktionen (idempotent)
+  python -m clubforge.seed news       # Neuigkeiten mit Entwurf, geplanter, Reaktionen und Kommentaren (idempotent)
 
 Themenvariante: `CF_SEED_THEME=radsport` erzeugt statt des Lemminge-Datensatzes einen kleinen, rein fiktiven
 Radsport-Verein („Radtreff Beispiel“, 80 Mitglieder). Schlüssel (Slugs, IDs) bleiben gleich, nur Anzeigetexte und
@@ -29,7 +30,7 @@ import psycopg
 from faker import Faker
 from psycopg.types.json import Jsonb
 
-from .chats import dm_id, event_chat_id, ride_chat_id
+from .chats import dm_id, event_chat_id, news_chat_id, ride_chat_id
 from .config import settings
 from .ids import stable
 from .recurrence import expand
@@ -825,7 +826,11 @@ def rides_fixture() -> None:
                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s <> 'active' THEN now() END)""",
                 (rid, o, driver, start - timedelta(hours=1), rnd.choice(points), seats, note,
                  start + timedelta(hours=3) if rnd.random() < 0.5 else None, status, reason, status))
-            for m in [x for x in passengers if x != driver and x not in busy(o)][:seats]:
+            blocked = {r[0] for r in conn.execute(  # wie ride.join: keine Mitfahrt bei Blockade (F-CHAT-06)
+                """SELECT member_id FROM member_block WHERE blocked_member_id = %s
+                   UNION SELECT blocked_member_id FROM member_block WHERE member_id = %s""",
+                (driver, driver)).fetchall()}
+            for m in [x for x in passengers if x != driver and x not in busy(o) and x not in blocked][:seats]:
                 conn.execute("INSERT INTO ride_passenger (id, ride_id, member_id) VALUES (%s, %s, %s)",
                              (stable("ride_passenger", rid, m), rid, m))
             return rid
@@ -863,6 +868,12 @@ def rides_fixture() -> None:
             others = [m for m in audience(o) if m != mia]
             if others:
                 offer("privat-3", o, others[0], 2, [mia])
+        # Zugang nur über die Fahrt: Eva und Pia sind nicht im Rudel (etwa ausgetreten), Eva fährt zum übernächsten
+        # Schwimmtraining und nimmt Pia mit; der Termin bleibt für beide sichtbar wie mit einer Zusage (Migration 0019)
+        row = conn.execute("""SELECT id FROM occurrence WHERE event_id = %s AND start_at > now()
+                                AND cancelled_at IS NULL ORDER BY start_at OFFSET 1 LIMIT 1""",
+                           (stable("event", "schwimmtraining"),)).fetchone()
+        offer("schwimmen-ehemals", row[0] if row else None, p["eva"], 3, [pia])
         # Außerhalb des Fensters, eigene Zusage: bleibt für Mia synchronisiert (F-EVT-07 AK3)
         offer("altlast-mia", next_occ("schwimmtraining", mia, past=True), mia, 1, [])
         # zufällige Fahrten zu kommenden Terminen im Fenster
@@ -1079,6 +1090,83 @@ def polls_fixture() -> None:
     print("Umfragen ergänzt")
 
 
+def news_fixture() -> None:
+    """Neuigkeiten (F-NEWS): an den Verein (angeheftet und „Wichtig“, ältere), an ein Rudel, an ein privates Rudel, an
+    zwei Rudel ohne Kommentare, ein Entwurf (nur Tom sieht ihn) und eine geplante (nur Ada). Dazu Reaktionen und
+    Kommentare. Jede Regel soll im Contract-Test unterscheidbar sein. Benachrichtigungen entstehen dabei nicht (kein
+    Ereignis). Idempotent."""
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    ada, tom, mia, pia, ole = (p[k] for k in ("ada", "tom", "mia", "pia", "ole"))
+    rudel = {k: stable("rudel", k) for k in ("schwimmen", "lauf", "kasse", "wettkampf")}
+    now = datetime.now(UTC)
+    texts = {
+        "versammlung": ("Mitgliederversammlung am 20. November (fiktiv)",
+                        "Liebe Mitglieder,\n\nwir laden herzlich zur **Mitgliederversammlung** ein.\n\n"
+                        "## Tagesordnung\n- Bericht des Vorstands\n- Kassenbericht\n- Wahlen\n\n"
+                        "Ort: Vereinsheim (fiktiv). Mehr unter [example.org](https://example.org)."),
+        "hallenzeiten": ("Neue Hallenzeiten im Winter", "Ab November gelten die *Winterzeiten*. Details im Kalender."),
+        "sommerfest": ("Rückblick Sommerfest", "Danke an alle Helferinnen und Helfer!"),
+        "bahnen": ("Bahnbelegung ab Montag", "Wir bekommen **Bahn 3 und 4**. Bitte pünktlich sein."),
+        "kasse": ("Kassenprüfung", "Die Belege liegen ab Freitag im Ordner (fiktiv)."),
+        "wettkampf": ("Meldeschluss für die Wettkämpfe", "Bitte bis Sonntag melden. Fragen gern direkt an mich."),
+        "entwurf": ("Trainingslager im Frühjahr", "Entwurf – noch nicht abgestimmt."),
+        "geplant": ("Saisonplanung 2027", "Die Saisonplanung steht. Hier die wichtigsten Termine …"),
+    }
+    if THEME == "radsport":
+        texts.update({
+            "hallenzeiten": ("Neue Startzeiten im Winter", "Ab November starten wir *eine Stunde später*."),
+            "bahnen": ("Neue Feierabendrunde ab Montag", "Ab Montag fahren wir die **Waldrunde**. Licht dabei!"),
+            "entwurf": ("Tourenwoche im Frühjahr", "Entwurf – noch nicht abgestimmt."),
+        })
+    # Schlüssel, Autor:in, Zielgruppe, Ziel-Rudel, veröffentlicht vor Tagen (None = Entwurf), geplant in Tagen, Optionen
+    posts = [
+        ("versammlung", ada, "club", [], 3, None, {"important": True, "pinned_days": 30}),
+        ("hallenzeiten", ada, "club", [], 12, None, {}),
+        ("sommerfest", ada, "club", [], 70, None, {}),
+        ("bahnen", tom, "rudel", ["schwimmen"], 1, None, {}),
+        ("kasse", ada, "rudel", ["kasse"], 6, None, {}),
+        ("wettkampf", tom, "rudel", ["wettkampf", "lauf"], 5, None, {"comments": False}),
+        ("entwurf", tom, "rudel", ["schwimmen"], None, None, {}),
+        ("geplant", ada, "club", [], None, 14, {}),
+    ]
+    with connect() as conn:
+        for key, author, audience, targets, days_ago, in_days, opt in posts:
+            nid = stable("news", key)
+            title, body = texts[key]
+            published = None if days_ago is None else now - timedelta(days=days_ago, hours=2)
+            pinned = now + timedelta(days=opt["pinned_days"]) if "pinned_days" in opt else None
+            publish_at = now + timedelta(days=in_days) if in_days else None
+            conn.execute("""INSERT INTO news_post (id, title, body, audience, pinned_until, important, comments_enabled,
+                                                   publish_at, published, published_at, author_id, created_at)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                         (nid, title, body, audience, pinned, opt.get("important", False), opt.get("comments", True),
+                          publish_at, published is not None, published, author, published or now))
+            for r in targets:
+                conn.execute("""INSERT INTO news_post_rudel (id, news_post_id, rudel_id) VALUES (%s, %s, %s)
+                                ON CONFLICT DO NOTHING""", (stable("news_post_rudel", nid, rudel[r]), nid, rudel[r]))
+        for key, who, emoji in (("versammlung", mia, "👍"), ("versammlung", tom, "👍"), ("versammlung", ole, "❤️"),
+                                ("bahnen", mia, "🎉"), ("kasse", pia, "👍"), ("wettkampf", mia, "👍")):
+            nid = stable("news", key)
+            conn.execute("""INSERT INTO news_reaction (id, news_post_id, member_id, emoji) VALUES (%s, %s, %s, %s)
+                            ON CONFLICT DO NOTHING""", (stable("news_reaction", nid, who, emoji), nid, who, emoji))
+        for key, comments in (("versammlung", [(mia, "Ich komme, danke für die Einladung!", 600),
+                                                (tom, "Bin auch dabei.", 300)]),
+                              ("bahnen", [(mia, "Super, dann bis Montag!", 120)])):
+            nid = stable("news", key)
+            cid = news_chat_id(nid)
+            conn.execute("""INSERT INTO conversation (id, kind, news_post_id, created_by) VALUES (%s, 'news', %s, %s)
+                            ON CONFLICT (id) DO NOTHING""", (cid, nid, comments[0][0]))
+            for i, (who, body, minutes_ago) in enumerate(comments):
+                conn.execute("""INSERT INTO message (id, conversation_id, author_id, body, created_at)
+                                VALUES (%s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                             (stable("news-comment", cid, i), cid, who, body, now - timedelta(minutes=minutes_ago)))
+            conn.execute("""UPDATE conversation SET last_message_at = (SELECT max(created_at) FROM message
+                                                                         WHERE conversation_id = %s) WHERE id = %s""",
+                         (cid, cid))
+        conn.commit()
+    print("Neuigkeiten ergänzt")
+
+
 RULES_TEXT = """Wir gehen freundlich und respektvoll miteinander um – im Training wie in der App.
 
 1. Keine Beleidigungen, keine Belästigung, keine Drohungen.
@@ -1214,6 +1302,8 @@ def e2e_fixture() -> None:
             conn.execute(sql)
         # Umfragen früherer Läufe entfernen (Optionen, Stimmen und Zahlen gehen per Kaskade mit)
         conn.execute("DELETE FROM message WHERE id IN (SELECT id FROM poll WHERE question LIKE 'E2E %')")
+        # Neuigkeiten früherer Läufe (E2E und Pytest) entfernen; die Kommentare löscht der Trigger mit
+        conn.execute("DELETE FROM news_post WHERE title LIKE 'E2E %' OR title LIKE 'Pytest-%'")
         # Meldungen früherer Läufe entfernen (sonst greift das Tageslimit von 10 je Person) und die Verhaltensregeln für
         # alle bestätigen, falls ein Test eine neue Version angelegt hat
         conn.execute("DELETE FROM report WHERE snapshot->>'body' LIKE 'E2E %'")
@@ -1226,7 +1316,8 @@ def e2e_fixture() -> None:
         conn.execute("DELETE FROM member_block WHERE NOT (member_id = %s AND blocked_member_id = %s)",
                      (stable("member", PERSONAS["ole"][0]), stable("member", PERSONAS["eva"][0])))
         for key, title, cap, wl in [("limit", "E2E Kapazität", 1, True), ("ablehnung", "E2E Ablehnung", 1, False),
-                                    ("latenz", "E2E Latenz", None, True), ("mitfahrt", "E2E Mitfahrt", None, True)]:
+                                    ("latenz", "E2E Latenz", None, True), ("mitfahrt", "E2E Mitfahrt", None, True),
+                                    ("gaeste", "E2E Gäste", 3, True)]:
             eid = stable("e2e", run, key)
             conn.execute("""INSERT INTO event
                                 (id, title, local_start, duration_min, visibility, capacity, waitlist, created_by)
@@ -1241,6 +1332,15 @@ def e2e_fixture() -> None:
                             VALUES (%s, %s, %s, %s, %s)""", (oid, eid, start.date(), start, start + timedelta(hours=1)))
             conn.execute("INSERT INTO occurrence_stats (id) VALUES (%s)", (oid,))
             print(f"{key}={oid}")
+        # Gäste (F-RSVP-04): ein Termin mit „Gäste erlaubt“, höchstens zwei pro Zusage
+        conn.execute("UPDATE event SET allow_guests = true, max_guests = 2 WHERE id = %s",
+                     (stable("e2e", run, "gaeste"),))
+        # Wartungsfenster und Hinweise früherer Läufe absagen (sonst stünde ein Banner in allen Tests), ihre Glocken weg
+        conn.execute("""UPDATE maintenance_window SET cancelled_at = now(), updated_at = now()
+                        WHERE cancelled_at IS NULL AND message LIKE 'E2E %%'""")
+        conn.execute("""UPDATE system_notice SET cancelled_at = now(), updated_at = now()
+                        WHERE cancelled_at IS NULL AND message LIKE 'E2E %%'""")
+        conn.execute("DELETE FROM notification WHERE type = 'maintenance_announced' AND body LIKE '%%E2E %%'")
         # Rudel für F-RUD: Tom ist Admin; Beitritt sofort bzw. auf Anfrage
         for key, name, vis in (("offen", "E2E Offen", "open"), ("anfrage", "E2E Anfrage", "request")):
             rid = stable("e2e-rudel", run, key)
@@ -1255,6 +1355,64 @@ def e2e_fixture() -> None:
             print(f"rudel-{key}={rid}")
         conn.commit()
 
+
+
+def maintenance_fixture() -> None:
+    """Ergänzt Wartungsfenster, Systemhinweise (F-ADM-10) und Gäste (F-RSVP-04). Kein Fenster in den nächsten 48 h und
+    kein gültiger Hinweis: Sonst trügen alle Geräte und E2E-Tests ein Banner. Gäste bei ausgewählten Terminen, auch bei
+    eingeschränkter Teilnehmerliste, damit der Contract-Test die Fälle sieht. Idempotent."""
+    ada = stable("member", PERSONAS["ada"][0])
+    now = datetime.now(UTC)
+    rnd = random.Random(SEED + 17)
+    names = ["Robin", "Kim", "Sascha", "Jo", "Nika", "Lou", "Mika", "Toni"]
+    with connect() as conn:
+        for key, start, hours, msg, cancelled in (
+                ("vergangen", now - timedelta(days=10), 1, "Update auf eine neue Version", False),
+                ("abgesagt", now + timedelta(days=5), 2, "Umzug auf einen neuen Server", True),
+                ("geplant", now + timedelta(days=30), 1, None, False)):
+            conn.execute("""INSERT INTO maintenance_window (id, starts_at, ends_at, message, created_by, cancelled_at)
+                            VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                         (stable("maintenance", key), start, start + timedelta(hours=hours), msg, ada,
+                          now if cancelled else None))
+        for key, msg, level, expires, cancelled in (
+                ("abgelaufen", "Die Halle ist am Wochenende gesperrt (fiktiv).", "warning", now - timedelta(days=2),
+                 False),
+                ("entfernt", "Neue App-Version verfügbar.", "info", None, True)):
+            conn.execute("""INSERT INTO system_notice (id, message, level, expires_at, created_by, cancelled_at)
+                            VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                         (stable("notice", key), msg, level, expires, ada, now if cancelled else None))
+        # Gäste: feste Termine (Vereinsabend, Schwimmtraining, Wettkampfbesprechung mit eingeschränkter Liste) und
+        # zufällige Vereins- und Rudel-Termine
+        fixed = [stable("event", k) for k in ("vereinsabend", "schwimmtraining", "wettkampfbesprechung")]
+        others = [r[0] for r in conn.execute(
+            """SELECT id FROM event WHERE deleted_at IS NULL AND visibility <> 'private' AND title NOT LIKE 'E2E %%'
+               AND id <> ALL(%s) ORDER BY id""", (fixed,)).fetchall()]
+        events = fixed + rnd.sample(others, min(10, len(others)))
+        conn.execute("UPDATE event SET allow_guests = true, max_guests = 2 WHERE id = ANY(%s)", (events,))
+        rows = conn.execute(
+            """SELECT c.id, c.occurrence_id, c.member_id, o.event_id FROM commitment c
+               JOIN occurrence o ON o.id = c.occurrence_id
+               WHERE o.event_id = ANY(%s) AND c.status = 'going' AND o.in_window AND o.start_at > now()
+                 AND NOT EXISTS (SELECT 1 FROM commitment_guest g WHERE g.commitment_id = c.id)
+               ORDER BY c.id""", (events,)).fetchall()
+        occs = set()
+        # je fester Termin zwei Zusagen mit Gästen, dazu zufällige
+        pinned = [r for k in fixed for r in [x for x in rows if x[3] == k][:2]]
+        rest = [r for r in rows if r not in pinned]
+        for cid, occ, host, _ in pinned + rnd.sample(rest, min(34, len(rest))):
+            for i in range(rnd.randint(1, 2)):
+                conn.execute("""INSERT INTO commitment_guest (id, occurrence_id, commitment_id, host_member_id, pos,
+                                                              name, note)
+                                VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                             (stable("commitment_guest", occ, host, str(i)), occ, cid, host, i, rnd.choice(names),
+                              "Probetraining" if rnd.random() < 0.3 else None))
+            occs.add(occ)
+        # Belegung inkl. Gäste; Überbuchung durch den Seed bleibt als „überbucht“ sichtbar (F-RSVP-03 AK5)
+        for occ in occs:
+            conn.execute("""UPDATE occurrence_stats s SET guests = c.guests, updated_at = now()
+                            FROM cf_occurrence_counts(%s) c WHERE s.id = %s""", (occ, occ))
+        conn.commit()
+    print(f"Wartung, Hinweise und Gäste ergänzt ({len(occs)} Termine mit Gästen)")
 
 if __name__ == "__main__":
     match sys.argv[1:]:
@@ -1272,8 +1430,12 @@ if __name__ == "__main__":
             notifications_fixture()
         case ["rides"]:
             rides_fixture()
+        case ["maintenance"]:
+            maintenance_fixture()
         case ["polls"]:
             polls_fixture()
+        case ["news"]:
+            news_fixture()
         case ["moderation"]:
             moderation_fixture()
         case _:
@@ -1284,5 +1446,7 @@ if __name__ == "__main__":
             rides_fixture()
             profiles_fixture()
             notifications_fixture()
+            maintenance_fixture()
             polls_fixture()
+            news_fixture()
             moderation_fixture()

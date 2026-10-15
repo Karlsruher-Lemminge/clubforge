@@ -12,7 +12,7 @@ import { useTheme } from './theme';
 
 export interface ReportGroup {
   id: string;
-  target_type: 'message' | 'member_profile';
+  target_type: 'message' | 'member_profile' | 'news_post';
   target_id: string;
   target_author_id: string | null;
   target_author_name: string | null;
@@ -110,7 +110,9 @@ export function ReportQueue({ rudelId }: { rudelId?: string }) {
             <Card key={r.id} testID={`report-item-${r.target_id}`} onPress={() => router.push(`/meldungen/${r.id}` as never)} style={{ gap: 6 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text numberOfLines={3} style={{ flex: 1, fontSize: FS.md, fontWeight: '700', color: t.text }}>
-                  {r.target_type === 'member_profile' ? `Profil von ${r.target_author_name ?? 'Unbekannt'}` : (r.preview ?? 'Nachricht')}
+                  {r.target_type === 'member_profile'
+                    ? `Profil von ${r.target_author_name ?? 'Unbekannt'}`
+                    : (r.preview ?? (r.target_type === 'news_post' ? 'Neuigkeit' : 'Nachricht'))}
                 </Text>
                 <StatusPill label={b.label} color={b.color} />
               </View>
@@ -119,7 +121,7 @@ export function ReportQueue({ rudelId }: { rudelId?: string }) {
               </Text>
               <Text style={{ fontSize: FS.sm, color: t.muted }}>
                 {[
-                  r.target_type === 'message' ? (r.target_author_name ?? 'Unbekannt') : null,
+                  r.target_type !== 'member_profile' ? (r.target_author_name ?? 'Unbekannt') : null,
                   r.scope === 'club' ? 'vereinsweit' : (r.rudel_name ?? 'ohne Zuordnung'),
                   open && r.waiting_since ? `wartet ${waitingText(r.waiting_since)}` : null,
                 ]

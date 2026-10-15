@@ -22,7 +22,7 @@ interface ContextMsg {
 }
 interface Detail {
   id: string;
-  target_type: 'message' | 'member_profile';
+  target_type: 'message' | 'member_profile' | 'news_post';
   target_id: string;
   target_author_id: string | null;
   target_author_name: string | null;
@@ -32,8 +32,8 @@ interface Detail {
   rudel_name: string | null;
   status: 'escalated' | 'open' | 'actioned' | 'dismissed';
   outcome: string | null;
-  snapshot: { body?: string; about?: string; author_name?: string; created_at?: string; edited_at?: string; conversation_kind?: string; poll?: boolean; expired_at?: string };
-  current: null | { body?: string; edited_at?: string | null; deleted_at?: string | null; moderation_state?: string | null; about?: string };
+  snapshot: { title?: string; body?: string; about?: string; author_name?: string; created_at?: string; edited_at?: string; conversation_kind?: string; poll?: boolean; expired_at?: string };
+  current: null | { title?: string; body?: string; published?: boolean; edited_at?: string | null; deleted_at?: string | null; moderation_state?: string | null; about?: string };
   context: ContextMsg[];
   reports: { id: string; reporter_id: string; reporter_name: string | null; reason: string; comment: string | null; status: string; created_at: string; reporter_dismissed?: number }[];
   prior_actioned: number;
@@ -146,11 +146,14 @@ export default function ReviewPage() {
     );
 
   const isMessage = d.target_type === 'message';
+  const isNews = d.target_type === 'news_post';
   const open = d.status === 'open' || d.status === 'escalated';
-  const removed = !!d.current && (!!d.current.deleted_at || d.current.moderation_state === 'removed');
-  const gone = isMessage && d.current === null;
-  const shownBody = isMessage ? (d.current && !removed ? (d.current.body ?? '') : (d.snapshot.body ?? '')) : (d.current?.about ?? d.snapshot.about ?? '');
-  const editedAt = isMessage ? (d.current?.edited_at ?? d.snapshot.edited_at) : null;
+  const removed = !!d.current && (!!d.current.deleted_at || d.current.moderation_state === 'removed' || (isNews && !d.current.published));
+  const gone = (isMessage || isNews) && d.current === null;
+  const shownBody =
+    isMessage || isNews ? (d.current && !removed ? (d.current.body ?? '') : (d.snapshot.body ?? '')) : (d.current?.about ?? d.snapshot.about ?? '');
+  const editedAt = isMessage || isNews ? (d.current?.edited_at ?? d.snapshot.edited_at) : null;
+  const what = isNews ? 'Neuigkeit' : 'Nachricht';
   const reportedAt = d.snapshot.created_at;
   const before = d.context.filter((m) => !reportedAt || m.created_at < reportedAt);
   const after = d.context.filter((m) => !!reportedAt && m.created_at >= reportedAt);
@@ -166,7 +169,7 @@ export default function ReviewPage() {
   return (
     <DetailScreen testID="review" title="Meldung prüfen" subtitle={d.scope === 'club' ? 'vereinsweit' : (d.rudel_name ?? undefined)} back="/">
       <View style={{ maxWidth: 720, gap: 20 }}>
-        <Section title={isMessage ? 'Gemeldete Nachricht' : 'Gemeldetes Profil'}>
+        <Section title={isMessage ? 'Gemeldete Nachricht' : isNews ? 'Gemeldete Neuigkeit' : 'Gemeldetes Profil'}>
           {before.map(ctx)}
           <Card testID="review-content" style={{ gap: 6, borderWidth: 2, borderColor: t.accent }}>
             <Text style={small}>
@@ -175,9 +178,10 @@ export default function ReviewPage() {
               {editedAt ? ` · bearbeitet ${when(editedAt)}` : ''}
             </Text>
             {d.snapshot.poll ? <StatusPill label="Umfrage" color={t.primary} /> : null}
-            {removed ? <Text style={{ fontSize: FS.sm, color: t.danger }}>Die Nachricht wurde entfernt oder gelöscht. Angezeigt wird die Kopie aus der Meldung.</Text> : null}
-            {gone ? <Text style={{ fontSize: FS.sm, color: t.danger }}>Nachricht ist nicht mehr vorhanden, Kopie aus der Meldung.</Text> : null}
-            <Text style={body}>{shownBody || (isMessage ? '(ohne Text)' : '(kein Profiltext)')}</Text>
+            {removed ? <Text style={{ fontSize: FS.sm, color: t.danger }}>Die {what} wurde entfernt oder zurückgezogen. Angezeigt wird die Kopie aus der Meldung.</Text> : null}
+            {gone ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{what} ist nicht mehr vorhanden, Kopie aus der Meldung.</Text> : null}
+            {isNews ? <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{(d.current && !removed ? d.current.title : null) ?? d.snapshot.title}</Text> : null}
+            <Text style={body}>{shownBody || (isMessage || isNews ? '(ohne Text)' : '(kein Profiltext)')}</Text>
           </Card>
           {after.map(ctx)}
         </Section>
@@ -245,7 +249,7 @@ export default function ReviewPage() {
               <Card style={{ gap: 12 }}>
                 {isMessage ? (
                   <>
-                    <SwitchRow testID="review-remove" label="Inhalt entfernen" value={remove} onChange={setRemove} />
+                    <SwitchRow testID="review-remove" label={isNews ? 'Neuigkeit zurückziehen und leeren' : 'Inhalt entfernen'} value={remove} onChange={setRemove} />
                     {remove ? <TextField testID="review-remove-reason" label="Begründung (Pflicht)" value={removeReason} onChangeText={setRemoveReason} maxLength={REASON_MAX} /> : null}
                   </>
                 ) : null}

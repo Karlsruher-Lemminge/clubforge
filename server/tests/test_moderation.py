@@ -10,6 +10,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from clubforge import chats
 from clubforge.auth import _load_session, create_session, match_member
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
@@ -86,11 +87,11 @@ def bells(owner, member: UUID, rule: str) -> list:
 @pytest.fixture(scope="module", autouse=True)
 def world(client, owner):
     """Rudel „Pytest Moderation“: Ada und Tom Admins; Mia, Ole, Pia sowie neue Personen Mitglieder – X und Y werden
-    gemeldet, A–D melden (das Tageslimit gilt je Person, deshalb nicht die Personas)."""
+    gemeldet, A–E melden (das Tageslimit gilt je Person, deshalb nicht die Personas)."""
     suffix = str(uuid7())[-8:]
     with owner.begin() as c:
         version = c.execute(text("SELECT version FROM club_rules")).scalar_one()
-        for key in ("x", "y", "a", "b", "c", "d"):
+        for key in ("x", "y", "a", "b", "c", "d", "e"):
             mid = uuid7()
             MEMBERS[key] = mid
             c.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, email)
@@ -124,6 +125,7 @@ def world(client, owner):
                     f"DELETE FROM audit_log WHERE target_id IN ({targets}) OR target_id = ANY(:ids)",
                     f"DELETE FROM report WHERE target_id IN ({targets}) OR target_id = ANY(:ids) "
                     "OR reporter_id = ANY(:ids)",
+                    "DELETE FROM news_post WHERE author_id = ANY(:ids)",  # Kommentare per Trigger
                     f"DELETE FROM message_reaction WHERE conversation_id IN ({conv})",
                     f"DELETE FROM message WHERE conversation_id IN ({conv})",
                     f"DELETE FROM conversation_participant WHERE conversation_id IN ({conv})",
@@ -177,7 +179,7 @@ def test_create_is_idempotent_and_assigns_responsibility(client, owner, world):
     assert row.snapshot["body"] == "Pytest-Moderation" and row.snapshot["conversation_kind"] == "channel"
     assert code(report(client, x, m1)) == "invalid_command"  # eigener Inhalt
     assert report(client, EVA, m1).status_code == 404  # sieht die Nachricht nicht
-    assert report(client, MEMBERS["a"], m1, target_type="news_post").status_code == 422
+    assert report(client, MEMBERS["a"], m1, target_type="attachment").status_code == 422
     # gegen eine:n Rudel-Admin dieses Rudels: an die Vereins-Admins (AK4)
     m2 = post(client, TOM, world["channel"])
     assert one(owner, "SELECT scope FROM report WHERE id = :r", r=reported(client, MEMBERS["a"], m2)).scope == "club"
@@ -330,6 +332,60 @@ def test_profile_report_and_removal(client, owner, world):
     assert get(client, TOM, f"/reports/{rid}").status_code == 404
     ok(decide(client, ADA, rid, remove={"reason": "Profiltext"}))
     assert one(owner, "SELECT 1 AS x FROM member_profile_field WHERE member_id = :x AND field = 'about'", x=x) is None
+
+
+def news(owner, author: UUID, rudel: list[UUID], title: str = "Pytest-Neuigkeit") -> UUID:
+    """Veröffentlichte Neuigkeit an die Rudel (leer: an den Verein), direkt angelegt (Schreibrechte: test_news)."""
+    nid = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO news_post (id, title, body, audience, published, published_at, author_id)
+                          VALUES (:id, :t, 'Pytest: anstößige Neuigkeit', :a, true, now(), :au)"""),
+                  {"id": nid, "t": title, "a": "rudel" if rudel else "club", "au": author})
+        for r in rudel:
+            c.execute(text("INSERT INTO news_post_rudel (id, news_post_id, rudel_id) VALUES (:id, :n, :r)"),
+                      {"id": uuid7(), "n": nid, "r": r})
+    return nid
+
+
+def test_news_report_and_removal(client, owner, api_engine, world):
+    """Neuigkeit an ein Rudel: dessen Admins prüfen; „Entfernen“ zieht sie zurück und leert den Text, danach sieht sie
+    nur noch die verfassende Person (als Entwurf). An den Verein: nur Vereins-Admins."""
+    x, e = MEMBERS["x"], MEMBERS["e"]
+    nid = news(owner, x, [world["rudel"]])
+    assert report(client, x, nid, target_type="news_post").status_code == 422  # eigene
+    rid = reported(client, e, nid, target_type="news_post", reason="spam")
+    rep = one(owner, "SELECT scope, rudel_id, snapshot FROM report WHERE id = :r", r=rid)
+    assert (rep.scope, rep.rudel_id, rep.snapshot["title"]) == ("rudel", world["rudel"], "Pytest-Neuigkeit")
+    view = get(client, TOM, f"/reports/{rid}").json()
+    assert view["current"]["body"] == "Pytest: anstößige Neuigkeit" and view["current"]["published"] is True
+    res = ok(decide(client, TOM, rid, remove={"reason": "Werbung"}))
+    assert res["removed"] is True
+    row = one(owner, "SELECT published, body, title FROM news_post WHERE id = :n", n=nid)
+    assert (row.published, row.body, row.title) == (False, "", "Pytest-Neuigkeit")
+    with api_engine.begin() as c:
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
+        assert c.execute(text("SELECT count(*) FROM news_post WHERE id = :n"), {"n": nid}).scalar_one() == 0
+    assert report(client, MEMBERS["c"], nid, target_type="news_post").status_code == 404  # zurückgezogen
+    wait_dispatched(owner, nid)
+    assert any("Deine Neuigkeit" in (b.body or "") for b in bells(owner, x, "moderation_action"))
+    club = news(owner, x, [], title="Pytest-Vereinsneuigkeit")
+    crid = reported(client, e, club, target_type="news_post")
+    assert one(owner, "SELECT scope FROM report WHERE id = :r", r=crid).scope == "club"
+    assert get(client, TOM, f"/reports/{crid}").status_code == 404
+    assert get(client, ADA, f"/reports/{crid}").status_code == 200
+
+
+def test_news_comment_belongs_to_the_rudel(client, owner, world):
+    """Kommentare sind Nachrichten; bei einer Neuigkeit an genau ein Rudel prüfen dessen Admins."""
+    nid = news(owner, ADA, [world["rudel"]], title="Pytest-Kommentare")
+    cid = chats.news_chat_id(nid)
+    mid = uuid7()
+    ok(cmd(client, MEMBERS["y"], "message.send", {"id": str(mid), "conversation_id": str(cid),
+                                                  "body": "Pytest-Kommentar", "news_post_id": str(nid)}))
+    rid = reported(client, MEMBERS["e"], mid)
+    assert tuple(one(owner, "SELECT scope, rudel_id FROM report WHERE id = :r", r=rid)) == ("rudel", world["rudel"])
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM news_post WHERE id = :n"), {"n": nid})
 
 
 def test_block_only_by_club_admins(client, owner, world):

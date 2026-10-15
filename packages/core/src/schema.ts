@@ -67,7 +67,8 @@ const department = new Table({ name: column.text, sort: column.integer });
 /** Vereinseigene Orte (F-EVT-09) */
 const place = new Table({ name: column.text, address: column.text, lat: column.real, lon: column.real, archived_at: column.text });
 
-const club_role = new Table({ name: column.text, description: column.text, show_in_profile: column.integer });
+/** may_send_important: Rolle darf Neuigkeiten als „Wichtig“ verschicken (F-NEWS-01 AK2) */
+const club_role = new Table({ name: column.text, description: column.text, show_in_profile: column.integer, may_send_important: column.integer });
 
 const member_role = new Table({ member_id: column.text, club_role_id: column.text }, { indexes: { member: ['member_id'] } });
 
@@ -105,6 +106,9 @@ const event = new Table({
   /** JSON-Array der Ziel-Rudel (nur bei Sichtbarkeit „rudel“, sonst []); Anzeige-Kopie von event_rudel */
   rudel_ids: column.text,
   created_by: column.text,
+  /** Gäste erlaubt; höchstens so viele pro Zusage (F-RSVP-04) */
+  allow_guests: column.integer,
+  max_guests: column.integer,
 });
 
 const event_responsible = new Table({ event_id: column.text, member_id: column.text }, { indexes: { ev: ['event_id'] } });
@@ -135,6 +139,8 @@ const occurrence_stats = new Table({
   maybe: column.integer,
   declined: column.integer,
   waitlist: column.integer,
+  /** Gäste der Zusagen „Dabei“; belegt = going + guests (F-RSVP-03 AK1) */
+  guests: column.integer,
 });
 
 const commitment = new Table(
@@ -152,7 +158,8 @@ const commitment = new Table(
 
 /**
  * Mitfahrten (F-RIDE): Angebote zu einem Termin; status active | cancelled | event_cancelled. Zeiten als ISO (UTC),
- * Rückfahrt rein informativ (null = keine). Mitfahrende mit ID stableId('ride_passenger', ride, member).
+ * Rückfahrt rein informativ (null = keine). Mitfahrende mit ID stableId('ride_passenger', ride, member); `taken` zählt sie
+ * auch dann, wenn sie bei eingeschränkter Teilnehmerliste nicht auf dem Gerät sind (Server-Trigger, Migration 0019).
  */
 const ride = new Table(
   {
@@ -167,6 +174,7 @@ const ride = new Table(
     status: column.text,
     cancel_reason: column.text,
     cancelled_at: column.text,
+    taken: column.integer,
     created_at: column.text,
   },
   { indexes: { occ: ['occurrence_id'] } },
@@ -175,7 +183,7 @@ const ride = new Table(
 const ride_passenger = new Table({ ride_id: column.text, member_id: column.text, joined_at: column.text }, { indexes: { ride: ['ride_id'], member: ['member_id'] } });
 
 /**
- * kind: channel | topic | event | dm | ride. participant_ids: JSON-Array der Beteiligten (DM; Fahrt-Chat: alle, die je
+ * kind: channel | topic | event | dm | ride | news. participant_ids: JSON-Array der Beteiligten (DM; Fahrt-Chat: alle, die je
  * dabei waren), sonst [].
  */
 const conversation = new Table(
@@ -184,6 +192,8 @@ const conversation = new Table(
     rudel_id: column.text,
     occurrence_id: column.text,
     ride_id: column.text,
+    /** Kommentare zu dieser Neuigkeit (kind = news) */
+    news_post_id: column.text,
     subject: column.text,
     locked: column.integer,
     admins_only_post: column.integer,
@@ -334,6 +344,35 @@ const member_sanction = new Table({
 const club_rules = new Table({ version: column.integer, body: column.text, contact: column.text, updated_at: column.text });
 const rules_acceptance = new Table({ member_id: column.text, rules_version: column.integer, accepted_at: column.text });
 
+
+/**
+ * Neuigkeiten (F-NEWS): veröffentlichte meiner Zielgruppen und die eigenen (auch Entwürfe: published = 0, geplant mit
+ * publish_at). rudel_ids: JSON-Array der Ziel-Rudel (Anzeige-Kopie), body: Markdown-light.
+ */
+const news_post = new Table(
+  {
+    title: column.text,
+    body: column.text,
+    audience: column.text,
+    rudel_ids: column.text,
+    pinned_until: column.text,
+    important: column.integer,
+    comments_enabled: column.integer,
+    publish_at: column.text,
+    published: column.integer,
+    published_at: column.text,
+    author_id: column.text,
+    edited_at: column.text,
+    created_at: column.text,
+  },
+  { indexes: { published: ['published_at'] } },
+);
+
+const news_reaction = new Table(
+  { news_post_id: column.text, member_id: column.text, emoji: column.text, created_at: column.text },
+  { indexes: { post: ['news_post_id'] } },
+);
+
 /** Command-Queue (SPEC-v2 § 2.5): landet nur in der Upload-Queue, nicht in der lokalen Datenbank. */
 const command_queue = new Table({ name: column.text, payload: column.text, created_at: column.text }, { insertOnly: true });
 
@@ -346,6 +385,22 @@ const command_result = new Table(
   { name: column.text, target_id: column.text, ok: column.integer, code: column.text, detail: column.text, result: column.text, created_at: column.text, seen: column.integer },
   { localOnly: true },
 );
+
+/**
+ * Gäste einer Zusage (F-RSVP-04): ID stableId('commitment_guest', occurrence, host, String(pos)); der Server ersetzt die
+ * Liste mit commitment.set. Die eigenen Gäste kommen immer, die anderer wie deren Zusage.
+ */
+const commitment_guest = new Table(
+  { occurrence_id: column.text, commitment_id: column.text, host_member_id: column.text, pos: column.integer, name: column.text, note: column.text },
+  { indexes: { occ: ['occurrence_id'], commitment: ['commitment_id'] } },
+);
+
+/** Wartungsfenster und Systemhinweise (F-ADM-10): an alle, auch abgesagte; was gilt, entscheidet maintenanceState. */
+const maintenance_window = new Table({ starts_at: column.text, ends_at: column.text, message: column.text, cancelled_at: column.text, created_at: column.text });
+const system_notice = new Table({ message: column.text, level: column.text, expires_at: column.text, cancelled_at: column.text, created_at: column.text });
+
+/** Lokal: weggeklickte Hinweise (ID des Fensters bzw. Hinweises). */
+const dismissed_banner = new Table({ dismissed_at: column.text }, { localOnly: true });
 
 export const AppSchema = new Schema({
   member,
@@ -387,9 +442,15 @@ export const AppSchema = new Schema({
   member_sanction,
   club_rules,
   rules_acceptance,
+  news_post,
+  news_reaction,
   command_queue,
   pending_command,
   command_result,
+  commitment_guest,
+  maintenance_window,
+  system_notice,
+  dismissed_banner,
 });
 
 export type Database = (typeof AppSchema)['types'];

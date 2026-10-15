@@ -62,6 +62,7 @@ class Notice:
     bundle_title: str | None = None
     no_preview: bool = False  # Unterhaltung mit Frist: kein Nachrichtentext in Push und Mail
     bundle: str | None = None  # Glocke: ein Eintrag je Schlüssel, der aktualisiert wird (Reaktionen)
+    mail_body: str | None = None  # eigener, längerer Text nur für die Mail („Wichtig“: der ganze Text), sonst `body`
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,7 @@ class Rule:
     mail_when: Callable[[Notice, datetime], bool] | None = None
     mail_delay: timedelta | None = None
     only_if_unread: bool = False  # verzögerte Mail wird verworfen, wenn die Unterhaltung inzwischen gelesen ist
+    mail_forced: bool = False  # Mail auch bei abgeschalteter Mail (Neuigkeit „Wichtig“, SPEC.md § 5 „✓ (immer)“)
     hint: str = ""  # Zusatz für die Einstellungsseite, z. B. „Mail nur bei Beginn in weniger als 48 h“
 
 
@@ -135,11 +137,12 @@ def decide(rule: Rule, notice: Notice, pref: Pref | None, quiet: Quiet | None, n
     """Kanäle für eine Benachrichtigung: Standard der Regel, überschrieben durch die Einstellung der Person.
 
     Push in der Ruhezeit wird verworfen (`suppressed`/`quiet_hours`), außer bei Priorität hoch (F-NOT-04 AK1).
+    Eine Regel mit `mail_forced` schickt die Mail unabhängig von der Einstellung der Person.
     Die Glocke kennt keine Ruhezeit, Mails auch nicht."""
     p = pref or Pref()
     want = {
         "push": rule.push if p.push is None else p.push,
-        "mail": rule.mail if p.mail is None else p.mail,
+        "mail": rule.mail if p.mail is None or rule.mail_forced else p.mail,
         "bell": rule.bell if p.bell is None else p.bell,
     }
     out: list[DeliverySpec] = []

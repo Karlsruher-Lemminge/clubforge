@@ -62,7 +62,9 @@ import {
   Q_MY_REPORTS,
   Q_MY_SANCTIONS,
   Q_RULES,
+  type ReportTargetType,
 } from '@clubforge/core';
+import { type GuestRow, type MaintenanceWindow, Q_GUESTS, type SystemNotice } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -88,6 +90,8 @@ export interface UpcomingRow extends RideSummary {
   color: string | null;
   /** JSON `[{id, name, color}]`: Rudel/Gruppen, für die der Termin gilt (leer bei Verein/privat) */
   groups: string | null;
+  /** Gäste der Zusagen „Dabei“ (F-RSVP-04) */
+  guests: number | null;
 }
 
 export interface EventGroup {
@@ -118,6 +122,8 @@ export interface OccurrenceRow extends UpcomingRow {
   responsible_ids: string | null;
   may_edit: number;
   min_participants: number | null;
+  allow_guests: number | null;
+  max_guests: number | null;
 }
 
 export interface RidePassenger {
@@ -243,7 +249,7 @@ export interface MessageRow {
   poll_kind: string | null;
 }
 
-export type ChatKind = 'channel' | 'topic' | 'event' | 'dm' | 'ride';
+export type ChatKind = 'channel' | 'topic' | 'event' | 'dm' | 'ride' | 'news';
 
 export interface ChatRow {
   id: string;
@@ -274,6 +280,8 @@ export interface ChatRow {
   last_deleted_at: string | null;
   last_author_id: string | null;
   last_author: string | null;
+  /** Kommentare zu einer Neuigkeit: deren Titel */
+  news_title?: string | null;
 }
 
 export interface ConversationRow {
@@ -284,6 +292,8 @@ export interface ConversationRow {
   ride_id: string | null;
   /** Fahrt-Chat: ich fahre (noch) mit bzw. selbst */
   in_ride: number | null;
+  /** Fahrt-Chat: Fahrer:in und aktuelle Mitfahrende (null ohne die Fahrt auf dem Gerät) */
+  ride_people: number | null;
   subject: string | null;
   participant_ids: string | null;
   participant_count: number;
@@ -305,6 +315,9 @@ export interface ConversationRow {
   notify_level: 'all' | 'mentions' | 'muted' | null;
   last_read_at: string | null;
   draft: string | null;
+  news_title?: string | null;
+  /** Kommentare erlaubt (nur kind = news) */
+  news_comments?: number | null;
 }
 
 export interface TopicRow {
@@ -317,8 +330,10 @@ export interface TopicRow {
 }
 
 /** Titel nach F-CHAT-02 AK2: Rudel-Name bei Kanälen, Betreff bei Themen, „Termin · Datum“ bei Event-Chats, „Fahrt · Termin · Datum“ bei Fahrt-Chats. */
-export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | 'event_title' | 'event_start' | 'dm_names'>): string {
+export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | 'event_title' | 'event_start' | 'dm_names' | 'news_title'>): string {
   switch (c.kind) {
+    case 'news':
+      return c.news_title ?? 'Neuigkeit';
     case 'channel':
       return c.rudel_name ?? 'Kanal';
     case 'topic':
@@ -566,6 +581,22 @@ export function useMyConsentLog() {
   return useQuery<ConsentRow>(Q_MY_CONSENT_LOG, [me]);
 }
 
+// ---------------------------------------------------------------- Gäste, Wartung und Systemhinweise (F-RSVP-04, F-ADM-10)
+
+export const useGuests = (occurrenceId: string) => useQuery<GuestRow>(Q_GUESTS, [occurrenceId]);
+
+export const useMaintenanceWindows = () =>
+  useQuery<MaintenanceWindow & { created_at: string | null }>('SELECT id, starts_at, ends_at, message, cancelled_at, created_at FROM maintenance_window ORDER BY starts_at DESC');
+
+export const useSystemNotices = () =>
+  useQuery<SystemNotice & { created_at: string | null }>('SELECT id, message, level, expires_at, cancelled_at, created_at FROM system_notice ORDER BY created_at DESC');
+
+/** Weggeklickte Hinweise (lokal) */
+export function useDismissed(): Set<string> {
+  const { data } = useQuery<{ id: string }>('SELECT id FROM dismissed_banner');
+  return useMemo(() => new Set(data.map((d) => d.id)), [data]);
+}
+
 // ------------------------------------------------------------------ Umfragen (F-POLL)
 
 export interface PollRow {
@@ -663,7 +694,7 @@ export function useMyReports() {
 }
 
 /** Inhalte eines Typs, die ich gemeldet habe (für mich zugeklappt, AK2). */
-export function useReportedTargets(targetType: 'message' | 'member_profile'): Set<string> {
+export function useReportedTargets(targetType: ReportTargetType): Set<string> {
   const { data } = useQuery<{ target_id: string }>(Q_MY_REPORTED_TARGETS, [useMe(), targetType]);
   return useMemo(() => new Set(data.map((r) => r.target_id)), [data]);
 }

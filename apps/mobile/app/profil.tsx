@@ -9,7 +9,7 @@ import { useClubs } from '../src/clubs/context';
 import { useIsClubAdmin } from '../src/data';
 import { useMe, useSession } from '../src/session';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { Bell, Flag, Info, Pencil, Smartphone } from '../src/ui/icons';
+import { Bell, Flag, Info, Pencil, Smartphone, Wrench } from '../src/ui/icons';
 import { Avatar, Button, Group, ListRow, Screen, Section, Segmented, Text } from '../src/ui/kit';
 import { useTheme } from '../src/ui/theme';
 
@@ -21,11 +21,11 @@ interface IcalToken {
 
 export default function Profile() {
   const t = useTheme();
+  const admin = useIsClubAdmin();
   const me = useMe();
   const { auth, logout, removeClub } = useSession();
   const { multi } = useClubs();
   const brand = useBranding();
-  const clubAdmin = useIsClubAdmin();
   const { data } = useQuery<{ display_name: string; avatar_color: string | null }>(
     'SELECT display_name, avatar_color FROM member WHERE id = ?',
     [me],
@@ -110,15 +110,6 @@ export default function Profile() {
             subtitle="Was du gemeldet hast und was daraus geworden ist."
             onPress={() => router.push('/profil/meldungen' as never)}
           />
-          {clubAdmin ? (
-            <ListRow
-              testID="profile-admin-reports-open"
-              icon={Flag}
-              title="Meldungen prüfen"
-              subtitle="Warteschlange aller Meldungen und Verhaltensregeln pflegen."
-              onPress={() => router.push('/admin/meldungen' as never)}
-            />
-          ) : null}
         </Group>
 
         <Group testID="profile-about">
@@ -130,6 +121,25 @@ export default function Profile() {
             onPress={() => router.push('/profil/ueber')}
           />
         </Group>
+
+        {admin ? (
+          <Group testID="profile-admin">
+            <ListRow
+              testID="profile-admin-maintenance"
+              icon={Wrench}
+              title="Wartung und Hinweise"
+              subtitle="Nur für Vereins-Admins: Wartungsfenster ankündigen und Hinweise für alle setzen."
+              onPress={() => router.push('/admin/wartung')}
+            />
+            <ListRow
+              testID="profile-admin-reports-open"
+              icon={Flag}
+              title="Meldungen prüfen"
+              subtitle="Warteschlange aller Meldungen und Verhaltensregeln pflegen."
+              onPress={() => router.push('/admin/meldungen' as never)}
+            />
+          </Group>
+        ) : null}
 
         <Section title="Kalender-Abo" testID="ical">
           <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>

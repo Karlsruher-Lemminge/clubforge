@@ -1,8 +1,9 @@
 """Melden, Moderation und Verhaltensregeln (SPEC.md F-CHAT-08, F-ADM-06, SPEC-v2 § 2.3, § 4.5; UMSETZUNG-B P6).
 
 - report: eine Meldung je Person und Inhalt (ID `stable('report', target_type, target_id, reporter_id)`, damit das Gerät
-  sie offline anlegen kann). Ziele stehen in `report_target_type`; ein neues Ziel (Neuigkeit, Kommentar, Anhang) ist
-  eine Zeile dort plus ein Eintrag in `moderation.TARGETS`. Umfragen sind Nachrichten (`poll.id = message.id`) und
+  sie offline anlegen kann). Ziele stehen in `report_target_type` (Nachricht, Profil, Neuigkeit); ein neues Ziel (z. B.
+  Anhang) ist eine Zeile dort plus ein Eintrag in `moderation.TARGETS`. Kommentare zu Neuigkeiten sind Nachrichten.
+  Umfragen sind Nachrichten (`poll.id = message.id`) und
   werden als `message` gemeldet. `scope`/`rudel_id` legt `report.create` nach F-CHAT-08 AK4 fest; `snapshot` hält den
   Inhalt zum Zeitpunkt der Meldung (Prüfansicht, auch nach dem Löschjob, F-CHAT-09 AK6). `outcome` ist das, was die
   meldende Person erfährt (AK7); Entscheidungsdetails gehen nicht in den Sync.
@@ -20,7 +21,7 @@ darf (`cf_reviews`); RLS auf `message` bleibt unverändert.
 
 Ersetzt: `cf_before_message_expiry` aus 0008 (Haken für die Kopie gemeldeter Nachrichten).
 
-Revision ID: 0018
+Revision ID: 0021
 """
 
 import importlib.util
@@ -28,8 +29,8 @@ from pathlib import Path
 
 from alembic import op
 
-revision = "0018"
-down_revision = "0015"
+revision = "0021"
+down_revision = "0020"
 
 NEW_TABLES = ["report", "member_sanction", "club_rules", "rules_acceptance"]
 REASONS = ["insult", "hate", "threat", "sexual", "personal_data", "spam", "other"]
@@ -40,7 +41,7 @@ ALTER TABLE member ADD COLUMN app_blocked_at timestamptz, ADD COLUMN app_blocked
 
 -- Meldeziele (F-CHAT-08 AK1); weitere Ziele mit einer Zeile hier (siehe moderation.TARGETS)
 CREATE TABLE report_target_type (key text PRIMARY KEY);
-INSERT INTO report_target_type (key) VALUES ('message'), ('member_profile');
+INSERT INTO report_target_type (key) VALUES ('message'), ('member_profile'), ('news_post');
 
 CREATE TABLE report (
   id uuid PRIMARY KEY,
@@ -191,6 +192,34 @@ BEGIN
 END
 $$;
 
+-- Neuigkeit in der Prüfansicht, auch ohne Leserecht (Neuigkeit an ein fremdes Rudel)
+CREATE FUNCTION cf_reported_news(p_report uuid)
+RETURNS TABLE (id uuid, title text, body text, published boolean, edited_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT n.id, n.title, n.body, n.published, n.edited_at FROM report r JOIN news_post n ON n.id = r.target_id
+  WHERE r.id = p_report AND r.target_type = 'news_post' AND cf_reviews(r.scope, r.rudel_id)
+$$;
+
+-- Neuigkeit entfernen: zurückziehen (wieder ein Entwurf der verfassenden Person, damit verschwindet sie aus dem Sync
+-- aller anderen samt Kommentaren) und den Text leeren; die Kopie steht in der Meldung
+CREATE FUNCTION cf_moderate_news(p_report uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
+$$
+DECLARE t uuid;
+BEGIN
+  SELECT r.target_id INTO t FROM report r
+  WHERE r.id = p_report AND r.target_type = 'news_post' AND cf_reviews(r.scope, r.rudel_id);
+  IF t IS NULL THEN
+    RETURN false;
+  END IF;
+  UPDATE news_post SET published = false, published_at = NULL, publish_at = NULL, pinned_until = NULL,
+                       important = false, body = '', edited_at = now(), updated_at = now()
+  WHERE id = t;
+  RETURN FOUND;
+END
+$$;
+
 -- Profil entfernen (AK1: Foto und freie Profiltexte): der freie Text „Über mich“; ein Foto gibt es noch nicht
 CREATE FUNCTION cf_moderate_profile(p_report uuid) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
@@ -242,7 +271,7 @@ $$
 $$;
 
 -- wie in 0008
--- Moderation (0018): gemeldete Nachrichten behalten in der Meldung eine Kopie des letzten Stands, bevor der Löschjob
+-- Moderation (0021): gemeldete Nachrichten behalten in der Meldung eine Kopie des letzten Stands, bevor der Löschjob
 -- sie hart löscht (F-CHAT-09 AK6). Anhänge gibt es auf main noch nicht; sie kämen hier mit in die Kopie.
 CREATE OR REPLACE FUNCTION cf_before_message_expiry(ids uuid[]) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
@@ -314,7 +343,8 @@ def downgrade() -> None:
         op.execute(f"DROP TABLE {t}")  # entfernt die Tabellen auch aus der Publication
     op.execute("""
 DROP FUNCTION cf_audit(uuid, uuid, text, text, uuid, uuid, jsonb, jsonb, text), cf_set_app_access(uuid, boolean, text),
-  cf_moderate_profile(uuid), cf_moderate_message(uuid, text), cf_reported_message(uuid),
+  cf_moderate_profile(uuid), cf_moderate_news(uuid), cf_reported_news(uuid), cf_moderate_message(uuid, text),
+  cf_reported_message(uuid),
   cf_report_threshold(text, uuid, integer), cf_is_rudel_admin(uuid, uuid), cf_reviews(text, uuid);
 ALTER TABLE member DROP COLUMN app_blocked_reason, DROP COLUMN app_blocked_at;
 """)

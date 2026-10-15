@@ -37,6 +37,7 @@ log = logging.getLogger("clubforge.delivery")
 LEASE = timedelta(minutes=5)
 BACKOFF = (timedelta(seconds=30), timedelta(minutes=2), timedelta(minutes=10), timedelta(hours=1))
 MAX_ATTEMPTS = 5
+NEWS_RULES = ("news_new", "news_important")
 BUNDLE_WINDOW = timedelta(minutes=2)
 STALE = {"push": timedelta(hours=6), "mail": timedelta(days=3)}  # danach ist ein Hinweis nur noch Lärm
 PUSH_TTL = {"low": 3600, "normal": 6 * 3600, "high": 24 * 3600}  # Sekunden, die der Push-Dienst ihn aufhebt
@@ -109,6 +110,11 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
     if m.app_blocked_at is not None and not (d.rule_key == "moderation_action" and d.channel == "mail"
                                              and d.tag == APP_BLOCKED_TAG):
         return "app_blocked"  # App-Sperre: kein Push, keine Mail, außer der Mitteilung über die Sperre
+    if d.rule_key in NEWS_RULES and d.target_url and d.target_url.startswith("/neuigkeiten/"):
+        # gelöscht (oder nicht mehr veröffentlicht): nichts mehr zu melden; der Schlüssel steht nur im Ziel-Link
+        nid = d.target_url.removeprefix("/neuigkeiten/")
+        if not conn.execute(text("SELECT published FROM news_post WHERE id::text = :n"), {"n": nid}).scalar():
+            return "news_deleted"
     if d.message_id is not None:
         msg = conn.execute(text("SELECT created_at, deleted_at FROM message WHERE id = :m"),
                            {"m": d.message_id}).one_or_none()

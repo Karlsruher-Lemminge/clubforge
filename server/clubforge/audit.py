@@ -1,6 +1,6 @@
 """Audit-Log (SPEC.md F-ADM-09, F-CHAT-08 AK11): wer hat wann was geändert, mit Stand vorher und nachher.
 
-Geschrieben wird nur über `cf_audit` (Migration 0018, SECURITY DEFINER), in derselben Transaktion wie die Änderung;
+Geschrieben wird nur über `cf_audit` (Migration 0021, SECURITY DEFINER), in derselben Transaktion wie die Änderung;
 die API darf die Tabelle nicht direkt schreiben. Lesen dürfen Vereins-Admins (RLS). Aufbewahrung 2 Jahre (§ 10.4,
 `moderation.housekeeping`).
 """

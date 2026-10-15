@@ -29,7 +29,9 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "conversation_participant", "member_block", "member_profile_field", "consent_log",
               "sync_member_public", "sync_member_rudel_field", "member_department", "notification_pref",
               "member_setting", "rudel_notification_pref", "event_notification_pref", "notification_delivery",
-              "poll", "poll_option", "poll_vote", "poll_result", "ride", "ride_passenger", "report",
+              "poll", "poll_option", "poll_vote", "poll_result", "ride", "ride_passenger",
+              "news_post", "news_post_rudel", "news_reaction",
+              "maintenance_window", "system_notice", "commitment_guest", "report",
               "member_sanction", "club_rules", "rules_acceptance", "audit_log"]
 
 
@@ -170,6 +172,16 @@ def test_personas_sanity(vis):
     ole = PERSONAS["ole"]
     assert chats <= vis.synced(ole)["conversation"], "Fahrt-Chat fehlt (seed rides)"
     assert 0 < len(in_chat & vis.synced(ole)["message"]) < len(in_chat & s_mia["message"])
+    # Migration 0019: Eva und Pia sehen den Termin nur über die Fahrt (nicht im Rudel); bei eingeschränkter
+    # Teilnehmerliste sieht jemand die Fahrt, aber nicht die Mitfahrenden
+    occ = rows["ride"][stable("ride", "schwimmen-ehemals")]["occurrence_id"]
+    for k in ("eva", "pia"):
+        assert occ in vis.synced(PERSONAS[k])["occurrence"], k
+        assert not vis.event_base(PERSONAS[k], rows["occurrence"][occ]["event_id"]), k
+    restricted = stable("ride", "wettkampf-ada")
+    hidden = {i for i, x in rows["ride_passenger"].items() if x["ride_id"] == restricted}
+    assert hidden and any(vis.ride(m, restricted) and not any(vis.ride_passenger(m, i) for i in hidden)
+                          for m in rows["member"]), "eingeschränkte Teilnehmerliste ohne Fall (seed rides)"
 
 
 def test_polls_sanity(vis):
@@ -191,7 +203,7 @@ def test_polls_sanity(vis):
     assert any(votes[v]["member_id"] == mia and rows["poll"][votes[v]["poll_id"]]["anonymous"] for v in s["poll_vote"])
 
 
-# ---------------------------------------------------------------- App-Sperre (F-CHAT-08 AK6, F-ADM-05, Migration 0018)
+# ---------------------------------------------------------------- App-Sperre (F-CHAT-08 AK6, F-ADM-05, Migration 0021)
 
 
 def test_every_stream_query_honours_app_block():

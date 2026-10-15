@@ -1,6 +1,6 @@
 # Lemmingbau / clubforge – Umsetzungsplan Variante B
 
-> Status: **Entwurf v0.5** · Stand: 2026-10-15
+> Status: **Entwurf v0.6** · Stand: 2026-10-15
 >
 > Grundlage: [`SPEC.md`](SPEC.md) v0.5 (Fachlichkeit), [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md) v0.4 (Variante B), [`SPEC-plattform.md`](SPEC-plattform.md) v0.2 (clubforge)
 
@@ -161,7 +161,11 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 >
 > **Stand 2026-10-15**: A2 (Umfragen und Terminfindung, F-POLL-01…03, dazu F-HOME AK5 „Offene Umfragen“) ist vorgezogen und im Web umgesetzt, abgedeckt durch Server-, Contract- und E2E-Tests (`21-umfragen`). Bewusste Abweichung: „Ergebnis nach eigener Stimme“ setzt nur die App durch. Offen wie oben: iOS/Android, i18n, Maestro.
 >
-> **Stand 2026-10-15**: P6 (Melden, Moderation und Verhaltensregeln, F-CHAT-08 AK1–11, F-ADM-06) ist im Web umgesetzt: Melden offline, Zuständigkeit Rudel-/Vereins-Admins mit Eskalation nach 48 h, Prüfansicht und Warteschlange online (Vereins-Admins unter `/admin/meldungen`, Rudel-Admins auf der Rudel-Seite), Entscheidungen mit Verwarnung, Schreibsperre und App-Sperre, Verhaltensregeln mit Bestätigung, Audit-Log (`audit_log`, Migration `0018`); abgedeckt durch Server-, Contract- und E2E-Tests (`24-moderation`). Abweichungen: kein Bearbeitungsverlauf in der Prüfansicht (es gibt noch keine `message_edit`-Tabelle), Profile entfernen nur den Text „Über mich“ (Fotos gibt es noch nicht), Event-Chats von Terminen mehrerer Rudel prüfen die Vereins-Admins. Neuigkeiten und Anhänge kommen als Meldeziele mit ihren Funktionen dazu. Offen wie oben: iOS/Android, i18n, Maestro.
+> **Stand 2026-10-15**: P6 (Melden, Moderation und Verhaltensregeln, F-CHAT-08 AK1–11, F-ADM-06) ist im Web umgesetzt: Melden offline, Zuständigkeit Rudel-/Vereins-Admins mit Eskalation nach 48 h, Prüfansicht und Warteschlange online (Vereins-Admins unter `/admin/meldungen`, Rudel-Admins auf der Rudel-Seite), Entscheidungen mit Verwarnung, Schreibsperre und App-Sperre, Verhaltensregeln mit Bestätigung, Audit-Log (`audit_log`, Migration `0021`); abgedeckt durch Server-, Contract- und E2E-Tests (`24-moderation`). Abweichungen: kein Bearbeitungsverlauf in der Prüfansicht (es gibt noch keine `message_edit`-Tabelle), Profile entfernen nur den Text „Über mich“ (Fotos gibt es noch nicht), Event-Chats von Terminen mehrerer Rudel prüfen die Vereins-Admins. Neuigkeiten sind Meldeziel (Entfernen zieht sie zurück und leert den Text, ohne „Wird geprüft“); Anhänge kommen mit ihrer Funktion dazu. Offen wie oben: iOS/Android, i18n, Maestro.
+
+> **Stand 2026-10-15, A3 Neuigkeiten** (F-NEWS-01/02, Migration 0016): im Web umgesetzt mit Server-, Contract- und E2E-Test (`23-neuigkeiten`). Schreiben an Verein oder Rudel, Entwurf, zeitgesteuert (Worker-Job), Anheften, „Wichtig“ mit bestätigter Empfängerzahl und erzwungener Mail, Reaktionen, Kommentare als Unterhaltung `news`, Suche. Offen: Bilder und Anhänge (kommen mit „Anhänge“), Mail-Digest (A5, gibt es noch nicht), Karte im Rudel-Kanal (F-RUD-02 AK3), Prüfung auf iOS und Android.
+
+> **Stand 2026-10-15 (Wartung)**: F-ADM-10 (Systemhinweise) und Wartungsfenster (NF-AVAIL-01) sind umgesetzt: Banner aus dem Sync, ohne Server entschieden (vorher, während, überzogen), Admin-Seite im Web, `deploy/maintenance.sh`, `update.sh --announce`, 503 mit `Retry-After` über Caddy. Aus Phase 3 ist A4 (Gäste, F-RSVP-04) umgesetzt, mit Nachrücken nach Platzbedarf. Server-, Contract- und E2E-Tests (`22-wartung-gaeste`). Offen: Gäste je Termin abweichend einstellen, CSV-Export der Teilnehmerliste (F-RSVP-05), übriger Admin-Bereich (P11).
 
 | # | Scheibe | Spec | Besonderheiten |
 |---|---|---|---|
@@ -248,6 +252,7 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.6 | 2026-10-15 | Stand in § 5 um Wartung, Systemhinweise (F-ADM-10) und Gäste (A4) ergänzt |
 | 0.5 | 2026-10-15 | Stand der Umsetzung in § 5 um A1 (Mitfahrten) ergänzt |
 | 0.4 | 2026-10-12 | P5 um selbstlöschende Nachrichten (F-CHAT-09) ergänzt; F8 um verschlüsselte Datenträger und Backups (NF-SEC-04) |
 | 0.3 | 2026-10-12 | Stand der Umsetzung in § 5 (P2, P3, P9) |
