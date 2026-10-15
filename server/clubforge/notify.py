@@ -122,8 +122,8 @@ def notifications(conn: Connection, ev, now: datetime | None = None) -> None:
     now = now or datetime.now(UTC)
     if ev.type == "TopicCreated":
         subscribe_new_topic(conn, ev)
-    elif ev.type == "NewsDeleted":
-        remove_news_notices(conn, ev)
+    elif ev.type == "NewsDeleted" or (ev.type == "ContentModerated" and ev.aggregate_type == "news_post"):
+        remove_news_notices(conn, ev)  # auch: von der Moderation zurückgezogen (F-CHAT-08)
     rules = BY_EVENT.get(ev.type)
     if not rules:
         return

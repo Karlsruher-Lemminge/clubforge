@@ -20,6 +20,7 @@ from . import chats as chat_cmds
 from . import club_admin as club_admin_cmds
 from . import events as event_cmds
 from . import maintenance as maintenance_cmds
+from . import moderation as moderation_cmds
 from . import news as news_cmds
 from . import polls as poll_cmds
 from . import profile as profile_cmds
@@ -231,6 +232,8 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     **club_admin_cmds.HANDLERS,  # type: ignore[dict-item]
     # Umfragen und Terminfindung (F-POLL)
     **poll_cmds.HANDLERS,  # type: ignore[dict-item]
+    # Melden und Moderation (F-CHAT-08)
+    **moderation_cmds.HANDLERS,  # type: ignore[dict-item]
     # Neuigkeiten (F-NEWS)
     **news_cmds.HANDLERS,  # type: ignore[dict-item]
 }

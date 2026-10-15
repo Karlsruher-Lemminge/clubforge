@@ -343,6 +343,8 @@ services:
     volumes:
       - api-keys:/keys:ro
       - ../server/tests:/app/tests:ro
+      # Der Contract-Test prüft die Stream-Abfragen auf die App-Sperre (test_contract.py)
+      - ./powersync/sync-config.yaml:/app/sync-config.yaml:ro
       # Messwerte für das Messprotokoll (Verzeichnis muss für uid 10001 beschreibbar sein)
       - ../reports/server:/tmp/reports
 

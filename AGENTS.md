@@ -208,6 +208,19 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   ausgestiegen ist, bekommt bei Umfragen aus seiner Zeit weiter neue Zahlen (`poll_result` trägt die Beteiligten der
   Nachricht), wie neue Reaktionen auf alte Nachrichten (`message_reaction`). Erinnerungen gehen nur an Personen, die die
   Umfrage sehen. `poll.vote` sperrt die Umfrage (`FOR UPDATE`), damit gleichzeitige Stimmen und Beenden richtig zählen.
+- Moderation (Migration `0021`): `report` geht nur an die meldende Person (Stream `me`, ohne Entscheidungsdetails und
+  ohne `snapshot`); Warteschlange und Prüfansicht laufen über REST (`moderation.py`). Prüfende sehen gemeldete Inhalte, die
+  sie sonst nicht sehen dürfen, **nur** über die DEFINER-Funktionen `cf_reported_message`/`cf_moderate_*`, die `cf_reviews`
+  selbst prüfen; RLS auf `message` bleibt unverändert. Meldeziele: `message` (auch Umfragen und Kommentare zu
+  Neuigkeiten), `member_profile`, `news_post` (Entfernen = zurückziehen und leeren, `cf_moderate_news`). Neues Meldeziel:
+  Eintrag in `moderation.TARGETS` plus Zeile in `report_target_type`. Schreiben prüft `conduct.check_can_write` (Schreibsperre, Verhaltensregeln) in
+  `chats._check_can_post`; gibt es `club_rules`, braucht jede schreibende Person eine `rules_acceptance` der aktuellen
+  Version (Seed bestätigt für alle, Tests mit neuen Mitgliedern legen sie selbst an). Protokoll: `audit.write` (nur über
+  `cf_audit`). App-Sperre: `member.app_blocked_at`/`app_blocked_reason`, nie `member.status` (den pflegt die
+  Mitgliederquelle); setzen und aufheben nur über `cf_set_app_access(member, blocked, reason)`. Geprüft in `auth.py`
+  (Anmeldung, Sitzung, Token), im Kalender-Abo und im Sync: **jede** Stream-Abfrage endet auf `auth.user_id() IN me_ok`
+  (test_contract.py prüft das). Push und Mail verwirft `delivery._precheck` (Grund `app_blocked`), außer der Mail über
+  die Sperre selbst (`moderation_action` mit `APP_BLOCKED_TAG`).
 - Profil (Migration `0009`): `member_profile_field` und `consent_log` gehen nur an die Person selbst (Stream `me`). Andere
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“

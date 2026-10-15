@@ -11,6 +11,7 @@ from . import (
     ical,
     mail,
     manifest,
+    moderation,
     news,
     profile,
     push,
@@ -35,6 +36,7 @@ app.include_router(manifest.router)
 app.include_router(version.router)
 app.include_router(push.router)
 app.include_router(mail.router)
+app.include_router(moderation.router)
 app.include_router(news.router, dependencies=[club_config.module_gate("news")])
 # Admin-Bereich (F-ADM): Mitglieder, Logos
 app.include_router(club_admin.router)

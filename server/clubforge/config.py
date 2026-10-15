@@ -95,6 +95,9 @@ class Settings:
     tz: str = "Europe/Berlin"
     # Standard-Frist für neue Direktnachrichten in Tagen (F-CHAT-09 AK1); leer = aus
     dm_default_ttl_days: int | None = field(default_factory=lambda: _ttl(os.environ.get("CF_DM_DEFAULT_TTL_DAYS")))
+    # Ab so vielen verschiedenen Meldungen ist ein Inhalt bis zur Entscheidung für alle zugeklappt (F-CHAT-08 AK8);
+    # 0 schaltet das ab
+    report_review_threshold: int = field(default_factory=lambda: int(_env("CF_REPORT_REVIEW_THRESHOLD", "3")))
 
     club: Club = field(default_factory=Club)
     native_redirect_override: str = field(default_factory=lambda: _env("CF_NATIVE_REDIRECT_URI", ""))

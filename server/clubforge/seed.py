@@ -10,6 +10,7 @@ Aufruf:
   python -m clubforge.seed notifications  # Einstellungen zu Benachrichtigungen, Ruhezeiten, Stufen (idempotent)
   python -m clubforge.seed rides      # Mitfahrten und Fahrt-Chats (idempotent)
   python -m clubforge.seed polls      # Umfragen und Terminfindung in allen Unterhaltungsarten (idempotent)
+  python -m clubforge.seed moderation # Verhaltensregeln (von allen bestätigt), Meldungen, Sanktionen (idempotent)
   python -m clubforge.seed news       # Neuigkeiten mit Entwurf, geplanter, Reaktionen und Kommentaren (idempotent)
 
 Themenvariante: `CF_SEED_THEME=radsport` erzeugt statt des Lemminge-Datensatzes einen kleinen, rein fiktiven
@@ -1166,6 +1167,117 @@ def news_fixture() -> None:
     print("Neuigkeiten ergänzt")
 
 
+RULES_TEXT = """Wir gehen freundlich und respektvoll miteinander um – im Training wie in der App.
+
+1. Keine Beleidigungen, keine Belästigung, keine Drohungen.
+2. Kein Hass und keine Diskriminierung, egal gegen wen.
+3. Persönliche Daten anderer (Fotos, Telefonnummern, Adressen) nur mit deren Einverständnis teilen.
+4. Keine Werbung und kein Spam.
+5. Was dich stört, kannst du melden: lange drücken bzw. „⋯“ und „Melden“. Die gemeldete Person erfährt nicht, wer
+   gemeldet hat.
+
+Verstöße können zu einer Verwarnung, einer Schreibsperre oder zur Sperre des App-Zugangs führen.
+(Beispieltext, fiktiv)"""
+
+
+def moderation_fixture() -> None:
+    """Ergänzt Melden und Moderation (F-CHAT-08): Verhaltensregeln (Version 1, von allen bestätigt, sonst könnte
+    niemand schreiben), dazu Meldungen in jedem Zustand – offen im Rudel, eskaliert aus einer Direktnachricht, verworfen
+    zu einem Profil, entschieden mit entfernter Nachricht, Verwarnung und Schreibsperre – und eine Nachricht, die nach
+    drei Meldungen „Wird geprüft“ ist. Der Contract-Test sieht so die Rechte jeder Rolle und den geleerten Inhalt.
+    Idempotent."""
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    ada, tom, mia, pia, ole = (p[k] for k in ("ada", "tom", "mia", "pia", "ole"))
+    now = datetime.now(UTC)
+    with connect() as conn:
+        rules = stable("club_rules")
+        if not conn.execute("SELECT 1 FROM club_rules").fetchone():
+            conn.execute("""INSERT INTO club_rules (id, version, body, contact, updated_by)
+                            VALUES (%s, 1, %s, %s, %s)""", (rules, RULES_TEXT, "vorstand@example.org (fiktiv)", ada))
+        version = conn.execute("SELECT version FROM club_rules").fetchone()[0]
+        for (mid,) in conn.execute("SELECT id FROM member").fetchall():
+            conn.execute("""INSERT INTO rules_acceptance (id, member_id, rules_version) VALUES (%s, %s, %s)
+                            ON CONFLICT (member_id, rules_version) DO NOTHING""",
+                         (stable("rules_acceptance", mid, version), mid, version))
+        if conn.execute("SELECT 1 FROM report").fetchone():
+            conn.commit()
+            print("Moderation: Regeln bestätigt, Meldungen vorhanden")
+            return
+        schwimmen = stable("rudel", "schwimmen")
+        channel = conn.execute("SELECT id FROM conversation WHERE rudel_id = %s AND kind = 'channel'",
+                               (schwimmen,)).fetchone()[0]
+        personas = list(p.values())
+        msgs = conn.execute("""SELECT id, author_id, body, created_at FROM message
+                               WHERE conversation_id = %s AND system_type IS NULL AND deleted_at IS NULL
+                                 AND NOT author_id = ANY(%s)
+                                 AND author_id NOT IN (SELECT member_id FROM rudel_membership
+                                                       WHERE rudel_id = %s AND role = 'admin')
+                               ORDER BY created_at DESC LIMIT 3""", (channel, personas, schwimmen)).fetchall()
+        dm = conn.execute("""SELECT id, author_id, body, created_at FROM message WHERE conversation_id = %s
+                             AND author_id = %s AND system_type IS NULL ORDER BY created_at LIMIT 1""",
+                          (dm_id(mia, ole), mia)).fetchone()
+        member = conn.execute("""SELECT id, display_name FROM member WHERE NOT id = ANY(%s) AND status = 'active'
+                                 ORDER BY id LIMIT 1""", (personas,)).fetchone()
+
+        def report(key: str, target_type: str, target, reporter, reason: str, scope: str, conv=None,
+                   status: str = "open", outcome: str | None = None, decided_by=None, hours_ago: float = 2,
+                   comment: str | None = None, snapshot: dict | None = None) -> UUID:
+            target_id, author = target[0], target[1]
+            rid = stable("report", target_type, target_id, reporter)
+            created = now - timedelta(hours=hours_ago)
+            conn.execute(
+                """INSERT INTO report (id, target_type, target_id, target_author_id, conversation_id, reporter_id,
+                                       reason, comment, scope, rudel_id, status, outcome, snapshot, escalated_at,
+                                       decided_by, decided_at, created_at, updated_at)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                (rid, target_type, target_id, author, conv, reporter, reason, comment, scope,
+                 schwimmen if scope == "rudel" else None, status, outcome, json.dumps(snapshot or {}, default=str),
+                 created + timedelta(hours=48) if status == "escalated" else None, decided_by,
+                 now - timedelta(hours=1) if decided_by else None, created, now))
+            return rid
+
+        def snap(m, kind: str) -> dict:
+            name = conn.execute("SELECT display_name FROM member WHERE id = %s", (m[1],)).fetchone()[0]
+            return {"body": m[2], "author_id": m[1], "author_name": name, "created_at": m[3].isoformat(),
+                    "conversation_kind": kind}
+
+        if len(msgs) == 3:
+            # offen im Rudel (Tom prüft), mit Kommentar
+            report("offen", "message", msgs[0], mia, "spam", "rudel", channel, comment="Schon die dritte Werbung.",
+                   snapshot=snap(msgs[0], "channel"))
+            # entschieden: Nachricht entfernt, Verwarnung und Schreibsperre im Rudel
+            removed = report("entfernt", "message", msgs[1], ole, "insult", "rudel", channel, status="actioned",
+                             outcome="removed", decided_by=tom, hours_ago=20, snapshot=snap(msgs[1], "channel"))
+            conn.execute("""UPDATE message SET deleted_at = now(), deleted_by = %s, deleted_body = body, body = '',
+                              mention_ids = '[]', moderation_state = 'removed' WHERE id = %s""", (tom, msgs[1][0]))
+            for kind, until in (("warning", None), ("mute", now + timedelta(days=7))):
+                conn.execute("""INSERT INTO member_sanction (id, member_id, kind, rudel_id, until, reason, report_id,
+                                                             created_by)
+                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                             (stable("sanction", removed, kind), msgs[1][1], kind, schwimmen, until,
+                              "Beleidigung im Kanal (fiktiv)", removed, tom))
+            conn.execute("""INSERT INTO audit_log (id, actor_id, action, target_type, target_id, rudel_id, before,
+                                                   after)
+                            VALUES (%s, %s, 'report.decide', 'message', %s, %s, '{"status": "open"}',
+                                    '{"status": "actioned", "outcome": "removed"}')""",
+                         (stable("audit", removed), tom, msgs[1][0], schwimmen))
+            # drei Meldungen: bis zur Entscheidung für alle zugeklappt (AK8)
+            for i, who in enumerate((mia, ole, member[0] if member else pia)):
+                report(f"pruefung-{i}", "message", msgs[2], who, "hate", "rudel", channel, hours_ago=5 - i,
+                       snapshot=snap(msgs[2], "channel"))
+            conn.execute("UPDATE message SET moderation_state = 'under_review' WHERE id = %s", (msgs[2][0],))
+        if dm:
+            # aus einer Direktnachricht: Vereins-Admins, nach 48 h eskaliert
+            report("eskaliert", "message", dm, ole, "personal_data", "club", dm_id(mia, ole), status="escalated",
+                   hours_ago=60, snapshot=snap(dm, "dm"))
+        if member:
+            report("profil", "member_profile", (member[0], member[0]), pia, "other", "club", status="dismissed",
+                   outcome="no_violation", decided_by=ada, hours_ago=30,
+                   snapshot={"author_name": member[1], "about": None})
+        conn.commit()
+    print("Moderation ergänzt")
+
+
 def e2e_fixture() -> None:
     """Frische Termine für einen E2E-Lauf: Limit 1 mit/ohne Warteliste (Ablehnung), unbegrenzt (Latenz, Mitfahrt).
     Setzt außerdem die Profilfelder der Personas zurück (15-verzeichnis ändert sie)."""
@@ -1192,6 +1304,14 @@ def e2e_fixture() -> None:
         conn.execute("DELETE FROM message WHERE id IN (SELECT id FROM poll WHERE question LIKE 'E2E %')")
         # Neuigkeiten früherer Läufe (E2E und Pytest) entfernen; die Kommentare löscht der Trigger mit
         conn.execute("DELETE FROM news_post WHERE title LIKE 'E2E %' OR title LIKE 'Pytest-%'")
+        # Meldungen früherer Läufe entfernen (sonst greift das Tageslimit von 10 je Person) und die Verhaltensregeln für
+        # alle bestätigen, falls ein Test eine neue Version angelegt hat
+        conn.execute("DELETE FROM report WHERE snapshot->>'body' LIKE 'E2E %'")
+        version = conn.execute("SELECT version FROM club_rules").fetchone()
+        for (mid,) in conn.execute("SELECT id FROM member").fetchall() if version else []:
+            conn.execute("""INSERT INTO rules_acceptance (id, member_id, rules_version) VALUES (%s, %s, %s)
+                            ON CONFLICT (member_id, rules_version) DO NOTHING""",
+                         (stable("rules_acceptance", mid, version[0]), mid, version[0]))
         # Blockaden aus Tests entfernen (nur die des Seeds bleibt: Ole blockiert Eva)
         conn.execute("DELETE FROM member_block WHERE NOT (member_id = %s AND blocked_member_id = %s)",
                      (stable("member", PERSONAS["ole"][0]), stable("member", PERSONAS["eva"][0])))
@@ -1351,6 +1471,8 @@ if __name__ == "__main__":
             polls_fixture()
         case ["news"]:
             news_fixture()
+        case ["moderation"]:
+            moderation_fixture()
         case _:
             build()
             rudel_fixture()
@@ -1363,3 +1485,4 @@ if __name__ == "__main__":
             maintenance_fixture()
             polls_fixture()
             news_fixture()
+            moderation_fixture()

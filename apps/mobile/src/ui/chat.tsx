@@ -4,9 +4,11 @@
  * Senden ist optimistisch und offline möglich; verbindlich entscheidet der Server (Rechte nur als Hinweis).
  */
 import {
+  activeMute,
   blockMember,
   deleteMessage,
   editMessage,
+  fmtDay,
   fmtDayLong,
   localDate,
   fmtTime,
@@ -25,12 +27,13 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View }
 
 import { useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
-import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks } from '../data';
+import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks, useMySanctions, useReportedTargets, useRules } from '../data';
 import { useSession, useMe } from '../session';
 import { FS } from './fonts';
 import { CornerUpLeft, ListChecks, SendHorizontal, X } from './icons';
 import { Avatar, Button, EmptyState, Loading, Muted, Row, Text, TextInput } from './kit';
 import { PollCard } from './poll';
+import { ReportDialog, type ReportTarget } from './report';
 import { focusRing, type Theme, useTheme } from './theme';
 
 const QUICK = ['👍', '❤️', '😂', '🎉'];
@@ -95,6 +98,10 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
   const [noMoreOlder, setNoMoreOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
+  const reported = useReportedTargets('message');
+  const { needsAcceptance } = useRules();
+  const sanctions = useMySanctions();
   const atBottom = useRef(true);
   // Lesestand beim Öffnen: davor liegende Nachrichten sind „gelesen“, danach beginnt die Markierung „Neu“
   const readSnapshot = useRef<string | null>(null);
@@ -212,6 +219,11 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     else if (conv.kind === 'ride' && !conv.in_ride) blockedReason = 'Du fährst bei dieser Fahrt nicht mehr mit – Schreiben ist nicht mehr möglich.';
     else if (conv.kind === 'news' && conv.news_comments === 0) blockedReason = 'Zu dieser Neuigkeit sind keine Kommentare mehr erlaubt.';
   }
+  // Moderation (F-CHAT-08 AK6, AK10): Schreibsperre und Verhaltensregeln, wie conduct.check_can_write
+  const mute = activeMute(sanctions, conv && (conv.kind === 'channel' || conv.kind === 'topic') ? conv.rudel_id : null);
+  if (!blockedReason && mute?.until) blockedReason = `Du hast bis ${fmtDay(mute.until)}, ${fmtTime(mute.until)} eine Schreibsperre${mute.rudel_id ? ` ${g.in}` : ''}.`;
+  const rulesBlocked = !blockedReason && needsAcceptance;
+  if (rulesBlocked) blockedReason = 'Bitte bestätige zuerst die Verhaltensregeln. Bis dahin kannst du nur lesen.';
   const canVote = !conv || !(conv.rudel_archived_at || (conv.kind === 'dm' && !parseIds(conv.participant_ids).includes(me)) || (conv.kind === 'ride' && !conv.in_ride));
 
   const resetComposer = () => {
@@ -332,6 +344,10 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
           setPicker(null);
           void deleteMessage(db, me, m.id);
         }),
+      report: (m) => {
+        setPicker(null);
+        setReporting({ type: 'message', id: m.id, authorId: m.author_id, authorName: m.display_name, label: `Nachricht von ${m.display_name ?? 'unbekannt'}` });
+      },
       block: (m, blocked) =>
         blocked
           ? (setPicker(null), void unblockMember(db, me, m.author_id))
@@ -342,8 +358,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     };
   }, [db, me]);
   const ctx = useMemo<ItemCtx>(
-    () => ({ me, t, canModerate: isAdmin && (conv?.kind === 'channel' || conv?.kind === 'topic'), canReply: !blockedReason, canVote, blockedIds, actions }),
-    [me, t, isAdmin, conv?.kind, blockedReason, canVote, blockedIds, actions],
+    () => ({ me, t, canModerate: isAdmin && (conv?.kind === 'channel' || conv?.kind === 'topic'), canReply: !blockedReason, canVote, blockedIds, reported, actions }),
+    [me, t, isAdmin, conv?.kind, blockedReason, canVote, blockedIds, reported, actions],
   );
 
   const renderItem = useCallback(
@@ -400,10 +416,14 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
           ) : null
         }
       />
+      {reporting ? <ReportDialog target={reporting} onClose={() => setReporting(null)} /> : null}
       {blockedReason ? (
-        <Muted testID="post-note" style={{ textAlign: 'center', padding: 12 }}>
-          {blockedReason}
-        </Muted>
+        <View style={{ alignItems: 'center', padding: 12, gap: 8 }}>
+          <Muted testID="post-note" style={{ textAlign: 'center' }}>
+            {blockedReason}
+          </Muted>
+          {rulesBlocked ? <Button testID="rules-open" kind="secondary" label="Verhaltensregeln lesen" onPress={() => router.push('/profil/regeln' as never)} /> : null}
+        </View>
       ) : (
         <View style={[styles.composerWrap, { borderTopColor: t.border, backgroundColor: t.surface }]}>
           {reply || editing ? (
@@ -485,6 +505,7 @@ interface ItemActions {
   edit: (m: Msg) => void;
   remove: (m: Msg) => void;
   block: (m: Msg, alreadyBlocked: boolean) => void;
+  report: (m: Msg) => void;
 }
 
 interface ItemCtx {
@@ -495,6 +516,8 @@ interface ItemCtx {
   /** Abstimmen in Umfragen: anders als Schreiben auch in Kanälen mit Schreibbeschränkung */
   canVote: boolean;
   blockedIds: Set<string>;
+  /** Von mir gemeldet: für mich zugeklappt (F-CHAT-08 AK2) */
+  reported: Set<string>;
   actions: ItemActions;
 }
 
@@ -548,11 +571,24 @@ const MessageItem = memo(
         </Pressable>
       );
     }
+    // Gemeldet: für mich sofort zugeklappt (AK2), ab 3 Meldungen bis zur Entscheidung für alle (AK8)
+    const reportedByMe = ctx.reported.has(m.id);
+    if (!mine && !m.deleted_at && !revealed && (reportedByMe || m.moderation_state === 'under_review')) {
+      return (
+        <Pressable testID="reported-message" onPress={() => a.reveal(m.id)} style={[styles.collapsed, { borderColor: t.border }]}>
+          <Muted>{reportedByMe ? 'Von dir gemeldet. Tippen zum Anzeigen.' : 'Wird geprüft. Tippen zum Anzeigen.'}</Muted>
+        </Pressable>
+      );
+    }
     const color = mine ? t.onPrimary : t.text;
     const italic = { color, fontSize: FS.md, fontStyle: 'italic' as const };
     let body;
     if (m.deleted_at) {
-      body = <Text style={italic}>{m.deleted_by && m.deleted_by !== m.author_id ? 'Von der Moderation gelöscht' : 'Nachricht gelöscht'}</Text>;
+      body = (
+        <Text testID={m.moderation_state === 'removed' ? 'moderated-message' : undefined} style={italic}>
+          {m.moderation_state === 'removed' ? 'Von der Moderation entfernt' : m.deleted_by && m.deleted_by !== m.author_id ? 'Von der Moderation gelöscht' : 'Nachricht gelöscht'}
+        </Text>
+      );
     } else if (m.moderation_state === 'removed' || m.moderation_state === 'hidden') {
       body = <Text style={italic}>Ausgeblendet</Text>;
     } else {
@@ -673,6 +709,7 @@ const MessageItem = memo(
                 {(mine || ctx.canModerate) && m.pending === 0 ? (
                   <Button testID="msg-delete" kind="danger" label={armed === `${m.id}:delete` ? 'Wirklich löschen?' : 'Löschen'} onPress={() => a.remove(m)} />
                 ) : null}
+                {!mine && m.pending === 0 && !reportedByMe ? <Button testID="msg-report" kind="secondary" label="Melden" onPress={() => a.report(m)} /> : null}
                 {!mine ? (
                   <Button
                     testID="msg-block"

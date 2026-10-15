@@ -18,7 +18,7 @@ Revision ID: 0023
 from alembic import op
 
 revision = "0023"
-down_revision = "0020"
+down_revision = "0021"
 
 SCHEMA = """
 CREATE TABLE club_setting (
