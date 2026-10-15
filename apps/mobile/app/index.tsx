@@ -10,6 +10,7 @@ import { FAMILY, FS } from '../src/ui/fonts';
 import { Plus } from '../src/ui/icons';
 import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
+import { RideHint } from '../src/ui/rides';
 
 const DAY = 86_400_000;
 
@@ -120,6 +121,7 @@ function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
       subtitle={
         <View style={{ gap: 4 }}>
           <Text style={{ fontSize: FS.sm, color: t.muted }}>{[where, count].filter(Boolean).join(', ')}</Text>
+          {cancelled ? null : <RideHint o={o} />}
           <GroupChips testID={`occ-groups-${o.id}`} groups={eventGroups(o)} />
         </View>
       }

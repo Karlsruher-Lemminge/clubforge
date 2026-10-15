@@ -2,7 +2,8 @@
 Blockieren. Registriert werden die Handler in commands.HANDLERS; dazu der REST-Verlauf (`GET …/messages?before`),
 weil das Sync-Fenster nur 90 Tage umfasst (F-CHAT-03 AK12).
 
-Rechte: Kanal/Thema wie das Rudel, Event-Chat wie der Termin, Direktnachricht nur Beteiligte (RLS, Migration 0007).
+Rechte: Kanal/Thema wie das Rudel, Event-Chat wie der Termin, Direktnachricht nur Beteiligte (RLS, Migration 0007),
+Fahrt-Chat Fahrer:in und aktuelle Mitfahrende; frühere lesen nur, was vor ihrem Ausstieg kam (Migration 0014).
 Die Prüfungen für Schreiben, Sperren und Blockieren machen die Handler hier selbst.
 """
 
@@ -37,6 +38,10 @@ def event_chat_id(occurrence_id: UUID) -> UUID:
     return stable("event_chat", occurrence_id)
 
 
+def ride_chat_id(ride_id: UUID) -> UUID:
+    return stable("ride_chat", ride_id)
+
+
 def dm_id(a: UUID, b: UUID) -> UUID:
     """1:1 wird wiederverwendet (F-CHAT-06 AK2): gleiche ID für dieselben zwei Personen, Gerät wie Server."""
     return stable("dm", *sorted((str(a), str(b))))
@@ -50,6 +55,7 @@ class MessageSend(BaseModel):
     mention_ids: list[UUID] = Field(default_factory=list, max_length=30)
     mention_all: bool = False
     occurrence_id: UUID | None = None  # nur beim ersten Beitrag in den Event-Chat eines Termins
+    ride_id: UUID | None = None  # nur beim ersten Beitrag in den Fahrt-Chat (F-RIDE-04 AK1)
 
 
 class MessageEdit(BaseModel):
@@ -81,6 +87,7 @@ class SetMessageTtl(BaseModel):
     conversation_id: UUID
     ttl_days: Literal[1, 7, 30, 90, 365] | None  # None = aus
     occurrence_id: UUID | None = None  # nur, wenn der Event-Chat des Termins noch nicht existiert
+    ride_id: UUID | None = None  # ebenso für den Fahrt-Chat
 
 
 class DmCreate(BaseModel):
@@ -134,7 +141,8 @@ class MemberRef(BaseModel):
 def _conversation(conn: Connection, cid: UUID):
     """Die Unterhaltung, soweit die handelnde Person sie sehen darf (RLS), sonst None."""
     return conn.execute(
-        text("""SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids
+        text("""SELECT id, kind, rudel_id, occurrence_id, ride_id, subject, locked, admins_only_post, created_by,
+                       participant_ids
                 FROM conversation WHERE id = :c"""), {"c": cid}).one_or_none()
 
 
@@ -157,6 +165,11 @@ def _is_moderator(conn: Connection, actor: UUID, conv) -> bool:
         return ev is not None and (authz.db_is_responsible(conn, actor, ev)
                                    or authz.db_is_occurrence_responsible(conn, actor, conv.occurrence_id))
     return False
+
+
+def _in_ride(conn: Connection, actor: UUID, ride_id: UUID) -> bool:
+    """Fährt die Person (noch) mit bzw. fährt sie selbst? Frühere Mitfahrende stehen nur in participant_ids."""
+    return bool(conn.execute(text("SELECT cf_ride_people(:r) ? CAST(:m AS text)"), {"r": ride_id, "m": actor}).scalar())
 
 
 def _participants(conv) -> list[UUID]:
@@ -195,6 +208,8 @@ def _check_can_post(conn: Connection, actor: UUID, conv) -> None:
             raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
         if _is_one_to_one(conv) and authz.db_is_blocked_by_any(conn, actor, [i for i in ids if i != actor]):
             raise Problem(403, "blocked", "Du kannst dieser Person keine Nachricht schicken.")  # F-CHAT-06 AK3
+    elif conv.kind == "ride" and not _in_ride(conn, actor, conv.ride_id):
+        raise Problem(403, "forbidden", "Du fährst bei dieser Fahrt nicht mehr mit")  # F-RIDE-04 AK2
 
 
 def _mentions(conn: Connection, actor: UUID, conv, ids: list[UUID], everyone: bool) -> list[str]:
@@ -234,12 +249,37 @@ def _event_chat(conn: Connection, actor: UUID, conversation_id: UUID, occurrence
     return _need_conversation(conn, conversation_id)
 
 
+def _ride_chat(conn: Connection, actor: UUID, conversation_id: UUID, ride_id: UUID):
+    """Fahrt-Chat entsteht mit der ersten Nachricht (F-RIDE-04 AK1); anlegen dürfen ihn nur Beteiligte der Fahrt."""
+    if conversation_id != ride_chat_id(ride_id):
+        raise Problem(422, "invalid_command", "conversation_id passt nicht zur Fahrt")
+    if not conn.execute(text("SELECT 1 FROM ride WHERE id = :r"), {"r": ride_id}).first():
+        raise Problem(404, "not_found", "Fahrt nicht gefunden")  # RLS: nur Fahrten sichtbarer Termine
+    if not _in_ride(conn, actor, ride_id):
+        raise Problem(403, "forbidden", "Den Fahrt-Chat haben nur Fahrer:in und Mitfahrende")
+    try:
+        with conn.begin_nested():
+            conn.execute(text("""INSERT INTO conversation (id, kind, ride_id, created_by)
+                                 VALUES (:id, 'ride', :r, :a)"""), {"id": conversation_id, "r": ride_id, "a": actor})
+    except IntegrityError:
+        pass  # gleichzeitig von jemand anderem angelegt
+    return _need_conversation(conn, conversation_id)
+
+
+def _lazy_chat(conn: Connection, actor: UUID, conversation_id: UUID, occurrence_id: UUID | None,
+               ride_id: UUID | None):
+    """Event- oder Fahrt-Chat, der noch nicht existiert."""
+    if ride_id is not None:
+        return _ride_chat(conn, actor, conversation_id, ride_id)
+    return _event_chat(conn, actor, conversation_id, occurrence_id)
+
+
 def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
     conv = _conversation(conn, cmd.conversation_id)
     if conv is None:
-        if cmd.occurrence_id is None:
+        if cmd.occurrence_id is None and cmd.ride_id is None:
             raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
-        conv = _event_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id)
+        conv = _lazy_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id, cmd.ride_id)
     _check_can_post(conn, actor, conv)
     if cmd.reply_to_id is not None:
         reply = conn.execute(
@@ -355,9 +395,12 @@ def conversation_update(conn: Connection, actor: UUID, cmd: ConversationUpdate) 
 
 
 def _can_set_ttl(conn: Connection, actor: UUID, conv) -> bool:
-    """F-CHAT-09 AK2: DM jede beteiligte Person, Kanal/Thema Rudel-Admins, Event-Chat wer den Termin bearbeiten darf."""
+    """F-CHAT-09 AK2: DM jede beteiligte Person, Kanal/Thema Rudel-Admins, Event-Chat wer den Termin bearbeiten darf,
+    Fahrt-Chat die Person, die fährt (SPEC.md § 4.3, Fußnote 3)."""
     if conv.kind == "dm":
         return actor in _participants(conv)
+    if conv.kind == "ride":
+        return conn.execute(text("SELECT driver_id FROM ride WHERE id = :r"), {"r": conv.ride_id}).scalar() == actor
     if conv.kind in ("channel", "topic"):
         return authz.db_is_rudel_admin(conn, actor, conv.rudel_id)
     if conv.kind == "event":
@@ -372,7 +415,7 @@ def set_message_ttl(conn: Connection, actor: UUID, cmd: SetMessageTtl) -> dict:
     """Gilt nur für danach eingehende Nachrichten (F-CHAT-09 AK4); schreibt die Systemnachricht (AK3)."""
     conv = _conversation(conn, cmd.conversation_id)
     if conv is None:
-        conv = _event_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id)
+        conv = _lazy_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id, cmd.ride_id)
     if not _can_set_ttl(conn, actor, conv):
         raise Problem(403, "forbidden", "Selbstlöschende Nachrichten darfst du hier nicht einstellen")
     if conv.kind in ("channel", "topic") and _rudel_archived(conn, conv.rudel_id):

@@ -30,6 +30,10 @@ Start- und Sync-Zeiten), Screenshots und Traces fehlgeschlagener Tests, `auth/` 
 - `ownerSql` (helpers.ts) greift über `CF_E2E_DB_URL` als Eigentümer auf die Datenbank zu, nur für Tests, die Zeit
   überspringen müssen (z. B. Nachricht auf „abgelaufen“ setzen, `14-selbstloeschend.spec.ts`).
 - Anmeldung einmal je Persona in `tests/global-setup.ts`; die Tests starten mit leerer lokaler Datenbank.
+- Mit selbstsigniertem Zertifikat (lokaler Stack) übernimmt der Shared Worker von PowerSync `ignoreHTTPSErrors` nicht:
+  Der Sync auf dem Sync-Port scheitert mit `ERR_CERT_AUTHORITY_INVALID`, die App bleibt „offline“. Abhilfe lokal: eine
+  eigene Konfiguration, die `playwright.config.ts` um `launchOptions: { args: ['--ignore-certificate-errors'] }` ergänzt
+  (`npx playwright test -c <datei>`).
 - Offline wird mit einem lokalen Proxy simuliert (`helpers.ts`, `openApp(..., offlineable)`), weil
   `context.setOffline` den Shared Worker der Synchronisation nicht erreicht.
 - Latenzwerte auf dem Raspberry Pi und im Docker-Netz sind nur Richtwerte; gemessen wird vom Klick auf A bis zur

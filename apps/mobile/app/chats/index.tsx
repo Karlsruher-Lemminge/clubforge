@@ -7,22 +7,23 @@ import { View } from 'react-native';
 import { type ChatRow, chatSubtitle, chatTitle, useChats } from '../../src/data';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
-import { CalendarDays } from '../../src/ui/icons';
+import { CalendarDays, Car } from '../../src/ui/icons';
 import { Avatar, Badge, Chip, EmptyState, Group, HScroll, ListRow, PrimaryAction, Screen, ScreenHeader, Text } from '../../src/ui/kit';
 import { useTerms } from '../../src/clubs/branding';
 import { useTheme } from '../../src/ui/theme';
 
-type Filter = 'all' | 'unread' | 'dm' | 'rudel' | 'event';
+type Filter = 'all' | 'unread' | 'dm' | 'rudel' | 'event' | 'ride';
 const filters = (rudel: string): [Filter, string][] => [
   ['all', 'Alle'],
   ['unread', 'Ungelesen'],
   ['dm', 'Direkt'],
   ['rudel', rudel],
   ['event', 'Termine'],
+  ['ride', 'Fahrten'],
 ];
 
 const matches = (c: ChatRow, f: Filter) =>
-  f === 'all' || (f === 'unread' && c.unread > 0) || (f === 'dm' && c.kind === 'dm') || (f === 'rudel' && (c.kind === 'channel' || c.kind === 'topic')) || (f === 'event' && c.kind === 'event');
+  f === 'all' || (f === 'unread' && c.unread > 0) || (f === 'dm' && c.kind === 'dm') || (f === 'rudel' && (c.kind === 'channel' || c.kind === 'topic')) || (f === 'event' && c.kind === 'event') || (f === 'ride' && c.kind === 'ride');
 
 /** Zeit der letzten Aktivität: heute als Uhrzeit, sonst als Tag. */
 function when(iso: string | null): string {
@@ -69,7 +70,7 @@ export default function Chats() {
                   testID={`chat-${c.id}`}
                   chevron={false}
                   onPress={() => router.push(`/chats/${c.id}`)}
-                  leading={<Avatar name={c.kind === 'dm' ? (c.dm_names ?? title) : title} color={c.rudel_color ?? (c.kind === 'event' ? t.primary : null)} icon={c.kind === 'event' ? CalendarDays : undefined} size={44} />}
+                  leading={<Avatar name={c.kind === 'dm' ? (c.dm_names ?? title) : title} color={c.rudel_color ?? (c.kind === 'event' || c.kind === 'ride' ? t.primary : null)} icon={c.kind === 'event' ? CalendarDays : c.kind === 'ride' ? Car : undefined} size={44} />}
                   title={
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <Text testID="chat-title" numberOfLines={1} style={{ color: t.text, fontSize: FS.md, fontWeight: c.unread > 0 ? '900' : '700', flex: 1 }}>

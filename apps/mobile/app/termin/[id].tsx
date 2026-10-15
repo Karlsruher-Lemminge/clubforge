@@ -20,6 +20,7 @@ import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
 import { Avatar, Body, Chip, EmptyState, Group, GroupChips, IconButton, ListRow, Loading, NavyHeader, RsvpBar, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
+import { RidesSection } from '../../src/ui/rides';
 import { statusColor, useTheme } from '../../src/ui/theme';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -143,6 +144,8 @@ export default function OccurrenceScreen() {
             }
           />
         </Group>
+
+        <RidesSection o={o} />
 
         <Section title="Benachrichtigungen" testID="event-notify">
           {o.rrule ? (

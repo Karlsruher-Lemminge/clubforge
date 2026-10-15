@@ -64,7 +64,7 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "rudel_capability_grant", "place", "occurrence_responsible", "conversation_participant", "member_block",
           "member_profile_field", "consent_log", "sync_member_public", "sync_member_rudel_field", "member_department",
           "notification_pref", "member_setting", "rudel_notification_pref", "event_notification_pref",
-          "notification_delivery"]
+          "notification_delivery", "ride", "ride_passenger"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).
@@ -212,12 +212,21 @@ class Visibility:
                 return c["rudel_id"] in self.memberships[m]
             case "event":
                 return self.occurrence(m, c["occurrence_id"])
-            case "dm":
+            case "dm" | "ride":  # Fahrt-Chat: alle, die je dabei waren (F-RIDE-04)
                 return str(m) in [str(x) for x in c["participant_ids"]]
         return False
 
     def message(self, m: UUID, mid: UUID) -> bool:
-        return self.conversation(m, self.ds.rows["message"][mid]["conversation_id"])
+        """Dazu die Beteiligten der Nachricht: im Fahrt-Chat die, die beim Schreiben dabei waren (F-RIDE-04 AK2);
+        bei Direktnachrichten dieselben wie die der Unterhaltung, sonst leer."""
+        x = self.ds.rows["message"][mid]
+        return self.conversation(m, x["conversation_id"]) and (
+            not x["participant_ids"] or str(m) in [str(i) for i in x["participant_ids"]])
+
+    def ride(self, m: UUID, rid: UUID) -> bool:
+        """Fahrten und ihre Mitfahrenden sieht, wer den Termin sieht, auch bei eingeschränkter Teilnehmerliste
+        (Migration 0014)."""
+        return self.occurrence(m, self.ds.rows["ride"][rid]["occurrence_id"])
 
     # --- Verzeichnis und Profil (F-MEM)
 
@@ -312,6 +321,8 @@ class Visibility:
             "place": set(r["place"]),
             "occurrence_responsible": {i for i, x in r["occurrence_responsible"].items()
                                        if self.occurrence(m, x["occurrence_id"])},
+            "ride": {i for i in r["ride"] if self.ride(m, i)},
+            "ride_passenger": {i for i, x in r["ride_passenger"].items() if self.ride(m, x["ride_id"])},
             # Profil: Rohdaten und Nachweis nur für die Person selbst (Vereins-Admins lesen ihn über die REST-API)
             "member_profile_field": {i for i, x in r["member_profile_field"].items() if x["member_id"] == m},
             "consent_log": {i for i, x in r["consent_log"].items() if x["member_id"] == m},
@@ -326,7 +337,7 @@ class Visibility:
     def synced(self, m: UUID) -> dict[str, set[UUID]]:
         """Erwartung für PowerSync: sichtbar UND im Sync-Fenster (SPEC-v2 § 2.3).
 
-        - Termine: in_window, außer eigene Zusage (dann immer);
+        - Termine: in_window, außer eigene Zusage (dann immer); Fahrten und Mitfahrende wie ihr Termin;
         - Nachrichten und Glocke: in_window; Kanäle und Themen nur eigener Rudel (keine Vorschau offener Rudel);
           Unterhaltungen selbst ohne Fenster (auch Event-Chats, unabhängig vom Fenster des Termins);
         - Events nur, wenn mindestens ein synchronisierter Termin dazu existiert oder die Event-Zeile selbst
@@ -363,6 +374,9 @@ class Visibility:
             "conversation_participant": vis["conversation_participant"],
             "member_block": vis["member_block"],
             "place": vis["place"],
+            "ride": {i for i in vis["ride"] if r["ride"][i]["occurrence_id"] in occs},
+            "ride_passenger": {i for i in vis["ride_passenger"]
+                               if r["ride"][r["ride_passenger"][i]["ride_id"]]["occurrence_id"] in occs},
             "member_profile_field": vis["member_profile_field"],
             "consent_log": vis["consent_log"],
             "sync_member_public": vis["sync_member_public"],
