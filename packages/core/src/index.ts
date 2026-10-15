@@ -7,6 +7,7 @@ export * from './guests';
 export * from './ids';
 export * from './maintenance';
 export * from './markdown';
+export * from './member-source';
 export * from './notification-matrix';
 export * from './polls';
 export * from './profile';
