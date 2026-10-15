@@ -90,6 +90,8 @@ class Settings:
     # Ab so vielen verschiedenen Meldungen ist ein Inhalt bis zur Entscheidung für alle zugeklappt (F-CHAT-08 AK8);
     # 0 schaltet das ab
     report_review_threshold: int = field(default_factory=lambda: int(_env("CF_REPORT_REVIEW_THRESHOLD", "3")))
+    # Integrationen von außen (SPEC-plattform § 4.4): Anfragen je Token und Minute
+    integration_rate_limit: int = field(default_factory=lambda: int(_env("CF_INTEGRATION_RATE_LIMIT", "120")))
 
     club: Club = field(default_factory=Club)
     native_redirect_override: str = field(default_factory=lambda: _env("CF_NATIVE_REDIRECT_URI", ""))

@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from . import authz, notify_cmds
 from . import chats as chat_cmds
 from . import events as event_cmds
+from . import integrations as integration_cmds
 from . import maintenance as maintenance_cmds
 from . import moderation as moderation_cmds
 from . import news as news_cmds
@@ -230,6 +231,8 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     **moderation_cmds.HANDLERS,  # type: ignore[dict-item]
     # Neuigkeiten (F-NEWS)
     **news_cmds.HANDLERS,  # type: ignore[dict-item]
+    # Knopf in einem Anzeige-Baustein einer Integration (SPEC-plattform § 4.4)
+    **integration_cmds.HANDLERS,  # type: ignore[dict-item]
 }
 
 

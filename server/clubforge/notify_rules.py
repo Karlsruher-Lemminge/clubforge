@@ -70,6 +70,9 @@ RULES: list[Rule] = [
     # ---- Verein (F-ADM-10): nur wenn beim Anlegen „alle benachrichtigen“ gewählt ist, sonst nur das Banner
     Rule("maintenance_announced", "Wartung angekündigt", "Verein", ("MaintenanceScheduled",), bell=True,
          hint="Nur wenn die Admins beim Anlegen „alle benachrichtigen“ wählen", recipients=r.maintenance_announced),
+    Rule("integration_notice", "Hinweis einer Integration", "Verein", ("IntegrationNotice",), push=True, bell=True,
+         hint="Absender „Integration …“; nur wenn der Verein eine Integration eingerichtet hat",
+         recipients=r.integration_notice),
     # ---- Umfragen (F-POLL); die Erinnerung legt der Worker-Job an (polls.create_poll_reminders)
     Rule("poll_new", "Neue Umfrage in abonnierter Unterhaltung", "Umfragen", ("PollCreated",), push=True, bell=True,
          digest=True, recipients=r.poll_new),

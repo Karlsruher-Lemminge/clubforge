@@ -154,6 +154,8 @@ export interface CommandPayloads {
   'news.publish': { news_post_id: string; publish_at?: string | null; confirm_recipients?: number | null };
   'news.delete': { news_post_id: string };
   'news.set_reaction': { news_post_id: string; emoji: string; on: boolean };
+  /** Knopf eines Anzeige-Bausteins (SPEC-plattform § 4.4), offline; der Server leitet ihn als Webhook weiter */
+  'ext.action': { record_id: string; action: string };
 }
 
 export type NewsPublishMode = 'draft' | 'now' | 'scheduled';
@@ -1062,4 +1064,15 @@ export async function setNewsReaction(db: AbstractPowerSyncDatabase, me: string,
     }
     await enqueue(tx, 'news.set_reaction', { news_post_id: newsPostId, emoji, on }, newsPostId);
   });
+}
+
+// ---------------------------------------------------------------- Integrationen (SPEC-plattform § 4.4)
+
+/** Knopf einer Karte oder eines Abschnitts drücken, auch offline: der Server schickt die Aktion an die Integration. */
+export async function extAction(db: AbstractPowerSyncDatabase, recordId: string, action: string): Promise<string> {
+  let id = '';
+  await db.writeTransaction(async (tx) => {
+    id = await enqueue(tx, 'ext.action', { record_id: recordId, action }, recordId);
+  });
+  return id;
 }

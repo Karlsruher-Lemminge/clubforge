@@ -153,6 +153,8 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND aud_club = true AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_club = true AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_club = true AND revealed = true AND auth.user_id() IN me_ok
+      # Erweiterungsdaten von Integrationen (SPEC-plattform § 4.4, Migration 0026): Zielgruppe vom Besitzer auf der Zeile
+      - SELECT id, namespace, type, key, owner_type, owner_id, data, created_at, updated_at FROM extension_record WHERE in_window = true AND aud_club = true AND deleted_at IS NULL AND auth.user_id() IN me_ok
 
   # Rudel-Termine: ein Bucket pro eigenem Rudel
   events_rudel:
@@ -176,6 +178,8 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND revealed = true AND auth.user_id() IN me_ok
+      # Erweiterungsdaten (siehe events_club), auch die an einem Rudel selbst
+      - SELECT id, namespace, type, key, owner_type, owner_id, data, created_at, updated_at FROM extension_record WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND deleted_at IS NULL AND auth.user_id() IN me_ok
 
   # Eingeladen oder verantwortlich: ein Bucket pro Person
   events_personal:
@@ -199,6 +203,8 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_members AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_members AND revealed = true AND auth.user_id() IN me_ok
+      # Erweiterungsdaten (siehe events_club), auch die an der Person selbst
+      - SELECT id, namespace, type, key, owner_type, owner_id, data, created_at, updated_at FROM extension_record WHERE in_window = true AND auth.user_id() IN aud_members AND deleted_at IS NULL AND auth.user_id() IN me_ok
 
   # Eigene Zusage, Fahrt oder Mitfahrt: auch außerhalb des Fensters (F-EVT-07 AK3, Migration 0019)
   events_committed:
@@ -222,6 +228,8 @@ streams:
       - SELECT id, poll_id, label, starts_at, ends_at, all_day, sort, added_by, created_at FROM poll_option WHERE in_window = true AND auth.user_id() IN aud_always AND auth.user_id() IN me_ok
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_always AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_always AND revealed = true AND auth.user_id() IN me_ok
+      # Erweiterungsdaten (siehe events_club)
+      - SELECT id, namespace, type, key, owner_type, owner_id, data, created_at, updated_at FROM extension_record WHERE auth.user_id() IN aud_always AND deleted_at IS NULL AND auth.user_id() IN me_ok
 
   # ------------------------------------------------------------ Kanäle, Themen und Direktnachrichten (F-CHAT)
   # Der Bucket-Schlüssel steht auf jeder Zeile (Migration 0007): rudel_id (ein Bucket pro Rudel, nicht pro Thema)

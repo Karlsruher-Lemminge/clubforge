@@ -71,7 +71,10 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Wartung, Systemhinweise und Gäste (Migration 0020)
           "maintenance_window", "system_notice", "commitment_guest",
           # Moderation (Migration 0021)
-          "report", "member_sanction", "club_rules", "rules_acceptance", "audit_log"]
+          "report", "member_sanction", "club_rules", "rules_acceptance", "audit_log",
+          # Integrationen von außen (Migration 0026)
+          "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record"]
+INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).
@@ -292,6 +295,28 @@ class Visibility:
             return False
         return p["audience"] == "club" or bool(self.news_rudel[nid] & self.memberships[m])
 
+    # --- Integrationen von außen (SPEC-plattform § 4.4, Migration 0026)
+
+    def extension_record(self, m: UUID, xid: UUID) -> bool:
+        """Erweiterungsdaten sieht, wer ihren Besitzer sieht: Verein alle, Rudel dessen Mitglieder, Termin und Serie wie
+        diese, Person nur sie selbst. Gelöschte niemand."""
+        x = self.ds.rows["extension_record"][xid]
+        if x["deleted_at"] is not None:
+            return False
+        o = x["owner_id"]
+        match x["owner_type"]:
+            case "club":
+                return True
+            case "rudel":
+                return o in self.memberships[m]
+            case "event":
+                return o in self.ds.rows["event"] and self.event(m, o)
+            case "occurrence":
+                return o in self.ds.rows["occurrence"] and self.occurrence(m, o)
+            case "member":
+                return o == m
+        return False
+
     # --- Verzeichnis und Profil (F-MEM)
 
     def _counts_for_sharing(self, rid: UUID) -> bool:
@@ -417,6 +442,9 @@ class Visibility:
             "news_post": {i for i in r["news_post"] if self.news(m, i)},
             "news_post_rudel": {i for i, x in r["news_post_rudel"].items() if self.news(m, x["news_post_id"])},
             "news_reaction": {i for i, x in r["news_reaction"].items() if self.news(m, x["news_post_id"])},
+            # Integrationen: Verwaltung nur Vereins-Admins, Erweiterungsdaten wie ihr Besitzer
+            **{t: set(r[t]) if self.is_club_admin(m) else set() for t in INTEGRATION_ADMIN_TABLES},
+            "extension_record": {i for i in r["extension_record"] if self.extension_record(m, i)},
         }
 
     def synced(self, m: UUID) -> dict[str, set[UUID]]:
@@ -492,6 +520,10 @@ class Visibility:
             # Neuigkeiten ohne Fenster; die Ziel-Rudel nur als Anzeige-Kopie news_post.rudel_ids
             "news_post": vis["news_post"],
             "news_reaction": vis["news_reaction"],
+            # Erweiterungsdaten wie ihr Besitzer: an Einzelterminen nur mit dem Termin (Fenster, eigene Zusage)
+            "extension_record": {i for i in vis["extension_record"]
+                                 if r["extension_record"][i]["owner_type"] != "occurrence"
+                                 or r["extension_record"][i]["owner_id"] in occs},
         }
         if r["member"][m]["app_blocked_at"] is not None:
             return {t: set() for t in out}  # App-Sperre: `me_ok` an jeder Abfrage der sync-config

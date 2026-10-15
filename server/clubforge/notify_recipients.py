@@ -645,3 +645,13 @@ def maintenance_announced(ctx: Ctx) -> Iterable[Notice]:
     body = f"{fmt_when(w.starts_at)} bis {end} Uhr" + (f": {w.message}" if w.message else "")
     for m in ctx.conn.execute(text("SELECT id FROM member WHERE status = 'active' ORDER BY id")).scalars():
         yield Notice(m, "Wartung angekündigt", body, "/")
+
+
+def integration_notice(ctx: Ctx) -> Iterable[Notice]:
+    """Benachrichtigung einer Integration (`notify:send`, SPEC-plattform § 4.4) an den Verein oder Rudel, mit festem
+    Absender „Integration <Name>“; Ziel nur innerhalb der App."""
+    p = ctx.payload
+    to = ctx.conn.execute(text("SELECT cf_news_audience(:a, CAST(:r AS uuid[]))"),
+                          {"a": p["audience"], "r": p.get("rudel_ids") or []}).scalars()
+    for m in sorted(to, key=str):
+        yield Notice(m, f"Integration {p['name']}: {p['title']}", p.get("body"), p.get("url") or "/")

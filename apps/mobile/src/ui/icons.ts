@@ -40,3 +40,4 @@ export const TriangleAlert = i(L.TriangleAlert);
 export const ListChecks = i(L.ListChecks);
 export const Flag = i(L.Flag);
 export const Newspaper = i(L.Newspaper);
+export const Plug = i(L.Plug);

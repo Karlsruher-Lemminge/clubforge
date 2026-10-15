@@ -9,8 +9,10 @@ Im Spike ohne Procrastinate: ein einfacher Prozess mit LISTEN/NOTIFY und Polling
 import logging
 import select
 import signal
+import threading
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 import psycopg
 from sqlalchemy import Connection, text
@@ -25,16 +27,21 @@ from .notify import notifications, reminders_once
 from .outbox import emit
 from .polls import polls_once
 from .rides import consume as rides
+from .webhooks import consume as webhooks
+from .webhooks import deliver_once as deliver_webhooks
+from .webhooks import housekeeping as webhook_housekeeping
 
 log = logging.getLogger("clubforge.worker")
 BATCH = 500
 
 
 # ---------------------------------------------------------------- Consumer
-# `notifications` (Regel-Matrix, SPEC.md § 5) steht in notify.py, `rides` (Terminabsage → Fahrten) in rides.py
+# `notifications` (Regel-Matrix, SPEC.md § 5) steht in notify.py, `rides` (Terminabsage → Fahrten) in rides.py,
+# `webhooks` (Integrationen von außen, SPEC-plattform § 4.4) in webhooks.py
 
 
-CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides}
+CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides,
+                                                              "webhooks": webhooks}
 
 
 def dispatch_once() -> int:
@@ -127,6 +134,17 @@ def expire_messages(batch: int = 1000) -> int:
     return total
 
 
+def webhook_loop(stop: Callable[[], bool]) -> None:
+    """Webhooks in einem eigenen Thread: langsame Empfänger der Integrationen halten Push und Mail nicht auf."""
+    while not stop():
+        try:
+            if deliver_webhooks():
+                continue
+        except Exception:
+            log.exception("Fehler bei der Zustellung von Webhooks")
+        time.sleep(2)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     stop = False
@@ -140,6 +158,7 @@ def main() -> None:
     listen = psycopg.connect(url, autocommit=True)
     listen.execute("LISTEN cf_outbox")
     last_window = last_reminders = 0.0
+    threading.Thread(target=webhook_loop, args=(lambda: stop,), name="webhooks", daemon=True).start()
     log.info("Worker gestartet")
     while not stop:
         try:
@@ -147,6 +166,8 @@ def main() -> None:
                 expire_messages()
                 extend_series()
                 refresh_windows()
+                with engine.begin() as conn:
+                    webhook_housekeeping(conn, datetime.now(UTC))
                 last_window = time.time()
             if time.time() - last_reminders > 60:
                 try:  # eigener Block: ein Fehler hier hält die Termin-Erinnerungen nicht auf und umgekehrt

@@ -545,3 +545,23 @@ export const Q_NEWS_TARGETS = `
 /** Darf ich „Wichtig“ verschicken (Vereinsrolle mit Freigabe)? Nur Hinweis; die Empfängerzahl kommt vom Server. */
 export const Q_MAY_SEND_IMPORTANT = `
   SELECT count(*) AS n FROM member_role mr JOIN club_role r ON r.id = mr.club_role_id WHERE mr.member_id = ?1 AND r.may_send_important = 1`;
+
+// ---------------------------------------------------------------- Integrationen (SPEC-plattform § 4.4)
+
+/** Karten der Startseite: am Verein, an meinen Rudeln oder an mir (was ankommt, entscheidet der Sync). */
+export const Q_EXT_HOME_CARDS = `
+  SELECT id, namespace, type, key, owner_type, owner_id, data FROM extension_record
+  WHERE type = 'ui.card' AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
+                             OR (owner_type = 'member' AND owner_id = ?1))`;
+
+/** Abschnitte eines Termins: am Vorkommen selbst oder an seiner Serie. */
+export const Q_EXT_SECTIONS = `
+  SELECT id, namespace, type, key, owner_type, owner_id, data FROM extension_record
+  WHERE type = 'ui.section' AND ((owner_type = 'occurrence' AND owner_id = ?1)
+                                 OR (owner_type = 'event' AND owner_id = (SELECT event_id FROM occurrence WHERE id = ?1)))`;
+
+/** Menüeinträge (Profil → Integrationen). */
+export const Q_EXT_MENU = `
+  SELECT id, namespace, type, key, owner_type, owner_id, data FROM extension_record
+  WHERE type = 'ui.menu' AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
+                             OR (owner_type = 'member' AND owner_id = ?1))`;
