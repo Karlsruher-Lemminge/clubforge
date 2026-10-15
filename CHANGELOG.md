@@ -40,7 +40,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Startseite zeigt angeheftete und die neuesten drei, „Alle Neuigkeiten“ lässt sich nach Rudel filtern; Mitglieder
   reagieren mit Emojis und kommentieren. Benachrichtigung „Neue Neuigkeit“ per Push und Glocke. „Wichtig“ dürfen nur
   Vereinsrollen mit Freigabe (Vorstand) setzen, nach der Rückfrage „An N Personen senden?“; die Mail geht dann an alle in
-  der Zielgruppe, auch an Personen, die Mails abgeschaltet haben. Neuigkeiten erscheinen in der Suche.
+  der Zielgruppe, auch an Personen, die Mails abgeschaltet haben, mit dem ganzen Text. Nach dem Veröffentlichen
+  bleibt die Zielgruppe fest. Fehlt beim geplanten Zeitpunkt das Recht, bleibt die Neuigkeit ein Entwurf und die Glocke
+  sagt Bescheid. Neuigkeiten erscheinen in der Suche.
 - **Gäste zur Zusage.** Erlaubt ein Termin Gäste, lässt sich zur Zusage „+ Gast“ wählen, mit Namen und optionaler Notiz
   („Probetraining“), höchstens so viele wie eingestellt. Gäste zählen zum Limit („12 von 16 dabei, davon 2 Gäste“) und
   stehen in der Teilnehmerliste als „Gast von …“. Wer absagt, nimmt seine Gäste mit; von der Warteliste rückt nach, wer mit

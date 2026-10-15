@@ -36,7 +36,8 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   `COMPOSE_FILE`: Ohne startet Compose das Projekt aus `deploy/.env` neu und räumt dabei dessen Netz ab. Auf einem frischen
   Stack erst `…/api/v1/auth/jwks.json` abrufen, bevor `tests` läuft (der Signierschlüssel entsteht beim ersten Abruf,
   `/keys` ist im Test-Container nur lesbar).
-- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste ist `0015`).
+- Schema ändern heißt neue Alembic-Migration in `server/alembic/versions/` (fortlaufend, nächste freie Nummer:
+  `ls server/alembic/versions`).
   Der Dienst `migrate` führt `alembic upgrade head` beim Start aus. Bestehende Migrationen nicht umschreiben.
 - TypeScript: `pnpm typecheck` und `pnpm test` (Workspace `apps/*`, `packages/*`). Pakete installiert der
   Docker-Build des Web-Exports (`pnpm install --frozen-lockfile`); `pnpm-lock.yaml` immer mit einchecken.
@@ -114,7 +115,12 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 
 - `news_post` trägt `aud_club`/`aud_rudel` (Trigger `cf_refresh_news_row`) nur, solange veröffentlicht; Entwürfe gehen über
   `author_id` nur an die verfassende Person. Veröffentlicht wird über die Spalte `published` (Command oder
-  `news.publish_due` im Worker), nie über `now()` im Stream. `rudel_ids` ist die Anzeige-Kopie der Ziel-Rudel.
+  `news.publish_due` im Worker), nie über `now()` im Stream. `rudel_ids` ist die Anzeige-Kopie der Ziel-Rudel; sie
+  verrät auch IDs privater Ziel-Rudel (nicht deren Namen), bewusst hingenommen wie bei `event.rudel_ids`.
+- `publish_due` prüft die Rechte beim Veröffentlichen erneut (aktiv, `NEWS_POST`, bei „Wichtig“ die Vereinsrolle); fehlen
+  sie, bleibt die Neuigkeit Entwurf und die Glocke meldet es (`news_not_published`). Nach dem Veröffentlichen ist die
+  Zielgruppe fest (`audience_locked`). Zustellungen zu gelöschten Neuigkeiten verwirft `delivery._precheck`, die
+  Glocken-Einträge räumt der Consumer bei `NewsDeleted` ab.
 - Kommentare sind eine Unterhaltung `kind = 'news'` (ID `stable("news_chat", post)`, entsteht mit dem ersten Kommentar).
   Ihre Nachrichten reisen über die `aud_*`-Abfragen der Termin-Streams mit; `aud_members` = verfassende Person. Die
   Chat-Liste zeigt sie nicht, sie stehen bei der Neuigkeit. Umfragen gibt es dort nicht (`poll.create` lehnt ab).

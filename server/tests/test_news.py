@@ -6,6 +6,7 @@ der Worker des Stacks die Zustellaufträge nicht anfasst. Die zeitgesteuerte Ver
 `publish_due` und den Worker. Alle Neuigkeiten der Tests heißen „Pytest-…“ und werden am Ende gelöscht.
 """
 
+import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import UUID
@@ -13,9 +14,11 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from clubforge import notify_recipients
 from clubforge.chats import news_chat_id
+from clubforge.delivery import _precheck
 from clubforge.ids import stable, uuid7
-from clubforge.mail import unsubscribe_token
+from clubforge.mail import build_mail, unsubscribe_token
 from clubforge.news import plain_text, publish_due
 from clubforge.notify import notifications
 
@@ -379,3 +382,126 @@ def test_seed_covers_the_rules(owner):
     assert len(by) == 4, "Seed fehlt: python -m clubforge.seed news"
     assert not by[stable("news", "entwurf")].published and by[stable("news", "geplant")].publish_at is not None
     assert by[stable("news", "versammlung")].audience == "club" and by[stable("news", "kasse")].published
+
+
+# ---------------------------------------------------------------- Review
+
+
+def test_update_of_scheduled_important_needs_confirmation(client, owner):
+    """„Wichtig“ an einer geplanten Neuigkeit (oder neue Zielgruppe) über news.update ohne `publish`: publish_due
+    verschickt sie später, also auch hier die bestätigte Zahl."""
+    at = TOMORROW.isoformat()
+    nid, r = create(ADA, client, rudel_ids=(KASSE,), publish="scheduled", publish_at=at)
+    ok(r)
+    upd = {"news_post_id": str(nid), "title": "Pytest-wichtig", "audience": "rudel", "rudel_ids": [str(KASSE)],
+           "important": True}
+    r = cmd(client, ADA, "news.update", upd)
+    assert r.status_code == 409 and code(r) == "recipients_changed"
+    assert not row(owner, nid).important
+    n = r.json()["recipients"]
+    ok(cmd(client, ADA, "news.update", {**upd, "confirm_recipients": n}))
+    assert row(owner, nid).important and row(owner, nid).publish_at is not None
+    # Zielgruppe auf den ganzen Verein: neue Zahl, neue Bestätigung
+    club = {**upd, "audience": "club", "rudel_ids": [], "confirm_recipients": n}
+    r = cmd(client, ADA, "news.update", club)
+    assert r.status_code == 409 and r.json()["recipients"] > n and row(owner, nid).audience == "rudel"
+    # Als Entwurf (publish „draft“) braucht es keine Zahl, die Planung ist dann weg
+    ok(cmd(client, ADA, "news.update", {**club, "confirm_recipients": None, "publish": "draft"}))
+    assert row(owner, nid).publish_at is None
+
+
+def test_plain_text_is_linear():
+    """Ungünstiger Text (viele `_`, `[`, Link-Anfänge) darf den Worker nicht aufhalten: 10.000 Zeichen in
+    Millisekunden."""
+    for bad in ("_a " * 3400, "[" * 10_000, "[a](" * 2500, "*a" * 5000):
+        t = time.perf_counter()
+        plain_text(bad)
+        assert time.perf_counter() - t < 0.1, bad[:8]
+
+
+def test_plain_text_once_per_news(owner, monkeypatch):
+    calls = []
+    monkeypatch.setattr(notify_recipients, "plain_text", lambda s: calls.append(s) or plain_text(s))
+    nid = insert_published(owner, TOM, "rudel", [SCHWIMMEN])
+    run(owner, nid, TOM)
+    assert len(calls) == 1
+
+
+def test_important_mail_has_the_full_text(owner):
+    nid = insert_published(owner, ADA, "rudel", [KASSE], important=True)
+    body = "Bitte lesen. " + "Viel Text. " * 400  # rund 4.400 Zeichen
+    with owner.begin() as c:
+        c.execute(text("UPDATE news_post SET body = :b WHERE id = :n"), {"b": body, "n": nid})
+    run(owner, nid, ADA)
+    with owner.connect() as c:
+        rows = c.execute(text("SELECT channel, body FROM notification_delivery WHERE target_url = :u"),
+                         {"u": f"/neuigkeiten/{nid}"}).all()
+        bell = c.execute(text("SELECT body FROM notification WHERE target_url = :u LIMIT 1"),
+                         {"u": f"/neuigkeiten/{nid}"}).scalar_one()
+    mails = [r.body for r in rows if r.channel == "mail"]
+    assert mails and all(m == body.strip() for m in mails)
+    assert len(bell) <= 140 and all(len(r.body) <= 140 for r in rows if r.channel == "push")
+    msg = build_mail(to="x@example.org", member_id=PIA, rule_key="news_important", title="Wichtig: x", body=mails[0],
+                     target_url=f"/neuigkeiten/{nid}")
+    txt = msg.get_body(("plain",)).get_content()
+    assert "Viel Text. Viel Text." in txt and txt.count("Viel Text.") == 400 and "In der App ansehen" in txt
+    # Andere Regeln kürzen, mit Hinweis
+    txt = build_mail(to="x@example.org", member_id=PIA, rule_key="mention", title="t", body=body,
+                     target_url="/").get_body(("plain",)).get_content()
+    assert "… weiter in der App" in txt and txt.count("Viel Text.") < 100
+
+
+def test_deleted_news_drops_deliveries_and_bells(client, owner):
+    nid, r = create(TOM, client, publish="now")
+    ok(r)
+    wait_dispatched(owner, nid)
+    url = f"/neuigkeiten/{nid}"
+    with owner.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM notification WHERE target_url = :u"), {"u": url}).scalar_one()
+    d = SimpleNamespace(created_at=datetime.now(UTC), channel="push", member_id=MIA, rule_key="news_new",
+                        target_url=url, message_id=None, only_if_unread=False, notification_id=None)
+    with owner.connect() as c:
+        assert _precheck(c, d, datetime.now(UTC)) is None
+    ok(cmd(client, TOM, "news.delete", {"news_post_id": str(nid)}))
+    with owner.connect() as c:
+        assert _precheck(c, d, datetime.now(UTC)) == "news_deleted"
+    wait_dispatched(owner, nid)
+    with owner.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM notification WHERE target_url = :u"), {"u": url}).scalar_one() == 0
+        assert not c.execute(text("""SELECT count(*) FROM notification_delivery
+                                     WHERE target_url = :u AND status = 'pending'"""), {"u": url}).scalar_one()
+
+
+def test_publish_due_rechecks_rights(client, owner):
+    """Beim geplanten Zeitpunkt fehlt das Recht: Entwurf statt Veröffentlichung, Glocke an die verfassende Person."""
+    gid = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO rudel_capability_grant (id, rudel_id, capability, subject_type, subject_id)
+                          VALUES (:i, :r, 'NEWS_POST', 'member', :m)"""), {"i": gid, "r": SCHWIMMEN, "m": MIA})
+    try:
+        nid, r = create(MIA, client, publish="scheduled", publish_at=TOMORROW.isoformat())
+        ok(r)
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM rudel_capability_grant WHERE id = :i"), {"i": gid})
+    assert publish_due(TOMORROW + timedelta(minutes=1), only=[nid]) == 0
+    p = row(owner, nid)
+    assert not p.published and p.publish_at is None
+    assert events(owner, nid, "NewsPublished") == 0 and events(owner, nid, "NewsPublishFailed") == 1
+    wait_dispatched(owner, nid)
+    with owner.connect() as c:
+        got = c.execute(text("SELECT member_id, type, title FROM notification WHERE target_url = :u"),
+                        {"u": f"/neuigkeiten/{nid}"}).all()
+    assert [(g.member_id, g.type) for g in got] == [(MIA, "news_not_published")]
+    assert got[0].title == "Neuigkeit nicht veröffentlicht: Berechtigung fehlt"
+
+
+def test_audience_locked_after_publishing(client, owner):
+    nid, r = create(ADA, client, rudel_ids=(KASSE,), publish="now")
+    ok(r)
+    upd = {"news_post_id": str(nid), "title": "Pytest-fest", "audience": "club", "rudel_ids": []}
+    r = cmd(client, ADA, "news.update", upd)
+    assert r.status_code == 409 and code(r) == "audience_locked" and row(owner, nid).audience == "rudel"
+    ok(cmd(client, ADA, "news.update", {**upd, "audience": "rudel", "rudel_ids": [str(KASSE)]}))
+    assert row(owner, nid).title == "Pytest-fest"
+    wait_dispatched(owner, nid)  # Glocken vor dem Aufräumen am Ende

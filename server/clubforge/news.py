@@ -7,6 +7,8 @@ bestätigten Empfängerzahl (`confirm_recipients`): weicht sie ab, lehnt der Com
 
 Veröffentlicht wird über die Spalte `published`; geplante Neuigkeiten setzt `publish_due` im Worker. Das Ereignis
 `NewsPublished` entsteht genau einmal beim Veröffentlichen (nicht beim Entwurf), `NewsUpdated` ohne Benachrichtigung.
+Nach dem Veröffentlichen ist die Zielgruppe fest (die Benachrichtigungen sind verschickt). `NewsDeleted` räumt im
+Worker die Glocken-Einträge und offenen Zustellungen der Neuigkeit ab.
 """
 
 import re
@@ -215,8 +217,13 @@ def news_update(conn: Connection, actor: UUID, cmd: NewsUpdate) -> dict:
         if cmd.important != post.important:
             # Die Mail ist verschickt (oder eben nicht); eine Änderung würde nichts mehr auslösen
             raise Problem(409, "important_fixed", "„Wichtig“ lässt sich nach dem Veröffentlichen nicht mehr ändern")
+        if cmd.audience != post.audience or sorted(set(cmd.rudel_ids)) != _rudel_ids(conn, post.id):
+            raise Problem(409, "audience_locked",
+                          "Die Zielgruppe lässt sich nach dem Veröffentlichen nicht mehr ändern")
     mode = cmd.publish
-    if cmd.important and mode in ("now", "scheduled"):
+    # Bleibt die Neuigkeit geplant (publish None), verschickt publish_due sie später: auch dann die Zahl bestätigen
+    scheduled = mode == "scheduled" or (mode is None and not post.published and post.publish_at is not None)
+    if cmd.important and (mode == "now" or scheduled):
         _check_important(conn, actor, cmd.audience, cmd.rudel_ids, cmd.confirm_recipients)
     elif cmd.important and not post.important and not may_send_important(conn, actor):
         raise Problem(403, "forbidden", "„Wichtig“ dürfen nur bestimmte Vereinsrollen verschicken")
@@ -263,6 +270,7 @@ def news_delete(conn: Connection, actor: UUID, cmd: NewsRef) -> dict:
     if post.author_id != actor and not authz.db_is_club_admin(conn, actor):
         raise Problem(403, "forbidden", "Dafür fehlt dir die Berechtigung")
     conn.execute(text("DELETE FROM news_post WHERE id = :n"), {"n": post.id})
+    emit(conn, "NewsDeleted", "news_post", post.id, actor, {})
     return {"id": str(post.id)}
 
 
@@ -327,30 +335,50 @@ def get_news(news_post_id: UUID, p: CurrentPrincipal) -> dict:
 # ---------------------------------------------------------------- Worker
 
 
+def _still_allowed(conn: Connection, post) -> bool:
+    """Darf die verfassende Person beim Veröffentlichen noch, was sie beim Planen durfte?"""
+    active = conn.execute(text("SELECT status = 'active' FROM member WHERE id = :m"), {"m": post.author_id}).scalar()
+    return bool(active) and can_post(conn, post.author_id, post.audience, _rudel_ids(conn, post.id)) and (
+        not post.important or may_send_important(conn, post.author_id))
+
+
 def publish_due(now: datetime | None = None, *, only: list[UUID] | None = None) -> int:
-    """Geplante Neuigkeiten veröffentlichen (F-NEWS-01 AK3). Ein UPDATE mit Bedingung `NOT published`: Zwei Worker
-    oder ein zweiter Lauf finden dieselbe Zeile nicht noch einmal, das Ereignis entsteht genau einmal. Die Empfängerzahl
-    für „Wichtig“ wurde beim Planen bestätigt. `now` und `only`: Tests."""
+    """Geplante Neuigkeiten veröffentlichen (F-NEWS-01 AK3). Gesperrt mit `SKIP LOCKED` und nur `NOT published`: Zwei
+    Worker oder ein zweiter Lauf finden dieselbe Zeile nicht noch einmal, das Ereignis entsteht genau einmal. Die
+    Empfängerzahl für „Wichtig“ wurde beim Planen bestätigt; die Rechte prüft der Job erneut. Fehlen sie inzwischen
+    (ausgetreten, Capability oder Rolle entzogen), bleibt die Neuigkeit ein Entwurf und die Person erfährt es über die
+    Glocke (`NewsPublishFailed`). `now` und `only`: Tests. Gibt die Zahl der veröffentlichten zurück."""
     now = now or datetime.now(UTC)
     with engine.begin() as conn:
         rows = conn.execute(
-            text("""UPDATE news_post SET published = true, published_at = :now, updated_at = now()
+            text("""SELECT id, author_id, audience, important FROM news_post
                     WHERE NOT published AND publish_at <= :now AND (:all OR id = ANY(:only))
-                    RETURNING id, author_id"""),
+                    ORDER BY publish_at, id FOR UPDATE SKIP LOCKED"""),
             {"now": now, "all": only is None, "only": only or []}).all()
+        published = 0
         for r in rows:
+            if not _still_allowed(conn, r):
+                conn.execute(text("UPDATE news_post SET publish_at = NULL, updated_at = now() WHERE id = :n"),
+                             {"n": r.id})
+                emit(conn, "NewsPublishFailed", "news_post", r.id, None, {"author_id": str(r.author_id)})
+                continue
+            conn.execute(text("UPDATE news_post SET published = true, published_at = :now, updated_at = now() "
+                              "WHERE id = :n"), {"n": r.id, "now": now})
             emit(conn, "NewsPublished", "news_post", r.id, r.author_id, {"scheduled": True})
-    return len(rows)
+            published += 1
+    return published
 
 
 # ---------------------------------------------------------------- Text
 
 
 def plain_text(md: str) -> str:
-    """Markdown-light als Klartext für Push, Glocke und Mail: Auszeichnungen weg, Links als „Text (Adresse)“."""
-    s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r"\1 (\2)", md)
+    """Markdown-light als Klartext für Push, Glocke und Mail: Auszeichnungen weg, Links als „Text (Adresse)“.
+    Link-Text, Adresse und Kursiv enden spätestens an der nächsten Zeile, `[` bzw. `*`/`_`: sonst sucht jede öffnende
+    Klammer bzw. jedes `_` den Rest des Textes ab (quadratisch, ≈1 s je 10.000 Zeichen im Worker)."""
+    s = re.sub(r"\[([^\[\]\n]+)\]\(([^)\s\[]+)\)", r"\1 (\2)", md)
     s = re.sub(r"(\*\*|__)(.+?)\1", r"\2", s)
-    s = re.sub(r"(?<![\w*])[*_](?!\s)(.+?)(?<!\s)[*_](?![\w*])", r"\1", s)
+    s = re.sub(r"(?<![\w*])[*_](?!\s)([^*_\n]+?)(?<!\s)[*_](?![\w*])", r"\1", s)
     s = re.sub(r"^\s{0,3}#{1,3}\s+", "", s, flags=re.M)
     s = re.sub(r"^\s*[-*]\s+", "• ", s, flags=re.M)
     return s.strip()

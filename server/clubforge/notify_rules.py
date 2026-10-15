@@ -80,6 +80,8 @@ RULES: list[Rule] = [
     Rule("news_important", "Neuigkeit „Wichtig“", "Neuigkeiten", ("NewsPublished",), push=True, mail=True,
          bell=True, mail_forced=True, hint="Die Mail kommt immer, auch wenn Mails abgeschaltet sind",
          recipients=r.news_important),
+    Rule("news_not_published", "Geplante Neuigkeit nicht veröffentlicht (Berechtigung fehlt)", "Neuigkeiten",
+         ("NewsPublishFailed",), bell=True, recipients=r.news_not_published),
 ]
 
 # Vorbereitet, ohne Empfänger-Funktion: die zugehörigen Funktionen gibt es noch nicht.

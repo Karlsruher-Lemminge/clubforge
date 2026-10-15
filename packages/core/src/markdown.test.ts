@@ -62,4 +62,17 @@ describe('markdown-light', () => {
       'Hallo Alle sind eingeladen. • Sekt • Saft',
     );
   });
+
+  it('bleibt linear bei ungünstigem Text (10.000 Zeichen, wie plain_text auf dem Server)', () => {
+    // vorher 40–80 ms je Muster (quadratisch), jetzt 1–2 ms
+    for (const bad of ['_a '.repeat(3400), '*a '.repeat(3400), 'x _a_b'.repeat(1700), '['.repeat(10_000), '[a]('.repeat(2500)]) {
+      const t = performance.now();
+      parseMarkdown(bad);
+      expect(performance.now() - t, bad.slice(0, 8)).toBeLessThan(25);
+    }
+    expect(parseInline('[[a](https://example.org)')).toEqual([
+      { type: 'text', text: '[' },
+      { type: 'link', href: 'https://example.org', children: [{ type: 'text', text: 'a' }] },
+    ]);
+  });
 });
