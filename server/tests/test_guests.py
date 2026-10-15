@@ -203,3 +203,20 @@ def test_guest_visibility_follows_commitment(owner, api_engine, client, members)
                              {"o": oid}).scalar_one()
 
     assert (seen(a), seen(b), seen(TOM)) == (1, 0, 1)
+
+
+def test_guest_names_removed_after_three_months(owner, client, members):
+    """SPEC.md § 10: Gästenamen 3 Monate nach dem Termin; die Zahl der Gäste bleibt."""
+    from clubforge.worker import refresh_windows
+
+    a = members[0]
+    oid = make_occurrence(owner, None, [a])
+    ok(cmd(client, a, "commitment.set", {"occurrence_id": str(oid), "status": "going",
+                                         "guests": [{"name": "Robin", "note": "Probetraining"}]}))
+    with owner.begin() as c:
+        c.execute(text("""UPDATE occurrence SET start_at = now() - interval '4 months',
+                                                end_at = now() - interval '4 months' + interval '1 hour'
+                          WHERE id = :o"""), {"o": oid})
+    refresh_windows()
+    g = one(owner, "SELECT name, note FROM commitment_guest WHERE occurrence_id = :o", o=oid)
+    assert (g.name, g.note) == ("Gast", None)
