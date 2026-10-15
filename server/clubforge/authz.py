@@ -69,7 +69,9 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Neuigkeiten (Migration 0016)
           "news_post", "news_post_rudel", "news_reaction",
           # Wartung, Systemhinweise und Gäste (Migration 0020)
-          "maintenance_window", "system_notice", "commitment_guest"]
+          "maintenance_window", "system_notice", "commitment_guest",
+          # Vereinskonfiguration (Migration 0023)
+          "club_setting"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).
@@ -378,6 +380,7 @@ class Visibility:
             # Wartungsfenster und Systemhinweise lesen alle Mitglieder, Gäste wer die Zusage sieht (Migration 0020)
             "maintenance_window": set(r["maintenance_window"]),
             "system_notice": set(r["system_notice"]),
+            "club_setting": set(r["club_setting"]),
             "commitment_guest": {i for i, x in r["commitment_guest"].items()
                                  if self.commitment(m, x["commitment_id"])},
             # Profil: Rohdaten und Nachweis nur für die Person selbst (Vereins-Admins lesen ihn über die REST-API)
@@ -445,6 +448,7 @@ class Visibility:
                                or r["ride"][r["ride_passenger"][i]["ride_id"]]["occurrence_id"] in occs},
             "maintenance_window": vis["maintenance_window"],
             "system_notice": vis["system_notice"],
+            "club_setting": vis["club_setting"],
             # Gäste wie die Zusage; die eigenen immer (Stream me)
             "commitment_guest": {i for i in vis["commitment_guest"]
                                  if r["commitment_guest"][i]["host_member_id"] == m

@@ -71,6 +71,8 @@ streams:
       # Wartungsfenster und Systemhinweise (F-ADM-10, Migration 0020), auch abgesagte: die App entscheidet, was gilt
       - SELECT id, starts_at, ends_at, message, created_by, cancelled_at, created_at, updated_at FROM maintenance_window
       - SELECT id, message, level, expires_at, created_by, cancelled_at, created_at, updated_at FROM system_notice
+      # Vereinskonfiguration (SPEC-plattform § 4.2, Migration 0023): Begriffe, Marke, Module, Standardwerte …
+      - SELECT id, key, value, created_at, updated_at FROM club_setting
 
   # Kopfdaten aller nicht privaten Rudel inkl. Mitgliederzahl (F-RUD-01/03); member_count pflegt ein Trigger
   rudel_public:

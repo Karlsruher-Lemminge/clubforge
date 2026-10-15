@@ -1,0 +1,415 @@
+"""Vereinskonfiguration als Daten (SPEC-plattform § 4.2/4.3): fester Schlüsselkatalog, Commands für Vereins-Admins,
+wirksame Werte und Modulschalter.
+
+Eine Zeile `club_setting` je Schlüssel aus CATALOG (Typen in packages/core/src/club-config.ts). Es gilt der Wert aus der
+Datenbank, sonst der Startwert aus der Umgebung (`CLUB_*`, `CF_MODULES`), sonst der neutrale Standard im Code.
+`config.set` ersetzt den Wert eines Schlüssels als Ganzes, `config.unset` fällt auf den Startwert zurück. Alle Werte
+gehen per Sync an alle Mitglieder; Geheimnisse gehören nicht hierher.
+
+Module: Ausgeschaltet heißt, die Commands und REST-Endpunkte der Funktion antworten mit `module_disabled`
+(`require_command`, `require_module`), die App blendet sie aus; vorhandene Daten bleiben."""
+
+import json
+import time
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from fastapi import Depends
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator
+from sqlalchemy import Connection, text
+
+from . import authz
+from .config import Club, settings
+from .errors import Problem
+from .ids import stable
+from .outbox import emit
+from .terms import Group
+
+Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
+              "search"]
+
+Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
+Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+# Begriffe stehen in Sätzen: Buchstaben, Leerzeichen, Bindestrich und Apostroph
+Word = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40,
+                                        pattern=r"^[A-Za-zÄÖÜäöüßÀ-ÿ' -]+$")]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9_-]{0,39}$")]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# ---------------------------------------------------------------- Begriffe
+
+TERM_KEYS = ("group", "department", "member", "event", "channel", "topic")
+# Neutrale Standardwerte; „Gruppe“ kommt bis zur Umstellung aus CLUB_GROUP_* (config.Club)
+DEFAULT_TERMS = {
+    "department": ("Abteilung", "Abteilungen", "f"),
+    "member": ("Mitglied", "Mitglieder", "n"),
+    "event": ("Termin", "Termine", "m"),
+    "channel": ("Kanal", "Kanäle", "m"),
+    "topic": ("Thema", "Themen", "n"),
+}
+
+
+class Term(_Strict):
+    one: Word
+    other: Word
+    gender: Literal["m", "f", "n"]
+    compound: Word | None = None
+
+
+class Terms(_Strict):
+    group: Term | None = None
+    department: Term | None = None
+    member: Term | None = None
+    event: Term | None = None
+    channel: Term | None = None
+    topic: Term | None = None
+
+
+# ---------------------------------------------------------------- Marke
+
+class Brand(_Strict):
+    name: Name | None = None
+    short_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)] | None = None
+    primary: Color | None = None
+    dark: Color | None = None
+    accent: Color | None = None
+    signal: Color | None = None
+    primary_dark: Color | None = None
+    header_dark: Color | None = None
+    signal_dark: Color | None = None
+    logo: Sha | None = None  # für dunklen Grund
+    logo_light: Sha | None = None  # für hellen Grund
+    favicon: Sha | None = None
+
+
+# ---------------------------------------------------------------- Module
+
+MODULES = ("rides", "polls", "news", "attachments", "guests", "direct_messages", "directory", "ical")
+MODULE_LABEL = {"rides": "Mitfahrten", "polls": "Umfragen", "news": "Neuigkeiten", "attachments": "Anhänge",
+                "guests": "Gäste", "direct_messages": "Direktnachrichten", "directory": "Verzeichnis",
+                "ical": "Kalender-Abo"}
+# Commands je Modul (Präfix oder voller Name); Gäste prüft commitment.set selbst
+MODULE_COMMANDS = {"rides": ("ride.",), "polls": ("poll.",), "news": ("news.",),
+                   "direct_messages": ("conversation.create_dm",)}
+
+
+class Modules(_Strict):
+    rides: bool | None = None
+    polls: bool | None = None
+    news: bool | None = None
+    attachments: bool | None = None
+    guests: bool | None = None
+    direct_messages: bool | None = None
+    directory: bool | None = None
+    ical: bool | None = None
+
+
+# ---------------------------------------------------------------- Profil, Seiten, Links
+
+PROFILE_FIELDS = ("phone", "contact_email", "birthday", "city", "strava", "instagram", "about", "disciplines")
+
+
+class Discipline(_Strict):
+    id: Slug
+    label: Name
+
+
+class Profile(_Strict):
+    disciplines: list[Discipline] = Field(default_factory=list, max_length=40)
+    # angebotene Felder; ohne Angabe alle
+    fields: list[Literal["phone", "contact_email", "birthday", "city", "strava", "instagram", "about",
+                        "disciplines"]] | None = None
+
+    @field_validator("disciplines")
+    @classmethod
+    def _unique(cls, v: list[Discipline]) -> list[Discipline]:
+        if len({d.id for d in v}) != len(v):
+            raise ValueError("Sportarten: jede ID nur einmal")
+        return v
+
+
+class InfoPage(_Strict):
+    id: Slug
+    title: Name
+    body: Annotated[str, StringConstraints(max_length=20000)]
+
+
+class InfoPages(_Strict):
+    pages: list[InfoPage] = Field(default_factory=list, max_length=20)
+
+    @field_validator("pages")
+    @classmethod
+    def _unique(cls, v: list[InfoPage]) -> list[InfoPage]:
+        if len({p.id for p in v}) != len(v):
+            raise ValueError("Info-Seiten: jede ID nur einmal")
+        return v
+
+
+class MenuLink(_Strict):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^https://[^\s/]+\.[^\s]+$")]
+
+
+class MenuLinks(_Strict):
+    links: list[MenuLink] = Field(default_factory=list, max_length=20)
+
+
+# ---------------------------------------------------------------- Standardwerte
+
+REMINDER_MIN = (0, 30, 60, 120, 180, 1440)  # wie REMINDER_OPTIONS in packages/core; 0 = aus
+DEFAULT_REMINDER_MIN = 120
+
+
+class EventDefaults(_Strict):
+    """Vorbelegung des Termin-Formulars und Standard-Vorlauf der Erinnerung (die Person kann ihn ändern)."""
+
+    rsvp_deadline_min: int | None = Field(default=None, ge=0, le=43200)
+    waitlist: bool | None = None
+    allow_guests: bool | None = None
+    reminder_min: int | None = None
+
+    @field_validator("reminder_min")
+    @classmethod
+    def _reminder(cls, v: int | None) -> int | None:
+        if v is not None and v not in REMINDER_MIN:
+            raise ValueError(f"Erinnerung: eine von {', '.join(map(str, REMINDER_MIN))} Minuten")
+        return v
+
+
+class Channels(_Strict):
+    push: bool | None = None
+    mail: bool | None = None
+    bell: bool | None = None
+
+
+class NotifyDefaults(_Strict):
+    """Standardkanäle je Regel für diesen Verein; die Einstellung der Person geht weiter vor."""
+
+    rules: dict[str, Channels] = Field(default_factory=dict)
+
+    @field_validator("rules")
+    @classmethod
+    def _known(cls, v: dict[str, Channels]) -> dict[str, Channels]:
+        from .notify_rules import BY_KEY
+
+        unknown = sorted(k for k in v if k not in BY_KEY)
+        if unknown:
+            raise ValueError(f"Unbekannte Regel: {', '.join(unknown)}")
+        return v
+
+
+Synonyms = Annotated[list[Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=2,
+                                                           max_length=40, pattern=r"^[\wäöüß-]+$")]],
+                     Field(min_length=2, max_length=10)]
+
+
+class Search(_Strict):
+    synonyms: list[Synonyms] = Field(default_factory=list, max_length=200)
+
+
+CATALOG: dict[str, type[BaseModel]] = {
+    "terms": Terms, "brand": Brand, "modules": Modules, "profile": Profile, "info_pages": InfoPages,
+    "menu_links": MenuLinks, "event_defaults": EventDefaults, "notify_defaults": NotifyDefaults, "search": Search,
+}
+
+
+# ---------------------------------------------------------------- Lesen
+
+def setting_id(key: str) -> UUID:
+    return stable("club_setting", key)
+
+
+def load(conn: Connection) -> dict[str, dict]:
+    """Gespeicherte Werte (ohne Startwerte), auch ohne Mitglieds-Kontext (Manifest, Worker)."""
+    return {r.key: r.value for r in conn.execute(text("SELECT key, value FROM cf_club_settings()"))}
+
+
+_cache: tuple[float, dict[str, dict]] = (0.0, {})
+
+
+def cached(ttl: float = 5.0) -> dict[str, dict]:
+    """Wie `load`, über eine eigene Verbindung und kurz zwischengespeichert: für Texte (Begriffe) und das Manifest.
+    Ohne Datenbank (Kommandozeile, Tests ohne Stack) gelten die Startwerte."""
+    global _cache
+    if time.monotonic() - _cache[0] < ttl:
+        return _cache[1]
+    from .db import engine
+
+    try:
+        with engine.connect() as conn:
+            values = load(conn)
+    except Exception:  # noqa: BLE001 – ohne Datenbank gelten die Startwerte
+        values = {}
+    _cache = (time.monotonic(), values)
+    return values
+
+
+def forget() -> None:
+    """Zwischenspeicher verwerfen (nach config.set im selben Prozess)."""
+    global _cache
+    _cache = (0.0, {})
+
+
+def term(key: str, cfg: dict[str, dict], club: Club | None = None) -> Group:
+    t = (cfg.get("terms") or {}).get(key)
+    if t:
+        return Group(t["one"], t["other"], t["gender"], t.get("compound") or "")
+    if key == "group":
+        return (club or settings.club).env_group
+    one, other, gender = DEFAULT_TERMS[key]
+    return Group(one, other, gender)
+
+
+def terms(cfg: dict[str, dict], club: Club | None = None) -> dict[str, Group]:
+    return {k: term(k, cfg, club) for k in TERM_KEYS}
+
+
+def _env_modules(club: Club) -> dict[str, bool]:
+    """Startwert aus CF_MODULES: genau die genannten Module des Katalogs. Ohne Angabe und bei der alten Liste vor dem
+    Admin-Bereich (events, rudel, chat …) sind alle an."""
+    listed = set(club.modules)
+    if not listed & set(MODULES) or listed & {"events", "rudel", "chat", "notifications"}:
+        return dict.fromkeys(MODULES, True)
+    return {m: m in listed for m in MODULES}
+
+
+def unavailable() -> dict[str, str]:
+    """Module, die technisch nicht gehen, mit Grund (bleiben aus, auch wenn eingeschaltet)."""
+    import os
+
+    out: dict[str, str] = {}
+    if not os.environ.get("CF_S3_ENDPOINT"):
+        out["attachments"] = "Kein Speicher für Dateien (S3) eingerichtet"
+    return out
+
+
+def modules(cfg: dict[str, dict], club: Club | None = None) -> dict[str, bool]:
+    """Wirksame Schalter: Datenbank vor Startwert, technisch Unmögliches bleibt aus."""
+    on = _env_modules(club or settings.club)
+    on.update({k: v for k, v in (cfg.get("modules") or {}).items() if v is not None and k in on})
+    for m in unavailable():
+        on[m] = False
+    return on
+
+
+def require_module(conn: Connection, name: str) -> None:
+    if not modules(load(conn)).get(name, True):
+        raise Problem(403, "module_disabled", f"„{MODULE_LABEL[name]}“ ist in diesem Verein ausgeschaltet")
+
+
+def module_gate(name: str) -> Any:
+    """Abhängigkeit für REST-Router eines Moduls (`include_router(…, dependencies=[module_gate("ical")])`)."""
+    def check() -> None:
+        from .db import engine
+
+        with engine.connect() as conn:
+            require_module(conn, name)
+    return Depends(check)
+
+
+def require_command(conn: Connection, command: str) -> None:
+    """Vor jedem Command (commands.run): gehört er zu einem ausgeschalteten Modul?"""
+    for module, prefixes in MODULE_COMMANDS.items():
+        if any(command == p or (p.endswith(".") and command.startswith(p)) for p in prefixes):
+            require_module(conn, module)
+
+
+def disciplines(cfg: dict[str, dict]) -> list[str]:
+    return [d["id"] for d in (cfg.get("profile") or {}).get("disciplines", [])]
+
+
+def profile_fields(cfg: dict[str, dict]) -> tuple[str, ...]:
+    fields = (cfg.get("profile") or {}).get("fields")
+    return PROFILE_FIELDS if fields is None else tuple(f for f in PROFILE_FIELDS if f in fields)
+
+
+def reminder_min(cfg: dict[str, dict]) -> int:
+    v = (cfg.get("event_defaults") or {}).get("reminder_min")
+    return DEFAULT_REMINDER_MIN if v is None else v
+
+
+def rule_channels(cfg: dict[str, dict], key: str) -> dict[str, bool]:
+    """Abweichende Standardkanäle einer Regel für diesen Verein (nur gesetzte Kanäle)."""
+    c = ((cfg.get("notify_defaults") or {}).get("rules") or {}).get(key) or {}
+    return {ch: v for ch, v in c.items() if v is not None}
+
+
+def synonyms(cfg: dict[str, dict]) -> list[list[str]]:
+    return (cfg.get("search") or {}).get("synonyms", [])
+
+
+# ---------------------------------------------------------------- Commands
+
+class ConfigSet(BaseModel):
+    key: Key
+    value: dict[str, Any]
+
+
+class ConfigUnset(BaseModel):
+    key: Key
+
+
+def _admin(conn: Connection, actor: UUID) -> None:
+    if not authz.db_is_club_admin(conn, actor):
+        raise Problem(403, "forbidden", "Nur Vereins-Admins dürfen den Verein einstellen")
+
+
+def audit(conn: Connection, actor: UUID, action: str, target_type: str, target_id: UUID | None,
+          before: Any = None, after: Any = None) -> None:
+    """Eintrag im Audit-Log (F-ADM-09). Die Tabelle kommt mit der Moderation; bis dahin ohne Wirkung."""
+
+
+def validate(key: str, value: dict[str, Any]) -> dict[str, Any]:
+    try:
+        model = CATALOG[key].model_validate(value)
+    except ValidationError as e:
+        msgs = "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors(include_url=False))
+        raise Problem(422, "invalid_config", msgs[:500]) from None
+    return model.model_dump(mode="json", exclude_none=True)
+
+
+def config_set(conn: Connection, actor: UUID, cmd: ConfigSet) -> dict:
+    _admin(conn, actor)
+    value = validate(cmd.key, cmd.value)
+    if cmd.key == "brand":
+        shas = [value[k] for k in ("logo", "logo_light", "favicon") if k in value]
+        known = set(conn.execute(text("SELECT sha256 FROM club_asset WHERE sha256 = ANY(:s)"), {"s": shas}).scalars())
+        if missing := [s for s in shas if s not in known]:
+            raise Problem(422, "invalid_config", f"Datei nicht hochgeladen: {missing[0][:12]}…")
+    sid = setting_id(cmd.key)
+    before = conn.execute(text("SELECT value FROM club_setting WHERE id = :id FOR UPDATE"), {"id": sid}).scalar()
+    if before == value:
+        return {"key": cmd.key, "value": value}
+    params = {"id": sid, "k": cmd.key, "v": json.dumps(value), "by": actor}
+    if before is None:
+        conn.execute(text("""INSERT INTO club_setting (id, key, value, updated_by)
+                             VALUES (:id, :k, CAST(:v AS jsonb), :by)"""), params)
+    else:
+        conn.execute(text("""UPDATE club_setting SET value = CAST(:v AS jsonb), updated_by = :by, updated_at = now()
+                             WHERE id = :id"""), params)
+    emit(conn, "ClubConfigChanged", "club_setting", sid, actor, {"key": cmd.key})
+    audit(conn, actor, "config.set", "club_setting", sid, before=before, after=value)
+    forget()
+    return {"key": cmd.key, "value": value}
+
+
+def config_unset(conn: Connection, actor: UUID, cmd: ConfigUnset) -> dict:
+    _admin(conn, actor)
+    sid = setting_id(cmd.key)
+    before = conn.execute(text("DELETE FROM club_setting WHERE id = :id RETURNING value"), {"id": sid}).scalar()
+    if before is not None:
+        emit(conn, "ClubConfigChanged", "club_setting", sid, actor, {"key": cmd.key})
+        audit(conn, actor, "config.unset", "club_setting", sid, before=before)
+        forget()
+    return {"key": cmd.key}
+
+
+HANDLERS: dict = {
+    "config.set": (ConfigSet, config_set),
+    "config.unset": (ConfigUnset, config_unset),
+}

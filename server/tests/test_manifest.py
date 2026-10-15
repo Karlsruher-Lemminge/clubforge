@@ -47,7 +47,14 @@ def test_defaults_are_todays_branding(cfg):
     assert m["theme"]["light"] == {"primary": "#095291", "navy": "#021934", "accent": "#76cae5", "signal": "#e8590c"}
     assert m["theme"]["dark"]["primary"] == "#76cae5" and m["theme"]["dark"]["navy"] == "#01101f"
     assert m["theme"]["dark"]["background"] == "#021934"
-    assert m["terms"]["de"] == {"group.one": "Rudel", "group.other": "Rudel", "group.gender": "n"}
+    terms = m["terms"]["de"]
+    assert {k: v for k, v in terms.items() if k.startswith("group.")} == {
+        "group.one": "Rudel", "group.other": "Rudel", "group.gender": "n"}
+    # weitere Begriffe mit neutralem Standard (SPEC-plattform § 2)
+    assert (terms["event.one"], terms["event.other"], terms["event.gender"]) == ("Termin", "Termine", "m")
+    assert {k.split(".")[0] for k in terms} == {"group", "department", "member", "event", "channel", "topic"}
+    # alle Module an, Anhänge nur mit S3
+    assert m["modules"] == ["rides", "polls", "news", "guests", "direct_messages", "directory", "ical"]
     assert m["min_app_version"] == "0.1.0"
     assert re.fullmatch(r"\d+\.\d+\.\d+", m["server_version"])
 
@@ -61,7 +68,7 @@ def test_values_from_environment(monkeypatch, cfg):
     monkeypatch.setenv("CLUB_GROUP_ONE", "Gruppe")
     monkeypatch.setenv("CLUB_GROUP_OTHER", "Gruppen")
     monkeypatch.setenv("CLUB_GROUP_GENDER", "f")
-    monkeypatch.setenv("CF_MODULES", "events, chat")
+    monkeypatch.setenv("CF_MODULES", "rides, news")
     monkeypatch.setenv("CF_MIN_APP_VERSION", "1.2.0")
     m = manifest.build_manifest(dataclasses.replace(cfg, club=Club()), OIDC)
     assert m["club"]["name"] == "Radtreff Beispiel" and m["club"]["short_name"] == "Radtreff"
@@ -71,7 +78,31 @@ def test_values_from_environment(monkeypatch, cfg):
     assert m["theme"]["light"]["primary"] == "#117733"
     assert m["terms"]["de"]["group.one"] == "Gruppe" and m["terms"]["de"]["group.other"] == "Gruppen"
     assert m["terms"]["de"]["group.gender"] == "f"
-    assert m["modules"] == ["events", "chat"] and m["min_app_version"] == "1.2.0"
+    assert m["modules"] == ["rides", "news"] and m["min_app_version"] == "1.2.0"
+
+
+def test_old_module_list_switches_nothing_off(monkeypatch, cfg):
+    """Die alte Liste aus CF_MODULES (vor dem Admin-Bereich) kennt die Module noch nicht: alle bleiben an."""
+    monkeypatch.setenv("CF_MODULES", "events,rudel,chat,directory,notifications")
+    m = manifest.build_manifest(dataclasses.replace(cfg, club=Club()), OIDC)
+    assert "rides" in m["modules"] and "polls" in m["modules"]
+
+
+def test_database_before_environment(monkeypatch, cfg):
+    """Die Vereinskonfiguration aus dem Admin-Bereich geht vor den Startwerten (SPEC-plattform § 4.2)."""
+    monkeypatch.setenv("CLUB_NAME", "Startwert")
+    monkeypatch.setenv("CLUB_LOGO", "/branding/logo.svg")
+    sha = "a" * 64
+    db = {"brand": {"name": "Radtreff Beispiel", "primary": "#117733", "logo": sha},
+          "terms": {"group": {"one": "Gruppe", "other": "Gruppen", "gender": "f"},
+                    "event": {"one": "Training", "other": "Trainings", "gender": "n"}},
+          "modules": {"rides": False}}
+    m = manifest.build_manifest(dataclasses.replace(cfg, club=Club()), OIDC, db)
+    assert m["club"]["name"] == m["club"]["short_name"] == "Radtreff Beispiel"
+    assert m["club"]["logo"] == f"https://bau.example.org/api/v1/branding/{sha}"
+    assert m["theme"]["light"]["primary"] == "#117733" and m["theme"]["light"]["navy"] == "#021934"
+    assert m["terms"]["de"]["group.one"] == "Gruppe" and m["terms"]["de"]["event.other"] == "Trainings"
+    assert "rides" not in m["modules"] and "polls" in m["modules"]
 
 
 def test_endpoints_and_auth(cfg):
