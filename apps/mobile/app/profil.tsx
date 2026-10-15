@@ -11,7 +11,9 @@ import { FAMILY, FS } from '../src/ui/fonts';
 import { Bell, Info, Pencil, Smartphone } from '../src/ui/icons';
 import { Avatar, Button, Group, ListRow, Screen, Section, Segmented, Text } from '../src/ui/kit';
 import { useIsClubAdmin } from '../src/data';
-import { Wrench } from '../src/ui/icons';
+import { Settings, Wrench } from '../src/ui/icons';
+import { useModule } from '../src/club-config';
+import { ClubLinks } from '../src/ui/club-links';
 import { useTheme } from '../src/ui/theme';
 
 interface IcalToken {
@@ -23,6 +25,7 @@ interface IcalToken {
 export default function Profile() {
   const t = useTheme();
   const admin = useIsClubAdmin();
+  const ical = useModule('ical');
   const me = useMe();
   const { auth, logout, removeClub } = useSession();
   const { multi } = useClubs();
@@ -47,8 +50,8 @@ export default function Profile() {
   );
 
   useEffect(() => {
-    void run(auth.apiGet<IcalToken | null>('/api/v1/me/ical-token'));
-  }, [auth, run]);
+    if (ical) void run(auth.apiGet<IcalToken | null>('/api/v1/me/ical-token'));
+  }, [auth, run, ical]);
 
   const copy = async () => {
     if (!token) return;
@@ -108,6 +111,13 @@ export default function Profile() {
         {admin ? (
           <Group testID="profile-admin">
             <ListRow
+              testID="profile-admin-open"
+              icon={Settings}
+              title="Verwaltung"
+              subtitle="Nur für Vereins-Admins: Verein einstellen, Module, Mitglieder, Rollen und Orte."
+              onPress={() => router.push('/admin' as never)}
+            />
+            <ListRow
               testID="profile-admin-maintenance"
               icon={Wrench}
               title="Wartung und Hinweise"
@@ -117,39 +127,43 @@ export default function Profile() {
           </Group>
         ) : null}
 
-        <Section title="Kalender-Abo" testID="ical">
-          <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-            Deine Termine in Apple, Google oder Outlook Kalender. Der Link ist geheim: Wer ihn kennt, sieht diese Termine.
-          </Text>
-          {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
-          {!loaded ? null : !token ? (
-            <Button testID="ical-create" label="Kalender-Abo einrichten" onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
-          ) : (
-            <View style={{ gap: 12 }}>
-              <Segmented
-                value={token.scope.mode === 'all' ? 'all' : 'mine'}
-                onChange={setMode}
-                options={[
-                  { key: 'mine', label: 'Nur meine Zusagen', testID: 'ical-mode-mine' },
-                  { key: 'all', label: 'Alle meine Termine', testID: 'ical-mode-all' },
-                ]}
-              />
-              <Text testID="ical-url" selectable style={{ fontSize: FS.xs, color: t.muted }}>
-                {token.url}
-              </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                <Button kind="secondary" label="In Apple Kalender öffnen" onPress={() => void Linking.openURL(token.webcal_url)} />
-                <Button
-                  kind="secondary"
-                  label="Zu Google Kalender hinzufügen"
-                  onPress={() => void Linking.openURL(`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(token.webcal_url)}`)}
+        <ClubLinks variant="profile" />
+
+        {ical ? (
+          <Section title="Kalender-Abo" testID="ical">
+            <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
+              Deine Termine in Apple, Google oder Outlook Kalender. Der Link ist geheim: Wer ihn kennt, sieht diese Termine.
+            </Text>
+            {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
+            {!loaded ? null : !token ? (
+              <Button testID="ical-create" label="Kalender-Abo einrichten" onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
+            ) : (
+              <View style={{ gap: 12 }}>
+                <Segmented
+                  value={token.scope.mode === 'all' ? 'all' : 'mine'}
+                  onChange={setMode}
+                  options={[
+                    { key: 'mine', label: 'Nur meine Zusagen', testID: 'ical-mode-mine' },
+                    { key: 'all', label: 'Alle meine Termine', testID: 'ical-mode-all' },
+                  ]}
                 />
-                <Button kind="secondary" testID="ical-copy" label={copied ? 'Kopiert' : 'Link kopieren'} onPress={() => void copy()} />
+                <Text testID="ical-url" selectable style={{ fontSize: FS.xs, color: t.muted }}>
+                  {token.url}
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  <Button kind="secondary" label="In Apple Kalender öffnen" onPress={() => void Linking.openURL(token.webcal_url)} />
+                  <Button
+                    kind="secondary"
+                    label="Zu Google Kalender hinzufügen"
+                    onPress={() => void Linking.openURL(`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(token.webcal_url)}`)}
+                  />
+                  <Button kind="secondary" testID="ical-copy" label={copied ? 'Kopiert' : 'Link kopieren'} onPress={() => void copy()} />
+                </View>
+                <Button kind="ghost" testID="ical-rotate" label="Neuen Link erzeugen, der alte wird ungültig" onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
               </View>
-              <Button kind="ghost" testID="ical-rotate" label="Neuen Link erzeugen, der alte wird ungültig" onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
-            </View>
-          )}
-        </Section>
+            )}
+          </Section>
+        ) : null}
 
         <Button kind="secondary" testID="profile-logout" label="Abmelden" onPress={() => void logout()} />
 

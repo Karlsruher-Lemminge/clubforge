@@ -1,0 +1,111 @@
+/**
+ * Verwaltung › Mitglieder (F-ADM-05): Suche, Status (aus der Mitgliederverwaltung, nur lesbar), Rollen, Rudel, letzte
+ * Anmeldung, Vereins-Admin und Sitzungen beenden. Die Liste kommt nur online vom Server (E-Mail und Anmeldungen gehen
+ * nicht in den Sync).
+ */
+import { fmtDay, fmtTime } from '@clubforge/core';
+import { useQuery } from '@powersync/react';
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
+
+import { useAllTerms } from '../../src/club-config';
+import { useMe, useSession } from '../../src/session';
+import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
+import { FS } from '../../src/ui/fonts';
+import { Avatar, Button, Card, Chip, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { useTheme } from '../../src/ui/theme';
+
+interface AdminMember {
+  id: string;
+  display_name: string;
+  email: string | null;
+  status: string;
+  is_club_admin: boolean;
+  role_ids: string[];
+  rudel: string[];
+  last_login_at: string | null;
+  sessions: number;
+}
+
+export default function AdminMembers() {
+  const t = useTheme();
+  const terms = useAllTerms();
+  const me = useMe();
+  const { auth } = useSession();
+  const a = useAdminAction();
+  const { data: roles } = useQuery<{ id: string; name: string }>('SELECT id, name FROM club_role ORDER BY name');
+  const [q, setQ] = useState('');
+  const [list, setList] = useState<{ total: number; members: AdminMember[] } | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+
+  const load = useCallback(
+    (query: string) => void a.wrap(() => auth.apiGet<{ total: number; members: AdminMember[] }>(`/api/v1/admin/members?q=${encodeURIComponent(query)}&limit=50`)).then((r) => r && setList(r)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [auth],
+  );
+  useEffect(() => {
+    const h = setTimeout(() => load(q), 250);
+    return () => clearTimeout(h);
+  }, [q, load]);
+
+  const after = (ok: unknown) => {
+    if (ok) load(q);
+  };
+
+  return (
+    <AdminPage testID="admin-members" title={terms.member.other} subtitle="Suche, Rollen, Vereins-Admin und Sitzungen" action={a}>
+      <TextField testID="member-search" label="Suchen" value={q} onChangeText={setQ} placeholder="Name oder E-Mail" autoCapitalize="none" />
+      {list ? <Hint>{`${list.total} Treffer${list.total > list.members.length ? `, die ersten ${list.members.length}` : ''}`}</Hint> : null}
+      {list?.members.map((m) => (
+        <Card key={m.id} testID={`member-${m.id}`} onPress={() => setOpen(open === m.id ? null : m.id)}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Avatar id={m.id} name={m.display_name} size={36} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{m.display_name}</Text>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{[m.email, m.last_login_at ? `zuletzt ${fmtDay(m.last_login_at)}, ${fmtTime(m.last_login_at)}` : 'noch nie angemeldet'].filter(Boolean).join(' · ')}</Text>
+            </View>
+            {m.is_club_admin ? <StatusPill label="Admin" color={t.primary} /> : null}
+            {m.status !== 'active' ? <StatusPill label={m.status === 'inactive' ? 'inaktiv' : m.status} color={t.muted} /> : null}
+          </View>
+          {open === m.id ? (
+            <View style={{ gap: 10, marginTop: 8 }}>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Status aus der Mitgliederverwaltung: ${m.status}. ${terms.group.other}: ${m.rudel.join(', ') || '–'}`}</Text>
+              <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>Vereinsrollen</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {roles.map((r) => {
+                  const has = m.role_ids.includes(r.id);
+                  return (
+                    <Chip
+                      key={r.id}
+                      testID={`member-role-${r.id}`}
+                      label={r.name}
+                      selected={has}
+                      onPress={() => void a.run('member.set_roles', { member_id: m.id, role_ids: has ? m.role_ids.filter((x) => x !== r.id) : [...m.role_ids, r.id] }, 'Rollen gespeichert.').then(after)}
+                    />
+                  );
+                })}
+              </View>
+              <SwitchRow
+                testID="member-admin"
+                label="Vereins-Admin"
+                help={m.id === me ? 'Das bist du. Die letzte Admin-Person kann das Recht nicht abgeben.' : 'Darf den Verein einstellen und verwalten'}
+                value={m.is_club_admin}
+                onChange={(v) => void a.run('member.set_club_admin', { member_id: m.id, admin: v }, v ? 'Ist jetzt Vereins-Admin.' : 'Ist kein Vereins-Admin mehr.').then(after)}
+              />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <Text style={{ fontSize: FS.sm, color: t.muted }}>{m.sessions === 1 ? '1 offene Sitzung' : `${m.sessions} offene Sitzungen`}</Text>
+                <Button
+                  testID="member-end-sessions"
+                  kind="secondary"
+                  label="Alle Sitzungen beenden"
+                  disabled={!m.sessions || a.busy}
+                  onPress={() => void a.run<{ ended: number }>('member.end_sessions', { member_id: m.id }, 'Sitzungen beendet; die Person muss sich neu anmelden.').then(after)}
+                />
+              </View>
+            </View>
+          ) : null}
+        </Card>
+      ))}
+    </AdminPage>
+  );
+}

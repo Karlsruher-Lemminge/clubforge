@@ -39,3 +39,6 @@ export const Wrench = i(L.Wrench);
 export const TriangleAlert = i(L.TriangleAlert);
 export const ListChecks = i(L.ListChecks);
 export const Newspaper = i(L.Newspaper);
+export const Settings = i(L.Settings);
+export const ExternalLink = i(L.ExternalLink);
+export const FileText = i(L.FileText);

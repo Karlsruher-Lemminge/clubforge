@@ -10,6 +10,7 @@ import { FAMILY, FS } from '../src/ui/fonts';
 import { Plus } from '../src/ui/icons';
 import { OpenPolls } from '../src/ui/poll';
 import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
+import { useModule, useModules } from '../src/club-config';
 import { NewsSection } from '../src/ui/news';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
 import { RideHint } from '../src/ui/rides';
@@ -24,6 +25,7 @@ function startOfWeek(d: Date) {
 }
 
 export default function Calendar() {
+  const modules = useModules();
   const wide = useWindowDimensions().width >= 900;
   const [mode, setMode] = useState<'list' | 'week'>('list');
   const canCreate = useCanCreateEvent();
@@ -48,8 +50,8 @@ export default function Calendar() {
           </>
         }
       />
-      <NewsSection />
-      <OpenPolls />
+      {modules.news ? <NewsSection /> : null}
+      {modules.polls ? <OpenPolls /> : null}
       {wide && mode === 'week' ? <WeekView /> : <ListView />}
     </Screen>
   );
@@ -105,6 +107,7 @@ function DaySection({ items }: { items: UpcomingRow[] }) {
 }
 
 function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
+  const rides = useModule('rides');
   const cancelled = !!o.cancelled_at;
   const where = o.location ?? '';
   const count = cancelled ? 'Abgesagt' : `${(o.going ?? 0) + (o.guests ?? 0)}${o.capacity ? `/${o.capacity}` : ''} dabei${o.waitlist ? `, ${o.waitlist} auf Warteliste` : ''}`;
@@ -125,7 +128,7 @@ function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
       subtitle={
         <View style={{ gap: 4 }}>
           <Text style={{ fontSize: FS.sm, color: t.muted }}>{[where, count].filter(Boolean).join(', ')}</Text>
-          {cancelled ? null : <RideHint o={o} />}
+          {cancelled || !rides ? null : <RideHint o={o} />}
           <GroupChips testID={`occ-groups-${o.id}`} groups={eventGroups(o)} />
         </View>
       }

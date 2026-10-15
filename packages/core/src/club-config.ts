@@ -1,0 +1,210 @@
+/**
+ * Vereinskonfiguration als Daten (SPEC-plattform § 4.2/4.3): Typen des Schlüsselkatalogs (Server: club_config.py) und
+ * die wirksamen Werte auf dem Gerät. Quelle ist die synchronisierte Tabelle `club_setting`; bis der erste Sync da ist,
+ * gilt das Instanz-Manifest (Begriffe, Module), danach der neutrale Standard im Code.
+ */
+import type { ClubManifest } from './clubs';
+import type { MatrixRow } from './notification-matrix';
+import type { ProfileField } from './profile';
+import { DEFAULT_GROUP, type Gender, type GroupTerms, groupTerms } from './terms';
+
+// ---------------------------------------------------------------- Begriffe
+
+export type TermKey = 'group' | 'department' | 'member' | 'event' | 'channel' | 'topic';
+export const TERM_KEYS: TermKey[] = ['group', 'department', 'member', 'event', 'channel', 'topic'];
+export interface TermValue {
+  one: string;
+  other: string;
+  gender: Gender;
+  compound?: string;
+}
+
+/** Neutrale Standardwerte; „Gruppe“ kommt bis zur Umstellung aus dem Build bzw. Manifest (`DEFAULT_GROUP`). */
+export const DEFAULT_TERMS: Record<Exclude<TermKey, 'group'>, TermValue> = {
+  department: { one: 'Abteilung', other: 'Abteilungen', gender: 'f' },
+  member: { one: 'Mitglied', other: 'Mitglieder', gender: 'n' },
+  event: { one: 'Termin', other: 'Termine', gender: 'm' },
+  channel: { one: 'Kanal', other: 'Kanäle', gender: 'm' },
+  topic: { one: 'Thema', other: 'Themen', gender: 'n' },
+};
+
+export const TERM_LABEL: Record<TermKey, string> = {
+  group: 'Gruppe',
+  department: 'Abteilung',
+  member: 'Mitglied',
+  event: 'Termin',
+  channel: 'Kanal',
+  topic: 'Thema',
+};
+
+export type AllTerms = Record<TermKey, GroupTerms>;
+
+// ---------------------------------------------------------------- Module
+
+export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical';
+export const MODULES: { key: ModuleKey; label: string; help: string }[] = [
+  { key: 'rides', label: 'Mitfahrten', help: 'Fahrten zu Terminen anbieten und mitfahren' },
+  { key: 'polls', label: 'Umfragen', help: 'Abstimmungen und Terminfindung in Unterhaltungen' },
+  { key: 'news', label: 'Neuigkeiten', help: 'Ankündigungen an den Verein oder an Gruppen' },
+  { key: 'attachments', label: 'Anhänge', help: 'Bilder und Dateien in Nachrichten' },
+  { key: 'guests', label: 'Gäste', help: '„+ Gast“ bei der Zusage' },
+  { key: 'direct_messages', label: 'Direktnachrichten', help: 'Neue Unterhaltungen zwischen Mitgliedern' },
+  { key: 'directory', label: 'Verzeichnis', help: 'Mitgliederliste mit Profilen' },
+  { key: 'ical', label: 'Kalender-Abo', help: 'Termine im eigenen Kalender abonnieren' },
+];
+export const MODULE_KEYS = MODULES.map((m) => m.key);
+export type Modules = Record<ModuleKey, boolean>;
+
+// ---------------------------------------------------------------- Werte
+
+export interface Brand {
+  name?: string;
+  short_name?: string;
+  primary?: string;
+  dark?: string;
+  accent?: string;
+  signal?: string;
+  primary_dark?: string;
+  header_dark?: string;
+  signal_dark?: string;
+  /** sha256 einer hochgeladenen Datei (`/api/v1/branding/<sha256>`) */
+  logo?: string;
+  logo_light?: string;
+  favicon?: string;
+}
+
+export interface Discipline {
+  id: string;
+  label: string;
+}
+export interface InfoPage {
+  id: string;
+  title: string;
+  body: string;
+}
+export interface MenuLink {
+  title: string;
+  url: string;
+}
+export interface EventDefaults {
+  rsvp_deadline_min?: number | null;
+  waitlist?: boolean;
+  allow_guests?: boolean;
+  reminder_min?: number;
+}
+export type Channels = Partial<Record<'push' | 'mail' | 'bell', boolean>>;
+
+export interface ClubConfig {
+  terms?: Partial<Record<TermKey, TermValue>>;
+  brand?: Brand;
+  modules?: Partial<Modules>;
+  profile?: { disciplines?: Discipline[]; fields?: ProfileField[] };
+  info_pages?: { pages?: InfoPage[] };
+  menu_links?: { links?: MenuLink[] };
+  event_defaults?: EventDefaults;
+  notify_defaults?: { rules?: Record<string, Channels> };
+  search?: { synonyms?: string[][] };
+}
+export type ConfigKey = keyof ClubConfig;
+export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search'];
+
+/** Zeilen aus `club_setting` (Wert als JSON-Text) zu einem Objekt; Unbekanntes und Kaputtes fällt weg. */
+export function parseClubConfig(rows: { key: string | null; value: string | null }[]): ClubConfig {
+  const out: Record<string, unknown> = {};
+  for (const r of rows) {
+    if (!r.key || !(CONFIG_KEYS as string[]).includes(r.key) || !r.value) continue;
+    try {
+      const v = JSON.parse(r.value);
+      if (v && typeof v === 'object' && !Array.isArray(v)) out[r.key] = v;
+    } catch {
+      // kaputter Wert: Standard
+    }
+  }
+  return out as ClubConfig;
+}
+
+const asGender = (v: string | undefined): Gender | undefined => (v === 'm' || v === 'f' || v === 'n' ? v : undefined);
+
+/**
+ * Alle Begriffe: Konfiguration vor Manifest (`terms.de`, `<begriff>.one` …) vor Standard. `group` fällt ohne beides auf
+ * `fallbackGroup` (Build-Werte) zurück.
+ */
+export function allTermsOf(m: ClubManifest | null, cfg: ClubConfig = {}, fallbackGroup = DEFAULT_GROUP): AllTerms {
+  const t = m?.terms.de ?? {};
+  const one = (key: TermKey): GroupTerms => {
+    const c = cfg.terms?.[key];
+    if (c) return groupTerms(c.one, c.other, c.gender, c.compound);
+    const base = key === 'group' ? fallbackGroup : DEFAULT_TERMS[key];
+    const o = t[`${key}.one`] ?? base.one;
+    const other = t[`${key}.other`] ?? (t[`${key}.one`] ? o : base.other);
+    return groupTerms(o, other, asGender(t[`${key}.gender`]) ?? base.gender, t[`${key}.compound`] ?? base.compound);
+  };
+  return Object.fromEntries(TERM_KEYS.map((k) => [k, one(k)])) as AllTerms;
+}
+
+/**
+ * Wirksame Modulschalter: der synchronisierte Schalter, sonst das Manifest (Liste der eingeschalteten Module; ältere
+ * Server kennen die Module noch nicht, dann sind alle an). Anhänge brauchen zusätzlich den Server (S3), deshalb gilt dort
+ * das Manifest immer mit.
+ */
+export function modulesOf(m: ClubManifest | null, cfg: ClubConfig = {}): Modules {
+  const listed = m?.modules ?? [];
+  const known = listed.some((x) => (MODULE_KEYS as string[]).includes(x));
+  const server = (k: ModuleKey) => !known || listed.includes(k);
+  return Object.fromEntries(
+    MODULE_KEYS.map((k) => {
+      const set = cfg.modules?.[k];
+      const on = set ?? server(k);
+      return [k, k === 'attachments' ? on && server(k) : on];
+    }),
+  ) as Modules;
+}
+
+export const disciplinesOf = (cfg: ClubConfig): Discipline[] => cfg.profile?.disciplines ?? [];
+
+/** Angebotene Profilfelder; ohne Sportarten entfällt „Disziplinen“. */
+export function profileFieldsOf<F extends string>(cfg: ClubConfig, all: readonly F[]): F[] {
+  const on = cfg.profile?.fields as string[] | undefined;
+  return all.filter((f) => (!on || on.includes(f)) && (f !== 'disciplines' || disciplinesOf(cfg).length > 0));
+}
+
+export const DEFAULT_EVENT = { rsvp_deadline_min: null as number | null, waitlist: true, allow_guests: false, reminder_min: 120 };
+
+export function eventDefaultsOf(cfg: ClubConfig): typeof DEFAULT_EVENT {
+  const d = cfg.event_defaults ?? {};
+  return {
+    rsvp_deadline_min: d.rsvp_deadline_min ?? DEFAULT_EVENT.rsvp_deadline_min,
+    waitlist: d.waitlist ?? DEFAULT_EVENT.waitlist,
+    allow_guests: d.allow_guests ?? DEFAULT_EVENT.allow_guests,
+    reminder_min: d.reminder_min ?? DEFAULT_EVENT.reminder_min,
+  };
+}
+
+/** Benachrichtigungs-Matrix mit den Standardkanälen des Vereins (die Person kann sie weiter ändern). */
+export function matrixWithDefaults(rows: MatrixRow[], cfg: ClubConfig): MatrixRow[] {
+  const rules = cfg.notify_defaults?.rules ?? {};
+  return rows.map((r) => (rules[r.key] ? { ...r, ...Object.fromEntries(Object.entries(rules[r.key]).filter(([, v]) => typeof v === 'boolean')) } : r));
+}
+
+// ---------------------------------------------------------------- Prüfung (Spiegel von club_config.py)
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const WORD = /^[A-Za-zÄÖÜäöüßÀ-ÿ' -]{1,40}$/;
+export const isColor = (s: string) => HEX.test(s);
+export const isTermWord = (s: string) => WORD.test(s.trim()) && s.trim().length > 0;
+export const isHttpsUrl = (s: string) => /^https:\/\/[^\s/]+\.[^\s]+$/.test(s.trim()) && s.trim().length <= 500;
+export const isSlug = (s: string) => /^[a-z0-9][a-z0-9_-]{0,39}$/.test(s);
+
+/** Aus einer Beschriftung eine ID für Sportarten und Info-Seiten: „Skilanglauf“ → „skilanglauf“. */
+export function slugify(label: string): string {
+  const s = label
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  return s || 'x';
+}

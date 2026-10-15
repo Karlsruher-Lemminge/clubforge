@@ -3,11 +3,12 @@ import {
   ABOUT_MAX,
   type Birthday,
   clearProfileField,
-  DISCIPLINES,
+  disciplinesOf,
   FIELD_LABEL,
   type FieldInput,
   formatBirthday,
   PROFILE_FIELDS,
+  profileFieldsOf,
   PROFILE_VISIBILITIES,
   type ProfileField,
   type ProfileVisibility,
@@ -22,6 +23,7 @@ import { usePowerSync } from '@powersync/react';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useClubConfig } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type MyFieldRow, useMyConsentLog, useMyProfileFields, useProfile } from '../../src/data';
 import { useMe } from '../../src/session';
@@ -51,6 +53,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
   const t = useTheme();
   const g = useTerms();
   const db = usePowerSync();
+  const disciplines = disciplinesOf(useClubConfig());
   const saved = row ? JSON.stringify(savedInput(field, row)) : '';
   const [text, setText] = useState(() => (typeof savedInput(field, row) === 'string' ? (savedInput(field, row) as string) : ''));
   const [picked, setPicked] = useState<string[]>(() => (field === 'disciplines' ? (savedInput(field, row) as string[]) : []));
@@ -93,7 +96,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
 
   const save = async () => {
     const value = current();
-    const problem = validateField(field, value);
+    const problem = validateField(field, value, disciplines);
     setDone(false);
     if (problem) return setError(problem);
     setError(null);
@@ -114,7 +117,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
         <View style={{ gap: 8 }}>
           <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{FIELD_LABEL[field]}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {DISCIPLINES.map((d) => (
+            {disciplines.map((d) => (
               <Chip
                 key={d.id}
                 testID={`pf-${field}-${d.id}`}
@@ -189,6 +192,8 @@ export default function EditProfile() {
   const { row } = useProfile(me);
   const fields = useMyProfileFields();
   const log = useMyConsentLog();
+  // angebotene Felder des Vereins; ohne Sportarten keine „Disziplinen“ (Vereinskonfiguration)
+  const offered = profileFieldsOf(useClubConfig(), PROFILE_FIELDS);
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
   useEffect(() => {
@@ -231,7 +236,7 @@ export default function EditProfile() {
         </Card>
 
         {/* erst nach dem ersten Lesen der gespeicherten Felder, sonst überschreiben sie die Eingabe */}
-        {fields.isLoading ? <Loading /> : PROFILE_FIELDS.map((f) => <FieldCard key={f} field={f} me={me} row={fields.data.find((r) => r.field === f)} />)}
+        {fields.isLoading ? <Loading /> : offered.map((f) => <FieldCard key={f} field={f} me={me} row={fields.data.find((r) => r.field === f)} />)}
 
         <Section title="Nachweis deiner Freigaben" testID="consent-log">
           <Text style={{ fontSize: FS.sm, color: t.muted }}>Jede Änderung einer Freigabe wird mit Zeitpunkt festgehalten.</Text>

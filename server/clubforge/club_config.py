@@ -161,7 +161,7 @@ class MenuLinks(_Strict):
 
 # ---------------------------------------------------------------- Standardwerte
 
-REMINDER_MIN = (0, 30, 60, 120, 180, 1440)  # wie REMINDER_OPTIONS in packages/core; 0 = aus
+REMINDER_MIN = (0, 30, 60, 120, 240, 1440)  # wie REMINDER_OPTIONS in packages/core; 0 = aus
 DEFAULT_REMINDER_MIN = 120
 
 

@@ -23,6 +23,7 @@ import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks } from '../data';
 import { useSession, useMe } from '../session';
@@ -105,6 +106,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
   const canMentionAll = !!conv && (conv.kind === 'channel' || conv.kind === 'topic') && (isAdmin || conv.mention_all > 0);
   // Umfrage anlegen (F-CHAT-03 AK9): in Kanal und Thema nur mit POLL_CREATE, sonst wer schreiben darf (Hinweis)
   const pollInRudel = useCanCreatePoll(conv?.rudel_id);
+  const polls = useModule('polls');
 
   // Wechselt die Unterhaltung in derselben Ansicht, beginnt alles von vorn
   const shownConversation = useRef(conversationId);
@@ -432,7 +434,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
             </View>
           ) : null}
           <View style={styles.composer}>
-            {!editing && (conv ? conv.kind === 'dm' || conv.kind === 'event' || conv.kind === 'ride' || pollInRudel : eventChat || !!rideChat) ? (
+            {!editing && polls && (conv ? conv.kind === 'dm' || conv.kind === 'event' || conv.kind === 'ride' || pollInRudel : eventChat || !!rideChat) ? (
               <Pressable
                 testID="poll-new-btn"
                 accessibilityRole="button"

@@ -1,5 +1,5 @@
 /** Profil einer Person (F-MEM-02): immer sichtbare Angaben, freigegebene Felder, Rudel und „Nachricht“. */
-import { DISCIPLINES, FIELD_LABEL, formatBirthday, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect } from '@clubforge/core';
+import { type DisciplineOption, disciplinesOf, FIELD_LABEL, formatBirthday, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
@@ -9,15 +9,16 @@ import { useProfile } from '../../src/data';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Avatar, Button, EmptyState, Group, ListRow, Loading, NavyHeader, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
+import { useClubConfig, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useTheme } from '../../src/ui/theme';
 
-function fieldText(field: ProfileField, v: ProfileValues): string {
+function fieldText(field: ProfileField, v: ProfileValues, disciplines: DisciplineOption[] = []): string {
   switch (field) {
     case 'birthday':
       return v.birthday ? formatBirthday(v.birthday) : '';
     case 'disciplines':
-      return (v.disciplines ?? []).map((d) => DISCIPLINES.find((x) => x.id === d)?.label ?? d).join(', ');
+      return (v.disciplines ?? []).map((d) => disciplines.find((x) => x.id === d)?.label ?? d).join(', ');
     case 'instagram':
       return v.instagram ? `@${v.instagram}` : '';
     default:
@@ -47,6 +48,8 @@ export default function MemberProfile() {
   const g = useTerms();
   const db = usePowerSync();
   const me = useMe();
+  const disciplines = disciplinesOf(useClubConfig());
+  const dm = useModule('direct_messages');
   const { row, isLoading, fields, rudel } = useProfile(id);
   const own = id === me;
 
@@ -71,7 +74,7 @@ export default function MemberProfile() {
       </View>
     );
 
-  const shown = PROFILE_FIELDS.filter((f) => fieldText(f, fields));
+  const shown = PROFILE_FIELDS.filter((f) => fieldText(f, fields, disciplines));
   const message = async () => {
     const chat = await startDirect(db, me, [id]);
     router.push(`/chats/${chat}`);
@@ -92,7 +95,7 @@ export default function MemberProfile() {
       </NavyHeader>
       <Screen>
         <View style={{ maxWidth: 720, gap: 20 }}>
-          <Button testID="profile-message" label="Nachricht senden" onPress={() => void message()} />
+          {dm ? <Button testID="profile-message" label="Nachricht senden" onPress={() => void message()} /> : null}
 
           {row.joined_year || row.departments || row.roles ? (
             <Group testID="profile-club">
@@ -140,7 +143,7 @@ export default function MemberProfile() {
                       onPress={link ? () => void Linking.openURL(link) : undefined}
                       title={
                         <Text testID={`profile-field-${f}-value`} style={{ fontSize: FS.md, fontWeight: '700', color: link ? t.primary : t.text }}>
-                          {fieldText(f, fields)}
+                          {fieldText(f, fields, disciplines)}
                         </Text>
                       }
                       subtitle={FIELD_LABEL[f]}

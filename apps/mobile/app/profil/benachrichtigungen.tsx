@@ -5,6 +5,8 @@ import {
   isCustom,
   type MatrixRow,
   type NotificationChannel,
+  matrixWithDefaults,
+  type ModuleKey,
   NOTIFICATION_MATRIX,
   type PrefRow,
   resetNotificationPref,
@@ -16,6 +18,7 @@ import { usePowerSync } from '@powersync/react';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useClubConfig, useModules } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useNotificationPrefs, useQuietHours } from '../../src/data';
 import { useMe } from '../../src/session';
@@ -103,13 +106,22 @@ function QuietHours({ me }: { me: string }) {
   );
 }
 
+const GROUP_MODULE: Record<string, ModuleKey> = { Mitfahrt: 'rides', Umfragen: 'polls', Neuigkeiten: 'news' };
+
 export default function NotificationSettings() {
   const t = useTheme();
   const me = useMe();
   const { data: prefs } = useNotificationPrefs();
   const byType = new Map(prefs.map((p) => [p.event_type, p]));
   const g = useTerms();
-  const groups = [...new Set(NOTIFICATION_MATRIX.map((r) => r.group))];
+  const cfg = useClubConfig();
+  const modules = useModules();
+  // Standardkanäle des Vereins; Regeln ausgeschalteter Module entfallen
+  const matrix = matrixWithDefaults(NOTIFICATION_MATRIX, cfg).filter((r) => {
+    const m = GROUP_MODULE[r.group];
+    return !m || modules[m];
+  });
+  const groups = [...new Set(matrix.map((r) => r.group))];
   return (
     <DetailScreen
       testID="notification-settings-page"
@@ -122,7 +134,7 @@ export default function NotificationSettings() {
         {groups.map((grp) => (
           <Section key={grp} title={fmtTerms(grp, g)} testID={`pref-group-${grp}`}>
             <Card>
-              {NOTIFICATION_MATRIX.filter((r) => r.group === grp).map((r) => (
+              {matrix.filter((r) => r.group === grp).map((r) => (
                 <MatrixLine key={r.key} rule={r} pref={byType.get(r.key)} me={me} />
               ))}
             </Card>

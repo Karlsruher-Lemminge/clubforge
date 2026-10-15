@@ -1,0 +1,107 @@
+/**
+ * Bausteine des Admin-Bereichs (SPEC.md § 3.14): Seitenrahmen nur für Vereins-Admins, Aktionen online mit Rückmeldung,
+ * Speichern eines Konfigurationsschlüssels und Hochladen von Logos. Der Server prüft das Recht selbst.
+ */
+import type { ConfigKey } from '@clubforge/core';
+import { type ReactNode, useCallback, useState } from 'react';
+import { View } from 'react-native';
+
+import { fetchJson } from '../auth/types';
+import { useIsClubAdmin } from '../data';
+import { errorText, runOnline } from '../online';
+import { useSession } from '../session';
+import { FS } from './fonts';
+import { DetailScreen, EmptyState, Text } from './kit';
+import { useTheme } from './theme';
+
+export interface AdminAction {
+  busy: boolean;
+  error: string | null;
+  done: string | null;
+  /** Command ausführen; `ok` erscheint als Rückmeldung. Liefert das Ergebnis oder null bei Fehler. */
+  run: <T = Record<string, unknown>>(name: string, payload: unknown, ok?: string) => Promise<T | null>;
+  /** Beliebiger Aufruf mit derselben Rückmeldung (REST, Upload). */
+  wrap: <T>(p: () => Promise<T>, ok?: string) => Promise<T | null>;
+  /** Einen Schlüssel der Vereinskonfiguration ersetzen (`config.set`). */
+  save: (key: ConfigKey, value: object, ok?: string) => Promise<boolean>;
+}
+
+export function useAdminAction(): AdminAction {
+  const { auth } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const wrap = useCallback(async <T,>(p: () => Promise<T>, ok?: string): Promise<T | null> => {
+    setBusy(true);
+    setError(null);
+    setDone(null);
+    try {
+      const r = await p();
+      if (ok) setDone(ok);
+      return r;
+    } catch (e) {
+      setError(errorText(e));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  const run = useCallback(<T,>(name: string, payload: unknown, ok?: string) => wrap(() => runOnline<T>(auth, name, payload), ok), [auth, wrap]);
+  const save = useCallback(
+    async (key: ConfigKey, value: object, ok = 'Gespeichert.') => (await run('config.set', { key, value }, ok)) !== null,
+    [run],
+  );
+  return { busy, error, done, run, wrap, save };
+}
+
+/** Rohdaten hochladen (Logo, Favicon); Antwort wie die REST-API. */
+export function useUpload() {
+  const { auth } = useSession();
+  return useCallback(
+    async (path: string, body: Blob, type: string) =>
+      fetchJson<{ sha256: string; url: string; content_type: string }>(`${auth.apiBase}${path}`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { ...(await auth.headers()), 'Content-Type': type || 'application/octet-stream' },
+        body,
+      }),
+    [auth],
+  );
+}
+
+/** Seite im Admin-Bereich: Kopf, Rückmeldung der letzten Aktion und der Inhalt nur für Vereins-Admins. */
+export function AdminPage({
+  testID,
+  title,
+  subtitle,
+  action,
+  children,
+}: {
+  testID: string;
+  title: string;
+  subtitle?: string;
+  action?: Pick<AdminAction, 'error' | 'done'>;
+  children: ReactNode;
+}) {
+  const t = useTheme();
+  const admin = useIsClubAdmin();
+  return (
+    <DetailScreen testID={testID} title={title} subtitle={subtitle} back="/admin">
+      {!admin ? (
+        <EmptyState>Diese Seite ist nur für Vereins-Admins.</EmptyState>
+      ) : (
+        <View style={{ maxWidth: 820, gap: 20 }}>
+          {action?.error ? <Text testID="admin-error" style={{ fontSize: FS.sm, color: t.danger }}>{action.error}</Text> : null}
+          {action?.done ? <Text testID="admin-done" style={{ fontSize: FS.sm, color: t.text }}>{action.done}</Text> : null}
+          {children}
+        </View>
+      )}
+    </DetailScreen>
+  );
+}
+
+/** Kleiner Hinweistext unter einem Abschnitt. */
+export function Hint({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{children}</Text>;
+}

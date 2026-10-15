@@ -1,7 +1,7 @@
 /** Termin-Detail mit Zusage und Teilnehmerliste (Mockup Bildschirm 3, F-RSVP-01…03). */
 import {
   type CommitmentStatus,
-  DEFAULT_REMINDER_MIN,
+  eventDefaultsOf,
   eventChatId,
   fmtDay,
   fmtDayLong,
@@ -16,6 +16,7 @@ import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
+import { useClubConfig, useModules } from '../../src/club-config';
 import { eventGroups, useEventChatPreview, useEventNotificationPref, useOccurrence, useParticipants } from '../../src/data';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
@@ -30,6 +31,8 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 export default function OccurrenceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
+  const modules = useModules();
+  const reminderDefault = eventDefaultsOf(useClubConfig()).reminder_min;
   const db = usePowerSync();
   const me = useMe();
   const { occurrence: o, isLoading } = useOccurrence(id);
@@ -104,7 +107,7 @@ export default function OccurrenceScreen() {
           }
         >
           <RsvpBar options={options} value={o.my_status} onSelect={answer} disabled={!!o.cancelled_at} isDisabled={(s) => closed && s !== 'declined'} />
-          <MyGuests o={o} />
+          {modules.guests ? <MyGuests o={o} /> : null}
           <Text testID="capacity" style={{ fontSize: FS.sm, color: t.muted }}>
             <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text }}>{occupancy(o.going, o.guests).taken}</Text>
             {o.capacity ? ` von ${o.capacity}` : ''} dabei{occupancy(o.going, o.guests).guestsText}
@@ -148,7 +151,7 @@ export default function OccurrenceScreen() {
           />
         </Group>
 
-        <RidesSection o={o} />
+        {modules.rides ? <RidesSection o={o} /> : null}
 
         <Section title="Benachrichtigungen" testID="event-notify">
           {o.rrule ? (
@@ -167,9 +170,9 @@ export default function OccurrenceScreen() {
               <Chip
                 key={r.min}
                 testID={`event-reminder-${r.min}`}
-                label={r.min === DEFAULT_REMINDER_MIN ? `${r.label} (Standard)` : r.label}
-                selected={(notifyPref.reminderMin ?? DEFAULT_REMINDER_MIN) === r.min}
-                onPress={() => void setEventNotificationPref(db, me, o.event_id, { reminderMin: r.min === DEFAULT_REMINDER_MIN ? null : r.min })}
+                label={r.min === reminderDefault ? `${r.label} (Standard)` : r.label}
+                selected={(notifyPref.reminderMin ?? reminderDefault) === r.min}
+                onPress={() => void setEventNotificationPref(db, me, o.event_id, { reminderMin: r.min === reminderDefault ? null : r.min })}
               />
             ))}
           </View>
