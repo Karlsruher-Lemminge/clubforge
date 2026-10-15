@@ -527,3 +527,315 @@ def test_ext_action_reaches_only_the_owning_account(client, owner, receiver):
     assert deliveries(owner, sid)[0].status == "sent", deliveries(owner, sid)[0].last_error
     _, headers, body = next(g for g in receiver.got if g[0].endswith(str(sid)))
     assert webhooks.verify(secret, headers["x-clubforge-signature"], body)
+
+
+# ---------------------------------------------------------------- Nacharbeiten aus dem Review
+
+KASSE = stable("rudel", "kasse")  # privates Rudel im Seed („Orga Kasse“)
+SCHWIMMEN = stable("rudel", "schwimmen")
+
+
+def club_event(owner) -> UUID:
+    with owner.connect() as c:
+        return c.execute(text("SELECT id FROM event WHERE visibility = 'club' AND deleted_at IS NULL LIMIT 1")).scalar()
+
+
+def _kasse_event(owner) -> SimpleNamespace:
+    with owner.connect() as c:
+        return c.execute(text("""SELECT o.id, o.event_id FROM occurrence o JOIN event e ON e.id = o.event_id
+                                 JOIN event_rudel er ON er.event_id = o.event_id
+                                 WHERE er.rudel_id = :r AND e.deleted_at IS NULL AND o.start_at > now()
+                                 ORDER BY o.start_at LIMIT 1"""), {"r": KASSE}).one()
+
+
+def test_private_rudel_stay_invisible(client, owner, receiver):
+    """M1: Dienstkonten sehen keine privaten Rudel (SPEC.md § 4.1 Regel 2), auch ohne Rudel-Beschränkung."""
+    kasse = _kasse_event(owner)
+    _, token = account(client, ["events:read", f"ext:write:{NS}"])
+    occs = api(client, token, "GET", "/events", params={"from": STARTED.isoformat(),
+                                                         "to": (STARTED + timedelta(days=120)).isoformat()}).json()
+    assert str(kasse.id) not in {o["id"] for o in occs["occurrences"]}
+    assert all(str(KASSE) not in o["rudel_ids"] for o in occs["occurrences"])
+    # keine Bausteine an das private Rudel oder seine Termine
+    assert put(client, token, "kasse", "rudel", KASSE).json()["code"] == "invalid_owner"
+    assert put(client, token, "kasse-termin", "event", kasse.event_id, card(),
+               type_="ui.section").json()["code"] == "invalid_owner"
+    # Webhooks zu Terminen und Zusagen des privaten Rudels gehen nicht hinaus
+    _, sid, _ = subscription(owner, client, receiver, 200, ["EventUpdated", "CommitmentChanged"], ["events:read"])
+    enqueue(owner, fake_event("EventUpdated", kasse.event_id, {}))
+    enqueue(owner, fake_event("CommitmentChanged", kasse.id, {"member_id": str(PIA), "status": "going"}))
+    assert deliveries(owner, sid) == []
+    # Beschränkung auf ein privates Rudel lehnt die Verwaltung ab
+    r = admin(client, "POST", "/accounts", json={"name": f"Pytest {uuid7()}", "scopes": [], "rudel_id": str(KASSE)})
+    assert (r.status_code, r.json()["code"]) == (422, "invalid_rudel")
+    aid, _ = account(client, ["members:read"])
+    r = admin(client, "PATCH", f"/accounts/{aid}", json={"rudel_id": str(KASSE)})
+    assert (r.status_code, r.json()["code"]) == (422, "invalid_rudel")
+
+
+def test_rudel_turned_private_closes_the_restricted_account(client, owner, receiver):
+    """M1: Wird das Rudel eines beschränkten Kontos nachträglich privat, sieht das Konto seine Mitglieder und Beitritte
+    nicht mehr (hier: Beschränkung direkt in der Datenbank auf das private Rudel gesetzt)."""
+    aid, sid, _ = subscription(owner, client, receiver, 200, ["RudelMemberJoined"], ["members:read"],
+                               rudel_id=SCHWIMMEN)
+    t = admin(client, "POST", f"/accounts/{aid}/tokens", json={"days": 1}).json()["token"]
+    assert api(client, t, "GET", "/members").json()["members"]
+    with owner.begin() as c:
+        c.execute(text("UPDATE service_account SET rudel_id = :r WHERE id = :a"), {"r": KASSE, "a": aid})
+    assert api(client, t, "GET", "/members").json()["members"] == []
+    enqueue(owner, fake_event("RudelMemberJoined", KASSE, {"member_id": str(PIA)}))
+    assert deliveries(owner, sid) == []
+
+
+def test_members_read_skips_app_blocked(client, owner):
+    _, token = account(client, ["members:read"])
+    assert str(PIA) in {m["id"] for m in api(client, token, "GET", "/members").json()["members"]}
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET app_blocked_at = now() WHERE id = :m"), {"m": PIA})
+    try:
+        assert str(PIA) not in {m["id"] for m in api(client, token, "GET", "/members").json()["members"]}
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET app_blocked_at = NULL WHERE id = :m"), {"m": PIA})
+
+
+def test_commitment_webhook_without_person_when_list_is_restricted(client, owner, receiver):
+    """M2: Ist die Teilnehmerliste nur für Verantwortliche, geht nur die Zählung hinaus, keine Person."""
+    _, sid, _ = subscription(owner, client, receiver, 200, ["CommitmentChanged"], ["events:read"])
+    with owner.connect() as c:
+        occ = c.execute(text("""SELECT o.id, o.event_id FROM occurrence o JOIN event e ON e.id = o.event_id
+                                WHERE e.visibility = 'club' AND e.deleted_at IS NULL AND o.start_at > now()
+                                ORDER BY o.start_at LIMIT 1""")).one()
+    with owner.begin() as c:
+        c.execute(text("UPDATE event SET participants_visibility = 'responsible' WHERE id = :e"), {"e": occ.event_id})
+    try:
+        enqueue(owner, fake_event("CommitmentChanged", occ.id, {"member_id": str(MIA), "status": "going",
+                                                                "previous": "maybe", "guests": 1}))
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE event SET participants_visibility = 'all' WHERE id = :e"), {"e": occ.event_id})
+    data = deliveries(owner, sid)[0].payload["data"]
+    assert "member_id" not in data and "status" not in data and str(MIA) not in json.dumps(data)
+    assert data["occurrence_id"] == str(occ.id) and set(data["counts"]) == {"going", "maybe", "waitlist", "guests"}
+
+
+def _notify(client, token: str, title: str, body: str = "fiktiv", audience: str = "rudel"):
+    payload = {"title": title, "body": body, "audience": audience}
+    if audience == "rudel":
+        payload["rudel_ids"] = [str(SCHWIMMEN)]
+    return api(client, token, "POST", "/notify", json=payload)
+
+
+def test_notify_quota_duplicates_and_race(client, owner):
+    """M3: höchstens 6 je Stunde (auch bei gleichzeitigen Anfragen), Dubletten mit 200 quittiert."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    aid, token = account(client, ["notify:send"])
+    with ThreadPoolExecutor(8) as pool:
+        codes = sorted(pool.map(lambda i: _notify(client, token, f"Pytest-Kontingent {i}").status_code, range(8)))
+    assert codes == [202] * 6 + [429] * 2
+    r = _notify(client, token, "Pytest-Kontingent 9")
+    assert (r.status_code, r.json()["code"]) == (429, "notify_limit") and r.headers.get("retry-after")
+    first = one(owner, """SELECT after FROM audit_log WHERE action = 'integration.notify' AND target_id = :a
+                          ORDER BY at LIMIT 1""", a=aid).after
+    again = _notify(client, token, first["title"])
+    assert again.status_code == 200 and again.json() == {"id": first["notice_id"], "duplicate": True}
+    assert one(owner, "SELECT count(*) AS n FROM audit_log WHERE action = 'integration.notify' AND target_id = :a",
+               a=aid).n == 6
+
+
+def test_notify_club_audience_twice_a_day(client, owner):
+    """M3: an den ganzen Verein höchstens 2 am Tag (frühere Sendungen hier direkt im Audit-Log, ohne Glocke an alle)."""
+    aid, token = account(client, ["notify:send"])
+    with owner.begin() as c:
+        for i in range(2):
+            c.execute(text("""INSERT INTO audit_log (id, at, action, target_type, target_id, after)
+                              VALUES (:id, now() - interval '5 hours', 'integration.notify', 'service_account', :a,
+                                      CAST(:af AS jsonb))"""),
+                      {"id": uuid7(), "a": aid, "af": json.dumps({"title": f"früher {i}", "audience": "club"})})
+    r = _notify(client, token, "Pytest an alle", audience="club")
+    assert (r.status_code, r.json()["code"]) == (429, "notify_limit")
+    assert _notify(client, token, "Pytest an das Rudel").status_code == 202  # Rudel zählt nur gegen die 6 je Stunde
+
+
+def test_notify_url_only_inside_the_app(client):
+    _, token = account(client, ["notify:send"])
+    for url in ("//evil.example/x", "/", "/rudel"):
+        r = api(client, token, "POST", "/notify", json={"title": f"Pytest-Ziel {url}", "audience": "rudel",
+                                                        "rudel_ids": [str(SCHWIMMEN)], "url": url})
+        assert r.status_code == (422 if url.startswith("//") else 202), (url, r.text)
+    r = api(client, token, "POST", "/notify", json={"title": "x", "audience": "rudel", "rudel_ids": [str(KASSE)]})
+    assert (r.status_code, r.json()["code"]) == (422, "invalid_rudel")  # privates Rudel
+
+
+def test_ip_allowed_blocks_translation_prefixes():
+    for ip in ("64:ff9b::7f00:1", "64:ff9b::a00:1", "64:ff9b:1::5db8:d822", "2002:c0a8:101::1", "2002:5db8:d822::1",
+               "2001:0:4136:e378:8000:63bf:3fff:fdd2"):
+        assert not webhooks.ip_allowed(ip), ip
+    assert webhooks.ip_allowed("64:ff9b::5db8:d822")  # NAT64 einer öffentlichen IPv4
+    assert webhooks.ip_allowed("2606:4700:4700::1111")
+
+
+def test_webhooks_ignore_push_test_hosts(monkeypatch):
+    monkeypatch.setenv("CF_PUSH_EXTRA_HOSTS", "hooks.test:8080")
+    monkeypatch.delenv("CF_WEBHOOK_EXTRA_HOSTS", raising=False)
+    assert webhooks.url_problem("http://hooks.test:8080/x") is not None
+    monkeypatch.setenv("CF_WEBHOOK_EXTRA_HOSTS", "hooks.test:8080")
+    assert webhooks.url_problem("http://hooks.test:8080/x") is None
+
+
+class Dripper:
+    """Empfänger, der die Antwort Byte für Byte tröpfelt (jede Lesepause unter der Lese-Frist)."""
+
+    def __init__(self) -> None:
+        import socket
+        import threading
+
+        self.sock = socket.socket()
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(8)
+        self.port = self.sock.getsockname()[1]
+        self.stop = False
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self) -> None:
+        import threading
+
+        while not self.stop:
+            try:
+                conn, _ = self.sock.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._drip, args=(conn,), daemon=True).start()
+
+    def _drip(self, conn) -> None:
+        try:
+            conn.recv(65536)
+            for b in b"HTTP/1.1 200 OK\r\nX-Slow: " + b"x" * 60:
+                if self.stop:
+                    break
+                conn.sendall(bytes([b]))
+                time.sleep(0.5)
+        except OSError:
+            pass
+        finally:
+            conn.close()
+
+    def close(self) -> None:
+        self.stop = True
+        self.sock.close()
+
+
+def test_slow_receivers_do_not_hold_up_others(client, owner, receiver, monkeypatch):
+    """Gesamtfrist je Zustellung; Zustellungen laufen parallel, ein langsamer Empfänger hält die anderen nicht auf."""
+    monkeypatch.setattr(webhooks, "TOTAL", 2.0)
+    slow = Dripper()
+    try:
+        aid, _ = account(client, ["events:read"])
+        subs = []
+        for port, path in ((slow.port, "slow1"), (slow.port, "slow2"), (receiver.port, "s/200/fast")):
+            sid = uuid7()
+            with owner.begin() as c:
+                c.execute(text("""INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
+                                  VALUES (:id, :a, :u, :s, ARRAY['EventDeleted'])"""),
+                          {"id": sid, "a": aid, "u": f"http://127.0.0.1:{port}/{path}/{sid}",
+                           "s": webhooks.encrypt("whsec_x")})
+            subs.append(sid)
+        with owner.connect() as c:
+            ev_id = c.execute(text("SELECT id FROM event WHERE visibility = 'club' AND deleted_at IS NULL LIMIT 1")) \
+                .scalar()
+        enqueue(owner, fake_event("EventDeleted", ev_id, {}))
+        ids = [deliveries(owner, s)[0].id for s in subs]
+        started = time.monotonic()
+        webhooks.deliver_due(LATER, only=ids,
+                             extra_hosts=frozenset({f"127.0.0.1:{slow.port}", f"127.0.0.1:{receiver.port}"}))
+        took = time.monotonic() - started
+    finally:
+        slow.close()
+    assert took < 2.0 * 1.5 + 1, took  # parallel und begrenzt, nicht 2 × 30 s
+    states = [deliveries(owner, s)[0] for s in subs]
+    assert [d.status for d in states] == ["pending", "pending", "sent"], [(d.status, d.last_error) for d in states]
+    assert all("Gesamtfrist" in (d.last_error or "") for d in states[:2]), [d.last_error for d in states]
+
+
+def test_delivery_cancelled_when_right_or_subscription_is_gone(client, owner, receiver):
+    aid, sid, _ = subscription(owner, client, receiver, 200, ["EventDeleted", "EventUpdated"], ["events:read"])
+    ev_id = club_event(owner)
+    enqueue(owner, fake_event("EventDeleted", ev_id, {}))
+    enqueue(owner, fake_event("EventUpdated", ev_id, {}))
+    first, second = deliveries(owner, sid)
+    assert admin(client, "PATCH", f"/accounts/{aid}", json={"scopes": []}).status_code == 200  # Recht entzogen
+    go(receiver, first.id)
+    d = deliveries(owner, sid)[0]
+    assert (d.status, d.reason) == ("cancelled", "missing_scope")
+    with owner.begin() as c:  # Recht zurück, aber Ereignisart abbestellt
+        c.execute(text("UPDATE service_account SET scopes = ARRAY['events:read'] WHERE id = :a"), {"a": aid})
+        c.execute(text("UPDATE webhook_subscription SET event_types = ARRAY['EventDeleted'] WHERE id = :s"), {"s": sid})
+    go(receiver, second.id)
+    d = next(x for x in deliveries(owner, sid) if x.id == second.id)
+    assert (d.status, d.reason) == ("cancelled", "unsubscribed")
+
+
+def test_namespace_totals(client, owner):
+    """Gesamtgrenze je Namespace (Zeilen und Größe), unabhängig von der Grenze je Besitzer."""
+    ns = f"pytest-voll-{TAG}"
+    _, token = account(client, [f"ext:write:{ns}"])
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, data)
+                          SELECT gen_random_uuid(), :ns, 'daten', 'n' || i, 'club', '{}'
+                          FROM generate_series(1, 5000) i"""), {"ns": ns})
+    r = put(client, token, "mia", "member", MIA, {"a": 1}, type_="daten", ns=ns)
+    assert (r.status_code, r.json()["code"]) == (422, "namespace_full"), r.text
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM extension_record WHERE namespace = :ns"), {"ns": ns})
+        c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, data)
+                          SELECT gen_random_uuid(), :ns, 'daten', 'g' || i, 'club',
+                                 jsonb_build_object('x', repeat('x', 15000))
+                          FROM generate_series(1, 150) i"""), {"ns": ns})
+    r = put(client, token, "mia", "member", MIA, {"a": 1}, type_="daten", ns=ns)
+    assert (r.status_code, r.json()["code"]) == (422, "namespace_full"), r.text
+
+
+def test_soft_deleted_records_are_purged_after_30_days(owner):
+    from clubforge import integrations
+
+    ns = f"pytest-alt-{TAG}"
+    old, recent = uuid7(), uuid7()
+    with owner.begin() as c:
+        for rid, age in ((old, 31), (recent, 10)):
+            c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, data, deleted_at)
+                              VALUES (:id, :ns, 'daten', :k, 'club', '{}', now() - make_interval(days => :d))"""),
+                      {"id": rid, "ns": ns, "k": str(rid), "d": age})
+    with owner.begin() as c:
+        integrations.housekeeping(c, datetime.now(UTC))
+    left = {r.id for r in owner.connect().execute(text("SELECT id FROM extension_record WHERE namespace = :ns"),
+                                                  {"ns": ns})}
+    assert left == {recent}
+
+
+def test_ext_action_rate_limit(client):
+    _, token = account(client, [f"ext:write:{NS}"])
+    assert put(client, token, "flut", data=card("Flut", button={"label": "Los", "action": "go"})).status_code == 200
+    rec = record_id(NS, "ui.card", "flut")
+    codes = [client.post("/api/v1/commands/ext.action", json={"record_id": str(rec), "action": "go"},
+                         headers={"Authorization": f"Bearer {token_for(TOM)}", "Idempotency-Key": str(uuid7())})
+             for _ in range(11)]
+    assert [r.status_code for r in codes] == [202] * 10 + [429]
+    assert codes[-1].json()["code"] == "rate_limited"
+
+
+def test_module_gate_is_wired(owner, monkeypatch):
+    """M4 (vorbereitet): ist das Modul aus, legt der Consumer nichts an und die Integrations-API antwortet 404."""
+    from clubforge import integrations
+
+    monkeypatch.setattr(integrations, "module_on", lambda conn=None: False)
+    ev_id = club_event(owner)
+    with owner.connect() as c:
+        before = c.execute(text("SELECT count(*) FROM webhook_delivery")).scalar()
+    with owner.begin() as c:
+        webhooks.consume(c, fake_event("EventDeleted", ev_id, {}))
+    with owner.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM webhook_delivery")).scalar() == before
+    with pytest.raises(integrations.Problem) as e:
+        integrations.require_module()
+    assert e.value.status == 404

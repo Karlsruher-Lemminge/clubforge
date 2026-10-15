@@ -21,6 +21,7 @@ from .db import engine
 from .delivery import deliver_once
 from .events import materialize_all
 from .ids import uuid7
+from .integrations import housekeeping as ext_housekeeping
 from .moderation import moderation_once
 from .news import publish_due
 from .notify import notifications, reminders_once
@@ -168,6 +169,7 @@ def main() -> None:
                 refresh_windows()
                 with engine.begin() as conn:
                     webhook_housekeeping(conn, datetime.now(UTC))
+                    ext_housekeeping(conn, datetime.now(UTC))  # gelöschte Erweiterungsdaten nach 30 Tagen
                 last_window = time.time()
             if time.time() - last_reminders > 60:
                 try:  # eigener Block: ein Fehler hier hält die Termin-Erinnerungen nicht auf und umgekehrt

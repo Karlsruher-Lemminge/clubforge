@@ -4,7 +4,7 @@
  * Nur Vereins-Admins, nur online über `/api/v1/admin/integrations`. Der Inhalt steckt in `IntegrationsPanel`, damit ihn
  * der Admin-Bereich ohne eigene Kopfzeile einhängen kann; `app/admin/integrationen.tsx` ist die eigenständige Seite.
  */
-import { fmtDay, fmtTime, Q_DIRECTORY_RUDEL } from '@clubforge/core';
+import { fmtDay, fmtTime } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Share, View } from 'react-native';
@@ -51,7 +51,7 @@ interface Delivery {
   id: string;
   account_id: string;
   event_type: string;
-  status: 'pending' | 'sent' | 'failed' | 'suppressed';
+  status: 'pending' | 'sent' | 'failed' | 'suppressed' | 'cancelled';
   reason: string | null;
   attempts: number;
   last_status: number | null;
@@ -69,7 +69,14 @@ interface Secret {
 const BASE = '/api/v1/admin/integrations';
 const when = (iso: string | null) => (iso ? `${fmtDay(iso)}, ${fmtTime(iso)}` : '–');
 const NS = /^[a-z][a-z0-9-]{1,39}$/;
-const STATUS_LABEL: Record<Delivery['status'], string> = { pending: 'wartet', sent: 'zugestellt', failed: 'fehlgeschlagen', suppressed: 'verworfen' };
+const STATUS_LABEL: Record<Delivery['status'], string> = {
+  pending: 'wartet',
+  sent: 'zugestellt',
+  failed: 'fehlgeschlagen',
+  suppressed: 'verworfen',
+  cancelled: 'abgebrochen (Abo oder Recht entfallen)',
+};
+const Q_INTEGRATION_RUDEL = `SELECT id, name FROM rudel WHERE kind <> 'all_members' AND archived_at IS NULL AND visibility <> 'private' ORDER BY name`;
 
 /** Knopf, der vor einer endgültigen Aktion einmal nachfragt. */
 function ConfirmButton({ label, confirm, onPress, disabled, testID }: { label: string; confirm: string; onPress: () => void; disabled?: boolean; testID?: string }) {
@@ -112,7 +119,8 @@ function SecretBox({ s, onDone }: { s: Secret; onDone: () => void }) {
 export function IntegrationsPanel() {
   const t = useTheme();
   const { auth } = useSession();
-  const { data: rudel } = useQuery<{ id: string; name: string }>(Q_DIRECTORY_RUDEL);
+  // private Rudel sieht kein Dienstkonto (SPEC.md § 4.1 Regel 2), also auch keine Beschränkung darauf
+  const { data: rudel } = useQuery<{ id: string; name: string }>(Q_INTEGRATION_RUDEL);
   const [data, setData] = useState<Overview | null>(null);
   const [log, setLog] = useState<Delivery[]>([]);
   const [error, setError] = useState<string | null>(null);

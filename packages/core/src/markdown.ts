@@ -1,7 +1,8 @@
 /**
  * Markdown-light für Neuigkeiten (F-NEWS-01 AK1): Absätze, Überschriften (#, ##, ###), Listen (-, *, 1.), **fett**,
  * *kursiv* und Links. Bewusst klein und ohne Abhängigkeit: Ergebnis ist ein Baum, den die App mit eigenen Komponenten
- * zeichnet – nie HTML. Links nur mit http(s) oder mailto; alles andere bleibt Text.
+ * zeichnet – nie HTML. Links nur mit http(s) oder mailto; alles andere bleibt Text. Mit `{ httpsOnly: true }` (Texte von
+ * Integrationen in Anzeige-Bausteinen) nur https-Links.
  */
 
 export type Inline =
@@ -16,6 +17,12 @@ export type Block =
   | { type: 'list'; ordered: boolean; items: Inline[][] };
 
 const SAFE_HREF = /^(https?:\/\/[^\s]+|mailto:[^\s]+)$/i;
+const SAFE_HTTPS = /^https:\/\/[^\s]+$/i;
+
+export interface MarkdownOptions {
+  /** Nur https-Links; http, mailto und andere Ziele bleiben Text. */
+  httpsOnly?: boolean;
+}
 // Wie plain_text auf dem Server: Linktext und Ziel ohne `[`, damit `[[[…` und `[a](…` nicht quadratisch werden
 const LINK = /\[([^[\]\n]+)\]\(([^)\s[]+)\)/y;
 const MARK = /[*_\n]/g;
@@ -24,11 +31,12 @@ const HEADING = /^(#{1,3})\s+(.*)$/;
 const BULLET = /^\s*[-*]\s+(.*)$/;
 const ORDERED = /^\s*\d{1,3}[.)]\s+(.*)$/;
 
-export const safeHref = (href: string): string | null => (SAFE_HREF.test(href) ? href : null);
+export const safeHref = (href: string, opts: MarkdownOptions = {}): string | null =>
+  (opts.httpsOnly ? SAFE_HTTPS : SAFE_HREF).test(href) ? href : null;
 
 const isWord = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
 
-export function parseInline(s: string): Inline[] {
+export function parseInline(s: string, opts: MarkdownOptions = {}): Inline[] {
   const out: Inline[] = [];
   let buf = '';
   const flush = () => {
@@ -42,7 +50,7 @@ export function parseInline(s: string): Inline[] {
       const end = s.indexOf(two, i + 2);
       if (end > i + 2) {
         flush();
-        out.push({ type: 'bold', children: parseInline(s.slice(i + 2, end)) });
+        out.push({ type: 'bold', children: parseInline(s.slice(i + 2, end), opts) });
         i = end + 2;
         continue;
       }
@@ -55,7 +63,7 @@ export function parseInline(s: string): Inline[] {
       const end = MARK.exec(s)?.index ?? -1;
       if (end > i + 1 && s[end] === c && s[end - 1] !== ' ' && !(c === '_' && isWord(s[end + 1]))) {
         flush();
-        out.push({ type: 'italic', children: parseInline(s.slice(i + 1, end)) });
+        out.push({ type: 'italic', children: parseInline(s.slice(i + 1, end), opts) });
         i = end + 1;
         continue;
       }
@@ -65,9 +73,9 @@ export function parseInline(s: string): Inline[] {
       const m = LINK.exec(s);
       if (m) {
         flush();
-        const href = safeHref(m[2]);
-        if (href) out.push({ type: 'link', href, children: parseInline(m[1]) });
-        else out.push(...parseInline(m[1]));
+        const href = safeHref(m[2], opts);
+        if (href) out.push({ type: 'link', href, children: parseInline(m[1], opts) });
+        else out.push(...parseInline(m[1], opts));
         i += m[0].length;
         continue;
       }
@@ -75,7 +83,7 @@ export function parseInline(s: string): Inline[] {
     if ((c === 'h' || c === 'H') && !isWord(s[i - 1])) {
       BARE_URL.lastIndex = i;
       const m = BARE_URL.exec(s);
-      if (m) {
+      if (m && safeHref(m[0], opts)) {
         const url = m[0].replace(/[.,;:!?]+$/, '');
         flush();
         out.push({ type: 'link', href: url, children: [{ type: 'text', text: url }] });
@@ -90,12 +98,12 @@ export function parseInline(s: string): Inline[] {
   return out;
 }
 
-export function parseMarkdown(src: string): Block[] {
+export function parseMarkdown(src: string, opts: MarkdownOptions = {}): Block[] {
   const blocks: Block[] = [];
   let para: string[] = [];
   let list: { ordered: boolean; items: Inline[][] } | null = null;
   const endPara = () => {
-    if (para.length) blocks.push({ type: 'paragraph', children: parseInline(para.join('\n')) });
+    if (para.length) blocks.push({ type: 'paragraph', children: parseInline(para.join('\n'), opts) });
     para = [];
   };
   const endList = () => {
@@ -113,7 +121,7 @@ export function parseMarkdown(src: string): Block[] {
     if (h) {
       endPara();
       endList();
-      blocks.push({ type: 'heading', level: h[1].length as 1 | 2 | 3, children: parseInline(h[2]) });
+      blocks.push({ type: 'heading', level: h[1].length as 1 | 2 | 3, children: parseInline(h[2], opts) });
       continue;
     }
     const b = BULLET.exec(line);
@@ -123,7 +131,7 @@ export function parseMarkdown(src: string): Block[] {
       const ordered = !!o;
       if (list && list.ordered !== ordered) endList();
       list ??= { ordered, items: [] };
-      list.items.push(parseInline((b ?? o)![1]));
+      list.items.push(parseInline((b ?? o)![1], opts));
       continue;
     }
     endList();

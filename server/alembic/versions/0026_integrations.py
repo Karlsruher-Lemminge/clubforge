@@ -87,7 +87,7 @@ CREATE TABLE webhook_delivery (
   event_id uuid NOT NULL,
   event_type text NOT NULL,
   payload jsonb NOT NULL,
-  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sent', 'failed', 'suppressed')),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sent', 'failed', 'suppressed', 'cancelled')),
   reason text,
   attempts integer NOT NULL DEFAULT 0,
   not_before timestamptz NOT NULL DEFAULT now(),
@@ -117,6 +117,10 @@ CREATE TABLE extension_record (
   UNIQUE (namespace, type, key)
 );
 CREATE INDEX extension_record_owner ON extension_record (owner_type, owner_id) WHERE deleted_at IS NULL;
+CREATE INDEX extension_record_deleted ON extension_record (deleted_at) WHERE deleted_at IS NOT NULL;
+-- Rate-Limit für `ext.action` je Person und Baustein (integrations.ext_action)
+CREATE INDEX domain_event_ext_action ON domain_event (aggregate_id, actor_id, occurred_at)
+  WHERE type = 'ExtensionAction';
 """
 
 FUNCTIONS = """
@@ -161,8 +165,27 @@ BEGIN
 END
 $$;
 
--- Termine für `events:read`: nur solche an den Verein oder an Rudel (keine privaten mit Einladung), mit Beschränkung
--- auf ein Rudel nur dessen und die des Vereins. Ohne Recht nichts.
+-- Darf ein Dienstkonto eine Zeile mit dieser Zielgruppe sehen? An den Verein immer; an Rudel nur über ein nicht
+-- privates Rudel (SPEC.md § 4.1 Regel 2: private Rudel sieht auch kein Vereins-Admin), mit Beschränkung nur über das
+-- eigene Rudel. Private Termine mit Einladung haben weder `aud_club` noch `aud_rudel` und fallen damit heraus.
+CREATE FUNCTION cf_integration_audience_ok(p_club boolean, p_rudel jsonb, p_account_rudel uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT p_club OR EXISTS (
+    SELECT 1 FROM jsonb_array_elements_text(p_rudel) x(id) JOIN rudel r ON r.id = x.id::uuid
+    WHERE r.visibility <> 'private' AND (p_account_rudel IS NULL OR r.id = p_account_rudel))
+$$;
+
+-- Rudel-IDs ohne private Rudel (für die Ausgabe)
+CREATE FUNCTION cf_integration_public_rudel(p_rudel jsonb) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT coalesce(jsonb_agg(x.id ORDER BY x.id), '[]') FROM jsonb_array_elements_text(p_rudel) x(id)
+  WHERE EXISTS (SELECT 1 FROM rudel r WHERE r.id = x.id::uuid AND r.visibility <> 'private')
+$$;
+
+-- Termine für `events:read`: nur solche an den Verein oder an nicht private Rudel (keine privaten mit Einladung), mit
+-- Beschränkung auf ein Rudel nur dessen und die des Vereins. Ohne Recht nichts.
 CREATE FUNCTION cf_integration_occurrences(p_from timestamptz, p_to timestamptz)
 RETURNS TABLE (id uuid, event_id uuid, title text, start_at timestamptz, end_at timestamptz, all_day boolean,
                location text, cancelled_at timestamptz, rudel_ids jsonb, capacity integer, going integer,
@@ -170,49 +193,65 @@ RETURNS TABLE (id uuid, event_id uuid, title text, start_at timestamptz, end_at 
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
 $$
   SELECT o.id, o.event_id, coalesce(o.title_override, e.title), o.start_at, o.end_at, e.all_day,
-         coalesce(o.location_override, e.location), o.cancelled_at, e.rudel_ids,
+         coalesce(o.location_override, e.location), o.cancelled_at, cf_integration_public_rudel(e.rudel_ids),
          coalesce(o.capacity_override, e.capacity), coalesce(s.going, 0), coalesce(s.maybe, 0),
          coalesce(s.waitlist, 0), greatest(o.updated_at, e.updated_at)
   FROM occurrence o JOIN event e ON e.id = o.event_id
   LEFT JOIN occurrence_stats s ON s.id = o.id
   JOIN service_account a ON a.id = cf_integration() AND a.disabled_at IS NULL AND 'events:read' = ANY (a.scopes)
   WHERE e.deleted_at IS NULL AND o.start_at >= p_from AND o.start_at < p_to
-    AND (o.aud_club OR (a.rudel_id IS NULL AND o.aud_rudel <> '[]') OR o.aud_rudel ? a.rudel_id::text)
+    AND cf_integration_audience_ok(o.aud_club, o.aud_rudel, a.rudel_id)
   ORDER BY o.start_at, o.id
 $$;
 
--- Mitglieder für `members:read`: nur die Projektion für alle Mitglieder (Felder mit Freigabe „alle Mitglieder“),
--- mit Beschränkung auf ein Rudel nur dessen Mitglieder
+-- Mitglieder für `members:read`: nur die Projektion für alle Mitglieder (Felder mit Freigabe „alle Mitglieder“), ohne
+-- App-gesperrte Personen; mit Beschränkung auf ein Rudel nur dessen Mitglieder, und nur, solange es nicht privat ist
 CREATE FUNCTION cf_integration_members()
 RETURNS TABLE (id uuid, display_name text, first_name text, last_name text, joined_year smallint, fields jsonb)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
 $$
   SELECT p.id, p.display_name, p.first_name, p.last_name, p.joined_year, p.fields
   FROM sync_member_public p
+  JOIN member m ON m.id = p.id AND m.app_blocked_at IS NULL
   JOIN service_account a ON a.id = cf_integration() AND a.disabled_at IS NULL AND 'members:read' = ANY (a.scopes)
   WHERE a.rudel_id IS NULL
-     OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = p.id AND rm.rudel_id = a.rudel_id)
+     OR (EXISTS (SELECT 1 FROM rudel r WHERE r.id = a.rudel_id AND r.visibility <> 'private')
+         AND EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = p.id AND rm.rudel_id = a.rudel_id))
   ORDER BY p.display_name, p.id
 $$;
 
 -- Darf das Dienstkonto Erweiterungsdaten an diesen Besitzer hängen? Den Besitzer muss es geben; Termine nur solche,
--- die es auch lesen dürfte (nicht privat); mit Beschränkung auf ein Rudel nur Besitzer in diesem Rudel
+-- die es auch lesen dürfte (nicht privat, nicht nur in privaten Rudeln), Rudel nur nicht private; mit Beschränkung auf
+-- ein Rudel nur Besitzer in diesem Rudel
 CREATE FUNCTION cf_integration_owner_ok(p_type text, p_id uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
 $$
   SELECT coalesce((SELECT CASE p_type
     WHEN 'club' THEN a.rudel_id IS NULL
-    WHEN 'rudel' THEN EXISTS (SELECT 1 FROM rudel WHERE id = p_id) AND (a.rudel_id IS NULL OR a.rudel_id = p_id)
+    WHEN 'rudel' THEN EXISTS (SELECT 1 FROM rudel WHERE id = p_id AND visibility <> 'private')
+      AND (a.rudel_id IS NULL OR a.rudel_id = p_id)
     WHEN 'member' THEN EXISTS (SELECT 1 FROM member WHERE id = p_id AND status = 'active')
       AND (a.rudel_id IS NULL
-           OR EXISTS (SELECT 1 FROM rudel_membership WHERE member_id = p_id AND rudel_id = a.rudel_id))
+           OR (EXISTS (SELECT 1 FROM rudel WHERE id = a.rudel_id AND visibility <> 'private')
+               AND EXISTS (SELECT 1 FROM rudel_membership WHERE member_id = p_id AND rudel_id = a.rudel_id)))
     WHEN 'event' THEN EXISTS (SELECT 1 FROM event e WHERE e.id = p_id AND e.deleted_at IS NULL
-      AND (e.aud_club OR (a.rudel_id IS NULL AND e.aud_rudel <> '[]') OR e.aud_rudel ? a.rudel_id::text))
+      AND cf_integration_audience_ok(e.aud_club, e.aud_rudel, a.rudel_id))
     WHEN 'occurrence' THEN EXISTS (SELECT 1 FROM occurrence o JOIN event e ON e.id = o.event_id
-      WHERE o.id = p_id AND e.deleted_at IS NULL
-        AND (o.aud_club OR (a.rudel_id IS NULL AND o.aud_rudel <> '[]') OR o.aud_rudel ? a.rudel_id::text))
+      WHERE o.id = p_id AND e.deleted_at IS NULL AND cf_integration_audience_ok(o.aud_club, o.aud_rudel, a.rudel_id))
     ELSE false END
   FROM service_account a WHERE a.id = cf_integration() AND a.disabled_at IS NULL), false)
+$$;
+
+-- Eigene Benachrichtigungen seit `p_since` für Kontingent und Dubletten (`/notify`); das Audit-Log selbst lesen nur
+-- Vereins-Admins
+CREATE FUNCTION cf_integration_notices(p_since timestamptz)
+RETURNS TABLE (at timestamptz, audience text, digest text, notice_id text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$
+  SELECT at, after->>'audience', after->>'digest', after->>'notice_id' FROM audit_log
+  WHERE action = 'integration.notify' AND target_type = 'service_account' AND target_id = cf_integration()
+    AND at >= p_since
+  ORDER BY at
 $$;
 
 -- Zielgruppe einer Zeile vom Besitzer: Verein alle, Rudel dessen Mitglieder (wie Kanäle), Termin und Serie wie die
@@ -345,11 +384,14 @@ REVOKE DELETE ON extension_record FROM cf_api;
 
 def downgrade() -> None:
     op.execute("""
+DROP INDEX domain_event_ext_action;
 DROP TRIGGER occurrence_extensions ON occurrence;
 DROP TRIGGER event_extensions ON event;
 DROP TABLE extension_record, webhook_delivery, webhook_subscription, service_token, service_account;
 DROP FUNCTION cf_trg_event_extensions(), cf_trg_occurrence_extensions(), cf_ext_namespaces(),
   cf_ext_delete_namespace(text), cf_trg_extension_record_audience(),
   cf_integration_owner_ok(text, uuid), cf_integration_members(), cf_integration_occurrences(timestamptz, timestamptz),
+  cf_integration_public_rudel(jsonb), cf_integration_audience_ok(boolean, jsonb, uuid),
+  cf_integration_notices(timestamptz),
   cf_integration_login(text), cf_integration_may_write(text), cf_integration();
 """)

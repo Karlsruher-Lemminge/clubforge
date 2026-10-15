@@ -2,19 +2,24 @@
 
 - **Katalog** (`CATALOG`): nur diese Ereignisarten gehen hinaus, jede mit fester, knapper Nutzlast (IDs und Status,
   keine Texte aus Nachrichten oder Profilen) und dem Recht, das das Dienstkonto dafür braucht. Termine, Zusagen und
-  Neuigkeiten nur, wenn das Dienstkonto sie lesen dürfte (nicht privat, bei Beschränkung nur sein Rudel).
+  Neuigkeiten nur, wenn das Dienstkonto sie lesen dürfte (nicht privat, nicht nur an private Rudel, bei Beschränkung nur
+  sein Rudel); private Rudel bleiben ganz unsichtbar (SPEC.md § 4.1 Regel 2), auch ihre Beitritte. Zusagen zu Terminen
+  mit eingeschränkter Teilnehmerliste gehen ohne Person hinaus, nur mit der Zählung.
   `ExtensionAction` (Knopf in einem Anzeige-Baustein) geht nur an das Dienstkonto, dem der Baustein gehört.
 - **Consumer** `webhooks` (eigene Watermark in `event_consumer_offset`): legt je passendem Abo eine Zeile in
   `webhook_delivery` an (ID aus Abo und Ereignis, Wiederholen erzeugt keine Dubletten). Gesendet wird hier nicht.
-- **Zustell-Job** (`deliver_due`, wie `delivery.deliver_due`): Beanspruchen mit Lease, POST mit Signatur, bei Fehlern
-  Wiederholung mit Backoff (`BACKOFF`), nach `MAX_ATTEMPTS` `failed`. Nach `DISABLE_AFTER` Fehlversuchen in Folge
-  schaltet sich das Abo ab (Admin kann es wieder einschalten).
+- **Zustell-Job** (`deliver_due`, wie `delivery.deliver_due`): Beanspruchen mit Lease, vor dem Senden erneut prüfen
+  (Abo, Konto, Recht, Ereignisart noch abonniert; sonst `cancelled`), POST mit Signatur, bei Fehlern Wiederholung mit
+  Backoff (`BACKOFF`), nach `MAX_ATTEMPTS` `failed`. Nach `DISABLE_AFTER` Fehlversuchen in Folge schaltet sich das Abo
+  ab (Admin kann es wieder einschalten). Jede Zustellung hat eine Gesamtfrist (`TOTAL`, über Verbinden, TLS, Senden und
+  Lesen); bis zu `POOL` Zustellungen laufen parallel, ein langsamer Empfänger hält die anderen nicht auf.
 - **SSRF**: Ziele sind beliebige Adressen des Vereins, eine Liste erlaubter Hosts wie bei Push geht also nicht. Erlaubt
   ist nur `https` auf Port 443 ohne Zugangsdaten in der URL; jede aufgelöste Adresse muss öffentlich sein (keine
   privaten, Loopback-, Link-Local-, CGNAT-, Multicast- oder reservierten Netze). Die Verbindung geht an genau die
   geprüfte Adresse (`GuardedBackend`), damit ein zweites DNS-Ergebnis (DNS-Rebinding) nicht ins interne Netz führt.
-  Weiterleitungen werden nicht verfolgt, sie gelten als Fehler. Tests dürfen über `CF_PUSH_EXTRA_HOSTS` einen eigenen
-  Empfänger erlauben (wie bei Push).
+  Weiterleitungen werden nicht verfolgt, sie gelten als Fehler. Übersetzungs- und Tunnel-Präfixe (NAT64, 6to4,
+  Teredo) zählen nicht als öffentlich, bei NAT64 zählt die eingebettete IPv4. Tests dürfen über
+  `CF_WEBHOOK_EXTRA_HOSTS` einen eigenen Empfänger erlauben (nie in Produktion setzen).
 - **Signatur**: `X-Clubforge-Signature: t=<Unix-Zeit>,v1=<hex(HMAC-SHA256(Geheimnis, "<t>.<Body>"))>`, dazu
   `X-Clubforge-Event` und `X-Clubforge-Delivery`. Prüfen: docs/integrationen.md.
 """
@@ -25,8 +30,10 @@ import ipaddress
 import json
 import logging
 import socket
+import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
@@ -37,7 +44,7 @@ import httpx
 from cryptography.fernet import Fernet
 from sqlalchemy import Connection, text
 
-from .config import push_extra_hosts, settings
+from .config import settings, webhook_extra_hosts
 from .db import engine
 from .ids import stable
 
@@ -49,6 +56,8 @@ BACKOFF = (timedelta(minutes=1), timedelta(minutes=5), timedelta(minutes=30), ti
 MAX_ATTEMPTS = 7
 DISABLE_AFTER = 20  # Fehlversuche in Folge, dann wird das Abo abgeschaltet
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
+TOTAL = 15.0  # Sekunden je Zustellung über alles (Verbinden, TLS, Senden, Lesen)
+POOL = 4  # Zustellungen gleichzeitig
 MAX_RESPONSE = 4096  # vom Empfänger nur so viel lesen (für das Zustell-Log)
 
 
@@ -88,10 +97,21 @@ def verify(secret: str, header: str, body: bytes, tolerance: int = 300, now: int
 # ---------------------------------------------------------------- SSRF
 
 
+NAT64 = ipaddress.ip_network("64:ff9b::/96")
+BLOCKED_V6 = (ipaddress.ip_network("64:ff9b:1::/48"),  # NAT64 für lokale Netze
+              ipaddress.ip_network("2002::/16"),  # 6to4
+              ipaddress.ip_network("2001::/32"))  # Teredo
+
+
 def ip_allowed(ip: str) -> bool:
     a = ipaddress.ip_address(ip)
-    if isinstance(a, ipaddress.IPv6Address) and a.ipv4_mapped:
-        a = a.ipv4_mapped
+    if isinstance(a, ipaddress.IPv6Address):
+        if a.ipv4_mapped:
+            a = a.ipv4_mapped
+        elif a in NAT64:  # öffentliches NAT64: es zählt die eingebettete IPv4
+            a = ipaddress.IPv4Address(int(a) & 0xFFFFFFFF)
+        elif any(a in n for n in BLOCKED_V6):
+            return False
     return a.is_global and not a.is_multicast
 
 
@@ -104,7 +124,7 @@ def url_problem(url: str, extra: frozenset[str] | None = None) -> str | None:
         return "Ungültige Adresse"
     if len(url) > 1000 or not host or u.username or u.password or u.fragment:
         return "Ungültige Adresse"
-    extra = push_extra_hosts() if extra is None else extra
+    extra = webhook_extra_hosts() if extra is None else extra
     if f"{host}:{port}" in extra:  # nur Tests
         return None if u.scheme in ("http", "https") else "Nur http(s)"
     if u.scheme != "https" or port not in (None, 443):
@@ -125,6 +145,43 @@ class Blocked(Exception):
     pass
 
 
+_deadline = threading.local()  # Gesamtfrist der Zustellung, die dieser Thread gerade sendet
+
+
+def _remaining(timeout: float | None) -> float | None:
+    end = getattr(_deadline, "at", None)
+    if end is None:
+        return timeout
+    left = end - time.monotonic()
+    if left <= 0:
+        raise httpcore.ReadTimeout("Gesamtfrist überschritten")
+    return left if timeout is None else min(timeout, left)
+
+
+class DeadlineStream(httpcore.NetworkStream):
+    """Jede Lese-, Schreib- und TLS-Operation bekommt höchstens die Restzeit der Gesamtfrist (gegen Empfänger, die
+    Byte für Byte tröpfeln und so jede einzelne Frist einhalten)."""
+
+    def __init__(self, inner: httpcore.NetworkStream) -> None:
+        self.inner = inner
+
+    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
+        return self.inner.read(max_bytes, _remaining(timeout))
+
+    def write(self, buffer: bytes, timeout: float | None = None) -> None:
+        self.inner.write(buffer, _remaining(timeout))
+
+    def close(self) -> None:
+        self.inner.close()
+
+    def start_tls(self, ssl_context, server_hostname: str | None = None,
+                  timeout: float | None = None) -> httpcore.NetworkStream:
+        return DeadlineStream(self.inner.start_tls(ssl_context, server_hostname, _remaining(timeout)))
+
+    def get_extra_info(self, info: str):
+        return self.inner.get_extra_info(info)
+
+
 class GuardedBackend(httpcore.SyncBackend):
     """Löst den Namen selbst auf, prüft jede Adresse und verbindet zu einer geprüften (gegen DNS-Rebinding)."""
 
@@ -134,19 +191,26 @@ class GuardedBackend(httpcore.SyncBackend):
     def connect_tcp(self, host: str, port: int, timeout: float | None = None, local_address: str | None = None,
                     socket_options=None) -> httpcore.NetworkStream:
         if f"{host.lower()}:{port}" in self.extra:
-            return super().connect_tcp(host, port, timeout, local_address, socket_options)
+            return DeadlineStream(super().connect_tcp(host, port, _remaining(timeout), local_address, socket_options))
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
         ips = list(dict.fromkeys(i[4][0] for i in infos))
         if not ips or not all(ip_allowed(ip) for ip in ips):
             raise Blocked(f"{host} löst auf eine nicht öffentliche Adresse auf")
-        return super().connect_tcp(ips[0], port, timeout, local_address, socket_options)
+        return DeadlineStream(super().connect_tcp(ips[0], port, _remaining(timeout), local_address, socket_options))
 
 
 def client(extra: frozenset[str] | None = None) -> httpx.Client:
-    transport = httpx.HTTPTransport(retries=0)
-    transport._pool._network_backend = GuardedBackend(push_extra_hosts() if extra is None else extra)  # noqa: SLF001
+    transport = httpx.HTTPTransport(retries=0, limits=httpx.Limits(max_connections=POOL * 2))
+    transport._pool._network_backend = GuardedBackend(webhook_extra_hosts() if extra is None else extra)  # noqa: SLF001
     return httpx.Client(transport=transport, timeout=TIMEOUT, follow_redirects=False, trust_env=False,
                         headers={"User-Agent": "clubforge-webhooks/1"})
+
+
+def integrations_on(conn: Connection | None = None) -> bool:
+    """Modulschalter `integrations` (siehe `integrations.module_on`); hier spät importiert gegen den Kreisimport."""
+    from . import integrations
+
+    return integrations.module_on(conn)
 
 
 # ---------------------------------------------------------------- Katalog
@@ -166,13 +230,19 @@ class Entry:
     build: Callable[[Connection, object, Account], dict | None]  # Nutzlast oder None (nicht für dieses Konto)
 
 
+def _public_rudel(conn: Connection, sql: str, p: dict) -> set:
+    """Rudel-IDs aus `sql` ohne private Rudel (die sieht kein Dienstkonto)."""
+    return {r for (r,) in conn.execute(text(f"""SELECT x.rudel_id FROM ({sql}) x JOIN rudel r ON r.id = x.rudel_id
+                                                 WHERE r.visibility <> 'private'"""), p)}
+
+
 def _event_allowed(conn: Connection, event_id, acc: Account) -> bool:
     ev = conn.execute(text("SELECT visibility FROM event WHERE id = :e"), {"e": event_id}).one_or_none()
     if ev is None or ev.visibility == "private":
         return False
     if ev.visibility == "club":
         return True
-    rudel = {r for (r,) in conn.execute(text("SELECT rudel_id FROM event_rudel WHERE event_id = :e"), {"e": event_id})}
+    rudel = _public_rudel(conn, "SELECT rudel_id FROM event_rudel WHERE event_id = :e", {"e": event_id})
     return bool(rudel) if acc.rudel_id is None else acc.rudel_id in rudel
 
 
@@ -197,6 +267,12 @@ def _commitment(conn: Connection, ev, acc: Account) -> dict | None:
     base = _occurrence(conn, ev, acc)
     if base is None:
         return None
+    restricted = conn.execute(text("SELECT participants_visibility = 'responsible' FROM event WHERE id = :e"),
+                              {"e": base["event_id"]}).scalar()
+    if restricted:  # Teilnehmerliste nur für Verantwortliche: keine Person, nur die Zählung
+        s = conn.execute(text("SELECT going, maybe, waitlist, guests FROM occurrence_stats WHERE id = :o"),
+                         {"o": ev.aggregate_id}).one_or_none()
+        return {**base, "counts": {k: getattr(s, k, 0) if s else 0 for k in ("going", "maybe", "waitlist", "guests")}}
     p = ev.payload
     return {**base, "member_id": p.get("member_id"), "status": p.get("status"), "previous": p.get("previous"),
             "guests": p.get("guests", 0)}
@@ -207,19 +283,16 @@ def _news(conn: Connection, ev, acc: Account) -> dict | None:
                      {"n": ev.aggregate_id}).one_or_none()
     if n is None or not n.published:
         return None
-    rudel = {r for (r,) in conn.execute(text("SELECT rudel_id FROM news_post_rudel WHERE news_post_id = :n"),
-                                        {"n": ev.aggregate_id})}
-    if n.audience == "rudel" and acc.rudel_id is not None and acc.rudel_id not in rudel:
+    rudel = _public_rudel(conn, "SELECT rudel_id FROM news_post_rudel WHERE news_post_id = :n", {"n": ev.aggregate_id})
+    if n.audience == "rudel" and (not rudel or (acc.rudel_id is not None and acc.rudel_id not in rudel)):
         return None
     return {"news_post_id": ev.aggregate_id, "audience": n.audience, "rudel_ids": sorted(str(r) for r in rudel)}
 
 
 def _rudel_member(conn: Connection, ev, acc: Account) -> dict | None:
     r = conn.execute(text("SELECT visibility FROM rudel WHERE id = :r"), {"r": ev.aggregate_id}).one_or_none()
-    if r is None or (acc.rudel_id is not None and acc.rudel_id != ev.aggregate_id):
-        return None
-    if r.visibility == "private" and acc.rudel_id != ev.aggregate_id:
-        return None  # Mitgliedschaft in privaten Rudeln ist nicht öffentlich
+    if r is None or r.visibility == "private" or (acc.rudel_id is not None and acc.rudel_id != ev.aggregate_id):
+        return None  # private Rudel sieht kein Dienstkonto, auch keine Beitritte
     return {"rudel_id": ev.aggregate_id, "member_id": ev.payload.get("member_id")}
 
 
@@ -253,7 +326,7 @@ CATALOG: dict[str, Entry] = {
 def consume(conn: Connection, ev) -> None:
     """Consumer `webhooks`: Aufträge für passende Abos anlegen (im Transaktionsrahmen des Verteilers)."""
     entry = CATALOG.get(ev.type)
-    if entry is None:
+    if entry is None or not integrations_on(conn):
         return
     subs = conn.execute(
         text("""SELECT s.id, s.account_id, a.scopes, a.rudel_id FROM webhook_subscription s
@@ -294,20 +367,36 @@ def deliver_due(now: datetime | None = None, *, only: list[UUID] | None = None, 
             {"now": now, "lease": now + LEASE, "n": limit, "all": only is None, "only": only or []}).all()
     if not rows:
         return 0
-    extra = push_extra_hosts() if extra_hosts is None else extra_hosts
-    with client(extra) as http:
-        for d in rows:
-            _process(http, d, now, extra)
+    extra = webhook_extra_hosts() if extra_hosts is None else extra_hosts
+    with client(extra) as http, ThreadPoolExecutor(POOL, thread_name_prefix="webhook") as pool:
+        list(pool.map(lambda d: _process_safe(http, d, now, extra), rows))
     return len(rows)
+
+
+def _process_safe(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> None:
+    _deadline.at = time.monotonic() + TOTAL
+    try:
+        _process(http, d, now, extra)
+    except Exception:  # ein Fehler (z. B. Datenbank) bei einem Auftrag hält die anderen nicht auf; Lease läuft ab
+        log.exception("Webhook-Auftrag %s", d.id)
+    finally:
+        _deadline.at = None
 
 
 def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> None:
     with engine.begin() as conn:
-        sub = conn.execute(text("""SELECT s.url, s.secret_enc, s.disabled_at, a.disabled_at AS account_disabled
+        sub = conn.execute(text("""SELECT s.url, s.secret_enc, s.disabled_at, s.event_types, a.scopes,
+                                          a.disabled_at AS account_disabled
                                    FROM webhook_subscription s JOIN service_account a ON a.id = s.account_id
                                    WHERE s.id = :s"""), {"s": d.subscription_id}).one_or_none()
+    # vor jeder Zustellung erneut: Abo und Konto da, Ereignisart noch abonniert, Recht noch vorhanden
     if sub is None or sub.disabled_at is not None or sub.account_disabled is not None:
-        return _finish(d, "suppressed", now, reason="disabled")
+        return _finish(d, "cancelled", now, reason="disabled")
+    if d.event_type not in sub.event_types:
+        return _finish(d, "cancelled", now, reason="unsubscribed")
+    entry = CATALOG.get(d.event_type)
+    if entry is None or (entry.scope is not None and entry.scope not in sub.scopes):
+        return _finish(d, "cancelled", now, reason="missing_scope")
     reason = url_problem(sub.url, extra)
     if reason:
         return _finish(d, "failed", now, reason="url_blocked", error=reason)
@@ -323,10 +412,14 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
                 got += part
                 if len(got) >= MAX_RESPONSE:
                     break
+                if time.monotonic() >= (_deadline.at or float("inf")):  # Gesamtfrist auch zwischen den Teilen
+                    raise httpx.ReadTimeout("Gesamtfrist überschritten")
             code, text_ = r.status_code, got[:200].decode(errors="replace").strip()
     except Blocked as e:
         return _finish(d, "failed", now, reason="url_blocked", error=str(e)[:200])
     except httpx.HTTPError as e:
+        if _deadline.at is not None and time.monotonic() >= _deadline.at - 0.1:  # Lese-Frist = Restzeit
+            return _finish(d, "retry", now, error=f"Gesamtfrist von {TOTAL:g} s überschritten")
         return _finish(d, "retry", now, error=f"{type(e).__name__}: {e}"[:200])
     if 200 <= code < 300:
         return _finish(d, "sent", now, status_code=code)
@@ -351,7 +444,7 @@ def _finish(d, status: str, now: datetime, *, reason: str | None = None, error: 
         if status == "sent":
             conn.execute(text("UPDATE webhook_subscription SET failures = 0 WHERE id = :s AND failures > 0"),
                          {"s": d.subscription_id})
-        elif status != "suppressed":
+        elif status not in ("suppressed", "cancelled"):
             n = conn.execute(text("""UPDATE webhook_subscription SET failures = failures + 1, updated_at = now()
                                      WHERE id = :s RETURNING failures"""), {"s": d.subscription_id}).scalar()
             if n is not None and n >= DISABLE_AFTER:
@@ -362,6 +455,9 @@ def _finish(d, status: str, now: datetime, *, reason: str | None = None, error: 
 
 
 def deliver_once() -> int:
+    with engine.connect() as conn:
+        if not integrations_on(conn):
+            return 0
     n = deliver_due()
     if n:
         log.info("%d Webhook-Aufträge bearbeitet", n)

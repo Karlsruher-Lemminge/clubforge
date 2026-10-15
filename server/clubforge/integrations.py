@@ -19,6 +19,17 @@ Fremder Code läuft nur außerhalb der Instanz und spricht über diese Schnittst
 
 Audit: jede schreibende Nutzung (Erweiterungsdaten, Benachrichtigung) und jede Verwaltungsaktion; lesende Abrufe
 zählen nur `last_used_at`/`use_count` hoch, sonst würde eine Integration, die minütlich abfragt, das Audit-Log füllen.
+
+Grenzen: Benachrichtigungen haben ein eigenes Kontingent je Konto (`NOTIFY_PER_HOUR`, an den ganzen Verein
+`NOTIFY_CLUB_PER_DAY`; gleicher Titel und Text binnen einer Stunde ist eine Dublette). Erweiterungsdaten je Namespace
+höchstens `NS_MAX_ROWS` Zeilen und `NS_MAX_BYTES`; weich gelöschte Zeilen löscht `housekeeping` nach `PURGE_AFTER`.
+`ext.action` je Person und Baustein höchstens `ACTION_PER_MINUTE`. Gezählt wird jeweils unter einem Advisory-Lock.
+
+Private Rudel sieht kein Dienstkonto (SPEC.md § 4.1 Regel 2): keine Termine, Mitglieder, Bausteine, Beitritte und
+Benachrichtigungen dorthin, keine Beschränkung eines Kontos auf ein privates Rudel.
+
+Modulschalter `integrations` (`module_on`): kommt mit dem Admin-Bereich (club_config, Standard aus). Bis dahin immer an;
+die Stellen, die er abschaltet, rufen ihn schon: Integrations-API und Verwaltung (404), Consumer und Webhook-Thread.
 """
 
 import hashlib
@@ -51,12 +62,19 @@ NAMESPACE = r"^[a-z][a-z0-9-]{1,39}$"
 TYPE = r"^[a-z][a-z0-9_.-]{0,39}$"
 FIXED_SCOPES = ("events:read", "members:read", "news:read", "notify:send")
 SCOPE_LABEL = {
-    "events:read": "Termine lesen (an den Verein und an Rudel, keine privaten)",
-    "members:read": "Mitglieder lesen (nur Felder mit Freigabe „alle Mitglieder“)",
+    "events:read": "Termine lesen (an den Verein und an nicht private Rudel; keine privaten Termine und Rudel)",
+    "members:read": "Mitglieder lesen (nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen)",
     "news:read": "Ereignisse zu Neuigkeiten empfangen",
-    "notify:send": "Benachrichtigungen an Mitglieder senden (Glocke und Push, Absender „Integration …“)",
+    "notify:send": "Benachrichtigungen an Mitglieder senden (Glocke und Push, Absender „Integration …“; höchstens 6 je "
+                   "Stunde, an den ganzen Verein 2 je Tag)",
 }
 MAX_PER_OWNER = 50  # Zeilen je Namespace und Besitzer
+NS_MAX_ROWS = 5000  # Zeilen je Namespace
+NS_MAX_BYTES = 2_000_000  # Daten je Namespace (JSON-Text)
+PURGE_AFTER = timedelta(days=30)  # weich gelöschte Erweiterungsdaten danach endgültig löschen
+NOTIFY_PER_HOUR = 6
+NOTIFY_CLUB_PER_DAY = 2
+ACTION_PER_MINUTE = 10  # ext.action je Person und Baustein
 MAX_TOKEN_DAYS = 730
 OWNER_TYPES = ("club", "rudel", "event", "occurrence", "member")
 UI_PLACEMENT = {  # Typ → erlaubte Besitzer (wo die App den Baustein zeigt)
@@ -168,6 +186,21 @@ def validate_record(type_: str, owner_type: str, data: dict) -> dict:
     return data
 
 
+# ---------------------------------------------------------------- Modulschalter
+
+
+def module_on(conn: Connection | None = None) -> bool:
+    """Ist das Modul `integrations` an? Vorbereitet für den Modulschalter aus dem Admin-Bereich (feat/admin,
+    `club_config.modules`, Standard aus); bis zu dessen Merge immer an."""
+    return True
+
+
+def require_module() -> None:
+    """Abhängigkeit für Integrations-API und Verwaltung: ist das Modul aus, gibt es diese Endpunkte nicht."""
+    if not module_on():
+        raise Problem(404, "not_found", "Integrationen sind nicht eingeschaltet")
+
+
 # ---------------------------------------------------------------- Anmeldung und Kontext
 
 
@@ -224,7 +257,7 @@ def itx(i: Integration) -> Iterator[Connection]:
 
 api = FastAPI(title="Clubforge Integrations-API", version="1", docs_url="/docs", openapi_url="/openapi.json",
               description="Schnittstelle für Integrationen von außen (SPEC-plattform § 4.4). Siehe "
-                          "docs/integrationen.md.")
+                          "docs/integrationen.md.", dependencies=[Depends(require_module)])
 api.add_exception_handler(Problem, problem_handler)
 
 
@@ -235,6 +268,21 @@ async def _rate_limited(_, exc: Exception) -> JSONResponse:
 
 
 api.add_exception_handler(RateLimited, _rate_limited)
+
+
+class NotifyLimited(Problem):
+    def __init__(self, detail: str, retry_after: int) -> None:
+        super().__init__(429, "notify_limit", detail)
+        self.retry_after = retry_after
+
+
+async def _notify_limited(_, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, NotifyLimited)
+    return JSONResponse(exc.body(), status_code=429, media_type="application/problem+json",
+                        headers={"Retry-After": str(exc.retry_after)})
+
+
+api.add_exception_handler(NotifyLimited, _notify_limited)
 
 
 class AccountOut(BaseModel):
@@ -342,6 +390,16 @@ def put_record(namespace: str, type_: str, key: str, body: RecordIn, i: CurrentI
         if not conn.execute(text("SELECT cf_integration_owner_ok(:t, :o)"),
                             {"t": body.owner_type, "o": body.owner_id}).scalar_one():
             raise Problem(422, "invalid_owner", "Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt")
+        # Zählen und Einfügen unter einem Lock je Namespace, damit gleichzeitige Anfragen die Grenzen nicht überholen
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('extension_record'), hashtext(:ns))"),
+                     {"ns": namespace})
+        total = conn.execute(text("""SELECT count(*) AS n, coalesce(sum(length(data::text)), 0) AS bytes
+                                     FROM extension_record
+                                     WHERE namespace = :ns AND deleted_at IS NULL AND id <> :id"""),
+                             {"ns": namespace, "id": rid}).one()
+        if total.n >= NS_MAX_ROWS or total.bytes + len(webhooks.dumps(data)) > NS_MAX_BYTES:
+            raise Problem(422, "namespace_full",
+                          f"Höchstens {NS_MAX_ROWS} Zeilen und {NS_MAX_BYTES // 1_000_000} MB je Namespace")
         n = conn.execute(text("""SELECT count(*) FROM extension_record WHERE namespace = :ns AND owner_type = :t
                                    AND owner_id IS NOT DISTINCT FROM :o AND deleted_at IS NULL AND id <> :id"""),
                          {"ns": namespace, "t": body.owner_type, "o": body.owner_id, "id": rid}).scalar_one()
@@ -396,7 +454,8 @@ class NotifyIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: Label
     body: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
-    url: Annotated[str, StringConstraints(pattern=r"^/[A-Za-z0-9/_?=&.-]{0,200}$")] | None = None  # Ziel in der App
+    # Ziel in der App: ein Pfad, nie `//host` (protokollrelativ, führte aus der App hinaus)
+    url: Annotated[str, StringConstraints(pattern=r"^/(?:[A-Za-z0-9_?=&.-][A-Za-z0-9/_?=&.-]{0,199})?$")] | None = None
     audience: Literal["club", "rudel"]
     rudel_ids: list[UUID] = Field(default_factory=list, max_length=20)
 
@@ -407,19 +466,47 @@ class NotifyIn(BaseModel):
         return self
 
 
-@api.post("/notify", summary="Benachrichtigung an Mitglieder (notify:send)", status_code=202)
-def notify(body: NotifyIn, i: CurrentIntegration) -> dict:
+@api.post("/notify", summary="Benachrichtigung an Mitglieder (notify:send)", status_code=202,
+          responses={200: {"description": "Dublette: dieselbe Benachrichtigung ging binnen einer Stunde schon hinaus"},
+                     429: {"description": "Kontingent erschöpft (notify_limit), mit Retry-After"}})
+def notify(body: NotifyIn, i: CurrentIntegration):
     i.need("notify:send")
     if i.rudel_id is not None and (body.audience == "club" or set(body.rudel_ids) != {i.rudel_id}):
         raise Problem(403, "forbidden", "Dieses Dienstkonto darf nur sein Rudel benachrichtigen")
+    digest = hashlib.sha256(f"{body.title}\0{body.body or ''}".encode()).hexdigest()
     nid = uuid7()
     with itx(i) as conn:
+        for r in body.rudel_ids:  # nur bekannte, nicht private Rudel
+            if not conn.execute(text("SELECT cf_integration_owner_ok('rudel', :r)"), {"r": r}).scalar_one():
+                raise Problem(422, "invalid_rudel", "Rudel unbekannt oder für dieses Dienstkonto nicht erlaubt")
+        # Kontingent je Konto, gegen gleichzeitige Anfragen unter einem Lock gezählt
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('integration_notify'), hashtext(:a))"),
+                     {"a": str(i.account_id)})
+        now = conn.execute(text("SELECT now()")).scalar_one()
+        sent = conn.execute(text("SELECT * FROM cf_integration_notices(:s)"), {"s": now - timedelta(days=1)}).all()
+        hour = [r for r in sent if r.at > now - timedelta(hours=1)]
+        dup = next((r for r in hour if r.digest == digest), None)
+        if dup is not None:
+            return JSONResponse({"id": dup.notice_id, "duplicate": True}, status_code=200)
+        if len(hour) >= NOTIFY_PER_HOUR:
+            wait = hour[-NOTIFY_PER_HOUR].at + timedelta(hours=1) - now
+            raise NotifyLimited(f"Höchstens {NOTIFY_PER_HOUR} Benachrichtigungen je Stunde", _seconds(wait))
+        club = [r for r in sent if r.audience == "club"]
+        if body.audience == "club" and len(club) >= NOTIFY_CLUB_PER_DAY:
+            wait = club[-NOTIFY_CLUB_PER_DAY].at + timedelta(days=1) - now
+            raise NotifyLimited(f"An den ganzen Verein höchstens {NOTIFY_CLUB_PER_DAY} Benachrichtigungen am Tag",
+                                _seconds(wait))
         emit(conn, "IntegrationNotice", "service_account", i.account_id, None,
              {"notice_id": nid, "name": i.name, "title": body.title, "body": body.body, "url": body.url,
               "audience": body.audience, "rudel_ids": body.rudel_ids})
         audit.write(conn, None, "integration.notify", "service_account", i.account_id,
-                    after={"title": body.title, "audience": body.audience, "rudel_ids": body.rudel_ids}, note=i.label)
+                    after={"title": body.title, "audience": body.audience, "rudel_ids": body.rudel_ids,
+                           "notice_id": nid, "digest": digest}, note=i.label)
     return {"id": str(nid)}
+
+
+def _seconds(d: timedelta) -> int:
+    return max(1, int(d.total_seconds()) + 1)
 
 
 # ---------------------------------------------------------------- Command ext.action (Mitglieder, offline)
@@ -438,6 +525,13 @@ def ext_action(conn: Connection, actor: UUID, cmd: ExtAction) -> dict:
         raise Problem(404, "not_found", "Baustein nicht gefunden")
     if rec.type not in ("ui.card", "ui.section") or (rec.data.get("button") or {}).get("action") != cmd.action:
         raise Problem(422, "invalid_command", "Dieser Baustein hat keine solche Aktion")
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('ext_action'), hashtext(:k))"), {"k": f"{actor}/{rec.id}"})
+    recent = conn.execute(text("""SELECT count(*) FROM domain_event WHERE type = 'ExtensionAction'
+                                   AND aggregate_id = :r AND actor_id = :m
+                                   AND occurred_at > now() - interval '1 minute'"""),
+                          {"r": rec.id, "m": actor}).scalar_one()
+    if recent >= ACTION_PER_MINUTE:
+        raise Problem(429, "rate_limited", f"Höchstens {ACTION_PER_MINUTE} Mal pro Minute")
     emit(conn, "ExtensionAction", "extension_record", rec.id, actor,
          {"account_id": rec.account_id, "namespace": rec.namespace, "type": rec.type, "key": rec.key,
           "owner_type": rec.owner_type, "owner_id": rec.owner_id, "action": cmd.action, "member_id": actor})
@@ -447,9 +541,14 @@ def ext_action(conn: Connection, actor: UUID, cmd: ExtAction) -> dict:
 HANDLERS = {"ext.action": (ExtAction, ext_action)}
 
 
+def housekeeping(conn: Connection, now: datetime) -> int:
+    """Weich gelöschte Erweiterungsdaten nach `PURGE_AFTER` endgültig löschen (die Geräte haben sie längst entfernt)."""
+    return conn.execute(text("DELETE FROM extension_record WHERE deleted_at < :t"), {"t": now - PURGE_AFTER}).rowcount
+
+
 # ---------------------------------------------------------------- Verwaltung (Vereins-Admins, REST)
 
-router = APIRouter(prefix="/api/v1/admin/integrations")
+router = APIRouter(prefix="/api/v1/admin/integrations", dependencies=[Depends(require_module)])
 
 
 @contextmanager
@@ -533,8 +632,13 @@ def overview(p: CurrentPrincipal) -> dict:
 
 
 def _check_rudel(conn: Connection, rid: UUID | None) -> None:
-    if rid is not None and not conn.execute(text("SELECT 1 FROM rudel WHERE id = :r"), {"r": rid}).first():
+    if rid is None:
+        return
+    vis = conn.execute(text("SELECT visibility FROM rudel WHERE id = :r"), {"r": rid}).scalar()
+    if vis is None:
         raise Problem(422, "invalid_rudel", "Rudel nicht gefunden")
+    if vis == "private":  # private Rudel sieht kein Dienstkonto (SPEC.md § 4.1 Regel 2)
+        raise Problem(422, "invalid_rudel", "Auf ein privates Rudel lässt sich ein Dienstkonto nicht beschränken")
 
 
 def _account(conn: Connection, aid: UUID):

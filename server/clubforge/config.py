@@ -134,3 +134,9 @@ def push_extra_hosts() -> frozenset[str]:
     """Zusätzlich erlaubte Push-Ziele (`host:port`, durch Komma getrennt). Nur für Tests mit einem eigenen Empfänger;
     wird bei jedem Aufruf gelesen, damit Tests die Umgebung setzen können."""
     return frozenset(h.strip().lower() for h in os.environ.get("CF_PUSH_EXTRA_HOSTS", "").split(",") if h.strip())
+
+
+def webhook_extra_hosts() -> frozenset[str]:
+    """Zusätzlich erlaubte Webhook-Ziele (`host:port`, auch per http) aus `CF_WEBHOOK_EXTRA_HOSTS`. Nur für Tests mit
+    einem eigenen Empfänger, nie in Produktion setzen: es hebelt den Schutz vor internen Zielen aus."""
+    return frozenset(h.strip().lower() for h in os.environ.get("CF_WEBHOOK_EXTRA_HOSTS", "").split(",") if h.strip())

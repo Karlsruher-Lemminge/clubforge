@@ -24,7 +24,7 @@ function Block({ b, testID }: { b: Shown; testID: string }) {
   return (
     <Card testID={testID} style={{ gap: 8 }}>
       <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text }}>{b.title}</Text>
-      {b.text ? <Markdown source={b.text} /> : null}
+      {b.text ? <Markdown source={b.text} external /> : null}
       {b.metrics.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
           {b.metrics.map((m, i) => (
