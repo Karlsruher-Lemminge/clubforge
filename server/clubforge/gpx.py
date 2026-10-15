@@ -2,6 +2,8 @@
 
 - Lesen mit defusedxml ohne DTD, Entitäten und externe Verweise (XXE, „Billion Laughs“): solche Dateien sind bösartig
   und werden abgelehnt. Tracks (`trk`, auch mehrere Segmente) und Routen (`rte`), GPX 1.0 und 1.1 (Namensraum egal).
+- Kein GPX (kein XML, anderes Wurzelelement) und mehr als 100.000 Punkte: abgelehnt. Wohlgeformtes GPX ohne Strecke
+  bleibt Anhang (AK6), aber nie roh: auch dann wird neu geschrieben (Review: XHTML mit Skript in einer „GPX“).
 - Bereinigt (AK5): gespeichert wird eine neu geschriebene Datei nur mit Name, Koordinaten und Höhe. Zeitstempel,
   Herzfrequenz, Trittfrequenz, Leistung (`extensions`), Autor und Gerät (`metadata`) und Wegpunkte fallen weg.
 - Auswertung (AK2): Distanz, Anstieg/Abstieg mit 5-m-Schwelle gegen GPS-Rauschen, min./max. Höhe, Start/Ziel,
@@ -30,7 +32,19 @@ class GpxUnsafe(Exception):
 
 
 class GpxInvalid(Exception):
-    """Keine lesbare Strecke: bleibt als normaler Anhang (AK6)."""
+    """Kein GPX (kein XML, anderes Wurzelelement): wird abgelehnt."""
+
+
+class GpxEmpty(GpxInvalid):
+    """Wohlgeformtes GPX ohne Strecke: bleibt als Anhang (AK6), gespeichert wird eine neu geschriebene Datei."""
+
+    def __init__(self, msg: str, name: str | None):
+        super().__init__(msg)
+        self.name = name
+
+
+class GpxTooLarge(GpxInvalid):
+    """Mehr als MAX_POINTS Punkte (AK6): wird abgelehnt."""
 
 
 @dataclass
@@ -94,7 +108,7 @@ def parse(data: bytes) -> Gpx:
             out.append(Point(lat, lon, e if e is not None and math.isfinite(e) else None))
             count += 1
             if count > MAX_POINTS:
-                raise GpxInvalid(f"mehr als {MAX_POINTS} Punkte")
+                raise GpxTooLarge(f"mehr als {MAX_POINTS} Punkte")
         return out
 
     for top in root:
@@ -110,9 +124,10 @@ def parse(data: bytes) -> Gpx:
             name = name or _child_text(top, "name")
             if pts := points(top, "rtept"):
                 segments.append(pts)
+    name = name[:120] if name else None
     if sum(len(s) for s in segments) < 2:
-        raise GpxInvalid("keine Strecke mit mindestens zwei Punkten")
-    return Gpx(name[:120] if name else None, segments, stamps)
+        raise GpxEmpty("keine Strecke mit mindestens zwei Punkten", name)
+    return Gpx(name, segments, stamps)
 
 
 def _dist(a: Point, b: Point) -> float:

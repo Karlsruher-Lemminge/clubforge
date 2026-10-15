@@ -145,8 +145,11 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   Metadaten, damit nur diese Tabelle aufs Gerät muss. `route` ist die ausgewertete Strecke einer GPX-Datei.
 - Hochladen geht nur online (`POST /api/v1/files`, Rohdaten im Body); `attachment.add` hängt die Datei danach an, auch aus
   der Offline-Warteschlange. Der Server prüft den Inhalt per Magic Bytes, kodiert Bilder als WebP neu (EXIF und GPS weg)
-  und liest GPX nur mit defusedxml (DTD und Entitäten → 422). Lesen: `GET /files/{id}/url` liefert nach der RLS-Prüfung
-  eine 5 Minuten gültige URL (vorsigniert bei S3 oder `/raw` mit HMAC, je nach `CF_S3_PRESIGN`).
+  und liest GPX nur mit defusedxml (DTD und Entitäten → 422). Gespeichert wird nie das Original einer GPX-Datei: ohne
+  Strecke ein leeres, neu geschriebenes GPX, kein GPX → 415. Lesen: `GET /files/{id}/url` liefert nach der RLS-Prüfung
+  eine 5 Minuten gültige URL (vorsigniert bei S3 oder `/raw` mit HMAC, je nach `CF_S3_PRESIGN`). Inline nur WebP, alles
+  andere als Download: `/raw` mit `nosniff` und `files.CSP`, vorsigniert mit `response-content-disposition`/`-type`.
+  Wer daran etwas ändert, prüft beide Modi (`test_raw_headers_block_scripts`, `test_presigned_urls_force_download_…`).
 - Bucket-Schlüssel wie `message_reaction`: `attachment` und `route` übernehmen `conversation_id`, `rudel_id`,
   `participant_ids`, `aud_*` und `in_window` ihres Besitzers per Trigger (`cf_attachment_scope`); Änderungen am
   Besitzer ziehen nach. `in_window_committed` trennt im Stream der Zusagen Termine (immer) von Nachrichten (nur im
@@ -154,17 +157,22 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   `authz.attachment`, die Streams und die Lösch-Trigger gemeinsam ändern.
 - Löschen: Besitzer weg (auch weich gelöschte Nachricht und abgelaufene Nachricht) → Anhänge weg, `file.purge_after`
   gesetzt (bei weich gelöschten Nachrichten +30 Tage); der Worker (`files.purge_files`) löscht ab dann aus S3. Nie
-  angehängte Uploads nach 24 Stunden. Fremde Anhänge entfernt die Moderation über `cf_remove_attachment` (DEFINER).
+  angehängte Uploads nach 7 Tagen (`ORPHAN_AFTER`); sie zählen bis dahin im Upload-Kontingent (`QUOTA_*`, 429). Fremde Anhänge entfernt die Moderation über `cf_remove_attachment` (DEFINER).
 - Nachrichten: `message.send` nimmt die Anhänge mit (`attachments: [{id, file_id}]`, in derselben Transaktion);
-  nur so darf `body` leer sein. Vorschau ohne Text: `attachment_preview` (Server) und `attachmentPreview` (core)
+  nur so darf `body` leer sein. Fehlt eine Datei (abgelaufen), wird sie übersprungen (`skipped_attachments` im
+  Ergebnis), der Text kommt an. Unter „Wird geprüft“ oder entfernt nimmt eine Nachricht keine Anhänge an. Vorschau ohne Text: `attachment_preview` (Server) und `attachmentPreview` (core)
   gemeinsam ändern. Andere Besitzer hängen per `attachment.add` an.
 - Strecken am Termin ersetzen die des Events (App: `mergeOccurrenceAttachments`, Server: `track_changed`); eine
   unlesbare GPX-Datei (`status = failed`) zählt nicht als Strecke.
 - Melden: `attachment` ist ein Meldeziel (`moderation.AttachmentTarget`, Zeile in `report_target_type`), zuständig
-  wie der Besitzer; Prüfende lesen und entfernen über `cf_reported_attachment`/`cf_moderate_attachment` (DEFINER,
-  prüfen `cf_reviews`). Entfernt die Moderation eine Neuigkeit, gehen ihre Anhänge mit (`NewsTarget.remove`, Dateien
-  nach 30 Tagen); entfernte Nachrichten nehmen ihre Anhänge über den Lösch-Trigger mit.
-- `0022` ist rein ergänzend: kein vorhandenes Objekt wird ersetzt.
+  wie der Besitzer; Prüfende lesen und entfernen über `cf_reported_attachments`/`cf_moderate_attachment` (DEFINER,
+  prüfen `cf_reviews`); `cf_reported_attachments` liefert auch die Anhänge gemeldeter Nachrichten und Neuigkeiten, der
+  Snapshot einer Nachricht nennt sie. Entfernt die Moderation eine Neuigkeit, gehen ihre Anhänge mit
+  (`NewsTarget.remove`, Dateien nach 30 Tagen); entfernte Nachrichten nehmen ihre Anhänge über den Lösch-Trigger mit,
+  entfernte Profile ihr Profilbild (`cf_moderate_profile`, in `0022` ersetzt).
+- Profilbilder nur aktiver Mitglieder (`aud_club` folgt `member.status`, Trigger `member_attachments`).
+- Aufrufbare DEFINER-Funktionen: `REVOKE ALL … FROM PUBLIC, cf_api, cf_worker` (die Standardrechte aus initdb geben
+  sonst allen alles), dann `GRANT EXECUTE` nur an cf_api für das, was die API aufruft.
 
 ### Vereinskonfiguration und Module (Migration `0023`)
 
