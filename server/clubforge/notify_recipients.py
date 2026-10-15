@@ -359,7 +359,7 @@ def ride_info(conn: Connection, ride_id: UUID):
         text("""SELECT r.id, r.occurrence_id, r.driver_id, r.depart_at, r.meeting_point, r.seats, r.status,
                        r.cancel_reason, d.display_name AS driver, o.start_at, o.cancelled_at,
                        coalesce(o.title_override, e.title) AS title,
-                       (SELECT count(*) FROM ride_passenger p WHERE p.ride_id = r.id) AS taken
+                       r.taken
                 FROM ride r JOIN member d ON d.id = r.driver_id JOIN occurrence o ON o.id = r.occurrence_id
                 JOIN event e ON e.id = o.event_id WHERE r.id = :r"""), {"r": ride_id}).one_or_none()
 

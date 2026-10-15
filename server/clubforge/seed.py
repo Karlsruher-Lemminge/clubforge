@@ -861,6 +861,12 @@ def rides_fixture() -> None:
             others = [m for m in audience(o) if m != mia]
             if others:
                 offer("privat-3", o, others[0], 2, [mia])
+        # Zugang nur über die Fahrt: Eva und Pia sind nicht im Rudel (etwa ausgetreten), Eva fährt zum übernächsten
+        # Schwimmtraining und nimmt Pia mit; der Termin bleibt für beide sichtbar wie mit einer Zusage (Migration 0019)
+        row = conn.execute("""SELECT id FROM occurrence WHERE event_id = %s AND start_at > now()
+                                AND cancelled_at IS NULL ORDER BY start_at OFFSET 1 LIMIT 1""",
+                           (stable("event", "schwimmtraining"),)).fetchone()
+        offer("schwimmen-ehemals", row[0] if row else None, p["eva"], 3, [pia])
         # Außerhalb des Fensters, eigene Zusage: bleibt für Mia synchronisiert (F-EVT-07 AK3)
         offer("altlast-mia", next_occ("schwimmtraining", mia, past=True), mia, 1, [])
         # zufällige Fahrten zu kommenden Terminen im Fenster
