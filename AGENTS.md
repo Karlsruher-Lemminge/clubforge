@@ -130,6 +130,24 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Eine Regel mit `mail_forced` (Neuigkeit „Wichtig“) schickt die Mail unabhängig von der Einstellung; die Abmeldung per
   `List-Unsubscribe` erklärt das, statt eine wirkungslose Einstellung zu speichern. In der App: `MatrixRow.forced`.
 
+### Mitgliederquelle (Migration `0024`)
+
+- Login-Grundlage ist `member_email` (alle normalisierten Adressen aus der Quelle, `source` und `priority`), nicht
+  `member.email`. `member.email` ist die erste Adresse (Login-Adresse in Zitadel), nicht eindeutig und kann NULL sein.
+  Adressen immer über `member_source.normalize_email` speichern und suchen. `auth.match_member` sucht über
+  `identity_override`, `zitadel_sub` und `member_email`; Ablehnungen notiert `cf_note_login_rejection` (SECURITY DEFINER)
+  als Konflikt.
+- Der Abgleich (`member_sync.py`) ist `plan()` (rein, ohne DB) plus `apply()` in einer Transaktion. Er läuft im Worker
+  in einem eigenen Thread (`member-sync`) unter dem Advisory Lock `cf_member_sync`; die API legt nur `sync_run`-Zeilen an
+  (`queued`). Die Provisionierung nach Zitadel (`zitadel.provision`) läuft nach dem Commit und darf scheitern, ohne den
+  Abgleich zurückzunehmen.
+- `member_source`, `sync_run`, `sync_conflict` schreibt nur ein Vereins-Admin (Policy `cf_is_club_admin()`); `member_email`
+  schreibt nur der Worker. Endpunkte unter `/api/v1/admin/member-source`, nur online, nicht im Sync.
+- Tests, die den Abgleich laufen lassen, nutzen eine **Wegwerf-Datenbank** (`CREATE DATABASE`, `alembic upgrade head`,
+  Unterprozess mit `CF_DB_NAME`), weil der Abgleich gegen den Testverein fast alle deaktivieren würde. Die Zitadel-Tests
+  laufen gegen das lokale Zitadel (Volume `zitadel-bootstrap` im Test-Container) und löschen ihre Nutzer wieder.
+- `server/clubforge/audit.py` ist bis zum Merge der Moderation ein Platzhalter mit derselben Signatur.
+
 ### Rechte stehen an drei Stellen
 
 Wer sehen darf, was, ist dreifach umgesetzt und muss **immer gemeinsam** geändert werden:

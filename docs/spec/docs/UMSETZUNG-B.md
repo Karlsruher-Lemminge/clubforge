@@ -165,6 +165,8 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 
 > **Stand 2026-10-15 (Wartung)**: F-ADM-10 (Systemhinweise) und Wartungsfenster (NF-AVAIL-01) sind umgesetzt: Banner aus dem Sync, ohne Server entschieden (vorher, während, überzogen), Admin-Seite im Web, `deploy/maintenance.sh`, `update.sh --announce`, 503 mit `Retry-After` über Caddy. Aus Phase 3 ist A4 (Gäste, F-RSVP-04) umgesetzt, mit Nachrücken nach Platzbedarf. Server-, Contract- und E2E-Tests (`22-wartung-gaeste`). Offen: Gäste je Termin abweichend einstellen, CSV-Export der Teilnehmerliste (F-RSVP-05), übriger Admin-Bereich (P11).
 
+> **Stand 2026-10-15 (Mitgliederquelle)**: Aus Phase 1 ist F5 zum großen Teil umgesetzt, aus P11 F-ADM-03/04: Abgleich mit easyVerein (stündlich, eigener Client für API v2.0, Schlüssel verschlüsselt in der DB und vom Worker erneuert) oder CSV, Probelauf mit Bericht, Löschschutz > 5 %, Konflikte mit Auflösung einer abgelehnten Anmeldung, Login über alle Adressen der Quelle, Provisionierung nach Zitadel (SPEC-v2 § 7, mit Einladung), SMTP für Zitadel im Bootstrap, Admin-Seite im Web (Migration 0024, E2E `27-mitgliederquelle`). Abweichung: Vereins-Admins, die in der Quelle fehlen, werden nicht deaktiviert (Konflikt). Offen: Anonymisieren nach 30 Tagen, Info-Mail bei Adressänderung, Anmeldung nur per Mail-Code (geht mit Login V2 nicht, Skizze in `docs/betrieb/mitgliederquelle.md`), Einhängen in Audit-Log und Admin-Bereich.
+
 | # | Scheibe | Spec | Besonderheiten |
 |---|---|---|---|
 | P1 | Verzeichnis und Profil | F-MEM | Projektionen `sync_member_public` und `sync_member_rudel_field`; `consent_log` |
