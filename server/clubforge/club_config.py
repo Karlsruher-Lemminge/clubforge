@@ -354,6 +354,12 @@ def reminder_min(cfg: dict[str, dict]) -> int:
     return DEFAULT_REMINDER_MIN if v is None else v
 
 
+def rsvp_deadline_min(cfg: dict[str, dict]) -> int:
+    """Anmeldeschluss eines Termins, wenn das Formular keinen Wert schickt: Vereinsstandard, sonst keiner (0)."""
+    v = (cfg.get("event_defaults") or {}).get("rsvp_deadline_min")
+    return 0 if v is None else v
+
+
 def rule_channels(cfg: dict[str, dict], key: str) -> dict[str, bool]:
     """Abweichende Standardkanäle einer Regel für diesen Verein (nur gesetzte Kanäle)."""
     c = ((cfg.get("notify_defaults") or {}).get("rules") or {}).get(key) or {}
