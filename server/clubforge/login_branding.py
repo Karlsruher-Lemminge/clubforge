@@ -2,10 +2,10 @@
 
 Consumer `login_branding`: Ändert sich der Schlüssel `brand` in club_setting, setzt der Worker die Label-Policy der
 Zitadel-Instanz neu (Farben, Logos, Icon) und aktiviert sie. Dieselbe Abbildung wie deploy/zitadel/bootstrap.py, nur
-mit der Vereinskonfiguration vor den CLUB_*-Werten. Den Zugang liefert das Admin-PAT aus dem Volume
-zitadel-bootstrap (im Worker nur lesend eingehängt); fehlt es, bleibt die Anmeldeseite unverändert und
-deploy/branding.sh ist der Weg. Logos, die der Admin-Bereich entfernt, bleiben auf der Anmeldeseite stehen, bis
-branding.sh sie ersetzt.
+mit der Vereinskonfiguration vor den CLUB_*-Werten (Logos aus club_asset, sonst aus /branding wie beim Bootstrap; ohne
+beides entfernt der Worker das Logo). BRAND_* aus der .env gelten nur über branding.sh. Den Zugang liefert das
+Admin-PAT aus dem Volume zitadel-bootstrap (im Worker nur lesend eingehängt); fehlt es, bleibt die Anmeldeseite
+unverändert und deploy/branding.sh ist der Weg.
 """
 
 import logging
@@ -28,10 +28,16 @@ FIXED = {"warnColor": "#b3261e", "backgroundColor": "#f4f7fb", "warnColorDark": 
          "fontColorDark": "#ffffff"}
 # Zitadel nimmt für Logos und Icons nur Bilder an, die es selbst ausliefern kann
 UPLOADABLE = {"image/png", "image/jpeg", "image/svg+xml", "image/webp"}
+BY_EXT = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "svg": "image/svg+xml", "webp": "image/webp"}
+BRAND_DIR = "/branding"
+# Asset-Pfad zum Hochladen → Pfad zum Entfernen in der Admin-API
+REMOVE = {"logo": "logo", "logo/dark": "logo_dark", "icon": "icon", "icon/dark": "icon_dark"}
+
+Source = tuple[str, str]  # ("db", sha256) oder ("file", Pfad unter /branding)
 
 
-def policy(brand: dict) -> tuple[dict, dict[str, str]]:
-    """Label-Policy (Farben) und Asset-Pfad → sha256 aus der Vereinsmarke; Farben ohne Eintrag aus CLUB_*."""
+def policy(brand: dict) -> tuple[dict, dict[str, list[Source]]]:
+    """Label-Policy (Farben) und je Asset-Pfad die Kandidaten in Rangfolge: Vereinsmarke aus der DB, dann CLUB_*."""
     c = settings.club
     pick = lambda key, env: brand.get(key) or env  # noqa: E731
     colors = {
@@ -41,13 +47,29 @@ def policy(brand: dict) -> tuple[dict, dict[str, str]]:
         "backgroundColorDark": pick("dark", c.dark),
         "primaryColorDark": brand.get("primary_dark") or c.primary_dark or pick("accent", c.accent),
     }
+    db = lambda *keys: [("db", brand[k]) for k in keys if brand.get(k)]  # noqa: E731
+    env = lambda *vals: [("file", v) for v in vals if v.startswith(f"{BRAND_DIR}/")]  # noqa: E731
     assets = {
-        "logo": brand.get("logo_light"),
-        "logo/dark": brand.get("logo"),
-        "icon": brand.get("favicon") or brand.get("logo_light"),
-        "icon/dark": brand.get("favicon") or brand.get("logo"),
+        "logo": db("logo_light") + env(c.logo_light),
+        "logo/dark": db("logo") + env(c.logo),
+        "icon": db("favicon", "logo_light") + env(c.favicon, c.logo_light),
+        "icon/dark": db("favicon", "logo") + env(c.favicon, c.logo),
     }
-    return colors, {k: v for k, v in assets.items() if v}
+    return colors, assets
+
+
+def _load(conn: Connection, src: Source) -> tuple[bytes, str] | None:
+    """Bilddaten und Typ einer Quelle; None, wenn es sie nicht gibt oder Zitadel sie nicht annimmt."""
+    kind, ref = src
+    if kind == "db":
+        row = conn.execute(text("SELECT content_type, data FROM club_asset WHERE sha256 = :s"), {"s": ref}).first()
+        return (bytes(row.data), row.content_type) if row and row.content_type in UPLOADABLE else None
+    name = ref[len(BRAND_DIR) + 1:]
+    ctype = BY_EXT.get(name.rsplit(".", 1)[-1].lower())
+    if "/" in name or ".." in name or not ctype or not os.path.isfile(f"{BRAND_DIR}/{name}"):
+        return None
+    with open(f"{BRAND_DIR}/{name}", "rb") as f:
+        return f.read(), ctype
 
 
 def _token() -> str | None:
@@ -76,17 +98,21 @@ def apply(conn: Connection) -> bool:
                      json={**colors, "hideLoginNameSuffix": True, "disableWatermark": True,
                            "themeMode": "THEME_MODE_AUTO"})
         # Zitadel meldet „nichts geändert“ als Fehler (400, code 9)
-        if r.status_code == 400 and '"code":9' in r.text.replace(" ", ""):
-            pass
-        else:
+        if not (r.status_code == 400 and '"code":9' in r.text.replace(" ", "")):
             r.raise_for_status()
-        for path, sha in assets.items():
-            row = conn.execute(text("SELECT content_type, data FROM club_asset WHERE sha256 = :s"), {"s": sha}).first()
-            if row is None or row.content_type not in UPLOADABLE:
+        for path, sources in assets.items():
+            found = next((d for d in (_load(conn, src) for src in sources) if d), None)
+            if found is None:
+                # nichts mehr hinterlegt: Logo entfernen (fehlt es schon, meldet Zitadel einen Fehler, das ist ok)
+                http.delete(f"/admin/v1/policies/label/{REMOVE[path]}")
                 continue
-            ext = row.content_type.split("/")[1].split("+")[0]
-            files = {"file": (f"{uuid.uuid4().hex}.{ext}", bytes(row.data), row.content_type)}
-            http.post(f"/assets/v1/instance/policy/label/{path}", files=files).raise_for_status()
+            data, ctype = found
+            ext = ctype.split("/")[1].split("+")[0]
+            files = {"file": (f"{uuid.uuid4().hex}.{ext}", data, ctype)}
+            r = http.post(f"/assets/v1/instance/policy/label/{path}", files=files)
+            if r.is_error:
+                # z. B. ein Bild, das Zitadel nicht lesen kann (Prüfsumme): die übrigen Teile trotzdem setzen
+                log.warning("Anmeldeseite: %s nicht übernommen (%s): %s", path, r.status_code, r.text[:200])
         http.post("/admin/v1/policies/label/_activate", json={}).raise_for_status()
     return True
 
