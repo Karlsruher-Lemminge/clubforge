@@ -434,7 +434,8 @@ def test_retry_backoff_redirect_and_disable(client, owner, receiver):
     assert (d.status, d.attempts, d.last_status) == ("pending", 1, 500)
     assert d.not_before > LATER + timedelta(seconds=50)
     with owner.begin() as c:  # letzter Versuch
-        c.execute(text("UPDATE webhook_delivery SET attempts = :n, not_before = now() WHERE id = :d"),
+        c.execute(text("""UPDATE webhook_delivery SET attempts = :n, not_before = now() + interval '1 hour'
+                          WHERE id = :d"""),
                   {"n": webhooks.MAX_ATTEMPTS - 1, "d": d.id})
     go(receiver, d.id)
     d = deliveries(owner, sid)[0]

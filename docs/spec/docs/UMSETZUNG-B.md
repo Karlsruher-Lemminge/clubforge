@@ -1,6 +1,6 @@
 # Lemmingbau / clubforge – Umsetzungsplan Variante B
 
-> Status: **Entwurf v0.6** · Stand: 2026-10-15
+> Status: **Entwurf v0.7** · Stand: 2026-10-15
 >
 > Grundlage: [`SPEC.md`](SPEC.md) v0.5 (Fachlichkeit), [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md) v0.4 (Variante B), [`SPEC-plattform.md`](SPEC-plattform.md) v0.2 (clubforge)
 
