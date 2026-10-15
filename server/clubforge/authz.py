@@ -73,7 +73,7 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "maintenance_window", "system_notice", "commitment_guest",
           # Moderation (Migration 0021)
           "report", "member_sanction", "club_rules", "rules_acceptance", "audit_log",
-          # Google-Kalender-Abgleich (Migration 0028): nur Vereins-Admins, nie im Sync
+          # Google-Kalender-Abgleich (Migration 0029): nur Vereins-Admins, nie im Sync
           *GCAL_TABLES]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den

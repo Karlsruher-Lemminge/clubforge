@@ -10,7 +10,7 @@
   Warteschlange geänderter Einzeltermine (`gcal_queue.id` = Einzeltermin). Ohne Konfiguration passiert nichts. Alles nur
   für Vereins-Admins (RLS), der Worker arbeitet als cf_worker.
 
-Revision ID: 0028
+Revision ID: 0029
 """
 
 import uuid
@@ -19,8 +19,8 @@ from sqlalchemy import text
 
 from alembic import op
 
-revision = "0028"
-down_revision = "0021"  # vorläufig; auf Signal an 0027 hängen
+revision = "0029"
+down_revision = "0021"  # vorläufig; auf Signal an 0028 hängen
 
 GCAL_TABLES = ["gcal_config", "gcal_target", "gcal_mapping", "gcal_queue"]
 NAMESPACE = uuid.UUID("6f2b8d0e-3c1a-4e57-9a51-0c1f0b7d2a10")  # wie clubforge.ids.stable
