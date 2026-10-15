@@ -45,6 +45,8 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('reaction', 'Unterhaltungen', 'Reaktion auf meine Nachricht', 'G', 'Gebündelt: ein Eintrag je Nachricht'),
   row('rudel_join_request', '{one}', 'Beitrittsanfrage (an {compound}-Admins)', 'PG'),
   row('rudel_join_decided', '{one}', 'Beitritt bestätigt, abgelehnt oder {into} geholt', 'PG'),
+  row('poll_new', 'Umfragen', 'Neue Umfrage in abonnierter Unterhaltung', 'PG'),
+  row('poll_reminder', 'Umfragen', 'Umfrage-Erinnerung (24 h vor Frist)', 'PG'),
 ];
 
 /** Abweichung einer Person je Kanal; undefined/null = Standard. */

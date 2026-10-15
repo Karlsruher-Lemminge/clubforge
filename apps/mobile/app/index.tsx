@@ -8,6 +8,7 @@ import { eventGroups, type UpcomingRow, useCanCreateEvent, useUpcoming } from '.
 import { dayParts } from '../src/ui/dates';
 import { FAMILY, FS } from '../src/ui/fonts';
 import { Plus } from '../src/ui/icons';
+import { OpenPolls } from '../src/ui/poll';
 import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
 
@@ -45,6 +46,7 @@ export default function Calendar() {
           </>
         }
       />
+      <OpenPolls />
       {wide && mode === 'week' ? <WeekView /> : <ListView />}
     </Screen>
   );
