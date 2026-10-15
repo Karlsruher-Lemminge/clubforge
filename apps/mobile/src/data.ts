@@ -29,6 +29,11 @@ import {
   Q_NOTIFICATIONS,
   Q_OCCURRENCE,
   Q_PARTICIPANTS,
+  Q_CAN_CREATE_POLL,
+  Q_OPEN_POLLS,
+  Q_POLL,
+  Q_POLL_OPTIONS,
+  Q_POLL_VOTES,
   Q_PLACES,
   Q_PROFILE,
   Q_PROFILE_RUDEL,
@@ -46,6 +51,8 @@ import {
   fmtDay,
   fmtTime,
   mergeFields,
+  type PollAnswer,
+  type PollKind,
   type PrefRow,
   type ProfileField,
   type ProfileValues,
@@ -233,9 +240,11 @@ export interface MessageRow {
   pending: number;
   blocked: number;
   reactions: string;
+  /** Umfrage in der Nachricht (F-POLL): choice | scheduling, sonst null */
+  poll_kind: string | null;
 }
 
-export type ChatKind = 'channel' | 'topic' | 'event' | 'dm' | 'ride';
+export type ChatKind = 'channel' | 'topic' | 'event' | 'dm' | 'ride' | 'news';
 
 export interface ChatRow {
   id: string;
@@ -266,6 +275,8 @@ export interface ChatRow {
   last_deleted_at: string | null;
   last_author_id: string | null;
   last_author: string | null;
+  /** Kommentare zu einer Neuigkeit: deren Titel */
+  news_title?: string | null;
 }
 
 export interface ConversationRow {
@@ -276,6 +287,8 @@ export interface ConversationRow {
   ride_id: string | null;
   /** Fahrt-Chat: ich fahre (noch) mit bzw. selbst */
   in_ride: number | null;
+  /** Fahrt-Chat: Fahrer:in und aktuelle Mitfahrende (null ohne die Fahrt auf dem Gerät) */
+  ride_people: number | null;
   subject: string | null;
   participant_ids: string | null;
   participant_count: number;
@@ -297,6 +310,9 @@ export interface ConversationRow {
   notify_level: 'all' | 'mentions' | 'muted' | null;
   last_read_at: string | null;
   draft: string | null;
+  news_title?: string | null;
+  /** Kommentare erlaubt (nur kind = news) */
+  news_comments?: number | null;
 }
 
 export interface TopicRow {
@@ -309,8 +325,10 @@ export interface TopicRow {
 }
 
 /** Titel nach F-CHAT-02 AK2: Rudel-Name bei Kanälen, Betreff bei Themen, „Termin · Datum“ bei Event-Chats, „Fahrt · Termin · Datum“ bei Fahrt-Chats. */
-export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | 'event_title' | 'event_start' | 'dm_names'>): string {
+export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | 'event_title' | 'event_start' | 'dm_names' | 'news_title'>): string {
   switch (c.kind) {
+    case 'news':
+      return c.news_title ?? 'Neuigkeit';
     case 'channel':
       return c.rudel_name ?? 'Kanal';
     case 'topic':
@@ -572,4 +590,82 @@ export const useSystemNotices = () =>
 export function useDismissed(): Set<string> {
   const { data } = useQuery<{ id: string }>('SELECT id FROM dismissed_banner');
   return useMemo(() => new Set(data.map((d) => d.id)), [data]);
+}
+
+// ------------------------------------------------------------------ Umfragen (F-POLL)
+
+export interface PollRow {
+  id: string;
+  conversation_id: string;
+  created_by: string;
+  kind: PollKind;
+  question: string;
+  multi: number;
+  allow_add_options: number;
+  anonymous: number;
+  results_visibility: string;
+  deadline: string | null;
+  closed_at: string | null;
+  remind_before_deadline: number;
+  /** null, solange das Ergebnis nicht freigegeben ist („nach Ende“) */
+  counts: string | null;
+  voters: number | null;
+  conv_kind: ChatKind | null;
+  rudel_id: string | null;
+  my_votes: number;
+  option_count: number;
+  pending: number;
+}
+
+export interface PollOptionRow {
+  id: string;
+  label: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  all_day: number | null;
+  sort: number;
+}
+
+export interface PollVoteRow {
+  id: string;
+  option_id: string;
+  member_id: string;
+  answer: PollAnswer;
+  display_name: string | null;
+  avatar_color: string | null;
+}
+
+export interface OpenPollRow {
+  id: string;
+  question: string;
+  kind: PollKind;
+  deadline: string | null;
+  conversation_id: string;
+  conv_kind: ChatKind;
+  subject: string | null;
+  rudel_name: string | null;
+  event_title: string | null;
+  dm_names: string | null;
+  author: string | null;
+}
+
+export function usePoll(id: string) {
+  const me = useMe();
+  const q = useQuery<PollRow>(Q_POLL, [id, me]);
+  return { ...q, poll: q.data[0] };
+}
+
+export const usePollOptions = (id: string) => useQuery<PollOptionRow>(Q_POLL_OPTIONS, [id]);
+export const usePollVotes = (id: string) => useQuery<PollVoteRow>(Q_POLL_VOTES, [id]);
+
+/** Startseite (F-HOME AK5): offene Umfragen ohne eigene Stimme. */
+export function useOpenPolls() {
+  const me = useMe();
+  return useQuery<OpenPollRow>(Q_OPEN_POLLS, [me, useNowIso(60_000)]);
+}
+
+/** Hinweis für Kanal und Thema: `POLL_CREATE` im Rudel (Rudel-Admins immer). */
+export function useCanCreatePoll(rudelId: string | null | undefined): boolean {
+  const me = useMe();
+  return !!useQuery<{ allowed: number }>(Q_CAN_CREATE_POLL, [rudelId ?? '', me]).data[0]?.allowed;
 }

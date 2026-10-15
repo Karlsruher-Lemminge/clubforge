@@ -159,6 +159,10 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 >
 > **Stand 2026-10-15**: Aus Phase 3 ist A1 (Mitfahrten mit Fahrt-Chat, F-RIDE-01…04) im Web umgesetzt: Anbieten, Zusteigen und Aussteigen offline über die Command-Queue, Plätze serverseitig unter Sperre geprüft, Fahrt-Chat mit Lesegrenze für Ausgestiegene, Benachrichtigungen nach der Matrix, Hinweis in der Terminliste; abgedeckt durch Server-, Contract- und E2E-Tests (`20-mitfahrten`). Offen: Mitfahrten in der Suche (F-SRCH-01), iOS/Android, i18n, Maestro.
 >
+> **Stand 2026-10-15**: A2 (Umfragen und Terminfindung, F-POLL-01…03, dazu F-HOME AK5 „Offene Umfragen“) ist vorgezogen und im Web umgesetzt, abgedeckt durch Server-, Contract- und E2E-Tests (`21-umfragen`). Bewusste Abweichung: „Ergebnis nach eigener Stimme“ setzt nur die App durch. Offen wie oben: iOS/Android, i18n, Maestro.
+
+> **Stand 2026-10-15, A3 Neuigkeiten** (F-NEWS-01/02, Migration 0016): im Web umgesetzt mit Server-, Contract- und E2E-Test (`23-neuigkeiten`). Schreiben an Verein oder Rudel, Entwurf, zeitgesteuert (Worker-Job), Anheften, „Wichtig“ mit bestätigter Empfängerzahl und erzwungener Mail, Reaktionen, Kommentare als Unterhaltung `news`, Suche. Offen: Bilder und Anhänge (kommen mit „Anhänge“), Mail-Digest (A5, gibt es noch nicht), Karte im Rudel-Kanal (F-RUD-02 AK3), Prüfung auf iOS und Android.
+
 > **Stand 2026-10-15 (Wartung)**: F-ADM-10 (Systemhinweise) und Wartungsfenster (NF-AVAIL-01) sind umgesetzt: Banner aus dem Sync, ohne Server entschieden (vorher, während, überzogen), Admin-Seite im Web, `deploy/maintenance.sh`, `update.sh --announce`, 503 mit `Retry-After` über Caddy. Aus Phase 3 ist A4 (Gäste, F-RSVP-04) umgesetzt, mit Nachrücken nach Platzbedarf. Server-, Contract- und E2E-Tests (`22-wartung-gaeste`). Offen: Gäste je Termin abweichend einstellen, CSV-Export der Teilnehmerliste (F-RSVP-05), übriger Admin-Bereich (P11).
 
 | # | Scheibe | Spec | Besonderheiten |

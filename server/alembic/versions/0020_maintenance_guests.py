@@ -14,13 +14,13 @@
   Limit, Warteliste und occurrence_stats waren dann falsch.
 - event.allow_guests / event.max_guests: „Gäste erlaubt; max. Gäste pro Zusage“ (F-RSVP-02, Standard aus; 1).
 
-Revision ID: 0017
+Revision ID: 0020
 """
 
 from alembic import op
 
-revision = "0017"
-down_revision = "0014"
+revision = "0020"
+down_revision = "0019"
 
 NEW_TABLES = ["maintenance_window", "system_notice", "commitment_guest"]
 AUD = """

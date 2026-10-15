@@ -70,14 +70,20 @@ RULES: list[Rule] = [
     # ---- Verein (F-ADM-10): nur wenn beim Anlegen „alle benachrichtigen“ gewählt ist, sonst nur das Banner
     Rule("maintenance_announced", "Wartung angekündigt", "Verein", ("MaintenanceScheduled",), bell=True,
          hint="Nur wenn die Admins beim Anlegen „alle benachrichtigen“ wählen", recipients=r.maintenance_announced),
+    # ---- Umfragen (F-POLL); die Erinnerung legt der Worker-Job an (polls.create_poll_reminders)
+    Rule("poll_new", "Neue Umfrage in abonnierter Unterhaltung", "Umfragen", ("PollCreated",), push=True, bell=True,
+         digest=True, recipients=r.poll_new),
+    Rule("poll_reminder", "Umfrage-Erinnerung (24 h vor Frist)", "Umfragen", push=True, bell=True),
+    # ---- Neuigkeiten (F-NEWS-02): je Neuigkeit genau eine der beiden Regeln (eine Glocke je Ereignis und Person)
+    Rule("news_new", "Neue Neuigkeit", "Neuigkeiten", ("NewsPublished",), push=True, bell=True, digest=True,
+         recipients=r.news_new),
+    Rule("news_important", "Neuigkeit „Wichtig“", "Neuigkeiten", ("NewsPublished",), push=True, mail=True,
+         bell=True, mail_forced=True, hint="Die Mail kommt immer, auch wenn Mails abgeschaltet sind",
+         recipients=r.news_important),
 ]
 
 # Vorbereitet, ohne Empfänger-Funktion: die zugehörigen Funktionen gibt es noch nicht.
 PLANNED: list[Rule] = [
-    Rule("poll_new", "Neue Umfrage in abonnierter Unterhaltung", "Umfragen", push=True, bell=True, digest=True),
-    Rule("poll_reminder", "Umfrage-Erinnerung (24 h vor Frist)", "Umfragen", push=True, bell=True),
-    Rule("news_new", "Neue Neuigkeit", "Neuigkeiten", push=True, bell=True, digest=True),
-    Rule("news_important", "Neuigkeit „Wichtig“", "Neuigkeiten", push=True, mail=True, bell=True),
     Rule("track_changed", "Strecke an einem Termin hinzugefügt oder geändert", "Termine", push=True, bell=True,
          push_when=starts_within(timedelta(hours=24))),
     Rule("report_new", "Neue Meldung", "Moderation", push=True, mail=True, bell=True),

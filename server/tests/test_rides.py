@@ -50,6 +50,7 @@ def _cleanup(owner):
                     "DELETE FROM occurrence_stats WHERE id = ANY(:o)",
                     "DELETE FROM occurrence WHERE id = ANY(:o)",
                     "DELETE FROM event_rudel WHERE event_id = ANY(:e)",
+                    "DELETE FROM event_invitee WHERE event_id = ANY(:e)",
                     "DELETE FROM event_responsible WHERE event_id = ANY(:e)",
                     "DELETE FROM event WHERE id = ANY(:e)",
                     "DELETE FROM domain_event WHERE aggregate_id = ANY(:e) OR aggregate_id = ANY(:o) "
@@ -57,17 +58,23 @@ def _cleanup(owner):
             c.execute(text(sql), p)
 
 
-def make_occurrence(owner, hours: float = 72) -> UUID:
-    """Termin im Rudel „schwimmen“, Beginn in `hours` Stunden, Tom verantwortlich."""
+def make_occurrence(owner, hours: float = 72, participants: str = "all", invitees: tuple[UUID, ...] = ()) -> UUID:
+    """Termin im Rudel „schwimmen“ (mit `invitees` privat), Beginn in `hours` Stunden, Tom verantwortlich."""
     eid, oid = uuid7(), uuid7()
     EVENTS.append(eid)
     start = datetime.now(UTC) + timedelta(hours=hours)
     with owner.begin() as c:
-        c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
-                          VALUES (:e, 'Pytest-Mitfahrt', :s, 60, 'rudel', :tom)"""),
-                  {"e": eid, "s": start.replace(tzinfo=None), "tom": TOM})
-        c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :r)"),
-                  {"i": uuid7(), "e": eid, "r": stable("rudel", "schwimmen")})
+        c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, participants_visibility,
+                                             created_by)
+                          VALUES (:e, 'Pytest-Mitfahrt', :s, 60, :v, :pv, :tom)"""),
+                  {"e": eid, "s": start.replace(tzinfo=None), "v": "private" if invitees else "rudel",
+                   "pv": participants, "tom": TOM})
+        if not invitees:
+            c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :r)"),
+                      {"i": uuid7(), "e": eid, "r": stable("rudel", "schwimmen")})
+        for m in invitees:
+            c.execute(text("INSERT INTO event_invitee (id, event_id, member_id) VALUES (:i, :e, :m)"),
+                      {"i": uuid7(), "e": eid, "m": m})
         c.execute(text("INSERT INTO event_responsible (id, event_id, member_id) VALUES (:i, :e, :m)"),
                   {"i": uuid7(), "e": eid, "m": TOM})
         c.execute(text("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at)
@@ -416,3 +423,171 @@ def test_ride_chat_ttl_by_driver_only(client, owner):
     assert code(cmd(client, MIA, "conversation.set_message_ttl", payload)) == "forbidden"
     assert ok(cmd(client, TOM, "conversation.set_message_ttl", payload)) == {"ttl_days": 7}
 
+
+
+# ---------------------------------------------------------------- Review (Migration 0019)
+
+
+def test_own_ride_keeps_the_occurrence_visible(client, owner, api_engine):
+    """Wer fährt oder mitfährt, sieht den Termin weiter, auch wenn die Einladung wegfällt (wie mit einer Zusage):
+    Aussteigen, Ändern und Absagen gehen, Benachrichtigungen zum Termin kommen nur, solange die Person ihn sieht."""
+    oid = make_occurrence(owner, invitees=(MIA, OLE))
+    rid, r = offer(client, owner, MIA, oid)
+    ok(r)
+    ok(join(client, OLE, rid))
+    with owner.begin() as c:
+        c.execute(text("""DELETE FROM event_invitee WHERE member_id IN (:m, :o)
+                          AND event_id = (SELECT event_id FROM occurrence WHERE id = :occ)"""),
+                  {"m": MIA, "o": OLE, "occ": oid})
+    sees = lambda m: bool(as_member(api_engine, m, "SELECT 1 FROM occurrence WHERE id = :o", o=oid))  # noqa: E731
+    assert sees(MIA) and sees(OLE) and not sees(EVA)
+    assert as_member(api_engine, OLE, "SELECT count(*) FROM event e JOIN occurrence o ON o.event_id = e.id "
+                                      "WHERE o.id = :o", o=oid)[0][0] == 1
+    aud = one(owner, "SELECT aud_always FROM occurrence WHERE id = :o", o=oid).aud_always
+    assert {str(MIA), str(OLE)} <= set(aud)
+    ok(cmd(client, TOM, "occurrence.update", {"occurrence_id": str(oid), "location": "Halle Nord"}))
+    wait_dispatched(owner, oid)
+    assert {MIA, OLE} <= set(bells(owner, oid, "occurrence_changed"))
+    ok(cmd(client, MIA, "ride.update", {"ride_id": str(rid), "seats": 3}))
+    assert ok(cmd(client, OLE, "ride.leave", {"ride_id": str(rid)})) == {"left": True}
+    assert not sees(OLE) and str(OLE) not in one(owner, "SELECT aud_always FROM occurrence WHERE id = :o",
+                                                 o=oid).aud_always
+    ok(cmd(client, TOM, "occurrence.update", {"occurrence_id": str(oid), "location": "Halle Süd"}))
+    wait_dispatched(owner, oid)
+    changed = bells(owner, oid, "occurrence_changed")
+    assert len(changed[MIA]) == 2 and len(changed[OLE]) == 1
+    # Die abgesagte eigene Fahrt hält den Termin weiter, wie eine Absage als Zusage
+    ok(cmd(client, MIA, "ride.cancel", {"ride_id": str(rid)}))
+    assert sees(MIA)
+
+
+def test_restricted_participants_hide_passengers(client, owner, api_engine):
+    """Eingeschränkte Teilnehmerliste: die Fahrt und ihre Belegung sieht das Rudel, die Mitfahrenden nur
+    Verantwortliche, die Person, die fährt, und die Mitfahrenden selbst."""
+    oid = make_occurrence(owner, participants="responsible")
+    rid, r = offer(client, owner, MIA, oid, seats=3)
+    ok(r)
+    ok(join(client, OLE, rid))
+    third = others_in_rudel(owner, 1)[0]
+    rows = lambda m: {x[0] for x in as_member(  # noqa: E731
+        api_engine, m, "SELECT member_id FROM ride_passenger WHERE ride_id = :r", r=rid)}
+    assert as_member(api_engine, third, "SELECT taken FROM ride WHERE id = :r", r=rid) == [(1,)]
+    assert rows(third) == set()
+    assert rows(MIA) == rows(TOM) == rows(OLE) == {OLE}
+    ok(join(client, third, rid))
+    assert rows(third) == {third} and rows(OLE) == {OLE} and rows(MIA) == {OLE, third}
+    ok(cmd(client, OLE, "ride.leave", {"ride_id": str(rid)}))
+    assert one(owner, "SELECT taken FROM ride WHERE id = :r", r=rid).taken == 1
+
+
+def test_join_rejects_past_occurrence(client, owner):
+    oid = make_occurrence(owner)
+    rid, r = offer(client, owner, TOM, oid)
+    ok(r)
+    with owner.begin() as c:
+        c.execute(text("""UPDATE occurrence SET start_at = now() - interval '3 hours',
+                          end_at = now() - interval '2 hours' WHERE id = :o"""), {"o": oid})
+    assert code(join(client, MIA, rid)) == "occurrence_past"
+
+
+def test_offer_waits_for_occurrence_lock(client, owner):
+    """ride.offer sperrt den Termin: Eine gleichzeitige Absage wartet nicht ins Leere, sondern wird gesehen."""
+    oid = make_occurrence(owner)
+    result: list = []
+    with owner.connect() as lock:
+        tx = lock.begin()
+        lock.execute(text("SELECT 1 FROM occurrence WHERE id = :o FOR UPDATE"), {"o": oid})
+        t = threading.Thread(target=lambda: result.append(offer(client, owner, MIA, oid)[1]))
+        t.start()
+        time.sleep(1.5)
+        assert not result
+        lock.execute(text("UPDATE occurrence SET cancelled_at = now(), cancel_reason = 'Test' WHERE id = :o"),
+                     {"o": oid})
+        tx.commit()
+        t.join(30)
+    assert code(result[0]) == "occurrence_cancelled"
+
+
+def test_one_role_per_occurrence_from_two_devices(client, owner):
+    """Anbieten und Mitfahren gleichzeitig von zwei Geräten derselben Person: genau eins gelingt (F-RIDE-01 AK2)."""
+    oid = make_occurrence(owner)
+    rid, r = offer(client, owner, TOM, oid)
+    ok(r)
+    results: dict[str, object] = {}
+    with owner.connect() as lock:
+        tx = lock.begin()
+        lock.execute(text("SELECT pg_advisory_xact_lock(hashtext(:o), hashtext(:m))"), {"o": str(oid), "m": str(MIA)})
+        threads = [threading.Thread(target=lambda: results.__setitem__("offer", offer(client, owner, MIA, oid)[1])),
+                   threading.Thread(target=lambda: results.__setitem__("join", join(client, MIA, rid)))]
+        for t in threads:
+            t.start()
+        time.sleep(1.5)
+        assert not results
+        tx.commit()
+        for t in threads:
+            t.join(30)
+    assert sorted(r.status_code for r in results.values()) == [202, 409]
+    assert {code(r) for r in results.values()} - {""} <= {"already_driving", "already_passenger"}
+
+
+def test_concurrent_ride_commands_do_not_deadlock(client, owner):
+    """Gleichzeitige Angebote, Mitfahrten und eine Zusage zum selben Termin schreiben alle dessen Zielgruppe neu:
+    dieselbe Sperrreihenfolge (Termin, dann Fahrt), also keine Verklemmung."""
+    oid = make_occurrence(owner)
+    rid, r = offer(client, owner, TOM, oid, seats=4)
+    ok(r)
+    a, b, c, d = others_in_rudel(owner, 4)
+    jobs = {"mia": lambda: offer(client, owner, MIA, oid)[1], "a": lambda: offer(client, owner, a, oid)[1],
+            "ole": lambda: join(client, OLE, rid), "b": lambda: join(client, b, rid),
+            "c": lambda: cmd(client, c, "commitment.set", {"occurrence_id": str(oid), "status": "going"}),
+            "d": lambda: join(client, d, rid)}
+    results: dict[str, object] = {}
+    with owner.connect() as lock:
+        tx = lock.begin()
+        lock.execute(text("SELECT 1 FROM occurrence WHERE id = :o FOR UPDATE"), {"o": oid})
+        threads = [threading.Thread(target=lambda k=k, f=f: results.__setitem__(k, f())) for k, f in jobs.items()]
+        for t in threads:
+            t.start()
+        time.sleep(1.5)
+        tx.commit()
+        for t in threads:
+            t.join(30)
+    assert {k: r.status_code for k, r in results.items()} == {k: 202 for k in jobs}
+    assert passengers(owner, rid) == {OLE, b, d}
+    aud = set(one(owner, "SELECT aud_always FROM occurrence WHERE id = :o", o=oid).aud_always)
+    assert {str(x) for x in (TOM, MIA, a, OLE, b, c, d)} <= aud
+
+
+def test_blocked_people_do_not_ride_together(client, owner):
+    """Blockade in einer der beiden Richtungen: kein Mitfahren (neutrale Meldung), keine „Neue Mitfahrt“ an die
+    blockierende Person, kein „steigt aus“ an die Person, die fährt, wenn sie blockiert hat."""
+    oid = make_occurrence(owner)
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO commitment (id, occurrence_id, member_id, status, set_by)
+                          VALUES (:i, :o, :m, 'going', :m)"""),
+                  {"i": stable("commitment", oid, MIA), "o": oid, "m": MIA})
+    blocks = [(MIA, TOM), (TOM, OLE)]
+    try:
+        with owner.begin() as c:
+            c.execute(text("INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (:i, :a, :b)"),
+                      {"i": uuid7(), "a": MIA, "b": TOM})
+        rid, r = offer(client, owner, TOM, oid)
+        ok(r)
+        wait_dispatched(owner, rid)
+        assert MIA not in bells(owner, oid, "carpool_new")
+        r = join(client, MIA, rid)
+        assert (r.status_code, code(r), r.json()["detail"]) == (403, "ride_unavailable",
+                                                                "Mitfahren ist bei dieser Fahrt nicht möglich")
+        ok(join(client, OLE, rid))
+        with owner.begin() as c:
+            c.execute(text("INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (:i, :a, :b)"),
+                      {"i": uuid7(), "a": TOM, "b": OLE})
+        ok(cmd(client, OLE, "ride.leave", {"ride_id": str(rid)}))
+        assert code(join(client, OLE, rid)) == "ride_unavailable"
+        wait_dispatched(owner, rid)
+        assert len(bells(owner, oid, "carpool_joined")[TOM]) == 1  # nur der Einstieg vor der Blockade
+    finally:
+        with owner.begin() as c:
+            for a, b in blocks:
+                c.execute(text("DELETE FROM member_block WHERE member_id = :a AND blocked_member_id = :b"),
+                          {"a": a, "b": b})

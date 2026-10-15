@@ -41,9 +41,16 @@ function MatrixLine({ rule, pref, me }: { rule: MatrixRow; pref: PrefRow | undef
       <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{fmtTerms(rule.label, g)}</Text>
       {rule.hint ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{rule.hint}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        {CHANNELS.map((c) => (
-          <Chip key={c.id} testID={`pref-${rule.key}-${c.id}`} label={c.label} selected={effectiveChannel(rule, pref, c.id)} onPress={() => toggle(c.id)} />
-        ))}
+        {CHANNELS.map((c) =>
+          rule.forced === c.id ? (
+            // Nicht abschaltbar (Neuigkeit „Wichtig“): als Hinweis statt als Schalter
+            <Text key={c.id} testID={`pref-${rule.key}-${c.id}-forced`} style={{ fontSize: FS.sm, color: t.muted }}>
+              {c.label}: immer
+            </Text>
+          ) : (
+            <Chip key={c.id} testID={`pref-${rule.key}-${c.id}`} label={c.label} selected={effectiveChannel(rule, pref, c.id)} onPress={() => toggle(c.id)} />
+          ),
+        )}
         {custom ? <Button testID={`pref-${rule.key}-reset`} kind="ghost" label="Standard" onPress={() => void resetNotificationPref(db, me, rule.key)} /> : null}
       </View>
       {custom ? (

@@ -19,8 +19,10 @@ from .db import engine
 from .delivery import deliver_once
 from .events import materialize_all
 from .ids import uuid7
+from .news import publish_due
 from .notify import notifications, reminders_once
 from .outbox import emit
+from .polls import polls_once
 from .rides import consume as rides
 
 log = logging.getLogger("clubforge.worker")
@@ -146,8 +148,15 @@ def main() -> None:
                 refresh_windows()
                 last_window = time.time()
             if time.time() - last_reminders > 60:
+                try:  # eigener Block: ein Fehler hier hält die Termin-Erinnerungen nicht auf und umgekehrt
+                    polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
+                except Exception:
+                    log.exception("Fehler bei Fristende oder Erinnerung der Umfragen")
                 reminders_once()
                 last_reminders = time.time()
+            # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
+            if publish_due():
+                log.info("geplante Neuigkeiten veröffentlicht")
             n = dispatch_once()
             if n:
                 log.info("%d Ereignisse verteilt", n)

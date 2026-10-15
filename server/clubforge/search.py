@@ -62,7 +62,15 @@ def search(member_id, q: str, limit: int = 20) -> list[Hit]:
                      ORDER BY s DESC LIMIT :n"""),
             {"q": terms, "n": limit, "reserve": limit * 5},
         ).all()
+        # Neuigkeiten (F-SRCH-01 AK2): Titel und Text; RLS lässt nur sichtbare durch (eigene Entwürfe eingeschlossen)
+        news = conn.execute(
+            text(f"""SELECT id, title, body, pdb.score(id) AS s FROM news_post
+                     WHERE title ||| {fuzzy} OR body ||| {fuzzy}
+                     ORDER BY s DESC LIMIT :n"""),
+            {"q": terms, "n": limit},
+        ).all()
     hits = [Hit(type="event", id=str(r.id), title=r.title, snippet=r.d[:160], score=r.s) for r in events]
+    hits += [Hit(type="news", id=str(r.id), title=r.title, snippet=r.body[:160], score=r.s) for r in news]
     hits += [Hit(type="message", id=str(r.id), title="Nachricht", snippet=r.body[:160], score=r.s) for r in msgs]
     return sorted(hits, key=lambda h: -h.score)[:limit]
 

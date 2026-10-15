@@ -49,6 +49,7 @@ select = ["E", "F", "I", "B", "UP"]
 # Bestehende Migrationen werden nicht mehr angefasst (lange SQL-Zeilen)
 "alembic/versions/000[1-7]_*.py" = ["E501"]
 "alembic/versions/0012_*.py" = ["E501"]
+"alembic/versions/0016_*.py" = ["E501"]
 # Messskript, kein Produktionscode
 "tests/latenz_sonde.py" = ["E501"]
 

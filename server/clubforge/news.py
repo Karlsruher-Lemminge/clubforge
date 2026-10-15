@@ -1,0 +1,356 @@
+"""Neuigkeiten (SPEC.md § 3.9 F-NEWS-01/02, SPEC-v2 § 4.5): Commands, Empfängerzahl und zeitgesteuerte Veröffentlichung.
+
+`news.create/update/publish/delete` sind online-only, `news.set_reaction` läuft offline. Rechte (SPEC.md § 4.2/4.3):
+Zielgruppe „Verein“ verlangt `NEWS_POST` im Rudel „Alle Mitglieder“ (oder Vereins-Admin), Zielgruppe „Rudel“ `NEWS_POST`
+in jedem Ziel-Rudel. „Wichtig“ nur mit einer Vereinsrolle, die das darf (`club_role.may_send_important`), und mit der
+bestätigten Empfängerzahl (`confirm_recipients`): weicht sie ab, lehnt der Command ab und nennt die aktuelle Zahl.
+
+Veröffentlicht wird über die Spalte `published`; geplante Neuigkeiten setzt `publish_due` im Worker. Das Ereignis
+`NewsPublished` entsteht genau einmal beim Veröffentlichen (nicht beim Entwurf), `NewsUpdated` ohne Benachrichtigung.
+"""
+
+import re
+from datetime import UTC, datetime
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field, field_validator, model_validator
+from sqlalchemy import Connection, text
+
+from . import authz
+from .auth import CurrentPrincipal
+from .config import settings
+from .db import engine, tx
+from .errors import Problem
+from .ids import stable
+from .outbox import emit
+
+router = APIRouter(prefix="/api/v1")
+
+PublishMode = Literal["draft", "now", "scheduled"]
+
+
+class NewsFields(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    body: str = Field(default="", max_length=10_000)
+    audience: Literal["club", "rudel"]
+    rudel_ids: list[UUID] = Field(default_factory=list, max_length=20)
+    pinned_until: datetime | None = None
+    important: bool = False
+    comments_enabled: bool = True
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Titel fehlt")
+        return v.strip()
+
+    @model_validator(mode="after")
+    def _targets(self) -> "NewsFields":
+        if self.audience == "rudel" and not self.rudel_ids:
+            raise ValueError(f"Mindestens {settings.club.group.a['nom']} wählen")
+        if self.audience == "club":
+            self.rudel_ids = []
+        if self.pinned_until is not None and self.pinned_until.tzinfo is None:
+            raise ValueError("pinned_until braucht eine Zeitzone")
+        return self
+
+
+class PublishFields(BaseModel):
+    publish: PublishMode = "draft"
+    publish_at: datetime | None = None  # nur bei „scheduled“
+    confirm_recipients: int | None = None  # Pflicht bei „Wichtig“ (Bestätigung „an N Personen senden?“)
+
+    @model_validator(mode="after")
+    def _when(self) -> "PublishFields":
+        if self.publish == "scheduled":
+            if self.publish_at is None or self.publish_at.tzinfo is None:
+                raise ValueError("publish_at mit Zeitzone fehlt")
+        else:
+            self.publish_at = None
+        return self
+
+
+class NewsCreate(NewsFields, PublishFields):
+    id: UUID
+
+
+class NewsUpdate(NewsFields):
+    news_post_id: UUID
+    # Nur bei noch nicht veröffentlichten: Entwurf bleiben, planen oder sofort veröffentlichen; None = unverändert
+    publish: PublishMode | None = None
+    publish_at: datetime | None = None
+    confirm_recipients: int | None = None
+
+
+class NewsPublish(BaseModel):
+    news_post_id: UUID
+    publish_at: datetime | None = None  # None = sofort, sonst planen
+    confirm_recipients: int | None = None
+
+
+class NewsRef(BaseModel):
+    news_post_id: UUID
+
+
+class NewsReactionSet(BaseModel):
+    news_post_id: UUID
+    emoji: str = Field(min_length=1, max_length=16)
+    on: bool
+
+
+# ---------------------------------------------------------------- Rechte und Zielgruppe
+
+
+def _all_members_rudel(conn: Connection) -> UUID:
+    return conn.execute(text("SELECT id FROM rudel WHERE kind = 'all_members' LIMIT 1")).scalar_one()
+
+
+def can_post(conn: Connection, actor: UUID, audience: str, rudel_ids: list[UUID]) -> bool:
+    if audience == "club":
+        return authz.db_is_club_admin(conn, actor) or authz.db_has_capability(
+            conn, actor, _all_members_rudel(conn), "NEWS_POST")
+    return bool(rudel_ids) and all(authz.db_has_capability(conn, actor, r, "NEWS_POST") for r in rudel_ids)
+
+
+def may_send_important(conn: Connection, actor: UUID) -> bool:
+    """„Wichtig“-Mail nur mit einer Vereinsrolle mit Freigabe (SPEC.md § 4.3: Vorstand)."""
+    return bool(conn.execute(text("""SELECT 1 FROM member_role mr JOIN club_role r ON r.id = mr.club_role_id
+                                     WHERE mr.member_id = :m AND r.may_send_important LIMIT 1"""),
+                             {"m": actor}).first())
+
+
+def audience_members(conn: Connection, audience: str, rudel_ids: list[UUID]) -> set[UUID]:
+    rows = conn.execute(text("SELECT cf_news_audience(:a, CAST(:r AS uuid[]))"), {"a": audience, "r": rudel_ids})
+    return {r[0] for r in rows}
+
+
+def recipient_count(conn: Connection, actor: UUID, audience: str, rudel_ids: list[UUID]) -> int:
+    """Wer die Neuigkeit bekommt: aktive Mitglieder der Zielgruppe ohne die verfassende Person."""
+    return len(audience_members(conn, audience, rudel_ids) - {actor})
+
+
+def _check_important(conn: Connection, actor: UUID, audience: str, rudel_ids: list[UUID], confirm: int | None) -> None:
+    if not may_send_important(conn, actor):
+        raise Problem(403, "forbidden", "„Wichtig“ dürfen nur bestimmte Vereinsrollen verschicken")
+    n = recipient_count(conn, actor, audience, rudel_ids)
+    if confirm != n:
+        raise Problem(409, "recipients_changed", f"Die Neuigkeit geht an {n} Personen – bitte erneut bestätigen",
+                      recipients=n)
+
+
+def _post(conn: Connection, nid: UUID, lock: bool = False):
+    row = conn.execute(text(f"""SELECT id, title, audience, important, published, publish_at, author_id,
+                                       comments_enabled
+                                FROM news_post WHERE id = :n {'FOR UPDATE' if lock else ''}"""),
+                       {"n": nid}).one_or_none()
+    if row is None:
+        raise Problem(404, "not_found", "Neuigkeit nicht gefunden")  # RLS: nur sichtbare
+    return row
+
+
+def _rudel_ids(conn: Connection, nid: UUID) -> list[UUID]:
+    return list(conn.execute(text("SELECT rudel_id FROM news_post_rudel WHERE news_post_id = :n ORDER BY rudel_id"),
+                             {"n": nid}).scalars())
+
+
+def _set_rudel(conn: Connection, nid: UUID, ids: list[UUID]) -> None:
+    """Ziel-Rudel auf genau `ids` setzen; ohne ON CONFLICT (Muster `events._set_links`)."""
+    conn.execute(text("DELETE FROM news_post_rudel WHERE news_post_id = :n AND NOT (rudel_id = ANY(:ids))"),
+                 {"n": nid, "ids": ids})
+    have = set(conn.execute(text("SELECT rudel_id FROM news_post_rudel WHERE news_post_id = :n"),
+                            {"n": nid}).scalars())
+    for r in dict.fromkeys(ids):
+        if r not in have:
+            conn.execute(text("INSERT INTO news_post_rudel (id, news_post_id, rudel_id) VALUES (:id, :n, :r)"),
+                         {"id": stable("news_post_rudel", nid, r), "n": nid, "r": r})
+
+
+def _publish(conn: Connection, actor: UUID, nid: UUID, mode: PublishMode, at: datetime | None) -> None:
+    if mode == "now":
+        conn.execute(text("""UPDATE news_post SET published = true, published_at = now(), publish_at = NULL,
+                               updated_at = now() WHERE id = :n"""), {"n": nid})
+        emit(conn, "NewsPublished", "news_post", nid, actor, {"scheduled": False})
+    else:
+        if mode == "scheduled" and at is not None and at <= datetime.now(UTC):
+            raise Problem(422, "invalid_command", "Der Zeitpunkt liegt in der Vergangenheit")
+        conn.execute(text("UPDATE news_post SET publish_at = :at, updated_at = now() WHERE id = :n"),
+                     {"n": nid, "at": at})
+
+
+# ---------------------------------------------------------------- Commands
+
+
+def news_create(conn: Connection, actor: UUID, cmd: NewsCreate) -> dict:
+    existing = conn.execute(text("SELECT author_id FROM news_post WHERE id = :n"), {"n": cmd.id}).one_or_none()
+    if existing is not None:
+        raise Problem(409, "conflict", "ID bereits vergeben")
+    if not can_post(conn, actor, cmd.audience, cmd.rudel_ids):
+        raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
+    if cmd.important and cmd.publish != "draft":
+        _check_important(conn, actor, cmd.audience, cmd.rudel_ids, cmd.confirm_recipients)
+    elif cmd.important and not may_send_important(conn, actor):
+        raise Problem(403, "forbidden", "„Wichtig“ dürfen nur bestimmte Vereinsrollen verschicken")
+    conn.execute(text("""INSERT INTO news_post (id, title, body, audience, pinned_until, important, comments_enabled,
+                                                author_id)
+                         VALUES (:id, :t, :b, :a, :pin, :imp, :com, :by)"""),
+                 {"id": cmd.id, "t": cmd.title, "b": cmd.body, "a": cmd.audience, "pin": cmd.pinned_until,
+                  "imp": cmd.important, "com": cmd.comments_enabled, "by": actor})
+    _set_rudel(conn, cmd.id, cmd.rudel_ids)
+    _publish(conn, actor, cmd.id, cmd.publish, cmd.publish_at)
+    return {"id": str(cmd.id), "published": cmd.publish == "now"}
+
+
+def news_update(conn: Connection, actor: UUID, cmd: NewsUpdate) -> dict:
+    post = _post(conn, cmd.news_post_id, lock=True)
+    if post.author_id != actor:
+        raise Problem(403, "forbidden", "Nur die verfassende Person kann die Neuigkeit bearbeiten")
+    if not can_post(conn, actor, cmd.audience, cmd.rudel_ids):
+        raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
+    if post.published:
+        if cmd.publish is not None:
+            raise Problem(409, "already_published", "Die Neuigkeit ist schon veröffentlicht")
+        if cmd.important != post.important:
+            # Die Mail ist verschickt (oder eben nicht); eine Änderung würde nichts mehr auslösen
+            raise Problem(409, "important_fixed", "„Wichtig“ lässt sich nach dem Veröffentlichen nicht mehr ändern")
+    mode = cmd.publish
+    if cmd.important and mode in ("now", "scheduled"):
+        _check_important(conn, actor, cmd.audience, cmd.rudel_ids, cmd.confirm_recipients)
+    elif cmd.important and not post.important and not may_send_important(conn, actor):
+        raise Problem(403, "forbidden", "„Wichtig“ dürfen nur bestimmte Vereinsrollen verschicken")
+    if mode == "scheduled" and (cmd.publish_at is None or cmd.publish_at.tzinfo is None):
+        raise Problem(422, "invalid_command", "publish_at mit Zeitzone fehlt")
+    conn.execute(text("""UPDATE news_post SET title = :t, body = :b, audience = :a, pinned_until = :pin,
+                           important = :imp, comments_enabled = :com, updated_at = now(),
+                           edited_at = CASE WHEN published THEN now() ELSE edited_at END
+                         WHERE id = :n"""),
+                 {"n": post.id, "t": cmd.title, "b": cmd.body, "a": cmd.audience, "pin": cmd.pinned_until,
+                  "imp": cmd.important, "com": cmd.comments_enabled})
+    _set_rudel(conn, post.id, cmd.rudel_ids)
+    if post.published:
+        emit(conn, "NewsUpdated", "news_post", post.id, actor, {})
+    elif mode is not None:
+        _publish(conn, actor, post.id, mode, cmd.publish_at if mode == "scheduled" else None)
+    return {"id": str(post.id), "published": post.published or mode == "now"}
+
+
+def news_publish(conn: Connection, actor: UUID, cmd: NewsPublish) -> dict:
+    post = _post(conn, cmd.news_post_id, lock=True)
+    if post.author_id != actor:
+        raise Problem(403, "forbidden", "Nur die verfassende Person kann die Neuigkeit veröffentlichen")
+    if post.published:
+        return {"id": str(post.id), "published": True, "duplicate": True}
+    if cmd.publish_at is not None and cmd.publish_at.tzinfo is None:
+        raise Problem(422, "invalid_command", "publish_at braucht eine Zeitzone")
+    rudel_ids = _rudel_ids(conn, post.id)
+    if not can_post(conn, actor, post.audience, rudel_ids):
+        raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
+    if post.important:
+        _check_important(conn, actor, post.audience, rudel_ids, cmd.confirm_recipients)
+    mode: PublishMode = "now" if cmd.publish_at is None else "scheduled"
+    _publish(conn, actor, post.id, mode, cmd.publish_at)
+    return {"id": str(post.id), "published": mode == "now"}
+
+
+def news_delete(conn: Connection, actor: UUID, cmd: NewsRef) -> dict:
+    """Hart löschen; Ziel-Rudel und Reaktionen per Kaskade, die Kommentare per Trigger (Migration 0016)."""
+    post = conn.execute(text("SELECT id, author_id FROM news_post WHERE id = :n"),
+                        {"n": cmd.news_post_id}).one_or_none()
+    if post is None:
+        return {"id": str(cmd.news_post_id), "duplicate": True}
+    if post.author_id != actor and not authz.db_is_club_admin(conn, actor):
+        raise Problem(403, "forbidden", "Dafür fehlt dir die Berechtigung")
+    conn.execute(text("DELETE FROM news_post WHERE id = :n"), {"n": post.id})
+    return {"id": str(post.id)}
+
+
+def news_set_reaction(conn: Connection, actor: UUID, cmd: NewsReactionSet) -> dict:
+    """Offline-Command: idempotent über die stabile ID (Gerät und Server rechnen dieselbe)."""
+    if not conn.execute(text("SELECT 1 FROM news_post WHERE id = :n AND published"),
+                        {"n": cmd.news_post_id}).first():  # RLS: nur sichtbare
+        raise Problem(404, "not_found", "Neuigkeit nicht gefunden")
+    rid = stable("news_reaction", cmd.news_post_id, actor, cmd.emoji)
+    if cmd.on:
+        if not conn.execute(text("SELECT 1 FROM news_reaction WHERE id = :id"), {"id": rid}).first():
+            conn.execute(text("""INSERT INTO news_reaction (id, news_post_id, member_id, emoji)
+                                 VALUES (:id, :n, :a, :e)"""),
+                         {"id": rid, "n": cmd.news_post_id, "a": actor, "e": cmd.emoji})
+    else:
+        conn.execute(text("DELETE FROM news_reaction WHERE id = :id"), {"id": rid})
+    return {"id": str(rid), "on": cmd.on}
+
+
+HANDLERS: dict = {
+    "news.create": (NewsCreate, news_create),
+    "news.update": (NewsUpdate, news_update),
+    "news.publish": (NewsPublish, news_publish),
+    "news.delete": (NewsRef, news_delete),
+    "news.set_reaction": (NewsReactionSet, news_set_reaction),
+}
+
+
+# ---------------------------------------------------------------- REST
+
+
+class RecipientsIn(BaseModel):
+    audience: Literal["club", "rudel"]
+    rudel_ids: list[UUID] = Field(default_factory=list, max_length=20)
+
+
+@router.post("/news/recipients")
+def recipients(p: CurrentPrincipal, body: RecipientsIn) -> dict:
+    """Erste Stufe der Bestätigung für „Wichtig“: an wie viele Personen ginge die Neuigkeit (F-NEWS-01 AK2)?"""
+    with tx(p.member_id) as conn:
+        if not can_post(conn, p.member_id, body.audience, body.rudel_ids):
+            raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
+        return {"recipients": recipient_count(conn, p.member_id, body.audience, body.rudel_ids),
+                "may_send_important": may_send_important(conn, p.member_id)}
+
+
+@router.get("/news/{news_post_id}")
+def get_news(news_post_id: UUID, p: CurrentPrincipal) -> dict:
+    """Stammdaten zum Bearbeiten (die Ziel-Rudel stehen auf dem Gerät nur als Anzeige-Kopie)."""
+    with tx(p.member_id) as conn:
+        row = conn.execute(text("""SELECT id, title, body, audience, pinned_until, important, comments_enabled,
+                                          publish_at, published, published_at, author_id
+                                   FROM news_post WHERE id = :n"""), {"n": news_post_id}).one_or_none()
+        if row is None:
+            raise Problem(404, "not_found", "Neuigkeit nicht gefunden")
+        rudel_ids = _rudel_ids(conn, news_post_id)
+    out = {k: (str(v) if isinstance(v, UUID) else v.isoformat() if hasattr(v, "isoformat") else v)
+           for k, v in row._mapping.items()}
+    return {**out, "rudel_ids": [str(r) for r in rudel_ids], "can_edit": row.author_id == p.member_id}
+
+
+# ---------------------------------------------------------------- Worker
+
+
+def publish_due(now: datetime | None = None, *, only: list[UUID] | None = None) -> int:
+    """Geplante Neuigkeiten veröffentlichen (F-NEWS-01 AK3). Ein UPDATE mit Bedingung `NOT published`: Zwei Worker
+    oder ein zweiter Lauf finden dieselbe Zeile nicht noch einmal, das Ereignis entsteht genau einmal. Die Empfängerzahl
+    für „Wichtig“ wurde beim Planen bestätigt. `now` und `only`: Tests."""
+    now = now or datetime.now(UTC)
+    with engine.begin() as conn:
+        rows = conn.execute(
+            text("""UPDATE news_post SET published = true, published_at = :now, updated_at = now()
+                    WHERE NOT published AND publish_at <= :now AND (:all OR id = ANY(:only))
+                    RETURNING id, author_id"""),
+            {"now": now, "all": only is None, "only": only or []}).all()
+        for r in rows:
+            emit(conn, "NewsPublished", "news_post", r.id, r.author_id, {"scheduled": True})
+    return len(rows)
+
+
+# ---------------------------------------------------------------- Text
+
+
+def plain_text(md: str) -> str:
+    """Markdown-light als Klartext für Push, Glocke und Mail: Auszeichnungen weg, Links als „Text (Adresse)“."""
+    s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r"\1 (\2)", md)
+    s = re.sub(r"(\*\*|__)(.+?)\1", r"\2", s)
+    s = re.sub(r"(?<![\w*])[*_](?!\s)(.+?)(?<!\s)[*_](?![\w*])", r"\1", s)
+    s = re.sub(r"^\s{0,3}#{1,3}\s+", "", s, flags=re.M)
+    s = re.sub(r"^\s*[-*]\s+", "• ", s, flags=re.M)
+    return s.strip()

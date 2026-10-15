@@ -81,10 +81,19 @@ def _stop_mail(member_id: UUID, rule_key: str) -> None:
             {"id": stable("notification_pref", member_id, rule_key), "m": member_id, "k": rule_key})
 
 
+# Mails einer Regel mit `mail_forced` (Neuigkeit „Wichtig“, SPEC.md § 5 „✓ (immer)“) lassen sich nicht abbestellen.
+# Der Kopf `List-Unsubscribe` bleibt trotzdem (Vorgabe der Mail-Anbieter); die Abmeldung erklärt das, statt eine
+# Einstellung zu speichern, die nichts bewirkt.
+FORCED_TEXT = ("Mails zu Neuigkeiten, die der Verein als „Wichtig“ markiert, gehen an alle in der Zielgruppe "
+               "und lassen sich nicht abbestellen.")
+
+
 @router.post("/unsubscribe")
 def unsubscribe(t: str) -> PlainTextResponse:
     """Ein-Klick-Abmeldung (RFC 8058): das Mailprogramm schickt `List-Unsubscribe=One-Click` als Formular."""
     member, key = read_unsubscribe_token(t)
+    if BY_KEY[key].mail_forced:
+        return PlainTextResponse(FORCED_TEXT)
     _stop_mail(member, key)
     return PlainTextResponse(f"Abgemeldet: {fmt(BY_KEY[key].label, settings.club.group)}")
 
@@ -95,6 +104,13 @@ def unsubscribe_page(t: str) -> HTMLResponse:
     nichts."""
     _, key = read_unsubscribe_token(t)
     label = fmt(BY_KEY[key].label, settings.club.group)
+    if BY_KEY[key].mail_forced:
+        return HTMLResponse(
+            '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+            "<title>Mails abbestellen</title>"
+            '<body style="font-family:sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem">'
+            f"<h1>Mails abbestellen</h1><p>{html.escape(FORCED_TEXT)}</p>"
+            "<p>Alle anderen Mails stellst du in der App unter Profil › Benachrichtigungen ein.</p></body></html>")
     return HTMLResponse(
         '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
         "<title>Mails abbestellen</title>"
