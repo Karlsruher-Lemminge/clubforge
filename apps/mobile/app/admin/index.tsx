@@ -15,6 +15,7 @@ import { Group, ListRow, Section } from '../../src/ui/kit';
 export default function AdminHome() {
   const terms = useAllTerms();
   const integrations = useModule('integrations');
+  const gcal = useModule('gcal');
   const go = (path: string) => () => router.push(path as never);
   const { auth } = useSession();
   // Zahl der Vereins-Admins und Stand der Mitgliederquelle nur online; bei jedem Öffnen neu, damit Änderungen auf den
@@ -56,6 +57,9 @@ export default function AdminHome() {
           <ListRow testID="admin-audit" icon={History} title="Protokoll" subtitle="Wer hat wann was geändert (2 Jahre)" onPress={go('/admin/protokoll')} />
           {integrations ? (
             <ListRow testID="admin-integrations" icon={Plug} title="Integrationen" subtitle="Dienstkonten, Tokens und Webhooks für externe Werkzeuge" onPress={go('/admin/integrationen')} />
+          ) : null}
+          {gcal ? (
+            <ListRow testID="admin-gcal" icon={CalendarDays} title="Google-Kalender" subtitle="Termine in die Google-Kalender des Vereins übertragen" onPress={go('/admin/google-kalender')} />
           ) : null}
         </Group>
       </Section>

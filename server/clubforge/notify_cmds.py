@@ -5,6 +5,7 @@ vom Standard der Regel-Matrix; wer alles auf Standard zurückstellt, hat danach 
 """
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
@@ -36,6 +37,14 @@ class QuietHoursSet(BaseModel):
     enabled: bool
     start: str = Field(pattern=HM)
     end: str = Field(pattern=HM)
+
+
+class DigestSet(BaseModel):
+    frequency: Literal["off", "daily", "weekly"]
+
+
+class OnboardingDone(BaseModel):
+    """Onboarding erledigt oder übersprungen (F-AUTH-04 AK6); ein zweiter Aufruf ändert nichts."""
 
 
 class RudelPrefSet(BaseModel):
@@ -80,6 +89,24 @@ def quiet_hours_set(conn: Connection, actor: UUID, cmd: QuietHoursSet) -> dict:
                   quiet_from = excluded.quiet_from, quiet_to = excluded.quiet_to, updated_at = now()"""),
         {"id": stable("member_setting", actor), "m": actor, "e": cmd.enabled, "f": cmd.start, "t": cmd.end})
     return {"enabled": cmd.enabled}
+
+
+def digest_set(conn: Connection, actor: UUID, cmd: DigestSet) -> dict:
+    """Häufigkeit der Mail-Zusammenfassung (F-NOT-01): aus, täglich 07:00, wöchentlich Montag 07:00."""
+    conn.execute(
+        text("""INSERT INTO member_setting (id, member_id, digest) VALUES (:id, :m, :d)
+                ON CONFLICT (member_id) DO UPDATE SET digest = excluded.digest, updated_at = now()"""),
+        {"id": stable("member_setting", actor), "m": actor, "d": cmd.frequency})
+    return {"frequency": cmd.frequency}
+
+
+def onboarding_done(conn: Connection, actor: UUID, cmd: OnboardingDone) -> dict:
+    conn.execute(
+        text("""INSERT INTO member_setting (id, member_id, onboarded_at) VALUES (:id, :m, now())
+                ON CONFLICT (member_id) DO UPDATE SET onboarded_at = coalesce(member_setting.onboarded_at, now()),
+                  updated_at = now()"""),
+        {"id": stable("member_setting", actor), "m": actor})
+    return {}
 
 
 def rudel_pref_set(conn: Connection, actor: UUID, cmd: RudelPrefSet) -> dict:
@@ -136,6 +163,8 @@ def notification_mark_all_read(conn: Connection, actor: UUID, cmd: MarkAllRead) 
 HANDLERS: dict = {
     "notification_pref.set": (NotificationPrefSet, notification_pref_set),
     "notification_quiet_hours.set": (QuietHoursSet, quiet_hours_set),
+    "notification_digest.set": (DigestSet, digest_set),
+    "onboarding.done": (OnboardingDone, onboarding_done),
     "rudel_notification_pref.set": (RudelPrefSet, rudel_pref_set),
     "event_notification_pref.set": (EventPrefSet, event_pref_set),
     "notification.mark_read": (NotificationRef, notification_mark_read),

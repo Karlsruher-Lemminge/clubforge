@@ -25,6 +25,7 @@ import { Avatar, Body, Chip, EmptyState, Group, GroupChips, IconButton, ListRow,
 import { OccurrenceAttachments } from '../../src/ui/occurrence-attachments';
 import { PlaceMap } from '../../src/ui/route-map';
 import { RidesSection } from '../../src/ui/rides';
+import { ExportParticipants } from '../../src/ui/export';
 import { ExtSections } from '../../src/ui/extensions';
 import { GuestList, MyGuests } from '../../src/ui/guests';
 import { statusColor, useTheme } from '../../src/ui/theme';
@@ -210,6 +211,7 @@ export default function OccurrenceScreen() {
             </Group>
           )}
           {hideList ? null : <GuestList occurrenceId={o.id} />}
+          <ExportParticipants occurrenceId={o.id} />
         </Section>
       </Screen>
     </View>

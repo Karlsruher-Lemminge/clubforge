@@ -2,7 +2,8 @@
 
 Jede Mail trägt `List-Unsubscribe` mit `List-Unsubscribe-Post` (RFC 8058): Das Mailprogramm schickt ein POST an eine
 Adresse mit signiertem Token (Person und Mailtyp), ohne Anmeldung. Das stellt die Mail für diesen Typ ab
-(`notification_pref.mail = false`); wieder einschalten geht in der App. Der Absender ist eine feste Adresse ohne
+(`notification_pref.mail = false`); wieder einschalten geht in der App. Für die Mail-Zusammenfassung (`digest`,
+F-NOT-01) stellt sie `member_setting.digest` auf „aus“. Der Absender ist eine feste Adresse ohne
 Antwortziel (`Reply-To` fehlt absichtlich).
 """
 
@@ -35,6 +36,7 @@ from .notify_rules import BY_KEY
 from .terms import fmt
 
 router = APIRouter(prefix="/api/v1/notifications")
+DIGEST_KEY, DIGEST_LABEL = "digest", "Mail-Zusammenfassung"  # wie digest.RULE_KEY/LABEL (ohne Importschleife)
 log = logging.getLogger("clubforge.mail")
 
 
@@ -64,7 +66,7 @@ def read_unsubscribe_token(token: str) -> tuple[UUID, str]:
         who = UUID(member)
     except (ValueError, UnicodeDecodeError):
         raise bad from None
-    if not ok or key not in BY_KEY:
+    if not ok or (key not in BY_KEY and key != DIGEST_KEY):
         raise bad
     return who, key
 
@@ -75,6 +77,12 @@ def unsubscribe_url(member_id: UUID, rule_key: str) -> str:
 
 def _stop_mail(member_id: UUID, rule_key: str) -> None:
     with tx(member_id) as conn:
+        if rule_key == DIGEST_KEY:
+            conn.execute(
+                text("""INSERT INTO member_setting (id, member_id, digest) VALUES (:id, :m, 'off')
+                        ON CONFLICT (member_id) DO UPDATE SET digest = 'off', updated_at = now()"""),
+                {"id": stable("member_setting", member_id), "m": member_id})
+            return
         conn.execute(
             text("""INSERT INTO notification_pref (id, member_id, event_type, mail) VALUES (:id, :m, :k, false)
                     ON CONFLICT (member_id, event_type) DO UPDATE SET mail = false, updated_at = now()"""),
@@ -92,6 +100,9 @@ FORCED_TEXT = ("Mails zu Neuigkeiten, die der Verein als „Wichtig“ markiert,
 def unsubscribe(t: str) -> PlainTextResponse:
     """Ein-Klick-Abmeldung (RFC 8058): das Mailprogramm schickt `List-Unsubscribe=One-Click` als Formular."""
     member, key = read_unsubscribe_token(t)
+    if key == DIGEST_KEY:
+        _stop_mail(member, key)
+        return PlainTextResponse(f"Abgemeldet: {DIGEST_LABEL}")
     if BY_KEY[key].mail_forced:
         return PlainTextResponse(FORCED_TEXT)
     _stop_mail(member, key)
@@ -103,8 +114,8 @@ def unsubscribe_page(t: str) -> HTMLResponse:
     """Wer den Link im Browser öffnet, bestätigt mit einem Knopf; ein bloßes Öffnen (Vorschau, Virenscanner) ändert
     nichts."""
     _, key = read_unsubscribe_token(t)
-    label = fmt(BY_KEY[key].label, settings.club.group)
-    if BY_KEY[key].mail_forced:
+    label = DIGEST_LABEL if key == DIGEST_KEY else fmt(BY_KEY[key].label, settings.club.group)
+    if key != DIGEST_KEY and BY_KEY[key].mail_forced:
         return HTMLResponse(
             '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
             "<title>Mails abbestellen</title>"
@@ -174,6 +185,72 @@ def build_mail(*, to: str, member_id: UUID, rule_key: str, title: str, body: str
     # Beim Ausgeben keine Kopfzeilen umbrechen: Python kodiert sonst lange Wörter (die Abmelde-Adresse) als
     # „=?utf-8?q?…“, und kein Mailprogramm erkennt dann List-Unsubscribe. Der Inhalt ist schon quoted-printable.
     msg.policy = policy.SMTP.clone(max_line_length=None)
+    return msg
+
+
+DIGEST_SECTIONS = (  # Reihenfolge und Überschriften der Mail-Zusammenfassung (digest.collect)
+    ("upcoming", "Deine nächsten 7 Tage"),
+    ("new_events", "Neue Termine"),
+    ("news", "Neuigkeiten"),
+    ("rides", "Neue Mitfahrten"),
+    ("polls", "Offene Umfragen"),
+    ("unread", "Ungelesene Nachrichten"),
+)
+
+
+def _digest_line(key: str, item: dict) -> tuple[str, str | None]:
+    """Titel und Zusatzzeile eines Eintrags; alles einzeilig (Texte stammen teils von anderen Personen)."""
+    if key == "upcoming":
+        return _one_line(item["title"], 120), f"{item['when']} · {item['status']}"
+    if key == "new_events":
+        return _one_line(item["title"], 120), item["when"]
+    if key == "news":
+        return _one_line(item["title"], 120), " · ".join(x for x in (item.get("author"), item.get("text")) if x)
+    if key == "rides":
+        seats = "Platz" if item["free"] == 1 else "Plätze"
+        return _one_line(item["title"], 120), f"{item['driver']} fährt {item['when']}, {item['free']} {seats} frei"
+    if key == "polls":
+        return _one_line(item["title"], 120), f"bis {item['until']}" if item.get("until") else None
+    n = item["count"]
+    sub = f"{n} neue {'Nachricht' if n == 1 else 'Nachrichten'}"
+    if item.get("text"):
+        sub += f" · {item['author']}: {item['text']}"
+    return _one_line(item["title"], 120), sub
+
+
+def build_digest_mail(*, to: str, member_id: UUID, title: str, sections: dict[str, list[dict]]) -> EmailMessage:
+    """Mail-Zusammenfassung (F-NOT-01): Abschnitte mit Einträgen, jeder Eintrag verlinkt in die App."""
+    groups = []
+    for key, heading in DIGEST_SECTIONS:
+        items = sections.get(key) or []
+        if not items:
+            continue
+        rows = []
+        for it in items:
+            name, sub = _digest_line(key, it)
+            path = str(it.get("url") or "")
+            rows.append({"title": name, "sub": _one_line(sub, 200) if sub else None,
+                         "url": settings.public_url + (path if path.startswith("/") else "/")})
+        groups.append({"heading": heading, "entries": rows})
+    ctx = {
+        "club": settings.club_name, "title": _one_line(title, 200), "groups": groups,
+        "preheader": " · ".join(g["heading"] for g in groups)[:120], "open_url": settings.public_url + "/",
+        "settings_url": settings.public_url + "/profil/benachrichtigungen",
+        "unsubscribe_url": unsubscribe_url(member_id, DIGEST_KEY),
+    }
+    msg = EmailMessage(policy=policy.SMTP)
+    msg["From"] = settings.mail_from
+    msg["To"] = to
+    msg["Subject"] = _one_line(f"{settings.club_name}: {title}", 120)
+    msg["Date"] = formatdate(localtime=False)
+    msg["Message-ID"] = make_msgid(domain=_domain(settings.mail_from))
+    msg["Auto-Submitted"] = "auto-generated"
+    msg["X-Auto-Response-Suppress"] = "All"
+    msg["List-Unsubscribe"] = f"<{ctx['unsubscribe_url']}>"
+    msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
+    msg.set_content(_env().get_template("digest.txt").render(**ctx), cte="quoted-printable")
+    msg.add_alternative(_env().get_template("digest.html").render(**ctx), subtype="html", cte="quoted-printable")
+    msg.policy = policy.SMTP.clone(max_line_length=None)  # siehe build_mail
     return msg
 
 

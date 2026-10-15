@@ -21,6 +21,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Mitglieder](mitglieder.md) | Woher die Mitglieder kommen, Testpersonen |
 | [Mitgliederquelle](mitgliederquelle.md) | Abgleich mit easyVerein oder CSV, Konten in Zitadel |
 | [Mail](mail.md) | SMTP, SPF, DKIM |
+| [Google-Kalender](google-kalender.md) | Optional: Termine automatisch in die Google-Kalender des Vereins |
 | [Anhänge](anhaenge.md) | Object Storage (S3) einrichten, optional; Hetzner, andere Anbieter, Testsystem |
 | [Karten](karten.md) | Kartenkacheln der Region laden, optional; Speicherbedarf, Aktualisieren, Namensnennung |
 | [Backups und Wiederherstellen](backups.md) | Verschlüsselte Backups, Schlüssel, Restore-Test |

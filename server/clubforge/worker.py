@@ -20,8 +20,11 @@ from sqlalchemy import Connection, text
 from . import lifecycle, member_sync
 from .db import engine
 from .delivery import deliver_once
+from .digest import digest_once
 from .events import materialize_all
 from .files import cleanup_previews, make_previews, purge_files
+from .gcal import consume as gcal_consume
+from .gcal import loop as gcal_loop
 from .ids import uuid7
 from .integrations import housekeeping as ext_housekeeping
 from .login_branding import consume as login_branding
@@ -49,6 +52,7 @@ BATCH = 500
 
 CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides,
                                                               "webhooks": webhooks}
+CONSUMERS["gcal"] = gcal_consume  # Google-Kalender (F-CAL-02): Einzeltermine vormerken, nur wenn eingerichtet
 SLOW_CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"login_branding": login_branding}
 
 
@@ -211,6 +215,10 @@ def tick(last: dict[str, float]) -> bool:
             log.exception("Fehler beim Löschen von Dateien")
         reminders_once()
         try:
+            digest_once()  # Mail-Zusammenfassung täglich bzw. wöchentlich um 07:00 (F-NOT-01)
+        except Exception:
+            log.exception("Fehler beim Anlegen der Mail-Zusammenfassungen")
+        try:
             moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
         except Exception:
             log.exception("Fehler bei Eskalation oder Aufbewahrung der Meldungen")
@@ -239,6 +247,8 @@ def main() -> None:
     last: dict[str, float] = {}
     start_threads(lambda: stop)
     threading.Thread(target=webhook_loop, args=(lambda: stop,), name="webhooks", daemon=True).start()
+    # Google-Kalender (F-CAL-02) im eigenen Faden: ein langsames oder gestörtes Google hält den Worker nicht auf
+    threading.Thread(target=gcal_loop, args=(lambda: stop,), name="gcal", daemon=True).start()
     threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()
     # Abgleich mit der Mitgliederquelle in eigenem Faden: easyVerein kann dauern, Zustellung und Verteiler laufen weiter
     member_thread: threading.Thread | None = None

@@ -46,7 +46,7 @@ describe('Begriffe', () => {
 describe('Module', () => {
   it('ältere Server ohne Modulliste: alles an außer DEFAULT_OFF (Anhänge nur mit S3)', () => {
     const all = modulesOf(manifest({}, ['events', 'chat'], true));
-    expect(MODULES.filter((m) => !all[m.key]).map((m) => m.key)).toEqual(['integrations']);
+    expect(MODULES.filter((m) => !all[m.key]).map((m) => m.key)).toEqual(['integrations', 'gcal']);
     expect(modulesOf(null).rides).toBe(true);
   });
 
@@ -75,6 +75,15 @@ describe('Module', () => {
     expect(modulesOf(manifest({}, ['rides', 'integrations'])).integrations).toBe(true);
     expect(modulesOf(manifest({}, ['rides']), { modules: { integrations: true } }).integrations).toBe(true);
     expect(MODULES.find((m) => m.key === 'integrations')?.label).toBe('Integrationen');
+  });
+
+  it('Google-Kalender ist standardmäßig aus, auch bei Servern, die die Module noch nicht kennen', () => {
+    expect(modulesOf(null).gcal).toBe(false);
+    expect(modulesOf(manifest({}, ['events', 'chat'])).gcal).toBe(false);
+    expect(modulesOf(manifest({}, ['rides'])).gcal).toBe(false);
+    expect(modulesOf(manifest({}, ['rides', 'gcal'])).gcal).toBe(true);
+    expect(modulesOf(manifest({}, ['rides']), { modules: { gcal: true } }).gcal).toBe(true);
+    expect(MODULES.find((m) => m.key === 'gcal')?.label).toBe('Google-Kalender');
   });
 
   it('ausgeschaltete Anhänge lassen sich sofort wieder einschalten (Manifest noch ohne „attachments“ in modules)', () => {

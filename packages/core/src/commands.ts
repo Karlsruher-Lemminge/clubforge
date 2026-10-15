@@ -15,6 +15,9 @@ export type MessageTtlDays = 1 | 7 | 30 | 90 | 365;
 export type CommitmentStatus = 'going' | 'maybe' | 'declined';
 /** Benachrichtigungsstufe je Unterhaltung; null = Standard der Art (F-NOT-02 AK2) */
 export type NotifyLevel = 'all' | 'mentions' | 'muted';
+/** Mail-Zusammenfassung: täglich 07:00, wöchentlich Montag 07:00 oder aus; Standard wöchentlich (F-NOT-01) */
+export type DigestFrequency = 'off' | 'daily' | 'weekly';
+export const DIGEST_DEFAULT: DigestFrequency = 'weekly';
 export type RudelVisibility = 'open' | 'request' | 'private';
 export type RudelRole = 'member' | 'admin';
 export const CAPABILITIES = ['EVENT_CREATE', 'TOPIC_CREATE', 'CHANNEL_POST', 'POLL_CREATE', 'NEWS_POST', 'MENTION_ALL'] as const;
@@ -88,6 +91,10 @@ export interface CommandPayloads {
   /** Je Kanal true/false oder null = Standard der Regel-Matrix; alles null löscht die Abweichung */
   'notification_pref.set': { event_type: string; push: boolean | null; mail: boolean | null; bell: boolean | null };
   'notification_quiet_hours.set': { enabled: boolean; start: string; end: string };
+  /** Mail-Zusammenfassung (F-NOT-01), offline */
+  'notification_digest.set': { frequency: DigestFrequency };
+  /** Onboarding erledigt oder übersprungen (F-AUTH-04), offline */
+  'onboarding.done': Record<string, never>;
   'rudel_notification_pref.set': { rudel_id: string; subscribe_new_topics: boolean };
   /** `reminder_min`: null = Standard (2 h), 0 = aus */
   'event_notification_pref.set': { event_id: string; notify_new_occurrences: boolean; reminder_min: number | null };
@@ -1077,6 +1084,37 @@ export async function setNewsReaction(db: AbstractPowerSyncDatabase, me: string,
       await tx.execute('DELETE FROM news_reaction WHERE id = ?', [id]);
     }
     await enqueue(tx, 'news.set_reaction', { news_post_id: newsPostId, emoji, on }, newsPostId);
+  });
+}
+
+// ---------------------------------------------------------------- Mail-Zusammenfassung und Onboarding (F-NOT-01, F-AUTH-04)
+
+async function upsertSetting(tx: Transaction, me: string, column: 'digest' | 'onboarded_at', value: string) {
+  const id = stableId('member_setting', me);
+  if (await tx.getOptional('SELECT id FROM member_setting WHERE id = ?', [id])) {
+    await tx.execute(`UPDATE member_setting SET ${column} = ?, updated_at = ? WHERE id = ?`, [value, nowIso(), id]);
+  } else {
+    // Standardwerte wie auf dem Server (Ruhezeit 22–7 an, Digest wöchentlich)
+    await tx.execute(
+      `INSERT INTO member_setting (id, member_id, quiet_enabled, quiet_from, quiet_to, digest, onboarded_at, updated_at) VALUES (?, ?, 1, '22:00', '07:00', ?, ?, ?)`,
+      [id, me, column === 'digest' ? value : DIGEST_DEFAULT, column === 'onboarded_at' ? value : null, nowIso()],
+    );
+  }
+}
+
+/** Häufigkeit der Mail-Zusammenfassung setzen, auch offline. */
+export async function setDigest(db: AbstractPowerSyncDatabase, me: string, frequency: DigestFrequency) {
+  await db.writeTransaction(async (tx) => {
+    await upsertSetting(tx, me, 'digest', frequency);
+    await enqueue(tx, 'notification_digest.set', { frequency }, stableId('member_setting', me));
+  });
+}
+
+/** Onboarding als erledigt merken (auch beim Überspringen), auch offline. */
+export async function finishOnboarding(db: AbstractPowerSyncDatabase, me: string) {
+  await db.writeTransaction(async (tx) => {
+    await upsertSetting(tx, me, 'onboarded_at', nowIso());
+    await enqueue(tx, 'onboarding.done', {}, stableId('member_setting', me));
   });
 }
 

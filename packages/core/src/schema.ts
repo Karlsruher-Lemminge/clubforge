@@ -265,7 +265,17 @@ const notification_pref = new Table(
 );
 
 /** Eigene Ruhezeit (F-NOT-04); fehlt die Zeile, gilt 22:00–07:00. */
-const member_setting = new Table({ member_id: column.text, quiet_enabled: column.integer, quiet_from: column.text, quiet_to: column.text, updated_at: column.text });
+const member_setting = new Table({
+  member_id: column.text,
+  quiet_enabled: column.integer,
+  quiet_from: column.text,
+  quiet_to: column.text,
+  /** Mail-Zusammenfassung: off | daily | weekly (F-NOT-01); ohne Zeile wöchentlich */
+  digest: column.text,
+  /** Onboarding erledigt oder übersprungen (F-AUTH-04) */
+  onboarded_at: column.text,
+  updated_at: column.text,
+});
 
 /** Pro Rudel: neue Themen abonnieren (F-NOT-02 AK3). */
 const rudel_notification_pref = new Table(

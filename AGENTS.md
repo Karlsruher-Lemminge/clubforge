@@ -120,6 +120,14 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Tests: `test_delivery.py` legt Aufträge eine Stunde in der Zukunft an und lässt den Job mit vorgegebener Uhr laufen;
   der Worker des Stacks fasst sie so nicht an. pytest und E2E nie gleichzeitig laufen lassen: beide ändern die
   Einstellungen derselben Testpersonen.
+- Mail-Zusammenfassung (`digest.py`, Migration `0029`): eine Zeile in `notification_delivery` mit `rule_key = 'digest'`,
+  `tag` = Zeitraum (`daily:2026-10-15`, `weekly:2026-W42`), ID `stable("digest", person, tag)`, Inhalt als JSON im `body`;
+  die Mail baut erst der Zustell-Job (`mail.build_digest_mail`). Leere Zusammenfassungen stehen als `suppressed`/`empty`
+  da, damit der Zeitraum erledigt ist. Inhalt nur, was die Person sieht: der Worker hat BYPASSRLS, `digest.collect` setzt
+  deshalb `app.member_id` und prüft mit denselben Ausdrücken wie die RLS (`cf_visible_*`, `cf_my_conversation_ids`,
+  `participant_ids` der Nachricht). Die Spike-Funktionen `cf_can_see_*` gibt es seit `0029` nicht mehr; für
+  Sichtbarkeit im Worker diesen Weg nehmen. Texte selbstlöschender Nachrichten nie. Angelegt in Stücken (`CHUNK`), nach
+  dem Versand leert `housekeeping` den Inhalt. Tests lassen `create_digests` mit fester Uhr in der Zukunft laufen.
 
 ### Neuigkeiten (Migration `0016`)
 
@@ -176,6 +184,9 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Profilbilder nur aktiver Mitglieder (`aud_club` folgt `member.status`, Trigger `member_attachments`).
 - Aufrufbare DEFINER-Funktionen: `REVOKE ALL … FROM PUBLIC, cf_api, cf_worker` (die Standardrechte aus initdb geben
   sonst allen alles), dann `GRANT EXECUTE` nur an cf_api für das, was die API aufruft.
+- Allgemein (Härtung in `0029`): Keine DEFINER-Funktion in public darf PUBLIC oder einer anderen Rolle als Eigentümer,
+  cf_api und cf_worker gehören; eine neue Migration mit DEFINER-Funktion entzieht PUBLIC selbst
+  (`REVOKE EXECUTE … FROM PUBLIC`). `tests/test_definer_grants.py` prüft das für alle. PowerSync ruft keine Funktion auf.
 
 ### Vereinskonfiguration und Module (Migration `0023`)
 
@@ -358,6 +369,18 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   Modul `integrations` ist standardmäßig aus (`club_config.DEFAULT_OFF`, in core `DEFAULT_OFF`): `module_on` sperrt API
   und Verwaltung (404), Consumer und Webhook-Faden; `ext.action` steht in `MODULE_COMMANDS`. Tests schalten es in
   `test_integrations.py` selbst ein, die Seeds `integrations` und `e2e` ebenso.
+- Onboarding (Migration `0029`): `member_setting.onboarded_at` (einmalig, `onboarding.done` behält den ersten Zeitpunkt).
+  `OnboardingGate` auf der Startseite leitet erst nach dem ersten Sync nach `/willkommen`. Seed und Migration setzen es für
+  bestehende Personen; Tests und E2E mit neuen Mitgliedern landen sonst in der Einführung.
+- Google-Kalender (`gcal.py`, Migration `0029`): Tabellen `gcal_*` nur für Vereins-Admins (RLS), nicht im Sync. Der Consumer
+  `gcal` stellt Einzeltermine in `gcal_queue`, `gcal_once` überträgt sie (Google-ID = Einzeltermin-ID in Hex, idempotent
+  über `gcal_mapping`). Die API sieht unter RLS nicht alle Termine; Änderungen an der Konfiguration setzen deshalb
+  `last_full_sync_at = NULL`, und der Worker gleicht alles neu ab. Google läuft im eigenen Faden des Workers
+  (`gcal.loop`) und nie innerhalb einer Datenbank-Transaktion (`plan` lesen, senden, Ergebnis neu schreiben). Im Stack
+  bleibt `gcal_config.enabled` in Tests aus, und ein Merker `purge_requested_at` nie zusammen mit einem Schlüssel, damit
+  der laufende Worker nie Google anspricht; Tests nutzen einen Fake mit eigenem `Client`. Modul `gcal` ist
+  standardmäßig aus (`club_config.DEFAULT_OFF`): Router mit `module_gate`, `enabled` und `Config.usable` prüfen es,
+  `purge_once` nicht. `test_gcal.py` schaltet es selbst ein, der Stack-Seed nicht.
 
 ### IDs und Zeit
 

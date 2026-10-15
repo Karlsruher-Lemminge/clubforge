@@ -579,6 +579,7 @@ def test_blocked_people_do_not_ride_together(client, owner):
         assert (r.status_code, code(r), r.json()["detail"]) == (403, "ride_unavailable",
                                                                 "Mitfahren ist bei dieser Fahrt nicht möglich")
         ok(join(client, OLE, rid))
+        wait_dispatched(owner, rid)  # der Empfänger-Check liest die Blockade beim Verteilen, nicht beim Einsteigen
         with owner.begin() as c:
             c.execute(text("INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (:i, :a, :b)"),
                       {"i": uuid7(), "a": TOM, "b": OLE})

@@ -69,6 +69,21 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Hinweise oder mit `deploy/maintenance.sh`), auf Wunsch mit Eintrag in der Glocke. Die Geräte zeigen ab 48 Stunden vorher
   einen Hinweis und während der Wartung „Wartungsarbeiten im Gange“, auch ohne Verbindung; Änderungen warten so lange in der
   Warteschlange. Dazu Systemhinweise mit Text, Stufe und Ablauf. `update.sh --announce 10m` kündigt ein Update vorher an.
+- **Mail-Zusammenfassung.** Wer möchte, bekommt täglich (morgens) oder wöchentlich (montags) eine Mail mit den
+  nächsten Terminen und der eigenen Antwort, neuen Terminen der eigenen Rudel, Neuigkeiten, Mitfahrten, offenen Umfragen
+  und ungelesenen Nachrichten je Unterhaltung. Ohne Inhalt geht keine Mail raus; Texte selbstlöschender Nachrichten
+  stehen nie darin. Einstellbar unter Profil › Benachrichtigungen (Standard: wöchentlich), abbestellbar direkt aus der Mail.
+- **Einführung beim ersten Login:** Begrüßung, Rudel entdecken und beitreten, Benachrichtigungen erlauben,
+  Verhaltensregeln bestätigen (falls nötig) und Mail-Zusammenfassung wählen. Jeder Schritt lässt sich überspringen;
+  unter Profil › „Einführung erneut ansehen“ jederzeit wieder aufrufbar.
+- **Teilnehmerliste exportieren:** Verantwortliche eines Termins und Admins seiner Rudel laden im Termin eine CSV-Datei
+  für Excel (Name, Status, Warteliste, Kommentar, Gäste als „Gast von …“, Mitfahrt). Nur online; jeder Export wird
+  protokolliert.
+- **Google-Kalender (optional):** Termine an den Verein gehen automatisch in einen gemeinsamen Google-Kalender des
+  Vereins, Termine offener Rudel nur in Kalender, die dem Rudel oder seiner Abteilung ausdrücklich zugeordnet sind.
+  Private Termine und Namen von Teilnehmenden nie. Beim Ausschalten lässt sich alles Übertragene aus Google entfernen.
+  Das Modul ist standardmäßig aus (Verwaltung › Module). Einrichtung durch Vereins-Admins in der App, Anleitung in
+  [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md).
 - **Integrationen.** Vereins-Admins legen unter „Profil › Integrationen“ Dienstkonten für externe Werkzeuge an: mit
   Rechten (Termine lesen, Mitglieder mit ihren freigegebenen Feldern lesen, Benachrichtigungen senden, eigene Daten
   schreiben), auf Wunsch auf ein Rudel beschränkt, mit Tokens, die nur einmal angezeigt werden, ablaufen und sich

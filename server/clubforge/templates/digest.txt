@@ -1,0 +1,19 @@
+{{ title }}
+{% for g in groups %}
+
+{{ g.heading }}
+{% for it in g.entries %}
+- {{ it.title }}{% if it.sub %}
+  {{ it.sub }}{% endif %}
+
+  {{ it.url }}
+{% endfor %}
+{% endfor %}
+
+In der App öffnen: {{ open_url }}
+
+--
+{{ club }}
+Du bekommst diese Zusammenfassung, weil die Mail-Zusammenfassung an ist.
+Einstellungen ändern: {{ settings_url }}
+Diese Mails abbestellen: {{ unsubscribe_url }}

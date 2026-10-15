@@ -58,6 +58,7 @@ def db_is_occurrence_responsible(conn: Connection, m: UUID, occurrence_id: UUID)
 
 # ---------------------------------------------------------------- Referenzmodell
 
+GCAL_TABLES = ["gcal_config", "gcal_target", "gcal_mapping", "gcal_queue"]
 TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_invitee", "event_responsible",
           "occurrence", "occurrence_stats", "commitment", "conversation", "message", "message_reaction",
           "notification", "department", "club_role", "member_role", "rudel_join_request",
@@ -81,7 +82,9 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Adressen aus der Mitgliederquelle (Migration 0024)
           "member_email",
           # Löschanfragen und Datenexporte (Migration 0027)
-          "deletion_request", "export_job"]
+          "deletion_request", "export_job",
+          # Google-Kalender-Abgleich (Migration 0029): nur Vereins-Admins, nie im Sync
+          *GCAL_TABLES]
 INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
@@ -485,6 +488,7 @@ class Visibility:
             "club_rules": set(r["club_rules"]),
             "rules_acceptance": {i for i, x in r["rules_acceptance"].items() if x["member_id"] == m},
             "audit_log": set(r["audit_log"]) if self.is_club_admin(m) else set(),
+            **{t: set(r[t]) if self.is_club_admin(m) else set() for t in GCAL_TABLES},
             "news_post": {i for i in r["news_post"] if self.news(m, i)},
             "news_post_rudel": {i for i, x in r["news_post_rudel"].items() if self.news(m, x["news_post_id"])},
             "news_reaction": {i for i, x in r["news_reaction"].items() if self.news(m, x["news_post_id"])},

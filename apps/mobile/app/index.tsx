@@ -14,6 +14,7 @@ import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, Scr
 import { useAllTerms, useModule, useModules } from '../src/club-config';
 import { NewsSection } from '../src/ui/news';
 import { ExtCards } from '../src/ui/extensions';
+import { OnboardingGate } from '../src/ui/onboarding';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
 import { RouteBadge } from '../src/ui/occurrence-attachments';
 import { RideHint } from '../src/ui/rides';
@@ -53,6 +54,7 @@ export default function Calendar() {
           </>
         }
       />
+      <OnboardingGate />
       <RulesPrompt />
       {modules.news ? <NewsSection /> : null}
       {modules.integrations ? <ExtCards /> : null}

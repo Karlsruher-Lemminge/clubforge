@@ -343,6 +343,8 @@ export const Q_UNREAD_NOTIFICATIONS = `SELECT count(*) AS n FROM notification WH
 /** Eigene Abweichungen von der Regel-Matrix und die Ruhezeit (Profil › Benachrichtigungen). */
 export const Q_NOTIFICATION_PREFS = `SELECT event_type, push, mail, bell FROM notification_pref WHERE member_id = ?1`;
 export const Q_QUIET_HOURS = `SELECT quiet_enabled, quiet_from, quiet_to FROM member_setting WHERE member_id = ?1`;
+/** Mail-Zusammenfassung und Onboarding-Merker (F-NOT-01, F-AUTH-04) */
+export const Q_MY_SETTING = `SELECT digest, onboarded_at FROM member_setting WHERE member_id = ?1`;
 /** Rudel-Einstellung „neue Themen abonnieren“. */
 export const Q_RUDEL_NOTIFICATION_PREF = `SELECT subscribe_new_topics FROM rudel_notification_pref WHERE member_id = ?1 AND rudel_id = ?2`;
 /** Termin-Einstellungen: neue Termine der Serie, Erinnerungsvorlauf. */
@@ -562,6 +564,19 @@ export const Q_NEWS_TARGETS = `
 /** Darf ich „Wichtig“ verschicken (Vereinsrolle mit Freigabe)? Nur Hinweis; die Empfängerzahl kommt vom Server. */
 export const Q_MAY_SEND_IMPORTANT = `
   SELECT count(*) AS n FROM member_role mr JOIN club_role r ON r.id = mr.club_role_id WHERE mr.member_id = ?1 AND r.may_send_important = 1`;
+
+/**
+ * Darf ich die Teilnehmerliste exportieren (F-RSVP-05 AK2, § 4.3)? Verantwortliche des Termins oder Einzeltermins und
+ * Admins eines Rudels des Termins (nicht bei Teilnehmerliste nur für Verantwortliche); nur Hinweis für den Knopf, die
+ * Prüfung macht der Server.
+ */
+export const Q_CAN_EXPORT_PARTICIPANTS = `
+  SELECT ((SELECT count(*) FROM event_responsible er WHERE er.event_id = o.event_id AND er.member_id = ?2)
+          + (SELECT count(*) FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)
+          + (SELECT count(*) FROM json_each(coalesce(e.rudel_ids, '[]')) r
+               JOIN rudel_membership rm ON rm.rudel_id = r.value AND rm.member_id = ?2 AND rm.role = 'admin'
+             WHERE e.participants_visibility <> 'responsible')) > 0 AS may_export
+  FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = ?1`;
 
 // ---------------------------------------------------------------- Integrationen (SPEC-plattform § 4.4)
 

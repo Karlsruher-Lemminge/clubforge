@@ -12,7 +12,12 @@ test('Rechte: Pia und Mia sehen unterschiedliche Termine', async ({ browser }) =
   await expect(card(mia.page, 'Schwimmtraining').first()).toBeVisible();
   await expect(card(pia.page, 'Kassenprüfung').first()).toBeVisible();
   await expect(card(mia.page, 'Kassenprüfung')).toHaveCount(0);
-  await expect(pia.page.getByText('Schwimmtraining', { exact: true })).toHaveCount(0);
+  // Schwimmtraining (Rudel Schwimmen) nicht als eigener Termin. Sichtbar höchstens über ihre Mitfahrt aus dem Seed
+  // („schwimmen-ehemals“, Migration 0019); diese Karte trägt den Hinweis „Du fährst …“, je nach Datum im Ausschnitt
+  const swim = pia.page
+    .locator('[data-testid^="occ-"]')
+    .filter({ has: pia.page.getByText('Schwimmtraining', { exact: true }) });
+  await expect(swim.filter({ hasNotText: 'Du fährst' })).toHaveCount(0);
   await expect(card(mia.page, 'Wettkampfbesprechung')).toHaveCount(0);
   // Vereinstermin für alle, gelöschter Termin für niemanden
   for (const s of [mia, pia]) {

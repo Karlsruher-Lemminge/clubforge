@@ -12,7 +12,7 @@ import { useMe, useSession } from '../src/session';
 import { FAMILY, FS } from '../src/ui/fonts';
 import { ClubLinks } from '../src/ui/club-links';
 import { ExtMenu } from '../src/ui/extensions';
-import { Bell, Download, Flag, Info, Pencil, Plug, Settings, Shield, Smartphone, Trash2, Users, Wrench } from '../src/ui/icons';
+import { Bell, CalendarDays, Download, Flag, Info, Pencil, Plug, Settings, Shield, Smartphone, Trash2, Users, Wrench } from '../src/ui/icons';
 import { Avatar, Button, Group, ListRow, Screen, Section, Segmented, Text } from '../src/ui/kit';
 import { useTheme } from '../src/ui/theme';
 
@@ -27,6 +27,7 @@ export default function Profile() {
   const admin = useIsClubAdmin();
   const ical = useModule('ical');
   const integrations = useModule('integrations');
+  const gcal = useModule('gcal');
   const me = useMe();
   const { auth, logout, removeClub } = useSession();
   const { multi, active } = useClubs();
@@ -147,6 +148,13 @@ export default function Profile() {
 
         <Group testID="profile-about">
           <ListRow
+            testID="profile-onboarding-open"
+            icon={Info}
+            title="Einführung erneut ansehen"
+            subtitle="Anzeigename, Beitreten, Benachrichtigungen, Mail-Zusammenfassung und Kalender in wenigen Schritten."
+            onPress={() => router.push('/willkommen' as never)}
+          />
+          <ListRow
             testID="profile-about-open"
             icon={Info}
             title="Über die App"
@@ -201,6 +209,15 @@ export default function Profile() {
               subtitle="Anfragen „Konto und Daten löschen“ von Mitgliedern."
               onPress={() => router.push('/admin/loeschanfragen')}
             />
+            {gcal ? (
+              <ListRow
+                testID="profile-admin-gcal"
+                icon={CalendarDays}
+                title="Google-Kalender"
+                subtitle="Termine automatisch in die Google-Kalender des Vereins übertragen."
+                onPress={() => router.push('/admin/google-kalender' as never)}
+              />
+            ) : null}
           </Group>
         ) : null}
 

@@ -53,10 +53,10 @@ def test_defaults_are_todays_branding(cfg):
     # weitere Begriffe mit neutralem Standard (SPEC-plattform § 2)
     assert (terms["event.one"], terms["event.other"], terms["event.gender"]) == ("Termin", "Termine", "m")
     assert {k.split(".")[0] for k in terms} == {"group", "department", "member", "event", "channel", "topic"}
-    # alle Module an außer denen, die standardmäßig aus sind (Integrationen); Anhänge nur mit S3
+    # alle Module an außer denen, die standardmäßig aus sind (Integrationen, Google-Kalender); Anhänge nur mit S3
     assert m["modules"] == [x for x in club_config.MODULES
                             if x not in club_config.unavailable() and x not in club_config.DEFAULT_OFF]
-    assert "integrations" not in m["modules"]
+    assert "integrations" not in m["modules"] and "gcal" not in m["modules"]
     assert m["unavailable"] == ([] if settings.s3.enabled else ["attachments"])
     assert m["min_app_version"] == "0.1.0"
     assert re.fullmatch(r"\d+\.\d+\.\d+", m["server_version"])
@@ -84,6 +84,8 @@ def test_values_from_environment(monkeypatch, cfg):
     assert m["modules"] == ["rides", "news"] and m["min_app_version"] == "1.2.0"
     monkeypatch.setenv("CF_MODULES", "rides, integrations")
     assert manifest.build_manifest(dataclasses.replace(cfg, club=Club()), OIDC)["modules"] == ["rides", "integrations"]
+    monkeypatch.setenv("CF_MODULES", "rides, gcal")
+    assert manifest.build_manifest(dataclasses.replace(cfg, club=Club()), OIDC)["modules"] == ["rides", "gcal"]
 
 
 def test_old_module_list_switches_nothing_off(monkeypatch, cfg):
@@ -91,6 +93,7 @@ def test_old_module_list_switches_nothing_off(monkeypatch, cfg):
     monkeypatch.setenv("CF_MODULES", "events,rudel,chat,directory,notifications")
     m = manifest.build_manifest(dataclasses.replace(cfg, club=Club()), OIDC)
     assert "rides" in m["modules"] and "polls" in m["modules"] and "integrations" not in m["modules"]
+    assert "gcal" not in m["modules"]
 
 
 def test_database_before_environment(monkeypatch, cfg):
