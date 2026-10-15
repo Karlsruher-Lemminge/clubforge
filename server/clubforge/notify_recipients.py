@@ -501,7 +501,8 @@ def poll_new(ctx: Ctx) -> Iterable[Notice]:
 
 
 def _news(ctx: Ctx):
-    """Die veröffentlichte Neuigkeit und ihre Zielgruppe (ohne verfassende Person, das macht `deliver`)."""
+    """Die veröffentlichte Neuigkeit, ihre Zielgruppe (ohne verfassende Person, das macht `deliver`) und der Text als
+    Klartext, einmal je Neuigkeit (nicht je Person)."""
     if "news" in ctx.cache:
         return ctx.cache["news"]
     post = ctx.conn.execute(
@@ -514,24 +515,27 @@ def _news(ctx: Ctx):
                                  {"n": post.id}).scalars().all()
         members = sorted(ctx.conn.execute(text("SELECT cf_news_audience(:a, CAST(:r AS uuid[]))"),
                                           {"a": post.audience, "r": list(rudel)}).scalars(), key=str)
-    ctx.cache["news"] = (post, members)
+    ctx.cache["news"] = (post, members, plain_text(post.body) if post is not None else "")
     return ctx.cache["news"]
 
 
 def news_new(ctx: Ctx) -> Iterable[Notice]:
-    post, members = _news(ctx)
+    post, members, plain = _news(ctx)
     if post is None or post.important:
         return
+    snippet = _snippet(plain)
     for m in members:
-        snippet = _snippet(plain_text(post.body))
         yield Notice(m, f"Neuigkeit: {post.title}", f"{post.author}: {snippet}" if snippet else f"von {post.author}",
                      f"/neuigkeiten/{post.id}")
 
 
 def news_important(ctx: Ctx) -> Iterable[Notice]:
-    """„Wichtig“: Mail an alle in der Zielgruppe (die Regel erzwingt sie); der Text steht vollständig in der Mail."""
-    post, members = _news(ctx)
+    """„Wichtig“: Mail an alle in der Zielgruppe (die Regel erzwingt sie); der Text steht vollständig in der Mail,
+    Glocke und Push bekommen den Anfang."""
+    post, members, plain = _news(ctx)
     if post is None or not post.important:
         return
     for m in members:
-        yield Notice(m, f"Wichtig: {post.title}", plain_text(post.body)[:1000] or None, f"/neuigkeiten/{post.id}")
+        yield Notice(m, f"Wichtig: {post.title}", _snippet(plain) or None, f"/neuigkeiten/{post.id}",
+                     mail_body=plain or None)
+

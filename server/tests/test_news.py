@@ -6,6 +6,7 @@ der Worker des Stacks die Zustellaufträge nicht anfasst. Die zeitgesteuerte Ver
 `publish_due` und den Worker. Alle Neuigkeiten der Tests heißen „Pytest-…“ und werden am Ende gelöscht.
 """
 
+import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import UUID
@@ -13,9 +14,10 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from clubforge import notify_recipients
 from clubforge.chats import news_chat_id
 from clubforge.ids import stable, uuid7
-from clubforge.mail import unsubscribe_token
+from clubforge.mail import build_mail, unsubscribe_token
 from clubforge.news import plain_text, publish_due
 from clubforge.notify import notifications
 
@@ -416,3 +418,44 @@ def test_audience_locked_after_publishing(client, owner):
     ok(cmd(client, ADA, "news.update", {**upd, "audience": "rudel", "rudel_ids": [str(KASSE)]}))
     assert row(owner, nid).title == "Pytest-fest"
     wait_dispatched(owner, nid)  # Glocken vor dem Aufräumen am Ende
+
+
+def test_plain_text_is_linear():
+    """Ungünstiger Text (viele `_`, `[`, Link-Anfänge) darf den Worker nicht aufhalten: 10.000 Zeichen in
+    Millisekunden."""
+    for bad in ("_a " * 3400, "[" * 10_000, "[a](" * 2500, "*a" * 5000):
+        t = time.perf_counter()
+        plain_text(bad)
+        assert time.perf_counter() - t < 0.1, bad[:8]
+
+
+def test_plain_text_once_per_news(owner, monkeypatch):
+    calls = []
+    monkeypatch.setattr(notify_recipients, "plain_text", lambda s: calls.append(s) or plain_text(s))
+    nid = insert_published(owner, TOM, "rudel", [SCHWIMMEN])
+    run(owner, nid, TOM)
+    assert len(calls) == 1
+
+
+def test_important_mail_has_the_full_text(owner):
+    nid = insert_published(owner, ADA, "rudel", [KASSE], important=True)
+    body = "Bitte lesen. " + "Viel Text. " * 400  # rund 4.400 Zeichen
+    with owner.begin() as c:
+        c.execute(text("UPDATE news_post SET body = :b WHERE id = :n"), {"b": body, "n": nid})
+    run(owner, nid, ADA)
+    with owner.connect() as c:
+        rows = c.execute(text("SELECT channel, body FROM notification_delivery WHERE target_url = :u"),
+                         {"u": f"/neuigkeiten/{nid}"}).all()
+        bell = c.execute(text("SELECT body FROM notification WHERE target_url = :u LIMIT 1"),
+                         {"u": f"/neuigkeiten/{nid}"}).scalar_one()
+    mails = [r.body for r in rows if r.channel == "mail"]
+    assert mails and all(m == body.strip() for m in mails)
+    assert len(bell) <= 140 and all(len(r.body) <= 140 for r in rows if r.channel == "push")
+    msg = build_mail(to="x@example.org", member_id=PIA, rule_key="news_important", title="Wichtig: x", body=mails[0],
+                     target_url=f"/neuigkeiten/{nid}")
+    txt = msg.get_body(("plain",)).get_content()
+    assert "Viel Text. Viel Text." in txt and txt.count("Viel Text.") == 400 and "In der App ansehen" in txt
+    # Andere Regeln kürzen, mit Hinweis
+    txt = build_mail(to="x@example.org", member_id=PIA, rule_key="mention", title="t", body=body,
+                     target_url="/").get_body(("plain",)).get_content()
+    assert "… weiter in der App" in txt and txt.count("Viel Text.") < 100

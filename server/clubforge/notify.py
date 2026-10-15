@@ -83,8 +83,10 @@ def deliver(conn: Connection, source: UUID, rule: Rule, notices: list[Notice], n
                         ON CONFLICT (id) DO NOTHING"""),
                 {"id": stable("delivery", source, n.member_id, rule.key, d.channel), "m": n.member_id, "nid": bell_id,
                  "k": rule.key, "ch": d.channel, "pr": n.priority, "st": d.status, "re": d.reason, "nb": d.not_before,
-                 "ti": n.title, "b": None if n.no_preview else n.body, "u": n.url, "msg": n.message_id,
-                 "conv": n.conversation_id, "tag": n.tag, "unread": rule.only_if_unread and d.channel == "mail",
+                 "ti": n.title,
+                 "b": None if n.no_preview else (n.mail_body if d.channel == "mail" and n.mail_body else n.body),
+                 "u": n.url, "msg": n.message_id, "conv": n.conversation_id, "tag": n.tag,
+                 "unread": rule.only_if_unread and d.channel == "mail",
                  "bt": n.bundle_title})
             created += res.rowcount
         created += fresh

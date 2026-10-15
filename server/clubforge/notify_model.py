@@ -60,6 +60,7 @@ class Notice:
     bundle_title: str | None = None
     no_preview: bool = False  # Unterhaltung mit Frist: kein Nachrichtentext in Push und Mail
     bundle: str | None = None  # Glocke: ein Eintrag je Schlüssel, der aktualisiert wird (Reaktionen)
+    mail_body: str | None = None  # eigener, längerer Text nur für die Mail („Wichtig“: der ganze Text), sonst `body`
 
 
 @dataclass(frozen=True)

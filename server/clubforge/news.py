@@ -352,10 +352,12 @@ def publish_due(now: datetime | None = None, *, only: list[UUID] | None = None) 
 
 
 def plain_text(md: str) -> str:
-    """Markdown-light als Klartext für Push, Glocke und Mail: Auszeichnungen weg, Links als „Text (Adresse)“."""
-    s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r"\1 (\2)", md)
+    """Markdown-light als Klartext für Push, Glocke und Mail: Auszeichnungen weg, Links als „Text (Adresse)“.
+    Link-Text, Adresse und Kursiv enden spätestens an der nächsten Zeile, `[` bzw. `*`/`_`: sonst sucht jede öffnende
+    Klammer bzw. jedes `_` den Rest des Textes ab (quadratisch, ≈1 s je 10.000 Zeichen im Worker)."""
+    s = re.sub(r"\[([^\[\]\n]+)\]\(([^)\s\[]+)\)", r"\1 (\2)", md)
     s = re.sub(r"(\*\*|__)(.+?)\1", r"\2", s)
-    s = re.sub(r"(?<![\w*])[*_](?!\s)(.+?)(?<!\s)[*_](?![\w*])", r"\1", s)
+    s = re.sub(r"(?<![\w*])[*_](?!\s)([^*_\n]+?)(?<!\s)[*_](?![\w*])", r"\1", s)
     s = re.sub(r"^\s{0,3}#{1,3}\s+", "", s, flags=re.M)
     s = re.sub(r"^\s*[-*]\s+", "• ", s, flags=re.M)
     return s.strip()

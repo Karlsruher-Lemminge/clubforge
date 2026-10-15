@@ -134,13 +134,26 @@ def _one_line(s: str, n: int) -> str:
     return re.sub(r"\s+", " ", s).strip()[:n]
 
 
+# Mails mit dem ganzen Text („Wichtig“, F-NEWS-02); sonst gekürzt mit Hinweis auf die App
+FULL_TEXT = {"news_important"}
+BODY_MAX, FULL_TEXT_MAX = 1000, 10_000
+
+
+def _mail_body(rule_key: str, body: str | None) -> str:
+    b = (body or "").strip()
+    if rule_key in FULL_TEXT:
+        return b[:FULL_TEXT_MAX]
+    return b if len(b) <= BODY_MAX else b[:BODY_MAX].rstrip() + " … weiter in der App"
+
+
 def build_mail(*, to: str, member_id: UUID, rule_key: str, title: str, body: str | None, target_url: str | None
                ) -> EmailMessage:
     """Eine Benachrichtigungs-Mail (Text und HTML). Titel und Text stammen teils aus Nachrichten anderer Personen:
     Kopfzeilen bekommen sie nur einzeilig, im HTML werden sie maskiert."""
     path = target_url if target_url and target_url.startswith("/") else "/"
     ctx = {
-        "club": settings.club_name, "title": _one_line(title, 200), "body": (body or "").strip()[:1000],
+        "club": settings.club_name, "title": _one_line(title, 200), "body": _mail_body(rule_key, body),
+        "open_label": "In der App ansehen" if rule_key in FULL_TEXT else "In der App öffnen",
         "preheader": _one_line(body or title, 120), "open_url": settings.public_url + path,
         "settings_url": settings.public_url + "/profil/benachrichtigungen",
         "unsubscribe_url": unsubscribe_url(member_id, rule_key),
