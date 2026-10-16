@@ -74,13 +74,26 @@ export default function AdminClub() {
                   <View style={{ flex: 1 }}>
                     <TextField testID={`brand-${c.key}`} label={c.label} help={c.help} value={v} placeholder={shown} onChangeText={(x) => setColor(c.key, x)} maxLength={7} autoCapitalize="none" />
                   </View>
-                  <View style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: shown, borderWidth: 1, borderColor: t.border, marginBottom: 26 }} />
+                  {Platform.OS === 'web' ? (
+                    // Farbauswahl des Browsers statt nur Hex-Code tippen; das Feld daneben bleibt für genaue Werte
+                    createElement('input', {
+                      type: 'color',
+                      value: shown.length === 7 ? shown : '#000000',
+                      title: `${c.label} auswählen`,
+                      'aria-label': `${c.label} auswählen`,
+                      'data-testid': `brand-picker-${c.key}`,
+                      onChange: (e: { target: { value: string } }) => setColor(c.key, e.target.value),
+                      style: { width: 44, height: 44, padding: 0, border: `1px solid ${t.border}`, borderRadius: 8, background: 'none', cursor: 'pointer', marginBottom: 26 },
+                    })
+                  ) : (
+                    <View style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: shown, borderWidth: 1, borderColor: t.border, marginBottom: 26 }} />
+                  )}
                 </View>
               </View>
             );
           })}
         </View>
-        {badColor ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{`${badColor.label}: bitte als #rrggbb angeben.`}</Text> : null}
+        {badColor ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{`${badColor.label}: bitte eine Farbe auswählen oder als Code wie #1a73e8 angeben.`}</Text> : null}
         {brand.primary && isColor(brand.primary) && contrast(brand.primary, '#ffffff') < 3 ? (
           <Hint>Die Hauptfarbe ist sehr hell. Für lesbaren Text dunkelt die App sie bei Schrift und Schaltflächen selbst nach.</Hint>
         ) : null}
@@ -92,7 +105,7 @@ export default function AdminClub() {
 
       <Section title="Logos" testID="brand-logos">
         <Hint>
-          PNG, JPEG, WebP, ICO oder ein einfaches SVG (ohne Skripte, Editor-Daten und Verweise nach außen), höchstens 512 KB. Farben und Logos gehen beim Speichern auch an die Anmeldeseite, dort aber nur PNG, JPEG und WebP: Bei SVG oder ICO zeigt sie das Logo aus der Installation bzw. keins. Die Anmeldeseite zeigt Änderungen nach spätestens etwa einer Stunde, sofort nach einem Neustart des Dienstes zitadel-login.
+          PNG, JPEG, WebP, ICO oder ein einfaches SVG (ohne Skripte, Editor-Daten und Verweise nach außen), höchstens 512 KB. Farben und Logos gehen beim Speichern auch an die Anmeldeseite, dort aber nur PNG, JPEG und WebP: Bei SVG oder ICO zeigt sie das Logo aus der Installation bzw. keins. Die Anmeldeseite zeigt Änderungen nach spätestens etwa einer Stunde, sofort, wenn die Technik die Anmeldeseite neu startet.
         </Hint>
         {LOGOS.map((l) => (
           <Card key={l.key}>

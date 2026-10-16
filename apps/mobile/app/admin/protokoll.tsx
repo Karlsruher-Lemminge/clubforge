@@ -77,9 +77,67 @@ const ACTION: Record<string, string> = {
 const SPANS = { d7: 7, d30: 30, y1: 365, all: 0 } as const;
 type Span = keyof typeof SPANS;
 const PAGE = 50;
-const MONO = 'monospace';
 
-const json = (v: unknown) => (v === null || v === undefined ? '–' : JSON.stringify(v, null, 1));
+/** Feldnamen aus `before`/`after` (Server: club_admin.py, moderation.py) */
+const FIELD: Record<string, string> = {
+  name: 'Name',
+  description: 'Beschreibung',
+  show_in_profile: 'im Profil zeigen',
+  may_send_important: 'darf „Wichtig“ senden',
+  address: 'Adresse',
+  lat: 'Breitengrad',
+  lon: 'Längengrad',
+  archived_at: 'archiviert',
+  admin: 'Vereins-Admin',
+  blocked: 'gesperrt',
+  reason: 'Grund',
+  sessions: 'beendete Sitzungen',
+  members: 'Personen mit der Rolle',
+  status: 'Status',
+  outcome: 'Ergebnis',
+  removed: 'Inhalt entfernt',
+  measures: 'Maßnahmen',
+  reports: 'Meldungen',
+  sanctions: 'Sanktionen',
+  type: 'Dateityp',
+  size: 'Größe',
+};
+/** Zustände von Meldungen */
+const VALUE: Record<string, string> = {
+  open: 'offen',
+  escalated: 'eskaliert',
+  actioned: 'bestätigt',
+  dismissed: 'verworfen',
+  no_violation: 'kein Verstoß',
+  violation: 'Verstoß',
+  removed: 'entfernt',
+};
+const HIDDEN = new Set(['sha256']);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Ein Wert für Menschen: ja/nein statt true/false, „–“ statt null, Listen mit Komma, IDs nur gezählt; nur
+ *  Verschachteltes bleibt JSON */
+function show(v: unknown, key: string): string {
+  if (v === null || v === undefined || v === '') return '–';
+  if (typeof v === 'boolean') return v ? 'ja' : 'nein';
+  if (key === 'size' && typeof v === 'number') return v < 1024 * 1024 ? `${Math.max(1, Math.round(v / 1024))} kB` : `${(v / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+  if (key === 'archived_at' && typeof v === 'string') return 'ja';
+  if (typeof v === 'string') return UUID.test(v) ? '1 Eintrag' : (VALUE[v] ?? v);
+  if (Array.isArray(v) && v.every((x) => typeof x === 'string' && UUID.test(x))) return v.length === 1 ? '1 Eintrag' : `${v.length} Einträge`;
+  if (Array.isArray(v) && v.every((x) => typeof x !== 'object')) return v.length ? v.map((x) => VALUE[String(x)] ?? String(x)).join(', ') : '–';
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v);
+}
+
+/** Was sich geändert hat, Feld für Feld (vorher → nachher); bei Anlegen oder Löschen nur die eine Seite */
+function changes(before: unknown, after: unknown): { key: string; label: string; from: string; to: string }[] {
+  const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : v === null || v === undefined ? {} : { Wert: v });
+  const b = obj(before);
+  const a = obj(after);
+  return [...new Set([...Object.keys(b), ...Object.keys(a)])]
+    .filter((k) => !HIDDEN.has(k) && JSON.stringify(b[k]) !== JSON.stringify(a[k]))
+    .map((k) => ({ key: k, label: FIELD[k] ?? k, from: show(b[k], k), to: show(a[k], k) }));
+}
 
 export default function AdminAudit() {
   const t = useTheme();
@@ -132,9 +190,12 @@ export default function AdminAudit() {
           </Text>
           {open === e.id ? (
             <View style={{ gap: 4, marginTop: 6 }}>
-              <Text style={{ fontSize: FS.sm, color: t.muted }}>{`${e.action} · ${e.target_type ?? '–'} ${e.target_id ?? ''}`}</Text>
-              <Text style={{ fontSize: FS.sm, color: t.text, fontFamily: MONO }}>{`vorher: ${json(e.before)}`}</Text>
-              <Text style={{ fontSize: FS.sm, color: t.text, fontFamily: MONO }}>{`nachher: ${json(e.after)}`}</Text>
+              {e.target_type ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Bereich: ${AREA[e.target_type] ?? e.target_type}`}</Text> : null}
+              {changes(e.before, e.after).map((c) => (
+                <Text key={c.key} testID={`audit-change-${c.key}`} style={{ fontSize: FS.sm, color: t.text }}>
+                  {`${c.label}: ${c.from} → ${c.to}`}
+                </Text>
+              ))}
             </View>
           ) : null}
         </Card>

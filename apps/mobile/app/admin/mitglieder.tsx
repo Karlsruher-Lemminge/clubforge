@@ -31,6 +31,9 @@ interface AdminMember {
   blocks: { id: string; reason: string; report_id: string | null; created_at: string }[];
 }
 
+/** Status aus der Mitgliederverwaltung (`member.status`) */
+const STATUS: Record<string, string> = { active: 'aktiv', inactive: 'ausgetreten', blocked: 'gesperrt (Quelle)' };
+
 export default function AdminMembers() {
   const t = useTheme();
   const terms = useAllTerms();
@@ -78,11 +81,11 @@ export default function AdminMembers() {
             </View>
             {m.is_club_admin ? <StatusPill label="Admin" color={t.primary} /> : null}
             {m.app_blocked_at ? <StatusPill label="gesperrt" color={t.danger} /> : null}
-            {m.status !== 'active' ? <StatusPill label={m.status === 'inactive' ? 'inaktiv' : m.status} color={t.muted} /> : null}
+            {m.status !== 'active' ? <StatusPill label={STATUS[m.status] ?? 'unbekannt'} color={t.muted} /> : null}
           </View>
           {open === m.id ? (
             <View style={{ gap: 10, marginTop: 8 }}>
-              <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Status aus der Mitgliederverwaltung: ${m.status}. ${terms.group.other}: ${m.rudel.join(', ') || '–'}`}</Text>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Status aus der Mitgliederverwaltung: ${STATUS[m.status] ?? 'unbekannt'}. ${terms.group.other}: ${m.rudel.join(', ') || '–'}`}</Text>
               <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>Vereinsrollen</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 {roles.map((r) => {

@@ -44,7 +44,7 @@ export default function AdminHome() {
       <SingleAdminWarning activeAdmins={activeAdmins} />
       <Section title="Verein einstellen">
         <Group>
-          <ListRow testID="admin-verein" icon={Settings} title="Name, Farben, Logo und Begriffe" subtitle={`z. B. „${terms.group.one}“ statt „Gruppe“`} onPress={go('/admin/verein')} />
+          <ListRow testID="admin-verein" icon={Settings} title="Name, Farben, Logo und Begriffe" subtitle="z. B. „Team“ statt „Gruppe“" onPress={go('/admin/verein')} />
           <ListRow testID="admin-module" icon={Settings} title="Module" subtitle="Funktionen ein- und ausschalten, z. B. Mitfahrten oder Umfragen" onPress={go('/admin/module')} />
           <ListRow testID="admin-inhalte" icon={FileText} title="Info-Seiten und Links" subtitle="Seiten und Links im Profil und in der Seitenleiste" onPress={go('/admin/inhalte')} />
           <ListRow testID="admin-standards" icon={CalendarDays} title="Standardwerte" subtitle={`Für neue ${terms.event.other} und für Benachrichtigungen`} onPress={go('/admin/standards')} />

@@ -82,7 +82,7 @@ export function GcalPanel() {
     <View testID="gcal-panel" style={{ maxWidth: 720, gap: 20 }}>
       <Text style={{ fontSize: FS.sm, color: t.muted }}>
         Termine an den Verein gehen automatisch in den gemeinsamen Google-Kalender, Termine offener {g.other} nur in einen ausdrücklich zugeordneten Kalender{' '}
-        {g.the.gen} oder seiner Abteilung. Private Termine und private {g.other} nie, Namen von Teilnehmenden auch nicht. Anleitung: docs/betrieb/google-kalender.md
+        {g.the.gen} oder seiner Abteilung. Private Termine und private {g.other} nie, Namen von Teilnehmenden auch nicht. Wie der Zugang eingerichtet wird, steht in der Betriebsanleitung unter „Google-Kalender“.
       </Text>
       {error ? <Text testID="admin-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
       {done ? <Text testID="admin-done" style={{ fontSize: FS.sm, color: t.text }}>{done}</Text> : null}
