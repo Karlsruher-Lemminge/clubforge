@@ -21,7 +21,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   - **Rückfrage:** Endgültige Aktionen fragen einmal nach: Ort löschen, Rolle löschen, Termin löschen, Wartung absagen
     und Google-Kalender-Zuordnung entfernen.
   - **Farbauswahl:** Die Vereinsfarben lassen sich im Browser mit einer Farbauswahl wählen, nicht nur als Code eintippen.
-  - **Protokoll:** Das Protokoll der Verwaltung zeigt je Änderung „Feld: vorher → nachher“ statt Rohdaten.
+  - **Protokoll:** Das Protokoll der Verwaltung zeigt je Änderung „Feld: vorher → nachher“ statt Rohdaten. Auch
+    Aktionen rund um Integrationen, Google-Kalender, Mitgliederquelle und Löschanfragen haben jetzt deutsche Namen.
+  - **Kleinigkeiten:** Gruppen mit einer Person zeigen „1 Mitglied“. Die Änderungen der Freigaben im Profil tragen den
+    Zeitpunkt wie überall („Fr., 16.10., 09:55 Uhr“).
   - **Status:** Die Mitgliederliste zeigt den Status als „aktiv“ bzw. „ausgetreten“.
   - **Passende Tastaturen:** Am Handy öffnet sich die passende Tastatur, für Zahlen (Dauer, Plätze, Anzahl), Telefon,
     E-Mail und Adressen. E-Mail- und Adressfelder schreiben nicht mehr automatisch groß.
