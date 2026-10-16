@@ -182,7 +182,8 @@ def test_places(client, owner):
     hidden = new("event")
     with owner.begin() as c:
         c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, place_id, created_by)
-                          VALUES (:e, 'Pytest-Unsichtbar', now() + interval '3 days', 60, 'private', :p, :m)"""), {"e": hidden, "p": used, "m": MIA})
+                          VALUES (:e, 'Pytest-Unsichtbar', now() + interval '3 days', 60, 'private', :p, :m)"""),
+                  {"e": hidden, "p": used, "m": MIA})
     try:
         r = cmd(client, ADA, "place.delete", {"id": used})
         assert r.status_code == 409 and code(r) == "place_in_use"
