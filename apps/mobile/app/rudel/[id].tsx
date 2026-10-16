@@ -39,7 +39,7 @@ import {
 import { useMe } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import { Avatar, Badge, Button, Card, Chip, EmptyState, Group, ListRow, Loading, NavyHeader, Section, Segmented, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { Avatar, Badge, Button, Card, Chip, ConfirmButton, EmptyState, Group, ListRow, Loading, NavyHeader, Section, Segmented, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { ReportQueue } from '../../src/ui/report-queue';
 import { RudelNews } from '../../src/ui/news';
 import { RudelForm } from '../../src/ui/rudel-form';
@@ -51,24 +51,6 @@ import { useTerms } from '../../src/clubs/branding';
 type Tab = 'kanal' | 'themen' | 'mitglieder' | 'info';
 
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, alignItems: 'center' as const };
-
-/** Zweistufig: erst „Sicher?“, dann ausführen – für Austreten, Entfernen, Archivieren. */
-function ConfirmButton({ label, confirmLabel = 'Wirklich?', onConfirm, testID }: { label: string; confirmLabel?: string; onConfirm: () => void; testID: string }) {
-  const [armed, setArmed] = useState(false);
-  return (
-    <Button
-      testID={testID}
-      kind={armed ? 'danger' : 'secondary'}
-      label={armed ? confirmLabel : label}
-      onPress={() => {
-        if (armed) {
-          setArmed(false);
-          onConfirm();
-        } else setArmed(true);
-      }}
-    />
-  );
-}
 
 export default function RudelPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -286,7 +268,7 @@ function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member:
                   onPress={() => void setRudelRole(db, rudel.id, m.member_id, m.role === 'admin' ? 'member' : 'admin')}
                 />
                 {rudel.kind !== 'all_members' ? (
-                  <ConfirmButton testID={`remove-${m.member_id}`} label="Entfernen" onConfirm={() => void removeRudelMember(db, rudel.id, m.member_id)} />
+                  <ConfirmButton testID={`remove-${m.member_id}`} label="Entfernen" confirm={`${m.display_name ?? 'Person'} entfernen`} onPress={() => void removeRudelMember(db, rudel.id, m.member_id)} />
                 ) : null}
               </View>
             ) : null}
@@ -445,8 +427,8 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
             <ConfirmButton
               testID="rudel-leave"
               label={`${g.one} verlassen`}
-              confirmLabel="Wirklich verlassen?"
-              onConfirm={() => {
+              confirm="Wirklich verlassen"
+              onPress={() => {
                 void leaveRudel(db, me, rudel.id);
                 router.replace('/rudel');
               }}
@@ -457,7 +439,7 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
       {member && !canLeave && rudel.archived_at === null ? <Text style={{ fontSize: FS.sm, color: t.muted }}>Aus {g.this.dat} kann man nicht austreten.</Text> : null}
       {isClubAdmin && member && rudel.kind !== 'all_members' && rudel.archived_at === null ? (
         <View style={{ alignSelf: 'flex-start' }}>
-          <ConfirmButton testID="rudel-archive" label={`${g.one} archivieren`} confirmLabel="Wirklich archivieren?" onConfirm={() => void archiveRudel(db, rudel.id)} />
+          <ConfirmButton testID="rudel-archive" label={`${g.one} archivieren`} confirm="Wirklich archivieren" onPress={() => void archiveRudel(db, rudel.id)} />
         </View>
       ) : null}
     </Scroll>
