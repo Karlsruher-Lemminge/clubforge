@@ -43,6 +43,10 @@ export interface GroupTerms {
   in: string;
   /** „ins Rudel“, „in die Gruppe“ */
   into: string;
+  /** „zum Rudel“, „zur Gruppe“ (Chat zum Termin) */
+  to: string;
+  /** „Neues Rudel“, „Neue Gruppe“, „Neuer Termin“ */
+  new: string;
 }
 
 /** Neutraler Standard, solange der Verein keinen eigenen Begriff gesetzt hat. */
@@ -64,6 +68,8 @@ export function groupTerms(one: string, other: string, gender: Gender = 'n', com
     none: det('none'),
     in: gender === 'f' ? `in der ${one}` : `im ${one}`,
     into: gender === 'n' ? `ins ${one}` : `in ${ARTICLES.the[gender][3]} ${one}`,
+    to: gender === 'f' ? `zur ${one}` : `zum ${one}`,
+    new: `${{ m: 'Neuer', f: 'Neue', n: 'Neues' }[gender]} ${one}`,
   };
 }
 
@@ -84,13 +90,18 @@ export function groupTermsOf(m: ClubManifest | null, fallback = DEFAULT_GROUP): 
 
 /**
  * Setzt Begriffe in einen Text mit Platzhaltern ein: `{one}`, `{other}`, `{compound}`, `{the.dat}`, `{this.gen}` …;
- * ein vorangestelltes `^` macht den ersten Buchstaben groß (`{^this.nom}`). Unbekannte Platzhalter bleiben stehen.
- * Für feste Texte in `core` (Benachrichtigungsmatrix, Profilfelder); die Bildschirme formulieren mit `GroupTerms` direkt.
+ * ein vorangestelltes `^` macht den ersten Buchstaben groß (`{^this.nom}`). Die übrigen Begriffe stehen mit ihrem
+ * Schlüssel davor (`{event.new}`, `{^event.the.nom}`, `{member.one}`) und kommen aus `all`. Unbekannte Platzhalter
+ * bleiben stehen. Für feste Texte in `core` (Benachrichtigungsmatrix, Profilfelder); die Bildschirme formulieren mit
+ * `GroupTerms` direkt.
  */
-export function fmtTerms(template: string, g: GroupTerms): string {
-  return template.replace(/\{(\^?)([a-z]+(?:\.[a-z]+)?)\}/g, (whole, up: string, path: string) => {
-    const [a, b] = path.split('.');
-    const v = (b ? (g as unknown as Record<string, Record<string, unknown>>)[a]?.[b] : (g as unknown as Record<string, unknown>)[a]) as unknown;
+export function fmtTerms(template: string, g: GroupTerms, all: Partial<Record<string, GroupTerms>> = {}): string {
+  return template.replace(/\{(\^?)([a-z]+(?:\.[a-z]+){0,2})\}/g, (whole, up: string, path: string) => {
+    const parts = path.split('.');
+    const terms = parts.length > 1 && all[parts[0]] ? all[parts.shift()!]! : g;
+    const [a, b, extra] = parts;
+    if (extra !== undefined) return whole;
+    const v = (b ? (terms as unknown as Record<string, Record<string, unknown>>)[a]?.[b] : (terms as unknown as Record<string, unknown>)[a]) as unknown;
     return typeof v === 'string' ? (up ? cap(v) : v) : whole;
   });
 }

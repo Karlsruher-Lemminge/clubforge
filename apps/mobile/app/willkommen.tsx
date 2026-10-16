@@ -10,6 +10,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useAllTerms } from '../src/club-config';
 import { useTerms } from '../src/clubs/branding';
 import { useRules } from '../src/data';
 import { errorText } from '../src/online';
@@ -88,6 +89,7 @@ function Title({ children }: { children: string }) {
 /** AK1: Begrüßung mit Namen aus der Mitgliederverwaltung; Anzeigename änderbar. */
 function Hello() {
   const t = useTheme();
+  const E = useAllTerms().event;
   const db = usePowerSync();
   const me = useMe();
   const { data } = useQuery<{ display_name: string; first_name: string | null }>('SELECT display_name, first_name FROM member WHERE id = ?', [me]);
@@ -99,7 +101,7 @@ function Hello() {
     <View testID="onboarding-hello" style={{ gap: 12 }}>
       <Title>{`Willkommen, ${row?.first_name || row?.display_name || ''}!`}</Title>
       <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-        Hier findest du Termine, Nachrichten und Neuigkeiten des Vereins. In zwei Minuten ist alles eingerichtet; jeden Schritt kannst du überspringen.
+        Hier findest du {E.other}, Nachrichten und Neuigkeiten des Vereins. In zwei Minuten ist alles eingerichtet; jeden Schritt kannst du überspringen.
       </Text>
       <TextField
         testID="onboarding-name"
@@ -142,11 +144,13 @@ function RudelStep() {
   }>(Q_SUGGESTED_RUDEL, [me]);
   const [joined, setJoined] = useState<string[]>([]);
   const g = useTerms();
+  const terms = useAllTerms();
+  const D = terms.department;
   return (
     <View testID="onboarding-rudel" style={{ gap: 12 }}>
       <Title>{`${g.other} entdecken`}</Title>
       <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-        In {g.a.dat} siehst du Termine und schreibst im Kanal. Offenen {g.other} trittst du direkt bei, sonst schickst du eine Anfrage.
+        In {g.a.dat} siehst du {terms.event.other} und schreibst {terms.channel.in}. Offenen {g.other} trittst du direkt bei, sonst schickst du eine Anfrage.
       </Text>
       {data.length === 0 ? (
         <Text style={{ fontSize: FS.sm, color: t.muted }}>Gerade gibt es keine weiteren offenen {g.other}.</Text>
@@ -161,7 +165,7 @@ function RudelStep() {
                 testID={`onboarding-rudel-${r.id}`}
                 chevron={false}
                 title={r.name}
-                subtitle={[r.matches ? 'passt zu deiner Abteilung' : r.department_name, r.description].filter(Boolean).join(' · ') || undefined}
+                subtitle={[r.matches ? `passt zu ${D.gender === 'f' ? 'deiner' : 'deinem'} ${D.one}` : r.department_name, r.description].filter(Boolean).join(' · ') || undefined}
                 trailing={
                   member ? (
                     <StatusPill label="beigetreten" color={t.going} />

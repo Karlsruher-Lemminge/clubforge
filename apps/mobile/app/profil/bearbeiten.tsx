@@ -17,13 +17,15 @@ import {
   setProfileVisibility,
   validateField,
   VISIBILITY_LABEL,
+  fmtDay,
   fmtTerms,
+  fmtTime,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { type TextInputProps, View } from 'react-native';
 
-import { useClubConfig } from '../../src/club-config';
+import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type MyFieldRow, useMyConsentLog, useMyProfileFields, useProfile } from '../../src/data';
 import { useMe } from '../../src/session';
@@ -38,6 +40,15 @@ const PLACEHOLDER: Partial<Record<ProfileField, string>> = {
   city: 'Ort oder Stadtteil',
   strava: 'strava.com/athletes/…',
   instagram: '@name',
+};
+
+/** Passende Tastatur je Feld; Großschreibung und Autokorrektur nur, wo sie helfen */
+const KEYBOARD: Partial<Record<ProfileField, TextInputProps>> = {
+  phone: { keyboardType: 'phone-pad', inputMode: 'tel', autoComplete: 'tel', autoCapitalize: 'none', autoCorrect: false },
+  contact_email: { keyboardType: 'email-address', inputMode: 'email', autoComplete: 'email', autoCapitalize: 'none', autoCorrect: false },
+  city: { autoCapitalize: 'words' },
+  strava: { keyboardType: 'url', inputMode: 'url', autoCapitalize: 'none', autoCorrect: false },
+  instagram: { autoCapitalize: 'none', autoCorrect: false },
 };
 
 const emptyBirthday = { day: '', month: '', year: '', onlyDayMonth: true };
@@ -111,7 +122,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
     else setPendingVis(v);
   };
 
-  const numeric = { keyboardType: 'number-pad' as const };
+  const numeric = { keyboardType: 'number-pad', inputMode: 'numeric' } as const;
   return (
     <Card testID={`pf-${field}`}>
       {field === 'disciplines' ? (
@@ -155,7 +166,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
           multiline={field === 'about'}
           maxLength={field === 'about' ? ABOUT_MAX : 200}
           placeholder={PLACEHOLDER[field]}
-          autoCapitalize="none"
+          {...KEYBOARD[field]}
           help={field === 'about' ? `${text.length} / ${ABOUT_MAX}` : undefined}
         />
       )}
@@ -188,6 +199,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
 export default function EditProfile() {
   const t = useTheme();
   const g = useTerms();
+  const terms = useAllTerms();
   const db = usePowerSync();
   const me = useMe();
   const { row } = useProfile(me);
@@ -212,7 +224,7 @@ export default function EditProfile() {
     <DetailScreen
       testID="profile-edit"
       title="Mein Profil"
-      subtitle="Andere sehen Anzeigenamen, Namen, Abteilungen und Rollen. Alles Weitere teilst du nur, wenn du es freigibst. Standard ist „Niemand“."
+      subtitle={`Andere sehen Anzeigenamen, Namen, ${terms.department.other} und Rollen. Alles Weitere teilst du nur, wenn du es freigibst. Standard ist „Niemand“.`}
       back="/profil"
     >
       <View style={{ maxWidth: 720, gap: 16 }}>
@@ -222,8 +234,8 @@ export default function EditProfile() {
             <Avatar id={me} name={row?.display_name} color={row?.avatar_color} size={48} />
             <View style={{ flex: 1 }}>
               <Text testID="profile-ev-name" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{row ? `${row.first_name} ${row.last_name}` : ''}</Text>
-              {row?.departments ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Abteilungen: ${row.departments}`}</Text> : null}
-              {row?.joined_year ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Mitglied seit ${row.joined_year}`}</Text> : null}
+              {row?.departments ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`${terms.department.other}: ${row.departments}`}</Text> : null}
+              {row?.joined_year ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`${terms.member.one} seit ${row.joined_year}`}</Text> : null}
             </View>
           </View>
           <Text testID="profile-ev-hint" style={{ fontSize: FS.sm, color: t.muted }}>Änderungen bitte an die Mitgliederverwaltung.</Text>
@@ -252,7 +264,7 @@ export default function EditProfile() {
                   testID="consent-entry"
                   title={`${FIELD_LABEL[e.field as ProfileField] ?? e.field}: ${fmtTerms(VISIBILITY_LABEL[e.old_visibility], g)} → ${fmtTerms(VISIBILITY_LABEL[e.new_visibility], g)}`}
                   titleStyle={{ fontSize: FS.sm }}
-                  subtitle={new Date(e.at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}
+                  subtitle={`${fmtDay(e.at)}, ${fmtTime(e.at)} Uhr`}
                 />
               ))}
             </Group>

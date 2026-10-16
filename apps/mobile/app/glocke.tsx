@@ -4,6 +4,7 @@ import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
+import { useAllTerms } from '../src/club-config';
 import { useNotifications, useUnreadNotifications } from '../src/data';
 import { useMe } from '../src/session';
 import { FS } from '../src/ui/fonts';
@@ -16,6 +17,7 @@ export default function Bell() {
   const me = useMe();
   const { data, isLoading } = useNotifications();
   const unread = useUnreadNotifications();
+  const E = useAllTerms().event;
   return (
     <Screen testID="bell">
       <ScreenHeader
@@ -27,7 +29,7 @@ export default function Bell() {
           </>
         }
       />
-      {!isLoading && data.length === 0 ? <EmptyState>Nichts Neues. Neue Termine, Erwähnungen und Antworten erscheinen hier.</EmptyState> : null}
+      {!isLoading && data.length === 0 ? <EmptyState>{`Nichts Neues. Neue ${E.other}, Erwähnungen und Antworten erscheinen hier.`}</EmptyState> : null}
       {data.length ? (
         <View style={{ maxWidth: 720 }}>
           <Group>

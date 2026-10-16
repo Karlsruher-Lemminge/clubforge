@@ -63,7 +63,7 @@ export default function AdminDefaults() {
             <Chip key={label} testID={`def-deadline-${min ?? 'none'}`} label={label} selected={ev.rsvp_deadline_min === min} onPress={() => setEv({ ...ev, rsvp_deadline_min: min })} />
           ))}
         </View>
-        <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>Erinnerung vor dem Termin (Standard, jede Person kann ihn ändern)</Text>
+        <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{`Erinnerung vor ${terms.event.the.dat} (Standard, jede Person kann ihn ändern)`}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {REMINDER_OPTIONS.map((r) => (
             <Chip key={r.min} testID={`def-reminder-${r.min}`} label={r.label} selected={ev.reminder_min === r.min} onPress={() => setEv({ ...ev, reminder_min: r.min })} />
@@ -79,7 +79,7 @@ export default function AdminDefaults() {
         <Card>
           {rows.map((r) => (
             <View key={r.key} style={{ gap: 6, paddingVertical: 6 }}>
-              <Text style={{ fontSize: FS.md, color: t.text }}>{fmtTerms(r.label, g)}</Text>
+              <Text style={{ fontSize: FS.md, color: t.text }}>{fmtTerms(r.label, g, terms)}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {CHANNELS.map(([ch, label]) =>
                   r.forced === ch ? (

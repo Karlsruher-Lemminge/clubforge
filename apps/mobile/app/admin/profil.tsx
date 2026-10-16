@@ -6,13 +6,14 @@ import { type Discipline, FIELD_LABEL, PROFILE_FIELDS, type ProfileField, slugif
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { useClubConfig } from '../../src/club-config';
+import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { Button, Card, Chip, Section, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 export default function AdminProfile() {
   const t = useTheme();
+  const M = useAllTerms().member;
   const cfg = useClubConfig();
   const a = useAdminAction();
   const [list, setList] = useState<Discipline[]>([]);
@@ -41,7 +42,7 @@ export default function AdminProfile() {
   const save = () => void a.save('profile', { disciplines: list, ...(fields.length === PROFILE_FIELDS.length ? {} : { fields }) }, 'Gespeichert.');
 
   return (
-    <AdminPage testID="admin-profile" title="Profil und Sportarten" subtitle="Was Mitglieder im Profil angeben können" action={a}>
+    <AdminPage testID="admin-profile" title="Profil und Sportarten" subtitle={`Was ${M.other} im Profil angeben können`} action={a}>
       <Section title="Angebotene Felder" testID="profile-fields">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {PROFILE_FIELDS.map((f) => (
@@ -63,10 +64,10 @@ export default function AdminProfile() {
           <Card key={d.id} testID={`discipline-${d.id}`}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
               <View style={{ flex: 1, minWidth: 200 }}>
-                <TextField label={`Beschriftung (ID ${d.id})`} value={d.label} onChangeText={(v) => setList(list.map((x, j) => (j === i ? { ...x, label: v } : x)))} maxLength={80} />
+                <TextField label={`Sportart ${i + 1}`} value={d.label} onChangeText={(v) => setList(list.map((x, j) => (j === i ? { ...x, label: v } : x)))} maxLength={80} />
               </View>
-              <Button kind="ghost" label="↑" disabled={i === 0} onPress={() => move(i, -1)} />
-              <Button kind="ghost" label="↓" disabled={i === list.length - 1} onPress={() => move(i, 1)} />
+              <Button kind="ghost" label="↑" a11yLabel={`${d.label} nach oben`} disabled={i === 0} onPress={() => move(i, -1)} />
+              <Button kind="ghost" label="↓" a11yLabel={`${d.label} nach unten`} disabled={i === list.length - 1} onPress={() => move(i, 1)} />
               <Button kind="ghost" color={t.danger} label="Entfernen" onPress={() => setList(list.filter((_, j) => j !== i))} />
             </View>
           </Card>
@@ -77,7 +78,7 @@ export default function AdminProfile() {
           </View>
           <Button testID="discipline-add" kind="secondary" label="Hinzufügen" disabled={!label.trim() || list.length >= 40} onPress={add} />
         </View>
-        <Hint>Die ID bleibt, wenn die Beschriftung sich ändert; gespeicherte Angaben der Mitglieder hängen daran.</Hint>
+        <Hint>{`Gespeicherte Angaben der ${M.other} bleiben erhalten, wenn du eine Sportart umbenennst.`}</Hint>
       </Section>
 
       <View style={{ alignSelf: 'flex-start' }}>

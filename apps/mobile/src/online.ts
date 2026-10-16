@@ -14,10 +14,17 @@ export async function runOnline<T = Record<string, unknown>>(auth: AuthClient, n
   return res.result;
 }
 
+/** Text für die Person: die Meldung des Servers, sonst eine verständliche statt „Fehler 500“. */
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.status === 0) return 'Dafür brauchst du eine Verbindung.';
-    return e.detail ?? `Fehler ${e.status}`;
+    if (typeof e.detail === 'string' && e.detail) return e.detail; // ältere Server schicken bei 422 eine Liste
+    if (e.status === 401) return 'Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.';
+    if (e.status === 403) return 'Dafür fehlt dir die Berechtigung.';
+    if (e.status === 404) return 'Das gibt es nicht mehr.';
+    if (e.status === 429) return 'Zu viele Versuche. Bitte warte kurz und versuche es dann noch einmal.';
+    if (e.status >= 500) return 'Der Server hat gerade ein Problem. Bitte versuche es gleich noch einmal.';
+    return 'Das hat nicht geklappt. Bitte versuche es noch einmal.';
   }
   return 'Dafür brauchst du eine Verbindung.';
 }

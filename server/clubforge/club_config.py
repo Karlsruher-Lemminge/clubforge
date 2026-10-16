@@ -25,7 +25,7 @@ from .config import Club, settings
 from .errors import Problem
 from .ids import stable
 from .outbox import emit
-from .terms import Group
+from .terms import DEFAULT_TERMS, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
               "search"]
@@ -46,14 +46,6 @@ class _Strict(BaseModel):
 # ---------------------------------------------------------------- Begriffe
 
 TERM_KEYS = ("group", "department", "member", "event", "channel", "topic")
-# Neutrale Standardwerte; „Gruppe“ kommt aus CLUB_GROUP_* (config.Club), ohne Angabe ebenfalls neutral (terms.Group)
-DEFAULT_TERMS = {
-    "department": ("Abteilung", "Abteilungen", "f"),
-    "member": ("Mitglied", "Mitglieder", "n"),
-    "event": ("Termin", "Termine", "m"),
-    "channel": ("Kanal", "Kanäle", "m"),
-    "topic": ("Thema", "Themen", "n"),
-}
 
 
 class Term(_Strict):

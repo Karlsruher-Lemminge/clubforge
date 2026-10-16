@@ -3,6 +3,7 @@ import { DIGEST_DEFAULT, type DigestFrequency, Q_MY_SETTING, setDigest } from '@
 import { usePowerSync, useQuery } from '@powersync/react';
 import { View } from 'react-native';
 
+import { useAllTerms } from '../club-config';
 import { useMe } from '../session';
 import { FS } from './fonts';
 import { Chip, Section, Text } from './kit';
@@ -27,10 +28,11 @@ export function DigestChoice({ title = 'Mail-Zusammenfassung' }: { title?: strin
   const me = useMe();
   const t = useTheme();
   const { digest } = useMySetting();
+  const E = useAllTerms().event;
   return (
     <Section title={title} testID="digest">
       <Text style={{ fontSize: FS.sm, color: t.muted }}>
-        Deine Termine der nächsten 7 Tage, neue Termine, Neuigkeiten, Mitfahrten, offene Umfragen und ungelesene Nachrichten in einer Mail: täglich um 7 Uhr
+        Deine {E.other} der nächsten 7 Tage, neue {E.other}, Neuigkeiten, Mitfahrten, offene Umfragen und ungelesene Nachrichten in einer Mail: täglich um 7 Uhr
         oder montags um 7 Uhr. Ist nichts Neues dabei, kommt keine Mail.
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

@@ -325,6 +325,7 @@ export function Button({
   color,
   onNavy,
   style,
+  a11yLabel,
 }: {
   label: string;
   onPress: () => void;
@@ -337,6 +338,8 @@ export function Button({
   /** Auf Navy: helle Umrandung statt Vereinsblau. */
   onNavy?: boolean;
   style?: ViewStyle;
+  /** Für Screenreader, wenn `label` nur ein Zeichen ist (z. B. „↑“) */
+  a11yLabel?: string;
 }) {
   const t = useTheme();
   const press = usePressStyle(t, onNavy);
@@ -351,11 +354,26 @@ export function Button({
       disabled={disabled}
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={a11yLabel}
       accessibilityState={{ selected: !!active, disabled: !!disabled }}
       style={(s) => [styles.button, { backgroundColor: bg, borderColor: border }, press(s as never), disabled && { opacity: 0.5 }, style]}
     >
       <Text style={{ color: fg, fontWeight: '700', fontSize: FS.md }}>{label}</Text>
     </Pressable>
+  );
+}
+
+/** Knopf, der vor einer endgültigen Aktion (Löschen, Absagen) einmal nachfragt: `confirm` bestätigt, „Abbrechen“ nicht. */
+export function ConfirmButton({ label, confirm, onPress, disabled, testID }: { label: string; confirm: string; onPress: () => void; disabled?: boolean; testID?: string }) {
+  const t = useTheme();
+  const [armed, setArmed] = useState(false);
+  return armed ? (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      <Button testID={testID && `${testID}-confirm`} kind="danger" label={confirm} disabled={disabled} onPress={() => (setArmed(false), onPress())} />
+      <Button kind="ghost" label="Abbrechen" onPress={() => setArmed(false)} />
+    </View>
+  ) : (
+    <Button testID={testID} kind="ghost" color={t.danger} label={label} disabled={disabled} onPress={() => setArmed(true)} />
   );
 }
 

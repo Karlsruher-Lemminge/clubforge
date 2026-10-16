@@ -6,7 +6,7 @@ import { type InfoPage, isHttpsUrl, type MenuLink, slugify } from '@clubforge/co
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { useClubConfig } from '../../src/club-config';
+import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Button, Card, Section, Text, TextField } from '../../src/ui/kit';
@@ -14,6 +14,7 @@ import { useTheme } from '../../src/ui/theme';
 
 export default function AdminContent() {
   const t = useTheme();
+  const M = useAllTerms().member;
   const cfg = useClubConfig();
   const a = useAdminAction();
   const [pages, setPages] = useState<InfoPage[]>([]);
@@ -46,7 +47,7 @@ export default function AdminContent() {
   const linksValid = links.every((l) => l.title.trim() && isHttpsUrl(l.url));
 
   return (
-    <AdminPage testID="admin-content" title="Info-Seiten und Links" subtitle="Im Profil und in der Seitenleiste für alle Mitglieder" action={a}>
+    <AdminPage testID="admin-content" title="Info-Seiten und Links" subtitle={`Im Profil und in der Seitenleiste für alle ${M.other}`} action={a}>
       <Section title="Info-Seiten" testID="info-pages">
         <Hint>Text in Markdown: **fett**, *kursiv*, [Link](https://…), Listen mit „- “, Überschriften mit „## “.</Hint>
         {pages.map((p, i) => (
@@ -72,7 +73,7 @@ export default function AdminContent() {
                 <TextField testID={`link-title-${i}`} label="Titel" value={l.title} onChangeText={(v) => patchLink(i, { title: v })} maxLength={60} />
               </View>
               <View style={{ flex: 1, minWidth: 240 }}>
-                <TextField testID={`link-url-${i}`} label="Adresse" value={l.url} onChangeText={(v) => patchLink(i, { url: v })} placeholder="https://…" autoCapitalize="none" maxLength={500} />
+                <TextField testID={`link-url-${i}`} label="Adresse" value={l.url} onChangeText={(v) => patchLink(i, { url: v })} placeholder="https://…" autoCapitalize="none" maxLength={500} keyboardType="url" inputMode="url" autoCorrect={false} />
               </View>
             </View>
             {l.url && !isHttpsUrl(l.url) ? <Text style={{ fontSize: FS.sm, color: t.danger }}>Bitte eine Adresse mit https:// angeben.</Text> : null}

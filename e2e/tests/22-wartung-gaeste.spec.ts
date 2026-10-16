@@ -35,6 +35,7 @@ test('Wartung: Admin kündigt an, Mitglied sieht den Hinweis; Fenster jetzt → 
   while ((await rows.count()) > 0) {
     const n = await rows.count();
     await rows.first().locator('[data-testid^="maint-cancel-"]').click();
+    await rows.first().locator('[data-testid^="maint-cancel-"][data-testid$="-confirm"]').click(); // Rückfrage bestätigen
     await expect(rows).toHaveCount(n - 1, { timeout: 30_000 });
   }
   await expect(banner).toHaveCount(0, { timeout: 60_000 });

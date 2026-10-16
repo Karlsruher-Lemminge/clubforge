@@ -8,6 +8,7 @@ import { type AdminDeletionRequest, DELETION_STATUS, fmtDay, memberState } from 
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useAllTerms } from '../../src/club-config';
 import { useIsClubAdmin } from '../../src/data';
 import { errorText } from '../../src/online';
 import { useSession } from '../../src/session';
@@ -17,6 +18,7 @@ import { useTheme } from '../../src/ui/theme';
 
 export default function DeletionRequests() {
   const t = useTheme();
+  const M = useAllTerms().member;
   const admin = useIsClubAdmin();
   const { auth } = useSession();
   const [filter, setFilter] = useState<'open' | 'all'>('open');
@@ -52,7 +54,7 @@ export default function DeletionRequests() {
     <DetailScreen testID="deletion-admin" title="Löschanfragen" back="/admin">
       <View style={{ maxWidth: 820, gap: 16 }}>
         <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-          Mitglieder bitten hier darum, Konto und Daten zu löschen. Tragt die Person in der Mitgliederverwaltung aus; der
+          {M.other} bitten hier darum, Konto und Daten zu löschen. Tragt die Person in der Mitgliederverwaltung aus; der
           nächste Abgleich sperrt den Zugang, 30 Tage danach anonymisiert der Server. Mit „Nachrichten-Inhalte“ werden
           dabei auch die Texte der Person gelöscht. Danach die Anfrage als erledigt markieren.
         </Text>

@@ -4,6 +4,7 @@ import type { RudelVisibility } from '@clubforge/core';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useDepartments } from '../data';
 import { FS } from './fonts';
@@ -21,9 +22,20 @@ export interface RudelFormValues {
   visibility: RudelVisibility;
 }
 
-export function Field({ label, value, onChange, testID, multiline, help }: { label: string; value: string; onChange: (v: string) => void; testID: string; multiline?: boolean; help?: string }) {
-  return <TextField testID={testID} label={label} value={value} onChangeText={onChange} multiline={multiline} help={help} />;
+export function Field({
+  label,
+  value,
+  onChange,
+  testID,
+  multiline,
+  help,
+  numeric,
+}: { label: string; value: string; onChange: (v: string) => void; testID: string; multiline?: boolean; help?: string; numeric?: boolean }) {
+  return <TextField testID={testID} label={label} value={value} onChangeText={onChange} multiline={multiline} help={help} {...(numeric ? NUMERIC : {})} />;
 }
+
+/** Ganze Zahlen: Ziffernblock statt Buchstaben-Tastatur (auch im Browser auf dem Handy) */
+export const NUMERIC = { keyboardType: 'number-pad', inputMode: 'numeric' } as const;
 
 export function RudelForm({
   initial,
@@ -41,6 +53,7 @@ export function RudelForm({
   const [v, setV] = useState(initial);
   const t = useTheme();
   const g = useTerms();
+  const D = useAllTerms().department;
   const { data: departments } = useDepartments();
   const set = <K extends keyof RudelFormValues>(k: K, x: RudelFormValues[K]) => setV((p) => ({ ...p, [k]: x }));
   const valid = v.name.trim().length >= 2;
@@ -77,7 +90,7 @@ export function RudelForm({
 
       {full ? (
         <>
-          <Section title="Abteilung">
+          <Section title={D.one}>
             <View style={styles.wrap}>
               <Chip testID="dept-none" label="abteilungsübergreifend" selected={v.department_id === null} onPress={() => set('department_id', null)} />
               {departments.map((d) => (

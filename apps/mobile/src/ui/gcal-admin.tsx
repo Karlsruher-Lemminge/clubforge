@@ -9,11 +9,12 @@ import { fmtDay, fmtTime } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { errorText } from '../online';
 import { useSession } from '../session';
 import { FS } from './fonts';
-import { Button, Chip, Group, ListRow, Section, StatusPill, SwitchRow, Text, TextField } from './kit';
+import { Button, Chip, ConfirmButton, Group, ListRow, Section, StatusPill, SwitchRow, Text, TextField } from './kit';
 import { useTheme } from './theme';
 
 interface Status {
@@ -37,6 +38,8 @@ const when = (iso: string | null) => (iso ? `${fmtDay(iso)}, ${fmtTime(iso)}` : 
 export function GcalPanel() {
   const t = useTheme();
   const g = useTerms();
+  const { event: E, department: D } = useAllTerms();
+  const n = (k: number) => `${k} ${k === 1 ? E.one : E.other}`;
   const { auth } = useSession();
   const [s, setS] = useState<Status | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -81,8 +84,8 @@ export function GcalPanel() {
   return (
     <View testID="gcal-panel" style={{ maxWidth: 720, gap: 20 }}>
       <Text style={{ fontSize: FS.sm, color: t.muted }}>
-        Termine an den Verein gehen automatisch in den gemeinsamen Google-Kalender, Termine offener {g.other} nur in einen ausdrücklich zugeordneten Kalender{' '}
-        {g.the.gen} oder seiner Abteilung. Private Termine und private {g.other} nie, Namen von Teilnehmenden auch nicht. Anleitung: docs/betrieb/google-kalender.md
+        {E.other} an den Verein gehen automatisch in den gemeinsamen Google-Kalender, {E.other} offener {g.other} nur in einen ausdrücklich zugeordneten
+        Kalender {g.the.gen} oder {D.the.gen}. Private {E.other} und private {g.other} nie, Namen von Teilnehmenden auch nicht. Wie der Zugang eingerichtet wird, steht in der Betriebsanleitung unter „Google-Kalender“.
       </Text>
       {error ? <Text testID="admin-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
       {done ? <Text testID="admin-done" style={{ fontSize: FS.sm, color: t.text }}>{done}</Text> : null}
@@ -120,7 +123,7 @@ export function GcalPanel() {
         {ask ? (
           <View testID="gcal-ask" style={{ gap: 8 }}>
             <Text style={{ fontSize: FS.sm, color: t.text }}>
-              {s.mapped} Termine stehen in Google. Sollen sie dort gelöscht werden? Sonst bleiben sie stehen und werden nicht mehr aktualisiert.
+              {n(s.mapped)} {s.mapped === 1 ? 'steht' : 'stehen'} in Google. Sollen sie dort gelöscht werden? Sonst bleiben sie stehen und werden nicht mehr aktualisiert.
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <Button
@@ -129,7 +132,7 @@ export function GcalPanel() {
                 color={t.danger}
                 label="Ausschalten und aus Google entfernen"
                 disabled={busy}
-                onPress={() => void send('POST', '/purge', {}, 'Ausgeschaltet; die Termine werden aus Google entfernt.').then(() => setAsk(null))}
+                onPress={() => void send('POST', '/purge', {}, `Ausgeschaltet; die ${E.other} werden aus Google entfernt.`).then(() => setAsk(null))}
               />
               {ask === 'off' ? (
                 <Button
@@ -145,7 +148,7 @@ export function GcalPanel() {
           </View>
         ) : null}
         <Text testID="gcal-state" style={{ fontSize: FS.sm, color: t.muted }}>
-          Zuletzt abgeglichen: {when(s.last_sync_at)} · {s.mapped} Termine in Google · {s.queue} warten
+          Zuletzt abgeglichen: {when(s.last_sync_at)} · {n(s.mapped)} in Google · {s.queue} warten
         </Text>
         {s.purge_pending ? (
           <Text testID="gcal-purge-pending" style={{ fontSize: FS.sm, color: t.muted }}>
@@ -168,10 +171,13 @@ export function GcalPanel() {
         <TextField
           testID="gcal-default"
           label="Gemeinsamer Kalender"
-          help="Kalender-ID, z. B. …@group.calendar.google.com. Nur für Termine an den Verein; leer lassen, um sie nicht zu übertragen."
+          help={`Kalender-ID, z. B. …@group.calendar.google.com. Nur für ${E.other} an den Verein; leer lassen, um sie nicht zu übertragen.`}
           value={defaultValue}
           onChangeText={setDefaultCal}
           autoCapitalize="none"
+          keyboardType="email-address"
+          inputMode="email"
+          autoCorrect={false}
         />
         <Button
           testID="gcal-default-save"
@@ -187,14 +193,14 @@ export function GcalPanel() {
                 key={x.id}
                 testID={`gcal-target-${x.ref_id}`}
                 chevron={false}
-                title={`${x.kind === 'department' ? 'Abteilung' : g.one} ${x.name}`}
+                title={`${x.kind === 'department' ? D.one : g.one} ${x.name}`}
                 subtitle={x.calendar_id}
-                trailing={<Button kind="ghost" color={t.danger} label="Entfernen" disabled={busy} onPress={() => void send('DELETE', `/targets/${x.id}`, undefined, 'Zuordnung entfernt.')} />}
+                trailing={<ConfirmButton testID={`gcal-target-remove-${x.ref_id}`} label="Entfernen" confirm="Zuordnung entfernen" disabled={busy} onPress={() => void send('DELETE', `/targets/${x.id}`, undefined, 'Zuordnung entfernt.')} />}
               />
             ))}
           </Group>
         ) : null}
-        <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>Eigener Kalender für eine Abteilung oder {g.a.acc}</Text>
+        <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>Eigener Kalender für {D.a.acc} oder {g.a.acc}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {s.departments.map((d) => (
             <Chip key={d.id} testID={`gcal-pick-department-${d.id}`} label={d.name} selected={pick?.id === d.id} onPress={() => setPick({ kind: 'department', id: d.id })} />
@@ -205,7 +211,7 @@ export function GcalPanel() {
             <Chip key={r.id} testID={`gcal-pick-rudel-${r.id}`} label={r.name} selected={pick?.id === r.id} onPress={() => setPick({ kind: 'rudel', id: r.id })} />
           ))}
         </View>
-        <TextField testID="gcal-target-calendar" label="Kalender-ID" value={cal} onChangeText={setCal} autoCapitalize="none" />
+        <TextField testID="gcal-target-calendar" label="Kalender-ID" value={cal} onChangeText={setCal} autoCapitalize="none" keyboardType="email-address" inputMode="email" autoCorrect={false} />
         <Button
           testID="gcal-target-add"
           kind="secondary"

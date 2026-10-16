@@ -51,6 +51,26 @@ def test_regeltexte_mit_standard_und_eigenem_begriff():
     assert all("Rudel" not in v for v in labels.values())
 
 
+def test_regeltexte_mit_allen_begriffen():
+    """Auch Termin und Mitglied folgen den Begriffen des Vereins (`{event.new}`, `{member.one}` …), ohne Angabe gilt der
+    Standard; Spiegel von fmtTerms in packages/core."""
+    g = Group()
+    assert (g.to, g.new, Group("Termin", "Termine", "m").new, Group("Thema", "Themen", "n").new) == (
+        "zur Gruppe", "Neue Gruppe", "Neuer Termin", "Neues Thema")
+    std = {r.key: fmt(r.label, g) for r in RULES}
+    assert std["occurrence_cancelled"] == "Termin abgesagt"
+    assert std["commitment_removed"] == "Zusage entfernt (Mitglied ausgetreten)"
+    assert std["deletion_request"] == "Löschanfrage eines Mitglieds (Vereins-Admins)"
+    terms = {"event": Group("Event", "Events", "n"), "member": Group("Person", "Personen", "f")}
+    own = {r.key: fmt(r.label, g, terms) for r in RULES}
+    assert own["event_created"] == "Neues Event in der Gruppe"
+    assert own["reminder"] == "Erinnerung vor dem Event"
+    assert own["track_changed"] == "Strecke an einem Event hinzugefügt oder geändert"
+    assert own["deletion_request"] == "Löschanfrage einer Person (Vereins-Admins)"
+    assert fmt("{^event.the.nom} {event.the.dat.x} {topic.zzz}", g, terms) == "Das Event {event.the.dat.x} {topic.zzz}"
+    assert all("{" not in fmt(r.label, g) and "{" not in fmt(r.group, g) for r in RULES)
+
+
 def test_texte_der_integrationen_folgen_dem_begriff():
     assert fmt(CATALOG["RudelMemberJoined"].label, Group()) == "Mitglied einer Gruppe beigetreten"
     assert fmt(CATALOG["RudelMemberLeft"].label, Group("Team", "Teams", "n")) == "Mitglied hat ein Team verlassen"

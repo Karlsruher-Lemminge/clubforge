@@ -7,8 +7,9 @@ import { useQuery } from '@powersync/react';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useAllTerms } from '../../src/club-config';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
-import { Button, Card, Group, ListRow, Section, TextField } from '../../src/ui/kit';
+import { Button, Card, ConfirmButton, Group, ListRow, Section, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 interface Place {
@@ -25,6 +26,7 @@ const num = (s: string) => (s.trim() ? Number(s.replace(',', '.')) : null);
 
 export default function AdminPlaces() {
   const t = useTheme();
+  const E = useAllTerms().event;
   const a = useAdminAction();
   const { data: places } = useQuery<Place>('SELECT id, name, address, lat, lon, archived_at FROM place ORDER BY archived_at IS NOT NULL, name');
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -38,7 +40,7 @@ export default function AdminPlaces() {
   const open = (p: Place) => setDraft({ id: p.id, name: p.name, address: p.address ?? '', lat: p.lat?.toString() ?? '', lon: p.lon?.toString() ?? '', fresh: false });
 
   return (
-    <AdminPage testID="admin-places" title="Orte" subtitle="Vereinsorte für Termine und Fahrten" action={a}>
+    <AdminPage testID="admin-places" title="Orte" subtitle={`Vereinsorte für ${E.other} und Fahrten`} action={a}>
       <Section>
         <Group>
           {places.map((p) => (
@@ -63,7 +65,7 @@ export default function AdminPlaces() {
               {draft.fresh ? null : (
                 <>
                   <Button kind="ghost" label="Archivieren" disabled={a.busy} onPress={() => void a.run('place.archive', { id: draft.id }, 'Ort archiviert.').then((r) => r && setDraft(null))} />
-                  <Button kind="ghost" color={t.danger} label="Löschen" disabled={a.busy} onPress={() => void a.run('place.delete', { id: draft.id }, 'Ort gelöscht.').then((r) => r && setDraft(null))} />
+                  <ConfirmButton testID="place-delete" label="Löschen" confirm="Ort endgültig löschen" disabled={a.busy} onPress={() => void a.run('place.delete', { id: draft.id }, 'Ort gelöscht.').then((r) => r && setDraft(null))} />
                 </>
               )}
             </View>
@@ -73,7 +75,7 @@ export default function AdminPlaces() {
             <Button testID="place-add" kind="secondary" label="Ort anlegen" onPress={() => setDraft({ id: uuid7(), name: '', address: '', lat: '', lon: '', fresh: true })} />
           </View>
         )}
-        <Hint>Archivierte Orte stehen bei neuen Terminen nicht mehr zur Auswahl.</Hint>
+        <Hint>{`Archivierte Orte stehen für neue ${E.other} nicht mehr zur Auswahl.`}</Hint>
       </Section>
     </AdminPage>
   );

@@ -33,6 +33,19 @@ describe('groupTerms', () => {
     expect(groupTerms('Trupp', 'Trupps', 'm').the.gen).toBe('des Trupps');
   });
 
+  it('„zum/zur“ und „Neuer/Neue/Neues“ nach dem Geschlecht', () => {
+    expect([groupTerms('Termin', 'Termine', 'm').to, groupTerms('Gruppe', 'Gruppen', 'f').to, groupTerms('Rudel', 'Rudel').to]).toEqual([
+      'zum Termin',
+      'zur Gruppe',
+      'zum Rudel',
+    ]);
+    expect([groupTerms('Termin', 'Termine', 'm').new, groupTerms('Gruppe', 'Gruppen', 'f').new, groupTerms('Thema', 'Themen', 'n').new]).toEqual([
+      'Neuer Termin',
+      'Neue Gruppe',
+      'Neues Thema',
+    ]);
+  });
+
   it('cap hebt den ersten Buchstaben', () => {
     expect(cap('das Rudel')).toBe('Das Rudel');
     expect(cap('')).toBe('');
@@ -81,5 +94,12 @@ describe('fmtTerms', () => {
   });
   it('lässt Unbekanntes stehen', () => {
     expect(fmtTerms('{x} {the.zzz} {gender.q}', g)).toBe('{x} {the.zzz} {gender.q}');
+  });
+  it('setzt die übrigen Begriffe mit Schlüssel ein', () => {
+    const all = { event: groupTerms('Event', 'Events', 'n'), member: groupTerms('Mitglied', 'Mitglieder', 'n') };
+    expect(fmtTerms('{event.new} {in}', g, all)).toBe('Neues Event in der Gruppe');
+    expect(fmtTerms('{^event.the.nom} beginnt', g, all)).toBe('Das Event beginnt');
+    expect(fmtTerms('Strecke an {event.a.dat}, {member.one} ausgetreten', g, all)).toBe('Strecke an einem Event, Mitglied ausgetreten');
+    expect(fmtTerms('{event.one} {topic.one} {event.the.dat.x}', g, all)).toBe('Event {topic.one} {event.the.dat.x}');
   });
 });

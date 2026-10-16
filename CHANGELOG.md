@@ -17,8 +17,26 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Eine Reaktion pro Person:** Auf eine Nachricht oder eine Neuigkeit reagiert jede Person mit höchstens einem Emoji.
   Ein anderes ersetzt das bisherige, ein zweiter Tipp auf dasselbe nimmt es zurück. Ein Wechsel benachrichtigt nicht
   noch einmal. Bisherige Mehrfach-Reaktionen werden beim Update auf die jüngste reduziert.
+- **Verständlichere Oberfläche:**
+  - **Begriffe:** Die Begriffe des Vereins gelten jetzt auch dort, wo bisher fest „Termin“, „Mitglied“, „Abteilung“,
+    „Kanal“ oder „Thema“ stand, etwa in den Reitern einer Gruppe, bei „Chat zum Termin“, „Termin anlegen“, in Filtern
+    und Leerzuständen, in den Einstellungen der Benachrichtigungen, in Mails und in den Hilfetexten der Verwaltung.
+  - **Rückfrage:** Endgültige Aktionen fragen einmal nach: Ort löschen, Rolle löschen, Termin löschen, Wartung absagen
+    und Google-Kalender-Zuordnung entfernen.
+  - **Farbauswahl:** Die Vereinsfarben lassen sich im Browser mit einer Farbauswahl wählen, nicht nur als Code eintippen.
+  - **Protokoll:** Das Protokoll der Verwaltung zeigt je Änderung „Feld: vorher → nachher“ statt Rohdaten. Auch
+    Aktionen rund um Integrationen, Google-Kalender, Mitgliederquelle und Löschanfragen haben jetzt deutsche Namen.
+  - **Kleinigkeiten:** Gruppen mit einer Person zeigen „1 Mitglied“. Die Änderungen der Freigaben im Profil tragen den
+    Zeitpunkt wie überall („Fr., 16.10., 09:55 Uhr“).
+  - **Status:** Die Mitgliederliste zeigt den Status als „aktiv“ bzw. „ausgetreten“.
+  - **Passende Tastaturen:** Am Handy öffnet sich die passende Tastatur, für Zahlen (Dauer, Plätze, Anzahl), Telefon,
+    E-Mail und Adressen. E-Mail- und Adressfelder schreiben nicht mehr automatisch groß.
+  - **Suche:** Die Suche zeigt „Suche läuft …“, solange sie wartet, statt vorschnell „Nichts gefunden“.
+  - **Screenreader:** Die Pfeilknöpfe zum Sortieren haben eine Beschriftung, z. B. „Triathlon nach oben“.
 
 ### Behoben
+- **Fehlermeldungen:** Bei ungültigen Eingaben zeigt die App einen verständlichen Hinweis statt einer technischen
+  Fehlerliste oder „Fehler 500“. Das gilt auch beim Datenexport.
 - `deploy/gen-env.sh` gab beim Anlegen der `.env` die Meldung „legal: Kommando nicht gefunden“ aus (Backticks in einem
   Kommentar). Die erzeugte `.env` war davon nicht betroffen.
 

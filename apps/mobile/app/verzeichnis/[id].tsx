@@ -9,7 +9,7 @@ import { useProfile, useReportedTargets } from '../../src/data';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Avatar, Button, EmptyState, Group, ListRow, Loading, NavyHeader, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
-import { useClubConfig, useModule } from '../../src/club-config';
+import { useAllTerms, useClubConfig, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { ReportDialog } from '../../src/ui/report';
 import { useTheme } from '../../src/ui/theme';
@@ -47,6 +47,7 @@ export default function MemberProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const g = useTerms();
+  const terms = useAllTerms();
   const db = usePowerSync();
   const me = useMe();
   const disciplines = disciplinesOf(useClubConfig());
@@ -102,8 +103,8 @@ export default function MemberProfile() {
 
           {row.joined_year || row.departments || row.roles ? (
             <Group testID="profile-club">
-              {row.joined_year ? <ListRow testID="profile-since" title={`Mitglied seit ${row.joined_year}`} /> : null}
-              {row.departments ? <ListRow testID="profile-departments" title={`Abteilungen: ${row.departments}`} /> : null}
+              {row.joined_year ? <ListRow testID="profile-since" title={`${terms.member.one} seit ${row.joined_year}`} /> : null}
+              {row.departments ? <ListRow testID="profile-departments" title={`${terms.department.other}: ${row.departments}`} /> : null}
               {row.roles ? (
                 <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 14 }]}>
                   {row.roles.split(', ').map((r) => (

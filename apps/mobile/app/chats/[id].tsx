@@ -19,6 +19,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { chatTitle, useConversation, useMemberNames, useMemberSearch, useMyBlocks } from '../../src/data';
 import { errorText, runOnline } from '../../src/online';
@@ -41,6 +42,7 @@ export default function Conversation() {
   const { id, occ, ride, news } = useLocalSearchParams<{ id: string; occ?: string; ride?: string; news?: string }>();
   const t = useTheme();
   const g = useTerms();
+  const terms = useAllTerms();
   const db = usePowerSync();
   const me = useMe();
   const { conversation: c } = useConversation(id);
@@ -54,11 +56,11 @@ export default function Conversation() {
   const iBlocked = !!other && blocks.data.some((b) => b.member_id === other);
 
   const ttl = ttlDays(c?.message_ttl);
-  const title = c ? chatTitle(c) : occ ? 'Chat zum Termin' : ride ? 'Chat zur Fahrt' : news ? 'Kommentare' : 'Unterhaltung';
+  const title = c ? chatTitle(c) : occ ? `Chat ${terms.event.to}` : ride ? 'Chat zur Fahrt' : news ? 'Kommentare' : 'Unterhaltung';
   const back = () => (router.canGoBack() ? router.back() : router.replace('/chats'));
 
   const meta = [
-    c?.kind === 'topic' ? `Thema in ${c.rudel_name ?? g.one}` : c?.kind === 'channel' ? 'Kanal' : c?.kind === 'event' ? 'Chat zum Termin' : c?.kind === 'ride' ? (c.ride_people ? `Fahrt, ${c.ride_people === 1 ? '1 Person' : `${c.ride_people} Personen`}` : 'Fahrt') : c?.kind === 'dm' ? `${people.length} Personen` : c?.kind === 'news' || news ? 'Kommentare zur Neuigkeit' : '',
+    c?.kind === 'topic' ? `${terms.topic.one} in ${c.rudel_name ?? g.one}` : c?.kind === 'channel' ? terms.channel.one : c?.kind === 'event' ? `Chat ${terms.event.to}` : c?.kind === 'ride' ? (c.ride_people ? `Fahrt, ${c.ride_people === 1 ? '1 Person' : `${c.ride_people} Personen`}` : 'Fahrt') : c?.kind === 'dm' ? `${people.length} Personen` : c?.kind === 'news' || news ? 'Kommentare zur Neuigkeit' : '',
     c?.locked ? 'gesperrt' : '',
     c?.admins_only_post ? 'nur Admins schreiben' : '',
   ]
@@ -119,7 +121,7 @@ export default function Conversation() {
             ) : null}
             {c.kind === 'topic' && (c.my_role === 'admin' || c.club_admin) ? (
               <>
-                <ListRow testID="topic-lock" title={c.locked ? 'Thema entsperren' : 'Thema sperren'} chevron={false} onPress={() => void updateConversation(db, { conversation_id: c.id, locked: !c.locked })} />
+                <ListRow testID="topic-lock" title={`${terms.topic.one} ${c.locked ? 'entsperren' : 'sperren'}`} chevron={false} onPress={() => void updateConversation(db, { conversation_id: c.id, locked: !c.locked })} />
                 <ListRow
                   testID="topic-admins-only"
                   title={c.admins_only_post ? 'Alle dürfen schreiben' : 'Nur Admins schreiben lassen'}

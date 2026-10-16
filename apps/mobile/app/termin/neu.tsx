@@ -4,7 +4,7 @@ import { eventDefaultsOf, uuid7 } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { useClubConfig } from '../../src/club-config';
+import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { errorText, runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { EventForm, type EventValues, toFields } from '../../src/ui/event-form';
@@ -24,6 +24,7 @@ export default function EventNew() {
   const [error, setError] = useState<string | null>(null);
   const [commitYes, setCommitYes] = useState(true);
   const defaults = eventDefaultsOf(useClubConfig());
+  const E = useAllTerms().event;
   const initial: EventValues = {
     title: p.title ?? '',
     description: '',
@@ -55,7 +56,7 @@ export default function EventNew() {
     run.catch((e) => setError(errorText(e)));
   };
   return (
-    <DetailScreen testID="event-new" title="Termin anlegen" back="/">
+    <DetailScreen testID="event-new" title={`${E.one} anlegen`} back="/">
       {error ? <Text testID="ev-error" style={{ color: t.danger, fontSize: 15 }}>{error}</Text> : null}
       {poll ? (
         <Card style={{ maxWidth: 720 }}>

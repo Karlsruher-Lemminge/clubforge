@@ -11,7 +11,7 @@ import { View } from 'react-native';
 import { useAllTerms } from '../../src/club-config';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Button, Card, Chip, Group, ListRow, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { Button, Card, Chip, ConfirmButton, Group, ListRow, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 interface Dept {
@@ -66,8 +66,8 @@ export default function AdminStructure() {
               {edit[d.id] !== undefined && edit[d.id].trim() && edit[d.id] !== d.name ? (
                 <Button label="Speichern" disabled={a.busy} onPress={() => void a.run('department.update', { id: d.id, name: edit[d.id].trim() }, 'Gespeichert.')} />
               ) : null}
-              <Button kind="ghost" label="↑" disabled={i === 0 || a.busy} onPress={() => move(i, -1)} />
-              <Button kind="ghost" label="↓" disabled={i === depts.length - 1 || a.busy} onPress={() => move(i, 1)} />
+              <Button kind="ghost" label="↑" a11yLabel={`${d.name} nach oben`} disabled={i === 0 || a.busy} onPress={() => move(i, -1)} />
+              <Button kind="ghost" label="↓" a11yLabel={`${d.name} nach unten`} disabled={i === depts.length - 1 || a.busy} onPress={() => move(i, 1)} />
             </View>
           ))}
         </Group>
@@ -137,7 +137,7 @@ export default function AdminStructure() {
                 }
               />
               <Button kind="ghost" label="Abbrechen" onPress={() => setRoleEdit(null)} />
-              <Button kind="ghost" color={t.danger} label="Rolle löschen" disabled={a.busy} onPress={() => void a.run('club_role.delete', { id: roleEdit.id }, 'Rolle gelöscht.').then((r) => r && setRoleEdit(null))} />
+              <ConfirmButton testID="role-delete" label="Rolle löschen" confirm="Rolle endgültig löschen" disabled={a.busy} onPress={() => void a.run('club_role.delete', { id: roleEdit.id }, 'Rolle gelöscht.').then((r) => r && setRoleEdit(null))} />
             </View>
           </Card>
         ) : null}

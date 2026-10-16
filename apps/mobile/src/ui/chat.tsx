@@ -26,7 +26,7 @@ import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { useModule } from '../club-config';
+import { useAllTerms, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { type AttachmentRow, useConversationAttachments, useUploads } from '../attachments';
 import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks, useMySanctions, useReportedTargets, useRules } from '../data';
@@ -76,12 +76,14 @@ const parseIds = (raw: string | null): string[] => {
 
 /** `conversationId` fehlt kurz nach dem Beitritt, bis der Kanal über den Sync ankommt. */
 export function Chat({ conversationId, occurrenceId, rideId, newsPostId }: { conversationId: string | null; occurrenceId?: string; rideId?: string; newsPostId?: string }) {
-  return conversationId ? <ChatView conversationId={conversationId} occurrenceId={occurrenceId} rideId={rideId} newsPostId={newsPostId} /> : <Loading label="Kanal wird geladen …" />;
+  const C = useAllTerms().channel;
+  return conversationId ? <ChatView conversationId={conversationId} occurrenceId={occurrenceId} rideId={rideId} newsPostId={newsPostId} /> : <Loading label={`${C.one} wird geladen …`} />;
 }
 
 function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conversationId: string; occurrenceId?: string; rideId?: string; newsPostId?: string }) {
   const t = useTheme();
   const g = useTerms();
+  const terms = useAllTerms();
   const db = usePowerSync();
   const me = useMe();
   const { auth } = useSession();
@@ -218,9 +220,9 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
   let blockedReason: string | null = null;
   if (conv) {
     if (conv.rudel_archived_at) blockedReason = `${cap(g.this.nom)} ist archiviert – Schreiben ist nicht mehr möglich.`;
-    else if (conv.kind === 'channel' && !(isAdmin || conv.channel_post > 0)) blockedReason = 'In diesem Kanal schreiben nur bestimmte Personen.';
-    else if (conv.kind === 'topic' && conv.locked) blockedReason = 'Dieses Thema ist gesperrt.';
-    else if (conv.kind === 'topic' && conv.admins_only_post && !isAdmin) blockedReason = `In diesem Thema schreiben nur ${g.compound}-Admins.`;
+    else if (conv.kind === 'channel' && !(isAdmin || conv.channel_post > 0)) blockedReason = `In ${terms.channel.this.dat} schreiben nur bestimmte Personen.`;
+    else if (conv.kind === 'topic' && conv.locked) blockedReason = `${cap(terms.topic.this.nom)} ist gesperrt.`;
+    else if (conv.kind === 'topic' && conv.admins_only_post && !isAdmin) blockedReason = `In ${terms.topic.this.dat} schreiben nur ${g.compound}-Admins.`;
     else if (conv.kind === 'dm' && !parseIds(conv.participant_ids).includes(me)) blockedReason = 'Du bist nicht mehr Teil dieser Unterhaltung.';
     else if (conv.kind === 'ride' && !conv.in_ride) blockedReason = 'Du fährst bei dieser Fahrt nicht mehr mit – Schreiben ist nicht mehr möglich.';
     else if (conv.kind === 'news' && conv.news_comments === 0) blockedReason = 'Zu dieser Neuigkeit sind keine Kommentare mehr erlaubt.';

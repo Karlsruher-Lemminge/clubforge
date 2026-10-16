@@ -17,6 +17,7 @@ _ARTICLES = {
              "n": ("kein", "keines", "keinem", "kein")},
 }
 _CASES = ("nom", "gen", "dat", "acc")
+_NEW = {"m": "Neuer", "f": "Neue", "n": "Neues"}
 
 
 def _genitive(noun: str, gender: str) -> str:
@@ -70,18 +71,46 @@ class Group:
     def into(self) -> str:
         return f"ins {self.one}" if self.gender == "n" else f"in {_ARTICLES['the'][self.gender][3]} {self.one}"
 
+    @property
+    def to(self) -> str:
+        """„zum Termin“, „zur Gruppe“"""
+        return f"zur {self.one}" if self.gender == "f" else f"zum {self.one}"
+
+    @property
+    def new(self) -> str:
+        """„Neuer Termin“, „Neue Gruppe“, „Neues Thema“"""
+        return f"{_NEW[self.gender]} {self.one}"
+
+
+# Neutrale Standardwerte der übrigen Begriffe; „Gruppe“ kommt aus CLUB_GROUP_* (config.Club), sonst ebenfalls neutral
+DEFAULT_TERMS = {
+    "department": ("Abteilung", "Abteilungen", "f"),
+    "member": ("Mitglied", "Mitglieder", "n"),
+    "event": ("Termin", "Termine", "m"),
+    "channel": ("Kanal", "Kanäle", "m"),
+    "topic": ("Thema", "Themen", "n"),
+}
+
 
 def cap(s: str) -> str:
     return s[:1].upper() + s[1:]
 
 
-def fmt(template: str, g: Group) -> str:
-    """Platzhalter einsetzen: `{one}`, `{other}`, `{compound}`, `{in}`, `{into}`, `{the.dat}` …; `{^…}` groß."""
+def fmt(template: str, g: Group, terms: dict[str, Group] | None = None) -> str:
+    """Platzhalter einsetzen: `{one}`, `{other}`, `{compound}`, `{in}`, `{into}`, `{the.dat}` …; `{^…}` groß. Die
+    übrigen Begriffe stehen mit Schlüssel davor (`{event.new}`, `{^event.the.nom}`) und kommen aus `terms`, sonst aus
+    dem Standard. Spiegel von `fmtTerms` (packages/core/src/terms.ts)."""
     def sub(m: re.Match[str]) -> str:
-        path = m.group(2)
-        head, _, tail = path.partition(".")
-        v = getattr(g, "in_" if head == "in" else head, None) if head not in ("one", "other") else getattr(g, head)
-        if tail and isinstance(v, dict):
-            v = v.get(tail)
+        parts = m.group(2).split(".")
+        t = g
+        if len(parts) > 1 and (parts[0] in DEFAULT_TERMS or parts[0] == "group"):
+            key = parts.pop(0)
+            t = (terms or {}).get(key) or (g if key == "group" else Group(*DEFAULT_TERMS[key]))
+        if len(parts) > 2:
+            return m.group(0)
+        head, tail = parts[0], parts[1] if len(parts) > 1 else ""
+        v = getattr(t, "in_" if head == "in" else head, None) if head not in ("one", "other") else getattr(t, head)
+        if tail:
+            v = v.get(tail) if isinstance(v, dict) else None
         return (cap(v) if m.group(1) else v) if isinstance(v, str) else m.group(0)
-    return re.sub(r"\{(\^?)([a-z]+(?:\.[a-z]+)?)\}", sub, template)
+    return re.sub(r"\{(\^?)([a-z]+(?:\.[a-z]+){0,2})\}", sub, template)

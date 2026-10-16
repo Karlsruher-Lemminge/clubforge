@@ -65,7 +65,7 @@ export default function OccurrenceScreen() {
     <View testID="occurrence" style={{ flex: 1, backgroundColor: t.bg }}>
       <NavyHeader
         onBack={back}
-        actions={canEdit ? <IconButton testID="occ-edit" icon={Pencil} label="Termin bearbeiten" onNavy onPress={() => router.push(`/termin/bearbeiten/${o.id}`)} /> : undefined}
+        actions={canEdit ? <IconButton testID="occ-edit" icon={Pencil} label={`${E.one} bearbeiten`} onNavy onPress={() => router.push(`/termin/bearbeiten/${o.id}`)} /> : undefined}
       >
         <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 33, color: t.onNavy }}>
           {o.title}
@@ -145,7 +145,7 @@ export default function OccurrenceScreen() {
             testID="event-chat"
             icon={MessageCircle}
             onPress={() => router.push(`/chats/${eventChatId(o.id)}?occ=${o.id}`)}
-            title="Chat zum Termin"
+            title={`Chat ${E.to}`}
             subtitle={
               preview.data.length ? (
                 <View>
@@ -173,13 +173,13 @@ export default function OccurrenceScreen() {
             <View style={{ alignSelf: 'flex-start' }}>
               <Chip
                 testID="event-notify-new"
-                label="Über neue Termine dieser Serie benachrichtigen"
+                label={`Über neue ${E.other} dieser Serie benachrichtigen`}
                 selected={notifyPref.notifyNew}
                 onPress={() => void setEventNotificationPref(db, me, o.event_id, { notifyNewOccurrences: !notifyPref.notifyNew })}
               />
             </View>
           ) : null}
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>Erinnerung vor Terminen, bei denen du dabei bist:</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>Erinnerung vorher, wenn du dabei bist:</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {REMINDER_OPTIONS.map((r) => (
               <Chip

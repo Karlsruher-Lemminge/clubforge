@@ -57,7 +57,7 @@ export default function RudelList() {
       onPress={() => router.push(`/rudel/${r.id}`)}
       leading={<Avatar name={r.name} color={r.color} size={40} />}
       title={r.name}
-      subtitle={`${r.member_count} ${M.other}${r.last_message_at ? `, zuletzt ${fmtDay(r.last_message_at)} ${fmtTime(r.last_message_at)}` : ''}`}
+      subtitle={`${r.member_count} ${r.member_count === 1 ? M.one : M.other}${r.last_message_at ? `, zuletzt ${fmtDay(r.last_message_at)} ${fmtTime(r.last_message_at)}` : ''}`}
       trailing={r.my_role === 'admin' ? <StatusPill label="Admin" color={t.primary} /> : undefined}
     />
   );
@@ -87,7 +87,7 @@ export default function RudelList() {
               chevron={false}
               leading={<Avatar name={r.name} color={r.color} size={40} />}
               title={r.name}
-              subtitle={`${r.member_count} ${M.other}, ${VISIBILITY[r.visibility].label}`}
+              subtitle={`${r.member_count} ${r.member_count === 1 ? M.one : M.other}, ${VISIBILITY[r.visibility].label}`}
               trailing={
                 r.request_status === 'pending' ? (
                   <StatusPill testID={`requested-${r.id}`} label="Angefragt" color={t.waitlist} />

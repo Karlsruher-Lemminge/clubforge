@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAttachmentsEnabled } from '../attachment-context';
+import { useAllTerms } from '../club-config';
 import { useOccurrenceAttachments, useUploads } from '../attachments';
 import { useMe } from '../session';
 import { AttachButton, AttachmentBlock, StagedList, TIMESTAMP_NOTICE } from './attachments';
@@ -21,6 +22,7 @@ export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occu
   const db = usePowerSync();
   const me = useMe();
   const enabled = useAttachmentsEnabled();
+  const E = useAllTerms().event;
   const { data } = useOccurrenceAttachments(occurrenceId, eventId);
   const uploads = useUploads();
   // Dateien mit Zeitstempeln hängen erst nach Bestätigung an (F-EVT-11 AK5)
@@ -35,7 +37,7 @@ export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occu
     // Höchstens 5 Strecken je Termin; mehr würde der Server abweisen
     let gpx = ownRoutes + confirm.filter((r) => r.kind === 'gpx').length;
     const fit = results.filter((r) => r.kind !== 'gpx' || gpx++ < ATTACH_LIMITS.occurrenceGpx);
-    if (fit.length < results.length) uploads.setNotice('Mehr als 5 Strecken sind an einem Termin nicht möglich.');
+    if (fit.length < results.length) uploads.setNotice(`Mehr als 5 Strecken sind an ${E.this.dat} nicht möglich.`);
     const direct = fit.filter((r) => !r.had_timestamps);
     if (direct.length) await addAttachments(db, me, 'occurrence', occurrenceId, direct);
     const later = fit.filter((r) => r.had_timestamps);
