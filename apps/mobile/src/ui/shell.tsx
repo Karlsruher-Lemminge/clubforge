@@ -316,13 +316,13 @@ function OfflineBanner() {
   );
 }
 
-const rejection = (g: GroupTerms): Record<string, string> => ({
-  capacity_full: 'Der Termin ist leider voll.',
+const rejection = (g: GroupTerms, E: GroupTerms, T: GroupTerms): Record<string, string> => ({
+  capacity_full: `${cap(E.the.nom)} ist leider voll.`,
   rsvp_closed: 'Die Anmeldefrist ist abgelaufen.',
-  occurrence_cancelled: 'Der Termin wurde abgesagt.',
+  occurrence_cancelled: `${cap(E.the.nom)} wurde abgesagt.`,
   ride_full: 'Die Fahrt ist inzwischen voll.',
   guests_full: 'Für weitere Gäste ist kein Platz mehr frei.',
-  maybe_not_allowed: '„Vielleicht“ ist für diesen Termin nicht möglich.',
+  maybe_not_allowed: `„Vielleicht“ ist für ${E.this.acc} nicht möglich.`,
   forbidden: 'Dafür fehlt dir die Berechtigung.',
   not_found: 'Das gibt es nicht mehr.',
   last_admin: `Es muss mindestens eine Admin ${g.in} bleiben.`,
@@ -330,7 +330,7 @@ const rejection = (g: GroupTerms): Record<string, string> => ({
   rudel_archived: `${cap(g.the.nom)} ist archiviert.`,
   already_decided: 'Die Anfrage ist schon entschieden.',
   blocked: 'Diese Person kannst du nicht anschreiben.',
-  locked: 'Das Thema ist gesperrt.',
+  locked: `${cap(T.the.nom)} ist gesperrt.`,
   invalid_mention: 'Erwähnt werden können nur Personen, die die Unterhaltung lesen.',
   too_many_participants: 'Eine Unterhaltung hat höchstens 10 Personen.',
   message_deleted: 'Die Nachricht wurde gelöscht.',
@@ -350,20 +350,21 @@ interface ResultRow {
 function ResultToasts() {
   const t = useTheme();
   const g = useTerms();
+  const terms = useAllTerms();
   const db = usePowerSync();
   const { data } = useQuery<ResultRow>(Q_UNSEEN_RESULTS);
   const messages = useMemo(
     () =>
       data
         .map((r) => {
-          if (!r.ok) return { id: r.id, text: rejection(g)[r.code ?? ''] ?? r.detail ?? 'Das hat nicht geklappt.', error: true };
+          if (!r.ok) return { id: r.id, text: rejection(g, terms.event, terms.topic)[r.code ?? ''] ?? r.detail ?? 'Das hat nicht geklappt.', error: true };
           const res = r.result ? JSON.parse(r.result) : null;
           if (r.name === 'commitment.set' && res?.status === 'waitlist')
-            return { id: r.id, text: `Der Termin ist voll – du stehst auf der Warteliste (Platz ${res.waitlist_pos}).`, error: false };
+            return { id: r.id, text: `${cap(terms.event.the.nom)} ist voll – du stehst auf der Warteliste (Platz ${res.waitlist_pos}).`, error: false };
           return null;
         })
         .filter((m): m is { id: string; text: string; error: boolean } => m !== null),
-    [data, g],
+    [data, g, terms],
   );
 
   // Erfolgreiche Ergebnisse ohne Hinweis sofort als gesehen markieren
