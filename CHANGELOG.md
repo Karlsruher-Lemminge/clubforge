@@ -14,8 +14,23 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Verwaltung › Verein › Begriffe oder bei der Installation mit `--group-one Rudel --group-other Rudel --group-gender n`
   (`deploy/branding.sh`, schreibt `CLUB_GROUP_*` in `deploy/.env`). Ein dort schon gesetzter Begriff gilt unverändert
   weiter.
+- **Verständlichere Oberfläche:**
+  - **Begriffe:** Die Begriffe des Vereins gelten jetzt auch dort, wo bisher fest „Termin“, „Mitglied“, „Abteilung“,
+    „Kanal“ oder „Thema“ stand, etwa in den Reitern einer Gruppe, bei „Chat zum Termin“, „Termin anlegen“, in Filtern
+    und Leerzuständen.
+  - **Rückfrage:** Endgültige Aktionen fragen einmal nach: Ort löschen, Rolle löschen, Termin löschen, Wartung absagen
+    und Google-Kalender-Zuordnung entfernen.
+  - **Farbauswahl:** Die Vereinsfarben lassen sich im Browser mit einer Farbauswahl wählen, nicht nur als Code eintippen.
+  - **Protokoll:** Das Protokoll der Verwaltung zeigt je Änderung „Feld: vorher → nachher“ statt Rohdaten.
+  - **Status:** Die Mitgliederliste zeigt den Status als „aktiv“ bzw. „ausgetreten“.
+  - **Passende Tastaturen:** Am Handy öffnet sich die passende Tastatur, für Zahlen (Dauer, Plätze, Anzahl), Telefon,
+    E-Mail und Adressen. E-Mail- und Adressfelder schreiben nicht mehr automatisch groß.
+  - **Suche:** Die Suche zeigt „Suche läuft …“, solange sie wartet, statt vorschnell „Nichts gefunden“.
+  - **Screenreader:** Die Pfeilknöpfe zum Sortieren haben eine Beschriftung, z. B. „Triathlon nach oben“.
 
 ### Behoben
+- **Fehlermeldungen:** Bei ungültigen Eingaben zeigt die App einen verständlichen Hinweis statt einer technischen
+  Fehlerliste oder „Fehler 500“. Das gilt auch beim Datenexport.
 - `deploy/gen-env.sh` gab beim Anlegen der `.env` die Meldung „legal: Kommando nicht gefunden“ aus (Backticks in einem
   Kommentar). Die erzeugte `.env` war davon nicht betroffen.
 

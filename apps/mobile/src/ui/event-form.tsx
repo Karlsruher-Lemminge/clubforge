@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { useTerms } from '../clubs/branding';
 import { useMyRudel, usePlaces } from '../data';
 import { useSession } from '../session';
-import { useModule } from '../club-config';
+import { useAllTerms, useModule } from '../club-config';
 import { FS } from './fonts';
 import { Button, Card, Chip, Section, SwitchRow, Text } from './kit';
 import { Field } from './rudel-form';
@@ -193,6 +193,7 @@ export function EventForm({
   const { data: myRudel } = useMyRudel();
   const { data: places } = usePlaces();
   const g = useTerms();
+  const E = useAllTerms().event;
   const [v, setV] = useState(initial);
   const [preview, setPreview] = useState<string[]>([]);
   const set = <K extends keyof EventValues>(k: K, x: EventValues[K]) => setV((p) => ({ ...p, [k]: x }));
@@ -316,7 +317,7 @@ export function EventForm({
         </Section>
       ) : null}
 
-      <Section title="Wer sieht den Termin?">
+      <Section title={`Wer sieht ${E.the.acc}?`}>
         <Choice
           testID="ev-visibility"
           value={v.visibility}

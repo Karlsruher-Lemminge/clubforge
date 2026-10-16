@@ -43,6 +43,10 @@ export interface GroupTerms {
   in: string;
   /** „ins Rudel“, „in die Gruppe“ */
   into: string;
+  /** „zum Rudel“, „zur Gruppe“ (Chat zum Termin) */
+  to: string;
+  /** „Neues Rudel“, „Neue Gruppe“, „Neuer Termin“ */
+  new: string;
 }
 
 /** Neutraler Standard, solange der Verein keinen eigenen Begriff gesetzt hat. */
@@ -64,6 +68,8 @@ export function groupTerms(one: string, other: string, gender: Gender = 'n', com
     none: det('none'),
     in: gender === 'f' ? `in der ${one}` : `im ${one}`,
     into: gender === 'n' ? `ins ${one}` : `in ${ARTICLES.the[gender][3]} ${one}`,
+    to: gender === 'f' ? `zur ${one}` : `zum ${one}`,
+    new: `${{ m: 'Neuer', f: 'Neue', n: 'Neues' }[gender]} ${one}`,
   };
 }
 

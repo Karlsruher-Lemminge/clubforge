@@ -197,6 +197,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
 export default function EditProfile() {
   const t = useTheme();
   const g = useTerms();
+  const terms = useAllTerms();
   const db = usePowerSync();
   const me = useMe();
   const { row } = useProfile(me);
@@ -221,7 +222,7 @@ export default function EditProfile() {
     <DetailScreen
       testID="profile-edit"
       title="Mein Profil"
-      subtitle="Andere sehen Anzeigenamen, Namen, Abteilungen und Rollen. Alles Weitere teilst du nur, wenn du es freigibst. Standard ist „Niemand“."
+      subtitle={`Andere sehen Anzeigenamen, Namen, ${terms.department.other} und Rollen. Alles Weitere teilst du nur, wenn du es freigibst. Standard ist „Niemand“.`}
       back="/profil"
     >
       <View style={{ maxWidth: 720, gap: 16 }}>
@@ -231,8 +232,8 @@ export default function EditProfile() {
             <Avatar id={me} name={row?.display_name} color={row?.avatar_color} size={48} />
             <View style={{ flex: 1 }}>
               <Text testID="profile-ev-name" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{row ? `${row.first_name} ${row.last_name}` : ''}</Text>
-              {row?.departments ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Abteilungen: ${row.departments}`}</Text> : null}
-              {row?.joined_year ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Mitglied seit ${row.joined_year}`}</Text> : null}
+              {row?.departments ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`${terms.department.other}: ${row.departments}`}</Text> : null}
+              {row?.joined_year ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`${terms.member.one} seit ${row.joined_year}`}</Text> : null}
             </View>
           </View>
           <Text testID="profile-ev-hint" style={{ fontSize: FS.sm, color: t.muted }}>Änderungen bitte an die Mitgliederverwaltung.</Text>

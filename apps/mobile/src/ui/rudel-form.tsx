@@ -4,6 +4,7 @@ import type { RudelVisibility } from '@clubforge/core';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useDepartments } from '../data';
 import { FS } from './fonts';
@@ -52,6 +53,7 @@ export function RudelForm({
   const [v, setV] = useState(initial);
   const t = useTheme();
   const g = useTerms();
+  const D = useAllTerms().department;
   const { data: departments } = useDepartments();
   const set = <K extends keyof RudelFormValues>(k: K, x: RudelFormValues[K]) => setV((p) => ({ ...p, [k]: x }));
   const valid = v.name.trim().length >= 2;
@@ -88,7 +90,7 @@ export function RudelForm({
 
       {full ? (
         <>
-          <Section title="Abteilung">
+          <Section title={D.one}>
             <View style={styles.wrap}>
               <Chip testID="dept-none" label="abteilungsübergreifend" selected={v.department_id === null} onPress={() => set('department_id', null)} />
               {departments.map((d) => (

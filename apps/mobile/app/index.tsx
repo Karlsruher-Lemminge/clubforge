@@ -33,6 +33,7 @@ export default function Calendar() {
   const wide = useWindowDimensions().width >= 900;
   const [mode, setMode] = useState<'list' | 'week'>('list');
   const canCreate = useCanCreateEvent();
+  const E = useAllTerms().event;
   return (
     <Screen testID="calendar">
       <ScreenHeader
@@ -49,8 +50,8 @@ export default function Calendar() {
                 ]}
               />
             ) : null}
-            {canCreate && wide ? <Button testID="event-new-btn" label="Termin anlegen" onPress={() => router.push('/termin/neu')} /> : null}
-            {canCreate && !wide ? <IconButton testID="event-new-btn" icon={Plus} label="Termin anlegen" filled onPress={() => router.push('/termin/neu')} /> : null}
+            {canCreate && wide ? <Button testID="event-new-btn" label={`${E.one} anlegen`} onPress={() => router.push('/termin/neu')} /> : null}
+            {canCreate && !wide ? <IconButton testID="event-new-btn" icon={Plus} label={`${E.one} anlegen`} filled onPress={() => router.push('/termin/neu')} /> : null}
           </>
         }
       />

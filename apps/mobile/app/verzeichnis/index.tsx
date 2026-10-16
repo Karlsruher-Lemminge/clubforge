@@ -38,14 +38,14 @@ export default function Directory() {
 
   const pickers = [
     { id: 'rudel', label: g.one, options: rudelOptions.data, value: rudel, set: setRudel },
-    { id: 'abteilung', label: 'Abteilung', options: departments.data, value: department, set: setDepartment },
+    { id: 'abteilung', label: terms.department.one, options: departments.data, value: department, set: setDepartment },
     { id: 'rolle', label: 'Rolle', options: roles.data, value: role, set: setRole },
   ];
   const active = pickers.find((p) => p.id === open);
 
   return (
     <Screen testID="directory">
-      <ScreenHeader title="Mitglieder" />
+      <ScreenHeader title={terms.member.other} />
       <TextField testID="dir-search" label="Name suchen" value={search} onChangeText={setSearch} placeholder="Vor- oder Nachname" />
       <HScroll>
         {pickers.map((p) => (

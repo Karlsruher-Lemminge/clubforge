@@ -74,7 +74,8 @@ export default function RudelPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const g = useTerms();
-  const M = useAllTerms().member;
+  const terms = useAllTerms();
+  const M = terms.member;
   const db = usePowerSync();
   const me = useMe();
   const { rudel, isLoading } = useRudel(id);
@@ -95,7 +96,12 @@ export default function RudelPage() {
   const archived = rudel.archived_at !== null;
   const active: Tab = tab ?? (member ? 'kanal' : 'info');
   const tabs: { key: Tab; label: string; testID: string }[] = [
-    ...(member ? ([{ key: 'kanal', label: 'Kanal', testID: 'tab-kanal' }, { key: 'themen', label: 'Themen', testID: 'tab-themen' }] as const) : []),
+    ...(member
+      ? ([
+          { key: 'kanal', label: terms.channel.one, testID: 'tab-kanal' },
+          { key: 'themen', label: terms.topic.other, testID: 'tab-themen' },
+        ] as const)
+      : []),
     { key: 'mitglieder', label: M.other, testID: 'tab-mitglieder' },
     { key: 'info', label: 'Infos', testID: 'tab-info' },
   ];
@@ -161,6 +167,7 @@ function Scroll({ children, testID }: { children: ReactNode; testID: string }) {
 function TopicsTab({ rudel, me, archived }: { rudel: RudelRow; me: string; archived: boolean }) {
   const db = usePowerSync();
   const t = useTheme();
+  const T = useAllTerms().topic;
   const topics = useTopics(rudel.id);
   const subscribeNew = useRudelSubscribeNewTopics(rudel.id);
   const [open, setOpen] = useState(false);
@@ -175,10 +182,10 @@ function TopicsTab({ rudel, me, archived }: { rudel: RudelRow; me: string; archi
   return (
     <Scroll testID="topics-tab">
       <View style={wrap}>
-        {!archived ? <Button testID="topic-new" kind="toggle" label="Neues Thema" active={open} onPress={() => setOpen(!open)} /> : null}
+        {!archived ? <Button testID="topic-new" kind="toggle" label={T.new} active={open} onPress={() => setOpen(!open)} /> : null}
         <Chip
           testID="topics-subscribe-new"
-          label={`Neue Themen abonnieren: ${subscribeNew ? 'an' : 'aus'}`}
+          label={`Neue ${T.other} abonnieren: ${subscribeNew ? 'an' : 'aus'}`}
           selected={subscribeNew}
           onPress={() => void setRudelNotificationPref(db, me, rudel.id, !subscribeNew)}
         />
@@ -188,11 +195,11 @@ function TopicsTab({ rudel, me, archived }: { rudel: RudelRow; me: string; archi
           <TextField testID="topic-subject" label="Betreff" value={subject} onChangeText={setSubject} maxLength={120} />
           <SwitchRow testID="topic-admins-only" label="Nur Admins schreiben" value={adminsOnly} onChange={setAdminsOnly} />
           <View style={{ alignSelf: 'flex-start' }}>
-            <Button testID="topic-create" label="Thema anlegen" disabled={!subject.trim()} onPress={() => void create()} />
+            <Button testID="topic-create" label={`${T.one} anlegen`} disabled={!subject.trim()} onPress={() => void create()} />
           </View>
         </Card>
       ) : null}
-      {topics.data.length === 0 ? <EmptyState>Noch keine Themen. Lege das erste an.</EmptyState> : null}
+      {topics.data.length === 0 ? <EmptyState>{`Noch keine ${T.other}. Über „${T.new}“ legst du ${T.a.acc} an.`}</EmptyState> : null}
       {topics.data.length ? (
         <Group>
           {topics.data.map((c) => (
@@ -223,6 +230,7 @@ function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member:
   const db = usePowerSync();
   const t = useTheme();
   const g = useTerms();
+  const M = useAllTerms().member;
   const members = useRudelMembers(rudel.id);
   const requests = useJoinRequests(rudel.id);
   const [search, setSearch] = useState('');
@@ -230,7 +238,7 @@ function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member:
 
   return (
     <Scroll testID="members-tab">
-      {!member ? <Text style={{ fontSize: FS.md, color: t.muted }}>Die vollständige Mitgliederliste sehen nur Mitglieder. Hier stehen die Admins {g.the.gen}.</Text> : null}
+      {!member ? <Text style={{ fontSize: FS.md, color: t.muted }}>Die vollständige Liste sehen nur {M.other}. Hier stehen die Admins {g.the.gen}.</Text> : null}
 
       {canManage && requests.data.length > 0 ? (
         <Section title="Beitrittsanfragen" testID="join-requests">
@@ -274,7 +282,7 @@ function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member:
                 <Button
                   testID={`role-${m.member_id}`}
                   kind="secondary"
-                  label={m.role === 'admin' ? 'Zum Mitglied machen' : 'Zum Admin machen'}
+                  label={m.role === 'admin' ? `${up(M.to)} machen` : 'Zum Admin machen'}
                   onPress={() => void setRudelRole(db, rudel.id, m.member_id, m.role === 'admin' ? 'member' : 'admin')}
                 />
                 {rudel.kind !== 'all_members' ? (
@@ -287,7 +295,7 @@ function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member:
       </Group>
 
       {canManage ? (
-        <Section title="Mitglied hinzufügen">
+        <Section title={`${M.one} hinzufügen`}>
           <TextField testID="add-member-search" label="Name suchen" value={search} onChangeText={setSearch} />
           {search.trim().length >= 2 && addable.data.length ? (
             <Group>
@@ -310,10 +318,10 @@ function MembersTab({ rudel, member, canManage, me }: { rudel: RudelRow; member:
 // ---------------------------------------------------------------- Infos
 
 /** „Termine anlegen dürfen: Rudel-Admins und Trainer:innen“ (F-RUD-06 AK3). */
-function sentence(g: GroupTerms, cap: Capability, grants: GrantRow[]): string {
+function sentence(g: GroupTerms, members: string, cap: Capability, grants: GrantRow[]): string {
   const who = grants
     .filter((x) => x.capability === cap)
-    .map((x) => (x.subject_type === 'all_members' ? 'alle Mitglieder' : x.subject_type === 'admins' ? `${g.compound}-Admins` : (x.role_name ?? x.member_name ?? 'einzelne Person')));
+    .map((x) => (x.subject_type === 'all_members' ? `alle ${members}` : x.subject_type === 'admins' ? `${g.compound}-Admins` : (x.role_name ?? x.member_name ?? 'einzelne Person')));
   const list = who.length ? who.join(', ') : `nur ${g.compound}-Admins`;
   return `${CAPABILITY_LABEL[cap]} dürfen: ${list}`;
 }
@@ -322,6 +330,7 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
   const db = usePowerSync();
   const t = useTheme();
   const g = useTerms();
+  const M = useAllTerms().member;
   const members = useRudelMembers(rudel.id);
   const grants = useCapabilityGrants(rudel.id);
   const roles = useClubRoles();
@@ -371,13 +380,13 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
                 key={cap}
                 title={
                   <Text testID={`cap-${cap}`} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
-                    {sentence(g, cap, grants.data)}
+                    {sentence(g, M.other, cap, grants.data)}
                   </Text>
                 }
                 subtitle={
                   canManage ? (
                     <View style={[wrap, { marginTop: 6 }]}>
-                      <Chip testID={`cap-${cap}-all_members`} label="Alle Mitglieder" selected={has(cap, 'all_members')} onPress={() => toggle(cap, { type: 'all_members' })} />
+                      <Chip testID={`cap-${cap}-all_members`} label={`Alle ${M.other}`} selected={has(cap, 'all_members')} onPress={() => toggle(cap, { type: 'all_members' })} />
                       <Chip testID={`cap-${cap}-admins`} label={`${g.compound}-Admins`} selected={has(cap, 'admins')} onPress={() => toggle(cap, { type: 'admins' })} />
                       {roles.data.map((r) => (
                         <Chip key={r.id} testID={`cap-${cap}-role-${r.name}`} label={r.name} selected={has(cap, 'role', r.id)} onPress={() => toggle(cap, { type: 'role', id: r.id })} />

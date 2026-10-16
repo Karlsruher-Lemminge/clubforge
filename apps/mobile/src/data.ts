@@ -64,7 +64,7 @@ import {
   Q_RULES,
   type ReportTargetType,
 } from '@clubforge/core';
-import { type GuestRow, type MaintenanceWindow, Q_GUESTS, type SystemNotice } from '@clubforge/core';
+import { type AllTerms, type GuestRow, type MaintenanceWindow, Q_GUESTS, type SystemNotice } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -358,8 +358,12 @@ export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | '
   }
 }
 
-export const chatSubtitle = (c: Pick<ChatRow, 'kind' | 'rudel_name' | 'event_start'>, group: string) =>
-  c.kind === 'topic' ? `Thema in ${c.rudel_name ?? group}` : c.kind === 'event' && c.event_start ? `Termin ${fmtDay(c.event_start)} ${fmtTime(c.event_start)}` : null;
+export const chatSubtitle = (c: Pick<ChatRow, 'kind' | 'rudel_name' | 'event_start'>, terms: Pick<AllTerms, 'group' | 'topic' | 'event'>) =>
+  c.kind === 'topic'
+    ? `${terms.topic.one} in ${c.rudel_name ?? terms.group.one}`
+    : c.kind === 'event' && c.event_start
+      ? `${terms.event.one} ${fmtDay(c.event_start)} ${fmtTime(c.event_start)}`
+      : null;
 
 export interface NotificationRow {
   id: string;

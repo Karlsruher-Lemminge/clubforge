@@ -33,6 +33,19 @@ describe('groupTerms', () => {
     expect(groupTerms('Trupp', 'Trupps', 'm').the.gen).toBe('des Trupps');
   });
 
+  it('„zum/zur“ und „Neuer/Neue/Neues“ nach dem Geschlecht', () => {
+    expect([groupTerms('Termin', 'Termine', 'm').to, groupTerms('Gruppe', 'Gruppen', 'f').to, groupTerms('Rudel', 'Rudel').to]).toEqual([
+      'zum Termin',
+      'zur Gruppe',
+      'zum Rudel',
+    ]);
+    expect([groupTerms('Termin', 'Termine', 'm').new, groupTerms('Gruppe', 'Gruppen', 'f').new, groupTerms('Thema', 'Themen', 'n').new]).toEqual([
+      'Neuer Termin',
+      'Neue Gruppe',
+      'Neues Thema',
+    ]);
+  });
+
   it('cap hebt den ersten Buchstaben', () => {
     expect(cap('das Rudel')).toBe('Das Rudel');
     expect(cap('')).toBe('');

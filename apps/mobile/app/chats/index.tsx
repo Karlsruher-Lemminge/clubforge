@@ -60,7 +60,7 @@ export default function Chats() {
           <Group>
             {rows.map((c) => {
               const title = chatTitle(c);
-              const sub = chatSubtitle(c, g.one);
+              const sub = chatSubtitle(c, terms);
               const lastText = c.last_deleted_at ? 'Nachricht gelöscht' : c.last_body?.trim() ? c.last_body : (attachmentPreview(c.last_attachment_kinds) ?? c.last_body ?? '');
               const preview = !c.last_at
                 ? 'Noch keine Nachrichten'

@@ -25,6 +25,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAllTerms } from '../club-config';
 import { chatTitle, type OpenPollRow, type PollOptionRow, type PollRow, type PollVoteRow, useOpenPolls, usePoll, usePollOptions, usePollVotes } from '../data';
 import { errorText, runOnline } from '../online';
 import { useMe, useSession } from '../session';
@@ -256,6 +257,7 @@ function SchedulingOption({
   creator: boolean;
 }) {
   const c = counts[o.id] ?? { yes: 0, maybe: 0, no: 0 };
+  const E = useAllTerms().event;
   const createEvent = () => {
     // Formular vorbelegen (F-POLL-02 AK4): Titel, Datum und Zeit der Option, Rudel der Unterhaltung
     const start = o.starts_at ?? new Date().toISOString();
@@ -307,7 +309,7 @@ function SchedulingOption({
           {c.yes} Ja · {c.maybe} Wenn nötig · {c.no} Nein
         </Muted>
       ) : null}
-      {creator && shown ? <Button testID={`poll-event-${i}`} kind="secondary" label="Termin anlegen" onPress={createEvent} /> : null}
+      {creator && shown ? <Button testID={`poll-event-${i}`} kind="secondary" label={`${E.one} anlegen`} onPress={createEvent} /> : null}
     </View>
   );
 }

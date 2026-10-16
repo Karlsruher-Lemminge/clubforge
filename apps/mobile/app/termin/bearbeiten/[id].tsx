@@ -62,6 +62,7 @@ export default function EditOccurrence() {
   const E = useAllTerms().event;
   const { occurrence: o, isLoading } = useOccurrence(id);
   const line = { fontSize: FS.md, color: t.text };
+  const n = (k: number) => `${k} ${k === 1 ? E.one : E.other}`;
   const [ev, setEv] = useState<EventFull | null>(null);
   const [scope, setScope] = useState<Scope | null>(null);
   const [pending, setPending] = useState<{ fields: ReturnType<typeof toFields>; preview: Preview } | null>(null);
@@ -93,9 +94,9 @@ export default function EditOccurrence() {
     return (
       <DetailScreen testID="edit-scope" title="Was möchtest du ändern?" subtitle={o.title} back={`/termin/${o.id}`}>
         <View style={{ gap: 12, maxWidth: 520 }}>
-          <Button testID="scope-this" label="Nur diesen Termin" onPress={() => setScope('this')} />
-          <Button testID="scope-following" kind="secondary" label="Diesen und alle folgenden" onPress={() => setScope('this_and_following')} />
-          <Button testID="scope-all" kind="secondary" label="Alle Termine der Serie" onPress={() => setScope('all')} />
+          <Button testID="scope-this" label={`Nur ${E.this.acc}`} onPress={() => setScope('this')} />
+          <Button testID="scope-following" kind="secondary" label={`${cap(E.this.acc)} und alle folgenden`} onPress={() => setScope('this_and_following')} />
+          <Button testID="scope-all" kind="secondary" label={`Alle ${E.other} der Serie`} onPress={() => setScope('all')} />
           <Button kind="ghost" label="Abbrechen" onPress={back} />
         </View>
       </DetailScreen>
@@ -132,12 +133,12 @@ export default function EditOccurrence() {
     return (
       <DetailScreen testID="edit-confirm" title="Änderung speichern?" back={`/termin/${o.id}`}>
         <Card testID="edit-consequences">
-          {p.mode === 'split' ? <Text style={line}>Die Serie wird ab diesem Termin geteilt.</Text> : null}
-          <Text style={line}>{p.verschoben} Termine bekommen die neue Zeit.</Text>
-          {p.neu ? <Text style={line}>{p.neu} Termine kommen neu hinzu.</Text> : null}
+          {p.mode === 'split' ? <Text style={line}>{`Die Serie wird ab ${E.this.dat} geteilt.`}</Text> : null}
+          <Text style={line}>{`${n(p.verschoben)} ${p.verschoben === 1 ? 'bekommt' : 'bekommen'} die neue Zeit.`}</Text>
+          {p.neu ? <Text style={line}>{`${n(p.neu)} ${p.neu === 1 ? 'kommt' : 'kommen'} neu hinzu.`}</Text> : null}
           {p.entfallen ? (
             <Text style={line}>
-              {p.entfallen} Termine entfallen{p.abgesagt_wegen_zusagen ? `, ${p.abgesagt_wegen_zusagen} davon haben Zusagen und werden abgesagt` : ''}.
+              {n(p.entfallen)} {p.entfallen === 1 ? 'entfällt' : 'entfallen'}{p.abgesagt_wegen_zusagen ? `, ${p.abgesagt_wegen_zusagen} davon haben Zusagen und werden abgesagt` : ''}.
             </Text>
           ) : null}
         </Card>
@@ -159,7 +160,7 @@ export default function EditOccurrence() {
   }
 
   return (
-    <DetailScreen testID="edit-series" title={scope === 'all' ? 'Alle Termine bearbeiten' : 'Diesen und alle folgenden bearbeiten'} back={`/termin/${o.id}`}>
+    <DetailScreen testID="edit-series" title={scope === 'all' ? `Alle ${E.other} bearbeiten` : `${cap(E.this.acc)} und alle folgenden bearbeiten`} back={`/termin/${o.id}`}>
       {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
       <EventForm
         initial={initial}
