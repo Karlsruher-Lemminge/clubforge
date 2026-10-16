@@ -31,6 +31,21 @@ def test_ids_match_the_app():
 
 
 @pytest.fixture(scope="module", autouse=True)
+def _no_blocks(owner):
+    """Blockaden zwischen den Personas, etwa übrig aus einem abgebrochenen E2E-Lauf, lassen Mitfahren mit
+    ride_unavailable scheitern: für dieses Modul beiseitelegen, danach unverändert zurück (auch die aus dem Seed)."""
+    ids = list(PERSONAS.values())
+    with owner.begin() as c:
+        saved = c.execute(text("DELETE FROM member_block WHERE member_id = ANY(:p) AND blocked_member_id = ANY(:p) "
+                               "RETURNING id, member_id, blocked_member_id, created_at"), {"p": ids}).mappings().all()
+    yield
+    with owner.begin() as c:
+        for r in saved:
+            c.execute(text("INSERT INTO member_block (id, member_id, blocked_member_id, created_at) "
+                           "VALUES (:id, :member_id, :blocked_member_id, :created_at) ON CONFLICT DO NOTHING"), dict(r))
+
+
+@pytest.fixture(scope="module", autouse=True)
 def _cleanup(owner):
     yield
     with owner.begin() as c:

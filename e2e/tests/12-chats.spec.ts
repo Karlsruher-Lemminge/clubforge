@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { chatByTitle, chatRow, fixtureId, openApp, openChannel, openChat, openChats, openOccurrence, ownerSql, say } from './helpers';
+import { chatByTitle, chatRow, fixtureId, openApp, openChannel, openChat, openChats, openOccurrence, ownerSql, PERSONAS, say } from './helpers';
 
 const stamp = () => String(Date.now());
 const toast = (page: Page, text: string | RegExp) => page.getByTestId('toast').filter({ hasText: text });
@@ -295,8 +295,14 @@ test('Blockieren: Nachrichten werden zugeklappt, der Server lehnt Direktnachrich
   } finally {
     await bubble(mia.page, text).click().catch(() => undefined);
     const unblock = mia.page.getByTestId('msg-block').filter({ hasText: 'Blockade aufheben' });
-    if (await unblock.isVisible().catch(() => false)) await unblock.click();
-    await expect(mia.page.getByTestId('sync-status')).toContainText('aktuell', { timeout: 30_000 });
+    if (await unblock.isVisible().catch(() => false)) await unblock.click().catch(() => undefined);
+    // Auch wenn der Test oder das Aufheben in der App scheitert: keine Blockade Mia → Ole zurücklassen, sonst scheitern
+    // spätere Läufe (z. B. Mitfahren in test_rides)
+    await ownerSql(
+      `DELETE FROM member_block WHERE member_id = (SELECT id FROM member WHERE email = $1)
+         AND blocked_member_id = (SELECT id FROM member WHERE email = $2)`,
+      [PERSONAS.mia, PERSONAS.ole],
+    );
+    for (const s of [mia, ole]) await s.ctx.close();
   }
-  for (const s of [mia, ole]) await s.ctx.close();
 });

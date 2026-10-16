@@ -68,19 +68,20 @@ export default function Calendar() {
           </>
         }
       />
-      <OnboardingGate />
-      <RulesPrompt />
-      {/* Der Kalender zeigt nur Termine des Vereins und der eigenen Gruppen: oben erklären, Beitreten direkt von hier */}
-      {upcoming.isLoading ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
-      {modules.news ? <NewsSection /> : null}
-      {modules.integrations ? <ExtCards /> : null}
-      {modules.polls ? <OpenPolls /> : null}
-      {previews.data.length ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
-      {wide && mode === 'week' ? (
-        <WeekView previews={showPreviews} />
-      ) : (
-        <ListView data={upcoming.data} previews={shown} isLoading={upcoming.isLoading} />
-      )}
+      <OnboardingGate>
+        <RulesPrompt />
+        {/* Der Kalender zeigt nur Termine des Vereins und der eigenen Gruppen: oben erklären, Beitreten direkt von hier */}
+        {upcoming.isLoading ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
+        {modules.news ? <NewsSection /> : null}
+        {modules.integrations ? <ExtCards /> : null}
+        {modules.polls ? <OpenPolls /> : null}
+        {previews.data.length ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
+        {wide && mode === 'week' ? (
+          <WeekView previews={showPreviews} />
+        ) : (
+          <ListView data={upcoming.data} previews={shown} isLoading={upcoming.isLoading} />
+        )}
+      </OnboardingGate>
     </Screen>
   );
 }
