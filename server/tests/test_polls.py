@@ -17,7 +17,7 @@ from clubforge.ids import stable, uuid7
 from clubforge.notify import notifications
 from clubforge.polls import close_due_polls, create_poll_reminders, vote_id
 
-from .conftest import PERSONAS, POWERSYNC, token_for
+from .conftest import PERSONAS, POWERSYNC, token_for, without_seed
 from .syncclient import sync_until
 
 ADA, TOM, MIA, PIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "pia", "ole", "eva"))
@@ -57,7 +57,7 @@ def _cleanup(owner):
         occ = "SELECT id FROM occurrence WHERE event_id = ANY(:e)"
         conv = (f"SELECT id FROM conversation WHERE rudel_id = ANY(:r) OR id = ANY(:d) OR occurrence_id IN ({occ}) "
                 f"OR ride_id IN (SELECT id FROM ride WHERE occurrence_id IN ({occ}))")
-        p = {"r": RUDEL, "d": DMS, "e": EVENTS}
+        p = {"r": RUDEL, "d": without_seed(DMS), "e": EVENTS}
         rides = [r.id for r in c.execute(text(f"SELECT id FROM ride WHERE occurrence_id IN ({occ})"), p)]
         urls = [f"/chats/{r.id}" for r in c.execute(text(conv), p)]
         occs = [r.id for r in c.execute(text("SELECT id FROM occurrence WHERE event_id = ANY(:e)"), p)]

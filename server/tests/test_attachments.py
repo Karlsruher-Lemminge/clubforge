@@ -1256,7 +1256,7 @@ def test_profile_removal_takes_the_avatar(client, owner):
 
 def test_reported_message_shows_its_attachments(client, owner):
     """Snapshot mit den Anhängen; die Prüfansicht zeigt sie auch Vereins-Admins, die die Direktnachricht nicht lesen."""
-    conv, r = new_dm(client, MIA, [OLE])
+    conv, r = new_dm(client, MIA, [OLE, TOM], subject="Pytest-Anhang-Meldung")  # nicht die Seed-DM Mia–Ole
     ok(r)
     mid, aid, fid = uuid7(), uuid7(), fake_file(owner, MIA)
     ok(cmd(client, MIA, "message.send", {"id": str(mid), "conversation_id": str(conv), "body": "siehe Anhang",
