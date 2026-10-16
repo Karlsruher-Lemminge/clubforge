@@ -179,7 +179,7 @@ def test_places(client, owner):
     with owner.begin() as c:
         c.execute(text("UPDATE event SET place_id = :p WHERE id = :e"), {"p": used, "e": ev})
     # dazu ein Termin, den Ada nicht sieht (Gruppe ohne sie): Auch dann „place_in_use“, nicht der allgemeine Konflikt
-    hidden = new("event")
+    hidden = str(uuid7())
     with owner.begin() as c:
         c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, place_id, created_by)
                           VALUES (:e, 'Pytest-Unsichtbar', now() + interval '3 days', 60, 'private', :p, :m)"""),
