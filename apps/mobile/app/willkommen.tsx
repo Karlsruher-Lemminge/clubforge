@@ -146,11 +146,12 @@ function RudelStep() {
   const g = useTerms();
   const terms = useAllTerms();
   const D = terms.department;
+  const E = terms.event;
   return (
     <View testID="onboarding-rudel" style={{ gap: 12 }}>
       <Title>{`${g.other} entdecken`}</Title>
       <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-        In {g.a.dat} siehst du {terms.event.other} und schreibst {terms.channel.in}. Offenen {g.other} trittst du direkt bei, sonst schickst du eine Anfrage.
+        {`In ${g.a.dat} schreibst du ${terms.channel.in}. Im Kalender siehst du ${E.other} des Vereins und deiner ${g.other}, ${E.other} weiterer ${g.other} erst nach dem Beitritt. Mit „Beitreten“ bist du sofort dabei, mit „Anfragen“ entscheiden die Admins.`}
       </Text>
       {data.length === 0 ? (
         <Text style={{ fontSize: FS.sm, color: t.muted }}>Gerade gibt es keine weiteren offenen {g.other}.</Text>

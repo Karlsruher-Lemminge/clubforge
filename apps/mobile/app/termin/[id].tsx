@@ -11,7 +11,7 @@ import {
   setEventNotificationPref,
   STATUS_LABEL,
 } from '@clubforge/core';
-import { cap, occupancy } from '@clubforge/core';
+import { occupancy } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
@@ -21,10 +21,11 @@ import { eventGroups, useEventChatPreview, useEventNotificationPref, useOccurren
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
-import { Avatar, Body, Chip, EmptyState, Group, GroupChips, IconButton, ListRow, Loading, NavyHeader, RsvpBar, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
+import { Avatar, Body, Chip, Group, GroupChips, IconButton, ListRow, Loading, NavyHeader, RsvpBar, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
 import { OccurrenceAttachments } from '../../src/ui/occurrence-attachments';
 import { PlaceMap } from '../../src/ui/route-map';
 import { RidesSection } from '../../src/ui/rides';
+import { NotVisibleEvent } from '../../src/ui/calendar-groups';
 import { ExportParticipants } from '../../src/ui/export';
 import { ExtSections } from '../../src/ui/extensions';
 import { GuestList, MyGuests } from '../../src/ui/guests';
@@ -49,7 +50,7 @@ export default function OccurrenceScreen() {
     return (
       <View testID="occurrence" style={{ flex: 1, backgroundColor: t.bg }}>
         <NavyHeader onBack={back} />
-        {isLoading ? <Loading /> : <EmptyState>{`${cap(E.this.acc)} gibt es (für dich) nicht.`}</EmptyState>}
+        {isLoading ? <Loading /> : <NotVisibleEvent />}
       </View>
     );
 

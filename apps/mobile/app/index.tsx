@@ -13,6 +13,7 @@ import { RulesPrompt } from '../src/ui/report';
 import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
 import { useAllTerms, useModule, useModules } from '../src/club-config';
 import { NewsSection } from '../src/ui/news';
+import { CalendarGroupsHint } from '../src/ui/calendar-groups';
 import { ExtCards } from '../src/ui/extensions';
 import { OnboardingGate } from '../src/ui/onboarding';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
@@ -34,6 +35,13 @@ export default function Calendar() {
   const [mode, setMode] = useState<'list' | 'week'>('list');
   const canCreate = useCanCreateEvent();
   const E = useAllTerms().event;
+  // Fenster bewusst fest beim ersten Rendern, sonst würde die Abfrage bei jedem Rendern neu starten
+  const [range] = useState(() => {
+    const from = new Date();
+    from.setHours(0, 0, 0, 0);
+    return { from: from.toISOString(), to: new Date(from.getTime() + 90 * DAY).toISOString() };
+  });
+  const upcoming = useUpcoming(range.from, range.to);
   return (
     <Screen testID="calendar">
       <ScreenHeader
@@ -57,22 +65,17 @@ export default function Calendar() {
       />
       <OnboardingGate />
       <RulesPrompt />
+      {/* Der Kalender zeigt nur Termine des Vereins und der eigenen Gruppen: oben erklären, Beitreten direkt von hier */}
+      {upcoming.isLoading ? null : <CalendarGroupsHint upcoming={upcoming.data.length} />}
       {modules.news ? <NewsSection /> : null}
       {modules.integrations ? <ExtCards /> : null}
       {modules.polls ? <OpenPolls /> : null}
-      {wide && mode === 'week' ? <WeekView /> : <ListView />}
+      {wide && mode === 'week' ? <WeekView /> : <ListView data={upcoming.data} isLoading={upcoming.isLoading} />}
     </Screen>
   );
 }
 
-function ListView() {
-  // Fenster bewusst fest beim ersten Rendern, sonst würde die Abfrage bei jedem Rendern neu starten
-  const [range] = useState(() => {
-    const from = new Date();
-    from.setHours(0, 0, 0, 0);
-    return { from: from.toISOString(), to: new Date(from.getTime() + 90 * DAY).toISOString() };
-  });
-  const { data, isLoading } = useUpcoming(range.from, range.to);
+function ListView({ data, isLoading }: { data: UpcomingRow[]; isLoading: boolean }) {
   const terms = useAllTerms();
   const days = useMemo(() => {
     const map = new Map<string, UpcomingRow[]>();

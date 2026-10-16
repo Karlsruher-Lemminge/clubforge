@@ -131,6 +131,22 @@ export const Q_DISCOVER_RUDEL = `
     AND NOT EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = r.id AND rm.member_id = ?1)
   ORDER BY d.sort IS NULL, d.sort, r.name`;
 
+/**
+ * Beitreten aus dem Kalender: offene und „auf Anfrage“-Gruppen (private stehen nicht in der Synchronisation) mit
+ * `member` und offener Anfrage, damit eine gerade beigetretene Gruppe mit „beigetreten“ in der Liste bleibt. Die aus
+ * Abteilungen meiner Gruppen zuerst.
+ */
+export const Q_JOINABLE_RUDEL = `
+  SELECT ${RUDEL_COLS}, q.status AS request_status,
+         EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = r.id AND rm.member_id = ?1) AS member,
+         r.department_id IN (SELECT r2.department_id FROM rudel r2 JOIN rudel_membership m2 ON m2.rudel_id = r2.id
+                             WHERE m2.member_id = ?1 AND r2.department_id IS NOT NULL) AS matches
+  FROM rudel r
+  LEFT JOIN department d ON d.id = r.department_id
+  LEFT JOIN rudel_join_request q ON q.rudel_id = r.id AND q.member_id = ?1 AND q.status = 'pending'
+  WHERE r.visibility IN ('open', 'request') AND r.kind = 'normal' AND r.archived_at IS NULL
+  ORDER BY matches DESC, d.sort IS NULL, d.sort, r.name`;
+
 export const Q_RUDEL = `
   SELECT ${RUDEL_COLS}, cv.id AS conversation_id,
          rm.role AS my_role, rm.hidden, rm.source AS my_source,
