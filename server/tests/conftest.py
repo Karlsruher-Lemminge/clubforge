@@ -12,6 +12,8 @@ from clubforge.auth import Principal, create_session, issue_access_token
 from clubforge.config import settings
 from clubforge.ids import stable
 
+from .replication import wait_replicated
+
 API = os.environ.get("CF_API_URL", "http://api:8000")
 POWERSYNC = os.environ.get("CF_POWERSYNC_URL", "http://powersync:8080")
 
@@ -47,6 +49,16 @@ def signing_key_ready():
 def owner():
     """Verbindung als Schema-Eigentümer (umgeht RLS) – nur für Vorbereitung und Erwartungswerte."""
     return create_engine(settings.db_url)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def powersync_ready(owner):
+    """Vor allen Tests: PowerSync hat alles repliziert, was bis jetzt in der Datenbank steht. Direkt nach dem Seed hängt
+    die Replikation in CI minutenlang hinterher, und Syncs liefern dann z. B. noch gar keine club_setting-Zeilen."""
+    try:
+        wait_replicated(owner)
+    except TimeoutError as e:
+        pytest.exit(str(e), 1)
 
 
 @pytest.fixture(scope="session")

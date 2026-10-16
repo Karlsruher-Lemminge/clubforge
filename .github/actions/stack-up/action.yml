@@ -91,3 +91,8 @@ runs:
     - name: Testverein anlegen
       shell: bash
       run: $COMPOSE --profile tools run --rm -T seed
+
+    - name: Auf die Replikation warten
+      # Nach dem Seed liegt viel WAL vor PowerSync; bis es abgearbeitet ist, fehlen Syncs ganze Tabellen
+      shell: bash
+      run: $COMPOSE --profile tools run --rm -T tests python -m tests.replication
