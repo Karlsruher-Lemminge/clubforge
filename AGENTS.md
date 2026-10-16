@@ -71,6 +71,9 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 - Neuer Command heißt: Payload-Typ in `CommandPayloads` (core), Pydantic-Modell und Handler in
   `server/clubforge/commands.py`, Test in `server/tests/test_commands.py`. Commands sind idempotent über den
   Idempotency-Key (die UUIDv7 des Queue-Eintrags).
+- `command_log` hält die Antwort 30 Tage (danach nur Status und Code), den Schlüssel `commands.key_retention()` lang
+  (180 Tage); ältere UUIDv7-Schlüssel lehnt `run` mit `410 command_expired` ab (`commands.housekeeping`). Kein Audit:
+  Was nachvollziehbar bleiben muss, gehört ins Audit-Log (`audit.write`).
 - Der Server prüft Rechte selbst (`authz.db_*`, RLS), nie dem Client vertrauen.
 - Fachliche Ereignisse über `outbox.emit(...)` in **derselben** Transaktion wie die Fachdaten; Folgen
   (z. B. Benachrichtigungen) gehören in Consumer im Worker, nicht in den Command-Handler.

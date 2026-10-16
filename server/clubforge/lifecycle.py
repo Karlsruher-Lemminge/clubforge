@@ -45,7 +45,8 @@ EXPORT_TTL = timedelta(hours=48)
 OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setting", "notification_pref",
             "rudel_notification_pref", "event_notification_pref", "member_block", "member_department", "member_role",
             "rudel_join_request", "notification", "notification_delivery", "push_subscription", "ical_token",
-            "session", "export_job", "member_mail_state", "identity_override", "rules_acceptance"]
+            "session", "export_job", "member_mail_state", "identity_override", "rules_acceptance",
+            "command_log"]
 
 
 # ---------------------------------------------------------------- Anonymisierung

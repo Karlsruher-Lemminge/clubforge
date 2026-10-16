@@ -86,6 +86,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Erster Start auf einem Gerät:** Bis die Daten zum ersten Mal geladen sind, zeigt der Kalender „Deine Daten werden
   geladen …“ statt „keine Termine“. Danach erschien gelegentlich die Begrüßung, obwohl man die Einführung schon
   erledigt hatte; das passiert nicht mehr.
+- **Löschfrist für das Protokoll der Commands** (bekannte Einschränkung aus 0.2.0): Der Server merkt sich die Antwort
+  auf eine Änderung aus der App nur noch 30 Tage, danach nur Status und Fehlercode. Den Eintrag selbst (wer wann welche
+  Art von Änderung geschickt hat) löscht er nach 180 Tagen, so lange gilt eine Anmeldung höchstens. Bei der
+  Anonymisierung ehemaliger Mitglieder fallen ihre Einträge sofort weg. Eine Änderung, die länger
+  als diese Frist auf einem Gerät gewartet hat, übernimmt der Server nicht mehr: Die App zeigt „Diese Änderung war zu
+  lange nicht übertragen und wurde verworfen.“ So kann eine alte Wiederholung nie doppelt wirken.
 
 ## [0.2.0] - 2026-10-16
 

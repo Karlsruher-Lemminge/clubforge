@@ -63,6 +63,7 @@ def _cleanup(owner):
                     "DELETE FROM member_sanction WHERE member_id = ANY(:m)",
                     "DELETE FROM report WHERE reporter_id = ANY(:m) OR target_author_id = ANY(:m)",
                     "DELETE FROM rules_acceptance WHERE member_id = ANY(:m)",
+                    "DELETE FROM command_log WHERE member_id = ANY(:m)",
                     "DELETE FROM extension_record WHERE owner_type = 'member' AND owner_id = ANY(:m)",
                     "DELETE FROM message WHERE author_id = ANY(:m)",
                     "DELETE FROM conversation WHERE ride_id = ANY(:r)",
@@ -281,7 +282,10 @@ def leaver(owner):
                   {"id": uuid7(), "m": mid, "r": rep_against, "ada": ADA})
         c.execute(text("INSERT INTO rules_acceptance (id, member_id, rules_version) VALUES (:id, :m, 1)"),
                   {"id": uuid7(), "m": mid})
-        avatar = attach(c, mid, "member", mid, purpose="avatar")
+        c.execute(text("""INSERT INTO command_log (id, member_id, name, status_code, result)
+                          VALUES (:id, :m, 'profile.set_display_name', 202, '{"display_name": "Paula"}')"""),
+                  {"id": uuid7(), "m": mid})
+        avatar =attach(c, mid, "member", mid, purpose="avatar")
         ext = uuid7()
         c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, owner_id, data)
                           VALUES (:id, 'pytest-ext', 'lizenz', :k, 'member', :m, '{"nr": "L-123"}')"""),
@@ -306,6 +310,7 @@ def test_anonymize_member_applies_every_rule(owner, leaver, monkeypatch):
     assert m.anonymized_at is not None and m.status == "inactive"
     for t in lifecycle.OWN_ROWS:
         assert q(owner, f"SELECT count(*) FROM {t} WHERE member_id = :m", m=mid)[0][0] == 0, t
+    assert "command_log" in lifecycle.OWN_ROWS  # Protokoll der Commands (Antworten mit Profilangaben)
     assert q(owner, "SELECT count(*) FROM rudel_membership WHERE member_id = :m", m=mid)[0][0] == 0
     # künftige Zusage weg, Mia rückt nach; vergangene bleibt (wird erst nach 24 Monaten aggregiert)
     assert q(owner, "SELECT member_id, status FROM commitment WHERE occurrence_id = :o", o=leaver["future"]) == [
