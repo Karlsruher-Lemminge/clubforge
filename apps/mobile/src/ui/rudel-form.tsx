@@ -1,6 +1,6 @@
 /** Formular zum Anlegen und Bearbeiten eines Rudels/einer Gruppe (F-RUD-05). Rudel-Admins ändern Beschreibung, Icon und Farbe,
  *  Vereins-Admins zusätzlich Name, Sichtbarkeit und Abteilung (`full`). */
-import type { RudelVisibility } from '@clubforge/core';
+import { forAll, type RudelVisibility } from '@clubforge/core';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -92,7 +92,7 @@ export function RudelForm({
         <>
           <Section title={D.one}>
             <View style={styles.wrap}>
-              <Chip testID="dept-none" label="abteilungsübergreifend" selected={v.department_id === null} onPress={() => set('department_id', null)} />
+              <Chip testID="dept-none" label={forAll(D)} selected={v.department_id === null} onPress={() => set('department_id', null)} />
               {departments.map((d) => (
                 <Chip key={d.id} testID={`dept-${d.id}`} label={d.name} selected={v.department_id === d.id} onPress={() => set('department_id', d.id)} />
               ))}

@@ -1,5 +1,5 @@
 /** Rudel-Übersicht (F-RUD-01): „Meine Rudel“ und „Entdecken“, nach Abteilungen gruppiert (Mockup Bildschirm 5). */
-import { fmtDay, fmtTime, joinRudel } from '@clubforge/core';
+import { fmtDay, fmtTime, forAll, joinRudel } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useMemo } from 'react';
@@ -13,12 +13,13 @@ import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useTheme } from '../../src/ui/theme';
 
-const NONE = 'Abteilungsübergreifend';
+/** Schlüssel für Gruppen ohne Abteilung; angezeigt als „Für alle Abteilungen“ */
+const NONE = '';
 
 function group(rows: RudelRow[]): [string, RudelRow[]][] {
   const map = new Map<string, RudelRow[]>();
   for (const r of rows) map.set(r.department_name ?? NONE, [...(map.get(r.department_name ?? NONE) ?? []), r]);
-  // Abteilungen in Reihenfolge ihrer Sortierung, abteilungsübergreifend zuletzt
+  // Abteilungen in Reihenfolge ihrer Sortierung, die ohne Abteilung zuletzt
   return [...map.entries()].sort(([a, x], [b, y]) =>
     a === NONE ? 1 : b === NONE ? -1 : (x[0].department_sort ?? 0) - (y[0].department_sort ?? 0),
   );
@@ -26,10 +27,11 @@ function group(rows: RudelRow[]): [string, RudelRow[]][] {
 
 function Groups({ rows, render }: { rows: RudelRow[]; render: (r: RudelRow) => ReactNode }) {
   const groups = useMemo(() => group(rows), [rows]);
+  const none = forAll(useAllTerms().department);
   return (
     <>
       {groups.map(([name, items]) => (
-        <Section key={name} title={name}>
+        <Section key={name || 'none'} title={name || none}>
           <Group>{items.map(render)}</Group>
         </Section>
       ))}
