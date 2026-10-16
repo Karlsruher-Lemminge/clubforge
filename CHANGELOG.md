@@ -34,7 +34,7 @@ bitte [Von 0.1.x auf 0.2.0](docs/betrieb/updates.md#von-01x-auf-020) lesen.
   steigen mit einem Tipp zu oder wieder aus, auch offline; ist die Fahrt inzwischen voll, sagt die App das. Wer fährt,
   kann die Fahrt ändern, Mitfahrende entfernen und mit Grund absagen.
 - Wird der Termin abgesagt, sind seine Fahrten als „Termin abgesagt“ gekennzeichnet und leben wieder auf, wenn die
-  Absage zurückgenommen wird. Wer fährt oder mitfährt, sieht den Termin weiter, auch nach dem Verlassen des Rudels.
+  Absage zurückgenommen wird. Wer fährt oder mitfährt, sieht den Termin weiter, auch nach dem Verlassen der Gruppe.
 - Ist die Teilnehmerliste eingeschränkt, sehen nur Verantwortliche und die Person, die fährt, wer mitfährt; die Belegung
   sehen alle. Bei einer Person, die man blockiert hat oder von der man blockiert ist, fährt man nicht mit.
 - **Hinweis in der Terminliste:** „Du fährst bei … mit, 07:30 ab …“, „Du fährst, 2 Mitfahrende“ oder die freien Plätze.
@@ -60,10 +60,10 @@ bitte [Von 0.1.x auf 0.2.0](docs/betrieb/updates.md#von-01x-auf-020) lesen.
 
 #### Neuigkeiten
 
-- **Ankündigungen** an den Verein oder an ein oder mehrere Rudel: Wer darf (Vorstand für den ganzen Verein, Rudel-Admins
-  für ihr Rudel), schreibt Titel und Text (fett, kursiv, Links, Listen, Überschriften) – sofort, als Entwurf oder zu
+- **Ankündigungen** an den Verein oder an eine oder mehrere Gruppen: Wer darf (Vorstand für den ganzen Verein, Gruppen-Admins
+  für ihre Gruppe), schreibt Titel und Text (fett, kursiv, Links, Listen, Überschriften) – sofort, als Entwurf oder zu
   einem festen Zeitpunkt. Optionen: oben anheften bis zu einem Datum, Kommentare erlauben, „Wichtig“.
-- Die Startseite zeigt die angehefteten und die neuesten drei, „Alle Neuigkeiten“ lässt sich nach Rudel filtern;
+- Die Startseite zeigt die angehefteten und die neuesten drei, „Alle Neuigkeiten“ lässt sich nach Gruppe filtern;
   Mitglieder reagieren mit Emojis und kommentieren. Neuigkeiten erscheinen in der Suche.
 - **„Wichtig“** dürfen nur Vereinsrollen mit Freigabe (Vorstand) setzen, nach der Rückfrage „An N Personen senden?“. Die
   Mail mit dem ganzen Text geht dann an alle in der Zielgruppe, auch an Personen, die Mails abgeschaltet haben.
@@ -107,17 +107,17 @@ bitte [Von 0.1.x auf 0.2.0](docs/betrieb/updates.md#von-01x-auf-020) lesen.
   Inhalt ist danach für einen selbst zugeklappt; melden drei Personen dieselbe Nachricht, ist sie bis zur Entscheidung
   für alle zugeklappt („Wird geprüft“). Die gemeldete Person erfährt nicht, wer gemeldet hat. Höchstens 10 Meldungen am
   Tag.
-- **Prüfen und entscheiden:** Meldungen aus Kanälen, Themen, Event-Chats und Neuigkeiten eines Rudels prüfen dessen
-  Admins auf der Rudel-Seite, alles andere die Vereins-Admins in der Verwaltung („Meldungen und Verhaltensregeln“). Nach
-  48 Stunden geht eine offene Meldung zusätzlich an die Vereins-Admins, ebenso alle Meldungen aus einem Rudel ohne
+- **Prüfen und entscheiden:** Meldungen aus Kanälen, Themen, Event-Chats und Neuigkeiten einer Gruppe prüfen deren
+  Admins auf der Gruppenseite, alles andere die Vereins-Admins in der Verwaltung („Meldungen und Verhaltensregeln“). Nach
+  48 Stunden geht eine offene Meldung zusätzlich an die Vereins-Admins, ebenso alle Meldungen aus einer Gruppe ohne
   andere aktive Admins. Wer gemeldet wurde, prüft Meldungen gegen sich nie, auch nicht als Admin.
 - Die Prüfansicht zeigt den Inhalt mit seinen Anhängen (auch nach Ablauf selbstlöschender Nachrichten und ohne Leserecht
   für die Unterhaltung), Kontext in Gruppen, Gründe und frühere bestätigte Meldungen. Der Text entfernter Inhalte bleibt
   höchstens 30 Tage im Beleg der Meldung.
 - **Entscheidungen** mit Begründung: verwerfen, Inhalt entfernen („Von der Moderation entfernt“; Anhänge gehen mit, bei
   Profilen das Profilbild; eine entfernte Neuigkeit lässt sich danach nur noch löschen), verwarnen, Schreibsperre für 1,
-  7 oder 30 Tage (im Rudel oder vereinsweit; im Rudel gilt sie auch beim Bearbeiten, im Event-Chat und für Kommentare zu
-  Neuigkeiten des Rudels) und App-Zugang sperren. Eine App-Sperre beendet Anmeldung, Sitzungen, Kalender-Abo und
+  7 oder 30 Tage (in der Gruppe oder vereinsweit; in der Gruppe gilt sie auch beim Bearbeiten, im Event-Chat und für Kommentare zu
+  Neuigkeiten der Gruppe) und App-Zugang sperren. Eine App-Sperre beendet Anmeldung, Sitzungen, Kalender-Abo und
   Synchronisation sofort; Push und Mail gibt es danach keine mehr (bis auf die Mail über die Sperre selbst). Die
   Mitgliedschaft bleibt unberührt. Jede Entscheidung steht im Protokoll.
 - **Verhaltensregeln** pflegen die Vereins-Admins; alle bestätigen sie vor dem ersten Schreiben und nach jeder neuen
@@ -154,7 +154,7 @@ Im Web in der Seitenleiste, in der App unter Profil › Verwaltung:
   Sitzungen beenden, App sperren und entsperren (mit Grund; Vereins-Admins erst nach Entzug des Rechts; Entsperren zeigt
   vorher alle offenen Sperren, auch aus Meldungen). Gibt es nur eine aktive Vereins-Admin-Person, warnt die Verwaltung:
   Meldungen gegen sie könnte sonst niemand prüfen.
-- **Struktur:** Abteilungen (Name, Reihenfolge, zugeordnete Rudel) und Vereinsrollen (auch „darf Wichtig senden“).
+- **Struktur:** Abteilungen (Name, Reihenfolge, zugeordnete Gruppen) und Vereinsrollen (auch „darf Wichtig senden“).
 - **Orte** anlegen, ändern, archivieren und, solange kein Termin und keine Fahrt sie nutzt, löschen.
 - **Suche:** Synonyme („rad“ findet auch „Fahrrad“) und Neuindizierung im Hintergrund mit Statusanzeige.
 - **Löschanfragen** von Mitgliedern mit der Zahl offener Anfragen (siehe Datenschutz).
@@ -165,7 +165,7 @@ Im Web in der Seitenleiste, in der App unter Profil › Verwaltung:
 
 - Vereins-Admins richten unter Verwaltung › Mitgliederquelle ein, woher die Mitglieder kommen. easyVerein wird stündlich
   und auf Knopfdruck abgeglichen; eine CSV-Datei (Vorlage zum Herunterladen) wird nach einem Probelauf übernommen.
-- Der Abgleich legt Mitglieder an, gleicht Namen, Adressen, Eintrittsjahr und Abteilungs-Rudel an und deaktiviert
+- Der Abgleich legt Mitglieder an, gleicht Namen, Adressen, Eintrittsjahr und Gruppen der Abteilungen an und deaktiviert
   Ausgetretene sofort (Sitzungen enden). Vor dem ersten Einschalten und vor jeder CSV-Übernahme ist ein Probelauf mit
   Vorschau Pflicht. Würden mehr als 5 % der Mitglieder deaktiviert, bricht der Lauf ab, bis ein Admin die Zahl
   bestätigt.
@@ -187,7 +187,7 @@ Im Web in der Seitenleiste, in der App unter Profil › Verwaltung:
   dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Die Anfrage lässt sich zurückziehen. Admins
   bearbeiten sie unter Verwaltung › Löschanfragen. Öffentliche Seite `/konto-loeschen` ohne Anmeldung für Google Play.
 - **Anonymisierung 30 Tage nach dem Austritt:** Das Mitglied wird zu „Ehemaliges Mitglied“. Gelöscht werden Profil,
-  Profilbild, Adressen, Einstellungen, Rudel, Sanktionen, Daten von Integrationen zur Person, Geräte und das
+  Profilbild, Adressen, Einstellungen, Gruppen, Sanktionen, Daten von Integrationen zur Person, Geräte und das
   Zitadel-Konto, dazu künftige Zusagen und Mitfahrten (Verantwortliche, Fahrer:in und Mitfahrende werden benachrichtigt,
   von der Warteliste rückt nach). Nachrichten bleiben ohne Namen; mit Löschwunsch auch ohne Inhalt, ohne Anhänge und
   ohne eigene Umfragen. Eigene Meldungen bleiben ohne Kommentar. Wer innerhalb der 30 Tage wieder eintritt, behält
@@ -207,14 +207,14 @@ Im Web in der Seitenleiste, in der App unter Profil › Verwaltung:
 
 - Vereins-Admins legen unter Verwaltung › Integrationen **Dienstkonten** für externe Werkzeuge an: mit Rechten (Termine
   lesen, Mitglieder mit ihren freigegebenen Feldern lesen, Benachrichtigungen senden, eigene Daten schreiben), auf
-  Wunsch auf ein Rudel beschränkt, mit Tokens, die nur einmal angezeigt werden, ablaufen und sich widerrufen lassen, und
+  Wunsch auf eine Gruppe beschränkt, mit Tokens, die nur einmal angezeigt werden, ablaufen und sich widerrufen lassen, und
   mit einer Grenze für Anfragen pro Minute.
 - Werkzeuge legen über die Integrations-API eigene **Karten** auf die Startseite, Abschnitte in Termine und Einträge ins
   Menü (festes Format mit Titel, Text, Kennzahlen, Liste, Link und Knopf). Mitglieder sehen sie auch offline; ein
   Knopfdruck geht auch offline raus und landet beim Werkzeug.
-- **Webhooks** melden ausgewählte Ereignisse (Termine, Zusagen, Neuigkeiten, Rudel-Mitgliedschaften) signiert an eine
+- **Webhooks** melden ausgewählte Ereignisse (Termine, Zusagen, Neuigkeiten, Gruppen-Mitgliedschaften) signiert an eine
   öffentliche https-Adresse, mit Wiederholung, Abschalten nach anhaltenden Fehlern und Zustell-Log.
-- **Grenzen:** Private Rudel bleiben für Dienstkonten unsichtbar. Zusagen zu Terminen mit eingeschränkter
+- **Grenzen:** Private Gruppen bleiben für Dienstkonten unsichtbar. Zusagen zu Terminen mit eingeschränkter
   Teilnehmerliste melden Webhooks nur als Zählung; App-gesperrte Personen fehlen in der Mitgliederliste.
   Benachrichtigungen haben ein eigenes Kontingent (6 je Stunde, an den ganzen Verein 2 am Tag). Eigene Daten je Werkzeug
   höchstens 5000 Einträge und 2 MB; Knöpfe höchstens 10 Mal pro Minute; Links in Karten nur per https. Alles Schreiben
@@ -222,21 +222,21 @@ Im Web in der Seitenleiste, in der App unter Profil › Verwaltung:
 
 #### Google-Kalender (optional)
 
-- Termine an den Verein gehen automatisch in einen gemeinsamen Google-Kalender des Vereins, Termine offener Rudel nur in
-  Kalender, die dem Rudel oder seiner Abteilung ausdrücklich zugeordnet sind; private Termine und Namen von
+- Termine an den Verein gehen automatisch in einen gemeinsamen Google-Kalender des Vereins, Termine offener Gruppen nur in
+  Kalender, die der Gruppe oder ihrer Abteilung ausdrücklich zugeordnet sind; private Termine und Namen von
   Teilnehmenden nie. Beim Ausschalten lässt sich alles Übertragene aus Google entfernen. Einrichtung durch
   Vereins-Admins in der Verwaltung, Anleitung in [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md).
 
 #### Mail-Zusammenfassung, Einführung und Weiteres
 
 - **Mail-Zusammenfassung:** täglich (morgens) oder wöchentlich (montags) die nächsten Termine mit der eigenen Antwort,
-  neue Termine der eigenen Rudel, Neuigkeiten, Mitfahrten, offene Umfragen und ungelesene Nachrichten je Unterhaltung.
+  neue Termine der eigenen Gruppen, Neuigkeiten, Mitfahrten, offene Umfragen und ungelesene Nachrichten je Unterhaltung.
   Ohne Inhalt geht keine Mail raus; Texte selbstlöschender Nachrichten und ausgeschaltete Module stehen nie darin.
   Einstellbar unter Profil › Benachrichtigungen (Standard: wöchentlich), abbestellbar direkt aus der Mail.
-- **Einführung beim ersten Login:** Begrüßung, Rudel entdecken und beitreten, Benachrichtigungen erlauben,
+- **Einführung beim ersten Login:** Begrüßung, Gruppen entdecken und beitreten, Benachrichtigungen erlauben,
   Verhaltensregeln bestätigen (falls nötig) und Mail-Zusammenfassung wählen. Jeder Schritt lässt sich überspringen;
   unter Profil › „Einführung erneut ansehen“ jederzeit wieder aufrufbar.
-- **Teilnehmerliste exportieren:** Verantwortliche eines Termins und Admins seiner Rudel laden im Termin eine CSV-Datei
+- **Teilnehmerliste exportieren:** Verantwortliche eines Termins und Admins seiner Gruppen laden im Termin eine CSV-Datei
   für Excel (Name, Status, Warteliste, Kommentar, Gäste als „Gast von …“, Mitfahrt). Nur online; jeder Export wird
   protokolliert.
 - Benachrichtigung „Zusage entfernt (Mitglied ausgetreten)“ an die Verantwortlichen eines Termins.

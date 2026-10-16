@@ -24,5 +24,7 @@ check "app.json version" "$(node -p "require('./apps/mobile/app.json').expo.vers
 check "app.json ios.buildNumber" "$(node -p "require('./apps/mobile/app.json').expo.ios.buildNumber")" "$CODE"
 check "app.json android.versionCode" "$(node -p "require('./apps/mobile/app.json').expo.android.versionCode")" "$CODE"
 if [[ -n "${1:-}" ]]; then check "Tag" "${1#v}" "$V"; fi
+# Versionsseite der Projektwebseite (aus CHANGELOG.md erzeugt, eingecheckt)
+python3 scripts/site-versionen.py --check || fail=1
 if ((fail)); then echo "Versionen uneinheitlich: scripts/set-version.sh $V ausführen." >&2; exit 1; fi
 echo "Versionen einheitlich: $V"

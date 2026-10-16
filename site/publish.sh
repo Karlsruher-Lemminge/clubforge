@@ -12,6 +12,19 @@ trap 'rm -rf "$WORK"' EXIT
 
 REV="$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null || echo unbekannt)"
 
+# Die Versionsseite (site/versionen/) ist eingecheckt; sie muss zum CHANGELOG passen.
+python3 "$SRC/../scripts/site-versionen.py" --check
+
+# Entwürfe: Jede Zeile in site/ENTWUERFE (ohne #) ist ein Pfad unter site/, der nicht veröffentlicht wird. Freigeben:
+# Zeile löschen und die mit „ENTWURF:“ auskommentierten Links wieder einkommentieren (grep -rn "ENTWURF:" site).
+EXCLUDES=(--exclude publish.sh --exclude version.json --exclude '.DS_Store' --exclude ENTWUERFE)
+if [[ -f "$SRC/ENTWUERFE" ]]; then
+  while IFS= read -r line; do
+    line="${line%%#*}"; line="${line//[[:space:]]/}"
+    [[ -n "$line" ]] && EXCLUDES+=(--exclude "/$line")
+  done <"$SRC/ENTWUERFE"
+fi
+
 if ! git clone --quiet --branch main "$REPO" "$WORK/repo" 2>/dev/null; then
   # Leeres Repo ohne Branch main
   git clone --quiet "$REPO" "$WORK/repo"
@@ -21,7 +34,7 @@ fi
 # Inhalt ersetzen (ohne .git); publish.sh selbst gehört nicht auf die Webseite
 find "$WORK/repo" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 printf '{"version":"%s"}\n' "$(tr -d '[:space:]' <"$SRC/../VERSION")" >"$WORK/repo/version.json"
-rsync -a --exclude publish.sh --exclude version.json --exclude '.DS_Store' "$SRC"/ "$WORK/repo"/
+rsync -a "${EXCLUDES[@]}" "$SRC"/ "$WORK/repo"/
 touch "$WORK/repo/.nojekyll"
 
 # Installationsskript samt Prüfsumme: der einzige Weg zum Skript, der keinen Zugriff auf das (private) Code-Repository
