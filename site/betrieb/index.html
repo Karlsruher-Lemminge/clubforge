@@ -35,6 +35,7 @@
       <a class="hide-s" href="#kosten">Kosten</a>
       <a class="hide-s" href="#erprobt">Erprobt</a>
       <a class="hide-s" href="#danach">Danach</a>
+      <a class="hide-s" href="#versionen">Versionen</a>
       <a class="hide-s" href="#aufbau">Aufbau</a>
       <a data-repo="" data-label="Quellcode" href="#danach" hidden>Quellcode</a>
     </nav>
@@ -151,7 +152,33 @@ sudo bash install.sh \
   </div>
 </section>
 
-<section id="aufbau">
+<section id="versionen">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Welche App passt zu welchem Server?</h2>
+      <p class="lead">Jeder Verein aktualisiert seinen Server zu eigener Zeit, die App ist eine für alle. Damit das zusammenpasst, gelten feste Regeln.</p>
+    </div>
+    <div class="prose">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Server-Version</th><th scope="col">Web-App</th><th scope="col">Verlangt mindestens App</th></tr></thead>
+          <tbody>
+            <tr><td>0.2.0</td><td>0.2.0, kommt vom eigenen Server</td><td>0.1.0</td></tr>
+            <tr><td>0.1.0, 0.1.1</td><td>dieselbe Version, kommt vom eigenen Server</td><td>0.1.0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><strong>Die Web-App</strong> liefert der Server selbst aus. Sie hat immer seine Version und passt deshalb immer.</li>
+        <li><strong>Die Apps aus den Stores</strong> (sobald es sie gibt) unterstützen ab Version 1.0 Server der eigenen und der vorigen Hauptversion: App 2.x spricht mit Servern 1.x und 2.x.</li>
+        <li><strong>Mindestversion:</strong> Jeder Server nennt die älteste App, mit der er noch arbeitet. Ist eine App älter, zeigt sie „Bitte App aktualisieren“, statt falsch zu arbeiten. Die Mindestversion steigt nur, wenn es wirklich nötig ist, nicht mit jedem Update.</li>
+        <li><strong>Vor 1.0</strong> können sich zwischen kleinen Versionen (0.1 → 0.2) noch Dinge ändern. Hinweise dazu stehen bei jeder Version unter <a href="../versionen/">Versionen</a> und in der Update-Anleitung.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="aufbau" class="alt">
   <div class="wrap">
     <div class="sec-head">
       <h2>So hängt es zusammen</h2>
@@ -171,7 +198,7 @@ sudo bash install.sh \
 <footer>
   <div class="wrap">
     <span>clubforge · AGPL-3.0-or-later</span>
-    <span><a href="../">Übersicht</a> · <span data-repo="" data-label="Quellcode">Quellcode folgt</span> · <a href="../join/">Einladungsseite</a> · <a href="../konto-loeschen/">Konto löschen</a></span>
+    <span><a href="../">Übersicht</a> · <a href="../fragen/">Fragen</a> · <a href="../umstieg/">Umstieg</a> · <a href="../datenschutz-hilfe/">Datenschutz-Hilfen</a> · <a href="../versionen/">Versionen</a> · <span data-repo="" data-label="Quellcode">Quellcode folgt</span> · <a href="../join/">Einladungsseite</a> · <a href="../konto-loeschen/">Konto löschen</a></span>
   </div>
 </footer>
 </body>

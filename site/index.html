@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#f6f1e9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14110f" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://cygnusb.github.io/clubforge-site/">
+<link rel="alternate" type="application/atom+xml" title="clubforge: neue Versionen" href="versionen/feed.xml">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script src="config.js" defer></script>
@@ -53,9 +54,10 @@
   <div class="wrap">
     <a class="brand" href="./"><img src="favicon.svg" alt="" width="28" height="28">clubforge</a>
     <nav class="main" aria-label="Hauptnavigation">
+      <a class="hide-s" href="#tour">Ansehen</a>
       <a class="hide-s" href="#funktionen">Funktionen</a>
-      <a class="hide-s" href="#eigenes">Euer Verein</a>
-      <a class="hide-s" href="#datenschutz">Datenschutz</a>
+      <a class="hide-s" href="fragen/">Fragen</a>
+      <a class="hide-s" href="umstieg/">Umstieg</a>
       <a class="hide-s" href="#stand">Stand</a>
       <a class="hide-s" data-repo="" data-label="Quellcode" href="#stand" hidden>Quellcode</a>
       <a class="nav-cta" href="#anfangen">Loslegen</a>
@@ -71,7 +73,7 @@
       <p class="lead">clubforge ist die App für euren Verein: Termine mit Zu- und Absagen, Gruppen und Chats, Mitfahrten, Umfragen und Neuigkeiten an einem Ort, auch im Funkloch. Die Software ist kostenlos; ihr braucht nur einen eigenen Server ab etwa 5&nbsp;€ im Monat, und die Daten bleiben bei eurem Verein.</p>
       <div class="btn-row">
         <a class="btn" href="#anfangen">So fangt ihr an</a>
-        <a class="btn ghost" href="#funktionen">Funktionen ansehen</a>
+        <a class="btn ghost" href="#tour">Ansehen</a>
       </div>
       <div class="badges" aria-label="Eckdaten"><span>kostenlos · Open Source</span><span>im Browser auf jedem Gerät</span><span>offline-fähig</span><span>Pilotphase</span></div>
     </div>
@@ -94,7 +96,38 @@
   </div>
 </section>
 
-<section id="funktionen">
+<section id="tour">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>So sieht es aus</h2>
+      <p class="lead">Vier Dinge, die Mitglieder jede Woche tun. Die Bilder zeigen einen Beispielverein mit erfundenen Daten.</p>
+    </div>
+    <ol class="tour">
+      <li>
+        <div class="phone"><picture><source media="(prefers-color-scheme: dark)" srcset="img/app-termin-dunkel.webp"><img src="img/app-termin-hell.webp" width="560" height="1212" alt="Termin mit den Knöpfen Dabei, Vielleicht und Nicht dabei, darunter Warteliste und Anmeldeschluss" loading="lazy" decoding="async"></picture></div>
+        <h3>Zusagen</h3>
+        <p>Im Termin mit einem Tipp zusagen, absagen oder „vielleicht“ sagen. Ist er voll, rückt ihr von der Warteliste automatisch nach.</p>
+      </li>
+      <li>
+        <div class="phone"><picture><source media="(prefers-color-scheme: dark)" srcset="img/tour-mitfahrt-dunkel.webp"><img src="img/tour-mitfahrt-hell.webp" width="560" height="1212" alt="Termin mit einer angebotenen Mitfahrt: Abfahrt am Vereinsheim, zwei freie Plätze, Knopf Mitfahren" loading="lazy" decoding="async"></picture></div>
+        <h3>Mitfahren</h3>
+        <p>Wer fährt, bietet freie Plätze an. Ihr steigt mit einem Tipp zu und sprecht euch im Fahrt-Chat ab.</p>
+      </li>
+      <li>
+        <div class="phone"><picture><source media="(prefers-color-scheme: dark)" srcset="img/tour-umfrage-dunkel.webp"><img src="img/tour-umfrage-hell.webp" width="560" height="1212" alt="Umfrage mit Mehrfachauswahl zur Unterkunft im Trainingslager, direkt im Chat eines Themas" loading="lazy" decoding="async"></picture></div>
+        <h3>Abstimmen</h3>
+        <p>Umfragen direkt im Chat, mit einer oder mehreren Antworten, auf Wunsch anonym und mit Frist.</p>
+      </li>
+      <li>
+        <div class="phone"><picture><source media="(prefers-color-scheme: dark)" srcset="img/tour-neuigkeit-dunkel.webp"><img src="img/tour-neuigkeit-hell.webp" width="560" height="1212" alt="Startseite mit Neuigkeiten: eine angeheftete, als wichtig markierte Einladung zur Mitgliederversammlung und weitere Ankündigungen" loading="lazy" decoding="async"></picture></div>
+        <h3>Auf dem Laufenden bleiben</h3>
+        <p>Neuigkeiten des Vereins und der eigenen Gruppen stehen oben auf der Startseite. Was der Vorstand als wichtig markiert, kommt zusätzlich per Mail.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section id="funktionen" class="alt">
   <div class="wrap">
     <div class="sec-head">
       <h2>Alles, was ein Verein im Alltag braucht</h2>
@@ -130,7 +163,7 @@
   </div>
 </section>
 
-<section id="eigenes" class="alt">
+<section id="eigenes">
   <div class="wrap split">
     <div>
       <h2>Sieht aus wie euer Verein, spricht wie euer Verein</h2>
@@ -146,17 +179,12 @@
       <figcaption>Am Rechner mit Seitenleiste, am Handy mit Tab-Leiste. Hell und dunkel folgen dem Gerät.</figcaption>
     </figure>
   </div>
-  <div class="wrap" style="margin-top:3rem">
-    <div class="duo">
-      <figure class="phone"><img src="img/app-rudel-hell.webp" width="560" height="1212" alt="Gruppenübersicht; im Beispielverein heißen Gruppen „Rudel“" loading="lazy" decoding="async"></figure>
-      <figure class="phone"><img src="img/app-kalender-dunkel.webp" width="560" height="1212" alt="Kalender im dunklen Design" loading="lazy" decoding="async"></figure>
-      <figure class="phone"><img src="img/app-mitglieder-hell.webp" width="560" height="1212" alt="Mitgliederverzeichnis" loading="lazy" decoding="async"></figure>
-    </div>
-    <p class="note">Beispielverein mit erfundenen Daten. Hier heißen Gruppen „Rudel“, so hat es dieser Verein eingestellt.</p>
+  <div class="wrap">
+    <p class="note">Die Bilder auf dieser Seite zeigen Beispielvereine mit erfundenen Daten. In einem heißen Gruppen „Rudel“, im anderen „Gruppen“; zu sehen in der Tab-Leiste unten.</p>
   </div>
 </section>
 
-<section id="vereine">
+<section id="vereine" class="alt">
   <div class="wrap split">
     <div>
       <h2>Jeder Verein hat seinen eigenen Server</h2>
@@ -186,7 +214,7 @@
   </div>
 </section>
 
-<section id="datenschutz" class="alt">
+<section id="datenschutz">
   <div class="wrap">
     <div class="sec-head">
       <h2>Offen, prüfbar, unter eurer Kontrolle</h2>
@@ -194,13 +222,13 @@
     </div>
     <div class="grid three">
       <article class="card"><h3>Keine Fremdanbieter nötig</h3><p>Anmeldung, Datenbank, Suche und Abgleich laufen auf eurem Server. Für Push-Mitteilungen werden nur die Dienste der Browser- und Gerätehersteller genutzt.</p></article>
-      <article class="card"><h3>Sichere Anmeldung</h3><p>Mit Passkey oder Passwort, auf Wunsch mit zweitem Faktor; Passwort zurücksetzen per Mail. Die Anmeldeseite trägt Logo und Farben des Vereins.</p></article>
+      <article class="card"><h3>Sichere Anmeldung</h3><p>Mit Passkey oder Passwort, Passwort zurücksetzen per Mail. Die Anmeldeseite trägt Logo und Farben des Vereins.</p></article>
       <article class="card"><h3>Daten bleiben beim Verein</h3><p>Wer was sehen darf, prüft der Server bei jedem Zugriff. Dateien und Karten liegen in eurem Speicher, Sicherungen sind verschlüsselt. Google-Kalender und Anbindungen sind freiwillig.</p></article>
     </div>
   </div>
 </section>
 
-<section id="anfangen">
+<section id="anfangen" class="alt">
   <div class="wrap split">
     <div>
       <h2>So fangt ihr an</h2>
@@ -209,7 +237,7 @@
         <li><strong>Server mieten</strong> in der EU, ab etwa 5&nbsp;€ im Monat.</li>
         <li><strong>Drei Adressen</strong> eurer Domain auf den Server zeigen lassen.</li>
         <li><strong>Installieren</strong> mit einem Befehl: Vereinsname, Logo, Farben und erste Admin-Person kommen gleich mit. Sicherungen und Updates richtet der Installer ein.</li>
-        <li><strong>Mitglieder einladen</strong>, von Hand, per CSV oder aus easyVerein.</li>
+        <li><strong>Mitglieder einladen</strong>, von Hand, per CSV oder aus easyVerein. Wie der Umstieg gelingt, steht unter <a href="umstieg/">Umstieg</a>.</li>
       </ol>
       <div class="btn-row">
         <a class="btn" href="betrieb/">Betrieb und Kosten im Detail</a>
@@ -229,6 +257,20 @@
   </div>
 </section>
 
+<section id="mehr">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Bevor ihr entscheidet</h2>
+    </div>
+    <div class="more-links">
+      <a class="card" href="fragen/"><h3>Fragen von Vorständen</h3><p>Kosten, Aufwand, Übergabe, Datenschutz, Ausfälle und die Apps in den Stores.</p></a>
+      <a class="card" href="umstieg/"><h3>Umstieg</h3><p>Von WhatsApp-Gruppen oder einer anderen App zu clubforge, Schritt für Schritt.</p></a>
+      <a class="card" href="vergleich/"><h3>Vergleich</h3><p>clubforge neben WhatsApp, Spond, easyVerein-App und Heja, nach nachprüfbaren Kriterien.</p></a>
+      <a class="card" href="datenschutz-hilfe/"><h3>Datenschutz-Hilfen</h3><p>Vorlagen für Datenschutzerklärung und Verarbeitungsverzeichnis, Löschfristen erklärt.</p></a>
+    </div>
+  </div>
+</section>
+
 <section id="stand" class="alt">
   <div class="wrap">
     <div class="sec-head">
@@ -242,6 +284,7 @@
       <li><small>Geplant</small><strong>Danach</strong><span>Englische Oberfläche (heute nur Deutsch) und Verbesserungen aus dem Pilot.</span></li>
     </ol>
     <div class="btn-row">
+      <a class="btn ghost" href="versionen/">Was ist neu: alle Versionen</a>
       <span class="btn ghost off" data-repo="" data-label="Quellcode ansehen">Quellcode folgt mit dem Pilot</span>
     </div>
   </div>
@@ -251,7 +294,7 @@
 <footer>
   <div class="wrap">
     <span>clubforge <span data-version></span>· AGPL-3.0-or-later</span>
-    <span><a href="betrieb/">Betrieb</a> · <span data-repo="" data-label="Quellcode">Quellcode folgt</span> · <a href="join/">Einladungsseite</a> · <a href="konto-loeschen/">Konto löschen</a></span>
+    <span><a href="betrieb/">Betrieb</a> · <a href="fragen/">Fragen</a> · <a href="umstieg/">Umstieg</a> · <a href="vergleich/">Vergleich</a> · <a href="datenschutz-hilfe/">Datenschutz-Hilfen</a> · <a href="versionen/">Versionen</a> · <span data-repo="" data-label="Quellcode">Quellcode folgt</span> · <a href="join/">Einladungsseite</a> · <a href="konto-loeschen/">Konto löschen</a></span>
   </div>
 </footer>
 </body>
