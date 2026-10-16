@@ -325,6 +325,7 @@ export function Button({
   color,
   onNavy,
   style,
+  a11yLabel,
 }: {
   label: string;
   onPress: () => void;
@@ -337,6 +338,8 @@ export function Button({
   /** Auf Navy: helle Umrandung statt Vereinsblau. */
   onNavy?: boolean;
   style?: ViewStyle;
+  /** Für Screenreader, wenn `label` nur ein Zeichen ist (z. B. „↑“) */
+  a11yLabel?: string;
 }) {
   const t = useTheme();
   const press = usePressStyle(t, onNavy);
@@ -351,6 +354,7 @@ export function Button({
       disabled={disabled}
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={a11yLabel}
       accessibilityState={{ selected: !!active, disabled: !!disabled }}
       style={(s) => [styles.button, { backgroundColor: bg, borderColor: border }, press(s as never), disabled && { opacity: 0.5 }, style]}
     >

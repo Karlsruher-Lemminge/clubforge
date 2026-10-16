@@ -398,7 +398,7 @@ function AccountCard({
           ))}
         </Group>
       ) : null}
-      <TextField testID={`webhook-url-${a.id}`} label="Adresse" help="Nur https, öffentlich erreichbar; Weiterleitungen werden nicht verfolgt" value={url} onChangeText={setUrl} maxLength={1000} autoCapitalize="none" />
+      <TextField testID={`webhook-url-${a.id}`} label="Adresse" help="Nur https, öffentlich erreichbar; Weiterleitungen werden nicht verfolgt" value={url} onChangeText={setUrl} maxLength={1000} keyboardType="url" inputMode="url" autoCapitalize="none" autoCorrect={false} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {allowed.map((e) => (
           <Chip

@@ -72,7 +72,7 @@ export default function AdminContent() {
                 <TextField testID={`link-title-${i}`} label="Titel" value={l.title} onChangeText={(v) => patchLink(i, { title: v })} maxLength={60} />
               </View>
               <View style={{ flex: 1, minWidth: 240 }}>
-                <TextField testID={`link-url-${i}`} label="Adresse" value={l.url} onChangeText={(v) => patchLink(i, { url: v })} placeholder="https://…" autoCapitalize="none" maxLength={500} />
+                <TextField testID={`link-url-${i}`} label="Adresse" value={l.url} onChangeText={(v) => patchLink(i, { url: v })} placeholder="https://…" autoCapitalize="none" maxLength={500} keyboardType="url" inputMode="url" autoCorrect={false} />
               </View>
             </View>
             {l.url && !isHttpsUrl(l.url) ? <Text style={{ fontSize: FS.sm, color: t.danger }}>Bitte eine Adresse mit https:// angeben.</Text> : null}

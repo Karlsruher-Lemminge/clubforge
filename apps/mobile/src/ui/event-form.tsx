@@ -229,7 +229,7 @@ export function EventForm({
           <Field label="Beginn" help="HH:MM" value={v.time} onChange={(x) => set('time', x)} testID="ev-time" />
         </View>
         <View style={{ flex: 1, minWidth: 100 }}>
-          <Field label="Dauer" help="Minuten" value={String(v.duration_min)} onChange={(x) => set('duration_min', Number(x.replace(/\D/g, '')) || 0)} testID="ev-duration" />
+          <Field label="Dauer" help="Minuten" value={String(v.duration_min)} onChange={(x) => set('duration_min', Number(x.replace(/\D/g, '')) || 0)} testID="ev-duration" numeric />
         </View>
       </View>
       <Field label="Ort" value={v.location} onChange={(x) => set('location', x)} testID="ev-location" />
@@ -272,7 +272,7 @@ export function EventForm({
           />
           {v.repeat.kind !== 'none' ? (
             <>
-              <Field label="Alle … (Intervall)" value={String(v.repeat.interval)} onChange={(x) => rep({ interval: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-interval" />
+              <Field label="Alle … (Intervall)" value={String(v.repeat.interval)} onChange={(x) => rep({ interval: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-interval" numeric />
               {v.repeat.kind === 'weekly' ? (
                 <View style={wrap}>
                   {WEEKDAYS.map(([code, label]) => (
@@ -301,7 +301,7 @@ export function EventForm({
               />
               {v.repeat.end === 'until' ? <Field label="Letzter Tag" help="JJJJ-MM-TT" value={v.repeat.until} onChange={(x) => rep({ until: x })} testID="ev-until" /> : null}
               {v.repeat.end === 'count' ? (
-                <Field label="Anzahl Termine" value={String(v.repeat.count)} onChange={(x) => rep({ count: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-count" />
+                <Field label="Anzahl Termine" value={String(v.repeat.count)} onChange={(x) => rep({ count: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-count" numeric />
               ) : null}
             </>
           ) : null}
@@ -345,8 +345,8 @@ export function EventForm({
       </Section>
 
       <Section title="Teilnahme">
-        <Field label="Teilnehmerlimit" help="Leer lassen für kein Limit" value={v.capacity} onChange={(x) => set('capacity', x.replace(/\D/g, ''))} testID="ev-capacity" />
-        <Field label="Mindestteilnehmer" help="Leer lassen für keine. Verantwortliche bekommen 24 Stunden vorher einen Hinweis." value={v.min_participants} onChange={(x) => set('min_participants', x.replace(/\D/g, ''))} testID="ev-min-participants" />
+        <Field label="Teilnehmerlimit" help="Leer lassen für kein Limit" value={v.capacity} onChange={(x) => set('capacity', x.replace(/\D/g, ''))} testID="ev-capacity" numeric />
+        <Field label="Mindestteilnehmer" help="Leer lassen für keine. Verantwortliche bekommen 24 Stunden vorher einen Hinweis." value={v.min_participants} onChange={(x) => set('min_participants', x.replace(/\D/g, ''))} testID="ev-min-participants" numeric />
         <Card>
           <SwitchRow testID="ev-waitlist" label="Warteliste" value={v.waitlist} onChange={(x) => set('waitlist', x)} />
           <SwitchRow testID="ev-maybe" label="„Vielleicht“ erlauben" value={v.allow_maybe} onChange={(x) => set('allow_maybe', x)} />

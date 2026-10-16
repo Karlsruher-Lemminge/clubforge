@@ -172,6 +172,9 @@ export function GcalPanel() {
           value={defaultValue}
           onChangeText={setDefaultCal}
           autoCapitalize="none"
+          keyboardType="email-address"
+          inputMode="email"
+          autoCorrect={false}
         />
         <Button
           testID="gcal-default-save"
@@ -205,7 +208,7 @@ export function GcalPanel() {
             <Chip key={r.id} testID={`gcal-pick-rudel-${r.id}`} label={r.name} selected={pick?.id === r.id} onPress={() => setPick({ kind: 'rudel', id: r.id })} />
           ))}
         </View>
-        <TextField testID="gcal-target-calendar" label="Kalender-ID" value={cal} onChangeText={setCal} autoCapitalize="none" />
+        <TextField testID="gcal-target-calendar" label="Kalender-ID" value={cal} onChangeText={setCal} autoCapitalize="none" keyboardType="email-address" inputMode="email" autoCorrect={false} />
         <Button
           testID="gcal-target-add"
           kind="secondary"

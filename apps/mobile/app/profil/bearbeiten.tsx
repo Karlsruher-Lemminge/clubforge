@@ -21,9 +21,9 @@ import {
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { type TextInputProps, View } from 'react-native';
 
-import { useClubConfig } from '../../src/club-config';
+import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type MyFieldRow, useMyConsentLog, useMyProfileFields, useProfile } from '../../src/data';
 import { useMe } from '../../src/session';
@@ -38,6 +38,15 @@ const PLACEHOLDER: Partial<Record<ProfileField, string>> = {
   city: 'Ort oder Stadtteil',
   strava: 'strava.com/athletes/…',
   instagram: '@name',
+};
+
+/** Passende Tastatur je Feld; Großschreibung und Autokorrektur nur, wo sie helfen */
+const KEYBOARD: Partial<Record<ProfileField, TextInputProps>> = {
+  phone: { keyboardType: 'phone-pad', inputMode: 'tel', autoComplete: 'tel', autoCapitalize: 'none', autoCorrect: false },
+  contact_email: { keyboardType: 'email-address', inputMode: 'email', autoComplete: 'email', autoCapitalize: 'none', autoCorrect: false },
+  city: { autoCapitalize: 'words' },
+  strava: { keyboardType: 'url', inputMode: 'url', autoCapitalize: 'none', autoCorrect: false },
+  instagram: { autoCapitalize: 'none', autoCorrect: false },
 };
 
 const emptyBirthday = { day: '', month: '', year: '', onlyDayMonth: true };
@@ -111,7 +120,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
     else setPendingVis(v);
   };
 
-  const numeric = { keyboardType: 'number-pad' as const };
+  const numeric = { keyboardType: 'number-pad', inputMode: 'numeric' } as const;
   return (
     <Card testID={`pf-${field}`}>
       {field === 'disciplines' ? (
@@ -155,7 +164,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
           multiline={field === 'about'}
           maxLength={field === 'about' ? ABOUT_MAX : 200}
           placeholder={PLACEHOLDER[field]}
-          autoCapitalize="none"
+          {...KEYBOARD[field]}
           help={field === 'about' ? `${text.length} / ${ABOUT_MAX}` : undefined}
         />
       )}

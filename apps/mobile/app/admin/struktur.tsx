@@ -66,8 +66,8 @@ export default function AdminStructure() {
               {edit[d.id] !== undefined && edit[d.id].trim() && edit[d.id] !== d.name ? (
                 <Button label="Speichern" disabled={a.busy} onPress={() => void a.run('department.update', { id: d.id, name: edit[d.id].trim() }, 'Gespeichert.')} />
               ) : null}
-              <Button kind="ghost" label="↑" disabled={i === 0 || a.busy} onPress={() => move(i, -1)} />
-              <Button kind="ghost" label="↓" disabled={i === depts.length - 1 || a.busy} onPress={() => move(i, 1)} />
+              <Button kind="ghost" label="↑" a11yLabel={`${d.name} nach oben`} disabled={i === 0 || a.busy} onPress={() => move(i, -1)} />
+              <Button kind="ghost" label="↓" a11yLabel={`${d.name} nach unten`} disabled={i === depts.length - 1 || a.busy} onPress={() => move(i, 1)} />
             </View>
           ))}
         </Group>

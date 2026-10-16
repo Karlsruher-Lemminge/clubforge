@@ -63,10 +63,10 @@ export default function AdminProfile() {
           <Card key={d.id} testID={`discipline-${d.id}`}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
               <View style={{ flex: 1, minWidth: 200 }}>
-                <TextField label={`Beschriftung (ID ${d.id})`} value={d.label} onChangeText={(v) => setList(list.map((x, j) => (j === i ? { ...x, label: v } : x)))} maxLength={80} />
+                <TextField label={`Sportart ${i + 1}`} value={d.label} onChangeText={(v) => setList(list.map((x, j) => (j === i ? { ...x, label: v } : x)))} maxLength={80} />
               </View>
-              <Button kind="ghost" label="↑" disabled={i === 0} onPress={() => move(i, -1)} />
-              <Button kind="ghost" label="↓" disabled={i === list.length - 1} onPress={() => move(i, 1)} />
+              <Button kind="ghost" label="↑" a11yLabel={`${d.label} nach oben`} disabled={i === 0} onPress={() => move(i, -1)} />
+              <Button kind="ghost" label="↓" a11yLabel={`${d.label} nach unten`} disabled={i === list.length - 1} onPress={() => move(i, 1)} />
               <Button kind="ghost" color={t.danger} label="Entfernen" onPress={() => setList(list.filter((_, j) => j !== i))} />
             </View>
           </Card>

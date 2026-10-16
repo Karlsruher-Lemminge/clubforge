@@ -21,9 +21,20 @@ export interface RudelFormValues {
   visibility: RudelVisibility;
 }
 
-export function Field({ label, value, onChange, testID, multiline, help }: { label: string; value: string; onChange: (v: string) => void; testID: string; multiline?: boolean; help?: string }) {
-  return <TextField testID={testID} label={label} value={value} onChangeText={onChange} multiline={multiline} help={help} />;
+export function Field({
+  label,
+  value,
+  onChange,
+  testID,
+  multiline,
+  help,
+  numeric,
+}: { label: string; value: string; onChange: (v: string) => void; testID: string; multiline?: boolean; help?: string; numeric?: boolean }) {
+  return <TextField testID={testID} label={label} value={value} onChangeText={onChange} multiline={multiline} help={help} {...(numeric ? NUMERIC : {})} />;
 }
+
+/** Ganze Zahlen: Ziffernblock statt Buchstaben-Tastatur (auch im Browser auf dem Handy) */
+export const NUMERIC = { keyboardType: 'number-pad', inputMode: 'numeric' } as const;
 
 export function RudelForm({
   initial,
