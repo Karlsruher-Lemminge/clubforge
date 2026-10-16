@@ -35,11 +35,14 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "member_sanction", "club_rules", "rules_acceptance", "audit_log", "attachment", "route",
               "club_setting", "member_email", "deletion_request", "export_job",
               "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record",
-              "gcal_config", "gcal_target", "gcal_mapping", "gcal_queue"]
+              "gcal_config", "gcal_target", "gcal_mapping", "gcal_queue", "event_preview"]
 
 
 @pytest.fixture(scope="module")
 def vis(owner) -> Visibility:
+    with owner.begin() as c:
+        # Terminvorschau: das Fenster (heute … +90 Tage) rückt der Worker nur stündlich nach; authz rechnet mit jetzt
+        c.execute(text("SELECT cf_refresh_event_preview(NULL)"))
     with owner.connect() as c:
         return Visibility(Dataset.load(c))
 
@@ -98,7 +101,7 @@ PER_PERSON = {"me", "memberships_own", "events_personal", "events_committed", "d
 # darüber bricht der Sync ab). Vereins- und Personen-Streams sind eine feste Zahl, dazu kommen je Rudel der Person
 # höchstens BUCKETS_PER_RUDEL (Rudel, Mitgliedschaften, Fähigkeiten, Termine, Unterhaltungen, Neuigkeiten,
 # Beitrittsanfragen als Rudel-Admin). Bei 9 Rudeln sind das rund 70, die Grenze von 1000 läge bei gut 140 Rudeln.
-BUCKETS_FIXED = 15
+BUCKETS_FIXED = 16
 BUCKETS_PER_RUDEL = 7
 
 

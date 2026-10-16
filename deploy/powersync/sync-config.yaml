@@ -96,6 +96,13 @@ streams:
     priority: 1
     query: SELECT * FROM rudel WHERE id IN my_rudel AND auth.user_id() IN me_ok
 
+  # Terminvorschau (Migration 0032): Titel und Zeit von Terminen der Gruppen, die sie eingeschaltet haben, heute bis
+  # +90 Tage. Ein gemeinsamer Bucket für alle; eigene Gruppen blendet die App aus (ihre echten Termine hat sie ohnehin).
+  # Spalten fest: kein Ort, keine Beschreibung, keine Personen (test_event_preview.py prüft die Liste)
+  events_open_preview:
+    auto_subscribe: true
+    query: SELECT id, occurrence_id, rudel_id, title, all_day, start_at, end_at, cancelled_at, updated_at FROM event_preview WHERE auth.user_id() IN me_ok
+
   # Spalten explizit: aud_public ist Zielgruppen-Spalte (Migration 0005) und gehört nicht aufs Gerät
   memberships_own:
     auto_subscribe: true

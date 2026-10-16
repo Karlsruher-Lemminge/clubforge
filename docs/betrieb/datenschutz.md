@@ -55,6 +55,25 @@ das laufende System oder Personen mit Server-Zugang.
 - Sicherheitsupdates laufen automatisch; Neustarts nach Kernel-Updates nicht ([Updates](updates.md)).
 - Nach Weggang einer Admin-Person: SSH-Schlüssel entfernen, `.env`-Geheimnisse bei Bedarf wechseln, Zitadel-Admin-Passwort ändern.
 
+## Terminvorschau offener Gruppen
+
+Gruppen mit Sichtbarkeit „offen“ oder „auf Anfrage“ können in ihren Einstellungen die **Terminvorschau** einschalten
+(Standard: aus; Gruppen-Admins und Vereins-Admins). Dann sehen **alle aktiven Mitglieder des Vereins** die Termine dieser
+Gruppe als Vorschau im Kalender, damit sie aus dem Termin heraus beitreten können.
+
+| Was | Stand |
+|---|---|
+| Felder auf dem Gerät | Titel, ganztägig, Beginn, Ende, Absage (Zeitpunkt) und die Gruppe (über ihre ID; Name, Farbe und Sichtbarkeit sind ohnehin für alle sichtbar). **Nicht:** Ort, Beschreibung, Zusagen, Zähler, Teilnehmende, Verantwortliche, Anhänge, Strecken, Chat, Mitfahrten |
+| Welche Termine | nur Termine an Gruppen (nicht private Einladungen), die heute oder später beginnen, bis 90 Tage voraus |
+| Wann sie verschwinden | sobald der Termin aus dem Fenster fällt (Worker, stündlich); sofort, wenn die Gruppe die Vorschau ausschaltet, privat oder archiviert wird oder der Termin gelöscht wird |
+| Private Gruppen | nie; wird eine Gruppe privat, geht die Vorschau automatisch aus |
+| Technik | eigene Tabelle `event_preview` (Migration 0032), Sync-Stream `events_open_preview`; die Spalten prüft `server/tests/test_event_preview.py` gegen eine Erlaubnisliste |
+| Benachrichtigungen, Digest, Kalender-Abo, Google-Kalender | keine; die lesen nur echte Termine |
+
+Die Gruppeneinstellung sagt beim Einschalten: „Alle Mitglieder des Vereins sehen Titel und Zeit eurer Termine, nicht Ort und
+Details.“ Die Vorlage der Datenschutzerklärung (`server/clubforge/templates/datenschutz.html`) erwähnt die Vorschau unter „Wer
+die Daten sieht“.
+
 ## 5. Speicherdauer und Löschen (Verzeichnis der Fristen)
 
 Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs laufen im Worker, stündlich.

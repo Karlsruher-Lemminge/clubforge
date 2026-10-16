@@ -306,6 +306,13 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
 - AK3: Die Sichtbarkeit lässt sich nachträglich ändern. Wer nach einer Einschränkung keinen Zugriff mehr hat, verliert seine Zusage nicht stillschweigend: Die Zusage bleibt bestehen, die Person wird informiert und der Termin bleibt für sie lesbar, solange die Zusage besteht.
 - AK4: Für `EVENT_CREATE` genügt die Capability in **einem** der Ziel-Rudel; für „Verein“ ist `EVENT_CREATE` in „Alle Lemminge“ nötig.
 - AK5: Wer ein Event angelegt hat, sieht es immer, auch ohne Mitgliedschaft im Ziel-Rudel oder ohne sich bei einem privaten Event selbst einzuladen (Folge aus F-EVT-08 AK3).
+- AK6: **Terminvorschau (opt-in je Rudel):** Rudel-Admins und Vereins-Admins können bei offenen und „auf Anfrage“-Rudeln die Vorschau einschalten (Standard: aus; bei privaten Rudeln nicht möglich, wird ein Rudel privat, geht sie aus). Dann sehen alle aktiven Mitglieder, die nicht im Rudel sind, dessen Termine mit Sichtbarkeit **Rudel**:
+  - nur Titel, Beginn, Ende, ganztägig, Absage und das Rudel (Name, Farbe, Sichtbarkeit); **kein** Ort, keine Beschreibung, Zusagen, Zähler, Personen, Anhänge, Strecken, Chat oder Mitfahrten;
+  - nur Termine ab heute (Vereinszeit) bis 90 Tage voraus; was aus dem Fenster fällt oder dessen Vorschau ausgeht, verschwindet vom Gerät;
+  - im Kalender gestrichelt und gedämpft mit „Vorschau“ und Rudel-Chip, ausblendbar über „Termine anderer Rudel zeigen“ (Standard an, je Gerät gemerkt);
+  - ein Tipp öffnet eine schmale Seite (Titel, Zeit, Rudel, „Nur Mitglieder sehen Ort und Details“) mit „Beitreten“ bzw. „Anfragen“; nach dem Beitritt ersetzt der echte Termin die Vorschau ohne Dublette.
+  - Keine Benachrichtigungen, kein Digest, kein Kalender-Abo und kein Google-Kalender für Vorschauen.
+  - Umsetzung: eigene Tabelle `event_preview` (per Trigger gepflegt), ein gemeinsamer Sync-Stream `events_open_preview` für alle Mitglieder; eigene Rudel und schon bekannte Termine blendet die App aus.
 
 **F-EVT-08: Verantwortliche**
 - AK1: Ein Event hat Standard-Verantwortliche. Jeder einzelne Termin kann davon abweichen („am 12.05. vertritt Anna“).

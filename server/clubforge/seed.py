@@ -88,6 +88,8 @@ TEXT = {
     "dept_triathlon": "Triathlon", "dept_rad": "Radsport", "dept_langlauf": "Skilanglauf",
     "auto_rudel": "Triathlon allgemein", "auto_rudel_desc": "Abteilungsgruppe Triathlon (fiktiv)",
     "archiv_rudel": "Wintertraining 2019 (archiviert)",
+    "preview_rudel": "Freiwasser (Vorschau)", "preview_event": "Freiwasserschwimmen am See",
+    "preview_place": "Baggersee Nord (fiktiv), Einstieg am Steg",
     "place_1": "Hallenbad Nord", "place_2": "Sportpark Süd",
     "topic_lager": "Trainingslager 2027", "topic_ankuendigung": "Ankündigungen der Trainer",
     "msg_ankuendigung": "Die Hallenzeiten für den Winter stehen fest.",
@@ -131,6 +133,8 @@ if THEME == "radsport":
         "dept_triathlon": "Rennrad", "dept_rad": "Gravel & MTB", "dept_langlauf": "Werkstatt",
         "auto_rudel": "Rennrad allgemein", "auto_rudel_desc": "Abteilungsgruppe Rennrad (fiktiv)",
         "archiv_rudel": "Rollentraining 2019 (archiviert)",
+        "preview_rudel": "Bergziegen (Vorschau)", "preview_event": "Hügelrunde mit Kaffeestopp",
+        "preview_place": "Wanderparkplatz am Kamm (fiktiv)",
         "place_1": "Treffpunkt Brunnen", "place_2": "Waldparkplatz",
         "topic_lager": "Trainingslager 2027", "topic_ankuendigung": "Ankündigungen der Tourenleitung",
         "msg_ankuendigung": "Die Startzeiten für den Winter stehen fest.",
@@ -522,6 +526,46 @@ def events_fixture() -> None:
                      (eid,))
         conn.commit()
     print("Termin-Daten ergänzt")
+
+
+def preview_fixture() -> None:
+    """Terminvorschau (Migration 0032): eine offene Gruppe mit eingeschalteter Vorschau und Terminen in den nächsten
+    Wochen, einer davon abgesagt. Tom ist Admin, Ole Mitglied; Ada, Mia, Pia und Eva nicht. Ort und Beschreibung sind
+    gesetzt, damit Tests zeigen, dass sie nicht in der Vorschau landen. Idempotent."""
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    rid = stable("rudel", "vorschau")
+    with connect() as conn:
+        conn.execute("""INSERT INTO rudel (id, name, slug, description, color, icon, visibility, preview_events)
+                        VALUES (%s, %s, 'vorschau', 'Offene Gruppe mit Terminvorschau (fiktiv)', '#0f8b8d',
+                                'schwimmen', 'open', true) ON CONFLICT DO NOTHING""", (rid, TEXT["preview_rudel"]))
+        for who, role in (("tom", "admin"), ("ole", "member")):
+            conn.execute("""INSERT INTO rudel_membership (id, rudel_id, member_id, role) VALUES (%s, %s, %s, %s)
+                            ON CONFLICT DO NOTHING""", (stable("rudel_membership", rid, p[who]), rid, p[who], role))
+        conn.execute("INSERT INTO conversation (id, kind, rudel_id) VALUES (%s, 'channel', %s) ON CONFLICT DO NOTHING",
+                     (stable("channel", rid), rid))
+        conn.execute("SELECT cf_default_grants(%s)", (rid,))
+        for week in range(1, 6):
+            day = date.today() + timedelta(days=(5 - date.today().weekday()) % 7 + 7 * (week - 1))  # Samstage
+            eid = stable("event", "vorschau", day.isoformat())
+            if conn.execute("SELECT 1 FROM event WHERE id = %s", (eid,)).fetchone():
+                continue
+            start = datetime.combine(day, datetime.min.time()).replace(hour=8)
+            conn.execute("""INSERT INTO event (id, title, description, location, local_start, duration_min, visibility,
+                                               created_by)
+                            VALUES (%s, %s, 'Neoprenpflicht, Boje mitbringen (fiktiv)', %s, %s, 90, 'rudel', %s)""",
+                         (eid, TEXT["preview_event"], TEXT["preview_place"], start, p["tom"]))
+            conn.execute("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (%s, %s, %s)",
+                         (stable("event_rudel", eid, rid), eid, rid))
+            oid = stable("occurrence", eid, day.isoformat())
+            utc = start.replace(tzinfo=ZoneInfo("Europe/Berlin")).astimezone(UTC)
+            conn.execute("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at, in_window,
+                                                    cancelled_at, cancel_reason)
+                            VALUES (%s, %s, %s, %s, %s, true, %s, %s)""",
+                         (oid, eid, day, utc, utc + timedelta(minutes=90), datetime.now(UTC) if week == 2 else None,
+                          "Gewitterwarnung (fiktiv)" if week == 2 else None))
+            conn.execute("INSERT INTO occurrence_stats (id) VALUES (%s)", (oid,))
+        conn.commit()
+    print("Terminvorschau ergänzt")
 
 
 def chats_fixture() -> None:
@@ -1784,6 +1828,8 @@ if __name__ == "__main__":
             rudel_fixture()
         case ["events"]:
             events_fixture()
+        case ["preview"]:
+            preview_fixture()
         case ["chats"]:
             chats_fixture()
         case ["profiles"]:
@@ -1816,6 +1862,7 @@ if __name__ == "__main__":
             build()
             rudel_fixture()
             events_fixture()
+            preview_fixture()
             chats_fixture()
             rides_fixture()
             profiles_fixture()

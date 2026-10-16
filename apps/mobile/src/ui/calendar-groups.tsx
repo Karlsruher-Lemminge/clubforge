@@ -34,9 +34,10 @@ export function useGroupCounts() {
 
 /**
  * Hinweis über der Terminliste. `upcoming`: Zahl der kommenden Termine (null in der Wochenansicht); bei keinem eigenen
- * Rudel bzw. wenigen Terminen bleibt die Erklärung stehen, sonst lässt sie sich wegklicken (je Gerät).
+ * Rudel bzw. wenigen Terminen bleibt die Erklärung stehen, sonst lässt sie sich wegklicken (je Gerät). `previews`: Zahl
+ * der sichtbaren Vorschauen anderer Gruppen (Migration 0032); dann sagt der Text, was sie sind.
  */
-export function CalendarGroupsHint({ upcoming }: { upcoming: number | null }) {
+export function CalendarGroupsHint({ upcoming, previews = 0 }: { upcoming: number | null; previews?: number }) {
   const t = useTheme();
   const g = useTerms();
   const E = useAllTerms().event;
@@ -48,11 +49,13 @@ export function CalendarGroupsHint({ upcoming }: { upcoming: number | null }) {
   if (kind === 'none') return null;
   const dismiss = () =>
     void db.execute('INSERT OR REPLACE INTO dismissed_banner (id, dismissed_at) VALUES (?, ?)', [CALENDAR_GROUPS_HINT, new Date().toISOString()]);
+  const preview = `Gestrichelt stehen Vorschauen anderer ${g.other}: nur Titel und Zeit, Ort und Details nach dem Beitritt.`;
   const text =
     counts.myGroups === 0
-      ? `Du bist noch in ${g.none.dat}. Du siehst ${E.other} des Vereins; ${E.other} ${g.a.gen} erscheinen, sobald du beitrittst.`
+      ? `Du bist noch in ${g.none.dat}. Du siehst ${E.other} des Vereins` +
+        (previews ? `. ${preview}` : `; ${E.other} ${g.a.gen} erscheinen, sobald du beitrittst.`)
       : `Du siehst ${E.other} des Vereins und deiner ${g.other} (${counts.myGroups}).` +
-        (kind === 'explain' ? ` ${E.other} weiterer ${g.other} erscheinen, sobald du beitrittst.` : '');
+        (previews ? ` ${preview}` : kind === 'explain' ? ` ${E.other} weiterer ${g.other} erscheinen, sobald du beitrittst.` : '');
   return (
     <>
       <View

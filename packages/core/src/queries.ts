@@ -52,6 +52,41 @@ export const Q_UPCOMING = `
   ORDER BY o.start_at
   LIMIT 300`;
 
+/**
+ * Terminvorschau (Migration 0032) für den Kalender: Termine anderer Gruppen mit Vorschau, je Einzeltermin eine Zeile
+ * mit den Gruppen als JSON. Ausgeschlossen: was das Gerät als echten Termin kennt (keine Dublette nach dem Beitritt)
+ * und Gruppen, in denen ich bin – außer der Beitritt ist noch unterwegs, dann bleibt die Vorschau bis zum Sync.
+ * ?1 = ich, ?2/?3 = Zeitraum (Beginn).
+ */
+export const Q_EVENT_PREVIEWS = `
+  SELECT p.occurrence_id AS id, min(p.title) AS title, min(p.all_day) AS all_day, min(p.start_at) AS start_at,
+         min(p.end_at) AS end_at, max(p.cancelled_at) AS cancelled_at,
+         json_group_array(json_object('id', r.id, 'name', r.name, 'color', r.color)) AS groups
+  FROM event_preview p
+  JOIN rudel r ON r.id = p.rudel_id
+  WHERE p.start_at >= ?2 AND p.start_at < ?3 AND r.archived_at IS NULL AND r.visibility <> 'private'
+    AND p.occurrence_id NOT IN (SELECT id FROM occurrence)
+    AND p.rudel_id NOT IN (SELECT rm.rudel_id FROM rudel_membership rm WHERE rm.member_id = ?1
+                             AND rm.rudel_id NOT IN (SELECT target_id FROM pending_command WHERE target_id IS NOT NULL))
+  GROUP BY p.occurrence_id
+  ORDER BY start_at
+  LIMIT 300`;
+
+/** Eine Vorschau mit ihren Gruppen samt eigenem Stand (Mitglied, angefragt). ?1 = Einzeltermin, ?2 = ich. */
+export const Q_EVENT_PREVIEW = `
+  SELECT p.occurrence_id AS id, min(p.title) AS title, min(p.all_day) AS all_day, min(p.start_at) AS start_at,
+         min(p.end_at) AS end_at, max(p.cancelled_at) AS cancelled_at,
+         json_group_array(json_object(
+           'id', r.id, 'name', r.name, 'color', r.color, 'visibility', r.visibility,
+           'member', EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = r.id AND rm.member_id = ?2),
+           'requested', EXISTS (SELECT 1 FROM rudel_join_request q WHERE q.rudel_id = r.id AND q.member_id = ?2
+                                  AND q.status = 'pending'))) AS groups,
+         EXISTS (SELECT 1 FROM occurrence o WHERE o.id = p.occurrence_id) AS known
+  FROM event_preview p
+  JOIN rudel r ON r.id = p.rudel_id
+  WHERE p.occurrence_id = ?1
+  GROUP BY p.occurrence_id`;
+
 export const Q_OCCURRENCE = `
   SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason,
          coalesce(o.title_override, e.title) AS title, coalesce(o.description_override, e.description) AS description,
@@ -110,7 +145,7 @@ export const Q_RIDES = `
 export const Q_PLACES = `SELECT id, name, address FROM place WHERE archived_at IS NULL ORDER BY name`;
 
 const RUDEL_COLS = `r.id, r.name, r.description, r.color, r.icon, r.visibility, r.kind, r.archived_at, r.department_id,
-  r.member_count, d.name AS department_name, d.sort AS department_sort`;
+  r.member_count, r.preview_events, d.name AS department_name, d.sort AS department_sort`;
 
 /** Meine Rudel (F-RUD-01), ausgeblendete (hidden) bleiben in der Liste, werden aber markiert. */
 export const Q_MY_RUDEL = `

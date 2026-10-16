@@ -10,7 +10,10 @@ Zwei Teile:
 import hashlib
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from functools import cached_property
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import Connection, text
 
@@ -84,7 +87,9 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Löschanfragen und Datenexporte (Migration 0027)
           "deletion_request", "export_job",
           # Google-Kalender-Abgleich (Migration 0029): nur Vereins-Admins, nie im Sync
-          *GCAL_TABLES]
+          *GCAL_TABLES,
+          # Terminvorschau offener Gruppen (Migration 0032)
+          "event_preview"]
 INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
@@ -97,6 +102,14 @@ CAPABILITIES = ["EVENT_CREATE", "TOPIC_CREATE", "CHANNEL_POST", "POLL_CREATE", "
 def rudel_field_id(rudel_id: UUID, member_id: UUID) -> UUID:
     """ID der Zeile in sync_member_rudel_field (gleiche Formel wie cf_refresh_member_rudel_fields)."""
     return UUID(hashlib.md5(f"sync_member_rudel_field/{rudel_id}/{member_id}".encode()).hexdigest())
+
+
+def preview_id(occurrence_id: UUID, rudel_id: UUID) -> UUID:
+    """ID der Zeile in event_preview (gleiche Formel wie cf_event_preview_source)."""
+    return UUID(hashlib.md5(f"event_preview/{occurrence_id}/{rudel_id}".encode()).hexdigest())
+
+
+PREVIEW_DAYS = 90
 
 
 @dataclass
@@ -425,10 +438,31 @@ class Visibility:
 
     # --- Mengen für die Contract-Tests
 
+    @cached_property
+    def previews(self) -> set[UUID]:
+        """Terminvorschau (Migration 0032): je Einzeltermin eines Termins an Gruppen und je Zielgruppe mit Vorschau
+        (nicht privat, nicht archiviert) eine Zeile, wenn er heute (Vereinszeit) oder später und in den nächsten
+        90 Tagen beginnt. Für alle Mitglieder gleich; eigene Gruppen blendet die App aus."""
+        r, now = self.ds.rows, datetime.now(UTC)
+        today = datetime.now(ZoneInfo("Europe/Berlin")).replace(hour=0, minute=0, second=0, microsecond=0)
+        out = set()
+        for oid, o in r["occurrence"].items():
+            ev = r["event"][o["event_id"]]
+            if ev["visibility"] != "rudel" or ev["deleted_at"] is not None:
+                continue
+            if not today <= o["start_at"] < now + timedelta(days=PREVIEW_DAYS):
+                continue
+            for rid in self.event_rudel[o["event_id"]]:
+                g = r["rudel"][rid]
+                if g["preview_events"] and g["visibility"] != "private" and g["archived_at"] is None:
+                    out.add(preview_id(oid, rid))
+        return out
+
     def visible(self, m: UUID) -> dict[str, set[UUID]]:
         """Erwartung für RLS: alles, was m lesen darf (ohne Zeitfenster)."""
         r = self.ds.rows
         return {
+            "event_preview": self.previews,
             "rudel": {i for i in r["rudel"] if self.rudel(m, i)},
             "rudel_membership": {i for i in r["rudel_membership"] if self.membership(m, i)},
             "rudel_join_request": {i for i in r["rudel_join_request"] if self.join_request(m, i)},
@@ -556,6 +590,8 @@ class Visibility:
             "consent_log": vis["consent_log"],
             "sync_member_public": vis["sync_member_public"],
             "sync_member_rudel_field": vis["sync_member_rudel_field"],
+            # Terminvorschau: ein gemeinsamer Bucket für alle (Stream events_open_preview)
+            "event_preview": vis["event_preview"],
             **{t: vis[t] for t in OWN_ROW_TABLES},
             # Umfragen im Fenster ihrer Nachricht; eigene Stimmen immer (Stream `me`)
             "poll": {i for i in vis["poll"] if i in msgs},

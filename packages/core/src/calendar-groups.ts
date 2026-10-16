@@ -9,6 +9,9 @@ export const FEW_UPCOMING = 3;
 /** ID in `dismissed_banner` (lokal, je Gerät und Person) für den weggeklickten Hinweis. */
 export const CALENDAR_GROUPS_HINT = 'hint:calendar-groups';
 
+/** Ebenda: Terminvorschau anderer Gruppen im Kalender ausgeblendet (Standard: gezeigt). */
+export const CALENDAR_PREVIEWS_OFF = 'pref:calendar-previews-off';
+
 export interface CalendarGroupsInput {
   /** eigene Gruppen (wie in der Liste „Meine“), ohne archivierte */
   myGroups: number;
