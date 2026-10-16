@@ -338,7 +338,8 @@ def test_anonymize_member_applies_every_rule(owner, leaver, monkeypatch):
     # Profilbild: Anhang weg, Datei zum Löschen vorgemerkt
     fid, aid = leaver["avatar"]
     assert q(owner, "SELECT count(*) FROM attachment WHERE id = :a", a=aid)[0][0] == 0
-    assert q(owner, "SELECT purge_after <= now() FROM file WHERE id = :f", f=fid)[0][0]
+    # Der Worker räumt vorgemerkte Dateien laufend weg (files.purge_files): vorgemerkt oder schon entfernt
+    assert q(owner, "SELECT purge_after <= now() FROM file WHERE id = :f", f=fid) in ([(True,)], [])
     # idempotent
     with owner.begin() as c:
         assert lifecycle.anonymize_member(c, mid) is None
