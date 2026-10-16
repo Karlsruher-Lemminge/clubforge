@@ -16,6 +16,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import Connection, text
+from sqlalchemy.exc import IntegrityError
 
 from . import authz, svg
 from .auth import CurrentPrincipal
@@ -342,7 +343,12 @@ def place_delete(conn: Connection, actor: UUID, cmd: PlaceRef) -> dict:
                                     OR EXISTS (SELECT 1 FROM ride WHERE place_id = :id)"""), {"id": cmd.id}).scalar()
     if used:
         raise Problem(409, "place_in_use", "Der Ort wird verwendet; archivieren statt löschen")
-    conn.execute(text("DELETE FROM place WHERE id = :id"), {"id": cmd.id})
+    try:
+        with conn.begin_nested():
+            conn.execute(text("DELETE FROM place WHERE id = :id"), {"id": cmd.id})
+    except IntegrityError:
+        # Die Prüfung oben sieht nur Termine, die der Admin sehen darf (RLS); den Rest hält der Fremdschlüssel auf
+        raise Problem(409, "place_in_use", "Der Ort wird verwendet; archivieren statt löschen") from None
     audit(conn, actor, "place.delete", "place", cmd.id, before=_jsonable(before))
     return {"id": str(cmd.id)}
 

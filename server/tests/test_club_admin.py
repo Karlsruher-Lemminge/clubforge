@@ -178,12 +178,22 @@ def test_places(client, owner):
     ev = one(owner, "SELECT id FROM event WHERE place_id IS NULL AND deleted_at IS NULL ORDER BY id LIMIT 1").id
     with owner.begin() as c:
         c.execute(text("UPDATE event SET place_id = :p WHERE id = :e"), {"p": used, "e": ev})
+    # dazu ein Termin, den Ada nicht sieht (Gruppe ohne sie): Auch dann „place_in_use“, nicht der allgemeine Konflikt
+    hidden = new("event")
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, place_id, created_by)
+                          VALUES (:e, 'Pytest-Unsichtbar', now() + interval '3 days', 60, 'private', :p, :m)"""), {"e": hidden, "p": used, "m": MIA})
     try:
+        r = cmd(client, ADA, "place.delete", {"id": used})
+        assert r.status_code == 409 and code(r) == "place_in_use"
+        with owner.begin() as c:
+            c.execute(text("UPDATE event SET place_id = NULL WHERE id = :e"), {"e": ev})
         r = cmd(client, ADA, "place.delete", {"id": used})
         assert r.status_code == 409 and code(r) == "place_in_use"
     finally:
         with owner.begin() as c:
             c.execute(text("UPDATE event SET place_id = NULL WHERE id = :e"), {"e": ev})
+            c.execute(text("DELETE FROM event WHERE id = :e"), {"e": hidden})
     pid2 = new("place")
     ok(cmd(client, ADA, "place.create", {"id": pid2, "name": "Pytest-Platz"}))
     ok(cmd(client, ADA, "place.archive", {"id": pid2}))

@@ -72,6 +72,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   - **Screenreader:** Die Pfeilknöpfe zum Sortieren haben eine Beschriftung, z. B. „Triathlon nach oben“.
 
 ### Behoben
+- **Ort löschen:** Nutzt ein Termin, den der Admin selbst nicht sieht, den Ort, sagt die App jetzt ebenfalls „Der Ort wird
+  verwendet; archivieren statt löschen“ statt einer allgemeinen Konfliktmeldung.
 - **Meldungen sagen, was daraus wurde:** Online wartet der Melde-Dialog kurz auf den Server und zeigt dann „Danke“
   oder den Grund, etwa „Heute sind keine weiteren Meldungen möglich (Tageslimit)“, statt immer „Danke“. Offline sagt er
   „Die Meldung wird gesendet, sobald du online bist“; lehnt der Server sie später ab, erscheint ein Hinweis. Was man schon
