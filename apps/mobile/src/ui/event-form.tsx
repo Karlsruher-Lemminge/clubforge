@@ -2,6 +2,7 @@
  * Termin bzw. Serie anlegen und bearbeiten (F-EVT-03, F-EVT-05). Die Wiederholung ist die Teilmenge aus
  * F-EVT-03 AK3; die Vorschau der nächsten fünf Termine rechnet der Server (dieselbe Logik wie beim Speichern).
  */
+import { fmtDuration, isDateValue, isTime, minutesBetween, shiftWall } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -10,6 +11,7 @@ import { useTerms } from '../clubs/branding';
 import { useMyRudel, usePlaces } from '../data';
 import { useSession } from '../session';
 import { useAllTerms, useModule } from '../club-config';
+import { DateField, TimeField } from './date-field';
 import { FS } from './fonts';
 import { Button, Card, Chip, Section, SwitchRow, Text } from './kit';
 import { Field } from './rudel-form';
@@ -68,6 +70,8 @@ export interface EventValues {
   /** Anmeldeschluss in Minuten vor Beginn; nur beim Anlegen aus den Standardwerten des Vereins, ohne Standard (null) nicht gesendet */
   rsvp_deadline_min?: number | null;
 }
+
+const MAX_DURATION = 20_160;
 
 const weekdayCode = (date: string) => WEEKDAYS[(new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7][0];
 
@@ -198,11 +202,18 @@ export function EventForm({
   const [preview, setPreview] = useState<string[]>([]);
   const set = <K extends keyof EventValues>(k: K, x: EventValues[K]) => setV((p) => ({ ...p, [k]: x }));
   const rep = (patch: Partial<Repeat>) => setV((p) => ({ ...p, repeat: { ...p.repeat, ...patch } }));
-  const valid = v.title.trim() && /^\d{4}-\d{2}-\d{2}$/.test(v.date) && /^\d{2}:\d{2}$/.test(v.time) &&
-    (v.visibility !== 'rudel' || v.rudel_ids.length > 0);
+  const startOk = isDateValue(v.date) && isTime(v.time);
+  // Ende als Tag und Uhrzeit; gespeichert wird weiter die Dauer (höchstens 14 Tage, F-EVT-03 AK6)
+  const end = startOk ? shiftWall(v.date, v.time, v.duration_min) : { date: '', time: '' };
+  const setEnd = (date: string, time: string) => {
+    if (startOk && isDateValue(date) && isTime(time)) set('duration_min', minutesBetween({ date: v.date, time: v.time }, { date, time }));
+  };
+  const endError = v.duration_min <= 0 ? 'Das Ende muss nach dem Beginn liegen.' : v.duration_min > MAX_DURATION ? 'Höchstens 14 Tage.' : null;
+  const untilError = v.repeat.kind !== 'none' && v.repeat.end === 'until' && (!isDateValue(v.repeat.until) || v.repeat.until < v.date) ? 'Ein Tag ab dem ersten Termin.' : null;
+  const valid = v.title.trim() && startOk && !endError && !untilError && (v.visibility !== 'rudel' || v.rudel_ids.length > 0);
 
   useEffect(() => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || !/^\d{2}:\d{2}$/.test(v.time)) return;
+    if (!isDateValue(v.date) || !isTime(v.time)) return;
     const f = toFields(v);
     const id = setTimeout(() => {
       auth
@@ -223,14 +234,19 @@ export function EventForm({
     <View testID="event-form" style={{ gap: 20, maxWidth: 720 }}>
       <Field label="Titel" value={v.title} onChange={(x) => set('title', x)} testID="ev-title" />
       <View style={[wrap, { alignItems: 'flex-start' }]}>
-        <View style={{ flex: 1, minWidth: 140 }}>
-          <Field label="Datum" help="JJJJ-MM-TT" value={v.date} onChange={(x) => set('date', x)} testID="ev-date" />
+        <View style={{ flex: 3, minWidth: 170 }}>
+          <DateField label="Datum" value={v.date} onChange={(x) => set('date', x)} testID="ev-date" error={isDateValue(v.date) ? null : 'Bitte einen Tag wählen.'} />
         </View>
-        <View style={{ flex: 1, minWidth: 100 }}>
-          <Field label="Beginn" help="HH:MM" value={v.time} onChange={(x) => set('time', x)} testID="ev-time" />
+        <View style={{ flex: 2, minWidth: 120 }}>
+          <TimeField label="Beginn" value={v.time} onChange={(x) => set('time', x)} testID="ev-time" error={isTime(v.time) ? null : 'Bitte eine Uhrzeit wählen.'} />
         </View>
-        <View style={{ flex: 1, minWidth: 100 }}>
-          <Field label="Dauer" help="Minuten" value={String(v.duration_min)} onChange={(x) => set('duration_min', Number(x.replace(/\D/g, '')) || 0)} testID="ev-duration" numeric />
+      </View>
+      <View style={[wrap, { alignItems: 'flex-start' }]}>
+        <View style={{ flex: 3, minWidth: 170 }}>
+          <DateField label="Endet am" value={end.date} min={v.date} onChange={(x) => setEnd(x, end.time)} testID="ev-end-date" />
+        </View>
+        <View style={{ flex: 2, minWidth: 120 }}>
+          <TimeField label="Ende" value={end.time} onChange={(x) => setEnd(end.date, x)} testID="ev-end-time" help={endError ? undefined : `Dauer ${fmtDuration(v.duration_min)}`} error={endError} />
         </View>
       </View>
       <Field label="Ort" value={v.location} onChange={(x) => set('location', x)} testID="ev-location" />
@@ -293,14 +309,15 @@ export function EventForm({
               <Choice
                 testID="ev-end"
                 value={v.repeat.end}
-                onChange={(e) => rep({ end: e })}
+                // „Endet am“ ohne Tag: drei Monate nach dem ersten Termin vorschlagen
+                onChange={(e) => rep({ end: e, ...(e === 'until' && !isDateValue(v.repeat.until) && startOk ? { until: shiftWall(v.date, '12:00', 90 * 1440).date } : {}) })}
                 options={[
                   ['never', 'Endet nie'],
                   ['until', 'Endet am'],
                   ['count', 'Nach Anzahl'],
                 ]}
               />
-              {v.repeat.end === 'until' ? <Field label="Letzter Tag" help="JJJJ-MM-TT" value={v.repeat.until} onChange={(x) => rep({ until: x })} testID="ev-until" /> : null}
+              {v.repeat.end === 'until' ? <DateField label="Letzter Tag" value={v.repeat.until} min={v.date} onChange={(x) => rep({ until: x })} testID="ev-until" error={untilError} /> : null}
               {v.repeat.end === 'count' ? (
                 <Field label="Anzahl Termine" value={String(v.repeat.count)} onChange={(x) => rep({ count: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-count" numeric />
               ) : null}

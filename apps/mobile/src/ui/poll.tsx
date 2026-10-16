@@ -10,6 +10,7 @@ import {
   bestOption,
   fmtDay,
   fmtTime,
+  isDateValue,
   localDate,
   optionLabel,
   parseCounts,
@@ -18,6 +19,7 @@ import {
   type PollCounts,
   POLL_MAX_OPTIONS,
   resultsShown,
+  todayValue,
   votePoll,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
@@ -29,6 +31,7 @@ import { useAllTerms } from '../club-config';
 import { chatTitle, type OpenPollRow, type PollOptionRow, type PollRow, type PollVoteRow, useOpenPolls, usePoll, usePollOptions, usePollVotes } from '../data';
 import { errorText, runOnline } from '../online';
 import { useMe, useSession } from '../session';
+import { DateField, TimeField } from './date-field';
 import { FS } from './fonts';
 import { Check } from './icons';
 import { Avatar, Button, Group, ListRow, Muted, Row, Section, StatusPill, Text, TextInput } from './kit';
@@ -357,7 +360,7 @@ function Matrix({ options, votes, best, t }: { options: PollOptionRow[]; votes: 
   );
 }
 
-/** Option ergänzen (F-POLL-01 AK1): Text bzw. Datum (JJJJ-MM-TT) mit optionaler Uhrzeit. */
+/** Option ergänzen (F-POLL-01 AK1): Text bzw. Tag mit optionaler Uhrzeit. */
 function AddOption({ pollId, scheduling }: { pollId: string; scheduling: boolean }) {
   const t = useTheme();
   const db = usePowerSync();
@@ -366,7 +369,7 @@ function AddOption({ pollId, scheduling }: { pollId: string; scheduling: boolean
   const [label, setLabel] = useState('');
   const [time, setTime] = useState('');
   if (!open) return <Button testID="poll-add-option" kind="ghost" label="Option hinzufügen" onPress={() => setOpen(true)} />;
-  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(label);
+  const validDate = isDateValue(label);
   const validTime = time === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
   const valid = scheduling ? validDate && validTime : label.trim().length > 0 && label.trim().length <= 100;
   const add = () => {
@@ -385,11 +388,26 @@ function AddOption({ pollId, scheduling }: { pollId: string; scheduling: boolean
   };
   const input = [styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.bg }];
   return (
-    <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-      <TextInput testID="poll-add-input" value={label} onChangeText={setLabel} placeholder={scheduling ? 'Datum JJJJ-MM-TT' : 'Neue Option'} placeholderTextColor={t.muted} style={[input, { flex: 1, minWidth: 140 }]} />
-      {scheduling ? <TextInput testID="poll-add-time" value={time} onChangeText={setTime} placeholder="HH:MM (optional)" placeholderTextColor={t.muted} style={[input, { width: 130 }]} /> : null}
-      <Button testID="poll-add-submit" label="Hinzufügen" disabled={!valid} onPress={add} />
-    </Row>
+    scheduling ? (
+      <View style={{ gap: 8 }}>
+        <Row style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <View style={{ flex: 2, minWidth: 170 }}>
+            <DateField testID="poll-add-input" label="Neuer Termin" min={todayValue()} value={label} onChange={setLabel} />
+          </View>
+          <View style={{ flex: 1, minWidth: 120 }}>
+            <TimeField testID="poll-add-time" label="Uhrzeit" emptyText="Ganztägig" help="optional" clearLabel="Ganztägig" value={time} onChange={setTime} />
+          </View>
+        </Row>
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button testID="poll-add-submit" label="Hinzufügen" disabled={!valid} onPress={add} />
+        </View>
+      </View>
+    ) : (
+      <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+        <TextInput testID="poll-add-input" value={label} onChangeText={setLabel} placeholder="Neue Option" placeholderTextColor={t.muted} style={[input, { flex: 1, minWidth: 140 }]} />
+        <Button testID="poll-add-submit" label="Hinzufügen" disabled={!valid} onPress={add} />
+      </Row>
+    )
   );
 }
 

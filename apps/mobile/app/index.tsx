@@ -1,5 +1,5 @@
 /** Kalender: Liste der kommenden Termine; am Desktop zusätzlich Wochenansicht (Mockup Bildschirm 2). */
-import { fmtDayLong, fmtTime, localDate, STATUS_LABEL } from '@clubforge/core';
+import { fmtDateValue, fmtDayLong, fmtTime, localDate, STATUS_LABEL } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -179,6 +179,7 @@ function MyStatus({ t, o }: { t: Theme; o: UpcomingRow }) {
 
 function WeekView({ previews }: { previews: boolean }) {
   const t = useTheme();
+  const canCreate = useCanCreateEvent();
   const [offset, setOffset] = useState(0);
   const start = useMemo(() => new Date(startOfWeek(new Date()).getTime() + offset * 7 * DAY), [offset]);
   const { data } = useUpcoming(start.toISOString(), new Date(start.getTime() + 7 * DAY).toISOString());
@@ -203,7 +204,10 @@ function WeekView({ previews }: { previews: boolean }) {
             <View key={key} style={[styles.day, { backgroundColor: t.surface, borderColor: key === todayKey ? t.primary : t.border }, t.shadow]}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
                 <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: key === todayKey ? t.primary : t.text }}>{p.day}</Text>
-                <Text style={{ fontSize: FS.xs, color: t.muted }}>{p.weekday.slice(0, 2)}</Text>
+                <Text style={{ fontSize: FS.xs, color: t.muted, flex: 1 }}>{p.weekday.slice(0, 2)}</Text>
+                {canCreate ? (
+                  <IconButton testID={`week-new-${key}`} icon={Plus} size={18} label={`Termin am ${fmtDateValue(key)} anlegen`} onPress={() => router.push(`/termin/neu?date=${key}` as never)} />
+                ) : null}
               </View>
               {items.map((o) => (
                 <Pressable

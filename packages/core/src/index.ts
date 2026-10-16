@@ -22,3 +22,4 @@ export * from './rides';
 export * from './schema';
 export * from './terms';
 export * from './theme';
+export * from './wallclock';

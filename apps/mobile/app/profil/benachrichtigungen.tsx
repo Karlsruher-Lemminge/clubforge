@@ -22,9 +22,10 @@ import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useNotificationPrefs, useQuietHours } from '../../src/data';
 import { useMe } from '../../src/session';
+import { TimeField } from '../../src/ui/date-field';
 import { DigestChoice } from '../../src/ui/digest';
 import { FS } from '../../src/ui/fonts';
-import { Button, Card, Chip, DetailScreen, Section, Text, TextField } from '../../src/ui/kit';
+import { Button, Card, Chip, DetailScreen, Section, Text } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 const CHANNELS: { id: NotificationChannel; label: string }[] = [
@@ -88,11 +89,11 @@ function QuietHours({ me }: { me: string }) {
       </View>
       {q.enabled ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' }}>
-          <View style={{ width: 120 }}>
-            <TextField testID="quiet-start" label="Von" value={start} onChangeText={setStart} placeholder="22:00" />
+          <View style={{ width: 140 }}>
+            <TimeField testID="quiet-start" label="Von" value={start} onChange={setStart} />
           </View>
-          <View style={{ width: 120 }}>
-            <TextField testID="quiet-end" label="Bis" value={end} onChangeText={setEnd} placeholder="07:00" />
+          <View style={{ width: 140 }}>
+            <TimeField testID="quiet-end" label="Bis" value={end} onChange={setEnd} help={HM.test(start) && HM.test(end) && end <= start ? 'am nächsten Morgen' : undefined} />
           </View>
           <View style={{ paddingTop: 22 }}>
             <Button testID="quiet-save" kind="secondary" label="Speichern" disabled={!valid || (start === q.start && end === q.end)} onPress={() => void setQuietHours(db, me, true, start, end)} />
@@ -101,7 +102,7 @@ function QuietHours({ me }: { me: string }) {
       ) : null}
       {!valid ? (
         <Text testID="quiet-error" style={{ fontSize: FS.sm, color: t.danger }}>
-          Bitte Uhrzeiten als HH:MM angeben, z. B. 22:00.
+          Bitte beide Uhrzeiten wählen.
         </Text>
       ) : null}
     </Section>

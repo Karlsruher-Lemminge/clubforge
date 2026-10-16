@@ -1,0 +1,77 @@
+/**
+ * Rahmen der Datums- und Zeitfelder (`date-field.web.tsx`, `date-field.native.tsx`): Beschriftung, das Feld, darunter
+ * der Wert lesbar mit Wochentag bzw. „Uhr“ (`<testID>-label`), Hilfe- oder Fehlertext und auf Wunsch „Leeren“.
+ * Der Wert selbst bleibt `YYYY-MM-DD` bzw. `HH:MM` (Wandzeit Europe/Berlin).
+ */
+import { type ReactNode, useId } from 'react';
+import { Pressable, View } from 'react-native';
+
+import { FS } from './fonts';
+import { Text } from './kit';
+import { focusRing, useTheme } from './theme';
+
+interface Common {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  testID: string;
+  help?: string;
+  error?: string | null;
+  /** Leer erlaubt: Knopf mit dieser Aufschrift setzt den Wert auf „“ (z. B. „Nicht anheften“). */
+  clearLabel?: string;
+  /** Text ohne Wert (Standard „Kein Datum“ bzw. „Keine Uhrzeit“) */
+  emptyText?: string;
+}
+export interface DateFieldProps extends Common {
+  /** frühester bzw. spätester Tag, `YYYY-MM-DD` */
+  min?: string;
+  max?: string;
+}
+export type TimeFieldProps = Common;
+
+export function FieldFrame({
+  p,
+  shown,
+  empty,
+  echo = true,
+  children,
+}: {
+  p: Common;
+  /** lesbarer Wert, z. B. „Sa., 17. Okt. 2026“ */
+  shown: string;
+  /** Text ohne Wert */
+  empty: string;
+  /** Wert unter dem Feld wiederholen (Web: das Browserfeld zeigt keinen Wochentag); auf dem Handy zeigt ihn das Feld */
+  echo?: boolean;
+  children: (describedBy: string) => ReactNode;
+}) {
+  const t = useTheme();
+  const id = useId();
+  return (
+    <View style={{ gap: 4 }}>
+      <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{p.label}</Text>
+      {children(id)}
+      <View nativeID={id}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+          {echo || !p.value ? (
+            <Text testID={`${p.testID}-label`} style={{ fontSize: FS.sm, color: p.value ? t.text : t.muted }}>
+              {shown || p.emptyText || empty}
+            </Text>
+          ) : null}
+          {p.clearLabel && p.value ? (
+            <Pressable testID={`${p.testID}-clear`} accessibilityRole="button" hitSlop={8} onPress={() => p.onChange('')} style={(s) => (s as { focused?: boolean }).focused ? focusRing(t) : null}>
+              <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.dark ? t.accent : t.primary, textDecorationLine: 'underline' }}>{p.clearLabel}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {p.error ? (
+          <Text testID={`${p.testID}-error`} style={{ fontSize: FS.sm, color: t.danger }}>
+            {p.error}
+          </Text>
+        ) : p.help ? (
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{p.help}</Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}

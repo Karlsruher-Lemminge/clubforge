@@ -6,7 +6,7 @@
  * schickt sie den Command mit genau dieser Zahl. Hat sich die Zahl inzwischen geändert, lehnt der Server ab und die
  * App fragt mit der neuen Zahl erneut.
  */
-import { ACCEPT_FILES, ACCEPT_IMAGES, ATTACH_LIMITS, looksLikeImage, type NewsInput, type NewsPublishMode, type UploadResult } from '@clubforge/core';
+import { ACCEPT_FILES, ACCEPT_IMAGES, ATTACH_LIMITS, berlinToIso, fmtTime, isDateValue, localDate, looksLikeImage, type NewsInput, nextFullHour, type NewsPublishMode, todayValue, type UploadResult } from '@clubforge/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -17,6 +17,7 @@ import { useTerms } from '../clubs/branding';
 import { useMaySendImportant, useNewsTargets } from '../news';
 import { errorText } from '../online';
 import { useSession } from '../session';
+import { DateField, TimeField } from './date-field';
 import { FS } from './fonts';
 import { AttachButton, AttachmentBlock, StagedList } from './attachments';
 import { Markdown } from './markdown';
@@ -39,19 +40,17 @@ export interface NewsValues {
 export const PUBLISH_LABEL = { now: 'Veröffentlichen', scheduled: 'Planen', draft: 'Entwurf speichern' } as const;
 export const TITLE_MAX = 120;
 export const BODY_MAX = 10_000;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, alignItems: 'center' as const };
 
 /** Datum und Uhrzeit in der Zeit des Geräts als ISO-String (ms, Z). */
-const localIso = (date: string, time: string) => new Date(`${date}T${time}:00`).toISOString();
+// Wandzeit des Vereins (Europe/Berlin), wie Termine; nicht die Zeitzone des Geräts
+const localIso = (date: string, time: string) => berlinToIso(date, time);
 
 /** Anzeigewerte aus ISO-Zeitpunkten (Gerätezeit). */
 export function splitIso(iso: string | null): { date: string; time: string } {
   if (!iso) return { date: '', time: '' };
-  const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return { date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` };
+  return { date: localDate(iso), time: fmtTime(iso) };
 }
 
 export function toNewsInput(v: NewsValues): NewsInput {
@@ -60,7 +59,7 @@ export function toNewsInput(v: NewsValues): NewsInput {
     body: v.body,
     audience: v.audience,
     rudel_ids: v.audience === 'rudel' ? v.rudel_ids : [],
-    pinned_until: DATE.test(v.pinned) ? localIso(v.pinned, '23:59') : null,
+    pinned_until: isDateValue(v.pinned) ? localIso(v.pinned, '23:59') : null,
     important: v.important,
     comments_enabled: v.comments_enabled,
   };
@@ -111,13 +110,14 @@ export function NewsForm({
     setConfirm(null);
   };
 
-  const scheduledOk = v.publish !== 'scheduled' || (DATE.test(v.publish_date) && TIME.test(v.publish_time));
+  const scheduledPast = v.publish === 'scheduled' && isDateValue(v.publish_date) && TIME.test(v.publish_time) && (publishAt(v) ?? '') <= new Date().toISOString();
+  const scheduledOk = v.publish !== 'scheduled' || (isDateValue(v.publish_date) && TIME.test(v.publish_time) && !scheduledPast);
   const valid =
     v.title.trim().length > 0 &&
     v.title.length <= TITLE_MAX &&
     v.body.length <= BODY_MAX &&
     (v.audience === 'club' || v.rudel_ids.length > 0) &&
-    (!v.pinned || DATE.test(v.pinned)) &&
+    (!v.pinned || isDateValue(v.pinned)) &&
     scheduledOk;
   const needsConfirm = v.important && !published && v.publish !== 'draft';
 
@@ -228,7 +228,7 @@ export function NewsForm({
       )}
 
       <Section title="Optionen">
-        <TextField testID="news-pinned" label="Oben anheften bis" help="JJJJ-MM-TT, leer = nicht anheften" value={v.pinned} onChangeText={(x) => set('pinned', x)} />
+        <DateField testID="news-pinned" label="Oben anheften bis" emptyText="Nicht angeheftet" clearLabel="Nicht anheften" min={todayValue()} value={v.pinned} onChange={(x) => set('pinned', x)} />
         <Card>
           <SwitchRow testID="news-comments" label="Kommentare erlaubt" value={v.comments_enabled} onChange={(x) => set('comments_enabled', x)} />
           {mayImportant || v.important ? (
@@ -247,16 +247,26 @@ export function NewsForm({
         <Section title="Veröffentlichen">
           <View style={wrap}>
             <Chip testID="news-publish-now" label="Sofort" selected={v.publish === 'now'} onPress={() => set('publish', 'now')} />
-            <Chip testID="news-publish-scheduled" label="Zeitgesteuert" selected={v.publish === 'scheduled'} onPress={() => set('publish', 'scheduled')} />
+            <Chip
+              testID="news-publish-scheduled"
+              label="Zeitgesteuert"
+              selected={v.publish === 'scheduled'}
+              onPress={() => {
+                // ohne Zeitpunkt: heute zur nächsten vollen Stunde vorschlagen
+                const soon = nextFullHour();
+                setV((p) => ({ ...p, publish: 'scheduled', ...(p.publish_date ? {} : { publish_date: soon.date, publish_time: soon.time }) }));
+                setConfirm(null);
+              }}
+            />
             <Chip testID="news-publish-draft" label="Als Entwurf speichern" selected={v.publish === 'draft'} onPress={() => set('publish', 'draft')} />
           </View>
           {v.publish === 'scheduled' ? (
-            <View style={wrap}>
-              <View style={{ width: 160 }}>
-                <TextField testID="news-publish-date" label="Datum" help="JJJJ-MM-TT" value={v.publish_date} onChangeText={(x) => set('publish_date', x)} />
+            <View style={[wrap, { alignItems: 'flex-start' }]}>
+              <View style={{ flex: 3, minWidth: 170 }}>
+                <DateField testID="news-publish-date" label="Datum" min={todayValue()} value={v.publish_date} onChange={(x) => set('publish_date', x)} />
               </View>
-              <View style={{ width: 120 }}>
-                <TextField testID="news-publish-time" label="Uhrzeit" help="HH:MM" value={v.publish_time} onChangeText={(x) => set('publish_time', x)} />
+              <View style={{ flex: 2, minWidth: 120 }}>
+                <TimeField testID="news-publish-time" label="Uhrzeit" value={v.publish_time} onChange={(x) => set('publish_time', x)} error={scheduledPast ? 'Der Zeitpunkt liegt in der Vergangenheit.' : null} />
               </View>
             </View>
           ) : null}

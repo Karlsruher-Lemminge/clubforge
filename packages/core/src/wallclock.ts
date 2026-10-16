@@ -1,0 +1,57 @@
+/**
+ * Wandzeit-Werte der Formulare (Europe/Berlin): Tag `YYYY-MM-DD`, Uhrzeit `HH:MM`. Formulare, Commands und Prüfung
+ * arbeiten mit diesen Werten; angezeigt werden sie mit Wochentag („Sa., 17. Okt. 2026“) und „Uhr“.
+ */
+import { fmtTime, localDate } from './format';
+import { berlinToIso, isTime } from './rides';
+
+const HOUR = 3_600_000;
+
+export interface WallTime {
+  date: string;
+  time: string;
+}
+
+/** Gültiger Kalendertag als `YYYY-MM-DD` (kein 30. Februar). */
+export function isDateValue(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+/** Tag mit Wochentag, z. B. „Sa., 17. Okt. 2026“; Mittag in UTC, damit weder Zeitzone noch Umstellung den Tag verschieben. */
+export const fmtDateValue = (ymd: string, locale = 'de-DE'): string =>
+  isDateValue(ymd)
+    ? new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ymd}T12:00:00Z`))
+    : '';
+
+/** Uhrzeit wie „19:30 Uhr“. */
+export const fmtTimeValue = (hhmm: string): string => (isTime(hhmm) ? `${hhmm} Uhr` : '');
+
+/** Heute in der Vereinszeit. */
+export const todayValue = (now: Date = new Date()): string => localDate(now.toISOString());
+
+/** Nächste volle Stunde in der Vereinszeit (Vorgabe für neue Termine); 23:30 → nächster Tag 00:00. */
+export function nextFullHour(now: Date = new Date()): WallTime {
+  const iso = new Date(Math.floor(now.getTime() / HOUR) * HOUR + HOUR).toISOString();
+  return { date: localDate(iso), time: fmtTime(iso) };
+}
+
+/** Wandzeit um `minutes` verschieben (als echte Zeitspanne, also auch über die Zeitumstellung). */
+export function shiftWall(date: string, time: string, minutes: number): WallTime {
+  const iso = new Date(Date.parse(berlinToIso(date, time)) + minutes * 60_000).toISOString();
+  return { date: localDate(iso), time: fmtTime(iso) };
+}
+
+/** Minuten von `a` bis `b` (negativ, wenn `b` davor liegt). */
+export const minutesBetween = (a: WallTime, b: WallTime): number =>
+  Math.round((Date.parse(berlinToIso(b.date, b.time)) - Date.parse(berlinToIso(a.date, a.time))) / 60_000);
+
+/** Dauer lesbar: „1 Std. 30 Min.“, „2 Tage“; leer bei 0 oder weniger. */
+export function fmtDuration(min: number): string {
+  if (!(min > 0)) return '';
+  const d = Math.floor(min / 1440);
+  const h = Math.floor((min % 1440) / 60);
+  const m = min % 60;
+  return [d ? `${d} ${d === 1 ? 'Tag' : 'Tage'}` : '', h ? `${h} Std.` : '', m ? `${m} Min.` : ''].filter(Boolean).join(' ');
+}

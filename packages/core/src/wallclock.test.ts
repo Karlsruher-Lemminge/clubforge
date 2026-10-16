@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+
+import { fmtDateValue, fmtDuration, fmtTimeValue, isDateValue, minutesBetween, nextFullHour, shiftWall, todayValue } from './wallclock';
+
+describe('Datum und Uhrzeit in Formularen', () => {
+  it('zeigt den Tag mit Wochentag auf Deutsch', () => {
+    expect(fmtDateValue('2026-10-17')).toBe('Sa., 17. Okt. 2026');
+    expect(fmtDateValue('2026-01-01')).toBe('Do., 1. Jan. 2026');
+  });
+
+  it('verschiebt den Wochentag an der Zeitumstellung nicht', () => {
+    expect(fmtDateValue('2026-03-29')).toBe('So., 29. März 2026');
+    expect(fmtDateValue('2026-10-25')).toBe('So., 25. Okt. 2026');
+  });
+
+  it('zeigt die Uhrzeit mit „Uhr“, auch Mitternacht', () => {
+    expect(fmtTimeValue('19:30')).toBe('19:30 Uhr');
+    expect(fmtTimeValue('00:00')).toBe('00:00 Uhr');
+  });
+
+  it('lässt Ungültiges leer', () => {
+    expect(fmtDateValue('')).toBe('');
+    expect(fmtDateValue('2026-02-30')).toBe('');
+    expect(fmtTimeValue('24:00')).toBe('');
+    expect(isDateValue('2026-02-28')).toBe(true);
+    expect(isDateValue('2026-02-29')).toBe(false);
+    expect(isDateValue('17.10.2026')).toBe(false);
+  });
+
+  it('heute und die nächste volle Stunde in der Vereinszeit', () => {
+    expect(todayValue(new Date('2026-10-17T22:30:00Z'))).toBe('2026-10-18'); // 00:30 in Berlin
+    expect(nextFullHour(new Date('2026-12-01T10:15:00Z'))).toEqual({ date: '2026-12-01', time: '12:00' });
+    expect(nextFullHour(new Date('2026-10-17T21:30:00Z'))).toEqual({ date: '2026-10-18', time: '00:00' }); // 23:30
+    expect(nextFullHour(new Date('2026-07-01T16:00:00Z'))).toEqual({ date: '2026-07-01', time: '19:00' }); // genau 18:00
+  });
+
+  it('rechnet Ende und Dauer über die Zeitumstellung', () => {
+    // in der Nacht zum 25. Oktober hat die Uhr eine Stunde mehr: 23:00 + 5 Stunden ist 03:00
+    expect(shiftWall('2026-10-24', '23:00', 300)).toEqual({ date: '2026-10-25', time: '03:00' });
+    expect(minutesBetween({ date: '2026-10-24', time: '23:00' }, { date: '2026-10-25', time: '03:00' })).toBe(300);
+    expect(minutesBetween({ date: '2026-03-29', time: '01:00' }, { date: '2026-03-29', time: '03:00' })).toBe(60);
+    expect(shiftWall('2026-10-17', '18:30', 90)).toEqual({ date: '2026-10-17', time: '20:00' });
+    expect(shiftWall('2026-10-17', '23:30', 60)).toEqual({ date: '2026-10-18', time: '00:30' });
+  });
+
+  it('beschreibt die Dauer', () => {
+    expect(fmtDuration(90)).toBe('1 Std. 30 Min.');
+    expect(fmtDuration(60)).toBe('1 Std.');
+    expect(fmtDuration(45)).toBe('45 Min.');
+    expect(fmtDuration(1500)).toBe('1 Tag 1 Std.');
+    expect(fmtDuration(2 * 1440)).toBe('2 Tage');
+    expect(fmtDuration(0)).toBe('');
+  });
+});
