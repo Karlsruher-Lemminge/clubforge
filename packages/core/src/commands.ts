@@ -495,6 +495,8 @@ export async function setReaction(db: AbstractPowerSyncDatabase, me: string, mes
   await db.writeTransaction(async (tx) => {
     // PowerSync-Tabellen sind Views: kein INSERT OR REPLACE, deshalb erst prüfen
     const exists = await tx.getOptional('SELECT id FROM message_reaction WHERE id = ?', [id]);
+    // Höchstens eine Reaktion pro Person: die bisherige gleich lokal entfernen, wie der Server (Migration 0031)
+    if (on) await tx.execute('DELETE FROM message_reaction WHERE message_id = ? AND member_id = ? AND id <> ?', [messageId, me, id]);
     if (on && !exists) {
       await tx.execute('INSERT INTO message_reaction (id, message_id, member_id, emoji) VALUES (?, ?, ?, ?)', [
         id,
@@ -1072,6 +1074,7 @@ export async function setNewsReaction(db: AbstractPowerSyncDatabase, me: string,
   const id = stableId('news_reaction', newsPostId, me, emoji);
   await db.writeTransaction(async (tx) => {
     const exists = await tx.getOptional('SELECT id FROM news_reaction WHERE id = ?', [id]);
+    if (on) await tx.execute('DELETE FROM news_reaction WHERE news_post_id = ? AND member_id = ? AND id <> ?', [newsPostId, me, id]);
     if (on && !exists) {
       await tx.execute('INSERT INTO news_reaction (id, news_post_id, member_id, emoji, created_at) VALUES (?, ?, ?, ?, ?)', [
         id,

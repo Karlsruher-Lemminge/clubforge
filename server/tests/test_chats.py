@@ -2,10 +2,12 @@
 Lesestand, Blockieren, Verlauf (SPEC.md F-CHAT, SPEC-v2 § 4.5). Die Rechte-Gleichheit von authz.py, RLS und Sync
 prüft test_contract.py anhand der Seed-Daten (`seed chats`)."""
 
+import importlib.util
 import json
 import threading
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -20,6 +22,7 @@ from .conftest import PERSONAS, SEED_DMS, token_for, without_seed
 
 ADA, TOM, MIA, PIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "pia", "ole", "eva"))
 RUDEL: list[UUID] = []
+MIGRATIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
 EVENTS: list[UUID] = []
 DMS: list[UUID] = []
 BLOCKS: list[tuple[UUID, UUID]] = []
@@ -588,6 +591,104 @@ def test_history_cursor(client, owner, rudel):
                        headers=auth(OLE)).json()
     assert [m["body"] for m in page3["messages"]] == ["alt 0"] and not page3["has_more"]
     assert client.get(f"/api/v1/conversations/{tid}/messages", headers={}).status_code in (401, 403)
+
+
+# ---------------------------------------------------------------- Reaktionen: höchstens eine pro Person (0031)
+
+
+def react(client, who: UUID, mid: UUID, emoji: str, on: bool = True, key: UUID | None = None):
+    return ok(cmd(client, who, "reaction.set", {"message_id": str(mid), "emoji": emoji, "on": on}, key=key))
+
+
+def reactions(owner, mid: UUID) -> dict[UUID, str]:
+    with owner.connect() as c:
+        return dict(c.execute(text("SELECT member_id, emoji FROM message_reaction WHERE message_id = :m"),
+                              {"m": mid}).all())
+
+
+def test_another_reaction_replaces_the_previous(client, owner, rudel):
+    mid, r = send(client, TOM, channel_of(owner, rudel), "Reaktionen bitte")
+    ok(r)
+    react(client, MIA, mid, "👍")
+    react(client, OLE, mid, "👍")
+    react(client, MIA, mid, "❤️")
+    assert reactions(owner, mid) == {MIA: "❤️", OLE: "👍"}
+    one_row = one(owner, "SELECT id FROM message_reaction WHERE message_id = :m AND member_id = :a", m=mid, a=MIA)
+    assert one_row.id == stable("reaction", mid, MIA, "❤️")  # stabile ID wie auf dem Gerät
+    react(client, MIA, mid, "👍", on=False)  # zurücknehmen einer nicht (mehr) gesetzten: nichts passiert
+    assert reactions(owner, mid) == {MIA: "❤️", OLE: "👍"}
+    react(client, MIA, mid, "❤️", on=False)  # dieselbe noch einmal tippen nimmt sie zurück
+    assert reactions(owner, mid) == {OLE: "👍"}
+
+
+def test_reaction_commands_in_any_order_and_repeated(client, owner, rudel):
+    """Offline-Warteschlange: Wiederholungen (gleicher Idempotency-Key) und Umsortierung geben ein festes Ergebnis,
+    der zuletzt angewendete Command gewinnt."""
+    chan = channel_of(owner, rudel)
+    for order in (["👍", "😂"], ["😂", "👍"]):
+        mid, r = send(client, TOM, chan, f"Reihenfolge {order[0]}")
+        ok(r)
+        keys = {e: uuid7() for e in order}
+        for _ in range(2):
+            for e in order:
+                react(client, MIA, mid, e, key=keys[e])
+        assert reactions(owner, mid) == {MIA: order[-1]}
+        react(client, MIA, mid, order[0])  # derselbe Command später noch einmal angewendet
+        assert reactions(owner, mid) == {MIA: order[0]}
+
+
+def test_changing_the_reaction_notifies_only_once(client, owner, rudel):
+    """Ein Wechsel ist keine neue Reaktion: ein Ereignis, ein Glocken-Eintrag, ein Zustellauftrag."""
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO notification_pref (id, member_id, event_type, push, bell)
+                          VALUES (:i, :m, 'reaction', true, true)"""),
+                  {"i": stable("notification_pref", TOM, "reaction"), "m": TOM})
+    try:
+        mid, r = send(client, TOM, channel_of(owner, rudel), "Wechsel")
+        ok(r)
+        for e in ("👍", "❤️", "😂"):
+            react(client, MIA, mid, e)
+        wait_dispatched(owner, mid)
+        added = one(owner, """SELECT count(*) AS n FROM domain_event
+                              WHERE aggregate_id = :m AND type = 'ReactionAdded'""", m=mid).n
+        bells = one(owner, "SELECT count(*) AS n FROM notification WHERE message_id = :m AND member_id = :t",
+                    m=mid, t=TOM).n
+        pushes = one(owner, """SELECT count(*) AS n FROM notification_delivery
+                               WHERE message_id = :m AND member_id = :t AND rule_key = 'reaction'""", m=mid, t=TOM).n
+        assert (added, bells, pushes) == (1, 1, 1)
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM notification_pref WHERE id = :i"),
+                      {"i": stable("notification_pref", TOM, "reaction")})
+
+
+def test_migration_keeps_the_newest_reaction(client, owner, rudel):
+    """0031 bereinigt Altbestand: je Person bleibt die jüngste Reaktion (bei gleicher Zeit die größere ID), dann
+    UNIQUE (Nachricht, Person). Läuft in einer Transaktion, die am Ende verworfen wird."""
+    spec = importlib.util.spec_from_file_location("m0031", MIGRATIONS / "0031_one_reaction.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    mid, r = send(client, TOM, channel_of(owner, rudel), "Altbestand")
+    ok(r)
+    t = datetime(2026, 1, 1, tzinfo=UTC)
+    rows = [(MIA, "👍", t), (MIA, "❤️", t + timedelta(minutes=1)), (OLE, "👍", t), (OLE, "😂", t), (ADA, "💪", t)]
+    with owner.connect() as c:
+        c.execute(text("""ALTER TABLE message_reaction DROP CONSTRAINT message_reaction_message_id_member_id_key,
+                          ADD CONSTRAINT message_reaction_message_id_member_id_emoji_key
+                          UNIQUE (message_id, member_id, emoji)"""))
+        for who, e, at in rows:
+            c.execute(text("""INSERT INTO message_reaction (id, message_id, member_id, emoji, created_at)
+                              VALUES (:i, :m, :w, :e, :t)"""),
+                      {"i": stable("reaction", mid, who, e), "m": mid, "w": who, "e": e, "t": at})
+        for table, col in m.TABLES:
+            c.execute(text(m.dedupe(table, col)))
+        c.execute(text("""ALTER TABLE message_reaction DROP CONSTRAINT message_reaction_message_id_member_id_emoji_key,
+                          ADD CONSTRAINT message_reaction_message_id_member_id_key UNIQUE (message_id, member_id)"""))
+        got = dict(c.execute(text("SELECT member_id, emoji FROM message_reaction WHERE message_id = :m"),
+                             {"m": mid}).all())
+        c.rollback()
+    ole = max(("👍", "😂"), key=lambda e: stable("reaction", mid, OLE, e))
+    assert got == {MIA: "❤️", OLE: ole, ADA: "💪"}
 
 
 def test_participant_rows_are_private(api_engine, owner, rudel):

@@ -34,5 +34,15 @@ test('Neuigkeiten: Tom schreibt an sein Rudel, Mia sieht sie auf der Startseite 
 
   // Die Reaktion kommt über den Server bei Tom an
   await expect(tom.page.getByTestId('news-react-👍')).toContainText('1', { timeout: 60_000 });
+
+  // Höchstens eine Reaktion pro Person: eine andere ersetzt sie sofort, dieselbe nimmt sie zurück
+  await mia.page.getByTestId('news-react-🎉').click();
+  await expect(mia.page.getByTestId('news-react-🎉')).toContainText('1');
+  await expect(mia.page.getByTestId('news-react-👍')).toHaveText('👍');
+  await expect(tom.page.getByTestId('news-react-🎉')).toContainText('1', { timeout: 60_000 });
+  await expect(tom.page.getByTestId('news-react-👍')).toHaveText('👍');
+  await mia.page.getByTestId('news-react-🎉').click();
+  await expect(mia.page.getByTestId('news-react-🎉')).toHaveText('🎉');
+  await expect(tom.page.getByTestId('news-react-🎉')).toHaveText('🎉', { timeout: 60_000 });
   for (const s of [tom, mia]) await s.ctx.close();
 });
