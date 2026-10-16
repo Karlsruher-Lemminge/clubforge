@@ -16,7 +16,7 @@ from clubforge.chats import dm_id, event_chat_id
 from clubforge.ids import stable, uuid7
 from clubforge.notify import notifications
 
-from .conftest import PERSONAS, token_for
+from .conftest import PERSONAS, SEED_DMS, token_for, without_seed
 
 ADA, TOM, MIA, PIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "pia", "ole", "eva"))
 RUDEL: list[UUID] = []
@@ -74,7 +74,7 @@ def _cleanup(owner):
     with owner.begin() as c:
         conv = ("SELECT id FROM conversation WHERE rudel_id = ANY(:r) OR id = ANY(:d) "
                 "OR occurrence_id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))")
-        p = {"r": RUDEL, "d": DMS, "e": EVENTS}
+        p = {"r": RUDEL, "d": without_seed(DMS), "e": EVENTS}
         # Glocken-Einträge des Workers zu diesen Unterhaltungen (Erwähnungen, Direktnachrichten)
         urls = [f"/chats/{r.id}" for r in c.execute(text(f"SELECT id FROM conversation WHERE id IN ({conv})"), p)]
         c.execute(text("DELETE FROM notification WHERE target_url = ANY(:u)"), {"u": urls})
@@ -307,8 +307,23 @@ def test_event_chat_follows_audience(client, owner, occurrence):
 # ---------------------------------------------------------------- Direktnachrichten
 
 
+def test_cleanup_spares_seed_dms(owner):
+    """Die Seed-Direktnachrichten gibt es (SEED_DMS stimmt mit `seed chats` überein), Tests können sie nicht anlegen,
+    und das Aufräumen lässt sie stehen. Sonst fehlt z. B. E2E 12 nach der Server-Suite die Unterhaltung Mia–Ole."""
+    with owner.connect() as c:
+        found = set(c.execute(text("SELECT id FROM conversation WHERE kind = 'dm' AND id = ANY(:i)"),
+                              {"i": list(SEED_DMS)}).scalars())
+    assert found == SEED_DMS, SEED_DMS - found
+    with pytest.raises(AssertionError, match="Seed"):
+        new_dm(None, MIA, [OLE])
+    other = uuid7()
+    with pytest.warns(UserWarning, match="Seed"):
+        assert without_seed([*SEED_DMS, other]) == [other]
+
+
 def new_dm(client, who: UUID, others: list, subject: str | None = None) -> tuple[UUID, "object"]:
     cid = dm_id(who, others[0]) if len(others) == 1 else uuid7()
+    assert cid not in SEED_DMS, "Seed-Unterhaltung: eine eigene anlegen (Gruppe oder anderes Paar)"
     DMS.append(cid)
     payload = {"id": str(cid), "member_ids": [str(o) for o in others]}
     if subject:

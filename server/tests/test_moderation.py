@@ -19,7 +19,7 @@ from clubforge.news import publish_due
 from clubforge.notify_model import APP_BLOCKED_TAG
 from clubforge.worker import expire_messages
 
-from .conftest import PERSONAS, POWERSYNC, token_for
+from .conftest import PERSONAS, POWERSYNC, token_for, without_seed
 from .syncclient import sync_until
 from .test_chats import wait_dispatched
 
@@ -122,7 +122,7 @@ def world(client, owner):
     with owner.begin() as c:
         conv = ("SELECT id FROM conversation WHERE rudel_id = ANY(:r) OR id = ANY(:d) "
                 "OR occurrence_id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))")
-        p = {"r": RUDEL, "d": DMS, "ids": ids, "s": STARTED, "e": EVENTS}
+        p = {"r": RUDEL, "d": without_seed(DMS), "ids": ids, "s": STARTED, "e": EVENTS}
         targets = f"SELECT id FROM message WHERE conversation_id IN ({conv})"
         for sql in ("DELETE FROM notification WHERE created_at >= :s AND (type LIKE 'report_%' "
                     "OR type = 'moderation_action' OR member_id = ANY(:ids))",
