@@ -5,7 +5,7 @@
 # clubforge
 
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.2.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.2.1-informational)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/Status-Pilot%20%2F%20in%20Entwicklung-orange)](#status)
 [![Docker Hub](https://img.shields.io/docker/v/cygnusbn/clubforge?label=Docker%20Hub&logo=docker&logoColor=white)](https://hub.docker.com/r/cygnusbn/clubforge)
 [![GHCR](https://img.shields.io/badge/GHCR-cygnusb%2Fclubforge-2496ED?logo=github&logoColor=white)](https://github.com/cygnusb/clubforge/pkgs/container/clubforge)
@@ -89,7 +89,7 @@ Noch nicht da:
 
 ## Versionen
 
-Aktuelle Version: **0.2.0** (Datei [`VERSION`](VERSION), Änderungen im [CHANGELOG](CHANGELOG.md)). Die App zeigt ihre
+Aktuelle Version: **0.2.1** (Datei [`VERSION`](VERSION), Änderungen im [CHANGELOG](CHANGELOG.md)). Die App zeigt ihre
 und die Server-Version unter Profil › Über die App; der Server nennt sie unter `/api/v1/version`. Versionsregeln,
 Kompatibilität von App und Server sowie der Release-Ablauf: [docs/versionen.md](docs/versionen.md).
 
@@ -181,7 +181,7 @@ Firewall, Sicherheitsupdates und verschlüsselte tägliche Backups richtet der I
 curl -fsSLO https://cygnusb.github.io/clubforge-site/install.sh
 curl -fsSL  https://cygnusb.github.io/clubforge-site/install.sh.sha256 ; sha256sum install.sh    # Summen vergleichen
 sudo bash install.sh --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de \
-  --email vorstand@mein-verein.de --club "Mein Verein" --version 0.2.0
+  --email vorstand@mein-verein.de --club "Mein Verein" --version 0.2.1
 sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.de Vera Vorstand      # erste Admin-Person
 ```
 
@@ -196,7 +196,7 @@ sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.de Vera Vo
   Wartungsfenster ([Updates](docs/betrieb/updates.md)).
 - Auf einem Hetzner-Server erprobt ([Erprobt](docs/betrieb/erprobt.md)); Schritt für Schritt:
   [Vom leeren Konto zum Vereinsserver](docs/betrieb/vom-konto-zum-verein.md).
-- Entwickler können den Code per Git holen (`install.sh --ref v0.2.0 --repo URL`) und das Image selbst bauen
+- Entwickler können den Code per Git holen (`install.sh --ref v0.2.1 --repo URL`) und das Image selbst bauen
   (`docker build -t clubforge:dev .`).
 
 Vorlagen für Hetzner Cloud, AWS und Google Cloud (OpenTofu/cloud-init) liegen in [`deploy/cloud/`](deploy/cloud/README.md).

@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.2.1] - 2026-10-16
+
 ### Hinzugefügt
 - **Kalender erklärt, welche Termine er zeigt:** Oben im Kalender steht „Du siehst Termine des Vereins und deiner Gruppen
   (N)“ mit „Weitere Gruppen entdecken“. Das öffnet eine Liste der offenen und „auf Anfrage“-Gruppen, denen man direkt
@@ -94,6 +96,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Anonymisierung ehemaliger Mitglieder fallen ihre Einträge sofort weg. Eine Änderung, die länger
   als diese Frist auf einem Gerät gewartet hat, übernimmt der Server nicht mehr: Die App zeigt „Diese Änderung war zu
   lange nicht übertragen und wurde verworfen.“ So kann eine alte Wiederholung nie doppelt wirken.
+
+### Bekannte Einschränkungen
+
+- Native Builds für iOS und Android und Tests auf echten Geräten stehen weiter aus. Die neue Datumsauswahl ist in den
+  Apps deshalb nur per Typprüfung abgesichert; im Browser ist sie getestet.
+- Hetzner Object Storage und Google-Kalender sind nur gegen Test-Dienste geprüft.
+- Die App gibt es nur auf Deutsch.
 
 ## [0.2.0] - 2026-10-16
 
@@ -471,7 +480,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.2.0...HEAD
+[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/cygnusb/clubforge/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/cygnusb/clubforge/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/cygnusb/clubforge/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cygnusb/clubforge/releases/tag/v0.1.0

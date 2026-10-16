@@ -17,7 +17,7 @@ laufenden System im Vereinsdesign:
 ```bash
 sudo bash install.sh \
   --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de \
-  --email vorstand@mein-verein.de --version 0.2.0 \
+  --email vorstand@mein-verein.de --version 0.2.1 \
   --club "Radtreff Beispiel" --short-name Radtreff \
   --logo https://mein-verein.de/logo-weiss.svg --logo-light ./logo-dunkel.svg \
   --primary '#117733' --dark '#0a2a14' --accent '#88ccaa' \

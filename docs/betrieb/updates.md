@@ -18,7 +18,7 @@ gebaut. Verträgliche Updates (kleine Version) sind rückwärtskompatibel zur vo
 ```bash
 cd /opt/clubforge/deploy
 sudo -u clubforge ./update.sh                    # auf die neueste Version
-sudo -u clubforge ./update.sh --version 0.2.0    # auf eine bestimmte Version
+sudo -u clubforge ./update.sh --version 0.2.1    # auf eine bestimmte Version
 ```
 
 Was `update.sh` tut:
@@ -45,6 +45,24 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 (30 Minuten lang, einstellbar mit `--announce-window 1h`), wartet so lange, damit die Geräte es bekommen, und beendet es nach
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
+
+## Von 0.2.0 auf 0.2.1
+
+Ein normales `update.sh --version 0.2.1`. Vorher lesen:
+
+- **Migrationen** `0031` bis `0034`:
+  - Mehrfach-Reaktionen einer Person auf dieselbe Nachricht oder Neuigkeit werden auf die jüngste reduziert.
+  - Die Termin-Vorschau offener Gruppen kommt dazu, standardmäßig aus.
+  - Der Anzeigename von Integrationen wird gespeichert.
+  - Das Protokoll der Commands bekommt Indizes für seine Löschfrist.
+- **Begriff „Gruppe“ statt „Rudel“**: Wer keinen eigenen Begriff gesetzt hat, sieht nach dem Update „Gruppe“. Soll es
+  „Rudel“ (oder ein anderer Begriff) bleiben: Verwaltung › Verein › Begriffe in der App, oder
+  `deploy/branding.sh --group-one Rudel --group-other Rudel --group-gender n`. Ein schon gesetzter Begriff bleibt.
+- **Löschfrist für das Protokoll der Commands**:
+  - Der Worker leert Antworten nach 30 Tagen und löscht Einträge nach 180 Tagen. Der erste Lauf nach dem Update räumt den
+    Altbestand in Stücken ab.
+  - Änderungen, die länger als 180 Tage auf einem Gerät gewartet haben, lehnt der Server mit `410 command_expired` ab.
+- **`.env`** bleibt unverändert; es gibt keine neuen Pflichtwerte.
 
 ## Von 0.1.x auf 0.2.0
 
