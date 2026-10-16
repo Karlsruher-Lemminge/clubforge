@@ -129,8 +129,9 @@ Rest unseres Auftritts.
 - AK5: **Kuratierte Liste**:
   - Statt hochzuladen kann der Admin aus einer kleinen Liste offener Schriften wählen. Diese liefert das Image mit, sie
     brauchen keinen Upload.
-  - Die Liste ist eine Auswahl, keine Vollständigkeit: z. B. Fjalla One, Lato, Libre Franklin, Saira Condensed, Public
-    Sans, Bricolage Grotesque, Instrument Sans, Atkinson Hyperlegible, Source Serif 4.
+  - Die Liste ist eine Auswahl, keine Vollständigkeit: z. B. Fjalla One, Lato, Barlow Condensed, Barlow Semi Condensed, Big
+    Shoulders Text, Sofia Sans Condensed, Saira Condensed, Public Sans, Bricolage Grotesque, Instrument Sans, Atkinson
+    Hyperlegible, Source Serif 4.
   - Es sind ausschließlich offene Schriften (SIL OFL o. ä.). Vereinsspezifische oder kommerzielle Schriften kommen nie in die
     Liste, sondern nur per Upload in die Marke des jeweiligen Vereins.
 - AK6: **Vorschau**: Die Marke-Seite zeigt Logo, Farben und Schrift an einem Beispiel-Termin, hell und dunkel, bevor
@@ -144,15 +145,22 @@ Rest unseres Auftritts.
 - AK8: **Mehrere Vereine auf einem Gerät**: Jeder Verein bringt seine Schrift mit; beim Wechsel wechselt sie mit.
 - AK9: **Protokoll**: Änderungen an der Marke stehen im Verwaltungsprotokoll („Schrift: Fjalla One → Eigene Schrift“).
 - AK10: **Beispiel Pilotverein** (Instanz der Karlsruher Lemminge, nur deren Konfiguration):
-  - Die Webseite karlsruher-lemminge.de nutzt Stand 2026-10-16 **AF Module Text OT**: Regular für Text, Bold für Titel,
-    Navigation und Hervorhebungen, Titel in Großbuchstaben. Für Tabellen nutzt sie Module Classic OT Mono Bold und Class OT
-    Mono Regular.
-  - Fjalla One und Lato lädt das Basis-Theme ebenfalls, die Webseite überschreibt sie aber mit AF Module.
-  - Für die App lädt ein Admin der Instanz Lemmingbau AF Module Text OT Regular (Text) und Bold (Überschriften, Zahlen) über
-    die Marke-Seite hoch. Voraussetzung ist eine Lizenz, die die Auslieferung in Web und App erlaubt (AK4). Das ist eine
-    kommerzielle Schrift; die vorhandene Webfont-Lizenz der Webseite deckt eine App nicht automatisch ab.
-  - Fehlt die Lizenz, wählt die Instanz **Libre Franklin** aus der kuratierten Liste. Die Webseite nennt sie selbst als
-    Ersatzschrift.
+  - **Webseite:** karlsruher-lemminge.de nutzt Stand 2026-10-16 **AF Module Text OT** von Dirk Wachowiak (Copyright 2008,
+    „All rights reserved“, also kommerziell).
+    - Regular steht für Text, Bold für Titel, Navigation und Hervorhebungen, Titel in Großbuchstaben.
+    - Für Tabellen kommt AF Module Classic OT Mono Bold bzw. Regular dazu.
+    - Fjalla One und Lato lädt das Basis-Theme ebenfalls, die Webseite überschreibt sie aber.
+  - **Merkmale:** schmal, gleichmäßige Strichstärke, eckige Rundungen, gerade Enden, technisch-modulare Anmutung.
+  - **Entscheidung:** In der App nutzt die Instanz eine **freie Schrift mit ähnlicher Anmutung** aus der kuratierten Liste
+    statt AF Module. So entfällt die Lizenzfrage für Apps.
+  - **Kandidaten** nach Vergleich am 2026-10-16:
+    - **Barlow Condensed** (Überschriften, Zahlen) mit **Barlow Semi Condensed** (Text): am nächsten im Textbild, viele
+      Schnitte, gut lesbar.
+    - **Big Shoulders Text**: am nächsten bei Überschriften (eckig, schmal), für Fließtext zu eng.
+    - **Sofia Sans Condensed**: ähnlich schmal, etwas weicher.
+    - Libre Franklin, die Ersatzschrift der Webseite, ist deutlich breiter und sieht anders aus.
+  - Die Wahl trifft der Verein in seiner Marke. Ins Produkt kommt nichts davon fest; die Kandidaten sind allgemeine
+    Einträge der kuratierten Liste.
 
 **F-DAR-02: Standard-Darstellung des Vereins**
 
@@ -244,13 +252,14 @@ Reihenfolge: D1 → D2 → D3 → D5 → D6, D4 parallel. D1 bis D3 bringen den 
 ## 9. Entscheidungen vom 2026-10-16
 
 1. **Schrift der Lemminge**:
-   - AF Module Text OT, siehe F-DAR-01 AK10.
-   - Sie kommt **nur in die Marke der Instanz Lemmingbau**, nie fest in App oder Image.
-   - Lizenz vorher klären, sonst Libre Franklin.
+   - Die Webseite nutzt AF Module Text OT, eine kommerzielle Schrift (F-DAR-01 AK10).
+   - Die App nutzt stattdessen eine freie Schrift mit ähnlicher Anmutung, gewählt in der Marke der Instanz Lemmingbau, nie
+     fest in App oder Image.
+   - Vorschlag: Barlow Condensed mit Barlow Semi Condensed.
 2. **Fünf Voreinstellungen** zum Start: Standard, Sportlich, Gut lesbar, Wochenplan, Kompakt.
 3. **Nur pro Gerät**, kein kontoweiter Abgleich.
 4. **Kopf „Kräftig“** nur mit der Vereinsfarbe, ohne Bild oder Muster.
 
 ## 10. Offene Punkte
 
-- Lizenz für AF Module Text OT in einer App (Instanz Lemmingbau; Sache des Vereins, nicht des Produkts).
+- Endgültige Schrift für die Instanz Lemmingbau aus den Kandidaten in F-DAR-01 AK10 (Sache des Vereins, nicht des Produkts).
