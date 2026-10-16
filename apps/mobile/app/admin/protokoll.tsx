@@ -43,6 +43,12 @@ const AREA: Record<string, string> = {
   report: 'Meldungen',
   sanction: 'Maßnahmen',
   rules: 'Verhaltensregeln',
+  deletion_request: 'Löschanfragen',
+  gcal: 'Google-Kalender',
+  identity_override: 'Anmeldungen zuordnen',
+  integration: 'Integrationen',
+  member_source: 'Mitgliederquelle',
+  participants: 'Teilnehmerlisten',
 };
 const ACTION: Record<string, string> = {
   'config.set': 'Einstellung gespeichert',
@@ -73,6 +79,34 @@ const ACTION: Record<string, string> = {
   'report.decide': 'Meldung entschieden',
   'sanction.lift': 'Maßnahme aufgehoben',
   'rules.update': 'Verhaltensregeln geändert',
+  'rules.accept': 'Verhaltensregeln bestätigt',
+  'report.create': 'Inhalt gemeldet',
+  'deletion_request.create': 'Löschanfrage gestellt',
+  'deletion_request.update': 'Löschanfrage bearbeitet',
+  'deletion_request.done': 'Löschanfrage erledigt',
+  'deletion_request.withdraw': 'Löschanfrage zurückgezogen',
+  'gcal.config': 'Google-Kalender eingestellt',
+  'gcal.purge': 'Aus Google-Kalender entfernt',
+  'gcal.resync': 'Google-Kalender neu abgeglichen',
+  'gcal.target.set': 'Kalender zugeordnet',
+  'gcal.target.delete': 'Kalender-Zuordnung entfernt',
+  'identity_override.set': 'Anmeldung zugeordnet',
+  'integration.account.create': 'Dienstkonto angelegt',
+  'integration.account.update': 'Dienstkonto geändert',
+  'integration.account.delete': 'Dienstkonto gelöscht',
+  'integration.token.create': 'Token erzeugt',
+  'integration.token.revoke': 'Token widerrufen',
+  'integration.webhook.create': 'Webhook angelegt',
+  'integration.webhook.update': 'Webhook geändert',
+  'integration.webhook.delete': 'Webhook gelöscht',
+  'integration.ext.put': 'Erweiterungsdaten geschrieben',
+  'integration.ext.delete': 'Erweiterungsdaten gelöscht',
+  'integration.namespace.delete': 'Erweiterungsdaten einer Integration gelöscht',
+  'integration.notify': 'Hinweis einer Integration verschickt',
+  'member_source.enable': 'Mitgliederquelle eingerichtet',
+  'member_source.update': 'Mitgliederquelle geändert',
+  'member_source.run': 'Abgleich mit der Mitgliederquelle',
+  'participants.export': 'Teilnehmerliste exportiert',
 };
 const SPANS = { d7: 7, d30: 30, y1: 365, all: 0 } as const;
 type Span = keyof typeof SPANS;
@@ -101,6 +135,12 @@ const FIELD: Record<string, string> = {
   sanctions: 'Sanktionen',
   type: 'Dateityp',
   size: 'Größe',
+  scopes: 'Rechte',
+  url: 'Adresse',
+  events: 'Ereignisse',
+  active: 'aktiv',
+  kind: 'Art',
+  calendar_id: 'Kalender',
 };
 /** Zustände von Meldungen */
 const VALUE: Record<string, string> = {
@@ -190,7 +230,6 @@ export default function AdminAudit() {
           </Text>
           {open === e.id ? (
             <View style={{ gap: 4, marginTop: 6 }}>
-              {e.target_type ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`Bereich: ${AREA[e.target_type] ?? e.target_type}`}</Text> : null}
               {changes(e.before, e.after).map((c) => (
                 <Text key={c.key} testID={`audit-change-${c.key}`} style={{ fontSize: FS.sm, color: t.text }}>
                   {`${c.label}: ${c.from} → ${c.to}`}
