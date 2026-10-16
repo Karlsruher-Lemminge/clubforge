@@ -1032,7 +1032,8 @@ export async function addPollOption(db: AbstractPowerSyncDatabase, me: string, p
 
 /**
  * Melden (F-CHAT-08 AK2), auch offline: Die eigene Meldung steht sofort lokal und klappt den Inhalt für mich zu; mit
- * „außerdem blockieren“ auch die Blockade. Beides schickt ein Command, der Server blockiert mit.
+ * „außerdem blockieren“ auch die Blockade. Die Blockade geht als eigenes `member.block`, damit sie auch gilt, wenn der
+ * Server die Meldung ablehnt (Tageslimit). Gibt die ID des `report.create` zurück: Der Dialog wartet auf dessen Ergebnis.
  */
 export async function reportContent(
   db: AbstractPowerSyncDatabase,
@@ -1040,7 +1041,7 @@ export async function reportContent(
   input: { targetType: ReportTargetType; targetId: string; reason: ReportReason; comment?: string; block?: boolean; authorId?: string | null },
 ) {
   const id = reportId(input.targetType, input.targetId, me);
-  await db.writeTransaction(async (tx) => {
+  return db.writeTransaction(async (tx) => {
     if (!(await tx.getOptional('SELECT id FROM report WHERE id = ?', [id]))) {
       await tx.execute(
         "INSERT INTO report (id, target_type, target_id, reporter_id, reason, status, outcome, created_at) VALUES (?, ?, ?, ?, ?, 'open', NULL, ?)",
@@ -1051,16 +1052,16 @@ export async function reportContent(
       const bid = stableId('member_block', me, input.authorId);
       if (!(await tx.getOptional('SELECT id FROM member_block WHERE id = ?', [bid])))
         await tx.execute('INSERT INTO member_block (id, member_id, blocked_member_id, created_at) VALUES (?, ?, ?, ?)', [bid, me, input.authorId, nowIso()]);
+      await enqueue(tx, 'member.block', { member_id: input.authorId }, input.authorId);
     }
     const comment = input.comment?.trim();
-    await enqueue(
+    return enqueue(
       tx,
       'report.create',
-      { target_type: input.targetType, target_id: input.targetId, reason: input.reason, ...(comment ? { comment } : {}), ...(input.block ? { block: true } : {}) },
+      { target_type: input.targetType, target_id: input.targetId, reason: input.reason, ...(comment ? { comment } : {}) },
       id,
     );
   });
-  return id;
 }
 
 /** Verhaltensregeln bestätigen (AK10), auch offline. */

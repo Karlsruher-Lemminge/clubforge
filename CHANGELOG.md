@@ -55,6 +55,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   - **Screenreader:** Die Pfeilknöpfe zum Sortieren haben eine Beschriftung, z. B. „Triathlon nach oben“.
 
 ### Behoben
+- **Meldungen sagen, was daraus wurde:** Online wartet der Melde-Dialog kurz auf den Server und zeigt dann „Danke“
+  oder den Grund, etwa „Heute sind keine weiteren Meldungen möglich (Tageslimit)“, statt immer „Danke“. Offline sagt er
+  „Die Meldung wird gesendet, sobald du online bist“; lehnt der Server sie später ab, erscheint ein Hinweis. Was man schon
+  gemeldet hat, erkennt die App und sagt es gleich. Eine abgelehnte Meldung hält die übrigen Änderungen nicht mehr auf
+  (bisher wartete die Warteschlange bis zum Ende des Tageslimits), und „außerdem blockieren“ gilt auch dann.
 - **Fehlermeldungen:** Bei ungültigen Eingaben zeigt die App einen verständlichen Hinweis statt einer technischen
   Fehlerliste oder „Fehler 500“. Das gilt auch beim Datenexport.
 - `deploy/gen-env.sh` gab beim Anlegen der `.env` die Meldung „legal: Kommando nicht gefunden“ aus (Backticks in einem

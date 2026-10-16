@@ -29,6 +29,25 @@ export const REPORT_OUTCOME_TEXT: Record<ReportOutcome, string> = {
 };
 
 export const REPORT_COMMENT_MAX = 500;
+
+/** Ergebnis von `report.create` für den Melde-Dialog und den Hinweis nach dem Senden aus der Warteschlange. */
+export type ReportResult = { kind: 'thanks' } | { kind: 'duplicate' } | { kind: 'rejected'; text: string };
+
+const REPORT_REJECTION: Record<string, string> = {
+  report_limit: 'Heute sind keine weiteren Meldungen möglich (Tageslimit). Morgen geht es wieder.',
+  not_found: 'Den Inhalt gibt es nicht mehr.',
+  forbidden: 'Diesen Inhalt kannst du nicht melden.',
+};
+
+/** Aus einer Zeile von `command_result`: Ein Duplikat meldet der Server als Erfolg (`duplicate`). */
+export function reportResult(row: { ok: number; code: string | null; detail: string | null; result: string | null }): ReportResult {
+  if (row.ok) {
+    const res = row.result ? (JSON.parse(row.result) as { duplicate?: boolean } | null) : null;
+    return res?.duplicate ? { kind: 'duplicate' } : { kind: 'thanks' };
+  }
+  const code = row.code ?? '';
+  return { kind: 'rejected', text: REPORT_REJECTION[code] ?? (/^\d+$/.test(code) ? null : row.detail) ?? 'Die Meldung hat nicht geklappt.' };
+}
 export const MUTE_DAYS = [1, 7, 30] as const;
 
 /** Eine Meldung je Person und Inhalt (AK9), wie `moderation.report_id`. */

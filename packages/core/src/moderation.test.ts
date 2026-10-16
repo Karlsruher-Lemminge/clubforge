@@ -1,10 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
-import { activeMute, reportId, reportStatusText, SINGLE_ADMIN_WARNING, singleAdminWarning } from './moderation';
+import { activeMute, reportId, reportResult, reportStatusText, SINGLE_ADMIN_WARNING, singleAdminWarning } from './moderation';
 
 describe('Moderation', () => {
   it('Meldung hat dieselbe ID wie auf dem Server (moderation.report_id)', () => {
     expect(reportId('message', '0a000000-0000-4000-8000-000000000001', '0b000000-0000-4000-8000-000000000002')).toBe('a66f90c6-b72c-577e-94e5-b60887206ebe');
+  });
+
+  it('Ergebnis einer Meldung aus der Antwort des Servers', () => {
+    const row = (ok: number, code: string | null = null, detail: string | null = null, result: unknown = null) => ({ ok, code, detail, result: JSON.stringify(result) });
+    expect(reportResult(row(1, null, null, { id: 'r1' }))).toEqual({ kind: 'thanks' });
+    // Der Server meldet ein Duplikat als Erfolg (202 mit duplicate)
+    expect(reportResult(row(1, null, null, { id: 'r1', duplicate: true }))).toEqual({ kind: 'duplicate' });
+    expect(reportResult(row(0, 'report_limit', 'Du kannst höchstens 10 Meldungen am Tag abschicken'))).toEqual({
+      kind: 'rejected',
+      text: 'Heute sind keine weiteren Meldungen möglich (Tageslimit). Morgen geht es wieder.',
+    });
+    expect(reportResult(row(0, 'not_found'))).toEqual({ kind: 'rejected', text: 'Den Inhalt gibt es nicht mehr.' });
+    // Unbekannte Codes: der deutsche Text des Servers, sonst ein allgemeiner
+    expect(reportResult(row(0, 'invalid_command', 'Eigene Inhalte lassen sich nicht melden'))).toEqual({ kind: 'rejected', text: 'Eigene Inhalte lassen sich nicht melden' });
+    expect(reportResult(row(0, '500'))).toEqual({ kind: 'rejected', text: 'Die Meldung hat nicht geklappt.' });
+    expect(reportResult({ ok: 1, code: null, detail: null, result: null })).toEqual({ kind: 'thanks' });
   });
 
   it('Status einer eigenen Meldung', () => {
