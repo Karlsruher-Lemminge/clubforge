@@ -59,6 +59,8 @@ Die Konfiguration liegt in der Datenbank und ist in der Admin-Oberfläche bearbe
 | Integrationen | SMTP, Google-Kalender, Geocoder, Embeddings; Webhooks und Dienstkonten (§ 4.4) | GWS-Relay, Abteilungskalender |
 | Sprachen | angebotene Sprachen, Standard | de (Standard), en |
 
+Vereinsschrift, Standard-Darstellung und die Darstellung pro Person (Aufbau, Schrift, Textgröße, Kontrast): [`SPEC-darstellung.md`](SPEC-darstellung.md).
+
 **Regel für den Code**: Im Produkt-Code gibt es **keine** vereinsspezifischen Texte, Farben oder Begriffe. Farben kommen nur aus Tokens, Begriffe nur aus i18n-Schlüsseln mit Platzhaltern (`{{term.group}}`). Ein Lint-Schritt in der CI sucht nach fest eingebauten Farbwerten und deutschen bzw. englischen Texten in Komponenten.
 
 ---
