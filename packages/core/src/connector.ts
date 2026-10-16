@@ -27,6 +27,15 @@ export interface AuthProvider {
 
 /** Vorübergehende Fehler: Command bleibt in der Queue, PowerSync versucht es später erneut. */
 const RETRY = new Set([401, 408, 425, 429]);
+/** 429 mit diesen Codes ist eine fachliche Ablehnung, die Warten in der Queue nicht löst (Tageslimit). */
+const FINAL_429 = new Set(['report_limit']);
+
+/** Command später wiederholen (true) oder als Ergebnis abschließen (false, auch bei Ablehnung). */
+export function shouldRetry(status: number, code: string | null | undefined): boolean {
+  if (status >= 500) return true;
+  if (status === 429 && code && FINAL_429.has(code)) return false;
+  return RETRY.has(status);
+}
 /** Server nicht da (Wartung, Neustart): zusätzlich wachsende Pause, damit die Geräte ihn nicht im Takt bestürmen */
 const DOWN = new Set([502, 503, 504]);
 const MAX_PAUSE_MS = 60_000;
@@ -70,7 +79,7 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
           throw new Error('session_revoked');
         }
         if (DOWN.has(res.status)) await this.pause(res.headers.get('Retry-After'));
-        if (res.status >= 500 || RETRY.has(res.status)) {
+        if (shouldRetry(res.status, body?.code)) {
           throw new Error(`Command ${name}: ${res.status}, wird wiederholt`);
         }
         this.down = 0;

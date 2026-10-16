@@ -3,7 +3,7 @@
  * Knöpfe in der Kopfleiste (Handy) bzw. Einträge in der Seitenleiste. Dazu der Verbindungsstatus und Hinweise zu
  * abgelehnten Commands (SPEC-v2 § 2.5: optimistisch, Server entscheidet).
  */
-import { cap, type GroupTerms, Q_UNSEEN_RESULTS } from '@clubforge/core';
+import { cap, type GroupTerms, Q_UNSEEN_RESULTS, reportResult } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -22,6 +22,7 @@ import { NoticeBanners, useMaintenance } from './banners';
 import { Bell, CalendarDays, ChevronDown, Contact, type IconType, Info, LogOut, MessageCircle, Search, Settings, User, Users, WifiOff } from './icons';
 import { FAMILY, FS } from './fonts';
 import { Badge, HeaderExtras, IconButton, Text } from './kit';
+import { useClaimedResults } from './report';
 import { focusRing, type Theme, useTheme } from './theme';
 
 interface NavItem {
@@ -352,11 +353,18 @@ function ResultToasts() {
   const g = useTerms();
   const terms = useAllTerms();
   const db = usePowerSync();
-  const { data } = useQuery<ResultRow>(Q_UNSEEN_RESULTS);
+  const { data: all } = useQuery<ResultRow>(Q_UNSEEN_RESULTS);
+  // Was ein offener Melde-Dialog selbst zeigt, erst nach dem Schließen
+  const claimed = useClaimedResults();
+  const data = useMemo(() => all.filter((r) => !claimed.has(r.id)), [all, claimed]);
   const messages = useMemo(
     () =>
       data
         .map((r) => {
+          if (r.name === 'report.create') {
+            const res = reportResult(r);
+            return res.kind === 'rejected' ? { id: r.id, text: `Deine Meldung wurde nicht angenommen: ${res.text}`, error: true } : null;
+          }
           if (!r.ok) return { id: r.id, text: rejection(g, terms.event, terms.topic)[r.code ?? ''] ?? r.detail ?? 'Das hat nicht geklappt.', error: true };
           const res = r.result ? JSON.parse(r.result) : null;
           if (r.name === 'commitment.set' && res?.status === 'waitlist')

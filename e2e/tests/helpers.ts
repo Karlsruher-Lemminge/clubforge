@@ -274,3 +274,20 @@ export async function resetReportLimit(persona: Persona) {
     [PERSONAS[persona]],
   );
 }
+
+const LIMIT_MARK = 'E2E-Tageslimit';
+
+/** Tageslimit der Meldungen (10 in 24 Stunden) mit Platzhalter-Meldungen ausschöpfen; aufräumen mit clearReportLimit. */
+export async function fillReportLimit(persona: Persona) {
+  await resetReportLimit(persona);
+  await ownerSql(
+    `INSERT INTO report (id, target_type, target_id, reporter_id, reason, comment, scope)
+     SELECT gen_random_uuid(), 'member_profile', gen_random_uuid(), m.member_id, 'spam', $2, 'club'
+     FROM (SELECT member_id FROM member_email WHERE email_normalized = $1 LIMIT 1) m, generate_series(1, 10)`,
+    [PERSONAS[persona], LIMIT_MARK],
+  );
+}
+
+export async function clearReportLimit() {
+  await ownerSql('DELETE FROM report WHERE comment = $1', [LIMIT_MARK]);
+}

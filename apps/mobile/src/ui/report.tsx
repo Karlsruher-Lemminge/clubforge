@@ -1,12 +1,26 @@
 /**
  * Melden (F-CHAT-08 AK2): Grund, optional ein Text und „Person außerdem blockieren“. Offline möglich; danach ist der
  * Inhalt für mich zugeklappt. Die gemeldete Person erfährt nicht, wer gemeldet hat (AK3).
+ *
+ * Online wartet der Dialog kurz auf das Ergebnis des Commands und zeigt „Danke“ oder den Grund der Ablehnung. Offline
+ * (oder ohne Antwort) sagt er, dass gesendet wird, sobald eine Verbindung besteht; eine spätere Ablehnung zeigt dann
+ * der Hinweis für abgelehnte Commands (shell.tsx, ResultToasts).
  */
-import { REPORT_COMMENT_MAX, REPORT_REASONS, reportContent, type ReportReason, type ReportTargetType } from '@clubforge/core';
-import { usePowerSync } from '@powersync/react';
+import {
+  REPORT_COMMENT_MAX,
+  REPORT_REASONS,
+  reportContent,
+  reportId,
+  reportResult,
+  reportStatusText,
+  type ReportReason,
+  type ReportResult,
+  type ReportTargetType,
+} from '@clubforge/core';
+import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useRules } from '../data';
@@ -26,20 +40,91 @@ export interface ReportTarget {
   label: string;
 }
 
+/** So lange wartet der Dialog online auf das Ergebnis, danach „wird gesendet, sobald …“ */
+const RESULT_WAIT_MS = 8000;
+
+// Ergebnisse, die ein offener Melde-Dialog selbst zeigt: Der allgemeine Hinweis lässt sie aus, bis der Dialog zu ist.
+const claimed = new Set<string>();
+const listeners = new Set<() => void>();
+let claimVersion = 0;
+function setClaim(id: string, on: boolean) {
+  if (on) claimed.add(id);
+  else claimed.delete(id);
+  claimVersion += 1;
+  listeners.forEach((l) => l());
+}
+/** Für ResultToasts: Command-IDs, deren Ergebnis gerade ein Melde-Dialog zeigt. */
+export function useClaimedResults(): ReadonlySet<string> {
+  const version = useSyncExternalStore(subscribeClaims, () => claimVersion);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- neue Menge je Version, damit abhängige Memos neu rechnen
+  return useMemo(() => new Set(claimed), [version]);
+}
+function subscribeClaims(l: () => void) {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+
+interface ResultRow {
+  ok: number;
+  code: string | null;
+  detail: string | null;
+  result: string | null;
+}
+
+type Phase = 'form' | 'sending' | 'queued' | 'done';
+
 export function ReportDialog({ target, onClose }: { target: ReportTarget; onClose: () => void }) {
   const t = useTheme();
   const db = usePowerSync();
   const me = useMe();
+  const status = useStatus();
   const insets = useSafeAreaInsets();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [comment, setComment] = useState('');
   const [block, setBlock] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [phase, setPhase] = useState<Phase>('form');
+  const [commandId, setCommandId] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<ReportResult | null>(null);
+  const [already, setAlready] = useState<{ status: string; outcome: string | null } | null>(null);
+
+  // Schon gemeldet (eigene Meldung liegt lokal vor): gleich sagen, statt das Formular zu zeigen
+  const own = useQuery<{ status: string; outcome: string | null }>('SELECT status, outcome FROM report WHERE id = ?', [reportId(target.type, target.id, me)]);
+  useEffect(() => {
+    if (phase === 'form' && !commandId && own.data[0]) setAlready(own.data[0]);
+  }, [own.data, phase, commandId]);
+
+  const result = useQuery<ResultRow>('SELECT ok, code, detail, result FROM command_result WHERE id = ?', [commandId ?? '']);
+  useEffect(() => {
+    const row = result.data[0];
+    if (!commandId || !row || phase === 'done') return;
+    setOutcome(reportResult(row));
+    setPhase('done');
+    void db.execute('UPDATE command_result SET seen = 1 WHERE id = ?', [commandId]);
+  }, [result.data, commandId, phase, db]);
+
+  // Online keine Antwort in kurzer Zeit: wie offline weiter, der Hinweis kommt dann später
+  useEffect(() => {
+    if (phase !== 'sending') return;
+    const id = setTimeout(() => setPhase((p) => (p === 'sending' ? 'queued' : p)), RESULT_WAIT_MS);
+    return () => clearTimeout(id);
+  }, [phase]);
+
+  // Geht der Dialog zu, bevor das Ergebnis da ist, übernimmt der allgemeine Hinweis
+  useEffect(() => {
+    if (!commandId) return;
+    setClaim(commandId, true);
+    return () => setClaim(commandId, false);
+  }, [commandId]);
 
   const submit = () => {
-    if (!reason) return;
-    void reportContent(db, me, { targetType: target.type, targetId: target.id, reason, comment, block, authorId: target.authorId }).then(() => setSent(true));
+    if (!reason || phase !== 'form') return;
+    const online = status.connected;
+    setPhase(online ? 'sending' : 'queued');
+    void reportContent(db, me, { targetType: target.type, targetId: target.id, reason, comment, block, authorId: target.authorId }).then(setCommandId);
   };
+  const blocked = block && !!target.authorId && target.authorId !== me;
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -55,15 +140,46 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
               <Text style={{ fontSize: FS.sm, color: t.muted }}>{target.label}</Text>
             </View>
           </View>
-          {sent ? (
-            <>
-              <Text testID="report-thanks" style={{ fontSize: FS.md, color: t.text }}>
-                Danke, die Meldung wird geprüft. Den Stand siehst du im Profil unter „Meine Meldungen“.
+          {already ? (
+            <Finish onClose={onClose}>
+              <Text testID="report-duplicate" style={{ fontSize: FS.md, color: t.text }}>
+                Du hast das schon gemeldet ({reportStatusText(already.status, already.outcome)}). Den Stand siehst du im Profil unter „Meine
+                Meldungen“.
               </Text>
+            </Finish>
+          ) : phase === 'sending' ? (
+            <>
+              <View testID="report-sending" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
+                <ActivityIndicator color={t.primary} />
+                <Text style={{ fontSize: FS.md, color: t.text }}>Meldung wird gesendet …</Text>
+              </View>
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-                <Button testID="report-done" label="Fertig" onPress={onClose} />
+                <Button kind="ghost" label="Schließen" onPress={onClose} />
               </View>
             </>
+          ) : phase === 'queued' ? (
+            <Finish onClose={onClose}>
+              <Text testID="report-queued" style={{ fontSize: FS.md, color: t.text }}>
+                Die Meldung wird gesendet, sobald du online bist. Klappt es dann nicht, bekommst du einen Hinweis.
+              </Text>
+            </Finish>
+          ) : phase === 'done' && outcome ? (
+            <Finish onClose={onClose}>
+              {outcome.kind === 'rejected' ? (
+                <Text testID="report-rejected" style={{ fontSize: FS.md, color: t.danger }}>
+                  Die Meldung wurde nicht angenommen: {outcome.text}
+                  {blocked ? ` ${target.authorName ?? 'Die Person'} ist trotzdem blockiert.` : ''}
+                </Text>
+              ) : outcome.kind === 'duplicate' ? (
+                <Text testID="report-duplicate" style={{ fontSize: FS.md, color: t.text }}>
+                  Du hast das schon gemeldet. Den Stand siehst du im Profil unter „Meine Meldungen“.
+                </Text>
+              ) : (
+                <Text testID="report-thanks" style={{ fontSize: FS.md, color: t.text }}>
+                  Danke, die Meldung wird geprüft. Den Stand siehst du im Profil unter „Meine Meldungen“.
+                </Text>
+              )}
+            </Finish>
           ) : (
             <>
               <Text style={{ fontSize: FS.md, color: t.text }}>Warum meldest du das? Die Person erfährt nicht, wer gemeldet hat.</Text>
@@ -99,6 +215,17 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
         </ScrollView>
       </View>
     </Modal>
+  );
+}
+
+function Finish({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  return (
+    <>
+      {children}
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+        <Button testID="report-done" label="Fertig" onPress={onClose} />
+      </View>
+    </>
   );
 }
 
