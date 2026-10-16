@@ -28,6 +28,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from sqlalchemy import text
 
+from . import club_config
 from .config import settings
 from .db import tx
 from .errors import Problem
@@ -92,6 +93,12 @@ def _stop_mail(member_id: UUID, rule_key: str) -> None:
 # Mails einer Regel mit `mail_forced` (Neuigkeit „Wichtig“, SPEC.md § 5 „✓ (immer)“) lassen sich nicht abbestellen.
 # Der Kopf `List-Unsubscribe` bleibt trotzdem (Vorgabe der Mail-Anbieter); die Abmeldung erklärt das, statt eine
 # Einstellung zu speichern, die nichts bewirkt.
+def rule_label(key: str) -> str:
+    """Beschriftung einer Regel mit den Begriffen des Vereins (wie in den Einstellungen der App)."""
+    t = club_config.terms(club_config.cached())
+    return fmt(BY_KEY[key].label, t["group"], t)
+
+
 FORCED_TEXT = ("Mails zu Neuigkeiten, die der Verein als „Wichtig“ markiert, gehen an alle in der Zielgruppe "
                "und lassen sich nicht abbestellen.")
 
@@ -106,7 +113,7 @@ def unsubscribe(t: str) -> PlainTextResponse:
     if BY_KEY[key].mail_forced:
         return PlainTextResponse(FORCED_TEXT)
     _stop_mail(member, key)
-    return PlainTextResponse(f"Abgemeldet: {fmt(BY_KEY[key].label, settings.club.group)}")
+    return PlainTextResponse(f"Abgemeldet: {rule_label(key)}")
 
 
 @router.get("/unsubscribe")
@@ -114,7 +121,7 @@ def unsubscribe_page(t: str) -> HTMLResponse:
     """Wer den Link im Browser öffnet, bestätigt mit einem Knopf; ein bloßes Öffnen (Vorschau, Virenscanner) ändert
     nichts."""
     _, key = read_unsubscribe_token(t)
-    label = DIGEST_LABEL if key == DIGEST_KEY else fmt(BY_KEY[key].label, settings.club.group)
+    label = DIGEST_LABEL if key == DIGEST_KEY else rule_label(key)
     if key != DIGEST_KEY and BY_KEY[key].mail_forced:
         return HTMLResponse(
             '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
@@ -168,7 +175,7 @@ def build_mail(*, to: str, member_id: UUID, rule_key: str, title: str, body: str
         "preheader": _one_line(body or title, 120), "open_url": settings.public_url + path,
         "settings_url": settings.public_url + "/profil/benachrichtigungen",
         "unsubscribe_url": unsubscribe_url(member_id, rule_key),
-        "rule_label": fmt(BY_KEY[rule_key].label, settings.club.group),
+        "rule_label": rule_label(rule_key),
     }
     msg = EmailMessage(policy=policy.SMTP)
     msg["From"] = settings.mail_from

@@ -18,7 +18,7 @@ import { usePowerSync } from '@powersync/react';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { useClubConfig, useModules } from '../../src/club-config';
+import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useNotificationPrefs, useQuietHours } from '../../src/data';
 import { useMe } from '../../src/session';
@@ -38,12 +38,13 @@ function MatrixLine({ rule, pref, me }: { rule: MatrixRow; pref: PrefRow | undef
   const db = usePowerSync();
   const t = useTheme();
   const g = useTerms();
+  const terms = useAllTerms();
   const custom = CHANNELS.some((c) => isCustom(pref, c.id));
   const toggle = (channel: NotificationChannel) => void toggleNotificationChannel(db, me, rule, channel);
   return (
     <View testID={`pref-${rule.key}`} style={{ gap: 8, paddingVertical: 10 }}>
-      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{fmtTerms(rule.label, g)}</Text>
-      {rule.hint ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{rule.hint}</Text> : null}
+      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{fmtTerms(rule.label, g, terms)}</Text>
+      {rule.hint ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{fmtTerms(rule.hint, g, terms)}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         {CHANNELS.map((c) =>
           rule.forced === c.id ? (
@@ -116,6 +117,7 @@ export default function NotificationSettings() {
   const { data: prefs } = useNotificationPrefs();
   const byType = new Map(prefs.map((p) => [p.event_type, p]));
   const g = useTerms();
+  const terms = useAllTerms();
   const cfg = useClubConfig();
   const modules = useModules();
   // Standardkanäle des Vereins; Regeln ausgeschalteter Module entfallen
@@ -135,7 +137,7 @@ export default function NotificationSettings() {
         <DigestChoice />
         <QuietHours me={me} />
         {groups.map((grp) => (
-          <Section key={grp} title={fmtTerms(grp, g)} testID={`pref-group-${grp}`}>
+          <Section key={grp} title={fmtTerms(grp, g, terms)} testID={`pref-group-${grp}`}>
             <Card>
               {matrix.filter((r) => r.group === grp).map((r) => (
                 <MatrixLine key={r.key} rule={r} pref={byType.get(r.key)} me={me} />

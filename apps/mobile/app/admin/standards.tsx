@@ -79,7 +79,7 @@ export default function AdminDefaults() {
         <Card>
           {rows.map((r) => (
             <View key={r.key} style={{ gap: 6, paddingVertical: 6 }}>
-              <Text style={{ fontSize: FS.md, color: t.text }}>{fmtTerms(r.label, g)}</Text>
+              <Text style={{ fontSize: FS.md, color: t.text }}>{fmtTerms(r.label, g, terms)}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {CHANNELS.map(([ch, label]) =>
                   r.forced === ch ? (

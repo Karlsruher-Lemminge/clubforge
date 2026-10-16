@@ -95,4 +95,11 @@ describe('fmtTerms', () => {
   it('lässt Unbekanntes stehen', () => {
     expect(fmtTerms('{x} {the.zzz} {gender.q}', g)).toBe('{x} {the.zzz} {gender.q}');
   });
+  it('setzt die übrigen Begriffe mit Schlüssel ein', () => {
+    const all = { event: groupTerms('Event', 'Events', 'n'), member: groupTerms('Mitglied', 'Mitglieder', 'n') };
+    expect(fmtTerms('{event.new} {in}', g, all)).toBe('Neues Event in der Gruppe');
+    expect(fmtTerms('{^event.the.nom} beginnt', g, all)).toBe('Das Event beginnt');
+    expect(fmtTerms('Strecke an {event.a.dat}, {member.one} ausgetreten', g, all)).toBe('Strecke an einem Event, Mitglied ausgetreten');
+    expect(fmtTerms('{event.one} {topic.one} {event.the.dat.x}', g, all)).toBe('Event {topic.one} {event.the.dat.x}');
+  });
 });
