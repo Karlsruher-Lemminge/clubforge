@@ -44,3 +44,6 @@ deploy/.update-state
 terraform.tfvars
 *.auto.tfvars
 crash.log
+
+# Projektwebseite: Versionsseite und Feed erzeugt scripts/site-versionen.py (auch site/publish.sh)
+site/versionen/

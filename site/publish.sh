@@ -24,6 +24,9 @@ printf '{"version":"%s"}\n' "$(tr -d '[:space:]' <"$SRC/../VERSION")" >"$WORK/re
 rsync -a --exclude publish.sh --exclude version.json --exclude '.DS_Store' "$SRC"/ "$WORK/repo"/
 touch "$WORK/repo/.nojekyll"
 
+# Versionsseite und Atom-Feed aus CHANGELOG.md (nicht eingecheckt)
+python3 "$SRC/../scripts/site-versionen.py" "$WORK/repo"
+
 # Installationsskript samt Prüfsumme: der einzige Weg zum Skript, der keinen Zugriff auf das (private) Code-Repository
 # braucht. Gleiche Dateien hängen am GitHub-Release (release.yml).
 cp "$SRC/../deploy/install.sh" "$WORK/repo/install.sh"
