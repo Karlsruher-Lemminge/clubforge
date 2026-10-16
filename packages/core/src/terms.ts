@@ -73,6 +73,12 @@ export function groupTerms(one: string, other: string, gender: Gender = 'n', com
   };
 }
 
+/**
+ * Gruppe ohne eigene Abteilung: „Für alle Abteilungen“ statt „abteilungsübergreifend“. Ohne Dativ und ohne
+ * Zusammensetzung, damit es mit jedem Begriff stimmt („Für alle Bereiche“, „Für alle Sparten“).
+ */
+export const forAll = (t: GroupTerms) => `Für alle ${t.other}`;
+
 /** Erster Buchstabe groß, für den Satzanfang („das Rudel“ → „Das Rudel“). */
 export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 

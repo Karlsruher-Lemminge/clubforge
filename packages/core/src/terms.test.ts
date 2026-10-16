@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cap, fmtTerms, groupTerms, groupTermsOf } from './terms';
+import { cap, fmtTerms, forAll, groupTerms, groupTermsOf } from './terms';
 import { parseManifest } from './clubs';
 
 describe('groupTerms', () => {
@@ -44,6 +44,12 @@ describe('groupTerms', () => {
       'Neue Gruppe',
       'Neues Thema',
     ]);
+  });
+
+  it('„Für alle …“ stimmt mit jedem Begriff für Abteilungen', () => {
+    expect(forAll(groupTerms('Abteilung', 'Abteilungen', 'f'))).toBe('Für alle Abteilungen');
+    expect(forAll(groupTerms('Bereich', 'Bereiche', 'm'))).toBe('Für alle Bereiche');
+    expect(forAll(groupTerms('Sparte', 'Sparten', 'f'))).toBe('Für alle Sparten');
   });
 
   it('cap hebt den ersten Buchstaben', () => {

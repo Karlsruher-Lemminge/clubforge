@@ -60,6 +60,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
     Aktionen rund um Integrationen, Google-Kalender, Mitgliederquelle und Löschanfragen haben jetzt deutsche Namen.
   - **Kleinigkeiten:** Gruppen mit einer Person zeigen „1 Mitglied“. Die Änderungen der Freigaben im Profil tragen den
     Zeitpunkt wie überall („Fr., 16.10., 09:55 Uhr“).
+  - **Herkunft von Integrationen:** Karten, Abschnitte und Menüeinträge einer Integration nennen den Namen des
+    Dienstkontos („Integration „Hallenbelegung““) statt des technischen Namespace; Umbenennen wirkt sofort. Weitere
+    Angaben des Kontos kommen nicht aufs Gerät (Migration 0033).
+  - **Gruppen ohne Abteilung** stehen unter „Für alle Abteilungen“ statt „Abteilungsübergreifend“; das passt zu jedem
+    eigenen Begriff für Abteilungen.
   - **Status:** Die Mitgliederliste zeigt den Status als „aktiv“ bzw. „ausgetreten“.
   - **Passende Tastaturen:** Am Handy öffnet sich die passende Tastatur, für Zahlen (Plätze, Anzahl), Telefon,
     E-Mail und Adressen. E-Mail- und Adressfelder schreiben nicht mehr automatisch groß.

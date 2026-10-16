@@ -17,6 +17,7 @@ import {
   setRudelRole,
   updateRudel,
   cap as up,
+  forAll,
   type GroupTerms,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
@@ -341,7 +342,8 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
   const db = usePowerSync();
   const t = useTheme();
   const g = useTerms();
-  const M = useAllTerms().member;
+  const terms = useAllTerms();
+  const M = terms.member;
   const members = useRudelMembers(rudel.id);
   const grants = useCapabilityGrants(rudel.id);
   const roles = useClubRoles();
@@ -367,7 +369,7 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
           {rudel.description || 'Keine Beschreibung.'}
         </Text>
         <Text style={{ fontSize: FS.sm, color: t.muted }}>
-          {iconEmoji(rudel.icon)} {rudel.department_name ?? 'Abteilungsübergreifend'}, {VISIBILITY[rudel.visibility].label}: {VISIBILITY[rudel.visibility].hint(g)}
+          {iconEmoji(rudel.icon)} {rudel.department_name ?? forAll(terms.department)}, {VISIBILITY[rudel.visibility].label}: {VISIBILITY[rudel.visibility].hint(g)}
         </Text>
       </View>
 

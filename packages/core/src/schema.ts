@@ -494,6 +494,7 @@ const extension_record = new Table(
     owner_type: column.text,
     owner_id: column.text,
     data: column.text,
+    source_name: column.text,
     created_at: column.text,
     updated_at: column.text,
   },
