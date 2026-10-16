@@ -3,13 +3,14 @@
  * setzen und entfernen. Nur Vereins-Admins, nur online (der Server prüft das Recht). Die Banner selbst lesen alle Geräte
  * aus dem Sync (ui/banners.tsx). Erreichbar über Verwaltung › Wartung und Hinweise und das Profil.
  */
-import { berlinToIso, fmtDay, fmtTime, isTime, localDate, maintenanceState, uuid7 } from '@clubforge/core';
+import { berlinToIso, fmtDay, fmtTime, isDateValue, isTime, localDate, maintenanceState, todayValue, uuid7 } from '@clubforge/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useIsClubAdmin, useMaintenanceWindows, useNowIso, useSystemNotices } from '../../src/data';
 import { errorText, runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
+import { DateField, TimeField } from '../../src/ui/date-field';
 import { FS } from '../../src/ui/fonts';
 import { Button, Chip, ConfirmButton, DetailScreen, EmptyState, Group, ListRow, Section, Segmented, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
@@ -52,7 +53,7 @@ export default function MaintenanceAdmin() {
     }
   };
 
-  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && isTime(from) && isTime(to);
+  const validDate = isDateValue(date) && isTime(from) && isTime(to) && berlinToIso(date, from) > new Date().toISOString();
   const create = (startIso: string, endIso: string) =>
     run('maintenance.create', { id: uuid7(), starts_at: startIso, ends_at: endIso, message: message.trim() || null, notify }, 'Wartungsfenster angelegt.');
   const createPlanned = () => {
@@ -90,13 +91,19 @@ export default function MaintenanceAdmin() {
             Ab 48 Stunden vorher erscheint ein Hinweis, während der Wartung „Wartungsarbeiten im Gange“. Herunterfahren erst zum Beginn: Bis dahin arbeitet
             der Server normal.
           </Text>
-          <TextField testID="maint-date" label="Tag" help="JJJJ-MM-TT" value={date} onChangeText={setDate} maxLength={10} />
-          <View style={{ flexDirection: 'row', gap: 12 }}>
+          <DateField testID="maint-date" label="Tag" min={todayValue()} value={date} onChange={setDate} />
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
             <View style={{ flex: 1 }}>
-              <TextField testID="maint-start" label="Beginn" help="HH:MM" value={from} onChangeText={setFrom} maxLength={5} />
+              <TimeField
+                testID="maint-start"
+                label="Beginn"
+                value={from}
+                onChange={setFrom}
+                error={isDateValue(date) && isTime(from) && berlinToIso(date, from) <= new Date().toISOString() ? 'Liegt in der Vergangenheit.' : null}
+              />
             </View>
             <View style={{ flex: 1 }}>
-              <TextField testID="maint-end" label="Voraussichtliches Ende" help="HH:MM" value={to} onChangeText={setTo} maxLength={5} />
+              <TimeField testID="maint-end" label="Voraussichtliches Ende" value={to} onChange={setTo} help={isTime(from) && isTime(to) && to <= from ? 'am nächsten Tag' : undefined} />
             </View>
           </View>
           <TextField testID="maint-message" label="Text (optional)" value={message} onChangeText={setMessage} maxLength={500} placeholder="z. B. Update auf die neue Version" />

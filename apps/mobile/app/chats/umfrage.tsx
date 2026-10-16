@@ -2,18 +2,18 @@
  * Umfrage anlegen (F-POLL-01/02, F-CHAT-03 AK9): Abstimmung oder Terminfindung, aus dem Eingabefeld einer Unterhaltung.
  * Offline möglich: Die Umfrage erscheint sofort als Nachricht, verbindlich prüft der Server die Rechte.
  */
-import { berlinIso, createPoll, type PollInput, type PollKind, POLL_MAX_OPTIONS, POLL_QUESTION_MAX, type PollResultsVisibility, RESULTS_VISIBILITY_LABEL } from '@clubforge/core';
+import { berlinIso, createPoll, isDateValue, todayValue, type PollInput, type PollKind, POLL_MAX_OPTIONS, POLL_QUESTION_MAX, type PollResultsVisibility, RESULTS_VISIBILITY_LABEL } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useMe } from '../../src/session';
+import { DateField, TimeField } from '../../src/ui/date-field';
 import { X } from '../../src/ui/icons';
 import { Button, Card, DetailScreen, IconButton, Muted, Row, Section, Segmented, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 interface DateOption {
@@ -28,7 +28,7 @@ function tomorrow(days = 1) {
 
 /** Datum, Datum mit Zeit oder Zeitspanne (F-POLL-02 AK1); null = ungültig. */
 function toOption(o: DateOption) {
-  if (!DATE.test(o.date) || (o.time && !TIME.test(o.time)) || (o.end && (!o.time || !TIME.test(o.end) || o.end <= o.time))) return null;
+  if (!isDateValue(o.date) || (o.time && !TIME.test(o.time)) || (o.end && (!o.time || !TIME.test(o.end) || o.end <= o.time))) return null;
   return { label: '', starts_at: berlinIso(o.date, o.time || '00:00'), ends_at: o.end ? berlinIso(o.date, o.end) : null, all_day: !o.time };
 }
 
@@ -53,14 +53,15 @@ export default function PollNew() {
   const [remind, setRemind] = useState(false);
 
   const scheduling = kind === 'scheduling';
+  const today = todayValue();
   const labels = choices.map((c) => c.trim()).filter(Boolean);
   const parsed = dates.map(toOption);
-  const deadline = deadlineDate && DATE.test(deadlineDate) && TIME.test(deadlineTime) ? berlinIso(deadlineDate, deadlineTime) : null;
+  const deadline = deadlineDate && isDateValue(deadlineDate) && TIME.test(deadlineTime) ? berlinIso(deadlineDate, deadlineTime) : null;
   const problems = [
     !question.trim() ? 'Frage fehlt' : null,
     !scheduling && labels.length < 2 ? 'Mindestens zwei Optionen' : null,
     !scheduling && new Set(labels.map((l) => l.toLowerCase())).size !== labels.length ? 'Optionen doppelt' : null,
-    scheduling && (parsed.some((p) => p === null) || parsed.length < 2) ? 'Termine prüfen (JJJJ-MM-TT, HH:MM)' : null,
+    scheduling && (parsed.some((p) => p === null) || parsed.length < 2) ? 'Terminvorschläge prüfen: jeder mit Tag, ein Ende nur mit Beginn und danach' : null,
     deadlineDate && !deadline ? 'Frist prüfen' : null,
     deadline && deadline <= new Date().toISOString() ? 'Die Frist liegt in der Vergangenheit' : null,
   ].filter(Boolean);
@@ -97,16 +98,18 @@ export default function PollNew() {
         <Section title={scheduling ? 'Terminvorschläge' : 'Optionen'}>
           {scheduling
             ? dates.map((d, i) => (
-                <Row key={i} style={{ gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                  <View style={{ flex: 2, minWidth: 130 }}>
-                    <TextField testID={`poll-new-date-${i}`} label={`Datum ${i + 1}`} help="JJJJ-MM-TT" value={d.date} onChangeText={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, date: x } : o)))} />
+                <Row key={i} style={{ gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                  <View style={{ flex: 2, minWidth: 170 }}>
+                    <DateField testID={`poll-new-date-${i}`} label={`Termin ${i + 1}`} min={today} value={d.date} onChange={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, date: x } : o)))} />
                   </View>
-                  <View style={{ flex: 1, minWidth: 90 }}>
-                    <TextField testID={`poll-new-time-${i}`} label="Beginn" help="optional" value={d.time} onChangeText={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, time: x } : o)))} />
+                  <View style={{ flex: 1, minWidth: 120 }}>
+                    <TimeField testID={`poll-new-time-${i}`} label="Beginn" emptyText="Ganztägig" help="optional" clearLabel="Ganztägig" value={d.time} onChange={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, time: x, end: x ? o.end : '' } : o)))} />
                   </View>
-                  <View style={{ flex: 1, minWidth: 90 }}>
-                    <TextField testID={`poll-new-end-${i}`} label="Ende" help="optional" value={d.end} onChangeText={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, end: x } : o)))} />
-                  </View>
+                  {d.time ? (
+                    <View style={{ flex: 1, minWidth: 120 }}>
+                      <TimeField testID={`poll-new-end-${i}`} label="Ende" emptyText="Ohne Ende" help="optional" clearLabel="Ohne Ende" value={d.end} onChange={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, end: x } : o)))} error={d.end && d.end <= d.time ? 'Nach dem Beginn' : null} />
+                    </View>
+                  ) : null}
                   {dates.length > 2 ? <IconButton icon={X} label={`Termin ${i + 1} entfernen`} onPress={() => setDates(dates.filter((_, j) => j !== i))} /> : null}
                 </Row>
               ))
@@ -141,13 +144,15 @@ export default function PollNew() {
             onChange={setVisibility}
             options={(['immediate', 'after_vote', 'after_close'] as PollResultsVisibility[]).map((k) => ({ key: k, label: RESULTS_VISIBILITY_LABEL[k], testID: `poll-new-vis-${k}` }))}
           />
-          <Row style={{ gap: 8, flexWrap: 'wrap' }}>
-            <View style={{ flex: 2, minWidth: 140 }}>
-              <TextField testID="poll-new-deadline" label="Frist (optional)" help="JJJJ-MM-TT" value={deadlineDate} onChangeText={setDeadlineDate} />
+          <Row style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            <View style={{ flex: 2, minWidth: 170 }}>
+              <DateField testID="poll-new-deadline" label="Frist (optional)" min={today} clearLabel="Keine Frist" value={deadlineDate} onChange={setDeadlineDate} />
             </View>
-            <View style={{ flex: 1, minWidth: 90 }}>
-              <TextField testID="poll-new-deadline-time" label="Uhrzeit" help="HH:MM" value={deadlineTime} onChangeText={setDeadlineTime} />
-            </View>
+            {deadlineDate ? (
+              <View style={{ flex: 1, minWidth: 120 }}>
+                <TimeField testID="poll-new-deadline-time" label="Uhrzeit" value={deadlineTime} onChange={setDeadlineTime} />
+              </View>
+            ) : null}
           </Row>
           {deadline ? (
             <Card>

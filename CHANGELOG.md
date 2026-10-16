@@ -20,12 +20,24 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Kalender, ohne doppelten Eintrag. Ort, Beschreibung, Zusagen und Teilnehmende sieht weiterhin nur, wer Mitglied ist.
   Über „Termine anderer Gruppen zeigen“ im Kalender lassen sich Vorschauen je Gerät ausblenden. Für Vorschauen gibt es
   keine Benachrichtigungen und keinen Eintrag im Kalender-Abo, in der Mail-Zusammenfassung oder im Google-Kalender.
+- **Termin direkt am Tag anlegen:** In der Wochenansicht des Kalenders hat jeder Tag ein „+“, das das Formular mit
+  diesem Tag öffnet (für alle, die Termine anlegen dürfen).
 
 ### Geändert
 - Ein Link auf einen Termin, den man nicht sehen darf, erklärt jetzt, dass Termine einer Gruppe nur ihre Mitglieder
   sehen, und bietet das Beitreten an. Welche Gruppe es ist, verrät die Seite nicht.
 - Die Einführung sagt beim Schritt „Gruppen entdecken“, dass der Kalender Termine weiterer Gruppen erst nach dem Beitritt
   zeigt.
+- **Datum und Uhrzeit auswählen statt eintippen:** Überall, wo bisher ein Tag als `JJJJ-MM-TT` oder eine Uhrzeit als
+  Text einzugeben war, öffnet sich jetzt die Auswahl des Geräts bzw. Browsers: im Termin-Formular und beim Bearbeiten
+  eines einzelnen Termins, bei Terminvorschlägen in Umfragen und deren Frist, bei Neuigkeiten (anheften bis,
+  zeitgesteuert veröffentlichen), bei Mitfahrten, bei der Ruhezeit und bei Wartungsfenstern. Unter jedem Feld steht
+  der Wert mit Wochentag, z. B. „Sa., 17. Okt. 2026“ und „19:30 Uhr“.
+- **Termine mit Ende statt Dauer:** Statt einer Dauer in Minuten wählt man, wann der Termin endet; die Dauer steht
+  darunter. Ein Ende vor dem Beginn oder mehr als 14 Tage danach wird gleich am Feld gemeldet.
+- **Sinnvolle Vorgaben:** Ein neuer Termin beginnt heute zur nächsten vollen Stunde, das Ende folgt dem Beginn. Fristen,
+  Anheften und Veröffentlichungszeitpunkte lassen keine vergangenen Tage zu; „Ganztägig“, „Keine Frist“ oder „Nicht
+  anheften“ setzen ein Feld wieder zurück.
 - **Neutrale Grundbegriffe als Standard:** Ohne eigene Einstellung heißen Gruppen jetzt „Gruppe“ bzw. „Gruppen“ statt
   „Rudel“, in App, Mails, Benachrichtigungen, Fehlermeldungen und der Verwaltung der Integrationen. Auch der
   Testverein nutzt die neutralen Begriffe.
@@ -49,7 +61,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   - **Kleinigkeiten:** Gruppen mit einer Person zeigen „1 Mitglied“. Die Änderungen der Freigaben im Profil tragen den
     Zeitpunkt wie überall („Fr., 16.10., 09:55 Uhr“).
   - **Status:** Die Mitgliederliste zeigt den Status als „aktiv“ bzw. „ausgetreten“.
-  - **Passende Tastaturen:** Am Handy öffnet sich die passende Tastatur, für Zahlen (Dauer, Plätze, Anzahl), Telefon,
+  - **Passende Tastaturen:** Am Handy öffnet sich die passende Tastatur, für Zahlen (Plätze, Anzahl), Telefon,
     E-Mail und Adressen. E-Mail- und Adressfelder schreiben nicht mehr automatisch groß.
   - **Suche:** Die Suche zeigt „Suche läuft …“, solange sie wartet, statt vorschnell „Nichts gefunden“.
   - **Screenreader:** Die Pfeilknöpfe zum Sortieren haben eine Beschriftung, z. B. „Triathlon nach oben“.
@@ -62,6 +74,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   (bisher wartete die Warteschlange bis zum Ende des Tageslimits), und „außerdem blockieren“ gilt auch dann.
 - **Fehlermeldungen:** Bei ungültigen Eingaben zeigt die App einen verständlichen Hinweis statt einer technischen
   Fehlerliste oder „Fehler 500“. Das gilt auch beim Datenexport.
+- Zeitgesteuerte Neuigkeiten und „anheften bis“ richten sich jetzt nach der Uhrzeit des Vereins, nicht nach der
+  Zeitzone des Geräts, auf dem sie geschrieben werden.
 - `deploy/gen-env.sh` gab beim Anlegen der `.env` die Meldung „legal: Kommando nicht gefunden“ aus (Backticks in einem
   Kommentar). Die erzeugte `.env` war davon nicht betroffen.
 

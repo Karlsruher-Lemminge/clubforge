@@ -132,7 +132,7 @@ test('Ruhezeit, Rudel und Termin: Einstellungen bleiben auf dem Server (F-NOT-02
   await gotoSettings(tom.page);
   await expect(tom.page.getByTestId('quiet-start')).toHaveValue('21:00');
   await expect(tom.page.getByTestId('quiet-end')).toHaveValue('06:00');
-  await tom.page.getByTestId('quiet-start').fill('25:99');
+  await tom.page.getByTestId('quiet-start').fill(''); // Uhrzeit-Auswahl geleert
   await expect(tom.page.getByTestId('quiet-error')).toBeVisible();
   await expect(tom.page.getByTestId('quiet-save')).toBeDisabled();
   await tom.page.getByTestId('quiet-start').fill('23:00');

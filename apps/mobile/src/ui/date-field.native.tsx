@@ -1,0 +1,93 @@
+/**
+ * Datum und Uhrzeit auf dem Handy: ein Feld zeigt den Wert lesbar, ein Tippen öffnet die Auswahl des Systems
+ * (Android als Dialog, iOS unter dem Feld mit „Fertig“). Umgerechnet wird über die lokalen Teile des `Date`, nie über
+ * UTC: der Wert ist Wandzeit des Vereins und darf sich auf einem Gerät in anderer Zeitzone nicht verschieben.
+ */
+import { fmtDateValue, fmtTimeValue } from '@clubforge/core';
+import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { useState } from 'react';
+import { Platform, Pressable, View } from 'react-native';
+
+import { type DateFieldProps, FieldFrame, type TimeFieldProps } from './date-field-frame';
+import { FS } from './fonts';
+import { Button, Text } from './kit';
+import { useTheme } from './theme';
+
+export type { DateFieldProps, TimeFieldProps };
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+function toDate(mode: 'date' | 'time', value: string): Date {
+  const now = new Date();
+  if (mode === 'date') {
+    const [y, m, d] = value.split('-').map(Number);
+    return value ? new Date(y, m - 1, d, 12) : now;
+  }
+  const [h, mi] = value.split(':').map(Number);
+  return value ? new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, mi) : now;
+}
+
+const fromDate = (mode: 'date' | 'time', d: Date) =>
+  mode === 'date' ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+function Picker({ mode, p, min, max, shown, describedBy }: { mode: 'date' | 'time'; p: TimeFieldProps; min?: string; max?: string; shown: string; describedBy: string }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const limits = { minimumDate: min ? toDate('date', min) : undefined, maximumDate: max ? toDate('date', max) : undefined };
+  const pick = (e: DateTimePickerEvent, d?: Date) => {
+    if (e.type === 'set' && d) p.onChange(fromDate(mode, d));
+  };
+  const press = () => {
+    if (Platform.OS === 'android') DateTimePickerAndroid.open({ value: toDate(mode, p.value), mode, is24Hour: true, onChange: pick, ...limits });
+    else setOpen(!open);
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable
+        testID={p.testID}
+        accessibilityRole="button"
+        accessibilityLabel={`${p.label}: ${shown || 'nicht gesetzt'}`}
+        accessibilityHint="Öffnet die Auswahl"
+        aria-describedby={describedBy}
+        onPress={press}
+        style={{ minHeight: 48, borderRadius: 10, borderWidth: 1.5, borderColor: p.error ? t.danger : open ? t.primary : t.border, backgroundColor: t.surface, paddingHorizontal: 14, justifyContent: 'center' }}
+      >
+        <Text style={{ fontSize: FS.md, color: shown ? t.text : t.muted }}>{shown || (mode === 'date' ? 'Datum wählen' : 'Uhrzeit wählen')}</Text>
+      </Pressable>
+      {open && Platform.OS === 'ios' ? (
+        <View style={{ gap: 8 }}>
+          <DateTimePicker
+            value={toDate(mode, p.value)}
+            mode={mode}
+            display={mode === 'date' ? 'inline' : 'spinner'}
+            locale="de-DE"
+            themeVariant={t.dark ? 'dark' : 'light'}
+            onChange={(_, d) => d && p.onChange(fromDate(mode, d))}
+            {...limits}
+          />
+          <View style={{ alignSelf: 'flex-end' }}>
+            <Button testID={`${p.testID}-done`} kind="secondary" label="Fertig" onPress={() => setOpen(false)} />
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function DateField(p: DateFieldProps) {
+  const shown = fmtDateValue(p.value);
+  return (
+    <FieldFrame p={p} shown={shown} empty="Kein Datum" echo={false}>
+      {(id) => <Picker mode="date" p={p} min={p.min} max={p.max} shown={shown} describedBy={id} />}
+    </FieldFrame>
+  );
+}
+
+export function TimeField(p: TimeFieldProps) {
+  const shown = fmtTimeValue(p.value);
+  return (
+    <FieldFrame p={p} shown={shown} empty="Keine Uhrzeit" echo={false}>
+      {(id) => <Picker mode="time" p={p} shown={shown} describedBy={id} />}
+    </FieldFrame>
+  );
+}

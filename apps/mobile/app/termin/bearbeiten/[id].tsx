@@ -2,7 +2,7 @@
  * Termin bearbeiten (F-EVT-04/05): „Nur dieser Termin“, „Dieser und alle folgenden“ oder „Alle Termine“.
  * Vor dem Speichern einer Serienänderung zeigt der Dialog die Folgen, die der Server berechnet (AK4).
  */
-import { cap } from '@clubforge/core';
+import { cap, fmtDuration, isDateValue, isTime, minutesBetween, shiftWall } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -16,6 +16,7 @@ import { Button, Card, Chip, ConfirmButton, DetailScreen, EmptyState, Loading, S
 import { FS } from '../../../src/ui/fonts';
 import { useTheme } from '../../../src/ui/theme';
 import { Field } from '../../../src/ui/rudel-form';
+import { DateField, TimeField } from '../../../src/ui/date-field';
 
 interface EventFull {
   id: string;
@@ -184,7 +185,7 @@ function EditSingle({ id, start, end, title, cancelled, single, ev, onDone }: { 
   const { auth } = useSession();
   const [date, setDate] = useState(berlin(start, { year: 'numeric', month: '2-digit', day: '2-digit' }));
   const [time, setTime] = useState(berlin(start, { hour: '2-digit', minute: '2-digit' }));
-  const [duration, setDuration] = useState(String(Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000)));
+  const [duration, setDuration] = useState(Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000));
   const [name, setName] = useState(title);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -192,33 +193,45 @@ function EditSingle({ id, start, end, title, cancelled, single, ev, onDone }: { 
     runOnline(auth, cmd, { occurrence_id: id, ...payload }).then(after).catch((e) => setError(errorText(e)));
   const initial = { date, time, duration };
   const [orig] = useState(initial);
+  const startOk = isDateValue(date) && isTime(time);
+  const endAt = startOk ? shiftWall(date, time, duration) : { date: '', time: '' };
+  const setEnd = (d: string, h: string) => {
+    if (startOk && isDateValue(d) && isTime(h)) setDuration(minutesBetween({ date, time }, { date: d, time: h }));
+  };
+  const endError = duration <= 0 ? 'Das Ende muss nach dem Beginn liegen.' : duration > 20_160 ? 'Höchstens 14 Tage.' : null;
 
   return (
     <DetailScreen testID="edit-single" title={single ? `${E.one} bearbeiten` : `Nur ${E.this.acc} bearbeiten`} subtitle={title} back={`/termin/${id}`}>
       <View style={{ gap: 20, maxWidth: 720 }}>
         {error ? <Text testID="edit-error" style={{ fontSize: FS.md, color: t.danger }}>{error}</Text> : null}
         <Field label="Titel" value={name} onChange={setName} testID="occ-title" />
-        <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
-          <View style={{ flex: 1, minWidth: 140 }}>
-            <Field label="Datum" help="JJJJ-MM-TT" value={date} onChange={setDate} testID="occ-date" />
+        <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <View style={{ flex: 3, minWidth: 170 }}>
+            <DateField label="Datum" value={date} onChange={setDate} testID="occ-date" error={isDateValue(date) ? null : 'Bitte einen Tag wählen.'} />
           </View>
-          <View style={{ flex: 1, minWidth: 100 }}>
-            <Field label="Beginn" help="HH:MM" value={time} onChange={setTime} testID="occ-time" />
+          <View style={{ flex: 2, minWidth: 120 }}>
+            <TimeField label="Beginn" value={time} onChange={setTime} testID="occ-time" error={isTime(time) ? null : 'Bitte eine Uhrzeit wählen.'} />
           </View>
-          <View style={{ flex: 1, minWidth: 100 }}>
-            <Field label="Dauer" help="Minuten" value={duration} onChange={(x) => setDuration(x.replace(/\D/g, ''))} testID="occ-duration" />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <View style={{ flex: 3, minWidth: 170 }}>
+            <DateField label="Endet am" value={endAt.date} min={date} onChange={(d) => setEnd(d, endAt.time)} testID="occ-end-date" />
+          </View>
+          <View style={{ flex: 2, minWidth: 120 }}>
+            <TimeField label="Ende" value={endAt.time} onChange={(h) => setEnd(endAt.date, h)} testID="occ-end-time" help={endError ? undefined : `Dauer ${fmtDuration(duration)}`} error={endError} />
           </View>
         </View>
         <View style={{ alignSelf: 'flex-start' }}>
           <Button
             testID="occ-save"
             label="Speichern"
+            disabled={!startOk || !!endError}
             onPress={() =>
               run('occurrence.update', {
                 ...(name !== title ? { title: name } : {}),
                 // Zeit nur senden, wenn geändert: sonst gälte der Termin als einzeln verschoben (F-EVT-04 AK1)
                 ...(date !== orig.date || time !== orig.time || duration !== orig.duration
-                  ? { local_start: `${date}T${time}:00`, duration_min: Number(duration) || ev.duration_min }
+                  ? { local_start: `${date}T${time}:00`, duration_min: duration }
                   : {}),
               })
             }
