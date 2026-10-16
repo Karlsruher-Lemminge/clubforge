@@ -344,7 +344,7 @@ function PreviewSetting({ rudel }: { rudel: RudelRow }) {
         <Card>
           <SwitchRow
             testID="preview-setting-toggle"
-            label={`${E.other} allen ${M.other} des Vereins zeigen`}
+            label={`${E.other} für alle ${M.other} des Vereins zeigen`}
             help={`Alle ${M.other} des Vereins sehen Titel und Zeit eurer ${E.other}, nicht Ort und Details. Aus dem Kalender heraus können sie beitreten.`}
             value={on}
             onChange={(v) => void setRudelPreview(db, rudel.id, v)}
