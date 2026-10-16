@@ -81,7 +81,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Daten | Frist | Umgesetzt in |
 |---|---|---|
 | Zugang nach Austritt (Sitzungen, Push, Kalender-Abo) | sofort | Abgleich der Mitgliederquelle (`member_sync.deactivate_access`) |
-| Ehemalige Mitglieder | **anonymisiert 30 Tage nach dem Austritt**: Name „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen, Gruppen, künftige Zusagen und Mitfahrten (mit Benachrichtigung), Geräte, Zitadel-Konto, Profilbild, Erweiterungsdaten von Integrationen, Sanktionen und angenommene Verhaltensregeln; eigene Meldungen bleiben ohne Kommentar, Meldungen gegen die Person mit Beleg bis zu ihrer Frist; Nachrichten bleiben ohne Namen, auf Wunsch (Art. 17) ohne Inhalt, ohne Anhänge und ohne eigene Umfragen | `lifecycle.anonymize_due` |
+| Ehemalige Mitglieder | **anonymisiert 30 Tage nach dem Austritt**: Name „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen, Gruppen, künftige Zusagen und Mitfahrten (mit Benachrichtigung), Geräte, Zitadel-Konto, Profilbild, Erweiterungsdaten von Integrationen, Sanktionen, angenommene Verhaltensregeln und das Protokoll ihrer Commands; eigene Meldungen bleiben ohne Kommentar, Meldungen gegen die Person mit Beleg bis zu ihrer Frist; Nachrichten bleiben ohne Namen, auf Wunsch (Art. 17) ohne Inhalt, ohne Anhänge und ohne eigene Umfragen | `lifecycle.anonymize_due` |
 | Wiedereintritt | innerhalb der 30 Tage: Konto wird reaktiviert, nichts geht verloren | Abgleich bzw. Status `active` |
 | Glocke und Zustellaufträge | 90 Tage | `lifecycle.retention` |
 | Mail-Zusammenfassung (Inhalt im Zustellauftrag) | Inhalt geleert, sobald verschickt oder verworfen; Auftrag nach 30 Tagen gelöscht | `digest.housekeeping` (in `digest_once`, Worker jede Minute) |
@@ -98,13 +98,26 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Audit-Log | 2 Jahre | `moderation.housekeeping` (mit der Moderation) |
 | Löschanfragen | 2 Jahre nach Erledigung | `lifecycle.retention` |
 | Datenexporte | Download 48 Stunden, Eintrag 30 Tage | `lifecycle.retention` |
+| Protokoll der Commands (`command_log`: Idempotency-Key, Person, Art der Änderung, Zeitpunkt, Antwort des Servers) | Antwort nach 30 Tagen auf Status und Fehlercode gekürzt; Eintrag nach 180 Tagen gelöscht (mindestens die längste Sitzung, `session_max_days`); bei der Anonymisierung sofort | `commands.housekeeping` (Worker, stündlich), `lifecycle.anonymize_due` |
 | Abgleich der Mitgliederquelle | hochgeladene CSV 7 Tage, Berichte 1 Jahr | `member_sync.cleanup` |
 | Konflikte der Mitgliederquelle | erledigte 30 Tage nach der Erledigung; abgelehnte Anmeldungen schließen nach 30 Tagen, also höchstens 60 Tage. Bei der Anonymisierung verlieren Konflikte Text und Adresse, Berichte die Einträge der Person | `member_sync.cleanup`, `member_sync.forget` |
 | Server-Logs | 14 Tage (Container-Logs rotieren nach 10 MB × 5 Dateien) | Docker |
 | Backups | 30 Tage rollierend | [Backups](backups.md) |
 
 Noch offen: gelöschte Dateien und Anhänge (30 Tage) kommen mit den Anhängen; das Protokoll der Ereignisse
-(`domain_event`) und der Commands (`command_log`) hat noch keine Frist.
+(`domain_event`) hat noch keine Frist.
+
+**Warum diese Fristen beim Protokoll der Commands.** Jede Änderung aus der App trägt einen Idempotency-Key; der Server
+merkt sich Key und Antwort, damit eine Wiederholung (Antwort unterwegs verloren, Gerät war offline) nicht doppelt wirkt.
+Die Tabelle enthält keine Eingaben der App, wohl aber Antworten mit Personenbezug (z. B. Anzeigename, Geburtstag, IDs
+anderer Personen, Fehlertexte) und als Zeile, wer wann welche Art von Änderung geschickt hat. Die volle Antwort braucht nur,
+wer bald danach wiederholt, daher 30 Tage. Den Key braucht es, solange ein Gerät den Command noch senden kann: Die App
+verliert ihre Warteschlange mit der Sitzung, und eine Sitzung lebt höchstens 180 Tage. Im Browser bleibt die Warteschlange
+über eine neue Anmeldung erhalten; deshalb lehnt der Server Commands ab, deren Key (UUIDv7 mit Zeitstempel) älter als die
+Frist ist (`410 command_expired`), statt sie womöglich ein zweites Mal auszuführen. Gelöscht wird eine Zeile erst, wenn
+auch ihr Key so alt ist; eine vorgehende Uhr des Geräts öffnet so keine Lücke. Eine nachgehende Uhr (mehr als 180 Tage)
+ließe frische Änderungen ablehnen. Im Datenexport steht das Protokoll nicht: Es ist technisch, seine Inhalte stehen
+dort schon (Profil, Zusagen, Nachrichten).
 
 Das gehört in die Datenschutzerklärung des Vereins (und in den Hinweis der App beim Einschalten selbstlöschender Nachrichten).
 
