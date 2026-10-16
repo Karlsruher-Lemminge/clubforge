@@ -29,7 +29,8 @@ from . import profile as profile_cmds
 from . import rides as ride_cmds
 from . import rudel as rudel_cmds
 from .auth import CurrentPrincipal
-from .db import tx
+from .config import settings
+from .db import engine, tx
 from .errors import Problem, readable
 from .ids import stable, uuid7
 from .outbox import emit
@@ -37,6 +38,21 @@ from .outbox import emit
 router = APIRouter(prefix="/api/v1/commands")
 
 COMMITMENT_RETENTION = timedelta(days=730)  # § 10.4: Zusagen 24 Monate nach dem Termin (lifecycle.retention)
+# Protokoll der Commands (SPEC-v2 § 2.5): die volle Antwort braucht nur, wer bald danach wiederholt; danach bleiben
+# Status und Code. Der Schlüssel muss halten, solange ein Gerät den Command noch senden kann (key_retention).
+RESULT_RETENTION = timedelta(days=30)
+
+
+def key_retention() -> timedelta:
+    """Wie lange ein Idempotency-Key hält. Die App verliert ihre Warteschlange mit der Sitzung (Refresh scheitert →
+    lokale Daten weg), eine Sitzung lebt höchstens `session_max_days`. Im Web bleibt die Warteschlange über eine neue
+    Anmeldung erhalten; ältere Schlüssel lehnt `run` deshalb ab, statt sie womöglich ein zweites Mal auszuführen."""
+    return max(timedelta(days=180), timedelta(days=settings.session_max_days))
+
+
+def _key_time(key: UUID) -> datetime | None:
+    """Zeitpunkt aus einer UUIDv7 (die App erzeugt den Schlüssel beim Einreihen); andere Versionen tragen keinen."""
+    return datetime.fromtimestamp((key.int >> 80) / 1000, UTC) if key.version == 7 else None
 
 
 class Guest(BaseModel):
@@ -272,6 +288,11 @@ def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID) -> tuple[i
                                     {"id": idempotency_key}).one_or_none()
                 if done is not None:
                     return done.status_code, done.result
+                created = _key_time(idempotency_key)
+                if created is not None and created < datetime.now(UTC) - key_retention():
+                    # könnte schon gelaufen und sein Protokoll gelöscht sein (housekeeping): nicht erneut ausführen
+                    raise Problem(410, "command_expired",
+                                  "Diese Änderung war zu lange nicht übertragen und wurde verworfen.")
                 club_config.require_command(conn, name)  # Modul ausgeschaltet → module_disabled
                 savepoint = conn.begin_nested()
                 try:
@@ -306,6 +327,42 @@ def command(name: str, p: CurrentPrincipal, idempotency_key: Annotated[UUID, Hea
     if status == 202:
         return JSONResponse({"ok": True, "result": result}, status_code=202)
     return JSONResponse(result, status_code=status, media_type="application/problem+json")
+
+
+def housekeeping(now: datetime | None = None, batch: int = 1000, only: list[UUID] | None = None) -> dict:
+    """Löschfrist (docs/betrieb/datenschutz.md): Antworten nach RESULT_RETENTION auf Status und Code kürzen (sie können
+    Profilangaben, fremde IDs und Fehlertexte enthalten), Zeilen löschen, wenn Zeile **und** Schlüssel älter als
+    key_retention sind. Mit dem Schlüssel-Zeitstempel bleibt eine vorgehende Uhr des Geräts harmlos: Gelöscht wird nur,
+    was `run` ohnehin ablehnt. In Stücken zu `batch` Zeilen, jedes in eigener Transaktion. `only` für Tests."""
+    now = now or datetime.now(UTC)
+    scope = {"all": only is None, "only": only or []}
+    steps = {  # erst löschen: was ohnehin wegfällt, muss nicht gekürzt werden
+        # Version und Zeitstempel einer UUIDv7 stehen im Text an festen Stellen (Zeichen 15, die ersten 48 Bit)
+        "deleted": ("""DELETE FROM command_log WHERE id IN (
+                         SELECT id FROM command_log WHERE created_at < :t AND (:all OR id = ANY(:only))
+                           AND (substr(id::text, 15, 1) <> '7'
+                                OR ('x' || substr(replace(id::text, '-', ''), 1, 12))::bit(48)::bigint
+                                   < extract(epoch FROM CAST(:t AS timestamptz)) * 1000)
+                         ORDER BY created_at LIMIT :n FOR UPDATE SKIP LOCKED)""",
+                    now - key_retention()),
+        "pruned": ("""UPDATE command_log SET result = CASE WHEN status_code < 400 THEN '{"pruned": true}'
+                        ELSE jsonb_strip_nulls(jsonb_build_object('pruned', true, 'type', result->'type',
+                          'title', result->'title', 'status', result->'status', 'code', result->'code')) END
+                      WHERE id IN (SELECT id FROM command_log WHERE created_at < :t AND NOT (result ? 'pruned')
+                                     AND (:all OR id = ANY(:only))
+                                   ORDER BY created_at LIMIT :n FOR UPDATE SKIP LOCKED)""",
+                   now - RESULT_RETENTION),
+    }
+    out = {}
+    for name, (sql, cut) in steps.items():
+        out[name] = 0
+        while True:
+            with engine.begin() as conn:
+                n = conn.execute(text(sql), {**scope, "t": cut, "n": batch}).rowcount
+            out[name] += n
+            if n < batch:
+                break
+    return out
 
 
 def new_key() -> UUID:

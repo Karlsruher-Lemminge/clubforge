@@ -18,6 +18,7 @@ import psycopg
 from sqlalchemy import Connection, text
 
 from . import lifecycle, member_sync
+from .commands import housekeeping as command_housekeeping
 from .db import engine
 from .delivery import deliver_once
 from .digest import digest_once
@@ -268,6 +269,7 @@ def main() -> None:
                 lifecycle.anonymize_due()
                 with engine.begin() as conn:
                     lifecycle.retention(conn)
+                command_housekeeping()  # Protokoll der Commands: Antwort 30 Tage, Schlüssel bis zur Schlüsselfrist
         except Exception:
             log.exception("Fehler bei Export, Anonymisierung oder Aufbewahrung")
 
