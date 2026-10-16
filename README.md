@@ -24,8 +24,7 @@ eigenen Server. Open Source unter AGPL-3.0-or-later.
 
 Die Grundbegriffe heißen **Gruppe, Abteilung, Mitglied, Termin, Kanal und Thema**. Jeder Verein kann sie im
 Admin-Bereich umbenennen, etwa „Gruppe“ in „Team“ oder „Riege“; die App passt Einzahl, Mehrzahl und Artikel an.
-Ohne eigene Einstellung zeigt die App für Gruppen derzeit noch „Rudel“ (Standard aus dem Pilotverein); der neutrale
-Standard „Gruppe“ folgt.
+Ohne eigene Einstellung gelten die neutralen Grundbegriffe.
 
 Webseite: <https://cygnusb.github.io/clubforge-site/> · Spezifikation: [docs/spec/](docs/spec/)
 
@@ -219,7 +218,7 @@ Fiktiv, E-Mail-Domain `example.org`; angelegt von `deploy/zitadel/bootstrap.py` 
 | Ole Offline | `ole.offline@example.org` | Mitglied in Schwimmen und Rad (für Offline-/Sync-Tests) |
 | Eva Extern | `eva.extern@example.org` | in keiner Gruppe (sieht nur Vereinsweites) |
 
-Im Testverein heißen Gruppen „Rudel“ (derzeitiger Standard, siehe oben).
+Der Testverein nutzt die neutralen Grundbegriffe (Gruppe, Abteilung, Mitglied, Termin, Kanal, Thema).
 
 ## Mitmachen
 

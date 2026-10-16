@@ -17,7 +17,7 @@ der Quelle kann ein Admin den App-Zugang einer Person sperren.
 3. Neue Mitglieder werden angelegt. Name, Adressen, Eintrittsjahr und Abteilungen werden angeglichen.
 4. Wer ausgetreten ist oder in der Quelle fehlt, wird **deaktiviert**: Die Sitzungen enden sofort, Push-Abos und
    Kalender-Abos werden entfernt. Kommt die Person wieder, wird sie reaktiviert.
-5. Die Rudel der Abteilungen werden angepasst. Rudel-Admins bleiben im Rudel.
+5. Die Gruppen der Abteilungen werden angepasst. Gruppen-Admins bleiben in der Gruppe.
 6. Danach werden, wenn eingeschaltet, die Konten in Zitadel angelegt, angepasst und gesperrt (siehe unten).
 7. Die Admin-Seite zeigt einen Bericht mit allen Änderungen und Konflikten.
 

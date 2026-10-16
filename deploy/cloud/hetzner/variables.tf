@@ -207,7 +207,7 @@ variable "color_signal" {
 }
 
 variable "group_one" {
-  description = "Begriff für eine Gruppe (Einzahl), z. B. Gruppe; leer = Rudel"
+  description = "Begriff für eine Gruppe (Einzahl), z. B. Team; leer = Gruppe (Mehrzahl Gruppen, weiblich)"
   type        = string
   default     = ""
   validation {
@@ -227,7 +227,7 @@ variable "group_other" {
 }
 
 variable "group_gender" {
-  description = "Grammatisches Geschlecht des Gruppenbegriffs: m, f oder n (leer = n)"
+  description = "Grammatisches Geschlecht des Gruppenbegriffs: m, f oder n (leer = n bei eigenem Begriff)"
   type        = string
   default     = ""
   validation {

@@ -26,7 +26,7 @@ test('Rudel: offenes Rudel entdecken, beitreten, schreiben, verlassen', async ({
   await expect(page.getByTestId(`discover-${id}`)).toHaveCount(0);
   await page.getByTestId(`rudel-${id}`).click();
   await expect(page.getByTestId('channel')).toBeVisible({ timeout: 30_000 });
-  const text = `Hallo Rudel ${Date.now()}`;
+  const text = `Hallo Gruppe ${Date.now()}`;
   await page.getByTestId('composer').fill(text);
   await page.getByTestId('send').click();
   await expect(page.getByTestId('message').filter({ hasText: text })).toBeVisible();
@@ -115,10 +115,10 @@ test('Rudel: Vereins-Admin legt ein Rudel an (Kanal, Standard-Capabilities) und 
   await ada.page.getByTestId('tab-info').click();
   await expect(ada.page.getByTestId('rudel-description')).toHaveText('Angelegt im E2E-Test');
   await expect(ada.page.getByTestId('cap-EVENT_CREATE')).toHaveText('Termine anlegen dürfen: alle Mitglieder');
-  await expect(ada.page.getByTestId('cap-NEWS_POST')).toHaveText('Neuigkeiten schreiben dürfen: Rudel-Admins');
+  await expect(ada.page.getByTestId('cap-NEWS_POST')).toHaveText('Neuigkeiten schreiben dürfen: Gruppen-Admins');
 
   await ada.page.getByTestId('cap-EVENT_CREATE-all_members').click();
-  await expect(ada.page.getByTestId('cap-EVENT_CREATE')).toHaveText('Termine anlegen dürfen: nur Rudel-Admins', { timeout: 30_000 });
+  await expect(ada.page.getByTestId('cap-EVENT_CREATE')).toHaveText('Termine anlegen dürfen: nur Gruppen-Admins', { timeout: 30_000 });
   await ada.page.getByTestId('cap-EVENT_CREATE-role-Trainer:in').click();
   await expect(ada.page.getByTestId('cap-EVENT_CREATE')).toHaveText('Termine anlegen dürfen: Trainer:in', { timeout: 30_000 });
   await ada.ctx.close();

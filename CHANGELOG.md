@@ -6,6 +6,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Neutrale Grundbegriffe als Standard:** Ohne eigene Einstellung heißen Gruppen jetzt „Gruppe“ bzw. „Gruppen“ statt
+  „Rudel“, in App, Mails, Benachrichtigungen, Fehlermeldungen und der Verwaltung der Integrationen. Auch der
+  Testverein nutzt die neutralen Begriffe.
+  **Für Betreibende:** Wer „Rudel“ (oder einen anderen Begriff) behalten will, setzt ihn im Admin-Bereich unter
+  Verwaltung › Verein › Begriffe oder bei der Installation mit `--group-one Rudel --group-other Rudel --group-gender n`
+  (`deploy/branding.sh`, schreibt `CLUB_GROUP_*` in `deploy/.env`). Ein dort schon gesetzter Begriff gilt unverändert
+  weiter.
+
 ## [0.2.0] - 2026-10-16
 
 Eine große Erweiterung für den Vereinsalltag: Mitfahrten, Umfragen, Neuigkeiten, Anhänge und Karten, Moderation, eine

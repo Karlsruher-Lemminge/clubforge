@@ -48,17 +48,18 @@ describe('groupTermsOf', () => {
     ...(terms ? { terms } : {}),
   });
 
-  it('ohne Manifest gilt der Ersatz', () => {
-    expect(groupTermsOf(null).the.nom).toBe('das Rudel');
-    expect(groupTermsOf(null, { one: 'Gruppe', other: 'Gruppen', gender: 'f' }).the.nom).toBe('die Gruppe');
+  it('ohne Manifest gilt der Ersatz, sonst der neutrale Standard', () => {
+    expect(groupTermsOf(null).the.nom).toBe('die Gruppe');
+    expect(groupTermsOf(null).other).toBe('Gruppen');
+    expect(groupTermsOf(null, { one: 'Rudel', other: 'Rudel', gender: 'n' }).the.nom).toBe('das Rudel');
   });
 
   it('liest Begriff und Geschlecht aus dem Manifest', () => {
-    const m = parseManifest(raw({ de: { 'group.one': 'Gruppe', 'group.other': 'Gruppen', 'group.gender': 'f' } }), '0.1.0');
+    const m = parseManifest(raw({ de: { 'group.one': 'Riege', 'group.other': 'Riegen', 'group.gender': 'f' } }), '0.1.0');
     const g = groupTermsOf(m);
-    expect(g.one).toBe('Gruppe');
-    expect(g.other).toBe('Gruppen');
-    expect(g.this.dat).toBe('dieser Gruppe');
+    expect(g.one).toBe('Riege');
+    expect(g.other).toBe('Riegen');
+    expect(g.this.dat).toBe('dieser Riege');
   });
 
   it('ungültiges Geschlecht und fehlende Mehrzahl fallen zurück', () => {

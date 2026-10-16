@@ -27,9 +27,11 @@ const manifest = (terms: Record<string, string>, modules: string[], attachments 
   ({ terms: { de: terms }, modules, attachments, unavailable }) as unknown as ClubManifest;
 
 describe('Begriffe', () => {
-  it('alle Begriffe mit neutralem Standard, Gruppe aus dem Build', () => {
+  it('alle Begriffe mit neutralem Standard, auch Gruppe', () => {
     const t = allTermsOf(null);
-    expect(t.group.one).toBe('Rudel');
+    expect(t.group.one).toBe('Gruppe');
+    expect(t.group.the.nom).toBe('die Gruppe');
+    expect(t.group.compound).toBe('Gruppen');
     expect(t.event.the.nom).toBe('der Termin');
     expect(t.member.other).toBe('Mitglieder');
     expect(t.department.this.dat).toBe('dieser Abteilung');
@@ -38,14 +40,19 @@ describe('Begriffe', () => {
   });
 
   it('Manifest vor Standard, Konfiguration vor Manifest', () => {
-    const m = manifest({ 'group.one': 'Gruppe', 'group.other': 'Gruppen', 'group.gender': 'f', 'event.one': 'Training', 'event.gender': 'n' }, []);
+    const m = manifest({ 'group.one': 'Riege', 'group.other': 'Riegen', 'group.gender': 'f', 'event.one': 'Training', 'event.gender': 'n' }, []);
     const fromManifest = allTermsOf(m);
-    expect(fromManifest.group.compound).toBe('Gruppen');
+    expect(fromManifest.group.compound).toBe('Riegen');
     expect(fromManifest.event.the.nom).toBe('das Training');
     expect(fromManifest.event.other).toBe('Training'); // ohne Mehrzahl gilt die Einzahl
     const t = allTermsOf(m, { terms: { group: { one: 'Team', other: 'Teams', gender: 'n' } } });
     expect(t.group.the.dat).toBe('dem Team');
     expect(t.event.one).toBe('Training');
+  });
+
+  it('eigener Begriff ohne Geschlecht ist sächlich, nicht weiblich wie der Standard', () => {
+    const t = allTermsOf(manifest({ 'group.one': 'Team' }, []));
+    expect([t.group.one, t.group.other, t.group.the.nom]).toEqual(['Team', 'Team', 'das Team']);
   });
 });
 

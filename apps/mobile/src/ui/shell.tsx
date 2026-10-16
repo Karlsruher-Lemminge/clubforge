@@ -36,7 +36,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { href: '/', label: 'Kalender', icon: CalendarDays, testID: 'nav-kalender', match: (p) => p === '/' || p.startsWith('/termin') },
   { href: '/chats', label: 'Chats', icon: MessageCircle, testID: 'nav-chats', match: (p) => p.startsWith('/chats') },
-  { href: '/rudel', label: 'Rudel', icon: Users, testID: 'nav-rudel', match: (p) => p.startsWith('/rudel') },
+  { href: '/rudel', label: 'Gruppen', icon: Users, testID: 'nav-rudel', match: (p) => p.startsWith('/rudel') },
   { href: '/verzeichnis', label: 'Mitglieder', icon: Contact, testID: 'nav-verzeichnis', match: (p) => p.startsWith('/verzeichnis') },
   { href: '/profil', label: 'Profil', icon: User, testID: 'nav-profil', match: (p) => p.startsWith('/profil') },
 ];
@@ -68,7 +68,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const terms = useAllTerms();
   const modules = useModules();
   const admin = useIsClubAdmin();
-  // Begriffe des Vereins für Rudel und Mitglieder; ohne Verzeichnis (Modul aus) kein Tab dafür
+  // Begriffe des Vereins für Gruppen und Mitglieder; ohne Verzeichnis (Modul aus) kein Tab dafür
   const nav = useMemo(
     () =>
       NAV.filter((n) => n.testID !== 'nav-verzeichnis' || modules.directory).map((n) =>

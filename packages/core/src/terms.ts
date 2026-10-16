@@ -1,6 +1,6 @@
 /**
- * Begriffe des Vereins im Satz („Rudel“, „Gruppe“ …). Das Manifest liefert Einzahl, Mehrzahl und das Geschlecht des
- * Wortes (`group.gender`: `n` Standard, `f`, `m`); daraus bilden wir Artikel und Fälle, damit „Dieses Rudel ist
+ * Begriffe des Vereins im Satz („Gruppe“, „Rudel“ …). Das Manifest liefert Einzahl, Mehrzahl und das Geschlecht des
+ * Wortes (`group.gender`: `f`, `m`, `n`); daraus bilden wir Artikel und Fälle, damit „Dieses Rudel ist
  * archiviert“ und „Diese Gruppe ist archiviert“ beide stimmen. Zusammensetzungen („Rudel-Admin“, „Gruppen-Admin“)
  * nutzen `group.compound`, sonst bei weiblichen Wörtern auf „n“ die Mehrzahl, sonst die Einzahl.
  */
@@ -45,7 +45,8 @@ export interface GroupTerms {
   into: string;
 }
 
-export const DEFAULT_GROUP: { one: string; other: string; gender: Gender; compound?: string } = { one: 'Rudel', other: 'Rudel', gender: 'n' };
+/** Neutraler Standard, solange der Verein keinen eigenen Begriff gesetzt hat. */
+export const DEFAULT_GROUP: { one: string; other: string; gender: Gender; compound?: string } = { one: 'Gruppe', other: 'Gruppen', gender: 'f' };
 
 export function groupTerms(one: string, other: string, gender: Gender = 'n', compound?: string): GroupTerms {
   const det = (kind: keyof typeof ARTICLES): Determiner => {
@@ -71,12 +72,14 @@ export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 const asGender = (v: string | undefined): Gender | undefined => (v === 'm' || v === 'f' || v === 'n' ? v : undefined);
 
-/** Begriffe aus dem Manifest; was fehlt, kommt aus `fallback` (Build-Werte bzw. „Rudel“). */
+/** Begriffe aus dem Manifest; was fehlt, kommt aus `fallback` (Build-Werte bzw. „Gruppe“). */
 export function groupTermsOf(m: ClubManifest | null, fallback = DEFAULT_GROUP): GroupTerms {
   const t = m?.terms.de ?? {};
   const one = t['group.one'] ?? fallback.one;
   const other = t['group.other'] ?? (t['group.one'] ? one : fallback.other);
-  return groupTerms(one, other, asGender(t['group.gender']) ?? fallback.gender, t['group.compound'] ?? fallback.compound);
+  // Ein eigener Begriff ohne gültiges Geschlecht gilt als sächlich (wie config.Club.env_group auf dem Server)
+  const gender = asGender(t['group.gender']) ?? (t['group.one'] ? 'n' : fallback.gender);
+  return groupTerms(one, other, gender, t['group.compound'] ?? fallback.compound);
 }
 
 /**

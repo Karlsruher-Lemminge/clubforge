@@ -316,9 +316,9 @@ CATALOG: dict[str, Entry] = {
     "OccurrenceDeleted": Entry("events:read", "Einzeltermin gelöscht", _occurrence),
     "CommitmentChanged": Entry("events:read", "Zusage geändert (Person, Status, Zahl der Gäste)", _commitment),
     "NewsPublished": Entry("news:read", "Neuigkeit veröffentlicht", _news),
-    "RudelMemberJoined": Entry("members:read", "Mitglied einem Rudel beigetreten", _rudel_member),
-    "RudelMemberAdded": Entry("members:read", "Mitglied zu einem Rudel hinzugefügt", _rudel_member),
-    "RudelMemberLeft": Entry("members:read", "Mitglied hat ein Rudel verlassen", _rudel_member),
+    "RudelMemberJoined": Entry("members:read", "Mitglied {a.dat} beigetreten", _rudel_member),
+    "RudelMemberAdded": Entry("members:read", "Mitglied zu {a.dat} hinzugefügt", _rudel_member),
+    "RudelMemberLeft": Entry("members:read", "Mitglied hat {a.acc} verlassen", _rudel_member),
     "ExtensionAction": Entry(None, "Knopf in einem eigenen Anzeige-Baustein gedrückt", _action),
 }
 

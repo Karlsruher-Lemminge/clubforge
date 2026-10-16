@@ -12,8 +12,8 @@ werden beim nächsten Abgleich überschrieben.
 | Termin | Kalender |
 |---|---|
 | Sichtbarkeit „Verein“ | gemeinsamer Kalender |
-| Termin eines **offenen** Rudels | nur wenn zugeordnet: Kalender des Rudels, sonst der seiner Abteilung; sonst gar nicht |
-| Termin eines Rudels „auf Anfrage“ oder eines privaten Rudels | **nie** |
+| Termin einer **offenen** Gruppe | nur wenn zugeordnet: Kalender der Gruppe, sonst der ihrer Abteilung; sonst gar nicht |
+| Termin einer Gruppe „auf Anfrage“ oder einer privaten Gruppe | **nie** |
 | privater Termin | **nie** |
 
 Übertragen werden Titel (bei Absage mit „ABGESAGT: “ davor), Beginn und Ende mit Zeitzone (ganztägige Termine als
@@ -23,12 +23,12 @@ ganze Tage), Ort, eine gekürzte Beschreibung, ein Link zum Termin in der App un
 
 **Nie** übertragen werden: wer zugesagt hat, Kommentare, Gäste, Mitfahrten, Nachrichten, Telefonnummern oder sonst
 irgendetwas über einzelne Personen. Ein Termin, der gelöscht wird oder nicht mehr zu einem Kalender passt (z. B. weil
-das Rudel privat wird), wird auch in Google gelöscht, auch wenn er schon vorbei ist. Neu übertragen und aktualisiert
+die Gruppe privat wird), wird auch in Google gelöscht, auch wenn er schon vorbei ist. Neu übertragen und aktualisiert
 werden die Termine im Planungsfenster der App (etwa ein Jahr voraus); vergangene Termine bleiben sonst in Google, wie
 sie sind.
 
-Rudel-Termine landen **nie automatisch** im gemeinsamen Kalender: In der App sehen sie nur die Mitglieder des Rudels.
-Wer sie in Google haben möchte, ordnet dem Rudel oder seiner Abteilung ausdrücklich einen Kalender zu.
+Gruppen-Termine landen **nie automatisch** im gemeinsamen Kalender: In der App sehen sie nur die Mitglieder der Gruppe.
+Wer sie in Google haben möchte, ordnet der Gruppe oder ihrer Abteilung ausdrücklich einen Kalender zu.
 
 ## Einrichten
 
@@ -51,7 +51,7 @@ Ihr braucht ein Google-Konto mit Zugriff auf die Kalender des Vereins und etwa 1
      Adresse des Dienstkontos; den Schlüssel selbst zeigt die App nie wieder an.
    - Die Kalender-ID des **gemeinsamen Kalenders** eintragen (leer lassen, wenn Vereinstermine nicht übertragen werden
      sollen).
-   - Optional für einzelne **Abteilungen** oder **offene Rudel** einen eigenen Kalender zuordnen; nur dann gehen
+   - Optional für einzelne **Abteilungen** oder **offene Gruppen** einen eigenen Kalender zuordnen; nur dann gehen
      deren Termine nach Google.
    - **Abgleich einschalten.** Binnen etwa einer Minute erscheinen die Termine in Google.
 
@@ -61,7 +61,7 @@ erneut (1, 5, 30 Minuten, dann alle 2 Stunden).
 
 ## Wie der Abgleich läuft
 
-- Jede Änderung an einem Termin oder Rudel stellt die betroffenen Termine in eine Warteschlange; der `worker` arbeitet
+- Jede Änderung an einem Termin oder einer Gruppe stellt die betroffenen Termine in eine Warteschlange; der `worker` arbeitet
   sie in einem eigenen Faden ab (binnen etwa einer Minute), damit ein langsames Google Benachrichtigungen und Mails nicht
   aufhält.
 - Ist Google oder der Zugang gestört (Netz, Schlüssel ungültig, Google meldet einen Fehler auf seiner Seite), bricht der
@@ -102,7 +102,7 @@ Wer `CF_SECRET_KEY` wechselt, muss den Schlüssel danach in der App neu hinterle
 ## Datenschutz
 
 Google ist bei diesem Modul ein weiterer Empfänger. Übertragen werden nur Termindaten, die ohnehin für den ganzen
-Verein oder ein offenes Rudel gedacht sind, keine Daten über Personen. Wer den Kalender öffentlich macht oder auf der
+Verein oder eine offene Gruppe gedacht sind, keine Daten über Personen. Wer den Kalender öffentlich macht oder auf der
 Website einbindet, macht diese Termine öffentlich; das entscheidet der Verein. Hinweise zur Auftragsverarbeitung mit
 Google Workspace gehören in das Verzeichnis der Verarbeitungstätigkeiten des Vereins (siehe
 [Datenschutz](datenschutz.md)).

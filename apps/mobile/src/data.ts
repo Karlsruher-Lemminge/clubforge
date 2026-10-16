@@ -358,7 +358,7 @@ export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | '
   }
 }
 
-export const chatSubtitle = (c: Pick<ChatRow, 'kind' | 'rudel_name' | 'event_start'>, group = 'Rudel') =>
+export const chatSubtitle = (c: Pick<ChatRow, 'kind' | 'rudel_name' | 'event_start'>, group: string) =>
   c.kind === 'topic' ? `Thema in ${c.rudel_name ?? group}` : c.kind === 'event' && c.event_start ? `Termin ${fmtDay(c.event_start)} ${fmtTime(c.event_start)}` : null;
 
 export interface NotificationRow {

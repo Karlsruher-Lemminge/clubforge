@@ -8,7 +8,7 @@
   Mitgliederquelle. Der Abgleich legt Mitglieder an, gleicht sie an, deaktiviert Ausgetretene (mit Probelauf und
   Löschschutz) und auf Wunsch die Konten in Zitadel. Siehe [Mitgliederquelle](mitgliederquelle.md).
 - **Ohne Quelle** legt `deploy/admin.sh` eine Person pro Aufruf an, mit Einmalpasswort (siehe [Erster Login](erster-login.md)).
-- **Rudel „Alle Mitglieder“**: Die Datenbank-Migration 0013 legt es bei jeder Instanz an (offen, mit Kanal); jede neu angelegte Person
+- **Gruppe „Alle Mitglieder“**: Die Datenbank-Migration 0013 legt es bei jeder Instanz an (offen, mit Kanal); jede neu angelegte Person
   wird automatisch aufgenommen. Vereinsweite Termine hängen daran.
 - **Austritt**: Mit Quelle deaktiviert der nächste Abgleich die Person; ihre Sitzungen enden sofort, das Zitadel-Konto wird
   gesperrt. 30 Tage danach anonymisiert der Server die Person ([Datenschutz](datenschutz.md)). Ohne Quelle geht das über den Status des Mitglieds (`inactive`, `blocked`; ein inaktives Mitglied verliert beim

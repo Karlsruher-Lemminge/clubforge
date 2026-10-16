@@ -1,4 +1,4 @@
-"""Begriffe des Vereins in Sätzen („Rudel“, „Gruppe“ …); Spiegel von packages/core/src/terms.ts (gleiche Regeln).
+"""Begriffe des Vereins in Sätzen („Gruppe“, „Team“ …); Spiegel von packages/core/src/terms.ts (gleiche Regeln).
 
 Einzahl, Mehrzahl und Geschlecht (`n`, `f`, `m`) kommen aus der Konfiguration (`CLUB_GROUP_*`, Manifest `terms.de`);
 Artikel und Fälle bildet `Group`. Texte mit Platzhaltern (`{the.dat}`, `{one}`, `{compound}` …) setzt `fmt` ein.
@@ -27,9 +27,9 @@ def _genitive(noun: str, gender: str) -> str:
 
 @dataclass(frozen=True)
 class Group:
-    one: str = "Rudel"
-    other: str = "Rudel"
-    gender: str = "n"
+    one: str = "Gruppe"
+    other: str = "Gruppen"
+    gender: str = "f"
     compound_override: str = ""
 
     @property

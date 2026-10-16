@@ -1,6 +1,6 @@
 # clubforge
 
-Vereinsverwaltung für Sportvereine: Termine und Zusagen, Gruppen („Rudel“), Chat, Verzeichnis, Benachrichtigungen.
+Vereinsverwaltung für Sportvereine: Termine und Zusagen, Gruppen, Chat, Verzeichnis, Benachrichtigungen.
 Jeder Verein betreibt seinen eigenen Server; die Daten bleiben beim Verein. Open Source unter AGPL-3.0-or-later.
 
 Dieses Image enthält **alles in einem**: den Server (API und Worker), die Web-App und die Betriebsdateien (Compose,

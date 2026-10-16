@@ -172,7 +172,7 @@ Fremder Code läuft nur **außerhalb** der Instanz, beim Verein oder bei einem D
 | Punkt | Stand | Ziel |
 |---|---|---|
 | Instanz-Manifest | `server/clubforge/manifest.py`, gelesen in `packages/core/src/clubs.ts`. Werte aus der Datenbank (`club_setting`) vor ENV, dazu `unavailable`, `attachments`, `maps` und `legal` | erledigt |
-| Begriffe | alle sechs Grundbegriffe (Gruppe, Abteilung, Mitglied, Termin, Kanal, Thema) mit Einzahl, Mehrzahl und Geschlecht im Admin-Bereich (`club_config.TERM_KEYS`). Ohne Eintrag kommt „Gruppe“ weiter aus `CLUB_GROUP_*` mit dem Standard „Rudel“ in `config.py` | neutraler Standard auch für „Gruppe“ |
+| Begriffe | alle sechs Grundbegriffe (Gruppe, Abteilung, Mitglied, Termin, Kanal, Thema) mit Einzahl, Mehrzahl und Geschlecht im Admin-Bereich (`club_config.TERM_KEYS`). Ohne Eintrag kommt „Gruppe“ aus `CLUB_GROUP_*`, sonst gilt seit 0.2.1 auch hier der neutrale Standard „Gruppe“ (`terms.Group`, `DEFAULT_GROUP`) | erledigt |
 | Marke | Name, Farben, Logos und Favicon in der Datenbank (`club_asset`), auch für die Zitadel-Anmeldeseite; ENV und `deploy/branding/` sind Startwerte | erledigt |
 | Sportarten | Konfiguration im Admin-Bereich; Startwert für bestehende Instanzen aus Migration `0023`, Vereinswerte im Seed | erledigt |
 | Module | Schalter im Admin-Bereich, geprüft in App (`useModule`) und Server (`module_disabled`); `CF_MODULES` nur Startwert. Was technisch nicht geht (Anhänge ohne S3), steht im Manifest unter `unavailable` | erledigt; `integrations` und `gcal` kommen mit ihren Zweigen, standardmäßig aus |
