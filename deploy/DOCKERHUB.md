@@ -19,7 +19,7 @@ curl -fsSL  https://cygnusb.github.io/clubforge-site/install.sh.sha256
 sha256sum install.sh        # beide Prüfsummen vergleichen
 sudo bash install.sh \
   --app app.mein-verein.example --sync sync.mein-verein.example --login login.mein-verein.example \
-  --email vorstand@mein-verein.example --club "Mein Verein" --version 0.1.1
+  --email vorstand@mein-verein.example --club "Mein Verein" --version 0.2.0
 ```
 
 Der Installer richtet Docker, Firewall, ein Zertifikat von Let's Encrypt und ein tägliches verschlüsseltes Backup ein,
@@ -38,7 +38,7 @@ sudo -u clubforge /opt/clubforge/deploy/update.sh --rollback    # zurück auf di
 
 | Tag | Bedeutung |
 |---|---|
-| `0.1.1` | genau diese Version (für den Betrieb festlegen) |
+| `0.2.0` | genau diese Version (für den Betrieb festlegen) |
 | `0.1` | neueste Version 0.1.x |
 | `latest` | neueste Version ohne Vorabversionen |
 

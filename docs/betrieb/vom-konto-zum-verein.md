@@ -31,7 +31,7 @@ Dauer: etwa eine Stunde, davon die meiste Zeit Konto, DNS und Warten auf die DNS
 
 ```bash
 # Die Vorlagen stecken im Image; mit Docker auf eurem Rechner herausholen (kein Zugang zum Repository nötig):
-cid=$(docker create docker.io/cygnusbn/clubforge:0.1.1)
+cid=$(docker create docker.io/cygnusbn/clubforge:0.2.0)
 docker cp "$cid:/opt/clubforge/deploy/cloud" ./clubforge-cloud && docker rm "$cid"
 cd clubforge-cloud/hetzner
 cp terraform.tfvars.example terraform.tfvars
@@ -49,7 +49,7 @@ club_name      = "Radtreff Beispiel"
 ssh_public_key = "ssh-ed25519 AAAA… name@rechner"
 ssh_allowed_cidrs = ["203.0.113.7/32"]          # nur eure Adresse darf per SSH
 
-clubforge_version = "0.1.1"
+clubforge_version = "0.2.0"
 
 short_name     = "Radtreff"
 logo           = "https://mein-verein.de/logo-weiss.svg"    # für dunklen Grund

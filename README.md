@@ -5,7 +5,7 @@
 # clubforge
 
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.1.1-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.2.0-informational)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/Status-Pilot%20%2F%20in%20Entwicklung-orange)](#status)
 [![Docker Hub](https://img.shields.io/docker/v/cygnusbn/clubforge?label=Docker%20Hub&logo=docker&logoColor=white)](https://hub.docker.com/r/cygnusbn/clubforge)
 [![GHCR](https://img.shields.io/badge/GHCR-cygnusb%2Fclubforge-2496ED?logo=github&logoColor=white)](https://github.com/cygnusb/clubforge/pkgs/container/clubforge)
@@ -18,9 +18,14 @@
 ![Zitadel](https://img.shields.io/badge/Zitadel-OIDC-FF8F00)
 
 **clubforge** ist eine offline-fähige Vereins-App für iOS, Android und Web: Termine und Serien mit Zu- und
-Absagen und Warteliste, Gruppen („Rudel") mit Kanälen und Chats, Mitfahrten, Umfragen, Neuigkeiten,
-Benachrichtigungen und Suche, dazu ein Admin-Bereich für den Vorstand. Eine App für mehrere Vereine, aber jeder
-Verein betreibt seinen eigenen Server. Open Source unter AGPL-3.0-or-later.
+Absagen und Warteliste, Gruppen mit Kanälen und Chats, Mitfahrten, Umfragen, Neuigkeiten, Benachrichtigungen und
+Suche, dazu ein Admin-Bereich für den Vorstand. Eine App für mehrere Vereine, aber jeder Verein betreibt seinen
+eigenen Server. Open Source unter AGPL-3.0-or-later.
+
+Die Grundbegriffe heißen **Gruppe, Abteilung, Mitglied, Termin, Kanal und Thema**. Jeder Verein kann sie im
+Admin-Bereich umbenennen, etwa „Gruppe“ in „Team“ oder „Riege“; die App passt Einzahl, Mehrzahl und Artikel an.
+Ohne eigene Einstellung zeigt die App für Gruppen derzeit noch „Rudel“ (Standard aus dem Pilotverein); der neutrale
+Standard „Gruppe“ folgt.
 
 Webseite: <https://cygnusb.github.io/clubforge-site/> · Spezifikation: [docs/spec/](docs/spec/)
 
@@ -39,15 +44,15 @@ Für alle im Verein:
 
 - **Termine und Serien** mit Zusage, Absage, „vielleicht", Warteliste, Anmeldeschluss und Gästen; Teilnehmerliste als
   CSV für Verantwortliche
-- **Gruppen** (offen, auf Anfrage, privat) mit Mitgliedern, Terminen und Themen
+- **Gruppen** (offen, auf Anfrage, privat) mit Mitgliedern, Terminen, Kanal und Themen
 - **Chats**: direkt, in Gruppen und zu Terminen, mit Erwähnungen; selbstlöschende Nachrichten
 - **Mitfahrten** zu Terminen mit Fahrt-Chat
 - **Umfragen und Terminfindung** als Nachricht im Chat
 - **Neuigkeiten** an Verein oder Gruppen, geplant, angeheftet oder als „Wichtig" mit Mail an alle
 - **Anhänge**: Bilder, Dateien und GPX-Strecken mit Höhenprofil (optional, braucht S3)
 - **Karten** für Strecken und Vereinsorte, Kacheln vom eigenen Server (optional)
-- **Benachrichtigungen** per Push, E-Mail und Glocke, je Person einstellbar, dazu eine Mail-Zusammenfassung täglich
-  oder wöchentlich
+- **Benachrichtigungen** per Push (im Browser; native Push kommt mit den Store-Apps), E-Mail und Glocke, je Person
+  einstellbar, dazu eine Mail-Zusammenfassung täglich oder wöchentlich
 - **Onboarding** beim ersten Login: Gruppen entdecken, Mitteilungen, Verhaltensregeln
 - **Offline zuerst**: lokale Datenbank, Änderungen laufen über eine Command-Warteschlange
 - **Suche** (BM25-Volltext), Mitgliederverzeichnis mit Freigabe pro Profilfeld, Kalender-Abo (iCal)
@@ -77,9 +82,15 @@ Pilotphase: läuft in einem Pilotverein, Funktionen und Schnittstellen ändern s
 stehen in [docs/spec/](docs/spec/) und werden im Code als „SPEC-v2 § x.y" zitiert; die Umsetzung folgt
 [docs/spec/docs/UMSETZUNG-B.md](docs/spec/docs/UMSETZUNG-B.md).
 
+Noch nicht da:
+
+- native Apps in App Store und Google Play (heute: Web-App im Browser, auch als installierbare PWA)
+- Oberfläche auf Englisch (heute nur Deutsch)
+- weitere Grenzen der aktuellen Version: [CHANGELOG, Bekannte Einschränkungen](CHANGELOG.md)
+
 ## Versionen
 
-Aktuelle Version: **0.1.1** (Datei [`VERSION`](VERSION), Änderungen im [CHANGELOG](CHANGELOG.md)). Die App zeigt ihre
+Aktuelle Version: **0.2.0** (Datei [`VERSION`](VERSION), Änderungen im [CHANGELOG](CHANGELOG.md)). Die App zeigt ihre
 und die Server-Version unter Profil › Über die App; der Server nennt sie unter `/api/v1/version`. Versionsregeln,
 Kompatibilität von App und Server sowie der Release-Ablauf: [docs/versionen.md](docs/versionen.md).
 
@@ -171,16 +182,23 @@ Firewall, Sicherheitsupdates und verschlüsselte tägliche Backups richtet der I
 curl -fsSLO https://cygnusb.github.io/clubforge-site/install.sh
 curl -fsSL  https://cygnusb.github.io/clubforge-site/install.sh.sha256 ; sha256sum install.sh    # Summen vergleichen
 sudo bash install.sh --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de \
-  --email vorstand@mein-verein.de --club "Mein Verein" --version 0.1.1
+  --email vorstand@mein-verein.de --club "Mein Verein" --version 0.2.0
 sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.de Vera Vorstand      # erste Admin-Person
 ```
 
-Vereinsname, Logo, Farben, Begriffe und die erste Admin-Person lassen sich gleich mitgeben
-(`--logo https://…/logo.svg --primary '#117733' --dark '#0a2a14' --group-one Gruppe … --admin-first Vera --admin-last Vorstand`) und später mit
-`deploy/branding.sh` ändern ([Vereinsmarke](docs/betrieb/vereinsmarke.md)). Das Image ist unabhängig vom Verein: Die Web-App liest Name, Farben,
-Logo und Begriffe zur Laufzeit aus dem Instanz-Manifest des Servers; die Anmeldeseite folgt demselben Design. Auf einem Hetzner-Server erprobt
-([Erprobt](docs/betrieb/erprobt.md)); Schritt für Schritt: [Vom leeren Konto zum Vereinsserver](docs/betrieb/vom-konto-zum-verein.md). Updates: `update.sh [--version X.Y.Z | --rollback]`. Entwickler können den Code per Git
-holen (`install.sh --ref v0.1.1 --repo URL`) und das Image selbst bauen (`docker build -t clubforge:dev .`).
+- **Vereinsmarke**: Name, Logo, Farben, Begriffe und die erste Admin-Person lassen sich gleich mitgeben
+  (`--logo https://…/logo.svg --primary '#117733' --group-one Team --group-other Teams --admin-first Vera …`).
+  Danach ändert man sie im Admin-Bereich der App oder mit `deploy/branding.sh` ([Vereinsmarke](docs/betrieb/vereinsmarke.md)).
+- **Anhänge** brauchen einen S3-Speicher; den kann der Installer gleich einrichten (`--s3-endpoint`, `--s3-bucket`,
+  `--s3-access-key` …) oder man trägt ihn später nach ([Anhänge](docs/betrieb/anhaenge.md)).
+- **Ein Image für alle**: Die Web-App liest Name, Farben, Logo und Begriffe zur Laufzeit aus dem Instanz-Manifest des
+  Servers; die Anmeldeseite folgt demselben Design.
+- **Updates**: `update.sh [--version X.Y.Z | --rollback]`, mit `--announce` sehen alle Geräte vorher ein
+  Wartungsfenster ([Updates](docs/betrieb/updates.md)).
+- Auf einem Hetzner-Server erprobt ([Erprobt](docs/betrieb/erprobt.md)); Schritt für Schritt:
+  [Vom leeren Konto zum Vereinsserver](docs/betrieb/vom-konto-zum-verein.md).
+- Entwickler können den Code per Git holen (`install.sh --ref v0.2.0 --repo URL`) und das Image selbst bauen
+  (`docker build -t clubforge:dev .`).
 
 Vorlagen für Hetzner Cloud, AWS und Google Cloud (OpenTofu/cloud-init) liegen in [`deploy/cloud/`](deploy/cloud/README.md).
 Die vollständige Anleitung für Vereins-Ehrenamtliche (Voraussetzungen, Kosten, DNS, Mail, Anhänge, Karten, Mitgliederquelle,
@@ -190,16 +208,18 @@ Backups und Restore, Updates und Wartung, Überwachung, Fehlerbehebung, Datensch
 ## Testpersonen
 
 Fiktiv, E-Mail-Domain `example.org`; angelegt von `deploy/zitadel/bootstrap.py` (Login) und
-`server/clubforge/seed.py` (Daten im Testverein mit 400 Mitgliedern, 100 Rudeln, 100.000 Nachrichten).
+`server/clubforge/seed.py` (Daten im Testverein mit 400 Mitgliedern, 100 Gruppen, 100.000 Nachrichten).
 
 | Person | E-Mail | Rolle im Testverein |
 |---|---|---|
-| Ada Admin | `ada.admin@example.org` | Vereinsadmin, Admin im Rudel „Orga Kasse" |
-| Tom Trainer | `tom.trainer@example.org` | Rudel-Admin Schwimmen, verantwortlich für Trainings |
-| Mia Mitglied | `mia.mitglied@example.org` | normales Mitglied in 8 Rudeln |
-| Pia Privat | `pia.privat@example.org` | nur Rudel „Orga Kasse", zu einem privaten Termin eingeladen |
+| Ada Admin | `ada.admin@example.org` | Vereins-Admin, Admin in der Gruppe „Orga Kasse" |
+| Tom Trainer | `tom.trainer@example.org` | Gruppen-Admin Schwimmen, verantwortlich für Trainings |
+| Mia Mitglied | `mia.mitglied@example.org` | normales Mitglied in 8 Gruppen |
+| Pia Privat | `pia.privat@example.org` | nur in der Gruppe „Orga Kasse", zu einem privaten Termin eingeladen |
 | Ole Offline | `ole.offline@example.org` | Mitglied in Schwimmen und Rad (für Offline-/Sync-Tests) |
-| Eva Extern | `eva.extern@example.org` | in keinem Rudel (sieht nur Vereinsweites) |
+| Eva Extern | `eva.extern@example.org` | in keiner Gruppe (sieht nur Vereinsweites) |
+
+Im Testverein heißen Gruppen „Rudel“ (derzeitiger Standard, siehe oben).
 
 ## Mitmachen
 

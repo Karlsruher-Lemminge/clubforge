@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.2.0] - 2026-10-16
+
 Eine große Erweiterung für den Vereinsalltag: Mitfahrten, Umfragen, Neuigkeiten, Anhänge und Karten, Moderation, eine
 Verwaltung für Vereins-Admins, der Abgleich mit easyVerein, Datenschutz-Funktionen und Integrationen. Vor dem Update
 bitte [Von 0.1.x auf 0.2.0](docs/betrieb/updates.md#von-01x-auf-020) lesen.
@@ -243,8 +245,6 @@ Im Web in der Seitenleiste, in der App unter Profil › Verwaltung:
 - Wird das Teilnehmerlimit eines Termins erhöht, rücken Wartende jetzt nach.
 - Bei Terminen mit „Teilnehmerliste nur für Verantwortliche“ griff das Teilnehmerlimit nicht, die Warteliste rückte
   nicht nach und die Belegung zeigte falsche Zahlen, wenn ein Mitglied ohne Verantwortung zu- oder absagte.
-- Meldete man ein Bild aus der Großansicht, verschwanden Großansicht und Melde-Dialog manchmal, bevor die Bestätigung
-  erschien (das gemeldete Bild wird für einen selbst ausgeblendet und nahm den Dialog mit).
 - Ohne Standard für den Anmeldeschluss ließ sich kein Termin anlegen. Der Server nimmt jetzt auch einen leeren
   Anmeldeschluss an (ältere Apps schicken ihn) und setzt dann den Vereinsstandard bzw. keinen.
 
@@ -301,6 +301,8 @@ Im Web in der Seitenleiste, in der App unter Profil › Verwaltung:
 - Hetzner Object Storage und Google-Kalender sind nur gegen Test-Dienste geprüft.
 - Das Protokoll der Commands (`command_log`) hat noch keine Löschfrist.
 - Die App gibt es nur auf Deutsch.
+- Meldungen laufen über die Warteschlange: Lehnt der Server eine Meldung ab (schon gemeldet, Tageslimit erreicht),
+  zeigt die App trotzdem „Danke“.
 
 ## [0.1.1] - 2026-10-14
 
@@ -380,6 +382,7 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.1.1...HEAD
+[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/cygnusb/clubforge/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/cygnusb/clubforge/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cygnusb/clubforge/releases/tag/v0.1.0
