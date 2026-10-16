@@ -15,7 +15,7 @@ import { Button, Card, Group, ListRow, Section, Text } from './kit';
 import { Markdown } from './markdown';
 import { useTheme } from './theme';
 
-type Shown = ExtBlock & { id: string; namespace: string };
+type Shown = ExtBlock & { id: string; namespace: string; source: string };
 
 function Block({ b, testID }: { b: Shown; testID: string }) {
   const t = useTheme();
@@ -61,7 +61,7 @@ function Block({ b, testID }: { b: Shown; testID: string }) {
           {b.link ? <Button testID={`${testID}-link`} kind="secondary" label={b.link.label} onPress={() => void Linking.openURL(b.link!.url)} /> : null}
         </View>
       ) : null}
-      <Text style={{ fontSize: FS.xs, color: t.muted }}>Integration „{b.namespace}“</Text>
+      <Text style={{ fontSize: FS.xs, color: t.muted }}>Integration „{b.source}“</Text>
     </Card>
   );
 }
@@ -109,7 +109,7 @@ export function ExtMenu() {
           key={m.id}
           testID={`ext-menu-${m.id}`}
           title={m.title}
-          subtitle={`Integration „${m.namespace}“, öffnet ${hostOf(m.url)}`}
+          subtitle={`Integration „${m.source}“, öffnet ${hostOf(m.url)}`}
           chevron={false}
           trailing={<ChevronRight size={18} color={t.muted} strokeWidth={1.8} />}
           onPress={() => void Linking.openURL(m.url)}

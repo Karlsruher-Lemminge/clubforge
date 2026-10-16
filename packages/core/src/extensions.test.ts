@@ -92,6 +92,14 @@ describe('Anzeige-Bausteine', () => {
     expect(extMenus(rows).map((m) => m.title)).toEqual(['Plan']);
   });
 
+  it('nennt als Herkunft den Namen des Dienstkontos, ohne ihn den Namespace', () => {
+    const named = { ...row('ui.card', { v: 1, title: 'Belegung' }), source_name: 'Hallenbelegung (fiktiv)' };
+    const menu = { ...row('ui.menu', { v: 1, title: 'Plan', url: 'https://example.org' }), source_name: 'Hallenplan' };
+    expect(extBlocks([named, row('ui.card', { v: 1, title: 'Alt' })], 'ui.card').map((b) => b.source)).toEqual(['halle', 'Hallenbelegung (fiktiv)']);
+    expect(extMenus([menu])[0].source).toBe('Hallenplan');
+    expect(extMenus([{ ...menu, source_name: null }])[0].source).toBe('halle');
+  });
+
   it('rechnet die Zeilen-ID wie der Server', () => {
     // python: stable("extension_record", "halle", "ui.card", "verein")
     expect(extRecordId('halle', 'ui.card', 'verein')).toBe('2202cf7d-876d-54bd-b67f-facefff041d2');

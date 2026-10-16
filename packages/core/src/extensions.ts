@@ -53,6 +53,8 @@ export interface ExtRecordRow {
   owner_type: string;
   owner_id: string | null;
   data: string | null;
+  /** Name des Dienstkontos (Migration 0033); fehlt bei Zeilen von älteren Servern */
+  source_name?: string | null;
 }
 
 /** ID einer Zeile wie `integrations.record_id`: Namespace, Typ und Schlüssel bestimmen sie. */
@@ -134,25 +136,28 @@ export function parseExtMenu(data: string | Record<string, unknown> | null): Ext
   return title && url ? { v: 1, title, url, order: order(d.order) } : null;
 }
 
+/** Herkunft für die Anzeige: Name des Dienstkontos, sonst der Namespace */
+const sourceOf = (r: ExtRecordRow): string => r.source_name || r.namespace;
+
 /** Zeilen eines Typs auslesen und sortieren (Reihenfolge, dann Titel); Ungültiges fällt weg. */
-export function extBlocks(rows: ExtRecordRow[], type: 'ui.card' | 'ui.section'): (ExtBlock & { id: string; namespace: string })[] {
+export function extBlocks(rows: ExtRecordRow[], type: 'ui.card' | 'ui.section'): (ExtBlock & { id: string; namespace: string; source: string })[] {
   return rows
     .filter((r) => r.type === type)
     .map((r) => {
       const b = parseExtBlock(r.data);
-      return b ? { ...b, id: r.id, namespace: r.namespace } : null;
+      return b ? { ...b, id: r.id, namespace: r.namespace, source: sourceOf(r) } : null;
     })
-    .filter((b): b is ExtBlock & { id: string; namespace: string } => !!b)
+    .filter((b): b is ExtBlock & { id: string; namespace: string; source: string } => !!b)
     .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'de'));
 }
 
-export function extMenus(rows: ExtRecordRow[]): (ExtMenu & { id: string; namespace: string })[] {
+export function extMenus(rows: ExtRecordRow[]): (ExtMenu & { id: string; namespace: string; source: string })[] {
   return rows
     .filter((r) => r.type === 'ui.menu')
     .map((r) => {
       const m = parseExtMenu(r.data);
-      return m ? { ...m, id: r.id, namespace: r.namespace } : null;
+      return m ? { ...m, id: r.id, namespace: r.namespace, source: sourceOf(r) } : null;
     })
-    .filter((m): m is ExtMenu & { id: string; namespace: string } => !!m)
+    .filter((m): m is ExtMenu & { id: string; namespace: string; source: string } => !!m)
     .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'de'));
 }

@@ -49,7 +49,7 @@ test('Integrationen: Ada legt ein Dienstkonto an, das Konto schreibt per API ein
   const shown = b.page.locator('[data-testid^="ext-card-"]', { hasText: title });
   await expect(shown).toBeVisible({ timeout: 60_000 });
   await expect(shown).toContainText('Freie Hallen');
-  await expect(shown).toContainText(`Integration „${ns}“`);
+  await expect(shown).toContainText(`Integration „${name}“`); // Name des Dienstkontos, nicht der Namespace
   await shown.locator('[data-testid$="-button"]').click();
   await expect(shown.locator('[data-testid$="-button"]')).toHaveText('Gesendet');
   await expect(b.page.getByTestId('pending')).toHaveCount(0, { timeout: 30_000 });

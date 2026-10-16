@@ -298,6 +298,30 @@ def test_records_reach_the_device(client):
     assert json.loads(row["data"])["title"] == "Nur Pia" and "aud_members" not in row
 
 
+def test_device_sees_the_account_name_and_follows_a_rename(client, owner):
+    """Die App nennt die Herkunft mit dem Namen des Dienstkontos (Migration 0033), nicht dem Namespace. Umbenennen zieht
+    nach; sonst kommt nichts vom Konto aufs Gerät."""
+    name = f"Pytest Halle {TAG}"
+    aid, token = account(client, [f"ext:write:{NS}"], name=name)
+    assert put(client, token, "quelle", data=card("Pytest-Quelle")).status_code == 200
+    rid = str(record_id(NS, "ui.card", "quelle"))
+    _, data = sync_until(POWERSYNC, token_for(MIA), lambda r, _: rid in r["extension_record"])
+    row = data["extension_record"][rid]
+    assert row["source_name"] == name
+    assert not {"account_id", "scopes", "rudel_id", "disabled_at", "created_by"} & row.keys()
+
+    renamed = f"Pytest Hallenplan {TAG}"
+    assert admin(client, "PATCH", f"/accounts/{aid}", json={"name": renamed}).status_code == 200
+    assert one(owner, "SELECT source_name FROM extension_record WHERE id = :id", id=rid).source_name == renamed
+    _, data = sync_until(POWERSYNC, token_for(MIA),
+                         lambda _, d: d.get("extension_record", {}).get(rid, {}).get("source_name") == renamed)
+    assert data["extension_record"][rid]["source_name"] == renamed
+
+    # Konto gelöscht: der zuletzt bekannte Name bleibt an der Zeile
+    assert admin(client, "DELETE", f"/accounts/{aid}").status_code == 200
+    assert one(owner, "SELECT source_name FROM extension_record WHERE id = :id", id=rid).source_name == renamed
+
+
 # ---------------------------------------------------------------- Benachrichtigungen
 
 

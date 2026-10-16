@@ -86,6 +86,10 @@ und 2 MB (sonst `422 namespace_full`), Namespace `^[a-z][a-z0-9-]{1,39}$`, Typ `
 entfernt; nach 30 Tagen löscht clubforge sie endgültig. Wird der Besitzer gelöscht (Termin, Einzeltermin), gehen seine
 Einträge mit. Admins können unter **Integrationen › Erweiterungsdaten** alle Einträge eines Namespace löschen.
 
+Als Herkunft zeigt die App unter Karten, Abschnitten und Menüeinträgen den Namen des Dienstkontos („Integration
+„Hallenbelegung““). Wer den Eintrag sieht, sieht also auch diesen Namen; benennt ein Admin das Konto um, ändert er
+sich in der App mit. Weitere Angaben des Kontos (Rechte, Gruppe, Tokens) kommen nicht aufs Gerät.
+
 Eigene Typen (alles ohne `ui.`) speichert clubforge nur, die App zeigt sie nicht an.
 
 ### Anzeige-Bausteine (Version 1)
