@@ -59,6 +59,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Fehlerliste oder „Fehler 500“. Das gilt auch beim Datenexport.
 - `deploy/gen-env.sh` gab beim Anlegen der `.env` die Meldung „legal: Kommando nicht gefunden“ aus (Backticks in einem
   Kommentar). Die erzeugte `.env` war davon nicht betroffen.
+- **Erster Start auf einem Gerät:** Bis die Daten zum ersten Mal geladen sind, zeigt der Kalender „Deine Daten werden
+  geladen …“ statt „keine Termine“. Danach erschien gelegentlich die Begrüßung, obwohl man die Einführung schon
+  erledigt hatte; das passiert nicht mehr.
 
 ## [0.2.0] - 2026-10-16
 
