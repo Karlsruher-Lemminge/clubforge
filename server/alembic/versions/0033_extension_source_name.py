@@ -16,7 +16,7 @@ Revision ID: 0033
 from alembic import op
 
 revision = "0033"
-down_revision = "0031"  # 0032 ist für feat/terminvorschau reserviert; der Integrator kettet um
+down_revision = "0032"
 
 UP = """
 ALTER TABLE extension_record ADD COLUMN source_name text;
