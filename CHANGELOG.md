@@ -15,6 +15,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   (`deploy/branding.sh`, schreibt `CLUB_GROUP_*` in `deploy/.env`). Ein dort schon gesetzter Begriff gilt unverändert
   weiter.
 
+### Behoben
+- `deploy/gen-env.sh` gab beim Anlegen der `.env` die Meldung „legal: Kommando nicht gefunden“ aus (Backticks in einem
+  Kommentar). Die erzeugte `.env` war davon nicht betroffen.
+
 ## [0.2.0] - 2026-10-16
 
 Eine große Erweiterung für den Vereinsalltag: Mitfahrten, Umfragen, Neuigkeiten, Anhänge und Karten, Moderation, eine
