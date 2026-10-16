@@ -17,7 +17,9 @@ import {
   setProfileVisibility,
   validateField,
   VISIBILITY_LABEL,
+  fmtDay,
   fmtTerms,
+  fmtTime,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useEffect, useState } from 'react';
@@ -262,7 +264,7 @@ export default function EditProfile() {
                   testID="consent-entry"
                   title={`${FIELD_LABEL[e.field as ProfileField] ?? e.field}: ${fmtTerms(VISIBILITY_LABEL[e.old_visibility], g)} → ${fmtTerms(VISIBILITY_LABEL[e.new_visibility], g)}`}
                   titleStyle={{ fontSize: FS.sm }}
-                  subtitle={new Date(e.at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}
+                  subtitle={`${fmtDay(e.at)}, ${fmtTime(e.at)} Uhr`}
                 />
               ))}
             </Group>

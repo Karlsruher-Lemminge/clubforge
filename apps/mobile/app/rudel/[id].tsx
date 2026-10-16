@@ -116,7 +116,7 @@ export default function RudelPage() {
               {rudel.name}
             </Text>
             <Text testID="rudel-meta" style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>
-              {[rudel.department_name, VISIBILITY[rudel.visibility].label, `${rudel.member_count} ${M.other}`].filter(Boolean).join(', ')}
+              {[rudel.department_name, VISIBILITY[rudel.visibility].label, `${rudel.member_count} ${rudel.member_count === 1 ? M.one : M.other}`].filter(Boolean).join(', ')}
             </Text>
           </View>
           {archived ? <StatusPill testID="rudel-archived-pill" label="Archiviert" color={t.declined} /> : null}
