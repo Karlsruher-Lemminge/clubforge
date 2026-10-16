@@ -23,6 +23,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 
+import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useIsClubAdmin, useMemberSearch } from '../../src/data';
 import { errorText } from '../../src/online';
@@ -61,6 +62,7 @@ function download(name: string, content: string) {
 export default function MemberSourceAdmin() {
   const t = useTheme();
   const g = useTerms();
+  const { member: M, department: D } = useAllTerms();
   const { auth } = useSession();
   const admin = useIsClubAdmin();
   const [state, setState] = useState<SourceState | null>(null);
@@ -171,7 +173,7 @@ export default function MemberSourceAdmin() {
     <DetailScreen
       testID="member-source-admin"
       title="Mitgliederquelle"
-      subtitle="Woher die Mitglieder kommen: Name, Status, Adressen und Abteilungen pflegt die Quelle, nicht die App."
+      subtitle={`Woher die ${M.other} kommen: Name, Status, Adressen und ${D.other} pflegt die Quelle, nicht die App.`}
       back="/admin"
     >
       <View style={{ maxWidth: 820, gap: 20 }}>
@@ -190,9 +192,9 @@ export default function MemberSourceAdmin() {
           />
           <Text style={{ fontSize: FS.sm, color: t.muted }}>
             {kind === 'none'
-              ? 'Mitglieder kommen nur über die Verwaltung (Einladung, Kommandozeile).'
+              ? `${M.other} kommen nur über die Verwaltung (Einladung oder durch die Technik).`
               : kind === 'csv'
-                ? 'Die Datei enthält alle Mitglieder. Wer fehlt, wird deaktiviert; mehr als 5 % nur nach Bestätigung.'
+                ? `Die Datei enthält alle ${M.other}. Wer fehlt, wird deaktiviert; mehr als 5 % nur nach Bestätigung.`
                 : 'Stündlicher Abgleich mit easyVerein. Das Token erneuert der Server selbst, bevor es abläuft.'}
           </Text>
           {kind === 'easyverein' ? (
@@ -216,8 +218,8 @@ export default function MemberSourceAdmin() {
           ) : null}
           {kind !== 'none' ? (
             <>
-              <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>Abteilungen</Text>
-              <Text style={{ fontSize: FS.sm, color: t.muted }}>Gruppe bzw. Abteilung in der Quelle (Name oder Kürzel) → Abteilung im Verein. Abteilungs-{g.other} folgen automatisch.</Text>
+              <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{D.other}</Text>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>Gruppe bzw. Abteilung in der Quelle (Name oder Kürzel) → {D.one} im Verein. {g.other} {D.the.gen} folgen automatisch.</Text>
               {mapping.map(([key, dept], i) => (
                 <View key={i} style={{ gap: 6 }}>
                   <TextField
@@ -239,7 +241,7 @@ export default function MemberSourceAdmin() {
               <SwitchRow
                 testID="ms-provision"
                 label="Anmeldung vorbereiten (Zitadel)"
-                help="Legt für jedes Mitglied ein Konto mit der Adresse höchster Priorität an, sperrt es beim Austritt und entsperrt es beim Wiedereintritt."
+                help={`Legt für jedes ${M.one} ein Konto mit der Adresse höchster Priorität an, sperrt es beim Austritt und entsperrt es beim Wiedereintritt.`}
                 value={provision}
                 onChange={setProvision}
               />
@@ -320,7 +322,7 @@ export default function MemberSourceAdmin() {
               <SwitchRow
                 testID="ms-confirm"
                 label={`Ich bestätige ${stats?.deactivated} Deaktivierungen`}
-                help={`Löschschutz: Erlaubt sind ohne Bestätigung ${stats?.deactivate_limit} (5 % von ${stats?.active_before} aktiven Mitgliedern).`}
+                help={`Löschschutz: Erlaubt sind ohne Bestätigung ${stats?.deactivate_limit} (5 % der ${stats?.active_before} aktiven ${M.other}).`}
                 value={confirm}
                 onChange={setConfirm}
               />
@@ -364,6 +366,7 @@ export default function MemberSourceAdmin() {
 
 function RunReport({ run }: { run: SyncRun }) {
   const t = useTheme();
+  const D = useAllTerms().department;
   const s = run.stats;
   const rep = run.report ?? {};
   return (
@@ -379,7 +382,7 @@ function RunReport({ run }: { run: SyncRun }) {
         </Text>
       ) : null}
       {rep.unmapped_groups?.length ? (
-        <Text style={{ fontSize: FS.sm, color: t.muted }}>Ohne Zuordnung zu einer Abteilung: {rep.unmapped_groups.join(', ')}</Text>
+        <Text style={{ fontSize: FS.sm, color: t.muted }}>Ohne Zuordnung zu {D.a.dat}: {rep.unmapped_groups.join(', ')}</Text>
       ) : null}
       {rep.errors?.length ? (
         <Group>
@@ -427,6 +430,7 @@ function RunReport({ run }: { run: SyncRun }) {
 
 function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; onResolve: (member: string, reason: string) => Promise<void> }) {
   const t = useTheme();
+  const M = useAllTerms().member;
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [member, setMember] = useState<{ id: string; name: string } | null>(null);
@@ -443,7 +447,7 @@ function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; o
       />
       {open ? (
         <View style={{ gap: 8 }}>
-          <TextField testID={`ms-conflict-search-${c.id}`} label="Mitglied suchen" value={search} onChangeText={setSearch} maxLength={80} />
+          <TextField testID={`ms-conflict-search-${c.id}`} label={`${M.one} suchen`} value={search} onChangeText={setSearch} maxLength={80} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {(search.trim().length >= 2 ? found.slice(0, 8) : []).map((m) => (
               <Chip key={m.id} label={m.display_name} selected={member?.id === m.id} onPress={() => setMember({ id: m.id, name: m.display_name })} />
@@ -452,7 +456,7 @@ function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; o
           <TextField testID={`ms-conflict-reason-${c.id}`} label="Begründung" help="Wird mit der Zuordnung protokolliert." value={reason} onChangeText={setReason} maxLength={300} />
           <Button
             testID={`ms-conflict-resolve-${c.id}`}
-            label={member ? `Anmeldung ${member.name} zuordnen` : 'Mitglied wählen'}
+            label={member ? `Anmeldung ${member.name} zuordnen` : `${M.one} wählen`}
             disabled={busy || !member || reason.trim().length < 3}
             onPress={() => member && void onResolve(member.id, reason.trim())}
           />

@@ -17,7 +17,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Verständlichere Oberfläche:**
   - **Begriffe:** Die Begriffe des Vereins gelten jetzt auch dort, wo bisher fest „Termin“, „Mitglied“, „Abteilung“,
     „Kanal“ oder „Thema“ stand, etwa in den Reitern einer Gruppe, bei „Chat zum Termin“, „Termin anlegen“, in Filtern
-    und Leerzuständen.
+    und Leerzuständen, in den Einstellungen der Benachrichtigungen, in Mails und in den Hilfetexten der Verwaltung.
   - **Rückfrage:** Endgültige Aktionen fragen einmal nach: Ort löschen, Rolle löschen, Termin löschen, Wartung absagen
     und Google-Kalender-Zuordnung entfernen.
   - **Farbauswahl:** Die Vereinsfarben lassen sich im Browser mit einer Farbauswahl wählen, nicht nur als Code eintippen.

@@ -55,7 +55,7 @@ export default function AdminHome() {
         <Group>
           <ListRow testID="admin-mitglieder" icon={Users} title={terms.member.other} subtitle="Suche, Rollen, Vereins-Admin, Sitzungen, Sperre" onPress={go('/admin/mitglieder')} />
           <ListRow testID="admin-struktur" icon={Users} title={`${terms.department.other}, Rollen und ${terms.group.other}`} subtitle="Benennen, sortieren, zuordnen" onPress={go('/admin/struktur')} />
-          <ListRow testID="admin-orte" icon={MapPin} title="Orte" subtitle="Vereinsorte für Termine und Fahrten" onPress={go('/admin/orte')} />
+          <ListRow testID="admin-orte" icon={MapPin} title="Orte" subtitle={`Vereinsorte für ${terms.event.other} und Fahrten`} onPress={go('/admin/orte')} />
           <ListRow testID="admin-suche" icon={Search} title="Suche" subtitle="Synonyme und Neuindizierung" onPress={go('/admin/suche')} />
           <ListRow testID="admin-wartung" icon={Wrench} title="Wartung und Hinweise" subtitle="Wartungsfenster und Systemhinweise für alle" onPress={go('/admin/wartung')} />
           <ListRow testID="admin-meldungen" icon={Flag} title="Meldungen und Verhaltensregeln" subtitle="Gemeldete Inhalte prüfen, Regeln pflegen" onPress={go('/admin/meldungen')} />
@@ -71,7 +71,7 @@ export default function AdminHome() {
             <ListRow testID="admin-integrations" icon={Plug} title="Integrationen" subtitle="Dienstkonten, Tokens und Webhooks für externe Werkzeuge" onPress={go('/admin/integrationen')} />
           ) : null}
           {gcal ? (
-            <ListRow testID="admin-gcal" icon={CalendarDays} title="Google-Kalender" subtitle="Termine in die Google-Kalender des Vereins übertragen" onPress={go('/admin/google-kalender')} />
+            <ListRow testID="admin-gcal" icon={CalendarDays} title="Google-Kalender" subtitle={`${terms.event.other} in die Google-Kalender des Vereins übertragen`} onPress={go('/admin/google-kalender')} />
           ) : null}
         </Group>
       </Section>

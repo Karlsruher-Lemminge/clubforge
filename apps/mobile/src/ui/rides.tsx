@@ -26,6 +26,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAllTerms } from '../club-config';
 import { type OccurrenceRow, ridePassengers, type RideRow, usePlaces, useRides } from '../data';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
@@ -106,13 +107,14 @@ function RideCard(props: {
 }) {
   const { r, me, open, busy } = props;
   const t = useTheme();
+  const E = useAllTerms().event;
   const mine = r.driver_id === me;
   const active = r.status === 'active';
   const full = r.taken >= r.seats;
   const people = ridePassengers(r);
   const [showPlace, setShowPlace] = useState(false);
   const hasPlace = r.place_lat !== null && r.place_lon !== null;
-  const state = r.status === 'cancelled' ? `Abgesagt${r.cancel_reason ? `: ${r.cancel_reason}` : ''}` : r.status === 'event_cancelled' ? 'Termin abgesagt' : null;
+  const state = r.status === 'cancelled' ? `Abgesagt${r.cancel_reason ? `: ${r.cancel_reason}` : ''}` : r.status === 'event_cancelled' ? `${E.one} abgesagt` : null;
   return (
     <View testID={`ride-${r.id}`} style={{ padding: 14, gap: 10, opacity: active ? 1 : 0.7 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

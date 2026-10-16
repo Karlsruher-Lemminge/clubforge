@@ -7,7 +7,7 @@ import { fmtDay, fmtTime } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { useClubConfig } from '../../src/club-config';
+import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
@@ -46,6 +46,7 @@ function parse(text: string): { groups: string[][]; bad: string | null } {
 
 export default function AdminSearch() {
   const t = useTheme();
+  const E = useAllTerms().event;
   const cfg = useClubConfig();
   const a = useAdminAction();
   const { auth } = useSession();
@@ -77,7 +78,7 @@ export default function AdminSearch() {
         </View>
       </Section>
       <Section title="Neuindizierung" testID="reindex">
-        <Hint>Baut die Suchindizes für Termine, Nachrichten und Neuigkeiten im Hintergrund neu auf, ohne die App zu blockieren. Nur nötig, wenn Treffer fehlen.</Hint>
+        <Hint>Baut die Suchindizes für {E.other}, Nachrichten und Neuigkeiten im Hintergrund neu auf, ohne die App zu blockieren. Nur nötig, wenn Treffer fehlen.</Hint>
         <View style={{ alignSelf: 'flex-start' }}>
           <Button
             testID="reindex-run"

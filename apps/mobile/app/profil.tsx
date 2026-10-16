@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Share, View } from 'react-native';
 
-import { useModule } from '../src/club-config';
+import { useAllTerms, useModule } from '../src/club-config';
 import { useBranding } from '../src/clubs/branding';
 import { useClubs } from '../src/clubs/context';
 import { useIsClubAdmin } from '../src/data';
@@ -24,6 +24,7 @@ interface IcalToken {
 
 export default function Profile() {
   const t = useTheme();
+  const { event: E, member: M } = useAllTerms();
   const admin = useIsClubAdmin();
   const ical = useModule('ical');
   const integrations = useModule('integrations');
@@ -169,7 +170,7 @@ export default function Profile() {
               testID="profile-admin-open"
               icon={Settings}
               title="Verwaltung"
-              subtitle="Nur für Vereins-Admins: Verein einstellen, Module, Mitglieder, Rollen und Orte."
+              subtitle={`Nur für Vereins-Admins: Verein einstellen, Module, ${M.other}, Rollen und Orte.`}
               onPress={() => router.push('/admin' as never)}
             />
             <ListRow
@@ -206,7 +207,7 @@ export default function Profile() {
               testID="profile-admin-deletion-requests"
               icon={Trash2}
               title="Löschanfragen"
-              subtitle="Anfragen „Konto und Daten löschen“ von Mitgliedern."
+              subtitle={`Anfragen „Konto und Daten löschen“ der ${M.other}.`}
               onPress={() => router.push('/admin/loeschanfragen')}
             />
             {gcal ? (
@@ -214,7 +215,7 @@ export default function Profile() {
                 testID="profile-admin-gcal"
                 icon={CalendarDays}
                 title="Google-Kalender"
-                subtitle="Termine automatisch in die Google-Kalender des Vereins übertragen."
+                subtitle={`${E.other} automatisch in die Google-Kalender des Vereins übertragen.`}
                 onPress={() => router.push('/admin/google-kalender' as never)}
               />
             ) : null}
@@ -226,7 +227,7 @@ export default function Profile() {
         {ical ? (
           <Section title="Kalender-Abo" testID="ical">
             <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-              Deine Termine in Apple, Google oder Outlook Kalender. Der Link ist geheim: Wer ihn kennt, sieht diese Termine.
+              Deine {E.other} in Apple, Google oder Outlook Kalender. Der Link ist geheim: Wer ihn kennt, sieht diese {E.other}.
             </Text>
             {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
             {!loaded ? null : !token ? (
@@ -238,7 +239,7 @@ export default function Profile() {
                   onChange={setMode}
                   options={[
                     { key: 'mine', label: 'Nur meine Zusagen', testID: 'ical-mode-mine' },
-                    { key: 'all', label: 'Alle meine Termine', testID: 'ical-mode-all' },
+                    { key: 'all', label: `Alle meine ${E.other}`, testID: 'ical-mode-all' },
                   ]}
                 />
                 <Text testID="ical-url" selectable style={{ fontSize: FS.xs, color: t.muted }}>
