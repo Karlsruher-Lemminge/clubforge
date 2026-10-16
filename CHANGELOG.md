@@ -6,7 +6,19 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Kalender erklärt, welche Termine er zeigt:** Oben im Kalender steht „Du siehst Termine des Vereins und deiner Gruppen
+  (N)“ mit „Weitere Gruppen entdecken“. Das öffnet eine Liste der offenen und „auf Anfrage“-Gruppen, denen man direkt
+  dort beitritt oder eine Anfrage schickt, ohne den Tab zu wechseln; nach dem Sync erscheinen die neuen Termine, auch
+  wenn der Beitritt offline begonnen wurde. Der Hinweis lässt sich wegklicken (je Gerät). Ohne eigene Gruppen oder bei
+  nur wenigen Terminen bleibt eine Erklärung mit Knopf stehen; gibt es nichts zum Beitreten, erscheint kein Hinweis.
+  Private Gruppen werden nie vorgeschlagen, die Rechte bleiben unverändert.
+
 ### Geändert
+- Ein Link auf einen Termin, den man nicht sehen darf, erklärt jetzt, dass Termine einer Gruppe nur ihre Mitglieder
+  sehen, und bietet das Beitreten an. Welche Gruppe es ist, verrät die Seite nicht.
+- Die Einführung sagt beim Schritt „Gruppen entdecken“, dass der Kalender Termine weiterer Gruppen erst nach dem Beitritt
+  zeigt.
 - **Neutrale Grundbegriffe als Standard:** Ohne eigene Einstellung heißen Gruppen jetzt „Gruppe“ bzw. „Gruppen“ statt
   „Rudel“, in App, Mails, Benachrichtigungen, Fehlermeldungen und der Verwaltung der Integrationen. Auch der
   Testverein nutzt die neutralen Begriffe.
