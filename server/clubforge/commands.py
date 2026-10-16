@@ -195,11 +195,17 @@ def reaction_set(conn: Connection, actor: UUID, cmd: ReactionSet) -> dict:
         raise Problem(404, "not_found", "Nachricht nicht gefunden")
     rid = stable("reaction", cmd.message_id, actor, cmd.emoji)
     if cmd.on:
+        # Höchstens eine Reaktion pro Person (Migration 0031): eine andere ersetzt die bisherige; der zuletzt
+        # angewendete Command gewinnt, auch wenn die Offline-Warteschlange Commands wiederholt
+        replaced = conn.execute(
+            text("""DELETE FROM message_reaction WHERE message_id = :m AND member_id = :a AND id <> :id
+                    RETURNING id"""), {"id": rid, "m": cmd.message_id, "a": actor}).first()
         inserted = conn.execute(
             text("""INSERT INTO message_reaction (id, message_id, member_id, emoji) VALUES (:id, :m, :a, :e)
                     ON CONFLICT DO NOTHING RETURNING id"""),
             {"id": rid, "m": cmd.message_id, "a": actor, "e": cmd.emoji}).first()
-        if inserted:
+        # Ein Wechsel ist keine neue Reaktion: sonst gäbe es je Wechsel einen weiteren Zustellauftrag
+        if inserted and not replaced:
             emit(conn, "ReactionAdded", "message", cmd.message_id, actor, {"emoji": cmd.emoji})
     else:
         conn.execute(text("DELETE FROM message_reaction WHERE id = :id"), {"id": rid})

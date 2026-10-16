@@ -448,7 +448,7 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 **F-CHAT-03: Nachrichten**
 - AK1: Text bis 4000 Zeichen mit **Markdown-light**: fett, kursiv, durchgestrichen, Links (automatisch erkannt), Listen, Zitat, Inline-Code. Kein HTML. Links bekommen eine Vorschau (Titel und Bild, serverseitig abgerufen, abschaltbar).
 - AK2: **Antworten**: Eine Nachricht kann sich auf eine frühere beziehen. Das Zitat wird angezeigt, und ein Tipp springt zur Originalnachricht.
-- AK3: **Reaktionen**: beliebige Emojis; Schnellauswahl der sechs meistgenutzten. Ein Tipp auf eine Reaktion zeigt, wer reagiert hat.
+- AK3: **Reaktionen**: beliebige Emojis; Schnellauswahl der sechs meistgenutzten. Ein Tipp auf eine Reaktion zeigt, wer reagiert hat. Höchstens eine Reaktion pro Person und Nachricht: Eine andere ersetzt die bisherige, ein Tipp auf dieselbe nimmt sie zurück (0.2.1).
 - AK4: **@Erwähnungen**:
   - Die Autovervollständigung schlägt Personen vor, die die Unterhaltung lesen können.
   - `@rudel` bzw. `@alle` gibt es nur mit `MENTION_ALL`.
@@ -569,7 +569,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 
 **F-NEWS-02: Neuigkeiten lesen**
 - AK1: Die Startseite zeigt angeheftete und die neuesten drei Neuigkeiten meiner Zielgruppen. Ein eigener Feed (über Start › „Alle Neuigkeiten“) lässt sich nach Rudeln filtern.
-- AK2: Reaktionen (Emojis) und Kommentare (als Unterhaltung, F-CHAT-01).
+- AK2: Reaktionen (Emojis, höchstens eine pro Person wie in F-CHAT-03 AK3) und Kommentare (als Unterhaltung, F-CHAT-01).
 - AK3: Neuigkeiten erscheinen im Mail-Digest (F-NOT-03).
 
 ### 3.10 Suche (`F-SRCH`)

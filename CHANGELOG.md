@@ -14,6 +14,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Verwaltung › Verein › Begriffe oder bei der Installation mit `--group-one Rudel --group-other Rudel --group-gender n`
   (`deploy/branding.sh`, schreibt `CLUB_GROUP_*` in `deploy/.env`). Ein dort schon gesetzter Begriff gilt unverändert
   weiter.
+- **Eine Reaktion pro Person:** Auf eine Nachricht oder eine Neuigkeit reagiert jede Person mit höchstens einem Emoji.
+  Ein anderes ersetzt das bisherige, ein zweiter Tipp auf dasselbe nimmt es zurück. Ein Wechsel benachrichtigt nicht
+  noch einmal. Bisherige Mehrfach-Reaktionen werden beim Update auf die jüngste reduziert.
 
 ### Behoben
 - `deploy/gen-env.sh` gab beim Anlegen der `.env` die Meldung „legal: Kommando nicht gefunden“ aus (Backticks in einem

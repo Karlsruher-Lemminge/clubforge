@@ -330,6 +330,31 @@ def test_comment_notifies_author(owner, client):
     assert {(r.member_id, r.rule_key) for r in got} == {(TOM, "chat_message")}
 
 
+def test_one_reaction_per_person(client, owner):
+    """Wie bei Nachrichten (0031): eine andere Reaktion ersetzt die bisherige, dieselbe nimmt sie zurück; der zuletzt
+    angewendete Command gewinnt, auch wiederholt."""
+    nid, r = create(TOM, client, publish="now")
+    ok(r)
+
+    def react(emoji: str, on: bool = True, key=None):
+        ok(cmd(client, MIA, "news.set_reaction", {"news_post_id": str(nid), "emoji": emoji, "on": on}, key=key))
+
+    def mine():
+        with owner.connect() as c:
+            return c.execute(text("SELECT id, emoji FROM news_reaction WHERE news_post_id = :n AND member_id = :m"),
+                             {"n": nid, "m": MIA}).all()
+
+    keys = {"👍": uuid7(), "🎉": uuid7()}
+    react("👍", key=keys["👍"])
+    react("🎉", key=keys["🎉"])
+    react("👍", key=keys["👍"])  # Wiederholung desselben Commands: schon angewendet
+    assert [(r.id, r.emoji) for r in mine()] == [(stable("news_reaction", nid, MIA, "🎉"), "🎉")]
+    react("👍")
+    assert [r.emoji for r in mine()] == ["👍"]
+    react("👍", on=False)
+    assert mine() == []
+
+
 def test_reactions_idempotent(client, owner):
     nid, r = create(TOM, client, publish="now")
     ok(r)

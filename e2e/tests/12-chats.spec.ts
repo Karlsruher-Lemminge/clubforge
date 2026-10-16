@@ -204,6 +204,35 @@ test('Nachrichten: Erwähnung, Antwort, Bearbeiten, Löschen', async ({ browser 
   for (const s of [mia, ole]) await s.ctx.close();
 });
 
+test('Reaktionen: höchstens eine pro Person, eine andere ersetzt sie, dieselbe nimmt sie zurück', async ({ browser }) => {
+  const mia = await openApp(browser, 'mia');
+  const ole = await openApp(browser, 'ole');
+  const text = `Reaktion bitte ${stamp()}`;
+  await openChannel(mia.page, 'Schwimmen Frühgruppe');
+  await say(mia.page, text);
+  await openChannel(ole.page, 'Schwimmen Frühgruppe');
+  const row = (page: Page) => page.getByTestId('msg-row').filter({ has: original(page, text) });
+
+  await original(ole.page, text).click();
+  await row(ole.page).getByTestId('reaction-👍').click();
+  await expect(row(ole.page).getByTestId('reaction-👍')).toHaveText('👍 1');
+  await expect(row(mia.page).getByTestId('reaction-👍')).toHaveText('👍 1', { timeout: 30_000 });
+
+  // Eine andere ersetzt die bisherige, auch lokal sofort (nie kurz zwei)
+  await original(ole.page, text).click();
+  await row(ole.page).getByTestId('reaction-❤️').click();
+  await expect(row(ole.page).getByTestId('reaction-❤️')).toHaveText('❤️ 1');
+  await expect(row(ole.page).getByTestId('reaction-👍')).toHaveCount(0);
+  await expect(row(mia.page).getByTestId('reaction-❤️')).toHaveText('❤️ 1', { timeout: 30_000 });
+  await expect(row(mia.page).getByTestId('reaction-👍')).toHaveCount(0);
+
+  // Dieselbe noch einmal nimmt sie zurück
+  await row(ole.page).getByTestId('reaction-❤️').click();
+  await expect(row(ole.page).getByTestId('reaction-❤️')).toHaveCount(0);
+  await expect(row(mia.page).getByTestId('reaction-❤️')).toHaveCount(0, { timeout: 30_000 });
+  for (const s of [mia, ole]) await s.ctx.close();
+});
+
 test('Kanal-Schreibrecht: „Alle Mitglieder“ schreibt nur der Vorstand', async ({ browser }) => {
   const mia = await openApp(browser, 'mia');
   const ada = await openApp(browser, 'ada');

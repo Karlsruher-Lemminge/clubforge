@@ -283,16 +283,18 @@ def news_delete(conn: Connection, actor: UUID, cmd: NewsRef) -> dict:
 
 
 def news_set_reaction(conn: Connection, actor: UUID, cmd: NewsReactionSet) -> dict:
-    """Offline-Command: idempotent über die stabile ID (Gerät und Server rechnen dieselbe)."""
+    """Offline-Command: idempotent über die stabile ID (Gerät und Server rechnen dieselbe). Höchstens eine Reaktion
+    pro Person (Migration 0031): eine andere ersetzt die bisherige, der zuletzt angewendete Command gewinnt."""
     if not conn.execute(text("SELECT 1 FROM news_post WHERE id = :n AND published"),
                         {"n": cmd.news_post_id}).first():  # RLS: nur sichtbare
         raise Problem(404, "not_found", "Neuigkeit nicht gefunden")
     rid = stable("news_reaction", cmd.news_post_id, actor, cmd.emoji)
     if cmd.on:
-        if not conn.execute(text("SELECT 1 FROM news_reaction WHERE id = :id"), {"id": rid}).first():
-            conn.execute(text("""INSERT INTO news_reaction (id, news_post_id, member_id, emoji)
-                                 VALUES (:id, :n, :a, :e)"""),
-                         {"id": rid, "n": cmd.news_post_id, "a": actor, "e": cmd.emoji})
+        conn.execute(text("DELETE FROM news_reaction WHERE news_post_id = :n AND member_id = :a AND id <> :id"),
+                     {"id": rid, "n": cmd.news_post_id, "a": actor})
+        conn.execute(text("""INSERT INTO news_reaction (id, news_post_id, member_id, emoji)
+                             VALUES (:id, :n, :a, :e) ON CONFLICT DO NOTHING"""),
+                     {"id": rid, "n": cmd.news_post_id, "a": actor, "e": cmd.emoji})
     else:
         conn.execute(text("DELETE FROM news_reaction WHERE id = :id"), {"id": rid})
     return {"id": str(rid), "on": cmd.on}

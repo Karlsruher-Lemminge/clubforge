@@ -656,7 +656,7 @@ const MessageItem = memo(
             <View style={[styles.line, { backgroundColor: t.accent }]} />
           </View>
         ) : null}
-        <View style={[styles.msgRow, mine && { flexDirection: 'row-reverse' }]}>
+        <View testID="msg-row" style={[styles.msgRow, mine && { flexDirection: 'row-reverse' }]}>
           {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} />}</View> : null}
           <View style={{ maxWidth: '80%', gap: 4, alignItems: mine ? 'flex-end' : 'flex-start' }}>
             {!mine && !grouped ? <Text style={{ color: t.text, fontWeight: '900', fontSize: FS.sm }}>{m.display_name}</Text> : null}
