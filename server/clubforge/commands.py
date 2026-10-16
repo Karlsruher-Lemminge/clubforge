@@ -30,7 +30,7 @@ from . import rides as ride_cmds
 from . import rudel as rudel_cmds
 from .auth import CurrentPrincipal
 from .db import tx
-from .errors import Problem
+from .errors import Problem, readable
 from .ids import stable, uuid7
 from .outbox import emit
 
@@ -258,7 +258,7 @@ def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID) -> tuple[i
     try:
         cmd = model.model_validate(payload)
     except ValidationError as e:
-        raise Problem(422, "invalid_command", str(e.errors(include_url=False))[:500]) from None
+        raise Problem(422, "invalid_command", readable(e.errors(include_url=False))[:500]) from None
     for attempt in range(3):
         try:
             with tx(actor) as conn:

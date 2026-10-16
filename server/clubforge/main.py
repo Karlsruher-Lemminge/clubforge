@@ -2,7 +2,8 @@ import logging
 import re
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 
 from . import (
@@ -31,7 +32,7 @@ from . import (
 from .auth import CurrentPrincipal
 from .config import SERVER_VERSION, settings
 from .db import tx
-from .errors import Problem, problem_handler
+from .errors import Problem, problem_handler, readable
 
 
 class RedactTokens(logging.Filter):
@@ -63,6 +64,14 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Clubforge", version=SERVER_VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json",
               lifespan=lifespan)
 app.add_exception_handler(Problem, problem_handler)
+
+
+@app.exception_handler(RequestValidationError)
+async def _invalid_input(request: Request, exc: RequestValidationError):
+    """Ungültige Anfrage an REST-Endpunkte als Problem mit lesbarem Text statt der rohen Liste von FastAPI."""
+    return await problem_handler(request, Problem(422, "invalid_input", readable(list(exc.errors()))))
+
+
 app.include_router(auth.router)
 app.include_router(commands.router)
 app.include_router(search.router)

@@ -7,6 +7,8 @@ import { useQuery } from '@powersync/react';
 import { useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 
+import { ApiError } from '../auth/types';
+import { errorText } from '../online';
 import { useMe, useSession } from '../session';
 import { FS } from './fonts';
 import { Button, Text } from './kit';
@@ -31,7 +33,10 @@ export function ExportParticipants({ occurrenceId }: { occurrenceId: string }) {
         credentials: 'include',
         headers: token ? { Authorization: `Bearer ${token.token}` } : {},
       });
-      if (!res.ok) throw new Error(res.status === 403 ? 'Exportieren dürfen nur Verantwortliche und Admins der Gruppe.' : `Fehler ${res.status}`);
+      if (!res.ok) {
+        const p = (await res.json().catch(() => null)) as { code?: string; detail?: string } | null;
+        throw new ApiError(res.status, p?.code, p?.detail || undefined);
+      }
       const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'teilnehmer.csv';
       if (Platform.OS === 'web') {
         const url = URL.createObjectURL(await res.blob());
@@ -44,7 +49,7 @@ export function ExportParticipants({ occurrenceId }: { occurrenceId: string }) {
         await Share.share({ title: name, message: (await res.text()).replace(/^﻿/, '') });
       }
     } catch (e) {
-      setError(e instanceof TypeError ? 'Dafür brauchst du eine Verbindung.' : e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
