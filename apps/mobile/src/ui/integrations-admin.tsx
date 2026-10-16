@@ -13,7 +13,7 @@ import { useTerms } from '../clubs/branding';
 import { errorText } from '../online';
 import { useSession } from '../session';
 import { FS } from './fonts';
-import { Button, Card, Chip, EmptyState, Group, ListRow, Section, StatusPill, Text, TextField } from './kit';
+import { Button, Card, Chip, ConfirmButton, EmptyState, Group, ListRow, Section, StatusPill, Text, TextField } from './kit';
 import { useTheme } from './theme';
 
 interface TokenInfo {
@@ -78,20 +78,6 @@ const STATUS_LABEL: Record<Delivery['status'], string> = {
   cancelled: 'abgebrochen (Abo oder Recht entfallen)',
 };
 const Q_INTEGRATION_RUDEL = `SELECT id, name FROM rudel WHERE kind <> 'all_members' AND archived_at IS NULL AND visibility <> 'private' ORDER BY name`;
-
-/** Knopf, der vor einer endgültigen Aktion einmal nachfragt. */
-function ConfirmButton({ label, confirm, onPress, disabled, testID }: { label: string; confirm: string; onPress: () => void; disabled?: boolean; testID?: string }) {
-  const t = useTheme();
-  const [armed, setArmed] = useState(false);
-  return armed ? (
-    <View style={{ flexDirection: 'row', gap: 6 }}>
-      <Button testID={`${testID}-confirm`} kind="danger" label={confirm} disabled={disabled} onPress={() => (setArmed(false), onPress())} />
-      <Button kind="ghost" label="Abbrechen" onPress={() => setArmed(false)} />
-    </View>
-  ) : (
-    <Button testID={testID} kind="ghost" color={t.danger} label={label} disabled={disabled} onPress={() => setArmed(true)} />
-  );
-}
 
 function SecretBox({ s, onDone }: { s: Secret; onDone: () => void }) {
   const t = useTheme();

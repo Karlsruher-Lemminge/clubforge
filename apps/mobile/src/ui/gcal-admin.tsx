@@ -13,7 +13,7 @@ import { useTerms } from '../clubs/branding';
 import { errorText } from '../online';
 import { useSession } from '../session';
 import { FS } from './fonts';
-import { Button, Chip, Group, ListRow, Section, StatusPill, SwitchRow, Text, TextField } from './kit';
+import { Button, Chip, ConfirmButton, Group, ListRow, Section, StatusPill, SwitchRow, Text, TextField } from './kit';
 import { useTheme } from './theme';
 
 interface Status {
@@ -192,7 +192,7 @@ export function GcalPanel() {
                 chevron={false}
                 title={`${x.kind === 'department' ? 'Abteilung' : g.one} ${x.name}`}
                 subtitle={x.calendar_id}
-                trailing={<Button kind="ghost" color={t.danger} label="Entfernen" disabled={busy} onPress={() => void send('DELETE', `/targets/${x.id}`, undefined, 'Zuordnung entfernt.')} />}
+                trailing={<ConfirmButton testID={`gcal-target-remove-${x.ref_id}`} label="Entfernen" confirm="Zuordnung entfernen" disabled={busy} onPress={() => void send('DELETE', `/targets/${x.id}`, undefined, 'Zuordnung entfernt.')} />}
               />
             ))}
           </Group>

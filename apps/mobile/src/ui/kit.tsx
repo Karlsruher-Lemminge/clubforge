@@ -363,6 +363,20 @@ export function Button({
   );
 }
 
+/** Knopf, der vor einer endgültigen Aktion (Löschen, Absagen) einmal nachfragt: `confirm` bestätigt, „Abbrechen“ nicht. */
+export function ConfirmButton({ label, confirm, onPress, disabled, testID }: { label: string; confirm: string; onPress: () => void; disabled?: boolean; testID?: string }) {
+  const t = useTheme();
+  const [armed, setArmed] = useState(false);
+  return armed ? (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      <Button testID={testID && `${testID}-confirm`} kind="danger" label={confirm} disabled={disabled} onPress={() => (setArmed(false), onPress())} />
+      <Button kind="ghost" label="Abbrechen" onPress={() => setArmed(false)} />
+    </View>
+  ) : (
+    <Button testID={testID} kind="ghost" color={t.danger} label={label} disabled={disabled} onPress={() => setArmed(true)} />
+  );
+}
+
 /** Hauptaktion einer Seite: am Desktop Textknopf, am Handy runder „+“-Knopf (44 px) mit `label` für Screenreader. */
 export function PrimaryAction({ label, onPress, testID, icon }: { label: string; onPress: () => void; testID?: string; icon?: IconType }) {
   const wide = useWindowDimensions().width >= 900;

@@ -11,7 +11,7 @@ import { View } from 'react-native';
 import { useAllTerms } from '../../src/club-config';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Button, Card, Chip, Group, ListRow, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { Button, Card, Chip, ConfirmButton, Group, ListRow, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 interface Dept {
@@ -137,7 +137,7 @@ export default function AdminStructure() {
                 }
               />
               <Button kind="ghost" label="Abbrechen" onPress={() => setRoleEdit(null)} />
-              <Button kind="ghost" color={t.danger} label="Rolle löschen" disabled={a.busy} onPress={() => void a.run('club_role.delete', { id: roleEdit.id }, 'Rolle gelöscht.').then((r) => r && setRoleEdit(null))} />
+              <ConfirmButton testID="role-delete" label="Rolle löschen" confirm="Rolle endgültig löschen" disabled={a.busy} onPress={() => void a.run('club_role.delete', { id: roleEdit.id }, 'Rolle gelöscht.').then((r) => r && setRoleEdit(null))} />
             </View>
           </Card>
         ) : null}

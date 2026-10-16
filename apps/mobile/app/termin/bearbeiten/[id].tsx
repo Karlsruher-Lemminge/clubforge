@@ -12,7 +12,7 @@ import { useOccurrence } from '../../../src/data';
 import { errorText, runOnline } from '../../../src/online';
 import { useSession } from '../../../src/session';
 import { EventForm, type EventValues, fromRRule, toFields } from '../../../src/ui/event-form';
-import { Button, Card, Chip, DetailScreen, EmptyState, Loading, Section, Text } from '../../../src/ui/kit';
+import { Button, Card, Chip, ConfirmButton, DetailScreen, EmptyState, Loading, Section, Text } from '../../../src/ui/kit';
 import { FS } from '../../../src/ui/fonts';
 import { useTheme } from '../../../src/ui/theme';
 import { Field } from '../../../src/ui/rudel-form';
@@ -243,7 +243,7 @@ function EditSingle({ id, start, end, title, cancelled, single, ev, onDone }: { 
           )}
         </Section>
         <View style={{ gap: 8, alignSelf: 'flex-start' }}>
-          <Button testID="occ-delete" kind="secondary" label={`${E.one} löschen (nur ohne Zusagen)`} onPress={() => run('occurrence.delete', {}, () => router.replace('/'))} />
+          <ConfirmButton testID="occ-delete" label={`${E.one} löschen (nur ohne Zusagen)`} confirm={`${E.one} endgültig löschen`} onPress={() => run('occurrence.delete', {}, () => router.replace('/'))} />
           <Button kind="ghost" label="Abbrechen" onPress={onDone} />
         </View>
       </View>

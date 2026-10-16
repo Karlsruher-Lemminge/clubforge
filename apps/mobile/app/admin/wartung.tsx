@@ -11,7 +11,7 @@ import { useIsClubAdmin, useMaintenanceWindows, useNowIso, useSystemNotices } fr
 import { errorText, runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
-import { Button, Chip, DetailScreen, EmptyState, Group, ListRow, Section, Segmented, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { Button, Chip, ConfirmButton, DetailScreen, EmptyState, Group, ListRow, Section, Segmented, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 const HOUR = 3_600_000;
@@ -133,7 +133,7 @@ export default function MaintenanceAdmin() {
                         {running ? (
                           <Button testID={`maint-close-${w.id}`} kind="secondary" label="Beenden" disabled={busy} onPress={() => void run('maintenance.close', { id: w.id }, 'Wartung beendet.')} />
                         ) : null}
-                        <Button testID={`maint-cancel-${w.id}`} kind="ghost" color={t.danger} label="Absagen" disabled={busy} onPress={() => void run('maintenance.cancel', { id: w.id }, 'Wartungsfenster abgesagt.')} />
+                        <ConfirmButton testID={`maint-cancel-${w.id}`} label="Absagen" confirm="Wirklich absagen" disabled={busy} onPress={() => void run('maintenance.cancel', { id: w.id }, 'Wartungsfenster abgesagt.')} />
                       </View>
                     }
                   />
