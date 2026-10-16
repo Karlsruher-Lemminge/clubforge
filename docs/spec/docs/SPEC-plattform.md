@@ -50,7 +50,7 @@ Die Konfiguration liegt in der Datenbank und ist in der Admin-Oberfläche bearbe
 | Bereich | Inhalt | Beispiel Lemmingbau |
 |---|---|---|
 | Identität | Vereinsname, Kurzname, Domain, Kontakt, Impressum, Datenschutzerklärung (pro Sprache) | „Karlsruher Lemminge e.V.“, „Lemmingbau“ |
-| Theme | Design-Tokens hell/dunkel (Primär, Akzent, Hintergrund, Flächen, Warnung …), Schrift für Überschriften und Text (aus einer kuratierten Liste offener Schriften oder hochgeladen), Logo (rund bzw. quadratisch, Wortmarke hell/dunkel), Ecken-Radius | `#095291` / `#021934` / `#76CAE5`, Fjalla One + Lato |
+| Theme | Design-Tokens hell/dunkel (Primär, Akzent, Hintergrund, Flächen, Warnung …), Schrift für Überschriften und Text (aus einer kuratierten Liste offener Schriften oder hochgeladen), Logo (rund bzw. quadratisch, Wortmarke hell/dunkel), Ecken-Radius | `#095291` / `#021934` / `#76CAE5`, AF Module Text OT hochgeladen (Lizenz vorausgesetzt, sonst Libre Franklin); Standard des Produkts ohne eigene Schrift: Fjalla One + Lato |
 | **Begriffe** | Überschreibungen der Standardbegriffe pro Sprache: Gruppe, Abteilung, Mitglied, Termin, Kanal, Thema … | Gruppe → „Rudel“ (de) / „Pack“ (en) |
 | Struktur | Abteilungen, System-Gruppe „Alle Mitglieder“ (Name überschreibbar), Vereinsrollen, Standard-Capabilities | Triathlon, Radsport („die Soffi“), Skilanglauf; „Alle Lemminge“ |
 | Module | an/aus und Einstellungen je Modul | Mitfahrten an, Umfragen an, Anwesenheit aus |

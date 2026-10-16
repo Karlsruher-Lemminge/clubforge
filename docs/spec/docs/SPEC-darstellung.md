@@ -1,6 +1,6 @@
 # clubforge – Darstellung: Vereinsmarke, Vereinsschrift und persönliche Einstellungen
 
-> Status: **Entwurf v0.1** · Stand: 2026-10-16 · Ergänzt [`SPEC-plattform.md`](SPEC-plattform.md) § 2 (Theme) und
+> Status: **Entwurf v0.2** · Stand: 2026-10-16 · Ergänzt [`SPEC-plattform.md`](SPEC-plattform.md) § 2 (Theme) und
 > § 5.1 (Manifest)
 >
 > Entwürfe: Design-Leinwand „clubforge Designvarianten“ (vier Kalender-Varianten und der Bildschirm „Darstellung“)
@@ -18,10 +18,11 @@ ohne dass es mehr als eine App oder ein Server-Image gibt.
 | Was der Verein festlegt | Logo, Farben, Begriffe, Module (wie bisher), **Vereinsschrift** (neu) und die **Standard-Darstellung** für neue Geräte |
 | Was jede Person festlegt | Voreinstellung bzw. Aufbau, Schrift, Textgröße, Dichte, Kontrast, hell/dunkel, erste Kalenderansicht, weniger Bewegung |
 | Was niemand ändert | Vereinsfarben und Logo erscheinen in jeder Darstellung. Eine Person kann sie nicht ersetzen, nur der Kontrastmodus darf sie für die Lesbarkeit abdunkeln oder aufhellen. |
-| Speicherort der persönlichen Einstellungen | **Nur auf dem Gerät** (v1). Der Server erfährt nichts davon. Kontoweit synchronisieren ist ein späterer Schritt (§ 7). |
+| Speicherort der persönlichen Einstellungen | **Nur auf dem Gerät**, je Verein. Der Server erfährt nichts davon; kontoweites Synchronisieren ist nicht vorgesehen. |
 | Varianten | **Keine festen „Designs“**, sondern wenige Bausteine (Achsen, § 2) und daraus gebündelte **Voreinstellungen** (§ 3). Echte eigene Bildschirm-Aufbauten gibt es nur, wo der Inhalt es verlangt (§ 2.1). |
 | Barrierefreiheit | Jede Kombination muss WCAG 2.2 AA erfüllen; der Kontrastmodus zielt auf AAA bei Text. Die Textgröße des Betriebssystems wirkt immer zusätzlich. |
-| Ein Produkt | Kein Verein bekommt eigenen Code. Vereinsschrift und Standard-Darstellung sind Konfiguration im Admin-Bereich. |
+| Ein Produkt | Kein Verein bekommt eigenen Code. Vereinsschrift und Standard-Darstellung sind Konfiguration im Admin-Bereich. **Keine Vereinsschrift steckt fest in App oder Image**; auch die Schrift eines Pilotvereins kommt nur über dessen Marke (F-DAR-01). |
+| Standardschrift des Produkts | Fjalla One (Überschriften, Zahlen) und Lato (Text), beide SIL OFL, gebündelt. Sie gelten für jeden Verein ohne eigene Schrift und für die clubforge-Oberfläche vor der Vereinswahl. |
 
 ---
 
@@ -61,7 +62,7 @@ Standard-Voreinstellung fest (§ 4 AK5); die Person überschreibt einzelne Achse
 | Achse | Werte | Wirkt auf |
 |---|---|---|
 | **Kalender-Aufbau** (erste Ansicht) | Liste · Woche · Monat | Startansicht des Kalenders; umschalten geht im Kalender jederzeit |
-| **Kopf** | Schlicht (Vereinsfarbe als Leiste) · Kräftig (Vereinsfarbe als Fläche, Wochenleiste und nächster Termin groß) | Kopf von Kalender und Startseiten der Reiter |
+| **Kopf** | Schlicht (Vereinsfarbe als Leiste) · Kräftig (Vereinsfarbe als Fläche, Wochenleiste und nächster Termin groß; nur Farbe, kein Bild oder Muster) | Kopf von Kalender und Startseiten der Reiter |
 | **Schrift** | Vereinsschrift · Gut lesbar (Atkinson Hyperlegible) · Systemschrift | alle Texte; siehe § 5 |
 | **Textgröße** | Klein · Normal · Groß · Sehr groß (≈ 0,9 / 1 / 1,18 / 1,4) | Schriftgrade aller Stufen; zusätzlich zur Systemeinstellung |
 | **Dichte** | Kompakt · Normal · Luftig | Abstände, Zeilenhöhen, Höhe von Listenzeilen (Tippfläche nie < 44 px) |
@@ -128,8 +129,10 @@ Rest unseres Auftritts.
 - AK5: **Kuratierte Liste**:
   - Statt hochzuladen kann der Admin aus einer kleinen Liste offener Schriften wählen. Diese liefert das Image mit, sie
     brauchen keinen Upload.
-  - Die Liste ist eine Auswahl, keine Vollständigkeit: z. B. Fjalla One, Lato, Saira Condensed, Public Sans, Bricolage
-    Grotesque, Instrument Sans, Atkinson Hyperlegible, Source Serif 4.
+  - Die Liste ist eine Auswahl, keine Vollständigkeit: z. B. Fjalla One, Lato, Libre Franklin, Saira Condensed, Public
+    Sans, Bricolage Grotesque, Instrument Sans, Atkinson Hyperlegible, Source Serif 4.
+  - Es sind ausschließlich offene Schriften (SIL OFL o. ä.). Vereinsspezifische oder kommerzielle Schriften kommen nie in die
+    Liste, sondern nur per Upload in die Marke des jeweiligen Vereins.
 - AK6: **Vorschau**: Die Marke-Seite zeigt Logo, Farben und Schrift an einem Beispiel-Termin, hell und dunkel, bevor
   gespeichert wird.
 - AK7: **Auslieferung**:
@@ -140,6 +143,16 @@ Rest unseres Auftritts.
   - Bis sie geladen sind, gilt die Standardschrift mit angeglichenen Metriken, damit nichts springt.
 - AK8: **Mehrere Vereine auf einem Gerät**: Jeder Verein bringt seine Schrift mit; beim Wechsel wechselt sie mit.
 - AK9: **Protokoll**: Änderungen an der Marke stehen im Verwaltungsprotokoll („Schrift: Fjalla One → Eigene Schrift“).
+- AK10: **Beispiel Pilotverein** (Instanz der Karlsruher Lemminge, nur deren Konfiguration):
+  - Die Webseite karlsruher-lemminge.de nutzt Stand 2026-10-16 **AF Module Text OT**: Regular für Text, Bold für Titel,
+    Navigation und Hervorhebungen, Titel in Großbuchstaben. Für Tabellen nutzt sie Module Classic OT Mono Bold und Class OT
+    Mono Regular.
+  - Fjalla One und Lato lädt das Basis-Theme ebenfalls, die Webseite überschreibt sie aber mit AF Module.
+  - Für die App lädt ein Admin der Instanz Lemmingbau AF Module Text OT Regular (Text) und Bold (Überschriften, Zahlen) über
+    die Marke-Seite hoch. Voraussetzung ist eine Lizenz, die die Auslieferung in Web und App erlaubt (AK4). Das ist eine
+    kommerzielle Schrift; die vorhandene Webfont-Lizenz der Webseite deckt eine App nicht automatisch ab.
+  - Fehlt die Lizenz, wählt die Instanz **Libre Franklin** aus der kuratierten Liste. Die Webseite nennt sie selbst als
+    Ersatzschrift.
 
 **F-DAR-02: Standard-Darstellung des Vereins**
 
@@ -177,8 +190,10 @@ Verein auszusehen.
     Zusagen, Kontrast, hell/dunkel, Kalender zeigt zuerst, weniger Bewegung.
 - AK2: **Sofort sichtbar**: Jede Änderung wirkt sofort, auch auf der Seite selbst. Ein Beispiel-Termin oben zeigt das Ergebnis.
 - AK3: **Zurücksetzen** auf die Standard-Darstellung des Vereins mit einem Knopf.
-- AK4: **Nur pro Gerät**: Der Hinweis „gilt nur auf diesem Gerät“ steht auf der Seite. Beim Abmelden bleibt die Darstellung
-  erhalten, beim Entfernen des Vereins vom Gerät wird sie gelöscht.
+- AK4: **Nur pro Gerät**:
+  - Der Hinweis „gilt nur auf diesem Gerät“ steht auf der Seite.
+  - Beim Abmelden bleibt die Darstellung erhalten, beim Entfernen des Vereins vom Gerät wird sie gelöscht.
+  - Über Geräte hinweg wird nichts abgeglichen. Das ist Absicht: kein Server-Feld, kein Datenschutz-Eintrag.
 - AK5: **Pro Verein**: Mit mehreren Vereinen auf einem Gerät gilt die Darstellung je Verein. Der Knopf „Für alle Vereine auf
   diesem Gerät übernehmen“ überträgt sie.
 - AK6: **Erster Start**: Die Einführung (Onboarding) bietet nach dem Gruppen-Schritt eine kurze Frage „Wie möchtest du die
@@ -198,8 +213,6 @@ Verein auszusehen.
 - **Speicher**:
   - Die Einstellungen liegen in einer lokalen Tabelle, wie heute `dismissed_banner`, je Verein.
   - Kein Sync-Stream, kein Server-Feld, kein Eintrag im Datenschutz-Verzeichnis nötig.
-  - Kontoweit (später, optional) wäre ein Feld am eigenen Profil mit eigenem Stream. Dann gibt es Prüfung, Doku und einen
-    Eintrag im Verzeichnis.
 - **Schrift-Pipeline** (F-DAR-01 AK3):
   - fontTools im isolierten Dienst;
   - Ausgabe WOFF2 und TTF mit Prüfsumme;
@@ -228,12 +241,16 @@ Verein auszusehen.
 
 Reihenfolge: D1 → D2 → D3 → D5 → D6, D4 parallel. D1 bis D3 bringen den größten Nutzen ohne Server-Änderung.
 
-## 9. Offene Fragen
+## 9. Entscheidungen vom 2026-10-16
 
-1. **Schrift der Lemminge-Webseite**: Welche Schrift ist es, und deckt ihre Lizenz die Auslieferung in einer App? Wenn nicht:
-   eine offene Schrift aus der kuratierten Liste mit ähnlicher Anmutung.
-2. **Fünf Voreinstellungen zum Start** oder nur drei (Standard, Gut lesbar, Wochenplan)? Vorschlag: fünf, weil sie nichts
-   kosten und den Spielraum zeigen.
-3. **Kontoweite Einstellungen** in einer späteren Version, oder bleibt es bei pro Gerät?
-4. **Kopf „Kräftig“**: Bekommt der Verein ein eigenes Kopfbild bzw. Muster dafür, oder bleibt es bei der Vereinsfarbe?
-   Vorschlag: nur Farbe, um Lesbarkeit und Aufwand im Griff zu behalten.
+1. **Schrift der Lemminge**:
+   - AF Module Text OT, siehe F-DAR-01 AK10.
+   - Sie kommt **nur in die Marke der Instanz Lemmingbau**, nie fest in App oder Image.
+   - Lizenz vorher klären, sonst Libre Franklin.
+2. **Fünf Voreinstellungen** zum Start: Standard, Sportlich, Gut lesbar, Wochenplan, Kompakt.
+3. **Nur pro Gerät**, kein kontoweiter Abgleich.
+4. **Kopf „Kräftig“** nur mit der Vereinsfarbe, ohne Bild oder Muster.
+
+## 10. Offene Punkte
+
+- Lizenz für AF Module Text OT in einer App (Instanz Lemmingbau; Sache des Vereins, nicht des Produkts).
