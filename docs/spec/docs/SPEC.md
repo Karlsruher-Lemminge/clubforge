@@ -351,6 +351,8 @@ Als Verantwortliche:r hänge ich die geplante Runde an den Termin, damit alle St
 - AK7: **Links** zu Komoot, Strava, Garmin Connect oder RideWithGPS werden als Link-Vorschau angezeigt (F-CHAT-03 AK1). Ein automatischer Import über deren Schnittstellen ist nicht vorgesehen.
 - AK8: In Chats erscheint eine GPX-Datei als kompakte Strecken-Karte mit Kennzahlen; ein Tipp öffnet die Vollbild-Karte.
 
+Weitere Streckenformate (FIT, TCX) und Trainingseinheiten mit Struktur: [`SPEC-sportdateien.md`](SPEC-sportdateien.md) (F-EVT-12 bis F-EVT-18).
+
 ### 3.5 Teilnahme, Warteliste, Gäste (`F-RSVP`)
 
 **F-RSVP-01: Zusagen**
