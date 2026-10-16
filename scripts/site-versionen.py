@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Erzeugt die Versionsseite der Projektwebseite und ihren Atom-Feed aus CHANGELOG.md.
 
-Aufruf: scripts/site-versionen.py [Zielverzeichnis]   (Standard: site/)
-Schreibt <Ziel>/versionen/index.html und <Ziel>/versionen/feed.xml. site/publish.sh ruft das vor dem Veröffentlichen auf.
+Aufruf: scripts/site-versionen.py [--check] [Zielverzeichnis]   (Standard: site/)
+Schreibt <Ziel>/versionen/index.html und <Ziel>/versionen/feed.xml (eingecheckt). Mit --check wird nichts geschrieben,
+sondern nur geprüft, ob die Dateien zum CHANGELOG passen (scripts/check-version.sh, CI, site/publish.sh).
 
 Nur Nutzersicht: „Unveröffentlicht“ und die Abschnitte für den Serverbetrieb („Betrieb“, „Erprobt“) fallen weg; Verweise
 in das (noch private) Repository werden zu reinem Text. Nur die Standardbibliothek, damit es überall läuft.
@@ -226,14 +227,24 @@ def feed(releases: list[dict]) -> str:
 
 
 def main() -> None:
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "site"
+    args = sys.argv[1:]
+    check = "--check" in args
+    args = [a for a in args if a != "--check"]
+    target = Path(args[0]) if args else ROOT / "site"
     releases = parse((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))[:SHOW_RELEASES]
     if not releases:
         sys.exit("Keine Versionen in CHANGELOG.md gefunden.")
     out = target / "versionen"
+    files = {"index.html": page(releases), "feed.xml": feed(releases)}
+    if check:
+        stale = [n for n, c in files.items() if not (out / n).is_file() or (out / n).read_text(encoding="utf-8") != c]
+        if stale:
+            sys.exit(f"site/versionen/ passt nicht zu CHANGELOG.md ({', '.join(stale)}): scripts/site-versionen.py ausführen.")
+        print("Versionsseite aktuell")
+        return
     out.mkdir(parents=True, exist_ok=True)
-    (out / "index.html").write_text(page(releases), encoding="utf-8")
-    (out / "feed.xml").write_text(feed(releases), encoding="utf-8")
+    for name, content in files.items():
+        (out / name).write_text(content, encoding="utf-8")
     print(f"{out}: {len(releases)} Versionen ({', '.join(r['version'] for r in releases)})")
 
 

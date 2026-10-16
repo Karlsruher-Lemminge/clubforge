@@ -57,7 +57,9 @@ Jeder Verein betreibt seinen Server selbst und aktualisiert ihn zu eigener Zeit;
 2. `scripts/set-version.sh 0.2.0` ausführen (setzt alle Stellen).
 3. `CHANGELOG.md`: den Abschnitt „Unveröffentlicht“ in `## [0.2.0] - JJJJ-MM-TT` umbenennen, einen neuen leeren
    „Unveröffentlicht“ darüber anlegen und die Vergleichslinks am Ende anpassen. Nur Nutzersicht, keine Interna.
-4. `scripts/check-version.sh` und `scripts/changelog-section.sh 0.2.0` lokal prüfen.
+4. `scripts/site-versionen.py` ausführen (Versionsseite und Feed der Projektwebseite unter `site/versionen/` aus dem
+   CHANGELOG, eingecheckt), dann `scripts/check-version.sh` (prüft auch, dass die Versionsseite aktuell ist) und
+   `scripts/changelog-section.sh 0.2.0` lokal prüfen.
 5. Commit „release: 0.2.0“, auf `main` bringen.
 6. Tag setzen und pushen: `git tag -a v0.2.0 -m "clubforge 0.2.0" && git push origin v0.2.0`.
 7. Der Workflow `release.yml` prüft Tag, `VERSION` und CHANGELOG, baut **ein Image** (Server, Web-App, Betriebsdateien) für
