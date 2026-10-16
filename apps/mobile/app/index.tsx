@@ -14,6 +14,7 @@ import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, Scr
 import { useAllTerms, useModule, useModules } from '../src/club-config';
 import { NewsSection } from '../src/ui/news';
 import { CalendarGroupsHint } from '../src/ui/calendar-groups';
+import { PreviewCard, type PreviewRow, PreviewToggle, usePreviews, usePreviewsShown } from '../src/ui/event-preview';
 import { ExtCards } from '../src/ui/extensions';
 import { OnboardingGate } from '../src/ui/onboarding';
 import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
@@ -42,6 +43,10 @@ export default function Calendar() {
     return { from: from.toISOString(), to: new Date(from.getTime() + 90 * DAY).toISOString() };
   });
   const upcoming = useUpcoming(range.from, range.to);
+  // Terminvorschau anderer Gruppen (Migration 0032): unter den echten Terminen des Tages, abschaltbar je Gerät
+  const previews = usePreviews(range.from, range.to);
+  const [showPreviews, setShowPreviews] = usePreviewsShown();
+  const shown = showPreviews ? previews.data : [];
   return (
     <Screen testID="calendar">
       <ScreenHeader
@@ -66,54 +71,69 @@ export default function Calendar() {
       <OnboardingGate />
       <RulesPrompt />
       {/* Der Kalender zeigt nur Termine des Vereins und der eigenen Gruppen: oben erklären, Beitreten direkt von hier */}
-      {upcoming.isLoading ? null : <CalendarGroupsHint upcoming={upcoming.data.length} />}
+      {upcoming.isLoading ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
       {modules.news ? <NewsSection /> : null}
       {modules.integrations ? <ExtCards /> : null}
       {modules.polls ? <OpenPolls /> : null}
-      {wide && mode === 'week' ? <WeekView /> : <ListView data={upcoming.data} isLoading={upcoming.isLoading} />}
+      {previews.data.length ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
+      {wide && mode === 'week' ? (
+        <WeekView previews={showPreviews} />
+      ) : (
+        <ListView data={upcoming.data} previews={shown} isLoading={upcoming.isLoading} />
+      )}
     </Screen>
   );
 }
 
-function ListView({ data, isLoading }: { data: UpcomingRow[]; isLoading: boolean }) {
+function ListView({ data, previews, isLoading }: { data: UpcomingRow[]; previews: PreviewRow[]; isLoading: boolean }) {
   const terms = useAllTerms();
   const days = useMemo(() => {
-    const map = new Map<string, UpcomingRow[]>();
-    for (const o of data) {
-      const k = localDate(o.start_at);
-      map.set(k, [...(map.get(k) ?? []), o]);
-    }
-    return [...map.entries()];
-  }, [data]);
+    const map = new Map<string, { items: UpcomingRow[]; previews: PreviewRow[] }>();
+    const day = (iso: string) => {
+      const k = localDate(iso);
+      if (!map.has(k)) map.set(k, { items: [], previews: [] });
+      return map.get(k)!;
+    };
+    for (const o of data) day(o.start_at).items.push(o);
+    for (const p of previews) day(p.start_at).previews.push(p);
+    return [...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  }, [data, previews]);
 
-  if (!isLoading && data.length === 0) return <EmptyState>{`In den nächsten 90 Tagen steht ${terms.event.none.nom} an.`}</EmptyState>;
+  if (!isLoading && data.length === 0 && previews.length === 0)
+    return <EmptyState>{`In den nächsten 90 Tagen steht ${terms.event.none.nom} an.`}</EmptyState>;
   return (
     <View style={{ gap: 20, maxWidth: 720 }}>
-      {days.map(([day, items]) => (
-        <DaySection key={day} items={items} />
+      {days.map(([day, d]) => (
+        <DaySection key={day} items={d.items} previews={d.previews} />
       ))}
     </View>
   );
 }
 
-/** Tageskopf mit der Tageszahl als „Startnummer“, darunter die Termine des Tages in einer Gruppe. */
-function DaySection({ items }: { items: UpcomingRow[] }) {
+/** Tageskopf mit der Tageszahl als „Startnummer“, darunter die Termine des Tages in einer Gruppe, dann Vorschauen. */
+function DaySection({ items, previews }: { items: UpcomingRow[]; previews: PreviewRow[] }) {
   const t = useTheme();
-  const d = dayParts(items[0].start_at);
+  const first = (items[0] ?? previews[0]).start_at;
+  const d = dayParts(first);
   return (
     <View style={{ gap: 8 }}>
-      <View style={styles.dayHead} accessible accessibilityRole="header" accessibilityLabel={fmtDayLong(items[0].start_at)}>
+      <View style={styles.dayHead} accessible accessibilityRole="header" accessibilityLabel={fmtDayLong(first)}>
         <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxxl, lineHeight: 40, color: d.today ? t.primary : t.text }}>{d.day}</Text>
         <View style={{ paddingBottom: 3 }}>
           <Text style={{ fontSize: FS.sm, fontWeight: '900', color: d.today ? t.primary : t.text }}>{d.today ? `Heute, ${d.weekday}` : d.weekday}</Text>
           <Text style={{ fontSize: FS.sm, color: t.muted }}>{d.month}</Text>
         </View>
       </View>
-      <Group>
-        {items.map((o) => (
-          <OccurrenceRow key={o.id} o={o} t={t} />
-        ))}
-      </Group>
+      {items.length ? (
+        <Group>
+          {items.map((o) => (
+            <OccurrenceRow key={o.id} o={o} t={t} />
+          ))}
+        </Group>
+      ) : null}
+      {previews.map((p) => (
+        <PreviewCard key={p.id} p={p} />
+      ))}
     </View>
   );
 }
@@ -157,11 +177,13 @@ function MyStatus({ t, o }: { t: Theme; o: UpcomingRow }) {
   return <StatusPill testID={`pill-${o.my_status}`} label={label} color={statusColor(t, o.my_status)} />;
 }
 
-function WeekView() {
+function WeekView({ previews }: { previews: boolean }) {
   const t = useTheme();
   const [offset, setOffset] = useState(0);
   const start = useMemo(() => new Date(startOfWeek(new Date()).getTime() + offset * 7 * DAY), [offset]);
   const { data } = useUpcoming(start.toISOString(), new Date(start.getTime() + 7 * DAY).toISOString());
+  const preview = usePreviews(start.toISOString(), new Date(start.getTime() + 7 * DAY).toISOString());
+  const others = previews ? preview.data : [];
   const days = Array.from({ length: 7 }, (_, i) => new Date(start.getTime() + i * DAY));
   const todayKey = localDate(new Date().toISOString());
   return (
@@ -175,6 +197,7 @@ function WeekView() {
         {days.map((d) => {
           const key = localDate(d.toISOString());
           const items = data.filter((o) => localDate(o.start_at) === key);
+          const extra = others.filter((o) => localDate(o.start_at) === key);
           const p = dayParts(d.toISOString());
           return (
             <View key={key} style={[styles.day, { backgroundColor: t.surface, borderColor: key === todayKey ? t.primary : t.border }, t.shadow]}>
@@ -198,6 +221,20 @@ function WeekView() {
                   </Text>
                 </Pressable>
               ))}
+              {extra.map((o) => (
+                <Pressable
+                  key={o.id}
+                  testID={`week-preview-${o.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Vorschau: ${o.title}`}
+                  onPress={() => router.push(`/vorschau/${o.id}`)}
+                  style={({ pressed }) => [styles.weekItem, styles.weekPreview, { borderColor: t.border }, pressed && { opacity: 0.8 }]}
+                >
+                  <Text numberOfLines={3} style={{ color: t.muted, fontSize: FS.xs, fontWeight: '700' }}>
+                    {fmtTime(o.start_at)} {o.title} · Vorschau
+                  </Text>
+                </Pressable>
+              ))}
             </View>
           );
         })}
@@ -212,4 +249,5 @@ const styles = StyleSheet.create({
   week: { flexDirection: 'row', gap: 8 },
   day: { flex: 1, minHeight: 320, borderWidth: 1, borderRadius: 14, padding: 8, gap: 6 },
   weekItem: { borderRadius: 8, borderLeftWidth: 4, padding: 6 },
+  weekPreview: { borderLeftWidth: 1, borderWidth: 1, borderStyle: 'dashed' },
 });

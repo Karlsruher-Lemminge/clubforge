@@ -195,6 +195,8 @@ export interface RudelRow {
   department_name: string | null;
   department_sort: number | null;
   member_count: number;
+  /** Terminvorschau für Nicht-Mitglieder (Migration 0032) */
+  preview_events: number | null;
   conversation_id: string | null;
   last_message_at: string | null;
   my_role: 'member' | 'admin' | null;

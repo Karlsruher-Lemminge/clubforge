@@ -59,6 +59,7 @@ class RudelUpdate(BaseModel):
     color: str | None = None
     visibility: Visibility | None = None
     department_id: UUID | None = None
+    preview_events: bool | None = None  # Terminvorschau für Nicht-Mitglieder (Migration 0032)
 
     _v_color = field_validator("color")(_color)
     _v_icon = field_validator("icon")(_icon)
@@ -313,7 +314,7 @@ def rudel_create(conn: Connection, actor: UUID, cmd: RudelCreate) -> dict:
     return {"id": str(cmd.id), "conversation_id": str(stable("channel", cmd.id))}
 
 
-ADMIN_FIELDS = {"description", "icon", "color"}  # Rudel-Admins (F-RUD-05 AK2)
+ADMIN_FIELDS = {"description", "icon", "color", "preview_events"}  # Rudel-Admins (F-RUD-05 AK2)
 CLUB_FIELDS = {"name", "visibility", "department_id"}  # zusätzlich Vereins-Admins
 
 
@@ -334,9 +335,12 @@ def rudel_update(conn: Connection, actor: UUID, cmd: RudelUpdate) -> dict:
             text("SELECT 1 FROM department WHERE id = :d"), {"d": cmd.department_id}).first():
         raise Problem(404, "not_found", "Abteilung nicht gefunden")
     values = {f: getattr(cmd, f) for f in fields}
-    for f in ("icon", "color", "visibility"):
+    for f in ("icon", "color", "visibility", "preview_events"):
         if f in values and values[f] is None:
             raise Problem(422, "invalid_command", f"{f} darf nicht leer sein")
+    # Vorschau nur bei offenen und „auf Anfrage“-Gruppen; wird eine privat, setzt der Trigger sie zurück (0032)
+    if values.get("preview_events") and values.get("visibility", r.visibility) == "private":
+        raise Problem(422, "invalid_command", f"Private {settings.club.group.other} haben keine Terminvorschau")
     conn.execute(text(f"UPDATE rudel SET {', '.join(f'{f} = :{f}' for f in values)}, updated_at = now() WHERE id = :r"),
                  {**values, "r": r.id})
     emit(conn, "RudelUpdated", "rudel", r.id, actor, {"fields": sorted(fields)})

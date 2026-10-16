@@ -13,6 +13,7 @@ import {
   removeRudelMember,
   setRudelCapabilities,
   setRudelNotificationPref,
+  setRudelPreview,
   setRudelRole,
   updateRudel,
   cap as up,
@@ -326,6 +327,34 @@ function sentence(g: GroupTerms, members: string, cap: Capability, grants: Grant
   return `${CAPABILITY_LABEL[cap]} dürfen: ${list}`;
 }
 
+/** Terminvorschau (Migration 0032): Gruppen- und Vereins-Admins zeigen Titel und Zeit der Termine allen im Verein. */
+function PreviewSetting({ rudel }: { rudel: RudelRow }) {
+  const db = usePowerSync();
+  const t = useTheme();
+  const g = useTerms();
+  const { event: E, member: M } = useAllTerms();
+  const on = !!rudel.preview_events;
+  return (
+    <Section title={`${E.other} als Vorschau`} testID="preview-setting">
+      {rudel.visibility === 'private' ? (
+        <Text testID="preview-setting-private" style={{ fontSize: FS.sm, color: t.muted }}>
+          {`Private ${g.other} zeigen keine Vorschau. Dafür muss ${g.this.nom} offen oder auf Anfrage sein.`}
+        </Text>
+      ) : (
+        <Card>
+          <SwitchRow
+            testID="preview-setting-toggle"
+            label={`${E.other} allen ${M.other} des Vereins zeigen`}
+            help={`Alle ${M.other} des Vereins sehen Titel und Zeit eurer ${E.other}, nicht Ort und Details. Aus dem Kalender heraus können sie beitreten.`}
+            value={on}
+            onChange={(v) => void setRudelPreview(db, rudel.id, v)}
+          />
+        </Card>
+      )}
+    </Section>
+  );
+}
+
 function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRow; member: boolean; canManage: boolean; isClubAdmin: boolean; me: string }) {
   const db = usePowerSync();
   const t = useTheme();
@@ -400,6 +429,8 @@ function InfoTab({ rudel, member, canManage, isClubAdmin, me }: { rudel: RudelRo
           <Text style={{ fontSize: FS.sm, color: t.muted }}>{g.compound}-Admins und Vereins-Admins (als Mitglied) dürfen immer alles.</Text>
         </Section>
       ) : null}
+
+      {canManage && rudel.kind !== 'all_members' && rudel.archived_at === null ? <PreviewSetting rudel={rudel} /> : null}
 
       {canManage ? (
         editing ? (

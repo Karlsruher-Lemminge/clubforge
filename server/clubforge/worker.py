@@ -93,7 +93,8 @@ def extend_series() -> None:
 
 
 def refresh_windows() -> None:
-    """Sync-Fenster: Termine −30 Tage … +12 Monate, Nachrichten 90 Tage, Glocke 90 Tage; Aufräumen gelöschter Texte."""
+    """Sync-Fenster: Termine −30 Tage … +12 Monate, Terminvorschau heute … +90 Tage, Nachrichten 90 Tage, Glocke
+    90 Tage; Aufräumen gelöschter Texte."""
     with engine.begin() as conn:
         conn.execute(text("""UPDATE occurrence SET in_window = w, updated_at = now() FROM (
                                SELECT id, (
@@ -102,6 +103,8 @@ def refresh_windows() -> None:
                                FROM occurrence) x WHERE occurrence.id = x.id AND occurrence.in_window <> x.w"""))
         conn.execute(text("""UPDATE message SET in_window = false, updated_at = now()
                              WHERE in_window AND created_at < now() - interval '90 days'"""))
+        # Terminvorschau (0032): Fenster heute … +90 Tage nachziehen
+        conn.execute(text("SELECT cf_refresh_event_preview(NULL)"))
         # gelöschte Nachrichten: Text nach 30 Tagen endgültig entfernen (F-CHAT-03 AK6)
         conn.execute(text("""UPDATE message SET deleted_body = NULL WHERE deleted_body IS NOT NULL
                              AND deleted_at < now() - interval '30 days'"""))

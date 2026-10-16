@@ -74,6 +74,7 @@ export interface CommandPayloads {
     color?: string;
     visibility?: RudelVisibility;
     department_id?: string | null;
+    preview_events?: boolean;
   };
   'rudel.archive': { rudel_id: string };
   'rudel.join': { rudel_id: string };
@@ -655,6 +656,14 @@ export async function createRudel(db: AbstractPowerSyncDatabase, payload: Omit<C
 
 export const updateRudel = (db: AbstractPowerSyncDatabase, payload: CommandPayloads['rudel.update']) =>
   plain(db, 'rudel.update', payload, payload.rudel_id);
+
+/** Terminvorschau der Gruppe an/aus (Migration 0032); lokal sofort, der Server prüft Recht und Sichtbarkeit. */
+export async function setRudelPreview(db: AbstractPowerSyncDatabase, rudelId: string, on: boolean) {
+  return db.writeTransaction(async (tx) => {
+    await tx.execute('UPDATE rudel SET preview_events = ? WHERE id = ?', [on ? 1 : 0, rudelId]);
+    return enqueue(tx, 'rudel.update', { rudel_id: rudelId, preview_events: on }, rudelId);
+  });
+}
 
 export const archiveRudel = (db: AbstractPowerSyncDatabase, rudelId: string) =>
   plain(db, 'rudel.archive', { rudel_id: rudelId }, rudelId);

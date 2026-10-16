@@ -55,7 +55,27 @@ const rudel = new Table({
   archived_at: column.text,
   department_id: column.text,
   member_count: column.integer,
+  /** Terminvorschau für Nicht-Mitglieder eingeschaltet (Migration 0032) */
+  preview_events: column.integer,
 });
+
+/**
+ * Terminvorschau offener Gruppen (Migration 0032): nur Titel und Zeit, je (Einzeltermin, Gruppe) eine Zeile. Eigene
+ * Tabelle, damit nichts davon mit echten Terminen verwechselt wird; Ort und Details kennt das Gerät nicht.
+ */
+const event_preview = new Table(
+  {
+    occurrence_id: column.text,
+    rudel_id: column.text,
+    title: column.text,
+    all_day: column.integer,
+    start_at: column.text,
+    end_at: column.text,
+    cancelled_at: column.text,
+    updated_at: column.text,
+  },
+  { indexes: { start: ['start_at'], occ: ['occurrence_id'] } },
+);
 
 const rudel_membership = new Table(
   { rudel_id: column.text, member_id: column.text, role: column.text, source: column.text, hidden: column.integer },
@@ -493,6 +513,7 @@ export const AppSchema = new Schema({
   sync_member_public,
   sync_member_rudel_field,
   rudel,
+  event_preview,
   rudel_membership,
   department,
   place,

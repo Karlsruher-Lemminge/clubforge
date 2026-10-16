@@ -13,6 +13,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   wenn der Beitritt offline begonnen wurde. Der Hinweis lässt sich wegklicken (je Gerät). Ohne eigene Gruppen oder bei
   nur wenigen Terminen bleibt eine Erklärung mit Knopf stehen; gibt es nichts zum Beitreten, erscheint kein Hinweis.
   Private Gruppen werden nie vorgeschlagen, die Rechte bleiben unverändert.
+- **Terminvorschau offener Gruppen:** Offene und „auf Anfrage“-Gruppen können in ihren Einstellungen (Info) ihre
+  Termine allen Mitgliedern des Vereins als Vorschau zeigen; Standard ist aus, private Gruppen können es nicht. Im
+  Kalender stehen Vorschauen gestrichelt mit „Vorschau“ und der Gruppe, nur mit Titel und Zeit, für die nächsten 90 Tage.
+  Ein Tipp öffnet eine Seite mit „Beitreten“ bzw. „Anfragen“; danach steht der echte Termin mit Ort und Details im
+  Kalender, ohne doppelten Eintrag. Ort, Beschreibung, Zusagen und Teilnehmende sieht weiterhin nur, wer Mitglied ist.
+  Über „Termine anderer Gruppen zeigen“ im Kalender lassen sich Vorschauen je Gerät ausblenden. Für Vorschauen gibt es
+  keine Benachrichtigungen und keinen Eintrag im Kalender-Abo, in der Mail-Zusammenfassung oder im Google-Kalender.
 
 ### Geändert
 - Ein Link auf einen Termin, den man nicht sehen darf, erklärt jetzt, dass Termine einer Gruppe nur ihre Mitglieder
