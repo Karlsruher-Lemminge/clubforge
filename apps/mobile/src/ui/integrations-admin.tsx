@@ -9,6 +9,7 @@ import { useQuery } from '@powersync/react';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 
+import { useTerms } from '../clubs/branding';
 import { errorText } from '../online';
 import { useSession } from '../session';
 import { FS } from './fonts';
@@ -118,6 +119,7 @@ function SecretBox({ s, onDone }: { s: Secret; onDone: () => void }) {
 
 export function IntegrationsPanel() {
   const t = useTheme();
+  const g = useTerms();
   const { auth } = useSession();
   // private Rudel sieht kein Dienstkonto (SPEC.md § 4.1 Regel 2), also auch keine Beschränkung darauf
   const { data: rudel } = useQuery<{ id: string; name: string }>(Q_INTEGRATION_RUDEL);
@@ -159,7 +161,7 @@ export function IntegrationsPanel() {
     <View testID="integrations-panel" style={{ maxWidth: 720, gap: 20 }}>
       <Text style={{ fontSize: FS.sm, color: t.muted }}>
         Externe Werkzeuge greifen mit einem Token über die Integrations-API zu und bekommen Ereignisse per Webhook. Was ein Dienstkonto darf, legen seine Rechte fest;
-        mit einer Rudel-Beschränkung sieht und schreibt es nur dort. Doku: /api/v1/integration/docs
+        auf {g.a.acc} beschränkt, sieht und schreibt es nur dort. Doku: /api/v1/integration/docs
       </Text>
       {error ? <Text testID="admin-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
 
@@ -320,6 +322,7 @@ function AccountCard({
   send: <T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) => Promise<T | null>;
 }) {
   const t = useTheme();
+  const g = useTerms();
   const [days, setDays] = useState<30 | 90 | 365>(90);
   const [url, setUrl] = useState('');
   const [types, setTypes] = useState<string[]>([]);
@@ -332,7 +335,7 @@ function AccountCard({
       action={a.disabled_at ? <StatusPill label="abgeschaltet" color={t.danger} /> : <StatusPill label="aktiv" color={t.going} />}
     >
       <Text style={{ fontSize: FS.sm, color: t.muted }}>
-        {(a.scopes.length ? a.scopes.join(', ') : 'keine Rechte') + (a.rudel_name ? ` · nur Rudel ${a.rudel_name}` : ' · ganzer Verein')}
+        {(a.scopes.length ? a.scopes.join(', ') : 'keine Rechte') + (a.rudel_name ? ` · nur ${g.one} ${a.rudel_name}` : ' · ganzer Verein')}
       </Text>
       {secret ? <SecretBox s={secret} onDone={() => onSecret(null)} /> : null}
 

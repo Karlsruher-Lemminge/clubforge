@@ -86,7 +86,7 @@ EVENT_NAMES = {"schwimmtraining": ("Schwimmtraining", "Hallenbad (fiktiv), Bahn 
 # Texte der Fixtures (rudel, events, chats, profiles)
 TEXT = {
     "dept_triathlon": "Triathlon", "dept_rad": "Radsport", "dept_langlauf": "Skilanglauf",
-    "auto_rudel": "Triathlon allgemein", "auto_rudel_desc": "Abteilungs-Rudel Triathlon (fiktiv)",
+    "auto_rudel": "Triathlon allgemein", "auto_rudel_desc": "Abteilungsgruppe Triathlon (fiktiv)",
     "archiv_rudel": "Wintertraining 2019 (archiviert)",
     "place_1": "Hallenbad Nord", "place_2": "Sportpark Süd",
     "topic_lager": "Trainingslager 2027", "topic_ankuendigung": "Ankündigungen der Trainer",
@@ -129,7 +129,7 @@ if THEME == "radsport":
                    "club": ["Saisonauftakt", "Schrauberabend", "Infoabend", "Saisonabschluss"]}
     TEXT.update({
         "dept_triathlon": "Rennrad", "dept_rad": "Gravel & MTB", "dept_langlauf": "Werkstatt",
-        "auto_rudel": "Rennrad allgemein", "auto_rudel_desc": "Abteilungs-Rudel Rennrad (fiktiv)",
+        "auto_rudel": "Rennrad allgemein", "auto_rudel_desc": "Abteilungsgruppe Rennrad (fiktiv)",
         "archiv_rudel": "Rollentraining 2019 (archiviert)",
         "place_1": "Treffpunkt Brunnen", "place_2": "Waldparkplatz",
         "topic_lager": "Trainingslager 2027", "topic_ankuendigung": "Ankündigungen der Tourenleitung",
@@ -195,7 +195,7 @@ def build() -> None:
     rid: dict[str, UUID] = {}
     for key, (name, vis, kind, icon, color) in fixed.items():
         rid[key] = stable("rudel", key)
-        rudel.append((rid[key], name, key, f"{name} – fiktives Rudel im Testverein", color, icon, vis, kind))
+        rudel.append((rid[key], name, key, f"{name} – fiktive Gruppe im Testverein", color, icon, vis, kind))
     names = {r[1] for r in rudel}
     while len(rudel) < N_RUDEL:
         sport, icon, color = rnd.choice(SPORTS)
@@ -205,7 +205,7 @@ def build() -> None:
         names.add(name)
         vis = rnd.choices(["open", "request", "private"], [60, 25, 15])[0]
         slug = f"r{len(rudel)}"
-        rudel.append((stable("rudel", slug), name, slug, f"{name} – fiktives Rudel im Testverein", color, icon, vis,
+        rudel.append((stable("rudel", slug), name, slug, f"{name} – fiktive Gruppe im Testverein", color, icon, vis,
                       "normal"))
     normal_rudel = [r[0] for r in rudel if r[7] == "normal"]
 
@@ -415,7 +415,7 @@ def build() -> None:
                                     now() - interval '120 days', false)""", (stable("notification-old", i), mia))
         conn.execute("SELECT cf_default_grants(id) FROM rudel")
         conn.commit()
-    print(f"Testverein: {len(members)} Mitglieder, {len(rudel)} Rudel, {len(events)} Events, "
+    print(f"Testverein: {len(members)} Mitglieder, {len(rudel)} Gruppen, {len(events)} Events, "
           f"{len(occurrences)} Termine, {len(commitments)} Zusagen, {len(messages)} Nachrichten, "
           f"{len(reactions)} Reaktionen")
 
@@ -475,7 +475,7 @@ def rudel_fixture() -> None:
                      (stable("channel", old), old))
         conn.execute("SELECT cf_default_grants(id) FROM rudel")
         conn.commit()
-    print("Rudel-Daten ergänzt")
+    print("Gruppen-Daten ergänzt")
 
 
 def events_fixture() -> None:
@@ -1600,7 +1600,7 @@ def e2e_fixture() -> None:
         for key, name, vis in (("offen", "E2E Offen", "open"), ("anfrage", "E2E Anfrage", "request")):
             rid = stable("e2e-rudel", run, key)
             conn.execute("""INSERT INTO rudel (id, name, slug, description, color, icon, visibility)
-                            VALUES (%s, %s, %s, 'Rudel für die E2E-Tests (fiktiv)', '#3a9a5b', 'laufen', %s)""",
+                            VALUES (%s, %s, %s, 'Gruppe für die E2E-Tests (fiktiv)', '#3a9a5b', 'laufen', %s)""",
                          (rid, f"{name} {run}", f"e2e-{key}-{run}", vis))
             conn.execute("INSERT INTO rudel_membership (id, rudel_id, member_id, role) VALUES (%s, %s, %s, 'admin')",
                          (stable("e2e-rm", rid), rid, tom))

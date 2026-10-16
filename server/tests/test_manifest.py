@@ -49,7 +49,7 @@ def test_defaults_are_todays_branding(cfg):
     assert m["theme"]["dark"]["background"] == "#021934"
     terms = m["terms"]["de"]
     assert {k: v for k, v in terms.items() if k.startswith("group.")} == {
-        "group.one": "Rudel", "group.other": "Rudel", "group.gender": "n"}
+        "group.one": "Gruppe", "group.other": "Gruppen", "group.gender": "f"}
     # weitere Begriffe mit neutralem Standard (SPEC-plattform § 2)
     assert (terms["event.one"], terms["event.other"], terms["event.gender"]) == ("Termin", "Termine", "m")
     assert {k.split(".")[0] for k in terms} == {"group", "department", "member", "event", "channel", "topic"}
@@ -68,8 +68,8 @@ def test_values_from_environment(monkeypatch, cfg):
     monkeypatch.setenv("CLUB_LOGO", "/branding/logo.svg")
     monkeypatch.setenv("CLUB_FAVICON", "/branding/favicon.svg")
     monkeypatch.setenv("CLUB_PRIMARY", "#117733")
-    monkeypatch.setenv("CLUB_GROUP_ONE", "Gruppe")
-    monkeypatch.setenv("CLUB_GROUP_OTHER", "Gruppen")
+    monkeypatch.setenv("CLUB_GROUP_ONE", "Riege")
+    monkeypatch.setenv("CLUB_GROUP_OTHER", "Riegen")
     monkeypatch.setenv("CLUB_GROUP_GENDER", "f")
     monkeypatch.setenv("CF_MODULES", "rides, news")
     monkeypatch.setenv("CF_MIN_APP_VERSION", "1.2.0")
@@ -79,7 +79,7 @@ def test_values_from_environment(monkeypatch, cfg):
     assert m["club"]["wordmark"]["dark"] == m["club"]["logo"] and m["club"]["wordmark"]["light"] is None
     assert m["club"]["favicon"] == "https://bau.example.org/branding/favicon.svg"
     assert m["theme"]["light"]["primary"] == "#117733"
-    assert m["terms"]["de"]["group.one"] == "Gruppe" and m["terms"]["de"]["group.other"] == "Gruppen"
+    assert m["terms"]["de"]["group.one"] == "Riege" and m["terms"]["de"]["group.other"] == "Riegen"
     assert m["terms"]["de"]["group.gender"] == "f"
     assert m["modules"] == ["rides", "news"] and m["min_app_version"] == "1.2.0"
     monkeypatch.setenv("CF_MODULES", "rides, integrations")
@@ -102,14 +102,14 @@ def test_database_before_environment(monkeypatch, cfg):
     monkeypatch.setenv("CLUB_LOGO", "/branding/logo.svg")
     sha = "a" * 64
     db = {"brand": {"name": "Radtreff Beispiel", "primary": "#117733", "logo": sha},
-          "terms": {"group": {"one": "Gruppe", "other": "Gruppen", "gender": "f"},
+          "terms": {"group": {"one": "Team", "other": "Teams", "gender": "n"},
                     "event": {"one": "Training", "other": "Trainings", "gender": "n"}},
           "modules": {"rides": False}}
     m = manifest.build_manifest(dataclasses.replace(cfg, club=Club()), OIDC, db)
     assert m["club"]["name"] == m["club"]["short_name"] == "Radtreff Beispiel"
     assert m["club"]["logo"] == f"https://bau.example.org/api/v1/branding/{sha}"
     assert m["theme"]["light"]["primary"] == "#117733" and m["theme"]["light"]["navy"] == "#021934"
-    assert m["terms"]["de"]["group.one"] == "Gruppe" and m["terms"]["de"]["event.other"] == "Trainings"
+    assert m["terms"]["de"]["group.one"] == "Team" and m["terms"]["de"]["event.other"] == "Trainings"
     assert "rides" not in m["modules"] and "polls" in m["modules"]
 
 

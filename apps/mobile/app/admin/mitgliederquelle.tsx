@@ -23,6 +23,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 
+import { useTerms } from '../../src/clubs/branding';
 import { useIsClubAdmin, useMemberSearch } from '../../src/data';
 import { errorText } from '../../src/online';
 import { useSession } from '../../src/session';
@@ -59,6 +60,7 @@ function download(name: string, content: string) {
 
 export default function MemberSourceAdmin() {
   const t = useTheme();
+  const g = useTerms();
   const { auth } = useSession();
   const admin = useIsClubAdmin();
   const [state, setState] = useState<SourceState | null>(null);
@@ -215,7 +217,7 @@ export default function MemberSourceAdmin() {
           {kind !== 'none' ? (
             <>
               <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>Abteilungen</Text>
-              <Text style={{ fontSize: FS.sm, color: t.muted }}>Gruppe bzw. Abteilung in der Quelle (Name oder Kürzel) → Abteilung im Verein. Abteilungs-Rudel folgen automatisch.</Text>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>Gruppe bzw. Abteilung in der Quelle (Name oder Kürzel) → Abteilung im Verein. Abteilungs-{g.other} folgen automatisch.</Text>
               {mapping.map(([key, dept], i) => (
                 <View key={i} style={{ gap: 6 }}>
                   <TextField

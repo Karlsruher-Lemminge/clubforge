@@ -20,7 +20,7 @@ Fertig. Anmeldung unter: https://app.mein-verein.de
 
 1. `https://app.mein-verein.de` öffnen, „Anmelden“.
 2. Mit E-Mail-Adresse und Einmalpasswort anmelden; Zitadel verlangt sofort ein neues Passwort.
-3. Die Person ist **Vereinsadmin** (`is_club_admin`): sie kann Rudel (Gruppen) anlegen, Mitglieder einsortieren und alles
+3. Die Person ist **Vereinsadmin** (`is_club_admin`): sie kann Gruppen anlegen, Mitglieder einsortieren und alles
    verwalten, was die Rolle erlaubt.
 
 Das Einmalpasswort steht nur in dieser Ausgabe. Verloren? Den Befehl erneut mit derselben Adresse aufrufen ändert das
@@ -38,7 +38,7 @@ Eine Oberfläche zum Anlegen von Mitgliedern gibt es noch nicht, die Anbindung a
 sudo -u clubforge ./admin.sh --member tom@mein-verein.de Tom Trainer
 ```
 
-legt ein normales Mitglied an, ebenfalls mit Einmalpasswort. Die Person tritt Rudeln selbst bei oder wird von einem
+legt ein normales Mitglied an, ebenfalls mit Einmalpasswort. Die Person tritt Gruppen selbst bei oder wird von einem
 Admin hinzugefügt.
 
 ## Die Zitadel-Verwaltung

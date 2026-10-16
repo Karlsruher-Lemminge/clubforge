@@ -4,7 +4,7 @@ Externe Werkzeuge des Vereins (Hallenbelegung, Kassenbuch, Wettkampfmeldung, ein
 können mit clubforge zusammenarbeiten, ohne die App zu verändern:
 
 - **Lesen** über die Integrations-API: Termine, Mitglieder (nur freigegebene Felder).
-- **Schreiben** von Erweiterungsdaten: eigene Daten an Verein, Rudel, Termin oder Person, darunter **Anzeige-Bausteine**,
+- **Schreiben** von Erweiterungsdaten: eigene Daten an Verein, Gruppe, Termin oder Person, darunter **Anzeige-Bausteine**,
   die die App als Karte auf der Startseite, als Abschnitt im Termin oder als Menüeintrag zeigt.
 - **Benachrichtigen**: Glocke und Push an Mitglieder, Absender „Integration ‹Name›“.
 - **Ereignisse empfangen** per Webhook: signiert, mit Wiederholung, nur an öffentliche https-Adressen.
@@ -16,19 +16,19 @@ mehr raus und die App blendet Karten, Abschnitte und Menüeinträge aus; gespeic
 
 ## Dienstkonten und Tokens
 
-Ein Dienstkonto steht für ein Werkzeug. Es hat einen Namen, Rechte und optional eine **Rudel-Beschränkung**: Dann sieht
-es nur Termine dieses Rudels (und vereinsweite), schreibt Erweiterungsdaten nur an dieses Rudel, seine Termine und
-seine Mitglieder und benachrichtigt nur dieses Rudel.
+Ein Dienstkonto steht für ein Werkzeug. Es hat einen Namen, Rechte und optional eine **Beschränkung auf eine Gruppe** (`rudel_id`):
+Dann sieht es nur Termine dieser Gruppe (und vereinsweite), schreibt Erweiterungsdaten nur an diese Gruppe, ihre Termine
+und ihre Mitglieder und benachrichtigt nur diese Gruppe.
 
-**Private Rudel sieht kein Dienstkonto** (wie auch Vereins-Admins sie nicht sehen): keine Termine, die nur an private
-Rudel gehen, keine Mitglieder, Beitritte oder Austritte, keine Erweiterungsdaten und keine Benachrichtigungen dorthin,
-und private Rudel tauchen in `rudel_ids` nicht auf. Auf ein privates Rudel lässt sich ein Konto nicht beschränken; wird
-das Rudel eines beschränkten Kontos später privat, sieht das Konto nur noch Vereinstermine.
+**Private Gruppen sieht kein Dienstkonto** (wie auch Vereins-Admins sie nicht sehen): keine Termine, die nur an private
+Gruppen gehen, keine Mitglieder, Beitritte oder Austritte, keine Erweiterungsdaten und keine Benachrichtigungen dorthin,
+und private Gruppen tauchen in `rudel_ids` nicht auf. Auf eine private Gruppe lässt sich ein Konto nicht beschränken;
+wird die Gruppe eines beschränkten Kontos später privat, sieht das Konto nur noch Vereinstermine.
 
 | Recht | Erlaubt |
 |---|---|
-| `events:read` | Termine lesen (an den Verein und an nicht private Rudel, nie private Termine), Webhooks zu Terminen und Zusagen |
-| `members:read` | Mitglieder lesen, nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; Webhooks zu Rudel-Mitgliedschaften |
+| `events:read` | Termine lesen (an den Verein und an nicht private Gruppen, nie private Termine), Webhooks zu Terminen und Zusagen |
+| `members:read` | Mitglieder lesen, nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; Webhooks zu Gruppen-Mitgliedschaften |
 | `news:read` | Webhook „Neuigkeit veröffentlicht“ |
 | `notify:send` | Benachrichtigungen senden (`POST /notify`) |
 | `ext:write:<namespace>` | Erweiterungsdaten im eigenen Namespace schreiben, lesen und löschen |
@@ -51,13 +51,13 @@ Fehler kommen als Problem-JSON (`{"code": "...", "detail": "..."}`).
 
 | Methode und Pfad | Recht | Zweck |
 |---|---|---|
-| `GET /me` | – | Eigenes Dienstkonto (Name, Rechte, Rudel) |
+| `GET /me` | – | Eigenes Dienstkonto (Name, Rechte, Gruppe) |
 | `GET /events?from=…&to=…` | `events:read` | Einzeltermine im Zeitraum (ISO mit Zeitzone, höchstens 400 Tage; Standard: 30 Tage ab jetzt), mit Zusagezahlen |
 | `GET /members` | `members:read` | Mitglieder mit Anzeigename, Name, Eintrittsjahr und den Feldern für alle Mitglieder |
 | `PUT /ext/{namespace}/{type}/{key}` | `ext:write:<ns>` | Eintrag anlegen oder ersetzen |
 | `DELETE /ext/{namespace}/{type}/{key}` | `ext:write:<ns>` | Eintrag löschen |
 | `GET /ext/{namespace}?type=…` | `ext:write:<ns>` | Eigene Einträge auflisten |
-| `POST /notify` | `notify:send` | Benachrichtigung an den Verein oder an Rudel |
+| `POST /notify` | `notify:send` | Benachrichtigung an den Verein oder an Gruppen |
 
 Fehlercodes: `401` (`unauthenticated`, `invalid_token`, `token_expired`, `token_revoked`), `403` (`missing_scope`,
 `forbidden`), `422` (`invalid_record`, `invalid_owner`, `too_many_records`, `invalid_query`), `429` (`rate_limited`).
@@ -70,7 +70,7 @@ Ein Eintrag ist eindeutig durch Namespace, Typ und Schlüssel; ein zweites `PUT`
 | `owner_type` | `owner_id` | sichtbar für |
 |---|---|---|
 | `club` | – | alle Mitglieder |
-| `rudel` | Rudel-ID | Mitglieder des Rudels |
+| `rudel` | ID der Gruppe | Mitglieder der Gruppe |
 | `event` | Termin-ID | wer den Termin sieht (nicht an private Termine) |
 | `occurrence` | Einzeltermin-ID | wer den Einzeltermin sieht |
 | `member` | Mitglieds-ID | nur diese Person |
@@ -133,7 +133,7 @@ POST /notify
 
 Titel bis 80, Text bis 300 Zeichen, `url` ist ein Pfad in der App (`/…`, nie `//host`). Die Glocke zeigt
 „Integration ‹Name›: ‹Titel›“; Push gibt es je nach Einstellung der Person (Ereignis „Hinweis einer Integration“,
-abschaltbar). Mit Rudel-Beschränkung nur an das eigene Rudel, nie an private Rudel (`422 invalid_rudel`).
+abschaltbar). Mit Beschränkung nur an die eigene Gruppe, nie an private Gruppen (`422 invalid_rudel`).
 
 Eigenes **Kontingent** je Dienstkonto, unabhängig vom Rate-Limit der API: höchstens 6 Benachrichtigungen je Stunde, an
 den ganzen Verein (`audience: club`) höchstens 2 am Tag. Darüber antwortet die API mit `429 notify_limit` und
@@ -164,9 +164,9 @@ Jede Zustellung ist ein `POST` mit JSON:
 | `ExtensionAction` | – (nur das besitzende Konto) | `record_id`, `namespace`, `type`, `key`, `owner_type`, `owner_id`, `action`, `member_id` |
 
 Die Nutzlast enthält bewusst nur IDs und Zustände; Einzelheiten holt das Werkzeug über die API mit seinen Rechten.
-Private Termine, Termine und Neuigkeiten nur an private Rudel, Kommentare zu Zusagen und Mitgliedschaften in privaten
-Rudeln gehen nie hinaus. Sieht die Teilnehmerliste eines Termins nur die Verantwortlichen, enthält `CommitmentChanged`
-keine Person, nur die Zählung. Ein Konto mit Rudel-Beschränkung bekommt nur Ereignisse seines Rudels (und vereinsweite
+Private Termine, Termine und Neuigkeiten nur an private Gruppen, Kommentare zu Zusagen und Mitgliedschaften in privaten
+Gruppen gehen nie hinaus. Sieht die Teilnehmerliste eines Termins nur die Verantwortlichen, enthält `CommitmentChanged`
+keine Person, nur die Zählung. Ein Konto mit Beschränkung auf eine Gruppe bekommt nur Ereignisse dieser Gruppe (und vereinsweite
 Termine).
 
 ### Kopfzeilen und Signatur

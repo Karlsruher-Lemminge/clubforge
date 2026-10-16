@@ -19,7 +19,7 @@ export interface TermValue {
   compound?: string;
 }
 
-/** Neutrale Standardwerte; „Gruppe“ kommt bis zur Umstellung aus dem Build bzw. Manifest (`DEFAULT_GROUP`). */
+/** Neutrale Standardwerte; „Gruppe“ kommt aus dem Manifest, sonst aus `DEFAULT_GROUP` (ebenfalls neutral). */
 export const DEFAULT_TERMS: Record<Exclude<TermKey, 'group'>, TermValue> = {
   department: { one: 'Abteilung', other: 'Abteilungen', gender: 'f' },
   member: { one: 'Mitglied', other: 'Mitglieder', gender: 'n' },
@@ -191,7 +191,9 @@ export function allTermsOf(m: ClubManifest | null, cfg: ClubConfig = {}, fallbac
     const base = key === 'group' ? fallbackGroup : DEFAULT_TERMS[key];
     const o = t[`${key}.one`] ?? base.one;
     const other = t[`${key}.other`] ?? (t[`${key}.one`] ? o : base.other);
-    return groupTerms(o, other, asGender(t[`${key}.gender`]) ?? base.gender, t[`${key}.compound`] ?? base.compound);
+    // Ein eigener Begriff ohne gültiges Geschlecht gilt als sächlich (wie config.Club.env_group auf dem Server)
+    const gender = asGender(t[`${key}.gender`]) ?? (t[`${key}.one`] ? 'n' : base.gender);
+    return groupTerms(o, other, gender, t[`${key}.compound`] ?? base.compound);
   };
   return Object.fromEntries(TERM_KEYS.map((k) => [k, one(k)])) as AllTerms;
 }

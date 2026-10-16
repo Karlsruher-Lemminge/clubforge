@@ -40,7 +40,8 @@ TOUCHED = ("brand", "terms", "modules", "notify_defaults", "event_defaults")
 def _cleanup(client, owner):
     """Geänderte Schlüssel über den Command auf den Stand vor den Tests zurücksetzen (leert auch den Zwischenspeicher
     der API); was vorher gesetzt war (z. B. `modules` mit `integrations` aus dem E2E-Seed), bleibt erhalten. Der Worker
-    hält die Begriffe bis zu 5 s (club_config.cached): so lange warten, damit folgende Tests wieder „Rudel“ lesen."""
+    hält die Begriffe bis zu 5 s (club_config.cached): so lange warten, damit folgende Tests wieder den Standard
+    „Gruppe“ lesen."""
     with owner.connect() as c:
         before = dict(c.execute(text("SELECT key, value FROM club_setting WHERE key = ANY(:k)"),
                                 {"k": list(TOUCHED)}).all())
@@ -136,34 +137,34 @@ def test_unset_falls_back_and_set_is_idempotent(client, owner):
 
 
 def test_all_members_get_the_configuration_by_sync(client):
-    ok(setc(client, ADA, "terms", {"group": {"one": "Gruppe", "other": "Gruppen", "gender": "f"}}))
+    ok(setc(client, ADA, "terms", {"group": {"one": "Team", "other": "Teams", "gender": "n"}}))
     sid = str(stable("club_setting", "terms"))
 
     def terms_arrived(rows: dict, data: dict) -> bool:
         row = data.get("club_setting", {}).get(sid)
-        return sid in rows["club_setting"] and json.loads(row["value"])["group"]["one"] == "Gruppe"
+        return sid in rows["club_setting"] and json.loads(row["value"])["group"]["one"] == "Team"
 
     rows, data = sync_until(POWERSYNC, token_for(MIA), terms_arrived)
     assert sid in rows["club_setting"]
-    assert json.loads(data["club_setting"][sid]["value"])["group"]["one"] == "Gruppe"
+    assert json.loads(data["club_setting"][sid]["value"])["group"]["one"] == "Team"
     assert {r["key"] for r in data["club_setting"].values()} >= {"terms", "profile", "info_pages", "menu_links"}
 
 
 def test_manifest_reads_database_before_environment(client):
     ok(setc(client, ADA, "brand", {"name": "Pytest-Verein", "primary": "#117733"}))
-    ok(setc(client, ADA, "terms", {"group": {"one": "Gruppe", "other": "Gruppen", "gender": "f"}}))
+    ok(setc(client, ADA, "terms", {"group": {"one": "Team", "other": "Teams", "gender": "n"}}))
     m = client.get("/.well-known/clubforge.json").json()
     assert m["club"]["name"] == "Pytest-Verein" and m["theme"]["light"]["primary"] == "#117733"
-    assert m["terms"]["de"]["group.one"] == "Gruppe" and m["terms"]["de"]["member.one"] == "Mitglied"
+    assert m["terms"]["de"]["group.one"] == "Team" and m["terms"]["de"]["member.one"] == "Mitglied"
     ok(cmd(client, ADA, "config.unset", {"key": "brand"}))
     assert client.get("/.well-known/clubforge.json").json()["club"]["name"] != "Pytest-Verein"
 
 
 def test_server_texts_use_the_configured_term(client):
     """Texte, die der Server selbst schreibt (Fehlermeldungen, Benachrichtigungen), folgen dem Begriff."""
-    ok(setc(client, ADA, "terms", {"group": {"one": "Gruppe", "other": "Gruppen", "gender": "f"}}))
+    ok(setc(client, ADA, "terms", {"group": {"one": "Team", "other": "Teams", "gender": "n"}}))
     r = cmd(client, MIA, "rudel.join", {"rudel_id": str(uuid7())})
-    assert r.status_code == 404 and r.json()["detail"] == "Gruppe nicht gefunden"
+    assert r.status_code == 404 and r.json()["detail"] == "Team nicht gefunden"
 
 
 def _occurrence(owner) -> UUID:

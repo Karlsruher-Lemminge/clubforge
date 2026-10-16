@@ -46,7 +46,7 @@ class _Strict(BaseModel):
 # ---------------------------------------------------------------- Begriffe
 
 TERM_KEYS = ("group", "department", "member", "event", "channel", "topic")
-# Neutrale Standardwerte; „Gruppe“ kommt bis zur Umstellung aus CLUB_GROUP_* (config.Club)
+# Neutrale Standardwerte; „Gruppe“ kommt aus CLUB_GROUP_* (config.Club), ohne Angabe ebenfalls neutral (terms.Group)
 DEFAULT_TERMS = {
     "department": ("Abteilung", "Abteilungen", "f"),
     "member": ("Mitglied", "Mitglieder", "n"),

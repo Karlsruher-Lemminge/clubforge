@@ -15,7 +15,7 @@
 #   --primary #rrggbb      Hauptfarbe (Schaltflächen, Links)     --dark #rrggbb    Kopfzeile und dunkler Grund
 #   --accent #rrggbb       Akzent auf dunklem Grund              --signal #rrggbb  Ungelesen-Zähler
 #   --primary-dark #rrggbb Hauptfarbe im dunklen Modus (Standard: Akzent)
-#   --group-one WORT --group-other WORT --group-gender m|f|n   Begriff für Gruppen, z. B. Gruppe / Gruppen / f
+#   --group-one WORT --group-other WORT --group-gender m|f|n   Begriff für Gruppen, z. B. Team / Teams / n (Standard: Gruppe / Gruppen / f)
 #   --no-apply             nur .env und Dateien schreiben, nichts neu starten
 # QUELLE: Pfad zu einer Datei, https-Adresse oder /branding/<datei> (liegt schon in deploy/branding/).
 set -euo pipefail

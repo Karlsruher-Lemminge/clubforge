@@ -37,7 +37,7 @@ sudo bash install.sh \
 | `--accent #rrggbb` | `color_accent` | Akzent auf dunklem Grund |
 | `--signal #rrggbb` | `color_signal` | Ungelesen-Zähler |
 | `--primary-dark #rrggbb` | – | Hauptfarbe im dunklen Modus, Standard: Akzent |
-| `--group-one`, `--group-other`, `--group-gender m\|f\|n` | `group_one`, `group_other`, `group_gender` | Begriff für Gruppen („Rudel“ ist der Standard), Einzahl, Mehrzahl, grammatisches Geschlecht |
+| `--group-one`, `--group-other`, `--group-gender m\|f\|n` | `group_one`, `group_other`, `group_gender` | Begriff für Gruppen (Standard: „Gruppe“, „Gruppen“, weiblich), Einzahl, Mehrzahl, grammatisches Geschlecht; ohne Mehrzahl gilt die Einzahl, ohne Geschlecht sächlich |
 | `--admin-first`, `--admin-last` [`--admin-email`] | `admin_first`, `admin_last` | Erste Admin-Person gleich anlegen (E-Mail: `--email`, wenn `--admin-email` fehlt) |
 
 **QUELLE** ist ein Pfad zu einer Datei auf dem Server, eine **https-Adresse** (für cloud-init und OpenTofu der praktische Weg)

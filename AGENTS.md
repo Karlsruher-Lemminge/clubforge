@@ -80,10 +80,12 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
 
 ### Begriffe und Vereinsfarben
 
-- „Rudel“ steht nie fest in Texten: Bildschirme holen `useTerms()` (apps/mobile/src/clubs/branding.ts) und formulieren mit
+- Der Begriff für Gruppen steht nie fest in Texten (Standard „Gruppe“, im Code und in Tabellen `rudel`; „Rudel“ ist nur
+  der Begriff eines Vereins): Bildschirme holen `useTerms()` (apps/mobile/src/clubs/branding.ts) und formulieren mit
   Artikel und Fall (`g.the.dat`, `g.this.gen`, `g.in`, `g.compound` für „…-Admin“); feste Texte in `core` tragen
   Platzhalter (`{the.dat}`, `fmtTerms`). Der Server schreibt Texte über `settings.club.group` (`clubforge/terms.py`, gleiche
   Regeln). Das Geschlecht des Wortes steht im Manifest (`terms.de["group.gender"]`, Server `CLUB_GROUP_GENDER`: n/f/m).
+  Testverein, Seed und Tests nutzen die neutralen Grundbegriffe; Umbenennungen prüfen Tests mit eigenem Begriff (z. B. „Team“).
   Routen und Bezeichner (`/rudel`, `rudel_id`) bleiben.
 - Dunkle Flächen und Textfarben leitet `buildTheme` (packages/core/src/theme.ts) aus dem Dunkel-Hintergrund des Vereins ab
   und bringt Text auf WCAG AA (`color.ts`); neue Farbpaarungen gehören in `themePairs` und damit in den Test.
@@ -405,7 +407,7 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 ### Sprache und Stil
 
 - **UI-Texte auf Deutsch** (App, Fehlermeldungen an Nutzer, Benachrichtigungen). Fachbegriffe des Projekts:
-  Rudel (Gruppe), Termin, Zusage, Warteliste, Glocke (Benachrichtigungen).
+  Gruppe (im Code `rudel`), Termin, Zusage, Warteliste, Glocke (Benachrichtigungen).
 - Kommentare und Docstrings sparsam, **auf Deutsch**, im vorhandenen Stil: erklären das Warum, Befunde und
   Entscheidungen, mit Verweis auf die Spezifikation (`SPEC-v2 § …`). Keine Kommentare, die nur den Code
   wiederholen. Bezeichner im Code bleiben Englisch (Ausnahme: Domänenbegriff `rudel`).

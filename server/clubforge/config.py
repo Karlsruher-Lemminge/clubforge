@@ -55,9 +55,9 @@ class Club:
     primary_dark: str = field(default_factory=lambda: os.environ.get("CLUB_PRIMARY_DARK") or "")
     header_dark: str = field(default_factory=lambda: os.environ.get("CLUB_HEADER_DARK") or "#01101f")
     signal_dark: str = field(default_factory=lambda: os.environ.get("CLUB_SIGNAL_DARK") or "#ff8a4c")
-    group_one: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_ONE") or "Rudel")
-    group_other: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_OTHER") or "Rudel")
-    group_gender: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_GENDER") or "n")
+    group_one: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_ONE") or "")
+    group_other: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_OTHER") or "")
+    group_gender: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_GENDER") or "")
     group_compound: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_COMPOUND") or "")
     min_app_version: str = field(default_factory=lambda: os.environ.get("CF_MIN_APP_VERSION") or "0.1.0")
     # Startwert der Modulschalter (club_config.MODULES); ohne Angabe alle an, danach gilt der Admin-Bereich
@@ -65,13 +65,17 @@ class Club:
 
     @property
     def env_group(self) -> Group:
-        """Startwert aus CLUB_GROUP_* (gilt, solange der Admin-Bereich keinen Begriff gesetzt hat)."""
+        """Startwert aus CLUB_GROUP_* (gilt, solange der Admin-Bereich keinen Begriff gesetzt hat); ohne Angabe der
+        neutrale Standard „Gruppe“. Ein eigener Begriff ohne Mehrzahl oder Geschlecht gilt als gleichlautend und
+        sächlich."""
+        if not self.group_one:
+            return Group(compound_override=self.group_compound)
         gender = self.group_gender if self.group_gender in ("m", "f", "n") else "n"
-        return Group(self.group_one, self.group_other, gender, self.group_compound)
+        return Group(self.group_one, self.group_other or self.group_one, gender, self.group_compound)
 
     @property
     def group(self) -> Group:
-        """Begriff des Vereins für Rudel/Gruppen samt Artikeln (für Texte, die der Server selbst schreibt): aus der
+        """Begriff des Vereins für Gruppen samt Artikeln (für Texte, die der Server selbst schreibt): aus der
         Vereinskonfiguration, sonst der Startwert."""
         from . import club_config
 

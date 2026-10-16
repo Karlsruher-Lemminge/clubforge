@@ -58,13 +58,15 @@ from .db import engine, tx
 from .errors import Problem, problem_handler
 from .ids import stable, uuid7
 from .outbox import emit
+from .terms import fmt
 
 TOKEN_PREFIX = "cfi_"
 NAMESPACE = r"^[a-z][a-z0-9-]{1,39}$"
 TYPE = r"^[a-z][a-z0-9_.-]{0,39}$"
 FIXED_SCOPES = ("events:read", "members:read", "news:read", "notify:send")
+# Mit Platzhaltern für den Begriff des Vereins (terms.fmt), eingesetzt in der Übersicht
 SCOPE_LABEL = {
-    "events:read": "Termine lesen (an den Verein und an nicht private Rudel; keine privaten Termine und Rudel)",
+    "events:read": "Termine lesen (an den Verein und an nicht private {other}; keine privaten Termine und {other})",
     "members:read": "Mitglieder lesen (nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen)",
     "news:read": "Ereignisse zu Neuigkeiten empfangen",
     "notify:send": "Benachrichtigungen an Mitglieder senden (Glocke und Push, Absender „Integration …“; höchstens 6 je "
@@ -476,13 +478,15 @@ class NotifyIn(BaseModel):
 def notify(body: NotifyIn, i: CurrentIntegration):
     i.need("notify:send")
     if i.rudel_id is not None and (body.audience == "club" or set(body.rudel_ids) != {i.rudel_id}):
-        raise Problem(403, "forbidden", "Dieses Dienstkonto darf nur sein Rudel benachrichtigen")
+        raise Problem(403, "forbidden", f"Dieses Dienstkonto ist auf {settings.club.group.a['acc']} beschränkt; "
+                      "Benachrichtigungen gehen nur dorthin")
     digest = hashlib.sha256(f"{body.title}\0{body.body or ''}".encode()).hexdigest()
     nid = uuid7()
     with itx(i) as conn:
         for r in body.rudel_ids:  # nur bekannte, nicht private Rudel
             if not conn.execute(text("SELECT cf_integration_owner_ok('rudel', :r)"), {"r": r}).scalar_one():
-                raise Problem(422, "invalid_rudel", "Rudel unbekannt oder für dieses Dienstkonto nicht erlaubt")
+                raise Problem(422, "invalid_rudel",
+                              f"{settings.club.group.one} unbekannt oder für dieses Dienstkonto nicht erlaubt")
         # Kontingent je Konto, gegen gleichzeitige Anfragen unter einem Lock gezählt
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('integration_notify'), hashtext(:a))"),
                      {"a": str(i.account_id)})
@@ -614,6 +618,7 @@ def overview(p: CurrentPrincipal) -> dict:
                                            created_at FROM webhook_subscription ORDER BY created_at""")
                             ).mappings().all()
         spaces = conn.execute(text("SELECT * FROM cf_ext_namespaces()")).mappings().all()
+    g = settings.club.group
     return {
         "accounts": [{
             "id": str(a["id"]), "name": a["name"], "scopes": a["scopes"],
@@ -630,8 +635,8 @@ def overview(p: CurrentPrincipal) -> dict:
         } for a in accounts],
         "namespaces": [{"namespace": s["namespace"], "records": s["records"], "updated_at": _iso(s["updated_at"])}
                        for s in spaces],
-        "scopes": [{"scope": s, "label": SCOPE_LABEL[s]} for s in FIXED_SCOPES],
-        "events": [{"type": t, "scope": e.scope, "label": e.label} for t, e in webhooks.CATALOG.items()],
+        "scopes": [{"scope": s, "label": fmt(SCOPE_LABEL[s], g)} for s in FIXED_SCOPES],
+        "events": [{"type": t, "scope": e.scope, "label": fmt(e.label, g)} for t, e in webhooks.CATALOG.items()],
     }
 
 
@@ -640,9 +645,10 @@ def _check_rudel(conn: Connection, rid: UUID | None) -> None:
         return
     vis = conn.execute(text("SELECT visibility FROM rudel WHERE id = :r"), {"r": rid}).scalar()
     if vis is None:
-        raise Problem(422, "invalid_rudel", "Rudel nicht gefunden")
+        raise Problem(422, "invalid_rudel", f"{settings.club.group.one} nicht gefunden")
     if vis == "private":  # private Rudel sieht kein Dienstkonto (SPEC.md § 4.1 Regel 2)
-        raise Problem(422, "invalid_rudel", "Auf ein privates Rudel lässt sich ein Dienstkonto nicht beschränken")
+        raise Problem(422, "invalid_rudel",
+                      f"Auf private {settings.club.group.other} lässt sich ein Dienstkonto nicht beschränken")
 
 
 def _account(conn: Connection, aid: UUID):

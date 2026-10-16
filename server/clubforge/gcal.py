@@ -611,7 +611,7 @@ def put_config(body: ConfigIn, p: CurrentPrincipal) -> dict:
 def add_target(body: TargetIn, p: CurrentPrincipal) -> dict:
     with _admin(p) as conn:
         if body.rudel_id and not conn.execute(text("SELECT 1 FROM rudel WHERE id = :r"), {"r": body.rudel_id}).first():
-            raise Problem(422, "invalid_target", "Unbekanntes Rudel")
+            raise Problem(422, "invalid_target", f"{settings.club.group.one} unbekannt")
         if body.department_id and not conn.execute(text("SELECT 1 FROM department WHERE id = :d"),
                                                    {"d": body.department_id}).first():
             raise Problem(422, "invalid_target", "Unbekannte Abteilung")

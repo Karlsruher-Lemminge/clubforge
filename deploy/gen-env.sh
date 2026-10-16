@@ -9,7 +9,7 @@
 #                --email admin@example.org [--club "Mein Verein"] [--smtp-host …] [--age-recipient age1…]
 #                [--s3-endpoint https://… --s3-region fsn1 --s3-bucket NAME --s3-access-key … --s3-prefix …]   (Anhänge, Secret Key in CF_S3_SECRET_KEY)
 #                [--logo DATEI|https://… --logo-light … --favicon … --primary #rrggbb --dark … --accent … --signal …
-#                 --short-name … --group-one Gruppe --group-other Gruppen --group-gender f]   (Vereinsmarke, siehe branding.sh)
+#                 --short-name … --group-one Team --group-other Teams --group-gender n]   (Vereinsmarke, siehe branding.sh)
 # Anhänge brauchen S3-kompatiblen Speicher (docs/betrieb/anhaenge.md). Testmodus: VaultS3 ist eingeschaltet, mit CF_S3=off nicht.
 # Das Image kommt aus der Umgebung (install.sh setzt sie): CLUBFORGE_IMAGE (z. B. docker.io/cygnusbn/clubforge) und
 # CLUBFORGE_VERSION (z. B. 0.1.0). Ohne beides baut Compose das Image aus dem Quelltext (Entwicklung).
@@ -208,7 +208,7 @@ CLUB_ACCENT=${CLUB_ACCENT:-}
 CLUB_SIGNAL=${CLUB_SIGNAL:-}
 # Dieselben Werte (plus die folgenden) liefert der Server im Instanz-Manifest /.well-known/clubforge.json, aus dem die
 # native App Name, Logo, Farben und Begriffe lädt. Logo-Pfade mit „/“ am Anfang gelten relativ zur öffentlichen Adresse.
-# Alle optional; leer = Standard (heutige Farben, Begriff „Rudel“).
+# Alle optional; leer = Standard (heutige Farben, Begriff „Gruppe“/„Gruppen“).
 CLUB_SHORT_NAME=${CLUB_SHORT_NAME:-}
 CLUB_LOGO_LIGHT=${CLUB_LOGO_LIGHT:-}
 CLUB_PRIMARY_DARK=${CLUB_PRIMARY_DARK:-}

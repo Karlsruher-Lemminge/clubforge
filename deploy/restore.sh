@@ -71,7 +71,7 @@ if [ "$verify" = 1 ]; then
 	echo "  Datenbankversion (alembic):  $(q clubforge 'SELECT version_num FROM alembic_version')"
 	echo "  Mitglieder:                  $(q clubforge 'SELECT count(*) FROM member')"
 	echo "  Vereinsadmins:               $(q clubforge 'SELECT count(*) FROM member WHERE is_club_admin')"
-	echo "  Rudel:                       $(q clubforge 'SELECT count(*) FROM rudel')"
+	echo "  Gruppen:                     $(q clubforge 'SELECT count(*) FROM rudel')"
 	echo "  Termine:                     $(q clubforge 'SELECT count(*) FROM event')"
 	echo "  Nachrichten:                 $(q clubforge 'SELECT count(*) FROM message')"
 	echo "  Zitadel-Nutzer (Projektionen): $(q zitadel "SELECT count(*) FROM projections.users14" 2>/dev/null || echo 'Tabellenname weicht ab, Zitadel-Datenbank ist trotzdem eingespielt')"
