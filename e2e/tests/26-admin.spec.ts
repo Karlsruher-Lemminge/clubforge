@@ -124,3 +124,39 @@ test('Admin: Warnung, solange nur eine Person den Verein verwaltet', async ({ br
     await a.ctx.close();
   }
 });
+
+test('Admin: Ort löschen fragt nach; „Abbrechen“ lässt ihn stehen, Bestätigen löscht ihn', async ({ browser }) => {
+  const name = `E2E Ort ${Date.now()}`;
+  const a = await openApp(browser, 'ada');
+  try {
+    await a.page.getByTestId('nav-profil').click();
+    await a.page.getByTestId('profile-admin-open').click();
+    await a.page.getByTestId('admin-orte').click();
+    await a.page.getByTestId('place-add').click();
+    await a.page.getByTestId('place-name').fill(name);
+    await a.page.getByTestId('place-save').click();
+    await expect(a.page.getByTestId('admin-done')).toHaveText('Ort gespeichert.');
+    const row = a.page.locator('[data-testid^="place-"]', { hasText: name });
+    await expect(row).toHaveCount(1, { timeout: 30_000 });
+
+    // Erster Tipp löscht nicht, sondern fragt; „Abbrechen“ lässt den Ort stehen
+    await row.click();
+    await a.page.getByTestId('place-delete').click();
+    await expect(a.page.getByTestId('place-delete-confirm')).toHaveText('Ort endgültig löschen');
+    await a.page.getByTestId('place-delete-cancel').click();
+    await expect(a.page.getByTestId('place-delete-confirm')).toHaveCount(0);
+    await expect(a.page.getByTestId('place-delete')).toBeVisible();
+    await expect(row).toHaveCount(1);
+    expect(await ownerSql(`SELECT 1 FROM place WHERE name = $1`, [name])).toHaveLength(1);
+
+    // Bestätigen löscht ihn
+    await a.page.getByTestId('place-delete').click();
+    await a.page.getByTestId('place-delete-confirm').click();
+    await expect(a.page.getByTestId('admin-done')).toHaveText('Ort gelöscht.');
+    await expect(row).toHaveCount(0, { timeout: 30_000 });
+    expect(await ownerSql(`SELECT 1 FROM place WHERE name = $1`, [name])).toHaveLength(0);
+  } finally {
+    await ownerSql(`DELETE FROM place WHERE name = $1`, [name]);
+    await a.ctx.close();
+  }
+});

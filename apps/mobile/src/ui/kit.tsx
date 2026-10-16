@@ -370,7 +370,7 @@ export function ConfirmButton({ label, confirm, onPress, disabled, testID }: { l
   return armed ? (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       <Button testID={testID && `${testID}-confirm`} kind="danger" label={confirm} disabled={disabled} onPress={() => (setArmed(false), onPress())} />
-      <Button kind="ghost" label="Abbrechen" onPress={() => setArmed(false)} />
+      <Button testID={testID && `${testID}-cancel`} kind="ghost" label="Abbrechen" onPress={() => setArmed(false)} />
     </View>
   ) : (
     <Button testID={testID} kind="ghost" color={t.danger} label={label} disabled={disabled} onPress={() => setArmed(true)} />

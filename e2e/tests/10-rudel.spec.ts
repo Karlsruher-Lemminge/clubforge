@@ -35,7 +35,7 @@ test('Rudel: offenes Rudel entdecken, beitreten, schreiben, verlassen', async ({
   await page.getByTestId('tab-info').click();
   await expect(page.getByTestId('cap-CHANNEL_POST')).toContainText('alle Mitglieder');
   await page.getByTestId('rudel-leave').click();
-  await page.getByTestId('rudel-leave').click(); // zweite Bestätigung
+  await page.getByTestId('rudel-leave-confirm').click(); // Rückfrage bestätigen
   await expect(page.getByTestId('rudel-list')).toBeVisible();
   await expect(page.getByTestId(`discover-${id}`)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId(`rudel-${id}`)).toHaveCount(0);
@@ -80,7 +80,7 @@ test('Rudel: Beitritt auf Anfrage, Rudel-Admin nimmt an, Kanal erscheint ohne Na
   // Aufräumen, damit die Suite mit denselben Fixtures wiederholbar ist: Mia tritt wieder aus
   await mia.page.getByTestId('tab-info').click();
   await mia.page.getByTestId('rudel-leave').click();
-  await mia.page.getByTestId('rudel-leave').click();
+  await mia.page.getByTestId('rudel-leave-confirm').click();
   await expect(mia.page.getByTestId(`discover-${id}`)).toBeVisible({ timeout: 30_000 });
   // Tom sieht Mia nicht mehr in der Mitgliederliste: der Command ist beim Server angekommen
   await expect(tom.page.locator('[data-testid^="member-"]', { hasText: 'Mia' })).toHaveCount(0, { timeout: 30_000 });
