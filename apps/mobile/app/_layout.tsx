@@ -15,6 +15,7 @@ import { ConnectClubScreen } from '../src/ui/connect-club';
 import { useAppFonts } from '../src/ui/fonts';
 import { LoginScreen } from '../src/ui/login';
 import { Loading } from '../src/ui/kit';
+import { ImageViewerHost } from '../src/ui/attachments';
 import { Shell } from '../src/ui/shell';
 
 /** Tippen auf eine Push-Benachrichtigung bei geöffneter App: zur Ziel-Seite wechseln (Service Worker, public/sw.js). */
@@ -30,10 +31,12 @@ function Gate() {
   return (
     <ClubConfigProvider>
     <AttachmentsProvider>
-      <Shell>
-        <PushNavigation />
-        <Slot />
-      </Shell>
+      <ImageViewerHost>
+        <Shell>
+          <PushNavigation />
+          <Slot />
+        </Shell>
+      </ImageViewerHost>
     </AttachmentsProvider>
     </ClubConfigProvider>
   );

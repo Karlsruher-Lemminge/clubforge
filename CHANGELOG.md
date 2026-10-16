@@ -243,6 +243,8 @@ Im Web in der Seitenleiste, in der App unter Profil › Verwaltung:
 - Wird das Teilnehmerlimit eines Termins erhöht, rücken Wartende jetzt nach.
 - Bei Terminen mit „Teilnehmerliste nur für Verantwortliche“ griff das Teilnehmerlimit nicht, die Warteliste rückte
   nicht nach und die Belegung zeigte falsche Zahlen, wenn ein Mitglied ohne Verantwortung zu- oder absagte.
+- Meldete man ein Bild aus der Großansicht, verschwanden Großansicht und Melde-Dialog manchmal, bevor die Bestätigung
+  erschien (das gemeldete Bild wird für einen selbst ausgeblendet und nahm den Dialog mit).
 - Ohne Standard für den Anmeldeschluss ließ sich kein Termin anlegen. Der Server nimmt jetzt auch einen leeren
   Anmeldeschluss an (ältere Apps schicken ihn) und setzt dann den Vereinsstandard bzw. keinen.
 

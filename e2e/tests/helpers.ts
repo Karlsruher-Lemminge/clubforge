@@ -260,3 +260,17 @@ export async function ownerSql<T extends Record<string, unknown> = Record<string
     await client.end();
   }
 }
+
+/**
+ * Tageslimit für Meldungen (10 je Person in 24 Stunden): Meldungen früherer Läufe am selben Tag aus dem Zeitfenster
+ * schieben. Sonst scheitert `report.create` nach einigen Läufen mit 429 in der Warteschlange, während die App „Danke“
+ * zeigt.
+ */
+export async function resetReportLimit(persona: Persona) {
+  await ownerSql(
+    `UPDATE report SET created_at = created_at - interval '1 day'
+     WHERE created_at > now() - interval '24 hours'
+       AND reporter_id IN (SELECT member_id FROM member_email WHERE email_normalized = $1)`,
+    [PERSONAS[persona]],
+  );
+}
