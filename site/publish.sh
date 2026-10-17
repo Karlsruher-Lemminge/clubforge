@@ -40,6 +40,8 @@ touch "$WORK/repo/.nojekyll"
 # Installationsskript samt Prüfsumme: der einzige Weg zum Skript, der keinen Zugriff auf das (private) Code-Repository
 # braucht. Gleiche Dateien hängen am GitHub-Release (release.yml).
 cp "$SRC/../deploy/install.sh" "$WORK/repo/install.sh"
+# Vorlage für cloud-init: der Einrichtungs-Assistent (einrichten/) füllt sie im Browser aus
+cp "$SRC/../deploy/cloud-init.yaml" "$WORK/repo/cloud-init.yaml"
 if command -v sha256sum >/dev/null 2>&1; then (cd "$WORK/repo" && sha256sum install.sh >install.sh.sha256); else (cd "$WORK/repo" && shasum -a 256 install.sh >install.sh.sha256); fi
 
 cd "$WORK/repo"
