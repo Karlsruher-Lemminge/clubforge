@@ -120,7 +120,7 @@ export function ReportQueue({ rudelId }: { rudelId?: string }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Chip testID="report-reason-all" label={tr('moderation.allReasons')} selected={reason === null} onPress={() => setReason(null)} />
         {REPORT_REASONS.map((r) => (
-          <Chip key={r.key} testID={`report-reason-${r.key}`} label={tr(`moderation.reason.${r.key}`)} selected={reason === r.key} onPress={() => setReason(reason === r.key ? null : r.key)} />
+          <Chip key={r} testID={`report-reason-${r}`} label={tr(`moderation.reason.${r}`)} selected={reason === r} onPress={() => setReason(reason === r ? null : r)} />
         ))}
       </View>
 

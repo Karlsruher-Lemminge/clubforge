@@ -14,5 +14,9 @@
   "count": {
     "one": "1 Gast",
     "other": "{count} Gäste"
+  },
+  "ofThem": {
+    "one": ", davon 1 Gast",
+    "other": ", davon {count} Gäste"
   }
 }

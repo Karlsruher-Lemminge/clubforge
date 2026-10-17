@@ -13,10 +13,10 @@ import {
   joinRide,
   leaveRide,
   offerRide,
-  parseMyRide,
   removePassenger,
   rideChatId,
   rideFormTimes,
+  rideHint,
   type RideSummary,
   updateRide,
 } from '@clubforge/core';
@@ -40,25 +40,10 @@ import { useTheme } from './theme';
 /** Hinweis in der Terminliste (F-RIDE-02 AK5/AK6): eigene Mitfahrt, eigene Fahrt oder freie Plätze. */
 export function RideHint({ o }: { o: RideSummary & { id: string } }) {
   const t = useTheme();
-  const { t: tr, locale } = useI18n();
-  const mineRide = parseMyRide(o.my_ride);
-  let text: string | null = null;
-  let mine = false;
-  if (mineRide) {
-    text = tr('rides.hint.with', {
-      driver: mineRide.driver ?? tr('rides.hint.someone'),
-      time: fmtTime(mineRide.depart_at, dateLocale(locale)),
-      point: mineRide.point,
-    });
-    mine = true;
-  } else if (o.my_ride_passengers !== null && o.my_ride_passengers !== undefined) {
-    const n = o.my_ride_passengers;
-    text = n === 0 ? tr('rides.hint.noneYet') : tr('rides.hint.passengers', { count: n });
-    mine = true;
-  } else if (o.rides) {
-    text = o.ride_free ? tr('rides.hint.free', { count: o.ride_free }) : tr('rides.hint.full');
-  }
-  if (!text) return null;
+  const { locale } = useI18n();
+  const hint = rideHint(o, locale);
+  if (!hint) return null;
+  const { text, mine } = hint;
   return (
     <View testID={`occ-ride-${o.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <Car size={14} color={mine ? t.primary : t.muted} strokeWidth={2} />

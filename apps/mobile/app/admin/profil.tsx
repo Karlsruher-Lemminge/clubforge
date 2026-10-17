@@ -2,7 +2,7 @@
  * Verwaltung › Profil und Sportarten (SPEC-plattform § 4.2): welche Profilfelder der Verein anbietet und welche
  * Sportarten bzw. Disziplinen zur Auswahl stehen. Gespeicherte Angaben bleiben, auch wenn ein Feld wegfällt.
  */
-import { type Discipline, FIELD_LABEL, PROFILE_FIELDS, type ProfileField, slugify } from '@clubforge/core';
+import { type Discipline, PROFILE_FIELDS, type ProfileField, slugify } from '@clubforge/core';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -51,7 +51,7 @@ export default function AdminProfile() {
             <Chip
               key={f}
               testID={`field-${f}`}
-              label={tr(`admin.profileField.${f}`, undefined, FIELD_LABEL[f])}
+              label={tr(`admin.profileField.${f}`)}
               selected={fields.includes(f)}
               onPress={() => setFields(fields.includes(f) ? fields.filter((x) => x !== f) : PROFILE_FIELDS.filter((x) => x === f || fields.includes(x)))}
             />

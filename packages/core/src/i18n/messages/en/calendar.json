@@ -198,5 +198,11 @@
   "sheetSync": "The {events} show up in the calendar once your device has synced.",
   "sheetOffline": "You are offline: the request to join is sent once you are back online; after that the {events} show up.",
   "seeAllGroups": "View all {groups}",
-  "notVisible": "{thisAcc} does not exist (for you). {events} of {aGen} are visible only to their {members}; after you join they show up here."
+  "notVisible": "{thisAcc} does not exist (for you). {events} of {aGen} are visible only to their {members}; after you join they show up here.",
+  "status": {
+    "going": "Going",
+    "maybe": "Maybe",
+    "declined": "Not going",
+    "waitlist": "Waitlist"
+  }
 }

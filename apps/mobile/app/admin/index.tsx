@@ -2,7 +2,7 @@
  * Verwaltung (SPEC.md § 3.14, SPEC-plattform § 4.2/4.3): Übersicht für Vereins-Admins. Einstellungen des Vereins sind
  * Daten, keine Programmversion: Was hier steht, gilt sofort auf allen Geräten.
  */
-import { dateLocale, fmtDay, fmtTime, type SourceState } from '@clubforge/core';
+import { sourceStatus, type SourceState } from '@clubforge/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
@@ -12,23 +12,6 @@ import { useSession } from '../../src/session';
 import { AdminPage, SingleAdminWarning } from '../../src/ui/admin';
 import { CalendarDays, Contact, FileText, Flag, History, MapPin, Plug, Search, Settings, Trash2, Users, Wrench } from '../../src/ui/icons';
 import { Group, ListRow, Section } from '../../src/ui/kit';
-
-function sourceSubtitle(s: SourceState, tr: ReturnType<typeof useI18n>['t'], locale: 'de' | 'en'): string {
-  if (s.kind === 'none') return tr('admin.home.sourceNone');
-  const parts = [s.kind === 'csv' ? tr('admin.home.sourceCsv') : tr(s.enabled ? 'admin.home.sourceEasyOn' : 'admin.home.sourceEasyOff')];
-  const last = s.runs.find((r) => !r.dry_run && r.status !== 'queued' && r.status !== 'running');
-  const at = last && (last.finished_at ?? last.created_at);
-  if (!last || !at) {
-    parts.push(tr('admin.home.sourceNoRun'));
-  } else {
-    const dl = dateLocale(locale);
-    const day = fmtDay(at, dl);
-    const time = fmtTime(at, dl);
-    parts.push(last.status === 'ok' ? tr('admin.home.sourceWhen', { day, time }) : tr('admin.home.sourceWhenStatus', { day, time, status: tr(`admin.ms.runStatus.${last.status}`) }));
-  }
-  if (s.open_conflicts) parts.push(tr('admin.home.sourceConflicts', { count: s.open_conflicts }));
-  return parts.join(' · ');
-}
 
 export default function AdminHome() {
   const { t: tr, locale } = useI18n();
@@ -100,7 +83,7 @@ export default function AdminHome() {
             testID="admin-source"
             icon={Users}
             title={tr('admin.home.source')}
-            subtitle={source ? sourceSubtitle(source, tr, locale) : tr('admin.home.sourceSub')}
+            subtitle={source ? sourceStatus(source, locale) : tr('admin.home.sourceSub')}
             onPress={go('/admin/mitgliederquelle')}
           />
         </Group>

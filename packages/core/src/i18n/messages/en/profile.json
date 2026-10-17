@@ -130,24 +130,6 @@
     "message": "Message",
     "on": "reported on {day}"
   },
-  "reportReason": {
-    "insult": "Insult or harassment",
-    "hate": "Hate or discrimination",
-    "threat": "Threat or violence",
-    "sexual": "Sexual content",
-    "personal_data": "Personal data without consent",
-    "spam": "Spam or advertising",
-    "other": "Other"
-  },
-  "reportOutcome": {
-    "removed": "Content removed",
-    "violation": "Violation found",
-    "no_violation": "No violation found"
-  },
-  "reportStatus": {
-    "decided": "Decided",
-    "reviewing": "Under review"
-  },
   "about": {
     "slogan": "Your app. Your server. Your club.",
     "update": "Please update the app: this club requires at least version {min}.",

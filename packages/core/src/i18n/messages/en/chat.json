@@ -83,7 +83,12 @@
   "ttl": {
     "hint": "Applies only to new messages. Editing does not extend the timer.",
     "warning": "Please note: people can copy the contents or save a screenshot beforehand. Push notifications already delivered can stay on devices. Backups still contain expired messages for up to 30 days.",
-    "confirm": "Set to {label}"
+    "confirm": "Set to {label}",
+    "days": {
+      "one": "{count} day",
+      "other": "{count} days"
+    },
+    "year": "1 year"
   },
   "peoplePanel": {
     "you": " (you)",
@@ -144,5 +149,12 @@
     "pollActions": "Poll actions",
     "reportOf": "Message from {name}",
     "unknown": "unknown"
+  },
+  "system": {
+    "someone": "Someone",
+    "ttlSet": "{who} has set disappearing messages to {label}.",
+    "ttlSetYou": "You have set disappearing messages to {label}.",
+    "ttlOff": "{who} has turned off disappearing messages.",
+    "ttlOffYou": "You have turned off disappearing messages."
   }
 }

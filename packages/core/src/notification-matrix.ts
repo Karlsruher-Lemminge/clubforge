@@ -1,28 +1,30 @@
 /**
- * Regel-Matrix der Benachrichtigungen (SPEC.md § 5) für die Einstellungsseite: Schlüssel, Beschriftung und Standardwerte.
+ * Regel-Matrix der Benachrichtigungen (SPEC.md § 5) für die Einstellungsseite: Schlüssel, Abschnitt und Standardwerte.
  * Spiegel von server/clubforge/notify_rules.py (RULES); beide Seiten gemeinsam ändern. Zeilen für Funktionen, die es
- * noch nicht gibt (Meldungen), erscheinen erst mit ihnen. Begriffe des Vereins stehen
- * als Platzhalter (`{the.dat}`, siehe `fmtTerms`).
+ * noch nicht gibt (Meldungen), erscheinen erst mit ihnen. Die Texte stehen im Katalog (`notify.*`), Begriffe des Vereins
+ * darin als Platzhalter (`{the.dat}`, siehe `fmtTerms`).
  */
 
 export type NotificationChannel = 'push' | 'mail' | 'bell';
 
+/** Abschnitt der Einstellungsseite; Überschrift `notify.group.<Schlüssel>` im Katalog. */
+export type MatrixGroup = 'events' | 'commitments' | 'responsible' | 'chats' | 'rides' | 'group' | 'club' | 'polls' | 'moderation' | 'news';
+
+/** Beschriftung `notify.<key>`, Hinweis `notify.hint.<key>` (nur mit `hint`) im Katalog. */
 export interface MatrixRow {
   key: string;
-  label: string;
-  group: string;
+  group: MatrixGroup;
   push: boolean;
   mail: boolean;
   bell: boolean;
-  hint?: string;
+  hint?: boolean;
   /** Kanal, den die Person nicht abschalten kann (Mail bei Neuigkeit „Wichtig“, Regel `mail_forced`) */
   forced?: NotificationChannel;
 }
 
-const row = (key: string, group: string, label: string, ch: string, hint?: string): MatrixRow => ({
+const row = (key: string, group: MatrixGroup, ch: string, hint?: boolean): MatrixRow => ({
   key,
   group,
-  label,
   push: ch.includes('P'),
   mail: ch.includes('M'),
   bell: ch.includes('G'),
@@ -31,42 +33,42 @@ const row = (key: string, group: string, label: string, ch: string, hint?: strin
 
 /** P = Push, M = Mail sofort, G = Glocke */
 export const NOTIFICATION_MATRIX: MatrixRow[] = [
-  row('event_created', '{event.other}', '{event.new} {in}', 'G'),
-  row('series_new_occurrence', '{event.other}', '{event.new} in einer Serie, die ich verfolge', 'PG'),
-  row('occurrence_changed', '{event.other}', '{event.one} geändert (Zeit oder Ort)', 'PMG', 'Mail nur, wenn {event.the.nom} in weniger als 48 Stunden beginnt'),
-  row('occurrence_cancelled', '{event.other}', '{event.one} abgesagt', 'PMG', 'Priorität hoch, wenn {event.the.nom} in weniger als 12 Stunden beginnt'),
-  row('occurrence_uncancelled', '{event.other}', 'Absage zurückgenommen', 'PG'),
-  row('responsible_assigned', '{event.other}', 'Als Verantwortliche:r eingetragen', 'PMG'),
-  row('waitlist_promoted', 'Zusagen', 'Nachgerückt von der Warteliste', 'PMG', 'Kommt auch in der Ruhezeit'),
-  row('commitment_set_for_me', 'Zusagen', 'Zusage für mich gesetzt (durch andere)', 'PG'),
-  row('reminder', 'Zusagen', 'Erinnerung vor {event.the.dat}', 'P'),
-  row('min_participants', 'Verantwortliche', 'Mindestteilnehmer nicht erreicht (24 h vorher)', 'PG'),
-  row('commitment_removed', 'Verantwortliche', 'Zusage entfernt ({member.one} ausgetreten)', 'PG'),
-  row('track_changed', '{event.other}', 'Strecke an {event.a.dat} hinzugefügt oder geändert', 'PG', 'Push nur, wenn {event.the.nom} in weniger als 24 Stunden beginnt'),
-  row('chat_message', 'Unterhaltungen', 'Neue Nachricht in abonnierter Unterhaltung', 'P', 'Mehrere Nachrichten derselben Unterhaltung werden gebündelt'),
-  row('direct_message', 'Unterhaltungen', 'Neue Direktnachricht', 'P'),
-  row('mention', 'Unterhaltungen', '@Erwähnung / Antwort auf meine Nachricht', 'PMG', 'Mail nur, wenn die Unterhaltung nach 24 Stunden noch ungelesen ist; kommt auch bei „Stumm“'),
-  row('reaction', 'Unterhaltungen', 'Reaktion auf meine Nachricht', 'G', 'Gebündelt: ein Eintrag je Nachricht'),
-  row('carpool_new', 'Mitfahrt', 'Neue Mitfahrt, wenn ich dabei bin', 'G'),
-  row('carpool_joined', 'Mitfahrt', 'Jemand fährt bei mir mit / steigt aus', 'PG'),
-  row('carpool_changed', 'Mitfahrt', 'Fahrt geändert', 'PG'),
-  row('carpool_cancelled', 'Mitfahrt', 'Fahrt abgesagt / ich wurde entfernt', 'PMG', 'Priorität hoch, wenn die Abfahrt in weniger als 12 Stunden ist'),
-  row('rudel_join_request', '{one}', 'Beitrittsanfrage (an {compound}-Admins)', 'PG'),
-  row('rudel_join_decided', '{one}', 'Beitritt bestätigt, abgelehnt oder {into} geholt', 'PG'),
-  row('maintenance_announced', 'Verein', 'Wartung angekündigt', 'G', 'Nur wenn die Admins beim Anlegen „alle benachrichtigen“ wählen'),
-  row('integration_notice', 'Verein', 'Hinweis einer Integration', 'PG', 'Absender „Integration …“; nur wenn der Verein eine Integration eingerichtet hat'),
-  row('poll_new', 'Umfragen', 'Neue Umfrage in abonnierter Unterhaltung', 'PG'),
-  row('poll_reminder', 'Umfragen', 'Umfrage-Erinnerung (24 h vor Frist)', 'PG'),
-  row('report_new', 'Moderation', 'Neue Meldung', 'PMG', 'Nur für Admins, die Meldungen prüfen'),
-  row('report_escalated', 'Moderation', 'Meldung seit 48 h offen (Eskalation)', 'PMG', 'Nur für Vereins-Admins'),
-  row('report_result', 'Moderation', 'Ergebnis meiner Meldung', 'G'),
-  row('moderation_action', 'Moderation', 'Inhalt entfernt, Verwarnung oder Sperre', 'PMG'),
-  row('news_new', 'Neuigkeiten', 'Neue Neuigkeit', 'PG'),
-  { ...row('news_important', 'Neuigkeiten', 'Neuigkeit „Wichtig“', 'PMG', 'Die Mail kommt immer, auch wenn Mails abgeschaltet sind'), forced: 'mail' },
-  row('news_not_published', 'Neuigkeiten', 'Geplante Neuigkeit nicht veröffentlicht (Berechtigung fehlt)', 'G'),
-  row('sync_conflict', 'Verein', 'Abgleich-Konflikt oder -Fehler (Vereins-Admins)', 'MG'),
-  row('deletion_request', 'Verein', 'Löschanfrage {member.a.gen} (Vereins-Admins)', 'MG'),
-  row('data_export_ready', 'Verein', 'Datenexport bereit', 'G'),
+  row('event_created', 'events', 'G'),
+  row('series_new_occurrence', 'events', 'PG'),
+  row('occurrence_changed', 'events', 'PMG', true),
+  row('occurrence_cancelled', 'events', 'PMG', true),
+  row('occurrence_uncancelled', 'events', 'PG'),
+  row('responsible_assigned', 'events', 'PMG'),
+  row('waitlist_promoted', 'commitments', 'PMG', true),
+  row('commitment_set_for_me', 'commitments', 'PG'),
+  row('reminder', 'commitments', 'P'),
+  row('min_participants', 'responsible', 'PG'),
+  row('commitment_removed', 'responsible', 'PG'),
+  row('track_changed', 'events', 'PG', true),
+  row('chat_message', 'chats', 'P', true),
+  row('direct_message', 'chats', 'P'),
+  row('mention', 'chats', 'PMG', true),
+  row('reaction', 'chats', 'G', true),
+  row('carpool_new', 'rides', 'G'),
+  row('carpool_joined', 'rides', 'PG'),
+  row('carpool_changed', 'rides', 'PG'),
+  row('carpool_cancelled', 'rides', 'PMG', true),
+  row('rudel_join_request', 'group', 'PG'),
+  row('rudel_join_decided', 'group', 'PG'),
+  row('maintenance_announced', 'club', 'G', true),
+  row('integration_notice', 'club', 'PG', true),
+  row('poll_new', 'polls', 'PG'),
+  row('poll_reminder', 'polls', 'PG'),
+  row('report_new', 'moderation', 'PMG', true),
+  row('report_escalated', 'moderation', 'PMG', true),
+  row('report_result', 'moderation', 'G'),
+  row('moderation_action', 'moderation', 'PMG'),
+  row('news_new', 'news', 'PG'),
+  { ...row('news_important', 'news', 'PMG', true), forced: 'mail' },
+  row('news_not_published', 'news', 'G'),
+  row('sync_conflict', 'club', 'MG'),
+  row('deletion_request', 'club', 'MG'),
+  row('data_export_ready', 'club', 'G'),
 ];
 
 /** Abweichung einer Person je Kanal; undefined/null = Standard. */
@@ -92,19 +94,7 @@ export const HM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 /** Erinnerungsvorlauf in Minuten (F-NOT-02 AK4): Standard 2 Stunden, 0 = aus. */
 export const DEFAULT_REMINDER_MIN = 120;
-export const REMINDER_OPTIONS: { min: number; label: string }[] = [
-  { min: 0, label: 'Aus' },
-  { min: 30, label: '30 Min.' },
-  { min: 60, label: '1 Std.' },
-  { min: 120, label: '2 Std.' },
-  { min: 240, label: '4 Std.' },
-  { min: 1440, label: '1 Tag' },
-];
+/** Beschriftung `notify.reminders.<min>` bzw. `calendar.reminder.<min>` im Katalog. */
+export const REMINDER_OPTIONS: { min: number }[] = [0, 30, 60, 120, 240, 1440].map((min) => ({ min }));
 
 export type NotifyLevelChoice = 'default' | 'all' | 'mentions' | 'muted';
-export const NOTIFY_LEVEL_LABEL: Record<NotifyLevelChoice, string> = {
-  default: 'Standard',
-  all: 'Alles',
-  mentions: 'Nur Erwähnungen',
-  muted: 'Stumm',
-};

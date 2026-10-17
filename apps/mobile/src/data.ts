@@ -48,8 +48,6 @@ import {
   Q_UNREAD_NOTIFICATIONS,
   Q_UNREAD_TOTAL,
   Q_UPCOMING,
-  fmtDay,
-  fmtTime,
   mergeFields,
   type PollAnswer,
   type PollKind,
@@ -64,7 +62,7 @@ import {
   Q_RULES,
   type ReportTargetType,
 } from '@clubforge/core';
-import { type AllTerms, type GuestRow, type MaintenanceWindow, Q_GUESTS, type SystemNotice } from '@clubforge/core';
+import { type GuestRow, type MaintenanceWindow, Q_GUESTS, type SystemNotice } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -341,31 +339,6 @@ export interface TopicRow {
   last_message_at: string | null;
   unread: number;
 }
-
-/** Titel nach F-CHAT-02 AK2: Rudel-Name bei Kanälen, Betreff bei Themen, „Termin · Datum“ bei Event-Chats, „Fahrt · Termin · Datum“ bei Fahrt-Chats. */
-export function chatTitle(c: Pick<ChatRow, 'kind' | 'subject' | 'rudel_name' | 'event_title' | 'event_start' | 'dm_names' | 'news_title'>): string {
-  switch (c.kind) {
-    case 'news':
-      return c.news_title ?? 'Neuigkeit';
-    case 'channel':
-      return c.rudel_name ?? 'Kanal';
-    case 'topic':
-      return c.subject ?? 'Thema';
-    case 'event':
-      return `${c.event_title ?? 'Termin'}${c.event_start ? ` · ${fmtDay(c.event_start)}` : ''}`;
-    case 'ride':
-      return `Fahrt · ${c.event_title ?? 'Termin'}${c.event_start ? ` · ${fmtDay(c.event_start)}` : ''}`;
-    default:
-      return c.subject || c.dm_names || 'Direktnachricht';
-  }
-}
-
-export const chatSubtitle = (c: Pick<ChatRow, 'kind' | 'rudel_name' | 'event_start'>, terms: Pick<AllTerms, 'group' | 'topic' | 'event'>) =>
-  c.kind === 'topic'
-    ? `${terms.topic.one} in ${c.rudel_name ?? terms.group.one}`
-    : c.kind === 'event' && c.event_start
-      ? `${terms.event.one} ${fmtDay(c.event_start)} ${fmtTime(c.event_start)}`
-      : null;
 
 export interface NotificationRow {
   id: string;

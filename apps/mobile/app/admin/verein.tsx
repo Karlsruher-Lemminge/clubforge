@@ -131,7 +131,7 @@ export default function AdminClub() {
               const g = groupTerms(draft[k].one || TERM_LABEL[k], draft[k].other || TERM_LABEL[k], draft[k].gender);
               return (
                 <Card key={k} testID={`term-${k}`}>
-                  <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr(`admin.term.${k}`, undefined, TERM_LABEL[k])}</Text>
+                  <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr(`admin.term.${k}`)}</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
                     <View style={{ width: 200 }}>
                       <TextField testID={`term-${k}-one`} label={tr('admin.club.one')} value={draft[k].one} onChangeText={(v) => setTerm(k, { one: v })} maxLength={40} />

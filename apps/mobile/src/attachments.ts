@@ -5,6 +5,8 @@
 import {
   checkUploadSize,
   mergeOccurrenceAttachments,
+  type Msg,
+  msg,
   Q_ATTACHMENTS_OF_CONVERSATION,
   Q_ATTACHMENTS_OF_OCCURRENCE,
   Q_ATTACHMENTS_OF_OWNER,
@@ -103,7 +105,7 @@ export interface Staged {
   size: number;
   status: 'uploading' | 'done' | 'error';
   result?: UploadResult;
-  error?: string;
+  error?: Msg;
 }
 
 export interface PickOptions {
@@ -122,7 +124,7 @@ export interface PickOptions {
 export function useUploads() {
   const { auth } = useSession();
   const [items, setItems] = useState<Staged[]>([]);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Msg | null>(null);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -139,20 +141,20 @@ export function useUploads() {
     async (opts: PickOptions = {}): Promise<UploadResult[]> => {
       setNotice(null);
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        setNotice('Zum Hochladen brauchst du eine Verbindung.');
+        setNotice(msg('attachments.err.offline'));
         return [];
       }
       let chosen: PickedFile[];
       try {
         chosen = await pickFiles({ accept: opts.accept, multiple: opts.multiple, limit: opts.slots });
       } catch (e) {
-        setNotice(e instanceof PickNotice ? e.message : 'Die Auswahl hat nicht geklappt.');
+        setNotice(e instanceof PickNotice ? e.msg : msg('attachments.err.pickFailed'));
         return [];
       }
       if (!chosen.length || !alive.current) return [];
       const slots = opts.slots ?? Infinity;
       const accepted = chosen.slice(0, Math.max(slots, 0));
-      if (chosen.length > accepted.length) setNotice(slots <= 0 ? 'Es sind keine weiteren Anhänge möglich.' : slots === 1 ? 'Es passt nur noch ein weiterer Anhang dazu.' : `Es passen nur noch ${slots} weitere Anhänge dazu.`);
+      if (chosen.length > accepted.length) setNotice(slots <= 0 ? msg('attachments.err.noMore') : slots === 1 ? msg('attachments.err.oneMore') : msg('attachments.err.slots', { count: slots }));
       const staged = accepted.map((f): Staged => ({ key: uuid7(), name: f.name, size: f.size, status: 'uploading' }));
       setItems((cur) => [...cur, ...staged]);
       const results = await Promise.all(

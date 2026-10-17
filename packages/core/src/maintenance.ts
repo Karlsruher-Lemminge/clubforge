@@ -4,7 +4,8 @@
  * während des Fensters „Wartungsarbeiten im Gange“, danach weg, sobald der Server wieder antwortet, sonst „dauert länger
  * als geplant“.
  */
-import { fmtDay, fmtTime, localDate } from './format';
+import { dateLocale, fmtDay, fmtTime, localDate } from './format';
+import { type Locale, translate } from './i18n';
 
 export interface MaintenanceWindow {
   id: string;
@@ -54,25 +55,22 @@ export function maintenanceState(windows: MaintenanceWindow[], now: number, conn
 }
 
 /** Ende als Uhrzeit, an einem anderen Tag mit Datum: „23:00“ bzw. „Fr., 17.10., 01:00“ */
-function endText(w: MaintenanceWindow, from: string): string {
-  return localDate(w.ends_at) === localDate(from) ? fmtTime(w.ends_at) : `${fmtDay(w.ends_at)}, ${fmtTime(w.ends_at)}`;
+function endText(w: MaintenanceWindow, from: string, locale: Locale): string {
+  const dl = dateLocale(locale);
+  return localDate(w.ends_at) === localDate(from) ? fmtTime(w.ends_at, dl) : `${fmtDay(w.ends_at, dl)}, ${fmtTime(w.ends_at, dl)}`;
 }
 
 /** Text des Banners: Überschrift und Zusatz (Nachricht der Admins bzw. Hinweis zur Warteschlange). */
-export function maintenanceText(s: MaintenanceState, now: number): { title: string; detail: string | null } | null {
+export function maintenanceText(s: MaintenanceState, now: number, locale: Locale = 'de'): { title: string; detail: string | null } | null {
   const w = s.window;
-  if (!w) return null;
-  if (s.kind === 'upcoming')
-    return { title: `Wartung am ${fmtDay(w.starts_at)}, ${fmtTime(w.starts_at)}–${endText(w, w.starts_at)} Uhr`, detail: w.message };
+  if (!w || s.kind === 'none') return null;
+  if (s.kind === 'upcoming') {
+    const dl = dateLocale(locale);
+    return { title: translate(locale, 'maintenance.upcoming', { day: fmtDay(w.starts_at, dl), start: fmtTime(w.starts_at, dl), end: endText(w, w.starts_at, locale) }), detail: w.message };
+  }
   if (s.kind === 'active')
-    return {
-      title: `Wartungsarbeiten im Gange, voraussichtlich bis ${endText(w, new Date(now).toISOString())} Uhr`,
-      detail: w.message ?? 'Du siehst den letzten Stand. Änderungen werden gesendet, sobald der Server wieder da ist.',
-    };
-  return {
-    title: 'Die Wartung dauert länger als geplant',
-    detail: 'Du siehst den letzten Stand. Änderungen werden gesendet, sobald der Server wieder da ist.',
-  };
+    return { title: translate(locale, 'maintenance.active', { end: endText(w, new Date(now).toISOString(), locale) }), detail: w.message ?? translate(locale, 'maintenance.queued') };
+  return { title: translate(locale, 'maintenance.overdue'), detail: translate(locale, 'maintenance.queued') };
 }
 
 /** Gültige Systemhinweise, neueste zuerst (UUIDv7): nicht entfernt, nicht abgelaufen. */

@@ -357,7 +357,7 @@ interface ResultRow {
 /** Ergebnisse von Commands, die die Person wissen muss: Ablehnung oder Warteliste statt Platz. */
 function ResultToasts() {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
   const db = usePowerSync();
@@ -370,7 +370,7 @@ function ResultToasts() {
       data
         .map((r) => {
           if (r.name === 'report.create') {
-            const res = reportResult(r);
+            const res = reportResult(r, locale);
             return res.kind === 'rejected' ? { id: r.id, text: tr('errors.reportPrefix', { text: res.text }), error: true } : null;
           }
           if (!r.ok) return { id: r.id, text: rejectionText(tr, r.code, g, terms.event, terms.topic) ?? r.detail ?? tr('errors.failedShort'), error: true };
@@ -380,7 +380,7 @@ function ResultToasts() {
           return null;
         })
         .filter((m): m is { id: string; text: string; error: boolean } => m !== null),
-    [data, g, terms, tr],
+    [data, g, terms, tr, locale],
   );
 
   // Erfolgreiche Ergebnisse ohne Hinweis sofort als gesehen markieren

@@ -26,12 +26,12 @@ export default function AdminModules() {
         <Hint testID="modules-keep-data">{tr('admin.modules.keep')}</Hint>
         <Group>
           {MODULES.map((m) => {
-            const help = tr(`admin.modules.item.${m.key}.help`, undefined, m.help);
+            const help = tr(`admin.modules.item.${m.key}.help`);
             return (
               <SwitchRow
                 key={m.key}
                 testID={`module-${m.key}`}
-                label={tr(`admin.modules.item.${m.key}.label`, undefined, m.label)}
+                label={tr(`admin.modules.item.${m.key}.label`)}
                 help={unavailable(m.key) ? tr('admin.modules.unavailable', { help }) : help}
                 value={on[m.key]}
                 onChange={(v) => (unavailable(m.key) || a.busy ? undefined : toggle(m.key, v))}

@@ -1,13 +1,17 @@
 /**
  * Mitgliederquelle (SPEC.md § 8.2, F-ADM-03/04): Typen der Admin-API (`/api/v1/admin/member-source`, nur online) und
- * Texte für Bericht und Konflikte. Spiegel von server/clubforge/members_admin.py und member_sync.py.
+ * Texte für Bericht und Übersicht. Spiegel von server/clubforge/members_admin.py und member_sync.py.
  */
-import { fmtDay, fmtTime } from './format';
+import { dateLocale, fmtDay, fmtTime } from './format';
+import { type Locale, translate } from './i18n';
 
 export type SourceKind = 'none' | 'csv' | 'easyverein';
-export type RunStatus = 'queued' | 'running' | 'ok' | 'aborted' | 'failed';
-export type ChangeOp = 'new' | 'update' | 'deactivate' | 'reactivate';
-export type ConflictKind = 'duplicate_email' | 'no_email' | 'ambiguous_match' | 'admin_missing' | 'login_rejected' | 'provisioning' | 'apply_error';
+export const RUN_STATUSES = ['queued', 'running', 'ok', 'aborted', 'failed'] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
+export const CHANGE_OPS = ['new', 'update', 'deactivate', 'reactivate'] as const;
+export type ChangeOp = (typeof CHANGE_OPS)[number];
+export const CONFLICT_KINDS = ['duplicate_email', 'no_email', 'ambiguous_match', 'admin_missing', 'login_rejected', 'provisioning', 'apply_error'] as const;
+export type ConflictKind = (typeof CONFLICT_KINDS)[number];
 
 export interface SourceConfig {
   /** Gruppe bzw. Abteilung der Quelle (Name oder Kürzel) → department.id */
@@ -95,73 +99,39 @@ export interface SyncConflict {
   resolvable: boolean;
 }
 
-export const RUN_STATUS: Record<RunStatus, string> = {
-  queued: 'wartet',
-  running: 'läuft',
-  ok: 'fertig',
-  aborted: 'abgebrochen',
-  failed: 'fehlgeschlagen',
-};
-
-export const CHANGE_OP: Record<ChangeOp, string> = { new: 'neu', update: 'geändert', deactivate: 'deaktiviert', reactivate: 'reaktiviert' };
-
-export const CONFLICT_KIND: Record<ConflictKind, string> = {
-  duplicate_email: 'Adresse mehrfach vergeben',
-  no_email: 'Ohne E-Mail-Adresse',
-  ambiguous_match: 'Zuordnung nicht eindeutig',
-  admin_missing: 'Vereins-Admin nicht in der Quelle',
-  login_rejected: 'Anmeldung abgelehnt',
-  provisioning: 'Fehler bei der Anmeldung (Zitadel)',
-  apply_error: 'Nicht übernommen (Fehler)',
-};
-
-export const LOGIN_REJECTION: Record<string, string> = {
-  not_member: 'kein aktives Mitglied mit dieser Adresse',
-  member_conflict: 'Adresse passt auf mehrere Mitglieder',
-};
-
-export const CHANGE_FIELD: Record<string, string> = {
-  first_name: 'Vorname',
-  last_name: 'Nachname',
-  joined_year: 'Eintrittsjahr',
-  emails: 'E-Mail',
-  departments: 'Abteilungen',
-  external_id: 'Externe ID',
-  status: 'Status',
-};
+/** Felder im Bericht eines Abgleichs (`admin.ms.field.*`); unbekannte zeigt die App mit ihrem Namen. */
+export const CHANGE_FIELDS = ['first_name', 'last_name', 'joined_year', 'emails', 'departments', 'external_id', 'status'] as const;
 
 /** Ein Wert aus dem Bericht als Text: Listen mit Komma, leer als Gedankenstrich. */
-export function fmtReportValue(v: unknown): string {
+export function fmtReportValue(v: unknown, locale: Locale = 'de'): string {
   if (v === null || v === undefined || v === '') return '–';
-  if (Array.isArray(v)) return v.length ? v.map(fmtReportValue).join(', ') : '–';
-  if (v === 'active') return 'aktiv';
-  if (v === 'inactive') return 'ausgetreten';
+  if (Array.isArray(v)) return v.length ? v.map((x) => fmtReportValue(x, locale)).join(', ') : '–';
+  if (v === 'active' || v === 'inactive') return translate(locale, `admin.ms.value.${v}`);
   return String(v);
 }
 
 /** Kurzfassung eines Laufs für Listen: „3 neu, 1 geändert, 2 Konflikte“. */
-export function runSummary(s: SyncStats): string {
+export function runSummary(s: SyncStats, locale: Locale = 'de'): string {
   const parts: string[] = [];
-  const add = (n: number | undefined, one: string, many = one) => {
-    if (n) parts.push(`${n} ${n === 1 ? one : many}`);
-  };
-  add(s.new, 'neu');
-  add(s.updated, 'geändert');
-  add(s.deactivated, 'deaktiviert');
-  add(s.reactivated, 'reaktiviert');
-  add(s.conflicts, 'Konflikt', 'Konflikte');
-  if (!parts.length) return s.records === undefined ? '' : 'keine Änderungen';
+  for (const [n, key] of [[s.new, 'new'], [s.updated, 'updated'], [s.deactivated, 'deactivated'], [s.reactivated, 'reactivated'], [s.conflicts, 'conflicts']] as const) {
+    if (n) parts.push(translate(locale, `admin.ms.stat.${key}`, { count: n }));
+  }
+  if (!parts.length) return s.records === undefined ? '' : translate(locale, 'admin.ms.stat.none');
   return parts.join(', ');
 }
 
 /** Kurzstand für die Admin-Übersicht: Quelle, letzter übernommener Abgleich (Probeläufe zählen nicht), offene Konflikte. */
-export function sourceStatus(s: Pick<SourceState, 'kind' | 'enabled' | 'runs' | 'open_conflicts'>): string {
-  if (s.kind === 'none') return 'Nicht eingerichtet: Mitglieder werden von Hand angelegt';
-  const parts = [s.kind === 'csv' ? 'CSV-Datei' : `easyVerein, ${s.enabled ? 'stündlich' : 'nicht eingeschaltet'}`];
+export function sourceStatus(s: Pick<SourceState, 'kind' | 'enabled' | 'runs' | 'open_conflicts'>, locale: Locale = 'de'): string {
+  if (s.kind === 'none') return translate(locale, 'admin.home.sourceNone');
+  const parts = [translate(locale, s.kind === 'csv' ? 'admin.home.sourceCsv' : s.enabled ? 'admin.home.sourceEasyOn' : 'admin.home.sourceEasyOff')];
   const last = s.runs.find((r) => !r.dry_run && r.status !== 'queued' && r.status !== 'running');
   const at = last && (last.finished_at ?? last.created_at);
-  if (!last || !at) parts.push('noch kein Abgleich');
-  else parts.push(`letzter Abgleich ${fmtDay(at)}, ${fmtTime(at)} Uhr${last.status === 'ok' ? '' : ` (${RUN_STATUS[last.status]})`}`);
-  if (s.open_conflicts) parts.push(`${s.open_conflicts} ${s.open_conflicts === 1 ? 'offener Konflikt' : 'offene Konflikte'}`);
+  if (!last || !at) parts.push(translate(locale, 'admin.home.sourceNoRun'));
+  else {
+    const dl = dateLocale(locale);
+    const when = { day: fmtDay(at, dl), time: fmtTime(at, dl) };
+    parts.push(last.status === 'ok' ? translate(locale, 'admin.home.sourceWhen', when) : translate(locale, 'admin.home.sourceWhenStatus', { ...when, status: translate(locale, `admin.ms.runStatus.${last.status}`) }));
+  }
+  if (s.open_conflicts) parts.push(translate(locale, 'admin.home.sourceConflicts', { count: s.open_conflicts }));
   return parts.join(' · ');
 }

@@ -4,7 +4,7 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry } from '@clubforge/core';
+import { ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, type Msg, msg } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -18,7 +18,7 @@ import { leavePush } from './push';
 
 type State =
   | { status: 'loading' }
-  | { status: 'anonymous'; reason?: string }
+  | { status: 'anonymous'; reason?: Msg }
   | { status: 'ready'; me: string; db: AbstractPowerSyncDatabase };
 
 interface Session {
@@ -84,7 +84,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   }, []);
 
   const wipe = useCallback(
-    async (reason?: string) => {
+    async (reason?: Msg) => {
       await release(true);
       setState({ status: 'anonymous', reason });
     },
@@ -94,7 +94,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const authRef = useRef<AuthClient | null>(null);
   authRef.current ??= createAuth(
     { host: club.host, apiBase: Platform.OS === 'web' ? '' : clubApiBase(club), manifest: club.manifest },
-    () => void wipe('Deine Sitzung wurde beendet. Bitte melde dich neu an.'),
+    () => void wipe(msg('auth.login.sessionEnded')),
   );
   const auth = authRef.current;
 
@@ -139,7 +139,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         await start(token.member_id);
       }
     })().catch(() => {
-      if (!cancelled) setState({ status: 'anonymous', reason: 'Server nicht erreichbar.' });
+      if (!cancelled) setState({ status: 'anonymous', reason: msg('auth.login.serverDown') });
     });
     return () => {
       cancelled = true;

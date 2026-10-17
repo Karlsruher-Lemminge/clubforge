@@ -2,9 +2,13 @@
  * Datenschutz (SPEC.md § 10.5, SPEC-v2 § 3.7): Typen der REST-Antworten für Löschanfrage und Datenexport, Texte für die
  * Anzeige. Spiegel von server/clubforge/privacy.py.
  */
+import { dateLocale, fmtDay } from './format';
+import { type Locale, translate } from './i18n';
 
-export type DeletionStatus = 'open' | 'done' | 'withdrawn';
-export type ExportStatus = 'queued' | 'running' | 'ready' | 'failed' | 'expired';
+export const DELETION_STATUSES = ['open', 'done', 'withdrawn'] as const;
+export type DeletionStatus = (typeof DELETION_STATUSES)[number];
+export const EXPORT_STATUSES = ['queued', 'running', 'ready', 'failed', 'expired'] as const;
+export type ExportStatus = (typeof EXPORT_STATUSES)[number];
 
 export interface DeletionRequest {
   id: string;
@@ -39,19 +43,10 @@ export interface ExportJob {
   download_url: string | null;
 }
 
-export const DELETION_STATUS: Record<DeletionStatus, string> = { open: 'offen', done: 'erledigt', withdrawn: 'zurückgezogen' };
-
-export const EXPORT_STATUS: Record<ExportStatus, string> = {
-  queued: 'wird erstellt',
-  running: 'wird erstellt',
-  ready: 'bereit',
-  failed: 'fehlgeschlagen',
-  expired: 'abgelaufen',
-};
-
 /** Stand der Mitgliedschaft in der Admin-Liste. */
-export function memberState(r: Pick<AdminDeletionRequest, 'member_status' | 'anonymized_at' | 'anonymize_at'>, fmtDate: (iso: string) => string): string {
-  if (r.anonymized_at) return 'anonymisiert';
-  if (r.member_status === 'active') return 'noch Mitglied';
-  return r.anonymize_at ? `ausgetreten, anonymisiert ab ${fmtDate(r.anonymize_at)}` : 'ausgetreten';
+export function memberState(r: Pick<AdminDeletionRequest, 'member_status' | 'anonymized_at' | 'anonymize_at'>, locale: Locale = 'de'): string {
+  if (r.anonymized_at) return translate(locale, 'admin.deletion.state.anonymized');
+  if (r.member_status === 'active') return translate(locale, 'admin.deletion.state.active');
+  if (r.anonymize_at) return translate(locale, 'admin.deletion.state.leftFrom', { day: fmtDay(r.anonymize_at, dateLocale(locale)) });
+  return translate(locale, 'admin.deletion.state.left');
 }

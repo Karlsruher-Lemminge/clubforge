@@ -1,4 +1,5 @@
 /** Gäste zur Zusage (F-RSVP-04): Abfragen und Texte für Termin-Detail und Teilnehmerliste. */
+import { type Locale, translate } from './i18n';
 
 /** Gäste eines Termins mit Gastgeber:in, in der Reihenfolge der Zusagen; ?1 = Termin. */
 export const Q_GUESTS = `
@@ -20,10 +21,11 @@ export interface GuestRow {
 }
 
 /** „Gast von Jana“ (F-RSVP-04 AK2) */
-export const guestOf = (host: string | null | undefined): string => `Gast von ${host ?? 'einem ehemaligen Mitglied'}`;
+export const guestOf = (host: string | null | undefined, locale: Locale = 'de'): string =>
+  translate(locale, 'guests.of', { host: host ?? translate(locale, 'guests.formerMember') });
 
 /** Belegung für die Anzeige: Dabei + Gäste (F-RSVP-03 AK1); „davon n Gäste“ nur, wenn es welche gibt. */
-export function occupancy(going: number | null | undefined, guests: number | null | undefined): { taken: number; guestsText: string } {
+export function occupancy(going: number | null | undefined, guests: number | null | undefined, locale: Locale = 'de'): { taken: number; guestsText: string } {
   const g = guests ?? 0;
-  return { taken: (going ?? 0) + g, guestsText: g === 0 ? '' : g === 1 ? ', davon 1 Gast' : `, davon ${g} Gäste` };
+  return { taken: (going ?? 0) + g, guestsText: g === 0 ? '' : translate(locale, 'guests.ofThem', { count: g }) };
 }

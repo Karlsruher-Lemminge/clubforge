@@ -4,6 +4,7 @@ import {
   fmtTerms,
   HM,
   isCustom,
+  type MatrixGroup,
   type MatrixRow,
   type ModuleKey,
   matrixWithDefaults,
@@ -40,11 +41,11 @@ function MatrixLine({ rule, pref, me }: { rule: MatrixRow; pref: PrefRow | undef
   const terms = useAllTerms();
   const custom = CHANNELS.some((id) => isCustom(pref, id));
   const toggle = (channel: NotificationChannel) => void toggleNotificationChannel(db, me, rule, channel);
-  const label = fmtTerms(tr(`notify.${rule.key}`, undefined, rule.label), g, terms);
+  const label = fmtTerms(tr(`notify.${rule.key}`), g, terms);
   return (
     <View testID={`pref-${rule.key}`} style={{ gap: 8, paddingVertical: 10 }}>
       <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{label}</Text>
-      {rule.hint ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{fmtTerms(tr(`notify.hint.${rule.key}`, undefined, rule.hint), g, terms)}</Text> : null}
+      {rule.hint ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{fmtTerms(tr(`notify.hint.${rule.key}`), g, terms)}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         {CHANNELS.map((id) => {
           const channel = tr(`notify.channel.${id}`);
@@ -115,8 +116,7 @@ function QuietHours({ me }: { me: string }) {
   );
 }
 
-/** Schlüssel sind die Gruppen-Vorlagen der Matrix, nicht die Anzeige. */
-const GROUP_MODULE: Record<string, ModuleKey> = { Mitfahrt: 'rides', Umfragen: 'polls', Neuigkeiten: 'news' };
+const GROUP_MODULE: Partial<Record<MatrixGroup, ModuleKey>> = { rides: 'rides', polls: 'polls', news: 'news' };
 const RULE_MODULE: Record<string, ModuleKey> = { integration_notice: 'integrations' };
 
 export default function NotificationSettings() {
@@ -145,8 +145,7 @@ export default function NotificationSettings() {
         <DigestChoice />
         <QuietHours me={me} />
         {groups.map((grp) => {
-          const sample = matrix.find((r) => r.group === grp);
-          const title = fmtTerms(sample ? tr(`notify.group.${sample.key}`, undefined, sample.group) : grp, g, terms);
+          const title = fmtTerms(tr(`notify.group.${grp}`), g, terms);
           return (
             <Section key={grp} title={title} testID={`pref-group-${grp}`}>
               <Card>

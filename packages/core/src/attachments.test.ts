@@ -21,6 +21,7 @@ import {
   routeSummary,
   uploadErrorText,
 } from './attachments';
+import { translateMsg } from './i18n';
 
 describe('Anhänge: Formate', () => {
   it('formatiert Dateigrößen mit Dezimalkomma', () => {
@@ -39,11 +40,15 @@ describe('Anhänge: Formate', () => {
     expect(fmtDistance(84_000)).toBe('84 km');
     expect(fmtDistance(100_400)).toBe('100 km');
     expect(fmtAscent(1150)).toBe('1.150 hm');
+    expect(fmtDistance(12_345, 'en')).toBe('12.3 km');
+    expect(fmtBytes(1_363_149, 'en')).toBe('1.3 MB');
+    expect(fmtAscent(1150, 'en')).toBe('1,150 m gain');
   });
 
   it('fasst die Kennzahlen einer Strecke zusammen', () => {
     expect(routeSummary({ distance_m: 84_000, ascent_m: 1150, is_loop: 1 }, true)).toBe('84 km · 1.150 hm · Rundkurs');
     expect(routeSummary({ distance_m: 84_000, ascent_m: 0, is_loop: 0 }, false)).toBe('84 km · keine Höhendaten');
+    expect(routeSummary({ distance_m: 84_000, ascent_m: 1150, is_loop: 1 }, true, 'en')).toBe('84 km · 1,150 m gain · loop');
   });
 });
 
@@ -56,20 +61,22 @@ describe('Anhänge: Prüfungen', () => {
 
   it('prüft die Größen vor dem Upload', () => {
     expect(checkUploadSize('a.pdf', 15 * 1024 * 1024)).toBeNull();
-    expect(checkUploadSize('a.pdf', 21 * 1024 * 1024)).toMatch(/zu groß/);
-    expect(checkUploadSize('a.png', 11 * 1024 * 1024)).toMatch(/Bild/);
-    expect(checkUploadSize('a.png', 0)).toMatch(/leer/);
+    expect(checkUploadSize('a.pdf', 21 * 1024 * 1024)?.key).toBe('attachments.err.fileTooBig');
+    expect(checkUploadSize('a.png', 11 * 1024 * 1024)?.key).toBe('attachments.err.imageTooBig');
+    expect(checkUploadSize('a.png', 0)?.key).toBe('attachments.err.empty');
   });
 
   it('übersetzt Fehlercodes', () => {
-    expect(uploadErrorText('too_large', 413)).toMatch(/20 MB/);
-    expect(uploadErrorText('unsupported_type', 415)).toMatch(/nicht unterstützt/);
-    expect(uploadErrorText('attachments_off', 503)).toMatch(/ausgeschaltet/);
-    expect(uploadErrorText('image_too_large', 422)).toMatch(/25 Megapixel/);
-    expect(uploadErrorText('route_too_large', 422)).toMatch(/100.000/);
-    expect(uploadErrorText('upload_quota', 429)).toMatch(/später/);
-    expect(uploadErrorText(undefined, 0)).toBe('Zum Hochladen brauchst du eine Verbindung.');
-    expect(uploadErrorText(undefined, 500)).toMatch(/500/);
+    const de = (code: string | undefined, status: number) => translateMsg('de', uploadErrorText(code, status));
+    expect(de('too_large', 413)).toMatch(/20 MB/);
+    expect(de('unsupported_type', 415)).toMatch(/nicht unterstützt/);
+    expect(de('attachments_off', 503)).toMatch(/ausgeschaltet/);
+    expect(de('image_too_large', 422)).toMatch(/25 Megapixel/);
+    expect(de('route_too_large', 422)).toMatch(/100.000/);
+    expect(de('upload_quota', 429)).toMatch(/später/);
+    expect(de(undefined, 0)).toBe('Zum Hochladen brauchst du eine Verbindung.');
+    expect(de(undefined, 500)).toMatch(/500/);
+    expect(translateMsg('en', uploadErrorText('too_large', 413))).toMatch(/too large/i);
   });
 });
 
@@ -122,6 +129,7 @@ describe('Anhänge: Vorschau ohne Text', () => {
     expect(attachmentPreview('image,image,image')).toBe('📷 3 Fotos');
     expect(attachmentPreview(['gpx'])).toBe('📎 Datei');
     expect(attachmentPreview('image,file')).toBe('📎 2 Anhänge');
+    expect(attachmentPreview(['image'], 'en')).toBe('📷 Photo');
   });
 });
 

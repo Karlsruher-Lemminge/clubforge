@@ -67,7 +67,7 @@ export default function AdminDefaults() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {/* notify.reminder ist der Matrix-Satz; die Minuten stehen deshalb unter notify.reminders */}
           {REMINDER_OPTIONS.map((r) => (
-            <Chip key={r.min} testID={`def-reminder-${r.min}`} label={tr(`notify.reminders.${r.min}`, undefined, r.label)} selected={ev.reminder_min === r.min} onPress={() => setEv({ ...ev, reminder_min: r.min })} />
+            <Chip key={r.min} testID={`def-reminder-${r.min}`} label={tr(`notify.reminders.${r.min}`)} selected={ev.reminder_min === r.min} onPress={() => setEv({ ...ev, reminder_min: r.min })} />
           ))}
         </View>
         <View style={{ alignSelf: 'flex-start' }}>
@@ -80,7 +80,7 @@ export default function AdminDefaults() {
         <Card>
           {rows.map((r) => (
             <View key={r.key} style={{ gap: 6, paddingVertical: 6 }}>
-              <Text style={{ fontSize: FS.md, color: t.text }}>{fmtTerms(tr(`notify.${r.key}`, undefined, r.label), g, terms)}</Text>
+              <Text style={{ fontSize: FS.md, color: t.text }}>{fmtTerms(tr(`notify.${r.key}`), g, terms)}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {CHANNELS.map((ch) =>
                   r.forced === ch ? (

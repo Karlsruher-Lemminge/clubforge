@@ -1,11 +1,11 @@
 /** Eigenes Profil (F-MEM-02…05): Anzeigename, Felder mit Freigabe pro Feld, Daten aus der Mitgliederverwaltung. */
 import {
   ABOUT_MAX,
+  type Msg,
   type Birthday,
   clearProfileField,
   dateLocale,
   disciplinesOf,
-  FIELD_LABEL,
   type FieldInput,
   formatBirthday,
   PROFILE_FIELDS,
@@ -17,7 +17,6 @@ import {
   setProfileField,
   setProfileVisibility,
   validateField,
-  VISIBILITY_LABEL,
   fmtDay,
   fmtTerms,
   fmtTime,
@@ -57,34 +56,12 @@ const KEYBOARD: Partial<Record<ProfileField, TextInputProps>> = {
 
 const emptyBirthday = { day: '', month: '', year: '', onlyDayMonth: true };
 
-/** `validateField` bleibt deutsch; unbekannte Sätze gehen unverändert durch. */
-const FIELD_ERROR_KEY: Record<string, string> = {
-  'Bitte eine Telefonnummer eingeben (Ziffern, Leerzeichen, + ( ) / . -).': 'profile.fieldError.phone',
-  'Bitte eine gültige E-Mail-Adresse eingeben.': 'profile.fieldError.email',
-  'Der Wohnort darf höchstens 80 Zeichen haben.': 'profile.fieldError.city',
-  'Bitte den Link zu deinem Strava-Profil eingeben (strava.com/athletes/…).': 'profile.fieldError.strava',
-  'Bitte deinen Instagram-Namen oder den Link eingeben.': 'profile.fieldError.instagramLink',
-  'Bitte deinen Instagram-Namen eingeben (Buchstaben, Ziffern, Punkt, Unterstrich).': 'profile.fieldError.instagram',
-  'Bitte mindestens eine Disziplin wählen.': 'profile.fieldError.disciplines',
-  'Bitte Tag und Monat eingeben.': 'profile.fieldError.birthday',
-  'Das ist kein gültiges Datum.': 'profile.fieldError.date',
-  'Das Jahr ist ungültig.': 'profile.fieldError.year',
-};
-
 function fieldLabel(tr: Tr, field: string): string {
-  const fallback = (FIELD_LABEL as Record<string, string>)[field] ?? field;
-  return tr(`profile.field.${field}`, undefined, fallback);
+  return tr(`profile.field.${field}`, undefined, field);
 }
 
 function visibilityLabel(tr: Tr, visibility: string, g: GroupTerms): string {
-  const fallback = (VISIBILITY_LABEL as Record<string, string>)[visibility] ?? visibility;
-  return fmtTerms(tr(`profile.visibility.${visibility}`, undefined, fallback), g);
-}
-
-function shownFieldError(tr: Tr, problem: string): string {
-  if (problem === `„Über mich“ darf höchstens ${ABOUT_MAX} Zeichen haben.`) return tr('profile.fieldError.about', { max: ABOUT_MAX });
-  const key = FIELD_ERROR_KEY[problem];
-  return key ? tr(key) : problem;
+  return fmtTerms(tr(`profile.visibility.${visibility}`, undefined, visibility), g);
 }
 
 function placeholderFor(tr: Tr, field: ProfileField): string | undefined {
@@ -114,7 +91,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
     return b ? { day: String(b.day), month: String(b.month), year: b.year ? String(b.year) : '', onlyDayMonth: b.day_month_only } : emptyBirthday;
   });
   const [pendingVis, setPendingVis] = useState<ProfileVisibility>('nobody');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Msg | null>(null);
   const [done, setDone] = useState(false);
   const [dirty, setDirty] = useState(false);
   const visibility = row?.visibility ?? pendingVis;
@@ -212,7 +189,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
       )}
       <Text style={{ fontSize: FS.sm, color: t.muted, marginTop: 4 }}>{tr('profile.edit.who')}</Text>
       <Segmented value={visibility} onChange={chooseVisibility} options={PROFILE_VISIBILITIES.map((v) => ({ key: v, label: visibilityLabel(tr, v, g), testID: `pf-${field}-vis-${v}` }))} />
-      {error ? <Text testID={`pf-${field}-error`} style={{ fontSize: FS.sm, color: t.danger }}>{shownFieldError(tr, error)}</Text> : null}
+      {error ? <Text testID={`pf-${field}-error`} style={{ fontSize: FS.sm, color: t.danger }}>{tr(error.key, error.vars)}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Button testID={`pf-${field}-save`} kind="secondary" label={tr('common.save')} onPress={() => void save()} />
         {row ? (

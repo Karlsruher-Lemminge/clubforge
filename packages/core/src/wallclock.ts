@@ -3,6 +3,7 @@
  * arbeiten mit diesen Werten; angezeigt werden sie mit Wochentag („Sa., 17. Okt. 2026“) und „Uhr“.
  */
 import { fmtTime, localDate } from './format';
+import { type Locale, translate } from './i18n';
 import { berlinToIso, isTime } from './rides';
 
 const HOUR = 3_600_000;
@@ -47,11 +48,17 @@ export function shiftWall(date: string, time: string, minutes: number): WallTime
 export const minutesBetween = (a: WallTime, b: WallTime): number =>
   Math.round((Date.parse(berlinToIso(b.date, b.time)) - Date.parse(berlinToIso(a.date, a.time))) / 60_000);
 
-/** Dauer lesbar: „1 Std. 30 Min.“, „2 Tage“; leer bei 0 oder weniger. */
-export function fmtDuration(min: number): string {
+/** Dauer lesbar: „1 Std. 30 Min.“, „2 Tage“ (englisch „1 h 30 min“); leer bei 0 oder weniger. */
+export function fmtDuration(min: number, locale: Locale = 'de'): string {
   if (!(min > 0)) return '';
   const d = Math.floor(min / 1440);
   const h = Math.floor((min % 1440) / 60);
   const m = min % 60;
-  return [d ? `${d} ${d === 1 ? 'Tag' : 'Tage'}` : '', h ? `${h} Std.` : '', m ? `${m} Min.` : ''].filter(Boolean).join(' ');
+  return [
+    d ? translate(locale, 'common.duration.days', { count: d }) : '',
+    h ? translate(locale, 'common.duration.hours', { count: h }) : '',
+    m ? translate(locale, 'common.duration.minutes', { count: m }) : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }

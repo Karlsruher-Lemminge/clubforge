@@ -83,7 +83,12 @@
   "ttl": {
     "hint": "Gilt nur für neue Nachrichten. Bearbeiten verlängert die Frist nicht.",
     "warning": "Bitte beachten: Inhalte lassen sich vorher kopieren oder per Screenshot sichern. Bereits zugestellte Push-Benachrichtigungen können auf Geräten stehen bleiben. Backups enthalten abgelaufene Nachrichten noch bis zu 30 Tage.",
-    "confirm": "Auf {label} stellen"
+    "confirm": "Auf {label} stellen",
+    "days": {
+      "one": "{count} Tag",
+      "other": "{count} Tage"
+    },
+    "year": "1 Jahr"
   },
   "peoplePanel": {
     "you": " (du)",
@@ -144,5 +149,12 @@
     "pollActions": "Aktionen zur Umfrage",
     "reportOf": "Nachricht von {name}",
     "unknown": "unbekannt"
+  },
+  "system": {
+    "someone": "Jemand",
+    "ttlSet": "{who} hat selbstlöschende Nachrichten auf {label} gestellt.",
+    "ttlSetYou": "Du hast selbstlöschende Nachrichten auf {label} gestellt.",
+    "ttlOff": "{who} hat selbstlöschende Nachrichten ausgeschaltet.",
+    "ttlOffYou": "Du hast selbstlöschende Nachrichten ausgeschaltet."
   }
 }

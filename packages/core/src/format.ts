@@ -1,4 +1,6 @@
 /** Formatierung in Europe/Berlin (F-EVT-06) mit Intl; Sprache de bzw. en (NF-I18N-01). */
+import { type Locale, translate } from './i18n';
+
 const TZ = 'Europe/Berlin';
 
 export const fmtDay = (iso: string, locale = 'de-DE') =>
@@ -14,32 +16,17 @@ export const fmtTime = (iso: string, locale = 'de-DE') =>
 export const localDate = (iso: string) =>
   new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: TZ }).format(new Date(iso));
 
-export const STATUS_LABEL: Record<string, string> = {
-  going: 'Dabei',
-  maybe: 'Vielleicht',
-  declined: 'Nicht dabei',
-  waitlist: 'Warteliste',
-};
-
-const STATUS_LABEL_EN: Record<string, string> = {
-  going: 'Going',
-  maybe: 'Maybe',
-  declined: 'Not going',
-  waitlist: 'Waitlist',
-};
-
 /** `de-DE` bzw. `en` für `fmtDay` und Verwandte. Die Vereinszeit bleibt Europe/Berlin. */
-export const dateLocale = (locale: 'de' | 'en' = 'de') => (locale === 'en' ? 'en' : 'de-DE');
+export const dateLocale = (locale: Locale = 'de') => (locale === 'en' ? 'en' : 'de-DE');
 
-/** Zusage-Status. Ohne Sprache bleiben die deutschen Bezeichner (`STATUS_LABEL`). */
-export const statusLabel = (status: string, locale: 'de' | 'en' = 'de') =>
-  (locale === 'en' ? STATUS_LABEL_EN : STATUS_LABEL)[status] ?? status;
+/** Zusage-Status (`calendar.status.*`); unbekannte Werte bleiben stehen. */
+export const statusLabel = (status: string, locale: Locale = 'de') => translate(locale, `calendar.status.${status}`, undefined, status);
 
 /** Selbstlöschende Nachrichten (F-CHAT-09): erlaubte Fristen in Tagen */
 export const TTL_DAYS = [1, 7, 30, 90, 365] as const;
 
-export const ttlLabel = (days: number, locale: 'de' | 'en' = 'de') =>
-  locale === 'en' ? (days === 1 ? '1 day' : days === 365 ? '1 year' : `${days} days`) : days === 1 ? '1 Tag' : days === 365 ? '1 Jahr' : `${days} Tage`;
+export const ttlLabel = (days: number, locale: Locale = 'de') =>
+  days === 365 ? translate(locale, 'chat.ttl.year') : translate(locale, 'chat.ttl.days', { count: days });
 
 /** Tage aus dem Postgres-Interval, das der Sync als Text liefert (`7 days`); null = aus. */
 export function ttlDays(interval: string | null | undefined): number | null {
@@ -51,24 +38,11 @@ export function ttlDays(interval: string | null | undefined): number | null {
  * Text einer Systemnachricht; `body` trägt die Tage (`0` = aus), `author` ist, wer sie ausgelöst hat.
  * „Du“ ist der Merker für die eigene Person (die Aufrufer setzen ihn, nicht den Anzeigenamen).
  */
-export function systemMessageText(type: string | null, body: string, author: string | null, locale: 'de' | 'en' = 'de'): string {
-  if (locale === 'en') {
-    const you = author === 'Du';
-    const who = you ? 'You' : (author ?? 'Someone');
-    const has = you ? 'have' : 'has';
-    if (type === 'ttl_changed') {
-      const days = Number(body);
-      return days > 0
-        ? `${who} ${has} set disappearing messages to ${ttlLabel(days, 'en')}.`
-        : `${who} ${has} turned off disappearing messages.`;
-    }
-    return body;
-  }
-  const who = author ?? 'Jemand';
-  const has = who === 'Du' ? 'hast' : 'hat';
-  if (type === 'ttl_changed') {
-    const days = Number(body);
-    return days > 0 ? `${who} ${has} selbstlöschende Nachrichten auf ${ttlLabel(days)} gestellt.` : `${who} ${has} selbstlöschende Nachrichten ausgeschaltet.`;
-  }
-  return body;
+export function systemMessageText(type: string | null, body: string, author: string | null, locale: Locale = 'de'): string {
+  if (type !== 'ttl_changed') return body;
+  const you = author === 'Du';
+  const who = author ?? translate(locale, 'chat.system.someone');
+  const days = Number(body);
+  const key = `chat.system.${days > 0 ? 'ttlSet' : 'ttlOff'}${you ? 'You' : ''}`;
+  return translate(locale, key, { who, label: days > 0 ? ttlLabel(days, locale) : '' });
 }

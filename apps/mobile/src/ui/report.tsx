@@ -12,6 +12,7 @@ import {
   reportContent,
   reportId,
   reportResult,
+  reportStatusText,
   type ReportReason,
   type ReportResult,
   type ReportTargetType,
@@ -74,37 +75,10 @@ interface ResultRow {
 }
 
 type Phase = 'form' | 'sending' | 'queued' | 'done';
-type Tr = ReturnType<typeof useI18n>['t'];
-
-/** Stand einer eigenen Meldung, gleiche Fälle wie `reportStatusText` in core, in der Sprache der Oberfläche. */
-function ownStatus(tr: Tr, status: string, outcome: string | null): string {
-  switch (outcome) {
-    case 'removed':
-    case 'violation':
-    case 'no_violation':
-      return tr(`moderation.outcome.${outcome}`);
-    default:
-      break;
-  }
-  if (status === 'dismissed' || status === 'actioned') return tr('moderation.decided');
-  return tr('moderation.reviewing');
-}
-
-/** Ablehnungstext wie `reportResult`, aber aus dem Katalog. Unbekannte Server-Details bleiben unverändert. */
-function rejectionDetail(tr: Tr, row: ResultRow | undefined): string {
-  const code = row?.code ?? '';
-  if (code === 'report_limit') return tr('moderation.reject.limit');
-  if (code === 'not_found') return tr('moderation.reject.notFound');
-  if (code === 'forbidden') return tr('moderation.reject.forbidden');
-  if (/^\d+$/.test(code)) return tr('moderation.reject.failed');
-  // Leerer Detail-Text bleibt leer, wie `??` in `reportResult` (nicht der allgemeine Fehlersatz).
-  if (row?.detail != null) return row.detail;
-  return tr('moderation.reject.failed');
-}
 
 export function ReportDialog({ target, onClose }: { target: ReportTarget; onClose: () => void }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const db = usePowerSync();
   const me = useMe();
   const status = useStatus();
@@ -127,10 +101,10 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
   useEffect(() => {
     const row = result.data[0];
     if (!commandId || !row || phase === 'done') return;
-    setOutcome(reportResult(row));
+    setOutcome(reportResult(row, locale));
     setPhase('done');
     void db.execute('UPDATE command_result SET seen = 1 WHERE id = ?', [commandId]);
-  }, [result.data, commandId, phase, db]);
+  }, [result.data, commandId, phase, db, locale]);
 
   // Online keine Antwort in kurzer Zeit: wie offline weiter, der Hinweis kommt dann später
   useEffect(() => {
@@ -171,7 +145,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
           {already ? (
             <Finish onClose={onClose}>
               <Text testID="report-duplicate" style={{ fontSize: FS.md, color: t.text }}>
-                {tr('moderation.alreadyStatus', { status: ownStatus(tr, already.status, already.outcome) })}
+                {tr('moderation.alreadyStatus', { status: reportStatusText(already.status, already.outcome, locale) })}
               </Text>
             </Finish>
           ) : phase === 'sending' ? (
@@ -194,7 +168,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
             <Finish onClose={onClose}>
               {outcome.kind === 'rejected' ? (
                 <Text testID="report-rejected" style={{ fontSize: FS.md, color: t.danger }}>
-                  {tr('moderation.rejected', { text: rejectionDetail(tr, result.data[0]) })}
+                  {tr('moderation.rejected', { text: outcome.text })}
                   {blocked ? ` ${tr('moderation.stillBlocked', { name: target.authorName ?? tr('moderation.thePerson') })}` : ''}
                 </Text>
               ) : outcome.kind === 'duplicate' ? (
@@ -212,7 +186,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
               <Text style={{ fontSize: FS.md, color: t.text }}>{tr('moderation.why')}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {REPORT_REASONS.map((r) => (
-                  <Chip key={r.key} testID={`report-reason-${r.key}`} label={tr(`moderation.reason.${r.key}`)} selected={reason === r.key} onPress={() => setReason(r.key)} />
+                  <Chip key={r} testID={`report-reason-${r}`} label={tr(`moderation.reason.${r}`)} selected={reason === r} onPress={() => setReason(r)} />
                 ))}
               </View>
               <TextField

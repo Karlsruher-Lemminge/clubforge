@@ -102,7 +102,7 @@ describe('Module', () => {
     expect(modulesOf(manifest({}, ['rides'])).integrations).toBe(false);
     expect(modulesOf(manifest({}, ['rides', 'integrations'])).integrations).toBe(true);
     expect(modulesOf(manifest({}, ['rides']), { modules: { integrations: true } }).integrations).toBe(true);
-    expect(MODULES.find((m) => m.key === 'integrations')?.label).toBe('Integrationen');
+    expect(MODULES.some((m) => m.key === 'integrations')).toBe(true);
   });
 
   it('Google-Kalender ist standardmäßig aus, auch bei Servern, die die Module noch nicht kennen', () => {
@@ -111,7 +111,7 @@ describe('Module', () => {
     expect(modulesOf(manifest({}, ['rides'])).gcal).toBe(false);
     expect(modulesOf(manifest({}, ['rides', 'gcal'])).gcal).toBe(true);
     expect(modulesOf(manifest({}, ['rides']), { modules: { gcal: true } }).gcal).toBe(true);
-    expect(MODULES.find((m) => m.key === 'gcal')?.label).toBe('Google-Kalender');
+    expect(MODULES.some((m) => m.key === 'gcal')).toBe(true);
   });
 
   it('ausgeschaltete Anhänge lassen sich sofort wieder einschalten (Manifest noch ohne „attachments“ in modules)', () => {

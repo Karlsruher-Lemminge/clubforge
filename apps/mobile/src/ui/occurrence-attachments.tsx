@@ -2,7 +2,7 @@
  * Abschnitt „Strecken und Anhänge“ im Termin-Detail (F-EVT-10/11): Anhänge des Events und des Termins, eigene Strecken
  * des Termins ersetzen die des Events. Wer den Termin bearbeiten darf, hängt Dateien an den Termin (owner `occurrence`).
  */
-import { addAttachments, ATTACH_LIMITS, type UploadResult } from '@clubforge/core';
+import { addAttachments, ATTACH_LIMITS, msg, routeSummary, type UploadResult } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -12,7 +12,7 @@ import { useOccurrenceAttachments, useUploads } from '../attachments';
 import { useAllTerms } from '../club-config';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
-import { AttachButton, AttachmentBlock, routeCaption, StagedList } from './attachments';
+import { AttachButton, AttachmentBlock, StagedList } from './attachments';
 import { FS } from './fonts';
 import { RouteIcon } from './icons';
 import { Button, Card, Section, Text } from './kit';
@@ -39,7 +39,7 @@ export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occu
     // Höchstens 5 Strecken je Termin; mehr würde der Server abweisen
     let gpx = ownRoutes + confirm.filter((r) => r.kind === 'gpx').length;
     const fit = results.filter((r) => r.kind !== 'gpx' || gpx++ < ATTACH_LIMITS.occurrenceGpx);
-    if (fit.length < results.length) uploads.setNotice(`Mehr als 5 Strecken sind an ${E.this.dat} nicht möglich.`);
+    if (fit.length < results.length) uploads.setNotice(msg('attachments.tooManyRoutes', { where: E.this.dat }));
     const direct = fit.filter((r) => !r.had_timestamps);
     if (direct.length) await addAttachments(db, me, 'occurrence', occurrenceId, direct);
     const later = fit.filter((r) => r.had_timestamps);
@@ -90,7 +90,7 @@ export function RouteBadge({ o }: { o: { id: string; route_badge?: string | null
   let text: string;
   try {
     const r = JSON.parse(o.route_badge) as { distance_m: number; ascent_m: number; is_loop: number; has_profile: number };
-    text = routeCaption(r, !!r.has_profile, locale);
+    text = routeSummary(r, !!r.has_profile, locale);
   } catch {
     return null;
   }

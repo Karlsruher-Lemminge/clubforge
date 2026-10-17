@@ -13,5 +13,13 @@
   "items": {
     "one": "{count} item",
     "other": "{count} items"
+  },
+  "duration": {
+    "days": {
+      "one": "{count} day",
+      "other": "{count} days"
+    },
+    "hours": "{count} h",
+    "minutes": "{count} min"
   }
 }

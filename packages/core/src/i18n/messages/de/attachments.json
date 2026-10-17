@@ -58,5 +58,6 @@
     "chooseImage": "Bild wählen",
     "attach": "Anhängen",
     "photoName": "Foto"
-  }
+  },
+  "ascent": "{n} hm"
 }

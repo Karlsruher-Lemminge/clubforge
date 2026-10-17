@@ -73,6 +73,29 @@ export function translate(locale: Locale, key: string, vars?: TranslateVars, fal
   return render(found, vars, key);
 }
 
+/**
+ * Text, der erst beim Anzeigen übersetzt wird: Schlüssel und Werte. Hinweise und Prüfergebnisse außerhalb von React
+ * (Upload, Profilfelder, Push, Sitzung) liefern das statt eines deutschen Satzes, den die Oberfläche zurückdeuten müsste.
+ */
+export interface Msg {
+  key: string;
+  vars?: TranslateVars;
+}
+
+export const msg = (key: string, vars?: TranslateVars): Msg => (vars ? { key, vars } : { key });
+
+export const translateMsg = (locale: Locale, m: Msg): string => translate(locale, m.key, m.vars);
+
+/** Fehler mit übersetzbarer Meldung; `message` ist der Schlüssel (für Logs), angezeigt wird `msg`. */
+export class MsgError extends Error {
+  readonly msg: Msg;
+  constructor(m: Msg) {
+    super(m.key);
+    this.name = 'MsgError';
+    this.msg = m;
+  }
+}
+
 /** Flache Blätter (`a.b`, bei Mehrzahl `a.b.one` und `a.b.other`) für den Gleichheits-Test der beiden Sprachen. */
 export function catalogLeaves(locale: Locale): string[] {
   const out: string[] = [];

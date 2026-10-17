@@ -5,7 +5,7 @@
  * Abruf-URLs sind 5 Minuten gültig und brauchen keinen Header. Der Cache hält sie je Anhang und Variante bis kurz
  * vor Ablauf, gleichzeitige Anfragen teilen sich eine Antwort.
  */
-import { ACCEPT_ALL, ACCEPT_IMAGES, type FileVariant, type UploadResult, translate, uploadErrorText } from '@clubforge/core';
+import { ACCEPT_ALL, ACCEPT_IMAGES, type FileVariant, type Msg, msg, MsgError, type UploadResult, translate, uploadErrorText } from '@clubforge/core';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
@@ -50,7 +50,7 @@ export interface PickedFile {
 }
 
 /** Abbruch mit Hinweis für die Person (z. B. Kamera nicht erlaubt); `useUploads` zeigt ihn an. */
-export class PickNotice extends Error {}
+export class PickNotice extends MsgError {}
 
 /** Lädt eine Datei hoch (roher Body, kein multipart). Wirft `ApiError` (Status 0 = keine Verbindung). */
 export async function uploadFile(auth: AuthClient, file: PickedFile, purpose: 'attachment' | 'avatar'): Promise<UploadResult> {
@@ -74,8 +74,8 @@ export async function uploadFile(auth: AuthClient, file: PickedFile, purpose: 'a
   return (await res.json()) as UploadResult;
 }
 
-/** Text für einen fehlgeschlagenen Upload. */
-export function uploadFailure(e: unknown): string {
+/** Hinweis zu einem fehlgeschlagenen Upload. */
+export function uploadFailure(e: unknown): Msg {
   return e instanceof ApiError ? uploadErrorText(e.code, e.status) : uploadErrorText(undefined, 0);
 }
 
@@ -159,7 +159,7 @@ async function pickNative(imagesOnly: boolean, multiple: boolean, limit?: number
   const source = await chooseSource(imagesOnly);
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) throw new PickNotice('Für Fotos braucht die App Zugriff auf die Kamera. Das lässt sich in den Einstellungen erlauben.');
+    if (!perm.granted) throw new PickNotice(msg('attachments.err.camera'));
     const r = await ImagePicker.launchCameraAsync(IMAGE_OPTIONS);
     return r.canceled ? [] : r.assets.map(fromImage);
   }

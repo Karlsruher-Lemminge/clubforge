@@ -13,5 +13,13 @@
   "items": {
     "one": "{count} Eintrag",
     "other": "{count} Einträge"
+  },
+  "duration": {
+    "days": {
+      "one": "{count} Tag",
+      "other": "{count} Tage"
+    },
+    "hours": "{count} Std.",
+    "minutes": "{count} Min."
   }
 }

@@ -1,5 +1,5 @@
 /** Chats (F-CHAT-02): Unterhaltungen mit Ungelesenem oben, Filter nach Art, letzte Nachricht, Zähler und @-Markierung. */
-import { dateLocale, fmtDay, fmtTime, systemMessageText } from '@clubforge/core';
+import { attachmentPreview, dateLocale, fmtDay, fmtTime, systemMessageText } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -19,14 +19,6 @@ type Filter = 'all' | 'unread' | 'dm' | 'rudel' | 'event' | 'ride';
 
 const matches = (c: ChatRow, f: Filter) =>
   f === 'all' || (f === 'unread' && c.unread > 0) || (f === 'dm' && c.kind === 'dm') || (f === 'rudel' && (c.kind === 'channel' || c.kind === 'topic')) || (f === 'event' && c.kind === 'event') || (f === 'ride' && c.kind === 'ride');
-
-/** Wie `attachmentPreview`, aber in der aktuellen Sprache. */
-function attachmentText(tr: ReturnType<typeof useI18n>['t'], kinds: string | null): string | null {
-  const list = (kinds ? kinds.split(',') : []).filter(Boolean);
-  if (!list.length) return null;
-  if (list.every((k) => k === 'image')) return tr('chat.preview.photo', { count: list.length });
-  return tr('chat.preview.file', { count: list.length });
-}
 
 /** Zeit der letzten Aktivität: heute als Uhrzeit, sonst als Tag. */
 function when(iso: string | null, locale: 'de' | 'en'): string {
@@ -78,7 +70,7 @@ export default function Chats() {
                 : c.kind === 'event' && c.event_start
                   ? tr('chat.meta.eventWhen', { event: terms.event.one, day: fmtDay(c.event_start, dl), time: fmtTime(c.event_start, dl) })
                   : null;
-              const lastText = c.last_deleted_at ? tr('chat.preview.deleted') : c.last_body?.trim() ? c.last_body : (attachmentText(tr, c.last_attachment_kinds) ?? c.last_body ?? '');
+              const lastText = c.last_deleted_at ? tr('chat.preview.deleted') : c.last_body?.trim() ? c.last_body : (attachmentPreview(c.last_attachment_kinds, locale) ?? c.last_body ?? '');
               const preview = !c.last_at
                 ? tr('chat.preview.none')
                 : c.last_system_type

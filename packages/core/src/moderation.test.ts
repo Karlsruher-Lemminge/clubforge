@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { activeMute, reportId, reportResult, reportStatusText, SINGLE_ADMIN_WARNING, singleAdminWarning } from './moderation';
+import { activeMute, hasSingleAdmin, reportId, reportResult, reportStatusText } from './moderation';
 
 describe('Moderation', () => {
   it('Meldung hat dieselbe ID wie auf dem Server (moderation.report_id)', () => {
@@ -41,8 +41,7 @@ describe('Moderation', () => {
   });
 
   it('warnt nur bei genau einer Vereins-Admin-Person', () => {
-    expect(singleAdminWarning(1)).toBe(SINGLE_ADMIN_WARNING);
-    expect(SINGLE_ADMIN_WARNING).toContain('mindestens zwei Vereins-Admins');
-    for (const n of [0, 2, 5, null, undefined]) expect(singleAdminWarning(n)).toBeNull();
+    expect(hasSingleAdmin(1)).toBe(true);
+    for (const n of [0, 2, 5, null, undefined]) expect(hasSingleAdmin(n)).toBe(false);
   });
 });

@@ -50,5 +50,6 @@ describe('Datum und Uhrzeit in Formularen', () => {
     expect(fmtDuration(1500)).toBe('1 Tag 1 Std.');
     expect(fmtDuration(2 * 1440)).toBe('2 Tage');
     expect(fmtDuration(0)).toBe('');
+    expect(fmtDuration(1530, 'en')).toBe('1 day 1 h 30 min');
   });
 });

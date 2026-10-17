@@ -5,21 +5,17 @@
  * Web zuerst (SPEC-v2 B6), auf dem Handy benutzbar. Erreichbar über Verwaltung › Mitgliederquelle und das Profil.
  */
 import {
-  CHANGE_FIELD,
-  CHANGE_OP,
-  CONFLICT_KIND,
   dateLocale,
   fmtDay,
+  fmtReportValue,
   fmtTime,
-  LOGIN_REJECTION,
   type Locale,
-  RUN_STATUS,
+  runSummary,
   type SourceConfig,
   type SourceKind,
   type SourceState,
   type SyncConflict,
   type SyncRun,
-  type SyncStats,
 } from '@clubforge/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
@@ -43,29 +39,8 @@ function whenUhr(iso: string | null, tr: Tr, locale: Locale): string {
   return tr('admin.whenUhr', { day: fmtDay(iso, dl), time: fmtTime(iso, dl) });
 }
 
-function reportValue(v: unknown, tr: Tr): string {
-  if (v === null || v === undefined || v === '') return '–';
-  if (Array.isArray(v)) return v.length ? v.map((x) => reportValue(x, tr)).join(', ') : '–';
-  if (v === 'active' || v === 'inactive') return tr(`admin.ms.value.${v}`);
-  return String(v);
-}
-
-function summaryText(s: SyncStats, tr: Tr): string {
-  const parts: string[] = [];
-  const add = (n: number | undefined, key: 'new' | 'updated' | 'deactivated' | 'reactivated') => {
-    if (n) parts.push(tr(`admin.ms.stat.${key}`, { count: n }));
-  };
-  add(s.new, 'new');
-  add(s.updated, 'updated');
-  add(s.deactivated, 'deactivated');
-  add(s.reactivated, 'reactivated');
-  if (s.conflicts) parts.push(tr('admin.ms.stat.conflicts', { count: s.conflicts }));
-  if (!parts.length) return s.records === undefined ? '' : tr('admin.ms.stat.none');
-  return parts.join(', ');
-}
-
 function runStatusLabel(status: SyncRun['status'], tr: Tr): string {
-  return tr(`admin.ms.runStatus.${status}`, undefined, RUN_STATUS[status]);
+  return tr(`admin.ms.runStatus.${status}`);
 }
 
 function kindHelp(kind: SourceKind, members: string, tr: Tr): string {
@@ -378,7 +353,7 @@ export default function MemberSourceAdmin() {
                   key={r.id}
                   testID={`ms-run-${r.id}`}
                   title={runTitle(r, tr, locale)}
-                  subtitle={r.error ?? summaryText(r.stats, tr)}
+                  subtitle={r.error ?? runSummary(r.stats, locale)}
                   trailing={<StatusPill label={runStatusLabel(r.status, tr)} color={r.status === 'ok' ? t.going : r.status === 'queued' || r.status === 'running' ? t.muted : t.danger} />}
                   onPress={() => void act(() => showRun(r.id))}
                 />
@@ -416,7 +391,7 @@ function RunReport({ run }: { run: SyncRun }) {
   const s = run.stats;
   const rep = run.report ?? {};
   const status = runStatusLabel(run.status, tr);
-  const summary = s.records === undefined ? status : tr('admin.ms.summary', { status, records: s.records, summary: summaryText(s, tr) });
+  const summary = s.records === undefined ? status : tr('admin.ms.summary', { status, records: s.records, summary: runSummary(s, locale) });
   const provisioning = rep.provisioning;
   return (
     <Section title={tr(run.dry_run ? 'admin.ms.preview' : 'admin.ms.report', { when: whenUhr(run.created_at, tr, locale) })} testID="ms-report">
@@ -440,7 +415,7 @@ function RunReport({ run }: { run: SyncRun }) {
       {(['deactivate', 'reactivate', 'new', 'update'] as const).map((op) => {
         const list = (rep.changes ?? []).filter((c) => c.op === op);
         if (!list.length) return null;
-        const opLabel = tr(`admin.ms.op.${op}`, undefined, CHANGE_OP[op]);
+        const opLabel = tr(`admin.ms.op.${op}`);
         return (
           <View key={op} style={{ gap: 6 }} testID={`ms-report-${op}`}>
             <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>
@@ -454,7 +429,7 @@ function RunReport({ run }: { run: SyncRun }) {
                   title={c.name}
                   subtitle={Object.entries(c.fields)
                     .filter(([k]) => k !== 'status')
-                    .map(([k, [a, b]]) => `${tr(`admin.ms.field.${k}`, undefined, CHANGE_FIELD[k] ?? k)}: ${op === 'new' ? reportValue(b, tr) : `${reportValue(a, tr)} → ${reportValue(b, tr)}`}`)
+                    .map(([k, [a, b]]) => `${tr(`admin.ms.field.${k}`, undefined, k)}: ${op === 'new' ? fmtReportValue(b, locale) : `${fmtReportValue(a, locale)} → ${fmtReportValue(b, locale)}`}`)
                     .join(' · ')}
                   trailing={<StatusPill label={opLabel} color={op === 'deactivate' ? t.danger : op === 'new' ? t.going : t.muted} />}
                 />
@@ -491,7 +466,7 @@ function RunReport({ run }: { run: SyncRun }) {
 
 function rejectionText(detail: string | null | undefined, tr: Tr): string {
   if (detail === 'not_member' || detail === 'member_conflict') return tr(`admin.ms.rejection.${detail}`);
-  return LOGIN_REJECTION[detail ?? ''] ?? detail ?? '';
+  return detail ?? '';
 }
 
 function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; onResolve: (member: string, reason: string) => Promise<void> }) {
@@ -511,7 +486,7 @@ function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; o
     <View style={{ gap: 8, borderBottomWidth: 1, borderColor: t.border, paddingBottom: 12 }} testID={`ms-conflict-${c.id}`}>
       <ListRow
         chevron={false}
-        title={tr(`admin.ms.kindLabel.${c.kind}`, undefined, CONFLICT_KIND[c.kind])}
+        title={tr(`admin.ms.kindLabel.${c.kind}`)}
         subtitle={subtitle}
         trailing={c.resolvable ? <Button testID={`ms-conflict-open-${c.id}`} kind="secondary" label={tr('admin.ms.assign')} onPress={() => setOpen(!open)} /> : undefined}
       />

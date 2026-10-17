@@ -3,7 +3,7 @@
  * Exporte sind nach wenigen Sekunden fertig, große melden sich über die Glocke. Der Download-Link ist 48 Stunden gültig
  * und braucht keine Anmeldung, damit ihn auch die App im Browser öffnen kann. Nur online.
  */
-import { dateLocale, EXPORT_STATUS, type ExportJob, fmtBytes, fmtDay, fmtTime } from '@clubforge/core';
+import { dateLocale, type ExportJob, fmtBytes, fmtDay, fmtTime } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
@@ -100,7 +100,7 @@ export default function MyData() {
                   subtitle={
                     j.status === 'ready'
                       ? tr('profile.export.readyMeta', {
-                          size: j.size == null ? '–' : fmtBytes(j.size),
+                          size: j.size == null ? '–' : fmtBytes(j.size, locale),
                           until: whenLabel(tr, j.expires_at, locale),
                         })
                       : undefined
@@ -109,7 +109,7 @@ export default function MyData() {
                     j.download_url ? (
                       <Button testID="export-download" kind="secondary" label={tr('profile.export.download')} onPress={() => download(j)} />
                     ) : (
-                      <StatusPill label={tr(`profile.exportStatus.${j.status}`, undefined, EXPORT_STATUS[j.status])} color={j.status === 'failed' ? t.danger : t.muted} />
+                      <StatusPill label={tr(`profile.exportStatus.${j.status}`)} color={j.status === 'failed' ? t.danger : t.muted} />
                     )
                   }
                 />

@@ -2,7 +2,7 @@
  * Bausteine des Admin-Bereichs (SPEC.md § 3.14): Seitenrahmen nur für Vereins-Admins, Aktionen online mit Rückmeldung,
  * Speichern eines Konfigurationsschlüssels und Hochladen von Logos. Der Server prüft das Recht selbst.
  */
-import { type ConfigKey, singleAdminWarning } from '@clubforge/core';
+import { type ConfigKey, hasSingleAdmin } from '@clubforge/core';
 import { type ReactNode, useCallback, useState } from 'react';
 import { View } from 'react-native';
 
@@ -135,7 +135,7 @@ export function Hint({ children, testID }: { children: ReactNode; testID?: strin
 export function SingleAdminWarning({ activeAdmins }: { activeAdmins: number | null | undefined }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  if (!singleAdminWarning(activeAdmins)) return null;
+  if (!hasSingleAdmin(activeAdmins)) return null;
   return (
     <View
       testID="single-admin-warning"

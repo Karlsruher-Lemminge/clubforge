@@ -198,5 +198,11 @@
   "sheetSync": "Die {events} erscheinen im Kalender, sobald dein Gerät synchronisiert hat.",
   "sheetOffline": "Du bist offline: Der Beitritt wird gesendet, sobald du wieder online bist; danach erscheinen die {events}.",
   "seeAllGroups": "Alle {groups} ansehen",
-  "notVisible": "{thisAcc} gibt es (für dich) nicht. {events} {aGen} sehen nur ihre {members}; nach dem Beitritt erscheinen sie hier."
+  "notVisible": "{thisAcc} gibt es (für dich) nicht. {events} {aGen} sehen nur ihre {members}; nach dem Beitritt erscheinen sie hier.",
+  "status": {
+    "going": "Dabei",
+    "maybe": "Vielleicht",
+    "declined": "Nicht dabei",
+    "waitlist": "Warteliste"
+  }
 }

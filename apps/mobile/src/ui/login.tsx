@@ -1,4 +1,4 @@
-import { fmtTerms } from '@clubforge/core';
+import { fmtTerms, type Msg } from '@clubforge/core';
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
@@ -19,7 +19,7 @@ function errorCodeFromUrl(): string | null {
 }
 
 /** Anmeldung auf Navy: Logo oder Wortmarke und ein klarer Knopf. */
-export function LoginScreen({ reason }: { reason?: string }) {
+export function LoginScreen({ reason }: { reason?: Msg }) {
   const { login } = useSession();
   const brand = useBranding();
   const { t: tr } = useI18n();
@@ -30,8 +30,7 @@ export function LoginScreen({ reason }: { reason?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [urlCode] = useState(errorCodeFromUrl);
   const fromUrl = urlCode ? loginError(urlCode) : null;
-  // Der Satz kommt aus der Sitzung und steht dort fest auf Deutsch
-  const shownReason = reason === 'Server nicht erreichbar.' ? tr('auth.login.serverDown') : reason;
+  const shownReason = reason ? tr(reason.key, reason.vars) : null;
   return (
     <View style={[styles.fill, { backgroundColor: brand.colors.light.navy }]}>
       <View style={styles.box}>

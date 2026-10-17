@@ -2,6 +2,7 @@
  * Anhänge, Bilder und Strecken (F-CHAT-03 AK7, F-EVT-10/11, F-NEWS-01 AK1, F-MEM-04): reine Hilfen ohne Netz und
  * Datenbank. Das Hochladen selbst ist online-only (REST), das Anhängen ein Command (`attachment.add`).
  */
+import { type Locale, type Msg, msg, translate } from './i18n';
 
 export type AttachmentOwner = 'event' | 'occurrence' | 'message' | 'news_post' | 'member';
 export type AttachmentKind = 'image' | 'file' | 'gpx';
@@ -51,68 +52,63 @@ const IMAGE_EXT = /\.(jpe?g|png|webp|gif)$/i;
 export const looksLikeImage = (name: string, mime?: string | null): boolean =>
   /^image\/(jpeg|png|webp|gif)$/.test(mime ?? '') || IMAGE_EXT.test(name);
 
-/** Hinweistext zu einer Datei, die der Server sicher abweisen würde; null = in Ordnung. */
-export function checkUploadSize(name: string, size: number, mime?: string | null): string | null {
-  if (size <= 0) return 'Die Datei ist leer.';
-  if (looksLikeImage(name, mime) && size > ATTACH_LIMITS.imageBytes) return 'Das Bild ist zu groß (höchstens 10 MB).';
-  if (size > ATTACH_LIMITS.fileBytes) return 'Die Datei ist zu groß (höchstens 20 MB).';
+/** Hinweis zu einer Datei, die der Server sicher abweisen würde; null = in Ordnung. */
+export function checkUploadSize(name: string, size: number, mime?: string | null): Msg | null {
+  if (size <= 0) return msg('attachments.err.empty');
+  if (looksLikeImage(name, mime) && size > ATTACH_LIMITS.imageBytes) return msg('attachments.err.imageTooBig');
+  if (size > ATTACH_LIMITS.fileBytes) return msg('attachments.err.fileTooBig');
   return null;
 }
 
-/** Text zu einem Fehlercode des Upload-Endpunkts (Problem-JSON `code`). */
 /**
  * Vorschau einer Nachricht ohne Text (Chat-Liste, Antwort-Zitat), wie `attachment_preview` auf dem Server:
  * „📷 Foto“, „📷 3 Fotos“, „📎 Datei“, „📎 3 Anhänge“. `kinds` kommt als Liste oder als `group_concat` (Komma).
  */
-export function attachmentPreview(kinds: readonly string[] | string | null | undefined): string | null {
+export function attachmentPreview(kinds: readonly string[] | string | null | undefined, locale: Locale = 'de'): string | null {
   const list = (typeof kinds === 'string' ? kinds.split(',') : (kinds ?? [])).filter(Boolean);
   if (!list.length) return null;
-  if (list.every((k) => k === 'image')) return list.length === 1 ? '📷 Foto' : `📷 ${list.length} Fotos`;
-  return list.length === 1 ? '📎 Datei' : `📎 ${list.length} Anhänge`;
+  const key = list.every((k) => k === 'image') ? 'chat.preview.photo' : 'chat.preview.file';
+  return translate(locale, key, { count: list.length });
 }
 
-export function uploadErrorText(code: string | undefined, status: number): string {
-  switch (code) {
-    case 'attachments_off':
-      return 'Auf diesem Server sind Anhänge ausgeschaltet.';
-    case 'too_large':
-      return 'Die Datei ist zu groß (Dateien bis 20 MB, Bilder bis 10 MB).';
-    case 'unsupported_type':
-      return 'Dieser Dateityp wird nicht unterstützt. Erlaubt sind Bilder, PDF, ZIP, Office-Dateien und GPX.';
-    case 'invalid_file':
-      return 'Die Datei ist beschädigt oder kann nicht gelesen werden.';
-    case 'image_too_large':
-      return 'Das Bild hat zu viele Pixel (höchstens 25 Megapixel).';
-    case 'route_too_large':
-      return 'Die Strecke hat zu viele Punkte (höchstens 100.000).';
-    case 'upload_quota':
-      return 'Du hast in den letzten 24 Stunden viele Dateien hochgeladen, ohne sie anzuhängen. Bitte versuche es später noch einmal.';
-    default:
-      return status === 0 ? 'Zum Hochladen brauchst du eine Verbindung.' : `Das Hochladen ist fehlgeschlagen (Fehler ${status}).`;
-  }
+const UPLOAD_ERROR: Record<string, string> = {
+  attachments_off: 'attachments.err.off',
+  too_large: 'attachments.err.tooLarge',
+  unsupported_type: 'attachments.err.type',
+  invalid_file: 'attachments.err.invalid',
+  image_too_large: 'attachments.err.pixels',
+  route_too_large: 'attachments.err.points',
+  upload_quota: 'attachments.err.quota',
+};
+
+/** Hinweis zu einem Fehlercode des Upload-Endpunkts (Problem-JSON `code`). */
+export function uploadErrorText(code: string | undefined, status: number): Msg {
+  const key = code ? UPLOAD_ERROR[code] : undefined;
+  if (key) return msg(key);
+  return status === 0 ? msg('attachments.err.offline') : msg('attachments.err.uploadFailed', { status });
 }
 
-const nf = (digits = 0) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: digits });
+const nf = (locale: Locale, digits = 0) => new Intl.NumberFormat(locale === 'en' ? 'en' : 'de-DE', { maximumFractionDigits: digits });
 
-/** „950 B“, „12 KB“, „1,3 MB“ (Dezimalkomma, 1024er-Schritte). */
-export function fmtBytes(n: number): string {
+/** „950 B“, „12 KB“, „1,3 MB“ (1024er-Schritte, Dezimalzeichen der Sprache). */
+export function fmtBytes(n: number, locale: Locale = 'de'): string {
   if (!Number.isFinite(n) || n < 0) return '';
-  if (n < 1024) return `${nf().format(n)} B`;
-  if (n < 1024 * 1024) return `${nf().format(Math.round(n / 1024))} KB`;
+  if (n < 1024) return `${nf(locale).format(n)} B`;
+  if (n < 1024 * 1024) return `${nf(locale).format(Math.round(n / 1024))} KB`;
   const mb = n / (1024 * 1024);
-  return `${nf(mb < 10 ? 1 : 0).format(mb)} MB`;
+  return `${nf(locale, mb < 10 ? 1 : 0).format(mb)} MB`;
 }
 
 /** „850 m“, „12,3 km“, „84 km“: ab 100 km ohne Nachkommastelle. */
-export function fmtDistance(m: number): string {
+export function fmtDistance(m: number, locale: Locale = 'de'): string {
   if (!Number.isFinite(m) || m < 0) return '';
-  if (m < 1000) return `${nf().format(Math.round(m))} m`;
+  if (m < 1000) return `${nf(locale).format(Math.round(m))} m`;
   const km = m / 1000;
-  return `${nf(km >= 100 ? 0 : 1).format(km)} km`;
+  return `${nf(locale, km >= 100 ? 0 : 1).format(km)} km`;
 }
 
-/** Höhenmeter: „1.150 hm“ */
-export const fmtAscent = (m: number): string => `${nf().format(Math.round(m))} hm`;
+/** Höhenmeter: „1.150 hm“, englisch „1,150 m gain“ */
+export const fmtAscent = (m: number, locale: Locale = 'de'): string => translate(locale, 'attachments.ascent', { n: nf(locale).format(Math.round(m)) });
 
 export interface RouteStats {
   distance_m: number;
@@ -121,8 +117,10 @@ export interface RouteStats {
 }
 
 /** Kennzahlen in einer Zeile: „84 km · 1.150 hm · Rundkurs“; ohne Höhendaten „keine Höhendaten“. */
-export function routeSummary(r: RouteStats, hasElevation: boolean): string {
-  return [fmtDistance(r.distance_m), hasElevation ? fmtAscent(r.ascent_m) : 'keine Höhendaten', r.is_loop ? 'Rundkurs' : null].filter(Boolean).join(' · ');
+export function routeSummary(r: RouteStats, hasElevation: boolean, locale: Locale = 'de'): string {
+  const elevation = hasElevation ? fmtAscent(r.ascent_m, locale) : translate(locale, 'attachments.noElevation');
+  const loop = r.is_loop ? translate(locale, 'attachments.loop') : null;
+  return [fmtDistance(r.distance_m, locale), elevation, loop].filter(Boolean).join(' · ');
 }
 
 // ------------------------------------------------------------------------------------------------- Geometrie

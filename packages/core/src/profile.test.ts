@@ -16,7 +16,8 @@ describe('Profilfelder zusammenführen', () => {
 describe('Prüfung wie auf dem Server', () => {
   it('Telefon', () => {
     expect(validateField('phone', '+49 170 5550101')).toBeNull();
-    expect(validateField('phone', 'abc')).not.toBeNull();
+    expect(validateField('phone', 'abc')?.key).toBe('profile.fieldError.phone');
+    expect(validateField('about', 'x'.repeat(501))).toEqual({ key: 'profile.fieldError.about', vars: { max: 500 } });
     expect(validateField('phone', '12')).not.toBeNull();
   });
   it('E-Mail, Strava, Instagram', () => {

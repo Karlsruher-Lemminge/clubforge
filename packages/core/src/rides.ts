@@ -1,5 +1,6 @@
 /** Mitfahrten (F-RIDE): Texte und Zeiten für Termin-Detail, Kalenderliste und Formular. */
-import { fmtTime, localDate } from './format';
+import { dateLocale, fmtTime, localDate } from './format';
+import { type Locale, translate } from './i18n';
 import { stableId } from './ids';
 
 const TZ = 'Europe/Berlin';
@@ -9,10 +10,10 @@ const HOUR = 3_600_000;
 export const rideChatId = (rideId: string): string => stableId('ride_chat', rideId);
 
 /** „1 Platz frei“, „3 Plätze frei“ */
-export const freeSeatsLabel = (n: number): string => (n === 1 ? '1 Platz frei' : `${n} Plätze frei`);
 
 /** Belegung einer Fahrt (F-RIDE-02 AK1): „2 von 3 frei“ bzw. „voll“. */
-export const occupancyLabel = (seats: number, taken: number): string => (taken >= seats ? 'voll' : `${seats - taken} von ${seats} frei`);
+export const occupancyLabel = (seats: number, taken: number, locale: Locale = 'de'): string =>
+  taken >= seats ? translate(locale, 'rides.occupancy.full') : translate(locale, 'rides.occupancy.free', { free: seats - taken, seats });
 
 /** Eigene Mitfahrt aus der Abfragespalte `my_ride` (JSON: driver, depart_at, point). */
 export interface MyRide {
@@ -35,15 +36,18 @@ export interface RideSummary {
  * Hinweis in Kalenderliste und Termin (F-RIDE-02 AK5/AK6, F-HOME AK2): eigene Mitfahrt zuerst, dann die eigene Fahrt,
  * sonst freie Plätze. Ohne Fahrten null.
  */
-export function rideHint(r: RideSummary): { text: string; mine: boolean } | null {
+export function rideHint(r: RideSummary, locale: Locale = 'de'): { text: string; mine: boolean } | null {
   const mine = parseMyRide(r.my_ride);
-  if (mine) return { text: `Du fährst bei ${mine.driver ?? 'jemandem'} mit, ${fmtTime(mine.depart_at)} ab ${mine.point}`, mine: true };
+  if (mine) {
+    const driver = mine.driver ?? translate(locale, 'rides.hint.someone');
+    return { text: translate(locale, 'rides.hint.with', { driver, time: fmtTime(mine.depart_at, dateLocale(locale)), point: mine.point }), mine: true };
+  }
   if (r.my_ride_passengers !== null && r.my_ride_passengers !== undefined) {
     const n = r.my_ride_passengers;
-    return { text: n === 0 ? 'Du fährst, noch fährt niemand mit' : n === 1 ? 'Du fährst, 1 Person fährt mit' : `Du fährst, ${n} Mitfahrende`, mine: true };
+    return { text: n === 0 ? translate(locale, 'rides.hint.noneYet') : translate(locale, 'rides.hint.passengers', { count: n }), mine: true };
   }
   if (!r.rides) return null;
-  return { text: r.ride_free ? `Mitfahrt: ${freeSeatsLabel(r.ride_free)}` : 'Mitfahrten voll', mine: false };
+  return { text: r.ride_free ? translate(locale, 'rides.hint.free', { count: r.ride_free }) : translate(locale, 'rides.hint.full'), mine: false };
 }
 
 export function parseMyRide(raw: string | null | undefined): MyRide | null {

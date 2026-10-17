@@ -4,7 +4,7 @@
  * der Server. Hier: Liste, Stand der Mitgliedschaft und „erledigt“. Nur Vereins-Admins, nur online über REST.
  * Wird später Teil des Admin-Bereichs.
  */
-import { type AdminDeletionRequest, dateLocale, DELETION_STATUS, fmtDay, type Locale } from '@clubforge/core';
+import { type AdminDeletionRequest, dateLocale, fmtDay, memberState } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -15,15 +15,6 @@ import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Button, DetailScreen, Group, Loading, Segmented, StatusPill, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
-
-type Tr = ReturnType<typeof useI18n>['t'];
-
-function membershipLabel(r: Pick<AdminDeletionRequest, 'member_status' | 'anonymized_at' | 'anonymize_at'>, tr: Tr, locale: Locale): string {
-  if (r.anonymized_at) return tr('admin.deletion.state.anonymized');
-  if (r.member_status === 'active') return tr('admin.deletion.state.active');
-  if (r.anonymize_at) return tr('admin.deletion.state.leftFrom', { day: fmtDay(r.anonymize_at, dateLocale(locale)) });
-  return tr('admin.deletion.state.left');
-}
 
 export default function DeletionRequests() {
   const t = useTheme();
@@ -116,7 +107,7 @@ function RequestCard({ r, onDone }: { r: AdminDeletionRequest; onDone: () => voi
       setBusy(false);
     }
   };
-  const requested = tr('admin.deletion.requested', { day: fmtDay(r.created_at, dl), state: membershipLabel(r, tr, locale) });
+  const requested = tr('admin.deletion.requested', { day: fmtDay(r.created_at, dl), state: memberState(r, locale) });
   return (
     <Group testID={`deletion-request-${r.id}`} style={{ padding: 14, gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -124,7 +115,7 @@ function RequestCard({ r, onDone }: { r: AdminDeletionRequest; onDone: () => voi
           {r.name}
           {r.external_id ? <Text style={{ fontSize: FS.sm, color: t.muted }}> · {r.external_id}</Text> : null}
         </Text>
-        <StatusPill label={tr(`admin.deletion.status.${r.status}`, undefined, DELETION_STATUS[r.status])} color={r.status === 'open' ? t.danger : t.muted} />
+        <StatusPill label={tr(`admin.deletion.status.${r.status}`)} color={r.status === 'open' ? t.danger : t.muted} />
       </View>
       <Text style={{ fontSize: FS.sm, color: t.muted }}>
         {requested}

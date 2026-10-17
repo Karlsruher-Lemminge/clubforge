@@ -2,6 +2,8 @@
  * Web Push im Browser (F-NOT-01): Service Worker anmelden, Erlaubnis einholen, dieses Gerät beim Server eintragen.
  * Der Service Worker (public/sw.js) zeigt die Benachrichtigung und öffnet beim Tippen die Ziel-Seite.
  */
+import { msg, MsgError } from '@clubforge/core';
+
 import type { AuthClient } from './auth/types';
 import type { PushDevice, PushSupport } from './push-types';
 
@@ -48,12 +50,12 @@ function keyBytes(b64url: string): Uint8Array<ArrayBuffer> {
 
 /** Push in diesem Browser einschalten. Muss aus einem Tippen heraus aufgerufen werden (Erlaubnis-Abfrage). */
 export async function enablePush(auth: AuthClient): Promise<void> {
-  if (pushSupport() !== 'ok') throw new Error('Dieser Browser kann keine Push-Benachrichtigungen empfangen.');
+  if (pushSupport() !== 'ok') throw new MsgError(msg('profile.devices.unsupported'));
   // Zuerst fragen: Safari verlangt, dass die Abfrage direkt auf das Tippen folgt
   const permission = await Notification.requestPermission();
-  if (permission !== 'granted') throw new Error('Benachrichtigungen sind für diese Seite nicht erlaubt. Das lässt sich in den Browser-Einstellungen ändern.');
+  if (permission !== 'granted') throw new MsgError(msg('profile.devices.notAllowed'));
   const reg = await registration(true);
-  if (!reg) throw new Error('Der Service Worker konnte nicht gestartet werden.');
+  if (!reg) throw new MsgError(msg('profile.devices.worker'));
   const { public_key } = await auth.apiGet<{ public_key: string }>('/api/v1/push/vapid-key');
   const applicationServerKey = keyBytes(public_key);
   let sub = await reg.pushManager.getSubscription();

@@ -2,29 +2,12 @@
  * Verzeichnis und Profil (SPEC.md F-MEM): Felder, Freigabestufen, Prüfung und Zusammenführung der Projektionen.
  * Die Regeln der Prüfung spiegeln server/clubforge/profile.py; verbindlich ist der Server.
  */
+import { type Msg, msg } from './i18n';
 
 export const PROFILE_FIELDS = ['phone', 'contact_email', 'birthday', 'city', 'strava', 'instagram', 'about', 'disciplines'] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
 export type ProfileVisibility = 'nobody' | 'members' | 'my_rudel';
 export const PROFILE_VISIBILITIES: ProfileVisibility[] = ['nobody', 'members', 'my_rudel'];
-
-export const FIELD_LABEL: Record<ProfileField, string> = {
-  phone: 'Telefon',
-  contact_email: 'Kontakt-E-Mail',
-  birthday: 'Geburtstag',
-  city: 'Wohnort',
-  strava: 'Strava',
-  instagram: 'Instagram',
-  about: 'Über mich',
-  disciplines: 'Disziplinen',
-};
-
-/** Mit Platzhalter für den Begriff des Vereins (`fmtTerms`). */
-export const VISIBILITY_LABEL: Record<ProfileVisibility, string> = {
-  nobody: 'Niemand',
-  members: 'Alle Mitglieder',
-  my_rudel: 'Nur meine {other}',
-};
 
 /** Sportarten bzw. Disziplinen sind Vereinsinhalt: Sie kommen aus der Vereinskonfiguration (`disciplinesOf`). */
 export interface DisciplineOption {
@@ -93,44 +76,44 @@ function url(raw: string): URL | null {
 }
 
 /**
- * Prüft eine Eingabe; liefert eine Fehlermeldung oder null. Leere Eingaben löschen das Feld und werden nicht geprüft.
+ * Prüft eine Eingabe; liefert den Hinweis (Schlüssel im Katalog) oder null. Leere Eingaben löschen das Feld und werden nicht geprüft.
  * `disciplines`: die Sportarten des Vereins.
  */
-export function validateField(field: ProfileField, input: FieldInput, disciplines: readonly DisciplineOption[] = []): string | null {
+export function validateField(field: ProfileField, input: FieldInput, disciplines: readonly DisciplineOption[] = []): Msg | null {
   const text = typeof input === 'string' ? input.trim() : '';
   switch (field) {
     case 'phone':
-      return PHONE.test(text) && (text.match(/\d/g)?.length ?? 0) >= 5 ? null : 'Bitte eine Telefonnummer eingeben (Ziffern, Leerzeichen, + ( ) / . -).';
+      return PHONE.test(text) && (text.match(/\d/g)?.length ?? 0) >= 5 ? null : msg('profile.fieldError.phone');
     case 'contact_email':
-      return text.length <= 254 && EMAIL.test(text) ? null : 'Bitte eine gültige E-Mail-Adresse eingeben.';
+      return text.length <= 254 && EMAIL.test(text) ? null : msg('profile.fieldError.email');
     case 'city':
-      return text.length >= 1 && text.length <= 80 ? null : 'Der Wohnort darf höchstens 80 Zeichen haben.';
+      return text.length >= 1 && text.length <= 80 ? null : msg('profile.fieldError.city');
     case 'about':
-      return text.length >= 1 && text.length <= ABOUT_MAX ? null : `„Über mich“ darf höchstens ${ABOUT_MAX} Zeichen haben.`;
+      return text.length >= 1 && text.length <= ABOUT_MAX ? null : msg('profile.fieldError.about', { max: ABOUT_MAX });
     case 'strava': {
       const u = url(text);
       return u && u.protocol === 'https:' && ['strava.com', 'www.strava.com'].includes(u.hostname) && u.pathname.replace(/\//g, '') !== ''
         ? null
-        : 'Bitte den Link zu deinem Strava-Profil eingeben (strava.com/athletes/…).';
+        : msg('profile.fieldError.strava');
     }
     case 'instagram': {
       let name = text;
       if (name.includes('instagram.com')) {
         const u = url(name);
-        if (!u || !['instagram.com', 'www.instagram.com'].includes(u.hostname)) return 'Bitte deinen Instagram-Namen oder den Link eingeben.';
+        if (!u || !['instagram.com', 'www.instagram.com'].includes(u.hostname)) return msg('profile.fieldError.instagramLink');
         name = u.pathname.split('/').filter(Boolean)[0] ?? '';
       }
-      return HANDLE.test(name.replace(/^@/, '')) ? null : 'Bitte deinen Instagram-Namen eingeben (Buchstaben, Ziffern, Punkt, Unterstrich).';
+      return HANDLE.test(name.replace(/^@/, '')) ? null : msg('profile.fieldError.instagram');
     }
     case 'disciplines':
-      return Array.isArray(input) && input.length >= 1 && input.every((d) => disciplines.some((x) => x.id === d)) ? null : 'Bitte mindestens eine Disziplin wählen.';
+      return Array.isArray(input) && input.length >= 1 && input.every((d) => disciplines.some((x) => x.id === d)) ? null : msg('profile.fieldError.disciplines');
     case 'birthday': {
       const b = input as Birthday;
-      if (typeof b !== 'object' || !Number.isInteger(b.day) || !Number.isInteger(b.month)) return 'Bitte Tag und Monat eingeben.';
+      if (typeof b !== 'object' || !Number.isInteger(b.day) || !Number.isInteger(b.month)) return msg('profile.fieldError.birthday');
       const year = b.year ?? 2000; // 2000 ist ein Schaltjahr: der 29.2. bleibt ohne Jahr möglich
       const d = new Date(Date.UTC(year, b.month - 1, b.day));
-      if (d.getUTCFullYear() !== year || d.getUTCMonth() !== b.month - 1 || d.getUTCDate() !== b.day) return 'Das ist kein gültiges Datum.';
-      if (b.year !== undefined && (b.year < 1900 || b.year > new Date().getUTCFullYear())) return 'Das Jahr ist ungültig.';
+      if (d.getUTCFullYear() !== year || d.getUTCMonth() !== b.month - 1 || d.getUTCDate() !== b.day) return msg('profile.fieldError.date');
+      if (b.year !== undefined && (b.year < 1900 || b.year > new Date().getUTCFullYear())) return msg('profile.fieldError.year');
       return null;
     }
   }

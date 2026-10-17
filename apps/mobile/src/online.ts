@@ -2,7 +2,7 @@
  * Online-Commands (SPEC-v2 § 4.5, Spalte „Offline –“): gehen direkt an den Server statt in die Queue, damit die
  * Person das Ergebnis sofort sieht (z. B. „3 Termine entfallen“). Ohne Netz: Hinweis statt Warteschlange.
  */
-import { translate, type Locale, uuid7 } from '@clubforge/core';
+import { type Locale, MsgError, translate, translateMsg, uuid7 } from '@clubforge/core';
 
 import type { AuthClient } from './auth/types';
 import { ApiError } from './auth/types';
@@ -14,50 +14,29 @@ export async function runOnline<T = Record<string, unknown>>(auth: AuthClient, n
   return res.result;
 }
 
-/** Deutsche Status-Sätze. Die englische Oberfläche zeigt sie nicht noch einmal, wenn der Server sie als `detail` schickt. */
-const DE_STATUS = new Set([
-  'Dafür brauchst du eine Verbindung.',
-  'Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.',
-  'Dafür fehlt dir die Berechtigung.',
-  'Das gibt es nicht mehr.',
-  'Zu viele Versuche. Bitte warte kurz und versuche es dann noch einmal.',
-  'Der Server hat gerade ein Problem. Bitte versuche es gleich noch einmal.',
-  'Das hat nicht geklappt. Bitte versuche es noch einmal.',
-]);
+/**
+ * Erkennt einen deutschen `detail` (ältere Server oder Texte ohne Übersetzung), damit die englische Oberfläche ihn
+ * nicht zeigt und auf den Status ausweicht. Nur ein Notbehelf: der Server übersetzt nach Accept-Language.
+ */
+const GERMAN = /[äöüß„]|\b(nicht|kein|keine|keinen|bitte|für|und|oder|wurde|ist|nur|darf|dürfen|gibt|höchstens|schon|unbekannt\w*|hast|bist|zu viele)\b/i;
 
-function looksGerman(s: string): boolean {
-  if (DE_STATUS.has(s)) return true;
-  if (/[äöüÄÖÜß]/.test(s)) return true;
-  return /\b(nicht|keine|kein|Bitte|bitte|für|und|oder|wurde|ist)\b/.test(s);
-}
+const STATUS_KEY: [number, string][] = [
+  [401, 'errors.expired'],
+  [403, 'errors.forbidden'],
+  [404, 'errors.not_found'],
+  [429, 'errors.rate'],
+];
 
-function errorTextEn(e: unknown): string {
-  if (!(e instanceof ApiError) || e.status === 0) return translate('en', 'errors.offline');
-  if (e.code) {
+/** Text für die Person: die Meldung des Servers, sonst eine verständliche statt „Fehler 500“. */
+export function errorText(e: unknown, locale: Locale = 'de'): string {
+  if (e instanceof MsgError) return translateMsg(locale, e.msg);
+  if (!(e instanceof ApiError) || e.status === 0) return translate(locale, 'errors.offline');
+  if (locale === 'en' && e.code) {
     const got = translate('en', `errors.code.${e.code}`, undefined, '\u0000');
     if (got !== '\u0000') return got;
   }
-  if (typeof e.detail === 'string' && e.detail && !looksGerman(e.detail)) return e.detail;
-  if (e.status === 401) return translate('en', 'errors.expired');
-  if (e.status === 403) return translate('en', 'errors.forbidden');
-  if (e.status === 404) return translate('en', 'errors.not_found');
-  if (e.status === 429) return translate('en', 'errors.rate');
-  if (e.status >= 500) return translate('en', 'errors.server');
-  return translate('en', 'errors.generic');
-}
-
-/** Text für die Person: die Meldung des Servers, sonst eine verständliche statt „Fehler 500“. Deutsch bleibt wortgleich. */
-export function errorText(e: unknown, locale: Locale = 'de'): string {
-  if (locale === 'en') return errorTextEn(e);
-  if (e instanceof ApiError) {
-    if (e.status === 0) return 'Dafür brauchst du eine Verbindung.';
-    if (typeof e.detail === 'string' && e.detail) return e.detail; // ältere Server schicken bei 422 eine Liste
-    if (e.status === 401) return 'Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.';
-    if (e.status === 403) return 'Dafür fehlt dir die Berechtigung.';
-    if (e.status === 404) return 'Das gibt es nicht mehr.';
-    if (e.status === 429) return 'Zu viele Versuche. Bitte warte kurz und versuche es dann noch einmal.';
-    if (e.status >= 500) return 'Der Server hat gerade ein Problem. Bitte versuche es gleich noch einmal.';
-    return 'Das hat nicht geklappt. Bitte versuche es noch einmal.';
-  }
-  return 'Dafür brauchst du eine Verbindung.';
+  // ältere Server schicken bei 422 eine Liste statt eines Satzes
+  if (typeof e.detail === 'string' && e.detail && (locale === 'de' || !GERMAN.test(e.detail))) return e.detail;
+  const key = STATUS_KEY.find(([status]) => status === e.status)?.[1] ?? (e.status >= 500 ? 'errors.server' : 'errors.generic');
+  return translate(locale, key);
 }

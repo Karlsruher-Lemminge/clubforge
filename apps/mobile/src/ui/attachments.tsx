@@ -6,14 +6,13 @@
  */
 import {
   dropAttachmentLocal,
-  fmtAscent,
   fmtBytes,
   fmtDistance,
   type Locale,
   parseProfile,
   profileAt,
   profileShape,
-  translate,
+  routeSummary,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
@@ -34,52 +33,10 @@ import { ReportDialog } from './report';
 import { RouteLine, RouteMap } from './route-map';
 import { focusRing, useTheme } from './theme';
 
-/** Hinweis vor dem Anhängen, wenn die GPX-Datei Zeitstempel enthielt (F-EVT-11 AK5). Anzeige über `attachments.timestamps`. */
-export const TIMESTAMP_NOTICE =
-  'Die Datei enthielt Zeitstempel einer aufgezeichneten Aktivität (wann du wo warst). Der Server hat sie entfernt, nur die Strecke bleibt.';
-
 type Tr = ReturnType<typeof useI18n>['t'];
 
-/** Kennzahlen wie `routeSummary`. „keine Höhendaten“ und „Rundkurs“ folgen der Sprache; Zahlen bleiben de-DE. */
-export function routeCaption(r: { distance_m: number; ascent_m: number; is_loop: number | boolean | null }, hasElevation: boolean, locale: Locale = 'de'): string {
-  const elevation = hasElevation ? fmtAscent(r.ascent_m) : translate(locale, 'attachments.noElevation');
-  const loop = r.is_loop ? translate(locale, 'attachments.loop') : null;
-  return [fmtDistance(r.distance_m), elevation, loop].filter(Boolean).join(' · ');
-}
-
 function routeStats(a: AttachmentRow, locale: Locale): string {
-  return routeCaption({ distance_m: a.distance_m ?? 0, ascent_m: a.ascent_m ?? 0, is_loop: a.is_loop }, parseProfile(a.profile).length >= 2, locale);
-}
-
-/** Bekannte deutsche Hinweise aus dem Upload (core und `useUploads`), zur Anzeige in der aktuellen Sprache. */
-const KNOWN_NOTICE: Record<string, string> = {
-  'Die Datei ist leer.': 'attachments.err.empty',
-  'Das Bild ist zu groß (höchstens 10 MB).': 'attachments.err.imageTooBig',
-  'Die Datei ist zu groß (höchstens 20 MB).': 'attachments.err.fileTooBig',
-  'Auf diesem Server sind Anhänge ausgeschaltet.': 'attachments.err.off',
-  'Die Datei ist zu groß (Dateien bis 20 MB, Bilder bis 10 MB).': 'attachments.err.tooLarge',
-  'Dieser Dateityp wird nicht unterstützt. Erlaubt sind Bilder, PDF, ZIP, Office-Dateien und GPX.': 'attachments.err.type',
-  'Die Datei ist beschädigt oder kann nicht gelesen werden.': 'attachments.err.invalid',
-  'Das Bild hat zu viele Pixel (höchstens 25 Megapixel).': 'attachments.err.pixels',
-  'Die Strecke hat zu viele Punkte (höchstens 100.000).': 'attachments.err.points',
-  'Du hast in den letzten 24 Stunden viele Dateien hochgeladen, ohne sie anzuhängen. Bitte versuche es später noch einmal.': 'attachments.err.quota',
-  'Zum Hochladen brauchst du eine Verbindung.': 'attachments.err.offline',
-  'Die Auswahl hat nicht geklappt.': 'attachments.err.pickFailed',
-  'Es sind keine weiteren Anhänge möglich.': 'attachments.err.noMore',
-  'Es passt nur noch ein weiterer Anhang dazu.': 'attachments.err.oneMore',
-  'Für Fotos braucht die App Zugriff auf die Kamera. Das lässt sich in den Einstellungen erlauben.': 'attachments.err.camera',
-};
-
-function noticeText(tr: Tr, notice: string): string {
-  const key = KNOWN_NOTICE[notice];
-  if (key) return tr(key);
-  const slots = /^Es passen nur noch (\d+) weitere Anhänge dazu\.$/.exec(notice);
-  if (slots) return tr('attachments.err.slots', { count: Number(slots[1]) });
-  const failed = /^Das Hochladen ist fehlgeschlagen \(Fehler (\d+)\)\.$/.exec(notice);
-  if (failed) return tr('attachments.err.uploadFailed', { status: Number(failed[1]) });
-  const routes = /^Mehr als 5 Strecken sind an (.+) nicht möglich\.$/.exec(notice);
-  if (routes) return tr('attachments.tooManyRoutes', { where: routes[1] });
-  return notice;
+  return routeSummary({ distance_m: a.distance_m ?? 0, ascent_m: a.ascent_m ?? 0, is_loop: a.is_loop }, parseProfile(a.profile).length >= 2, locale);
 }
 
 /** API-Fehler erst beim Anzeigen übersetzen; selbst gesetzte Texte sind schon in der Sprache. */
@@ -246,7 +203,7 @@ function RemoveButton({ att, onError, testID = 'attachment-remove' }: { att: Att
 /** Datei als Zeile: Symbol, Name, Größe; Tippen lädt herunter. */
 export function FileRow({ att, testID, canEdit }: { att: AttachmentRow; testID?: string; canEdit?: boolean }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const errorText = useErrorText();
   const getUrl = useGetFileUrl();
   const [problem, setProblem] = useState<unknown>(null);
@@ -257,7 +214,7 @@ export function FileRow({ att, testID, canEdit }: { att: AttachmentRow; testID?:
         <Pressable
           testID={testID ?? 'att-file'}
           accessibilityRole="button"
-          accessibilityLabel={tr('attachments.downloadLabel', { name: att.name, size: fmtBytes(att.size) })}
+          accessibilityLabel={tr('attachments.downloadLabel', { name: att.name, size: fmtBytes(att.size, locale) })}
           onPress={() => getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setProblem(tr('attachments.fileUnavailable')))}
           style={({ pressed, ...st }) => [
             { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 10, borderRadius: 10, backgroundColor: t.surface2, flexShrink: 1 },
@@ -276,7 +233,7 @@ export function FileRow({ att, testID, canEdit }: { att: AttachmentRow; testID?:
             <Text numberOfLines={1} style={{ color: t.text, fontSize: FS.md, fontWeight: '700' }}>
               {att.name}
             </Text>
-            <Text style={{ color: t.muted, fontSize: FS.xs }}>{[fmtBytes(att.size), att.pending > 0 ? tr('attachments.sending') : null].filter(Boolean).join(' · ')}</Text>
+            <Text style={{ color: t.muted, fontSize: FS.xs }}>{[fmtBytes(att.size, locale), att.pending > 0 ? tr('attachments.sending') : null].filter(Boolean).join(' · ')}</Text>
           </View>
         </Pressable>
         {canEdit ? <RemoveButton att={att} onError={setProblem} /> : null}
@@ -299,7 +256,7 @@ const PROFILE_PAD = 4;
  */
 export function RouteProfile({ profile, cursorM, onCursor }: { profile: string | null; cursorM?: number | null; onCursor?: (m: number) => void }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const [width, setWidth] = useState(0);
   const points = parseProfile(profile);
   const shape = profileShape(points, PROFILE_W, PROFILE_H, PROFILE_PAD);
@@ -332,11 +289,11 @@ export function RouteProfile({ profile, cursorM, onCursor }: { profile: string |
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         {cursor ? (
-          <Text testID="profile-cursor" style={{ fontSize: FS.xs, color: t.text, fontWeight: '700' }}>{`${fmtDistance(cursor.distance)} · ${Math.round(cursor.ele)} m`}</Text>
+          <Text testID="profile-cursor" style={{ fontSize: FS.xs, color: t.text, fontWeight: '700' }}>{`${fmtDistance(cursor.distance, locale)} · ${Math.round(cursor.ele)} m`}</Text>
         ) : (
           <Text style={{ fontSize: FS.xs, color: t.muted }}>{`${Math.round(shape.minEle)}–${Math.round(shape.maxEle)} m`}</Text>
         )}
-        <Text style={{ fontSize: FS.xs, color: t.muted }}>{fmtDistance(shape.totalM)}</Text>
+        <Text style={{ fontSize: FS.xs, color: t.muted }}>{fmtDistance(shape.totalM, locale)}</Text>
       </View>
     </View>
   );
@@ -525,10 +482,10 @@ export function AttachIconButton({ onPress, testID, disabled, label }: { onPress
 
 function stagedMeta(tr: Tr, item: Staged, locale: Locale): string {
   if (item.status === 'uploading') return tr('attachments.uploading');
-  if (item.status === 'error') return item.error ? noticeText(tr, item.error) : tr('attachments.failed');
+  if (item.status === 'error') return item.error ? tr(item.error.key, item.error.vars) : tr('attachments.failed');
   const route = item.result?.route;
-  const summary = route && route.status === 'ok' ? routeCaption({ distance_m: route.distance_m, ascent_m: route.ascent_m, is_loop: route.is_loop }, true, locale) : null;
-  return [fmtBytes(item.size), summary].filter(Boolean).join(' · ');
+  const summary = route && route.status === 'ok' ? routeSummary({ distance_m: route.distance_m, ascent_m: route.ascent_m, is_loop: route.is_loop }, true, locale) : null;
+  return [fmtBytes(item.size, locale), summary].filter(Boolean).join(' · ');
 }
 
 function StagedRow({ item, onRemove, testID }: { item: Staged; onRemove: () => void; testID: string }) {
@@ -569,7 +526,7 @@ export function StagedList({ uploads, testID = 'staged-list' }: { uploads: Uploa
       ))}
       {uploads.notice ? (
         <Text testID="upload-notice" style={{ color: t.danger, fontSize: FS.sm }}>
-          {noticeText(tr, uploads.notice)}
+          {tr(uploads.notice.key, uploads.notice.vars)}
         </Text>
       ) : null}
     </View>

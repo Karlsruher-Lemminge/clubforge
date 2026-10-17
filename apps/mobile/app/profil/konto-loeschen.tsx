@@ -3,7 +3,7 @@
  * App: Die Seite erklärt das und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail). Optional
  * mit dem Wunsch, auch die Inhalte eigener Nachrichten zu löschen (Art. 17). Nur online. Später auch unter „Hilfe & Regeln“.
  */
-import { dateLocale, DELETION_STATUS, type DeletionRequest, fmtDay } from '@clubforge/core';
+import { dateLocale, type DeletionRequest, fmtDay } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
@@ -68,7 +68,7 @@ export default function DeleteAccount() {
   };
 
   const open = req?.status === 'open';
-  const statusLabel = (status: DeletionRequest['status']) => tr(`profile.deletionStatus.${status}`, undefined, DELETION_STATUS[status]);
+  const statusLabel = (status: DeletionRequest['status']) => tr(`profile.deletionStatus.${status}`);
   return (
     <DetailScreen testID="delete-account" title={tr('profile.deleteOpen')} back="/profil">
       <View style={{ maxWidth: 720, gap: 20 }}>

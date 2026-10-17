@@ -1,0 +1,95 @@
+/**
+ * Jeder Text, den App und core über einen Schlüssel holen, steht in beiden Sprachen. Feste Schlüssel liest der Test aus
+ * den Quellen, zusammengesetzte (`notify.${key}`) prüft er für jede Ausprägung der Listen in core. Das ersetzt die
+ * deutschen Ersatztexte, die früher im Code neben dem Katalog standen.
+ */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { MODULES, TERM_KEYS } from '../club-config';
+import { CHANGE_FIELDS, CHANGE_OPS, CONFLICT_KINDS, RUN_STATUSES } from '../member-source';
+import { REPORT_REASONS } from '../moderation';
+import { NOTIFICATION_MATRIX, REMINDER_OPTIONS } from '../notification-matrix';
+import { DELETION_STATUSES, EXPORT_STATUSES } from '../privacy';
+import { PROFILE_FIELDS, PROFILE_VISIBILITIES } from '../profile';
+import { type CatalogNode, catalogs, type Locale } from './index';
+
+const LOCALES: Locale[] = ['de', 'en'];
+const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
+const SOURCES = ['packages/core/src', 'apps/mobile/app', 'apps/mobile/src'];
+
+function node(locale: Locale, key: string): CatalogNode | undefined {
+  let cur: CatalogNode | undefined = catalogs[locale] as unknown as CatalogNode;
+  for (const part of key.split('.')) {
+    if (cur == null || typeof cur === 'string') return undefined;
+    cur = (cur as Record<string, CatalogNode>)[part];
+  }
+  return cur;
+}
+
+const isText = (n: CatalogNode | undefined) => typeof n === 'string' || (!!n && typeof n === 'object' && 'one' in n && 'other' in n);
+
+function missing(keys: Iterable<string>, test: (n: CatalogNode | undefined) => boolean = isText): string[] {
+  const out: string[] = [];
+  for (const key of keys) for (const loc of LOCALES) if (!test(node(loc, key))) out.push(`${loc}: ${key}`);
+  return out;
+}
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return name === 'node_modules' ? [] : sourceFiles(path);
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
+const NAMESPACES = new Set(Object.keys(catalogs.de));
+const FIXED = /\b(?:tr|t|msg)\(\s*'([a-z]\w*(?:\.\w+)+)'|\btranslate\(\s*[\w.'"]+,\s*'([a-z]\w*(?:\.\w+)+)'/g;
+const PREFIX = /\b(?:tr|t|msg)\(\s*`([a-z]\w*(?:\.\w+)*)\.\$\{|\btranslate\(\s*[\w.'"]+,\s*`([a-z]\w*(?:\.\w+)*)\.\$\{/g;
+
+function keysInSources(re: RegExp): Set<string> {
+  const keys = new Set<string>();
+  for (const dir of SOURCES)
+    for (const file of sourceFiles(join(ROOT, dir)))
+      for (const m of readFileSync(file, 'utf8').matchAll(re)) {
+        const key = m[1] ?? m[2];
+        if (NAMESPACES.has(key.split('.')[0])) keys.add(key);
+      }
+  return keys;
+}
+
+describe('Katalog deckt den Code ab', () => {
+  it('feste Schlüssel in App und core', () => {
+    const keys = keysInSources(FIXED);
+    expect(keys.size).toBeGreaterThan(1000);
+    expect(missing(keys)).toEqual([]);
+  });
+
+  it('Präfixe zusammengesetzter Schlüssel', () => {
+    const isGroup = (n: CatalogNode | undefined) => !!n && typeof n === 'object' && !isText(n);
+    expect(missing(keysInSources(PREFIX), isGroup)).toEqual([]);
+  });
+
+  it('jede Ausprägung der Listen in core', () => {
+    const keys = [
+      ...NOTIFICATION_MATRIX.flatMap((r) => [`notify.${r.key}`, `notify.group.${r.group}`, ...(r.hint ? [`notify.hint.${r.key}`] : [])]),
+      ...REMINDER_OPTIONS.flatMap((r) => [`notify.reminders.${r.min}`, `calendar.reminder.${r.min}`]),
+      ...REPORT_REASONS.map((r) => `moderation.reason.${r}`),
+      ...PROFILE_FIELDS.flatMap((f) => [`profile.field.${f}`, `admin.profileField.${f}`, `directory.field.${f}`]),
+      ...PROFILE_VISIBILITIES.map((v) => `profile.visibility.${v}`),
+      ...MODULES.flatMap((m) => [`admin.modules.item.${m.key}.label`, `admin.modules.item.${m.key}.help`]),
+      ...TERM_KEYS.map((k) => `admin.term.${k}`),
+      ...DELETION_STATUSES.flatMap((s) => [`profile.deletionStatus.${s}`, `admin.deletion.status.${s}`]),
+      ...EXPORT_STATUSES.map((s) => `profile.exportStatus.${s}`),
+      ...RUN_STATUSES.map((s) => `admin.ms.runStatus.${s}`),
+      ...CHANGE_OPS.map((s) => `admin.ms.op.${s}`),
+      ...CONFLICT_KINDS.map((s) => `admin.ms.kindLabel.${s}`),
+      ...CHANGE_FIELDS.map((s) => `admin.ms.field.${s}`),
+      ...['going', 'maybe', 'declined', 'waitlist'].map((s) => `calendar.status.${s}`),
+    ];
+    expect(missing(keys)).toEqual([]);
+  });
+});

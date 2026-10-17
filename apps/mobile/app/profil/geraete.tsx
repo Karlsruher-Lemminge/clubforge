@@ -1,5 +1,5 @@
 /** Profil › Geräte (F-NOT-01): Push in diesem Browser ein- und ausschalten, Geräte mit Push verwalten. Braucht eine Verbindung. */
-import { dateLocale, fmtDay, fmtTime } from '@clubforge/core';
+import { dateLocale, fmtDay, fmtTime, MsgError } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -21,25 +21,14 @@ import { useTheme } from '../../src/ui/theme';
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
-/** Sätze, die `push` als `Error` wirft; der Katalog hält das Deutsche wortgleich. */
-const PUSH_ERROR: Record<string, string> = {
-  'Dieser Browser kann keine Push-Benachrichtigungen empfangen.': 'profile.devices.unsupported',
-  'Benachrichtigungen sind für diese Seite nicht erlaubt. Das lässt sich in den Browser-Einstellungen ändern.': 'profile.devices.notAllowed',
-  'Der Service Worker konnte nicht gestartet werden.': 'profile.devices.worker',
-  'Push ist in der App noch nicht verfügbar.': 'profile.devices.nativeUnavailable',
-};
-
 function deviceWhen(iso: string, locale: 'de' | 'en'): string {
   const dl = dateLocale(locale);
   return `${fmtDay(iso, dl)} ${fmtTime(iso, dl)}`;
 }
 
-function shownFailure(tr: Tr, showError: (e: unknown) => string, e: unknown): string {
-  if (e instanceof Error && !('status' in e)) {
-    const key = PUSH_ERROR[e.message];
-    return key ? tr(key) : e.message;
-  }
-  return showError(e);
+/** Der Schalter zeigt auch rohe Fehler des Browsers (z. B. beim Abo); Hinweise von `push` und API-Fehler übersetzt `errorText`. */
+function shownFailure(showError: (e: unknown) => string, e: unknown): string {
+  return e instanceof Error && !(e instanceof MsgError) && !('status' in e) ? e.message : showError(e);
 }
 
 function browserStatus(tr: Tr, on: boolean, denied: boolean): string {
@@ -57,7 +46,7 @@ export default function Devices() {
   const [mine, setMine] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  // Nur der Schalter zeigt die Klartext-Sätze von `push`; die Liste bleibt bei `errorText`
+  // Nur der Schalter zeigt rohe Fehler des Browsers; die Liste bleibt bei `errorText`
   const [fromPush, setFromPush] = useState(false);
   const support = pushSupport();
   const denied = notificationPermission() === 'denied';
@@ -95,7 +84,7 @@ export default function Devices() {
 
   // Dieses Gerät zählt nur, wenn der Server es auch kennt (Browser-Abo allein reicht nicht)
   const thisOne = devices?.find((d) => d.endpoint === mine);
-  const message = error == null ? null : fromPush ? shownFailure(tr, showError, error) : showError(error);
+  const message = error == null ? null : fromPush ? shownFailure(showError, error) : showError(error);
   return (
     <DetailScreen
       testID="devices-page"

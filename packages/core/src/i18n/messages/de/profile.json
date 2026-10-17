@@ -130,24 +130,6 @@
     "message": "Nachricht",
     "on": "gemeldet am {day}"
   },
-  "reportReason": {
-    "insult": "Beleidigung oder Belästigung",
-    "hate": "Hass oder Diskriminierung",
-    "threat": "Drohung oder Gewalt",
-    "sexual": "Sexuelle Inhalte",
-    "personal_data": "Persönliche Daten ohne Einwilligung",
-    "spam": "Spam oder Werbung",
-    "other": "Sonstiges"
-  },
-  "reportOutcome": {
-    "removed": "Inhalt entfernt",
-    "violation": "Verstoß festgestellt",
-    "no_violation": "Kein Verstoß festgestellt"
-  },
-  "reportStatus": {
-    "decided": "Entschieden",
-    "reviewing": "Wird geprüft"
-  },
   "about": {
     "slogan": "Eure App. Euer Server. Euer Verein.",
     "update": "Bitte App aktualisieren: Dieser Verein verlangt mindestens Version {min}.",

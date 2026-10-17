@@ -19,7 +19,6 @@ export const RESULTS_VISIBILITY_LABEL: Record<PollResultsVisibility, string> = {
   after_close: 'Nach Ende',
 };
 
-export const ANSWER_LABEL: Record<PollAnswer, string> = { yes: 'Ja', maybe: 'Wenn nötig', no: 'Nein' };
 
 /** Stabile ID einer Stimme je (Umfrage, Person, Option), wie `polls.vote_id` auf dem Server. */
 export const pollVoteId = (pollId: string, memberId: string, optionId: string): string => stableId('poll_vote', pollId, memberId, optionId);

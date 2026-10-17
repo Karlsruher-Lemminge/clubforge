@@ -58,5 +58,6 @@
     "chooseImage": "Choose image",
     "attach": "Attach",
     "photoName": "Photo"
-  }
+  },
+  "ascent": "{n} m gain"
 }

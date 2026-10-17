@@ -184,7 +184,7 @@ export default function EditOccurrence() {
 
 function EditSingle({ id, start, end, title, cancelled, single, ev, onDone }: { id: string; start: string; end: string; title: string; cancelled: boolean; single: boolean; ev: EventFull; onDone: () => void }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const errorText = useErrorText();
   const E = useAllTerms().event;
   const { auth } = useSession();
@@ -225,7 +225,7 @@ function EditSingle({ id, start, end, title, cancelled, single, ev, onDone }: { 
             <DateField label={tr('calendar.endsOn')} value={endAt.date} min={date} onChange={(d) => setEnd(d, endAt.time)} testID="occ-end-date" />
           </View>
           <View style={{ flex: 2, minWidth: 120 }}>
-            <TimeField label={tr('calendar.end')} value={endAt.time} onChange={(h) => setEnd(endAt.date, h)} testID="occ-end-time" help={endError ? undefined : tr('calendar.duration', { duration: fmtDuration(duration) })} error={endError} />
+            <TimeField label={tr('calendar.end')} value={endAt.time} onChange={(h) => setEnd(endAt.date, h)} testID="occ-end-time" help={endError ? undefined : tr('calendar.duration', { duration: fmtDuration(duration, locale) })} error={endError} />
           </View>
         </View>
         <View style={{ alignSelf: 'flex-start' }}>
