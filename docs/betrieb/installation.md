@@ -46,6 +46,13 @@ sudo bash install.sh \
   --email vorstand@mein-verein.de --club "Mein Verein" --version 0.2.1
 ```
 
+**Ohne Angaben** (`sudo bash install.sh`) fragt der Installer im Terminal alles Nötige ab: Domain (mit Vorschlag für die drei
+Namen und sofortiger DNS-Prüfung), Verein, Version, Logo und Farben, Begriff für Gruppen, erste Admin-Person, Mail und Anhänge
+(Passwörter verdeckt), Backup-Schlüssel. Geändert wird erst nach der Zusammenfassung; danach zeigt er den gleichwertigen
+Aufruf mit Optionen, ohne Passwörter. Mit `--yes` fragt er nie (cloud-init), ohne Terminal bricht er mit einem Hinweis ab.
+Die Befehle lassen sich auch im Assistenten auf der Projektseite zusammenstellen
+(<https://cygnusb.github.io/clubforge-site/einrichten/>).
+
 Mit `--dry-run` zeigt das Skript zuerst nur, was es tun würde (nichts wird verändert):
 
 ```bash

@@ -15,6 +15,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Die deutschen Adressen bleiben. Begriffe des Vereins behalten im Englischen ihre Artikel ohne deutsche Fälle. Europäische
   Standorte von Hetzner bleiben die Empfehlung; Cloud-Server gibt es zusätzlich in Ashburn, Hillsboro und Singapur
   (ohne den kleinen ARM-Server und ohne Object Storage).
+- **Installer mit Rückfragen:** `sudo bash install.sh` ohne weitere Angaben fragt im Terminal Schritt für Schritt nach
+  Domain, Verein, Marke, erster Admin-Person, Mail und Anhängen. Er prüft die DNS-Einträge sofort (erneut prüfen oder
+  ohne weiter), prüft jede Eingabe wie die Einrichtung selbst, liest Passwörter verdeckt und ändert erst nach einer
+  Zusammenfassung etwas. Am Ende zeigt er denselben Aufruf ohne Rückfragen zum Aufheben. Mit `--yes` (cloud-init) und mit
+  Angaben fragt er wie bisher nichts.
+- **Projektseite:** Einrichtungs-Assistent (`einrichten/`), der aus Namen, Marke, Admin-Person, Mail und Anhängen die Befehle
+  zusammenstellt: Aufruf für `install.sh`, ausgefüllte cloud-init-Datei für die Hetzner-Konsole oder `terraform.tfvars` für
+  OpenTofu; alles im Browser, ohne Passwörter. Dazu eine Installationsanleitung (`anleitung/`), Kopieren-Knöpfe an allen
+  Befehlen, ein einheitliches Menü und ein überarbeiteter Vergleich. Die Seite liefert `cloud-init.yaml` neben `install.sh` aus.
 
 ## [0.2.1] - 2026-10-16
 
