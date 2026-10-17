@@ -1,7 +1,3 @@
 # Entwürfe: Pfade unter site/, die site/publish.sh nicht veröffentlicht (je Zeile ein Pfad, # für Kommentare).
 # Freigeben: Zeile löschen und die mit „ENTWURF:“ auskommentierten Links in site/ wieder einkommentieren
 # (grep -rn "ENTWURF:" site).
-datenschutz-hilfe/
-vergleich/
-en/datenschutz-hilfe/
-en/vergleich/

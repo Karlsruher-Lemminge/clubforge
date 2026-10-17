@@ -31,9 +31,10 @@
     <a class="brand" href="../"><img src="../../favicon.svg" alt="" width="28" height="28">clubforge</a>
     <nav class="main" aria-label="Main">
       <a class="hide-s" href="../#funktionen">Features</a>
+      <a class="hide-s" href="../fragen/" aria-current="page">Questions</a>
       <a class="hide-s" href="../umstieg/">Switching</a>
       <a class="hide-s" href="../betrieb/">Operations</a>
-      <a class="hide-s" href="../versionen/">Versions</a>
+      <a class="show-s" href="#seiten">Menu</a>
       <a class="nav-cta" href="../#anfangen">Get started</a>
       <span class="lang" role="group" aria-label="Language"><a href="../../fragen/" hreflang="de" lang="de">DE</a> <span aria-current="page" lang="en">EN</span></span>
     </nav>
@@ -107,7 +108,7 @@
       <ul>
         <li><strong>In the app</strong>: each person chooses, field by field, who sees profile details. Data export and a deletion request are in the app. After someone leaves, access is blocked at once and the person is anonymized after 30 days. The server applies fixed deletion periods itself. No tracking, no ads.</li>
         <li><strong>On the server</strong>: connections are encrypted, and so are backups. The server provides a standard text for the privacy page, which you complete.</li>
-        <li><strong>At the club</strong>: sign a data processing agreement with the host (and with the mail and storage providers, if you use them), choose a server location in the EU, and update the record of processing activities.<!-- ENTWURF: Helpers: <a href="../datenschutz-hilfe/">Privacy helpers for clubs</a>. --></li>
+        <li><strong>At the club</strong>: sign a data processing agreement with the host (and with the mail and storage providers, if you use them), choose a server location in the EU, and update the record of processing activities.Helpers: <a href="../datenschutz-hilfe/">Privacy helpers for clubs</a>.</li>
       </ul>
       <p>This is not legal advice. If your club has a data protection officer, they belong in the planning.</p>
     </details>
@@ -157,7 +158,7 @@
     </details>
     <details>
       <summary>How is clubforge different from other club apps?</summary>
-      <p>Mainly in that each club runs its own server and the software is open.<!-- ENTWURF: A neutral overview is under <a href="../vergleich/">Comparison</a>. --></p>
+      <p>Mainly in that each club runs its own server and the software is open.A neutral overview is under <a href="../vergleich/">Comparison</a>.</p>
     </details>
 
     <div class="btn-row">
@@ -170,8 +171,13 @@
 
 <footer>
   <div class="wrap">
-    <span>clubforge · AGPL-3.0-or-later</span>
-    <span><a href="../">Overview</a> · <a href="../umstieg/">Switching</a> · <a href="../betrieb/">Operations</a> · <a href="../versionen/">Versions</a> · <span data-repo="" data-label="Source code">Source code follows</span></span>
+    <nav class="foot" id="seiten" aria-label="All pages">
+      <div><p class="foot-h">Discover</p><ul><li><a href="../">Overview</a></li><li><a href="../#tour">See it</a></li><li><a href="../#funktionen">Features</a></li><li><a href="../#stand">Status</a></li></ul></div>
+      <div><p class="foot-h">Decide</p><ul><li><a href="../fragen/" aria-current="page">Questions</a></li><li><a href="../umstieg/">Switching</a></li><li><a href="../vergleich/">Comparison</a></li><li><a href="../datenschutz-hilfe/">Privacy helpers</a></li></ul></div>
+      <div><p class="foot-h">Run it</p><ul><li><a href="../#anfangen">Get started</a></li><li><a href="../betrieb/">Operations</a></li><li><a href="../anleitung/">Installation guide</a></li><li><a href="../versionen/">Versions</a></li><li><span data-repo="" data-label="Source code">Source code follows</span></li></ul></div>
+      <div><p class="foot-h">For members</p><ul><li><a href="../join/">Invitation page</a></li><li><a href="../konto-loeschen/">Delete account</a></li></ul></div>
+    </nav>
+    <span class="foot-meta">clubforge · AGPL-3.0-or-later</span>
   </div>
 </footer>
 </body>
