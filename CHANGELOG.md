@@ -8,7 +8,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Hinzugefügt
 - **Deutsch und Englisch:** App, Mails, Glocke, Push und die Webseite. In der App folgt die Sprache dem Gerät, bis man sie im
-  Profil festlegt. Die Webseite folgt der Browsersprache, bis man oben DE oder EN wählt; diese Wahl bleibt auf dem Gerät.
+  Profil festlegt; läuft die App auf Englisch, kommen auch Mails und Push nach dem ersten Sync auf Englisch. Fehlermeldungen
+  des Servers mit Zahlen oder dem Begriff des Vereins („Höchstens 10 Anhänge“, „Die Gruppe ist archiviert“), Datumsangaben,
+  Dauern, Größen und Strecken folgen ebenfalls der Sprache. Die Webseite folgt der Browsersprache, bis man oben rechts DE
+  oder EN wählt; diese Wahl bleibt auf dem Gerät.
   Die deutschen Adressen bleiben. Begriffe des Vereins behalten im Englischen ihre Artikel ohne deutsche Fälle. Europäische
   Standorte von Hetzner bleiben die Empfehlung; Cloud-Server gibt es zusätzlich in Ashburn, Hillsboro und Singapur
   (ohne den kleinen ARM-Server und ohne Object Storage).

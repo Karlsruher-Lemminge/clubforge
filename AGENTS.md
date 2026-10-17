@@ -219,7 +219,7 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   nimmt ihre Aufträge aus dem Audit-Log (`search.reindex` → `search.reindexed`).
 - Jede Admin-Aktion schreibt in derselben Transaktion einen Eintrag ins Audit-Log (`audit.write`, im Admin-Bereich über
   `club_config.audit`): stabiler `action`-Schlüssel (`bereich.verb`), Ziel, Stand vorher und nachher. Neue Schlüssel
-  bekommen in `app/admin/protokoll.tsx` eine Beschriftung (`ACTION`, Bereich in `AREA`).
+  bekommen im Katalog eine Beschriftung (`admin.audit.action.<bereich_verb>`, Bereich unter `admin.audit.area`).
 - Verwaltung im Web: `apps/mobile/app/admin/*`, Bausteine in `src/ui/admin.tsx` (`useAdminAction`, `AdminPage`).
   Was nicht in den Sync darf (E-Mail, Sitzungen), kommt online über `GET /api/v1/admin/…` (nur Vereins-Admins).
 
@@ -412,6 +412,18 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 - UI-Texte auf Deutsch und Englisch über die Kataloge (`packages/core/src/i18n`, Server `clubforge/i18n.py`).
   Standard ist Deutsch. Keine fest eingebauten de/en-Sätze in Komponenten; die App übersetzt über `useI18n()`.
   Kommentare bleiben Deutsch. Fachbegriffe: Gruppe (im Code `rudel`), Termin, Zusage, Warteliste, Glocke.
+- App und core: Der Katalog ist die einzige Quelle für Texte, auch für Deutsch; keine deutschen Ersatztabellen oder
+  dritten `tr()`-Argumente mit deutschem Satz (Ausnahme: der rohe Schlüssel für Werte, die der Server erfindet, z. B.
+  Audit-Aktionen). Was außerhalb von React einen Hinweis erzeugt (Upload, Profilprüfung, Push, Sitzung), liefert `Msg`
+  (`msg(key, vars)`) bzw. wirft `MsgError`; übersetzt wird beim Anzeigen (`errorText` kennt `MsgError`). Nie einen
+  deutschen Satz als Kennung zurückdeuten. Hilfen in core mit Text oder Zahlen nehmen `locale` (`fmtBytes`,
+  `fmtDistance`, `fmtDuration`, `routeSummary`, `statusLabel`, `maintenanceText` …). Listen, aus denen Schlüssel
+  entstehen (`REPORT_REASONS`, `*_STATUSES`, Matrix), stehen als Werte in core; `i18n/coverage.test.ts` prüft sie und alle
+  festen Schlüssel aus App und core in beiden Sprachen.
+- Server: Deutsch steht im Code, Englisch im Katalog (`locales/en`). Feste `Problem`-Texte und Prüftexte (`ValueError`)
+  übersetzt `errors.phrase` über `locales/en/problems.json` (Schlüssel ist der deutsche Satz); Texte mit Werten laufen
+  über `say("detail.<key>", "deutscher Satz {wert}", wert=…)`, mit Gruppenbegriff über `say_group` (`{one}`,
+  `{^the.nom}`, `{this.dat}` …). `tests/test_i18n.py` findet fehlende englische Texte.
 - Kommentare und Docstrings sparsam, **auf Deutsch**, im vorhandenen Stil: erklären das Warum, Befunde und
   Entscheidungen, mit Verweis auf die Spezifikation (`SPEC-v2 § …`). Keine Kommentare, die nur den Code
   wiederholen. Bezeichner im Code bleiben Englisch (Ausnahme: Domänenbegriff `rudel`).
