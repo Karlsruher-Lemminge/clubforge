@@ -138,7 +138,7 @@ Beides wäre bei 400 Nutzer:innen Overkill.
    - **Erfolg** (`202`): Transaktion abschließen. Das Ergebnis (z. B. `{status: "waitlist", position: 2}`) landet in `command_result` und erzeugt bei Bedarf einen Hinweis.
    - **Fachlich abgelehnt** (`4xx` mit RFC-9457-`code`): Transaktion trotzdem abschließen (sonst blockiert die Queue), Grund in `command_result`. Sobald die Queue leer ist, übernimmt PowerSync den Serverstand und **setzt die optimistische Änderung automatisch zurück**. Die App zeigt den Grund.
    - **Vorübergehend** (Netzfehler, `5xx`, `429`, `401` mit erfolgreicher Token-Erneuerung): erneut versuchen mit Backoff, Reihenfolge bleibt.
-4. Der Server ist idempotent: Derselbe Idempotency-Key liefert dasselbe Ergebnis, ohne die Änderung zu wiederholen (Tabelle `command_log`, 30 Tage).
+4. Der Server ist idempotent: Derselbe Idempotency-Key liefert dasselbe Ergebnis, ohne die Änderung zu wiederholen (Tabelle `command_log`). Die Antwort hält er 30 Tage, danach nur Status und Code; die Zeile mit dem Key löscht er nach 180 Tagen (mindestens die längste Sitzung, die App verliert ihre Warteschlange mit der Sitzung). Commands, deren Key (UUIDv7) älter als diese Frist ist, lehnt er mit `410 command_expired` ab, statt sie womöglich ein zweites Mal auszuführen; gelöscht wird eine Zeile erst, wenn auch ihr Key so alt ist (Betrieb: Verzeichnis der Löschfristen).
 5. Die App kennzeichnet Objekte mit offenem Command als „wartet auf Verbindung“ bzw. „wird bestätigt …“ (NF-OFF-B2).
 
 Ob PowerSync den Serverstand wie beschrieben über abgelehnte optimistische Änderungen legt, bestätigt der Spike (Aufgabe S6 in [`UMSETZUNG-B.md`](UMSETZUNG-B.md)).

@@ -7,6 +7,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+import pytest
 from sqlalchemy import text
 
 from clubforge import commands
@@ -17,14 +18,45 @@ from .conftest import PERSONAS, token_for
 from .test_commands import commit, make_occurrence
 
 MIA = PERSONAS["mia"]
+OCCURRENCES: list[UUID] = []
+KEYS: list[UUID] = []
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _cleanup(owner):
+    """Eigene Termine, Zusagen und Protokollzeilen wieder entfernen: Sonst stehen sie z. B. im Digest anderer Tests."""
+    yield
+    with owner.begin() as c:
+        events = list(c.execute(text("SELECT event_id FROM occurrence WHERE id = ANY(:o)"),
+                                {"o": OCCURRENCES}).scalars())
+        p = {"o": OCCURRENCES, "e": events, "k": KEYS}
+        for sql in ("DELETE FROM command_log WHERE id = ANY(:k)",
+                    "DELETE FROM commitment WHERE occurrence_id = ANY(:o)",
+                    "DELETE FROM occurrence_stats WHERE id = ANY(:o)",
+                    "DELETE FROM occurrence WHERE id = ANY(:o)",
+                    "DELETE FROM event_rudel WHERE event_id = ANY(:e)",
+                    "DELETE FROM event_responsible WHERE event_id = ANY(:e)",
+                    "DELETE FROM event WHERE id = ANY(:e)",
+                    "DELETE FROM domain_event WHERE aggregate_id = ANY(:o) OR aggregate_id = ANY(:e)"):
+            c.execute(text(sql), p)
+
+
+def occurrence(owner) -> UUID:
+    OCCURRENCES.append(make_occurrence(owner, None, [MIA]))
+    return OCCURRENCES[-1]
 
 
 def key_at(at: datetime) -> UUID:
     """UUIDv7 mit vorgegebenem Zeitstempel, wie ihn ein Gerät damals beim Einreihen erzeugt hätte."""
     ms = int(at.timestamp() * 1000)
     rand = int.from_bytes(os.urandom(10), "big")
-    return UUID(int=(ms & ((1 << 48) - 1)) << 80 | 0x7 << 76 | (rand >> 64 & 0xFFF) << 64 | 0b10 << 62
-                | rand & ((1 << 62) - 1))
+    return keep(UUID(int=(ms & ((1 << 48) - 1)) << 80 | 0x7 << 76 | (rand >> 64 & 0xFFF) << 64 | 0b10 << 62
+                     | rand & ((1 << 62) - 1)))
+
+
+def keep(key: UUID) -> UUID:
+    KEYS.append(key)
+    return key
 
 
 def log_row(owner, key: UUID, days_ago: float, status: int = 202, result: dict | None = None) -> None:
@@ -43,8 +75,8 @@ def row(owner, key: UUID):
 
 def test_housekeeping_prunes_after_30_days_and_deletes_after_key_retention(owner):
     now = datetime.now(UTC)
-    fresh, month, problem = key_at(now - timedelta(days=10)), key_at(now - timedelta(days=40)), uuid7()
-    old, old_v4 = key_at(now - timedelta(days=200)), uuid.uuid4()
+    fresh, month, problem = key_at(now - timedelta(days=10)), key_at(now - timedelta(days=40)), keep(uuid7())
+    old, old_v4 = key_at(now - timedelta(days=200)), keep(uuid.uuid4())
     ahead = key_at(now - timedelta(days=10))  # Uhr des Geräts vorgegangen: Zeile alt, Schlüssel jung
     personal = {"day": 3, "month": 5, "year": 1990, "display_name": "Mia Beispiel"}
     log_row(owner, fresh, 10, result=personal)
@@ -67,7 +99,7 @@ def test_housekeeping_prunes_after_30_days_and_deletes_after_key_retention(owner
 
 def test_logged_key_answers_from_the_log_even_if_old(owner, client):
     """Solange die Zeile da ist, gilt sie: auch ein alter Schlüssel bekommt die gespeicherte Antwort."""
-    oid = make_occurrence(owner, None, [MIA])
+    oid = occurrence(owner)
     key = key_at(datetime.now(UTC) - timedelta(days=170))
     first = commit(client, token_for(MIA), oid, "going", key)
     assert first.status_code == 202, first.text
@@ -79,7 +111,7 @@ def test_logged_key_answers_from_the_log_even_if_old(owner, client):
 def test_replay_after_retention_is_rejected_without_effect(owner, client):
     """Ein Command, dessen Schlüssel älter als die Schlüsselfrist ist, könnte schon gelaufen und sein Protokoll gelöscht
     sein: Der Server lehnt ihn ab (410 command_expired), führt nichts aus und protokolliert nichts."""
-    oid = make_occurrence(owner, None, [MIA])
+    oid = occurrence(owner)
     key = key_at(datetime.now(UTC) - timedelta(days=200))
     log_row(owner, key, 200)
     assert commands.housekeeping(only=[key])["deleted"] == 1
@@ -92,10 +124,10 @@ def test_replay_after_retention_is_rejected_without_effect(owner, client):
 
 
 def test_pruned_replay_keeps_status_and_code_without_rerunning(owner, client):
-    oid = make_occurrence(owner, None, [MIA])
+    oid = occurrence(owner)
     with owner.begin() as c:
         c.execute(text("UPDATE occurrence SET cancelled_at = now() WHERE id = :o"), {"o": oid})
-    key = uuid7()
+    key = keep(uuid7())
     r1 = commit(client, token_for(MIA), oid, "going", key)
     assert r1.status_code == 409 and r1.json()["detail"]
     with owner.begin() as c:

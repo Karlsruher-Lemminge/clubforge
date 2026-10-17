@@ -39,6 +39,9 @@ def next_monday(hour: int = 7, minute: int = 5) -> datetime:
 
 
 NOW = next_monday()
+# Frühester Beginn, den der Digest noch zeigt (Termine ab Ende des Zeitraums, sortiert nach Beginn, höchstens LIMIT):
+# Die Termine dieser Datei beginnen genau dann und stehen so vor allen fremden (crowd).
+FIRST = NOW
 
 
 @pytest.fixture(scope="module")
@@ -86,6 +89,14 @@ def _cleanup(owner, member):
                     "UPDATE member_setting SET digest = 'weekly' WHERE member_id = :m",
                     "DELETE FROM domain_event WHERE aggregate_id = ANY(:msg) AND occurred_at >= :s"):
             c.execute(text(sql), p)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def crowd(owner, _cleanup):
+    """So viele fremde Termine im selben Rudel, wie der Digest zeigt, kurz nach FIRST (wie die anderer Testdateien,
+    z. B. test_commands): Die eigenen Termine müssen trotzdem darin stehen."""
+    for i in range(digest.LIMIT):
+        event(owner, "Pytest-Termin", FIRST + timedelta(minutes=1 + i))
 
 
 def event(owner, title: str, start: datetime, rudel: UUID | None = SCHWIMMEN, invitee: UUID | None = None) -> UUID:
@@ -157,7 +168,7 @@ def test_periods_in_club_time():
 
 
 def test_content_is_only_what_the_member_sees(owner, client, member):
-    soon = NOW + timedelta(days=2)
+    soon = FIRST
     mine = event(owner, "Pytest-Digest Training", soon)
     event(owner, "Pytest-Digest Kasse", soon, rudel=KASSE)
     event(owner, "Pytest-Digest Privat", soon, rudel=None, invitee=PIA)
@@ -460,7 +471,7 @@ def test_spike_visibility_functions_are_gone(owner):
 def test_switched_off_modules_left_out(owner, client, member):
     """Ausgeschaltete Module (Verwaltung › Module) fehlen im Digest: Mitfahrten samt Fahrt-Chat, Umfragen, Neuigkeiten
     samt Kommentaren und Direktnachrichten. Termine und andere Unterhaltungen bleiben."""
-    occ = event(owner, "Pytest-Digest Modul-Termin", NOW + timedelta(days=2))
+    occ = event(owner, "Pytest-Digest Modul-Termin", FIRST)
     nid = news(owner, "Pytest-Digest Modul-Neuigkeit", "club")
     ride = uuid7()
     with owner.begin() as c:
