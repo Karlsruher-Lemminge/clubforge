@@ -338,7 +338,7 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
     files["einstellungen.json"] = {
         "benachrichtigungen": _rows(conn, "SELECT event_type, push, mail, bell FROM notification_pref "
                                           "WHERE member_id = :member_id", **m),
-        "ruhezeit": _rows(conn, "SELECT quiet_enabled, quiet_from, quiet_to FROM member_setting "
+        "ruhezeit": _rows(conn, "SELECT quiet_enabled, quiet_from, quiet_to, locale FROM member_setting "
                                 "WHERE member_id = :member_id", **m),
         "rudel": _rows(conn, "SELECT rudel_id, subscribe_new_topics FROM rudel_notification_pref "
                              "WHERE member_id = :member_id", **m),

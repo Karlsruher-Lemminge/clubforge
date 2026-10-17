@@ -1,0 +1,10 @@
+{
+  "term": "Suchbegriff",
+  "placeholder": "{events} und Nachrichten durchsuchen",
+  "needsConnection": "Die Suche braucht eine Verbindung.",
+  "unavailable": "Die Suche ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.",
+  "running": "Suche läuft …",
+  "empty": "Nichts gefunden. Probier einen anderen Begriff.",
+  "news": "Neuigkeit",
+  "message": "Nachricht"
+}

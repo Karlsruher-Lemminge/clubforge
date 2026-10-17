@@ -100,6 +100,19 @@ def digest_set(conn: Connection, actor: UUID, cmd: DigestSet) -> dict:
     return {"frequency": cmd.frequency}
 
 
+class LocaleSet(BaseModel):
+    locale: Literal["de", "en"]
+
+
+def locale_set(conn: Connection, actor: UUID, cmd: LocaleSet) -> dict:
+    """Sprache für Mails, Glocke und Push. Die App folgt dem Gerät, solange hier nichts steht."""
+    conn.execute(
+        text("""INSERT INTO member_setting (id, member_id, locale) VALUES (:id, :m, :l)
+                ON CONFLICT (member_id) DO UPDATE SET locale = excluded.locale, updated_at = now()"""),
+        {"id": stable("member_setting", actor), "m": actor, "l": cmd.locale})
+    return {"locale": cmd.locale}
+
+
 def onboarding_done(conn: Connection, actor: UUID, cmd: OnboardingDone) -> dict:
     conn.execute(
         text("""INSERT INTO member_setting (id, member_id, onboarded_at) VALUES (:id, :m, now())
@@ -165,6 +178,7 @@ HANDLERS: dict = {
     "notification_quiet_hours.set": (QuietHoursSet, quiet_hours_set),
     "notification_digest.set": (DigestSet, digest_set),
     "onboarding.done": (OnboardingDone, onboarding_done),
+    "member_locale.set": (LocaleSet, locale_set),
     "rudel_notification_pref.set": (RudelPrefSet, rudel_pref_set),
     "event_notification_pref.set": (EventPrefSet, event_pref_set),
     "notification.mark_read": (NotificationRef, notification_mark_read),

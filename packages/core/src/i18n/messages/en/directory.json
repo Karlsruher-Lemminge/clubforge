@@ -1,0 +1,28 @@
+{
+  "admin": "Admin",
+  "all": "all",
+  "role": "Role",
+  "searchName": "Search by name",
+  "searchPlaceholder": "First or last name",
+  "resetFilters": "Reset filters",
+  "tooMany": "More than 200 matches, please narrow it down",
+  "none": "No one found.",
+  "notFound": "This profile does not exist (anymore).",
+  "sendMessage": "Send a message",
+  "memberSince": "{member} since {year}",
+  "more": "More details",
+  "noFields": "{name} has not shared any more details with you.",
+  "reported": "Profile reported",
+  "report": "Report profile",
+  "reportLabel": "Profile of {name}",
+  "field": {
+    "phone": "Phone",
+    "contact_email": "Contact email",
+    "birthday": "Birthday",
+    "city": "City",
+    "strava": "Strava",
+    "instagram": "Instagram",
+    "about": "About me",
+    "disciplines": "Disciplines"
+  }
+}

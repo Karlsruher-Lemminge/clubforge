@@ -8,6 +8,7 @@ import { usePowerSync, useQuery } from '@powersync/react';
 import { useMemo, useState } from 'react';
 import { Linking, View } from 'react-native';
 
+import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { ChevronRight } from './icons';
@@ -19,6 +20,7 @@ type Shown = ExtBlock & { id: string; namespace: string; source: string };
 
 function Block({ b, testID }: { b: Shown; testID: string }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const db = usePowerSync();
   const [sent, setSent] = useState(false);
   return (
@@ -50,7 +52,7 @@ function Block({ b, testID }: { b: Shown; testID: string }) {
           {b.button ? (
             <Button
               testID={`${testID}-button`}
-              label={sent ? 'Gesendet' : b.button.label}
+              label={sent ? tr('profile.ext.sent') : b.button.label}
               disabled={sent}
               onPress={() => {
                 setSent(true);
@@ -61,7 +63,7 @@ function Block({ b, testID }: { b: Shown; testID: string }) {
           {b.link ? <Button testID={`${testID}-link`} kind="secondary" label={b.link.label} onPress={() => void Linking.openURL(b.link!.url)} /> : null}
         </View>
       ) : null}
-      <Text style={{ fontSize: FS.xs, color: t.muted }}>Integration „{b.source}“</Text>
+      <Text style={{ fontSize: FS.xs, color: t.muted }}>{tr('profile.ext.source', { source: b.source })}</Text>
     </Card>
   );
 }
@@ -99,6 +101,7 @@ export function ExtSections({ occurrenceId }: { occurrenceId: string }) {
 export function ExtMenu() {
   const me = useMe();
   const t = useTheme();
+  const { t: tr } = useI18n();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]);
   const items = useMemo(() => extMenus(data), [data]);
   if (!items.length) return null;
@@ -109,7 +112,7 @@ export function ExtMenu() {
           key={m.id}
           testID={`ext-menu-${m.id}`}
           title={m.title}
-          subtitle={`Integration „${m.source}“, öffnet ${hostOf(m.url)}`}
+          subtitle={tr('profile.ext.menu', { source: m.source, host: hostOf(m.url) })}
           chevron={false}
           trailing={<ChevronRight size={18} color={t.muted} strokeWidth={1.8} />}
           onPress={() => void Linking.openURL(m.url)}

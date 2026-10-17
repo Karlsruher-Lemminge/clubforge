@@ -14,11 +14,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useDiscoverRudel, useDismissed, useMyRudel } from '../data';
+import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { Info, Users, X } from './icons';
 import { Avatar, Button, EmptyState, Group, IconButton, ListRow, StatusPill, Text } from './kit';
-import { VISIBILITY } from './rudel-meta';
 import { useTheme } from './theme';
 
 /** Eigene Gruppen (wie „Meine“ in der Gruppenliste) und beitretbare ohne offene Anfrage. */
@@ -39,6 +39,7 @@ export function useGroupCounts() {
  */
 export function CalendarGroupsHint({ upcoming, previews = 0 }: { upcoming: number | null; previews?: number }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const g = useTerms();
   const E = useAllTerms().event;
   const db = usePowerSync();
@@ -49,13 +50,17 @@ export function CalendarGroupsHint({ upcoming, previews = 0 }: { upcoming: numbe
   if (kind === 'none') return null;
   const dismiss = () =>
     void db.execute('INSERT OR REPLACE INTO dismissed_banner (id, dismissed_at) VALUES (?, ?)', [CALENDAR_GROUPS_HINT, new Date().toISOString()]);
-  const preview = `Gestrichelt stehen Vorschauen anderer ${g.other}: nur Titel und Zeit, Ort und Details nach dem Beitritt.`;
-  const text =
-    counts.myGroups === 0
-      ? `Du bist noch in ${g.none.dat}. Du siehst ${E.other} des Vereins` +
-        (previews ? `. ${preview}` : `; ${E.other} ${g.a.gen} erscheinen, sobald du beitrittst.`)
-      : `Du siehst ${E.other} des Vereins und deiner ${g.other} (${counts.myGroups}).` +
-        (previews ? ` ${preview}` : kind === 'explain' ? ` ${E.other} weiterer ${g.other} erscheinen, sobald du beitrittst.` : '');
+  const preview = tr('calendar.previewHint', { groups: g.other });
+  let text: string;
+  if (counts.myGroups === 0) {
+    const base = tr('calendar.noneInGroup', { noneDat: g.none.dat, events: E.other });
+    text = previews ? `${base}. ${preview}` : `${base}${tr('calendar.noneJoin', { events: E.other, aGen: g.a.gen })}`;
+  } else {
+    const base = tr('calendar.yourGroups', { events: E.other, groups: g.other, count: counts.myGroups });
+    if (previews) text = `${base} ${preview}`;
+    else if (kind === 'explain') text = `${base} ${tr('calendar.moreEvents', { events: E.other, groups: g.other })}`;
+    else text = base;
+  }
   return (
     <>
       <View
@@ -72,12 +77,12 @@ export function CalendarGroupsHint({ upcoming, previews = 0 }: { upcoming: numbe
             <Button
               testID="calendar-groups-discover"
               kind={kind === 'explain' ? 'primary' : 'secondary'}
-              label={counts.myGroups === 0 ? `${g.other} entdecken` : `Weitere ${g.other} entdecken`}
+              label={counts.myGroups === 0 ? tr('calendar.discover', { groups: g.other }) : tr('calendar.discoverMore', { groups: g.other })}
               onPress={() => setOpen(true)}
             />
           </View>
         </View>
-        {kind === 'hint' ? <IconButton testID="calendar-groups-dismiss" icon={X} size={18} label="Hinweis ausblenden" onPress={dismiss} /> : null}
+        {kind === 'hint' ? <IconButton testID="calendar-groups-dismiss" icon={X} size={18} label={tr('calendar.hideHint')} onPress={dismiss} /> : null}
       </View>
       {open ? <JoinGroupsSheet onClose={() => setOpen(false)} /> : null}
     </>
@@ -100,6 +105,7 @@ interface JoinableRow {
 /** Offene und „auf Anfrage“-Gruppen zum Beitreten, ohne Tab-Wechsel; nach dem Beitritt bleibt die Zeile mit „beigetreten“. */
 export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const g = useTerms();
   const { member: M, event: E } = useAllTerms();
   const db = usePowerSync();
@@ -113,22 +119,22 @@ export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
   const join = (r: JoinableRow) => void joinRudel(db, me, r.id, r.visibility).then(() => setJoined((j) => [...j, r.id]));
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Schließen" accessibilityRole="button" />
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
       <View testID="groups-sheet" style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) }]}>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Users size={22} color={t.primary} strokeWidth={1.8} />
             <Text accessibilityRole="header" style={{ flex: 1, fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
-              {`${g.other} entdecken`}
+              {tr('calendar.discover', { groups: g.other })}
             </Text>
-            <IconButton testID="groups-sheet-close" icon={X} label="Schließen" onPress={onClose} />
+            <IconButton testID="groups-sheet-close" icon={X} label={tr('common.close')} onPress={onClose} />
           </View>
           <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-            {`${E.other} ${g.a.gen} sehen nur ihre ${M.other}. Mit „Beitreten“ bist du sofort dabei, mit „Anfragen“ entscheiden die Admins.`}
+            {tr('calendar.joinExplain', { events: E.other, aGen: g.a.gen, members: M.other })}
           </Text>
           {rows.length === 0 ? (
             <Text testID="groups-sheet-empty" style={{ fontSize: FS.sm, color: t.muted }}>
-              {`Gerade gibt es keine weiteren offenen ${g.other}.`}
+              {tr('calendar.noMoreOpen', { groups: g.other })}
             </Text>
           ) : (
             <Group>
@@ -142,14 +148,14 @@ export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
                     chevron={false}
                     leading={<Avatar name={r.name} color={r.color} size={36} />}
                     title={r.name}
-                    subtitle={[r.description, `${r.member_count} ${M.other}, ${VISIBILITY[r.visibility].label}`].filter(Boolean).join(' · ')}
+                    subtitle={[r.description, `${r.member_count} ${M.other}, ${tr(`calendar.visibility.${r.visibility}`)}`].filter(Boolean).join(' · ')}
                     trailing={
                       member ? (
-                        <StatusPill testID={`sheet-joined-${r.id}`} label="beigetreten" color={t.going} />
+                        <StatusPill testID={`sheet-joined-${r.id}`} label={tr('calendar.joined')} color={t.going} />
                       ) : pending ? (
-                        <StatusPill testID={`sheet-requested-${r.id}`} label="angefragt" color={t.maybe} />
+                        <StatusPill testID={`sheet-requested-${r.id}`} label={tr('calendar.requested')} color={t.maybe} />
                       ) : (
-                        <Button testID={`sheet-join-${r.id}`} kind="secondary" label={r.visibility === 'open' ? 'Beitreten' : 'Anfragen'} onPress={() => join(r)} />
+                        <Button testID={`sheet-join-${r.id}`} kind="secondary" label={r.visibility === 'open' ? tr('calendar.join') : tr('calendar.request')} onPress={() => join(r)} />
                       )
                     }
                   />
@@ -160,21 +166,21 @@ export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
           {joined.length ? (
             <Text testID="groups-sheet-sync" style={{ fontSize: FS.sm, color: t.muted }}>
               {status.connected
-                ? `Die ${E.other} erscheinen im Kalender, sobald dein Gerät synchronisiert hat.`
-                : `Du bist offline: Der Beitritt wird gesendet, sobald du wieder online bist; danach erscheinen die ${E.other}.`}
+                ? tr('calendar.sheetSync', { events: E.other })
+                : tr('calendar.sheetOffline', { events: E.other })}
             </Text>
           ) : null}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <Button
               testID="groups-sheet-all"
               kind="ghost"
-              label={`Alle ${g.other} ansehen`}
+              label={tr('calendar.seeAllGroups', { groups: g.other })}
               onPress={() => {
                 onClose();
                 router.push('/rudel');
               }}
             />
-            <Button testID="groups-sheet-done" label="Fertig" onPress={onClose} />
+            <Button testID="groups-sheet-done" label={tr('common.done')} onPress={onClose} />
           </View>
         </ScrollView>
       </View>
@@ -187,6 +193,7 @@ export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
  * nicht, zu welcher Gruppe er gehört. Darum allgemein erklären und das Beitreten anbieten, ohne etwas zu verraten.
  */
 export function NotVisibleEvent() {
+  const { t: tr } = useI18n();
   const g = useTerms();
   const { event: E, member: M } = useAllTerms();
   const counts = useGroupCounts();
@@ -195,9 +202,9 @@ export function NotVisibleEvent() {
     <>
       <EmptyState
         testID="occurrence-missing"
-        action={counts.joinable > 0 ? { label: `${g.other} entdecken`, onPress: () => setOpen(true), testID: 'occurrence-missing-discover' } : undefined}
+        action={counts.joinable > 0 ? { label: tr('calendar.discover', { groups: g.other }), onPress: () => setOpen(true), testID: 'occurrence-missing-discover' } : undefined}
       >
-        {`${cap(E.this.acc)} gibt es (für dich) nicht. ${E.other} ${g.a.gen} sehen nur ihre ${M.other}; nach dem Beitritt erscheinen sie hier.`}
+        {tr('calendar.notVisible', { thisAcc: cap(E.this.acc), events: E.other, aGen: g.a.gen, members: M.other })}
       </EmptyState>
       {open ? <JoinGroupsSheet onClose={() => setOpen(false)} /> : null}
     </>

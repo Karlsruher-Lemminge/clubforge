@@ -1,0 +1,33 @@
+{% extends "legal_base.html" %}
+{% block title %}Delete account and data{% endblock %}
+{% block heading %}Delete account and data{% endblock %}
+{% block content %}
+<p>The {{ club }} app is for members of the club. Accounts come with membership and end with it:
+when you leave, access stops at once, and 30 days later the data in the app is anonymised.</p>
+
+<h2>How to ask for deletion</h2>
+<ul>
+  <li><strong>In the app:</strong> Profile › Delete account and data. The request goes to the club admins.</li>
+  <li><strong>Without the app:</strong> a message to {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}{{ contact }}{% endif %}
+    with your name and the email address you use to sign in.</li>
+</ul>
+<p>The club then ends access to the app or the membership and confirms the deletion to you.</p>
+
+<h2>What is deleted</h2>
+<ul>
+  <li>At once: sign-in, sessions on all devices, push notifications, calendar feed.</li>
+  <li>After 30 days: name (it becomes „Ehemaliges Mitglied“), profile details, email addresses, settings,
+    membership of groups, future responses and rides, and the sign-in account.</li>
+  <li>On request, also the content of your messages; „Nachricht gelöscht“ then stands in their place.</li>
+</ul>
+
+<h2>What stays</h2>
+<ul>
+  <li>Messages in groups and conversations, without your name (unless you asked for the content to be deleted).</li>
+  <li>Counts of past events (how many people were there), with no link to a person.</li>
+  <li>Backups still hold the data for up to 30 days, encrypted.</li>
+  <li>The club’s membership register follows its own statutory retention periods (for example for fees).</li>
+</ul>
+
+<p>You can download your data in the app beforehand: Profile › Download my data.</p>
+{% endblock %}

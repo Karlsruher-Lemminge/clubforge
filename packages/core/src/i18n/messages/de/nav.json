@@ -1,0 +1,20 @@
+{
+  "calendar": "Kalender",
+  "chats": "Chats",
+  "profile": "Profil",
+  "search": "Suche",
+  "notifications": "Benachrichtigungen",
+  "admin": "Verwaltung",
+  "logout": "Abmelden",
+  "offline": "offline",
+  "syncing": "synchronisiert …",
+  "sending": "sendet {count}",
+  "synced": "aktuell",
+  "syncLabel": "Synchronisation: {label}",
+  "unread": "{label}, {count} ungelesen",
+  "switchClub": "{name}, Verein wechseln",
+  "closeHint": "Tippen zum Schließen",
+  "dismissHint": "Schließt den Hinweis",
+  "updateBanner": "Bitte App aktualisieren: Dieser Verein verlangt mindestens Version {min}. Bis dahin funktioniert nicht alles.",
+  "offlineBanner": "Offline – du siehst den letzten Stand. Zusagen und Nachrichten werden gesendet, sobald du wieder online bist."
+}

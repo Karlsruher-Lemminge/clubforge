@@ -4,6 +4,7 @@ import { Linking, View } from 'react-native';
 
 import { APP_BUILD, APP_VERSION, LICENSE_NAME, PROJECT_URL, SOURCE_URL } from '../../src/config';
 import { useClubs } from '../../src/clubs/context';
+import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { ClubforgeMark } from '../../src/ui/brand';
 import { FAMILY, FS } from '../../src/ui/fonts';
@@ -20,6 +21,7 @@ const withBuild = (version: string, build?: string | null) => (build ? `${versio
 
 export default function About() {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const { auth } = useSession();
   const { active, requiredApp } = useClubs();
   const [server, setServer] = useState<ServerVersion | null>(null);
@@ -39,48 +41,48 @@ export default function About() {
   const cached = active?.manifest?.server_version;
   const serverText = server ? withBuild(server.version, server.build) : cached ?? '–';
   const needUpdate = active ? requiredApp(active.host) : null;
+  const serverTitle = active ? tr('profile.about.serverOf', { name: active.manifest?.club.name ?? active.host }) : tr('profile.about.server');
+  const serverHint = unreachable ? (cached ? tr('profile.about.unreachableCached') : tr('profile.about.unreachable')) : active?.host;
 
   return (
-    <DetailScreen testID="about-page" title="Über die App" back="/profil">
+    <DetailScreen testID="about-page" title={tr('profile.aboutOpen')} back="/profil">
       <View style={{ maxWidth: 720, gap: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <ClubforgeMark size={44} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>clubforge</Text>
-            <Text style={{ fontSize: FS.sm, color: t.muted }}>Eure App. Euer Server. Euer Verein.</Text>
+            <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.about.slogan')}</Text>
           </View>
         </View>
 
         {needUpdate ? (
           <Text testID="about-update" accessibilityRole="alert" style={{ fontSize: FS.md, color: t.danger, fontWeight: '700' }}>
-            Bitte App aktualisieren: Dieser Verein verlangt mindestens Version {needUpdate}.
+            {tr('profile.about.update', { min: needUpdate })}
           </Text>
         ) : null}
 
-        <Section title="Versionen" testID="about-versions">
+        <Section title={tr('profile.about.versions')} testID="about-versions">
           <Group>
-            <ListRow testID="about-app-version" title="App" trailing={<Text selectable style={{ color: t.muted, fontSize: FS.md }}>{withBuild(APP_VERSION, APP_BUILD)}</Text>} />
+            <ListRow testID="about-app-version" title={tr('profile.about.app')} trailing={<Text selectable style={{ color: t.muted, fontSize: FS.md }}>{withBuild(APP_VERSION, APP_BUILD)}</Text>} />
             <ListRow
               testID="about-server-version"
-              title={active ? `Server von ${active.manifest?.club.name ?? active.host}` : 'Server'}
-              subtitle={unreachable ? (cached ? 'Nicht erreichbar, Stand aus dem letzten Abgleich.' : 'Nicht erreichbar.') : active?.host}
+              title={serverTitle}
+              subtitle={serverHint}
               trailing={<Text selectable style={{ color: t.muted, fontSize: FS.md }}>{serverText}</Text>}
             />
           </Group>
         </Section>
 
-        <Section title="Lizenz und Quelltext" testID="about-license">
-          <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-            clubforge ist freie Software unter der {LICENSE_NAME}. Wer einen Server betreibt, darf ihn anpassen und muss den Quelltext seiner Fassung bereitstellen.
-          </Text>
+        <Section title={tr('profile.about.licenseTitle')} testID="about-license">
+          <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('profile.about.license', { license: LICENSE_NAME })}</Text>
           {SOURCE_URL ? (
-            <Button testID="about-source" kind="secondary" label="Quelltext ansehen" onPress={() => void Linking.openURL(SOURCE_URL)} />
+            <Button testID="about-source" kind="secondary" label={tr('profile.about.source')} onPress={() => void Linking.openURL(SOURCE_URL)} />
           ) : (
             <Text testID="about-source-soon" style={{ fontSize: FS.md, color: t.muted }}>
-              Quelltext wird mit dem Pilot veröffentlicht.
+              {tr('profile.about.sourceSoon')}
             </Text>
           )}
-          <Button testID="about-site" kind="secondary" label="Projektwebseite" onPress={() => void Linking.openURL(PROJECT_URL)} />
+          <Button testID="about-site" kind="secondary" label={tr('profile.about.site')} onPress={() => void Linking.openURL(PROJECT_URL)} />
         </Section>
       </View>
     </DetailScreen>

@@ -96,6 +96,8 @@ export interface CommandPayloads {
   'notification_digest.set': { frequency: DigestFrequency };
   /** Onboarding erledigt oder übersprungen (F-AUTH-04), offline */
   'onboarding.done': Record<string, never>;
+  /** Sprache für Mails, Glocke und die Oberfläche (de | en), offline */
+  'member_locale.set': { locale: 'de' | 'en' };
   'rudel_notification_pref.set': { rudel_id: string; subscribe_new_topics: boolean };
   /** `reminder_min`: null = Standard (2 h), 0 = aus */
   'event_notification_pref.set': { event_id: string; notify_new_occurrences: boolean; reminder_min: number | null };
@@ -1102,15 +1104,15 @@ export async function setNewsReaction(db: AbstractPowerSyncDatabase, me: string,
 
 // ---------------------------------------------------------------- Mail-Zusammenfassung und Onboarding (F-NOT-01, F-AUTH-04)
 
-async function upsertSetting(tx: Transaction, me: string, column: 'digest' | 'onboarded_at', value: string) {
+async function upsertSetting(tx: Transaction, me: string, column: 'digest' | 'onboarded_at' | 'locale', value: string) {
   const id = stableId('member_setting', me);
   if (await tx.getOptional('SELECT id FROM member_setting WHERE id = ?', [id])) {
     await tx.execute(`UPDATE member_setting SET ${column} = ?, updated_at = ? WHERE id = ?`, [value, nowIso(), id]);
   } else {
-    // Standardwerte wie auf dem Server (Ruhezeit 22–7 an, Digest wöchentlich)
+    // Standardwerte wie auf dem Server (Ruhezeit 22–7 an, Digest wöchentlich, Sprache ungesetzt)
     await tx.execute(
-      `INSERT INTO member_setting (id, member_id, quiet_enabled, quiet_from, quiet_to, digest, onboarded_at, updated_at) VALUES (?, ?, 1, '22:00', '07:00', ?, ?, ?)`,
-      [id, me, column === 'digest' ? value : DIGEST_DEFAULT, column === 'onboarded_at' ? value : null, nowIso()],
+      `INSERT INTO member_setting (id, member_id, quiet_enabled, quiet_from, quiet_to, digest, onboarded_at, locale, updated_at) VALUES (?, ?, 1, '22:00', '07:00', ?, ?, ?, ?)`,
+      [id, me, column === 'digest' ? value : DIGEST_DEFAULT, column === 'onboarded_at' ? value : null, column === 'locale' ? value : null, nowIso()],
     );
   }
 }
@@ -1128,6 +1130,14 @@ export async function finishOnboarding(db: AbstractPowerSyncDatabase, me: string
   await db.writeTransaction(async (tx) => {
     await upsertSetting(tx, me, 'onboarded_at', nowIso());
     await enqueue(tx, 'onboarding.done', {}, stableId('member_setting', me));
+  });
+}
+
+/** Sprache festlegen, auch offline. NULL gibt es hier nicht: eine Wahl ist immer de oder en. */
+export async function setMemberLocale(db: AbstractPowerSyncDatabase, me: string, locale: 'de' | 'en') {
+  await db.writeTransaction(async (tx) => {
+    await upsertSetting(tx, me, 'locale', locale);
+    await enqueue(tx, 'member_locale.set', { locale }, stableId('member_setting', me));
   });
 }
 

@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { Linking, Pressable, View } from 'react-native';
 
 import { useClubConfig } from '../club-config';
+import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { ExternalLink, FileText } from './icons';
 import { Group, ListRow, Section, Text } from './kit';
@@ -15,6 +16,7 @@ export const openLink = (url: string) => void Linking.openURL(url);
 
 export function ClubLinks({ variant }: { variant: 'sidebar' | 'profile' }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const cfg = useClubConfig();
   const pages = cfg.info_pages?.pages ?? [];
   const links = cfg.menu_links?.links ?? [];
@@ -25,7 +27,7 @@ export function ClubLinks({ variant }: { variant: 'sidebar' | 'profile' }) {
   ];
   if (variant === 'profile')
     return (
-      <Section title="Verein" testID="club-links">
+      <Section title={tr('profile.clubSection')} testID="club-links">
         <Group>
           {items.map((x) => (
             <ListRow key={x.key} testID={x.key} icon={x.icon} title={x.title} onPress={x.onPress} />

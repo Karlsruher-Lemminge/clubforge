@@ -21,10 +21,25 @@ export const STATUS_LABEL: Record<string, string> = {
   waitlist: 'Warteliste',
 };
 
+const STATUS_LABEL_EN: Record<string, string> = {
+  going: 'Going',
+  maybe: 'Maybe',
+  declined: 'Not going',
+  waitlist: 'Waitlist',
+};
+
+/** `de-DE` bzw. `en` für `fmtDay` und Verwandte. Die Vereinszeit bleibt Europe/Berlin. */
+export const dateLocale = (locale: 'de' | 'en' = 'de') => (locale === 'en' ? 'en' : 'de-DE');
+
+/** Zusage-Status. Ohne Sprache bleiben die deutschen Bezeichner (`STATUS_LABEL`). */
+export const statusLabel = (status: string, locale: 'de' | 'en' = 'de') =>
+  (locale === 'en' ? STATUS_LABEL_EN : STATUS_LABEL)[status] ?? status;
+
 /** Selbstlöschende Nachrichten (F-CHAT-09): erlaubte Fristen in Tagen */
 export const TTL_DAYS = [1, 7, 30, 90, 365] as const;
 
-export const ttlLabel = (days: number) => (days === 1 ? '1 Tag' : days === 365 ? '1 Jahr' : `${days} Tage`);
+export const ttlLabel = (days: number, locale: 'de' | 'en' = 'de') =>
+  locale === 'en' ? (days === 1 ? '1 day' : days === 365 ? '1 year' : `${days} days`) : days === 1 ? '1 Tag' : days === 365 ? '1 Jahr' : `${days} Tage`;
 
 /** Tage aus dem Postgres-Interval, das der Sync als Text liefert (`7 days`); null = aus. */
 export function ttlDays(interval: string | null | undefined): number | null {
@@ -32,8 +47,23 @@ export function ttlDays(interval: string | null | undefined): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** Text einer Systemnachricht; `body` trägt die Tage (`0` = aus), `author` ist, wer sie ausgelöst hat. */
-export function systemMessageText(type: string | null, body: string, author: string | null): string {
+/**
+ * Text einer Systemnachricht; `body` trägt die Tage (`0` = aus), `author` ist, wer sie ausgelöst hat.
+ * „Du“ ist der Merker für die eigene Person (die Aufrufer setzen ihn, nicht den Anzeigenamen).
+ */
+export function systemMessageText(type: string | null, body: string, author: string | null, locale: 'de' | 'en' = 'de'): string {
+  if (locale === 'en') {
+    const you = author === 'Du';
+    const who = you ? 'You' : (author ?? 'Someone');
+    const has = you ? 'have' : 'has';
+    if (type === 'ttl_changed') {
+      const days = Number(body);
+      return days > 0
+        ? `${who} ${has} set disappearing messages to ${ttlLabel(days, 'en')}.`
+        : `${who} ${has} turned off disappearing messages.`;
+    }
+    return body;
+  }
   const who = author ?? 'Jemand';
   const has = who === 'Du' ? 'hast' : 'hat';
   if (type === 'ttl_changed') {

@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pydantic import BaseModel, Field
@@ -33,6 +33,7 @@ from .chats import _iso
 from .config import settings
 from .db import tx
 from .errors import Problem
+from .i18n import request_locale, t
 from .ids import uuid7
 from .outbox import emit
 
@@ -246,20 +247,38 @@ def legal_context() -> dict:
             "deletion_url": s.legal_account_deletion_url or "/konto-loeschen"}
 
 
-def _page(template: str) -> HTMLResponse:
-    return HTMLResponse(_env().get_template(template).render(**legal_context()),
+def _legal_locale(request: Request) -> str:
+    """`?lang=en|de` gewinnt, sonst Accept-Language. Ohne Angabe bleibt die Seite Deutsch."""
+    lang = request.query_params.get("lang")
+    if lang in ("de", "en"):
+        return lang
+    return request_locale(request)
+
+
+def _page(template: str, locale: str) -> HTMLResponse:
+    name = template
+    if locale == "en":
+        name = template.removesuffix(".html") + ".en.html"
+    ctx = legal_context()
+    ctx.update({
+        "lang": locale,
+        "privacy_label": t(locale, "legal.privacy", "Datenschutz"),
+        "deletion_label": t(locale, "legal.deletion", "Konto und Daten löschen"),
+        "imprint_label": t(locale, "legal.imprint", "Impressum"),
+    })
+    return HTMLResponse(_env().get_template(name).render(**ctx),
                         headers={"Cache-Control": "public, max-age=300"})
 
 
 @router.get("/datenschutz", include_in_schema=False)
-def privacy_page() -> Response:
+def privacy_page(request: Request) -> Response:
     if settings.legal_privacy_url:
         return RedirectResponse(settings.legal_privacy_url, status_code=302)
-    return _page("datenschutz.html")
+    return _page("datenschutz.html", _legal_locale(request))
 
 
 @router.get("/konto-loeschen", include_in_schema=False)
-def deletion_page() -> Response:
+def deletion_page(request: Request) -> Response:
     if settings.legal_account_deletion_url:
         return RedirectResponse(settings.legal_account_deletion_url, status_code=302)
-    return _page("konto-loeschen.html")
+    return _page("konto-loeschen.html", _legal_locale(request))

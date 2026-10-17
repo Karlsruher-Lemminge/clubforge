@@ -7,12 +7,14 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
+import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { Button, Card, Chip, Section, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 export default function AdminProfile() {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const M = useAllTerms().member;
   const cfg = useClubConfig();
   const a = useAdminAction();
@@ -39,50 +41,50 @@ export default function AdminProfile() {
     [copy[i], copy[j]] = [copy[j], copy[i]];
     setList(copy);
   };
-  const save = () => void a.save('profile', { disciplines: list, ...(fields.length === PROFILE_FIELDS.length ? {} : { fields }) }, 'Gespeichert.');
+  const save = () => void a.save('profile', { disciplines: list, ...(fields.length === PROFILE_FIELDS.length ? {} : { fields }) }, tr('admin.saved'));
 
   return (
-    <AdminPage testID="admin-profile" title="Profil und Sportarten" subtitle={`Was ${M.other} im Profil angeben können`} action={a}>
-      <Section title="Angebotene Felder" testID="profile-fields">
+    <AdminPage testID="admin-profile" title={tr('admin.home.profile')} subtitle={tr('admin.profile.subtitle', { members: M.other })} action={a}>
+      <Section title={tr('admin.profile.fields')} testID="profile-fields">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {PROFILE_FIELDS.map((f) => (
             <Chip
               key={f}
               testID={`field-${f}`}
-              label={FIELD_LABEL[f]}
+              label={tr(`admin.profileField.${f}`, undefined, FIELD_LABEL[f])}
               selected={fields.includes(f)}
               onPress={() => setFields(fields.includes(f) ? fields.filter((x) => x !== f) : PROFILE_FIELDS.filter((x) => x === f || fields.includes(x)))}
             />
           ))}
         </View>
-        <Hint>„Disziplinen“ erscheint nur, wenn unten Sportarten eingetragen sind.</Hint>
-        <Hint testID="fields-keep-data">Ein abgeschaltetes Feld löscht nichts: Gespeicherte Angaben bleiben und werden weiter synchronisiert; die App blendet sie nur aus.</Hint>
+        <Hint>{tr('admin.profile.disciplinesHint')}</Hint>
+        <Hint testID="fields-keep-data">{tr('admin.profile.keep')}</Hint>
       </Section>
 
-      <Section title="Sportarten" testID="disciplines">
+      <Section title={tr('admin.profile.sports')} testID="disciplines">
         {list.map((d, i) => (
           <Card key={d.id} testID={`discipline-${d.id}`}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
               <View style={{ flex: 1, minWidth: 200 }}>
-                <TextField label={`Sportart ${i + 1}`} value={d.label} onChangeText={(v) => setList(list.map((x, j) => (j === i ? { ...x, label: v } : x)))} maxLength={80} />
+                <TextField label={tr('admin.profile.sportN', { n: i + 1 })} value={d.label} onChangeText={(v) => setList(list.map((x, j) => (j === i ? { ...x, label: v } : x)))} maxLength={80} />
               </View>
-              <Button kind="ghost" label="↑" a11yLabel={`${d.label} nach oben`} disabled={i === 0} onPress={() => move(i, -1)} />
-              <Button kind="ghost" label="↓" a11yLabel={`${d.label} nach unten`} disabled={i === list.length - 1} onPress={() => move(i, 1)} />
-              <Button kind="ghost" color={t.danger} label="Entfernen" onPress={() => setList(list.filter((_, j) => j !== i))} />
+              <Button kind="ghost" label="↑" a11yLabel={tr('admin.up', { name: d.label })} disabled={i === 0} onPress={() => move(i, -1)} />
+              <Button kind="ghost" label="↓" a11yLabel={tr('admin.down', { name: d.label })} disabled={i === list.length - 1} onPress={() => move(i, 1)} />
+              <Button kind="ghost" color={t.danger} label={tr('admin.remove')} onPress={() => setList(list.filter((_, j) => j !== i))} />
             </View>
           </Card>
         ))}
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
           <View style={{ width: 260 }}>
-            <TextField testID="discipline-new" label="Neue Sportart" value={label} onChangeText={setLabel} onSubmitEditing={add} maxLength={80} placeholder="z. B. Rudern" />
+            <TextField testID="discipline-new" label={tr('admin.profile.new')} value={label} onChangeText={setLabel} onSubmitEditing={add} maxLength={80} placeholder={tr('admin.profile.placeholder')} />
           </View>
-          <Button testID="discipline-add" kind="secondary" label="Hinzufügen" disabled={!label.trim() || list.length >= 40} onPress={add} />
+          <Button testID="discipline-add" kind="secondary" label={tr('admin.add')} disabled={!label.trim() || list.length >= 40} onPress={add} />
         </View>
-        <Hint>{`Gespeicherte Angaben der ${M.other} bleiben erhalten, wenn du eine Sportart umbenennst.`}</Hint>
+        <Hint>{tr('admin.profile.keepSport', { members: M.other })}</Hint>
       </Section>
 
       <View style={{ alignSelf: 'flex-start' }}>
-        <Button testID="profile-config-save" label="Speichern" disabled={a.busy || list.some((d) => !d.label.trim())} onPress={save} />
+        <Button testID="profile-config-save" label={tr('common.save')} disabled={a.busy || list.some((d) => !d.label.trim())} onPress={save} />
       </View>
     </AdminPage>
   );

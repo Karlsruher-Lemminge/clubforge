@@ -1,0 +1,144 @@
+{
+  "report": "Melden",
+  "why": "Warum meldest du das? Die Person erfährt nicht, wer gemeldet hat.",
+  "comment": "Was ist passiert? (optional)",
+  "blockAlso": "{name} außerdem blockieren",
+  "person": "Person",
+  "thePerson": "Die Person",
+  "blockHelp": "Keine Direktnachrichten mehr, ihre Nachrichten werden für dich zugeklappt",
+  "sending": "Meldung wird gesendet …",
+  "queued": "Die Meldung wird gesendet, sobald du online bist. Klappt es dann nicht, bekommst du einen Hinweis.",
+  "already": "Du hast das schon gemeldet. Den Stand siehst du im Profil unter „Meine Meldungen“.",
+  "alreadyStatus": "Du hast das schon gemeldet ({status}). Den Stand siehst du im Profil unter „Meine Meldungen“.",
+  "thanks": "Danke, die Meldung wird geprüft. Den Stand siehst du im Profil unter „Meine Meldungen“.",
+  "rejected": "Die Meldung wurde nicht angenommen: {text}",
+  "stillBlocked": "{name} ist trotzdem blockiert.",
+  "reject": {
+    "limit": "Heute sind keine weiteren Meldungen möglich (Tageslimit). Morgen geht es wieder.",
+    "notFound": "Den Inhalt gibt es nicht mehr.",
+    "forbidden": "Diesen Inhalt kannst du nicht melden.",
+    "failed": "Die Meldung hat nicht geklappt."
+  },
+  "reason": {
+    "insult": "Beleidigung oder Belästigung",
+    "hate": "Hass oder Diskriminierung",
+    "threat": "Drohung oder Gewalt",
+    "sexual": "Sexuelle Inhalte",
+    "personal_data": "Persönliche Daten ohne Einwilligung",
+    "spam": "Spam oder Werbung",
+    "other": "Sonstiges"
+  },
+  "outcome": {
+    "removed": "Inhalt entfernt",
+    "violation": "Verstoß festgestellt",
+    "no_violation": "Kein Verstoß festgestellt"
+  },
+  "reviewing": "Wird geprüft",
+  "decided": "Entschieden",
+  "rulesTitle": "Bitte bestätige die Verhaltensregeln des Vereins",
+  "rulesBody": "Bis dahin kannst du alles lesen, aber nichts schreiben.",
+  "rulesOpen": "Lesen und bestätigen",
+  "target": {
+    "message": "Nachricht",
+    "news_post": "Neuigkeit",
+    "member_profile": "Profil",
+    "attachment": "Anhang"
+  },
+  "status": {
+    "escalated": "Eskaliert",
+    "open": "Offen",
+    "dismissed": "Kein Verstoß",
+    "done": "Erledigt"
+  },
+  "all": "Alle",
+  "allReasons": "Alle Gründe",
+  "loading": "Lade …",
+  "emptyOpen": "Keine offenen Meldungen",
+  "empty": "Keine Meldungen",
+  "unknown": "Unbekannt",
+  "profileOf": "Profil von {name}",
+  "reportCount": {
+    "one": "1 Meldung",
+    "other": "{count} Meldungen"
+  },
+  "clubWide": "vereinsweit",
+  "unassigned": "ohne Zuordnung",
+  "waitingFor": "wartet {since}",
+  "sinceUnderHour": "seit weniger als 1 Std.",
+  "sinceHours": {
+    "one": "seit {count} Std.",
+    "other": "seit {count} Std."
+  },
+  "sinceDays": {
+    "one": "seit 1 Tag",
+    "other": "seit {count} Tagen"
+  },
+  "title": "Meldung prüfen",
+  "section": {
+    "message": "Gemeldete Nachricht",
+    "news": "Gemeldete Neuigkeit",
+    "attachment": "Gemeldeter Anhang",
+    "profile": "Gemeldetes Profil",
+    "reports": "Meldungen"
+  },
+  "deletedMessage": "Nachricht gelöscht",
+  "attachmentGone": "Der Anhang ist nicht mehr vorhanden.",
+  "image": "Bild",
+  "openFile": "Datei öffnen",
+  "fileUnavailable": "Datei gerade nicht abrufbar.",
+  "editedSuffix": " · bearbeitet {when}",
+  "poll": "Umfrage",
+  "removedCopy": {
+    "message": "Die Nachricht wurde entfernt oder zurückgezogen. Angezeigt wird die Kopie aus der Meldung.",
+    "news": "Die Neuigkeit wurde entfernt oder zurückgezogen. Angezeigt wird die Kopie aus der Meldung."
+  },
+  "goneCopy": {
+    "message": "Nachricht ist nicht mehr vorhanden, Kopie aus der Meldung.",
+    "news": "Neuigkeit ist nicht mehr vorhanden, Kopie aus der Meldung."
+  },
+  "noText": "(ohne Text)",
+  "noProfile": "(kein Profiltext)",
+  "openNamed": "{name} öffnen",
+  "unfounded": "{count} unbegründete Meldungen in 90 Tagen",
+  "aboutPerson": "Zur Person",
+  "aboutPersonNamed": "Zur Person: {name}",
+  "prior": {
+    "one": "1 frühere bestätigte Meldung gegen diese Person",
+    "other": "{count} frühere bestätigte Meldungen gegen diese Person"
+  },
+  "sanction": {
+    "warning": "Verwarnung",
+    "mute": "Schreibsperre",
+    "block": "App-Zugang gesperrt"
+  },
+  "untilSuffix": " bis {when}",
+  "clubWideParen": " (vereinsweit)",
+  "lift": "Aufheben",
+  "reportsClosed": {
+    "one": "1 Meldung wurde abgeschlossen",
+    "other": "{count} Meldungen wurden abgeschlossen"
+  },
+  "sanctionsAgainst": {
+    "one": ", 1 Maßnahme gegen die Person",
+    "other": ", {count} Maßnahmen gegen die Person"
+  },
+  "backToList": "Zurück zur Liste",
+  "decision": "Entscheidung",
+  "dismissOption": "Kein Verstoß (verwerfen)",
+  "measures": "Maßnahmen",
+  "withdrawNews": "Neuigkeit zurückziehen und leeren",
+  "removeContent": "Inhalt entfernen",
+  "reasonRequired": "Begründung (Pflicht)",
+  "warn": "Verwarnen",
+  "appliesIn": "Gilt {in}.",
+  "appliesClubWide": "Gilt vereinsweit.",
+  "days": {
+    "one": "1 Tag",
+    "other": "{count} Tage"
+  },
+  "blockApp": "App-Zugang sperren",
+  "internalNote": "Notiz (nur intern)",
+  "dismissReport": "Meldung verwerfen",
+  "decide": "Entscheiden",
+  "viewOnly": "Du kannst diese Meldung ansehen, aber nicht entscheiden."
+}

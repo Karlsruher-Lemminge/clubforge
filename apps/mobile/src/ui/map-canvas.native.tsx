@@ -5,14 +5,16 @@
 import { Camera, GeoJSONSource, Layer, Map, type StyleSpecification } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
 
+import { useI18n } from '../i18n';
 import { lineData, MAP_PADDING, type MapCanvasProps, pointsData } from '../maps';
 import { baseStyle } from '../map-style';
 
 const pad = { top: MAP_PADDING, right: MAP_PADDING, bottom: MAP_PADDING, left: MAP_PADDING };
 
 export function MapCanvas(p: MapCanvasProps) {
+  const { locale } = useI18n();
   // Gleicher Stil wie im Web; maplibre-gl bringt eine neuere Fassung der Stil-Typen mit, inhaltlich identisch
-  const mapStyle = useMemo(() => baseStyle(p.maps, p.dark) as unknown as StyleSpecification, [p.maps, p.dark]);
+  const mapStyle = useMemo(() => baseStyle(p.maps, p.dark, locale) as unknown as StyleSpecification, [p.maps, p.dark, locale]);
   const initial = 'bounds' in p.view ? { bounds: p.view.bounds, padding: pad } : { center: p.view.center, zoom: p.view.zoom };
   return (
     <Map

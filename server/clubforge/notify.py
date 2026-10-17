@@ -15,6 +15,7 @@ from sqlalchemy import Connection, text
 from . import club_config
 from .chats import news_chat_id
 from .db import engine
+from .i18n import member_locale, t
 from .ids import stable
 from .notify_model import Notice, Pref, Quiet, Rule, decide, fmt_when
 from .notify_recipients import Ctx
@@ -162,8 +163,10 @@ def create_reminders(conn: Connection, now: datetime, only: list[UUID] | None = 
                 ORDER BY o.start_at, c.member_id"""),
         {"now": now, "d": club_config.reminder_min(club_config.load(conn)), "all": only is None, "only": scope}).all()
     for r in rows:
-        body = fmt_when(r.start_at) + (f" · {r.location}" if r.location else "")
-        notice = Notice(r.member_id, f"Erinnerung: {r.title}", body, f"/termin/{r.occ}", starts_at=r.start_at)
+        loc = member_locale(conn, r.member_id)
+        body = fmt_when(r.start_at, loc) + (f" · {r.location}" if r.location else "")
+        notice = Notice(r.member_id, t(loc, "notify.reminder", "Erinnerung: {title}", title=r.title), body,
+                        f"/termin/{r.occ}", starts_at=r.start_at)
         n += deliver(conn, stable("reminder", r.occ, r.member_id, r.start_at.isoformat()), rule, [notice], now)
     rule = BY_KEY["min_participants"]
     rows = conn.execute(
@@ -182,9 +185,15 @@ def create_reminders(conn: Connection, now: datetime, only: list[UUID] | None = 
             text("""SELECT member_id FROM event_responsible WHERE event_id = :e
                     UNION SELECT member_id FROM occurrence_responsible WHERE occurrence_id = :o"""),
             {"e": r.event_id, "o": r.occ}).scalars().all()
-        body = f"{r.title}, {fmt_when(r.start_at)}: {r.going} von {r.need} Zusagen, es fehlen noch {r.need - r.going}."
-        notices = [Notice(m, "Mindestteilnehmerzahl nicht erreicht", body, f"/termin/{r.occ}", starts_at=r.start_at)
-                   for m in sorted(who, key=str)]
+        notices = []
+        for m in sorted(who, key=str):
+            loc = member_locale(conn, m)
+            body = t(loc, "notify.min_body",
+                     "{title}, {when}: {going} von {need} Zusagen, es fehlen noch {missing}.",
+                     title=r.title, when=fmt_when(r.start_at, loc), going=r.going, need=r.need,
+                     missing=r.need - r.going)
+            notices.append(Notice(m, t(loc, "notify.min_title", "Mindestteilnehmerzahl nicht erreicht"), body,
+                                  f"/termin/{r.occ}", starts_at=r.start_at))
         n += deliver(conn, stable("min_participants", r.occ, r.start_at.isoformat()), rule, notices, now)
     return n
 

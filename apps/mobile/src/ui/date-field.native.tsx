@@ -3,11 +3,12 @@
  * (Android als Dialog, iOS unter dem Feld mit „Fertig“). Umgerechnet wird über die lokalen Teile des `Date`, nie über
  * UTC: der Wert ist Wandzeit des Vereins und darf sich auf einem Gerät in anderer Zeitzone nicht verschieben.
  */
-import { fmtDateValue, fmtTimeValue } from '@clubforge/core';
+import { dateLocale, fmtDateValue, fmtTimeValue } from '@clubforge/core';
 import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 
+import { useI18n } from '../i18n';
 import { type DateFieldProps, FieldFrame, type TimeFieldProps } from './date-field-frame';
 import { FS } from './fonts';
 import { Button, Text } from './kit';
@@ -32,6 +33,7 @@ const fromDate = (mode: 'date' | 'time', d: Date) =>
 
 function Picker({ mode, p, min, max, shown, describedBy }: { mode: 'date' | 'time'; p: TimeFieldProps; min?: string; max?: string; shown: string; describedBy: string }) {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const limits = { minimumDate: min ? toDate('date', min) : undefined, maximumDate: max ? toDate('date', max) : undefined };
   const pick = (e: DateTimePickerEvent, d?: Date) => {
@@ -46,13 +48,13 @@ function Picker({ mode, p, min, max, shown, describedBy }: { mode: 'date' | 'tim
       <Pressable
         testID={p.testID}
         accessibilityRole="button"
-        accessibilityLabel={`${p.label}: ${shown || 'nicht gesetzt'}`}
-        accessibilityHint="Öffnet die Auswahl"
+        accessibilityLabel={`${p.label}: ${shown || tr('calendar.notSet')}`}
+        accessibilityHint={tr('calendar.opensPicker')}
         aria-describedby={describedBy}
         onPress={press}
         style={{ minHeight: 48, borderRadius: 10, borderWidth: 1.5, borderColor: p.error ? t.danger : open ? t.primary : t.border, backgroundColor: t.surface, paddingHorizontal: 14, justifyContent: 'center' }}
       >
-        <Text style={{ fontSize: FS.md, color: shown ? t.text : t.muted }}>{shown || (mode === 'date' ? 'Datum wählen' : 'Uhrzeit wählen')}</Text>
+        <Text style={{ fontSize: FS.md, color: shown ? t.text : t.muted }}>{shown || (mode === 'date' ? tr('calendar.chooseDate') : tr('calendar.chooseTime'))}</Text>
       </Pressable>
       {open && Platform.OS === 'ios' ? (
         <View style={{ gap: 8 }}>
@@ -60,13 +62,13 @@ function Picker({ mode, p, min, max, shown, describedBy }: { mode: 'date' | 'tim
             value={toDate(mode, p.value)}
             mode={mode}
             display={mode === 'date' ? 'inline' : 'spinner'}
-            locale="de-DE"
+            locale={dateLocale(locale)}
             themeVariant={t.dark ? 'dark' : 'light'}
             onChange={(_, d) => d && p.onChange(fromDate(mode, d))}
             {...limits}
           />
           <View style={{ alignSelf: 'flex-end' }}>
-            <Button testID={`${p.testID}-done`} kind="secondary" label="Fertig" onPress={() => setOpen(false)} />
+            <Button testID={`${p.testID}-done`} kind="secondary" label={tr('common.done')} onPress={() => setOpen(false)} />
           </View>
         </View>
       ) : null}
@@ -75,18 +77,20 @@ function Picker({ mode, p, min, max, shown, describedBy }: { mode: 'date' | 'tim
 }
 
 export function DateField(p: DateFieldProps) {
-  const shown = fmtDateValue(p.value);
+  const { t: tr, locale } = useI18n();
+  const shown = fmtDateValue(p.value, dateLocale(locale));
   return (
-    <FieldFrame p={p} shown={shown} empty="Kein Datum" echo={false}>
+    <FieldFrame p={p} shown={shown} empty={tr('calendar.noDate')} echo={false}>
       {(id) => <Picker mode="date" p={p} min={p.min} max={p.max} shown={shown} describedBy={id} />}
     </FieldFrame>
   );
 }
 
 export function TimeField(p: TimeFieldProps) {
+  const { t: tr } = useI18n();
   const shown = fmtTimeValue(p.value);
   return (
-    <FieldFrame p={p} shown={shown} empty="Keine Uhrzeit" echo={false}>
+    <FieldFrame p={p} shown={shown} empty={tr('calendar.noTime')} echo={false}>
       {(id) => <Picker mode="time" p={p} shown={shown} describedBy={id} />}
     </FieldFrame>
   );

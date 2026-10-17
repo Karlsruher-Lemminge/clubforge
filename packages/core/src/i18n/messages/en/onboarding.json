@@ -1,0 +1,43 @@
+{
+  "progress": "Step {step} of {total}",
+  "skip": "Skip",
+  "hello": {
+    "title": "Welcome, {name}!",
+    "body": "Here you will find the club's {event.other}, messages, and news. Everything is set up in two minutes; you can skip any step.",
+    "nameLabel": "How others see you",
+    "nameHelp": "Your display name, for example a nickname. More details and who sees them: Profile › Edit profile."
+  },
+  "saveName": "Save name",
+  "rudel": {
+    "title": "Discover {other}",
+    "body": "In {a.dat} you write {channel.in}. In the calendar you see {event.other} of the club and of your {other}; {event.other} of other {other} only after you join. With “Join” you are in right away, with “Request” the admins decide.",
+    "empty": "There are no other open {other} right now.",
+    "possFem": "your",
+    "possOther": "your",
+    "match": "matches {poss} {department.one}",
+    "joined": "joined",
+    "requested": "requested",
+    "join": "Join",
+    "request": "Request"
+  },
+  "push": {
+    "body": "So you hear about cancellations, moving up from the waitlist, and messages. You choose later what arrives, under Profile › Notifications.",
+    "installTitle": "Add to the Home Screen",
+    "installBody": "On iPhone and iPad, notifications only work for apps on the Home Screen: in Safari tap “Share”, then “Add to Home Screen”. Then open the app from there and turn on notifications under Profile › Devices.",
+    "unsupported": "This device does not get push notifications here. The bell and email still work.",
+    "on": "Notifications are on",
+    "allow": "Allow notifications"
+  },
+  "rules": {
+    "need": "Without confirming, you can read everything, but you cannot write."
+  },
+  "mail": {
+    "title": "Email and calendar",
+    "digestTitle": "Email digest",
+    "calendar": "Your events in your own calendar (Apple, Google, Outlook): under Profile › Calendar subscription you get a personal link."
+  },
+  "sync": {
+    "loading": "Your data is loading …{percent}",
+    "hint": "The first start on a device takes a moment. After that, everything is there offline too."
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { systemMessageText, ttlDays, ttlLabel } from './format';
+import { dateLocale, statusLabel, systemMessageText, ttlDays, ttlLabel } from './format';
 
 describe('selbstlöschende Nachrichten (F-CHAT-09)', () => {
   it('liest die Frist aus dem Postgres-Interval', () => {
@@ -12,12 +12,27 @@ describe('selbstlöschende Nachrichten (F-CHAT-09)', () => {
   });
 
   it('beschriftet die Fristen', () => {
-    expect([1, 7, 30, 90, 365].map(ttlLabel)).toEqual(['1 Tag', '7 Tage', '30 Tage', '90 Tage', '1 Jahr']);
+    expect([1, 7, 30, 90, 365].map((d) => ttlLabel(d))).toEqual(['1 Tag', '7 Tage', '30 Tage', '90 Tage', '1 Jahr']);
   });
 
   it('formuliert die Systemnachricht', () => {
     expect(systemMessageText('ttl_changed', '7', 'Ada')).toBe('Ada hat selbstlöschende Nachrichten auf 7 Tage gestellt.');
     expect(systemMessageText('ttl_changed', '0', 'Du')).toBe('Du hast selbstlöschende Nachrichten ausgeschaltet.');
     expect(systemMessageText('ttl_changed', '1', null)).toContain('Jemand hat');
+  });
+
+  it('beschriftet Fristen und Systemnachrichten auf Englisch', () => {
+    expect(dateLocale('en')).toBe('en');
+    expect(dateLocale()).toBe('de-DE');
+    expect(statusLabel('going', 'en')).toBe('Going');
+    expect(statusLabel('maybe', 'en')).toBe('Maybe');
+    expect(statusLabel('declined', 'en')).toBe('Not going');
+    expect(statusLabel('waitlist', 'en')).toBe('Waitlist');
+    expect(statusLabel('going')).toBe('Dabei');
+    expect([1, 7, 365].map((d) => ttlLabel(d, 'en'))).toEqual(['1 day', '7 days', '1 year']);
+    expect(systemMessageText('ttl_changed', '7', 'Du', 'en')).toBe('You have set disappearing messages to 7 days.');
+    expect(systemMessageText('ttl_changed', '0', 'Du', 'en')).toBe('You have turned off disappearing messages.');
+    expect(systemMessageText('ttl_changed', '7', null, 'en')).toBe('Someone has set disappearing messages to 7 days.');
+    expect(systemMessageText('ttl_changed', '7', 'Ada', 'en')).toBe('Ada has set disappearing messages to 7 days.');
   });
 });

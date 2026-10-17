@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 TZ = ZoneInfo("Europe/Berlin")
 Priority = Literal["low", "normal", "high"]
 WEEKDAYS = ("Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So.")
+WEEKDAYS_EN = ("Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat.", "Sun.")
 
 # F-NOT-04: Standard-Ruhezeit
 QUIET_FROM, QUIET_TO = "22:00", "07:00"
@@ -25,9 +26,12 @@ UNREAD_MAIL_AFTER = timedelta(hours=24)  # „@Erwähnung“: Mail, wenn nach 24
 APP_BLOCKED_TAG = "app_blocked"
 
 
-def fmt_when(dt: datetime) -> str:
-    """„Mi., 14.10., 18:30 Uhr“ in der Vereinszeit (Benachrichtigungen sind Texte, kein Client rechnet sie um)."""
+def fmt_when(dt: datetime, locale: str | None = None) -> str:
+    """„Mi., 14.10., 18:30 Uhr“ in der Vereinszeit (Benachrichtigungen sind Texte, kein Client rechnet sie um).
+    Ohne Sprache bleibt das deutsche Format mit „Uhr“."""
     d = dt.astimezone(TZ)
+    if locale == "en":
+        return f"{WEEKDAYS_EN[d.weekday()]}, {d.day:02d}.{d.month:02d}., {d.hour:02d}:{d.minute:02d}"
     return f"{WEEKDAYS[d.weekday()]}, {d.day:02d}.{d.month:02d}., {d.hour:02d}:{d.minute:02d} Uhr"
 
 

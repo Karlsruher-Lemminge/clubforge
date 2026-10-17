@@ -9,6 +9,7 @@ import { Linking, Modal, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { useI18n } from '../i18n';
 import { useMaps } from '../maps';
 import { Maximize, X } from './icons';
 import { Button, Text } from './kit';
@@ -81,6 +82,7 @@ export interface RouteMapProps {
 /** Strecke auf der Grundkarte; ohne Karte die Linie ohne Hintergrund. */
 export function RouteMap({ line: raw, profile, trimmed, title, cursorM }: RouteMapProps) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const maps = useMaps();
   const insets = useSafeAreaInsets();
   const [failed, setFailed] = useState(false);
@@ -92,7 +94,7 @@ export function RouteMap({ line: raw, profile, trimmed, title, cursorM }: RouteM
     return p.length >= 2 ? p[p.length - 1][0] - p[0][0] : 0;
   }, [profile]);
   const bounds = boundsOf(line);
-  const label = `Streckenverlauf ${title}`;
+  const label = tr('maps.routeOf', { title });
   if (!maps || failed || !bounds) return <RouteLine line={raw} label={label} markers={!trimmed} />;
 
   const cursor = cursorM === null ? null : positionAtDistance(line, cum, cursorM, totalM);
@@ -118,7 +120,7 @@ export function RouteMap({ line: raw, profile, trimmed, title, cursorM }: RouteM
     <View testID="route-map" style={{ borderRadius: 10, overflow: 'hidden', backgroundColor: t.surface2 }}>
       {canvas(false)}
       <Attribution text={maps.attribution} url={maps.attribution_url} />
-      <MapIconButton testID="route-map-fullscreen" label="Karte im Vollbild" icon={Maximize} onPress={() => setFull(true)} />
+      <MapIconButton testID="route-map-fullscreen" label={tr('maps.fullscreen')} icon={Maximize} onPress={() => setFull(true)} />
       <Modal visible={full} animationType="fade" onRequestClose={() => setFull(false)}>
         <View testID="route-map-full" style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
           {canvas(true)}
@@ -126,7 +128,7 @@ export function RouteMap({ line: raw, profile, trimmed, title, cursorM }: RouteM
             <Attribution text={maps.attribution} url={maps.attribution_url} />
           </View>
           <View style={{ position: 'absolute', top: insets.top, right: 0, width: 56, height: 56 }}>
-            <MapIconButton testID="route-map-close" label="Vollbild schließen" icon={X} onPress={() => setFull(false)} />
+            <MapIconButton testID="route-map-close" label={tr('maps.closeFullscreen')} icon={X} onPress={() => setFull(false)} />
           </View>
         </View>
       </Modal>
@@ -139,6 +141,7 @@ const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'an
 /** Ort mit Koordinaten (Vereinsort, Treffpunkt): kleine Karte mit Marker, darunter „Route planen“. */
 export function PlaceMap({ name, lat, lon, testID = 'place-map' }: { name: string; lat: number; lon: number; testID?: string }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const maps = useMaps();
   const [failed, setFailed] = useState(false);
   const at: LonLat = [lon, lat];
@@ -156,14 +159,14 @@ export function PlaceMap({ name, lat, lon, testID = 'place-map' }: { name: strin
             halo={t.surface}
             interactive={false}
             height={150}
-            label={`Karte: ${name}`}
+            label={tr('maps.place', { name })}
             onFail={() => setFailed(true)}
           />
           <Attribution text={maps.attribution} url={maps.attribution_url} />
         </View>
       ) : null}
       <View style={{ flexDirection: 'row' }}>
-        <Button testID="place-route" kind="secondary" label="Route planen" onPress={() => void Linking.openURL(url)} />
+        <Button testID="place-route" kind="secondary" label={tr('maps.plan')} onPress={() => void Linking.openURL(url)} />
       </View>
     </View>
   );

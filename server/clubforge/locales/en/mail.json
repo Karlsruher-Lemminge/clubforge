@@ -1,0 +1,15 @@
+{
+  "because": "You get this email because mail is on for “{rule}”.",
+  "settings": "Change settings",
+  "unsubscribe": "Unsubscribe from these emails",
+  "more": " … continued in the app",
+  "digest_because": "You get this summary because the email summary is on.",
+  "unsub_title": "Unsubscribe from emails",
+  "unsub_question": "No more emails about “{label}”?",
+  "unsub_button": "Unsubscribe",
+  "unsub_done": "Unsubscribed: {label}",
+  "unsub_other": "You turn all other emails on or off in the app under Profile › Notifications.",
+  "unsub_change": "You can change this any time in the app under Profile › Notifications.",
+  "digest_label": "Email summary",
+  "forced": "Emails about news the club marks as important go to everyone in the audience and cannot be unsubscribed."
+}

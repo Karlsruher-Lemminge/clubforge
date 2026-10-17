@@ -8,6 +8,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ClubConfigProvider } from '../src/club-config';
 import { ClubforgeScope } from '../src/clubs/branding';
 import { ClubProvider, launchBackground, useClubs } from '../src/clubs/context';
+import { I18nProvider, useI18n } from '../src/i18n';
+import { LocaleFromAccount } from '../src/locale-sync';
 import { AttachmentsProvider } from '../src/attachments-provider';
 import { listenForOpen } from '../src/push';
 import { SessionProvider, useSession } from '../src/session';
@@ -26,10 +28,12 @@ function PushNavigation() {
 
 function Gate() {
   const { state } = useSession();
-  if (state.status === 'loading') return <Loading label="Starte …" />;
+  const { t: tr } = useI18n();
+  if (state.status === 'loading') return <Loading label={tr('common.starting')} />;
   if (state.status === 'anonymous') return <LoginScreen reason={state.reason} />;
   return (
     <ClubConfigProvider>
+    <LocaleFromAccount />
     <AttachmentsProvider>
       <ImageViewerHost>
         <Shell>
@@ -99,9 +103,11 @@ export default function RootLayout() {
   if (!fontsReady) return <View style={{ flex: 1, backgroundColor: launchBackground() }} />;
   return (
     <SafeAreaProvider>
-      <ClubProvider>
-        <ClubGate />
-      </ClubProvider>
+      <I18nProvider>
+        <ClubProvider>
+          <ClubGate />
+        </ClubProvider>
+      </I18nProvider>
     </SafeAreaProvider>
   );
 }

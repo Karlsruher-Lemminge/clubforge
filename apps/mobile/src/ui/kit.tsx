@@ -8,7 +8,7 @@
  * `Text` und `TextInput` ersetzen die aus react-native: sie wählen aus `fontWeight` den passenden Lato-Schnitt (ein
  * `fontWeight` auf einer geladenen Einzelschrift würde im Web Kunst-Fett erzeugen) und lassen `fontFamily` unberührt.
  */
-import { avatarColor, type CommitmentStatus, ensureContrast, mixHex, STATUS_LABEL } from '@clubforge/core';
+import { avatarColor, type CommitmentStatus, ensureContrast, mixHex, statusLabel } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Children, createContext, Fragment, isValidElement, type ReactNode, useContext, useEffect, useState } from 'react';
 import {
@@ -33,6 +33,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFileUrl, useMemberPhoto } from '../attachment-context';
+import { useI18n } from '../i18n';
 import { FAMILY, familyFor, FS, SERIF } from './fonts';
 import { Check, ChevronLeft, ChevronRight, type IconType, Plus } from './icons';
 import { focusRing, statusColor, statusDot, type Theme, useTheme } from './theme';
@@ -137,7 +138,7 @@ export function ScreenHeader({ title, subtitle, actions, testID }: { title: stri
  */
 export function NavyHeader({
   onBack,
-  backLabel = 'Zurück',
+  backLabel,
   actions,
   children,
   testID,
@@ -154,12 +155,14 @@ export function NavyHeader({
   subtitle?: string;
 }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const extras = useContext(HeaderExtras);
+  const backText = backLabel ?? tr('common.back');
   return (
     <View testID={testID} style={{ backgroundColor: t.navy }}>
       <View style={styles.navyInner}>
         <View style={styles.navyBar}>
-          {onBack ? <IconButton icon={ChevronLeft} label={backLabel} onPress={onBack} onNavy testID="back" size={24} /> : <View style={{ width: 8 }} />}
+          {onBack ? <IconButton icon={ChevronLeft} label={backText} onPress={onBack} onNavy testID="back" size={24} /> : <View style={{ width: 8 }} />}
           <View style={{ flex: 1 }} />
           {actions}
           {extras}
@@ -366,11 +369,12 @@ export function Button({
 /** Knopf, der vor einer endgültigen Aktion (Löschen, Absagen) einmal nachfragt: `confirm` bestätigt, „Abbrechen“ nicht. */
 export function ConfirmButton({ label, confirm, onPress, disabled, testID }: { label: string; confirm: string; onPress: () => void; disabled?: boolean; testID?: string }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const [armed, setArmed] = useState(false);
   return armed ? (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       <Button testID={testID && `${testID}-confirm`} kind="danger" label={confirm} disabled={disabled} onPress={() => (setArmed(false), onPress())} />
-      <Button testID={testID && `${testID}-cancel`} kind="ghost" label="Abbrechen" onPress={() => setArmed(false)} />
+      <Button testID={testID && `${testID}-cancel`} kind="ghost" label={tr('common.cancel')} onPress={() => setArmed(false)} />
     </View>
   ) : (
     <Button testID={testID} kind="ghost" color={t.danger} label={label} disabled={disabled} onPress={() => setArmed(true)} />
@@ -407,6 +411,7 @@ export function IconButton({
   filled?: boolean;
 }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const press = usePressStyle(t, onNavy);
   const color = filled ? t.onPrimary : onNavy ? t.onNavy : t.text;
   return (
@@ -414,7 +419,7 @@ export function IconButton({
       testID={testID}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={count ? `${label}, ${count} neu` : label}
+      accessibilityLabel={count ? tr('maintenance.countNew', { label, count }) : label}
       style={(s) => [styles.iconButton, press(s as never), active && { backgroundColor: onNavy ? 'rgba(255,255,255,0.14)' : t.surface2 }, filled && { backgroundColor: t.primary }]}
     >
       <Icon size={size} color={color} strokeWidth={active ? 2 : 1.8} />
@@ -516,6 +521,7 @@ export function RsvpBar({
   isDisabled?: (s: CommitmentStatus) => boolean;
 }) {
   const t = useTheme();
+  const { locale } = useI18n();
   const press = usePressStyle(t);
   return (
     <View style={styles.rsvp}>
@@ -541,7 +547,7 @@ export function RsvpBar({
             <View style={{ height: 18, justifyContent: 'center' }}>
               {on ? <Check size={18} color={t.onStatus} strokeWidth={2.4} /> : <View style={[styles.dot, { backgroundColor: statusDot(t, s) }]} />}
             </View>
-            <Text style={{ fontSize: FS.md, fontWeight: '900', color: on ? t.onStatus : t.text }}>{STATUS_LABEL[s]}</Text>
+            <Text style={{ fontSize: FS.md, fontWeight: '900', color: on ? t.onStatus : t.text }}>{statusLabel(s, locale)}</Text>
           </Pressable>
         );
       })}
@@ -700,12 +706,13 @@ export function Avatar({ name, color, size = 32, id, icon: Icon }: { name?: stri
   );
 }
 
-export function Loading({ label = 'Lädt …' }: { label?: string }) {
+export function Loading({ label }: { label?: string }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   return (
     <View style={styles.center}>
       <ActivityIndicator color={t.primary} />
-      <Muted style={{ marginTop: 8 }}>{label}</Muted>
+      <Muted style={{ marginTop: 8 }}>{label ?? tr('common.loading')}</Muted>
     </View>
   );
 }

@@ -5,7 +5,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
-import { errorText, runOnline } from '../../src/online';
+import { useErrorText, useI18n } from '../../src/i18n';
+import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { EventForm, type EventValues, toFields } from '../../src/ui/event-form';
 import { Card, DetailScreen, SwitchRow, Text } from '../../src/ui/kit';
@@ -13,6 +14,8 @@ import { useTheme } from '../../src/ui/theme';
 
 export default function EventNew() {
   const t = useTheme();
+  const { t: tr } = useI18n();
+  const errorText = useErrorText();
   const { auth } = useSession();
   const p = useLocalSearchParams<{ rudel?: string; poll?: string; option?: string; title?: string; date?: string; time?: string; duration?: string }>();
   const { rudel, poll } = p;
@@ -53,20 +56,20 @@ export default function EventNew() {
     run.catch((e) => setError(errorText(e)));
   };
   return (
-    <DetailScreen testID="event-new" title={`${E.one} anlegen`} back="/">
+    <DetailScreen testID="event-new" title={tr('calendar.createOne', { one: E.one })} back="/">
       {error ? <Text testID="ev-error" style={{ color: t.danger, fontSize: 15 }}>{error}</Text> : null}
       {poll ? (
         <Card style={{ maxWidth: 720 }}>
           <SwitchRow
             testID="ev-commit-yes"
-            label="Alle mit „Ja“ als „Dabei“ vormerken"
-            help="Sie werden benachrichtigt und müssen nichts bestätigen. Du wirst dafür verantwortlich."
+            label={tr('calendar.commitYes')}
+            help={tr('calendar.commitYesHelp')}
             value={commitYes}
             onChange={setCommitYes}
           />
         </Card>
       ) : null}
-      <EventForm initial={initial} submitLabel="Anlegen" onCancel={() => router.replace('/')} onSubmit={create} />
+      <EventForm initial={initial} submitLabel={tr('calendar.create')} onCancel={() => router.replace('/')} onSubmit={create} />
     </DetailScreen>
   );
 }

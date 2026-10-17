@@ -47,12 +47,37 @@ export interface GroupTerms {
   to: string;
   /** „Neues Rudel“, „Neue Gruppe“, „Neuer Termin“ */
   new: string;
+  /** „Für alle Abteilungen“ bzw. „For all departments“ */
+  forAllLabel: string;
 }
 
 /** Neutraler Standard, solange der Verein keinen eigenen Begriff gesetzt hat. */
 export const DEFAULT_GROUP: { one: string; other: string; gender: Gender; compound?: string } = { one: 'Gruppe', other: 'Gruppen', gender: 'f' };
 
-export function groupTerms(one: string, other: string, gender: Gender = 'n', compound?: string): GroupTerms {
+/** Sprache der Artikel. Deutsch bleibt der Aufruf ohne Argument; Englisch kennt keine Fälle. */
+export type TermLocale = 'de' | 'en';
+
+export function groupTerms(one: string, other: string, gender: Gender = 'n', compound?: string, locale: TermLocale = 'de'): GroupTerms {
+  if (locale === 'en') {
+    const article = /^[aeiou]/i.test(one) ? 'an' : 'a';
+    const det = (phrase: string): Determiner => ({ nom: phrase, gen: phrase, dat: phrase, acc: phrase });
+    const the = `the ${one}`;
+    return {
+      one,
+      other,
+      gender,
+      compound: compound ?? one,
+      the: det(the),
+      a: det(`${article} ${one}`),
+      this: det(`this ${one}`),
+      none: det(`no ${one}`),
+      in: `in the ${one}`,
+      into: `into the ${one}`,
+      to: `to the ${one}`,
+      new: `New ${one}`,
+      forAllLabel: `For all ${other}`,
+    };
+  }
   const det = (kind: keyof typeof ARTICLES): Determiner => {
     const [nom, gen, dat, acc] = ARTICLES[kind][gender];
     return { nom: `${nom} ${one}`, gen: `${gen} ${genitive(one, gender)}`, dat: `${dat} ${one}`, acc: `${acc} ${one}` };
@@ -70,6 +95,7 @@ export function groupTerms(one: string, other: string, gender: Gender = 'n', com
     into: gender === 'n' ? `ins ${one}` : `in ${ARTICLES.the[gender][3]} ${one}`,
     to: gender === 'f' ? `zur ${one}` : `zum ${one}`,
     new: `${{ m: 'Neuer', f: 'Neue', n: 'Neues' }[gender]} ${one}`,
+    forAllLabel: `Für alle ${other}`,
   };
 }
 
@@ -77,15 +103,30 @@ export function groupTerms(one: string, other: string, gender: Gender = 'n', com
  * Gruppe ohne eigene Abteilung: „Für alle Abteilungen“ statt „abteilungsübergreifend“. Ohne Dativ und ohne
  * Zusammensetzung, damit es mit jedem Begriff stimmt („Für alle Bereiche“, „Für alle Sparten“).
  */
-export const forAll = (t: GroupTerms) => `Für alle ${t.other}`;
+export const forAll = (t: GroupTerms) => t.forAllLabel;
 
 /** Erster Buchstabe groß, für den Satzanfang („das Rudel“ → „Das Rudel“). */
 export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 const asGender = (v: string | undefined): Gender | undefined => (v === 'm' || v === 'f' || v === 'n' ? v : undefined);
 
-/** Begriffe aus dem Manifest; was fehlt, kommt aus `fallback` (Build-Werte bzw. „Gruppe“). */
-export function groupTermsOf(m: ClubManifest | null, fallback = DEFAULT_GROUP): GroupTerms {
+/**
+ * Begriffe aus dem Manifest; was fehlt, kommt aus `fallback` (Build-Werte bzw. „Gruppe“).
+ * Englisch übernimmt keine deutschen Manifest-Nomen: nur `terms.en`, sonst „group“, außer der Build-Fallback ist
+ * ein eigenes Wort (nicht Gruppe/Gruppen). Vom Verein gesetzte Nomen kommen über die Konfiguration (`allTermsOf`).
+ */
+export function groupTermsOf(m: ClubManifest | null, fallback = DEFAULT_GROUP, locale: TermLocale = 'de'): GroupTerms {
+  if (locale === 'en') {
+    const t = m?.terms.en ?? {};
+    if (t['group.one']) {
+      const one = t['group.one'];
+      return groupTerms(one, t['group.other'] ?? one, 'n', t['group.compound'], 'en');
+    }
+    const generic = fallback.one === DEFAULT_GROUP.one && fallback.other === DEFAULT_GROUP.other;
+    const one = generic ? 'group' : fallback.one;
+    const other = generic ? 'groups' : fallback.other;
+    return groupTerms(one, other, 'n', generic ? undefined : fallback.compound, 'en');
+  }
   const t = m?.terms.de ?? {};
   const one = t['group.one'] ?? fallback.one;
   const other = t['group.other'] ?? (t['group.one'] ? one : fallback.other);

@@ -57,7 +57,7 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
             "short_name": b.get("short_name") or (c.short_name if not b.get("name") else name),
             "app_name": name,
             "locale_default": "de",
-            "locales": ["de"],
+            "locales": ["de", "en"],
             "timezone": s.tz,
             "logo": logo,
             "favicon": asset("favicon", c.favicon),

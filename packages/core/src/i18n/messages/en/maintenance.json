@@ -1,0 +1,8 @@
+{
+  "hide": "Hide notice",
+  "upcoming": "Maintenance on {day}, {start}–{end}",
+  "active": "Maintenance is in progress, expected until {end}",
+  "overdue": "Maintenance is taking longer than planned",
+  "queued": "You are seeing the last saved state. Changes will be sent once the server is back.",
+  "countNew": "{label}, {count} new"
+}

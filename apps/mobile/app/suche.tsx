@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAllTerms } from '../src/club-config';
+import { useI18n } from '../src/i18n';
 import { useSession } from '../src/session';
 import { CalendarDays, MessageCircle, Newspaper } from '../src/ui/icons';
 import { EmptyState, Group, ListRow, Loading, Screen, ScreenHeader, TextField } from '../src/ui/kit';
@@ -16,13 +17,21 @@ interface Hit {
   snippet: string;
 }
 
+function hitKind(h: Hit, news: string, message: string, event: string): string {
+  if (h.snippet) return h.snippet;
+  if (h.type === 'event') return event;
+  if (h.type === 'news') return news;
+  return message;
+}
+
 export default function Search() {
+  const { t: tr } = useI18n();
   const { auth } = useSession();
   const terms = useAllTerms();
   const status = useStatus();
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<Hit[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [searching, setSearching] = useState(false);
 
   useEffect(() => {
@@ -40,9 +49,9 @@ export default function Search() {
         .then((r) => {
           if (!live) return;
           setHits(r.hits);
-          setError(null);
+          setFailed(false);
         })
-        .catch(() => live && setError('Die Suche ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.'))
+        .catch(() => live && setFailed(true))
         .finally(() => live && setSearching(false));
     }, 250);
     return () => {
@@ -53,19 +62,19 @@ export default function Search() {
 
   return (
     <Screen testID="search">
-      <ScreenHeader title="Suche" />
+      <ScreenHeader title={tr('nav.search')} />
       <TextField
         testID="search-input"
-        label="Suchbegriff"
+        label={tr('search.term')}
         value={q}
         onChangeText={setQ}
-        placeholder={`${terms.event.other} und Nachrichten durchsuchen`}
+        placeholder={tr('search.placeholder', { events: terms.event.other })}
         autoFocus
-        help={!status.connected ? 'Die Suche braucht eine Verbindung.' : undefined}
-        error={error}
+        help={!status.connected ? tr('search.needsConnection') : undefined}
+        error={failed ? tr('search.unavailable') : undefined}
       />
-      {q.trim().length >= 2 && searching && !hits.length ? <Loading label="Suche läuft …" /> : null}
-      {q.trim().length >= 2 && !searching && hits.length === 0 && !error && status.connected ? <EmptyState>Nichts gefunden. Probier einen anderen Begriff.</EmptyState> : null}
+      {q.trim().length >= 2 && searching && !hits.length ? <Loading label={tr('search.running')} /> : null}
+      {q.trim().length >= 2 && !searching && hits.length === 0 && !failed && status.connected ? <EmptyState>{tr('search.empty')}</EmptyState> : null}
       {hits.length ? (
         <View style={{ maxWidth: 720 }}>
           <Group>
@@ -75,7 +84,7 @@ export default function Search() {
                 testID="search-hit"
                 icon={h.type === 'event' ? CalendarDays : h.type === 'news' ? Newspaper : MessageCircle}
                 title={h.title}
-                subtitle={h.snippet || (h.type === 'event' ? terms.event.one : h.type === 'news' ? 'Neuigkeit' : 'Nachricht')}
+                subtitle={hitKind(h, tr('search.news'), tr('search.message'), terms.event.one)}
                 onPress={h.type === 'news' ? () => router.push(`/neuigkeiten/${h.id}`) : undefined}
               />
             ))}

@@ -6,7 +6,7 @@
 import type { ClubManifest } from './clubs';
 import type { MatrixRow } from './notification-matrix';
 import type { ProfileField } from './profile';
-import { DEFAULT_GROUP, type Gender, type GroupTerms, groupTerms } from './terms';
+import { DEFAULT_GROUP, type Gender, type GroupTerms, groupTerms, type TermLocale } from './terms';
 
 // ---------------------------------------------------------------- Begriffe
 
@@ -26,6 +26,15 @@ export const DEFAULT_TERMS: Record<Exclude<TermKey, 'group'>, TermValue> = {
   event: { one: 'Termin', other: 'Termine', gender: 'm' },
   channel: { one: 'Kanal', other: 'Kanäle', gender: 'm' },
   topic: { one: 'Thema', other: 'Themen', gender: 'n' },
+};
+
+/** Dieselben Begriffe auf Englisch, ohne deutsche Fälle. Vom Verein gesetzte Nomen bleiben das Wort, nur die Artikel wechseln. */
+export const DEFAULT_TERMS_EN: Record<Exclude<TermKey, 'group'>, TermValue> = {
+  department: { one: 'department', other: 'departments', gender: 'n' },
+  member: { one: 'member', other: 'members', gender: 'n' },
+  event: { one: 'event', other: 'events', gender: 'n' },
+  channel: { one: 'channel', other: 'channels', gender: 'n' },
+  topic: { one: 'topic', other: 'topics', gender: 'n' },
 };
 
 export const TERM_LABEL: Record<TermKey, string> = {
@@ -180,10 +189,34 @@ export function withPending(synced: ClubConfig, pending: PendingConfig): ClubCon
 const asGender = (v: string | undefined): Gender | undefined => (v === 'm' || v === 'f' || v === 'n' ? v : undefined);
 
 /**
- * Alle Begriffe: Konfiguration vor Manifest (`terms.de`, `<begriff>.one` …) vor Standard. `group` fällt ohne beides auf
- * `fallbackGroup` (Build-Werte) zurück.
+ * Englische Begriffe. Konfiguration (vom Verein gesetzte Nomen, sprachneutral) vor `terms.en` vor dem englischen
+ * Standard. `terms.de` fließt nicht ein: „Gruppe“ wird „group“, ein Build-Fallback wie „Rudel“ bleibt das Wort.
  */
-export function allTermsOf(m: ClubManifest | null, cfg: ClubConfig = {}, fallbackGroup = DEFAULT_GROUP): AllTerms {
+function allTermsEn(m: ClubManifest | null, cfg: ClubConfig, fallbackGroup: TermValue): AllTerms {
+  const en = m?.terms.en ?? {};
+  const one = (key: TermKey): GroupTerms => {
+    const c = cfg.terms?.[key];
+    if (c) return groupTerms(c.one, c.other, 'n', c.compound, 'en');
+    const fromManifest = en[`${key}.one`];
+    if (fromManifest) return groupTerms(fromManifest, en[`${key}.other`] ?? fromManifest, 'n', en[`${key}.compound`], 'en');
+    if (key === 'group') {
+      const generic = fallbackGroup.one === DEFAULT_GROUP.one && fallbackGroup.other === DEFAULT_GROUP.other;
+      const o = generic ? 'group' : fallbackGroup.one;
+      const other = generic ? 'groups' : fallbackGroup.other;
+      return groupTerms(o, other, 'n', generic ? undefined : fallbackGroup.compound, 'en');
+    }
+    const base = DEFAULT_TERMS_EN[key];
+    return groupTerms(base.one, base.other, 'n', base.compound, 'en');
+  };
+  return Object.fromEntries(TERM_KEYS.map((k) => [k, one(k)])) as AllTerms;
+}
+
+/**
+ * Alle Begriffe: Konfiguration vor Manifest (`terms.de`, `<begriff>.one` …) vor Standard. `group` fällt ohne beides auf
+ * `fallbackGroup` (Build-Werte) zurück. `locale` „en“ nimmt den englischen Weg; ohne Argument bleibt alles Deutsch.
+ */
+export function allTermsOf(m: ClubManifest | null, cfg: ClubConfig = {}, fallbackGroup = DEFAULT_GROUP, locale: TermLocale = 'de'): AllTerms {
+  if (locale === 'en') return allTermsEn(m, cfg, fallbackGroup);
   const t = m?.terms.de ?? {};
   const one = (key: TermKey): GroupTerms => {
     const c = cfg.terms?.[key];

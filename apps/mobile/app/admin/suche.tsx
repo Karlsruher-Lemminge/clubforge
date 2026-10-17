@@ -3,11 +3,12 @@
  * Synonyme erweitern die Suchanfrage auf dem Server: „rad“ findet mit „rad, fahrrad, radsport“ auch „Fahrrad“.
  * Neu indiziert der Worker (Auftrag und Erledigung stehen im Audit-Log, daraus die Statusanzeige).
  */
-import { fmtDay, fmtTime } from '@clubforge/core';
+import { dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
+import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
@@ -21,6 +22,8 @@ interface Job {
   after: { requested_at?: string; ms?: number } | null;
 }
 
+type Tr = ReturnType<typeof useI18n>['t'];
+
 /** Stand der Neuindizierung aus den letzten Einträgen `search.reindex` (Auftrag) und `search.reindexed` (erledigt). */
 function jobState(entries: Job[]): { running: boolean; done: Job | undefined } {
   const req = entries.find((e) => e.action === 'search.reindex');
@@ -31,21 +34,42 @@ function jobState(entries: Job[]): { running: boolean; done: Job | undefined } {
 
 const WORD = /^[\wäöüß-]{2,40}$/;
 
-function parse(text: string): { groups: string[][]; bad: string | null } {
+type SearchIssue = { kind: 'word'; word: string } | { kind: 'count'; line: string } | { kind: 'limit' };
+
+function parse(text: string): { groups: string[][]; issue: SearchIssue | null } {
   const groups: string[][] = [];
   for (const line of text.split('\n')) {
     const words = [...new Set(line.split(',').map((w) => w.trim().toLowerCase()).filter(Boolean))];
     if (!words.length) continue;
     const wrong = words.find((w) => !WORD.test(w));
-    if (wrong) return { groups, bad: `„${wrong}“: nur ein Wort aus Buchstaben, Ziffern oder Bindestrich` };
-    if (words.length < 2 || words.length > 10) return { groups, bad: `„${line.trim()}“: 2 bis 10 Wörter je Zeile` };
+    if (wrong) return { groups, issue: { kind: 'word', word: wrong } };
+    if (words.length < 2 || words.length > 10) return { groups, issue: { kind: 'count', line: line.trim() } };
     groups.push(words);
   }
-  return { groups, bad: groups.length > 200 ? 'Höchstens 200 Zeilen' : null };
+  return { groups, issue: groups.length > 200 ? { kind: 'limit' } : null };
+}
+
+function issueText(issue: SearchIssue | null, tr: Tr): string | null {
+  if (!issue) return null;
+  if (issue.kind === 'word') return tr('admin.search.badWord', { word: issue.word });
+  if (issue.kind === 'count') return tr('admin.search.badCount', { line: issue.line });
+  return tr('admin.search.badLimit');
+}
+
+function reindexStatus(job: { running: boolean; done: Job | undefined } | null, tr: Tr, locale: Locale): string {
+  if (job?.running) return tr('admin.search.running');
+  if (job?.done) {
+    const dl = dateLocale(locale);
+    const actor = job.done.actor_name ? tr('admin.search.actor', { name: job.done.actor_name }) : '';
+    const ms = job.done.after?.ms !== undefined ? tr('admin.search.ms', { ms: job.done.after.ms }) : '';
+    return tr('admin.search.last', { day: fmtDay(job.done.at, dl), time: fmtTime(job.done.at, dl), actor, ms });
+  }
+  return tr('admin.search.never');
 }
 
 export default function AdminSearch() {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
   const E = useAllTerms().event;
   const cfg = useClubConfig();
   const a = useAdminAction();
@@ -67,33 +91,30 @@ export default function AdminSearch() {
   }, [job?.running, status]);
   const [text, setText] = useState('');
   useEffect(() => setText((cfg.search?.synonyms ?? []).map((g) => g.join(', ')).join('\n')), [cfg.search]);
-  const { groups, bad } = parse(text);
+  const { groups, issue } = parse(text);
+  const bad = issueText(issue, tr);
   return (
-    <AdminPage testID="admin-search" title="Suche" subtitle="Synonyme und Neuindizierung" action={a}>
-      <Section title="Synonyme" testID="synonyms">
-        <TextField testID="synonyms-text" label="Eine Gruppe je Zeile, Wörter mit Komma getrennt" value={text} onChangeText={setText} multiline placeholder={'rad, fahrrad, radsport\nschwimmen, bahnen'} autoCapitalize="none" />
+    <AdminPage testID="admin-search" title={tr('nav.search')} subtitle={tr('admin.home.searchSub')} action={a}>
+      <Section title={tr('admin.search.synonyms')} testID="synonyms">
+        <TextField testID="synonyms-text" label={tr('admin.search.label')} value={text} onChangeText={setText} multiline placeholder={tr('admin.search.placeholder')} autoCapitalize="none" />
         {bad ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{bad}</Text> : null}
         <View style={{ alignSelf: 'flex-start' }}>
-          <Button testID="synonyms-save" label="Speichern" disabled={!!bad || a.busy} onPress={() => void a.save('search', { synonyms: groups }, 'Synonyme gespeichert.')} />
+          <Button testID="synonyms-save" label={tr('common.save')} disabled={!!bad || a.busy} onPress={() => void a.save('search', { synonyms: groups }, tr('admin.search.saved'))} />
         </View>
       </Section>
-      <Section title="Neuindizierung" testID="reindex">
-        <Hint>Baut die Suchindizes für {E.other}, Nachrichten und Neuigkeiten im Hintergrund neu auf, ohne die App zu blockieren. Nur nötig, wenn Treffer fehlen.</Hint>
+      <Section title={tr('admin.search.reindex')} testID="reindex">
+        <Hint>{tr('admin.search.reindexHint', { events: E.other })}</Hint>
         <View style={{ alignSelf: 'flex-start' }}>
           <Button
             testID="reindex-run"
             kind="secondary"
-            label="Jetzt neu indizieren"
+            label={tr('admin.search.reindexNow')}
             disabled={a.busy || !!job?.running}
-            onPress={() => void a.run('search.reindex', {}, 'Auftrag angenommen.').then((r) => r && status())}
+            onPress={() => void a.run('search.reindex', {}, tr('admin.search.accepted')).then((r) => r && status())}
           />
         </View>
         <Text testID="reindex-status" style={{ fontSize: FS.sm, color: t.muted }}>
-          {job?.running
-            ? 'Läuft gerade …'
-            : job?.done
-              ? `Zuletzt neu indiziert: ${fmtDay(job.done.at)}, ${fmtTime(job.done.at)}${job.done.actor_name ? ` (${job.done.actor_name})` : ''}${job.done.after?.ms !== undefined ? `, ${job.done.after.ms} ms` : ''}`
-              : 'Noch nie neu indiziert.'}
+          {reindexStatus(job, tr, locale)}
         </Text>
       </Section>
     </AdminPage>

@@ -52,7 +52,7 @@ variable "server_type" {
 }
 
 variable "location" {
-  description = "Standort (EU: fsn1 Falkenstein, nbg1 Nürnberg, hel1 Helsinki)"
+  description = "Standort. ARM/CAX und Intel nur in fsn1 (Falkenstein), nbg1 (Nürnberg) und hel1 (Helsinki); AMD auch in ash (Ashburn), hil (Hillsboro) und sin (Singapur). Object Storage nur in den EU-Standorten. EU bleibt die Empfehlung."
   type        = string
   default     = "fsn1"
 }

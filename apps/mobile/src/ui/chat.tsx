@@ -5,12 +5,15 @@
  */
 import {
   activeMute,
+  type AllTerms,
   ATTACH_LIMITS,
   blockMember,
+  dateLocale,
   deleteMessage,
   editMessage,
   fmtDay,
   fmtDayLong,
+  fmtTerms,
   localDate,
   fmtTime,
   markRead,
@@ -19,7 +22,6 @@ import {
   setReaction,
   systemMessageText,
   unblockMember,
-  cap,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
@@ -30,6 +32,7 @@ import { useAllTerms, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { type AttachmentRow, useConversationAttachments, useUploads } from '../attachments';
 import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks, useMySanctions, useReportedTargets, useRules } from '../data';
+import { useI18n } from '../i18n';
 import { useSession, useMe } from '../session';
 import { FS } from './fonts';
 import { CornerUpLeft, ListChecks, SendHorizontal, X } from './icons';
@@ -74,14 +77,43 @@ const parseIds = (raw: string | null): string[] => {
   }
 };
 
+type Tr = ReturnType<typeof useI18n>['t'];
+
+/** Titel nach F-CHAT-02 AK2, in der aktuellen Sprache. Datumsformat folgt der Oberfläche. */
+export function conversationTitle(
+  c: { kind: string; subject: string | null; rudel_name: string | null; event_title: string | null; event_start: string | null; dm_names: string | null; news_title?: string | null },
+  tr: Tr,
+  terms: AllTerms,
+  locale: 'de' | 'en',
+): string {
+  const event = c.event_title ?? terms.event.one;
+  const day = c.event_start ? fmtDay(c.event_start, dateLocale(locale)) : '';
+  switch (c.kind) {
+    case 'news':
+      return c.news_title ?? tr('chat.kind.news');
+    case 'channel':
+      return c.rudel_name ?? terms.channel.one;
+    case 'topic':
+      return c.subject ?? terms.topic.one;
+    case 'event':
+      return day ? `${event} · ${day}` : event;
+    case 'ride':
+      return day ? tr('chat.kind.rideTitleDated', { event, day }) : tr('chat.kind.rideTitle', { event });
+    default:
+      return c.subject || c.dm_names || tr('chat.kind.dm');
+  }
+}
+
 /** `conversationId` fehlt kurz nach dem Beitritt, bis der Kanal über den Sync ankommt. */
 export function Chat({ conversationId, occurrenceId, rideId, newsPostId }: { conversationId: string | null; occurrenceId?: string; rideId?: string; newsPostId?: string }) {
   const C = useAllTerms().channel;
-  return conversationId ? <ChatView conversationId={conversationId} occurrenceId={occurrenceId} rideId={rideId} newsPostId={newsPostId} /> : <Loading label={`${C.one} wird geladen …`} />;
+  const { t: tr } = useI18n();
+  return conversationId ? <ChatView conversationId={conversationId} occurrenceId={occurrenceId} rideId={rideId} newsPostId={newsPostId} /> : <Loading label={tr('chat.loadingChannel', { channel: C.one })} />;
 }
 
 function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conversationId: string; occurrenceId?: string; rideId?: string; newsPostId?: string }) {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
   const db = usePowerSync();
@@ -102,7 +134,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
   const [older, setOlder] = useState<Msg[]>([]);
   const [noMoreOlder, setNoMoreOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [hint, setHint] = useState<string | null>(null);
+  const [olderFailed, setOlderFailed] = useState(false);
   const uploads = useUploads();
   const attachments = useConversationAttachments(conversationId);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
@@ -136,7 +168,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     setReply(null);
     setEditing(null);
     setPicked({});
-    setHint(null);
+    setOlderFailed(false);
     uploads.clear();
   }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -212,26 +244,32 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
   const mentionQuery = MENTION_AT_END.exec(draft)?.[1] ?? null;
   const candidates = useMentionCandidates(conversationId, mentionQuery);
   const options = [
+    // „@alle“ bleibt das Token, das der Versand erkennt (`@alle` im Text); nur die Erklärung daneben wechselt die Sprache
     ...(canMentionAll && mentionQuery !== null && 'alle'.startsWith(mentionQuery.toLowerCase()) ? [{ id: '*', display_name: 'alle', avatar_color: null }] : []),
     ...candidates,
   ];
 
   // ------------------------------------------------------------ Schreibrechte als Hinweis (der Server entscheidet)
+  const dl = dateLocale(locale);
   let blockedReason: string | null = null;
   if (conv) {
-    if (conv.rudel_archived_at) blockedReason = `${cap(g.this.nom)} ist archiviert – Schreiben ist nicht mehr möglich.`;
-    else if (conv.kind === 'channel' && !(isAdmin || conv.channel_post > 0)) blockedReason = `In ${terms.channel.this.dat} schreiben nur bestimmte Personen.`;
-    else if (conv.kind === 'topic' && conv.locked) blockedReason = `${cap(terms.topic.this.nom)} ist gesperrt.`;
-    else if (conv.kind === 'topic' && conv.admins_only_post && !isAdmin) blockedReason = `In ${terms.topic.this.dat} schreiben nur ${g.compound}-Admins.`;
-    else if (conv.kind === 'dm' && !parseIds(conv.participant_ids).includes(me)) blockedReason = 'Du bist nicht mehr Teil dieser Unterhaltung.';
-    else if (conv.kind === 'ride' && !conv.in_ride) blockedReason = 'Du fährst bei dieser Fahrt nicht mehr mit – Schreiben ist nicht mehr möglich.';
-    else if (conv.kind === 'news' && conv.news_comments === 0) blockedReason = 'Zu dieser Neuigkeit sind keine Kommentare mehr erlaubt.';
+    if (conv.rudel_archived_at) blockedReason = fmtTerms(tr('chat.blocked.archived'), g, terms);
+    else if (conv.kind === 'channel' && !(isAdmin || conv.channel_post > 0)) blockedReason = fmtTerms(tr('chat.blocked.channel'), g, terms);
+    else if (conv.kind === 'topic' && conv.locked) blockedReason = fmtTerms(tr('chat.blocked.topicLocked'), g, terms);
+    else if (conv.kind === 'topic' && conv.admins_only_post && !isAdmin) blockedReason = fmtTerms(tr('chat.blocked.topicAdmins'), g, terms);
+    else if (conv.kind === 'dm' && !parseIds(conv.participant_ids).includes(me)) blockedReason = tr('chat.blocked.left');
+    else if (conv.kind === 'ride' && !conv.in_ride) blockedReason = tr('chat.blocked.ride');
+    else if (conv.kind === 'news' && conv.news_comments === 0) blockedReason = tr('chat.blocked.news');
   }
   // Moderation (F-CHAT-08 AK6, AK10): Schreibsperre und Verhaltensregeln, wie conduct.check_can_write
   const mute = activeMute(sanctions, conv && (conv.kind === 'channel' || conv.kind === 'topic') ? conv.rudel_id : null);
-  if (!blockedReason && mute?.until) blockedReason = `Du hast bis ${fmtDay(mute.until)}, ${fmtTime(mute.until)} eine Schreibsperre${mute.rudel_id ? ` ${g.in}` : ''}.`;
+  if (!blockedReason && mute?.until) {
+    const day = fmtDay(mute.until, dl);
+    const time = fmtTime(mute.until, dl);
+    blockedReason = mute.rudel_id ? tr('chat.blocked.muteIn', { day, time, where: g.in }) : tr('chat.blocked.mute', { day, time });
+  }
   const rulesBlocked = !blockedReason && needsAcceptance;
-  if (rulesBlocked) blockedReason = 'Bitte bestätige zuerst die Verhaltensregeln. Bis dahin kannst du nur lesen.';
+  if (rulesBlocked) blockedReason = tr('chat.blocked.rules');
   const canVote = !conv || !(conv.rudel_archived_at || (conv.kind === 'dm' && !parseIds(conv.participant_ids).includes(me)) || (conv.kind === 'ride' && !conv.in_ride));
 
   const resetComposer = () => {
@@ -239,7 +277,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     setPicked({});
     setReply(null);
     setEditing(null);
-    setHint(null);
+    setOlderFailed(false);
     uploads.clear();
     void saveDraft(db, conversationId, '');
   };
@@ -308,9 +346,9 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
         ),
       ]);
       setNoMoreOlder(!res.has_more);
-      setHint(null);
+      setOlderFailed(false);
     } catch {
-      setHint('Ältere Nachrichten brauchen eine Verbindung.');
+      setOlderFailed(true);
     } finally {
       setLoadingOlder(false);
     }
@@ -361,7 +399,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
         }),
       report: (m) => {
         setPicker(null);
-        setReporting({ type: 'message', id: m.id, authorId: m.author_id, authorName: m.display_name, label: `Nachricht von ${m.display_name ?? 'unbekannt'}` });
+        setReporting({ type: 'message', id: m.id, authorId: m.author_id, authorName: m.display_name, label: tr('chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }) });
       },
       block: (m, blocked) =>
         blocked
@@ -371,7 +409,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
               void blockMember(db, me, m.author_id);
             }),
     };
-  }, [db, me]);
+  }, [db, me, tr]);
   const ctx = useMemo<ItemCtx>(
     () => ({ me, t, canModerate: isAdmin && (conv?.kind === 'channel' || conv?.kind === 'topic'), canReply: !blockedReason, canVote, blockedIds, reported, actions }),
     [me, t, isAdmin, conv?.kind, blockedReason, canVote, blockedIds, reported, actions],
@@ -407,7 +445,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
 
   return (
     <KeyboardAvoidingView testID="channel" style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      {!messagesLoading && data.length === 0 ? <EmptyState>Noch keine Nachrichten. Schreib die erste.</EmptyState> : null}
+      {!messagesLoading && data.length === 0 ? <EmptyState>{tr('chat.emptyThread')}</EmptyState> : null}
       <FlatList
         testID="messages"
         inverted
@@ -426,8 +464,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
         ListFooterComponent={
           showOlderButton ? (
             <View style={{ alignItems: 'center', padding: 8 }}>
-              <Button testID="load-older" kind="secondary" label={loadingOlder ? 'Lädt …' : 'Ältere Nachrichten laden'} onPress={() => void loadOlder()} disabled={loadingOlder} />
-              {hint ? <Muted style={{ marginTop: 4 }}>{hint}</Muted> : null}
+              <Button testID="load-older" kind="secondary" label={loadingOlder ? tr('common.loading') : tr('chat.older.load')} onPress={() => void loadOlder()} disabled={loadingOlder} />
+              {olderFailed ? <Muted style={{ marginTop: 4 }}>{tr('chat.older.offline')}</Muted> : null}
             </View>
           ) : null
         }
@@ -438,7 +476,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
           <Muted testID="post-note" style={{ textAlign: 'center' }}>
             {blockedReason}
           </Muted>
-          {rulesBlocked ? <Button testID="rules-open" kind="secondary" label="Verhaltensregeln lesen" onPress={() => router.push('/profil/regeln' as never)} /> : null}
+          {rulesBlocked ? <Button testID="rules-open" kind="secondary" label={tr('chat.rulesOpen')} onPress={() => router.push('/profil/regeln' as never)} /> : null}
         </View>
       ) : (
         <View style={[styles.composerWrap, { borderTopColor: t.border, backgroundColor: t.surface }]}>
@@ -446,12 +484,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
             <Row style={{ paddingLeft: 14, paddingRight: 4, paddingTop: 6 }}>
               {editing ? null : <CornerUpLeft size={16} color={t.muted} strokeWidth={1.8} />}
               <Text testID={editing ? 'edit-bar' : 'reply-bar'} numberOfLines={1} style={{ color: t.muted, fontSize: FS.sm, flex: 1 }}>
-                {editing ? 'Nachricht bearbeiten' : `Antwort an ${reply?.display_name ?? ''}: ${reply?.body || 'Anhang'}`}
+                {editing ? tr('chat.composer.editing') : tr('chat.composer.replyTo', { name: reply?.display_name ?? '', text: reply?.body || tr('chat.attachment') })}
               </Text>
               <Pressable
                 testID="composer-cancel"
                 accessibilityRole="button"
-                accessibilityLabel={editing ? 'Bearbeiten abbrechen' : 'Antwort abbrechen'}
+                accessibilityLabel={editing ? tr('chat.composer.cancelEdit') : tr('chat.composer.cancelReply')}
                 onPress={() => (editing ? (setEditing(null), setDraft('')) : setReply(null))}
                 style={({ pressed, ...st }) => [styles.roundBtn, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
               >
@@ -469,7 +507,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
               {options.map((o) => (
                 <Pressable key={o.id} testID="mention-option" accessibilityRole="button" onPress={() => pickMention(o)} style={styles.option}>
                   <Avatar name={o.display_name} color={o.avatar_color} size={24} />
-                  <Text style={{ color: t.text, fontSize: FS.md }}>{o.id === '*' ? `@alle (alle Mitglieder ${g.the.gen})` : o.display_name}</Text>
+                  <Text style={{ color: t.text, fontSize: FS.md }}>{o.id === '*' ? fmtTerms(tr('chat.composer.mentionAll'), g, terms) : o.display_name}</Text>
                 </Pressable>
               ))}
             </View>
@@ -478,7 +516,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
             {!editing ? (
               <AttachIconButton
                 testID="chat-attach"
-                label="Datei anhängen"
+                label={tr('chat.composer.attach')}
                 disabled={uploads.items.length >= ATTACH_LIMITS.message}
                 onPress={() => void uploads.pick({ slots: ATTACH_LIMITS.message - uploads.items.length })}
               />
@@ -487,7 +525,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
               <Pressable
                 testID="poll-new-btn"
                 accessibilityRole="button"
-                accessibilityLabel="Umfrage anlegen"
+                accessibilityLabel={tr('chat.composer.poll')}
                 onPress={() => router.push(`/chats/umfrage?conv=${conversationId}${!conv && occurrenceId ? `&occ=${occurrenceId}` : ''}${!conv && rideChat ? `&ride=${rideChat}` : ''}` as never)}
                 style={({ pressed, ...st }) => [styles.roundBtn, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
               >
@@ -498,7 +536,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
               testID="composer"
               value={draft}
               onChangeText={setDraft}
-              placeholder="Nachricht schreiben"
+              placeholder={tr('chat.composer.placeholder')}
               placeholderTextColor={t.muted}
               onSubmitEditing={send}
               style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.bg }]}
@@ -508,7 +546,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
               onPress={send}
               disabled={!canSend}
               accessibilityRole="button"
-              accessibilityLabel={editing ? 'Änderung speichern' : 'Nachricht senden'}
+              accessibilityLabel={editing ? tr('chat.composer.save') : tr('chat.composer.send')}
               accessibilityState={{ disabled: !canSend }}
               style={({ pressed, ...st }) => [
                 styles.roundBtn,
@@ -577,6 +615,8 @@ const WATCHED: (keyof Msg)[] = [
 const MessageItem = memo(
   function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, atts, ctx }: ItemProps) {
     const { t, me, actions: a } = ctx;
+    const { t: tr, locale } = useI18n();
+    const dl = dateLocale(locale);
     const counts = useMemo(() => {
       const out = new Map<string, { n: number; mine: boolean }>();
       for (const r of JSON.parse(m.reactions || '[]') as { emoji: string; member_id: string }[]) {
@@ -590,7 +630,7 @@ const MessageItem = memo(
       return (
         <View testID="system-message" style={styles.divider}>
           <View style={[styles.line, { backgroundColor: t.border }]} />
-          <Text style={{ color: t.muted, fontSize: FS.xs, flexShrink: 1, textAlign: 'center' }}>{systemMessageText(m.system_type, m.body, m.display_name)}</Text>
+          <Text style={{ color: t.muted, fontSize: FS.xs, flexShrink: 1, textAlign: 'center' }}>{systemMessageText(m.system_type, m.body, m.author_id === me ? 'Du' : m.display_name, locale)}</Text>
           <View style={[styles.line, { backgroundColor: t.border }]} />
         </View>
       );
@@ -598,7 +638,7 @@ const MessageItem = memo(
     if (m.blocked && !revealed && !mine) {
       return (
         <Pressable testID="blocked-message" onPress={() => a.reveal(m.id)} style={[styles.collapsed, { borderColor: t.border }]}>
-          <Muted>Nachricht einer blockierten Person. Tippen zum Anzeigen.</Muted>
+          <Muted>{tr('chat.message.blocked')}</Muted>
         </Pressable>
       );
     }
@@ -607,21 +647,28 @@ const MessageItem = memo(
     if (!mine && !m.deleted_at && !revealed && (reportedByMe || m.moderation_state === 'under_review')) {
       return (
         <Pressable testID="reported-message" onPress={() => a.reveal(m.id)} style={[styles.collapsed, { borderColor: t.border }]}>
-          <Muted>{reportedByMe ? 'Von dir gemeldet. Tippen zum Anzeigen.' : 'Wird geprüft. Tippen zum Anzeigen.'}</Muted>
+          <Muted>{reportedByMe ? tr('chat.message.reportedMine') : tr('chat.message.underReview')}</Muted>
         </Pressable>
       );
     }
     const color = mine ? t.onPrimary : t.text;
     const italic = { color, fontSize: FS.md, fontStyle: 'italic' as const };
+    let removed = tr('chat.preview.deleted');
+    if (m.moderation_state === 'removed') removed = tr('chat.message.removed');
+    else if (m.deleted_by && m.deleted_by !== m.author_id) removed = tr('chat.message.deletedByMod');
+    let quote = m.reply_body ?? tr('chat.message.older');
+    if (m.reply_deleted_at) quote = tr('chat.preview.deleted');
+    else if (m.reply_gone) quote = tr('chat.message.gone');
+    else if (m.reply_body === '') quote = tr('chat.attachment');
     let body;
     if (m.deleted_at) {
       body = (
         <Text testID={m.moderation_state === 'removed' ? 'moderated-message' : undefined} style={italic}>
-          {m.moderation_state === 'removed' ? 'Von der Moderation entfernt' : m.deleted_by && m.deleted_by !== m.author_id ? 'Von der Moderation gelöscht' : 'Nachricht gelöscht'}
+          {removed}
         </Text>
       );
     } else if (m.moderation_state === 'removed' || m.moderation_state === 'hidden') {
-      body = <Text style={italic}>Ausgeblendet</Text>;
+      body = <Text style={italic}>{tr('chat.message.hidden')}</Text>;
     } else if (!m.body.trim()) {
       body = null; // nur Anhänge
     } else {
@@ -648,13 +695,13 @@ const MessageItem = memo(
       <View style={{ paddingTop: grouped ? 3 : 14 }}>
         {dayBreak ? (
           <View style={styles.dayBreak}>
-            <Text style={{ color: t.muted, fontSize: FS.xs, fontWeight: '700' }}>{fmtDayLong(m.created_at)}</Text>
+            <Text style={{ color: t.muted, fontSize: FS.xs, fontWeight: '700' }}>{fmtDayLong(m.created_at, dl)}</Text>
           </View>
         ) : null}
         {firstUnread ? (
           <View testID="new-divider" style={styles.divider}>
             <View style={[styles.line, { backgroundColor: t.accent }]} />
-            <Text style={{ color: t.primary, fontWeight: '900', fontSize: FS.xs }}>Neu</Text>
+            <Text style={{ color: t.primary, fontWeight: '900', fontSize: FS.xs }}>{tr('chat.message.new')}</Text>
             <View style={[styles.line, { backgroundColor: t.accent }]} />
           </View>
         ) : null}
@@ -666,10 +713,10 @@ const MessageItem = memo(
               // Umfrage (F-POLL-01 AK3): Abstimmen direkt in der Nachricht; Antworten, Reaktionen und Löschen wie sonst
               <>
                 <PollCard pollId={m.id} readOnly={!ctx.canVote} />
-                <Pressable testID="message" onPress={() => a.toggle(m.id)} accessibilityRole="button" accessibilityLabel="Aktionen zur Umfrage">
+                <Pressable testID="message" onPress={() => a.toggle(m.id)} accessibilityRole="button" accessibilityLabel={tr('chat.message.pollActions')}>
                   <Text style={{ color: t.muted, fontSize: 11 }}>
-                    {fmtTime(m.created_at)}
-                    {m.pending > 0 ? ', wird gesendet' : ''}
+                    {fmtTime(m.created_at, dl)}
+                    {m.pending > 0 ? tr('chat.message.sending') : ''}
                   </Text>
                 </Pressable>
               </>
@@ -679,7 +726,7 @@ const MessageItem = memo(
                 onLongPress={() => a.toggle(m.id)}
                 onPress={() => a.toggle(m.id)}
                 accessibilityRole="button"
-                accessibilityHint="Zeigt Antworten und Reaktionen"
+                accessibilityHint={tr('chat.message.actions')}
                 style={({ pressed, ...st }) => [
                   styles.bubble,
                   { backgroundColor: bubbleBg, borderColor: t.border, borderWidth: !mine && t.dark ? 1 : 0 },
@@ -696,7 +743,7 @@ const MessageItem = memo(
                   >
                     <Text numberOfLines={2} style={{ color: mine ? t.onPrimary : t.muted, fontSize: FS.sm }}>
                       {m.reply_author ? `${m.reply_author}: ` : ''}
-                      {m.reply_deleted_at ? 'Nachricht gelöscht' : m.reply_gone ? 'Nachricht nicht mehr verfügbar' : m.reply_body === '' ? 'Anhang' : (m.reply_body ?? 'Ältere Nachricht')}
+                      {quote}
                     </Text>
                   </View>
                 ) : null}
@@ -705,9 +752,9 @@ const MessageItem = memo(
                   <AttachmentBlock rows={atts} compact imageSize={140} testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route' }} />
                 ) : null}
                 <Text style={{ color: mine ? t.onPrimary : t.muted, opacity: mine ? 0.85 : 1, fontSize: 11, alignSelf: 'flex-end' }}>
-                  {fmtTime(m.created_at)}
-                  {m.edited_at && !m.deleted_at ? ', bearbeitet' : ''}
-                  {m.pending > 0 ? ', wird gesendet' : ''}
+                  {fmtTime(m.created_at, dl)}
+                  {m.edited_at && !m.deleted_at ? tr('chat.message.edited') : ''}
+                  {m.pending > 0 ? tr('chat.message.sending') : ''}
                 </Text>
               </Pressable>
             )}
@@ -740,17 +787,17 @@ const MessageItem = memo(
             ) : null}
             {open && !m.deleted_at ? (
               <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-                {ctx.canReply ? <Button testID="msg-reply" kind="secondary" label="Antworten" onPress={() => a.reply(m)} /> : null}
-                {mine && m.pending === 0 && !poll ? <Button testID="msg-edit" kind="secondary" label="Bearbeiten" onPress={() => a.edit(m)} /> : null}
+                {ctx.canReply ? <Button testID="msg-reply" kind="secondary" label={tr('chat.message.reply')} onPress={() => a.reply(m)} /> : null}
+                {mine && m.pending === 0 && !poll ? <Button testID="msg-edit" kind="secondary" label={tr('common.edit')} onPress={() => a.edit(m)} /> : null}
                 {(mine || ctx.canModerate) && m.pending === 0 ? (
-                  <Button testID="msg-delete" kind="danger" label={armed === `${m.id}:delete` ? 'Wirklich löschen?' : 'Löschen'} onPress={() => a.remove(m)} />
+                  <Button testID="msg-delete" kind="danger" label={armed === `${m.id}:delete` ? tr('chat.message.confirmDelete') : tr('common.delete')} onPress={() => a.remove(m)} />
                 ) : null}
-                {!mine && m.pending === 0 && !reportedByMe ? <Button testID="msg-report" kind="secondary" label="Melden" onPress={() => a.report(m)} /> : null}
+                {!mine && m.pending === 0 && !reportedByMe ? <Button testID="msg-report" kind="secondary" label={tr('chat.message.report')} onPress={() => a.report(m)} /> : null}
                 {!mine ? (
                   <Button
                     testID="msg-block"
                     kind="danger"
-                    label={alreadyBlocked ? 'Blockade aufheben' : armed === `${m.id}:block` ? 'Wirklich blockieren?' : 'Person blockieren'}
+                    label={alreadyBlocked ? tr('chat.menu.unblock') : armed === `${m.id}:block` ? tr('chat.message.confirmBlock') : tr('chat.menu.block')}
                     onPress={() => a.block(m, alreadyBlocked)}
                   />
                 ) : null}

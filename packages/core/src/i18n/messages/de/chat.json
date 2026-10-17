@@ -1,0 +1,148 @@
+{
+  "newMessage": "Neue Nachricht",
+  "filters": {
+    "all": "Alle",
+    "unread": "Ungelesen",
+    "dm": "Direkt",
+    "rides": "Fahrten"
+  },
+  "empty": {
+    "unread": "Nichts Ungelesenes.",
+    "all": "Noch keine Unterhaltungen. Schreib jemandem eine Nachricht.",
+    "filtered": "Keine Unterhaltungen in dieser Auswahl."
+  },
+  "preview": {
+    "deleted": "Nachricht gelöscht",
+    "none": "Noch keine Nachrichten",
+    "you": "Du",
+    "muted": "stumm",
+    "photo": {
+      "one": "📷 Foto",
+      "other": "📷 {count} Fotos"
+    },
+    "file": {
+      "one": "📎 Datei",
+      "other": "📎 {count} Anhänge"
+    }
+  },
+  "kind": {
+    "news": "Neuigkeit",
+    "dm": "Direktnachricht",
+    "rideTitle": "Fahrt · {event}",
+    "rideTitleDated": "Fahrt · {event} · {day}"
+  },
+  "meta": {
+    "topicIn": "{topic} in {name}",
+    "eventWhen": "{event} {day} {time}",
+    "ride": "Fahrt",
+    "ridePeople": {
+      "one": "Fahrt, 1 Person",
+      "other": "Fahrt, {count} Personen"
+    },
+    "people": "{count} Personen",
+    "newsComments": "Kommentare zur Neuigkeit",
+    "locked": "gesperrt",
+    "adminsOnly": "nur Admins schreiben"
+  },
+  "eventChat": "Chat {event.to}",
+  "rideChat": "Chat zur Fahrt",
+  "comments": "Kommentare",
+  "conversation": "Unterhaltung",
+  "new": {
+    "subtitle": "Wähle eine Person oder bis zu neun für eine Unterhaltung mit mehreren.",
+    "remove": "{name} entfernen",
+    "search": "Person suchen",
+    "placeholder": "Name eingeben",
+    "blocked": "blockiert",
+    "chosen": "ausgewählt",
+    "title": "Titel der Unterhaltung",
+    "optional": "Optional",
+    "titlePlaceholder": "z. B. Fahrgemeinschaft",
+    "start": "Unterhaltung starten",
+    "open": "Chat öffnen"
+  },
+  "menu": {
+    "more": "Weitere Aktionen",
+    "archive": "Archivieren",
+    "ttl": "Selbstlöschende Nachrichten",
+    "off": "Aus",
+    "people": "Beteiligte",
+    "unblock": "Blockade aufheben",
+    "block": "Person blockieren",
+    "unlockTopic": "{topic} entsperren",
+    "lockTopic": "{topic} sperren",
+    "everyoneWrites": "Alle dürfen schreiben",
+    "adminsWrite": "Nur Admins schreiben lassen"
+  },
+  "notify": {
+    "default": "Standard",
+    "all": "Alles",
+    "mentions": "Nur Erwähnungen",
+    "muted": "Stumm"
+  },
+  "ttl": {
+    "hint": "Gilt nur für neue Nachrichten. Bearbeiten verlängert die Frist nicht.",
+    "warning": "Bitte beachten: Inhalte lassen sich vorher kopieren oder per Screenshot sichern. Bereits zugestellte Push-Benachrichtigungen können auf Geräten stehen bleiben. Backups enthalten abgelaufene Nachrichten noch bis zu 30 Tage.",
+    "confirm": "Auf {label} stellen"
+  },
+  "peoplePanel": {
+    "you": " (du)",
+    "addPlaceholder": "Person hinzufügen",
+    "add": "Hinzufügen",
+    "confirmLeave": "Wirklich verlassen?",
+    "leave": "Unterhaltung verlassen"
+  },
+  "loadingChannel": "{channel} wird geladen …",
+  "blocked": {
+    "archived": "{^this.nom} ist archiviert – Schreiben ist nicht mehr möglich.",
+    "channel": "In {channel.this.dat} schreiben nur bestimmte Personen.",
+    "topicLocked": "{^topic.this.nom} ist gesperrt.",
+    "topicAdmins": "In {topic.this.dat} schreiben nur {compound}-Admins.",
+    "left": "Du bist nicht mehr Teil dieser Unterhaltung.",
+    "ride": "Du fährst bei dieser Fahrt nicht mehr mit – Schreiben ist nicht mehr möglich.",
+    "news": "Zu dieser Neuigkeit sind keine Kommentare mehr erlaubt.",
+    "mute": "Du hast bis {day}, {time} eine Schreibsperre.",
+    "muteIn": "Du hast bis {day}, {time} eine Schreibsperre {where}.",
+    "rules": "Bitte bestätige zuerst die Verhaltensregeln. Bis dahin kannst du nur lesen."
+  },
+  "older": {
+    "offline": "Ältere Nachrichten brauchen eine Verbindung.",
+    "load": "Ältere Nachrichten laden"
+  },
+  "emptyThread": "Noch keine Nachrichten. Schreib die erste.",
+  "rulesOpen": "Verhaltensregeln lesen",
+  "composer": {
+    "editing": "Nachricht bearbeiten",
+    "replyTo": "Antwort an {name}: {text}",
+    "cancelEdit": "Bearbeiten abbrechen",
+    "cancelReply": "Antwort abbrechen",
+    "mentionAll": "@alle (alle Mitglieder {the.gen})",
+    "attach": "Datei anhängen",
+    "poll": "Umfrage anlegen",
+    "placeholder": "Nachricht schreiben",
+    "save": "Änderung speichern",
+    "send": "Nachricht senden"
+  },
+  "attachment": "Anhang",
+  "message": {
+    "blocked": "Nachricht einer blockierten Person. Tippen zum Anzeigen.",
+    "reportedMine": "Von dir gemeldet. Tippen zum Anzeigen.",
+    "underReview": "Wird geprüft. Tippen zum Anzeigen.",
+    "removed": "Von der Moderation entfernt",
+    "deletedByMod": "Von der Moderation gelöscht",
+    "hidden": "Ausgeblendet",
+    "new": "Neu",
+    "edited": ", bearbeitet",
+    "sending": ", wird gesendet",
+    "gone": "Nachricht nicht mehr verfügbar",
+    "older": "Ältere Nachricht",
+    "reply": "Antworten",
+    "confirmDelete": "Wirklich löschen?",
+    "report": "Melden",
+    "confirmBlock": "Wirklich blockieren?",
+    "actions": "Zeigt Antworten und Reaktionen",
+    "pollActions": "Aktionen zur Umfrage",
+    "reportOf": "Nachricht von {name}",
+    "unknown": "unbekannt"
+  }
+}

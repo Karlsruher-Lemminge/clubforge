@@ -32,7 +32,8 @@ from . import (
 from .auth import CurrentPrincipal
 from .config import SERVER_VERSION, settings
 from .db import tx
-from .errors import Problem, problem_handler, readable
+from .errors import Problem, problem_handler, push_locale, readable, reset_locale
+from .i18n import request_locale
 
 
 class RedactTokens(logging.Filter):
@@ -63,6 +64,18 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Clubforge", version=SERVER_VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json",
               lifespan=lifespan)
+
+
+@app.middleware("http")
+async def _request_locale(request: Request, call_next):
+    """Sprache für Problem-Texte und Validatoren. Gilt auch für die eingehängte Integrations-API."""
+    token = push_locale(request_locale(request))
+    try:
+        return await call_next(request)
+    finally:
+        reset_locale(token)
+
+
 app.add_exception_handler(Problem, problem_handler)
 
 

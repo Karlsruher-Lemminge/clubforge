@@ -8,17 +8,18 @@ import {
   CHANGE_FIELD,
   CHANGE_OP,
   CONFLICT_KIND,
+  dateLocale,
   fmtDay,
-  fmtReportValue,
   fmtTime,
   LOGIN_REJECTION,
+  type Locale,
   RUN_STATUS,
-  runSummary,
   type SourceConfig,
   type SourceKind,
   type SourceState,
   type SyncConflict,
   type SyncRun,
+  type SyncStats,
 } from '@clubforge/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
@@ -26,14 +27,52 @@ import { Platform, View } from 'react-native';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useIsClubAdmin, useMemberSearch } from '../../src/data';
-import { errorText } from '../../src/online';
+import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Button, Chip, DetailScreen, EmptyState, Group, ListRow, Loading, Section, Segmented, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 const BASE = '/api/v1/admin/member-source';
-const when = (iso: string | null) => (iso ? `${fmtDay(iso)}, ${fmtTime(iso)} Uhr` : '–');
+
+type Tr = ReturnType<typeof useI18n>['t'];
+
+function whenUhr(iso: string | null, tr: Tr, locale: Locale): string {
+  if (!iso) return '–';
+  const dl = dateLocale(locale);
+  return tr('admin.whenUhr', { day: fmtDay(iso, dl), time: fmtTime(iso, dl) });
+}
+
+function reportValue(v: unknown, tr: Tr): string {
+  if (v === null || v === undefined || v === '') return '–';
+  if (Array.isArray(v)) return v.length ? v.map((x) => reportValue(x, tr)).join(', ') : '–';
+  if (v === 'active' || v === 'inactive') return tr(`admin.ms.value.${v}`);
+  return String(v);
+}
+
+function summaryText(s: SyncStats, tr: Tr): string {
+  const parts: string[] = [];
+  const add = (n: number | undefined, key: 'new' | 'updated' | 'deactivated' | 'reactivated') => {
+    if (n) parts.push(tr(`admin.ms.stat.${key}`, { count: n }));
+  };
+  add(s.new, 'new');
+  add(s.updated, 'updated');
+  add(s.deactivated, 'deactivated');
+  add(s.reactivated, 'reactivated');
+  if (s.conflicts) parts.push(tr('admin.ms.stat.conflicts', { count: s.conflicts }));
+  if (!parts.length) return s.records === undefined ? '' : tr('admin.ms.stat.none');
+  return parts.join(', ');
+}
+
+function runStatusLabel(status: SyncRun['status'], tr: Tr): string {
+  return tr(`admin.ms.runStatus.${status}`, undefined, RUN_STATUS[status]);
+}
+
+function kindHelp(kind: SourceKind, members: string, tr: Tr): string {
+  if (kind === 'none') return tr('admin.ms.kindHelp.none', { members });
+  if (kind === 'csv') return tr('admin.ms.kindHelp.csv', { members });
+  return tr('admin.ms.kindHelp.easy');
+}
 
 /** Datei wählen (nur Web); auf dem Handy bleibt das Einfügen ins Textfeld. */
 function pickFile(): Promise<string | null> {
@@ -61,6 +100,8 @@ function download(name: string, content: string) {
 
 export default function MemberSourceAdmin() {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const errorText = useErrorText();
   const g = useTerms();
   const { member: M, department: D } = useAllTerms();
   const { auth } = useSession();
@@ -100,7 +141,7 @@ export default function MemberSourceAdmin() {
 
   useEffect(() => {
     if (admin) void load().then(reset).catch((e) => setError(errorText(e)));
-  }, [admin, load, reset]);
+  }, [admin, load, reset, errorText]);
 
   const act = async (fn: () => Promise<unknown>, ok?: string) => {
     setBusy(true);
@@ -124,12 +165,12 @@ export default function MemberSourceAdmin() {
       const { id } = await auth.apiSend<{ id: string }>('POST', `${BASE}/runs`, body);
       polling.current = id;
       setConfirm(false);
-      setDone(`${label} gestartet …`);
+      setDone(tr('admin.ms.started', { label }));
       for (let i = 0; i < 600 && polling.current === id; i++) {
         const r = await auth.apiGet<SyncRun>(`${BASE}/runs/${id}`);
         if (r.status !== 'queued' && r.status !== 'running') {
           setOpenRun(r);
-          setDone(`${label}: ${RUN_STATUS[r.status]}`);
+          setDone(tr('admin.ms.finished', { label, status: runStatusLabel(r.status, tr) }));
           break;
         }
         await new Promise((res) => setTimeout(res, 1000));
@@ -149,82 +190,79 @@ export default function MemberSourceAdmin() {
       const s = await auth.apiSend<SourceState>('PUT', BASE, { kind, config, ...(token.trim() ? { token: token.trim() } : {}) });
       setState(s);
       reset(s);
-    }, 'Gespeichert. Vor dem nächsten Abgleich ist ein Probelauf nötig.');
+    }, tr('admin.ms.saved'));
 
   if (!admin)
     return (
-      <DetailScreen testID="member-source-admin" title="Mitgliederquelle" back="/admin">
-        <EmptyState>Diese Seite ist nur für Vereins-Admins.</EmptyState>
+      <DetailScreen testID="member-source-admin" title={tr('admin.ms.title')} back="/admin">
+        <EmptyState>{tr('admin.adminsOnly')}</EmptyState>
       </DetailScreen>
     );
 
   if (!state)
     return (
-      <DetailScreen testID="member-source-admin" title="Mitgliederquelle" back="/admin">
-        {error ? <Text testID="ms-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : <Loading />}
+      <DetailScreen testID="member-source-admin" title={tr('admin.ms.title')} back="/admin">
+        {error ? <Text testID="ms-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : <Loading label={tr('common.loading')} />}
       </DetailScreen>
     );
 
   const latestDry = state.runs.find((r) => r.can_apply);
   const stats = openRun?.stats;
   const mustConfirm = !!(openRun && openRun.dry_run && stats?.would_abort);
+  const dryLabel = tr('admin.ms.label.dry');
+  const applyLabel = tr('admin.ms.label.apply');
+  const syncLabel = tr('admin.ms.label.sync');
 
   return (
     <DetailScreen
       testID="member-source-admin"
-      title="Mitgliederquelle"
-      subtitle={`Woher die ${M.other} kommen: Name, Status, Adressen und ${D.other} pflegt die Quelle, nicht die App.`}
+      title={tr('admin.ms.title')}
+      subtitle={tr('admin.ms.subtitle', { members: M.other, departments: D.other })}
       back="/admin"
     >
       <View style={{ maxWidth: 820, gap: 20 }}>
         {error ? <Text testID="ms-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
         {done ? <Text testID="ms-done" style={{ fontSize: FS.sm, color: t.text }}>{done}</Text> : null}
 
-        <Section title="Quelle" testID="ms-source">
+        <Section title={tr('admin.ms.source')} testID="ms-source">
           <Segmented
             value={kind}
             onChange={setKind}
             options={[
-              { key: 'none', label: 'Keine', testID: 'ms-kind-none' },
-              { key: 'csv', label: 'CSV-Datei', testID: 'ms-kind-csv' },
-              { key: 'easyverein', label: 'easyVerein', testID: 'ms-kind-easyverein' },
+              { key: 'none', label: tr('admin.ms.kind.none'), testID: 'ms-kind-none' },
+              { key: 'csv', label: tr('admin.ms.kind.csv'), testID: 'ms-kind-csv' },
+              { key: 'easyverein', label: tr('admin.ms.kind.easyverein'), testID: 'ms-kind-easyverein' },
             ]}
           />
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>
-            {kind === 'none'
-              ? `${M.other} kommen nur über die Verwaltung (Einladung oder durch die Technik).`
-              : kind === 'csv'
-                ? `Die Datei enthält alle ${M.other}. Wer fehlt, wird deaktiviert; mehr als 5 % nur nach Bestätigung.`
-                : 'Stündlicher Abgleich mit easyVerein. Das Token erneuert der Server selbst, bevor es abläuft.'}
-          </Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{kindHelp(kind, M.other, tr)}</Text>
           {kind === 'easyverein' ? (
             <>
               <TextField
                 testID="ms-token"
-                label="API-Token"
+                label={tr('admin.ms.token')}
                 help={
                   state.has_token
-                    ? `Gespeichert seit ${when(state.token_set_at)}; leer lassen, um es zu behalten.`
+                    ? tr('admin.ms.tokenKeep', { when: whenUhr(state.token_set_at, tr, locale) })
                     : // ohne Token (noch nie gesetzt oder mit einer neuen easyVerein-Adresse verworfen) geht kein Abgleich
-                      'Kein Token gespeichert, ein neues ist nötig (auch nach einer neuen easyVerein-Adresse). In easyVerein unter Einstellungen › API erzeugen.'
+                      tr('admin.ms.tokenMissing')
                 }
                 value={token}
                 onChangeText={setToken}
                 secureTextEntry
                 autoCapitalize="none"
               />
-              <TextField testID="ms-workspace" label="Zusatzfeld mit Workspace-Adresse (optional)" value={workspace} onChangeText={setWorkspace} maxLength={200} />
+              <TextField testID="ms-workspace" label={tr('admin.ms.workspace')} value={workspace} onChangeText={setWorkspace} maxLength={200} />
             </>
           ) : null}
           {kind !== 'none' ? (
             <>
               <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{D.other}</Text>
-              <Text style={{ fontSize: FS.sm, color: t.muted }}>Gruppe bzw. Abteilung in der Quelle (Name oder Kürzel) → {D.one} im Verein. {g.other} {D.the.gen} folgen automatisch.</Text>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.ms.mapHint', { department: D.one, groups: g.other, deptGen: D.the.gen })}</Text>
               {mapping.map(([key, dept], i) => (
                 <View key={i} style={{ gap: 6 }}>
                   <TextField
                     testID={`ms-map-key-${i}`}
-                    label={`Gruppe ${i + 1}`}
+                    label={tr('admin.ms.groupN', { n: i + 1 })}
                     value={key}
                     onChangeText={(v) => setMapping(mapping.map((m, j) => (j === i ? [v, m[1]] : m)))}
                     maxLength={200}
@@ -233,38 +271,38 @@ export default function MemberSourceAdmin() {
                     {state.departments.map((d) => (
                       <Chip key={d.id} label={d.name} selected={dept === d.id} onPress={() => setMapping(mapping.map((m, j) => (j === i ? [m[0], d.id] : m)))} />
                     ))}
-                    <Chip label="Entfernen" onPress={() => setMapping(mapping.filter((_, j) => j !== i))} />
+                    <Chip label={tr('admin.remove')} onPress={() => setMapping(mapping.filter((_, j) => j !== i))} />
                   </View>
                 </View>
               ))}
-              <Button testID="ms-map-add" kind="secondary" label="Zuordnung hinzufügen" onPress={() => setMapping([...mapping, ['', '']])} />
+              <Button testID="ms-map-add" kind="secondary" label={tr('admin.ms.mapAdd')} onPress={() => setMapping([...mapping, ['', '']])} />
               <SwitchRow
                 testID="ms-provision"
-                label="Anmeldung vorbereiten (Zitadel)"
-                help={`Legt für jedes ${M.one} ein Konto mit der Adresse höchster Priorität an, sperrt es beim Austritt und entsperrt es beim Wiedereintritt.`}
+                label={tr('admin.ms.provision')}
+                help={tr('admin.ms.provisionHelp', { member: M.one })}
                 value={provision}
                 onChange={setProvision}
               />
               {provision ? (
-                <SwitchRow testID="ms-invite" label="Einladung per Mail an neue Konten" help="Link zum Einrichten von Passkey oder Passwort. Braucht SMTP in Zitadel." value={invite} onChange={setInvite} />
+                <SwitchRow testID="ms-invite" label={tr('admin.ms.invite')} help={tr('admin.ms.inviteHelp')} value={invite} onChange={setInvite} />
               ) : null}
             </>
           ) : null}
-          <Button testID="ms-save" label="Speichern" disabled={busy} onPress={() => void save()} />
+          <Button testID="ms-save" label={tr('common.save')} disabled={busy} onPress={() => void save()} />
         </Section>
 
         {state.kind !== 'none' ? (
-          <Section title="Abgleich" testID="ms-run">
+          <Section title={tr('admin.ms.run')} testID="ms-run">
             {state.kind === 'csv' ? (
               <>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {Platform.OS === 'web' ? (
                     <>
-                      <Button testID="ms-csv-pick" kind="secondary" label="Datei wählen" onPress={() => void pickFile().then((c) => c !== null && setCsv(c))} />
+                      <Button testID="ms-csv-pick" kind="secondary" label={tr('admin.ms.pick')} onPress={() => void pickFile().then((c) => c !== null && setCsv(c))} />
                       <Button
                         testID="ms-csv-template"
                         kind="ghost"
-                        label="Vorlage herunterladen"
+                        label={tr('admin.ms.template')}
                         onPress={() => void act(async () => {
                           const tpl = await auth.apiGet<{ filename: string; content: string }>(`${BASE}/csv-template`);
                           download(tpl.filename, tpl.content);
@@ -275,23 +313,23 @@ export default function MemberSourceAdmin() {
                 </View>
                 <TextField
                   testID="ms-csv"
-                  label="Inhalt der CSV-Datei"
-                  help="Spalten: externe_id; vorname; nachname; status; eintrittsjahr; email; email_2; abteilungen (mit | getrennt)"
+                  label={tr('admin.ms.csv')}
+                  help={tr('admin.ms.csvHelp')}
                   value={csv}
                   onChangeText={setCsv}
                   multiline
                   autoCapitalize="none"
                 />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  <Button testID="ms-dry-run" label="Probelauf" disabled={busy || !csv.trim()} onPress={() => void start({ dry_run: true, csv }, 'Probelauf')} />
+                  <Button testID="ms-dry-run" label={dryLabel} disabled={busy || !csv.trim()} onPress={() => void start({ dry_run: true, csv }, dryLabel)} />
                   {latestDry ? (
                     <Button
                       testID="ms-apply"
                       kind="secondary"
-                      label={`Probelauf vom ${when(latestDry.created_at)} übernehmen`}
+                      label={tr('admin.ms.apply', { when: whenUhr(latestDry.created_at, tr, locale) })}
                       disabled={busy || (latestDry.stats.would_abort && !(confirm && openRun?.id === latestDry.id))}
                       onPress={() =>
-                        void start({ dry_run: false, from_run: latestDry.id, confirm_deactivations: confirm && openRun?.id === latestDry.id ? latestDry.stats.deactivated : null }, 'Übernahme')
+                        void start({ dry_run: false, from_run: latestDry.id, confirm_deactivations: confirm && openRun?.id === latestDry.id ? latestDry.stats.deactivated : null }, applyLabel)
                       }
                     />
                   ) : null}
@@ -301,19 +339,19 @@ export default function MemberSourceAdmin() {
               <>
                 <SwitchRow
                   testID="ms-enabled"
-                  label="Stündlich abgleichen"
-                  help={state.can_enable || state.enabled ? 'Läuft im Hintergrund; Konflikte und Fehler melden sich in der Glocke.' : 'Erst nach einem erfolgreichen Probelauf mit dieser Konfiguration.'}
+                  label={tr('admin.ms.hourly')}
+                  help={state.can_enable || state.enabled ? tr('admin.ms.hourlyOn') : tr('admin.ms.hourlyOff')}
                   value={state.enabled}
                   onChange={(v) => void act(async () => setState(await auth.apiSend<SourceState>('POST', `${BASE}/enable`, { enabled: v })))}
                 />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  <Button testID="ms-dry-run" label="Probelauf" disabled={busy || !state.has_token} onPress={() => void start({ dry_run: true }, 'Probelauf')} />
+                  <Button testID="ms-dry-run" label={dryLabel} disabled={busy || !state.has_token} onPress={() => void start({ dry_run: true }, dryLabel)} />
                   <Button
                     testID="ms-sync-now"
                     kind="secondary"
-                    label="Jetzt abgleichen"
+                    label={tr('admin.ms.syncNow')}
                     disabled={busy || !state.enabled}
-                    onPress={() => void start({ dry_run: false, confirm_deactivations: confirm && openRun?.dry_run ? openRun.stats.deactivated : null }, 'Abgleich')}
+                    onPress={() => void start({ dry_run: false, confirm_deactivations: confirm && openRun?.dry_run ? openRun.stats.deactivated : null }, syncLabel)}
                   />
                 </View>
               </>
@@ -321,8 +359,8 @@ export default function MemberSourceAdmin() {
             {mustConfirm ? (
               <SwitchRow
                 testID="ms-confirm"
-                label={`Ich bestätige ${stats?.deactivated} Deaktivierungen`}
-                help={`Löschschutz: Erlaubt sind ohne Bestätigung ${stats?.deactivate_limit} (5 % der ${stats?.active_before} aktiven ${M.other}).`}
+                label={tr('admin.ms.confirm', { count: stats?.deactivated ?? 0 })}
+                help={tr('admin.ms.confirmHelp', { limit: stats?.deactivate_limit ?? 0, before: stats?.active_before ?? 0, members: M.other })}
                 value={confirm}
                 onChange={setConfirm}
               />
@@ -333,15 +371,15 @@ export default function MemberSourceAdmin() {
         {openRun ? <RunReport run={openRun} /> : null}
 
         {state.runs.length ? (
-          <Section title="Letzte Läufe" testID="ms-runs">
+          <Section title={tr('admin.ms.runs')} testID="ms-runs">
             <Group>
               {state.runs.map((r) => (
                 <ListRow
                   key={r.id}
                   testID={`ms-run-${r.id}`}
-                  title={`${r.dry_run ? 'Probelauf' : r.trigger === 'schedule' ? 'Abgleich (stündlich)' : 'Abgleich'} · ${when(r.created_at)}`}
-                  subtitle={r.error ?? runSummary(r.stats)}
-                  trailing={<StatusPill label={RUN_STATUS[r.status]} color={r.status === 'ok' ? t.going : r.status === 'queued' || r.status === 'running' ? t.muted : t.danger} />}
+                  title={runTitle(r, tr, locale)}
+                  subtitle={r.error ?? summaryText(r.stats, tr)}
+                  trailing={<StatusPill label={runStatusLabel(r.status, tr)} color={r.status === 'ok' ? t.going : r.status === 'queued' || r.status === 'running' ? t.muted : t.danger} />}
                   onPress={() => void act(() => showRun(r.id))}
                 />
               ))}
@@ -349,14 +387,14 @@ export default function MemberSourceAdmin() {
           </Section>
         ) : null}
 
-        <Section title={`Konflikte${conflicts.length ? ` (${conflicts.length})` : ''}`} testID="ms-conflicts">
+        <Section title={conflicts.length ? tr('admin.ms.conflictsCount', { count: conflicts.length }) : tr('admin.ms.conflicts')} testID="ms-conflicts">
           {conflicts.length === 0 ? (
-            <Text style={{ fontSize: FS.md, color: t.muted }}>Keine offenen Konflikte.</Text>
+            <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.ms.noConflicts')}</Text>
           ) : (
             conflicts.map((c) => <ConflictRow key={c.id} c={c} busy={busy} onResolve={(member, reason) => act(async () => {
               await auth.apiSend('POST', `${BASE}/conflicts/${c.id}/resolve`, { member_id: member, reason });
               await load();
-            }, 'Zuordnung gespeichert.')} />)
+            }, tr('admin.ms.resolved'))} />)
           )}
         </Section>
       </View>
@@ -364,40 +402,49 @@ export default function MemberSourceAdmin() {
   );
 }
 
+function runTitle(r: SyncRun, tr: Tr, locale: Locale): string {
+  const when = whenUhr(r.created_at, tr, locale);
+  if (r.dry_run) return tr('admin.ms.runTitle.dry', { when });
+  if (r.trigger === 'schedule') return tr('admin.ms.runTitle.scheduled', { when });
+  return tr('admin.ms.runTitle.manual', { when });
+}
+
 function RunReport({ run }: { run: SyncRun }) {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
   const D = useAllTerms().department;
   const s = run.stats;
   const rep = run.report ?? {};
+  const status = runStatusLabel(run.status, tr);
+  const summary = s.records === undefined ? status : tr('admin.ms.summary', { status, records: s.records, summary: summaryText(s, tr) });
+  const provisioning = rep.provisioning;
   return (
-    <Section title={`${run.dry_run ? 'Vorschau' : 'Bericht'} vom ${when(run.created_at)}`} testID="ms-report">
-      <Text testID="ms-report-summary" style={{ fontSize: FS.md, color: t.text }}>
-        {RUN_STATUS[run.status]}
-        {s.records !== undefined ? ` · ${s.records} Datensätze · ${runSummary(s)}` : ''}
-      </Text>
+    <Section title={tr(run.dry_run ? 'admin.ms.preview' : 'admin.ms.report', { when: whenUhr(run.created_at, tr, locale) })} testID="ms-report">
+      <Text testID="ms-report-summary" style={{ fontSize: FS.md, color: t.text }}>{summary}</Text>
       {run.error ? <Text testID="ms-report-error" style={{ fontSize: FS.sm, color: t.danger }}>{run.error}</Text> : null}
       {s.would_abort && run.dry_run ? (
         <Text testID="ms-report-guard" style={{ fontSize: FS.sm, color: t.danger }}>
-          Löschschutz: {s.deactivated} Deaktivierungen, erlaubt sind {s.deactivate_limit}. Übernehmen nur mit Bestätigung.
+          {tr('admin.ms.guard', { deactivated: s.deactivated ?? 0, limit: s.deactivate_limit ?? 0 })}
         </Text>
       ) : null}
       {rep.unmapped_groups?.length ? (
-        <Text style={{ fontSize: FS.sm, color: t.muted }}>Ohne Zuordnung zu {D.a.dat}: {rep.unmapped_groups.join(', ')}</Text>
+        <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.ms.unmapped', { dept: D.a.dat, groups: rep.unmapped_groups.join(', ') })}</Text>
       ) : null}
       {rep.errors?.length ? (
         <Group>
           {rep.errors.slice(0, 50).map((e, i) => (
-            <ListRow key={i} testID={`ms-report-err-${i}`} chevron={false} title={e.line ? `Zeile ${e.line}` : 'Fehler'} subtitle={e.error} />
+            <ListRow key={i} testID={`ms-report-err-${i}`} chevron={false} title={e.line ? tr('admin.ms.line', { line: e.line }) : tr('admin.ms.error')} subtitle={e.error} />
           ))}
         </Group>
       ) : null}
       {(['deactivate', 'reactivate', 'new', 'update'] as const).map((op) => {
         const list = (rep.changes ?? []).filter((c) => c.op === op);
         if (!list.length) return null;
+        const opLabel = tr(`admin.ms.op.${op}`, undefined, CHANGE_OP[op]);
         return (
           <View key={op} style={{ gap: 6 }} testID={`ms-report-${op}`}>
             <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>
-              {CHANGE_OP[op]} ({list.length})
+              {opLabel} ({list.length})
             </Text>
             <Group>
               {list.slice(0, 50).map((c) => (
@@ -407,56 +454,79 @@ function RunReport({ run }: { run: SyncRun }) {
                   title={c.name}
                   subtitle={Object.entries(c.fields)
                     .filter(([k]) => k !== 'status')
-                    .map(([k, [a, b]]) => `${CHANGE_FIELD[k] ?? k}: ${op === 'new' ? fmtReportValue(b) : `${fmtReportValue(a)} → ${fmtReportValue(b)}`}`)
+                    .map(([k, [a, b]]) => `${tr(`admin.ms.field.${k}`, undefined, CHANGE_FIELD[k] ?? k)}: ${op === 'new' ? reportValue(b, tr) : `${reportValue(a, tr)} → ${reportValue(b, tr)}`}`)
                     .join(' · ')}
-                  trailing={<StatusPill label={CHANGE_OP[op]} color={op === 'deactivate' ? t.danger : op === 'new' ? t.going : t.muted} />}
+                  trailing={<StatusPill label={opLabel} color={op === 'deactivate' ? t.danger : op === 'new' ? t.going : t.muted} />}
                 />
               ))}
             </Group>
-            {list.length > 50 ? <Text style={{ fontSize: FS.sm, color: t.muted }}>… und {list.length - 50} weitere</Text> : null}
+            {list.length > 50 ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.ms.more', { count: list.length - 50 })}</Text> : null}
           </View>
         );
       })}
-      {rep.changes_truncated ? <Text style={{ fontSize: FS.sm, color: t.muted }}>Bericht gekürzt: {rep.changes_truncated} weitere Änderungen</Text> : null}
-      {rep.provisioning ? (
+      {rep.changes_truncated ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.ms.truncated', { count: rep.changes_truncated })}</Text> : null}
+      {provisioning ? (
         <Text style={{ fontSize: FS.sm, color: t.muted }}>
-          Zitadel: {rep.provisioning.created} angelegt, {rep.provisioning.linked} verknüpft, {rep.provisioning.email_updated} Adressen geändert, {rep.provisioning.locked} gesperrt,{' '}
-          {rep.provisioning.unlocked} entsperrt{rep.provisioning.errors.length ? `, ${rep.provisioning.errors.length} Fehler` : ''}
+          {provisioning.errors.length
+            ? tr('admin.ms.provisioningErrors', {
+                created: provisioning.created,
+                linked: provisioning.linked,
+                emailUpdated: provisioning.email_updated,
+                locked: provisioning.locked,
+                unlocked: provisioning.unlocked,
+                errors: provisioning.errors.length,
+              })
+            : tr('admin.ms.provisioning', {
+                created: provisioning.created,
+                linked: provisioning.linked,
+                emailUpdated: provisioning.email_updated,
+                locked: provisioning.locked,
+                unlocked: provisioning.unlocked,
+              })}
         </Text>
       ) : null}
     </Section>
   );
 }
 
+function rejectionText(detail: string | null | undefined, tr: Tr): string {
+  if (detail === 'not_member' || detail === 'member_conflict') return tr(`admin.ms.rejection.${detail}`);
+  return LOGIN_REJECTION[detail ?? ''] ?? detail ?? '';
+}
+
 function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; onResolve: (member: string, reason: string) => Promise<void> }) {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
   const M = useAllTerms().member;
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [member, setMember] = useState<{ id: string; name: string } | null>(null);
   const [reason, setReason] = useState('');
   const { data: found } = useMemberSearch(search.trim());
-  const detail = c.kind === 'login_rejected' ? `${c.email ?? 'ohne Adresse'}: ${LOGIN_REJECTION[c.detail ?? ''] ?? c.detail ?? ''}` : (c.detail ?? '');
+  const detail = c.kind === 'login_rejected' ? `${c.email ?? tr('admin.ms.noEmail')}: ${rejectionText(c.detail, tr)}` : (c.detail ?? '');
+  const names = c.members.map((m) => m.name).join(', ');
+  const when = whenUhr(c.first_seen_at, tr, locale);
+  const subtitle = names ? tr('admin.ms.sinceMembers', { detail, members: names, when }) : tr('admin.ms.since', { detail, when });
   return (
     <View style={{ gap: 8, borderBottomWidth: 1, borderColor: t.border, paddingBottom: 12 }} testID={`ms-conflict-${c.id}`}>
       <ListRow
         chevron={false}
-        title={CONFLICT_KIND[c.kind]}
-        subtitle={`${detail}${c.members.length ? ` · ${c.members.map((m) => m.name).join(', ')}` : ''} · seit ${when(c.first_seen_at)}`}
-        trailing={c.resolvable ? <Button testID={`ms-conflict-open-${c.id}`} kind="secondary" label="Zuordnen" onPress={() => setOpen(!open)} /> : undefined}
+        title={tr(`admin.ms.kindLabel.${c.kind}`, undefined, CONFLICT_KIND[c.kind])}
+        subtitle={subtitle}
+        trailing={c.resolvable ? <Button testID={`ms-conflict-open-${c.id}`} kind="secondary" label={tr('admin.ms.assign')} onPress={() => setOpen(!open)} /> : undefined}
       />
       {open ? (
         <View style={{ gap: 8 }}>
-          <TextField testID={`ms-conflict-search-${c.id}`} label={`${M.one} suchen`} value={search} onChangeText={setSearch} maxLength={80} />
+          <TextField testID={`ms-conflict-search-${c.id}`} label={tr('admin.ms.searchMember', { member: M.one })} value={search} onChangeText={setSearch} maxLength={80} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {(search.trim().length >= 2 ? found.slice(0, 8) : []).map((m) => (
               <Chip key={m.id} label={m.display_name} selected={member?.id === m.id} onPress={() => setMember({ id: m.id, name: m.display_name })} />
             ))}
           </View>
-          <TextField testID={`ms-conflict-reason-${c.id}`} label="Begründung" help="Wird mit der Zuordnung protokolliert." value={reason} onChangeText={setReason} maxLength={300} />
+          <TextField testID={`ms-conflict-reason-${c.id}`} label={tr('admin.ms.reason')} help={tr('admin.ms.reasonHelp')} value={reason} onChangeText={setReason} maxLength={300} />
           <Button
             testID={`ms-conflict-resolve-${c.id}`}
-            label={member ? `Anmeldung ${member.name} zuordnen` : `${M.one} wählen`}
+            label={member ? tr('admin.ms.assignNamed', { name: member.name }) : tr('admin.ms.choose', { member: M.one })}
             disabled={busy || !member || reason.trim().length < 3}
             onPress={() => member && void onResolve(member.id, reason.trim())}
           />

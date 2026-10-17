@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="{{ lang|default('de') }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -31,7 +31,7 @@
 <p class="club">{{ club }}</p>
 {% block content %}{% endblock %}
 <p class="note">
-  <a href="{{ privacy_url }}">Datenschutz</a> · <a href="{{ deletion_url }}">Konto und Daten löschen</a>{% if imprint %} · <a href="{{ imprint }}">Impressum</a>{% endif %}
+  <a href="{{ privacy_url }}">{{ privacy_label|default('Datenschutz') }}</a> · <a href="{{ deletion_url }}">{{ deletion_label|default('Konto und Daten löschen') }}</a>{% if imprint %} · <a href="{{ imprint }}">{{ imprint_label|default('Impressum') }}</a>{% endif %}
 </p>
 </div>
 </main>

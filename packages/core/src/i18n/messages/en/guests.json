@@ -1,0 +1,18 @@
+{
+  "remove": "Remove {name}",
+  "name": "Guest name",
+  "note": "Note (optional)",
+  "notePlaceholder": "e.g. trial session",
+  "add": "Add guest",
+  "addShort": "+ Guest",
+  "limit": {
+    "one": "At most one guest per RSVP.",
+    "other": "At most {count} guests per RSVP."
+  },
+  "of": "Guest of {host}",
+  "formerMember": "a former member",
+  "count": {
+    "one": "1 guest",
+    "other": "{count} guests"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "calendar": "Calendar",
+  "chats": "Chats",
+  "profile": "Profile",
+  "search": "Search",
+  "notifications": "Notifications",
+  "admin": "Admin",
+  "logout": "Sign out",
+  "offline": "offline",
+  "syncing": "syncing …",
+  "sending": "sending {count}",
+  "synced": "up to date",
+  "syncLabel": "Sync: {label}",
+  "unread": "{label}, {count} unread",
+  "switchClub": "{name}, switch club",
+  "closeHint": "Tap to close",
+  "dismissHint": "Dismisses the notice",
+  "updateBanner": "Please update the app: this club requires at least version {min}. Not everything works until then.",
+  "offlineBanner": "Offline – you are seeing the last saved state. RSVPs and messages will be sent once you are back online."
+}

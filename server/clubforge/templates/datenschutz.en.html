@@ -1,0 +1,55 @@
+{% extends "legal_base.html" %}
+{% block title %}Privacy{% endblock %}
+{% block heading %}Privacy in the app{% endblock %}
+{% block content %}
+<p>These notes apply to the club’s app and web app at {{ host }}. They supplement the club’s privacy
+information about membership.</p>
+
+<h2>Who is responsible</h2>
+<p>{{ club }}<br>{{ address }}<br>
+Contact for privacy questions: {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}{{ contact }}{% endif %}</p>
+
+<h2>Which data, and why</h2>
+<table>
+  <tr><th>Data</th><th>Purpose</th><th>Legal basis</th></tr>
+  <tr><td>Name, email addresses, status and departments from the membership register</td><td>Sign-in, directory, groups</td><td>Membership (Art. 6 (1) (b) GDPR)</td></tr>
+  <tr><td>Events, responses, rides, messages, polls, news</td><td>Organising training and club life</td><td>Membership (Art. 6 (1) (b) GDPR)</td></tr>
+  <tr><td>Optional profile details (for example phone, birthday)</td><td>Contact among members</td><td>Consent per field, withdrawable at any time (Art. 6 (1) (a) GDPR)</td></tr>
+  <tr><td>Push notifications</td><td>Notices on the device</td><td>Consent via the device permission</td></tr>
+  <tr><td>Sessions, devices, log of administration actions</td><td>Security and accountability</td><td>Legitimate interest (Art. 6 (1) (f) GDPR)</td></tr>
+</table>
+<p>There is no tracking and no advertising.</p>
+
+<h2>Who sees the data</h2>
+<ul>
+  <li>Members see what belongs to their groups, events and conversations. Optional profile details are visible only
+    to the people you choose for each field.</li>
+  <li>If an open group has turned on the event preview, every member of the club sees the title, time and cancellation
+    of its events for the next 90 days, not the place, the description or who is going.</li>
+  <li>Admins of the club or of a group, as far as their task requires (for example reviewing reports).</li>
+  <li>The server is operated for the club [name of the hosting provider, server location]; there is a data-processing
+    agreement with the provider.</li>
+  <li>For push notifications the services of Apple, Google or Mozilla receive a device address and a short text.</li>
+</ul>
+
+<h2>How long</h2>
+<ul>
+  <li>After leaving: access is blocked at once and anonymised after 30 days (name, profile, addresses, settings,
+    groups, future responses and rides). Messages stay without the name, and without the content if you ask for that.</li>
+  <li>Bell 90 days, deleted messages 30 days, responses 24 months after the event (only counts after that),
+    reports 12 months after they are closed, the administration log 2 years, sessions 90 days after they expire,
+    backups 30 days.</li>
+</ul>
+
+<h2>Your rights</h2>
+<ul>
+  <li><strong>Access and data portability:</strong> in the app under Profile › Download my data (ZIP with JSON).</li>
+  <li><strong>Rectification:</strong> profile details yourself in the app; name and address through the club’s membership register.</li>
+  <li><strong>Erasure:</strong> see <a href="{{ deletion_url }}">Delete account and data</a>.</li>
+  <li><strong>Withdrawal:</strong> permissions and notifications at any time in the profile.</li>
+  <li><strong>Complaint</strong> to a data-protection supervisory authority, for example that of the state where the club has its seat.</li>
+</ul>
+
+<p class="note">Standard text of the clubforge software. The club fills in the items in square brackets or points
+to its own page.</p>
+{% endblock %}

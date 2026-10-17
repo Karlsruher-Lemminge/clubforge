@@ -1,8 +1,9 @@
 /** Aussehen des aktiven Vereins: aus dem Manifest, sonst aus der Build-Konfiguration (`CLUB`). */
-import { CLUBFORGE_COLORS, type ClubManifest, DEFAULT_COLORS, DEFAULT_GROUP, type GroupTerms, groupTerms, groupTermsOf, type ThemeColors } from '@clubforge/core';
-import { createContext, type ReactNode, useContext } from 'react';
+import { CLUBFORGE_COLORS, type ClubManifest, DEFAULT_COLORS, DEFAULT_GROUP, type GroupTerms, groupTerms, groupTermsOf, type TermLocale, type ThemeColors } from '@clubforge/core';
+import { createContext, type ReactNode, useContext, useMemo } from 'react';
 
 import { CLUB } from '../config';
+import { useI18n } from '../i18n';
 
 export interface Branding {
   name: string;
@@ -34,21 +35,36 @@ export const CLUBFORGE_BRANDING: Branding = {
   clubforge: true,
 };
 
-export function brandingOf(m: ClubManifest | null): Branding {
-  if (!m) return DEFAULT_BRANDING;
+export function brandingOf(m: ClubManifest | null, locale: TermLocale = 'de'): Branding {
+  const terms = locale === 'de' && !m ? DEFAULT_BRANDING.terms : groupTermsOf(m, DEFAULT_GROUP, locale);
+  if (!m) return locale === 'de' ? DEFAULT_BRANDING : { ...DEFAULT_BRANDING, terms };
   return {
     name: m.club.name,
     logo: m.club.logo ?? m.club.wordmark.dark,
     colors: m.theme,
-    terms: groupTermsOf(m),
+    terms,
   };
+}
+
+/** clubforge-Marke in der gewählten Sprache. Ohne Argument bleibt sie Deutsch, wie `CLUBFORGE_BRANDING`. */
+export function clubforgeBranding(locale: TermLocale = 'de'): Branding {
+  if (locale === 'de') return CLUBFORGE_BRANDING;
+  return { ...CLUBFORGE_BRANDING, terms: groupTermsOf(null, DEFAULT_GROUP, locale) };
+}
+
+/** Folgt der Sprache. Aufruf ohne Bedingung, auch wenn `m` noch null ist. */
+export function useBrandingOf(m: ClubManifest | null): Branding {
+  const { locale } = useI18n();
+  return brandingOf(m, locale);
 }
 
 export const BrandingContext = createContext<Branding>(DEFAULT_BRANDING);
 
 /** Setzt das clubforge-Design für den Teilbaum, auch wenn darüber ein Verein aktiv ist. */
 export function ClubforgeScope({ children }: { children: ReactNode }) {
-  return <BrandingContext.Provider value={CLUBFORGE_BRANDING}>{children}</BrandingContext.Provider>;
+  const { locale } = useI18n();
+  const value = useMemo(() => clubforgeBranding(locale), [locale]);
+  return <BrandingContext.Provider value={value}>{children}</BrandingContext.Provider>;
 }
 
 export const useBranding = () => useContext(BrandingContext);

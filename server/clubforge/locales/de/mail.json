@@ -1,0 +1,15 @@
+{
+  "because": "Du bekommst diese Mail, weil für „{rule}“ die Mail-Benachrichtigung an ist.",
+  "settings": "Einstellungen ändern",
+  "unsubscribe": "Diese Mails abbestellen",
+  "more": " … weiter in der App",
+  "digest_because": "Du bekommst diese Zusammenfassung, weil die Mail-Zusammenfassung an ist.",
+  "unsub_title": "Mails abbestellen",
+  "unsub_question": "Keine Mails mehr zu „{label}“?",
+  "unsub_button": "Abbestellen",
+  "unsub_done": "Abgemeldet: {label}",
+  "unsub_other": "Alle anderen Mails stellst du in der App unter Profil › Benachrichtigungen ein.",
+  "unsub_change": "Du kannst das jederzeit in der App unter Profil › Benachrichtigungen ändern.",
+  "digest_label": "Mail-Zusammenfassung",
+  "forced": "Mails zu Neuigkeiten, die der Verein als „Wichtig“ markiert, gehen an alle in der Zielgruppe und lassen sich nicht abbestellen."
+}

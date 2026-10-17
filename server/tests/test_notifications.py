@@ -981,6 +981,14 @@ def test_quiet_hours_command(client, owner):
     assert row.id == stable("member_setting", MIA)
 
 
+def test_member_locale_command(client, owner):
+    assert cmd(client, MIA, "member_locale.set", {"locale": "fr"}).status_code == 422
+    ok(cmd(client, MIA, "member_locale.set", {"locale": "en"}))
+    assert one(owner, "SELECT locale FROM member_setting WHERE member_id = :m", m=MIA).locale == "en"
+    ok(cmd(client, MIA, "member_locale.set", {"locale": "de"}))
+    assert one(owner, "SELECT locale FROM member_setting WHERE member_id = :m", m=MIA).locale == "de"
+
+
 def test_notify_level_command(client, owner, rudel):
     chan = channel_of(owner, rudel)
 

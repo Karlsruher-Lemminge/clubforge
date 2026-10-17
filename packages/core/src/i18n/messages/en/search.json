@@ -1,0 +1,10 @@
+{
+  "term": "Search term",
+  "placeholder": "Search {events} and messages",
+  "needsConnection": "Search needs a connection.",
+  "unavailable": "Search is not available right now. Please try again in a moment.",
+  "running": "Searching …",
+  "empty": "Nothing found. Try another term.",
+  "news": "News item",
+  "message": "Message"
+}

@@ -1,16 +1,17 @@
 /** Profil einer Person (F-MEM-02): immer sichtbare Angaben, freigegebene Felder, Rudel und „Nachricht“. */
-import { type DisciplineOption, disciplinesOf, FIELD_LABEL, formatBirthday, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect } from '@clubforge/core';
+import { type DisciplineOption, disciplinesOf, formatBirthday, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
+import { useAllTerms, useClubConfig, useModule } from '../../src/club-config';
+import { useTerms } from '../../src/clubs/branding';
 import { useProfile, useReportedTargets } from '../../src/data';
+import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Avatar, Button, EmptyState, Group, ListRow, Loading, NavyHeader, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
-import { useAllTerms, useClubConfig, useModule } from '../../src/club-config';
-import { useTerms } from '../../src/clubs/branding';
 import { ReportDialog } from '../../src/ui/report';
 import { useTheme } from '../../src/ui/theme';
 
@@ -46,6 +47,7 @@ function linkOf(field: ProfileField, v: ProfileValues): string | null {
 export default function MemberProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
+  const { t: tr } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
   const db = usePowerSync();
@@ -74,7 +76,7 @@ export default function MemberProfile() {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         <NavyHeader onBack={back} />
-        <EmptyState>Dieses Profil gibt es nicht (mehr).</EmptyState>
+        <EmptyState>{tr('directory.notFound')}</EmptyState>
       </View>
     );
 
@@ -99,11 +101,11 @@ export default function MemberProfile() {
       </NavyHeader>
       <Screen>
         <View style={{ maxWidth: 720, gap: 20 }}>
-          {dm ? <Button testID="profile-message" label="Nachricht senden" onPress={() => void message()} /> : null}
+          {dm ? <Button testID="profile-message" label={tr('directory.sendMessage')} onPress={() => void message()} /> : null}
 
           {row.joined_year || row.departments || row.roles ? (
             <Group testID="profile-club">
-              {row.joined_year ? <ListRow testID="profile-since" title={`${terms.member.one} seit ${row.joined_year}`} /> : null}
+              {row.joined_year ? <ListRow testID="profile-since" title={tr('directory.memberSince', { member: terms.member.one, year: row.joined_year })} /> : null}
               {row.departments ? <ListRow testID="profile-departments" title={`${terms.department.other}: ${row.departments}`} /> : null}
               {row.roles ? (
                 <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 14 }]}>
@@ -125,16 +127,16 @@ export default function MemberProfile() {
                     onPress={() => router.push(`/rudel/${r.id}`)}
                     leading={<Avatar name={r.name} color={r.color} />}
                     title={r.name}
-                    trailing={r.role === 'admin' ? <StatusPill label="Admin" color={t.primary} /> : undefined}
+                    trailing={r.role === 'admin' ? <StatusPill label={tr('directory.admin')} color={t.primary} /> : undefined}
                   />
                 ))}
               </Group>
             </Section>
           ) : null}
 
-          <Section title="Weitere Angaben">
+          <Section title={tr('directory.more')}>
             {shown.length === 0 ? (
-              <Text testID="profile-no-fields" style={{ fontSize: FS.md, color: t.muted }}>{`${row.display_name} hat keine weiteren Angaben für dich freigegeben.`}</Text>
+              <Text testID="profile-no-fields" style={{ fontSize: FS.md, color: t.muted }}>{tr('directory.noFields', { name: row.display_name })}</Text>
             ) : (
               <Group>
                 {shown.map((f) => {
@@ -150,7 +152,7 @@ export default function MemberProfile() {
                           {fieldText(f, fields, disciplines)}
                         </Text>
                       }
-                      subtitle={FIELD_LABEL[f]}
+                      subtitle={tr(`directory.field.${f}`)}
                     />
                   );
                 })}
@@ -161,7 +163,7 @@ export default function MemberProfile() {
           <Button
             testID="profile-report"
             kind="ghost"
-            label={reported ? 'Profil gemeldet' : 'Profil melden'}
+            label={reported ? tr('directory.reported') : tr('directory.report')}
             disabled={reported}
             onPress={() => setReporting(true)}
           />
@@ -169,7 +171,7 @@ export default function MemberProfile() {
       </Screen>
       {reporting ? (
         <ReportDialog
-          target={{ type: 'member_profile', id, authorId: id, authorName: row.display_name, label: `Profil von ${row.display_name}` }}
+          target={{ type: 'member_profile', id, authorId: id, authorName: row.display_name, label: tr('directory.reportLabel', { name: row.display_name }) }}
           onClose={() => setReporting(false)}
         />
       ) : null}

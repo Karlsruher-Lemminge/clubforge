@@ -2,41 +2,47 @@
  * „Verein verbinden“ (SPEC-plattform § 5.2): Adresse eingeben, Manifest laden und prüfen, Vorschau mit Logo, Farben
  * und Name, dann Anmeldung (PKCE, prompt=login) beim Verein. Ein schon verbundener Verein wird nur aktiviert.
  */
-import { apiBase, type ClubManifest, ClubError, findClub, normalizeHost, readableOn } from '@clubforge/core';
+import { apiBase, type ClubErrorCode, type ClubManifest, ClubError, findClub, normalizeHost, readableOn } from '@clubforge/core';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { createAuth } from '../auth/auth';
-import { brandingOf } from '../clubs/branding';
+import { useBrandingOf } from '../clubs/branding';
 import { fetchManifest, useClubs } from '../clubs/context';
 import { clubErrorText } from '../clubs/messages';
+import { useI18n } from '../i18n';
 import { ClubforgeMark, LogoImage } from './brand';
 import { FAMILY, FS, SERIF } from './fonts';
 import { Button, Text, TextInput } from './kit';
 import { useTheme } from './theme';
 
 type Phase = 'input' | 'checking' | 'preview' | 'connecting';
+/** Code, damit die Meldung der Sprache folgt; freier Text nur für die Anmeldung selbst. */
+type ConnectProblem = { code: ClubErrorCode } | { text: string };
 
 export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const { list, switchTo, connect, cancelAdd } = useClubs();
   const [focused, setFocused] = useState(false);
   const [input, setInput] = useState(initialHost ?? '');
   const [phase, setPhase] = useState<Phase>('input');
   const [host, setHost] = useState<string | null>(null);
   const [manifest, setManifest] = useState<ClubManifest | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const previewBranding = useBrandingOf(manifest);
+  const [problem, setProblem] = useState<ConnectProblem | null>(null);
   const token = useRef(0); // verwirft Antworten, wenn inzwischen eine neue Adresse geprüft wird
+  const error = problem == null ? null : 'code' in problem ? clubErrorText(problem.code) : problem.text;
 
   const check = async (value: string) => {
     const mine = ++token.current;
-    setError(null);
+    setProblem(null);
     setManifest(null);
     let h: string;
     try {
       h = normalizeHost(value);
     } catch (e) {
-      setError(clubErrorText(e instanceof ClubError ? e.code : 'invalid_host'));
+      setProblem({ code: e instanceof ClubError ? e.code : 'invalid_host' });
       return;
     }
     if (findClub(list, h)) {
@@ -52,7 +58,7 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
       setPhase('preview');
     } catch (e) {
       if (mine !== token.current) return;
-      setError(clubErrorText(e instanceof ClubError ? e.code : 'unreachable'));
+      setProblem({ code: e instanceof ClubError ? e.code : 'unreachable' });
       setPhase('input');
     }
   };
@@ -65,23 +71,23 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
 
   const login = async () => {
     if (!host || !manifest) return;
-    setError(null);
+    setProblem(null);
     setPhase('connecting');
     try {
       const auth = createAuth({ host, apiBase: apiBase(manifest), manifest }, () => undefined);
-      const t = await auth.login();
-      if (!t) {
+      const tokens = await auth.login();
+      if (!tokens) {
         setPhase('preview'); // abgebrochen: keine Meldung
         return;
       }
-      connect(host, manifest, t.member_id);
+      connect(host, manifest, tokens.member_id);
     } catch (e) {
-      setError(String((e as Error)?.message ?? e));
+      setProblem({ text: String((e as Error)?.message ?? e) });
       setPhase('preview');
     }
   };
 
-  const preview = manifest ? brandingOf(manifest) : null;
+  const preview = manifest ? previewBranding : null;
   const busy = phase === 'checking' || phase === 'connecting';
   const showPreview = (phase === 'preview' || phase === 'connecting') && preview && manifest;
   return (
@@ -94,18 +100,16 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
           </View>
           <View style={{ gap: 8 }}>
             <Text accessibilityRole="header" style={[styles.title, { color: t.text }]}>
-              Verein verbinden
+              {tr('auth.connect.title')}
             </Text>
-            <Text style={[styles.sub, { color: t.muted }]}>
-              Termine, Zusagen und Chats deines Vereins auf dem Handy, auch offline. Gib die Adresse deines Vereins ein, zum Beispiel bau.example.org. Du findest sie in der Einladung.
-            </Text>
+            <Text style={[styles.sub, { color: t.muted }]}>{tr('auth.connect.body')}</Text>
           </View>
 
           <View style={[styles.inputRow, { backgroundColor: t.surface, borderColor: focused ? t.primary : t.border }, focused && { borderWidth: 2, paddingHorizontal: 13 }]}>
             <Text style={[styles.prefix, { color: t.muted }]}>https://</Text>
             <TextInput
               testID="club-host-input"
-              accessibilityLabel="Adresse des Vereins"
+              accessibilityLabel={tr('auth.connect.host')}
               value={input}
               onChangeText={(v) => {
                 setInput(v);
@@ -118,7 +122,7 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
               autoComplete="off"
               keyboardType="url"
               returnKeyType="go"
-              placeholder="verein.example.org"
+              placeholder={tr('auth.connect.placeholder')}
               placeholderTextColor={t.muted}
               editable={!busy}
               onSubmitEditing={() => void check(input)}
@@ -150,11 +154,11 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
 
           <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 4 }}>
             {showPreview ? (
-              <Button testID="club-connect" label={phase === 'connecting' ? 'Verbinde …' : 'Verbinden'} disabled={busy} color={preview.colors.light.primary} style={{ minHeight: 52 }} onPress={() => void login()} />
+              <Button testID="club-connect" label={phase === 'connecting' ? tr('auth.connect.connecting') : tr('auth.connect.connect')} disabled={busy} color={preview.colors.light.primary} style={{ minHeight: 52 }} onPress={() => void login()} />
             ) : (
-              <Button testID="club-check" label={phase === 'checking' ? 'Prüfe …' : 'Weiter'} disabled={busy} style={{ minHeight: 52 }} onPress={() => void check(input)} />
+              <Button testID="club-check" label={phase === 'checking' ? tr('auth.connect.checking') : tr('common.next')} disabled={busy} style={{ minHeight: 52 }} onPress={() => void check(input)} />
             )}
-            {list.clubs.length > 0 ? <Button testID="club-cancel" kind="secondary" label="Abbrechen" disabled={phase === 'connecting'} onPress={cancelAdd} /> : null}
+            {list.clubs.length > 0 ? <Button testID="club-cancel" kind="secondary" label={tr('common.cancel')} disabled={phase === 'connecting'} onPress={cancelAdd} /> : null}
           </View>
         </View>
       </ScrollView>

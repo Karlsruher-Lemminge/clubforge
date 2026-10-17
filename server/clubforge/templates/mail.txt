@@ -2,10 +2,10 @@
 {% if body %}
 {{ body }}
 {% endif %}
-{{ open_label }}: {{ open_url }}
+{{ open_label|default('In der App öffnen') }}: {{ open_url }}
 
 --
 {{ club }}
-Du bekommst diese Mail, weil für „{{ rule_label }}“ die Mail-Benachrichtigung an ist.
-Einstellungen ändern: {{ settings_url }}
-Diese Mails abbestellen: {{ unsubscribe_url }}
+{{ because|default('Du bekommst diese Mail, weil für „' ~ rule_label ~ '“ die Mail-Benachrichtigung an ist.') }}
+{{ settings_label|default('Einstellungen ändern') }}: {{ settings_url }}
+{{ unsubscribe_label|default('Diese Mails abbestellen') }}: {{ unsubscribe_url }}

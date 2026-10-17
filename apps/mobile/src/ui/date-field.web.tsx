@@ -1,7 +1,8 @@
 /** Datum und Uhrzeit im Web: echte `<input type="date|time">` mit der Auswahl des Browsers, in den Farben des Themas. */
-import { fmtDateValue, fmtTimeValue } from '@clubforge/core';
+import { dateLocale, fmtDateValue, fmtTimeValue } from '@clubforge/core';
 import { useState } from 'react';
 
+import { useI18n } from '../i18n';
 import { type DateFieldProps, FieldFrame, type TimeFieldProps } from './date-field-frame';
 import { FAMILY, FS } from './fonts';
 import { useTheme } from './theme';
@@ -10,11 +11,12 @@ export type { DateFieldProps, TimeFieldProps };
 
 function Input({ type, p, min, max, describedBy }: { type: 'date' | 'time'; p: TimeFieldProps; min?: string; max?: string; describedBy: string }) {
   const t = useTheme();
+  const { locale } = useI18n();
   const [focused, setFocused] = useState(false);
   return (
     <input
       type={type}
-      lang="de"
+      lang={locale}
       data-testid={p.testID}
       aria-label={p.label}
       aria-describedby={describedBy}
@@ -49,16 +51,18 @@ function Input({ type, p, min, max, describedBy }: { type: 'date' | 'time'; p: T
 }
 
 export function DateField(p: DateFieldProps) {
+  const { t: tr, locale } = useI18n();
   return (
-    <FieldFrame p={p} shown={fmtDateValue(p.value)} empty="Kein Datum">
+    <FieldFrame p={p} shown={fmtDateValue(p.value, dateLocale(locale))} empty={tr('calendar.noDate')}>
       {(id) => <Input type="date" p={p} min={p.min} max={p.max} describedBy={id} />}
     </FieldFrame>
   );
 }
 
 export function TimeField(p: TimeFieldProps) {
+  const { t: tr } = useI18n();
   return (
-    <FieldFrame p={p} shown={fmtTimeValue(p.value)} empty="Keine Uhrzeit">
+    <FieldFrame p={p} shown={fmtTimeValue(p.value)} empty={tr('calendar.noTime')}>
       {(id) => <Input type="time" p={p} describedBy={id} />}
     </FieldFrame>
   );

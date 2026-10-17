@@ -32,15 +32,29 @@ class Group:
     other: str = "Gruppen"
     gender: str = "f"
     compound_override: str = ""
+    locale: str = "de"
 
     @property
     def compound(self) -> str:
-        """Vorderglied von Zusammensetzungen: „Rudel“ in „Rudel-Admin“, „Gruppen“ in „Gruppen-Admin“."""
+        """Vorderglied von Zusammensetzungen: „Rudel“ in „Rudel-Admin“, „Gruppen“ in „Gruppen-Admin“.
+
+        Englisch hat keine Fälle: das Vorderglied ist die Einzahl, außer ein Verein setzt es selbst.
+        """
+        if self.locale == "en":
+            return self.compound_override or self.one
         if self.compound_override:
             return self.compound_override
         return self.other if self.gender == "f" and self.other != self.one and self.other.endswith("n") else self.one
 
+    def _en_article(self, kind: str) -> str:
+        if kind == "a":
+            return "an" if self.one[:1].lower() in "aeiou" else "a"
+        return {"the": "the", "this": "this", "none": "no"}[kind]
+
     def _det(self, kind: str) -> dict[str, str]:
+        if self.locale == "en":
+            phrase = f"{self._en_article(kind)} {self.one}"
+            return {c: phrase for c in _CASES}
         forms = _ARTICLES[kind][self.gender]
         return {
             c: f"{a} {_genitive(self.one, self.gender) if c == 'gen' else self.one}"
@@ -65,20 +79,28 @@ class Group:
 
     @property
     def in_(self) -> str:
+        if self.locale == "en":
+            return f"in the {self.one}"
         return f"in der {self.one}" if self.gender == "f" else f"im {self.one}"
 
     @property
     def into(self) -> str:
+        if self.locale == "en":
+            return f"into the {self.one}"
         return f"ins {self.one}" if self.gender == "n" else f"in {_ARTICLES['the'][self.gender][3]} {self.one}"
 
     @property
     def to(self) -> str:
-        """„zum Termin“, „zur Gruppe“"""
+        """„zum Termin“, „zur Gruppe“; englisch „to the event“."""
+        if self.locale == "en":
+            return f"to the {self.one}"
         return f"zur {self.one}" if self.gender == "f" else f"zum {self.one}"
 
     @property
     def new(self) -> str:
-        """„Neuer Termin“, „Neue Gruppe“, „Neues Thema“"""
+        """„Neuer Termin“, „Neue Gruppe“, „Neues Thema“; englisch „New event“."""
+        if self.locale == "en":
+            return f"New {self.one}"
         return f"{_NEW[self.gender]} {self.one}"
 
 
@@ -89,6 +111,14 @@ DEFAULT_TERMS = {
     "event": ("Termin", "Termine", "m"),
     "channel": ("Kanal", "Kanäle", "m"),
     "topic": ("Thema", "Themen", "n"),
+}
+
+DEFAULT_TERMS_EN = {
+    "department": ("department", "departments", "n"),
+    "member": ("member", "members", "n"),
+    "event": ("event", "events", "n"),
+    "channel": ("channel", "channels", "n"),
+    "topic": ("topic", "topics", "n"),
 }
 
 
@@ -105,7 +135,8 @@ def fmt(template: str, g: Group, terms: dict[str, Group] | None = None) -> str:
         t = g
         if len(parts) > 1 and (parts[0] in DEFAULT_TERMS or parts[0] == "group"):
             key = parts.pop(0)
-            t = (terms or {}).get(key) or (g if key == "group" else Group(*DEFAULT_TERMS[key]))
+            defaults = DEFAULT_TERMS_EN if g.locale == "en" else DEFAULT_TERMS
+            t = (terms or {}).get(key) or (g if key == "group" else Group(*defaults[key], "", g.locale))
         if len(parts) > 2:
             return m.group(0)
         head, tail = parts[0], parts[1] if len(parts) > 1 else ""

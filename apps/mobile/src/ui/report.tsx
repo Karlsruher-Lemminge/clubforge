@@ -12,7 +12,6 @@ import {
   reportContent,
   reportId,
   reportResult,
-  reportStatusText,
   type ReportReason,
   type ReportResult,
   type ReportTargetType,
@@ -24,6 +23,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useRules } from '../data';
+import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { Flag } from './icons';
@@ -74,9 +74,37 @@ interface ResultRow {
 }
 
 type Phase = 'form' | 'sending' | 'queued' | 'done';
+type Tr = ReturnType<typeof useI18n>['t'];
+
+/** Stand einer eigenen Meldung, gleiche Fälle wie `reportStatusText` in core, in der Sprache der Oberfläche. */
+function ownStatus(tr: Tr, status: string, outcome: string | null): string {
+  switch (outcome) {
+    case 'removed':
+    case 'violation':
+    case 'no_violation':
+      return tr(`moderation.outcome.${outcome}`);
+    default:
+      break;
+  }
+  if (status === 'dismissed' || status === 'actioned') return tr('moderation.decided');
+  return tr('moderation.reviewing');
+}
+
+/** Ablehnungstext wie `reportResult`, aber aus dem Katalog. Unbekannte Server-Details bleiben unverändert. */
+function rejectionDetail(tr: Tr, row: ResultRow | undefined): string {
+  const code = row?.code ?? '';
+  if (code === 'report_limit') return tr('moderation.reject.limit');
+  if (code === 'not_found') return tr('moderation.reject.notFound');
+  if (code === 'forbidden') return tr('moderation.reject.forbidden');
+  if (/^\d+$/.test(code)) return tr('moderation.reject.failed');
+  // Leerer Detail-Text bleibt leer, wie `??` in `reportResult` (nicht der allgemeine Fehlersatz).
+  if (row?.detail != null) return row.detail;
+  return tr('moderation.reject.failed');
+}
 
 export function ReportDialog({ target, onClose }: { target: ReportTarget; onClose: () => void }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const db = usePowerSync();
   const me = useMe();
   const status = useStatus();
@@ -128,14 +156,14 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Schließen" accessibilityRole="button" />
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
       <View testID="report-sheet" style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) }]}>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Flag size={22} color={t.primary} strokeWidth={1.8} />
             <View style={{ flex: 1 }}>
               <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
-                Melden
+                {tr('moderation.report')}
               </Text>
               <Text style={{ fontSize: FS.sm, color: t.muted }}>{target.label}</Text>
             </View>
@@ -143,54 +171,53 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
           {already ? (
             <Finish onClose={onClose}>
               <Text testID="report-duplicate" style={{ fontSize: FS.md, color: t.text }}>
-                Du hast das schon gemeldet ({reportStatusText(already.status, already.outcome)}). Den Stand siehst du im Profil unter „Meine
-                Meldungen“.
+                {tr('moderation.alreadyStatus', { status: ownStatus(tr, already.status, already.outcome) })}
               </Text>
             </Finish>
           ) : phase === 'sending' ? (
             <>
               <View testID="report-sending" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
                 <ActivityIndicator color={t.primary} />
-                <Text style={{ fontSize: FS.md, color: t.text }}>Meldung wird gesendet …</Text>
+                <Text style={{ fontSize: FS.md, color: t.text }}>{tr('moderation.sending')}</Text>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-                <Button kind="ghost" label="Schließen" onPress={onClose} />
+                <Button kind="ghost" label={tr('common.close')} onPress={onClose} />
               </View>
             </>
           ) : phase === 'queued' ? (
             <Finish onClose={onClose}>
               <Text testID="report-queued" style={{ fontSize: FS.md, color: t.text }}>
-                Die Meldung wird gesendet, sobald du online bist. Klappt es dann nicht, bekommst du einen Hinweis.
+                {tr('moderation.queued')}
               </Text>
             </Finish>
           ) : phase === 'done' && outcome ? (
             <Finish onClose={onClose}>
               {outcome.kind === 'rejected' ? (
                 <Text testID="report-rejected" style={{ fontSize: FS.md, color: t.danger }}>
-                  Die Meldung wurde nicht angenommen: {outcome.text}
-                  {blocked ? ` ${target.authorName ?? 'Die Person'} ist trotzdem blockiert.` : ''}
+                  {tr('moderation.rejected', { text: rejectionDetail(tr, result.data[0]) })}
+                  {blocked ? ` ${tr('moderation.stillBlocked', { name: target.authorName ?? tr('moderation.thePerson') })}` : ''}
                 </Text>
               ) : outcome.kind === 'duplicate' ? (
                 <Text testID="report-duplicate" style={{ fontSize: FS.md, color: t.text }}>
-                  Du hast das schon gemeldet. Den Stand siehst du im Profil unter „Meine Meldungen“.
+                  {tr('moderation.already')}
                 </Text>
               ) : (
                 <Text testID="report-thanks" style={{ fontSize: FS.md, color: t.text }}>
-                  Danke, die Meldung wird geprüft. Den Stand siehst du im Profil unter „Meine Meldungen“.
+                  {tr('moderation.thanks')}
                 </Text>
               )}
             </Finish>
           ) : (
             <>
-              <Text style={{ fontSize: FS.md, color: t.text }}>Warum meldest du das? Die Person erfährt nicht, wer gemeldet hat.</Text>
+              <Text style={{ fontSize: FS.md, color: t.text }}>{tr('moderation.why')}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {REPORT_REASONS.map((r) => (
-                  <Chip key={r.key} testID={`report-reason-${r.key}`} label={r.label} selected={reason === r.key} onPress={() => setReason(r.key)} />
+                  <Chip key={r.key} testID={`report-reason-${r.key}`} label={tr(`moderation.reason.${r.key}`)} selected={reason === r.key} onPress={() => setReason(r.key)} />
                 ))}
               </View>
               <TextField
                 testID="report-comment"
-                label="Was ist passiert? (optional)"
+                label={tr('moderation.comment')}
                 help={`${comment.length}/${REPORT_COMMENT_MAX}`}
                 value={comment}
                 onChangeText={setComment}
@@ -200,15 +227,15 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
               {target.authorId && target.authorId !== me ? (
                 <SwitchRow
                   testID="report-block"
-                  label={`${target.authorName ?? 'Person'} außerdem blockieren`}
-                  help="Keine Direktnachrichten mehr, ihre Nachrichten werden für dich zugeklappt"
+                  label={tr('moderation.blockAlso', { name: target.authorName ?? tr('moderation.person') })}
+                  help={tr('moderation.blockHelp')}
                   value={block}
                   onChange={setBlock}
                 />
               ) : null}
               <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
-                <Button kind="ghost" label="Abbrechen" onPress={onClose} />
-                <Button testID="report-submit" kind="danger" label="Melden" disabled={!reason} onPress={submit} />
+                <Button kind="ghost" label={tr('common.cancel')} onPress={onClose} />
+                <Button testID="report-submit" kind="danger" label={tr('moderation.report')} disabled={!reason} onPress={submit} />
               </View>
             </>
           )}
@@ -219,11 +246,12 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
 }
 
 function Finish({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const { t: tr } = useI18n();
   return (
     <>
       {children}
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-        <Button testID="report-done" label="Fertig" onPress={onClose} />
+        <Button testID="report-done" label={tr('common.done')} onPress={onClose} />
       </View>
     </>
   );
@@ -232,13 +260,14 @@ function Finish({ children, onClose }: { children: ReactNode; onClose: () => voi
 /** Startseite (AK10): beim ersten Login und nach jeder neuen Fassung die Verhaltensregeln bestätigen. */
 export function RulesPrompt() {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const { needsAcceptance } = useRules();
   if (!needsAcceptance) return null;
   return (
     <Card testID="rules-prompt" style={{ gap: 8, maxWidth: 720 }}>
-      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>Bitte bestätige die Verhaltensregeln des Vereins</Text>
-      <Text style={{ fontSize: FS.sm, color: t.muted }}>Bis dahin kannst du alles lesen, aber nichts schreiben.</Text>
-      <Button testID="rules-prompt-open" label="Lesen und bestätigen" onPress={() => router.push('/profil/regeln' as never)} />
+      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('moderation.rulesTitle')}</Text>
+      <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('moderation.rulesBody')}</Text>
+      <Button testID="rules-prompt-open" label={tr('moderation.rulesOpen')} onPress={() => router.push('/profil/regeln' as never)} />
     </Card>
   );
 }

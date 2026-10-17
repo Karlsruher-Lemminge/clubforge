@@ -1,0 +1,63 @@
+{
+  "hint": {
+    "with": "You are riding with {driver}, departing {time} from {point}",
+    "someone": "someone",
+    "noneYet": "You are driving, and nobody is riding along yet",
+    "passengers": {
+      "one": "You are driving, 1 person is riding along",
+      "other": "You are driving, {count} passengers"
+    },
+    "free": {
+      "one": "Ride: 1 seat free",
+      "other": "Ride: {count} seats free"
+    },
+    "full": "Rides are full"
+  },
+  "occupancy": {
+    "full": "full",
+    "free": "{free} of {seats} free"
+  },
+  "title": "Rides",
+  "titleCount": "Rides ({count})",
+  "offer": "Offer a ride",
+  "empty": "No rides yet. If you are coming by car, offer seats.",
+  "cancelled": "Cancelled",
+  "cancelledReason": "Cancelled: {reason}",
+  "eventCancelled": "{event} cancelled",
+  "youDrive": "You are driving",
+  "former": "Former member",
+  "departLine": "Departure {time} · {where}",
+  "pending": "sending",
+  "returnAt": "Return around {time}",
+  "you": "You",
+  "remove": "Remove {name}",
+  "person": "Person",
+  "full": "Full",
+  "join": "Join",
+  "leave": "Leave",
+  "cancel": "Cancel ride",
+  "hidePlace": "Hide meeting point",
+  "showPlace": "Show meeting point",
+  "editTitle": "Edit ride",
+  "cancelTitle": "Cancel ride",
+  "cancelBody": "Everyone riding along will be notified. The ride stays visible as “cancelled”.",
+  "reason": "Reason (optional)",
+  "depart": "Departure",
+  "onDay": "on {date}",
+  "point": "Meeting point",
+  "pointPlaceholder": "e.g. parking lot at the station",
+  "seats": "Free seats",
+  "already": "{count} people are already riding along.",
+  "note": "Note (optional)",
+  "notePlaceholder": "e.g. room for 2 pairs of skis",
+  "return": "Return trip",
+  "returnHelp": "Just for information",
+  "returnAround": "Return around",
+  "returnEarly": "The return must be after the departure.",
+  "commit": "I'm going",
+  "commitHelp": "Also signs you up for the event",
+  "offerSeats": {
+    "one": "Offer 1 seat",
+    "other": "Offer {count} seats"
+  }
+}

@@ -6,7 +6,7 @@
  * schickt sie den Command mit genau dieser Zahl. Hat sich die Zahl inzwischen geändert, lehnt der Server ab und die
  * App fragt mit der neuen Zahl erneut.
  */
-import { ACCEPT_FILES, ACCEPT_IMAGES, ATTACH_LIMITS, berlinToIso, fmtTime, isDateValue, localDate, looksLikeImage, type NewsInput, nextFullHour, type NewsPublishMode, todayValue, type UploadResult } from '@clubforge/core';
+import { ACCEPT_FILES, ACCEPT_IMAGES, ATTACH_LIMITS, berlinToIso, fmtTime, isDateValue, localDate, looksLikeImage, type NewsInput, nextFullHour, type NewsPublishMode, todayValue, translate, type UploadResult } from '@clubforge/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -14,14 +14,15 @@ import { useAttachmentsEnabled } from '../attachment-context';
 import { useOwnerAttachments, useUploads } from '../attachments';
 import { ApiError } from '../auth/types';
 import { useTerms } from '../clubs/branding';
+import { useErrorText, useI18n } from '../i18n';
+import { activeLocale } from '../locale-active';
 import { useMaySendImportant, useNewsTargets } from '../news';
-import { errorText } from '../online';
 import { useSession } from '../session';
+import { AttachButton, AttachmentBlock, StagedList } from './attachments';
 import { DateField, TimeField } from './date-field';
 import { FS } from './fonts';
-import { AttachButton, AttachmentBlock, StagedList } from './attachments';
-import { Markdown } from './markdown';
 import { Button, Card, Chip, Section, SwitchRow, Text, TextField } from './kit';
+import { Markdown } from './markdown';
 import { useTheme } from './theme';
 
 export interface NewsValues {
@@ -37,7 +38,17 @@ export interface NewsValues {
   publish_time: string; // HH:MM
 }
 
-export const PUBLISH_LABEL = { now: 'Veröffentlichen', scheduled: 'Planen', draft: 'Entwurf speichern' } as const;
+function publishText(mode: NewsPublishMode): string {
+  return translate(activeLocale(), `news.publishLabel.${mode}`);
+}
+
+/** Beschriftung des Speichern-Knopfs. Bleibt ein Nachschlagen, die Sprache kommt aus activeLocale(). */
+export const PUBLISH_LABEL: Record<NewsPublishMode, string> = {
+  get now() { return publishText('now'); },
+  get scheduled() { return publishText('scheduled'); },
+  get draft() { return publishText('draft'); },
+};
+
 export const TITLE_MAX = 120;
 export const BODY_MAX = 10_000;
 const TIME = /^\d{2}:\d{2}$/;
@@ -47,7 +58,7 @@ const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8,
 // Wandzeit des Vereins (Europe/Berlin), wie Termine; nicht die Zeitzone des Geräts
 const localIso = (date: string, time: string) => berlinToIso(date, time);
 
-/** Anzeigewerte aus ISO-Zeitpunkten (Gerätezeit). */
+/** Anzeigewerte aus ISO-Zeitpunkten. Die Uhrzeit bleibt `HH:MM` für das Eingabefeld; `en` ergäbe „08:00 AM“. */
 export function splitIso(iso: string | null): { date: string; time: string } {
   if (!iso) return { date: '', time: '' };
   return { date: localDate(iso), time: fmtTime(iso) };
@@ -89,6 +100,8 @@ export function NewsForm({
   postId?: string;
 }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
+  const errorText = useErrorText();
   const g = useTerms();
   const { auth } = useSession();
   const targets = useNewsTargets();
@@ -130,7 +143,7 @@ export function NewsForm({
       if (e instanceof ApiError && e.code === 'recipients_changed') {
         // Zahl hat sich geändert: mit der neuen Zahl erneut fragen
         await ask();
-        setError('Die Zahl der Empfänger hat sich geändert – bitte erneut bestätigen.');
+        setError(tr('news.recipientsChanged'));
       } else setError(errorText(e));
     } finally {
       setBusy(false);
@@ -147,12 +160,13 @@ export function NewsForm({
   };
 
   const onSubmit = () => (needsConfirm ? void ask() : void run(null));
+  const importantHelp = published ? tr('news.form.importantLocked') : tr('news.form.importantHelp');
 
   return (
     <View testID="news-form" style={{ gap: 20, maxWidth: 720 }}>
       <TextField
         testID="news-title"
-        label="Titel"
+        label={tr('news.form.title')}
         value={v.title}
         onChangeText={(x) => set('title', x)}
         maxLength={TITLE_MAX}
@@ -161,50 +175,50 @@ export function NewsForm({
       <View style={{ gap: 8 }}>
         <TextField
           testID="news-body"
-          label="Text"
+          label={tr('news.form.body')}
           value={v.body}
           onChangeText={(x) => set('body', x)}
           multiline
           maxLength={BODY_MAX}
           style={{ minHeight: 180 }}
-          help={`**fett**, *kursiv*, [Link](https://…), „- “ für Listen, „# “ für Überschriften · ${v.body.length}/${BODY_MAX}`}
+          help={tr('news.form.markdownHelp', { count: `${v.body.length}/${BODY_MAX}` })}
         />
         <View style={{ alignSelf: 'flex-start' }}>
-          <Chip testID="news-preview-toggle" label="Vorschau" selected={preview} onPress={() => setPreview(!preview)} />
+          <Chip testID="news-preview-toggle" label={tr('news.form.preview')} selected={preview} onPress={() => setPreview(!preview)} />
         </View>
         {preview ? (
           <Card testID="news-preview">
-            <Markdown source={v.body || '_Noch kein Text._'} />
+            <Markdown source={v.body || tr('news.form.previewEmpty')} />
           </Card>
         ) : null}
       </View>
 
       {attachEnabled || existing.length ? (
-        <Section title="Bilder und Anhänge" testID="news-attachments">
+        <Section title={tr('news.form.attachments')} testID="news-attachments">
           {existing.length ? <AttachmentBlock rows={existing} canEdit testIDs={{ image: 'news-image', file: 'news-file' }} imageSize={96} /> : null}
           <View style={wrap}>
             <AttachButton
               testID="news-attach-image"
-              label="Bild hinzufügen"
+              label={tr('news.form.addImage')}
               disabled={imageCount >= ATTACH_LIMITS.newsImages}
               onPress={() => void uploads.pick({ accept: ACCEPT_IMAGES, slots: ATTACH_LIMITS.newsImages - imageCount })}
             />
             <AttachButton
               testID="news-attach-file"
-              label="Datei anhängen"
+              label={tr('news.form.addFile')}
               disabled={fileCount >= ATTACH_LIMITS.newsFiles}
               onPress={() => void uploads.pick({ accept: ACCEPT_FILES, slots: ATTACH_LIMITS.newsFiles - fileCount })}
             />
           </View>
           <StagedList uploads={uploads} testID="news-staged" />
-          {uploads.items.length ? <Text style={{ fontSize: FS.sm, color: t.muted }}>Die Anhänge werden mit der Neuigkeit gespeichert.</Text> : null}
+          {uploads.items.length ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.attachmentsSaved')}</Text> : null}
         </Section>
       ) : null}
 
       {published ? null : (
-        <Section title="Wer bekommt die Neuigkeit?">
+        <Section title={tr('news.form.audience')}>
           <View style={wrap}>
-            {targets.club ? <Chip testID="news-audience-club" label="Ganzer Verein" selected={v.audience === 'club'} onPress={() => set('audience', 'club')} /> : null}
+            {targets.club ? <Chip testID="news-audience-club" label={tr('news.form.wholeClub')} selected={v.audience === 'club'} onPress={() => set('audience', 'club')} /> : null}
             <Chip testID="news-audience-rudel" label={g.other} selected={v.audience === 'rudel'} onPress={() => set('audience', 'rudel')} />
           </View>
           {v.audience === 'rudel' ? (
@@ -221,21 +235,21 @@ export function NewsForm({
                 ))}
               </View>
             ) : (
-              <Text style={{ fontSize: FS.sm, color: t.muted }}>Du darfst hier noch keine Neuigkeiten schreiben.</Text>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.cannotWrite')}</Text>
             )
           ) : null}
         </Section>
       )}
 
-      <Section title="Optionen">
-        <DateField testID="news-pinned" label="Oben anheften bis" emptyText="Nicht angeheftet" clearLabel="Nicht anheften" min={todayValue()} value={v.pinned} onChange={(x) => set('pinned', x)} />
+      <Section title={tr('news.form.options')}>
+        <DateField testID="news-pinned" label={tr('news.form.pinUntil')} emptyText={tr('news.form.notPinned')} clearLabel={tr('news.form.dontPin')} min={todayValue()} value={v.pinned} onChange={(x) => set('pinned', x)} />
         <Card>
-          <SwitchRow testID="news-comments" label="Kommentare erlaubt" value={v.comments_enabled} onChange={(x) => set('comments_enabled', x)} />
+          <SwitchRow testID="news-comments" label={tr('news.form.commentsAllowed')} value={v.comments_enabled} onChange={(x) => set('comments_enabled', x)} />
           {mayImportant || v.important ? (
             <SwitchRow
               testID="news-important"
-              label="Wichtig"
-              help={published ? 'Lässt sich nach dem Veröffentlichen nicht mehr ändern.' : 'Geht zusätzlich sofort per Mail an alle, auch an Personen, die Mails abgeschaltet haben.'}
+              label={tr('news.important')}
+              help={importantHelp}
               value={v.important}
               onChange={(x) => (published ? undefined : set('important', x))}
             />
@@ -244,12 +258,12 @@ export function NewsForm({
       </Section>
 
       {!published ? (
-        <Section title="Veröffentlichen">
+        <Section title={tr('news.form.publish')}>
           <View style={wrap}>
-            <Chip testID="news-publish-now" label="Sofort" selected={v.publish === 'now'} onPress={() => set('publish', 'now')} />
+            <Chip testID="news-publish-now" label={tr('news.form.now')} selected={v.publish === 'now'} onPress={() => set('publish', 'now')} />
             <Chip
               testID="news-publish-scheduled"
-              label="Zeitgesteuert"
+              label={tr('news.form.scheduled')}
               selected={v.publish === 'scheduled'}
               onPress={() => {
                 // ohne Zeitpunkt: heute zur nächsten vollen Stunde vorschlagen
@@ -258,15 +272,15 @@ export function NewsForm({
                 setConfirm(null);
               }}
             />
-            <Chip testID="news-publish-draft" label="Als Entwurf speichern" selected={v.publish === 'draft'} onPress={() => set('publish', 'draft')} />
+            <Chip testID="news-publish-draft" label={tr('news.form.saveDraft')} selected={v.publish === 'draft'} onPress={() => set('publish', 'draft')} />
           </View>
           {v.publish === 'scheduled' ? (
             <View style={[wrap, { alignItems: 'flex-start' }]}>
               <View style={{ flex: 3, minWidth: 170 }}>
-                <DateField testID="news-publish-date" label="Datum" min={todayValue()} value={v.publish_date} onChange={(x) => set('publish_date', x)} />
+                <DateField testID="news-publish-date" label={tr('news.form.date')} min={todayValue()} value={v.publish_date} onChange={(x) => set('publish_date', x)} />
               </View>
               <View style={{ flex: 2, minWidth: 120 }}>
-                <TimeField testID="news-publish-time" label="Uhrzeit" value={v.publish_time} onChange={(x) => set('publish_time', x)} error={scheduledPast ? 'Der Zeitpunkt liegt in der Vergangenheit.' : null} />
+                <TimeField testID="news-publish-time" label={tr('news.form.time')} value={v.publish_time} onChange={(x) => set('publish_time', x)} error={scheduledPast ? tr('news.form.past') : null} />
               </View>
             </View>
           ) : null}
@@ -280,17 +294,17 @@ export function NewsForm({
       ) : null}
       {confirm !== null && needsConfirm ? (
         <Card testID="news-confirm" style={{ gap: 10 }}>
-          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{`An ${confirm} ${confirm === 1 ? 'Person' : 'Personen'} senden?`}</Text>
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>„Wichtig“ geht zusätzlich per Mail an alle in der Zielgruppe.</Text>
+          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('news.form.sendConfirm', { count: confirm })}</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.importantMail')}</Text>
           <View style={wrap}>
-            <Button testID="news-confirm-send" label={`An ${confirm} senden`} disabled={busy} onPress={() => void run(confirm)} />
-            <Button kind="ghost" label="Abbrechen" onPress={() => setConfirm(null)} />
+            <Button testID="news-confirm-send" label={tr('news.form.sendTo', { count: confirm })} disabled={busy} onPress={() => void run(confirm)} />
+            <Button kind="ghost" label={tr('common.cancel')} onPress={() => setConfirm(null)} />
           </View>
         </Card>
       ) : null}
       <View style={wrap}>
         <Button testID="news-submit" label={submitLabel(v.publish)} disabled={!valid || busy || uploads.busy || (confirm !== null && needsConfirm)} onPress={onSubmit} />
-        <Button kind="ghost" label="Abbrechen" onPress={onCancel} />
+        <Button kind="ghost" label={tr('common.cancel')} onPress={onCancel} />
       </View>
     </View>
   );
