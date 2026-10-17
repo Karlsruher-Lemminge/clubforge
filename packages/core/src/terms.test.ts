@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cap, fmtTerms, forAll, groupTerms, groupTermsOf } from './terms';
+import { cap, DEFAULT_GROUP, fmtTerms, forAll, groupTerms, groupTermsOf } from './terms';
 import { parseManifest } from './clubs';
 
 describe('groupTerms', () => {
@@ -86,6 +86,20 @@ describe('groupTermsOf', () => {
     const g = groupTermsOf(m);
     expect(g.gender).toBe('n');
     expect(g.other).toBe('Team');
+  });
+
+  it('Englisch: Artikel ohne Fälle, deutsche Manifest-Nomen bleiben draußen', () => {
+    const g = groupTerms('group', 'groups', 'n', undefined, 'en');
+    expect(g.the.nom).toBe('the group');
+    expect(g.a.nom).toBe('a group');
+    expect(g.in).toBe('in the group');
+    expect(forAll(g)).toBe('For all groups');
+    expect(groupTerms('event', 'events', 'm', undefined, 'en').a.nom).toBe('an event');
+    expect(groupTermsOf(null, DEFAULT_GROUP, 'en').one).toBe('group');
+    const rudel = parseManifest(raw({ de: { 'group.one': 'Rudel', 'group.other': 'Rudel', 'group.gender': 'n' } }), '0.1.0');
+    expect(groupTermsOf(rudel, DEFAULT_GROUP, 'en').one).toBe('group');
+    expect(groupTermsOf(null, { one: 'Rudel', other: 'Rudel', gender: 'n' }, 'en').one).toBe('Rudel');
+    expect(groupTermsOf(null, { one: 'Rudel', other: 'Rudel', gender: 'n' }, 'en').the.nom).toBe('the Rudel');
   });
 });
 

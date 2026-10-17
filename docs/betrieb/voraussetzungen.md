@@ -38,8 +38,7 @@ hier sind Größenordnungen, keine Zusagen.
 | Zertifikat (Let's Encrypt) | 0 € |
 | Software (clubforge, Zitadel, PostgreSQL, Caddy) | 0 € (Open Source) |
 
-Hetzner ist der Hauptweg: günstig, Standorte in Deutschland und Finnland, Auftragsverarbeitungsvertrag direkt in der
-Konsole. AWS und Google Cloud funktionieren genauso, kosten aber ein Vielfaches.
+Hetzner ist der Hauptweg: günstig, Auftragsverarbeitungsvertrag direkt in der Konsole. Der kleine ARM-Server (CAX11) läuft in Falkenstein, Nürnberg und Helsinki; AMD-Cloud gibt es zusätzlich in Ashburn (Virginia), Hillsboro (Oregon) und Singapur. Object Storage nur in Deutschland und Finnland. Für Vereine in der EU bleiben die europäischen Standorte die Empfehlung. AWS und Google Cloud funktionieren genauso, kosten aber ein Vielfaches.
 
 Nicht in dieser Rechnung: die Konten für die Veröffentlichung der App in den App Stores (Apple Developer Program,
 Google Play). Sie sind unabhängig vom Server und stehen in [SPEC-plattform](../spec/docs/SPEC-plattform.md).
@@ -66,5 +65,5 @@ Mit Karten für Deutschland reicht die 40-GB-Platte weiterhin (ein frischer Serv
 
 - **Namen** festlegen (`app.`, `sync.`, `login.`). Später nicht änderbar.
 - **Wer** verwaltet den Server (SSH-Zugang), **wer** hat den Backup-Schlüssel (zwei Personen)?
-- **Standort** in der EU wählen (Datenschutz, siehe [Datenschutz](datenschutz.md)).
+- **Standort** in der EU wählen (Datenschutz, siehe [Datenschutz](datenschutz.md)). Hetzner hat auch Standorte in den USA und in Singapur (nur AMD-Cloud, ohne CAX11 und ohne Object Storage); für den Datenschutz bleiben die EU-Standorte die Empfehlung.
 - **Mail**: Welches Postfach bzw. welcher Dienst versendet die Benachrichtigungen?

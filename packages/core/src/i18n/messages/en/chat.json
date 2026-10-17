@@ -1,0 +1,148 @@
+{
+  "newMessage": "New message",
+  "filters": {
+    "all": "All",
+    "unread": "Unread",
+    "dm": "Direct",
+    "rides": "Rides"
+  },
+  "empty": {
+    "unread": "Nothing unread.",
+    "all": "No conversations yet. Send someone a message.",
+    "filtered": "No conversations in this view."
+  },
+  "preview": {
+    "deleted": "Message deleted",
+    "none": "No messages yet",
+    "you": "You",
+    "muted": "muted",
+    "photo": {
+      "one": "📷 Photo",
+      "other": "📷 {count} photos"
+    },
+    "file": {
+      "one": "📎 File",
+      "other": "📎 {count} attachments"
+    }
+  },
+  "kind": {
+    "news": "News",
+    "dm": "Direct message",
+    "rideTitle": "Ride · {event}",
+    "rideTitleDated": "Ride · {event} · {day}"
+  },
+  "meta": {
+    "topicIn": "{topic} in {name}",
+    "eventWhen": "{event} {day} {time}",
+    "ride": "Ride",
+    "ridePeople": {
+      "one": "Ride, 1 person",
+      "other": "Ride, {count} people"
+    },
+    "people": "{count} people",
+    "newsComments": "Comments on the news post",
+    "locked": "locked",
+    "adminsOnly": "only admins can write"
+  },
+  "eventChat": "Chat for {event.the.acc}",
+  "rideChat": "Ride chat",
+  "comments": "Comments",
+  "conversation": "Conversation",
+  "new": {
+    "subtitle": "Pick one person, or up to nine for a conversation with several people.",
+    "remove": "Remove {name}",
+    "search": "Search for a person",
+    "placeholder": "Enter a name",
+    "blocked": "blocked",
+    "chosen": "selected",
+    "title": "Conversation title",
+    "optional": "Optional",
+    "titlePlaceholder": "e.g. carpool",
+    "start": "Start conversation",
+    "open": "Open chat"
+  },
+  "menu": {
+    "more": "More actions",
+    "archive": "Archive",
+    "ttl": "Disappearing messages",
+    "off": "Off",
+    "people": "People",
+    "unblock": "Unblock",
+    "block": "Block person",
+    "unlockTopic": "Unlock {topic}",
+    "lockTopic": "Lock {topic}",
+    "everyoneWrites": "Everyone can write",
+    "adminsWrite": "Only admins can write"
+  },
+  "notify": {
+    "default": "Default",
+    "all": "Everything",
+    "mentions": "Mentions only",
+    "muted": "Muted"
+  },
+  "ttl": {
+    "hint": "Applies only to new messages. Editing does not extend the timer.",
+    "warning": "Please note: people can copy the contents or save a screenshot beforehand. Push notifications already delivered can stay on devices. Backups still contain expired messages for up to 30 days.",
+    "confirm": "Set to {label}"
+  },
+  "peoplePanel": {
+    "you": " (you)",
+    "addPlaceholder": "Add a person",
+    "add": "Add",
+    "confirmLeave": "Really leave?",
+    "leave": "Leave conversation"
+  },
+  "loadingChannel": "Loading {channel} …",
+  "blocked": {
+    "archived": "{^this.nom} is archived – you can no longer write.",
+    "channel": "Only certain people can write in {channel.this.dat}.",
+    "topicLocked": "{^topic.this.nom} is locked.",
+    "topicAdmins": "Only {compound} admins can write in {topic.this.dat}.",
+    "left": "You are no longer part of this conversation.",
+    "ride": "You are no longer in this ride – you can no longer write.",
+    "news": "Comments are no longer allowed on this news post.",
+    "mute": "You have a writing ban until {day}, {time}.",
+    "muteIn": "You have a writing ban {where} until {day}, {time}.",
+    "rules": "Please confirm the code of conduct first. Until then you can only read."
+  },
+  "older": {
+    "offline": "Older messages need a connection.",
+    "load": "Load older messages"
+  },
+  "emptyThread": "No messages yet. Write the first one.",
+  "rulesOpen": "Read the code of conduct",
+  "composer": {
+    "editing": "Edit message",
+    "replyTo": "Reply to {name}: {text}",
+    "cancelEdit": "Cancel editing",
+    "cancelReply": "Cancel reply",
+    "mentionAll": "@alle (everyone in {the.dat})",
+    "attach": "Attach a file",
+    "poll": "Create a poll",
+    "placeholder": "Write a message",
+    "save": "Save changes",
+    "send": "Send message"
+  },
+  "attachment": "Attachment",
+  "message": {
+    "blocked": "Message from a blocked person. Tap to show.",
+    "reportedMine": "You reported this. Tap to show.",
+    "underReview": "Under review. Tap to show.",
+    "removed": "Removed by moderation",
+    "deletedByMod": "Deleted by moderation",
+    "hidden": "Hidden",
+    "new": "New",
+    "edited": ", edited",
+    "sending": ", sending",
+    "gone": "Message no longer available",
+    "older": "Older message",
+    "reply": "Reply",
+    "confirmDelete": "Really delete?",
+    "report": "Report",
+    "confirmBlock": "Really block?",
+    "actions": "Shows replies and reactions",
+    "pollActions": "Poll actions",
+    "reportOf": "Message from {name}",
+    "unknown": "unknown"
+  }
+}

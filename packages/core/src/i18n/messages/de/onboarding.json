@@ -1,0 +1,43 @@
+{
+  "progress": "Schritt {step} von {total}",
+  "skip": "Überspringen",
+  "hello": {
+    "title": "Willkommen, {name}!",
+    "body": "Hier findest du {event.other}, Nachrichten und Neuigkeiten des Vereins. In zwei Minuten ist alles eingerichtet; jeden Schritt kannst du überspringen.",
+    "nameLabel": "So sehen dich die anderen",
+    "nameHelp": "Dein Anzeigename, z. B. ein Spitzname. Weitere Angaben und wer sie sieht: Profil › Profil bearbeiten."
+  },
+  "saveName": "Namen speichern",
+  "rudel": {
+    "title": "{other} entdecken",
+    "body": "In {a.dat} schreibst du {channel.in}. Im Kalender siehst du {event.other} des Vereins und deiner {other}, {event.other} weiterer {other} erst nach dem Beitritt. Mit „Beitreten“ bist du sofort dabei, mit „Anfragen“ entscheiden die Admins.",
+    "empty": "Gerade gibt es keine weiteren offenen {other}.",
+    "possFem": "deiner",
+    "possOther": "deinem",
+    "match": "passt zu {poss} {department.one}",
+    "joined": "beigetreten",
+    "requested": "angefragt",
+    "join": "Beitreten",
+    "request": "Anfragen"
+  },
+  "push": {
+    "body": "Damit du Absagen, Nachrücken von der Warteliste und Nachrichten mitbekommst. Was genau kommt, stellst du später unter Profil › Benachrichtigungen ein.",
+    "installTitle": "Zum Home-Bildschirm hinzufügen",
+    "installBody": "Auf dem iPhone und iPad gibt es Benachrichtigungen nur für Apps auf dem Home-Bildschirm: In Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Danach die App von dort öffnen und Benachrichtigungen unter Profil › Geräte einschalten.",
+    "unsupported": "Auf diesem Gerät gibt es hier keine Push-Benachrichtigungen. Glocke und Mail funktionieren trotzdem.",
+    "on": "Benachrichtigungen sind an",
+    "allow": "Benachrichtigungen erlauben"
+  },
+  "rules": {
+    "need": "Ohne Bestätigung kannst du alles lesen, aber nichts schreiben."
+  },
+  "mail": {
+    "title": "Mail und Kalender",
+    "digestTitle": "Zusammenfassung per Mail",
+    "calendar": "Deine Termine im eigenen Kalender (Apple, Google, Outlook): unter Profil › Kalender-Abo bekommst du einen persönlichen Link."
+  },
+  "sync": {
+    "loading": "Deine Daten werden geladen …{percent}",
+    "hint": "Beim ersten Start auf einem Gerät dauert das einen Moment. Danach ist alles auch offline da."
+  }
+}

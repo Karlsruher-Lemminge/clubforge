@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 
 import { ApiError } from '../auth/types';
-import { errorText } from '../online';
+import { useErrorText, useI18n } from '../i18n';
 import { useMe, useSession } from '../session';
 import { FS } from './fonts';
 import { Button, Text } from './kit';
@@ -16,11 +16,13 @@ import { useTheme } from './theme';
 
 export function ExportParticipants({ occurrenceId }: { occurrenceId: string }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
+  const showError = useErrorText();
   const me = useMe();
   const { auth } = useSession();
   const may = useQuery<{ may_export: number }>(Q_CAN_EXPORT_PARTICIPANTS, [occurrenceId, me]).data[0]?.may_export === 1;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   if (!may) return null;
 
   const run = async () => {
@@ -46,10 +48,10 @@ export function ExportParticipants({ occurrenceId }: { occurrenceId: string }) {
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 10_000);
       } else {
-        await Share.share({ title: name, message: (await res.text()).replace(/^﻿/, '') });
+        await Share.share({ title: name, message: (await res.text()).replace(/^\uFEFF/, '') });
       }
     } catch (e) {
-      setError(errorText(e));
+      setError(e);
     } finally {
       setBusy(false);
     }
@@ -57,10 +59,10 @@ export function ExportParticipants({ occurrenceId }: { occurrenceId: string }) {
 
   return (
     <View style={{ gap: 4, alignItems: 'flex-start' }}>
-      <Button testID="participants-export" kind="secondary" label={busy ? 'Exportiere …' : 'Liste exportieren (CSV)'} disabled={busy} onPress={() => void run()} />
-      {error ? (
+      <Button testID="participants-export" kind="secondary" label={busy ? tr('profile.participants.busy') : tr('profile.participants.export')} disabled={busy} onPress={() => void run()} />
+      {error != null ? (
         <Text testID="participants-export-error" style={{ fontSize: FS.sm, color: t.danger }}>
-          {error}
+          {showError(error)}
         </Text>
       ) : null}
     </View>

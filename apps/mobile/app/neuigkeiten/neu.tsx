@@ -3,12 +3,14 @@ import { addAttachments, uuid7 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
 import { DetailScreen } from '../../src/ui/kit';
 import { NewsForm, type NewsValues, PUBLISH_LABEL, publishAt, toNewsInput } from '../../src/ui/news-form';
 
 export default function NewsNew() {
+  const { t: tr } = useI18n();
   const { auth } = useSession();
   const db = usePowerSync();
   const me = useMe();
@@ -27,7 +29,7 @@ export default function NewsNew() {
   };
   const back = () => (router.canGoBack() ? router.back() : router.replace('/neuigkeiten'));
   return (
-    <DetailScreen testID="news-new" title="Neuigkeit schreiben" back="/neuigkeiten">
+    <DetailScreen testID="news-new" title={tr('news.write')} back="/neuigkeiten">
       <NewsForm
         initial={initial}
         submitLabel={(m) => PUBLISH_LABEL[m]}

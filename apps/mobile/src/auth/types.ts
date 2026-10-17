@@ -1,5 +1,7 @@
 import type { AccessToken, AuthProvider, ClubManifest } from '@clubforge/core';
 
+import { activeLocale } from '../locale-active';
+
 /** Bei welchem Verein angemeldet wird: Host (Schlüssel für Token und Datenbank), API-Basis und Manifest, falls geladen. */
 export interface AuthTarget {
   host: string;
@@ -36,7 +38,9 @@ export class ApiError extends Error {
 export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, init);
+    const headers = new Headers(init?.headers);
+    if (!headers.has('Accept-Language')) headers.set('Accept-Language', activeLocale());
+    res = await fetch(url, { ...init, headers });
   } catch {
     throw new ApiError(0);
   }

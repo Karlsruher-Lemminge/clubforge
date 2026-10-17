@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="{{ lang|default('de') }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,14 +26,14 @@
         {% endfor %}
         <p style="margin:20px 0 24px 0;">
           <a href="{{ open_url }}"
-             style="display:inline-block;background:#095291;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:12px 20px;border-radius:8px;">In der App öffnen</a>
+             style="display:inline-block;background:#095291;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:12px 20px;border-radius:8px;">{{ open_label|default('In der App öffnen') }}</a>
         </p>
       </td></tr>
       <tr><td style="padding:16px 24px 24px 24px;border-top:1px solid #dde5ef;font-size:13px;line-height:1.5;color:#4a5b73;">
-        Du bekommst diese Zusammenfassung, weil die Mail-Zusammenfassung an ist.<br>
-        <a href="{{ settings_url }}" style="color:#095291;">Einstellungen ändern</a>
+        {{ because|default('Du bekommst diese Zusammenfassung, weil die Mail-Zusammenfassung an ist.') }}<br>
+        <a href="{{ settings_url }}" style="color:#095291;">{{ settings_label|default('Einstellungen ändern') }}</a>
         &middot;
-        <a href="{{ unsubscribe_url }}" style="color:#095291;">Diese Mails abbestellen</a>
+        <a href="{{ unsubscribe_url }}" style="color:#095291;">{{ unsubscribe_label|default('Diese Mails abbestellen') }}</a>
       </td></tr>
     </table>
   </td></tr>

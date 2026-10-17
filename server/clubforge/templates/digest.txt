@@ -10,10 +10,10 @@
 {% endfor %}
 {% endfor %}
 
-In der App öffnen: {{ open_url }}
+{{ open_label|default('In der App öffnen') }}: {{ open_url }}
 
 --
 {{ club }}
-Du bekommst diese Zusammenfassung, weil die Mail-Zusammenfassung an ist.
-Einstellungen ändern: {{ settings_url }}
-Diese Mails abbestellen: {{ unsubscribe_url }}
+{{ because|default('Du bekommst diese Zusammenfassung, weil die Mail-Zusammenfassung an ist.') }}
+{{ settings_label|default('Einstellungen ändern') }}: {{ settings_url }}
+{{ unsubscribe_label|default('Diese Mails abbestellen') }}: {{ unsubscribe_url }}

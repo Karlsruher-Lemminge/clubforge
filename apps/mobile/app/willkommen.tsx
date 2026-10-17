@@ -4,7 +4,7 @@
  * Jeder Schritt ist überspringbar; „Fertig“ und „Überspringen“ merken es sich (`member_setting.onboarded_at`, auch
  * offline). Unter Profil lässt es sich erneut aufrufen. Ein Profilbild (AK2) gibt es noch nicht.
  */
-import { acceptRules, finishOnboarding, joinRudel, type RudelVisibility, setDisplayName } from '@clubforge/core';
+import { acceptRules, finishOnboarding, fmtTerms, joinRudel, type RudelVisibility, setDisplayName } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -13,7 +13,7 @@ import { View } from 'react-native';
 import { useAllTerms } from '../src/club-config';
 import { useTerms } from '../src/clubs/branding';
 import { useRules } from '../src/data';
-import { errorText } from '../src/online';
+import { useErrorText, useI18n } from '../src/i18n';
 import { enablePush, notificationPermission, pushSupport } from '../src/push';
 import { useMe, useSession } from '../src/session';
 import { DigestChoice } from '../src/ui/digest';
@@ -38,8 +38,25 @@ const Q_SUGGESTED_RUDEL = `
 
 type Step = 'hello' | 'rudel' | 'push' | 'rules' | 'mail';
 
+/** Sätze, die `push` als `Error` wirft; der Katalog hält das Deutsche wortgleich. */
+const PUSH_ERROR: Record<string, string> = {
+  'Dieser Browser kann keine Push-Benachrichtigungen empfangen.': 'profile.devices.unsupported',
+  'Benachrichtigungen sind für diese Seite nicht erlaubt. Das lässt sich in den Browser-Einstellungen ändern.': 'profile.devices.notAllowed',
+  'Der Service Worker konnte nicht gestartet werden.': 'profile.devices.worker',
+  'Push ist in der App noch nicht verfügbar.': 'profile.devices.nativeUnavailable',
+};
+
+function shownFailure(tr: ReturnType<typeof useI18n>['t'], showError: (e: unknown) => string, e: unknown): string {
+  if (e instanceof Error && !('status' in e)) {
+    const key = PUSH_ERROR[e.message];
+    return key ? tr(key) : e.message;
+  }
+  return showError(e);
+}
+
 export default function Welcome() {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const db = usePowerSync();
   const me = useMe();
   const { needsAcceptance } = useRules();
@@ -59,9 +76,9 @@ export default function Welcome() {
       <View style={{ maxWidth: 560, width: '100%', alignSelf: 'center', gap: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text testID="onboarding-progress" style={{ fontSize: FS.sm, color: t.muted }}>
-            Schritt {Math.min(i, steps.length - 1) + 1} von {steps.length}
+            {tr('onboarding.progress', { step: Math.min(i, steps.length - 1) + 1, total: steps.length })}
           </Text>
-          <Button testID="onboarding-skip-all" kind="ghost" label="Überspringen" onPress={() => void done()} />
+          <Button testID="onboarding-skip-all" kind="ghost" label={tr('onboarding.skip')} onPress={() => void done()} />
         </View>
         {step === 'hello' ? <Hello /> : null}
         {step === 'rudel' ? <RudelStep /> : null}
@@ -69,8 +86,8 @@ export default function Welcome() {
         {step === 'rules' ? <RulesStep /> : null}
         {step === 'mail' ? <MailStep /> : null}
         <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
-          {i > 0 ? <Button kind="secondary" label="Zurück" onPress={() => setI(i - 1)} /> : null}
-          <Button testID="onboarding-next" label={last ? 'Fertig' : 'Weiter'} onPress={next} />
+          {i > 0 ? <Button kind="secondary" label={tr('common.back')} onPress={() => setI(i - 1)} /> : null}
+          <Button testID="onboarding-next" label={last ? tr('common.done') : tr('common.next')} onPress={next} />
         </View>
       </View>
     </Screen>
@@ -89,7 +106,8 @@ function Title({ children }: { children: string }) {
 /** AK1: Begrüßung mit Namen aus der Mitgliederverwaltung; Anzeigename änderbar. */
 function Hello() {
   const t = useTheme();
-  const E = useAllTerms().event;
+  const { t: tr } = useI18n();
+  const terms = useAllTerms();
   const db = usePowerSync();
   const me = useMe();
   const { data } = useQuery<{ display_name: string; first_name: string | null }>('SELECT display_name, first_name FROM member WHERE id = ?', [me]);
@@ -99,14 +117,12 @@ function Hello() {
   const value = name ?? row?.display_name ?? '';
   return (
     <View testID="onboarding-hello" style={{ gap: 12 }}>
-      <Title>{`Willkommen, ${row?.first_name || row?.display_name || ''}!`}</Title>
-      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-        Hier findest du {E.other}, Nachrichten und Neuigkeiten des Vereins. In zwei Minuten ist alles eingerichtet; jeden Schritt kannst du überspringen.
-      </Text>
+      <Title>{tr('onboarding.hello.title', { name: row?.first_name || row?.display_name || '' })}</Title>
+      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{fmtTerms(tr('onboarding.hello.body'), terms.group, terms)}</Text>
       <TextField
         testID="onboarding-name"
-        label="So sehen dich die anderen"
-        help="Dein Anzeigename, z. B. ein Spitzname. Weitere Angaben und wer sie sieht: Profil › Profil bearbeiten."
+        label={tr('onboarding.hello.nameLabel')}
+        help={tr('onboarding.hello.nameHelp')}
         value={value}
         onChangeText={(v) => {
           setName(v);
@@ -118,11 +134,11 @@ function Hello() {
         <Button
           testID="onboarding-name-save"
           kind="secondary"
-          label={saved ? 'Gespeichert' : 'Namen speichern'}
+          label={saved ? tr('profile.saved') : tr('onboarding.saveName')}
           disabled={!value.trim() || value.trim() === row?.display_name}
           onPress={() => void setDisplayName(db, me, value.trim()).then(() => setSaved(true))}
         />
-        <Button kind="ghost" label="Profil bearbeiten" onPress={() => router.push('/profil/bearbeiten')} />
+        <Button kind="ghost" label={tr('profile.editOpen')} onPress={() => router.push('/profil/bearbeiten')} />
       </View>
     </View>
   );
@@ -131,6 +147,7 @@ function Hello() {
 /** AK3: Rudel passend zu meinen Abteilungen; offenen trete ich mit einem Tipp bei, sonst Anfrage. */
 function RudelStep() {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const db = usePowerSync();
   const me = useMe();
   const { data } = useQuery<{
@@ -146,37 +163,36 @@ function RudelStep() {
   const g = useTerms();
   const terms = useAllTerms();
   const D = terms.department;
-  const E = terms.event;
   return (
     <View testID="onboarding-rudel" style={{ gap: 12 }}>
-      <Title>{`${g.other} entdecken`}</Title>
-      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-        {`In ${g.a.dat} schreibst du ${terms.channel.in}. Im Kalender siehst du ${E.other} des Vereins und deiner ${g.other}, ${E.other} weiterer ${g.other} erst nach dem Beitritt. Mit „Beitreten“ bist du sofort dabei, mit „Anfragen“ entscheiden die Admins.`}
-      </Text>
+      <Title>{fmtTerms(tr('onboarding.rudel.title'), g)}</Title>
+      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{fmtTerms(tr('onboarding.rudel.body'), g, terms)}</Text>
       {data.length === 0 ? (
-        <Text style={{ fontSize: FS.sm, color: t.muted }}>Gerade gibt es keine weiteren offenen {g.other}.</Text>
+        <Text style={{ fontSize: FS.sm, color: t.muted }}>{fmtTerms(tr('onboarding.rudel.empty'), g)}</Text>
       ) : (
         <Group>
           {data.map((r) => {
             const pending = r.request_status === 'pending' || (joined.includes(r.id) && r.visibility === 'request');
             const member = joined.includes(r.id) && r.visibility === 'open';
+            const poss = D.gender === 'f' ? tr('onboarding.rudel.possFem') : tr('onboarding.rudel.possOther');
+            const match = fmtTerms(tr('onboarding.rudel.match', { poss }), g, terms);
             return (
               <ListRow
                 key={r.id}
                 testID={`onboarding-rudel-${r.id}`}
                 chevron={false}
                 title={r.name}
-                subtitle={[r.matches ? `passt zu ${D.gender === 'f' ? 'deiner' : 'deinem'} ${D.one}` : r.department_name, r.description].filter(Boolean).join(' · ') || undefined}
+                subtitle={[r.matches ? match : r.department_name, r.description].filter(Boolean).join(' · ') || undefined}
                 trailing={
                   member ? (
-                    <StatusPill label="beigetreten" color={t.going} />
+                    <StatusPill label={tr('onboarding.rudel.joined')} color={t.going} />
                   ) : pending ? (
-                    <StatusPill label="angefragt" color={t.maybe} />
+                    <StatusPill label={tr('onboarding.rudel.requested')} color={t.maybe} />
                   ) : (
                     <Button
                       testID={`onboarding-join-${r.id}`}
                       kind="secondary"
-                      label={r.visibility === 'open' ? 'Beitreten' : 'Anfragen'}
+                      label={r.visibility === 'open' ? tr('onboarding.rudel.join') : tr('onboarding.rudel.request')}
                       onPress={() => void joinRudel(db, me, r.id, r.visibility).then(() => setJoined([...joined, r.id]))}
                     />
                   )
@@ -193,34 +209,31 @@ function RudelStep() {
 /** AK4: Erlaubnis für Benachrichtigungen; auf iOS ohne Home-Bildschirm-App stattdessen die Anleitung. */
 function PushStep() {
   const t = useTheme();
+  const { t: tr } = useI18n();
+  const showError = useErrorText();
   const { auth } = useSession();
   const support = pushSupport();
   const [state, setState] = useState<'idle' | 'busy' | 'on' | 'error'>(notificationPermission() === 'granted' ? 'on' : 'idle');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   return (
     <View testID="onboarding-push" style={{ gap: 12 }}>
-      <Title>Benachrichtigungen</Title>
-      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-        Damit du Absagen, Nachrücken von der Warteliste und Nachrichten mitbekommst. Was genau kommt, stellst du später unter Profil › Benachrichtigungen ein.
-      </Text>
+      <Title>{tr('nav.notifications')}</Title>
+      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('onboarding.push.body')}</Text>
       {support === 'needs-install' ? (
         <Card testID="onboarding-push-install" style={{ gap: 6 }}>
-          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>Zum Home-Bildschirm hinzufügen</Text>
-          <Text style={{ fontSize: FS.sm, color: t.text, lineHeight: 20 }}>
-            Auf dem iPhone und iPad gibt es Benachrichtigungen nur für Apps auf dem Home-Bildschirm: In Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Danach
-            die App von dort öffnen und Benachrichtigungen unter Profil › Geräte einschalten.
-          </Text>
+          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('onboarding.push.installTitle')}</Text>
+          <Text style={{ fontSize: FS.sm, color: t.text, lineHeight: 20 }}>{tr('onboarding.push.installBody')}</Text>
         </Card>
       ) : support === 'unsupported' ? (
         <Text testID="onboarding-push-unsupported" style={{ fontSize: FS.sm, color: t.muted }}>
-          Auf diesem Gerät gibt es hier keine Push-Benachrichtigungen. Glocke und Mail funktionieren trotzdem.
+          {tr('onboarding.push.unsupported')}
         </Text>
       ) : state === 'on' ? (
-        <StatusPill testID="onboarding-push-on" label="Benachrichtigungen sind an" color={t.going} />
+        <StatusPill testID="onboarding-push-on" label={tr('onboarding.push.on')} color={t.going} />
       ) : (
         <Button
           testID="onboarding-push-enable"
-          label="Benachrichtigungen erlauben"
+          label={tr('onboarding.push.allow')}
           disabled={state === 'busy'}
           onPress={() => {
             setState('busy');
@@ -228,12 +241,12 @@ function PushStep() {
               .then(() => setState('on'))
               .catch((e: unknown) => {
                 setState('error');
-                setError(e instanceof Error && !('status' in e) ? e.message : errorText(e));
+                setError(e);
               });
           }}
         />
       )}
-      {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
+      {error != null ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{shownFailure(tr, showError, error)}</Text> : null}
     </View>
   );
 }
@@ -241,22 +254,23 @@ function PushStep() {
 /** Verhaltensregeln (F-CHAT-08 AK10), nur wenn eine Bestätigung aussteht. */
 function RulesStep() {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const db = usePowerSync();
   const me = useMe();
   const { rules, needsAcceptance } = useRules();
   if (!rules) return null;
   return (
     <View testID="onboarding-rules" style={{ gap: 12 }}>
-      <Title>Verhaltensregeln</Title>
+      <Title>{tr('profile.rules.heading')}</Title>
       <Card>
         <Markdown source={rules.body} />
       </Card>
       {needsAcceptance ? (
-        <Button testID="onboarding-rules-accept" label="Gelesen und einverstanden" onPress={() => void acceptRules(db, me, rules.version)} />
+        <Button testID="onboarding-rules-accept" label={tr('profile.rules.accept')} onPress={() => void acceptRules(db, me, rules.version)} />
       ) : (
-        <StatusPill testID="onboarding-rules-done" label="Bestätigt" color={t.going} />
+        <StatusPill testID="onboarding-rules-done" label={tr('profile.rules.done')} color={t.going} />
       )}
-      <Text style={{ fontSize: FS.sm, color: t.muted }}>Ohne Bestätigung kannst du alles lesen, aber nichts schreiben.</Text>
+      <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('onboarding.rules.need')}</Text>
     </View>
   );
 }
@@ -264,13 +278,12 @@ function RulesStep() {
 /** AK5: Mail-Zusammenfassung und Kalender-Abo kurz erklärt. */
 function MailStep() {
   const t = useTheme();
+  const { t: tr } = useI18n();
   return (
     <View testID="onboarding-mail" style={{ gap: 12 }}>
-      <Title>Mail und Kalender</Title>
-      <DigestChoice title="Zusammenfassung per Mail" />
-      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-        Deine Termine im eigenen Kalender (Apple, Google, Outlook): unter Profil › Kalender-Abo bekommst du einen persönlichen Link.
-      </Text>
+      <Title>{tr('onboarding.mail.title')}</Title>
+      <DigestChoice title={tr('onboarding.mail.digestTitle')} />
+      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('onboarding.mail.calendar')}</Text>
     </View>
   );
 }

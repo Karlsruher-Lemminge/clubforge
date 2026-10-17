@@ -1,7 +1,8 @@
 # Hetzner Cloud
 
-Der Hauptweg: günstig, Standorte in Deutschland (Falkenstein, Nürnberg) und Finnland, Auftragsverarbeitungsvertrag in der
-Konsole.
+Der Hauptweg: günstig, Auftragsverarbeitungsvertrag in der Konsole. Voreinstellung und Empfehlung sind die EU-Standorte
+Falkenstein, Nürnberg und Helsinki. AMD-Cloud gibt es zusätzlich in Ashburn (Virginia), Hillsboro (Oregon) und Singapur.
+Der kleine ARM-Server (CAX11) nur in Deutschland und Finnland.
 
 | Was | Vorgabe | Kosten grob |
 |---|---|---|
@@ -12,8 +13,9 @@ Konsole.
 | Volume (optional) | `volume_size_gb = 20` | ca. 0,05 € je GB / Monat |
 | DNS (optional) | `dns_zone = "mein-verein.de"` | 0 € |
 
-Verfügbarkeit der Typen und Preise stehen in der Konsole; die Servertypen ändern sich. Ist `cax11` am Standort nicht
-bestellbar, einen anderen Standort oder `cx22` nehmen (`server_type`).
+Verfügbarkeit der Typen und Preise stehen in der Konsole; die Servertypen ändern sich. `cax11` ist ARM und nur in
+Falkenstein, Nürnberg und Helsinki bestellbar, dort auch Intel (`cx22`). In Ashburn, Hillsboro und Singapur gibt es nur
+AMD-Cloud: dort einen AMD-Typ nehmen, nicht `cax11` (`server_type`).
 
 ## Schritt für Schritt
 
@@ -81,7 +83,7 @@ Fotos, Dokumente und GPX-Strecken liegen im Object Storage; ohne ihn gibt es kei
 ([docs/betrieb/anhaenge.md](../../../docs/betrieb/anhaenge.md)). Die Vorlage legt den Bucket **nicht** an (Object Storage
 verwaltet Hetzner getrennt vom Server, in der Konsole bzw. über die S3-Schnittstelle). Bucket und Zugangsschlüssel entstehen von Hand:
 
-1. Konsole, Projekt, **Object Storage, Bucket erstellen**: Standort in der EU (`fsn1`, `nbg1`, `hel1`), Name z. B.
+1. Konsole, Projekt, **Object Storage, Bucket erstellen**: Standort in der EU (`fsn1`, `nbg1`, `hel1`). Object Storage gibt es nicht in den USA. Name z. B.
    `mein-verein-anhaenge`, privat. Ein eigener Bucket, nicht der der Backups.
 2. **Sicherheit, S3-Zugangsdaten, Zugangsdaten erstellen**: Access Key und Secret Key (der Secret Key erscheint nur einmal) in den
    Passwortmanager.

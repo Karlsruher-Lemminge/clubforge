@@ -2,7 +2,7 @@
  * Umfragen und Terminfindung (F-POLL): reine Hilfen für Anzeige und optimistische Zahlen. Die Zahlen pflegt der Server
  * (`poll_result`, Migration 0015); die App rechnet nur die eigene, noch nicht übertragene Stimme ein.
  */
-import { fmtDay, fmtTime, localDate } from './format';
+import { dateLocale, fmtDay, fmtTime, localDate } from './format';
 import { stableId } from './ids';
 
 export type PollKind = 'choice' | 'scheduling';
@@ -86,11 +86,16 @@ export function pollPhase(p: { closed_at: string | null; deadline: string | null
 }
 
 /** Text einer Option: bei Terminfindung Datum, Datum mit Zeit oder Zeitspanne in Vereinszeit. */
-export function optionLabel(o: { label: string | null; starts_at: string | null; ends_at: string | null; all_day: number | boolean | null }): string {
-  if (!o.starts_at) return o.label || '(Text entfernt)';
-  let when = fmtDay(o.starts_at);
-  if (!o.all_day) when += `, ${fmtTime(o.starts_at)}`;
-  if (o.ends_at) when += localDate(o.ends_at) === localDate(o.starts_at) ? `–${fmtTime(o.ends_at)}` : ` – ${fmtDay(o.ends_at)}, ${fmtTime(o.ends_at)}`;
+export function optionLabel(
+  o: { label: string | null; starts_at: string | null; ends_at: string | null; all_day: number | boolean | null },
+  locale: 'de' | 'en' = 'de',
+): string {
+  // Ohne Sprache bleibt der bisherige deutsche Text, damit bestehende Aufrufe und Tests gleich bleiben.
+  if (!o.starts_at) return o.label || (locale === 'en' ? '(text removed)' : '(Text entfernt)');
+  const loc = dateLocale(locale);
+  let when = fmtDay(o.starts_at, loc);
+  if (!o.all_day) when += `, ${fmtTime(o.starts_at, loc)}`;
+  if (o.ends_at) when += localDate(o.ends_at) === localDate(o.starts_at) ? `–${fmtTime(o.ends_at, loc)}` : ` – ${fmtDay(o.ends_at, loc)}, ${fmtTime(o.ends_at, loc)}`;
   return o.label ? `${when} · ${o.label}` : when;
 }
 

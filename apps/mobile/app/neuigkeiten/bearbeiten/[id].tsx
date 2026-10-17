@@ -3,6 +3,7 @@ import { addAttachments } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { useI18n } from '../../../src/i18n';
 import { parseRudelIds, useNewsPost } from '../../../src/news';
 import { runOnline } from '../../../src/online';
 import { useMe, useSession } from '../../../src/session';
@@ -11,6 +12,7 @@ import { NewsForm, type NewsValues, PUBLISH_LABEL, publishAt, splitIso, toNewsIn
 
 export default function NewsEdit() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { t: tr } = useI18n();
   const { auth } = useSession();
   const db = usePowerSync();
   const me = useMe();
@@ -18,13 +20,13 @@ export default function NewsEdit() {
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/neuigkeiten/${id}`));
   if (!post || post.moderated_at)
     return (
-      <DetailScreen testID="news-edit-page" title="Neuigkeit bearbeiten" back="/neuigkeiten">
+      <DetailScreen testID="news-edit-page" title={tr('news.editTitle')} back="/neuigkeiten">
         {post ? (
-          <EmptyState>Die Moderation hat diese Neuigkeit entfernt; du kannst sie nur noch löschen.</EmptyState>
+          <EmptyState>{tr('news.moderatedDeleteOnly')}</EmptyState>
         ) : isLoading ? (
           <Loading />
         ) : (
-          <EmptyState>Diese Neuigkeit gibt es (für dich) nicht.</EmptyState>
+          <EmptyState>{tr('news.notFound')}</EmptyState>
         )}
       </DetailScreen>
     );
@@ -43,13 +45,13 @@ export default function NewsEdit() {
     publish_time: scheduled.time || '08:00',
   };
   return (
-    <DetailScreen testID="news-edit-page" title="Neuigkeit bearbeiten" back={`/neuigkeiten/${id}`}>
+    <DetailScreen testID="news-edit-page" title={tr('news.editTitle')} back={`/neuigkeiten/${id}`}>
       <NewsForm
         key={post.id}
         postId={post.id}
         initial={initial}
         published={published}
-        submitLabel={(m) => (published ? 'Speichern' : PUBLISH_LABEL[m])}
+        submitLabel={(m) => (published ? tr('common.save') : PUBLISH_LABEL[m])}
         onCancel={back}
         submit={(v, confirm, files) =>
           runOnline(auth, 'news.update', {

@@ -1,0 +1,17 @@
+{
+  "save": "Save",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "next": "Next",
+  "back": "Back",
+  "close": "Close",
+  "edit": "Edit",
+  "done": "Done",
+  "loading": "Loading …",
+  "offline": "Offline",
+  "starting": "Starting …",
+  "items": {
+    "one": "{count} item",
+    "other": "{count} items"
+  }
+}

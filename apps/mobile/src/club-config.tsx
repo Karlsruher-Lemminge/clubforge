@@ -31,6 +31,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 
 import { type Branding, BrandingContext, useBranding } from './clubs/branding';
 import { useClubs } from './clubs/context';
+import { useI18n } from './i18n';
 
 interface ClubConfigValue {
   config: ClubConfig;
@@ -46,6 +47,7 @@ export function ClubConfigProvider({ children }: { children: ReactNode }) {
   const { active } = useClubs();
   const manifest = active?.manifest ?? null;
   const outer = useBranding();
+  const { locale } = useI18n();
   const { data } = useQuery<{ key: string; value: string; updated_at: string }>('SELECT key, value, updated_at FROM club_setting');
   const synced = useMemo(() => parseClubConfig(data), [data]);
   const syncedAt = useMemo(() => configUpdatedAt(data), [data]);
@@ -65,11 +67,16 @@ export function ClubConfigProvider({ children }: { children: ReactNode }) {
     const config = withPending(synced, pending);
     return {
       config,
-      terms: allTermsOf(manifest, config, outer.clubforge ? DEFAULT_GROUP : { one: outer.terms.one, other: outer.terms.other, gender: outer.terms.gender }),
+      terms: allTermsOf(
+        manifest,
+        config,
+        outer.clubforge ? DEFAULT_GROUP : { one: outer.terms.one, other: outer.terms.other, gender: outer.terms.gender },
+        locale,
+      ),
       modules: modulesOf(manifest, config),
       markSent,
     };
-  }, [synced, pending, manifest, outer, markSent]);
+  }, [synced, pending, manifest, outer, markSent, locale]);
   const branding = useMemo<Branding>(() => {
     const b = value.config.brand ?? {};
     const asset = (sha?: string) => (sha && manifest ? `${apiBase(manifest)}/api/v1/branding/${sha}` : undefined);

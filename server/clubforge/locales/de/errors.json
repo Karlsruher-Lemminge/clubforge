@@ -1,0 +1,8 @@
+{
+  "offline": "Dafür brauchst du eine Verbindung.",
+  "generic": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
+  "readable": "Eine Angabe fehlt oder passt nicht. Bitte prüfe die Eingaben.",
+  "no_s3": "Kein Speicher für Dateien (S3) eingerichtet",
+  "module_unavailable": "„{label}“ gibt es auf diesem Server nicht: {reason}",
+  "module_off": "„{label}“ ist in diesem Verein ausgeschaltet"
+}

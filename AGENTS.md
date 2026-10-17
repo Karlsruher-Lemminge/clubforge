@@ -409,8 +409,9 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 
 ### Sprache und Stil
 
-- **UI-Texte auf Deutsch** (App, Fehlermeldungen an Nutzer, Benachrichtigungen). Fachbegriffe des Projekts:
-  Gruppe (im Code `rudel`), Termin, Zusage, Warteliste, Glocke (Benachrichtigungen).
+- UI-Texte auf Deutsch und Englisch über die Kataloge (`packages/core/src/i18n`, Server `clubforge/i18n.py`).
+  Standard ist Deutsch. Keine fest eingebauten de/en-Sätze in Komponenten; die App übersetzt über `useI18n()`.
+  Kommentare bleiben Deutsch. Fachbegriffe: Gruppe (im Code `rudel`), Termin, Zusage, Warteliste, Glocke.
 - Kommentare und Docstrings sparsam, **auf Deutsch**, im vorhandenen Stil: erklären das Warum, Befunde und
   Entscheidungen, mit Verweis auf die Spezifikation (`SPEC-v2 § …`). Keine Kommentare, die nur den Code
   wiederholen. Bezeichner im Code bleiben Englisch (Ausnahme: Domänenbegriff `rudel`).

@@ -31,6 +31,7 @@ from sqlalchemy import Connection, text
 from . import mail, push
 from .config import settings
 from .db import engine
+from .i18n import member_locale
 from .notify_model import APP_BLOCKED_TAG
 
 log = logging.getLogger("clubforge.delivery")
@@ -203,11 +204,14 @@ def _send_mail(conn: Connection, d) -> Outcome:
         freq = conn.execute(text("SELECT digest FROM member_setting WHERE member_id = :m"), {"m": d.member_id}).scalar()
         if freq == "off":
             return Outcome("suppressed", "digest_off")
+        # Titel steht schon in der Sprache der Person; die Hülle (Link, Fuß) folgt derselben Festlegung
+        loc = member_locale(conn, d.member_id)
         msg = mail.build_digest_mail(to=to, member_id=d.member_id, title=d.title,
-                                     sections=json.loads(d.body or "{}").get("sections", {}))
+                                     sections=json.loads(d.body or "{}").get("sections", {}), locale=loc)
     else:
+        loc = member_locale(conn, d.member_id)
         msg = mail.build_mail(to=to, member_id=d.member_id, rule_key=d.rule_key, title=d.title, body=d.body,
-                              target_url=d.target_url)
+                              target_url=d.target_url, locale=loc)
     try:
         mail.send_mail(msg)
     except mail.MailPermanentError as e:

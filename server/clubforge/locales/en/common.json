@@ -1,0 +1,5 @@
+{
+  "open": "Open in the app",
+  "view": "View in the app",
+  "days": { "one": "{count} day", "other": "{count} days" }
+}

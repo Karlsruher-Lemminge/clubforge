@@ -1,7 +1,52 @@
 """Fehler nach RFC 9457 mit stabilen Codes (SPEC.md § 7.1)."""
 
+import json
+from contextvars import ContextVar, Token
+from pathlib import Path
+
 from fastapi import Request
 from fastapi.responses import JSONResponse
+
+from .i18n import request_locale, t
+
+# Sprache der laufenden Anfrage. Ohne Middleware (Worker, direkter Aufruf) bleibt sie leer: dann Deutsch.
+_locale: ContextVar[str | None] = ContextVar("cf_request_locale", default=None)
+_READABLE = "Eine Angabe fehlt oder passt nicht. Bitte prüfe die Eingaben."
+
+
+def push_locale(locale: str | None) -> Token:
+    return _locale.set(locale)
+
+
+def reset_locale(token: Token) -> None:
+    _locale.reset(token)
+
+
+def current_locale() -> str | None:
+    return _locale.get()
+
+
+def say(key: str, german: str, **vars: object) -> str:
+    """Satz in der Sprache der Anfrage. `german` ist der bisherige Wortlaut und der Ersatz, wenn der Schlüssel fehlt."""
+    return t(current_locale(), key, german, **vars)
+
+
+def _phrases() -> dict[str, str]:
+    """Englische Sätze, Schlüssel ist der deutsche Wortlaut. Unabhängig von `t`: die Schlüssel enthalten Punkte."""
+    path = Path(__file__).parent / "locales" / "en" / "problems.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {k: v for k, v in data.items() if isinstance(v, str)}
+
+
+_PHRASES = _phrases()
+
+
+def phrase(detail: str, locale: str | None = None) -> str:
+    """Festen deutschen Satz ins Englische holen, wenn die Anfrage englisch ist. Sonst unverändert."""
+    loc = current_locale() if locale is None else locale
+    if loc == "en":
+        return _PHRASES.get(detail, detail)
+    return detail
 
 
 class Problem(Exception):
@@ -13,17 +58,28 @@ class Problem(Exception):
         self.extra = extra
 
     def body(self) -> dict:
+        detail = phrase(self.detail)
         return {"type": f"about:blank#{self.code}", "title": self.code, "status": self.status,
-                "code": self.code, "detail": self.detail, **self.extra}
+                "code": self.code, "detail": detail, **self.extra}
 
 
-def readable(errors: list[dict]) -> str:
-    """Meldung für Menschen aus Pydantic-Fehlern: eigene Prüftexte der Validatoren (deutsch) übernehmen, Typfehler und
-    fehlende Felder nicht roh zeigen (die App zeigt `detail` an, SPEC.md § 7.1)."""
+def readable(errors: list[dict], locale: str | None = None) -> str:
+    """Meldung für Menschen aus Pydantic-Fehlern: eigene Prüftexte der Validatoren übernehmen, Typfehler und
+    fehlende Felder nicht roh zeigen (die App zeigt `detail` an, SPEC.md § 7.1). Ohne Sprache bleibt der deutsche Satz."""
+    loc = current_locale() if locale is None else locale
     own = [x["msg"].removeprefix("Value error, ") for x in errors if x.get("type") == "value_error"]
-    return " ".join(dict.fromkeys(own)) or "Eine Angabe fehlt oder passt nicht. Bitte prüfe die Eingaben."
+    own = list(dict.fromkeys(own))
+    if own:
+        if loc == "en":
+            own = [_PHRASES.get(m, m) for m in own]
+        return " ".join(own)
+    return t(loc, "errors.readable", _READABLE)
 
 
-async def problem_handler(_: Request, exc: Exception) -> JSONResponse:
+async def problem_handler(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, Problem)
-    return JSONResponse(exc.body(), status_code=exc.status, media_type="application/problem+json")
+    token = push_locale(request_locale(request))
+    try:
+        return JSONResponse(exc.body(), status_code=exc.status, media_type="application/problem+json")
+    finally:
+        reset_locale(token)

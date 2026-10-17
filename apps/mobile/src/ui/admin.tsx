@@ -9,7 +9,8 @@ import { View } from 'react-native';
 import { fetchJson } from '../auth/types';
 import { useMarkConfigSent } from '../club-config';
 import { useIsClubAdmin } from '../data';
-import { errorText, runOnline } from '../online';
+import { useErrorText, useI18n } from '../i18n';
+import { runOnline } from '../online';
 import { useSession } from '../session';
 import { FS } from './fonts';
 import { TriangleAlert } from './icons';
@@ -31,6 +32,8 @@ export interface AdminAction {
 export function useAdminAction(): AdminAction {
   const { auth } = useSession();
   const markSent = useMarkConfigSent();
+  const errorText = useErrorText();
+  const { t: tr } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -48,7 +51,7 @@ export function useAdminAction(): AdminAction {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [errorText]);
   const run = useCallback(
     async <T,>(name: string, payload: unknown, ok?: string) => {
       const r = await wrap(() => runOnline<T>(auth, name, payload), ok);
@@ -65,8 +68,8 @@ export function useAdminAction(): AdminAction {
     [auth, wrap, markSent],
   );
   const save = useCallback(
-    async (key: ConfigKey, value: object, ok = 'Gespeichert.') => (await run('config.set', { key, value }, ok)) !== null,
-    [run],
+    async (key: ConfigKey, value: object, ok?: string) => (await run('config.set', { key, value }, ok ?? tr('admin.saved'))) !== null,
+    [run, tr],
   );
   return { busy, error, done, run, wrap, save };
 }
@@ -101,11 +104,12 @@ export function AdminPage({
   children: ReactNode;
 }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const admin = useIsClubAdmin();
   return (
     <DetailScreen testID={testID} title={title} subtitle={subtitle} back="/admin">
       {!admin ? (
-        <EmptyState>Diese Seite ist nur für Vereins-Admins.</EmptyState>
+        <EmptyState>{tr('admin.adminsOnly')}</EmptyState>
       ) : (
         <View style={{ maxWidth: 820, gap: 20 }}>
           {action?.error ? <Text testID="admin-error" style={{ fontSize: FS.sm, color: t.danger }}>{action.error}</Text> : null}
@@ -130,8 +134,8 @@ export function Hint({ children, testID }: { children: ReactNode; testID?: strin
 /** Warnung, wenn nur eine aktive, nicht gesperrte Person den Verein verwaltet (`active_admins` vom Server). */
 export function SingleAdminWarning({ activeAdmins }: { activeAdmins: number | null | undefined }) {
   const t = useTheme();
-  const text = singleAdminWarning(activeAdmins);
-  if (!text) return null;
+  const { t: tr } = useI18n();
+  if (!singleAdminWarning(activeAdmins)) return null;
   return (
     <View
       testID="single-admin-warning"
@@ -139,7 +143,7 @@ export function SingleAdminWarning({ activeAdmins }: { activeAdmins: number | nu
       style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 12, backgroundColor: t.surface2 }}
     >
       <TriangleAlert size={18} color={t.danger} strokeWidth={1.8} />
-      <Text style={{ flex: 1, fontSize: FS.sm, color: t.text, lineHeight: 20 }}>{text}</Text>
+      <Text style={{ flex: 1, fontSize: FS.sm, color: t.text, lineHeight: 20 }}>{tr('admin.singleAdmin')}</Text>
     </View>
   );
 }

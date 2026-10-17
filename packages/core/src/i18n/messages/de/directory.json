@@ -1,0 +1,28 @@
+{
+  "admin": "Admin",
+  "all": "alle",
+  "role": "Rolle",
+  "searchName": "Name suchen",
+  "searchPlaceholder": "Vor- oder Nachname",
+  "resetFilters": "Filter zurücksetzen",
+  "tooMany": "Mehr als 200 Treffer, bitte weiter eingrenzen",
+  "none": "Niemand gefunden.",
+  "notFound": "Dieses Profil gibt es nicht (mehr).",
+  "sendMessage": "Nachricht senden",
+  "memberSince": "{member} seit {year}",
+  "more": "Weitere Angaben",
+  "noFields": "{name} hat keine weiteren Angaben für dich freigegeben.",
+  "reported": "Profil gemeldet",
+  "report": "Profil melden",
+  "reportLabel": "Profil von {name}",
+  "field": {
+    "phone": "Telefon",
+    "contact_email": "Kontakt-E-Mail",
+    "birthday": "Geburtstag",
+    "city": "Wohnort",
+    "strava": "Strava",
+    "instagram": "Instagram",
+    "about": "Über mich",
+    "disciplines": "Disziplinen"
+  }
+}

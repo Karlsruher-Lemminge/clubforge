@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { brandingOf, ClubforgeScope } from '../clubs/branding';
 import { useClubs } from '../clubs/context';
+import { useI18n } from '../i18n';
 import { ClubforgeMark, LogoImage } from './brand';
 import { FAMILY, FS, SERIF } from './fonts';
 import { Check, Plus } from './icons';
@@ -43,29 +44,32 @@ export function ClubSwitcher(props: { visible: boolean; onClose: () => void }) {
 
 function ClubSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const insets = useSafeAreaInsets();
   const { list, active, switchTo, startAdd, requiredApp } = useClubs();
   const sorted = [...list.clubs].sort((a, b) => b.last_used - a.last_used);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Schließen" accessibilityRole="button" />
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
       <View testID="club-sheet" style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 12) }]}>
         <View style={styles.head}>
           <ClubforgeMark size={28} />
           <Text accessibilityRole="header" style={{ fontFamily: SERIF, fontWeight: '700', fontSize: FS.xl, color: t.text }}>
-            Deine Vereine
+            {tr('auth.switch.title')}
           </Text>
         </View>
         <ScrollView style={{ maxHeight: 360 }}>
           {sorted.map((c) => {
             const isActive = c.host === active?.host;
+            const need = requiredApp(c.host);
+            const label = `${clubLabel(c)}${isActive ? tr('auth.switch.active') : ''}${c.unread ? tr('auth.switch.unread', { count: c.unread }) : ''}`;
             return (
               <Pressable
                 key={c.host}
                 testID={`club-item-${c.host}`}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isActive }}
-                accessibilityLabel={`${clubLabel(c)}${isActive ? ', aktiv' : ''}${c.unread ? `, ${c.unread} ungelesen` : ''}`}
+                accessibilityLabel={label}
                 onPress={() => {
                   onClose();
                   if (!isActive) switchTo(c.host);
@@ -79,11 +83,11 @@ function ClubSheet({ visible, onClose }: { visible: boolean; onClose: () => void
                   </Text>
                   <Text numberOfLines={1} style={{ color: t.muted, fontSize: FS.xs }}>
                     {c.host}
-                    {c.manifest?.server_version ? ` · Server ${c.manifest.server_version}` : ''}
+                    {c.manifest?.server_version ? tr('auth.switch.server', { version: c.manifest.server_version }) : ''}
                   </Text>
-                  {requiredApp(c.host) ? (
+                  {need ? (
                     <Text testID={`club-update-${c.host}`} numberOfLines={1} style={{ color: t.danger, fontSize: FS.xs, fontWeight: '700' }}>
-                      Bitte App aktualisieren (ab {requiredApp(c.host)})
+                      {tr('auth.switch.update', { version: need })}
                     </Text>
                   ) : null}
                 </View>
@@ -105,7 +109,7 @@ function ClubSheet({ visible, onClose }: { visible: boolean; onClose: () => void
           <View style={[styles.tile, { width: 44, height: 44, borderWidth: 1.5, borderColor: t.border, borderStyle: 'dashed' }]}>
             <Plus size={22} color={t.primary} strokeWidth={2} />
           </View>
-          <Text style={{ color: t.primary, fontSize: FS.md, fontWeight: '700' }}>Verein hinzufügen</Text>
+          <Text style={{ color: t.primary, fontSize: FS.md, fontWeight: '700' }}>{tr('auth.switch.add')}</Text>
         </Pressable>
       </View>
     </Modal>

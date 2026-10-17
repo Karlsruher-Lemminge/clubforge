@@ -1,6 +1,6 @@
 /**
  * Karten (SPEC.md § 8.8): Grundkarte aus der PMTiles-Datei des Vereinsservers, Schriften und Symbole ebenfalls von
- * dort (Manifest `maps`), Beschriftung deutsch. Kacheln werden nicht synchronisiert: ohne Verbindung oder ohne
+ * dort (Manifest `maps`), Beschriftung in der Sprache der Oberfläche (Standard Deutsch). Kacheln werden nicht synchronisiert: ohne Verbindung oder ohne
  * Kacheln zeigt die App die Linie ohne Hintergrund. Die Darstellung steckt in `ui/map-canvas.web.tsx` (maplibre-gl)
  * und `ui/map-canvas.native.tsx` (MapLibre Native), der Stil in `map-style.ts` (im Web erst mit der Karte geladen).
  */

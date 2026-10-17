@@ -1,23 +1,26 @@
 /** Termin-Detail mit Zusage und Teilnehmerliste (Mockup Bildschirm 3, F-RSVP-01…03). */
 import {
   type CommitmentStatus,
+  dateLocale,
   eventDefaultsOf,
   eventChatId,
   fmtDay,
+  fmtTerms,
   fmtDayLong,
   fmtTime,
+  occupancy,
   REMINDER_OPTIONS,
   setCommitment,
   setEventNotificationPref,
-  STATUS_LABEL,
+  statusLabel,
 } from '@clubforge/core';
-import { occupancy } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
 import { eventGroups, useEventChatPreview, useEventNotificationPref, useOccurrence, useParticipants } from '../../src/data';
+import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
@@ -36,6 +39,8 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 export default function OccurrenceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const fmtLocale = dateLocale(locale);
   const modules = useModules();
   const E = useAllTerms().event;
   const reminderDefault = eventDefaultsOf(useClubConfig()).reminder_min;
@@ -49,8 +54,8 @@ export default function OccurrenceScreen() {
   if (isLoading || !o)
     return (
       <View testID="occurrence" style={{ flex: 1, backgroundColor: t.bg }}>
-        <NavyHeader onBack={back} />
-        {isLoading ? <Loading /> : <NotVisibleEvent />}
+        <NavyHeader onBack={back} backLabel={tr('common.back')} />
+        {isLoading ? <Loading label={tr('common.loading')} /> : <NotVisibleEvent />}
       </View>
     );
 
@@ -66,25 +71,26 @@ export default function OccurrenceScreen() {
     <View testID="occurrence" style={{ flex: 1, backgroundColor: t.bg }}>
       <NavyHeader
         onBack={back}
-        actions={canEdit ? <IconButton testID="occ-edit" icon={Pencil} label={`${E.one} bearbeiten`} onNavy onPress={() => router.push(`/termin/bearbeiten/${o.id}`)} /> : undefined}
+        backLabel={tr('common.back')}
+        actions={canEdit ? <IconButton testID="occ-edit" icon={Pencil} label={tr('calendar.editOne', { one: E.one })} onNavy onPress={() => router.push(`/termin/bearbeiten/${o.id}`)} /> : undefined}
       >
         <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 33, color: t.onNavy }}>
           {o.title}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10 }}>
-          <Text style={{ fontSize: FS.md, color: t.mutedOnNavy }}>{fmtDayLong(o.start_at)}</Text>
+          <Text style={{ fontSize: FS.md, color: t.mutedOnNavy }}>{fmtDayLong(o.start_at, fmtLocale)}</Text>
           <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.onNavy }}>
-            {fmtTime(o.start_at)}–{fmtTime(o.end_at)}
+            {tr('calendar.timeRange', { start: fmtTime(o.start_at, fmtLocale), end: fmtTime(o.end_at, fmtLocale) })}
           </Text>
         </View>
         <GroupChips testID="occ-groups" groups={eventGroups(o)} onNavy />
         {o.rrule ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Repeat size={15} color={t.mutedOnNavy} strokeWidth={2} />
-            <Text style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>Teil einer Terminserie</Text>
+            <Text style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>{tr('calendar.seriesPart')}</Text>
           </View>
         ) : null}
-        {o.cancelled_at ? <StatusPill label={`Abgesagt${o.cancel_reason ? `: ${o.cancel_reason}` : ''}`} color={t.danger} /> : null}
+        {o.cancelled_at ? <StatusPill label={o.cancel_reason ? tr('calendar.cancelledReason', { reason: o.cancel_reason }) : tr('calendar.cancelled')} color={t.danger} /> : null}
       </NavyHeader>
 
       <Screen>
@@ -105,14 +111,14 @@ export default function OccurrenceScreen() {
         ) : null}
 
         <Section
-          title="Deine Antwort"
+          title={tr('calendar.yourAnswer')}
           action={
             o.pending > 0 ? (
-              <StatusPill testID="pending" label="wird gesendet" color={t.declined} />
+              <StatusPill testID="pending" label={tr('calendar.sending')} color={t.declined} />
             ) : o.my_status ? (
               <StatusPill
                 testID="my-status"
-                label={o.my_status === 'waitlist' ? `Warteliste, Platz ${o.my_waitlist_pos}` : STATUS_LABEL[o.my_status]}
+                label={o.my_status === 'waitlist' ? tr('calendar.waitlistPlace', { pos: o.my_waitlist_pos ?? '' }) : statusLabel(o.my_status, locale)}
                 color={statusColor(t, o.my_status)}
               />
             ) : undefined
@@ -122,21 +128,23 @@ export default function OccurrenceScreen() {
           {modules.guests ? <MyGuests o={o} /> : null}
           <Text testID="capacity" style={{ fontSize: FS.sm, color: t.muted }}>
             <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text }}>{occupancy(o.going, o.guests).taken}</Text>
-            {o.capacity ? ` von ${o.capacity}` : ''} dabei{occupancy(o.going, o.guests).guestsText}
-            {o.maybe ? `, ${o.maybe} vielleicht` : ''}
-            {o.waitlist ? `, ${o.waitlist} auf der Warteliste` : ''}
+            {o.capacity ? tr('calendar.ofCapacity', { capacity: o.capacity }) : ''}
+            {tr('calendar.goingWord')}
+            {o.guests ? tr('calendar.guestsOf', { count: o.guests }) : ''}
+            {o.maybe ? tr('calendar.maybeCount', { count: o.maybe }) : ''}
+            {o.waitlist ? tr('calendar.waitlistCount', { count: o.waitlist }) : ''}
           </Text>
           {o.min_participants && (o.going ?? 0) < o.min_participants ? (
-            <Text testID="min-participants" style={{ fontSize: FS.sm, color: t.muted }}>{`Noch ${o.min_participants - (o.going ?? 0)} bis zur Mindestzahl (${o.min_participants})`}</Text>
+            <Text testID="min-participants" style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.minLeft', { left: o.min_participants - (o.going ?? 0), min: o.min_participants })}</Text>
           ) : null}
           {closed ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Clock size={15} color={t.muted} strokeWidth={1.8} />
-              <Text style={{ fontSize: FS.sm, color: t.muted }}>Die Anmeldefrist ist abgelaufen.</Text>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('errors.rsvp_closed')}</Text>
             </View>
           ) : (
             <Text style={{ fontSize: FS.sm, color: t.muted }}>
-              Anmeldung bis {fmtDay(deadline.toISOString())}, {fmtTime(deadline.toISOString())}
+              {tr('calendar.signupUntil', { day: fmtDay(deadline.toISOString(), fmtLocale), time: fmtTime(deadline.toISOString(), fmtLocale) })}
             </Text>
           )}
         </Section>
@@ -146,18 +154,18 @@ export default function OccurrenceScreen() {
             testID="event-chat"
             icon={MessageCircle}
             onPress={() => router.push(`/chats/${eventChatId(o.id)}?occ=${o.id}`)}
-            title={`Chat ${E.to}`}
+            title={fmtTerms(tr('calendar.eventChat'), E)}
             subtitle={
               preview.data.length ? (
                 <View>
                   {[...preview.data].reverse().map((m) => (
                     <Text key={m.id} numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
-                      {m.display_name}: {m.deleted_at ? 'Nachricht gelöscht' : m.body}
+                      {m.display_name}: {m.deleted_at ? tr('calendar.messageDeleted') : m.body}
                     </Text>
                   ))}
                 </View>
               ) : (
-                'Schreib die erste Nachricht.'
+                tr('calendar.writeFirst')
               )
             }
           />
@@ -169,44 +177,47 @@ export default function OccurrenceScreen() {
 
         <OccurrenceAttachments occurrenceId={o.id} eventId={o.event_id} canEdit={canEdit} />
 
-        <Section title="Benachrichtigungen" testID="event-notify">
+        <Section title={tr('nav.notifications')} testID="event-notify">
           {o.rrule ? (
             <View style={{ alignSelf: 'flex-start' }}>
               <Chip
                 testID="event-notify-new"
-                label={`Über neue ${E.other} dieser Serie benachrichtigen`}
+                label={tr('calendar.notifyNew', { other: E.other })}
                 selected={notifyPref.notifyNew}
                 onPress={() => void setEventNotificationPref(db, me, o.event_id, { notifyNewOccurrences: !notifyPref.notifyNew })}
               />
             </View>
           ) : null}
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>Erinnerung vorher, wenn du dabei bist:</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.reminderHint')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {REMINDER_OPTIONS.map((r) => (
-              <Chip
-                key={r.min}
-                testID={`event-reminder-${r.min}`}
-                label={r.min === reminderDefault ? `${r.label} (Standard)` : r.label}
-                selected={(notifyPref.reminderMin ?? reminderDefault) === r.min}
-                onPress={() => void setEventNotificationPref(db, me, o.event_id, { reminderMin: r.min === reminderDefault ? null : r.min })}
-              />
-            ))}
+            {REMINDER_OPTIONS.map((r) => {
+              const label = tr(`calendar.reminder.${r.min}`);
+              return (
+                <Chip
+                  key={r.min}
+                  testID={`event-reminder-${r.min}`}
+                  label={r.min === reminderDefault ? tr('calendar.reminderDefault', { label }) : label}
+                  selected={(notifyPref.reminderMin ?? reminderDefault) === r.min}
+                  onPress={() => void setEventNotificationPref(db, me, o.event_id, { reminderMin: r.min === reminderDefault ? null : r.min })}
+                />
+              );
+            })}
           </View>
         </Section>
 
-        <Section title={hideList || participants.length === 0 ? 'Teilnehmende' : `Teilnehmende (${participants.length})`}>
+        <Section title={hideList || participants.length === 0 ? tr('calendar.participants') : tr('calendar.participantsCount', { count: participants.length })}>
           {hideList ? (
-            <Text style={{ fontSize: FS.md, color: t.muted }}>Die Teilnehmerliste sehen nur die Verantwortlichen.</Text>
+            <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('calendar.listHidden')}</Text>
           ) : participants.length === 0 ? (
-            <Text style={{ fontSize: FS.md, color: t.muted }}>Noch keine Zusagen. Sag als Erste oder Erster zu.</Text>
+            <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('calendar.noRsvps')}</Text>
           ) : (
             <Group testID="participants">
               {participants.map((p) => (
                 <ListRow
                   key={p.id}
                   leading={<Avatar id={p.member_id} name={p.display_name} color={p.avatar_color} />}
-                  title={p.display_name ?? 'Ehemaliges Mitglied'}
-                  trailing={<StatusPill label={p.status === 'waitlist' ? `Warteliste ${p.waitlist_pos}` : STATUS_LABEL[p.status]} color={statusColor(t, p.status)} />}
+                  title={p.display_name ?? tr('calendar.formerMember')}
+                  trailing={<StatusPill label={p.status === 'waitlist' ? tr('calendar.waitlistPos', { pos: p.waitlist_pos ?? '' }) : statusLabel(p.status, locale)} color={statusColor(t, p.status)} />}
                 />
               ))}
             </Group>

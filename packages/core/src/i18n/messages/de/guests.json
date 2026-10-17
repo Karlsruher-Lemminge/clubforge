@@ -1,0 +1,18 @@
+{
+  "remove": "{name} entfernen",
+  "name": "Name des Gastes",
+  "note": "Notiz (optional)",
+  "notePlaceholder": "z. B. Probetraining",
+  "add": "Gast hinzufügen",
+  "addShort": "+ Gast",
+  "limit": {
+    "one": "Höchstens ein Gast pro Zusage.",
+    "other": "Höchstens {count} Gäste pro Zusage."
+  },
+  "of": "Gast von {host}",
+  "formerMember": "einem ehemaligen Mitglied",
+  "count": {
+    "one": "1 Gast",
+    "other": "{count} Gäste"
+  }
+}

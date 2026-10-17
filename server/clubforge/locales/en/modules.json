@@ -1,0 +1,12 @@
+{
+  "rides": "Rides",
+  "polls": "Polls",
+  "news": "News",
+  "attachments": "Attachments",
+  "guests": "Guests",
+  "direct_messages": "Direct messages",
+  "directory": "Directory",
+  "ical": "Calendar feed",
+  "integrations": "Integrations",
+  "gcal": "Google Calendar"
+}

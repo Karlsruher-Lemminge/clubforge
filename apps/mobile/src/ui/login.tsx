@@ -1,9 +1,11 @@
+import { fmtTerms } from '@clubforge/core';
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { loginError } from '../auth/messages';
 import { useBranding } from '../clubs/branding';
 import { useClubs } from '../clubs/context';
+import { useI18n } from '../i18n';
 import { useSession } from '../session';
 import { Logo } from './brand';
 import { FAMILY, FS } from './fonts';
@@ -20,6 +22,7 @@ function errorCodeFromUrl(): string | null {
 export function LoginScreen({ reason }: { reason?: string }) {
   const { login } = useSession();
   const brand = useBranding();
+  const { t: tr } = useI18n();
   const { multi, active } = useClubs();
   // Im Web liefert dieselbe Herkunft die Seite immer, auch bevor ein Verein gespeichert ist (erster Besuch)
   const privacyUrl = active?.manifest?.legal?.privacy ?? (Platform.OS === 'web' ? '/datenschutz' : null);
@@ -27,6 +30,8 @@ export function LoginScreen({ reason }: { reason?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [urlCode] = useState(errorCodeFromUrl);
   const fromUrl = urlCode ? loginError(urlCode) : null;
+  // Der Satz kommt aus der Sitzung und steht dort fest auf Deutsch
+  const shownReason = reason === 'Server nicht erreichbar.' ? tr('auth.login.serverDown') : reason;
   return (
     <View style={[styles.fill, { backgroundColor: brand.colors.light.navy }]}>
       <View style={styles.box}>
@@ -35,10 +40,10 @@ export function LoginScreen({ reason }: { reason?: string }) {
         <Text accessibilityRole="header" style={brand.logo ? styles.srOnly : styles.brand}>
           {brand.name}
         </Text>
-        <Text style={styles.sub}>Termine, Zusagen und {brand.terms.other} – auch offline.</Text>
-        {reason ? (
+        <Text style={styles.sub}>{fmtTerms(tr('auth.login.tagline'), brand.terms)}</Text>
+        {shownReason ? (
           <Text accessibilityRole="alert" style={styles.reason}>
-            {reason}
+            {shownReason}
           </Text>
         ) : null}
         {fromUrl && !error ? (
@@ -55,7 +60,7 @@ export function LoginScreen({ reason }: { reason?: string }) {
         <View style={{ alignSelf: 'stretch', marginTop: 8 }}>
           <Button
             testID="login"
-            label={fromUrl || error ? 'Erneut anmelden' : 'Anmelden'}
+            label={fromUrl || error ? tr('auth.login.signInAgain') : tr('auth.login.signIn')}
             color={brand.colors.light.accent}
             style={{ minHeight: 52 }}
             onPress={() => login().catch((e) => setError(String(e?.message ?? e)))}
@@ -63,12 +68,12 @@ export function LoginScreen({ reason }: { reason?: string }) {
         </View>
         {privacyUrl ? (
           <Text testID="login-privacy" accessibilityRole="link" style={styles.link} onPress={() => void Linking.openURL(privacyUrl)}>
-            Datenschutz
+            {tr('auth.privacy')}
           </Text>
         ) : null}
         {multi ? (
           <View style={{ alignSelf: 'stretch' }}>
-            <Button testID="club-switcher" kind="secondary" onNavy label="Verein wechseln" onPress={() => setSwitching(true)} />
+            <Button testID="club-switcher" kind="secondary" onNavy label={tr('auth.login.switchClub')} onPress={() => setSwitching(true)} />
             <ClubSwitcher visible={switching} onClose={() => setSwitching(false)} />
           </View>
         ) : null}

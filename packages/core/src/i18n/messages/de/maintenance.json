@@ -1,0 +1,8 @@
+{
+  "hide": "Hinweis ausblenden",
+  "upcoming": "Wartung am {day}, {start}–{end} Uhr",
+  "active": "Wartungsarbeiten im Gange, voraussichtlich bis {end} Uhr",
+  "overdue": "Die Wartung dauert länger als geplant",
+  "queued": "Du siehst den letzten Stand. Änderungen werden gesendet, sobald der Server wieder da ist.",
+  "countNew": "{label}, {count} neu"
+}

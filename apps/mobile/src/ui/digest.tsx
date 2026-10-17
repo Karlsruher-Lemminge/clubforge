@@ -1,19 +1,14 @@
 /** Mail-Zusammenfassung (F-NOT-01): Auswahl aus, täglich, wöchentlich; im Profil und im Onboarding. */
-import { DIGEST_DEFAULT, type DigestFrequency, Q_MY_SETTING, setDigest } from '@clubforge/core';
+import { DIGEST_DEFAULT, type DigestFrequency, fmtTerms, Q_MY_SETTING, setDigest } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { View } from 'react-native';
 
 import { useAllTerms } from '../club-config';
+import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
 import { Chip, Section, Text } from './kit';
 import { useTheme } from './theme';
-
-const OPTIONS: { key: DigestFrequency; label: string }[] = [
-  { key: 'daily', label: 'Täglich' },
-  { key: 'weekly', label: 'Wöchentlich' },
-  { key: 'off', label: 'Aus' },
-];
 
 /** Eigene Einstellungen aus `member_setting`; ohne Zeile die Standardwerte des Servers. */
 export function useMySetting(): { digest: DigestFrequency; onboardedAt: string | null; loaded: boolean } {
@@ -23,20 +18,23 @@ export function useMySetting(): { digest: DigestFrequency; onboardedAt: string |
   return { digest: (r?.digest as DigestFrequency | null) ?? DIGEST_DEFAULT, onboardedAt: r?.onboarded_at ?? null, loaded: !isLoading };
 }
 
-export function DigestChoice({ title = 'Mail-Zusammenfassung' }: { title?: string }) {
+export function DigestChoice({ title }: { title?: string }) {
   const db = usePowerSync();
   const me = useMe();
   const t = useTheme();
+  const { t: tr } = useI18n();
   const { digest } = useMySetting();
-  const E = useAllTerms().event;
+  const terms = useAllTerms();
+  const options: { key: DigestFrequency; label: string }[] = [
+    { key: 'daily', label: tr('profile.digest.daily') },
+    { key: 'weekly', label: tr('profile.digest.weekly') },
+    { key: 'off', label: tr('profile.digest.off') },
+  ];
   return (
-    <Section title={title} testID="digest">
-      <Text style={{ fontSize: FS.sm, color: t.muted }}>
-        Deine {E.other} der nächsten 7 Tage, neue {E.other}, Neuigkeiten, Mitfahrten, offene Umfragen und ungelesene Nachrichten in einer Mail: täglich um 7 Uhr
-        oder montags um 7 Uhr. Ist nichts Neues dabei, kommt keine Mail.
-      </Text>
+    <Section title={title ?? tr('profile.digest.title')} testID="digest">
+      <Text style={{ fontSize: FS.sm, color: t.muted }}>{fmtTerms(tr('profile.digest.body'), terms.group, terms)}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {OPTIONS.map((o) => (
+        {options.map((o) => (
           <Chip key={o.key} testID={`digest-${o.key}`} label={o.label} selected={digest === o.key} onPress={() => void setDigest(db, me, o.key)} />
         ))}
       </View>

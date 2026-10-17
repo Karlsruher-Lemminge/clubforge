@@ -26,7 +26,8 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { Appearance, Platform, View } from 'react-native';
 
 import { APP_VERSION, MULTI_CLUB } from '../config';
-import { type Branding, BrandingContext, brandingOf, CLUBFORGE_BRANDING, DEFAULT_BRANDING } from './branding';
+import { useI18n } from '../i18n';
+import { type Branding, BrandingContext, brandingOf, clubforgeBranding, DEFAULT_BRANDING } from './branding';
 import { forgetClub, launchColor, loadClubs, saveClubs } from './store';
 import { useWebHead } from './web-head';
 
@@ -170,7 +171,11 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     [list, active, adding, apply, outdated],
   );
 
-  const branding = useMemo<Branding>(() => (!active && MULTI_CLUB ? CLUBFORGE_BRANDING : brandingOf(active?.manifest ?? null)), [active, active?.manifest]);
+  const { locale } = useI18n();
+  const branding = useMemo<Branding>(
+    () => (!active && MULTI_CLUB ? clubforgeBranding(locale) : brandingOf(active?.manifest ?? null, locale)),
+    [active, active?.manifest, locale],
+  );
   useWebHead(active?.manifest ?? null);
   const awaitingManifest = Platform.OS === 'web' && !!active && !active.manifest && !webSettled;
   if (!value || awaitingManifest) return <View style={{ flex: 1, backgroundColor: launchBackground() }} />; // kurz: Liste bzw. Manifest werden gelesen

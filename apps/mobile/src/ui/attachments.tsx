@@ -6,12 +6,14 @@
  */
 import {
   dropAttachmentLocal,
+  fmtAscent,
   fmtBytes,
   fmtDistance,
+  type Locale,
   parseProfile,
   profileAt,
   profileShape,
-  routeSummary,
+  translate,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
@@ -20,9 +22,10 @@ import Svg, { Line, Path } from 'react-native-svg';
 
 import { useAttachmentsEnabled, useFileUrl, useGetFileUrl } from '../attachment-context';
 import type { AttachmentRow, Staged, Uploads } from '../attachments';
-import { canPickFiles, openUrl } from '../files';
-import { errorText, runOnline } from '../online';
 import { useReportedTargets } from '../data';
+import { canPickFiles, openUrl } from '../files';
+import { useErrorText, useI18n } from '../i18n';
+import { runOnline } from '../online';
 import { useMe, useSession } from '../session';
 import { FS } from './fonts';
 import { Download, FileText, Flag, ImageIcon, Paperclip, RouteIcon, X } from './icons';
@@ -31,9 +34,60 @@ import { ReportDialog } from './report';
 import { RouteLine, RouteMap } from './route-map';
 import { focusRing, useTheme } from './theme';
 
-/** Hinweis vor dem Anhängen, wenn die GPX-Datei Zeitstempel enthielt (F-EVT-11 AK5). */
+/** Hinweis vor dem Anhängen, wenn die GPX-Datei Zeitstempel enthielt (F-EVT-11 AK5). Anzeige über `attachments.timestamps`. */
 export const TIMESTAMP_NOTICE =
   'Die Datei enthielt Zeitstempel einer aufgezeichneten Aktivität (wann du wo warst). Der Server hat sie entfernt, nur die Strecke bleibt.';
+
+type Tr = ReturnType<typeof useI18n>['t'];
+
+/** Kennzahlen wie `routeSummary`. „keine Höhendaten“ und „Rundkurs“ folgen der Sprache; Zahlen bleiben de-DE. */
+export function routeCaption(r: { distance_m: number; ascent_m: number; is_loop: number | boolean | null }, hasElevation: boolean, locale: Locale = 'de'): string {
+  const elevation = hasElevation ? fmtAscent(r.ascent_m) : translate(locale, 'attachments.noElevation');
+  const loop = r.is_loop ? translate(locale, 'attachments.loop') : null;
+  return [fmtDistance(r.distance_m), elevation, loop].filter(Boolean).join(' · ');
+}
+
+function routeStats(a: AttachmentRow, locale: Locale): string {
+  return routeCaption({ distance_m: a.distance_m ?? 0, ascent_m: a.ascent_m ?? 0, is_loop: a.is_loop }, parseProfile(a.profile).length >= 2, locale);
+}
+
+/** Bekannte deutsche Hinweise aus dem Upload (core und `useUploads`), zur Anzeige in der aktuellen Sprache. */
+const KNOWN_NOTICE: Record<string, string> = {
+  'Die Datei ist leer.': 'attachments.err.empty',
+  'Das Bild ist zu groß (höchstens 10 MB).': 'attachments.err.imageTooBig',
+  'Die Datei ist zu groß (höchstens 20 MB).': 'attachments.err.fileTooBig',
+  'Auf diesem Server sind Anhänge ausgeschaltet.': 'attachments.err.off',
+  'Die Datei ist zu groß (Dateien bis 20 MB, Bilder bis 10 MB).': 'attachments.err.tooLarge',
+  'Dieser Dateityp wird nicht unterstützt. Erlaubt sind Bilder, PDF, ZIP, Office-Dateien und GPX.': 'attachments.err.type',
+  'Die Datei ist beschädigt oder kann nicht gelesen werden.': 'attachments.err.invalid',
+  'Das Bild hat zu viele Pixel (höchstens 25 Megapixel).': 'attachments.err.pixels',
+  'Die Strecke hat zu viele Punkte (höchstens 100.000).': 'attachments.err.points',
+  'Du hast in den letzten 24 Stunden viele Dateien hochgeladen, ohne sie anzuhängen. Bitte versuche es später noch einmal.': 'attachments.err.quota',
+  'Zum Hochladen brauchst du eine Verbindung.': 'attachments.err.offline',
+  'Die Auswahl hat nicht geklappt.': 'attachments.err.pickFailed',
+  'Es sind keine weiteren Anhänge möglich.': 'attachments.err.noMore',
+  'Es passt nur noch ein weiterer Anhang dazu.': 'attachments.err.oneMore',
+  'Für Fotos braucht die App Zugriff auf die Kamera. Das lässt sich in den Einstellungen erlauben.': 'attachments.err.camera',
+};
+
+function noticeText(tr: Tr, notice: string): string {
+  const key = KNOWN_NOTICE[notice];
+  if (key) return tr(key);
+  const slots = /^Es passen nur noch (\d+) weitere Anhänge dazu\.$/.exec(notice);
+  if (slots) return tr('attachments.err.slots', { count: Number(slots[1]) });
+  const failed = /^Das Hochladen ist fehlgeschlagen \(Fehler (\d+)\)\.$/.exec(notice);
+  if (failed) return tr('attachments.err.uploadFailed', { status: Number(failed[1]) });
+  const routes = /^Mehr als 5 Strecken sind an (.+) nicht möglich\.$/.exec(notice);
+  if (routes) return tr('attachments.tooManyRoutes', { where: routes[1] });
+  return notice;
+}
+
+/** API-Fehler erst beim Anzeigen übersetzen; selbst gesetzte Texte sind schon in der Sprache. */
+function shownProblem(problem: unknown, errorText: (e: unknown) => string): string | null {
+  if (problem == null) return null;
+  if (typeof problem === 'string') return problem;
+  return errorText(problem);
+}
 
 const GALLERY_GAP = 8;
 
@@ -54,6 +108,7 @@ export function Photo({ att, variant, style, resizeMode = 'cover' }: { att: Pick
 
 export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () => void }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const me = useMe();
   const getUrl = useGetFileUrl();
   const [error, setError] = useState<string | null>(null);
@@ -68,8 +123,8 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
           <Pressable
             testID="image-viewer-download"
             accessibilityRole="button"
-            accessibilityLabel="Herunterladen"
-            onPress={() => getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setError('Der Download ist gerade nicht möglich.'))}
+            accessibilityLabel={tr('attachments.download')}
+            onPress={() => getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setError(tr('attachments.downloadFailed')))}
             style={({ pressed, ...st }) => [{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, (st as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
           >
             <Download size={22} color="#fff" strokeWidth={1.8} />
@@ -78,7 +133,7 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
             <Pressable
               testID="image-viewer-report"
               accessibilityRole="button"
-              accessibilityLabel="Bild melden"
+              accessibilityLabel={tr('attachments.reportImage')}
               onPress={() => setReporting(true)}
               style={({ pressed, ...st }) => [{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, (st as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
             >
@@ -88,7 +143,7 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
           <Pressable
             testID="image-viewer-close"
             accessibilityRole="button"
-            accessibilityLabel="Schließen"
+            accessibilityLabel={tr('common.close')}
             onPress={onClose}
             style={({ pressed, ...st }) => [{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, (st as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
           >
@@ -96,13 +151,13 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
           </Pressable>
         </View>
         {error ? <Text style={{ color: '#fff', fontSize: FS.sm }}>{error}</Text> : null}
-        <Pressable accessibilityLabel="Bild schließen" onPress={onClose} style={{ flex: 1 }}>
+        <Pressable accessibilityLabel={tr('attachments.closeImage')} onPress={onClose} style={{ flex: 1 }}>
           <Photo att={att} variant="full" resizeMode="contain" style={{ flex: 1, width: '100%' } as ViewStyle} />
         </Pressable>
       </View>
       {reporting ? (
         <ReportDialog
-          target={{ type: 'attachment', id: att.id, authorId: att.created_by, label: `Bild „${att.name}“` }}
+          target={{ type: 'attachment', id: att.id, authorId: att.created_by, label: tr('attachments.reportImageNamed', { name: att.name }) }}
           onClose={() => {
             setReporting(false);
             onClose();
@@ -133,6 +188,7 @@ export function ImageViewerHost({ children }: { children: ReactNode }) {
 /** Vorschau-Galerie; Tippen öffnet die volle Größe. Selbst gemeldete Bilder sind für mich ausgeblendet (F-CHAT-08 AK2). */
 export function ImageGallery({ images: all, testID, size = 120 }: { images: AttachmentRow[]; testID?: string; size?: number }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const host = useContext(ImageViewerContext);
   const [local, setLocal] = useState<AttachmentRow | null>(null); // ohne ImageViewerHost (z. B. außerhalb des Layouts)
   const reported = useReportedTargets('attachment');
@@ -148,7 +204,7 @@ export function ImageGallery({ images: all, testID, size = 120 }: { images: Atta
             testID={testID ?? 'att-image'}
             accessibilityRole="imagebutton"
             accessibilityLabel={a.name}
-            accessibilityHint="Öffnet das Bild in voller Größe"
+            accessibilityHint={tr('attachments.openFull')}
             onPress={() => setOpen(a)}
             style={({ pressed, ...st }) => [{ borderRadius: 10, overflow: 'hidden' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
           >
@@ -173,15 +229,16 @@ function useRemoveAttachment() {
   };
 }
 
-function RemoveButton({ att, onError, testID = 'attachment-remove' }: { att: AttachmentRow; onError: (m: string) => void; testID?: string }) {
+function RemoveButton({ att, onError, testID = 'attachment-remove' }: { att: AttachmentRow; onError: (e: unknown) => void; testID?: string }) {
+  const { t: tr } = useI18n();
   const [armed, setArmed] = useState(false);
   const remove = useRemoveAttachment();
   return (
     <Button
       testID={testID}
       kind={armed ? 'danger' : 'ghost'}
-      label={armed ? 'Wirklich entfernen?' : 'Entfernen'}
-      onPress={() => (armed ? void remove(att.id).catch((e) => onError(errorText(e))) : setArmed(true))}
+      label={armed ? tr('attachments.removeConfirm') : tr('attachments.remove')}
+      onPress={() => (armed ? void remove(att.id).catch(onError) : setArmed(true))}
     />
   );
 }
@@ -189,16 +246,19 @@ function RemoveButton({ att, onError, testID = 'attachment-remove' }: { att: Att
 /** Datei als Zeile: Symbol, Name, Größe; Tippen lädt herunter. */
 export function FileRow({ att, testID, canEdit }: { att: AttachmentRow; testID?: string; canEdit?: boolean }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
+  const errorText = useErrorText();
   const getUrl = useGetFileUrl();
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<unknown>(null);
+  const error = shownProblem(problem, errorText);
   return (
     <View style={{ gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <Pressable
           testID={testID ?? 'att-file'}
           accessibilityRole="button"
-          accessibilityLabel={`${att.name}, ${fmtBytes(att.size)}, herunterladen`}
-          onPress={() => getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setError('Die Datei ist gerade nicht abrufbar.'))}
+          accessibilityLabel={tr('attachments.downloadLabel', { name: att.name, size: fmtBytes(att.size) })}
+          onPress={() => getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setProblem(tr('attachments.fileUnavailable')))}
           style={({ pressed, ...st }) => [
             { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 10, borderRadius: 10, backgroundColor: t.surface2, flexShrink: 1 },
             (st as { focused?: boolean }).focused && focusRing(t),
@@ -216,10 +276,10 @@ export function FileRow({ att, testID, canEdit }: { att: AttachmentRow; testID?:
             <Text numberOfLines={1} style={{ color: t.text, fontSize: FS.md, fontWeight: '700' }}>
               {att.name}
             </Text>
-            <Text style={{ color: t.muted, fontSize: FS.xs }}>{[fmtBytes(att.size), att.pending > 0 ? 'wird gesendet' : null].filter(Boolean).join(' · ')}</Text>
+            <Text style={{ color: t.muted, fontSize: FS.xs }}>{[fmtBytes(att.size), att.pending > 0 ? tr('attachments.sending') : null].filter(Boolean).join(' · ')}</Text>
           </View>
         </Pressable>
-        {canEdit ? <RemoveButton att={att} onError={setError} /> : null}
+        {canEdit ? <RemoveButton att={att} onError={setProblem} /> : null}
       </View>
       {error ? <Text style={{ color: t.danger, fontSize: FS.sm }}>{error}</Text> : null}
     </View>
@@ -239,6 +299,7 @@ const PROFILE_PAD = 4;
  */
 export function RouteProfile({ profile, cursorM, onCursor }: { profile: string | null; cursorM?: number | null; onCursor?: (m: number) => void }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const [width, setWidth] = useState(0);
   const points = parseProfile(profile);
   const shape = profileShape(points, PROFILE_W, PROFILE_H, PROFILE_PAD);
@@ -251,7 +312,7 @@ export function RouteProfile({ profile, cursorM, onCursor }: { profile: string |
   if (!shape)
     return (
       <Text testID="route-profile" style={{ fontSize: FS.sm, color: t.muted }}>
-        keine Höhendaten
+        {tr('attachments.noElevation')}
       </Text>
     );
   return (
@@ -263,7 +324,7 @@ export function RouteProfile({ profile, cursorM, onCursor }: { profile: string |
         onResponderMove={(e) => at(e.nativeEvent.locationX)}
         onPointerMove={Platform.OS === 'web' && onCursor ? (e) => e.nativeEvent.pointerType === 'mouse' && at(e.nativeEvent.offsetX) : undefined}
       >
-        <Svg width="100%" height={PROFILE_H} viewBox={`0 0 ${PROFILE_W} ${PROFILE_H}`} accessibilityLabel={`Höhenprofil von ${Math.round(shape.minEle)} bis ${Math.round(shape.maxEle)} Metern`}>
+        <Svg width="100%" height={PROFILE_H} viewBox={`0 0 ${PROFILE_W} ${PROFILE_H}`} accessibilityLabel={tr('attachments.profileLabel', { min: Math.round(shape.minEle), max: Math.round(shape.maxEle) })}>
           <Path d={shape.area} fill={t.primary} fillOpacity={0.18} />
           <Path d={shape.d} stroke={t.primary} strokeWidth={2} strokeLinejoin="round" fill="none" />
           {cursorX !== null ? <Line x1={cursorX} x2={cursorX} y1={0} y2={PROFILE_H} stroke={t.text} strokeWidth={1.5} /> : null}
@@ -281,17 +342,17 @@ export function RouteProfile({ profile, cursorM, onCursor }: { profile: string |
   );
 }
 
-const stats = (a: AttachmentRow) =>
-  routeSummary({ distance_m: a.distance_m ?? 0, ascent_m: a.ascent_m ?? 0, is_loop: a.is_loop }, parseProfile(a.profile).length >= 2);
-
 /** Strecke eines GPX-Anhangs: Linie, Kennzahlen, Höhenprofil, Download; für Bearbeitende Name, Start/Ziel ausblenden, Entfernen. */
 export function RouteView({ att, canEdit, testID = 'route-view' }: { att: AttachmentRow; canEdit?: boolean; testID?: string }) {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const errorText = useErrorText();
   const { auth } = useSession();
   const getUrl = useGetFileUrl();
   const [name, setName] = useState<string | null>(null);
   const [trimArmed, setTrimArmed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<unknown>(null);
+  const error = shownProblem(problem, errorText);
   const [busy, setBusy] = useState(false);
   const [cursorM, setCursorM] = useState<number | null>(null);
 
@@ -299,16 +360,16 @@ export function RouteView({ att, canEdit, testID = 'route-view' }: { att: Attach
   if (!att.route_id) return <FileRow att={att} canEdit={canEdit} testID="route-pending" />;
 
   const title = att.route_name || att.name;
-  const download = () => void getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setError('Der Download ist gerade nicht möglich.'));
+  const download = () => void getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setProblem(tr('attachments.downloadFailed')));
   const update = (payload: { name?: string; trim_ends?: true }) => {
     setBusy(true);
-    setError(null);
+    setProblem(null);
     runOnline(auth, 'route.update', { route_id: att.route_id, ...payload })
       .then(() => {
         setName(null);
         setTrimArmed(false);
       })
-      .catch((e) => setError(errorText(e)))
+      .catch((e) => setProblem(e))
       .finally(() => setBusy(false));
   };
 
@@ -322,38 +383,36 @@ export function RouteView({ att, canEdit, testID = 'route-view' }: { att: Attach
       </View>
       {att.route_status === 'failed' ? (
         <Text testID="route-failed" style={{ color: t.danger, fontSize: FS.md }}>
-          Strecke konnte nicht gelesen werden
+          {tr('attachments.routeFailed')}
         </Text>
       ) : (
         <>
           <RouteMap line={att.line} profile={att.profile} trimmed={!!att.trimmed_m} title={title} cursorM={cursorM} />
           <Text testID="route-stats" style={{ color: t.text, fontSize: FS.md, fontWeight: '700' }}>
-            {stats(att)}
+            {routeStats(att, locale)}
           </Text>
           <RouteProfile profile={att.profile} cursorM={cursorM} onCursor={setCursorM} />
-          {att.trimmed_m ? <Text style={{ color: t.muted, fontSize: FS.xs }}>Start und Ziel sind ausgeblendet.</Text> : null}
+          {att.trimmed_m ? <Text style={{ color: t.muted, fontSize: FS.xs }}>{tr('attachments.endsHidden')}</Text> : null}
         </>
       )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button testID="route-download" kind="secondary" label="GPX herunterladen" onPress={download} />
-        {canEdit ? <RemoveButton att={att} onError={setError} /> : null}
+        <Button testID="route-download" kind="secondary" label={tr('attachments.downloadGpx')} onPress={download} />
+        {canEdit ? <RemoveButton att={att} onError={setProblem} /> : null}
       </View>
       {canEdit && att.route_status !== 'failed' ? (
         <View style={{ gap: 8 }}>
-          <TextField testID="route-name" label="Name der Strecke" value={name ?? title} onChangeText={setName} maxLength={120} />
+          <TextField testID="route-name" label={tr('attachments.routeName')} value={name ?? title} onChangeText={setName} maxLength={120} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Button testID="route-name-save" kind="secondary" label="Name speichern" disabled={busy || !name?.trim() || name.trim() === title} onPress={() => update({ name: name?.trim() })} />
+            <Button testID="route-name-save" kind="secondary" label={tr('attachments.saveName')} disabled={busy || !name?.trim() || name.trim() === title} onPress={() => update({ name: name?.trim() })} />
             <Button
               testID="route-trim"
               kind={trimArmed ? 'danger' : 'ghost'}
-              label={trimArmed ? 'Endgültig ausblenden?' : 'Start und Ziel ausblenden'}
+              label={trimArmed ? tr('attachments.hideEndsConfirm') : tr('attachments.hideEnds')}
               disabled={busy}
               onPress={() => (trimArmed ? update({ trim_ends: true }) : setTrimArmed(true))}
             />
           </View>
-          {trimArmed ? (
-            <Text style={{ color: t.muted, fontSize: FS.sm }}>Die ersten und letzten 300 m werden endgültig aus der Strecke entfernt, damit niemand sieht, wo ihr startet.</Text>
-          ) : null}
+          {trimArmed ? <Text style={{ color: t.muted, fontSize: FS.sm }}>{tr('attachments.hideEndsHelp')}</Text> : null}
         </View>
       ) : null}
       {error ? (
@@ -368,14 +427,17 @@ export function RouteView({ att, canEdit, testID = 'route-view' }: { att: Attach
 /** Strecke in einer Chat-Nachricht: kleine Linie mit Kennzahlen; Tippen klappt die ganze Strecke auf. */
 export function RouteCompact({ att, testID = 'msg-route' }: { att: AttachmentRow; testID?: string }) {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
   const [open, setOpen] = useState(false);
+  const title = att.route_name || att.name;
+  const stats = routeStats(att, locale);
   if (!att.route_id || att.route_status === 'failed') return <RouteView att={att} testID="route-view" />;
   if (open) return <RouteView att={att} testID="route-view" />;
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={`${att.route_name || att.name}, ${stats(att)}, Strecke anzeigen`}
+      accessibilityLabel={tr('attachments.showRouteLabel', { title, stats })}
       onPress={() => setOpen(true)}
       style={({ pressed, ...st }) => [
         { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 10, backgroundColor: t.surface2, width: 260, maxWidth: '100%' },
@@ -384,13 +446,13 @@ export function RouteCompact({ att, testID = 'msg-route' }: { att: AttachmentRow
       ]}
     >
       <View style={{ width: 72 }}>
-        <RouteLine line={att.line} height={54} label={`Streckenverlauf ${att.route_name || att.name}`} markers={!att.trimmed_m} />
+        <RouteLine line={att.line} height={54} label={tr('maps.routeOf', { title })} markers={!att.trimmed_m} />
       </View>
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={{ color: t.text, fontSize: FS.sm, fontWeight: '700' }}>
           {att.route_name || att.name}
         </Text>
-        <Text style={{ color: t.muted, fontSize: FS.xs }}>{stats(att)}</Text>
+        <Text style={{ color: t.muted, fontSize: FS.xs }}>{stats}</Text>
       </View>
     </Pressable>
   );
@@ -434,22 +496,24 @@ export function AttachmentBlock({ rows, testIDs, canEdit, compact, imageSize }: 
 // ------------------------------------------------------------------------------------------------- Auswahl
 
 /** Knopf „Datei anhängen“; erscheint nur, wenn der Server Anhänge annimmt und die Plattform eine Dateiauswahl hat. */
-export function AttachButton({ label = 'Datei anhängen', onPress, testID, disabled, kind = 'secondary' }: { label?: string; onPress: () => void; testID?: string; disabled?: boolean; kind?: 'secondary' | 'ghost' }) {
+export function AttachButton({ label, onPress, testID, disabled, kind = 'secondary' }: { label?: string; onPress: () => void; testID?: string; disabled?: boolean; kind?: 'secondary' | 'ghost' }) {
+  const { t: tr } = useI18n();
   const enabled = useAttachmentsEnabled();
   if (!enabled || !canPickFiles) return null;
-  return <Button testID={testID} kind={kind} label={label} disabled={disabled} onPress={onPress} />;
+  return <Button testID={testID} kind={kind} label={label ?? tr('attachments.attachFile')} disabled={disabled} onPress={onPress} />;
 }
 
 /** Runder Büroklammer-Knopf für das Eingabefeld im Chat. */
-export function AttachIconButton({ onPress, testID, disabled, label = 'Datei anhängen' }: { onPress: () => void; testID?: string; disabled?: boolean; label?: string }) {
+export function AttachIconButton({ onPress, testID, disabled, label }: { onPress: () => void; testID?: string; disabled?: boolean; label?: string }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const enabled = useAttachmentsEnabled();
   if (!enabled || !canPickFiles) return null;
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={label ?? tr('attachments.attachFile')}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed, ...st }) => [{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }, disabled && { opacity: 0.4 }]}
@@ -459,15 +523,19 @@ export function AttachIconButton({ onPress, testID, disabled, label = 'Datei anh
   );
 }
 
+function stagedMeta(tr: Tr, item: Staged, locale: Locale): string {
+  if (item.status === 'uploading') return tr('attachments.uploading');
+  if (item.status === 'error') return item.error ? noticeText(tr, item.error) : tr('attachments.failed');
+  const route = item.result?.route;
+  const summary = route && route.status === 'ok' ? routeCaption({ distance_m: route.distance_m, ascent_m: route.ascent_m, is_loop: route.is_loop }, true, locale) : null;
+  return [fmtBytes(item.size), summary].filter(Boolean).join(' · ');
+}
+
 function StagedRow({ item, onRemove, testID }: { item: Staged; onRemove: () => void; testID: string }) {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
   const r = item.result;
-  const meta =
-    item.status === 'uploading'
-      ? 'wird hochgeladen …'
-      : item.status === 'error'
-        ? (item.error ?? 'fehlgeschlagen')
-        : [fmtBytes(item.size), r?.route && r.route.status === 'ok' ? routeSummary({ distance_m: r.route.distance_m, ascent_m: r.route.ascent_m, is_loop: r.route.is_loop }, true) : null].filter(Boolean).join(' · ');
+  const meta = stagedMeta(tr, item, locale);
   return (
     <View testID={testID} style={{ gap: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -475,14 +543,14 @@ function StagedRow({ item, onRemove, testID }: { item: Staged; onRemove: () => v
         <Text numberOfLines={1} style={{ flex: 1, color: t.text, fontSize: FS.sm, fontWeight: '700' }}>
           {item.name}
         </Text>
-        <Pressable testID="staged-remove" accessibilityRole="button" accessibilityLabel={`${item.name} entfernen`} onPress={onRemove} style={{ width: 44, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable testID="staged-remove" accessibilityRole="button" accessibilityLabel={tr('attachments.removeNamed', { name: item.name })} onPress={onRemove} style={{ width: 44, height: 36, alignItems: 'center', justifyContent: 'center' }}>
           <X size={16} color={t.muted} strokeWidth={1.8} />
         </Pressable>
       </View>
       <Text style={{ color: item.status === 'error' ? t.danger : t.muted, fontSize: FS.xs, marginLeft: 24 }}>{meta}</Text>
       {r?.had_timestamps ? (
         <Text testID="staged-timestamps" style={{ color: t.muted, fontSize: FS.xs, marginLeft: 24 }}>
-          {TIMESTAMP_NOTICE}
+          {tr('attachments.timestamps')}
         </Text>
       ) : null}
     </View>
@@ -492,6 +560,7 @@ function StagedRow({ item, onRemove, testID }: { item: Staged; onRemove: () => v
 /** Gewählte Dateien mit Stand (Hochladen, fertig, Fehler) und Entfernen; dazu der Hinweis „Verbindung nötig“. */
 export function StagedList({ uploads, testID = 'staged-list' }: { uploads: Uploads; testID?: string }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   if (uploads.items.length === 0 && !uploads.notice) return null;
   return (
     <View testID={testID} style={{ gap: 6 }}>
@@ -500,7 +569,7 @@ export function StagedList({ uploads, testID = 'staged-list' }: { uploads: Uploa
       ))}
       {uploads.notice ? (
         <Text testID="upload-notice" style={{ color: t.danger, fontSize: FS.sm }}>
-          {uploads.notice}
+          {noticeText(tr, uploads.notice)}
         </Text>
       ) : null}
     </View>

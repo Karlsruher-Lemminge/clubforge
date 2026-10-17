@@ -5,13 +5,14 @@
  * Abruf-URLs sind 5 Minuten gültig und brauchen keinen Header. Der Cache hält sie je Anhang und Variante bis kurz
  * vor Ablauf, gleichzeitige Anfragen teilen sich eine Antwort.
  */
-import { ACCEPT_ALL, ACCEPT_IMAGES, type FileVariant, type UploadResult, uploadErrorText } from '@clubforge/core';
+import { ACCEPT_ALL, ACCEPT_IMAGES, type FileVariant, type UploadResult, translate, uploadErrorText } from '@clubforge/core';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
 
 import type { AuthClient } from './auth/types';
 import { ApiError } from './auth/types';
+import { activeLocale } from './locale-active';
 
 const SAFETY_MS = 20_000;
 const cache = new Map<string, { url: string; expiresAt: number }>();
@@ -117,20 +118,21 @@ type Source = 'camera' | 'library' | 'files';
 
 /** Quelle wählen: iOS als Aktionsblatt, Android als Dialog (höchstens drei Knöpfe; Abbrechen durch Antippen daneben). */
 function chooseSource(imagesOnly: boolean): Promise<Source | null> {
+  const label = (key: string) => translate(activeLocale(), key);
   const options: [Source, string][] = [
-    ['camera', 'Foto aufnehmen'],
-    ['library', 'Aus der Mediathek'],
-    ...(imagesOnly ? [] : ([['files', 'Datei auswählen']] as [Source, string][])),
+    ['camera', label('attachments.pick.camera')],
+    ['library', label('attachments.pick.library')],
+    ...(imagesOnly ? [] : ([['files', label('attachments.pick.file')]] as [Source, string][])),
   ];
   return new Promise((resolve) => {
     if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions({ options: [...options.map(([, label]) => label), 'Abbrechen'], cancelButtonIndex: options.length }, (i) =>
+      ActionSheetIOS.showActionSheetWithOptions({ options: [...options.map(([, text]) => text), label('common.cancel')], cancelButtonIndex: options.length }, (i) =>
         resolve(options[i]?.[0] ?? null),
       );
       return;
     }
     Alert.alert(
-      imagesOnly ? 'Bild wählen' : 'Anhängen',
+      imagesOnly ? label('attachments.pick.chooseImage') : label('attachments.pick.attach'),
       undefined,
       options.map(([source, text]) => ({ text, onPress: () => resolve(source) })),
       { cancelable: true, onDismiss: () => resolve(null) },
@@ -148,7 +150,7 @@ const IMAGE_OPTIONS: ImagePicker.ImagePickerOptions = {
 
 function fromImage(a: ImagePicker.ImagePickerAsset, i: number): PickedFile {
   const type = a.mimeType ?? 'image/jpeg';
-  let name = a.fileName || `Foto-${new Date().toISOString().slice(0, 10)}-${i + 1}.jpg`;
+  let name = a.fileName || `${translate(activeLocale(), 'attachments.pick.photoName')}-${new Date().toISOString().slice(0, 10)}-${i + 1}.jpg`;
   if (type === 'image/jpeg' && !/\.jpe?g$/i.test(name)) name = `${name.replace(/\.[^.]+$/, '')}.jpg`; // z. B. IMG_0001.HEIC
   return { name, size: a.fileSize ?? 0, type, uri: a.uri };
 }

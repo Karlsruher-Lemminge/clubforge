@@ -3,11 +3,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
-import { useDepartments, useDirectory, useDirectoryRudel, useProfileRoles } from '../../src/data';
-import { FS } from '../../src/ui/fonts';
-import { Avatar, Button, Chip, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, Text, TextField } from '../../src/ui/kit';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
+import { useDepartments, useDirectory, useDirectoryRudel, useProfileRoles } from '../../src/data';
+import { useI18n } from '../../src/i18n';
+import { FS } from '../../src/ui/fonts';
+import { Avatar, Button, Chip, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 interface Option {
@@ -16,13 +17,14 @@ interface Option {
 }
 
 /** Auswahlfilter: Chip mit aktuellem Wert, darunter die Optionen zum Antippen. */
-function FilterPicker({ id, label, options, value, onToggle }: { id: string; label: string; options: Option[]; value: string; onToggle: () => void }) {
+function FilterPicker({ id, label, options, value, emptyLabel, onToggle }: { id: string; label: string; options: Option[]; value: string; emptyLabel: string; onToggle: () => void }) {
   const current = options.find((o) => o.id === value);
-  return <Chip testID={`dir-filter-${id}`} selected={!!value} label={`${label}: ${current?.name ?? 'alle'}`} onPress={onToggle} />;
+  return <Chip testID={`dir-filter-${id}`} selected={!!value} label={`${label}: ${current?.name ?? emptyLabel}`} onPress={onToggle} />;
 }
 
 export default function Directory() {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
   const [search, setSearch] = useState('');
@@ -35,27 +37,29 @@ export default function Directory() {
   const departments = useDepartments();
   const roles = useProfileRoles();
   const filtered = !!(search.trim() || rudel || department || role);
+  const allLabel = tr('directory.all');
 
   const pickers = [
     { id: 'rudel', label: g.one, options: rudelOptions.data, value: rudel, set: setRudel },
     { id: 'abteilung', label: terms.department.one, options: departments.data, value: department, set: setDepartment },
-    { id: 'rolle', label: 'Rolle', options: roles.data, value: role, set: setRole },
+    { id: 'rolle', label: tr('directory.role'), options: roles.data, value: role, set: setRole },
   ];
   const active = pickers.find((p) => p.id === open);
+  const memberCount = `${list.data.length} ${list.data.length === 1 ? terms.member.one : terms.member.other}`;
 
   return (
     <Screen testID="directory">
       <ScreenHeader title={terms.member.other} />
-      <TextField testID="dir-search" label="Name suchen" value={search} onChangeText={setSearch} placeholder="Vor- oder Nachname" />
+      <TextField testID="dir-search" label={tr('directory.searchName')} value={search} onChangeText={setSearch} placeholder={tr('directory.searchPlaceholder')} />
       <HScroll>
         {pickers.map((p) => (
-          <FilterPicker key={p.id} id={p.id} label={p.label} options={p.options} value={p.value} onToggle={() => setOpen(open === p.id ? null : p.id)} />
+          <FilterPicker key={p.id} id={p.id} label={p.label} options={p.options} value={p.value} emptyLabel={allLabel} onToggle={() => setOpen(open === p.id ? null : p.id)} />
         ))}
         {filtered ? (
           <Button
             kind="ghost"
             testID="dir-reset"
-            label="Filter zurücksetzen"
+            label={tr('directory.resetFilters')}
             onPress={() => {
               setSearch('');
               setRudel('');
@@ -70,7 +74,7 @@ export default function Directory() {
         <View testID={`dir-filter-${active.id}-options`} style={{ maxWidth: 720 }}>
           <ScrollView style={{ maxHeight: 320 }}>
           <Group>
-            {[{ id: '', name: 'alle' }, ...active.options].map((o) => (
+            {[{ id: '', name: allLabel }, ...active.options].map((o) => (
               <ListRow
                 key={o.id || 'alle'}
                 testID={`dir-filter-${active.id}-${o.id || 'alle'}`}
@@ -88,9 +92,9 @@ export default function Directory() {
         </View>
       ) : null}
       <Text testID="dir-count" style={{ fontSize: FS.sm, color: t.muted }}>
-        {list.data.length >= 200 ? 'Mehr als 200 Treffer, bitte weiter eingrenzen' : `${list.data.length} ${list.data.length === 1 ? terms.member.one : terms.member.other}`}
+        {list.data.length >= 200 ? tr('directory.tooMany') : memberCount}
       </Text>
-      {!list.isLoading && list.data.length === 0 ? <EmptyState>Niemand gefunden.</EmptyState> : null}
+      {!list.isLoading && list.data.length === 0 ? <EmptyState>{tr('directory.none')}</EmptyState> : null}
       {list.data.length ? (
         <View style={{ maxWidth: 720 }}>
           <Group>

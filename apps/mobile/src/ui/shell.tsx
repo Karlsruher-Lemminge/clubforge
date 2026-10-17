@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBranding, useTerms } from '../clubs/branding';
 import { useClubs } from '../clubs/context';
 import { useAllTerms, useModules } from '../club-config';
+import { useI18n } from '../i18n';
 import { useIsClubAdmin, useUnreadNotifications, useUnreadTotal } from '../data';
 import { useSession } from '../session';
 import { Logo } from './brand';
@@ -52,6 +53,7 @@ const ROOTS = ['/', '/chats', '/rudel', '/verzeichnis', '/profil', '/suche', '/g
 
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const wide = useWindowDimensions().width >= 900;
   const insets = useSafeAreaInsets();
   const path = usePathname();
@@ -72,15 +74,21 @@ export function Shell({ children }: { children: ReactNode }) {
   // Begriffe des Vereins für Gruppen und Mitglieder; ohne Verzeichnis (Modul aus) kein Tab dafür
   const nav = useMemo(
     () =>
-      NAV.filter((n) => n.testID !== 'nav-verzeichnis' || modules.directory).map((n) =>
-        n.testID === 'nav-rudel' ? { ...n, label: g.other } : n.testID === 'nav-verzeichnis' ? { ...n, label: terms.member.other } : n,
-      ),
-    [g.other, terms.member.other, modules.directory],
+      NAV.filter((n) => n.testID !== 'nav-verzeichnis' || modules.directory).map((n) => {
+        if (n.testID === 'nav-rudel') return { ...n, label: g.other };
+        if (n.testID === 'nav-verzeichnis') return { ...n, label: terms.member.other };
+        const key = n.testID === 'nav-kalender' ? 'nav.calendar' : n.testID === 'nav-chats' ? 'nav.chats' : 'nav.profile';
+        return { ...n, label: tr(key) };
+      }),
+    [g.other, terms.member.other, modules.directory, tr],
   );
 
   if (wide) {
     const profile = nav[nav.length - 1];
-    const entries: (NavItem | typeof SEARCH | typeof BELL)[] = [...nav.slice(0, -1), SEARCH, BELL, ...(admin ? [ADMIN] : []), profile];
+    const search = { ...SEARCH, label: tr('nav.search') };
+    const bellNav = { ...BELL, label: tr('nav.notifications') };
+    const adminNav = { ...ADMIN, label: tr('nav.admin') };
+    const entries: (NavItem | typeof SEARCH | typeof BELL)[] = [...nav.slice(0, -1), search, bellNav, ...(admin ? [adminNav] : []), profile];
     return (
       <View style={[styles.fill, { flexDirection: 'row', backgroundColor: t.bg }]}>
         <View style={[styles.sidebar, { backgroundColor: t.navy }]}>
@@ -103,7 +111,7 @@ export function Shell({ children }: { children: ReactNode }) {
               style={({ pressed, ...s }) => [styles.sideItem, (s as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
             >
               <LogOut size={20} color={t.mutedOnNavy} strokeWidth={1.8} />
-              <Text style={{ color: t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>Abmelden</Text>
+              <Text style={{ color: t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>{tr('nav.logout')}</Text>
             </Pressable>
           </View>
         </View>
@@ -147,11 +155,12 @@ export function Shell({ children }: { children: ReactNode }) {
 
 /** Sync-Status, Suche und Glocke: in der Kopfleiste der Tab-Seiten und rechts in jeder Navy-Kopfzeile (Handy). */
 function MobileHeaderActions({ t, path, bell }: { t: Theme; path: string; bell: number }) {
+  const { t: tr } = useI18n();
   return (
     <>
       <SyncStatus t={t} compact />
-      <IconButton testID={SEARCH.testID} icon={Search} label="Suche" onNavy onPress={() => router.push(SEARCH.href)} active={SEARCH.match(path)} />
-      <IconButton testID={BELL.testID} icon={Bell} label="Benachrichtigungen" onNavy count={bell} onPress={() => router.push(BELL.href)} active={BELL.match(path)} />
+      <IconButton testID={SEARCH.testID} icon={Search} label={tr('nav.search')} onNavy onPress={() => router.push(SEARCH.href)} active={SEARCH.match(path)} />
+      <IconButton testID={BELL.testID} icon={Bell} label={tr('nav.notifications')} onNavy count={bell} onPress={() => router.push(BELL.href)} active={BELL.match(path)} />
     </>
   );
 }
@@ -160,6 +169,7 @@ function MobileHeaderActions({ t, path, bell }: { t: Theme; path: string; bell: 
 function Brand({ t, size }: { t: Theme; size: number }) {
   const { multi } = useClubs();
   const brand = useBranding();
+  const { t: tr } = useI18n();
   const [open, setOpen] = useState(false);
   // Lange Namen: kleiner und zweizeilig statt mit „…“ gekürzt (auch bei 390 px bis etwa 22 Zeichen ganz sichtbar)
   const long = brand.name.length > 14;
@@ -183,7 +193,7 @@ function Brand({ t, size }: { t: Theme; size: number }) {
       <Pressable
         testID="club-switcher"
         accessibilityRole="button"
-        accessibilityLabel={`${brand.name}, Verein wechseln`}
+        accessibilityLabel={tr('nav.switchClub', { name: brand.name })}
         onPress={() => setOpen(true)}
         style={({ pressed, ...s }) => [{ minHeight: 44, justifyContent: 'center', borderRadius: 10, flexShrink: 1 }, (s as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
       >
@@ -221,12 +231,13 @@ function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | 
 
 function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t: Theme; count: number }) {
   const Icon = item.icon;
+  const { t: tr } = useI18n();
   const color = active ? t.primary : t.muted;
   return (
     <Pressable
       testID={item.testID}
       accessibilityRole="tab"
-      accessibilityLabel={count ? `${item.label}, ${count} ungelesen` : item.label}
+      accessibilityLabel={count ? tr('nav.unread', { label: item.label, count }) : item.label}
       accessibilityState={{ selected: active }}
       onPress={() => router.navigate(item.href)}
       style={({ pressed, ...s }) => [styles.tabItem, (s as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
@@ -248,10 +259,11 @@ function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t
  */
 function SyncStatus({ t, compact }: { t: Theme; compact?: boolean }) {
   const status = useStatus();
+  const { t: tr } = useI18n();
   const { data } = useQuery<{ n: number }>('SELECT count(*) AS n FROM pending_command');
   const pending = data[0]?.n ?? 0;
   const current = status.connected && status.hasSynced && pending === 0;
-  const label = !status.connected ? 'offline' : !status.hasSynced ? 'synchronisiert …' : pending > 0 ? `sendet ${pending}` : 'aktuell';
+  const label = !status.connected ? tr('nav.offline') : !status.hasSynced ? tr('nav.syncing') : pending > 0 ? tr('nav.sending', { count: pending }) : tr('nav.synced');
   if (current)
     return (
       <Text testID="sync-status" accessibilityLiveRegion="polite" style={styles.srOnly}>
@@ -262,7 +274,7 @@ function SyncStatus({ t, compact }: { t: Theme; compact?: boolean }) {
   // Auf dem Handy nur der Punkt: der Vereinsname braucht den Platz. Der Text bleibt für Screenreader und Tests im Baum.
   if (compact)
     return (
-      <View testID="sync-dot" style={styles.sync} accessibilityLiveRegion="polite" accessibilityLabel={`Synchronisation: ${label}`}>
+      <View testID="sync-dot" style={styles.sync} accessibilityLiveRegion="polite" accessibilityLabel={tr('nav.syncLabel', { label })}>
         {dot}
         <Text testID="sync-status" style={styles.srOnly}>
           {label}
@@ -282,21 +294,21 @@ function SyncStatus({ t, compact }: { t: Theme; compact?: boolean }) {
 /** Der Server des aktiven Vereins verlangt eine neuere App (`min_app_version`): dauerhaft sichtbar, bis aktualisiert ist. */
 function UpdateBanner() {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const { active, requiredApp } = useClubs();
   const min = active ? requiredApp(active.host) : null;
   if (!min) return null;
   return (
     <View testID="update-banner" accessibilityRole="alert" style={[styles.offline, { backgroundColor: t.surface2 }]}>
       <Info size={16} color={t.danger} strokeWidth={1.8} />
-      <Text style={{ color: t.text, fontSize: FS.sm, flex: 1 }}>
-        Bitte App aktualisieren: Dieser Verein verlangt mindestens Version {min}. Bis dahin funktioniert nicht alles.
-      </Text>
+      <Text style={{ color: t.text, fontSize: FS.sm, flex: 1 }}>{tr('nav.updateBanner', { min })}</Text>
     </View>
   );
 }
 
 function OfflineBanner() {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const status = useStatus();
   // Während der Wartung sagt das Wartungs-Banner, warum keine Verbindung besteht
   const maintenance = useMaintenance().kind;
@@ -310,33 +322,28 @@ function OfflineBanner() {
   return (
     <View testID="offline-banner" accessibilityRole="alert" style={[styles.offline, { backgroundColor: t.surface2 }]}>
       <WifiOff size={16} color={t.muted} strokeWidth={1.8} />
-      <Text style={{ color: t.text, fontSize: FS.sm, flex: 1 }}>
-        Offline – du siehst den letzten Stand. Zusagen und Nachrichten werden gesendet, sobald du wieder online bist.
-      </Text>
+      <Text style={{ color: t.text, fontSize: FS.sm, flex: 1 }}>{tr('nav.offlineBanner')}</Text>
     </View>
   );
 }
 
-const rejection = (g: GroupTerms, E: GroupTerms, T: GroupTerms): Record<string, string> => ({
-  capacity_full: `${cap(E.the.nom)} ist leider voll.`,
-  rsvp_closed: 'Die Anmeldefrist ist abgelaufen.',
-  occurrence_cancelled: `${cap(E.the.nom)} wurde abgesagt.`,
-  ride_full: 'Die Fahrt ist inzwischen voll.',
-  guests_full: 'Für weitere Gäste ist kein Platz mehr frei.',
-  maybe_not_allowed: `„Vielleicht“ ist für ${E.this.acc} nicht möglich.`,
-  forbidden: 'Dafür fehlt dir die Berechtigung.',
-  not_found: 'Das gibt es nicht mehr.',
-  last_admin: `Es muss mindestens eine Admin ${g.in} bleiben.`,
-  cannot_leave: `Aus ${g.this.dat} kann man nicht austreten.`,
-  rudel_archived: `${cap(g.the.nom)} ist archiviert.`,
-  already_decided: 'Die Anfrage ist schon entschieden.',
-  blocked: 'Diese Person kannst du nicht anschreiben.',
-  locked: `${cap(T.the.nom)} ist gesperrt.`,
-  invalid_mention: 'Erwähnt werden können nur Personen, die die Unterhaltung lesen.',
-  too_many_participants: 'Eine Unterhaltung hat höchstens 10 Personen.',
-  message_deleted: 'Die Nachricht wurde gelöscht.',
-  not_a_group: 'Das geht nur in Unterhaltungen mit mehreren Personen.',
-});
+/** Bekannter Code aus dem Katalog, sonst null. Die Nomen sind schon großgeschrieben, der Katalog hat keine Fälle. */
+function rejectionText(tr: ReturnType<typeof useI18n>['t'], code: string | null, g: GroupTerms, event: GroupTerms, topic: GroupTerms): string | null {
+  if (!code) return null;
+  const got = tr(
+    `errors.${code}`,
+    {
+      eventNom: cap(event.the.nom),
+      eventAcc: event.this.acc,
+      inGroup: g.in,
+      thisGroup: g.this.dat,
+      groupNom: cap(g.the.nom),
+      topicNom: cap(topic.the.nom),
+    },
+    '\u0000',
+  );
+  return got === '\u0000' ? null : got;
+}
 
 interface ResultRow {
   id: string;
@@ -350,6 +357,7 @@ interface ResultRow {
 /** Ergebnisse von Commands, die die Person wissen muss: Ablehnung oder Warteliste statt Platz. */
 function ResultToasts() {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
   const db = usePowerSync();
@@ -363,16 +371,16 @@ function ResultToasts() {
         .map((r) => {
           if (r.name === 'report.create') {
             const res = reportResult(r);
-            return res.kind === 'rejected' ? { id: r.id, text: `Deine Meldung wurde nicht angenommen: ${res.text}`, error: true } : null;
+            return res.kind === 'rejected' ? { id: r.id, text: tr('errors.reportPrefix', { text: res.text }), error: true } : null;
           }
-          if (!r.ok) return { id: r.id, text: rejection(g, terms.event, terms.topic)[r.code ?? ''] ?? r.detail ?? 'Das hat nicht geklappt.', error: true };
+          if (!r.ok) return { id: r.id, text: rejectionText(tr, r.code, g, terms.event, terms.topic) ?? r.detail ?? tr('errors.failedShort'), error: true };
           const res = r.result ? JSON.parse(r.result) : null;
           if (r.name === 'commitment.set' && res?.status === 'waitlist')
-            return { id: r.id, text: `${cap(terms.event.the.nom)} ist voll – du stehst auf der Warteliste (Platz ${res.waitlist_pos}).`, error: false };
+            return { id: r.id, text: tr('errors.waitlist', { eventNom: cap(terms.event.the.nom), pos: res.waitlist_pos }), error: false };
           return null;
         })
         .filter((m): m is { id: string; text: string; error: boolean } => m !== null),
-    [data, g, terms],
+    [data, g, terms, tr],
   );
 
   // Erfolgreiche Ergebnisse ohne Hinweis sofort als gesehen markieren
@@ -389,7 +397,7 @@ function ResultToasts() {
           key={m.id}
           testID="toast"
           accessibilityRole="alert"
-          accessibilityHint="Schließt den Hinweis"
+          accessibilityHint={tr('nav.dismissHint')}
           onPress={() => void db.execute('UPDATE command_result SET seen = 1 WHERE id = ?', [m.id])}
           style={({ pressed, ...s }) => [
             styles.toast,
@@ -399,7 +407,7 @@ function ResultToasts() {
           ]}
         >
           <Text style={{ color: t.dark ? t.onStatus : '#fff', fontWeight: '700', fontSize: FS.md }}>{m.text}</Text>
-          <Text style={{ color: t.dark ? t.onStatus : '#fff', fontSize: FS.xs }}>Tippen zum Schließen</Text>
+          <Text style={{ color: t.dark ? t.onStatus : '#fff', fontSize: FS.xs }}>{tr('nav.closeHint')}</Text>
         </Pressable>
       ))}
     </View>

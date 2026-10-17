@@ -1,10 +1,11 @@
 /** Kalender: Liste der kommenden Termine; am Desktop zusätzlich Wochenansicht (Mockup Bildschirm 2). */
-import { fmtDateValue, fmtDayLong, fmtTime, localDate, STATUS_LABEL } from '@clubforge/core';
+import { dateLocale, fmtDateValue, fmtDayLong, fmtTime, localDate, statusLabel } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { eventGroups, type UpcomingRow, useCanCreateEvent, useUpcoming } from '../src/data';
+import { useI18n } from '../src/i18n';
 import { dayParts } from '../src/ui/dates';
 import { FAMILY, FS } from '../src/ui/fonts';
 import { Plus } from '../src/ui/icons';
@@ -32,6 +33,7 @@ function startOfWeek(d: Date) {
 
 export default function Calendar() {
   const modules = useModules();
+  const { t: tr } = useI18n();
   const wide = useWindowDimensions().width >= 900;
   const [mode, setMode] = useState<'list' | 'week'>('list');
   const canCreate = useCanCreateEvent();
@@ -50,7 +52,7 @@ export default function Calendar() {
   return (
     <Screen testID="calendar">
       <ScreenHeader
-        title="Kalender"
+        title={tr('nav.calendar')}
         actions={
           <>
             {wide ? (
@@ -58,13 +60,13 @@ export default function Calendar() {
                 value={mode}
                 onChange={setMode}
                 options={[
-                  { key: 'list', label: 'Liste', testID: 'mode-list' },
-                  { key: 'week', label: 'Woche', testID: 'mode-week' },
+                  { key: 'list', label: tr('calendar.list'), testID: 'mode-list' },
+                  { key: 'week', label: tr('calendar.week'), testID: 'mode-week' },
                 ]}
               />
             ) : null}
-            {canCreate && wide ? <Button testID="event-new-btn" label={`${E.one} anlegen`} onPress={() => router.push('/termin/neu')} /> : null}
-            {canCreate && !wide ? <IconButton testID="event-new-btn" icon={Plus} label={`${E.one} anlegen`} filled onPress={() => router.push('/termin/neu')} /> : null}
+            {canCreate && wide ? <Button testID="event-new-btn" label={tr('calendar.createOne', { one: E.one })} onPress={() => router.push('/termin/neu')} /> : null}
+            {canCreate && !wide ? <IconButton testID="event-new-btn" icon={Plus} label={tr('calendar.createOne', { one: E.one })} filled onPress={() => router.push('/termin/neu')} /> : null}
           </>
         }
       />
@@ -87,6 +89,7 @@ export default function Calendar() {
 }
 
 function ListView({ data, previews, isLoading }: { data: UpcomingRow[]; previews: PreviewRow[]; isLoading: boolean }) {
+  const { t: tr } = useI18n();
   const terms = useAllTerms();
   const days = useMemo(() => {
     const map = new Map<string, { items: UpcomingRow[]; previews: PreviewRow[] }>();
@@ -101,7 +104,7 @@ function ListView({ data, previews, isLoading }: { data: UpcomingRow[]; previews
   }, [data, previews]);
 
   if (!isLoading && data.length === 0 && previews.length === 0)
-    return <EmptyState>{`In den nächsten 90 Tagen steht ${terms.event.none.nom} an.`}</EmptyState>;
+    return <EmptyState>{tr('calendar.emptyRange', { none: terms.event.none.nom })}</EmptyState>;
   return (
     <View style={{ gap: 20, maxWidth: 720 }}>
       {days.map(([day, d]) => (
@@ -114,14 +117,16 @@ function ListView({ data, previews, isLoading }: { data: UpcomingRow[]; previews
 /** Tageskopf mit der Tageszahl als „Startnummer“, darunter die Termine des Tages in einer Gruppe, dann Vorschauen. */
 function DaySection({ items, previews }: { items: UpcomingRow[]; previews: PreviewRow[] }) {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const fmtLocale = dateLocale(locale);
   const first = (items[0] ?? previews[0]).start_at;
-  const d = dayParts(first);
+  const d = dayParts(first, fmtLocale);
   return (
     <View style={{ gap: 8 }}>
-      <View style={styles.dayHead} accessible accessibilityRole="header" accessibilityLabel={fmtDayLong(first)}>
+      <View style={styles.dayHead} accessible accessibilityRole="header" accessibilityLabel={fmtDayLong(first, fmtLocale)}>
         <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxxl, lineHeight: 40, color: d.today ? t.primary : t.text }}>{d.day}</Text>
         <View style={{ paddingBottom: 3 }}>
-          <Text style={{ fontSize: FS.sm, fontWeight: '900', color: d.today ? t.primary : t.text }}>{d.today ? `Heute, ${d.weekday}` : d.weekday}</Text>
+          <Text style={{ fontSize: FS.sm, fontWeight: '900', color: d.today ? t.primary : t.text }}>{d.today ? tr('calendar.todayWithWeekday', { weekday: d.weekday }) : d.weekday}</Text>
           <Text style={{ fontSize: FS.sm, color: t.muted }}>{d.month}</Text>
         </View>
       </View>
@@ -139,11 +144,21 @@ function DaySection({ items, previews }: { items: UpcomingRow[]; previews: Previ
   );
 }
 
+function attendanceLabel(tr: ReturnType<typeof useI18n>['t'], o: UpcomingRow): string {
+  if (o.cancelled_at) return tr('calendar.cancelled');
+  const count = (o.going ?? 0) + (o.guests ?? 0);
+  const going = o.capacity ? tr('calendar.goingOf', { count, capacity: o.capacity }) : tr('calendar.goingCount', { count });
+  if (!o.waitlist) return going;
+  return tr('calendar.goingWithWaitlist', { going, waitlist: o.waitlist });
+}
+
 function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
   const rides = useModule('rides');
+  const { t: tr, locale } = useI18n();
+  const fmtLocale = dateLocale(locale);
   const cancelled = !!o.cancelled_at;
   const where = o.location ?? '';
-  const count = cancelled ? 'Abgesagt' : `${(o.going ?? 0) + (o.guests ?? 0)}${o.capacity ? `/${o.capacity}` : ''} dabei${o.waitlist ? `, ${o.waitlist} auf Warteliste` : ''}`;
+  const count = attendanceLabel(tr, o);
   return (
     <ListRow
       testID={`occ-${o.id}`}
@@ -152,8 +167,8 @@ function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
       stripe={o.color ?? t.primary}
       leading={
         <View style={styles.time}>
-          <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: cancelled ? t.muted : t.text }}>{fmtTime(o.start_at)}</Text>
-          <Text style={{ fontSize: FS.xs, color: t.muted }}>{fmtTime(o.end_at)}</Text>
+          <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: cancelled ? t.muted : t.text }}>{fmtTime(o.start_at, fmtLocale)}</Text>
+          <Text style={{ fontSize: FS.xs, color: t.muted }}>{fmtTime(o.end_at, fmtLocale)}</Text>
         </View>
       }
       title={o.title}
@@ -172,14 +187,17 @@ function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
 }
 
 function MyStatus({ t, o }: { t: Theme; o: UpcomingRow }) {
-  if (o.pending > 0) return <StatusPill testID="pill-pending" label="wird gesendet" color={t.declined} />;
+  const { t: tr, locale } = useI18n();
+  if (o.pending > 0) return <StatusPill testID="pill-pending" label={tr('calendar.sending')} color={t.declined} />;
   if (!o.my_status) return null;
-  const label = o.my_status === 'waitlist' ? `Warteliste ${o.my_waitlist_pos ?? ''}` : STATUS_LABEL[o.my_status];
+  const label = o.my_status === 'waitlist' ? tr('calendar.waitlistPos', { pos: o.my_waitlist_pos ?? '' }) : statusLabel(o.my_status, locale);
   return <StatusPill testID={`pill-${o.my_status}`} label={label} color={statusColor(t, o.my_status)} />;
 }
 
 function WeekView({ previews }: { previews: boolean }) {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const fmtLocale = dateLocale(locale);
   const canCreate = useCanCreateEvent();
   const [offset, setOffset] = useState(0);
   const start = useMemo(() => new Date(startOfWeek(new Date()).getTime() + offset * 7 * DAY), [offset]);
@@ -191,23 +209,23 @@ function WeekView({ previews }: { previews: boolean }) {
   return (
     <View testID="week-view" style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button kind="secondary" label="Vorige Woche" onPress={() => setOffset(offset - 1)} />
-        <Button kind="secondary" label="Heute" onPress={() => setOffset(0)} />
-        <Button kind="secondary" label="Nächste Woche" onPress={() => setOffset(offset + 1)} />
+        <Button kind="secondary" label={tr('calendar.previousWeek')} onPress={() => setOffset(offset - 1)} />
+        <Button kind="secondary" label={tr('calendar.today')} onPress={() => setOffset(0)} />
+        <Button kind="secondary" label={tr('calendar.nextWeek')} onPress={() => setOffset(offset + 1)} />
       </View>
       <View style={styles.week}>
         {days.map((d) => {
           const key = localDate(d.toISOString());
           const items = data.filter((o) => localDate(o.start_at) === key);
           const extra = others.filter((o) => localDate(o.start_at) === key);
-          const p = dayParts(d.toISOString());
+          const p = dayParts(d.toISOString(), fmtLocale);
           return (
             <View key={key} style={[styles.day, { backgroundColor: t.surface, borderColor: key === todayKey ? t.primary : t.border }, t.shadow]}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
                 <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: key === todayKey ? t.primary : t.text }}>{p.day}</Text>
                 <Text style={{ fontSize: FS.xs, color: t.muted, flex: 1 }}>{p.weekday.slice(0, 2)}</Text>
                 {canCreate ? (
-                  <IconButton testID={`week-new-${key}`} icon={Plus} size={18} label={`Termin am ${fmtDateValue(key)} anlegen`} onPress={() => router.push(`/termin/neu?date=${key}` as never)} />
+                  <IconButton testID={`week-new-${key}`} icon={Plus} size={18} label={tr('calendar.createOnDate', { date: fmtDateValue(key, fmtLocale) })} onPress={() => router.push(`/termin/neu?date=${key}` as never)} />
                 ) : null}
               </View>
               {items.map((o) => (
@@ -222,7 +240,7 @@ function WeekView({ previews }: { previews: boolean }) {
                   ]}
                 >
                   <Text numberOfLines={3} style={{ color: t.text, fontSize: FS.xs, fontWeight: '700' }}>
-                    {fmtTime(o.start_at)} {o.title}
+                    {fmtTime(o.start_at, fmtLocale)} {o.title}
                   </Text>
                 </Pressable>
               ))}
@@ -231,12 +249,12 @@ function WeekView({ previews }: { previews: boolean }) {
                   key={o.id}
                   testID={`week-preview-${o.id}`}
                   accessibilityRole="button"
-                  accessibilityLabel={`Vorschau: ${o.title}`}
+                  accessibilityLabel={tr('calendar.previewTitle', { title: o.title })}
                   onPress={() => router.push(`/vorschau/${o.id}`)}
                   style={({ pressed }) => [styles.weekItem, styles.weekPreview, { borderColor: t.border }, pressed && { opacity: 0.8 }]}
                 >
                   <Text numberOfLines={3} style={{ color: t.muted, fontSize: FS.xs, fontWeight: '700' }}>
-                    {fmtTime(o.start_at)} {o.title} · Vorschau
+                    {tr('calendar.previewLine', { time: fmtTime(o.start_at, fmtLocale), title: o.title })}
                   </Text>
                 </Pressable>
               ))}

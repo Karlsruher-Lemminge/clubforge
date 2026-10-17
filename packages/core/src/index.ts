@@ -8,6 +8,7 @@ export * from './connector';
 export * from './extensions';
 export * from './format';
 export * from './guests';
+export * from './i18n';
 export * from './ids';
 export * from './moderation';
 export * from './maintenance';

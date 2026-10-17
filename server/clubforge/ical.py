@@ -23,6 +23,7 @@ from .auth import CurrentPrincipal
 from .config import settings
 from .db import tx
 from .errors import Problem
+from .i18n import member_locale, t
 from .ids import uuid7
 
 router = APIRouter(prefix="/api/v1")
@@ -115,7 +116,7 @@ def _rate_limited(key: str) -> bool:
     return False
 
 
-def _occurrences(member_id: UUID, scope: Scope) -> list:
+def _occurrences(member_id: UUID, scope: Scope) -> tuple[list, str]:
     now = datetime.now(UTC)
     params = {"m": member_id, "from": now - timedelta(days=91), "to": now + timedelta(days=366),
               "rudel": [str(r) for r in scope.rudel_ids]}
@@ -126,8 +127,9 @@ def _occurrences(member_id: UUID, scope: Scope) -> list:
             filt = "true"
         case "rudel":
             filt = "EXISTS (SELECT 1 FROM event_rudel er WHERE er.event_id = e.id AND er.rudel_id = ANY(CAST(:rudel AS uuid[])))"  # noqa: E501
-    with tx(member_id) as conn:  # RLS: nur, was das Mitglied sehen darf
-        return conn.execute(text(f"""
+    with tx(member_id) as conn:  # RLS: nur, was das Mitglied sehen darf; Sprache aus derselben Transaktion
+        loc = member_locale(conn, member_id)
+        rows = conn.execute(text(f"""
             SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason, o.updated_at,
                    coalesce(o.title_override, e.title) AS title, e.location, e.description, e.all_day,
                    c.status AS my_status
@@ -135,14 +137,15 @@ def _occurrences(member_id: UUID, scope: Scope) -> list:
             LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = :m
             WHERE e.deleted_at IS NULL AND o.start_at >= :from AND o.start_at < :to AND {filt}
             ORDER BY o.start_at"""), params).all()
+    return rows, loc
 
 
-def render(rows: list, scope: Scope) -> bytes:
+def render(rows: list, scope: Scope, locale: str | None = None) -> bytes:
     cal = Calendar()
     cal.add("prodid", "-//clubforge//iCal-Abo//DE")
     cal.add("version", "2.0")
     cal.add("calscale", "GREGORIAN")
-    cal.add("x-wr-calname", "Vereinstermine")
+    cal.add("x-wr-calname", t(locale, "ical.calname", "Vereinstermine"))
     cal.add("refresh-interval;value=duration", "PT1H")
     for r in rows:
         ev = Event()
@@ -150,7 +153,9 @@ def render(rows: list, scope: Scope) -> bytes:
         if scope.mode != "mine" and r.my_status in PREFIX:
             title = PREFIX[r.my_status] + title
         if r.cancelled_at:
-            title = f"ABGESAGT: {title}" + (f" ({r.cancel_reason})" if r.cancel_reason else "")
+            # Ohne Sprache (und bei Deutsch) bleibt „ABGESAGT: “
+            prefix = t(locale, "ical.cancelled_prefix", "ABGESAGT: ")
+            title = f"{prefix}{title}" + (f" ({r.cancel_reason})" if r.cancel_reason else "")
             ev.add("status", "CANCELLED")
         else:
             ev.add("status", "CONFIRMED")
@@ -186,7 +191,8 @@ def feed(token: str, if_none_match: str | None = Header(default=None)) -> Respon
         # Klartext statt JSON: Kalender-Clients lesen nur den Status, ein Mensch im Browser versteht den Satz
         return PlainTextResponse("Unbekanntes oder widerrufenes Kalender-Abo.\n", status_code=404)
     scope = Scope(**row.scope)
-    body = render(_occurrences(row.member_id, scope), scope)
+    rows, loc = _occurrences(row.member_id, scope)
+    body = render(rows, scope, loc)
     etag = '"' + hashlib.sha256(body).hexdigest()[:32] + '"'
     headers = {"ETag": etag, "Cache-Control": "private, max-age=300"}
     if if_none_match == etag:

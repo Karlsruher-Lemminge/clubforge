@@ -1,0 +1,144 @@
+{
+  "report": "Report",
+  "why": "Why are you reporting this? The person will not learn who reported it.",
+  "comment": "What happened? (optional)",
+  "blockAlso": "Also block {name}",
+  "person": "this person",
+  "thePerson": "This person",
+  "blockHelp": "No more direct messages, and their messages are collapsed for you",
+  "sending": "Sending the report …",
+  "queued": "The report will be sent once you are online. If it does not work then, you will get a notice.",
+  "already": "You already reported this. You can see the status in your profile under “My reports”.",
+  "alreadyStatus": "You already reported this ({status}). You can see the status in your profile under “My reports”.",
+  "thanks": "Thanks, the report will be reviewed. You can see the status in your profile under “My reports”.",
+  "rejected": "The report was not accepted: {text}",
+  "stillBlocked": "{name} is still blocked.",
+  "reject": {
+    "limit": "No more reports are possible today (daily limit). You can report again tomorrow.",
+    "notFound": "That content is no longer available.",
+    "forbidden": "You cannot report this content.",
+    "failed": "The report did not work."
+  },
+  "reason": {
+    "insult": "Insult or harassment",
+    "hate": "Hate or discrimination",
+    "threat": "Threat or violence",
+    "sexual": "Sexual content",
+    "personal_data": "Personal data without consent",
+    "spam": "Spam or advertising",
+    "other": "Other"
+  },
+  "outcome": {
+    "removed": "Content removed",
+    "violation": "Violation found",
+    "no_violation": "No violation found"
+  },
+  "reviewing": "Under review",
+  "decided": "Decided",
+  "rulesTitle": "Please confirm the club rules of conduct",
+  "rulesBody": "Until then you can read everything, but you cannot write.",
+  "rulesOpen": "Read and confirm",
+  "target": {
+    "message": "Message",
+    "news_post": "News item",
+    "member_profile": "Profile",
+    "attachment": "Attachment"
+  },
+  "status": {
+    "escalated": "Escalated",
+    "open": "Open",
+    "dismissed": "No violation",
+    "done": "Done"
+  },
+  "all": "All",
+  "allReasons": "All reasons",
+  "loading": "Loading …",
+  "emptyOpen": "No open reports",
+  "empty": "No reports",
+  "unknown": "Unknown",
+  "profileOf": "Profile of {name}",
+  "reportCount": {
+    "one": "1 report",
+    "other": "{count} reports"
+  },
+  "clubWide": "club-wide",
+  "unassigned": "unassigned",
+  "waitingFor": "waiting {since}",
+  "sinceUnderHour": "for less than 1 hour",
+  "sinceHours": {
+    "one": "for {count} hour",
+    "other": "for {count} hours"
+  },
+  "sinceDays": {
+    "one": "for 1 day",
+    "other": "for {count} days"
+  },
+  "title": "Review report",
+  "section": {
+    "message": "Reported message",
+    "news": "Reported news item",
+    "attachment": "Reported attachment",
+    "profile": "Reported profile",
+    "reports": "Reports"
+  },
+  "deletedMessage": "Message deleted",
+  "attachmentGone": "The attachment is no longer available.",
+  "image": "Image",
+  "openFile": "Open file",
+  "fileUnavailable": "The file is not available right now.",
+  "editedSuffix": " · edited {when}",
+  "poll": "Poll",
+  "removedCopy": {
+    "message": "The message was removed or withdrawn. You are seeing the copy from the report.",
+    "news": "The news item was removed or withdrawn. You are seeing the copy from the report."
+  },
+  "goneCopy": {
+    "message": "The message is no longer available. You are seeing the copy from the report.",
+    "news": "The news item is no longer available. You are seeing the copy from the report."
+  },
+  "noText": "(no text)",
+  "noProfile": "(no profile text)",
+  "openNamed": "Open {name}",
+  "unfounded": "{count} unfounded reports in 90 days",
+  "aboutPerson": "About this person",
+  "aboutPersonNamed": "About this person: {name}",
+  "prior": {
+    "one": "1 earlier confirmed report against this person",
+    "other": "{count} earlier confirmed reports against this person"
+  },
+  "sanction": {
+    "warning": "Warning",
+    "mute": "Writing ban",
+    "block": "App access blocked"
+  },
+  "untilSuffix": " until {when}",
+  "clubWideParen": " (club-wide)",
+  "lift": "Lift",
+  "reportsClosed": {
+    "one": "1 report was closed",
+    "other": "{count} reports were closed"
+  },
+  "sanctionsAgainst": {
+    "one": ", 1 measure against the person",
+    "other": ", {count} measures against the person"
+  },
+  "backToList": "Back to the list",
+  "decision": "Decision",
+  "dismissOption": "No violation (dismiss)",
+  "measures": "Actions",
+  "withdrawNews": "Withdraw and clear the news item",
+  "removeContent": "Remove content",
+  "reasonRequired": "Reason (required)",
+  "warn": "Warn",
+  "appliesIn": "Applies {in}.",
+  "appliesClubWide": "Applies club-wide.",
+  "days": {
+    "one": "1 day",
+    "other": "{count} days"
+  },
+  "blockApp": "Block app access",
+  "internalNote": "Note (internal only)",
+  "dismissReport": "Dismiss report",
+  "decide": "Decide",
+  "viewOnly": "You can view this report, but you cannot decide it."
+}

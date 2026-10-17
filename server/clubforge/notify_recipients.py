@@ -12,12 +12,54 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
+from . import club_config
 from .config import settings
+from .i18n import member_locale, t
 from .moderation import OUTCOME_TEXT, REASON_LABEL
 from .news import plain_text
 from .notify_model import APP_BLOCKED_TAG, TZ, Notice, fmt_when, urgent
 
 COMMITMENT_TEXT = {"going": "Dabei", "maybe": "Vielleicht", "declined": "Nicht dabei", "waitlist": "Warteliste"}
+
+
+def _L(locale: str | None, key: str, german: str, **vars: object) -> str:
+    """Übersetzung. None wird wie in einem f-String zu „None“, damit der deutsche Satz gleich bleibt."""
+    safe = {k: ("None" if v is None else v) for k, v in vars.items()}
+    return t(locale, key, german, **safe)
+
+
+def _loc(ctx: "Ctx", member_id) -> str:
+    key = ("locale", str(member_id))
+    hit = ctx.cache.get(key)
+    if isinstance(hit, str):
+        return hit
+    hit = member_locale(ctx.conn, member_id)
+    ctx.cache[key] = hit
+    return hit
+
+
+def _group(locale: str | None):
+    """Deutsch: der konfigurierte Begriff mit Fällen. Englisch nur, wenn die Person Englisch liest."""
+    if locale == "en":
+        return club_config.term("group", club_config.cached(), locale="en")
+    return settings.club.group
+
+
+def _event_fallback(locale: str | None) -> str:
+    if locale == "en":
+        return club_config.term("event", club_config.cached(), locale="en").one
+    return "Termin"
+
+
+def _status(locale: str | None, code: str) -> str:
+    german = COMMITMENT_TEXT.get(code)
+    if german is None:
+        return code
+    return _L(locale, f"notify.status_{code}", german)
+
+
+def _when(dt, locale: str | None) -> str:
+    return fmt_when(dt, locale)
 
 
 @dataclass
@@ -50,23 +92,28 @@ def _snippet(body: str | None) -> str | None:
     return body[:140] if body else body
 
 
-def attachment_preview(kinds: list[str]) -> str | None:
+def attachment_preview(kinds: list[str], locale: str | None = None) -> str | None:
     """Vorschau einer Nachricht ohne Text (wie `attachmentPreview` in packages/core): „📷 Foto“, „📷 3 Fotos“,
-    „📎 Datei“, „📎 3 Anhänge“."""
+    „📎 Datei“, „📎 3 Anhänge“. Ohne Sprache bleibt das Deutsche."""
     if not kinds:
         return None
+    n = len(kinds)
     if all(k == "image" for k in kinds):
-        return "📷 Foto" if len(kinds) == 1 else f"📷 {len(kinds)} Fotos"
-    return "📎 Datei" if len(kinds) == 1 else f"📎 {len(kinds)} Anhänge"
+        if n == 1:
+            return _L(locale, "notify.preview_photo", "📷 Foto")
+        return _L(locale, "notify.preview_photos", "📷 {count} Fotos", count=n)
+    if n == 1:
+        return _L(locale, "notify.preview_file", "📎 Datei")
+    return _L(locale, "notify.preview_files", "📎 {count} Anhänge", count=n)
 
 
-def _message_snippet(conn: Connection, message_id: UUID, body: str | None) -> str | None:
+def _message_snippet(conn: Connection, message_id: UUID, body: str | None, locale: str | None = None) -> str | None:
     """Text der Nachricht, ohne Text die Anhänge (F-CHAT-03 AK7)."""
     if body and body.strip():
         return _snippet(body)
     kinds = conn.execute(text("SELECT kind FROM attachment WHERE owner_type = 'message' AND owner_id = :m"),
                          {"m": message_id}).scalars().all()
-    return attachment_preview(list(kinds)) or _snippet(body)
+    return attachment_preview(list(kinds), locale) or _snippet(body)
 
 
 # ---------------------------------------------------------------- Termine
@@ -110,13 +157,16 @@ def occurrence_changed(ctx: Ctx) -> Iterable[Notice]:
     occ = occurrence_info(ctx.conn, ctx.aggregate_id)
     if not fields or occ is None or occ.cancelled_at is not None:
         return
-    parts = []
-    if "time" in fields:
-        parts.append(f"neue Zeit {fmt_when(occ.start_at)}")
-    if "location" in fields:
-        parts.append(f"Ort: {occ.location}" if occ.location else "Ort entfällt")
     for m in attendees(ctx.conn, occ.id):
-        yield Notice(m, "Termin geändert", f"{occ.title}: {', '.join(parts)}", f"/termin/{occ.id}",
+        loc = _loc(ctx, m)
+        parts = []
+        if "time" in fields:
+            parts.append(_L(loc, "notify.new_time", "neue Zeit {when}", when=_when(occ.start_at, loc)))
+        if "location" in fields:
+            parts.append(_L(loc, "notify.place", "Ort: {place}", place=occ.location) if occ.location
+                         else _L(loc, "notify.place_gone", "Ort entfällt"))
+        body = _L(loc, "notify.changed_body", "{title}: {parts}", title=occ.title, parts=", ".join(parts))
+        yield Notice(m, _L(loc, "notify.event_changed", "Termin geändert"), body, f"/termin/{occ.id}",
                      starts_at=occ.start_at)
 
 
@@ -135,11 +185,17 @@ def _series_location_changed(ctx: Ctx) -> Iterable[Notice]:
         per_member.setdefault(r.member_id, []).append(r)
     for m, occs in sorted(per_member.items(), key=lambda kv: str(kv[0])):
         first = occs[0]
-        where = f"Ort: {first.location}" if first.location else "Ort entfällt"
-        body = f"{first.title}, {fmt_when(first.start_at)}: {where}"
+        loc = _loc(ctx, m)
+        where = (_L(loc, "notify.place", "Ort: {place}", place=first.location) if first.location
+                 else _L(loc, "notify.place_gone", "Ort entfällt"))
+        when = _when(first.start_at, loc)
         if len(occs) > 1:
-            body = f"{first.title}: {where} (gilt für {len(occs)} Termine ab {fmt_when(first.start_at)})"
-        yield Notice(m, "Termin geändert", body, f"/termin/{first.id}", starts_at=first.start_at)
+            body = _L(loc, "notify.series_many", "{title}: {where} (gilt für {count} Termine ab {when})",
+                      title=first.title, where=where, count=len(occs), when=when)
+        else:
+            body = _L(loc, "notify.series_one", "{title}, {when}: {where}", title=first.title, when=when, where=where)
+        yield Notice(m, _L(loc, "notify.event_changed", "Termin geändert"), body, f"/termin/{first.id}",
+                     starts_at=first.start_at)
 
 
 def track_changed(ctx: Ctx) -> Iterable[Notice]:
@@ -160,10 +216,14 @@ def track_changed(ctx: Ctx) -> Iterable[Notice]:
                     "AND r.status = 'ok')"
                     if at_event else ""}
                  ORDER BY c.member_id, o.start_at"""), {"x": ctx.aggregate_id, "now": ctx.now}).all()
-    title = "Strecke hinzugefügt" if ctx.ev.type == "RouteAdded" else "Strecke geändert"
+    added = ctx.ev.type == "RouteAdded"
     for r in sorted(rows, key=lambda x: str(x.member_id)):
-        yield Notice(r.member_id, title, f"{r.title}, {fmt_when(r.start_at)}: {route.name}", f"/termin/{r.id}",
-                     starts_at=r.start_at)
+        loc = _loc(ctx, r.member_id)
+        title = _L(loc, "notify.track_added" if added else "notify.track_changed",
+                   "Strecke hinzugefügt" if added else "Strecke geändert")
+        body = _L(loc, "notify.track_body", "{title}, {when}: {name}",
+                  title=r.title, when=_when(r.start_at, loc), name=route.name)
+        yield Notice(r.member_id, title, body, f"/termin/{r.id}", starts_at=r.start_at)
 
 
 def occurrence_cancelled(ctx: Ctx) -> Iterable[Notice]:
@@ -171,11 +231,13 @@ def occurrence_cancelled(ctx: Ctx) -> Iterable[Notice]:
     if occ is None:
         return
     reason = ctx.payload.get("reason")
-    body = f"{occ.title}, {fmt_when(occ.start_at)}" + (f": {reason}" if reason else "")
     driving = drivers(ctx.conn, occ.id)
     for m in attendees(ctx.conn, occ.id):
-        extra = " Deine Fahrt ist als „Termin abgesagt“ gekennzeichnet." if m in driving else ""
-        yield Notice(m, "Termin abgesagt", body + extra, f"/termin/{occ.id}",
+        loc = _loc(ctx, m)
+        body = f"{occ.title}, {_when(occ.start_at, loc)}" + (f": {reason}" if reason else "")
+        if m in driving:
+            body += _L(loc, "notify.ride_marked", " Deine Fahrt ist als „Termin abgesagt“ gekennzeichnet.")
+        yield Notice(m, _L(loc, "notify.cancelled", "Termin abgesagt"), body, f"/termin/{occ.id}",
                      priority=urgent(occ.start_at, ctx.now), starts_at=occ.start_at)
 
 
@@ -184,14 +246,21 @@ def occurrence_uncancelled(ctx: Ctx) -> Iterable[Notice]:
     if occ is None:
         return
     for m in attendees(ctx.conn, occ.id):
-        yield Notice(m, "Absage zurückgenommen", f"{occ.title}, {fmt_when(occ.start_at)}: Der Termin findet statt.",
+        loc = _loc(ctx, m)
+        yield Notice(m, _L(loc, "notify.uncancelled", "Absage zurückgenommen"),
+                     _L(loc, "notify.uncancelled_body", "{title}, {when}: Der Termin findet statt.",
+                        title=occ.title, when=_when(occ.start_at, loc)),
                      f"/termin/{occ.id}", starts_at=occ.start_at)
 
 
 def waitlist_promoted(ctx: Ctx) -> Iterable[Notice]:
     occ = occurrence_info(ctx.conn, ctx.aggregate_id)
-    yield Notice(_uuid(ctx.payload["member_id"]), "Du bist nachgerückt",
-                 f"{occ.title if occ else 'Termin'}: Ein Platz ist frei geworden – du bist jetzt dabei.",
+    member = _uuid(ctx.payload["member_id"])
+    loc = _loc(ctx, member)
+    title = occ.title if occ else _event_fallback(loc)
+    yield Notice(member, _L(loc, "notify.promoted", "Du bist nachgerückt"),
+                 _L(loc, "notify.promoted_body", "{title}: Ein Platz ist frei geworden – du bist jetzt dabei.",
+                    title=title),
                  f"/termin/{ctx.aggregate_id}", priority="high", starts_at=occ.start_at if occ else None)
 
 
@@ -200,8 +269,12 @@ def commitment_set_for_me(ctx: Ctx) -> Iterable[Notice]:
     if not p.get("set_by") or str(p["set_by"]) == str(p["member_id"]):
         return
     occ = occurrence_info(ctx.conn, ctx.aggregate_id)
-    status = COMMITMENT_TEXT.get(p["status"], p["status"])
-    yield Notice(_uuid(p["member_id"]), "Zusage für dich gesetzt", f"{occ.title if occ else 'Termin'}: {status}",
+    member = _uuid(p["member_id"])
+    loc = _loc(ctx, member)
+    title = occ.title if occ else _event_fallback(loc)
+    status = _status(loc, p["status"])
+    yield Notice(member, _L(loc, "notify.commitment_set", "Zusage für dich gesetzt"),
+                 _L(loc, "notify.commitment_body", "{title}: {status}", title=title, status=status),
                  f"/termin/{ctx.aggregate_id}", starts_at=occ.start_at if occ else None)
 
 
@@ -217,10 +290,13 @@ def commitment_removed(ctx: Ctx) -> Iterable[Notice]:
     who = ctx.conn.execute(text("""SELECT member_id FROM event_responsible WHERE event_id = :e
                                    UNION SELECT member_id FROM occurrence_responsible WHERE occurrence_id = :o"""),
                            {"e": occ.event_id, "o": occ.id}).scalars().all()
-    body = (f"{occ.title}, {fmt_when(occ.start_at)}: Ein ausgetretenes Mitglied ist nicht mehr angemeldet "
-            f"(war „{COMMITMENT_TEXT[p['previous']]}“).")
     for m in sorted(who, key=str):
-        yield Notice(m, "Zusage entfernt", body, f"/termin/{occ.id}", starts_at=occ.start_at)
+        loc = _loc(ctx, m)
+        body = _L(loc, "notify.commitment_removed_body",
+                  "{title}, {when}: Ein ausgetretenes Mitglied ist nicht mehr angemeldet (war „{status}“).",
+                  title=occ.title, when=_when(occ.start_at, loc), status=_status(loc, p["previous"]))
+        yield Notice(m, _L(loc, "notify.commitment_removed", "Zusage entfernt"), body, f"/termin/{occ.id}",
+                     starts_at=occ.start_at)
 
 
 def _event_url(conn: Connection, event_id: UUID, now: datetime) -> str:
@@ -245,7 +321,10 @@ def responsible_assigned(ctx: Ctx) -> Iterable[Notice]:
         if row is None:
             return
         title, url, starts = row[0], _event_url(ctx.conn, _uuid(p["event_id"]), ctx.now), None
-    yield Notice(_uuid(p["member_id"]), "Du bist als Verantwortliche:r eingetragen", title, url, starts_at=starts)
+    member = _uuid(p["member_id"])
+    loc = _loc(ctx, member)
+    yield Notice(member, _L(loc, "notify.responsible", "Du bist als Verantwortliche:r eingetragen"), title, url,
+                 starts_at=starts)
 
 
 def event_audience(conn: Connection, event_id: UUID) -> set[UUID]:
@@ -277,10 +356,16 @@ def event_created(ctx: Ctx) -> Iterable[Notice]:
         names = ctx.conn.execute(text("""SELECT r.name FROM event_rudel er JOIN rudel r ON r.id = er.rudel_id
                                          WHERE er.event_id = :e ORDER BY r.name"""), {"e": ev.id}).scalars().all()
         where = f" · {', '.join(names)}"
-    body = f"{ev.title}, {'ab ' if series else ''}{fmt_when(first.start_at)}{where}"
     for m in sorted(event_audience(ctx.conn, ev.id), key=str):
-        yield Notice(m, "Neue Terminserie" if series else "Neuer Termin", body, f"/termin/{first.id}",
-                     starts_at=first.start_at)
+        loc = _loc(ctx, m)
+        when = _when(first.start_at, loc)
+        if series:
+            title = _L(loc, "notify.new_series", "Neue Terminserie")
+            body = _L(loc, "notify.new_series_body", "{title}, ab {when}{where}", title=ev.title, when=when, where=where)
+        else:
+            title = _L(loc, "notify.new_event", "Neuer Termin")
+            body = _L(loc, "notify.new_event_body", "{title}, {when}{where}", title=ev.title, when=when, where=where)
+        yield Notice(m, title, body, f"/termin/{first.id}", starts_at=first.start_at)
 
 
 def series_new_occurrence(ctx: Ctx) -> Iterable[Notice]:
@@ -296,9 +381,16 @@ def series_new_occurrence(ctx: Ctx) -> Iterable[Notice]:
         {"e": event_id})}
     start = datetime.fromisoformat(p["first_start"]).astimezone(UTC)
     n = p["count"]
-    body = f"{ev.title}: {n} neue Termine, nächster {fmt_when(start)}" if n > 1 else f"{ev.title}, {fmt_when(start)}"
     for m in sorted(subscribers & event_audience(ctx.conn, event_id), key=str):
-        yield Notice(m, "Neuer Termin in deiner Serie", body, f"/termin/{p['first_occurrence_id']}", starts_at=start)
+        loc = _loc(ctx, m)
+        when = _when(start, loc)
+        if n > 1:
+            body = _L(loc, "notify.series_more", "{title}: {count} neue Termine, nächster {when}",
+                      title=ev.title, count=n, when=when)
+        else:
+            body = _L(loc, "notify.series_next", "{title}, {when}", title=ev.title, when=when)
+        yield Notice(m, _L(loc, "notify.series_new", "Neuer Termin in deiner Serie"), body,
+                     f"/termin/{p['first_occurrence_id']}", starts_at=start)
 
 
 # ---------------------------------------------------------------- Unterhaltungen
@@ -342,16 +434,32 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
         replied = conn.execute(text("SELECT author_id FROM message WHERE id = :m"), {"m": msg.reply_to_id}).scalar()
     # Kommentare zu Neuigkeiten stehen auf der Seite der Neuigkeit
     url = f"/neuigkeiten/{msg.news_post_id}" if msg.kind == "news" else f"/chats/{msg.conv}"
-    snippet = _message_snippet(conn, msg.id, msg.body)
     common = {"message_id": msg.id, "conversation_id": msg.conv, "no_preview": msg.ttl}
-    label = msg.subject if msg.kind == "topic" else (msg.event_title or msg.news_title or msg.rudel_name or "Chat")
-    if msg.kind == "ride":
-        label = f"Fahrt zu {msg.event_title}"
-    bundled = {"bundle_title": (f"{{n}} neue Nachrichten von {msg.author}" if msg.kind == "dm"
-                                else f"{{n}} neue Nachrichten in {label}")}
+
+    def label_for(loc: str):
+        if msg.kind == "ride":
+            return _L(loc, "notify.ride_to", "Fahrt zu {title}", title=msg.event_title)
+        if msg.kind == "topic":
+            return msg.subject
+        base = msg.event_title or msg.news_title or msg.rudel_name
+        return base or _L(loc, "notify.chat", "Chat")
+
+    def bundle_for(loc: str, label) -> dict:
+        if msg.kind == "dm":
+            title = _L(loc, "notify.bundle_dm", "{n} neue Nachrichten von {author}", author=msg.author)
+        else:
+            title = _L(loc, "notify.bundle_chat", "{n} neue Nachrichten in {label}", label=label)
+        return {"bundle_title": title}
+
     for m in sorted(mentioned | ({replied} & readers if replied else set()), key=str):
-        title = f"{msg.author} hat dich erwähnt" if m in mentioned else f"{msg.author} hat dir geantwortet"
-        out["mention"].append(Notice(m, title, snippet, url, tag=str(msg.conv), **bundled, **common))
+        loc = _loc(ctx, m)
+        if m in mentioned:
+            title = _L(loc, "notify.mentioned", "{author} hat dich erwähnt", author=msg.author)
+        else:
+            title = _L(loc, "notify.replied", "{author} hat dir geantwortet", author=msg.author)
+        label = label_for(loc)
+        out["mention"].append(Notice(m, title, _message_snippet(conn, msg.id, msg.body, loc), url,
+                                     tag=str(msg.conv), **bundle_for(loc, label), **common))
     others = readers - mentioned - ({replied} if replied else set())
     if not others:
         return out
@@ -376,12 +484,21 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
     for m in sorted(others, key=str):
         if (explicit.get(m) or ("all" if m in default_all else "mentions")) != "all":
             continue
+        loc = _loc(ctx, m)
+        label = label_for(loc)
+        snippet = _message_snippet(conn, msg.id, msg.body, loc)
+        bundled = bundle_for(loc, label)
         if msg.kind == "dm":
-            title = f"Neue Nachricht von {msg.author}" + (f" in {msg.subject}" if msg.subject else "")
+            if msg.subject:
+                title = _L(loc, "notify.dm_in", "Neue Nachricht von {author} in {subject}",
+                           author=msg.author, subject=msg.subject)
+            else:
+                title = _L(loc, "notify.dm", "Neue Nachricht von {author}", author=msg.author)
             out["direct_message"].append(Notice(m, title, snippet, url, tag=str(msg.conv), **bundled, **common))
         else:
-            out["chat_message"].append(Notice(m, f"{msg.author} in {label}", snippet, url, tag=str(msg.conv),
-                                              **bundled, **common))
+            out["chat_message"].append(Notice(
+                m, _L(loc, "notify.chat_in", "{author} in {label}", author=msg.author, label=label), snippet, url,
+                tag=str(msg.conv), **bundled, **common))
     return out
 
 
@@ -412,14 +529,16 @@ def reaction(ctx: Ctx) -> Iterable[Notice]:
     ).scalars().all()
     if not names:
         return
+    loc = _loc(ctx, msg.author_id)
     if len(names) == 1:
-        title = f"{names[0]} hat reagiert"
+        title = _L(loc, "notify.reacted", "{name} hat reagiert", name=names[0])
     elif len(names) == 2:
-        title = f"{names[0]} und {names[1]} haben reagiert"
+        title = _L(loc, "notify.reacted_two", "{a} und {b} haben reagiert", a=names[0], b=names[1])
     else:
-        title = f"{names[0]} und {len(names) - 1} weitere haben reagiert"
-    yield Notice(msg.author_id, title, _message_snippet(ctx.conn, msg.id, msg.body), f"/chats/{msg.conversation_id}",
-                 priority="low",
+        title = _L(loc, "notify.reacted_more", "{name} und {count} weitere haben reagiert",
+                   name=names[0], count=len(names) - 1)
+    yield Notice(msg.author_id, title, _message_snippet(ctx.conn, msg.id, msg.body, loc),
+                 f"/chats/{msg.conversation_id}", priority="low",
                  message_id=msg.id, bundle=f"reaction/{msg.id}")
 
 
@@ -441,9 +560,13 @@ def ride_passengers(conn: Connection, ride_id: UUID) -> list[UUID]:
                              {"r": ride_id}).scalars())
 
 
-def _free(r) -> str:
+def _free(r, locale: str | None = None) -> str:
     free = r.seats - r.taken
-    return "voll" if free <= 0 else ("1 Platz frei" if free == 1 else f"{free} Plätze frei")
+    if free <= 0:
+        return _L(locale, "notify.full", "voll")
+    if free == 1:
+        return _L(locale, "notify.one_seat", "1 Platz frei")
+    return _L(locale, "notify.seats_free", "{count} Plätze frei", count=free)
 
 
 def _name(conn: Connection, member_id) -> str:
@@ -464,9 +587,12 @@ def carpool_new(ctx: Ctx) -> Iterable[Notice]:
                   AND NOT EXISTS (SELECT 1 FROM member_block b WHERE b.member_id = c.member_id
                                     AND b.blocked_member_id = :d)
                 ORDER BY c.member_id"""), {"o": r.occurrence_id, "d": r.driver_id}).scalars()
-    body = f"{r.title}: {r.driver} fährt {fmt_when(r.depart_at)} ab {r.meeting_point}, {_free(r)}"
     for m in rows:
-        yield Notice(m, "Neue Mitfahrt", body, f"/termin/{r.occurrence_id}", starts_at=r.start_at)
+        loc = _loc(ctx, m)
+        body = _L(loc, "notify.ride_new_body", "{title}: {driver} fährt {when} ab {point}, {free}",
+                  title=r.title, driver=r.driver, when=_when(r.depart_at, loc), point=r.meeting_point, free=_free(r, loc))
+        yield Notice(m, _L(loc, "notify.ride_new", "Neue Mitfahrt"), body, f"/termin/{r.occurrence_id}",
+                     starts_at=r.start_at)
 
 
 def carpool_joined(ctx: Ctx) -> Iterable[Notice]:
@@ -478,9 +604,14 @@ def carpool_joined(ctx: Ctx) -> Iterable[Notice]:
                         {"d": r.driver_id, "m": _uuid(ctx.payload["member_id"])}).first():
         return
     who = _name(ctx.conn, ctx.payload["member_id"])
-    title = f"{who} fährt bei dir mit" if ctx.ev.type == "RidePassengerJoined" else f"{who} steigt aus"
-    yield Notice(r.driver_id, title, f"{r.title}, {fmt_when(r.start_at)}: {_free(r)}", f"/termin/{r.occurrence_id}",
-                 starts_at=r.start_at)
+    loc = _loc(ctx, r.driver_id)
+    if ctx.ev.type == "RidePassengerJoined":
+        title = _L(loc, "notify.ride_joined", "{who} fährt bei dir mit", who=who)
+    else:
+        title = _L(loc, "notify.ride_left", "{who} steigt aus", who=who)
+    body = _L(loc, "notify.ride_free_body", "{title}, {when}: {free}",
+              title=r.title, when=_when(r.start_at, loc), free=_free(r, loc))
+    yield Notice(r.driver_id, title, body, f"/termin/{r.occurrence_id}", starts_at=r.start_at)
 
 
 def carpool_changed(ctx: Ctx) -> Iterable[Notice]:
@@ -488,9 +619,12 @@ def carpool_changed(ctx: Ctx) -> Iterable[Notice]:
     r = ride_info(ctx.conn, ctx.aggregate_id)
     if r is None or r.status != "active":
         return
-    body = f"{r.title}: {r.driver} fährt {fmt_when(r.depart_at)} ab {r.meeting_point}"
     for m in ride_passengers(ctx.conn, r.id):
-        yield Notice(m, "Fahrt geändert", body, f"/termin/{r.occurrence_id}", starts_at=r.start_at)
+        loc = _loc(ctx, m)
+        body = _L(loc, "notify.ride_changed_body", "{title}: {driver} fährt {when} ab {point}",
+                  title=r.title, driver=r.driver, when=_when(r.depart_at, loc), point=r.meeting_point)
+        yield Notice(m, _L(loc, "notify.ride_changed", "Fahrt geändert"), body, f"/termin/{r.occurrence_id}",
+                     starts_at=r.start_at)
 
 
 def carpool_cancelled(ctx: Ctx) -> Iterable[Notice]:
@@ -501,14 +635,23 @@ def carpool_cancelled(ctx: Ctx) -> Iterable[Notice]:
         return
     prio, url = urgent(r.depart_at, ctx.now), f"/termin/{r.occurrence_id}"
     if ctx.ev.type == "RidePassengerRemoved":
-        yield Notice(_uuid(ctx.payload["member_id"]), "Du fährst nicht mehr mit",
-                     f"{r.driver} hat dich aus der Fahrt zu {r.title} ({fmt_when(r.start_at)}) genommen.", url,
+        member = _uuid(ctx.payload["member_id"])
+        loc = _loc(ctx, member)
+        body = _L(loc, "notify.ride_removed_body",
+                  "{driver} hat dich aus der Fahrt zu {title} ({when}) genommen.",
+                  driver=r.driver, title=r.title, when=_when(r.start_at, loc))
+        yield Notice(member, _L(loc, "notify.ride_removed", "Du fährst nicht mehr mit"), body, url,
                      priority=prio, starts_at=r.start_at)
         return
     reason = ctx.payload.get("reason")
-    body = f"{r.title}, {fmt_when(r.start_at)}: {r.driver} fährt nicht" + (f" – {reason}" if reason else "")
     for m in ride_passengers(ctx.conn, r.id):
-        yield Notice(m, "Fahrt abgesagt", body, url, priority=prio, starts_at=r.start_at)
+        loc = _loc(ctx, m)
+        body = _L(loc, "notify.ride_cancelled_body", "{title}, {when}: {driver} fährt nicht",
+                  title=r.title, when=_when(r.start_at, loc), driver=r.driver)
+        if reason:
+            body += f" – {reason}"
+        yield Notice(m, _L(loc, "notify.ride_cancelled", "Fahrt abgesagt"), body, url, priority=prio,
+                     starts_at=r.start_at)
 
 
 # ---------------------------------------------------------------- Rudel
@@ -527,8 +670,11 @@ def rudel_join_request(ctx: Ctx) -> Iterable[Notice]:
     admins = ctx.conn.execute(text("SELECT member_id FROM rudel_membership WHERE rudel_id = :r AND role = 'admin'"),
                               {"r": ctx.aggregate_id}).scalars().all()
     for admin in sorted(admins, key=str):
-        yield Notice(admin, "Neue Beitrittsanfrage",
-                     f"{who} möchte {settings.club.group.the['dat']} {rudel.name} beitreten.",
+        loc = _loc(ctx, admin)
+        group = _group(loc).the["dat"]
+        yield Notice(admin, _L(loc, "notify.join_request", "Neue Beitrittsanfrage"),
+                     _L(loc, "notify.join_request_body", "{who} möchte {group} {name} beitreten.",
+                        who=who, group=group, name=rudel.name),
                      f"/rudel/{ctx.aggregate_id}")
 
 
@@ -537,13 +683,21 @@ def rudel_join_decided(ctx: Ctx) -> Iterable[Notice]:
     rudel, p, url = _rudel(ctx), ctx.payload, f"/rudel/{ctx.aggregate_id}"
     if rudel is None:
         return
+    member = _uuid(p["member_id"])
     if ctx.ev.type == "RudelJoinDecided":
+        loc = _loc(ctx, member)
         ok = p["approved"]
-        yield Notice(_uuid(p["member_id"]), "Beitritt bestätigt" if ok else "Beitrittsanfrage abgelehnt",
-                     f"{rudel.name}: " + ("Du bist jetzt Mitglied." if ok else "Deine Anfrage wurde abgelehnt."), url)
+        if ok:
+            title = _L(loc, "notify.join_ok", "Beitritt bestätigt")
+            body = _L(loc, "notify.now_member", "{name}: Du bist jetzt Mitglied.", name=rudel.name)
+        else:
+            title = _L(loc, "notify.join_no", "Beitrittsanfrage abgelehnt")
+            body = _L(loc, "notify.join_declined_body", "{name}: Deine Anfrage wurde abgelehnt.", name=rudel.name)
+        yield Notice(member, title, body, url)
     elif str(p["member_id"]) != str(p["added_by"]):
-        yield Notice(_uuid(p["member_id"]), f"Du wurdest {settings.club.group.into} geholt",
-                     f"{rudel.name}: Du bist jetzt Mitglied.", url)
+        loc = _loc(ctx, member)
+        yield Notice(member, _L(loc, "notify.added", "Du wurdest {into} geholt", into=_group(loc).into),
+                     _L(loc, "notify.now_member", "{name}: Du bist jetzt Mitglied.", name=rudel.name), url)
 
 
 # ---------------------------------------------------------------- Umfragen
@@ -557,7 +711,9 @@ def poll_new(ctx: Ctx) -> Iterable[Notice]:
         return
     author = ctx.conn.execute(text("SELECT display_name FROM member WHERE id = :a"), {"a": ctx.actor_id}).scalar()
     for n in out["chat_message"] + out["direct_message"]:
-        yield replace(n, title=f"{author} hat eine Umfrage gestartet", bundle_title=None)
+        loc = _loc(ctx, n.member_id)
+        yield replace(n, title=_L(loc, "notify.poll_started", "{author} hat eine Umfrage gestartet", author=author),
+                      bundle_title=None)
 
 
 # ---------------------------------------------------------------- Moderation (F-CHAT-08)
@@ -568,13 +724,18 @@ def _club_admins(conn: Connection) -> list[UUID]:
                         ).scalars().all()
 
 
-def _report_text(conn: Connection, p: dict) -> str:
+def _report_text(conn: Connection, p: dict, locale: str | None = None) -> str:
     """Grund und Bereich, nie der gemeldete Inhalt (Mail und Push verlassen den Server)."""
-    where = "vereinsweit"
+    where = _L(locale, "notify.clubwide", "vereinsweit")
     if p.get("rudel_id"):
         name = conn.execute(text("SELECT name FROM rudel WHERE id = :r"), {"r": _uuid(p["rudel_id"])}).scalar()
-        where = f"{settings.club.group.one} {name}" if name else where
-    return f"{REASON_LABEL.get(p.get('reason'), 'Meldung')} · {where}"
+        if name:
+            where = _L(locale, "notify.group_named", "{group} {name}", group=_group(locale).one, name=name)
+    code = p.get("reason")
+    german = REASON_LABEL.get(code, "Meldung")
+    key = f"notify.reason_{code}" if code in REASON_LABEL else "notify.reason_default"
+    reason = _L(locale, key, german)
+    return _L(locale, "notify.report_line", "{reason} · {where}", reason=reason, where=where)
 
 
 def report_new(ctx: Ctx) -> Iterable[Notice]:
@@ -588,7 +749,9 @@ def report_new(ctx: Ctx) -> Iterable[Notice]:
     author = str(p.get("target_author_id"))
     for m in to:
         if str(m) != author:
-            yield Notice(m, "Neue Meldung", _report_text(ctx.conn, p), f"/meldungen/{ctx.aggregate_id}")
+            loc = _loc(ctx, m)
+            yield Notice(m, _L(loc, "notify.report_new", "Neue Meldung"), _report_text(ctx.conn, p, loc),
+                         f"/meldungen/{ctx.aggregate_id}")
 
 
 def report_escalated(ctx: Ctx) -> Iterable[Notice]:
@@ -597,14 +760,20 @@ def report_escalated(ctx: Ctx) -> Iterable[Notice]:
                               {"r": ctx.aggregate_id}).scalar()
     for m in _club_admins(ctx.conn):
         if m != author:
-            yield Notice(m, "Meldung seit 48 Stunden offen", _report_text(ctx.conn, ctx.payload),
-                         f"/meldungen/{ctx.aggregate_id}")
+            loc = _loc(ctx, m)
+            yield Notice(m, _L(loc, "notify.report_open", "Meldung seit 48 Stunden offen"),
+                         _report_text(ctx.conn, ctx.payload, loc), f"/meldungen/{ctx.aggregate_id}")
 
 
 def report_result(ctx: Ctx) -> Iterable[Notice]:
     """AK7: das Ergebnis an die meldende Person, ohne Details zu Maßnahmen gegen andere."""
     p = ctx.payload
-    yield Notice(_uuid(p["reporter_id"]), "Ergebnis deiner Meldung", OUTCOME_TEXT.get(p["outcome"], ""),
+    member = _uuid(p["reporter_id"])
+    loc = _loc(ctx, member)
+    german = OUTCOME_TEXT.get(p["outcome"], "")
+    key = f"notify.outcome_{p['outcome']}" if p["outcome"] in OUTCOME_TEXT else "notify.report_result"
+    outcome = _L(loc, key, german) if german else german
+    yield Notice(member, _L(loc, "notify.report_result", "Ergebnis deiner Meldung"), outcome,
                  f"/profil/meldungen?id={ctx.aggregate_id}", priority="low")
 
 
@@ -616,28 +785,41 @@ def moderation_action(ctx: Ctx) -> Iterable[Notice]:
     if not p.get("member_id"):
         return
     member, reason = _uuid(p["member_id"]), p.get("reason") or ""
+    loc = _loc(ctx, member)
     if ctx.ev.type == "ContentModerated":
-        what = {"member_profile": "Dein Profiltext", "news_post": "Deine Neuigkeit",
-                "attachment": "Dein Anhang"}.get(p.get("target_type"), "Dein Beitrag")
+        whats = {"member_profile": ("notify.what_profile", "Dein Profiltext"),
+                 "news_post": ("notify.what_news", "Deine Neuigkeit"),
+                 "attachment": ("notify.what_attachment", "Dein Anhang")}
+        key, german = whats.get(p.get("target_type"), ("notify.what_post", "Dein Beitrag"))
+        what = _L(loc, key, german)
         url = f"/chats/{p['conversation_id']}" if p.get("conversation_id") else "/profil"
         if p.get("target_type") == "news_post":
             url = f"/neuigkeiten/{ctx.aggregate_id}"  # bleibt ein Entwurf der verfassenden Person
-        yield Notice(member, "Von der Moderation entfernt", f"{what} wurde entfernt. Grund: {reason}", url)
+        yield Notice(member, _L(loc, "notify.mod_removed", "Von der Moderation entfernt"),
+                     _L(loc, "notify.mod_removed_body", "{what} wurde entfernt. Grund: {reason}",
+                        what=what, reason=reason), url)
     elif p.get("kind") == "warning":
-        yield Notice(member, f"Verwarnung von {settings.club_name}", f"Grund: {reason}", "/profil/regeln")
+        yield Notice(member, _L(loc, "notify.warning", "Verwarnung von {club}", club=settings.club_name),
+                     _L(loc, "notify.reason_line", "Grund: {reason}", reason=reason), "/profil/regeln")
     elif p.get("kind") == "mute":
-        where = "im Verein"
+        where = _L(loc, "notify.in_club", "im Verein")
         if p.get("rudel_id"):
             name = ctx.conn.execute(text("SELECT name FROM rudel WHERE id = :r"), {"r": _uuid(p["rudel_id"])}).scalar()
-            where = f"in {settings.club.group.the['dat']} {name}"
+            where = _L(loc, "notify.in_group", "in {group} {name}", group=_group(loc).the["dat"], name=name)
         until = datetime.fromisoformat(str(p["until"]))
-        yield Notice(member, "Schreibsperre",
-                     f"Du kannst bis {fmt_when(until)} {where} nicht schreiben. Grund: {reason}", "/profil/regeln")
+        yield Notice(member, _L(loc, "notify.mute", "Schreibsperre"),
+                     _L(loc, "notify.mute_body", "Du kannst bis {when} {where} nicht schreiben. Grund: {reason}",
+                        when=_when(until, loc), where=where, reason=reason), "/profil/regeln")
     elif p.get("kind") == "block":
         contact = ctx.conn.execute(text("SELECT contact FROM club_rules")).scalar()
-        ask = f" Fragen an: {contact}" if contact else " Bei Fragen wende dich an den Verein."
-        yield Notice(member, f"App-Zugang bei {settings.club_name} gesperrt",
-                     f"Dein Zugang zur App ist gesperrt (Grund: {reason}).{ask}", "/profil/regeln", tag=APP_BLOCKED_TAG)
+        if contact:
+            ask = _L(loc, "notify.blocked_ask", " Fragen an: {contact}", contact=contact)
+        else:
+            ask = _L(loc, "notify.blocked_ask_club", " Bei Fragen wende dich an den Verein.")
+        yield Notice(member, _L(loc, "notify.blocked_title", "App-Zugang bei {club} gesperrt", club=settings.club_name),
+                     _L(loc, "notify.blocked_body", "Dein Zugang zur App ist gesperrt (Grund: {reason}).{ask}",
+                        reason=reason, ask=ask),
+                     "/profil/regeln", tag=APP_BLOCKED_TAG)
 
 
 
@@ -669,7 +851,12 @@ def news_new(ctx: Ctx) -> Iterable[Notice]:
         return
     snippet = _snippet(plain)
     for m in members:
-        yield Notice(m, f"Neuigkeit: {post.title}", f"{post.author}: {snippet}" if snippet else f"von {post.author}",
+        loc = _loc(ctx, m)
+        if snippet:
+            body = _L(loc, "notify.news_snippet", "{author}: {snippet}", author=post.author, snippet=snippet)
+        else:
+            body = _L(loc, "notify.news_by", "von {author}", author=post.author)
+        yield Notice(m, _L(loc, "notify.news", "Neuigkeit: {title}", title=post.title), body,
                      f"/neuigkeiten/{post.id}")
 
 
@@ -680,23 +867,23 @@ def news_important(ctx: Ctx) -> Iterable[Notice]:
     if post is None or not post.important:
         return
     for m in members:
-        yield Notice(m, f"Wichtig: {post.title}", _snippet(plain) or None, f"/neuigkeiten/{post.id}",
-                     mail_body=plain or None)
+        loc = _loc(ctx, m)
+        yield Notice(m, _L(loc, "notify.important", "Wichtig: {title}", title=post.title), _snippet(plain) or None,
+                     f"/neuigkeiten/{post.id}", mail_body=plain or None)
 
 
 def news_not_published(ctx: Ctx) -> Iterable[Notice]:
     """Geplante Neuigkeit nicht veröffentlicht, weil das Recht inzwischen fehlt: an die verfassende Person."""
     title = ctx.conn.execute(text("SELECT title FROM news_post WHERE id = :n"), {"n": ctx.aggregate_id}).scalar()
     if title is not None:
-        yield Notice(_uuid(ctx.payload["author_id"]), "Neuigkeit nicht veröffentlicht: Berechtigung fehlt",
-                     f"„{title}“ ist wieder ein Entwurf.", f"/neuigkeiten/{ctx.aggregate_id}")
+        member = _uuid(ctx.payload["author_id"])
+        loc = _loc(ctx, member)
+        yield Notice(member, _L(loc, "notify.news_failed", "Neuigkeit nicht veröffentlicht: Berechtigung fehlt"),
+                     _L(loc, "notify.news_draft", "„{title}“ ist wieder ein Entwurf.", title=title),
+                     f"/neuigkeiten/{ctx.aggregate_id}")
 
 
 # ---------------------------------------------------------------- Verein (F-ADM-10)
-
-
-MAINTENANCE_TITLES = {"MaintenanceScheduled": "Wartung angekündigt", "MaintenanceUpdated": "Wartung geändert",
-                      "MaintenanceCancelled": "Wartung abgesagt"}
 
 
 def maintenance_announced(ctx: Ctx) -> Iterable[Notice]:
@@ -713,10 +900,22 @@ def maintenance_announced(ctx: Ctx) -> Iterable[Notice]:
     if w is None or (w.cancelled_at is not None) != cancelled or w.ends_at < ctx.now:
         return
     start, end = w.starts_at.astimezone(TZ), w.ends_at.astimezone(TZ)
-    until = end.strftime("%H:%M Uhr") if end.date() == start.date() else fmt_when(end)  # mehrtägig: mit Datum
-    body = f"{fmt_when(start)} bis {until}" + (f": {w.message}" if w.message else "")
+    titles = {"MaintenanceScheduled": ("notify.maint_scheduled", "Wartung angekündigt"),
+              "MaintenanceUpdated": ("notify.maint_updated", "Wartung geändert"),
+              "MaintenanceCancelled": ("notify.maint_cancelled", "Wartung abgesagt")}
+    key, german = titles[ctx.ev.type]
     for m in ctx.conn.execute(text("SELECT id FROM member WHERE status = 'active' ORDER BY id")).scalars():
-        yield Notice(m, MAINTENANCE_TITLES[ctx.ev.type], body, "/", bundle=f"maintenance/{ctx.aggregate_id}")
+        loc = _loc(ctx, m)
+        # gleicher Tag: nur die Uhrzeit; mehrtägig mit Datum
+        if end.date() == start.date():
+            clock = f"{end.hour:02d}:{end.minute:02d}"
+            until = clock if loc == "en" else clock + " Uhr"
+        else:
+            until = _when(end, loc)
+        body = _L(loc, "notify.maint_span", "{start} bis {until}", start=_when(start, loc), until=until)
+        if w.message:
+            body += f": {w.message}"
+        yield Notice(m, _L(loc, key, german), body, "/", bundle=f"maintenance/{ctx.aggregate_id}")
 
 
 # ---------------------------------------------------------------- Mitgliederquelle (F-ADM-03/04)
@@ -726,22 +925,27 @@ def sync_conflict(ctx: Ctx) -> Iterable[Notice]:
     """Abgleich mit Konflikten, abgebrochen (Löschschutz) oder gescheitert: an alle aktiven Vereins-Admins. Probeläufe
     melden nur, wenn sie scheitern; neue Konflikte nur einmal (beim ersten Auftreten)."""
     p = ctx.payload
-    if ctx.ev.type == "MemberSyncFailed":
-        if p.get("status") == "aborted":
-            title = "Abgleich abgebrochen: Löschschutz"
-        else:
-            title = "Probelauf fehlgeschlagen" if p.get("dry_run") else "Abgleich fehlgeschlagen"
-        body = p.get("error") or None
-    else:
-        parts = []
-        if p.get("new_conflicts"):
-            n = p["new_conflicts"]
-            parts.append(f"{n} neue{'r' if n == 1 else ''} Konflikt{'' if n == 1 else 'e'}")
-        if p.get("provisioning_errors"):
-            parts.append(f"{p['provisioning_errors']} Fehler bei der Anmeldung (Zitadel)")
-        title, body = "Abgleich der Mitglieder: " + ", ".join(parts), "Bitte in der Verwaltung prüfen."
     for m in ctx.conn.execute(text("""SELECT id FROM member WHERE status = 'active' AND is_club_admin
                                       ORDER BY id""")).scalars():
+        loc = _loc(ctx, m)
+        if ctx.ev.type == "MemberSyncFailed":
+            if p.get("status") == "aborted":
+                title = _L(loc, "notify.sync_aborted", "Abgleich abgebrochen: Löschschutz")
+            elif p.get("dry_run"):
+                title = _L(loc, "notify.sync_dry_fail", "Probelauf fehlgeschlagen")
+            else:
+                title = _L(loc, "notify.sync_fail", "Abgleich fehlgeschlagen")
+            body = p.get("error") or None
+        else:
+            parts = []
+            if p.get("new_conflicts"):
+                n = p["new_conflicts"]
+                parts.append(_L(loc, "notify.sync_conflicts", "{count} neue Konflikte", count=n))
+            if p.get("provisioning_errors"):
+                parts.append(_L(loc, "notify.sync_zitadel", "{count} Fehler bei der Anmeldung (Zitadel)",
+                                count=p["provisioning_errors"]))
+            title = _L(loc, "notify.sync_title", "Abgleich der Mitglieder: {parts}", parts=", ".join(parts))
+            body = _L(loc, "notify.sync_body", "Bitte in der Verwaltung prüfen.")
         yield Notice(m, title, body, "/admin/mitgliederquelle")
 
 
@@ -752,20 +956,29 @@ def integration_notice(ctx: Ctx) -> Iterable[Notice]:
     to = ctx.conn.execute(text("SELECT cf_news_audience(:a, CAST(:r AS uuid[]))"),
                           {"a": p["audience"], "r": p.get("rudel_ids") or []}).scalars()
     for m in sorted(to, key=str):
-        yield Notice(m, f"Integration {p['name']}: {p['title']}", p.get("body"), p.get("url") or "/")
+        loc = _loc(ctx, m)
+        yield Notice(m, _L(loc, "notify.integration", "Integration {name}: {title}", name=p["name"], title=p["title"]),
+                     p.get("body"), p.get("url") or "/")
 
 
 def deletion_request(ctx: Ctx) -> Iterable[Notice]:
     """„Konto und Daten löschen“ aus der App (SPEC-v2 § 3.7): an alle aktiven Vereins-Admins außer der Person selbst."""
     p = ctx.payload
     name = ctx.conn.execute(text("SELECT display_name FROM member WHERE id = :m"), {"m": ctx.aggregate_id}).scalar()
-    body = f"{name or 'Ein Mitglied'} bittet darum, Konto und Daten zu löschen"
-    body += " – auch die Inhalte der eigenen Nachrichten." if p.get("erase_messages") else "."
     for m in ctx.conn.execute(text("""SELECT id FROM member WHERE status = 'active' AND is_club_admin AND id <> :me
                                       ORDER BY id"""), {"me": ctx.aggregate_id}).scalars():
-        yield Notice(m, "Löschanfrage", body, "/admin/loeschanfragen")
+        loc = _loc(ctx, m)
+        who = name or _L(loc, "notify.a_member", "Ein Mitglied")
+        body = _L(loc, "notify.deletion_body", "{name} bittet darum, Konto und Daten zu löschen", name=who)
+        if p.get("erase_messages"):
+            body += _L(loc, "notify.deletion_messages", " – auch die Inhalte der eigenen Nachrichten.")
+        else:
+            body += "."
+        yield Notice(m, _L(loc, "notify.deletion", "Löschanfrage"), body, "/admin/loeschanfragen")
 
 
 def data_export_ready(ctx: Ctx) -> Iterable[Notice]:
-    yield Notice(ctx.aggregate_id, "Datenexport bereit", "Dein Export liegt 48 Stunden zum Herunterladen bereit.",
+    loc = _loc(ctx, ctx.aggregate_id)
+    yield Notice(ctx.aggregate_id, _L(loc, "notify.export_ready", "Datenexport bereit"),
+                 _L(loc, "notify.export_body", "Dein Export liegt 48 Stunden zum Herunterladen bereit."),
                  "/profil/daten")

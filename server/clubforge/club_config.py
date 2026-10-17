@@ -22,10 +22,11 @@ from sqlalchemy import Connection, text
 from . import authz
 from .audit import write as audit_write
 from .config import Club, settings
-from .errors import Problem
+from .errors import Problem, current_locale, say
+from .i18n import t
 from .ids import stable
 from .outbox import emit
-from .terms import DEFAULT_TERMS, Group
+from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
               "search"]
@@ -256,18 +257,33 @@ def forget() -> None:
     _cache = (0.0, {})
 
 
-def term(key: str, cfg: dict[str, dict], club: Club | None = None) -> Group:
+def term(key: str, cfg: dict[str, dict], club: Club | None = None, locale: str = "de") -> Group:
+    """Begriffe. `locale="en"` behält ein vom Verein gesetztes Nomen, bildet aber englische Artikel.
+
+    Ohne gesetztes Gruppenwort wird daraus group/groups, nicht die deutsche „Gruppe“. `settings.club.group`
+    ruft das ohne Sprache auf und bleibt Deutsch.
+    """
     t = (cfg.get("terms") or {}).get(key)
     if t:
-        return Group(t["one"], t["other"], t["gender"], t.get("compound") or "")
+        gender = "n" if locale == "en" else t["gender"]
+        return Group(t["one"], t["other"], gender, t.get("compound") or "", locale)
+    base = club or settings.club
     if key == "group":
-        return (club or settings.club).env_group
+        if locale == "en":
+            if base.group_one:
+                g = base.env_group
+                return Group(g.one, g.other, "n", g.compound_override, "en")
+            return Group("group", "groups", "n", "", "en")
+        return base.env_group
+    if locale == "en":
+        one, other, gender = DEFAULT_TERMS_EN[key]
+        return Group(one, other, gender, "", "en")
     one, other, gender = DEFAULT_TERMS[key]
     return Group(one, other, gender)
 
 
-def terms(cfg: dict[str, dict], club: Club | None = None) -> dict[str, Group]:
-    return {k: term(k, cfg, club) for k in TERM_KEYS}
+def terms(cfg: dict[str, dict], club: Club | None = None, locale: str = "de") -> dict[str, Group]:
+    return {k: term(k, cfg, club, locale) for k in TERM_KEYS}
 
 
 def _env_modules(club: Club) -> dict[str, bool]:
@@ -300,13 +316,18 @@ def require_module(conn: Connection, name: str, *, switch_only: bool = False) ->
     """403 `module_disabled`, wenn das Modul aus ist: vom Admin ausgeschaltet oder technisch nicht verfügbar (dann mit
     dem Grund). `switch_only` prüft nur den Schalter; die technische Prüfung macht dann der Aufrufer selbst."""
     cfg = load(conn)
+    loc = current_locale()
+    label = t(loc, f"modules.{name}", MODULE_LABEL[name])
     if name in unavailable() and not switch_only:
-        raise Problem(403, "module_disabled", f"„{MODULE_LABEL[name]}“ gibt es auf diesem Server nicht: "
-                      f"{unavailable()[name]}")
+        raw = unavailable()[name]
+        reason = t(loc, "errors.no_s3", raw) if name == "attachments" else raw
+        german = f"„{MODULE_LABEL[name]}“ gibt es auf diesem Server nicht: {raw}"
+        raise Problem(403, "module_disabled", say("errors.module_unavailable", german, label=label, reason=reason))
     on = _env_modules(settings.club)
     on.update({k: v for k, v in (cfg.get("modules") or {}).items() if v is not None and k in on})
     if not on.get(name, True):
-        raise Problem(403, "module_disabled", f"„{MODULE_LABEL[name]}“ ist in diesem Verein ausgeschaltet")
+        german = f"„{MODULE_LABEL[name]}“ ist in diesem Verein ausgeschaltet"
+        raise Problem(403, "module_disabled", say("errors.module_off", german, label=label))
 
 
 def module_gate(name: str, *, switch_only: bool = False) -> Any:

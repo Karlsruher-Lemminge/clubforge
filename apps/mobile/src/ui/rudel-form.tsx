@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useDepartments } from '../data';
+import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { Check } from './icons';
 import { Button, Chip, readableOn, Section, Text, TextField } from './kit';
@@ -52,6 +53,7 @@ export function RudelForm({
 }) {
   const [v, setV] = useState(initial);
   const t = useTheme();
+  const { t: tr } = useI18n();
   const g = useTerms();
   const D = useAllTerms().department;
   const { data: departments } = useDepartments();
@@ -59,10 +61,10 @@ export function RudelForm({
   const valid = v.name.trim().length >= 2;
   return (
     <View testID="rudel-form" style={{ gap: 16 }}>
-      {full ? <Field label="Name" value={v.name} onChange={(x) => set('name', x)} testID="rudel-name" /> : null}
-      <Field label="Beschreibung" value={v.description} onChange={(x) => set('description', x)} testID="rudel-desc" multiline />
+      {full ? <Field label={tr('rudel.name')} value={v.name} onChange={(x) => set('name', x)} testID="rudel-name" /> : null}
+      <Field label={tr('rudel.description')} value={v.description} onChange={(x) => set('description', x)} testID="rudel-desc" multiline />
 
-      <Section title="Icon">
+      <Section title={tr('rudel.icon')}>
         <View style={styles.wrap}>
           {ICONS.map((i) => (
             <Chip key={i.key} testID={`icon-${i.key}`} label={`${i.emoji} ${i.label}`} selected={v.icon === i.key} onPress={() => set('icon', i.key)} />
@@ -70,14 +72,14 @@ export function RudelForm({
         </View>
       </Section>
 
-      <Section title="Farbe">
+      <Section title={tr('rudel.color')}>
         <View style={styles.wrap}>
           {PALETTE.map((c) => (
             <Pressable
               key={c}
               testID={`color-${c.slice(1)}`}
               accessibilityRole="button"
-              accessibilityLabel={`Farbe ${c}`}
+              accessibilityLabel={tr('rudel.colorLabel', { hex: c })}
               accessibilityState={{ selected: v.color === c }}
               onPress={() => set('color', c)}
               style={[styles.swatch, { backgroundColor: c, borderColor: v.color === c ? t.text : 'transparent' }]}
@@ -99,7 +101,7 @@ export function RudelForm({
             </View>
           </Section>
 
-          <Section title="Sichtbarkeit">
+          <Section title={tr('rudel.visibilityTitle')}>
             <View style={styles.wrap}>
               {(Object.keys(VISIBILITY) as RudelVisibility[]).map((k) => (
                 <Chip key={k} testID={`vis-${k}`} label={VISIBILITY[k].label} selected={v.visibility === k} onPress={() => set('visibility', k)} />
@@ -112,7 +114,7 @@ export function RudelForm({
 
       <View style={styles.wrap}>
         <Button testID="rudel-save" label={submitLabel} disabled={!valid} onPress={() => onSubmit({ ...v, name: v.name.trim(), description: v.description.trim() })} />
-        {onCancel ? <Button testID="rudel-cancel" kind="secondary" label="Abbrechen" onPress={onCancel} /> : null}
+        {onCancel ? <Button testID="rudel-cancel" kind="secondary" label={tr('common.cancel')} onPress={onCancel} /> : null}
       </View>
     </View>
   );

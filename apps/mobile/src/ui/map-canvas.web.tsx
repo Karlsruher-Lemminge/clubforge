@@ -3,10 +3,12 @@
  * Sichtweite kommt (eigenes Bundle über `import()`, samt Kartenstil); der Web-Worker liegt unter /maplibre/ (beim Export aus dem Paket
  * kopiert, gleiche Version). Jeder Fehler vor dem ersten vollständigen Laden meldet `onFail`.
  */
+import type { Locale } from '@clubforge/core';
 import type { GeoJSONSource, Map as MlMap, StyleSpecification } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { useI18n } from '../i18n';
 import { lineData, MAP_PADDING, type MapCanvasProps, pointsData } from '../maps';
 
 const WORKER_URL = '/maplibre/maplibre-gl-worker.mjs';
@@ -40,8 +42,8 @@ function loadLibrary(): Promise<Library> {
 
 const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
-function style(p: MapCanvasProps, baseStyle: Library['baseStyle']): StyleSpecification {
-  const base = baseStyle(p.maps, p.dark);
+function style(p: MapCanvasProps, baseStyle: Library['baseStyle'], locale: Locale): StyleSpecification {
+  const base = baseStyle(p.maps, p.dark, locale);
   const cursor = p.cursor ? pointsData([{ at: p.cursor, color: p.lineColor }]) : empty;
   return {
     ...base,
@@ -62,6 +64,7 @@ function style(p: MapCanvasProps, baseStyle: Library['baseStyle']): StyleSpecifi
 }
 
 export function MapCanvas(p: MapCanvasProps) {
+  const { locale } = useI18n();
   const ref = useRef<View>(null);
   const map = useRef<MlMap | null>(null);
   const props = useRef(p);
@@ -97,7 +100,7 @@ export function MapCanvas(p: MapCanvasProps) {
         const view = 'bounds' in cur.view ? { bounds: cur.view.bounds, fitBoundsOptions: { padding: MAP_PADDING, maxZoom: 16 } } : { center: cur.view.center, zoom: cur.view.zoom };
         const m = new ml.Map({
           container: el,
-          style: style(cur, baseStyle),
+          style: style(cur, baseStyle, locale),
           ...view,
           attributionControl: false,
           interactive: cur.interactive,
@@ -121,8 +124,8 @@ export function MapCanvas(p: MapCanvasProps) {
       map.current?.remove();
       map.current = null;
     };
-    // Neu aufbauen nur bei anderem Grundstil (Hell/Dunkel); Linie und Punkte ändern sich nicht im laufenden Betrieb
-  }, [near, p.dark, p.maps]);
+    // Neu aufbauen nur bei anderem Grundstil (Hell/Dunkel, Sprache); Linie und Punkte ändern sich nicht im laufenden Betrieb
+  }, [near, p.dark, p.maps, locale]);
 
   useEffect(() => {
     const src = map.current?.getSource<GeoJSONSource>('cf-cursor');

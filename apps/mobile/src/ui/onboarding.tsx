@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
+import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
 import { Text } from './kit';
@@ -36,16 +37,15 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
 
 function FirstSync({ fraction }: { fraction?: number }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const percent = fraction ? ` ${Math.floor(fraction * 100)} %` : '';
   return (
     <View testID="first-sync" accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 16 }}>
       <ActivityIndicator color={t.primary} />
       <Text testID="first-sync-text" style={{ color: t.text, fontSize: FS.md, textAlign: 'center' }}>
-        {`Deine Daten werden geladen …${percent}`}
+        {tr('onboarding.sync.loading', { percent })}
       </Text>
-      <Text style={{ color: t.muted, fontSize: FS.sm, textAlign: 'center', maxWidth: 420 }}>
-        Beim ersten Start auf einem Gerät dauert das einen Moment. Danach ist alles auch offline da.
-      </Text>
+      <Text style={{ color: t.muted, fontSize: FS.sm, textAlign: 'center', maxWidth: 420 }}>{tr('onboarding.sync.hint')}</Text>
     </View>
   );
 }

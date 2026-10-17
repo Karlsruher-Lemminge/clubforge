@@ -294,6 +294,8 @@ const member_setting = new Table({
   digest: column.text,
   /** Onboarding erledigt oder übersprungen (F-AUTH-04) */
   onboarded_at: column.text,
+  /** de | en; NULL = keine Festlegung, die App folgt dem Gerät */
+  locale: column.text,
   updated_at: column.text,
 });
 

@@ -3,24 +3,32 @@
  * Exporte sind nach wenigen Sekunden fertig, große melden sich über die Glocke. Der Download-Link ist 48 Stunden gültig
  * und braucht keine Anmeldung, damit ihn auch die App im Browser öffnen kann. Nur online.
  */
-import { EXPORT_STATUS, type ExportJob, fmtBytes, fmtDay, fmtTime } from '@clubforge/core';
+import { dateLocale, EXPORT_STATUS, type ExportJob, fmtBytes, fmtDay, fmtTime } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
-import { errorText } from '../../src/online';
+import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Button, DetailScreen, Group, ListRow, Loading, Section, StatusPill, Text } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
-const when = (iso: string | null) => (iso ? `${fmtDay(iso)}, ${fmtTime(iso)} Uhr` : '–');
+type Tr = ReturnType<typeof useI18n>['t'];
+
+function whenLabel(tr: Tr, iso: string | null, locale: 'de' | 'en'): string {
+  if (!iso) return '–';
+  const dl = dateLocale(locale);
+  return tr('profile.export.when', { day: fmtDay(iso, dl), time: fmtTime(iso, dl) });
+}
 
 export default function MyData() {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const showError = useErrorText();
   const { auth } = useSession();
   const [jobs, setJobs] = useState<ExportJob[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const load = useCallback(
     () =>
@@ -29,7 +37,7 @@ export default function MyData() {
         .then((r) => setJobs(r.exports))
         .catch((e) => {
           setJobs([]);
-          setError(errorText(e));
+          setError(e);
         }),
     [auth],
   );
@@ -51,7 +59,7 @@ export default function MyData() {
       await auth.apiSend<ExportJob>('POST', '/api/v1/me/export');
       await load();
     } catch (e) {
-      setError(errorText(e));
+      setError(e);
     } finally {
       setBusy(false);
     }
@@ -65,25 +73,22 @@ export default function MyData() {
   };
 
   return (
-    <DetailScreen testID="my-data" title="Meine Daten" back="/profil">
+    <DetailScreen testID="my-data" title={tr('profile.export.title')} back="/profil">
       <View style={{ maxWidth: 720, gap: 20 }}>
-        <Section title="Datenexport">
-          <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-            Alles, was die App über dich gespeichert hat, als ZIP-Datei mit JSON: Profil, Zusagen, deine Nachrichten,
-            Reaktionen, Stimmen, Mitfahrten, Neuigkeiten, Einstellungen und Geräte. Inhalte anderer sind nicht dabei.
-          </Text>
-          <Button testID="export-start" label="Export anfordern" disabled={busy || pending} onPress={() => void start()} />
+        <Section title={tr('profile.export.section')}>
+          <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('profile.export.body')}</Text>
+          <Button testID="export-start" label={tr('profile.export.start')} disabled={busy || pending} onPress={() => void start()} />
           {error ? (
             <Text testID="export-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>
-              {error}
+              {showError(error)}
             </Text>
           ) : null}
         </Section>
-        <Section title="Deine Exporte">
+        <Section title={tr('profile.export.yours')}>
           {jobs === null ? (
             <Loading />
           ) : !jobs.length ? (
-            <Text style={{ fontSize: FS.sm, color: t.muted }}>Noch kein Export.</Text>
+            <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.export.empty')}</Text>
           ) : (
             <Group testID="export-list">
               {jobs.map((j) => (
@@ -91,20 +96,27 @@ export default function MyData() {
                   key={j.id}
                   testID={`export-${j.status}`}
                   chevron={false}
-                  title={`Export vom ${when(j.created_at)}`}
-                  subtitle={j.status === 'ready' ? `${j.size == null ? '–' : fmtBytes(j.size)} · bis ${when(j.expires_at)}` : undefined}
+                  title={tr('profile.export.row', { when: whenLabel(tr, j.created_at, locale) })}
+                  subtitle={
+                    j.status === 'ready'
+                      ? tr('profile.export.readyMeta', {
+                          size: j.size == null ? '–' : fmtBytes(j.size),
+                          until: whenLabel(tr, j.expires_at, locale),
+                        })
+                      : undefined
+                  }
                   trailing={
                     j.download_url ? (
-                      <Button testID="export-download" kind="secondary" label="Herunterladen" onPress={() => download(j)} />
+                      <Button testID="export-download" kind="secondary" label={tr('profile.export.download')} onPress={() => download(j)} />
                     ) : (
-                      <StatusPill label={EXPORT_STATUS[j.status]} color={j.status === 'failed' ? t.danger : t.muted} />
+                      <StatusPill label={tr(`profile.exportStatus.${j.status}`, undefined, EXPORT_STATUS[j.status])} color={j.status === 'failed' ? t.danger : t.muted} />
                     )
                   }
                 />
               ))}
             </Group>
           )}
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>Höchstens drei Exporte in 24 Stunden; jeder ist 48 Stunden abrufbar.</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.export.limit')}</Text>
         </Section>
       </View>
     </DetailScreen>

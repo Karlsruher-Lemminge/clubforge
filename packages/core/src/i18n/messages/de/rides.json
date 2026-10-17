@@ -1,0 +1,63 @@
+{
+  "hint": {
+    "with": "Du fährst bei {driver} mit, {time} ab {point}",
+    "someone": "jemandem",
+    "noneYet": "Du fährst, noch fährt niemand mit",
+    "passengers": {
+      "one": "Du fährst, 1 Person fährt mit",
+      "other": "Du fährst, {count} Mitfahrende"
+    },
+    "free": {
+      "one": "Mitfahrt: 1 Platz frei",
+      "other": "Mitfahrt: {count} Plätze frei"
+    },
+    "full": "Mitfahrten voll"
+  },
+  "occupancy": {
+    "full": "voll",
+    "free": "{free} von {seats} frei"
+  },
+  "title": "Mitfahrten",
+  "titleCount": "Mitfahrten ({count})",
+  "offer": "Mitfahrt anbieten",
+  "empty": "Noch keine Fahrten. Wenn du mit dem Auto kommst, biete Plätze an.",
+  "cancelled": "Abgesagt",
+  "cancelledReason": "Abgesagt: {reason}",
+  "eventCancelled": "{event} abgesagt",
+  "youDrive": "Du fährst",
+  "former": "Ehemaliges Mitglied",
+  "departLine": "Abfahrt {time} · {where}",
+  "pending": "wird gesendet",
+  "returnAt": "Rückfahrt gegen {time}",
+  "you": "Du",
+  "remove": "{name} entfernen",
+  "person": "Person",
+  "full": "Voll",
+  "join": "Mitfahren",
+  "leave": "Aussteigen",
+  "cancel": "Absagen",
+  "hidePlace": "Treffpunkt ausblenden",
+  "showPlace": "Treffpunkt zeigen",
+  "editTitle": "Fahrt bearbeiten",
+  "cancelTitle": "Fahrt absagen",
+  "cancelBody": "Alle Mitfahrenden werden benachrichtigt. Die Fahrt bleibt als „abgesagt“ sichtbar.",
+  "reason": "Grund (optional)",
+  "depart": "Abfahrt",
+  "onDay": "am {date}",
+  "point": "Treffpunkt",
+  "pointPlaceholder": "z. B. Parkplatz am Bahnhof",
+  "seats": "Freie Plätze",
+  "already": "Es fahren schon {count} Personen mit.",
+  "note": "Notiz (optional)",
+  "notePlaceholder": "z. B. Platz für 2 Paar Ski",
+  "return": "Rückfahrt",
+  "returnHelp": "Rein informativ",
+  "returnAround": "Rückfahrt gegen",
+  "returnEarly": "Die Rückfahrt muss nach der Abfahrt liegen.",
+  "commit": "Ich bin dabei",
+  "commitHelp": "Sagt gleichzeitig für den Termin zu",
+  "offerSeats": {
+    "one": "1 Platz anbieten",
+    "other": "{count} Plätze anbieten"
+  }
+}

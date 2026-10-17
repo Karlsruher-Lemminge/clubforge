@@ -1,16 +1,17 @@
 /** Rudel-Übersicht (F-RUD-01): „Meine Rudel“ und „Entdecken“, nach Abteilungen gruppiert (Mockup Bildschirm 5). */
-import { fmtDay, fmtTime, forAll, joinRudel } from '@clubforge/core';
+import { dateLocale, fmtDay, fmtTerms, fmtTime, forAll, joinRudel } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useMemo } from 'react';
 import { View } from 'react-native';
 
+import { useAllTerms } from '../../src/club-config';
+import { useTerms } from '../../src/clubs/branding';
 import { type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel } from '../../src/data';
+import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { Avatar, Button, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Section, StatusPill } from '../../src/ui/kit';
 import { VISIBILITY } from '../../src/ui/rudel-meta';
-import { useAllTerms } from '../../src/club-config';
-import { useTerms } from '../../src/clubs/branding';
 import { useTheme } from '../../src/ui/theme';
 
 /** Schlüssel für Gruppen ohne Abteilung; angezeigt als „Für alle Abteilungen“ */
@@ -41,6 +42,7 @@ function Groups({ rows, render }: { rows: RudelRow[]; render: (r: RudelRow) => R
 
 export default function RudelList() {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
   const g = useTerms();
   const M = useAllTerms().member;
   const me = useMe();
@@ -51,33 +53,38 @@ export default function RudelList() {
   const visible = mine.data.filter((r) => !r.hidden && !r.archived_at);
   const hidden = mine.data.filter((r) => r.hidden && !r.archived_at);
   const archived = mine.data.filter((r) => r.archived_at);
+  const loc = dateLocale(locale);
 
-  const mineRow = (r: RudelRow) => (
-    <ListRow
-      key={r.id}
-      testID={`rudel-${r.id}`}
-      onPress={() => router.push(`/rudel/${r.id}`)}
-      leading={<Avatar name={r.name} color={r.color} size={40} />}
-      title={r.name}
-      subtitle={`${r.member_count} ${r.member_count === 1 ? M.one : M.other}${r.last_message_at ? `, zuletzt ${fmtDay(r.last_message_at)} ${fmtTime(r.last_message_at)}` : ''}`}
-      trailing={r.my_role === 'admin' ? <StatusPill label="Admin" color={t.primary} /> : undefined}
-    />
-  );
+  const mineRow = (r: RudelRow) => {
+    const members = `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`;
+    const last = r.last_message_at ? tr('rudel.lastAt', { day: fmtDay(r.last_message_at, loc), time: fmtTime(r.last_message_at, loc) }) : '';
+    return (
+      <ListRow
+        key={r.id}
+        testID={`rudel-${r.id}`}
+        onPress={() => router.push(`/rudel/${r.id}`)}
+        leading={<Avatar name={r.name} color={r.color} size={40} />}
+        title={r.name}
+        subtitle={`${members}${last}`}
+        trailing={r.my_role === 'admin' ? <StatusPill label={tr('rudel.admin')} color={t.primary} /> : undefined}
+      />
+    );
+  };
 
   return (
     <Screen testID="rudel-list">
-      <ScreenHeader title={g.other} actions={isAdmin ? <PrimaryAction testID="rudel-create" label={`${g.one} anlegen`} onPress={() => router.push('/rudel/neu')} /> : undefined} />
-      {!mine.isLoading && visible.length === 0 ? <EmptyState>Du bist noch in {g.none.dat}. Unten findest du offene {g.other} zum Beitreten.</EmptyState> : null}
+      <ScreenHeader title={g.other} actions={isAdmin ? <PrimaryAction testID="rudel-create" label={tr('rudel.create', { one: g.one })} onPress={() => router.push('/rudel/neu')} /> : undefined} />
+      {!mine.isLoading && visible.length === 0 ? <EmptyState>{fmtTerms(tr('rudel.emptyMine'), g)}</EmptyState> : null}
       <Groups rows={visible} render={mineRow} />
       {hidden.length ? (
-        <Section testID="rudel-hidden" title="Ausgeblendet">
+        <Section testID="rudel-hidden" title={tr('rudel.hidden')}>
           <Group>{hidden.map(mineRow)}</Group>
         </Section>
       ) : null}
 
       <View testID="discover-list" style={{ gap: 16 }}>
-        <Section title="Entdecken">
-          {!discover.isLoading && discover.data.length === 0 ? <EmptyState>Keine weiteren {g.other} zum Beitreten.</EmptyState> : null}
+        <Section title={tr('rudel.discover')}>
+          {!discover.isLoading && discover.data.length === 0 ? <EmptyState>{tr('rudel.emptyDiscover', { other: g.other })}</EmptyState> : null}
         </Section>
         <Groups
           rows={discover.data}
@@ -92,9 +99,9 @@ export default function RudelList() {
               subtitle={`${r.member_count} ${r.member_count === 1 ? M.one : M.other}, ${VISIBILITY[r.visibility].label}`}
               trailing={
                 r.request_status === 'pending' ? (
-                  <StatusPill testID={`requested-${r.id}`} label="Angefragt" color={t.waitlist} />
+                  <StatusPill testID={`requested-${r.id}`} label={tr('rudel.requested')} color={t.waitlist} />
                 ) : (
-                  <Button testID={`join-${r.id}`} kind="secondary" label={r.visibility === 'open' ? 'Beitreten' : 'Anfragen'} onPress={() => void joinRudel(db, me, r.id, r.visibility)} />
+                  <Button testID={`join-${r.id}`} kind="secondary" label={r.visibility === 'open' ? tr('rudel.join') : tr('rudel.request')} onPress={() => void joinRudel(db, me, r.id, r.visibility)} />
                 )
               }
             />
@@ -103,7 +110,7 @@ export default function RudelList() {
       </View>
 
       {archived.length ? (
-        <Section testID="rudel-archived" title="Archiviert">
+        <Section testID="rudel-archived" title={tr('rudel.archived')}>
           <Group>{archived.map(mineRow)}</Group>
         </Section>
       ) : null}

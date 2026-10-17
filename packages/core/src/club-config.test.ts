@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { DEFAULT_GROUP, forAll } from './terms';
 import {
   allTermsOf,
   configUpdatedAt,
@@ -53,6 +54,20 @@ describe('Begriffe', () => {
   it('eigener Begriff ohne Geschlecht ist sächlich, nicht weiblich wie der Standard', () => {
     const t = allTermsOf(manifest({ 'group.one': 'Team' }, []));
     expect([t.group.one, t.group.other, t.group.the.nom]).toEqual(['Team', 'Team', 'das Team']);
+  });
+
+  it('Englisch nimmt Standardbegriffe und lässt deutsche Manifest-Nomen aus', () => {
+    const t = allTermsOf(null, {}, DEFAULT_GROUP, 'en');
+    expect(t.group.one).toBe('group');
+    expect(t.group.the.nom).toBe('the group');
+    expect(t.group.a.nom).toBe('a group');
+    expect(t.event.the.nom).toBe('the event');
+    expect(t.event.a.nom).toBe('an event');
+    expect(t.department.one).toBe('department');
+    expect(forAll(t.group)).toBe('For all groups');
+    expect(allTermsOf(manifest({ 'group.one': 'Rudel', 'group.other': 'Rudel', 'group.gender': 'n' }, []), {}, DEFAULT_GROUP, 'en').group.one).toBe('group');
+    expect(allTermsOf(null, {}, { one: 'Rudel', other: 'Rudel', gender: 'n' }, 'en').group.one).toBe('Rudel');
+    expect(allTermsOf(null, { terms: { group: { one: 'Rudel', other: 'Rudel', gender: 'n' } } }, DEFAULT_GROUP, 'en').group.the.nom).toBe('the Rudel');
   });
 });
 

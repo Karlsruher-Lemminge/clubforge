@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useIsClubAdmin, useRules } from '../../src/data';
-import { errorText, runOnline } from '../../src/online';
+import { useErrorText, useI18n } from '../../src/i18n';
+import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Button, DetailScreen, Muted, Section, Text, TextField } from '../../src/ui/kit';
@@ -12,6 +13,8 @@ import { useTheme } from '../../src/ui/theme';
 
 export default function AdminReports() {
   const t = useTheme();
+  const { t: tr } = useI18n();
+  const errorText = useErrorText();
   const { auth } = useSession();
   const isClubAdmin = useIsClubAdmin();
   const { rules } = useRules();
@@ -44,24 +47,26 @@ export default function AdminReports() {
     }
   };
 
+  const version = saved?.version ?? rules?.version ?? 0;
+  let savedText: string | null = null;
+  if (saved?.changed && saved.version > saved.before) savedText = tr('admin.reports.savedVersion', { version: saved.version });
+  else if (saved?.changed) savedText = tr('admin.saved');
+  else if (saved) savedText = tr('admin.reports.unchanged', { version: saved.version });
+
   return (
-    <DetailScreen testID="admin-reports" title="Meldungen" back="/">
+    <DetailScreen testID="admin-reports" title={tr('admin.reports.title')} back="/">
       {!isClubAdmin ? (
-        <Muted>Nur für Vereins-Admins</Muted>
+        <Muted>{tr('admin.adminsOnlyShort')}</Muted>
       ) : (
         <View style={{ maxWidth: 720, gap: 24 }}>
           <ReportQueue />
-          <Section title="Verhaltensregeln" testID="rules">
-            <TextField testID="rules-body" label="Regeln" value={body} onChangeText={setBody} multiline />
-            <TextField testID="rules-contact" label="Kontakt für Rückfragen" value={contact} onChangeText={setContact} />
-            <Muted testID="rules-version">{`Version ${saved?.version ?? rules?.version ?? 0}`}</Muted>
-            {saved?.changed ? (
-              <Text testID="rules-saved" style={{ fontSize: FS.sm, color: t.text }}>
-                {saved.version > saved.before ? `Gespeichert als Version ${saved.version}: alle bestätigen die neue Fassung.` : 'Gespeichert.'}
-              </Text>
-            ) : saved ? (
-              <Text testID="rules-saved" style={{ fontSize: FS.sm, color: t.muted }}>
-                Keine Änderung, Version {saved.version} bleibt.
+          <Section title={tr('admin.reports.rules')} testID="rules">
+            <TextField testID="rules-body" label={tr('admin.reports.rulesLabel')} value={body} onChangeText={setBody} multiline />
+            <TextField testID="rules-contact" label={tr('admin.reports.contact')} value={contact} onChangeText={setContact} />
+            <Muted testID="rules-version">{tr('admin.reports.version', { version })}</Muted>
+            {savedText ? (
+              <Text testID="rules-saved" style={{ fontSize: FS.sm, color: saved?.changed ? t.text : t.muted }}>
+                {savedText}
               </Text>
             ) : null}
             {error ? (
@@ -70,7 +75,7 @@ export default function AdminReports() {
               </Text>
             ) : null}
             <View style={{ alignSelf: 'flex-start' }}>
-              <Button testID="rules-save" label="Speichern" disabled={busy || !body.trim()} onPress={() => void save()} />
+              <Button testID="rules-save" label={tr('common.save')} disabled={busy || !body.trim()} onPress={() => void save()} />
             </View>
           </Section>
         </View>

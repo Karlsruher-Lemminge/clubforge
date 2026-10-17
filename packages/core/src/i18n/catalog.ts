@@ -1,0 +1,102 @@
+/**
+ * Gebündelte Kataloge. Metro kennt kein `import.meta.glob`, deshalb steht jeder Namensraum hier.
+ * Neue Datei: Import ergänzen. Inhalte ändern die jeweiligen JSON-Dateien.
+ */
+import deAdmin from './messages/de/admin.json';
+import deAttachments from './messages/de/attachments.json';
+import deAuth from './messages/de/auth.json';
+import deCalendar from './messages/de/calendar.json';
+import deChat from './messages/de/chat.json';
+import deCommon from './messages/de/common.json';
+import deDirectory from './messages/de/directory.json';
+import deErrors from './messages/de/errors.json';
+import deGuests from './messages/de/guests.json';
+import deLanguage from './messages/de/language.json';
+import deMaintenance from './messages/de/maintenance.json';
+import deMaps from './messages/de/maps.json';
+import deModeration from './messages/de/moderation.json';
+import deNav from './messages/de/nav.json';
+import deNews from './messages/de/news.json';
+import deNotify from './messages/de/notify.json';
+import deOnboarding from './messages/de/onboarding.json';
+import dePolls from './messages/de/polls.json';
+import deProfile from './messages/de/profile.json';
+import deRides from './messages/de/rides.json';
+import deRudel from './messages/de/rudel.json';
+import deSearch from './messages/de/search.json';
+import enAdmin from './messages/en/admin.json';
+import enAttachments from './messages/en/attachments.json';
+import enAuth from './messages/en/auth.json';
+import enCalendar from './messages/en/calendar.json';
+import enChat from './messages/en/chat.json';
+import enCommon from './messages/en/common.json';
+import enDirectory from './messages/en/directory.json';
+import enErrors from './messages/en/errors.json';
+import enGuests from './messages/en/guests.json';
+import enLanguage from './messages/en/language.json';
+import enMaintenance from './messages/en/maintenance.json';
+import enMaps from './messages/en/maps.json';
+import enModeration from './messages/en/moderation.json';
+import enNav from './messages/en/nav.json';
+import enNews from './messages/en/news.json';
+import enNotify from './messages/en/notify.json';
+import enOnboarding from './messages/en/onboarding.json';
+import enPolls from './messages/en/polls.json';
+import enProfile from './messages/en/profile.json';
+import enRides from './messages/en/rides.json';
+import enRudel from './messages/en/rudel.json';
+import enSearch from './messages/en/search.json';
+
+import type { CatalogNode, Locale } from './index';
+
+const de = {
+  common: deCommon,
+  nav: deNav,
+  errors: deErrors,
+  language: deLanguage,
+  auth: deAuth,
+  calendar: deCalendar,
+  chat: deChat,
+  rudel: deRudel,
+  directory: deDirectory,
+  news: deNews,
+  profile: deProfile,
+  admin: deAdmin,
+  rides: deRides,
+  polls: dePolls,
+  notify: deNotify,
+  onboarding: deOnboarding,
+  search: deSearch,
+  moderation: deModeration,
+  attachments: deAttachments,
+  maintenance: deMaintenance,
+  maps: deMaps,
+  guests: deGuests,
+} as unknown as Record<string, CatalogNode>;
+
+const en = {
+  common: enCommon,
+  nav: enNav,
+  errors: enErrors,
+  language: enLanguage,
+  auth: enAuth,
+  calendar: enCalendar,
+  chat: enChat,
+  rudel: enRudel,
+  directory: enDirectory,
+  news: enNews,
+  profile: enProfile,
+  admin: enAdmin,
+  rides: enRides,
+  polls: enPolls,
+  notify: enNotify,
+  onboarding: enOnboarding,
+  search: enSearch,
+  moderation: enModeration,
+  attachments: enAttachments,
+  maintenance: enMaintenance,
+  maps: enMaps,
+  guests: enGuests,
+} as unknown as Record<string, CatalogNode>;
+
+export const catalogs: Record<Locale, Record<string, CatalogNode>> = { de, en };

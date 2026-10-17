@@ -2,17 +2,19 @@
  * Neuigkeiten in Listen (F-NEWS-02): Karte, Abschnitt der Startseite (angeheftete und die neuesten drei, F-HOME AK4),
  * Neuigkeiten eines Rudels und die Reaktionsleiste.
  */
-import { fmtDay, fmtTime, markdownToPlain, setNewsReaction } from '@clubforge/core';
+import { dateLocale, fmtDay, fmtTime, type Locale, markdownToPlain, setNewsReaction, translate } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
-import { type NewsRow, useNewsFeed, useNewsHome, useNewsTargets } from '../news';
 import { useNewsThumb } from '../attachment-context';
+import { useI18n } from '../i18n';
+import { activeLocale } from '../locale-active';
+import { type NewsRow, useNewsFeed, useNewsHome, useNewsTargets } from '../news';
 import { useMe } from '../session';
-import { FAMILY, FS } from './fonts';
 import { Photo } from './attachments';
+import { FAMILY, FS } from './fonts';
 import { MessageCircle } from './icons';
 import { Button, Card, Chip, EmptyState, Section, StatusPill, Text } from './kit';
 import { useTheme } from './theme';
@@ -20,17 +22,20 @@ import { useTheme } from './theme';
 export const NEWS_REACTIONS = ['👍', '❤️', '🎉', '👏'];
 
 /** „Ada Admin · 12.10. · Schwimmen“; Entwürfe und geplante mit ihrem Stand. */
-export function newsMeta(n: NewsRow): string {
-  const when = n.published_at
-    ? fmtDay(n.published_at)
-    : n.publish_at
-      ? `geplant für ${fmtDay(n.publish_at)}, ${fmtTime(n.publish_at)}`
-      : 'Entwurf';
-  return [n.author_name, when, n.audience === 'club' ? 'Verein' : n.rudel_names].filter(Boolean).join(' · ');
+export function newsMeta(n: NewsRow, locale: Locale = activeLocale()): string {
+  const loc = dateLocale(locale);
+  let when = translate(locale, 'news.draft');
+  if (n.published_at) when = fmtDay(n.published_at, loc);
+  else if (n.publish_at) {
+    when = translate(locale, 'news.metaScheduled', { day: fmtDay(n.publish_at, loc), time: fmtTime(n.publish_at, loc) });
+  }
+  const where = n.audience === 'club' ? translate(locale, 'news.club') : n.rudel_names;
+  return [n.author_name, when, where].filter(Boolean).join(' · ');
 }
 
 export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
   const t = useTheme();
+  const { t: tr, locale } = useI18n();
   const preview = useMemo(() => markdownToPlain(n.body), [n.body]);
   const thumb = useNewsThumb(n.id);
   return (
@@ -39,12 +44,12 @@ export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
         <View style={{ flex: 1, gap: 6 }}>
           {n.pinned || n.important ? (
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              {n.pinned ? <StatusPill testID="news-pinned" label="Angeheftet" color={t.primary} /> : null}
-              {n.important ? <StatusPill testID="news-important" label="Wichtig" color={t.signal} /> : null}
+              {n.pinned ? <StatusPill testID="news-pinned" label={tr('news.pinned')} color={t.primary} /> : null}
+              {n.important ? <StatusPill testID="news-important" label={tr('news.important')} color={t.signal} /> : null}
             </View>
           ) : null}
           <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text }}>{n.title}</Text>
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{newsMeta(n)}</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{newsMeta(n, locale)}</Text>
           {preview ? (
             <Text numberOfLines={3} style={{ fontSize: FS.md, lineHeight: 21, color: t.text }}>
               {preview}
@@ -55,7 +60,7 @@ export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
       </View>
       {n.reaction_count || n.comment_count ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          {n.reaction_count ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{`${n.reaction_count} Reaktion${n.reaction_count === 1 ? '' : 'en'}`}</Text> : null}
+          {n.reaction_count ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.reactions', { count: n.reaction_count })}</Text> : null}
           {n.comment_count ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <MessageCircle size={14} color={t.muted} strokeWidth={1.8} />
@@ -70,14 +75,15 @@ export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
 
 /** Startseite: angeheftete und die neuesten drei meiner Zielgruppen, darunter „Alle Neuigkeiten“. */
 export function NewsSection() {
+  const { t: tr } = useI18n();
   const { data } = useNewsHome();
   const targets = useNewsTargets();
   const canWrite = targets.club || targets.rudel.length > 0;
   return (
     <Section
-      title="Neuigkeiten"
+      title={tr('news.title')}
       testID="news-home"
-      action={<Button testID="news-all" kind="ghost" label="Alle Neuigkeiten" onPress={() => router.push('/neuigkeiten')} />}
+      action={<Button testID="news-all" kind="ghost" label={tr('news.all')} onPress={() => router.push('/neuigkeiten')} />}
     >
       {data.length ? (
         <View style={{ gap: 10, maxWidth: 720 }}>
@@ -88,9 +94,9 @@ export function NewsSection() {
       ) : (
         <EmptyState
           testID="news-home-empty"
-          action={canWrite ? { label: 'Neuigkeit schreiben', onPress: () => router.push('/neuigkeiten/neu'), testID: 'news-home-write' } : undefined}
+          action={canWrite ? { label: tr('news.write'), onPress: () => router.push('/neuigkeiten/neu'), testID: 'news-home-write' } : undefined}
         >
-          Noch keine Neuigkeiten – hier erscheinen Ankündigungen aus dem Verein.
+          {tr('news.homeEmpty')}
         </EmptyState>
       )}
     </Section>
@@ -99,20 +105,21 @@ export function NewsSection() {
 
 /** Rudel-Seite: Neuigkeiten an dieses Rudel und „Neuigkeit schreiben“ für Berechtigte. */
 export function RudelNews({ rudelId }: { rudelId: string }) {
+  const { t: tr } = useI18n();
   const { data } = useNewsFeed(rudelId);
   const targets = useNewsTargets();
   const canWrite = targets.rudel.some((r) => r.id === rudelId);
   if (!data.length && !canWrite) return null;
   return (
     <Section
-      title="Neuigkeiten"
+      title={tr('news.title')}
       testID="rudel-news"
-      action={canWrite ? <Button testID="rudel-news-write" kind="secondary" label="Neuigkeit schreiben" onPress={() => router.push(`/neuigkeiten/neu?rudel=${rudelId}`)} /> : undefined}
+      action={canWrite ? <Button testID="rudel-news-write" kind="secondary" label={tr('news.write')} onPress={() => router.push(`/neuigkeiten/neu?rudel=${rudelId}`)} /> : undefined}
     >
       {data.slice(0, 3).map((n) => (
         <NewsCard key={n.id} n={n} />
       ))}
-      {data.length > 3 ? <Button kind="ghost" label="Alle Neuigkeiten" onPress={() => router.push(`/neuigkeiten?rudel=${rudelId}`)} /> : null}
+      {data.length > 3 ? <Button kind="ghost" label={tr('news.all')} onPress={() => router.push(`/neuigkeiten?rudel=${rudelId}`)} /> : null}
     </Section>
   );
 }

@@ -34,6 +34,7 @@ from sqlalchemy import Connection, text
 
 from . import club_config
 from .db import engine
+from .i18n import member_locale, t
 from .ids import stable
 from .news import plain_text
 from .notify_model import TZ, fmt_when
@@ -58,6 +59,31 @@ VISIBLE_MESSAGE = """{m}.conversation_id = ANY (ARRAY(SELECT cf_my_conversation_
           AND NOT EXISTS (SELECT 1 FROM report rp WHERE rp.target_type = 'message' AND rp.target_id = {m}.id
                           AND rp.reporter_id = :m AND rp.status IN ('open', 'escalated'))"""
 STATUS_TEXT = {"going": "Dabei", "maybe": "Vielleicht", "waitlist": "Warteliste"}
+
+
+def _shown(value: object) -> str:
+    """Wie ein f-String: None wird zu „None“."""
+    return "None" if value is None else str(value)
+
+
+def _locale(conn: Connection, member_id: UUID) -> str:
+    """member_setting ist Stream `me`: die Person muss in der Transaktion gesetzt sein."""
+    conn.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(member_id)})
+    return member_locale(conn, member_id)
+
+
+def _commitment(row, locale: str | None) -> str:
+    if row.cancelled_at:
+        return t(locale, "digest.cancelled", "Abgesagt")
+    if row.status == "waitlist" and row.waitlist_pos:
+        return t(locale, "digest.waitlist_pos", "Warteliste {pos}", pos=row.waitlist_pos)
+    if row.status == "going":
+        return t(locale, "digest.going", STATUS_TEXT["going"])
+    if row.status == "maybe":
+        return t(locale, "digest.maybe", STATUS_TEXT["maybe"])
+    if row.status == "waitlist":
+        return t(locale, "digest.waitlist", STATUS_TEXT["waitlist"])
+    return t(locale, "digest.none", "Noch keine Antwort")
 
 
 def period(freq: str, now: datetime) -> tuple[str, datetime, datetime] | None:
@@ -97,15 +123,15 @@ def collect(conn: Connection, m: UUID, start: datetime, end: datetime) -> dict[s
     p = {"m": m, "s": start, "e": end, "n": LIMIT, "off": off, "polls": on["polls"]}
     out: dict[str, list[dict]] = {}
     # Sichtbarkeit wie in der App: die RLS-Funktionen lesen die Person aus `app.member_id` (nur in dieser Transaktion)
-    conn.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(m)})
     try:
-        _collect(conn, p, out, on)
+        _collect(conn, p, out, on, _locale(conn, m))
     finally:
         conn.execute(text("SELECT set_config('app.member_id', '', true)"))
     return {k: v for k, v in out.items() if v}
 
 
-def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str, bool]) -> None:
+def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str, bool],
+             locale: str | None) -> None:
 
     upcoming = conn.execute(text("""
         SELECT o.id, coalesce(o.title_override, e.title) AS title, o.start_at, o.cancelled_at, c.status,
@@ -120,10 +146,8 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
           AND o.id = ANY (ARRAY(SELECT cf_visible_occurrence_ids()))
         ORDER BY o.start_at LIMIT :n"""), p).all()
     out["upcoming"] = [{
-        "title": r.title, "when": fmt_when(r.start_at), "url": f"/termin/{r.id}",
-        "status": ("Abgesagt" if r.cancelled_at else
-                   f"Warteliste {r.waitlist_pos}" if r.status == "waitlist" and r.waitlist_pos else
-                   STATUS_TEXT.get(r.status or "", "Noch keine Antwort")),
+        "title": r.title, "when": fmt_when(r.start_at, locale), "url": f"/termin/{r.id}",
+        "status": _commitment(r, locale),
         "open": r.status is None,
     } for r in upcoming]
 
@@ -138,7 +162,8 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
                       WHERE er.event_id = e.id AND rm.member_id = :m)
           AND e.id = ANY (ARRAY(SELECT cf_visible_event_ids()))
         ORDER BY nxt.start_at LIMIT :n"""), p).all()
-    out["new_events"] = [{"title": r.title, "when": fmt_when(r.start_at), "url": f"/termin/{r.occ}"} for r in events]
+    out["new_events"] = [{"title": r.title, "when": fmt_when(r.start_at, locale), "url": f"/termin/{r.occ}"}
+                         for r in events]
 
     news = [] if not on["news"] else conn.execute(text("""
         SELECT n.id, n.title, n.body, a.display_name AS author
@@ -165,8 +190,8 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
                           OR (b.member_id = r.driver_id AND b.blocked_member_id = :m))
           AND r.occurrence_id = ANY (ARRAY(SELECT cf_visible_occurrence_ids()))
         ORDER BY r.depart_at LIMIT :n"""), p).all()
-    out["rides"] = [{"title": r.title, "when": fmt_when(r.depart_at), "driver": r.driver, "free": max(r.free, 0),
-                     "url": f"/termin/{r.occurrence_id}"} for r in rides]
+    out["rides"] = [{"title": r.title, "when": fmt_when(r.depart_at, locale), "driver": r.driver,
+                     "free": max(r.free, 0), "url": f"/termin/{r.occurrence_id}"} for r in rides]
 
     polls = [] if not on["polls"] else conn.execute(text(f"""
         SELECT p.id, p.question, p.deadline, p.conversation_id, c.kind, c.news_post_id,
@@ -179,10 +204,11 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
           AND {VISIBLE_MESSAGE.format(m="msg")}
         ORDER BY p.created_at DESC LIMIT :n"""), p).all()
     # selbstlöschend: auch die Frage nicht in die Mail (wie der Text von Nachrichten)
-    out["polls"] = [{"title": "Umfrage" if r.expiring else r.question,
-                     "until": fmt_when(r.deadline) if r.deadline else None,
-                     "url": f"/neuigkeiten/{r.news_post_id}" if r.kind == "news" else f"/chats/{r.conversation_id}"}
-                    for r in polls]
+    out["polls"] = [{
+        "title": t(locale, "digest.poll", "Umfrage") if r.expiring else r.question,
+        "until": fmt_when(r.deadline, locale) if r.deadline else None,
+        "url": f"/neuigkeiten/{r.news_post_id}" if r.kind == "news" else f"/chats/{r.conversation_id}",
+    } for r in polls]
 
     unread = conn.execute(text(f"""
         SELECT c.id, c.kind, c.subject, c.news_post_id, c.message_ttl IS NOT NULL AS ttl, r.name AS rudel_name,
@@ -211,12 +237,16 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
 
     def label(r) -> str:
         if r.kind == "dm":
-            return f"Direktnachricht von {r.author}" + (f": {r.subject}" if r.subject else "")
+            author = _shown(r.author)
+            if r.subject:
+                return t(locale, "digest.dm_subject", "Direktnachricht von {author}: {subject}",
+                         author=author, subject=_shown(r.subject))
+            return t(locale, "digest.dm", "Direktnachricht von {author}", author=author)
         if r.kind == "topic":
-            return r.subject or r.rudel_name or "Thema"
+            return r.subject or r.rudel_name or t(locale, "digest.topic", "Thema")
         if r.kind == "ride":
-            return f"Fahrt zu {r.event_title}"
-        return r.event_title or r.news_title or r.rudel_name or "Unterhaltung"
+            return t(locale, "digest.ride_to", "Fahrt zu {title}", title=_shown(r.event_title))
+        return r.event_title or r.news_title or r.rudel_name or t(locale, "digest.conversation", "Unterhaltung")
 
     out["unread"] = [{
         "title": label(r), "count": r.n, "author": r.author,
@@ -226,11 +256,13 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
     } for r in unread]
 
 
-def title_for(freq: str, end: datetime) -> str:
+def title_for(freq: str, end: datetime, locale: str | None = None) -> str:
     local = end.astimezone(TZ)
     if freq == "daily":
-        return f"Deine Zusammenfassung vom {local.day:02d}.{local.month:02d}."
-    return f"Deine Wochenzusammenfassung, KW {local.isocalendar()[1]}"
+        return t(locale, "digest.title_daily", "Deine Zusammenfassung vom {day}.{month}.",
+                 day=f"{local.day:02d}", month=f"{local.month:02d}")
+    return t(locale, "digest.title_weekly", "Deine Wochenzusammenfassung, KW {week}",
+             week=local.isocalendar()[1])
 
 
 def _due(conn: Connection, freq: str, key: str, only: list[UUID] | None) -> list[UUID]:
@@ -274,13 +306,16 @@ def create_digests(conn: Connection, now: datetime, only: list[UUID] | None = No
 
 def _create_one(conn: Connection, m: UUID, freq: str, key: str, start: datetime, end: datetime, now: datetime) -> int:
     sections = collect(conn, m, start, end)
+    # Sprache nach dem Sammeln: `collect` setzt `app.member_id` erst nach dem Laden der Vereinswerte
+    loc = _locale(conn, m)
+    conn.execute(text("SELECT set_config('app.member_id', '', true)"))
     conn.execute(text("""
         INSERT INTO notification_delivery (id, member_id, rule_key, channel, status, reason, title, body, target_url,
                                            tag, not_before, created_at)
         VALUES (:id, :m, 'digest', 'mail', :st, :r, :t, :b, '/', :k, :nb, :nb)
         ON CONFLICT (id) DO NOTHING"""),
         {"id": stable("digest", m, key), "m": m, "st": "pending" if sections else "suppressed",
-         "r": None if sections else "empty", "t": title_for(freq, end),
+         "r": None if sections else "empty", "t": title_for(freq, end, loc),
          "b": json.dumps({"freq": freq, "sections": sections}, ensure_ascii=False), "k": key, "nb": now})
     return 1 if sections else 0
 

@@ -1,0 +1,17 @@
+{
+  "save": "Speichern",
+  "cancel": "Abbrechen",
+  "delete": "Löschen",
+  "next": "Weiter",
+  "back": "Zurück",
+  "close": "Schließen",
+  "edit": "Bearbeiten",
+  "done": "Fertig",
+  "loading": "Lädt …",
+  "offline": "Offline",
+  "starting": "Starte …",
+  "items": {
+    "one": "{count} Eintrag",
+    "other": "{count} Einträge"
+  }
+}

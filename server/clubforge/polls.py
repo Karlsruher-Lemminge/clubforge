@@ -21,6 +21,7 @@ from .chats import _check_can_post, _conversation, _in_ride, _is_one_to_one, _la
 from .config import settings
 from .db import engine
 from .errors import Problem
+from .i18n import member_locale, t
 from .ids import stable
 from .notify import deliver
 from .notify_model import Notice, fmt_when
@@ -405,10 +406,15 @@ def create_poll_reminders(conn: Connection, now: datetime, only: list[UUID] | No
                                             {"p": p.id})}
         # Wie „Neue Umfrage“: an der Nachricht hängen (läuft sie ab, verschwindet auch die Glocke), bei Frist in der
         # Unterhaltung ohne Frage in Push und Mail
-        notices = [Notice(m, "Umfrage endet bald", f"{p.question} · Frist {fmt_when(p.deadline)}",
-                          f"/chats/{p.conversation_id}", message_id=p.id, conversation_id=p.conversation_id,
-                          no_preview=p.ttl)
-                   for m in sorted(readers - voted, key=str)]
+        notices = []
+        for m in sorted(readers - voted, key=str):
+            loc = member_locale(conn, m)
+            notices.append(Notice(
+                m, t(loc, "notify.poll_soon", "Umfrage endet bald"),
+                t(loc, "notify.poll_soon_body", "{question} · Frist {when}",
+                  question=p.question, when=fmt_when(p.deadline, loc)),
+                f"/chats/{p.conversation_id}", message_id=p.id, conversation_id=p.conversation_id,
+                no_preview=p.ttl))
         n += deliver(conn, stable("poll_reminder", p.id, p.deadline.isoformat()), rule, notices, now, p.created_by)
         conn.execute(text("UPDATE poll SET reminded_at = :now WHERE id = :p"), {"now": now, "p": p.id})
     return n

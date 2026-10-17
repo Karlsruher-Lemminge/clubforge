@@ -146,6 +146,10 @@ def page(releases: list[dict]) -> str:
 <meta name="theme-color" content="#14110f" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="{SITE_URL}versionen/">
 <link rel="alternate" type="application/atom+xml" title="clubforge: neue Versionen" href="feed.xml">
+<link rel="alternate" hreflang="de" href="{SITE_URL}versionen/">
+<link rel="alternate" hreflang="en" href="{SITE_URL}en/versionen/">
+<link rel="alternate" hreflang="x-default" href="{SITE_URL}versionen/">
+<script src="../lang.js"></script>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../style.css">
 <script src="../config.js" defer></script>
@@ -163,6 +167,7 @@ def page(releases: list[dict]) -> str:
   <div class="wrap">
     <a class="brand" href="../"><img src="../favicon.svg" alt="" width="28" height="28">clubforge</a>
     <nav class="main" aria-label="Hauptnavigation">
+      <span class="lang"><span aria-current="page" lang="de">DE</span> <span aria-hidden="true">|</span> <a href="../en/versionen/" hreflang="en" lang="en">EN</a></span>
       <a class="hide-s" href="../#funktionen">Funktionen</a>
       <a class="hide-s" href="../fragen/">Fragen</a>
       <a class="hide-s" href="../umstieg/">Umstieg</a>
