@@ -7,10 +7,8 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from .config import settings
-from .errors import Problem
+from .errors import Problem, current_locale, say, say_group
 from .notify_model import fmt_when
-from .terms import cap
 
 
 def current_rules_version(conn: Connection) -> int | None:
@@ -25,8 +23,11 @@ def check_can_write(conn: Connection, actor: UUID, rudel_id: UUID | None) -> Non
                   AND (rudel_id IS NULL OR rudel_id = :r)
                 ORDER BY rudel_id NULLS FIRST, until DESC LIMIT 1"""), {"a": actor, "r": rudel_id}).one_or_none()
     if mute is not None:
-        where = f"in {settings.club.group.this['dat']}" if mute.rudel_id else "im Verein"
-        raise Problem(403, "muted", f"{cap(where)} hast du bis {fmt_when(mute.until)} eine Schreibsperre")
+        when = fmt_when(mute.until, current_locale())
+        raise Problem(403, "muted",
+                      say_group("detail.muted_group", "In {this.dat} hast du bis {when} eine Schreibsperre", when=when)
+                      if mute.rudel_id
+                      else say("detail.muted_club", "Im Verein hast du bis {when} eine Schreibsperre", when=when))
     version = current_rules_version(conn)
     if version is not None and not conn.execute(
             text("SELECT 1 FROM rules_acceptance WHERE member_id = :a AND rules_version = :v"),

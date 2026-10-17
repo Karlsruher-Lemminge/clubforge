@@ -24,7 +24,7 @@ from . import authz
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import engine, tx
-from .errors import Problem
+from .errors import Problem, say
 from .ids import stable
 from .outbox import emit
 
@@ -139,7 +139,9 @@ def _check_important(conn: Connection, actor: UUID, audience: str, rudel_ids: li
         raise Problem(403, "forbidden", "„Wichtig“ dürfen nur bestimmte Vereinsrollen verschicken")
     n = recipient_count(conn, actor, audience, rudel_ids)
     if confirm != n:
-        raise Problem(409, "recipients_changed", f"Die Neuigkeit geht an {n} Personen – bitte erneut bestätigen",
+        raise Problem(409, "recipients_changed",
+                      say("detail.news_recipients", "Die Neuigkeit geht an {count} Personen – bitte erneut bestätigen",
+                          count=n),
                       recipients=n)
 
 

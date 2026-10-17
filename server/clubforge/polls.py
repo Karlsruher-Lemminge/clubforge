@@ -18,16 +18,14 @@ from sqlalchemy import Connection, text
 from . import authz
 from . import events as event_cmds
 from .chats import _check_can_post, _conversation, _in_ride, _is_one_to_one, _lazy_chat, _participants, _rudel_archived
-from .config import settings
 from .db import engine
-from .errors import Problem
+from .errors import Problem, say, say_group
 from .i18n import member_locale, t
 from .ids import stable
 from .notify import deliver
 from .notify_model import Notice, fmt_when
 from .notify_rules import BY_KEY
 from .outbox import emit
-from .terms import cap
 
 log = logging.getLogger("clubforge.polls")
 
@@ -148,7 +146,7 @@ def _check_open(conn: Connection, actor: UUID, poll) -> None:
     if conv is None:
         return
     if conv.rudel_id is not None and _rudel_archived(conn, conv.rudel_id):
-        raise Problem(409, "rudel_archived", f"{cap(settings.club.group.the['nom'])} ist archiviert")
+        raise Problem(409, "rudel_archived", say_group("detail.group_archived", "{^the.nom} ist archiviert"))
     # Abstimmen und Optionen ergänzen wie Schreiben: nicht im gesperrten Thema (F-CHAT-07 AK2), nicht in einer
     # 1:1-Unterhaltung mit Blockade (F-CHAT-06 AK3)
     if conv.kind == "topic" and conv.locked:
@@ -186,7 +184,8 @@ def poll_create(conn: Connection, actor: UUID, cmd: PollCreate) -> dict:
     _check_can_post(conn, actor, conv)
     if conv.kind in ("channel", "topic") and not authz.db_has_capability(conn, actor, conv.rudel_id, "POLL_CREATE"):
         raise Problem(403, "forbidden",
-                      f"Umfragen anlegen dürfen in {settings.club.group.this['dat']} nur bestimmte Personen")
+                      say_group("detail.poll_create_restricted",
+                                "Umfragen anlegen dürfen in {this.dat} nur bestimmte Personen"))
     existing = conn.execute(text("SELECT author_id FROM message WHERE id = :id"), {"id": cmd.id}).one_or_none()
     if existing is not None:
         if existing.author_id != actor:
@@ -265,7 +264,8 @@ def poll_add_option(conn: Connection, actor: UUID, cmd: PollAddOption) -> dict:
     _check_option(poll.kind, cmd.option)
     rows = conn.execute(text("SELECT label, sort FROM poll_option WHERE poll_id = :p"), {"p": poll.id}).all()
     if len(rows) >= MAX_OPTIONS:
-        raise Problem(422, "too_many_options", f"Eine Umfrage hat höchstens {MAX_OPTIONS} Optionen")
+        raise Problem(422, "too_many_options",
+                      say("detail.poll_max_options", "Eine Umfrage hat höchstens {max} Optionen", max=MAX_OPTIONS))
     if poll.kind == "choice" and cmd.option.label.strip().casefold() in {r.label.casefold() for r in rows}:
         raise Problem(409, "duplicate_option", "Diese Option gibt es schon")
     _insert_option(conn, poll.id, cmd.option, 1 + max(r.sort for r in rows), actor)

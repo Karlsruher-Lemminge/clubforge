@@ -24,7 +24,7 @@ from . import audit, authz, chats, conduct
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import engine, tx
-from .errors import Problem
+from .errors import Problem, say
 from .ids import stable, uuid7
 from .outbox import emit
 
@@ -296,7 +296,9 @@ def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
     recent = conn.execute(text("SELECT count(*) FROM report WHERE reporter_id = :a AND created_at > now() - interval "
                                "'24 hours'"), {"a": actor}).scalar_one()
     if recent >= DAILY_LIMIT:
-        raise Problem(429, "report_limit", f"Du kannst höchstens {DAILY_LIMIT} Meldungen am Tag abschicken")
+        raise Problem(429, "report_limit",
+                      say("detail.report_limit", "Du kannst höchstens {max} Meldungen am Tag abschicken",
+                          max=DAILY_LIMIT))
     _lock_target(conn, cmd.target_type, cmd.target_id)
     try:
         with conn.begin_nested():

@@ -7,7 +7,8 @@ from pathlib import Path
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from .i18n import request_locale, t
+from .i18n import fill, request_locale, t
+from .terms import fmt
 
 # Sprache der laufenden Anfrage. Ohne Middleware (Worker, direkter Aufruf) bleibt sie leer: dann Deutsch.
 _locale: ContextVar[str | None] = ContextVar("cf_request_locale", default=None)
@@ -29,6 +30,16 @@ def current_locale() -> str | None:
 def say(key: str, german: str, **vars: object) -> str:
     """Satz in der Sprache der Anfrage. `german` ist der bisherige Wortlaut und der Ersatz, wenn der Schlüssel fehlt."""
     return t(current_locale(), key, german, **vars)
+
+
+def say_group(key: str, german: str, **vars: object) -> str:
+    """Wie `say`, dazu der Gruppenbegriff des Vereins in der Sprache der Anfrage (`{one}`, `{^the.nom}`, `{this.dat}`,
+    `{compound}` …, siehe `terms.fmt`). Erst die Begriffe, dann die Werte: Namen gelten so nie als Platzhalter."""
+    from . import club_config  # club_config importiert errors
+
+    loc = current_locale()
+    group = club_config.term("group", club_config.cached(), locale="en" if loc == "en" else "de")
+    return fill(fmt(t(loc, key, german), group), **vars)
 
 
 def _phrases() -> dict[str, str]:

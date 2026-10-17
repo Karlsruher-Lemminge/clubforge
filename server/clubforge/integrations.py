@@ -55,7 +55,7 @@ from . import audit, authz, club_config, webhooks
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import engine, tx
-from .errors import Problem, problem_handler
+from .errors import Problem, problem_handler, say, say_group
 from .ids import stable, uuid7
 from .outbox import emit
 from .terms import fmt
@@ -179,10 +179,13 @@ UI_SCHEMAS: dict[str, type[BaseModel]] = {"ui.card": UiBlock, "ui.section": UiBl
 def validate_record(type_: str, owner_type: str, data: dict) -> dict:
     """Anzeige-Bausteine gegen ihr Schema prüfen (unbekannte Felder abgelehnt); andere Typen nur in der Größe."""
     if type_.startswith("ui.") and type_ not in UI_SCHEMAS:
-        raise Problem(422, "invalid_record", f"Unbekannter Anzeige-Baustein {type_}")
+        raise Problem(422, "invalid_record",
+                      say("detail.unknown_block", "Unbekannter Anzeige-Baustein {type}", type=type_))
     if type_ in UI_SCHEMAS:
         if owner_type not in UI_PLACEMENT[type_]:
-            raise Problem(422, "invalid_record", f"{type_} passt nicht zu Besitzer {owner_type}")
+            raise Problem(422, "invalid_record",
+                          say("detail.block_owner", "{type} passt nicht zu Besitzer {owner}",
+                              type=type_, owner=owner_type))
         try:
             return UI_SCHEMAS[type_].model_validate(data).model_dump(exclude_none=True, exclude_defaults=False)
         except ValidationError as e:
@@ -220,7 +223,9 @@ class Integration:
 
     def need(self, scope: str) -> None:
         if scope not in self.scopes:
-            raise Problem(403, "missing_scope", f"Dem Dienstkonto fehlt das Recht {scope}", scope=scope)
+            raise Problem(403, "missing_scope",
+                          say("detail.missing_scope", "Dem Dienstkonto fehlt das Recht {scope}",
+                              scope=scope), scope=scope)
 
     @property
     def label(self) -> str:
@@ -405,12 +410,15 @@ def put_record(namespace: str, type_: str, key: str, body: RecordIn, i: CurrentI
                              {"ns": namespace, "id": rid}).one()
         if total.n >= NS_MAX_ROWS or total.bytes + len(webhooks.dumps(data)) > NS_MAX_BYTES:
             raise Problem(422, "namespace_full",
-                          f"Höchstens {NS_MAX_ROWS} Zeilen und {NS_MAX_BYTES // 1_000_000} MB je Namespace")
+                          say("detail.namespace_full", "Höchstens {rows} Zeilen und {mb} MB je Namespace",
+                              rows=NS_MAX_ROWS, mb=NS_MAX_BYTES // 1_000_000))
         n = conn.execute(text("""SELECT count(*) FROM extension_record WHERE namespace = :ns AND owner_type = :t
                                    AND owner_id IS NOT DISTINCT FROM :o AND deleted_at IS NULL AND id <> :id"""),
                          {"ns": namespace, "t": body.owner_type, "o": body.owner_id, "id": rid}).scalar_one()
         if n >= MAX_PER_OWNER:
-            raise Problem(422, "too_many_records", f"Höchstens {MAX_PER_OWNER} Zeilen je Namespace und Besitzer")
+            raise Problem(422, "too_many_records",
+                          say("detail.too_many_records", "Höchstens {max} Zeilen je Namespace und Besitzer",
+                              max=MAX_PER_OWNER))
         try:
             row = conn.execute(
                 text("""INSERT INTO extension_record (id, account_id, namespace, type, key, owner_type, owner_id, data)
@@ -478,15 +486,17 @@ class NotifyIn(BaseModel):
 def notify(body: NotifyIn, i: CurrentIntegration):
     i.need("notify:send")
     if i.rudel_id is not None and (body.audience == "club" or set(body.rudel_ids) != {i.rudel_id}):
-        raise Problem(403, "forbidden", f"Dieses Dienstkonto ist auf {settings.club.group.a['acc']} beschränkt; "
-                      "Benachrichtigungen gehen nur dorthin")
+        raise Problem(403, "forbidden",
+                      say_group("detail.integration_group_only", "Dieses Dienstkonto ist auf {a.acc} beschränkt; "
+                                "Benachrichtigungen gehen nur dorthin"))
     digest = hashlib.sha256(f"{body.title}\0{body.body or ''}".encode()).hexdigest()
     nid = uuid7()
     with itx(i) as conn:
         for r in body.rudel_ids:  # nur bekannte, nicht private Rudel
             if not conn.execute(text("SELECT cf_integration_owner_ok('rudel', :r)"), {"r": r}).scalar_one():
                 raise Problem(422, "invalid_rudel",
-                              f"{settings.club.group.one} unbekannt oder für dieses Dienstkonto nicht erlaubt")
+                              say_group("detail.integration_group_unknown",
+                                        "{one} unbekannt oder für dieses Dienstkonto nicht erlaubt"))
         # Kontingent je Konto, gegen gleichzeitige Anfragen unter einem Lock gezählt
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('integration_notify'), hashtext(:a))"),
                      {"a": str(i.account_id)})
@@ -539,7 +549,8 @@ def ext_action(conn: Connection, actor: UUID, cmd: ExtAction) -> dict:
                                    AND occurred_at > now() - interval '1 minute'"""),
                           {"r": rec.id, "m": actor}).scalar_one()
     if recent >= ACTION_PER_MINUTE:
-        raise Problem(429, "rate_limited", f"Höchstens {ACTION_PER_MINUTE} Mal pro Minute")
+        raise Problem(429, "rate_limited",
+                      say("detail.action_rate", "Höchstens {max} Mal pro Minute", max=ACTION_PER_MINUTE))
     emit(conn, "ExtensionAction", "extension_record", rec.id, actor,
          {"account_id": rec.account_id, "namespace": rec.namespace, "type": rec.type, "key": rec.key,
           "owner_type": rec.owner_type, "owner_id": rec.owner_id, "action": cmd.action, "member_id": actor})
@@ -645,10 +656,11 @@ def _check_rudel(conn: Connection, rid: UUID | None) -> None:
         return
     vis = conn.execute(text("SELECT visibility FROM rudel WHERE id = :r"), {"r": rid}).scalar()
     if vis is None:
-        raise Problem(422, "invalid_rudel", f"{settings.club.group.one} nicht gefunden")
+        raise Problem(422, "invalid_rudel", say_group("detail.group_not_found", "{one} nicht gefunden"))
     if vis == "private":  # private Rudel sieht kein Dienstkonto (SPEC.md § 4.1 Regel 2)
         raise Problem(422, "invalid_rudel",
-                      f"Auf private {settings.club.group.other} lässt sich ein Dienstkonto nicht beschränken")
+                      say_group("detail.integration_private_group",
+                                "Auf private {other} lässt sich ein Dienstkonto nicht beschränken"))
 
 
 def _account(conn: Connection, aid: UUID):
@@ -754,7 +766,8 @@ def create_webhook(aid: UUID, body: WebhookIn, p: CurrentPrincipal) -> dict:
     Signatur steht nur in dieser Antwort."""
     unknown = sorted(set(body.event_types) - set(webhooks.CATALOG))
     if unknown:
-        raise Problem(422, "invalid_event_type", f"Unbekannte Ereignisarten: {unknown}")
+        raise Problem(422, "invalid_event_type",
+                      say("detail.unknown_event_types", "Unbekannte Ereignisarten: {types}", types=", ".join(unknown)))
     reason = webhooks.url_problem(body.url)
     if reason:
         raise Problem(422, "invalid_url", reason)
@@ -764,7 +777,9 @@ def create_webhook(aid: UUID, body: WebhookIn, p: CurrentPrincipal) -> dict:
         a = _account(conn, aid)
         missing = sorted({webhooks.CATALOG[t].scope for t in body.event_types} - {None, *a.scopes})
         if missing:
-            raise Problem(422, "missing_scope", f"Dem Dienstkonto fehlen die Rechte {missing}")
+            raise Problem(422, "missing_scope",
+                          say("detail.missing_scopes", "Dem Dienstkonto fehlen die Rechte {scopes}",
+                              scopes=", ".join(missing)))
         conn.execute(text("""INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types, created_by)
                              VALUES (:id, :a, :u, :s, :e, :m)"""),
                      {"id": sid, "a": aid, "u": body.url, "s": webhooks.encrypt(secret),

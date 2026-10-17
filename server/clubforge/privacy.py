@@ -32,7 +32,7 @@ from .auth import CurrentPrincipal
 from .chats import _iso
 from .config import settings
 from .db import tx
-from .errors import Problem
+from .errors import Problem, say
 from .i18n import request_locale, t
 from .ids import uuid7
 from .outbox import emit
@@ -188,7 +188,8 @@ def _queue_export(member_id: UUID) -> UUID:
         if recent.pending:
             raise Problem(409, "export_pending", "Ein Export wird gerade erstellt")
         if recent.total >= EXPORTS_PER_DAY:
-            raise Problem(429, "rate_limited", f"Höchstens {EXPORTS_PER_DAY} Exporte in 24 Stunden")
+            raise Problem(429, "rate_limited",
+                          say("detail.export_limit", "Höchstens {max} Exporte in 24 Stunden", max=EXPORTS_PER_DAY))
         jid = uuid7()
         conn.execute(text("INSERT INTO export_job (id, member_id) VALUES (:id, :m)"), {"id": jid, "m": member_id})
         conn.execute(text("SELECT pg_notify('cf_outbox', '')"))  # weckt den Worker

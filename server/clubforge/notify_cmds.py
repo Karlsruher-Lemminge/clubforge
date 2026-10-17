@@ -11,8 +11,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import Connection, text
 
-from .config import settings
-from .errors import Problem
+from .errors import Problem, say_group
 from .ids import stable
 from .notify_rules import BY_KEY
 
@@ -125,7 +124,7 @@ def onboarding_done(conn: Connection, actor: UUID, cmd: OnboardingDone) -> dict:
 def rudel_pref_set(conn: Connection, actor: UUID, cmd: RudelPrefSet) -> dict:
     if not conn.execute(text("SELECT 1 FROM rudel_membership WHERE rudel_id = :r AND member_id = :m"),
                         {"r": cmd.rudel_id, "m": actor}).first():
-        raise Problem(403, "forbidden", f"Du bist kein Mitglied {settings.club.group.this['gen']}")
+        raise Problem(403, "forbidden", say_group("detail.not_group_member", "Du bist kein Mitglied {this.gen}"))
     conn.execute(
         text("""INSERT INTO rudel_notification_pref (id, member_id, rudel_id, subscribe_new_topics)
                 VALUES (:id, :m, :r, :s)

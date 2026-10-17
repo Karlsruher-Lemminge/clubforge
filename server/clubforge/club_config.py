@@ -22,7 +22,7 @@ from sqlalchemy import Connection, text
 from . import authz
 from .audit import write as audit_write
 from .config import Club, settings
-from .errors import Problem, current_locale, say
+from .errors import Problem, current_locale, phrase, say
 from .i18n import t
 from .ids import stable
 from .outbox import emit
@@ -410,11 +410,18 @@ def audit(conn: Connection, actor: UUID, action: str, target_type: str, target_i
     audit_write(conn, actor, action, target_type, target_id, before=wrap(before), after=wrap(after))
 
 
+def _config_msg(err: dict) -> str:
+    """Eigene Prüftexte der Validatoren in der Sprache der Anfrage, Pydantics eigene Meldungen unverändert."""
+    if err.get("type") == "value_error":
+        return phrase(err["msg"].removeprefix("Value error, "))
+    return err["msg"]
+
+
 def validate(key: str, value: dict[str, Any]) -> dict[str, Any]:
     try:
         model = CATALOG[key].model_validate(value)
     except ValidationError as e:
-        msgs = "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors(include_url=False))
+        msgs = "; ".join(f"{'.'.join(map(str, x['loc']))}: {_config_msg(x)}" for x in e.errors(include_url=False))
         raise Problem(422, "invalid_config", msgs[:500]) from None
     return model.model_dump(mode="json", exclude_none=True)
 
@@ -431,7 +438,8 @@ def config_set(conn: Connection, actor: UUID, cmd: ConfigSet) -> dict:
         shas = [value[k] for k in ("logo", "logo_light", "favicon") if k in value]
         known = set(conn.execute(text("SELECT sha256 FROM club_asset WHERE sha256 = ANY(:s)"), {"s": shas}).scalars())
         if missing := [s for s in shas if s not in known]:
-            raise Problem(422, "invalid_config", f"Datei nicht hochgeladen: {missing[0][:12]}…")
+            raise Problem(422, "invalid_config",
+                          say("detail.file_not_uploaded", "Datei nicht hochgeladen: {id}…", id=missing[0][:12]))
     sid = setting_id(cmd.key)
     # `updated_at` in der Antwort: Daran erkennt die App, wann der Sync diesen Stand erreicht hat (optimistisch)
     row = conn.execute(text("SELECT value, updated_at FROM club_setting WHERE id = :id FOR UPDATE"),

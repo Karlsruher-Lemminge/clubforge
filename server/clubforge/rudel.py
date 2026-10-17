@@ -14,11 +14,9 @@ from sqlalchemy import Connection, text
 
 from . import authz
 from .authz import CAPABILITIES
-from .config import settings
-from .errors import Problem
+from .errors import Problem, say, say_group
 from .ids import stable
 from .outbox import emit
-from .terms import cap
 
 ICONS = ["schwimmen", "rad", "laufen", "langlauf", "kraft", "allgemein", "vorstand"]
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -115,20 +113,20 @@ def _rudel(conn: Connection, rudel_id: UUID, lock: bool = False):
         text(f"""SELECT id, name, visibility, kind, archived_at, department_id FROM rudel
                  WHERE id = :r {'FOR UPDATE' if lock else ''}"""), {"r": rudel_id}).one_or_none()
     if row is None:  # unbekannt oder (private) nicht sichtbar
-        raise Problem(404, "not_found", f"{settings.club.group.one} nicht gefunden")
+        raise Problem(404, "not_found", say_group("detail.group_not_found", "{one} nicht gefunden"))
     return row
 
 
 def _require_open(rudel) -> None:
     if rudel.archived_at is not None:  # F-RUD-05 AK3
-        raise Problem(409, "rudel_archived", f"{cap(settings.club.group.the['nom'])} ist archiviert")
+        raise Problem(409, "rudel_archived", say_group("detail.group_archived", "{^the.nom} ist archiviert"))
 
 
 def _require_admin(conn: Connection, actor: UUID, rudel_id: UUID) -> bool:
     """Rudel-Admin oder Vereins-Admin; liefert, ob der Akteur Vereins-Admin ist."""
     club = authz.db_is_club_admin(conn, actor)
     if not (club or authz.db_is_rudel_admin(conn, actor, rudel_id)):
-        raise Problem(403, "forbidden", f"Nur {settings.club.group.compound}-Admins dürfen das")
+        raise Problem(403, "forbidden", say_group("detail.group_admins_only", "Nur {compound}-Admins dürfen das"))
     return club
 
 
@@ -171,7 +169,8 @@ def rudel_join(conn: Connection, actor: UUID, cmd: RudelRef) -> dict:
         return {"status": "member"}
     _require_open(r)
     if r.visibility == "private" or r.kind != "normal":
-        raise Problem(403, "forbidden", f"{cap(settings.club.group.this['nom'])} ist nur auf Einladung zugänglich")
+        raise Problem(403, "forbidden",
+                      say_group("detail.group_invite_only", "{^this.nom} ist nur auf Einladung zugänglich"))
     if r.visibility == "open":
         _insert_membership(conn, r.id, actor)
         emit(conn, "RudelMemberJoined", "rudel", r.id, actor, {"member_id": actor})
@@ -195,10 +194,12 @@ def rudel_leave(conn: Connection, actor: UUID, cmd: RudelRef) -> dict:
     if ms is None:
         return {"status": "not_member"}
     if r.kind != "normal" or ms.source == "auto":  # F-RUD-04: kein Austritt aus automatischen Rudeln
-        raise Problem(409, "cannot_leave", f"Aus {settings.club.group.this['dat']} kann man nicht austreten")
+        raise Problem(409, "cannot_leave",
+                      say_group("detail.cannot_leave_group", "Aus {this.dat} kann man nicht austreten"))
     if ms.role == "admin" and _admin_count(conn, r.id) <= 1:
-        who = settings.club.group.the["gen"]
-        raise Problem(409, "last_admin", f"Du bist die letzte Admin {who} – ernenne zuerst jemand anderen")
+        raise Problem(409, "last_admin",
+                      say_group("detail.last_admin_self",
+                                "Du bist die letzte Admin {the.gen} – ernenne zuerst jemand anderen"))
     conn.execute(text("DELETE FROM rudel_membership WHERE id = :id"), {"id": ms.id})
     emit(conn, "RudelMemberLeft", "rudel", r.id, actor, {"member_id": actor, "removed_by": actor})
     return {"status": "left"}
@@ -207,7 +208,7 @@ def rudel_leave(conn: Connection, actor: UUID, cmd: RudelRef) -> dict:
 def rudel_hide(conn: Connection, actor: UUID, cmd: RudelHide) -> dict:
     ms = _membership(conn, cmd.rudel_id, actor)
     if ms is None:
-        raise Problem(404, "not_found", f"Du bist in {settings.club.group.this['dat']} nicht Mitglied")
+        raise Problem(404, "not_found", say_group("detail.not_member_in", "Du bist in {this.dat} nicht Mitglied"))
     conn.execute(text("UPDATE rudel_membership SET hidden = :h, updated_at = now() WHERE id = :id"),
                  {"h": cmd.hidden, "id": ms.id})
     return {"hidden": cmd.hidden}
@@ -259,9 +260,10 @@ def rudel_remove_member(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
     if ms is None:
         return {"status": "not_member"}
     if r.kind == "all_members":
-        raise Problem(409, "cannot_leave", f"Aus {settings.club.group.this['dat']} kann niemand entfernt werden")
+        raise Problem(409, "cannot_leave",
+                      say_group("detail.cannot_remove_group", "Aus {this.dat} kann niemand entfernt werden"))
     if ms.role == "admin" and _admin_count(conn, r.id) <= 1:
-        raise Problem(409, "last_admin", f"Das ist die letzte Admin {settings.club.group.the['gen']}")
+        raise Problem(409, "last_admin", say_group("detail.last_admin", "Das ist die letzte Admin {the.gen}"))
     conn.execute(text("DELETE FROM rudel_membership WHERE id = :id"), {"id": ms.id})
     emit(conn, "RudelMemberLeft", "rudel", r.id, actor, {"member_id": cmd.member_id, "removed_by": actor})
     return {"status": "removed"}
@@ -273,7 +275,7 @@ def rudel_set_role(conn: Connection, actor: UUID, cmd: SetRole) -> dict:
     _require_open(r)
     ms = _membership(conn, r.id, cmd.member_id)
     if ms is None:
-        raise Problem(404, "not_found", f"Mitglied nicht {settings.club.group.in_}")
+        raise Problem(404, "not_found", say_group("detail.member_not_in_group", "Mitglied nicht {in}"))
     if ms.role == cmd.role:
         return {"role": cmd.role, "duplicate": True}
     if ms.role == "admin" and _admin_count(conn, r.id) <= 1:  # F-RUD-03 AK2
@@ -328,7 +330,8 @@ def rudel_update(conn: Connection, actor: UUID, cmd: RudelUpdate) -> dict:
     if fields & CLUB_FIELDS and not club:
         raise Problem(403, "forbidden", "Name, Sichtbarkeit und Abteilung ändern nur Vereins-Admins")
     if "visibility" in fields and r.kind == "all_members" and cmd.visibility != "open":
-        raise Problem(422, "invalid_command", f"{cap(settings.club.group.this['nom'])} muss offen bleiben")
+        raise Problem(422, "invalid_command",
+                      say_group("detail.group_must_stay_open", "{^this.nom} muss offen bleiben"))
     if "name" in fields and cmd.name is None:
         raise Problem(422, "invalid_command", "Name darf nicht leer sein")
     if "department_id" in fields and cmd.department_id and not conn.execute(
@@ -337,10 +340,11 @@ def rudel_update(conn: Connection, actor: UUID, cmd: RudelUpdate) -> dict:
     values = {f: getattr(cmd, f) for f in fields}
     for f in ("icon", "color", "visibility", "preview_events"):
         if f in values and values[f] is None:
-            raise Problem(422, "invalid_command", f"{f} darf nicht leer sein")
+            raise Problem(422, "invalid_command", say("detail.field_empty", "{field} darf nicht leer sein", field=f))
     # Vorschau nur bei offenen und „auf Anfrage“-Gruppen; wird eine privat, setzt der Trigger sie zurück (0032)
     if values.get("preview_events") and values.get("visibility", r.visibility) == "private":
-        raise Problem(422, "invalid_command", f"Private {settings.club.group.other} haben keine Terminvorschau")
+        raise Problem(422, "invalid_command",
+                      say_group("detail.private_no_preview", "Private {other} haben keine Terminvorschau"))
     conn.execute(text(f"UPDATE rudel SET {', '.join(f'{f} = :{f}' for f in values)}, updated_at = now() WHERE id = :r"),
                  {**values, "r": r.id})
     emit(conn, "RudelUpdated", "rudel", r.id, actor, {"fields": sorted(fields)})
@@ -353,7 +357,8 @@ def rudel_archive(conn: Connection, actor: UUID, cmd: RudelRef) -> dict:
     r = _rudel(conn, cmd.rudel_id, lock=True)
     _require_club_admin(conn, actor)
     if r.kind == "all_members":
-        raise Problem(409, "cannot_archive", f"{cap(settings.club.group.this['nom'])} lässt sich nicht archivieren")
+        raise Problem(409, "cannot_archive",
+                      say_group("detail.cannot_archive", "{^this.nom} lässt sich nicht archivieren"))
     if r.archived_at is not None:
         return {"status": "archived", "duplicate": True}
     conn.execute(text("UPDATE rudel SET archived_at = now(), updated_at = now() WHERE id = :r"), {"r": r.id})
@@ -372,7 +377,9 @@ def rudel_set_capabilities(conn: Connection, actor: UUID, cmd: SetCapabilities) 
     seen: set[tuple[str, UUID | None]] = set()
     for s in cmd.subjects:
         if (s.type in ("role", "member")) != (s.id is not None):
-            raise Problem(422, "invalid_command", f"Zielgruppe „{s.type}“: id passt nicht zum Typ")
+            raise Problem(422, "invalid_command",
+                          say("detail.audience_id_mismatch", "Zielgruppe „{type}“: id passt nicht zum Typ",
+                              type=s.type))
         if s.type == "role" and not conn.execute(text("SELECT 1 FROM club_role WHERE id = :i"), {"i": s.id}).first():
             raise Problem(404, "not_found", "Vereinsrolle nicht gefunden")
         if s.type == "member" and not conn.execute(text("SELECT 1 FROM member WHERE id = :i"), {"i": s.id}).first():

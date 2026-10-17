@@ -51,7 +51,7 @@ from .auth import CurrentPrincipal
 from .chats import _check_can_post, _conversation, _is_moderator
 from .config import settings
 from .db import engine, tx
-from .errors import Problem
+from .errors import Problem, say
 from .ids import stable, uuid7
 from .outbox import emit
 from .storage import Client, StorageError
@@ -140,7 +140,9 @@ def _webp(im: Image.Image, box: int) -> bytes:
 
 
 def _open_image(data: bytes) -> Image.Image | None:
-    too_large = Problem(422, "image_too_large", f"Das Bild hat mehr als {MAX_PIXELS // 1_000_000} Megapixel")
+    too_large = Problem(422, "image_too_large",
+                        say("detail.image_pixels", "Das Bild hat mehr als {max} Megapixel",
+                            max=MAX_PIXELS // 1_000_000))
     try:
         im = Image.open(io.BytesIO(data))
         if im.format not in IMAGE_FORMATS:
@@ -218,7 +220,9 @@ def _process_gpx(data: bytes, name: str) -> dict:
     except gpx.GpxUnsafe:
         raise Problem(422, "invalid_file", "Die GPX-Datei enthält unzulässige Verweise (DTD/Entitäten)") from None
     except gpx.GpxTooLarge:
-        raise Problem(422, "route_too_large", f"Strecken dürfen höchstens {gpx.MAX_POINTS} Punkte haben") from None
+        raise Problem(422, "route_too_large",
+                      say("detail.route_points", "Strecken dürfen höchstens {max} Punkte haben",
+                          max=gpx.MAX_POINTS)) from None
     except gpx.GpxEmpty as e:
         # AK6: bleibt als Anhang, ohne Strecke; gespeichert wird ein neu geschriebenes, leeres GPX (nie das Original)
         return {**meta, "name": _with_ext(name, ".gpx"), "variants": {"full": (gpx.write(e.name, []), meta["mime"])},
@@ -476,11 +480,12 @@ def attachment_add(conn: Connection, actor: UUID, cmd: AttachmentAdd) -> dict:
         conn.execute(text("SELECT cf_drop_attachments('member', ARRAY[CAST(:o AS uuid)], interval '0')"),
                      {"o": cmd.owner_id})  # neues Profilbild ersetzt das alte
     elif have.n >= LIMITS[cmd.owner_type]:
-        raise Problem(422, "too_many_attachments", f"Höchstens {LIMITS[cmd.owner_type]} Anhänge")
+        raise Problem(422, "too_many_attachments",
+                      say("detail.max_attachments", "Höchstens {max} Anhänge", max=LIMITS[cmd.owner_type]))
     elif f.kind == "gpx" and have.gpx >= MAX_ROUTES:
-        raise Problem(422, "too_many_routes", f"Höchstens {MAX_ROUTES} Strecken")
+        raise Problem(422, "too_many_routes", say("detail.max_routes", "Höchstens {max} Strecken", max=MAX_ROUTES))
     elif cmd.owner_type == "news_post" and f.kind == "image" and have.img >= MAX_NEWS_IMAGES:
-        raise Problem(422, "too_many_images", f"Höchstens {MAX_NEWS_IMAGES} Bilder")
+        raise Problem(422, "too_many_images", say("detail.max_images", "Höchstens {max} Bilder", max=MAX_NEWS_IMAGES))
     conn.execute(text("""INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name, width,
                                                  height, has_preview, sort, created_by)
                          VALUES (:id, :f, :t, :o, :k, :m, :s, :n, :w, :h, :p, :sort, :by)"""),

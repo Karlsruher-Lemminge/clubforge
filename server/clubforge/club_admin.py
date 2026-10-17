@@ -22,7 +22,7 @@ from . import authz, svg
 from .auth import CurrentPrincipal
 from .club_config import audit
 from .db import engine, tx
-from .errors import Problem
+from .errors import Problem, phrase, say
 from .ids import stable, uuid7
 from .outbox import emit
 
@@ -47,7 +47,7 @@ def _row(conn: Connection, table: str, rid: UUID, cols: str) -> dict:
 def _unique(conn: Connection, table: str, name: str, rid: UUID) -> None:
     if conn.execute(text(f"SELECT 1 FROM {table} WHERE lower(name) = lower(:n) AND id <> :id"),
                     {"n": name, "id": rid}).first():
-        raise Problem(409, "name_taken", f"„{name}“ gibt es schon")
+        raise Problem(409, "name_taken", say("detail.name_taken", "„{name}“ gibt es schon", name=name))
 
 
 # ---------------------------------------------------------------- Abteilungen (F-ADM-01)
@@ -175,7 +175,7 @@ def member_set_roles(conn: Connection, actor: UUID, cmd: MemberRoles) -> dict:
     known = {str(r) for r in conn.execute(text("SELECT id FROM club_role WHERE id = ANY(:r)"),
                                           {"r": roles}).scalars()}
     if missing := [r for r in roles if r not in known]:
-        raise Problem(422, "invalid_command", f"Unbekannte Rolle {missing[0]}")
+        raise Problem(422, "invalid_command", say("detail.unknown_role", "Unbekannte Rolle {role}", role=missing[0]))
     before = sorted(str(r) for r in conn.execute(
         text("SELECT club_role_id FROM cf_admin_member_roles() WHERE member_id = :m"), {"m": cmd.member_id}).scalars())
     if before != roles:
@@ -536,6 +536,16 @@ async def _read_body(request: Request, limit: int) -> bytes:
     return bytes(buf)
 
 
+def _svg_reason(why: str) -> str:
+    """Grund aus `svg.check` in der Sprache der Anfrage; „Element x“ und „Attribut x“ tragen den Namen."""
+    kind, _, name = why.partition(" ")
+    if kind == "Element" and name:
+        return say("detail.svg_element", "Element {name}", name=name)
+    if kind == "Attribut" and name:
+        return say("detail.svg_attribute", "Attribut {name}", name=name)
+    return phrase(why)
+
+
 @router.post("/admin/assets", status_code=201)
 async def upload_asset(request: Request, p: CurrentPrincipal) -> dict:
     """Logo oder Favicon hochladen (Rohdaten im Body, höchstens 512 KB). Die Marke verweist danach per `sha256` darauf
@@ -548,8 +558,10 @@ async def upload_asset(request: Request, p: CurrentPrincipal) -> dict:
     ctype = sniff(data)
     if ctype is None:
         why = svg.check(data) if b"<svg" in data[:4096].lower() else None
-        raise Problem(415, "unsupported_type", f"SVG nicht angenommen ({why}); bitte als einfaches SVG ohne Skripte, "
-                      "Editor-Daten und Verweise nach außen exportieren oder als PNG" if why else
+        raise Problem(415, "unsupported_type",
+                      say("detail.svg_rejected", "SVG nicht angenommen ({why}); bitte als einfaches SVG ohne Skripte, "
+                          "Editor-Daten und Verweise nach außen exportieren oder als PNG",
+                          why=_svg_reason(why)) if why else
                       "Bitte ein Bild als PNG, JPEG, WebP, SVG (ohne Skripte) oder ICO")
     sha = hashlib.sha256(data).hexdigest()
     with tx(p.member_id) as conn:

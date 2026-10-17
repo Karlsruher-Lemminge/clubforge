@@ -31,7 +31,7 @@ from . import rudel as rudel_cmds
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import engine, tx
-from .errors import Problem, readable
+from .errors import Problem, readable, say
 from .ids import stable, uuid7
 from .outbox import emit
 
@@ -137,7 +137,8 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
         club_config.require_module(conn, "guests")
     if cmd.guests and (cmd.status != "going" or not occ.allow_guests or len(cmd.guests) > occ.max_guests):
         raise Problem(422, "guests_not_allowed", "Gäste sind hier nicht erlaubt" if not occ.allow_guests
-                      else f"Höchstens {occ.max_guests} Gäste pro Zusage" if cmd.status == "going"
+                      else say("detail.guests_max", "Höchstens {max} Gäste pro Zusage", max=occ.max_guests)
+                      if cmd.status == "going"
                       else "Gäste gibt es nur mit „Dabei“")
     deadline = occ.start_at - timedelta(minutes=occ.rsvp_deadline_min)
     after_deadline = datetime.now(UTC) >= deadline

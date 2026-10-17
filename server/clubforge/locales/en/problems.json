@@ -247,5 +247,20 @@
   "Token abgelaufen": "Token expired",
   "Token widerrufen": "Token revoked",
   "Bitte ein Bild als PNG, JPEG, WebP, SVG (ohne Skripte) oder ICO": "Please use an image as PNG, JPEG, WebP, SVG (without scripts) or ICO",
-  "Eine Angabe fehlt oder passt nicht. Bitte prüfe die Eingaben.": "Something is missing or does not fit. Please check your entries."
+  "Eine Angabe fehlt oder passt nicht. Bitte prüfe die Eingaben.": "Something is missing or does not fit. Please check your entries.",
+  "Kein aktives Mitglied mit dieser Adresse gefunden": "No active member found with this address",
+  "Adresse passt auf mehrere Mitglieder": "This address matches several members",
+  "Mitgliedschaft nicht aktiv": "Membership not active",
+  "Für dieses Mitglied ist schon eine andere Anmeldung hinterlegt": "A different login is already linked to this member",
+  "Ungültige Adresse": "Invalid address",
+  "Nur http(s)": "Only http(s)",
+  "Nur https auf Port 443": "Only https on port 443",
+  "Private oder reservierte Adresse": "Private or reserved address",
+  "Kein öffentlicher Hostname": "Not a public hostname",
+  "Verarbeitungsanweisung": "processing instruction",
+  "kein gültiges SVG ohne DOCTYPE und Entitäten": "not a valid SVG without DOCTYPE and entities",
+  "kein SVG-Wurzelelement": "no SVG root element",
+  "unerlaubter Knoten": "node not allowed",
+  "Stilangabe mit Verweis nach außen": "style with an external reference",
+  "Verweis nach außen": "external reference"
 }

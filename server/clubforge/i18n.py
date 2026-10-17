@@ -36,22 +36,29 @@ _load()
 
 
 def pick(tag: str | None, default: str = "de") -> str:
-    """Erstes `en…` oder `de…` aus Accept-Language. `*` wird übersprungen, sonst `default`."""
+    """Bevorzugte bekannte Sprache aus Accept-Language: nach `q` (ohne Angabe 1), bei Gleichstand die Reihenfolge.
+    `*` und `q=0` zählen nicht, sonst `default`."""
     if not tag:
         return default
-    for part in tag.split(","):
-        token = part.split(";", 1)[0].strip().lower()
-        if not token or token == "*":
-            continue
-        if token.startswith("en"):
-            return "en"
-        if token.startswith("de"):
-            return "de"
-    return default
+    ranked: list[tuple[float, int, str]] = []
+    for i, part in enumerate(tag.split(",")):
+        token, *params = (x.strip() for x in part.split(";"))
+        q = 1.0
+        for param in params:
+            if param.lower().startswith("q="):
+                try:
+                    q = float(param[2:])
+                except ValueError:
+                    q = 0.0
+        lang = token.lower()[:2]
+        if q > 0 and lang in ("de", "en"):
+            ranked.append((-q, i, lang))
+    return min(ranked)[2] if ranked else default
 
 
 def member_locale(conn: Connection, member_id) -> str:
-    """Festlegung der Person. NULL oder fehlende Zeile: Deutsch (die App folgt bis dahin dem Gerät)."""
+    """Festlegung der Person. NULL oder fehlende Zeile: Deutsch. Die App legt Englisch nach dem ersten Sync selbst fest,
+    wenn sie englisch läuft (`locale-sync.tsx`); Deutsch bleibt ohne Eintrag."""
     row = conn.execute(text("SELECT locale FROM member_setting WHERE member_id = :m"), {"m": member_id}).first()
     if row and row[0] in ("de", "en"):
         return row[0]
@@ -79,6 +86,11 @@ def _fill(template: str, vars: dict) -> str:
         return m.group(0)
 
     return _VAR.sub(sub, template)
+
+
+def fill(template: str, **vars: object) -> str:
+    """Platzhalter ohne Nachschlagen einsetzen (für Vorlagen, die schon andere Platzhalter aufgelöst haben)."""
+    return _fill(template, vars)
 
 
 def _render(node, vars: dict, key: str) -> str:

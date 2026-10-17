@@ -51,7 +51,7 @@ from . import audit, authz, club_config
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import engine, tx
-from .errors import Problem
+from .errors import Problem, say_group
 from .ids import stable
 
 log = logging.getLogger("clubforge.gcal")
@@ -611,7 +611,7 @@ def put_config(body: ConfigIn, p: CurrentPrincipal) -> dict:
 def add_target(body: TargetIn, p: CurrentPrincipal) -> dict:
     with _admin(p) as conn:
         if body.rudel_id and not conn.execute(text("SELECT 1 FROM rudel WHERE id = :r"), {"r": body.rudel_id}).first():
-            raise Problem(422, "invalid_target", f"{settings.club.group.one} unbekannt")
+            raise Problem(422, "invalid_target", say_group("detail.group_unknown", "{one} unbekannt"))
         if body.department_id and not conn.execute(text("SELECT 1 FROM department WHERE id = :d"),
                                                    {"d": body.department_id}).first():
             raise Problem(422, "invalid_target", "Unbekannte Abteilung")
