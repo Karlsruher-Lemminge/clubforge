@@ -4,12 +4,12 @@
  * (expo-secure-store). Rotation ist strikt single-flight: Eine doppelt benutzte Rotation gilt als Diebstahl
  * und beendet die Sitzung (Reuse-Detection).
  */
-import { type AccessToken, type ClubManifest, nativeRedirectUri } from '@clubforge/core';
+import { type AccessToken, type ClubManifest, nativeRedirectMatches, nativeRedirectUri } from '@clubforge/core';
 import * as AuthSession from 'expo-auth-session';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
-import { Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 
 import { refreshKey } from '../clubs/keys';
 import { APP_VERSION } from '../config';
@@ -17,6 +17,99 @@ import { loginErrorText } from './messages';
 import { type AuthClient, type AuthTarget, fetchJson } from './types';
 
 WebBrowser.maybeCompleteAuthSession();
+
+/**
+ * Android hat keine `ASWebAuthenticationSession`. Die Polyfill von expo-web-browser verlangt, dass die
+ * gelieferte Adresse mit der angeforderten beginnt. Android macht aus `org.clubforge.app:/oauth/…` aber
+ * `org.clubforge.app://oauth/…`, der Vergleich scheitert, die Anmeldung gilt als Abbruch. Deshalb warten
+ * wir hier selbst und behandeln die Schrägstriche gleich. Die an Zitadel geschickte Rückleitung bleibt
+ * die Form mit einem Schrägstrich (SPEC-plattform § 5.2). iOS bleibt bei `promptAsync`.
+ */
+const ANDROID_RETURN_GRACE_MS = 1500;
+let androidAuthOpen = false;
+
+async function promptOnAndroid(
+  request: AuthSession.AuthRequest,
+  discovery: AuthSession.DiscoveryDocument,
+): Promise<AuthSession.AuthSessionResult> {
+  if (androidAuthOpen) return { type: 'locked' };
+  androidAuthOpen = true;
+  let startUrl: string;
+  try {
+    startUrl = await request.makeAuthUrlAsync(discovery);
+  } catch (err) {
+    androidAuthOpen = false;
+    throw err;
+  }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let leftApp = false;
+    let leftAt = 0;
+    let grace: ReturnType<typeof setTimeout> | null = null;
+    let urlSub: { remove(): void } | null = null;
+    let appSub: { remove(): void } | null = null;
+
+    const stop = () => {
+      if (grace) clearTimeout(grace);
+      grace = null;
+      urlSub?.remove();
+      appSub?.remove();
+      urlSub = null;
+      appSub = null;
+      androidAuthOpen = false;
+    };
+    const finish = (result: AuthSession.AuthSessionResult) => {
+      if (settled) return;
+      settled = true;
+      stop();
+      resolve(result);
+    };
+    const accept = (url: string): boolean => {
+      if (settled || !nativeRedirectMatches(url, request.redirectUri)) return false;
+      const parsed = request.parseReturnUrl(url);
+      // Eine alte Rückleitung (anderer state) ist nicht diese Anmeldung.
+      if (parsed.type === 'error' && parsed.error?.code === 'state_mismatch') return false;
+      finish(parsed);
+      return true;
+    };
+
+    urlSub = Linking.addEventListener('url', ({ url }) => {
+      accept(url);
+    });
+    appSub = AppState.addEventListener('change', (next) => {
+      if (next === 'background' || next === 'inactive') {
+        if (!leftApp) leftAt = Date.now();
+        leftApp = true;
+        if (grace) clearTimeout(grace);
+        grace = null;
+        return;
+      }
+      // Kurzes inactive/active beim Öffnen des Tabs ist noch nicht die Rückkehr.
+      if (next !== 'active' || !leftApp || settled || grace || Date.now() - leftAt < 400) return;
+      // Die Adresse kann knapp nach dem Vordergrund ankommen; sofort abbrechen würde sie verlieren.
+      grace = setTimeout(() => {
+        void (async () => {
+          let initial: string | null = null;
+          try {
+            initial = await Linking.getInitialURL();
+          } catch {
+            initial = null;
+          }
+          if (settled) return;
+          if (initial && accept(initial)) return;
+          finish({ type: 'cancel' });
+        })();
+      }, ANDROID_RETURN_GRACE_MS);
+    });
+
+    WebBrowser.openBrowserAsync(startUrl).catch((err: unknown) => {
+      if (settled) return;
+      settled = true;
+      stop();
+      reject(err instanceof Error ? err : new Error(loginErrorText('server_unavailable')));
+    });
+  });
+}
 
 interface NativeSession extends AccessToken {
   refresh_token: string;
@@ -111,8 +204,12 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
         usePKCE: true,
         extraParams: { nonce, prompt: 'login' },
       });
-      // Ephemere Sitzung: der Login-Dialog teilt keine Cookies mit Safari, die SSO-Sitzung bleibt nicht zurück
-      const result = await request.promptAsync(discovery, { preferEphemeralSession: true });
+      // Ephemere Sitzung: der Login-Dialog teilt auf iOS keine Cookies mit Safari, die SSO-Sitzung bleibt nicht zurück.
+      // Android: eigene Warteschleife, siehe promptOnAndroid.
+      const result =
+        Platform.OS === 'android'
+          ? await promptOnAndroid(request, discovery)
+          : await request.promptAsync(discovery, { preferEphemeralSession: true });
       if (result.type === 'error') throw new Error(loginErrorText('oidc_error'));
       if (result.type !== 'success') return null; // abgebrochen: keine Meldung
       const tokens = await AuthSession.exchangeCodeAsync(

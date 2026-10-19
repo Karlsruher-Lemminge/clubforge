@@ -360,3 +360,34 @@ export function clubDbFilename(club: Pick<ClubEntry, 'host' | 'legacy_db'>, memb
 export function nativeRedirectUri(club: Pick<ClubEntry, 'host' | 'manifest'>): string {
   return club.manifest?.auth.redirect_uri_native ?? `org.clubforge.app:/oauth/${club.host.split(':')[0]}`;
 }
+
+/**
+ * Schema, ein Schrägstrich, Pfad. Android macht aus der hinterlegten Form `scheme:/oauth/…`
+ * beim Öffnen `scheme://oauth/…` (der Host wird `oauth`); verglichen wird beides gleich.
+ * Query und Fragment fallen weg, sie gehören nicht zur Identität der Rückleitung.
+ */
+function canonicalNativeUrl(url: string): string {
+  const bare = url.trim().split('#')[0].split('?')[0];
+  const collapsed = bare.replace(/^([a-z][a-z0-9+.-]*:)\/+/i, (_, scheme: string) => `${scheme.toLowerCase()}/`);
+  return collapsed.replace(/\/+$/, '');
+}
+
+/** OAuth-Rückleitung der App, egal wie viele Schrägstriche das System nach dem Schema setzt. */
+export function isNativeAuthCallback(url: string): boolean {
+  return /^org\.clubforge\.app:\/oauth\/[^/]+$/.test(canonicalNativeUrl(url));
+}
+
+/** Ob `received` genau die angeforderte Rückleitung ist (Host muss stimmen, Schrägstriche nicht). */
+export function nativeRedirectMatches(received: string, redirectUri: string): boolean {
+  if (!isNativeAuthCallback(received) || !isNativeAuthCallback(redirectUri)) return false;
+  return canonicalNativeUrl(received) === canonicalNativeUrl(redirectUri);
+}
+
+/**
+ * Ziel für den Router. Die Rückleitung ist keine Seite: zur Laufzeit bleibt der aktuelle
+ * Bildschirm (die Anmeldung liest die Adresse selbst), beim Kaltstart die Startseite.
+ */
+export function nativeAuthRoute(path: string, initial: boolean): string | null {
+  if (!isNativeAuthCallback(path)) return path;
+  return initial ? '/' : null;
+}

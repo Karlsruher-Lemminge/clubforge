@@ -12,6 +12,9 @@ import {
   emptyClubList,
   hostKey,
   manifestUrl,
+  isNativeAuthCallback,
+  nativeAuthRoute,
+  nativeRedirectMatches,
   nativeRedirectUri,
   normalizeHost,
   parseManifest,
@@ -370,5 +373,24 @@ describe('Dateinamen und Rückleitung', () => {
     const club = { host: 'rcb.example.org', manifest: parseManifest(raw(), '0.1.0') };
     expect(nativeRedirectUri(club)).toBe('org.clubforge.app:/oauth/rcb.example.org');
     expect(nativeRedirectUri({ host: 'bau.example.org:8443', manifest: null })).toBe('org.clubforge.app:/oauth/bau.example.org');
+  });
+
+  it('erkennt die Rückleitung auch mit den Schrägstrichen von Android', () => {
+    const want = 'org.clubforge.app:/oauth/bau.example.org';
+    expect(nativeRedirectMatches('org.clubforge.app:/oauth/bau.example.org?code=x&state=y', want)).toBe(true);
+    expect(nativeRedirectMatches('org.clubforge.app://oauth/bau.example.org?code=x&state=y', want)).toBe(true);
+    expect(nativeRedirectMatches('org.clubforge.app:///oauth/bau.example.org#z', want)).toBe(true);
+    expect(nativeRedirectMatches('ORG.CLUBFORGE.APP://oauth/bau.example.org', want)).toBe(true);
+    expect(nativeRedirectMatches('org.clubforge.app://oauth/andere.example.org?code=x', want)).toBe(false);
+    expect(nativeRedirectMatches('org.clubforge.app://oauth/bau.example.org.evil?code=x', want)).toBe(false);
+    expect(nativeRedirectMatches('org.clubforge.app://join?host=bau.example.org', want)).toBe(false);
+    expect(nativeRedirectMatches('https://bau.example.org/oauth/bau.example.org', want)).toBe(false);
+    expect(isNativeAuthCallback('org.clubforge.app://oauth/bau.karlsruher-lemminge.de?code=x&state=y')).toBe(true);
+    expect(isNativeAuthCallback('org.clubforge.app://join?host=bau.example.org')).toBe(false);
+    expect(nativeAuthRoute('org.clubforge.app://oauth/bau.example.org?code=x&state=y', false)).toBeNull();
+    expect(nativeAuthRoute('org.clubforge.app://oauth/bau.example.org?code=x', true)).toBe('/');
+    expect(nativeAuthRoute('org.clubforge.app://join?host=bau.example.org', false)).toBe(
+      'org.clubforge.app://join?host=bau.example.org',
+    );
   });
 });

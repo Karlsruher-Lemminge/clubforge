@@ -25,6 +25,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   OpenTofu; alles im Browser, ohne Passwörter. Dazu eine Installationsanleitung (`anleitung/`), Kopieren-Knöpfe an allen
   Befehlen, ein einheitliches Menü und ein überarbeiteter Vergleich. Die Seite liefert `cloud-init.yaml` neben `install.sh` aus.
 
+### Behoben
+- **Anmeldung auf Android:** Die Rückkehr aus dem Browser öffnet wieder die App. Bisher erschien „Seite nicht gefunden“
+  und die Anmeldung brach ab.
+
 ## [0.2.1] - 2026-10-16
 
 ### Hinzugefügt
