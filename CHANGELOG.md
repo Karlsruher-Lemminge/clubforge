@@ -28,6 +28,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Behoben
 - **Anmeldung auf Android:** Die Rückkehr aus dem Browser öffnet wieder die App. Bisher erschien „Seite nicht gefunden“
   und die Anmeldung brach ab.
+- **Termin anlegen:** Über dem grauen „Anlegen“ steht, was noch fehlt (Titel, Tag, Uhrzeit, Ende oder eine Gruppe).
+  Liegt das Ende nicht nach dem Beginn, geht keine Vorschau mehr an den Server; bisher blieb davon nur ein roter
+  Fehler `422` in der Konsole.
 
 ## [0.2.1] - 2026-10-16
 

@@ -197,15 +197,32 @@ export function EventForm({
   const setEnd = (date: string, time: string) => {
     if (startOk && isDateValue(date) && isTime(time)) set('duration_min', minutesBetween({ date: v.date, time: v.time }, { date, time }));
   };
+  // `<= 0` lässt NaN durch (NaN <= 0 ist falsch); JSON würde daraus null und der Server 422.
   let endError: string | null = null;
-  if (v.duration_min <= 0) endError = tr('calendar.endAfterStart');
+  if (!(v.duration_min > 0)) endError = tr('calendar.endAfterStart');
   else if (v.duration_min > MAX_DURATION) endError = tr('calendar.maxDays');
   const untilInvalid = v.repeat.kind !== 'none' && v.repeat.end === 'until' && (!isDateValue(v.repeat.until) || v.repeat.until < v.date);
   const untilError = untilInvalid ? tr('calendar.untilError') : null;
-  const valid = v.title.trim() && startOk && !endError && !untilError && (v.visibility !== 'rudel' || v.rudel_ids.length > 0);
+  // Sichtbarkeit „Gruppe“ ohne Auswahl lässt der Server nicht zu; ohne Hinweis bleibt „Anlegen“ stumm grau.
+  let blockReason: string | null = null;
+  if (!v.title.trim()) blockReason = tr('calendar.needTitle');
+  else if (!isDateValue(v.date)) blockReason = tr('calendar.pickDay');
+  else if (!isTime(v.time)) blockReason = tr('calendar.pickTime');
+  else if (endError) blockReason = endError;
+  else if (untilError) blockReason = untilError;
+  else if (v.visibility === 'rudel' && v.rudel_ids.length === 0) {
+    blockReason = myRudel.length === 0 ? tr('calendar.groupsPending', { other: g.other }) : tr('calendar.needGroup', { group: g.a.acc });
+  }
+  const valid = blockReason == null;
 
   useEffect(() => {
-    if (!isDateValue(v.date) || !isTime(v.time)) return;
+    // Dauer außerhalb 1…14 Tage und ein ungültiges Serienende lehnt preview-rule mit 422 ab. Der Hinweis steht
+    // schon am Formular; die Anfrage würde nur die Konsole rot färben.
+    const untilBad = v.repeat.kind !== 'none' && v.repeat.end === 'until' && (!isDateValue(v.repeat.until) || v.repeat.until < v.date);
+    if (!isDateValue(v.date) || !isTime(v.time) || !(v.duration_min > 0) || v.duration_min > MAX_DURATION || untilBad) {
+      setPreview((p) => (p.length ? [] : p));
+      return;
+    }
     const f = toFields(v);
     const id = setTimeout(() => {
       auth
@@ -378,9 +395,16 @@ export function EventForm({
         <MemberPicker label={tr('calendar.searchResponsibles')} selected={v.responsible_ids} onChange={(ids) => set('responsible_ids', ids)} testID="ev-responsibles" />
       </Section>
 
-      <View style={wrap}>
-        <Button testID="ev-submit" label={submitLabel} disabled={!valid} onPress={() => onSubmit(v)} />
-        <Button kind="secondary" label={tr('common.cancel')} onPress={onCancel} />
+      <View style={{ gap: 8 }}>
+        {blockReason ? (
+          <Text testID="ev-block" style={{ fontSize: FS.sm, color: t.danger }}>
+            {blockReason}
+          </Text>
+        ) : null}
+        <View style={wrap}>
+          <Button testID="ev-submit" label={submitLabel} disabled={!valid} onPress={() => onSubmit(v)} />
+          <Button kind="secondary" label={tr('common.cancel')} onPress={onCancel} />
+        </View>
       </View>
     </View>
   );
