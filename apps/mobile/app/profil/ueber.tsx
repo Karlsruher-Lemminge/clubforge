@@ -6,10 +6,12 @@ import { APP_BUILD, APP_VERSION, LICENSE_NAME, PROJECT_URL, SOURCE_URL } from '.
 import { useClubs } from '../../src/clubs/context';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { ClubforgeMark } from '../../src/ui/brand';
+import { useBranding } from '../../src/clubs/branding';
+import { ClubforgeMark, LogoImage } from '../../src/ui/brand';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import { Button, DetailScreen, Group, ListRow, Section, Text } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { Button, DetailScreen, Text } from '../../src/ui/kit';
+import { MenuRow } from '../../src/ui/profile-kit';
+import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface ServerVersion {
   version: string;
@@ -24,6 +26,7 @@ export default function About() {
   const { t: tr } = useI18n();
   const { auth } = useSession();
   const { active, requiredApp } = useClubs();
+  const brand = useBranding();
   const [server, setServer] = useState<ServerVersion | null>(null);
   const [unreachable, setUnreachable] = useState(false);
 
@@ -44,46 +47,56 @@ export default function About() {
   const serverTitle = active ? tr('profile.about.serverOf', { name: active.manifest?.club.name ?? active.host }) : tr('profile.about.server');
   const serverHint = unreachable ? (cached ? tr('profile.about.unreachableCached') : tr('profile.about.unreachable')) : active?.host;
 
+  const club = active?.manifest?.club.name ?? null;
+  const versionText = { fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: accentText(t) } as const;
+
   return (
     <DetailScreen testID="about-page" title={tr('profile.aboutOpen')} back="/profil">
-      <View style={{ maxWidth: 720, gap: 20 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <ClubforgeMark size={44} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>clubforge</Text>
-            <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.about.slogan')}</Text>
+      <View style={{ maxWidth: 720, width: '100%', gap: 20 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 8 }}>
+          {club && brand.logo ? (
+            <View style={{ width: 64, height: 64, borderRadius: RADIUS, backgroundColor: t.navy, alignItems: 'center', justifyContent: 'center' }}>
+              <LogoImage uri={brand.logo} size={54} />
+            </View>
+          ) : (
+            <ClubforgeMark size={56} />
+          )}
+          <View style={{ flex: 1, gap: 6 }}>
+            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text }}>{club ?? 'clubforge'}</Text>
+            <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 20 }}>
+              {club ? `${tr('profile.about.poweredBy')} ${tr('profile.about.slogan')}` : tr('profile.about.slogan')}
+            </Text>
           </View>
         </View>
 
         {needUpdate ? (
-          <Text testID="about-update" accessibilityRole="alert" style={{ fontSize: FS.md, color: t.danger, fontWeight: '700' }}>
-            {tr('profile.about.update', { min: needUpdate })}
-          </Text>
+          <View testID="about-update" accessibilityRole="alert" style={{ padding: 12, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, borderColor: t.signal }}>
+            <Text style={{ fontSize: FS.md - 1, color: t.text, lineHeight: 21 }}>{tr('profile.about.update', { min: needUpdate })}</Text>
+          </View>
         ) : null}
 
-        <Section title={tr('profile.about.versions')} testID="about-versions">
-          <Group>
-            <ListRow testID="about-app-version" title={tr('profile.about.app')} trailing={<Text selectable style={{ color: t.muted, fontSize: FS.md }}>{withBuild(APP_VERSION, APP_BUILD)}</Text>} />
-            <ListRow
-              testID="about-server-version"
-              title={serverTitle}
-              subtitle={serverHint}
-              trailing={<Text selectable style={{ color: t.muted, fontSize: FS.md }}>{serverText}</Text>}
-            />
-          </Group>
-        </Section>
+        <View testID="about-versions">
+          <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted, marginBottom: 4 }}>
+            {tr('profile.about.versions')}
+          </Text>
+          <MenuRow testID="about-app-version" title={tr('profile.about.app')} trailing={<Text selectable style={versionText}>{withBuild(APP_VERSION, APP_BUILD)}</Text>} />
+          <MenuRow testID="about-server-version" title={serverTitle} hint={serverHint} trailing={<Text selectable style={versionText}>{serverText}</Text>} />
+        </View>
 
-        <Section title={tr('profile.about.licenseTitle')} testID="about-license">
-          <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('profile.about.license', { license: LICENSE_NAME })}</Text>
+        <View testID="about-license" style={{ gap: 10 }}>
+          <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
+            {tr('profile.about.licenseTitle')}
+          </Text>
+          <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 22 }}>{tr('profile.about.license', { license: LICENSE_NAME })}</Text>
           {SOURCE_URL ? (
-            <Button testID="about-source" kind="secondary" label={tr('profile.about.source')} onPress={() => void Linking.openURL(SOURCE_URL)} />
+            <Button testID="about-source" kind="secondary" style={{ minHeight: 48 }} label={tr('profile.about.source')} onPress={() => void Linking.openURL(SOURCE_URL)} />
           ) : (
-            <Text testID="about-source-soon" style={{ fontSize: FS.md, color: t.muted }}>
+            <Text testID="about-source-soon" style={{ fontSize: FS.md - 1, color: t.text }}>
               {tr('profile.about.sourceSoon')}
             </Text>
           )}
-          <Button testID="about-site" kind="secondary" label={tr('profile.about.site')} onPress={() => void Linking.openURL(PROJECT_URL)} />
-        </Section>
+          <Button testID="about-site" kind="secondary" style={{ minHeight: 48 }} label={tr('profile.about.site')} onPress={() => void Linking.openURL(PROJECT_URL)} />
+        </View>
       </View>
     </DetailScreen>
   );

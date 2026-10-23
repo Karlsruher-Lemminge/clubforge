@@ -1,4 +1,4 @@
-/** Profilbild hochladen und entfernen (F-MEM-04). Ohne Bild zeigt `Avatar` die Initialen auf der Vereinsfarbe (AK2). */
+/** Profilbild hochladen und entfernen (F-MEM-04), als Zeile oben in „Mein Profil“. Ohne Bild zeigt `Avatar` die Initialen auf der Vereinsfarbe (AK2). */
 import { ACCEPT_IMAGES, addAttachments, dropAttachmentLocal } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useState } from 'react';
@@ -12,7 +12,7 @@ import { runOnline } from '../online';
 import { useMe, useSession } from '../session';
 import { StagedList } from './attachments';
 import { FS } from './fonts';
-import { Avatar, Button, Card, Text } from './kit';
+import { Avatar, Button, Text } from './kit';
 import { useTheme } from './theme';
 
 export function ProfilePhoto({ name, color }: { name?: string | null; color?: string | null }) {
@@ -48,13 +48,13 @@ export function ProfilePhoto({ name, color }: { name?: string | null; color?: st
   const message = error === 'onlyImage' ? tr('profile.photo.onlyImage') : error ? showError(error) : null;
 
   return (
-    <Card testID="profile-photo">
-      <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
-        {tr('profile.photo.title')}
-      </Text>
+    <View testID="profile-photo" style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Avatar id={me} name={name} color={color} size={72} />
-        <View style={{ flex: 1, gap: 8 }}>
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>
+            {tr('profile.photo.title')}
+          </Text>
           <Text style={{ fontSize: FS.sm, color: t.muted }}>{photo ? tr('profile.photo.with') : tr('profile.photo.without')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Button testID="profile-photo-upload" kind="secondary" label={photo ? tr('profile.photo.change') : tr('profile.photo.upload')} disabled={uploads.busy} onPress={() => void change()} />
@@ -68,6 +68,6 @@ export function ProfilePhoto({ name, color }: { name?: string | null; color?: st
           {message}
         </Text>
       ) : null}
-    </Card>
+    </View>
   );
 }

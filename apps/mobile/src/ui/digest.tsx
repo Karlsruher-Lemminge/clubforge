@@ -7,8 +7,9 @@ import { useAllTerms } from '../club-config';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
-import { Chip, Section, Text } from './kit';
-import { useTheme } from './theme';
+import { Text } from './kit';
+import { ChoiceGrid } from './profile-kit';
+import { accentText, useTheme } from './theme';
 
 /** Eigene Einstellungen aus `member_setting`; ohne Zeile die Standardwerte des Servers. */
 export function useMySetting(): { digest: DigestFrequency; onboardedAt: string | null; loaded: boolean } {
@@ -25,19 +26,22 @@ export function DigestChoice({ title }: { title?: string }) {
   const { t: tr } = useI18n();
   const { digest } = useMySetting();
   const terms = useAllTerms();
-  const options: { key: DigestFrequency; label: string }[] = [
-    { key: 'daily', label: tr('profile.digest.daily') },
-    { key: 'weekly', label: tr('profile.digest.weekly') },
-    { key: 'off', label: tr('profile.digest.off') },
-  ];
+  const heading = title ?? tr('profile.digest.title');
   return (
-    <Section title={title ?? tr('profile.digest.title')} testID="digest">
-      <Text style={{ fontSize: FS.sm, color: t.muted }}>{fmtTerms(tr('profile.digest.body'), terms.group, terms)}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {options.map((o) => (
-          <Chip key={o.key} testID={`digest-${o.key}`} label={o.label} selected={digest === o.key} onPress={() => void setDigest(db, me, o.key)} />
-        ))}
-      </View>
-    </Section>
+    <View testID="digest" style={{ gap: 8 }}>
+      <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
+        {heading}
+      </Text>
+      <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{fmtTerms(tr('profile.digest.body'), terms.group, terms)}</Text>
+      <ChoiceGrid<DigestFrequency>
+        label={heading}
+        value={digest}
+        onChange={(k) => void setDigest(db, me, k)}
+        options={(['daily', 'weekly', 'off'] as const).map((k) => ({ key: k, label: tr(`profile.digest.${k}`), testID: `digest-${k}` }))}
+      />
+      <Text testID="digest-note" style={{ fontSize: FS.sm, color: accentText(t) }}>
+        {tr(`profile.digest.note.${digest}`)}
+      </Text>
+    </View>
   );
 }

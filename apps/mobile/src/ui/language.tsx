@@ -1,27 +1,35 @@
-/** Sprachwahl im Profil. Die testIDs bleiben, auch wenn der Rest des Profils übersetzt wird. */
+/** Sprachwahl im Profil, als Zeile unter „Einstellungen“. Die testIDs bleiben, auch wenn der Rest des Profils übersetzt wird. */
 import type { Locale } from '@clubforge/core';
+import * as L from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { useI18n } from '../i18n';
-import { Group, Segmented, Text } from './kit';
+import { FS } from './fonts';
+import type { IconType } from './icons';
+import { Segmented, Text } from './kit';
+import { IconTile } from './profile-kit';
 import { useTheme } from './theme';
+
+const Languages = L.Languages as unknown as IconType;
 
 export function LanguageSwitch() {
   const theme = useTheme();
   const { locale, chooseLocale, t: tr } = useI18n();
   return (
-    <Group testID="profile-language">
-      <View style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 10 }}>
-        <Text style={{ fontWeight: '700', color: theme.text }}>{tr('language.title')}</Text>
-        <Segmented<Locale>
-          value={locale}
-          onChange={chooseLocale}
-          options={[
-            { key: 'de', label: tr('language.de'), testID: 'profile-language-de' },
-            { key: 'en', label: tr('language.en'), testID: 'profile-language-en' },
-          ]}
-        />
-      </View>
-    </Group>
+    <View
+      testID="profile-language"
+      style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 8, minHeight: 56, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.divider }}
+    >
+      <IconTile icon={Languages} />
+      <Text style={{ flexGrow: 1, fontSize: FS.lg - 1, fontWeight: '700', color: theme.text }}>{tr('language.title')}</Text>
+      <Segmented<Locale>
+        value={locale}
+        onChange={chooseLocale}
+        options={[
+          { key: 'de', label: tr('language.de'), testID: 'profile-language-de' },
+          { key: 'en', label: tr('language.en'), testID: 'profile-language-en' },
+        ]}
+      />
+    </View>
   );
 }

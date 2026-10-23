@@ -9,9 +9,9 @@ import { Linking, Platform, View } from 'react-native';
 
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { FS } from '../../src/ui/fonts';
-import { Button, DetailScreen, Group, ListRow, Loading, Section, StatusPill, Text } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { FAMILY, FS } from '../../src/ui/fonts';
+import { Button, DetailScreen, Loading, Tag, Text } from '../../src/ui/kit';
+import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
@@ -72,52 +72,72 @@ export default function MyData() {
     else void Linking.openURL(url);
   };
 
+  const stats: [string, string][] = [
+    [tr('profile.export.statHours'), tr('profile.export.statHoursLabel')],
+    [tr('profile.export.statCount'), tr('profile.export.statCountLabel')],
+    [tr('profile.export.statZip'), tr('profile.export.statZipLabel')],
+  ];
+
   return (
     <DetailScreen testID="my-data" title={tr('profile.export.title')} back="/profil">
-      <View style={{ maxWidth: 720, gap: 20 }}>
-        <Section title={tr('profile.export.section')}>
-          <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('profile.export.body')}</Text>
-          <Button testID="export-start" label={tr('profile.export.start')} disabled={busy || pending} onPress={() => void start()} />
-          {error ? (
-            <Text testID="export-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>
-              {showError(error)}
-            </Text>
-          ) : null}
-        </Section>
-        <Section title={tr('profile.export.yours')}>
+      <View style={{ maxWidth: 720, width: '100%', gap: 18 }}>
+        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: 34, lineHeight: 36, color: t.text }}>
+          {tr('profile.export.headline')}
+        </Text>
+        <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{tr('profile.export.body')}</Text>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {stats.map(([big, small]) => (
+            <View key={small} style={{ flex: 1, padding: 10, gap: 2, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>
+              <Text style={{ fontFamily: FAMILY.display, fontSize: 26, lineHeight: 28, color: accentText(t) }}>{big}</Text>
+              <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{small}</Text>
+            </View>
+          ))}
+        </View>
+
+        <Button testID="export-start" style={{ minHeight: 52 }} label={tr('profile.export.start')} disabled={busy || pending} onPress={() => void start()} />
+        {pending ? <Text style={{ fontSize: FS.md - 1, color: accentText(t), lineHeight: 21 }}>{tr('profile.export.pending')}</Text> : null}
+        {error ? (
+          <Text testID="export-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>
+            {showError(error)}
+          </Text>
+        ) : null}
+
+        <View>
+          <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted, marginBottom: 4 }}>
+            {tr('profile.export.yours')}
+          </Text>
           {jobs === null ? (
             <Loading />
           ) : !jobs.length ? (
-            <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.export.empty')}</Text>
+            <Text style={{ fontSize: FS.md - 1, color: t.muted, marginTop: 8 }}>{tr('profile.export.empty')}</Text>
           ) : (
-            <Group testID="export-list">
+            <View testID="export-list">
               {jobs.map((j) => (
-                <ListRow
-                  key={j.id}
-                  testID={`export-${j.status}`}
-                  chevron={false}
-                  title={tr('profile.export.row', { when: whenLabel(tr, j.created_at, locale) })}
-                  subtitle={
-                    j.status === 'ready'
-                      ? tr('profile.export.readyMeta', {
+                <View key={j.id} testID={`export-${j.status}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.divider }}>
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{tr('profile.export.row', { when: whenLabel(tr, j.created_at, locale) })}</Text>
+                    {j.status === 'ready' ? (
+                      <Text style={{ fontSize: FS.sm, color: t.muted }}>
+                        {tr('profile.export.readyMeta', {
                           size: j.size == null ? '–' : fmtBytes(j.size, locale),
                           until: whenLabel(tr, j.expires_at, locale),
-                        })
-                      : undefined
-                  }
-                  trailing={
-                    j.download_url ? (
-                      <Button testID="export-download" kind="secondary" label={tr('profile.export.download')} onPress={() => download(j)} />
-                    ) : (
-                      <StatusPill label={tr(`profile.exportStatus.${j.status}`)} color={j.status === 'failed' ? t.danger : t.muted} />
-                    )
-                  }
-                />
+                        })}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {j.download_url ? (
+                    <Button testID="export-download" label={tr('profile.export.download')} onPress={() => download(j)} />
+                  ) : (
+                    <Tag
+                      label={tr(`profile.exportStatus.${j.status}`)}
+                      tone={j.status === 'failed' ? 'signal' : j.status === 'queued' || j.status === 'running' ? 'dashed' : 'outline'}
+                    />
+                  )}
+                </View>
               ))}
-            </Group>
+            </View>
           )}
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.export.limit')}</Text>
-        </Section>
+        </View>
       </View>
     </DetailScreen>
   );

@@ -3,17 +3,20 @@
  * App: Die Seite erklärt das und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail). Optional
  * mit dem Wunsch, auch die Inhalte eigener Nachrichten zu löschen (Art. 17). Nur online. Später auch unter „Hilfe & Regeln“.
  */
-import { dateLocale, type DeletionRequest, fmtDay } from '@clubforge/core';
+import { dateLocale, type DeletionRequest, fmtDay, fmtTerms } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 
+import { useTerms } from '../../src/clubs/branding';
 import { useClubs } from '../../src/clubs/context';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { FS } from '../../src/ui/fonts';
-import { Button, DetailScreen, Loading, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { FAMILY, FS } from '../../src/ui/fonts';
+import { Check, Download } from '../../src/ui/icons';
+import { Button, DetailScreen, Loading, Tag, Text, TextField } from '../../src/ui/kit';
+import { Panel } from '../../src/ui/profile-kit';
+import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 export default function DeleteAccount() {
   const t = useTheme();
@@ -28,6 +31,7 @@ export default function DeleteAccount() {
   const [error, setError] = useState<unknown>(null);
   const publicPage = active?.manifest?.legal?.account_deletion ?? null;
   const dl = dateLocale(locale);
+  const g = useTerms();
 
   useEffect(() => {
     auth
@@ -69,43 +73,63 @@ export default function DeleteAccount() {
 
   const open = req?.status === 'open';
   const statusLabel = (status: DeletionRequest['status']) => tr(`profile.deletionStatus.${status}`);
+  const steps = [1, 2, 3, 4].map((n) => ({ n, title: tr(`profile.delete.step${n}`), text: fmtTerms(tr(`profile.delete.step${n}Text`), g) }));
   return (
     <DetailScreen testID="delete-account" title={tr('profile.deleteOpen')} back="/profil">
-      <View style={{ maxWidth: 720, gap: 20 }}>
-        <Section title={tr('profile.delete.how')}>
-          <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('profile.delete.body1')}</Text>
-          <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('profile.delete.body2')}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Button kind="secondary" label={tr('profile.exportOpen')} onPress={() => router.push('/profil/daten')} />
-            {publicPage ? <Button kind="secondary" label={tr('profile.delete.more')} onPress={() => void Linking.openURL(publicPage)} /> : null}
-          </View>
-        </Section>
+      <View style={{ maxWidth: 720, width: '100%', gap: 16 }}>
+        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: 34, lineHeight: 36, color: t.text }}>
+          {tr('profile.delete.how')}
+        </Text>
+        <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{tr('profile.delete.intro')}</Text>
+        <View testID="delete-steps">
+          {steps.map((st) => {
+            const done = open && st.n === 1;
+            return (
+              <View key={st.n} style={{ flexDirection: 'row', gap: 12, paddingBottom: 12 }}>
+                <View style={{ width: 30, height: 30, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? t.primary : t.divider }}>
+                  <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, lineHeight: 20, color: done ? t.onPrimary : t.text }}>{String(st.n)}</Text>
+                </View>
+                <View style={{ flex: 1, gap: 2, paddingTop: 3 }}>
+                  <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{st.title}</Text>
+                  <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{st.text}</Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Button kind="secondary" testID="delete-export-open" icon={Download} label={tr('profile.delete.downloadFirst')} onPress={() => router.push('/profil/daten')} />
+          {publicPage ? <Button kind="ghost" label={tr('profile.delete.more')} onPress={() => void Linking.openURL(publicPage)} /> : null}
+        </View>
 
         {req === undefined ? (
           <Loading />
         ) : open ? (
-          <Section title={tr('profile.delete.yours')} testID="delete-request-open">
-            <Text testID="delete-request-status" style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
+          <Panel testID="delete-request-open" style={{ borderWidth: 1, borderColor: t.signal }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Text accessibilityRole="header" style={{ fontSize: FS.lg + 1, fontWeight: '700', color: t.text }}>
+                {tr('profile.delete.yours')}
+              </Text>
+              <Tag tone="signal" label={statusLabel(req.status)} />
+            </View>
+            <Text testID="delete-request-status" style={{ fontSize: FS.md - 1, color: t.text, lineHeight: 21 }}>
               {tr('profile.delete.status', {
                 day: fmtDay(req.created_at, dl),
                 status: statusLabel(req.status),
                 extra: req.erase_messages ? tr('profile.delete.eraseExtra') : '',
               })}
             </Text>
-            <SwitchRow
-              testID="delete-erase"
-              label={tr('profile.delete.erase')}
-              help={tr('profile.delete.eraseHelpOpen')}
-              value={erase}
-              onChange={setErase}
-            />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {erase !== req.erase_messages ? <Button testID="delete-update" label={tr('profile.delete.update')} disabled={busy} onPress={() => void send()} /> : null}
-              <Button testID="delete-withdraw" kind="secondary" label={tr('profile.delete.withdraw')} disabled={busy} onPress={() => void withdraw()} />
+            <EraseBox value={erase} onChange={setErase} help={tr('profile.delete.eraseHelpOpen')} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {erase !== req.erase_messages ? <Button testID="delete-update" style={{ flexGrow: 1 }} label={tr('profile.delete.update')} disabled={busy} onPress={() => void send()} /> : null}
+              <Button testID="delete-withdraw" kind="secondary" style={{ flexGrow: 1 }} label={tr('profile.delete.withdraw')} disabled={busy} onPress={() => void withdraw()} />
             </View>
-          </Section>
+          </Panel>
         ) : (
-          <Section title={tr('profile.delete.form')} testID="delete-request-form">
+          <Panel testID="delete-request-form" style={{ gap: 14 }}>
+            <Text accessibilityRole="header" style={{ fontSize: FS.lg + 1, fontWeight: '700', color: t.text }}>
+              {tr('profile.delete.form')}
+            </Text>
             {req?.status === 'done' ? (
               <Text style={{ fontSize: FS.sm, color: t.muted }}>
                 {tr('profile.delete.done', {
@@ -114,16 +138,10 @@ export default function DeleteAccount() {
                 })}
               </Text>
             ) : null}
-            <SwitchRow
-              testID="delete-erase"
-              label={tr('profile.delete.erase')}
-              help={tr('profile.delete.eraseHelp')}
-              value={erase}
-              onChange={setErase}
-            />
-            <TextField testID="delete-note" label={tr('profile.delete.note')} multiline value={note} onChangeText={setNote} maxLength={1000} />
-            <Button testID="delete-send" label={tr('profile.delete.send')} disabled={busy} onPress={() => void send()} />
-          </Section>
+            <EraseBox value={erase} onChange={setErase} help={tr('profile.delete.eraseHelp')} />
+            <TextField testID="delete-note" label={tr('profile.delete.note')} multiline value={note} onChangeText={setNote} maxLength={1000} style={{ backgroundColor: t.bg }} />
+            <Button testID="delete-send" color={t.signal} style={{ minHeight: 52 }} label={tr('profile.delete.send')} disabled={busy} onPress={() => void send()} />
+          </Panel>
         )}
         {error ? (
           <Text testID="delete-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>
@@ -132,5 +150,40 @@ export default function DeleteAccount() {
         ) : null}
       </View>
     </DetailScreen>
+  );
+}
+
+/** Ankreuzfeld „Auch meine Nachrichten-Inhalte löschen“ (Entwurf: Kästchen mit Haken). */
+function EraseBox({ value, onChange, help }: { value: boolean; onChange: (v: boolean) => void; help: string }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <Pressable
+      testID="delete-erase"
+      onPress={() => onChange(!value)}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: value }}
+      style={(s) => {
+        const st = s as { pressed: boolean; focused?: boolean };
+        return [{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }, st.focused ? focusRing(t) : null, { opacity: st.pressed ? 0.8 : 1 }];
+      }}
+    >
+      <View
+        style={{
+          width: 26,
+          height: 26,
+          borderRadius: RADIUS,
+          alignItems: 'center',
+          justifyContent: 'center',
+          ...(value ? { backgroundColor: t.primary } : { borderWidth: 2, borderColor: t.faint }),
+        }}
+      >
+        {value ? <Check size={16} color={t.onPrimary} strokeWidth={3} /> : null}
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('profile.delete.erase')}</Text>
+        <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{help}</Text>
+      </View>
+    </Pressable>
   );
 }

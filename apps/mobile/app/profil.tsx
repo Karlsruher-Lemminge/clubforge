@@ -1,23 +1,53 @@
-/** Profil: eigenes Konto und Kalender-Abo (SPEC.md F-CAL-01). Das Abo braucht eine Verbindung. */
+/**
+ * Profil: eigenes Konto, Einstellungen, Verwaltung, Hilfe, Kalender-Abo (SPEC.md F-CAL-01) und Verein. Aufbau nach dem
+ * Entwurf „Startblock“; das Abo braucht eine Verbindung.
+ */
 import { fmtTerms } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { router } from 'expo-router';
+import * as L from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Share, View } from 'react-native';
 
-import { useAllTerms, useModule } from '../src/club-config';
-import { useBranding } from '../src/clubs/branding';
+import { useAllTerms, useClubConfig, useModule } from '../src/club-config';
+import { useBranding, useTerms } from '../src/clubs/branding';
 import { useClubs } from '../src/clubs/context';
-import { useIsClubAdmin } from '../src/data';
+import { useIsClubAdmin, useProfile } from '../src/data';
+import { useDisplay } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { useMe, useSession } from '../src/session';
-import { ClubLinks } from '../src/ui/club-links';
+import { LogoImage } from '../src/ui/brand';
+import { openLink } from '../src/ui/club-links';
+import { ClubSwitcher } from '../src/ui/club-switcher';
 import { ExtMenu } from '../src/ui/extensions';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { Bell, CalendarDays, Download, Flag, Info, Pencil, Plug, Settings, Shield, Smartphone, Trash2, Users, Wrench } from '../src/ui/icons';
-import { Avatar, Button, Group, ListRow, Screen, Section, Segmented, Text } from '../src/ui/kit';
+import {
+  Bell,
+  CalendarDays,
+  Download,
+  ExternalLink,
+  FileText,
+  Flag,
+  Info,
+  type IconType,
+  Pencil,
+  Plug,
+  Settings,
+  Shield,
+  Smartphone,
+  Trash2,
+  Users,
+  Wrench,
+} from '../src/ui/icons';
+import { Avatar, Button, Screen, ScreenHeader, Text } from '../src/ui/kit';
 import { LanguageSwitch } from '../src/ui/language';
-import { useTheme } from '../src/ui/theme';
+import { ChoiceGrid, MenuRow, MenuSection, Panel } from '../src/ui/profile-kit';
+import { RADIUS, useTheme } from '../src/ui/theme';
+
+const Eye = L.Eye as unknown as IconType;
+const CircleHelp = L.CircleHelp as unknown as IconType;
+const CirclePlay = L.CirclePlay as unknown as IconType;
+const CircleX = L.CircleX as unknown as IconType;
 
 interface IcalToken {
   url: string;
@@ -25,23 +55,56 @@ interface IcalToken {
   scope: { mode: 'mine' | 'all' | 'rudel'; rudel_ids: string[] };
 }
 
-export default function Profile() {
+/** Kopf des Profils: Avatar, Name, Abteilungen, eigene Gruppen und „Profil bearbeiten“ als Hauptaktion. */
+function MeCard() {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const g = useTerms();
+  const terms = useAllTerms();
+  const me = useMe();
+  const { data } = useQuery<{ display_name: string; avatar_color: string | null }>('SELECT display_name, avatar_color FROM member WHERE id = ?', [me]);
+  const { row, rudel } = useProfile(me);
+  const mine = rudel.filter((r) => r.role);
+  return (
+    <Panel testID="profile-card" style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Avatar id={me} name={data[0]?.display_name} color={data[0]?.avatar_color} size={64} />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text testID="profile-me-name" style={{ fontFamily: FAMILY.display, fontSize: 28, lineHeight: 32, color: t.text }}>
+            {data[0]?.display_name ?? ''}
+          </Text>
+          {row?.departments ? (
+            <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{fmtTerms(tr('profile.edit.departments', { list: row.departments }), g, terms)}</Text>
+          ) : null}
+          {row?.joined_year ? (
+            <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{fmtTerms(tr('profile.edit.memberSince', { year: row.joined_year }), g, terms)}</Text>
+          ) : null}
+        </View>
+      </View>
+      {mine.length ? (
+        <View testID="profile-my-rudel" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {mine.map((r) => (
+            <View key={r.id} style={{ minHeight: 30, paddingHorizontal: 10, borderRadius: RADIUS, backgroundColor: t.chip, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: r.color && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : t.primary }} />
+              <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.onChip }}>
+                {r.name}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <Button testID="profile-edit-open" icon={Pencil} label={tr('profile.editOpen')} onPress={() => router.push('/profil/bearbeiten')} style={{ minHeight: 48 }} />
+      <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('profile.editOpenHint')}</Text>
+    </Panel>
+  );
+}
+
+/** Kalender-Abo (F-CAL-01): Link anlegen, Umfang wählen, öffnen, kopieren, erneuern. */
+function IcalCard() {
   const t = useTheme();
   const { t: tr } = useI18n();
   const terms = useAllTerms();
-  const admin = useIsClubAdmin();
-  const ical = useModule('ical');
-  const integrations = useModule('integrations');
-  const gcal = useModule('gcal');
-  const me = useMe();
-  const { auth, logout, removeClub } = useSession();
-  const { multi, active } = useClubs();
-  const privacyUrl = active?.manifest?.legal?.privacy ?? null;
-  const brand = useBranding();
-  const { data } = useQuery<{ display_name: string; avatar_color: string | null }>(
-    'SELECT display_name, avatar_color FROM member WHERE id = ?',
-    [me],
-  );
+  const { auth } = useSession();
   const [token, setToken] = useState<IcalToken | null>(null);
   // Erst nach der ersten Antwort „einrichten“ anbieten, sonst würde ein Tippen einen vorhandenen Link erneuern
   const [loaded, setLoaded] = useState(false);
@@ -59,8 +122,8 @@ export default function Profile() {
   );
 
   useEffect(() => {
-    if (ical) void run(auth.apiGet<IcalToken | null>('/api/v1/me/ical-token'));
-  }, [auth, run, ical]);
+    void run(auth.apiGet<IcalToken | null>('/api/v1/me/ical-token'));
+  }, [auth, run]);
 
   const copy = async () => {
     if (!token) return;
@@ -69,217 +132,284 @@ export default function Profile() {
     setCopied(true);
   };
   const setMode = (mode: 'mine' | 'all') => void run(auth.apiSend('PATCH', '/api/v1/me/ical-token', { mode, rudel_ids: [] }));
+  const half = { flexGrow: 1, flexBasis: 0, minWidth: 140 } as const;
+
+  return (
+    <Panel testID="ical">
+      <Text accessibilityRole="header" style={{ fontSize: FS.lg + 1, fontWeight: '700', color: t.text }}>
+        {tr('profile.ical.title')}
+      </Text>
+      <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{fmtTerms(tr('profile.ical.body'), terms.group, terms)}</Text>
+      {unreachable ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{tr('profile.ical.unreachable')}</Text> : null}
+      {loaded && !token ? (
+        <Button testID="ical-create" label={tr('profile.ical.create')} onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
+      ) : null}
+      {loaded && token ? (
+        <>
+          <ChoiceGrid
+            label={tr('profile.ical.title')}
+            value={token.scope.mode === 'all' ? 'all' : 'mine'}
+            onChange={setMode}
+            options={[
+              { key: 'mine', label: tr('profile.ical.onlyMine'), testID: 'ical-mode-mine' },
+              { key: 'all', label: fmtTerms(tr('profile.ical.allMine'), terms.group, terms), testID: 'ical-mode-all' },
+            ]}
+          />
+          <Text testID="ical-url" selectable style={{ fontSize: FS.xs, color: t.muted }}>
+            {token.url}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            <Button kind="secondary" style={half} label={tr('profile.ical.apple')} onPress={() => void Linking.openURL(token.webcal_url)} />
+            <Button
+              kind="secondary"
+              style={half}
+              label={tr('profile.ical.google')}
+              onPress={() => void Linking.openURL(`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(token.webcal_url)}`)}
+            />
+          </View>
+          <Button kind="secondary" testID="ical-copy" label={copied ? tr('profile.ical.copied') : tr('profile.ical.copy')} onPress={() => void copy()} />
+          <Button kind="ghost" testID="ical-rotate" style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} label={tr('profile.ical.rotate')} onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
+        </>
+      ) : null}
+    </Panel>
+  );
+}
+
+/** Info-Seiten und Links des Vereins (wie `ClubLinks`, hier als Zeilen des Profils). */
+function FromClub() {
+  const { t: tr } = useI18n();
+  const cfg = useClubConfig();
+  const pages = cfg.info_pages?.pages ?? [];
+  const links = cfg.menu_links?.links ?? [];
+  if (!pages.length && !links.length) return null;
+  return (
+    <MenuSection title={tr('profile.fromClub')} testID="club-links">
+      {pages.map((p) => (
+        <MenuRow key={`info-${p.id}`} testID={`info-${p.id}`} icon={FileText} title={p.title} onPress={() => router.navigate(`/info/${p.id}` as never)} />
+      ))}
+      {links.map((l, i) => (
+        <MenuRow key={`link-${i}`} testID={`link-${i}`} icon={ExternalLink} title={l.title} onPress={() => openLink(l.url)} />
+      ))}
+    </MenuSection>
+  );
+}
+
+/** Verein: Abmelden, bei mehreren Vereinen wechseln und von diesem Gerät entfernen. */
+function ClubBlock() {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const brand = useBranding();
+  const { logout, removeClub } = useSession();
+  const { multi, active } = useClubs();
+  const [switching, setSwitching] = useState(false);
   const remove = () =>
     Alert.alert(tr('profile.club.removeTitle', { name: brand.name }), tr('profile.club.removeBody'), [
       { text: tr('common.cancel'), style: 'cancel' },
       { text: tr('profile.remove'), style: 'destructive', onPress: () => void removeClub() },
     ]);
+  const half = { flexGrow: 1, flexBasis: 0, minWidth: 140, minHeight: 48 } as const;
+  return (
+    <View testID={multi ? 'club-section' : 'profile-club'} style={{ gap: 10 }}>
+      <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted }}>
+        {tr('profile.clubSection')}
+      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: t.divider }}>
+        <View style={{ width: 40, height: 40, borderRadius: RADIUS, backgroundColor: t.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          {brand.logo ? (
+            <LogoImage uri={brand.logo} size={34} />
+          ) : (
+            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.onNavy }}>{brand.name.slice(0, 1)}</Text>
+          )}
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{brand.name}</Text>
+          {active?.host ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{active.host}</Text> : null}
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        <Button kind="secondary" testID="profile-logout" style={half} label={tr('nav.logout')} onPress={() => void logout()} />
+        {multi ? <Button kind="secondary" testID="profile-club-switch" style={half} label={tr('auth.login.switchClub')} onPress={() => setSwitching(true)} /> : null}
+      </View>
+      {multi ? (
+        <>
+          <Button kind="ghost" color={t.danger} testID="club-remove" style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} label={tr('profile.club.remove')} onPress={remove} />
+          <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('profile.club.body', { name: brand.name })}</Text>
+          <ClubSwitcher visible={switching} onClose={() => setSwitching(false)} />
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+export default function Profile() {
+  const { t: tr } = useI18n();
+  const terms = useAllTerms();
+  const admin = useIsClubAdmin();
+  const ical = useModule('ical');
+  const integrations = useModule('integrations');
+  const gcal = useModule('gcal');
+  const { active } = useClubs();
+  const privacyUrl = active?.manifest?.legal?.privacy ?? null;
+  const brand = useBranding();
+  const { prefs } = useDisplay();
+  const displayHint = tr('profile.displayHint', {
+    mode: prefs.readable ? tr('profile.display.readable') : tr('profile.display.standard'),
+    scheme: tr(`profile.display.scheme.${brand.scheme === 'choice' ? prefs.scheme : brand.scheme}`),
+  });
 
   return (
     <Screen testID="profile">
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64 }}>
-        <Avatar id={me} name={data[0]?.display_name} color={data[0]?.avatar_color} size={56} />
-        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, color: t.text, flex: 1 }}>
-          {data[0]?.display_name ?? tr('nav.profile')}
-        </Text>
-      </View>
+      <ScreenHeader title={tr('nav.profile')} />
+      <View style={{ maxWidth: 720, width: '100%', gap: 22 }}>
+        <MeCard />
 
-      <View style={{ maxWidth: 720, gap: 20 }}>
-        <Group testID="profile-card">
-          <ListRow
-            testID="profile-edit-open"
-            icon={Pencil}
-            title={tr('profile.editOpen')}
-            subtitle={tr('profile.editOpenHint')}
-            onPress={() => router.push('/profil/bearbeiten')}
-          />
-        </Group>
-
-        {/* Sprache: LanguageSwitch, nicht entfernen */}
-        <LanguageSwitch />
-
-        <Group testID="profile-notifications">
-          <ListRow
-            testID="profile-notifications-open"
-            icon={Bell}
-            title={tr('profile.notifications')}
-            subtitle={tr('profile.notificationsHint')}
-            onPress={() => router.push('/profil/benachrichtigungen')}
-          />
-          <ListRow
-            testID="profile-devices-open"
-            icon={Smartphone}
-            title={tr('profile.devicesOpen')}
-            subtitle={tr('profile.devicesOpenHint')}
-            onPress={() => router.push('/profil/geraete')}
-          />
-        </Group>
-
-        {/* F-CHAT-08 AK10: Verhaltensregeln und Kontakt jederzeit erreichbar; eigene Meldungen mit Stand (AK7) */}
-        <Group testID="profile-help">
-          <ListRow
-            testID="profile-rules-open"
-            icon={Info}
-            title={tr('profile.help')}
-            subtitle={tr('profile.helpHint')}
-            onPress={() => router.push('/profil/regeln' as never)}
-          />
-          <ListRow
-            testID="profile-reports-open"
-            icon={Flag}
-            title={tr('profile.reportsOpen')}
-            subtitle={tr('profile.reportsOpenHint')}
-            onPress={() => router.push('/profil/meldungen' as never)}
-          />
-        </Group>
-
-        {integrations ? <ExtMenu /> : null}
-        <Group testID="profile-privacy">
-          <ListRow
-            testID="profile-export-open"
-            icon={Download}
-            title={tr('profile.exportOpen')}
-            subtitle={tr('profile.exportOpenHint')}
-            onPress={() => router.push('/profil/daten')}
-          />
-          {privacyUrl ? (
-            <ListRow
-              testID="profile-privacy-open"
-              icon={Shield}
-              title={tr('auth.privacy')}
-              subtitle={tr('profile.privacyHint')}
-              onPress={() => void Linking.openURL(privacyUrl)}
+        <MenuSection title={tr('profile.settingsSection')}>
+          <View testID="profile-notifications">
+            <MenuRow
+              testID="profile-notifications-open"
+              icon={Bell}
+              title={tr('profile.notifications')}
+              hint={tr('profile.notificationsHint')}
+              onPress={() => router.push('/profil/benachrichtigungen')}
             />
-          ) : null}
-          <ListRow
-            testID="profile-delete-open"
-            icon={Trash2}
-            title={tr('profile.deleteOpen')}
-            subtitle={tr('profile.deleteOpenHint')}
-            onPress={() => router.push('/profil/konto-loeschen')}
-          />
-        </Group>
-
-        <Group testID="profile-about">
-          <ListRow
-            testID="profile-onboarding-open"
-            icon={Info}
-            title={tr('profile.intro')}
-            subtitle={tr('profile.introHint')}
-            onPress={() => router.push('/willkommen' as never)}
-          />
-          <ListRow
-            testID="profile-about-open"
-            icon={Info}
-            title={tr('profile.aboutOpen')}
-            subtitle={tr('profile.aboutOpenHint')}
-            onPress={() => router.push('/profil/ueber')}
-          />
-        </Group>
+            <MenuRow
+              testID="profile-devices-open"
+              icon={Smartphone}
+              title={tr('profile.devicesOpen')}
+              hint={tr('profile.devicesOpenHint')}
+              onPress={() => router.push('/profil/geraete')}
+            />
+          </View>
+          <MenuRow testID="profile-display-open" icon={Eye} title={tr('profile.displayOpen')} hint={displayHint} onPress={() => router.push('/profil/darstellung' as never)} />
+          {/* Sprache: LanguageSwitch, nicht entfernen */}
+          <LanguageSwitch />
+        </MenuSection>
 
         {admin ? (
-          <Group testID="profile-admin">
-            <ListRow
+          <MenuSection title={tr('profile.adminSection')} note={tr('profile.adminNote')} testID="profile-admin">
+            <MenuRow
               testID="profile-admin-open"
               icon={Settings}
               title={tr('nav.admin')}
-              subtitle={fmtTerms(tr('profile.adminHint'), terms.group, terms)}
+              hint={fmtTerms(tr('profile.adminHint'), terms.group, terms)}
               onPress={() => router.push('/admin' as never)}
             />
-            <ListRow
-              testID="profile-admin-maintenance"
-              icon={Wrench}
-              title={tr('profile.maintenance')}
-              subtitle={tr('profile.maintenanceHint')}
-              onPress={() => router.push('/admin/wartung')}
-            />
-            <ListRow
+            <MenuRow
               testID="profile-admin-reports-open"
               icon={Flag}
               title={tr('profile.reviewReports')}
-              subtitle={tr('profile.reviewReportsHint')}
+              hint={tr('profile.reviewReportsHint')}
               onPress={() => router.push('/admin/meldungen' as never)}
             />
-            <ListRow
+            <MenuRow
+              testID="profile-admin-maintenance"
+              icon={Wrench}
+              title={tr('profile.maintenance')}
+              hint={tr('profile.maintenanceHint')}
+              onPress={() => router.push('/admin/wartung')}
+            />
+            <MenuRow
               testID="profile-admin-member-source"
               icon={Users}
               title={tr('profile.memberSource')}
-              subtitle={tr('profile.memberSourceHint')}
+              hint={tr('profile.memberSourceHint')}
               onPress={() => router.push('/admin/mitgliederquelle')}
             />
             {integrations ? (
-              <ListRow
+              <MenuRow
                 testID="profile-admin-integrations"
                 icon={Plug}
                 title={tr('profile.integrations')}
-                subtitle={tr('profile.integrationsHint')}
+                hint={tr('profile.integrationsHint')}
                 onPress={() => router.push('/admin/integrationen' as never)}
               />
             ) : null}
-            <ListRow
+            <MenuRow
               testID="profile-admin-deletion-requests"
               icon={Trash2}
               title={tr('profile.deletionRequests')}
-              subtitle={fmtTerms(tr('profile.deletionRequestsHint'), terms.group, terms)}
+              hint={fmtTerms(tr('profile.deletionRequestsHint'), terms.group, terms)}
               onPress={() => router.push('/admin/loeschanfragen')}
             />
             {gcal ? (
-              <ListRow
+              <MenuRow
                 testID="profile-admin-gcal"
                 icon={CalendarDays}
                 title={tr('profile.gcal')}
-                subtitle={fmtTerms(tr('profile.gcalHint'), terms.group, terms)}
+                hint={fmtTerms(tr('profile.gcalHint'), terms.group, terms)}
                 onPress={() => router.push('/admin/google-kalender' as never)}
               />
             ) : null}
-          </Group>
+          </MenuSection>
         ) : null}
 
-        <ClubLinks variant="profile" />
+        <FromClub />
+        {integrations ? <ExtMenu /> : null}
 
-        {ical ? (
-          <Section title={tr('profile.ical.title')} testID="ical">
-            <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{fmtTerms(tr('profile.ical.body'), terms.group, terms)}</Text>
-            {unreachable ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{tr('profile.ical.unreachable')}</Text> : null}
-            {loaded && !token ? (
-              <Button testID="ical-create" label={tr('profile.ical.create')} onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
+        {/* F-CHAT-08 AK10: Verhaltensregeln und Kontakt jederzeit erreichbar; eigene Meldungen mit Stand (AK7) */}
+        <MenuSection title={tr('profile.helpSection')}>
+          <View testID="profile-help">
+            <MenuRow
+              testID="profile-rules-open"
+              icon={CircleHelp}
+              title={tr('profile.help')}
+              hint={tr('profile.helpHint')}
+              onPress={() => router.push('/profil/regeln' as never)}
+            />
+            <MenuRow
+              testID="profile-reports-open"
+              icon={Flag}
+              title={tr('profile.reportsOpen')}
+              hint={tr('profile.reportsOpenHint')}
+              onPress={() => router.push('/profil/meldungen' as never)}
+            />
+          </View>
+          <View testID="profile-privacy">
+            <MenuRow
+              testID="profile-export-open"
+              icon={Download}
+              title={tr('profile.exportOpen')}
+              hint={tr('profile.exportOpenHint')}
+              onPress={() => router.push('/profil/daten')}
+            />
+            {privacyUrl ? (
+              <MenuRow
+                testID="profile-privacy-open"
+                icon={Shield}
+                title={tr('auth.privacy')}
+                hint={tr('profile.privacyHint')}
+                onPress={() => void Linking.openURL(privacyUrl)}
+              />
             ) : null}
-            {loaded && token ? (
-              <View style={{ gap: 12 }}>
-                <Segmented
-                  value={token.scope.mode === 'all' ? 'all' : 'mine'}
-                  onChange={setMode}
-                  options={[
-                    { key: 'mine', label: tr('profile.ical.onlyMine'), testID: 'ical-mode-mine' },
-                    { key: 'all', label: fmtTerms(tr('profile.ical.allMine'), terms.group, terms), testID: 'ical-mode-all' },
-                  ]}
-                />
-                <Text testID="ical-url" selectable style={{ fontSize: FS.xs, color: t.muted }}>
-                  {token.url}
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  <Button kind="secondary" label={tr('profile.ical.apple')} onPress={() => void Linking.openURL(token.webcal_url)} />
-                  <Button
-                    kind="secondary"
-                    label={tr('profile.ical.google')}
-                    onPress={() => void Linking.openURL(`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(token.webcal_url)}`)}
-                  />
-                  <Button kind="secondary" testID="ical-copy" label={copied ? tr('profile.ical.copied') : tr('profile.ical.copy')} onPress={() => void copy()} />
-                </View>
-                <Button kind="ghost" testID="ical-rotate" label={tr('profile.ical.rotate')} onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
-              </View>
-            ) : null}
-          </Section>
-        ) : null}
+            <MenuRow
+              testID="profile-delete-open"
+              icon={CircleX}
+              title={tr('profile.deleteOpen')}
+              hint={tr('profile.deleteOpenHint')}
+              onPress={() => router.push('/profil/konto-loeschen')}
+            />
+          </View>
+          <View testID="profile-about">
+            <MenuRow
+              testID="profile-onboarding-open"
+              icon={CirclePlay}
+              title={tr('profile.intro')}
+              hint={tr('profile.introHint')}
+              onPress={() => router.push('/willkommen' as never)}
+            />
+            <MenuRow
+              testID="profile-about-open"
+              icon={Info}
+              title={tr('profile.aboutOpen')}
+              hint={tr('profile.aboutOpenHint')}
+              onPress={() => router.push('/profil/ueber')}
+            />
+          </View>
+        </MenuSection>
 
-        <Button kind="secondary" testID="profile-logout" label={tr('nav.logout')} onPress={() => void logout()} />
+        {ical ? <IcalCard /> : null}
 
-        {multi ? (
-          <Section title={tr('profile.clubSection')} testID="club-section">
-            <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('profile.club.body', { name: brand.name })}</Text>
-            <Button kind="danger" testID="club-remove" label={tr('profile.club.remove')} onPress={remove} />
-          </Section>
-        ) : null}
+        <ClubBlock />
       </View>
     </Screen>
   );

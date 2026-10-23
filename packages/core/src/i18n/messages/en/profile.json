@@ -101,7 +101,9 @@
     "consent": "Record of what you shared",
     "consentHint": "Every change to who can see a field is stored with the time.",
     "consentEmpty": "No changes yet.",
-    "stamp": "{day}, {time}"
+    "stamp": "{day}, {time}",
+    "nameHelp": "2 to 40 characters; this is how you appear in chats and lists.",
+    "share": "What do you share?"
   },
   "photo": {
     "title": "Profile photo",
@@ -119,7 +121,11 @@
     "contact": "Contact for reports",
     "accept": "Read and agreed",
     "accepted": "You have confirmed this version.",
-    "done": "Confirmed"
+    "done": "Confirmed",
+    "newVersion": "New version.",
+    "pendingBody": "Please read the rules and confirm them so you can keep writing.",
+    "howTitle": "Report something",
+    "howBody": "Long-press a message or open the menu of a news post, profile, or attachment, then choose “Report”. You can follow the status under “My reports”."
   },
   "reports": {
     "empty": "You have not reported anything yet.",
@@ -128,7 +134,9 @@
     "news": "News post",
     "attachment": "Attachment",
     "message": "Message",
-    "on": "reported on {day}"
+    "on": "reported on {day}",
+    "intro": "What you reported and what came of it. Which measures someone received is not shown here.",
+    "howTo": "You can report messages, profiles, news, and attachments through their menu."
   },
   "about": {
     "slogan": "Your app. Your server. Your club.",
@@ -143,7 +151,8 @@
     "license": "clubforge is free software under the {license}. If you run a server, you may change it and you must provide the source of your version.",
     "source": "View source",
     "sourceSoon": "Source will be published with the pilot.",
-    "site": "Project website"
+    "site": "Project website",
+    "poweredBy": "Runs on clubforge."
   },
   "devices": {
     "title": "Devices",
@@ -178,7 +187,15 @@
     "row": "Export from {when}",
     "readyMeta": "{size} · until {until}",
     "download": "Download",
-    "limit": "At most three exports in 24 hours; each is available for 48 hours."
+    "limit": "At most three exports in 24 hours; each is available for 48 hours.",
+    "headline": "Everything about you, in one file",
+    "pending": "Being created. Small exports are ready in a few seconds; large ones notify you via the bell.",
+    "statHours": "48 h",
+    "statHoursLabel": "the link stays available",
+    "statCount": "3",
+    "statCountLabel": "exports per 24 hours",
+    "statZip": "ZIP",
+    "statZipLabel": "downloads without sign-in"
   },
   "exportStatus": {
     "queued": "being created",
@@ -208,14 +225,29 @@
     "form": "Request deletion",
     "done": "Your last request from {day} is done{tail}",
     "note": "Message to the admins (optional)",
-    "send": "Send deletion request"
+    "send": "Send deletion request",
+    "intro": "Your account belongs to your membership. It is deleted when the club removes you as a member.",
+    "step1": "You send the request",
+    "step1Text": "The club’s admins learn about it via the bell and email.",
+    "step2": "The club removes you as a member",
+    "step2Text": "In the membership records. Your access ends immediately.",
+    "step3": "After 30 days, data is deleted",
+    "step3Text": "Name, profile, addresses, settings, {other}, future RSVPs and rides, and the sign-in account.",
+    "step4": "Messages remain without your name",
+    "step4Text": "Unless you ask below for their contents to be deleted too.",
+    "downloadFirst": "Download your data first"
   },
   "digest": {
     "title": "Email digest",
     "body": "Your {event.other} for the next 7 days, new {event.other}, news, rides, open polls, and unread messages in one email: every day at 7:00 or Mondays at 7:00. If there is nothing new, you get no email.",
     "daily": "Daily",
     "weekly": "Weekly",
-    "off": "Off"
+    "off": "Off",
+    "note": {
+      "daily": "Every morning at 7 a.m.",
+      "weekly": "Mondays at 7 a.m.",
+      "off": "No digest"
+    }
   },
   "ext": {
     "sent": "Sent",
@@ -229,5 +261,51 @@
   "participants": {
     "busy": "Exporting …",
     "export": "Export list (CSV)"
+  },
+  "settingsSection": "Settings",
+  "adminSection": "Administration",
+  "adminNote": "You see this because you are a club admin.",
+  "fromClub": "From the club",
+  "helpSection": "Help and your data",
+  "displayOpen": "Display",
+  "displayHint": "{mode}, {scheme}",
+  "display": {
+    "title": "Display",
+    "preview": "Preview",
+    "previewCaption": "This is how it looks with your choice.",
+    "previewTitle": "Morning training",
+    "previewMeta": "Early group, meet at the entrance",
+    "modeTitle": "View",
+    "standard": "Standard",
+    "standardDesc": "The club’s fonts and colors",
+    "readable": "Easy to read",
+    "readableDesc": "Larger, clear font (Atkinson Hyperlegible), more contrast, clear RSVP buttons",
+    "schemeTitle": "Light or dark",
+    "scheme": {
+      "system": "Like system",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "fixed": {
+      "dark": "Set by the club: always dark",
+      "light": "Set by the club: always light"
+    },
+    "clubTitle": "From the club",
+    "logo": "Logo of {name}",
+    "color": {
+      "primary": "Main color",
+      "navy": "Header color",
+      "accent": "Accent",
+      "signal": "Signal",
+      "background": "Background"
+    },
+    "font": "Fonts: {heading} and {body}",
+    "clubBody": "The club sets the logo, colors, and fonts. “Easy to read” replaces the font on this device and may adjust colors for legibility.",
+    "deviceOnly": "Applies to this device only."
+  },
+  "visibilityShort": {
+    "nobody": "Only you",
+    "my_rudel": "Your {other} can see it",
+    "members": "All members can see it"
   }
 }

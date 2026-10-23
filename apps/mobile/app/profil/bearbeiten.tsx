@@ -10,7 +10,6 @@ import {
   formatBirthday,
   PROFILE_FIELDS,
   profileFieldsOf,
-  PROFILE_VISIBILITIES,
   type ProfileField,
   type ProfileVisibility,
   setDisplayName,
@@ -23,6 +22,7 @@ import {
   type GroupTerms,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
+import * as L from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { type TextInputProps, View } from 'react-native';
 
@@ -32,9 +32,16 @@ import { type MyFieldRow, useMyConsentLog, useMyProfileFields, useProfile } from
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import { Avatar, Button, Card, Chip, DetailScreen, Group, ListRow, Loading, Section, Segmented, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import type { IconType } from '../../src/ui/icons';
+import { Button, Chip, DetailScreen, Loading, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
 import { ProfilePhoto } from '../../src/ui/profile-photo';
-import { useTheme } from '../../src/ui/theme';
+import { ChoiceGrid, Panel } from '../../src/ui/profile-kit';
+import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+
+const Lock = L.Lock as unknown as IconType;
+
+/** Von eng nach weit, wie im Entwurf. */
+const VIS_ORDER: ProfileVisibility[] = ['nobody', 'my_rudel', 'members'];
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
@@ -94,6 +101,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
   const [error, setError] = useState<Msg | null>(null);
   const [done, setDone] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [focused, setFocused] = useState(false);
   const visibility = row?.visibility ?? pendingVis;
 
   // Neuer Stand vom Server (z. B. von einem anderen Gerät): Eingabe nachziehen, solange nichts getippt wurde
@@ -140,11 +148,19 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
   };
 
   const numeric = { keyboardType: 'number-pad', inputMode: 'numeric' } as const;
+  // Eingaben liegen auf der Fläche der Karte, deshalb im Seitenhintergrund (Entwurf)
+  const onCard = { backgroundColor: t.bg };
+  const label = fieldLabel(tr, field);
   return (
-    <Card testID={`pf-${field}`}>
+    <Panel testID={`pf-${field}`} style={{ paddingTop: 12, paddingBottom: 14, paddingHorizontal: 14, gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+        <Text style={{ flex: 1, fontSize: FS.md - 1, color: t.muted }}>{label}</Text>
+        <Text testID={`pf-${field}-vis-tag`} style={{ fontSize: FS.sm - 1, fontWeight: '700', color: visibility === 'nobody' ? t.muted : accentText(t) }}>
+          {fmtTerms(tr(`profile.visibilityShort.${visibility}`), g)}
+        </Text>
+      </View>
       {field === 'disciplines' ? (
         <View style={{ gap: 8 }}>
-          <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{fieldLabel(tr, field)}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {disciplines.map((d) => (
               <Chip
@@ -159,38 +175,61 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
         </View>
       ) : field === 'birthday' ? (
         <View style={{ gap: 8 }}>
-          <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{fieldLabel(tr, field)}</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ width: 80 }}>
-              <TextField testID="pf-birthday-day" label={tr('profile.edit.day')} value={bday.day} onChangeText={(v) => edit(setBday)({ ...bday, day: v.replace(/\D/g, '') })} {...numeric} maxLength={2} />
+              <TextField testID="pf-birthday-day" label={tr('profile.edit.day')} value={bday.day} onChangeText={(v) => edit(setBday)({ ...bday, day: v.replace(/\D/g, '') })} {...numeric} maxLength={2} style={onCard} />
             </View>
             <View style={{ width: 80 }}>
-              <TextField testID="pf-birthday-month" label={tr('profile.edit.month')} value={bday.month} onChangeText={(v) => edit(setBday)({ ...bday, month: v.replace(/\D/g, '') })} {...numeric} maxLength={2} />
+              <TextField testID="pf-birthday-month" label={tr('profile.edit.month')} value={bday.month} onChangeText={(v) => edit(setBday)({ ...bday, month: v.replace(/\D/g, '') })} {...numeric} maxLength={2} style={onCard} />
             </View>
             <View style={{ width: 130 }}>
-              <TextField testID="pf-birthday-year" label={tr('profile.edit.year')} help={tr('profile.edit.optional')} value={bday.year} onChangeText={(v) => edit(setBday)({ ...bday, year: v.replace(/\D/g, '') })} {...numeric} maxLength={4} />
+              <TextField testID="pf-birthday-year" label={tr('profile.edit.year')} help={tr('profile.edit.optional')} value={bday.year} onChangeText={(v) => edit(setBday)({ ...bday, year: v.replace(/\D/g, '') })} {...numeric} maxLength={4} style={onCard} />
             </View>
           </View>
           <SwitchRow testID="pf-birthday-dayonly" label={tr('profile.edit.dayMonthOnly')} value={bday.onlyDayMonth || !bday.year} onChange={() => edit(setBday)({ ...bday, onlyDayMonth: !bday.onlyDayMonth })} />
           {row ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.savedValue', { value: formatBirthday(JSON.parse(row.value)) })}</Text> : null}
         </View>
       ) : (
-        <TextField
-          testID={`pf-${field}-input`}
-          label={fieldLabel(tr, field)}
-          value={text}
-          onChangeText={edit(setText)}
-          multiline={field === 'about'}
-          maxLength={field === 'about' ? ABOUT_MAX : 200}
-          placeholder={placeholderFor(tr, field)}
-          {...KEYBOARD[field]}
-          help={field === 'about' ? `${text.length} / ${ABOUT_MAX}` : undefined}
-        />
+        <View style={{ gap: 6 }}>
+          <TextInput
+            testID={`pf-${field}-input`}
+            accessibilityLabel={label}
+            value={text}
+            onChangeText={edit(setText)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            multiline={field === 'about'}
+            maxLength={field === 'about' ? ABOUT_MAX : 200}
+            placeholder={placeholderFor(tr, field)}
+            placeholderTextColor={t.faint}
+            {...KEYBOARD[field]}
+            style={[
+              {
+                minHeight: 46,
+                borderRadius: RADIUS,
+                borderWidth: 1,
+                borderColor: error ? t.danger : focused ? accentText(t) : t.border,
+                backgroundColor: t.bg,
+                color: t.text,
+                paddingHorizontal: 12,
+                fontSize: FS.lg - 1,
+              },
+              field === 'about' && { minHeight: 96, textAlignVertical: 'top', paddingTop: 10, fontSize: FS.md },
+              focused && focusRing(t),
+            ]}
+          />
+          {field === 'about' ? <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{`${text.length} / ${ABOUT_MAX}`}</Text> : null}
+        </View>
       )}
-      <Text style={{ fontSize: FS.sm, color: t.muted, marginTop: 4 }}>{tr('profile.edit.who')}</Text>
-      <Segmented value={visibility} onChange={chooseVisibility} options={PROFILE_VISIBILITIES.map((v) => ({ key: v, label: visibilityLabel(tr, v, g), testID: `pf-${field}-vis-${v}` }))} />
+      <ChoiceGrid
+        compact
+        label={tr('profile.edit.who')}
+        value={visibility}
+        onChange={chooseVisibility}
+        options={VIS_ORDER.map((v) => ({ key: v, label: visibilityLabel(tr, v, g), testID: `pf-${field}-vis-${v}` }))}
+      />
       {error ? <Text testID={`pf-${field}-error`} style={{ fontSize: FS.sm, color: t.danger }}>{tr(error.key, error.vars)}</Text> : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <Button testID={`pf-${field}-save`} kind="secondary" label={tr('common.save')} onPress={() => void save()} />
         {row ? (
           <Button
@@ -209,7 +248,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
         ) : null}
         {done ? <Text testID={`pf-${field}-saved`} style={{ fontSize: FS.sm, color: t.going }}>{tr('profile.saved')}</Text> : null}
       </View>
-    </Card>
+    </Panel>
   );
 }
 
@@ -240,55 +279,64 @@ export default function EditProfile() {
   };
 
   return (
-    <DetailScreen
-      testID="profile-edit"
-      title={tr('profile.edit.title')}
-      subtitle={fmtTerms(tr('profile.edit.subtitle'), g, terms)}
-      back="/profil"
-    >
-      <View style={{ maxWidth: 720, gap: 16 }}>
-        <Card testID="profile-easyverein">
-          <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text }}>{tr('profile.edit.fromSource')}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Avatar id={me} name={row?.display_name} color={row?.avatar_color} size={48} />
-            <View style={{ flex: 1 }}>
-              <Text testID="profile-ev-name" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{row ? `${row.first_name} ${row.last_name}` : ''}</Text>
-              {row?.departments ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{fmtTerms(tr('profile.edit.departments', { list: row.departments }), g, terms)}</Text> : null}
-              {row?.joined_year ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{fmtTerms(tr('profile.edit.memberSince', { year: row.joined_year }), g, terms)}</Text> : null}
-            </View>
-          </View>
-          <Text testID="profile-ev-hint" style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.sourceHint')}</Text>
-        </Card>
+    <DetailScreen testID="profile-edit" title={tr('profile.edit.title')} back="/profil">
+      <View style={{ maxWidth: 720, width: '100%', gap: 18 }}>
+        <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{fmtTerms(tr('profile.edit.subtitle'), g, terms)}</Text>
 
         <ProfilePhoto name={row?.display_name} color={row?.avatar_color} />
 
-        <Card testID="pf-display-name">
-          <TextField testID="pf-display-name-input" label={tr('profile.edit.displayName')} value={name} onChangeText={setName} maxLength={40} error={nameError ? tr('profile.edit.nameError') : null} errorTestID="pf-display-name-error" />
+        <View testID="pf-display-name" style={{ gap: 8 }}>
+          <TextField
+            testID="pf-display-name-input"
+            label={tr('profile.edit.displayName')}
+            help={tr('profile.edit.nameHelp')}
+            value={name}
+            onChangeText={setName}
+            maxLength={40}
+            error={nameError ? tr('profile.edit.nameError') : null}
+            errorTestID="pf-display-name-error"
+            style={{ minHeight: 52, fontSize: FS.lg + 1, fontWeight: '700', borderColor: nameError ? t.danger : t.border }}
+          />
           <View style={{ alignSelf: 'flex-start' }}>
             <Button testID="pf-display-name-save" label={tr('common.save')} onPress={() => void saveName()} />
           </View>
-        </Card>
+        </View>
+
+        <Panel dashed testID="profile-easyverein" style={{ padding: 14, gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Lock size={15} color={t.muted} strokeWidth={2.2} />
+            <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted }}>
+              {tr('profile.edit.fromSource')}
+            </Text>
+          </View>
+          <Text testID="profile-ev-name" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{row ? `${row.first_name} ${row.last_name}` : ''}</Text>
+          {row?.departments ? <Text style={{ fontSize: FS.md - 1, color: t.text }}>{fmtTerms(tr('profile.edit.departments', { list: row.departments }), g, terms)}</Text> : null}
+          {row?.joined_year ? <Text style={{ fontSize: FS.md - 1, color: t.text }}>{fmtTerms(tr('profile.edit.memberSince', { year: row.joined_year }), g, terms)}</Text> : null}
+          <Text testID="profile-ev-hint" style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.sourceHint')}</Text>
+        </Panel>
+
+        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text, marginTop: 4 }}>
+          {tr('profile.edit.share')}
+        </Text>
 
         {/* erst nach dem ersten Lesen der gespeicherten Felder, sonst überschreiben sie die Eingabe */}
         {fields.isLoading ? <Loading /> : offered.map((f) => <FieldCard key={f} field={f} me={me} row={fields.data.find((r) => r.field === f)} />)}
 
-        <Section title={tr('profile.edit.consent')} testID="consent-log">
+        <View testID="consent-log" style={{ gap: 6, borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 12 }}>
+          <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+            {tr('profile.edit.consent')}
+          </Text>
           <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.consentHint')}</Text>
-          {log.data.length === 0 ? <Text testID="consent-empty" style={{ fontSize: FS.md, color: t.muted }}>{tr('profile.edit.consentEmpty')}</Text> : null}
-          {log.data.length ? (
-            <Group>
-              {log.data.slice(0, 10).map((e) => (
-                <ListRow
-                  key={e.id}
-                  testID="consent-entry"
-                  title={`${fieldLabel(tr, e.field)}: ${visibilityLabel(tr, e.old_visibility, g)} → ${visibilityLabel(tr, e.new_visibility, g)}`}
-                  titleStyle={{ fontSize: FS.sm }}
-                  subtitle={tr('profile.edit.stamp', { day: fmtDay(e.at, dl), time: fmtTime(e.at, dl) })}
-                />
-              ))}
-            </Group>
-          ) : null}
-        </Section>
+          {log.data.length === 0 ? <Text testID="consent-empty" style={{ fontSize: FS.md - 1, color: t.muted }}>{tr('profile.edit.consentEmpty')}</Text> : null}
+          {log.data.slice(0, 10).map((e) => (
+            <View key={e.id} testID="consent-entry" style={{ paddingVertical: 4 }}>
+              <Text style={{ fontSize: FS.sm, color: t.text }}>
+                {`${fieldLabel(tr, e.field)}: ${visibilityLabel(tr, e.old_visibility, g)} → ${visibilityLabel(tr, e.new_visibility, g)}`}
+              </Text>
+              <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('profile.edit.stamp', { day: fmtDay(e.at, dl), time: fmtTime(e.at, dl) })}</Text>
+            </View>
+          ))}
+        </View>
       </View>
     </DetailScreen>
   );

@@ -101,7 +101,9 @@
     "consent": "Nachweis deiner Freigaben",
     "consentHint": "Jede Änderung einer Freigabe wird mit Zeitpunkt festgehalten.",
     "consentEmpty": "Noch keine Änderungen.",
-    "stamp": "{day}, {time} Uhr"
+    "stamp": "{day}, {time} Uhr",
+    "nameHelp": "2 bis 40 Zeichen, so erscheinst du in Chats und Listen.",
+    "share": "Was teilst du?"
   },
   "photo": {
     "title": "Profilbild",
@@ -119,7 +121,11 @@
     "contact": "Kontakt für Meldungen",
     "accept": "Gelesen und einverstanden",
     "accepted": "Du hast diese Fassung bestätigt.",
-    "done": "Bestätigt"
+    "done": "Bestätigt",
+    "newVersion": "Neue Fassung.",
+    "pendingBody": "Bitte lies die Regeln und bestätige sie, damit du weiter schreiben kannst.",
+    "howTitle": "Etwas melden",
+    "howBody": "Lange auf eine Nachricht drücken oder das Menü einer Neuigkeit, eines Profils oder Anhangs öffnen, dann „Melden“. Den Stand siehst du unter „Meine Meldungen“."
   },
   "reports": {
     "empty": "Du hast noch nichts gemeldet.",
@@ -128,7 +134,9 @@
     "news": "Neuigkeit",
     "attachment": "Anhang",
     "message": "Nachricht",
-    "on": "gemeldet am {day}"
+    "on": "gemeldet am {day}",
+    "intro": "Was du gemeldet hast und was daraus geworden ist. Welche Maßnahmen jemand bekommen hat, siehst du hier nicht.",
+    "howTo": "Melden kannst du Nachrichten, Profile, Neuigkeiten und Anhänge über ihr Menü."
   },
   "about": {
     "slogan": "Eure App. Euer Server. Euer Verein.",
@@ -143,7 +151,8 @@
     "license": "clubforge ist freie Software unter der {license}. Wer einen Server betreibt, darf ihn anpassen und muss den Quelltext seiner Fassung bereitstellen.",
     "source": "Quelltext ansehen",
     "sourceSoon": "Quelltext wird mit dem Pilot veröffentlicht.",
-    "site": "Projektwebseite"
+    "site": "Projektwebseite",
+    "poweredBy": "Läuft mit clubforge."
   },
   "devices": {
     "title": "Geräte",
@@ -178,7 +187,15 @@
     "row": "Export vom {when}",
     "readyMeta": "{size} · bis {until}",
     "download": "Herunterladen",
-    "limit": "Höchstens drei Exporte in 24 Stunden; jeder ist 48 Stunden abrufbar."
+    "limit": "Höchstens drei Exporte in 24 Stunden; jeder ist 48 Stunden abrufbar.",
+    "headline": "Alles über dich, als eine Datei",
+    "pending": "Wird erstellt. Kleine Exporte sind in wenigen Sekunden fertig, große melden sich über die Glocke.",
+    "statHours": "48 h",
+    "statHoursLabel": "ist der Link abrufbar",
+    "statCount": "3",
+    "statCountLabel": "Exporte in 24 Stunden",
+    "statZip": "ZIP",
+    "statZipLabel": "ohne Anmeldung zu laden"
   },
   "exportStatus": {
     "queued": "wird erstellt",
@@ -208,14 +225,29 @@
     "form": "Löschung beantragen",
     "done": "Deine letzte Anfrage vom {day} ist erledigt{tail}",
     "note": "Nachricht an die Admins (optional)",
-    "send": "Löschanfrage senden"
+    "send": "Löschanfrage senden",
+    "intro": "Dein Konto gehört zu deiner Mitgliedschaft. Gelöscht wird es, wenn der Verein dich austragen lässt.",
+    "step1": "Du stellst die Anfrage",
+    "step1Text": "Die Admins des Vereins erfahren davon über Glocke und Mail.",
+    "step2": "Der Verein trägt dich aus",
+    "step2Text": "In der Mitgliederverwaltung. Dein Zugang endet sofort.",
+    "step3": "Nach 30 Tagen wird gelöscht",
+    "step3Text": "Name, Profil, Adressen, Einstellungen, {other}, künftige Zusagen und Mitfahrten sowie das Anmeldekonto.",
+    "step4": "Nachrichten bleiben ohne Namen",
+    "step4Text": "Außer du wünschst unten, dass auch ihre Inhalte gelöscht werden.",
+    "downloadFirst": "Vorher deine Daten herunterladen"
   },
   "digest": {
     "title": "Mail-Zusammenfassung",
     "body": "Deine {event.other} der nächsten 7 Tage, neue {event.other}, Neuigkeiten, Mitfahrten, offene Umfragen und ungelesene Nachrichten in einer Mail: täglich um 7 Uhr oder montags um 7 Uhr. Ist nichts Neues dabei, kommt keine Mail.",
     "daily": "Täglich",
     "weekly": "Wöchentlich",
-    "off": "Aus"
+    "off": "Aus",
+    "note": {
+      "daily": "Jeden Morgen um 7 Uhr",
+      "weekly": "Montags um 7 Uhr",
+      "off": "Keine Zusammenfassung"
+    }
   },
   "ext": {
     "sent": "Gesendet",
@@ -229,5 +261,51 @@
   "participants": {
     "busy": "Exportiere …",
     "export": "Liste exportieren (CSV)"
+  },
+  "settingsSection": "Einstellungen",
+  "adminSection": "Verwaltung",
+  "adminNote": "Siehst du, weil du Vereins-Admin bist.",
+  "fromClub": "Vom Verein",
+  "helpSection": "Hilfe und deine Daten",
+  "displayOpen": "Darstellung",
+  "displayHint": "{mode}, {scheme}",
+  "display": {
+    "title": "Darstellung",
+    "preview": "Vorschau",
+    "previewCaption": "So sieht es mit deiner Wahl aus.",
+    "previewTitle": "Training am Morgen",
+    "previewMeta": "Frühgruppe, Treffpunkt am Eingang",
+    "modeTitle": "Ansicht",
+    "standard": "Standard",
+    "standardDesc": "Schrift und Farben des Vereins",
+    "readable": "Gut lesbar",
+    "readableDesc": "Größere, klare Schrift (Atkinson Hyperlegible), mehr Kontrast, deutliche Zusage-Knöpfe",
+    "schemeTitle": "Hell oder dunkel",
+    "scheme": {
+      "system": "Wie System",
+      "light": "Hell",
+      "dark": "Dunkel"
+    },
+    "fixed": {
+      "dark": "Vom Verein festgelegt: immer dunkel",
+      "light": "Vom Verein festgelegt: immer hell"
+    },
+    "clubTitle": "Vom Verein",
+    "logo": "Logo von {name}",
+    "color": {
+      "primary": "Hauptfarbe",
+      "navy": "Kopffarbe",
+      "accent": "Akzent",
+      "signal": "Signal",
+      "background": "Hintergrund"
+    },
+    "font": "Schrift: {heading} und {body}",
+    "clubBody": "Logo, Farben und Schrift legt der Verein fest. „Gut lesbar“ ersetzt auf diesem Gerät die Schrift und darf die Farben für die Lesbarkeit anpassen.",
+    "deviceOnly": "Gilt nur auf diesem Gerät."
+  },
+  "visibilityShort": {
+    "nobody": "Nur du",
+    "my_rudel": "Deine {other} sehen es",
+    "members": "Alle Mitglieder sehen es"
   }
 }

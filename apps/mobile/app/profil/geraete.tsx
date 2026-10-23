@@ -1,5 +1,6 @@
 /** Profil › Geräte (F-NOT-01): Push in diesem Browser ein- und ausschalten, Geräte mit Push verwalten. Braucht eine Verbindung. */
 import { dateLocale, fmtDay, fmtTime, MsgError } from '@clubforge/core';
+import * as L from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -16,8 +17,12 @@ import {
 } from '../../src/push';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
-import { Button, DetailScreen, Group, ListRow, Section, StatusPill, Text } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { type IconType, Smartphone } from '../../src/ui/icons';
+import { Button, DetailScreen, Text } from '../../src/ui/kit';
+import { IconTile, Panel } from '../../src/ui/profile-kit';
+import { accentText, useTheme } from '../../src/ui/theme';
+
+const Monitor = L.Monitor as unknown as IconType;
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
@@ -85,83 +90,94 @@ export default function Devices() {
   // Dieses Gerät zählt nur, wenn der Server es auch kennt (Browser-Abo allein reicht nicht)
   const thisOne = devices?.find((d) => d.endpoint === mine);
   const message = error == null ? null : fromPush ? shownFailure(showError, error) : showError(error);
+  const pushable = support !== 'needs-install' && support !== 'unsupported';
   return (
-    <DetailScreen
-      testID="devices-page"
-      title={tr('profile.devices.title')}
-      subtitle={tr('profile.devices.subtitle')}
-      back="/profil"
-    >
-      <View style={{ maxWidth: 720, gap: 20 }}>
-        <Section title={tr('profile.devices.thisBrowser')} testID="push-this-browser">
-          {support === 'needs-install' ? (
-            <Text testID="push-needs-install" style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-              {tr('profile.devices.needsInstall')}
+    <DetailScreen testID="devices-page" title={tr('profile.devices.title')} back="/profil">
+      <View style={{ maxWidth: 720, width: '100%', gap: 18 }}>
+        <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr('profile.devices.subtitle')}</Text>
+
+        <Panel testID="push-this-browser">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <IconTile icon={Smartphone} size={48} filled={!!thisOne} />
+            <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.lg, fontWeight: '700', color: t.text }}>
+              {tr('profile.devices.thisBrowser')}
             </Text>
+          </View>
+          {pushable ? (
+            <>
+              <Text testID="push-status" style={{ fontSize: FS.md, fontWeight: '700', lineHeight: 22, color: thisOne ? accentText(t) : denied ? t.signal : t.muted }}>
+                {browserStatus(tr, !!thisOne, denied)}
+              </Text>
+              {thisOne ? (
+                <Button testID="push-disable" kind="secondary" style={{ minHeight: 50 }} label={tr('profile.devices.disable')} disabled={busy} onPress={() => void act(() => disablePush(auth, devices ?? []))} />
+              ) : (
+                <Button testID="push-enable" style={{ minHeight: 50 }} label={tr('profile.devices.enable')} disabled={busy || denied} onPress={() => void act(() => enablePush(auth))} />
+              )}
+            </>
           ) : support === 'unsupported' ? (
             <Text testID="push-unsupported" style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
               {tr('profile.devices.unsupported')}
             </Text>
-          ) : (
-            <>
-              <Text testID="push-status" style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-                {browserStatus(tr, !!thisOne, denied)}
-              </Text>
-              {thisOne ? (
-                <Button testID="push-disable" kind="secondary" label={tr('profile.devices.disable')} disabled={busy} onPress={() => void act(() => disablePush(auth, devices ?? []))} />
-              ) : (
-                <Button testID="push-enable" label={tr('profile.devices.enable')} disabled={busy || denied} onPress={() => void act(() => enablePush(auth))} />
-              )}
-            </>
-          )}
+          ) : null}
           {message ? (
             <Text testID="push-error" style={{ fontSize: FS.sm, color: t.danger }}>
               {message}
             </Text>
           ) : null}
-        </Section>
+        </Panel>
 
-        <Section title={tr('profile.devices.list')} testID="push-devices">
+        {support === 'needs-install' ? (
+          <Panel dashed testID="push-needs-install" style={{ padding: 14, gap: 6 }}>
+            <Text style={{ fontSize: FS.md - 1, color: t.text, lineHeight: 21 }}>{tr('profile.devices.needsInstall')}</Text>
+          </Panel>
+        ) : null}
+
+        <View testID="push-devices">
+          <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted, marginBottom: 4 }}>
+            {tr('profile.devices.list')}
+          </Text>
           {devices === null ? (
             <Text style={{ fontSize: FS.sm, color: t.muted }}>{message ? '' : tr('profile.devices.loading')}</Text>
           ) : devices.length === 0 ? (
-            <Text testID="push-devices-empty" style={{ fontSize: FS.sm, color: t.muted }}>
+            <Text testID="push-devices-empty" style={{ fontSize: FS.md - 1, color: t.muted, marginTop: 8 }}>
               {tr('profile.devices.empty')}
             </Text>
           ) : (
-            <Group>
-              {devices.map((d) => {
-                const when = deviceWhen(d.created_at, locale);
-                const delivered = d.last_success_at ? tr('profile.devices.delivered', { when: deviceWhen(d.last_success_at, locale) }) : '';
-                return (
-                  <ListRow
-                    key={d.id}
-                    testID={`push-device-${d.id}`}
-                    title={d.device_name ?? tr('profile.devices.browser')}
-                    subtitle={tr('profile.devices.setup', { when, delivered })}
-                    trailing={
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        {d.endpoint === mine ? <StatusPill testID="push-device-this" label={tr('profile.devices.thisDevice')} color={t.accent} /> : null}
-                        <Button
-                          testID={`push-device-remove-${d.id}`}
-                          kind="ghost"
-                          label={tr('profile.remove')}
-                          disabled={busy}
-                          onPress={() =>
-                            void act(async () => {
-                              if (d.endpoint === mine) await disablePush(auth, devices);
-                              else await removeDevice(auth, d.id);
-                            })
-                          }
-                        />
-                      </View>
+            devices.map((d) => {
+              const when = deviceWhen(d.created_at, locale);
+              const delivered = d.last_success_at ? tr('profile.devices.delivered', { when: deviceWhen(d.last_success_at, locale) }) : '';
+              const name = d.device_name ?? tr('profile.devices.browser');
+              return (
+                <View key={d.id} testID={`push-device-${d.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.divider }}>
+                  <IconTile icon={d.endpoint === mine ? Smartphone : Monitor} size={40} />
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{name}</Text>
+                    <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.devices.setup', { when, delivered })}</Text>
+                    {d.endpoint === mine ? (
+                      <Text testID="push-device-this" style={{ fontSize: FS.sm - 1, fontWeight: '700', color: accentText(t) }}>
+                        {tr('profile.devices.thisDevice')}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Button
+                    testID={`push-device-remove-${d.id}`}
+                    kind="secondary"
+                    style={{ minHeight: 40, paddingHorizontal: 12 }}
+                    a11yLabel={`${tr('profile.remove')}: ${name}`}
+                    label={tr('profile.remove')}
+                    disabled={busy}
+                    onPress={() =>
+                      void act(async () => {
+                        if (d.endpoint === mine) await disablePush(auth, devices);
+                        else await removeDevice(auth, d.id);
+                      })
                     }
                   />
-                );
-              })}
-            </Group>
+                </View>
+              );
+            })
           )}
-        </Section>
+        </View>
       </View>
     </DetailScreen>
   );
