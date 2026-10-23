@@ -180,6 +180,9 @@ export function resolveFont(
     fontSize: size(style.fontSize),
     lineHeight: size(style.lineHeight),
   };
+  // iOS und Android schneiden Glyphen über der Zeilenhöhe ab (große Uhrzeiten mit enger Zeile wie im Entwurf); im Web
+  // ragen sie nur heraus. Darum auf Geräten mindestens 1,15 der Schriftgröße.
+  if (display && Platform.OS !== 'web' && out.fontSize && out.lineHeight) out.lineHeight = Math.max(out.lineHeight, Math.ceil(out.fontSize * 1.15));
   if (display) out.fontFamily = faces.display;
   else if (fontFamily === FAMILY.regular) out.fontFamily = faces.w400;
   else if (fontFamily === FAMILY.bold) out.fontFamily = faces.w700;
