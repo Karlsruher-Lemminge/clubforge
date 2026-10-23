@@ -101,11 +101,12 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Protokoll der Commands (`command_log`: Idempotency-Key, Person, Art der Änderung, Zeitpunkt, Antwort des Servers) | Antwort nach 30 Tagen auf Status und Fehlercode gekürzt; Eintrag nach 180 Tagen gelöscht (mindestens die längste Sitzung, `session_max_days`); bei der Anonymisierung sofort | `commands.housekeeping` (Worker, stündlich), `lifecycle.anonymize_due` |
 | Abgleich der Mitgliederquelle | hochgeladene CSV 7 Tage, Berichte 1 Jahr | `member_sync.cleanup` |
 | Konflikte der Mitgliederquelle | erledigte 30 Tage nach der Erledigung; abgelehnte Anmeldungen schließen nach 30 Tagen, also höchstens 60 Tage. Bei der Anonymisierung verlieren Konflikte Text und Adresse, Berichte die Einträge der Person | `member_sync.cleanup`, `member_sync.forget` |
+| Dateien gelöschter Anhänge (Object Storage) | Anhang sofort weg von den Geräten; die Datei bei gelöschten Nachrichten und von der Moderation entfernten Neuigkeiten 30 Tage danach, sonst (Besitzer gelöscht, Anhang entfernt, Anonymisierung) sofort | Trigger bzw. `cf_drop_attachments` setzen `file.purge_after`, `files.purge_files` (Worker, jede Minute) |
+| Nie angehängte Uploads | 7 Tage | `files.purge_files` |
 | Server-Logs | 14 Tage (Container-Logs rotieren nach 10 MB × 5 Dateien) | Docker |
 | Backups | 30 Tage rollierend | [Backups](backups.md) |
 
-Noch offen: gelöschte Dateien und Anhänge (30 Tage) kommen mit den Anhängen; das Protokoll der Ereignisse
-(`domain_event`) hat noch keine Frist.
+Noch offen: Das Protokoll der Ereignisse (`domain_event`) hat noch keine Frist.
 
 **Warum diese Fristen beim Protokoll der Commands.** Jede Änderung aus der App trägt einen Idempotency-Key; der Server
 merkt sich Key und Antwort, damit eine Wiederholung (Antwort unterwegs verloren, Gerät war offline) nicht doppelt wirkt.
