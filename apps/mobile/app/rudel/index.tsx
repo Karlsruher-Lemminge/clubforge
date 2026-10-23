@@ -1,18 +1,23 @@
-/** Rudel-Übersicht (F-RUD-01): „Meine Rudel“ und „Entdecken“, nach Abteilungen gruppiert (Mockup Bildschirm 5). */
+/**
+ * Gruppen-Übersicht (F-RUD-01): eigene Gruppen nach Abteilungen, ausgeblendete, „Entdecken“ mit Beitreten/Anfragen und
+ * archivierte. Aufbau nach dem Entwurf „Startblock“ (A-Rudel); dessen Umschalter „Meine/Entdecken“ zeigt die App als
+ * zwei Abschnitte untereinander, damit ein Beitritt sofort oben erscheint.
+ */
 import { dateLocale, fmtDay, fmtTerms, fmtTime, forAll, joinRudel } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useMemo } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
-import { Avatar, Button, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Section, StatusPill } from '../../src/ui/kit';
+import { FAMILY, FS } from '../../src/ui/fonts';
+import { Avatar, Button, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Tag, Text } from '../../src/ui/kit';
 import { VISIBILITY } from '../../src/ui/rudel-meta';
-import { useTheme } from '../../src/ui/theme';
+import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 /** Schlüssel für Gruppen ohne Abteilung; angezeigt als „Für alle Abteilungen“ */
 const NONE = '';
@@ -26,17 +31,90 @@ function group(rows: RudelRow[]): [string, RudelRow[]][] {
   );
 }
 
+/** Große Abschnittsüberschrift in der Titel-Schrift (Entwurf: „Themen“). */
+function Heading({ children }: { children: string }) {
+  const t = useTheme();
+  return (
+    <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 28, color: t.text, marginTop: 4 }}>
+      {children}
+    </Text>
+  );
+}
+
+/** Abteilung über ihren Gruppen: leise und halbfett wie im Entwurf. */
+function SubHeading({ children }: { children: string }) {
+  const t = useTheme();
+  return (
+    <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '700', color: t.muted, marginTop: 4 }}>
+      {children}
+    </Text>
+  );
+}
+
+/** Ausgeblendete und archivierte Gruppen: Kürzel im Rahmen statt Farbfläche (archiviert gestrichelt). */
+function GhostAvatar({ name, dashed }: { name: string; dashed?: boolean }) {
+  const t = useTheme();
+  const initials = name
+    .split(/\s+/)
+    .map((p) => /[\p{L}\p{N}]/u.exec(p)?.[0] ?? '')
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ width: 44, height: 44, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border, borderStyle: dashed ? 'dashed' : 'solid', alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Text style={{ fontFamily: FAMILY.display, fontSize: 18, color: t.muted }}>{initials || '?'}</Text>
+    </View>
+  );
+}
+
 function Groups({ rows, render }: { rows: RudelRow[]; render: (r: RudelRow) => ReactNode }) {
   const groups = useMemo(() => group(rows), [rows]);
   const none = forAll(useAllTerms().department);
   return (
     <>
       {groups.map(([name, items]) => (
-        <Section key={name || 'none'} title={name || none}>
+        <View key={name || 'none'} style={{ gap: 6 }}>
+          <SubHeading>{name || none}</SubHeading>
           <Group>{items.map(render)}</Group>
-        </Section>
+        </View>
       ))}
     </>
+  );
+}
+
+/**
+ * Zeile unter „Entdecken“: Name und Angaben öffnen die Gruppe, der Knopf rechts tritt bei. Zwei getrennte Flächen statt
+ * eines Knopfs im Knopf (im Web wären das verschachtelte `<button>`).
+ */
+function DiscoverRow({ r, action }: { r: RudelRow; action: ReactNode }) {
+  const t = useTheme();
+  const M = useAllTerms().member;
+  return (
+    <View testID={`discover-${r.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 14, minHeight: 56 }}>
+      <Pressable
+        onPress={() => router.push(`/rudel/${r.id}`)}
+        accessibilityRole="link"
+        style={(s) => [
+          { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 14 },
+          (s as { focused?: boolean }).focused && focusRing(t),
+          s.pressed && { opacity: 0.8 },
+        ]}
+      >
+        <Avatar name={r.name} color={r.color} size={44} />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: t.text }}>{r.name}</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>
+            {`${r.member_count} ${r.member_count === 1 ? M.one : M.other}, ${VISIBILITY[r.visibility].label}`}
+          </Text>
+        </View>
+      </Pressable>
+      {action}
+    </View>
   );
 }
 
@@ -55,53 +133,77 @@ export default function RudelList() {
   const archived = mine.data.filter((r) => r.archived_at);
   const loc = dateLocale(locale);
 
+  const members = (r: RudelRow) => `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`;
   const mineRow = (r: RudelRow) => {
-    const members = `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`;
     const last = r.last_message_at ? tr('rudel.lastAt', { day: fmtDay(r.last_message_at, loc), time: fmtTime(r.last_message_at, loc) }) : '';
     return (
       <ListRow
         key={r.id}
         testID={`rudel-${r.id}`}
         onPress={() => router.push(`/rudel/${r.id}`)}
-        leading={<Avatar name={r.name} color={r.color} size={40} />}
+        chevron={false}
+        leading={<Avatar name={r.name} color={r.color} size={44} />}
         title={r.name}
-        subtitle={`${members}${last}`}
-        trailing={r.my_role === 'admin' ? <StatusPill label={tr('rudel.admin')} color={t.primary} /> : undefined}
+        subtitle={`${members(r)}${last}`}
+        trailing={r.my_role === 'admin' ? <Tag label={tr('rudel.admin')} /> : undefined}
       />
     );
   };
+  const ghostRow = (r: RudelRow, isArchived: boolean) => (
+    <ListRow
+      key={r.id}
+      testID={`rudel-${r.id}`}
+      onPress={() => router.push(`/rudel/${r.id}`)}
+      chevron={false}
+      leading={<GhostAvatar name={r.name} dashed={isArchived} />}
+      title={r.name}
+      titleStyle={{ color: t.muted }}
+      subtitle={isArchived ? tr('rudel.readOnly') : members(r)}
+      trailing={r.my_role === 'admin' && !isArchived ? <Tag tone="outline" label={tr('rudel.admin')} /> : undefined}
+    />
+  );
 
   return (
     <Screen testID="rudel-list">
-      <ScreenHeader title={g.other} actions={isAdmin ? <PrimaryAction testID="rudel-create" label={tr('rudel.create', { one: g.one })} onPress={() => router.push('/rudel/neu')} /> : undefined} />
-      {!mine.isLoading && visible.length === 0 ? <EmptyState>{fmtTerms(tr('rudel.emptyMine'), g)}</EmptyState> : null}
-      <Groups rows={visible} render={mineRow} />
-      {hidden.length ? (
-        <Section testID="rudel-hidden" title={tr('rudel.hidden')}>
-          <Group>{hidden.map(mineRow)}</Group>
-        </Section>
-      ) : null}
+      <ScreenHeader
+        title={g.other}
+        actions={isAdmin ? <PrimaryAction compact testID="rudel-create" label={tr('rudel.create', { one: g.one })} onPress={() => router.push('/rudel/neu')} /> : undefined}
+      />
 
-      <View testID="discover-list" style={{ gap: 16 }}>
-        <Section title={tr('rudel.discover')}>
-          {!discover.isLoading && discover.data.length === 0 ? <EmptyState>{tr('rudel.emptyDiscover', { other: g.other })}</EmptyState> : null}
-        </Section>
+      <View style={{ gap: 12 }}>
+        <Heading>{tr('rudel.mine', { other: g.other })}</Heading>
+        {!mine.isLoading && visible.length === 0 ? <EmptyState>{fmtTerms(tr('rudel.emptyMine'), g)}</EmptyState> : null}
+        <Groups rows={visible} render={mineRow} />
+        {hidden.length ? (
+          <View testID="rudel-hidden" style={{ gap: 6 }}>
+            <SubHeading>{tr('rudel.hidden')}</SubHeading>
+            <Group>{hidden.map((r) => ghostRow(r, false))}</Group>
+          </View>
+        ) : null}
+      </View>
+
+      <View testID="discover-list" style={{ gap: 12 }}>
+        <View style={{ gap: 4 }}>
+          <Heading>{tr('rudel.discover')}</Heading>
+          <DiscoverHint />
+        </View>
+        {!discover.isLoading && discover.data.length === 0 ? <EmptyState>{tr('rudel.emptyDiscover', { other: g.other })}</EmptyState> : null}
         <Groups
           rows={discover.data}
           render={(r) => (
-            <ListRow
+            <DiscoverRow
               key={r.id}
-              testID={`discover-${r.id}`}
-              onPress={() => router.push(`/rudel/${r.id}`)}
-              chevron={false}
-              leading={<Avatar name={r.name} color={r.color} size={40} />}
-              title={r.name}
-              subtitle={`${r.member_count} ${r.member_count === 1 ? M.one : M.other}, ${VISIBILITY[r.visibility].label}`}
-              trailing={
+              r={r}
+              action={
                 r.request_status === 'pending' ? (
-                  <StatusPill testID={`requested-${r.id}`} label={tr('rudel.requested')} color={t.waitlist} />
+                  <Tag testID={`requested-${r.id}`} tone="dashed" label={tr('rudel.requested')} />
                 ) : (
-                  <Button testID={`join-${r.id}`} kind="secondary" label={r.visibility === 'open' ? tr('rudel.join') : tr('rudel.request')} onPress={() => void joinRudel(db, me, r.id, r.visibility)} />
+                  <Button
+                    testID={`join-${r.id}`}
+                    kind={r.visibility === 'open' ? 'primary' : 'secondary'}
+                    label={r.visibility === 'open' ? tr('rudel.join') : tr('rudel.request')}
+                    onPress={() => void joinRudel(db, me, r.id, r.visibility)}
+                  />
                 )
               }
             />
@@ -110,10 +212,23 @@ export default function RudelList() {
       </View>
 
       {archived.length ? (
-        <Section testID="rudel-archived" title={tr('rudel.archived')}>
-          <Group>{archived.map(mineRow)}</Group>
-        </Section>
+        <View testID="rudel-archived" style={{ gap: 6 }}>
+          <SubHeading>{tr('rudel.archived')}</SubHeading>
+          <Group>{archived.map((r) => ghostRow(r, true))}</Group>
+        </View>
       ) : null}
     </Screen>
+  );
+}
+
+/** Ein Satz über „Offen“ und „Auf Anfrage“ (Entwurf: Hinweis über den entdeckbaren Gruppen). */
+function DiscoverHint() {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const g = useTerms();
+  return (
+    <Text style={{ fontSize: 15, lineHeight: 21, color: t.muted }}>
+      {tr('rudel.discoverHint', { open: VISIBILITY.open.label, request: VISIBILITY.request.label, compound: g.compound })}
+    </Text>
   );
 }

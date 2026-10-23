@@ -18,6 +18,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   (Startwerte `CLUB_FONT`, `CLUB_SCHEME`).
 - **Darstellung im Profil:** „Gut lesbar“ (Atkinson Hyperlegible, größere Schrift, mehr Kontrast) und hell/dunkel, nur auf
   dem Gerät; legt der Verein das Farbschema fest, steht dort „Vom Verein festgelegt“.
+- **Termin anlegen mit Vorlagen:** Oben stehen die eigenen früheren Termine als Vorlage (Titel, Ort, Gruppen, Dauer und
+  Einstellungen werden übernommen); Schnellwahl für die Dauer, das Ende bleibt ein Eingabefeld.
+- **Neuer Chat:** zeigt zuerst die Personen, mit denen man am häufigsten schreibt.
+- **Termin teilen:** Knopf im Kopf des Termins: Link teilen und im Web den einzelnen Termin als Kalenderdatei (.ics) laden.
 - **Deutsch und Englisch:** App, Mails, Glocke, Push und die Webseite. In der App folgt die Sprache dem Gerät, bis man sie im
   Profil festlegt; läuft die App auf Englisch, kommen auch Mails und Push nach dem ersten Sync auf Englisch. Fehlermeldungen
   des Servers mit Zahlen oder dem Begriff des Vereins („Höchstens 10 Anhänge“, „Die Gruppe ist archiviert“), Datumsangaben,
@@ -37,6 +41,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Befehlen, ein einheitliches Menü und ein überarbeiteter Vergleich. Die Seite liefert `cloud-init.yaml` neben `install.sh` aus.
 
 ### Behoben
+- **Termin bearbeiten:** Anmeldefrist, Farbe und „Absagen nach der Frist erlauben“ gingen beim Speichern einer Änderung
+  verloren.
 - **Anmeldung auf Android:** Die Rückkehr aus dem Browser öffnet wieder die App. Bisher erschien „Seite nicht gefunden“
   und die Anmeldung brach ab.
 - **Termin anlegen:** Über dem grauen „Anlegen“ steht, was noch fehlt (Titel, Tag, Uhrzeit, Ende oder eine Gruppe).

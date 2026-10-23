@@ -1,13 +1,15 @@
-/** Rudel anlegen (F-RUD-05, nur Vereins-Admins). Kanal und Standard-Capabilities legt der Server an. */
+/** Gruppe anlegen (F-RUD-05, nur Vereins-Admins). Kanal und Standard-Capabilities legt der Server an. */
 import { createRudel, fmtTerms } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
+import { View } from 'react-native';
 
 import { useTerms } from '../../src/clubs/branding';
 import { useIsClubAdmin } from '../../src/data';
 import { useI18n } from '../../src/i18n';
-import { DetailScreen, EmptyState } from '../../src/ui/kit';
+import { DetailScreen, EmptyState, Tag } from '../../src/ui/kit';
 import { RudelForm } from '../../src/ui/rudel-form';
+import { PALETTE } from '../../src/ui/rudel-meta';
 
 export default function RudelNew() {
   const db = usePowerSync();
@@ -22,11 +24,21 @@ export default function RudelNew() {
       </DetailScreen>
     );
   return (
-    <DetailScreen testID="rudel-new" title={title} back="/rudel">
+    <DetailScreen
+      testID="rudel-new"
+      title={title}
+      back="/rudel"
+      actions={
+        <View>
+          <Tag label={tr('rudel.clubAdmin')} />
+        </View>
+      }
+    >
       <RudelForm
         full
         submitLabel={title}
-        initial={{ name: '', description: '', department_id: null, icon: 'allgemein', color: '#095291', visibility: 'open' }}
+        initial={{ name: '', description: '', department_id: null, icon: 'allgemein', color: PALETTE[0], visibility: 'open' }}
+        hint={tr('rudel.createHint', { compound: g.compound })}
         onSubmit={(v) => {
           void createRudel(db, { ...v, description: v.description || null }).then(() => router.replace('/rudel'));
         }}

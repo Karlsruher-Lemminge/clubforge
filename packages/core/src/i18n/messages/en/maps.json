@@ -3,5 +3,8 @@
   "fullscreen": "Map fullscreen",
   "closeFullscreen": "Close fullscreen",
   "place": "Map: {name}",
-  "plan": "Plan route"
+  "plan": "Plan route",
+  "distance": "Distance",
+  "ascent": "climb",
+  "profileHint": "Tap the profile to see the spot on the map."
 }

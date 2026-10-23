@@ -1,10 +1,24 @@
 {
   "term": "Search term",
   "placeholder": "Search {events} and messages",
+  "placeholderAll": "{events}, messages, {members}",
+  "clear": "Clear search term",
   "needsConnection": "Search needs a connection.",
+  "offline": "No connection. Only the server searches {events}, messages and news; you can still find {members} and {groups}.",
+  "needsNet": "Needs a connection.",
   "unavailable": "Search is not available right now. Please try again in a moment.",
   "running": "Searching …",
   "empty": "Nothing found. Try another term.",
+  "emptyHint": "Nothing found. Try another term, for example just part of a word.",
+  "hint": "Type at least two characters.",
+  "all": "All",
+  "tabCount": "{label} {count}",
   "news": "News item",
-  "message": "Message"
+  "newsOther": "News",
+  "message": "Message",
+  "messages": "Messages",
+  "groupMembers": {
+    "one": "{group}, {count} {member}",
+    "other": "{group}, {count} {members}"
+  }
 }

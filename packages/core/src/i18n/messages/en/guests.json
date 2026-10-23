@@ -4,7 +4,7 @@
   "note": "Note (optional)",
   "notePlaceholder": "e.g. trial session",
   "add": "Add guest",
-  "addShort": "+ Guest",
+  "addShort": "Bring a guest",
   "limit": {
     "one": "At most one guest per RSVP.",
     "other": "At most {count} guests per RSVP."
@@ -18,5 +18,6 @@
   "ofThem": {
     "one": ", including 1 guest",
     "other": ", including {count} guests"
-  }
+  },
+  "tag": "Guest"
 }

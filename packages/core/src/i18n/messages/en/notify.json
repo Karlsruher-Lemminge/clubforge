@@ -19,7 +19,14 @@
     "markAll": "Mark all as read",
     "empty": "Nothing new. New {events}, mentions, and replies show up here.",
     "unread": "new",
-    "when": "{day} {time}"
+    "when": "{day} {time}",
+    "unreadCount": {
+      "one": "{count} new",
+      "other": "{count} new"
+    },
+    "allRead": "All caught up",
+    "today": "Today",
+    "yesterday": "Yesterday"
   },
   "screen": {
     "subtitle": "Highlighted means on. “Default” restores the preset. For each conversation you choose Everything, Mentions only, or Muted inside the conversation.",
@@ -32,7 +39,18 @@
     "from": "From",
     "until": "Until",
     "nextMorning": "the next morning",
-    "quietInvalid": "Please choose both times."
+    "quietInvalid": "Please choose both times.",
+    "matrixTitle": "What notifies you how?",
+    "legend": "Highlighted means on.",
+    "changedCount": {
+      "one": "{count} change from the default",
+      "other": "{count} changes from the default"
+    },
+    "allDefault": "All at the default",
+    "perChat": "For each conversation you choose Everything, Mentions only, or Muted right in the conversation.",
+    "quietLine": "On, {from} to {until}",
+    "quietOffLine": "Off",
+    "areas": "Areas"
   },
   "group": {
     "events": "{event.other}",

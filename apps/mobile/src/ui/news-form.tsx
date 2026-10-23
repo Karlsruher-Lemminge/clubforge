@@ -6,12 +6,13 @@
  * schickt sie den Command mit genau dieser Zahl. Hat sich die Zahl inzwischen geändert, lehnt der Server ab und die
  * App fragt mit der neuen Zahl erneut.
  */
-import { ACCEPT_FILES, ACCEPT_IMAGES, ATTACH_LIMITS, berlinToIso, fmtTime, isDateValue, localDate, looksLikeImage, type NewsInput, nextFullHour, type NewsPublishMode, todayValue, translate, type UploadResult } from '@clubforge/core';
-import { useState } from 'react';
+import { ACCEPT_FILES, ACCEPT_IMAGES, ATTACH_LIMITS, berlinToIso, dateLocale, fmtDateValue, fmtTerms, fmtTime, isDateValue, localDate, looksLikeImage, type NewsInput, nextFullHour, type NewsPublishMode, todayValue, translate, type UploadResult } from '@clubforge/core';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAttachmentsEnabled } from '../attachment-context';
 import { useOwnerAttachments, useUploads } from '../attachments';
+import { useMyRudel } from '../data';
 import { ApiError } from '../auth/types';
 import { useTerms } from '../clubs/branding';
 import { useErrorText, useI18n } from '../i18n';
@@ -20,10 +21,10 @@ import { useMaySendImportant, useNewsTargets } from '../news';
 import { useSession } from '../session';
 import { AttachButton, AttachmentBlock, StagedList } from './attachments';
 import { DateField, TimeField } from './date-field';
-import { FS } from './fonts';
-import { Button, Card, Chip, Section, SwitchRow, Text, TextField } from './kit';
+import { FAMILY, FS } from './fonts';
+import { Button, Chip, Group, Segmented, SwitchRow, Text, TextField } from './kit';
 import { Markdown } from './markdown';
-import { useTheme } from './theme';
+import { RADIUS, type Theme, useTheme } from './theme';
 
 export interface NewsValues {
   title: string;
@@ -53,6 +54,12 @@ export const TITLE_MAX = 120;
 export const BODY_MAX = 10_000;
 const TIME = /^\d{2}:\d{2}$/;
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, alignItems: 'center' as const };
+const styles = {
+  label: (t: Theme) => ({ fontSize: FS.md - 1, fontWeight: '500' as const, color: t.muted }),
+  preview: { borderWidth: 1, borderStyle: 'dashed' as const, borderRadius: RADIUS, paddingVertical: 12, paddingHorizontal: 14, minHeight: 120 },
+  box: { borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' as const },
+  footer: { gap: 10, borderTopWidth: 1, paddingTop: 14 },
+};
 
 /** Datum und Uhrzeit in der Zeit des Geräts als ISO-String (ms, Z). */
 // Wandzeit des Vereins (Europe/Berlin), wie Termine; nicht die Zeitzone des Geräts
@@ -100,9 +107,11 @@ export function NewsForm({
   postId?: string;
 }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const errorText = useErrorText();
   const g = useTerms();
+  const myRudel = useMyRudel().data;
+  const colors = useMemo(() => new Map(myRudel.filter((r) => /^#[0-9a-f]{6}$/i.test(r.color ?? '')).map((r) => [r.id, r.color as string])), [myRudel]);
   const { auth } = useSession();
   const targets = useNewsTargets();
   const mayImportant = useMaySendImportant();
@@ -162,6 +171,21 @@ export function NewsForm({
   const onSubmit = () => (needsConfirm ? void ask() : void run(null));
   const importantHelp = published ? tr('news.form.importantLocked') : tr('news.form.importantHelp');
 
+  const mode = v.publish;
+  const noAudience = v.audience === 'rudel' && v.rudel_ids.length === 0;
+  const summary = published
+    ? null
+    : noAudience
+      ? fmtTerms(tr('news.form.summaryNoAudience'), g)
+      : mode === 'draft'
+        ? tr('news.form.summaryDraft')
+        : mode === 'scheduled' && scheduledOk
+          ? tr('news.form.summaryScheduled', { day: fmtDateValue(v.publish_date, dateLocale(locale)), time: v.publish_time })
+          : mode === 'now'
+            ? tr('news.form.summaryNow')
+            : null;
+  const label = (text: string) => <Text style={styles.label(t)}>{text}</Text>;
+
   return (
     <View testID="news-form" style={{ gap: 20, maxWidth: 720 }}>
       <TextField
@@ -171,30 +195,42 @@ export function NewsForm({
         onChangeText={(x) => set('title', x)}
         maxLength={TITLE_MAX}
         help={`${v.title.length}/${TITLE_MAX}`}
+        style={{ minHeight: 52, fontSize: FS.lg + 1, fontWeight: '700' }}
       />
       <View style={{ gap: 8 }}>
-        <TextField
-          testID="news-body"
-          label={tr('news.form.body')}
-          value={v.body}
-          onChangeText={(x) => set('body', x)}
-          multiline
-          maxLength={BODY_MAX}
-          style={{ minHeight: 180 }}
-          help={tr('news.form.markdownHelp', { count: `${v.body.length}/${BODY_MAX}` })}
-        />
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Chip testID="news-preview-toggle" label={tr('news.form.preview')} selected={preview} onPress={() => setPreview(!preview)} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          {/* Beim Schreiben trägt das Feld selbst die Beschriftung */}
+          {preview ? label(tr('news.form.body')) : <View style={{ flex: 1 }} />}
+          <Segmented
+            value={preview ? 'preview' : 'edit'}
+            onChange={(k) => setPreview(k === 'preview')}
+            options={[
+              { key: 'edit', label: tr('news.form.write'), testID: 'news-write-tab' },
+              { key: 'preview', label: tr('news.form.preview'), testID: 'news-preview-toggle' },
+            ]}
+          />
         </View>
         {preview ? (
-          <Card testID="news-preview">
+          <View testID="news-preview" style={[styles.preview, { borderColor: t.border }]}>
             <Markdown source={v.body || tr('news.form.previewEmpty')} />
-          </Card>
-        ) : null}
+          </View>
+        ) : (
+          <TextField
+            testID="news-body"
+            label={tr('news.form.body')}
+            value={v.body}
+            onChangeText={(x) => set('body', x)}
+            multiline
+            maxLength={BODY_MAX}
+            style={{ minHeight: 180, lineHeight: 23 }}
+            help={tr('news.form.markdownHelp', { count: `${v.body.length}/${BODY_MAX}` })}
+          />
+        )}
       </View>
 
       {attachEnabled || existing.length ? (
-        <Section title={tr('news.form.attachments')} testID="news-attachments">
+        <View testID="news-attachments" style={{ gap: 8 }}>
+          {label(tr('news.form.attachments'))}
           {existing.length ? <AttachmentBlock rows={existing} canEdit testIDs={{ image: 'news-image', file: 'news-file' }} imageSize={96} /> : null}
           <View style={wrap}>
             <AttachButton
@@ -212,11 +248,12 @@ export function NewsForm({
           </View>
           <StagedList uploads={uploads} testID="news-staged" />
           {uploads.items.length ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.attachmentsSaved')}</Text> : null}
-        </Section>
+        </View>
       ) : null}
 
       {published ? null : (
-        <Section title={tr('news.form.audience')}>
+        <View style={{ gap: 8 }}>
+          {label(tr('news.form.audience'))}
           <View style={wrap}>
             {targets.club ? <Chip testID="news-audience-club" label={tr('news.form.wholeClub')} selected={v.audience === 'club'} onPress={() => set('audience', 'club')} /> : null}
             <Chip testID="news-audience-rudel" label={g.other} selected={v.audience === 'rudel'} onPress={() => set('audience', 'rudel')} />
@@ -229,6 +266,7 @@ export function NewsForm({
                     key={r.id}
                     testID={`news-rudel-${r.id}`}
                     label={r.name}
+                    dot={colors.get(r.id)}
                     selected={v.rudel_ids.includes(r.id)}
                     onPress={() => set('rudel_ids', v.rudel_ids.includes(r.id) ? v.rudel_ids.filter((x) => x !== r.id) : [...v.rudel_ids, r.id])}
                   />
@@ -238,42 +276,49 @@ export function NewsForm({
               <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.cannotWrite')}</Text>
             )
           ) : null}
-        </Section>
+        </View>
       )}
 
-      <Section title={tr('news.form.options')}>
-        <DateField testID="news-pinned" label={tr('news.form.pinUntil')} emptyText={tr('news.form.notPinned')} clearLabel={tr('news.form.dontPin')} min={todayValue()} value={v.pinned} onChange={(x) => set('pinned', x)} />
-        <Card>
+      {mayImportant || v.important ? (
+        <View testID="news-important-card" style={[styles.box, v.important ? { backgroundColor: t.surface2, borderColor: t.signal } : { backgroundColor: t.surface, borderColor: 'transparent' }]}>
+          <SwitchRow
+            testID="news-important"
+            label={tr('news.important')}
+            help={published ? importantHelp : `${tr('news.form.importantHelp')} ${tr('news.form.importantLocked')}`}
+            value={v.important}
+            onChange={(x) => (published ? undefined : set('important', x))}
+          />
+        </View>
+      ) : null}
+
+      <View style={{ gap: 8 }}>
+        {label(tr('news.form.options'))}
+        <Group>
           <SwitchRow testID="news-comments" label={tr('news.form.commentsAllowed')} value={v.comments_enabled} onChange={(x) => set('comments_enabled', x)} />
-          {mayImportant || v.important ? (
-            <SwitchRow
-              testID="news-important"
-              label={tr('news.important')}
-              help={importantHelp}
-              value={v.important}
-              onChange={(x) => (published ? undefined : set('important', x))}
-            />
-          ) : null}
-        </Card>
-      </Section>
+          <View style={{ padding: 12 }}>
+            <DateField testID="news-pinned" label={tr('news.form.pinUntil')} emptyText={tr('news.form.notPinned')} clearLabel={tr('news.form.dontPin')} min={todayValue()} value={v.pinned} onChange={(x) => set('pinned', x)} />
+          </View>
+        </Group>
+      </View>
 
       {!published ? (
-        <Section title={tr('news.form.publish')}>
-          <View style={wrap}>
-            <Chip testID="news-publish-now" label={tr('news.form.now')} selected={v.publish === 'now'} onPress={() => set('publish', 'now')} />
-            <Chip
-              testID="news-publish-scheduled"
-              label={tr('news.form.scheduled')}
-              selected={v.publish === 'scheduled'}
-              onPress={() => {
-                // ohne Zeitpunkt: heute zur nächsten vollen Stunde vorschlagen
-                const soon = nextFullHour();
-                setV((p) => ({ ...p, publish: 'scheduled', ...(p.publish_date ? {} : { publish_date: soon.date, publish_time: soon.time }) }));
-                setConfirm(null);
-              }}
-            />
-            <Chip testID="news-publish-draft" label={tr('news.form.saveDraft')} selected={v.publish === 'draft'} onPress={() => set('publish', 'draft')} />
-          </View>
+        <View style={{ gap: 8 }}>
+          {label(tr('news.form.publish'))}
+          <Segmented
+            value={v.publish}
+            onChange={(k) => {
+              if (k !== 'scheduled') return set('publish', k);
+              // ohne Zeitpunkt: heute zur nächsten vollen Stunde vorschlagen
+              const soon = nextFullHour();
+              setV((p) => ({ ...p, publish: 'scheduled', ...(p.publish_date ? {} : { publish_date: soon.date, publish_time: soon.time }) }));
+              setConfirm(null);
+            }}
+            options={[
+              { key: 'now', label: tr('news.form.now'), testID: 'news-publish-now' },
+              { key: 'scheduled', label: tr('news.form.scheduled'), testID: 'news-publish-scheduled' },
+              { key: 'draft', label: tr('news.form.saveDraft'), testID: 'news-publish-draft' },
+            ]}
+          />
           {v.publish === 'scheduled' ? (
             <View style={[wrap, { alignItems: 'flex-start' }]}>
               <View style={{ flex: 3, minWidth: 170 }}>
@@ -284,7 +329,7 @@ export function NewsForm({
               </View>
             </View>
           ) : null}
-        </Section>
+        </View>
       ) : null}
 
       {error ? (
@@ -293,18 +338,24 @@ export function NewsForm({
         </Text>
       ) : null}
       {confirm !== null && needsConfirm ? (
-        <Card testID="news-confirm" style={{ gap: 10 }}>
-          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('news.form.sendConfirm', { count: confirm })}</Text>
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.importantMail')}</Text>
-          <View style={wrap}>
-            <Button testID="news-confirm-send" label={tr('news.form.sendTo', { count: confirm })} disabled={busy} onPress={() => void run(confirm)} />
-            <Button kind="ghost" label={tr('common.cancel')} onPress={() => setConfirm(null)} />
-          </View>
-        </Card>
+        <View testID="news-confirm" style={[styles.box, { gap: 12, padding: 16, backgroundColor: t.surface, borderColor: t.border }]}>
+          <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text }}>{tr('news.form.sendConfirm', { count: confirm })}</Text>
+          <Text style={{ fontSize: FS.md, lineHeight: 22, color: t.muted }}>{tr('news.form.importantMail')}</Text>
+          <Button testID="news-confirm-send" label={tr('news.form.sendTo', { count: confirm })} disabled={busy} onPress={() => void run(confirm)} style={{ minHeight: 52 }} />
+          <Button kind="secondary" label={tr('news.form.keepEditing')} onPress={() => setConfirm(null)} style={{ minHeight: 52 }} />
+        </View>
       ) : null}
-      <View style={wrap}>
-        <Button testID="news-submit" label={submitLabel(v.publish)} disabled={!valid || busy || uploads.busy || (confirm !== null && needsConfirm)} onPress={onSubmit} />
-        <Button kind="ghost" label={tr('common.cancel')} onPress={onCancel} />
+      <View style={[styles.footer, { borderTopColor: t.divider }]}>
+        {summary ? (
+          <Text testID="news-summary" style={{ fontSize: FS.md - 1, color: t.muted }}>
+            {summary}
+            {v.important && mode !== 'draft' && !noAudience ? ` ${tr('news.form.importantMail')}` : ''}
+          </Text>
+        ) : null}
+        <Button testID="news-submit" label={submitLabel(v.publish)} disabled={!valid || busy || uploads.busy || (confirm !== null && needsConfirm)} onPress={onSubmit} style={{ minHeight: 52 }} />
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button kind="ghost" label={tr('common.cancel')} onPress={onCancel} />
+        </View>
       </View>
     </View>
   );

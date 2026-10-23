@@ -1,23 +1,235 @@
 /**
- * Abschnitt „Strecken und Anhänge“ im Termin-Detail (F-EVT-10/11): Anhänge des Events und des Termins, eigene Strecken
- * des Termins ersetzen die des Events. Wer den Termin bearbeiten darf, hängt Dateien an den Termin (owner `occurrence`).
+ * Strecken und Anhänge im Termin-Detail (F-EVT-10/11): Anhänge des Events und des Termins, eigene Strecken des Termins
+ * ersetzen die des Events. Wer den Termin bearbeiten darf, hängt Dateien an den Termin (owner `occurrence`).
+ *
+ * Entwurf „Startblock“: Die Strecke steht als eigene Fläche unter der Antwort (Karte oben, Kennzahlen groß in der
+ * Titel-Schrift, Höhenprofil), die übrigen Dateien weiter unten als Kacheln. Die Strecke baut deshalb hier auf denselben
+ * Bausteinen wie `RouteView` (attachments.tsx) auf, mit denselben testIDs.
  */
-import { addAttachments, ATTACH_LIMITS, msg, routeSummary, type UploadResult } from '@clubforge/core';
+import {
+  addAttachments,
+  ATTACH_LIMITS,
+  dateLocale,
+  dropAttachmentLocal,
+  fmtBytes,
+  fmtDistance,
+  msg,
+  parseProfile,
+  routeSummary,
+  type UploadResult,
+} from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { useAttachmentsEnabled } from '../attachment-context';
-import { useOccurrenceAttachments, useUploads } from '../attachments';
+import { useAttachmentsEnabled, useGetFileUrl } from '../attachment-context';
+import { type AttachmentRow, useOccurrenceAttachments, useUploads } from '../attachments';
 import { useAllTerms } from '../club-config';
-import { useI18n } from '../i18n';
-import { useMe } from '../session';
-import { AttachButton, AttachmentBlock, StagedList } from './attachments';
-import { FS } from './fonts';
-import { RouteIcon } from './icons';
-import { Button, Card, Section, Text } from './kit';
-import { useTheme } from './theme';
+import { openUrl } from '../files';
+import { useErrorText, useI18n } from '../i18n';
+import { runOnline } from '../online';
+import { useMe, useSession } from '../session';
+import { AttachButton, ImageGallery, Photo, RouteProfile, StagedList } from './attachments';
+import { FAMILY, FS } from './fonts';
+import { FileText, RouteIcon } from './icons';
+import { Button, Card, Tag, Text, TextField } from './kit';
+import { RouteMap } from './route-map';
+import { focusRing, RADIUS, useTheme } from './theme';
 
+/** API-Fehler erst beim Anzeigen übersetzen; selbst gesetzte Texte sind schon in der Sprache. */
+function shown(problem: unknown, errorText: (e: unknown) => string): string | null {
+  if (problem == null) return null;
+  return typeof problem === 'string' ? problem : errorText(problem);
+}
+
+/** Entfernen (online-only) mit Rückfrage wie in attachments.tsx; danach auch lokal ausblenden. */
+function RemoveButton({ att, onError, testID = 'attachment-remove' }: { att: AttachmentRow; onError: (e: unknown) => void; testID?: string }) {
+  const { t: tr } = useI18n();
+  const { auth } = useSession();
+  const db = usePowerSync();
+  const [armed, setArmed] = useState(false);
+  const remove = async () => {
+    await runOnline(auth, 'attachment.remove', { attachment_id: att.id });
+    await dropAttachmentLocal(db, att.id);
+  };
+  return (
+    <Button
+      testID={testID}
+      kind={armed ? 'danger' : 'ghost'}
+      label={armed ? tr('attachments.removeConfirm') : tr('attachments.remove')}
+      onPress={() => (armed ? void remove().catch(onError) : setArmed(true))}
+    />
+  );
+}
+
+/** Strecken des Termins (eigene ersetzen die des Events), je eine Fläche. */
+export function OccurrenceRoutes({ occurrenceId, eventId, canEdit }: { occurrenceId: string; eventId: string; canEdit: boolean }) {
+  const { data } = useOccurrenceAttachments(occurrenceId, eventId);
+  const routes = data.filter((r) => r.kind === 'gpx');
+  if (routes.length === 0) return null;
+  return (
+    <View style={{ gap: 14 }}>
+      {routes.map((r) => (
+        <RouteCard key={r.id} att={r} canEdit={canEdit} />
+      ))}
+    </View>
+  );
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  const t = useTheme();
+  return (
+    <View>
+      <Text style={{ fontFamily: FAMILY.display, fontSize: 26, lineHeight: 28, color: t.text, fontVariant: ['tabular-nums'] }}>{value}</Text>
+      <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{label}</Text>
+    </View>
+  );
+}
+
+/** Strecke: Karte oben, Name, Kennzahlen, Höhenprofil mit Punkt auf der Karte; für Bearbeitende Name, Enden, Entfernen. */
+function RouteCard({ att, canEdit }: { att: AttachmentRow; canEdit: boolean }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const errorText = useErrorText();
+  const { auth } = useSession();
+  const getUrl = useGetFileUrl();
+  const [name, setName] = useState<string | null>(null);
+  const [trimArmed, setTrimArmed] = useState(false);
+  const [problem, setProblem] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [cursorM, setCursorM] = useState<number | null>(null);
+  const error = shown(problem, errorText);
+
+  // Noch keine Strecke vom Server (frisch angehängt): wie eine Datei zeigen
+  if (!att.route_id) return <FileTile att={att} canEdit={canEdit} testID="route-pending" />;
+
+  const title = att.route_name || att.name;
+  const failed = att.route_status === 'failed';
+  const hasProfile = parseProfile(att.profile).length >= 2;
+  const nf = new Intl.NumberFormat(dateLocale(locale));
+  const download = () => void getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setProblem(tr('attachments.downloadFailed')));
+  const update = (payload: { name?: string; trim_ends?: true }) => {
+    setBusy(true);
+    setProblem(null);
+    runOnline(auth, 'route.update', { route_id: att.route_id, ...payload })
+      .then(() => {
+        setName(null);
+        setTrimArmed(false);
+      })
+      .catch((e) => setProblem(e))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <View testID="route-view" style={{ borderRadius: RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }}>
+      {failed ? null : <RouteMap line={att.line} profile={att.profile} trimmed={!!att.trimmed_m} title={title} cursorM={cursorM} height={150} bare />}
+      <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 12, gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <RouteIcon size={18} color={t.muted} strokeWidth={2} />
+          <Text testID="route-name-text" numberOfLines={2} accessibilityRole="header" style={{ flex: 1, color: t.text, fontSize: FS.md, fontWeight: '700' }}>
+            {title}
+          </Text>
+        </View>
+        {failed ? (
+          <Text testID="route-failed" style={{ color: t.danger, fontSize: FS.md }}>
+            {tr('attachments.routeFailed')}
+          </Text>
+        ) : (
+          <>
+            <View testID="route-stats" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 20, rowGap: 6 }}>
+              <Stat value={fmtDistance(att.distance_m ?? 0, locale)} label={tr('maps.distance')} />
+              {hasProfile ? <Stat value={`${nf.format(Math.round(att.ascent_m ?? 0))} m`} label={tr('maps.ascent')} /> : null}
+              {att.is_loop ? <Tag tone="outline" label={tr('attachments.loop')} /> : null}
+            </View>
+            <RouteProfile profile={att.profile} cursorM={cursorM} onCursor={setCursorM} />
+            {hasProfile ? <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('maps.profileHint')}</Text> : null}
+            {att.trimmed_m ? <Text style={{ color: t.muted, fontSize: FS.xs }}>{tr('attachments.endsHidden')}</Text> : null}
+          </>
+        )}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Button testID="route-download" kind="secondary" label={tr('attachments.downloadGpx')} onPress={download} />
+          {canEdit ? <RemoveButton att={att} onError={setProblem} /> : null}
+        </View>
+        {canEdit && !failed ? (
+          <View style={{ gap: 8 }}>
+            <TextField testID="route-name" label={tr('attachments.routeName')} value={name ?? title} onChangeText={setName} maxLength={120} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <Button testID="route-name-save" kind="secondary" label={tr('attachments.saveName')} disabled={busy || !name?.trim() || name.trim() === title} onPress={() => update({ name: name?.trim() })} />
+              <Button
+                testID="route-trim"
+                kind={trimArmed ? 'danger' : 'ghost'}
+                label={trimArmed ? tr('attachments.hideEndsConfirm') : tr('attachments.hideEnds')}
+                disabled={busy}
+                onPress={() => (trimArmed ? update({ trim_ends: true }) : setTrimArmed(true))}
+              />
+            </View>
+            {trimArmed ? <Text style={{ color: t.muted, fontSize: FS.sm }}>{tr('attachments.hideEndsHelp')}</Text> : null}
+          </View>
+        ) : null}
+        {error ? (
+          <Text testID="route-error" style={{ color: t.danger, fontSize: FS.sm }}>
+            {error}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** Kurzform des Dateityps für die Kachel („PDF“), aus der Endung oder dem MIME-Typ. */
+const typeLabel = (a: AttachmentRow) => (/\.([a-z0-9]{1,5})$/i.exec(a.name)?.[1] ?? a.mime.split('/')[1] ?? '').toUpperCase().slice(0, 5);
+
+/** Datei als Kachel (Entwurf „Startblock“): Vorschau oder Typ, Name, Typ und Größe; Tippen lädt herunter. */
+function FileTile({ att, canEdit, testID = 'att-file' }: { att: AttachmentRow; canEdit: boolean; testID?: string }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const errorText = useErrorText();
+  const getUrl = useGetFileUrl();
+  const [problem, setProblem] = useState<unknown>(null);
+  const error = shown(problem, errorText);
+  const kind = typeLabel(att);
+  return (
+    <View style={{ flexGrow: 1, flexBasis: 160, minWidth: 0, gap: 4 }}>
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={tr('attachments.downloadLabel', { name: att.name, size: fmtBytes(att.size, locale) })}
+        onPress={() => getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setProblem(tr('attachments.fileUnavailable')))}
+        style={({ pressed, ...st }) => [
+          { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, minHeight: 64, borderRadius: RADIUS, backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 },
+          (st as { focused?: boolean }).focused && focusRing(t),
+          pressed && { opacity: 0.8 },
+        ]}
+      >
+        {att.has_preview ? (
+          <View testID="file-preview" style={{ borderRadius: 3, overflow: 'hidden', borderWidth: 1, borderColor: t.border }}>
+            <Photo att={att} variant="preview" style={{ width: 36, height: 48, backgroundColor: 'white' }} resizeMode="contain" />
+          </View>
+        ) : (
+          <View style={{ width: 36, height: 44, borderRadius: 3, backgroundColor: t.divider, alignItems: 'center', justifyContent: 'center' }}>
+            <FileText size={20} color={t.muted} strokeWidth={1.8} />
+          </View>
+        )}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ color: t.text, fontSize: FS.sm, fontWeight: '700' }}>
+            {att.name}
+          </Text>
+          <Text numberOfLines={1} style={{ color: t.muted, fontSize: FS.sm - 1 }}>
+            {[kind, fmtBytes(att.size, locale), att.pending > 0 ? tr('attachments.sending') : null].filter(Boolean).join(', ')}
+          </Text>
+        </View>
+      </Pressable>
+      {canEdit ? (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <RemoveButton att={att} onError={setProblem} />
+        </View>
+      ) : null}
+      {error ? <Text style={{ color: t.danger, fontSize: FS.sm }}>{error}</Text> : null}
+    </View>
+  );
+}
+
+/** Bilder und Dateien des Termins (ohne Strecken, die stehen in `OccurrenceRoutes`) mit „Datei anhängen“. */
 export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occurrenceId: string; eventId: string; canEdit: boolean }) {
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -32,6 +244,8 @@ export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occu
 
   const own = data.filter((r) => r.owner_type === 'occurrence');
   const ownRoutes = own.filter((r) => r.kind === 'gpx').length;
+  const images = data.filter((r) => r.kind === 'image');
+  const files = data.filter((r) => r.kind !== 'image' && r.kind !== 'gpx');
 
   const attach = async () => {
     const results = await uploads.pick({ slots: ATTACH_LIMITS.occurrence - own.length });
@@ -46,19 +260,36 @@ export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occu
     if (later.length) setConfirm((c) => [...c, ...later]);
   };
 
-  if (data.length === 0 && !(canEdit && enabled)) return null;
+  const editing = canEdit && enabled;
+  if (images.length === 0 && files.length === 0 && !editing) return null;
   const full = own.length + confirm.length >= ATTACH_LIMITS.occurrence;
   return (
-    <Section
-      title={tr('attachments.section')}
-      testID="occurrence-attachments"
-      action={canEdit ? <AttachButton testID="occurrence-attach" disabled={full || uploads.busy} onPress={() => void attach()} /> : undefined}
-    >
-      {data.length ? (
-        <AttachmentBlock rows={data} canEdit={canEdit} testIDs={{ image: 'att-image', file: 'att-file' }} />
-      ) : (
-        <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('attachments.empty')}</Text>
-      )}
+    <View testID="occurrence-attachments" style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
+        <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.md - 1, fontWeight: '500', color: t.muted }}>
+          {tr('calendar.detail.attachments')}
+        </Text>
+        {canEdit ? <AttachButton testID="occurrence-attach" kind="ghost" disabled={full || uploads.busy} onPress={() => void attach()} /> : null}
+      </View>
+      {images.length ? <ImageGallery images={images} testID="att-image" size={104} /> : null}
+      {files.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {files.map((f) => (
+            <FileTile key={f.id} att={f} canEdit={canEdit} />
+          ))}
+        </View>
+      ) : null}
+      {canEdit
+        ? images.map((i) => (
+            <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>
+                {i.name}
+              </Text>
+              <RemoveButton att={i} onError={() => undefined} testID="attachment-remove-image" />
+            </View>
+          ))
+        : null}
+      {data.length === 0 ? <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('attachments.empty')}</Text> : null}
       <StagedList uploads={uploads} />
       {confirm.length ? (
         <Card testID="attach-timestamps" style={{ gap: 10 }}>
@@ -78,7 +309,7 @@ export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occu
           </View>
         </Card>
       ) : null}
-    </Section>
+    </View>
   );
 }
 

@@ -4,7 +4,8 @@
     "all": "Alle",
     "unread": "Ungelesen",
     "dm": "Direkt",
-    "rides": "Fahrten"
+    "rides": "Fahrten",
+    "withUnread": "{label}, {count} ungelesen"
   },
   "empty": {
     "unread": "Nichts Ungelesenes.",
@@ -33,7 +34,6 @@
   },
   "meta": {
     "topicIn": "{topic} in {name}",
-    "eventWhen": "{event} {day} {time}",
     "ride": "Fahrt",
     "ridePeople": {
       "one": "Fahrt, 1 Person",
@@ -42,7 +42,15 @@
     "people": "{count} Personen",
     "newsComments": "Kommentare zur Neuigkeit",
     "locked": "gesperrt",
-    "adminsOnly": "nur Admins schreiben"
+    "adminsOnly": "nur Admins schreiben",
+    "channelOf": "{^channel.one} {the.gen}",
+    "withDay": "{label}, {day}",
+    "groupWith": "Mit {names}",
+    "members": {
+      "one": "1 {member.one}",
+      "other": "{count} {member.other}"
+    },
+    "withYou": "{names} und du"
   },
   "eventChat": "Chat {event.to}",
   "rideChat": "Chat zur Fahrt",
@@ -59,20 +67,49 @@
     "optional": "Optional",
     "titlePlaceholder": "z. B. Fahrgemeinschaft",
     "start": "Unterhaltung starten",
-    "open": "Chat öffnen"
+    "open": "Chat öffnen",
+    "heading": "Mit wem?",
+    "searchAny": "Person oder {one} suchen",
+    "placeholderAny": "Person oder {one}",
+    "chosenList": "Ausgewählt",
+    "frequent": "Häufig",
+    "frequentEmpty": "Noch keine Direktnachrichten. Such oben nach einem Namen.",
+    "people": "Personen",
+    "direct": "Direkt, zuletzt {when}",
+    "inNamed": "In {name}, zuletzt {when}",
+    "inUntitled": "In einer Unterhaltung mit mehreren, zuletzt {when}",
+    "topicsHead": "{topic.new} starten",
+    "memberCount": {
+      "one": "{count} {member.one}",
+      "other": "{count} {member.other}"
+    },
+    "noneFound": "Niemand gefunden. Prüfe die Schreibweise oder such nach dem Vornamen.",
+    "notePick": "Wähle eine Person oder bis zu neun für eine Unterhaltung mit mehreren. Oder {a.acc}, um dort {topic.a.acc} zu starten.",
+    "noteExisting": "Mit {name} hast du schon einen Chat. Er öffnet sich mit eurem bisherigen Verlauf.",
+    "noteFull": "Mehr als 10 Personen passen nicht in eine Unterhaltung. Für größere Runden eignet sich {topic.a.nom} {in}.",
+    "noteTopic": {
+      "one": "{^topic.the.nom} erscheint {channel.in} von {name}. {count} {member.one} kann mitlesen und antworten.",
+      "other": "{^topic.the.nom} erscheint {channel.in} von {name}. Alle {count} {member.other} können mitlesen und antworten."
+    },
+    "openWith": "Chat mit {name} öffnen",
+    "startWith": "Chat mit {name} starten",
+    "startMany": "Unterhaltung mit {count} Personen starten",
+    "topicSubject": "Worum geht es?",
+    "topicSubjectPlaceholder": "z. B. Material für Samstag",
+    "startTopic": "{topic.one} starten"
   },
   "menu": {
     "more": "Weitere Aktionen",
     "archive": "Archivieren",
     "ttl": "Selbstlöschende Nachrichten",
     "off": "Aus",
-    "people": "Beteiligte",
     "unblock": "Blockade aufheben",
     "block": "Person blockieren",
     "unlockTopic": "{topic} entsperren",
     "lockTopic": "{topic} sperren",
     "everyoneWrites": "Alle dürfen schreiben",
-    "adminsWrite": "Nur Admins schreiben lassen"
+    "adminsWrite": "Nur Admins schreiben lassen",
+    "archiveHelp": "Verschwindet aus deiner Liste. Die anderen merken nichts."
   },
   "notify": {
     "default": "Standard",
@@ -91,11 +128,14 @@
     "year": "1 Jahr"
   },
   "peoplePanel": {
-    "you": " (du)",
     "addPlaceholder": "Person hinzufügen",
     "add": "Hinzufügen",
     "confirmLeave": "Wirklich verlassen?",
-    "leave": "Unterhaltung verlassen"
+    "leave": "Unterhaltung verlassen",
+    "title": "Beteiligte, {count} von {max}",
+    "youLabel": "Du",
+    "profileOf": "Profil von {name}",
+    "leaveHint": "Du siehst danach keine neuen Nachrichten mehr. Zurück kommst du nur, wenn dich jemand wieder hinzufügt."
   },
   "loadingChannel": "{channel} wird geladen …",
   "blocked": {
@@ -118,7 +158,6 @@
   "rulesOpen": "Verhaltensregeln lesen",
   "composer": {
     "editing": "Nachricht bearbeiten",
-    "replyTo": "Antwort an {name}: {text}",
     "cancelEdit": "Bearbeiten abbrechen",
     "cancelReply": "Antwort abbrechen",
     "mentionAll": "@alle (alle Mitglieder {the.gen})",
@@ -126,7 +165,9 @@
     "poll": "Umfrage anlegen",
     "placeholder": "Nachricht schreiben",
     "save": "Änderung speichern",
-    "send": "Nachricht senden"
+    "send": "Nachricht senden",
+    "replyToName": "Antwort an {name}",
+    "label": "Nachricht"
   },
   "attachment": "Anhang",
   "message": {
@@ -148,7 +189,8 @@
     "actions": "Zeigt Antworten und Reaktionen",
     "pollActions": "Aktionen zur Umfrage",
     "reportOf": "Nachricht von {name}",
-    "unknown": "unbekannt"
+    "unknown": "unbekannt",
+    "mentionsYou": "{name}, erwähnt dich"
   },
   "system": {
     "someone": "Jemand",
@@ -156,5 +198,24 @@
     "ttlSetYou": "Du hast selbstlöschende Nachrichten auf {label} gestellt.",
     "ttlOff": "{who} hat selbstlöschende Nachrichten ausgeschaltet.",
     "ttlOffYou": "Du hast selbstlöschende Nachrichten ausgeschaltet."
+  },
+  "newChat": "Neuer Chat",
+  "search": "Nachrichten durchsuchen",
+  "day": {
+    "today": "Heute",
+    "yesterday": "Gestern"
+  },
+  "notifyHelp": {
+    "default": "Wie in deinen Einstellungen",
+    "all": "Bei jeder Nachricht",
+    "mentions": "Wenn dich jemand nennt",
+    "muted": "Keine Hinweise, nur der Zähler"
+  },
+  "details": {
+    "title": "Details",
+    "open": "Details zur Unterhaltung",
+    "close": "Details schließen",
+    "name": "Name der Unterhaltung",
+    "moderation": "Moderation"
   }
 }

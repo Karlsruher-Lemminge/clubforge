@@ -1,25 +1,76 @@
-/** Verzeichnis (F-MEM-01): alle aktiven Mitglieder, Suche nach Namen, Filter nach Rudel, Abteilung und Rolle. */
+/**
+ * Verzeichnis (F-MEM-01): alle aktiven Mitglieder, Suche nach Namen, Filter nach Gruppe, Abteilung und Rolle.
+ * Aufbau nach dem Entwurf „Startblock“ (A-Mitglieder): Suchfeld mit Lupe, Filterknöpfe mit aufklappender Auswahl.
+ */
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useDepartments, useDirectory, useDirectoryRudel, useProfileRoles } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { FS } from '../../src/ui/fonts';
-import { Avatar, Button, Chip, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, Text, TextField } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { Check, ChevronDown, Search } from '../../src/ui/icons';
+import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, Tag, Text, TextInput } from '../../src/ui/kit';
+import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Option {
   id: string;
   name: string;
 }
 
-/** Auswahlfilter: Chip mit aktuellem Wert, darunter die Optionen zum Antippen. */
-function FilterPicker({ id, label, options, value, emptyLabel, onToggle }: { id: string; label: string; options: Option[]; value: string; emptyLabel: string; onToggle: () => void }) {
+/** Suchfeld mit Lupe; die Beschriftung liest nur der Screenreader (Entwurf: verstecktes Label). */
+function SearchField({ value, onChange, label, placeholder }: { value: string; onChange: (v: string) => void; label: string; placeholder: string }) {
+  const t = useTheme();
+  const [focused, setFocused] = useState(false);
+  return (
+    <View
+      style={[
+        { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, backgroundColor: t.surface },
+        { borderColor: focused ? (t.dark ? t.accent : t.primary) : t.border },
+        focused && focusRing(t),
+      ]}
+    >
+      <Search size={20} color={t.muted} strokeWidth={2} />
+      <TextInput
+        testID="dir-search"
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={t.faint}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[{ flex: 1, minHeight: 46, fontSize: 17, color: t.text }, { outlineStyle: 'none' } as object]}
+      />
+    </View>
+  );
+}
+
+/** Filterknopf mit aktuellem Wert; gesetzt in der Primärfarbe, aufgeklappt mit Ring. */
+function FilterPicker({ id, label, options, value, emptyLabel, open, onToggle }: { id: string; label: string; options: Option[]; value: string; emptyLabel: string; open: boolean; onToggle: () => void }) {
+  const t = useTheme();
   const current = options.find((o) => o.id === value);
-  return <Chip testID={`dir-filter-${id}`} selected={!!value} label={`${label}: ${current?.name ?? emptyLabel}`} onPress={onToggle} />;
+  const on = !!value;
+  const fg = on ? t.onPrimary : t.text;
+  return (
+    <Pressable
+      testID={`dir-filter-${id}`}
+      onPress={onToggle}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on, expanded: open }}
+      style={(s) => [
+        { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 10, borderRadius: RADIUS, borderWidth: 1 },
+        on ? { backgroundColor: t.primary, borderColor: t.primary } : open ? { backgroundColor: t.surface2, borderColor: t.dark ? t.accent : t.primary } : { borderColor: t.border },
+        (s as { focused?: boolean }).focused && focusRing(t),
+        s.pressed && { opacity: 0.8 },
+      ]}
+    >
+      <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '700', color: fg }}>{`${label}: ${current?.name ?? emptyLabel}`}</Text>
+      <ChevronDown size={14} color={fg} strokeWidth={2.5} />
+    </Pressable>
+  );
 }
 
 export default function Directory() {
@@ -38,6 +89,7 @@ export default function Directory() {
   const roles = useProfileRoles();
   const filtered = !!(search.trim() || rudel || department || role);
   const allLabel = tr('directory.all');
+  const accent = accentText(t);
 
   const pickers = [
     { id: 'rudel', label: g.one, options: rudelOptions.data, value: rudel, set: setRudel },
@@ -50,50 +102,72 @@ export default function Directory() {
   return (
     <Screen testID="directory">
       <ScreenHeader title={terms.member.other} />
-      <TextField testID="dir-search" label={tr('directory.searchName')} value={search} onChangeText={setSearch} placeholder={tr('directory.searchPlaceholder')} />
-      <HScroll>
-        {pickers.map((p) => (
-          <FilterPicker key={p.id} id={p.id} label={p.label} options={p.options} value={p.value} emptyLabel={allLabel} onToggle={() => setOpen(open === p.id ? null : p.id)} />
-        ))}
-        {filtered ? (
-          <Button
-            kind="ghost"
-            testID="dir-reset"
-            label={tr('directory.resetFilters')}
-            onPress={() => {
-              setSearch('');
-              setRudel('');
-              setDepartment('');
-              setRole('');
-              setOpen(null);
-            }}
-          />
+      <View style={{ gap: 10 }}>
+        <SearchField value={search} onChange={setSearch} label={tr('directory.searchName')} placeholder={tr('directory.searchPlaceholder')} />
+        <HScroll>
+          {pickers.map((p) => (
+            <FilterPicker
+              key={p.id}
+              id={p.id}
+              label={p.label}
+              options={p.options}
+              value={p.value}
+              emptyLabel={allLabel}
+              open={open === p.id}
+              onToggle={() => setOpen(open === p.id ? null : p.id)}
+            />
+          ))}
+          {filtered ? (
+            <Button
+              kind="ghost"
+              testID="dir-reset"
+              label={tr('directory.resetFilters')}
+              onPress={() => {
+                setSearch('');
+                setRudel('');
+                setDepartment('');
+                setRole('');
+                setOpen(null);
+              }}
+            />
+          ) : null}
+        </HScroll>
+        {active ? (
+          <View
+            testID={`dir-filter-${active.id}-options`}
+            style={{ maxWidth: 720, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, overflow: 'hidden' }}
+          >
+            <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ paddingVertical: 4 }}>
+              {[{ id: '', name: allLabel }, ...active.options].map((o) => {
+                const on = o.id === active.value;
+                return (
+                  <Pressable
+                    key={o.id || 'alle'}
+                    testID={`dir-filter-${active.id}-${o.id || 'alle'}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => {
+                      active.set(o.id);
+                      setOpen(null);
+                    }}
+                    style={(s) => [
+                      { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
+                      (s as { focused?: boolean }).focused && focusRing(t),
+                      s.pressed && { opacity: 0.8 },
+                    ]}
+                  >
+                    <Text style={{ flex: 1, fontSize: FS.md, fontWeight: on ? '700' : '400', color: on ? accent : t.text }}>{o.name}</Text>
+                    {on ? <Check size={16} color={accent} strokeWidth={3} /> : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
         ) : null}
-      </HScroll>
-      {active ? (
-        <View testID={`dir-filter-${active.id}-options`} style={{ maxWidth: 720 }}>
-          <ScrollView style={{ maxHeight: 320 }}>
-          <Group>
-            {[{ id: '', name: allLabel }, ...active.options].map((o) => (
-              <ListRow
-                key={o.id || 'alle'}
-                testID={`dir-filter-${active.id}-${o.id || 'alle'}`}
-                title={o.name}
-                titleStyle={o.id === active.value ? { color: t.primary } : undefined}
-                chevron={false}
-                onPress={() => {
-                  active.set(o.id);
-                  setOpen(null);
-                }}
-              />
-            ))}
-          </Group>
-          </ScrollView>
-        </View>
-      ) : null}
-      <Text testID="dir-count" style={{ fontSize: FS.sm, color: t.muted }}>
-        {list.data.length >= 200 ? tr('directory.tooMany') : memberCount}
-      </Text>
+        <Text testID="dir-count" accessibilityLiveRegion="polite" style={{ fontSize: 15, color: t.muted }}>
+          {list.data.length >= 200 ? tr('directory.tooMany') : memberCount}
+        </Text>
+      </View>
       {!list.isLoading && list.data.length === 0 ? <EmptyState>{tr('directory.none')}</EmptyState> : null}
       {list.data.length ? (
         <View style={{ maxWidth: 720 }}>
@@ -103,13 +177,21 @@ export default function Directory() {
                 key={m.id}
                 testID={`dir-member-${m.id}`}
                 onPress={() => router.push(`/verzeichnis/${m.id}`)}
-                leading={<Avatar id={m.id} name={m.display_name} color={m.avatar_color} size={40} />}
+                chevron={false}
+                leading={<Avatar id={m.id} name={m.display_name} color={m.avatar_color} size={44} />}
                 title={
-                  <Text testID="dir-name" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+                  <Text testID="dir-name" style={{ fontSize: 17, fontWeight: '700', color: t.text }}>
                     {m.display_name}
                   </Text>
                 }
-                subtitle={[m.departments, m.roles].filter(Boolean).join(', ') || undefined}
+                subtitle={m.departments ? <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>{m.departments}</Text> : undefined}
+                trailing={
+                  m.roles ? (
+                    <View style={{ maxWidth: 160 }}>
+                      <Tag label={m.roles} />
+                    </View>
+                  ) : undefined
+                }
               />
             ))}
           </Group>

@@ -13,7 +13,7 @@ import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
 import { Text } from './kit';
-import { useTheme } from './theme';
+import { accentText, RADIUS, useTheme } from './theme';
 
 export function OnboardingGate({ children }: { children: ReactNode }) {
   const status = useStatus();
@@ -40,12 +40,22 @@ function FirstSync({ fraction }: { fraction?: number }) {
   const { t: tr } = useI18n();
   const percent = fraction ? ` ${Math.floor(fraction * 100)} %` : '';
   return (
-    <View testID="first-sync" accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 16 }}>
-      <ActivityIndicator color={t.primary} />
-      <Text testID="first-sync-text" style={{ color: t.text, fontSize: FS.md, textAlign: 'center' }}>
-        {tr('onboarding.sync.loading', { percent })}
-      </Text>
-      <Text style={{ color: t.muted, fontSize: FS.sm, textAlign: 'center', maxWidth: 420 }}>{tr('onboarding.sync.hint')}</Text>
+    <View testID="first-sync" accessibilityLiveRegion="polite" style={{ paddingVertical: 48, paddingHorizontal: 16, alignItems: 'center' }}>
+      <View style={{ width: '100%', maxWidth: 420, gap: 10, padding: 14, borderRadius: RADIUS, backgroundColor: t.surface }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <ActivityIndicator color={accentText(t)} />
+          <Text testID="first-sync-text" style={{ flex: 1, color: t.text, fontSize: FS.md }}>
+            {tr('onboarding.sync.loading', { percent })}
+          </Text>
+        </View>
+        {/* Fortschritt nur, wenn PowerSync ihn meldet; sonst genügt der Kreisel */}
+        {fraction ? (
+          <View style={{ height: 4, borderRadius: 1, backgroundColor: t.divider, overflow: 'hidden' }}>
+            <View style={{ height: 4, width: `${Math.min(100, Math.floor(fraction * 100))}%`, backgroundColor: accentText(t) }} />
+          </View>
+        ) : null}
+        <Text style={{ color: t.muted, fontSize: FS.sm }}>{tr('onboarding.sync.hint')}</Text>
+      </View>
     </View>
   );
 }

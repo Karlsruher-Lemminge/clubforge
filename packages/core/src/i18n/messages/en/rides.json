@@ -59,5 +59,18 @@
   "offerSeats": {
     "one": "Offer 1 seat",
     "other": "Offer {count} seats"
-  }
+  },
+  "seeAll": "See all",
+  "seeLess": "Show less",
+  "from": "from {point}",
+  "riders": {
+    "one": "Riding along: {names}",
+    "other": "Riding along: {names}"
+  },
+  "nobody": "Nobody is riding along yet",
+  "chat": "Ride chat",
+  "offerHeading": "When and where do you leave?",
+  "offerHint": "If you come by car, offer your free seats. Passengers see your meeting point and write in the ride chat.",
+  "seatLess": "One seat less",
+  "seatMore": "One seat more"
 }

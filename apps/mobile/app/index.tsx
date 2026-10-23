@@ -1,41 +1,48 @@
-/** Kalender: Liste der kommenden Termine; am Desktop zusätzlich Wochenansicht (Mockup Bildschirm 2). */
+/**
+ * Kalender (Entwurf „Startblock“): oben der nächste eigene Start, die Woche als Leiste und eine kompakte Zeile mit den
+ * Neuigkeiten, darunter die Termine nach Tagen. Am Handy schwebt „Termin anlegen“ über der Reiterleiste; am Desktop steht
+ * die Aktion im Kopf, dazu die Wochenansicht.
+ */
 import { dateLocale, fmtDateValue, fmtDayLong, fmtTime, localDate, statusLabel } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { eventGroups, type UpcomingRow, useCanCreateEvent, useUpcoming } from '../src/data';
+import { eventGroups, type UpcomingRow, useCanCreateEvent, useNowIso, useUpcoming } from '../src/data';
 import { useI18n } from '../src/i18n';
-import { dayParts } from '../src/ui/dates';
+import { daysBetween, dayParts, startOfWeek, untilStart, weekDays } from '../src/ui/dates';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { Plus } from '../src/ui/icons';
+import { Check, ChevronRight, Plus } from '../src/ui/icons';
 import { OpenPolls } from '../src/ui/poll';
 import { RulesPrompt } from '../src/ui/report';
-import { Button, EmptyState, GroupChips, IconButton, Group, ListRow, Screen, ScreenHeader, Segmented, StatusPill, Text } from '../src/ui/kit';
+import { Button, EmptyState, GroupChips, IconButton, PrimaryAction, Screen, ScreenHeader, Segmented, StatusPill, Tag, Text } from '../src/ui/kit';
 import { useAllTerms, useModule, useModules } from '../src/club-config';
-import { NewsSection } from '../src/ui/news';
+import { useNewsHome, useNewsTargets } from '../src/news';
+import { newsMeta } from '../src/ui/news';
 import { CalendarGroupsHint } from '../src/ui/calendar-groups';
 import { PreviewCard, type PreviewRow, PreviewToggle, usePreviews, usePreviewsShown } from '../src/ui/event-preview';
 import { ExtCards } from '../src/ui/extensions';
 import { OnboardingGate } from '../src/ui/onboarding';
-import { statusColor, statusDot, type Theme, useTheme } from '../src/ui/theme';
+import { accentText, focusRing, RADIUS, statusDot, type Theme, useTheme } from '../src/ui/theme';
 import { RouteBadge } from '../src/ui/occurrence-attachments';
 import { RideHint } from '../src/ui/rides';
 
 const DAY = 86_400_000;
+const HEX = /^#[0-9a-f]{6}$/i;
 
-function startOfWeek(d: Date) {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
-  return x;
-}
+type Tr = ReturnType<typeof useI18n>['t'];
+
+/** Gedrückt und Fokus (Web) wie die Bausteine im Kit. */
+const pressed = (t: Theme) => (s: { pressed: boolean; focused?: boolean }) => [s.focused ? focusRing(t) : null, s.pressed ? { opacity: 0.8 } : null];
 
 export default function Calendar() {
   const modules = useModules();
   const { t: tr } = useI18n();
+  const t = useTheme();
   const wide = useWindowDimensions().width >= 900;
   const [mode, setMode] = useState<'list' | 'week'>('list');
+  // Tag aus der Wochenleiste: zeigt nur diesen Tag in der Liste (null = alle)
+  const [day, setDay] = useState<string | null>(null);
   const canCreate = useCanCreateEvent();
   const E = useAllTerms().event;
   // Fenster bewusst fest beim ersten Rendern, sonst würde die Abfrage bei jedem Rendern neu starten
@@ -49,150 +56,433 @@ export default function Calendar() {
   const previews = usePreviews(range.from, range.to);
   const [showPreviews, setShowPreviews] = usePreviewsShown();
   const shown = showPreviews ? previews.data : [];
+  const week = wide && mode === 'week';
+  const create = () => router.push('/termin/neu');
+  const createLabel = tr('calendar.createOne', { one: E.one });
   return (
-    <Screen testID="calendar">
-      <ScreenHeader
-        title={tr('nav.calendar')}
-        actions={
-          <>
-            {wide ? (
-              <Segmented
-                value={mode}
-                onChange={setMode}
-                options={[
-                  { key: 'list', label: tr('calendar.list'), testID: 'mode-list' },
-                  { key: 'week', label: tr('calendar.week'), testID: 'mode-week' },
-                ]}
-              />
-            ) : null}
-            {canCreate && wide ? <Button testID="event-new-btn" label={tr('calendar.createOne', { one: E.one })} onPress={() => router.push('/termin/neu')} /> : null}
-            {canCreate && !wide ? <IconButton testID="event-new-btn" icon={Plus} label={tr('calendar.createOne', { one: E.one })} filled onPress={() => router.push('/termin/neu')} /> : null}
-          </>
-        }
-      />
-      <OnboardingGate>
-        <RulesPrompt />
-        {/* Der Kalender zeigt nur Termine des Vereins und der eigenen Gruppen: oben erklären, Beitreten direkt von hier */}
-        {upcoming.isLoading ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
-        {modules.news ? <NewsSection /> : null}
-        {modules.integrations ? <ExtCards /> : null}
-        {modules.polls ? <OpenPolls /> : null}
-        {previews.data.length ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
-        {wide && mode === 'week' ? (
-          <WeekView previews={showPreviews} />
-        ) : (
-          <ListView data={upcoming.data} previews={shown} isLoading={upcoming.isLoading} />
-        )}
-      </OnboardingGate>
-    </Screen>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <Screen testID="calendar">
+        <ScreenHeader
+          title={tr('nav.calendar')}
+          actions={
+            wide ? (
+              <>
+                <Segmented
+                  value={mode}
+                  onChange={setMode}
+                  options={[
+                    { key: 'list', label: tr('calendar.list'), testID: 'mode-list' },
+                    { key: 'week', label: tr('calendar.week'), testID: 'mode-week' },
+                  ]}
+                />
+                {canCreate ? <PrimaryAction testID="event-new-btn" label={createLabel} onPress={create} /> : null}
+              </>
+            ) : undefined
+          }
+        />
+        <OnboardingGate>
+          <RulesPrompt />
+          {week ? null : <NextStart rows={upcoming.data} />}
+          {week ? null : <WeekStrip rows={upcoming.data} selected={day} onSelect={setDay} />}
+          {modules.news ? <NewsStrip /> : null}
+          {/* Der Kalender zeigt nur Termine des Vereins und der eigenen Gruppen: erklären, Beitreten direkt von hier */}
+          {upcoming.isLoading ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
+          {modules.integrations ? <ExtCards /> : null}
+          {modules.polls ? <OpenPolls /> : null}
+          {week ? (
+            <WeekView previews={showPreviews} />
+          ) : (
+            <ListView data={upcoming.data} previews={shown} isLoading={upcoming.isLoading} day={day} onClearDay={() => setDay(null)} />
+          )}
+          {previews.data.length ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
+          {/* Platz, damit die letzte Zeile über dem schwebenden Knopf steht */}
+          {canCreate && !wide ? <View style={{ height: 64 }} /> : null}
+        </OnboardingGate>
+      </Screen>
+      {canCreate && !wide ? (
+        <Button testID="event-new-btn" label={createLabel} icon={Plus} onPress={create} style={{ ...styles.fab, ...(t.shadow as object) }} />
+      ) : null}
+    </View>
   );
 }
 
-function ListView({ data, previews, isLoading }: { data: UpcomingRow[]; previews: PreviewRow[]; isLoading: boolean }) {
-  const { t: tr } = useI18n();
+// ------------------------------------------------------------------------------------------------- Nächster Start
+
+/** „heute“, „morgen“, Wochentag (bis in 6 Tagen) oder das Datum. */
+function dayWord(tr: Tr, iso: string, nowIso: string, fmtLocale: string): string {
+  const diff = daysBetween(localDate(nowIso), localDate(iso));
+  if (diff <= 0) return tr('calendar.home.todayWord');
+  if (diff === 1) return tr('calendar.home.tomorrowWord');
+  if (diff < 7) return dayParts(iso, fmtLocale).weekday;
+  return fmtDayLong(iso, fmtLocale);
+}
+
+function untilText(tr: Tr, o: UpcomingRow, nowIso: string): string {
+  const u = untilStart(o.start_at, o.end_at, new Date(nowIso).getTime());
+  if (u.kind === 'running') return tr('calendar.home.running');
+  if (u.kind === 'minutes') return tr('calendar.home.inMinutes', { count: u.count });
+  if (u.kind === 'hours') return tr('calendar.home.inHours', { count: u.count });
+  return tr('calendar.home.inDays', { count: u.count });
+}
+
+/**
+ * Karte „Dein nächster Start“: der nächste Termin mit eigener Zusage „Dabei“, der noch nicht vorbei ist. Ohne Zusage im
+ * Zeitraum der nächste sichtbare Termin, auf den ich nicht abgesagt habe („Als Nächstes“). Abgesagte Termine zählen nicht.
+ * Ohne passenden Termin entfällt die Karte. Bewusst ohne Mitfahrt- und Strecken-Hinweis: die Zeile in der Liste hat sie.
+ */
+function NextStart({ rows }: { rows: UpcomingRow[] }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const fmtLocale = dateLocale(locale);
+  const nowIso = useNowIso(60_000);
+  const nowMs = new Date(nowIso).getTime();
+  const live = rows.filter((o) => !o.cancelled_at && new Date(o.end_at).getTime() > nowMs);
+  const o = live.find((r) => r.my_status === 'going') ?? live.find((r) => r.my_status !== 'declined');
+  if (!o) return null;
+  const mine = o.my_status === 'going';
+  const when = dayWord(tr, o.start_at, nowIso, fmtLocale);
+  const accent = accentText(t);
+  const groups = eventGroups(o);
+  return (
+    <Pressable
+      testID="next-start"
+      accessibilityRole="button"
+      onPress={() => router.push(`/termin/${o.id}`)}
+      style={(s) => [styles.next, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }, ...pressed(t)(s as never)]}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+        <Text style={{ fontSize: FS.md - 1, color: t.muted, flexShrink: 1 }}>
+          {mine ? tr('calendar.home.nextStart', { when }) : tr('calendar.home.upNext', { when })}
+        </Text>
+        <Text testID="next-start-until" style={{ fontSize: FS.md - 1, fontWeight: '700', color: accent }}>
+          {untilText(tr, o, nowIso)}
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
+        <Text style={{ fontFamily: FAMILY.display, fontSize: 76, lineHeight: 72, color: accent, letterSpacing: -1, fontVariant: ['tabular-nums'] }}>
+          {fmtTime(o.start_at, fmtLocale)}
+        </Text>
+        <View style={{ flex: 1, minWidth: 0, gap: 2, paddingBottom: 4 }}>
+          <Text numberOfLines={2} style={{ fontSize: FS.xl, fontWeight: '700', lineHeight: 25, color: t.text }}>
+            {o.title}
+          </Text>
+          {o.location ? (
+            <Text numberOfLines={1} style={{ fontSize: FS.md - 1, color: t.muted }}>
+              {o.location}
+            </Text>
+          ) : groups.length ? (
+            <GroupChips groups={groups} />
+          ) : null}
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+        {mine ? (
+          <View style={[styles.mark, { backgroundColor: t.primary }]}>
+            <Check size={14} color={t.onPrimary} strokeWidth={3} />
+            <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.onPrimary }}>{tr('calendar.home.youreIn')}</Text>
+          </View>
+        ) : o.my_status ? (
+          <StatusTag o={o} plain />
+        ) : null}
+        <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{attendanceLabel(tr, o)}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------- Wochenleiste
+
+/**
+ * Die laufende Woche (Mo–So) mit Punkten in den Farben der Termine des Tages. Tippen zeigt nur diesen Tag in der Liste,
+ * nochmal Tippen alle. Vergangene Tage sind leise und nicht wählbar: die Liste beginnt heute.
+ */
+function WeekStrip({ rows, selected, onSelect }: { rows: UpcomingRow[]; selected: string | null; onSelect: (day: string | null) => void }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const fmtLocale = dateLocale(locale);
+  const E = useAllTerms().event;
+  const todayKey = localDate(new Date().toISOString());
+  const days = useMemo(() => weekDays(startOfWeek(new Date())), [todayKey]);
+  const byDay = useMemo(() => {
+    const map = new Map<string, UpcomingRow[]>();
+    for (const o of rows) {
+      if (o.cancelled_at) continue;
+      const k = localDate(o.start_at);
+      map.set(k, [...(map.get(k) ?? []), o]);
+    }
+    return map;
+  }, [rows]);
+  return (
+    <View testID="week-strip" accessibilityRole="toolbar" style={styles.strip}>
+      {days.map((d) => {
+        const iso = d.toISOString();
+        const p = dayParts(iso, fmtLocale);
+        const today = p.key === todayKey;
+        const past = p.key < todayKey;
+        const active = selected === p.key;
+        const items = byDay.get(p.key) ?? [];
+        const colors = [...new Set(items.map((o) => (HEX.test(o.color ?? '') ? (o.color as string) : t.primary)))].slice(0, 4);
+        const fg = today ? t.onPrimary : past ? t.faint : t.text;
+        let label = tr('calendar.home.dayA11y', { weekday: p.weekdayShort, day: p.day, month: p.month });
+        if (today) label = tr('calendar.home.dayA11yToday', { label });
+        if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
+        return (
+          <Pressable
+            key={p.key}
+            testID={`week-day-${p.key}`}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityState={{ selected: active, disabled: past }}
+            disabled={past}
+            onPress={() => onSelect(active ? null : p.key)}
+            style={(s) => [
+              styles.stripDay,
+              { backgroundColor: today ? t.primary : active ? t.surface2 : 'transparent', borderColor: active ? accentText(t) : 'transparent' },
+              ...pressed(t)(s as never),
+            ]}
+          >
+            <Text style={{ fontSize: FS.sm - 1, fontWeight: '500', color: fg }}>{p.weekdayShort}</Text>
+            <Text style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
+            <View style={styles.dots}>
+              {colors.map((c) => (
+                <View key={c} style={[styles.dot, { backgroundColor: today ? t.onPrimary : c }]} />
+              ))}
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------- Neuigkeiten
+
+/**
+ * Neuigkeiten als kompakte Zeilen statt Karten: die angeheftete bzw. wichtige oben, dazu die neueste, je eine Zeile zur
+ * Neuigkeit, darunter „Alle Neuigkeiten“. Ein Lesestand pro Person fehlt im Datenmodell, darum kein „ungelesen“.
+ */
+function NewsStrip() {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const { data } = useNewsHome();
+  const targets = useNewsTargets();
+  const canWrite = targets.club || targets.rudel.length > 0;
+  if (!data.length) {
+    if (!canWrite) return null;
+    return (
+      <View testID="news-home" style={[styles.news, { borderColor: t.border }]}>
+        <Pressable
+          testID="news-home-write"
+          accessibilityRole="button"
+          onPress={() => router.push('/neuigkeiten/neu')}
+          style={(s) => [styles.newsRow, ...pressed(t)(s as never)]}
+        >
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>{tr('news.write')}</Text>
+            <Text testID="news-home-empty" numberOfLines={2} style={{ fontSize: FS.sm - 1, color: t.muted }}>
+              {tr('news.homeEmpty')}
+            </Text>
+          </View>
+          <ChevronRight size={18} color={t.muted} strokeWidth={2.2} />
+        </Pressable>
+      </View>
+    );
+  }
+  const lead = data.find((n) => n.important || n.pinned);
+  const newest = [...data].filter((n) => n !== lead).sort((a, b) => ((a.published_at ?? '') < (b.published_at ?? '') ? 1 : -1))[0];
+  const rows = [lead, newest].filter((n): n is NonNullable<typeof n> => !!n);
+  return (
+    <View testID="news-home" style={[styles.news, { borderColor: t.border }]}>
+      {rows.map((n, i) => (
+        <Pressable
+          key={n.id}
+          testID={`news-${n.id}`}
+          accessibilityRole="button"
+          onPress={() => router.push(`/neuigkeiten/${n.id}`)}
+          style={(s) => [styles.newsRow, i > 0 && { borderTopWidth: 1, borderTopColor: t.divider }, ...pressed(t)(s as never)]}
+        >
+          {n.important ? (
+            <StatusPill testID="news-important" label={tr('news.important')} color={t.signal} />
+          ) : n.pinned ? (
+            <Tag testID="news-pinned" tone="muted" label={tr('news.pinned')} />
+          ) : null}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>
+              {n.title}
+            </Text>
+            <Text numberOfLines={1} style={{ fontSize: FS.sm - 1, color: t.muted }}>
+              {newsMeta(n, locale)}
+            </Text>
+          </View>
+          <ChevronRight size={18} color={t.muted} strokeWidth={2.2} />
+        </Pressable>
+      ))}
+      <Pressable
+        testID="news-all"
+        accessibilityRole="button"
+        onPress={() => router.push('/neuigkeiten')}
+        style={(s) => [styles.newsAll, { borderTopColor: t.divider }, ...pressed(t)(s as never)]}
+      >
+        <Text style={{ flex: 1, fontSize: FS.sm, fontWeight: '700', color: accentText(t) }}>{tr('news.all')}</Text>
+        <ChevronRight size={16} color={accentText(t)} strokeWidth={2.2} />
+      </Pressable>
+    </View>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------- Liste
+
+function ListView({
+  data,
+  previews,
+  isLoading,
+  day,
+  onClearDay,
+}: {
+  data: UpcomingRow[];
+  previews: PreviewRow[];
+  isLoading: boolean;
+  day: string | null;
+  onClearDay: () => void;
+}) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
   const terms = useAllTerms();
   const days = useMemo(() => {
     const map = new Map<string, { items: UpcomingRow[]; previews: PreviewRow[] }>();
-    const day = (iso: string) => {
+    const at = (iso: string) => {
       const k = localDate(iso);
       if (!map.has(k)) map.set(k, { items: [], previews: [] });
       return map.get(k)!;
     };
-    for (const o of data) day(o.start_at).items.push(o);
-    for (const p of previews) day(p.start_at).previews.push(p);
+    for (const o of data) at(o.start_at).items.push(o);
+    for (const p of previews) at(p.start_at).previews.push(p);
     return [...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   }, [data, previews]);
+  const visible = day ? days.filter(([k]) => k === day) : days;
 
-  if (!isLoading && data.length === 0 && previews.length === 0)
-    return <EmptyState>{tr('calendar.emptyRange', { none: terms.event.none.nom })}</EmptyState>;
+  const filter = day ? (
+    <View testID="day-filter" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 720 }}>
+      <Text style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>{tr('calendar.home.onlyDay', { day: fmtDateValue(day, dateLocale(locale)) })}</Text>
+      <Button testID="day-filter-clear" kind="ghost" label={tr('calendar.home.showAllDays')} onPress={onClearDay} />
+    </View>
+  ) : null;
+  if (!isLoading && visible.length === 0)
+    return (
+      <>
+        {filter}
+        <EmptyState>{day ? tr('calendar.home.emptyDay', { none: terms.event.none.nom }) : tr('calendar.emptyRange', { none: terms.event.none.nom })}</EmptyState>
+      </>
+    );
   return (
-    <View style={{ gap: 20, maxWidth: 720 }}>
-      {days.map(([day, d]) => (
-        <DaySection key={day} items={d.items} previews={d.previews} />
+    <View style={{ maxWidth: 720, width: '100%' }}>
+      {filter}
+      {visible.map(([k, d]) => (
+        <DaySection key={k} items={d.items} previews={d.previews} />
       ))}
     </View>
   );
 }
 
-/** Tageskopf mit der Tageszahl als „Startnummer“, darunter die Termine des Tages in einer Gruppe, dann Vorschauen. */
+/** Tagesüberschrift gedämpft und halbfett („Heute, Freitag, 23. Oktober“), darunter die Termine, dann Vorschauen. */
 function DaySection({ items, previews }: { items: UpcomingRow[]; previews: PreviewRow[] }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const first = (items[0] ?? previews[0]).start_at;
-  const d = dayParts(first, fmtLocale);
+  const long = fmtDayLong(first, fmtLocale);
+  const diff = daysBetween(localDate(new Date().toISOString()), localDate(first));
+  const head = diff === 0 ? tr('calendar.todayWithWeekday', { weekday: long }) : diff === 1 ? tr('calendar.home.tomorrowWithDay', { day: long }) : long;
   return (
-    <View style={{ gap: 8 }}>
-      <View style={styles.dayHead} accessible accessibilityRole="header" accessibilityLabel={fmtDayLong(first, fmtLocale)}>
-        <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxxl, lineHeight: 40, color: d.today ? t.primary : t.text }}>{d.day}</Text>
-        <View style={{ paddingBottom: 3 }}>
-          <Text style={{ fontSize: FS.sm, fontWeight: '900', color: d.today ? t.primary : t.text }}>{d.today ? tr('calendar.todayWithWeekday', { weekday: d.weekday }) : d.weekday}</Text>
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{d.month}</Text>
-        </View>
-      </View>
-      {items.length ? (
-        <Group>
-          {items.map((o) => (
-            <OccurrenceRow key={o.id} o={o} t={t} />
-          ))}
-        </Group>
-      ) : null}
-      {previews.map((p) => (
-        <PreviewCard key={p.id} p={p} />
+    <View testID={`day-${localDate(first)}`}>
+      <Text accessibilityRole="header" style={{ marginTop: 12, marginBottom: 2, fontSize: FS.md - 1, fontWeight: '700', color: t.muted }}>
+        {head}
+      </Text>
+      {items.map((o) => (
+        <OccurrenceRow key={o.id} o={o} />
       ))}
+      {previews.length ? (
+        <View style={{ gap: 8, paddingTop: 8 }}>
+          {previews.map((p) => (
+            <PreviewCard key={p.id} p={p} />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
 
-function attendanceLabel(tr: ReturnType<typeof useI18n>['t'], o: UpcomingRow): string {
-  if (o.cancelled_at) return tr('calendar.cancelled');
+function attendanceLabel(tr: Tr, o: UpcomingRow): string {
   const count = (o.going ?? 0) + (o.guests ?? 0);
   const going = o.capacity ? tr('calendar.goingOf', { count, capacity: o.capacity }) : tr('calendar.goingCount', { count });
   if (!o.waitlist) return going;
   return tr('calendar.goingWithWaitlist', { going, waitlist: o.waitlist });
 }
 
-function OccurrenceRow({ o, t }: { o: UpcomingRow; t: Theme }) {
+/**
+ * Zeile ohne Fläche direkt auf dem Hintergrund (Entwurf): links Beginn groß und „bis“, in der Mitte Titel, Gruppen bzw.
+ * Ort und Zusagen, rechts die eigene Antwort als Marke.
+ */
+function OccurrenceRow({ o }: { o: UpcomingRow }) {
+  const t = useTheme();
   const rides = useModule('rides');
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const cancelled = !!o.cancelled_at;
-  const where = o.location ?? '';
-  const count = attendanceLabel(tr, o);
+  const groups = eventGroups(o);
+  const meta = [o.location ?? '', cancelled ? '' : attendanceLabel(tr, o)].filter(Boolean).join(', ');
+  const square = HEX.test(o.color ?? '') ? (o.color as string) : t.primary;
   return (
-    <ListRow
+    <Pressable
       testID={`occ-${o.id}`}
+      accessibilityRole="button"
       onPress={() => router.push(`/termin/${o.id}`)}
-      chevron={false}
-      stripe={o.color ?? t.primary}
-      leading={
-        <View style={styles.time}>
-          <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: cancelled ? t.muted : t.text }}>{fmtTime(o.start_at, fmtLocale)}</Text>
-          <Text style={{ fontSize: FS.xs, color: t.muted }}>{fmtTime(o.end_at, fmtLocale)}</Text>
-        </View>
-      }
-      title={o.title}
-      titleStyle={{ textDecorationLine: cancelled ? 'line-through' : 'none', color: cancelled ? t.muted : t.text }}
-      subtitle={
-        <View style={{ gap: 4 }}>
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{[where, count].filter(Boolean).join(', ')}</Text>
-          {cancelled || !rides ? null : <RideHint o={o} />}
-          {cancelled ? null : <RouteBadge o={o} />}
-          <GroupChips testID={`occ-groups-${o.id}`} groups={eventGroups(o)} />
-        </View>
-      }
-      trailing={<MyStatus t={t} o={o} />}
-    />
+      style={(s) => [styles.row, { borderBottomColor: t.divider }, ...pressed(t)(s as never)]}
+    >
+      <View style={styles.time}>
+        <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: cancelled ? t.muted : t.text, fontVariant: ['tabular-nums'] }}>
+          {fmtTime(o.start_at, fmtLocale)}
+        </Text>
+        <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('calendar.home.until', { time: fmtTime(o.end_at, fmtLocale) })}</Text>
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Text style={{ fontSize: FS.lg, fontWeight: '700', lineHeight: 21, color: cancelled ? t.muted : t.text, textDecorationLine: cancelled ? 'line-through' : 'none' }}>
+          {o.title}
+        </Text>
+        <GroupChips testID={`occ-groups-${o.id}`} groups={groups} />
+        {meta ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {groups.length ? null : <View style={[styles.square, { backgroundColor: square }]} />}
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: FS.sm, color: t.muted }}>
+              {meta}
+            </Text>
+          </View>
+        ) : null}
+        {cancelled || !rides ? null : <RideHint o={o} />}
+        {cancelled ? null : <RouteBadge o={o} />}
+      </View>
+      <MyStatus o={o} />
+    </Pressable>
   );
 }
 
-function MyStatus({ t, o }: { t: Theme; o: UpcomingRow }) {
+/** Eigene Antwort im Ton des Entwurfs: dabei ruhig, vielleicht gedämpft, Warteliste gestrichelt, nicht dabei mit Rahmen. */
+function StatusTag({ o, plain }: { o: UpcomingRow; /** ohne testID (Karte des nächsten Starts, die Zeile hat sie) */ plain?: boolean }) {
   const { t: tr, locale } = useI18n();
-  if (o.pending > 0) return <StatusPill testID="pill-pending" label={tr('calendar.sending')} color={t.declined} />;
   if (!o.my_status) return null;
   const label = o.my_status === 'waitlist' ? tr('calendar.waitlistPos', { pos: o.my_waitlist_pos ?? '' }) : statusLabel(o.my_status, locale);
-  return <StatusPill testID={`pill-${o.my_status}`} label={label} color={statusColor(t, o.my_status)} />;
+  const tone = o.my_status === 'going' ? 'chip' : o.my_status === 'maybe' ? 'muted' : o.my_status === 'waitlist' ? 'dashed' : 'outline';
+  return <Tag testID={plain ? undefined : `pill-${o.my_status}`} tone={tone} label={label} />;
 }
+
+function MyStatus({ o }: { o: UpcomingRow }) {
+  const { t: tr } = useI18n();
+  if (o.pending > 0) return <Tag testID="pill-pending" tone="outline" label={tr('calendar.sending')} />;
+  if (o.cancelled_at) return <Tag testID="pill-cancelled" tone="signal" label={tr('calendar.cancelled')} />;
+  return <StatusTag o={o} />;
+}
+
+// ------------------------------------------------------------------------------------------------- Woche (Desktop)
 
 function WeekView({ previews }: { previews: boolean }) {
   const t = useTheme();
@@ -200,11 +490,12 @@ function WeekView({ previews }: { previews: boolean }) {
   const fmtLocale = dateLocale(locale);
   const canCreate = useCanCreateEvent();
   const [offset, setOffset] = useState(0);
-  const start = useMemo(() => new Date(startOfWeek(new Date()).getTime() + offset * 7 * DAY), [offset]);
-  const { data } = useUpcoming(start.toISOString(), new Date(start.getTime() + 7 * DAY).toISOString());
-  const preview = usePreviews(start.toISOString(), new Date(start.getTime() + 7 * DAY).toISOString());
+  const start = useMemo(() => startOfWeek(new Date(), offset), [offset]);
+  const end = useMemo(() => startOfWeek(new Date(), offset + 1), [offset]);
+  const { data } = useUpcoming(start.toISOString(), end.toISOString());
+  const preview = usePreviews(start.toISOString(), end.toISOString());
   const others = previews ? preview.data : [];
-  const days = Array.from({ length: 7 }, (_, i) => new Date(start.getTime() + i * DAY));
+  const days = weekDays(start);
   const todayKey = localDate(new Date().toISOString());
   return (
     <View testID="week-view" style={{ gap: 12 }}>
@@ -215,15 +506,20 @@ function WeekView({ previews }: { previews: boolean }) {
       </View>
       <View style={styles.week}>
         {days.map((d) => {
-          const key = localDate(d.toISOString());
+          const p = dayParts(d.toISOString(), fmtLocale);
+          const key = p.key;
+          const today = key === todayKey;
+          const past = key < todayKey;
           const items = data.filter((o) => localDate(o.start_at) === key);
           const extra = others.filter((o) => localDate(o.start_at) === key);
-          const p = dayParts(d.toISOString(), fmtLocale);
           return (
-            <View key={key} style={[styles.day, { backgroundColor: t.surface, borderColor: key === todayKey ? t.primary : t.border }, t.shadow]}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-                <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: key === todayKey ? t.primary : t.text }}>{p.day}</Text>
-                <Text style={{ fontSize: FS.xs, color: t.muted, flex: 1 }}>{p.weekday.slice(0, 2)}</Text>
+            <View key={key} style={[styles.day, { backgroundColor: t.surface, borderColor: today ? accentText(t) : t.divider }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={[styles.weekHead, today && { backgroundColor: t.primary }]}>
+                  <Text style={{ fontSize: FS.xs, fontWeight: '500', color: today ? t.onPrimary : past ? t.faint : t.muted }}>{p.weekdayShort}</Text>
+                  <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, lineHeight: 24, color: today ? t.onPrimary : past ? t.faint : t.text }}>{p.day}</Text>
+                </View>
+                <View style={{ flex: 1 }} />
                 {canCreate ? (
                   <IconButton testID={`week-new-${key}`} icon={Plus} size={18} label={tr('calendar.createOnDate', { date: fmtDateValue(key, fmtLocale) })} onPress={() => router.push(`/termin/neu?date=${key}` as never)} />
                 ) : null}
@@ -233,14 +529,18 @@ function WeekView({ previews }: { previews: boolean }) {
                   key={o.id}
                   accessibilityRole="button"
                   onPress={() => router.push(`/termin/${o.id}`)}
-                  style={({ pressed }) => [
+                  style={(s) => [
                     styles.weekItem,
-                    { backgroundColor: t.surface2, borderLeftColor: o.my_status ? statusDot(t, o.my_status) : (o.color ?? t.primary) },
-                    pressed && { opacity: 0.8 },
+                    { backgroundColor: t.surface2, borderLeftColor: o.my_status ? statusDot(t, o.my_status) : HEX.test(o.color ?? '') ? (o.color as string) : t.primary },
+                    ...pressed(t)(s as never),
                   ]}
                 >
-                  <Text numberOfLines={3} style={{ color: t.text, fontSize: FS.xs, fontWeight: '700' }}>
-                    {fmtTime(o.start_at, fmtLocale)} {o.title}
+                  <Text style={{ fontFamily: FAMILY.display, fontSize: FS.md, color: o.cancelled_at ? t.muted : t.text }}>{fmtTime(o.start_at, fmtLocale)}</Text>
+                  <Text
+                    numberOfLines={3}
+                    style={{ color: o.cancelled_at ? t.muted : t.text, fontSize: FS.xs, fontWeight: '700', textDecorationLine: o.cancelled_at ? 'line-through' : 'none' }}
+                  >
+                    {o.title}
                   </Text>
                 </Pressable>
               ))}
@@ -251,7 +551,7 @@ function WeekView({ previews }: { previews: boolean }) {
                   accessibilityRole="button"
                   accessibilityLabel={tr('calendar.previewTitle', { title: o.title })}
                   onPress={() => router.push(`/vorschau/${o.id}`)}
-                  style={({ pressed }) => [styles.weekItem, styles.weekPreview, { borderColor: t.border }, pressed && { opacity: 0.8 }]}
+                  style={(s) => [styles.weekItem, styles.weekPreview, { borderColor: t.border }, ...pressed(t)(s as never)]}
                 >
                   <Text numberOfLines={3} style={{ color: t.muted, fontSize: FS.xs, fontWeight: '700' }}>
                     {tr('calendar.previewLine', { time: fmtTime(o.start_at, fmtLocale), title: o.title })}
@@ -267,10 +567,22 @@ function WeekView({ previews }: { previews: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  dayHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
-  time: { width: 48 },
+  fab: { position: 'absolute', right: 16, bottom: 16, minHeight: 52, paddingLeft: 16, paddingRight: 20, elevation: 6 },
+  next: { padding: 16, paddingTop: 14, borderRadius: RADIUS, gap: 6, maxWidth: 720 },
+  mark: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, paddingHorizontal: 10, borderRadius: RADIUS },
+  strip: { flexDirection: 'row', gap: 4, maxWidth: 720 },
+  stripDay: { flex: 1, minWidth: 0, height: 64, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  dots: { flexDirection: 'row', gap: 3, height: 6 },
+  dot: { width: 6, height: 6, borderRadius: 1 },
+  news: { borderWidth: 1, borderRadius: RADIUS, maxWidth: 720, overflow: 'hidden' },
+  newsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 8, paddingHorizontal: 12 },
+  newsAll: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderTopWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, minHeight: 52, borderBottomWidth: 1 },
+  time: { width: 68, flexShrink: 0 },
+  square: { width: 9, height: 9, borderRadius: 2, flexShrink: 0 },
   week: { flexDirection: 'row', gap: 8 },
-  day: { flex: 1, minHeight: 320, borderWidth: 1, borderRadius: 14, padding: 8, gap: 6 },
-  weekItem: { borderRadius: 8, borderLeftWidth: 4, padding: 6 },
+  day: { flex: 1, minHeight: 320, borderWidth: 1, borderRadius: RADIUS, padding: 8, gap: 6 },
+  weekHead: { alignItems: 'center', minWidth: 40, paddingVertical: 2, paddingHorizontal: 6, borderRadius: RADIUS },
+  weekItem: { borderRadius: RADIUS, borderLeftWidth: 4, padding: 6, gap: 2 },
   weekPreview: { borderLeftWidth: 1, borderWidth: 1, borderStyle: 'dashed' },
 });

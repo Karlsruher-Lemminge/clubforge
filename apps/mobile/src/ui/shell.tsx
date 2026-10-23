@@ -443,7 +443,7 @@ function ResultToasts() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sidebar: { width: 248, paddingBottom: 16, gap: 8 },
+  sidebar: { width: 276, paddingBottom: 16, gap: 8 },
   sideBrand: { padding: 20, paddingBottom: 12 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
   sideItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 44, borderRadius: RADIUS },

@@ -11,10 +11,11 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { useI18n } from '../i18n';
 import { useMaps } from '../maps';
-import { Maximize, X } from './icons';
+import { FS } from './fonts';
+import { MapPin, Maximize, X } from './icons';
 import { Button, Text } from './kit';
 import { MapCanvas } from './map-canvas';
-import { focusRing, useTheme } from './theme';
+import { focusRing, RADIUS, useTheme } from './theme';
 
 const LINE_W = 320;
 const LINE_H = 200;
@@ -43,7 +44,7 @@ function Attribution({ text, url }: { text: string; url: string | null }) {
       accessibilityRole={url ? 'link' : 'text'}
       disabled={!url}
       onPress={() => url && void Linking.openURL(url)}
-      style={{ position: 'absolute', right: 0, bottom: 0, paddingHorizontal: 6, paddingVertical: 2, borderTopLeftRadius: 6, backgroundColor: t.dark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.8)' }}
+      style={{ position: 'absolute', right: 0, bottom: 0, paddingHorizontal: 6, paddingVertical: 2, borderTopLeftRadius: RADIUS, backgroundColor: t.dark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.8)' }}
     >
       <Text style={{ fontSize: 11, color: t.text }}>{text}</Text>
     </Pressable>
@@ -59,7 +60,7 @@ function MapIconButton({ label, onPress, icon: Icon, testID }: { label: string; 
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed, ...st }) => [
-        { position: 'absolute', top: 8, right: 8, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface },
+        { position: 'absolute', top: 8, right: 8, width: 40, height: 40, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', backgroundColor: t.bg },
         (st as { focused?: boolean }).focused && focusRing(t),
         pressed && { opacity: 0.8 },
       ]}
@@ -77,10 +78,14 @@ export interface RouteMapProps {
   title: string;
   /** Distanz im Höhenprofil (m ab Start) oder null */
   cursorM: number | null;
+  /** Höhe der Karte (Standard 220) */
+  height?: number;
+  /** Ohne eigene Rundung, wenn die Karte oben in einer Fläche sitzt, die schon rundet (Termin-Detail). */
+  bare?: boolean;
 }
 
 /** Strecke auf der Grundkarte; ohne Karte die Linie ohne Hintergrund. */
-export function RouteMap({ line: raw, profile, trimmed, title, cursorM }: RouteMapProps) {
+export function RouteMap({ line: raw, profile, trimmed, title, cursorM, height = MAP_H, bare }: RouteMapProps) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const maps = useMaps();
@@ -95,7 +100,7 @@ export function RouteMap({ line: raw, profile, trimmed, title, cursorM }: RouteM
   }, [profile]);
   const bounds = boundsOf(line);
   const label = tr('maps.routeOf', { title });
-  if (!maps || failed || !bounds) return <RouteLine line={raw} label={label} markers={!trimmed} />;
+  if (!maps || failed || !bounds) return <RouteLine line={raw} label={label} markers={!trimmed} height={Math.min(LINE_H, height)} />;
 
   const cursor = cursorM === null ? null : positionAtDistance(line, cum, cursorM, totalM);
   const points = trimmed || line.length < 2 ? [] : [{ at: line[line.length - 1], color: t.signal }, { at: line[0], color: t.going }];
@@ -110,14 +115,14 @@ export function RouteMap({ line: raw, profile, trimmed, title, cursorM }: RouteM
       lineColor={t.primary}
       halo={t.surface}
       interactive={interactive}
-      height={MAP_H}
+      height={height}
       fill={interactive}
       label={label}
       onFail={() => setFailed(true)}
     />
   );
   return (
-    <View testID="route-map" style={{ borderRadius: 10, overflow: 'hidden', backgroundColor: t.surface2 }}>
+    <View testID="route-map" style={{ borderRadius: bare ? 0 : RADIUS, overflow: 'hidden', backgroundColor: t.surface2 }}>
       {canvas(false)}
       <Attribution text={maps.attribution} url={maps.attribution_url} />
       <MapIconButton testID="route-map-fullscreen" label={tr('maps.fullscreen')} icon={Maximize} onPress={() => setFull(true)} />
@@ -138,18 +143,46 @@ export function RouteMap({ line: raw, profile, trimmed, title, cursorM }: RouteM
 
 const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
 
-/** Ort mit Koordinaten (Vereinsort, Treffpunkt): kleine Karte mit Marker, darunter „Route planen“. */
-export function PlaceMap({ name, lat, lon, testID = 'place-map' }: { name: string; lat: number; lon: number; testID?: string }) {
+/**
+ * Ort mit Koordinaten (Vereinsort, Treffpunkt): kleine Karte mit Marker und „Route planen“. Mit `label` (Termin-Detail,
+ * Entwurf „Startblock“) steht darüber die Zeile mit Pin, Ort und „Route planen“ als Link, sonst der Knopf unter der Karte.
+ */
+export function PlaceMap({
+  name,
+  lat,
+  lon,
+  testID = 'place-map',
+  label,
+  address,
+}: {
+  name: string;
+  lat: number;
+  lon: number;
+  testID?: string;
+  label?: string;
+  address?: string | null;
+}) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const maps = useMaps();
   const [failed, setFailed] = useState(false);
   const at: LonLat = [lon, lat];
   const url = routePlanUrl(platform, lat, lon, name, platform === 'web' && typeof navigator !== 'undefined' ? navigator.userAgent : '');
+  const plan = () => void Linking.openURL(url);
   return (
     <View testID={testID} style={{ gap: 8 }}>
+      {label ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <MapPin size={18} color={t.muted} strokeWidth={2} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: FS.md, color: t.text }}>{label}</Text>
+            {address ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{address}</Text> : null}
+          </View>
+          <Button testID="place-route" kind="ghost" label={tr('maps.plan')} onPress={plan} />
+        </View>
+      ) : null}
       {maps && !failed ? (
-        <View style={{ borderRadius: 10, overflow: 'hidden', backgroundColor: t.surface2 }}>
+        <View style={{ borderRadius: RADIUS, overflow: 'hidden', backgroundColor: t.surface2 }}>
           <MapCanvas
             maps={maps}
             dark={t.dark}
@@ -165,9 +198,11 @@ export function PlaceMap({ name, lat, lon, testID = 'place-map' }: { name: strin
           <Attribution text={maps.attribution} url={maps.attribution_url} />
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row' }}>
-        <Button testID="place-route" kind="secondary" label={tr('maps.plan')} onPress={() => void Linking.openURL(url)} />
-      </View>
+      {label ? null : (
+        <View style={{ flexDirection: 'row' }}>
+          <Button testID="place-route" kind="secondary" label={tr('maps.plan')} onPress={plan} />
+        </View>
+      )}
     </View>
   );
 }

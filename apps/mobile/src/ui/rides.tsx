@@ -1,13 +1,15 @@
 /**
- * Mitfahrten im Termin-Detail (F-RIDE-01…04, Mockup „Mitfahrt“): Liste der Fahrten mit Belegung und Mitfahrenden,
- * Mitfahren/Aussteigen, für die Person, die fährt, Bearbeiten, Absagen und Entfernen; Formular als Bottom Sheet.
- * Alles geht offline über die Command-Queue; Plätze vergibt der Server.
+ * Mitfahrten im Termin-Detail (F-RIDE-01…04, Entwürfe „Termin“ und „Mitfahrt“ aus „Startblock“): Fläche mit den Fahrten
+ * (Abfahrt groß, Fahrer:in, Treffpunkt, freie Plätze), Mitfahren/Aussteigen, Fahrt-Chat, für die Person, die fährt,
+ * Bearbeiten, Absagen und Entfernen; Formular als Sheet. Alles geht offline über die Command-Queue; Plätze vergibt der
+ * Server. Aktionen stehen direkt an jeder Fahrt (nicht erst nach „Alle ansehen“), damit niemand suchen muss.
  */
 import {
   berlinToIso,
   cancelRide,
   dateLocale,
   fmtDateValue,
+  fmtDay,
   fmtTime,
   isTime,
   joinRide,
@@ -32,10 +34,10 @@ import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
-import { Car, MessageCircle, X } from './icons';
-import { Avatar, Body, Button, Chip, Group, IconButton, StatusPill, SwitchRow, Text, TextField } from './kit';
+import { Car, MessageCircle, Plus, X } from './icons';
+import { Avatar, Body, Button, Chip, IconButton, SwitchRow, Tag, Text, TextField } from './kit';
 import { PlaceMap } from './route-map';
-import { useTheme } from './theme';
+import { accentText, FONT, RADIUS, useTheme } from './theme';
 
 /** Hinweis in der Terminliste (F-RIDE-02 AK5/AK6): eigene Mitfahrt, eigene Fahrt oder freie Plätze. */
 export function RideHint({ o }: { o: RideSummary & { id: string } }) {
@@ -54,52 +56,82 @@ export function RideHint({ o }: { o: RideSummary & { id: string } }) {
 
 type Sheet = { mode: 'offer' } | { mode: 'edit'; ride: RideRow } | { mode: 'cancel'; ride: RideRow };
 
+/** So viele Fahrten stehen ohne „Alle ansehen“ in der Fläche. */
+const SHOWN = 3;
+
 export function RidesSection({ o }: { o: OccurrenceRow }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const me = useMe();
   const db = usePowerSync();
   const { data: rides, isLoading } = useRides(o.id);
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [all, setAll] = useState(false);
   const active = rides.filter((r) => r.status === 'active');
   const drivingId = active.find((r) => r.driver_id === me)?.id;
   const ridingId = active.find((r) => r.i_ride)?.id;
   const open = !o.cancelled_at && new Date(o.end_at).getTime() > Date.now();
+  // Eigene Fahrt und eigene Mitfahrt zuerst, damit sie auch bei vielen Fahrten ohne „Alle ansehen“ zu sehen sind
+  const sorted = [...rides].sort((a, b) => Number(b.id === drivingId || b.id === ridingId) - Number(a.id === drivingId || a.id === ridingId));
+  const shown = all ? sorted : sorted.slice(0, SHOWN);
+  const hint = rideHint(o, locale);
 
   return (
-    <View testID="rides" style={{ gap: 8 }}>
+    <View testID="rides" style={[styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
       <View style={styles.head}>
-        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text, flex: 1 }}>
+        <Text accessibilityRole="header" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text, flex: 1 }}>
           {active.length ? tr('rides.titleCount', { count: active.length }) : tr('rides.title')}
         </Text>
-        {open && !isLoading && !drivingId && !ridingId ? <Button testID="ride-offer" kind="secondary" label={tr('rides.offer')} onPress={() => setSheet({ mode: 'offer' })} /> : null}
+        {rides.length > SHOWN ? <Button testID="rides-all" kind="ghost" label={all ? tr('rides.seeLess') : tr('rides.seeAll')} onPress={() => setAll(!all)} /> : null}
       </View>
+      {hint?.mine ? (
+        <View testID="ride-status" style={{ padding: 12, borderRadius: RADIUS, backgroundColor: t.primary }}>
+          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.onPrimary }}>{hint.text}</Text>
+        </View>
+      ) : null}
       {isLoading ? null : rides.length === 0 ? (
-        <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('rides.empty')}</Text>
+        <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{tr('rides.empty')}</Text>
       ) : (
-        <Group testID="ride-list">
-          {rides.map((r) => (
-            <RideCard
-              key={r.id}
-              r={r}
-              me={me}
-              open={open}
-              busy={(!!drivingId && drivingId !== r.id) || (!!ridingId && ridingId !== r.id)}
-              onJoin={() => void joinRide(db, me, r.id)}
-              onLeave={() => void leaveRide(db, me, r.id)}
-              onRemove={(m) => void removePassenger(db, r.id, m)}
-              onEdit={() => setSheet({ mode: 'edit', ride: r })}
-              onCancel={() => setSheet({ mode: 'cancel', ride: r })}
-            />
+        <View testID="ride-list">
+          {shown.map((r, i) => (
+            <View key={r.id} style={i > 0 ? { borderTopWidth: 1, borderTopColor: t.divider, marginTop: 8, paddingTop: 8 } : undefined}>
+              <RideItem
+                r={r}
+                me={me}
+                open={open}
+                busy={(!!drivingId && drivingId !== r.id) || (!!ridingId && ridingId !== r.id)}
+                onJoin={() => void joinRide(db, me, r.id)}
+                onLeave={() => void leaveRide(db, me, r.id)}
+                onRemove={(m) => void removePassenger(db, r.id, m)}
+                onEdit={() => setSheet({ mode: 'edit', ride: r })}
+                onCancel={() => setSheet({ mode: 'cancel', ride: r })}
+              />
+            </View>
           ))}
-        </Group>
+        </View>
       )}
+      {open && !isLoading && !drivingId && !ridingId ? (
+        <Button testID="ride-offer" kind="secondary" icon={Plus} label={tr('rides.offer')} onPress={() => setSheet({ mode: 'offer' })} style={{ alignSelf: 'stretch' }} />
+      ) : null}
       {sheet ? <RideSheet o={o} sheet={sheet} onClose={() => setSheet(null)} /> : null}
     </View>
   );
 }
 
-function RideCard(props: {
+/** Belegung als Quadrate (Entwurf „Mitfahrt“): gefüllt besetzt, umrandet frei; nur Bild, der Text steht daneben. */
+function Seats({ seats, taken }: { seats: number; taken: number }) {
+  const t = useTheme();
+  const c = accentText(t);
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap: 4 }}>
+      {Array.from({ length: Math.min(seats, 8) }, (_, i) => (
+        <View key={i} style={{ width: 14, height: 14, borderRadius: 3, ...(i < taken ? { backgroundColor: c } : { borderWidth: 2, borderColor: c }) }} />
+      ))}
+    </View>
+  );
+}
+
+function RideItem(props: {
   r: RideRow;
   me: string;
   open: boolean;
@@ -125,52 +157,84 @@ function RideCard(props: {
   if (r.status === 'cancelled') state = r.cancel_reason ? tr('rides.cancelledReason', { reason: r.cancel_reason }) : tr('rides.cancelled');
   else if (r.status === 'event_cancelled') state = tr('rides.eventCancelled', { event: E.one });
   const where = r.place_name && r.place_name !== r.meeting_point ? `${r.meeting_point} (${r.place_name})` : r.meeting_point;
-  const occupancy = full ? tr('rides.occupancy.full') : tr('rides.occupancy.free', { free: r.seats - r.taken, seats: r.seats });
+  const extra = [r.note, r.return_at ? tr('rides.returnAt', { time: fmtTime(r.return_at, dl) }) : null].filter(Boolean).join(', ');
+  const names = people.map((p) => (p.id === me ? tr('rides.you') : (p.name ?? tr('rides.former'))));
   return (
-    <View testID={`ride-${r.id}`} style={{ padding: 14, gap: 10, opacity: active ? 1 : 0.7 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Avatar name={r.driver_name} color={r.driver_color} id={r.driver_id} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text, textDecorationLine: active ? 'none' : 'line-through' }}>
-            {mine ? tr('rides.youDrive') : (r.driver_name ?? tr('rides.former'))}
-          </Text>
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>
-            {tr('rides.departLine', { time: fmtTime(r.depart_at, dl), where })}
-          </Text>
+    <View testID={`ride-${r.id}`} style={{ gap: 8, opacity: active ? 1 : 0.7 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 48 }}>
+        <Text
+          style={{
+            width: 60,
+            fontFamily: FAMILY.display,
+            fontSize: 24,
+            lineHeight: 28,
+            fontVariant: ['tabular-nums'],
+            color: active ? t.text : t.muted,
+            textDecorationLine: active ? 'none' : 'line-through',
+          }}
+        >
+          {fmtTime(r.depart_at, dl)}
+        </Text>
+        <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{mine ? tr('rides.youDrive') : (r.driver_name ?? tr('rides.former'))}</Text>
+          {state ? (
+            <Text testID={`ride-state-${r.id}`} style={{ fontSize: FS.sm, color: t.muted }}>
+              {state}
+            </Text>
+          ) : null}
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('rides.from', { point: where })}</Text>
+          {extra ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{extra}</Text> : null}
         </View>
         {r.pending > 0 ? (
-          <StatusPill testID={`ride-pending-${r.id}`} label={tr('rides.pending')} color={t.declined} />
-        ) : state ? (
-          <StatusPill testID={`ride-state-${r.id}`} label={state} color={t.danger} />
-        ) : (
-          <StatusPill testID={`ride-occupancy-${r.id}`} label={occupancy} color={full ? t.declined : t.going} />
-        )}
+          <Tag testID={`ride-pending-${r.id}`} tone="muted" label={tr('rides.pending')} />
+        ) : active ? (
+          <Text testID={`ride-occupancy-${r.id}`} style={{ fontSize: FS.sm, fontWeight: full ? '400' : '700', color: full ? t.muted : accentText(t), paddingTop: 4 }}>
+            {full ? tr('rides.full') : tr('rides.occupancy.free', { free: r.seats - r.taken, seats: r.seats })}
+          </Text>
+        ) : null}
       </View>
-      {r.note ? <Body>{r.note}</Body> : null}
-      {r.return_at ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('rides.returnAt', { time: fmtTime(r.return_at, dl) })}</Text> : null}
-      {people.length ? (
-        <View testID={`ride-passengers-${r.id}`} style={{ gap: 6 }}>
-          {people.map((p) => (
-            <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Avatar name={p.name} color={p.color} id={p.id} size={24} />
-              <Text style={{ flex: 1, fontSize: FS.sm, color: t.text }}>{p.id === me ? tr('rides.you') : (p.name ?? tr('rides.former'))}</Text>
-              {mine && active ? <IconButton testID={`ride-remove-${p.id}`} icon={X} size={16} label={tr('rides.remove', { name: p.name ?? tr('rides.person') })} onPress={() => props.onRemove(p.id)} /> : null}
-            </View>
-          ))}
+      {active ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 72 }}>
+          <Seats seats={r.seats} taken={r.taken} />
+          {people.length === 0 ? <Text style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>{mine ? tr('rides.nobody') : ''}</Text> : null}
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {people.length ? (
+        mine && active ? (
+          <View testID={`ride-passengers-${r.id}`} style={{ gap: 2, paddingLeft: 72 }}>
+            {people.map((p) => (
+              <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Avatar name={p.name} color={p.color} id={p.id} size={24} />
+                <Text style={{ flex: 1, fontSize: FS.sm, color: t.text }}>{p.id === me ? tr('rides.you') : (p.name ?? tr('rides.former'))}</Text>
+                <IconButton testID={`ride-remove-${p.id}`} icon={X} size={16} label={tr('rides.remove', { name: p.name ?? tr('rides.person') })} onPress={() => props.onRemove(p.id)} />
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text testID={`ride-passengers-${r.id}`} style={{ fontSize: FS.sm, color: t.muted, paddingLeft: 72 }}>
+            {tr('rides.riders', { count: names.length, names: names.join(', ') })}
+          </Text>
+        )
+      ) : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingLeft: 72 }}>
         {active && open && !mine && !r.i_ride ? (
           <Button testID={`ride-join-${r.id}`} label={full ? tr('rides.full') : tr('rides.join')} disabled={full || busy} onPress={props.onJoin} />
         ) : null}
         {r.i_ride ? <Button testID={`ride-leave-${r.id}`} kind="secondary" label={tr('rides.leave')} onPress={props.onLeave} /> : null}
+        {mine || r.i_ride ? (
+          <Button
+            testID={`ride-chat-${r.id}`}
+            kind="secondary"
+            icon={MessageCircle}
+            label={tr('rides.chat')}
+            a11yLabel={tr('chat.rideChat')}
+            onPress={() => router.push(`/chats/${rideChatId(r.id)}?ride=${r.id}`)}
+          />
+        ) : null}
         {mine && active ? <Button testID={`ride-edit-${r.id}`} kind="secondary" label={tr('common.edit')} onPress={props.onEdit} /> : null}
         {mine && r.status !== 'cancelled' ? <Button testID={`ride-cancel-${r.id}`} kind="ghost" color={t.danger} label={tr('rides.cancel')} onPress={props.onCancel} /> : null}
         {hasPlace && active ? (
           <Button testID={`ride-show-place-${r.id}`} kind="ghost" label={showPlace ? tr('rides.hidePlace') : tr('rides.showPlace')} onPress={() => setShowPlace(!showPlace)} />
-        ) : null}
-        {mine || r.i_ride ? (
-          <IconButton testID={`ride-chat-${r.id}`} icon={MessageCircle} label={tr('chat.rideChat')} onPress={() => router.push(`/chats/${rideChatId(r.id)}?ride=${r.id}`)} />
         ) : null}
       </View>
       {hasPlace && showPlace ? <PlaceMap name={r.place_name || r.meeting_point} lat={r.place_lat as number} lon={r.place_lon as number} testID={`ride-place-map-${r.id}`} /> : null}
@@ -178,7 +242,10 @@ function RideCard(props: {
   );
 }
 
-/** Bottom Sheet: anbieten bzw. bearbeiten (F-RIDE-01 AK1, F-RIDE-03 AK1) oder absagen mit optionalem Grund (AK2). */
+/**
+ * Sheet: anbieten bzw. bearbeiten (F-RIDE-01 AK1, F-RIDE-03 AK1) oder absagen mit optionalem Grund (AK2). Aufbau nach
+ * dem Entwurf „Mitfahrt“: Schließen und Titel oben, der Termin als Fläche, Plätze mit −/+, Hauptknopf unten.
+ */
 function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onClose: () => void }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -229,31 +296,48 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
   let submitLabel = tr('rides.offerSeats', { count: seats });
   if (sheet.mode === 'cancel') submitLabel = tr('rides.cancelTitle');
   else if (sheet.mode === 'edit') submitLabel = tr('common.save');
+  const surface = { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1, borderRadius: RADIUS };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
-      <View testID="ride-sheet" style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Car size={22} color={t.primary} strokeWidth={1.8} />
-            <View style={{ flex: 1 }}>
-              <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
-                {title}
-              </Text>
-              <Text style={{ fontSize: FS.sm, color: t.muted }}>{o.title}</Text>
-            </View>
+      <View testID="ride-sheet" style={[styles.sheet, { backgroundColor: t.bg, paddingBottom: Math.max(insets.bottom, 12) }]}>
+        <View style={styles.sheetHead}>
+          <IconButton icon={X} label={tr('common.close')} onPress={onClose} />
+          <Text accessibilityRole="header" numberOfLines={1} style={[FONT.title, { flex: 1, fontSize: 26, lineHeight: 30, color: t.text }]}>
+            {title}
+          </Text>
+        </View>
+        <View style={[surface, { marginHorizontal: 16, paddingVertical: 10, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+          <View style={{ width: 56, alignItems: 'center' }}>
+            <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{fmtDay(o.start_at, dl)}</Text>
+            <Text style={{ fontFamily: FAMILY.display, fontSize: 26, lineHeight: 28, color: accentText(t), fontVariant: ['tabular-nums'] }}>{fmtTime(o.start_at, dl)}</Text>
           </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={2} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>
+              {o.title}
+            </Text>
+            {o.location || o.place_name ? (
+              <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
+                {o.location || o.place_name}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
           {sheet.mode === 'cancel' ? (
             <>
-              <Text style={{ fontSize: FS.md, color: t.text }}>{tr('rides.cancelBody')}</Text>
+              <Body>{tr('rides.cancelBody')}</Body>
               <TextField testID="ride-cancel-reason" label={tr('rides.reason')} value={reason} onChangeText={setReason} maxLength={200} />
             </>
           ) : (
             <>
+              {sheet.mode === 'offer' ? (
+                <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text }}>{tr('rides.offerHeading')}</Text>
+              ) : null}
               <TimeField testID="ride-time" label={tr('rides.depart')} help={tr('rides.onDay', { date: fmtDateValue(times.departDay, dl) })} value={time} onChange={setTime} />
               <TextField testID="ride-point" label={tr('rides.point')} value={point} onChangeText={setPoint} maxLength={200} placeholder={tr('rides.pointPlaceholder')} />
               {places.length ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: -8 }}>
                   {places.map((p) => (
                     <Chip
                       key={p.id}
@@ -269,19 +353,37 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
                   ))}
                 </View>
               ) : null}
-              <View style={{ gap: 4 }}>
-                <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{tr('rides.seats')}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-                  <Button testID="ride-seats-minus" kind="secondary" label="−" disabled={seats <= minSeats} onPress={() => setSeats(Math.max(minSeats, seats - 1))} />
-                  <Text testID="ride-seats" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text, minWidth: 24, textAlign: 'center' }}>
+              <View style={[surface, { paddingVertical: 12, paddingHorizontal: 14, gap: 4 }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <Text style={{ flex: 1, fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{tr('rides.seats')}</Text>
+                  <Button
+                    testID="ride-seats-minus"
+                    kind="secondary"
+                    label="−"
+                    a11yLabel={tr('rides.seatLess')}
+                    disabled={seats <= minSeats}
+                    onPress={() => setSeats(Math.max(minSeats, seats - 1))}
+                    style={styles.stepper}
+                  />
+                  <Text testID="ride-seats" style={{ fontFamily: FAMILY.display, fontSize: 28, lineHeight: 32, color: t.text, minWidth: 40, textAlign: 'center' }}>
                     {seats}
                   </Text>
-                  <Button testID="ride-seats-plus" kind="secondary" label="+" disabled={seats >= 8} onPress={() => setSeats(Math.min(8, seats + 1))} />
+                  <Button
+                    testID="ride-seats-plus"
+                    kind="secondary"
+                    label="+"
+                    a11yLabel={tr('rides.seatMore')}
+                    disabled={seats >= 8}
+                    onPress={() => setSeats(Math.min(8, seats + 1))}
+                    style={styles.stepper}
+                  />
                 </View>
                 {ride && ride.taken > 1 ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('rides.already', { count: ride.taken })}</Text> : null}
               </View>
               <TextField testID="ride-note" label={tr('rides.note')} value={note} onChangeText={setNote} maxLength={300} multiline placeholder={tr('rides.notePlaceholder')} />
-              <SwitchRow testID="ride-return" label={tr('rides.return')} help={tr('rides.returnHelp')} value={back} onChange={setBack} />
+              <View style={surface}>
+                <SwitchRow testID="ride-return" label={tr('rides.return')} help={tr('rides.returnHelp')} value={back} onChange={setBack} />
+              </View>
               {back ? (
                 <TimeField
                   testID="ride-return-time"
@@ -293,28 +395,35 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
                 />
               ) : null}
               {sheet.mode === 'offer' && o.my_status !== 'going' ? (
-                <SwitchRow testID="ride-commit" label={tr('rides.commit')} help={tr('rides.commitHelp')} value={commit} onChange={setCommit} />
+                <View style={surface}>
+                  <SwitchRow testID="ride-commit" label={tr('rides.commit')} help={tr('rides.commitHelp')} value={commit} onChange={setCommit} />
+                </View>
               ) : null}
+              {sheet.mode === 'offer' ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('rides.offerHint')}</Text> : null}
             </>
           )}
-          <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
-            <Button kind="ghost" label={tr('common.back')} onPress={onClose} />
-            <Button
-              testID="ride-submit"
-              kind={sheet.mode === 'cancel' ? 'danger' : 'primary'}
-              disabled={sheet.mode !== 'cancel' && !valid}
-              label={submitLabel}
-              onPress={submit}
-            />
-          </View>
         </ScrollView>
+        <View style={[styles.footer, { borderTopColor: t.divider }]}>
+          <Button
+            testID="ride-submit"
+            kind={sheet.mode === 'cancel' ? 'danger' : 'primary'}
+            disabled={sheet.mode !== 'cancel' && !valid}
+            label={submitLabel}
+            onPress={submit}
+            style={{ alignSelf: 'stretch', minHeight: 52 }}
+          />
+        </View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  card: { borderRadius: RADIUS, padding: 14, gap: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 560, alignSelf: 'center', maxHeight: '90%' },
+  sheet: { borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, width: '100%', maxWidth: 560, alignSelf: 'center', maxHeight: '94%' },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 8, paddingRight: 12, paddingBottom: 6, paddingLeft: 4 },
+  footer: { paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1 },
+  stepper: { width: 44, paddingHorizontal: 0 },
 });

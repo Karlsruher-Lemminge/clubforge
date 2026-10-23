@@ -16,10 +16,10 @@ import { useTerms } from '../clubs/branding';
 import { useDiscoverRudel, useDismissed, useMyRudel } from '../data';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
-import { FAMILY, FS } from './fonts';
+import { FS } from './fonts';
 import { Info, Users, X } from './icons';
-import { Avatar, Button, EmptyState, Group, IconButton, ListRow, StatusPill, Text } from './kit';
-import { useTheme } from './theme';
+import { Avatar, Button, EmptyState, Group, IconButton, ListRow, Tag, Text } from './kit';
+import { accentText, FONT, RADIUS, useTheme } from './theme';
 
 /** Eigene Gruppen (wie „Meine“ in der Gruppenliste) und beitretbare ohne offene Anfrage. */
 export function useGroupCounts() {
@@ -66,9 +66,9 @@ export function CalendarGroupsHint({ upcoming, previews = 0 }: { upcoming: numbe
       <View
         testID="calendar-groups-hint"
         accessibilityRole="summary"
-        style={[styles.hint, { backgroundColor: t.surface2, borderColor: kind === 'explain' ? t.primary : t.border }]}
+        style={[styles.hint, { backgroundColor: t.surface, borderColor: kind === 'explain' ? accentText(t) : t.divider, borderWidth: kind === 'explain' || !t.dark ? 1 : 0 }]}
       >
-        <Info size={18} color={t.primary} strokeWidth={1.8} />
+        <Info size={18} color={accentText(t)} strokeWidth={2} />
         <View style={{ flex: 1, gap: 6 }}>
           <Text testID="calendar-groups-text" style={{ color: t.text, fontSize: FS.sm, lineHeight: 20 }}>
             {text}
@@ -123,8 +123,8 @@ export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
       <View testID="groups-sheet" style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) }]}>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Users size={22} color={t.primary} strokeWidth={1.8} />
-            <Text accessibilityRole="header" style={{ flex: 1, fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
+            <Users size={22} color={accentText(t)} strokeWidth={2} />
+            <Text accessibilityRole="header" style={[FONT.heading, { flex: 1, fontSize: FS.xl, color: t.text }]}>
               {tr('calendar.discover', { groups: g.other })}
             </Text>
             <IconButton testID="groups-sheet-close" icon={X} label={tr('common.close')} onPress={onClose} />
@@ -151,9 +151,9 @@ export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
                     subtitle={[r.description, `${r.member_count} ${M.other}, ${tr(`calendar.visibility.${r.visibility}`)}`].filter(Boolean).join(' · ')}
                     trailing={
                       member ? (
-                        <StatusPill testID={`sheet-joined-${r.id}`} label={tr('calendar.joined')} color={t.going} />
+                        <Tag testID={`sheet-joined-${r.id}`} tone="chip" label={tr('calendar.joined')} />
                       ) : pending ? (
-                        <StatusPill testID={`sheet-requested-${r.id}`} label={tr('calendar.requested')} color={t.maybe} />
+                        <Tag testID={`sheet-requested-${r.id}`} tone="outline" label={tr('calendar.requested')} />
                       ) : (
                         <Button testID={`sheet-join-${r.id}`} kind="secondary" label={r.visibility === 'open' ? tr('calendar.join') : tr('calendar.request')} onPress={() => join(r)} />
                       )
@@ -212,7 +212,7 @@ export function NotVisibleEvent() {
 }
 
 const styles = StyleSheet.create({
-  hint: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, maxWidth: 720 },
+  hint: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: RADIUS, maxWidth: 720 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 560, alignSelf: 'center', maxHeight: '90%' },
+  sheet: { borderTopLeftRadius: RADIUS * 2, borderTopRightRadius: RADIUS * 2, width: '100%', maxWidth: 560, alignSelf: 'center', maxHeight: '90%' },
 });

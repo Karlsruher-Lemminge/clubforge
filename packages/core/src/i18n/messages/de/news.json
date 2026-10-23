@@ -22,6 +22,7 @@
   "commentsCount": "Kommentare ({count})",
   "comments": "Kommentare",
   "messageDeleted": "Nachricht gelöscht",
+  "openComments": "Alle Kommentare ansehen und antworten",
   "firstComment": "Schreib den ersten Kommentar.",
   "commentsOff": "Kommentare sind ausgeschaltet.",
   "deleteConfirm": "Wirklich löschen?",
@@ -72,6 +73,12 @@
       "other": "An {count} Personen senden?"
     },
     "importantMail": "„Wichtig“ geht zusätzlich per Mail an alle in der Zielgruppe.",
+    "write": "Schreiben",
+    "summaryNoAudience": "Wähle mindestens {a.acc} oder den ganzen Verein.",
+    "summaryDraft": "Nur du siehst den Entwurf.",
+    "summaryScheduled": "Erscheint am {day} um {time}.",
+    "summaryNow": "Erscheint sofort für alle in der Zielgruppe.",
+    "keepEditing": "Weiter bearbeiten",
     "sendTo": "An {count} senden"
   }
 }

@@ -18,8 +18,9 @@ import { type EventGroup, eventGroups, useDismissed } from '../data';
 import { useMe } from '../session';
 import { NotVisibleEvent } from './calendar-groups';
 import { FAMILY, FS } from './fonts';
-import { Avatar, Button, Group, GroupChips, ListRow, Loading, NavyHeader, Screen, Section, StatusPill, SwitchRow, Text } from './kit';
-import { useTheme } from './theme';
+import { Info } from './icons';
+import { Avatar, Button, GroupChips, Loading, NavyHeader, Screen, SwitchRow, Tag, Text } from './kit';
+import { accentText, focusRing, RADIUS, useTheme } from './theme';
 
 export interface PreviewRow {
   id: string;
@@ -71,7 +72,7 @@ export function PreviewToggle({ shown, onChange }: { shown: boolean; onChange: (
   );
 }
 
-/** Vorschau in der Terminliste: gestrichelt und gedämpft, mit „Vorschau“ und den Gruppen. */
+/** Vorschau in der Terminliste: aufgebaut wie die Terminzeile, gestrichelt und gedämpft, mit „Vorschau“ und den Gruppen. */
 export function PreviewCard({ p }: { p: PreviewRow }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -85,16 +86,27 @@ export function PreviewCard({ p }: { p: PreviewRow }) {
       accessibilityRole="button"
       accessibilityLabel={a11y}
       onPress={() => router.push(`/vorschau/${p.id}`)}
-      style={({ pressed }) => [styles.card, { borderColor: t.border, backgroundColor: t.bg }, pressed && { opacity: 0.8 }]}
+      style={({ pressed, focused }: { pressed: boolean; focused?: boolean }) => [
+        styles.card,
+        { borderColor: t.border },
+        focused ? focusRing(t) : null,
+        pressed && { opacity: 0.8 },
+      ]}
     >
       <View style={styles.time}>
-        <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.muted }}>{p.all_day ? '–' : fmtTime(p.start_at, fmtLocale)}</Text>
-        {p.all_day ? null : <Text style={{ fontSize: FS.xs, color: t.muted }}>{fmtTime(p.end_at, fmtLocale)}</Text>}
+        {p.all_day ? (
+          <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.muted }}>{tr('calendar.allDay')}</Text>
+        ) : (
+          <>
+            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(p.start_at, fmtLocale)}</Text>
+            <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('calendar.home.until', { time: fmtTime(p.end_at, fmtLocale) })}</Text>
+          </>
+        )}
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.muted, textDecorationLine: cancelled ? 'line-through' : 'none' }}>{p.title}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-          <StatusPill testID="preview-badge" label={cancelled ? tr('calendar.previewCancelled') : tr('calendar.preview')} color={t.surface2} />
+        <Text style={{ fontSize: FS.lg, fontWeight: '700', lineHeight: 21, color: t.muted, textDecorationLine: cancelled ? 'line-through' : 'none' }}>{p.title}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <Tag testID="preview-badge" tone="muted" label={cancelled ? tr('calendar.previewCancelled') : tr('calendar.preview')} />
           <GroupChips testID={`preview-groups-${p.id}`} groups={eventGroups(p)} />
         </View>
       </View>
@@ -104,7 +116,10 @@ export function PreviewCard({ p }: { p: PreviewRow }) {
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-/** Schmale Seite einer Vorschau: Titel, Zeit, Gruppe, der Hinweis auf Ort und Details, Beitreten bzw. Anfragen. */
+/**
+ * Seite einer Vorschau (Entwurf „Terminvorschau“): gestrichelte Karte mit Titel und Zeit, der Hinweis auf Ort und
+ * Details, darunter die Gruppen mit „Beitreten“ bzw. „Anfragen“ und nach dem Tippen die Bestätigung.
+ */
 export function PreviewScreen({ id }: { id: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -125,75 +140,101 @@ export function PreviewScreen({ id }: { id: string }) {
   if (isLoading || !p)
     return (
       <View testID="preview-screen" style={{ flex: 1, backgroundColor: t.bg }}>
-        <NavyHeader onBack={back} backLabel={tr('common.back')} />
+        <NavyHeader onBack={back} backLabel={tr('common.back')} title={tr('calendar.preview')} />
         {isLoading ? <Loading label={tr('common.loading')} /> : <NotVisibleEvent />}
       </View>
     );
 
   const groups = eventGroups(p) as PreviewGroup[];
   const join = (r: PreviewGroup) => void joinRudel(db, me, r.id, r.visibility).then(() => setJoined((j) => [...j, r.id]));
+  const accent = accentText(t);
+  // Bestätigung: beigetreten (offen) sagt, dass der Termin per Sync kommt; nur angefragt, dass die Admins entscheiden
+  const joinedOpen = groups.some((r) => joined.includes(r.id) && r.visibility === 'open');
+  const done = !joined.length
+    ? null
+    : !status.connected
+      ? tr('calendar.offlineJoin')
+      : joinedOpen
+        ? tr('calendar.previewSync', { theNom: cap(E.the.nom) })
+        : tr('calendar.previewPage.requested');
   return (
     <View testID="preview-screen" style={{ flex: 1, backgroundColor: t.bg }}>
-      <NavyHeader onBack={back} backLabel={tr('common.back')}>
-        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 33, color: t.onNavy }}>
-          {p.title}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10 }}>
-          <Text style={{ fontSize: FS.md, color: t.mutedOnNavy }}>{fmtDayLong(p.start_at, fmtLocale)}</Text>
-          <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.onNavy }}>
-            {p.all_day ? tr('calendar.allDay') : tr('calendar.timeRange', { start: fmtTime(p.start_at, fmtLocale), end: fmtTime(p.end_at, fmtLocale) })}
-          </Text>
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-          <StatusPill label={tr('calendar.preview')} color={t.surface2} />
-          {p.cancelled_at ? <StatusPill testID="preview-cancelled" label={tr('calendar.cancelled')} color={t.declined} /> : null}
-          <GroupChips testID="preview-groups" groups={groups} onNavy />
-        </View>
-      </NavyHeader>
+      <NavyHeader onBack={back} backLabel={tr('common.back')} title={tr('calendar.preview')} />
       <Screen>
-        <Text testID="preview-note" style={{ fontSize: FS.md, lineHeight: 22, color: t.text, maxWidth: 720 }}>
-          {tr('calendar.previewNote', { members: M.other, theNom: E.the.nom })}
-        </Text>
-        <Section title={groups.length > 1 ? g.other : g.one}>
-          <Group>
+        <View style={{ gap: 16, maxWidth: 720, width: '100%' }}>
+          <View testID="preview-card" style={[styles.hero, { borderColor: t.border }]}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              <Tag tone="muted" label={tr('calendar.previewPage.only')} />
+              {p.cancelled_at ? <Tag testID="preview-cancelled" tone="signal" label={tr('calendar.cancelled')} /> : null}
+            </View>
+            <Text
+              accessibilityRole="header"
+              style={{ marginTop: 4, fontFamily: FAMILY.display, fontSize: FS.xxxl, lineHeight: 40, color: t.text, textDecorationLine: p.cancelled_at ? 'line-through' : 'none' }}
+            >
+              {p.title}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14 }}>
+              {p.all_day ? null : (
+                <Text style={{ fontFamily: FAMILY.display, fontSize: 60, lineHeight: 58, color: accent, fontVariant: ['tabular-nums'] }}>{fmtTime(p.start_at, fmtLocale)}</Text>
+              )}
+              <View style={{ paddingBottom: 2, flexShrink: 1 }}>
+                <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{fmtDayLong(p.start_at, fmtLocale)}</Text>
+                <Text style={{ fontSize: FS.md - 1, color: t.muted }}>
+                  {p.all_day ? tr('calendar.allDay') : tr('calendar.home.until', { time: fmtTime(p.end_at, fmtLocale) })}
+                </Text>
+              </View>
+            </View>
+            <GroupChips testID="preview-groups" groups={groups} />
+            <View style={[styles.locked, { backgroundColor: t.surface }]}>
+              <Info size={16} color={t.muted} strokeWidth={2} />
+              <Text style={{ flex: 1, fontSize: FS.md - 1, color: t.muted }}>{tr('calendar.previewPage.locked')}</Text>
+            </View>
+          </View>
+          <Text testID="preview-note" style={{ fontSize: FS.md, lineHeight: 23, color: t.text }}>
+            {tr('calendar.previewNote', { members: M.other, theNom: E.the.nom })}
+          </Text>
+          <View style={{ gap: 8 }}>
+            <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '500', color: t.muted }}>
+              {groups.length > 1 ? tr('calendar.previewPage.forTheseGroups', { other: g.other }) : tr('calendar.previewPage.forThisGroup', { thisAcc: g.this.acc })}
+            </Text>
             {groups.map((r) => {
               const member = !!r.member || (joined.includes(r.id) && r.visibility === 'open');
               const pending = !!r.requested || (joined.includes(r.id) && r.visibility === 'request');
               return (
-                <ListRow
-                  key={r.id}
-                  testID={`preview-rudel-${r.id}`}
-                  chevron={false}
-                  leading={<Avatar name={r.name} color={r.color} size={36} />}
-                  title={r.name}
-                  subtitle={r.visibility === 'open' ? tr('calendar.openJoin') : tr('calendar.requestJoin')}
-                  trailing={
-                    member ? (
-                      <StatusPill testID={`preview-joined-${r.id}`} label={tr('calendar.joined')} color={t.going} />
-                    ) : pending ? (
-                      <StatusPill testID={`preview-requested-${r.id}`} label={tr('calendar.requested')} color={t.maybe} />
-                    ) : (
-                      <Button testID={`preview-join-${r.id}`} label={r.visibility === 'open' ? tr('calendar.join') : tr('calendar.request')} onPress={() => join(r)} />
-                    )
-                  }
-                />
+                <View key={r.id} testID={`preview-rudel-${r.id}`} style={[styles.group, { backgroundColor: t.surface }]}>
+                  <Avatar name={r.name} color={r.color} size={40} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{r.name}</Text>
+                    <Text style={{ fontSize: FS.sm, color: t.muted }}>{r.visibility === 'open' ? tr('calendar.openJoin') : tr('calendar.requestJoin')}</Text>
+                  </View>
+                  {member ? (
+                    <Tag testID={`preview-joined-${r.id}`} tone="chip" label={tr('calendar.joined')} />
+                  ) : pending ? (
+                    <Tag testID={`preview-requested-${r.id}`} tone="outline" label={tr('calendar.requested')} />
+                  ) : (
+                    <Button testID={`preview-join-${r.id}`} label={r.visibility === 'open' ? tr('calendar.join') : tr('calendar.request')} onPress={() => join(r)} />
+                  )}
+                </View>
               );
             })}
-          </Group>
-        </Section>
-        {joined.length ? (
-          <Text testID="preview-sync" style={{ fontSize: FS.sm, color: t.muted }}>
-            {status.connected
-              ? tr('calendar.previewSync', { theNom: cap(E.the.nom) })
-              : tr('calendar.offlineJoin')}
-          </Text>
-        ) : null}
+          </View>
+          {done ? (
+            <View testID="preview-sync" style={[styles.done, { backgroundColor: t.primary }]}>
+              <Text style={{ fontSize: FS.md, fontWeight: '700', lineHeight: 22, color: t.onPrimary }}>{done}</Text>
+            </View>
+          ) : null}
+          <Text style={{ fontSize: FS.sm, lineHeight: 20, color: t.muted }}>{tr('calendar.previewPage.footer', { groups: g.other })}</Text>
+        </View>
       </Screen>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 14, padding: 12 },
-  time: { width: 48 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS, paddingVertical: 10, paddingHorizontal: 12, minHeight: 52 },
+  time: { width: 68, flexShrink: 0 },
+  hero: { padding: 16, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', gap: 8 },
+  locked: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36, paddingVertical: 6, paddingHorizontal: 12, borderRadius: RADIUS, marginTop: 8 },
+  group: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: RADIUS },
+  done: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: RADIUS },
 });

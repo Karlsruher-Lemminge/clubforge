@@ -4,19 +4,46 @@
  */
 import { setGuests, statusLabel } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { Pressable, View } from 'react-native';
 
 import { type OccurrenceRow, useGuests } from '../data';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
 import { X } from './icons';
-import { Avatar, Button, Group, IconButton, ListRow, Text, TextField } from './kit';
-import { useTheme } from './theme';
+import { Avatar, Button, IconButton, Tag, Text, TextField } from './kit';
+import { focusRing, RADIUS, useTheme } from './theme';
 
-/** Eigene Gäste: nur mit „Dabei“ bzw. Warteliste, wenn der Termin Gäste erlaubt. */
-export function MyGuests({ o }: { o: OccurrenceRow }) {
+/**
+ * Zeile der Teilnehmerliste (Entwurf „Startblock“): quadratischer Avatar, Name, Zusatz, Marke rechts; Trenner unten.
+ * Auch für die Teilnehmenden im Termin-Detail.
+ */
+export function PersonRow({ avatar, name, note, trailing, testID }: { avatar: ReactNode; name: string; note?: string | null; trailing?: ReactNode; testID?: string }) {
+  const t = useTheme();
+  return (
+    <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 52, borderBottomWidth: 1, borderBottomColor: t.divider }}>
+      {avatar}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+          {name}
+        </Text>
+        {note ? (
+          <Text numberOfLines={2} style={{ fontSize: FS.sm - 1, color: t.muted }}>
+            {note}
+          </Text>
+        ) : null}
+      </View>
+      {trailing}
+    </View>
+  );
+}
+
+/**
+ * Eigene Gäste: nur mit „Dabei“ bzw. Warteliste, wenn der Termin Gäste erlaubt. `aside` (Anmeldefrist) steht in einer
+ * Zeile mit „Gast mitbringen“ und erscheint auch, wenn keine Gäste möglich sind.
+ */
+export function MyGuests({ o, aside }: { o: OccurrenceRow; aside?: ReactNode }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const db = usePowerSync();
@@ -27,7 +54,8 @@ export function MyGuests({ o }: { o: OccurrenceRow }) {
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
   const max = o.max_guests ?? 1;
-  if (!o.allow_guests || o.cancelled_at || (o.my_status !== 'going' && o.my_status !== 'waitlist')) return null;
+  const asideRow = aside ? <View style={{ flex: 1, minWidth: 140 }}>{aside}</View> : null;
+  if (!o.allow_guests || o.cancelled_at || (o.my_status !== 'going' && o.my_status !== 'waitlist')) return asideRow;
   const list = mine.map((g) => ({ name: g.name, note: g.note }));
   const add = () => {
     if (!name.trim()) return;
@@ -47,6 +75,25 @@ export function MyGuests({ o }: { o: OccurrenceRow }) {
           <IconButton testID={`my-guest-remove-${i}`} icon={X} size={16} label={tr('guests.remove', { name: g.name })} onPress={() => void setGuests(db, me, o.id, list.filter((_, j) => j !== i))} />
         </View>
       ))}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        {asideRow}
+        {open ? null : mine.length < max ? (
+          <Pressable
+            testID="guest-open"
+            accessibilityRole="button"
+            onPress={() => setOpen(true)}
+            style={({ pressed, ...st }) => [
+              { minHeight: 44, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, alignItems: 'center', justifyContent: 'center' },
+              (st as { focused?: boolean }).focused && focusRing(t),
+              pressed && { opacity: 0.8 },
+            ]}
+          >
+            <Text style={{ fontSize: FS.md - 1, color: t.text }}>{tr('guests.addShort')}</Text>
+          </Pressable>
+        ) : (
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('guests.limit', { count: max })}</Text>
+        )}
+      </View>
       {open ? (
         <View style={{ gap: 8 }}>
           <TextField testID="guest-name" label={tr('guests.name')} value={name} onChangeText={setName} maxLength={80} autoFocus />
@@ -56,13 +103,7 @@ export function MyGuests({ o }: { o: OccurrenceRow }) {
             <Button kind="ghost" label={tr('common.cancel')} onPress={() => setOpen(false)} />
           </View>
         </View>
-      ) : mine.length < max ? (
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Button testID="guest-open" kind="secondary" label={tr('guests.addShort')} onPress={() => setOpen(true)} />
-        </View>
-      ) : (
-        <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('guests.limit', { count: max })}</Text>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -75,20 +116,18 @@ export function GuestList({ occurrenceId }: { occurrenceId: string }) {
   const shown = data.filter((g) => g.host_status === 'going' || g.host_status === 'waitlist');
   if (shown.length === 0) return null;
   return (
-    <Group testID="guests">
+    <View testID="guests">
       {shown.map((g) => (
-        <ListRow
+        <PersonRow
           key={g.id}
           testID={`guest-${g.id}`}
-          leading={<Avatar name={g.name} size={32} />}
-          title={g.name}
-          subtitle={`${tr('guests.of', { host: g.host_name ?? tr('guests.formerMember') })}${g.host_status === 'waitlist' ? `, ${statusLabel('waitlist', locale)}` : ''}${g.note ? ` · ${g.note}` : ''}`}
-          chevron={false}
+          avatar={<Avatar name={g.name} size={36} />}
+          name={g.name}
+          note={`${tr('guests.of', { host: g.host_name ?? tr('guests.formerMember') })}${g.host_status === 'waitlist' ? `, ${statusLabel('waitlist', locale)}` : ''}${g.note ? `, ${g.note}` : ''}`}
+          trailing={<Tag tone="outline" label={tr('guests.tag')} />}
         />
       ))}
-      <View style={{ paddingHorizontal: 14, paddingBottom: 8 }}>
-        <Text style={{ fontSize: FS.xs, color: t.muted }}>{tr('guests.count', { count: shown.length })}</Text>
-      </View>
-    </Group>
+      <Text style={{ fontSize: FS.xs, color: t.muted, paddingTop: 6 }}>{tr('guests.count', { count: shown.length })}</Text>
+    </View>
   );
 }

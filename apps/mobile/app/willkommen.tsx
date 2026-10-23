@@ -8,7 +8,7 @@ import { acceptRules, finishOnboarding, fmtTerms, joinRudel, type RudelVisibilit
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms } from '../src/club-config';
 import { useTerms } from '../src/clubs/branding';
@@ -18,13 +18,15 @@ import { enablePush, notificationPermission, pushSupport } from '../src/push';
 import { useMe, useSession } from '../src/session';
 import { DigestChoice } from '../src/ui/digest';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { Button, Card, Group, ListRow, Screen, StatusPill, Text, TextField } from '../src/ui/kit';
+import { Logo } from '../src/ui/brand';
+import { Check } from '../src/ui/icons';
+import { Avatar, Button, Screen, Tag, Text, TextField } from '../src/ui/kit';
 import { Markdown } from '../src/ui/markdown';
-import { useTheme } from '../src/ui/theme';
+import { accentText, focusRing, RADIUS, useTheme } from '../src/ui/theme';
 
 /** Offene und „auf Anfrage“-Rudel, in denen ich nicht bin; die aus Abteilungen meiner Rudel zuerst (AK3). */
 const Q_SUGGESTED_RUDEL = `
-  SELECT r.id, r.name, r.description, r.visibility, d.name AS department_name,
+  SELECT r.id, r.name, r.description, r.visibility, r.color, d.name AS department_name,
          r.department_id IN (SELECT r2.department_id FROM rudel r2 JOIN rudel_membership m2 ON m2.rudel_id = r2.id
                              WHERE m2.member_id = ?1 AND r2.department_id IS NOT NULL) AS matches,
          q.status AS request_status
@@ -71,33 +73,80 @@ export default function Welcome() {
   };
   const next = () => (last ? void done() : setI(i + 1));
 
+  const g = useTerms();
+  const names: Record<Step, string> = {
+    hello: tr('onboarding.stepName'),
+    rudel: g.other,
+    push: tr('nav.notifications'),
+    rules: tr('profile.rules.heading'),
+    mail: tr('onboarding.mail.title'),
+  };
+  const current = Math.min(i, steps.length - 1);
+
   return (
-    <Screen testID="onboarding">
-      <View style={{ maxWidth: 560, width: '100%', alignSelf: 'center', gap: 20 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text testID="onboarding-progress" style={{ fontSize: FS.sm, color: t.muted }}>
-            {tr('onboarding.progress', { step: Math.min(i, steps.length - 1) + 1, total: steps.length })}
-          </Text>
-          <Button testID="onboarding-skip-all" kind="ghost" label={tr('onboarding.skip')} onPress={() => void done()} />
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <Screen testID="onboarding">
+        <View style={{ maxWidth: 560, width: '100%', alignSelf: 'center', gap: 16 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Logo size={40} />
+            <Text testID="onboarding-progress" style={{ flex: 1, fontSize: FS.md - 1, color: t.muted }}>
+              {tr('onboarding.progress', { step: current + 1, total: steps.length })}
+            </Text>
+            <Button testID="onboarding-skip-all" kind="ghost" label={tr('onboarding.later')} onPress={() => void done()} />
+          </View>
+          <View accessibilityRole="tablist" style={styles.steps}>
+            {steps.map((s, k) => {
+              const cur = k === current;
+              const past = k < current;
+              const color = cur ? accentText(t) : past ? t.text : t.faint;
+              return (
+                <Pressable
+                  key={s}
+                  testID={`onboarding-step-${s}`}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: cur }}
+                  accessibilityLabel={tr('onboarding.stepLabel', { step: k + 1, name: names[s] })}
+                  onPress={() => setI(k)}
+                  style={(st) => [styles.step, (st as { focused?: boolean }).focused && focusRing(t)]}
+                >
+                  <View style={[styles.bar, { backgroundColor: cur ? accentText(t) : past ? t.text : t.divider }]} />
+                  <Text style={{ fontFamily: FAMILY.display, fontSize: FS.md, color }}>{k + 1}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {step === 'hello' ? <Hello /> : null}
+          {step === 'rudel' ? <RudelStep /> : null}
+          {step === 'push' ? <PushStep /> : null}
+          {step === 'rules' ? <RulesStep /> : null}
+          {step === 'mail' ? <MailStep /> : null}
         </View>
-        {step === 'hello' ? <Hello /> : null}
-        {step === 'rudel' ? <RudelStep /> : null}
-        {step === 'push' ? <PushStep /> : null}
-        {step === 'rules' ? <RulesStep /> : null}
-        {step === 'mail' ? <MailStep /> : null}
-        <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
-          {i > 0 ? <Button kind="secondary" label={tr('common.back')} onPress={() => setI(i - 1)} /> : null}
-          <Button testID="onboarding-next" label={last ? tr('common.done') : tr('common.next')} onPress={next} />
+      </Screen>
+      <View style={[styles.footer, { backgroundColor: t.surface, borderTopColor: t.divider }]}>
+        <View style={styles.footerInner}>
+          {i > 0 ? <Button kind="secondary" label={tr('common.back')} onPress={() => setI(i - 1)} style={{ minHeight: 52, paddingHorizontal: 18 }} /> : null}
+          <Button testID="onboarding-next" label={last ? tr('common.done') : tr('common.next')} onPress={next} style={{ flex: 1, minHeight: 52 }} />
         </View>
       </View>
-    </Screen>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  steps: { flexDirection: 'row', gap: 5 },
+  step: { flex: 1, minHeight: 44, justifyContent: 'center', gap: 6 },
+  bar: { height: 4, borderRadius: 1 },
+  footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
+  footerInner: { flexDirection: 'row', gap: 8, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  card: { borderRadius: RADIUS, padding: 14, gap: 8 },
+  rudel: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS },
+  on: { minHeight: 52, borderRadius: RADIUS, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
+});
 
 function Title({ children }: { children: string }) {
   const t = useTheme();
   return (
-    <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, color: t.text }}>
+    <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxxl + 2, lineHeight: 40, color: t.text }}>
       {children}
     </Text>
   );
@@ -155,6 +204,7 @@ function RudelStep() {
     name: string;
     description: string | null;
     visibility: RudelVisibility;
+    color: string | null;
     department_name: string | null;
     matches: number;
     request_status: string | null;
@@ -170,37 +220,40 @@ function RudelStep() {
       {data.length === 0 ? (
         <Text style={{ fontSize: FS.sm, color: t.muted }}>{fmtTerms(tr('onboarding.rudel.empty'), g)}</Text>
       ) : (
-        <Group>
+        <View style={{ gap: 8 }}>
           {data.map((r) => {
             const pending = r.request_status === 'pending' || (joined.includes(r.id) && r.visibility === 'request');
             const member = joined.includes(r.id) && r.visibility === 'open';
             const poss = D.gender === 'f' ? tr('onboarding.rudel.possFem') : tr('onboarding.rudel.possOther');
             const match = fmtTerms(tr('onboarding.rudel.match', { poss }), g, terms);
+            const sub = [r.matches ? match : r.department_name, r.description].filter(Boolean).join(' · ');
             return (
-              <ListRow
-                key={r.id}
-                testID={`onboarding-rudel-${r.id}`}
-                chevron={false}
-                title={r.name}
-                subtitle={[r.matches ? match : r.department_name, r.description].filter(Boolean).join(' · ') || undefined}
-                trailing={
-                  member ? (
-                    <StatusPill label={tr('onboarding.rudel.joined')} color={t.going} />
-                  ) : pending ? (
-                    <StatusPill label={tr('onboarding.rudel.requested')} color={t.maybe} />
-                  ) : (
-                    <Button
-                      testID={`onboarding-join-${r.id}`}
-                      kind="secondary"
-                      label={r.visibility === 'open' ? tr('onboarding.rudel.join') : tr('onboarding.rudel.request')}
-                      onPress={() => void joinRudel(db, me, r.id, r.visibility).then(() => setJoined([...joined, r.id]))}
-                    />
-                  )
-                }
-              />
+              <View key={r.id} testID={`onboarding-rudel-${r.id}`} style={[styles.rudel, { backgroundColor: t.surface }]}>
+                <Avatar name={r.name} color={r.color} size={44} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{r.name}</Text>
+                  {sub ? (
+                    <Text numberOfLines={2} style={{ fontSize: FS.sm, color: r.matches ? accentText(t) : t.muted }}>
+                      {sub}
+                    </Text>
+                  ) : null}
+                </View>
+                {member ? (
+                  <Tag label={tr('onboarding.rudel.joined')} tone="chip" />
+                ) : pending ? (
+                  <Tag label={tr('onboarding.rudel.requested')} tone="chip" />
+                ) : (
+                  <Button
+                    testID={`onboarding-join-${r.id}`}
+                    kind="secondary"
+                    label={r.visibility === 'open' ? tr('onboarding.rudel.join') : tr('onboarding.rudel.request')}
+                    onPress={() => void joinRudel(db, me, r.id, r.visibility).then(() => setJoined([...joined, r.id]))}
+                  />
+                )}
+              </View>
             );
           })}
-        </Group>
+        </View>
       )}
     </View>
   );
@@ -220,19 +273,23 @@ function PushStep() {
       <Title>{tr('nav.notifications')}</Title>
       <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('onboarding.push.body')}</Text>
       {support === 'needs-install' ? (
-        <Card testID="onboarding-push-install" style={{ gap: 6 }}>
+        <View testID="onboarding-push-install" style={[styles.card, { backgroundColor: t.surface }]}>
           <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('onboarding.push.installTitle')}</Text>
-          <Text style={{ fontSize: FS.sm, color: t.text, lineHeight: 20 }}>{tr('onboarding.push.installBody')}</Text>
-        </Card>
+          <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{tr('onboarding.push.installBody')}</Text>
+        </View>
       ) : support === 'unsupported' ? (
         <Text testID="onboarding-push-unsupported" style={{ fontSize: FS.sm, color: t.muted }}>
           {tr('onboarding.push.unsupported')}
         </Text>
       ) : state === 'on' ? (
-        <StatusPill testID="onboarding-push-on" label={tr('onboarding.push.on')} color={t.going} />
+        <View testID="onboarding-push-on" style={[styles.on, { backgroundColor: t.chip }]}>
+          <Check size={20} color={t.onChip} strokeWidth={2.5} />
+          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.onChip }}>{tr('onboarding.push.on')}</Text>
+        </View>
       ) : (
         <Button
           testID="onboarding-push-enable"
+          style={{ minHeight: 52 }}
           label={tr('onboarding.push.allow')}
           disabled={state === 'busy'}
           onPress={() => {
@@ -262,15 +319,18 @@ function RulesStep() {
   return (
     <View testID="onboarding-rules" style={{ gap: 12 }}>
       <Title>{tr('profile.rules.heading')}</Title>
-      <Card>
+      <View style={[styles.card, { backgroundColor: t.surface }]}>
         <Markdown source={rules.body} />
-      </Card>
+      </View>
       {needsAcceptance ? (
-        <Button testID="onboarding-rules-accept" label={tr('profile.rules.accept')} onPress={() => void acceptRules(db, me, rules.version)} />
+        <Button testID="onboarding-rules-accept" style={{ minHeight: 52 }} label={tr('profile.rules.accept')} onPress={() => void acceptRules(db, me, rules.version)} />
       ) : (
-        <StatusPill testID="onboarding-rules-done" label={tr('profile.rules.done')} color={t.going} />
+        <View testID="onboarding-rules-done" style={[styles.on, { backgroundColor: t.chip }]}>
+          <Check size={20} color={t.onChip} strokeWidth={2.5} />
+          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.onChip }}>{tr('profile.rules.done')}</Text>
+        </View>
       )}
-      <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('onboarding.rules.need')}</Text>
+      {needsAcceptance ? <Text style={{ fontSize: FS.sm, color: t.signal }}>{tr('onboarding.rules.need')}</Text> : null}
     </View>
   );
 }
@@ -283,7 +343,9 @@ function MailStep() {
     <View testID="onboarding-mail" style={{ gap: 12 }}>
       <Title>{tr('onboarding.mail.title')}</Title>
       <DigestChoice title={tr('onboarding.mail.digestTitle')} />
-      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('onboarding.mail.calendar')}</Text>
+      <View style={[styles.card, { backgroundColor: t.surface }]}>
+        <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 22 }}>{tr('onboarding.mail.calendar')}</Text>
+      </View>
     </View>
   );
 }

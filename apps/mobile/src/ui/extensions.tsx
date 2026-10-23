@@ -14,7 +14,7 @@ import { FAMILY, FS } from './fonts';
 import { ChevronRight } from './icons';
 import { Button, Card, Group, ListRow, Section, Text } from './kit';
 import { Markdown } from './markdown';
-import { useTheme } from './theme';
+import { accentText, useTheme } from './theme';
 
 type Shown = ExtBlock & { id: string; namespace: string; source: string };
 
@@ -25,13 +25,13 @@ function Block({ b, testID }: { b: Shown; testID: string }) {
   const [sent, setSent] = useState(false);
   return (
     <Card testID={testID} style={{ gap: 8 }}>
-      <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text }}>{b.title}</Text>
+      <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>{b.title}</Text>
       {b.text ? <Markdown source={b.text} external /> : null}
       {b.metrics.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
           {b.metrics.map((m, i) => (
             <View key={i} style={{ minWidth: 64 }}>
-              <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.primary }}>{m.value}</Text>
+              <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: accentText(t), fontVariant: ['tabular-nums'] }}>{m.value}</Text>
               <Text style={{ fontSize: FS.xs, color: t.muted }}>{m.label}</Text>
             </View>
           ))}

@@ -1,24 +1,36 @@
-/** Chats (F-CHAT-02): Unterhaltungen mit Ungelesenem oben, Filter nach Art, letzte Nachricht, Zähler und @-Markierung. */
-import { attachmentPreview, dateLocale, fmtDay, fmtTime, systemMessageText } from '@clubforge/core';
+/**
+ * Chats (F-CHAT-02): Unterhaltungen mit Ungelesenem oben, Filter nach Art mit Zählern, letzte Nachricht, Zähler und
+ * @-Markierung. Aufbau nach Entwurf „Startblock“ (A-Chats): Quadrat links (Gruppe in ihrer Farbe, Personen neutral,
+ * Termin- und Fahrt-Chats als Datumsfeld), Art der Unterhaltung im Akzent, Zeit rechts.
+ */
+import { attachmentPreview, dateLocale, fmtDay, fmtTerms, fmtTime, systemMessageText } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useAllTerms, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type ChatRow, useChats } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
-import { conversationTitle } from '../../src/ui/chat';
+import { conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
-import { CalendarDays, Car } from '../../src/ui/icons';
-import { Avatar, Badge, Chip, EmptyState, Group, HScroll, ListRow, PrimaryAction, Screen, ScreenHeader, Text } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { Newspaper, Search } from '../../src/ui/icons';
+import { Avatar, Badge, EmptyState, HScroll, PrimaryAction, Screen, ScreenHeader, Text } from '../../src/ui/kit';
+import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
-type Filter = 'all' | 'unread' | 'dm' | 'rudel' | 'event' | 'ride';
+type Filter = 'all' | 'unread' | 'rudel' | 'dm' | 'event' | 'ride';
 
 const matches = (c: ChatRow, f: Filter) =>
   f === 'all' || (f === 'unread' && c.unread > 0) || (f === 'dm' && c.kind === 'dm') || (f === 'rudel' && (c.kind === 'channel' || c.kind === 'topic')) || (f === 'event' && c.kind === 'event') || (f === 'ride' && c.kind === 'ride');
+
+const peopleOf = (raw: string | null): number => {
+  try {
+    return raw ? (JSON.parse(raw) as string[]).length : 0;
+  } catch {
+    return 0;
+  }
+};
 
 /** Zeit der letzten Aktivität: heute als Uhrzeit, sonst als Tag. */
 function when(iso: string | null, locale: 'de' | 'en'): string {
@@ -33,81 +45,153 @@ export default function Chats() {
   const g = useTerms();
   const terms = useAllTerms();
   const dm = useModule('direct_messages');
+  const rides = useModule('rides');
   const me = useMe();
   const { data, isLoading } = useChats();
   const [filter, setFilter] = useState<Filter>('all');
   const rows = useMemo(() => data.filter((c) => matches(c, filter)), [data, filter]);
   const dl = dateLocale(locale);
+  const accent = accentText(t);
   const filterLabel: Record<Filter, string> = {
     all: tr('chat.filters.all'),
     unread: tr('chat.filters.unread'),
+    rudel: g.other,
     dm: tr('chat.filters.dm'),
-    rudel: g.one,
     event: terms.event.other,
     ride: tr('chat.filters.rides'),
   };
+  // Fahrten nur, wenn es sie gibt: Modul an oder noch Fahrt-Chats auf dem Gerät
+  const filters = (Object.keys(filterLabel) as Filter[]).filter((f) => f !== 'ride' || rides || data.some((c) => c.kind === 'ride'));
+  // Zähler je Filter: ungelesene Nachrichten, ohne stumme Unterhaltungen (wie das Zeichen am Reiter)
+  const counts = useMemo(() => {
+    const out = {} as Record<Filter, number>;
+    for (const f of Object.keys(filterLabel) as Filter[]) out[f] = data.reduce((n, c) => n + (matches(c, f) && !c.muted ? c.unread : 0), 0);
+    return out;
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Screen testID="chats">
-      <ScreenHeader title={tr('nav.chats')} actions={dm ? <PrimaryAction testID="chat-new" label={tr('chat.newMessage')} onPress={() => router.push('/chats/neu')} /> : undefined} />
-      <HScroll>
-        {(Object.keys(filterLabel) as Filter[]).map((id) => (
-          <Chip key={id} testID={`chip-${id}`} label={filterLabel[id]} selected={filter === id} onPress={() => setFilter(id)} />
-        ))}
-      </HScroll>
+      <ScreenHeader title={tr('nav.chats')} actions={dm ? <PrimaryAction compact testID="chat-new" label={tr('chat.newChat')} onPress={() => router.push('/chats/neu')} /> : undefined} />
+      <View style={{ gap: 10, maxWidth: 720 }}>
+        {/* Eine eigene Chat-Suche gibt es nicht: das Feld führt zur Suche, die auch Nachrichten findet */}
+        <Pressable
+          testID="chats-search"
+          accessibilityRole="search"
+          accessibilityLabel={tr('chat.search')}
+          onPress={() => router.push('/suche')}
+          style={({ pressed, ...st }) => [
+            { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider },
+            (st as { focused?: boolean }).focused && focusRing(t),
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <Search size={20} color={t.muted} strokeWidth={2} />
+          <Text numberOfLines={1} style={{ color: t.faint, fontSize: FS.md, flex: 1 }}>
+            {tr('chat.search')}
+          </Text>
+        </Pressable>
+        <HScroll>
+          {filters.map((id) => {
+            const on = filter === id;
+            const n = counts[id];
+            return (
+              <Pressable
+                key={id}
+                testID={`chip-${id}`}
+                onPress={() => setFilter(id)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={n ? tr('chat.filters.withUnread', { label: filterLabel[id], count: n }) : filterLabel[id]}
+                style={({ pressed, ...st }) => [
+                  { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1 },
+                  on ? { backgroundColor: t.text, borderColor: t.text } : { backgroundColor: 'transparent', borderColor: t.border },
+                  (st as { focused?: boolean }).focused && focusRing(t),
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: on ? t.bg : t.text }}>{filterLabel[id]}</Text>
+                {n ? <Text style={{ fontSize: FS.md - 1, fontWeight: '900', color: on ? t.bg : t.text, fontVariant: ['tabular-nums'] }}>{n > 99 ? '99+' : n}</Text> : null}
+              </Pressable>
+            );
+          })}
+        </HScroll>
+      </View>
       {!isLoading && rows.length === 0 ? (
-        <EmptyState action={dm && (filter === 'all' || filter === 'dm') ? { label: tr('chat.newMessage'), onPress: () => router.push('/chats/neu') } : undefined}>
+        <EmptyState action={dm && (filter === 'all' || filter === 'dm') ? { label: tr('chat.newChat'), onPress: () => router.push('/chats/neu') } : undefined}>
           {filter === 'unread' ? tr('chat.empty.unread') : filter === 'all' ? tr('chat.empty.all') : tr('chat.empty.filtered')}
         </EmptyState>
       ) : null}
       {rows.length ? (
-        <View style={{ maxWidth: 720 }}>
-          <Group>
-            {rows.map((c) => {
-              const title = conversationTitle(c, tr, terms, locale);
-              const sub = c.kind === 'topic'
-                ? tr('chat.meta.topicIn', { topic: terms.topic.one, name: c.rudel_name ?? terms.group.one })
-                : c.kind === 'event' && c.event_start
-                  ? tr('chat.meta.eventWhen', { event: terms.event.one, day: fmtDay(c.event_start, dl), time: fmtTime(c.event_start, dl) })
-                  : null;
-              const lastText = c.last_deleted_at ? tr('chat.preview.deleted') : c.last_body?.trim() ? c.last_body : (attachmentPreview(c.last_attachment_kinds, locale) ?? c.last_body ?? '');
-              const preview = !c.last_at
-                ? tr('chat.preview.none')
-                : c.last_system_type
-                  ? systemMessageText(c.last_system_type, lastText, c.last_author_id === me ? 'Du' : c.last_author, locale)
-                  : `${c.last_author_id === me ? tr('chat.preview.you') : (c.last_author ?? '')}: ${lastText}`;
-              return (
-                <ListRow
-                  key={c.id}
-                  testID={`chat-${c.id}`}
-                  chevron={false}
-                  onPress={() => router.push(`/chats/${c.id}`)}
-                  leading={<Avatar name={c.kind === 'dm' ? (c.dm_names ?? title) : title} color={c.rudel_color ?? (c.kind === 'event' || c.kind === 'ride' ? t.primary : null)} icon={c.kind === 'event' ? CalendarDays : c.kind === 'ride' ? Car : undefined} size={44} />}
-                  title={
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Text testID="chat-title" numberOfLines={1} style={{ color: t.text, fontSize: FS.md, fontWeight: c.unread > 0 ? '900' : '700', flex: 1 }}>
-                        {title}
-                      </Text>
-                      <Text style={{ color: c.unread > 0 ? t.primary : t.muted, fontSize: FS.xs, fontWeight: c.unread > 0 ? '700' : '400' }}>{when(c.last_at ?? c.last_message_at, locale)}</Text>
-                    </View>
-                  }
-                  subtitle={
-                    <View style={{ gap: 1 }}>
-                      {sub ? <Text style={{ color: t.muted, fontSize: FS.xs }}>{sub}</Text> : null}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Text numberOfLines={1} testID="chat-preview" style={{ color: t.muted, fontSize: FS.sm, flex: 1 }}>
-                          {preview}
-                        </Text>
-                        {c.muted ? <Text style={{ color: t.muted, fontSize: FS.xs }}>{tr('chat.preview.muted')}</Text> : null}
-                        {c.mentioned > 0 ? <Badge testID="chat-mention" label="@" /> : null}
-                        {c.unread > 0 ? <Badge testID="chat-unread" count={c.unread} muted={!!c.muted} /> : null}
-                      </View>
-                    </View>
-                  }
-                />
+        // Kein testID mit „chat-“ am Rahmen: die Zeilen werden über `chat-<id>` gefunden
+        <View testID="chats-list" style={{ maxWidth: 720, marginTop: -6 }}>
+          {rows.map((c) => {
+            const unread = c.unread > 0;
+            const title = c.kind === 'event' ? (c.event_title ?? terms.event.one) : c.kind === 'ride' ? tr('chat.kind.rideTitle', { event: c.event_title ?? terms.event.one }) : conversationTitle(c, tr, terms, locale);
+            const day = c.event_start ? fmtDay(c.event_start, dl) : null;
+            const group = c.kind === 'dm' && peopleOf(c.participant_ids) > 2;
+            const kind =
+              c.kind === 'channel'
+                ? fmtTerms(tr('chat.meta.channelOf'), g, terms)
+                : c.kind === 'topic'
+                  ? tr('chat.meta.topicIn', { topic: terms.topic.one, name: c.rudel_name ?? terms.group.one })
+                  : c.kind === 'event'
+                    ? day ? tr('chat.meta.withDay', { label: fmtTerms(tr('chat.eventChat'), g, terms), day }) : fmtTerms(tr('chat.eventChat'), g, terms)
+                    : c.kind === 'ride'
+                      ? day ? tr('chat.meta.withDay', { label: tr('chat.rideChat'), day }) : tr('chat.rideChat')
+                      : group
+                        ? c.subject && c.dm_names ? tr('chat.meta.groupWith', { names: c.dm_names }) : tr('chat.meta.people', { count: peopleOf(c.participant_ids) })
+                        : tr('chat.filters.dm');
+            const lastText = c.last_deleted_at ? tr('chat.preview.deleted') : c.last_body?.trim() ? c.last_body : (attachmentPreview(c.last_attachment_kinds, locale) ?? c.last_body ?? '');
+            const preview = !c.last_at
+              ? tr('chat.preview.none')
+              : c.last_system_type
+                ? systemMessageText(c.last_system_type, lastText, c.last_author_id === me ? 'Du' : c.last_author, locale)
+                : `${c.last_author_id === me ? tr('chat.preview.you') : (c.last_author ?? '')}: ${lastText}`;
+            const leading =
+              (c.kind === 'event' || c.kind === 'ride') && c.event_start ? (
+                <DateSquare iso={c.event_start} size={48} />
+              ) : c.kind === 'channel' || c.kind === 'topic' ? (
+                <Avatar name={c.rudel_name ?? title} color={c.rudel_color ?? t.primary} size={48} />
+              ) : c.kind === 'news' ? (
+                <Avatar icon={Newspaper} size={48} />
+              ) : (
+                <Avatar name={c.kind === 'dm' && !c.subject ? (c.dm_names ?? title) : title} size={48} />
               );
-            })}
-          </Group>
+            return (
+              <Pressable
+                key={c.id}
+                testID={`chat-${c.id}`}
+                onPress={() => router.push(`/chats/${c.id}`)}
+                accessibilityRole="button"
+                style={({ pressed, ...st }) => [
+                  { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.divider, minHeight: 72 },
+                  (st as { focused?: boolean }).focused && focusRing(t),
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                {leading}
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                    <Text testID="chat-title" numberOfLines={1} style={{ color: t.text, fontSize: FS.lg - 1, fontWeight: unread ? '900' : '700', flex: 1 }}>
+                      {title}
+                    </Text>
+                    <Text style={{ color: unread ? accent : t.muted, fontSize: FS.xs + 1, fontWeight: unread ? '700' : '400', fontVariant: ['tabular-nums'] }}>{when(c.last_at ?? c.last_message_at, locale)}</Text>
+                  </View>
+                  <Text numberOfLines={1} style={{ color: accent, fontSize: FS.xs + 1 }}>
+                    {kind}
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text numberOfLines={1} testID="chat-preview" style={{ color: unread ? t.text : t.muted, fontSize: FS.md - 1, flex: 1 }}>
+                      {preview}
+                    </Text>
+                    {c.muted ? <Text style={{ color: t.muted, fontSize: FS.xs }}>{tr('chat.preview.muted')}</Text> : null}
+                    {c.mentioned > 0 ? <Badge testID="chat-mention" label="@" /> : null}
+                    {unread ? <Badge testID="chat-unread" count={c.unread} muted={!!c.muted} /> : null}
+                  </View>
+                </View>
+              </Pressable>
+            );
+          })}
         </View>
       ) : null}
     </Screen>

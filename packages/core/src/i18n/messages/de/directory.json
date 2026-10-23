@@ -1,5 +1,6 @@
 {
   "admin": "Admin",
+  "alsoYours": "auch deins",
   "all": "alle",
   "role": "Rolle",
   "searchName": "Name suchen",
@@ -9,9 +10,11 @@
   "none": "Niemand gefunden.",
   "notFound": "Dieses Profil gibt es nicht (mehr).",
   "sendMessage": "Nachricht senden",
+  "chatWith": "Zum Chat mit {name}",
   "memberSince": "{member} seit {year}",
   "more": "Weitere Angaben",
   "noFields": "{name} hat keine weiteren Angaben für dich freigegeben.",
+  "fieldsHint": "{name} entscheidet selbst, welche Angaben {members} sehen.",
   "reported": "Profil gemeldet",
   "report": "Profil melden",
   "reportLabel": "Profil von {name}",

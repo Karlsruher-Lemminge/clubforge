@@ -1,10 +1,24 @@
 {
   "term": "Suchbegriff",
   "placeholder": "{events} und Nachrichten durchsuchen",
+  "placeholderAll": "{events}, Nachrichten, {members}",
+  "clear": "Suchbegriff löschen",
   "needsConnection": "Die Suche braucht eine Verbindung.",
+  "offline": "Keine Verbindung. {events}, Nachrichten und Neuigkeiten durchsucht nur der Server. {members} und {groups} findest du auch so.",
+  "needsNet": "Braucht eine Verbindung.",
   "unavailable": "Die Suche ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.",
   "running": "Suche läuft …",
   "empty": "Nichts gefunden. Probier einen anderen Begriff.",
+  "emptyHint": "Nichts gefunden. Probier einen anderen Begriff, zum Beispiel nur einen Wortteil.",
+  "hint": "Ab zwei Zeichen geht es los.",
+  "all": "Alle",
+  "tabCount": "{label} {count}",
   "news": "Neuigkeit",
-  "message": "Nachricht"
+  "newsOther": "Neuigkeiten",
+  "message": "Nachricht",
+  "messages": "Nachrichten",
+  "groupMembers": {
+    "one": "{group}, {count} {member}",
+    "other": "{group}, {count} {members}"
+  }
 }

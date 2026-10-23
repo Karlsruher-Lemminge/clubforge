@@ -30,17 +30,18 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View }
 
 import { useAllTerms, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
+import { useAttachmentsEnabled } from '../attachment-context';
 import { type AttachmentRow, useConversationAttachments, useUploads } from '../attachments';
 import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks, useMySanctions, useReportedTargets, useRules } from '../data';
 import { useI18n } from '../i18n';
 import { useSession, useMe } from '../session';
-import { FS } from './fonts';
-import { CornerUpLeft, ListChecks, SendHorizontal, X } from './icons';
+import { FAMILY, FS } from './fonts';
+import { ListChecks, Paperclip, SendHorizontal, X } from './icons';
 import { Avatar, Button, EmptyState, Loading, Muted, Row, Text, TextInput } from './kit';
-import { AttachIconButton, AttachmentBlock, StagedList } from './attachments';
+import { AttachmentBlock, StagedList } from './attachments';
 import { PollCard } from './poll';
 import { ReportDialog, type ReportTarget } from './report';
-import { focusRing, type Theme, useTheme } from './theme';
+import { accentText, focusRing, RADIUS, type Theme, useTheme } from './theme';
 
 const QUICK = ['👍', '❤️', '😂', '🎉'];
 const READ_DELAY_MS = 1500;
@@ -79,6 +80,15 @@ const parseIds = (raw: string | null): string[] => {
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
+/** Tagesgrenze im Verlauf: „Heute“, „Gestern“, sonst der Tag ausgeschrieben (Vereinszeit). */
+function dayLabel(iso: string, tr: Tr, dl: string): string {
+  const day = localDate(iso);
+  const now = Date.now();
+  if (day === localDate(new Date(now).toISOString())) return tr('chat.day.today');
+  if (day === localDate(new Date(now - 86_400_000).toISOString())) return tr('chat.day.yesterday');
+  return fmtDayLong(iso, dl);
+}
+
 /** Titel nach F-CHAT-02 AK2, in der aktuellen Sprache. Datumsformat folgt der Oberfläche. */
 export function conversationTitle(
   c: { kind: string; subject: string | null; rudel_name: string | null; event_title: string | null; event_start: string | null; dm_names: string | null; news_title?: string | null },
@@ -102,6 +112,30 @@ export function conversationTitle(
     default:
       return c.subject || c.dm_names || tr('chat.kind.dm');
   }
+}
+
+/**
+ * Datumsfeld der Termin- und Fahrt-Chats (Entwurf „Startblock“: gerahmtes Quadrat mit Wochentag und Tag im Akzent).
+ * Tag in der Vereinszeit wie `fmtDay`. `onNavy` für den Kopf der Unterhaltung (im Hellen auf der Kopffarbe).
+ */
+export function DateSquare({ iso, size = 48, onNavy }: { iso: string; size?: number; onNavy?: boolean }) {
+  const t = useTheme();
+  const { locale } = useI18n();
+  const dl = dateLocale(locale);
+  const d = new Date(iso);
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(dl, { ...o, timeZone: 'Europe/Berlin' }).format(d).replace(/\.$/, '');
+  const light = onNavy && !t.dark;
+  const color = light ? t.onNavy : accentText(t);
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ width: size, height: size, borderRadius: RADIUS, borderWidth: 1, borderColor: light ? t.mutedOnNavy : t.border, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Text style={{ color, fontSize: Math.round(size * 0.23), lineHeight: Math.round(size * 0.27), fontWeight: '700' }}>{part({ weekday: 'short' })}</Text>
+      <Text style={{ color, fontFamily: FAMILY.display, fontSize: Math.round(size * 0.46), lineHeight: Math.round(size * 0.5) }}>{part({ day: 'numeric' })}</Text>
+    </View>
+  );
 }
 
 /** `conversationId` fehlt kurz nach dem Beitritt, bis der Kanal über den Sync ankommt. */
@@ -136,6 +170,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderFailed, setOlderFailed] = useState(false);
   const uploads = useUploads();
+  const attachOn = useAttachmentsEnabled();
   const attachments = useConversationAttachments(conversationId);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const reported = useReportedTargets('message');
@@ -472,54 +507,80 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
       />
       {reporting ? <ReportDialog target={reporting} onClose={() => setReporting(null)} /> : null}
       {blockedReason ? (
-        <View style={{ alignItems: 'center', padding: 12, gap: 8 }}>
+        <View style={[styles.note, { borderTopColor: t.divider }]}>
           <Muted testID="post-note" style={{ textAlign: 'center' }}>
             {blockedReason}
           </Muted>
           {rulesBlocked ? <Button testID="rules-open" kind="secondary" label={tr('chat.rulesOpen')} onPress={() => router.push('/profil/regeln' as never)} /> : null}
         </View>
       ) : (
-        <View style={[styles.composerWrap, { borderTopColor: t.border, backgroundColor: t.surface }]}>
+        <View style={[styles.composerWrap, { borderTopColor: t.divider, backgroundColor: t.bg }]}>
           {reply || editing ? (
-            <Row style={{ paddingLeft: 14, paddingRight: 4, paddingTop: 6 }}>
-              {editing ? null : <CornerUpLeft size={16} color={t.muted} strokeWidth={1.8} />}
-              <Text testID={editing ? 'edit-bar' : 'reply-bar'} numberOfLines={1} style={{ color: t.muted, fontSize: FS.sm, flex: 1 }}>
-                {editing ? tr('chat.composer.editing') : tr('chat.composer.replyTo', { name: reply?.display_name ?? '', text: reply?.body || tr('chat.attachment') })}
-              </Text>
+            // Antwort oder Bearbeiten: Marke im Akzent, darunter der zitierte Text (Entwurf Gruppenchat)
+            <View style={styles.replyBar}>
+              <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 1, backgroundColor: accentText(t) }} />
+              <View testID={editing ? 'edit-bar' : 'reply-bar'} style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={{ color: accentText(t), fontSize: FS.sm, fontWeight: '700' }}>
+                  {editing ? tr('chat.composer.editing') : tr('chat.composer.replyToName', { name: reply?.display_name ?? '' })}
+                </Text>
+                {reply ? (
+                  <Text numberOfLines={1} style={{ color: t.muted, fontSize: FS.sm }}>
+                    {reply.body || tr('chat.attachment')}
+                  </Text>
+                ) : null}
+              </View>
               <Pressable
                 testID="composer-cancel"
                 accessibilityRole="button"
                 accessibilityLabel={editing ? tr('chat.composer.cancelEdit') : tr('chat.composer.cancelReply')}
                 onPress={() => (editing ? (setEditing(null), setDraft('')) : setReply(null))}
-                style={({ pressed, ...st }) => [styles.roundBtn, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
+                style={({ pressed, ...st }) => [styles.squareBtn, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
               >
-                <X size={18} color={t.muted} strokeWidth={1.8} />
+                <X size={18} color={t.muted} strokeWidth={2.2} />
               </Pressable>
-            </Row>
+            </View>
           ) : null}
           {!editing && (uploads.items.length > 0 || uploads.notice) ? (
-            <View style={{ paddingHorizontal: 14, paddingTop: 8 }}>
+            <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
               <StagedList uploads={uploads} testID="chat-staged" />
             </View>
           ) : null}
           {options.length > 0 && mentionQuery !== null ? (
             <View testID="mention-options" style={[styles.options, { borderColor: t.border, backgroundColor: t.surface }]}>
               {options.map((o) => (
-                <Pressable key={o.id} testID="mention-option" accessibilityRole="button" onPress={() => pickMention(o)} style={styles.option}>
-                  <Avatar name={o.display_name} color={o.avatar_color} size={24} />
+                <Pressable
+                  key={o.id}
+                  testID="mention-option"
+                  accessibilityRole="button"
+                  onPress={() => pickMention(o)}
+                  style={({ pressed, ...st }) => [styles.option, (st as { focused?: boolean }).focused && focusRing(t), pressed && { backgroundColor: t.surface2 }]}
+                >
+                  <Avatar name={o.display_name} color={o.avatar_color} size={28} />
                   <Text style={{ color: t.text, fontSize: FS.md }}>{o.id === '*' ? fmtTerms(tr('chat.composer.mentionAll'), g, terms) : o.display_name}</Text>
                 </Pressable>
               ))}
             </View>
           ) : null}
           <View style={styles.composer}>
-            {!editing ? (
-              <AttachIconButton
+            {!editing && attachOn && uploads.canPick ? (
+              // Wie AttachIconButton, aber als gerahmtes Quadrat neben der Eingabe (Entwurf „Startblock“)
+              <Pressable
                 testID="chat-attach"
-                label={tr('chat.composer.attach')}
+                accessibilityRole="button"
+                accessibilityLabel={tr('chat.composer.attach')}
                 disabled={uploads.items.length >= ATTACH_LIMITS.message}
                 onPress={() => void uploads.pick({ slots: ATTACH_LIMITS.message - uploads.items.length })}
-              />
+                style={({ pressed, ...st }) => [
+                  styles.squareBtn,
+                  styles.framed,
+                  { borderColor: t.border },
+                  (st as { focused?: boolean }).focused && focusRing(t),
+                  pressed && { opacity: 0.7 },
+                  uploads.items.length >= ATTACH_LIMITS.message && { opacity: 0.4 },
+                ]}
+              >
+                <Paperclip size={20} color={t.text} strokeWidth={2} />
+              </Pressable>
             ) : null}
             {!editing && polls && (conv ? conv.kind === 'dm' || conv.kind === 'event' || conv.kind === 'ride' || pollInRudel : eventChat || !!rideChat) ? (
               <Pressable
@@ -527,19 +588,20 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
                 accessibilityRole="button"
                 accessibilityLabel={tr('chat.composer.poll')}
                 onPress={() => router.push(`/chats/umfrage?conv=${conversationId}${!conv && occurrenceId ? `&occ=${occurrenceId}` : ''}${!conv && rideChat ? `&ride=${rideChat}` : ''}` as never)}
-                style={({ pressed, ...st }) => [styles.roundBtn, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
+                style={({ pressed, ...st }) => [styles.squareBtn, styles.framed, { borderColor: t.border }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
               >
-                <ListChecks size={22} color={t.muted} strokeWidth={1.8} />
+                <ListChecks size={20} color={t.text} strokeWidth={2} />
               </Pressable>
             ) : null}
             <TextInput
               testID="composer"
               value={draft}
               onChangeText={setDraft}
+              accessibilityLabel={tr('chat.composer.label')}
               placeholder={tr('chat.composer.placeholder')}
-              placeholderTextColor={t.muted}
+              placeholderTextColor={t.faint}
               onSubmitEditing={send}
-              style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.bg }]}
+              style={[styles.input, { color: t.text, backgroundColor: t.surface, borderColor: t.dark ? t.surface : t.border }]}
             />
             <Pressable
               testID="send"
@@ -549,12 +611,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
               accessibilityLabel={editing ? tr('chat.composer.save') : tr('chat.composer.send')}
               accessibilityState={{ disabled: !canSend }}
               style={({ pressed, ...st }) => [
-                styles.roundBtn,
+                styles.squareBtn,
                 { backgroundColor: t.primary, opacity: !canSend ? 0.4 : pressed ? 0.8 : 1 },
                 (st as { focused?: boolean }).focused && focusRing(t),
               ]}
             >
-              <SendHorizontal size={20} color={t.onPrimary} strokeWidth={2} />
+              <SendHorizontal size={20} color={t.onPrimary} strokeWidth={2.2} />
             </Pressable>
           </View>
         </View>
@@ -680,7 +742,7 @@ const MessageItem = memo(
           {parts.map((p, i) => (
             <Text key={i}>
               {p}
-              {tokens[i] ? <Text style={{ fontWeight: '900', color: mine ? t.onPrimary : t.primary }}>{tokens[i]}</Text> : null}
+              {tokens[i] ? <Text style={{ fontWeight: '700', color: mine ? t.onPrimary : accentText(t), textDecorationLine: mine ? 'underline' : 'none' }}>{tokens[i]}</Text> : null}
             </Text>
           ))}
         </Text>
@@ -689,73 +751,89 @@ const MessageItem = memo(
     const alreadyBlocked = ctx.blockedIds.has(m.author_id);
     const poll = !!m.poll_kind && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden';
     const bubbleBg = mine ? t.primary : t.surface;
-    // Kleine Ecke an der ersten Nachricht einer Reihe (Mockup Chat)
-    const corner = grouped ? {} : mine ? { borderTopRightRadius: 4 } : { borderTopLeftRadius: 4 };
+    // Erwähnt mich (oder @alle): Rahmen im Akzent und Hinweis am Namen (Entwurf Gruppenchat)
+    const mentionsMe = !mine && !m.deleted_at && parseIds(m.mention_ids).some((x) => x === me || x === '*');
+    // Ecke zur Person hin kleiner (Entwurf: 6 6 6 2 bzw. 6 6 2 6)
+    const corner = mine ? { borderBottomRightRadius: 2 } : { borderBottomLeftRadius: 2 };
+    const meta = (
+      <Text style={{ color: t.muted, fontSize: FS.xs, fontVariant: ['tabular-nums'], paddingHorizontal: 2 }}>
+        {fmtTime(m.created_at, dl)}
+        {m.edited_at && !m.deleted_at ? tr('chat.message.edited') : ''}
+        {m.pending > 0 ? tr('chat.message.sending') : ''}
+      </Text>
+    );
     return (
-      <View style={{ paddingTop: grouped ? 3 : 14 }}>
+      <View style={{ paddingTop: grouped ? 4 : 12 }}>
         {dayBreak ? (
           <View style={styles.dayBreak}>
-            <Text style={{ color: t.muted, fontSize: FS.xs, fontWeight: '700' }}>{fmtDayLong(m.created_at, dl)}</Text>
+            <Text style={{ color: t.muted, fontSize: FS.xs + 1 }}>{dayLabel(m.created_at, tr, dl)}</Text>
           </View>
         ) : null}
         {firstUnread ? (
           <View testID="new-divider" style={styles.divider}>
-            <View style={[styles.line, { backgroundColor: t.accent }]} />
-            <Text style={{ color: t.primary, fontWeight: '900', fontSize: FS.xs }}>{tr('chat.message.new')}</Text>
-            <View style={[styles.line, { backgroundColor: t.accent }]} />
+            <View style={[styles.line, { backgroundColor: accentText(t) }]} />
+            <Text style={{ color: accentText(t), fontWeight: '700', fontSize: FS.xs + 1 }}>{tr('chat.message.new')}</Text>
+            <View style={[styles.line, { backgroundColor: accentText(t) }]} />
           </View>
         ) : null}
         <View testID="msg-row" style={[styles.msgRow, mine && { flexDirection: 'row-reverse' }]}>
           {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} />}</View> : null}
-          <View style={{ maxWidth: '80%', gap: 4, alignItems: mine ? 'flex-end' : 'flex-start' }}>
-            {!mine && !grouped ? <Text style={{ color: t.text, fontWeight: '900', fontSize: FS.sm }}>{m.display_name}</Text> : null}
+          <View style={{ maxWidth: poll ? '92%' : '80%', flexShrink: 1, gap: 3, alignItems: mine ? 'flex-end' : 'flex-start' }}>
+            {!mine && (!grouped || mentionsMe) ? (
+              <Text style={{ color: accentText(t), fontWeight: '700', fontSize: FS.xs + 1, paddingHorizontal: 2 }}>
+                {mentionsMe ? tr('chat.message.mentionsYou', { name: m.display_name ?? tr('chat.message.unknown') }) : m.display_name}
+              </Text>
+            ) : null}
             {poll ? (
               // Umfrage (F-POLL-01 AK3): Abstimmen direkt in der Nachricht; Antworten, Reaktionen und Löschen wie sonst
               <>
                 <PollCard pollId={m.id} readOnly={!ctx.canVote} />
-                <Pressable testID="message" onPress={() => a.toggle(m.id)} accessibilityRole="button" accessibilityLabel={tr('chat.message.pollActions')}>
-                  <Text style={{ color: t.muted, fontSize: 11 }}>
-                    {fmtTime(m.created_at, dl)}
-                    {m.pending > 0 ? tr('chat.message.sending') : ''}
-                  </Text>
+                <Pressable
+                  testID="message"
+                  onPress={() => a.toggle(m.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={tr('chat.message.pollActions')}
+                  style={({ pressed, ...st }) => [(st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
+                >
+                  {meta}
                 </Pressable>
               </>
             ) : (
+              // Zeit und „bearbeitet“ unter der Blase, aber im selben Element: Tests und Screenreader lesen sie mit
               <Pressable
                 testID="message"
                 onLongPress={() => a.toggle(m.id)}
                 onPress={() => a.toggle(m.id)}
                 accessibilityRole="button"
                 accessibilityHint={tr('chat.message.actions')}
-                style={({ pressed, ...st }) => [
-                  styles.bubble,
-                  { backgroundColor: bubbleBg, borderColor: t.border, borderWidth: !mine && t.dark ? 1 : 0 },
-                  !mine && t.shadow,
-                  corner,
-                  (st as { focused?: boolean }).focused && focusRing(t),
-                  pressed && { opacity: 0.85 },
-                ]}
+                style={({ pressed, ...st }) => [{ gap: 3, alignItems: mine ? 'flex-end' : 'flex-start', borderRadius: RADIUS }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
               >
-                {m.reply_to_id && !m.deleted_at ? (
-                  <View
-                    testID="reply-quote"
-                    style={[styles.quote, { borderLeftColor: mine ? t.onPrimary : t.accent, backgroundColor: mine ? 'rgba(255,255,255,0.16)' : t.surface2 }]}
-                  >
-                    <Text numberOfLines={2} style={{ color: mine ? t.onPrimary : t.muted, fontSize: FS.sm }}>
-                      {m.reply_author ? `${m.reply_author}: ` : ''}
-                      {quote}
-                    </Text>
-                  </View>
-                ) : null}
-                {body}
-                {atts?.length && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden' ? (
-                  <AttachmentBlock rows={atts} compact imageSize={140} testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route' }} />
-                ) : null}
-                <Text style={{ color: mine ? t.onPrimary : t.muted, opacity: mine ? 0.85 : 1, fontSize: 11, alignSelf: 'flex-end' }}>
-                  {fmtTime(m.created_at, dl)}
-                  {m.edited_at && !m.deleted_at ? tr('chat.message.edited') : ''}
-                  {m.pending > 0 ? tr('chat.message.sending') : ''}
-                </Text>
+                <View
+                  style={[
+                    styles.bubble,
+                    { backgroundColor: bubbleBg },
+                    !mine && !t.dark && { borderWidth: 1, borderColor: t.divider },
+                    mentionsMe && { borderWidth: 1, borderColor: accentText(t) },
+                    corner,
+                  ]}
+                >
+                  {m.reply_to_id && !m.deleted_at ? (
+                    <View
+                      testID="reply-quote"
+                      style={[styles.quote, { borderLeftColor: mine ? t.onPrimary : accentText(t), backgroundColor: mine ? 'rgba(255,255,255,0.18)' : t.surface2 }]}
+                    >
+                      {m.reply_author ? <Text style={{ color: mine ? t.onPrimary : t.text, fontSize: FS.sm, fontWeight: '700' }}>{m.reply_author}</Text> : null}
+                      <Text numberOfLines={2} style={{ color: mine ? t.onPrimary : t.muted, fontSize: FS.sm }}>
+                        {quote}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {body}
+                  {atts?.length && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden' ? (
+                    <AttachmentBlock rows={atts} compact imageSize={140} testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route' }} />
+                  ) : null}
+                </View>
+                {meta}
               </Pressable>
             )}
             {counts.size > 0 || open ? (
@@ -772,12 +850,12 @@ const MessageItem = memo(
                     onPress={() => a.react(m.id, emoji, !c.mine)}
                     style={({ pressed, ...st }) => [
                       styles.reaction,
-                      { borderColor: c.mine ? t.primary : t.border, backgroundColor: c.mine ? t.surface2 : t.surface },
+                      { borderColor: c.mine ? accentText(t) : t.border, backgroundColor: c.mine ? t.chip : 'transparent' },
                       (st as { focused?: boolean }).focused && focusRing(t),
                       pressed && { opacity: 0.8 },
                     ]}
                   >
-                    <Text style={{ color: t.text, fontSize: FS.sm, fontWeight: '700' }}>
+                    <Text style={{ color: c.mine ? t.onChip : t.text, fontSize: FS.sm, fontWeight: '700' }}>
                       {emoji}
                       {c.n ? ` ${c.n}` : ''}
                     </Text>
@@ -814,19 +892,22 @@ const MessageItem = memo(
 );
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: 14, paddingVertical: 8 },
+  list: { paddingHorizontal: 12, paddingVertical: 8 },
   msgRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  bubble: { borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, gap: 3 },
-  quote: { borderLeftWidth: 3, paddingLeft: 8, paddingVertical: 4, paddingRight: 6, borderRadius: 4, marginBottom: 2 },
-  reaction: { minHeight: 32, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, justifyContent: 'center' },
+  bubble: { borderRadius: RADIUS, paddingVertical: 9, paddingHorizontal: 12, gap: 6 },
+  quote: { borderLeftWidth: 3, paddingLeft: 8, paddingVertical: 4, paddingRight: 8, borderRadius: 4 },
+  reaction: { minHeight: 32, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 8, justifyContent: 'center' },
   composerWrap: { borderTopWidth: 1 },
-  composer: { flexDirection: 'row', gap: 8, padding: 10, alignItems: 'center' },
-  input: { flex: 1, minHeight: 44, borderWidth: 1.5, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, fontSize: FS.md },
-  roundBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  options: { marginHorizontal: 10, marginTop: 6, borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, minHeight: 44 },
+  composer: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, alignItems: 'flex-end' },
+  input: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 12, paddingVertical: 10, fontSize: FS.md },
+  squareBtn: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
+  framed: { borderWidth: 1 },
+  replyBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 12, paddingRight: 4, paddingTop: 6 },
+  note: { alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 8, borderTopWidth: 1 },
+  options: { marginHorizontal: 12, marginTop: 8, borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, minHeight: 44 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
-  dayBreak: { alignItems: 'center', paddingBottom: 8 },
+  dayBreak: { alignItems: 'center', paddingVertical: 8 },
   line: { flex: 1, height: 1 },
-  collapsed: { borderWidth: 1, borderRadius: 10, padding: 10, alignSelf: 'center' },
+  collapsed: { borderWidth: 1, borderRadius: RADIUS, padding: 10, alignSelf: 'center' },
 });

@@ -1,5 +1,8 @@
 {
   "progress": "Schritt {step} von {total}",
+  "later": "Später einrichten",
+  "stepLabel": "Schritt {step}: {name}",
+  "stepName": "Name",
   "skip": "Überspringen",
   "hello": {
     "title": "Willkommen, {name}!",

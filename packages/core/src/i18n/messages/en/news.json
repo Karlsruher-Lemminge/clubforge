@@ -22,6 +22,7 @@
   "commentsCount": "Comments ({count})",
   "comments": "Comments",
   "messageDeleted": "Message deleted",
+  "openComments": "See all comments and reply",
   "firstComment": "Write the first comment.",
   "commentsOff": "Comments are turned off.",
   "deleteConfirm": "Really delete?",
@@ -72,6 +73,12 @@
       "other": "Send to {count} people?"
     },
     "importantMail": "“Important” also goes out by email to everyone in the audience.",
+    "write": "Write",
+    "summaryNoAudience": "Choose at least {a.acc} or the whole club.",
+    "summaryDraft": "Only you can see the draft.",
+    "summaryScheduled": "Appears on {day} at {time}.",
+    "summaryNow": "Appears right away for everyone in the audience.",
+    "keepEditing": "Keep editing",
     "sendTo": "Send to {count}"
   }
 }

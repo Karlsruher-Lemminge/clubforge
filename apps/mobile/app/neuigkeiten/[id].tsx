@@ -2,7 +2,7 @@
 import { dateLocale, fmtDay, fmtTime, newsChatId } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useOwnerAttachments } from '../../src/attachments';
 import { useEventChatPreview, useReportedTargets } from '../../src/data';
@@ -11,13 +11,15 @@ import { useNewsPost } from '../../src/news';
 import { runOnline } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
 import { AttachmentBlock } from '../../src/ui/attachments';
-import { FS } from '../../src/ui/fonts';
-import { MessageCircle } from '../../src/ui/icons';
-import { Button, DetailScreen, EmptyState, Group, ListRow, Loading, StatusPill, Text } from '../../src/ui/kit';
+import { FAMILY, FS } from '../../src/ui/fonts';
+import { ChevronRight, Flag, MessageCircle, Pencil } from '../../src/ui/icons';
+import { Avatar, Button, DetailScreen, EmptyState, Loading, NavyHeader, Screen, StatusPill, Tag, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
-import { NewsReactions, newsMeta } from '../../src/ui/news';
+import { NewsReactions } from '../../src/ui/news';
 import { ReportDialog } from '../../src/ui/report';
-import { useTheme } from '../../src/ui/theme';
+import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+
+const whenText = (iso: string, loc: string) => `${fmtDay(iso, loc)}, ${fmtTime(iso, loc)}`;
 
 function draftLabel(tr: ReturnType<typeof useI18n>['t'], moderated: boolean, publishAt: string | null): string {
   if (moderated) return tr('news.removed');
@@ -56,84 +58,115 @@ export default function NewsDetail() {
       .catch((e) => setError(errorText(e)));
   const commentTitle = post.comment_count ? tr('news.commentsCount', { count: post.comment_count }) : tr('news.comments');
 
+  const where = post.audience === 'club' ? tr('news.club') : post.rudel_names;
+  const when = post.published_at ? whenText(post.published_at, loc) : post.publish_at ? tr('news.metaScheduled', { day: fmtDay(post.publish_at, loc), time: fmtTime(post.publish_at, loc) }) : null;
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/neuigkeiten'));
+
   return (
-    <DetailScreen
-      testID="news-detail"
-      title={post.title}
-      subtitle={newsMeta(post, locale)}
-      back="/neuigkeiten"
-      headerChildren={
-        post.pinned || post.important || !post.published ? (
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {!post.published ? <StatusPill testID="news-draft-pill" label={draftLabel(tr, moderated, post.publish_at)} color={t.declined} /> : null}
-            {post.pinned ? <StatusPill label={tr('news.pinned')} color={t.accent} /> : null}
+    <View testID="news-detail" style={{ flex: 1, backgroundColor: t.bg }}>
+      <NavyHeader onBack={goBack}>
+        <Text numberOfLines={1} style={{ fontSize: FS.md, color: t.mutedOnNavy }}>
+          {[tr('news.item'), where].filter(Boolean).join(' · ')}
+        </Text>
+      </NavyHeader>
+      <Screen>
+      <View style={{ gap: 16, maxWidth: 720 }}>
+        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxxl - 2, lineHeight: 38, color: t.text }}>
+          {post.title}
+        </Text>
+        {post.pinned || post.important || !post.published ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {!post.published ? <Tag testID="news-draft-pill" label={draftLabel(tr, moderated, post.publish_at)} tone={post.publish_at && !moderated ? 'chip' : 'outline'} /> : null}
             {post.important ? <StatusPill label={tr('news.important')} color={t.signal} /> : null}
+            {post.pinned ? <Tag label={tr('news.pinned')} tone="outline" /> : null}
           </View>
-        ) : undefined
-      }
-    >
-      <View style={{ gap: 20, maxWidth: 720 }}>
+        ) : null}
+        <View testID="news-author" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Avatar id={post.author_id} name={post.author_name} color={post.author_color} size={36} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{post.author_name ?? ''}</Text>
+            {when ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{when}</Text> : null}
+            {post.edited_at ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.editedAt', { day: fmtDay(post.edited_at, loc), time: fmtTime(post.edited_at, loc) })}</Text> : null}
+          </View>
+        </View>
         {moderated ? (
           <Text testID="news-moderated" style={{ fontSize: FS.md, color: t.muted }}>
             {tr('news.moderatedLong')}
           </Text>
         ) : null}
-        <Markdown testID="news-body-view" source={post.body} />
+        <Markdown testID="news-body-view" source={post.body} size="lg" />
         {attachments.length ? (
           <View testID="news-attachments">
             <AttachmentBlock rows={attachments} imageSize={160} testIDs={{ image: 'news-image', file: 'news-file' }} />
           </View>
         ) : null}
-        {post.edited_at ? <Text style={{ fontSize: FS.xs, color: t.muted }}>{tr('news.editedAt', { day: fmtDay(post.edited_at, loc), time: fmtTime(post.edited_at, loc) })}</Text> : null}
         {post.published ? <NewsReactions newsId={post.id} raw={post.reactions} /> : null}
         {post.published && post.comments_enabled ? (
-          <Group>
-            <ListRow
+          <View style={{ gap: 10, borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 14 }}>
+            <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
+              {commentTitle}
+            </Text>
+            {[...preview.data].reverse().map((m) => (
+              <View key={m.id} style={{ flexDirection: 'row', gap: 10 }}>
+                <Avatar name={m.display_name} size={32} />
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text style={{ fontSize: FS.sm }}>
+                    <Text style={{ fontWeight: '700', color: accentText(t) }}>{m.display_name ?? ''}</Text>
+                    <Text style={{ color: t.muted }}>{`  ${whenText(m.created_at, loc)}`}</Text>
+                  </Text>
+                  <Text numberOfLines={3} style={{ fontSize: FS.md, lineHeight: 22, color: m.deleted_at ? t.muted : t.text }}>
+                    {m.deleted_at ? tr('news.messageDeleted') : m.body}
+                  </Text>
+                </View>
+              </View>
+            ))}
+            <Pressable
               testID="news-comments"
-              icon={MessageCircle}
+              accessibilityRole="button"
               onPress={() => router.push(`/chats/${newsChatId(post.id)}?news=${post.id}`)}
-              title={commentTitle}
-              subtitle={
-                preview.data.length ? (
-                  <View>
-                    {[...preview.data].reverse().map((m) => (
-                      <Text key={m.id} numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
-                        {m.display_name}: {m.deleted_at ? tr('news.messageDeleted') : m.body}
-                      </Text>
-                    ))}
-                  </View>
-                ) : (
-                  tr('news.firstComment')
-                )
-              }
-            />
-          </Group>
+              style={(s) => [styles.commentBar, { backgroundColor: t.surface }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.85 }]}
+            >
+              <MessageCircle size={20} color={accentText(t)} strokeWidth={2} />
+              <Text style={{ flex: 1, fontSize: FS.md, color: preview.data.length ? t.text : t.muted }}>
+                {preview.data.length ? tr('news.openComments') : tr('news.firstComment')}
+              </Text>
+              <ChevronRight size={18} color={t.muted} strokeWidth={2.2} />
+            </Pressable>
+          </View>
         ) : null}
         {post.published && !post.comments_enabled ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.commentsOff')}</Text> : null}
         {error ? <Text testID="news-error" style={{ color: t.danger, fontSize: FS.md }}>{error}</Text> : null}
         {mine ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {moderated ? null : <Button testID="news-edit" kind="secondary" label={tr('common.edit')} onPress={() => router.push(`/neuigkeiten/bearbeiten/${post.id}`)} />}
-            <Button testID="news-delete" kind={armed ? 'danger' : 'ghost'} label={armed ? tr('news.deleteConfirm') : tr('common.delete')} onPress={() => (armed ? void remove() : setArmed(true))} />
+            {moderated ? null : <Button testID="news-edit" kind="secondary" icon={Pencil} label={tr('common.edit')} onPress={() => router.push(`/neuigkeiten/bearbeiten/${post.id}`)} />}
+            <Button testID="news-delete" kind={armed ? 'danger' : 'ghost'} color={armed ? undefined : t.danger} label={armed ? tr('news.deleteConfirm') : tr('common.delete')} onPress={() => (armed ? void remove() : setArmed(true))} />
           </View>
         ) : null}
         {/* F-CHAT-08 AK1: Neuigkeiten lassen sich melden */}
         {!mine && post.published ? (
-          <Button
-            testID="news-report"
-            kind="ghost"
-            label={reported ? tr('news.reported') : tr('news.report')}
-            disabled={reported}
-            onPress={() => setReporting(true)}
-          />
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button
+              testID="news-report"
+              kind="ghost"
+              icon={Flag}
+              label={reported ? tr('news.reported') : tr('news.report')}
+              disabled={reported}
+              onPress={() => setReporting(true)}
+            />
+          </View>
         ) : null}
       </View>
+      </Screen>
       {reporting ? (
         <ReportDialog
           target={{ type: 'news_post', id: post.id, authorId: post.author_id, authorName: post.author_name, label: tr('news.reportLabel', { title: post.title }) }}
           onClose={() => setReporting(false)}
         />
       ) : null}
-    </DetailScreen>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  commentBar: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, borderRadius: RADIUS },
+});

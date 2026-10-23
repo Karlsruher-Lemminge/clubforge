@@ -1,8 +1,8 @@
 /** Meldung prüfen und entscheiden (F-CHAT-08 AK5/AK6). Braucht eine Verbindung; die Rechte prüft der Server (`can`). */
 import { dateLocale, fmtDay, fmtTime, type Locale, MUTE_DAYS } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, View } from 'react-native';
+import { Children, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { Image, Linking, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { useTerms } from '../../src/clubs/branding';
 import { useIsClubAdmin } from '../../src/data';
@@ -10,8 +10,9 @@ import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
-import { Button, Card, DetailScreen, Muted, Section, Segmented, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { FAMILY } from '../../src/ui/fonts';
+import { Button, DetailScreen, Muted, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface ContextMsg {
   id: string;
@@ -56,6 +57,32 @@ interface DecideResult {
 }
 
 const REASON_MAX = 300;
+
+/** Abschnitt des Entwurfs „Meldung prüfen“: Überschrift in der Titel-Schrift (`quiet`: kleine gedämpfte Überschrift). */
+function Block({ title, quiet, children, testID }: { title: string; quiet?: boolean; children: ReactNode; testID?: string }) {
+  const t = useTheme();
+  return (
+    <View testID={testID} style={{ gap: 8 }}>
+      <Text
+        accessibilityRole="header"
+        style={quiet ? { fontSize: FS.md - 1, fontWeight: '500', color: t.muted } : { fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}
+      >
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+/** Fläche mit gemeinsamer Rundung; `outline` nur mit Rahmen. */
+function Box({ children, style, testID, outline }: { children: ReactNode; style?: ViewStyle; testID?: string; outline?: boolean }) {
+  const t = useTheme();
+  return (
+    <View testID={testID} style={[styles.box, outline ? { borderWidth: 1, borderColor: t.border } : { backgroundColor: t.surface }, style]}>
+      {children}
+    </View>
+  );
+}
 type Tr = ReturnType<typeof useI18n>['t'];
 
 /** Datum und Uhrzeit in der Vereinszeit; Deutsch bleibt `de-DE`. */
@@ -235,21 +262,33 @@ export default function ReviewPage() {
   const before = d.context.filter((m) => !reportedAt || m.created_at < reportedAt);
   const after = d.context.filter((m) => !!reportedAt && m.created_at >= reportedAt);
   const ctx = (m: ContextMsg) => (
-    <View key={m.id} style={{ opacity: 0.6, gap: 2 }}>
+    <View key={m.id} style={{ opacity: 0.6, gap: 4 }}>
       <Text style={small}>
         {m.author_name ?? tr('moderation.unknown')} · {whenText(m.created_at, locale)}
       </Text>
-      <Text style={body}>{m.deleted ? tr('moderation.deletedMessage') : (m.body ?? '')}</Text>
+      <View style={[styles.bubble, { backgroundColor: t.surface }]}>
+        <Text style={body}>{m.deleted ? tr('moderation.deletedMessage') : (m.body ?? '')}</Text>
+      </View>
     </View>
   );
 
   return (
-    <DetailScreen testID="review" title={tr('moderation.title')} subtitle={d.scope === 'club' ? tr('moderation.clubWide') : (d.rudel_name ?? undefined)} back="/">
+    <DetailScreen
+      testID="review"
+      title={tr('moderation.title')}
+      subtitle={d.scope === 'club' ? tr('moderation.clubWide') : (d.rudel_name ?? undefined)}
+      back="/"
+      headerChildren={
+        <View style={{ flexDirection: 'row' }}>
+          <Tag testID="review-status" label={d.status === 'open' ? tr('moderation.status.open') : d.status === 'escalated' ? tr('moderation.status.escalated') : d.status === 'dismissed' ? tr('moderation.status.dismissed') : tr('moderation.status.done')} tone={open ? 'signal' : d.status === 'dismissed' ? 'muted' : 'chip'} />
+        </View>
+      }
+    >
       <View style={{ maxWidth: 720, gap: 20 }}>
-        <Section title={contentSection(tr, d.target_type)}>
+        <Block quiet title={contentSection(tr, d.target_type)}>
           {before.map(ctx)}
           {isAttachment ? (
-            <Card testID="review-content" style={{ gap: 8, borderWidth: 2, borderColor: t.accent }}>
+            <Box testID="review-content" style={{ gap: 8, borderWidth: 2, borderColor: accentText(t), backgroundColor: t.surface2 }}>
               <Text style={small}>
                 {d.target_author_name ?? d.snapshot.author_name ?? tr('moderation.unknown')}
                 {reportedAt ? ` · ${whenText(reportedAt, locale)}` : ''}
@@ -264,15 +303,15 @@ export default function ReviewPage() {
               ) : (
                 <Muted>{tr('moderation.fileUnavailable')}</Muted>
               )}
-            </Card>
+            </Box>
           ) : (
-          <Card testID="review-content" style={{ gap: 6, borderWidth: 2, borderColor: t.accent }}>
+          <Box testID="review-content" style={{ gap: 6, borderWidth: 2, borderColor: accentText(t), backgroundColor: t.surface2 }}>
             <Text style={small}>
               {d.target_author_name ?? d.snapshot.author_name ?? tr('moderation.unknown')}
               {reportedAt ? ` · ${whenText(reportedAt, locale)}` : ''}
               {editedAt ? tr('moderation.editedSuffix', { when: whenText(editedAt, locale) }) : ''}
             </Text>
-            {d.snapshot.poll ? <StatusPill label={tr('moderation.poll')} color={t.primary} /> : null}
+            {d.snapshot.poll ? <Tag label={tr('moderation.poll')} tone="chip" /> : null}
             {removed ? (
               <Text style={{ fontSize: FS.sm, color: t.danger }}>{isNews ? tr('moderation.removedCopy.news') : tr('moderation.removedCopy.message')}</Text>
             ) : null}
@@ -292,58 +331,60 @@ export default function ReviewPage() {
                 </Text>
               );
             })}
-          </Card>
+          </Box>
           )}
           {after.map(ctx)}
-        </Section>
+        </Block>
 
-        <Section title={tr('moderation.section.reports')}>
+        <Block title={tr('moderation.section.reports')}>
           {d.reports.map((r) => (
-            <Card key={r.id} testID={`review-report-${r.id}`} style={{ gap: 4 }}>
-              <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{reasonLabel(tr, r.reason)}</Text>
+            <Box key={r.id} testID={`review-report-${r.id}`} style={{ gap: 4 }}>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'baseline' }}>
+                <Text style={{ flex: 1, fontSize: FS.md, fontWeight: '700', color: t.text }}>{reasonLabel(tr, r.reason)}</Text>
+                <Text style={[small, { fontVariant: ['tabular-nums'] }]}>{whenText(r.created_at, locale)}</Text>
+              </View>
+              <Text style={small}>{r.reporter_name ?? tr('moderation.unknown')}</Text>
               {r.comment ? <Text style={body}>{r.comment}</Text> : null}
-              <Text style={small}>
-                {r.reporter_name ?? tr('moderation.unknown')} · {whenText(r.created_at, locale)}
-              </Text>
               {isClubAdmin && (r.reporter_dismissed ?? 0) > 0 ? (
-                <Text style={{ fontSize: FS.sm, color: t.waitlist }}>{tr('moderation.unfounded', { count: r.reporter_dismissed ?? 0 })}</Text>
+                <Text style={{ fontSize: FS.sm, color: t.signal }}>{tr('moderation.unfounded', { count: r.reporter_dismissed ?? 0 })}</Text>
               ) : null}
-            </Card>
+            </Box>
           ))}
-        </Section>
+        </Block>
 
         {d.prior_actioned > 0 || d.sanctions.length ? (
-          <Section title={d.target_author_name ? tr('moderation.aboutPersonNamed', { name: d.target_author_name }) : tr('moderation.aboutPerson')}>
+          <Block title={d.target_author_name ? tr('moderation.aboutPersonNamed', { name: d.target_author_name }) : tr('moderation.aboutPerson')}>
             {d.prior_actioned > 0 ? (
               <Text testID="review-prior" style={body}>
                 {tr('moderation.prior', { count: d.prior_actioned })}
               </Text>
             ) : null}
             {d.sanctions.map((s) => (
-              <Card key={s.id} testID={`review-sanction-${s.id}`} style={{ gap: 4 }}>
-                <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{sanctionHeading(tr, s, locale)}</Text>
-                <Text style={small}>{s.reason}</Text>
+              <Box key={s.id} outline testID={`review-sanction-${s.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{sanctionHeading(tr, s, locale)}</Text>
+                  <Text style={small}>{s.reason}</Text>
+                </View>
                 {d.can.decide && s.kind !== 'warning' ? (
-                  <View style={{ alignSelf: 'flex-start' }}>
-                    <Button testID={`review-lift-${s.id}`} kind="secondary" label={tr('moderation.lift')} disabled={busy} onPress={() => void lift(s.id)} />
-                  </View>
+                  <Button testID={`review-lift-${s.id}`} kind="secondary" label={tr('moderation.lift')} disabled={busy} onPress={() => void lift(s.id)} />
                 ) : null}
-              </Card>
+              </Box>
             ))}
-          </Section>
+          </Block>
         ) : null}
 
         {result ? (
-          <Section title={tr('moderation.decided')}>
+          <Box style={{ gap: 10, padding: 16 }}>
+            <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl - 4, color: t.text, textTransform: 'uppercase' }}>
+              {tr('moderation.decided')}
+            </Text>
             <Text testID="review-result" style={body}>
               {decidedSentence(tr, result)}
             </Text>
-            <View style={{ alignSelf: 'flex-start' }}>
-              <Button testID="review-back" label={tr('moderation.backToList')} onPress={leave} />
-            </View>
-          </Section>
+            <Button testID="review-back" label={tr('moderation.backToList')} onPress={leave} style={{ minHeight: 52 }} />
+          </Box>
         ) : open && d.can.decide ? (
-          <Section title={tr('moderation.decision')}>
+          <Block title={tr('moderation.decision')}>
             <Segmented
               value={mode}
               onChange={setMode}
@@ -353,15 +394,18 @@ export default function ReviewPage() {
               ]}
             />
             {mode === 'measures' ? (
-              <Card style={{ gap: 12 }}>
+              <View style={{ gap: 8 }}>
                 {isMessage ? (
-                  <>
+                  <Measure on={remove}>
                     <SwitchRow testID="review-remove" label={isNews ? tr('moderation.withdrawNews') : tr('moderation.removeContent')} value={remove} onChange={setRemove} />
                     {remove ? <TextField testID="review-remove-reason" label={tr('moderation.reasonRequired')} value={removeReason} onChangeText={setRemoveReason} maxLength={REASON_MAX} /> : null}
-                  </>
+                  </Measure>
                 ) : null}
-                <SwitchRow testID="review-warn" label={tr('moderation.warn')} value={warn} onChange={setWarn} />
-                {warn ? <TextField testID="review-warn-reason" label={tr('moderation.reasonRequired')} value={warnReason} onChangeText={setWarnReason} maxLength={REASON_MAX} /> : null}
+                <Measure on={warn}>
+                  <SwitchRow testID="review-warn" label={tr('moderation.warn')} value={warn} onChange={setWarn} />
+                  {warn ? <TextField testID="review-warn-reason" label={tr('moderation.reasonRequired')} value={warnReason} onChangeText={setWarnReason} maxLength={REASON_MAX} /> : null}
+                </Measure>
+                <Measure on={mute}>
                 <SwitchRow
                   testID="review-mute"
                   label={tr('moderation.sanction.mute')}
@@ -376,17 +420,23 @@ export default function ReviewPage() {
                       onChange={(k) => setMuteDays(Number(k) as 1 | 7 | 30)}
                       options={MUTE_DAYS.map((n) => ({ key: String(n) as '1' | '7' | '30', label: tr('moderation.days', { count: n }), testID: `review-mute-days-${n}` }))}
                     />
-                    {d.can.mute_club && d.scope === 'rudel' ? <SwitchRow testID="review-mute-club" label={tr('moderation.clubWide')} value={muteClub} onChange={setMuteClub} /> : null}
+                    {d.can.mute_club && d.scope === 'rudel' ? (
+                      // SwitchRow bringt eigenen Innenabstand mit, die Karte auch: sonst stünde der Schalter doppelt eingerückt
+                      <View style={{ marginHorizontal: -14 }}>
+                        <SwitchRow testID="review-mute-club" label={tr('moderation.clubWide')} value={muteClub} onChange={setMuteClub} />
+                      </View>
+                    ) : null}
                     <TextField testID="review-mute-reason" label={tr('moderation.reasonRequired')} value={muteReason} onChangeText={setMuteReason} maxLength={REASON_MAX} />
                   </>
                 ) : null}
+                </Measure>
                 {d.can.block ? (
-                  <>
+                  <Measure on={block} danger>
                     <SwitchRow testID="review-block" label={tr('moderation.blockApp')} value={block} onChange={setBlock} />
                     {block ? <TextField testID="review-block-reason" label={tr('moderation.reasonRequired')} value={blockReason} onChangeText={setBlockReason} maxLength={REASON_MAX} /> : null}
-                  </>
+                  </Measure>
                 ) : null}
-              </Card>
+              </View>
             ) : null}
             <TextField testID="review-note" label={tr('moderation.internalNote')} value={note} onChangeText={setNote} multiline maxLength={1000} />
             {error ? (
@@ -394,16 +444,14 @@ export default function ReviewPage() {
                 {error}
               </Text>
             ) : null}
-            <View style={{ alignSelf: 'flex-start' }}>
-              <Button testID="review-submit" label={mode === 'dismiss' ? tr('moderation.dismissReport') : tr('moderation.decide')} disabled={!valid || busy} onPress={() => void submit()} />
-            </View>
-          </Section>
+            <Button testID="review-submit" label={mode === 'dismiss' ? tr('moderation.dismissReport') : tr('moderation.decide')} disabled={!valid || busy} onPress={() => void submit()} style={{ minHeight: 52 }} />
+          </Block>
         ) : !open ? (
-          <Section title={tr('moderation.decided')}>
+          <Block title={tr('moderation.decided')}>
             <Text testID="review-outcome" style={body}>
               {outcomeLabel(tr, d.outcome)}
             </Text>
-          </Section>
+          </Block>
         ) : (
           <Muted>{tr('moderation.viewOnly')}</Muted>
         )}
@@ -417,3 +465,24 @@ export default function ReviewPage() {
     </DetailScreen>
   );
 }
+
+/** Eine Maßnahme als eigene Fläche; eingeschaltet abgehoben, die App-Sperre im Signalton (Entwurf „Meldung prüfen“). */
+function Measure({ on, danger, children }: { on: boolean; danger?: boolean; children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <View
+      style={[
+        styles.measure,
+        on ? { backgroundColor: t.surface2, borderColor: danger ? t.signal : t.border } : { backgroundColor: t.surface, borderColor: 'transparent' },
+      ]}
+    >
+      {Children.toArray(children).map((c, i) => (i === 0 ? c : <View key={i} style={{ paddingHorizontal: 14, paddingBottom: 8, gap: 8 }}>{c}</View>))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { borderRadius: RADIUS, padding: 12 },
+  bubble: { borderRadius: RADIUS, paddingVertical: 8, paddingHorizontal: 12, alignSelf: 'flex-start', maxWidth: '100%' },
+  measure: { borderRadius: RADIUS, borderWidth: 1, paddingBottom: 4, gap: 4, overflow: 'hidden' },
+});

@@ -8,9 +8,11 @@ import { useClubs } from '../clubs/context';
 import { useI18n } from '../i18n';
 import { useSession } from '../session';
 import { Logo } from './brand';
-import { FAMILY, FS } from './fonts';
+import { FS } from './fonts';
 import { ClubSwitcher } from './club-switcher';
+import { TriangleAlert } from './icons';
 import { Button, Text } from './kit';
+import { accentText, FONT, headerBg, RADIUS, useTheme } from './theme';
 
 /** Web: Der Server leitet bei Login-Fehlern auf /anmelden?fehler=<code> (server/clubforge/auth.py); nur der Code steht in der URL. */
 function errorCodeFromUrl(): string | null {
@@ -18,10 +20,15 @@ function errorCodeFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get('fehler') ?? 'login_failed';
 }
 
-/** Anmeldung auf Navy: Logo oder Wortmarke und ein klarer Knopf. */
+/**
+ * Anmeldung (Entwurf „Startblock“): oben Logo bzw. Wortmarke des Vereins und der Leitsatz, unten Hinweis, Fehler und der
+ * Knopf. Läuft vor dem Login, also nur mit der Marke aus dem Manifest (`useBranding`), ohne Vereinskonfiguration aus dem
+ * Sync. Hell auf der Kopffarbe des Vereins (wie bisher), dunkel auf dem Seitenhintergrund.
+ */
 export function LoginScreen({ reason }: { reason?: Msg }) {
   const { login } = useSession();
   const brand = useBranding();
+  const t = useTheme();
   const { t: tr } = useI18n();
   const { multi, active } = useClubs();
   // Im Web liefert dieselbe Herkunft die Seite immer, auch bevor ein Verein gespeichert ist (erster Besuch)
@@ -31,50 +38,59 @@ export function LoginScreen({ reason }: { reason?: Msg }) {
   const [urlCode] = useState(errorCodeFromUrl);
   const fromUrl = urlCode ? loginError(urlCode) : null;
   const shownReason = reason ? tr(reason.key, reason.vars) : null;
+  const fg = t.dark ? t.text : t.onNavy;
+  const muted = t.dark ? t.muted : t.mutedOnNavy;
+  const alertBox = [styles.problem, { borderColor: t.signal, backgroundColor: t.dark ? t.surface : 'transparent' }];
   return (
-    <View style={[styles.fill, { backgroundColor: brand.colors.light.navy }]}>
-      <View style={styles.box}>
-        <Logo size={120} />
+    <View style={[styles.fill, { backgroundColor: headerBg(t) }]}>
+      <View style={styles.top}>
+        <Logo size={200} />
         {/* Mit Logo steht der Name schon darin (Wortmarke): nur für Screenreader */}
-        <Text accessibilityRole="header" style={brand.logo ? styles.srOnly : styles.brand}>
+        <Text accessibilityRole="header" style={brand.logo ? styles.srOnly : [FONT.title, styles.brand, { color: fg }]}>
           {brand.name}
         </Text>
-        <Text style={styles.sub}>{fmtTerms(tr('auth.login.tagline'), brand.terms)}</Text>
+        <Text style={[styles.sub, { color: muted }]}>{fmtTerms(tr('auth.login.tagline'), brand.terms)}</Text>
+      </View>
+      <View style={styles.bottom}>
         {shownReason ? (
-          <Text accessibilityRole="alert" style={styles.reason}>
-            {shownReason}
-          </Text>
+          <View accessibilityRole="alert" style={alertBox}>
+            <TriangleAlert size={22} color={t.signal} strokeWidth={2} />
+            <Text style={[styles.problemHint, { color: fg, flex: 1 }]}>{shownReason}</Text>
+          </View>
         ) : null}
         {fromUrl && !error ? (
-          <View testID="login-error" accessibilityRole="alert" style={styles.problem}>
-            <Text style={styles.problemTitle}>{fromUrl.title}</Text>
-            <Text style={styles.problemHint}>{fromUrl.hint}</Text>
+          <View testID="login-error" accessibilityRole="alert" style={alertBox}>
+            <TriangleAlert size={22} color={t.signal} strokeWidth={2} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={[styles.problemTitle, { color: fg }]}>{fromUrl.title}</Text>
+              <Text style={[styles.problemHint, { color: muted }]}>{fromUrl.hint}</Text>
+            </View>
           </View>
         ) : null}
         {error ? (
-          <Text accessibilityRole="alert" style={styles.reason}>
-            {error}
-          </Text>
+          <View accessibilityRole="alert" style={alertBox}>
+            <TriangleAlert size={22} color={t.signal} strokeWidth={2} />
+            <Text style={[styles.problemHint, { color: fg, flex: 1 }]}>{error}</Text>
+          </View>
         ) : null}
-        <View style={{ alignSelf: 'stretch', marginTop: 8 }}>
-          <Button
-            testID="login"
-            label={fromUrl || error ? tr('auth.login.signInAgain') : tr('auth.login.signIn')}
-            color={brand.colors.light.accent}
-            style={{ minHeight: 52 }}
-            onPress={() => login().catch((e) => setError(String(e?.message ?? e)))}
-          />
-        </View>
+        <Button
+          testID="login"
+          label={fromUrl || error ? tr('auth.login.signInAgain') : tr('auth.login.signIn')}
+          color={t.dark ? undefined : t.accent}
+          style={{ minHeight: 56 }}
+          onPress={() => login().catch((e) => setError(String(e?.message ?? e)))}
+        />
+        <Text style={[styles.where, { color: muted }]}>{tr('auth.login.where', { club: brand.name })}</Text>
+        {multi ? (
+          <>
+            <Button testID="club-switcher" kind="secondary" onNavy={!t.dark} label={tr('auth.login.switchClub')} onPress={() => setSwitching(true)} style={{ minHeight: 48 }} />
+            <ClubSwitcher visible={switching} onClose={() => setSwitching(false)} />
+          </>
+        ) : null}
         {privacyUrl ? (
-          <Text testID="login-privacy" accessibilityRole="link" style={styles.link} onPress={() => void Linking.openURL(privacyUrl)}>
+          <Text testID="login-privacy" accessibilityRole="link" style={[styles.link, { color: t.dark ? accentText(t) : t.onNavy }]} onPress={() => void Linking.openURL(privacyUrl)}>
             {tr('auth.privacy')}
           </Text>
-        ) : null}
-        {multi ? (
-          <View style={{ alignSelf: 'stretch' }}>
-            <Button testID="club-switcher" kind="secondary" onNavy label={tr('auth.login.switchClub')} onPress={() => setSwitching(true)} />
-            <ClubSwitcher visible={switching} onClose={() => setSwitching(false)} />
-          </View>
         ) : null}
       </View>
     </View>
@@ -82,14 +98,15 @@ export function LoginScreen({ reason }: { reason?: Msg }) {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  box: { width: '100%', maxWidth: 380, gap: 12, alignItems: 'center' },
-  brand: { fontFamily: FAMILY.display, color: '#ffffff', fontSize: FS.xxxl, textAlign: 'center' },
-  sub: { color: '#c9dceb', fontSize: FS.md, textAlign: 'center', lineHeight: 22 },
+  fill: { flex: 1, paddingHorizontal: 24 },
+  top: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 18, paddingTop: 24 },
+  bottom: { width: '100%', maxWidth: 420, alignSelf: 'center', gap: 12, paddingBottom: 20 },
+  brand: { fontSize: FS.xxxl, lineHeight: 44, textAlign: 'center' },
+  sub: { fontSize: FS.lg, textAlign: 'center', lineHeight: 24, maxWidth: 280 },
   srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
-  problem: { alignSelf: 'stretch', gap: 4, padding: 14, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.08)' },
-  problemTitle: { color: '#ffffff', fontFamily: FAMILY.bold, fontSize: FS.md, lineHeight: 22 },
-  problemHint: { color: '#c9dceb', fontSize: FS.md, lineHeight: 22 },
-  reason: { color: '#ffd6d6', fontSize: FS.md, textAlign: 'center' },
-  link: { color: '#c9dceb', fontSize: FS.sm, textDecorationLine: 'underline', marginTop: 4 },
+  problem: { flexDirection: 'row', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: RADIUS, borderWidth: 1 },
+  problemTitle: { fontSize: FS.lg - 1, fontWeight: '700', lineHeight: 22 },
+  problemHint: { fontSize: FS.md - 1, lineHeight: 21 },
+  where: { fontSize: FS.sm, textAlign: 'center', lineHeight: 20 },
+  link: { fontSize: FS.sm, textDecorationLine: 'underline', textAlign: 'center', paddingVertical: 12 },
 });

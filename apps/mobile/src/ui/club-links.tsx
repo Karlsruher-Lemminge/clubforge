@@ -10,7 +10,7 @@ import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { ExternalLink, FileText } from './icons';
 import { Group, ListRow, Section, Text } from './kit';
-import { focusRing, useTheme } from './theme';
+import { focusRing, RADIUS, useTheme } from './theme';
 
 export const openLink = (url: string) => void Linking.openURL(url);
 
@@ -44,7 +44,7 @@ export function ClubLinks({ variant }: { variant: 'sidebar' | 'profile' }) {
           accessibilityRole="link"
           onPress={x.onPress}
           style={({ pressed, ...s }) => [
-            { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+            { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS },
             (s as { focused?: boolean }).focused && focusRing(t, true),
             pressed && { opacity: 0.7 },
           ]}

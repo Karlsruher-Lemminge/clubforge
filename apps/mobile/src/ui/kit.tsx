@@ -13,7 +13,7 @@
  * Seitentitel in der Titel-Schrift in Großbuchstaben, Hauptaktion in der Primärfarbe, Nebenaktionen mit Rahmen.
  * Farben, Schrift und hell/dunkel kommen aus der Marke des Vereins, nie aus diesem Code.
  */
-import { avatarColor, type CommitmentStatus, statusLabel } from '@clubforge/core';
+import { avatarColor, type CommitmentStatus, contrast, statusLabel } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Children, createContext, Fragment, isValidElement, type ReactNode, useContext, useEffect, useState } from 'react';
 import {
@@ -146,11 +146,14 @@ export function ScreenHeader({ title, subtitle, actions, testID }: { title: stri
   const t = useTheme();
   const brand = useContext(HeaderBrand);
   const extras = useContext(HeaderExtras);
+  // Am Handy teilen sich Logo, Titel und bis zu vier Knöpfe die Zeile: lange Titel („Benachrichtigungen“) kleiner
+  const narrow = useWindowDimensions().width < 600;
+  const size = narrow && title.length > 14 ? FS.xl - 2 : narrow && title.length > 10 ? FS.xl + 2 : FS.xxl;
   return (
     <View style={styles.screenHeader}>
       {brand}
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 100 }}>
-        <Text accessibilityRole="header" testID={testID} numberOfLines={1} style={[FONT.title, { fontSize: FS.xxl, lineHeight: 34, color: t.text }]}>
+        <Text accessibilityRole="header" testID={testID} numberOfLines={1} style={[FONT.title, { fontSize: size, lineHeight: 34, color: t.text }]}>
           {title}
         </Text>
         {subtitle ? <Text style={{ fontSize: FS.sm, color: t.muted, marginTop: 2 }}>{subtitle}</Text> : null}
@@ -629,7 +632,8 @@ export function TextField({
         style={[
           styles.input,
           { color: t.text, backgroundColor: t.surface, borderColor: error ? t.danger : focused ? (t.dark ? t.accent : t.primary) : t.dark ? t.surface : t.border },
-          focused && focusRing(t),
+          // Ring über dem Rahmen statt daneben: sonst zwei Linien
+          focused && { ...focusRing(t), outlineOffset: -1 },
           input.multiline && { minHeight: 96, textAlignVertical: 'top', paddingTop: 12 },
           input.style as TextStyle,
         ]}
@@ -757,11 +761,22 @@ export function Avatar({ name, color, size = 32, id, icon: Icon }: { name?: stri
     .join('')
     .toUpperCase();
   const bg = id || color ? avatarColor(id, color) : t.divider;
+  // Selbst gewählte Farben können dem Seitenhintergrund gleichen: dann trägt das Quadrat einen Rahmen
+  const framed = contrast(bg, t.bg) < 1.4;
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{ width: size, height: size, borderRadius: Math.min(RADIUS, size / 4), overflow: 'hidden', backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.min(RADIUS, size / 4),
+        overflow: 'hidden',
+        backgroundColor: bg,
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...(framed && { borderWidth: 1, borderColor: t.border }),
+      }}
     >
       {Icon ? (
         <Icon size={size * 0.5} color={readableOn(bg, t)} strokeWidth={2} />

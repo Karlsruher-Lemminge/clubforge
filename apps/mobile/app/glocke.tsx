@@ -1,16 +1,46 @@
-/** Glocke: Benachrichtigungen in der App (Mockup Bildschirm 9, F-NOT-01). */
-import { dateLocale, fmtDay, fmtTime, markAllNotificationsRead, markNotificationRead } from '@clubforge/core';
+/**
+ * Glocke: Benachrichtigungen in der App (Mockup Bildschirm 9, F-NOT-01), nach Tagen gruppiert (Entwurf „Startblock“).
+ * Ungelesenes liegt auf der Fläche und trägt das Quadrat in der Akzentfarbe; Antippen markiert gelesen und öffnet das Ziel.
+ */
+import { dateLocale, fmtDayLong, fmtTime, localDate, markAllNotificationsRead, markNotificationRead } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import * as L from 'lucide-react-native';
+import { useMemo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms } from '../src/club-config';
 import { useNotifications, useUnreadNotifications } from '../src/data';
 import { useI18n } from '../src/i18n';
 import { useMe } from '../src/session';
 import { FS } from '../src/ui/fonts';
-import { Button, EmptyState, Group, ListRow, Screen, ScreenHeader, StatusPill, Text } from '../src/ui/kit';
-import { useTheme } from '../src/ui/theme';
+import { Bell as BellIcon, CalendarDays, Car, Flag, type IconType, ListChecks, MessageCircle, Newspaper, Users, Wrench } from '../src/ui/icons';
+import { Button, EmptyState, IconButton, Screen, ScreenHeader, Text } from '../src/ui/kit';
+import { accentText, focusRing, RADIUS, useTheme } from '../src/ui/theme';
+
+const Sliders = L.SlidersHorizontal as unknown as IconType;
+const AtSign = L.AtSign as unknown as IconType;
+const ArrowUp = L.ArrowUp as unknown as IconType;
+const Heart = L.Heart as unknown as IconType;
+
+/** Symbol zur Art (Regel-Matrix, notification-matrix.ts); Unbekanntes bekommt die Glocke. */
+function iconOf(type: string): IconType {
+  if (type === 'mention') return AtSign;
+  if (type === 'reaction') return Heart;
+  if (type === 'waitlist_promoted') return ArrowUp;
+  if (type.startsWith('news')) return Newspaper;
+  if (type.startsWith('poll')) return ListChecks;
+  if (type.startsWith('carpool')) return Car;
+  if (type.startsWith('report') || type === 'moderation_action') return Flag;
+  if (type.startsWith('rudel')) return Users;
+  if (type.startsWith('maintenance')) return Wrench;
+  if (type.endsWith('message')) return MessageCircle;
+  if (type.startsWith('event') || type.startsWith('occurrence') || type.startsWith('series') || type.startsWith('commitment') || type === 'track_changed' || type === 'responsible_assigned' || type === 'min_participants') return CalendarDays;
+  return BellIcon;
+}
+
+/** Was Handlungsbedarf oder besonderes Gewicht hat, trägt das Symbol im Signalton (Entwurf: „Wichtig“, Absage). */
+const SIGNAL = new Set(['news_important', 'occurrence_cancelled', 'carpool_cancelled', 'report_escalated', 'moderation_action']);
 
 export default function Bell() {
   const t = useTheme();
@@ -21,47 +51,91 @@ export default function Bell() {
   const unread = useUnreadNotifications();
   const E = useAllTerms().event;
   const dl = dateLocale(locale);
+
+  // Tage in der Vereinszeit; die Abfrage liefert schon neueste zuerst
+  const days = useMemo(() => {
+    const today = localDate(new Date().toISOString());
+    const yesterday = localDate(new Date(Date.now() - 86_400_000).toISOString());
+    const out: { key: string; label: string; items: typeof data }[] = [];
+    for (const n of data) {
+      const key = localDate(n.created_at);
+      let d = out[out.length - 1];
+      if (!d || d.key !== key) {
+        const label = key === today ? tr('notify.bell.today') : key === yesterday ? tr('notify.bell.yesterday') : fmtDayLong(n.created_at, dl);
+        d = { key, label, items: [] };
+        out.push(d);
+      }
+      d.items.push(n);
+    }
+    return out;
+  }, [data, dl, tr]);
+
   return (
     <Screen testID="bell">
       <ScreenHeader
         title={tr('nav.notifications')}
-        actions={
-          <>
-            <Button testID="notification-settings" kind="secondary" label={tr('notify.bell.settings')} onPress={() => router.push('/profil/benachrichtigungen')} />
-            <Button testID="notifications-read-all" kind="secondary" label={tr('notify.bell.markAll')} disabled={unread === 0} onPress={() => void markAllNotificationsRead(db, me)} />
-          </>
-        }
+        actions={<IconButton testID="notification-settings" icon={Sliders} label={tr('notify.bell.settings')} onPress={() => router.push('/profil/benachrichtigungen')} />}
       />
-      {!isLoading && data.length === 0 ? <EmptyState>{tr('notify.bell.empty', { events: E.other })}</EmptyState> : null}
-      {data.length ? (
-        <View style={{ maxWidth: 720 }}>
-          <Group>
-            {data.map((n) => (
-              <ListRow
-                key={n.id}
-                testID="notification"
-                chevron={false}
-                onPress={() => {
-                  void markNotificationRead(db, n.id);
-                  if (n.target_url) router.push(n.target_url as never);
-                }}
-                stripe={n.read_at ? undefined : t.accent}
-                title={n.title}
-                titleStyle={{ fontWeight: n.read_at ? '700' : '900' }}
-                trailing={n.read_at ? undefined : <StatusPill testID="notification-unread" label={tr('notify.bell.unread')} color={t.primary} />}
-                subtitle={
-                  <View style={{ gap: 2 }}>
-                    {n.body ? <Text style={{ fontSize: FS.sm, color: t.text }}>{n.body}</Text> : null}
-                    <Text style={{ fontSize: FS.xs, color: t.muted }}>
-                      {tr('notify.bell.when', { day: fmtDay(n.created_at, dl), time: fmtTime(n.created_at, dl) })}
-                    </Text>
+      <View style={styles.wrap}>
+        {data.length ? (
+          <View style={styles.bar}>
+            <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontSize: FS.md - 1, color: t.muted }}>
+              {unread ? tr('notify.bell.unreadCount', { count: unread }) : tr('notify.bell.allRead')}
+            </Text>
+            <Button testID="notifications-read-all" kind="secondary" label={tr('notify.bell.markAll')} disabled={unread === 0} onPress={() => void markAllNotificationsRead(db, me)} />
+          </View>
+        ) : null}
+        {!isLoading && data.length === 0 ? <EmptyState>{tr('notify.bell.empty', { events: E.other })}</EmptyState> : null}
+        {days.map((d) => (
+          <View key={d.key} testID={`bell-day-${d.key}`}>
+            <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted, marginTop: 12, marginBottom: 4 }}>
+              {d.label}
+            </Text>
+            {d.items.map((n) => {
+              const isUnread = !n.read_at;
+              const Icon = iconOf(n.type);
+              const signal = SIGNAL.has(n.type);
+              return (
+                <Pressable
+                  key={n.id}
+                  testID="notification"
+                  accessibilityRole="button"
+                  onPress={() => {
+                    void markNotificationRead(db, n.id);
+                    if (n.target_url) router.push(n.target_url as never);
+                  }}
+                  style={(s) => [
+                    styles.row,
+                    { backgroundColor: isUnread ? t.surface : 'transparent', borderBottomColor: t.divider },
+                    (s as { focused?: boolean }).focused && focusRing(t),
+                    s.pressed && { opacity: 0.8 },
+                  ]}
+                >
+                  <View style={[styles.iconBox, signal ? { borderWidth: 1, borderColor: t.signal } : { backgroundColor: t.divider }]}>
+                    <Icon size={18} color={signal ? t.signal : accentText(t)} strokeWidth={2} />
                   </View>
-                }
-              />
-            ))}
-          </Group>
-        </View>
-      ) : null}
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: isUnread ? '700' : '500', color: t.text }}>{n.title}</Text>
+                    {n.body ? <Text style={{ fontSize: FS.md - 1, lineHeight: 20, color: t.text }}>{n.body}</Text> : null}
+                    <Text style={{ fontSize: FS.sm - 1, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(n.created_at, dl)}</Text>
+                  </View>
+                  {isUnread ? (
+                    <View testID="notification-unread" accessibilityLabel={tr('notify.bell.unread')} style={[styles.dot, { backgroundColor: accentText(t) }]} />
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+      </View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  wrap: { maxWidth: 720, width: '100%' },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, borderRadius: RADIUS, borderBottomWidth: 1 },
+  iconBox: { width: 36, height: 36, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  dot: { width: 10, height: 10, borderRadius: 2, marginTop: 6, flexShrink: 0 },
+});

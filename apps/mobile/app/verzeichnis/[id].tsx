@@ -1,4 +1,7 @@
-/** Profil einer Person (F-MEM-02): immer sichtbare Angaben, freigegebene Felder, Rudel und „Nachricht“. */
+/**
+ * Profil einer Person (F-MEM-02): immer sichtbare Angaben, freigegebene Felder, Gruppen und „Nachricht“.
+ * Aufbau nach dem Entwurf „Startblock“ (A-Person): Kopf mit großem Avatar und Namen, darunter Chat, Gruppen, Angaben.
+ */
 import { type DisciplineOption, disciplinesOf, formatBirthday, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -7,13 +10,14 @@ import { Linking, View } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
-import { useProfile, useReportedTargets } from '../../src/data';
+import { useMyRudel, useProfile, useReportedTargets } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
-import { FAMILY, FS } from '../../src/ui/fonts';
-import { Avatar, Button, EmptyState, Group, ListRow, Loading, NavyHeader, Screen, Section, StatusPill, Text } from '../../src/ui/kit';
+import { FS } from '../../src/ui/fonts';
+import { Flag, MessageCircle } from '../../src/ui/icons';
+import { Avatar, Button, EmptyState, Group, ListRow, Loading, NavyHeader, Screen, Tag, Text } from '../../src/ui/kit';
 import { ReportDialog } from '../../src/ui/report';
-import { useTheme } from '../../src/ui/theme';
+import { accentText, FONT, useTheme } from '../../src/ui/theme';
 
 function fieldText(field: ProfileField, v: ProfileValues, disciplines: DisciplineOption[] = []): string {
   switch (field) {
@@ -44,6 +48,16 @@ function linkOf(field: ProfileField, v: ProfileValues): string | null {
   }
 }
 
+/** Leise Überschrift eines Abschnitts (Entwurf: „Rudel“, „Weitere Angaben“). */
+function Label({ children }: { children: string }) {
+  const t = useTheme();
+  return (
+    <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '500', color: t.muted }}>
+      {children}
+    </Text>
+  );
+}
+
 export default function MemberProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
@@ -55,6 +69,7 @@ export default function MemberProfile() {
   const disciplines = disciplinesOf(useClubConfig());
   const dm = useModule('direct_messages');
   const { row, isLoading, fields, rudel } = useProfile(id);
+  const mine = useMyRudel();
   const own = id === me;
   const [reporting, setReporting] = useState(false);
   const reported = useReportedTargets('member_profile').has(id);
@@ -81,6 +96,8 @@ export default function MemberProfile() {
     );
 
   const shown = PROFILE_FIELDS.filter((f) => fieldText(f, fields, disciplines));
+  const myRudel = new Set(mine.data.map((r) => r.id));
+  const accent = accentText(t);
   const message = async () => {
     const chat = await startDirect(db, me, [id]);
     router.push(`/chats/${chat}`);
@@ -88,85 +105,105 @@ export default function MemberProfile() {
 
   return (
     <View testID="member-profile" style={{ flex: 1, backgroundColor: t.bg }}>
-      <NavyHeader onBack={back}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <Avatar id={row.id} name={row.display_name} color={row.avatar_color} size={72} />
-          <View style={{ flex: 1 }}>
-            <Text testID="profile-name" accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 33, color: t.onNavy }}>
-              {row.display_name}
-            </Text>
-            <Text testID="profile-fullname" style={{ fontSize: FS.md, color: t.mutedOnNavy }}>{`${row.first_name} ${row.last_name}`}</Text>
-          </View>
-        </View>
-      </NavyHeader>
+      <NavyHeader onBack={back} />
       <Screen>
         <View style={{ maxWidth: 720, gap: 20 }}>
-          {dm ? <Button testID="profile-message" label={tr('directory.sendMessage')} onPress={() => void message()} /> : null}
-
-          {row.joined_year || row.departments || row.roles ? (
-            <Group testID="profile-club">
-              {row.joined_year ? <ListRow testID="profile-since" title={tr('directory.memberSince', { member: terms.member.one, year: row.joined_year })} /> : null}
-              {row.departments ? <ListRow testID="profile-departments" title={`${terms.department.other}: ${row.departments}`} /> : null}
-              {row.roles ? (
-                <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 14 }]}>
-                  {row.roles.split(', ').map((r) => (
-                    <StatusPill key={r} testID="profile-role" label={r} color={t.primary} />
-                  ))}
-                </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+            <Avatar id={row.id} name={row.display_name} color={row.avatar_color} size={84} />
+            <View testID="profile-club" style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text testID="profile-name" accessibilityRole="header" style={[FONT.title, { fontSize: FS.xxxl, lineHeight: 40, color: t.text }]}>
+                {row.display_name}
+              </Text>
+              <Text testID="profile-fullname" style={{ fontSize: FS.md, color: t.muted }}>{`${row.first_name} ${row.last_name}`}</Text>
+              {row.joined_year || row.departments ? (
+                <Text style={{ fontSize: 15, color: t.muted }}>
+                  {row.joined_year ? <Text testID="profile-since">{tr('directory.memberSince', { member: terms.member.one, year: row.joined_year })}</Text> : null}
+                  {row.joined_year && row.departments ? ', ' : null}
+                  {row.departments ? <Text testID="profile-departments">{row.departments}</Text> : null}
+                </Text>
               ) : null}
-            </Group>
+            </View>
+          </View>
+          {row.roles ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {row.roles.split(', ').map((r) => (
+                <Tag key={r} testID="profile-role" label={r} />
+              ))}
+            </View>
           ) : null}
 
+          {dm ? <Button testID="profile-message" icon={MessageCircle} label={tr('directory.chatWith', { name: row.display_name })} onPress={() => void message()} /> : null}
+
           {rudel.length > 0 ? (
-            <Section title={g.other} testID="profile-rudel">
+            <View testID="profile-rudel" style={{ gap: 8 }}>
+              <Label>{g.other}</Label>
               <Group>
                 {rudel.map((r) => (
                   <ListRow
                     key={r.id}
                     testID={`profile-rudel-${r.id}`}
                     onPress={() => router.push(`/rudel/${r.id}`)}
-                    leading={<Avatar name={r.name} color={r.color} />}
+                    chevron={false}
+                    leading={<Avatar name={r.name} color={r.color} size={36} />}
                     title={r.name}
-                    trailing={r.role === 'admin' ? <StatusPill label={tr('directory.admin')} color={t.primary} /> : undefined}
+                    titleStyle={{ fontWeight: '400' }}
+                    trailing={
+                      r.role === 'admin' ? (
+                        <Tag label={tr('directory.admin')} />
+                      ) : myRudel.has(r.id) ? (
+                        <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('directory.alsoYours')}</Text>
+                      ) : undefined
+                    }
                   />
                 ))}
               </Group>
-            </Section>
+            </View>
           ) : null}
 
-          <Section title={tr('directory.more')}>
+          <View style={{ gap: 8 }}>
+            <Label>{tr('directory.more')}</Label>
             {shown.length === 0 ? (
               <Text testID="profile-no-fields" style={{ fontSize: FS.md, color: t.muted }}>{tr('directory.noFields', { name: row.display_name })}</Text>
             ) : (
               <Group>
                 {shown.map((f) => {
                   const link = linkOf(f, fields);
+                  const long = f === 'about';
                   return (
                     <ListRow
                       key={f}
                       testID={`profile-field-${f}`}
                       chevron={false}
                       onPress={link ? () => void Linking.openURL(link) : undefined}
-                      title={
-                        <Text testID={`profile-field-${f}-value`} style={{ fontSize: FS.md, fontWeight: '700', color: link ? t.primary : t.text }}>
+                      title={<Text style={{ fontSize: FS.sm, color: t.muted }}>{tr(`directory.field.${f}`)}</Text>}
+                      subtitle={
+                        <Text
+                          testID={`profile-field-${f}-value`}
+                          style={{ fontSize: long ? FS.md : 17, lineHeight: long ? 23 : undefined, fontWeight: long ? '400' : '700', color: link ? accent : t.text }}
+                        >
                           {fieldText(f, fields, disciplines)}
                         </Text>
                       }
-                      subtitle={tr(`directory.field.${f}`)}
                     />
                   );
                 })}
               </Group>
             )}
-          </Section>
+            <Text style={{ fontSize: FS.sm, lineHeight: 20, color: t.muted }}>{tr('directory.fieldsHint', { name: row.display_name, members: terms.member.other })}</Text>
+          </View>
+
           {/* F-CHAT-08 AK1: Profile lassen sich melden (Foto und freie Texte) */}
-          <Button
-            testID="profile-report"
-            kind="ghost"
-            label={reported ? tr('directory.reported') : tr('directory.report')}
-            disabled={reported}
-            onPress={() => setReporting(true)}
-          />
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button
+              testID="profile-report"
+              kind="ghost"
+              color={t.muted}
+              icon={Flag}
+              label={reported ? tr('directory.reported') : tr('directory.report')}
+              disabled={reported}
+              onPress={() => setReporting(true)}
+            />
+          </View>
         </View>
       </Screen>
       {reporting ? (

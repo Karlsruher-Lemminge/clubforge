@@ -4,7 +4,8 @@
     "all": "All",
     "unread": "Unread",
     "dm": "Direct",
-    "rides": "Rides"
+    "rides": "Rides",
+    "withUnread": "{label}, {count} unread"
   },
   "empty": {
     "unread": "Nothing unread.",
@@ -33,7 +34,6 @@
   },
   "meta": {
     "topicIn": "{topic} in {name}",
-    "eventWhen": "{event} {day} {time}",
     "ride": "Ride",
     "ridePeople": {
       "one": "Ride, 1 person",
@@ -42,7 +42,15 @@
     "people": "{count} people",
     "newsComments": "Comments on the news post",
     "locked": "locked",
-    "adminsOnly": "only admins can write"
+    "adminsOnly": "only admins can write",
+    "channelOf": "{^channel.one} of {the.nom}",
+    "withDay": "{label}, {day}",
+    "groupWith": "With {names}",
+    "members": {
+      "one": "1 {member.one}",
+      "other": "{count} {member.other}"
+    },
+    "withYou": "{names} and you"
   },
   "eventChat": "Chat for {event.the.acc}",
   "rideChat": "Ride chat",
@@ -59,20 +67,49 @@
     "optional": "Optional",
     "titlePlaceholder": "e.g. carpool",
     "start": "Start conversation",
-    "open": "Open chat"
+    "open": "Open chat",
+    "heading": "With whom?",
+    "searchAny": "Search for a person or {one}",
+    "placeholderAny": "Person or {one}",
+    "chosenList": "Selected",
+    "frequent": "Frequent",
+    "frequentEmpty": "No direct messages yet. Search for a name above.",
+    "people": "People",
+    "direct": "Direct, last {when}",
+    "inNamed": "In {name}, last {when}",
+    "inUntitled": "In a conversation with several people, last {when}",
+    "topicsHead": "Start a new {topic.one}",
+    "memberCount": {
+      "one": "{count} {member.one}",
+      "other": "{count} {member.other}"
+    },
+    "noneFound": "Nobody found. Check the spelling or search for the first name.",
+    "notePick": "Pick one person, or up to nine for a conversation with several people. Or {a.acc} to start {topic.a.acc} there.",
+    "noteExisting": "You already have a chat with {name}. It opens with your previous messages.",
+    "noteFull": "More than 10 people do not fit into one conversation. For larger groups, use {topic.a.nom} {in}.",
+    "noteTopic": {
+      "one": "{^topic.the.nom} appears {channel.in} of {name}. {count} {member.one} can read and reply.",
+      "other": "{^topic.the.nom} appears {channel.in} of {name}. All {count} {member.other} can read and reply."
+    },
+    "openWith": "Open chat with {name}",
+    "startWith": "Start chat with {name}",
+    "startMany": "Start conversation with {count} people",
+    "topicSubject": "What is it about?",
+    "topicSubjectPlaceholder": "e.g. gear for Saturday",
+    "startTopic": "Start {topic.one}"
   },
   "menu": {
     "more": "More actions",
     "archive": "Archive",
     "ttl": "Disappearing messages",
     "off": "Off",
-    "people": "People",
     "unblock": "Unblock",
     "block": "Block person",
     "unlockTopic": "Unlock {topic}",
     "lockTopic": "Lock {topic}",
     "everyoneWrites": "Everyone can write",
-    "adminsWrite": "Only admins can write"
+    "adminsWrite": "Only admins can write",
+    "archiveHelp": "Disappears from your list. The others won’t notice."
   },
   "notify": {
     "default": "Default",
@@ -91,11 +128,14 @@
     "year": "1 year"
   },
   "peoplePanel": {
-    "you": " (you)",
     "addPlaceholder": "Add a person",
     "add": "Add",
     "confirmLeave": "Really leave?",
-    "leave": "Leave conversation"
+    "leave": "Leave conversation",
+    "title": "People, {count} of {max}",
+    "youLabel": "You",
+    "profileOf": "Profile of {name}",
+    "leaveHint": "You will no longer see new messages. You can only come back if someone adds you again."
   },
   "loadingChannel": "Loading {channel} …",
   "blocked": {
@@ -118,7 +158,6 @@
   "rulesOpen": "Read the code of conduct",
   "composer": {
     "editing": "Edit message",
-    "replyTo": "Reply to {name}: {text}",
     "cancelEdit": "Cancel editing",
     "cancelReply": "Cancel reply",
     "mentionAll": "@alle (everyone in {the.dat})",
@@ -126,7 +165,9 @@
     "poll": "Create a poll",
     "placeholder": "Write a message",
     "save": "Save changes",
-    "send": "Send message"
+    "send": "Send message",
+    "replyToName": "Reply to {name}",
+    "label": "Message"
   },
   "attachment": "Attachment",
   "message": {
@@ -148,7 +189,8 @@
     "actions": "Shows replies and reactions",
     "pollActions": "Poll actions",
     "reportOf": "Message from {name}",
-    "unknown": "unknown"
+    "unknown": "unknown",
+    "mentionsYou": "{name}, mentions you"
   },
   "system": {
     "someone": "Someone",
@@ -156,5 +198,24 @@
     "ttlSetYou": "You have set disappearing messages to {label}.",
     "ttlOff": "{who} has turned off disappearing messages.",
     "ttlOffYou": "You have turned off disappearing messages."
+  },
+  "newChat": "New chat",
+  "search": "Search messages",
+  "day": {
+    "today": "Today",
+    "yesterday": "Yesterday"
+  },
+  "notifyHelp": {
+    "default": "As in your settings",
+    "all": "For every message",
+    "mentions": "When someone mentions you",
+    "muted": "No alerts, only the counter"
+  },
+  "details": {
+    "title": "Details",
+    "open": "Conversation details",
+    "close": "Close details",
+    "name": "Conversation name",
+    "moderation": "Moderation"
   }
 }

@@ -1,4 +1,8 @@
-/** Eine Unterhaltung mit Kopf (Titel, stumm, archivieren, bei Gruppen die Beteiligten) und dem Chat darunter. */
+/**
+ * Eine Unterhaltung (Entwurf „Startblock“: A-Chat, A-Gruppenchat): Kopf mit Zurück, Quadrat, Titel und Art bzw.
+ * Beteiligten, darunter der Chat. Das Menü öffnet die Details (A-Chat-Details) über dem Chat statt auf einer eigenen
+ * Seite: Verlauf und Eingabe bleiben dabei sichtbar, Änderungen wie selbstlöschende Nachrichten zeigen sich sofort.
+ */
 import {
   addParticipants,
   archiveForMe,
@@ -16,20 +20,20 @@ import {
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { type ReactNode, useContext, useState } from 'react';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
-import { useConversation, useMemberNames, useMemberSearch, useMyBlocks } from '../../src/data';
+import { type ConversationRow, useConversation, useMemberNames, useMemberSearch, useMyBlocks, useRudel } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
-import { Chat, conversationTitle } from '../../src/ui/chat';
-import { FAMILY, FS } from '../../src/ui/fonts';
-import { MoreHorizontal, Timer } from '../../src/ui/icons';
-import { Avatar, Body, Button, Group, IconButton, ListRow, Muted, NavyHeader, Segmented, Row, Text, TextInput } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
+import { FS } from '../../src/ui/fonts';
+import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Newspaper, Plus, Timer, X } from '../../src/ui/icons';
+import { Avatar, Body, Button, HeaderExtras, IconButton, Muted, Row, Text, TextField, TextInput } from '../../src/ui/kit';
+import { focusRing, FONT, headerBg, RADIUS, useTheme } from '../../src/ui/theme';
 
 const ids = (raw: string | null): string[] => {
   try {
@@ -40,6 +44,8 @@ const ids = (raw: string | null): string[] => {
 };
 
 const NOTIFY_LEVELS: NotifyLevelChoice[] = ['default', 'all', 'mentions', 'muted'];
+/** Höchstzahl Beteiligter einer Unterhaltung mit mehreren (F-CHAT-06) */
+const MAX_PEOPLE = 10;
 
 export default function Conversation() {
   const { id, occ, ride, news } = useLocalSearchParams<{ id: string; occ?: string; ride?: string; news?: string }>();
@@ -47,104 +53,330 @@ export default function Conversation() {
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
-  const db = usePowerSync();
   const me = useMe();
+  const extras = useContext(HeaderExtras);
   const { conversation: c } = useConversation(id);
-  const [panel, setPanel] = useState(false);
+  const { rudel } = useRudel(c?.rudel_id ?? '');
   const [menu, setMenu] = useState(false);
-  const [ttlPanel, setTtlPanel] = useState(false);
+  // Aufgeklappte Abschnitte im Elternteil: verschwindet die Zeile kurz beim Sync, bleiben sie offen
+  const [folds, setFolds] = useState<Folds>({ ttl: false, people: false, leave: false });
   const people = ids(c?.participant_ids ?? null);
+  const names = useMemberNames(people);
   const group = c?.kind === 'dm' && people.length > 2;
   const other = c?.kind === 'dm' && people.length === 2 ? people.find((p) => p !== me) : undefined;
-  const blocks = useMyBlocks();
-  const iBlocked = !!other && blocks.data.some((b) => b.member_id === other);
 
   const ttl = ttlDays(c?.message_ttl);
   const eventChat = fmtTerms(tr('chat.eventChat'), g, terms);
-  const title = c ? conversationTitle(c, tr, terms, locale) : occ ? eventChat : ride ? tr('chat.rideChat') : news ? tr('chat.comments') : tr('chat.conversation');
+  // Termin- und Fahrt-Chats: das Datum steht im Quadrat daneben, der Titel nennt nur den Termin
+  const title = c && c.kind === 'event' && c.event_start
+    ? (c.event_title ?? terms.event.one)
+    : c && c.kind === 'ride' && c.event_start
+      ? tr('chat.kind.rideTitle', { event: c.event_title ?? terms.event.one })
+      : c ? conversationTitle(c, tr, terms, locale) : occ ? eventChat : ride ? tr('chat.rideChat') : news ? tr('chat.comments') : tr('chat.conversation');
   const back = () => (router.canGoBack() ? router.back() : router.replace('/chats'));
+  const others = names.data.filter((n) => n.id !== me);
 
-  const meta = [
-    c?.kind === 'topic' ? tr('chat.meta.topicIn', { topic: terms.topic.one, name: c.rudel_name ?? g.one }) : c?.kind === 'channel' ? terms.channel.one : c?.kind === 'event' ? eventChat : c?.kind === 'ride' ? (c.ride_people ? tr('chat.meta.ridePeople', { count: c.ride_people }) : tr('chat.meta.ride')) : c?.kind === 'dm' ? tr('chat.meta.people', { count: people.length }) : c?.kind === 'news' || news ? tr('chat.meta.newsComments') : '',
-    c?.locked ? tr('chat.meta.locked') : '',
-    c?.admins_only_post ? tr('chat.meta.adminsOnly') : '',
-  ]
-    .filter(Boolean)
-    .join(', ');
+  const kindText = !c
+    ? news ? tr('chat.meta.newsComments') : ''
+    : c.kind === 'topic'
+      ? tr('chat.meta.topicIn', { topic: terms.topic.one, name: c.rudel_name ?? g.one })
+      : c.kind === 'channel'
+        ? rudel ? `${fmtTerms(tr('chat.meta.channelOf'), g, terms)}, ${fmtTerms(tr('chat.meta.members', { count: rudel.member_count }), g, terms)}` : fmtTerms(tr('chat.meta.channelOf'), g, terms)
+        : c.kind === 'event'
+          ? eventChat
+          : c.kind === 'ride'
+            ? c.ride_people ? tr('chat.meta.ridePeople', { count: c.ride_people }) : tr('chat.meta.ride')
+            : c.kind === 'dm'
+              ? group
+                ? others.length ? (people.includes(me) ? tr('chat.meta.withYou', { names: others.map((n) => n.display_name).join(', ') }) : others.map((n) => n.display_name).join(', ')) : tr('chat.meta.people', { count: people.length })
+                : tr('chat.filters.dm')
+              : c.kind === 'news'
+                ? tr('chat.meta.newsComments')
+                : '';
+  const meta = [kindText, c?.locked ? tr('chat.meta.locked') : '', c?.admins_only_post ? tr('chat.meta.adminsOnly') : ''].filter(Boolean).join(', ');
 
-  return (
-    <View testID="conversation-page" style={{ flex: 1, backgroundColor: t.bg }}>
-      <NavyHeader
-        onBack={back}
-        actions={c ? <IconButton testID="chat-menu" icon={MoreHorizontal} label={tr('chat.menu.more')} onNavy active={menu} onPress={() => setMenu(!menu)} /> : undefined}
-      >
-        <Text accessibilityRole="header" numberOfLines={2} style={{ fontFamily: FAMILY.display, fontSize: FS.xl, lineHeight: 27, color: t.onNavy }}>
+  // Quadrat links im Kopf wie in der Chat-Liste: Gruppe in ihrer Farbe, Termin als Datum, Personen mit Bild
+  let mark: ReactNode = null;
+  if (c?.kind === 'channel' || c?.kind === 'topic') mark = <Avatar name={c.rudel_name ?? title} color={rudel?.color ?? t.primary} size={40} />;
+  else if ((c?.kind === 'event' || c?.kind === 'ride') && c.event_start) mark = <DateSquare iso={c.event_start} size={40} onNavy />;
+  else if (c?.kind === 'news') mark = <Avatar icon={Newspaper} size={40} />;
+  else if (other) mark = <Avatar name={title} id={other} size={40} />;
+  else if (group) {
+    mark = (
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 46, height: 40 }}>
+        {others.slice(0, 3).map((n, i) => (
+          <View key={n.id} style={{ position: 'absolute', left: [0, 18, 9][i], top: [0, 4, 14][i], borderWidth: 2, borderColor: headerBg(t), borderRadius: RADIUS }}>
+            <Avatar name={n.display_name} size={24} />
+          </View>
+        ))}
+      </View>
+    );
+  }
+
+  const identity = (
+    <Pressable
+      testID="conversation-head"
+      onPress={c ? () => setMenu(!menu) : undefined}
+      disabled={!c}
+      accessibilityRole={c ? 'button' : undefined}
+      accessibilityLabel={c ? tr('chat.details.open') : undefined}
+      style={({ pressed, ...st }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0, minHeight: 44 }, (st as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.8 }]}
+    >
+      {mark}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text accessibilityRole="header" numberOfLines={2} style={{ fontSize: FS.lg + 1, lineHeight: 22, fontWeight: '700', color: t.onNavy }}>
           {title}
         </Text>
-        <Text testID="conversation-meta" style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>
+        <Text testID="conversation-meta" numberOfLines={1} style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>
           {meta}
         </Text>
         {ttl ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Timer size={15} color={t.mutedOnNavy} strokeWidth={2} />
+            <Timer size={14} color={t.mutedOnNavy} strokeWidth={2} />
             <Text testID="ttl-badge" style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>
               {ttlLabel(ttl, locale)}
             </Text>
           </View>
         ) : null}
-      </NavyHeader>
-      {menu && c ? (
-        <View style={{ padding: 12, backgroundColor: t.surface, borderBottomWidth: 1, borderBottomColor: t.border }}>
-          <Group>
-            <View testID="chat-notify" style={{ padding: 14, gap: 8 }}>
-              <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('nav.notifications')}</Text>
-              <Segmented
-                value={(c.notify_level ?? 'default') as NotifyLevelChoice}
-                onChange={(choice) => void setNotifyLevel(db, me, c.id, choice === 'default' ? null : choice)}
-                options={NOTIFY_LEVELS.map((choice) => ({ key: choice, label: tr(`chat.notify.${choice}`), testID: `chat-level-${choice}` }))}
-              />
+      </View>
+    </Pressable>
+  );
+  const backButton = <IconButton testID="back" icon={ChevronLeft} label={tr('common.back')} onPress={back} onNavy size={24} />;
+  const menuButton = c ? <IconButton testID="chat-menu" icon={MoreHorizontal} label={tr('chat.menu.more')} onNavy active={menu} onPress={() => setMenu(!menu)} /> : null;
+
+  return (
+    <View testID="conversation-page" style={{ flex: 1, backgroundColor: t.bg }}>
+      <View style={{ backgroundColor: headerBg(t), borderBottomWidth: 1, borderBottomColor: t.divider }}>
+        {/* Am Handy bringt der Rahmen Sync-Status, Suche und Glocke mit: dann Knöpfe oben, Titel darunter */}
+        {extras ? (
+          <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 4, paddingBottom: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: 4 }}>
+              {backButton}
+              <View style={{ flex: 1 }} />
+              {menuButton}
+              {extras}
             </View>
-            <ListRow
-              testID="chat-archive"
-              title={tr('chat.menu.archive')}
-              chevron={false}
+            <View style={{ paddingHorizontal: 12 }}>{identity}</View>
+          </View>
+        ) : (
+          <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4, paddingRight: 8, paddingVertical: 8 }}>
+            {backButton}
+            {identity}
+            {menuButton}
+          </View>
+        )}
+      </View>
+      {menu && c ? <Details c={c} people={people} group={group} other={other} folds={folds} setFolds={setFolds} onClose={() => setMenu(false)} onLeave={back} /> : null}
+      <Chat conversationId={id} occurrenceId={occ} rideId={ride} newsPostId={news} />
+    </View>
+  );
+}
+
+interface Folds {
+  ttl: boolean;
+  people: boolean;
+  /** „Verlassen“ einmal getippt, wartet auf die Bestätigung */
+  leave: boolean;
+}
+
+/** Überschrift eines Abschnitts der Details (Entwurf: klein, gedämpft). */
+function Heading({ children }: { children: string }) {
+  const t = useTheme();
+  return (
+    <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '500', color: t.muted }}>
+      {children}
+    </Text>
+  );
+}
+
+/** Aufklappbarer Abschnitt: Überschrift mit aktuellem Wert, Inhalt erst auf Tipp (hält die Details über dem Chat kurz). */
+function Fold({ testID, title, value, open, onToggle, children }: { testID: string; title: string; value?: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const t = useTheme();
+  const Icon = open ? ChevronDown : ChevronRight;
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable
+        testID={testID}
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={({ pressed, ...st }) => [{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.8 }]}
+      >
+        <View style={{ flex: 1 }}>
+          <Heading>{title}</Heading>
+        </View>
+        {value ? <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>{value}</Text> : null}
+        <Icon size={18} color={t.muted} strokeWidth={2.2} />
+      </Pressable>
+      {open ? children : null}
+    </View>
+  );
+}
+
+/**
+ * Details zur Unterhaltung (A-Chat-Details): Name (Unterhaltung mit mehreren), Benachrichtigungen, selbstlöschende
+ * Nachrichten, Beteiligte, Moderation des Themas, Archivieren, Blockieren und Verlassen. Nur, was es schon gab.
+ */
+function Details({
+  c,
+  people,
+  group,
+  other,
+  folds,
+  setFolds,
+  onClose,
+  onLeave,
+}: {
+  c: ConversationRow;
+  people: string[];
+  group: boolean;
+  other?: string;
+  folds: Folds;
+  setFolds: (f: Folds) => void;
+  onClose: () => void;
+  onLeave: () => void;
+}) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const terms = useAllTerms();
+  const db = usePowerSync();
+  const me = useMe();
+  const { height } = useWindowDimensions();
+  const blocks = useMyBlocks();
+  const iBlocked = !!other && blocks.data.some((b) => b.member_id === other);
+  const armed = folds.leave;
+  const ttl = ttlDays(c.message_ttl);
+  const level = (c.notify_level ?? 'default') as NotifyLevelChoice;
+  const member = people.includes(me);
+  const moderator = c.kind === 'topic' && (c.my_role === 'admin' || !!c.club_admin);
+
+  return (
+    <ScrollView
+      testID="chat-details"
+      style={{ maxHeight: Math.round(height * 0.6), flexGrow: 0, backgroundColor: t.bg, borderBottomWidth: 1, borderBottomColor: t.divider }}
+      contentContainerStyle={{ width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 22 }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text accessibilityRole="header" style={[FONT.title, { flex: 1, fontSize: FS.xl + 2, lineHeight: 30, color: t.text }]}>
+          {tr('chat.details.title')}
+        </Text>
+        <IconButton testID="chat-details-close" icon={X} label={tr('chat.details.close')} onPress={onClose} />
+      </View>
+
+      {group && member ? <GroupName key={c.id} conversationId={c.id} subject={c.subject} /> : null}
+
+      <View testID="chat-notify" style={{ gap: 8 }}>
+        <Heading>{tr('nav.notifications')}</Heading>
+        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {NOTIFY_LEVELS.map((choice) => {
+            const on = level === choice;
+            return (
+              <Pressable
+                key={choice}
+                testID={`chat-level-${choice}`}
+                onPress={() => void setNotifyLevel(db, me, c.id, choice === 'default' ? null : choice)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                style={({ pressed, ...st }) => [
+                  { flexGrow: 1, flexBasis: '45%', minHeight: 60, borderRadius: RADIUS, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8, justifyContent: 'center', gap: 1 },
+                  on ? { backgroundColor: t.primary, borderColor: t.primary } : { backgroundColor: 'transparent', borderColor: t.border },
+                  (st as { focused?: boolean }).focused && focusRing(t),
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Text style={{ fontSize: FS.md, fontWeight: '700', color: on ? t.onPrimary : t.text }}>{tr(`chat.notify.${choice}`)}</Text>
+                <Text style={{ fontSize: FS.xs + 1, color: on ? t.onPrimary : t.muted }}>{tr(`chat.notifyHelp.${choice}`)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {c.may_set_ttl ? (
+        <Fold testID="chat-ttl" title={tr('chat.menu.ttl')} value={ttl ? ttlLabel(ttl, locale) : tr('chat.menu.off')} open={folds.ttl} onToggle={() => setFolds({ ...folds, ttl: !folds.ttl })}>
+          <TtlPanel conversationId={c.id} current={ttl} />
+        </Fold>
+      ) : null}
+
+      {group ? (
+        <Fold testID="chat-people" title={tr('chat.peoplePanel.title', { count: people.length, max: MAX_PEOPLE })} open={folds.people} onToggle={() => setFolds({ ...folds, people: !folds.people })}>
+          <People conversationId={c.id} people={people} me={me} canAdd={member} />
+        </Fold>
+      ) : null}
+
+      {moderator ? (
+        <View style={{ gap: 8 }}>
+          <Heading>{tr('chat.details.moderation')}</Heading>
+          <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+            <Button testID="topic-lock" kind="secondary" label={tr(c.locked ? 'chat.menu.unlockTopic' : 'chat.menu.lockTopic', { topic: terms.topic.one })} onPress={() => void updateConversation(db, { conversation_id: c.id, locked: !c.locked })} />
+            <Button
+              testID="topic-admins-only"
+              kind="secondary"
+              label={c.admins_only_post ? tr('chat.menu.everyoneWrites') : tr('chat.menu.adminsWrite')}
+              onPress={() => void updateConversation(db, { conversation_id: c.id, admins_only_post: !c.admins_only_post })}
+            />
+          </Row>
+        </View>
+      ) : null}
+
+      <View style={{ gap: 8 }}>
+        <Button
+          testID="chat-archive"
+          kind="secondary"
+          label={tr('chat.menu.archive')}
+          style={{ minHeight: 52 }}
+          onPress={() => {
+            void archiveForMe(db, me, c.id, true);
+            onLeave();
+          }}
+        />
+        <Muted>{tr('chat.menu.archiveHelp')}</Muted>
+        {other ? (
+          <Button
+            testID="chat-block"
+            kind="secondary"
+            color={iBlocked ? undefined : t.danger}
+            label={iBlocked ? tr('chat.menu.unblock') : tr('chat.menu.block')}
+            style={{ minHeight: 52, marginTop: 8 }}
+            onPress={() => void (iBlocked ? unblockMember(db, me, other) : blockMember(db, me, other))}
+          />
+        ) : null}
+        {group && member ? (
+          <>
+            {/* Verlassen fragt einmal nach (F-CHAT-06 AK2): erst Rahmen, dann gefüllt in der Signalfarbe */}
+            <Button
+              testID="chat-leave"
+              kind={armed ? 'primary' : 'secondary'}
+              color={t.signal}
+              label={armed ? tr('chat.peoplePanel.confirmLeave') : tr('chat.peoplePanel.leave')}
+              style={{ minHeight: 52, marginTop: 8 }}
               onPress={() => {
-                void archiveForMe(db, me, c.id, true);
-                back();
+                if (!armed) return setFolds({ ...folds, leave: true });
+                void leaveConversation(db, c.id);
+                router.replace('/chats');
               }}
             />
-            {c.may_set_ttl ? <ListRow testID="chat-ttl" title={tr('chat.menu.ttl')} subtitle={ttl ? ttlLabel(ttl, locale) : tr('chat.menu.off')} onPress={() => setTtlPanel(!ttlPanel)} chevron={false} /> : null}
-            {group ? <ListRow testID="chat-people" title={tr('chat.menu.people')} onPress={() => setPanel(!panel)} chevron={false} /> : null}
-            {other ? (
-              <ListRow
-                testID="chat-block"
-                title={iBlocked ? tr('chat.menu.unblock') : tr('chat.menu.block')}
-                titleStyle={iBlocked ? undefined : { color: t.danger }}
-                chevron={false}
-                onPress={() => void (iBlocked ? unblockMember(db, me, other) : blockMember(db, me, other))}
-              />
-            ) : null}
-            {c.kind === 'topic' && (c.my_role === 'admin' || c.club_admin) ? (
-              <>
-                <ListRow testID="topic-lock" title={tr(c.locked ? 'chat.menu.unlockTopic' : 'chat.menu.lockTopic', { topic: terms.topic.one })} chevron={false} onPress={() => void updateConversation(db, { conversation_id: c.id, locked: !c.locked })} />
-                <ListRow
-                  testID="topic-admins-only"
-                  title={c.admins_only_post ? tr('chat.menu.everyoneWrites') : tr('chat.menu.adminsWrite')}
-                  chevron={false}
-                  onPress={() => void updateConversation(db, { conversation_id: c.id, admins_only_post: !c.admins_only_post })}
-                />
-              </>
-            ) : null}
-          </Group>
-        </View>
-      ) : null}
-      {(ttlPanel && c) || (group && panel && c) ? (
-        <View style={{ padding: 12, gap: 12, backgroundColor: t.surface, borderBottomWidth: 1, borderBottomColor: t.border }}>
-          {ttlPanel && c ? <TtlPanel conversationId={c.id} current={ttl} /> : null}
-          {group && panel && c ? <People conversationId={c.id} people={people} me={me} /> : null}
-        </View>
-      ) : null}
-      <Chat conversationId={id} occurrenceId={occ} rideId={ride} newsPostId={news} />
+            {armed ? <Text style={{ fontSize: FS.sm, color: t.signal }}>{tr('chat.peoplePanel.leaveHint')}</Text> : null}
+          </>
+        ) : null}
+      </View>
+    </ScrollView>
+  );
+}
+
+/** Name einer Unterhaltung mit mehreren: jede beteiligte Person darf ihn ändern (Server: `conversation.update`). */
+function GroupName({ conversationId, subject }: { conversationId: string; subject: string | null }) {
+  const db = usePowerSync();
+  const { t: tr } = useI18n();
+  const [name, setName] = useState(subject ?? '');
+  const changed = name.trim().length > 0 && name.trim() !== (subject ?? '');
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+      <View style={{ flex: 1 }}>
+        <TextField testID="chat-name" label={tr('chat.details.name')} value={name} onChangeText={setName} placeholder={tr('chat.new.titlePlaceholder')} />
+      </View>
+      {changed ? <Button testID="chat-name-save" label={tr('common.save')} style={{ minHeight: 48 }} onPress={() => void updateConversation(db, { conversation_id: conversationId, subject: name.trim() })} /> : null}
     </View>
   );
 }
@@ -175,17 +407,20 @@ function TtlPanel({ conversationId, current }: { conversationId: string; current
   };
   return (
     <View testID="ttl-panel" style={{ gap: 8 }}>
-      <Muted>{tr('chat.ttl.hint')}</Muted>
-      <Row style={{ flexWrap: 'wrap' }}>
-        <Button testID="ttl-off" kind="toggle" label={tr('chat.menu.off')} active={current === null} disabled={busy} onPress={() => void apply(null)} />
+      <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+        <Button testID="ttl-off" kind="toggle" label={tr('chat.menu.off')} active={choice === null && current === null} disabled={busy} onPress={() => (setChoice(null), void apply(null))} />
         {TTL_DAYS.map((d) => (
           <Button key={d} testID={`ttl-${d}`} kind="toggle" label={ttlLabel(d, locale)} active={choice === d || (choice === null && current === d)} disabled={busy} onPress={() => (d === current ? setChoice(null) : setChoice(d))} />
         ))}
       </Row>
+      <Muted>{tr('chat.ttl.hint')}</Muted>
       {choice ? (
-        <View testID="ttl-hint" style={{ gap: 8, borderWidth: 1, borderRadius: 10, padding: 10, borderColor: t.border }}>
+        <View testID="ttl-hint" style={{ gap: 10, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 14, paddingVertical: 12, borderColor: t.signal }}>
           <Body>{tr('chat.ttl.warning')}</Body>
-          <Button testID="ttl-confirm" label={tr('chat.ttl.confirm', { label: ttlLabel(choice, locale) })} disabled={busy} onPress={() => void apply(choice)} />
+          <Row style={{ flexWrap: 'wrap', gap: 8 }}>
+            <Button testID="ttl-confirm" label={tr('chat.ttl.confirm', { label: ttlLabel(choice, locale) })} disabled={busy} style={{ flexGrow: 1 }} onPress={() => void apply(choice)} />
+            <Button testID="ttl-cancel" kind="secondary" label={tr('common.cancel')} disabled={busy} onPress={() => setChoice(null)} />
+          </Row>
         </View>
       ) : null}
       {error ? <Muted testID="ttl-error" style={{ color: t.danger }}>{error}</Muted> : null}
@@ -193,41 +428,72 @@ function TtlPanel({ conversationId, current }: { conversationId: string; current
   );
 }
 
-/** Unterhaltung mit mehreren: Beteiligte, Personen hinzufügen, verlassen (F-CHAT-06 AK2). */
-function People({ conversationId, people, me }: { conversationId: string; people: string[]; me: string }) {
+/** Unterhaltung mit mehreren: Beteiligte mit Weg zum Profil, Personen hinzufügen (F-CHAT-06 AK2). */
+function People({ conversationId, people, me, canAdd }: { conversationId: string; people: string[]; me: string; canAdd: boolean }) {
   const db = usePowerSync();
   const t = useTheme();
   const { t: tr } = useI18n();
   const names = useMemberNames(people);
   const [search, setSearch] = useState('');
   const found = useMemberSearch(search.trim());
-  const [armed, setArmed] = useState(false);
   return (
-    <View testID="chat-people-panel" style={{ gap: 8 }}>
-      {names.data.map((n) => (
-        <Row key={n.id}>
-          <Avatar name={n.display_name} color={n.avatar_color} size={24} />
-          <Body>{n.display_name}{n.id === me ? tr('chat.peoplePanel.you') : ''}</Body>
-        </Row>
-      ))}
-      {people.length < 10 ? (
-        <>
-          <TextInput
-            testID="people-search"
-            value={search}
-            onChangeText={setSearch}
-            placeholder={tr('chat.peoplePanel.addPlaceholder')}
-            placeholderTextColor={t.muted}
-            style={{ borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, color: t.text, borderColor: t.border, backgroundColor: t.surface }}
-          />
+    <View testID="chat-people-panel" style={{ gap: 0 }}>
+      {names.data.map((n) => {
+        const self = n.id === me;
+        const body = (
+          <>
+            <Avatar name={n.display_name} color={n.avatar_color} id={n.id} size={36} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>
+                {n.display_name}
+              </Text>
+              {self ? <Text style={{ fontSize: FS.xs + 1, color: t.muted }}>{tr('chat.peoplePanel.youLabel')}</Text> : null}
+            </View>
+          </>
+        );
+        const row = { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, borderBottomWidth: 1, borderBottomColor: t.divider } as const;
+        return self ? (
+          <View key={n.id} style={row}>
+            {body}
+          </View>
+        ) : (
+          <Pressable
+            key={n.id}
+            testID={`people-${n.id}`}
+            onPress={() => router.push(`/verzeichnis/${n.id}`)}
+            accessibilityRole="button"
+            accessibilityLabel={tr('chat.peoplePanel.profileOf', { name: n.display_name })}
+            style={({ pressed, ...st }) => [row, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.8 }]}
+          >
+            {body}
+            <ChevronRight size={18} color={t.muted} strokeWidth={2.2} />
+          </Pressable>
+        );
+      })}
+      {canAdd && people.length < MAX_PEOPLE ? (
+        <View style={{ gap: 8, marginTop: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border }}>
+            <Plus size={18} color={t.muted} strokeWidth={2.2} />
+            <TextInput
+              testID="people-search"
+              value={search}
+              onChangeText={setSearch}
+              accessibilityLabel={tr('chat.peoplePanel.addPlaceholder')}
+              placeholder={tr('chat.peoplePanel.addPlaceholder')}
+              placeholderTextColor={t.faint}
+              style={{ flex: 1, minHeight: 44, color: t.text, fontSize: FS.md }}
+            />
+          </View>
           {search.trim().length >= 2
             ? found.data
                 .filter((m) => !people.includes(m.id) && !m.blocked)
                 .map((m) => (
                   <Row key={m.id}>
+                    <Avatar name={m.display_name} color={m.avatar_color} id={m.id} size={32} />
                     <Body style={{ flex: 1 }}>{m.display_name}</Body>
                     <Button
                       testID={`people-add-${m.id}`}
+                      kind="secondary"
                       label={tr('chat.peoplePanel.add')}
                       onPress={() => {
                         void addParticipants(db, conversationId, [m.id]);
@@ -237,19 +503,9 @@ function People({ conversationId, people, me }: { conversationId: string; people
                   </Row>
                 ))
             : null}
-        </>
+        </View>
       ) : null}
-      <Button
-        testID="chat-leave"
-        kind="secondary"
-        color="#c53030"
-        label={armed ? tr('chat.peoplePanel.confirmLeave') : tr('chat.peoplePanel.leave')}
-        onPress={() => {
-          if (!armed) return setArmed(true);
-          void leaveConversation(db, conversationId);
-          router.replace('/chats');
-        }}
-      />
     </View>
   );
 }
+
