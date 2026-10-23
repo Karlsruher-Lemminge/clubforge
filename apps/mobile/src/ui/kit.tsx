@@ -486,6 +486,7 @@ export function IconButton({
   size = 22,
   active,
   filled,
+  disabled,
 }: {
   icon: IconType;
   label: string;
@@ -497,6 +498,7 @@ export function IconButton({
   active?: boolean;
   /** Gefüllt in der Primärfarbe (eine Hauptaktion je Seite). */
   filled?: boolean;
+  disabled?: boolean;
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -506,9 +508,11 @@ export function IconButton({
     <Pressable
       testID={testID}
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
+      accessibilityState={disabled ? { disabled } : undefined}
       accessibilityLabel={count ? tr('maintenance.countNew', { label, count }) : label}
-      style={(s) => [styles.iconButton, press(s as never), active && { backgroundColor: onNavy ? 'rgba(255,255,255,0.12)' : t.surface2 }, filled && { backgroundColor: t.primary }]}
+      style={(s) => [styles.iconButton, press(s as never), active && { backgroundColor: onNavy ? 'rgba(255,255,255,0.12)' : t.surface2 }, filled && { backgroundColor: t.primary }, disabled && { opacity: 0.35 }]}
     >
       <Icon size={size} color={color} strokeWidth={2} />
       {count ? <Badge count={count} style={{ position: 'absolute', top: 4, right: 2 }} /> : null}

@@ -7,6 +7,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Monatsansicht im Kalender:** Raster Montag bis Sonntag mit farbigen Punkten (am Desktop mit den ersten Terminen je
+  Tag); ein Tipp auf einen Tag zeigt seine Termine darunter. Blättern geht so weit, wie Termine auf dem Gerät liegen.
+  Am Handy über den Knopf im Kopf, am Desktop als dritte Ansicht neben Liste und Woche. „Meine Termine“ und die
+  Vorschau anderer Gruppen gelten auch hier.
 - **Profilbild in der Einführung:** Nach der Begrüßung kommt der Schritt „Profilbild“ (überspringbar, nur wenn der
   Server Anhänge annimmt).
 - **Gäste je Termin:** Unter „Nur diesen Termin bearbeiten“ lassen sich Gäste für einen einzelnen Termin abweichend

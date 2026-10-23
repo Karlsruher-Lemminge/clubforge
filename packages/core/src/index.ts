@@ -14,6 +14,7 @@ export * from './moderation';
 export * from './maintenance';
 export * from './markdown';
 export * from './member-source';
+export * from './month';
 export * from './notification-matrix';
 export * from './polls';
 export * from './privacy';

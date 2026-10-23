@@ -188,7 +188,7 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 |---|---|---|---|---|
 | P1 | Verzeichnis und Profil | F-MEM | Projektionen `sync_member_public` und `sync_member_rudel_field`; `consent_log` | seit 0.1.0; Profilbild umgesetzt in 0.2.0; Seite „Darstellung“ im Profil („Gut lesbar“, hell/dunkel) in 0.2.2 |
 | P2 | Rudel und Abteilungen | F-RUD | automatische Mitgliedschaft aus dem Abgleich; Capabilities | seit 0.1.0; Mitgliedschaft aus dem Abgleich umgesetzt in 0.2.0 (Mitgliederquelle); „Weitere Gruppen entdecken“ und Beitreten aus dem Kalender in 0.2.1. Abweichung: Neuigkeiten der Gruppe im Reiter „Infos“ statt als Karte oben im Kanal (F-RUD-02 AK3) |
-| P3 | Termine und Serien | F-EVT-01…10 | Serienlogik mit Hypothesis-Tests (SPEC-v2 § 5.1); Vorschau der Folgen; Materialisierung; Orte | seit 0.1.0; Anhänge (F-EVT-10), Vereinsort mit Karte im Formular (F-EVT-09) umgesetzt in 0.2.0; Terminvorschau offener Gruppen und Datumsauswahl in 0.2.1; Vorlagen beim Anlegen und Termin teilen in 0.2.2; Filter „Meine Termine“ in 0.2.3. Offen: Monatsansicht im Kalender (SPEC-darstellung § 5) |
+| P3 | Termine und Serien | F-EVT-01…10 | Serienlogik mit Hypothesis-Tests (SPEC-v2 § 5.1); Vorschau der Folgen; Materialisierung; Orte | seit 0.1.0; Anhänge (F-EVT-10), Vereinsort mit Karte im Formular (F-EVT-09) umgesetzt in 0.2.0; Terminvorschau offener Gruppen und Datumsauswahl in 0.2.1; Vorlagen beim Anlegen und Termin teilen in 0.2.2; Filter „Meine Termine“ in 0.2.3; Monatsansicht nach 0.2.3 (unveröffentlicht) |
 | P4 | Zusagen, Warteliste, Verantwortliche | F-RSVP-01…03, 05 | Schwarm-Test (SPEC-v2 § 5.2); `occurrence_stats` | seit 0.1.0; CSV-Export der Teilnehmerliste (F-RSVP-05 AK2) umgesetzt in 0.2.0 |
 | P5 | Unterhaltungen | F-CHAT-01…07, 09 | Kanal, Themen, Event-Chat, Direktnachrichten; Antworten, Reaktionen, Erwähnungen, Anhänge, Pins; Lesestand; Blockieren; ältere Nachrichten über REST; selbstlöschende Nachrichten mit Löschjob | seit 0.1.0; Anhänge umgesetzt in 0.2.0; höchstens eine Reaktion pro Person in 0.2.1; „Neuer Chat“ mit den häufigsten Kontakten in 0.2.2 |
 | P6 | Melden und Verhaltensregeln | F-CHAT-08 AK1–7, AK10 | Prüfansicht nur online; Rudel-Admin-Ansicht auch in der App (B6) | umgesetzt in 0.2.0. Offen: Bearbeitungsverlauf in der Prüfansicht (keine `message_edit`-Tabelle) |
@@ -216,7 +216,6 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 - **White-Label-Builds**: Entscheidung offen, ob entfernt oder reine Entwickleroption (SPEC-plattform § 4.5, P7).
   Gebaut wird für Geräte nur die Mehrvereins-App.
 - **Einzelpunkte**:
-  - Monatsansicht im Kalender.
   - Bearbeitungsverlauf in der Prüfansicht.
   - HEIC aus der Dateien-App.
   - Info-Mail bei Adressänderung in der Mitgliederquelle.

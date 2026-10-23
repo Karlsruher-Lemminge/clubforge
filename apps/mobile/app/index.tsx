@@ -1,9 +1,9 @@
 /**
  * Kalender (Entwurf „Startblock“): oben der nächste eigene Start, die Woche als Leiste und eine kompakte Zeile mit den
  * Neuigkeiten, darunter die Termine nach Tagen. Am Handy schwebt „Termin anlegen“ über der Reiterleiste; am Desktop steht
- * die Aktion im Kopf, dazu die Wochenansicht.
+ * die Aktion im Kopf, dazu die Wochenansicht. Die Monatsansicht gibt es überall (am Handy über den Knopf im Kopf).
  */
-import { CALENDAR_MINE, dateLocale, fmtDateValue, fmtDayLong, fmtTime, isMyOccurrence, localDate, statusLabel } from '@clubforge/core';
+import { addMonths, CALENDAR_MINE, dateLocale, fmtDateValue, fmtDayLong, fmtMonth, fmtTime, isMyOccurrence, localDate, monthGrid, monthsBetween, statusLabel } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -13,7 +13,7 @@ import { eventGroups, type UpcomingRow, useCanCreateEvent, useDismissed, useNowI
 import { useI18n } from '../src/i18n';
 import { daysBetween, dayParts, startOfWeek, untilStart, weekDays } from '../src/ui/dates';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { Check, ChevronRight, Plus } from '../src/ui/icons';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, ListIcon, Plus } from '../src/ui/icons';
 import { OpenPolls } from '../src/ui/poll';
 import { RulesPrompt } from '../src/ui/report';
 import { Button, EmptyState, GroupChips, IconButton, PrimaryAction, Screen, ScreenHeader, Segmented, StatusPill, Tag, Text } from '../src/ui/kit';
@@ -52,7 +52,7 @@ export default function Calendar() {
   const { t: tr } = useI18n();
   const t = useTheme();
   const wide = useWindowDimensions().width >= 900;
-  const [mode, setMode] = useState<'list' | 'week'>('list');
+  const [mode, setMode] = useState<'list' | 'week' | 'month'>('list');
   // Tag aus der Wochenleiste: zeigt nur diesen Tag in der Liste (null = alle)
   const [day, setDay] = useState<string | null>(null);
   const canCreate = useCanCreateEvent();
@@ -72,6 +72,9 @@ export default function Calendar() {
   const rows = useMemo(() => (mine ? upcoming.data.filter(isMyOccurrence) : upcoming.data), [mine, upcoming.data]);
   const shown = showPreviews && !mine ? previews.data : [];
   const week = wide && mode === 'week';
+  const month = mode === 'month';
+  // Ohne Liste stehen „Dein nächster Start“ und die Wochenleiste nicht da: Woche und Monat zeigen die Tage selbst
+  const grid = week || month;
   const create = () => router.push('/termin/neu');
   const createLabel = tr('calendar.createOne', { one: E.one });
   return (
@@ -88,17 +91,25 @@ export default function Calendar() {
                   options={[
                     { key: 'list', label: tr('calendar.list'), testID: 'mode-list' },
                     { key: 'week', label: tr('calendar.week'), testID: 'mode-week' },
+                    { key: 'month', label: tr('calendar.month'), testID: 'mode-month' },
                   ]}
                 />
                 {canCreate ? <PrimaryAction testID="event-new-btn" label={createLabel} onPress={create} /> : null}
               </>
-            ) : undefined
+            ) : (
+              <IconButton
+                testID={month ? 'mode-list' : 'mode-month'}
+                icon={month ? ListIcon : CalendarDays}
+                label={month ? tr('calendar.listView') : tr('calendar.monthView')}
+                onPress={() => setMode(month ? 'list' : 'month')}
+              />
+            )
           }
         />
         <OnboardingGate>
           <RulesPrompt />
-          {week ? null : <NextStart rows={upcoming.data} />}
-          {week ? null : <WeekStrip rows={rows} selected={day} onSelect={setDay} />}
+          {grid ? null : <NextStart rows={upcoming.data} />}
+          {grid ? null : <WeekStrip rows={rows} selected={day} onSelect={setDay} />}
           {modules.news ? <NewsStrip /> : null}
           {/* Der Kalender zeigt nur Termine des Vereins und der eigenen Gruppen: erklären, Beitreten direkt von hier */}
           {upcoming.isLoading || mine ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
@@ -114,7 +125,9 @@ export default function Calendar() {
               ]}
             />
           </View>
-          {week ? (
+          {month ? (
+            <MonthView previews={showPreviews && !mine} mine={mine} wide={wide} />
+          ) : week ? (
             <WeekView previews={showPreviews && !mine} mine={mine} />
           ) : (
             <ListView
@@ -612,6 +625,136 @@ function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
   );
 }
 
+// ------------------------------------------------------------------------------------------------- Monat
+
+/**
+ * Monatsraster (Mo–So) mit Punkten in den Farben der Termine, am Desktop mit den ersten Titeln. Tippen wählt den Tag
+ * (zu Beginn heute), darunter stehen seine Termine wie in der Liste. Blättern nur, so weit Termine auf dem Gerät liegen (Sync-Fenster
+ * −30 Tage … +12 Monate, SPEC-v2 § 2.3). „Meine Termine“ und die Vorschau anderer Gruppen gelten wie in der Woche.
+ */
+function MonthView({ previews, mine, wide }: { previews: boolean; mine: boolean; wide: boolean }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const fmtLocale = dateLocale(locale);
+  const terms = useAllTerms();
+  const E = terms.event;
+  const todayKey = localDate(new Date().toISOString());
+  const thisMonth = todayKey.slice(0, 7);
+  const first = localDate(new Date(Date.now() - 30 * DAY).toISOString()).slice(0, 7);
+  const last = localDate(new Date(Date.now() + 365 * DAY).toISOString()).slice(0, 7);
+  const [ym, setYm] = useState(thisMonth);
+  const [selected, setSelected] = useState<string | null>(todayKey);
+  const days = useMemo(() => monthGrid(ym), [ym]);
+  // Grenzen in Gerätezeit wie die Wochenansicht; ein Tag Rand, damit nichts an der Zeitzone hängen bleibt
+  const from = useMemo(() => new Date(new Date(`${days[0]}T00:00:00`).getTime() - DAY).toISOString(), [days]);
+  const to = useMemo(() => new Date(new Date(`${days[days.length - 1]}T00:00:00`).getTime() + 2 * DAY).toISOString(), [days]);
+  const range = useUpcoming(from, to);
+  const data = useMemo(() => (mine ? range.data.filter(isMyOccurrence) : range.data), [mine, range.data]);
+  const preview = usePreviews(from, to);
+  const others = previews ? preview.data : [];
+  const byDay = useMemo(() => {
+    const map = new Map<string, { items: UpcomingRow[]; previews: PreviewRow[] }>();
+    const at = (iso: string) => {
+      const k = localDate(iso);
+      if (!map.has(k)) map.set(k, { items: [], previews: [] });
+      return map.get(k)!;
+    };
+    for (const o of data) at(o.start_at).items.push(o);
+    for (const p of others) at(p.start_at).previews.push(p);
+    return map;
+  }, [data, others]);
+  const go = (n: number) => {
+    const next = addMonths(ym, n);
+    setYm(next);
+    setSelected(next === thisMonth ? todayKey : null);
+  };
+  const chosen = selected ? byDay.get(selected) : undefined;
+  const weekdays = days.slice(0, 7).map((k) => dayParts(`${k}T12:00:00.000Z`, fmtLocale).weekdayShort);
+
+  return (
+    <View testID="month-view" style={{ gap: 10, maxWidth: wide ? undefined : 720 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text testID="month-title" accessibilityRole="header" style={{ flex: 1, fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
+          {fmtMonth(ym, fmtLocale)}
+        </Text>
+        <IconButton testID="month-prev" icon={ChevronLeft} label={tr('calendar.previousMonth')} disabled={monthsBetween(first, ym) <= 0} onPress={() => go(-1)} />
+        {ym !== thisMonth ? <Button testID="month-today" kind="ghost" label={tr('calendar.today')} onPress={() => go(monthsBetween(ym, thisMonth))} /> : null}
+        <IconButton testID="month-next" icon={ChevronRight} label={tr('calendar.nextMonth')} disabled={monthsBetween(ym, last) <= 0} onPress={() => go(1)} />
+      </View>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.monthRow}>
+        {weekdays.map((w) => (
+          <Text key={w} style={{ flex: 1, textAlign: 'center', fontSize: FS.xs, fontWeight: '700', color: t.muted }}>
+            {w}
+          </Text>
+        ))}
+      </View>
+      {Array.from({ length: days.length / 7 }, (_, w) => (
+        <View key={w} style={styles.monthRow}>
+          {days.slice(w * 7, w * 7 + 7).map((key) => {
+            const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
+            const inMonth = key.slice(0, 7) === ym;
+            const today = key === todayKey;
+            const active = selected === key;
+            const day = byDay.get(key);
+            const items = (day?.items ?? []).filter((o) => !o.cancelled_at);
+            const count = items.length + (day?.previews.length ?? 0);
+            const colors = [...new Set(items.map((o) => (HEX.test(o.color ?? '') ? (o.color as string) : t.primary)))].slice(0, 4);
+            let label = tr('calendar.home.dayA11y', { weekday: p.weekday, day: p.day, month: p.month });
+            if (today) label = tr('calendar.home.dayA11yToday', { label });
+            if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
+            const fg = today ? t.onPrimary : inMonth ? t.text : t.faint;
+            return (
+              <Pressable
+                key={key}
+                testID={`month-day-${key}`}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityState={{ selected: active }}
+                onPress={() => setSelected(key)}
+                style={(s) => [
+                  styles.monthDay,
+                  { minHeight: wide ? 96 : 52, borderColor: active ? accentText(t) : t.divider, backgroundColor: active ? t.surface2 : inMonth ? t.surface : 'transparent' },
+                  ...pressed(t)(s as never),
+                ]}
+              >
+                <View style={[styles.monthNum, today && { backgroundColor: t.primary }]}>
+                  <Text style={{ fontSize: FS.sm, fontWeight: '700', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
+                </View>
+                {wide ? (
+                  <View style={{ gap: 2, alignSelf: 'stretch' }}>
+                    {items.slice(0, 3).map((o) => (
+                      <Text key={o.id} numberOfLines={1} style={{ fontSize: FS.xs, color: inMonth ? t.text : t.muted }}>
+                        <Text style={{ fontWeight: '700', color: HEX.test(o.color ?? '') ? (o.color as string) : accentText(t) }}>■ </Text>
+                        {`${fmtTime(o.start_at, fmtLocale)} ${o.title}`}
+                      </Text>
+                    ))}
+                    {count > 3 ? <Text style={{ fontSize: FS.xs, color: t.muted }}>{tr('calendar.moreCount', { count: count - Math.min(3, items.length) })}</Text> : null}
+                  </View>
+                ) : (
+                  <View style={styles.dots}>
+                    {colors.map((c) => (
+                      <View key={c} style={[styles.dot, { backgroundColor: c }]} />
+                    ))}
+                  </View>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+      {selected ? (
+        <View testID="month-day-list" style={{ maxWidth: 720, width: '100%' }}>
+          {chosen && (chosen.items.length || chosen.previews.length) ? (
+            <DaySection items={chosen.items} previews={chosen.previews} />
+          ) : (
+            <EmptyState>{mine ? tr('calendar.filter.emptyMineDay') : tr('calendar.home.emptyDay', { none: terms.event.none.nom })}</EmptyState>
+          )}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   fab: { position: 'absolute', right: 16, bottom: 16, minHeight: 52, paddingLeft: 16, paddingRight: 20, elevation: 6 },
   next: { padding: 16, paddingTop: 14, borderRadius: RADIUS, gap: 6, maxWidth: 720 },
@@ -632,4 +775,7 @@ const styles = StyleSheet.create({
   weekHead: { alignItems: 'center', minWidth: 40, paddingVertical: 2, paddingHorizontal: 6, borderRadius: RADIUS },
   weekItem: { borderRadius: RADIUS, borderLeftWidth: 4, padding: 6, gap: 2 },
   weekPreview: { borderLeftWidth: 1, borderWidth: 1, borderStyle: 'dashed' },
+  monthRow: { flexDirection: 'row', gap: 4 },
+  monthDay: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: RADIUS, padding: 4, gap: 4, alignItems: 'center' },
+  monthNum: { minWidth: 26, height: 26, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
 });

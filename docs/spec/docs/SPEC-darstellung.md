@@ -94,7 +94,8 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
 - Endgültige Schrift der Instanz Lemmingbau (Vorschlag aus dem Entwurf: Big Shoulders und Barlow Semi Condensed; Sache
   des Vereins).
 - Eigene Schrift hochladen (F-DAR-01 AK4) nach dem Pilot.
-- Monatsansicht im Kalender (früher Paket D4) bleibt offen, unabhängig von der Darstellung.
+- Monatsansicht im Kalender (früher Paket D4): umgesetzt nach 0.2.3, als Ansicht neben Liste und Woche (am Handy über
+  den Knopf im Kopf), keine Einstellung für die Startansicht.
 
 ## 6. Änderungsprotokoll
 
