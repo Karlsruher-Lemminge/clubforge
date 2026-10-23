@@ -3,12 +3,13 @@
  * Neuigkeiten, darunter die Termine nach Tagen. Am Handy schwebt „Termin anlegen“ über der Reiterleiste; am Desktop steht
  * die Aktion im Kopf, dazu die Wochenansicht.
  */
-import { dateLocale, fmtDateValue, fmtDayLong, fmtTime, localDate, statusLabel } from '@clubforge/core';
+import { CALENDAR_MINE, dateLocale, fmtDateValue, fmtDayLong, fmtTime, isMyOccurrence, localDate, statusLabel } from '@clubforge/core';
+import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { eventGroups, type UpcomingRow, useCanCreateEvent, useNowIso, useUpcoming } from '../src/data';
+import { eventGroups, type UpcomingRow, useCanCreateEvent, useDismissed, useNowIso, useUpcoming } from '../src/data';
 import { useI18n } from '../src/i18n';
 import { daysBetween, dayParts, startOfWeek, untilStart, weekDays } from '../src/ui/dates';
 import { FAMILY, FS } from '../src/ui/fonts';
@@ -31,6 +32,17 @@ const DAY = 86_400_000;
 const HEX = /^#[0-9a-f]{6}$/i;
 
 type Tr = ReturnType<typeof useI18n>['t'];
+
+/** „Meine Termine“ je Gerät und Verein merken (lokale Tabelle `dismissed_banner` wie die Vorschau-Einstellung). */
+function useCalendarMine(): [boolean, (mine: boolean) => void] {
+  const db = usePowerSync();
+  const mine = useDismissed().has(CALENDAR_MINE);
+  const set = (on: boolean) =>
+    void (on
+      ? db.execute('INSERT OR REPLACE INTO dismissed_banner (id, dismissed_at) VALUES (?, ?)', [CALENDAR_MINE, new Date().toISOString()])
+      : db.execute('DELETE FROM dismissed_banner WHERE id = ?', [CALENDAR_MINE]));
+  return [mine, set];
+}
 
 /** Gedrückt und Fokus (Web) wie die Bausteine im Kit. */
 const pressed = (t: Theme) => (s: { pressed: boolean; focused?: boolean }) => [s.focused ? focusRing(t) : null, s.pressed ? { opacity: 0.8 } : null];
@@ -55,7 +67,10 @@ export default function Calendar() {
   // Terminvorschau anderer Gruppen (Migration 0032): unter den echten Terminen des Tages, abschaltbar je Gerät
   const previews = usePreviews(range.from, range.to);
   const [showPreviews, setShowPreviews] = usePreviewsShown();
-  const shown = showPreviews ? previews.data : [];
+  const [mine, setMine] = useCalendarMine();
+  // „Meine Termine“ gilt für Wochenleiste, Liste und Wochenansicht; Vorschauen anderer Gruppen gehören nicht dazu
+  const rows = useMemo(() => (mine ? upcoming.data.filter(isMyOccurrence) : upcoming.data), [mine, upcoming.data]);
+  const shown = showPreviews && !mine ? previews.data : [];
   const week = wide && mode === 'week';
   const create = () => router.push('/termin/neu');
   const createLabel = tr('calendar.createOne', { one: E.one });
@@ -83,18 +98,36 @@ export default function Calendar() {
         <OnboardingGate>
           <RulesPrompt />
           {week ? null : <NextStart rows={upcoming.data} />}
-          {week ? null : <WeekStrip rows={upcoming.data} selected={day} onSelect={setDay} />}
+          {week ? null : <WeekStrip rows={rows} selected={day} onSelect={setDay} />}
           {modules.news ? <NewsStrip /> : null}
           {/* Der Kalender zeigt nur Termine des Vereins und der eigenen Gruppen: erklären, Beitreten direkt von hier */}
-          {upcoming.isLoading ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
+          {upcoming.isLoading || mine ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
           {modules.integrations ? <ExtCards /> : null}
           {modules.polls ? <OpenPolls /> : null}
+          <View testID="calendar-filter" style={{ flexDirection: 'row', maxWidth: 720 }}>
+            <Segmented
+              value={mine ? 'mine' : 'all'}
+              onChange={(k) => setMine(k === 'mine')}
+              options={[
+                { key: 'all', label: tr('calendar.filter.all', { events: E.other }), testID: 'filter-all' },
+                { key: 'mine', label: tr('calendar.filter.mine', { events: E.other }), testID: 'filter-mine' },
+              ]}
+            />
+          </View>
           {week ? (
-            <WeekView previews={showPreviews} />
+            <WeekView previews={showPreviews && !mine} mine={mine} />
           ) : (
-            <ListView data={upcoming.data} previews={shown} isLoading={upcoming.isLoading} day={day} onClearDay={() => setDay(null)} />
+            <ListView
+              data={rows}
+              previews={shown}
+              isLoading={upcoming.isLoading}
+              day={day}
+              onClearDay={() => setDay(null)}
+              mine={mine}
+              onShowAll={() => setMine(false)}
+            />
           )}
-          {previews.data.length ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
+          {previews.data.length && !mine ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
           {/* Platz, damit die letzte Zeile über dem schwebenden Knopf steht */}
           {canCreate && !wide ? <View style={{ height: 64 }} /> : null}
         </OnboardingGate>
@@ -339,12 +372,16 @@ function ListView({
   isLoading,
   day,
   onClearDay,
+  mine,
+  onShowAll,
 }: {
   data: UpcomingRow[];
   previews: PreviewRow[];
   isLoading: boolean;
   day: string | null;
   onClearDay: () => void;
+  mine: boolean;
+  onShowAll: () => void;
 }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -372,7 +409,14 @@ function ListView({
     return (
       <>
         {filter}
-        <EmptyState>{day ? tr('calendar.home.emptyDay', { none: terms.event.none.nom }) : tr('calendar.emptyRange', { none: terms.event.none.nom })}</EmptyState>
+        {mine ? (
+          <View testID="calendar-mine-empty" style={{ gap: 8, alignItems: 'flex-start', maxWidth: 720 }}>
+            <EmptyState>{day ? tr('calendar.filter.emptyMineDay') : tr('calendar.filter.emptyMine')}</EmptyState>
+            <Button testID="filter-show-all" kind="secondary" label={tr('calendar.filter.showAll', { events: terms.event.other })} onPress={onShowAll} />
+          </View>
+        ) : (
+          <EmptyState>{day ? tr('calendar.home.emptyDay', { none: terms.event.none.nom }) : tr('calendar.emptyRange', { none: terms.event.none.nom })}</EmptyState>
+        )}
       </>
     );
   return (
@@ -485,7 +529,7 @@ function MyStatus({ o }: { o: UpcomingRow }) {
 
 // ------------------------------------------------------------------------------------------------- Woche (Desktop)
 
-function WeekView({ previews }: { previews: boolean }) {
+function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
@@ -493,7 +537,8 @@ function WeekView({ previews }: { previews: boolean }) {
   const [offset, setOffset] = useState(0);
   const start = useMemo(() => startOfWeek(new Date(), offset), [offset]);
   const end = useMemo(() => startOfWeek(new Date(), offset + 1), [offset]);
-  const { data } = useUpcoming(start.toISOString(), end.toISOString());
+  const week = useUpcoming(start.toISOString(), end.toISOString());
+  const data = mine ? week.data.filter(isMyOccurrence) : week.data;
   const preview = usePreviews(start.toISOString(), end.toISOString());
   const others = previews ? preview.data : [];
   const days = weekDays(start);

@@ -334,5 +334,12 @@
     "maybe": "Maybe",
     "declined": "Not going",
     "waitlist": "Waitlist"
+  },
+  "filter": {
+    "all": "All {events}",
+    "mine": "My {events}",
+    "emptyMine": "You haven’t said yes to anything in the next 90 days.",
+    "emptyMineDay": "You haven’t said yes to anything on this day.",
+    "showAll": "Show all {events}"
   }
 }

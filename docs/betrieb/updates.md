@@ -48,8 +48,8 @@ für alle: [Wartung und Hinweise](wartung.md).
 
 ## Von 0.2.2 auf 0.2.3
 
-Ein normales `update.sh --version 0.2.3`: nur Korrekturen der App (Uhrzeiten im Kalender), keine Migration, keine neuen
-Einstellungen. Wer von 0.2.1 kommt, liest zusätzlich den Abschnitt zu 0.2.2.
+Ein normales `update.sh --version 0.2.3`: Korrekturen der App (Uhrzeiten im Kalender, Tastatur auf dem iPhone) und der
+Kalender-Filter „Meine Termine“; keine Migration, keine neuen Einstellungen. Native Apps brauchen einen neuen Build. Wer von 0.2.1 kommt, liest zusätzlich den Abschnitt zu 0.2.2.
 
 ## Von 0.2.1 auf 0.2.2
 

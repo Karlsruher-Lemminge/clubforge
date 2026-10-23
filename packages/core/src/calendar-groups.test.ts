@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { calendarGroupsHint } from './calendar-groups';
+import { calendarGroupsHint, isMyOccurrence } from './calendar-groups';
 
 const base = { myGroups: 3, joinable: 2, upcoming: 12, dismissed: false };
 
@@ -24,5 +24,19 @@ describe('Kalender und Gruppen', () => {
 
   it('Wochenansicht ohne Terminzahl: nur der dezente Hinweis', () => {
     expect(calendarGroupsHint({ ...base, upcoming: null })).toBe('hint');
+  });
+});
+
+describe('isMyOccurrence', () => {
+  it('zählt Zusagen und Fahrten, nicht Absagen oder fehlende Antwort', () => {
+    expect(isMyOccurrence({ my_status: 'going' })).toBe(true);
+    expect(isMyOccurrence({ my_status: 'maybe' })).toBe(true);
+    expect(isMyOccurrence({ my_status: 'waitlist' })).toBe(true);
+    expect(isMyOccurrence({ my_status: 'declined' })).toBe(false);
+    expect(isMyOccurrence({ my_status: null })).toBe(false);
+    expect(isMyOccurrence({ my_status: null, my_ride: 'r1' })).toBe(true);
+    expect(isMyOccurrence({ my_status: 'declined', my_ride: 'r1' })).toBe(true);
+    expect(isMyOccurrence({ my_status: null, my_ride_passengers: 0 })).toBe(true);
+    expect(isMyOccurrence({ my_status: null, my_ride_passengers: null })).toBe(false);
   });
 });

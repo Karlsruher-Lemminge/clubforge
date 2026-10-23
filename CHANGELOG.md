@@ -8,9 +8,17 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [0.2.3] - 2026-10-23
 
+### Hinzugefügt
+- **Kalender „Meine Termine“:** Umschalter über der Terminliste zwischen allen Terminen und den eigenen (Zusage „Dabei“,
+  „Vielleicht“, Warteliste oder eigene Fahrt bzw. Mitfahrt). Wochenleiste und Wochenansicht folgen der Wahl; sie bleibt
+  auf dem Gerät gespeichert.
+
 ### Behoben
 - **Kalender:** Uhrzeiten in der Terminliste brechen nicht mehr um („09:0 / 0“), und in „Dein nächster Start“ rutscht ein
-  langer Titel unter die Uhrzeit, statt mitten im Wort zu brechen (vor allem mit „Gut lesbar“).
+  langer Titel unter die Uhrzeit, statt mitten im Wort zu brechen (vor allem mit „Gut lesbar“). In der App auf iPhone und
+  Android war die große Uhrzeit oben abgeschnitten.
+- **Tastatur auf dem iPhone:** Das Eingabefeld im Chat, „Neuer Chat“ und Formulare (Termin anlegen, Profil, Melden,
+  Mitfahrt, Verein verbinden …) bleiben über der Tastatur; das aktive Feld scrollt ins Bild.
 
 ## [0.2.2] - 2026-10-23
 

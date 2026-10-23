@@ -334,5 +334,12 @@
     "maybe": "Vielleicht",
     "declined": "Nicht dabei",
     "waitlist": "Warteliste"
+  },
+  "filter": {
+    "all": "Alle {events}",
+    "mine": "Meine {events}",
+    "emptyMine": "Du hast in den nächsten 90 Tagen noch nichts zugesagt.",
+    "emptyMineDay": "An diesem Tag hast du nichts zugesagt.",
+    "showAll": "Alle {events} zeigen"
   }
 }

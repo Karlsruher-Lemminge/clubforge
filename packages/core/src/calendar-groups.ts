@@ -30,3 +30,16 @@ export function calendarGroupsHint(i: CalendarGroupsInput): CalendarGroupsHint {
   if (i.myGroups === 0 || (i.upcoming !== null && i.upcoming < FEW_UPCOMING)) return 'explain';
   return i.dismissed ? 'none' : 'hint';
 }
+
+/** Ebenda: Kalender zeigt nur „Meine Termine“ (Standard: alle). */
+export const CALENDAR_MINE = 'pref:calendar-mine';
+
+/**
+ * „Meine Termine“: eigene Zusage (Dabei, Vielleicht, Warteliste) oder eine eigene Fahrt bzw. Mitfahrt. Das ist dieselbe
+ * Menge, die der Server wie eine Zusage behandelt (`cf_visible_occurrence_ids`, Mitfahrten seit 0014); Absagen zählen nicht.
+ */
+export function isMyOccurrence(o: { my_status?: string | null; my_ride?: string | null; my_ride_passengers?: number | null }): boolean {
+  const said = o.my_status === 'going' || o.my_status === 'maybe' || o.my_status === 'waitlist';
+  // my_ride: eigene Mitfahrt; my_ride_passengers ist gesetzt, wenn ich selbst fahre (auch mit 0 Mitfahrenden)
+  return said || !!o.my_ride || (o.my_ride_passengers !== null && o.my_ride_passengers !== undefined);
+}
