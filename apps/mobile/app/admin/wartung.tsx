@@ -5,16 +5,17 @@
  */
 import { berlinToIso, dateLocale, fmtDay, fmtTime, isDateValue, isTime, type Locale, localDate, maintenanceState, todayValue, uuid7 } from '@clubforge/core';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { useIsClubAdmin, useMaintenanceWindows, useNowIso, useSystemNotices } from '../../src/data';
+import { useMaintenanceWindows, useNowIso, useSystemNotices } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { DateField, TimeField } from '../../src/ui/date-field';
 import { FS } from '../../src/ui/fonts';
-import { Button, Chip, ConfirmButton, DetailScreen, EmptyState, Group, ListRow, Section, Segmented, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { AdminPage } from '../../src/ui/admin';
+import { Button, Chip, ConfirmButton, Group, Section, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { RADIUS, useTheme } from '../../src/ui/theme';
 
 const HOUR = 3_600_000;
 
@@ -36,7 +37,6 @@ export default function MaintenanceAdmin() {
   const { t: tr, locale } = useI18n();
   const errorText = useErrorText();
   const { auth } = useSession();
-  const admin = useIsClubAdmin();
   const { data: windows } = useMaintenanceWindows();
   const { data: notices } = useSystemNotices();
   const now = Date.parse(useNowIso(15_000));
@@ -80,13 +80,6 @@ export default function MaintenanceAdmin() {
     void create(start, end);
   };
 
-  if (!admin)
-    return (
-      <DetailScreen testID="maintenance-admin" title={tr('admin.home.maintenance')} back="/admin">
-        <EmptyState>{tr('admin.adminsOnly')}</EmptyState>
-      </DetailScreen>
-    );
-
   const current = maintenanceState(windows, now, true);
   const open = windows.filter((w) => !w.cancelled_at && Date.parse(w.ends_at) > now);
   const past = windows.filter((w) => !open.includes(w)).slice(0, 10);
@@ -99,128 +92,144 @@ export default function MaintenanceAdmin() {
     .join(' · ');
 
   return (
-    <DetailScreen
-      testID="maintenance-admin"
-      title={tr('admin.home.maintenance')}
-      subtitle={tr('admin.maintenance.subtitle')}
-      back="/admin"
-    >
-      <View style={{ maxWidth: 720, gap: 20 }}>
-        {error ? <Text testID="admin-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
-        {done ? <Text testID="admin-done" style={{ fontSize: FS.sm, color: t.text }}>{done}</Text> : null}
-
-        <Section title={tr('admin.maintenance.announce')} testID="maintenance-form">
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.maintenance.intro')}</Text>
-          <DateField testID="maint-date" label={tr('admin.maintenance.day')} min={todayValue()} value={date} onChange={setDate} />
-          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-            <View style={{ flex: 1 }}>
-              <TimeField
-                testID="maint-start"
-                label={tr('admin.maintenance.start')}
-                value={from}
-                onChange={setFrom}
-                error={isDateValue(date) && isTime(from) && berlinToIso(date, from) <= new Date().toISOString() ? tr('admin.maintenance.past') : null}
-              />
+    <AdminPage testID="maintenance-admin" title={tr('admin.home.maintenance')} subtitle={tr('admin.maintenance.subtitle')} action={{ error, done }}>
+      {/* Entwurf „Startblock“: am Desktop Wartung und Systemhinweis nebeneinander, am Handy untereinander */}
+      <View style={styles.columns}>
+        <View style={[styles.column, { flexBasis: 360 }]}>
+          <Section title={tr('admin.maintenance.announce')} testID="maintenance-form">
+            <View style={{ gap: 14 }}>
+              <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>{tr('admin.maintenance.intro')}</Text>
+              <View style={styles.fields}>
+                <View style={{ flexGrow: 2, flexBasis: 160, minWidth: 0 }}>
+                  <DateField testID="maint-date" label={tr('admin.maintenance.day')} min={todayValue()} value={date} onChange={setDate} />
+                </View>
+                <View style={{ flexGrow: 1, flexBasis: 100, minWidth: 0 }}>
+                  <TimeField
+                    testID="maint-start"
+                    label={tr('admin.maintenance.start')}
+                    value={from}
+                    onChange={setFrom}
+                    error={isDateValue(date) && isTime(from) && berlinToIso(date, from) <= new Date().toISOString() ? tr('admin.maintenance.past') : null}
+                  />
+                </View>
+                <View style={{ flexGrow: 1, flexBasis: 100, minWidth: 0 }}>
+                  <TimeField testID="maint-end" label={tr('admin.maintenance.end')} value={to} onChange={setTo} help={isTime(from) && isTime(to) && to <= from ? tr('admin.maintenance.nextDay') : undefined} />
+                </View>
+              </View>
+              <TextField testID="maint-message" label={tr('admin.maintenance.message')} value={message} onChangeText={setMessage} maxLength={500} placeholder={tr('admin.maintenance.messagePh')} />
+              <Group>
+                <SwitchRow testID="maint-notify" label={tr('admin.maintenance.notify')} help={tr('admin.maintenance.notifyHelp')} value={notify} onChange={setNotify} />
+              </Group>
+              <View style={styles.buttons}>
+                <Button testID="maint-create" label={tr('admin.maintenance.create')} disabled={busy || !validDate} onPress={createPlanned} />
+                <Button
+                  testID="maint-now"
+                  kind="secondary"
+                  label={tr('admin.maintenance.now')}
+                  disabled={busy}
+                  onPress={() => void create(new Date(now).toISOString(), new Date(now + HOUR).toISOString())}
+                />
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <TimeField testID="maint-end" label={tr('admin.maintenance.end')} value={to} onChange={setTo} help={isTime(from) && isTime(to) && to <= from ? tr('admin.maintenance.nextDay') : undefined} />
-            </View>
-          </View>
-          <TextField testID="maint-message" label={tr('admin.maintenance.message')} value={message} onChangeText={setMessage} maxLength={500} placeholder={tr('admin.maintenance.messagePh')} />
-          <SwitchRow testID="maint-notify" label={tr('admin.maintenance.notify')} help={tr('admin.maintenance.notifyHelp')} value={notify} onChange={setNotify} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Button testID="maint-create" label={tr('admin.maintenance.create')} disabled={busy || !validDate} onPress={createPlanned} />
-            <Button
-              testID="maint-now"
-              kind="secondary"
-              label={tr('admin.maintenance.now')}
-              disabled={busy}
-              onPress={() => void create(new Date(now).toISOString(), new Date(now + HOUR).toISOString())}
-            />
-          </View>
-        </Section>
+          </Section>
 
-        <Section title={current.kind === 'active' ? tr('admin.maintenance.openRunning') : tr('admin.maintenance.open')} testID="maintenance-open">
-          {open.length === 0 ? (
-            <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.maintenance.none')}</Text>
-          ) : (
-            <Group>
-              {open.map((w) => {
-                const running = Date.parse(w.starts_at) <= now;
-                const end = localDate(w.ends_at) === localDate(w.starts_at) ? fmtTime(w.ends_at, dl) : whenPlain(w.ends_at, tr, locale);
-                return (
-                  <ListRow
-                    key={w.id}
-                    testID={`maint-row-${w.id}`}
-                    chevron={false}
-                    title={tr('admin.maintenance.row', { start: whenPlain(w.starts_at, tr, locale), end })}
-                    subtitle={w.message ?? undefined}
-                    trailing={
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <StatusPill label={running ? tr('admin.maintenance.running') : tr('admin.maintenance.planned')} color={running ? t.danger : t.going} />
-                        {running ? (
-                          <Button testID={`maint-close-${w.id}`} kind="secondary" label={tr('admin.maintenance.close')} disabled={busy} onPress={() => void run('maintenance.close', { id: w.id }, tr('admin.maintenance.closed'))} />
-                        ) : null}
-                        <ConfirmButton testID={`maint-cancel-${w.id}`} label={tr('admin.maintenance.cancel')} confirm={tr('admin.maintenance.cancelConfirm')} disabled={busy} onPress={() => void run('maintenance.cancel', { id: w.id }, tr('admin.maintenance.cancelled'))} />
+          <Section title={current.kind === 'active' ? tr('admin.maintenance.openRunning') : tr('admin.maintenance.open')} testID="maintenance-open">
+            {open.length === 0 ? (
+              <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.maintenance.none')}</Text>
+            ) : (
+              <View style={{ gap: 8 }}>
+                {open.map((w) => {
+                  const running = Date.parse(w.starts_at) <= now;
+                  const end = localDate(w.ends_at) === localDate(w.starts_at) ? fmtTime(w.ends_at, dl) : whenPlain(w.ends_at, tr, locale);
+                  return (
+                    <View key={w.id} testID={`maint-row-${w.id}`} style={[styles.item, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+                      <View style={{ flexGrow: 1, flexBasis: 200, minWidth: 0, gap: 2 }}>
+                        <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text, fontVariant: ['tabular-nums'] }}>
+                          {tr('admin.maintenance.row', { start: whenPlain(w.starts_at, tr, locale), end })}
+                        </Text>
+                        {w.message ? <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{w.message}</Text> : null}
                       </View>
-                    }
-                  />
-                );
-              })}
-            </Group>
-          )}
-          {past.length ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.maintenance.recent', { list: recent })}</Text> : null}
-        </Section>
+                      <Tag label={running ? tr('admin.maintenance.running') : tr('admin.maintenance.planned')} tone={running ? 'signal' : 'chip'} />
+                      {running ? (
+                        <Button testID={`maint-close-${w.id}`} kind="secondary" label={tr('admin.maintenance.close')} disabled={busy} onPress={() => void run('maintenance.close', { id: w.id }, tr('admin.maintenance.closed'))} />
+                      ) : null}
+                      <ConfirmButton testID={`maint-cancel-${w.id}`} label={tr('admin.maintenance.cancel')} confirm={tr('admin.maintenance.cancelConfirm')} disabled={busy} onPress={() => void run('maintenance.cancel', { id: w.id }, tr('admin.maintenance.cancelled'))} />
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+            {past.length ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.maintenance.recent', { list: recent })}</Text> : null}
+          </Section>
+        </View>
 
-        <Section title={tr('admin.maintenance.notice')} testID="notice-form">
-          <TextField testID="notice-text" label={tr('admin.text')} value={notice} onChangeText={setNotice} maxLength={500} multiline placeholder={tr('admin.maintenance.noticePh')} />
-          <Segmented
-            value={level}
-            onChange={setLevel}
-            options={[
-              { key: 'info', label: tr('admin.info'), testID: 'notice-level-info' },
-              { key: 'warning', label: tr('admin.warning'), testID: 'notice-level-warning' },
-            ]}
-          />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {([0, 1, 7] as const).map((d) => (
-              <Chip key={d} testID={`notice-expiry-${d}`} label={expiryLabel(d, tr)} selected={expiry === d} onPress={() => setExpiry(d)} />
-            ))}
-          </View>
-          <Button
-            testID="notice-create"
-            label={tr('admin.maintenance.setNotice')}
-            disabled={busy || !notice.trim()}
-            onPress={() =>
-              void run(
-                'notice.set',
-                { id: uuid7(), message: notice.trim(), level, expires_at: expiry ? new Date(now + expiry * 24 * HOUR).toISOString() : null },
-                tr('admin.maintenance.noticeSet'),
-              ).then(() => setNotice(''))
-            }
-          />
-          {live.length ? (
-            <Group>
-              {live.map((n) => {
-                const levelLabel = n.level === 'warning' ? tr('admin.warning') : tr('admin.info');
-                const subtitle = n.expires_at
-                  ? tr('admin.maintenance.noticeUntil', { level: levelLabel, when: whenPlain(n.expires_at, tr, locale) })
-                  : levelLabel;
-                return (
-                  <ListRow
-                    key={n.id}
-                    testID={`notice-row-${n.id}`}
-                    chevron={false}
-                    title={n.message}
-                    subtitle={subtitle}
-                    trailing={<Button testID={`notice-remove-${n.id}`} kind="ghost" color={t.danger} label={tr('admin.remove')} disabled={busy} onPress={() => void run('notice.remove', { id: n.id }, tr('admin.maintenance.noticeRemoved'))} />}
-                  />
-                );
-              })}
-            </Group>
-          ) : null}
-        </Section>
+        <View style={[styles.column, { flexBasis: 320 }]}>
+          <Section title={tr('admin.maintenance.notice')} testID="notice-form">
+            <View style={{ gap: 14 }}>
+              <TextField testID="notice-text" label={tr('admin.text')} value={notice} onChangeText={setNotice} maxLength={500} multiline placeholder={tr('admin.maintenance.noticePh')} />
+              <Segmented
+                value={level}
+                onChange={setLevel}
+                options={[
+                  { key: 'info', label: tr('admin.info'), testID: 'notice-level-info' },
+                  { key: 'warning', label: tr('admin.warning'), testID: 'notice-level-warning' },
+                ]}
+              />
+              <View style={styles.buttons}>
+                {([0, 1, 7] as const).map((d) => (
+                  <Chip key={d} testID={`notice-expiry-${d}`} label={expiryLabel(d, tr)} selected={expiry === d} onPress={() => setExpiry(d)} />
+                ))}
+              </View>
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Button
+                  testID="notice-create"
+                  label={tr('admin.maintenance.setNotice')}
+                  disabled={busy || !notice.trim()}
+                  onPress={() =>
+                    void run(
+                      'notice.set',
+                      { id: uuid7(), message: notice.trim(), level, expires_at: expiry ? new Date(now + expiry * 24 * HOUR).toISOString() : null },
+                      tr('admin.maintenance.noticeSet'),
+                    ).then(() => setNotice(''))
+                  }
+                />
+              </View>
+            </View>
+          </Section>
+          <Section title={tr('admin.maintenance.visible')} testID="notice-list">
+            {live.length ? (
+              <View style={{ gap: 8 }}>
+                {live.map((n) => {
+                  const levelLabel = n.level === 'warning' ? tr('admin.warning') : tr('admin.info');
+                  const subtitle = n.expires_at
+                    ? tr('admin.maintenance.noticeUntil', { level: levelLabel, when: whenPlain(n.expires_at, tr, locale) })
+                    : tr('admin.maintenance.noticeNoExpiry', { level: levelLabel });
+                  return (
+                    <View key={n.id} testID={`notice-row-${n.id}`} style={[styles.item, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+                      <View style={{ flexGrow: 1, flexBasis: 200, minWidth: 0, gap: 2 }}>
+                        <Text style={{ fontSize: FS.md, color: t.text }}>{n.message}</Text>
+                        <Text style={{ fontSize: FS.sm, color: t.muted }}>{subtitle}</Text>
+                      </View>
+                      {n.level === 'warning' ? <Tag label={levelLabel} tone="signal" /> : null}
+                      <Button testID={`notice-remove-${n.id}`} kind="secondary" color={t.danger} label={tr('admin.remove')} disabled={busy} onPress={() => void run('notice.remove', { id: n.id }, tr('admin.maintenance.noticeRemoved'))} />
+                    </View>
+                  );
+                })}
+              </View>
+            ) : (
+              <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.maintenance.noNotice')}</Text>
+            )}
+          </Section>
+        </View>
       </View>
-    </DetailScreen>
+    </AdminPage>
   );
 }
+
+const styles = StyleSheet.create({
+  columns: { flexDirection: 'row', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' },
+  column: { flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 24 },
+  fields: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start' },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: RADIUS },
+});

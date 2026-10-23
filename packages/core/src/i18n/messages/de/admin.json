@@ -29,11 +29,30 @@
   "singleAdmin": "Nur eine Person verwaltet den Verein. Für Meldungen gegen sie gibt es dann niemanden, der prüft. Wir empfehlen mindestens zwei Vereins-Admins.",
   "uploadWeb": "Hochladen im Web.",
   "resetStart": "Auf Startwerte zurücksetzen",
+  "nav": {
+    "label": "Bereiche der Verwaltung",
+    "overview": "Übersicht"
+  },
   "home": {
+    "brandTitle": "Verein und Marke",
+    "structure": "Struktur",
+    "structureHelp": "{departments}, Vereinsrollen und {groups} zuordnen",
+    "people": "Mitglieder und Moderation",
+    "operations": "Betrieb",
+    "waiting": "Wartet auf dich",
+    "all": "Alle Bereiche",
+    "recent": "Zuletzt geändert",
+    "recentAll": "Ganzes Protokoll",
+    "sourceOpen": "Öffnen",
+    "sourceConflictsOpen": "Konflikte ansehen",
+    "stat": {
+      "reports": { "one": "Offene Meldung", "other": "Offene Meldungen" },
+      "deletions": { "one": "Offene Löschanfrage", "other": "Offene Löschanfragen" },
+      "conflicts": { "one": "Konflikt in der Quelle", "other": "Konflikte in der Quelle" }
+    },
     "subtitle": "Nur für Vereins-Admins. Änderungen gelten sofort auf allen Geräten.",
     "setup": "Verein einstellen",
-    "brand": "Name, Farben, Logo und Begriffe",
-    "brandSub": "z. B. „Team“ statt „Gruppe“",
+    "brand": "Name, Farben, Logos, Schrift und Begriffe",
     "modules": "Module",
     "modulesSub": "Funktionen ein- und ausschalten, z. B. Mitfahrten oder Umfragen",
     "content": "Info-Seiten und Links",
@@ -42,10 +61,7 @@
     "defaultsSub": "Für neue {events} und für Benachrichtigungen",
     "profile": "Profil und Sportarten",
     "profileSub": "Angebotene Profilfelder und die Auswahl der Sportarten",
-    "manage": "Verwalten",
     "membersSub": "Suche, Rollen, Vereins-Admin, Sitzungen, Sperre",
-    "structureTitle": "{departments}, Rollen und {groups}",
-    "structureSub": "Benennen, sortieren, zuordnen",
     "places": "Orte",
     "placesSub": "Vereinsorte für {events} und Fahrten",
     "searchSub": "Synonyme und Neuindizierung",
@@ -77,20 +93,23 @@
     }
   },
   "modules": {
+    "stateOn": "An",
+    "stateOff": "Aus",
+    "stateUnavailable": "Nicht verfügbar",
+    "unavailableNote": "Auf diesem Server nicht verfügbar: Es ist kein Speicher für Dateien (S3) eingerichtet. Die Technik kann ihn nachrüsten.",
     "subtitle": "Funktionen für den ganzen Verein ein- und ausschalten",
     "keep": "Ausschalten löscht nichts: Die App blendet die Funktion aus und der Server nimmt keine neuen Einträge mehr an. Vorhandene Daten (z. B. Fahrten, Direktnachrichten, Verzeichnisangaben) bleiben gespeichert und werden weiter auf die Geräte synchronisiert; nach dem Einschalten sind sie wieder sichtbar.",
-    "unavailable": "{help}. Auf diesem Server nicht verfügbar: kein Speicher für Dateien (S3) eingerichtet.",
     "item": {
-      "rides": { "label": "Mitfahrten", "help": "Fahrten zu Terminen anbieten und mitfahren" },
-      "polls": { "label": "Umfragen", "help": "Abstimmungen und Terminfindung in Unterhaltungen" },
-      "news": { "label": "Neuigkeiten", "help": "Ankündigungen an den Verein oder an Gruppen" },
-      "attachments": { "label": "Anhänge", "help": "Bilder und Dateien in Nachrichten" },
-      "guests": { "label": "Gäste", "help": "„+ Gast“ bei der Zusage" },
-      "direct_messages": { "label": "Direktnachrichten", "help": "Neue Unterhaltungen zwischen Mitgliedern" },
-      "directory": { "label": "Verzeichnis", "help": "Mitgliederliste mit Profilen" },
-      "ical": { "label": "Kalender-Abo", "help": "Termine im eigenen Kalender abonnieren" },
-      "integrations": { "label": "Integrationen", "help": "Externe Werkzeuge mit Dienstkonten, Webhooks und eigenen Karten (standardmäßig aus)" },
-      "gcal": { "label": "Google-Kalender", "help": "Termine in die Google-Kalender des Vereins übertragen. Ausschalten lässt Übertragenes in Google stehen, vorher „Alles aus Google entfernen“" }
+      "rides": { "label": "Mitfahrten", "help": "Fahrten zu Terminen anbieten und mitfahren", "off": "Die App blendet Mitfahrten aus. Vorhandene Fahrten und Fahrt-Chats bleiben gespeichert." },
+      "polls": { "label": "Umfragen", "help": "Abstimmungen und Terminfindung in Unterhaltungen", "off": "Neue Umfragen sind nicht möglich. Bestehende bleiben als Nachricht sichtbar." },
+      "news": { "label": "Neuigkeiten", "help": "Ankündigungen an den Verein oder an Gruppen", "off": "Der Bereich Neuigkeiten verschwindet. Vorhandene Neuigkeiten bleiben gespeichert." },
+      "attachments": { "label": "Anhänge", "help": "Bilder und Dateien in Nachrichten", "off": "Neue Anhänge sind nicht möglich. Vorhandene Dateien bleiben." },
+      "guests": { "label": "Gäste", "help": "„+ Gast“ bei der Zusage", "off": "Zusagen ohne Gäste. Schon eingetragene Gäste bleiben stehen." },
+      "direct_messages": { "label": "Direktnachrichten", "help": "Neue Unterhaltungen zwischen Mitgliedern", "off": "Niemand kann neue Direktchats starten. Bestehende bleiben lesbar." },
+      "directory": { "label": "Verzeichnis", "help": "Mitgliederliste mit Profilen", "off": "Das Verzeichnis verschwindet. Profile bleiben bei Nachrichten und Teilnehmerlisten." },
+      "ical": { "label": "Kalender-Abo", "help": "Termine im eigenen Kalender abonnieren", "off": "Bestehende Abo-Adressen liefern keine Termine mehr." },
+      "integrations": { "label": "Integrationen", "help": "Externe Werkzeuge mit Dienstkonten, Webhooks und eigenen Karten (standardmäßig aus)", "off": "Tokens und Webhooks ruhen, nichts wird gelöscht." },
+      "gcal": { "label": "Google-Kalender", "help": "Termine in die Google-Kalender des Vereins übertragen. Ausschalten lässt Übertragenes in Google stehen, vorher „Alles aus Google entfernen“", "off": "Was schon übertragen ist, bleibt in Google stehen." }
     }
   },
   "content": {
@@ -103,12 +122,34 @@
     "savedPages": "Info-Seiten gespeichert.",
     "links": "Links",
     "https": "Bitte eine Adresse mit https:// angeben.",
-    "removeLink": "Link entfernen",
     "addLink": "Link hinzufügen",
     "saveLinks": "Links speichern",
-    "savedLinks": "Links gespeichert."
+    "savedLinks": "Links gespeichert.",
+    "pageCount": "{count} von {max} Seiten",
+    "noPages": "Noch keine Info-Seite.",
+    "untitled": "Ohne Titel",
+    "words": { "one": "1 Wort", "other": "{count} Wörter" },
+    "titleMissing": "Jede Seite braucht einen Titel.",
+    "bodyLabel": "Text in Markdown",
+    "preview": "Vorschau, so sehen es Mitglieder",
+    "linksHint": "Öffnen sich im Browser. Nur Adressen mit https://.",
+    "removeLinkNamed": "{name} entfernen"
   },
   "places": {
+    "filterActive": "Angeboten",
+    "filterArchived": "Archiviert",
+    "filterAll": "Alle",
+    "colName": "Name und Adresse",
+    "colMap": "Karte",
+    "noAddress": "Ohne Adresse",
+    "onMap": "Auf der Karte",
+    "noCoords": "Ohne Koordinaten",
+    "editNamed": "{name} bearbeiten",
+    "newTitle": "Neuer Ort",
+    "editTitle": "Ort bearbeiten",
+    "coordsHint": "Mit Koordinaten zeigt die App den Ort auf der Karte und öffnet die Navigation.",
+    "none": "Noch keine Orte.",
+    "noneArchived": "Keine archivierten Orte.",
     "saved": "Ort gespeichert.",
     "lat": "Breite (optional)",
     "lon": "Länge (optional)",
@@ -120,6 +161,10 @@
     "hint": "Archivierte Orte stehen für neue {events} nicht mehr zur Auswahl."
   },
   "profile": {
+    "removeNamed": "{name} entfernen",
+    "preview": "So sieht ein Profil aus",
+    "previewEmpty": "Kein Feld eingeschaltet: Profile zeigen nur Name und Bild.",
+    "saveNote": "Gilt sofort für alle Profile, im Protokoll vermerkt.",
     "subtitle": "Was {members} im Profil angeben können",
     "fields": "Angebotene Felder",
     "disciplinesHint": "„Disziplinen“ erscheint nur, wenn unten Sportarten eingetragen sind.",
@@ -141,6 +186,10 @@
     "disciplines": "Disziplinen"
   },
   "structure": {
+    "orderHint": "Die Reihenfolge gilt für die Übersicht der {groups} und das Verzeichnis.",
+    "autoGroup": "Abteilungs-{group}, füllt sich aus der Quelle",
+    "edit": "Bearbeiten",
+    "close": "Schließen",
     "nameOf": "Name {gen}",
     "orderSaved": "Reihenfolge gespeichert.",
     "newDept": "Neue {one}",
@@ -166,8 +215,38 @@
     "rolesHint": "Rollen weist du unter „{members}“ zu."
   },
   "club": {
-    "title": "Verein",
-    "subtitle": "Name, Farben, Logos und Begriffe des Vereins",
+    "code": "Farbcode",
+    "codeOf": "{label}, Farbcode",
+    "ratioOk": "Lesbar, {ratio} : 1",
+    "ratioLow": "Wird ausgeglichen, {ratio} : 1",
+    "ratioHint": "Die Werte rechts zeigen den Kontrast vor dem Ausgleich (Hauptfarbe, dunkle Farbe und Signalfarbe gegen Weiß, Akzent gegen die dunkle Farbe). Ziel ist mindestens 4,5 : 1.",
+    "preview": "Vorschau",
+    "previewBoth": "Dunkel oben, hell unten. Mitglieder wählen die Darstellung selbst, die Vereinsfarben bleiben in jeder.",
+    "previewDark": "Die App erscheint für alle dunkel.",
+    "previewLight": "Die App erscheint für alle hell.",
+    "previewEvent": "Lauftreff",
+    "previewPlace": "Treffpunkt am Sportplatz",
+    "previewRsvp": "Zusagen",
+    "previewSpots": "14 von 16 Plätzen",
+    "font": "Schrift",
+    "fontPair": "{heading} und {body}",
+    "fontDefault": "{name} (Standard)",
+    "fontSampleTitle": "06:30 Schwimmtraining",
+    "fontSampleText": "Bahn 3 ist morgen wieder für uns reserviert. Bitte Flossen mitbringen.",
+    "fontHint": "Überschriften und Zahlen stehen in der ersten Schrift, Texte in der zweiten. „Gut lesbar“ ersetzt beide auf dem Gerät der Person.",
+    "scheme": "Farbschema",
+    "schemeChoice": "Mitglieder wählen (hell, dunkel oder wie System)",
+    "schemeDark": "Immer dunkel",
+    "schemeLight": "Immer hell",
+    "schemeHint": "Mit „Immer dunkel“ oder „Immer hell“ blendet die App die Wahl der Darstellung aus. „Gut lesbar“ (größere Schrift, mehr Kontrast) bleibt für alle wählbar.",
+    "brandSave": "Marke speichern",
+    "auditNote": "Jede Änderung steht im Protokoll, mit Stand vorher und nachher.",
+    "fileChoose": "Datei wählen",
+    "fileOther": "Andere Datei wählen",
+    "termWhat": "Wofür",
+    "genderTitle": "Geschlecht",
+    "title": "Verein und Marke",
+    "subtitle": "Name, Farben, Schrift, Logos und Begriffe. Gilt in App und Web für alle, sobald du speicherst.",
     "colors": "Name und Farben",
     "clubName": "Vereinsname",
     "short": "Kurzname",
@@ -214,6 +293,9 @@
     "topic": "Thema"
   },
   "members": {
+    "statusTitle": "Status",
+    "lastLoginTitle": "Zuletzt angemeldet",
+    "noRoles": "Keine",
     "subtitle": "Suche, Rollen, Vereins-Admin, Sitzungen und Sperre",
     "search": "Suchen",
     "searchPlaceholder": "Name oder E-Mail",
@@ -270,7 +352,9 @@
     "last": "Zuletzt neu indiziert: {day}, {time}{actor}{ms}",
     "actor": " ({name})",
     "ms": ", {ms} ms",
-    "never": "Noch nie neu indiziert."
+    "never": "Noch nie neu indiziert.",
+    "intro": "Synonyme erweitern jede Suche: „rad“ findet mit der Zeile „rad, fahrrad, radsport“ auch „Fahrrad“.",
+    "count": { "one": "1 Zeile mit {words} Wörtern", "other": "{count} Zeilen mit {words} Wörtern" }
   },
   "audit": {
     "subtitle": "Wer hat wann was geändert",
@@ -394,7 +478,14 @@
       "no_violation": "kein Verstoß",
       "violation": "Verstoß",
       "removed": "entfernt"
-    }
+    },
+    "count": { "one": "1 Eintrag", "other": "{count} Einträge, neueste zuerst" },
+    "empty": "Keine Einträge in dieser Auswahl.",
+    "time": "{time} Uhr",
+    "colField": "Feld",
+    "colBefore": "Vorher",
+    "colAfter": "Nachher",
+    "noChanges": "Keine Felder geändert."
   },
   "maintenance": {
     "subtitle": "Alle Geräte bekommen Wartungsfenster und Hinweise vorher per Sync und zeigen sie auch ohne Verbindung an.",
@@ -433,7 +524,10 @@
     "setNotice": "Hinweis setzen",
     "noticeSet": "Hinweis gesetzt.",
     "noticeUntil": "{level}, bis {when} Uhr",
-    "noticeRemoved": "Hinweis entfernt."
+    "noticeRemoved": "Hinweis entfernt.",
+    "visible": "Sichtbar",
+    "noNotice": "Kein Hinweis sichtbar.",
+    "noticeNoExpiry": "{level}, ohne Ablauf"
   },
   "reports": {
     "title": "Meldungen",
@@ -442,7 +536,17 @@
     "contact": "Kontakt für Rückfragen",
     "version": "Version {version}",
     "savedVersion": "Gespeichert als Version {version}: alle bestätigen die neue Fassung.",
-    "unchanged": "Keine Änderung, Version {version} bleibt."
+    "unchanged": "Keine Änderung, Version {version} bleibt.",
+    "subtitle": "Gemeldete Inhalte aus dem ganzen Verein. {compound}-Admins sehen nur Meldungen der {groups}, die sie verwalten; was dort liegen bleibt, eskaliert hierher.",
+    "by": { "message": "Nachricht von {name}", "news_post": "Neuigkeit von {name}", "attachment": "Anhang von {name}" },
+    "quote": "„{text}“",
+    "ageNow": "< 1 Std.",
+    "ageHours": { "one": "1 Std.", "other": "{count} Std." },
+    "ageDays": { "one": "1 Tg.", "other": "{count} Tg." },
+    "statPending": { "one": "wartet auf eine Entscheidung", "other": "warten auf eine Entscheidung" },
+    "statEscalated": { "one": "eskaliert", "other": "eskaliert" },
+    "statOldest": "wartet die älteste",
+    "willBump": "Geänderter Text wird Version {version}. Alle Mitglieder bestätigen dann die neue Fassung."
   },
   "deletion": {
     "intro": "{members} bitten hier darum, Konto und Daten zu löschen. Tragt die Person in der Mitgliederverwaltung aus; der nächste Abgleich sperrt den Zugang, 30 Tage danach anonymisiert der Server. Mit „Nachrichten-Inhalte“ werden dabei auch die Texte der Person gelöscht. Danach die Anfrage als erledigt markieren.",
@@ -450,8 +554,6 @@
     "all": "Alle",
     "emptyOpen": "Keine offenen Löschanfragen.",
     "empty": "Keine Löschanfragen.",
-    "requested": "Gestellt am {day} · {state}",
-    "erase": " · auch Nachrichten-Inhalte löschen",
     "note": "Notiz (optional)",
     "done": "Als erledigt markieren",
     "doneAt": "Erledigt am {day}",
@@ -462,9 +564,30 @@
       "active": "noch Mitglied",
       "leftFrom": "ausgetreten, anonymisiert ab {day}",
       "left": "ausgetreten"
-    }
+    },
+    "steps": {
+      "label": "Ablauf einer Löschung",
+      "request": "Person stellt die Anfrage in der App",
+      "remove": "Ihr tragt sie in der Mitgliederverwaltung aus",
+      "block": "Der Abgleich sperrt den Zugang",
+      "anonymize": "Nach 30 Tagen anonymisiert"
+    },
+    "footer": "Neue Anfragen kommen in die Glocke und per Mail an alle Vereins-Admins. „Erledigt“ steht im Protokoll.",
+    "requestedOn": "Gestellt am {day}",
+    "eraseWish": "Möchte auch Nachrichten-Inhalte löschen lassen",
+    "quote": "„{note}“"
   },
   "defaults": {
+    "subtitle": "Vorbelegung für neue {events} und die Standardkanäle der Benachrichtigungen. Was eine Person selbst eingestellt hat, geht vor.",
+    "eventsHint": "Beim Anlegen eines Termins lässt sich alles ändern.",
+    "waitlistHelp": "Wer bei vollen Plätzen zusagt, rückt automatisch nach",
+    "guestsHelp": "Mitglieder können bei der Zusage Gäste mitbringen",
+    "event": "Ereignis",
+    "on": "An",
+    "off": "Aus",
+    "always": "Immer",
+    "changed": { "one": "{count} Kanal weicht vom Produktstandard ab", "other": "{count} Kanäle weichen vom Produktstandard ab" },
+    "unchanged": "Entspricht dem Produktstandard. „Wichtig“ geht immer auch per Mail.",
     "newEvents": "Neue {events}",
     "waitlist": "Warteliste",
     "guests": "Gäste erlaubt",
@@ -517,7 +640,12 @@
     "own": "Eigener Kalender für {dept} oder {group}",
     "calendarId": "Kalender-ID",
     "assign": "Zuordnen",
-    "assigned": "Kalender zugeordnet."
+    "assigned": "Kalender zugeordnet.",
+    "statLast": "Zuletzt abgeglichen",
+    "statMapped": "{events} in Google",
+    "statQueue": "Warten auf Übertragung",
+    "serviceAccount": "Service Account:",
+    "today": "heute {time}"
   },
   "integrations": {
     "subtitle": "Dienstkonten, Tokens, Webhooks und Erweiterungsdaten",
@@ -568,9 +696,33 @@
       "failed": "fehlgeschlagen",
       "suppressed": "verworfen",
       "cancelled": "abgebrochen (Abo oder Recht entfallen)"
-    }
+    },
+    "accounts": "Dienstkonten",
+    "dataHint": "Zusatzinfos, die Integrationen an Termine, {groups} oder Personen hängen, z. B. die belegte Bahn.",
+    "area": "Bereich",
+    "tokens": "Tokens",
+    "validFor": "Gültig für",
+    "colEvent": "Ereignis und Ziel",
+    "colTime": "Zeit",
+    "colAttempts": "Versuche",
+    "colAnswer": "Antwort",
+    "colStatus": "Stand"
   },
   "ms": {
+    "flow": {
+      "label": "Ablauf",
+      "setup": "Einrichten",
+      "dry": "Probelauf",
+      "apply": "Übernehmen",
+      "hourly": "Stündlich"
+    },
+    "statLabel": {
+      "new": "neu",
+      "updated": "geändert",
+      "deactivated": "deaktiviert",
+      "reactivated": "reaktiviert",
+      "conflicts": "Konflikte"
+    },
     "title": "Mitgliederquelle",
     "subtitle": "Woher die {members} kommen: Name, Status, Adressen und {departments} pflegt die Quelle, nicht die App.",
     "source": "Quelle",
@@ -677,5 +829,6 @@
       "conflicts": { "one": "{count} Konflikt", "other": "{count} Konflikte" },
       "none": "keine Änderungen"
     }
-  }
+  },
+  "toModules": "Unter Module einschalten"
 }

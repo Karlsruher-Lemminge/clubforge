@@ -4,14 +4,15 @@
  */
 import { type InfoPage, isHttpsUrl, type MenuLink, slugify } from '@clubforge/core';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Button, Card, Section, Text, TextField } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { Button, Section, Text, TextField } from '../../src/ui/kit';
+import { Markdown } from '../../src/ui/markdown';
+import { accentText, FONT, RADIUS, useTheme } from '../../src/ui/theme';
 
 export default function AdminContent() {
   const t = useTheme();
@@ -24,12 +25,22 @@ export default function AdminContent() {
   useEffect(() => setPages(cfg.info_pages?.pages ?? []), [cfg.info_pages]);
   useEffect(() => setLinks(cfg.menu_links?.links ?? []), [cfg.menu_links]);
 
+  // Am Desktop links die Liste, daneben die gewählte Seite mit Vorschau (Entwurf „Startblock“)
+  const [sel, setSel] = useState(0);
+  const cur = Math.min(sel, Math.max(0, pages.length - 1));
+  const page = pages[cur];
+
   const patchPage = (i: number, p: Partial<InfoPage>) => setPages((all) => all.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const addPage = () => {
     const taken = new Set(pages.map((p) => p.id));
     let id = 'seite';
     for (let n = 2; taken.has(id); n++) id = `seite-${n}`;
     setPages([...pages, { id, title: '', body: '' }]);
+    setSel(pages.length);
+  };
+  const removePage = (i: number) => {
+    setPages(pages.filter((_, j) => j !== i));
+    setSel(Math.max(0, i - 1));
   };
   const pagesValid = pages.every((p) => p.title.trim()) && new Set(pages.map((p) => p.id)).size === pages.length;
   const savePages = () => {
@@ -47,48 +58,137 @@ export default function AdminContent() {
 
   const patchLink = (i: number, l: Partial<MenuLink>) => setLinks((all) => all.map((x, j) => (j === i ? { ...x, ...l } : x)));
   const linksValid = links.every((l) => l.title.trim() && isHttpsUrl(l.url));
+  const words = (b: string) => b.split(/\s+/).filter(Boolean).length;
 
   return (
     <AdminPage testID="admin-content" title={tr('admin.home.content')} subtitle={tr('admin.content.subtitle', { members: M.other })} action={a}>
-      <Section title={tr('admin.content.pages')} testID="info-pages">
-        <Hint>{tr('admin.content.markdown')}</Hint>
-        {pages.map((p, i) => (
-          <Card key={`${p.id}-${i}`} testID={`info-page-${i}`}>
-            <TextField testID={`info-title-${i}`} label={tr('admin.title')} value={p.title} onChangeText={(v) => patchPage(i, { title: v })} maxLength={80} />
-            <TextField testID={`info-body-${i}`} label={tr('admin.text')} value={p.body} onChangeText={(v) => patchPage(i, { body: v })} maxLength={20000} multiline />
-            <View style={{ alignSelf: 'flex-start' }}>
-              <Button kind="ghost" color={t.danger} label={tr('admin.content.removePage')} onPress={() => setPages(pages.filter((_, j) => j !== i))} />
+      <Section
+        title={tr('admin.content.pages')}
+        testID="info-pages"
+        action={<Button testID="info-add" kind="secondary" label={tr('admin.content.addPage')} disabled={pages.length >= 20} onPress={addPage} />}
+      >
+        <View style={{ gap: 12 }}>
+          <Hint>{tr('admin.content.pageCount', { count: pages.length, max: 20 })}</Hint>
+          {pages.length === 0 ? (
+            <View style={[styles.empty, { borderColor: t.border }]}>
+              <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.content.noPages')}</Text>
             </View>
-          </Card>
-        ))}
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Button testID="info-add" kind="secondary" label={tr('admin.content.addPage')} disabled={pages.length >= 20} onPress={addPage} />
-          <Button testID="info-save" label={tr('admin.content.savePages')} disabled={a.busy || !pagesValid} onPress={savePages} />
+          ) : (
+            <View style={styles.split}>
+              <View accessibilityRole="tablist" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, gap: 4 }}>
+                {pages.map((p, i) => {
+                  const on = i === cur;
+                  return (
+                    <Pressable
+                      key={`${p.id}-${i}`}
+                      testID={`info-pick-${i}`}
+                      onPress={() => setSel(i)}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: on }}
+                      style={[styles.pick, { backgroundColor: on ? t.surface2 : t.surface, borderColor: on ? accentText(t) : t.dark ? 'transparent' : t.divider }]}
+                    >
+                      <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+                        {p.title.trim() || tr('admin.content.untitled')}
+                      </Text>
+                      <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('admin.content.words', { count: words(p.body) })}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {page ? (
+                <View style={[styles.split, { flexGrow: 3, flexShrink: 1, flexBasis: 420, minWidth: 0 }]}>
+                  <View testID={`info-page-${cur}`} style={[styles.editor, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+                    <TextField
+                      testID={`info-title-${cur}`}
+                      label={tr('admin.title')}
+                      value={page.title}
+                      onChangeText={(v) => patchPage(cur, { title: v })}
+                      maxLength={80}
+                      error={page.title.trim() ? null : tr('admin.content.titleMissing')}
+                    />
+                    <TextField
+                      testID={`info-body-${cur}`}
+                      label={tr('admin.content.bodyLabel')}
+                      value={page.body}
+                      onChangeText={(v) => patchPage(cur, { body: v })}
+                      maxLength={20000}
+                      multiline
+                      style={{ minHeight: 240, lineHeight: 22 }}
+                    />
+                    <Hint>{tr('admin.content.markdown')}</Hint>
+                    <View style={{ alignSelf: 'flex-start' }}>
+                      <Button testID={`info-remove-${cur}`} kind="secondary" color={t.danger} label={tr('admin.content.removePage')} onPress={() => removePage(cur)} />
+                    </View>
+                  </View>
+                  <View testID="info-preview" accessibilityLabel={tr('admin.content.preview')} style={[styles.preview, { borderColor: t.divider }]}>
+                    <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.content.preview')}</Text>
+                    <Text style={[FONT.title, { fontSize: 28, lineHeight: 30, color: t.text }]}>{page.title.trim() || tr('admin.content.untitled')}</Text>
+                    <Markdown source={page.body} />
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          )}
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button testID="info-save" label={tr('admin.content.savePages')} disabled={a.busy || !pagesValid} onPress={savePages} />
+          </View>
         </View>
       </Section>
 
-      <Section title={tr('admin.content.links')} testID="menu-links">
-        {links.map((l, i) => (
-          <Card key={i} testID={`menu-link-${i}`}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-              <View style={{ width: 240 }}>
-                <TextField testID={`link-title-${i}`} label={tr('admin.title')} value={l.title} onChangeText={(v) => patchLink(i, { title: v })} maxLength={60} />
+      <View style={{ borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 20 }}>
+        <Section
+          title={tr('admin.content.links')}
+          testID="menu-links"
+          action={<Button testID="link-add" kind="secondary" label={tr('admin.content.addLink')} disabled={links.length >= 20} onPress={() => setLinks([...links, { title: '', url: '' }])} />}
+        >
+          <View style={{ gap: 10 }}>
+            <Hint>{tr('admin.content.linksHint')}</Hint>
+            {links.map((l, i) => (
+              <View key={i} testID={`menu-link-${i}`} style={[styles.link, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+                <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0 }}>
+                  <TextField testID={`link-title-${i}`} label={tr('admin.title')} value={l.title} onChangeText={(v) => patchLink(i, { title: v })} maxLength={60} />
+                </View>
+                <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: 280, minWidth: 0 }}>
+                  <TextField
+                    testID={`link-url-${i}`}
+                    label={tr('admin.address')}
+                    value={l.url}
+                    onChangeText={(v) => patchLink(i, { url: v })}
+                    placeholder="https://…"
+                    autoCapitalize="none"
+                    maxLength={500}
+                    keyboardType="url"
+                    inputMode="url"
+                    autoCorrect={false}
+                    error={l.url && !isHttpsUrl(l.url) ? tr('admin.content.https') : null}
+                  />
+                </View>
+                <View style={{ paddingTop: 26 }}>
+                  <Button
+                    testID={`link-remove-${i}`}
+                    kind="secondary"
+                    label={tr('admin.remove')}
+                    a11yLabel={tr('admin.content.removeLinkNamed', { name: l.title.trim() || tr('admin.content.untitled') })}
+                    onPress={() => setLinks(links.filter((_, j) => j !== i))}
+                  />
+                </View>
               </View>
-              <View style={{ flex: 1, minWidth: 240 }}>
-                <TextField testID={`link-url-${i}`} label={tr('admin.address')} value={l.url} onChangeText={(v) => patchLink(i, { url: v })} placeholder="https://…" autoCapitalize="none" maxLength={500} keyboardType="url" inputMode="url" autoCorrect={false} />
-              </View>
-            </View>
-            {l.url && !isHttpsUrl(l.url) ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{tr('admin.content.https')}</Text> : null}
+            ))}
             <View style={{ alignSelf: 'flex-start' }}>
-              <Button kind="ghost" color={t.danger} label={tr('admin.content.removeLink')} onPress={() => setLinks(links.filter((_, j) => j !== i))} />
+              <Button testID="link-save" label={tr('admin.content.saveLinks')} disabled={a.busy || !linksValid} onPress={() => void a.save('menu_links', { links: links.map((l) => ({ title: l.title.trim(), url: l.url.trim() })) }, tr('admin.content.savedLinks'))} />
             </View>
-          </Card>
-        ))}
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Button testID="link-add" kind="secondary" label={tr('admin.content.addLink')} disabled={links.length >= 20} onPress={() => setLinks([...links, { title: '', url: '' }])} />
-          <Button testID="link-save" label={tr('admin.content.saveLinks')} disabled={a.busy || !linksValid} onPress={() => void a.save('menu_links', { links: links.map((l) => ({ title: l.title.trim(), url: l.url.trim() })) }, tr('admin.content.savedLinks'))} />
-        </View>
-      </Section>
+          </View>
+        </Section>
+      </View>
     </AdminPage>
   );
 }
+
+const styles = StyleSheet.create({
+  split: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'stretch' },
+  pick: { minHeight: 52, paddingVertical: 6, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, justifyContent: 'center', gap: 2 },
+  editor: { flexGrow: 1, flexShrink: 1, flexBasis: 300, minWidth: 0, padding: 16, borderRadius: RADIUS, gap: 10 },
+  preview: { flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, padding: 16, borderRadius: RADIUS, borderWidth: 1, gap: 8 },
+  link: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: RADIUS },
+  empty: { padding: 20, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS },
+});

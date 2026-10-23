@@ -13,7 +13,7 @@ import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Button, Section, Text, TextField } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { accentText, useTheme } from '../../src/ui/theme';
 
 interface Job {
   action: string;
@@ -93,30 +93,61 @@ export default function AdminSearch() {
   useEffect(() => setText((cfg.search?.synonyms ?? []).map((g) => g.join(', ')).join('\n')), [cfg.search]);
   const { groups, issue } = parse(text);
   const bad = issueText(issue, tr);
+  const words = groups.reduce((n, g) => n + g.length, 0);
+  const running = !!job?.running;
   return (
     <AdminPage testID="admin-search" title={tr('nav.search')} subtitle={tr('admin.home.searchSub')} action={a}>
       <Section title={tr('admin.search.synonyms')} testID="synonyms">
-        <TextField testID="synonyms-text" label={tr('admin.search.label')} value={text} onChangeText={setText} multiline placeholder={tr('admin.search.placeholder')} autoCapitalize="none" />
-        {bad ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{bad}</Text> : null}
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Button testID="synonyms-save" label={tr('common.save')} disabled={!!bad || a.busy} onPress={() => void a.save('search', { synonyms: groups }, tr('admin.search.saved'))} />
-        </View>
-      </Section>
-      <Section title={tr('admin.search.reindex')} testID="reindex">
-        <Hint>{tr('admin.search.reindexHint', { events: E.other })}</Hint>
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Button
-            testID="reindex-run"
-            kind="secondary"
-            label={tr('admin.search.reindexNow')}
-            disabled={a.busy || !!job?.running}
-            onPress={() => void a.run('search.reindex', {}, tr('admin.search.accepted')).then((r) => r && status())}
+        <View style={{ gap: 12 }}>
+          <Hint>{tr('admin.search.intro')}</Hint>
+          <TextField
+            testID="synonyms-text"
+            label={tr('admin.search.label')}
+            value={text}
+            onChangeText={setText}
+            multiline
+            placeholder={tr('admin.search.placeholder')}
+            autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
+            error={bad}
+            errorTestID="synonyms-error"
+            help={tr('admin.search.count', { count: groups.length, words })}
+            style={{ minHeight: 200, lineHeight: 26 }}
           />
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button testID="synonyms-save" label={tr('common.save')} disabled={!!bad || a.busy} onPress={() => void a.save('search', { synonyms: groups }, tr('admin.search.saved'))} />
+          </View>
         </View>
-        <Text testID="reindex-status" style={{ fontSize: FS.sm, color: t.muted }}>
-          {reindexStatus(job, tr, locale)}
-        </Text>
       </Section>
+      <View style={{ borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 20 }}>
+        <Section title={tr('admin.search.reindex')} testID="reindex">
+          <View style={{ gap: 12 }}>
+            <Hint>{tr('admin.search.reindexHint', { events: E.other })}</Hint>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
+              <Button
+                testID="reindex-run"
+                kind="secondary"
+                label={tr('admin.search.reindexNow')}
+                disabled={a.busy || running}
+                onPress={() => void a.run('search.reindex', {}, tr('admin.search.accepted')).then((r) => r && status())}
+              />
+              <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+                {running ? (
+                  <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap: 3 }}>
+                    {[1, 0.6, 0.3].map((o) => (
+                      <View key={o} style={{ width: 6, height: 6, borderRadius: 1, backgroundColor: accentText(t), opacity: o }} />
+                    ))}
+                  </View>
+                ) : null}
+                <Text testID="reindex-status" style={{ fontSize: FS.sm + 1, color: t.muted, flexShrink: 1 }}>
+                  {reindexStatus(job, tr, locale)}
+                </Text>
+              </View>
+            </View>
+          </View>
+        </Section>
+      </View>
     </AdminPage>
   );
 }

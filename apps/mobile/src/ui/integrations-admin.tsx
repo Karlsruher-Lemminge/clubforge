@@ -7,14 +7,15 @@
 import { dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Share, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
 import { useTerms } from '../clubs/branding';
 import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
 import { FS } from './fonts';
-import { Button, Card, Chip, ConfirmButton, EmptyState, Group, ListRow, Section, StatusPill, Text, TextField } from './kit';
-import { useTheme } from './theme';
+import { ChevronDown } from './icons';
+import { Button, Chip, ConfirmButton, EmptyState, Section, StatusPill, Tag, Text, TextField } from './kit';
+import { accentText, RADIUS, useTheme } from './theme';
 
 interface TokenInfo {
   id: string;
@@ -73,6 +74,8 @@ const Q_INTEGRATION_RUDEL = `SELECT id, name FROM rudel WHERE kind <> 'all_membe
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
+const MONO = Platform.select({ web: 'ui-monospace, Menlo, monospace', ios: 'Menlo', default: 'monospace' });
+
 function whenText(iso: string | null, tr: Tr, locale: Locale): string {
   if (!iso) return '–';
   const dl = dateLocale(locale);
@@ -90,16 +93,79 @@ function SecretBox({ s, onDone }: { s: Secret; onDone: () => void }) {
   };
   const title = s.kind === 'token' ? tr('admin.integrations.tokenTitle') : tr('admin.integrations.secretTitle');
   return (
-    <Card testID={s.kind === 'token' ? 'token-shown' : 'secret-shown'} style={{ gap: 8, borderColor: t.signal, borderWidth: 2 }}>
-      <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{tr('admin.integrations.secretBody', { title })}</Text>
-      <Text testID={s.kind === 'token' ? 'token-value' : 'secret-value'} selectable style={{ fontSize: FS.sm, color: t.text, fontFamily: Platform.OS === 'web' ? 'monospace' : undefined }}>
+    <View
+      testID={s.kind === 'token' ? 'token-shown' : 'secret-shown'}
+      accessibilityRole="alert"
+      style={[styles.secret, { borderColor: accentText(t), backgroundColor: t.surface2 }]}
+    >
+      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.integrations.secretBody', { title })}</Text>
+      <Text
+        testID={s.kind === 'token' ? 'token-value' : 'secret-value'}
+        selectable
+        style={[styles.code, { fontSize: FS.sm + 1, color: t.text, backgroundColor: t.bg, fontFamily: MONO }]}
+      >
         {s.value}
       </Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button kind="secondary" label={copied ? tr('admin.integrations.copied') : tr('admin.integrations.copy')} onPress={() => void copy()} />
-        <Button testID="secret-done" kind="ghost" label={tr('admin.integrations.hide')} onPress={onDone} />
+      <View style={styles.row}>
+        <Button label={copied ? tr('admin.integrations.copied') : tr('admin.integrations.copy')} onPress={() => void copy()} />
+        <Button testID="secret-done" kind="secondary" label={tr('admin.integrations.hide')} onPress={onDone} />
       </View>
-    </Card>
+    </View>
+  );
+}
+
+/** Stand einer Zustellung als Marke: zugestellt ruhig, fehlgeschlagen in Signalfarbe. */
+function DeliveryMark({ status }: { status: Delivery['status'] }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const label = tr(`admin.integrations.status.${status}`);
+  if (status === 'failed') return <StatusPill label={label} color={t.signal} />;
+  if (status === 'sent') return <Tag label={label} tone="chip" />;
+  if (status === 'pending') return <Tag label={label} tone="muted" />;
+  return <Tag label={label} tone="outline" />;
+}
+
+/** Zustell-Log als Tabelle; am Handy waagerecht scrollbar (Entwurf „Startblock“). */
+function DeliveryLog({ log }: { log: Delivery[] }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const head = { fontSize: FS.sm, color: t.muted };
+  return (
+    <View style={[styles.table, { borderColor: t.divider }]}>
+      <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ minWidth: '100%' }}>
+        <View style={{ minWidth: 680, flexGrow: 1 }}>
+          <View style={styles.tr}>
+            <Text style={[head, styles.colMain]}>{tr('admin.integrations.colEvent')}</Text>
+            <Text style={[head, styles.colWhen]}>{tr('admin.integrations.colTime')}</Text>
+            <Text style={[head, styles.colNum]}>{tr('admin.integrations.colAttempts')}</Text>
+            <Text style={[head, styles.colAnswer]}>{tr('admin.integrations.colAnswer')}</Text>
+            <Text style={[head, styles.colState]}>{tr('admin.integrations.colStatus')}</Text>
+          </View>
+          {log.map((d) => {
+            const answer = [d.last_status ? `HTTP ${d.last_status}` : null, d.last_error, d.reason].filter(Boolean).join(' · ') || '–';
+            return (
+              <View key={d.id} testID={`delivery-${d.id}`} style={[styles.tr, { borderTopWidth: 1, borderTopColor: t.divider }]}>
+                <View style={styles.colMain}>
+                  <Text style={{ fontSize: FS.sm + 1, fontWeight: '700', color: t.text }}>{d.event_type}</Text>
+                  <Text style={{ fontSize: FS.sm, color: t.muted }}>{d.url.replace(/^https?:\/\//, '').split('/')[0]}</Text>
+                </View>
+                <Text style={[styles.colWhen, { fontSize: FS.sm + 1, color: t.muted, fontVariant: ['tabular-nums'] }]}>{whenText(d.created_at, tr, locale)}</Text>
+                <Text
+                  accessibilityLabel={tr('admin.integrations.attempts', { count: d.attempts })}
+                  style={[styles.colNum, { fontSize: FS.sm + 1, color: t.text, fontVariant: ['tabular-nums'] }]}
+                >
+                  {d.attempts}
+                </Text>
+                <Text style={[styles.colAnswer, { fontSize: FS.sm + 1, color: t.muted }]}>{answer}</Text>
+                <View style={styles.colState}>
+                  <DeliveryMark status={d.status} />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -146,71 +212,58 @@ export function IntegrationsPanel() {
   if (!data) return error ? <Text testID="admin-error" style={{ color: t.danger }}>{error}</Text> : null;
 
   return (
-    <View testID="integrations-panel" style={{ maxWidth: 720, gap: 20 }}>
-      <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.integrations.intro', { scope: g.a.acc })}</Text>
-      {error ? <Text testID="admin-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
+    <View testID="integrations-panel" style={{ gap: 24 }}>
+      <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23, maxWidth: 820 }}>{tr('admin.integrations.intro', { scope: g.a.acc })}</Text>
+      {error ? <Text testID="admin-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
+
+      <Section title={tr('admin.integrations.accounts')} testID="integration-accounts">
+        <View style={{ gap: 10 }}>
+          {data.accounts.length === 0 ? <EmptyState>{tr('admin.integrations.none')}</EmptyState> : null}
+          {data.accounts.map((a) => (
+            <AccountCard
+              key={a.id}
+              a={a}
+              events={data.events}
+              busy={busy}
+              secret={secret?.accountId === a.id ? secret : null}
+              onSecret={setSecret}
+              send={send}
+            />
+          ))}
+        </View>
+      </Section>
 
       <NewAccount scopes={data.scopes} rudel={rudel} busy={busy} onCreate={(body) => send<{ id: string }>('POST', '/accounts', body)} />
 
-      {data.accounts.length === 0 ? <EmptyState>{tr('admin.integrations.none')}</EmptyState> : null}
-      {data.accounts.map((a) => (
-        <AccountCard
-          key={a.id}
-          a={a}
-          events={data.events}
-          busy={busy}
-          secret={secret?.accountId === a.id ? secret : null}
-          onSecret={setSecret}
-          send={send}
-        />
-      ))}
-
       <Section title={tr('admin.integrations.log')} testID="integration-deliveries">
-        {log.length === 0 ? (
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.integrations.noDelivery')}</Text>
-        ) : (
-          <Group>
-            {log.map((d) => (
-              <ListRow
-                key={d.id}
-                testID={`delivery-${d.id}`}
-                chevron={false}
-                title={`${d.event_type} → ${d.url.replace(/^https?:\/\//, '').split('/')[0]}`}
-                subtitle={[whenText(d.created_at, tr, locale), tr('admin.integrations.attempts', { count: d.attempts }), d.last_status ? `HTTP ${d.last_status}` : null, d.last_error, d.reason]
-                  .filter(Boolean)
-                  .join(' · ')}
-                trailing={<StatusPill label={tr(`admin.integrations.status.${d.status}`)} color={d.status === 'sent' ? t.going : d.status === 'pending' ? t.maybe : t.danger} />}
-              />
-            ))}
-          </Group>
-        )}
+        {log.length === 0 ? <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.noDelivery')}</Text> : <DeliveryLog log={log} />}
       </Section>
 
       <Section title={tr('admin.integrations.data')} testID="integration-namespaces">
-        {data.namespaces.length === 0 ? (
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.integrations.noData')}</Text>
-        ) : (
-          <Group>
-            {data.namespaces.map((n) => (
-              <ListRow
-                key={n.namespace}
-                testID={`namespace-${n.namespace}`}
-                chevron={false}
-                title={n.namespace}
-                subtitle={tr('admin.integrations.records', { items: tr('common.items', { count: n.records }), when: whenText(n.updated_at, tr, locale) })}
-                trailing={
-                  <ConfirmButton
-                    testID={`namespace-delete-${n.namespace}`}
-                    label={tr('common.delete')}
-                    confirm={tr('admin.integrations.deleteAll')}
-                    disabled={busy}
-                    onPress={() => void send('DELETE', `/namespaces/${n.namespace}`)}
-                  />
-                }
-              />
-            ))}
-          </Group>
-        )}
+        <View style={{ gap: 8, maxWidth: 760 }}>
+          <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.dataHint', { groups: g.other })}</Text>
+          {data.namespaces.length === 0 ? (
+            <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.noData')}</Text>
+          ) : (
+            data.namespaces.map((n) => (
+              <View key={n.namespace} testID={`namespace-${n.namespace}`} style={[styles.item, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+                <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0 }}>
+                  <Text style={{ fontSize: FS.sm + 1, color: t.text, fontFamily: MONO }}>{n.namespace}</Text>
+                  <Text style={{ fontSize: FS.sm, color: t.muted }}>
+                    {tr('admin.integrations.records', { items: tr('common.items', { count: n.records }), when: whenText(n.updated_at, tr, locale) })}
+                  </Text>
+                </View>
+                <ConfirmButton
+                  testID={`namespace-delete-${n.namespace}`}
+                  label={tr('common.delete')}
+                  confirm={tr('admin.integrations.deleteAll')}
+                  disabled={busy}
+                  onPress={() => void send('DELETE', `/namespaces/${n.namespace}`)}
+                />
+              </View>
+            ))
+          )}
+        </View>
       </Section>
     </View>
   );
@@ -224,27 +277,31 @@ function ScopePicker({ scopes, value, onChange, testID }: { scopes: Overview['sc
   const ext = value.filter((s) => s.startsWith('ext:write:'));
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{tr('admin.integrations.rights')}</Text>
-      {scopes.map((s) => (
-        <Chip key={s.scope} testID={`${testID}-${s.scope}`} label={s.label} selected={value.includes(s.scope)} onPress={() => toggle(s.scope)} />
-      ))}
-      {ext.map((s) => (
-        <Chip key={s} testID={`${testID}-${s}`} label={tr('admin.integrations.extRemove', { ns: s.slice(10) })} selected onPress={() => toggle(s)} />
-      ))}
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-        <View style={{ flex: 1 }}>
+      <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.rights')}</Text>
+      <View style={{ gap: 6, alignItems: 'flex-start' }}>
+        {scopes.map((s) => (
+          <Chip key={s.scope} testID={`${testID}-${s.scope}`} label={s.label} selected={value.includes(s.scope)} onPress={() => toggle(s.scope)} />
+        ))}
+        {ext.map((s) => (
+          <Chip key={s} testID={`${testID}-${s}`} label={tr('admin.integrations.extRemove', { ns: s.slice(10) })} selected onPress={() => toggle(s)} />
+        ))}
+      </View>
+      <View style={[styles.row, { alignItems: 'flex-end' }]}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 0 }}>
           <TextField testID={`${testID}-ns`} label={tr('admin.integrations.ns')} help={tr('admin.integrations.nsHelp')} value={ns} onChangeText={setNs} maxLength={40} autoCapitalize="none" />
         </View>
-        <Button
-          testID={`${testID}-ns-add`}
-          kind="secondary"
-          label={tr('admin.add')}
-          disabled={!NS.test(ns) || value.includes(`ext:write:${ns}`)}
-          onPress={() => {
-            onChange([...value, `ext:write:${ns}`]);
-            setNs('');
-          }}
-        />
+        <View style={{ marginBottom: 26 }}>
+          <Button
+            testID={`${testID}-ns-add`}
+            kind="secondary"
+            label={tr('admin.add')}
+            disabled={!NS.test(ns) || value.includes(`ext:write:${ns}`)}
+            onPress={() => {
+              onChange([...value, `ext:write:${ns}`]);
+              setNs('');
+            }}
+          />
+        </View>
       </View>
     </View>
   );
@@ -261,35 +318,52 @@ function NewAccount({
   busy: boolean;
   onCreate: (body: { name: string; scopes: string[]; rudel_id: string | null }) => Promise<unknown>;
 }) {
+  const t = useTheme();
   const { t: tr } = useI18n();
   const [name, setName] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
   const [rudelId, setRudelId] = useState<string | null>(null);
   return (
-    <Section title={tr('admin.integrations.new')} testID="integration-new">
-      <TextField testID="integration-name" label={tr('admin.name')} help={tr('admin.integrations.nameHelp')} value={name} onChangeText={setName} maxLength={60} />
-      <ScopePicker testID="integration-scope" scopes={scopes} value={chosen} onChange={setChosen} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Chip testID="integration-rudel-none" label={tr('admin.integrations.wholeClub')} selected={rudelId === null} onPress={() => setRudelId(null)} />
-        {rudel.map((r) => (
-          <Chip key={r.id} testID={`integration-rudel-${r.id}`} label={tr('admin.integrations.onlyName', { name: r.name })} selected={rudelId === r.id} onPress={() => setRudelId(r.id)} />
-        ))}
-      </View>
-      <Button
-        testID="integration-create"
-        label={tr('admin.create')}
-        disabled={busy || !name.trim()}
-        onPress={() =>
-          void onCreate({ name: name.trim(), scopes: chosen, rudel_id: rudelId }).then((r) => {
-            if (r) {
-              setName('');
-              setChosen([]);
-              setRudelId(null);
-            }
-          })
-        }
-      />
-    </Section>
+    <View style={[styles.box, { borderColor: t.divider }]}>
+      <Section title={tr('admin.integrations.new')} testID="integration-new">
+        <View style={{ gap: 12 }}>
+          <TextField testID="integration-name" label={tr('admin.name')} help={tr('admin.integrations.nameHelp')} value={name} onChangeText={setName} maxLength={60} />
+          <ScopePicker testID="integration-scope" scopes={scopes} value={chosen} onChange={setChosen} />
+          <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.area')}</Text>
+          <View style={[styles.row, { gap: 6 }]}>
+            <Chip testID="integration-rudel-none" label={tr('admin.integrations.wholeClub')} selected={rudelId === null} onPress={() => setRudelId(null)} />
+            {rudel.map((r) => (
+              <Chip key={r.id} testID={`integration-rudel-${r.id}`} label={tr('admin.integrations.onlyName', { name: r.name })} selected={rudelId === r.id} onPress={() => setRudelId(r.id)} />
+            ))}
+          </View>
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button
+              testID="integration-create"
+              label={tr('admin.create')}
+              disabled={busy || !name.trim()}
+              onPress={() =>
+                void onCreate({ name: name.trim(), scopes: chosen, rudel_id: rudelId }).then((r) => {
+                  if (r) {
+                    setName('');
+                    setChosen([]);
+                    setRudelId(null);
+                  }
+                })
+              }
+            />
+          </View>
+        </View>
+      </Section>
+    </View>
+  );
+}
+
+function SubHead({ children }: { children: string }) {
+  const t = useTheme();
+  return (
+    <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+      {children}
+    </Text>
   );
 }
 
@@ -311,6 +385,8 @@ function AccountCard({
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
+  // Aufgeklappt ist der Normalfall; zuklappen hilft bei vielen Konten (Entwurf: Konto als aufklappbare Fläche)
+  const [open, setOpen] = useState(true);
   const [days, setDays] = useState<30 | 90 | 365>(90);
   const [url, setUrl] = useState('');
   const [types, setTypes] = useState<string[]>([]);
@@ -319,60 +395,70 @@ function AccountCard({
   const rights = a.scopes.length ? a.scopes.join(', ') : tr('admin.integrations.noRights');
   const scope = a.rudel_name ? tr('admin.integrations.onlyGroup', { group: g.one, name: a.rudel_name }) : tr('admin.integrations.whole');
   return (
-    <Section
-      title={a.name}
-      testID={`account-${a.id}`}
-      action={a.disabled_at ? <StatusPill label={tr('admin.integrations.offPill')} color={t.danger} /> : <StatusPill label={tr('admin.integrations.onPill')} color={t.going} />}
-    >
-      <Text style={{ fontSize: FS.sm, color: t.muted }}>{rights + scope}</Text>
-      {secret ? <SecretBox s={secret} onDone={() => onSecret(null)} /> : null}
+    <View testID={`account-${a.id}`} style={[styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+      <Pressable
+        testID={`account-expand-${a.id}`}
+        onPress={() => setOpen(!open)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [styles.cardHead, pressed && { backgroundColor: t.surface2 }]}
+      >
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, gap: 2 }}>
+          <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{a.name}</Text>
+          <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{rights + scope}</Text>
+        </View>
+        {a.disabled_at ? <Tag label={tr('admin.integrations.offPill')} tone="signal" /> : <Tag label={tr('admin.integrations.onPill')} tone="chip" />}
+        <View style={open ? { transform: [{ rotate: '180deg' }] } : undefined}>
+          <ChevronDown size={20} color={t.muted} strokeWidth={2.2} />
+        </View>
+      </Pressable>
 
-      <Group>
-        {a.tokens.map((k) => (
-          <ListRow
-            key={k.id}
-            testID={`token-${k.id}`}
-            chevron={false}
-            title={`${k.prefix}…`}
-            subtitle={
-              k.revoked_at
-                ? tr('admin.integrations.revoked', { when: whenText(k.revoked_at, tr, locale) })
-                : tr('admin.integrations.tokenMeta', { until: whenText(k.expires_at, tr, locale), used: whenText(k.last_used_at, tr, locale), count: k.use_count })
-            }
-            trailing={
-              k.revoked_at ? null : (
-                <ConfirmButton testID={`token-revoke-${k.id}`} label={tr('admin.integrations.revoke')} confirm={tr('admin.integrations.revoke')} disabled={busy} onPress={() => void send('DELETE', `/tokens/${k.id}`)} />
-              )
-            }
-          />
-        ))}
-      </Group>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        {([30, 90, 365] as const).map((d) => (
-          <Chip key={d} label={tr('admin.integrations.days', { count: d })} selected={days === d} onPress={() => setDays(d)} />
-        ))}
-        <Button
-          testID={`token-create-${a.id}`}
-          label={live.length ? tr('admin.integrations.anotherToken') : tr('admin.integrations.newToken')}
-          disabled={busy}
-          onPress={() =>
-            void send<{ token: string }>('POST', `/accounts/${a.id}/tokens`, { days }).then((r) => r && onSecret({ accountId: a.id, kind: 'token', value: r.token }))
-          }
-        />
-      </View>
+      {open ? (
+        <View style={[styles.cardBody, { borderTopColor: t.divider }]}>
+          {secret ? <SecretBox s={secret} onDone={() => onSecret(null)} /> : null}
 
-      <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{tr('admin.integrations.webhooks')}</Text>
-      {a.webhooks.length ? (
-        <Group>
-          {a.webhooks.map((w) => (
-            <ListRow
-              key={w.id}
-              testID={`webhook-${w.id}`}
-              chevron={false}
-              title={w.url}
-              subtitle={[w.event_types.join(', '), w.failures ? tr('admin.integrations.failures', { count: w.failures }) : null, w.disabled_reason].filter(Boolean).join(' · ')}
-              trailing={
-                <View style={{ flexDirection: 'row', gap: 6 }}>
+          <View style={{ gap: 8 }}>
+            <SubHead>{tr('admin.integrations.tokens')}</SubHead>
+            {a.tokens.map((k) => (
+              <View key={k.id} testID={`token-${k.id}`} style={[styles.inner, { backgroundColor: t.bg }]}>
+                <Text style={{ fontSize: FS.sm + 1, color: k.revoked_at ? t.muted : t.text, fontFamily: MONO }}>{`${k.prefix}…`}</Text>
+                <Text style={{ flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0, fontSize: FS.sm, color: t.muted }}>
+                  {k.revoked_at
+                    ? tr('admin.integrations.revoked', { when: whenText(k.revoked_at, tr, locale) })
+                    : tr('admin.integrations.tokenMeta', { until: whenText(k.expires_at, tr, locale), used: whenText(k.last_used_at, tr, locale), count: k.use_count })}
+                </Text>
+                {k.revoked_at ? null : (
+                  <ConfirmButton testID={`token-revoke-${k.id}`} label={tr('admin.integrations.revoke')} confirm={tr('admin.integrations.revoke')} disabled={busy} onPress={() => void send('DELETE', `/tokens/${k.id}`)} />
+                )}
+              </View>
+            ))}
+            <View style={[styles.row, { gap: 6, alignItems: 'center' }]}>
+              <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.validFor')}</Text>
+              {([30, 90, 365] as const).map((d) => (
+                <Chip key={d} label={tr('admin.integrations.days', { count: d })} selected={days === d} onPress={() => setDays(d)} />
+              ))}
+              <Button
+                testID={`token-create-${a.id}`}
+                label={live.length ? tr('admin.integrations.anotherToken') : tr('admin.integrations.newToken')}
+                disabled={busy}
+                onPress={() =>
+                  void send<{ token: string }>('POST', `/accounts/${a.id}/tokens`, { days }).then((r) => r && onSecret({ accountId: a.id, kind: 'token', value: r.token }))
+                }
+              />
+            </View>
+          </View>
+
+          <View style={{ gap: 8 }}>
+            <SubHead>{tr('admin.integrations.webhooks')}</SubHead>
+            {a.webhooks.map((w) => (
+              <View key={w.id} testID={`webhook-${w.id}`} style={[styles.inner, { backgroundColor: t.bg }]}>
+                <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, gap: 2 }}>
+                  <Text style={{ fontSize: FS.sm + 1, color: t.text }}>{w.url}</Text>
+                  <Text style={{ fontSize: FS.sm, color: t.muted }}>{w.event_types.join(', ')}</Text>
+                  {w.failures ? <Text style={{ fontSize: FS.sm, color: t.signal }}>{tr('admin.integrations.failures', { count: w.failures })}</Text> : null}
+                  {w.disabled_reason ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{w.disabled_reason}</Text> : null}
+                </View>
+                <View style={[styles.row, { gap: 6 }]}>
                   <Button
                     kind="secondary"
                     label={w.disabled_at ? tr('admin.enable') : tr('admin.pause')}
@@ -381,48 +467,73 @@ function AccountCard({
                   />
                   <ConfirmButton testID={`webhook-delete-${w.id}`} label={tr('common.delete')} confirm={tr('common.delete')} disabled={busy} onPress={() => void send('DELETE', `/webhooks/${w.id}`)} />
                 </View>
-              }
-            />
-          ))}
-        </Group>
-      ) : null}
-      <TextField testID={`webhook-url-${a.id}`} label={tr('admin.address')} help={tr('admin.integrations.urlHelp')} value={url} onChangeText={setUrl} maxLength={1000} keyboardType="url" inputMode="url" autoCapitalize="none" autoCorrect={false} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {allowed.map((e) => (
-          <Chip
-            key={e.type}
-            testID={`webhook-type-${a.id}-${e.type}`}
-            label={e.label}
-            selected={types.includes(e.type)}
-            onPress={() => setTypes(types.includes(e.type) ? types.filter((x) => x !== e.type) : [...types, e.type])}
-          />
-        ))}
-      </View>
-      <Button
-        testID={`webhook-create-${a.id}`}
-        kind="secondary"
-        label={tr('admin.integrations.subscribe')}
-        disabled={busy || !url.startsWith('https://') || types.length === 0}
-        onPress={() =>
-          void send<{ secret: string }>('POST', `/accounts/${a.id}/webhooks`, { url: url.trim(), event_types: types }).then((r) => {
-            if (!r) return;
-            onSecret({ accountId: a.id, kind: 'secret', value: r.secret });
-            setUrl('');
-            setTypes([]);
-          })
-        }
-      />
+              </View>
+            ))}
+            <View style={[styles.dashed, { borderColor: t.border }]}>
+              <TextField testID={`webhook-url-${a.id}`} label={tr('admin.address')} help={tr('admin.integrations.urlHelp')} value={url} onChangeText={setUrl} maxLength={1000} placeholder="https://…" keyboardType="url" inputMode="url" autoCapitalize="none" autoCorrect={false} />
+              <View style={[styles.row, { gap: 6 }]}>
+                {allowed.map((e) => (
+                  <Chip
+                    key={e.type}
+                    testID={`webhook-type-${a.id}-${e.type}`}
+                    label={e.label}
+                    selected={types.includes(e.type)}
+                    onPress={() => setTypes(types.includes(e.type) ? types.filter((x) => x !== e.type) : [...types, e.type])}
+                  />
+                ))}
+              </View>
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Button
+                  testID={`webhook-create-${a.id}`}
+                  kind="secondary"
+                  label={tr('admin.integrations.subscribe')}
+                  disabled={busy || !url.startsWith('https://') || types.length === 0}
+                  onPress={() =>
+                    void send<{ secret: string }>('POST', `/accounts/${a.id}/webhooks`, { url: url.trim(), event_types: types }).then((r) => {
+                      if (!r) return;
+                      onSecret({ accountId: a.id, kind: 'secret', value: r.secret });
+                      setUrl('');
+                      setTypes([]);
+                    })
+                  }
+                />
+              </View>
+            </View>
+          </View>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button
-          testID={`account-toggle-${a.id}`}
-          kind="secondary"
-          label={a.disabled_at ? tr('admin.enable') : tr('admin.disable')}
-          disabled={busy}
-          onPress={() => void send('PATCH', `/accounts/${a.id}`, { disabled: !a.disabled_at })}
-        />
-        <ConfirmButton testID={`account-delete-${a.id}`} label={tr('admin.integrations.deleteAccount')} confirm={tr('admin.integrations.deleteForever')} disabled={busy} onPress={() => void send('DELETE', `/accounts/${a.id}`)} />
-      </View>
-    </Section>
+          <View style={[styles.row, styles.footer, { borderTopColor: t.divider }]}>
+            <Button
+              testID={`account-toggle-${a.id}`}
+              kind="secondary"
+              label={a.disabled_at ? tr('admin.enable') : tr('admin.disable')}
+              disabled={busy}
+              onPress={() => void send('PATCH', `/accounts/${a.id}`, { disabled: !a.disabled_at })}
+            />
+            <ConfirmButton testID={`account-delete-${a.id}`} label={tr('admin.integrations.deleteAccount')} confirm={tr('admin.integrations.deleteForever')} disabled={busy} onPress={() => void send('DELETE', `/accounts/${a.id}`)} />
+          </View>
+        </View>
+      ) : null}
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  secret: { padding: 16, borderRadius: RADIUS, borderWidth: 2, gap: 10 },
+  code: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS },
+  card: { borderRadius: RADIUS, overflow: 'hidden' },
+  cardHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
+  cardBody: { borderTopWidth: 1, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16, gap: 18 },
+  inner: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS },
+  dashed: { padding: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS, gap: 10 },
+  footer: { borderTopWidth: 1, paddingTop: 12 },
+  box: { padding: 16, borderWidth: 1, borderRadius: RADIUS, maxWidth: 760 },
+  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: RADIUS },
+  table: { borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' },
+  tr: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
+  colMain: { flex: 3, minWidth: 0 },
+  colWhen: { flex: 2, minWidth: 0 },
+  colNum: { width: 72 },
+  colAnswer: { flex: 2, minWidth: 0 },
+  colState: { width: 130 },
+});

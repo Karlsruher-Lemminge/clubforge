@@ -11,6 +11,12 @@
   "already": "Du hast das schon gemeldet. Den Stand siehst du im Profil unter „Meine Meldungen“.",
   "alreadyStatus": "Du hast das schon gemeldet ({status}). Den Stand siehst du im Profil unter „Meine Meldungen“.",
   "thanks": "Danke, die Meldung wird geprüft. Den Stand siehst du im Profil unter „Meine Meldungen“.",
+  "thanksTitle": "Danke, die Meldung wird geprüft",
+  "thanksHint": "Den Stand siehst du im Profil unter „Meine Meldungen“.",
+  "reasonLine": "Grund: {reason}.",
+  "myReports": "Meine Meldungen ansehen",
+  "reportAndBlock": "Melden und blockieren",
+  "commentPlaceholder": "Zusammenhang, der beim Prüfen hilft",
   "rejected": "Die Meldung wurde nicht angenommen: {text}",
   "stillBlocked": "{name} ist trotzdem blockiert.",
   "reject": {

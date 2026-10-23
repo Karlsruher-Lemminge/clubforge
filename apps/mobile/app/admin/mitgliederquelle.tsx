@@ -25,9 +25,10 @@ import { useTerms } from '../../src/clubs/branding';
 import { useIsClubAdmin, useMemberSearch } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
+import { AdminPage, BigNumber } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Button, Chip, DetailScreen, EmptyState, Group, ListRow, Loading, Section, Segmented, StatusPill, SwitchRow, Text, TextField } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { Button, Chip, Group, ListRow, Loading, Section, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
 
 const BASE = '/api/v1/admin/member-source';
 
@@ -167,18 +168,12 @@ export default function MemberSourceAdmin() {
       reset(s);
     }, tr('admin.ms.saved'));
 
-  if (!admin)
+  // AdminPage zeigt Personen ohne Recht nur den Hinweis; Fehler und Rückmeldung hat die Seite selbst (`ms-*`)
+  if (!admin || !state)
     return (
-      <DetailScreen testID="member-source-admin" title={tr('admin.ms.title')} back="/admin">
-        <EmptyState>{tr('admin.adminsOnly')}</EmptyState>
-      </DetailScreen>
-    );
-
-  if (!state)
-    return (
-      <DetailScreen testID="member-source-admin" title={tr('admin.ms.title')} back="/admin">
+      <AdminPage testID="member-source-admin" title={tr('admin.ms.title')}>
         {error ? <Text testID="ms-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : <Loading label={tr('common.loading')} />}
-      </DetailScreen>
+      </AdminPage>
     );
 
   const latestDry = state.runs.find((r) => r.can_apply);
@@ -187,17 +182,24 @@ export default function MemberSourceAdmin() {
   const dryLabel = tr('admin.ms.label.dry');
   const applyLabel = tr('admin.ms.label.apply');
   const syncLabel = tr('admin.ms.label.sync');
+  // Ablauf wie im Entwurf: Einrichten, Probelauf, Übernehmen und (nur easyVerein) stündlich; der Stand ergibt sich aus
+  // den Läufen, nicht aus einem eigenen Merker
+  const flow = [tr('admin.ms.flow.setup'), tr('admin.ms.flow.dry'), tr('admin.ms.flow.apply'), ...(state.kind === 'easyverein' ? [tr('admin.ms.flow.hourly')] : [])];
+  const applied = state.runs.some((r) => !r.dry_run && r.status === 'ok');
+  const step =
+    state.kind === 'none' ? 0 : state.enabled ? flow.length : applied ? (state.kind === 'easyverein' ? 3 : flow.length) : state.runs.some((r) => r.dry_run && r.status === 'ok') ? 2 : 1;
 
   return (
-    <DetailScreen
-      testID="member-source-admin"
-      title={tr('admin.ms.title')}
-      subtitle={tr('admin.ms.subtitle', { members: M.other, departments: D.other })}
-      back="/admin"
-    >
-      <View style={{ maxWidth: 820, gap: 20 }}>
-        {error ? <Text testID="ms-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
-        {done ? <Text testID="ms-done" style={{ fontSize: FS.sm, color: t.text }}>{done}</Text> : null}
+    <AdminPage testID="member-source-admin" title={tr('admin.ms.title')} subtitle={tr('admin.ms.subtitle', { members: M.other, departments: D.other })}>
+      <View style={{ gap: 24 }}>
+        {error || done ? (
+          <View accessibilityRole="alert" style={{ gap: 4 }}>
+            {error ? <Text testID="ms-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
+            {done ? <Text testID="ms-done" style={{ fontSize: FS.sm, color: t.text }}>{done}</Text> : null}
+          </View>
+        ) : null}
+
+        <Flow steps={flow} current={step} />
 
         <Section title={tr('admin.ms.source')} testID="ms-source">
           <Segmented
@@ -345,35 +347,51 @@ export default function MemberSourceAdmin() {
 
         {openRun ? <RunReport run={openRun} /> : null}
 
-        {state.runs.length ? (
-          <Section title={tr('admin.ms.runs')} testID="ms-runs">
-            <Group>
-              {state.runs.map((r) => (
-                <ListRow
-                  key={r.id}
-                  testID={`ms-run-${r.id}`}
-                  title={runTitle(r, tr, locale)}
-                  subtitle={r.error ?? runSummary(r.stats, locale)}
-                  trailing={<StatusPill label={runStatusLabel(r.status, tr)} color={r.status === 'ok' ? t.going : r.status === 'queued' || r.status === 'running' ? t.muted : t.danger} />}
-                  onPress={() => void act(() => showRun(r.id))}
-                />
-              ))}
-            </Group>
-          </Section>
-        ) : null}
-
-        <Section title={conflicts.length ? tr('admin.ms.conflictsCount', { count: conflicts.length }) : tr('admin.ms.conflicts')} testID="ms-conflicts">
-          {conflicts.length === 0 ? (
-            <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.ms.noConflicts')}</Text>
-          ) : (
-            conflicts.map((c) => <ConflictRow key={c.id} c={c} busy={busy} onResolve={(member, reason) => act(async () => {
-              await auth.apiSend('POST', `${BASE}/conflicts/${c.id}/resolve`, { member_id: member, reason });
-              await load();
-            }, tr('admin.ms.resolved'))} />)
-          )}
-        </Section>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
+          <View style={{ flexGrow: 1, flexBasis: 340, minWidth: 0 }}>
+            <Section title={conflicts.length ? tr('admin.ms.conflictsCount', { count: conflicts.length }) : tr('admin.ms.conflicts')} testID="ms-conflicts">
+              {conflicts.length === 0 ? (
+                <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.ms.noConflicts')}</Text>
+              ) : (
+                <View style={{ gap: 10 }}>
+                  {conflicts.map((c) => (
+                    <ConflictRow
+                      key={c.id}
+                      c={c}
+                      busy={busy}
+                      onResolve={(member, reason) =>
+                        act(async () => {
+                          await auth.apiSend('POST', `${BASE}/conflicts/${c.id}/resolve`, { member_id: member, reason });
+                          await load();
+                        }, tr('admin.ms.resolved'))
+                      }
+                    />
+                  ))}
+                </View>
+              )}
+            </Section>
+          </View>
+          {state.runs.length ? (
+            <View style={{ flexGrow: 1, flexBasis: 300, minWidth: 0 }}>
+              <Section title={tr('admin.ms.runs')} testID="ms-runs">
+                <Group>
+                  {state.runs.map((r) => (
+                    <ListRow
+                      key={r.id}
+                      testID={`ms-run-${r.id}`}
+                      title={runTitle(r, tr, locale)}
+                      subtitle={r.error ?? runSummary(r.stats, locale)}
+                      trailing={<Tag tone={r.status === 'ok' ? 'chip' : r.status === 'queued' || r.status === 'running' ? 'outline' : 'signal'} label={runStatusLabel(r.status, tr)} />}
+                      onPress={() => void act(() => showRun(r.id))}
+                    />
+                  ))}
+                </Group>
+              </Section>
+            </View>
+          ) : null}
+        </View>
       </View>
-    </DetailScreen>
+    </AdminPage>
   );
 }
 
@@ -396,6 +414,24 @@ function RunReport({ run }: { run: SyncRun }) {
   return (
     <Section title={tr(run.dry_run ? 'admin.ms.preview' : 'admin.ms.report', { when: whenUhr(run.created_at, tr, locale) })} testID="ms-report">
       <Text testID="ms-report-summary" style={{ fontSize: FS.md, color: t.text }}>{summary}</Text>
+      {s.records !== undefined ? (
+        <View testID="ms-report-stats" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {(
+            [
+              ['new', s.new, accentText(t)],
+              ['updated', s.updated, t.text],
+              ['deactivated', s.deactivated, t.signal],
+              ['reactivated', s.reactivated, t.muted],
+              ['conflicts', s.conflicts, t.signal],
+            ] as const
+          ).map(([key, n, color]) => (
+            <View key={key} style={{ flexGrow: 1, flexBasis: 110, gap: 2, padding: 12, borderRadius: RADIUS, backgroundColor: t.surface }}>
+              <BigNumber value={n ?? 0} size={34} color={n ? color : t.muted} />
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr(`admin.ms.statLabel.${key}`)}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {run.error ? <Text testID="ms-report-error" style={{ fontSize: FS.sm, color: t.danger }}>{run.error}</Text> : null}
       {s.would_abort && run.dry_run ? (
         <Text testID="ms-report-guard" style={{ fontSize: FS.sm, color: t.danger }}>
@@ -431,7 +467,7 @@ function RunReport({ run }: { run: SyncRun }) {
                     .filter(([k]) => k !== 'status')
                     .map(([k, [a, b]]) => `${tr(`admin.ms.field.${k}`, undefined, k)}: ${op === 'new' ? fmtReportValue(b, locale) : `${fmtReportValue(a, locale)} → ${fmtReportValue(b, locale)}`}`)
                     .join(' · ')}
-                  trailing={<StatusPill label={opLabel} color={op === 'deactivate' ? t.danger : op === 'new' ? t.going : t.muted} />}
+                  trailing={<Tag label={opLabel} tone={op === 'deactivate' ? 'signal' : op === 'new' ? 'chip' : 'muted'} />}
                 />
               ))}
             </Group>
@@ -483,7 +519,7 @@ function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; o
   const when = whenUhr(c.first_seen_at, tr, locale);
   const subtitle = names ? tr('admin.ms.sinceMembers', { detail, members: names, when }) : tr('admin.ms.since', { detail, when });
   return (
-    <View style={{ gap: 8, borderBottomWidth: 1, borderColor: t.border, paddingBottom: 12 }} testID={`ms-conflict-${c.id}`}>
+    <View style={{ gap: 8, borderRadius: RADIUS, backgroundColor: t.surface, paddingBottom: open ? 14 : 0 }} testID={`ms-conflict-${c.id}`}>
       <ListRow
         chevron={false}
         title={tr(`admin.ms.kindLabel.${c.kind}`)}
@@ -491,7 +527,7 @@ function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; o
         trailing={c.resolvable ? <Button testID={`ms-conflict-open-${c.id}`} kind="secondary" label={tr('admin.ms.assign')} onPress={() => setOpen(!open)} /> : undefined}
       />
       {open ? (
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: 8, paddingHorizontal: 14 }}>
           <TextField testID={`ms-conflict-search-${c.id}`} label={tr('admin.ms.searchMember', { member: M.one })} value={search} onChangeText={setSearch} maxLength={80} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {(search.trim().length >= 2 ? found.slice(0, 8) : []).map((m) => (
@@ -507,6 +543,25 @@ function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; o
           />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** Ablauf der Einrichtung als Leiste (Entwurf: Balken je Schritt, der aktuelle in der Akzentfarbe). */
+function Flow({ steps, current }: { steps: string[]; current: number }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <View testID="ms-flow" accessibilityLabel={tr('admin.ms.flow.label')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {steps.map((label, i) => {
+        const color = i === current ? accentText(t) : i < current ? t.text : t.faint;
+        return (
+          <View key={label} style={{ flexGrow: 1, flexBasis: 120, gap: 6 }} accessibilityState={{ selected: i === current }}>
+            <View style={{ height: 4, borderRadius: 1, backgroundColor: i === current ? accentText(t) : i < current ? t.text : t.divider }} />
+            <Text style={{ fontSize: FS.sm + 1, fontWeight: '700', color }}>{`${i + 1}  ${label}`}</Text>
+          </View>
+        );
+      })}
     </View>
   );
 }

@@ -11,6 +11,12 @@
   "already": "You already reported this. You can see the status in your profile under “My reports”.",
   "alreadyStatus": "You already reported this ({status}). You can see the status in your profile under “My reports”.",
   "thanks": "Thanks, the report will be reviewed. You can see the status in your profile under “My reports”.",
+  "thanksTitle": "Thanks, the report will be reviewed",
+  "thanksHint": "You can follow it in your profile under “My reports”.",
+  "reasonLine": "Reason: {reason}.",
+  "myReports": "View my reports",
+  "reportAndBlock": "Report and block",
+  "commentPlaceholder": "Context that helps with the review",
   "rejected": "The report was not accepted: {text}",
   "stillBlocked": "{name} is still blocked.",
   "reject": {

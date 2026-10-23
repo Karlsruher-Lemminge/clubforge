@@ -6,15 +6,16 @@
  */
 import { type AdminDeletionRequest, dateLocale, fmtDay, memberState } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useAllTerms } from '../../src/club-config';
 import { useIsClubAdmin } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { FS } from '../../src/ui/fonts';
-import { Button, DetailScreen, Group, Loading, Segmented, StatusPill, Text, TextField } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { FAMILY, FS } from '../../src/ui/fonts';
+import { AdminPage } from '../../src/ui/admin';
+import { Avatar, Button, Loading, Segmented, Tag, Text, TextField } from '../../src/ui/kit';
+import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
 
 export default function DeletionRequests() {
   const t = useTheme();
@@ -45,46 +46,55 @@ export default function DeletionRequests() {
     if (admin) void load();
   }, [admin, load]);
 
-  if (!admin) {
-    return (
-      <DetailScreen testID="deletion-admin" title={tr('admin.home.deletions')} back="/admin">
-        <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.adminsOnly')}</Text>
-      </DetailScreen>
-    );
-  }
+  const steps = [tr('admin.deletion.steps.request'), tr('admin.deletion.steps.remove', { members: M.other }), tr('admin.deletion.steps.block'), tr('admin.deletion.steps.anonymize')];
   return (
-    <DetailScreen testID="deletion-admin" title={tr('admin.home.deletions')} back="/admin">
-      <View style={{ maxWidth: 820, gap: 16 }}>
-        <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('admin.deletion.intro', { members: M.other })}</Text>
-        <Segmented
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { key: 'open', label: tr('admin.deletion.open'), testID: 'deletion-filter-open' },
-            { key: 'all', label: tr('admin.deletion.all'), testID: 'deletion-filter-all' },
-          ]}
-        />
-        {error ? (
-          <Text accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>
-            {error}
-          </Text>
-        ) : null}
-        {rows === null ? (
-          <Loading label={tr('common.loading')} />
-        ) : !rows.length ? (
-          <Text testID="deletion-empty" style={{ fontSize: FS.sm, color: t.muted }}>
+    <AdminPage testID="deletion-admin" title={tr('admin.home.deletions')}>
+      <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{tr('admin.deletion.intro', { members: M.other })}</Text>
+      {/* Ablauf einer Löschung in vier Schritten (Entwurf „Startblock“): am Desktop nebeneinander, am Handy zu zweit */}
+      <View accessibilityRole="list" accessibilityLabel={tr('admin.deletion.steps.label')} style={styles.steps}>
+        {steps.map((s, i) => (
+          <View key={i} accessibilityRole={'listitem' as never} style={[styles.step, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, lineHeight: 26, color: accentText(t) }}>{i + 1}</Text>
+            <Text style={{ fontSize: FS.sm + 1, color: t.text, lineHeight: 20 }}>{s}</Text>
+          </View>
+        ))}
+      </View>
+      <Segmented
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { key: 'open', label: tr('admin.deletion.open'), testID: 'deletion-filter-open' },
+          { key: 'all', label: tr('admin.deletion.all'), testID: 'deletion-filter-all' },
+        ]}
+      />
+      {error ? (
+        <Text accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>
+          {error}
+        </Text>
+      ) : null}
+      {rows === null ? (
+        <Loading label={tr('common.loading')} />
+      ) : !rows.length ? (
+        <View style={[styles.empty, { borderColor: t.border }]}>
+          <Text testID="deletion-empty" style={{ fontSize: FS.md, color: t.muted }}>
             {filter === 'open' ? tr('admin.deletion.emptyOpen') : tr('admin.deletion.empty')}
           </Text>
-        ) : (
-          <View testID="deletion-list" style={{ gap: 12 }}>
-            {rows.map((r) => (
-              <RequestCard key={r.id} r={r} onDone={load} />
-            ))}
-          </View>
-        )}
-      </View>
-    </DetailScreen>
+        </View>
+      ) : (
+        <View testID="deletion-list" style={{ gap: 10 }}>
+          {rows.map((r) => (
+            <RequestCard key={r.id} r={r} onDone={load} />
+          ))}
+        </View>
+      )}
+      <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>{tr('admin.deletion.footer')}</Text>
+    </AdminPage>
   );
+}
+
+function stateTone(r: AdminDeletionRequest): 'chip' | 'muted' | 'outline' {
+  if (r.anonymized_at) return 'chip';
+  return r.member_status === 'active' ? 'muted' : 'outline';
 }
 
 function RequestCard({ r, onDone }: { r: AdminDeletionRequest; onDone: () => void }) {
@@ -107,34 +117,51 @@ function RequestCard({ r, onDone }: { r: AdminDeletionRequest; onDone: () => voi
       setBusy(false);
     }
   };
-  const requested = tr('admin.deletion.requested', { day: fmtDay(r.created_at, dl), state: memberState(r, locale) });
+  const doneText = r.done_at
+    ? r.admin_note
+      ? tr('admin.deletion.doneNote', { day: fmtDay(r.done_at, dl), note: r.admin_note })
+      : tr('admin.deletion.doneAt', { day: fmtDay(r.done_at, dl) })
+    : null;
   return (
-    <Group testID={`deletion-request-${r.id}`} style={{ padding: 14, gap: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text, flex: 1 }}>
-          {r.name}
-          {r.external_id ? <Text style={{ fontSize: FS.sm, color: t.muted }}> · {r.external_id}</Text> : null}
-        </Text>
-        <StatusPill label={tr(`admin.deletion.status.${r.status}`)} color={r.status === 'open' ? t.danger : t.muted} />
+    <View testID={`deletion-request-${r.id}`} style={[styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+      <View style={styles.head}>
+        <Avatar name={r.name} size={44} />
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 0, gap: 2 }}>
+          <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
+            {r.name}
+            {r.external_id ? <Text style={{ fontSize: FS.sm, fontWeight: '400', color: t.muted }}> · {r.external_id}</Text> : null}
+          </Text>
+          <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.deletion.requestedOn', { day: fmtDay(r.created_at, dl) })}</Text>
+          {r.erase_messages ? <Text style={{ fontSize: FS.sm + 1, color: t.text }}>{tr('admin.deletion.eraseWish')}</Text> : null}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Tag label={memberState(r, locale)} tone={stateTone(r)} />
+          <Tag label={tr(`admin.deletion.status.${r.status}`)} tone={r.status === 'open' ? 'signal' : r.status === 'done' ? 'chip' : 'muted'} />
+        </View>
       </View>
-      <Text style={{ fontSize: FS.sm, color: t.muted }}>
-        {requested}
-        {r.erase_messages ? tr('admin.deletion.erase') : ''}
-      </Text>
-      {r.note ? <Text style={{ fontSize: FS.md, color: t.text }}>„{r.note}“</Text> : null}
+      {r.note ? <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('admin.deletion.quote', { note: r.note })}</Text> : null}
       {r.status === 'open' ? (
-        <View style={{ gap: 8 }}>
-          <TextField testID="deletion-note" label={tr('admin.deletion.note')} value={note} onChangeText={setNote} maxLength={1000} />
+        <View style={[styles.actions, { borderTopColor: t.divider }]}>
+          <View style={{ flexGrow: 1, flexBasis: 260, minWidth: 0 }}>
+            <TextField testID="deletion-note" label={tr('admin.deletion.note')} value={note} onChangeText={setNote} maxLength={1000} />
+          </View>
           <Button testID="deletion-done" label={tr('admin.deletion.done')} disabled={busy} onPress={() => void done()} />
         </View>
-      ) : r.done_at ? (
-        <Text style={{ fontSize: FS.sm, color: t.muted }}>
-          {r.admin_note
-            ? tr('admin.deletion.doneNote', { day: fmtDay(r.done_at, dl), note: r.admin_note })
-            : tr('admin.deletion.doneAt', { day: fmtDay(r.done_at, dl) })}
-        </Text>
+      ) : doneText ? (
+        <View style={[styles.actions, { borderTopColor: t.divider }]}>
+          <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{doneText}</Text>
+        </View>
       ) : null}
       {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
-    </Group>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  steps: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  step: { flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 130, padding: 12, borderRadius: RADIUS, gap: 4 },
+  empty: { padding: 20, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS },
+  card: { padding: 16, borderRadius: RADIUS, gap: 10 },
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 10, borderTopWidth: 1, paddingTop: 12 },
+});

@@ -5,14 +5,15 @@
  */
 import { dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Button, Card, Chip, Segmented, Text } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { ChevronDown } from '../../src/ui/icons';
+import { Button, Chip, Segmented, Tag, Text } from '../../src/ui/kit';
+import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Entry {
   id: string;
@@ -79,14 +80,13 @@ function actionLabel(action: string, tr: Tr): string {
 
 export default function AdminAudit() {
   const t = useTheme();
-  const { t: tr, locale } = useI18n();
+  const { t: tr } = useI18n();
   const { auth } = useSession();
   const a = useAdminAction();
   const [area, setArea] = useState('');
   const [span, setSpan] = useState<Span>('d30');
   const [page, setPage] = useState<Page | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const dl = dateLocale(locale);
 
   const load = useCallback(
     (offset: number) => {
@@ -105,46 +105,106 @@ export default function AdminAudit() {
   const areas = [...new Set((page?.actions ?? []).map((x) => x.split('.')[0]))];
   return (
     <AdminPage testID="admin-audit" title={tr('admin.home.audit')} subtitle={tr('admin.audit.subtitle')} action={a}>
-      <Segmented
-        options={[
-          { key: 'd7', label: tr('admin.audit.span.d7') },
-          { key: 'd30', label: tr('admin.audit.span.d30') },
-          { key: 'y1', label: tr('admin.audit.span.y1') },
-          { key: 'all', label: tr('admin.audit.span.all') },
-        ]}
-        value={span}
-        onChange={setSpan}
-      />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        <Chip testID="audit-area-all" label={tr('admin.audit.allAreas')} selected={!area} onPress={() => setArea('')} />
-        {areas.map((x) => (
-          <Chip key={x} testID={`audit-area-${x}`} label={tr(`admin.audit.area.${x}`, undefined, x)} selected={area === x} onPress={() => setArea(area === x ? '' : x)} />
-        ))}
+      <View style={{ gap: 12 }}>
+        <Segmented
+          options={[
+            { key: 'd7', label: tr('admin.audit.span.d7') },
+            { key: 'd30', label: tr('admin.audit.span.d30') },
+            { key: 'y1', label: tr('admin.audit.span.y1') },
+            { key: 'all', label: tr('admin.audit.span.all') },
+          ]}
+          value={span}
+          onChange={setSpan}
+        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Chip testID="audit-area-all" label={tr('admin.audit.allAreas')} selected={!area} onPress={() => setArea('')} />
+          {areas.map((x) => (
+            <Chip key={x} testID={`audit-area-${x}`} label={tr(`admin.audit.area.${x}`, undefined, x)} selected={area === x} onPress={() => setArea(area === x ? '' : x)} />
+          ))}
+        </View>
       </View>
-      {page ? <Hint>{tr('common.items', { count: page.total })}</Hint> : null}
-      {page?.entries.map((e) => (
-        <Card key={e.id} testID={`audit-${e.id}`} onPress={() => setOpen(open === e.id ? null : e.id)}>
-          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{actionLabel(e.action, tr)}</Text>
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>
-            {[tr('admin.when', { day: fmtDay(e.at, dl), time: fmtTime(e.at, dl) }), e.actor_name ?? (e.actor_id ? tr('admin.unknown') : tr('admin.system')), e.note].filter(Boolean).join(' · ')}
-          </Text>
-          {open === e.id ? (
-            <View style={{ gap: 4, marginTop: 6 }}>
-              {changes(e.before, e.after, tr, locale).map((c) => (
-                <Text key={c.key} testID={`audit-change-${c.key}`} style={{ fontSize: FS.sm, color: t.text }}>
-                  {`${c.label}: ${c.from} → ${c.to}`}
-                </Text>
-              ))}
-            </View>
-          ) : null}
-        </Card>
-      ))}
-      {page && page.entries.length < page.total ? (
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Button testID="audit-more" kind="secondary" label={tr('admin.audit.more')} disabled={a.busy} onPress={() => load(page.entries.length)} />
+      {page ? <Hint testID="audit-count">{tr('admin.audit.count', { count: page.total })}</Hint> : null}
+      {page && page.entries.length === 0 ? (
+        <View testID="audit-empty" style={[styles.empty, { borderColor: t.border }]}>
+          <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.audit.empty')}</Text>
         </View>
       ) : null}
-      <Hint>{tr('admin.audit.keep')}</Hint>
+      <View style={{ gap: 6 }}>
+        {page?.entries.map((e) => (
+          <AuditRow key={e.id} e={e} open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)} />
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+        {page && page.entries.length < page.total ? (
+          <Button testID="audit-more" kind="secondary" label={tr('admin.audit.more')} disabled={a.busy} onPress={() => load(page.entries.length)} />
+        ) : null}
+        <Hint>{tr('admin.audit.keep')}</Hint>
+      </View>
     </AdminPage>
   );
 }
+
+/** Ein Eintrag: Zeitpunkt, Aktion, Bereich und Person; aufgeklappt die Felder vorher und nachher (Entwurf „Startblock“). */
+function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: () => void }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const dl = dateLocale(locale);
+  const area = e.action.split('.')[0];
+  const actor = e.actor_name ?? (e.actor_id ? tr('admin.unknown') : tr('admin.system'));
+  const list = open ? changes(e.before, e.after, tr, locale) : [];
+  return (
+    <View testID={`audit-${e.id}`} style={[styles.entry, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+      <Pressable
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [styles.head, pressed && { backgroundColor: t.surface2 }]}
+      >
+        <View style={{ width: 96, flexShrink: 0 }}>
+          <Text style={{ fontSize: FS.sm + 1, fontWeight: '700', color: t.text, fontVariant: ['tabular-nums'] }}>{fmtDay(e.at, dl)}</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted, fontVariant: ['tabular-nums'] }}>{tr('admin.audit.time', { time: fmtTime(e.at, dl) })}</Text>
+        </View>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 0, gap: 2 }}>
+          <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{actionLabel(e.action, tr)}</Text>
+          {e.note ? <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{e.note}</Text> : null}
+        </View>
+        <Tag label={tr(`admin.audit.area.${area}`, undefined, area)} tone="muted" />
+        <Text numberOfLines={1} style={{ fontSize: FS.sm + 1, color: t.text, maxWidth: 160 }}>{actor}</Text>
+        <View style={open ? { transform: [{ rotate: '180deg' }] } : undefined}>
+          <ChevronDown size={18} color={t.muted} strokeWidth={2.2} />
+        </View>
+      </Pressable>
+      {open ? (
+        <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}>
+          {list.length ? (
+            <View>
+              <View style={styles.diffRow}>
+                <Text style={[styles.field, { color: t.muted, fontSize: FS.sm }]}>{tr('admin.audit.colField')}</Text>
+                <Text style={[styles.value, { color: t.muted, fontSize: FS.sm }]}>{tr('admin.audit.colBefore')}</Text>
+                <Text style={[styles.value, { color: t.muted, fontSize: FS.sm }]}>{tr('admin.audit.colAfter')}</Text>
+              </View>
+              {list.map((c) => (
+                <View key={c.key} testID={`audit-change-${c.key}`} style={[styles.diffRow, { borderTopWidth: 1, borderTopColor: t.divider }]}>
+                  <Text style={[styles.field, { color: t.muted, fontSize: FS.sm + 1 }]}>{c.label}</Text>
+                  <Text style={[styles.value, { color: t.muted, fontSize: FS.sm + 1, textDecorationLine: c.from === '–' ? 'none' : 'line-through' }]}>{c.from}</Text>
+                  <Text style={[styles.value, { color: accentText(t), fontSize: FS.sm + 1, fontWeight: '700' }]}>{c.to}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.audit.noChanges')}</Text>
+          )}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  entry: { borderRadius: RADIUS, overflow: 'hidden' },
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, paddingVertical: 12, paddingHorizontal: 14, minHeight: 56 },
+  diffRow: { flexDirection: 'row', gap: 10, paddingVertical: 8 },
+  field: { width: '30%', flexShrink: 0 },
+  value: { flex: 1, minWidth: 0 },
+  empty: { padding: 20, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS },
+});

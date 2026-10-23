@@ -29,11 +29,30 @@
   "singleAdmin": "Only one person manages the club. Reports against them then have nobody to review them. We recommend at least two club admins.",
   "uploadWeb": "Upload on the web.",
   "resetStart": "Reset to the starting values",
+  "nav": {
+    "label": "Admin areas",
+    "overview": "Overview"
+  },
   "home": {
+    "brandTitle": "Club and brand",
+    "structure": "Structure",
+    "structureHelp": "Assign {departments}, club roles, and {groups}",
+    "people": "Members and moderation",
+    "operations": "Operations",
+    "waiting": "Waiting for you",
+    "all": "All areas",
+    "recent": "Recently changed",
+    "recentAll": "Full audit log",
+    "sourceOpen": "Open",
+    "sourceConflictsOpen": "Review conflicts",
+    "stat": {
+      "reports": { "one": "Open report", "other": "Open reports" },
+      "deletions": { "one": "Open deletion request", "other": "Open deletion requests" },
+      "conflicts": { "one": "Conflict in the source", "other": "Conflicts in the source" }
+    },
     "subtitle": "Only for club admins. Changes apply immediately on every device.",
     "setup": "Set up the club",
-    "brand": "Name, colors, logo, and terms",
-    "brandSub": "for example “team” instead of “group”",
+    "brand": "Name, colors, logos, font, and terms",
     "modules": "Modules",
     "modulesSub": "Turn features on and off, for example rides or polls",
     "content": "Info pages and links",
@@ -42,10 +61,7 @@
     "defaultsSub": "For new {events} and for notifications",
     "profile": "Profile and sports",
     "profileSub": "Profile fields on offer and the choice of sports",
-    "manage": "Manage",
     "membersSub": "Search, roles, club admin, sessions, block",
-    "structureTitle": "{departments}, roles, and {groups}",
-    "structureSub": "Rename, sort, assign",
     "places": "Places",
     "placesSub": "Club places for {events} and rides",
     "searchSub": "Synonyms and reindexing",
@@ -77,20 +93,23 @@
     }
   },
   "modules": {
+    "stateOn": "On",
+    "stateOff": "Off",
+    "stateUnavailable": "Not available",
+    "unavailableNote": "Not available on this server: no file storage (S3) is set up. Your technical team can add it.",
     "subtitle": "Turn features on and off for the whole club",
     "keep": "Turning a feature off deletes nothing. The app hides it and the server stops accepting new entries. Existing data (for example rides, direct messages, directory details) stays saved and keeps syncing to devices; after you turn it on again, it is visible once more.",
-    "unavailable": "{help}. Not available on this server: no file storage (S3) is set up.",
     "item": {
-      "rides": { "label": "Rides", "help": "Offer rides to events and join them" },
-      "polls": { "label": "Polls", "help": "Polls and finding a time in conversations" },
-      "news": { "label": "News", "help": "Announcements to the club or to groups" },
-      "attachments": { "label": "Attachments", "help": "Images and files in messages" },
-      "guests": { "label": "Guests", "help": "“+ guest” when you RSVP" },
-      "direct_messages": { "label": "Direct messages", "help": "New conversations between members" },
-      "directory": { "label": "Directory", "help": "Member list with profiles" },
-      "ical": { "label": "Calendar subscription", "help": "Subscribe to events in your own calendar" },
-      "integrations": { "label": "Integrations", "help": "External tools with service accounts, webhooks, and their own cards (off by default)" },
-      "gcal": { "label": "Google Calendar", "help": "Copy events into the club’s Google calendars. Turning this off leaves what was already copied in Google; remove everything from Google first" }
+      "rides": { "label": "Rides", "help": "Offer rides to events and join them", "off": "The app hides rides. Existing rides and ride chats stay stored." },
+      "polls": { "label": "Polls", "help": "Polls and finding a time in conversations", "off": "No new polls. Existing ones remain visible as messages." },
+      "news": { "label": "News", "help": "Announcements to the club or to groups", "off": "The news section disappears. Existing news stays stored." },
+      "attachments": { "label": "Attachments", "help": "Images and files in messages", "off": "No new attachments. Existing files remain." },
+      "guests": { "label": "Guests", "help": "“+ guest” when you RSVP", "off": "RSVPs without guests. Guests already added stay." },
+      "direct_messages": { "label": "Direct messages", "help": "New conversations between members", "off": "Nobody can start new direct chats. Existing ones stay readable." },
+      "directory": { "label": "Directory", "help": "Member list with profiles", "off": "The directory disappears. Profiles remain on messages and participant lists." },
+      "ical": { "label": "Calendar subscription", "help": "Subscribe to events in your own calendar", "off": "Existing subscription addresses no longer deliver events." },
+      "integrations": { "label": "Integrations", "help": "External tools with service accounts, webhooks, and their own cards (off by default)", "off": "Tokens and webhooks are paused, nothing is deleted." },
+      "gcal": { "label": "Google Calendar", "help": "Copy events into the club’s Google calendars. Turning this off leaves what was already copied in Google; remove everything from Google first", "off": "Whatever was already transferred stays in Google." }
     }
   },
   "content": {
@@ -103,12 +122,34 @@
     "savedPages": "Info pages saved.",
     "links": "Links",
     "https": "Please enter an address that starts with https://.",
-    "removeLink": "Remove link",
     "addLink": "Add link",
     "saveLinks": "Save links",
-    "savedLinks": "Links saved."
+    "savedLinks": "Links saved.",
+    "pageCount": "{count} of {max} pages",
+    "noPages": "No info page yet.",
+    "untitled": "Untitled",
+    "words": { "one": "1 word", "other": "{count} words" },
+    "titleMissing": "Every page needs a title.",
+    "bodyLabel": "Text in Markdown",
+    "preview": "Preview, as members see it",
+    "linksHint": "Open in the browser. Only addresses with https://.",
+    "removeLinkNamed": "Remove {name}"
   },
   "places": {
+    "filterActive": "Offered",
+    "filterArchived": "Archived",
+    "filterAll": "All",
+    "colName": "Name and address",
+    "colMap": "Map",
+    "noAddress": "No address",
+    "onMap": "On the map",
+    "noCoords": "No coordinates",
+    "editNamed": "Edit {name}",
+    "newTitle": "New place",
+    "editTitle": "Edit place",
+    "coordsHint": "With coordinates the app shows the place on the map and opens navigation.",
+    "none": "No places yet.",
+    "noneArchived": "No archived places.",
     "saved": "Place saved.",
     "lat": "Latitude (optional)",
     "lon": "Longitude (optional)",
@@ -120,6 +161,10 @@
     "hint": "Archived places are no longer offered for new {events}."
   },
   "profile": {
+    "removeNamed": "Remove {name}",
+    "preview": "What a profile looks like",
+    "previewEmpty": "No field switched on: profiles only show name and picture.",
+    "saveNote": "Applies to all profiles immediately and is recorded in the audit log.",
     "subtitle": "What {members} can put on their profile",
     "fields": "Fields on offer",
     "disciplinesHint": "“Disciplines” only appears when sports are listed below.",
@@ -141,6 +186,10 @@
     "disciplines": "Disciplines"
   },
   "structure": {
+    "orderHint": "The order applies to the {groups} overview and the directory.",
+    "autoGroup": "Department {group}, filled from the source",
+    "edit": "Edit",
+    "close": "Close",
     "nameOf": "Name of {gen}",
     "orderSaved": "Order saved.",
     "newDept": "New {one}",
@@ -166,8 +215,38 @@
     "rolesHint": "You assign roles under “{members}”."
   },
   "club": {
-    "title": "Club",
-    "subtitle": "The club’s name, colors, logos, and terms",
+    "code": "Color code",
+    "codeOf": "{label}, color code",
+    "ratioOk": "Readable, {ratio} : 1",
+    "ratioLow": "Will be adjusted, {ratio} : 1",
+    "ratioHint": "The values on the right show the contrast before adjustment (main, dark, and signal color against white, accent against the dark color). The target is at least 4.5 : 1.",
+    "preview": "Preview",
+    "previewBoth": "Dark above, light below. Members choose the appearance themselves; the club colors stay in each.",
+    "previewDark": "The app appears dark for everyone.",
+    "previewLight": "The app appears light for everyone.",
+    "previewEvent": "Running group",
+    "previewPlace": "Meeting point at the sports ground",
+    "previewRsvp": "RSVP",
+    "previewSpots": "14 of 16 spots",
+    "font": "Font",
+    "fontPair": "{heading} and {body}",
+    "fontDefault": "{name} (default)",
+    "fontSampleTitle": "06:30 Swim practice",
+    "fontSampleText": "Lane 3 is reserved for us again tomorrow. Please bring fins.",
+    "fontHint": "Headings and numbers use the first font, text the second. “Easy to read” replaces both on the person’s device.",
+    "scheme": "Color scheme",
+    "schemeChoice": "Members choose (light, dark, or system)",
+    "schemeDark": "Always dark",
+    "schemeLight": "Always light",
+    "schemeHint": "With “Always dark” or “Always light” the app hides the appearance choice. “Easy to read” (larger text, more contrast) stays available to everyone.",
+    "brandSave": "Save brand",
+    "auditNote": "Every change is recorded in the audit log, with the state before and after.",
+    "fileChoose": "Choose file",
+    "fileOther": "Choose another file",
+    "termWhat": "For",
+    "genderTitle": "Gender",
+    "title": "Club and brand",
+    "subtitle": "Name, colors, font, logos, and terms. Applies in the app and on the web for everyone as soon as you save.",
     "colors": "Name and colors",
     "clubName": "Club name",
     "short": "Short name",
@@ -214,6 +293,9 @@
     "topic": "Topic"
   },
   "members": {
+    "statusTitle": "Status",
+    "lastLoginTitle": "Last signed in",
+    "noRoles": "None",
     "subtitle": "Search, roles, club admin, sessions, and block",
     "search": "Search",
     "searchPlaceholder": "Name or email",
@@ -270,7 +352,9 @@
     "last": "Last reindexed: {day}, {time}{actor}{ms}",
     "actor": " ({name})",
     "ms": ", {ms} ms",
-    "never": "Never reindexed."
+    "never": "Never reindexed.",
+    "intro": "Synonyms widen every search: with the line “bike, bicycle, cycling”, “bike” also finds “Bicycle”.",
+    "count": { "one": "1 line with {words} words", "other": "{count} lines with {words} words" }
   },
   "audit": {
     "subtitle": "Who changed what, and when",
@@ -394,7 +478,14 @@
       "no_violation": "no violation",
       "violation": "violation",
       "removed": "removed"
-    }
+    },
+    "count": { "one": "1 entry", "other": "{count} entries, newest first" },
+    "empty": "No entries in this selection.",
+    "time": "{time}",
+    "colField": "Field",
+    "colBefore": "Before",
+    "colAfter": "After",
+    "noChanges": "No fields changed."
   },
   "maintenance": {
     "subtitle": "Every device gets maintenance windows and notices by sync beforehand and shows them even without a connection.",
@@ -433,7 +524,10 @@
     "setNotice": "Set notice",
     "noticeSet": "Notice set.",
     "noticeUntil": "{level}, until {when}",
-    "noticeRemoved": "Notice removed."
+    "noticeRemoved": "Notice removed.",
+    "visible": "Visible",
+    "noNotice": "No notice visible.",
+    "noticeNoExpiry": "{level}, no expiry"
   },
   "reports": {
     "title": "Reports",
@@ -442,7 +536,17 @@
     "contact": "Contact for questions",
     "version": "Version {version}",
     "savedVersion": "Saved as version {version}: everyone confirms the new text.",
-    "unchanged": "No change, version {version} stays."
+    "unchanged": "No change, version {version} stays.",
+    "subtitle": "Reported content from the whole club. {compound} admins only see reports from the {groups} they manage; anything left there escalates here.",
+    "by": { "message": "Message by {name}", "news_post": "News by {name}", "attachment": "Attachment by {name}" },
+    "quote": "“{text}”",
+    "ageNow": "< 1 h",
+    "ageHours": { "one": "1 h", "other": "{count} h" },
+    "ageDays": { "one": "1 d", "other": "{count} d" },
+    "statPending": { "one": "waiting for a decision", "other": "waiting for a decision" },
+    "statEscalated": { "one": "escalated", "other": "escalated" },
+    "statOldest": "the oldest has been waiting",
+    "willBump": "Changed text becomes version {version}. All members then confirm the new text."
   },
   "deletion": {
     "intro": "{members} ask here to delete their account and data. Remove the person in the member system; the next sync locks access, and 30 days later the server anonymizes them. With “message contents”, their message texts are deleted too. Then mark the request as done.",
@@ -450,8 +554,6 @@
     "all": "All",
     "emptyOpen": "No open deletion requests.",
     "empty": "No deletion requests.",
-    "requested": "Filed on {day} · {state}",
-    "erase": " · also delete message contents",
     "note": "Note (optional)",
     "done": "Mark as done",
     "doneAt": "Done on {day}",
@@ -462,9 +564,30 @@
       "active": "still a member",
       "leftFrom": "left, anonymized from {day}",
       "left": "left"
-    }
+    },
+    "steps": {
+      "label": "How a deletion works",
+      "request": "The person files the request in the app",
+      "remove": "You remove them in the member system",
+      "block": "The next sync locks access",
+      "anonymize": "Anonymized after 30 days"
+    },
+    "footer": "New requests go to the bell and by email to all club admins. “Done” is recorded in the audit log.",
+    "requestedOn": "Filed on {day}",
+    "eraseWish": "Also wants message contents deleted",
+    "quote": "“{note}”"
   },
   "defaults": {
+    "subtitle": "Presets for new {events} and the default notification channels. Whatever a person set themselves takes precedence.",
+    "eventsHint": "Everything can be changed when creating an event.",
+    "waitlistHelp": "Whoever RSVPs when all spots are taken moves up automatically",
+    "guestsHelp": "Members can bring guests when they RSVP",
+    "event": "Event",
+    "on": "On",
+    "off": "Off",
+    "always": "Always",
+    "changed": { "one": "{count} channel differs from the product default", "other": "{count} channels differ from the product default" },
+    "unchanged": "Matches the product default. “Important” always goes by email too.",
     "newEvents": "New {events}",
     "waitlist": "Waitlist",
     "guests": "Guests allowed",
@@ -517,7 +640,12 @@
     "own": "Separate calendar for {dept} or {group}",
     "calendarId": "Calendar ID",
     "assign": "Assign",
-    "assigned": "Calendar assigned."
+    "assigned": "Calendar assigned.",
+    "statLast": "Last synced",
+    "statMapped": "{events} in Google",
+    "statQueue": "Waiting to transfer",
+    "serviceAccount": "Service account:",
+    "today": "today {time}"
   },
   "integrations": {
     "subtitle": "Service accounts, tokens, webhooks, and extension data",
@@ -568,9 +696,33 @@
       "failed": "failed",
       "suppressed": "discarded",
       "cancelled": "cancelled (subscription or permission gone)"
-    }
+    },
+    "accounts": "Service accounts",
+    "dataHint": "Extra information that integrations attach to events, {groups}, or people, e.g. the booked lane.",
+    "area": "Scope",
+    "tokens": "Tokens",
+    "validFor": "Valid for",
+    "colEvent": "Event and target",
+    "colTime": "Time",
+    "colAttempts": "Attempts",
+    "colAnswer": "Response",
+    "colStatus": "Status"
   },
   "ms": {
+    "flow": {
+      "label": "Steps",
+      "setup": "Set up",
+      "dry": "Dry run",
+      "apply": "Apply",
+      "hourly": "Hourly"
+    },
+    "statLabel": {
+      "new": "new",
+      "updated": "changed",
+      "deactivated": "deactivated",
+      "reactivated": "reactivated",
+      "conflicts": "conflicts"
+    },
     "title": "Member source",
     "subtitle": "Where the {members} come from: the source keeps the name, status, addresses, and {departments}, not the app.",
     "source": "Source",
@@ -677,5 +829,6 @@
       "conflicts": { "one": "{count} conflict", "other": "{count} conflicts" },
       "none": "no changes"
     }
-  }
+  },
+  "toModules": "Turn on under Modules"
 }

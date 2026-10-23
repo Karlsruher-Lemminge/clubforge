@@ -9,10 +9,10 @@ import { View } from 'react-native';
 import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useI18n } from '../../src/i18n';
-import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
+import { AdminPage, Hint, SaveBar, TableHead, useAdminAction, useAdminWide } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Button, Card, Chip, Section, SwitchRow, Text } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { Button, Chip, Section, SwitchRow, Tag, Text } from '../../src/ui/kit';
+import { RADIUS, useTheme } from '../../src/ui/theme';
 
 const DEADLINE_MIN = [null, 60, 180, 1440] as const;
 const CHANNELS: NotificationChannel[] = ['push', 'mail', 'bell'];
@@ -50,52 +50,102 @@ export default function AdminDefaults() {
     });
   };
 
+  const wide = useAdminWide(820);
+  const panel = { borderRadius: RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider } as const;
+  const groups = [...new Set(rows.map((r) => r.group))];
+  const changed = Object.values(rules).reduce((n, c) => n + Object.keys(c).length, 0);
+  const chLabel = (ch: NotificationChannel) => tr(`notify.channel.${ch}`);
+
   return (
-    <AdminPage testID="admin-defaults" title={tr('admin.home.defaults')} subtitle={tr('admin.home.defaultsSub', { events: terms.event.other })} action={a}>
+    <AdminPage testID="admin-defaults" title={tr('admin.home.defaults')} subtitle={tr('admin.defaults.subtitle', { events: terms.event.other })} action={a}>
       <Section title={tr('admin.defaults.newEvents', { events: terms.event.other })} testID="event-defaults">
-        <Card>
-          <SwitchRow testID="def-waitlist" label={tr('admin.defaults.waitlist')} value={ev.waitlist} onChange={(v) => setEv({ ...ev, waitlist: v })} />
-          <SwitchRow testID="def-guests" label={tr('admin.defaults.guests')} value={ev.allow_guests} onChange={(v) => setEv({ ...ev, allow_guests: v })} />
-        </Card>
-        <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{tr('admin.defaults.deadlineTitle')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {DEADLINE_MIN.map((min) => (
-            <Chip key={String(min)} testID={`def-deadline-${min ?? 'none'}`} label={deadlineLabel(min, tr)} selected={ev.rsvp_deadline_min === min} onPress={() => setEv({ ...ev, rsvp_deadline_min: min })} />
-          ))}
-        </View>
-        <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{tr('admin.defaults.reminder', { eventDat: terms.event.the.dat })}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {/* notify.reminder ist der Matrix-Satz; die Minuten stehen deshalb unter notify.reminders */}
-          {REMINDER_OPTIONS.map((r) => (
-            <Chip key={r.min} testID={`def-reminder-${r.min}`} label={tr(`notify.reminders.${r.min}`)} selected={ev.reminder_min === r.min} onPress={() => setEv({ ...ev, reminder_min: r.min })} />
-          ))}
-        </View>
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Button testID="def-event-save" label={tr('common.save')} disabled={a.busy} onPress={() => void a.save('event_defaults', ev, tr('admin.defaults.saved'))} />
+        <View style={{ gap: 14 }}>
+          <Hint>{tr('admin.defaults.eventsHint', { group: terms.group.one, event: terms.event.one })}</Hint>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            <View style={[panel, { flexGrow: 1, flexBasis: 260 }]}>
+              <SwitchRow testID="def-waitlist" label={tr('admin.defaults.waitlist')} help={tr('admin.defaults.waitlistHelp')} value={ev.waitlist} onChange={(v) => setEv({ ...ev, waitlist: v })} />
+            </View>
+            <View style={[panel, { flexGrow: 1, flexBasis: 260 }]}>
+              <SwitchRow testID="def-guests" label={tr('admin.defaults.guests')} help={tr('admin.defaults.guestsHelp')} value={ev.allow_guests} onChange={(v) => setEv({ ...ev, allow_guests: v })} />
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
+            <View style={{ flexGrow: 1, flexBasis: 280, gap: 8 }}>
+              <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.defaults.deadlineTitle')}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {DEADLINE_MIN.map((min) => (
+                  <Chip key={String(min)} testID={`def-deadline-${min ?? 'none'}`} label={deadlineLabel(min, tr)} selected={ev.rsvp_deadline_min === min} onPress={() => setEv({ ...ev, rsvp_deadline_min: min })} />
+                ))}
+              </View>
+            </View>
+            <View style={{ flexGrow: 1, flexBasis: 280, gap: 8 }}>
+              <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.defaults.reminder', { eventDat: terms.event.the.dat })}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {/* notify.reminder ist der Matrix-Satz; die Minuten stehen deshalb unter notify.reminders */}
+                {REMINDER_OPTIONS.map((r) => (
+                  <Chip key={r.min} testID={`def-reminder-${r.min}`} label={tr(`notify.reminders.${r.min}`)} selected={ev.reminder_min === r.min} onPress={() => setEv({ ...ev, reminder_min: r.min })} />
+                ))}
+              </View>
+            </View>
+          </View>
+          <SaveBar>
+            <Button testID="def-event-save" label={tr('common.save')} disabled={a.busy} onPress={() => void a.save('event_defaults', ev, tr('admin.defaults.saved'))} />
+          </SaveBar>
         </View>
       </Section>
 
       <Section title={tr('nav.notifications')} testID="notify-defaults">
-        <Hint>{tr('admin.defaults.hint')}</Hint>
-        <Card>
-          {rows.map((r) => (
-            <View key={r.key} style={{ gap: 6, paddingVertical: 6 }}>
-              <Text style={{ fontSize: FS.md, color: t.text }}>{fmtTerms(tr(`notify.${r.key}`), g, terms)}</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {CHANNELS.map((ch) =>
-                  r.forced === ch ? (
-                    <Chip key={ch} label={tr('notify.alwaysChip', { label: tr(`notify.channel.${ch}`) })} selected onPress={() => undefined} />
-                  ) : (
-                    <Chip key={ch} testID={`def-${r.key}-${ch}`} label={tr(`notify.channel.${ch}`)} selected={r[ch]} onPress={() => flip(r.key, ch)} />
-                  ),
-                )}
+        <View style={{ gap: 12 }}>
+          <Hint>{tr('admin.defaults.hint')}</Hint>
+          <View style={panel}>
+            {wide ? (
+              <TableHead
+                cols={[
+                  { label: tr('admin.defaults.event') },
+                  ...CHANNELS.map((ch) => ({ label: chLabel(ch), width: 72 })),
+                ]}
+              />
+            ) : null}
+            {groups.map((grp) => (
+              <View key={grp}>
+                <View style={{ paddingVertical: 8, paddingHorizontal: 14, backgroundColor: t.surface2, borderTopWidth: 1, borderTopColor: t.divider }}>
+                  <Text accessibilityRole="header" style={{ fontSize: FS.sm, fontWeight: '700', color: t.muted }}>{fmtTerms(tr(`notify.group.${grp}`), g, terms)}</Text>
+                </View>
+                {rows
+                  .filter((r) => r.group === grp)
+                  .map((r) => {
+                    const label = fmtTerms(tr(`notify.${r.key}`), g, terms);
+                    return (
+                      <View key={r.key} style={{ flexDirection: 'row', flexWrap: wide ? 'nowrap' : 'wrap', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: t.divider }}>
+                        <Text style={{ flexGrow: 1, flexBasis: wide ? 0 : '100%', fontSize: FS.md, color: t.text }}>{label}</Text>
+                        {CHANNELS.map((ch) =>
+                          r.forced === ch ? (
+                            <View key={ch} style={{ width: wide ? 72 : undefined, alignItems: wide ? 'center' : 'flex-start' }}>
+                              <Tag tone="dashed" label={wide ? tr('admin.defaults.always') : tr('notify.alwaysChip', { label: chLabel(ch) })} />
+                            </View>
+                          ) : (
+                            <Button
+                              key={ch}
+                              testID={`def-${r.key}-${ch}`}
+                              kind="toggle"
+                              active={r[ch]}
+                              label={wide ? (r[ch] ? tr('admin.defaults.on') : tr('admin.defaults.off')) : chLabel(ch)}
+                              a11yLabel={`${label}, ${chLabel(ch)}`}
+                              onPress={() => flip(r.key, ch)}
+                              style={wide ? { width: 72, minHeight: 36, paddingHorizontal: 4 } : { minHeight: 36 }}
+                            />
+                          ),
+                        )}
+                      </View>
+                    );
+                  })}
               </View>
-            </View>
-          ))}
-        </Card>
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Button testID="def-notify-save" label={tr('common.save')} disabled={a.busy} onPress={() => void a.save('notify_defaults', { rules }, tr('admin.defaults.channelsSaved'))} />
-          <Button kind="ghost" label={tr('admin.defaults.reset')} disabled={a.busy} onPress={() => void a.run('config.unset', { key: 'notify_defaults' }, tr('admin.defaults.resetDone'))} />
+            ))}
+          </View>
+          <SaveBar note={changed ? tr('admin.defaults.changed', { count: changed }) : tr('admin.defaults.unchanged')}>
+            <Button testID="def-notify-save" label={tr('common.save')} disabled={a.busy} onPress={() => void a.save('notify_defaults', { rules }, tr('admin.defaults.channelsSaved'))} />
+            <Button kind="secondary" label={tr('admin.defaults.reset')} disabled={a.busy} onPress={() => void a.run('config.unset', { key: 'notify_defaults' }, tr('admin.defaults.resetDone'))} />
+          </SaveBar>
         </View>
       </Section>
     </AdminPage>

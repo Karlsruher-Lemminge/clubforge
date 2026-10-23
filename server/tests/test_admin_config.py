@@ -101,6 +101,8 @@ def test_rls_blocks_direct_writes(api_engine):
     ("brand", {"primary": "#12345"}, "primary"),
     ("brand", {"logo": "f" * 64}, "nicht hochgeladen"),
     ("brand", {"farbe": "#123456"}, "farbe"),
+    ("brand", {"font": "comic-sans"}, "font"),
+    ("brand", {"scheme": "sepia"}, "scheme"),
     ("terms", {"group": {"one": "Gruppe", "other": "Gruppen", "gender": "x"}}, "gender"),
     ("terms", {"group": {"one": "<b>", "other": "Gruppen", "gender": "f"}}, "one"),
     ("menu_links", {"links": [{"title": "Satzung", "url": "http://example.org"}]}, "url"),
@@ -158,6 +160,25 @@ def test_manifest_reads_database_before_environment(client):
     assert m["terms"]["de"]["group.one"] == "Team" and m["terms"]["de"]["member.one"] == "Mitglied"
     ok(cmd(client, ADA, "config.unset", {"key": "brand"}))
     assert client.get("/.well-known/clubforge.json").json()["club"]["name"] != "Pytest-Verein"
+
+
+def test_brand_font_and_scheme_reach_the_manifest(client):
+    """Schrift und Farbschema der Marke (SPEC-darstellung § 0): gültige Werte landen im Manifest, ohne Wert gilt
+    wieder der Startwert der Installation."""
+    def theme() -> dict:
+        return client.get("/.well-known/clubforge.json").json()["theme"]
+
+    ok(cmd(client, ADA, "config.unset", {"key": "brand"}))
+    start = theme()
+    ok(setc(client, ADA, "brand", {"font": "bigshoulders-barlow", "scheme": "dark"}))
+    got = theme()
+    assert got["fonts"] == {"set": "bigshoulders-barlow", "heading": "Big Shoulders", "body": "Barlow Semi Condensed"}
+    assert got["scheme"] == "dark"
+    ok(setc(client, ADA, "brand", {"scheme": "light"}))
+    got = theme()
+    assert got["scheme"] == "light" and got["fonts"] == start["fonts"]
+    ok(cmd(client, ADA, "config.unset", {"key": "brand"}))
+    assert theme()["scheme"] == start["scheme"]
 
 
 def test_server_texts_use_the_configured_term(client):

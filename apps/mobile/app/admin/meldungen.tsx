@@ -2,14 +2,16 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useTerms } from '../../src/clubs/branding';
 import { useIsClubAdmin, useRules } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
-import { Button, DetailScreen, Muted, Section, Text, TextField } from '../../src/ui/kit';
+import { AdminPage } from '../../src/ui/admin';
+import { Button, Section, Tag, Text, TextField } from '../../src/ui/kit';
 import { ReportQueue } from '../../src/ui/report-queue';
-import { useTheme } from '../../src/ui/theme';
+import { accentText, useTheme } from '../../src/ui/theme';
 
 export default function AdminReports() {
   const t = useTheme();
@@ -18,6 +20,7 @@ export default function AdminReports() {
   const { auth } = useSession();
   const isClubAdmin = useIsClubAdmin();
   const { rules } = useRules();
+  const g = useTerms();
   const [body, setBody] = useState('');
   const [contact, setContact] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -53,20 +56,18 @@ export default function AdminReports() {
   else if (saved?.changed) savedText = tr('admin.saved');
   else if (saved) savedText = tr('admin.reports.unchanged', { version: saved.version });
 
+  const bumps = !!rules && loaded && body.trim() !== rules.body.trim() && !saved;
   return (
-    <DetailScreen testID="admin-reports" title={tr('admin.reports.title')} back="/">
-      {!isClubAdmin ? (
-        <Muted>{tr('admin.adminsOnlyShort')}</Muted>
-      ) : (
-        <View style={{ maxWidth: 720, gap: 24 }}>
-          <ReportQueue />
-          <Section title={tr('admin.reports.rules')} testID="rules">
-            <TextField testID="rules-body" label={tr('admin.reports.rulesLabel')} value={body} onChangeText={setBody} multiline />
-            <TextField testID="rules-contact" label={tr('admin.reports.contact')} value={contact} onChangeText={setContact} />
-            <Muted testID="rules-version">{tr('admin.reports.version', { version })}</Muted>
-            {savedText ? (
-              <Text testID="rules-saved" style={{ fontSize: FS.sm, color: saved?.changed ? t.text : t.muted }}>
-                {savedText}
+    <AdminPage testID="admin-reports" title={tr('admin.reports.title')} subtitle={isClubAdmin ? tr('admin.reports.subtitle', { compound: g.compound, groups: g.other }) : undefined}>
+      <ReportQueue summary />
+      <View style={{ maxWidth: 760, gap: 12, borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 20 }}>
+        <Section title={tr('admin.reports.rules')} testID="rules" action={<Tag testID="rules-version" tone="chip" label={tr('admin.reports.version', { version })} />}>
+          <View style={{ gap: 12 }}>
+            <TextField testID="rules-body" label={tr('admin.reports.rulesLabel')} value={body} onChangeText={(v) => (setBody(v), setSaved(null))} multiline style={{ minHeight: 200, lineHeight: 23 }} />
+            <TextField testID="rules-contact" label={tr('admin.reports.contact')} value={contact} onChangeText={(v) => (setContact(v), setSaved(null))} />
+            {bumps ? (
+              <Text testID="rules-bump" style={{ fontSize: FS.sm + 1, color: t.signal }}>
+                {tr('admin.reports.willBump', { version: version + 1 })}
               </Text>
             ) : null}
             {error ? (
@@ -74,12 +75,17 @@ export default function AdminReports() {
                 {error}
               </Text>
             ) : null}
-            <View style={{ alignSelf: 'flex-start' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
               <Button testID="rules-save" label={tr('common.save')} disabled={busy || !body.trim()} onPress={() => void save()} />
+              {savedText ? (
+                <Text testID="rules-saved" accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: saved?.changed ? accentText(t) : t.muted, flexShrink: 1 }}>
+                  {savedText}
+                </Text>
+              ) : null}
             </View>
-          </Section>
-        </View>
-      )}
-    </DetailScreen>
+          </View>
+        </Section>
+      </View>
+    </AdminPage>
   );
 }
