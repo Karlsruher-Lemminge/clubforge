@@ -7,6 +7,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Farbschema mit Start des Vereins:** Lässt der Verein hell und dunkel wählen, legt er in Verwaltung › Verein ›
+  Marke fest, womit alle starten, die nichts gewählt haben (wie das Gerät, hell oder dunkel). Unter Profil ›
+  Darstellung heißt die Vorgabe dann „Wie der Verein (Dunkel)“; eine eigene Wahl geht vor. Startwert für Installationen:
+  `CLUB_SCHEME_DEFAULT`. Ältere Apps folgen weiter dem Gerät.
 - **Semantische Suche (optional):** Die Suche findet zusätzlich nach Bedeutung („Hauptversammlung“ findet die
   Mitgliederversammlung, „Flasche verloren“ die Frage nach der Trinkflasche) in Terminen, Nachrichten, Neuigkeiten und
   Mitfahrten, nur was die Person auch sonst sieht. Ein kleines Sprachmodell läuft auf dem eigenen Server, kein Text geht

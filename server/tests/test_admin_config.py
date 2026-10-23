@@ -103,6 +103,7 @@ def test_rls_blocks_direct_writes(api_engine):
     ("brand", {"farbe": "#123456"}, "farbe"),
     ("brand", {"font": "comic-sans"}, "font"),
     ("brand", {"scheme": "sepia"}, "scheme"),
+    ("brand", {"scheme_default": "choice"}, "scheme_default"),
     ("terms", {"group": {"one": "Gruppe", "other": "Gruppen", "gender": "x"}}, "gender"),
     ("terms", {"group": {"one": "<b>", "other": "Gruppen", "gender": "f"}}, "one"),
     ("menu_links", {"links": [{"title": "Satzung", "url": "http://example.org"}]}, "url"),
@@ -177,8 +178,12 @@ def test_brand_font_and_scheme_reach_the_manifest(client):
     ok(setc(client, ADA, "brand", {"scheme": "light"}))
     got = theme()
     assert got["scheme"] == "light" and got["fonts"] == start["fonts"]
+    # Wahl für jede Person, Start dunkel (F-DAR-02 AK4)
+    ok(setc(client, ADA, "brand", {"scheme": "choice", "scheme_default": "dark"}))
+    got = theme()
+    assert got["scheme"] == "choice" and got["scheme_default"] == "dark"
     ok(cmd(client, ADA, "config.unset", {"key": "brand"}))
-    assert theme()["scheme"] == start["scheme"]
+    assert theme()["scheme"] == start["scheme"] and theme()["scheme_default"] == start["scheme_default"]
 
 
 def test_server_texts_use_the_configured_term(client):

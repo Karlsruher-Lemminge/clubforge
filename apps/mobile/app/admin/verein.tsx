@@ -18,7 +18,10 @@ import {
   isColor,
   isColorScheme,
   isFontSet,
+  isSchemeDefault,
   isTermWord,
+  SCHEME_DEFAULTS,
+  type SchemeDefault,
   TERM_KEYS,
   TERM_LABEL,
   type TermKey,
@@ -96,9 +99,11 @@ export default function AdminClub() {
   // Ohne eigenen Wert gilt der Startwert der Installation (CLUB_FONT, CLUB_SCHEME), den das Manifest schon trägt
   const font: FontSetId = isFontSet(brand.font) ? brand.font : branding.font;
   const scheme: ColorScheme = isColorScheme(brand.scheme) ? brand.scheme : branding.scheme;
+  const schemeDefault: SchemeDefault = isSchemeDefault(brand.scheme_default) ? brand.scheme_default : branding.schemeDefault;
   // Die Wahl wird immer gespeichert, auch der Standard: sonst käme eine Installation mit anderem Startwert nie zurück
   const setFont = (id: FontSetId) => setBrand((b) => ({ ...b, font: id }));
   const setScheme = (s: ColorScheme) => setBrand((b) => ({ ...b, scheme: s }));
+  const setSchemeDefault = (s: SchemeDefault) => setBrand((b) => ({ ...b, scheme_default: s }));
 
   const shownColor = (c: (typeof COLOR_KEYS)[number]) => {
     const v = brand[c] ?? '';
@@ -205,6 +210,17 @@ export default function AdminClub() {
             }))}
           />
           <Hint>{tr('admin.club.schemeHint')}</Hint>
+          {scheme === 'choice' ? (
+            <View style={{ gap: 8 }} testID="brand-scheme-default">
+              <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.club.schemeStart')}</Text>
+              <Segmented
+                value={schemeDefault}
+                onChange={setSchemeDefault}
+                options={SCHEME_DEFAULTS.map((s) => ({ key: s, testID: `brand-scheme-default-${s}`, label: tr(`admin.club.schemeStartOption.${s}`) }))}
+              />
+              <Hint>{tr('admin.club.schemeStartHint')}</Hint>
+            </View>
+          ) : null}
         </View>
       </Section>
 

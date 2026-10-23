@@ -200,9 +200,11 @@ TEST_USER_PASSWORD=Test-$(rnd 12)!1
 # ausgeliefert; sie bleiben bei Updates erhalten.
 # Ohne Angabe: Name „Clubforge“, das clubforge-Logo und die clubforge-Farben (Tinte #1b1714, Ember #d9540c/#f26a1b).
 # Schrift (CLUB_FONT): fjalla-lato (Standard) oder bigshoulders-barlow. Farbschema (CLUB_SCHEME): choice (jede Person
-# wählt hell/dunkel), dark oder light (für alle festgelegt). Beispiel einer Vereinsmarke in Blau, immer dunkel:
+# wählt hell/dunkel), dark oder light (für alle festgelegt). Bei choice gibt CLUB_SCHEME_DEFAULT den Start für alle,
+# die nichts gewählt haben: system (wie das Gerät, Standard), dark oder light. Beispiel einer Vereinsmarke in Blau,
+# dunkel als Start, hell wählbar:
 #   CLUB_PRIMARY=#095291 CLUB_DARK=#021934 CLUB_ACCENT=#76cae5 CLUB_SIGNAL=#e8590c CLUB_HEADER_DARK=#01101f
-#   CLUB_SIGNAL_DARK=#ff8a4c CLUB_FONT=bigshoulders-barlow CLUB_SCHEME=dark
+#   CLUB_SIGNAL_DARK=#ff8a4c CLUB_FONT=bigshoulders-barlow CLUB_SCHEME=choice CLUB_SCHEME_DEFAULT=dark
 CLUB_NAME="${CLUB_NAME:-Clubforge}"
 CLUB_LOGO=${CLUB_LOGO:-/branding/clubforge-logo.svg}
 CLUB_FAVICON=${CLUB_FAVICON:-/branding/clubforge-logo.svg}
@@ -220,6 +222,7 @@ CLUB_HEADER_DARK=${CLUB_HEADER_DARK:-}
 CLUB_SIGNAL_DARK=${CLUB_SIGNAL_DARK:-}
 CLUB_FONT=${CLUB_FONT:-}
 CLUB_SCHEME=${CLUB_SCHEME:-}
+CLUB_SCHEME_DEFAULT=${CLUB_SCHEME_DEFAULT:-}
 CLUB_GROUP_ONE=${CLUB_GROUP_ONE:-}
 CLUB_GROUP_OTHER=${CLUB_GROUP_OTHER:-}
 CLUB_GROUP_GENDER=${CLUB_GROUP_GENDER:-}

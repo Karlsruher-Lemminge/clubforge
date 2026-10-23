@@ -9,7 +9,7 @@ import * as L from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { useBranding } from '../../src/clubs/branding';
-import { type SchemePref, useDisplay, useIsDark } from '../../src/display';
+import { type SchemePref, schemeChoices, useDisplay, useIsDark } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { LogoImage } from '../../src/ui/brand';
 import { FAMILY, FS } from '../../src/ui/fonts';
@@ -155,13 +155,13 @@ function FromClub() {
   );
 }
 
-const SCHEMES: SchemePref[] = ['system', 'light', 'dark'];
-
 export default function Display() {
   const t = useTheme();
   const { t: tr } = useI18n();
   const { prefs, set } = useDisplay();
   const brand = useBranding();
+  const choices = schemeChoices(brand.schemeDefault, prefs.scheme);
+  const start = tr(`profile.display.scheme.${brand.schemeDefault}`);
   return (
     <DetailScreen testID="display-page" title={tr('profile.display.title')} back="/profil">
       <View style={{ maxWidth: 720, width: '100%', gap: 20 }}>
@@ -196,9 +196,13 @@ export default function Display() {
           {brand.scheme === 'choice' ? (
             <ChoiceGrid<SchemePref>
               label={tr('profile.display.schemeTitle')}
-              value={prefs.scheme}
+              value={choices.value}
               onChange={(scheme) => set({ scheme })}
-              options={SCHEMES.map((s) => ({ key: s, label: tr(`profile.display.scheme.${s}`), testID: `display-scheme-${s}` }))}
+              options={choices.options.map((s) => ({
+                key: s,
+                label: s === 'club' ? tr('profile.display.scheme.club', { start }) : tr(`profile.display.scheme.${s}`),
+                testID: `display-scheme-${s}`,
+              }))}
             />
           ) : (
             <Text testID="display-scheme-fixed" style={{ fontSize: FS.md - 1, color: t.muted }}>

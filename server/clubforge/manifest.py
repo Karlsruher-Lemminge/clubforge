@@ -75,6 +75,8 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
                      "signal": color("signal_dark", c.signal_dark), "background": color("dark", c.dark)},
             "fonts": {"set": font, **FONT_SETS[font]},
             "scheme": b.get("scheme") or c.scheme,
+            # Ältere Apps kennen das Feld nicht und folgen bei `choice` dem Gerät
+            "scheme_default": b.get("scheme_default") or c.scheme_default,
         },
         "terms": {"de": _terms(cfg, c)},
         "auth": {

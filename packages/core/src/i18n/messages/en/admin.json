@@ -239,6 +239,13 @@
     "schemeDark": "Always dark",
     "schemeLight": "Always light",
     "schemeHint": "With “Always dark” or “Always light” the app hides the appearance choice. “Easy to read” (larger text, more contrast) stays available to everyone.",
+    "schemeStart": "Start for everyone who has not chosen",
+    "schemeStartOption": {
+      "system": "Like the device",
+      "dark": "Dark",
+      "light": "Light"
+    },
+    "schemeStartHint": "Anyone who chooses under Profile › Display keeps their choice. App versions before this setting follow the device.",
     "brandSave": "Save brand",
     "auditNote": "Every change is recorded in the audit log, with the state before and after.",
     "fileChoose": "Choose file",

@@ -84,6 +84,8 @@ class Brand(_Strict):
     # dunkel“ kommen nur so in die App, nie als Standard des Produkts
     font: Literal["fjalla-lato", "bigshoulders-barlow"] | None = None
     scheme: Literal["choice", "dark", "light"] | None = None
+    # Start bei `choice`, solange eine Person nichts gewählt hat; `system` folgt dem Gerät
+    scheme_default: Literal["system", "dark", "light"] | None = None
 
 
 # ---------------------------------------------------------------- Module

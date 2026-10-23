@@ -23,7 +23,7 @@ Es gibt weiterhin nur eine App und ein Server-Image.
 |---|---|
 | Aufbau | Ein Aufbau für alle: Entwurf „Startblock“. Keine festen „Designs“, keine Voreinstellungen, keine Achsen für Kopf, Dichte oder Kalender-Startansicht (v0.2 § 1–3 entfallen, Entscheidung vom 2026-10-23). |
 | Was der Verein festlegt | Logo, Farben (hell und dunkel), Begriffe, Module (wie bisher), **Schriftpaar** und **Farbschema** |
-| Farbschema | `choice` (Standard): jede Person wählt hell, dunkel oder wie System. `dark` bzw. `light`: für alle festgelegt, die App blendet die Umschaltung aus und sagt „Vom Verein festgelegt“. |
+| Farbschema | `choice` (Standard): jede Person wählt hell, dunkel oder wie System; der Verein gibt den Start für alle vor, die nichts gewählt haben (wie System, hell oder dunkel). `dark` bzw. `light`: für alle festgelegt, die App blendet die Umschaltung aus und sagt „Vom Verein festgelegt“. |
 | Was jede Person festlegt | hell/dunkel (nur bei `choice`) und „Gut lesbar“ |
 | „Gut lesbar“ | immer wählbar, kein Verein kann es sperren: Atkinson Hyperlegible, Text etwa 18 % größer, mehr Kontrast, höhere Zusage-Knöpfe. Die Textgröße des Betriebssystems wirkt zusätzlich. |
 | Speicherort der persönlichen Einstellungen | **Nur auf dem Gerät** (Browser bzw. Schlüsselbund), für alle Vereine auf dem Gerät gemeinsam. Der Server erfährt nichts davon. |
@@ -65,6 +65,9 @@ Es gibt weiterhin nur eine App und ein Server-Image.
 - AK1: `choice` (Standard), `dark` oder `light`.
 - AK2: Bei `dark`/`light` zeigt die Seite „Darstellung“ keine Umschaltung, sondern „Vom Verein festgelegt“.
 - AK3: Der Verein kann „Gut lesbar“ nicht sperren.
+- AK4: Bei `choice` legt der Verein den Start fest (`scheme_default`: `system`, `dark` oder `light`, Startwert
+  `CLUB_SCHEME_DEFAULT`). Wer auf dem Gerät nichts gewählt hat, folgt ihm („Wie der Verein“); eine eigene Wahl geht vor.
+  Ältere Apps kennen den Start nicht und folgen dem Gerät.
 
 **Beispiel Instanz Lemmingbau** (Konfiguration der Instanz, nicht des Produkts): Farben `#095291` (Primär), `#021934`
 (Dunkel), `#76cae5` (Akzent), `#e8590c` / `#ff8a4c` (Signal), Kopf dunkel `#01101f`, Schrift `bigshoulders-barlow`,
@@ -76,7 +79,8 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
 
 - AK1: Vorschau oben (Beispiel-Termin), reagiert sofort.
 - AK2: „Standard“ oder „Gut lesbar“.
-- AK3: Hell oder dunkel: wie System, hell, dunkel – nur bei Farbschema `choice`.
+- AK3: Hell oder dunkel: wie der Verein (Vorgabe, nur wenn sein Start nicht „wie System“ ist), hell, dunkel, wie System –
+  nur bei Farbschema `choice`.
 - AK4: Abschnitt „Vom Verein“ mit Logo, Farben und Schriftpaar und dem Satz, dass der Verein sie festlegt.
 - AK5: Hinweis „Gilt nur auf diesem Gerät“. Kein Server-Feld, kein Eintrag im Datenschutz-Verzeichnis.
 
@@ -104,3 +108,4 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
 | 0.1 | 2026-10-16 | Vereinsschrift, Achsen und Voreinstellungen pro Person |
 | 0.2 | 2026-10-16 | Entscheidungen: Schrift der Lemminge nur in deren Marke, fünf Voreinstellungen, nur pro Gerät |
 | 0.3 | 2026-10-23 | Entwurf „Startblock“ als ein Aufbau für alle; Achsen und Voreinstellungen entfallen; Schriftpaar und Farbschema (sperrbar) in der Marke; „Gut lesbar“ als einzige persönliche Lese-Einstellung neben hell/dunkel; clubforge-Farben als Standard des Produkts |
+| 0.4 | 2026-10-23 | Farbschema `choice` mit Start des Vereins (F-DAR-02 AK4): „Wie der Verein“ als Vorgabe der Person |

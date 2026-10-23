@@ -282,6 +282,7 @@
     "readableDesc": "Larger, clear font (Atkinson Hyperlegible), more contrast, clear RSVP buttons",
     "schemeTitle": "Light or dark",
     "scheme": {
+      "club": "Like the club ({start})",
       "system": "Like system",
       "light": "Light",
       "dark": "Dark"

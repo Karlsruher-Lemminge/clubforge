@@ -49,7 +49,7 @@ def test_defaults_are_todays_branding(cfg):
     assert m["theme"]["dark"]["primary"] == "#f26a1b" and m["theme"]["dark"]["navy"] == "#1b1714"
     assert m["theme"]["dark"]["background"] == "#1b1714"
     assert m["theme"]["fonts"] == {"set": "fjalla-lato", "heading": "Fjalla One", "body": "Lato"}
-    assert m["theme"]["scheme"] == "choice"
+    assert m["theme"]["scheme"] == "choice" and m["theme"]["scheme_default"] == "system"
     terms = m["terms"]["de"]
     assert {k: v for k, v in terms.items() if k.startswith("group.")} == {
         "group.one": "Gruppe", "group.other": "Gruppen", "group.gender": "f"}

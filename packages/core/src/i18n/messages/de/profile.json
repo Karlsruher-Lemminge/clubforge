@@ -282,6 +282,7 @@
     "readableDesc": "Größere, klare Schrift (Atkinson Hyperlegible), mehr Kontrast, deutliche Zusage-Knöpfe",
     "schemeTitle": "Hell oder dunkel",
     "scheme": {
+      "club": "Wie der Verein ({start})",
       "system": "Wie System",
       "light": "Hell",
       "dark": "Dunkel"

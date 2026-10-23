@@ -1,5 +1,5 @@
 /** Aussehen des aktiven Vereins: aus dem Manifest, sonst aus der Build-Konfiguration (`CLUB`). */
-import { CLUBFORGE_COLORS, type ClubManifest, type ColorScheme, DEFAULT_COLORS, DEFAULT_FONT_SET, DEFAULT_GROUP, type FontSetId, type GroupTerms, groupTerms, groupTermsOf, type TermLocale, type ThemeColors } from '@clubforge/core';
+import { CLUBFORGE_COLORS, type ClubManifest, type ColorScheme, DEFAULT_COLORS, type SchemeDefault, DEFAULT_FONT_SET, DEFAULT_GROUP, type FontSetId, type GroupTerms, groupTerms, groupTermsOf, type TermLocale, type ThemeColors } from '@clubforge/core';
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 
 import { CLUB } from '../config';
@@ -14,6 +14,8 @@ export interface Branding {
   font: FontSetId;
   /** `choice`: jede Person wählt hell/dunkel; `dark`/`light`: vom Verein festgelegt. */
   scheme: ColorScheme;
+  /** Bei `choice`: Start für alle, die auf dem Gerät nichts gewählt haben. */
+  schemeDefault: SchemeDefault;
   /** Begriff für Rudel/Gruppen samt Artikeln und Fällen (`useTerms`). */
   terms: GroupTerms;
   /** Marke der App selbst (kein Verein aktiv): Theme und Typografie von clubforge statt Vereinsdesign. */
@@ -29,6 +31,7 @@ export const DEFAULT_BRANDING: Branding = {
   },
   font: DEFAULT_FONT_SET,
   scheme: 'choice',
+  schemeDefault: 'system',
   terms: groupTerms(DEFAULT_GROUP.one, DEFAULT_GROUP.other, DEFAULT_GROUP.gender),
 };
 
@@ -39,6 +42,7 @@ export const CLUBFORGE_BRANDING: Branding = {
   colors: CLUBFORGE_COLORS,
   font: DEFAULT_FONT_SET,
   scheme: 'choice',
+  schemeDefault: 'system',
   terms: DEFAULT_BRANDING.terms,
   clubforge: true,
 };
@@ -52,6 +56,7 @@ export function brandingOf(m: ClubManifest | null, locale: TermLocale = 'de'): B
     colors: { light: m.theme.light, dark: m.theme.dark },
     font: m.theme.font,
     scheme: m.theme.scheme,
+    schemeDefault: m.theme.schemeDefault,
     terms,
   };
 }

@@ -67,6 +67,9 @@ class Club:
     font: str = field(default_factory=lambda: _choice(os.environ.get("CLUB_FONT"), FONT_SET_IDS, "fjalla-lato"))
     scheme: str = field(default_factory=lambda: _choice(os.environ.get("CLUB_SCHEME"), ("choice", "dark", "light"),
                                                         "choice"))
+    # Start bei `choice` für alle, die selbst nichts gewählt haben (SPEC-darstellung F-DAR-02 AK4)
+    scheme_default: str = field(default_factory=lambda: _choice(os.environ.get("CLUB_SCHEME_DEFAULT"),
+                                                                ("system", "dark", "light"), "system"))
     group_one: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_ONE") or "")
     group_other: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_OTHER") or "")
     group_gender: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_GENDER") or "")

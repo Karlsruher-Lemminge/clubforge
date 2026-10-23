@@ -19,6 +19,7 @@ import {
   DEFAULT_GROUP,
   isColorScheme,
   isFontSet,
+  isSchemeDefault,
   type ModuleKey,
   type Modules,
   modulesOf,
@@ -90,6 +91,7 @@ export function ClubConfigProvider({ children }: { children: ReactNode }) {
       terms: value.terms.group,
       font: isFontSet(b.font) ? b.font : outer.font,
       scheme: isColorScheme(b.scheme) ? b.scheme : outer.scheme,
+      schemeDefault: isSchemeDefault(b.scheme_default) ? b.scheme_default : outer.schemeDefault,
       colors: {
         light: { ...outer.colors.light, ...set({ primary: b.primary, navy: b.dark, accent: b.accent, signal: b.signal }) },
         dark: {

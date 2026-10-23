@@ -45,7 +45,7 @@ export interface ClubManifest {
     favicon: string | null;
     wordmark: { light: string | null; dark: string | null };
   };
-  theme: { light: ThemeColors; dark: ThemeColors; font: FontSetId; scheme: ColorScheme };
+  theme: { light: ThemeColors; dark: ThemeColors; font: FontSetId; scheme: ColorScheme; schemeDefault: SchemeDefault };
   /** Je Sprache: z. B. `group.one`, `group.other`. */
   terms: Record<string, Record<string, string>>;
   auth: { issuer: string; client_id_native: string; redirect_uri_native: string | null };
@@ -107,6 +107,23 @@ export const isFontSet = (v: unknown): v is FontSetId => typeof v === 'string' &
 export const COLOR_SCHEMES = ['choice', 'dark', 'light'] as const;
 export type ColorScheme = (typeof COLOR_SCHEMES)[number];
 export const isColorScheme = (v: unknown): v is ColorScheme => typeof v === 'string' && (COLOR_SCHEMES as readonly string[]).includes(v);
+/**
+ * Start bei `choice` für alle, die selbst nichts gewählt haben (F-DAR-02 AK4): `system` folgt dem Gerät, `dark`/`light`
+ * gibt der Verein vor. Die Wahl der Person auf ihrem Gerät geht immer vor.
+ */
+export const SCHEME_DEFAULTS = ['system', 'dark', 'light'] as const;
+export type SchemeDefault = (typeof SCHEME_DEFAULTS)[number];
+export const isSchemeDefault = (v: unknown): v is SchemeDefault => typeof v === 'string' && (SCHEME_DEFAULTS as readonly string[]).includes(v);
+/** Wahl der Person auf dem Gerät; `club` folgt dem Start des Vereins (Vorgabe für alle, die nichts gewählt haben). */
+export type SchemePref = 'club' | 'system' | 'light' | 'dark';
+export const SCHEME_PREFS: readonly SchemePref[] = ['club', 'light', 'dark', 'system'];
+
+/** Dunkel? Festlegung des Vereins vor der Wahl der Person vor dem Start des Vereins vor dem Gerät. */
+export function resolveDark(brand: { scheme: ColorScheme; schemeDefault: SchemeDefault }, pref: SchemePref, osDark: boolean): boolean {
+  if (brand.scheme !== 'choice') return brand.scheme === 'dark';
+  const p = pref === 'club' ? brand.schemeDefault : pref;
+  return p === 'system' ? osDark : p === 'dark';
+}
 
 export const MANIFEST_PATH = '/.well-known/clubforge.json';
 
@@ -266,6 +283,7 @@ export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
       // Unbekannte Werte (neuerer Server) fallen auf den Standard zurück, statt das Manifest abzulehnen
       font: isObj(theme.fonts) && isFontSet(theme.fonts.set) ? theme.fonts.set : DEFAULT_FONT_SET,
       scheme: isColorScheme(theme.scheme) ? theme.scheme : 'choice',
+      schemeDefault: isSchemeDefault(theme.scheme_default) ? theme.scheme_default : 'system',
     },
     terms,
     auth: { issuer: httpsUrl(auth.issuer), client_id_native: clientId, redirect_uri_native: redirect ?? null },

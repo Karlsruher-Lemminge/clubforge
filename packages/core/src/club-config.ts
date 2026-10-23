@@ -80,6 +80,8 @@ export interface Brand {
   font?: string;
   /** `choice` (Standard), `dark` oder `light`: siehe `COLOR_SCHEMES` */
   scheme?: string;
+  /** Start bei `choice`: `system` (Standard), `dark` oder `light`, siehe `SCHEME_DEFAULTS` */
+  scheme_default?: string;
 }
 
 export interface Discipline {

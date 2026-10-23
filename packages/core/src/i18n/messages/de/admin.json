@@ -239,6 +239,13 @@
     "schemeDark": "Immer dunkel",
     "schemeLight": "Immer hell",
     "schemeHint": "Mit „Immer dunkel“ oder „Immer hell“ blendet die App die Wahl der Darstellung aus. „Gut lesbar“ (größere Schrift, mehr Kontrast) bleibt für alle wählbar.",
+    "schemeStart": "Start für alle, die nichts gewählt haben",
+    "schemeStartOption": {
+      "system": "Wie das Gerät",
+      "dark": "Dunkel",
+      "light": "Hell"
+    },
+    "schemeStartHint": "Wer unter Profil › Darstellung selbst wählt, behält seine Wahl. App-Versionen vor dieser Einstellung folgen dem Gerät.",
     "brandSave": "Marke speichern",
     "auditNote": "Jede Änderung steht im Protokoll, mit Stand vorher und nachher.",
     "fileChoose": "Datei wählen",

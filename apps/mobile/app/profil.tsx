@@ -254,7 +254,12 @@ export default function Profile() {
   const { prefs } = useDisplay();
   const displayHint = tr('profile.displayHint', {
     mode: prefs.readable ? tr('profile.display.readable') : tr('profile.display.standard'),
-    scheme: tr(`profile.display.scheme.${brand.scheme === 'choice' ? prefs.scheme : brand.scheme}`),
+    scheme:
+      brand.scheme !== 'choice'
+        ? tr(`profile.display.scheme.${brand.scheme}`)
+        : prefs.scheme === 'club'
+          ? tr(`profile.display.scheme.${brand.schemeDefault}`)
+          : tr(`profile.display.scheme.${prefs.scheme}`),
   });
 
   return (

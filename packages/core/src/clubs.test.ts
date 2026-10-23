@@ -7,6 +7,7 @@ import {
   clubApiBase,
   clubDbFilename,
   ClubError,
+  type ColorScheme,
   compareVersions,
   DEFAULT_COLORS,
   emptyClubList,
@@ -19,6 +20,8 @@ import {
   normalizeHost,
   parseManifest,
   removeClub,
+  resolveDark,
+  type SchemeDefault,
   seedFromBuild,
   term,
   updateClub,
@@ -109,7 +112,7 @@ describe('parseManifest', () => {
     delete (r.club as Record<string, unknown>).favicon; // ältere Server kennen das Feld nicht
     delete (r.club as Record<string, unknown>).short_name;
     const m = parseManifest(r, '0.1.0');
-    expect(m.theme).toEqual({ ...DEFAULT_COLORS, font: 'fjalla-lato', scheme: 'choice' });
+    expect(m.theme).toEqual({ ...DEFAULT_COLORS, font: 'fjalla-lato', scheme: 'choice', schemeDefault: 'system' });
     expect(m.club.logo).toBeNull();
     expect(m.club.favicon).toBeNull();
     expect(m.club.short_name).toBe('Radtreff Beispiel');
@@ -134,6 +137,25 @@ describe('parseManifest', () => {
     r.theme.fonts = { set: 'comic-sans' };
     r.theme.scheme = 'sepia';
     expect(parseManifest(r, '0.1.0').theme).toMatchObject({ font: 'fjalla-lato', scheme: 'choice' });
+  });
+
+  it('entscheidet hell oder dunkel: Verein fest, sonst Person, sonst Start des Vereins, sonst Gerät', () => {
+    const club = (scheme: ColorScheme, schemeDefault: SchemeDefault) => ({ scheme, schemeDefault });
+    expect(resolveDark(club('dark', 'light'), 'light', false)).toBe(true);
+    expect(resolveDark(club('light', 'dark'), 'dark', true)).toBe(false);
+    expect(resolveDark(club('choice', 'dark'), 'club', false)).toBe(true);
+    expect(resolveDark(club('choice', 'dark'), 'light', false)).toBe(false);
+    expect(resolveDark(club('choice', 'system'), 'club', true)).toBe(true);
+    expect(resolveDark(club('choice', 'light'), 'system', true)).toBe(true);
+  });
+
+  it('liest den Start des Farbschemas, ohne Angabe wie das Gerät (F-DAR-02 AK4)', () => {
+    const r = raw() as Record<string, unknown> & { theme: Record<string, unknown> };
+    expect(parseManifest(r, '0.1.0').theme.schemeDefault).toBe('system');
+    r.theme.scheme_default = 'dark';
+    expect(parseManifest(r, '0.1.0').theme.schemeDefault).toBe('dark');
+    r.theme.scheme_default = 'sepia';
+    expect(parseManifest(r, '0.1.0').theme.schemeDefault).toBe('system');
   });
 
   it('ergänzt einzelne fehlende Farben', () => {
