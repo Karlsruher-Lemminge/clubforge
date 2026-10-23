@@ -158,11 +158,12 @@ function NextStart({ rows }: { rows: UpcomingRow[] }) {
           {untilText(tr, o, nowIso)}
         </Text>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
-        <Text style={{ fontFamily: FAMILY.display, fontSize: 76, lineHeight: 72, color: accent, letterSpacing: -1, fontVariant: ['tabular-nums'] }}>
+      {/* Reicht der Platz neben der großen Uhrzeit nicht (breite Schrift, „Gut lesbar“), rutscht der Titel darunter */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 14, rowGap: 4 }}>
+        <Text numberOfLines={1} style={{ fontFamily: FAMILY.display, fontSize: 76, lineHeight: 72, color: accent, letterSpacing: -1, fontVariant: ['tabular-nums'] }}>
           {fmtTime(o.start_at, fmtLocale)}
         </Text>
-        <View style={{ flex: 1, minWidth: 0, gap: 2, paddingBottom: 4 }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 0, gap: 2, paddingBottom: 4 }}>
           <Text numberOfLines={2} style={{ fontSize: FS.xl, fontWeight: '700', lineHeight: 25, color: t.text }}>
             {o.title}
           </Text>
@@ -440,7 +441,7 @@ function OccurrenceRow({ o }: { o: UpcomingRow }) {
       style={(s) => [styles.row, { borderBottomColor: t.divider }, ...pressed(t)(s as never)]}
     >
       <View style={styles.time}>
-        <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: cancelled ? t.muted : t.text, fontVariant: ['tabular-nums'] }}>
+        <Text numberOfLines={1} style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: cancelled ? t.muted : t.text, fontVariant: ['tabular-nums'] }}>
           {fmtTime(o.start_at, fmtLocale)}
         </Text>
         <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('calendar.home.until', { time: fmtTime(o.end_at, fmtLocale) })}</Text>
@@ -578,7 +579,8 @@ const styles = StyleSheet.create({
   newsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 8, paddingHorizontal: 12 },
   newsAll: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderTopWidth: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, minHeight: 52, borderBottomWidth: 1 },
-  time: { width: 68, flexShrink: 0 },
+  // Mindestbreite statt fester Breite: die Uhrzeit bricht sonst je nach Schriftpaar und „Gut lesbar“ um
+  time: { minWidth: 68, flexShrink: 0 },
   square: { width: 9, height: 9, borderRadius: 2, flexShrink: 0 },
   week: { flexDirection: 'row', gap: 8 },
   day: { flex: 1, minHeight: 320, borderWidth: 1, borderRadius: RADIUS, padding: 8, gap: 6 },

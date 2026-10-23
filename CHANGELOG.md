@@ -6,6 +6,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **Kalender:** Uhrzeiten in der Terminliste brechen nicht mehr um („09:0 / 0“), und in „Dein nächster Start“ rutscht ein
+  langer Titel unter die Uhrzeit, statt mitten im Wort zu brechen (vor allem mit „Gut lesbar“).
+
 ## [0.2.2] - 2026-10-23
 
 ### Geändert

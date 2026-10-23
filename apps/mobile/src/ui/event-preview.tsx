@@ -98,7 +98,7 @@ export function PreviewCard({ p }: { p: PreviewRow }) {
           <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.muted }}>{tr('calendar.allDay')}</Text>
         ) : (
           <>
-            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(p.start_at, fmtLocale)}</Text>
+            <Text numberOfLines={1} style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(p.start_at, fmtLocale)}</Text>
             <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('calendar.home.until', { time: fmtTime(p.end_at, fmtLocale) })}</Text>
           </>
         )}
@@ -232,7 +232,8 @@ export function PreviewScreen({ id }: { id: string }) {
 
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS, paddingVertical: 10, paddingHorizontal: 12, minHeight: 52 },
-  time: { width: 68, flexShrink: 0 },
+  // Mindestbreite statt fester Breite: die Uhrzeit bricht sonst je nach Schriftpaar und „Gut lesbar“ um
+  time: { minWidth: 68, flexShrink: 0 },
   hero: { padding: 16, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', gap: 8 },
   locked: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36, paddingVertical: 6, paddingHorizontal: 12, borderRadius: RADIUS, marginTop: 8 },
   group: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: RADIUS },
