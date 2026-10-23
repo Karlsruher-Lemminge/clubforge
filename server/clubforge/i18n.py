@@ -96,7 +96,8 @@ def fill(template: str, **vars: object) -> str:
 def _render(node, vars: dict, key: str) -> str:
     if isinstance(node, str):
         return _fill(node, vars)
-    if isinstance(node, dict) and isinstance(node.get("one"), str) and isinstance(node.get("other"), str) and set(node) <= {"one", "other"}:
+    plural = isinstance(node, dict) and set(node) <= {"one", "other"}
+    if plural and isinstance(node.get("one"), str) and isinstance(node.get("other"), str):
         count = vars.get("count")
         return _fill(node["one"] if count == 1 else node["other"], vars)
     return key

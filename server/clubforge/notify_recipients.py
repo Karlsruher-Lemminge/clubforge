@@ -361,7 +361,8 @@ def event_created(ctx: Ctx) -> Iterable[Notice]:
         when = _when(first.start_at, loc)
         if series:
             title = _L(loc, "notify.new_series", "Neue Terminserie")
-            body = _L(loc, "notify.new_series_body", "{title}, ab {when}{where}", title=ev.title, when=when, where=where)
+            body = _L(loc, "notify.new_series_body", "{title}, ab {when}{where}",
+                      title=ev.title, when=when, where=where)
         else:
             title = _L(loc, "notify.new_event", "Neuer Termin")
             body = _L(loc, "notify.new_event_body", "{title}, {when}{where}", title=ev.title, when=when, where=where)
@@ -590,7 +591,8 @@ def carpool_new(ctx: Ctx) -> Iterable[Notice]:
     for m in rows:
         loc = _loc(ctx, m)
         body = _L(loc, "notify.ride_new_body", "{title}: {driver} fährt {when} ab {point}, {free}",
-                  title=r.title, driver=r.driver, when=_when(r.depart_at, loc), point=r.meeting_point, free=_free(r, loc))
+                  title=r.title, driver=r.driver, when=_when(r.depart_at, loc), point=r.meeting_point,
+                  free=_free(r, loc))
         yield Notice(m, _L(loc, "notify.ride_new", "Neue Mitfahrt"), body, f"/termin/{r.occurrence_id}",
                      starts_at=r.start_at)
 

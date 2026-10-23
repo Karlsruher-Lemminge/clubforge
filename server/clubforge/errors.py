@@ -76,7 +76,8 @@ class Problem(Exception):
 
 def readable(errors: list[dict], locale: str | None = None) -> str:
     """Meldung für Menschen aus Pydantic-Fehlern: eigene Prüftexte der Validatoren übernehmen, Typfehler und
-    fehlende Felder nicht roh zeigen (die App zeigt `detail` an, SPEC.md § 7.1). Ohne Sprache bleibt der deutsche Satz."""
+    fehlende Felder nicht roh zeigen (die App zeigt `detail` an, SPEC.md § 7.1). Ohne Sprache bleibt der deutsche
+    Satz."""
     loc = current_locale() if locale is None else locale
     own = [x["msg"].removeprefix("Value error, ") for x in errors if x.get("type") == "value_error"]
     own = list(dict.fromkeys(own))

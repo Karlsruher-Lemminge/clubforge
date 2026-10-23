@@ -268,8 +268,9 @@ def test_once_per_member_and_period_and_sent_as_mail(owner, member):
         assert digest.create_digests(c, NOW, only=[member]) == 0  # genau einmal
     key = digest.period("weekly", NOW)[0]
     with owner.connect() as c:
-        rows = c.execute(text("SELECT * FROM notification_delivery WHERE member_id = :m AND rule_key = 'digest'"),
-                         {"m": member}).all()
+        # nur der Zeitraum des Tests: der Worker des Stacks kann für den laufenden Zeitraum eine eigene Zeile anlegen
+        rows = c.execute(text("SELECT * FROM notification_delivery WHERE member_id = :m AND rule_key = 'digest' "
+                              "AND tag = :k"), {"m": member, "k": key}).all()
     assert len(rows) == 1 and rows[0].id == stable("digest", member, key) and rows[0].status == "pending"
     body = json.loads(rows[0].body)
     assert body["freq"] == "weekly" and "Pytest-Digest Training" in titles(body["sections"], "new_events")
