@@ -15,11 +15,15 @@
  */
 import { avatarColor, type CommitmentStatus, contrast, statusLabel } from '@clubforge/core';
 import { router } from 'expo-router';
-import { Children, createContext, Fragment, isValidElement, type ReactNode, useContext, useEffect, useState } from 'react';
+import { Children, createContext, Fragment, isValidElement, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
   Image,
+  Keyboard,
+  type KeyboardEvent,
+  LayoutAnimation,
+  Platform,
   Pressable,
   type PressableProps,
   ScrollView,
@@ -124,11 +128,49 @@ export function useReduceMotion(): boolean {
 
 // ------------------------------------------------------------------------------------------------- Seite
 
+/**
+ * Scrollflächen mit Eingabefeldern: Unter iOS weicht die Fläche der Tastatur aus und scrollt das aktive Feld ins Bild
+ * (in Bildschirmkoordinaten, also auch mit Kopf und Reiterleiste richtig). Android verkleinert das Fenster selbst.
+ */
+export const KEYBOARD_SCROLL =
+  Platform.OS === 'ios' ? ({ keyboardShouldPersistTaps: 'handled', automaticallyAdjustKeyboardInsets: true } as const) : ({ keyboardShouldPersistTaps: 'handled' } as const);
+
+/**
+ * Seiten mit festem Bereich unten (Eingabe im Chat, Knopf „Chat öffnen“): lässt unter iOS so viel Platz, wie die
+ * Tastatur von dieser Fläche verdeckt. Gemessen in Bildschirmkoordinaten; `KeyboardAvoidingView` rechnet mit der Lage
+ * im übergeordneten Element und gibt unter Kopfzeile und über der Reiterleiste zu wenig Platz.
+ */
+export function KeyboardSafe({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+  const ref = useRef<View>(null);
+  const [pad, setPad] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const apply = (next: number, e: KeyboardEvent) => {
+      if (e.duration) LayoutAnimation.configureNext({ duration: e.duration, update: { duration: e.duration, type: LayoutAnimation.Types.keyboard } });
+      setPad(next);
+    };
+    const change = Keyboard.addListener('keyboardWillChangeFrame', (e) => {
+      // Der eigene Rahmen ändert sich durch das Padding nicht, nur der Inhalt rückt nach oben
+      ref.current?.measureInWindow((_x, y, _w, h) => apply(Math.max(0, Math.round(y + h - e.endCoordinates.screenY)), e));
+    });
+    const hide = Keyboard.addListener('keyboardWillHide', (e) => apply(0, e));
+    return () => {
+      change.remove();
+      hide.remove();
+    };
+  }, []);
+  return (
+    <View ref={ref} testID={testID} style={[styles.fill, style, pad ? { paddingBottom: pad } : null]}>
+      {children}
+    </View>
+  );
+}
+
 export function Screen({ children, scroll = true, testID }: { children: ReactNode; scroll?: boolean; testID?: string }) {
   const t = useTheme();
   const inner = <View style={styles.inner}>{children}</View>;
   return scroll ? (
-    <ScrollView testID={testID} style={{ backgroundColor: t.bg }} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+    <ScrollView testID={testID} style={{ backgroundColor: t.bg }} contentContainerStyle={styles.scroll} {...KEYBOARD_SCROLL}>
       {inner}
     </ScrollView>
   ) : (
@@ -540,6 +582,8 @@ export function Segmented<K extends string>({
             onPress={() => onChange(o.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
+            // react-native-web gibt accessibilityState nicht als aria-selected aus; Screenreader im Browser brauchen es
+            aria-selected={on}
             style={(s) => [styles.segment, on ? { backgroundColor: t.text, borderColor: t.text } : { borderColor: t.border }, press(s as never)]}
           >
             <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: on ? t.bg : t.text }}>{o.label}</Text>

@@ -17,7 +17,7 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Check, Search, X } from '../../src/ui/icons';
-import { Avatar, Button, NavyHeader, readableOn, Screen, Tag, Text, TextField, TextInput } from '../../src/ui/kit';
+import { Avatar, Button, KeyboardSafe, NavyHeader, readableOn, Screen, Tag, Text, TextField, TextInput } from '../../src/ui/kit';
 import { focusRing, RADIUS, type Theme, useTheme } from '../../src/ui/theme';
 
 const MAX_OTHERS = 9; // zusammen mit mir höchstens 10 Personen
@@ -143,7 +143,7 @@ export default function NewChat() {
   const searchLabel = fmtTerms(tr('chat.new.searchAny'), g, terms);
 
   return (
-    <View testID="chat-new-page" style={{ flex: 1, backgroundColor: t.bg }}>
+    <KeyboardSafe testID="chat-new-page" style={{ backgroundColor: t.bg }}>
       <NavyHeader title={tr('chat.newChat')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/chats'))} />
       <View style={[styles.band, { paddingTop: 18 }]}>
         <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: 34, lineHeight: 36, color: t.text }}>
@@ -244,7 +244,7 @@ export default function NewChat() {
           <Button testID="dm-start" label={cta} disabled={disabled} onPress={() => void start()} style={{ minHeight: 52, alignSelf: 'stretch' }} />
         </View>
       </View>
-    </View>
+    </KeyboardSafe>
   );
 }
 

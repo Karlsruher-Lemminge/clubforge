@@ -28,7 +28,7 @@ import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { Check, Flag, Shield, X } from './icons';
-import { Button, IconButton, SwitchRow, Text, TextField } from './kit';
+import { Button, IconButton, KEYBOARD_SCROLL, SwitchRow, Text, TextField } from './kit';
 import { accentText, focusRing, FONT, RADIUS, type Theme, useTheme } from './theme';
 
 export interface ReportTarget {
@@ -144,7 +144,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
           </Text>
           <IconButton testID="report-close" icon={X} label={tr('common.close')} onPress={onClose} />
         </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, gap: 16 }} {...KEYBOARD_SCROLL}>
           {already ? (
             <Finish onClose={onClose}>
               <Text testID="report-duplicate" style={styles.lead(t)}>

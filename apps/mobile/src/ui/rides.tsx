@@ -35,7 +35,7 @@ import { useMe } from '../session';
 import { TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Car, MessageCircle, Plus, X } from './icons';
-import { Avatar, Body, Button, Chip, IconButton, SwitchRow, Tag, Text, TextField } from './kit';
+import { Avatar, Body, Button, Chip, IconButton, KEYBOARD_SCROLL, SwitchRow, Tag, Text, TextField } from './kit';
 import { PlaceMap } from './route-map';
 import { accentText, FONT, RADIUS, useTheme } from './theme';
 
@@ -323,7 +323,7 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
             ) : null}
           </View>
         </View>
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} {...KEYBOARD_SCROLL}>
           {sheet.mode === 'cancel' ? (
             <>
               <Body>{tr('rides.cancelBody')}</Body>

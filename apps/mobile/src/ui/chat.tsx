@@ -26,7 +26,7 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
@@ -37,7 +37,7 @@ import { useI18n } from '../i18n';
 import { useSession, useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { ListChecks, Paperclip, SendHorizontal, X } from './icons';
-import { Avatar, Button, EmptyState, Loading, Muted, Row, Text, TextInput } from './kit';
+import { Avatar, Button, EmptyState, KeyboardSafe, Loading, Muted, Row, Text, TextInput } from './kit';
 import { AttachmentBlock, StagedList } from './attachments';
 import { PollCard } from './poll';
 import { ReportDialog, type ReportTarget } from './report';
@@ -479,7 +479,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
   );
 
   return (
-    <KeyboardAvoidingView testID="channel" style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardSafe testID="channel" style={{ backgroundColor: t.bg }}>
       {!messagesLoading && data.length === 0 ? <EmptyState>{tr('chat.emptyThread')}</EmptyState> : null}
       <FlatList
         testID="messages"
@@ -621,7 +621,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
           </View>
         </View>
       )}
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   );
 }
 

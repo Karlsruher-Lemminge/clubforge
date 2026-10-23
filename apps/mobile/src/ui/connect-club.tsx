@@ -13,7 +13,7 @@ import { clubErrorText } from '../clubs/messages';
 import { useI18n } from '../i18n';
 import { ClubforgeMark, LogoImage } from './brand';
 import { FAMILY, FS, SERIF } from './fonts';
-import { Button, Text, TextInput } from './kit';
+import { Button, KEYBOARD_SCROLL, Text, TextInput } from './kit';
 import { useTheme } from './theme';
 
 type Phase = 'input' | 'checking' | 'preview' | 'connecting';
@@ -92,7 +92,7 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
   const showPreview = (phase === 'preview' || phase === 'connecting') && preview && manifest;
   return (
     <View style={[styles.fill, { backgroundColor: t.bg }]}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.scroll} {...KEYBOARD_SCROLL}>
         <View style={styles.box}>
           <View style={styles.hero}>
             <ClubforgeMark size={showPreview ? 56 : 84} />

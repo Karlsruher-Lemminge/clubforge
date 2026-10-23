@@ -51,6 +51,7 @@ import { useMe } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import {
+  KEYBOARD_SCROLL,
   Avatar,
   Badge,
   Button,
@@ -214,7 +215,7 @@ function TabBar({ value, onChange, options }: { value: Tab; onChange: (k: Tab) =
 /** Eigene ScrollView statt Screen: Die Seite hat bereits einen festen Kopf. */
 function Scroll({ children, testID }: { children: ReactNode; testID: string }) {
   return (
-    <ScrollView testID={testID} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingTop: 14, gap: 20, maxWidth: 960, width: '100%', alignSelf: 'center' }}>
+    <ScrollView testID={testID} {...KEYBOARD_SCROLL} contentContainerStyle={{ padding: 16, paddingTop: 14, gap: 20, maxWidth: 960, width: '100%', alignSelf: 'center' }}>
       {children}
     </ScrollView>
   );

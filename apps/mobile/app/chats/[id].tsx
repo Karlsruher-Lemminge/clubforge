@@ -32,7 +32,7 @@ import { useMe, useSession } from '../../src/session';
 import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Newspaper, Plus, Timer, X } from '../../src/ui/icons';
-import { Avatar, Body, Button, HeaderExtras, IconButton, Muted, Row, Text, TextField, TextInput } from '../../src/ui/kit';
+import { Avatar, Body, Button, HeaderExtras, IconButton, KEYBOARD_SCROLL, Muted, Row, Text, TextField, TextInput } from '../../src/ui/kit';
 import { focusRing, FONT, headerBg, RADIUS, useTheme } from '../../src/ui/theme';
 
 const ids = (raw: string | null): string[] => {
@@ -255,7 +255,7 @@ function Details({
       testID="chat-details"
       style={{ maxHeight: Math.round(height * 0.6), flexGrow: 0, backgroundColor: t.bg, borderBottomWidth: 1, borderBottomColor: t.divider }}
       contentContainerStyle={{ width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 22 }}
-      keyboardShouldPersistTaps="handled"
+      {...KEYBOARD_SCROLL}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text accessibilityRole="header" style={[FONT.title, { flex: 1, fontSize: FS.xl + 2, lineHeight: 30, color: t.text }]}>
