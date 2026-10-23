@@ -34,10 +34,10 @@ import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useMe, useSession } from '../session';
 import { DateField, TimeField } from './date-field';
-import { FS } from './fonts';
-import { Check } from './icons';
-import { Avatar, Button, Group, ListRow, Muted, Row, Section, StatusPill, Text, TextInput } from './kit';
-import { focusRing, statusColor, type Theme, useTheme } from './theme';
+import { FAMILY, FS } from './fonts';
+import { Check, ListChecks } from './icons';
+import { Avatar, Button, Group, ListRow, Muted, readableOn, Row, Section, Tag, Text, TextInput } from './kit';
+import { focusRing, RADIUS, statusColor, statusDot, type Theme, useTheme } from './theme';
 
 const ANSWERS: PollAnswer[] = ['yes', 'maybe', 'no'];
 const ANSWER_STATUS: Record<PollAnswer, 'going' | 'maybe' | 'declined'> = { yes: 'going', maybe: 'maybe', no: 'declined' };
@@ -119,16 +119,19 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
   const kindLabel = scheduling ? tr('polls.scheduling') : poll.multi ? tr('polls.multi') : tr('polls.title');
   let until = '';
   if (closed) until = tr('polls.ended');
-  else if (poll.deadline) until = tr('polls.until', { day: fmtDay(poll.deadline, dl), time: fmtTime(poll.deadline, dl) });
+  else if (poll.deadline) until = tr('polls.endsAt', { day: fmtDay(poll.deadline, dl), time: fmtTime(poll.deadline, dl) });
   const meta = [kindLabel, poll.anonymous ? tr('polls.anon') : '', until].filter(Boolean);
   let hidden: string | null = null;
   if (evaluating) hidden = tr('polls.evaluating');
   else if (!shown) hidden = poll.results_visibility === 'after_vote' ? tr('polls.afterYourVote') : tr('polls.afterEnd');
 
   return (
-    <View testID="poll" style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }, t.shadow]}>
-      <Text style={{ color: t.muted, fontSize: FS.xs, fontWeight: '700', textTransform: 'uppercase' }}>{meta.join(' · ')}</Text>
-      <Text testID="poll-question" style={{ color: t.text, fontSize: FS.md, fontWeight: '900' }}>
+    <View testID="poll" style={[styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+      <Row style={{ gap: 6 }}>
+        <ListChecks size={14} color={t.muted} strokeWidth={2.2} />
+        <Text style={{ flex: 1, color: t.muted, fontSize: FS.sm - 1 }}>{meta.join(' · ')}</Text>
+      </Row>
+      <Text testID="poll-question" style={{ color: t.text, fontSize: FS.md, lineHeight: 21, fontWeight: '700' }}>
         {poll.question}
       </Text>
       <View style={{ gap: 8 }}>
@@ -209,22 +212,32 @@ function ChoiceOption({
       accessibilityLabel={votesLabel}
       disabled={closed}
       onPress={() => onPick(o.id)}
-      style={({ pressed, ...st }) => [styles.option, { borderColor: selected ? t.primary : t.border }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.8 }]}
+      style={({ pressed, ...st }) => [
+        styles.option,
+        { borderColor: selected ? ring(t) : t.border, backgroundColor: selected ? t.surface2 : 'transparent' },
+        (st as { focused?: boolean }).focused && focusRing(t),
+        pressed && { opacity: 0.8 },
+      ]}
     >
-      {shown ? <View style={[styles.bar, { width: `${pct}%`, backgroundColor: t.surface2 }]} /> : null}
       <Row style={{ gap: 8 }}>
-        <View style={[multi ? styles.box : styles.radio, { borderColor: selected ? t.primary : t.muted, backgroundColor: selected ? t.primary : 'transparent' }]}>
-          {selected ? <Check size={12} color={t.onPrimary} strokeWidth={3} /> : null}
+        <View style={[multi ? styles.box : styles.radio, { borderColor: selected ? ring(t) : t.faint, backgroundColor: selected ? ring(t) : 'transparent' }]}>
+          {selected ? <Check size={12} color={readableOn(ring(t), t)} strokeWidth={3} /> : null}
         </View>
-        <Text style={{ flex: 1, color: t.text, fontSize: FS.md }}>{optionLabel(o, locale)}</Text>
+        <Text style={{ flex: 1, color: t.text, fontSize: FS.md - 1, fontWeight: selected ? '700' : undefined }}>{optionLabel(o, locale)}</Text>
         {shown ? (
-          <Text testID={`poll-count-${i}`} style={{ color: t.text, fontWeight: '700', fontSize: FS.sm }}>
+          <Text testID={`poll-count-${i}`} style={{ color: t.text, fontWeight: '700', fontSize: FS.md - 1, fontVariant: ['tabular-nums'] }}>
             {count}
           </Text>
         ) : null}
       </Row>
+      {/* Balken wie im Entwurf: eigene Wahl im Akzent, die übrigen gedämpft */}
+      {shown ? (
+        <View style={[styles.track, { backgroundColor: t.divider }]}>
+          <View style={[styles.fill, { width: `${pct}%`, backgroundColor: selected ? ring(t) : t.muted }]} />
+        </View>
+      ) : null}
       {shown && who.length ? (
-        <Row style={{ gap: 2, paddingLeft: 26 }}>
+        <Row style={{ gap: 2 }}>
           {who.slice(0, 6).map((v) => (
             <Avatar key={v.id} name={v.display_name} color={v.avatar_color} size={20} id={v.member_id} />
           ))}
@@ -234,6 +247,9 @@ function ChoiceOption({
     </Pressable>
   );
 }
+
+/** Akzent für Ring, Haken und eigenen Balken: im Dunkeln der Akzent, im Hellen die Primärfarbe (wie Chip). */
+const ring = (t: Theme) => (t.dark ? t.accent : t.primary);
 
 function SchedulingOption({
   o,
@@ -280,12 +296,21 @@ function SchedulingOption({
     router.push(`/termin/neu?${q.toString()}` as never);
   };
   return (
-    <View testID={`poll-date-${i}`} style={[styles.option, { borderColor: best ? t.primary : t.border, borderWidth: best ? 2 : 1 }]}>
-      <Row style={{ gap: 8, flexWrap: 'wrap' }}>
-        <Text style={{ flex: 1, color: t.text, fontSize: FS.md, fontWeight: '700' }}>{optionLabel(o, locale)}</Text>
-        {best ? <StatusPill testID="poll-best" label={tr('polls.best')} color={t.primary} /> : null}
+    <View testID={`poll-date-${i}`} style={[styles.option, { borderColor: best ? ring(t) : t.border, borderWidth: best ? 2 : 1 }]}>
+      <Row style={{ gap: 10 }}>
+        {o.starts_at ? (
+          // Tag groß in der Titel-Schrift wie die Terminvorschläge im Entwurf
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 40, alignItems: 'center' }}>
+            <Text style={{ color: t.muted, fontSize: FS.xs }}>{new Intl.DateTimeFormat(dateLocale(locale), { weekday: 'short', timeZone: 'Europe/Berlin' }).format(new Date(o.starts_at))}</Text>
+            <Text style={{ fontFamily: FAMILY.display, color: t.text, fontSize: 24, lineHeight: 26, fontVariant: ['tabular-nums'] }}>
+              {new Intl.DateTimeFormat(dateLocale(locale), { day: 'numeric', timeZone: 'Europe/Berlin' }).format(new Date(o.starts_at))}
+            </Text>
+          </View>
+        ) : null}
+        <Text style={{ flex: 1, color: t.text, fontSize: FS.md - 1, fontWeight: '700' }}>{optionLabel(o, locale)}</Text>
+        {best ? <Tag testID="poll-best" label={tr('polls.best')} tone="chip" /> : null}
       </Row>
-      <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+      <Row style={{ gap: 6 }}>
         {ANSWERS.map((a) => {
           const on = mine === a;
           const color = statusColor(t, ANSWER_STATUS[a]);
@@ -299,13 +324,16 @@ function SchedulingOption({
               onPress={() => onAnswer(o.id, a)}
               style={({ pressed, ...st }) => [
                 styles.answer,
-                { borderColor: color, backgroundColor: on ? color : t.surface },
+                on ? { borderColor: color, backgroundColor: color } : { borderColor: t.border, backgroundColor: 'transparent' },
                 (st as { focused?: boolean }).focused && focusRing(t),
                 pressed && { opacity: 0.8 },
                 closed && { opacity: 0.5 },
               ]}
             >
-              <Text style={{ color: on ? t.onStatus : t.text, fontWeight: '700', fontSize: FS.sm }}>{tr(`polls.answer.${a}`)}</Text>
+              {on ? <Check size={14} color={t.onStatus} strokeWidth={3} /> : <View style={[styles.answerDot, { backgroundColor: statusDot(t, ANSWER_STATUS[a]) }]} />}
+              <Text numberOfLines={1} style={{ color: on ? t.onStatus : t.text, fontWeight: '700', fontSize: FS.sm }}>
+                {tr(`polls.answer.${a}`)}
+              </Text>
             </Pressable>
           );
         })}
@@ -460,14 +488,16 @@ export function OpenPolls() {
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 10, width: 340, maxWidth: '100%' },
-  option: { borderWidth: 1, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, gap: 6, overflow: 'hidden' },
-  bar: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  card: { borderRadius: RADIUS, paddingVertical: 10, paddingHorizontal: 12, gap: 8, width: 340, maxWidth: '100%' },
+  option: { borderWidth: 1, borderRadius: RADIUS, paddingVertical: 8, paddingHorizontal: 10, gap: 6, minHeight: 44, justifyContent: 'center' },
+  track: { height: 6, borderRadius: 1, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 1 },
   radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   box: { width: 18, height: 18, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  answer: { minHeight: 32, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 12, justifyContent: 'center' },
+  answer: { flex: 1, minHeight: 40, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  answerDot: { width: 8, height: 8, borderRadius: 2 },
   matrixRow: { flexDirection: 'row', alignItems: 'center' },
   nameCell: { width: 110, paddingVertical: 4, paddingRight: 6 },
   cell: { width: 92, paddingVertical: 4, paddingHorizontal: 4, textAlign: 'center' },
-  input: { minHeight: 40, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 10, fontSize: FS.md },
+  input: { minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 10, fontSize: FS.md },
 });

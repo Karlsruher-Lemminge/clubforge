@@ -76,5 +76,19 @@
   "newDate": "Neuer Termin",
   "newOption": "Neue Option",
   "add": "Hinzufügen",
-  "open": "Offene Umfragen"
+  "open": "Offene Umfragen",
+  "in": "in {name}",
+  "choiceHelp": "Optionen zur Wahl",
+  "schedulingHelp": "Wann passt es allen?",
+  "questionChoice": "Worüber stimmt ihr ab?",
+  "questionScheduling": "Wofür sucht ihr einen Termin?",
+  "multiHelp": "Jede Person kann mehrere Optionen wählen.",
+  "allowAddHelp": "Neue Optionen erscheinen für alle.",
+  "allowAddDates": "Mitglieder dürfen Termine ergänzen",
+  "allowAddDatesHelp": "Neue Vorschläge erscheinen für alle.",
+  "schedulingNote": "Alle antworten je Vorschlag mit Ja, Wenn nötig oder Nein. Aus dem besten Vorschlag legst du danach direkt {event.a.acc} an.",
+  "deadlineHead": "Frist, freiwillig",
+  "deadlineToday": "Heute, {time}",
+  "deadlineCustom": "Eigene Frist",
+  "endsAt": "endet {day}, {time}"
 }

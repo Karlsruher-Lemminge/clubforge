@@ -2,26 +2,51 @@
  * Umfrage anlegen (F-POLL-01/02, F-CHAT-03 AK9): Abstimmung oder Terminfindung, aus dem Eingabefeld einer Unterhaltung.
  * Offline möglich: Die Umfrage erscheint sofort als Nachricht, verbindlich prüft der Server die Rechte.
  */
-import { berlinIso, createPoll, isDateValue, todayValue, type PollInput, type PollKind, POLL_MAX_OPTIONS, POLL_QUESTION_MAX, type PollResultsVisibility } from '@clubforge/core';
+import {
+  berlinIso,
+  createPoll,
+  dateLocale,
+  fmtDay,
+  fmtTerms,
+  fmtTime,
+  isDateValue,
+  todayValue,
+  type PollInput,
+  type PollKind,
+  POLL_MAX_OPTIONS,
+  POLL_QUESTION_MAX,
+  type PollResultsVisibility,
+} from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { useAllTerms } from '../../src/club-config';
+import { useTerms } from '../../src/clubs/branding';
+import { useConversation } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
+import { conversationTitle } from '../../src/ui/chat';
 import { DateField, TimeField } from '../../src/ui/date-field';
-import { X } from '../../src/ui/icons';
-import { Button, Card, DetailScreen, IconButton, Muted, Row, Section, Segmented, SwitchRow, Text, TextField } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { FAMILY, FS } from '../../src/ui/fonts';
+import { Plus, X } from '../../src/ui/icons';
+import { Button, IconButton, NavyHeader, Screen, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
+import { focusRing, RADIUS, type Theme, useTheme } from '../../src/ui/theme';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const VISIBILITIES: PollResultsVisibility[] = ['immediate', 'after_vote', 'after_close'];
 
 interface DateOption {
   date: string;
   time: string;
   end: string;
 }
+
+/** Frist wie im Entwurf: keine, zwei Vorschläge oder eine eigene mit Datum und Uhrzeit. */
+type DeadlineMode = 'none' | 'today' | 'two' | 'custom';
+const TODAY_AT = '22:00';
+const TWO_DAYS_AT = '20:00';
 
 function tomorrow(days = 1) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date(Date.now() + days * 86_400_000));
@@ -35,10 +60,14 @@ function toOption(o: DateOption) {
 
 export default function PollNew() {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
+  const g = useTerms();
+  const terms = useAllTerms();
   const db = usePowerSync();
   const me = useMe();
+  const dl = dateLocale(locale);
   const { conv, occ, ride } = useLocalSearchParams<{ conv: string; occ?: string; ride?: string }>();
+  const { conversation } = useConversation(conv ?? '');
   const [kind, setKind] = useState<PollKind>('choice');
   const [question, setQuestion] = useState('');
   const [choices, setChoices] = useState(['', '']);
@@ -50,6 +79,7 @@ export default function PollNew() {
   const [allowAdd, setAllowAdd] = useState(false);
   const [anonymous, setAnonymous] = useState(false);
   const [visibility, setVisibility] = useState<PollResultsVisibility>('immediate');
+  const [deadlineMode, setDeadlineMode] = useState<DeadlineMode>('none');
   const [deadlineDate, setDeadlineDate] = useState('');
   const [deadlineTime, setDeadlineTime] = useState('18:00');
   const [remind, setRemind] = useState(false);
@@ -58,16 +88,29 @@ export default function PollNew() {
   const today = todayValue();
   const labels = choices.map((c) => c.trim()).filter(Boolean);
   const parsed = dates.map(toOption);
-  const deadline = deadlineDate && isDateValue(deadlineDate) && TIME.test(deadlineTime) ? berlinIso(deadlineDate, deadlineTime) : null;
+  const nowIso = new Date().toISOString();
+  const todayIso = berlinIso(today, TODAY_AT);
+  // „Heute, 22:00“ nur, solange bis dahin noch Zeit zum Abstimmen bleibt
+  const todayOffered = todayIso > new Date(Date.now() + 3_600_000).toISOString();
+  const twoIso = berlinIso(tomorrow(2), TWO_DAYS_AT);
+  const deadline =
+    deadlineMode === 'today'
+      ? todayIso
+      : deadlineMode === 'two'
+        ? twoIso
+        : deadlineMode === 'custom' && deadlineDate && isDateValue(deadlineDate) && TIME.test(deadlineTime)
+          ? berlinIso(deadlineDate, deadlineTime)
+          : null;
   const problems = [
     !question.trim() ? tr('polls.problem.question') : null,
     !scheduling && labels.length < 2 ? tr('polls.problem.minOptions') : null,
     !scheduling && new Set(labels.map((l) => l.toLowerCase())).size !== labels.length ? tr('polls.problem.duplicate') : null,
     scheduling && (parsed.some((p) => p === null) || parsed.length < 2) ? tr('polls.problem.dates') : null,
-    deadlineDate && !deadline ? tr('polls.problem.deadline') : null,
-    deadline && deadline <= new Date().toISOString() ? tr('polls.problem.past') : null,
+    deadlineMode === 'custom' && deadlineDate && !deadline ? tr('polls.problem.deadline') : null,
+    deadline && deadline <= nowIso ? tr('polls.problem.past') : null,
   ].filter(Boolean);
   const count = scheduling ? dates.length : choices.length;
+  const back = () => (router.canGoBack() ? router.back() : router.replace(`/chats/${conv}` as never));
 
   const submit = () => {
     if (problems.length) return;
@@ -82,92 +125,298 @@ export default function PollNew() {
       deadline,
       remind_before_deadline: !!deadline && remind,
     };
-    void createPoll(db, me, conv, input, { occurrenceId: occ, rideId: ride }).then(() => (router.canGoBack() ? router.back() : router.replace(`/chats/${conv}` as never)));
+    void createPoll(db, me, conv, input, { occurrenceId: occ, rideId: ride }).then(back);
   };
 
+  const pickDeadline = (m: DeadlineMode) => {
+    setDeadlineMode(m);
+    if (m === 'custom' && !deadlineDate) setDeadlineDate(tomorrow(1));
+  };
+  const where = conversation ? conversationTitle(conversation, tr, terms, locale) : null;
+  const addLabel = count >= POLL_MAX_OPTIONS ? tr('polls.maxOptions', { count: POLL_MAX_OPTIONS }) : scheduling ? tr('polls.addDate') : tr('polls.addOption');
+
   return (
-    <DetailScreen testID="poll-new" title={tr('polls.title')} back={`/chats/${conv}`}>
-      <View style={{ gap: 20, maxWidth: 720 }}>
-        <Segmented
-          value={kind}
-          onChange={setKind}
-          options={[
-            { key: 'choice', label: tr('polls.choice'), testID: 'poll-kind-choice' },
-            { key: 'scheduling', label: tr('polls.scheduling'), testID: 'poll-kind-scheduling' },
-          ]}
-        />
-        <TextField testID="poll-new-question" label={tr('polls.question')} value={question} onChangeText={setQuestion} maxLength={POLL_QUESTION_MAX} help={`${question.length}/${POLL_QUESTION_MAX}`} />
-        <Section title={scheduling ? tr('polls.suggestions') : tr('polls.options')}>
-          {scheduling
-            ? dates.map((d, i) => (
-                <Row key={i} style={{ gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                  <View style={{ flex: 2, minWidth: 170 }}>
-                    <DateField testID={`poll-new-date-${i}`} label={tr('polls.dateLabel', { n: i + 1 })} min={today} value={d.date} onChange={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, date: x } : o)))} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 120 }}>
-                    <TimeField testID={`poll-new-time-${i}`} label={tr('polls.start')} emptyText={tr('polls.allDay')} help={tr('polls.optional')} clearLabel={tr('polls.allDay')} value={d.time} onChange={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, time: x, end: x ? o.end : '' } : o)))} />
-                  </View>
-                  {d.time ? (
-                    <View style={{ flex: 1, minWidth: 120 }}>
-                      <TimeField testID={`poll-new-end-${i}`} label={tr('polls.end')} emptyText={tr('polls.noEnd')} help={tr('polls.optional')} clearLabel={tr('polls.noEnd')} value={d.end} onChange={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, end: x } : o)))} error={d.end && d.end <= d.time ? tr('polls.afterStart') : null} />
+    <View testID="poll-new" style={{ flex: 1, backgroundColor: t.bg }}>
+      <NavyHeader title={tr('polls.title')} subtitle={where ? tr('polls.in', { name: where }) : undefined} onBack={back} />
+      <Screen>
+        <View style={{ gap: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+          <View accessibilityRole="tablist" style={styles.grid}>
+            {(
+              [
+                ['choice', tr('polls.choice'), tr('polls.choiceHelp')],
+                ['scheduling', tr('polls.scheduling'), tr('polls.schedulingHelp')],
+              ] as const
+            ).map(([k, label, help]) => (
+              <Choice key={k} t={t} testID={`poll-kind-${k}`} role="tab" on={kind === k} onPress={() => setKind(k)} style={styles.kind}>
+                <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: kind === k ? t.onPrimary : t.text }}>{label}</Text>
+                <Text style={{ fontSize: FS.sm - 1, fontWeight: '500', color: kind === k ? t.onPrimary : t.muted }}>{help}</Text>
+              </Choice>
+            ))}
+          </View>
+
+          <TextField
+            testID="poll-new-question"
+            label={tr('polls.question')}
+            value={question}
+            onChangeText={setQuestion}
+            maxLength={POLL_QUESTION_MAX}
+            placeholder={scheduling ? tr('polls.questionScheduling') : tr('polls.questionChoice')}
+            help={`${question.length}/${POLL_QUESTION_MAX}`}
+            style={{ minHeight: 52, fontSize: FS.lg, fontWeight: '700' }}
+          />
+
+          <View style={{ gap: 8 }}>
+            <Head t={t}>{scheduling ? tr('polls.suggestions') : tr('polls.options')}</Head>
+            {scheduling
+              ? dates.map((d, i) => (
+                  <View key={i} style={[styles.dateCard, { backgroundColor: t.surface }]}>
+                    <DateBlock t={t} date={d.date} dl={dl} />
+                    <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' }}>
+                      <View style={{ flex: 2, minWidth: 170 }}>
+                        <DateField testID={`poll-new-date-${i}`} label={tr('polls.dateLabel', { n: i + 1 })} min={today} value={d.date} onChange={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, date: x } : o)))} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 120 }}>
+                        <TimeField testID={`poll-new-time-${i}`} label={tr('polls.start')} emptyText={tr('polls.allDay')} help={tr('polls.optional')} clearLabel={tr('polls.allDay')} value={d.time} onChange={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, time: x, end: x ? o.end : '' } : o)))} />
+                      </View>
+                      {d.time ? (
+                        <View style={{ flex: 1, minWidth: 120 }}>
+                          <TimeField testID={`poll-new-end-${i}`} label={tr('polls.end')} emptyText={tr('polls.noEnd')} help={tr('polls.optional')} clearLabel={tr('polls.noEnd')} value={d.end} onChange={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, end: x } : o)))} error={d.end && d.end <= d.time ? tr('polls.afterStart') : null} />
+                        </View>
+                      ) : null}
                     </View>
-                  ) : null}
-                  {dates.length > 2 ? <IconButton icon={X} label={tr('polls.removeDate', { n: i + 1 })} onPress={() => setDates(dates.filter((_, j) => j !== i))} /> : null}
-                </Row>
-              ))
-            : choices.map((c, i) => (
-                <Row key={i} style={{ gap: 8, alignItems: 'flex-end' }}>
-                  <View style={{ flex: 1 }}>
-                    <TextField testID={`poll-new-option-${i}`} label={tr('polls.optionLabel', { n: i + 1 })} value={c} maxLength={100} onChangeText={(x) => setChoices(choices.map((o, j) => (j === i ? x : o)))} />
+                    {dates.length > 2 ? <IconButton icon={X} label={tr('polls.removeDate', { n: i + 1 })} onPress={() => setDates(dates.filter((_, j) => j !== i))} /> : null}
                   </View>
-                  {choices.length > 2 ? <IconButton icon={X} label={tr('polls.removeOption', { n: i + 1 })} onPress={() => setChoices(choices.filter((_, j) => j !== i))} /> : null}
-                </Row>
-              ))}
-          {count < POLL_MAX_OPTIONS ? (
-            <Button
+                ))
+              : choices.map((c, i) => (
+                  <OptionInput
+                    key={i}
+                    t={t}
+                    n={i + 1}
+                    testID={`poll-new-option-${i}`}
+                    label={tr('polls.optionLabel', { n: i + 1 })}
+                    value={c}
+                    onChange={(x) => setChoices(choices.map((o, j) => (j === i ? x : o)))}
+                    remove={choices.length > 2 ? { label: tr('polls.removeOption', { n: i + 1 }), onPress: () => setChoices(choices.filter((_, j) => j !== i)) } : undefined}
+                  />
+                ))}
+            <AddButton
+              t={t}
               testID="poll-new-add"
-              kind="secondary"
-              label={scheduling ? tr('polls.addDate') : tr('polls.addOption')}
+              label={addLabel}
+              disabled={count >= POLL_MAX_OPTIONS}
               onPress={() => (scheduling ? setDates([...dates, { date: tomorrow(dates.length + 1), time: '', end: '' }]) : setChoices([...choices, '']))}
             />
-          ) : (
-            <Muted>{tr('polls.maxOptions', { count: POLL_MAX_OPTIONS })}</Muted>
-          )}
-        </Section>
-        <Section title={tr('polls.settings')}>
-          <Card>
-            {!scheduling ? <SwitchRow testID="poll-new-multi" label={tr('polls.multi')} value={multi} onChange={setMulti} /> : null}
-            <SwitchRow testID="poll-new-allow-add" label={tr('polls.allowAdd')} value={allowAdd} onChange={setAllowAdd} />
-            {!scheduling ? <SwitchRow testID="poll-new-anonymous" label={tr('polls.anonymous')} help={tr('polls.anonymousHelp')} value={anonymous} onChange={setAnonymous} /> : null}
-          </Card>
-          <Text style={{ color: t.text, fontWeight: '700' }}>{tr('polls.resultsVisible')}</Text>
-          <Segmented
-            value={visibility}
-            onChange={setVisibility}
-            options={(['immediate', 'after_vote', 'after_close'] as PollResultsVisibility[]).map((k) => ({ key: k, label: tr(`polls.visibility.${k}`), testID: `poll-new-vis-${k}` }))}
-          />
-          <Row style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-            <View style={{ flex: 2, minWidth: 170 }}>
-              <DateField testID="poll-new-deadline" label={tr('polls.deadline')} min={today} clearLabel={tr('polls.noDeadline')} value={deadlineDate} onChange={setDeadlineDate} />
+            {scheduling ? <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{fmtTerms(tr('polls.schedulingNote'), g, terms)}</Text> : null}
+          </View>
+
+          <View accessibilityLabel={tr('polls.settings')} style={{ gap: 8 }}>
+            <Head t={t}>{tr('polls.settings')}</Head>
+            {!scheduling ? (
+              <Setting t={t}>
+                <SwitchRow testID="poll-new-multi" label={tr('polls.multi')} help={tr('polls.multiHelp')} value={multi} onChange={setMulti} />
+              </Setting>
+            ) : null}
+            <Setting t={t}>
+              <SwitchRow
+                testID="poll-new-allow-add"
+                label={scheduling ? tr('polls.allowAddDates') : tr('polls.allowAdd')}
+                help={scheduling ? tr('polls.allowAddDatesHelp') : tr('polls.allowAddHelp')}
+                value={allowAdd}
+                onChange={setAllowAdd}
+              />
+            </Setting>
+            {!scheduling ? (
+              <Setting t={t}>
+                <SwitchRow testID="poll-new-anonymous" label={tr('polls.anonymous')} help={tr('polls.anonymousHelp')} value={anonymous} onChange={setAnonymous} />
+              </Setting>
+            ) : null}
+
+            <Head t={t}>{tr('polls.resultsVisible')}</Head>
+            <View accessibilityRole="radiogroup" style={styles.grid}>
+              {VISIBILITIES.map((k) => (
+                <Choice key={k} t={t} testID={`poll-new-vis-${k}`} on={visibility === k} onPress={() => setVisibility(k)} style={styles.third}>
+                  <ChoiceLabel t={t} on={visibility === k}>
+                    {tr(`polls.visibility.${k}`)}
+                  </ChoiceLabel>
+                </Choice>
+              ))}
             </View>
-            {deadlineDate ? (
-              <View style={{ flex: 1, minWidth: 120 }}>
-                <TimeField testID="poll-new-deadline-time" label={tr('polls.time')} value={deadlineTime} onChange={setDeadlineTime} />
+
+            <Head t={t}>{tr('polls.deadlineHead')}</Head>
+            <View accessibilityRole="radiogroup" style={styles.grid}>
+              {(
+                [
+                  ['none', tr('polls.noDeadline')],
+                  ...(todayOffered ? ([['today', tr('polls.deadlineToday', { time: fmtTime(todayIso, dl) })]] as const) : []),
+                  ['two', `${fmtDay(twoIso, dl)}, ${fmtTime(twoIso, dl)}`],
+                  ['custom', tr('polls.deadlineCustom')],
+                ] as [DeadlineMode, string][]
+              ).map(([k, label]) => (
+                <Choice key={k} t={t} testID={`poll-new-deadline-${k}`} on={deadlineMode === k} onPress={() => pickDeadline(k)} style={styles.half}>
+                  <ChoiceLabel t={t} on={deadlineMode === k}>
+                    {label}
+                  </ChoiceLabel>
+                </Choice>
+              ))}
+            </View>
+            {deadlineMode === 'custom' ? (
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                <View style={{ flex: 2, minWidth: 170 }}>
+                  <DateField testID="poll-new-deadline" label={tr('polls.deadline')} min={today} clearLabel={tr('polls.noDeadline')} value={deadlineDate} onChange={setDeadlineDate} />
+                </View>
+                {deadlineDate ? (
+                  <View style={{ flex: 1, minWidth: 120 }}>
+                    <TimeField testID="poll-new-deadline-time" label={tr('polls.time')} value={deadlineTime} onChange={setDeadlineTime} />
+                  </View>
+                ) : null}
               </View>
             ) : null}
-          </Row>
-          {deadline ? (
-            <Card>
-              <SwitchRow testID="poll-new-remind" label={tr('polls.remind')} help={tr('polls.remindHelp')} value={remind} onChange={setRemind} />
-            </Card>
+            {deadline ? (
+              <Setting t={t}>
+                <SwitchRow testID="poll-new-remind" label={tr('polls.remind')} help={tr('polls.remindHelp')} value={remind} onChange={setRemind} />
+              </Setting>
+            ) : null}
+          </View>
+        </View>
+      </Screen>
+      <View style={[styles.footer, { borderTopColor: t.divider, backgroundColor: t.bg }]}>
+        <View style={styles.band}>
+          {problems.length ? (
+            <Text testID="poll-new-problems" accessibilityLiveRegion="polite" style={{ color: t.signal, fontSize: FS.md - 1 }}>
+              {problems.join(' · ')}
+            </Text>
           ) : null}
-        </Section>
-        {problems.length ? <Muted testID="poll-new-problems">{problems.join(' · ')}</Muted> : null}
-        <Row style={{ gap: 8 }}>
-          <Button testID="poll-new-submit" label={tr('polls.submit')} disabled={problems.length > 0} onPress={submit} />
-          <Button kind="secondary" label={tr('common.cancel')} onPress={() => (router.canGoBack() ? router.back() : router.replace(`/chats/${conv}` as never))} />
-        </Row>
+          <Button testID="poll-new-submit" label={tr('polls.submit')} disabled={problems.length > 0} onPress={submit} style={{ minHeight: 52, alignSelf: 'stretch' }} />
+        </View>
       </View>
-    </DetailScreen>
+    </View>
   );
 }
+
+function Head({ t, children }: { t: Theme; children: ReactNode }) {
+  return (
+    <Text accessibilityRole="header" style={{ marginTop: 4, fontSize: FS.md - 1, fontWeight: '500', color: t.muted }}>
+      {children}
+    </Text>
+  );
+}
+
+/** Wahlknopf des Entwurfs: gewählt gefüllt in der Primärfarbe, sonst mit Rahmen. */
+function Choice({ t, on, onPress, testID, role = 'radio', style, children }: { t: Theme; on: boolean; onPress: () => void; testID: string; role?: 'radio' | 'tab'; style?: object; children: ReactNode }) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole={role}
+      accessibilityState={role === 'tab' ? { selected: on } : { checked: on }}
+      onPress={onPress}
+      style={({ pressed, ...st }) => [
+        styles.choice,
+        on ? { backgroundColor: t.primary, borderColor: t.primary } : { backgroundColor: 'transparent', borderColor: t.border },
+        style,
+        (st as { focused?: boolean }).focused && focusRing(t),
+        pressed && { opacity: 0.8 },
+      ]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+function ChoiceLabel({ t, on, children }: { t: Theme; on: boolean; children: ReactNode }) {
+  return <Text style={{ fontSize: FS.sm, lineHeight: 17, fontWeight: '700', textAlign: 'center', color: on ? t.onPrimary : t.text }}>{children}</Text>;
+}
+
+function Setting({ t, children }: { t: Theme; children: ReactNode }) {
+  return <View style={{ backgroundColor: t.surface, borderRadius: RADIUS, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>{children}</View>;
+}
+
+function OptionInput({
+  t,
+  n,
+  testID,
+  label,
+  value,
+  onChange,
+  remove,
+}: {
+  t: Theme;
+  n: number;
+  testID: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  remove?: { label: string; onPress: () => void };
+}) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Text accessibilityElementsHidden importantForAccessibility="no" style={{ width: 28, textAlign: 'center', fontFamily: FAMILY.display, fontSize: 20, color: t.muted }}>
+        {n}
+      </Text>
+      <TextInput
+        testID={testID}
+        accessibilityLabel={label}
+        placeholder={label}
+        placeholderTextColor={t.faint}
+        value={value}
+        maxLength={100}
+        onChangeText={onChange}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[
+          styles.input,
+          { color: t.text, backgroundColor: t.surface, borderColor: focused ? (t.dark ? t.accent : t.primary) : t.border },
+          focused && focusRing(t),
+          Platform.OS === 'web' && ({ outlineStyle: focused ? 'solid' : 'none' } as object),
+        ]}
+      />
+      {remove ? <IconButton icon={X} label={remove.label} onPress={remove.onPress} size={18} /> : <View style={{ width: 44 }} />}
+    </View>
+  );
+}
+
+function AddButton({ t, testID, label, disabled, onPress }: { t: Theme; testID: string; label: string; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed, ...st }) => [
+        styles.add,
+        disabled ? { borderColor: t.divider, borderStyle: 'solid' } : { borderColor: t.border, borderStyle: 'dashed' },
+        (st as { focused?: boolean }).focused && focusRing(t),
+        pressed && { opacity: 0.8 },
+      ]}
+    >
+      {!disabled ? <Plus size={16} color={t.text} strokeWidth={2.4} /> : null}
+      <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: disabled ? t.faint : t.text }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Wochentag und Tag groß wie im Entwurf; ohne gültiges Datum ein Strich. */
+function DateBlock({ t, date, dl }: { t: Theme; date: string; dl: string }) {
+  const ok = isDateValue(date);
+  const wd = ok ? new Intl.DateTimeFormat(dl, { weekday: 'short', timeZone: 'Europe/Berlin' }).format(new Date(berlinIso(date, '12:00'))) : '';
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 48, alignItems: 'center', paddingTop: 18 }}>
+      <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{wd}</Text>
+      <Text style={{ fontFamily: FAMILY.display, fontSize: 28, lineHeight: 30, color: t.text, fontVariant: ['tabular-nums'] }}>{ok ? String(Number(date.slice(8, 10))) : '–'}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  band: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  choice: { minHeight: 44, borderRadius: RADIUS, borderWidth: 1, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  kind: { flexBasis: '45%', flexGrow: 1, minHeight: 56, alignItems: 'flex-start', paddingHorizontal: 12, paddingVertical: 6 },
+  third: { flexBasis: '30%', flexGrow: 1 },
+  half: { flexBasis: '45%', flexGrow: 1 },
+  dateCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, borderRadius: RADIUS },
+  input: { flex: 1, minHeight: 48, borderRadius: RADIUS, borderWidth: 1, paddingHorizontal: 12, fontSize: FS.md + 1 },
+  add: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: RADIUS, borderWidth: 1 },
+  footer: { borderTopWidth: 1, paddingTop: 12, paddingBottom: 16, paddingHorizontal: 16 },
+});

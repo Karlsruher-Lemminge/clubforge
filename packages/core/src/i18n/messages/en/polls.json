@@ -76,5 +76,19 @@
   "newDate": "New date",
   "newOption": "New option",
   "add": "Add",
-  "open": "Open polls"
+  "open": "Open polls",
+  "in": "in {name}",
+  "choiceHelp": "Options to choose from",
+  "schedulingHelp": "When suits everyone?",
+  "questionChoice": "What are you voting on?",
+  "questionScheduling": "What are you finding a date for?",
+  "multiHelp": "Everyone can pick several options.",
+  "allowAddHelp": "New options appear for everyone.",
+  "allowAddDates": "Members may add dates",
+  "allowAddDatesHelp": "New suggestions appear for everyone.",
+  "schedulingNote": "Everyone answers each suggestion with yes, if need be or no. From the best one you then create {event.a.acc} directly.",
+  "deadlineHead": "Deadline, optional",
+  "deadlineToday": "Today, {time}",
+  "deadlineCustom": "Custom deadline",
+  "endsAt": "ends {day}, {time}"
 }
