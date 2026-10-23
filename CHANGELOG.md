@@ -7,6 +7,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Profilbild in der Einführung:** Nach der Begrüßung kommt der Schritt „Profilbild“ (überspringbar, nur wenn der
+  Server Anhänge annimmt).
 - **Gäste je Termin:** Unter „Nur diesen Termin bearbeiten“ lassen sich Gäste für einen einzelnen Termin abweichend
   erlauben (mit eigener Höchstzahl) oder abschalten; „Wie sonst“ nimmt wieder die Einstellung des Events. Schon
   angemeldete Gäste bleiben.

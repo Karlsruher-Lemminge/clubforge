@@ -11,6 +11,11 @@
     "nameHelp": "Your display name, for example a nickname. More details and who sees them: Profile › Edit profile."
   },
   "saveName": "Save name",
+  "photo": {
+    "step": "Profile picture",
+    "title": "Show yourself",
+    "body": "A picture helps the others recognise you at training. It is optional; without one, your initials are shown. You can change or remove it any time in your profile."
+  },
   "rudel": {
     "title": "Discover {other}",
     "body": "In {a.dat} you write {channel.in}. In the calendar you see {event.other} of the club and of your {other}; {event.other} of other {other} only after you join. With “Join” you are in right away, with “Request” the admins decide.",

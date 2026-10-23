@@ -1,8 +1,8 @@
 /**
- * Onboarding beim ersten Login (SPEC.md F-AUTH-04, UMSETZUNG-B P10): Begrüßung mit Anzeigename, Rudel entdecken,
- * Benachrichtigungen erlauben, Verhaltensregeln bestätigen (nur wenn nötig), Mail-Zusammenfassung und Kalender-Abo.
- * Jeder Schritt ist überspringbar; „Fertig“ und „Überspringen“ merken es sich (`member_setting.onboarded_at`, auch
- * offline). Unter Profil lässt es sich erneut aufrufen. Ein Profilbild (AK2) gibt es noch nicht.
+ * Onboarding beim ersten Login (SPEC.md F-AUTH-04, UMSETZUNG-B P10): Begrüßung mit Anzeigename, Profilbild (nur mit
+ * Anhängen), Rudel entdecken, Benachrichtigungen erlauben, Verhaltensregeln bestätigen (nur wenn nötig),
+ * Mail-Zusammenfassung und Kalender-Abo. Jeder Schritt ist überspringbar; „Fertig“ und „Überspringen“ merken es sich
+ * (`member_setting.onboarded_at`, auch offline). Unter Profil lässt es sich erneut aufrufen.
  */
 import { acceptRules, finishOnboarding, fmtTerms, joinRudel, type RudelVisibility, setDisplayName } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
@@ -10,9 +10,11 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useAttachmentsEnabled } from '../src/attachment-context';
 import { useAllTerms } from '../src/club-config';
 import { useTerms } from '../src/clubs/branding';
 import { useRules } from '../src/data';
+import { canPickFiles } from '../src/files';
 import { useErrorText, useI18n } from '../src/i18n';
 import { enablePush, notificationPermission, pushSupport } from '../src/push';
 import { useMe, useSession } from '../src/session';
@@ -22,6 +24,7 @@ import { Logo } from '../src/ui/brand';
 import { Check } from '../src/ui/icons';
 import { Avatar, Button, Screen, Tag, Text, TextField } from '../src/ui/kit';
 import { Markdown } from '../src/ui/markdown';
+import { ProfilePhoto } from '../src/ui/profile-photo';
 import { accentText, focusRing, RADIUS, useTheme } from '../src/ui/theme';
 
 /** Offene und „auf Anfrage“-Rudel, in denen ich nicht bin; die aus Abteilungen meiner Rudel zuerst (AK3). */
@@ -38,7 +41,7 @@ const Q_SUGGESTED_RUDEL = `
   ORDER BY matches DESC, d.sort IS NULL, d.sort, r.name
   LIMIT 12`;
 
-type Step = 'hello' | 'rudel' | 'push' | 'rules' | 'mail';
+type Step = 'hello' | 'photo' | 'rudel' | 'push' | 'rules' | 'mail';
 
 /** Sätze, die `push` als `Error` wirft; der Katalog hält das Deutsche wortgleich. */
 const PUSH_ERROR: Record<string, string> = {
@@ -62,7 +65,9 @@ export default function Welcome() {
   const db = usePowerSync();
   const me = useMe();
   const { needsAcceptance } = useRules();
-  const steps: Step[] = ['hello', 'rudel', 'push', ...(needsAcceptance ? (['rules'] as Step[]) : []), 'mail'];
+  // Profilbild (AK2) nur, wo es Anhänge gibt und das Gerät Bilder wählen kann (wie ProfilePhoto selbst)
+  const photo = useAttachmentsEnabled() && canPickFiles;
+  const steps: Step[] = ['hello', ...(photo ? (['photo'] as Step[]) : []), 'rudel', 'push', ...(needsAcceptance ? (['rules'] as Step[]) : []), 'mail'];
   const [i, setI] = useState(0);
   const step = steps[Math.min(i, steps.length - 1)];
   const last = i >= steps.length - 1;
@@ -76,6 +81,7 @@ export default function Welcome() {
   const g = useTerms();
   const names: Record<Step, string> = {
     hello: tr('onboarding.stepName'),
+    photo: tr('onboarding.photo.step'),
     rudel: g.other,
     push: tr('nav.notifications'),
     rules: tr('profile.rules.heading'),
@@ -116,6 +122,7 @@ export default function Welcome() {
             })}
           </View>
           {step === 'hello' ? <Hello /> : null}
+          {step === 'photo' ? <PhotoStep /> : null}
           {step === 'rudel' ? <RudelStep /> : null}
           {step === 'push' ? <PushStep /> : null}
           {step === 'rules' ? <RulesStep /> : null}
@@ -189,6 +196,21 @@ function Hello() {
         />
         <Button kind="ghost" label={tr('profile.editOpen')} onPress={() => router.push('/profil/bearbeiten')} />
       </View>
+    </View>
+  );
+}
+
+/** AK2: optionales Profilbild; ohne Bild zeigen die anderen die Initialen. Hochladen braucht eine Verbindung. */
+function PhotoStep() {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const me = useMe();
+  const { data } = useQuery<{ display_name: string; avatar_color: string | null }>('SELECT display_name, avatar_color FROM member WHERE id = ?', [me]);
+  return (
+    <View testID="onboarding-photo" style={{ gap: 12 }}>
+      <Title>{tr('onboarding.photo.title')}</Title>
+      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('onboarding.photo.body')}</Text>
+      <ProfilePhoto name={data[0]?.display_name} color={data[0]?.avatar_color} />
     </View>
   );
 }

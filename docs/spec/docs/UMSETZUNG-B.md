@@ -195,7 +195,7 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 | P7 | Benachrichtigungen | F-NOT, SPEC.md § 5 | Regeln, Bündelung, Ruhezeiten; Glocke, Push, Sofort-Mail | seit 0.1.0 (Push im Browser); Mail-Digest umgesetzt in 0.2.0; Mails und Push auf Englisch in 0.2.2. Offen: nativer Push (APNs/FCM) |
 | P8 | Suche | F-SRCH-01 | Server und lokal zusammengeführt | seit 0.1.0; Neuigkeiten in 0.2.0. Nach 0.2.3 (unveröffentlicht): Mitfahrten und Dateien (Dateinamen nach Wortteilen, ohne BM25, weil die RLS von `attachment` keinen ParadeDB-Scan zulässt) und Sprung zum Treffer (AK5: Termin, Unterhaltung, Neuigkeit; noch nicht an die Stelle im Verlauf). Offen: Facetten (AK4), letzte Suchen (AK7) |
 | P9 | iCal-Abo | F-CAL-01 | | seit 0.1.0; einzelner Termin als `.ics` im Web in 0.2.2 |
-| P10 | Startseite und Onboarding | F-HOME, F-AUTH-04 | Mitteilungs-Erlaubnis nativ (SPEC-v2 § 3.8) | Onboarding umgesetzt in 0.2.0, Startseite um Neuigkeiten und offene Umfragen ergänzt; erster Start ohne Willkommen-Blitzer in 0.2.1. Offen: Mitteilungs-Erlaubnis nativ (nur im Browser), Profilbild im Onboarding (F-AUTH-04 AK2) |
+| P10 | Startseite und Onboarding | F-HOME, F-AUTH-04 | Mitteilungs-Erlaubnis nativ (SPEC-v2 § 3.8) | Onboarding umgesetzt in 0.2.0, Startseite um Neuigkeiten und offene Umfragen ergänzt; erster Start ohne Willkommen-Blitzer in 0.2.1. Profilbild im Onboarding (F-AUTH-04 AK2, nur mit Anhängen) nach 0.2.3 (unveröffentlicht). Offen: Mitteilungs-Erlaubnis nativ (nur im Browser) |
 | P11 | Admin-Grundfunktionen (Web) | F-ADM-01…05, 07, 09, 10 | Abgleich-Bericht, Konflikte, Rollen, Orte, Audit-Log, Systemhinweis | umgesetzt in 0.2.0, F-ADM-03/04 mit der Mitgliederquelle; Schriftpaar und Farbschema in der Marke in 0.2.2 |
 | P12 | Pilot-Vorbereitung | SPEC-v2 § 3.7 | TestFlight- und Play-Testgruppe für das Pilot-Rudel; Datenschutz-Angaben; Hilfeseite; „Konto und Daten löschen“ | „Konto und Daten löschen“, Datenschutzseite und Hilfe & Regeln umgesetzt in 0.2.0. Offen: TestFlight und Play-Testgruppe |
 
@@ -217,7 +217,6 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
   Gebaut wird für Geräte nur die Mehrvereins-App.
 - **Einzelpunkte**:
   - Monatsansicht im Kalender.
-  - Profilbild im Onboarding.
   - Bearbeitungsverlauf in der Prüfansicht.
   - HEIC aus der Dateien-App.
   - Info-Mail bei Adressänderung in der Mitgliederquelle.
