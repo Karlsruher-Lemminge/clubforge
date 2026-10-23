@@ -4,7 +4,7 @@
   "placeholderAll": "{events}, Nachrichten, {members}",
   "clear": "Suchbegriff löschen",
   "needsConnection": "Die Suche braucht eine Verbindung.",
-  "offline": "Keine Verbindung. {events}, Nachrichten und Neuigkeiten durchsucht nur der Server. {members} und {groups} findest du auch so.",
+  "offline": "Keine Verbindung. {events}, Nachrichten, Neuigkeiten, Mitfahrten und Dateien durchsucht nur der Server. {members} und {groups} findest du auch so.",
   "needsNet": "Braucht eine Verbindung.",
   "unavailable": "Die Suche ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.",
   "running": "Suche läuft …",
@@ -17,6 +17,10 @@
   "newsOther": "Neuigkeiten",
   "message": "Nachricht",
   "messages": "Nachrichten",
+  "rides": "Mitfahrten",
+  "files": "Dateien",
+  "file": "Datei",
+  "rideAt": "Abfahrt {day}, {time}",
   "groupMembers": {
     "one": "{group}, {count} {member}",
     "other": "{group}, {count} {members}"

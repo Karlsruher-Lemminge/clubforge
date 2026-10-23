@@ -39,5 +39,26 @@ test('Suche: „schwimen“ findet Schwimmtraining', async ({ browser }) => {
   await page.getByTestId('nav-suche').click();
   await page.getByTestId('search-input').fill('schwimen');
   await expect(page.getByTestId('search-hit').filter({ hasText: 'Schwimmtraining' }).first()).toBeVisible({ timeout: 30_000 });
+  // Ein Tipp springt zum Termin (F-SRCH-01 AK5)
+  await page.getByTestId('search-hit').filter({ hasText: 'Schwimmtraining' }).first().click();
+  await expect(page.getByTestId('occurrence')).toBeVisible();
+  await ctx.close();
+});
+
+test('Suche: Dateien und Nachrichten führen zu Termin und Unterhaltung', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia');
+  await page.getByTestId('nav-suche').click();
+  // Wortteil im Dateinamen (Speiseplan.pdf am Vereinsabend, Seed mit S3)
+  await page.getByTestId('search-input').fill('speiseplan');
+  const file = page.getByTestId('search-hit-file').filter({ hasText: 'Speiseplan.pdf' });
+  await expect(file).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('search-tab-file')).toBeVisible();
+  await file.click();
+  await expect(page.getByTestId('occurrence')).toContainText('Vereinsabend');
+
+  await page.getByTestId('nav-suche').click();
+  await page.getByTestId('search-input').fill('kontrollwort');
+  await page.getByTestId('search-group-message').getByTestId('search-hit').first().click();
+  await expect(page.getByTestId('conversation-page')).toBeVisible();
   await ctx.close();
 });

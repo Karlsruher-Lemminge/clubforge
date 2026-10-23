@@ -17,6 +17,7 @@ import pytest
 import yaml
 from sqlalchemy import text
 
+from clubforge import club_config
 from clubforge.authz import Dataset, Visibility
 from clubforge.ids import stable
 
@@ -144,6 +145,52 @@ def test_search_respects_visibility(vis, sample_members, owner, client):
         assert actual == expected, _diff(str(m), expected, actual)
         checked += 1
     assert checked >= 5
+
+
+def _search_ids(client, m: UUID, q: str, kind: str) -> set[UUID]:
+    r = client.get("/api/v1/search", params={"q": q, "limit": 50, "types": kind},
+                   headers={"Authorization": f"Bearer {token_for(m)}"})
+    assert r.status_code == 200, r.text
+    assert {h["type"] for h in r.json()["hits"]} <= {kind}
+    return {UUID(h["id"]) for h in r.json()["hits"]}
+
+
+def test_search_rides_respect_visibility(vis, sample_members, client):
+    """Mitfahrten (F-SRCH-01 AK2): genau die sichtbaren, nicht abgesagten Fahrten mit dem Wort im Treffpunkt."""
+    rides = vis.ds.rows["ride"]
+    marked = {i for i, x in rides.items() if x["status"] == "active"
+              and "bahnhof" in f"{x['meeting_point']} {x['note'] or ''}".lower()}
+    assert marked, "Testverein ohne Fahrten ab einem Bahnhof"
+    checked = 0
+    for m in sample_members:
+        expected = {i for i in vis.visible(m)["ride"] if i in marked}
+        if len(expected) > 50:
+            continue
+        actual = _search_ids(client, m, "Bahnhof", "ride")
+        assert actual == expected, _diff(str(m), expected, actual)
+        checked += 1
+    assert checked >= 5
+
+
+def test_search_files_respect_visibility(vis, sample_members, client):
+    """Dateien (F-SRCH-01 AK2): genau die sichtbaren Anhänge mit dem Namen, Profilbilder nie. Ohne S3 ist das Modul
+    „Anhänge“ aus und die Suche findet keine Dateien."""
+    names = ["Tagesordnung", "Trainingslager", "Lageplan", "Speiseplan", "Ersatzschlauch", "Jugendherberge"]
+    atts = vis.ds.rows["attachment"]
+    s3 = "attachments" not in club_config.unavailable()
+    for m in sample_members:
+        for name in names:
+            actual = _search_ids(client, m, name, "file")
+            if not s3:
+                assert actual == set(), (m, name)
+                continue
+            expected = {i for i in vis.visible(m)["attachment"]
+                        if atts[i]["owner_type"] != "member" and name.lower() in atts[i]["name"].lower()}
+            assert actual == expected, _diff(f"{m} {name}", expected, actual)
+    if s3:
+        tom = PERSONAS["tom"]
+        assert _search_ids(client, tom, "Trainingslager", "file"), "Tom sieht den Anhang seines Entwurfs"
+        assert not _search_ids(client, tom, "tom", "file"), "Profilbilder sind keine Dateien der Suche"
 
 
 PUBLIC_COLUMNS = ["display_name", "first_name", "last_name", "avatar_color", "joined_year", "department_ids",

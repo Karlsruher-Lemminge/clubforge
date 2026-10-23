@@ -1,8 +1,10 @@
 /**
- * Suche (SPEC-v2 § 6, Entwurf „Startblock“): Termine, Nachrichten und Neuigkeiten über den Server (pg_search, Rechte per
- * RLS, braucht eine Verbindung), Personen und Gruppen aus der lokalen Datenbank (auch offline). Ergebnisse nach Art
- * gruppiert, oben ein Filter mit Anzahl.
+ * Suche (SPEC-v2 § 6, Entwurf „Startblock“): Termine, Nachrichten, Neuigkeiten, Mitfahrten und Dateien über den Server
+ * (pg_search, Rechte per RLS, braucht eine Verbindung), Personen und Gruppen aus der lokalen Datenbank (auch offline).
+ * Ergebnisse nach Art gruppiert, oben ein Filter mit Anzahl. Ein Tipp springt zum Termin, in die Unterhaltung oder zur
+ * Neuigkeit (F-SRCH-01 AK5).
  */
+import { dateLocale, fmtDayLong, fmtTime } from '@clubforge/core';
 import { useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -13,27 +15,44 @@ import { useDirectory, useDiscoverRudel, useMyRudel } from '../src/data';
 import { useI18n } from '../src/i18n';
 import { useSession } from '../src/session';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { CalendarDays, type IconType, MessageCircle, Newspaper, Search as SearchIcon, User, Users, WifiOff, X } from '../src/ui/icons';
+import { CalendarDays, Car, FileText, type IconType, ImageIcon, MessageCircle, Newspaper, RouteIcon, Search as SearchIcon, User, Users, WifiOff, X } from '../src/ui/icons';
 import { EmptyState, Loading, Screen, ScreenHeader, Segmented, Text, TextInput } from '../src/ui/kit';
 import { accentText, focusRing, RADIUS, useTheme } from '../src/ui/theme';
 
 interface Hit {
-  type: 'event' | 'message' | 'news';
+  type: 'event' | 'message' | 'news' | 'ride' | 'file';
   id: string;
   title: string;
   snippet: string;
+  // Sprungziele (F-SRCH-01 AK5)
+  occurrence_id?: string | null;
+  conversation_id?: string | null;
+  news_id?: string | null;
+  kind?: string | null;
+  at?: string | null;
 }
 
-type Kind = 'event' | 'message' | 'news' | 'person' | 'rudel';
-const ORDER: Kind[] = ['event', 'message', 'news', 'person', 'rudel'];
-const SERVER: Kind[] = ['event', 'message', 'news'];
-const ICON: Record<Kind, IconType> = { event: CalendarDays, message: MessageCircle, news: Newspaper, person: User, rudel: Users };
+type Kind = 'event' | 'message' | 'news' | 'ride' | 'file' | 'person' | 'rudel';
+const ORDER: Kind[] = ['event', 'message', 'news', 'ride', 'file', 'person', 'rudel'];
+const SERVER: Kind[] = ['event', 'message', 'news', 'ride', 'file'];
+const ICON: Record<Kind, IconType> = { event: CalendarDays, message: MessageCircle, news: Newspaper, ride: Car, file: FileText, person: User, rudel: Users };
+const FILE_ICON: Record<string, IconType> = { image: ImageIcon, gpx: RouteIcon };
+
+/** Wohin ein Treffer führt: Termin vor Unterhaltung vor Neuigkeit; ohne Ziel (z. B. Termin ohne sichtbaren Einzeltermin) keins. */
+function target(h: Hit): string | null {
+  if (h.type === 'news') return `/neuigkeiten/${h.id}`;
+  if (h.occurrence_id) return `/termin/${h.occurrence_id}`;
+  if (h.conversation_id) return `/chats/${h.conversation_id}`;
+  if (h.news_id) return `/neuigkeiten/${h.news_id}`;
+  return null;
+}
 
 interface Row {
   kind: Kind;
   key: string;
   title: string;
   sub: string;
+  icon?: IconType;
   testID: string;
   onPress?: () => void;
 }
@@ -55,7 +74,7 @@ function Highlighted({ text, q }: { text: string; q: string }) {
 
 export default function Search() {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const { auth } = useSession();
   const terms = useAllTerms();
   const status = useStatus();
@@ -103,15 +122,28 @@ export default function Search() {
   const rows = useMemo(() => {
     if (!active) return [] as Row[];
     const lower = term.toLowerCase();
-    const out: Row[] = hits.map((h) => ({
-      kind: h.type,
-      key: `${h.type}-${h.id}`,
-      // Nachrichten haben keinen eigenen Titel: der Text ist der Treffer
-      title: h.type === 'message' ? h.snippet || h.title : h.title,
-      sub: h.type === 'message' ? tr('search.message') : h.snippet || (h.type === 'event' ? terms.event.one : tr('search.news')),
-      testID: 'search-hit',
-      onPress: h.type === 'news' ? () => router.push(`/neuigkeiten/${h.id}`) : undefined,
-    }));
+    const fmtLocale = dateLocale(locale);
+    const sub = (h: Hit) => {
+      if (h.type === 'message') return tr('search.message');
+      if (h.type === 'ride') {
+        const when = h.at ? tr('search.rideAt', { day: fmtDayLong(h.at, fmtLocale), time: fmtTime(h.at, fmtLocale) }) : '';
+        return [when, h.snippet].filter(Boolean).join(' · ');
+      }
+      return h.snippet || (h.type === 'event' ? terms.event.one : h.type === 'file' ? tr('search.file') : tr('search.news'));
+    };
+    const out: Row[] = hits.map((h) => {
+      const to = target(h);
+      return {
+        kind: h.type,
+        key: `${h.type}-${h.id}`,
+        // Nachrichten haben keinen eigenen Titel: der Text ist der Treffer
+        title: h.type === 'message' ? h.snippet || h.title : h.title || (h.type === 'ride' ? terms.event.one : ''),
+        sub: sub(h),
+        icon: h.type === 'file' ? FILE_ICON[h.kind ?? ''] : undefined,
+        testID: h.type === 'ride' || h.type === 'file' ? `search-hit-${h.type}` : 'search-hit',
+        onPress: to ? () => router.push(to as never) : undefined,
+      };
+    });
     for (const p of people.slice(0, 20))
       out.push({
         kind: 'person',
@@ -135,13 +167,15 @@ export default function Search() {
       });
     }
     return out;
-  }, [active, term, hits, people, mine, discover, terms, tr]);
+  }, [active, term, hits, people, mine, discover, terms, tr, locale]);
 
   const offline = !status.connected;
   const label: Record<Kind, string> = {
     event: terms.event.other,
     message: tr('search.messages'),
     news: tr('search.newsOther'),
+    ride: tr('search.rides'),
+    file: tr('search.files'),
     person: terms.member.other,
     rudel: terms.group.other,
   };
@@ -210,7 +244,7 @@ export default function Search() {
               </Text>
               {g.needsNet && !g.items.length ? <Text style={{ fontSize: FS.md - 1, color: t.muted, marginVertical: 4 }}>{tr('search.needsNet')}</Text> : null}
               {g.items.map((r) => {
-                const Icon = ICON[r.kind];
+                const Icon = r.icon ?? ICON[r.kind];
                 const body = (
                   <>
                     <View style={[styles.iconBox, { backgroundColor: t.surface }]}>

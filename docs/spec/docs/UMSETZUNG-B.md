@@ -193,7 +193,7 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 | P5 | Unterhaltungen | F-CHAT-01…07, 09 | Kanal, Themen, Event-Chat, Direktnachrichten; Antworten, Reaktionen, Erwähnungen, Anhänge, Pins; Lesestand; Blockieren; ältere Nachrichten über REST; selbstlöschende Nachrichten mit Löschjob | seit 0.1.0; Anhänge umgesetzt in 0.2.0; höchstens eine Reaktion pro Person in 0.2.1; „Neuer Chat“ mit den häufigsten Kontakten in 0.2.2 |
 | P6 | Melden und Verhaltensregeln | F-CHAT-08 AK1–7, AK10 | Prüfansicht nur online; Rudel-Admin-Ansicht auch in der App (B6) | umgesetzt in 0.2.0. Offen: Bearbeitungsverlauf in der Prüfansicht (keine `message_edit`-Tabelle) |
 | P7 | Benachrichtigungen | F-NOT, SPEC.md § 5 | Regeln, Bündelung, Ruhezeiten; Glocke, Push, Sofort-Mail | seit 0.1.0 (Push im Browser); Mail-Digest umgesetzt in 0.2.0; Mails und Push auf Englisch in 0.2.2. Offen: nativer Push (APNs/FCM) |
-| P8 | Suche | F-SRCH-01 | Server und lokal zusammengeführt | seit 0.1.0; Neuigkeiten in 0.2.0. Offen: Mitfahrten und Dateien in der Suche (die Server-Suche kennt nur Termine, Neuigkeiten und Nachrichten) |
+| P8 | Suche | F-SRCH-01 | Server und lokal zusammengeführt | seit 0.1.0; Neuigkeiten in 0.2.0. Nach 0.2.3 (unveröffentlicht): Mitfahrten und Dateien (Dateinamen nach Wortteilen, ohne BM25, weil die RLS von `attachment` keinen ParadeDB-Scan zulässt) und Sprung zum Treffer (AK5: Termin, Unterhaltung, Neuigkeit; noch nicht an die Stelle im Verlauf). Offen: Facetten (AK4), letzte Suchen (AK7) |
 | P9 | iCal-Abo | F-CAL-01 | | seit 0.1.0; einzelner Termin als `.ics` im Web in 0.2.2 |
 | P10 | Startseite und Onboarding | F-HOME, F-AUTH-04 | Mitteilungs-Erlaubnis nativ (SPEC-v2 § 3.8) | Onboarding umgesetzt in 0.2.0, Startseite um Neuigkeiten und offene Umfragen ergänzt; erster Start ohne Willkommen-Blitzer in 0.2.1. Offen: Mitteilungs-Erlaubnis nativ (nur im Browser), Profilbild im Onboarding (F-AUTH-04 AK2) |
 | P11 | Admin-Grundfunktionen (Web) | F-ADM-01…05, 07, 09, 10 | Abgleich-Bericht, Konflikte, Rollen, Orte, Audit-Log, Systemhinweis | umgesetzt in 0.2.0, F-ADM-03/04 mit der Mitgliederquelle; Schriftpaar und Farbschema in der Marke in 0.2.2 |
@@ -216,7 +216,6 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 - **White-Label-Builds**: Entscheidung offen, ob entfernt oder reine Entwickleroption (SPEC-plattform § 4.5, P7).
   Gebaut wird für Geräte nur die Mehrvereins-App.
 - **Einzelpunkte**:
-  - Mitfahrten und Dateien in der Suche (P8).
   - Gäste je Termin abweichend einstellen (A4).
   - Monatsansicht im Kalender.
   - Profilbild im Onboarding.

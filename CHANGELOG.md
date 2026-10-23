@@ -6,6 +6,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Suche findet Mitfahrten und Dateien:** Treffpunkt und Hinweis einer Fahrt (mit Termin und Abfahrt) und Namen von
+  Anhängen an Terminen, Nachrichten und Neuigkeiten, bei Dateien auch Wortteile („plan“ findet „Lageplan.png“).
+  Profilbilder bleiben außen vor, abgeschaltete Module ebenso.
+
+### Geändert
+- **Suche springt zum Treffer:** Ein Tipp auf einen Termin, eine Mitfahrt oder eine Datei öffnet den Termin, auf eine
+  Nachricht die Unterhaltung. Die API liefert dafür Sprungziele und nimmt `types` als Filter; `limit` gilt je Art.
+
 ## [0.2.4] - 2026-10-23
 
 ### Behoben
