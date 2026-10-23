@@ -8,6 +8,16 @@
   <updated>2026-10-23T12:00:00Z</updated>
   <author><name>clubforge</name></author>
   <entry>
+    <title>clubforge 0.2.3</title>
+    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.2.3</id>
+    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.2.3"/>
+    <updated>2026-10-23T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Kalender:&lt;/strong&gt; Uhrzeiten in der Terminliste brechen nicht mehr um („09:0 / 0“), und in „Dein nächster Start“ rutscht ein langer Titel unter die Uhrzeit, statt mitten im Wort zu brechen (vor allem mit „Gut lesbar“).&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
     <title>clubforge 0.2.2</title>
     <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.2.2</id>
     <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.2.2"/>

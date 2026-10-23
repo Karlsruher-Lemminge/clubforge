@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.2.3] - 2026-10-23
+
 ### Behoben
 - **Kalender:** Uhrzeiten in der Terminliste brechen nicht mehr um („09:0 / 0“), und in „Dein nächster Start“ rutscht ein
   langer Titel unter die Uhrzeit, statt mitten im Wort zu brechen (vor allem mit „Gut lesbar“).
@@ -529,7 +531,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.2.2...HEAD
+[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/cygnusb/clubforge/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/cygnusb/clubforge/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/cygnusb/clubforge/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/cygnusb/clubforge/compare/v0.1.1...v0.2.0
