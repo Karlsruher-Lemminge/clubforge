@@ -70,3 +70,28 @@ test('Gäste: Mia bringt einen Gast mit, er zählt zum Limit und steht bei Ole i
   await a.ctx.close();
   await b.ctx.close();
 });
+
+test('Gäste je Termin: Tom schaltet sie nur für diesen Termin ab und wieder auf „wie sonst“', async ({ browser }) => {
+  const tom = await openApp(browser, 'tom');
+  const mia = await openApp(browser, 'mia');
+  const id = await fixtureId(tom.page, 'E2E Gäste');
+  const setGuests = async (mode: 'off' | 'event') => {
+    await openOccurrence(tom.page, id);
+    await tom.page.getByTestId('occ-edit').first().click();
+    await expect(tom.page.getByTestId('edit-single')).toBeVisible();
+    await tom.page.getByTestId(`occ-guests-${mode}`).click();
+    await tom.page.getByTestId('occ-save').click();
+    await expect(tom.page.getByTestId('occurrence')).toBeVisible();
+  };
+
+  await setGuests('off');
+  await openOccurrence(mia.page, id);
+  await answer(mia.page, 'going');
+  await expect(mia.page.getByTestId('guest-open')).toHaveCount(0, { timeout: 30_000 });
+
+  await setGuests('event');
+  await expect(mia.page.getByTestId('guest-open')).toBeVisible({ timeout: 30_000 });
+  await answer(mia.page, 'declined');
+  await tom.ctx.close();
+  await mia.ctx.close();
+});

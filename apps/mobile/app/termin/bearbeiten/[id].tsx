@@ -7,12 +7,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { useAllTerms } from '../../../src/club-config';
-import { useOccurrence } from '../../../src/data';
+import { useAllTerms, useModule } from '../../../src/club-config';
+import { type OccurrenceRow, useOccurrence } from '../../../src/data';
 import { useErrorText, useI18n } from '../../../src/i18n';
 import { runOnline } from '../../../src/online';
 import { useSession } from '../../../src/session';
-import { DurationChips, EndsAtLabel, EventForm, type EventValues, fromRRule, RadioCard, shortDate, StepHeading, SubLabel, toFields } from '../../../src/ui/event-form';
+import { Choice, DurationChips, EndsAtLabel, EventForm, type EventValues, fromRRule, RadioCard, shortDate, StepHeading, SubLabel, toFields } from '../../../src/ui/event-form';
 import { Button, Chip, ConfirmButton, DetailScreen, EmptyState, Loading, Tag, Text } from '../../../src/ui/kit';
 import { FS } from '../../../src/ui/fonts';
 import { ChevronRight } from '../../../src/ui/icons';
@@ -59,6 +59,14 @@ interface Preview {
 
 type Scope = 'this' | 'this_and_following' | 'all';
 const SUGGESTIONS = ['holiday', 'hall', 'weather', 'coach'] as const;
+type GuestMode = 'event' | 'on' | 'off';
+const guestMode = (o: OccurrenceRow): GuestMode => (o.allow_guests_override == null ? 'event' : o.allow_guests_override ? 'on' : 'off');
+
+/** Was ein Termin bei den Gästen sendet (A4): `null` heißt wieder wie das Event. */
+function guestPayload(mode: GuestMode, max: string) {
+  if (mode === 'event') return { allow_guests: null, max_guests: null };
+  return mode === 'on' ? { allow_guests: true, max_guests: Number(max) } : { allow_guests: false, max_guests: null };
+}
 const berlin = (iso: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('sv-SE', { ...opts, timeZone: 'Europe/Berlin' }).format(new Date(iso));
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -147,7 +155,7 @@ export default function EditOccurrence() {
       </DetailScreen>
     );
 
-  if (scope === 'this') return <EditSingle id={o.id} start={o.start_at} end={o.end_at} title={o.title} cancelled={!!o.cancelled_at} single={!ev.rrule} ev={ev} summary={summary} onDone={back} />;
+  if (scope === 'this') return <EditSingle id={o.id} start={o.start_at} end={o.end_at} title={o.title} cancelled={!!o.cancelled_at} single={!ev.rrule} occ={o} summary={summary} onDone={back} />;
 
   const start = scope === 'all' ? ev.local_start : `${berlin(o.start_at, { year: 'numeric', month: '2-digit', day: '2-digit' })}T${ev.local_start.slice(11, 16)}`;
   const initial: EventValues = {
@@ -252,7 +260,7 @@ function EditSingle({
   title,
   cancelled,
   single,
-  ev,
+  occ,
   summary,
   onDone,
 }: {
@@ -262,7 +270,7 @@ function EditSingle({
   title: string;
   cancelled: boolean;
   single: boolean;
-  ev: EventFull;
+  occ: OccurrenceRow;
   summary: React.ReactNode;
   onDone: () => void;
 }) {
@@ -277,6 +285,15 @@ function EditSingle({
   const [name, setName] = useState(title);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Gäste nur dieses Termins (F-RSVP-04, A4): wie das Event, erlaubt mit eigener Höchstzahl oder keine
+  const guestsOn = useModule('guests');
+  const [guests, setGuests] = useState<GuestMode>(guestMode(occ));
+  const [maxGuests, setMaxGuests] = useState(String(occ.max_guests_override ?? occ.event_max_guests ?? 1));
+  const [origGuests] = useState({ mode: guests, max: maxGuests });
+  const guestsChanged = guests !== origGuests.mode || (guests === 'on' && maxGuests !== origGuests.max);
+  const inherited = occ.event_allow_guests
+    ? tr('calendar.form.guestsStateOn', { count: occ.event_max_guests ?? 1 })
+    : tr('calendar.form.guestsStateOff');
   const run = (cmd: string, payload: object, after = onDone) =>
     runOnline(auth, cmd, { occurrence_id: id, ...payload }).then(after).catch((e) => setError(errorText(e)));
   const initial = { date, time, duration };
@@ -318,6 +335,28 @@ function EditSingle({
             <TimeField label={tr('calendar.end')} value={endAt.time} onChange={(h) => setEnd(endAt.date, h)} testID="occ-end-time" help={endError ? undefined : tr('calendar.duration', { duration: fmtDuration(duration, locale) })} error={endError} />
           </View>
         </View>
+        {guestsOn ? (
+          <View testID="occ-guests" style={{ gap: 6 }}>
+            <SubLabel>{tr('calendar.form.guestsThis', { thisDat: E.this.dat })}</SubLabel>
+            <Choice
+              value={guests}
+              onChange={setGuests}
+              testID="occ-guests"
+              options={[
+                ['event', tr('calendar.form.guestsInherit', { state: inherited })],
+                ['on', tr('calendar.form.guestsOn')],
+                ['off', tr('calendar.form.guestsOff')],
+              ]}
+            />
+            {guests === 'on' ? (
+              <>
+                <SubLabel>{tr('calendar.maxGuests')}</SubLabel>
+                <Choice value={maxGuests} options={[['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']]} onChange={setMaxGuests} testID="occ-max-guests" cols={4} />
+              </>
+            ) : null}
+            <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.form.guestsThisHelp', { thisAcc: E.this.acc })}</Text>
+          </View>
+        ) : null}
         {!single ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.form.singleNote', { other: E.other })}</Text> : null}
         <Button
           testID="occ-save"
@@ -327,6 +366,7 @@ function EditSingle({
           onPress={() =>
             run('occurrence.update', {
               ...(name !== title ? { title: name } : {}),
+              ...(guestsChanged ? guestPayload(guests, maxGuests) : {}),
               // Zeit nur senden, wenn geändert: sonst gälte der Termin als einzeln verschoben (F-EVT-04 AK1)
               ...(date !== orig.date || time !== orig.time || duration !== orig.duration
                 ? { local_start: `${date}T${time}:00`, duration_min: duration }

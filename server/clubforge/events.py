@@ -120,6 +120,9 @@ class OccurrenceUpdate(BaseModel):
     location: str | None = Field(default=None, max_length=200)
     description: str | None = Field(default=None, max_length=10_000)
     capacity: int | None = Field(default=None, ge=1, le=10_000)
+    # Gäste abweichend vom Event (F-RSVP-04, A4); ausdrücklich null = wieder wie das Event
+    allow_guests: bool | None = None
+    max_guests: int | None = Field(default=None, ge=1, le=10)
     local_start: datetime | None = None
     duration_min: int | None = Field(default=None, ge=1, le=20_160)
 
@@ -475,7 +478,8 @@ def occurrence_update(conn: Connection, actor: UUID, cmd: OccurrenceUpdate) -> d
         raise Problem(403, "forbidden", "Du darfst diesen Termin nicht bearbeiten")
     sets, params, changed = ["modified = true", "updated_at = now()"], {"o": occ.id}, []
     for f, col in (("title", "title_override"), ("location", "location_override"),
-                   ("description", "description_override"), ("capacity", "capacity_override")):
+                   ("description", "description_override"), ("capacity", "capacity_override"),
+                   ("allow_guests", "allow_guests_override"), ("max_guests", "max_guests_override")):
         if f in cmd.model_fields_set:
             sets.append(f"{col} = :{f}")
             params[f] = getattr(cmd, f)

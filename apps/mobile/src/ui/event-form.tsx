@@ -233,7 +233,7 @@ export function Pick({
   );
 }
 
-function Choice<T extends string>({ value, options, onChange, testID, cols }: { value: T; options: [T, string][]; onChange: (v: T) => void; testID: string; cols?: number }) {
+export function Choice<T extends string>({ value, options, onChange, testID, cols }: { value: T; options: [T, string][]; onChange: (v: T) => void; testID: string; cols?: number }) {
   return (
     <View style={wrap}>
       {options.map(([k, label]) => (

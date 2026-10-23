@@ -146,6 +146,9 @@ const occurrence = new Table(
     location_override: column.text,
     description_override: column.text,
     capacity_override: column.integer,
+    /** Gäste abweichend vom Event (A4); leer heißt: Wert des Events */
+    allow_guests_override: column.integer,
+    max_guests_override: column.integer,
     start_overridden: column.integer,
     modified: column.integer,
     /** JSON-Array: abweichende Verantwortliche dieses Termins, sonst [] */

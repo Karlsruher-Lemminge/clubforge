@@ -325,6 +325,13 @@
     "cancelOn": "Cancel the {one} on {day}",
     "cancelHelp": "Everyone can see the reason. {theNom} stays in the calendar as cancelled.",
     "singleNote": "The other {other} of the series stay as they are.",
+    "guestsThis": "Guests at {thisDat}",
+    "guestsInherit": "As usual ({state})",
+    "guestsStateOn": "allowed, at most {count}",
+    "guestsStateOff": "none",
+    "guestsOn": "Allowed",
+    "guestsOff": "No guests",
+    "guestsThisHelp": "Only applies to {thisAcc}. Guests already signed up stay.",
     "seriesAllHelp": "Applies to all {other} of the series, including past ones.",
     "seriesFollowingHelp": "Applies to all {other} from {day}. Earlier ones stay unchanged.",
     "consequences": "What changes:"

@@ -115,6 +115,33 @@ def test_guests_allowed_and_validated(owner, client, members):
     assert ok(rsvp(client, a, oid, "going"))["guests"] == 1
 
 
+def test_guests_per_occurrence(owner, client, members):
+    """A4: Ein Termin weicht vom Event ab (erlauben, verbieten, eigene Höchstzahl); null gilt wieder wie das Event.
+    Nur wer den Termin bearbeiten darf; schon angemeldete Gäste bleiben."""
+    a = members[0]
+    oid = make_occurrence(owner, None, [a], guests=False)
+    assert code(rsvp(client, a, oid, "going", ["Robin"])) == "guests_not_allowed"
+    assert code(cmd(client, a, "occurrence.update", {"occurrence_id": str(oid), "allow_guests": True})) == "forbidden"
+    ok(cmd(client, TOM, "occurrence.update", {"occurrence_id": str(oid), "allow_guests": True, "max_guests": 3}))
+    assert one(owner, "SELECT allow_guests_override, max_guests_override FROM occurrence WHERE id = :o",
+               o=oid) == (True, 3)
+    assert ok(rsvp(client, a, oid, "going", ["Robin", "Kim", "Sam"]))["guests"] == 3
+    assert code(rsvp(client, a, oid, "going", ["Robin", "Kim", "Sam", "Alex"])) == "guests_not_allowed"
+    # wieder wie das Event (keine Gäste): neue Gäste abgelehnt, die angemeldeten bleiben
+    ok(cmd(client, TOM, "occurrence.update", {"occurrence_id": str(oid), "allow_guests": None, "max_guests": None}))
+    assert one(owner, "SELECT allow_guests_override, max_guests_override FROM occurrence WHERE id = :o",
+               o=oid) == (None, None)
+    assert code(rsvp(client, a, oid, "going", ["Robin"])) == "guests_not_allowed"
+    assert state(owner, oid)[a] == ("going", None, 3)
+
+    # Event erlaubt Gäste, dieser Termin nicht
+    other = make_occurrence(owner, None, [a], max_guests=2)
+    ok(cmd(client, TOM, "occurrence.update", {"occurrence_id": str(other), "allow_guests": False}))
+    assert code(rsvp(client, a, other, "going", ["Robin"])) == "guests_not_allowed"
+    r = cmd(client, TOM, "occurrence.update", {"occurrence_id": str(other), "max_guests": 11})
+    assert r.status_code == 422
+
+
 def test_guests_count_against_capacity(owner, client, members):
     """F-RSVP-03 AK1: belegt = Dabei + Gäste; Warteliste, wenn Person und Gäste nicht mehr passen."""
     a, b = members[:2]

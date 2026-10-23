@@ -97,7 +97,9 @@ export const Q_OCCURRENCE = `
          -- Verantwortliche: abweichende des Termins, sonst die des Events (F-EVT-08)
          CASE WHEN coalesce(o.responsible_ids, '[]') <> '[]' THEN o.responsible_ids ELSE e.responsible_ids END AS responsible_ids,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
-         s.going, s.maybe, s.declined, s.waitlist, s.guests, e.allow_guests, e.max_guests,
+         s.going, s.maybe, s.declined, s.waitlist, s.guests,
+         coalesce(o.allow_guests_override, e.allow_guests) AS allow_guests, coalesce(o.max_guests_override, e.max_guests) AS max_guests,
+         o.allow_guests_override, o.max_guests_override, e.allow_guests AS event_allow_guests, e.max_guests AS event_max_guests,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
          ((SELECT count(*) FROM event_responsible er WHERE er.event_id = e.id AND er.member_id = ?2)
           + (SELECT count(*) FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)) AS i_am_responsible,

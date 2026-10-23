@@ -116,7 +116,9 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
     occ = conn.execute(
         text("""SELECT o.id, o.start_at, o.end_at, o.cancelled_at, e.id AS event_id,
                        coalesce(o.capacity_override, e.capacity) AS capacity, e.waitlist, e.allow_maybe,
-                       e.rsvp_deadline_min, e.allow_decline_after_deadline, e.allow_guests, e.max_guests
+                       e.rsvp_deadline_min, e.allow_decline_after_deadline,
+                       coalesce(o.allow_guests_override, e.allow_guests) AS allow_guests,
+                       coalesce(o.max_guests_override, e.max_guests) AS max_guests
                 FROM occurrence o JOIN event e ON e.id = o.event_id
                 WHERE o.id = :o AND e.deleted_at IS NULL FOR UPDATE OF o"""), {"o": cmd.occurrence_id}
     ).one_or_none()

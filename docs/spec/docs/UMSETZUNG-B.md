@@ -216,7 +216,6 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 - **White-Label-Builds**: Entscheidung offen, ob entfernt oder reine Entwickleroption (SPEC-plattform § 4.5, P7).
   Gebaut wird für Geräte nur die Mehrvereins-App.
 - **Einzelpunkte**:
-  - Gäste je Termin abweichend einstellen (A4).
   - Monatsansicht im Kalender.
   - Profilbild im Onboarding.
   - Bearbeitungsverlauf in der Prüfansicht.
@@ -236,7 +235,7 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 | A1 | Mitfahrten mit Fahrt-Chat | F-RIDE | umgesetzt in 0.2.0. Offen: Mitfahrten in der Suche |
 | A2 | Umfragen und Terminfindung inkl. „Termin daraus anlegen“ | F-POLL | umgesetzt in 0.2.0 |
 | A3 | Neuigkeiten (inkl. „Wichtig“-Mail) | F-NEWS | umgesetzt in 0.2.0 |
-| A4 | Gäste | F-RSVP-04 | umgesetzt in 0.2.0. Offen: Gäste je Termin abweichend einstellen (bisher nur am Event) |
+| A4 | Gäste | F-RSVP-04 | umgesetzt in 0.2.0; Gäste je Termin abweichend (`occurrence.allow_guests_override`/`max_guests_override`, Migration 0037) nach 0.2.3 (unveröffentlicht) |
 | A5 | Mail-Digest | F-NOT-01 | umgesetzt in 0.2.0 |
 | A6 | Google-Kalender-Abgleich | F-CAL-02 | umgesetzt in 0.2.0 (optionales Modul, gegen gemocktes Google getestet) |
 | A7 | Strecken (GPX) mit Karte und Höhenprofil, PMTiles | F-EVT-11, SPEC.md § 8.8, SPEC-v2 § 8 | umgesetzt in 0.2.0; Kacheln im Volume statt im Object Storage |

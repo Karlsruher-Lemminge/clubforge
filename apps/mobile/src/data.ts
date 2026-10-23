@@ -122,8 +122,13 @@ export interface OccurrenceRow extends UpcomingRow {
   responsible_ids: string | null;
   may_edit: number;
   min_participants: number | null;
+  /** Gäste: wirksam (Termin vor Event), die Abweichung des Termins und der Wert des Events (A4) */
   allow_guests: number | null;
   max_guests: number | null;
+  allow_guests_override: number | null;
+  max_guests_override: number | null;
+  event_allow_guests: number | null;
+  event_max_guests: number | null;
   /** Vereinsort des Events (F-EVT-09); Koordinaten nur, wenn gepflegt */
   place_name: string | null;
   place_address: string | null;

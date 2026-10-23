@@ -325,6 +325,13 @@
     "cancelOn": "{one} am {day} absagen",
     "cancelHelp": "Der Grund ist für alle sichtbar. {theNom} bleibt als abgesagt im Kalender stehen.",
     "singleNote": "Die anderen {other} der Serie bleiben, wie sie sind.",
+    "guestsThis": "Gäste bei {thisDat}",
+    "guestsInherit": "Wie sonst ({state})",
+    "guestsStateOn": "erlaubt, höchstens {count}",
+    "guestsStateOff": "keine",
+    "guestsOn": "Erlaubt",
+    "guestsOff": "Keine Gäste",
+    "guestsThisHelp": "Gilt nur für {thisAcc}. Gäste, die schon angemeldet sind, bleiben.",
     "seriesAllHelp": "Gilt für alle {other} der Serie, auch die vergangenen.",
     "seriesFollowingHelp": "Gilt ab {day} für alle folgenden {other}. Die vergangenen bleiben unverändert.",
     "consequences": "Das ändert sich:"

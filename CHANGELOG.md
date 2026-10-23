@@ -7,6 +7,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Gäste je Termin:** Unter „Nur diesen Termin bearbeiten“ lassen sich Gäste für einen einzelnen Termin abweichend
+  erlauben (mit eigener Höchstzahl) oder abschalten; „Wie sonst“ nimmt wieder die Einstellung des Events. Schon
+  angemeldete Gäste bleiben.
 - **Suche findet Mitfahrten und Dateien:** Treffpunkt und Hinweis einer Fahrt (mit Termin und Abfahrt) und Namen von
   Anhängen an Terminen, Nachrichten und Neuigkeiten, bei Dateien auch Wortteile („plan“ findet „Lageplan.png“).
   Profilbilder bleiben außen vor, abgeschaltete Module ebenso.
