@@ -48,7 +48,10 @@ für alle: [Wartung und Hinweise](wartung.md).
 
 ## Von 0.2.1 auf 0.2.2
 
-Ein normales `update.sh --version 0.2.2`, keine neuen Migrationen. Vorher lesen:
+Ein normales `update.sh --version 0.2.2`. Vorher lesen:
+
+- **Migration** `0035`: Die Sprache jeder Person kommt dazu (`member_setting.locale`, leer = keine Festlegung, die App folgt dem Gerät); die
+  Sync-Konfiguration überträgt sie, PowerSync startet dafür neu.
 
 - **Neue Standardfarben**: Ohne eigene Farben trägt die App jetzt die clubforge-Farben (Tinte und Ember). Bisher waren
   die Lemminge-Farben der Standard. Wer `CLUB_PRIMARY`, `CLUB_DARK`, `CLUB_ACCENT`, `CLUB_SIGNAL`, `CLUB_HEADER_DARK` oder
