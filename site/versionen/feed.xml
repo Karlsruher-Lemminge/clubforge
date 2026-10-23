@@ -8,6 +8,17 @@
   <updated>2026-10-23T12:00:00Z</updated>
   <author><name>clubforge</name></author>
   <entry>
+    <title>clubforge 0.2.4</title>
+    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.2.4</id>
+    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.2.4"/>
+    <updated>2026-10-23T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;App auf iPhone, iPad und Android:&lt;/strong&gt; Änderungen gingen still verloren, etwa Nachrichten und Antworten im Chat, Zusagen oder neue Termine. Der App fehlte auf Geräten der Zufallsgenerator für die IDs der Änderungen; im Browser trat das nie auf. Scheitert das Senden einer Nachricht künftig auf dem Gerät, bleibt der Text im Eingabefeld.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Versionsanzeige:&lt;/strong&gt; Server und Web-App nennen den Commit in der Kurzform (&lt;code&gt;2133bea&lt;/code&gt; statt 40 Zeichen).&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
     <title>clubforge 0.2.3</title>
     <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.2.3</id>
     <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.2.3"/>

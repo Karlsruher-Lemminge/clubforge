@@ -46,6 +46,11 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
+## Von 0.2.3 auf 0.2.4
+
+Ein normales `update.sh --version 0.2.4`: Korrektur der nativen Apps (Änderungen gingen auf Geräten verloren), keine
+Migration, keine neuen Einstellungen. Wer die App auf iPhone, iPad oder Android nutzt, braucht einen neuen Build.
+
 ## Von 0.2.2 auf 0.2.3
 
 Ein normales `update.sh --version 0.2.3`: Korrekturen der App (Uhrzeiten im Kalender, Tastatur auf dem iPhone) und der
