@@ -27,6 +27,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Profilbilder bleiben außen vor, abgeschaltete Module ebenso.
 
 ### Geändert
+- **Kleineres Image:** Der Paket-Cache von uv bleibt nicht mehr im Image (rund 300 MB weniger); trotz der neuen
+  Bibliotheken für die semantische Suche ist es kleiner als 0.2.3.
 - **Suche springt zum Treffer:** Ein Tipp auf einen Termin, eine Mitfahrt oder eine Datei öffnet den Termin, auf eine
   Nachricht die Unterhaltung. Die API liefert dafür Sprungziele und nimmt `types` als Filter; `limit` gilt je Art.
 
