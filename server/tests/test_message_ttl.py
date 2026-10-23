@@ -197,11 +197,14 @@ def test_search_skips_expired_and_system_messages(client, owner, rudel):
     old, _ = send(client, MIA, topic, f"{word} abgelaufen")
     new, _ = send(client, MIA, topic, f"{word} gültig")
 
-    def found() -> set[str]:
+    def found(words_only: bool = True) -> set[str]:
+        """Treffer mit dem Wort; mit Embedding-Dienst kommen sonst Nachrichten nur nach Bedeutung dazu."""
         r = client.get("/api/v1/search", params={"q": word}, headers=auth(MIA))
-        return {h["id"] for h in r.json()["hits"] if h["type"] == "message"}
+        return {h["id"] for h in r.json()["hits"]
+                if h["type"] == "message" and not (words_only and h["match"] == "meaning")}
 
     assert {str(old), str(new)} <= found()
     with owner.begin() as c:  # abgelaufen, aber der Löschjob war noch nicht da
         c.execute(text("UPDATE message SET expires_at = now() - interval '1 minute' WHERE id = :m"), {"m": old})
     assert found() == {str(new)}
+    assert str(old) not in found(words_only=False)
