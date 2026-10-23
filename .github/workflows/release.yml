@@ -89,6 +89,11 @@ jobs:
             org.opencontainers.image.licenses=AGPL-3.0-or-later
             org.opencontainers.image.vendor=Cygnus Networks
 
+      # Build-Info als Commit-Kurz-ID wie `git rev-parse --short` (Anzeige in /api/v1/version und „Über die App“)
+      - name: Commit-Kurz-ID
+        id: build
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
       - name: Bauen und pushen (amd64, arm64)
         uses: docker/build-push-action@v6.18.0
         with:
@@ -98,7 +103,7 @@ jobs:
           provenance: false # sonst steht je Architektur ein zweiter, leerer Eintrag (unknown/unknown) in der Manifestliste
           build-args: |
             CF_VERSION=${{ needs.check.outputs.version }}
-            CF_BUILD=${{ github.sha }}
+            CF_BUILD=${{ steps.build.outputs.short }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=release
