@@ -31,6 +31,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Profilbilder bleiben außen vor, abgeschaltete Module ebenso.
 
 ### Geändert
+- **Suchergebnisse neu:** Oben steht der nächste passende Termin groß mit Uhrzeit, Strecke und direkter Antwort.
+  Termine zeigen Datum und Gruppenfarbe, Mitfahrten wer fährt und die freien Plätze, Nachrichten Person, Unterhaltung und
+  Zeit, GPX-Dateien die Linie mit Länge und Höhenmetern, Bilder ein Vorschaubild. Der Ausschnitt zeigt die Stelle mit dem
+  Suchwort (auch Synonyme) und markiert es. Treffer nur nach Bedeutung tragen „ähnlich“, Arten nur mit solchen Treffern
+  rücken nach hinten. Unter „Alle“ je Art drei, „Alle N“ öffnet die Art. Die API liefert dafür `terms`, bei Nachrichten
+  und Neuigkeiten `author_id` und `at`.
 - **Kleineres Image:** Der Paket-Cache von uv bleibt nicht mehr im Image (rund 300 MB weniger); trotz der neuen
   Bibliotheken für die semantische Suche ist es kleiner als 0.2.3.
 - **Suche springt zum Treffer:** Ein Tipp auf einen Termin, eine Mitfahrt oder eine Datei öffnet den Termin, auf eine

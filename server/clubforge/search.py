@@ -30,7 +30,9 @@ class Hit(BaseModel):
     conversation_id: str | None = None
     news_id: str | None = None
     kind: str | None = None  # Dateien: image, file, gpx
-    at: str | None = None  # Mitfahrten: Abfahrt (ISO)
+    # Zeitpunkt (ISO): Abfahrt der Mitfahrt, Nachricht geschrieben, Neuigkeit veröffentlicht
+    at: str | None = None
+    author_id: str | None = None  # Nachrichten und Neuigkeiten; den Namen kennt die App
     # Woher der Treffer kommt: Wort (Volltext), Bedeutung (Vektor) oder beides; die App kennzeichnet „nur Bedeutung“
     match: Literal["word", "meaning", "both"] = "word"
 
@@ -40,6 +42,9 @@ class SearchOut(BaseModel):
     took_ms: float
     hits: list[Hit]
     semantic: bool = False  # Treffer nach Bedeutung waren dabei
+    # Suchwörter samt Synonymen: die App markiert sie in Titel und Ausschnitt (Positionen vom Server zählten
+    # Codepunkte, JavaScript zählt UTF-16)
+    terms: list[str] = []
 
 
 def _terms(q: str) -> str:
@@ -63,9 +68,33 @@ def _id(v) -> str | None:
     return str(v) if v is not None else None
 
 
-def _iso(t) -> str:
+def _iso(t) -> str | None:
     """Wie im Sync: UTC mit Millisekunden und Z."""
-    return t.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return t.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z") if t else None
+
+
+SNIPPET = 160
+LEAD = 40
+
+
+def snippet(body: str, words: list[str], size: int = SNIPPET) -> str:
+    """Ausschnitt um die erste Fundstelle eines Suchworts (Wortanfang, wie das Präfix der Suche), mit „…“ an den
+    Schnitten. Ohne wörtliche Fundstelle (Tippfehler, Treffer nach Bedeutung) der Anfang."""
+    text = " ".join(body.split())
+    low = text.lower()
+    found = [m.start() for w in words if (m := re.search(r"(?<![\wäöüß])" + re.escape(w), low))]
+    first = min(found, default=0)
+    if len(text) <= size or first < size - LEAD:
+        start = 0
+    else:
+        start = text.rfind(" ", 0, first - LEAD) + 1
+    end = start + size
+    if end >= len(text):
+        cut = text[start:]
+    else:
+        stop = text.rfind(" ", start, end)
+        cut = text[start:stop if stop > first else end].rstrip() + " …"
+    return ("… " if start else "") + cut
 
 
 TYPES = ("event", "message", "news", "ride", "file")
@@ -94,8 +123,9 @@ def _lexical(conn, fuzzy: str, terms: str, limit: int, on: dict[str, bool]) -> d
     # Systemnachrichten (body = Tage) und abgelaufene Nachrichten vor dem Löschjob (F-CHAT-09 AK5) nicht
     if on["message"]:
         out["message"] = conn.execute(text(f"""
-            SELECT x.id, x.conversation_id, x.body, x.s FROM (
-              SELECT id, conversation_id, body, system_type, expires_at, pdb.score(id) AS s FROM message
+            SELECT x.id, x.conversation_id, x.body, x.author_id, x.created_at, x.s FROM (
+              SELECT id, conversation_id, body, author_id, created_at, system_type, expires_at, pdb.score(id) AS s
+              FROM message
               WHERE deleted_at IS NULL AND body ||| {fuzzy}
               ORDER BY s DESC LIMIT :reserve) x
             WHERE {MESSAGE_FILTER}
@@ -103,7 +133,7 @@ def _lexical(conn, fuzzy: str, terms: str, limit: int, on: dict[str, bool]) -> d
     # Neuigkeiten (F-SRCH-01 AK2): Titel und Text; RLS lässt nur sichtbare durch (eigene Entwürfe eingeschlossen)
     if on["news"]:
         out["news"] = conn.execute(text(f"""
-            SELECT id, title, body, pdb.score(id) AS s FROM news_post
+            SELECT id, title, body, author_id, published_at, pdb.score(id) AS s FROM news_post
             WHERE title ||| {fuzzy} OR body ||| {fuzzy}
             ORDER BY s DESC LIMIT :n"""), p).all()
     # Mitfahrten (F-SRCH-01 AK2): Treffpunkt und Hinweis; angezeigt mit dem Termin, abgesagte Fahrten nicht. Wer die
@@ -135,13 +165,13 @@ def _semantic(conn, vec: list[float], limit: int, on: dict[str, bool]) -> dict[s
             ORDER BY c.distance LIMIT :n"""), p).all()
     if on["message"]:
         out["message"] = conn.execute(text(f"""
-            SELECT x.id, x.conversation_id, x.body, c.distance FROM
+            SELECT x.id, x.conversation_id, x.body, x.author_id, x.created_at, c.distance FROM
               {cand.format(kind="message", k=400)} JOIN message x ON x.id = c.id
             WHERE x.deleted_at IS NULL AND {MESSAGE_FILTER} AND c.distance <= :maxd
             ORDER BY c.distance LIMIT :n"""), p).all()
     if on["news"]:
         out["news"] = conn.execute(text(f"""
-            SELECT x.id, x.title, x.body, c.distance FROM
+            SELECT x.id, x.title, x.body, x.author_id, x.published_at, c.distance FROM
               {cand.format(kind="news", k=200)} JOIN news_post x ON x.id = c.id
             WHERE c.distance <= :maxd
             ORDER BY c.distance LIMIT :n"""), p).all()
@@ -182,21 +212,22 @@ def _files(conn, plain: str, limit: int) -> list:
         ORDER BY x.created_at DESC"""), {"n": limit, "like": like}).all()
 
 
-def _hit(kind: str, r, score: float) -> Hit:
+def _hit(kind: str, r, score: float, words: list[str]) -> Hit:
     match kind:
         case "event":
-            return Hit(type="event", id=str(r.id), title=r.title, snippet=r.d[:160], score=score,
+            return Hit(type="event", id=str(r.id), title=r.title, snippet=snippet(r.d, words), score=score,
                        occurrence_id=_id(r.occ))
         case "news":
-            return Hit(type="news", id=str(r.id), title=r.title, snippet=r.body[:160], score=score, news_id=str(r.id))
+            return Hit(type="news", id=str(r.id), title=r.title, snippet=snippet(r.body, words), score=score,
+                       news_id=str(r.id), author_id=_id(r.author_id), at=_iso(r.published_at))
         case "message":
-            return Hit(type="message", id=str(r.id), title="Nachricht", snippet=r.body[:160], score=score,
-                       conversation_id=str(r.conversation_id))
+            return Hit(type="message", id=str(r.id), title="Nachricht", snippet=snippet(r.body, words), score=score,
+                       conversation_id=str(r.conversation_id), author_id=_id(r.author_id), at=_iso(r.created_at))
         case "ride":
             return Hit(type="ride", id=str(r.id), title=r.title or "",
-                       snippet=" · ".join(filter(None, [r.meeting_point, r.note]))[:160], score=score,
+                       snippet=snippet(" · ".join(filter(None, [r.meeting_point, r.note])), words), score=score,
                        occurrence_id=str(r.occurrence_id), at=_iso(r.depart_at))
-    return Hit(type="file", id=str(r.id), title=r.name, snippet=r.ctx[:160], score=score, kind=r.kind,
+    return Hit(type="file", id=str(r.id), title=r.name, snippet=r.ctx[:SNIPPET], score=score, kind=r.kind,
                occurrence_id=_id(r.occ), conversation_id=_id(r.conversation_id), news_id=_id(r.news_id))
 
 
@@ -230,20 +261,21 @@ def search(member_id, q: str, limit: int = 20, types: set[str] | None = None,
         sem = _semantic(conn, vec, limit, on) if vec is not None else {}
         files = _files(conn, plain, limit) if on["file"] else []
     hits: list[Hit] = []
+    wanted = terms.split()
     for kind in ("event", "news", "message", "ride"):
         if vec is None:
-            hits += [_hit(kind, r, r.s) for r in lex[kind]]
+            hits += [_hit(kind, r, r.s, wanted) for r in lex[kind]]
         else:  # Volltext zuerst: bei gleichem Rang gewinnt sein Treffer
             words, meanings = {r.id for r in lex[kind]}, {r.id for r in sem[kind]}
             fused = []
             for r, s in embeddings.fuse(lex[kind], sem[kind]):
-                h = _hit(kind, r, s)
+                h = _hit(kind, r, s, wanted)
                 h.match = "both" if r.id in words and r.id in meanings else "word" if r.id in words else "meaning"
                 fused.append(h)
             # Treffer mit dem Wort gehen vor: Bedeutung ergänzt, verdrängt aber keinen Worttreffer aus dem Limit
             hits += sorted(fused, key=_rank)[:limit]
     # Dateien ohne Punkte (siehe _files); je Art höchstens `limit`, die App zeigt sie nach Art gruppiert
-    hits += [_hit("file", r, 0.0) for r in files]
+    hits += [_hit("file", r, 0.0, wanted) for r in files]
     return sorted(hits, key=_rank), vec is not None
 
 
@@ -255,4 +287,6 @@ def _rank(h: Hit) -> tuple[bool, float]:
 def get_search(p: CurrentPrincipal, q: str, limit: int = 20, types: str | None = None) -> SearchOut:
     t0 = time.perf_counter()
     hits, semantic = search(p.member_id, q, min(limit, 50), set(types.split(",")) if types else None)
-    return SearchOut(query=q, took_ms=round((time.perf_counter() - t0) * 1000, 1), hits=hits, semantic=semantic)
+    terms = expand(_terms(q), club_config.synonyms(club_config.cached())).split() if hits else []
+    return SearchOut(query=q, took_ms=round((time.perf_counter() - t0) * 1000, 1), hits=hits, semantic=semantic,
+                     terms=terms)

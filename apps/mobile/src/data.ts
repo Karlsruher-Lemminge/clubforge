@@ -48,6 +48,10 @@ import {
   Q_UNREAD_NOTIFICATIONS,
   Q_UNREAD_TOTAL,
   Q_UPCOMING,
+  Q_SEARCH_ATTACHMENTS,
+  Q_SEARCH_CONVERSATIONS,
+  Q_SEARCH_OCCURRENCES,
+  Q_SEARCH_RIDES,
   mergeFields,
   type PollAnswer,
   type PollKind,
@@ -66,6 +70,7 @@ import { type GuestRow, type MaintenanceWindow, Q_GUESTS, type SystemNotice } fr
 import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
+import type { AttachmentRow } from './attachments';
 import { useMe } from './session';
 
 export interface UpcomingRow extends RideSummary {
@@ -720,4 +725,54 @@ export interface SanctionRow {
 
 export function useMySanctions() {
   return useQuery<SanctionRow>(Q_MY_SANCTIONS, [useMe()]).data;
+}
+
+// ------------------------------------------------------------------------------------------------- Suche
+
+/** Einzeltermin eines Suchtreffers: wie in der Terminliste, dazu Antwortregeln und Linie der Strecke. */
+export interface SearchOccurrenceRow extends Omit<UpcomingRow, 'visibility' | 'rrule'> {
+  allow_maybe: number;
+  rsvp_deadline_min: number;
+  route_line: string | null;
+}
+
+export interface SearchConversationRow {
+  id: string;
+  kind: string;
+  subject: string | null;
+  rudel_name: string | null;
+  rudel_color: string | null;
+  event_title: string | null;
+  event_start: string | null;
+  news_title: string | null;
+  dm_names: string | null;
+}
+
+export interface SearchRideRow {
+  id: string;
+  driver_id: string;
+  driver: string | null;
+  depart_at: string;
+  meeting_point: string | null;
+  seats: number;
+  taken: number;
+}
+
+const byId = <T extends { id: string }>(rows: T[]): Map<string, T> => new Map(rows.map((r) => [r.id, r]));
+
+/**
+ * Was das Gerät zu den Server-Treffern weiß (Suche): je Art eine Abfrage über alle IDs, nicht eine je Zeile. Fehlt eine
+ * Zeile, bleibt der Treffer schlicht.
+ */
+export function useSearchContext(ids: { occurrences: string[]; conversations: string[]; rides: string[]; files: string[]; members: string[] }) {
+  const me = useMe();
+  const occ = useQuery<SearchOccurrenceRow>(Q_SEARCH_OCCURRENCES, [me, JSON.stringify(ids.occurrences)]).data;
+  const conv = useQuery<SearchConversationRow>(Q_SEARCH_CONVERSATIONS, [me, JSON.stringify(ids.conversations)]).data;
+  const rides = useQuery<SearchRideRow>(Q_SEARCH_RIDES, [JSON.stringify(ids.rides)]).data;
+  const files = useQuery<AttachmentRow>(Q_SEARCH_ATTACHMENTS, [JSON.stringify(ids.files)]).data;
+  const members = useMemberNames(ids.members).data;
+  return useMemo(
+    () => ({ occurrences: byId(occ), conversations: byId(conv), rides: byId(rides), files: byId(files), members: byId(members) }),
+    [occ, conv, rides, files, members],
+  );
 }

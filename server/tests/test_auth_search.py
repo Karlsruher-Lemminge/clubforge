@@ -8,6 +8,7 @@ import time
 from sqlalchemy import text
 
 from clubforge.auth import create_session
+from clubforge.search import snippet
 
 from .conftest import PERSONAS, token_for
 
@@ -54,6 +55,33 @@ def test_search_typo_finds_training(client):
     r = client.get("/api/v1/search", params={"q": "schwimen"}, headers={"Authorization": f"Bearer {t}"})
     titles = [h["title"] for h in r.json()["hits"] if h["type"] == "event"]
     assert "Schwimmtraining" in titles, r.json()
+
+
+def test_snippet_shows_the_match():
+    """Ausschnitt um die Fundstelle statt des Anfangs, Schnitte an Wortgrenzen mit „…“, Leerraum zusammengezogen."""
+    long = "Vorab " + "viel Text " * 30 + "Treffpunkt am Parkplatz Hohloh, bitte pünktlich. " + "danach " * 30
+    s = snippet(long, ["treffpunkt"])
+    assert s.startswith("… ") and s.endswith(" …") and "Treffpunkt am Parkplatz" in s
+    assert len(s) <= 164 and not s[2].isspace()
+    assert snippet("Kurz und\n\nknapp", ["knapp"]) == "Kurz und knapp"
+    # Wortanfang wie das Präfix der Suche: „rad“ trifft nicht mitten in „Fahrrad“
+    assert snippet("Fahrrad " * 40 + "Radtour", ["rad"]).endswith("Radtour")
+    # ohne wörtliche Fundstelle (Tippfehler, Bedeutung) der Anfang
+    assert snippet("Anfang " * 40, ["xyz"]).startswith("Anfang")
+
+
+def test_search_message_hit_has_author_time_and_terms(client):
+    """Nachrichtentreffer tragen Person und Zeit (die App zeigt Name und Unterhaltung vom Gerät), der Ausschnitt
+    enthält das Wort, `terms` nennt die Wörter zum Markieren."""
+    t = token_for(PERSONAS["mia"])
+    r = client.get("/api/v1/search", params={"q": "Kontrollwort", "types": "message"},
+                   headers={"Authorization": f"Bearer {t}"}).json()
+    assert r["terms"] == ["kontrollwort"]
+    words = [h for h in r["hits"] if h["match"] != "meaning"]
+    assert words, r
+    for h in words:
+        assert h["author_id"] and h["at"].endswith("Z"), h
+        assert "kontrollwort" in h["snippet"].lower(), h
 
 
 def test_search_latency_p95(client):

@@ -692,3 +692,55 @@ export const Q_MEMBER_PHOTOS = `SELECT owner_id AS member_id, id FROM attachment
 export const Q_NEWS_THUMBS = `
   SELECT owner_id AS news_post_id, id FROM attachment
   WHERE owner_type = 'news_post' AND kind = 'image' AND has_preview = 1 ORDER BY sort, created_at`;
+
+// ------------------------------------------------------------------------------------------------- Suche
+
+/*
+ * Anreicherung der Server-Treffer vom Gerät (Suche): Der Server liefert IDs, Ausschnitt und Fundart; Namen, Farben,
+ * eigene Antwort, Plätze und Strecken stehen schon lokal. Fehlt eine Zeile (außerhalb des Sync-Fensters), zeigt die App
+ * den Treffer schlicht. ?n = JSON-Array der IDs.
+ */
+
+/** Einzeltermine der Treffer wie im Kalender, dazu Antwortregeln und die Linie der Strecke; ?1 = ich, ?2 = IDs. */
+export const Q_SEARCH_OCCURRENCES = `
+  SELECT o.id, o.start_at, o.end_at, o.cancelled_at,
+         coalesce(o.title_override, e.title) AS title, coalesce(o.location_override, e.location) AS location,
+         coalesce(o.capacity_override, e.capacity) AS capacity, e.id AS event_id, e.allow_maybe, e.rsvp_deadline_min,
+         c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
+         s.going, s.maybe, s.waitlist, s.guests,
+         (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
+         e.color, ${EVENT_GROUPS}, ${RIDE_SUMMARY('?1')}, ${ROUTE_BADGE('o.id', 'e.id')},
+         (SELECT r.line FROM route r WHERE r.status = 'ok'
+            AND ((r.owner_type = 'occurrence' AND r.owner_id = o.id) OR (r.owner_type = 'event' AND r.owner_id = e.id))
+            ORDER BY r.owner_type = 'occurrence' DESC, r.created_at LIMIT 1) AS route_line
+  FROM occurrence o
+  JOIN event e ON e.id = o.event_id
+  LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = ?1
+  LEFT JOIN occurrence_stats s ON s.id = o.id
+  WHERE o.id IN (SELECT value FROM json_each(?2))`;
+
+/** Unterhaltungen der Nachrichtentreffer mit dem, was `conversationTitle` braucht; ?1 = ich, ?2 = IDs. */
+export const Q_SEARCH_CONVERSATIONS = `
+  SELECT c.id, c.kind, c.subject, r.name AS rudel_name, r.color AS rudel_color,
+         coalesce(o.title_override, ev.title) AS event_title, o.start_at AS event_start, n.title AS news_title,
+         (SELECT group_concat(mm.display_name, ', ') FROM json_each(c.participant_ids) j
+            JOIN member mm ON mm.id = j.value WHERE j.value <> ?1 AND c.kind = 'dm') AS dm_names
+  FROM conversation c
+  LEFT JOIN rudel r ON r.id = c.rudel_id
+  LEFT JOIN ride rd ON rd.id = c.ride_id
+  LEFT JOIN occurrence o ON o.id = coalesce(c.occurrence_id, rd.occurrence_id)
+  LEFT JOIN event ev ON ev.id = o.event_id
+  LEFT JOIN news_post n ON n.id = c.news_post_id
+  WHERE c.id IN (SELECT value FROM json_each(?2))`;
+
+/** Mitfahrten der Treffer: wer fährt, Plätze, Belegung; ?1 = IDs. */
+export const Q_SEARCH_RIDES = `
+  SELECT r.id, r.driver_id, m.display_name AS driver, r.depart_at, r.meeting_point, r.seats, r.taken
+  FROM ride r LEFT JOIN member m ON m.id = r.driver_id
+  WHERE r.id IN (SELECT value FROM json_each(?1))`;
+
+/** Dateitreffer mit Strecke (GPX) und Vorschau; ?1 = IDs. */
+export const Q_SEARCH_ATTACHMENTS = `
+  SELECT ${ATTACHMENT_COLUMNS}
+  FROM attachment a LEFT JOIN route r ON r.attachment_id = a.id
+  WHERE a.id IN (SELECT value FROM json_each(?1))`;

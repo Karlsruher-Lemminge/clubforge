@@ -21,14 +21,32 @@ const LINE_W = 320;
 const LINE_H = 200;
 const MAP_H = 220;
 
-/** Linie der Strecke mit Start (grün) und Ziel (Signalfarbe) als SVG; ohne Marker, wenn Start und Ziel ausgeblendet sind. */
-export function RouteLine({ line, height = LINE_H, label, markers = true }: { line: string | null; height?: number; label: string; markers?: boolean }) {
+/**
+ * Linie der Strecke mit Start (grün) und Ziel (Signalfarbe) als SVG; ohne Marker, wenn Start und Ziel ausgeblendet sind.
+ * `color` für Flächen, auf denen die Hauptfarbe nicht trägt (Kopf des besten Suchtreffers), `weight` (in Einheiten der
+ * 320er-Fläche) für kleine Vorschauen, in denen 3 nur ein Haarstrich wäre.
+ */
+export function RouteLine({
+  line,
+  height = LINE_H,
+  label,
+  markers = true,
+  color,
+  weight = 3,
+}: {
+  line: string | null;
+  height?: number;
+  label: string;
+  markers?: boolean;
+  color?: string;
+  weight?: number;
+}) {
   const t = useTheme();
   const shape = projectLine(parseLine(line), LINE_W, LINE_H, 14);
   if (!shape.d) return null;
   return (
     <Svg width="100%" height={height} viewBox={`0 0 ${LINE_W} ${LINE_H}`} accessibilityLabel={label} testID="route-line">
-      <Path d={shape.d} stroke={t.primary} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" fill="none" />
+      <Path d={shape.d} stroke={color ?? t.primary} strokeWidth={weight} strokeLinejoin="round" strokeLinecap="round" fill="none" />
       {markers && shape.end ? <Circle cx={shape.end[0]} cy={shape.end[1]} r={6} fill={t.signal} stroke={t.surface} strokeWidth={2} /> : null}
       {markers && shape.start ? <Circle cx={shape.start[0]} cy={shape.start[1]} r={6} fill={t.going} stroke={t.surface} strokeWidth={2} /> : null}
     </Svg>
