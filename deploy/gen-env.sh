@@ -198,7 +198,11 @@ TEST_USER_PASSWORD=Test-$(rnd 12)!1
 #   CLUB_NAME="Radtreff Beispiel" CLUB_LOGO=/branding/mein-logo-weiss.svg ./gen-env.sh host
 # Logo (weiß, für dunklen Grund) und Favicon (SVG oder PNG) liegen in deploy/branding und werden unter /branding/
 # ausgeliefert; sie bleiben bei Updates erhalten.
-# Ohne Angabe: Name „Clubforge“, das clubforge-Logo, Standardfarben (#095291, #021934, #76cae5, #e8590c).
+# Ohne Angabe: Name „Clubforge“, das clubforge-Logo und die clubforge-Farben (Tinte #1b1714, Ember #d9540c/#f26a1b).
+# Schrift (CLUB_FONT): fjalla-lato (Standard) oder bigshoulders-barlow. Farbschema (CLUB_SCHEME): choice (jede Person
+# wählt hell/dunkel), dark oder light (für alle festgelegt). Beispiel einer Vereinsmarke in Blau, immer dunkel:
+#   CLUB_PRIMARY=#095291 CLUB_DARK=#021934 CLUB_ACCENT=#76cae5 CLUB_SIGNAL=#e8590c CLUB_HEADER_DARK=#01101f
+#   CLUB_SIGNAL_DARK=#ff8a4c CLUB_FONT=bigshoulders-barlow CLUB_SCHEME=dark
 CLUB_NAME="${CLUB_NAME:-Clubforge}"
 CLUB_LOGO=${CLUB_LOGO:-/branding/clubforge-logo.svg}
 CLUB_FAVICON=${CLUB_FAVICON:-/branding/clubforge-logo.svg}
@@ -208,12 +212,14 @@ CLUB_ACCENT=${CLUB_ACCENT:-}
 CLUB_SIGNAL=${CLUB_SIGNAL:-}
 # Dieselben Werte (plus die folgenden) liefert der Server im Instanz-Manifest /.well-known/clubforge.json, aus dem die
 # native App Name, Logo, Farben und Begriffe lädt. Logo-Pfade mit „/“ am Anfang gelten relativ zur öffentlichen Adresse.
-# Alle optional; leer = Standard (heutige Farben, Begriff „Gruppe“/„Gruppen“).
+# Alle optional; leer = Standard (clubforge-Farben, Schrift fjalla-lato, Farbschema choice, Begriff „Gruppe“/„Gruppen“).
 CLUB_SHORT_NAME=${CLUB_SHORT_NAME:-}
 CLUB_LOGO_LIGHT=${CLUB_LOGO_LIGHT:-}
 CLUB_PRIMARY_DARK=${CLUB_PRIMARY_DARK:-}
 CLUB_HEADER_DARK=${CLUB_HEADER_DARK:-}
 CLUB_SIGNAL_DARK=${CLUB_SIGNAL_DARK:-}
+CLUB_FONT=${CLUB_FONT:-}
+CLUB_SCHEME=${CLUB_SCHEME:-}
 CLUB_GROUP_ONE=${CLUB_GROUP_ONE:-}
 CLUB_GROUP_OTHER=${CLUB_GROUP_OTHER:-}
 CLUB_GROUP_GENDER=${CLUB_GROUP_GENDER:-}

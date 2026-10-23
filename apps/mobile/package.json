@@ -12,6 +12,9 @@
   },
   "dependencies": {
     "@clubforge/core": "workspace:*",
+    "@expo-google-fonts/atkinson-hyperlegible": "0.4.1",
+    "@expo-google-fonts/barlow-semi-condensed": "0.4.1",
+    "@expo-google-fonts/big-shoulders": "0.4.1",
     "@expo-google-fonts/fjalla-one": "^0.4.1",
     "@expo-google-fonts/lato": "^0.4.1",
     "@expo/metro-runtime": "~57.0.0",

@@ -1,5 +1,5 @@
 /** Aussehen des aktiven Vereins: aus dem Manifest, sonst aus der Build-Konfiguration (`CLUB`). */
-import { CLUBFORGE_COLORS, type ClubManifest, DEFAULT_COLORS, DEFAULT_GROUP, type GroupTerms, groupTerms, groupTermsOf, type TermLocale, type ThemeColors } from '@clubforge/core';
+import { CLUBFORGE_COLORS, type ClubManifest, type ColorScheme, DEFAULT_COLORS, DEFAULT_FONT_SET, DEFAULT_GROUP, type FontSetId, type GroupTerms, groupTerms, groupTermsOf, type TermLocale, type ThemeColors } from '@clubforge/core';
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 
 import { CLUB } from '../config';
@@ -7,9 +7,13 @@ import { useI18n } from '../i18n';
 
 export interface Branding {
   name: string;
-  /** Weißes Logo für Navy-Grund; `null` heißt: Wortmarke in Fjalla One. */
+  /** Weißes Logo für Navy-Grund; `null` heißt: Wortmarke in der Titel-Schrift. */
   logo: string | null;
   colors: { light: ThemeColors; dark: ThemeColors };
+  /** Schriftpaar der Marke (`FONT_SETS`). */
+  font: FontSetId;
+  /** `choice`: jede Person wählt hell/dunkel; `dark`/`light`: vom Verein festgelegt. */
+  scheme: ColorScheme;
   /** Begriff für Rudel/Gruppen samt Artikeln und Fällen (`useTerms`). */
   terms: GroupTerms;
   /** Marke der App selbst (kein Verein aktiv): Theme und Typografie von clubforge statt Vereinsdesign. */
@@ -23,6 +27,8 @@ export const DEFAULT_BRANDING: Branding = {
     light: { primary: CLUB.primary, navy: CLUB.dark, accent: CLUB.accent, signal: CLUB.signal },
     dark: { ...DEFAULT_COLORS.dark, primary: CLUB.accent, accent: CLUB.accent, background: CLUB.dark },
   },
+  font: DEFAULT_FONT_SET,
+  scheme: 'choice',
   terms: groupTerms(DEFAULT_GROUP.one, DEFAULT_GROUP.other, DEFAULT_GROUP.gender),
 };
 
@@ -31,6 +37,8 @@ export const CLUBFORGE_BRANDING: Branding = {
   name: 'clubforge',
   logo: null,
   colors: CLUBFORGE_COLORS,
+  font: DEFAULT_FONT_SET,
+  scheme: 'choice',
   terms: DEFAULT_BRANDING.terms,
   clubforge: true,
 };
@@ -41,7 +49,9 @@ export function brandingOf(m: ClubManifest | null, locale: TermLocale = 'de'): B
   return {
     name: m.club.name,
     logo: m.club.logo ?? m.club.wordmark.dark,
-    colors: m.theme,
+    colors: { light: m.theme.light, dark: m.theme.dark },
+    font: m.theme.font,
+    scheme: m.theme.scheme,
     terms,
   };
 }

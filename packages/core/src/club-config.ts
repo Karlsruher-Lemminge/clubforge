@@ -76,6 +76,10 @@ export interface Brand {
   logo?: string;
   logo_light?: string;
   favicon?: string;
+  /** Schriftpaar aus `FONT_SETS` (clubs.ts); ohne Angabe der Standard des Produkts */
+  font?: string;
+  /** `choice` (Standard), `dark` oder `light`: siehe `COLOR_SCHEMES` */
+  scheme?: string;
 }
 
 export interface Discipline {

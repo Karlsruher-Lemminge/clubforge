@@ -1,11 +1,13 @@
 /**
- * App-Rahmen: fünf Tabs unten am Handy, Navy-Seitenleiste ab 900 px (Mockup Desktop-Ansicht). Suche und Glocke sind
- * Knöpfe in der Kopfleiste (Handy) bzw. Einträge in der Seitenleiste. Dazu der Verbindungsstatus und Hinweise zu
+ * App-Rahmen: fünf Reiter unten am Handy, Seitenleiste in der Kopffarbe ab 900 px. Am Handy bringt der Seitenkopf
+ * (`ScreenHeader`, `NavyHeader`) Logo, Sync-Status, Suche und Glocke selbst mit (Entwurf „Startblock“: eine Zeile mit
+ * Logo, Titel und Knöpfen); der Rahmen liefert sie über `HeaderBrand`/`HeaderExtras`. Dazu der Verbindungsstatus und Hinweise zu
  * abgelehnten Commands (SPEC-v2 § 2.5: optimistisch, Server entscheidet).
  */
 import { cap, type GroupTerms, Q_UNSEEN_RESULTS, reportResult } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,9 +24,9 @@ import { ClubSwitcher } from './club-switcher';
 import { NoticeBanners, useMaintenance } from './banners';
 import { Bell, CalendarDays, ChevronDown, Contact, type IconType, Info, LogOut, MessageCircle, Search, Settings, User, Users, WifiOff } from './icons';
 import { FAMILY, FS } from './fonts';
-import { Badge, HeaderExtras, IconButton, Text } from './kit';
+import { Badge, HeaderBrand, HeaderExtras, IconButton, Text } from './kit';
 import { useClaimedResults } from './report';
-import { focusRing, type Theme, useTheme } from './theme';
+import { focusRing, headerBg, navBg, RADIUS, type Theme, useTheme } from './theme';
 
 interface NavItem {
   href: '/' | '/chats' | '/rudel' | '/verzeichnis' | '/profil' | '/admin';
@@ -48,7 +50,7 @@ const BELL = { href: '/glocke' as const, label: 'Benachrichtigungen', icon: Bell
 /** Verwaltung (F-ADM): nur Vereins-Admins, in der Seitenleiste; am Handy über das Profil */
 const ADMIN: NavItem = { href: '/admin', label: 'Verwaltung', icon: Settings, testID: 'nav-admin', match: (p) => p.startsWith('/admin') };
 
-/** Alles außer den Tab-Wurzeln ist eine Detailseite mit eigener Navy-Kopfzeile (NavyHeader): dort entfällt die Kopfleiste des Rahmens. */
+/** Alles außer den Reiter-Seiten ist eine Detailseite mit eigener Kopfzeile (NavyHeader); sie färbt den Streifen der Statusleiste. */
 const ROOTS = ['/', '/chats', '/rudel', '/verzeichnis', '/profil', '/suche', '/glocke'];
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -91,7 +93,7 @@ export function Shell({ children }: { children: ReactNode }) {
     const entries: (NavItem | typeof SEARCH | typeof BELL)[] = [...nav.slice(0, -1), search, bellNav, ...(admin ? [adminNav] : []), profile];
     return (
       <View style={[styles.fill, { flexDirection: 'row', backgroundColor: t.bg }]}>
-        <View style={[styles.sidebar, { backgroundColor: t.navy }]}>
+        <View style={[styles.sidebar, { backgroundColor: navBg(t) }]}>
           <View style={styles.sideBrand}>
             <Brand t={t} size={44} />
           </View>
@@ -125,17 +127,14 @@ export function Shell({ children }: { children: ReactNode }) {
       </View>
     );
   }
+  // Streifen der Statusleiste in der Farbe des Seitenkopfs: Reiter-Seiten auf dem Hintergrund, Detailseiten im Kopf
+  const top = ownHeader ? headerBg(t) : t.bg;
+  const lightTop = !t.dark && !ownHeader;
   return (
-    // Der Streifen über der Kopfleiste (Statusleiste) ist Navy, auch wenn die Seite eine eigene Navy-Kopfzeile trägt
-    <HeaderExtras.Provider value={<MobileHeaderActions t={t} path={path} bell={bell} />}>
-    <View style={[styles.fill, { backgroundColor: t.navy, paddingTop: insets.top }]}>
-      {ownHeader ? null : (
-        <View style={[styles.topbar, { backgroundColor: t.navy }]}>
-          <Brand t={t} size={36} />
-          <View style={{ flex: 1 }} />
-          <MobileHeaderActions t={t} path={path} bell={bell} />
-        </View>
-      )}
+    <HeaderBrand.Provider value={<Brand t={t} size={40} compact />}>
+    <HeaderExtras.Provider value={<MobileHeaderActions t={t} path={path} bell={bell} onNavy={ownHeader} />}>
+    <View style={[styles.fill, { backgroundColor: top, paddingTop: insets.top }]}>
+      <StatusBar style={lightTop ? 'dark' : 'light'} />
       <View style={[styles.fill, { backgroundColor: t.bg }]}>
         <UpdateBanner />
         <OfflineBanner />
@@ -143,37 +142,54 @@ export function Shell({ children }: { children: ReactNode }) {
         <View style={styles.fill}>{children}</View>
         <ResultToasts />
       </View>
-      <View style={[styles.tabbar, { backgroundColor: t.surface, borderTopColor: t.border, paddingBottom: Math.max(insets.bottom, 6) }]} accessibilityRole="tablist">
+      <View style={[styles.tabbar, { backgroundColor: navBg(t), borderTopColor: t.dark ? t.divider : navBg(t), paddingBottom: Math.max(insets.bottom, 6) }]} accessibilityRole="tablist">
         {nav.map((n) => (
           <TabItem key={n.testID} item={n} active={n.match(path)} t={t} count={n.testID === 'nav-chats' ? unread : 0} />
         ))}
       </View>
     </View>
     </HeaderExtras.Provider>
+    </HeaderBrand.Provider>
   );
 }
 
-/** Sync-Status, Suche und Glocke: in der Kopfleiste der Tab-Seiten und rechts in jeder Navy-Kopfzeile (Handy). */
-function MobileHeaderActions({ t, path, bell }: { t: Theme; path: string; bell: number }) {
+/** Sync-Status, Suche und Glocke: rechts im Kopf jeder Seite (Handy). Auf Detailseiten liegt der Kopf auf der Kopffarbe. */
+function MobileHeaderActions({ t, path, bell, onNavy }: { t: Theme; path: string; bell: number; onNavy: boolean }) {
   const { t: tr } = useI18n();
   return (
     <>
       <SyncStatus t={t} compact />
-      <IconButton testID={SEARCH.testID} icon={Search} label={tr('nav.search')} onNavy onPress={() => router.push(SEARCH.href)} active={SEARCH.match(path)} />
-      <IconButton testID={BELL.testID} icon={Bell} label={tr('nav.notifications')} onNavy count={bell} onPress={() => router.push(BELL.href)} active={BELL.match(path)} />
+      <IconButton testID={SEARCH.testID} icon={Search} label={tr('nav.search')} onNavy={onNavy} onPress={() => router.push(SEARCH.href)} active={SEARCH.match(path)} />
+      <IconButton testID={BELL.testID} icon={Bell} label={tr('nav.notifications')} onNavy={onNavy} count={bell} onPress={() => router.push(BELL.href)} active={BELL.match(path)} />
     </>
   );
 }
 
-/** Logo und Name des aktiven Vereins; mit mehreren Vereinen öffnet ein Tipp den Vereinswechsel. */
-function Brand({ t, size }: { t: Theme; size: number }) {
+/**
+ * Logo und Name des aktiven Vereins; mit mehreren Vereinen öffnet ein Tipp den Vereinswechsel. `compact` (Kopf der
+ * Reiter-Seiten am Handy): nur das Logo, ohne Logo die Kurzform des Namens, auf dem Seitenhintergrund.
+ */
+function Brand({ t, size, compact }: { t: Theme; size: number; compact?: boolean }) {
   const { multi } = useClubs();
   const brand = useBranding();
   const { t: tr } = useI18n();
   const [open, setOpen] = useState(false);
   // Lange Namen: kleiner und zweizeilig statt mit „…“ gekürzt (auch bei 390 px bis etwa 22 Zeichen ganz sichtbar)
   const long = brand.name.length > 14;
-  const content = (
+  const content = compact ? (
+    <View style={styles.brand}>
+      {brand.logo ? (
+        <Logo size={size} />
+      ) : (
+        <View style={[styles.mark, { width: size, height: size, backgroundColor: t.dark ? t.surface2 : t.navy }]}>
+          <Text testID="brand-name" style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.dark ? t.text : t.onNavy }}>
+            {initialsOf(brand.name)}
+          </Text>
+        </View>
+      )}
+      {multi ? <ChevronDown size={16} color={t.muted} strokeWidth={2} /> : null}
+    </View>
+  ) : (
     <View style={styles.brand}>
       <Logo size={size} />
       <Text
@@ -195,7 +211,7 @@ function Brand({ t, size }: { t: Theme; size: number }) {
         accessibilityRole="button"
         accessibilityLabel={tr('nav.switchClub', { name: brand.name })}
         onPress={() => setOpen(true)}
-        style={({ pressed, ...s }) => [{ minHeight: 44, justifyContent: 'center', borderRadius: 10, flexShrink: 1 }, (s as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
+        style={({ pressed, ...s }) => [{ minHeight: 44, justifyContent: 'center', borderRadius: RADIUS, flexShrink: 1 }, (s as { focused?: boolean }).focused && focusRing(t, !compact), pressed && { opacity: 0.7 }]}
       >
         {content}
       </Pressable>
@@ -203,6 +219,16 @@ function Brand({ t, size }: { t: Theme; size: number }) {
     </>
   );
 }
+
+/** Kurzform des Vereinsnamens für das Feld ohne Logo: Anfangsbuchstaben der ersten zwei Wörter. */
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((w) => /[\p{L}\p{N}]/u.exec(w)?.[0] ?? '')
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
 
 function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | typeof BELL; active: boolean; t: Theme; count: number }) {
   const Icon = item.icon;
@@ -221,7 +247,7 @@ function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | 
     >
       {active ? <View style={[styles.activeBar, { backgroundColor: t.accent }]} /> : null}
       <Icon size={20} color={active ? t.onNavy : t.mutedOnNavy} strokeWidth={active ? 2 : 1.8} />
-      <Text numberOfLines={1} style={{ flex: 1, color: active ? t.onNavy : t.mutedOnNavy, fontSize: FS.md, fontWeight: active ? '900' : '700' }}>
+      <Text numberOfLines={1} style={{ flex: 1, color: active ? t.onNavy : t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>
         {item.label}
       </Text>
       {count > 0 ? <Badge testID={item.testID === 'nav-chats' ? 'chats-badge' : undefined} count={count} /> : null}
@@ -232,7 +258,8 @@ function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | 
 function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t: Theme; count: number }) {
   const Icon = item.icon;
   const { t: tr } = useI18n();
-  const color = active ? t.primary : t.muted;
+  // Wie die Seitenleiste auf der Kopffarbe: aktiv im Akzent, sonst gedämpft
+  const color = active ? t.accent : t.dark ? t.muted : t.mutedOnNavy;
   return (
     <Pressable
       testID={item.testID}
@@ -246,7 +273,7 @@ function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t
         <Icon size={22} color={color} strokeWidth={active ? 2 : 1.8} />
         {count > 0 ? <Badge testID="chats-badge" count={count} style={{ position: 'absolute', top: -6, left: 12 }} /> : null}
       </View>
-      <Text numberOfLines={1} style={{ color, fontSize: 11, fontWeight: active ? '900' : '700' }}>
+      <Text numberOfLines={1} style={{ color, fontSize: FS.xs, fontWeight: '500' }}>
         {item.label}
       </Text>
     </Pressable>
@@ -419,15 +446,15 @@ const styles = StyleSheet.create({
   sidebar: { width: 248, paddingBottom: 16, gap: 8 },
   sideBrand: { padding: 20, paddingBottom: 12 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
-  sideItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 44, borderRadius: 10 },
+  sideItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 44, borderRadius: RADIUS },
+  mark: { borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
   activeBar: { position: 'absolute', left: -12, top: 8, bottom: 8, width: 4, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
-  topbar: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 16, paddingRight: 6, minHeight: 56 },
-  tabbar: { flexDirection: 'row', borderTopWidth: 1, paddingTop: 6 },
-  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 48 },
+  tabbar: { flexDirection: 'row', borderTopWidth: 1, paddingTop: 8 },
+  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 52 },
   sync: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 },
   syncDot: { width: 8, height: 8, borderRadius: 4 },
   srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   offline: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 16 },
   toasts: { position: 'absolute', left: 16, right: 16, bottom: 16, gap: 8, alignItems: 'center' },
-  toast: { padding: 12, borderRadius: 12, maxWidth: 520, width: '100%', gap: 2 },
+  toast: { padding: 12, borderRadius: RADIUS, maxWidth: 520, width: '100%', gap: 2 },
 });

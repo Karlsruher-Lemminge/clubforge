@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_COLORS, type ThemeColors } from './clubs';
+import { deriveDarkSurfaces } from './color';
 import { contrast } from './color';
-import { buildClubforgeTheme, buildTheme, themePairs } from './theme';
+import { buildClubforgeTheme, buildTheme, themePairs, withMoreContrast } from './theme';
 
-const LEMMINGE = DEFAULT_COLORS;
+// Fiktive blaue Vereinsmarke (Werte wie im Entwurf „Startblock“), nur als Testfall
+const LEMMINGE = {
+  light: { primary: '#095291', navy: '#021934', accent: '#76cae5', signal: '#e8590c' },
+  dark: { primary: '#76cae5', navy: '#01101f', accent: '#76cae5', signal: '#ff8a4c', background: '#021934' },
+};
 // Fiktiver zweiter Verein: Graphit mit mittlerem Blau
 const RADTREFF = {
   light: { primary: '#1d6fbf', navy: '#222027', accent: '#1d6fbf', signal: '#e8590c' },
@@ -18,12 +23,20 @@ const BLASS: { light: ThemeColors; dark: ThemeColors } = {
 
 describe.each([
   ['Lemminge', LEMMINGE],
+  ['Standard (clubforge)', DEFAULT_COLORS],
   ['Radtreff', RADTREFF],
   ['ungünstig', BLASS],
 ])('Theme %s', (_name, colors) => {
   for (const dark of [false, true]) {
     it(`${dark ? 'dunkel' : 'hell'}: alle Text-Paarungen erreichen AA`, () => {
       const t = buildTheme(colors, dark);
+      for (const [name, fg, bg, min] of themePairs(t)) {
+        expect(contrast(fg, bg), `${name} ${fg} auf ${bg}`).toBeGreaterThanOrEqual(min);
+      }
+    });
+    it(`${dark ? 'dunkel' : 'hell'}, gut lesbar: gedämpfter Text 7:1, Paarungen weiter AA`, () => {
+      const t = withMoreContrast(buildTheme(colors, dark));
+      for (const g of [t.bg, t.surface, t.surface2]) expect(contrast(t.muted, g)).toBeGreaterThanOrEqual(7);
       for (const [name, fg, bg, min] of themePairs(t)) {
         expect(contrast(fg, bg), `${name} ${fg} auf ${bg}`).toBeGreaterThanOrEqual(min);
       }
@@ -53,4 +66,14 @@ describe('clubforge-Theme', () => {
       }
     });
   }
+});
+
+describe('Entwurf „Startblock“', () => {
+  it('Hintergrund #021934 ergibt die Töne des Entwurfs', () => {
+    const d = deriveDarkSurfaces('#021934');
+    const t = buildTheme(LEMMINGE, true);
+    expect([d.surface, d.surface2, d.chip, d.text, d.muted, d.faint]).toEqual(['#0a2845', '#0f3152', '#133f6a', '#eef4f9', '#a9bed2', '#7f98b0']);
+    expect(t.onPrimary).toBe('#021934');
+    expect(t.onChip).toBe('#76cae5');
+  });
 });

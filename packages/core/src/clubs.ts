@@ -3,6 +3,8 @@
  * der verbundenen Vereine führen. Reine Funktionen ohne Speicher und Netz; die App legt Liste und Manifeste ab.
  */
 
+import { CLUBFORGE_COLORS } from './theme';
+
 /** Fehlercodes, auf die die Oberfläche mit einem verständlichen Text antwortet. */
 export type ClubErrorCode =
   | 'empty' // keine Adresse eingegeben
@@ -43,7 +45,7 @@ export interface ClubManifest {
     favicon: string | null;
     wordmark: { light: string | null; dark: string | null };
   };
-  theme: { light: ThemeColors; dark: ThemeColors };
+  theme: { light: ThemeColors; dark: ThemeColors; font: FontSetId; scheme: ColorScheme };
   /** Je Sprache: z. B. `group.one`, `group.other`. */
   terms: Record<string, Record<string, string>>;
   auth: { issuer: string; client_id_native: string; redirect_uri_native: string | null };
@@ -78,11 +80,31 @@ export interface ClubLegal {
   account_deletion: string | null;
 }
 
-/** Heutiges Aussehen der App; fehlende Felder im Manifest werden damit gefüllt. */
-export const DEFAULT_COLORS: { light: ThemeColors; dark: ThemeColors } = {
-  light: { primary: '#095291', navy: '#021934', accent: '#76cae5', signal: '#e8590c' },
-  dark: { primary: '#76cae5', navy: '#01101f', accent: '#76cae5', signal: '#ff8a4c', background: '#021934' },
-};
+/**
+ * Farben ohne eigene Vereinsmarke: die clubforge-Marke (Tinte, Ember). Fehlende Felder im Manifest werden damit gefüllt.
+ * Vereinsfarben kommen nur über die Marke des Vereins, nie als Standard des Produkts.
+ */
+export const DEFAULT_COLORS: { light: ThemeColors; dark: ThemeColors } = CLUBFORGE_COLORS;
+
+/**
+ * Gebündelte Schriftpaare (SPEC-darstellung F-DAR-01 AK5): Überschriften und Zahlen, dazu Text. Der Verein wählt eins in
+ * seiner Marke; `fjalla-lato` ist der Standard des Produkts. Nur offene Schriften (SIL OFL).
+ */
+export const FONT_SETS = {
+  'fjalla-lato': { heading: 'Fjalla One', body: 'Lato' },
+  'bigshoulders-barlow': { heading: 'Big Shoulders', body: 'Barlow Semi Condensed' },
+} as const;
+export type FontSetId = keyof typeof FONT_SETS;
+export const DEFAULT_FONT_SET: FontSetId = 'fjalla-lato';
+export const isFontSet = (v: unknown): v is FontSetId => typeof v === 'string' && Object.hasOwn(FONT_SETS, v);
+
+/**
+ * Farbschema der Marke: `choice` lässt jede Person wählen (hell, dunkel, wie System); `dark` bzw. `light` legt es für alle
+ * fest, die App blendet die Umschaltung dann aus. „Gut lesbar“ bleibt immer wählbar (SPEC-darstellung F-DAR-02 AK3).
+ */
+export const COLOR_SCHEMES = ['choice', 'dark', 'light'] as const;
+export type ColorScheme = (typeof COLOR_SCHEMES)[number];
+export const isColorScheme = (v: unknown): v is ColorScheme => typeof v === 'string' && (COLOR_SCHEMES as readonly string[]).includes(v);
 
 export const MANIFEST_PATH = '/.well-known/clubforge.json';
 
@@ -236,7 +258,13 @@ export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
       favicon: optionalHttpsUrl(club.favicon),
       wordmark: { light: optionalHttpsUrl(wordmark.light), dark: optionalHttpsUrl(wordmark.dark) },
     },
-    theme: { light: colors(theme.light, DEFAULT_COLORS.light), dark: colors(theme.dark, DEFAULT_COLORS.dark) },
+    theme: {
+      light: colors(theme.light, DEFAULT_COLORS.light),
+      dark: colors(theme.dark, DEFAULT_COLORS.dark),
+      // Unbekannte Werte (neuerer Server) fallen auf den Standard zurück, statt das Manifest abzulehnen
+      font: isObj(theme.fonts) && isFontSet(theme.fonts.set) ? theme.fonts.set : DEFAULT_FONT_SET,
+      scheme: isColorScheme(theme.scheme) ? theme.scheme : 'choice',
+    },
     terms,
     auth: { issuer: httpsUrl(auth.issuer), client_id_native: clientId, redirect_uri_native: redirect ?? null },
     endpoints: { api: httpsUrl(endpoints.api), sync: httpsUrl(endpoints.sync) },

@@ -17,6 +17,15 @@ importers:
       '@clubforge/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@expo-google-fonts/atkinson-hyperlegible':
+        specifier: 0.4.1
+        version: 0.4.1
+      '@expo-google-fonts/barlow-semi-condensed':
+        specifier: 0.4.1
+        version: 0.4.1
+      '@expo-google-fonts/big-shoulders':
+        specifier: 0.4.1
+        version: 0.4.1
       '@expo-google-fonts/fjalla-one':
         specifier: ^0.4.1
         version: 0.4.1
@@ -685,6 +694,15 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@expo-google-fonts/atkinson-hyperlegible@0.4.1':
+    resolution: {integrity: sha512-Xr1XAguU7oEVHy28WxCBmdjPT2BNwH5lFZF2adHb9Cy6qtNgXwDzeAgvESkoq4mQmYW5RzqJZknqQxrTkEm0Xw==}
+
+  '@expo-google-fonts/barlow-semi-condensed@0.4.1':
+    resolution: {integrity: sha512-L22y4aj2diDuSFDYIAxmP+PwhdNThE0XDjCUL3GLa8H4Ag6SsRem5j7WFl9qvrrtXeSygW9Az5YsS2oOgXOBRA==}
+
+  '@expo-google-fonts/big-shoulders@0.4.1':
+    resolution: {integrity: sha512-LTjUsdCZaH6cMq6ztLdmmEGKrDOz5szrPrIaS5/zlY7UPXjG3VL4DKYI+jP/Oa145irQ5e6dloqbvt5Phkl96Q==}
 
   '@expo-google-fonts/fjalla-one@0.4.1':
     resolution: {integrity: sha512-vgBf+ah0P84cfrXyvr8IkgSd0iJwsI39FVJ5jpEpe05nWuO7VxsbXh0pe/J9k85UPlLtniNObUPLO+jh8FjLNw==}
@@ -4197,6 +4215,12 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@expo-google-fonts/atkinson-hyperlegible@0.4.1': {}
+
+  '@expo-google-fonts/barlow-semi-condensed@0.4.1': {}
+
+  '@expo-google-fonts/big-shoulders@0.4.1': {}
 
   '@expo-google-fonts/fjalla-one@0.4.1': {}
 

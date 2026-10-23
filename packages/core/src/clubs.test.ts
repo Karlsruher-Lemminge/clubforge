@@ -109,7 +109,7 @@ describe('parseManifest', () => {
     delete (r.club as Record<string, unknown>).favicon; // ältere Server kennen das Feld nicht
     delete (r.club as Record<string, unknown>).short_name;
     const m = parseManifest(r, '0.1.0');
-    expect(m.theme).toEqual(DEFAULT_COLORS);
+    expect(m.theme).toEqual({ ...DEFAULT_COLORS, font: 'fjalla-lato', scheme: 'choice' });
     expect(m.club.logo).toBeNull();
     expect(m.club.favicon).toBeNull();
     expect(m.club.short_name).toBe('Radtreff Beispiel');
@@ -124,6 +124,16 @@ describe('parseManifest', () => {
       imprint: null,
       account_deletion: 'https://rcb.example.org/konto-loeschen',
     });
+  });
+
+  it('liest Schrift und Farbschema der Marke, Unbekanntes fällt auf den Standard', () => {
+    const r = raw() as Record<string, unknown> & { theme: Record<string, unknown> };
+    r.theme.fonts = { set: 'bigshoulders-barlow', heading: 'Big Shoulders', body: 'Barlow Semi Condensed' };
+    r.theme.scheme = 'dark';
+    expect(parseManifest(r, '0.1.0').theme).toMatchObject({ font: 'bigshoulders-barlow', scheme: 'dark' });
+    r.theme.fonts = { set: 'comic-sans' };
+    r.theme.scheme = 'sepia';
+    expect(parseManifest(r, '0.1.0').theme).toMatchObject({ font: 'fjalla-lato', scheme: 'choice' });
   });
 
   it('ergänzt einzelne fehlende Farben', () => {

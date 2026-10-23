@@ -23,16 +23,17 @@ export const PROJECT_URL = 'https://cygnusb.github.io/clubforge-site/';
 export const LICENSE_NAME = 'AGPL-3.0-or-later';
 
 /**
- * Vereinsname und Farben aus der Build-Konfiguration (SPEC-v2 § 1: ein Produkt, Branding pro Verein). Im Web und
+ * Vereinsname und Farben aus der Build-Konfiguration (SPEC-v2 § 1: ein Produkt, Branding pro Verein); ohne Angabe die
+ * clubforge-Farben. Im Web und
  * solange noch kein Manifest geladen ist, gilt das; sonst das Manifest des aktiven Vereins (src/clubs/branding.ts).
  */
 export const CLUB = {
   name: process.env.EXPO_PUBLIC_CLUB_NAME || 'Clubforge',
-  primary: process.env.EXPO_PUBLIC_CLUB_PRIMARY || '#095291',
-  dark: process.env.EXPO_PUBLIC_CLUB_DARK || '#021934',
-  accent: process.env.EXPO_PUBLIC_CLUB_ACCENT || '#76cae5',
+  primary: process.env.EXPO_PUBLIC_CLUB_PRIMARY || '#d9540c',
+  dark: process.env.EXPO_PUBLIC_CLUB_DARK || '#1b1714',
+  accent: process.env.EXPO_PUBLIC_CLUB_ACCENT || '#f26a1b',
   /** Nur für Ungelesen-Zähler. */
-  signal: process.env.EXPO_PUBLIC_CLUB_SIGNAL || '#e8590c',
+  signal: process.env.EXPO_PUBLIC_CLUB_SIGNAL || '#d9540c',
   /** Optionales weißes Logo (URL oder Pfad unter dem Web-Ursprung, SVG oder Bild); ohne Logo die Wortmarke. */
   logo: process.env.EXPO_PUBLIC_CLUB_LOGO || undefined,
 };

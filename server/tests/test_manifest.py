@@ -44,9 +44,12 @@ def test_defaults_are_todays_branding(cfg):
     assert m["schema"] == 1
     assert m["club"]["name"] == "Clubforge" and m["club"]["logo"] is None
     assert m["club"]["favicon"] is None
-    assert m["theme"]["light"] == {"primary": "#095291", "navy": "#021934", "accent": "#76cae5", "signal": "#e8590c"}
-    assert m["theme"]["dark"]["primary"] == "#76cae5" and m["theme"]["dark"]["navy"] == "#01101f"
-    assert m["theme"]["dark"]["background"] == "#021934"
+    # ohne Vereinsmarke die clubforge-Marke (Tinte, Ember), Standardschrift und freie Wahl hell/dunkel
+    assert m["theme"]["light"] == {"primary": "#d9540c", "navy": "#1b1714", "accent": "#f26a1b", "signal": "#d9540c"}
+    assert m["theme"]["dark"]["primary"] == "#f26a1b" and m["theme"]["dark"]["navy"] == "#1b1714"
+    assert m["theme"]["dark"]["background"] == "#1b1714"
+    assert m["theme"]["fonts"] == {"set": "fjalla-lato", "heading": "Fjalla One", "body": "Lato"}
+    assert m["theme"]["scheme"] == "choice"
     terms = m["terms"]["de"]
     assert {k: v for k, v in terms.items() if k.startswith("group.")} == {
         "group.one": "Gruppe", "group.other": "Gruppen", "group.gender": "f"}
@@ -108,7 +111,7 @@ def test_database_before_environment(monkeypatch, cfg):
     m = manifest.build_manifest(dataclasses.replace(cfg, club=Club()), OIDC, db)
     assert m["club"]["name"] == m["club"]["short_name"] == "Radtreff Beispiel"
     assert m["club"]["logo"] == f"https://bau.example.org/api/v1/branding/{sha}"
-    assert m["theme"]["light"]["primary"] == "#117733" and m["theme"]["light"]["navy"] == "#021934"
+    assert m["theme"]["light"]["primary"] == "#117733" and m["theme"]["light"]["navy"] == "#1b1714"
     assert m["terms"]["de"]["group.one"] == "Team" and m["terms"]["de"]["event.other"] == "Trainings"
     assert "rides" not in m["modules"] and "polls" in m["modules"]
 

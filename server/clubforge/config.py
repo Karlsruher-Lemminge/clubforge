@@ -37,10 +37,18 @@ def _default_mail_from() -> str:
     return f"{name} <noreply@{host}>"
 
 
+FONT_SET_IDS = ("fjalla-lato", "bigshoulders-barlow")
+
+
+def _choice(value: str | None, allowed: tuple[str, ...], default: str) -> str:
+    return value if value in allowed else default
+
+
 @dataclass(frozen=True)
 class Club:
-    """Vereinsmarke fürs Instanz-Manifest (SPEC-plattform § 5.1). Standard sind die bisherigen Farben der App
-    (apps/mobile/src/ui/theme.ts); Logo-Pfade mit „/“ am Anfang gelten relativ zur öffentlichen Adresse."""
+    """Vereinsmarke fürs Instanz-Manifest (SPEC-plattform § 5.1). Ohne Angaben gilt die clubforge-Marke (Tinte, Ember;
+    `CLUBFORGE_COLORS` in packages/core/src/theme.ts); Vereinsfarben kommen nur über CLUB_* oder den Admin-Bereich.
+    Logo-Pfade mit „/“ am Anfang gelten relativ zur öffentlichen Adresse."""
 
     name: str = field(default_factory=lambda: os.environ.get("CLUB_NAME") or "Clubforge")
     short_name: str = field(
@@ -48,13 +56,17 @@ class Club:
     logo: str = field(default_factory=lambda: os.environ.get("CLUB_LOGO") or "")
     logo_light: str = field(default_factory=lambda: os.environ.get("CLUB_LOGO_LIGHT") or "")
     favicon: str = field(default_factory=lambda: os.environ.get("CLUB_FAVICON") or "")
-    primary: str = field(default_factory=lambda: os.environ.get("CLUB_PRIMARY") or "#095291")
-    dark: str = field(default_factory=lambda: os.environ.get("CLUB_DARK") or "#021934")
-    accent: str = field(default_factory=lambda: os.environ.get("CLUB_ACCENT") or "#76cae5")
-    signal: str = field(default_factory=lambda: os.environ.get("CLUB_SIGNAL") or "#e8590c")
+    primary: str = field(default_factory=lambda: os.environ.get("CLUB_PRIMARY") or "#d9540c")
+    dark: str = field(default_factory=lambda: os.environ.get("CLUB_DARK") or "#1b1714")
+    accent: str = field(default_factory=lambda: os.environ.get("CLUB_ACCENT") or "#f26a1b")
+    signal: str = field(default_factory=lambda: os.environ.get("CLUB_SIGNAL") or "#d9540c")
     primary_dark: str = field(default_factory=lambda: os.environ.get("CLUB_PRIMARY_DARK") or "")
-    header_dark: str = field(default_factory=lambda: os.environ.get("CLUB_HEADER_DARK") or "#01101f")
-    signal_dark: str = field(default_factory=lambda: os.environ.get("CLUB_SIGNAL_DARK") or "#ff8a4c")
+    header_dark: str = field(default_factory=lambda: os.environ.get("CLUB_HEADER_DARK") or "#1b1714")
+    signal_dark: str = field(default_factory=lambda: os.environ.get("CLUB_SIGNAL_DARK") or "#f26a1b")
+    # Schriftpaar und Farbschema (Startwerte, der Admin-Bereich überschreibt sie); unbekannte Werte gelten als Standard
+    font: str = field(default_factory=lambda: _choice(os.environ.get("CLUB_FONT"), FONT_SET_IDS, "fjalla-lato"))
+    scheme: str = field(default_factory=lambda: _choice(os.environ.get("CLUB_SCHEME"), ("choice", "dark", "light"),
+                                                        "choice"))
     group_one: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_ONE") or "")
     group_other: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_OTHER") or "")
     group_gender: str = field(default_factory=lambda: os.environ.get("CLUB_GROUP_GENDER") or "")

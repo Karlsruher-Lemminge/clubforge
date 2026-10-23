@@ -6,7 +6,18 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Neues Erscheinungsbild „Startblock“:** ein Aufbau für alle Vereine mit Kopfzeile aus Logo, Titel, Suche und Glocke,
+  großen Uhrzeiten, flachen Flächen und einer einheitlichen Rundung. Farben, Schrift und hell/dunkel kommen nur aus der
+  Marke des Vereins. Ohne eigene Marke trägt die App die clubforge-Farben (bisher waren die Farben eines Vereins der
+  Standard); Vereine, die ihre Farben nur über den Standard hatten, setzen sie jetzt in der Marke oder über `CLUB_*`.
+
 ### Hinzugefügt
+- **Schrift und Farbschema in der Marke:** Verwaltung › Verein › Marke bietet zwei Schriftpaare (Fjalla One und Lato,
+  Big Shoulders und Barlow Semi Condensed) und das Farbschema „Mitglieder wählen“, „Immer dunkel“ oder „Immer hell“
+  (Startwerte `CLUB_FONT`, `CLUB_SCHEME`).
+- **Darstellung im Profil:** „Gut lesbar“ (Atkinson Hyperlegible, größere Schrift, mehr Kontrast) und hell/dunkel, nur auf
+  dem Gerät; legt der Verein das Farbschema fest, steht dort „Vom Verein festgelegt“.
 - **Deutsch und Englisch:** App, Mails, Glocke, Push und die Webseite. In der App folgt die Sprache dem Gerät, bis man sie im
   Profil festlegt; läuft die App auf Englisch, kommen auch Mails und Push nach dem ersten Sync auf Englisch. Fehlermeldungen
   des Servers mit Zahlen oder dem Begriff des Vereins („Höchstens 10 Anhänge“, „Die Gruppe ist archiviert“), Datumsangaben,

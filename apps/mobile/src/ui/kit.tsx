@@ -5,10 +5,15 @@
  * EmptyState. Die älteren Namen (Screen, Title, Muted, Body, Card, Button, Pill, Avatar, Loading, Empty, Row) bleiben als
  * dünne Hüllen bestehen, damit vorhandener Code unverändert kompiliert und im neuen Stil erscheint.
  *
- * `Text` und `TextInput` ersetzen die aus react-native: sie wählen aus `fontWeight` den passenden Lato-Schnitt (ein
- * `fontWeight` auf einer geladenen Einzelschrift würde im Web Kunst-Fett erzeugen) und lassen `fontFamily` unberührt.
+ * `Text` und `TextInput` ersetzen die aus react-native: sie setzen aus `fontWeight` bzw. den logischen Namen in `FAMILY`
+ * die Schrift des Vereins ein (ein `fontWeight` auf einer geladenen Einzelschrift würde im Web Kunst-Fett erzeugen) und
+ * rechnen bei „Gut lesbar“ die Größe hoch. Fremde Familien (clubforge-Serif, Monospace) bleiben unberührt.
+ *
+ * Gestaltung nach dem Entwurf „Startblock“ (2026-10-22): flache Flächen ohne Schatten, eine Rundung (`RADIUS`),
+ * Seitentitel in der Titel-Schrift in Großbuchstaben, Hauptaktion in der Primärfarbe, Nebenaktionen mit Rahmen.
+ * Farben, Schrift und hell/dunkel kommen aus der Marke des Vereins, nie aus diesem Code.
  */
-import { avatarColor, type CommitmentStatus, ensureContrast, mixHex, statusLabel } from '@clubforge/core';
+import { avatarColor, type CommitmentStatus, statusLabel } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Children, createContext, Fragment, isValidElement, type ReactNode, useContext, useEffect, useState } from 'react';
 import {
@@ -33,43 +38,60 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFileUrl, useMemberPhoto } from '../attachment-context';
+import { useBranding } from '../clubs/branding';
+import { READABLE_SCALE, useDisplay } from '../display';
 import { useI18n } from '../i18n';
-import { FAMILY, familyFor, FS, SERIF } from './fonts';
+import { FAMILY, FS, resolveFont, useFaces } from './fonts';
 import { Check, ChevronLeft, ChevronRight, type IconType, Plus } from './icons';
-import { focusRing, statusColor, statusDot, type Theme, useTheme } from './theme';
+import { focusRing, FONT, headerBg, RADIUS, type Theme, useTheme } from './theme';
 
 // ------------------------------------------------------------------------------------------------- Schrift
 
 const InText = createContext(false);
 
-/** Vom Rahmen (Handy): Sync-Status, Suche und Glocke, die jede Navy-Kopfzeile rechts zeigt. */
+/** Vom Rahmen (Handy): Sync-Status, Suche und Glocke, die jede Kopfzeile rechts zeigt. */
 export const HeaderExtras = createContext<ReactNode>(null);
+/** Vom Rahmen (Handy): Logo des Vereins links im Kopf der Reiter-Seiten, mit Vereinswechsel bei mehreren Vereinen. */
+export const HeaderBrand = createContext<ReactNode>(null);
 
-/** Wählt aus dem Gewicht den Schnitt; Fjalla One (eigene `fontFamily`) bekommt nie ein Gewicht. */
-function fontStyle(style: StyleProp<TextStyle>, nested: boolean): TextStyle {
+/** Schnitte und Größenfaktor für Text: Schriftpaar der Marke, auf dem Gerät ggf. „Gut lesbar“. */
+function useTextFonts() {
+  const { font } = useBranding();
+  const { readable } = useDisplay().prefs;
+  const faces = useFaces(readable ? 'readable' : font);
+  return { faces, scale: readable ? READABLE_SCALE : 1 };
+}
+
+/** Logische Familie und Gewicht in die geladene Schrift übersetzen; Größen bei „Gut lesbar“ hochrechnen. */
+function fontStyle(style: StyleProp<TextStyle>, nested: boolean, fonts: ReturnType<typeof useTextFonts>): TextStyle {
   const flat = StyleSheet.flatten(style) ?? {};
-  const { fontWeight, fontFamily, ...rest } = flat;
-  // Systemschrift (clubforge-Serif) trägt ihr Gewicht selbst; nur die gebündelten Einzelschnitte bekommen keins
-  if (fontFamily) return fontFamily === SERIF ? { ...rest, fontFamily, fontWeight } : { ...rest, fontFamily };
-  // Verschachtelter Text erbt die Familie, solange er kein eigenes Gewicht setzt
-  if (nested && fontWeight == null) return rest;
-  return { ...rest, fontFamily: familyFor(fontWeight) };
+  const resolved = resolveFont(flat as never, fonts.faces, fonts.scale, nested);
+  if (!resolved) return flat;
+  const { fontWeight: _w, fontFamily: _f, ...rest } = flat;
+  const out: TextStyle = { ...rest };
+  if (resolved.fontFamily) out.fontFamily = resolved.fontFamily;
+  if (resolved.fontSize != null) out.fontSize = resolved.fontSize;
+  if (resolved.lineHeight != null) out.lineHeight = resolved.lineHeight;
+  return out;
 }
 
 export function Text({ style, ...props }: TextProps) {
   const nested = useContext(InText);
+  const fonts = useTextFonts();
   return (
     <InText.Provider value>
-      <RNText {...props} style={fontStyle(style, nested)} />
+      <RNText {...props} style={fontStyle(style, nested, fonts)} />
     </InText.Provider>
   );
 }
 
 export function TextInput({ style, ...props }: TextInputProps) {
-  return <RNTextInput {...props} style={fontStyle(style as StyleProp<TextStyle>, false)} />;
+  const fonts = useTextFonts();
+  return <RNTextInput {...props} style={fontStyle(style as StyleProp<TextStyle>, false, fonts)} />;
 }
 
-/** Schwarz oder Weiß, je nachdem, was auf `bg` besser lesbar ist. */
+
+/** Dunkle oder weiße Schrift, je nachdem, was auf `bg` besser lesbar ist. */
 export function readableOn(bg: string, t: Theme): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(bg);
   if (!m) return t.onPrimary;
@@ -116,24 +138,32 @@ export function Screen({ children, scroll = true, testID }: { children: ReactNod
   );
 }
 
-/** Seitenkopf: Titel in Fjalla One, Untertitel, Aktionen rechts. */
+/**
+ * Seitenkopf der Reiter-Seiten: am Handy Logo des Vereins, Titel in Großbuchstaben, Aktionen und rechts Sync-Status,
+ * Suche und Glocke (vom Rahmen über `HeaderBrand`/`HeaderExtras`); am Desktop nur Titel und Aktionen.
+ */
 export function ScreenHeader({ title, subtitle, actions, testID }: { title: string; subtitle?: string; actions?: ReactNode; testID?: string }) {
   const t = useTheme();
+  const brand = useContext(HeaderBrand);
+  const extras = useContext(HeaderExtras);
   return (
     <View style={styles.screenHeader}>
-      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 160 }}>
-        <Text accessibilityRole="header" testID={testID} style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 34, color: t.text }}>
+      {brand}
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 100 }}>
+        <Text accessibilityRole="header" testID={testID} numberOfLines={1} style={[FONT.title, { fontSize: FS.xxl, lineHeight: 34, color: t.text }]}>
           {title}
         </Text>
         {subtitle ? <Text style={{ fontSize: FS.sm, color: t.muted, marginTop: 2 }}>{subtitle}</Text> : null}
       </View>
       {actions ? <View style={styles.actions}>{actions}</View> : null}
+      {extras ? <View style={styles.extras}>{extras}</View> : null}
     </View>
   );
 }
 
 /**
- * Kopf der Detailseiten auf Navy: Zurück, Aktionen rechts, darunter Inhalt (Rudel-Chip, Titel, Hinweise).
+ * Kopf der Detailseiten: Zurück, Aktionen rechts, darunter Inhalt (Gruppen-Chip, Titel, Hinweise). Im Dunkeln auf dem
+ * Seitenhintergrund, im Hellen in der Kopffarbe des Vereins (`headerBg`); Inhalt darauf in `onNavy`.
  * Die Statusleiste oben deckt der Rahmen (Shell) ab.
  */
 export function NavyHeader({
@@ -150,7 +180,7 @@ export function NavyHeader({
   actions?: ReactNode;
   children?: ReactNode;
   testID?: string;
-  /** Kurzform: Titel in Fjalla 28 und optionaler Untertitel. */
+  /** Kurzform: Titel in der Titel-Schrift und optionaler Untertitel. */
   title?: string;
   subtitle?: string;
 }) {
@@ -159,7 +189,7 @@ export function NavyHeader({
   const extras = useContext(HeaderExtras);
   const backText = backLabel ?? tr('common.back');
   return (
-    <View testID={testID} style={{ backgroundColor: t.navy }}>
+    <View testID={testID} style={{ backgroundColor: headerBg(t) }}>
       <View style={styles.navyInner}>
         <View style={styles.navyBar}>
           {onBack ? <IconButton icon={ChevronLeft} label={backText} onPress={onBack} onNavy testID="back" size={24} /> : <View style={{ width: 8 }} />}
@@ -170,7 +200,7 @@ export function NavyHeader({
         {title || subtitle || children ? (
           <View style={styles.navyBody}>
             {title ? (
-              <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 33, color: t.onNavy }}>
+              <Text accessibilityRole="header" style={[FONT.title, { fontSize: FS.xxl, lineHeight: 32, color: t.onNavy }]}>
                 {title}
               </Text>
             ) : null}
@@ -183,7 +213,7 @@ export function NavyHeader({
   );
 }
 
-/** Detailseite: Navy-Kopf mit Zurück und Titel, darunter scrollender Inhalt. `back` ist das Ziel, wenn es keinen Verlauf gibt. */
+/** Detailseite: Kopf mit Zurück und Titel, darunter scrollender Inhalt. `back` ist das Ziel, wenn es keinen Verlauf gibt. */
 export function DetailScreen({
   title,
   subtitle,
@@ -212,7 +242,7 @@ export function DetailScreen({
   );
 }
 
-/** Abschnitt: Überschrift in Fjalla One 17, Satzschreibung. */
+/** Abschnitt: Überschrift in der Textschrift, halbfett (Entwurf: „Deine Antwort“, „Mit wem?“). */
 export function Section({ title, action, children, testID }: { title?: string; action?: ReactNode; children: ReactNode; testID?: string }) {
   const t = useTheme();
   return (
@@ -220,7 +250,7 @@ export function Section({ title, action, children, testID }: { title?: string; a
       {title || action ? (
         <View style={styles.sectionHead}>
           {title ? (
-            <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.text, flex: 1 }}>
+            <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text, flex: 1 }}>
               {title}
             </Text>
           ) : (
@@ -246,7 +276,7 @@ export function Group({ children, style, testID }: { children: ReactNode; style?
     });
   walk(children);
   return (
-    <View testID={testID} style={[styles.group, { backgroundColor: t.surface, borderColor: t.border, borderWidth: t.dark ? 1 : 0 }, t.shadow, style]}>
+    <View testID={testID} style={[styles.group, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }, style]}>
       {items.map((c, i) => (
         <View key={isValidElement(c) && c.key != null ? c.key : i} style={i > 0 ? { borderTopWidth: 1, borderTopColor: t.divider } : undefined}>
           {c}
@@ -275,7 +305,7 @@ export function ListRow({
   icon?: IconType;
   trailing?: ReactNode;
   chevron?: boolean;
-  /** Farbstreifen links (Rudel-Farbe). */
+  /** Farbmarke links (Gruppen- bzw. Terminfarbe). */
   stripe?: string;
   onPress?: () => void;
   testID?: string;
@@ -287,17 +317,17 @@ export function ListRow({
   const body = (
     <>
       {stripe ? <View style={[styles.stripe, { backgroundColor: stripe }]} /> : null}
-      {leading ?? (Icon ? <Icon size={20} color={t.primary} strokeWidth={1.8} /> : null)}
-      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+      {leading ?? (Icon ? <Icon size={20} color={t.dark ? t.accent : t.primary} strokeWidth={2} /> : null)}
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         {typeof title === 'string' ? (
-          <Text style={[{ fontSize: FS.md, fontWeight: '700', color: t.text }, titleStyle]}>{title}</Text>
+          <Text style={[{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }, titleStyle]}>{title}</Text>
         ) : (
           title
         )}
         {typeof subtitle === 'string' ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{subtitle}</Text> : subtitle}
       </View>
       {trailing ? <View style={{ alignSelf: 'center' }}>{trailing}</View> : null}
-      {chevron ?? !!onPress ? <ChevronRight size={18} color={t.muted} strokeWidth={1.8} /> : null}
+      {chevron ?? !!onPress ? <ChevronRight size={18} color={t.muted} strokeWidth={2.2} /> : null}
     </>
   );
   if (!onPress) return <View testID={testID} style={styles.row}>{body}</View>;
@@ -318,6 +348,10 @@ export function ListRow({
 
 type ButtonKind = 'primary' | 'secondary' | 'ghost' | 'danger' | 'toggle';
 
+/**
+ * Knopf: `primary` gefüllt in der Primärfarbe (eine Hauptaktion je Bereich), `secondary` mit Rahmen und Textfarbe,
+ * `ghost` als Textknopf in der Akzentfarbe, `danger` gefüllt rot, `toggle` wie secondary und gefüllt, wenn aktiv.
+ */
 export function Button({
   label,
   onPress,
@@ -329,6 +363,7 @@ export function Button({
   onNavy,
   style,
   a11yLabel,
+  icon: Icon,
 }: {
   label: string;
   onPress: () => void;
@@ -338,19 +373,22 @@ export function Button({
   testID?: string;
   /** Eigene Farbe (Rahmen/Füllung), z. B. Statusfarbe oder Gefahr. */
   color?: string;
-  /** Auf Navy: helle Umrandung statt Vereinsblau. */
+  /** Auf der Kopffarbe: Rahmen und Schrift hell. */
   onNavy?: boolean;
   style?: ViewStyle;
   /** Für Screenreader, wenn `label` nur ein Zeichen ist (z. B. „↑“) */
   a11yLabel?: string;
+  /** Symbol vor dem Text (z. B. „+“ bei „Neuer Chat“). */
+  icon?: IconType;
 }) {
   const t = useTheme();
   const press = usePressStyle(t, onNavy);
-  const base = kind === 'danger' ? t.danger : (color ?? (onNavy ? t.accent : t.primary));
+  const base = kind === 'danger' ? t.danger : (color ?? t.primary);
   const filled = kind === 'primary' || kind === 'danger' || (kind === 'toggle' && active);
+  const link = t.dark || onNavy ? t.accent : t.primary;
   const bg = filled ? base : 'transparent';
-  const fg = filled ? readableOn(base, t) : onNavy ? t.onNavy : base;
-  const border = kind === 'ghost' ? 'transparent' : onNavy && !filled ? 'rgba(255,255,255,0.4)' : base;
+  const fg = filled ? readableOn(base, t) : onNavy ? t.onNavy : kind === 'ghost' ? (color ?? link) : color ?? t.text;
+  const border = kind === 'ghost' ? 'transparent' : filled ? base : onNavy ? 'rgba(255,255,255,0.4)' : (color ?? t.border);
   return (
     <Pressable
       testID={testID}
@@ -359,8 +397,9 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
       accessibilityState={{ selected: !!active, disabled: !!disabled }}
-      style={(s) => [styles.button, { backgroundColor: bg, borderColor: border }, press(s as never), disabled && { opacity: 0.5 }, style]}
+      style={(s) => [styles.button, kind === 'ghost' && styles.ghost, { backgroundColor: bg, borderColor: border }, press(s as never), disabled && { opacity: 0.5 }, style]}
     >
+      {Icon ? <Icon size={18} color={fg} strokeWidth={2.5} /> : null}
       <Text style={{ color: fg, fontWeight: '700', fontSize: FS.md }}>{label}</Text>
     </Pressable>
   );
@@ -381,13 +420,17 @@ export function ConfirmButton({ label, confirm, onPress, disabled, testID }: { l
   );
 }
 
-/** Hauptaktion einer Seite: am Desktop Textknopf, am Handy runder „+“-Knopf (44 px) mit `label` für Screenreader. */
-export function PrimaryAction({ label, onPress, testID, icon }: { label: string; onPress: () => void; testID?: string; icon?: IconType }) {
+/** Hauptaktion einer Seite: Knopf mit „+“ und Text (Entwurf: „Neuer Chat“); am Handy bei wenig Platz nur das Symbol. */
+export function PrimaryAction({ label, onPress, testID, icon, compact }: { label: string; onPress: () => void; testID?: string; icon?: IconType; compact?: boolean }) {
   const wide = useWindowDimensions().width >= 900;
-  return wide ? <Button testID={testID} label={label} onPress={onPress} /> : <IconButton testID={testID} icon={icon ?? Plus} label={label} filled onPress={onPress} />;
+  return compact && !wide ? (
+    <IconButton testID={testID} icon={icon ?? Plus} label={label} filled onPress={onPress} />
+  ) : (
+    <Button testID={testID} label={label} icon={icon ?? Plus} onPress={onPress} />
+  );
 }
 
-/** Runder 44-px-Knopf mit Symbol; `label` ist Pflicht (Screenreader). */
+/** 44-px-Knopf mit Symbol; `label` ist Pflicht (Screenreader). */
 export function IconButton({
   icon: Icon,
   label,
@@ -407,7 +450,7 @@ export function IconButton({
   onNavy?: boolean;
   size?: number;
   active?: boolean;
-  /** Vollfarbiger Kreis in Vereinsblau (eine Hauptaktion je Seite). */
+  /** Gefüllt in der Primärfarbe (eine Hauptaktion je Seite). */
   filled?: boolean;
 }) {
   const t = useTheme();
@@ -420,10 +463,10 @@ export function IconButton({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={count ? tr('maintenance.countNew', { label, count }) : label}
-      style={(s) => [styles.iconButton, press(s as never), active && { backgroundColor: onNavy ? 'rgba(255,255,255,0.14)' : t.surface2 }, filled && { backgroundColor: t.primary }]}
+      style={(s) => [styles.iconButton, press(s as never), active && { backgroundColor: onNavy ? 'rgba(255,255,255,0.12)' : t.surface2 }, filled && { backgroundColor: t.primary }]}
     >
-      <Icon size={size} color={color} strokeWidth={active ? 2 : 1.8} />
-      {count ? <Badge count={count} style={{ position: 'absolute', top: 5, right: 4 }} /> : null}
+      <Icon size={size} color={color} strokeWidth={2} />
+      {count ? <Badge count={count} style={{ position: 'absolute', top: 4, right: 2 }} /> : null}
     </Pressable>
   );
 }
@@ -434,12 +477,12 @@ export function Badge({ count, label, testID, style, muted }: { count?: number; 
   const text = label ?? (count && count > 99 ? '99+' : String(count ?? ''));
   return (
     <View testID={testID} style={[styles.badge, { backgroundColor: muted ? t.surface2 : t.signal }, style]}>
-      <Text style={{ color: muted ? t.muted : t.onSignal, fontSize: 11, lineHeight: 14, fontWeight: '900' }}>{text}</Text>
+      <Text style={{ color: muted ? t.muted : t.onSignal, fontSize: 12, lineHeight: 15, fontWeight: '900' }}>{text}</Text>
     </View>
   );
 }
 
-/** Filter mit optionalem Farbpunkt. */
+/** Auswahl oder Filter (Entwurf: Erinnerung, Rudel wählen): gewählt mit Fläche und Rahmen in der Akzentfarbe. */
 export function Chip({
   label,
   selected,
@@ -455,25 +498,23 @@ export function Chip({
 }) {
   const t = useTheme();
   const press = usePressStyle(t);
+  const ring = t.dark ? t.accent : t.primary;
   return (
     <Pressable
       testID={testID}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
-      style={(s) => [
-        styles.chip,
-        { backgroundColor: selected ? t.primary : t.surface, borderColor: selected ? t.primary : t.border },
-        press(s as never),
-      ]}
+      style={(s) => [styles.chip, { backgroundColor: selected ? t.chip : 'transparent', borderColor: selected ? ring : t.border }, press(s as never)]}
     >
       {dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
-      <Text style={{ fontSize: FS.sm, fontWeight: '700', color: selected ? t.onPrimary : t.text }}>{label}</Text>
-      {selected ? <Check size={14} color={t.onPrimary} strokeWidth={2.4} /> : null}
+      <Text style={{ fontSize: FS.md - 1, fontWeight: selected ? '700' : '400', color: t.text }}>{label}</Text>
+      {selected ? <Check size={14} color={ring} strokeWidth={2.6} /> : null}
     </Pressable>
   );
 }
 
+/** Umschalter (Entwurf: Filter der Chats): gewählt gefüllt in Textfarbe, sonst mit Rahmen. */
 export function Segmented<K extends string>({
   options,
   value,
@@ -486,7 +527,7 @@ export function Segmented<K extends string>({
   const t = useTheme();
   const press = usePressStyle(t);
   return (
-    <View accessibilityRole="tablist" style={[styles.segmented, { backgroundColor: t.surface2 }]}>
+    <View accessibilityRole="tablist" style={styles.segmented}>
       {options.map((o) => {
         const on = o.key === value;
         return (
@@ -496,9 +537,9 @@ export function Segmented<K extends string>({
             onPress={() => onChange(o.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            style={(s) => [styles.segment, on && { backgroundColor: t.surface }, on && t.shadow, press(s as never)]}
+            style={(s) => [styles.segment, on ? { backgroundColor: t.text, borderColor: t.text } : { borderColor: t.border }, press(s as never)]}
           >
-            <Text style={{ fontSize: FS.sm, fontWeight: '700', color: on ? t.text : t.muted }}>{o.label}</Text>
+            <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: on ? t.bg : t.text }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -506,7 +547,10 @@ export function Segmented<K extends string>({
   );
 }
 
-/** Dabei / Vielleicht / Nein, groß und in Statusfarben. testIDs wie `rsvp-going`. */
+/**
+ * Dabei / Vielleicht / Nein als gleich breite Knöpfe (Entwurf: „Deine Antwort“): gewählt in der Primärfarbe mit Haken,
+ * sonst mit Rahmen. Bei „Gut lesbar“ höher. testIDs wie `rsvp-going`.
+ */
 export function RsvpBar({
   options,
   value,
@@ -522,13 +566,13 @@ export function RsvpBar({
 }) {
   const t = useTheme();
   const { locale } = useI18n();
+  const readable = useDisplay().prefs.readable;
   const press = usePressStyle(t);
   return (
-    <View style={styles.rsvp}>
+    <View accessibilityRole="radiogroup" style={styles.rsvp}>
       {options.map((s) => {
         const on = value === s || (s === 'going' && value === 'waitlist');
         const off = disabled || !!isDisabled?.(s);
-        const c = statusColor(t, s);
         return (
           <Pressable
             key={s}
@@ -539,15 +583,16 @@ export function RsvpBar({
             accessibilityState={{ selected: on, disabled: off }}
             style={(st) => [
               styles.rsvpButton,
-              { backgroundColor: on ? c : t.surface, borderColor: c },
+              readable && { minHeight: 60 },
+              on ? { backgroundColor: t.primary, borderColor: t.primary } : { backgroundColor: 'transparent', borderColor: t.border },
               press(st as never),
               off && { opacity: 0.45 },
             ]}
           >
-            <View style={{ height: 18, justifyContent: 'center' }}>
-              {on ? <Check size={18} color={t.onStatus} strokeWidth={2.4} /> : <View style={[styles.dot, { backgroundColor: statusDot(t, s) }]} />}
-            </View>
-            <Text style={{ fontSize: FS.md, fontWeight: '900', color: on ? t.onStatus : t.text }}>{statusLabel(s, locale)}</Text>
+            {on ? <Check size={16} color={t.onPrimary} strokeWidth={3} /> : null}
+            <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: on ? t.onPrimary : t.text }}>
+              {statusLabel(s, locale)}
+            </Text>
           </Pressable>
         );
       })}
@@ -566,12 +611,12 @@ export function TextField({
   const t = useTheme();
   const [focused, setFocused] = useState(false);
   return (
-    <View style={{ gap: 4 }}>
-      <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{label}</Text>
+    <View style={{ gap: 6 }}>
+      <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{label}</Text>
       <TextInput
         testID={testID}
         accessibilityLabel={label}
-        placeholderTextColor={t.muted}
+        placeholderTextColor={t.faint}
         {...input}
         onFocus={(e) => {
           setFocused(true);
@@ -583,7 +628,7 @@ export function TextField({
         }}
         style={[
           styles.input,
-          { color: t.text, backgroundColor: t.surface, borderColor: error ? t.danger : focused ? t.primary : t.border },
+          { color: t.text, backgroundColor: t.surface, borderColor: error ? t.danger : focused ? (t.dark ? t.accent : t.primary) : t.dark ? t.surface : t.border },
           focused && focusRing(t),
           input.multiline && { minHeight: 96, textAlignVertical: 'top', paddingTop: 12 },
           input.style as TextStyle,
@@ -610,7 +655,7 @@ export function SwitchRow({
   const t = useTheme();
   return (
     <View style={styles.row}>
-      <View style={{ flex: 1, gap: 1 }}>
+      <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{label}</Text>
         {help ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text> : null}
       </View>
@@ -620,7 +665,7 @@ export function SwitchRow({
         value={value}
         onValueChange={onChange}
         trackColor={{ true: t.primary, false: t.border }}
-        thumbColor="#ffffff"
+        thumbColor={value && t.dark ? t.bg : '#ffffff'}
       />
     </View>
   );
@@ -644,29 +689,47 @@ export function StatusPill({ label, color, testID }: { label: string; color: str
   const t = useTheme();
   return (
     <View testID={testID} style={[styles.pill, { backgroundColor: color }]}>
-      <Text style={{ color: readableOn(color, t), fontSize: FS.xs, fontWeight: '700' }}>{label}</Text>
+      <Text numberOfLines={1} style={{ color: readableOn(color, t), fontSize: FS.sm - 1, fontWeight: '700' }}>{label}</Text>
     </View>
   );
 }
 export const Pill = StatusPill;
 
 /**
- * Kleine Chips mit den Rudeln/Gruppen eines Termins in deren Farbe: getönte Fläche, Schrift auf AA gebracht.
- * `onNavy` für die Kopfzeile der Detailseite (dort bleibt die Schrift weiß, nur der Punkt trägt die Farbe).
+ * Marke im Ton der Fläche (Entwurf: „Dabei“, „Vielleicht“, „Offen“): `chip` ruhig auf Chip-Fläche, `signal` als Rahmen in
+ * Signalfarbe (offen, Handlungsbedarf), `outline` neutral mit Rahmen, `dashed` gestrichelt (Warteliste).
+ */
+export function Tag({ label, tone = 'chip', testID }: { label: string; tone?: 'chip' | 'muted' | 'signal' | 'outline' | 'dashed'; testID?: string }) {
+  const t = useTheme();
+  const look: ViewStyle =
+    tone === 'chip'
+      ? { backgroundColor: t.chip }
+      : tone === 'muted'
+        ? { backgroundColor: t.divider }
+        : { borderWidth: 1, borderColor: tone === 'signal' ? t.signal : t.border, borderStyle: tone === 'dashed' ? 'dashed' : 'solid' };
+  const color = tone === 'chip' ? t.onChip : tone === 'signal' ? t.signal : tone === 'muted' ? t.text : t.muted;
+  return (
+    <View testID={testID} style={[styles.pill, look]}>
+      <Text numberOfLines={1} style={{ color, fontSize: FS.sm - 1, fontWeight: '700' }}>{label}</Text>
+    </View>
+  );
+}
+
+/**
+ * Gruppen eines Termins in deren Farbe (Entwurf: kleines Quadrat vor dem Namen, gedämpfte Schrift).
+ * `onNavy` für die Kopfzeile der Detailseite.
  */
 export function GroupChips({ groups, onNavy, testID }: { groups: { id: string; name: string; color: string | null }[]; onNavy?: boolean; testID?: string }) {
   const t = useTheme();
   if (!groups.length) return null;
   return (
-    <View testID={testID} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+    <View testID={testID} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 }}>
       {groups.map((g) => {
         const color = /^#[0-9a-f]{6}$/i.test(g.color ?? '') ? (g.color as string) : t.primary;
-        const bg = onNavy ? 'rgba(255,255,255,0.14)' : mixHex(t.surface, color, t.dark ? 0.28 : 0.14);
-        const fg = onNavy ? t.onNavy : ensureContrast(color, bg, 4.5, t.dark ? 1 : -1);
         return (
-          <View key={g.id} testID={`${testID ?? 'group-chip'}-${g.id}`} style={[styles.groupChip, { backgroundColor: bg }]}>
+          <View key={g.id} testID={`${testID ?? 'group-chip'}-${g.id}`} style={styles.groupChip}>
             <View style={[styles.groupDot, { backgroundColor: color }]} />
-            <Text numberOfLines={1} style={{ color: fg, fontSize: 11, lineHeight: 14, fontWeight: '700', flexShrink: 1 }}>
+            <Text numberOfLines={1} style={{ color: onNavy ? t.mutedOnNavy : t.muted, fontSize: FS.sm, flexShrink: 1 }}>
               {g.name}
             </Text>
           </View>
@@ -679,6 +742,7 @@ export function GroupChips({ groups, onNavy, testID }: { groups: { id: string; n
 /**
  * Profilbild, wenn das Mitglied eines hat (Variante 128, ab 64 px 512), sonst Initialen auf der gespeicherten Farbe; ohne
  * sie leitet sich die Farbe aus der ID ab (F-MEM-04 AK2). Auch bei fehlender oder fehlerhafter Datei bleiben die Initialen.
+ * Form wie im Entwurf: Quadrat mit der gemeinsamen Rundung, Initialen in der Titel-Schrift.
  */
 export function Avatar({ name, color, size = 32, id, icon: Icon }: { name?: string | null; color?: string | null; size?: number; id?: string | null; icon?: IconType }) {
   const t = useTheme();
@@ -692,13 +756,18 @@ export function Avatar({ name, color, size = 32, id, icon: Icon }: { name?: stri
     .slice(0, 2)
     .join('')
     .toUpperCase();
+  const bg = id || color ? avatarColor(id, color) : t.divider;
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', backgroundColor: id || color ? avatarColor(id, color) : '#7a8a9a', alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: size, height: size, borderRadius: Math.min(RADIUS, size / 4), overflow: 'hidden', backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}
     >
-      {Icon ? <Icon size={size * 0.5} color={readableOn(avatarColor(id, color), t)} strokeWidth={2} /> : <Text style={{ color: '#fff', fontWeight: '900', fontSize: size * 0.38 }}>{initials || '?'}</Text>}
+      {Icon ? (
+        <Icon size={size * 0.5} color={readableOn(bg, t)} strokeWidth={2} />
+      ) : (
+        <Text style={{ fontFamily: FAMILY.display, color: readableOn(bg, t), fontSize: size * 0.42, lineHeight: size * 0.5 }}>{initials || '?'}</Text>
+      )}
       {url && broken !== url ? (
         <Image testID="avatar-photo" source={{ uri: url }} onError={() => setBroken(url)} style={{ position: 'absolute', width: size, height: size }} resizeMode="cover" alt="" />
       ) : null}
@@ -710,8 +779,8 @@ export function Loading({ label }: { label?: string }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   return (
-    <View style={styles.center}>
-      <ActivityIndicator color={t.primary} />
+    <View style={[styles.center, { backgroundColor: t.bg }]}>
+      <ActivityIndicator color={t.dark ? t.accent : t.primary} />
       <Muted style={{ marginTop: 8 }}>{label ?? tr('common.loading')}</Muted>
     </View>
   );
@@ -722,7 +791,7 @@ export function Loading({ label }: { label?: string }) {
 export function Title({ children, style, testID }: { children: ReactNode; style?: TextStyle; testID?: string }) {
   const t = useTheme();
   return (
-    <Text accessibilityRole="header" testID={testID} style={[{ fontFamily: FAMILY.display, fontSize: FS.xxl, color: t.text }, style]}>
+    <Text accessibilityRole="header" testID={testID} style={[{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text }, style]}>
       {children}
     </Text>
   );
@@ -740,7 +809,7 @@ export function Muted({ children, style, testID, numberOfLines }: { children: Re
 export function Body({ children, style, testID }: { children: ReactNode; style?: TextStyle; testID?: string }) {
   const t = useTheme();
   return (
-    <Text testID={testID} style={[{ color: t.text, fontSize: FS.md, lineHeight: 22 }, style]}>
+    <Text testID={testID} style={[{ color: t.text, fontSize: FS.md, lineHeight: 23 }, style]}>
       {children}
     </Text>
   );
@@ -750,7 +819,7 @@ export function Body({ children, style, testID }: { children: ReactNode; style?:
 export function Card({ children, style, onPress, testID }: { children: ReactNode; style?: ViewStyle; onPress?: () => void; testID?: string }) {
   const t = useTheme();
   const press = usePressStyle(t);
-  const base = [styles.card, { backgroundColor: t.surface, borderColor: t.border, borderWidth: t.dark ? 1 : 0 }, t.shadow, style];
+  const base = [styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }, style];
   if (!onPress) return <View testID={testID} style={base}>{children}</View>;
   return (
     <Pressable testID={testID} onPress={onPress} accessibilityRole="button" style={(s) => [...base, press(s as never)]}>
@@ -770,7 +839,7 @@ export const Row = ({ children, style }: { children: ReactNode; style?: ViewStyl
 /** Waagerecht scrollende Leiste (Filter, Aktionen), ohne sichtbare Scrollleiste. */
 export function HScroll({ children, contentStyle }: { children: ReactNode; contentStyle?: ViewStyle }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={[{ gap: 8, alignItems: 'center' }, contentStyle]}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={[{ gap: 6, alignItems: 'center' }, contentStyle]}>
       {children}
     </ScrollView>
   );
@@ -784,29 +853,31 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   inner: { flex: 1, width: '100%', maxWidth: 960, alignSelf: 'center', padding: 16, gap: 16 },
   // Reicht der Platz nicht, rutschen die Aktionen unter den Titel (nativ würde der Titel sonst auf ein Zeichen Breite schrumpfen)
-  screenHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 8, minHeight: 44 },
+  screenHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 8, minHeight: 44 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  navyInner: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 8, paddingBottom: 16 },
-  navyBar: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
-  navyBody: { paddingHorizontal: 8, gap: 8, marginTop: 2 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 },
-  group: { borderRadius: 14, overflow: 'hidden' },
+  extras: { flexDirection: 'row', alignItems: 'center', marginRight: -10 },
+  navyInner: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 4, paddingBottom: 12 },
+  navyBar: { flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: 4 },
+  navyBody: { paddingHorizontal: 12, gap: 8, marginTop: 2 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
+  group: { borderRadius: RADIUS, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, minHeight: 56 },
-  stripe: { width: 4, alignSelf: 'stretch', borderRadius: 2, marginVertical: 2 },
-  button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
-  iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  groupChip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 20, maxWidth: 220, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
-  groupDot: { width: 7, height: 7, borderRadius: 3.5 },
-  badge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  segmented: { flexDirection: 'row', borderRadius: 10, padding: 3 },
-  segment: { flexGrow: 1, minHeight: 38, minWidth: 64, paddingHorizontal: 14, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  rsvp: { flexDirection: 'row', gap: 8 },
-  rsvpButton: { flex: 1, minHeight: 56, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4 },
-  input: { minHeight: 48, borderRadius: 10, borderWidth: 1.5, paddingHorizontal: 14, fontSize: FS.md },
+  stripe: { width: 9, height: 9, borderRadius: 2, alignSelf: 'center' },
+  button: { flexDirection: 'row', gap: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
+  ghost: { paddingHorizontal: 8 },
+  iconButton: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
+  groupChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 20, maxWidth: 260 },
+  groupDot: { width: 9, height: 9, borderRadius: 2 },
+  badge: { minWidth: 20, height: 20, borderRadius: RADIUS, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1 },
+  dot: { width: 9, height: 9, borderRadius: 2 },
+  segmented: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  segment: { minHeight: 40, minWidth: 64, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  rsvp: { flexDirection: 'row', gap: 6 },
+  rsvpButton: { flex: 1, flexDirection: 'row', minHeight: 48, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
+  input: { minHeight: 48, borderRadius: RADIUS, borderWidth: 1, paddingHorizontal: 14, fontSize: FS.md },
   empty: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 48, paddingHorizontal: 24 },
-  card: { borderRadius: 14, padding: 14, gap: 6 },
-  pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, alignSelf: 'flex-start' },
+  card: { borderRadius: RADIUS, padding: 14, gap: 8 },
+  pill: { minHeight: 26, justifyContent: 'center', paddingHorizontal: 9, borderRadius: RADIUS, alignSelf: 'flex-start' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
 });

@@ -17,6 +17,10 @@
         "EXPO_PUBLIC_API_URL": "https://bau.karlsruher-lemminge.de",
         "EXPO_PUBLIC_MULTI_CLUB": "1",
         "EXPO_PUBLIC_CLUB_NAME": "Karlsruher Lemminge",
+        "EXPO_PUBLIC_CLUB_PRIMARY": "#095291",
+        "EXPO_PUBLIC_CLUB_DARK": "#021934",
+        "EXPO_PUBLIC_CLUB_ACCENT": "#76cae5",
+        "EXPO_PUBLIC_CLUB_SIGNAL": "#e8590c"
       },
       "android": {
         "buildType": "apk"

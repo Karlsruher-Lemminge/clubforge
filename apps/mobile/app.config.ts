@@ -15,7 +15,7 @@ const DARK_PAGE = '#14110f';
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const name = process.env.EXPO_PUBLIC_CLUB_NAME || config.name || 'Clubforge';
-  const dark = process.env.EXPO_PUBLIC_CLUB_DARK || '#021934';
+  const dark = process.env.EXPO_PUBLIC_CLUB_DARK || INK;
   // Eigene Bundle-ID für lokale Gerätebuilds mit kostenlosem Apple-Team (die Standard-ID gehört einem anderen Team)
   const bundleId = process.env.APP_BUNDLE_ID;
   const multi = process.env.EXPO_PUBLIC_MULTI_CLUB === '1' || !process.env.EXPO_PUBLIC_API_URL;

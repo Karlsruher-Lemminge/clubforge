@@ -16,6 +16,9 @@ from .config import SERVER_VERSION, Club, Settings, settings
 router = APIRouter()
 
 SCHEMA = 1
+# Spiegel von FONT_SETS in packages/core/src/clubs.ts
+FONT_SETS = {"fjalla-lato": {"heading": "Fjalla One", "body": "Lato"},
+             "bigshoulders-barlow": {"heading": "Big Shoulders", "body": "Barlow Semi Condensed"}}
 
 
 def _url(base: str, value: str) -> str | None:
@@ -47,6 +50,7 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
         return b.get(key) or env
 
     logo = asset("logo", c.logo)
+    font = b.get("font") or c.font
     name = b.get("name") or c.name
     return {
         "schema": SCHEMA,
@@ -69,7 +73,8 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
             "dark": {"primary": color("primary_dark", c.primary_dark) or color("accent", c.accent),
                      "navy": color("header_dark", c.header_dark), "accent": color("accent", c.accent),
                      "signal": color("signal_dark", c.signal_dark), "background": color("dark", c.dark)},
-            "fonts": {"heading": "Fjalla One", "body": "Lato"},
+            "fonts": {"set": font, **FONT_SETS[font]},
+            "scheme": b.get("scheme") or c.scheme,
         },
         "terms": {"de": _terms(cfg, c)},
         "auth": {

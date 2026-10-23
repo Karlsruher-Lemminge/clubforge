@@ -80,6 +80,10 @@ class Brand(_Strict):
     logo: Sha | None = None  # für dunklen Grund
     logo_light: Sha | None = None  # für hellen Grund
     favicon: Sha | None = None
+    # Schriftpaar aus FONT_SETS und Farbschema (SPEC-darstellung § 0): Lemmingblau, eine Vereinsschrift oder „immer
+    # dunkel“ kommen nur so in die App, nie als Standard des Produkts
+    font: Literal["fjalla-lato", "bigshoulders-barlow"] | None = None
+    scheme: Literal["choice", "dark", "light"] | None = None
 
 
 # ---------------------------------------------------------------- Module

@@ -55,10 +55,11 @@ describe('deriveDarkSurfaces', () => {
       const [, , lb] = toHsl(b);
       expect(Math.abs(la - lb)).toBeLessThan(0.03);
     };
-    near(d.surface, '#0b2747');
-    near(d.surface2, '#123359');
-    near(d.border, '#1d406a');
-    near(d.divider, '#16365c');
+    near(d.surface, '#0a2845');
+    near(d.surface2, '#0f3052');
+    near(d.border, '#2a5480');
+    near(d.divider, '#16385c');
+    near(d.chip, '#13406a');
   });
 
   it('folgt dem Farbton des Vereins (graphitgrau bleibt neutral)', () => {

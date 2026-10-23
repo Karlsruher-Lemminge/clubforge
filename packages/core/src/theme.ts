@@ -19,6 +19,11 @@ export interface Theme {
   border: string;
   /** Trenner innerhalb einer Gruppe. */
   divider: string;
+  /** Ruhige Marken und Zähler (z. B. „Dabei“, Gruppen-Chips); Schrift darauf: `onChip`. */
+  chip: string;
+  onChip: string;
+  /** Leiser als `muted` (Vergangenes, Platzhalter), mit AA auf `bg` und `surface`. */
+  faint: string;
   primary: string;
   onPrimary: string;
   accent: string;
@@ -64,8 +69,11 @@ export function buildTheme(colors: { light: ThemeColors; dark: ThemeColors }, is
       surface2,
       text: '#0f1e2e',
       muted: '#5a6b7d',
-      border: '#dce4ec',
-      divider: '#edf1f5',
+      border: '#c9d5e1',
+      divider: '#e3e9ef',
+      chip: '#e3ecf5',
+      onChip: ensureContrast(primary, '#e3ecf5', 4.5, -1),
+      faint: '#5f7083',
       primary,
       onPrimary: readableOn(primary),
       accent: ensureContrast(c.accent, navy, 3),
@@ -100,6 +108,9 @@ export function buildTheme(colors: { light: ThemeColors; dark: ThemeColors }, is
     muted: d.muted,
     border: d.border,
     divider: d.divider,
+    chip: d.chip,
+    onChip: ensureContrast(ensureContrast(c.accent, grounds, 3), d.chip, 4.5),
+    faint: d.faint,
     primary,
     onPrimary: readableOn(primary, '#ffffff', bg),
     accent: ensureContrast(c.accent, grounds, 3),
@@ -119,6 +130,25 @@ export function buildTheme(colors: { light: ThemeColors; dark: ThemeColors }, is
   };
 }
 
+/**
+ * „Gut lesbar“ (SPEC-darstellung § 2, Kontrast „Mehr“): gedämpfter Text und Rahmen rücken näher an den Text, Text auf
+ * Flächen erreicht 7:1. Farben des Vereins bleiben, nur ihre Helligkeit darf sich für die Lesbarkeit ändern.
+ */
+export function withMoreContrast(t: Theme): Theme {
+  const dir = t.dark ? 1 : -1;
+  const grounds = [t.bg, t.surface, t.surface2];
+  return {
+    ...t,
+    text: ensureContrast(t.text, [...grounds, t.chip], 10, dir),
+    muted: ensureContrast(t.muted, grounds, 7, dir),
+    faint: ensureContrast(t.faint, [t.bg, t.surface], 5.5, dir),
+    border: ensureContrast(t.border, grounds, 3, dir),
+    divider: ensureContrast(t.divider, grounds, 1.6, dir),
+    primary: ensureContrast(t.primary, grounds, 7, dir),
+    onChip: ensureContrast(t.onChip, t.chip, 7, dir),
+  };
+}
+
 /** Wichtige Paarungen, die buildTheme einhalten muss (Text, Statusfarben, Schrift auf Vereinsfarben). */
 export function themePairs(t: Theme): [name: string, fg: string, bg: string, min: number][] {
   const grounds: [string, string][] = [['bg', t.bg], ['surface', t.surface], ['surface2', t.surface2]];
@@ -129,6 +159,10 @@ export function themePairs(t: Theme): [name: string, fg: string, bg: string, min
       [`primary/${n}`, t.primary, g, 4.5],
       [`danger/${n}`, t.danger, g, 4.5],
     ]),
+    ['faint/bg', t.faint, t.bg, 4.5],
+    ['faint/surface', t.faint, t.surface, 4.5],
+    ['text/chip', t.text, t.chip, 4.5],
+    ['onChip/chip', t.onChip, t.chip, 4.5],
     ['onPrimary/primary', t.onPrimary, t.primary, 4.5],
     ['onNavy/navy', t.onNavy, t.navy, 4.5],
     ['mutedOnNavy/navy', t.mutedOnNavy, t.navy, 4.5],
@@ -179,6 +213,9 @@ export function buildClubforgeTheme(isDark: boolean): Theme {
       muted: '#5e564d',
       border: '#d9d0c1',
       divider: '#ece5d8',
+      chip: '#efe4d6',
+      onChip: ensureContrast(primary, '#efe4d6', 4.5, -1),
+      faint: '#6e655b',
       primary,
       onPrimary: readableOn(primary),
       accent: ensureContrast(CLUBFORGE.glow, navy, 3),
@@ -209,8 +246,11 @@ export function buildClubforgeTheme(isDark: boolean): Theme {
     surface2,
     text: '#f3ece1',
     muted: '#b3a898',
-    border: '#38312b',
+    border: '#4a423b',
     divider: '#2c2621',
+    chip: '#3a312a',
+    onChip: ensureContrast(CLUBFORGE.glow, '#3a312a', 4.5),
+    faint: '#9a8f81',
     primary,
     onPrimary: readableOn(primary, '#ffffff', CLUBFORGE.ink),
     accent: ensureContrast(CLUBFORGE.glow, grounds, 3),

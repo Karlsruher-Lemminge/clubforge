@@ -86,30 +86,43 @@ export function ensureContrast(fg: string, bg: string | string[], min = 4.5, dir
 export interface DarkSurfaces {
   /** Der (ggf. begrenzte) Seitenhintergrund selbst. */
   bg: string;
+  /** Karten, Gruppen, Eingabefelder. */
   surface: string;
+  /** Gewählte und gedrückte Flächen. */
   surface2: string;
+  /** Rahmen von Knöpfen und Feldern. */
   border: string;
+  /** Trennlinien zwischen Zeilen. */
   divider: string;
+  /** Marken und Zähler ohne Signal (z. B. „Dabei“). */
+  chip: string;
   text: string;
   muted: string;
+  /** Leiser als `muted`: Vergangenes, Platzhalter; erreicht trotzdem AA. */
+  faint: string;
 }
 
 /**
- * Stufen über dem Hintergrund: gleicher Farbton, Helligkeit +7/+12/+17 Punkte, Sättigung abgeschwächt. Für den
- * Lemminge-Hintergrund `#021934` ergibt das nahezu die bisherigen festen Töne. Ein Hintergrund heller als 20 %
- * Helligkeit wird auf 20 % begrenzt, sonst bliebe zu wenig Spielraum für die Stufen und für hellen Text.
+ * Stufen über dem Hintergrund: gleicher Farbton, Helligkeit in festen Schritten, Sättigung abgeschwächt. Die Schritte
+ * stammen aus dem Entwurf „Startblock“ (2026-10-22); für einen Hintergrund `#021934` ergeben sie genau dessen Töne.
+ * Ein Hintergrund heller als 20 % Helligkeit wird auf 20 % begrenzt, sonst bliebe zu wenig Spielraum für die Stufen und
+ * für hellen Text.
  */
 export function deriveDarkSurfaces(background: string): DarkSurfaces {
   const [h, s, l0] = toHsl(background);
   const l = Math.min(l0, 0.2);
   const bg = l0 > 0.2 ? fromHsl([h, s, l]) : background;
-  const step = (dl: number, sat: number) => fromHsl([h, Math.min(1, s * sat), l + dl]);
-  const surface = step(0.07, 0.75);
-  const surface2 = step(0.12, 0.68);
-  const border = step(0.17, 0.6);
-  const divider = step(0.1, 0.7);
+  // Die Stufen kippen den Farbton leicht (−2,5°), wie die Töne des Entwurfs gegenüber seinem Hintergrund
+  const hs = (h + 357.5) % 360;
+  const step = (dl: number, sat: number) => fromHsl([hs, Math.min(1, s * sat), l + dl]);
+  const surface = step(0.049, 0.807);
+  const surface2 = step(0.084, 0.746);
+  const divider = step(0.118, 0.663);
+  const chip = step(0.139, 0.752);
+  const border = step(0.227, 0.546);
   const all = [bg, surface, surface2];
-  const text = ensureContrast(fromHsl([h, Math.min(0.5, s * 0.6), 0.94]), all, 7);
-  const muted = ensureContrast(fromHsl([h, Math.min(0.3, s * 0.35), 0.7]), all, 4.5);
-  return { bg, surface, surface2, border, divider, text, muted };
+  const text = ensureContrast(fromHsl([hs, Math.min(0.48, s * 0.516), 0.955]), all, 7);
+  const muted = ensureContrast(fromHsl([hs, Math.min(0.32, s * 0.338), 0.743]), all, 4.5);
+  const faint = ensureContrast(fromHsl([hs, Math.min(0.24, s * 0.256), 0.594]), [bg, surface], 4.5);
+  return { bg, surface, surface2, border, divider, chip, text, muted, faint };
 }
