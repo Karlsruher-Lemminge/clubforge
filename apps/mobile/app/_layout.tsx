@@ -1,3 +1,5 @@
+// Muss vor allem anderen stehen: ergänzt auf Geräten crypto.getRandomValues (UUIDv7 für Commands)
+import '../src/polyfills';
 import { normalizeHost } from '@clubforge/core';
 import { router, Slot, usePathname, useGlobalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';

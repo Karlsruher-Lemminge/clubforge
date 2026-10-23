@@ -6,6 +6,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **App auf iPhone, iPad und Android:** Änderungen gingen still verloren, etwa Nachrichten und Antworten im Chat,
+  Zusagen oder neue Termine. Der App fehlte auf Geräten der Zufallsgenerator für die IDs der Änderungen; im Browser trat
+  das nie auf. Scheitert das Senden einer Nachricht künftig auf dem Gerät, bleibt der Text im Eingabefeld.
+- **Versionsanzeige:** Server und Web-App nennen den Commit in der Kurzform (`2133bea` statt 40 Zeichen).
+
 ## [0.2.3] - 2026-10-23
 
 ### Hinzugefügt

@@ -338,7 +338,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     }
     atBottom.current = true;
     // Die Anhänge gehen mit `message.send` in einem Command: so darf der Text leer sein
-    void sendMessage(db, me, conversationId, body, {
+    const replyTo = reply;
+    sendMessage(db, me, conversationId, body, {
       replyTo: reply?.id ?? null,
       mentionIds,
       mentionAll,
@@ -346,6 +347,11 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
       rideId: rideChat,
       newsPostId: !conv ? newsPostId : undefined,
       attachments: uploads.uploaded,
+    }).catch((e: unknown) => {
+      // Scheitert schon die lokale Transaktion, ist nichts gespeichert: Text und Antwort zurück ins Feld statt verloren
+      console.warn('message.send lokal gescheitert', e);
+      setDraft((cur) => cur || body);
+      setReply((cur) => cur ?? replyTo);
     });
     resetComposer();
   };
