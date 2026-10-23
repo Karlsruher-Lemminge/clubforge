@@ -46,6 +46,29 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
+## Von 0.2.1 auf 0.2.2
+
+Ein normales `update.sh --version 0.2.2`, keine neuen Migrationen. Vorher lesen:
+
+- **Neue Standardfarben**: Ohne eigene Farben trägt die App jetzt die clubforge-Farben (Tinte und Ember). Bisher waren
+  die Lemminge-Farben der Standard. Wer `CLUB_PRIMARY`, `CLUB_DARK`, `CLUB_ACCENT`, `CLUB_SIGNAL`, `CLUB_HEADER_DARK` oder
+  `CLUB_SIGNAL_DARK` nicht gesetzt hat und weder in Verwaltung › Verein › Marke Farben eingetragen hat, sieht nach dem Update
+  andere Farben. Die alten Standardwerte zum Übernehmen in `.env`:
+
+  ```bash
+  CLUB_PRIMARY=#095291
+  CLUB_DARK=#021934
+  CLUB_ACCENT=#76cae5
+  CLUB_SIGNAL=#e8590c
+  CLUB_HEADER_DARK=#01101f
+  CLUB_SIGNAL_DARK=#ff8a4c
+  ```
+
+- **Neu, optional**: `CLUB_FONT` (Schriftpaar `fjalla-lato` oder `bigshoulders-barlow`, Standard `fjalla-lato`) und
+  `CLUB_SCHEME` (`choice`, `dark` oder `light`, Standard `choice`). Beides lässt sich auch in der Verwaltung setzen.
+- **Native Apps** brauchen einen neuen Build, damit das neue Erscheinungsbild auf den Geräten ankommt; die Web-App
+  bekommt es mit dem Update.
+
 ## Von 0.2.0 auf 0.2.1
 
 Ein normales `update.sh --version 0.2.1`. Vorher lesen:
