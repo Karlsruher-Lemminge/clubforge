@@ -2,10 +2,12 @@
 import { dateLocale, fmtDateValue, fmtTimeValue } from '@clubforge/core';
 import { useState } from 'react';
 
+import { useBranding } from '../clubs/branding';
+import { READABLE_SCALE, useDisplay } from '../display';
 import { useI18n } from '../i18n';
 import { type DateFieldProps, FieldFrame, type TimeFieldProps } from './date-field-frame';
-import { FAMILY, FS } from './fonts';
-import { useTheme } from './theme';
+import { FAMILY, FS, resolveFont, useFaces } from './fonts';
+import { RADIUS, useTheme } from './theme';
 
 export type { DateFieldProps, TimeFieldProps };
 
@@ -13,6 +15,12 @@ function Input({ type, p, min, max, describedBy }: { type: 'date' | 'time'; p: T
   const t = useTheme();
   const { locale } = useI18n();
   const [focused, setFocused] = useState(false);
+  // Das rohe <input> geht nicht über Text/TextInput aus kit: Schrift des Vereins und „Gut lesbar“ hier selbst auflösen
+  const { font } = useBranding();
+  const { readable } = useDisplay().prefs;
+  const faces = useFaces(readable ? 'readable' : font);
+  // Uhrzeiten groß in der Titel-Schrift (Entwurf „Startblock“), Tage in der Textschrift
+  const face = resolveFont({ fontFamily: type === 'time' ? FAMILY.display : FAMILY.regular, fontSize: type === 'time' ? FS.xl : FS.md }, faces, readable ? READABLE_SCALE : 1, false);
   return (
     <input
       type={type}
@@ -31,16 +39,18 @@ function Input({ type, p, min, max, describedBy }: { type: 'date' | 'time'; p: T
         boxSizing: 'border-box',
         width: '100%',
         minHeight: 48,
-        borderRadius: 10,
-        borderWidth: 1.5,
+        borderRadius: RADIUS,
+        borderWidth: 1,
         borderStyle: 'solid',
-        borderColor: p.error ? t.danger : focused ? t.primary : t.border,
+        // wie TextField: im Dunkeln ohne sichtbaren Rahmen, Fokus im Akzent
+        borderColor: p.error ? t.danger : focused ? (t.dark ? t.accent : t.primary) : t.dark ? t.surface : t.border,
         backgroundColor: t.surface,
         color: t.text,
         paddingLeft: 14,
         paddingRight: 14,
-        fontSize: FS.md,
-        fontFamily: FAMILY.regular,
+        fontSize: face?.fontSize,
+        fontFamily: face?.fontFamily,
+        fontVariantNumeric: 'tabular-nums',
         // sonst zeichnet Chrome Symbol und Auswahl hell auf dunklem Thema
         colorScheme: t.dark ? 'dark' : 'light',
         outline: focused ? `2px solid ${t.dark ? t.accent : t.primary}` : 'none',

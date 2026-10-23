@@ -10,9 +10,9 @@ import { Platform, Pressable, View } from 'react-native';
 
 import { useI18n } from '../i18n';
 import { type DateFieldProps, FieldFrame, type TimeFieldProps } from './date-field-frame';
-import { FS } from './fonts';
+import { FAMILY, FS } from './fonts';
 import { Button, Text } from './kit';
-import { useTheme } from './theme';
+import { RADIUS, useTheme } from './theme';
 
 export type { DateFieldProps, TimeFieldProps };
 
@@ -52,9 +52,9 @@ function Picker({ mode, p, min, max, shown, describedBy }: { mode: 'date' | 'tim
         accessibilityHint={tr('calendar.opensPicker')}
         aria-describedby={describedBy}
         onPress={press}
-        style={{ minHeight: 48, borderRadius: 10, borderWidth: 1.5, borderColor: p.error ? t.danger : open ? t.primary : t.border, backgroundColor: t.surface, paddingHorizontal: 14, justifyContent: 'center' }}
+        style={{ minHeight: 48, borderRadius: RADIUS, borderWidth: 1, borderColor: p.error ? t.danger : open ? (t.dark ? t.accent : t.primary) : t.dark ? t.surface : t.border, backgroundColor: t.surface, paddingHorizontal: 14, justifyContent: 'center' }}
       >
-        <Text style={{ fontSize: FS.md, color: shown ? t.text : t.muted }}>{shown || (mode === 'date' ? tr('calendar.chooseDate') : tr('calendar.chooseTime'))}</Text>
+        <Text style={[{ fontSize: FS.md, color: shown ? t.text : t.muted }, mode === 'time' && shown ? { fontFamily: FAMILY.display, fontSize: FS.xl, fontVariant: ['tabular-nums'] } : null]}>{shown || (mode === 'date' ? tr('calendar.chooseDate') : tr('calendar.chooseTime'))}</Text>
       </Pressable>
       {open && Platform.OS === 'ios' ? (
         <View style={{ gap: 8 }}>

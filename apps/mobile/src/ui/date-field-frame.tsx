@@ -8,7 +8,7 @@ import { Pressable, View } from 'react-native';
 
 import { FS } from './fonts';
 import { Text } from './kit';
-import { focusRing, useTheme } from './theme';
+import { accentText, focusRing, useTheme } from './theme';
 
 interface Common {
   label: string;
@@ -49,7 +49,8 @@ export function FieldFrame({
   const id = useId();
   return (
     <View style={{ gap: 4 }}>
-      <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{p.label}</Text>
+      {/* Beschriftung wie TextField im Entwurf „Startblock“: gedämpft, ohne Fettschrift */}
+      <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{p.label}</Text>
       {children(id)}
       <View nativeID={id}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
@@ -60,7 +61,7 @@ export function FieldFrame({
           ) : null}
           {p.clearLabel && p.value ? (
             <Pressable testID={`${p.testID}-clear`} accessibilityRole="button" hitSlop={8} onPress={() => p.onChange('')} style={(s) => (s as { focused?: boolean }).focused ? focusRing(t) : null}>
-              <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.dark ? t.accent : t.primary, textDecorationLine: 'underline' }}>{p.clearLabel}</Text>
+              <Text style={{ fontSize: FS.sm, fontWeight: '700', color: accentText(t), textDecorationLine: 'underline' }}>{p.clearLabel}</Text>
             </Pressable>
           ) : null}
         </View>

@@ -56,7 +56,7 @@ export default function EventNew() {
     run.catch((e) => setError(errorText(e)));
   };
   return (
-    <DetailScreen testID="event-new" title={tr('calendar.createOne', { one: E.one })} back="/">
+    <DetailScreen testID="event-new" title={E.new} back="/">
       {error ? <Text testID="ev-error" style={{ color: t.danger, fontSize: 15 }}>{error}</Text> : null}
       {poll ? (
         <Card style={{ maxWidth: 720 }}>
@@ -69,7 +69,15 @@ export default function EventNew() {
           />
         </Card>
       ) : null}
-      <EventForm initial={initial} submitLabel={tr('calendar.create')} onCancel={() => router.replace('/')} onSubmit={create} />
+      <EventForm
+        initial={initial}
+        submitLabel={tr('calendar.create')}
+        onCancel={() => router.replace('/')}
+        onSubmit={create}
+        templates
+        datePinned={!!p.date}
+        intro={tr('calendar.form.defaultsNote')}
+      />
     </DetailScreen>
   );
 }
