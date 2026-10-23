@@ -57,6 +57,8 @@ export interface ClubManifest {
   unavailable?: string[];
   /** Kartenkacheln vom Vereinsserver (SPEC.md § 8.8); `false` = Strecken ohne Hintergrundkarte. */
   maps: ClubMaps | false;
+  /** Server hat einen Embedding-Dienst für die semantische Suche (F-SRCH-02); fehlt bei älteren Servern. */
+  semantic_search?: boolean;
   /** Datenschutz, Impressum, Kontolöschung (SPEC-plattform § 5.1); fehlt bei älteren Servern und gespeicherten Manifesten. */
   legal?: ClubLegal;
 }
@@ -272,6 +274,7 @@ export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
     attachments: raw.attachments === true,
     unavailable: Array.isArray(raw.unavailable) ? raw.unavailable.filter((m): m is string => typeof m === 'string') : [],
     maps: maps(raw.maps),
+    semantic_search: raw.semantic_search === true,
     legal: legal(raw.legal),
   };
 }

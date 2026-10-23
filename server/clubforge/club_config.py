@@ -216,6 +216,8 @@ Synonyms = Annotated[list[Annotated[str, StringConstraints(strip_whitespace=True
 
 class Search(_Strict):
     synonyms: list[Synonyms] = Field(default_factory=list, max_length=200)
+    # Semantische Suche (F-SRCH-02): False schaltet sie ab, sonst an, sobald der Server sie anbietet (CF_EMBEDDINGS_URL)
+    semantic: bool | None = None
 
 
 CATALOG: dict[str, type[BaseModel]] = {

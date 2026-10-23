@@ -23,6 +23,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Mail](mail.md) | SMTP, SPF, DKIM |
 | [Anhänge](anhaenge.md) | Object Storage (S3) einrichten, optional; Hetzner, andere Anbieter, Testsystem |
 | [Karten](karten.md) | Kartenkacheln der Region laden, optional; Speicherbedarf, Aktualisieren, Namensnennung |
+| [Suche](suche.md) | Volltext und Synonyme; optional semantische Suche mit lokalem Modell |
 | [Google-Kalender](google-kalender.md) | Optional: Termine automatisch in die Google-Kalender des Vereins |
 | [Integrationen](../integrationen.md) | Optional: Dienstkonten, Erweiterungsdaten und Webhooks für eigene Werkzeuge des Vereins |
 | [Backups und Wiederherstellen](backups.md) | Verschlüsselte Backups, Schlüssel, Restore-Test |
@@ -78,7 +79,7 @@ Wichtige Orte auf dem Server (bei Installation mit dem Installer):
 | `/opt/clubforge/deploy/` | Betriebsdateien, aus dem Image entpackt (gehört dem Benutzer `clubforge`); `VERSION` nennt die installierte Version |
 | `/opt/clubforge/deploy/.env` | **Alle Geheimnisse und Einstellungen.** Nie weitergeben, nie einchecken. Ist Teil jedes Backups. |
 | `/var/backups/clubforge/` | Lokale verschlüsselte Backups |
-| Docker-Volumes `clubforge_*` | Datenbank (`pgdata`), Schlüssel (`api-keys`), Zitadel-Einrichtung, Zertifikate (`caddy-data`), Kartenkacheln (`maps-data`, nur mit [Karten](karten.md), nicht im Backup) |
+| Docker-Volumes `clubforge_*` | Datenbank (`pgdata`), Schlüssel (`api-keys`), Zitadel-Einrichtung, Zertifikate (`caddy-data`), Kartenkacheln (`maps-data`, nur mit [Karten](karten.md), nicht im Backup), Sprachmodell (`embeddings-model`, nur mit [semantischer Suche](suche.md), nicht im Backup) |
 
 ## Skripte in `deploy/`
 
@@ -93,6 +94,7 @@ Wichtige Orte auf dem Server (bei Installation mit dem Installer):
 | `update.sh` | Neue Version einspielen, Rückweg, `--announce` |
 | `maintenance.sh` | Wartungsfenster ankündigen, beenden, absagen ([Wartung](wartung.md)) |
 | `maps.sh` | Kartenkacheln einer Region laden, erneuern oder entfernen ([Karten](karten.md)) |
+| `embeddings.sh` | Semantische Suche einrichten oder entfernen ([Suche](suche.md)) |
 
 Der bisherige **Testmodus** (feste Ports 8443 bis 8445, vorhandenes Zertifikat, fiktive Testpersonen) bleibt unverändert
 erhalten; er ist im [README](../../README.md#schnellstart) beschrieben und gehört nicht in den Vereinsbetrieb.

@@ -1,16 +1,19 @@
 """Server-Suche mit pg_search (SPEC-v2 § 6). Berechtigungen per RLS: die Abfrage läuft im Kontext des
-suchenden Mitglieds, unsichtbare Zeilen fallen heraus, ohne eigenen Filter."""
+suchenden Mitglieds, unsichtbare Zeilen fallen heraus, ohne eigenen Filter. Mit Embedding-Dienst kommen Treffer nach
+Bedeutung dazu (F-SRCH-02, `embeddings.py`), je Art mit dem Volltext zusammengeführt."""
 
 import re
 import time
 from datetime import UTC
+from typing import Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from . import club_config
+from . import club_config, embeddings
 from .auth import CurrentPrincipal
+from .config import settings
 from .db import tx
 
 router = APIRouter(prefix="/api/v1")
@@ -28,12 +31,15 @@ class Hit(BaseModel):
     news_id: str | None = None
     kind: str | None = None  # Dateien: image, file, gpx
     at: str | None = None  # Mitfahrten: Abfahrt (ISO)
+    # Woher der Treffer kommt: Wort (Volltext), Bedeutung (Vektor) oder beides; die App kennzeichnet „nur Bedeutung“
+    match: Literal["word", "meaning", "both"] = "word"
 
 
 class SearchOut(BaseModel):
     query: str
     took_ms: float
     hits: list[Hit]
+    semantic: bool = False  # Treffer nach Bedeutung waren dabei
 
 
 def _terms(q: str) -> str:
@@ -64,13 +70,147 @@ def _iso(t) -> str:
 
 TYPES = ("event", "message", "news", "ride", "file")
 
+# Je Art: Spalten und Quelle der Treffer. Volltext (`lex`) und Vektor (`sem`, Kandidaten aus cf_semantic_candidates in
+# `c`) liefern dieselben Spalten, damit die Fusion Zeilen beider Listen gleich behandeln kann.
+EVENT_COLS = "x.id, x.title, coalesce(x.description, '') AS d, {occ} AS occ"
+MESSAGE_FILTER = "x.system_type IS NULL AND (x.expires_at IS NULL OR x.expires_at > now())"
+RIDE_COLS = """x.id, x.occurrence_id, x.meeting_point, coalesce(x.note, '') AS note,
+               coalesce(o.title_override, e.title) AS title, x.depart_at"""
+RIDE_JOIN = "LEFT JOIN occurrence o ON o.id = x.occurrence_id LEFT JOIN event e ON e.id = o.event_id"
 
-def search(member_id, q: str, limit: int = 20, types: set[str] | None = None) -> list[Hit]:
-    """`types` schränkt auf einzelne Arten ein (Filter der App, Tests); ohne Angabe alle."""
+
+def _lexical(conn, fuzzy: str, terms: str, limit: int, on: dict[str, bool]) -> dict[str, list]:
+    p = {"q": terms, "n": limit}
+    out: dict[str, list] = {k: [] for k in TYPES}
+    # Weitere Filter in derselben Abfrage verdoppeln die Punkte (pg_search wertet jeden Filter mit) und drängten Treffer
+    # hinaus. Deshalb sucht die innere Abfrage unverändert (mit Reserve), die äußere filtert und ergänzt Sprungziele.
+    if on["event"]:
+        out["event"] = conn.execute(text(f"""
+            SELECT {EVENT_COLS.format(occ=NEXT_OCCURRENCE.format(event="x.id"))}, x.s FROM (
+              SELECT id, title, description, pdb.score(id) AS s FROM event
+              WHERE deleted_at IS NULL AND (title ||| {fuzzy} OR description ||| {fuzzy})
+              ORDER BY s DESC LIMIT :n) x
+            ORDER BY x.s DESC"""), p).all()
+    # Systemnachrichten (body = Tage) und abgelaufene Nachrichten vor dem Löschjob (F-CHAT-09 AK5) nicht
+    if on["message"]:
+        out["message"] = conn.execute(text(f"""
+            SELECT x.id, x.conversation_id, x.body, x.s FROM (
+              SELECT id, conversation_id, body, system_type, expires_at, pdb.score(id) AS s FROM message
+              WHERE deleted_at IS NULL AND body ||| {fuzzy}
+              ORDER BY s DESC LIMIT :reserve) x
+            WHERE {MESSAGE_FILTER}
+            ORDER BY x.s DESC LIMIT :n"""), p | {"reserve": limit * 5}).all()
+    # Neuigkeiten (F-SRCH-01 AK2): Titel und Text; RLS lässt nur sichtbare durch (eigene Entwürfe eingeschlossen)
+    if on["news"]:
+        out["news"] = conn.execute(text(f"""
+            SELECT id, title, body, pdb.score(id) AS s FROM news_post
+            WHERE title ||| {fuzzy} OR body ||| {fuzzy}
+            ORDER BY s DESC LIMIT :n"""), p).all()
+    # Mitfahrten (F-SRCH-01 AK2): Treffpunkt und Hinweis; angezeigt mit dem Termin, abgesagte Fahrten nicht. Wer die
+    # Fahrt sieht, sieht ihren Termin (Migration 0014); LEFT JOIN, damit eine Lücke den Treffer nicht verschluckt.
+    if on["ride"]:
+        out["ride"] = conn.execute(text(f"""
+            SELECT {RIDE_COLS}, x.s FROM (
+              SELECT id, occurrence_id, meeting_point, note, status, depart_at, pdb.score(id) AS s FROM ride
+              WHERE meeting_point ||| {fuzzy} OR note ||| {fuzzy}
+              ORDER BY s DESC LIMIT :reserve) x
+            {RIDE_JOIN}
+            WHERE x.status = 'active'
+            ORDER BY x.s DESC LIMIT :n"""), p | {"reserve": limit * 3}).all()
+    return out
+
+
+def _semantic(conn, vec: list[float], limit: int, on: dict[str, bool]) -> dict[str, list]:
+    """Nächste Vektoren je Art; erst die Verbindung mit der Tabelle unter RLS entscheidet, was die Person sieht. Die
+    Kandidatenzahl liegt deutlich über `limit`, weil Unsichtbares erst danach herausfällt. Abstände sagen bei e5 wenig
+    für sich: Es zählt nur, was nahe am besten sichtbaren Treffer aller Arten liegt (sonst füllt Rauschen die Liste)."""
+    p = {"v": embeddings.pg_vector(vec), "n": limit, "maxd": settings.embeddings.max_distance}
+    cand = "cf_semantic_candidates('{kind}', CAST(:v AS vector), {k}) c"
+    out: dict[str, list] = {k: [] for k in TYPES}
+    if on["event"]:
+        out["event"] = conn.execute(text(f"""
+            SELECT {EVENT_COLS.format(occ=NEXT_OCCURRENCE.format(event="x.id"))}, c.distance FROM
+              {cand.format(kind="event", k=200)} JOIN event x ON x.id = c.id
+            WHERE x.deleted_at IS NULL AND c.distance <= :maxd
+            ORDER BY c.distance LIMIT :n"""), p).all()
+    if on["message"]:
+        out["message"] = conn.execute(text(f"""
+            SELECT x.id, x.conversation_id, x.body, c.distance FROM
+              {cand.format(kind="message", k=400)} JOIN message x ON x.id = c.id
+            WHERE x.deleted_at IS NULL AND {MESSAGE_FILTER} AND c.distance <= :maxd
+            ORDER BY c.distance LIMIT :n"""), p).all()
+    if on["news"]:
+        out["news"] = conn.execute(text(f"""
+            SELECT x.id, x.title, x.body, c.distance FROM
+              {cand.format(kind="news", k=200)} JOIN news_post x ON x.id = c.id
+            WHERE c.distance <= :maxd
+            ORDER BY c.distance LIMIT :n"""), p).all()
+    if on["ride"]:
+        out["ride"] = conn.execute(text(f"""
+            SELECT {RIDE_COLS}, c.distance FROM
+              {cand.format(kind="ride", k=200)} JOIN ride x ON x.id = c.id
+            {RIDE_JOIN}
+            WHERE x.status = 'active' AND c.distance <= :maxd
+            ORDER BY c.distance LIMIT :n"""), p).all()
+    best = min((rows[0].distance for rows in out.values() if rows), default=None)
+    if best is not None:
+        cut = best + settings.embeddings.margin
+        out = {k: [r for r in rows if r.distance <= cut] for k, rows in out.items()}
+    return out
+
+
+def _files(conn, plain: str, limit: int) -> list:
+    """Dateien (F-SRCH-01 AK2): Name des Anhangs, dazu der Besitzer als Kontext und Sprungziel. Profilbilder nicht;
+    Strecken zählen zum Termin und kommen hier als GPX-Datei. Gesucht wird nach Wortteilen („plan“ findet
+    „Lageplan.png“), ohne BM25: Die RLS von `attachment` (ODER-Zweige je Besitzer) lässt keinen ParadeDB-Scan zu,
+    und als reiner Filter war `|||` hier zehnmal langsamer als alle übrigen Abfragen zusammen."""
+    like = ["%" + w.replace("_", "\\_") + "%" for w in plain.split()]
+    return conn.execute(text(f"""
+        SELECT x.id, x.name, x.kind, x.owner_type, x.conversation_id,
+               CASE x.owner_type WHEN 'news_post' THEN x.owner_id END AS news_id,
+               CASE x.owner_type WHEN 'occurrence' THEN x.owner_id
+                    WHEN 'event' THEN {NEXT_OCCURRENCE.format(event="x.owner_id")} END AS occ,
+               coalesce(e.title, coalesce(o.title_override, oe.title), n.title, m.body, '') AS ctx FROM (
+          SELECT id, name, kind, owner_type, owner_id, conversation_id, created_at FROM attachment
+          WHERE name ILIKE ALL (CAST(:like AS text[])) AND owner_type <> 'member'
+          ORDER BY created_at DESC LIMIT :n) x
+        LEFT JOIN event e ON x.owner_type = 'event' AND e.id = x.owner_id
+        LEFT JOIN occurrence o ON x.owner_type = 'occurrence' AND o.id = x.owner_id
+        LEFT JOIN event oe ON oe.id = o.event_id
+        LEFT JOIN news_post n ON x.owner_type = 'news_post' AND n.id = x.owner_id
+        LEFT JOIN message m ON x.owner_type = 'message' AND m.id = x.owner_id
+        ORDER BY x.created_at DESC"""), {"n": limit, "like": like}).all()
+
+
+def _hit(kind: str, r, score: float) -> Hit:
+    match kind:
+        case "event":
+            return Hit(type="event", id=str(r.id), title=r.title, snippet=r.d[:160], score=score,
+                       occurrence_id=_id(r.occ))
+        case "news":
+            return Hit(type="news", id=str(r.id), title=r.title, snippet=r.body[:160], score=score, news_id=str(r.id))
+        case "message":
+            return Hit(type="message", id=str(r.id), title="Nachricht", snippet=r.body[:160], score=score,
+                       conversation_id=str(r.conversation_id))
+        case "ride":
+            return Hit(type="ride", id=str(r.id), title=r.title or "",
+                       snippet=" · ".join(filter(None, [r.meeting_point, r.note]))[:160], score=score,
+                       occurrence_id=str(r.occurrence_id), at=_iso(r.depart_at))
+    return Hit(type="file", id=str(r.id), title=r.name, snippet=r.ctx[:160], score=score, kind=r.kind,
+               occurrence_id=_id(r.occ), conversation_id=_id(r.conversation_id), news_id=_id(r.news_id))
+
+
+def search(member_id, q: str, limit: int = 20, types: set[str] | None = None,
+           embed: embeddings.Embed | None = None) -> tuple[list[Hit], bool]:
+    """Treffer je Art (höchstens `limit`) und ob die semantische Suche mitgesucht hat. `types` schränkt auf einzelne
+    Arten ein (Filter der App, Tests); `embed` ersetzt den Dienst in Tests."""
     want = set(TYPES) if not types else types & set(TYPES)
     terms = _terms(q)
     if len(terms) < 2:
-        return []
+        return [], False
+    # Vektor der Anfrage vor der Transaktion: nie mit offener Verbindung auf HTTP warten
+    available = embed is not None or settings.embeddings.enabled
+    vec = embeddings.query_vector(q, embed) if embeddings.semantic_on(club_config.cached(), available) else None
     # Tippfehler-Toleranz je nach Wortlänge, Präfix für das Weitertippen (F-SRCH-01 AK2/AK3)
     distance = 1 if len(terms) < 6 else 2
     with tx(member_id) as conn:
@@ -86,88 +226,33 @@ def search(member_id, q: str, limit: int = 20, types: set[str] | None = None) ->
         mods = club_config.modules(cfg)
         on = {"event": "event" in want, "message": "message" in want, "news": mods["news"] and "news" in want,
               "ride": mods["rides"] and "ride" in want, "file": mods["attachments"] and "file" in want}
-        # Das Sprungziel kommt in der äußeren Abfrage dazu, damit die innere nur sucht (siehe Nachrichten)
-        events = conn.execute(
-            text(f"""SELECT x.*, {NEXT_OCCURRENCE.format(event="x.id")} AS occ FROM (
-                         SELECT id, title, coalesce(description, '') AS d, pdb.score(id) AS s FROM event
-                         WHERE deleted_at IS NULL AND (title ||| {fuzzy} OR description ||| {fuzzy})
-                         ORDER BY s DESC LIMIT :n) x
-                     ORDER BY s DESC"""),
-            {"q": terms, "n": limit},
-        ).all() if on["event"] else []
-        # Weitere Filter in derselben Abfrage verdoppeln die Punkte (pg_search wertet jeden Filter mit) und drängten die
-        # Termine aus den Treffern. Deshalb sucht die innere Abfrage unverändert (mit Reserve) und die äußere filtert:
-        # Systemnachrichten (body = Tage) und abgelaufene Nachrichten vor dem Löschjob (F-CHAT-09 AK5).
-        msgs = conn.execute(
-            text(f"""SELECT id, conversation_id, body, s FROM (
-                         SELECT id, conversation_id, body, system_type, expires_at, pdb.score(id) AS s FROM message
-                         WHERE deleted_at IS NULL AND body ||| {fuzzy}
-                         ORDER BY s DESC LIMIT :reserve) x
-                     WHERE system_type IS NULL AND (expires_at IS NULL OR expires_at > now())
-                     ORDER BY s DESC LIMIT :n"""),
-            {"q": terms, "n": limit, "reserve": limit * 5},
-        ).all() if on["message"] else []
-        # Neuigkeiten (F-SRCH-01 AK2): Titel und Text; RLS lässt nur sichtbare durch (eigene Entwürfe eingeschlossen)
-        news = conn.execute(
-            text(f"""SELECT id, title, body, pdb.score(id) AS s FROM news_post
-                     WHERE title ||| {fuzzy} OR body ||| {fuzzy}
-                     ORDER BY s DESC LIMIT :n"""),
-            {"q": terms, "n": limit},
-        ).all() if on["news"] else []
-        # Mitfahrten (F-SRCH-01 AK2): Treffpunkt und Hinweis; angezeigt mit dem Termin, abgesagte Fahrten nicht. Wer die
-        # Fahrt sieht, sieht ihren Termin (Migration 0014); LEFT JOIN, damit eine Lücke den Treffer nicht verschluckt.
-        rides = conn.execute(
-            text(f"""SELECT x.id, x.occurrence_id, x.meeting_point, coalesce(x.note, '') AS note, x.s,
-                            coalesce(o.title_override, e.title) AS title, x.depart_at FROM (
-                         SELECT id, occurrence_id, meeting_point, note, status, depart_at, pdb.score(id) AS s FROM ride
-                         WHERE meeting_point ||| {fuzzy} OR note ||| {fuzzy}
-                         ORDER BY s DESC LIMIT :reserve) x
-                     LEFT JOIN occurrence o ON o.id = x.occurrence_id
-                     LEFT JOIN event e ON e.id = o.event_id
-                     WHERE x.status = 'active'
-                     ORDER BY x.s DESC LIMIT :n"""),
-            {"q": terms, "n": limit, "reserve": limit * 3},
-        ).all() if on["ride"] else []
-        # Dateien (F-SRCH-01 AK2): Name des Anhangs, dazu der Besitzer als Kontext und Sprungziel. Profilbilder nicht;
-        # Strecken zählen zum Termin und kommen hier als GPX-Datei. Gesucht wird nach Wortteilen („plan“ findet
-        # „Lageplan.png“), ohne BM25: Die RLS von `attachment` (ODER-Zweige je Besitzer) lässt keinen ParadeDB-Scan zu,
-        # und als reiner Filter war `|||` hier zehnmal langsamer als alle übrigen Abfragen zusammen.
-        like = ["%" + w.replace("_", "\\_") + "%" for w in plain.split()]
-        files = conn.execute(
-            text(f"""SELECT x.id, x.name, x.kind, x.owner_type, 0.0 AS s, x.conversation_id,
-                            CASE x.owner_type WHEN 'news_post' THEN x.owner_id END AS news_id,
-                            CASE x.owner_type WHEN 'occurrence' THEN x.owner_id
-                                 WHEN 'event' THEN {NEXT_OCCURRENCE.format(event="x.owner_id")} END AS occ,
-                            coalesce(e.title, coalesce(o.title_override, oe.title), n.title, m.body, '') AS ctx FROM (
-                         SELECT id, name, kind, owner_type, owner_id, conversation_id, created_at FROM attachment
-                         WHERE name ILIKE ALL (CAST(:like AS text[])) AND owner_type <> 'member'
-                         ORDER BY created_at DESC LIMIT :n) x
-                     LEFT JOIN event e ON x.owner_type = 'event' AND e.id = x.owner_id
-                     LEFT JOIN occurrence o ON x.owner_type = 'occurrence' AND o.id = x.owner_id
-                     LEFT JOIN event oe ON oe.id = o.event_id
-                     LEFT JOIN news_post n ON x.owner_type = 'news_post' AND n.id = x.owner_id
-                     LEFT JOIN message m ON x.owner_type = 'message' AND m.id = x.owner_id
-                     ORDER BY x.created_at DESC"""),
-            {"n": limit, "like": like},
-        ).all() if on["file"] else []
-    hits = [Hit(type="event", id=str(r.id), title=r.title, snippet=r.d[:160], score=r.s, occurrence_id=_id(r.occ))
-            for r in events]
-    hits += [Hit(type="news", id=str(r.id), title=r.title, snippet=r.body[:160], score=r.s, news_id=str(r.id))
-             for r in news]
-    hits += [Hit(type="message", id=str(r.id), title="Nachricht", snippet=r.body[:160], score=r.s,
-                 conversation_id=str(r.conversation_id)) for r in msgs]
-    hits += [Hit(type="ride", id=str(r.id), title=r.title or "", snippet=" · ".join(filter(None, [r.meeting_point,
-                 r.note]))[:160], score=r.s, occurrence_id=str(r.occurrence_id), at=_iso(r.depart_at)) for r in rides]
-    hits += [Hit(type="file", id=str(r.id), title=r.name, snippet=r.ctx[:160], score=r.s, kind=r.kind,
-                 occurrence_id=_id(r.occ), conversation_id=_id(r.conversation_id), news_id=_id(r.news_id))
-             for r in files]
-    # Je Art höchstens `limit` Treffer: Die App zeigt sie nach Art gruppiert, und die Punkte verschiedener Tabellen
-    # (Dateien ganz ohne) sind nicht vergleichbar
-    return sorted(hits, key=lambda h: -h.score)
+        lex = _lexical(conn, fuzzy, terms, limit, on)
+        sem = _semantic(conn, vec, limit, on) if vec is not None else {}
+        files = _files(conn, plain, limit) if on["file"] else []
+    hits: list[Hit] = []
+    for kind in ("event", "news", "message", "ride"):
+        if vec is None:
+            hits += [_hit(kind, r, r.s) for r in lex[kind]]
+        else:  # Volltext zuerst: bei gleichem Rang gewinnt sein Treffer
+            words, meanings = {r.id for r in lex[kind]}, {r.id for r in sem[kind]}
+            fused = []
+            for r, s in embeddings.fuse(lex[kind], sem[kind]):
+                h = _hit(kind, r, s)
+                h.match = "both" if r.id in words and r.id in meanings else "word" if r.id in words else "meaning"
+                fused.append(h)
+            # Treffer mit dem Wort gehen vor: Bedeutung ergänzt, verdrängt aber keinen Worttreffer aus dem Limit
+            hits += sorted(fused, key=_rank)[:limit]
+    # Dateien ohne Punkte (siehe _files); je Art höchstens `limit`, die App zeigt sie nach Art gruppiert
+    hits += [_hit("file", r, 0.0) for r in files]
+    return sorted(hits, key=_rank), vec is not None
+
+
+def _rank(h: Hit) -> tuple[bool, float]:
+    return h.match == "meaning", -h.score
 
 
 @router.get("/search")
 def get_search(p: CurrentPrincipal, q: str, limit: int = 20, types: str | None = None) -> SearchOut:
     t0 = time.perf_counter()
-    hits = search(p.member_id, q, min(limit, 50), set(types.split(",")) if types else None)
-    return SearchOut(query=q, took_ms=round((time.perf_counter() - t0) * 1000, 1), hits=hits)
+    hits, semantic = search(p.member_id, q, min(limit, 50), set(types.split(",")) if types else None)
+    return SearchOut(query=q, took_ms=round((time.perf_counter() - t0) * 1000, 1), hits=hits, semantic=semantic)

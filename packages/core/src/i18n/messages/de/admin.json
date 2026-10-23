@@ -353,6 +353,12 @@
     "actor": " ({name})",
     "ms": ", {ms} ms",
     "never": "Noch nie neu indiziert.",
+    "semantic": "Semantische Suche",
+    "semanticIntro": "Findet auch Treffer mit anderen Worten: „Wer fährt zum Langlauf?“ findet die Mitfahrt zur Loipe. Gilt für {events}, Nachrichten, Neuigkeiten und Mitfahrten. Die Texte verarbeitet ein Dienst auf diesem Server, nichts geht an Dritte.",
+    "semanticOn": "Semantische Suche verwenden",
+    "semanticSavedOn": "Semantische Suche eingeschaltet.",
+    "semanticSavedOff": "Semantische Suche ausgeschaltet.",
+    "semanticUnavailable": "Auf diesem Server nicht eingerichtet. Der Betrieb richtet sie mit deploy/embeddings.sh ein.",
     "intro": "Synonyme erweitern jede Suche: „rad“ findet mit der Zeile „rad, fahrrad, radsport“ auch „Fahrrad“.",
     "count": { "one": "1 Zeile mit {words} Wörtern", "other": "{count} Zeilen mit {words} Wörtern" }
   },

@@ -353,6 +353,12 @@
     "actor": " ({name})",
     "ms": ", {ms} ms",
     "never": "Never reindexed.",
+    "semantic": "Semantic search",
+    "semanticIntro": "Also finds results phrased differently: “Who is driving to cross-country skiing?” finds the ride to the trail. Applies to {events}, messages, news and rides. A service on this server processes the texts; nothing goes to third parties.",
+    "semanticOn": "Use semantic search",
+    "semanticSavedOn": "Semantic search switched on.",
+    "semanticSavedOff": "Semantic search switched off.",
+    "semanticUnavailable": "Not set up on this server. The operators set it up with deploy/embeddings.sh.",
     "intro": "Synonyms widen every search: with the line “bike, bicycle, cycling”, “bike” also finds “Bicycle”.",
     "count": { "one": "1 line with {words} words", "other": "{count} lines with {words} words" }
   },

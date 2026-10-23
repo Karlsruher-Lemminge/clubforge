@@ -211,8 +211,14 @@ describe('parseManifest', () => {
 
   it('gibt unbekannte Felder nicht weiter', () => {
     const m = parseManifest({ ...raw(), extra: 1, legal: { privacy: {}, extra: 'x' } }, '0.1.0');
-    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'legal', 'maps', 'min_app_version', 'modules', 'schema', 'server_version', 'terms', 'theme', 'unavailable']);
+    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'legal', 'maps', 'min_app_version', 'modules', 'schema', 'semantic_search', 'server_version', 'terms', 'theme', 'unavailable']);
     expect(m.legal).toEqual({ privacy: null, imprint: null, account_deletion: null });
+  });
+
+  it('meldet die semantische Suche nur bei true', () => {
+    expect(parseManifest(raw(), '0.1.0').semantic_search).toBe(false);
+    expect(parseManifest({ ...raw(), semantic_search: true }, '0.1.0').semantic_search).toBe(true);
+    expect(parseManifest({ ...raw(), semantic_search: 'ja' }, '0.1.0').semantic_search).toBe(false);
   });
 
   it('liest technisch nicht verfügbare Module (z. B. Anhänge ohne S3); fehlt die Angabe, keine', () => {

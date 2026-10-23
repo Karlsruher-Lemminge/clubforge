@@ -112,7 +112,8 @@ export interface ClubConfig {
   menu_links?: { links?: MenuLink[] };
   event_defaults?: EventDefaults;
   notify_defaults?: { rules?: Record<string, Channels> };
-  search?: { synonyms?: string[][] };
+  /** `semantic: false` schaltet die semantische Suche ab (F-SRCH-02); sonst an, wenn der Server sie anbietet */
+  search?: { synonyms?: string[][]; semantic?: boolean };
 }
 export type ConfigKey = keyof ClubConfig;
 export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search'];

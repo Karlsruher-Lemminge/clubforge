@@ -120,6 +120,7 @@ Dienst `pdfrender` (ohne Netz, ohne Zugangsdaten, schreibgeschützt, eigener Ben
 |---|---|---|---|
 | Object Storage für Anhänge (und PDF-Vorschau) | `--s3-*` | Werte `CF_S3_*` in `.env`, dann `docker compose up -d --force-recreate api worker` ([Anhänge](anhaenge.md)) | eigener Bucket beim Anbieter, z. B. Hetzner Object Storage. Die PDF-Vorschau rendert der Dienst `pdfrender`, der immer mitläuft (höchstens 768 MB Arbeitsspeicher) |
 | Karten | – | `./maps.sh --region bw` ([Karten](karten.md)) | Platte: etwa 1 GB (Baden-Württemberg) bis 10 GB (Deutschland mit Alpenraum), Volume `maps-data` als `basemap-<Build>.pmtiles`; `maps.sh` trägt `CF_MAPS_*` selbst ein |
+| Semantische Suche | – | `./embeddings.sh` ([Suche](suche.md)) | Arbeitsspeicher: rund 550 MB beim Nachrechnen (Grenze 1 GB); Platte: Modell 130 MB, Vektoren etwa 3 KB je Inhalt |
 | Mitgliederquelle | – | in der Web-App ([Mitgliederquelle](mitgliederquelle.md)) | API-Schlüssel von easyVerein oder eine CSV-Datei; SMTP für die Einladungs-Mails |
 | Google-Kalender | – | in der Web-App ([Google-Kalender](google-kalender.md)) | Google Workspace mit einem Service Account |
 | Integrationen | – | in der Web-App ([Integrationen](../integrationen.md)) | ein eigener Dienst des Vereins außerhalb des Servers |

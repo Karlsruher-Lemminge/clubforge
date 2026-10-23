@@ -1,18 +1,21 @@
 /**
- * Verwaltung › Suche (F-ADM-08): Synonyme des Vereins (eine Gruppe je Zeile, Wörter mit Komma) und Neuindizierung.
+ * Verwaltung › Suche (F-ADM-08): Synonyme des Vereins (eine Gruppe je Zeile, Wörter mit Komma), semantische Suche
+ * (F-SRCH-02, nur wenn der Server einen Embedding-Dienst hat) und Neuindizierung.
  * Synonyme erweitern die Suchanfrage auf dem Server: „rad“ findet mit „rad, fahrrad, radsport“ auch „Fahrrad“.
  * Neu indiziert der Worker (Auftrag und Erledigung stehen im Audit-Log, daraus die Statusanzeige).
+ * `search` wird als Ganzes gespeichert: Synonyme und Schalter gehen immer zusammen.
  */
 import { dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
+import { useClubs } from '../../src/clubs/context';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Button, Section, Text, TextField } from '../../src/ui/kit';
+import { Button, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { accentText, useTheme } from '../../src/ui/theme';
 
 interface Job {
@@ -95,6 +98,9 @@ export default function AdminSearch() {
   const bad = issueText(issue, tr);
   const words = groups.reduce((n, g) => n + g.length, 0);
   const running = !!job?.running;
+  const available = !!useClubs().active?.manifest?.semantic_search;
+  const semantic = cfg.search?.semantic !== false;
+  const searchValue = (synonyms: string[][], on: boolean) => ({ synonyms, ...(on ? {} : { semantic: false }) });
   return (
     <AdminPage testID="admin-search" title={tr('nav.search')} subtitle={tr('admin.home.searchSub')} action={a}>
       <Section title={tr('admin.search.synonyms')} testID="synonyms">
@@ -116,10 +122,29 @@ export default function AdminSearch() {
             style={{ minHeight: 200, lineHeight: 26 }}
           />
           <View style={{ alignSelf: 'flex-start' }}>
-            <Button testID="synonyms-save" label={tr('common.save')} disabled={!!bad || a.busy} onPress={() => void a.save('search', { synonyms: groups }, tr('admin.search.saved'))} />
+            <Button testID="synonyms-save" label={tr('common.save')} disabled={!!bad || a.busy} onPress={() => void a.save('search', searchValue(groups, semantic), tr('admin.search.saved'))} />
           </View>
         </View>
       </Section>
+      <View style={{ borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 20 }}>
+        <Section title={tr('admin.search.semantic')} testID="semantic">
+          <View style={{ gap: 12 }}>
+            <Hint>{tr('admin.search.semanticIntro', { events: E.other })}</Hint>
+            {available ? (
+              <SwitchRow
+                testID="semantic-switch"
+                label={tr('admin.search.semanticOn')}
+                value={semantic}
+                onChange={(on) => void a.save('search', searchValue(cfg.search?.synonyms ?? [], on), on ? tr('admin.search.semanticSavedOn') : tr('admin.search.semanticSavedOff'))}
+              />
+            ) : (
+              <Text testID="semantic-unavailable" style={{ fontSize: FS.sm + 1, color: t.muted }}>
+                {tr('admin.search.semanticUnavailable')}
+              </Text>
+            )}
+          </View>
+        </Section>
+      </View>
       <View style={{ borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 20 }}>
         <Section title={tr('admin.search.reindex')} testID="reindex">
           <View style={{ gap: 12 }}>

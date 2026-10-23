@@ -44,6 +44,14 @@ x-notify-env: &notify-env
   CF_CLUB_NAME: ${CLUB_NAME:-Clubforge}
   CF_VAPID_SUBJECT: ${CF_VAPID_SUBJECT:-}
 
+# Semantische Suche (F-SRCH-02): Embedding-Dienst im eigenen Netz (Dienst `embeddings`, Profil embeddings, eingerichtet
+# von deploy/embeddings.sh). Ohne CF_EMBEDDINGS_URL sucht die App nur im Volltext.
+x-embeddings-env: &embeddings-env
+  CF_EMBEDDINGS_URL: ${CF_EMBEDDINGS_URL:-}
+  CF_EMBEDDINGS_MODEL: ${CF_EMBEDDINGS_MODEL:-}
+  CF_EMBEDDINGS_MAX_DISTANCE: ${CF_EMBEDDINGS_MAX_DISTANCE:-}
+  CF_EMBEDDINGS_MARGIN: ${CF_EMBEDDINGS_MARGIN:-}
+
 services:
   postgres:
     image: paradedb/paradedb:0.26.1-pg17
@@ -226,7 +234,7 @@ services:
     restart: unless-stopped
     command: ["uvicorn", "clubforge.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
     environment:
-      <<: [*db-env, *notify-env, *s3-env]
+      <<: [*db-env, *notify-env, *s3-env, *embeddings-env]
       CF_DB_USER: cf_api
       CF_DB_PASSWORD: ${CF_API_PASSWORD}
       CF_PUBLIC_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
@@ -282,7 +290,7 @@ services:
     restart: unless-stopped
     command: ["python", "-m", "clubforge.worker"]
     environment:
-      <<: [*db-env, *notify-env, *s3-env]
+      <<: [*db-env, *notify-env, *s3-env, *embeddings-env]
       CF_DB_USER: cf_worker
       CF_DB_PASSWORD: ${CF_WORKER_PASSWORD}
       CF_PUBLIC_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
@@ -333,6 +341,33 @@ services:
       - /tmp:size=32m
     volumes:
       - pdfrender:/pdfrender
+
+  embeddings:
+    # Vektoren für die semantische Suche (clubforge/embedder.py): ONNX-Modell auf der CPU aus dem Volume, das
+    # deploy/embeddings.sh füllt. Nur im internen Netz (nichts veröffentlicht), keine Geheimnisse, schreibgeschützt.
+    profiles: ["embeddings"]
+    image: *image
+    pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
+    restart: unless-stopped
+    command: ["python", "-m", "clubforge.embedder"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 64
+    environment:
+      HOME: /tmp
+      CF_EMBEDDER_MODEL_DIR: /models/multilingual-e5-small
+      CF_EMBEDDER_THREADS: ${CF_EMBEDDER_THREADS:-2}
+    tmpfs:
+      - /tmp:size=16m
+    volumes:
+      - embeddings-model:/models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
 
   web:
     # Kopiert den Web-Export aus dem Image in ein Volume, das Caddy ausliefert. Name, Farben und Logo der Web-App kommen
@@ -482,6 +517,7 @@ volumes:
   s3-data:
   s3-meta:
   maps-data:
+  embeddings-model:
   # tmpfs, für Worker (uid 10001) und pdfrender (uid 10002) beschreibbar; ohne Sticky-Bit, weil jede Seite die Dateien
   # der anderen löscht (Eingabe bzw. Ergebnis)
   pdfrender:

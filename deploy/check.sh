@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gesundheitsprüfung: Image und Version, DNS, Zertifikat, alle drei Endpunkte, Instanz-Manifest, Version, Dienste, Backup, Anhänge und Karten (falls eingerichtet), Platte.
+# Gesundheitsprüfung: Image und Version, DNS, Zertifikat, alle drei Endpunkte, Instanz-Manifest, Version, Dienste, Backup, Anhänge, Karten und semantische Suche (falls eingerichtet), Platte.
 # Aufruf: deploy/check.sh [--wait SEKUNDEN] [--no-dns]
 #   --wait N    bis zu N Sekunden auf die Erreichbarkeit warten (nach der Installation: Zertifikat und Zitadel brauchen Zeit)
 #   --no-dns    DNS-Vergleich überspringen (z. B. im Testaufbau ohne öffentliche Namen)
@@ -215,6 +215,19 @@ else
 	else
 		bad "Karten: $maps_url antwortet $maps_code statt 206 (Volume maps-data leer? deploy/maps.sh, docs/betrieb/karten.md)"
 	fi
+fi
+
+section "Semantische Suche"
+if [ -z "$(envget CF_EMBEDDINGS_URL)" ]; then
+	echo "  [ INFO ]  Semantische Suche: nicht eingerichtet (deploy/embeddings.sh; die Suche findet nach Wörtern)"
+else
+	# im Worker: er sieht alle Zeilen (BYPASSRLS) und zählt, was noch ohne Vektor ist
+	emb_out="$(dc exec -T worker python -m clubforge.embeddings check 2>&1)" && emb_rc=0 || emb_rc=$?
+	emb_msg="$(printf '%s' "$emb_out" | tail -n 1 | cut -c1-160)"
+	case "$emb_rc" in
+	0) ok "Semantische Suche: $emb_msg" ;;
+	*) bad "Semantische Suche: ${emb_msg:-keine Ausgabe} (docker compose up -d embeddings; docs/betrieb/suche.md)" ;;
+	esac
 fi
 
 section "Platte"

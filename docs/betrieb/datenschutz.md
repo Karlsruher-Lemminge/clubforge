@@ -92,6 +92,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt; danach nimmt der Server keine Zusagen mehr an (`retention_expired`) | `lifecycle.retention`, `commitment.set` |
 | Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
 | Gelöschte Nachrichten (vorgehaltener Text) | 30 Tage | `worker.refresh_windows` |
+| Vektoren der semantischen Suche | mit dem Inhalt (gelöscht, abgelaufen, abgesagt, von der Moderation geprüft oder entfernt) | `embeddings.process_once` (Worker) bzw. Fremdschlüssel |
 | Selbstlöschende Nachrichten | spätestens 1 Stunde nach Ablauf; **in Backups bis zu 30 Tage länger** | `worker.expire_messages` |
 | Meldungen | 12 Monate nach Abschluss | `moderation.housekeeping` (mit der Moderation) |
 | Schreibsperren und Verwarnungen | 12 Monate nach Ablauf | `moderation.housekeeping` (mit der Moderation) |
@@ -140,6 +141,24 @@ welchen Ort ansieht. Erst „Route planen“ übergibt die Koordinaten des Ziels
 Ohne Object Storage gibt es keine Anhänge, dann entfällt dieser Abschnitt. Die Speicherdauer richtet sich nach dem Beitrag, an dem
 ein Anhang hängt; gelöschte Anhänge bleiben bei aktivierter Versionierung am Bucket bis zum Ablauf der Lebenszyklus-Regel erhalten
 (in die Datenschutzerklärung aufnehmen).
+
+## Semantische Suche
+
+Mit der optionalen semantischen Suche ([Suche](suche.md)) rechnet ein Dienst **auf dem eigenen Server** aus Terminen,
+Nachrichten, Neuigkeiten und Mitfahrten Vektoren (Zahlenreihen, die die Bedeutung eines Textes abbilden). Kein Text und keine
+Suchanfrage verlässt den Server; das Modell liegt im Volume `embeddings-model` und wird nur beim Einrichten heruntergeladen.
+
+| Was | Stand |
+|---|---|
+| Welche Inhalte | Titel, Ort und Beschreibung von Terminen; Nachrichten; Neuigkeiten (auch Entwürfe, gefunden nur von der verfassenden Person); Treffpunkt und Hinweis aktiver Mitfahrten. **Nicht:** selbstlöschende Nachrichten, Systemnachrichten, Nachrichten unter Prüfung („Wird geprüft“) oder von der Moderation entfernt, Dateien, Profile |
+| Wer findet was | nur, was die Person auch sonst sieht: Der Server verbindet die Treffer mit denselben Rechten (RLS) wie die übrige Suche |
+| Wann ein Vektor verschwindet | mit dem Inhalt (gelöscht, abgelaufen, abgesagt, von der Moderation entfernt), spätestens beim nächsten Schritt des Workers; hart gelöschte Zeilen nehmen ihn sofort mit |
+| Auf den Geräten | nichts; die Vektoren gehen nicht in den Sync |
+| Suchanfragen | werden nicht gespeichert und nicht protokolliert (auch nicht vom Dienst) |
+| Abschalten | für den Verein in der Verwaltung (Suche); ganz mit `deploy/embeddings.sh --remove` |
+
+Die Vektoren liegen in der Datenbank und damit in den Backups. Aus einem Vektor lässt sich der Text nicht wörtlich
+zurückgewinnen, wohl aber ungefähr sein Thema; sie sind deshalb so zu behandeln wie die Inhalte selbst.
 
 ## 6. Dokumentation, die ihr braucht
 

@@ -7,6 +7,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Semantische Suche (optional):** Die Suche findet zusätzlich nach Bedeutung („Hauptversammlung“ findet die
+  Mitgliederversammlung, „Flasche verloren“ die Frage nach der Trinkflasche) in Terminen, Nachrichten, Neuigkeiten und
+  Mitfahrten, nur was die Person auch sonst sieht. Ein kleines Sprachmodell läuft auf dem eigenen Server, kein Text geht
+  an Dritte. Einrichten mit `deploy/embeddings.sh` (Modell rund 130 MB, Arbeitsspeicher rund 550 MB); Vereins-Admins
+  schalten sie unter Verwaltung › Suche ab. `check.sh` meldet, ob der Dienst rechnet und wie viel noch fehlt
+  ([Suche](docs/betrieb/suche.md)).
 - **Monatsansicht im Kalender:** Raster Montag bis Sonntag mit farbigen Punkten (am Desktop mit den ersten Terminen je
   Tag); ein Tipp auf einen Tag zeigt seine Termine darunter. Blättern geht so weit, wie Termine auf dem Gerät liegen.
   Am Handy über den Knopf im Kopf, am Desktop als dritte Ansicht neben Liste und Woche. „Meine Termine“ und die

@@ -115,6 +115,27 @@ class S3:
 
 
 @dataclass(frozen=True)
+class Embeddings:
+    """Semantische Suche (F-SRCH-02, SPEC-v2 § 6): Vektoren von einem Dienst im eigenen Netz (Compose-Dienst
+    `embeddings`, `deploy/embeddings.sh`, oder ein text-embeddings-inference mit derselben Schnittstelle `POST /embed`).
+    Ohne `CF_EMBEDDINGS_URL` gibt es nur die Volltextsuche. Inhalte gehen nie an Dritte (SPEC.md § 10)."""
+
+    url: str = field(default_factory=lambda: os.environ.get("CF_EMBEDDINGS_URL", "").strip().rstrip("/"))
+    # Name des Modells an den Vektoren: ändert er sich, rechnet der Worker alles neu
+    model: str = field(default_factory=lambda: (os.environ.get("CF_EMBEDDINGS_MODEL") or "").strip()
+                       or "multilingual-e5-small")
+    # Treffer nur über die Bedeutung: Kosinus-Abstand höchstens `max_distance` und höchstens `margin` hinter dem besten
+    # sichtbaren Treffer. Beides hängt vom Modell ab; e5 liegt eng beieinander (passend 0,11–0,17, Rauschen ab 0,18).
+    max_distance: float = field(default_factory=lambda: float(os.environ.get("CF_EMBEDDINGS_MAX_DISTANCE") or "0.175"))
+    margin: float = field(default_factory=lambda: float(os.environ.get("CF_EMBEDDINGS_MARGIN") or "0.03"))
+    timeout_s: float = 2.0
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.url)
+
+
+@dataclass(frozen=True)
 class Maps:
     """Kartenkacheln (SPEC.md § 8.8): eine PMTiles-Datei (Protomaps-Basemap) samt Schriften und Symbolen, selbst
     gehostet unter `/maps/` (Caddy, Volume `maps-data`, `deploy/maps.sh`). Ohne `CF_MAPS_PMTILES` zeigt die App Strecken
@@ -163,6 +184,7 @@ class Settings:
     club: Club = field(default_factory=Club)
     s3: S3 = field(default_factory=S3)
     maps: Maps = field(default_factory=Maps)
+    embeddings: Embeddings = field(default_factory=Embeddings)
     native_redirect_override: str = field(default_factory=lambda: _env("CF_NATIVE_REDIRECT_URI", ""))
 
     @property

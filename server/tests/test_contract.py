@@ -130,19 +130,24 @@ def test_buckets_stay_shared_with_me_ok(owner):
 
 
 def test_search_respects_visibility(vis, sample_members, owner, client):
-    """Suche über die API (als cf_api mit RLS): genau die sichtbaren Nachrichten mit dem Kontrollwort."""
+    """Suche über die API (als cf_api mit RLS): genau die sichtbaren Nachrichten mit dem Kontrollwort. Treffer nur nach
+    Bedeutung (semantische Suche, falls der Stack sie hat) dürfen dazukommen, aber nur sichtbare."""
     with owner.connect() as c:
         marked = {r.id for r in c.execute(text("SELECT id FROM message WHERE body LIKE '%Kontrollwort%'"))}
     checked = 0
     for m in sample_members:
-        expected = {i for i in vis.visible(m)["message"] if i in marked}
+        visible = vis.visible(m)["message"]
+        expected = {i for i in visible if i in marked}
         if len(expected) > 50:
             continue
         r = client.get("/api/v1/search", params={"q": "Kontrollwort", "limit": 50},
                        headers={"Authorization": f"Bearer {token_for(m)}"})
         assert r.status_code == 200, r.text
-        actual = {UUID(h["id"]) for h in r.json()["hits"] if h["type"] == "message"}
+        hits = [h for h in r.json()["hits"] if h["type"] == "message"]
+        actual = {UUID(h["id"]) for h in hits if h["match"] != "meaning"}
         assert actual == expected, _diff(str(m), expected, actual)
+        unseen = {UUID(h["id"]) for h in hits} - set(visible)
+        assert not unseen, f"{m}: Treffer nach Bedeutung, die die Person nicht sehen darf: {unseen}"
         checked += 1
     assert checked >= 5
 

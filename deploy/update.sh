@@ -10,7 +10,8 @@
 # --announce DAUER (z. B. 10m): vorher ein Wartungsfenster ab jetzt + DAUER anlegen und so lange warten, damit die Apps es
 # synchronisieren; nach einem erfolgreichen Update wird es beendet, sonst um 30 Minuten verlängert (deploy/maintenance.sh).
 # --announce-window DAUER: Länge des Fensters (Standard 30m).
-# Unberührt bleiben .env, caddy/extra/*.caddy, vorhandene Dateien in branding/ und die Kartenkacheln (Volume maps-data).
+# Unberührt bleiben .env, caddy/extra/*.caddy, vorhandene Dateien in branding/, die Kartenkacheln (Volume maps-data) und
+# das Modell der semantischen Suche (Volume embeddings-model).
 # Entwickler-Installation (per Git, ohne CLUBFORGE_VERSION in .env): statt --version gilt --ref TAG|BRANCH|COMMIT;
 # das Image wird dann auf dem Server gebaut.
 set -euo pipefail
@@ -26,7 +27,7 @@ while [ $# -gt 0 ]; do
 	--downgrade) downgrade=1 ;;
 	--announce) announce="${2:?Dauer fehlt (z. B. 10m)}"; shift ;;
 	--announce-window) window="${2:?Dauer fehlt (z. B. 45m)}"; shift ;;
-	-h | --help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	-h | --help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	*) die "Unbekannte Option: $1" ;;
 	esac
 	shift

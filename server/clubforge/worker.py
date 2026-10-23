@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 import psycopg
 from sqlalchemy import Connection, text
 
-from . import lifecycle, member_sync
+from . import embeddings, lifecycle, member_sync
 from .commands import housekeeping as command_housekeeping
 from .db import engine
 from .delivery import deliver_once
@@ -254,6 +254,8 @@ def main() -> None:
     # Google-Kalender (F-CAL-02) im eigenen Faden: ein langsames oder gestörtes Google hält den Worker nicht auf
     threading.Thread(target=gcal_loop, args=(lambda: stop,), name="gcal", daemon=True).start()
     threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()
+    # Vektoren der semantischen Suche (F-SRCH-02): eigener Faden, der Dienst darf langsam sein oder fehlen
+    threading.Thread(target=embeddings.loop, args=(lambda: stop,), name="embeddings", daemon=True).start()
     # Abgleich mit der Mitgliederquelle in eigenem Faden: easyVerein kann dauern, Zustellung und Verteiler laufen weiter
     member_thread: threading.Thread | None = None
     # Datenexport (die API wartet kurz darauf), stündlich Anonymisierung und Aufbewahrung (SPEC.md § 10.4/10.5)
