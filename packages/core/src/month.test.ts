@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addMonths, fmtMonth, monthGrid, monthsBetween } from './month';
+import { addDays, addMonths, fmtMonth, isoWeek, mondayOf, monthGrid, monthsBetween, weekRange, weeksBetween } from './month';
 
 describe('Monatsansicht', () => {
   it('beginnt am Montag und endet am Sonntag', () => {
@@ -34,5 +34,33 @@ describe('Monatsansicht', () => {
   it('beschriftet den Monat', () => {
     expect(fmtMonth('2026-10')).toBe('Oktober 2026');
     expect(fmtMonth('2026-03', 'en')).toBe('March 2026');
+  });
+});
+
+describe('Wochenwechsel', () => {
+  it('rechnet Tage und Wochen über Zeitumstellung und Jahreswechsel', () => {
+    expect(addDays('2026-10-24', 2)).toBe('2026-10-26');
+    expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+    expect(mondayOf('2026-10-23')).toBe('2026-10-19');
+    expect(mondayOf('2026-10-25')).toBe('2026-10-19'); // Sonntag gehört zur Woche davor
+    expect(mondayOf('2026-10-26')).toBe('2026-10-26');
+    expect(weeksBetween('2026-10-19', '2026-11-16')).toBe(4);
+    expect(weeksBetween('2026-10-19', '2026-09-21')).toBe(-4);
+  });
+
+  it('zählt Kalenderwochen nach ISO 8601', () => {
+    expect(isoWeek('2026-10-23')).toEqual({ week: 43, year: 2026 });
+    expect(isoWeek('2026-12-31')).toEqual({ week: 53, year: 2026 }); // 2026 hat 53 Wochen
+    expect(isoWeek('2027-01-03')).toEqual({ week: 53, year: 2026 });
+    expect(isoWeek('2027-01-04')).toEqual({ week: 1, year: 2027 });
+    expect(isoWeek('2025-12-29')).toEqual({ week: 1, year: 2026 });
+  });
+
+  it('beschriftet den Zeitraum', () => {
+    expect(weekRange('2026-10-19')).toBe('19. – 25. Oktober');
+    expect(weekRange('2026-09-28')).toBe('28. September – 4. Oktober');
+    expect(weekRange('2026-12-28')).toBe('28. Dezember 2026 – 3. Januar 2027');
+    expect(weekRange('2026-10-19', 'en')).toBe('October 19 – 25');
+    expect(weekRange('2026-09-28', 'en')).toBe('September 28 – October 4');
   });
 });

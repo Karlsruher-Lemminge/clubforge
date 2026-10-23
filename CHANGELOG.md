@@ -31,6 +31,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Profilbilder bleiben außen vor, abgeschaltete Module ebenso.
 
 ### Geändert
+- **Wochen wechseln im Kalender:** Am Handy lässt sich die Wochenleiste zur Seite wischen (oder mit den Pfeilen
+  blättern), „Oktober KW 43“ öffnet ein Monatsblatt zum Springen mit „Nächste Woche“, „Nächster Samstag“ und „In 4
+  Wochen“, „Heute“ führt zurück. Ein Tipp auf einen Tag scrollt die Liste dorthin, statt sie zu filtern; Tage ohne
+  Termin stehen als „Nichts geplant“ da. Am Desktop zeigt die Woche den Zeitraum mit Kalenderwoche als Titel, links ein
+  Monatsblatt mit wählbaren Wochen und die Gruppen der Woche; ← → wechseln die Woche, T springt auf heute, Wischen mit
+  zwei Fingern geht auch. Karten tragen die Farbe der Gruppe, die eigene Antwort als Punkt.
 - **Suchergebnisse neu:** Oben steht der nächste passende Termin groß mit Uhrzeit, Strecke und direkter Antwort.
   Termine zeigen Datum und Gruppenfarbe, Mitfahrten wer fährt und die freien Plätze, Nachrichten Person, Unterhaltung und
   Zeit, GPX-Dateien die Linie mit Länge und Höhenmetern, Bilder ein Vorschaubild. Der Ausschnitt zeigt die Stelle mit dem

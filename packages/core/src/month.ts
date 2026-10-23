@@ -42,3 +42,38 @@ export const fmtMonth = (ym: string, locale = 'de-DE') => {
   const { y, m } = parse(ym);
   return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 15)));
 };
+
+// ------------------------------------------------------------------------------------------------- Wochen
+
+const utc = (key: string) => Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
+
+/** Kalendertag (`YYYY-MM-DD`) `n` Tage weiter. */
+export const addDays = (key: string, n: number): string => new Date(utc(key) + n * DAY).toISOString().slice(0, 10);
+
+/** Montag der Woche des Tages. */
+export const mondayOf = (key: string): string => addDays(key, -((new Date(utc(key)).getUTCDay() + 6) % 7));
+
+/** Ganze Wochen zwischen zwei Montagen (negativ zurück). */
+export const weeksBetween = (fromMonday: string, toMonday: string): number => Math.round((utc(toMonday) - utc(fromMonday)) / (7 * DAY));
+
+/** Kalenderwoche nach ISO 8601: Die Woche mit dem ersten Donnerstag des Jahres ist KW 1. */
+export function isoWeek(key: string): { week: number; year: number } {
+  const thursday = utc(addDays(mondayOf(key), 3));
+  const year = new Date(thursday).getUTCFullYear();
+  return { week: Math.floor((thursday - Date.UTC(year, 0, 1)) / (7 * DAY)) + 1, year };
+}
+
+/**
+ * Zeitraum einer Woche als Titel: „19. – 25. Oktober“, über die Monatsgrenze „28. September – 4. Oktober“, über den
+ * Jahreswechsel mit Jahr; englisch „October 19 – 25“. Ohne `formatRange`, das Hermes nicht kennt.
+ */
+export function weekRange(monday: string, locale = 'de-DE'): string {
+  const sunday = addDays(monday, 6);
+  const fmt = (k: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...o, timeZone: 'UTC' }).format(new Date(utc(k) + DAY / 2));
+  if (monday.slice(0, 7) === sunday.slice(0, 7))
+    return locale.startsWith('de')
+      ? `${fmt(monday, { day: 'numeric' })}. – ${fmt(sunday, { day: 'numeric', month: 'long' })}`
+      : `${fmt(monday, { day: 'numeric', month: 'long' })} – ${fmt(sunday, { day: 'numeric' })}`;
+  const o: Intl.DateTimeFormatOptions = monday.slice(0, 4) === sunday.slice(0, 4) ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' };
+  return `${fmt(monday, o)} – ${fmt(sunday, o)}`;
+}

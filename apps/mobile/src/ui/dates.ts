@@ -36,24 +36,3 @@ export function untilStart(startIso: string, endIso: string, nowMs = Date.now())
   if (diff < DAY) return { kind: 'hours', count: Math.floor(diff / 3_600_000) };
   return { kind: 'days', count: Math.max(1, daysBetween(localDate(new Date(nowMs).toISOString()), localDate(startIso))) };
 }
-
-/** Montag 00:00 (Gerätezeit) der Woche von `d`, `weeks` Wochen weiter. */
-export function startOfWeek(d: Date, weeks = 0) {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7) + weeks * 7);
-  return x;
-}
-
-/**
- * Die sieben Tage ab `monday`, je 12:00: über das Datum gezählt statt mit 24-Stunden-Schritten, sonst rutscht ein Tag
- * nach der Zeitumstellung Ende Oktober auf den Vortag.
- */
-export function weekDays(monday: Date): Date[] {
-  return Array.from({ length: 7 }, (_, i) => {
-    const x = new Date(monday);
-    x.setDate(monday.getDate() + i);
-    x.setHours(12, 0, 0, 0);
-    return x;
-  });
-}

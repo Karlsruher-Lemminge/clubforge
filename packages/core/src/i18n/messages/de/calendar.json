@@ -241,6 +241,18 @@
   "sheetOffline": "Du bist offline: Der Beitritt wird gesendet, sobald du wieder online bist; danach erscheinen die {events}.",
   "seeAllGroups": "Alle {groups} ansehen",
   "notVisible": "{thisAcc} gibt es (für dich) nicht. {events} {aGen} sehen nur ihre {members}; nach dem Beitritt erscheinen sie hier.",
+  "weekNav": {
+    "jump": "Zu einem Datum springen",
+    "kw": "KW {week}",
+    "kwShort": "KW",
+    "kwYear": "KW {week}, {year}",
+    "thisWeek": "diese Woche",
+    "free": "Nichts geplant",
+    "nextSaturday": "Nächster Samstag",
+    "inFourWeeks": "In 4 Wochen",
+    "weekOf": "Kalenderwoche {week} zeigen",
+    "keys": "← → wechseln die Woche, T springt auf heute, auch mit zwei Fingern wischen"
+  },
   "home": {
     "nextStart": "Dein nächster Start, {when}",
     "upNext": "Als Nächstes, {when}",
@@ -260,8 +272,6 @@
       "one": "{count} {one}",
       "other": "{count} {other}"
     },
-    "onlyDay": "Nur {day}",
-    "showAllDays": "Alle Tage zeigen",
     "emptyDay": "An diesem Tag steht {none} an.",
     "tomorrowWithDay": "Morgen, {day}",
     "until": "bis {time}"

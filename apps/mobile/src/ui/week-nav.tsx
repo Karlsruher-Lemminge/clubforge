@@ -1,0 +1,486 @@
+/**
+ * Wochenwechsel im Kalender (Entwurf „Wochenwechsel“). Am Handy: Wochenleiste zum Wischen, Kopf „Oktober KW 43“ öffnet
+ * ein Monatsblatt zum Springen, „Heute“ nur abseits der laufenden Woche. Am Desktop: Monatsblatt in der Seitenleiste, in
+ * dem eine ganze Woche wählbar ist, ← → und T, Wischen mit zwei Fingern. Grenzen wie die Daten auf dem Gerät
+ * (Sync-Fenster −30 Tage … +12 Monate, SPEC-v2 § 2.3).
+ */
+import { addDays, addMonths, dateLocale, fmtMonth, isMyOccurrence, isoWeek, localDate, mondayOf, monthGrid, monthsBetween, weeksBetween } from '@clubforge/core';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useAllTerms } from '../club-config';
+import { type UpcomingRow, useUpcoming } from '../data';
+import { useI18n } from '../i18n';
+import { dayParts } from './dates';
+import { FAMILY, FS } from './fonts';
+import { ChevronDown, ChevronLeft, ChevronRight, X } from './icons';
+import { Chip, IconButton, Text, useReduceMotion } from './kit';
+import { accentText, focusRing, FONT, RADIUS, type Theme, useTheme } from './theme';
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const NATIVE = Platform.OS !== 'web';
+
+export interface WeekBounds {
+  min: number;
+  max: number;
+}
+
+/** Wie weit man blättern kann, in Wochen ab der laufenden. */
+export function weekBounds(todayKey: string): WeekBounds {
+  const here = mondayOf(todayKey);
+  return { min: weeksBetween(here, mondayOf(addDays(todayKey, -30))), max: weeksBetween(here, mondayOf(addDays(todayKey, 365))) };
+}
+
+export const weekMonday = (todayKey: string, offset: number) => addDays(mondayOf(todayKey), offset * 7);
+
+/** Mitternacht eines Kalendertags in Gerätezeit als ISO: Grenzen der Abfragen wie in Woche und Monat. */
+export const dayStartIso = (key: string) => new Date(`${key}T00:00:00`).toISOString();
+
+/** Monat einer Woche nach ISO: der des Donnerstags („Oktober KW 44“ auch für 26. Oktober – 1. November). */
+export const weekMonth = (monday: string) => addDays(monday, 3).slice(0, 7);
+
+const colorOf = (o: UpcomingRow, t: Theme) => (HEX.test(o.color ?? '') ? (o.color as string) : t.primary);
+
+function byDay(rows: UpcomingRow[]): Map<string, UpcomingRow[]> {
+  const map = new Map<string, UpcomingRow[]>();
+  for (const o of rows) {
+    if (o.cancelled_at) continue;
+    const k = localDate(o.start_at);
+    map.set(k, [...(map.get(k) ?? []), o]);
+  }
+  return map;
+}
+
+const pressed = (t: Theme) => (s: { pressed: boolean; focused?: boolean }) => [s.focused ? focusRing(t) : null, s.pressed ? { opacity: 0.8 } : null];
+
+// ------------------------------------------------------------------------------------------------- Handy: Leiste
+
+/**
+ * Wochenleiste: Die Woche folgt dem Finger und rastet auf der nächsten oder vorigen ein (ab gut einem Fünftel der Breite
+ * oder mit Schwung), am Rand federt sie zurück. Pfeile und die Aktionen für Screenreader tun dasselbe ohne Geste. Ein Tipp
+ * auf einen Tag springt in der Liste dorthin; in der laufenden Woche sind vergangene Tage leise, die Liste beginnt heute.
+ */
+export function WeekStrip({
+  offset,
+  bounds,
+  todayKey,
+  rows,
+  selected,
+  onOffset,
+  onDay,
+  onJump,
+}: {
+  offset: number;
+  bounds: WeekBounds;
+  todayKey: string;
+  rows: UpcomingRow[];
+  selected: string | null;
+  onOffset: (offset: number) => void;
+  onDay: (key: string) => void;
+  onJump: () => void;
+}) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const fmtLocale = dateLocale(locale);
+  const E = useAllTerms().event;
+  const reduce = useReduceMotion();
+  const [width, setWidth] = useState(0);
+  const x = useRef(new Animated.Value(0)).current;
+  const monday = weekMonday(todayKey, offset);
+  const days = useMemo(() => byDay(rows), [rows]);
+  const atMin = offset <= bounds.min;
+  const atMax = offset >= bounds.max;
+  // Erst nach dem Wechsel zurück auf die Mitte, sonst blitzt für ein Bild die alte Woche auf
+  useLayoutEffect(() => x.setValue(0), [offset, x]);
+
+  const latest = useRef({ offset, atMin, atMax, width, reduce, onOffset });
+  latest.current = { offset, atMin, atMax, width, reduce, onOffset };
+  const slide = (dir: -1 | 1) => {
+    const l = latest.current;
+    if ((dir < 0 && l.atMin) || (dir > 0 && l.atMax)) return;
+    if (!l.width || l.reduce) return l.onOffset(l.offset + dir);
+    Animated.timing(x, { toValue: -dir * l.width, duration: 180, useNativeDriver: NATIVE }).start(({ finished }) => finished && l.onOffset(l.offset + dir));
+  };
+  const back = () => Animated.spring(x, { toValue: 0, useNativeDriver: NATIVE, bounciness: 6 }).start();
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 10 && Math.abs(g.dx) > 1.5 * Math.abs(g.dy),
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderMove: (_e, g) => {
+          const l = latest.current;
+          const blocked = (g.dx > 0 && l.atMin) || (g.dx < 0 && l.atMax);
+          x.setValue(blocked ? g.dx * 0.25 : g.dx);
+        },
+        onPanResponderRelease: (_e, g) => {
+          const w = latest.current.width;
+          const dir = g.dx < -w * 0.22 || g.vx < -0.4 ? 1 : g.dx > w * 0.22 || g.vx > 0.4 ? -1 : 0;
+          const l = latest.current;
+          if (!dir || (dir < 0 && l.atMin) || (dir > 0 && l.atMax)) return back();
+          slide(dir);
+        },
+        onPanResponderTerminate: back,
+      }),
+    [x],
+  );
+
+  const kw = isoWeek(monday).week;
+  const title = dayParts(`${weekMonth(monday)}-15T12:00:00.000Z`, fmtLocale).month;
+  const week = (o: number) => {
+    const m = weekMonday(todayKey, o);
+    return (
+      <View key={m} style={[styles.stripWeek, width ? { width } : { flex: 1 }]}>
+        {Array.from({ length: 7 }, (_, i) => {
+          const key = addDays(m, i);
+          const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
+          const today = key === todayKey;
+          const past = o === 0 && key < todayKey;
+          const active = selected === key;
+          const items = days.get(key) ?? [];
+          const colors = [...new Set(items.map((r) => colorOf(r, t)))].slice(0, 4);
+          const fg = today ? t.onPrimary : past ? t.faint : t.text;
+          let label = tr('calendar.home.dayA11y', { weekday: p.weekdayShort, day: p.day, month: p.month });
+          if (today) label = tr('calendar.home.dayA11yToday', { label });
+          if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
+          return (
+            <Pressable
+              key={key}
+              testID={o === offset ? `week-day-${key}` : undefined}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityState={{ selected: active, disabled: past }}
+              disabled={past || o !== offset}
+              onPress={() => onDay(key)}
+              style={(s) => [
+                styles.stripDay,
+                { backgroundColor: today ? t.primary : active ? t.surface2 : 'transparent', borderColor: active ? accentText(t) : 'transparent' },
+                ...pressed(t)(s as never),
+              ]}
+            >
+              <Text style={{ fontSize: FS.sm - 1, fontWeight: '500', color: fg }}>{p.weekdayShort}</Text>
+              <Text style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
+              <View style={styles.dots}>
+                {colors.map((c) => (
+                  <View key={c} style={[styles.dot, { backgroundColor: today ? t.onPrimary : c }]} />
+                ))}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  };
+
+  return (
+    <View testID="week-strip" style={{ maxWidth: 720, gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Pressable
+          testID="week-jump"
+          accessibilityRole="button"
+          accessibilityLabel={tr('calendar.weekNav.jump')}
+          onPress={onJump}
+          hitSlop={6}
+          style={(s) => [styles.jump, ...pressed(t)(s as never)]}
+        >
+          <Text testID="week-title" style={{ fontFamily: FAMILY.display, fontSize: FS.xl - 2, lineHeight: 24, color: t.text }}>
+            {title}
+          </Text>
+          <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: accentText(t) }}>{tr('calendar.weekNav.kw', { week: kw })}</Text>
+          <ChevronDown size={16} color={t.muted} strokeWidth={2.4} />
+        </Pressable>
+        <View style={{ flex: 1 }} />
+        {offset !== 0 ? <Chip testID="week-today" label={tr('calendar.today')} onPress={() => onOffset(0)} /> : null}
+        <IconButton testID="week-prev" icon={ChevronLeft} size={20} label={tr('calendar.previousWeek')} disabled={atMin} onPress={() => slide(-1)} />
+        <IconButton testID="week-next" icon={ChevronRight} size={20} label={tr('calendar.nextWeek')} disabled={atMax} onPress={() => slide(1)} />
+      </View>
+      <View
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        style={{ overflow: 'hidden' }}
+        accessible={false}
+        accessibilityActions={[
+          { name: 'increment', label: tr('calendar.nextWeek') },
+          { name: 'decrement', label: tr('calendar.previousWeek') },
+        ]}
+        onAccessibilityAction={(e) => slide(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+        {...pan.panHandlers}
+      >
+        {width ? (
+          <Animated.View style={{ flexDirection: 'row', width: width * 3, marginLeft: -width, transform: [{ translateX: x }] }}>
+            {[offset - 1, offset, offset + 1].map(week)}
+          </Animated.View>
+        ) : (
+          week(offset)
+        )}
+      </View>
+    </View>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------- Monatsblatt
+
+/**
+ * Monatsraster mit Kalenderwochen links; Punkte an Tagen mit Terminen. `pick` wählt einen Tag (Handy) oder `pickWeek`
+ * die ganze Woche (Desktop, die Zeile ist ein Knopf). Blättern in denselben Grenzen wie die Woche.
+ */
+function MonthSheetGrid({
+  ym,
+  todayKey,
+  week,
+  mine,
+  onYm,
+  onPickDay,
+  onPickWeek,
+  compact,
+}: {
+  ym: string;
+  todayKey: string;
+  /** Montag der gezeigten Woche: ihre Zeile ist markiert */
+  week: string;
+  mine: boolean;
+  onYm: (ym: string) => void;
+  onPickDay?: (key: string) => void;
+  onPickWeek?: (monday: string) => void;
+  compact?: boolean;
+}) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const fmtLocale = dateLocale(locale);
+  const grid = useMemo(() => monthGrid(ym), [ym]);
+  const first = addDays(todayKey, -30);
+  const last = addDays(todayKey, 365);
+  const q = useUpcoming(dayStartIso(grid[0]), dayStartIso(addDays(grid[grid.length - 1], 1)));
+  const days = useMemo(() => byDay(mine ? q.data.filter(isMyOccurrence) : q.data), [q.data, mine]);
+  const weekdays = grid.slice(0, 7).map((k) => dayParts(`${k}T12:00:00.000Z`, fmtLocale).weekdayShort);
+  const cell = compact ? 30 : 42;
+  return (
+    <View testID="month-sheet" style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Text testID="month-sheet-title" accessibilityRole="header" style={{ flex: 1, fontFamily: FAMILY.display, fontSize: compact ? FS.lg : FS.xl, color: t.text }}>
+          {fmtMonth(ym, fmtLocale)}
+        </Text>
+        <IconButton testID="month-sheet-prev" icon={ChevronLeft} size={18} label={tr('calendar.previousMonth')} disabled={monthsBetween(first.slice(0, 7), ym) <= 0} onPress={() => onYm(addMonths(ym, -1))} />
+        <IconButton testID="month-sheet-next" icon={ChevronRight} size={18} label={tr('calendar.nextMonth')} disabled={monthsBetween(ym, last.slice(0, 7)) <= 0} onPress={() => onYm(addMonths(ym, 1))} />
+      </View>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.gridRow}>
+        <Text style={[styles.kwHead, { color: t.faint }]}>{tr('calendar.weekNav.kwShort')}</Text>
+        {weekdays.map((w) => (
+          <Text key={w} style={{ flex: 1, textAlign: 'center', fontSize: FS.xs, fontWeight: '700', color: t.muted }}>
+            {w}
+          </Text>
+        ))}
+      </View>
+      {Array.from({ length: grid.length / 7 }, (_, w) => {
+        const row = grid.slice(w * 7, w * 7 + 7);
+        const monday = row[0];
+        const shown = monday === week;
+        const outside = row[6] < first || monday > last;
+        const cells = row.map((key) => {
+          const inMonth = key.slice(0, 7) === ym;
+          const today = key === todayKey;
+          const off = key < first || key > last;
+          const items = days.get(key) ?? [];
+          const colors = [...new Set(items.map((o) => colorOf(o, t)))].slice(0, 3);
+          const fg = today ? t.onPrimary : off ? t.faint : inMonth ? t.text : t.muted;
+          const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
+          const body = (
+            <>
+              <View style={[styles.num, { width: cell - 6, height: compact ? 22 : 28 }, today && { backgroundColor: t.primary }]}>
+                <Text style={{ fontSize: compact ? FS.sm - 1 : FS.md - 1, fontWeight: today ? '700' : '500', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
+              </View>
+              <View style={styles.dots}>
+                {colors.map((c) => (
+                  <View key={c} style={[styles.dotSmall, { backgroundColor: c }]} />
+                ))}
+              </View>
+            </>
+          );
+          if (!onPickDay)
+            return (
+              <View key={key} style={[styles.cell, { minHeight: cell }]}>
+                {body}
+              </View>
+            );
+          return (
+            <Pressable
+              key={key}
+              testID={`jump-day-${key}`}
+              accessibilityRole="button"
+              accessibilityLabel={tr('calendar.home.dayA11y', { weekday: p.weekday, day: p.day, month: p.month })}
+              disabled={off}
+              onPress={() => onPickDay(key)}
+              style={(s) => [styles.cell, { minHeight: cell }, ...pressed(t)(s as never)]}
+            >
+              {body}
+            </Pressable>
+          );
+        });
+        const kw = <Text style={[styles.kwHead, { color: shown ? accentText(t) : t.faint, fontWeight: '700' }]}>{isoWeek(monday).week}</Text>;
+        const rowStyle = [styles.gridRow, styles.weekRow, shown && { backgroundColor: t.surface2, borderColor: accentText(t) }];
+        if (onPickWeek)
+          return (
+            <Pressable
+              key={monday}
+              testID={`mini-week-${monday}`}
+              accessibilityRole="button"
+              accessibilityLabel={tr('calendar.weekNav.weekOf', { week: isoWeek(monday).week })}
+              accessibilityState={{ selected: shown, disabled: outside }}
+              disabled={outside}
+              onPress={() => onPickWeek(monday)}
+              style={(s) => [...rowStyle, (s as { hovered?: boolean }).hovered && !shown && { backgroundColor: t.surface2 }, ...pressed(t)(s as never)]}
+            >
+              {kw}
+              {cells}
+            </Pressable>
+          );
+        return (
+          <View key={monday} style={rowStyle}>
+            {kw}
+            {cells}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Blatt zum Springen (Handy): Monat mit Kalenderwochen und Abkürzungen. Die Wahl schließt das Blatt. */
+export function JumpSheet({ todayKey, monday, mine, onPick, onClose }: { todayKey: string; monday: string; mine: boolean; onPick: (key: string) => void; onClose: () => void }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const insets = useSafeAreaInsets();
+  const [ym, setYm] = useState(weekMonth(monday));
+  const nextMonday = addDays(mondayOf(todayKey), 7);
+  // Nächster Samstag: ab heute, an einem Samstag der in einer Woche
+  const sat = addDays(todayKey, ((5 - ((new Date(`${todayKey}T12:00:00Z`).getUTCDay() + 6) % 7) + 7) % 7) || 7);
+  const quick: { key: string; label: string; to: string }[] = [
+    { key: 'today', label: tr('calendar.today'), to: todayKey },
+    { key: 'next-week', label: tr('calendar.nextWeek'), to: nextMonday },
+    { key: 'saturday', label: tr('calendar.weekNav.nextSaturday'), to: sat },
+    { key: 'four-weeks', label: tr('calendar.weekNav.inFourWeeks'), to: addDays(todayKey, 28) },
+  ];
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
+      <View testID="jump-sheet" style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Text accessibilityRole="header" style={[FONT.heading, { flex: 1, fontSize: FS.xl, color: t.text }]}>
+              {tr('calendar.weekNav.jump')}
+            </Text>
+            <IconButton testID="jump-sheet-close" icon={X} label={tr('common.close')} onPress={onClose} />
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {quick.map((c) => (
+              <Chip key={c.key} testID={`jump-${c.key}`} label={c.label} onPress={() => onPick(c.to)} />
+            ))}
+          </View>
+          <MonthSheetGrid ym={ym} todayKey={todayKey} week={monday} mine={mine} onYm={setYm} onPickDay={onPick} />
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------- Desktop
+
+/** Monatsblatt der Seitenleiste: folgt der gezeigten Woche, eine Zeile wählt ihre Woche. */
+export function MiniMonth({ todayKey, monday, mine, onPickWeek }: { todayKey: string; monday: string; mine: boolean; onPickWeek: (monday: string) => void }) {
+  const [ym, setYm] = useState(weekMonth(monday));
+  useEffect(() => setYm(weekMonth(monday)), [monday]);
+  return <MonthSheetGrid compact ym={ym} todayKey={todayKey} week={monday} mine={mine} onYm={setYm} onPickWeek={onPickWeek} />;
+}
+
+/**
+ * Tastatur und Trackpad im Web: ← → wechseln die Woche, T springt auf heute; nicht beim Schreiben und nicht mit
+ * Strg/Alt/Cmd. Wischen mit zwei Fingern zur Seite sammelt die Bewegung und wechselt einmal, dann kurz Pause.
+ */
+export function useWeekKeys(target: { current: unknown }, step: (dir: -1 | 1) => void, today: () => void) {
+  const latest = useRef({ step, today });
+  latest.current = { step, today };
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || el?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName ?? '')) return;
+      if (e.key === 'ArrowLeft') latest.current.step(-1);
+      else if (e.key === 'ArrowRight') latest.current.step(1);
+      else if (e.key === 't' || e.key === 'T') latest.current.today();
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey);
+    const node = target.current as HTMLElement | null;
+    let sum = 0;
+    let locked = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      const now = Date.now();
+      if (now < locked) return;
+      sum += e.deltaX;
+      if (Math.abs(sum) < 80) return;
+      latest.current.step(sum > 0 ? 1 : -1);
+      sum = 0;
+      locked = now + 500;
+    };
+    node?.addEventListener?.('wheel', onWheel, { passive: true });
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      node?.removeEventListener?.('wheel', onWheel);
+    };
+  }, [target]);
+}
+
+/** Die Spalten gleiten in die Richtung, in die man blättert (ohne bei „Bewegung reduzieren“). */
+export function useSlide(offset: number): { style: object } {
+  const reduce = useReduceMotion();
+  const v = useRef(new Animated.Value(0)).current;
+  const prev = useRef(offset);
+  useLayoutEffect(() => {
+    const dir = Math.sign(offset - prev.current);
+    prev.current = offset;
+    if (!dir || reduce) return;
+    v.setValue(dir);
+    Animated.timing(v, { toValue: 0, duration: 200, useNativeDriver: NATIVE }).start();
+  }, [offset, reduce, v]);
+  return {
+    style: {
+      opacity: v.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.2, 1, 0.2] }),
+      transform: [{ translateX: v.interpolate({ inputRange: [-1, 0, 1], outputRange: [-48, 0, 48] }) }],
+    },
+  };
+}
+
+export function Legend({ rows }: { rows: { id: string; name: string; color: string | null }[] }) {
+  const t = useTheme();
+  if (!rows.length) return null;
+  return (
+    <View testID="week-legend" style={{ gap: 6 }}>
+      {rows.map((g) => (
+        <View key={g.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={[styles.legendSq, { backgroundColor: HEX.test(g.color ?? '') ? (g.color as string) : t.primary }]} />
+          <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm, color: t.text }}>
+            {g.name}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  jump: { flexDirection: 'row', alignItems: 'baseline', gap: 6, minHeight: 40, paddingVertical: 6, paddingRight: 6, borderRadius: RADIUS },
+  stripWeek: { flexDirection: 'row', gap: 4 },
+  stripDay: { flex: 1, minWidth: 0, height: 64, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  dots: { flexDirection: 'row', gap: 3, height: 6, justifyContent: 'center' },
+  dot: { width: 6, height: 6, borderRadius: 1 },
+  dotSmall: { width: 4, height: 4, borderRadius: 1 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
+  sheet: { borderTopLeftRadius: RADIUS * 2, borderTopRightRadius: RADIUS * 2, width: '100%', maxWidth: 560, alignSelf: 'center', maxHeight: '90%' },
+  gridRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  weekRow: { borderRadius: RADIUS, borderWidth: 1, borderColor: 'transparent' },
+  kwHead: { width: 26, textAlign: 'center', fontSize: FS.xs, fontVariant: ['tabular-nums'] },
+  cell: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: RADIUS, paddingVertical: 2 },
+  num: { alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS },
+  legendSq: { width: 10, height: 10, borderRadius: 2 },
+});

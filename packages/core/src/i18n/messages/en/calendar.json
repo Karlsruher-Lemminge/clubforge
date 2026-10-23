@@ -241,6 +241,18 @@
   "sheetOffline": "You are offline: the request to join is sent once you are back online; after that the {events} show up.",
   "seeAllGroups": "View all {groups}",
   "notVisible": "{thisAcc} does not exist (for you). {events} of {aGen} are visible only to their {members}; after you join they show up here.",
+  "weekNav": {
+    "jump": "Jump to a date",
+    "kw": "Week {week}",
+    "kwShort": "Wk",
+    "kwYear": "Week {week}, {year}",
+    "thisWeek": "this week",
+    "free": "Nothing planned",
+    "nextSaturday": "Next Saturday",
+    "inFourWeeks": "In 4 weeks",
+    "weekOf": "Show week {week}",
+    "keys": "← → change the week, T jumps to today, two-finger swipe works too"
+  },
   "home": {
     "nextStart": "Your next start, {when}",
     "upNext": "Up next, {when}",
@@ -260,8 +272,6 @@
       "one": "{count} {one}",
       "other": "{count} {other}"
     },
-    "onlyDay": "Only {day}",
-    "showAllDays": "Show all days",
     "emptyDay": "There is {none} on this day.",
     "tomorrowWithDay": "Tomorrow, {day}",
     "until": "until {time}"

@@ -15,7 +15,7 @@
  */
 import { avatarColor, type CommitmentStatus, contrast, statusLabel } from '@clubforge/core';
 import { router } from 'expo-router';
-import { Children, createContext, Fragment, isValidElement, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { Children, createContext, Fragment, isValidElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -166,12 +166,34 @@ export function KeyboardSafe({ children, style, testID }: { children: ReactNode;
   );
 }
 
-export function Screen({ children, scroll = true, testID }: { children: ReactNode; scroll?: boolean; testID?: string }) {
+/**
+ * Scrollt die Seite so, dass der Abschnitt oben steht (Kalender: Tipp auf einen Tag der Wochenleiste). Im Web über das
+ * DOM, nativ relativ zum Inhalt der ScrollView gemessen; ohne beides passiert nichts.
+ */
+export const ScreenScroll = createContext<(node: View | null) => void>(() => undefined);
+
+/** `wide`: breiter als der Lesesatz, für Raster mit Seitenleiste (Woche und Monat im Kalender am Desktop). */
+export function Screen({ children, scroll = true, testID, wide }: { children: ReactNode; scroll?: boolean; testID?: string; wide?: boolean }) {
   const t = useTheme();
-  const inner = <View style={styles.inner}>{children}</View>;
+  const ref = useRef<ScrollView>(null);
+  const scrollTo = useCallback((node: View | null) => {
+    if (!node) return;
+    if (Platform.OS === 'web') {
+      (node as unknown as { scrollIntoView?: (o: object) => void }).scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+      return;
+    }
+    const inner = (ref.current as unknown as { getInnerViewNode?: () => number } | null)?.getInnerViewNode?.();
+    if (inner == null) return;
+    node.measureLayout(
+      inner,
+      (_x, y) => ref.current?.scrollTo({ y: Math.max(0, y - 8), animated: true }),
+      () => undefined,
+    );
+  }, []);
+  const inner = <View style={[styles.inner, wide && { maxWidth: 1320 }]}>{children}</View>;
   return scroll ? (
-    <ScrollView testID={testID} style={{ backgroundColor: t.bg }} contentContainerStyle={styles.scroll} {...KEYBOARD_SCROLL}>
-      {inner}
+    <ScrollView ref={ref} testID={testID} style={{ backgroundColor: t.bg }} contentContainerStyle={styles.scroll} {...KEYBOARD_SCROLL}>
+      <ScreenScroll.Provider value={scrollTo}>{inner}</ScreenScroll.Provider>
     </ScrollView>
   ) : (
     <View testID={testID} style={[styles.fill, { backgroundColor: t.bg }]}>

@@ -8,9 +8,12 @@ import { openApp } from './helpers';
  */
 test('Kalender: Monatsansicht zeigt die Termine eines Tages und blättert', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
-  // erster Tag mit Terminen aus der Liste
+  // erster Tag mit Terminen aus der Liste (Tage der Woche ohne Termin stehen dort als „Nichts geplant“)
   await expect(page.locator('[data-testid^="occ-"]').first()).toBeVisible();
-  const ids = await page.locator('[data-testid^="day-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!));
+  const ids = await page
+    .locator('[data-testid^="day-"]')
+    .filter({ has: page.locator('[data-testid^="occ-"]') })
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!));
   const key = ids.find((i) => /^day-\d{4}-\d{2}-\d{2}$/.test(i))!.slice(4);
 
   await page.getByTestId('mode-month').click();

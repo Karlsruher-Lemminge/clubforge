@@ -45,6 +45,11 @@ Es gibt weiterhin nur eine App und ein Server-Image.
   für `#021934` genau dessen Töne). Im Hellen gelten feste helle Flächen, Kopf und Reiterleiste in der Kopffarbe.
 - Kalender: Karte „Dein nächster Start“, Wochenleiste, Liste nach Tagen; Termin anlegen mit Vorlagen aus den
   **eigenen** früheren Terminen; Neuer Chat mit den Personen, mit denen man am häufigsten schreibt.
+- Wochenwechsel (Entwurf „Wochenwechsel“): Die Wochenleiste lässt sich wischen (und mit Pfeilen blättern), Grenzen wie
+  das Sync-Fenster (−30 Tage … +12 Monate). „Monat KW“ öffnet ein Blatt zum Springen mit Abkürzungen, „Heute“ erscheint
+  nur abseits der laufenden Woche. Ein Tipp auf einen Tag scrollt die Liste dorthin statt zu filtern; Tage der Woche
+  ohne Termin stehen als „Nichts geplant“ da. Am Desktop: Zeitraum als Titel mit KW, Pfeile und „Heute“ als Gruppe,
+  Monatsblatt mit wählbaren Wochen, ← → und T, Wischen mit zwei Fingern.
 
 ## 2. Vereinsseite (Verwaltung › Verein › Marke)
 
@@ -109,3 +114,4 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
 | 0.2 | 2026-10-16 | Entscheidungen: Schrift der Lemminge nur in deren Marke, fünf Voreinstellungen, nur pro Gerät |
 | 0.3 | 2026-10-23 | Entwurf „Startblock“ als ein Aufbau für alle; Achsen und Voreinstellungen entfallen; Schriftpaar und Farbschema (sperrbar) in der Marke; „Gut lesbar“ als einzige persönliche Lese-Einstellung neben hell/dunkel; clubforge-Farben als Standard des Produkts |
 | 0.4 | 2026-10-23 | Farbschema `choice` mit Start des Vereins (F-DAR-02 AK4): „Wie der Verein“ als Vorgabe der Person |
+| 0.5 | 2026-10-23 | Wochenwechsel im Kalender (Handy und Desktop); Tipp auf einen Tag scrollt statt zu filtern |
