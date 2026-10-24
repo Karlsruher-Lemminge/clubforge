@@ -260,7 +260,7 @@ export function ChannelNews({ rudelId }: { rudelId: string }) {
       <View style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <IconButton testID="channel-news-hide" icon={X} size={18} label={tr('news.channelHide')} onPress={hide} />
         {data.length > 1 ? (
-          <Pressable testID="channel-news-all" accessibilityRole="link" onPress={() => router.push(`/neuigkeiten?rudel=${rudelId}`)} hitSlop={8}>
+          <Pressable testID="channel-news-all" accessibilityRole="link" onPress={() => router.push(`/neuigkeiten?rudel=${rudelId}`)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' }}>
             <Text style={{ fontSize: FS.sm, fontWeight: '700', color: accentText(t) }}>{tr('news.channelMore', { count: data.length })}</Text>
           </Pressable>
         ) : null}

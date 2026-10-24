@@ -208,6 +208,7 @@ export function Pick({
       style={(s) => [
         {
           minHeight: 44,
+          maxWidth: '100%',
           borderRadius: RADIUS,
           borderWidth: 1,
           paddingHorizontal: 10,
@@ -227,7 +228,7 @@ export function Pick({
       {square ? <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: selected ? t.onPrimary : square }} /> : null}
       {children ?? (
         // Kacheln im Raster (Uhrzeiten, Fristen): große Schrift nur begrenzt, sonst würde „18:30“ zu „18:…“
-        <Text numberOfLines={1} maxFontSizeMultiplier={cols ? CHROME_TEXT_MAX : undefined} style={{ fontSize: FS.md, fontWeight: '700', color: fg, fontVariant: ['tabular-nums'] }}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={cols ? CHROME_TEXT_MAX : undefined} style={{ flexShrink: 1, fontSize: FS.md, fontWeight: '700', color: fg, fontVariant: ['tabular-nums'] }}>
           {label}
         </Text>
       )}

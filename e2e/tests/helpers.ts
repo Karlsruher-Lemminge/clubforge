@@ -160,13 +160,25 @@ export async function layoutProblems(page: Page, minTarget = 44): Promise<string
       const text = (el.getAttribute('aria-label') || (el as HTMLElement).innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40);
       return `${el.getAttribute('role') ?? el.tagName.toLowerCase()}${host ? ` [${host}]` : ''} „${text}“`;
     };
+    // Das innerste Element, das rechts über `edge` hinausragt, nennt die Ursache. Was ein Vorfahr unterhalb von `box`
+    // abschneidet (Wochenleiste, waagerechte Listen), zählt nicht.
+    const culprit = (box: HTMLElement, edge: number) => {
+      const clipped = (c: HTMLElement) => {
+        for (let p = c.parentElement; p && p !== box; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return true;
+        return false;
+      };
+      const c = Array.from(box.querySelectorAll<HTMLElement>('*'))
+        .filter((e) => e.getBoundingClientRect().right > edge + 1 && e.getBoundingClientRect().width > 0 && !clipped(e))
+        .filter((e, _, all) => !all.some((o) => o !== e && e.contains(o)))[0];
+      return c ? `, ragt hinaus: ${label(c)} (${Math.round(c.getBoundingClientRect().width)} px)` : '';
+    };
     const root = document.scrollingElement ?? document.documentElement;
-    if (root.scrollWidth > vw + 1) out.push(`Seite ${root.scrollWidth} px breit bei ${vw} px Fenster`);
+    if (root.scrollWidth > vw + 1) out.push(`Seite ${root.scrollWidth} px breit bei ${vw} px Fenster${culprit(document.body, vw)}`);
     for (const el of Array.from(document.body.querySelectorAll<HTMLElement>('*'))) {
       const cs = getComputedStyle(el);
       const vertical = (cs.overflowY === 'auto' || cs.overflowY === 'scroll') && cs.overflowX === 'hidden';
       if (vertical && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
-        out.push(`waagerecht abgeschnitten in ${label(el)}: Inhalt ${el.scrollWidth} px, Fläche ${el.clientWidth} px`);
+        out.push(`waagerecht abgeschnitten in ${label(el)}: Inhalt ${el.scrollWidth} px, Fläche ${el.clientWidth} px${culprit(el, el.getBoundingClientRect().right)}`);
     }
     const targets =
       'button, a, input:not([type="hidden"]), select, textarea, [role="button"], [role="link"], [role="tab"], [role="radio"], [role="checkbox"], [role="menuitem"], [role="option"]';

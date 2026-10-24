@@ -8,7 +8,7 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 
-import { answer, chatRow, type DeviceOptions, expectLayout, openApp, openChannel, openChats, type Persona, say } from './helpers';
+import { answer, chatRow, type DeviceOptions, expectLayout, openApp, openChannel, openChats, ownerSql, type Persona, say } from './helpers';
 
 test.describe.configure({ timeout: 300_000 });
 test.use({ actionTimeout: 30_000 });
@@ -107,14 +107,21 @@ test('Termin anlegen und zusagen', async ({ browser }) => {
   await expect(t.getByTestId('my-status')).toHaveText('Dabei');
   await tom.check('Termin');
 
-  // Aufräumen: den Termin wieder löschen (einzelner Termin, keine Serie)
   await t.getByTestId('occ-edit').click();
   await expect(t.getByTestId('edit-single')).toBeVisible({ timeout: 30_000 });
   await tom.check('Termin bearbeiten');
-  await t.getByTestId('occ-delete').click();
-  await t.getByTestId('occ-delete-confirm').click();
-  await expect(t.getByTestId('calendar')).toBeVisible();
   await tom.ctx.close();
+  // Aufräumen in der Datenbank: Löschen in der App geht nur ohne Zusagen, und Tom hat eben zugesagt
+  const ids = await ownerSql<{ id: string }>('SELECT id FROM event WHERE title = $1', [title]);
+  for (const { id } of ids)
+    for (const sql of [
+      'DELETE FROM commitment WHERE occurrence_id IN (SELECT id FROM occurrence WHERE event_id = $1)',
+      'DELETE FROM occurrence_stats WHERE id IN (SELECT id FROM occurrence WHERE event_id = $1)',
+      'DELETE FROM occurrence WHERE event_id = $1',
+      'DELETE FROM event_rudel WHERE event_id = $1',
+      'DELETE FROM event WHERE id = $1',
+    ])
+      await ownerSql(sql, [id]).catch(() => undefined);
 });
 
 test('Gruppe, Chat und Mitglied: ab Tablet mit der Liste daneben', async ({ browser }) => {

@@ -286,9 +286,11 @@ export function NavyHeader({
       <View style={styles.navyInner}>
         <View style={styles.navyBar}>
           {onBack ? <IconButton icon={ChevronLeft} label={backText} onPress={onBack} onNavy testID="back" size={24} /> : <View style={{ width: 8 }} />}
-          <View style={{ flex: 1 }} />
-          {actions}
-          {extras}
+          {/* Mit großer Schrift umbrechen statt aus dem Fenster ragen (rechtsbündig unter die erste Zeile) */}
+          <View style={styles.navyActions}>
+            {actions}
+            {extras}
+          </View>
         </View>
         {title || subtitle || children ? (
           <View style={styles.navyBody}>
@@ -343,7 +345,7 @@ export function Section({ title, action, children, testID }: { title?: string; a
       {title || action ? (
         <View style={styles.sectionHead}>
           {title ? (
-            <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text, flex: 1 }}>
+            <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text, flexGrow: 1, flexShrink: 1 }}>
               {title}
             </Text>
           ) : (
@@ -497,7 +499,7 @@ export function Button({
       style={(s) => [styles.button, kind === 'ghost' && styles.ghost, { backgroundColor: bg, borderColor: border }, press(s as never), disabled && { opacity: 0.5 }, style]}
     >
       {Icon ? <Icon size={18} color={fg} strokeWidth={2.5} /> : null}
-      <Text style={{ color: fg, fontWeight: '700', fontSize: FS.md }}>{label}</Text>
+      <Text style={{ color: fg, fontWeight: '700', fontSize: FS.md, flexShrink: 1, textAlign: 'center' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -827,7 +829,7 @@ export function GroupChips({ groups, onNavy, testID }: { groups: { id: string; n
   const t = useTheme();
   if (!groups.length) return null;
   return (
-    <View testID={testID} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 }}>
+    <View testID={testID} style={{ flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, columnGap: 12, rowGap: 4 }}>
       {groups.map((g) => {
         const color = /^#[0-9a-f]{6}$/i.test(g.color ?? '') ? (g.color as string) : t.primary;
         return (
@@ -974,20 +976,21 @@ const styles = StyleSheet.create({
   extras: { flexDirection: 'row', alignItems: 'center', marginRight: -10 },
   navyInner: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 4, paddingBottom: 12 },
   navyBar: { flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: 4 },
+  navyActions: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 4 },
   navyBody: { paddingHorizontal: 12, gap: 8, marginTop: 2 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
+  sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, minHeight: 32 },
   group: { borderRadius: RADIUS, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, minHeight: 56 },
   stripe: { width: 9, height: 9, borderRadius: 2, alignSelf: 'center' },
-  button: { flexDirection: 'row', gap: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
+  button: { maxWidth: '100%', flexDirection: 'row', gap: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
   ghost: { paddingHorizontal: 8 },
   iconButton: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
-  groupChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 20, maxWidth: 260 },
+  groupChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 20, maxWidth: 260, flexShrink: 1 },
   groupDot: { width: 9, height: 9, borderRadius: 2 },
   badge: { minWidth: 20, minHeight: 20, borderRadius: RADIUS, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1 },
   dot: { width: 9, height: 9, borderRadius: 2 },
-  segmented: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  segmented: { flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, gap: 6 },
   segment: { minHeight: 44, minWidth: 64, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   rsvp: { flexDirection: 'row', gap: 6 },
   rsvpButton: { flex: 1, flexDirection: 'row', minHeight: 48, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
