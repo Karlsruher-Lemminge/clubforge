@@ -1,6 +1,6 @@
 # Lemmingbau – Spezifikation, Teil B: Zielarchitektur „local-first“
 
-> Status: **Entwurf v0.11** · Stand: 2026-10-24 · Ergänzt [`SPEC.md`](SPEC.md)
+> Status: **Entwurf v0.12** · Stand: 2026-10-24 · Ergänzt [`SPEC.md`](SPEC.md)
 >
 > Mockup: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>
 >
@@ -241,7 +241,7 @@ Die Instanzen senden verschlüsselten Web Push über das Push-Gateway (SPEC-plat
 
 ### 3.8 Plattformen, Mindestversionen, Entwicklung
 
-- **Mindestversionen** (Empfehlung, Entscheidung B7): **iOS 16** und **Android 10** (API 29), soweit das eingesetzte Expo SDK das unterstützt. Web wie SPEC.md NF-COMP-01; Push im Web auf iOS weiterhin nur als installierte PWA.
+- **Mindestversionen** (Entscheidung B7, entschieden): **iOS/iPadOS 16.4** und **Android 10** (API 29). Die iOS-Grenze gibt das Expo SDK vor (`expo-modules-core` in SDK 57: 16.4; React Native 0.86 allein bräuchte 15.1) und kann mit jedem SDK-Update steigen; vor einem SDK-Update prüfen ([`docs/versionen.md`](../../versionen.md)). Android legt das Projekt selbst fest (`expo-build-properties`, `minSdkVersion` 29; Standard von Expo wäre API 24). Abgedeckt sind iPhone 8/X und neuer sowie iPads ab der 5. Generation, Air 3, mini 5 und alle iPad Pro, sofern auf 16.4 aktualisiert. Web wie SPEC.md NF-COMP-01; Push im Web auf iOS weiterhin nur als installierte PWA.
 - In B ersetzt die Store-App die Installationsanleitung der PWA: F-AUTH-04 AK4 fragt nativ nach der Mitteilungs-Erlaubnis, F-AUTH-05 gilt nur noch für das Web.
 - **Entwicklung**: Expo Go reicht nicht, weil PowerSync (OP-SQLite), MapLibre und das Push-Modul nativen Code brauchen. Es wird mit **Development Builds** (`expo-dev-client`) gearbeitet. `ios/` und `android/` entstehen beim Build aus der Konfiguration (`expo prebuild`) und werden nicht eingecheckt.
 - **Hardware**: Android-Emulator und Web laufen auf jedem Rechner. iOS-Simulator, Xcode und die Arbeit an der Notification Service Extension brauchen einen **Mac**; mindestens eine Person im Team braucht deshalb einen. Ohne Mac geht iOS nur auf einem echten iPhone mit einem Development Build aus der Expo-Cloud (EAS); das Gerät muss im Apple-Konto des Vereins registriert sein.
@@ -700,7 +700,7 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 | B4 | EAS (Expo-Cloud-Builds, kostenpflichtig ab gewisser Nutzung) oder eigene Builds in GitHub Actions | anfangs EAS Free bzw. Starter, später bei Bedarf eigene Builds |
 | B5 | Wer betreut die Store-Konten (Apple und Google, Zugang des Vereins, 2 Personen) | Vorstand benennen |
 | B6 | Admin-Bereich (F-ADM) in allen Apps oder zunächst nur im Web | **zunächst nur im Web**; Rudel-Admin-Funktionen (Mitglieder, Beitrittsanfragen, Meldungen im eigenen Rudel) auch in den Apps |
-| B7 | Mindestversionen der Apps | iOS 16, Android 10 (API 29), im Spike gegen das Expo SDK prüfen |
+| B7 | Mindestversionen der Apps | **entschieden: iOS/iPadOS 16.4, Android 10 (API 29)** nach § 3.8; iOS folgt dem Expo SDK (`expo-modules-core`), Android über `expo-build-properties` |
 | B8 | PowerSync *Sync Rules* oder die neueren *Sync Streams* | **Sync Streams** (`edition: 3`) mit Zielgruppen-Spalten nach § 2.3; im Spike umgesetzt, Contract-Test grün, 12–57 Buckets pro Person |
 | B9 | Umsetzung der Push-Entschlüsselung | eigenes Expo-Modul nach § 3.6; Fallback: neutraler Platzhalter ohne Inhalt, bis das Modul fertig ist |
 
@@ -710,6 +710,7 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.12 | 2026-10-24 | B7 entschieden (§ 3.8, § 14): iOS/iPadOS 16.4 (Vorgabe von `expo-modules-core` in Expo SDK 57) statt iOS 16, Android 10 (API 29) |
 | 0.11 | 2026-10-24 | Semantische Suche wie umgesetzt (§ 6.2, § 4.2, § 9.1): Vektoren über eine Trigger-Schlange statt über den Outbox-Consumer, eigener Dienst mit TEI-Schnittstelle statt TEI, je Verein abschaltbar, Ausweichen auf die Stichwortsuche nach 2 s |
 | 0.10 | 2026-10-24 | § 13 gekürzt |
 | 0.9 | 2026-10-15 | Ereignis-Katalog (§ 4.6): `NewsPublishFailed`, `NewsDeleted` |

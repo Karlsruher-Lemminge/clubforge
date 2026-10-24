@@ -51,6 +51,18 @@ Jeder Verein betreibt seinen Server selbst und aktualisiert ihn zu eigener Zeit;
 - Migrationen laufen beim Start des Servers vorwärts; ein Zurück auf ältere Versionen ist nur über die Downgrade-Skripte
   der Migrationen möglich und gehört in die Release-Notes, wenn es nötig ist.
 
+## Mindestversionen der Geräte
+
+Die nativen Apps laufen ab **iOS/iPadOS 16.4** und **Android 10 (API 29)** (SPEC-v2 § 3.8, Entscheidung B7).
+
+- **iOS** gibt das Expo SDK vor: `expo-modules-core` setzt in SDK 57 `s.platforms :ios => '16.4'`
+  (`node_modules/expo-modules-core/ExpoModulesCore.podspec`); React Native allein bräuchte weniger. Die Grenze kann mit
+  jedem SDK-Update steigen. **Vor einem SDK-Update prüfen**, was das neue `expo-modules-core` verlangt, und dann
+  `ios.deploymentTarget` in `apps/mobile/app.config.ts`, SPEC-v2 § 3.8 und das CHANGELOG anpassen. Ein Anheben ist für
+  Mitglieder auf älteren Geräten eine nutzersichtbare Änderung und gehört deutlich in die Release-Notes.
+- **Android** legt das Projekt selbst fest (`expo-build-properties`, `android.minSdkVersion` in `app.config.ts`); der
+  Standard von Expo wäre niedriger. Auch hier beim SDK-Update prüfen, ob das SDK mehr verlangt.
+
 ## Release-Ablauf
 
 1. Sicherstellen, dass `main` grün ist (CI).
