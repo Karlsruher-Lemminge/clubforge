@@ -4,6 +4,7 @@ Bedeutung dazu (F-SRCH-02, `embeddings.py`), je Art mit dem Volltext zusammengef
 
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC
 from typing import Literal
 
@@ -17,6 +18,8 @@ from .config import settings
 from .db import tx
 
 router = APIRouter(prefix="/api/v1")
+# Bedeutung in eigener Verbindung neben dem Volltext: beide brauchen etwa gleich lang, nacheinander lag p95 über 300 ms
+_SEMANTIC = ThreadPoolExecutor(max_workers=4, thread_name_prefix="search-semantic")
 
 
 class Hit(BaseModel):
@@ -189,6 +192,11 @@ def _semantic(conn, vec: list[float], limit: int, on: dict[str, bool]) -> dict[s
     return out
 
 
+def _semantic_tx(member_id, vec: list[float], limit: int, on: dict[str, bool]) -> dict[str, list]:
+    with tx(member_id) as conn:  # eigener RLS-Kontext derselben Person
+        return _semantic(conn, vec, limit, on)
+
+
 def _files(conn, plain: str, limit: int) -> list:
     """Dateien (F-SRCH-01 AK2): Name des Anhangs, dazu der Besitzer als Kontext und Sprungziel. Profilbilder nicht;
     Strecken zählen zum Termin und kommen hier als GPX-Datei. Gesucht wird nach Wortteilen („plan“ findet
@@ -257,9 +265,10 @@ def search(member_id, q: str, limit: int = 20, types: set[str] | None = None,
         mods = club_config.modules(cfg)
         on = {"event": "event" in want, "message": "message" in want, "news": mods["news"] and "news" in want,
               "ride": mods["rides"] and "ride" in want, "file": mods["attachments"] and "file" in want}
+        sem_job = _SEMANTIC.submit(_semantic_tx, member_id, vec, limit, on) if vec is not None else None
         lex = _lexical(conn, fuzzy, terms, limit, on)
-        sem = _semantic(conn, vec, limit, on) if vec is not None else {}
         files = _files(conn, plain, limit) if on["file"] else []
+    sem = sem_job.result() if sem_job is not None else {}
     hits: list[Hit] = []
     wanted = terms.split()
     for kind in ("event", "news", "message", "ride"):
