@@ -26,6 +26,7 @@
   "similar": "ähnlich",
   "similarHint": "Gefunden nach Bedeutung, das Wort selbst kommt nicht vor",
   "more": "Alle {count}",
+  "loadMore": "Weitere laden",
   "rideBy": "{driver} fährt, {day} {time}",
   "rideFrom": "ab {point}",
   "rideTo": "zu {event}",

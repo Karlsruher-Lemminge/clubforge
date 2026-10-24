@@ -32,6 +32,11 @@ test('Suche: bester Treffer, Nachrichten mit Person und Kanal, „Alle N“', as
   await page.getByTestId('search-more-message').first().click();
   await expect.poll(() => messages.count(), { timeout: 30_000 }).toBeGreaterThan(before);
   await expect(page.locator('[data-testid="search-group-event"], [data-testid="search-server-event"]')).toHaveCount(0);
+  // Viele Treffer: die Zahl endet auf „+“ statt eine Grenze als Gesamtzahl zu zeigen, „Weitere laden“ holt mehr
+  await expect(page.getByTestId('search-tab-message')).toContainText('+');
+  const shown = await messages.count();
+  await page.getByTestId('search-load-more').click();
+  await expect.poll(() => messages.count(), { timeout: 30_000 }).toBeGreaterThan(shown);
   await ctx.close();
 });
 

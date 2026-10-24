@@ -18,6 +18,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Suche genauer:** Bei mehreren Wörtern findet die Suche nur noch, was alle enthält („baden marathon“ also nicht mehr
   alles mit „baden“ oder „marathon“), wie schon die Suche auf dem Gerät. Tippfehler gleicht sie nur noch aus, wenn es
   keine genauen Treffer gibt, und erst ab sechs Buchstaben.
+- **Mehr Suchergebnisse:** Statt einer festen Grenze von 20 je Art lädt „Weitere laden“ die nächsten nach (bis 100).
+  Wo eine Zahl nur eine Grenze ist, steht sie als „20+“ statt als Gesamtzahl.
 - **Karte am Ort:** Die kleine Karte zeigt mehr Umgebung und öffnet sich zum Zoomen und Verschieben im Vollbild.
 
 ### Behoben

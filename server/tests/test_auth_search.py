@@ -246,3 +246,16 @@ def test_end_session_url(monkeypatch):
     monkeypatch.setattr(auth, "discovery", lambda: {})
     assert auth.end_session_url("hint.jwt.token") is None
 
+
+def test_limit_grows_up_to_max(client):
+    """„Weitere laden“ hebt `limit` in Schritten an; mehr als `MAX_LIMIT` je Art gibt es nicht."""
+    t = token_for(PERSONAS["mia"])
+
+    def n(limit: int) -> int:
+        r = client.get("/api/v1/search", params={"q": "Kontrollwort", "types": "message", "limit": limit},
+                       headers={"Authorization": f"Bearer {t}"}).json()
+        return len([h for h in r["hits"] if h["match"] != "meaning"])
+
+    assert n(20) == 20 and 20 < n(40) <= 40
+    assert n(1000) <= search.MAX_LIMIT
+

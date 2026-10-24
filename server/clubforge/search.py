@@ -444,6 +444,10 @@ def _by_date(hits: list[Hit]) -> list[Hit]:
     return coming + past + [h for h in hits if not h.at]
 
 
+# Höchstens so viele Treffer je Art; die App lädt in Schritten von 20 nach („Weitere laden“)
+MAX_LIMIT = 100
+
+
 @router.get("/search")
 def get_search(p: CurrentPrincipal, q: str, limit: int = 20, types: str | None = None,
                start: Annotated[date | None, Query(alias="from")] = None,
@@ -452,7 +456,7 @@ def get_search(p: CurrentPrincipal, q: str, limit: int = 20, types: str | None =
                sort: Literal["best", "date"] = "best") -> SearchOut:
     """`from`/`to` sind Kalendertage im Verein (beide eingeschlossen), `author` die Person, `rudel` die Gruppe."""
     t0 = time.perf_counter()
-    hits, semantic = search(p.member_id, q, min(limit, 50), set(types.split(",")) if types else None,
+    hits, semantic = search(p.member_id, q, min(limit, MAX_LIMIT), set(types.split(",")) if types else None,
                             filters=Filters.of(start, end, author, rudel, sort))
     terms = expand(_terms(q), club_config.synonyms(club_config.cached())).split() if hits else []
     return SearchOut(query=q, took_ms=round((time.perf_counter() - t0) * 1000, 1), hits=hits, semantic=semantic,

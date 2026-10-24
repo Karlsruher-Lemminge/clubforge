@@ -91,6 +91,11 @@ const ORDER: Kind[] = ['event', 'ride', 'message', 'news', 'file', 'person', 'ru
 const SERVER: Kind[] = ['event', 'message', 'news', 'ride', 'file'];
 /** So viele Treffer je Art stehen unter „Alle“; „Alle N“ öffnet die Art. */
 const PREVIEW = 3;
+/** Treffer je Art vom Server und Schritt für „Weitere laden“; mehr als `SERVER_MAX` gibt der Server nicht her. */
+const SERVER_PAGE = 20;
+const SERVER_MAX = 100;
+/** Grenzen der Suche auf dem Gerät (`Q_LOCAL_SEARCH_*`): wer sie erreicht, hat vielleicht mehr (Personen: 20 gezeigt). */
+const LOCAL_CAP: Partial<Record<Kind, number>> = { event: 300, message: 50, news: 30 };
 const HEX = /^#[0-9a-f]{6}$/i;
 
 type Item = { kind: Kind; key: string } & ({ hit: Hit } | { person: DirectoryRow } | { rudel: RudelRow });
@@ -608,6 +613,8 @@ export default function Search() {
   const [focused, setFocused] = useState(false);
   const [sheet, setSheet] = useState<'range' | 'group' | 'person' | null>(null);
   const [sel, setSel] = useState<string | null>(null);
+  // Treffer je Art vom Server; „Weitere laden“ hebt sie in Schritten an, ein neuer Begriff oder Filter beginnt von vorn
+  const [limit, setLimit] = useState(SERVER_PAGE);
   const term = q.trim();
   const active = term.length >= 2;
   const byDate = filters.sort === 'date';
@@ -632,6 +639,7 @@ export default function Search() {
     return () => clearTimeout(id);
   }, [q, tab, filters, byDate]);
 
+  useEffect(() => setLimit(SERVER_PAGE), [term, serverKey]);
   useEffect(() => {
     if (term.length < 2) {
       setHits([]);
@@ -641,7 +649,7 @@ export default function Search() {
     // Bis die Antwort da ist „sucht …“, nicht schon „Nichts gefunden“; veraltete Antworten verwerfen
     let live = true;
     setSearching(true);
-    const qs = Object.entries({ q, ...filterParams(filters) })
+    const qs = Object.entries({ q, ...filterParams(filters), ...(limit > SERVER_PAGE ? { limit: String(limit) } : {}) })
       .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
       .join('&');
     const id = setTimeout(() => {
@@ -660,7 +668,7 @@ export default function Search() {
       live = false;
       clearTimeout(id);
     };
-  }, [q, term, auth, serverKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, term, auth, serverKey, limit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const localWords = useMemo(() => searchWords(term).filter((w) => w.length >= 2), [term]);
   // Server ohne `terms` (ältere Version): die eingegebenen Wörter
@@ -745,6 +753,15 @@ export default function Search() {
     rudel: terms.group.other,
   };
   const count = (k: Tab) => (k === 'all' ? items.length : items.filter((r) => r.kind === k).length);
+  // An einer Grenze (Server je Art, Gerät je Abfrage) gibt es vielleicht mehr: dann „20+“ statt einer Zahl, die
+  // vollständig aussieht
+  const serverFull = (k: Kind) => hits.filter((h) => h.type === k).length >= limit;
+  const capped = (k: Tab): boolean =>
+    k === 'all'
+      ? ORDER.some(capped)
+      : serverFull(k) || (k === 'person' ? people.length > 20 : onDevice.filter((h) => h.type === k).length >= (LOCAL_CAP[k] ?? Infinity));
+  const countText = (k: Tab) => `${count(k)}${capped(k) ? '+' : ''}`;
+  const canLoadMore = tab !== 'all' && tab !== 'person' && tab !== 'rudel' && serverFull(tab) && limit < SERVER_MAX && !offline;
   const inTab = (it: Item) => tab === 'all' || tab === it.kind;
   const groupsOf = (list: Item[]) =>
     ORDER.filter((k) => tab === 'all' || tab === k)
@@ -851,7 +868,7 @@ export default function Search() {
   const tabOptions = TABS.filter((k) => k === 'all' || count(k) > 0 || tab === k).map((k) => ({
     key: k,
     testID: `search-tab-${k}`,
-    label: tr('search.tabCount', { label: k === 'all' ? tr('search.all') : label[k], count: count(k) }),
+    label: tr('search.tabCount', { label: k === 'all' ? tr('search.all') : label[k], count: countText(k) }),
   }));
   const rows = (list: Item[]) =>
     list.map((it) => (
@@ -867,7 +884,7 @@ export default function Search() {
         </Text>
         {tab === 'all' && count(g.k) > g.items.length ? (
           <Pressable testID={`search-more-${g.k}`} accessibilityRole="button" onPress={() => setTab(g.k)} hitSlop={8} style={(s) => [s.pressed && { opacity: 0.7 }]}>
-            <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: accentText(t) }}>{tr('search.more', { count: count(g.k) })}</Text>
+            <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: accentText(t) }}>{tr('search.more', { count: countText(g.k) })}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -902,6 +919,17 @@ export default function Search() {
           ) : null}
         </>
       )}
+      {canLoadMore ? (
+        <View style={{ alignItems: 'flex-start', paddingTop: 8 }}>
+          <Button
+            testID="search-load-more"
+            kind="secondary"
+            label={searching ? tr('search.serverRunning') : tr('search.loadMore')}
+            disabled={searching}
+            onPress={() => setLimit((n) => Math.min(SERVER_MAX, n + SERVER_PAGE))}
+          />
+        </View>
+      ) : null}
       {widen ? (
         <View testID="search-widen" style={[styles.widen, { borderColor: t.divider }]}>
           <Text style={{ fontSize: FS.md, fontWeight: '600', color: t.text }}>{tr('search.widen.title')}</Text>
