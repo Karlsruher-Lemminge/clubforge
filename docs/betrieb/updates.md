@@ -46,6 +46,18 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
+## Von 0.4.0 auf 0.4.1
+
+Ein normales `update.sh --version 0.4.1`. Vorher lesen:
+
+- **Migration** `0042` (weggeklickte Hinweise je Person), rein ergänzend; ältere Apps arbeiten weiter.
+- **Sync-Konfiguration geändert** (`member_setting` mit `dismissed_hints`): PowerSync verarbeitet nach dem Neustart
+  alle Daten neu. Bis das fertig ist, zeigen Geräte „synchronisiert …“ statt „aktuell“; im Testverein dauerte das unter
+  einer Minute, bei großen Vereinen auf kleiner Hardware länger.
+- **Neu: ältere Termine online** über `/api/v1/calendar/…` (nur lesen, RLS wie das Kalender-Abo); nichts zu konfigurieren.
+- **Empfohlen danach:** einmal `docker compose run --rm powersync compact` (bei umbenannten Diensten deren Namen). Das
+  räumt überholte Einträge im Sync-Speicher ab; im Testverein lud ein neues Gerät danach 19 statt 60 MB.
+
 ## Von 0.3.0 auf 0.4.0
 
 Ein normales `update.sh --version 0.4.0`. Vorher lesen:

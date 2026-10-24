@@ -8,6 +8,26 @@
   <updated>2026-10-24T12:00:00Z</updated>
   <author><name>clubforge</name></author>
   <entry>
+    <title>clubforge 0.4.1</title>
+    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.4.1</id>
+    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.4.1"/>
+    <updated>2026-10-24T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Hinzugefügt&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Ältere Termine im Kalender:&lt;/strong&gt; Woche, Monat und Liste blättern online bis zum ersten Termin zurück, nicht nur 30 Tage. Was vor dem Abgleich-Zeitraum liegt, kommt vom Server und bleibt nur im Speicher; auf dem Gerät liegen weiterhin nur die letzten 30 Tage und die kommenden 12 Monate. Ein solcher Termin öffnet sich zum Nachlesen, auch aus der Suche; ohne Verbindung sagt der Kalender, dass ältere Termine nur online kommen.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Geändert&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Startseite ruhiger:&lt;/strong&gt; Höchstens drei offene Umfragen, bald endende zuerst; Umfragen ohne Frist fallen nach 30 Tagen heraus (im Chat bleiben sie). Neuigkeiten stehen dort 30 Tage, „Wichtig“ 14 Tage vorn, angeheftete bleiben.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;„Weitere Gruppen entdecken“ bleibt weg:&lt;/strong&gt; Einmal weggeklickt merkt sich der Server den Hinweis je Person, auf allen Geräten und nach neuer Anmeldung.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;„Offline“ ohne Grund:&lt;/strong&gt; Die Web-App zeigte alle paar Minuten kurz „offline“, weil der Abgleich bei jeder Erneuerung der Anmeldung neu verbindet. Jetzt erscheint „offline“ erst, wenn die Verbindung länger als 10 Sekunden fehlt, oder sofort, wenn das Gerät selbst kein Netz hat.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Testdaten „triathlon“:&lt;/strong&gt; Die Testpersonen sind in vielen Gruppen, und Verhaltensregeln und Info-Seite dürfen in der Datei so lang sein wie in der Verwaltung.&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
     <title>clubforge 0.4.0</title>
     <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.4.0</id>
     <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.4.0"/>

@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.4.1] - 2026-10-24
+
 ### Hinzugefügt
 - **Ältere Termine im Kalender:** Woche, Monat und Liste blättern online bis zum ersten Termin zurück, nicht nur
   30 Tage. Was vor dem Abgleich-Zeitraum liegt, kommt vom Server und bleibt nur im Speicher; auf dem Gerät liegen
@@ -680,7 +682,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.4.0...HEAD
+[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/cygnusb/clubforge/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/cygnusb/clubforge/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/cygnusb/clubforge/compare/v0.2.4...v0.3.0
 [0.2.4]: https://github.com/cygnusb/clubforge/compare/v0.2.3...v0.2.4
