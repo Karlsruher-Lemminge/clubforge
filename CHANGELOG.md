@@ -13,6 +13,17 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Neuigkeiten im Kanal der Gruppe:** Über dem Chat steht die angeheftete oder neueste Neuigkeit an die Gruppe der
   letzten 14 Tage als schmale Karte; ein Tipp öffnet sie, „Alle N“ die Neuigkeiten der Gruppe. Weggeklickt bleibt sie
   auf diesem Gerät weg, die nächste Neuigkeit erscheint wieder.
+- **Datenschutzseite aus der Verwaltung:** Vereins-Admins pflegen die Angaben unter Verwaltung › „Datenschutz und
+  Impressum“: Anschrift, Kontakt für Datenschutzfragen, Hosting-Anbieter und Serverstandort, eigene Seiten für
+  Datenschutz, Impressum und Konto löschen (nur https) und eine Ergänzung zum Standardtext je Sprache. Sie gelten sofort
+  für `/datenschutz`, `/konto-loeschen` und die Links in der App; `CF_PRIVACY_CONTACT`, `CF_CLUB_ADDRESS` und
+  `CF_LEGAL_*` sind nur noch Startwerte.
+- **Hinweis, wenn eine Zusage nicht geklappt hat:** Ist der Termin voll, die Anmeldefrist abgelaufen oder der Termin
+  abgesagt, oder landet „Dabei“ auf der Warteliste, kommt eine Benachrichtigung, auch bei offline gesendeten Zusagen:
+  Glocke sofort, Push nach zwei Minuten und nur, wenn der Hinweis in der App nicht gesehen wurde, Mail bei Beginn in
+  weniger als 48 Stunden. In der Ruhezeit nur, wenn der Termin in weniger als 12 Stunden beginnt (#7).
+- **HEIC-Fotos:** Bilder im HEIC-Format, etwa aus der Dateien-App auf dem iPhone, wandelt die App vor dem Hochladen in
+  JPEG um. Kann ein Browser HEIC nicht öffnen, sagt er das, statt mit einem Upload-Fehler abzubrechen.
 - **Info-Mail bei neuer Anmelde-Adresse:** Ändert die Mitgliederquelle die Login-Adresse in Zitadel, bekommt die Person
   eine Mail an die alte und die neue Adresse. So fällt eine Änderung auf, die nicht von ihr selbst kam.
 
@@ -23,6 +34,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   schon ausgewählt (#3).
 
 ### Geändert
+- **Mindestversionen:** Die nativen Apps laufen ab iOS/iPadOS 16.4 und Android 10 (#10, #11).
 - **Datenschutz:** Das Protokoll der Ereignisse (wer wann was geändert hat, Grundlage für Benachrichtigungen und
   Integrationen) wird nach 13 Monaten gelöscht, sobald der Worker es verarbeitet hat. Die Datenschutzseite nennt die
   Frist.

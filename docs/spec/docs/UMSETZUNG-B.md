@@ -38,7 +38,7 @@ Einige Konten haben Wochen Vorlauf und blockieren sonst den Spike. Anders als in
 | V6 | **Hetzner-Projekt** auf den Verein, kleiner Testserver und Object Storage (SPEC.md offener Punkt 1) | Admin | sofort | S1, Staging |
 | V7 | **Domain** für zentrale Dienste: Arbeitstitel `clubforge.org` oder vorläufige Subdomain bis zur Namensentscheidung (SPEC-plattform P1) | Vorstand | sofort | Push-Gateway, Links, Demo |
 | V8 | **GitHub-Organisation** für das Produkt mit zwei Owner:innen (SPEC-plattform § 8) | Owner | sofort | S1 |
-| V9 | **Geräte**: mindestens ein Mac im Team; Projekt-Testgeräte: älteres iPhone mit iOS 16 bzw. der Mindestversion, günstiges Android-Gerät mit Android 10–12 | Team | – | S8, S13, S14 |
+| V9 | **Geräte**: mindestens ein Mac im Team; Projekt-Testgeräte: älteres iPhone mit iOS 16.4, günstiges Android-Gerät mit Android 10–12 | Team | – | S8, S13, S14 |
 | V10 | Google-Workspace-Admin: OAuth-Client für den Google-Login in Zitadel (SPEC.md offener Punkt 5) | GWS-Admin | Tage | Phase 1 (im Spike reichen Testnutzer mit Passwort) |
 | V11 | easyVerein-Lese-Token für Lemmingbau (SPEC.md offener Punkt 6) | Mitgliederverwaltung | Tage | Phase 1 |
 
@@ -210,15 +210,14 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
     (`apps/mobile/.maestro/verein-*.yaml`), außerhalb der CI.
   - Nativer Push über das Push-Gateway (S8, F9, F10). `push.py` kann nur Web Push, es gibt kein `services/push-gateway`
     und kein `expo-notifications`; die Mitteilungs-Erlaubnis fragt nur das Web ab.
-  - Eine Prüfung auf Geräten für Karten (MapLibre Native), Anhänge (Kamera, Mediathek, Dateien) und den Datenexport.
+  - Eine Prüfung auf Geräten für Karten (MapLibre Native), Anhänge (Kamera, Mediathek, Dateien, HEIC-Umwandlung) und
+    den Datenexport.
 - **Hetzner Object Storage**: Anhänge sind nur gegen VaultS3 getestet, noch nicht live gegen Hetzner.
 - **Google-Kalender**: nur gegen ein gemocktes Google getestet.
 - **White-Label-Builds**: Entscheidung offen, ob entfernt oder reine Entwickleroption (SPEC-plattform § 4.5, P7).
   Gebaut wird für Geräte nur die Mehrvereins-App.
 - **Einzelpunkte**:
-  - HEIC aus der Dateien-App.
   - Anmeldung nur per Mail-Code.
-  - Datenschutzseite aus der Info-Seite der Verwaltung statt aus `CF_*`.
 
 
 ---
@@ -278,7 +277,7 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 | B4 | EAS oder eigene Builds | SPEC-v2 § 14 | Ende Spike | offen: EAS-Profile bauen für iOS nur den Simulator, Gerätebuilds entstehen lokal über Xcode |
 | B5 | Wer betreut die Store-Konten | SPEC-v2 § 14 | **vor dem Spike** (V2, V3) | keine Entscheidung dokumentiert |
 | B6 | Admin-Bereich zunächst nur im Web | SPEC-v2 § 14 | Phase 1 | so umgesetzt (`/admin/*`); die Prüfansicht für Gruppen-Admins gibt es auch in der App |
-| B7 | Mindestversionen iOS 16, Android 10 | SPEC-v2 § 14 | Ende Spike | offen: im Projekt nicht festgelegt (Standard von Expo) |
+| B7 | Mindestversionen iOS/iPadOS 16.4, Android 10 (API 29) | SPEC-v2 § 14 | Ende Spike | entschieden (SPEC-v2 0.12): iOS gibt expo-modules-core des Expo SDK vor (SDK 57: 16.4), Android über expo-build-properties (minSdkVersion 29); vor SDK-Updates prüfen (docs/versionen.md) |
 | B8 | Sync Rules oder Sync Streams | SPEC-v2 § 14 | Ende Spike | Sync Streams (ADR 0001) |
 | B9 | Push-Entschlüsselung im Spike oder in Phase 1 | SPEC-v2 § 14 | Ende Spike | offen; nativer Push fehlt noch ganz |
 | P1 | Projektname | SPEC-plattform § 10 | vor Phase 4 (Store) | keine Entscheidung dokumentiert („clubforge“ als Arbeitstitel) |
