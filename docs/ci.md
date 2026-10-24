@@ -7,16 +7,24 @@ Runner wird nichts installiert (Docker, `curl`, `openssl` und `python3` bringt `
 
 | Datei | Auslöser | Inhalt |
 |---|---|---|
-| `.github/workflows/ci.yml` | Push, Pull Request | Jobs `lint`, `app`, `server` (laufen parallel) |
-| `.github/workflows/e2e.yml` | manuell (`workflow_dispatch`), nächtlich 02:17 UTC | Playwright-Suite gegen den vollen Stack |
+| `.github/workflows/ci.yml` | Push auf `main`, Pull Request; nicht für reine Doku, Webseite, E2E-Specs und `*.md` | Job `checks`, danach `app` und `server` (parallel, je nach geändertem Bereich) |
+| `.github/workflows/e2e.yml` | manuell (`workflow_dispatch`), montags 02:17 UTC, wenn sich `main` seit dem letzten grünen Lauf geändert hat | Playwright-Suite gegen den vollen Stack |
+| `.github/ci/changes.sh` | `checks` | entscheidet, ob `app` und `server` laufen |
 | `.github/actions/stack-up/` | von beiden genutzt | Image bauen (`clubforge:dev`), Testzertifikat und `deploy/.env` erzeugen, Stack starten, auf Bereitschaft warten, Testverein anlegen |
 | `.github/ci/compose.ci.yaml` | von `stack-up` | Compose-Ergänzung: die API vertraut dem selbstsignierten Testzertifikat |
 | `.github/ci/check-contract.py` | `server` | prüft in der JUnit-Datei, dass alle Contract-Tests gelaufen sind |
 
 ### `ci.yml`
 
-- **lint**: `ruff check` im offiziellen ruff-Image (Version wie in `server/uv.lock`). Konfiguration steht in
-  `server/pyproject.toml`. Der Job ist blockierend.
+Actions-Minuten sind im privaten Repo begrenzt; deshalb laufen die teuren Jobs nur, wenn ihr Bereich
+sich geändert hat, und Branches nur über den Pull Request. Größter Posten ist `server` (rund 10 Minuten je Lauf).
+
+- **checks**: ein Runner für die schnellen Prüfungen (jeder Job zählt mindestens eine volle Minute):
+  `.github/ci/changes.sh` vergleicht mit dem Stand vor dem Push bzw. der Basis des Pull Requests; `server` läuft bei
+  Änderungen an `server/`, `deploy/`, `scripts/`, `Dockerfile`, `VERSION`, `.github/` und dem Markenzeichen,
+  `app` bei `apps/`, `packages/`, den pnpm-Dateien, `Dockerfile` und `.github/`. Ohne verwertbaren Vorgänger
+  (neuer Branch, Force-Push) laufen beide. Dazu `ruff check` im offiziellen ruff-Image (Version wie in
+  `server/uv.lock`, Konfiguration in `server/pyproject.toml`) und `scripts/check-version.sh`. Blockierend.
 - **app**: im Container `node:22.20.0-bookworm-slim` `pnpm install --frozen-lockfile`, `pnpm typecheck`
   (tsc für `@clubforge/core` und `apps/mobile`) und `pnpm test` (Vitest); danach der Web-Export (Ziel `web` des
   `Dockerfile` in der Repo-Wurzel; Docker-Layer-Cache gemeinsam mit dem Stack-Image).
@@ -27,6 +35,9 @@ Runner wird nichts installiert (Docker, `curl`, `openssl` und `python3` bringt `
   nicht nötig und wird nicht gebaut.
 
 ### `e2e.yml`
+
+Der Job `gate` vergleicht beim Zeitplan den Commit mit dem des letzten grünen Laufs und überspringt die Suite, wenn
+sich nichts geändert hat (rund 30 Minuten je Lauf). Vor einem Release von Hand starten.
 
 Wie `server`, zusätzlich Web-Export und E2E-Image, danach `seed e2e` (Fixture-Termine) und
 `npx playwright test`. Berichte (`results.json`, `measurements.json`, Screenshots, Traces) liegen als Artefakt

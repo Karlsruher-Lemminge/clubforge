@@ -1,8 +1,13 @@
 name: ci
 
+# Actions-Minuten sind knapp (privates Repo): Push nur auf main (Branches laufen über den Pull Request), nichts für
+# reine Doku, Webseite und E2E-Specs; Server- und App-Job nur, wenn ihr Bereich sich geändert hat (.github/ci/changes.sh)
 on:
   push:
+    branches: [main]
+    paths-ignore: ["docs/**", "site/**", "e2e/**", "**/*.md"]
   pull_request:
+    paths-ignore: ["docs/**", "site/**", "e2e/**", "**/*.md"]
 
 # Neuer Push auf denselben Branch bricht den laufenden Lauf ab
 concurrency:
@@ -13,31 +18,34 @@ permissions:
   contents: read
 
 jobs:
-  lint:
-    name: Lint (ruff)
+  # Ein Runner für die schnellen Prüfungen (jeder Job zählt mindestens eine volle Minute)
+  checks:
+    name: Lint (ruff) und Versionen
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      server: ${{ steps.changes.outputs.server }}
+      app: ${{ steps.changes.outputs.app }}
     steps:
       - uses: actions/checkout@v5.0.0
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Geänderte Bereiche
+        id: changes
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: .github/ci/changes.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
       # Version = ruff in server/uv.lock
       - name: ruff check
         run: docker run --rm -v "$PWD/server:/io" -w /io ghcr.io/astral-sh/ruff:0.16.10 check .
-
-  version:
-    name: Versionen einheitlich
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v5.0.0
-        with:
-          persist-credentials: false
       - name: VERSION, Server, Pakete, app.json und Webseite stimmen überein
         run: scripts/check-version.sh
 
   app:
     name: App (tsc, Vitest, Web-Export)
+    needs: checks
+    if: needs.checks.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -77,6 +85,8 @@ jobs:
 
   server:
     name: Server (Stack, Migration, Seed, pytest)
+    needs: checks
+    if: needs.checks.outputs.server == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

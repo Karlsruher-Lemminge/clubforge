@@ -230,7 +230,8 @@ Rechte-Dreiklang, Tests) stehen in [AGENTS.md](AGENTS.md). Testdaten sind immer 
 ## Continuous Integration
 
 GitHub Actions (`.github/workflows/`) baut den Stack in Containern und führt Lint, Typprüfung, Web-Export und
-die Server-Tests inklusive Contract-Test aus; die Playwright-Suite läuft manuell und nächtlich. Aufbau,
+die Server-Tests inklusive Contract-Test aus, jeweils nur für geänderte Bereiche; die Playwright-Suite läuft manuell
+und wöchentlich. Aufbau,
 Laufzeiten und die Prüfung des Contract-Tests stehen in [docs/ci.md](docs/ci.md).
 
 ## Lizenz
