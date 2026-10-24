@@ -161,6 +161,9 @@ export function RouteMap({ line: raw, profile, trimmed, title, cursorM, height =
 
 const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
 
+/** Ort: Zoomstufe der kleinen Karte (15 zeigte nur das Gebäude, ohne Straßen zur Orientierung). */
+const PLACE_ZOOM = 13.5;
+
 /**
  * Ort mit Koordinaten (Vereinsort, Treffpunkt): kleine Karte mit Marker und „Route planen“. Mit `label` (Termin-Detail,
  * Entwurf „Startblock“) steht darüber die Zeile mit Pin, Ort und „Route planen“ als Link, sonst der Knopf unter der Karte.
@@ -183,7 +186,9 @@ export function PlaceMap({
   const t = useTheme();
   const { t: tr } = useI18n();
   const maps = useMaps();
+  const insets = useSafeAreaInsets();
   const [failed, setFailed] = useState(false);
+  const [full, setFull] = useState(false);
   const at: LonLat = [lon, lat];
   const url = routePlanUrl(platform, lat, lon, name, platform === 'web' && typeof navigator !== 'undefined' ? navigator.userAgent : '');
   const plan = () => void Linking.openURL(url);
@@ -201,10 +206,11 @@ export function PlaceMap({
       ) : null}
       {maps && !failed ? (
         <View style={{ borderRadius: RADIUS, overflow: 'hidden', backgroundColor: t.surface2 }}>
+          {/* Klein mit Umgebung (Ortsteil, Straßen ringsum); zum Zoomen und Verschieben als Vollbild wie die Strecke */}
           <MapCanvas
             maps={maps}
             dark={t.dark}
-            view={{ center: at, zoom: 15 }}
+            view={{ center: at, zoom: PLACE_ZOOM }}
             points={[{ at, color: t.signal }]}
             lineColor={t.primary}
             halo={t.surface}
@@ -214,6 +220,30 @@ export function PlaceMap({
             onFail={() => setFailed(true)}
           />
           <Attribution text={maps.attribution} url={maps.attribution_url} />
+          <MapIconButton testID="place-map-fullscreen" label={tr('maps.fullscreen')} icon={Maximize} onPress={() => setFull(true)} />
+          <Modal visible={full} animationType="fade" onRequestClose={() => setFull(false)}>
+            <View testID="place-map-full" style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+              <MapCanvas
+                maps={maps}
+                dark={t.dark}
+                view={{ center: at, zoom: PLACE_ZOOM + 1 }}
+                points={[{ at, color: t.signal }]}
+                lineColor={t.primary}
+                halo={t.surface}
+                interactive
+                fill
+                height={150}
+                label={tr('maps.place', { name })}
+                onFail={() => setFull(false)}
+              />
+              <View style={{ position: 'absolute', right: 0, bottom: insets.bottom, left: 0, height: 24 }} pointerEvents="box-none">
+                <Attribution text={maps.attribution} url={maps.attribution_url} />
+              </View>
+              <View style={{ position: 'absolute', top: insets.top, right: 0, width: 56, height: 56 }}>
+                <MapIconButton testID="place-map-close" label={tr('maps.closeFullscreen')} icon={X} onPress={() => setFull(false)} />
+              </View>
+            </View>
+          </Modal>
         </View>
       ) : null}
       {label ? null : (

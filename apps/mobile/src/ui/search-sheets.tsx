@@ -12,7 +12,7 @@ import { useDirectory, useMyRudel } from '../data';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { ChevronLeft, ChevronRight, type IconType, X } from './icons';
-import { Avatar, Button, Group, IconButton, ListRow, Text, TextInput } from './kit';
+import { Avatar, Button, COMPACT_SLOP, Group, IconButton, ListRow, Text, TextInput } from './kit';
 import { accentText, FONT, focusRing, RADIUS, useTheme } from './theme';
 
 /** Ein Filter in der Leiste; `value` gesetzt = gefüllt, mit eigenem Knopf zum Entfernen. */
@@ -28,10 +28,11 @@ export function FilterChip({ icon: Icon, label, value, onPress, onClear, testID 
         accessibilityRole="button"
         accessibilityLabel={on ? `${label}: ${value}` : label}
         onPress={onPress}
+        hitSlop={COMPACT_SLOP}
         style={(s) => [styles.chipMain, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.75 }]}
       >
-        <Icon size={16} color={on ? fg : t.muted} strokeWidth={2.2} />
-        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: FS.md - 1, fontWeight: on ? '700' : '600', color: fg }}>
+        <Icon size={15} color={on ? fg : t.muted} strokeWidth={2.2} />
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: FS.sm, fontWeight: on ? '700' : '600', color: fg }}>
           {value || label}
         </Text>
       </Pressable>
@@ -213,9 +214,9 @@ export function GroupSheet({ onPick, onClose }: { onPick: (id: string | null) =>
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', minHeight: 44, borderRadius: 22, borderWidth: 1, maxWidth: '100%', flexShrink: 1 },
-  chipMain: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 42, paddingLeft: 12, paddingRight: 12, borderRadius: 22, flexShrink: 1 },
-  chipClear: { width: 32, height: 42, alignItems: 'center', justifyContent: 'center', marginLeft: -6 },
+  chip: { flexDirection: 'row', alignItems: 'center', minHeight: 34, borderRadius: 17, borderWidth: 1, maxWidth: '100%', flexShrink: 1 },
+  chipMain: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingLeft: 10, paddingRight: 10, borderRadius: 17, flexShrink: 1 },
+  chipClear: { width: 30, height: 32, alignItems: 'center', justifyContent: 'center', marginLeft: -6 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheet: { borderTopLeftRadius: RADIUS * 2, borderTopRightRadius: RADIUS * 2, width: '100%', maxWidth: 560, alignSelf: 'center', maxHeight: '90%' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },

@@ -15,8 +15,8 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
-import { Newspaper, Search } from '../../src/ui/icons';
-import { Avatar, Badge, EmptyState, HScroll, PrimaryAction, Screen, ScreenHeader, Text } from '../../src/ui/kit';
+import { Hash, Newspaper, Search, Users } from '../../src/ui/icons';
+import { Avatar, Badge, COMPACT_SLOP, EmptyState, HScroll, PrimaryAction, Screen, ScreenHeader, Text } from '../../src/ui/kit';
 import { SplitEmpty, useInSplit, useSelectedId } from '../../src/ui/split';
 import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
@@ -24,6 +24,15 @@ type Filter = 'all' | 'unread' | 'rudel' | 'dm' | 'event' | 'ride';
 
 const matches = (c: ChatRow, f: Filter) =>
   f === 'all' || (f === 'unread' && c.unread > 0) || (f === 'dm' && c.kind === 'dm') || (f === 'rudel' && (c.kind === 'channel' || c.kind === 'topic')) || (f === 'event' && c.kind === 'event') || (f === 'ride' && c.kind === 'ride');
+
+/** Die andere Person einer Direktnachricht (für Profilbild und Farbe). */
+const otherOf = (raw: string | null, me: string): string | null => {
+  try {
+    return (raw ? (JSON.parse(raw) as string[]) : []).find((id) => id !== me) ?? null;
+  } catch {
+    return null;
+  }
+};
 
 const peopleOf = (raw: string | null): number => {
   try {
@@ -111,15 +120,16 @@ export function ChatsList() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={n ? tr('chat.filters.withUnread', { label: filterLabel[id], count: n }) : filterLabel[id]}
+                hitSlop={COMPACT_SLOP}
                 style={({ pressed, ...st }) => [
-                  { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1 },
+                  { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, borderRadius: RADIUS, borderWidth: 1 },
                   on ? { backgroundColor: t.text, borderColor: t.text } : { backgroundColor: 'transparent', borderColor: t.border },
                   (st as { focused?: boolean }).focused && focusRing(t),
                   pressed && { opacity: 0.85 },
                 ]}
               >
-                <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: on ? t.bg : t.text }}>{filterLabel[id]}</Text>
-                {n ? <Text style={{ fontSize: FS.md - 1, fontWeight: '900', color: on ? t.bg : t.text, fontVariant: ['tabular-nums'] }}>{n > 99 ? '99+' : n}</Text> : null}
+                <Text style={{ fontSize: FS.sm, fontWeight: '700', color: on ? t.bg : t.text }}>{filterLabel[id]}</Text>
+                {n ? <Text style={{ fontSize: FS.sm, fontWeight: '900', color: on ? t.bg : accent, fontVariant: ['tabular-nums'] }}>{n > 99 ? '99+' : n}</Text> : null}
               </Pressable>
             );
           })}
@@ -159,12 +169,18 @@ export function ChatsList() {
             const leading =
               (c.kind === 'event' || c.kind === 'ride') && c.event_start ? (
                 <DateSquare iso={c.event_start} size={48} />
-              ) : c.kind === 'channel' || c.kind === 'topic' ? (
+              ) : c.kind === 'channel' ? (
                 <Avatar name={c.rudel_name ?? title} color={c.rudel_color ?? t.primary} size={48} />
+              ) : c.kind === 'topic' ? (
+                // Thema: in der Farbe seiner Gruppe, mit Raute statt der Initiale der Gruppe
+                <Avatar icon={Hash} color={c.rudel_color ?? t.primary} size={48} />
               ) : c.kind === 'news' ? (
                 <Avatar icon={Newspaper} size={48} />
+              ) : group ? (
+                <Avatar icon={Users} size={48} round />
               ) : (
-                <Avatar name={c.kind === 'dm' && !c.subject ? (c.dm_names ?? title) : title} size={48} />
+                // Personen rund (mit Profilbild und ihrer Farbe), Gruppen eckig
+                <Avatar id={otherOf(c.participant_ids, me)} name={c.dm_names ?? title} size={48} round />
               );
             const on = selected === c.id;
             return (

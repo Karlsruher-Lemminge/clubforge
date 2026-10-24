@@ -19,6 +19,7 @@ import {
   fmtAscent,
   fmtBytes,
   fmtDay,
+  fmtDayLong,
   fmtDistance,
   fmtTime,
   hasFilters,
@@ -265,17 +266,20 @@ function BestHit({ h, o, words }: { h: Hit; o: SearchOccurrenceRow; words: strin
 // ------------------------------------------------------------------------------------------------- Treffer je Art
 
 /** Datumskachel mit Monat (Vereinszeit): Suchtreffer liegen über Monate verteilt, anders als im Termin-Chat. */
+/** Tag als Kachel; außerhalb des laufenden Jahres mit Jahr darunter (ältere Termine aus der Suche auf dem Server). */
 function DateTile({ iso }: { iso: string }) {
   const t = useTheme();
   const { locale } = useI18n();
   const d = new Date(iso);
   const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(dateLocale(locale), { ...o, timeZone: 'Europe/Berlin' }).format(d).replace(/\.$/, '');
   const small = { fontSize: 11, lineHeight: 13, fontWeight: '700' as const, color: t.muted };
+  const year = localDate(iso).slice(0, 4);
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.tile, { borderColor: t.border }]}>
       <Text style={small}>{part({ weekday: 'short' })}</Text>
       <Text style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 27, color: accentText(t), fontVariant: ['tabular-nums'] }}>{part({ day: 'numeric' })}</Text>
       <Text style={small}>{part({ month: 'short' })}</Text>
+      {year !== todayValue().slice(0, 4) ? <Text style={small}>{year}</Text> : null}
     </View>
   );
 }
@@ -285,12 +289,18 @@ function EventHit({ h, o, words, nowIso }: { h: Hit; o?: SearchOccurrenceRow; wo
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
   const s = useTextStyles();
+  // Nicht auf dem Gerät (älter als das Sync-Fenster): Datum aus dem Treffer des Servers
   if (!o)
     return (
-      <HitRow testID="search-hit" to={target(h)}>
-        <IconBox icon={CalendarDays} />
+      <HitRow testID="search-hit" to={target(h)} dim={!!h.at && h.at < nowIso}>
+        {h.at ? <DateTile iso={h.at} /> : <IconBox icon={CalendarDays} />}
         <View style={styles.main}>
           <Marked text={h.title} words={words} style={s.title} />
+          {h.at ? (
+            <Text testID="search-hit-date" numberOfLines={1} style={s.sub}>
+              {`${fmtDayLong(h.at, dl, 'always')}, ${fmtTime(h.at, dl)}`}
+            </Text>
+          ) : null}
           {h.snippet ? <Marked text={h.snippet} words={words} style={s.sub} lines={2} /> : null}
           <Similar h={h} />
         </View>
@@ -829,6 +839,7 @@ export default function Search() {
   );
   const sortToggle = (
     <Segmented
+      compact
       value={byDate ? 'date' : 'best'}
       onChange={(k) => setFilters((f) => ({ ...f, sort: k === 'date' ? 'date' : undefined }))}
       options={[
@@ -1063,10 +1074,11 @@ export default function Search() {
         <View style={styles.chips}>{chips}</View>
         {notices}
         {active && items.length ? (
-          <>
-            <Segmented value={tab} onChange={setTab} options={tabOptions} />
+          // Art und Reihenfolge in einer Zeile (bricht schmal um): darüber stehen schon die Filter
+          <View style={styles.toolbar}>
+            <Segmented compact value={tab} onChange={setTab} options={tabOptions} />
             {sortToggle}
-          </>
+          </View>
         ) : null}
         {!active ? <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{tr('search.hint')}</Text> : null}
         {results}
@@ -1082,7 +1094,8 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, fontSize: FS.lg, minHeight: 46 },
   clear: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 8 },
   suggest: { borderRadius: RADIUS, borderWidth: 1, overflow: 'hidden' },
   suggestRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
   shead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, marginTop: 18 },

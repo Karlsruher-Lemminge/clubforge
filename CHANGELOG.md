@@ -12,6 +12,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   `check.sh` meldet, wenn das länger nicht gelaufen ist.
 - **Datum mit Jahr:** Das Termindetail nennt das Jahr immer, Listen, Chat und Benachrichtigungen bei Tagen außerhalb
   des laufenden Jahres.
+- **Chats und Suche übersichtlicher:** Personen erscheinen in der Chat-Liste rund mit Profilbild, Gruppen eckig, Themen
+  mit Raute in der Farbe ihrer Gruppe. Die Filter über Chats und Suche sind kompakter, Art und Reihenfolge der
+  Suchergebnisse stehen in einer Zeile. Ältere Termine aus der Suche zeigen ihr Datum mit Jahr.
+- **Karte am Ort:** Die kleine Karte zeigt mehr Umgebung und öffnet sich zum Zoomen und Verschieben im Vollbild.
 
 ### Behoben
 - **Ältere Termine zeigen, wer dabei war:** Termine vor dem Abgleich-Zeitraum nennen wieder die Teilnehmenden und
