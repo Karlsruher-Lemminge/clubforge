@@ -120,7 +120,9 @@ def match_member(claims: dict) -> UUID:
         elif rows[0].by_email and rows[0].zitadel_sub is not None and rows[0].zitadel_sub != sub:
             # zweite Identität nur über die Adresse (M2): nicht still übernehmen; Admins ordnen sie bei Bedarf über
             # identity_override zu
-            problem = Problem(409, "identity_conflict", "Für dieses Mitglied ist schon eine andere Anmeldung hinterlegt")
+            problem = Problem(
+                409, "identity_conflict", "Für dieses Mitglied ist schon eine andere Anmeldung hinterlegt"
+            )
         if problem is None:
             m = rows[0]
             blocked = conn.execute(text("SELECT app_blocked_at FROM member WHERE id = :id"), {"id": m.id}).scalar()

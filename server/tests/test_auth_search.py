@@ -7,8 +7,8 @@ import time
 
 from sqlalchemy import text
 
-from clubforge.auth import create_session
 from clubforge import search
+from clubforge.auth import create_session
 from clubforge.search import snippet
 
 from .conftest import PERSONAS, token_for
@@ -60,7 +60,8 @@ def test_search_typo_finds_training(client):
 
 def test_typo_tolerance_follows_word_length(client):
     """Kurze Wörter nur als Wortanfang, ohne Tippfehler: „rad“ findet die Radausfahrt, „zum“ und „wer“ treffen nicht
-    jeden zweiten Termin (vorher galt Abstand 2 mit Präfix für fast jede Anfrage). Lange Wörter vertragen zwei Fehler."""
+    jeden zweiten Termin (vorher galt Abstand 2 mit Präfix für fast jede Anfrage). Lange Wörter vertragen zwei
+    Fehler."""
     m, p = search.matcher("wer zum schwimen schwimmtrainig")
     assert p == {"r0": "wer.*", "r1": "zum.*", "f1": "schwimen", "f2": "schwimmtrainig"}
     assert m("title").count(" OR ") == 3

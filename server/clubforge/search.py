@@ -4,8 +4,8 @@ Bedeutung dazu (F-SRCH-02, `embeddings.py`), je Art mit dem Volltext zusammengef
 
 import re
 import time
-from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC
 from typing import Literal
 
@@ -57,9 +57,10 @@ def _terms(q: str) -> str:
 
 def matcher(terms: str) -> tuple[Callable[[str], str], dict[str, str]]:
     """Bedingung je Spalte und ihre Parameter. Tippfehler je Wortlänge wie bei Meilisearch (SPEC.md § 8.5, F-SRCH-01
-    AK3): bis 4 Zeichen keiner, bis 8 einer, darüber zwei. Jedes Wort zählt auch als Wortanfang, weil der Index gestemmte
-    und zusammengesetzte Wörter hält („schwimmtrain“); ganze Wörter träfen kaum. `pdb.fuzzy(0, t)` sucht keinen Anfang,
-    kurze Wörter laufen deshalb über `pdb.regex` (Suchwörter bestehen nur aus Buchstaben und Ziffern, siehe `_terms`).
+    AK3): bis 4 Zeichen keiner, bis 8 einer, darüber zwei. Jedes Wort zählt auch als Wortanfang, weil der Index
+    gestemmte und zusammengesetzte Wörter hält („schwimmtrain“); ganze Wörter träfen kaum. `pdb.fuzzy(0, t)` sucht
+    keinen Anfang, kurze Wörter laufen deshalb über `pdb.regex` (Suchwörter bestehen nur aus Buchstaben und Ziffern,
+    siehe `_terms`).
     Bis 0.3.0 galt die Länge der ganzen Anfrage, also fast immer Abstand 2: „zum“ traf „gemeinsam“."""
     short: list[str] = []
     by_distance: dict[int, list[str]] = {1: [], 2: []}
