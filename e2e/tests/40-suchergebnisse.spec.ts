@@ -16,6 +16,9 @@ test('Suche: bester Treffer, Nachrichten mit Person und Kanal, „Alle N“', as
   await expect(best.getByRole('radiogroup')).toBeVisible();
   // Der beste Treffer steht nicht noch einmal in der Liste darunter
   await expect(page.getByTestId('search-group-event').getByTestId('search-best')).toHaveCount(1);
+  // Jeder Treffer führt irgendwohin (bis 0.2.4 waren Termine und Nachrichten nicht antippbar)
+  const rows = page.locator('[data-testid^="search-hit"]');
+  for (let i = 0; i < (await rows.count()); i++) await expect(rows.nth(i)).toHaveAttribute('role', 'button');
 
   await page.getByTestId('search-input').fill('kontrollwort');
   const messages = page.getByTestId('search-group-message');
