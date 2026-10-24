@@ -12,6 +12,10 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 const INK = '#1b1714';
 const PAPER = '#f6f1e9';
 const DARK_PAGE = '#14110f';
+// Mindestversionen (SPEC-v2 § 3.8, B7): iOS gibt expo-modules-core des SDK vor (SDK 57: 16.4), hier nur festgeschrieben,
+// damit ein SDK-Update mit höherer Grenze beim Build auffällt. Android setzt das Projekt selbst (Expo-Standard: API 24).
+const IOS_MIN = '16.4';
+const ANDROID_MIN_SDK = 29;
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const name = process.env.EXPO_PUBLIC_CLUB_NAME || config.name || 'Clubforge';
@@ -30,9 +34,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       microphonePermission: false,
     },
   ]);
+  plugins.push(['expo-build-properties', { android: { minSdkVersion: ANDROID_MIN_SDK } }]);
   // Karten (SPEC.md § 8.8): MapLibre Native, Kacheln vom Vereinsserver (pmtiles://); kein Standort, keine Berechtigung
   plugins.push('@maplibre/maplibre-react-native');
-  let ios = bundleId ? { ...config.ios, bundleIdentifier: bundleId } : config.ios;
+  let ios = { ...config.ios, deploymentTarget: IOS_MIN, ...(bundleId ? { bundleIdentifier: bundleId } : {}) };
   let android = config.android;
   if (multi) {
     ios = { ...ios, icon: './assets/brand/icon.png' };

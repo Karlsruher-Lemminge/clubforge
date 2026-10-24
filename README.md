@@ -121,7 +121,9 @@ gerendert; die Beschreibung steht in
 - **PowerSync (selbst gehostet)** mit Sync Streams (`deploy/powersync/sync-config.yaml`): bestimmt, welche
   Zeilen auf welches Gerät gelangen.
 - **Expo SDK 57 / React Native** (`apps/mobile/`): eine Codebasis für iOS, Android und den statischen
-  Web-Export, den Caddy ausliefert. Lesen aus der lokalen DB, Schreiben nur über die Command-Queue.
+  Web-Export, den Caddy ausliefert. Lesen aus der lokalen DB, Schreiben nur über die Command-Queue. Die nativen Apps
+  laufen ab **iOS/iPadOS 16.4** und **Android 10** (API 29); die iOS-Grenze folgt dem Expo SDK
+  ([Mindestversionen](docs/versionen.md#mindestversionen-der-geräte)).
 - **Caddy**: TLS mit vorhandenem Zertifikat (kein ACME), Reverse Proxy für alle Dienste.
 
 Optionale Bausteine, jeder für sich abschaltbar; ohne sie läuft alles andere unverändert:
