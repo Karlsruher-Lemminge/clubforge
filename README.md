@@ -5,7 +5,7 @@
 # clubforge
 
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.4.1-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.4.2-informational)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/Status-Pilot%20%2F%20in%20Entwicklung-orange)](#status)
 [![Docker Hub](https://img.shields.io/docker/v/cygnusbn/clubforge?label=Docker%20Hub&logo=docker&logoColor=white)](https://hub.docker.com/r/cygnusbn/clubforge)
 [![GHCR](https://img.shields.io/badge/GHCR-cygnusb%2Fclubforge-2496ED?logo=github&logoColor=white)](https://github.com/cygnusb/clubforge/pkgs/container/clubforge)
@@ -89,7 +89,7 @@ Noch nicht da:
 
 ## Versionen
 
-Aktuelle Version: **0.4.1** (Datei [`VERSION`](VERSION), Änderungen im [CHANGELOG](CHANGELOG.md)). Die App zeigt ihre
+Aktuelle Version: **0.4.2** (Datei [`VERSION`](VERSION), Änderungen im [CHANGELOG](CHANGELOG.md)). Die App zeigt ihre
 und die Server-Version unter Profil › Über die App; der Server nennt sie unter `/api/v1/version`. Versionsregeln,
 Kompatibilität von App und Server sowie der Release-Ablauf: [docs/versionen.md](docs/versionen.md).
 

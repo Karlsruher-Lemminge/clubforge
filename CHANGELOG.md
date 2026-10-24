@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.4.2] - 2026-10-24
+
 ### Geändert
 - **Schnellerer erster Abgleich auf neuen Geräten:** Der Server verdichtet den Sync-Speicher täglich nach dem Backup
   (`deploy/powersync-compact.sh`); ein neues Gerät lädt nur noch den aktuellen Stand statt aller früheren Änderungen.
@@ -709,7 +711,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.4.1...HEAD
+[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/cygnusb/clubforge/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/cygnusb/clubforge/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/cygnusb/clubforge/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/cygnusb/clubforge/compare/v0.2.4...v0.3.0

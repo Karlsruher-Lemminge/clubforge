@@ -46,6 +46,16 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
+## Von 0.4.1 auf 0.4.2
+
+Ein normales `update.sh --version 0.4.2`. Keine Migration, keine Änderung der Sync-Konfiguration. Vorher lesen:
+
+- **Neu: Sync-Speicher verdichten** nach jedem Backup (`deploy/powersync-compact.sh`, am Ende von `backup.sh`);
+  `check.sh` meldet, wenn das länger als drei Tage nicht gelaufen ist. Nichts zu konfigurieren.
+- **Anmeldeseite hinter eigenem Proxy:** Logo, Icon und Schrift der Anmeldeseite lädt der Browser von Zitadel unter
+  `/assets/v1/<Instanz-ID>/policy/label/…` des Login-Hosts. Wer dort nur bestimmte Pfade durchlässt, muss diese
+  freigeben (nur lesend; Uploads gehen an `/assets/v1/instance/…`), sonst fehlt das Logo.
+
 ## Von 0.4.0 auf 0.4.1
 
 Ein normales `update.sh --version 0.4.1`. Vorher lesen:

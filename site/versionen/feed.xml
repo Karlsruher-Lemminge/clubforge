@@ -8,6 +8,28 @@
   <updated>2026-10-24T12:00:00Z</updated>
   <author><name>clubforge</name></author>
   <entry>
+    <title>clubforge 0.4.2</title>
+    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.4.2</id>
+    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.4.2"/>
+    <updated>2026-10-24T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Geändert&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Schnellerer erster Abgleich auf neuen Geräten:&lt;/strong&gt; Der Server verdichtet den Sync-Speicher täglich nach dem Backup (&lt;code&gt;deploy/powersync-compact.sh&lt;/code&gt;); ein neues Gerät lädt nur noch den aktuellen Stand statt aller früheren Änderungen. &lt;code&gt;check.sh&lt;/code&gt; meldet, wenn das länger nicht gelaufen ist.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Datum mit Jahr:&lt;/strong&gt; Das Termindetail nennt das Jahr immer, Listen, Chat und Benachrichtigungen bei Tagen außerhalb des laufenden Jahres.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Chats und Suche übersichtlicher:&lt;/strong&gt; Personen erscheinen in der Chat-Liste rund mit Profilbild, Gruppen eckig, Themen mit Raute in der Farbe ihrer Gruppe. Die Filter über Chats und Suche sind kompakter, Art und Reihenfolge der Suchergebnisse stehen in einer Zeile. Ältere Termine aus der Suche zeigen ihr Datum mit Jahr.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Suche genauer:&lt;/strong&gt; Bei mehreren Wörtern findet die Suche nur noch, was alle enthält („baden marathon“ also nicht mehr alles mit „baden“ oder „marathon“), wie schon die Suche auf dem Gerät. Tippfehler gleicht sie nur noch aus, wenn es keine genauen Treffer gibt, und erst ab sechs Buchstaben.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Mehr Suchergebnisse:&lt;/strong&gt; Statt einer festen Grenze von 20 je Art lädt „Weitere laden“ die nächsten nach (bis 100). Wo eine Zahl nur eine Grenze ist, steht sie als „20+“ statt als Gesamtzahl.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Karte am Ort:&lt;/strong&gt; Die kleine Karte zeigt mehr Umgebung und öffnet sich zum Zoomen und Verschieben im Vollbild.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Ältere Termine zeigen, wer dabei war:&lt;/strong&gt; Termine vor dem Abgleich-Zeitraum nennen wieder die Teilnehmenden und Gäste, nicht nur die Zahl. Ist die Teilnehmerliste nur für Verantwortliche, bleibt es wie im Termin bei den Zahlen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Kalender springt nicht mehr auf heute:&lt;/strong&gt; Aus einem Termin zurück stehen Ansicht, Woche bzw. Monat, der gewählte Tag und die Scrollposition wieder da.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Kalender in Farbe:&lt;/strong&gt; Monatsblatt, Monatsansicht und Wochenleiste zeigen die Punkte in den Farben der Gruppen wie die Wochenansicht. „Heute“ steht neben den Pfeilen immer da (die Pfeile springen beim Blättern nicht mehr), und das Blatt „Zu einem Datum springen“ hat immer sechs Wochen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Chat blieb ungelesen:&lt;/strong&gt; Stand nach der Nachricht der anderen schon die eigene Antwort, wurde die Unterhaltung beim Öffnen nicht als gelesen markiert.&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
     <title>clubforge 0.4.1</title>
     <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.4.1</id>
     <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.4.1"/>
@@ -333,35 +355,6 @@
 &lt;ul&gt;
 &lt;li&gt;&lt;code&gt;install.sh&lt;/code&gt; brach beim Erzeugen des Backup-Schlüssels ohne Meldung ab (gefunden beim Test auf einer Hetzner-VM).&lt;/li&gt;
 &lt;li&gt;Push-Nachrichten schlugen auf Instanzen mit Port in der Adresse fehl, wenn kein &lt;code&gt;CF_VAPID_SUBJECT&lt;/code&gt; gesetzt war.&lt;/li&gt;
-&lt;/ul&gt;</content>
-  </entry>
-  <entry>
-    <title>clubforge 0.1.0</title>
-    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.1.0</id>
-    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.1.0"/>
-    <updated>2026-10-14T12:00:00Z</updated>
-    <content type="html">&lt;p&gt;Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich noch ändern.&lt;/p&gt;
-&lt;h2&gt;Hinzugefügt&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Termine und Serien&lt;/strong&gt; mit Zusage, Absage und „vielleicht“, Warteliste, Anmeldeschluss und Teilnehmerlimit; Serientermine mit Ausnahmen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Gruppen&lt;/strong&gt; („Rudel“, im Verein frei benennbar) und Abteilungen: offen, auf Anfrage oder privat, mit Mitgliedern, Verantwortlichen und eigenen Terminen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Chats&lt;/strong&gt;: Gruppen- und Terminchats mit Themen, Direktnachrichten, Erwähnungen, Lesestand und Blockieren; selbstlöschende Nachrichten.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Benachrichtigungen&lt;/strong&gt; per Push (App und Browser), E-Mail und Glocke; je Person und Ereignis einstellbar, mit Ruhezeit und Erinnerungen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Mitgliederverzeichnis und Profil&lt;/strong&gt;: Angaben wie Telefon oder Strava, pro Feld freigegeben für niemanden, die eigene Gruppe oder alle.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Suche&lt;/strong&gt; über Termine, Chats und Mitglieder.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Kalender-Abo&lt;/strong&gt; (iCal) für Apple, Google und Outlook Kalender, wahlweise nur eigene Zusagen oder alle Termine.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Offline zuerst&lt;/strong&gt;: Die App liest aus einer lokalen Datenbank; Änderungen werden gesendet, sobald eine Verbindung besteht. Rechte werden in der Datenbank erzwungen, nicht nur in der Oberfläche.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Mehrere Vereine in einer App&lt;/strong&gt;: Verein per Adresse oder Einladungslink verbinden und wechseln; jeder Verein betreibt seinen eigenen Server mit eigenem Aussehen, Logo und Begriffen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Web-Ansicht&lt;/strong&gt; mit Seitenleiste und dieselbe Oberfläche für iOS, Android und Browser, hell und dunkel.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Anmeldung&lt;/strong&gt; über Zitadel (OIDC) im Vereinsdesign.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Über die App&lt;/strong&gt; im Profil: Version der App und des Servers, Lizenz, Hinweis „Bitte App aktualisieren“, wenn ein Verein eine neuere App verlangt.&lt;/li&gt;
-&lt;li&gt;Projektwebseite mit Einladungsseite; Versionsauskunft des Servers unter &lt;code&gt;/api/v1/version&lt;/code&gt;.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2&gt;Bekannte Einschränkungen&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;Mitglieder werden noch von Hand angelegt (&lt;code&gt;deploy/admin.sh --member&lt;/code&gt;); der Abgleich mit easyVerein folgt.&lt;/li&gt;
-&lt;li&gt;Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.&lt;/li&gt;
-&lt;li&gt;Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
 </feed>
