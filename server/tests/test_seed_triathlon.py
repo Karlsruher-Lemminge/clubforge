@@ -11,8 +11,8 @@ import psycopg
 import pytest
 
 from clubforge import seed_triathlon as tri
-from clubforge.seed import PERSONAS
 from clubforge.config import settings
+from clubforge.seed import PERSONAS
 
 ADMIN_PW = os.environ.get("CF_ADMIN_DB_PASSWORD")
 pytestmark = pytest.mark.skipif(not ADMIN_PW, reason="CF_ADMIN_DB_PASSWORD fehlt")
