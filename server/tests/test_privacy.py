@@ -5,6 +5,7 @@ Die Anonymisierung läuft an einer eigens angelegten Person (nie an den Testpers
 `lifecycle.anonymize_member`; der laufende Worker fasst sie nicht an, solange `deactivated_at` jünger als 30 Tage ist.
 Zitadel ist das lokale (Volume zitadel-bootstrap im Test-Container)."""
 
+import dataclasses
 import io
 import json
 import zipfile
@@ -15,14 +16,14 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from clubforge import lifecycle, member_sync, privacy
+from clubforge import club_config, lifecycle, markdown, member_sync, privacy
 from clubforge.auth import Principal, create_session
 from clubforge.ids import stable, uuid7
 from clubforge.member_source import SourceRecord
 from clubforge.zitadel import Zitadel, ZitadelError
 
 from .conftest import PERSONAS, token_for
-from .test_chats import wait_dispatched
+from .test_chats import cmd, code, ok, one, wait_dispatched
 
 ADA, TOM, MIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "ole", "eva"))
 SCHWIMMEN = stable("rudel", "schwimmen")
@@ -760,3 +761,106 @@ def test_public_pages_and_manifest(client):
         assert r.status_code == 200 and needle in r.text and "text/html" in r.headers["content-type"]
     legal = client.get("/.well-known/clubforge.json").json()["legal"]
     assert legal["account_deletion"].endswith("/konto-loeschen") and legal["privacy"]["de"].endswith("/datenschutz")
+
+
+# ---------------------------------------------------------------- Datenschutzseite aus der Verwaltung (`legal`)
+
+LEGAL = {"address": "Beispielverein e. V.\nBeispielweg 1\n12345 Beispielstadt", "contact": "datenschutz@example.org",
+         "hosting": "Beispiel-Hosting GmbH, Rechenzentrum in Deutschland",
+         "privacy_text": {"de": "## Fotos bei Terminen\n\nWir **fotografieren** bei Terminen. <script>alert(1)</script>"
+                                "\n\n- [Satzung](https://verein.example.org/satzung)\n- [x](javascript:alert(1))"}}
+
+
+@pytest.fixture
+def legal_reset(client, owner):
+    """Stand von `legal` vor dem Test über den Command wiederherstellen (leert auch den Zwischenspeicher der API)."""
+    before = one(owner, "SELECT value FROM club_setting WHERE key = 'legal'")
+    yield
+    if before is not None:
+        ok(cmd(client, ADA, "config.set", {"key": "legal", "value": before.value}))
+    else:
+        ok(cmd(client, ADA, "config.unset", {"key": "legal"}))
+
+
+def test_markdown_light_is_escaped_html():
+    """Gleicher Umfang wie packages/core/src/markdown.ts; nie rohes HTML, Links nur http(s) und mailto."""
+    html = markdown.to_html("# Titel\n\nHallo **fett** und *kursiv* <b>x</b> & \"y\"\nZeile 2\n\n- eins\n- [zwei]"
+                            "(https://example.org/?a=1&b=2)\n1. drei\n\nsnake_case_name, https://example.org/x. "
+                            "[Mail](mailto:info@example.org) [böse](javascript:alert(1)) [d](data:text/html,x)",
+                            heading_offset=2)
+    assert "<h3>Titel</h3>" in html
+    assert "<strong>fett</strong> und <em>kursiv</em> &lt;b&gt;x&lt;/b&gt; &amp; &#34;y&#34;<br>\nZeile 2" in html
+    assert '<ul><li>eins</li><li><a href="https://example.org/?a=1&amp;b=2" rel="noopener noreferrer">zwei</a>' in html
+    assert "<ol><li>drei</li></ol>" in html
+    assert "snake_case_name" in html and '<a href="https://example.org/x" rel="noopener noreferrer">' in html
+    assert 'href="mailto:info@example.org"' in html
+    assert "javascript:" not in html and "data:" not in html and "<b>" not in html
+    # bleibt linear bei ungünstigem Text (wie plain_text und core)
+    for unit in ("[", "*a", "_a", "[a](", "**"):
+        markdown.to_html(unit * 10000)
+
+
+def test_legal_start_values_come_from_the_environment(monkeypatch):
+    """Ohne Eintrag in der Verwaltung gelten die Startwerte CF_*; die Verwaltung gewinnt je Feld."""
+    s = dataclasses.replace(privacy.settings, club_address="Startverein\nStartweg 2",
+                            privacy_contact="start@example.org", legal_imprint_url="https://start.example.org/impressum",
+                            legal_privacy_url="", legal_account_deletion_url="")
+    monkeypatch.setattr(privacy, "settings", s)
+    assert club_config.legal({}, s)["imprint_url"] == "https://start.example.org/impressum"
+    html = privacy._page("datenschutz.html", "de", {}).body.decode()
+    assert "Startweg 2<br>" in html and 'href="mailto:start@example.org"' in html
+    assert 'href="https://start.example.org/impressum"' in html
+    assert "[Name des Hosting-Anbieters, Serverstandort]" in html and "Ergänzungen des Vereins" not in html
+    cfg = {"legal": {"address": "Vereinsweg 3", "hosting": "Beispiel-Hosting GmbH"}}
+    html = privacy._page("datenschutz.html", "de", cfg).body.decode()
+    assert "Vereinsweg 3" in html and "Startweg" not in html and "von Beispiel-Hosting GmbH" in html
+    assert 'href="mailto:start@example.org"' in html  # Kontakt nicht gesetzt: Startwert bleibt
+    # ohne Angaben überall Platzhalter, auf Englisch englische
+    bare = dataclasses.replace(s, club_address="", privacy_contact="")
+    monkeypatch.setattr(privacy, "settings", bare)
+    en = privacy._page("datenschutz.html", "en", {}).body.decode()
+    assert "[address of the club]" in en and "[contact for privacy questions]" in en
+
+
+def test_legal_from_the_administration(client, legal_reset):
+    """Vereins-Admins pflegen Anschrift, Kontakt, Hosting und die Ergänzung je Sprache; der eigene Text erscheint
+    escaped als Markdown-light auf der öffentlichen Seite."""
+    r = cmd(client, MIA, "config.set", {"key": "legal", "value": LEGAL})
+    assert r.status_code == 403 and code(r) == "forbidden"
+    ok(cmd(client, ADA, "config.set", {"key": "legal", "value": LEGAL}))
+    r = client.get("/datenschutz")
+    assert r.status_code == 200
+    html = r.text
+    assert "Beispielverein e. V.<br>" in html and "Beispielweg 1<br>" in html
+    assert '<a href="mailto:datenschutz@example.org">' in html and "von Beispiel-Hosting GmbH" in html
+    assert "Ergänzungen des Vereins" in html and "<h4>Fotos bei Terminen</h4>" in html
+    assert "<strong>fotografieren</strong>" in html and "&lt;script&gt;" in html and "<script>" not in html
+    assert 'href="https://verein.example.org/satzung"' in html and "javascript:" not in html
+    assert "[Name des Hosting-Anbieters" not in html
+    assert '<a href="mailto:datenschutz@example.org">' in client.get("/konto-loeschen").text
+    # Englisch ohne eigenen englischen Text: die deutsche Ergänzung, als Deutsch ausgezeichnet
+    en = client.get("/datenschutz?lang=en").text
+    assert "Additional notes from the club" in en and '<div class="own" lang="de">' in en
+    with_en = {**LEGAL, "privacy_text": {**LEGAL["privacy_text"], "en": "We take **photos** at events."}}
+    ok(cmd(client, ADA, "config.set", {"key": "legal", "value": with_en}))
+    en = client.get("/datenschutz?lang=en").text
+    assert "We take <strong>photos</strong>" in en and "fotografieren" not in en and 'lang="de"' not in en
+
+
+def test_legal_own_pages_redirect_and_reach_the_manifest(client, legal_reset):
+    own = {"privacy_url": "https://verein.example.org/datenschutz",
+           "imprint_url": "https://verein.example.org/impressum",
+           "account_deletion_url": "https://verein.example.org/konto-loeschen"}
+    r = cmd(client, ADA, "config.set", {"key": "legal", "value": {**own, "privacy_url": "http://verein.example.org/x"}})
+    assert r.status_code == 422 and code(r) == "invalid_config" and "privacy_url" in r.json()["detail"]
+    ok(cmd(client, ADA, "config.set", {"key": "legal", "value": own}))
+    for path, target in (("/datenschutz", own["privacy_url"]), ("/konto-loeschen", own["account_deletion_url"])):
+        r = client.get(path, follow_redirects=False)
+        assert r.status_code == 302 and r.headers["location"] == target
+    legal = client.get("/.well-known/clubforge.json").json()["legal"]
+    assert legal == {"privacy": {"de": own["privacy_url"]}, "imprint": own["imprint_url"],
+                     "account_deletion": own["account_deletion_url"]}
+    ok(cmd(client, ADA, "config.unset", {"key": "legal"}))
+    assert client.get("/datenschutz", follow_redirects=False).status_code == 200
+    legal = client.get("/.well-known/clubforge.json").json()["legal"]
+    assert legal["privacy"]["de"].endswith("/datenschutz") and legal["account_deletion"].endswith("/konto-loeschen")

@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
 
-from . import audit, authz
+from . import audit, authz, club_config, markdown
 from .auth import CurrentPrincipal
 from .chats import _iso
 from .config import settings
@@ -237,15 +237,24 @@ def _env() -> Environment:
                        autoescape=select_autoescape(["html"]), trim_blocks=True, lstrip_blocks=True)
 
 
-def legal_context() -> dict:
-    """Werte für die Standardtexte; fehlende Angaben bleiben als sichtbarer Platzhalter in eckigen Klammern."""
+def legal_context(cfg: dict | None = None, locale: str = "de") -> dict:
+    """Werte für die Standardtexte aus der Verwaltung (`legal`), sonst aus den Startwerten (CF_*). Fehlende Angaben
+    zeigen die Vorlagen als sichtbaren Platzhalter in eckigen Klammern. Die Ergänzung des Vereins gibt es je Sprache;
+    fehlt die englische, steht die deutsche auf der englischen Seite (mit `lang="de"`)."""
     s = settings
-    return {"club": s.club_name, "address": s.club_address or "[Anschrift des Vereins]",
-            "contact": s.privacy_contact or "[Kontakt für Datenschutzfragen]",
-            "contact_is_mail": "@" in s.privacy_contact and " " not in s.privacy_contact.strip(),
-            "imprint": s.legal_imprint_url or None, "host": s.host,
-            "privacy_url": s.legal_privacy_url or "/datenschutz",
-            "deletion_url": s.legal_account_deletion_url or "/konto-loeschen"}
+    cfg = club_config.cached() if cfg is None else cfg
+    v = club_config.legal(cfg, s)
+    contact = v["contact"].strip()
+    own = v["privacy_text"].get(locale) or v["privacy_text"].get("de")
+    own_lang = locale if v["privacy_text"].get(locale) else "de"
+    # Vereinsname wie im Manifest: Marke aus der Verwaltung vor CF_CLUB_NAME
+    return {"club": (cfg.get("brand") or {}).get("name") or s.club_name,
+            "address_lines": [x.strip() for x in v["address"].splitlines() if x.strip()],
+            "contact": contact, "contact_is_mail": "@" in contact and " " not in contact,
+            "hosting": v["hosting"], "imprint": v["imprint_url"] or None, "host": s.host,
+            "privacy_url": v["privacy_url"] or "/datenschutz",
+            "deletion_url": v["account_deletion_url"] or "/konto-loeschen",
+            "own_text": markdown.to_html(own, heading_offset=2) if own else None, "own_lang": own_lang}
 
 
 def _legal_locale(request: Request) -> str:
@@ -256,11 +265,11 @@ def _legal_locale(request: Request) -> str:
     return request_locale(request)
 
 
-def _page(template: str, locale: str) -> HTMLResponse:
+def _page(template: str, locale: str, cfg: dict | None = None) -> HTMLResponse:
     name = template
     if locale == "en":
         name = template.removesuffix(".html") + ".en.html"
-    ctx = legal_context()
+    ctx = legal_context(cfg, locale)
     ctx.update({
         "lang": locale,
         "privacy_label": t(locale, "legal.privacy", "Datenschutz"),
@@ -273,13 +282,13 @@ def _page(template: str, locale: str) -> HTMLResponse:
 
 @router.get("/datenschutz", include_in_schema=False)
 def privacy_page(request: Request) -> Response:
-    if settings.legal_privacy_url:
-        return RedirectResponse(settings.legal_privacy_url, status_code=302)
+    if url := club_config.legal(club_config.cached())["privacy_url"]:
+        return RedirectResponse(url, status_code=302)
     return _page("datenschutz.html", _legal_locale(request))
 
 
 @router.get("/konto-loeschen", include_in_schema=False)
 def deletion_page(request: Request) -> Response:
-    if settings.legal_account_deletion_url:
-        return RedirectResponse(settings.legal_account_deletion_url, status_code=302)
+    if url := club_config.legal(club_config.cached())["account_deletion_url"]:
+        return RedirectResponse(url, status_code=302)
     return _page("konto-loeschen.html", _legal_locale(request))

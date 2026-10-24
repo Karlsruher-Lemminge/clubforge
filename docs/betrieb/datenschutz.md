@@ -173,19 +173,36 @@ zurückgewinnen, wohl aber ungefähr sein Thema; sie sind deshalb so zu behandel
 ## 7. Datenschutzseite, Auskunft und Löschung
 
 **Datenschutzseite.** Der Server liefert unter `/datenschutz` einen neutralen Standardtext (Verantwortlicher, Zwecke,
-Rechtsgrundlagen, Empfänger, Fristen, Rechte). Die App verlinkt ihn im Profil und auf der Anmeldeseite. In `deploy/.env`:
+Rechtsgrundlagen, Empfänger, Fristen, Rechte). Die App verlinkt ihn im Profil und auf der Anmeldeseite.
+
+Die Angaben pflegen Vereins-Admins im Web unter **Verwaltung › Datenschutz und Impressum** (Schlüssel `legal` der
+Vereinskonfiguration, jede Änderung im Protokoll); sie gelten sofort, ohne Neustart:
+
+- **Anschrift des Vereins**, **Kontakt für Datenschutzfragen** (eine E-Mail-Adresse wird verlinkt) und **Hosting-Anbieter
+  und Serverstandort** füllen die Platzhalter in eckigen Klammern im Standardtext; der Kontakt steht auch auf
+  `/konto-loeschen`.
+- **Eigene Seiten** (nur `https://`): eigene Datenschutzerklärung, Impressum und Seite zum Löschen des Kontos. Mit
+  Adresse leiten `/datenschutz` bzw. `/konto-loeschen` dorthin weiter, und das Instanz-Manifest (`legal`) nennt sie.
+- **Ergänzung zum Standardtext**, je Sprache (Deutsch, Englisch) in Markdown-light (fett, kursiv, Links, Listen,
+  Überschriften; kein HTML, Links nur http(s) und mailto). Sie steht unter „Ergänzungen des Vereins“ vor den Rechten,
+  z. B. für Fotos bei Terminen oder die Mitgliederverwaltung. Fehlt die englische, zeigt die englische Seite die
+  deutsche. Der Standardtext bleibt dabei stehen, damit Fristen und Rechte zur jeweiligen Version der Software passen;
+  wer einen ganz eigenen Text will, verlinkt ihn als eigene Datenschutzerklärung.
+
+Was dort leer ist, kommt aus den Startwerten in `deploy/.env` (wie bei der Marke; „Auf Startwerte zurücksetzen“ führt
+dorthin zurück):
 
 ```
-CF_PRIVACY_CONTACT=datenschutz@mein-verein.de     # füllt [Kontakt für Datenschutzfragen]
+CF_PRIVACY_CONTACT=datenschutz@mein-verein.de     # Kontakt für Datenschutzfragen
 CF_CLUB_ADDRESS="Mein Verein e. V., Musterstraße 1, 12345 Musterstadt"
-# Hat der Verein eigene Seiten, leiten /datenschutz bzw. /konto-loeschen dorthin weiter:
+# Eigene Seiten des Vereins; /datenschutz bzw. /konto-loeschen leiten dorthin weiter:
 CF_LEGAL_PRIVACY_URL=https://mein-verein.de/datenschutz
 CF_LEGAL_IMPRINT_URL=https://mein-verein.de/impressum
 CF_LEGAL_ACCOUNT_DELETION_URL=
 ```
 
-Danach `docker compose up -d api`. Die Platzhalter in eckigen Klammern (z. B. Hosting-Anbieter) ergänzt der Verein; am
-einfachsten mit einer eigenen Seite. Die Links stehen auch im Instanz-Manifest (`legal`).
+Änderungen an den Startwerten wirken nach `docker compose up -d api`. Ohne beides bleiben die Platzhalter sichtbar.
+Den Vereinsnamen nimmt die Seite aus der Marke (Verwaltung › Verein und Marke), sonst aus `CF_CLUB_NAME`.
 
 **Auskunft.** Jedes Mitglied lädt seine Daten selbst herunter: Profil › Meine Daten herunterladen (ZIP mit JSON:
 Profil, Zusagen, eigene Nachrichten, Reaktionen, Stimmen, Mitfahrten, Neuigkeiten, Einstellungen, Geräte, eigene

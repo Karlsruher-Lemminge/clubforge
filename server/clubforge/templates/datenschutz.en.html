@@ -6,8 +6,11 @@
 information about membership.</p>
 
 <h2>Who is responsible</h2>
-<p>{{ club }}<br>{{ address }}<br>
-Contact for privacy questions: {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}{{ contact }}{% endif %}</p>
+<p>{{ club }}<br>
+{% for line in address_lines %}{{ line }}<br>
+{% else %}[address of the club]<br>
+{% endfor %}
+Contact for privacy questions: {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% elif contact %}{{ contact }}{% else %}[contact for privacy questions]{% endif %}</p>
 
 <h2>Which data, and why</h2>
 <table>
@@ -27,8 +30,8 @@ Contact for privacy questions: {% if contact_is_mail %}<a href="mailto:{{ contac
   <li>If an open group has turned on the event preview, every member of the club sees the title, time and cancellation
     of its events for the next 90 days, not the place, the description or who is going.</li>
   <li>Admins of the club or of a group, as far as their task requires (for example reviewing reports).</li>
-  <li>The server is operated for the club [name of the hosting provider, server location]; there is a data-processing
-    agreement with the provider.</li>
+  <li>The server is operated for the club {% if hosting %}by {{ hosting }}{% else %}[name of the hosting provider, server location]{% endif %};
+    there is a data-processing agreement with the provider.</li>
   <li>For push notifications the services of Apple, Google or Mozilla receive a device address and a short text.</li>
 </ul>
 
@@ -41,6 +44,13 @@ Contact for privacy questions: {% if contact_is_mail %}<a href="mailto:{{ contac
     sessions 90 days after they expire, backups 30 days.</li>
 </ul>
 
+{% if own_text %}
+<h2>Additional notes from the club</h2>
+<div class="own"{% if own_lang != lang %} lang="{{ own_lang }}"{% endif %}>
+{{ own_text }}
+</div>
+{% endif %}
+
 <h2>Your rights</h2>
 <ul>
   <li><strong>Access and data portability:</strong> in the app under Profile › Download my data (ZIP with JSON).</li>
@@ -50,6 +60,10 @@ Contact for privacy questions: {% if contact_is_mail %}<a href="mailto:{{ contac
   <li><strong>Complaint</strong> to a data-protection supervisory authority, for example that of the state where the club has its seat.</li>
 </ul>
 
-<p class="note">Standard text of the clubforge software. The club fills in the items in square brackets or points
-to its own page.</p>
+{% if address_lines and contact and hosting %}
+<p class="note">Standard text of the clubforge software with the club’s details.</p>
+{% else %}
+<p class="note">Standard text of the clubforge software. The club fills in the items in square brackets in the
+administration under “Privacy and imprint” or points to its own page.</p>
+{% endif %}
 {% endblock %}

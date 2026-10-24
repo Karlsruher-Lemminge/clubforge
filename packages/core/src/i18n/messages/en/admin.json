@@ -57,6 +57,8 @@
     "modulesSub": "Turn features on and off, for example rides or polls",
     "content": "Info pages and links",
     "contentSub": "Pages and links in the profile and the sidebar",
+    "legal": "Privacy and imprint",
+    "legalSub": "Address, contact and additions to the privacy page",
     "defaults": "Defaults",
     "defaultsSub": "For new {events} and for notifications",
     "profile": "Profile and sports",
@@ -111,6 +113,33 @@
       "integrations": { "label": "Integrations", "help": "External tools with service accounts, webhooks, and their own cards (off by default)", "off": "Tokens and webhooks are paused, nothing is deleted." },
       "gcal": { "label": "Google Calendar", "help": "Copy events into the club’s Google calendars. Turning this off leaves what was already copied in Google; remove everything from Google first", "off": "Whatever was already transferred stays in Google." }
     }
+  },
+  "legal": {
+    "subtitle": "Details on the public pages Privacy and Delete account",
+    "startHint": "Empty fields: the start value of the installation applies, otherwise a placeholder in square brackets. The pages are public, without sign-in.",
+    "responsible": "Responsible",
+    "address": "Address of the club",
+    "addressHelp": "One line per line of the address.",
+    "contact": "Contact for privacy questions",
+    "contactHelp": "Email address (will be linked) or name and how to reach them.",
+    "hosting": "Hosting provider and server location",
+    "hostingHelp": "For example “Example Hosting Ltd, data centre in Germany”.",
+    "ownPages": "Own pages",
+    "ownPagesHint": "Empty: the pages of this server. With an address, Privacy and Delete account redirect there, and the app links to it. Only addresses with https://.",
+    "privacy_url": "Own privacy policy",
+    "imprint_url": "Imprint",
+    "account_deletion_url": "Own page for deleting the account",
+    "text": "Addition to the standard text",
+    "textHint": "Appears on the privacy page under “Additional notes from the club”, before the rights. The standard text stays so that retention periods and rights match the software. For a text of your own, link it as your own privacy policy.",
+    "lang": {
+      "de": "German",
+      "en": "English"
+    },
+    "enFallback": "Without an English text the English page shows the German one.",
+    "noText": "No addition.",
+    "saved": "Privacy details saved.",
+    "reset": "Privacy details reset.",
+    "open": "View page"
   },
   "content": {
     "subtitle": "In the profile and the sidebar for all {members}",

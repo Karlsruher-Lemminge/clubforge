@@ -214,6 +214,7 @@ class Settings:
     club_name: str = field(default_factory=lambda: _env("CF_CLUB_NAME", "") or _env("CLUB_NAME", "") or "Clubforge")
     # Datenschutz (SPEC.md § 10, Manifest `legal`): eigene Seiten des Vereins; leer = die Seiten dieses Servers
     # (/datenschutz mit Standardtext, /konto-loeschen). Kontakt und Anschrift füllen die Platzhalter im Standardtext.
+    # Nur Startwerte: Was die Verwaltung unter `legal` speichert, geht je Feld vor (club_config.legal).
     legal_privacy_url: str = field(default_factory=lambda: _env("CF_LEGAL_PRIVACY_URL", ""))
     legal_imprint_url: str = field(default_factory=lambda: _env("CF_LEGAL_IMPRINT_URL", ""))
     legal_account_deletion_url: str = field(default_factory=lambda: _env("CF_LEGAL_ACCOUNT_DELETION_URL", ""))

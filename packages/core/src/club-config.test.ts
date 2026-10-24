@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_GROUP, forAll } from './terms';
 import {
   allTermsOf,
+  cleanLegal,
   configUpdatedAt,
   eventDefaultsOf,
   isColor,
   isHttpsUrl,
   isTermWord,
+  legalOf,
+  legalUrlsValid,
   matrixWithDefaults,
   MODULES,
   modulesOf,
@@ -142,6 +145,32 @@ describe('Konfiguration lesen', () => {
   it('Standardwerte für neue Termine', () => {
     expect(eventDefaultsOf({})).toEqual({ rsvp_deadline_min: null, waitlist: true, allow_guests: false, reminder_min: 120 });
     expect(eventDefaultsOf({ event_defaults: { allow_guests: true, reminder_min: 60 } })).toMatchObject({ allow_guests: true, reminder_min: 60, waitlist: true });
+  });
+
+  it('Datenschutz: leer ohne Eintrag, gespeicherte Werte gehen in das Formular', () => {
+    expect(parseClubConfig([{ key: 'legal', value: '{"contact": "datenschutz@example.org"}' }])).toEqual({ legal: { contact: 'datenschutz@example.org' } });
+    expect(legalOf({})).toEqual({ address: '', contact: '', hosting: '', privacy_url: '', imprint_url: '', account_deletion_url: '', privacy_text: { de: '', en: '' } });
+    expect(legalOf({ legal: { address: 'Beispielweg 1', privacy_text: { en: 'Notes' } } })).toMatchObject({ address: 'Beispielweg 1', privacy_text: { de: '', en: 'Notes' } });
+  });
+
+  it('Datenschutz speichern: Leeres fällt weg (Startwert), Zeilen ohne Ränder, nur https', () => {
+    const form = legalOf({});
+    expect(cleanLegal(form)).toEqual({});
+    const filled = {
+      ...form,
+      address: ' Beispielverein e. V. \n\n Beispielweg 1 \r\n12345 Beispielstadt ',
+      contact: ' datenschutz@example.org\n',
+      privacy_url: ' https://verein.example.org/datenschutz ',
+      privacy_text: { de: '  **Fotos** bei Terminen  ', en: ' ' },
+    };
+    expect(cleanLegal(filled)).toEqual({
+      address: 'Beispielverein e. V.\nBeispielweg 1\n12345 Beispielstadt',
+      contact: 'datenschutz@example.org',
+      privacy_url: 'https://verein.example.org/datenschutz',
+      privacy_text: { de: '**Fotos** bei Terminen' },
+    });
+    expect(legalUrlsValid(cleanLegal(filled))).toBe(true);
+    expect(legalUrlsValid({ imprint_url: 'http://verein.example.org/impressum' })).toBe(false);
   });
 
   it('Standardkanäle des Vereins in der Matrix', () => {

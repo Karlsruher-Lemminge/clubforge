@@ -8,7 +8,7 @@ when you leave, access stops at once, and 30 days later the data in the app is a
 <h2>How to ask for deletion</h2>
 <ul>
   <li><strong>In the app:</strong> Profile › Delete account and data. The request goes to the club admins.</li>
-  <li><strong>Without the app:</strong> a message to {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}{{ contact }}{% endif %}
+  <li><strong>Without the app:</strong> a message to {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% elif contact %}{{ contact }}{% else %}[contact for privacy questions]{% endif %}
     with your name and the email address you use to sign in.</li>
 </ul>
 <p>The club then ends access to the app or the membership and confirms the deletion to you.</p>

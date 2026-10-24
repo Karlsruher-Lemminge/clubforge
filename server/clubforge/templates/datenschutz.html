@@ -6,8 +6,11 @@
 Datenschutzinformation des Vereins zur Mitgliedschaft.</p>
 
 <h2>Verantwortlich</h2>
-<p>{{ club }}<br>{{ address }}<br>
-Kontakt für Datenschutzfragen: {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}{{ contact }}{% endif %}</p>
+<p>{{ club }}<br>
+{% for line in address_lines %}{{ line }}<br>
+{% else %}[Anschrift des Vereins]<br>
+{% endfor %}
+Kontakt für Datenschutzfragen: {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% elif contact %}{{ contact }}{% else %}[Kontakt für Datenschutzfragen]{% endif %}</p>
 
 <h2>Welche Daten und wozu</h2>
 <table>
@@ -27,8 +30,8 @@ Kontakt für Datenschutzfragen: {% if contact_is_mail %}<a href="mailto:{{ conta
   <li>Hat eine offene Gruppe die Terminvorschau eingeschaltet, sehen alle Mitglieder des Vereins Titel, Zeit und Absage
     ihrer Termine der nächsten 90 Tage, nicht Ort, Beschreibung oder wer zusagt.</li>
   <li>Admins des Vereins bzw. einer Gruppe, soweit es ihre Aufgabe erfordert (z. B. Meldungen prüfen).</li>
-  <li>Der Server wird für den Verein betrieben [Name des Hosting-Anbieters, Serverstandort]; mit dem Anbieter besteht
-    ein Vertrag zur Auftragsverarbeitung.</li>
+  <li>Der Server wird für den Verein betrieben {% if hosting %}von {{ hosting }}{% else %}[Name des Hosting-Anbieters, Serverstandort]{% endif %};
+    mit dem Anbieter besteht ein Vertrag zur Auftragsverarbeitung.</li>
   <li>Für Push-Benachrichtigungen erhalten die Dienste von Apple, Google bzw. Mozilla eine Geräteadresse und einen
     Kurztext.</li>
 </ul>
@@ -42,6 +45,13 @@ Kontakt für Datenschutzfragen: {% if contact_is_mail %}<a href="mailto:{{ conta
     Sitzungen 90 Tage nach Ablauf, Datensicherungen 30 Tage.</li>
 </ul>
 
+{% if own_text %}
+<h2>Ergänzungen des Vereins</h2>
+<div class="own"{% if own_lang != lang %} lang="{{ own_lang }}"{% endif %}>
+{{ own_text }}
+</div>
+{% endif %}
+
 <h2>Deine Rechte</h2>
 <ul>
   <li><strong>Auskunft und Datenübertragbarkeit:</strong> In der App unter Profil › Meine Daten herunterladen (ZIP mit JSON).</li>
@@ -51,6 +61,10 @@ Kontakt für Datenschutzfragen: {% if contact_is_mail %}<a href="mailto:{{ conta
   <li><strong>Beschwerde</strong> bei einer Aufsichtsbehörde für den Datenschutz, z. B. der des Bundeslandes, in dem der Verein seinen Sitz hat.</li>
 </ul>
 
-<p class="note">Standardtext der Software clubforge. Der Verein ergänzt die Angaben in eckigen Klammern oder verweist
-auf eine eigene Seite.</p>
+{% if address_lines and contact and hosting %}
+<p class="note">Standardtext der Software clubforge mit den Angaben des Vereins.</p>
+{% else %}
+<p class="note">Standardtext der Software clubforge. Der Verein ergänzt die Angaben in eckigen Klammern in der
+Verwaltung unter „Datenschutz und Impressum“ oder verweist auf eine eigene Seite.</p>
+{% endif %}
 {% endblock %}

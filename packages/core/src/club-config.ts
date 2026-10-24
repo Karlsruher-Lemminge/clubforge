@@ -105,6 +105,22 @@ export interface EventDefaults {
 }
 export type Channels = Partial<Record<'push' | 'mail' | 'bell', boolean>>;
 
+/**
+ * Datenschutz und Impressum (Server: `club_config.Legal`): Angaben der öffentlichen Seiten /datenschutz und
+ * /konto-loeschen und der Links im Manifest. Was fehlt, nimmt der Server aus den Startwerten (`CF_CLUB_ADDRESS`,
+ * `CF_PRIVACY_CONTACT`, `CF_LEGAL_*`). `privacy_text` ergänzt den Standardtext je Sprache (Markdown-light).
+ */
+export interface Legal {
+  address?: string;
+  contact?: string;
+  hosting?: string;
+  privacy_url?: string;
+  imprint_url?: string;
+  account_deletion_url?: string;
+  privacy_text?: { de?: string; en?: string };
+}
+export const LEGAL_TEXT_MAX = 20_000;
+
 export interface ClubConfig {
   terms?: Partial<Record<TermKey, TermValue>>;
   brand?: Brand;
@@ -116,9 +132,10 @@ export interface ClubConfig {
   notify_defaults?: { rules?: Record<string, Channels> };
   /** `semantic: false` schaltet die semantische Suche ab (F-SRCH-02); sonst an, wenn der Server sie anbietet */
   search?: { synonyms?: string[][]; semantic?: boolean };
+  legal?: Legal;
 }
 export type ConfigKey = keyof ClubConfig;
-export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search'];
+export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal'];
 
 /** Zeilen aus `club_setting` (Wert als JSON-Text) zu einem Objekt; Unbekanntes und Kaputtes fällt weg. */
 export function parseClubConfig(rows: { key: string | null; value: string | null }[]): ClubConfig {
@@ -275,6 +292,49 @@ export function matrixWithDefaults(rows: MatrixRow[], cfg: ClubConfig): MatrixRo
   const rules = cfg.notify_defaults?.rules ?? {};
   return rows.map((r) => (rules[r.key] ? { ...r, ...Object.fromEntries(Object.entries(rules[r.key]).filter(([, v]) => typeof v === 'boolean')) } : r));
 }
+
+/** Formularstand der Verwaltung: jedes Feld als Text, leer = Startwert des Servers. */
+export type LegalForm = Required<Omit<Legal, 'privacy_text'>> & { privacy_text: { de: string; en: string } };
+
+/** Gespeicherte Angaben zu Datenschutz und Impressum mit neutralem Standard (leer = Startwert des Servers). */
+export function legalOf(cfg: ClubConfig): LegalForm {
+  const l = cfg.legal ?? {};
+  return {
+    address: l.address ?? '',
+    contact: l.contact ?? '',
+    hosting: l.hosting ?? '',
+    privacy_url: l.privacy_url ?? '',
+    imprint_url: l.imprint_url ?? '',
+    account_deletion_url: l.account_deletion_url ?? '',
+    privacy_text: { de: l.privacy_text?.de ?? '', en: l.privacy_text?.en ?? '' },
+  };
+}
+
+/**
+ * Formularstand zum Speichern: Leeres fällt weg (dann gilt der Startwert), Zeilen ohne Ränder. Gleiche Regeln wie
+ * `club_config.Legal` (Anschrift mehrzeilig, Kontakt und Hosting einzeilig).
+ */
+export function cleanLegal(l: LegalForm): Legal {
+  const out: Legal = {};
+  const line = (v: string) => v.replace(/\s*[\r\n]+\s*/g, ' ').trim();
+  const address = l.address
+    .split(/\r?\n/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .join('\n');
+  if (address) out.address = address;
+  for (const k of ['contact', 'hosting'] as const) if (line(l[k])) out[k] = line(l[k]);
+  for (const k of ['privacy_url', 'imprint_url', 'account_deletion_url'] as const) if (l[k].trim()) out[k] = l[k].trim();
+  const text: { de?: string; en?: string } = {};
+  if (l.privacy_text.de.trim()) text.de = l.privacy_text.de.trim();
+  if (l.privacy_text.en.trim()) text.en = l.privacy_text.en.trim();
+  if (text.de || text.en) out.privacy_text = text;
+  return out;
+}
+
+/** Eigene Adressen sind optional; wenn angegeben, nur https (wie `HttpsUrl` auf dem Server). */
+export const legalUrlsValid = (l: Legal): boolean =>
+  (['privacy_url', 'imprint_url', 'account_deletion_url'] as const).every((k) => !l[k] || isHttpsUrl(l[k]));
 
 // ---------------------------------------------------------------- Prüfung (Spiegel von club_config.py)
 

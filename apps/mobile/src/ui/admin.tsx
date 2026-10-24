@@ -14,7 +14,7 @@ import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useSession } from '../session';
 import { FAMILY, FS } from './fonts';
-import { CalendarDays, Contact, FileText, Flag, History, type IconType, MapPin, Plug, Search, Settings, Trash2, TriangleAlert, Users, Wrench } from './icons';
+import { CalendarDays, Contact, FileText, Flag, History, type IconType, MapPin, Plug, Search, Settings, Shield, Trash2, TriangleAlert, Users, Wrench } from './icons';
 import { DetailScreen, EmptyState, Text } from './kit';
 import { accentText, focusRing, RADIUS, useTheme } from './theme';
 
@@ -128,6 +128,7 @@ export function useAdminAreas(openDeletions?: number | null): { title: string; i
         { href: '/admin/standards', testID: 'admin-standards', icon: CalendarDays, label: tr('admin.home.defaults'), help: tr('admin.home.defaultsSub', { events }) },
         { href: '/admin/orte', testID: 'admin-orte', icon: MapPin, label: tr('admin.home.places'), help: tr('admin.home.placesSub', { events }) },
         { href: '/admin/inhalte', testID: 'admin-inhalte', icon: FileText, label: tr('admin.home.content'), help: tr('admin.home.contentSub') },
+        { href: '/admin/datenschutz', testID: 'admin-datenschutz', icon: Shield, label: tr('admin.home.legal'), help: tr('admin.home.legalSub') },
       ],
     },
     {

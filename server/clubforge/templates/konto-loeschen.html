@@ -8,7 +8,7 @@ Wer austritt, verliert den Zugang sofort, und 30 Tage später werden die Daten i
 <h2>So beantragst du die Löschung</h2>
 <ul>
   <li><strong>In der App:</strong> Profil › Konto und Daten löschen. Die Anfrage geht an die Admins des Vereins.</li>
-  <li><strong>Ohne App:</strong> eine Nachricht an {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}{{ contact }}{% endif %}
+  <li><strong>Ohne App:</strong> eine Nachricht an {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% elif contact %}{{ contact }}{% else %}[Kontakt für Datenschutzfragen]{% endif %}
     mit deinem Namen und der E-Mail-Adresse, mit der du dich anmeldest.</li>
 </ul>
 <p>Der Verein beendet dann den Zugang zur App bzw. die Mitgliedschaft und bestätigt dir die Löschung.</p>

@@ -57,6 +57,8 @@
     "modulesSub": "Funktionen ein- und ausschalten, z. B. Mitfahrten oder Umfragen",
     "content": "Info-Seiten und Links",
     "contentSub": "Seiten und Links im Profil und in der Seitenleiste",
+    "legal": "Datenschutz und Impressum",
+    "legalSub": "Anschrift, Kontakt und Ergänzungen der Datenschutzseite",
     "defaults": "Standardwerte",
     "defaultsSub": "Für neue {events} und für Benachrichtigungen",
     "profile": "Profil und Sportarten",
@@ -111,6 +113,33 @@
       "integrations": { "label": "Integrationen", "help": "Externe Werkzeuge mit Dienstkonten, Webhooks und eigenen Karten (standardmäßig aus)", "off": "Tokens und Webhooks ruhen, nichts wird gelöscht." },
       "gcal": { "label": "Google-Kalender", "help": "Termine in die Google-Kalender des Vereins übertragen. Ausschalten lässt Übertragenes in Google stehen, vorher „Alles aus Google entfernen“", "off": "Was schon übertragen ist, bleibt in Google stehen." }
     }
+  },
+  "legal": {
+    "subtitle": "Angaben der öffentlichen Seiten Datenschutz und Konto löschen",
+    "startHint": "Leere Felder: Es gilt der Startwert der Installation, sonst ein Platzhalter in eckigen Klammern. Die Seiten sind öffentlich, ohne Anmeldung.",
+    "responsible": "Verantwortlich",
+    "address": "Anschrift des Vereins",
+    "addressHelp": "Eine Zeile je Zeile der Anschrift.",
+    "contact": "Kontakt für Datenschutzfragen",
+    "contactHelp": "E-Mail-Adresse (wird verlinkt) oder Name und Weg.",
+    "hosting": "Hosting-Anbieter und Serverstandort",
+    "hostingHelp": "Zum Beispiel „Beispiel-Hosting GmbH, Rechenzentrum in Deutschland“.",
+    "ownPages": "Eigene Seiten",
+    "ownPagesHint": "Leer: die Seiten dieses Servers. Mit Adresse leiten Datenschutz und Konto löschen dorthin weiter, und die App verlinkt sie. Nur Adressen mit https://.",
+    "privacy_url": "Eigene Datenschutzerklärung",
+    "imprint_url": "Impressum",
+    "account_deletion_url": "Eigene Seite zum Löschen des Kontos",
+    "text": "Ergänzung zum Standardtext",
+    "textHint": "Steht auf der Datenschutzseite unter „Ergänzungen des Vereins“, vor den Rechten. Der Standardtext bleibt, damit Fristen und Rechte zur Software passen. Einen ganz eigenen Text bitte als eigene Datenschutzerklärung verlinken.",
+    "lang": {
+      "de": "Deutsch",
+      "en": "Englisch"
+    },
+    "enFallback": "Ohne englischen Text zeigt die englische Seite den deutschen.",
+    "noText": "Keine Ergänzung.",
+    "saved": "Angaben zum Datenschutz gespeichert.",
+    "reset": "Angaben zum Datenschutz zurückgesetzt.",
+    "open": "Seite ansehen"
   },
   "content": {
     "subtitle": "Im Profil und in der Seitenleiste für alle {members}",

@@ -188,3 +188,10 @@ def test_legal_links_default_to_own_pages_or_club_urls():
     legal = manifest.build_manifest(own, OIDC)["legal"]
     assert legal["privacy"]["de"] == "https://verein.example.org/datenschutz"
     assert legal["imprint"] == "https://verein.example.org/impressum"
+    # Verwaltung (`legal`) vor den Startwerten, je Feld: was dort fehlt, bleibt beim Startwert
+    db = {"legal": {"privacy_url": "https://db.example.org/datenschutz",
+                    "account_deletion_url": "https://db.example.org/loeschen"}}
+    legal = manifest.build_manifest(own, OIDC, db)["legal"]
+    assert legal == {"privacy": {"de": "https://db.example.org/datenschutz"},
+                     "imprint": "https://verein.example.org/impressum",
+                     "account_deletion": "https://db.example.org/loeschen"}

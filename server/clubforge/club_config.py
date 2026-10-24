@@ -29,7 +29,7 @@ from .outbox import emit
 from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
-              "search"]
+              "search", "legal"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -158,13 +158,43 @@ class InfoPages(_Strict):
         return v
 
 
+HttpsUrl = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500,
+                                           pattern=r"^https://[^\s/]+\.[^\s]+$")]
+
+
 class MenuLink(_Strict):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
-    url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^https://[^\s/]+\.[^\s]+$")]
+    url: HttpsUrl
 
 
 class MenuLinks(_Strict):
     links: list[MenuLink] = Field(default_factory=list, max_length=20)
+
+
+# ---------------------------------------------------------------- Datenschutz und Impressum
+
+Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300, pattern=r"^[^\r\n]+$")]
+LegalBody = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20000)]
+
+
+class LegalText(_Strict):
+    de: LegalBody | None = None
+    en: LegalBody | None = None
+
+
+class Legal(_Strict):
+    """Angaben der öffentlichen Seiten /datenschutz und /konto-loeschen und der Links im Manifest (SPEC-plattform
+    § 4.2 „Identität“). Was fehlt, kommt aus den Startwerten (`CF_CLUB_ADDRESS`, `CF_PRIVACY_CONTACT`, `CF_LEGAL_*`).
+    `privacy_text` ergänzt den Standardtext je Sprache (Markdown-light, `markdown.to_html`); wer einen ganz eigenen
+    Text will, verweist mit `privacy_url` auf die eigene Seite."""
+
+    address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)] | None = None
+    contact: Line | None = None
+    hosting: Line | None = None  # füllt „[Name des Hosting-Anbieters, Serverstandort]“ im Standardtext
+    privacy_url: HttpsUrl | None = None
+    imprint_url: HttpsUrl | None = None
+    account_deletion_url: HttpsUrl | None = None
+    privacy_text: LegalText | None = None
 
 
 # ---------------------------------------------------------------- Standardwerte
@@ -225,6 +255,7 @@ class Search(_Strict):
 CATALOG: dict[str, type[BaseModel]] = {
     "terms": Terms, "brand": Brand, "modules": Modules, "profile": Profile, "info_pages": InfoPages,
     "menu_links": MenuLinks, "event_defaults": EventDefaults, "notify_defaults": NotifyDefaults, "search": Search,
+    "legal": Legal,
 }
 
 
@@ -393,6 +424,23 @@ def rule_channels(cfg: dict[str, dict], key: str) -> dict[str, bool]:
 
 def synonyms(cfg: dict[str, dict]) -> list[list[str]]:
     return (cfg.get("search") or {}).get("synonyms", [])
+
+
+def legal(cfg: dict[str, dict], s: Any = None) -> dict[str, Any]:
+    """Wirksame Angaben für Datenschutz und Impressum: je Feld die Verwaltung vor dem Startwert aus der Umgebung.
+    Leere Zeichenkette = keine Angabe (die Seite zeigt dann den Platzhalter bzw. die eigene Seite des Servers)."""
+    s = s or settings
+    v = cfg.get("legal") or {}
+    text_ = v.get("privacy_text") or {}
+    return {
+        "address": v.get("address") or s.club_address,
+        "contact": v.get("contact") or s.privacy_contact,
+        "hosting": v.get("hosting") or "",
+        "privacy_url": v.get("privacy_url") or s.legal_privacy_url,
+        "imprint_url": v.get("imprint_url") or s.legal_imprint_url,
+        "account_deletion_url": v.get("account_deletion_url") or s.legal_account_deletion_url,
+        "privacy_text": {k: text_[k] for k in ("de", "en") if text_.get(k)},
+    }
 
 
 # ---------------------------------------------------------------- Commands

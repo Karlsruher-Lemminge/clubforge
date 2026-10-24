@@ -33,7 +33,7 @@ ADA, TOM, MIA = PERSONAS["ada"], PERSONAS["tom"], PERSONAS["mia"]
 PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
        b"\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x35\x81\x84\x00\x00\x00\x00IEND\xaeB`\x82")
 MIGRATIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
-TOUCHED = ("brand", "terms", "modules", "notify_defaults", "event_defaults")
+TOUCHED = ("brand", "terms", "modules", "notify_defaults", "event_defaults", "legal")
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -107,6 +107,11 @@ def test_rls_blocks_direct_writes(api_engine):
     ("terms", {"group": {"one": "Gruppe", "other": "Gruppen", "gender": "x"}}, "gender"),
     ("terms", {"group": {"one": "<b>", "other": "Gruppen", "gender": "f"}}, "one"),
     ("menu_links", {"links": [{"title": "Satzung", "url": "http://example.org"}]}, "url"),
+    ("legal", {"privacy_url": "http://verein.example.org/datenschutz"}, "privacy_url"),
+    ("legal", {"imprint_url": "javascript:alert(1)"}, "imprint_url"),
+    ("legal", {"contact": "datenschutz@example.org\nzweite Zeile"}, "contact"),
+    ("legal", {"privacy_text": {"fr": "Texte"}}, "fr"),
+    ("legal", {"impressum": "https://verein.example.org/impressum"}, "impressum"),
     ("info_pages", {"pages": [{"id": "a", "title": "A", "body": ""}, {"id": "a", "title": "B", "body": ""}]},
      "ID"),
     ("profile", {"disciplines": [{"id": "Schwimmen!", "label": "Schwimmen"}]}, "id"),

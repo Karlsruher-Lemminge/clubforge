@@ -50,6 +50,7 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
         return b.get(key) or env
 
     logo = asset("logo", c.logo)
+    legal = club_config.legal(cfg, s)
     font = b.get("font") or c.font
     name = b.get("name") or c.name
     return {
@@ -94,10 +95,11 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
         # Semantische Suche (F-SRCH-02): Der Server hat einen Embedding-Dienst; ob der Verein ihn nutzt, steht in
         # der Vereinskonfiguration (`search.semantic`)
         "semantic_search": s.embeddings.enabled,
+        # Datenschutz und Impressum: Verwaltung (`legal`) vor den Startwerten CF_LEGAL_*
         "legal": {
-            "privacy": {"de": s.legal_privacy_url or _url(s.public_url, "/datenschutz")},
-            "imprint": s.legal_imprint_url or None,
-            "account_deletion": s.legal_account_deletion_url or _url(s.public_url, "/konto-loeschen"),
+            "privacy": {"de": legal["privacy_url"] or _url(s.public_url, "/datenschutz")},
+            "imprint": legal["imprint_url"] or None,
+            "account_deletion": legal["account_deletion_url"] or _url(s.public_url, "/konto-loeschen"),
         },
     }
 

@@ -65,3 +65,42 @@ test('Datenschutz: Mia stellt eine Löschanfrage und lädt ihren Export, Ada erl
     await cleanup();
   }
 });
+
+// Datenschutzseite aus der Verwaltung (SPEC-plattform § 4.2 „Identität“): Ada trägt Anschrift, Kontakt, Hosting und eine
+// Ergänzung ein; die öffentliche Seite zeigt sie (die Ergänzung als Markdown-light, HTML escaped). Zurücksetzen führt
+// zu den Startwerten der Installation.
+test('Datenschutz: Ada pflegt die Angaben der Datenschutzseite in der Verwaltung', async ({ browser }) => {
+  const ADDRESS = 'Beispielweg 30 (E2E)';
+  try {
+    const ada = await openApp(browser, 'ada', { width: 1280, height: 900 });
+    await ada.page.goto('/admin');
+    await ada.page.getByTestId('admin-datenschutz').click();
+    await expect(ada.page.getByTestId('admin-legal')).toBeVisible();
+    await ada.page.getByTestId('legal-address').fill(`Beispielverein e. V.\n${ADDRESS}\n12345 Beispielstadt`);
+    await ada.page.getByTestId('legal-contact').fill('datenschutz@example.org');
+    await ada.page.getByTestId('legal-hosting').fill('Beispiel-Hosting GmbH, Rechenzentrum in Deutschland');
+    // nur https: mit http bleibt Speichern gesperrt
+    await ada.page.getByTestId('legal-imprint-url').fill('http://verein.example.org/impressum');
+    await expect(ada.page.getByTestId('legal-save')).toBeDisabled();
+    await ada.page.getByTestId('legal-imprint-url').fill('');
+    await ada.page.getByTestId('legal-text-body').fill('## Fotos\n\nWir **fotografieren** bei Terminen. <b>E2E</b>');
+    await expect(ada.page.getByTestId('legal-preview')).toContainText('Wir fotografieren bei Terminen.');
+    await ada.page.getByTestId('legal-save').click();
+    await expect(ada.page.getByTestId('admin-done')).toHaveText('Angaben zum Datenschutz gespeichert.');
+
+    const html = await (await ada.page.request.get('/datenschutz')).text();
+    expect(html).toContain(`${ADDRESS}<br>`);
+    expect(html).toContain('href="mailto:datenschutz@example.org"');
+    expect(html).toContain('von Beispiel-Hosting GmbH, Rechenzentrum in Deutschland');
+    expect(html).toContain('<strong>fotografieren</strong>');
+    expect(html).toContain('&lt;b&gt;E2E&lt;/b&gt;');
+    expect(html).not.toContain('<b>E2E</b>');
+
+    await ada.page.getByTestId('legal-reset').click();
+    await expect(ada.page.getByTestId('admin-done')).toHaveText('Angaben zum Datenschutz zurückgesetzt.');
+    expect(await (await ada.page.request.get('/datenschutz')).text()).not.toContain(ADDRESS);
+    await ada.ctx.close();
+  } finally {
+    await ownerSql(`DELETE FROM club_setting WHERE key = 'legal'`);
+  }
+});
