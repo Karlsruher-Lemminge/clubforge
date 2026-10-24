@@ -41,3 +41,12 @@ export const formColumns = (width: number): boolean => contentWidth(width) >= FO
 
 export const weekSide = (width: number): boolean => mainWidth(width) >= WEEK_SIDE_MIN;
 
+/**
+ * Textgröße aus der Basis-Schriftgröße des Browsers (Einstellung „Schriftgröße“, Standard 16 px). Die App rechnet in px;
+ * ohne diesen Faktor wirkte die Einstellung nicht. Nur vergrößern, höchstens 3-fach; unlesbare Werte zählen als 1.
+ */
+export function textScaleFromRootPx(px: number): number {
+  if (!Number.isFinite(px) || px <= 0) return 1;
+  return Math.min(3, Math.max(1, Math.round((px / 16) * 100) / 100));
+}
+

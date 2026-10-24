@@ -494,7 +494,7 @@ const styles = StyleSheet.create({
   fill: { height: 6, borderRadius: 1 },
   radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   box: { width: 18, height: 18, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  answer: { flex: 1, minHeight: 40, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  answer: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   answerDot: { width: 8, height: 8, borderRadius: 2 },
   matrixRow: { flexDirection: 'row', alignItems: 'center' },
   nameCell: { width: 110, paddingVertical: 4, paddingRight: 6 },

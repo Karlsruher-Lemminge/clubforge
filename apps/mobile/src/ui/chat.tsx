@@ -132,8 +132,9 @@ export function DateSquare({ iso, size = 48, onNavy }: { iso: string; size?: num
       importantForAccessibility="no-hide-descendants"
       style={{ width: size, height: size, borderRadius: RADIUS, borderWidth: 1, borderColor: light ? t.mutedOnNavy : t.border, alignItems: 'center', justifyContent: 'center' }}
     >
-      <Text style={{ color, fontSize: Math.round(size * 0.23), lineHeight: Math.round(size * 0.27), fontWeight: '700' }}>{part({ weekday: 'short' })}</Text>
-      <Text style={{ color, fontFamily: FAMILY.display, fontSize: Math.round(size * 0.46), lineHeight: Math.round(size * 0.5) }}>{part({ day: 'numeric' })}</Text>
+      {/* Wächst mit dem Quadrat, nicht mit der Systemschrift */}
+      <Text maxFontSizeMultiplier={1} style={{ color, fontSize: Math.round(size * 0.23), lineHeight: Math.round(size * 0.27), fontWeight: '700' }}>{part({ weekday: 'short' })}</Text>
+      <Text maxFontSizeMultiplier={1} style={{ color, fontFamily: FAMILY.display, fontSize: Math.round(size * 0.46), lineHeight: Math.round(size * 0.5) }}>{part({ day: 'numeric' })}</Text>
     </View>
   );
 }
@@ -799,7 +800,7 @@ const MessageItem = memo(
                   onPress={() => a.toggle(m.id)}
                   accessibilityRole="button"
                   accessibilityLabel={tr('chat.message.pollActions')}
-                  style={({ pressed, ...st }) => [(st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
+                  style={({ pressed, ...st }) => [{ minHeight: 44, minWidth: 44, justifyContent: 'center' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
                 >
                   {meta}
                 </Pressable>
@@ -812,7 +813,7 @@ const MessageItem = memo(
                 onPress={() => a.toggle(m.id)}
                 accessibilityRole="button"
                 accessibilityHint={tr('chat.message.actions')}
-                style={({ pressed, ...st }) => [{ gap: 3, alignItems: mine ? 'flex-end' : 'flex-start', borderRadius: RADIUS }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
+                style={({ pressed, ...st }) => [{ gap: 3, minWidth: 44, alignItems: mine ? 'flex-end' : 'flex-start', borderRadius: RADIUS }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
               >
                 <View
                   style={[
@@ -854,17 +855,15 @@ const MessageItem = memo(
                     accessibilityRole="button"
                     accessibilityState={{ selected: c.mine }}
                     onPress={() => a.react(m.id, emoji, !c.mine)}
-                    style={({ pressed, ...st }) => [
-                      styles.reaction,
-                      { borderColor: c.mine ? accentText(t) : t.border, backgroundColor: c.mine ? t.chip : 'transparent' },
-                      (st as { focused?: boolean }).focused && focusRing(t),
-                      pressed && { opacity: 0.8 },
-                    ]}
+                    // Tippfläche 44 px hoch, sichtbar bleibt die kleine Marke (NF-A11Y-01)
+                    style={({ pressed, ...st }) => [styles.reactionHit, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.8 }]}
                   >
-                    <Text style={{ color: c.mine ? t.onChip : t.text, fontSize: FS.sm, fontWeight: '700' }}>
-                      {emoji}
-                      {c.n ? ` ${c.n}` : ''}
-                    </Text>
+                    <View style={[styles.reaction, { borderColor: c.mine ? accentText(t) : t.border, backgroundColor: c.mine ? t.chip : 'transparent' }]}>
+                      <Text style={{ color: c.mine ? t.onChip : t.text, fontSize: FS.sm, fontWeight: '700' }}>
+                        {emoji}
+                        {c.n ? ` ${c.n}` : ''}
+                      </Text>
+                    </View>
                   </Pressable>
                 ))}
               </Row>
@@ -902,10 +901,12 @@ const styles = StyleSheet.create({
   msgRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   bubble: { borderRadius: RADIUS, paddingVertical: 9, paddingHorizontal: 12, gap: 6 },
   quote: { borderLeftWidth: 3, paddingLeft: 8, paddingVertical: 4, paddingRight: 8, borderRadius: 4 },
-  reaction: { minHeight: 32, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 8, justifyContent: 'center' },
+  reactionHit: { minHeight: 44, minWidth: 44, justifyContent: 'center', borderRadius: RADIUS },
+  reaction: { minHeight: 32, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center' },
   composerWrap: { borderTopWidth: 1 },
   composer: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, alignItems: 'flex-end' },
-  input: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 12, paddingVertical: 10, fontSize: FS.md },
+  // minWidth 0: ein Eingabefeld ist im Web sonst mindestens so breit wie sein Platzhalter (bei großer Schrift breiter als das Fenster)
+  input: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 12, paddingVertical: 10, fontSize: FS.md },
   squareBtn: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
   framed: { borderWidth: 1 },
   replyBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 12, paddingRight: 4, paddingTop: 6 },

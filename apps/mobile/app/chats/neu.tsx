@@ -272,7 +272,7 @@ function SearchField({ t, label, placeholder, value, onChange }: { t: Theme; lab
         autoCorrect={false}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={[{ flex: 1, minHeight: 48, color: t.text, fontSize: FS.lg }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+        style={[{ flex: 1, minWidth: 0, minHeight: 48, color: t.text, fontSize: FS.lg }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
       />
     </View>
   );
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
   band: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16, gap: 10 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1 },
   tokens: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  token: { minHeight: 36, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 10, borderRadius: RADIUS },
+  token: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 10, borderRadius: RADIUS },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, paddingHorizontal: 10, marginHorizontal: -10, borderRadius: RADIUS },
   square: { width: 40, height: 40, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
   box: { width: 26, height: 26, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },

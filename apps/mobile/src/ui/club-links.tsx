@@ -44,7 +44,7 @@ export function ClubLinks({ variant }: { variant: 'sidebar' | 'profile' }) {
           accessibilityRole="link"
           onPress={x.onPress}
           style={({ pressed, ...s }) => [
-            { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS },
+            { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 6, minHeight: 44, borderRadius: RADIUS },
             (s as { focused?: boolean }).focused && focusRing(t, true),
             pressed && { opacity: 0.7 },
           ]}

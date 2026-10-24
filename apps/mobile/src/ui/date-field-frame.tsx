@@ -60,7 +60,12 @@ export function FieldFrame({
             </Text>
           ) : null}
           {p.clearLabel && p.value ? (
-            <Pressable testID={`${p.testID}-clear`} accessibilityRole="button" hitSlop={8} onPress={() => p.onChange('')} style={(s) => (s as { focused?: boolean }).focused ? focusRing(t) : null}>
+            <Pressable
+              testID={`${p.testID}-clear`}
+              accessibilityRole="button"
+              onPress={() => p.onChange('')}
+              style={(s) => [{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }, (s as { focused?: boolean }).focused ? focusRing(t) : null]}
+            >
               <Text style={{ fontSize: FS.sm, fontWeight: '700', color: accentText(t), textDecorationLine: 'underline' }}>{p.clearLabel}</Text>
             </Pressable>
           ) : null}

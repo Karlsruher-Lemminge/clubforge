@@ -121,6 +121,10 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
   „Gut lesbar“; Kontrastpaare in `themePairs`, geprüft für mehrere Marken hell, dunkel und gut lesbar.
 - App: `src/display.tsx` (Gerätewerte, `useIsDark`), `src/ui/fonts.ts` (logische Familien, Laden je Paar),
   `Text`/`TextInput` im kit lösen Familie und Größe auf. Bildschirme nennen nur Tokens und logische Familien.
+- Große Schrift: nativ wirkt die Textgröße des Systems, im Web die Schriftgröße des Browsers (Basis-Schriftgröße, 16 px =
+  100 %, gelesen beim Start). Text in Flächen fester Größe (Reiterleiste, Zähler, Wochenleiste, Initialen) und ohnehin
+  große Titel und Zahlen wachsen höchstens auf 130 % (`maxFontSizeMultiplier`, `CHROME_TEXT_MAX`), aller andere Text
+  unbegrenzt. Tippflächen mindestens 44 px, auch wenn die sichtbare Marke kleiner ist (Reaktionen).
 
 ## 5. Offene Punkte
 
@@ -140,3 +144,4 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
 | 0.4 | 2026-10-23 | Farbschema `choice` mit Start des Vereins (F-DAR-02 AK4): „Wie der Verein“ als Vorgabe der Person |
 | 0.5 | 2026-10-23 | Wochenwechsel im Kalender (Handy und Desktop); Tipp auf einen Tag scrollt statt zu filtern |
 | 0.6 | 2026-10-24 | Breitenstufen (§ 1.1): Tablet ab 700 px, zweispaltig für Chats, Gruppen und Mitglieder, Woche als Standard ab Tablet, Formulare zweispaltig |
+| 0.7 | 2026-10-24 | Große Schrift (§ 4): Schriftgröße des Browsers wirkt, Obergrenze für Flächen fester Größe; Tippflächen 44 px |

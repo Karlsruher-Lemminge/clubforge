@@ -15,7 +15,7 @@ import { useI18n } from '../i18n';
 import { dayParts } from './dates';
 import { FAMILY, FS } from './fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, X } from './icons';
-import { Chip, IconButton, Text, useReduceMotion } from './kit';
+import { CHROME_TEXT_MAX, Chip, IconButton, Text, useReduceMotion } from './kit';
 import { accentText, focusRing, FONT, RADIUS, type Theme, useTheme } from './theme';
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -158,8 +158,9 @@ export function WeekStrip({
                 ...pressed(t)(s as never),
               ]}
             >
-              <Text style={{ fontSize: FS.sm - 1, fontWeight: '500', color: fg }}>{p.weekdayShort}</Text>
-              <Text style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
+              {/* Feste Höhe und ein Siebtel der Breite: große Schrift nur begrenzt (der Tag steht ganz im Screenreader-Text) */}
+              <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm - 1, fontWeight: '500', color: fg }}>{p.weekdayShort}</Text>
+              <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
               <View style={styles.dots}>
                 {colors.map((c) => (
                   <View key={c} style={[styles.dot, { backgroundColor: today ? t.onPrimary : c }]} />
@@ -252,7 +253,9 @@ function MonthSheetGrid({
   const q = useUpcoming(dayStartIso(grid[0]), dayStartIso(addDays(grid[grid.length - 1], 1)));
   const days = useMemo(() => byDay(mine ? q.data.filter(isMyOccurrence) : q.data), [q.data, mine]);
   const weekdays = grid.slice(0, 7).map((k) => dayParts(`${k}T12:00:00.000Z`, fmtLocale).weekdayShort);
-  const cell = compact ? 30 : 42;
+  // Zeilen bzw. Tage sind Tippflächen: mindestens 44 px hoch (NF-A11Y-01), die Markierung des Tages bleibt klein
+  const cell = 44;
+  const num = compact ? 24 : 36;
   return (
     <View testID="month-sheet" style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -285,7 +288,7 @@ function MonthSheetGrid({
           const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
           const body = (
             <>
-              <View style={[styles.num, { width: cell - 6, height: compact ? 22 : 28 }, today && { backgroundColor: t.primary }]}>
+              <View style={[styles.num, { width: num, height: compact ? 22 : 28 }, today && { backgroundColor: t.primary }]}>
                 <Text style={{ fontSize: compact ? FS.sm - 1 : FS.md - 1, fontWeight: today ? '700' : '500', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
               </View>
               <View style={styles.dots}>
@@ -470,9 +473,10 @@ export function Legend({ rows, horizontal }: { rows: { id: string; name: string;
 }
 
 const styles = StyleSheet.create({
-  jump: { flexDirection: 'row', alignItems: 'baseline', gap: 6, minHeight: 40, paddingVertical: 6, paddingRight: 6, borderRadius: RADIUS },
-  stripWeek: { flexDirection: 'row', gap: 4 },
-  stripDay: { flex: 1, minWidth: 0, height: 64, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  jump: { flexDirection: 'row', alignItems: 'baseline', gap: 6, minHeight: 44, paddingVertical: 6, paddingRight: 6, borderRadius: RADIUS },
+  // Abstand 3: bei 360 px Breite bleibt jeder Tag mindestens 44 px breit
+  stripWeek: { flexDirection: 'row', gap: 3 },
+  stripDay: { flex: 1, minWidth: 0, minHeight: 64, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
   dots: { flexDirection: 'row', gap: 3, height: 6, justifyContent: 'center' },
   dot: { width: 6, height: 6, borderRadius: 1 },
   dotSmall: { width: 4, height: 4, borderRadius: 1 },

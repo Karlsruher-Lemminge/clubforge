@@ -7,6 +7,7 @@ import { READABLE_SCALE, useDisplay } from '../display';
 import { useI18n } from '../i18n';
 import { type DateFieldProps, FieldFrame, type TimeFieldProps } from './date-field-frame';
 import { FAMILY, FS, resolveFont, useFaces } from './fonts';
+import { browserTextScale } from './kit';
 import { RADIUS, useTheme } from './theme';
 
 export type { DateFieldProps, TimeFieldProps };
@@ -20,7 +21,7 @@ function Input({ type, p, min, max, describedBy }: { type: 'date' | 'time'; p: T
   const { readable } = useDisplay().prefs;
   const faces = useFaces(readable ? 'readable' : font);
   // Uhrzeiten groß in der Titel-Schrift (Entwurf „Startblock“), Tage in der Textschrift
-  const face = resolveFont({ fontFamily: type === 'time' ? FAMILY.display : FAMILY.regular, fontSize: type === 'time' ? FS.xl : FS.md }, faces, readable ? READABLE_SCALE : 1, false);
+  const face = resolveFont({ fontFamily: type === 'time' ? FAMILY.display : FAMILY.regular, fontSize: type === 'time' ? FS.xl : FS.md }, faces, (readable ? READABLE_SCALE : 1) * browserTextScale(), false);
   return (
     <input
       type={type}

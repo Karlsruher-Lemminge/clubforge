@@ -95,7 +95,7 @@ export default function OccurrenceScreen() {
                 label={tr('common.edit')}
                 a11yLabel={tr('calendar.editOne', { one: E.one })}
                 onPress={() => router.push(`/termin/bearbeiten/${o.id}`)}
-                style={{ minHeight: 40, paddingHorizontal: 12 }}
+                style={{ minHeight: 44, paddingHorizontal: 12 }}
               />
             ) : null}
             <ShareOccurrence o={o} onNavy />

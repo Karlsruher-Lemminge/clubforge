@@ -21,7 +21,7 @@ import { useAllTerms, useModule } from '../club-config';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Plus } from './icons';
-import { Button, Chip, Group, HScroll, SwitchRow, Text, TextField, TextInput } from './kit';
+import { Button, CHROME_TEXT_MAX, Chip, Group, HScroll, SwitchRow, Text, TextField, TextInput } from './kit';
 import { useFormColumns } from './layout';
 import { Field, NUMERIC } from './rudel-form';
 import { accentText, focusRing, RADIUS, type Theme, useTheme } from './theme';
@@ -226,7 +226,8 @@ export function Pick({
     >
       {square ? <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: selected ? t.onPrimary : square }} /> : null}
       {children ?? (
-        <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: fg, fontVariant: ['tabular-nums'] }}>
+        // Kacheln im Raster (Uhrzeiten, Fristen): große Schrift nur begrenzt, sonst würde „18:30“ zu „18:…“
+        <Text numberOfLines={1} maxFontSizeMultiplier={cols ? CHROME_TEXT_MAX : undefined} style={{ fontSize: FS.md, fontWeight: '700', color: fg, fontVariant: ['tabular-nums'] }}>
           {label}
         </Text>
       )}
@@ -673,9 +674,9 @@ export function EventForm({
                 {dayStrip.map((d) => {
                   const on = v.date === d;
                   return (
-                    <Pick key={d} testID={`ev-daychip-${d}`} selected={on} a11yLabel={fmtDateValue(d, dl)} onPress={() => setDate(d)} style={{ width: 52, height: 62, flexDirection: 'column', gap: 2, paddingHorizontal: 0 }}>
-                      <Text style={{ fontSize: FS.sm - 1, fontWeight: '500', color: on ? t.onPrimary : t.text }}>{weekdayLabel(d, dl)}</Text>
-                      <Text style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: on ? t.onPrimary : t.text }}>{Number(d.slice(8, 10))}</Text>
+                    <Pick key={d} testID={`ev-daychip-${d}`} selected={on} a11yLabel={fmtDateValue(d, dl)} onPress={() => setDate(d)} style={{ minWidth: 52, minHeight: 62, flexDirection: 'column', gap: 2, paddingHorizontal: 4 }}>
+                      <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm - 1, fontWeight: '500', color: on ? t.onPrimary : t.text }}>{weekdayLabel(d, dl)}</Text>
+                      <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: on ? t.onPrimary : t.text }}>{Number(d.slice(8, 10))}</Text>
                     </Pick>
                   );
                 })}

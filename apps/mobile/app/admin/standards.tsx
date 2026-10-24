@@ -132,7 +132,7 @@ export default function AdminDefaults() {
                               label={wide ? (r[ch] ? tr('admin.defaults.on') : tr('admin.defaults.off')) : chLabel(ch)}
                               a11yLabel={`${label}, ${chLabel(ch)}`}
                               onPress={() => flip(r.key, ch)}
-                              style={wide ? { width: 72, minHeight: 36, paddingHorizontal: 4 } : { minHeight: 36 }}
+                              style={wide ? { width: 72, minHeight: 44, paddingHorizontal: 4 } : { minHeight: 44 }}
                             />
                           ),
                         )}

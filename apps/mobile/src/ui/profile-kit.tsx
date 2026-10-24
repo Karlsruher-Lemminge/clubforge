@@ -137,7 +137,7 @@ export function ChoiceGrid<K extends string>({
               const st = s as PressState;
               return [
                 styles.choice,
-                compact && { minHeight: 40 },
+                compact && { minHeight: 44 },
                 on ? { backgroundColor: t.primary, borderColor: t.primary } : { borderColor: t.border },
                 st.focused ? focusRing(t) : null,
                 { opacity: st.pressed ? 0.8 : 1 },

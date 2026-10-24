@@ -500,7 +500,7 @@ function StagedRow({ item, onRemove, testID }: { item: Staged; onRemove: () => v
         <Text numberOfLines={1} style={{ flex: 1, color: t.text, fontSize: FS.sm, fontWeight: '700' }}>
           {item.name}
         </Text>
-        <Pressable testID="staged-remove" accessibilityRole="button" accessibilityLabel={tr('attachments.removeNamed', { name: item.name })} onPress={onRemove} style={{ width: 44, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable testID="staged-remove" accessibilityRole="button" accessibilityLabel={tr('attachments.removeNamed', { name: item.name })} onPress={onRemove} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <X size={16} color={t.muted} strokeWidth={1.8} />
         </Pressable>
       </View>

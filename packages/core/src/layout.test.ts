@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { contentWidth, formColumns, listPaneWidth, mainWidth, splitAvailable, weekSide, widthClass } from './layout';
+import { contentWidth, formColumns, listPaneWidth, mainWidth, splitAvailable, textScaleFromRootPx, weekSide, widthClass } from './layout';
 
 describe('Breitenstufen', () => {
   it('Handy, Tablet und Desktop nach der Fensterbreite', () => {
@@ -40,5 +40,14 @@ describe('Breitenstufen', () => {
     expect(weekSide(768)).toBe(false);
     expect(weekSide(1180)).toBe(false);
     expect(weekSide(1280)).toBe(true);
+  });
+
+  it('Textgröße aus der Basis-Schriftgröße des Browsers', () => {
+    expect(textScaleFromRootPx(16)).toBe(1);
+    expect(textScaleFromRootPx(32)).toBe(2);
+    expect(textScaleFromRootPx(20)).toBe(1.25);
+    expect(textScaleFromRootPx(12)).toBe(1);
+    expect(textScaleFromRootPx(100)).toBe(3);
+    expect(textScaleFromRootPx(Number.NaN)).toBe(1);
   });
 });

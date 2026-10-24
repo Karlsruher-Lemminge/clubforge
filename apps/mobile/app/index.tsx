@@ -34,7 +34,7 @@ import { FAMILY, FS } from '../src/ui/fonts';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, ListIcon, Plus } from '../src/ui/icons';
 import { OpenPolls } from '../src/ui/poll';
 import { RulesPrompt } from '../src/ui/report';
-import { Button, EmptyState, GroupChips, IconButton, PrimaryAction, Screen, ScreenHeader, ScreenScroll, Segmented, StatusPill, Tag, Text } from '../src/ui/kit';
+import { Button, CHROME_TEXT_MAX, EmptyState, GroupChips, IconButton, PrimaryAction, Screen, ScreenHeader, ScreenScroll, Segmented, StatusPill, Tag, Text } from '../src/ui/kit';
 import { dayStartIso, JumpSheet, Legend, MiniMonth, useSlide, useWeekKeys, weekBounds, weekMonday, WeekStrip } from '../src/ui/week-nav';
 import { useAllTerms, useModule, useModules } from '../src/club-config';
 import { useNewsHome, useNewsTargets } from '../src/news';
@@ -520,7 +520,7 @@ function OccurrenceRow({ o }: { o: UpcomingRow }) {
       style={(s) => [styles.row, { borderBottomColor: t.divider }, ...pressed(t)(s as never)]}
     >
       <View style={styles.time}>
-        <Text numberOfLines={1} style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: cancelled ? t.muted : t.text, fontVariant: ['tabular-nums'] }}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: cancelled ? t.muted : t.text, fontVariant: ['tabular-nums'] }}>
           {fmtTime(o.start_at, fmtLocale)}
         </Text>
         <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('calendar.home.until', { time: fmtTime(o.end_at, fmtLocale) })}</Text>
@@ -863,13 +863,14 @@ const styles = StyleSheet.create({
   weekWrap: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
   weekSide: { width: 212, gap: 18, paddingTop: 4 },
   btnGroup: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' },
-  btnToday: { minHeight: 40, paddingHorizontal: 14, justifyContent: 'center', borderLeftWidth: 1, borderRightWidth: 1 },
+  btnToday: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderLeftWidth: 1, borderRightWidth: 1 },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
   day: { flex: 1, minHeight: 320, borderWidth: 1, borderRadius: RADIUS, padding: 8, gap: 6 },
   weekHead: { alignItems: 'center', minWidth: 40, paddingVertical: 2, paddingHorizontal: 6, borderRadius: RADIUS },
-  weekItem: { borderRadius: RADIUS, borderLeftWidth: 4, padding: 6, gap: 2 },
+  weekItem: { minHeight: 44, borderRadius: RADIUS, borderLeftWidth: 4, padding: 6, gap: 2 },
   weekPreview: { borderLeftWidth: 1, borderWidth: 1, borderStyle: 'dashed' },
-  monthRow: { flexDirection: 'row', gap: 4 },
+  // Abstand 3: bei 360 px Breite bleibt jeder Tag mindestens 44 px breit
+  monthRow: { flexDirection: 'row', gap: 3 },
   monthDay: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: RADIUS, padding: 4, gap: 4, alignItems: 'center' },
   monthNum: { minWidth: 26, height: 26, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
 });

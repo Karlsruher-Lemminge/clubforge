@@ -481,7 +481,7 @@ function People({ conversationId, people, me, canAdd }: { conversationId: string
               accessibilityLabel={tr('chat.peoplePanel.addPlaceholder')}
               placeholder={tr('chat.peoplePanel.addPlaceholder')}
               placeholderTextColor={t.faint}
-              style={{ flex: 1, minHeight: 44, color: t.text, fontSize: FS.md }}
+              style={{ flex: 1, minWidth: 0, minHeight: 44, color: t.text, fontSize: FS.md }}
             />
           </View>
           {search.trim().length >= 2

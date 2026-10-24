@@ -112,7 +112,7 @@ export function ChatsList() {
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={n ? tr('chat.filters.withUnread', { label: filterLabel[id], count: n }) : filterLabel[id]}
                 style={({ pressed, ...st }) => [
-                  { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1 },
+                  { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1 },
                   on ? { backgroundColor: t.text, borderColor: t.text } : { backgroundColor: 'transparent', borderColor: t.border },
                   (st as { focused?: boolean }).focused && focusRing(t),
                   pressed && { opacity: 0.85 },

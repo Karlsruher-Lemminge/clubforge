@@ -26,7 +26,7 @@ import { ClubSwitcher } from './club-switcher';
 import { NoticeBanners, useMaintenance } from './banners';
 import { Bell, CalendarDays, ChevronDown, Contact, type IconType, Info, LogOut, MessageCircle, Search, Settings, User, Users, WifiOff } from './icons';
 import { FAMILY, FS } from './fonts';
-import { Badge, HeaderBrand, HeaderExtras, IconButton, Text } from './kit';
+import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, IconButton, Text } from './kit';
 import { useClaimedResults } from './report';
 import { isSplitPath } from './split';
 import { focusRing, headerBg, navBg, RADIUS, type Theme, useTheme } from './theme';
@@ -283,7 +283,8 @@ function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t
         <Icon size={22} color={color} strokeWidth={active ? 2 : 1.8} />
         {count > 0 ? <Badge testID="chats-badge" count={count} style={{ position: 'absolute', top: -6, left: 12 }} /> : null}
       </View>
-      <Text numberOfLines={1} style={{ color, fontSize: FS.xs, fontWeight: '500' }}>
+      {/* Fünf Reiter teilen sich die Breite: große Schrift nur begrenzt, der Name steht auch im Screenreader-Text */}
+      <Text numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ color, fontSize: FS.xs, fontWeight: '500' }}>
         {item.label}
       </Text>
     </Pressable>

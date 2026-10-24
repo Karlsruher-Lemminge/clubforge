@@ -38,7 +38,7 @@ const CHANNEL_BOX: ViewStyle = {
   flexGrow: 1,
   flexBasis: 0,
   minWidth: 90,
-  minHeight: 40,
+  minHeight: 44,
   flexDirection: 'row',
   alignItems: 'center',
   justifyContent: 'center',
@@ -74,7 +74,7 @@ function MatrixLine({ rule, pref, me }: { rule: MatrixRow; pref: PrefRow | undef
           <Button
             testID={`pref-${rule.key}-reset`}
             kind="secondary"
-            style={{ minHeight: 32, paddingVertical: 2, paddingHorizontal: 8 }}
+            style={{ minHeight: 44, paddingVertical: 2, paddingHorizontal: 8 }}
             label={tr('notify.screen.reset')}
             onPress={() => void resetNotificationPref(db, me, rule.key)}
           />
@@ -247,7 +247,7 @@ export default function NotificationSettings() {
                     style={(s) => {
                       const st = s as PressState;
                       return [
-                        { minHeight: 38, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, justifyContent: 'center' },
+                        { minHeight: 44, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, justifyContent: 'center' },
                         on ? { backgroundColor: t.text, borderColor: t.text } : { borderColor: t.border },
                         st.focused ? focusRing(t) : null,
                         { opacity: st.pressed ? 0.8 : 1 },

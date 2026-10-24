@@ -94,12 +94,22 @@ async function startProxy() {
   };
 }
 
+/** Gerät für `openApp` über die Fenstergröße hinaus (Bildschirmgrößen, `42-groessen.spec.ts`). */
+export interface DeviceOptions {
+  deviceScaleFactor?: number;
+  isMobile?: boolean;
+  hasTouch?: boolean;
+  /** Basis-Schriftgröße des Browsers in px (Standard 16; 32 = Schrift 200 %). */
+  rootFontPx?: number;
+}
+
 /** Neuer Browserkontext mit gespeicherter Sitzung (leere lokale Datenbank). Wartet auf den Kalender. */
 export async function openApp(
   browser: Browser,
   persona: Persona,
   viewport = { width: 390, height: 844 },
   offlineable = false,
+  device: DeviceOptions = {},
 ): Promise<Session> {
   const proxy = offlineable ? await startProxy() : null;
   const ctx = await browser.newContext({
@@ -109,14 +119,76 @@ export async function openApp(
     locale: 'de-DE',
     timezoneId: 'Europe/Berlin',
     viewport,
+    deviceScaleFactor: device.deviceScaleFactor,
+    isMobile: device.isMobile,
+    hasTouch: device.hasTouch,
     baseURL: process.env.CF_BASE_URL,
   });
+  // Wie die Einstellung „Schriftgröße“ des Browsers: die App liest die Größe am Wurzelelement beim ersten Text
+  if (device.rootFontPx)
+    await ctx.addInitScript((px: number) => {
+      const apply = () => {
+        if (!document.documentElement) return false;
+        document.documentElement.style.fontSize = `${px}px`;
+        return true;
+      };
+      if (!apply()) new MutationObserver((_, o) => void (apply() && o.disconnect())).observe(document, { childList: true });
+    }, device.rootFontPx);
   const page = await ctx.newPage();
   await page.goto('/');
   await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
   await synced(page);
   if (proxy) ctx.on('close', proxy.close);
   return { ctx, page, setOffline: proxy?.setOffline };
+}
+
+/**
+ * Darstellungsfehler auf der aktuellen Seite (NF-UX-01, NF-A11Y-01):
+ * - Die Seite scrollt waagerecht, oder eine senkrechte Scrollfläche ist innen breiter als sie selbst (react-native-web
+ *   schneidet dort waagerecht ab, statt zu scrollen: Inhalt rechts wäre unerreichbar).
+ * - Eine Tippfläche ist kleiner als `minTarget` (Standard 44 px). Ausgenommen: Verweise im Fließtext (WCAG 2.5.8) und
+ *   Schalter (react-native-web zeichnet `Switch` als 40×20-Feld; die beschriftete Zeile steht daneben, nativ gelten die
+ *   Größen des Systems).
+ * Waagerecht scrollende Leisten (Filter, Tage) sind gewollt und zählen nicht.
+ */
+export async function layoutProblems(page: Page, minTarget = 44): Promise<string[]> {
+  return page.evaluate((min) => {
+    const out: string[] = [];
+    const vw = document.documentElement.clientWidth;
+    const label = (el: Element) => {
+      const host = el.closest('[data-testid]')?.getAttribute('data-testid');
+      const text = (el.getAttribute('aria-label') || (el as HTMLElement).innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      return `${el.getAttribute('role') ?? el.tagName.toLowerCase()}${host ? ` [${host}]` : ''} „${text}“`;
+    };
+    const root = document.scrollingElement ?? document.documentElement;
+    if (root.scrollWidth > vw + 1) out.push(`Seite ${root.scrollWidth} px breit bei ${vw} px Fenster`);
+    for (const el of Array.from(document.body.querySelectorAll<HTMLElement>('*'))) {
+      const cs = getComputedStyle(el);
+      const vertical = (cs.overflowY === 'auto' || cs.overflowY === 'scroll') && cs.overflowX === 'hidden';
+      if (vertical && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
+        out.push(`waagerecht abgeschnitten in ${label(el)}: Inhalt ${el.scrollWidth} px, Fläche ${el.clientWidth} px`);
+    }
+    const targets =
+      'button, a, input:not([type="hidden"]), select, textarea, [role="button"], [role="link"], [role="tab"], [role="radio"], [role="checkbox"], [role="menuitem"], [role="option"]';
+    for (const el of Array.from(document.body.querySelectorAll<HTMLElement>(targets))) {
+      if (el.matches('[role="switch"], input[type="checkbox"]') || el.closest('[aria-hidden="true"]')) continue;
+      const r = el.getBoundingClientRect();
+      // Nur für Screenreader (1 px) oder nicht gezeichnet
+      if (r.width < 2 || r.height < 2) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'inline' || Number(cs.opacity) === 0) continue;
+      if (r.width + 0.5 < min || r.height + 0.5 < min) out.push(`Tippfläche ${Math.round(r.width)}×${Math.round(r.height)} px: ${label(el)}`);
+    }
+    return [...new Set(out)];
+  }, minTarget);
+}
+
+/** Prüft die Darstellung (siehe `layoutProblems`); `where` nennt die Seite in der Fehlermeldung. */
+export async function expectLayout(page: Page, where: string, minTarget = 44) {
+  // Einblenden und Wochenwechsel gleiten kurz; erst danach messen
+  await page.waitForTimeout(400);
+  const problems = await layoutProblems(page, minTarget);
+  expect(problems, `${where}:\n${problems.join('\n')}`).toEqual([]);
 }
 
 export const synced = (page: Page) => expect(page.getByTestId('sync-status')).toContainText('aktuell', { timeout: 90_000 });

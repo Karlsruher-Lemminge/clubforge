@@ -44,7 +44,7 @@ function SearchField({ value, onChange, label, placeholder }: { value: string; o
         placeholderTextColor={t.faint}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={[{ flex: 1, minHeight: 46, fontSize: 17, color: t.text }, { outlineStyle: 'none' } as object]}
+        style={[{ flex: 1, minWidth: 0, minHeight: 46, fontSize: 17, color: t.text }, { outlineStyle: 'none' } as object]}
       />
     </View>
   );

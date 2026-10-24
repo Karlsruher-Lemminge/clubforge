@@ -13,7 +13,7 @@
  * Seitentitel in der Titel-Schrift in Großbuchstaben, Hauptaktion in der Primärfarbe, Nebenaktionen mit Rahmen.
  * Farben, Schrift und hell/dunkel kommen aus der Marke des Vereins, nie aus diesem Code.
  */
-import { avatarColor, type CommitmentStatus, contrast, DESKTOP_MIN, statusLabel } from '@clubforge/core';
+import { avatarColor, type CommitmentStatus, contrast, DESKTOP_MIN, statusLabel, textScaleFromRootPx } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Children, createContext, Fragment, isValidElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
@@ -60,18 +60,34 @@ export const HeaderBrand = createContext<ReactNode>(null);
 /** Schmale Spalte (Liste links in der zweispaltigen Ansicht, `split.tsx`): Kopfzeilen rechnen mit wenig Platz. */
 export const NarrowPane = createContext(false);
 
-/** Schnitte und Größenfaktor für Text: Schriftpaar der Marke, auf dem Gerät ggf. „Gut lesbar“. */
+let rootScale: number | null = null;
+/**
+ * Basis-Schriftgröße des Browsers als Faktor (Einstellung „Schriftgröße“, 16 px = 1). react-native-web rechnet in px, die
+ * Einstellung wirkte sonst nicht. Einmal beim ersten Text gelesen; eine Änderung gilt nach dem Neuladen. Nativ skaliert
+ * das System die Schrift selbst (`allowFontScaling`, begrenzt über `maxFontSizeMultiplier`).
+ */
+export function browserTextScale(): number {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return 1;
+  rootScale ??= textScaleFromRootPx(parseFloat(getComputedStyle(document.documentElement).fontSize));
+  return rootScale;
+}
+
+/** Schnitte und Größenfaktor für Text: Schriftpaar der Marke, auf dem Gerät ggf. „Gut lesbar“ und die Textgröße im Browser. */
 function useTextFonts() {
   const { font } = useBranding();
   const { readable } = useDisplay().prefs;
   const faces = useFaces(readable ? 'readable' : font);
-  return { faces, scale: readable ? READABLE_SCALE : 1 };
+  return { faces, scale: readable ? READABLE_SCALE : 1, system: browserTextScale() };
 }
 
-/** Logische Familie und Gewicht in die geladene Schrift übersetzen; Größen bei „Gut lesbar“ hochrechnen. */
-function fontStyle(style: StyleProp<TextStyle>, nested: boolean, fonts: ReturnType<typeof useTextFonts>): TextStyle {
+/**
+ * Logische Familie und Gewicht in die geladene Schrift übersetzen; Größen bei „Gut lesbar“ und nach der Textgröße des
+ * Browsers hochrechnen, Letzteres höchstens bis `maxFontSizeMultiplier` (wie die Systemschrift nativ).
+ */
+function fontStyle(style: StyleProp<TextStyle>, nested: boolean, fonts: ReturnType<typeof useTextFonts>, max?: number | null): TextStyle {
   const flat = StyleSheet.flatten(style) ?? {};
-  const resolved = resolveFont(flat as never, fonts.faces, fonts.scale, nested);
+  const system = max && max >= 1 ? Math.min(fonts.system, max) : fonts.system;
+  const resolved = resolveFont(flat as never, fonts.faces, fonts.scale * system, nested);
   if (!resolved) return flat;
   const { fontWeight: _w, fontFamily: _f, ...rest } = flat;
   const out: TextStyle = { ...rest };
@@ -86,15 +102,22 @@ export function Text({ style, ...props }: TextProps) {
   const fonts = useTextFonts();
   return (
     <InText.Provider value>
-      <RNText {...props} style={fontStyle(style, nested, fonts)} />
+      <RNText {...props} style={fontStyle(style, nested, fonts, props.maxFontSizeMultiplier)} />
     </InText.Provider>
   );
 }
 
 export function TextInput({ style, ...props }: TextInputProps) {
   const fonts = useTextFonts();
-  return <RNTextInput {...props} style={fontStyle(style as StyleProp<TextStyle>, false, fonts)} />;
+  return <RNTextInput {...props} style={fontStyle(style as StyleProp<TextStyle>, false, fonts, props.maxFontSizeMultiplier)} />;
 }
+
+/**
+ * Obergrenze der System- bzw. Browserschrift für Text in Flächen fester Größe (Reiterleiste, Zähler, Wochenleiste) und
+ * für Titel und große Zahlen, die schon groß sind: Bei 200 % würden sie abgeschnitten oder ließen dem Inhalt keinen
+ * Platz. Fließtext, Beschriftungen und Knöpfe wachsen unbegrenzt mit.
+ */
+export const CHROME_TEXT_MAX = 1.3;
 
 
 /** Dunkle oder weiße Schrift, je nachdem, was auf `bg` besser lesbar ist. */
@@ -220,7 +243,7 @@ export function ScreenHeader({ title, subtitle, actions, testID }: { title: stri
     <View style={styles.screenHeader}>
       {brand}
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 100 }}>
-        <Text accessibilityRole="header" testID={testID} numberOfLines={1} style={[FONT.title, { fontSize: size, lineHeight: 34, color: t.text }]}>
+        <Text accessibilityRole="header" testID={testID} numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, { fontSize: size, lineHeight: 34, color: t.text }]}>
           {title}
         </Text>
         {subtitle ? <Text style={{ fontSize: FS.sm, color: t.muted, marginTop: 2 }}>{subtitle}</Text> : null}
@@ -270,7 +293,7 @@ export function NavyHeader({
         {title || subtitle || children ? (
           <View style={styles.navyBody}>
             {title ? (
-              <Text accessibilityRole="header" style={[FONT.title, { fontSize: FS.xxl, lineHeight: 32, color: t.onNavy }]}>
+              <Text accessibilityRole="header" maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, { fontSize: FS.xxl, lineHeight: 32, color: t.onNavy }]}>
                 {title}
               </Text>
             ) : null}
@@ -555,7 +578,7 @@ export function Badge({ count, label, testID, style, muted }: { count?: number; 
   const text = label ?? (count && count > 99 ? '99+' : String(count ?? ''));
   return (
     <View testID={testID} style={[styles.badge, { backgroundColor: muted ? t.surface2 : t.signal }, style]}>
-      <Text style={{ color: muted ? t.muted : t.onSignal, fontSize: 12, lineHeight: 15, fontWeight: '900' }}>{text}</Text>
+      <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ color: muted ? t.muted : t.onSignal, fontSize: 12, lineHeight: 15, fontWeight: '900' }}>{text}</Text>
     </View>
   );
 }
@@ -858,7 +881,8 @@ export function Avatar({ name, color, size = 32, id, icon: Icon }: { name?: stri
       {Icon ? (
         <Icon size={size * 0.5} color={readableOn(bg, t)} strokeWidth={2} />
       ) : (
-        <Text style={{ fontFamily: FAMILY.display, color: readableOn(bg, t), fontSize: size * 0.42, lineHeight: size * 0.5 }}>{initials || '?'}</Text>
+        // Initialen wachsen mit dem Quadrat, nicht mit der Systemschrift
+        <Text maxFontSizeMultiplier={1} style={{ fontFamily: FAMILY.display, color: readableOn(bg, t), fontSize: size * 0.42, lineHeight: size * 0.5 }}>{initials || '?'}</Text>
       )}
       {url && broken !== url ? (
         <Image testID="avatar-photo" source={{ uri: url }} onError={() => setBroken(url)} style={{ position: 'absolute', width: size, height: size }} resizeMode="cover" alt="" />
@@ -883,7 +907,7 @@ export function Loading({ label }: { label?: string }) {
 export function Title({ children, style, testID }: { children: ReactNode; style?: TextStyle; testID?: string }) {
   const t = useTheme();
   return (
-    <Text accessibilityRole="header" testID={testID} style={[{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text }, style]}>
+    <Text accessibilityRole="header" testID={testID} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text }, style]}>
       {children}
     </Text>
   );
@@ -960,11 +984,11 @@ const styles = StyleSheet.create({
   iconButton: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
   groupChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 20, maxWidth: 260 },
   groupDot: { width: 9, height: 9, borderRadius: 2 },
-  badge: { minWidth: 20, height: 20, borderRadius: RADIUS, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
+  badge: { minWidth: 20, minHeight: 20, borderRadius: RADIUS, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1 },
   dot: { width: 9, height: 9, borderRadius: 2 },
   segmented: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  segment: { minHeight: 40, minWidth: 64, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  segment: { minHeight: 44, minWidth: 64, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   rsvp: { flexDirection: 'row', gap: 6 },
   rsvpButton: { flex: 1, flexDirection: 'row', minHeight: 48, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
   input: { minHeight: 48, borderRadius: RADIUS, borderWidth: 1, paddingHorizontal: 14, fontSize: FS.md },

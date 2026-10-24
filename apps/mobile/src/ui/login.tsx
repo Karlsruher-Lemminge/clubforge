@@ -108,5 +108,6 @@ const styles = StyleSheet.create({
   problemTitle: { fontSize: FS.lg - 1, fontWeight: '700', lineHeight: 22 },
   problemHint: { fontSize: FS.md - 1, lineHeight: 21 },
   where: { fontSize: FS.sm, textAlign: 'center', lineHeight: 20 },
-  link: { fontSize: FS.sm, textDecorationLine: 'underline', textAlign: 'center', paddingVertical: 12 },
+  // Tippfläche 44 px hoch (NF-A11Y-01)
+  link: { fontSize: FS.sm, lineHeight: 20, textDecorationLine: 'underline', textAlign: 'center', paddingVertical: 12 },
 });

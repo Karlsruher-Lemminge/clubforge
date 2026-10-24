@@ -180,7 +180,7 @@ function AdminNav() {
         accessibilityRole="link"
         accessibilityState={{ selected: cur }}
         style={(s) => [
-          { minHeight: 40, paddingHorizontal: 12, borderRadius: RADIUS, justifyContent: 'center', backgroundColor: cur ? t.surface2 : 'transparent', opacity: s.pressed ? 0.8 : 1 },
+          { minHeight: 44, paddingHorizontal: 12, borderRadius: RADIUS, justifyContent: 'center', backgroundColor: cur ? t.surface2 : 'transparent', opacity: s.pressed ? 0.8 : 1 },
           (s as { focused?: boolean }).focused ? focusRing(t) : null,
         ]}
       >

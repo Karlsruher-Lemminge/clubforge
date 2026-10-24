@@ -184,7 +184,7 @@ export default function Devices() {
                   <Button
                     testID={`push-device-remove-${d.id}`}
                     kind="secondary"
-                    style={{ minHeight: 40, paddingHorizontal: 12 }}
+                    style={{ minHeight: 44, paddingHorizontal: 12 }}
                     a11yLabel={`${tr('profile.remove')}: ${name}`}
                     label={tr('profile.remove')}
                     disabled={busy}

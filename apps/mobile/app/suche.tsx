@@ -685,7 +685,7 @@ const styles = StyleSheet.create({
   wrap: { maxWidth: 720, width: '100%', gap: 12 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingLeft: 14, paddingRight: 6, borderRadius: RADIUS, borderWidth: 1 },
   input: { flex: 1, minWidth: 0, fontSize: FS.lg, minHeight: 46 },
-  clear: { width: 36, height: 36, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
+  clear: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1 },
   ghead: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 16, marginBottom: 4 },
   hit: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 11, borderBottomWidth: 1 },
