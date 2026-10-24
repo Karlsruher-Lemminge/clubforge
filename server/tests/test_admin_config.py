@@ -343,6 +343,17 @@ def test_reindex_runs_in_the_worker(client, owner):
     assert client.get("/api/v1/search", params={"q": "schwimmen"}, headers=auth(MIA)).json()["hits"]
 
 
+def test_worker_may_reindex_every_search_index(owner):
+    """Der Test oben läuft als Eigentümer; der Worker braucht MAINTAIN auf jeder Tabelle mit Suchindex (0023, 0041),
+    sonst bleibt die Neuindizierung bei „läuft gerade“ stehen."""
+    with owner.connect() as c:
+        missing = c.execute(text("""SELECT i.tablename FROM pg_indexes i
+                                    WHERE i.schemaname = 'public' AND i.indexdef ILIKE '% USING paradedb %'
+                                      AND NOT has_table_privilege('cf_worker', format('%I.%I', i.schemaname,
+                                                                  i.tablename), 'MAINTAIN')""")).scalars().all()
+    assert missing == []
+
+
 def test_module_off_blocks_writing_in_dms_and_news_comments(client, owner):
     """direct_messages aus: auch in bestehende Direktnachrichten nicht schreiben; news aus: keine Kommentare."""
     dm = uuid7()  # Gruppe statt 1:1, damit die feste ID der Einzelunterhaltung anderer Tests unberührt bleibt

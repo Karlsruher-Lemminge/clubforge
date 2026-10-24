@@ -216,7 +216,8 @@ CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run
   Admin-PAT (Volume `zitadel-bootstrap`, nur lesend) auf die Anmeldeseite, aus der DB nur Rasterbilder.
 - Was auf fremde Dienste wartet oder lange läuft, gehört in den zweiten Faden des Workers (`worker.slow_loop`:
   `SLOW_CONSUMERS`, `reindex_once`), nicht zwischen Benachrichtigungen und Zustellung. Die Neuindizierung der Suche
-  nimmt ihre Aufträge aus dem Audit-Log (`search.reindex` → `search.reindexed`).
+  nimmt ihre Aufträge aus dem Audit-Log (`search.reindex` → `search.reindexed`). Ein neuer Suchindex braucht
+  `GRANT MAINTAIN ON <tabelle> TO cf_worker` (REINDEX, `test_worker_may_reindex_every_search_index`).
 - Jede Admin-Aktion schreibt in derselben Transaktion einen Eintrag ins Audit-Log (`audit.write`, im Admin-Bereich über
   `club_config.audit`): stabiler `action`-Schlüssel (`bereich.verb`), Ziel, Stand vorher und nachher. Neue Schlüssel
   bekommen im Katalog eine Beschriftung (`admin.audit.action.<bereich_verb>`, Bereich unter `admin.audit.area`).
