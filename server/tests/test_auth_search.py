@@ -8,6 +8,7 @@ import time
 from sqlalchemy import text
 
 from clubforge.auth import create_session
+from clubforge import search
 from clubforge.search import snippet
 
 from .conftest import PERSONAS, token_for
@@ -57,7 +58,23 @@ def test_search_typo_finds_training(client):
     assert "Schwimmtraining" in titles, r.json()
 
 
-def test_snippet_shows_the_match():
+def test_typo_tolerance_follows_word_length(client):
+    """Kurze Wörter nur als Wortanfang, ohne Tippfehler: „rad“ findet die Radausfahrt, „zum“ und „wer“ treffen nicht
+    jeden zweiten Termin (vorher galt Abstand 2 mit Präfix für fast jede Anfrage). Lange Wörter vertragen zwei Fehler."""
+    m, p = search.matcher("wer zum schwimen schwimmtrainig")
+    assert p == {"r0": "wer.*", "r1": "zum.*", "f1": "schwimen", "f2": "schwimmtrainig"}
+    assert m("title").count(" OR ") == 3
+    t = token_for(PERSONAS["mia"])
+
+    def events(q: str) -> list[str]:
+        r = client.get("/api/v1/search", params={"q": q, "types": "event", "limit": 50},
+                       headers={"Authorization": f"Bearer {t}"}).json()
+        return [h["title"] for h in r["hits"] if h["match"] != "meaning"]
+
+    assert any(x.startswith("Radausfahrt") for x in events("rad"))
+    assert "Schwimmtraining" in events("schwimmtrainig")
+    assert events("wer zum") == []
+
     """Ausschnitt um die Fundstelle statt des Anfangs, Schnitte an Wortgrenzen mit „…“, Leerraum zusammengezogen."""
     long = "Vorab " + "viel Text " * 30 + "Treffpunkt am Parkplatz Hohloh, bitte pünktlich. " + "danach " * 30
     s = snippet(long, ["treffpunkt"])

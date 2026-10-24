@@ -5,6 +5,7 @@ Bedeutung dazu (F-SRCH-02, `embeddings.py`), je Art mit dem Volltext zusammengef
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable
 from datetime import UTC
 from typing import Literal
 
@@ -52,6 +53,28 @@ class SearchOut(BaseModel):
 
 def _terms(q: str) -> str:
     return " ".join(re.findall(r"[\wäöüß]+", q.lower()))[:200]
+
+
+def matcher(terms: str) -> tuple[Callable[[str], str], dict[str, str]]:
+    """Bedingung je Spalte und ihre Parameter. Tippfehler je Wortlänge wie bei Meilisearch (SPEC.md § 8.5, F-SRCH-01
+    AK3): bis 4 Zeichen keiner, bis 8 einer, darüber zwei. Jedes Wort zählt auch als Wortanfang, weil der Index gestemmte
+    und zusammengesetzte Wörter hält („schwimmtrain“); ganze Wörter träfen kaum. `pdb.fuzzy(0, t)` sucht keinen Anfang,
+    kurze Wörter laufen deshalb über `pdb.regex` (Suchwörter bestehen nur aus Buchstaben und Ziffern, siehe `_terms`).
+    Bis 0.3.0 galt die Länge der ganzen Anfrage, also fast immer Abstand 2: „zum“ traf „gemeinsam“."""
+    short: list[str] = []
+    by_distance: dict[int, list[str]] = {1: [], 2: []}
+    for w in terms.split():
+        if len(w) <= 4:
+            short.append(w)
+        else:
+            by_distance[1 if len(w) <= 8 else 2].append(w)
+    params: dict[str, str] = {f"r{i}": f"{w}.*" for i, w in enumerate(short)}
+    ops = [f"@@@ pdb.regex(CAST(:r{i} AS text))" for i in range(len(short))]
+    for d, words in by_distance.items():
+        if words:
+            params[f"f{d}"] = " ".join(words)
+            ops.append(f"||| CAST(CAST(:f{d} AS text) AS pdb.fuzzy({d}, t))")
+    return (lambda col: "(" + " OR ".join(f"{col} {op}" for op in ops) + ")"), params
 
 
 def expand(terms: str, groups: list[list[str]]) -> str:
@@ -111,8 +134,9 @@ RIDE_COLS = """x.id, x.occurrence_id, x.meeting_point, coalesce(x.note, '') AS n
 RIDE_JOIN = "LEFT JOIN occurrence o ON o.id = x.occurrence_id LEFT JOIN event e ON e.id = o.event_id"
 
 
-def _lexical(conn, fuzzy: str, terms: str, limit: int, on: dict[str, bool]) -> dict[str, list]:
-    p = {"q": terms, "n": limit}
+def _lexical(conn, terms: str, limit: int, on: dict[str, bool]) -> dict[str, list]:
+    m, words = matcher(terms)
+    p = {"n": limit, **words}
     out: dict[str, list] = {k: [] for k in TYPES}
     # Weitere Filter in derselben Abfrage verdoppeln die Punkte (pg_search wertet jeden Filter mit) und drängten Treffer
     # hinaus. Deshalb sucht die innere Abfrage unverändert (mit Reserve), die äußere filtert und ergänzt Sprungziele.
@@ -120,7 +144,7 @@ def _lexical(conn, fuzzy: str, terms: str, limit: int, on: dict[str, bool]) -> d
         out["event"] = conn.execute(text(f"""
             SELECT {EVENT_COLS.format(occ=NEXT_OCCURRENCE.format(event="x.id"))}, x.s FROM (
               SELECT id, title, description, pdb.score(id) AS s FROM event
-              WHERE deleted_at IS NULL AND (title ||| {fuzzy} OR description ||| {fuzzy})
+              WHERE deleted_at IS NULL AND ({m("title")} OR {m("description")})
               ORDER BY s DESC LIMIT :n) x
             ORDER BY x.s DESC"""), p).all()
     # Systemnachrichten (body = Tage) und abgelaufene Nachrichten vor dem Löschjob (F-CHAT-09 AK5) nicht
@@ -129,7 +153,7 @@ def _lexical(conn, fuzzy: str, terms: str, limit: int, on: dict[str, bool]) -> d
             SELECT x.id, x.conversation_id, x.body, x.author_id, x.created_at, x.s FROM (
               SELECT id, conversation_id, body, author_id, created_at, system_type, expires_at, pdb.score(id) AS s
               FROM message
-              WHERE deleted_at IS NULL AND body ||| {fuzzy}
+              WHERE deleted_at IS NULL AND {m("body")}
               ORDER BY s DESC LIMIT :reserve) x
             WHERE {MESSAGE_FILTER}
             ORDER BY x.s DESC LIMIT :n"""), p | {"reserve": limit * 5}).all()
@@ -137,7 +161,7 @@ def _lexical(conn, fuzzy: str, terms: str, limit: int, on: dict[str, bool]) -> d
     if on["news"]:
         out["news"] = conn.execute(text(f"""
             SELECT id, title, body, author_id, published_at, pdb.score(id) AS s FROM news_post
-            WHERE title ||| {fuzzy} OR body ||| {fuzzy}
+            WHERE {m("title")} OR {m("body")}
             ORDER BY s DESC LIMIT :n"""), p).all()
     # Mitfahrten (F-SRCH-01 AK2): Treffpunkt und Hinweis; angezeigt mit dem Termin, abgesagte Fahrten nicht. Wer die
     # Fahrt sieht, sieht ihren Termin (Migration 0014); LEFT JOIN, damit eine Lücke den Treffer nicht verschluckt.
@@ -145,7 +169,7 @@ def _lexical(conn, fuzzy: str, terms: str, limit: int, on: dict[str, bool]) -> d
         out["ride"] = conn.execute(text(f"""
             SELECT {RIDE_COLS}, x.s FROM (
               SELECT id, occurrence_id, meeting_point, note, status, depart_at, pdb.score(id) AS s FROM ride
-              WHERE meeting_point ||| {fuzzy} OR note ||| {fuzzy}
+              WHERE {m("meeting_point")} OR {m("note")}
               ORDER BY s DESC LIMIT :reserve) x
             {RIDE_JOIN}
             WHERE x.status = 'active'
@@ -250,8 +274,6 @@ def search(member_id, q: str, limit: int = 20, types: set[str] | None = None,
     # Vektor der Anfrage vor der Transaktion: nie mit offener Verbindung auf HTTP warten
     available = embed is not None or settings.embeddings.enabled
     vec = embeddings.query_vector(q, embed) if embeddings.semantic_on(club_config.cached(), available) else None
-    # Tippfehler-Toleranz je nach Wortlänge, Präfix für das Weitertippen (F-SRCH-01 AK2/AK3)
-    distance = 1 if len(terms) < 6 else 2
     with tx(member_id) as conn:
         # pg_search braucht den Suchbegriff beim Planen als Konstante. psycopg bereitet Anweisungen ab der
         # fünften Ausführung serverseitig vor; ein generischer Plan hätte dort nur einen Parameter.
@@ -259,14 +281,12 @@ def search(member_id, q: str, limit: int = 20, types: set[str] | None = None,
         cfg = club_config.load(conn)
         plain = terms
         terms = expand(terms, club_config.synonyms(cfg))
-        # expliziter text-Cast: bei vorbereiteten Anweisungen ist der Parametertyp sonst unbestimmt
-        fuzzy = f"CAST(CAST(:q AS text) AS pdb.fuzzy({distance}, t))"
         # Abgeschaltete Module suchen nicht mit (die App blendet sie aus); Anhänge ohne S3 sind immer aus
         mods = club_config.modules(cfg)
         on = {"event": "event" in want, "message": "message" in want, "news": mods["news"] and "news" in want,
               "ride": mods["rides"] and "ride" in want, "file": mods["attachments"] and "file" in want}
         sem_job = _SEMANTIC.submit(_semantic_tx, member_id, vec, limit, on) if vec is not None else None
-        lex = _lexical(conn, fuzzy, terms, limit, on)
+        lex = _lexical(conn, terms, limit, on)
         files = _files(conn, plain, limit) if on["file"] else []
     sem = sem_job.result() if sem_job is not None else {}
     hits: list[Hit] = []
