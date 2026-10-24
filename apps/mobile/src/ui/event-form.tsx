@@ -22,6 +22,7 @@ import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Plus } from './icons';
 import { Button, Chip, Group, HScroll, SwitchRow, Text, TextField, TextInput } from './kit';
+import { useFormColumns } from './layout';
 import { Field, NUMERIC } from './rudel-form';
 import { accentText, focusRing, RADIUS, type Theme, useTheme } from './theme';
 
@@ -604,6 +605,7 @@ export function EventForm({
   };
 
   const t = useTheme();
+  const cols = useFormColumns();
   const dayStrip = Array.from({ length: DAYS_AHEAD }, (_, i) => shiftWall(today, '12:00', i * 1440).date);
   const deadline = v.rsvp_deadline_min ?? 0;
   const deadlineLabel = { 0: tr('calendar.form.deadlineStart'), 120: tr('calendar.form.deadline2h'), 1440: tr('calendar.form.deadline1d') };
@@ -619,295 +621,302 @@ export function EventForm({
   const summaryColor = HEX.test(v.color ?? '') ? (v.color as string) : HEX.test(firstGroup?.color ?? '') ? (firstGroup?.color as string) : t.border;
   const block = { gap: 18 };
   const sub = { gap: 8 };
+  const column = cols ? { flex: 1, minWidth: 0, gap: 32 } : { gap: 32 };
 
   return (
-    <View testID="event-form" style={{ gap: 32, maxWidth: 720 }}>
-      {/* ------------------------------------------------------------ Was steht an? */}
-      <View style={block}>
-        <StepHeading>{tr('calendar.form.what')}</StepHeading>
-        <TextField
-          testID="ev-title"
-          label={tr('calendar.titleField')}
-          value={v.title}
-          onChangeText={(x) => set('title', x)}
-          style={{ minHeight: 52, fontSize: FS.lg + 1, fontWeight: '700' }}
-        />
-        {templates ? <TemplateList selected={tpl} onPick={applyTemplate} /> : null}
-        {descOpen ? (
-          <TextField
-            testID="ev-description"
-            label={tr('calendar.description')}
-            placeholder={tr('calendar.form.descriptionHint')}
-            value={v.description}
-            onChangeText={(x) => set('description', x)}
-            multiline
-          />
-        ) : (
-          <Pressable
-            testID="ev-description-open"
-            accessibilityRole="button"
-            onPress={() => setDescOpen(true)}
-            style={(s) => [
-              { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, flexDirection: 'row', alignItems: 'center', gap: 8 },
-              (s as { focused?: boolean }).focused ? focusRing(t) : null,
-            ]}
-          >
-            <Plus size={16} color={t.text} strokeWidth={2.2} />
-            <Text style={{ fontSize: FS.sm + 1, color: t.text }}>{tr('calendar.form.addDescription')}</Text>
-          </Pressable>
-        )}
-      </View>
-
-      {/* ------------------------------------------------------------ Wann und wo? */}
-      <View style={block}>
-        <StepHeading>{tr('calendar.form.when')}</StepHeading>
-        <View style={sub}>
-          <SubLabel>{tr('calendar.form.day')}</SubLabel>
-          <HScroll contentStyle={{ paddingBottom: 4 }}>
-            {dayStrip.map((d) => {
-              const on = v.date === d;
-              return (
-                <Pick key={d} testID={`ev-daychip-${d}`} selected={on} a11yLabel={fmtDateValue(d, dl)} onPress={() => setDate(d)} style={{ width: 52, height: 62, flexDirection: 'column', gap: 2, paddingHorizontal: 0 }}>
-                  <Text style={{ fontSize: FS.sm - 1, fontWeight: '500', color: on ? t.onPrimary : t.text }}>{weekdayLabel(d, dl)}</Text>
-                  <Text style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: on ? t.onPrimary : t.text }}>{Number(d.slice(8, 10))}</Text>
-                </Pick>
-              );
-            })}
-          </HScroll>
-        </View>
-        <View style={sub}>
-          <SubLabel>{tr('calendar.start')}</SubLabel>
-          <View style={wrap}>
-            {START_TIMES.map((x) => (
-              <Pick key={x} testID={`ev-timechip-${x.replace(':', '')}`} label={x} selected={v.time === x} onPress={() => set('time', x)} cols={4} />
-            ))}
-          </View>
-        </View>
-        <View style={[wrap, { alignItems: 'flex-start', gap: 12 }]}>
-          <View style={{ flex: 3, minWidth: 170 }}>
-            <DateField label={tr('calendar.date')} value={v.date} onChange={setDate} testID="ev-date" error={isDateValue(v.date) ? null : tr('calendar.pickDay')} />
-          </View>
-          <View style={{ flex: 2, minWidth: 120 }}>
-            <TimeField label={tr('calendar.start')} value={v.time} onChange={(x) => set('time', x)} testID="ev-time" error={isTime(v.time) ? null : tr('calendar.pickTime')} />
-          </View>
-        </View>
-        <View style={sub}>
-          <EndsAtLabel date={v.date} end={end} />
-          <DurationChips value={v.duration_min} onChange={(m) => set('duration_min', m)} />
-        </View>
-        <View style={[wrap, { alignItems: 'flex-start', gap: 12 }]}>
-          <View style={{ flex: 3, minWidth: 170 }}>
-            <DateField label={tr('calendar.endsOn')} value={end.date} min={v.date} onChange={(x) => setEnd(x, end.time)} testID="ev-end-date" />
-          </View>
-          <View style={{ flex: 2, minWidth: 120 }}>
-            <TimeField label={tr('calendar.end')} value={end.time} onChange={(x) => setEnd(end.date, x)} testID="ev-end-time" help={endError ? undefined : tr('calendar.duration', { duration: fmtDuration(v.duration_min, locale) })} error={endError} />
-          </View>
-        </View>
-
-        {!lockRepeat ? (
-          <View style={sub}>
-            <SubLabel>{tr('calendar.repeat')}</SubLabel>
-            <Choice
-              testID="ev-repeat"
-              value={v.repeat.kind}
-              onChange={(k) => rep({ kind: k })}
-              cols={2}
-              options={[
-                ['none', tr('calendar.repeatKind.none')],
-                ['daily', tr('calendar.repeatKind.daily')],
-                ['weekly', tr('calendar.repeatKind.weekly')],
-                ['monthly_nth', tr('calendar.repeatKind.monthly_nth')],
-                ['monthly_day', tr('calendar.repeatKind.monthly_day')],
-                ['yearly', tr('calendar.repeatKind.yearly')],
-              ]}
+    <View testID="event-form" style={[{ gap: 32 }, cols ? null : { maxWidth: 720 }]}>
+      {/* Ab Tablet-Breite links „Was“ und „Wann und wo“, rechts „Für wen“ und „Wer kann zusagen“; Abschluss darunter */}
+      <View style={cols ? { flexDirection: 'row', alignItems: 'flex-start', gap: 32 } : { gap: 32 }}>
+        <View style={column}>
+          {/* ------------------------------------------------------------ Was steht an? */}
+          <View style={block}>
+            <StepHeading>{tr('calendar.form.what')}</StepHeading>
+            <TextField
+              testID="ev-title"
+              label={tr('calendar.titleField')}
+              value={v.title}
+              onChangeText={(x) => set('title', x)}
+              style={{ minHeight: 52, fontSize: FS.lg + 1, fontWeight: '700' }}
             />
-            {v.repeat.kind !== 'none' ? (
-              <View style={{ gap: 12, marginTop: 4 }}>
-                <Field label={tr('calendar.interval')} value={String(v.repeat.interval)} onChange={(x) => rep({ interval: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-interval" numeric />
-                {v.repeat.kind === 'weekly' ? (
-                  <View style={[wrap, { gap: 4 }]}>
-                    {WEEKDAYS.map((code) => (
-                      <Pick
-                        key={code}
-                        testID={`ev-day-${code}`}
-                        label={tr(`calendar.weekday.${code}`)}
-                        cols={7}
-                        selected={v.repeat.days.includes(code)}
-                        onPress={() => rep({ days: v.repeat.days.includes(code) ? v.repeat.days.filter((d) => d !== code) : [...v.repeat.days, code] })}
+            {templates ? <TemplateList selected={tpl} onPick={applyTemplate} /> : null}
+            {descOpen ? (
+              <TextField
+                testID="ev-description"
+                label={tr('calendar.description')}
+                placeholder={tr('calendar.form.descriptionHint')}
+                value={v.description}
+                onChangeText={(x) => set('description', x)}
+                multiline
+              />
+            ) : (
+              <Pressable
+                testID="ev-description-open"
+                accessibilityRole="button"
+                onPress={() => setDescOpen(true)}
+                style={(s) => [
+                  { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, flexDirection: 'row', alignItems: 'center', gap: 8 },
+                  (s as { focused?: boolean }).focused ? focusRing(t) : null,
+                ]}
+              >
+                <Plus size={16} color={t.text} strokeWidth={2.2} />
+                <Text style={{ fontSize: FS.sm + 1, color: t.text }}>{tr('calendar.form.addDescription')}</Text>
+              </Pressable>
+            )}
+          </View>
+
+          {/* ------------------------------------------------------------ Wann und wo? */}
+          <View style={block}>
+            <StepHeading>{tr('calendar.form.when')}</StepHeading>
+            <View style={sub}>
+              <SubLabel>{tr('calendar.form.day')}</SubLabel>
+              <HScroll contentStyle={{ paddingBottom: 4 }}>
+                {dayStrip.map((d) => {
+                  const on = v.date === d;
+                  return (
+                    <Pick key={d} testID={`ev-daychip-${d}`} selected={on} a11yLabel={fmtDateValue(d, dl)} onPress={() => setDate(d)} style={{ width: 52, height: 62, flexDirection: 'column', gap: 2, paddingHorizontal: 0 }}>
+                      <Text style={{ fontSize: FS.sm - 1, fontWeight: '500', color: on ? t.onPrimary : t.text }}>{weekdayLabel(d, dl)}</Text>
+                      <Text style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: on ? t.onPrimary : t.text }}>{Number(d.slice(8, 10))}</Text>
+                    </Pick>
+                  );
+                })}
+              </HScroll>
+            </View>
+            <View style={sub}>
+              <SubLabel>{tr('calendar.start')}</SubLabel>
+              <View style={wrap}>
+                {START_TIMES.map((x) => (
+                  <Pick key={x} testID={`ev-timechip-${x.replace(':', '')}`} label={x} selected={v.time === x} onPress={() => set('time', x)} cols={4} />
+                ))}
+              </View>
+            </View>
+            <View style={[wrap, { alignItems: 'flex-start', gap: 12 }]}>
+              <View style={{ flex: 3, minWidth: 170 }}>
+                <DateField label={tr('calendar.date')} value={v.date} onChange={setDate} testID="ev-date" error={isDateValue(v.date) ? null : tr('calendar.pickDay')} />
+              </View>
+              <View style={{ flex: 2, minWidth: 120 }}>
+                <TimeField label={tr('calendar.start')} value={v.time} onChange={(x) => set('time', x)} testID="ev-time" error={isTime(v.time) ? null : tr('calendar.pickTime')} />
+              </View>
+            </View>
+            <View style={sub}>
+              <EndsAtLabel date={v.date} end={end} />
+              <DurationChips value={v.duration_min} onChange={(m) => set('duration_min', m)} />
+            </View>
+            <View style={[wrap, { alignItems: 'flex-start', gap: 12 }]}>
+              <View style={{ flex: 3, minWidth: 170 }}>
+                <DateField label={tr('calendar.endsOn')} value={end.date} min={v.date} onChange={(x) => setEnd(x, end.time)} testID="ev-end-date" />
+              </View>
+              <View style={{ flex: 2, minWidth: 120 }}>
+                <TimeField label={tr('calendar.end')} value={end.time} onChange={(x) => setEnd(end.date, x)} testID="ev-end-time" help={endError ? undefined : tr('calendar.duration', { duration: fmtDuration(v.duration_min, locale) })} error={endError} />
+              </View>
+            </View>
+
+            {!lockRepeat ? (
+              <View style={sub}>
+                <SubLabel>{tr('calendar.repeat')}</SubLabel>
+                <Choice
+                  testID="ev-repeat"
+                  value={v.repeat.kind}
+                  onChange={(k) => rep({ kind: k })}
+                  cols={2}
+                  options={[
+                    ['none', tr('calendar.repeatKind.none')],
+                    ['daily', tr('calendar.repeatKind.daily')],
+                    ['weekly', tr('calendar.repeatKind.weekly')],
+                    ['monthly_nth', tr('calendar.repeatKind.monthly_nth')],
+                    ['monthly_day', tr('calendar.repeatKind.monthly_day')],
+                    ['yearly', tr('calendar.repeatKind.yearly')],
+                  ]}
+                />
+                {v.repeat.kind !== 'none' ? (
+                  <View style={{ gap: 12, marginTop: 4 }}>
+                    <Field label={tr('calendar.interval')} value={String(v.repeat.interval)} onChange={(x) => rep({ interval: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-interval" numeric />
+                    {v.repeat.kind === 'weekly' ? (
+                      <View style={[wrap, { gap: 4 }]}>
+                        {WEEKDAYS.map((code) => (
+                          <Pick
+                            key={code}
+                            testID={`ev-day-${code}`}
+                            label={tr(`calendar.weekday.${code}`)}
+                            cols={7}
+                            selected={v.repeat.days.includes(code)}
+                            onPress={() => rep({ days: v.repeat.days.includes(code) ? v.repeat.days.filter((d) => d !== code) : [...v.repeat.days, code] })}
+                          />
+                        ))}
+                      </View>
+                    ) : null}
+                    {v.repeat.kind === 'monthly_nth' ? (
+                      <Choice testID="ev-nth" value={v.repeat.nth} onChange={(n) => rep({ nth: n })} options={NTH.map((k) => [k, tr(`calendar.nth.${k}`)])} />
+                    ) : null}
+                    <Choice
+                      testID="ev-end"
+                      value={v.repeat.end}
+                      cols={3}
+                      // „Endet am“ ohne Tag: drei Monate nach dem ersten Termin vorschlagen
+                      onChange={(e) => rep({ end: e, ...(e === 'until' && !isDateValue(v.repeat.until) && startOk ? { until: shiftWall(v.date, '12:00', 90 * 1440).date } : {}) })}
+                      options={[
+                        ['never', tr('calendar.repeatEnd.never')],
+                        ['until', tr('calendar.repeatEnd.until')],
+                        ['count', tr('calendar.repeatEnd.count')],
+                      ]}
+                    />
+                    {v.repeat.end === 'until' ? <DateField label={tr('calendar.lastDay')} value={v.repeat.until} min={v.date} onChange={(x) => rep({ until: x })} testID="ev-until" error={untilError} /> : null}
+                    {v.repeat.end === 'count' ? (
+                      <Field label={tr('calendar.countLabel')} value={String(v.repeat.count)} onChange={(x) => rep({ count: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-count" numeric />
+                    ) : null}
+                  </View>
+                ) : null}
+                {preview.length ? (
+                  <Text testID="ev-preview" style={{ fontSize: FS.sm + 1, color: accentText(t) }}>
+                    {tr('calendar.nextDates', {
+                      dates: preview
+                        .map((x) => new Intl.DateTimeFormat(dl, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(x)))
+                        .join(' · '),
+                    })}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+
+            <View style={sub}>
+              <Field label={tr('calendar.place')} value={v.location} onChange={(x) => set('location', x)} testID="ev-location" />
+              {places.length ? (
+                <View style={{ gap: 6 }}>
+                  <SubLabel>{tr('calendar.clubPlace')}</SubLabel>
+                  <View style={wrap}>
+                    {places.map((p) => (
+                      <Chip
+                        key={p.id}
+                        testID={`ev-place-${p.id}`}
+                        label={p.name}
+                        selected={v.place_id === p.id}
+                        onPress={() => {
+                          const on = v.place_id !== p.id;
+                          setV((x) => ({ ...x, place_id: on ? p.id : null, location: on && !x.location.trim() ? p.name : x.location }));
+                        }}
                       />
                     ))}
                   </View>
-                ) : null}
-                {v.repeat.kind === 'monthly_nth' ? (
-                  <Choice testID="ev-nth" value={v.repeat.nth} onChange={(n) => rep({ nth: n })} options={NTH.map((k) => [k, tr(`calendar.nth.${k}`)])} />
-                ) : null}
-                <Choice
-                  testID="ev-end"
-                  value={v.repeat.end}
-                  cols={3}
-                  // „Endet am“ ohne Tag: drei Monate nach dem ersten Termin vorschlagen
-                  onChange={(e) => rep({ end: e, ...(e === 'until' && !isDateValue(v.repeat.until) && startOk ? { until: shiftWall(v.date, '12:00', 90 * 1440).date } : {}) })}
-                  options={[
-                    ['never', tr('calendar.repeatEnd.never')],
-                    ['until', tr('calendar.repeatEnd.until')],
-                    ['count', tr('calendar.repeatEnd.count')],
-                  ]}
-                />
-                {v.repeat.end === 'until' ? <DateField label={tr('calendar.lastDay')} value={v.repeat.until} min={v.date} onChange={(x) => rep({ until: x })} testID="ev-until" error={untilError} /> : null}
-                {v.repeat.end === 'count' ? (
-                  <Field label={tr('calendar.countLabel')} value={String(v.repeat.count)} onChange={(x) => rep({ count: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-count" numeric />
-                ) : null}
-              </View>
-            ) : null}
-            {preview.length ? (
-              <Text testID="ev-preview" style={{ fontSize: FS.sm + 1, color: accentText(t) }}>
-                {tr('calendar.nextDates', {
-                  dates: preview
-                    .map((x) => new Intl.DateTimeFormat(dl, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(x)))
-                    .join(' · '),
-                })}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-
-        <View style={sub}>
-          <Field label={tr('calendar.place')} value={v.location} onChange={(x) => set('location', x)} testID="ev-location" />
-          {places.length ? (
-            <View style={{ gap: 6 }}>
-              <SubLabel>{tr('calendar.clubPlace')}</SubLabel>
-              <View style={wrap}>
-                {places.map((p) => (
-                  <Chip
-                    key={p.id}
-                    testID={`ev-place-${p.id}`}
-                    label={p.name}
-                    selected={v.place_id === p.id}
-                    onPress={() => {
-                      const on = v.place_id !== p.id;
-                      setV((x) => ({ ...x, place_id: on ? p.id : null, location: on && !x.location.trim() ? p.name : x.location }));
-                    }}
-                  />
-                ))}
-              </View>
-              <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.clubPlaceHelp')}</Text>
+                  <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.clubPlaceHelp')}</Text>
+                </View>
+              ) : null}
             </View>
-          ) : null}
+          </View>
         </View>
-      </View>
-
-      {/* ------------------------------------------------------------ Für wen? */}
-      <View style={block}>
-        <StepHeading>{tr('calendar.form.who')}</StepHeading>
-        <View accessibilityRole="radiogroup" accessibilityLabel={tr('calendar.whoSees', { theAcc: E.the.acc })} style={sub}>
-          {(
-            [
-              ['rudel', g.one, tr('calendar.form.visRudelHelp', { members: terms.member.other, other: g.other, theAcc: E.the.acc })],
-              ['club', tr('calendar.wholeClub'), tr('calendar.form.visClubHelp', { members: terms.member.other, theAcc: E.the.acc })],
-              ['private', tr('calendar.inviteesOnly'), tr('calendar.form.visPrivateHelp')],
-            ] as [Visibility, string, string][]
-          ).map(([k, label, help]) => (
-            <RadioCard key={k} testID={`ev-visibility-${k}`} title={label} help={help} selected={v.visibility === k} onPress={() => set('visibility', k)} />
-          ))}
-        </View>
-        {v.visibility === 'rudel' ? (
-          <View style={sub}>
-            <SubLabel>{tr('calendar.form.whichGroups', { other: g.other })}</SubLabel>
-            <View style={wrap}>
-              {myRudel.map((r) => (
-                <Pick
-                  key={r.id}
-                  testID={`ev-rudel-${r.id}`}
-                  label={r.name}
-                  square={HEX.test(r.color ?? '') ? (r.color as string) : t.muted}
-                  selected={v.rudel_ids.includes(r.id)}
-                  onPress={() => set('rudel_ids', v.rudel_ids.includes(r.id) ? v.rudel_ids.filter((x) => x !== r.id) : [...v.rudel_ids, r.id])}
-                />
+        <View style={column}>
+          {/* ------------------------------------------------------------ Für wen? */}
+          <View style={block}>
+            <StepHeading>{tr('calendar.form.who')}</StepHeading>
+            <View accessibilityRole="radiogroup" accessibilityLabel={tr('calendar.whoSees', { theAcc: E.the.acc })} style={sub}>
+              {(
+                [
+                  ['rudel', g.one, tr('calendar.form.visRudelHelp', { members: terms.member.other, other: g.other, theAcc: E.the.acc })],
+                  ['club', tr('calendar.wholeClub'), tr('calendar.form.visClubHelp', { members: terms.member.other, theAcc: E.the.acc })],
+                  ['private', tr('calendar.inviteesOnly'), tr('calendar.form.visPrivateHelp')],
+                ] as [Visibility, string, string][]
+              ).map(([k, label, help]) => (
+                <RadioCard key={k} testID={`ev-visibility-${k}`} title={label} help={help} selected={v.visibility === k} onPress={() => set('visibility', k)} />
               ))}
             </View>
-          </View>
-        ) : null}
-        {v.visibility === 'private' ? (
-          <View style={sub}>
-            <SubLabel>{tr('calendar.form.invite')}</SubLabel>
-            <MemberPicker label={tr('calendar.searchInvitees')} selected={v.invitee_ids} onChange={(ids) => set('invitee_ids', ids)} testID="ev-invitees" />
-          </View>
-        ) : null}
-        <View style={sub}>
-          <SubLabel>{tr('calendar.form.responsible')}</SubLabel>
-          <MemberPicker label={tr('calendar.searchResponsibles')} selected={v.responsible_ids} onChange={(ids) => set('responsible_ids', ids)} testID="ev-responsibles" />
-        </View>
-      </View>
-
-      {/* ------------------------------------------------------------ Wer kann zusagen? */}
-      <View style={[block, { gap: 14 }]}>
-        <StepHeading>{tr('calendar.form.rsvp')}</StepHeading>
-        {intro ? <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>{intro}</Text> : null}
-        <Stepper
-          testID="ev-capacity"
-          label={tr('calendar.form.seats')}
-          help={tr('calendar.capacityHelp')}
-          placeholder={tr('calendar.form.open')}
-          minusLabel={tr('calendar.form.seatsMinus')}
-          plusLabel={tr('calendar.form.seatsPlus')}
-          value={v.capacity}
-          onChange={(x) => set('capacity', x)}
-        />
-        <Group>
-          <SwitchRow testID="ev-waitlist" label={tr('calendar.waitlist')} help={v.capacity ? tr('calendar.form.waitlistHelp') : tr('calendar.form.waitlistNoCap')} value={v.waitlist} onChange={(x) => set('waitlist', x)} />
-        </Group>
-        <View style={sub}>
-          <SubLabel>{tr('calendar.form.deadline')}</SubLabel>
-          <View style={wrap}>
-            {DEADLINE_CHIPS.map((m) => (
-              <Pick key={m} testID={`ev-deadline-${m}`} label={deadlineLabel[m]} cols={2} selected={!customDeadline && deadline === m} onPress={() => (setCustomDeadline(false), set('rsvp_deadline_min', m))} />
-            ))}
-            <Pick testID="ev-deadline-custom" label={tr('calendar.form.deadlineCustom')} cols={2} selected={customDeadline} onPress={() => setCustomDeadline(true)} />
-          </View>
-          {customDeadline ? (
-            <TextField
-              testID="ev-deadline-hours"
-              label={tr('calendar.form.deadlineHours')}
-              help={deadline > 0 ? tr('calendar.form.deadlineBefore', { duration: fmtDuration(deadline, locale) }) : undefined}
-              // ganze Stunden; ein Vereinsstandard wie 90 Min. steht gerundet im Feld und genau im Hinweis darunter
-              value={deadline ? String(Math.round(deadline / 60)) : ''}
-              onChangeText={(x) => set('rsvp_deadline_min', Math.min(MAX_DEADLINE_MIN, (Number(x.replace(/\D/g, '')) || 0) * 60))}
-              {...NUMERIC}
-            />
-          ) : null}
-        </View>
-
-        <View style={[sub, { borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 14 }]}>
-          <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
-            {tr('calendar.form.more')}
-          </Text>
-          <Stepper
-            testID="ev-min-participants"
-            label={tr('calendar.form.minimum')}
-            help={tr('calendar.minParticipantsHelp')}
-            placeholder="0"
-            minusLabel={tr('calendar.form.minMinus')}
-            plusLabel={tr('calendar.form.minPlus')}
-            value={v.min_participants}
-            onChange={(x) => set('min_participants', x)}
-          />
-          <Group>
-            <SwitchRow testID="ev-maybe" label={tr('calendar.allowMaybe')} help={tr('calendar.form.maybeHelp')} value={v.allow_maybe} onChange={(x) => set('allow_maybe', x)} />
-            <SwitchRow
-              testID="ev-pv"
-              label={tr('calendar.listResponsibleOnly')}
-              help={tr('calendar.form.listHelp')}
-              value={v.participants_visibility === 'responsible'}
-              onChange={(x) => set('participants_visibility', x ? 'responsible' : 'all')}
-            />
-            {guests ? <SwitchRow testID="ev-guests" label={tr('calendar.guestsAllowed')} help={tr('calendar.guestsHelp')} value={!!v.allow_guests} onChange={(x) => set('allow_guests', x)} /> : null}
-          </Group>
-          {guests && v.allow_guests ? (
-            <View style={{ gap: 6 }}>
-              <SubLabel>{tr('calendar.maxGuests')}</SubLabel>
-              <Choice value={String(v.max_guests ?? 1)} options={[['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']]} onChange={(x) => set('max_guests', Number(x))} testID="ev-max-guests" cols={4} />
+            {v.visibility === 'rudel' ? (
+              <View style={sub}>
+                <SubLabel>{tr('calendar.form.whichGroups', { other: g.other })}</SubLabel>
+                <View style={wrap}>
+                  {myRudel.map((r) => (
+                    <Pick
+                      key={r.id}
+                      testID={`ev-rudel-${r.id}`}
+                      label={r.name}
+                      square={HEX.test(r.color ?? '') ? (r.color as string) : t.muted}
+                      selected={v.rudel_ids.includes(r.id)}
+                      onPress={() => set('rudel_ids', v.rudel_ids.includes(r.id) ? v.rudel_ids.filter((x) => x !== r.id) : [...v.rudel_ids, r.id])}
+                    />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+            {v.visibility === 'private' ? (
+              <View style={sub}>
+                <SubLabel>{tr('calendar.form.invite')}</SubLabel>
+                <MemberPicker label={tr('calendar.searchInvitees')} selected={v.invitee_ids} onChange={(ids) => set('invitee_ids', ids)} testID="ev-invitees" />
+              </View>
+            ) : null}
+            <View style={sub}>
+              <SubLabel>{tr('calendar.form.responsible')}</SubLabel>
+              <MemberPicker label={tr('calendar.searchResponsibles')} selected={v.responsible_ids} onChange={(ids) => set('responsible_ids', ids)} testID="ev-responsibles" />
             </View>
-          ) : null}
+          </View>
+
+          {/* ------------------------------------------------------------ Wer kann zusagen? */}
+          <View style={[block, { gap: 14 }]}>
+            <StepHeading>{tr('calendar.form.rsvp')}</StepHeading>
+            {intro ? <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>{intro}</Text> : null}
+            <Stepper
+              testID="ev-capacity"
+              label={tr('calendar.form.seats')}
+              help={tr('calendar.capacityHelp')}
+              placeholder={tr('calendar.form.open')}
+              minusLabel={tr('calendar.form.seatsMinus')}
+              plusLabel={tr('calendar.form.seatsPlus')}
+              value={v.capacity}
+              onChange={(x) => set('capacity', x)}
+            />
+            <Group>
+              <SwitchRow testID="ev-waitlist" label={tr('calendar.waitlist')} help={v.capacity ? tr('calendar.form.waitlistHelp') : tr('calendar.form.waitlistNoCap')} value={v.waitlist} onChange={(x) => set('waitlist', x)} />
+            </Group>
+            <View style={sub}>
+              <SubLabel>{tr('calendar.form.deadline')}</SubLabel>
+              <View style={wrap}>
+                {DEADLINE_CHIPS.map((m) => (
+                  <Pick key={m} testID={`ev-deadline-${m}`} label={deadlineLabel[m]} cols={2} selected={!customDeadline && deadline === m} onPress={() => (setCustomDeadline(false), set('rsvp_deadline_min', m))} />
+                ))}
+                <Pick testID="ev-deadline-custom" label={tr('calendar.form.deadlineCustom')} cols={2} selected={customDeadline} onPress={() => setCustomDeadline(true)} />
+              </View>
+              {customDeadline ? (
+                <TextField
+                  testID="ev-deadline-hours"
+                  label={tr('calendar.form.deadlineHours')}
+                  help={deadline > 0 ? tr('calendar.form.deadlineBefore', { duration: fmtDuration(deadline, locale) }) : undefined}
+                  // ganze Stunden; ein Vereinsstandard wie 90 Min. steht gerundet im Feld und genau im Hinweis darunter
+                  value={deadline ? String(Math.round(deadline / 60)) : ''}
+                  onChangeText={(x) => set('rsvp_deadline_min', Math.min(MAX_DEADLINE_MIN, (Number(x.replace(/\D/g, '')) || 0) * 60))}
+                  {...NUMERIC}
+                />
+              ) : null}
+            </View>
+
+            <View style={[sub, { borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 14 }]}>
+              <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+                {tr('calendar.form.more')}
+              </Text>
+              <Stepper
+                testID="ev-min-participants"
+                label={tr('calendar.form.minimum')}
+                help={tr('calendar.minParticipantsHelp')}
+                placeholder="0"
+                minusLabel={tr('calendar.form.minMinus')}
+                plusLabel={tr('calendar.form.minPlus')}
+                value={v.min_participants}
+                onChange={(x) => set('min_participants', x)}
+              />
+              <Group>
+                <SwitchRow testID="ev-maybe" label={tr('calendar.allowMaybe')} help={tr('calendar.form.maybeHelp')} value={v.allow_maybe} onChange={(x) => set('allow_maybe', x)} />
+                <SwitchRow
+                  testID="ev-pv"
+                  label={tr('calendar.listResponsibleOnly')}
+                  help={tr('calendar.form.listHelp')}
+                  value={v.participants_visibility === 'responsible'}
+                  onChange={(x) => set('participants_visibility', x ? 'responsible' : 'all')}
+                />
+                {guests ? <SwitchRow testID="ev-guests" label={tr('calendar.guestsAllowed')} help={tr('calendar.guestsHelp')} value={!!v.allow_guests} onChange={(x) => set('allow_guests', x)} /> : null}
+              </Group>
+              {guests && v.allow_guests ? (
+                <View style={{ gap: 6 }}>
+                  <SubLabel>{tr('calendar.maxGuests')}</SubLabel>
+                  <Choice value={String(v.max_guests ?? 1)} options={[['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']]} onChange={(x) => set('max_guests', Number(x))} testID="ev-max-guests" cols={4} />
+                </View>
+              ) : null}
+            </View>
+          </View>
         </View>
       </View>
 

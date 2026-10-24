@@ -18,5 +18,10 @@
   "updateBanner": "Bitte App aktualisieren: Dieser Verein verlangt mindestens Version {min}. Bis dahin funktioniert nicht alles.",
   "offlineBanner": "Offline – du siehst den letzten Stand. Zusagen und Nachrichten werden gesendet, sobald du wieder online bist.",
   "reloadBanner": "Eine neue Version der App ist da.",
-  "reload": "Neu laden"
+  "reload": "Neu laden",
+  "split": {
+    "chats": "Wähle links eine Unterhaltung.",
+    "rudel": "Wähle links {a.acc}.",
+    "directory": "Wähle links {member.a.acc}, um das Profil zu sehen."
+  }
 }

@@ -17,6 +17,7 @@ import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Avatar, Button, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Tag, Text } from '../../src/ui/kit';
 import { VISIBILITY } from '../../src/ui/rudel-meta';
+import { SplitEmpty, useInSplit, useSelectedId } from '../../src/ui/split';
 import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 /** Schlüssel für Gruppen ohne Abteilung; angezeigt als „Für alle Abteilungen“ */
@@ -91,14 +92,15 @@ function Groups({ rows, render }: { rows: RudelRow[]; render: (r: RudelRow) => R
  * Zeile unter „Entdecken“: Name und Angaben öffnen die Gruppe, der Knopf rechts tritt bei. Zwei getrennte Flächen statt
  * eines Knopfs im Knopf (im Web wären das verschachtelte `<button>`).
  */
-function DiscoverRow({ r, action }: { r: RudelRow; action: ReactNode }) {
+function DiscoverRow({ r, action, selected }: { r: RudelRow; action: ReactNode; selected?: boolean }) {
   const t = useTheme();
   const M = useAllTerms().member;
   return (
-    <View testID={`discover-${r.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 14, minHeight: 56 }}>
+    <View testID={`discover-${r.id}`} style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 14, minHeight: 56 }, selected && { backgroundColor: t.surface2 }]}>
       <Pressable
         onPress={() => router.push(`/rudel/${r.id}`)}
         accessibilityRole="link"
+        accessibilityState={selected ? { selected } : undefined}
         style={(s) => [
           { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 14 },
           (s as { focused?: boolean }).focused && focusRing(t),
@@ -118,10 +120,19 @@ function DiscoverRow({ r, action }: { r: RudelRow; action: ReactNode }) {
   );
 }
 
-export default function RudelList() {
+/** Übersicht `/rudel`: am Handy die Liste; zweispaltig steht sie schon links (Layout), rechts dann nur ein Hinweis. */
+export default function RudelIndex() {
+  const { t: tr } = useI18n();
+  const g = useTerms();
+  if (useInSplit()) return <SplitEmpty>{fmtTerms(tr('nav.split.rudel'), g)}</SplitEmpty>;
+  return <RudelList />;
+}
+
+export function RudelList() {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
+  const selected = useSelectedId('/rudel', ['neu']);
   const M = useAllTerms().member;
   const me = useMe();
   const db = usePowerSync();
@@ -141,6 +152,7 @@ export default function RudelList() {
         key={r.id}
         testID={`rudel-${r.id}`}
         onPress={() => router.push(`/rudel/${r.id}`)}
+        selected={selected === r.id}
         chevron={false}
         leading={<Avatar name={r.name} color={r.color} size={44} />}
         title={r.name}
@@ -154,6 +166,7 @@ export default function RudelList() {
       key={r.id}
       testID={`rudel-${r.id}`}
       onPress={() => router.push(`/rudel/${r.id}`)}
+      selected={selected === r.id}
       chevron={false}
       leading={<GhostAvatar name={r.name} dashed={isArchived} />}
       title={r.name}
@@ -194,6 +207,7 @@ export default function RudelList() {
             <DiscoverRow
               key={r.id}
               r={r}
+              selected={selected === r.id}
               action={
                 r.request_status === 'pending' ? (
                   <Tag testID={`requested-${r.id}`} tone="dashed" label={tr('rudel.requested')} />

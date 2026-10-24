@@ -1,0 +1,43 @@
+/**
+ * Breitenstufen (SPEC-darstellung § 1.1): Handy unter 700 px, Tablet ab 700 px, Desktop ab 900 px. Grundlage ist allein
+ * die Fensterbreite, nie der Gerätetyp: Split View, Stage Manager, Foldables und ein schmales Browserfenster wechseln die
+ * Stufe mit der Fenstergröße, im Web wie nativ.
+ *
+ * - Handy: Reiterleiste unten, eine Spalte, „Termin anlegen“ schwebt über der Reiterleiste.
+ * - Tablet: Reiterleiste bleibt; Chats, Gruppen und Mitglieder zweispaltig, im Kalender die Woche als Standard.
+ * - Desktop: Seitenleiste statt Reiterleiste; zweispaltig, sobald neben der Seitenleiste genug Platz bleibt.
+ */
+
+export const TABLET_MIN = 700;
+export const DESKTOP_MIN = 900;
+/** Breite der Seitenleiste am Desktop (Rahmen der App). */
+export const SIDEBAR_WIDTH = 276;
+/** Höchstbreite des Seiteninhalts und sein Innenabstand. */
+export const CONTENT_MAX = 960;
+export const CONTENT_PAD = 16;
+/** Ab dieser Breite neben der Seitenleiste stehen Liste und Inhalt nebeneinander. */
+export const SPLIT_MIN = 700;
+/** Ab dieser Innenbreite stehen die Abschnitte der Formulare (Termin, Neuigkeit) in zwei Spalten. */
+export const FORM_COLUMNS_MIN = 720;
+/** Ab dieser Breite neben der Seitenleiste hat die Wochenansicht links Platz für Monatsblatt und Legende. */
+export const WEEK_SIDE_MIN = 1000;
+
+export type WidthClass = 'phone' | 'tablet' | 'desktop';
+
+export const widthClass = (width: number): WidthClass => (width >= DESKTOP_MIN ? 'desktop' : width >= TABLET_MIN ? 'tablet' : 'phone');
+
+/** Platz neben der Seitenleiste (am Handy und Tablet die ganze Breite). */
+export const mainWidth = (width: number): number => (width >= DESKTOP_MIN ? width - SIDEBAR_WIDTH : width);
+
+/** Innenbreite einer Seite: neben der Seitenleiste, höchstens `CONTENT_MAX`, ohne Innenabstand. */
+export const contentWidth = (width: number): number => Math.min(CONTENT_MAX, mainWidth(width)) - 2 * CONTENT_PAD;
+
+export const splitAvailable = (width: number): boolean => mainWidth(width) >= SPLIT_MIN;
+
+/** Breite der Liste links in der zweispaltigen Ansicht: gut ein Drittel, mindestens 320, höchstens 380 px. */
+export const listPaneWidth = (width: number): number => Math.min(380, Math.max(320, Math.round(mainWidth(width) * 0.38)));
+
+export const formColumns = (width: number): boolean => contentWidth(width) >= FORM_COLUMNS_MIN;
+
+export const weekSide = (width: number): boolean => mainWidth(width) >= WEEK_SIDE_MIN;
+

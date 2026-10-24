@@ -1,10 +1,11 @@
 /**
- * App-Rahmen: fünf Reiter unten am Handy, Seitenleiste in der Kopffarbe ab 900 px. Am Handy bringt der Seitenkopf
+ * App-Rahmen: fünf Reiter unten am Handy und Tablet, Seitenleiste in der Kopffarbe ab Desktop-Breite (900 px,
+ * Breitenstufen in core `layout.ts`). Am Handy bringt der Seitenkopf
  * (`ScreenHeader`, `NavyHeader`) Logo, Sync-Status, Suche und Glocke selbst mit (Entwurf „Startblock“: eine Zeile mit
  * Logo, Titel und Knöpfen); der Rahmen liefert sie über `HeaderBrand`/`HeaderExtras`. Dazu der Verbindungsstatus und Hinweise zu
  * abgelehnten Commands (SPEC-v2 § 2.5: optimistisch, Server entscheidet).
  */
-import { cap, type GroupTerms, Q_UNSEEN_RESULTS, reportResult, reportResultsSeen } from '@clubforge/core';
+import { cap, DESKTOP_MIN, type GroupTerms, Q_UNSEEN_RESULTS, reportResult, reportResultsSeen, splitAvailable } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -27,6 +28,7 @@ import { Bell, CalendarDays, ChevronDown, Contact, type IconType, Info, LogOut, 
 import { FAMILY, FS } from './fonts';
 import { Badge, HeaderBrand, HeaderExtras, IconButton, Text } from './kit';
 import { useClaimedResults } from './report';
+import { isSplitPath } from './split';
 import { focusRing, headerBg, navBg, RADIUS, type Theme, useTheme } from './theme';
 
 interface NavItem {
@@ -57,13 +59,15 @@ const ROOTS = ['/', '/chats', '/rudel', '/verzeichnis', '/profil', '/suche', '/g
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const wide = useWindowDimensions().width >= 900;
+  const { width } = useWindowDimensions();
+  const wide = width >= DESKTOP_MIN;
   const insets = useSafeAreaInsets();
   const path = usePathname();
   const { logout } = useSession();
   const unread = useUnreadTotal();
   const bell = useUnreadNotifications();
-  const ownHeader = !ROOTS.includes(path);
+  // Zweispaltig (Tablet) steht oben links die Liste mit dem Kopf einer Reiter-Seite, auch wenn rechts eine Detailseite offen ist
+  const ownHeader = !ROOTS.includes(path) && !(isSplitPath(path) && splitAvailable(width));
   const { multi, setUnread } = useClubs();
   const { club } = useSession();
   const g = useTerms();

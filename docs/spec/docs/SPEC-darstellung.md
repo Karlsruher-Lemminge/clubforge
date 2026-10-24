@@ -1,6 +1,6 @@
 # clubforge – Darstellung: Aufbau, Vereinsmarke und persönliche Einstellungen
 
-> Status: **v0.3** · Stand: 2026-10-23 · Ergänzt [`SPEC-plattform.md`](SPEC-plattform.md) § 2 (Theme) und § 5.1 (Manifest)
+> Status: **v0.3** · Stand: 2026-10-24 · Ergänzt [`SPEC-plattform.md`](SPEC-plattform.md) § 2 (Theme) und § 5.1 (Manifest)
 >
 > Entwurf: Design-Leinwand „Lemmingbau Interface“, Variante A „Startblock“ (53 Bildschirme, App und Verwaltung,
 > 2026-10-22).
@@ -50,6 +50,30 @@ Es gibt weiterhin nur eine App und ein Server-Image.
   nur abseits der laufenden Woche. Ein Tipp auf einen Tag scrollt die Liste dorthin statt zu filtern; Tage der Woche
   ohne Termin stehen als „Nichts geplant“ da. Am Desktop: Zeitraum als Titel mit KW, Pfeile und „Heute“ als Gruppe,
   Monatsblatt mit wählbaren Wochen, ← → und T, Wischen mit zwei Fingern.
+
+### 1.1 Breitenstufen
+
+Grundlage ist allein die Fensterbreite (`useWindowDimensions`), nie der Gerätetyp. Split View, Stage Manager, Foldables
+und ein schmales Browserfenster wechseln die Stufe mit der Fenstergröße; Web und native Apps verhalten sich gleich.
+Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in `apps/mobile/src/ui/layout.ts`).
+
+| Stufe | Breite | Rahmen | Inhalt |
+|---|---|---|---|
+| Handy | unter 700 px | Reiterleiste unten, Kopfzeile mit Logo, Sync, Suche, Glocke | eine Spalte; „Termin anlegen“ schwebt über der Reiterleiste; Kalender als Liste (Monat über den Knopf im Kopf) |
+| Tablet | ab 700 px | wie Handy | Chats, Gruppen und Mitglieder zweispaltig; Kalender mit Liste, Woche (Standard) und Monat; Formulare zweispaltig |
+| Desktop | ab 900 px | Seitenleiste (276 px) statt Reiterleiste | wie Tablet, gemessen am Platz neben der Seitenleiste |
+
+- **Zweispaltig** (Chats, Gruppen, Mitglieder), sobald neben der Seitenleiste mindestens 700 px bleiben (Handy quer und
+  Tablet hochkant ab 700 px, Desktop ab 976 px): links die Liste (gut ein Drittel, 320–380 px), rechts die gewählte Seite.
+  Die Adressen bleiben (`/chats/<id>`, `/rudel/<id>`, `/verzeichnis/<id>`), die Liste bleibt beim Wechsel stehen und
+  markiert die gewählte Zeile. Ohne Auswahl steht rechts ein Hinweis. Sync-Status, Suche und Glocke stehen am Tablet nur im
+  Kopf der Liste.
+- **Kalender:** ab Tablet die Wochenansicht als Standard (SPEC.md F-EVT-01 AK2), Liste und Monat als weitere Ansichten.
+  Monatsblatt und Legende links neben der Woche erst ab 1000 px neben der Seitenleiste, schmaler die Legende als Zeile
+  über den Tagen.
+- **Formulare** (Termin, Neuigkeit) ab 720 px Innenbreite in zwei Spalten: links Was und Wann bzw. Text und Anhänge,
+  rechts Für wen und Zusagen bzw. Zielgruppe und Optionen; Zusammenfassung und Knöpfe darunter über die ganze Breite.
+- Inhalt höchstens 960 px breit (Woche und Monat 1320 px), Lesesatz 720 px.
 
 ## 2. Vereinsseite (Verwaltung › Verein › Marke)
 
@@ -115,3 +139,4 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
 | 0.3 | 2026-10-23 | Entwurf „Startblock“ als ein Aufbau für alle; Achsen und Voreinstellungen entfallen; Schriftpaar und Farbschema (sperrbar) in der Marke; „Gut lesbar“ als einzige persönliche Lese-Einstellung neben hell/dunkel; clubforge-Farben als Standard des Produkts |
 | 0.4 | 2026-10-23 | Farbschema `choice` mit Start des Vereins (F-DAR-02 AK4): „Wie der Verein“ als Vorgabe der Person |
 | 0.5 | 2026-10-23 | Wochenwechsel im Kalender (Handy und Desktop); Tipp auf einen Tag scrollt statt zu filtern |
+| 0.6 | 2026-10-24 | Breitenstufen (§ 1.1): Tablet ab 700 px, zweispaltig für Chats, Gruppen und Mitglieder, Woche als Standard ab Tablet, Formulare zweispaltig |

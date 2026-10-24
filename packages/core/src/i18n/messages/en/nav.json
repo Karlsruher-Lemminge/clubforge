@@ -18,5 +18,10 @@
   "updateBanner": "Please update the app: this club requires at least version {min}. Not everything works until then.",
   "offlineBanner": "Offline – you are seeing the last saved state. RSVPs and messages will be sent once you are back online.",
   "reloadBanner": "A new version of the app is available.",
-  "reload": "Reload"
+  "reload": "Reload",
+  "split": {
+    "chats": "Choose a conversation on the left.",
+    "rudel": "Choose {a.acc} on the left.",
+    "directory": "Choose {member.a.acc} on the left to see their profile."
+  }
 }

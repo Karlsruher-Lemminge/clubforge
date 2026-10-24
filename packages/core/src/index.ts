@@ -11,6 +11,7 @@ export * from './guests';
 export * from './i18n';
 export * from './ids';
 export * from './moderation';
+export * from './layout';
 export * from './maintenance';
 export * from './markdown';
 export * from './member-source';

@@ -23,6 +23,7 @@ import { AttachButton, AttachmentBlock, StagedList } from './attachments';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Button, Chip, Group, Segmented, SwitchRow, Text, TextField } from './kit';
+import { useFormColumns } from './layout';
 import { Markdown } from './markdown';
 import { RADIUS, type Theme, useTheme } from './theme';
 
@@ -107,6 +108,8 @@ export function NewsForm({
   postId?: string;
 }) {
   const t = useTheme();
+  const cols = useFormColumns();
+  const column = cols ? { flex: 1, minWidth: 0, gap: 20 } : { gap: 20 };
   const { t: tr, locale } = useI18n();
   const errorText = useErrorText();
   const g = useTerms();
@@ -187,150 +190,156 @@ export function NewsForm({
   const label = (text: string) => <Text style={styles.label(t)}>{text}</Text>;
 
   return (
-    <View testID="news-form" style={{ gap: 20, maxWidth: 720 }}>
-      <TextField
-        testID="news-title"
-        label={tr('news.form.title')}
-        value={v.title}
-        onChangeText={(x) => set('title', x)}
-        maxLength={TITLE_MAX}
-        help={`${v.title.length}/${TITLE_MAX}`}
-        style={{ minHeight: 52, fontSize: FS.lg + 1, fontWeight: '700' }}
-      />
-      <View style={{ gap: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          {/* Beim Schreiben trägt das Feld selbst die Beschriftung */}
-          {preview ? label(tr('news.form.body')) : <View style={{ flex: 1 }} />}
-          <Segmented
-            value={preview ? 'preview' : 'edit'}
-            onChange={(k) => setPreview(k === 'preview')}
-            options={[
-              { key: 'edit', label: tr('news.form.write'), testID: 'news-write-tab' },
-              { key: 'preview', label: tr('news.form.preview'), testID: 'news-preview-toggle' },
-            ]}
-          />
-        </View>
-        {preview ? (
-          <View testID="news-preview" style={[styles.preview, { borderColor: t.border }]}>
-            <Markdown source={v.body || tr('news.form.previewEmpty')} />
-          </View>
-        ) : (
+    <View testID="news-form" style={[{ gap: 20 }, cols ? null : { maxWidth: 720 }]}>
+      {/* Ab Tablet-Breite links Text und Anhänge, rechts Zielgruppe und Optionen; Abschluss darunter */}
+      <View style={cols ? { flexDirection: 'row', alignItems: 'flex-start', gap: 32 } : { gap: 20 }}>
+        <View style={column}>
           <TextField
-            testID="news-body"
-            label={tr('news.form.body')}
-            value={v.body}
-            onChangeText={(x) => set('body', x)}
-            multiline
-            maxLength={BODY_MAX}
-            style={{ minHeight: 180, lineHeight: 23 }}
-            help={tr('news.form.markdownHelp', { count: `${v.body.length}/${BODY_MAX}` })}
+            testID="news-title"
+            label={tr('news.form.title')}
+            value={v.title}
+            onChangeText={(x) => set('title', x)}
+            maxLength={TITLE_MAX}
+            help={`${v.title.length}/${TITLE_MAX}`}
+            style={{ minHeight: 52, fontSize: FS.lg + 1, fontWeight: '700' }}
           />
-        )}
-      </View>
-
-      {attachEnabled || existing.length ? (
-        <View testID="news-attachments" style={{ gap: 8 }}>
-          {label(tr('news.form.attachments'))}
-          {existing.length ? <AttachmentBlock rows={existing} canEdit testIDs={{ image: 'news-image', file: 'news-file' }} imageSize={96} /> : null}
-          <View style={wrap}>
-            <AttachButton
-              testID="news-attach-image"
-              label={tr('news.form.addImage')}
-              disabled={imageCount >= ATTACH_LIMITS.newsImages}
-              onPress={() => void uploads.pick({ accept: ACCEPT_IMAGES, slots: ATTACH_LIMITS.newsImages - imageCount })}
-            />
-            <AttachButton
-              testID="news-attach-file"
-              label={tr('news.form.addFile')}
-              disabled={fileCount >= ATTACH_LIMITS.newsFiles}
-              onPress={() => void uploads.pick({ accept: ACCEPT_FILES, slots: ATTACH_LIMITS.newsFiles - fileCount })}
-            />
-          </View>
-          <StagedList uploads={uploads} testID="news-staged" />
-          {uploads.items.length ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.attachmentsSaved')}</Text> : null}
-        </View>
-      ) : null}
-
-      {published ? null : (
-        <View style={{ gap: 8 }}>
-          {label(tr('news.form.audience'))}
-          <View style={wrap}>
-            {targets.club ? <Chip testID="news-audience-club" label={tr('news.form.wholeClub')} selected={v.audience === 'club'} onPress={() => set('audience', 'club')} /> : null}
-            <Chip testID="news-audience-rudel" label={g.other} selected={v.audience === 'rudel'} onPress={() => set('audience', 'rudel')} />
-          </View>
-          {v.audience === 'rudel' ? (
-            targets.rudel.length ? (
-              <View style={wrap}>
-                {targets.rudel.map((r) => (
-                  <Chip
-                    key={r.id}
-                    testID={`news-rudel-${r.id}`}
-                    label={r.name}
-                    dot={colors.get(r.id)}
-                    selected={v.rudel_ids.includes(r.id)}
-                    onPress={() => set('rudel_ids', v.rudel_ids.includes(r.id) ? v.rudel_ids.filter((x) => x !== r.id) : [...v.rudel_ids, r.id])}
-                  />
-                ))}
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              {/* Beim Schreiben trägt das Feld selbst die Beschriftung */}
+              {preview ? label(tr('news.form.body')) : <View style={{ flex: 1 }} />}
+              <Segmented
+                value={preview ? 'preview' : 'edit'}
+                onChange={(k) => setPreview(k === 'preview')}
+                options={[
+                  { key: 'edit', label: tr('news.form.write'), testID: 'news-write-tab' },
+                  { key: 'preview', label: tr('news.form.preview'), testID: 'news-preview-toggle' },
+                ]}
+              />
+            </View>
+            {preview ? (
+              <View testID="news-preview" style={[styles.preview, { borderColor: t.border }]}>
+                <Markdown source={v.body || tr('news.form.previewEmpty')} />
               </View>
             ) : (
-              <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.cannotWrite')}</Text>
-            )
-          ) : null}
-        </View>
-      )}
-
-      {mayImportant || v.important ? (
-        <View testID="news-important-card" style={[styles.box, v.important ? { backgroundColor: t.surface2, borderColor: t.signal } : { backgroundColor: t.surface, borderColor: 'transparent' }]}>
-          <SwitchRow
-            testID="news-important"
-            label={tr('news.important')}
-            help={published ? importantHelp : `${tr('news.form.importantHelp')} ${tr('news.form.importantLocked')}`}
-            value={v.important}
-            onChange={(x) => (published ? undefined : set('important', x))}
-          />
-        </View>
-      ) : null}
-
-      <View style={{ gap: 8 }}>
-        {label(tr('news.form.options'))}
-        <Group>
-          <SwitchRow testID="news-comments" label={tr('news.form.commentsAllowed')} value={v.comments_enabled} onChange={(x) => set('comments_enabled', x)} />
-          <View style={{ padding: 12 }}>
-            <DateField testID="news-pinned" label={tr('news.form.pinUntil')} emptyText={tr('news.form.notPinned')} clearLabel={tr('news.form.dontPin')} min={todayValue()} value={v.pinned} onChange={(x) => set('pinned', x)} />
+              <TextField
+                testID="news-body"
+                label={tr('news.form.body')}
+                value={v.body}
+                onChangeText={(x) => set('body', x)}
+                multiline
+                maxLength={BODY_MAX}
+                style={{ minHeight: 180, lineHeight: 23 }}
+                help={tr('news.form.markdownHelp', { count: `${v.body.length}/${BODY_MAX}` })}
+              />
+            )}
           </View>
-        </Group>
-      </View>
 
-      {!published ? (
-        <View style={{ gap: 8 }}>
-          {label(tr('news.form.publish'))}
-          <Segmented
-            value={v.publish}
-            onChange={(k) => {
-              if (k !== 'scheduled') return set('publish', k);
-              // ohne Zeitpunkt: heute zur nächsten vollen Stunde vorschlagen
-              const soon = nextFullHour();
-              setV((p) => ({ ...p, publish: 'scheduled', ...(p.publish_date ? {} : { publish_date: soon.date, publish_time: soon.time }) }));
-              setConfirm(null);
-            }}
-            options={[
-              { key: 'now', label: tr('news.form.now'), testID: 'news-publish-now' },
-              { key: 'scheduled', label: tr('news.form.scheduled'), testID: 'news-publish-scheduled' },
-              { key: 'draft', label: tr('news.form.saveDraft'), testID: 'news-publish-draft' },
-            ]}
-          />
-          {v.publish === 'scheduled' ? (
-            <View style={[wrap, { alignItems: 'flex-start' }]}>
-              <View style={{ flex: 3, minWidth: 170 }}>
-                <DateField testID="news-publish-date" label={tr('news.form.date')} min={todayValue()} value={v.publish_date} onChange={(x) => set('publish_date', x)} />
+          {attachEnabled || existing.length ? (
+            <View testID="news-attachments" style={{ gap: 8 }}>
+              {label(tr('news.form.attachments'))}
+              {existing.length ? <AttachmentBlock rows={existing} canEdit testIDs={{ image: 'news-image', file: 'news-file' }} imageSize={96} /> : null}
+              <View style={wrap}>
+                <AttachButton
+                  testID="news-attach-image"
+                  label={tr('news.form.addImage')}
+                  disabled={imageCount >= ATTACH_LIMITS.newsImages}
+                  onPress={() => void uploads.pick({ accept: ACCEPT_IMAGES, slots: ATTACH_LIMITS.newsImages - imageCount })}
+                />
+                <AttachButton
+                  testID="news-attach-file"
+                  label={tr('news.form.addFile')}
+                  disabled={fileCount >= ATTACH_LIMITS.newsFiles}
+                  onPress={() => void uploads.pick({ accept: ACCEPT_FILES, slots: ATTACH_LIMITS.newsFiles - fileCount })}
+                />
               </View>
-              <View style={{ flex: 2, minWidth: 120 }}>
-                <TimeField testID="news-publish-time" label={tr('news.form.time')} value={v.publish_time} onChange={(x) => set('publish_time', x)} error={scheduledPast ? tr('news.form.past') : null} />
-              </View>
+              <StagedList uploads={uploads} testID="news-staged" />
+              {uploads.items.length ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.attachmentsSaved')}</Text> : null}
             </View>
           ) : null}
         </View>
-      ) : null}
+        <View style={column}>
+          {published ? null : (
+            <View style={{ gap: 8 }}>
+              {label(tr('news.form.audience'))}
+              <View style={wrap}>
+                {targets.club ? <Chip testID="news-audience-club" label={tr('news.form.wholeClub')} selected={v.audience === 'club'} onPress={() => set('audience', 'club')} /> : null}
+                <Chip testID="news-audience-rudel" label={g.other} selected={v.audience === 'rudel'} onPress={() => set('audience', 'rudel')} />
+              </View>
+              {v.audience === 'rudel' ? (
+                targets.rudel.length ? (
+                  <View style={wrap}>
+                    {targets.rudel.map((r) => (
+                      <Chip
+                        key={r.id}
+                        testID={`news-rudel-${r.id}`}
+                        label={r.name}
+                        dot={colors.get(r.id)}
+                        selected={v.rudel_ids.includes(r.id)}
+                        onPress={() => set('rudel_ids', v.rudel_ids.includes(r.id) ? v.rudel_ids.filter((x) => x !== r.id) : [...v.rudel_ids, r.id])}
+                      />
+                    ))}
+                  </View>
+                ) : (
+                  <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.cannotWrite')}</Text>
+                )
+              ) : null}
+            </View>
+          )}
+
+          {mayImportant || v.important ? (
+            <View testID="news-important-card" style={[styles.box, v.important ? { backgroundColor: t.surface2, borderColor: t.signal } : { backgroundColor: t.surface, borderColor: 'transparent' }]}>
+              <SwitchRow
+                testID="news-important"
+                label={tr('news.important')}
+                help={published ? importantHelp : `${tr('news.form.importantHelp')} ${tr('news.form.importantLocked')}`}
+                value={v.important}
+                onChange={(x) => (published ? undefined : set('important', x))}
+              />
+            </View>
+          ) : null}
+
+          <View style={{ gap: 8 }}>
+            {label(tr('news.form.options'))}
+            <Group>
+              <SwitchRow testID="news-comments" label={tr('news.form.commentsAllowed')} value={v.comments_enabled} onChange={(x) => set('comments_enabled', x)} />
+              <View style={{ padding: 12 }}>
+                <DateField testID="news-pinned" label={tr('news.form.pinUntil')} emptyText={tr('news.form.notPinned')} clearLabel={tr('news.form.dontPin')} min={todayValue()} value={v.pinned} onChange={(x) => set('pinned', x)} />
+              </View>
+            </Group>
+          </View>
+
+          {!published ? (
+            <View style={{ gap: 8 }}>
+              {label(tr('news.form.publish'))}
+              <Segmented
+                value={v.publish}
+                onChange={(k) => {
+                  if (k !== 'scheduled') return set('publish', k);
+                  // ohne Zeitpunkt: heute zur nächsten vollen Stunde vorschlagen
+                  const soon = nextFullHour();
+                  setV((p) => ({ ...p, publish: 'scheduled', ...(p.publish_date ? {} : { publish_date: soon.date, publish_time: soon.time }) }));
+                  setConfirm(null);
+                }}
+                options={[
+                  { key: 'now', label: tr('news.form.now'), testID: 'news-publish-now' },
+                  { key: 'scheduled', label: tr('news.form.scheduled'), testID: 'news-publish-scheduled' },
+                  { key: 'draft', label: tr('news.form.saveDraft'), testID: 'news-publish-draft' },
+                ]}
+              />
+              {v.publish === 'scheduled' ? (
+                <View style={[wrap, { alignItems: 'flex-start' }]}>
+                  <View style={{ flex: 3, minWidth: 170 }}>
+                    <DateField testID="news-publish-date" label={tr('news.form.date')} min={todayValue()} value={v.publish_date} onChange={(x) => set('publish_date', x)} />
+                  </View>
+                  <View style={{ flex: 2, minWidth: 120 }}>
+                    <TimeField testID="news-publish-time" label={tr('news.form.time')} value={v.publish_time} onChange={(x) => set('publish_time', x)} error={scheduledPast ? tr('news.form.past') : null} />
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      </View>
 
       {error ? (
         <Text testID="news-error" style={{ color: t.danger, fontSize: FS.md }}>

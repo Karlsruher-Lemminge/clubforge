@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+
+import { contentWidth, formColumns, listPaneWidth, mainWidth, splitAvailable, weekSide, widthClass } from './layout';
+
+describe('Breitenstufen', () => {
+  it('Handy, Tablet und Desktop nach der Fensterbreite', () => {
+    expect([320, 360, 390, 699].map(widthClass)).toEqual(['phone', 'phone', 'phone', 'phone']);
+    expect([700, 768, 844, 899].map(widthClass)).toEqual(['tablet', 'tablet', 'tablet', 'tablet']);
+    expect([900, 1180, 1280].map(widthClass)).toEqual(['desktop', 'desktop', 'desktop']);
+  });
+
+  it('zweispaltig ab Tablet, neben der Seitenleiste erst mit genug Platz', () => {
+    expect(splitAvailable(699)).toBe(false);
+    expect(splitAvailable(768)).toBe(true);
+    expect(splitAvailable(844)).toBe(true);
+    // 900 px: Seitenleiste, daneben nur 624 px – bleibt einspaltig wie bisher
+    expect(splitAvailable(900)).toBe(false);
+    expect(splitAvailable(1180)).toBe(true);
+    expect(splitAvailable(1280)).toBe(true);
+  });
+
+  it('der Inhalt neben der Liste behält mindestens 440 px', () => {
+    for (const w of [700, 768, 844, 976, 1024, 1180, 1280, 1920]) {
+      if (!splitAvailable(w)) continue;
+      expect(mainWidth(w) - listPaneWidth(w)).toBeGreaterThanOrEqual(380);
+    }
+    expect(mainWidth(768) - listPaneWidth(768)).toBeGreaterThanOrEqual(440);
+    expect(listPaneWidth(1920)).toBe(380);
+  });
+
+  it('Formulare zweispaltig ab etwa 750 px Inhalt', () => {
+    expect(contentWidth(1280)).toBe(928);
+    expect(formColumns(390)).toBe(false);
+    expect(formColumns(768)).toBe(true);
+    expect(formColumns(900)).toBe(false);
+    expect(formColumns(1180)).toBe(true);
+  });
+
+  it('Monatsblatt neben der Woche nur mit viel Platz', () => {
+    expect(weekSide(768)).toBe(false);
+    expect(weekSide(1180)).toBe(false);
+    expect(weekSide(1280)).toBe(true);
+  });
+});

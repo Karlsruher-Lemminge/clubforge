@@ -17,6 +17,7 @@ import { conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { Newspaper, Search } from '../../src/ui/icons';
 import { Avatar, Badge, EmptyState, HScroll, PrimaryAction, Screen, ScreenHeader, Text } from '../../src/ui/kit';
+import { SplitEmpty, useInSplit, useSelectedId } from '../../src/ui/split';
 import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 type Filter = 'all' | 'unread' | 'rudel' | 'dm' | 'event' | 'ride';
@@ -39,7 +40,14 @@ function when(iso: string | null, locale: 'de' | 'en'): string {
   return new Date(iso).toDateString() === new Date().toDateString() ? fmtTime(iso, dl) : fmtDay(iso, dl);
 }
 
-export default function Chats() {
+/** Übersicht `/chats`: am Handy die Liste; zweispaltig steht sie schon links (Layout), rechts dann nur ein Hinweis. */
+export default function ChatsIndex() {
+  const { t: tr } = useI18n();
+  if (useInSplit()) return <SplitEmpty>{tr('nav.split.chats')}</SplitEmpty>;
+  return <ChatsList />;
+}
+
+export function ChatsList() {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
@@ -48,6 +56,7 @@ export default function Chats() {
   const rides = useModule('rides');
   const me = useMe();
   const { data, isLoading } = useChats();
+  const selected = useSelectedId('/chats', ['neu', 'umfrage']);
   const [filter, setFilter] = useState<Filter>('all');
   const rows = useMemo(() => data.filter((c) => matches(c, filter)), [data, filter]);
   const dl = dateLocale(locale);
@@ -157,14 +166,18 @@ export default function Chats() {
               ) : (
                 <Avatar name={c.kind === 'dm' && !c.subject ? (c.dm_names ?? title) : title} size={48} />
               );
+            const on = selected === c.id;
             return (
               <Pressable
                 key={c.id}
                 testID={`chat-${c.id}`}
                 onPress={() => router.push(`/chats/${c.id}`)}
                 accessibilityRole="button"
+                accessibilityState={on ? { selected: true } : undefined}
                 style={({ pressed, ...st }) => [
                   { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.divider, minHeight: 72 },
+                  // Gewählt (zweispaltig): Fläche bis an den Rand der Liste
+                  on && { backgroundColor: t.surface2, marginHorizontal: -16, paddingHorizontal: 16 },
                   (st as { focused?: boolean }).focused && focusRing(t),
                   pressed && { opacity: 0.85 },
                 ]}

@@ -451,15 +451,16 @@ export function useSlide(offset: number): { style: object } {
   };
 }
 
-export function Legend({ rows }: { rows: { id: string; name: string; color: string | null }[] }) {
+/** Gruppen der Woche mit ihrer Farbe; `horizontal` als Zeile über den Tagen (Tablet, ohne Seitenspalte). */
+export function Legend({ rows, horizontal }: { rows: { id: string; name: string; color: string | null }[]; horizontal?: boolean }) {
   const t = useTheme();
   if (!rows.length) return null;
   return (
-    <View testID="week-legend" style={{ gap: 6 }}>
+    <View testID="week-legend" style={horizontal ? { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 } : { gap: 6 }}>
       {rows.map((g) => (
-        <View key={g.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View key={g.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' }}>
           <View style={[styles.legendSq, { backgroundColor: HEX.test(g.color ?? '') ? (g.color as string) : t.primary }]} />
-          <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm, color: t.text }}>
+          <Text numberOfLines={1} style={[{ fontSize: FS.sm, color: t.text }, horizontal ? { flexShrink: 1 } : { flex: 1 }]}>
             {g.name}
           </Text>
         </View>

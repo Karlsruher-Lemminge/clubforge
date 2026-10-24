@@ -13,7 +13,7 @@
  * Seitentitel in der Titel-Schrift in Großbuchstaben, Hauptaktion in der Primärfarbe, Nebenaktionen mit Rahmen.
  * Farben, Schrift und hell/dunkel kommen aus der Marke des Vereins, nie aus diesem Code.
  */
-import { avatarColor, type CommitmentStatus, contrast, statusLabel } from '@clubforge/core';
+import { avatarColor, type CommitmentStatus, contrast, DESKTOP_MIN, statusLabel } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Children, createContext, Fragment, isValidElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
@@ -57,6 +57,8 @@ const InText = createContext(false);
 export const HeaderExtras = createContext<ReactNode>(null);
 /** Vom Rahmen (Handy): Logo des Vereins links im Kopf der Reiter-Seiten, mit Vereinswechsel bei mehreren Vereinen. */
 export const HeaderBrand = createContext<ReactNode>(null);
+/** Schmale Spalte (Liste links in der zweispaltigen Ansicht, `split.tsx`): Kopfzeilen rechnen mit wenig Platz. */
+export const NarrowPane = createContext(false);
 
 /** Schnitte und Größenfaktor für Text: Schriftpaar der Marke, auf dem Gerät ggf. „Gut lesbar“. */
 function useTextFonts() {
@@ -211,7 +213,8 @@ export function ScreenHeader({ title, subtitle, actions, testID }: { title: stri
   const brand = useContext(HeaderBrand);
   const extras = useContext(HeaderExtras);
   // Am Handy teilen sich Logo, Titel und bis zu vier Knöpfe die Zeile: lange Titel („Benachrichtigungen“) kleiner
-  const narrow = useWindowDimensions().width < 600;
+  const pane = useContext(NarrowPane);
+  const narrow = useWindowDimensions().width < 600 || pane;
   const size = narrow && title.length > 14 ? FS.xl - 2 : narrow && title.length > 10 ? FS.xl + 2 : FS.xxl;
   return (
     <View style={styles.screenHeader}>
@@ -365,6 +368,7 @@ export function ListRow({
   testID,
   titleStyle,
   accessibilityLabel,
+  selected,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -378,6 +382,8 @@ export function ListRow({
   testID?: string;
   titleStyle?: TextStyle;
   accessibilityLabel?: string;
+  /** Gewählt (zweispaltige Ansicht: die Seite rechts gehört zu dieser Zeile). */
+  selected?: boolean;
 }) {
   const t = useTheme();
   const press = usePressStyle(t);
@@ -404,7 +410,8 @@ export function ListRow({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={(s) => [styles.row, press(s as never)]}
+      accessibilityState={selected ? { selected } : undefined}
+      style={(s) => [styles.row, selected && { backgroundColor: t.surface2 }, press(s as never)]}
     >
       {body}
     </Pressable>
@@ -489,7 +496,7 @@ export function ConfirmButton({ label, confirm, onPress, disabled, testID }: { l
 
 /** Hauptaktion einer Seite: Knopf mit „+“ und Text (Entwurf: „Neuer Chat“); am Handy bei wenig Platz nur das Symbol. */
 export function PrimaryAction({ label, onPress, testID, icon, compact }: { label: string; onPress: () => void; testID?: string; icon?: IconType; compact?: boolean }) {
-  const wide = useWindowDimensions().width >= 900;
+  const wide = useWindowDimensions().width >= DESKTOP_MIN;
   return compact && !wide ? (
     <IconButton testID={testID} icon={icon ?? Plus} label={label} filled onPress={onPress} />
   ) : (

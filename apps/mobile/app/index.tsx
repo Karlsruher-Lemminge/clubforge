@@ -1,7 +1,8 @@
 /**
  * Kalender (Entwurf „Startblock“): oben der nächste eigene Start, die Woche als Leiste und eine kompakte Zeile mit den
- * Neuigkeiten, darunter die Termine nach Tagen. Am Handy schwebt „Termin anlegen“ über der Reiterleiste; am Desktop steht
- * die Aktion im Kopf, dazu die Wochenansicht. Die Monatsansicht gibt es überall (am Handy über den Knopf im Kopf).
+ * Neuigkeiten, darunter die Termine nach Tagen. Am Handy schwebt „Termin anlegen“ über der Reiterleiste; ab Tablet-Breite
+ * steht die Aktion im Kopf, dazu die Wochenansicht als Standard. Die Monatsansicht gibt es überall (am Handy über den Knopf
+ * im Kopf).
  * Wochen wechseln (Entwurf „Wochenwechsel“): Bausteine in `src/ui/week-nav.tsx`.
  */
 import {
@@ -24,7 +25,7 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
 import { eventGroups, type UpcomingRow, useCanCreateEvent, useDismissed, useNowIso, useUpcoming } from '../src/data';
 import { useI18n } from '../src/i18n';
@@ -41,6 +42,7 @@ import { newsMeta } from '../src/ui/news';
 import { CalendarGroupsHint } from '../src/ui/calendar-groups';
 import { PreviewCard, type PreviewRow, PreviewToggle, usePreviews, usePreviewsShown } from '../src/ui/event-preview';
 import { ExtCards } from '../src/ui/extensions';
+import { useWeekSide, useWidthClass } from '../src/ui/layout';
 import { OnboardingGate } from '../src/ui/onboarding';
 import { accentText, focusRing, RADIUS, statusDot, type Theme, useTheme } from '../src/ui/theme';
 import { RouteBadge } from '../src/ui/occurrence-attachments';
@@ -69,8 +71,10 @@ export default function Calendar() {
   const modules = useModules();
   const { t: tr } = useI18n();
   const t = useTheme();
-  const wide = useWindowDimensions().width >= 900;
-  const [mode, setMode] = useState<'list' | 'week' | 'month'>('list');
+  // Ab Tablet-Breite Liste, Woche und Monat zur Wahl, die Woche als Standard (F-EVT-01 AK2); am Handy Liste und Monat
+  const size = useWidthClass();
+  const wide = size !== 'phone';
+  const [mode, setMode] = useState<'list' | 'week' | 'month'>(() => (wide ? 'week' : 'list'));
   const canCreate = useCanCreateEvent();
   const E = useAllTerms().event;
   // Fenster bewusst fest beim ersten Rendern, sonst würde die Abfrage bei jedem Rendern neu starten
@@ -137,7 +141,7 @@ export default function Calendar() {
                     { key: 'month', label: tr('calendar.month'), testID: 'mode-month' },
                   ]}
                 />
-                {canCreate ? <PrimaryAction testID="event-new-btn" label={createLabel} onPress={create} /> : null}
+                {canCreate ? <PrimaryAction compact={size === 'tablet'} testID="event-new-btn" label={createLabel} onPress={create} /> : null}
               </>
             ) : (
               <IconButton
@@ -558,12 +562,13 @@ function MyStatus({ o }: { o: UpcomingRow }) {
   return <StatusTag o={o} />;
 }
 
-// ------------------------------------------------------------------------------------------------- Woche (Desktop)
+// ------------------------------------------------------------------------------------------------- Woche (ab Tablet)
 
 /**
- * Woche am Desktop: links das Monatsblatt (eine Zeile wählt ihre Woche) und die Gruppen der Woche, rechts der Zeitraum als
- * Titel, Pfeile und „Heute“ als eine Gruppe, darunter die sieben Tage. ← → und T, Wischen mit zwei Fingern; die Spalten
- * gleiten in die Richtung, in die man blättert. Karten tragen die Farbe der Gruppe, die eigene Antwort als Punkt.
+ * Woche ab Tablet-Breite: mit genug Platz links das Monatsblatt (eine Zeile wählt ihre Woche) und die Gruppen der Woche,
+ * rechts der Zeitraum als Titel, Pfeile und „Heute“ als eine Gruppe, darunter die sieben Tage; schmaler stehen die Gruppen
+ * als Zeile über den Tagen. ← → und T, Wischen mit zwei Fingern; die Spalten gleiten in die Richtung, in die man blättert.
+ * Karten tragen die Farbe der Gruppe, die eigene Antwort als Punkt.
  */
 function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
   const t = useTheme();
@@ -590,15 +595,19 @@ function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
     for (const o of data) for (const g of eventGroups(o)) seen.set(g.id, g);
     return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [data]);
+  // Am Tablet braucht die Woche die ganze Breite: ohne Monatsblatt, die Legende steht über den Tagen
+  const side = useWeekSide();
   const kw = isoWeek(monday);
   const when = offset === 0 ? tr('calendar.weekNav.thisWeek') : offset === 1 ? tr('calendar.nextWeek') : offset === -1 ? tr('calendar.previousWeek') : '';
   return (
     <View testID="week-view" style={styles.weekWrap}>
-      <View style={styles.weekSide}>
-        <MiniMonth todayKey={todayKey} monday={monday} mine={mine} onPickWeek={(m) => go(daysBetween(weekMonday(todayKey, 0), m) / 7)} />
-        <Legend rows={groups} />
-        <Text style={{ fontSize: FS.xs, lineHeight: 17, color: t.faint }}>{tr('calendar.weekNav.keys')}</Text>
-      </View>
+      {side ? (
+        <View style={styles.weekSide}>
+          <MiniMonth todayKey={todayKey} monday={monday} mine={mine} onPickWeek={(m) => go(daysBetween(weekMonday(todayKey, 0), m) / 7)} />
+          <Legend rows={groups} />
+          <Text style={{ fontSize: FS.xs, lineHeight: 17, color: t.faint }}>{tr('calendar.weekNav.keys')}</Text>
+        </View>
+      ) : null}
       <View ref={area} style={{ flex: 1, minWidth: 0, gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
           <View style={{ flex: 1, minWidth: 220 }}>
@@ -623,6 +632,7 @@ function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
             <IconButton testID="week-next" icon={ChevronRight} size={20} label={tr('calendar.nextWeek')} disabled={offset >= bounds.max} onPress={() => step(1)} />
           </View>
         </View>
+        {side ? null : <Legend rows={groups} horizontal />}
         <Animated.View style={[styles.week, slide.style]}>
           {Array.from({ length: 7 }, (_, i) => {
             const key = addDays(monday, i);
@@ -637,12 +647,13 @@ function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
                 testID={`week-col-${key}`}
                 style={[styles.day, { backgroundColor: t.surface, borderColor: t.divider }, today && { borderTopColor: accentText(t), borderTopWidth: 3 }, past && { opacity: 0.62 }]}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {/* Schmale Spalten (Tablet, große Schrift): „+“ rutscht unter den Tag statt über den Rand */}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                   <View style={[styles.weekHead, today && { backgroundColor: t.primary }]}>
                     <Text style={{ fontSize: FS.xs, fontWeight: '500', color: today ? t.onPrimary : t.muted }}>{p.weekdayShort}</Text>
                     <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, lineHeight: 24, color: today ? t.onPrimary : t.text }}>{p.day}</Text>
                   </View>
-                  <View style={{ flex: 1 }} />
+                  <View style={{ flexGrow: 1 }} />
                   {canCreate && !past ? (
                     <IconButton testID={`week-new-${key}`} icon={Plus} size={18} label={tr('calendar.createOnDate', { date: fmtDateValue(key, fmtLocale) })} onPress={() => router.push(`/termin/neu?date=${key}` as never)} />
                   ) : null}

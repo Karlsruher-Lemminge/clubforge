@@ -2,6 +2,7 @@
  * Verzeichnis (F-MEM-01): alle aktiven Mitglieder, Suche nach Namen, Filter nach Gruppe, Abteilung und Rolle.
  * Aufbau nach dem Entwurf „Startblock“ (A-Mitglieder): Suchfeld mit Lupe, Filterknöpfe mit aufklappender Auswahl.
  */
+import { fmtTerms } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -13,6 +14,7 @@ import { useI18n } from '../../src/i18n';
 import { FS } from '../../src/ui/fonts';
 import { Check, ChevronDown, Search } from '../../src/ui/icons';
 import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, Tag, Text, TextInput } from '../../src/ui/kit';
+import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Option {
@@ -73,11 +75,22 @@ function FilterPicker({ id, label, options, value, emptyLabel, open, onToggle }:
   );
 }
 
-export default function Directory() {
+/** Übersicht `/verzeichnis`: am Handy die Liste; zweispaltig steht sie schon links (Layout), rechts dann nur ein Hinweis. */
+export default function DirectoryIndex() {
+  const { t: tr } = useI18n();
+  const g = useTerms();
+  const terms = useAllTerms();
+  if (useInSplit()) return <SplitEmpty>{fmtTerms(tr('nav.split.directory'), g, terms)}</SplitEmpty>;
+  return <Directory />;
+}
+
+export function Directory() {
   const t = useTheme();
   const { t: tr } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
+  const selected = useSelectedId('/verzeichnis');
+  const pane = useInListPane();
   const [search, setSearch] = useState('');
   const [rudel, setRudel] = useState('');
   const [department, setDepartment] = useState('');
@@ -177,6 +190,7 @@ export default function Directory() {
                 key={m.id}
                 testID={`dir-member-${m.id}`}
                 onPress={() => router.push(`/verzeichnis/${m.id}`)}
+                selected={selected === m.id}
                 chevron={false}
                 leading={<Avatar id={m.id} name={m.display_name} color={m.avatar_color} size={44} />}
                 title={
@@ -187,7 +201,7 @@ export default function Directory() {
                 subtitle={m.departments ? <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>{m.departments}</Text> : undefined}
                 trailing={
                   m.roles ? (
-                    <View style={{ maxWidth: 160 }}>
+                    <View style={{ maxWidth: pane ? 110 : 160 }}>
                       <Tag label={m.roles} />
                     </View>
                   ) : undefined
