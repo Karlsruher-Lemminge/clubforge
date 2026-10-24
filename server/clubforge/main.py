@@ -28,6 +28,7 @@ from . import (
     push,
     search,
     version,
+    webapp,
 )
 from .auth import CurrentPrincipal
 from .config import SERVER_VERSION, settings
@@ -93,6 +94,8 @@ app.include_router(events.router)
 app.include_router(chats.router)
 app.include_router(profile.router)
 app.include_router(manifest.router)
+# Web-App-Manifest und App-Symbole je Verein (PWA installieren)
+app.include_router(webapp.router)
 app.include_router(version.router)
 app.include_router(push.router)
 app.include_router(mail.router)

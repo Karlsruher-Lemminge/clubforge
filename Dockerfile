@@ -37,6 +37,9 @@ COPY server/pyproject.toml server/uv.lock ./
 RUN uv sync --frozen --no-install-project --group dev
 COPY server/ .
 RUN uv sync --frozen --group dev
+# clubforge-Symbol für das Web-App-Manifest, wenn die Vereinsmarke kein Rasterbild hat (webapp.py); Quelle bleibt
+# apps/mobile/assets/brand (scripts/build-brand-assets.sh)
+COPY apps/mobile/assets/brand/icon.png clubforge/brand/icon.png
 
 COPY --from=web /repo/apps/mobile/dist /opt/clubforge/web
 COPY deploy /opt/clubforge/deploy

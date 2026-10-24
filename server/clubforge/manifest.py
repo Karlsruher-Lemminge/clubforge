@@ -37,6 +37,13 @@ def _terms(cfg: dict, club: Club) -> dict[str, str]:
     return out
 
 
+def club_names(club: Club, brand: dict) -> tuple[str, str]:
+    """Name und Kurzname: Marke aus dem Admin-Bereich vor CLUB_*; ein dort gesetzter Name ersetzt auch den alten
+    Kurznamen aus der Umgebung (auch fürs Web-App-Manifest, webapp.py)."""
+    name = brand.get("name") or club.name
+    return name, brand.get("short_name") or (club.short_name if not brand.get("name") else name)
+
+
 def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
     """Reine Funktion aus Konfiguration, Vereinskonfiguration (`club_config.load`) und OIDC-Einrichtung."""
     cfg = cfg or {}
@@ -52,14 +59,14 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
     logo = asset("logo", c.logo)
     legal = club_config.legal(cfg, s)
     font = b.get("font") or c.font
-    name = b.get("name") or c.name
+    name, short_name = club_names(c, b)
     return {
         "schema": SCHEMA,
         "server_version": SERVER_VERSION,
         "min_app_version": c.min_app_version,
         "club": {
             "name": name,
-            "short_name": b.get("short_name") or (c.short_name if not b.get("name") else name),
+            "short_name": short_name,
             "app_name": name,
             "locale_default": "de",
             "locales": ["de", "en"],

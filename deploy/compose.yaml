@@ -279,6 +279,8 @@ services:
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap:ro
       - api-keys:/keys
+      # Logos aus CLUB_FAVICON/CLUB_LOGO als Quelle der App-Symbole im Web-App-Manifest (webapp.py)
+      - ./branding:/branding:ro
     depends_on:
       migrate:
         condition: service_completed_successfully

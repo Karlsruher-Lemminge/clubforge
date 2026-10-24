@@ -82,6 +82,18 @@ neue Marke mit `docker compose restart zitadel-login`. `BRAND_*` aus der `.env` 
 `branding.sh` bzw. `zitadel-bootstrap`: Ändert `branding.sh` die Marke, gilt auf der Anmeldeseite wieder die `.env`, bis
 jemand in der Verwaltung speichert.
 
+## Web-App zum Installieren
+
+Die Web-App lässt sich am Computer (Chrome, Edge, Safari ab macOS 14) und auf dem Handy als App installieren.
+Das Manifest dafür (`/api/v1/webapp/manifest.webmanifest`) erzeugt der
+Server aus der Marke: Name und Kurzname, die dunkle Farbe als Fenster- und Startfarbe, die App-Symbole (192 und 512 px,
+dazu „maskable“ für Android und 180 px für iPhone und iPad). Quelle der Symbole ist das erste **Rasterbild** unter Favicon,
+Logo und Logo für hellen Grund, zuerst aus der Verwaltung, dann aus `deploy/branding/`. Ein SVG wird nicht gerastert;
+ohne Rasterbild tragen die Symbole das clubforge-Symbol. Für das eigene Symbol also ein quadratisches PNG (am besten
+512 px oder größer) als Favicon hinterlegen. Ein Logo mit Transparenz steht auf einer deckenden Fläche: helle Logos auf der
+dunklen Vereinsfarbe, dunkle auf Weiß. Wer die Web-App schon installiert hat, sieht ein neues Symbol, sobald der Browser
+das Manifest neu liest (Chrome nach einigen Tagen, Safari erst nach erneutem Hinzufügen).
+
 ## Was nicht aus dem Image kommt
 
 - Das App-Symbol und der Name unter dem Symbol der **nativen** App sind Teil der veröffentlichten App (eine App für alle
