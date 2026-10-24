@@ -1,6 +1,6 @@
 # Lemmingbau – Spezifikation, Teil B: Zielarchitektur „local-first“
 
-> Status: **Entwurf v0.10** · Stand: 2026-10-24 · Ergänzt [`SPEC.md`](SPEC.md)
+> Status: **Entwurf v0.11** · Stand: 2026-10-24 · Ergänzt [`SPEC.md`](SPEC.md)
 >
 > Mockup: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>
 >
@@ -273,7 +273,7 @@ Die Instanzen senden verschlüsselten Web Push über das Push-Gateway (SPEC-plat
   - Consumer:
     - `notifications`: Regeln aus SPEC.md § 5, Bündelung, Ruhezeiten, Digest-Sammlung
     - `history`: Änderungsverlauf je Event bzw. Termin und Audit-Log
-    - `embeddings`: Vektoren für die semantische Suche
+    - `embeddings`: Vektoren für die semantische Suche (umgesetzt als Trigger-Schlange statt als Consumer, § 6.2)
     - `gcal`: Google-Kalender-Abgleich
     - `zitadel`: Provisionierung, § 7
 - **Nutzen**: eine einzige Quelle für alles, was „danach“ passiert. Nichts geht verloren, wenn der Worker ausfällt; Consumer lassen sich neu abspielen (z. B. eine Benachrichtigungsregel korrigieren und für die letzten 24 h nachholen). Ereignisse werden 13 Monate aufbewahrt und danach archiviert bzw. gelöscht (Datenschutz).
@@ -459,11 +459,11 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 - BM25-Indizes auf Titel, Betreff, Text, Ort und Dateiname mit deutschem Stemmer, unscharfer Suche (Tippfehler, Editierdistanz 1–2 je nach Wortlänge) und Präfixsuche für das letzte Wort.
 - `pg_search` braucht den Suchbegriff beim Planen als Konstante. Treiber mit serverseitig vorbereiteten Anweisungen (psycopg ab der fünften Ausführung) bekommen sonst einen generischen Plan und einen Fehler; die Suche setzt deshalb `SET LOCAL plan_cache_mode = force_custom_plan`.
 - Synonyme (Rad = Radsport = Soffi …) als Erweiterung der Anfrage im Backend, gepflegt über `search_synonym` (SPEC.md F-ADM-08).
-- **Semantik**:
-  - Embeddings über ein mehrsprachiges Modell, **lokal** in einem `text-embeddings-inference`-Container (CPU, kleines Modell wie `multilingual-e5-small`). Es werden keine Chatinhalte an Dritte geschickt.
-  - Die Vektoren erzeugt der Outbox-Consumer `embeddings`.
-  - Die Ergebnisse werden per Reciprocal Rank Fusion kombiniert.
-  - Der Anteil der Semantik lässt sich abschalten.
+- **Semantik** (umgesetzt nach 0.2.3, Migration `0038`, optional):
+  - Embeddings über ein mehrsprachiges Modell (`multilingual-e5-small`, 384 Dimensionen), **lokal** im Dienst `embeddings` (CPU). Es werden keine Chatinhalte an Dritte geschickt. Der Dienst ist kein `text-embeddings-inference`-Container, sondern ein eigener mit derselben Schnittstelle (ONNX Runtime im clubforge-Image), weil es TEI für die CPU nur für amd64 gibt. Eingerichtet wird er mit `deploy/embeddings.sh` (Modell in einem Volume, mit Prüfsumme).
+  - Die Vektoren rechnet der Worker aus einer **Trigger-Schlange** (`embedding_queue`), nicht als Outbox-Consumer: Auch Änderungen ohne Domain Event (Bearbeiten, Moderation, Ablauf, Absage) ändern den Text. Die Vektoren liegen in eigenen Tabellen (`*_vector`, nicht im Sync); die API liest sie nur über `cf_semantic_candidates` und verbindet das Ergebnis unter RLS mit der jeweiligen Tabelle, die Rechte prüft also dieselbe Stelle wie bei der Stichwortsuche.
+  - Die Ergebnisse werden per Reciprocal Rank Fusion kombiniert. Treffer nur nach Bedeutung kennzeichnet die Antwort (`match`), die App zeigt sie als „ähnlich“.
+  - Der Anteil der Semantik lässt sich je Verein abschalten (Verwaltung › Suche). Antwortet der Dienst nicht binnen 2 s, gilt nur die Stichwortsuche.
 - **Ausweichweg**: Erreicht `pg_search` die Ziele für Tippfehler und Suche beim Tippen nicht (gemessen im Spike, Ziel: p95 < 100 ms, „schwimen“ findet „Schwimmtraining“), wird für die Server-Suche Meilisearch wie in SPEC.md § 8.5 verwendet. Die lokale Suche bleibt in beiden Fällen.
 
 ---
@@ -516,7 +516,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 | `zitadel` | Login | 500 MB |
 | `tusd` | fortsetzbare Uploads | 100 MB |
 | `imgproxy` | Bildgrößen | 300 MB |
-| `embeddings` | `text-embeddings-inference` (CPU), optional ab Phase 3 | 1 GB |
+| `embeddings` | eigener Dienst mit der Schnittstelle von `text-embeddings-inference` (ONNX Runtime, CPU, § 6.2), optional | 1 GB |
 | `otel-collector` + `openobserve` | Traces, Logs, Metriken | 1 GB |
 | `glitchtip` | Fehler-Tracking für App, Web und Backend (Sentry-SDK-kompatibel) | 500 MB |
 
@@ -710,6 +710,7 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.11 | 2026-10-24 | Semantische Suche wie umgesetzt (§ 6.2, § 4.2, § 9.1): Vektoren über eine Trigger-Schlange statt über den Outbox-Consumer, eigener Dienst mit TEI-Schnittstelle statt TEI, je Verein abschaltbar, Ausweichen auf die Stichwortsuche nach 2 s |
 | 0.10 | 2026-10-24 | § 13 gekürzt |
 | 0.9 | 2026-10-15 | Ereignis-Katalog (§ 4.6): `NewsPublishFailed`, `NewsDeleted` |
 | 0.8 | 2026-10-15 | Mitfahrten wie umgesetzt (§ 2.3): Fahrt-Chat über `participant_ids` pro Person statt Bucket pro Fahrt; eigene Fahrten und Mitfahrten halten den Termin wie eine Zusage; Mitfahrende bei eingeschränkter Teilnehmerliste wie Zusagen |
