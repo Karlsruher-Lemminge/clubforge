@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ACCEPT_IMAGES,
   attachmentPreview,
   boundsOf,
   checkUploadSize,
   fmtAscent,
   fmtBytes,
   fmtDistance,
+  fitWithin,
   haversine,
+  isHeic,
+  isHeifHeader,
+  jpegName,
   lineCumulative,
   looksLikeImage,
   mergeOccurrenceAttachments,
@@ -57,6 +62,48 @@ describe('Anhänge: Prüfungen', () => {
     expect(looksLikeImage('x.JPG')).toBe(true);
     expect(looksLikeImage('x', 'image/webp')).toBe(true);
     expect(looksLikeImage('x.pdf', 'application/pdf')).toBe(false);
+    expect(looksLikeImage('IMG_0001.HEIC')).toBe(true);
+  });
+
+  /** ISO-BMFF-Kopf: 4 Byte Länge, `ftyp`, Hauptmarke, dahinter Version und kompatible Marken. */
+  const box = (brand: string, extra = 'mif1heic') => new Uint8Array([0, 0, 0, 0x18, ...new TextEncoder().encode(`ftyp${brand}\0\0\0\0${extra}`)]);
+  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+
+  it('erkennt HEIC/HEIF am Dateikopf', () => {
+    for (const brand of ['heic', 'heix', 'hevc', 'heim', 'heis', 'mif1', 'msf1']) expect(isHeifHeader(box(brand)), brand).toBe(true);
+    expect(isHeifHeader(box('avif', 'mif1avif'))).toBe(false); // AVIF trägt mif1 nur als kompatible Marke
+    expect(isHeifHeader(box('isom', 'mp41'))).toBe(false); // MP4-Video
+    expect(isHeifHeader(box('qt  ', ''))).toBe(false); // QuickTime/Live Photo
+    expect(isHeifHeader(JPEG)).toBe(false);
+    expect(isHeifHeader(box('heic').subarray(0, 11))).toBe(false);
+  });
+
+  it('erkennt HEIC an Inhalt, Typ oder Endung; der Inhalt geht vor', () => {
+    expect(isHeic('IMG_0001.HEIC', '')).toBe(true);
+    expect(isHeic('foto.heif', 'application/octet-stream')).toBe(true);
+    expect(isHeic('DSCF0001.HIF')).toBe(true);
+    expect(isHeic('foto', 'image/heic')).toBe(true);
+    expect(isHeic('foto', 'image/heif-sequence')).toBe(true);
+    expect(isHeic('ohne-endung', '', box('heic'))).toBe(true);
+    expect(isHeic('getarnt.jpg', 'image/jpeg', box('mif1'))).toBe(true);
+    // Mediathek exportiert als JPEG, der Name behält aber manchmal die Endung
+    expect(isHeic('IMG_0001.HEIC', 'image/jpeg')).toBe(false);
+    expect(isHeic('IMG_0001.HEIC', 'image/heic', JPEG)).toBe(false);
+    expect(isHeic('foto.jpg', 'image/jpeg')).toBe(false);
+    expect(isHeic('plan.pdf', 'application/pdf')).toBe(false);
+  });
+
+  it('lässt HEIC im Dateidialog zu', () => {
+    expect(ACCEPT_IMAGES.split(',')).toEqual(expect.arrayContaining(['.heic', '.heif', 'image/heic', 'image/heif']));
+  });
+
+  it('verkleinert auf die längste Seite und benennt in JPEG um', () => {
+    expect(fitWithin(8064, 6048)).toEqual({ width: 4096, height: 3072 });
+    expect(fitWithin(3024, 4032, 2048)).toEqual({ width: 1536, height: 2048 });
+    expect(fitWithin(800, 600)).toEqual({ width: 800, height: 600 });
+    expect(jpegName('IMG_0001.HEIC')).toBe('IMG_0001.jpg');
+    expect(jpegName('Urlaub 2026.heif')).toBe('Urlaub 2026.jpg');
+    expect(jpegName('ohne-endung')).toBe('ohne-endung.jpg');
   });
 
   it('prüft die Größen vor dem Upload', () => {

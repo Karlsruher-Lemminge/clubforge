@@ -7,6 +7,7 @@ import {
   mergeOccurrenceAttachments,
   type Msg,
   msg,
+  MsgError,
   Q_ATTACHMENTS_OF_CONVERSATION,
   Q_ATTACHMENTS_OF_OCCURRENCE,
   Q_ATTACHMENTS_OF_OWNER,
@@ -18,7 +19,7 @@ import {
 import { useQuery } from '@powersync/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { canPickFiles, type PickedFile, pickFiles, PickNotice, uploadFailure, uploadFile } from './files';
+import { canPickFiles, type PickedFile, pickFiles, PickNotice, prepareUpload, uploadFailure, uploadFile } from './files';
 import { useSession } from './session';
 
 /** Anhang mit der Strecke, falls es eine gibt (Spalten `route_*` sind sonst null). */
@@ -158,12 +159,27 @@ export function useUploads() {
       const staged = accepted.map((f): Staged => ({ key: uuid7(), name: f.name, size: f.size, status: 'uploading' }));
       setItems((cur) => [...cur, ...staged]);
       const results = await Promise.all(
-        accepted.map(async (f, i) => {
+        accepted.map(async (picked, i) => {
           const key = staged[i].key;
-          const tooBig = checkUploadSize(f.name, f.size, f.type);
+          const tooBig = checkUploadSize(picked.name, picked.size, picked.type);
           if (tooBig) {
             patch(key, { status: 'error', error: tooBig });
             return null;
+          }
+          let f: PickedFile;
+          try {
+            f = await prepareUpload(picked);
+          } catch (e) {
+            patch(key, { status: 'error', error: e instanceof MsgError ? e.msg : msg('attachments.err.heic') });
+            return null;
+          }
+          if (f !== picked) {
+            patch(key, { name: f.name, size: f.size });
+            const converted = checkUploadSize(f.name, f.size, f.type);
+            if (converted) {
+              patch(key, { status: 'error', error: converted });
+              return null;
+            }
           }
           try {
             const result = await uploadFile(auth, f, opts.purpose ?? 'attachment');

@@ -39,6 +39,8 @@
     "off": "Attachments are switched off on this server.",
     "tooLarge": "The file is too large (files up to 20 MB, images up to 10 MB).",
     "type": "This file type is not supported. Images, PDF, ZIP, Office files and GPX are allowed.",
+    "heic": "The HEIC image could not be converted to JPEG. Please save it as JPEG and try again.",
+    "heicBrowser": "This browser cannot open HEIC images. Please save the image as JPEG, or upload it in the app or in Safari.",
     "invalid": "The file is damaged or cannot be read.",
     "pixels": "The image has too many pixels (at most 25 megapixels).",
     "points": "The route has too many points (at most 100,000).",

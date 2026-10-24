@@ -246,6 +246,19 @@ def test_avatar_is_square():
     assert expect(files.process, 415, PDF, "ich.pdf", "avatar").code == "unsupported_type"
 
 
+def test_heic_is_rejected_with_a_clear_message():
+    """HEIC wandelt die App in JPEG um; kommt es trotzdem an, sagt die Meldung, was zu tun ist, statt „Erlaubt sind
+    Bilder …“ (es ist ja ein Bild). AVIF und MP4 haben ebenfalls einen ftyp-Kasten, sind aber kein HEIC."""
+    for brand in (b"heic", b"heix", b"mif1"):
+        data = b"\x00\x00\x00\x18ftyp" + brand + b"\x00\x00\x00\x00mif1heic" + b"\0" * 64
+        for purpose in ("attachment", "avatar"):
+            p = expect(files.process, 415, data, "IMG_0001.HEIC", purpose)
+            assert p.code == "unsupported_type" and "HEIC" in p.detail and "JPEG" in p.detail, (brand, purpose)
+    for brand in (b"avif", b"isom"):
+        data = b"\x00\x00\x00\x18ftyp" + brand + b"\x00\x00\x00\x00mif1" + b"\0" * 64
+        assert "HEIC" not in expect(files.process, 415, data, "x.heic", "attachment").detail, brand
+
+
 def test_type_is_checked_by_content_not_name():
     assert files.process(PDF, "rechnung.pdf", "attachment")["mime"] == "application/pdf"
     assert files.process(png(), "tarnung.pdf", "attachment")["kind"] == "image"  # Inhalt zählt, nicht die Endung

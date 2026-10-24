@@ -12,6 +12,7 @@ import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
 
 import type { AuthClient } from './auth/types';
 import { ApiError } from './auth/types';
+import { convertHeic } from './heic';
 import { activeLocale } from './locale-active';
 
 const SAFETY_MS = 20_000;
@@ -51,6 +52,12 @@ export interface PickedFile {
 
 /** Abbruch mit Hinweis für die Person (z. B. Kamera nicht erlaubt); `useUploads` zeigt ihn an. */
 export class PickNotice extends MsgError {}
+
+/**
+ * Vor dem Hochladen: HEIC/HEIF wird JPEG (der Server kennt kein HEIC), sonst bleibt die Datei, wie sie ist. Wirft
+ * `MsgError`, wenn sich das Bild nicht umwandeln lässt (im Web z. B. ein Browser ohne HEIC).
+ */
+export const prepareUpload = (file: PickedFile): Promise<PickedFile> => convertHeic(file);
 
 /** Lädt eine Datei hoch (roher Body, kein multipart). Wirft `ApiError` (Status 0 = keine Verbindung). */
 export async function uploadFile(auth: AuthClient, file: PickedFile, purpose: 'attachment' | 'avatar'): Promise<UploadResult> {
@@ -140,7 +147,8 @@ function chooseSource(imagesOnly: boolean): Promise<Source | null> {
   });
 }
 
-// Bilder als JPEG: iOS exportiert HEIC beim Auswählen als JPEG (Compatible, quality < 1), der Server kennt kein HEIC
+// Bilder als JPEG: iOS exportiert HEIC beim Auswählen als JPEG (Compatible, quality < 1), der Server kennt kein HEIC;
+// was trotzdem als HEIC ankommt (Dateien-App, Android-Galerie), wandelt `prepareUpload` um
 const IMAGE_OPTIONS: ImagePicker.ImagePickerOptions = {
   mediaTypes: ['images'],
   quality: 0.9,

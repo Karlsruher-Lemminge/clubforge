@@ -39,6 +39,8 @@
     "off": "Auf diesem Server sind Anhänge ausgeschaltet.",
     "tooLarge": "Die Datei ist zu groß (Dateien bis 20 MB, Bilder bis 10 MB).",
     "type": "Dieser Dateityp wird nicht unterstützt. Erlaubt sind Bilder, PDF, ZIP, Office-Dateien und GPX.",
+    "heic": "Das HEIC-Bild ließ sich nicht in JPEG umwandeln. Bitte speichere es als JPEG und versuche es noch einmal.",
+    "heicBrowser": "Dieser Browser kann HEIC-Bilder nicht öffnen. Bitte speichere das Bild als JPEG oder lade es in der App oder in Safari hoch.",
     "invalid": "Die Datei ist beschädigt oder kann nicht gelesen werden.",
     "pixels": "Das Bild hat zu viele Pixel (höchstens 25 Megapixel).",
     "points": "Die Strecke hat zu viele Punkte (höchstens 100.000).",

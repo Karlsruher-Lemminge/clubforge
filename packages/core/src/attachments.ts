@@ -43,14 +43,62 @@ export const ATTACH_LIMITS = {
   newsFiles: 10,
 } as const;
 
-/** Endungen für `<input type="file" accept>`; der Server prüft den Inhalt. */
-export const ACCEPT_IMAGES = '.jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif';
+/**
+ * Endungen für `<input type="file" accept>`; der Server prüft den Inhalt. HEIC/HEIF steht dabei, damit iPhone-Fotos
+ * aus der Dateien-App wählbar sind; die App wandelt sie vor dem Hochladen in JPEG um (`isHeic`).
+ */
+export const ACCEPT_IMAGES = '.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif';
 export const ACCEPT_FILES = '.pdf,.zip,.docx,.xlsx,.pptx,.odt,.ods,.doc,.xls,.gpx';
 export const ACCEPT_ALL = `${ACCEPT_IMAGES},${ACCEPT_FILES}`;
 
-const IMAGE_EXT = /\.(jpe?g|png|webp|gif)$/i;
+const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif|hif)$/i;
 export const looksLikeImage = (name: string, mime?: string | null): boolean =>
-  /^image\/(jpeg|png|webp|gif)$/.test(mime ?? '') || IMAGE_EXT.test(name);
+  /^image\/(jpeg|png|webp|gif|heic|heif)$/.test(mime ?? '') || IMAGE_EXT.test(name);
+
+// ------------------------------------------------------------------------------------------------- HEIC
+
+/**
+ * Marken im `ftyp`-Kasten von HEIF-Dateien (ISO/IEC 23008-12): Einzelbild und Serie, HEVC und allgemein (`mif1`/`msf1`).
+ * AVIF (`avif`) gehört nicht dazu.
+ */
+const HEIF_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1']);
+const HEIC_MIME = /^image\/hei[cf](-sequence)?$/i;
+const HEIC_EXT = /\.(heic|heif|hif)$/i;
+const SERVER_IMAGE_MIME = /^image\/(jpeg|png|webp|gif)$/i;
+
+/** Die ersten 12 Byte einer HEIF-Datei: Länge, `ftyp`, Marke. */
+export function isHeifHeader(head: Uint8Array): boolean {
+  if (head.length < 12) return false;
+  const ascii = (from: number, to: number) => String.fromCharCode(...head.subarray(from, to));
+  return ascii(4, 8) === 'ftyp' && HEIF_BRANDS.has(ascii(8, 12));
+}
+
+/**
+ * HEIC/HEIF (iPhone-Fotos, meist aus der Dateien-App): Der Server nimmt sie nicht an (kein HEIF-Decoder auf dem Server),
+ * die App wandelt sie vor dem Hochladen in JPEG um. Wie auf dem Server zählt der Inhalt, wenn die ersten Bytes
+ * vorliegen; sonst Typ und Endung (ein Typ, den der Server kennt, geht vor einer `.heic`-Endung).
+ */
+export function isHeic(name: string, mime?: string | null, head?: Uint8Array | null): boolean {
+  if (head && head.length >= 12) return isHeifHeader(head);
+  if (HEIC_MIME.test(mime ?? '')) return true;
+  if (SERVER_IMAGE_MIME.test(mime ?? '')) return false;
+  return HEIC_EXT.test(name);
+}
+
+/** Längste Seite des umgewandelten Bildes: doppelt so groß wie die größte Variante des Servers (2048 px). */
+export const HEIC_MAX_SIDE = 4096;
+
+/** Maße, mit denen die längste Seite höchstens `max` misst (Seitenverhältnis bleibt, nie vergrößert). */
+export function fitWithin(width: number, height: number, max = HEIC_MAX_SIDE): { width: number; height: number } {
+  const scale = Math.min(1, max / Math.max(width, height, 1));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/** `IMG_0001.HEIC` → `IMG_0001.jpg` */
+export function jpegName(name: string): string {
+  const stem = name.replace(/\.[^./\\]*$/, '');
+  return `${stem || 'image'}.jpg`;
+}
 
 /** Hinweis zu einer Datei, die der Server sicher abweisen würde; null = in Ordnung. */
 export function checkUploadSize(name: string, size: number, mime?: string | null): Msg | null {

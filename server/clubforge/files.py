@@ -175,6 +175,9 @@ def process(data: bytes, name: str, purpose: str) -> dict:
         full = Image.open(io.BytesIO(variants["512" if purpose == "avatar" else "full"][0]))
         return {"kind": "image", "mime": "image/webp", "name": _stem(name)[:195] + ".webp", "width": full.width,
                 "height": full.height, "variants": variants, "route": None, "had_timestamps": False}
+    if _looks_like_heif(data):
+        # Die App wandelt HEIC vorher in JPEG um; diese Meldung sehen nur ältere Apps und fremde Clients
+        raise Problem(415, "unsupported_type", "HEIC-Bilder werden nicht angenommen, bitte als JPEG hochladen")
     if purpose == "avatar":
         raise Problem(415, "unsupported_type", "Als Profilbild gehen nur Bilder (JPEG, PNG, WebP, GIF)")
     if len(data) > MAX_FILE:
@@ -211,6 +214,14 @@ def _image_variants(data: bytes, purpose: str) -> dict[str, tuple[bytes, str]]:
 def _looks_like_image(data: bytes) -> bool:
     return (data.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a"))
             or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"))
+
+
+# Marken im ftyp-Kasten von HEIF (ISO/IEC 23008-12), wie `isHeifHeader` in packages/core; AVIF gehört nicht dazu
+HEIF_BRANDS = {b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"hevm", b"hevs", b"mif1", b"msf1"}
+
+
+def _looks_like_heif(data: bytes) -> bool:
+    return data[4:8] == b"ftyp" and data[8:12] in HEIF_BRANDS
 
 
 def _process_gpx(data: bytes, name: str) -> dict:
