@@ -5,7 +5,7 @@ import { openApp } from './helpers';
 /**
  * Wochenwechsel (Entwurf „Wochenwechsel“). Handy: Pfeile (die Wischgeste tut dasselbe), „Heute“ nur abseits der
  * laufenden Woche, ein Tipp auf einen Tag scrollt die Liste dorthin, das Blatt springt zu einem Datum. Desktop: Pfeile,
- * Tasten, Monatsblatt mit ganzen Wochen.
+ * Tasten, Monatsblatt mit ganzen Wochen. Aus einem Termin zurück bleibt die gewählte Woche.
  */
 const shown = async (page: Page) => {
   const id = await page.locator('[data-testid^="week-day-"]').first().getAttribute('data-testid');
@@ -27,6 +27,10 @@ test('Wochenwechsel am Handy: Pfeile, Heute, Tag antippen, Springen', async ({ b
   await expect(page.getByTestId(`day-${plus(monday, 7)}`)).toBeVisible({ timeout: 30_000 });
   await page.getByTestId(`week-day-${sunday}`).click();
   await expect(page.getByTestId(`day-${sunday}`)).toBeInViewport();
+  await page.locator('[data-testid^="occ-"]').first().click();
+  await expect(page.getByTestId('occurrence')).toBeVisible();
+  await page.goBack();
+  await expect.poll(() => shown(page)).toBe(plus(monday, 7));
 
   await page.getByTestId('week-today').click();
   await expect.poll(() => shown(page)).toBe(monday);
@@ -65,6 +69,11 @@ test('Wochenwechsel am Desktop: Pfeile, Tasten, Woche im Monatsblatt', async ({ 
   await rows.last().click();
   await expect(title).not.toHaveText(now!);
   await expect(page.getByTestId(`week-col-${picked}`)).toBeVisible();
+  const picks = await title.textContent();
+  await page.locator('[data-testid^="week-item-"]').first().click();
+  await expect(page.getByTestId('occurrence')).toBeVisible();
+  await page.goBack();
+  await expect(title).toHaveText(picks!);
   await page.getByTestId('week-today').click();
   await expect(title).toHaveText(now!);
   await ctx.close();

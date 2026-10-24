@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAllTerms } from '../club-config';
 import { useCalendarRange, useEarliestDay } from '../archive';
-import type { UpcomingRow } from '../data';
+import { dayColors, type UpcomingRow } from '../data';
 import { useI18n } from '../i18n';
 import { dayParts } from './dates';
 import { FAMILY, FS } from './fonts';
@@ -46,8 +46,6 @@ export const dayStartIso = (key: string) => new Date(`${key}T00:00:00`).toISOStr
 
 /** Monat einer Woche nach ISO: der des Donnerstags („Oktober KW 44“ auch für 26. Oktober – 1. November). */
 export const weekMonth = (monday: string) => addDays(monday, 3).slice(0, 7);
-
-const colorOf = (o: UpcomingRow, t: Theme) => (HEX.test(o.color ?? '') ? (o.color as string) : t.primary);
 
 function byDay(rows: UpcomingRow[]): Map<string, UpcomingRow[]> {
   const map = new Map<string, UpcomingRow[]>();
@@ -145,7 +143,7 @@ export function WeekStrip({
           const past = o === 0 && key < todayKey;
           const active = selected === key;
           const items = days.get(key) ?? [];
-          const colors = [...new Set(items.map((r) => colorOf(r, t)))].slice(0, 4);
+          const colors = dayColors(items, t.primary, 4);
           const fg = today ? t.onPrimary : past ? t.faint : t.text;
           let label = tr('calendar.home.dayA11y', { weekday: p.weekdayShort, day: p.day, month: p.month });
           if (today) label = tr('calendar.home.dayA11yToday', { label });
@@ -254,7 +252,11 @@ function MonthSheetGrid({
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
-  const grid = useMemo(() => monthGrid(ym), [ym]);
+  // Immer sechs Wochen: sonst ändert sich beim Blättern die Höhe, und im Blatt rutschen die Pfeile weg
+  const grid = useMemo(() => {
+    const g = monthGrid(ym);
+    return [...g, ...Array.from({ length: 42 - g.length }, (_, i) => addDays(g[g.length - 1], i + 1))];
+  }, [ym]);
   const first = calendarStart(todayKey, useEarliestDay());
   const last = addDays(todayKey, 365);
   const q = useCalendarRange(dayStartIso(grid[0]), dayStartIso(addDays(grid[grid.length - 1], 1)));
@@ -290,7 +292,7 @@ function MonthSheetGrid({
           const today = key === todayKey;
           const off = key < first || key > last;
           const items = days.get(key) ?? [];
-          const colors = [...new Set(items.map((o) => colorOf(o, t)))].slice(0, 3);
+          const colors = dayColors(items, t.primary, 3);
           const fg = today ? t.onPrimary : off ? t.faint : inMonth ? t.text : t.muted;
           const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
           const body = (
@@ -461,6 +463,44 @@ export function useSlide(offset: number): { style: object } {
   };
 }
 
+/**
+ * Zurück, „Heute“ und Vor als eine Gruppe (Woche und Monat). „Heute“ steht immer da und ist im laufenden Zeitraum nur
+ * gedämpft: Tauchte es erst beim Blättern auf, sprängen die Pfeile unter dem Zeiger weg.
+ */
+export function StepNav({
+  id,
+  atToday,
+  prev,
+  next,
+  onToday,
+}: {
+  /** Präfix der testIDs (`week` → week-prev, week-today, week-next) */
+  id: string;
+  atToday: boolean;
+  prev: { label: string; disabled: boolean; onPress: () => void };
+  next: { label: string; disabled: boolean; onPress: () => void };
+  onToday: () => void;
+}) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <View style={[styles.btnGroup, { borderColor: t.border }]}>
+      <IconButton testID={`${id}-prev`} icon={ChevronLeft} size={20} label={prev.label} disabled={prev.disabled} onPress={prev.onPress} />
+      <Pressable
+        testID={`${id}-today`}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: atToday }}
+        disabled={atToday}
+        onPress={onToday}
+        style={(s) => [styles.btnToday, { borderColor: t.border }, ...pressed(t)(s as never)]}
+      >
+        <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: atToday ? t.faint : t.text }}>{tr('calendar.today')}</Text>
+      </Pressable>
+      <IconButton testID={`${id}-next`} icon={ChevronRight} size={20} label={next.label} disabled={next.disabled} onPress={next.onPress} />
+    </View>
+  );
+}
+
 /** Gruppen der Woche mit ihrer Farbe; `horizontal` als Zeile über den Tagen (Tablet, ohne Seitenspalte). */
 export function Legend({ rows, horizontal }: { rows: { id: string; name: string; color: string | null }[]; horizontal?: boolean }) {
   const t = useTheme();
@@ -495,4 +535,6 @@ const styles = StyleSheet.create({
   cell: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: RADIUS, paddingVertical: 2 },
   num: { alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS },
   legendSq: { width: 10, height: 10, borderRadius: 2 },
+  btnGroup: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' },
+  btnToday: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderLeftWidth: 1, borderRightWidth: 1 },
 });

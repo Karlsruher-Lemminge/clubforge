@@ -27,7 +27,7 @@ import { router } from 'expo-router';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
-import { eventGroups, type UpcomingRow, useCanCreateEvent, useDismissed, useNowIso, useUpcoming } from '../src/data';
+import { dayColors, eventGroups, occurrenceColors, type UpcomingRow, useCanCreateEvent, useDismissed, useNowIso, useUpcoming } from '../src/data';
 import { useI18n } from '../src/i18n';
 import { daysBetween, dayParts, untilStart } from '../src/ui/dates';
 import { FAMILY, FS } from '../src/ui/fonts';
@@ -35,7 +35,7 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight, ListIcon, Plus } from '
 import { OpenPolls } from '../src/ui/poll';
 import { RulesPrompt } from '../src/ui/report';
 import { Button, CHROME_TEXT_MAX, EmptyState, GroupChips, IconButton, PrimaryAction, Screen, ScreenHeader, ScreenScroll, Segmented, StatusPill, Tag, Text } from '../src/ui/kit';
-import { calendarStart, dayStartIso, JumpSheet, Legend, MiniMonth, useSlide, useWeekKeys, weekBounds, weekMonday, WeekStrip } from '../src/ui/week-nav';
+import { calendarStart, dayStartIso, JumpSheet, Legend, MiniMonth, StepNav, useSlide, useWeekKeys, weekBounds, weekMonday, WeekStrip } from '../src/ui/week-nav';
 import { type ArchiveState, useArchiveCut, useCalendarRange, useEarliestDay } from '../src/archive';
 import { useAllTerms, useModule, useModules } from '../src/club-config';
 import { useNewsHome, useNewsTargets } from '../src/news';
@@ -47,6 +47,7 @@ import { useWeekSide, useWidthClass } from '../src/ui/layout';
 import { OnboardingGate } from '../src/ui/onboarding';
 import { accentText, focusRing, RADIUS, statusDot, type Theme, useTheme } from '../src/ui/theme';
 import { RouteBadge } from '../src/ui/occurrence-attachments';
+import { useRemembered } from '../src/ui/remember';
 import { RideHint } from '../src/ui/rides';
 
 const DAY = 86_400_000;
@@ -78,7 +79,8 @@ export default function Calendar() {
   // Ab Tablet-Breite Liste, Woche und Monat zur Wahl, die Woche als Standard (F-EVT-01 AK2); am Handy Liste und Monat
   const size = useWidthClass();
   const wide = size !== 'phone';
-  const [mode, setMode] = useState<'list' | 'week' | 'month'>(() => (wide ? 'week' : 'list'));
+  // Ansicht, Woche und Monat bleiben, wenn man aus einem Termin zurückkommt (remember.ts)
+  const [mode, setMode] = useRemembered<'list' | 'week' | 'month'>('calendar.mode', () => (wide ? 'week' : 'list'));
   const canCreate = useCanCreateEvent();
   const E = useAllTerms().event;
   // Fenster bewusst fest beim ersten Rendern, sonst würde die Abfrage bei jedem Rendern neu starten
@@ -94,7 +96,7 @@ export default function Calendar() {
   const [mine, setMine] = useCalendarMine();
   // Woche der Leiste (0 = laufende). Abseits davon beginnt die Liste am Montag dieser Woche statt heute; eigene
   // Abfrage, in der laufenden Woche leer (dort gilt `upcoming`, keine zweite Beobachtung derselben Zeilen)
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useRemembered('calendar.list.offset', 0);
   const [jump, setJump] = useState(false);
   // Tag, zu dem die Liste scrollen soll; `n` zählt mit, damit derselbe Tag nochmal scrollt
   const [focus, setFocus] = useState<{ key: string; n: number } | null>(null);
@@ -133,7 +135,7 @@ export default function Calendar() {
   const createLabel = tr('calendar.createOne', { one: E.one });
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <Screen testID="calendar" wide={wide && mode !== 'list'}>
+      <Screen testID="calendar" remember={`calendar.${mode}`} wide={wide && mode !== 'list'}>
         <ScreenHeader
           title={tr('nav.calendar')}
           actions={
@@ -240,7 +242,7 @@ function dayWord(tr: Tr, iso: string, nowIso: string, fmtLocale: string): string
   if (diff <= 0) return tr('calendar.home.todayWord');
   if (diff === 1) return tr('calendar.home.tomorrowWord');
   if (diff < 7) return dayParts(iso, fmtLocale).weekday;
-  return fmtDayLong(iso, fmtLocale);
+  return fmtDayLong(iso, fmtLocale, 'other');
 }
 
 function untilText(tr: Tr, o: UpcomingRow, nowIso: string): string {
@@ -479,7 +481,7 @@ function DaySection({ dayKey, items, previews, onRef }: { dayKey?: string; items
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const first = items[0]?.start_at ?? previews[0]?.start_at ?? `${dayKey}T12:00:00.000Z`;
-  const long = fmtDayLong(first, fmtLocale);
+  const long = fmtDayLong(first, fmtLocale, 'other');
   const diff = daysBetween(localDate(new Date().toISOString()), localDate(first));
   const head = diff === 0 ? tr('calendar.todayWithWeekday', { weekday: long }) : diff === 1 ? tr('calendar.home.tomorrowWithDay', { day: long }) : long;
   const empty = !items.length && !previews.length;
@@ -593,7 +595,7 @@ function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
   const [todayKey] = useState(() => localDate(new Date().toISOString()));
   const earliest = useEarliestDay();
   const bounds = useMemo(() => weekBounds(todayKey, earliest), [todayKey, earliest]);
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useRemembered('calendar.week.offset', 0);
   const monday = weekMonday(todayKey, offset);
   const from = useMemo(() => dayStartIso(monday), [monday]);
   const to = useMemo(() => dayStartIso(addDays(monday, 7)), [monday]);
@@ -634,19 +636,13 @@ function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
               {[tr('calendar.weekNav.kwYear', { week: kw.week, year: kw.year }), when].filter(Boolean).join(', ')}
             </Text>
           </View>
-          <View style={[styles.btnGroup, { borderColor: t.border }]}>
-            <IconButton testID="week-prev" icon={ChevronLeft} size={20} label={tr('calendar.previousWeek')} disabled={offset <= bounds.min} onPress={() => step(-1)} />
-            <Pressable
-              testID="week-today"
-              accessibilityRole="button"
-              disabled={offset === 0}
-              onPress={() => go(0)}
-              style={(s) => [styles.btnToday, { borderColor: t.border }, ...pressed(t)(s as never)]}
-            >
-              <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: offset === 0 ? t.faint : t.text }}>{tr('calendar.today')}</Text>
-            </Pressable>
-            <IconButton testID="week-next" icon={ChevronRight} size={20} label={tr('calendar.nextWeek')} disabled={offset >= bounds.max} onPress={() => step(1)} />
-          </View>
+          <StepNav
+            id="week"
+            atToday={offset === 0}
+            onToday={() => go(0)}
+            prev={{ label: tr('calendar.previousWeek'), disabled: offset <= bounds.min, onPress: () => step(-1) }}
+            next={{ label: tr('calendar.nextWeek'), disabled: offset >= bounds.max, onPress: () => step(1) }}
+          />
         </View>
         {side ? null : <Legend rows={groups} horizontal />}
         <ArchiveNote state={week.archive} />
@@ -676,8 +672,7 @@ function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
                   ) : null}
                 </View>
                 {items.map((o) => {
-                  const g = eventGroups(o)[0];
-                  const stripe = g && HEX.test(g.color ?? '') ? (g.color as string) : HEX.test(o.color ?? '') ? (o.color as string) : t.primary;
+                  const stripe = occurrenceColors(o)[0] ?? t.primary;
                   return (
                     <Pressable
                       key={o.id}
@@ -750,8 +745,8 @@ function MonthView({ previews, mine, wide }: { previews: boolean; mine: boolean;
   const thisMonth = todayKey.slice(0, 7);
   const first = calendarStart(todayKey, useEarliestDay()).slice(0, 7);
   const last = localDate(new Date(Date.now() + 365 * DAY).toISOString()).slice(0, 7);
-  const [ym, setYm] = useState(thisMonth);
-  const [selected, setSelected] = useState<string | null>(todayKey);
+  const [ym, setYm] = useRemembered('calendar.month.ym', thisMonth);
+  const [selected, setSelected] = useRemembered<string | null>('calendar.month.day', todayKey);
   const days = useMemo(() => monthGrid(ym), [ym]);
   // Grenzen in Gerätezeit wie die Wochenansicht; ein Tag Rand, damit nichts an der Zeitzone hängen bleibt
   const from = useMemo(() => new Date(new Date(`${days[0]}T00:00:00`).getTime() - DAY).toISOString(), [days]);
@@ -785,9 +780,13 @@ function MonthView({ previews, mine, wide }: { previews: boolean; mine: boolean;
         <Text testID="month-title" accessibilityRole="header" style={{ flex: 1, fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
           {fmtMonth(ym, fmtLocale)}
         </Text>
-        <IconButton testID="month-prev" icon={ChevronLeft} label={tr('calendar.previousMonth')} disabled={monthsBetween(first, ym) <= 0} onPress={() => go(-1)} />
-        {ym !== thisMonth ? <Button testID="month-today" kind="ghost" label={tr('calendar.today')} onPress={() => go(monthsBetween(ym, thisMonth))} /> : null}
-        <IconButton testID="month-next" icon={ChevronRight} label={tr('calendar.nextMonth')} disabled={monthsBetween(ym, last) <= 0} onPress={() => go(1)} />
+        <StepNav
+          id="month"
+          atToday={ym === thisMonth}
+          onToday={() => go(monthsBetween(ym, thisMonth))}
+          prev={{ label: tr('calendar.previousMonth'), disabled: monthsBetween(first, ym) <= 0, onPress: () => go(-1) }}
+          next={{ label: tr('calendar.nextMonth'), disabled: monthsBetween(ym, last) <= 0, onPress: () => go(1) }}
+        />
       </View>
       <ArchiveNote state={range.archive} />
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.monthRow}>
@@ -807,7 +806,7 @@ function MonthView({ previews, mine, wide }: { previews: boolean; mine: boolean;
             const day = byDay.get(key);
             const items = (day?.items ?? []).filter((o) => !o.cancelled_at);
             const count = items.length + (day?.previews.length ?? 0);
-            const colors = [...new Set(items.map((o) => (HEX.test(o.color ?? '') ? (o.color as string) : t.primary)))].slice(0, 4);
+            const colors = dayColors(items, t.primary, 4);
             let label = tr('calendar.home.dayA11y', { weekday: p.weekday, day: p.day, month: p.month });
             if (today) label = tr('calendar.home.dayA11yToday', { label });
             if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
@@ -833,7 +832,7 @@ function MonthView({ previews, mine, wide }: { previews: boolean; mine: boolean;
                   <View style={{ gap: 2, alignSelf: 'stretch' }}>
                     {items.slice(0, 3).map((o) => (
                       <Text key={o.id} numberOfLines={1} style={{ fontSize: FS.xs, color: inMonth ? t.text : t.muted }}>
-                        <Text style={{ fontWeight: '700', color: HEX.test(o.color ?? '') ? (o.color as string) : accentText(t) }}>■ </Text>
+                        <Text style={{ fontWeight: '700', color: occurrenceColors(o)[0] ?? accentText(t) }}>■ </Text>
                         {`${fmtTime(o.start_at, fmtLocale)} ${o.title}`}
                       </Text>
                     ))}
@@ -893,8 +892,6 @@ const styles = StyleSheet.create({
   week: { flexDirection: 'row', gap: 8 },
   weekWrap: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
   weekSide: { width: 212, gap: 18, paddingTop: 4 },
-  btnGroup: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' },
-  btnToday: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderLeftWidth: 1, borderRightWidth: 1 },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
   day: { flex: 1, minHeight: 320, borderWidth: 1, borderRadius: RADIUS, padding: 8, gap: 6 },
   weekHead: { alignItems: 'center', minWidth: 40, paddingVertical: 2, paddingHorizontal: 6, borderRadius: RADIUS },

@@ -61,7 +61,7 @@ export default function Bell() {
       const key = localDate(n.created_at);
       let d = out[out.length - 1];
       if (!d || d.key !== key) {
-        const label = key === today ? tr('notify.bell.today') : key === yesterday ? tr('notify.bell.yesterday') : fmtDayLong(n.created_at, dl);
+        const label = key === today ? tr('notify.bell.today') : key === yesterday ? tr('notify.bell.yesterday') : fmtDayLong(n.created_at, dl, 'other');
         d = { key, label, items: [] };
         out.push(d);
       }

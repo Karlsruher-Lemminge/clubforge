@@ -48,6 +48,7 @@ import { useI18n } from '../i18n';
 import { FAMILY, FS, resolveFont, useFaces } from './fonts';
 import { Check, ChevronLeft, ChevronRight, type IconType, Plus } from './icons';
 import { focusRing, FONT, headerBg, RADIUS, type Theme, useTheme } from './theme';
+import { scrollMemory } from './remember';
 
 // ------------------------------------------------------------------------------------------------- Schrift
 
@@ -157,6 +158,9 @@ export function useReduceMotion(): boolean {
  * Scrollflächen mit Eingabefeldern: Unter iOS weicht die Fläche der Tastatur aus und scrollt das aktive Feld ins Bild
  * (in Bildschirmkoordinaten, also auch mit Kopf und Reiterleiste richtig). Android verkleinert das Fenster selbst.
  */
+/** Kompakte Knöpfe (34 px) mit Tippfläche von 44 px */
+export const COMPACT_SLOP = { top: 5, bottom: 5, left: 0, right: 0 } as const;
+
 export const KEYBOARD_SCROLL =
   Platform.OS === 'ios' ? ({ keyboardShouldPersistTaps: 'handled', automaticallyAdjustKeyboardInsets: true } as const) : ({ keyboardShouldPersistTaps: 'handled' } as const);
 
@@ -197,10 +201,38 @@ export function KeyboardSafe({ children, style, testID }: { children: ReactNode;
  */
 export const ScreenScroll = createContext<(node: View | null) => void>(() => undefined);
 
-/** `wide`: breiter als der Lesesatz, für Raster mit Seitenleiste (Woche und Monat im Kalender am Desktop). */
-export function Screen({ children, scroll = true, testID, wide }: { children: ReactNode; scroll?: boolean; testID?: string; wide?: boolean }) {
+/**
+ * `wide`: breiter als der Lesesatz, für Raster mit Seitenleiste (Woche und Monat im Kalender am Desktop).
+ * `remember`: Scrollstand unter diesem Schlüssel merken und beim Zurückkommen wiederherstellen, sobald der Inhalt
+ * (nach den Abfragen) hoch genug ist; scrollt man vorher selbst oder reicht er nach 2 s nicht, bleibt es dabei.
+ */
+export function Screen({ children, scroll = true, testID, wide, remember }: { children: ReactNode; scroll?: boolean; testID?: string; wide?: boolean; remember?: string }) {
   const t = useTheme();
   const ref = useRef<ScrollView>(null);
+  const restore = useRef(remember ? (scrollMemory.get(remember) ?? 0) : 0);
+  const viewport = useRef(0);
+  useEffect(() => {
+    if (!restore.current) return;
+    const timer = setTimeout(() => (restore.current = 0), 2000);
+    return () => clearTimeout(timer);
+  }, []);
+  const onContentSize = (_w: number, h: number) => {
+    const y = restore.current;
+    if (!y || !viewport.current || h < y + viewport.current) return;
+    restore.current = 0;
+    ref.current?.scrollTo({ y, animated: false });
+  };
+  const remembering = remember
+    ? {
+        scrollEventThrottle: 100,
+        onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+          if (!restore.current) scrollMemory.set(remember, e.nativeEvent.contentOffset.y);
+        },
+        onScrollBeginDrag: () => (restore.current = 0),
+        onLayout: (e: { nativeEvent: { layout: { height: number } } }) => (viewport.current = e.nativeEvent.layout.height),
+        onContentSizeChange: onContentSize,
+      }
+    : {};
   const scrollTo = useCallback((node: View | null) => {
     if (!node) return;
     if (Platform.OS === 'web') {
@@ -217,7 +249,7 @@ export function Screen({ children, scroll = true, testID, wide }: { children: Re
   }, []);
   const inner = <View style={[styles.inner, wide && { maxWidth: 1320 }]}>{children}</View>;
   return scroll ? (
-    <ScrollView ref={ref} testID={testID} style={{ backgroundColor: t.bg }} contentContainerStyle={styles.scroll} {...KEYBOARD_SCROLL}>
+    <ScrollView ref={ref} testID={testID} style={{ backgroundColor: t.bg }} contentContainerStyle={styles.scroll} {...KEYBOARD_SCROLL} {...remembering}>
       <ScreenScroll.Provider value={scrollTo}>{inner}</ScreenScroll.Provider>
     </ScrollView>
   ) : (
@@ -618,19 +650,25 @@ export function Chip({
 }
 
 /** Umschalter (Entwurf: Filter der Chats): gewählt gefüllt in Textfarbe, sonst mit Rahmen. */
+/**
+ * `compact`: niedriger und kleiner gesetzt für Filterzeilen über Listen (Chats, Suche); die Tippfläche bleibt über
+ * `hitSlop` bei 44 px (NF-A11Y-01).
+ */
 export function Segmented<K extends string>({
   options,
   value,
   onChange,
+  compact,
 }: {
   options: { key: K; label: string; testID?: string }[];
   value: K;
   onChange: (k: K) => void;
+  compact?: boolean;
 }) {
   const t = useTheme();
   const press = usePressStyle(t);
   return (
-    <View accessibilityRole="tablist" style={styles.segmented}>
+    <View accessibilityRole="tablist" style={[styles.segmented, compact && { gap: 4 }]}>
       {options.map((o) => {
         const on = o.key === value;
         return (
@@ -642,9 +680,10 @@ export function Segmented<K extends string>({
             accessibilityState={{ selected: on }}
             // react-native-web gibt accessibilityState nicht als aria-selected aus; Screenreader im Browser brauchen es
             aria-selected={on}
-            style={(s) => [styles.segment, on ? { backgroundColor: t.text, borderColor: t.text } : { borderColor: t.border }, press(s as never)]}
+            hitSlop={compact ? COMPACT_SLOP : undefined}
+            style={(s) => [styles.segment, compact && styles.segmentCompact, on ? { backgroundColor: t.text, borderColor: t.text } : { borderColor: t.border }, press(s as never)]}
           >
-            <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: on ? t.bg : t.text }}>{o.label}</Text>
+            <Text style={{ fontSize: compact ? FS.sm : FS.md - 1, fontWeight: '700', color: on ? t.bg : t.text }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -850,7 +889,8 @@ export function GroupChips({ groups, onNavy, testID }: { groups: { id: string; n
  * sie leitet sich die Farbe aus der ID ab (F-MEM-04 AK2). Auch bei fehlender oder fehlerhafter Datei bleiben die Initialen.
  * Form wie im Entwurf: Quadrat mit der gemeinsamen Rundung, Initialen in der Titel-Schrift.
  */
-export function Avatar({ name, color, size = 32, id, icon: Icon }: { name?: string | null; color?: string | null; size?: number; id?: string | null; icon?: IconType }) {
+/** Quadrat mit Initialen, Foto oder Icon; `round` für Personen in Listen, in denen auch Gruppen stehen (Chats). */
+export function Avatar({ name, color, size = 32, id, icon: Icon, round }: { name?: string | null; color?: string | null; size?: number; id?: string | null; icon?: IconType; round?: boolean }) {
   const t = useTheme();
   const photoId = useMemberPhoto(Icon ? null : id);
   const { url } = useFileUrl(photoId, size > 64 ? '512' : '128');
@@ -872,7 +912,7 @@ export function Avatar({ name, color, size = 32, id, icon: Icon }: { name?: stri
       style={{
         width: size,
         height: size,
-        borderRadius: Math.min(RADIUS, size / 4),
+        borderRadius: round ? size / 2 : Math.min(RADIUS, size / 4),
         overflow: 'hidden',
         backgroundColor: bg,
         alignItems: 'center',
@@ -992,6 +1032,7 @@ const styles = StyleSheet.create({
   dot: { width: 9, height: 9, borderRadius: 2 },
   segmented: { flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, gap: 6 },
   segment: { minHeight: 44, minWidth: 64, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  segmentCompact: { minHeight: 34, minWidth: 0, paddingHorizontal: 10 },
   rsvp: { flexDirection: 'row', gap: 6 },
   rsvpButton: { flex: 1, flexDirection: 'row', minHeight: 48, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
   input: { minHeight: 48, borderRadius: RADIUS, borderWidth: 1, paddingHorizontal: 14, fontSize: FS.md },

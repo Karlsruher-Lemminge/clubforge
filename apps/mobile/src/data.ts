@@ -131,6 +131,29 @@ export function eventGroups(row: { groups: string | null }): EventGroup[] {
   }
 }
 
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/**
+ * Farben eines Termins für Punkte und Streifen im Kalender: die seiner Gruppen (so wie die Legende), sonst die eigene
+ * des Termins; ohne gültige Farbe leer (die Aufrufer nehmen dann die Vereinsfarbe).
+ */
+export function occurrenceColors(o: { groups: string | null; color: string | null }): string[] {
+  const groups = eventGroups(o)
+    .map((g) => g.color ?? '')
+    .filter((c) => HEX_COLOR.test(c));
+  if (groups.length) return [...new Set(groups)];
+  return HEX_COLOR.test(o.color ?? '') ? [o.color as string] : [];
+}
+
+/** Punkte eines Tages: die Farben aller Termine, jede einmal, höchstens `max`. */
+export function dayColors(rows: { groups: string | null; color: string | null }[], fallback: string, max: number): string[] {
+  const all = rows.flatMap((o) => {
+    const c = occurrenceColors(o);
+    return c.length ? c : [fallback];
+  });
+  return [...new Set(all)].slice(0, max);
+}
+
 export interface OccurrenceRow extends UpcomingRow {
   description: string | null;
   allow_maybe: number;

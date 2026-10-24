@@ -10,10 +10,17 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Schnellerer erster Abgleich auf neuen Geräten:** Der Server verdichtet den Sync-Speicher täglich nach dem Backup
   (`deploy/powersync-compact.sh`); ein neues Gerät lädt nur noch den aktuellen Stand statt aller früheren Änderungen.
   `check.sh` meldet, wenn das länger nicht gelaufen ist.
+- **Datum mit Jahr:** Das Termindetail nennt das Jahr immer, Listen, Chat und Benachrichtigungen bei Tagen außerhalb
+  des laufenden Jahres.
 
 ### Behoben
 - **Ältere Termine zeigen, wer dabei war:** Termine vor dem Abgleich-Zeitraum nennen wieder die Teilnehmenden und
   Gäste, nicht nur die Zahl. Ist die Teilnehmerliste nur für Verantwortliche, bleibt es wie im Termin bei den Zahlen.
+- **Kalender springt nicht mehr auf heute:** Aus einem Termin zurück stehen Ansicht, Woche bzw. Monat, der gewählte Tag
+  und die Scrollposition wieder da.
+- **Kalender in Farbe:** Monatsblatt, Monatsansicht und Wochenleiste zeigen die Punkte in den Farben der Gruppen wie die
+  Wochenansicht. „Heute“ steht neben den Pfeilen immer da (die Pfeile springen beim Blättern nicht mehr), und das Blatt
+  „Zu einem Datum springen“ hat immer sechs Wochen.
 - **Chat blieb ungelesen:** Stand nach der Nachricht der anderen schon die eigene Antwort, wurde die Unterhaltung beim
   Öffnen nicht als gelesen markiert.
 

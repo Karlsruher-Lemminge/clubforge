@@ -207,7 +207,7 @@ function Overview({ o }: { o: OccurrenceRow }) {
           {fmtTime(o.start_at, dl)}
         </Text>
         <View style={{ paddingBottom: 2, flexShrink: 1 }}>
-          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{fmtDayLong(o.start_at, dl)}</Text>
+          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{fmtDayLong(o.start_at, dl, 'always')}</Text>
           <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{tr('calendar.detail.untilWhen', { until, when })}</Text>
         </View>
       </View>

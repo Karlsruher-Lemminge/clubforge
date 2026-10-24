@@ -178,7 +178,7 @@ export function PreviewScreen({ id }: { id: string }) {
                 <Text style={{ fontFamily: FAMILY.display, fontSize: 60, lineHeight: 58, color: accent, fontVariant: ['tabular-nums'] }}>{fmtTime(p.start_at, fmtLocale)}</Text>
               )}
               <View style={{ paddingBottom: 2, flexShrink: 1 }}>
-                <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{fmtDayLong(p.start_at, fmtLocale)}</Text>
+                <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{fmtDayLong(p.start_at, fmtLocale, 'always')}</Text>
                 <Text style={{ fontSize: FS.md - 1, color: t.muted }}>
                   {p.all_day ? tr('calendar.allDay') : tr('calendar.home.until', { time: fmtTime(p.end_at, fmtLocale) })}
                 </Text>

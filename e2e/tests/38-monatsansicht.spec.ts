@@ -4,7 +4,8 @@ import { openApp } from './helpers';
 
 /**
  * Monatsansicht (SPEC-darstellung, früher D4): am Handy über den Knopf im Kopf. Ein Tag mit Terminen zeigt sie unter dem
- * Raster wie die Liste; Blättern ändert den Monat, „Heute“ führt zurück, zurück endet beim frühesten Termin.
+ * Raster wie die Liste; Blättern ändert den Monat, „Heute“ führt zurück, zurück endet beim frühesten Termin. Aus einem
+ * Termin zurück steht derselbe Monat mit dem gewählten Tag da.
  */
 test('Kalender: Monatsansicht zeigt die Termine eines Tages und blättert', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
@@ -28,12 +29,19 @@ test('Kalender: Monatsansicht zeigt die Termine eines Tages und blättert', asyn
   await expect(cell).toHaveAttribute('aria-label', /, \d+ /);
   await cell.click();
   await expect(page.getByTestId('month-day-list').locator('[data-testid^="occ-"]').first()).toBeVisible();
+  const month = await page.getByTestId('month-title').innerText();
+  // „Heute“ steht immer da (die Pfeile springen nicht), im laufenden Monat nur gedämpft
+  await expect(page.getByTestId('month-today')).toBeVisible();
+  if (month === title) await expect(page.getByTestId('month-today')).toBeDisabled();
   // ein Tipp öffnet den Termin wie in der Liste
-  await page.getByTestId('month-day-list').locator('[data-testid^="occ-"]').first().click();
+  const occ = await page.getByTestId('month-day-list').locator('[data-testid^="occ-"]').first().getAttribute('data-testid');
+  await page.getByTestId(occ!).click();
   await expect(page.getByTestId('occurrence')).toBeVisible();
   await page.goBack();
+  await expect(page.getByTestId('month-view')).toBeVisible();
+  await expect(page.getByTestId('month-title')).toHaveText(month);
+  await expect(page.getByTestId('month-day-list').getByTestId(occ!)).toBeVisible();
 
-  await page.getByTestId('mode-month').click();
   await page.getByTestId('month-next').click();
   await expect(page.getByTestId('month-title')).not.toHaveText(title);
   await page.getByTestId('month-today').click();

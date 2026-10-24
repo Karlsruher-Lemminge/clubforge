@@ -132,7 +132,7 @@ export function ShareOccurrence({ o, onNavy }: { o: ShareableOccurrence; onNavy?
   const origin = web && typeof window !== 'undefined' ? window.location.origin : `https://${host}`;
   const link = `${origin}/termin/${o.id}`;
   const dl = dateLocale(locale);
-  const text = tr('calendar.detail.shareText', { title: o.title, day: fmtDayLong(o.start_at, dl), time: fmtTime(o.start_at, dl) });
+  const text = tr('calendar.detail.shareText', { title: o.title, day: fmtDayLong(o.start_at, dl, 'other'), time: fmtTime(o.start_at, dl) });
 
   const shareLink = async () => {
     try {
