@@ -98,6 +98,12 @@ test('Kalender: Hinweis auf die eigenen Gruppen, Beitreten aus dem Kalender, Weg
     await expect(page.getByTestId(`occ-${g.occ}`)).toBeVisible();
     await expect(page.getByTestId('calendar-groups-hint')).toHaveCount(0);
     await mia.ctx.close();
+
+    // neues Gerät (leere lokale Datenbank, nichts im Browser gemerkt): weggeklickt kommt per Sync mit
+    const fresh = await openApp(browser, 'mia');
+    await expect(fresh.page.getByTestId(`occ-${g.occ}`)).toBeVisible({ timeout: 60_000 });
+    await expect(fresh.page.getByTestId('calendar-groups-hint')).toHaveCount(0);
+    await fresh.ctx.close();
   } finally {
     await dropGroup(g);
     await resetHints(mid);
