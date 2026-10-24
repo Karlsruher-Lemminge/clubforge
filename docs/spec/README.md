@@ -1,4 +1,4 @@
-# Lemmingbau
+# clubforge – Spezifikation
 
 
 Sie organisiert:
@@ -13,7 +13,7 @@ Sie organisiert:
 
 Die Mitgliederdaten kommen aus easyVerein.
 
-Lemmingbau ist die **Instanz der Lemminge** auf Basis des geplanten Open-Source-Projekts **clubforge** (Arbeitstitel, AGPL-3.0). clubforge wird eine generische Vereins-App: eine gemeinsame App für alle Vereine, Konfiguration pro Server, Deutsch und Englisch, Erweiterungen. Siehe [`docs/SPEC-plattform.md`](docs/SPEC-plattform.md).
+Die Lemminge betreiben eine eigene **Instanz** von clubforge. clubforge selbst ist ein Open-Source-Projekt (Arbeitstitel, AGPL-3.0) und wird eine generische Vereins-App: eine gemeinsame App für alle Vereine, Konfiguration pro Server, Deutsch und Englisch, Erweiterungen. Siehe [`docs/SPEC-plattform.md`](docs/SPEC-plattform.md).
 
 > Status: **in Umsetzung** im Repo `clubforge`, Version 0.2.3 (2026-10-23). Phase 2 und 3 sind im Web weitgehend
 > umgesetzt; es fehlen vor allem Store-Builds und nativer Push, der Pilot steht aus. Was offen ist:

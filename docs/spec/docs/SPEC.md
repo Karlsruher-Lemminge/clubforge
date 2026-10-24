@@ -1,9 +1,9 @@
-# Lemmingbau – Spezifikation
+# clubforge – Spezifikation
 
 >
-> Status: **Entwurf v0.9** · Stand: 2026-10-24 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
+> Status: **Entwurf v0.9** · Stand: 2026-10-24 · Pflege: Repo `cygnusb/clubforge`, Datei `docs/spec/docs/SPEC.md`
 >
-> **Plattform/Open Source**: Lemmingbau ist die Instanz der Lemminge auf Basis des Open-Source-Projekts **clubforge** (Arbeitstitel). Produkt vs. Instanz, Konfiguration, de/en, Erweiterungen, gemeinsame App und zentrale Dienste: [`docs/SPEC-plattform.md`](SPEC-plattform.md). Wo diese Spec „Rudel“, Vereinsfarben oder easyVerein nennt, ist das Instanz-Konfiguration bzw. ein Adapter.
+> **Plattform/Open Source**: Die Lemminge betreiben eine eigene Instanz des Open-Source-Projekts **clubforge** (Arbeitstitel). Produkt vs. Instanz, Konfiguration, de/en, Erweiterungen, gemeinsame App und zentrale Dienste: [`docs/SPEC-plattform.md`](SPEC-plattform.md). Wo diese Spec „Rudel“, Vereinsfarben oder easyVerein nennt, ist das Instanz-Konfiguration bzw. ein Adapter.
 >
 > **Mockup (klickbar)**: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT> · Quelldateien in [`docs/mockup/`](mockup/)
 >
@@ -51,7 +51,7 @@ Die Wörter **MUSS**, **SOLL** und **KANN** werden wie in RFC 2119 verwendet.
 
 ### 1.2 Ziel
 
-Lemmingbau ist eine eigene, schlanke Web-App, die zuerst für das Smartphone gebaut ist. Sie läuft als installierbare **PWA** und wird später mit **Capacitor** auch als native iOS- und Android-App ausgeliefert. Sie deckt ab:
+clubforge ist eine eigene, schlanke Web-App, die zuerst für das Smartphone gebaut ist. Sie läuft als installierbare **PWA** und wird später mit **Capacitor** auch als native iOS- und Android-App ausgeliefert. Sie deckt ab:
 
 - **Rudel** (Gruppen), geordnet nach Abteilungen
 - **Termine**, einzeln und als Serie, mit Zusagen, Warteliste und Verantwortlichen
@@ -968,7 +968,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
   - `notification.created`, `badge.counts` (Ungelesen-Zähler)
   - `occurrence.updated` (Zeit, Absage, Belegung), `commitment.changed` (aggregierte Zahlen), `ride.changed`
   - `poll.updated`
-- Verteilung: Der Service schreibt nach dem Commit `NOTIFY lemmingbau_events, '<json>'`. Jede API-Instanz hört per `LISTEN` mit und verteilt an ihre Sockets. Payloads größer als 8 kB werden als Referenz verschickt; der Client lädt sie dann nach.
+- Verteilung: Der Service schreibt nach dem Commit `NOTIFY clubforge_events, '<json>'`. Jede API-Instanz hört per `LISTEN` mit und verteilt an ihre Sockets. Payloads größer als 8 kB werden als Referenz verschickt; der Client lädt sie dann nach.
 - Nach einem Reconnect holt der Client verpasste Nachrichten über `GET …/messages?after=<last_id>` und die Zähler über `GET /me`.
 
 ---
@@ -980,7 +980,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 - **Betrieb**: eigener Container, Postgres-Datenbank `zitadel` auf derselben Postgres-Instanz (eigener Benutzer), Domain `login.karlsruher-lemminge.de`.
 - **Konfiguration** (als Code in `infra/zitadel/`, angewendet per Terraform-Provider oder Init-Skript):
   - Eine Organisation „Karlsruher Lemminge“.
-  - Ein Projekt „Lemmingbau“ mit zwei Applikationen: **Web** (Confidential Client mit Authorization Code, für das BFF) und **Native** (PKCE, für Phase 5).
+  - Ein Projekt „clubforge“ mit zwei Applikationen: **Web** (Confidential Client mit Authorization Code, für das BFF) und **Native** (PKCE, für Phase 5).
   - Identity Provider: **Google**. Ein OAuth-Client im GCP-Projekt des Vereins erlaubt Workspace- und private Konten. **Apple** folgt in Phase 5.
   - Login-Policy: Passwort, Passkey, Mail-Einmalcode bzw. Magic-Link und externe IdPs erlaubt; Selbstregistrierung **an** (wer sich registriert, kommt in der App aber nur mit einer easyVerein-Adresse durch), mit Bestätigung der E-Mail-Adresse.
   - Branding: Logo, `#095291`, Schriften Fjalla One und Lato, Texte auf Deutsch.
@@ -1063,7 +1063,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 ### 8.7 Object Storage
 
 - S3-kompatibel: Hetzner Object Storage.
-- Ein Bucket `lemmingbau-files`, privat. Zugriff nur über vorsignierte URLs mit 5 min Gültigkeit, ausgestellt nach der Rechteprüfung.
+- Ein Bucket `clubforge-files`, privat. Zugriff nur über vorsignierte URLs mit 5 min Gültigkeit, ausgestellt nach der Rechteprüfung.
 - Struktur `files/{yyyy}/{mm}/{file_id}/{variant}`.
 
 ### 8.8 Karten
@@ -1178,16 +1178,16 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | Dienst | Image | RAM (Richtwert) |
 |---|---|---|
 | `caddy` | caddy:2 (automatisches TLS) | 50 MB |
-| `api` | ghcr.io/karlsruher-lemminge/lemmingbau-api, Uvicorn mit 2 Workern | 300 MB |
+| `api` | ghcr.io/cygnusb/clubforge, Uvicorn mit 2 Workern | 300 MB |
 | `worker` | dasselbe Image, Befehl `procrastinate worker` | 300 MB |
 | `web` | statisches Build, ausgeliefert von Caddy (kein eigener Container nötig) | – |
-| `postgres` | postgres:17 (Datenbanken `lemmingbau`, `zitadel`) | 1 GB |
+| `postgres` | postgres:17 (Datenbanken `clubforge`, `zitadel`) | 1 GB |
 | `meilisearch` | getmeili/meilisearch (feste Version) | 500 MB–1 GB |
 | `zitadel` | ghcr.io/zitadel/zitadel (feste Version) | 500 MB |
 
 ### 11.2 Deployment
 
-- **CI** (GitHub Actions in `Karlsruher-Lemminge/lemmingbau`): Lint, Tests und Build. Images gehen nach GHCR, getaggt mit dem Git-SHA und Semver bei Releases.
+- **CI** (GitHub Actions in `cygnusb/clubforge`): Lint, Tests und Build. Images gehen nach GHCR, getaggt mit dem Git-SHA und Semver bei Releases.
 - **CD**: Ein Release-Tag `v*` deployt per SSH auf den Server: `docker compose pull && docker compose up -d`. Alembic-Migrationen laufen vorher als Einmal-Container (`api alembic upgrade head`).
 - **Staging**: optional eine zweite Compose-Instanz auf demselben Server unter `staging.app.…` mit eigener Datenbank und eigenem Meili-Index. Sie hat eine eigene Zitadel-Applikation (dieselbe Zitadel-Instanz) und einen easyVerein-Mock.
 - **Rollback**: das vorherige Image-Tag erneut deployen. Migrationen müssen rückwärtskompatibel für eine Version sein (Expand-Contract-Muster).
@@ -1265,7 +1265,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 ### 12.3 Repo-Layout
 
 ```
-lemmingbau/
+clubforge/
 ├─ AGENTS.md                 # Regeln für Freiwillige & Claude Code (CLAUDE.md → Symlink)
 ├─ docs/
 │  ├─ SPEC.md                # diese Datei
@@ -1388,7 +1388,7 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
   - keine Datenverluste, keine falschen Benachrichtigungen bei Serienänderungen;
   - kein offener Fehler der Stufe „kritisch“;
   - Feedback-Umfrage mit einer mittleren Zufriedenheit ≥ 4/5.
-- **Feedback-Kanal**: Thema „Feedback Lemmingbau“ im Pilot-Rudel plus eine Umfrage am Ende.
+- **Feedback-Kanal**: Thema „Feedback clubforge“ im Pilot-Rudel plus eine Umfrage am Ende.
 
 ### 13.3 Abnahme und Tests (Auszug)
 
@@ -1424,9 +1424,9 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
 | 1 | **Hosting** bei Hetzner Cloud: Projekt und Zahlungsweg auf den Verein, AVV abschließen, wer betreibt | Vorstand + Admin | M0 |
 | 2 | **Pilot-Rudel** auswählen | Vorstand | M1 |
 | 3 | Datenschutz: deckt die Datenschutzordnung bzw. -information die App ab? Ggf. ergänzen; Vorstandsbeschluss | Vorstand | M1 |
-| 4 | Name der App in der Oberfläche („Lemmingbau“? „Lemminge“? „Rudel“?) und App-Icon | Vorstand / Mitglieder | M1 |
+| 4 | Name der App in der Oberfläche („clubforge“? „Lemminge“? „Rudel“?) und App-Icon | Vorstand / Mitglieder | M1 |
 | 5 | Google-Workspace-Admin: SMTP-Relay freischalten (IP bzw. Konto), Abteilungskalender anlegen, Service Account, OAuth-Client für Zitadel-Google-Login | GWS-Admin | M1 |
-| 6 | easyVerein: Zuordnung Gruppen → Abteilungen; API-Token mit Leserechten für Lemmingbau (getrennt vom Sync-Token) | Mitgliederverwaltung | M1 |
+| 6 | easyVerein: Zuordnung Gruppen → Abteilungen; API-Token mit Leserechten für die Lemminge-Instanz (getrennt vom Sync-Token) | Mitgliederverwaltung | M1 |
 | 7 | Standard-Rudel und Abteilungs-Rudel festlegen (Startstruktur) | Abteilungsleitungen | M2 |
 | 8 | Vereinsorte (Fächerbad, Sonnenbad, Turmberg …) als Startliste | Abteilungsleitungen | M2 |
 | 10 | Apple Developer Account (99 $/Jahr) und Google-Play-Konto für Phase 5 | Vorstand | Phase 5 |

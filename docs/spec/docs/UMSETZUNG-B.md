@@ -1,4 +1,4 @@
-# Lemmingbau / clubforge – Umsetzungsplan Variante B
+# clubforge – Umsetzungsplan Variante B
 
 > Status: **Entwurf v0.10** · Stand: 2026-10-23 (Umsetzung: Version 0.2.3)
 >
@@ -40,7 +40,7 @@ Einige Konten haben Wochen Vorlauf und blockieren sonst den Spike. Anders als in
 | V8 | **GitHub-Organisation** für das Produkt mit zwei Owner:innen (SPEC-plattform § 8) | Owner | sofort | S1 |
 | V9 | **Geräte**: mindestens ein Mac im Team; Projekt-Testgeräte: älteres iPhone mit iOS 16.4, günstiges Android-Gerät mit Android 10–12 | Team | – | S8, S13, S14 |
 | V10 | Google-Workspace-Admin: OAuth-Client für den Google-Login in Zitadel (SPEC.md offener Punkt 5) | GWS-Admin | Tage | Phase 1 (im Spike reichen Testnutzer mit Passwort) |
-| V11 | easyVerein-Lese-Token für Lemmingbau (SPEC.md offener Punkt 6) | Mitgliederverwaltung | Tage | Phase 1 |
+| V11 | easyVerein-Lese-Token für die Lemminge-Instanz (SPEC.md offener Punkt 6) | Mitgliederverwaltung | Tage | Phase 1 |
 
 ---
 

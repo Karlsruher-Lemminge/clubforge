@@ -2,14 +2,14 @@
 
 > Status: **Entwurf v0.6** · Stand: 2026-10-15 · Ergänzt [`SPEC.md`](SPEC.md) und [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md)
 >
-> Arbeitstitel des Projekts: **clubforge** (bis ein besserer Name gefunden ist). **Lemmingbau** ist die Instanz der Karlsruher Lemminge.
+> Arbeitstitel des Projekts: **clubforge** (bis ein besserer Name gefunden ist). Die Karlsruher Lemminge betreiben eine eigene Instanz (im Folgenden „Lemminge-Instanz“).
 
 ## 0. Entscheidungen
 
 | Thema | Entscheidung |
 |---|---|
 | Produkt | **clubforge**: Open-Source-Vereins-App für beliebige Vereine |
-| Instanz der Lemminge | **Lemmingbau** (Name, Theme, Begriffe wie „Rudel“, Module) |
+| Instanz der Lemminge | **Lemminge-Instanz**: nur Konfiguration (Name, Theme, Begriffe wie „Rudel“, Module) |
 | Lizenz | **AGPL-3.0** (Server, App, Push-Gateway); Dokumentation unter CC BY-SA 4.0 |
 | Herausgeber der App und Betreiber der zentralen Dienste | zunächst **Karlsruher Lemminge e.V.** |
 | Sprachen | **Deutsch und Englisch** von Anfang an |
@@ -18,7 +18,7 @@
 | Erweiterungen | **eine** App und **ein** zentrales Image für alle Vereine; Vereinsspezifisches nur als Konfiguration, Modul oder Integration von außen, nie als Code (§ 4) |
 | Domain des Projekts | Vorschlag `clubforge.org` (am 2026-10-10 noch frei; `.dev` ebenfalls frei; `.app`, `.de`, `.io` und `.eu` vergeben) |
 
-Alles Fachliche aus `SPEC.md` gilt weiter. Wo dort „Rudel“, „Lemminge“, Vereinsfarben oder easyVerein fest genannt sind, gilt: **Das ist die Konfiguration der Instanz Lemmingbau**, kein fester Bestandteil des Produkts (§ 2).
+Alles Fachliche aus `SPEC.md` gilt weiter. Wo dort „Rudel“, „Lemminge“, Vereinsfarben oder easyVerein fest genannt sind, gilt: **Das ist die Konfiguration der Lemminge-Instanz**, kein fester Bestandteil des Produkts (§ 2).
 
 ---
 
@@ -32,7 +32,7 @@ clubforge (Produkt, AGPL, github.com/<org>/clubforge)
 ├─ Adapter (Mitglieder: easyVerein, CSV, Einladungen, SCIM; Login: Zitadel, beliebiges OIDC) – im Image enthalten
 └─ zentrale Dienste (Push-Gateway, Link-Weiterleitung, Instanz-Verzeichnis, Demo)
 
-Lemmingbau (Instanz, eigenes Repo z. B. cygnusb/lemmingbau) – kein Code, nur Startwerte und Betrieb
+Lemminge-Instanz (eigenes Repo z. B. cygnusb/lemminge-instanz) – kein Code, nur Startwerte und Betrieb
 ├─ instance.yaml (Name, Theme, Begriffe, Module, Abteilungen, Rollen, Rechte-Standards)
 ├─ assets/ (Logo, Icon, Schriften)
 └─ deploy/ (Compose-Overrides, .env.example, Backup-Ziele)
@@ -47,9 +47,9 @@ Lemmingbau (Instanz, eigenes Repo z. B. cygnusb/lemmingbau) – kein Code, nur S
 
 Die Konfiguration liegt in der Datenbank und ist in der Admin-Oberfläche bearbeitbar. `instance.yaml` dient als reproduzierbarer Startwert (Import beim ersten Start bzw. per `clubforge config apply`).
 
-| Bereich | Inhalt | Beispiel Lemmingbau |
+| Bereich | Inhalt | Beispiel Lemminge-Instanz |
 |---|---|---|
-| Identität | Vereinsname, Kurzname, Domain, Kontakt, Impressum, Datenschutzerklärung (pro Sprache) | „Karlsruher Lemminge e.V.“, „Lemmingbau“ |
+| Identität | Vereinsname, Kurzname, Domain, Kontakt, Impressum, Datenschutzerklärung (pro Sprache) | „Karlsruher Lemminge e.V.“, „Lemminge“ |
 | Theme | Design-Tokens hell/dunkel (Primär, Akzent, Hintergrund, Kopf, Signal), Schriftpaar für Überschriften und Text (aus einer kuratierten Liste offener Schriften, später auch hochgeladen), Farbschema (Mitglieder wählen hell/dunkel oder für alle festgelegt), Logo (rund bzw. quadratisch, Wortmarke hell/dunkel). Aufbau und Ecken-Radius gehören zum Produkt (Entwurf „Startblock“), nicht zur Marke | `#095291` / `#021934` / `#76CAE5`, Schrift Big Shoulders + Barlow Semi Condensed, Farbschema immer dunkel. Standard des Produkts ohne eigene Marke: clubforge-Farben (Tinte `#1b1714`, Ember `#d9540c`/`#f26a1b`), Fjalla One + Lato, hell/dunkel nach Wahl |
 | **Begriffe** | Überschreibungen der Standardbegriffe pro Sprache: Gruppe, Abteilung, Mitglied, Termin, Kanal, Thema … | Gruppe → „Rudel“ (de) / „Pack“ (en) |
 | Struktur | Abteilungen, System-Gruppe „Alle Mitglieder“ (Name überschreibbar), Vereinsrollen, Standard-Capabilities | Triathlon, Radsport („die Soffi“), Skilanglauf; „Alle Lemminge“ |
@@ -328,7 +328,7 @@ Weil es **eine** App gibt, braucht das Projekt wenige zentrale Dienste. Betreibe
 |---|---|
 | APNs (Apple Push) | **kostenlos**; braucht nur einen Schlüssel aus dem Apple-Entwicklerkonto, das für den App Store ohnehin nötig ist |
 | FCM (Firebase Cloud Messaging) | **kostenlos** (Firebase-Projekt im Spark-Tarif) |
-| Server | ein Container mit unter 100 MB RAM; **kann zunächst auf dem Lemmingbau-Server mitlaufen** (0 € extra), später ggf. eigener Klein-Server ca. 4–5 €/Monat |
+| Server | ein Container mit unter 100 MB RAM; **kann zunächst auf dem Server der Lemminge-Instanz mitlaufen** (0 € extra), später ggf. eigener Klein-Server ca. 4–5 €/Monat |
 | Domain `clubforge.org` | ca. 10–15 €/Jahr (auch für Link-Weiterleitung und Demo) |
 
 **Alternative ohne eigenes Gateway**: Expos kostenloser Push-Dienst nimmt dieselbe Rolle ein (dann mit Ende-zu-Ende-verschlüsseltem Inhalt). Der Nachteil ist ein zusätzlicher US-Dienstleister in der Kette und die Abhängigkeit von Expo. Wegen Datenschutz und Unabhängigkeit ist das eigene Gateway empfohlen.
@@ -341,8 +341,8 @@ Weil es **eine** App gibt, braucht das Projekt wenige zentrale Dienste. Betreibe
 | Google Play Console | 25 $ einmalig | Organisationskonto, Identitätsprüfung |
 | Firebase/FCM, APNs | 0 € | |
 | Domain `clubforge.org` | ca. 10–15 €/Jahr | |
-| Demo-Instanz | ca. 0–10 €/Monat | anfangs als zweite Instanz auf dem Lemmingbau-Server (eigene DB) bzw. auf kleinem Extra-Server |
-| Push-Gateway und Link-Weiterleitung | ca. 0–5 €/Monat | anfangs auf dem Lemmingbau-Server |
+| Demo-Instanz | ca. 0–10 €/Monat | anfangs als zweite Instanz auf dem Server der Lemminge (eigene DB) bzw. auf kleinem Extra-Server |
+| Push-Gateway und Link-Weiterleitung | ca. 0–5 €/Monat | anfangs auf dem Server der Lemminge |
 | **Summe der Projekt-Posten** | **ca. 110–300 €/Jahr** | davon ca. 95 € Apple-Konto, das bei Variante B ohnehin nötig ist; echte Mehrkosten durch Open Source also ca. **15–200 €/Jahr**; mit Apple-Gebührenbefreiung entsprechend weniger |
 
 **Pflichten (ohne Geld)**:
@@ -350,7 +350,7 @@ Weil es **eine** App gibt, braucht das Projekt wenige zentrale Dienste. Betreibe
 - **Verantwortung für die App-Hülle**: Die Inhalte verantworten die jeweiligen Instanzen. Die Nutzungsbedingungen der App stellen klar, dass jeder Verein für seine Instanz verantwortlich ist.
 - **Datenschutz**:
   - Das Push-Gateway verarbeitet Gerätetoken auch von Mitgliedern **anderer** Vereine. Sobald andere Vereine die App nutzen, braucht es eine kurze **Datenschutzerklärung des Gateways** und ggf. eine Vereinbarung mit den Instanzen (Auftragsverarbeitung bzw. gemeinsame Verantwortung prüfen).
-  - Solange nur Lemmingbau existiert, ist das Teil der Lemminge-eigenen Verarbeitung.
+  - Solange nur die Lemminge-Instanz existiert, ist das Teil der Lemminge-eigenen Verarbeitung.
 - **Verfügbarkeit**: Fällt das Gateway aus, kommen bei **allen** Vereinen keine Push-Nachrichten mehr an; Mail und Glocke funktionieren weiter. Es braucht Überwachung und eine zweite Person mit Zugang.
 - **Übergabe**: Wächst das Projekt, können Store-Konten und Dienste an einen eigenen Trägerverein übertragen werden. Bei Apple ist eine App-Übertragung zwischen Konten möglich.
 
@@ -369,7 +369,7 @@ github.com/<org>/clubforge          # Produkt (AGPL-3.0)
 ├─ deploy/                          # Compose-Referenz, Caddy, PowerSync-Regeln, Zitadel-Init
 └─ docs/                            # Installations-, Admin- und Integrations-Handbuch (de/en)
 
-github.com/cygnusb/lemmingbau       # Instanz der Lemminge (privat oder öffentlich ohne Secrets)
+github.com/cygnusb/lemminge-instanz # Instanz der Lemminge (privat oder öffentlich ohne Secrets)
 ├─ instance.yaml, assets/, deploy/  # kein Code
 └─ docs/                            # SPEC*, Mockup (bisheriger Inhalt)
 ```
@@ -386,7 +386,7 @@ github.com/cygnusb/lemmingbau       # Instanz der Lemminge (privat oder öffentl
 
 | Stelle | Änderung |
 |---|---|
-| SPEC.md § 1–3 | „Rudel“ ist der **Lemmingbau-Begriff** für die generische „Gruppe“; Vereinsfarben, Abteilungen und Orte sind Instanz-Konfiguration |
+| SPEC.md § 1–3 | „Rudel“ ist der **Begriff der Lemminge-Instanz** für die generische „Gruppe“; Vereinsfarben, Abteilungen und Orte sind Instanz-Konfiguration |
 | SPEC.md NF-I18N-01 | **de und en** von Anfang an (statt nur de, aber i18n-fähig) |
 | SPEC.md § 8.2 | easyVerein wird **Adapter** (§ 6); seine Regeln gelten für alle Mitgliederquellen |
 | SPEC.md § 8.4 / SPEC-v2 § 3.3 | Native Push läuft über das **Push-Gateway** (§ 7.1); Instanzen senden einheitlich Web Push |
@@ -417,7 +417,7 @@ Integrationen von außen (§ 4.4) können **nach** dem Pilot kommen. Die drei An
 | P3 | GitHub-Organisation | `clubforge` (prüfen), Verwaltung durch den Verein |
 | P4 | Apple-Gebührenbefreiung für Gemeinnützige | prüfen und ggf. beantragen; D-U-N-S-Nummer für den Verein beantragen |
 | P5 | ~~Ausdruckssprache für ui-schema~~ | entfällt mit v0.3: keine Ausdruckssprache, feste Anzeigeblöcke (§ 4.4) |
-| P6 | Lemmingbau-Repo öffentlich? | Startwerte und Assets können öffentlich sein, Secrets nie; Vorstands-Unterlagen ggf. in ein privates Repo auslagern |
+| P6 | Instanz-Repo der Lemminge öffentlich? | Startwerte und Assets können öffentlich sein, Secrets nie; Vorstands-Unterlagen ggf. in ein privates Repo auslagern |
 | P7 | White-Label-Build (bis v0.2 Stufe 6) | offen: wird entfernt oder bleibt reine Entwickleroption (Entscheidung des Projektverantwortlichen, § 4.5) |
 
 ### 10.1 Namensvorschläge (alle englisch)
@@ -433,7 +433,7 @@ Domain-Prüfung vom 2026-10-10 über RDAP bzw. DNS. „frei“ heißt, dass die 
 | **Clubhaven** | sicherer Ort für die Vereinsgemeinschaft | frei | frei | .app frei | |
 | **Clubbeacon** | Leuchtfeuer: Termine und Neuigkeiten, die alle sehen | frei | frei | .app frei | |
 | **Clubhive** | Bienenstock: viele Gruppen, ein Verein | frei | frei | | mehrere kleine GitHub-Projekte gleichen Namens |
-| **Clubnest** | Nest bzw. Bau: Anspielung auf den Lemming-Bau | frei | frei | | mehrere kleine GitHub-Projekte gleichen Namens |
+| **Clubnest** | Nest: das Zuhause, in dem der Verein zusammenkommt | frei | frei | | mehrere kleine GitHub-Projekte gleichen Namens |
 | **Clubtrail** | Pfad: Sport und Outdoor | frei | frei | | |
 | **Clubyard** | Vereinshof | frei | frei | | |
 | **Teamstead** | Heimstatt für Teams | frei | frei | | weniger „Verein“ |

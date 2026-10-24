@@ -2,7 +2,7 @@
 
 > Status: **v0.3** · Stand: 2026-10-24 · Ergänzt [`SPEC-plattform.md`](SPEC-plattform.md) § 2 (Theme) und § 5.1 (Manifest)
 >
-> Entwurf: Design-Leinwand „Lemmingbau Interface“, Variante A „Startblock“ (53 Bildschirme, App und Verwaltung,
+> Entwurf: Design-Leinwand „clubforge Interface“, Variante A „Startblock“ (53 Bildschirme, App und Verwaltung,
 > 2026-10-22).
 
 Drei Ebenen, sauber getrennt:
@@ -98,7 +98,7 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
   `CLUB_SCHEME_DEFAULT`). Wer auf dem Gerät nichts gewählt hat, folgt ihm („Wie der Verein“); eine eigene Wahl geht vor.
   Ältere Apps kennen den Start nicht und folgen dem Gerät.
 
-**Beispiel Instanz Lemmingbau** (Konfiguration der Instanz, nicht des Produkts): Farben `#095291` (Primär), `#021934`
+**Beispiel Lemminge-Instanz** (Konfiguration der Instanz, nicht des Produkts): Farben `#095291` (Primär), `#021934`
 (Dunkel), `#76cae5` (Akzent), `#e8590c` / `#ff8a4c` (Signal), Kopf dunkel `#01101f`, Schrift `bigshoulders-barlow`,
 Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) oder in der Verwaltung.
 
@@ -128,7 +128,7 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
 
 ## 5. Offene Punkte
 
-- Endgültige Schrift der Instanz Lemmingbau (Vorschlag aus dem Entwurf: Big Shoulders und Barlow Semi Condensed; Sache
+- Endgültige Schrift der Lemminge-Instanz (Vorschlag aus dem Entwurf: Big Shoulders und Barlow Semi Condensed; Sache
   des Vereins).
 - Eigene Schrift hochladen (F-DAR-01 AK4) nach dem Pilot.
 - Monatsansicht im Kalender (früher Paket D4): umgesetzt nach 0.2.3, als Ansicht neben Liste und Woche (am Handy über

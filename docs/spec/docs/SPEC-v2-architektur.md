@@ -1,4 +1,4 @@
-# Lemmingbau – Spezifikation, Teil B: Zielarchitektur „local-first“
+# clubforge – Spezifikation, Teil B: Zielarchitektur „local-first“
 
 > Status: **Entwurf v0.12** · Stand: 2026-10-24 · Ergänzt [`SPEC.md`](SPEC.md)
 >
@@ -161,7 +161,7 @@ Alle anderen IDs sind zufällige UUIDv7 aus dem Client.
 - **Expo SDK mit Expo Router**, als **eine** UI-Codebasis für iOS, Android **und** Web (React Native Web).
 - Styling mit **NativeWind** (Tailwind-Klassen, gleiche Design-Tokens wie in SPEC.md § 12.4), Komponenten nach dem Muster von **react-native-reusables** (shadcn-Stil).
 - **Gemeinsamer Kern** `packages/core` (TypeScript): Sync-Schema, Domänen-Hilfen (Formatierung, Serien-Anzeige, Zusage-Status), zod-Schemas, i18n (`i18next`), generierter API-Client.
-- **Warum nicht Capacitor**: Capacitor verpackt die Web-App. Listen mit tausenden Nachrichten, Gesten (Wischen zum Antworten), Tastatur-Verhalten, Teilen-Menü („In Lemmingbau teilen“), Widgets („Nächster Termin“) und Hintergrund-Sync sind nativ spürbar besser.
+- **Warum nicht Capacitor**: Capacitor verpackt die Web-App. Listen mit tausenden Nachrichten, Gesten (Wischen zum Antworten), Tastatur-Verhalten, Teilen-Menü („In clubforge teilen“), Widgets („Nächster Termin“) und Hintergrund-Sync sind nativ spürbar besser.
 - **Warum nicht zwei getrennte UIs** (React Web + React Native): Das wäre doppelter UI-Aufwand für ein Freiwilligen-Team.
 
 ### 3.2 Risiko und Absicherung
@@ -594,7 +594,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 **Repo-Layout (Monorepo mit pnpm-Workspaces und uv)**:
 
 ```
-lemmingbau/
+clubforge/
 ├─ apps/mobile/          # Expo-App (iOS, Android, Web) – app/ = Expo-Router-Routen
 ├─ packages/core/        # Sync-Schema, Domänen-Hilfen, zod, i18n, API-Client
 ├─ backend/              # FastAPI, Worker, Alembic, authz.py, recurrence.py, outbox/
@@ -602,7 +602,7 @@ lemmingbau/
 └─ docs/                 # SPEC.md, SPEC-v2-architektur.md, mockup/, adr/, ops/
 ```
 
-Mit der Plattform-Entscheidung gilt die Aufteilung in Produkt-Repo `clubforge` (mit `server/` statt `backend/` und `deploy/` statt `infra/`) und Instanz-Repo `lemmingbau` nach SPEC-plattform § 8.
+Mit der Plattform-Entscheidung gilt die Aufteilung in Produkt-Repo `clubforge` (mit `server/` statt `backend/` und `deploy/` statt `infra/`) und Instanz-Repo der Lemminge (z. B. `cygnusb/lemminge-instanz`) nach SPEC-plattform § 8.
 
 ---
 
