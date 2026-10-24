@@ -18,7 +18,11 @@ from .club_config import Color, Terms
 from .seed_triathlon import GROUPS, PLACES, TEXT_KEYS
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-LongText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+# Seiten (Verhaltensregeln, Info-Seite) dürfen so lang sein wie in der Verwaltung (moderation.RulesUpdate,
+# club_config), alle anderen Textbausteine landen in Nachrichten und bleiben bei deren Grenze.
+LongText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20000)]
+PAGE_TEXTS = ("rules", "info_verein")
+MESSAGE_MAX = 4000
 Key = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9_-]{0,39}$")]
 
 
@@ -102,6 +106,9 @@ class SeedData(_Strict):
         unknown = sorted(set(self.texts) - set(TEXT_KEYS))
         if unknown:
             raise ValueError(f"unbekannte Textbausteine {unknown}; erlaubt: {sorted(TEXT_KEYS)}")
+        long = sorted(k for k, v in self.texts.items() if k not in PAGE_TEXTS and len(v) > MESSAGE_MAX)
+        if long:
+            raise ValueError(f"Textbausteine {long} länger als {MESSAGE_MAX} Zeichen")
         places = set(PLACES) | set(self.places)
         seen: set[str] = set()
         for i, c in enumerate(self.competitions):

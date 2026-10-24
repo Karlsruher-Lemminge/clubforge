@@ -56,6 +56,7 @@ def test_example_in_docs_is_valid():
     ({"competitions": [{"title": "X", "date": "2026-05-01"}, {"title": "X", "date": "2026-05-01"}]}, "doppelt"),
     ({"competitions": [{"title": "X", "date": "2026-13-01"}]}, "competitions.0.date"),
     ({"texts": {"gibtsnicht": "x"}}, "unbekannte Textbausteine ['gibtsnicht']"),
+    ({"texts": {"topic_ttl": "x" * 4001}}, "Textbausteine ['topic_ttl'] länger als 4000 Zeichen"),
     ({"places": {"neu": {"address": "Irgendwo 1"}}}, "neuer Ort 'neu' braucht einen Namen"),
     ({"places": {"hallenbad": {"lat": 49.0}}}, "lat und lon nur zusammen"),
     ({"terms": {"group": {"one": "Team", "other": "Teams", "gender": "x"}}}, "terms.group.gender"),
