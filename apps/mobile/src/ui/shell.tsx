@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBranding, useTerms } from '../clubs/branding';
 import { useClubs } from '../clubs/context';
+import { useConnected } from '../connection';
 import { useAllTerms, useModules } from '../club-config';
 import { useI18n } from '../i18n';
 import { useIsClubAdmin, useUnreadNotifications, useUnreadTotal } from '../data';
@@ -297,18 +298,19 @@ function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t
  */
 function SyncStatus({ t, compact }: { t: Theme; compact?: boolean }) {
   const status = useStatus();
+  const connected = useConnected();
   const { t: tr } = useI18n();
   const { data } = useQuery<{ n: number }>('SELECT count(*) AS n FROM pending_command');
   const pending = data[0]?.n ?? 0;
-  const current = status.connected && status.hasSynced && pending === 0;
-  const label = !status.connected ? tr('nav.offline') : !status.hasSynced ? tr('nav.syncing') : pending > 0 ? tr('nav.sending', { count: pending }) : tr('nav.synced');
+  const current = connected && status.hasSynced && pending === 0;
+  const label = !connected ? tr('nav.offline') : !status.hasSynced ? tr('nav.syncing') : pending > 0 ? tr('nav.sending', { count: pending }) : tr('nav.synced');
   if (current)
     return (
       <Text testID="sync-status" accessibilityLiveRegion="polite" style={styles.srOnly}>
         {label}
       </Text>
     );
-  const dot = <View style={[styles.syncDot, { backgroundColor: !status.connected ? t.signal : t.accent }]} />;
+  const dot = <View style={[styles.syncDot, { backgroundColor: !connected ? t.signal : t.accent }]} />;
   // Auf dem Handy nur der Punkt: der Vereinsname braucht den Platz. Der Text bleibt für Screenreader und Tests im Baum.
   if (compact)
     return (
@@ -370,16 +372,11 @@ function ReloadBanner() {
 function OfflineBanner() {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const status = useStatus();
+  // Kurze Abbrüche und der erste Verbindungsaufbau zählen nicht (useConnected), sonst blinkt der Hinweis
+  const connected = useConnected();
   // Während der Wartung sagt das Wartungs-Banner, warum keine Verbindung besteht
   const maintenance = useMaintenance().kind;
-  // Erst nach dem ersten Verbindungsversuch anzeigen, sonst blinkt der Hinweis beim Start
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setArmed(true), 3000);
-    return () => clearTimeout(id);
-  }, []);
-  if (status.connected || !armed || maintenance === 'active' || maintenance === 'overdue') return null;
+  if (connected || maintenance === 'active' || maintenance === 'overdue') return null;
   return (
     <View testID="offline-banner" accessibilityRole="alert" style={[styles.offline, { backgroundColor: t.surface2 }]}>
       <WifiOff size={16} color={t.muted} strokeWidth={1.8} />

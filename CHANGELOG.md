@@ -6,6 +6,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **„Offline“ ohne Grund:** Die Web-App zeigte alle paar Minuten kurz „offline“, weil der Abgleich bei jeder Erneuerung
+  der Anmeldung neu verbindet. Jetzt erscheint „offline“ erst, wenn die Verbindung länger als 10 Sekunden fehlt, oder
+  sofort, wenn das Gerät selbst kein Netz hat.
+- **Testdaten „triathlon“:** Die Testpersonen sind in vielen Gruppen, und Verhaltensregeln und Info-Seite dürfen in der
+  Datei so lang sein wie in der Verwaltung.
+
 ## [0.4.0] - 2026-10-24
 
 ### Hinzugefügt
