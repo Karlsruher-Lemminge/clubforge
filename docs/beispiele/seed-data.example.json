@@ -1,0 +1,32 @@
+{
+  "club": {"name": "Tri-Team Beispielstadt e. V.", "short_name": "TTB"},
+  "terms": {"group": {"one": "Trainingsgruppe", "other": "Trainingsgruppen", "gender": "f"}},
+  "groups": {
+    "wettkampf": {"name": "Ligateam", "description": "Unsere Mannschaft für die Landesliga. Aufnahme nach Absprache."},
+    "langlauf": {"name": "Nordic und Skilanglauf", "color": "#5aa9c9"},
+    "orga": {"name": "Orgateam Beispielstädter Triathlon"}
+  },
+  "places": {
+    "hallenbad": {"name": "Stadtbad Beispielstadt", "address": "Badstraße 1, 12345 Beispielstadt",
+                  "lat": 49.021, "lon": 8.392},
+    "baggersee": {"name": "Waldsee, Einstieg am Kiosk"},
+    "festplatz": {"name": "Festplatz Beispielstadt", "address": "Am Festplatz, 12345 Beispielstadt",
+                  "lat": 49.004, "lon": 8.411}
+  },
+  "competitions": [
+    {"title": "Landesliga Triathlon – 1. Spieltag", "date": "2027-05-16", "time": "10:00", "duration_min": 300,
+     "location": "Freibad in der Nachbarstadt", "groups": ["wettkampf"], "league": "Landesliga",
+     "description": "Sprintdistanz mit Teamwertung."},
+    {"title": "Beispielstädter Triathlon", "date": "2027-06-20", "time": "09:00", "duration_min": 480,
+     "place": "baggersee", "groups": [], "rides": false, "key": "eigener-triathlon-2027",
+     "description": "Unser eigener Wettkampf. Helferinnen und Helfer gesucht!"},
+    {"title": "Beispielstädter Stadtlauf", "date": "2026-09-20", "time": "10:00", "duration_min": 180,
+     "place": "festplatz", "groups": ["lauf"], "rides": false}
+  ],
+  "replace_competitions": false,
+  "texts": {
+    "info_verein": "Wir sind ein Verein für Triathlon und Ausdauersport in Beispielstadt. Gäste sind zum Schnuppern willkommen.",
+    "rules_contact": "vorstand@example.org",
+    "dept_rad": "Rad und Lauf"
+  }
+}

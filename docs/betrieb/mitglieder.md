@@ -17,7 +17,8 @@
 ## Testpersonen nur im Testbetrieb
 
 Im Testbetrieb (`gen-env.sh <hostname>`) legt `zitadel-bootstrap` sechs fiktive Personen mit `example.org`-Adressen und einem
-gemeinsamen Passwort an, und `seed` füllt die Datenbank mit einem Testverein (400 Mitglieder, 100.000 Nachrichten).
+gemeinsamen Passwort an, und `seed` füllt die Datenbank mit einem Testverein (400 Mitglieder, 100.000 Nachrichten; weitere
+Themen und eigene Daten: [Testdaten](testdaten.md)).
 
 Im Vereinsbetrieb ist beides **aus**:
 
