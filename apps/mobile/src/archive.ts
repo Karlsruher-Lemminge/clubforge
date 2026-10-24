@@ -30,13 +30,26 @@ interface ApiRow {
   groups: { id: string; name: string; color: string | null }[];
 }
 
-/** Ein Termin aus dem Archiv, mit Beschreibung und Zahlen (Zusagen nach 24 Monaten zusammengefasst: dann 0). */
+/**
+ * Ein Termin aus dem Archiv, mit Beschreibung, Zahlen und Teilnehmenden (Zusagen nach 24 Monaten zusammengefasst:
+ * dann leer und 0). Bei „Teilnehmerliste nur für Verantwortliche“ ohne Liste (`participants_hidden`).
+ */
 export interface ArchivedOccurrence extends ApiRow {
   description: string | null;
   cancel_reason: string | null;
   going: number;
   maybe: number;
   guests: number;
+  participants_hidden?: boolean;
+  participants?: {
+    member_id: string;
+    display_name: string | null;
+    avatar_color: string | null;
+    status: string;
+    waitlist_pos: number | null;
+    comment: string | null;
+  }[];
+  guest_list?: { id: string; name: string; note: string | null; host_name: string | null; host_status: string }[];
 }
 
 export type ArchiveState = 'none' | 'loading' | 'ready' | 'offline' | 'error';

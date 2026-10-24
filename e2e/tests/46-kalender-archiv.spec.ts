@@ -5,14 +5,17 @@ import { ownerSql, openApp, PERSONAS } from './helpers';
 /**
  * Ältere Termine online (archive.ts): Vor dem Sync-Fenster (−30 Tage) holt der Kalender die Termine vom Server und hält
  * sie nur im Speicher. Ohne Verbindung sagt ein älterer Monat, dass es die Termine nur online gibt; mit Verbindung
- * erscheint ein Vereinstermin von vor 100 Tagen in der Monatsansicht und öffnet sich zum Nachlesen.
+ * erscheint ein Vereinstermin von vor 100 Tagen in der Monatsansicht und öffnet sich zum Nachlesen, mit Jahr und den
+ * Teilnehmenden. Zurück steht wieder derselbe Monat da.
  */
 const berlin = (d: Date) => d.toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' });
 const monthIndex = (key: string) => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7));
 
 test('Kalender: ältere Termine kommen online, zum Nachlesen, offline mit Hinweis', async ({ browser }) => {
   const stamp = String(Date.now());
-  const [{ id: ada }] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.ada]);
+  const [{ id: ada, name: adaName }] = await ownerSql<{ id: string; name: string }>('SELECT id, display_name AS name FROM member WHERE email = $1', [PERSONAS.ada]);
+  // nicht Mia selbst: eine eigene Zusage holt den Termin aufs Gerät (Stream der Zusagen), dann wäre er nicht im Archiv
+  const [{ id: tom }] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.tom]);
   const start = new Date(Date.now() - 100 * 86_400_000);
   start.setUTCHours(16, 0, 0, 0);
   const local = berlin(start);
@@ -27,6 +30,8 @@ test('Kalender: ältere Termine kommen online, zum Nachlesen, offline mit Hinwei
      VALUES (gen_random_uuid(), $1, $2, $3, $4, false) RETURNING id`,
     [event, local.slice(0, 10), start.toISOString(), new Date(start.getTime() + 90 * 60_000).toISOString()],
   );
+  for (const m of [ada, tom])
+    await ownerSql(`INSERT INTO commitment (id, occurrence_id, member_id, status, set_by) VALUES (gen_random_uuid(), $1, $2, 'going', $2)`, [occ, m]);
   try {
     const { ctx, page } = await openApp(browser, 'mia');
     await page.getByTestId('mode-month').click();
@@ -54,8 +59,17 @@ test('Kalender: ältere Termine kommen online, zum Nachlesen, offline mit Hinwei
     await expect(detail).toContainText(title);
     await expect(detail).toContainText('Fiktiver Rückblick');
     await expect(page.getByTestId('archived-note')).toBeVisible();
+    // das Datum trägt das Jahr, die Liste nennt, wer dabei war (auch vor dem Sync-Fenster)
+    await expect(detail).toContainText(local.slice(0, 4));
+    const people = page.getByTestId('archived-participants');
+    await expect(people.getByText(adaName, { exact: true })).toBeVisible();
+    // zurück: derselbe ältere Monat, nicht der laufende
+    await page.goBack();
+    await expect(page.getByTestId('month-day-list').getByTestId(`occ-${occ}`)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('month-today')).toBeEnabled();
     await ctx.close();
   } finally {
+    await ownerSql('DELETE FROM commitment WHERE occurrence_id = $1', [occ]);
     await ownerSql('DELETE FROM occurrence WHERE event_id = $1', [event]);
     await ownerSql('DELETE FROM event WHERE id = $1', [event]);
   }

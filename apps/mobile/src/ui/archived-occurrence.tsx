@@ -6,14 +6,16 @@
 import { dateLocale, fmtDay, fmtDayLong, fmtTime, localDate, statusLabel } from '@clubforge/core';
 import { View } from 'react-native';
 
-import { useArchivedOccurrence } from '../archive';
+import { type ArchivedOccurrence, useArchivedOccurrence } from '../archive';
 import { useAllTerms } from '../club-config';
 import { eventGroups } from '../data';
 import { useI18n } from '../i18n';
+import { useMe } from '../session';
 import { NotVisibleEvent } from './calendar-groups';
 import { FAMILY, FS } from './fonts';
 import { History, MapPin } from './icons';
-import { Body, EmptyState, GroupChips, Loading, Screen, StatusPill, Tag, Text } from './kit';
+import { PersonRow } from './guests';
+import { Avatar, Body, EmptyState, GroupChips, Loading, Screen, StatusPill, Tag, Text } from './kit';
 import { useTheme } from './theme';
 
 export function ArchivedOccurrenceView({ id }: { id: string }) {
@@ -56,7 +58,7 @@ export function ArchivedOccurrenceView({ id }: { id: string }) {
             {fmtTime(o.start_at, dl)}
           </Text>
           <View style={{ paddingBottom: 2, flexShrink: 1 }}>
-            <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{fmtDayLong(o.start_at, dl)}</Text>
+            <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{fmtDayLong(o.start_at, dl, 'always')}</Text>
             <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{until}</Text>
           </View>
         </View>
@@ -76,7 +78,54 @@ export function ArchivedOccurrenceView({ id }: { id: string }) {
           {o.my_status ? <Tag testID={`archived-status-${o.my_status}`} tone={o.my_status === 'going' ? 'chip' : 'outline'} label={statusLabel(o.my_status, locale)} /> : null}
           {count && !o.cancelled_at ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.goingCount', { count })}</Text> : null}
         </View>
+        {o.cancelled_at ? null : <ArchivedParticipants o={o} />}
       </View>
     </Screen>
+  );
+}
+
+const tone = (s: string) => (s === 'going' ? 'chip' : s === 'maybe' ? 'muted' : s === 'waitlist' ? 'dashed' : 'outline');
+
+/** Teilnehmende wie im Termin auf dem Gerät, ohne Einklappen und Export; verborgen bei „nur für Verantwortliche“. */
+function ArchivedParticipants({ o }: { o: ArchivedOccurrence }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const me = useMe();
+  const people = o.participants ?? [];
+  const guests = o.guest_list ?? [];
+  if (!o.participants_hidden && !people.length) return null;
+  return (
+    <View style={{ gap: 4, marginTop: 8 }}>
+      <Text accessibilityRole="header" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text, minHeight: 32 }}>
+        {o.participants_hidden ? tr('calendar.participants') : tr('calendar.participantsCount', { count: people.length })}
+      </Text>
+      {o.participants_hidden ? (
+        <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('calendar.listHidden')}</Text>
+      ) : (
+        <View testID="archived-participants">
+          {people.map((p) => {
+            const name = p.display_name ?? tr('calendar.formerMember');
+            return (
+              <PersonRow
+                key={p.member_id}
+                avatar={<Avatar id={p.member_id} name={p.display_name} color={p.avatar_color} size={36} />}
+                name={p.member_id === me ? tr('calendar.detail.you', { name }) : name}
+                note={p.comment}
+                trailing={<Tag tone={tone(p.status)} label={p.status === 'waitlist' ? tr('calendar.waitlistPos', { pos: p.waitlist_pos ?? '' }) : statusLabel(p.status, locale)} />}
+              />
+            );
+          })}
+          {guests.map((g) => (
+            <PersonRow
+              key={g.id}
+              avatar={<Avatar name={g.name} size={36} />}
+              name={g.name}
+              note={`${tr('guests.of', { host: g.host_name ?? tr('guests.formerMember') })}${g.host_status === 'waitlist' ? `, ${statusLabel('waitlist', locale)}` : ''}${g.note ? `, ${g.note}` : ''}`}
+              trailing={<Tag tone="outline" label={tr('guests.tag')} />}
+            />
+          ))}
+        </View>
+      )}
+    </View>
   );
 }

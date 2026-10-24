@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dateLocale, statusLabel, systemMessageText, ttlDays, ttlLabel } from './format';
+import { dateLocale, fmtDayLong, statusLabel, systemMessageText, ttlDays, ttlLabel } from './format';
 
 describe('selbstlöschende Nachrichten (F-CHAT-09)', () => {
   it('liest die Frist aus dem Postgres-Interval', () => {
@@ -34,5 +34,15 @@ describe('selbstlöschende Nachrichten (F-CHAT-09)', () => {
     expect(systemMessageText('ttl_changed', '0', 'Du', 'en')).toBe('You have turned off disappearing messages.');
     expect(systemMessageText('ttl_changed', '7', null, 'en')).toBe('Someone has set disappearing messages to 7 days.');
     expect(systemMessageText('ttl_changed', '7', 'Ada', 'en')).toBe('Ada has set disappearing messages to 7 days.');
+  });
+});
+
+describe('Tag mit Jahr', () => {
+  const now = new Date('2026-10-24T10:00:00.000Z');
+  it('nennt das Jahr immer oder nur außerhalb des laufenden', () => {
+    expect(fmtDayLong('2026-08-09T07:00:00.000Z', 'de-DE', 'always', now)).toBe('Sonntag, 9. August 2026');
+    expect(fmtDayLong('2026-08-09T07:00:00.000Z', 'de-DE', 'other', now)).toBe('Sonntag, 9. August');
+    expect(fmtDayLong('2025-10-08T17:30:00.000Z', 'de-DE', 'other', now)).toBe('Mittwoch, 8. Oktober 2025');
+    expect(fmtDayLong('2025-10-08T17:30:00.000Z', 'de-DE')).toBe('Mittwoch, 8. Oktober');
   });
 });

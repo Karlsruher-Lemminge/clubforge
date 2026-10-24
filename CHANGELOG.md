@@ -11,6 +11,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   (`deploy/powersync-compact.sh`); ein neues Gerät lädt nur noch den aktuellen Stand statt aller früheren Änderungen.
   `check.sh` meldet, wenn das länger nicht gelaufen ist.
 
+### Behoben
+- **Ältere Termine zeigen, wer dabei war:** Termine vor dem Abgleich-Zeitraum nennen wieder die Teilnehmenden und
+  Gäste, nicht nur die Zahl. Ist die Teilnehmerliste nur für Verantwortliche, bleibt es wie im Termin bei den Zahlen.
+
 ## [0.4.1] - 2026-10-24
 
 ### Hinzugefügt

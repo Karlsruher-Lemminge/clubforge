@@ -6,8 +6,14 @@ const TZ = 'Europe/Berlin';
 export const fmtDay = (iso: string, locale = 'de-DE') =>
   new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: TZ }).format(new Date(iso));
 
-export const fmtDayLong = (iso: string, locale = 'de-DE') =>
-  new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date(iso));
+/**
+ * „Sonntag, 9. August“; `year`: `always` mit Jahr (Termindetail), `other` nur außerhalb des laufenden Jahres (Listen,
+ * Suche), damit ein Termin aus dem Vorjahr nicht wie einer von diesem aussieht.
+ */
+export const fmtDayLong = (iso: string, locale = 'de-DE', year: 'never' | 'other' | 'always' = 'never', now: Date = new Date()) => {
+  const withYear = year === 'always' || (year === 'other' && localDate(iso).slice(0, 4) !== localDate(now.toISOString()).slice(0, 4));
+  return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}), timeZone: TZ }).format(new Date(iso));
+};
 
 export const fmtTime = (iso: string, locale = 'de-DE') =>
   new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: TZ }).format(new Date(iso));

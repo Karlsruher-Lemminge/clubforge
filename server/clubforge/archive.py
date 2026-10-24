@@ -3,7 +3,7 @@ der Server alle Termine. Kalender (Woche, Monat) und Suchtreffer holen, was davo
 RLS-Kontext der Person wie das Kalender-Abo. Nichts davon kommt in den Sync, das Gerät hält es nur im Speicher.
 
 Zusagen fasst `lifecycle.retention` nach 24 Monaten zusammen (`COMMITMENT_RETENTION`); bei älteren Terminen fehlen
-deshalb `my_status` und die Zahlen.
+deshalb `my_status`, die Zahlen und die Teilnehmenden.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -13,6 +13,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 from sqlalchemy import text
 
+from . import authz
 from .auth import CurrentPrincipal
 from .db import tx
 from .errors import Problem
@@ -35,8 +36,12 @@ def _iso(v: datetime | None) -> str | None:
     return v.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z") if v else None
 
 
+def _plain(r) -> dict:
+    return {k: (str(v) if isinstance(v, UUID) else v) for k, v in r._mapping.items()}
+
+
 def _row(r) -> dict:
-    out = {k: (str(v) if isinstance(v, UUID) else v) for k, v in r._mapping.items()}
+    out = _plain(r)
     for k in ("start_at", "end_at", "cancelled_at"):
         out[k] = _iso(r._mapping[k])
     return out
@@ -75,11 +80,38 @@ def occurrence(occurrence_id: UUID, p: CurrentPrincipal) -> dict:
     with tx(p.member_id) as conn:
         r = conn.execute(text(f"""
             SELECT {COLUMNS}, coalesce(o.description_override, e.description) AS description, o.cancel_reason,
-                   k.going, k.maybe, k.guests
+                   k.going, k.maybe, k.guests, e.participants_visibility = 'responsible' AS restricted
             FROM occurrence o JOIN event e ON e.id = o.event_id
             LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = :m
             CROSS JOIN LATERAL cf_occurrence_counts(o.id) k
             WHERE o.id = :o AND e.deleted_at IS NULL"""), {"m": p.member_id, "o": occurrence_id}).one_or_none()
         if r is None:
             raise Problem(404, "not_found", "Termin nicht gefunden")
-    return _row(r)
+        out = _row(r)
+        del out["restricted"]
+        # Wie im Termin auf dem Gerät (F-RSVP-02): bei „nur Verantwortliche“ ohne Liste. Die RLS ließe dann ohnehin nur
+        # die eigene Zusage durch; die Liste wäre unvollständig statt verborgen.
+        hidden = bool(r.restricted) and not (
+            authz.db_is_responsible(conn, p.member_id, UUID(out["event_id"]))
+            or authz.db_is_occurrence_responsible(conn, p.member_id, occurrence_id))
+        out["participants_hidden"] = hidden
+        out["participants"], out["guest_list"] = ([], []) if hidden else _people(conn, occurrence_id)
+    return out
+
+
+def _people(conn, occurrence_id: UUID) -> tuple[list[dict], list[dict]]:
+    """Zusagen (dabei, vielleicht, Warteliste) und Gäste, sortiert wie im Termin auf dem Gerät (`Q_PARTICIPANTS`)."""
+    people = conn.execute(text("""
+        SELECT c.member_id, m.display_name, m.avatar_color, c.status, c.waitlist_pos, c.comment
+        FROM commitment c LEFT JOIN member m ON m.id = c.member_id
+        WHERE c.occurrence_id = :o AND c.status IN ('going', 'maybe', 'waitlist')
+        ORDER BY CASE c.status WHEN 'going' THEN 0 WHEN 'maybe' THEN 1 ELSE 2 END, c.waitlist_pos, m.display_name"""),
+        {"o": occurrence_id}).all()
+    guests = conn.execute(text("""
+        SELECT g.id, g.name, g.note, m.display_name AS host_name, c.status AS host_status
+        FROM commitment_guest g
+        JOIN commitment c ON c.id = g.commitment_id
+        LEFT JOIN member m ON m.id = g.host_member_id
+        WHERE g.occurrence_id = :o AND c.status IN ('going', 'waitlist')
+        ORDER BY m.display_name, g.pos"""), {"o": occurrence_id}).all()
+    return [_plain(r) for r in people], [_plain(g) for g in guests]
