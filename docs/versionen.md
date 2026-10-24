@@ -83,6 +83,13 @@ Die nativen Apps laufen ab **iOS/iPadOS 16.4** und **Android 10 (API 29)** (SPEC
    `eas build` (Profil siehe `apps/mobile/eas.json`) und Store-Einreichung.
 9. Vereine aktualisieren ihren Server mit `deploy/update.sh` (siehe Betriebshandbuch, [Updates](betrieb/updates.md)).
 
+### Testinstanz zwischen zwei Releases
+
+Für einen Zwischenstand auf einer Testinstanz braucht es weder Tag noch Push: `scripts/ship-image.sh root@<host>` baut
+das Image lokal (für die Architektur des Hosts, ohne Emulation, wenn sie gleich ist) und lädt es per SSH
+(`docker save | docker load`). Der Tag ist `<VERSION>-<commit>`; auf dem Host in `compose.yaml` eintragen und ohne
+`pull` starten. Release-Images (Docker Hub, GHCR, beide Architekturen) entstehen weiter nur über den Tag.
+
 ### Einmalig einzurichten (Registries)
 
 - **Docker Hub**: Repository `cygnusbn/clubforge` (angelegt), Repository-Secret `DOCKERHUB_TOKEN` (Zugriffstoken des Benutzers `cygnusbn`).
