@@ -31,7 +31,8 @@ Wettkampforganisation (auf Anfrage). Zwei Jahre Vorlauf und gut drei Monate vora
   Themen, Direktnachrichten und Termin-Chats, Neuigkeiten und Umfragen über die ganze Zeit. Was älter als 90 Tage ist, liegt
   außerhalb des Sync-Fensters; die App lädt ihn bei Bedarf nach.
 - Die Fälle der Testpersonen (Rechte, Moderation, selbstlöschende Nachrichten …) wie im Standard-Seed, mit Texten des
-  Themas. Das Modul Integrationen bleibt aus. Anhänge des Themas entstehen nur mit S3.
+  Themas. Anders als dort ist jede Testperson in sechs bis zehn Gruppen, damit eine Vorführung volle Kanäle und Kalender
+  zeigt. Das Modul Integrationen bleibt aus. Anhänge des Themas entstehen nur mit S3.
 
 Der Lauf dauert gut eine Minute. Danach rechnet der Worker die Serien bis zum Saisonende voraus und baut den Suchindex.
 

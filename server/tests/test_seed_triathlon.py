@@ -11,6 +11,7 @@ import psycopg
 import pytest
 
 from clubforge import seed_triathlon as tri
+from clubforge.seed import PERSONAS
 from clubforge.config import settings
 
 ADMIN_PW = os.environ.get("CF_ADMIN_DB_PASSWORD")
@@ -62,15 +63,19 @@ def test_groups_and_members(db):
     assert one(db, "SELECT visibility FROM rudel WHERE slug = 'vorstand'") == "private"
     assert 150 <= one(db, "SELECT count(*) FROM member") <= 250
     assert one(db, "SELECT count(*) FROM member WHERE email NOT LIKE '%%@example.org'") == 0
-    # Testpersonen wie im Standard-Seed: Onboarding erledigt, Regeln bestätigt, Pia nur in der Kasse
+    # Testpersonen: Onboarding erledigt, Regeln bestätigt, jede in vielen Gruppen (Vorführung)
     assert one(db, "SELECT count(*) FROM member m LEFT JOIN member_setting s ON s.member_id = m.id "
                    "WHERE s.onboarded_at IS NULL") == 0
     assert one(db, "SELECT count(*) FROM member m WHERE NOT EXISTS (SELECT 1 FROM rules_acceptance a "
                    "WHERE a.member_id = m.id)") == 0
-    pia = {r[0] for r in db.execute("""SELECT r.slug FROM rudel_membership rm JOIN rudel r ON r.id = rm.rudel_id
-                                       JOIN member m ON m.id = rm.member_id
-                                       WHERE m.email = 'pia.privat@example.org'""")}
-    assert pia == {"alle", "kasse"}
+    groups = {r[0]: r[1] for r in db.execute("""SELECT m.email, array_agg(r.slug) FROM rudel_membership rm
+                                                JOIN rudel r ON r.id = rm.rudel_id JOIN member m ON m.id = rm.member_id
+                                                WHERE m.email IN (SELECT unnest(%s::text[])) GROUP BY m.email""",
+                                             [[e for e, _, _ in PERSONAS.values()]])}
+    assert set(groups) == {e for e, _, _ in PERSONAS.values()}
+    assert all(len(g) >= 6 for g in groups.values()), groups
+    # Beitrittsanfragen der Fixtures: Eva offen, Ole abgelehnt, also beide nicht in „wettkampf“
+    assert "wettkampf" not in groups[PERSONAS["eva"][0]] and "wettkampf" not in groups[PERSONAS["ole"][0]]
 
 
 def test_two_years_of_trainings(db):

@@ -324,10 +324,15 @@ NEWS_TEXTS = {
 TEXT_KEYS = (*FIXTURE_TEXT, "info_verein", "rules")
 TEXT: dict[str, str] = {**FIXTURE_TEXT, "info_verein": T.INFO_PAGES[0]["body"], "rules": T.RULES}
 
-# Persona-Mitgliedschaften wie im Standard-Seed (Tests und E2E rechnen damit), dazu Mias weitere Gruppen
-PERSONA_GROUPS = {"ada": ["kasse", "wettkampf"], "tom": ["schwimmen", "lauf", "wettkampf"],
+# Persona-Mitgliedschaften: die des Standard-Seeds, dazu viele weitere Gruppen, damit eine Vorführung mit jeder
+# Testperson volle Kanäle und Kalender zeigt. Eva und Ole nicht in „wettkampf“: Ihre Beitrittsanfragen (offen bzw.
+# abgelehnt) aus den Fixtures von seed.py setzen das voraus.
+PERSONA_GROUPS = {"ada": ["kasse", "wettkampf", "vorstand", "orga", "presse", "schwimmen", "rad", "lauf", "triathlon"],
+                  "tom": ["schwimmen", "lauf", "wettkampf", "rad", "triathlon", "freiwasser", "athletik", "trainer"],
                   "mia": ["schwimmen", "rad", "lauf", "triathlon", "freiwasser", "athletik", "langlauf"],
-                  "pia": ["kasse"], "ole": ["schwimmen", "rad"], "eva": []}
+                  "pia": ["kasse", "schwimmen", "rad", "lauf", "triathlon", "langlauf", "athletik"],
+                  "ole": ["schwimmen", "rad", "lauf", "triathlon", "freiwasser", "langlauf"],
+                  "eva": ["schwimmen", "lauf", "triathlon", "athletik", "langlauf"]}
 PERSONA_ACTIVITY = {"ada": 0.3, "tom": 0.75, "mia": 0.5, "pia": 0.15, "ole": 0.35, "eva": 0.1}
 # Profile der übrigen Mitglieder: Gewicht, feste Gruppen, weitere Gruppen mit Wahrscheinlichkeit
 PROFILES = [
