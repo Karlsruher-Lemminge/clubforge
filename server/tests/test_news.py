@@ -389,8 +389,9 @@ def test_search_finds_only_visible_news(client, owner):
         assert r.status_code == 200, r.text
         return {h["id"] for h in r.json()["hits"] if h["type"] == "news"}
 
-    assert hits(PIA) == {str(nid)}  # im privaten Rudel „Kasse“
-    assert hits(MIA) == set()
+    # Nur diese Neuigkeit zählt: Mit Embedding-Dienst kommen ähnliche Neuigkeiten anderer Tests („Pytest-…“) dazu
+    assert str(nid) in hits(PIA)  # im privaten Rudel „Kasse“
+    assert str(nid) not in hits(MIA)
 
 
 def test_plain_text():
