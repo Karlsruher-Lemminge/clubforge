@@ -799,7 +799,8 @@
     "noEmail": "no address",
     "rejection": {
       "not_member": "no active member with this address",
-      "member_conflict": "address matches several members"
+      "member_conflict": "address matches several members",
+      "identity_conflict": "member already has a different sign-in"
     },
     "assign": "Map",
     "searchMember": "Search {member}",

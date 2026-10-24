@@ -501,7 +501,7 @@ function RunReport({ run }: { run: SyncRun }) {
 }
 
 function rejectionText(detail: string | null | undefined, tr: Tr): string {
-  if (detail === 'not_member' || detail === 'member_conflict') return tr(`admin.ms.rejection.${detail}`);
+  if (detail === 'not_member' || detail === 'member_conflict' || detail === 'identity_conflict') return tr(`admin.ms.rejection.${detail}`);
   return detail ?? '';
 }
 
@@ -511,7 +511,10 @@ function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; o
   const M = useAllTerms().member;
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [member, setMember] = useState<{ id: string; name: string } | null>(null);
+  // Schon mit anderer Anmeldung verknüpft (#3): Das Mitglied steht fest, die Zuordnung ist vorgewählt
+  const [member, setMember] = useState<{ id: string; name: string } | null>(
+    c.detail === 'identity_conflict' && c.members.length === 1 ? { id: c.members[0].id, name: c.members[0].name } : null,
+  );
   const [reason, setReason] = useState('');
   const { data: found } = useMemberSearch(search.trim());
   const detail = c.kind === 'login_rejected' ? `${c.email ?? tr('admin.ms.noEmail')}: ${rejectionText(c.detail, tr)}` : (c.detail ?? '');

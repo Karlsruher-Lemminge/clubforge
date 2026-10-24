@@ -799,7 +799,8 @@
     "noEmail": "ohne Adresse",
     "rejection": {
       "not_member": "kein aktives Mitglied mit dieser Adresse",
-      "member_conflict": "Adresse passt auf mehrere Mitglieder"
+      "member_conflict": "Adresse passt auf mehrere Mitglieder",
+      "identity_conflict": "Mitglied hat schon eine andere Anmeldung"
     },
     "assign": "Zuordnen",
     "searchMember": "{member} suchen",

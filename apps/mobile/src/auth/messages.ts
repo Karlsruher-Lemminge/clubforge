@@ -16,6 +16,7 @@ export interface LoginError {
 const LOGIN_CODES = [
   'not_member',
   'member_conflict',
+  'identity_conflict',
   'email_not_verified',
   'invalid_state',
   'oidc_error',

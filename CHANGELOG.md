@@ -14,6 +14,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   letzten 14 Tage als schmale Karte; ein Tipp öffnet sie, „Alle N“ die Neuigkeiten der Gruppe. Weggeklickt bleibt sie
   auf diesem Gerät weg, die nächste Neuigkeit erscheint wieder.
 
+### Behoben
+- **Anmeldung mit neuer Identität:** Ist das Mitglied schon mit einer anderen Anmeldung verknüpft, sagt die App das
+  jetzt („Für dein Mitgliedskonto ist schon eine andere Anmeldung hinterlegt“) statt fälschlich „Diese Adresse gehört
+  zu mehreren Mitgliedern“. In Verwaltung › Mitgliederquelle steht der Grund dabei, und „Zuordnen“ hat das Mitglied
+  schon ausgewählt (#3).
+
 ### Geändert
 - **Datenschutz:** Das Protokoll der Ereignisse (wer wann was geändert hat, Grundlage für Benachrichtigungen und
   Integrationen) wird nach 13 Monaten gelöscht, sobald der Worker es verarbeitet hat. Die Datenschutzseite nennt die

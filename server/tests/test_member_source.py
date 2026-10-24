@@ -621,11 +621,12 @@ def test_second_identity_by_address_is_rejected(owner, cleanup_login):
     assert match_member({"sub": known, "email": addr, "email_verified": True}) == mid
     with pytest.raises(Problem) as e:
         match_member({"sub": sub, "email": addr, "email_verified": True})
-    assert e.value.code == "member_conflict"
+    # eigener Code (#3): nicht „Adresse passt auf mehrere Mitglieder“, das wäre hier falsch
+    assert e.value.code == "identity_conflict"
     with owner.connect() as c:
-        row = c.execute(text("""SELECT member_ids, resolved_at FROM sync_conflict
+        row = c.execute(text("""SELECT member_ids, resolved_at, detail FROM sync_conflict
                                 WHERE kind = 'login_rejected' AND key = :s"""), {"s": sub}).one()
-        assert row == ([mid], None)
+        assert row == ([mid], None, "identity_conflict")
         assert c.execute(text("SELECT zitadel_sub FROM member WHERE id = :m"), {"m": mid}).scalar() == known
     with owner.begin() as c:
         c.execute(text("INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES (:s, :m, :a)"),

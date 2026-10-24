@@ -120,7 +120,7 @@ def match_member(claims: dict) -> UUID:
         elif rows[0].by_email and rows[0].zitadel_sub is not None and rows[0].zitadel_sub != sub:
             # zweite Identität nur über die Adresse (M2): nicht still übernehmen; Admins ordnen sie bei Bedarf über
             # identity_override zu
-            problem = Problem(409, "member_conflict", "Für dieses Mitglied ist schon eine andere Anmeldung hinterlegt")
+            problem = Problem(409, "identity_conflict", "Für dieses Mitglied ist schon eine andere Anmeldung hinterlegt")
         if problem is None:
             m = rows[0]
             blocked = conn.execute(text("SELECT app_blocked_at FROM member WHERE id = :id"), {"id": m.id}).scalar()
@@ -308,7 +308,7 @@ def auth_config() -> AuthConfigOut:
 # Codes, die die App-Seite /anmelden kennt (apps/mobile/src/auth/messages.ts).
 # Nur der Code steht in der URL, nie Freitext.
 LOGIN_ERRORS = frozenset({
-    "not_member", "member_conflict", "email_not_verified", "invalid_state", "oidc_error",
+    "not_member", "member_conflict", "identity_conflict", "email_not_verified", "invalid_state", "oidc_error",
     "token_exchange_failed", "invalid_id_token", "server_unavailable", "app_blocked",
 })
 
