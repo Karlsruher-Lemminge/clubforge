@@ -3,17 +3,17 @@
     "name": "Clubforge",
     "slug": "clubforge",
     "scheme": "org.clubforge.app",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "org.clubforge.app",
       "supportsTablet": true,
-      "buildNumber": "300"
+      "buildNumber": "400"
     },
     "android": {
       "package": "org.clubforge.app",
-      "versionCode": 300
+      "versionCode": 400
     },
     "web": {
       "bundler": "metro",

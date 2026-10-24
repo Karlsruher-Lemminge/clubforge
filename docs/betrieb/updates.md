@@ -46,6 +46,21 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
+## Von 0.3.0 auf 0.4.0
+
+Ein normales `update.sh --version 0.4.0`. Vorher lesen:
+
+- **Migrationen** `0039` (Bearbeitungsverlauf für die Moderation), `0040` (Hinweis, wenn eine Zusage nicht geklappt hat)
+  und `0041` (Neuindizierung der Suche). Alle rein ergänzend, die Sync-Konfiguration bleibt gleich; ältere Apps arbeiten
+  weiter.
+- **Datenschutzseite**: Anschrift, Kontakt und Links pflegt jetzt Verwaltung › „Datenschutz und Impressum“.
+  `CF_PRIVACY_CONTACT`, `CF_CLUB_ADDRESS` und `CF_LEGAL_*` aus `.env` gelten nur noch, bis dort etwas gespeichert ist.
+- **Protokoll der Ereignisse**: Einträge, die älter als 13 Monate und verarbeitet sind, löscht der Worker ab jetzt.
+- **Web-App-Manifest**: Die API liest dafür `branding/` mit (nur lesend); die App-Symbole kommen aus dem ersten Rasterbild
+  unter Favicon und Logos.
+- **Hostnamen** lassen sich jetzt ohne neues Zitadel ändern ([Fehlerbehebung](fehlerbehebung.md#hostnamen-nachträglich-ändern)).
+- Native Apps brauchen einen neuen Build; sie laufen ab iOS/iPadOS 16.4 und Android 10.
+
 ## Von 0.2.4 auf 0.3.0
 
 Ein normales `update.sh --version 0.3.0`. Vorher lesen:
