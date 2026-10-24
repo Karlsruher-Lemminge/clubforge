@@ -78,7 +78,7 @@ SPORT_GROUPS = ("schwimmen", "rad", "lauf", "triathlon", "freiwasser", "langlauf
 @dataclass(frozen=True)
 class Place:
     name: str
-    address: str
+    address: str | None
     lat: float | None
     lon: float | None
 
@@ -356,7 +356,7 @@ def configure(data) -> None:
         GROUPS[key] = replace(GROUPS[key], **{k: v for k, v in g.model_dump().items() if v is not None})
     for key, p in data.places.items():
         values = {k: v for k, v in p.model_dump().items() if v is not None}
-        base = PLACES.get(key) or Place(p.name, "", None, None)
+        base = PLACES.get(key) or Place(p.name, None, None, None)
         PLACES[key] = replace(base, **values)
     TEXT.update(data.texts)
     for k in ("place_1", "place_2"):

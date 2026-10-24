@@ -62,7 +62,7 @@ Passt die Datei nicht, bricht der Seed vor dem ersten Schreiben ab und nennt Dat
 
 ```
 /seed-data.json: passt nicht zum Format (docs/betrieb/testdaten.md)
-  competitions.0.date: Input should be a valid date or datetime, input is too short
+  competitions.0.date: Input should be a valid date or datetime, month value is outside expected range of 1-12
 ```
 
 ## Ausrollen auf eine Testinstanz
