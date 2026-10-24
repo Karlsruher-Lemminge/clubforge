@@ -6,7 +6,7 @@
  * die volle Breite, Titel halbfett, Auszug gedämpft, unten Verfasser, Tag, Reaktionen und Kommentare. „Wichtig“ hebt die
  * ganze Karte mit dem Signalton hervor. Die Karte steht so in Kalender, Gruppenseite und „Alle Neuigkeiten“.
  */
-import { dateLocale, fmtDay, fmtTime, type Locale, markdownToPlain, setNewsReaction, translate } from '@clubforge/core';
+import { dateLocale, fmtDay, fmtTerms, fmtTime, type Locale, markdownToPlain, setNewsReaction, translate } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
@@ -14,15 +14,16 @@ import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useNewsThumb } from '../attachment-context';
-import { useMyRudel } from '../data';
+import { useTerms } from '../clubs/branding';
+import { useDismissed, useMyRudel } from '../data';
 import { useI18n } from '../i18n';
 import { activeLocale } from '../locale-active';
 import { type NewsRow, useNewsFeed, useNewsHome, useNewsTargets } from '../news';
 import { useMe } from '../session';
 import { Photo } from './attachments';
 import { FS } from './fonts';
-import { type IconType, MessageCircle } from './icons';
-import { Button, EmptyState, Section, Text } from './kit';
+import { type IconType, MessageCircle, Newspaper, X } from './icons';
+import { Button, EmptyState, IconButton, Section, Text } from './kit';
 import { accentText, focusRing, RADIUS, useTheme } from './theme';
 
 const Pin = L.Pin as unknown as IconType;
@@ -213,6 +214,61 @@ export function NewsSection() {
   );
 }
 
+const CHANNEL_CARD_DAYS = 14;
+
+/**
+ * Kanal einer Gruppe (F-RUD-02 AK3): die angeheftete oder neueste Neuigkeit an die Gruppe der letzten 14 Tage als
+ * schmale Karte über dem Chat. Wegklicken gilt je Neuigkeit und nur auf dem Gerät (`dismissed_banner`).
+ */
+export function ChannelNews({ rudelId }: { rudelId: string }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const g = useTerms();
+  const db = usePowerSync();
+  const { data } = useNewsFeed(rudelId);
+  const dismissed = useDismissed();
+  const since = Date.now() - CHANNEL_CARD_DAYS * 86_400_000;
+  const recent = data.filter((n) => n.pinned || Date.parse(n.published_at ?? '') >= since);
+  const n = recent.find((x) => !dismissed.has(`news:${x.id}`));
+  if (!n) return null;
+  const preview = markdownToPlain(n.body);
+  const hide = () => void db.execute('INSERT OR REPLACE INTO dismissed_banner (id, dismissed_at) VALUES (?, ?)', [`news:${n.id}`, new Date().toISOString()]);
+  return (
+    <View testID="channel-news" style={[styles.channel, { backgroundColor: t.surface, borderColor: n.important ? t.signal : t.divider }]}>
+      <Pressable
+        testID={`channel-news-${n.id}`}
+        accessibilityRole="button"
+        onPress={() => router.push(`/neuigkeiten/${n.id}`)}
+        style={(s) => [{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 10 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.85 }]}
+      >
+        <Newspaper size={18} color={n.important ? t.signal : accentText(t)} strokeWidth={2} />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
+            {n.pinned ? `${tr('news.pinned')}, ` : ''}
+            {fmtTerms(tr('news.channelCard'), g)}, {fmtDay(n.published_at ?? n.created_at, locale)}
+          </Text>
+          <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+            {n.title}
+          </Text>
+          {preview ? (
+            <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
+              {preview}
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
+      <View style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <IconButton testID="channel-news-hide" icon={X} size={18} label={tr('news.channelHide')} onPress={hide} />
+        {data.length > 1 ? (
+          <Pressable testID="channel-news-all" accessibilityRole="link" onPress={() => router.push(`/neuigkeiten?rudel=${rudelId}`)} hitSlop={8}>
+            <Text style={{ fontSize: FS.sm, fontWeight: '700', color: accentText(t) }}>{tr('news.channelMore', { count: data.length })}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 /** Rudel-Seite: Neuigkeiten an dieses Rudel und „Neuigkeit schreiben“ für Berechtigte. */
 export function RudelNews({ rudelId }: { rudelId: string }) {
   const { t: tr } = useI18n();
@@ -293,5 +349,6 @@ const styles = StyleSheet.create({
   foot: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   draft: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed' },
+  channel: { flexDirection: 'row', gap: 10, marginHorizontal: 12, marginTop: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1 },
   reaction: { minHeight: 44, minWidth: 52, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

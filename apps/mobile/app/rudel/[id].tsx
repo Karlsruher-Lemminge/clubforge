@@ -68,7 +68,7 @@ import {
   Text,
   TextField,
 } from '../../src/ui/kit';
-import { RudelNews } from '../../src/ui/news';
+import { ChannelNews, RudelNews } from '../../src/ui/news';
 import { ReportQueue } from '../../src/ui/report-queue';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, iconEmoji, PALETTE, VISIBILITY } from '../../src/ui/rudel-meta';
@@ -122,6 +122,7 @@ export default function RudelPage() {
       <GroupBand rudel={rudel} archived={archived} member={member} />
       <TabBar value={active} onChange={setTab} options={tabs} />
 
+      {active === 'kanal' && member ? <ChannelNews rudelId={rudel.id} /> : null}
       {active === 'kanal' && member ? <Chat conversationId={rudel.conversation_id} /> : null}
       {active === 'themen' && member ? <TopicsTab rudel={rudel} archived={archived} /> : null}
       {active === 'mitglieder' ? <MembersTab rudel={rudel} member={member} canManage={canManage && !archived} /> : null}

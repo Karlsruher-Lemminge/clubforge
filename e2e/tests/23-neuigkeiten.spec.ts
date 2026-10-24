@@ -44,5 +44,22 @@ test('Neuigkeiten: Tom schreibt an sein Rudel, Mia sieht sie auf der Startseite 
   await mia.page.getByTestId('news-react-🎉').click();
   await expect(mia.page.getByTestId('news-react-🎉')).toHaveText('🎉');
   await expect(tom.page.getByTestId('news-react-🎉')).toHaveText('🎉', { timeout: 60_000 });
+
+  // Im Kanal der Gruppe steht sie als Karte über dem Chat (F-RUD-02 AK3); Angeheftete gehen vor, darum erst wegklicken
+  const newsId = new URL(mia.page.url()).pathname.split('/').pop()!;
+  await mia.page.goto(`/rudel/${schwimmen}`);
+  await expect(mia.page.getByTestId('composer')).toBeVisible({ timeout: 30_000 });
+  const ours = mia.page.getByTestId(`channel-news-${newsId}`);
+  for (let i = 0; i < 5; i++) {
+    await expect(mia.page.getByTestId('channel-news')).toBeVisible();
+    if (await ours.isVisible()) break;
+    await mia.page.getByTestId('channel-news-hide').click();
+  }
+  await expect(ours).toContainText(title);
+  await mia.page.getByTestId('channel-news-hide').click();
+  await expect(ours).toHaveCount(0);
+  await mia.page.reload();
+  await expect(mia.page.getByTestId('composer')).toBeVisible({ timeout: 30_000 });
+  await expect(ours).toHaveCount(0);
   for (const s of [tom, mia]) await s.ctx.close();
 });

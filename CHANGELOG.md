@@ -10,6 +10,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Bearbeitungsverlauf für die Moderation:** Wer eine gemeldete Nachricht prüft, sieht unter „Frühere Fassungen“ jeden
   Stand vor einer Bearbeitung mit Zeitpunkt. Sonst sieht ihn niemand, auch nicht die Person selbst; im Datenexport stehen
   die eigenen früheren Fassungen. Gelöscht wird er mit der Nachricht, bei gelöschten Nachrichten nach 30 Tagen.
+- **Neuigkeiten im Kanal der Gruppe:** Über dem Chat steht die angeheftete oder neueste Neuigkeit an die Gruppe der
+  letzten 14 Tage als schmale Karte; ein Tipp öffnet sie, „Alle N“ die Neuigkeiten der Gruppe. Weggeklickt bleibt sie
+  auf diesem Gerät weg, die nächste Neuigkeit erscheint wieder.
 
 ### Geändert
 - **Datenschutz:** Das Protokoll der Ereignisse (wer wann was geändert hat, Grundlage für Benachrichtigungen und
