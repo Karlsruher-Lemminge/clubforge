@@ -343,7 +343,8 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 - Moderation (Migration `0021`): `report` geht nur an die meldende Person (Stream `me`, ohne Entscheidungsdetails und
   ohne `snapshot`); Warteschlange und Prüfansicht laufen über REST (`moderation.py`). Prüfende sehen gemeldete Inhalte, die
   sie sonst nicht sehen dürfen, **nur** über die DEFINER-Funktionen `cf_reported_message`/`cf_moderate_*`, die `cf_reviews`
-  selbst prüfen; RLS auf `message` bleibt unverändert. Meldeziele: `message` (auch Umfragen und Kommentare zu
+  selbst prüfen; RLS auf `message` bleibt unverändert. Frühere Fassungen bearbeiteter Nachrichten (`message_edit`, `0039`) schreibt
+  ein Trigger, lesen nur Prüfende über `cf_reported_message_edits`. Meldeziele: `message` (auch Umfragen und Kommentare zu
   Neuigkeiten), `member_profile`, `news_post` (Entfernen = zurückziehen und leeren, `cf_moderate_news`). Neues Meldeziel:
   Eintrag in `moderation.TARGETS` plus Zeile in `report_target_type`. Schreiben prüft `conduct.check_can_write` (Schreibsperre, Verhaltensregeln) in
   `chats._check_can_post`; gibt es `club_rules`, braucht jede schreibende Person eine `rules_acceptance` der aktuellen

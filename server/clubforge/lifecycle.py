@@ -144,6 +144,8 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
             conn.execute(text("UPDATE notification_delivery SET body = NULL, updated_at = now() "
                               "WHERE message_id = ANY(:i)"), {"i": ids})
         out["messages_erased"] = len(ids)
+        conn.execute(text("""DELETE FROM message_edit e USING message m WHERE m.id = e.message_id
+                             AND m.author_id = :m"""), {"m": member_id})
         # eigene Umfragen gehen mit der Nachricht (Trigger cf_trg_message_poll); eigene Optionen in fremden Umfragen
         # verlieren den Text, die Stimmen der anderen darauf bleiben
         conn.execute(text("UPDATE poll_option SET label = '' WHERE added_by = :m AND label <> ''"), {"m": member_id})
@@ -318,7 +320,9 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         WHERE c.member_id = :member_id ORDER BY o.start_at""", **m)
     files["nachrichten.json"] = _rows(conn, """
         SELECT msg.id, msg.conversation_id, c.kind AS unterhaltung, msg.body, msg.reply_to_id,
-               msg.created_at, msg.edited_at, msg.deleted_at
+               msg.created_at, msg.edited_at, msg.deleted_at,
+               (SELECT coalesce(json_agg(json_build_object('text', e.old_body, 'bis', e.at) ORDER BY e.at), '[]')
+                FROM message_edit e WHERE e.message_id = msg.id) AS fruehere_fassungen
         FROM message msg JOIN conversation c ON c.id = msg.conversation_id
         WHERE msg.author_id = :member_id ORDER BY msg.created_at""", **m)
     files["reaktionen.json"] = {
@@ -389,7 +393,7 @@ Erstellt am {at} für {name}. Die Dateien sind JSON (UTF-8):
 
 profil.json         Stammdaten, Adressen, Profilfelder, Verlauf der Freigaben, Abteilungen, Rollen, Rudel
 zusagen.json        Zusagen zu Terminen, mit Gästen
-nachrichten.json    selbst geschriebene Nachrichten
+nachrichten.json    selbst geschriebene Nachrichten, mit früheren Fassungen bearbeiteter Nachrichten
 reaktionen.json     eigene Reaktionen
 umfragen.json       eigene Stimmen
 mitfahrten.json     angebotene Fahrten und Mitfahrten

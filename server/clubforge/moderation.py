@@ -582,6 +582,8 @@ def review(rid: UUID, p: CurrentPrincipal) -> dict:
                 current = {"body": m.body if m.deleted_at is None else (m.deleted_body or ""),
                            "edited_at": chats._iso(m.edited_at), "deleted_at": chats._iso(m.deleted_at),
                            "moderation_state": m.moderation_state,
+                           "edits": [{"body": e.old_body, "at": chats._iso(e.at)} for e in conn.execute(
+                               text("SELECT * FROM cf_reported_message_edits(:r)"), {"r": rid})],
                            "attachments": [_attachment_view(a) for a in conn.execute(
                                text("SELECT * FROM cf_reported_attachments(:r)"), {"r": rid})]}
                 if rep.snapshot.get("conversation_kind") != "dm":

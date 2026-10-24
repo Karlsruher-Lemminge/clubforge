@@ -109,6 +109,9 @@ def refresh_windows() -> None:
         # gelöschte Nachrichten: Text nach 30 Tagen endgültig entfernen (F-CHAT-03 AK6)
         conn.execute(text("""UPDATE message SET deleted_body = NULL WHERE deleted_body IS NOT NULL
                              AND deleted_at < now() - interval '30 days'"""))
+        # Bearbeitungsverlauf (0039) gelöschter und entfernter Nachrichten mit derselben Frist
+        conn.execute(text("""DELETE FROM message_edit e USING message m WHERE m.id = e.message_id
+                             AND m.deleted_at < now() - interval '30 days'"""))
         conn.execute(text("""UPDATE notification SET in_window = false, updated_at = now()
                              WHERE in_window AND created_at < now() - interval '90 days'"""))
         # Gästenamen 3 Monate nach dem Termin entfernen (SPEC.md § 10); die Zahl der Gäste bleibt

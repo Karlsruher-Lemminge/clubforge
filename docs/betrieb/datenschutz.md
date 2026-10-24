@@ -92,6 +92,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt; danach nimmt der Server keine Zusagen mehr an (`retention_expired`) | `lifecycle.retention`, `commitment.set` |
 | Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
 | Gelöschte Nachrichten (vorgehaltener Text) | 30 Tage | `worker.refresh_windows` |
+| Frühere Fassungen bearbeiteter Nachrichten (`message_edit`, nur für Prüfende einer Meldung lesbar) | mit der Nachricht; gelöschte und entfernte Nachrichten 30 Tage; bei der Anonymisierung mit dem Wunsch „ohne Inhalt“ sofort | Fremdschlüssel, `worker.refresh_windows`, `lifecycle.anonymize_due` |
 | Vektoren der semantischen Suche | mit dem Inhalt (gelöscht, abgelaufen, abgesagt, von der Moderation geprüft oder entfernt) | `embeddings.process_once` (Worker) bzw. Fremdschlüssel |
 | Selbstlöschende Nachrichten | spätestens 1 Stunde nach Ablauf; **in Backups bis zu 30 Tage länger** | `worker.expire_messages` |
 | Meldungen | 12 Monate nach Abschluss | `moderation.housekeeping` (mit der Moderation) |

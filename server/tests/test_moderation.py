@@ -17,7 +17,7 @@ from clubforge.ids import stable, uuid7
 from clubforge.moderation import escalate_reports, housekeeping, report_id
 from clubforge.news import publish_due
 from clubforge.notify_model import APP_BLOCKED_TAG
-from clubforge.worker import expire_messages
+from clubforge.worker import expire_messages, refresh_windows
 
 from .conftest import PERSONAS, POWERSYNC, token_for, without_seed
 from .syncclient import sync_until
@@ -304,6 +304,34 @@ def test_review_only_for_the_responsible(client, world):
     v = get(client, ADA, f"/reports/{drid}").json()
     assert (v["current"]["body"], v["context"]) == ("Pytest-DM gemeldet", [])
     assert get(client, TOM, f"/reports/{drid}").status_code == 404
+
+
+def test_review_shows_edit_history(client, owner, api_engine, world):
+    """F-CHAT-03 AK5, F-CHAT-08: Prüfende sehen frühere Fassungen; sonst niemand, auch nicht die Person selbst. Der
+    Verlauf geht mit dem Löschen nach 30 Tagen und mit der Nachricht."""
+    x = MEMBERS["x"]
+    target = post(client, x, world["channel"], "Pytest-Fassung 1")
+    ok(cmd(client, x, "message.edit", {"id": str(target), "body": "Pytest-Fassung 2"}))
+    ok(cmd(client, x, "message.edit", {"id": str(target), "body": "Pytest-Fassung 3"}))
+    rid = reported(client, MEMBERS["b"], target)  # "d" schöpft in test_daily_limit das Tageslimit aus
+    v = get(client, TOM, f"/reports/{rid}").json()["current"]
+    assert v["body"] == "Pytest-Fassung 3"
+    assert [e["body"] for e in v["edits"]] == ["Pytest-Fassung 1", "Pytest-Fassung 2"]
+    assert all(e["at"].endswith("Z") for e in v["edits"])
+    with api_engine.begin() as c:  # RLS ohne Policy: weder die Person selbst noch andere lesen den Verlauf direkt
+        for who in (x, TOM):
+            c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(who)})
+            assert c.execute(text("SELECT count(*) FROM message_edit WHERE message_id = :t"),
+                             {"t": target}).scalar_one() == 0
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(x)})
+        assert c.execute(text("SELECT count(*) FROM cf_reported_message_edits(:r)"), {"r": rid}).scalar_one() == 0
+    # Entfernen durch die Moderation ist keine Bearbeitung; nach 30 Tagen räumt der Worker den Verlauf mit dem Text ab
+    ok(decide(client, TOM, rid, remove={"reason": "Pytest-Verlauf"}))
+    assert one(owner, "SELECT count(*) AS n FROM message_edit WHERE message_id = :t", t=target).n == 2
+    with owner.begin() as c:
+        c.execute(text("UPDATE message SET deleted_at = now() - interval '31 days' WHERE id = :t"), {"t": target})
+    refresh_windows()
+    assert one(owner, "SELECT count(*) AS n FROM message_edit WHERE message_id = :t", t=target).n == 0
 
 
 def test_reported_person_never_reviews(client, owner, api_engine, world):

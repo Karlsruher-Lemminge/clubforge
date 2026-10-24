@@ -6,6 +6,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Bearbeitungsverlauf für die Moderation:** Wer eine gemeldete Nachricht prüft, sieht unter „Frühere Fassungen“ jeden
+  Stand vor einer Bearbeitung mit Zeitpunkt. Sonst sieht ihn niemand, auch nicht die Person selbst; im Datenexport stehen
+  die eigenen früheren Fassungen. Gelöscht wird er mit der Nachricht, bei gelöschten Nachrichten nach 30 Tagen.
+
 ### Geändert
 - **Datenschutz:** Das Protokoll der Ereignisse (wer wann was geändert hat, Grundlage für Benachrichtigungen und
   Integrationen) wird nach 13 Monaten gelöscht, sobald der Worker es verarbeitet hat. Die Datenschutzseite nennt die

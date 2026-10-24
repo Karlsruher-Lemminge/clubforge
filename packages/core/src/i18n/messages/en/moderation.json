@@ -93,6 +93,8 @@
   "openFile": "Open file",
   "fileUnavailable": "The file is not available right now.",
   "editedSuffix": " · edited {when}",
+  "history": "Earlier versions",
+  "historyItem": "Until {when}",
   "poll": "Poll",
   "removedCopy": {
     "message": "The message was removed or withdrawn. You are seeing the copy from the report.",

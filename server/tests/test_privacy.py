@@ -363,6 +363,9 @@ def test_anonymize_with_erase_request_deletes_message_contents(owner, monkeypatc
                       {"id": mids[-1], "c": stable("channel", SCHWIMMEN), "m": mid, "b": body})
         live = attach(c, mid, "message", mids[0])
         gone = attach(c, mid, "message", mids[1])
+        # Bearbeitet (0039): die frühere Fassung liegt im Verlauf der Moderation
+        c.execute(text("UPDATE message SET body = 'Erste, bearbeitet', edited_at = now() WHERE id = :i"),
+                  {"i": mids[0]})
         c.execute(text("""UPDATE message SET deleted_at = now(), deleted_by = author_id, deleted_body = body, body = ''
                           WHERE id = :i"""), {"i": mids[1]})  # schon gelöscht: auch der vorgehaltene Text geht
         overdue(c, mid)
@@ -374,6 +377,7 @@ def test_anonymize_with_erase_request_deletes_message_contents(owner, monkeypatc
         assert q(owner, "SELECT purge_after <= now() FROM file WHERE id = :f", f=fid)[0][0], fid
     rows = q(owner, "SELECT body, deleted_body, deleted_at FROM message WHERE id = ANY(:i)", i=mids)
     assert all(r.body == "" and r.deleted_body is None and r.deleted_at is not None for r in rows)
+    assert q(owner, "SELECT count(*) FROM message_edit WHERE message_id = ANY(:i)", i=mids)[0][0] == 0
     assert q(owner, "SELECT status FROM deletion_request WHERE member_id = :m", m=mid)[0][0] == "done"
 
 

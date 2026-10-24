@@ -41,7 +41,7 @@ interface Detail {
   status: 'escalated' | 'open' | 'actioned' | 'dismissed';
   outcome: string | null;
   snapshot: { title?: string; body?: string; about?: string; name?: string; kind?: string; author_name?: string; created_at?: string; edited_at?: string; conversation_kind?: string; poll?: boolean; expired_at?: string; attachments?: { id: string; kind: string; name: string }[] };
-  current: null | { name?: string; kind?: string; url?: string | null; title?: string; body?: string; published?: boolean; edited_at?: string | null; deleted_at?: string | null; moderation_state?: string | null; about?: string; attachments?: ReviewAttachment[] };
+  current: null | { name?: string; kind?: string; url?: string | null; title?: string; body?: string; published?: boolean; edited_at?: string | null; deleted_at?: string | null; moderation_state?: string | null; about?: string; attachments?: ReviewAttachment[]; edits?: { body: string; at: string }[] };
   context: ContextMsg[];
   reports: { id: string; reporter_id: string; reporter_name: string | null; reason: string; comment: string | null; status: string; created_at: string; reporter_dismissed?: number }[];
   prior_actioned: number;
@@ -331,6 +331,18 @@ export default function ReviewPage() {
                 </Text>
               );
             })}
+            {/* Bearbeitungsverlauf (F-CHAT-03 AK5): jede frühere Fassung mit dem Zeitpunkt, bis zu dem sie galt */}
+            {d.current?.edits?.length ? (
+              <View testID="review-history" style={{ gap: 6, marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: t.divider }}>
+                <Text style={[small, { fontWeight: '700' }]}>{tr('moderation.history')}</Text>
+                {d.current.edits.map((e, i) => (
+                  <View key={`${e.at}-${i}`} testID={`review-history-${i}`} style={{ gap: 2 }}>
+                    <Text style={small}>{tr('moderation.historyItem', { when: whenText(e.at, locale) })}</Text>
+                    <Text style={[body, { color: t.muted }]}>{e.body || tr('moderation.noText')}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </Box>
           )}
           {after.map(ctx)}

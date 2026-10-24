@@ -93,6 +93,8 @@
   "openFile": "Datei öffnen",
   "fileUnavailable": "Datei gerade nicht abrufbar.",
   "editedSuffix": " · bearbeitet {when}",
+  "history": "Frühere Fassungen",
+  "historyItem": "Bis {when}",
   "poll": "Umfrage",
   "removedCopy": {
     "message": "Die Nachricht wurde entfernt oder zurückgezogen. Angezeigt wird die Kopie aus der Meldung.",
