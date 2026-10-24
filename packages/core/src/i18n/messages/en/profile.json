@@ -174,7 +174,11 @@
     "thisDevice": "This device",
     "notAllowed": "Notifications are not allowed for this site. You can change that in the browser settings.",
     "worker": "The service worker could not be started.",
-    "nativeUnavailable": "Push is not available in the app yet."
+    "nativeUnavailable": "Push is not available in the app yet.",
+    "installTitle": "Install as an app",
+    "installBody": "The app then runs in its own window, starts without a connection and shows unread notifications on its icon.",
+    "installButton": "Install",
+    "installSafari": "In Safari, choose “Add to Dock…” from the File menu. The app then opens in its own window, starts without a connection and can receive push notifications."
   },
   "export": {
     "title": "My data",

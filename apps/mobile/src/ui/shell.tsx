@@ -17,6 +17,7 @@ import { useClubs } from '../clubs/context';
 import { useAllTerms, useModules } from '../club-config';
 import { useI18n } from '../i18n';
 import { useIsClubAdmin, useUnreadNotifications, useUnreadTotal } from '../data';
+import { setAppBadge, useShellUpdate } from '../pwa';
 import { useSession } from '../session';
 import { Logo } from './brand';
 import { ClubLinks } from './club-links';
@@ -70,6 +71,9 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (multi) setUnread(club.host, unread);
   }, [multi, setUnread, club.host, unread]);
+  // Installierte Web-App: ungelesene Glocken-Einträge am App-Symbol; beim Abmelden weg
+  useEffect(() => setAppBadge(bell), [bell]);
+  useEffect(() => () => setAppBadge(0), []);
   const terms = useAllTerms();
   const modules = useModules();
   const admin = useIsClubAdmin();
@@ -119,6 +123,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </View>
         <View style={styles.fill}>
           <UpdateBanner />
+          <ReloadBanner />
           <OfflineBanner />
           <NoticeBanners />
           {children}
@@ -137,6 +142,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <StatusBar style={lightTop ? 'dark' : 'light'} />
       <View style={[styles.fill, { backgroundColor: t.bg }]}>
         <UpdateBanner />
+        <ReloadBanner />
         <OfflineBanner />
         <NoticeBanners />
         <View style={styles.fill}>{children}</View>
@@ -329,6 +335,29 @@ function UpdateBanner() {
     <View testID="update-banner" accessibilityRole="alert" style={[styles.offline, { backgroundColor: t.surface2 }]}>
       <Info size={16} color={t.danger} strokeWidth={1.8} />
       <Text style={{ color: t.text, fontSize: FS.sm, flex: 1 }}>{tr('nav.updateBanner', { min })}</Text>
+    </View>
+  );
+}
+
+/** Web: neue Fassung der App geladen; gewechselt wird erst auf Tippen, nicht mitten in der Sitzung (public/sw.js). */
+function ReloadBanner() {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const { ready, reload } = useShellUpdate();
+  if (!ready) return null;
+  return (
+    <View testID="reload-banner" accessibilityRole="alert" style={[styles.offline, { backgroundColor: t.surface2 }]}>
+      <Info size={16} color={t.muted} strokeWidth={1.8} />
+      <Text style={{ color: t.text, fontSize: FS.sm, flex: 1 }}>{tr('nav.reloadBanner')}</Text>
+      <Pressable
+        testID="reload-banner-button"
+        onPress={reload}
+        accessibilityRole="button"
+        hitSlop={8}
+        style={({ pressed, ...s }) => [(s as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
+      >
+        <Text style={{ color: t.text, fontSize: FS.sm, fontWeight: '700', textDecorationLine: 'underline' }}>{tr('nav.reload')}</Text>
+      </Pressable>
     </View>
   );
 }

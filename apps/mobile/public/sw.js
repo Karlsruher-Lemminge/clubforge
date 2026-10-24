@@ -1,9 +1,106 @@
-/* Service Worker der Web-App: zeigt Web-Push-Benachrichtigungen und öffnet beim Tippen die Ziel-Seite (P7).
+/* Service Worker der Web-App.
+ *
+ * Web Push (P7): zeigt Benachrichtigungen und öffnet beim Tippen die Ziel-Seite.
  * Nutzlast (JSON, vom Server verschlüsselt gesendet): { title, body?, url, tag?, count?, priority? }.
- * Gleicher `tag` ersetzt die vorige Anzeige derselben Unterhaltung (Bündelung, F-NOT-01). */
+ * Gleicher `tag` ersetzt die vorige Anzeige derselben Unterhaltung (Bündelung, F-NOT-01).
+ *
+ * Offline-Start (Issue #8): Die App-Hülle (index.html, JS, Schriften, PowerSync-Worker und -WASM) liegt in einem Cache
+ * je Build; die Daten bringt PowerSync selbst mit. PRECACHE und BUILD trägt scripts/build-sw.mjs beim Web-Export ein,
+ * im Entwicklungsserver bleibt BUILD 'dev' und der Worker greift in keine Anfrage ein.
+ * Eine neue Fassung wartet, bis die App „Neu laden“ anbietet und die Person tippt (Nachricht `cf-skip-waiting`), statt
+ * mitten in der Sitzung zu wechseln; sind alle Fenster zu, übernimmt sie beim nächsten Start von selbst.
+ * Nie aus dem Cache: API (auch Dateien unter /api/v1/files), Instanz-Manifest, Karten (/maps/), Vereinslogos
+ * (/branding/), Seiten des Servers und alles von anderen Ursprüngen (PowerSync, Anmeldung).
+ */
 
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+const BUILD = 'dev';
+const PRECACHE = [];
+const PREFIX = 'cf-shell-';
+const CACHE = PREFIX + BUILD;
+const REV = new Map(PRECACHE);
+const NETWORK = ['/api/', '/.well-known/', '/maps/', '/branding/'];
+const SERVER_PAGES = new Set(['/datenschutz', '/konto-loeschen', '/sw.js']);
+
+const keyFor = (path, rev) => `${path}?cf-rev=${rev}`;
+
+/** Umgeleitete Antworten taugen nicht als Seite; Inhalt und Kopf werden neu verpackt. */
+function plain(res) {
+  if (!res.redirected) return res;
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+
+/** Hülle laden. Unveränderte Dateien (gleiche Prüfsumme) kommen aus dem Cache der vorigen Fassung. Einzelne Fehler
+ * brechen die Installation nicht ab: ohne Service Worker gäbe es auch kein Web Push. */
+async function precache() {
+  const cache = await caches.open(CACHE);
+  await Promise.allSettled(
+    PRECACHE.map(async ([path, rev]) => {
+      const key = keyFor(path, rev);
+      if (await cache.match(key)) return;
+      const old = await caches.match(key);
+      if (old) return cache.put(key, old);
+      const res = await fetch(new Request(path, { cache: 'reload', credentials: 'same-origin' }));
+      if (res.ok) await cache.put(key, plain(res));
+    }),
+  );
+}
+
+self.addEventListener('install', (event) => {
+  if (BUILD === 'dev') {
+    self.skipWaiting();
+    return;
+  }
+  // Chrome ab 123: Anfragen an Server-Pfade gehen direkt ins Netz, ohne den Worker erst zu wecken (Latenz der API)
+  let routes = Promise.resolve();
+  try {
+    if (event.addRoutes && typeof URLPattern !== 'undefined') {
+      const rules = NETWORK.map((p) => ({ condition: { urlPattern: new URLPattern({ pathname: `${p}*` }) }, source: 'network' }));
+      routes = event.addRoutes(rules).catch(() => undefined);
+    }
+  } catch (e) {
+    // ältere Fassung der Schnittstelle: dann entscheidet der fetch-Handler
+  }
+  event.waitUntil(Promise.all([routes, precache()]));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      if (BUILD !== 'dev') {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)));
+      }
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'cf-skip-waiting') self.skipWaiting();
+});
+
+async function fromCache(key, request) {
+  const hit = await (await caches.open(CACHE)).match(key);
+  return hit || fetch(request);
+}
+
+self.addEventListener('fetch', (event) => {
+  if (BUILD === 'dev') return;
+  const request = event.request;
+  if (request.method !== 'GET' || request.headers.has('range')) return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  const path = url.pathname;
+  if (SERVER_PAGES.has(path) || NETWORK.some((p) => path.startsWith(p))) return;
+  // Seiten der App sind alle dieselbe index.html (Caddy: try_files … /index.html)
+  if (request.mode === 'navigate') {
+    const rev = REV.get('/');
+    if (rev) event.respondWith(fromCache(keyFor('/', rev), request));
+    return;
+  }
+  const rev = url.search ? undefined : REV.get(path);
+  if (rev) event.respondWith(fromCache(keyFor(path, rev), request));
+});
 
 self.addEventListener('push', (event) => {
   let data = {};

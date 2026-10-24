@@ -84,8 +84,8 @@ jemand in der Verwaltung speichert.
 
 ## Web-App zum Installieren
 
-Die Web-App lässt sich am Computer (Chrome, Edge, Safari ab macOS 14) und auf dem Handy als App installieren.
-Das Manifest dafür (`/api/v1/webapp/manifest.webmanifest`) erzeugt der
+Die Web-App lässt sich am Computer (Chrome, Edge, Safari ab macOS 14) und auf dem Handy als App installieren
+(Anleitung: [Am Computer installieren](desktop-app.md)). Das Manifest dafür (`/api/v1/webapp/manifest.webmanifest`) erzeugt der
 Server aus der Marke: Name und Kurzname, die dunkle Farbe als Fenster- und Startfarbe, die App-Symbole (192 und 512 px,
 dazu „maskable“ für Android und 180 px für iPhone und iPad). Quelle der Symbole ist das erste **Rasterbild** unter Favicon,
 Logo und Logo für hellen Grund, zuerst aus der Verwaltung, dann aus `deploy/branding/`. Ein SVG wird nicht gerastert;

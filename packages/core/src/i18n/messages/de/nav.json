@@ -16,5 +16,7 @@
   "closeHint": "Tippen zum Schließen",
   "dismissHint": "Schließt den Hinweis",
   "updateBanner": "Bitte App aktualisieren: Dieser Verein verlangt mindestens Version {min}. Bis dahin funktioniert nicht alles.",
-  "offlineBanner": "Offline – du siehst den letzten Stand. Zusagen und Nachrichten werden gesendet, sobald du wieder online bist."
+  "offlineBanner": "Offline – du siehst den letzten Stand. Zusagen und Nachrichten werden gesendet, sobald du wieder online bist.",
+  "reloadBanner": "Eine neue Version der App ist da.",
+  "reload": "Neu laden"
 }

@@ -28,6 +28,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Integrationen](../integrationen.md) | Optional: Dienstkonten, Erweiterungsdaten und Webhooks für eigene Werkzeuge des Vereins |
 | [Backups und Wiederherstellen](backups.md) | Verschlüsselte Backups, Schlüssel, Restore-Test |
 | [Updates und Versionen](updates.md) | Neue Version einspielen, Rückweg, Hinweise zu 0.2.0 |
+| [Am Computer installieren](desktop-app.md) | Web-App als Programm in Chrome, Edge und Safari; Offline-Start und Updates |
 | [Wartung und Hinweise](wartung.md) | Wartungsfenster ankündigen, Systemhinweise für alle |
 | [Überwachung](ueberwachung.md) | Gesundheitsprüfung, Alarm bei Ausfall |
 | [Datenschutz](datenschutz.md) | Auftragsverarbeitung, Serverstandort, Verschlüsselung, Löschanfragen und Fristen |

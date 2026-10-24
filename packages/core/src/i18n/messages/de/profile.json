@@ -174,7 +174,11 @@
     "thisDevice": "Dieses Gerät",
     "notAllowed": "Benachrichtigungen sind für diese Seite nicht erlaubt. Das lässt sich in den Browser-Einstellungen ändern.",
     "worker": "Der Service Worker konnte nicht gestartet werden.",
-    "nativeUnavailable": "Push ist in der App noch nicht verfügbar."
+    "nativeUnavailable": "Push ist in der App noch nicht verfügbar.",
+    "installTitle": "Als App installieren",
+    "installBody": "Die App läuft dann in einem eigenen Fenster, startet auch ohne Netz und zeigt ungelesene Benachrichtigungen an ihrem Symbol.",
+    "installButton": "Installieren",
+    "installSafari": "In Safari im Menü „Ablage“ auf „Zum Dock hinzufügen …“ klicken. Die App öffnet sich dann in einem eigenen Fenster, startet auch ohne Netz und kann Push-Benachrichtigungen empfangen."
   },
   "export": {
     "title": "Meine Daten",

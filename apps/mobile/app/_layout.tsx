@@ -15,6 +15,7 @@ import { I18nProvider, useI18n } from '../src/i18n';
 import { LocaleFromAccount } from '../src/locale-sync';
 import { AttachmentsProvider } from '../src/attachments-provider';
 import { listenForOpen } from '../src/push';
+import { startShell } from '../src/pwa';
 import { SessionProvider, useSession } from '../src/session';
 import { ConnectClubScreen } from '../src/ui/connect-club';
 import { useAppFonts } from '../src/ui/fonts';
@@ -103,6 +104,8 @@ function ClubGate() {
 export default function RootLayout() {
   // Start erst mit den Schriften; nach 3 s oder bei Fehler geht es mit der Systemschrift weiter
   const fontsReady = useAppFonts();
+  // Web: App-Hülle für den Offline-Start und Updates (public/sw.js); nativ ohne Wirkung
+  useEffect(() => startShell(), []);
   if (!fontsReady) return <View style={{ flex: 1, backgroundColor: launchBackground() }} />;
   return (
     <SafeAreaProvider>

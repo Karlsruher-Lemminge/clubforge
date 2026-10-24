@@ -1,4 +1,7 @@
-/** Profil › Geräte (F-NOT-01): Push in diesem Browser ein- und ausschalten, Geräte mit Push verwalten. Braucht eine Verbindung. */
+/**
+ * Profil › Geräte (F-NOT-01): Push in diesem Browser ein- und ausschalten, Geräte mit Push verwalten. Braucht eine
+ * Verbindung. Im Browser am Computer dazu der Hinweis, die Web-App zu installieren (Issue #8, pwa.web.ts).
+ */
 import { dateLocale, fmtDay, fmtTime, MsgError } from '@clubforge/core';
 import * as L from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
@@ -15,6 +18,7 @@ import {
   removeDevice,
   thisBrowserEndpoint,
 } from '../../src/push';
+import { useInstallOffer } from '../../src/pwa';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { type IconType, Smartphone } from '../../src/ui/icons';
@@ -91,6 +95,7 @@ export default function Devices() {
   const thisOne = devices?.find((d) => d.endpoint === mine);
   const message = error == null ? null : fromPush ? shownFailure(showError, error) : showError(error);
   const pushable = support !== 'needs-install' && support !== 'unsupported';
+  const { offer, install } = useInstallOffer();
   return (
     <DetailScreen testID="devices-page" title={tr('profile.devices.title')} back="/profil">
       <View style={{ maxWidth: 720, width: '100%', gap: 18 }}>
@@ -129,6 +134,23 @@ export default function Devices() {
         {support === 'needs-install' ? (
           <Panel dashed testID="push-needs-install" style={{ padding: 14, gap: 6 }}>
             <Text style={{ fontSize: FS.md - 1, color: t.text, lineHeight: 21 }}>{tr('profile.devices.needsInstall')}</Text>
+          </Panel>
+        ) : null}
+
+        {offer !== 'none' ? (
+          <Panel dashed testID="pwa-install" style={{ padding: 14, gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <IconTile icon={Monitor} size={40} />
+              <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.md, fontWeight: '700', color: t.text }}>
+                {tr('profile.devices.installTitle')}
+              </Text>
+            </View>
+            <Text style={{ fontSize: FS.md - 1, color: t.text, lineHeight: 21 }}>
+              {offer === 'prompt' ? tr('profile.devices.installBody') : tr('profile.devices.installSafari')}
+            </Text>
+            {offer === 'prompt' ? (
+              <Button testID="pwa-install-button" kind="secondary" style={{ minHeight: 44, alignSelf: 'flex-start', paddingHorizontal: 16 }} label={tr('profile.devices.installButton')} onPress={() => void install()} />
+            ) : null}
           </Panel>
         ) : null}
 
