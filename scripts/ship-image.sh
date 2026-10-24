@@ -20,7 +20,13 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "Achtung: ungespeicherte Änderungen werden mitgebaut ($commit ist nicht der ganze Stand)" >&2
 fi
 
-arch=$(ssh "$target" uname -m)
+# Eine SSH-Verbindung für alles: Der Bau dauert Minuten, eine zweite Verbindung danach scheitert sonst z. B. an
+# einem abgelaufenen Port-Knocking-Fenster
+ctl=$(mktemp -d)
+trap 'ssh -o ControlPath="$ctl/cm" -O exit "$target" 2>/dev/null; rm -rf "$ctl"' EXIT
+remote() { ssh -o ControlMaster=auto -o ControlPath="$ctl/cm" -o ControlPersist=2h "$target" "$@"; }
+
+arch=$(remote uname -m)
 case "$arch" in
   aarch64 | arm64) platform=linux/arm64 ;;
   x86_64 | amd64) platform=linux/amd64 ;;
@@ -33,5 +39,5 @@ got=$(docker run --rm --platform "$platform" --entrypoint cat "$image" /opt/club
 [ "$got" = "$version" ] || { echo "Image trägt Version $got statt $version" >&2; exit 1; }
 
 echo "Lade $image nach $target"
-docker save "$image" | gzip -1 | ssh "$target" 'gunzip | docker load'
+docker save "$image" | gzip -1 | remote 'gunzip | docker load'
 echo "Fertig: auf $target in compose.yaml cygnusbn/clubforge:$tag eintragen, dann docker compose up -d (ohne pull)"
