@@ -24,8 +24,9 @@ Wettkampforganisation (auf Anfrage). Zwei Jahre Vorlauf und gut drei Monate vora
 
 - Trainings als Serien je Saison (Sommer April–September, Winter Oktober–März; Freiwasser Juni–August, Loipe
   Dezember–Februar mit Absagen bei Schneemangel), Weihnachtspause, Revision des Hallenbads, Wetterabsagen.
-- Wettkämpfe als Einzeltermine mit allgemeinen Namen (Landesliga- und 2.-Bundesliga-Spieltage, Stadtlauf, Volkstriathlon
-  am Baggersee, Crosslauf-Serie, Skimarathon …), Vereinstermine (Mitgliederversammlung, Sommerfest, Weihnachtsfeier).
+- Wettkämpfe als Einzeltermine mit allgemeinen Namen (Ligawettkämpfe der Landesliga, Rennen der 2. Triathlon-Bundesliga,
+  Stadtlauf, Volkstriathlon am Baggersee, Crosslauf-Serie, Skimarathon …), Vereinstermine (Mitgliederversammlung,
+  Sommerfest, Weihnachtsfeier).
 - Zusagen mit plausibler Beteiligung, Mitfahrten zu auswärtigen Wettkämpfen, rund 4.000 bis 5.000 Nachrichten in Kanälen,
   Themen, Direktnachrichten und Termin-Chats, Neuigkeiten und Umfragen über die ganze Zeit. Was älter als 90 Tage ist, liegt
   außerhalb des Sync-Fensters; die App lädt ihn bei Bedarf nach.

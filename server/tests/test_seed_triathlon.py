@@ -97,9 +97,9 @@ def test_two_years_of_trainings(db):
 
 def test_competitions(db):
     assert one(db, "SELECT count(*) FROM event WHERE title LIKE 'Landesliga Triathlon%%'") >= 8
-    assert one(db, "SELECT count(*) FROM event WHERE title LIKE '2. Bundesliga Triathlon%%'") >= 6
+    assert one(db, "SELECT count(*) FROM event WHERE title LIKE '2. Triathlon-Bundesliga%%'") >= 6
     assert one(db, "SELECT count(*) FROM ride r JOIN occurrence o ON o.id = r.occurrence_id "
-                   "JOIN event e ON e.id = o.event_id WHERE e.title LIKE '%%Spieltag%%'") > 0
+                   "JOIN event e ON e.id = o.event_id WHERE e.title LIKE '%%Ligawettkampf%%'") > 0
     loc, groups = db.execute("""SELECT e.location, array_agg(r.slug ORDER BY r.slug) FROM event e
                                 JOIN event_rudel er ON er.event_id = e.id JOIN rudel r ON r.id = er.rudel_id
                                 WHERE e.title = 'Probestädter Nachtlauf' GROUP BY e.location""").fetchone()

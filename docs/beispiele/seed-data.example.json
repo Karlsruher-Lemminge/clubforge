@@ -14,7 +14,7 @@
                   "lat": 49.004, "lon": 8.411}
   },
   "competitions": [
-    {"title": "Landesliga Triathlon – 1. Spieltag", "date": "2027-05-16", "time": "10:00", "duration_min": 300,
+    {"title": "Landesliga Triathlon – 1. Ligawettkampf", "date": "2027-05-16", "time": "10:00", "duration_min": 300,
      "location": "Freibad in der Nachbarstadt", "groups": ["wettkampf"], "league": "Landesliga",
      "description": "Sprintdistanz mit Teamwertung."},
     {"title": "Beispielstädter Triathlon", "date": "2027-06-20", "time": "09:00", "duration_min": 480,

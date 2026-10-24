@@ -267,8 +267,8 @@ CHATTER = {
          ["Ich nehme zwei.", "Super, meins ist ausgeleiert."]),
     ],
     "wettkampf": [
-        (None, "Teambesprechung: Bitte gebt bis Sonntag Bescheid, an welchen Spieltagen ihr könnt.",
-         ["Kann an allen außer im August.", "Spieltag 2 bin ich im Urlaub, sonst alles.", "Alle!"]),
+        (None, "Teambesprechung: Bitte gebt bis Sonntag Bescheid, bei welchen Ligarennen ihr könnt.",
+         ["Kann an allen außer im August.", "Beim 2. Rennen bin ich im Urlaub, sonst alles.", "Alle!"]),
         (None, "Neue Teamanzüge sind bestellt. Größen bitte bis Freitag an mich.",
          ["M, wie immer.", "Fällt der klein aus?", "Danke fürs Kümmern!"]),
         (None, "Kleine Erinnerung an die Regeln: Windschattenfahren ist in der Liga erlaubt, aber nur auf der "
@@ -569,10 +569,11 @@ NEWS = [
      "Vereinsski können vorher ausgeliehen werden.", ["Juhu!", "Bin dabei ❄️"]),
     ("liga-auftakt", 4, 25, "wettkampf", "Ligasaison {jahr}: Aufstellungen und Fahrten",
      "Die Ligasaison startet im Mai. Bitte tragt eure Verfügbarkeit bis Ende April ein. Fahrten organisieren wir "
-     "über die Mitfahrfunktion am jeweiligen Spieltag.", ["Freu mich drauf!"]),
+     "über die Mitfahrfunktion beim jeweiligen Rennen.", ["Freu mich drauf!"]),
     ("liga-bilanz", 9, 15, "wettkampf", "Bilanz der Ligasaison {jahr}",
-     "Platz 4 in der Landesliga und der Klassenerhalt in der 2. Bundesliga – eine starke Saison! Danke an alle "
-     "Starterinnen und Starter und an alle, die an der Strecke gestanden haben.", ["Stark!", "Nächstes Jahr Podium!"]),
+     "Platz 4 in der Landesliga und der Klassenerhalt in der 2. Triathlon-Bundesliga – eine starke Saison! Danke an "
+     "alle Starterinnen und Starter und an alle, die an der Strecke gestanden haben.",
+     ["Stark!", "Nächstes Jahr Podium!"]),
     ("kleidung", 2, 3, None, "Sammelbestellung Vereinskleidung",
      "Die Sammelbestellung läuft bis Ende Februar. Alle Teile und Größen stehen im Thema in der Gruppe „Alle "
      "Mitglieder“.", []),
@@ -619,7 +620,7 @@ INFO_PAGES = [
              "Training zurückstellen. Das Licht macht aus, wer zuletzt geht."},
     {"id": "wettkampf", "title": "Wettkämpfe und Startpass",
      "body": "Für Ligastarts brauchst du einen gültigen Startpass. Den beantragt die Geschäftsstelle; bitte "
-             "rechtzeitig melden. Startgelder für Ligaspieltage übernimmt der Verein."},
+             "rechtzeitig melden. Startgelder für Ligarennen übernimmt der Verein."},
 ]
 SYNONYMS = [["rad", "fahrrad", "radsport", "rennrad"], ["schwimmen", "schwimmtraining", "bahnen", "kraulen"],
             ["langlauf", "skilanglauf", "loipe", "ski"], ["athletik", "kraft", "stabi"],

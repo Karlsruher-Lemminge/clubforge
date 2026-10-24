@@ -110,7 +110,7 @@ def test_default_competitions_over_two_years():
     comps = tri.competitions(date(2024, 10, 24), date(2026, 10, 24))
     titles = [c.title for c in comps]
     assert sum("Landesliga Triathlon" in t for t in titles) == 8
-    assert sum("2. Bundesliga Triathlon" in t for t in titles) == 6
+    assert sum("2. Triathlon-Bundesliga" in t for t in titles) == 6
     assert {"Volkstriathlon am Baggersee", "Stadtlauf", "Silvesterlauf"} <= set(titles)
     assert all(set(c.groups) <= set(tri.GROUPS) and (c.place is None or c.place in tri.PLACES) for c in comps)
     assert len({c.key for c in comps}) == len(comps)
