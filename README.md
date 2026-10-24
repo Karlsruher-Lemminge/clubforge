@@ -32,7 +32,7 @@ Webseite: <https://cygnusb.github.io/clubforge-site/> · Spezifikation: [docs/sp
   <img src="docs/assets/screens-app.webp" alt="Die App in hellem und dunklem Design: Kalender, Termindetail mit Zusage und Chats" width="100%">
 </p>
 <p align="center">
-  <img src="docs/assets/screens-web.webp" alt="Die Web-Ansicht mit Seitenleiste: Kalender und Termindetail" width="100%">
+  <img src="docs/assets/screens-web.webp" alt="Die Web-Ansicht mit Seitenleiste: Kalender in der Wochenansicht und Termindetail mit Karte" width="100%">
 </p>
 
 *Beispieldaten, Bildschirmfotos aus dem Web-Export.*
