@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { highlightParts, searchWords } from './search';
+import { highlightParts, searchWords, snippetOf } from './search';
 
 const marked = (text: string, terms: string[]) =>
   highlightParts(text, terms)
@@ -42,5 +42,15 @@ describe('Markierung der Suchwörter', () => {
 
   it('zerlegt die Eingabe in Wörter', () => {
     expect(searchWords('  Wer fährt zum Kaltenbronn? ')).toEqual(['wer', 'fährt', 'zum', 'kaltenbronn']);
+  });
+});
+
+describe('Ausschnitt vom Gerät', () => {
+  it('wie auf dem Server: kurz ganz, lang um die Fundstelle', () => {
+    expect(snippetOf('Kurzer  Text', ['text'])).toBe('Kurzer Text');
+    const s = snippetOf(`${'Wort '.repeat(60)}Treffpunkt am Bahnhof ${'danach '.repeat(30)}`, ['treffpunkt']);
+    expect(s.startsWith('… ')).toBe(true);
+    expect(s).toContain('Treffpunkt am Bahnhof');
+    expect(s.endsWith(' …')).toBe(true);
   });
 });

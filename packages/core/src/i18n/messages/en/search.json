@@ -4,7 +4,7 @@
   "placeholderAll": "{events}, messages, {members}",
   "clear": "Clear search term",
   "needsConnection": "Search needs a connection.",
-  "offline": "No connection. Only the server searches {events}, messages, news, rides and files; you can still find {members} and {groups}.",
+  "offline": "No connection. Searching this device only; older items, rides and files come from the server once you are back online.",
   "needsNet": "Needs a connection.",
   "unavailable": "Search is not available right now. Please try again in a moment.",
   "running": "Searching …",
@@ -37,5 +37,77 @@
   "groupMembers": {
     "one": "{group}, {count} {member}",
     "other": "{group}, {count} {members}"
-  }
+  },
+  "range": {
+    "between": "{from} – {to}",
+    "since": "from {day}",
+    "until": "until {day}"
+  },
+  "filter": {
+    "range": "Date",
+    "person": "From",
+    "byName": "from {name}",
+    "clear": "Remove {label}"
+  },
+  "sort": {
+    "label": "Sort",
+    "best": "Best first",
+    "date": "By date"
+  },
+  "preset": {
+    "today": "Today",
+    "week": "This week",
+    "next7": "Next 7 days",
+    "month": "This month",
+    "last30": "Last 30 days",
+    "past": "Past only"
+  },
+  "rangeSheet": {
+    "title": "Date",
+    "reset": "Reset",
+    "apply": "Apply",
+    "hint": "Tap the start and the end. A single day searches only that day.",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month"
+  },
+  "personSheet": {
+    "title": "From whom?",
+    "placeholder": "Type a name",
+    "anyone": "From anyone"
+  },
+  "groupSheet": {
+    "any": "All {groups}"
+  },
+  "suggest": {
+    "label": "Suggestions",
+    "date": "Date: {label}",
+    "person": "Only from {name}",
+    "group": "Only in {name}",
+    "type": "Only {label}"
+  },
+  "local": "On this device",
+  "localHint": "instant, also offline",
+  "server": "Across the club, older too",
+  "serverRunning": "searching …",
+  "time": {
+    "today": "Today",
+    "coming": "Upcoming",
+    "past": "Past"
+  },
+  "widen": {
+    "title": "Not what you are looking for?",
+    "range": "Any time",
+    "person": "From anyone",
+    "group": "All {groups}",
+    "type": "All kinds"
+  },
+  "preview": {
+    "open": "Open",
+    "openEvent": "Open {event}",
+    "openChat": "Open in chat",
+    "keys": "↑ ↓ moves between hits, Enter opens one",
+    "empty": "Pick a hit to see it here.",
+    "label": "Preview"
+  },
+  "kinds": "Kind"
 }

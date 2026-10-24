@@ -37,3 +37,20 @@ export function highlightParts(text: string, terms: string[], inside = false): M
   if (plain < text.length) out.push({ text: text.slice(plain), mark: false });
   return out;
 }
+
+const SNIPPET = 160;
+const LEAD = 40;
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Ausschnitt um die erste Fundstelle wie `search.snippet` auf dem Server, für Treffer vom Gerät. */
+export function snippetOf(body: string, words: string[], size = SNIPPET): string {
+  const text = body.split(/\s+/).filter(Boolean).join(' ');
+  const low = text.toLowerCase();
+  const found = words.map((w) => new RegExp(`(?<![\\p{L}\\p{N}_])${escape(w.toLowerCase())}`, 'u').exec(low)?.index ?? -1).filter((i) => i >= 0);
+  const first = found.length ? Math.min(...found) : 0;
+  const start = text.length <= size || first < size - LEAD ? 0 : text.lastIndexOf(' ', first - LEAD - 1) + 1;
+  const end = start + size;
+  if (end >= text.length) return (start ? '… ' : '') + text.slice(start);
+  const stop = text.lastIndexOf(' ', end - 1);
+  return `${start ? '… ' : ''}${text.slice(start, stop > first && stop >= start ? stop : end).trimEnd()} …`;
+}

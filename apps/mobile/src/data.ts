@@ -66,7 +66,17 @@ import {
   Q_RULES,
   type ReportTargetType,
 } from '@clubforge/core';
-import { type GuestRow, type MaintenanceWindow, Q_GUESTS, type SystemNotice } from '@clubforge/core';
+import {
+  type GuestRow,
+  type MaintenanceWindow,
+  Q_GUESTS,
+  Q_LOCAL_SEARCH_MESSAGES,
+  Q_LOCAL_SEARCH_NEWS,
+  Q_LOCAL_SEARCH_OCCURRENCES,
+  rangeIso,
+  type SearchFilters,
+  type SystemNotice,
+} from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -759,6 +769,44 @@ export interface SearchRideRow {
 }
 
 const byId = <T extends { id: string }>(rows: T[]): Map<string, T> => new Map(rows.map((r) => [r.id, r]));
+
+export interface LocalOccurrenceHit {
+  occurrence_id: string;
+  event_id: string;
+  title: string;
+  description: string;
+  start_at: string;
+}
+export interface LocalMessageHit {
+  id: string;
+  conversation_id: string;
+  body: string;
+  author_id: string | null;
+  created_at: string;
+}
+export interface LocalNewsHit {
+  id: string;
+  title: string;
+  body: string;
+  author_id: string | null;
+  published_at: string | null;
+}
+
+/**
+ * Suche auf dem Gerät (Entwurf „Suche verfeinern“, A1): Termine, Nachrichten und Neuigkeiten aus dem Sync, sofort beim
+ * Tippen und offline. Ohne Wörter ein Wert, der nie passt (sonst hielte die Abfrage alles beobachtet).
+ */
+export function useLocalSearch(words: string[], f: SearchFilters) {
+  const me = useMe();
+  const nowIso = useNowIso(60_000);
+  const { since, until } = rangeIso(f);
+  const w = JSON.stringify(words.length ? words : ['\u0000']);
+  const params = [w, since, until, f.author ?? null, f.rudel ?? null, nowIso];
+  const occurrences = useQuery<LocalOccurrenceHit>(Q_LOCAL_SEARCH_OCCURRENCES, params).data;
+  const messages = useQuery<LocalMessageHit>(Q_LOCAL_SEARCH_MESSAGES, params).data;
+  const news = useQuery<LocalNewsHit>(Q_LOCAL_SEARCH_NEWS, [...params, me]).data;
+  return useMemo(() => ({ occurrences, messages, news }), [occurrences, messages, news]);
+}
 
 /**
  * Was das Gerät zu den Server-Treffern weiß (Suche): je Art eine Abfrage über alle IDs, nicht eine je Zeile. Fehlt eine

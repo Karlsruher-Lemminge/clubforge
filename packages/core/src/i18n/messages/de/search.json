@@ -4,7 +4,7 @@
   "placeholderAll": "{events}, Nachrichten, {members}",
   "clear": "Suchbegriff löschen",
   "needsConnection": "Die Suche braucht eine Verbindung.",
-  "offline": "Keine Verbindung. {events}, Nachrichten, Neuigkeiten, Mitfahrten und Dateien durchsucht nur der Server. {members} und {groups} findest du auch so.",
+  "offline": "Keine Verbindung. Gesucht wird auf diesem Gerät; Älteres, Mitfahrten und Dateien findet der Server, sobald du wieder verbunden bist.",
   "needsNet": "Braucht eine Verbindung.",
   "unavailable": "Die Suche ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.",
   "running": "Suche läuft …",
@@ -37,5 +37,77 @@
   "groupMembers": {
     "one": "{group}, {count} {member}",
     "other": "{group}, {count} {members}"
-  }
+  },
+  "range": {
+    "between": "{from} – {to}",
+    "since": "ab {day}",
+    "until": "bis {day}"
+  },
+  "filter": {
+    "range": "Zeitraum",
+    "person": "Von",
+    "byName": "von {name}",
+    "clear": "{label} entfernen"
+  },
+  "sort": {
+    "label": "Sortierung",
+    "best": "Beste zuerst",
+    "date": "Nach Datum"
+  },
+  "preset": {
+    "today": "Heute",
+    "week": "Diese Woche",
+    "next7": "Nächste 7 Tage",
+    "month": "Dieser Monat",
+    "last30": "Letzte 30 Tage",
+    "past": "Nur Vergangenes"
+  },
+  "rangeSheet": {
+    "title": "Zeitraum",
+    "reset": "Zurücksetzen",
+    "apply": "Übernehmen",
+    "hint": "Tippe Anfang und Ende. Ein Tag allein sucht nur an diesem Tag.",
+    "prevMonth": "Voriger Monat",
+    "nextMonth": "Nächster Monat"
+  },
+  "personSheet": {
+    "title": "Von wem?",
+    "placeholder": "Name eingeben",
+    "anyone": "Von allen"
+  },
+  "groupSheet": {
+    "any": "Alle {groups}"
+  },
+  "suggest": {
+    "label": "Vorschläge",
+    "date": "Zeitraum: {label}",
+    "person": "Nur von {name}",
+    "group": "Nur in {name}",
+    "type": "Nur {label}"
+  },
+  "local": "Auf diesem Gerät",
+  "localHint": "sofort, auch offline",
+  "server": "Im Verein, auch Älteres",
+  "serverRunning": "sucht …",
+  "time": {
+    "today": "Heute",
+    "coming": "Kommende",
+    "past": "Vergangene"
+  },
+  "widen": {
+    "title": "Nicht dabei, was du suchst?",
+    "range": "Jeder Zeitraum",
+    "person": "Von allen",
+    "group": "Alle {groups}",
+    "type": "Alle Arten"
+  },
+  "preview": {
+    "open": "Öffnen",
+    "openEvent": "{event} öffnen",
+    "openChat": "Im Chat öffnen",
+    "keys": "↑ ↓ wechselt den Treffer, Enter öffnet ihn",
+    "empty": "Wähle einen Treffer, um ihn hier zu sehen.",
+    "label": "Vorschau"
+  },
+  "kinds": "Art"
 }

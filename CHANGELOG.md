@@ -10,6 +10,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Testdaten „triathlon“:** Ein Seed-Thema für Vorführinstanzen mit rund 190 Mitgliedern, Trainingsgruppen,
   Liga- und Wettkampfterminen und zwei Jahren Vorlauf. Eigene Namen von Verein, Gruppen, Orten und Wettkämpfen kommen aus
   einer JSON-Datei auf dem Server (`CF_SEED_DATA`, siehe docs/betrieb/testdaten.md).
+- **Suche verfeinern:** Treffer vom Gerät stehen sofort da, Älteres liefert der Server darunter nach (offline nur die
+  vom Gerät). Filter für Zeitraum (Heute, Diese Woche, Letzte 30 Tage … oder eigene Tage), Person und Gruppe; beim
+  Tippen schlägt die Suche passende Filter vor („von tom“, „gestern“, „im März“, „Termine“), übernommen werden sie erst
+  per Tipp. „Nach Datum“ ordnet nach Heute, Kommende und Vergangene; bei Terminen zählt der Einzeltermin im Zeitraum.
+  Ohne Treffer bietet die Suche an, einen Filter zu lockern. Am Computer stehen die Filter links und die Vorschau des
+  gewählten Treffers rechts, ↑ ↓ wählt, Enter öffnet. Filter und Sortierung stehen in der Adresse.
 - **Suche springt zur Nachricht:** Ein Treffer in einem Chat öffnet die Unterhaltung an der gefundenen Nachricht und hebt
   sie hervor, auch wenn sie älter ist als das, was auf dem Gerät liegt (der Server lädt den Verlauf bis dorthin ohne
   Lücke). Liegt sie weit zurück, zeigt der Chat ab dort; „Zu den neuesten Nachrichten“ führt zurück.

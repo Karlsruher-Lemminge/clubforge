@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { MODULES, TERM_KEYS } from '../club-config';
 import { CHANGE_FIELDS, CHANGE_OPS, CONFLICT_KINDS, RUN_STATUSES } from '../member-source';
 import { REPORT_REASONS } from '../moderation';
+import { RANGE_PRESETS } from '../search-filters';
 import { NOTIFICATION_MATRIX, REMINDER_OPTIONS } from '../notification-matrix';
 import { DELETION_STATUSES, EXPORT_STATUSES } from '../privacy';
 import { PROFILE_FIELDS, PROFILE_VISIBILITIES } from '../profile';
@@ -89,6 +90,7 @@ describe('Katalog deckt den Code ab', () => {
       ...CONFLICT_KINDS.map((s) => `admin.ms.kindLabel.${s}`),
       ...CHANGE_FIELDS.map((s) => `admin.ms.field.${s}`),
       ...['going', 'maybe', 'declined', 'waitlist'].map((s) => `calendar.status.${s}`),
+      ...RANGE_PRESETS.map((p) => `search.preset.${p}`),
     ];
     expect(missing(keys)).toEqual([]);
   });

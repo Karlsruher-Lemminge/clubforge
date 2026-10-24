@@ -733,6 +733,53 @@ export const Q_SEARCH_CONVERSATIONS = `
   LEFT JOIN news_post n ON n.id = c.news_post_id
   WHERE c.id IN (SELECT value FROM json_each(?2))`;
 
+// Suche auf dem Gerät (Entwurf „Suche verfeinern“, A1): sofort beim Tippen und auch offline, für das, was im Sync liegt.
+// Jedes Wort muss vorkommen, irgendwo im Text (wie `instr`). SQLite senkt nur ASCII; große Umlaute am Wortanfang von Hand.
+const LOW = (expr: string) => `lower(replace(replace(replace(${expr}, 'Ä', 'ä'), 'Ö', 'ö'), 'Ü', 'ü'))`;
+const ALL_WORDS = (hay: string) => `NOT EXISTS (SELECT 1 FROM json_each(?1) w WHERE instr(${LOW(hay)}, w.value) = 0)`;
+const RANGE = (col: string) => `(?2 IS NULL OR ${col} >= ?2) AND (?3 IS NULL OR ${col} < ?3)`;
+
+/**
+ * Einzeltermine, deren Titel, Beschreibung oder Ort alle Wörter enthält; ?1 = Wörter (JSON), ?2/?3 = Zeitraum (ISO,
+ * Ende ausschließlich) oder NULL, ?4 = Person (angelegt oder verantwortlich), ?5 = Gruppe, ?6 = jetzt. Je Event nimmt
+ * die App den ersten (kommend vor vergangen, wie `NEXT_OCCURRENCE` auf dem Server).
+ */
+export const Q_LOCAL_SEARCH_OCCURRENCES = `
+  SELECT o.id AS occurrence_id, e.id AS event_id, coalesce(o.title_override, e.title) AS title,
+         coalesce(o.description_override, e.description, '') AS description, o.start_at
+  FROM occurrence o JOIN event e ON e.id = o.event_id
+  WHERE ${ALL_WORDS("coalesce(o.title_override, e.title, '') || ' ' || coalesce(o.description_override, e.description, '') || ' ' || coalesce(o.location_override, e.location, '')")}
+    AND ${RANGE('o.start_at')}
+    AND (?4 IS NULL OR e.created_by = ?4 OR EXISTS (SELECT 1 FROM json_each(coalesce(e.responsible_ids, '[]')) r WHERE r.value = ?4))
+    AND (?5 IS NULL OR EXISTS (SELECT 1 FROM json_each(coalesce(e.rudel_ids, '[]')) g WHERE g.value = ?5))
+  ORDER BY o.end_at < ?6, CASE WHEN o.end_at >= ?6 THEN o.start_at END, o.start_at DESC
+  LIMIT 300`;
+
+/** Nachrichten mit allen Wörtern, neueste zuerst; Parameter wie oben, Gruppe über den Kanal bzw. das Thema. Ohne
+ * System-, gelöschte, abgelaufene und von der Moderation verborgene Nachrichten. */
+export const Q_LOCAL_SEARCH_MESSAGES = `
+  SELECT m.id, m.conversation_id, m.body, m.author_id, m.created_at
+  FROM message m LEFT JOIN conversation c ON c.id = m.conversation_id
+  WHERE m.deleted_at IS NULL AND m.system_type IS NULL AND (m.expires_at IS NULL OR m.expires_at > ?6)
+    AND coalesce(m.moderation_state, '') NOT IN ('removed', 'hidden', 'under_review')
+    AND ${ALL_WORDS("coalesce(m.body, '')")}
+    AND ${RANGE('m.created_at')}
+    AND (?4 IS NULL OR m.author_id = ?4) AND (?5 IS NULL OR c.rudel_id = ?5)
+  ORDER BY m.created_at DESC
+  LIMIT 50`;
+
+/** Veröffentlichte Neuigkeiten (und eigene Entwürfe) mit allen Wörtern in Titel oder Text; ?7 = ich. */
+export const Q_LOCAL_SEARCH_NEWS = `
+  SELECT n.id, n.title, n.body, n.author_id, n.published_at
+  FROM news_post n
+  WHERE (n.published = 1 OR n.author_id = ?7)
+    AND ${ALL_WORDS("coalesce(n.title, '') || ' ' || coalesce(n.body, '')")}
+    AND ${RANGE('n.published_at')}
+    AND (?4 IS NULL OR n.author_id = ?4)
+    AND (?5 IS NULL OR EXISTS (SELECT 1 FROM json_each(coalesce(n.rudel_ids, '[]')) g WHERE g.value = ?5))
+  ORDER BY n.published_at DESC
+  LIMIT 30`;
+
 /** Mitfahrten der Treffer: wer fährt, Plätze, Belegung; ?1 = IDs. */
 export const Q_SEARCH_RIDES = `
   SELECT r.id, r.driver_id, m.display_name AS driver, r.depart_at, r.meeting_point, r.seats, r.taken
