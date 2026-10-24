@@ -6,6 +6,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Schnellerer erster Abgleich auf neuen Geräten:** Der Server verdichtet den Sync-Speicher täglich nach dem Backup
+  (`deploy/powersync-compact.sh`); ein neues Gerät lädt nur noch den aktuellen Stand statt aller früheren Änderungen.
+  `check.sh` meldet, wenn das länger nicht gelaufen ist.
+
 ## [0.4.1] - 2026-10-24
 
 ### Hinzugefügt

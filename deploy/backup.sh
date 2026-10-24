@@ -3,6 +3,7 @@
 # Zitadel-Bootstrap-Daten, .env und Zusatz-Sites. Alles wird beim Schreiben mit age für den öffentlichen Schlüssel aus
 # BACKUP_AGE_RECIPIENT verschlüsselt; es liegen nie Klartextdateien auf der Platte. Der geheime Schlüssel gehört nicht auf
 # diesen Server. Optional Kopie in S3-kompatiblen Speicher (rclone), Aufräumen nach BACKUP_KEEP_DAYS (Standard 30).
+# Danach verdichtet es den Sync-Speicher (powersync-compact.sh); scheitert das, bleibt das Backup gültig.
 # Aufruf: deploy/backup.sh [--no-upload] [--out VERZEICHNIS]      (täglich per systemd-Timer, siehe install.sh)
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -91,3 +92,7 @@ date -u +%Y-%m-%dT%H:%M:%SZ >"$out/.last-success"
 hb="$(envget BACKUP_HEARTBEAT_URL)"
 if [ -n "$hb" ]; then curl -fsS -m 15 -o /dev/null "$hb" || warn "Herzschlag-Adresse nicht erreichbar"; fi
 log "Backup fertig"
+
+# Wartung, die täglich laufen soll: hier, damit bestehende Installationen keinen neuen Timer brauchen (update.sh läuft
+# ohne root). Fehler nur melden, das Backup ist geschrieben.
+"$DEPLOY_DIR/powersync-compact.sh" || warn "PowerSync-Speicher nicht verdichtet (deploy/powersync-compact.sh von Hand prüfen)"

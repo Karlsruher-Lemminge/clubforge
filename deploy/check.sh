@@ -179,6 +179,12 @@ if [ -f "$bdir/.last-success" ]; then
 else
 	hint "Noch kein Backup gelaufen ($bdir/.last-success fehlt): deploy/backup.sh ausführen"
 fi
+if [ -f "$DEPLOY_DIR/.last-compact" ]; then
+	age_h="$(( ( $(date +%s) - $(date -r "$DEPLOY_DIR/.last-compact" +%s) ) / 3600 ))"
+	if [ "$age_h" -le 72 ]; then ok "Sync-Speicher zuletzt vor $age_h h verdichtet"; else hint "Sync-Speicher seit $age_h h nicht verdichtet (läuft nach dem Backup; deploy/powersync-compact.sh)"; fi
+else
+	hint "Sync-Speicher noch nie verdichtet: deploy/powersync-compact.sh ausführen (danach täglich nach dem Backup)"
+fi
 [ ! -e /root/clubforge-backup-key.txt ] || hint "/root/clubforge-backup-key.txt liegt noch auf dem Server: in den Passwortmanager kopieren und löschen"
 
 section "Anhänge (Object Storage)"

@@ -36,6 +36,7 @@ reports/
 deploy/caddy/extra/*.caddy
 # Zustand des letzten Updates (deploy/update.sh)
 deploy/.update-state
+deploy/.last-compact
 
 # OpenTofu/Terraform (deploy/cloud): Zustand und Variablen mit Zugangsdaten nie einchecken; die Lock-Dateien schon
 .terraform/

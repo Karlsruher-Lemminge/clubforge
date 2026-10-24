@@ -18,6 +18,12 @@ Nicht gesichert werden außerdem die **Dateien der Anhänge** im Object Storage 
 Außerdem nicht gesichert wird, was sich neu aufbauen lässt: der Bucket-Speicher von PowerSync (wird bei der Wiederherstellung aus der
 Datenbank neu erzeugt), Images und die Web-App.
 
+**Sync-Speicher verdichten:** Im Anschluss ruft `backup.sh` `deploy/powersync-compact.sh` auf. Das räumt überholte
+Einträge im Bucket-Speicher von PowerSync ab (geänderte und gelöschte Zeilen), damit ein neues Gerät beim ersten Abgleich
+nur den aktuellen Stand lädt; ohne das wächst der Speicher mit jeder Änderung (im Testverein 60 statt 19 MB je Gerät).
+Es läuft im Betrieb, Geräte merken nichts. Scheitert es, bleibt das Backup gültig; `check.sh` meldet, wenn es länger
+als drei Tage nicht gelaufen ist.
+
 Aufbewahrung: **30 Tage** rollierend (`BACKUP_KEEP_DAYS`). Selbstlöschende Nachrichten sind in Backups noch bis zu 30 Tage
 nach ihrem Ablauf enthalten (verschlüsselt); das gehört in die Datenschutzhinweise für die Mitglieder.
 
@@ -94,6 +100,7 @@ sudo -u clubforge ./backup.sh                 # sofort ein Backup (--no-upload: 
 systemctl list-timers clubforge-backup.timer  # nächster Lauf
 journalctl -u clubforge-backup.service -n 50  # Protokoll
 sudo -u clubforge ./check.sh                  # Abschnitt "Backup": letztes erfolgreiches Backup < 36 h
+sudo -u clubforge ./powersync-compact.sh      # Sync-Speicher sofort verdichten (sonst täglich nach dem Backup)
 ```
 
 ## Restore-Test (vierteljährlich)
