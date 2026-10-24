@@ -1,8 +1,8 @@
 /**
  * Wochenwechsel im Kalender (Entwurf „Wochenwechsel“). Am Handy: Wochenleiste zum Wischen, Kopf „Oktober KW 43“ öffnet
  * ein Monatsblatt zum Springen, „Heute“ nur abseits der laufenden Woche. Am Desktop: Monatsblatt in der Seitenleiste, in
- * dem eine ganze Woche wählbar ist, ← → und T, Wischen mit zwei Fingern. Grenzen wie die Daten auf dem Gerät
- * (Sync-Fenster −30 Tage … +12 Monate, SPEC-v2 § 2.3).
+ * dem eine ganze Woche wählbar ist, ← → und T, Wischen mit zwei Fingern. Nach vorn bis +12 Monate (Sync-Fenster,
+ * SPEC-v2 § 2.3), zurück bis −30 Tage und online bis zum frühesten Termin (archive.ts).
  */
 import { addDays, addMonths, dateLocale, fmtMonth, isMyOccurrence, isoWeek, localDate, mondayOf, monthGrid, monthsBetween, weeksBetween } from '@clubforge/core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -10,7 +10,8 @@ import { Animated, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSh
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAllTerms } from '../club-config';
-import { type UpcomingRow, useUpcoming } from '../data';
+import { useCalendarRange, useEarliestDay } from '../archive';
+import type { UpcomingRow } from '../data';
 import { useI18n } from '../i18n';
 import { dayParts } from './dates';
 import { FAMILY, FS } from './fonts';
@@ -26,10 +27,16 @@ export interface WeekBounds {
   max: number;
 }
 
+/** Erster Tag zum Zurückblättern: das Sync-Fenster (−30 Tage), online der früheste Termin (`useEarliestDay`). */
+export function calendarStart(todayKey: string, earliest?: string | null): string {
+  const window = addDays(todayKey, -30);
+  return earliest && earliest < window ? earliest : window;
+}
+
 /** Wie weit man blättern kann, in Wochen ab der laufenden. */
-export function weekBounds(todayKey: string): WeekBounds {
+export function weekBounds(todayKey: string, earliest?: string | null): WeekBounds {
   const here = mondayOf(todayKey);
-  return { min: weeksBetween(here, mondayOf(addDays(todayKey, -30))), max: weeksBetween(here, mondayOf(addDays(todayKey, 365))) };
+  return { min: weeksBetween(here, mondayOf(calendarStart(todayKey, earliest))), max: weeksBetween(here, mondayOf(addDays(todayKey, 365))) };
 }
 
 export const weekMonday = (todayKey: string, offset: number) => addDays(mondayOf(todayKey), offset * 7);
@@ -248,9 +255,9 @@ function MonthSheetGrid({
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const grid = useMemo(() => monthGrid(ym), [ym]);
-  const first = addDays(todayKey, -30);
+  const first = calendarStart(todayKey, useEarliestDay());
   const last = addDays(todayKey, 365);
-  const q = useUpcoming(dayStartIso(grid[0]), dayStartIso(addDays(grid[grid.length - 1], 1)));
+  const q = useCalendarRange(dayStartIso(grid[0]), dayStartIso(addDays(grid[grid.length - 1], 1)));
   const days = useMemo(() => byDay(mine ? q.data.filter(isMyOccurrence) : q.data), [q.data, mine]);
   const weekdays = grid.slice(0, 7).map((k) => dayParts(`${k}T12:00:00.000Z`, fmtLocale).weekdayShort);
   // Zeilen bzw. Tage sind Tippflächen: mindestens 44 px hoch (NF-A11Y-01), die Markierung des Tages bleibt klein

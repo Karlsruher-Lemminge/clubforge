@@ -6,6 +6,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Ältere Termine im Kalender:** Woche, Monat und Liste blättern online bis zum ersten Termin zurück, nicht nur
+  30 Tage. Was vor dem Abgleich-Zeitraum liegt, kommt vom Server und bleibt nur im Speicher; auf dem Gerät liegen
+  weiterhin nur die letzten 30 Tage und die kommenden 12 Monate. Ein solcher Termin öffnet sich zum Nachlesen, auch aus
+  der Suche; ohne Verbindung sagt der Kalender, dass ältere Termine nur online kommen.
+
 ### Geändert
 - **Startseite ruhiger:** Höchstens drei offene Umfragen, bald endende zuerst; Umfragen ohne Frist fallen nach 30 Tagen
   heraus (im Chat bleiben sie). Neuigkeiten stehen dort 30 Tage, „Wichtig“ 14 Tage vorn, angeheftete bleiben.

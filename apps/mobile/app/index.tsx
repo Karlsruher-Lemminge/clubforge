@@ -35,7 +35,8 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight, ListIcon, Plus } from '
 import { OpenPolls } from '../src/ui/poll';
 import { RulesPrompt } from '../src/ui/report';
 import { Button, CHROME_TEXT_MAX, EmptyState, GroupChips, IconButton, PrimaryAction, Screen, ScreenHeader, ScreenScroll, Segmented, StatusPill, Tag, Text } from '../src/ui/kit';
-import { dayStartIso, JumpSheet, Legend, MiniMonth, useSlide, useWeekKeys, weekBounds, weekMonday, WeekStrip } from '../src/ui/week-nav';
+import { calendarStart, dayStartIso, JumpSheet, Legend, MiniMonth, useSlide, useWeekKeys, weekBounds, weekMonday, WeekStrip } from '../src/ui/week-nav';
+import { type ArchiveState, useArchiveCut, useCalendarRange, useEarliestDay } from '../src/archive';
 import { useAllTerms, useModule, useModules } from '../src/club-config';
 import { useNewsHome, useNewsTargets } from '../src/news';
 import { newsMeta } from '../src/ui/news';
@@ -97,17 +98,20 @@ export default function Calendar() {
   const [jump, setJump] = useState(false);
   // Tag, zu dem die Liste scrollen soll; `n` zählt mit, damit derselbe Tag nochmal scrollt
   const [focus, setFocus] = useState<{ key: string; n: number } | null>(null);
-  const bounds = useMemo(() => weekBounds(range.today), [range.today]);
+  const earliest = useEarliestDay();
+  const bounds = useMemo(() => weekBounds(range.today, earliest), [range.today, earliest]);
   const monday = weekMonday(range.today, offset);
+  const cut = useArchiveCut();
   const list = useMemo(() => {
     if (offset === 0) return { from: '9', to: '0' };
     const from = dayStartIso(monday);
-    return { from, to: new Date(new Date(from).getTime() + 90 * DAY).toISOString() };
-  }, [offset, monday]);
-  const later = useUpcoming(list.from, list.to);
+    // Vor dem Sync-Fenster acht Wochen (online nachgeladen, Grenze des Servers 62 Tage), sonst 90 Tage
+    return { from, to: new Date(new Date(from).getTime() + (from < cut ? 56 : 90) * DAY).toISOString() };
+  }, [offset, monday, cut]);
+  const later = useCalendarRange(list.from, list.to);
   const laterPreviews = usePreviews(list.from, list.to);
   // Leiste: vorige, gezeigte und nächste Woche, damit beim Wischen schon Punkte da sind
-  const strip = useUpcoming(dayStartIso(weekMonday(range.today, offset - 1)), dayStartIso(weekMonday(range.today, offset + 2)));
+  const strip = useCalendarRange(dayStartIso(weekMonday(range.today, offset - 1)), dayStartIso(weekMonday(range.today, offset + 2)));
   // „Meine Termine“ gilt für Wochenleiste, Liste und Wochenansicht; Vorschauen anderer Gruppen gehören nicht dazu
   const source = offset === 0 ? upcoming : later;
   const rows = useMemo(() => (mine ? source.data.filter(isMyOccurrence) : source.data), [mine, source.data]);
@@ -203,7 +207,9 @@ export default function Calendar() {
           ) : week ? (
             <WeekView previews={showPreviews && !mine} mine={mine} />
           ) : (
-            <ListView
+            <>
+              <ArchiveNote state={offset === 0 ? 'none' : later.archive} />
+              <ListView
               data={rows}
               previews={listPreviews}
               isLoading={source.isLoading}
@@ -212,6 +218,7 @@ export default function Calendar() {
               mine={mine}
               onShowAll={() => setMine(false)}
             />
+            </>
           )}
           {previews.data.length && !mine ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
           {/* Platz, damit die letzte Zeile über dem schwebenden Knopf steht */}
@@ -518,7 +525,7 @@ function OccurrenceRow({ o }: { o: UpcomingRow }) {
   const fmtLocale = dateLocale(locale);
   const cancelled = !!o.cancelled_at;
   const groups = eventGroups(o);
-  const meta = [o.location ?? '', cancelled ? '' : attendanceLabel(tr, o)].filter(Boolean).join(', ');
+  const meta = [o.location ?? '', cancelled || o.archived ? '' : attendanceLabel(tr, o)].filter(Boolean).join(', ');
   const square = HEX.test(o.color ?? '') ? (o.color as string) : t.primary;
   return (
     <Pressable
@@ -584,12 +591,13 @@ function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
   const fmtLocale = dateLocale(locale);
   const canCreate = useCanCreateEvent();
   const [todayKey] = useState(() => localDate(new Date().toISOString()));
-  const bounds = useMemo(() => weekBounds(todayKey), [todayKey]);
+  const earliest = useEarliestDay();
+  const bounds = useMemo(() => weekBounds(todayKey, earliest), [todayKey, earliest]);
   const [offset, setOffset] = useState(0);
   const monday = weekMonday(todayKey, offset);
   const from = useMemo(() => dayStartIso(monday), [monday]);
   const to = useMemo(() => dayStartIso(addDays(monday, 7)), [monday]);
-  const week = useUpcoming(from, to);
+  const week = useCalendarRange(from, to);
   const data = useMemo(() => (mine ? week.data.filter(isMyOccurrence) : week.data), [mine, week.data]);
   const preview = usePreviews(from, to);
   const others = previews ? preview.data : [];
@@ -641,6 +649,7 @@ function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
           </View>
         </View>
         {side ? null : <Legend rows={groups} horizontal />}
+        <ArchiveNote state={week.archive} />
         <Animated.View style={[styles.week, slide.style]}>
           {Array.from({ length: 7 }, (_, i) => {
             const key = addDays(monday, i);
@@ -728,8 +737,8 @@ function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
 
 /**
  * Monatsraster (Mo–So) mit Punkten in den Farben der Termine, am Desktop mit den ersten Titeln. Tippen wählt den Tag
- * (zu Beginn heute), darunter stehen seine Termine wie in der Liste. Blättern nur, so weit Termine auf dem Gerät liegen (Sync-Fenster
- * −30 Tage … +12 Monate, SPEC-v2 § 2.3). „Meine Termine“ und die Vorschau anderer Gruppen gelten wie in der Woche.
+ * (zu Beginn heute), darunter stehen seine Termine wie in der Liste. Nach vorn bis +12 Monate (Sync-Fenster, SPEC-v2 § 2.3),
+ * zurück online bis zum frühesten Termin (archive.ts). „Meine Termine“ und die Vorschau anderer Gruppen gelten wie in der Woche.
  */
 function MonthView({ previews, mine, wide }: { previews: boolean; mine: boolean; wide: boolean }) {
   const t = useTheme();
@@ -739,7 +748,7 @@ function MonthView({ previews, mine, wide }: { previews: boolean; mine: boolean;
   const E = terms.event;
   const todayKey = localDate(new Date().toISOString());
   const thisMonth = todayKey.slice(0, 7);
-  const first = localDate(new Date(Date.now() - 30 * DAY).toISOString()).slice(0, 7);
+  const first = calendarStart(todayKey, useEarliestDay()).slice(0, 7);
   const last = localDate(new Date(Date.now() + 365 * DAY).toISOString()).slice(0, 7);
   const [ym, setYm] = useState(thisMonth);
   const [selected, setSelected] = useState<string | null>(todayKey);
@@ -747,7 +756,7 @@ function MonthView({ previews, mine, wide }: { previews: boolean; mine: boolean;
   // Grenzen in Gerätezeit wie die Wochenansicht; ein Tag Rand, damit nichts an der Zeitzone hängen bleibt
   const from = useMemo(() => new Date(new Date(`${days[0]}T00:00:00`).getTime() - DAY).toISOString(), [days]);
   const to = useMemo(() => new Date(new Date(`${days[days.length - 1]}T00:00:00`).getTime() + 2 * DAY).toISOString(), [days]);
-  const range = useUpcoming(from, to);
+  const range = useCalendarRange(from, to);
   const data = useMemo(() => (mine ? range.data.filter(isMyOccurrence) : range.data), [mine, range.data]);
   const preview = usePreviews(from, to);
   const others = previews ? preview.data : [];
@@ -780,6 +789,7 @@ function MonthView({ previews, mine, wide }: { previews: boolean; mine: boolean;
         {ym !== thisMonth ? <Button testID="month-today" kind="ghost" label={tr('calendar.today')} onPress={() => go(monthsBetween(ym, thisMonth))} /> : null}
         <IconButton testID="month-next" icon={ChevronRight} label={tr('calendar.nextMonth')} disabled={monthsBetween(ym, last) <= 0} onPress={() => go(1)} />
       </View>
+      <ArchiveNote state={range.archive} />
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.monthRow}>
         {weekdays.map((w) => (
           <Text key={w} style={{ flex: 1, textAlign: 'center', fontSize: FS.xs, fontWeight: '700', color: t.muted }}>
@@ -851,6 +861,19 @@ function MonthView({ previews, mine, wide }: { previews: boolean; mine: boolean;
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** Zeile über Termintagen vor dem Sync-Fenster: lädt, nur mit Verbindung oder Fehler; geladen nichts. */
+function ArchiveNote({ state }: { state: ArchiveState }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const E = useAllTerms().event;
+  if (state === 'none' || state === 'ready') return null;
+  return (
+    <Text testID={`archive-${state}`} accessibilityLiveRegion="polite" style={{ fontSize: FS.sm, color: state === 'error' ? t.danger : t.muted, maxWidth: 720 }}>
+      {tr(`calendar.archive.${state}`, { events: E.other })}
+    </Text>
   );
 }
 

@@ -7,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 
 from . import (
+    archive,
     auth,
     chats,
     club_admin,
@@ -91,6 +92,7 @@ app.include_router(commands.router)
 app.include_router(search.router)
 app.include_router(ical.router, dependencies=[club_config.module_gate("ical")])
 app.include_router(events.router)
+app.include_router(archive.router)
 app.include_router(chats.router)
 app.include_router(profile.router)
 app.include_router(manifest.router)

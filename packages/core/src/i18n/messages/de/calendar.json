@@ -364,5 +364,12 @@
     "emptyMine": "Du hast in den nächsten 90 Tagen noch nichts zugesagt.",
     "emptyMineDay": "An diesem Tag hast du nichts zugesagt.",
     "showAll": "Alle {events} zeigen"
+  },
+  "archive": {
+    "offline": "Ältere {events} gibt es nur mit Verbindung.",
+    "loading": "Ältere {events} werden geladen …",
+    "error": "Ältere {events} konnten nicht geladen werden.",
+    "note": "Aus dem Archiv, nur zum Nachlesen.",
+    "detailOffline": "Ältere {events} lassen sich nur mit Verbindung nachlesen."
   }
 }

@@ -44,7 +44,7 @@ import { Avatar, Badge, Body, Button, Chip, GroupChips, IconButton, Loading, Nav
 import { OccurrenceAttachments, OccurrenceRoutes } from '../../src/ui/occurrence-attachments';
 import { PlaceMap } from '../../src/ui/route-map';
 import { RidesSection } from '../../src/ui/rides';
-import { NotVisibleEvent } from '../../src/ui/calendar-groups';
+import { ArchivedOccurrenceView } from '../../src/ui/archived-occurrence';
 import { ExportParticipants, ShareOccurrence } from '../../src/ui/export';
 import { ExtSections } from '../../src/ui/extensions';
 import { GuestList, MyGuests, PersonRow } from '../../src/ui/guests';
@@ -71,7 +71,8 @@ export default function OccurrenceScreen() {
     return (
       <View testID="occurrence" style={{ flex: 1, backgroundColor: t.bg }}>
         <NavyHeader onBack={back} backLabel={tr('common.back')} />
-        {isLoading ? <Loading label={tr('common.loading')} /> : <NotVisibleEvent />}
+        {/* Nicht auf dem Gerät: älter als das Sync-Fenster oder nicht sichtbar; online nachlesen (archive.ts) */}
+        {isLoading ? <Loading label={tr('common.loading')} /> : <ArchivedOccurrenceView id={id} />}
       </View>
     );
 

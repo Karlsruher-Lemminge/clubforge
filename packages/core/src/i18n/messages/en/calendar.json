@@ -364,5 +364,12 @@
     "emptyMine": "You haven’t said yes to anything in the next 90 days.",
     "emptyMineDay": "You haven’t said yes to anything on this day.",
     "showAll": "Show all {events}"
+  },
+  "archive": {
+    "offline": "Older {events} are only available online.",
+    "loading": "Loading older {events} …",
+    "error": "Older {events} could not be loaded.",
+    "note": "From the archive, read only.",
+    "detailOffline": "Older {events} can only be viewed online."
   }
 }

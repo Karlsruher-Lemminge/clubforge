@@ -4,7 +4,7 @@ import { openApp } from './helpers';
 
 /**
  * Monatsansicht (SPEC-darstellung, früher D4): am Handy über den Knopf im Kopf. Ein Tag mit Terminen zeigt sie unter dem
- * Raster wie die Liste; Blättern ändert den Monat, „Heute“ führt zurück.
+ * Raster wie die Liste; Blättern ändert den Monat, „Heute“ führt zurück, zurück endet beim frühesten Termin.
  */
 test('Kalender: Monatsansicht zeigt die Termine eines Tages und blättert', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
@@ -38,8 +38,8 @@ test('Kalender: Monatsansicht zeigt die Termine eines Tages und blättert', asyn
   await expect(page.getByTestId('month-title')).not.toHaveText(title);
   await page.getByTestId('month-today').click();
   await expect(page.getByTestId('month-title')).toHaveText(title);
-  // zurück vor den Anfang des Sync-Fensters geht nicht
-  for (let i = 0; i < 2 && (await page.getByTestId('month-prev').isEnabled()); i++) await page.getByTestId('month-prev').click();
+  // zurück geht es online bis zum Monat des frühesten Termins (davor holt der Kalender die Termine vom Server, 46-kalender-archiv)
+  for (let i = 0; i < 36 && (await page.getByTestId('month-prev').isEnabled()); i++) await page.getByTestId('month-prev').click();
   await expect(page.getByTestId('month-prev')).toBeDisabled();
 
   await page.getByTestId('mode-list').click();

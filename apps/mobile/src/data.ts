@@ -111,6 +111,8 @@ export interface UpcomingRow extends RideSummary {
   route_badge?: string | null;
   /** Gäste der Zusagen „Dabei“ (F-RSVP-04) */
   guests: number | null;
+  /** online nachgeladen, älter als das Sync-Fenster (archive.ts): nur lesen, ohne Zahlen */
+  archived?: boolean;
 }
 
 export interface EventGroup {
