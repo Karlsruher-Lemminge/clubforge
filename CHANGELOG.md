@@ -6,6 +6,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Datenschutz:** Das Protokoll der Ereignisse (wer wann was geändert hat, Grundlage für Benachrichtigungen und
+  Integrationen) wird nach 13 Monaten gelöscht, sobald der Worker es verarbeitet hat. Die Datenschutzseite nennt die
+  Frist.
+
 ## [0.3.0] - 2026-10-24
 
 ### Hinzugefügt

@@ -535,6 +535,31 @@ def test_retention_rules(owner):
     assert out["commitments"] >= 2
 
 
+def test_retention_deletes_old_events_only_after_every_consumer(owner):
+    """Ereignisse 13 Monate (SPEC-v2 § 4.2); was ein Consumer noch nicht verarbeitet hat, bleibt auch danach."""
+    old = datetime.now(UTC) - timedelta(days=400)
+
+    def at(t: datetime) -> UUID:  # UUIDv7 mit dem Zeitstempel t, wie outbox.emit sie zu dieser Zeit vergeben hätte
+        return UUID(int=(int(t.timestamp() * 1000) << 80) | (uuid7().int & ((1 << 80) - 1)))
+
+    done, pending, recent = at(old), at(old), uuid7()
+    ins = """INSERT INTO domain_event (id, txid, type, aggregate_type, aggregate_id, occurred_at)
+             VALUES (:id, {txid}, 'PytestRetention', 'member', :a, :at)"""
+    with owner.begin() as c:
+        c.execute(text(ins.format(txid="'1'::xid8")), {"id": done, "a": EVA, "at": old})
+        c.execute(text(ins.format(txid="'1'::xid8")), {"id": recent, "a": EVA, "at": datetime.now(UTC)})
+        # eigene Transaktion: liegt hinter allen Offsets, als hätte ein Consumer sie noch vor sich
+        c.execute(text(ins.format(txid="pg_current_xact_id()")), {"id": pending, "a": EVA, "at": old})
+        out = lifecycle.retention(c)
+    try:
+        left = {r[0] for r in q(owner, "SELECT id FROM domain_event WHERE id = ANY(:i)", i=[done, pending, recent])}
+        assert left == {pending, recent}
+        assert out["events"] >= 1
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM domain_event WHERE id = ANY(:i)"), {"i": [done, pending, recent]})
+
+
 def test_no_commitments_beyond_the_retention(client, owner):
     """Nach 24 Monaten speichert der Server keine Zusagen mehr, auch nicht von Verantwortlichen für andere."""
     occ = make_occurrence(owner, -25 * 30 * 24)

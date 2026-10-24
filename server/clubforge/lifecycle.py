@@ -40,6 +40,7 @@ ANON_FIRST, ANON_LAST = "Ehemaliges", "Mitglied"
 ANON_NAME = f"{ANON_FIRST} {ANON_LAST}"
 ANONYMIZE_AFTER = timedelta(days=30)
 EXPORT_TTL = timedelta(hours=48)
+EVENT_RETENTION = timedelta(days=396)  # 13 Monate (SPEC-v2 § 4.2)
 
 # Tabellen mit Zeilen nur dieser Person, die mit der Anonymisierung wegfallen
 OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setting", "notification_pref",
@@ -262,6 +263,14 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     conn.execute(text("""UPDATE export_job SET status = 'expired', data = NULL
                          WHERE status = 'ready' AND expires_at < :now"""), {"now": now})
     conn.execute(text("DELETE FROM export_job WHERE created_at < :t"), {"t": now - timedelta(days=30)})
+    # Ereignisse (SPEC-v2 § 4.2): 13 Monate, und nur was alle Consumer schon verarbeitet haben; ein hängender Consumer
+    # verliert so nichts, hält aber die Frist auf. Die IDs sind UUIDv7 (outbox.emit): Die Grenze über den
+    # Primärschlüssel erspart den Scan der ganzen Tabelle, `occurred_at` entscheidet.
+    cut = now - EVENT_RETENTION
+    out["events"] = conn.execute(text("""DELETE FROM domain_event e WHERE e.id < :bound AND e.occurred_at < :t
+                                         AND NOT EXISTS (SELECT 1 FROM event_consumer_offset o
+                                                         WHERE (e.txid, e.seq) > (o.last_txid, o.last_seq))"""),
+                                 {"t": cut, "bound": UUID(int=int(cut.timestamp() * 1000) << 80)}).rowcount
     return out
 
 
