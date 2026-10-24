@@ -27,7 +27,12 @@ docker compose -f deploy/compose.yaml --profile tools run --rm tests pytest -q t
 docker compose -f deploy/compose.yaml --profile tools run --rm seed
 # kleiner, rein fiktiver Radsport-Verein „Radtreff Beispiel“ (80 Mitglieder) statt des Standard-Datensatzes
 CF_SEED_THEME=radsport docker compose -f deploy/compose.yaml --profile tools run --rm seed
+# Triathlonverein mit zwei Jahren Vorlauf für Vorführinstanzen; eigene Namen über CF_SEED_DATA (docs/betrieb/testdaten.md)
+CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools run --rm seed
 ```
+
+- Echte Vereinsnamen, Orte und Wettkämpfe für eine Vorführinstanz stehen nur in der Datei für `CF_SEED_DATA` auf dem
+  Server, nie im Repo. E2E und pytest laufen gegen den Standard-Seed.
 
 - Mit Anhängen (S3) testen: `deploy/gen-env.sh` schaltet im Testmodus VaultS3 ein (`COMPOSE_PROFILES=s3`, Dienst `s3`,
   `CF_S3_ENDPOINT=http://s3:9000`, `CF_S3_PRESIGN=false`: die API reicht Dateien durch, weil Geräte den Dienst nicht

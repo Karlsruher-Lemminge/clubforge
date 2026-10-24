@@ -7,6 +7,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Testdaten „triathlon“:** Ein Seed-Thema für Vorführinstanzen mit rund 190 Mitgliedern, Trainingsgruppen,
+  Liga- und Wettkampfterminen und zwei Jahren Vorlauf. Eigene Namen von Verein, Gruppen, Orten und Wettkämpfen kommen aus
+  einer JSON-Datei auf dem Server (`CF_SEED_DATA`, siehe docs/betrieb/testdaten.md).
+- **Suche springt zur Nachricht:** Ein Treffer in einem Chat öffnet die Unterhaltung an der gefundenen Nachricht und hebt
+  sie hervor, auch wenn sie älter ist als das, was auf dem Gerät liegt (der Server lädt den Verlauf bis dorthin ohne
+  Lücke). Liegt sie weit zurück, zeigt der Chat ab dort; „Zu den neuesten Nachrichten“ führt zurück.
 - **Tablet-Ansicht:** Ab 700 px Breite stehen Chats, Gruppen und Mitglieder zweispaltig da, links die Liste, rechts die
   Unterhaltung, die Gruppe bzw. das Profil. Gilt für iPad, Android-Tablets und breite Browserfenster (#6).
 - **Web-App installierbar:** Der Server liefert ein Web-App-Manifest aus der Vereinsmarke (Name, Kurzname, Farbe) mit
@@ -38,6 +44,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   eine Mail an die alte und die neue Adresse. So fällt eine Änderung auf, die nicht von ihr selbst kam.
 
 ### Behoben
+- **Suche neu indizieren:** Der Auftrag aus der Verwaltung blieb bei „Läuft gerade …“ stehen, weil der Worker den
+  Suchindex der Mitfahrten nicht neu aufbauen durfte.
 - **Suche zu unscharf:** Die Tippfehler-Toleranz richtete sich nach der Länge der ganzen Anfrage, fast jede Suche ließ
   so zwei Fehler je Wort zu, und kurze Wörter wie „zum“ trafen fast jeden Text. Jetzt zählt die Länge jedes Worts: bis 4
   Zeichen nur der Wortanfang, bis 8 Zeichen ein Fehler, darüber zwei.
