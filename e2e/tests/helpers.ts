@@ -94,7 +94,7 @@ async function startProxy() {
   };
 }
 
-/** Gerät für `openApp` über die Fenstergröße hinaus (Bildschirmgrößen, `42-groessen.spec.ts`). */
+/** Gerät für `openApp` über die Fenstergröße hinaus (Bildschirmgrößen, `44-groessen.spec.ts`). */
 export interface DeviceOptions {
   deviceScaleFactor?: number;
   isMobile?: boolean;

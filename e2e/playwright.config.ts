@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 /** Stichprobe der Kernabläufe für weitere Bildschirmgrößen und große Schrift (NF-UX-01); die übrigen Specs nur mobil. */
-const SIZES = /42-groessen\.spec\.ts/;
+const SIZES = /44-groessen\.spec\.ts/;
 const phone = { browserName: 'chromium' as const, isMobile: true, hasTouch: true };
 
 export default defineConfig({
@@ -25,7 +25,7 @@ export default defineConfig({
   projects: [
     { name: 'desktop', testMatch: [/desktop\.spec\.ts/, SIZES], use: { browserName: 'chromium', viewport: { width: 1280, height: 800 } } },
     { name: 'mobile', testIgnore: /desktop\.spec\.ts/, use: { ...phone, viewport: { width: 390, height: 844 } } },
-    // Weitere Größen: nur die Stichprobe (42-groessen), jeweils mit Prüfung auf waagerechtes Scrollen und 44-px-Tippflächen
+    // Weitere Größen: nur die Stichprobe (44-groessen), jeweils mit Prüfung auf waagerechtes Scrollen und 44-px-Tippflächen
     { name: 'groesse-360', testMatch: SIZES, use: { ...phone, viewport: { width: 360, height: 640 } } },
     // Untergrenze: nur Darstellung; sieben Tage nebeneinander passen hier nicht in 44 px, geprüft wird WCAG 2.5.8 (24 px)
     { name: 'groesse-320', testMatch: SIZES, grep: /@darstellung/, metadata: { minTarget: 24 }, use: { ...phone, viewport: { width: 320, height: 568 } } },

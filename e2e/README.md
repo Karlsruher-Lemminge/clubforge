@@ -19,7 +19,7 @@ docker compose build -q e2e && docker compose --profile tools run --rm -T e2e np
   Suite lässt sich mit denselben Fixtures wiederholen.
 - `CF_BASE_URL` und `CF_TEST_PASSWORD` setzt `compose.yaml`. Einzelne Dateien: `npx playwright test 04`.
 - Projekte: `mobile` (390×844) und `desktop` (1280×800, nur `desktop.spec.ts` und die Stichprobe der Größen). Weitere
-  Größen laufen nur mit der Stichprobe `42-groessen.spec.ts` (Start, Kalender, Termin anlegen und zusagen, Gruppe, Chat,
+  Größen laufen nur mit der Stichprobe `44-groessen.spec.ts` (Start, Kalender, Termin anlegen und zusagen, Gruppe, Chat,
   Mitglied, Profil, Verwaltung): `groesse-360`, `groesse-320` (nur Darstellung), `tablet-768`, `tablet-1180`,
   `quer-844`, `schrift-200` (Basis-Schriftgröße 32 px) und `zoom-200` (1280×800 bei 200 %). Jede besuchte Seite wird auf
   waagerechtes Scrollen und Tippflächen unter 44 px geprüft (`expectLayout` in `helpers.ts`), z. B.

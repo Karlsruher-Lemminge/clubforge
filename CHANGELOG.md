@@ -7,6 +7,16 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Tablet-Ansicht:** Ab 700 px Breite stehen Chats, Gruppen und Mitglieder zweispaltig da, links die Liste, rechts die
+  Unterhaltung, die Gruppe bzw. das Profil. Gilt für iPad, Android-Tablets und breite Browserfenster (#6).
+- **Web-App installierbar:** Der Server liefert ein Web-App-Manifest aus der Vereinsmarke (Name, Kurzname, Farbe) mit
+  App-Symbolen aus dem ersten Rasterbild unter Favicon und Logos, ohne Rasterbild das clubforge-Symbol. Damit lässt sich
+  die Web-App in Chrome und Edge installieren, und auf iPhone und iPad öffnet „Zum Home-Bildschirm“ eine eigenständige
+  App mit Push ([Vereinsmarke](docs/betrieb/vereinsmarke.md), #4).
+- **Am Computer als App:** Die installierte Web-App startet auch ohne Netz mit den zuletzt geladenen Daten, bietet nach
+  einem Update „Neu laden“ an, statt mitten in der Sitzung zu wechseln, und zeigt ungelesene Benachrichtigungen am
+  Symbol. Unter Profil › Geräte gibt es „Installieren“ (Chrome, Edge) bzw. den Hinweis „Zum Dock hinzufügen“ (Safari ab
+  macOS 14). Anleitung: [Am Computer installieren](docs/betrieb/desktop-app.md) (#8).
 - **Bearbeitungsverlauf für die Moderation:** Wer eine gemeldete Nachricht prüft, sieht unter „Frühere Fassungen“ jeden
   Stand vor einer Bearbeitung mit Zeitpunkt. Sonst sieht ihn niemand, auch nicht die Person selbst; im Datenexport stehen
   die eigenen früheren Fassungen. Gelöscht wird er mit der Nachricht, bei gelöschten Nachrichten nach 30 Tagen.
@@ -28,12 +38,20 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   eine Mail an die alte und die neue Adresse. So fällt eine Änderung auf, die nicht von ihr selbst kam.
 
 ### Behoben
+- **Suche zu unscharf:** Die Tippfehler-Toleranz richtete sich nach der Länge der ganzen Anfrage, fast jede Suche ließ
+  so zwei Fehler je Wort zu, und kurze Wörter wie „zum“ trafen fast jeden Text. Jetzt zählt die Länge jedes Worts: bis 4
+  Zeichen nur der Wortanfang, bis 8 Zeichen ein Fehler, darüber zwei.
+- **Große Schrift und kleine Bildschirme:** Die Schriftgröße des Browsers wirkt jetzt auch in der Web-App; bei großer
+  Schrift wird nichts mehr abgeschnitten, und keine Seite scrollt seitlich. Rund 20 Knöpfe (Umschalter, Filter,
+  Reaktionen, Wochenleiste und weitere) haben jetzt mindestens 44 px Tippfläche (#5).
 - **Anmeldung mit neuer Identität:** Ist das Mitglied schon mit einer anderen Anmeldung verknüpft, sagt die App das
   jetzt („Für dein Mitgliedskonto ist schon eine andere Anmeldung hinterlegt“) statt fälschlich „Diese Adresse gehört
   zu mehreren Mitgliedern“. In Verwaltung › Mitgliederquelle steht der Grund dabei, und „Zuordnen“ hat das Mitglied
   schon ausgewählt (#3).
 
 ### Geändert
+- **Kalender:** Ab Tablet-Breite öffnet sich die Wochenansicht, Liste und Monat bleiben wählbar. Termin- und
+  Neuigkeitsformular nutzen auf breiten Bildschirmen zwei Spalten (#6).
 - **Mindestversionen:** Die nativen Apps laufen ab iOS/iPadOS 16.4 und Android 10 (#10, #11).
 - **Datenschutz:** Das Protokoll der Ereignisse (wer wann was geändert hat, Grundlage für Benachrichtigungen und
   Integrationen) wird nach 13 Monaten gelöscht, sobald der Worker es verarbeitet hat. Die Datenschutzseite nennt die
