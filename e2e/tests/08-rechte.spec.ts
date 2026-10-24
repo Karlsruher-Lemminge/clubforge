@@ -58,7 +58,7 @@ test('Suche: Dateien und Nachrichten führen zu Termin und Unterhaltung', async 
 
   await page.getByTestId('nav-suche').click();
   await page.getByTestId('search-input').fill('kontrollwort');
-  await page.getByTestId('search-group-message').getByTestId('search-hit').first().click();
+  await page.locator('[data-testid="search-group-message"], [data-testid="search-server-message"]').getByTestId('search-hit').first().click();
   await expect(page.getByTestId('conversation-page')).toBeVisible();
   await ctx.close();
 });

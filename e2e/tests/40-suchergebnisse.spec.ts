@@ -15,21 +15,23 @@ test('Suche: bester Treffer, Nachrichten mit Person und Kanal, „Alle N“', as
   await expect(best.getByTestId('search-hit')).toContainText('Schwimmtraining');
   await expect(best.getByRole('radiogroup')).toBeVisible();
   // Der beste Treffer steht nicht noch einmal in der Liste darunter
-  await expect(page.getByTestId('search-group-event').getByTestId('search-best')).toHaveCount(1);
+  await expect(page.getByTestId('search-best')).toHaveCount(1);
   // Jeder Treffer führt irgendwohin (bis 0.2.4 waren Termine und Nachrichten nicht antippbar)
   const rows = page.locator('[data-testid^="search-hit"]');
   for (let i = 0; i < (await rows.count()); i++) await expect(rows.nth(i)).toHaveAttribute('role', 'button');
 
   await page.getByTestId('search-input').fill('kontrollwort');
-  const messages = page.getByTestId('search-group-message');
-  const first = messages.getByTestId('search-hit').first();
+  // Vom Gerät und vom Server, je Abschnitt höchstens drei
+  const messages = page.locator('[data-testid="search-group-message"], [data-testid="search-server-message"]').getByTestId('search-hit');
+  const first = messages.first();
   await expect(first).toContainText(/kontrollwort/i, { timeout: 30_000 });
   // Name der Person und „in <Kanal>“ kommen vom Gerät, nicht mehr „Nachricht“
   await expect(first).toContainText(/ in /);
-  await expect(messages.getByTestId('search-hit')).toHaveCount(3);
-  await messages.getByTestId('search-more-message').click();
-  await expect(page.getByTestId('search-group-message').getByTestId('search-hit')).not.toHaveCount(3);
-  await expect(page.getByTestId('search-group-event')).toHaveCount(0);
+  const before = await messages.count();
+  expect(before).toBeLessThanOrEqual(6);
+  await page.getByTestId('search-more-message').first().click();
+  await expect.poll(() => messages.count(), { timeout: 30_000 }).toBeGreaterThan(before);
+  await expect(page.locator('[data-testid="search-group-event"], [data-testid="search-server-event"]')).toHaveCount(0);
   await ctx.close();
 });
 
@@ -55,7 +57,7 @@ test('Suche: Treffer im Chat springt zur Nachricht, auch zu einer älteren', asy
     // auf dem Gerät
     await page.getByTestId('nav-suche').click();
     await page.getByTestId('search-input').fill('kontrollwort');
-    const hit = page.getByTestId('search-group-message').getByTestId('search-hit').first();
+    const hit = page.locator('[data-testid="search-group-message"], [data-testid="search-server-message"]').getByTestId('search-hit').first();
     await expect(hit).toContainText(/kontrollwort/i, { timeout: 30_000 });
     await hit.click();
     await expect(page).toHaveURL(/\/chats\/[^?]+\?m=/);
@@ -65,7 +67,8 @@ test('Suche: Treffer im Chat springt zur Nachricht, auch zu einer älteren', asy
     // älter als das Fenster: nur auf dem Server
     await page.goto('/suche');
     await page.getByTestId('search-input').fill(word);
-    const oldHit = page.getByTestId('search-group-message').getByTestId('search-hit').first();
+    // älter als das Sync-Fenster: nur im Abschnitt vom Server
+    const oldHit = page.getByTestId('search-server-message').getByTestId('search-hit').first();
     await expect(oldHit).toContainText(word, { timeout: 30_000 });
     await oldHit.click();
     await expect(page).toHaveURL(new RegExp(`m=${old}`));

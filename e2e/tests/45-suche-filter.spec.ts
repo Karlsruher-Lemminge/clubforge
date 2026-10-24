@@ -1,0 +1,86 @@
+import { expect, test } from '@playwright/test';
+
+import { openApp, ownerSql, PERSONAS } from './helpers';
+
+/**
+ * Suche verfeinern (Entwurf „Suche verfeinern“): sofort vom Gerät, Älteres vom Server (A1), Vorschläge beim Tippen (B),
+ * Filter für Person und Zeitraum (A2), „Nach Datum“ (C1) und am Desktop Vorschau mit ↑ ↓ und Enter (C2).
+ * Zwei Nachrichten im selben Kanal: von Mia vor 3 Tagen (auf dem Gerät), von Tom vor 200 Tagen (nur auf dem Server).
+ */
+test('Suche: Gerät und Server, Vorschlag „von …“, Zeitraum und Sortierung', async ({ browser }) => {
+  const word = `Leistenwort${Date.now().toString(36)}`;
+  const [{ conv, mia, tom }] = await ownerSql<{ conv: string; mia: string; tom: string }>(
+    `SELECT p.conversation_id AS conv, m.id AS mia, (SELECT id FROM member WHERE email = $2) AS tom
+       FROM conversation_participant p JOIN conversation c ON c.id = p.conversation_id JOIN member m ON m.id = p.member_id
+      WHERE m.email = $1 AND c.kind = 'channel' ORDER BY c.id LIMIT 1`,
+    [PERSONAS.mia, PERSONAS.tom],
+  );
+  const rows = await ownerSql<{ id: string }>(
+    `INSERT INTO message (id, conversation_id, author_id, body, created_at, in_window)
+     VALUES (gen_random_uuid(), $1, $2, $4, now() - interval '3 days', true),
+            (gen_random_uuid(), $1, $3, $5, now() - interval '200 days', false) RETURNING id`,
+    [conv, mia, tom, `Neu: ${word} am Kiosk`, `Alt: ${word} vom letzten Jahr`],
+  );
+  const { ctx, page } = await openApp(browser, 'mia');
+  // Treffer mit dem Wort; mit Embedding-Dienst kommen ähnliche Nachrichten nach Bedeutung dazu („ähnlich“)
+  const hits = page.getByTestId('search-hit').filter({ hasNot: page.getByTestId('search-similar') });
+  try {
+    await page.getByTestId('nav-suche').click();
+    await page.getByTestId('search-input').fill(word);
+    // A1: Die neue Nachricht steht auf dem Gerät, die alte findet nur der Server
+    await expect(page.getByTestId('search-local').getByTestId('search-hit').filter({ hasText: 'am Kiosk' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('search-server').getByTestId('search-hit').filter({ hasText: 'letzten Jahr' })).toBeVisible({ timeout: 30_000 });
+
+    // B: „von tom“ schlägt Tom vor; erst der Tipp übernimmt den Filter und nimmt das Stück aus der Eingabe
+    await page.getByTestId('search-input').fill(`${word} von tom`);
+    const person = page.getByTestId('search-suggest-person').filter({ hasText: 'Tom' });
+    await expect(person).toBeVisible({ timeout: 30_000 });
+    await person.click();
+    await expect(page.getByTestId('search-input')).toHaveValue(word);
+    await expect(page.getByTestId('search-filter-person')).toContainText('Tom');
+    await expect(hits).toHaveCount(1, { timeout: 30_000 });
+    await expect(hits).toContainText('letzten Jahr');
+    await expect(page).toHaveURL(new RegExp(`author=${tom}`));
+    await page.getByTestId('search-filter-person-clear').click();
+
+    // A2: Zeitraum „Letzte 30 Tage“ lässt nur die neue stehen
+    await page.getByTestId('search-filter-range').click();
+    await page.getByTestId('range-preset-last30').click();
+    await page.getByTestId('range-apply').click();
+    await expect(hits).toHaveCount(1, { timeout: 30_000 });
+    await expect(hits).toContainText('am Kiosk');
+    await page.getByTestId('search-filter-range-clear').click();
+
+    // C1: Nach Datum stehen beide unter „Vergangene“, die neue zuerst
+    await page.getByTestId('search-sort-date').click();
+    const past = page.getByTestId('search-time-past').getByTestId('search-hit').filter({ hasNot: page.getByTestId('search-similar') });
+    await expect(past).toHaveCount(2, { timeout: 30_000 });
+    await expect(past.first()).toContainText('am Kiosk');
+    await expect(page).toHaveURL(/sort=date/);
+  } finally {
+    await ctx.close();
+    await ownerSql('DELETE FROM message WHERE id = ANY($1)', [rows.map((r) => r.id)]);
+  }
+});
+
+test('Suche am Desktop: Filter links, Vorschau rechts, ↑ ↓ und Enter', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
+  try {
+    await page.goto('/suche');
+    await page.getByTestId('search-input').fill('kontrollwort');
+    await expect(page.getByTestId('search-aside')).toBeVisible();
+    const preview = page.getByTestId('search-preview');
+    await expect(preview).toContainText(/kontrollwort/i, { timeout: 30_000 });
+    // Ein Klick wählt nur, öffnet nicht
+    const hits = page.locator('[data-testid="search-local"], [data-testid="search-server"]').getByTestId('search-hit');
+    await hits.nth(1).click();
+    await expect(page).toHaveURL(/\/suche/);
+    await expect(hits.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('search-input').press('ArrowUp');
+    await expect(hits.first()).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('search-input').press('Enter');
+    await expect(page).toHaveURL(/\/chats\/[^?]+\?m=/);
+  } finally {
+    await ctx.close();
+  }
+});
