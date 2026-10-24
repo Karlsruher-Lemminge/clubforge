@@ -235,6 +235,30 @@ def build_mail(*, to: str, member_id: UUID, rule_key: str, title: str, body: str
     return msg
 
 
+def build_notice_mail(*, to: str, title: str, body: str, locale: str | None = None) -> EmailMessage:
+    """Hinweis zum eigenen Konto (z. B. geänderte Anmelde-Adresse, SPEC-v2 § 7): keine Benachrichtigung der Matrix,
+    deshalb ohne Abmelde-Link; der Fuß sagt, warum."""
+    ctx = {
+        "club": settings.club_name, "title": _one_line(title, 200), "body": body, "notice": True,
+        "preheader": _one_line(body, 120), "open_url": settings.public_url + "/",
+        "open_label": t(locale, "common.open", "In der App öffnen"), "lang": "en" if locale == "en" else "de",
+        "because": t(locale, "mail.notice_because",
+                     "Diese Mail informiert über eine Änderung an deinem Konto und lässt sich nicht abbestellen."),
+    }
+    msg = EmailMessage(policy=policy.SMTP)
+    msg["From"] = settings.mail_from
+    msg["To"] = to
+    msg["Subject"] = _one_line(f"{settings.club_name}: {title}", 120)
+    msg["Date"] = formatdate(localtime=False)
+    msg["Message-ID"] = make_msgid(domain=_domain(settings.mail_from))
+    msg["Auto-Submitted"] = "auto-generated"
+    msg["X-Auto-Response-Suppress"] = "All"
+    msg.set_content(_env().get_template("mail.txt").render(**ctx), cte="quoted-printable")
+    msg.add_alternative(_env().get_template("mail.html").render(**ctx), subtype="html", cte="quoted-printable")
+    msg.policy = policy.SMTP.clone(max_line_length=None)  # siehe build_mail
+    return msg
+
+
 DIGEST_SECTIONS = (  # Reihenfolge und Überschriften der Mail-Zusammenfassung (digest.collect)
     ("upcoming", "Deine nächsten 7 Tage"),
     ("new_events", "Neue Termine"),

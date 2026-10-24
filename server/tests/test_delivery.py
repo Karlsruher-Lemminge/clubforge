@@ -29,7 +29,7 @@ from sqlalchemy import text
 from clubforge import delivery, keys, push
 from clubforge.config import settings
 from clubforge.ids import uuid7
-from clubforge.mail import build_mail, read_unsubscribe_token, unsubscribe_token
+from clubforge.mail import build_mail, build_notice_mail, read_unsubscribe_token, unsubscribe_token
 from clubforge.notify_model import APP_BLOCKED_TAG
 from clubforge.notify_rules import BY_KEY
 
@@ -571,6 +571,17 @@ def test_build_mail_headers_and_escaping(member):
                       target_url="https://evil.example/x")
     assert 'href="https://evil.example' not in evil.get_body(("html",)).get_content()
 
+
+
+def test_notice_mail_has_no_unsubscribe():
+    """Hinweis zum eigenen Konto: keine Regel der Matrix, also kein Abmelde-Link; der Fuß sagt, warum."""
+    m = build_notice_mail(to="x@example.org", title="Adresse\r\nBcc: boese@example.org", body="<b>neu</b>")
+    assert "Bcc" not in m and "\n" not in m["Subject"] and m["List-Unsubscribe"] is None
+    assert m["Auto-Submitted"] == "auto-generated"
+    html, plain = m.get_body(("html",)).get_content(), m.get_body(("plain",)).get_content()
+    assert "&lt;b&gt;neu" in html and "unsubscribe" not in html and "lässt sich nicht abbestellen" in plain
+    en = build_notice_mail(to="x@example.org", title="t", body="b", locale="en")
+    assert "cannot be unsubscribed" in en.get_body(("plain",)).get_content()
 
 def test_unsubscribe_tokens(member):
     tok = unsubscribe_token(member, "mention")

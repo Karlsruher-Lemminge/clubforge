@@ -6,6 +6,10 @@
 
 --
 {{ club }}
+{% if notice %}
+{{ because }}
+{% else %}
 {{ because|default('Du bekommst diese Mail, weil für „' ~ rule_label ~ '“ die Mail-Benachrichtigung an ist.') }}
 {{ settings_label|default('Einstellungen ändern') }}: {{ settings_url }}
 {{ unsubscribe_label|default('Diese Mails abbestellen') }}: {{ unsubscribe_url }}
+{% endif %}

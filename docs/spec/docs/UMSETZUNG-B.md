@@ -217,7 +217,6 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
   Gebaut wird für Geräte nur die Mehrvereins-App.
 - **Einzelpunkte**:
   - HEIC aus der Dateien-App.
-  - Info-Mail bei Adressänderung in der Mitgliederquelle.
   - Anmeldung nur per Mail-Code.
   - Datenschutzseite aus der Info-Seite der Verwaltung statt aus `CF_*`.
 

@@ -22,10 +22,14 @@
         </p>
       </td></tr>
       <tr><td style="padding:16px 24px 24px 24px;border-top:1px solid #dde5ef;font-size:13px;line-height:1.5;color:#4a5b73;">
+        {% if notice %}
+        {{ because }}
+        {% else %}
         {{ because|default('Du bekommst diese Mail, weil für „' ~ rule_label ~ '“ die Mail-Benachrichtigung an ist.') }}<br>
         <a href="{{ settings_url }}" style="color:#095291;">{{ settings_label|default('Einstellungen ändern') }}</a>
         &middot;
         <a href="{{ unsubscribe_url }}" style="color:#095291;">{{ unsubscribe_label|default('Diese Mails abbestellen') }}</a>
+        {% endif %}
       </td></tr>
     </table>
   </td></tr>

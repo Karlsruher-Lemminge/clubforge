@@ -222,3 +222,26 @@ def _one(z: Zitadel, cfg: SourceConfig, r, out: dict, sleep) -> None:
         z.set_email(r.zitadel_sub, r.email)
         save(idp_email=r.email)
         out["email_updated"] += 1
+        _notify_email_change(r, out)
+
+
+def _notify_email_change(r, out: dict) -> None:
+    """Info-Mail an die alte und die neue Adresse (SPEC-v2 § 7): Wer die alte Adresse noch liest, merkt so eine
+    Änderung, die nicht von ihr selbst kam. Scheitert der Versand, bleibt die Änderung bestehen."""
+    if not settings.smtp_host:
+        return
+    from . import mail
+    from .i18n import member_locale, t
+
+    with engine.connect() as conn:
+        locale = member_locale(conn, r.id)
+    title = t(locale, "mail.email_changed_title", "Deine Anmelde-Adresse wurde geändert")
+    body = t(locale, "mail.email_changed_body",
+             "Du meldest dich ab jetzt mit {new} an, nicht mehr mit {old}. Die Änderung kommt aus der "
+             "Mitgliederverwaltung des Vereins. Stimmt das nicht, wende dich bitte an den Verein.",
+             new=r.email, old=r.idp_email)
+    for to in (r.idp_email, r.email):
+        try:
+            mail.send_mail(mail.build_notice_mail(to=to, title=title, body=body, locale=locale))
+        except Exception as e:  # noqa: BLE001 - Mail ist nur ein Hinweis
+            out["warnings"].append(f"Info-Mail an {to} nicht verschickt: {str(e)[:200]}")

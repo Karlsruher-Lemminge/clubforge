@@ -11,5 +11,8 @@
   "unsub_other": "You turn all other emails on or off in the app under Profile › Notifications.",
   "unsub_change": "You can change this any time in the app under Profile › Notifications.",
   "digest_label": "Email summary",
-  "forced": "Emails about news the club marks as important go to everyone in the audience and cannot be unsubscribed."
+  "forced": "Emails about news the club marks as important go to everyone in the audience and cannot be unsubscribed.",
+  "notice_because": "This email tells you about a change to your account and cannot be unsubscribed.",
+  "email_changed_title": "Your sign-in address has changed",
+  "email_changed_body": "From now on you sign in with {new} instead of {old}. The change comes from the club's membership records. If this is wrong, please contact the club."
 }

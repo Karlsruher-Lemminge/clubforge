@@ -13,6 +13,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Neuigkeiten im Kanal der Gruppe:** Über dem Chat steht die angeheftete oder neueste Neuigkeit an die Gruppe der
   letzten 14 Tage als schmale Karte; ein Tipp öffnet sie, „Alle N“ die Neuigkeiten der Gruppe. Weggeklickt bleibt sie
   auf diesem Gerät weg, die nächste Neuigkeit erscheint wieder.
+- **Info-Mail bei neuer Anmelde-Adresse:** Ändert die Mitgliederquelle die Login-Adresse in Zitadel, bekommt die Person
+  eine Mail an die alte und die neue Adresse. So fällt eine Änderung auf, die nicht von ihr selbst kam.
 
 ### Behoben
 - **Anmeldung mit neuer Identität:** Ist das Mitglied schon mit einer anderen Anmeldung verknüpft, sagt die App das

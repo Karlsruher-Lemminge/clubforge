@@ -506,6 +506,10 @@ def test_f_provisionierung_gegen_zitadel(ms_db, ms):
         assert (out["email_updated"], out["locked"]) == (1, 1), out
         user = z.get(f"/v2/users/{rows['1002'].zitadel_sub}").json()["user"]
         assert user["human"]["email"]["email"] == mail("nele3") and user["username"] == mail("nele3")
+        if os.environ.get("CF_SMTP_HOST"):  # Info-Mail an die alte und die neue Adresse (SPEC-v2 § 7)
+            for to in (mail("nele2"), mail("nele3")):
+                body = mailpit_text(to, subject="Anmelde-Adresse")
+                assert mail("nele3") in body and mail("nele2") in body and "nicht abbestellen" in body
         assert z.get(f"/v2/users/{rows['1001'].zitadel_sub}").json()["user"]["state"] == "USER_STATE_INACTIVE"
         with ms.begin() as c:
             c.execute(text("UPDATE member SET status = 'active' WHERE external_id = '1001'"))
@@ -538,11 +542,12 @@ def test_f_provisionierung_gegen_zitadel(ms_db, ms):
             z.delete(f"/v2/users/{sub}")
 
 
-def mailpit_text(to: str, timeout: float = 20) -> str:
+def mailpit_text(to: str, timeout: float = 20, subject: str | None = None) -> str:
     m = httpx.Client(base_url=os.environ.get("CF_MAILPIT_URL", "http://mailpit:8025"), timeout=10)
+    query = f"to:{to}" + (f' subject:"{subject}"' if subject else "")
     deadline = time.time() + timeout
     while time.time() < deadline:
-        found = m.get("/api/v1/search", params={"query": f"to:{to}"}).json().get("messages") or []
+        found = m.get("/api/v1/search", params={"query": query}).json().get("messages") or []
         if found:
             return m.get(f"/api/v1/message/{found[0]['ID']}").json().get("Text", "")
         time.sleep(0.5)

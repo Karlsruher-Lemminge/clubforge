@@ -11,5 +11,8 @@
   "unsub_other": "Alle anderen Mails stellst du in der App unter Profil › Benachrichtigungen ein.",
   "unsub_change": "Du kannst das jederzeit in der App unter Profil › Benachrichtigungen ändern.",
   "digest_label": "Mail-Zusammenfassung",
-  "forced": "Mails zu Neuigkeiten, die der Verein als „Wichtig“ markiert, gehen an alle in der Zielgruppe und lassen sich nicht abbestellen."
+  "forced": "Mails zu Neuigkeiten, die der Verein als „Wichtig“ markiert, gehen an alle in der Zielgruppe und lassen sich nicht abbestellen.",
+  "notice_because": "Diese Mail informiert über eine Änderung an deinem Konto und lässt sich nicht abbestellen.",
+  "email_changed_title": "Deine Anmelde-Adresse wurde geändert",
+  "email_changed_body": "Du meldest dich ab jetzt mit {new} an, nicht mehr mit {old}. Die Änderung kommt aus der Mitgliederverwaltung des Vereins. Stimmt das nicht, wende dich bitte an den Verein."
 }
