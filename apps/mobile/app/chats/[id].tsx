@@ -48,7 +48,7 @@ const NOTIFY_LEVELS: NotifyLevelChoice[] = ['default', 'all', 'mentions', 'muted
 const MAX_PEOPLE = 10;
 
 export default function Conversation() {
-  const { id, occ, ride, news } = useLocalSearchParams<{ id: string; occ?: string; ride?: string; news?: string }>();
+  const { id, occ, ride, news, m } = useLocalSearchParams<{ id: string; occ?: string; ride?: string; news?: string; m?: string }>();
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
@@ -167,7 +167,7 @@ export default function Conversation() {
         )}
       </View>
       {menu && c ? <Details c={c} people={people} group={group} other={other} folds={folds} setFolds={setFolds} onClose={() => setMenu(false)} onLeave={back} /> : null}
-      <Chat conversationId={id} occurrenceId={occ} rideId={ride} newsPostId={news} />
+      <Chat conversationId={id} occurrenceId={occ} rideId={ride} newsPostId={news} focusId={m} />
     </View>
   );
 }

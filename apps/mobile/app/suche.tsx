@@ -77,9 +77,11 @@ const HEX = /^#[0-9a-f]{6}$/i;
 type Item = { kind: Kind; key: string } & ({ hit: Hit } | { person: DirectoryRow } | { rudel: RudelRow });
 type Context = ReturnType<typeof useSearchContext>;
 
-/** Wohin ein Treffer führt: Termin vor Unterhaltung vor Neuigkeit; ohne Ziel (z. B. Termin ohne sichtbaren Einzeltermin) keins. */
+/** Wohin ein Treffer führt: Nachricht in ihrer Unterhaltung, sonst Termin vor Unterhaltung vor Neuigkeit; ohne Ziel
+ * (z. B. Termin ohne sichtbaren Einzeltermin) keins. */
 function target(h: Hit): string | null {
   if (h.type === 'news') return `/neuigkeiten/${h.id}`;
+  if (h.type === 'message' && h.conversation_id) return `/chats/${h.conversation_id}?m=${h.id}`;
   if (h.occurrence_id) return `/termin/${h.occurrence_id}`;
   if (h.conversation_id) return `/chats/${h.conversation_id}`;
   if (h.news_id) return `/neuigkeiten/${h.news_id}`;

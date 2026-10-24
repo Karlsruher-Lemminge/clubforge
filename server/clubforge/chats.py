@@ -700,30 +700,67 @@ def _iso(v: datetime | None) -> str | None:
     return None if v is None else v.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{v.microsecond // 1000:03d}Z"
 
 
+# Sprung zu einer Nachricht (Suche): so viele Nachrichten bis zu ihr höchstens in einer Antwort
+UNTIL_MAX = 500
+_HISTORY = """SELECT x.id, x.author_id, CASE WHEN x.deleted_at IS NULL THEN x.body ELSE '' END AS body,
+                     x.created_at, x.edited_at, x.deleted_at, x.deleted_by, x.reply_to_id, x.mention_ids,
+                     x.moderation_state, x.expires_at, x.system_type, m.display_name, m.avatar_color,
+                     coalesce((SELECT jsonb_agg(jsonb_build_object('emoji', r.emoji, 'member_id', r.member_id))
+                               FROM message_reaction r WHERE r.message_id = x.id), '[]') AS reactions
+              FROM message x JOIN member m ON m.id = x.author_id
+              WHERE x.conversation_id = :c
+                AND (CAST(:b AS timestamptz) IS NULL
+                     OR (x.created_at, x.id) < (CAST(:b AS timestamptz), CAST(:bi AS uuid)))
+                AND (CAST(:s AS timestamptz) IS NULL
+                     OR (x.created_at, x.id) >= (CAST(:s AS timestamptz), CAST(:si AS uuid)))
+                AND (x.expires_at IS NULL OR x.expires_at > now())
+              ORDER BY x.created_at DESC, x.id DESC LIMIT :n"""
+
+
+def _history_rows(conn: Connection, conversation_id: UUID, before, before_id, n: int, stop=None) -> list:
+    return conn.execute(text(_HISTORY), {
+        "c": conversation_id, "b": before, "bi": before_id or UUID(int=0), "n": n,
+        "s": stop.created_at if stop else None, "si": stop.id if stop else UUID(int=0)}).mappings().all()
+
+
 @router.get("/conversations/{conversation_id}/messages")
 def history(conversation_id: UUID, p: CurrentPrincipal, before: datetime | None = None, before_id: UUID | None = None,
-            limit: Annotated[int, Query(ge=1, le=100)] = 50) -> dict:
-    """Ältere Nachrichten mit Cursor (created_at, id), neueste zuerst. Gelöschte kommen ohne Text."""
+            limit: Annotated[int, Query(ge=1, le=100)] = 50, until_id: UUID | None = None) -> dict:
+    """Ältere Nachrichten mit Cursor (created_at, id), neueste zuerst. Gelöschte kommen ohne Text.
+
+    Mit `until_id` (Treffer der Suche): alles ab dem Cursor bis einschließlich dieser Nachricht, dazu `limit` ältere als
+    Kontext. So entsteht keine Lücke zu dem, was die App schon zeigt. Liegen mehr als `UNTIL_MAX` dazwischen, kommen
+    die ersten `UNTIL_MAX` mit `reached = false`; die App fragt mit dem neuen Cursor weiter."""
     with tx(p.member_id) as conn:
         if _conversation(conn, conversation_id) is None:
             raise Problem(404, "not_found", "Unterhaltung nicht gefunden")
-        rows = conn.execute(
-            text("""SELECT x.id, x.author_id, CASE WHEN x.deleted_at IS NULL THEN x.body ELSE '' END AS body,
-                           x.created_at, x.edited_at, x.deleted_at, x.deleted_by, x.reply_to_id, x.mention_ids,
-                           x.moderation_state, x.expires_at, x.system_type, m.display_name, m.avatar_color,
-                           coalesce((SELECT jsonb_agg(jsonb_build_object('emoji', r.emoji, 'member_id', r.member_id))
-                                     FROM message_reaction r WHERE r.message_id = x.id), '[]') AS reactions
-                    FROM message x JOIN member m ON m.id = x.author_id
-                    WHERE x.conversation_id = :c
-                      AND (CAST(:b AS timestamptz) IS NULL
-                           OR (x.created_at, x.id) < (CAST(:b AS timestamptz), CAST(:bi AS uuid)))
-                      AND (x.expires_at IS NULL OR x.expires_at > now())
-                    ORDER BY x.created_at DESC, x.id DESC LIMIT :n"""),
-            {"c": conversation_id, "b": before, "bi": before_id or UUID(int=0), "n": limit + 1}).mappings().all()
+        reached = None
+        if until_id is None:
+            rows = _history_rows(conn, conversation_id, before, before_id, limit + 1)
+            more = len(rows) > limit
+            rows = rows[:limit]
+        else:
+            stop = conn.execute(text("""SELECT created_at, id FROM message
+                                        WHERE id = :m AND conversation_id = :c
+                                          AND (expires_at IS NULL OR expires_at > now())"""),
+                                {"m": until_id, "c": conversation_id}).first()
+            if stop is None:
+                raise Problem(404, "message_not_found", "Nachricht nicht gefunden")
+            rows = _history_rows(conn, conversation_id, before, before_id, UNTIL_MAX + 1, stop)
+            reached = len(rows) <= UNTIL_MAX
+            if reached:
+                context = _history_rows(conn, conversation_id, stop.created_at, stop.id, limit + 1)
+                more = len(context) > limit
+                rows = [*rows, *context[:limit]]
+            else:
+                more, rows = True, rows[:UNTIL_MAX]
     page = []
-    for r in rows[:limit]:
+    for r in rows:
         row = {k: (str(v) if isinstance(v, UUID) else v) for k, v in r.items()}
         for k in ("created_at", "edited_at", "deleted_at", "expires_at"):
             row[k] = _iso(r[k])
         page.append(row)
-    return {"messages": page, "has_more": len(rows) > limit}
+    out: dict = {"messages": page, "has_more": more}
+    if reached is not None:
+        out["reached"] = reached
+    return out

@@ -592,6 +592,17 @@ def test_history_cursor(client, owner, rudel):
     assert [m["body"] for m in page3["messages"]] == ["alt 0"] and not page3["has_more"]
     assert client.get(f"/api/v1/conversations/{tid}/messages", headers={}).status_code in (401, 403)
 
+    # Sprung aus der Suche: lückenlos ab dem Cursor bis zur Nachricht, dazu `limit` ältere
+    cursor = {"before": last["created_at"], "before_id": last["id"]}
+    jump = client.get(f"/api/v1/conversations/{tid}/messages",
+                      params={"limit": 1, **cursor, "until_id": str(ids[2])}, headers=auth(OLE)).json()
+    assert [m["body"] for m in jump["messages"]] == ["alt 3", "alt 2", "alt 1"] and jump["has_more"] and jump["reached"]
+    full = client.get(f"/api/v1/conversations/{tid}/messages", params={"limit": 5, "until_id": str(ids[1])},
+                      headers=auth(OLE)).json()
+    assert [m["body"] for m in full["messages"]] == [f"alt {i}" for i in range(6, -1, -1)] and not full["has_more"]
+    gone = client.get(f"/api/v1/conversations/{tid}/messages", params={"until_id": str(uuid7())}, headers=auth(OLE))
+    assert gone.status_code == 404 and gone.json()["code"] == "message_not_found"
+
 
 # ---------------------------------------------------------------- Reaktionen: höchstens eine pro Person (0031)
 

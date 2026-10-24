@@ -31,6 +31,7 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useAllTerms, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useAttachmentsEnabled } from '../attachment-context';
+import { ApiError } from '../auth/types';
 import { type AttachmentRow, useConversationAttachments, useUploads } from '../attachments';
 import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks, useMySanctions, useReportedTargets, useRules } from '../data';
 import { useI18n } from '../i18n';
@@ -139,14 +140,30 @@ export function DateSquare({ iso, size = 48, onNavy }: { iso: string; size?: num
   );
 }
 
-/** `conversationId` fehlt kurz nach dem Beitritt, bis der Kanal über den Sync ankommt. */
-export function Chat({ conversationId, occurrenceId, rideId, newsPostId }: { conversationId: string | null; occurrenceId?: string; rideId?: string; newsPostId?: string }) {
+/** `conversationId` fehlt kurz nach dem Beitritt, bis der Kanal über den Sync ankommt. `focusId`: Nachricht, zu der die
+ * Liste springt (Treffer der Suche). */
+export function Chat({ conversationId, occurrenceId, rideId, newsPostId, focusId }: { conversationId: string | null; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string }) {
   const C = useAllTerms().channel;
   const { t: tr } = useI18n();
-  return conversationId ? <ChatView conversationId={conversationId} occurrenceId={occurrenceId} rideId={rideId} newsPostId={newsPostId} /> : <Loading label={tr('chat.loadingChannel', { channel: C.one })} />;
+  return conversationId ? (
+    <ChatView conversationId={conversationId} occurrenceId={occurrenceId} rideId={rideId} newsPostId={newsPostId} focusId={focusId} />
+  ) : (
+    <Loading label={tr('chat.loadingChannel', { channel: C.one })} />
+  );
 }
 
-function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conversationId: string; occurrenceId?: string; rideId?: string; newsPostId?: string }) {
+/** Versuche, die angesprungene Zeile zu erreichen: Die Liste zeichnet nur Zeilen in der Nähe, unbekannte Höhen werden erst
+ * geschätzt und beim Näherkommen gemessen (alle `SCROLL_RETRY_MS`) */
+const SCROLL_TRIES = 30;
+const SCROLL_RETRY_MS = 120;
+/** Liegt die Nachricht weiter zurück, zeigt die Liste erst ab kurz danach (neuere über „Zu den neuesten“): Hunderte
+ * Zeilen bis dorthin zu zeichnen und zu messen dauerte im Web viele Sekunden */
+const JUMP_FAR = 30;
+const JUMP_AFTER = 10;
+/** Höchstens so viele Anfragen, um eine ältere Nachricht zu erreichen (je bis zu 500 Nachrichten, chats.UNTIL_MAX) */
+const JUMP_PAGES = 6;
+
+function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }: { conversationId: string; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
@@ -170,6 +187,11 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
   const [noMoreOlder, setNoMoreOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderFailed, setOlderFailed] = useState(false);
+  const [focused, setFocused] = useState<string | null>(null);
+  // Neueste gezeigte Nachricht nach einem weiten Sprung (sonst alle)
+  const [fromId, setFromId] = useState<string | null>(null);
+  const [jump, setJump] = useState<'idle' | 'loading' | 'gone' | 'offline'>('idle');
+  const list = useRef<FlatList<Msg>>(null);
   const uploads = useUploads();
   const attachOn = useAttachmentsEnabled();
   const attachments = useConversationAttachments(conversationId);
@@ -205,6 +227,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     setEditing(null);
     setPicked({});
     setOlderFailed(false);
+    setFocused(null);
+    setFromId(null);
     uploads.clear();
   }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -276,6 +300,10 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     const now = new Date().toISOString();
     return [...local, ...older.filter((m) => !seen.has(m.id) && (!m.expires_at || m.expires_at > now))];
   }, [local, older]);
+  const visible = useMemo(() => {
+    const from = fromId ? data.findIndex((m) => m.id === fromId) : -1;
+    return from > 0 ? data.slice(from) : data;
+  }, [data, fromId]);
 
   const mentionQuery = MENTION_AT_END.exec(draft)?.[1] ?? null;
   const candidates = useMentionCandidates(conversationId, mentionQuery);
@@ -338,6 +366,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
       return;
     }
     atBottom.current = true;
+    setFromId(null); // die eigene Nachricht steht unten, also wieder alle neuesten zeigen
     // Die Anhänge gehen mit `message.send` in einem Command: so darf der Text leer sein
     const replyTo = reply;
     sendMessage(db, me, conversationId, body, {
@@ -363,6 +392,19 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     if (o.id !== '*') setPicked({ ...picked, [o.display_name]: o.id });
   };
 
+  const fromServer = (m: HistoryMessage): Msg => ({
+    ...m,
+    reactions: JSON.stringify(m.reactions),
+    mention_ids: JSON.stringify(m.mention_ids),
+    reply_body: null,
+    reply_deleted_at: null,
+    reply_gone: 0,
+    reply_author: null,
+    pending: 0,
+    blocked: blockedIds.has(m.author_id) ? 1 : 0,
+    poll_kind: null,
+  });
+
   const loadOlder = async () => {
     const oldest = data[data.length - 1];
     if (!oldest || loadingOlder) return;
@@ -370,23 +412,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
     try {
       const q = `before=${encodeURIComponent(oldest.created_at)}&before_id=${oldest.id}&limit=50`;
       const res = await auth.apiGet<{ messages: HistoryMessage[]; has_more: boolean }>(`/api/v1/conversations/${conversationId}/messages?${q}`);
-      setOlder((cur) => [
-        ...cur,
-        ...res.messages.map(
-          (m): Msg => ({
-            ...m,
-            reactions: JSON.stringify(m.reactions),
-            mention_ids: JSON.stringify(m.mention_ids),
-            reply_body: null,
-            reply_deleted_at: null,
-            reply_gone: 0,
-            reply_author: null,
-            pending: 0,
-            blocked: blockedIds.has(m.author_id) ? 1 : 0,
-            poll_kind: null,
-          }),
-        ),
-      ]);
+      setOlder((cur) => [...cur, ...res.messages.map(fromServer)]);
       setNoMoreOlder(!res.has_more);
       setOlderFailed(false);
     } catch {
@@ -398,6 +424,70 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
 
   const localExhausted = local.length < limit;
   const showOlderButton = localExhausted && !noMoreOlder && data.length > 0;
+
+  // Sprung zu einer Nachricht (Suche): Liegt sie auf dem Gerät, zeigt die Liste lokal so weit zurück; sonst holt der
+  // Server alles von der ältesten gezeigten bis zu ihr (`until_id`), damit im Verlauf keine Lücke entsteht.
+  const jumped = useRef<string | null>(null);
+  const seeking = useRef<string | null>(null);
+  const inData = !!focusId && data.some((m) => m.id === focusId);
+  useEffect(() => {
+    if (!focusId || inData || messagesLoading || jumped.current === focusId || seeking.current === focusId) return;
+    seeking.current = focusId;
+    let live = true;
+    void (async () => {
+      const here = await db.getOptional<{ n: number }>(
+        `SELECT count(*) AS n FROM message WHERE conversation_id = ?
+           AND created_at >= (SELECT created_at FROM message WHERE id = ? AND conversation_id = ?)`,
+        [conversationId, focusId, conversationId],
+      );
+      if (!live) return;
+      if (here && here.n > 0) {
+        setLimit((cur) => Math.max(cur, here.n + 20));
+        return;
+      }
+      setJump('loading');
+      let cursor = data[data.length - 1];
+      try {
+        for (let i = 0; i < JUMP_PAGES; i++) {
+          const q = new URLSearchParams({ limit: '20', until_id: focusId });
+          if (cursor) {
+            q.set('before', cursor.created_at);
+            q.set('before_id', cursor.id);
+          }
+          const res = await auth.apiGet<{ messages: HistoryMessage[]; has_more: boolean; reached?: boolean }>(`/api/v1/conversations/${conversationId}/messages?${q}`);
+          if (!live) return;
+          const page = res.messages.map(fromServer);
+          setOlder((cur) => [...cur, ...page]);
+          setNoMoreOlder(!res.has_more);
+          if (res.reached || !page.length) break;
+          cursor = page[page.length - 1];
+        }
+        setJump('idle');
+      } catch (e) {
+        if (live) setJump(e instanceof ApiError && e.status === 404 ? 'gone' : 'offline');
+      }
+    })();
+    return () => {
+      live = false;
+      seeking.current = null;
+    };
+  }, [focusId, inData, messagesLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const scrollTries = useRef(0);
+  useEffect(() => {
+    if (!focusId || !inData || jumped.current === focusId) return;
+    jumped.current = focusId;
+    scrollTries.current = 0;
+    setJump('idle');
+    // Bleibt hervorgehoben, solange die Unterhaltung offen ist: Wer aus der Suche kommt, soll die Stelle wiederfinden
+    setFocused(focusId);
+    let index = data.findIndex((m) => m.id === focusId);
+    if (index > JUMP_FAR) {
+      setFromId(data[index - JUMP_AFTER].id);
+      index = JUMP_AFTER;
+    }
+    requestAnimationFrame(() => list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: false }));
+  }, [focusId, inData]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Aktionen stabil halten, damit memoisierte Zeilen nicht bei jedem Tippen neu gezeichnet werden
   const armedRef = useRef<string | null>(null);
@@ -462,7 +552,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
       const mine = m.author_id === me;
       // „Neu“-Trenner über der ältesten ungelesenen Nachricht anderer
       const snap = readSnapshot.current;
-      const prev = data[index + 1];
+      const prev = visible[index + 1];
       const firstUnread = !!snap && !mine && !m.deleted_at && m.created_at > snap && (!prev || prev.created_at <= snap || prev.author_id === me);
       const sameDay = !!prev && localDate(prev.created_at) === localDate(m.created_at);
       // Aufeinanderfolgende Nachrichten derselben Person laufen zusammen (nur die erste zeigt Namen und Avatar)
@@ -478,20 +568,48 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId }: { conver
           armed={armed?.startsWith(m.id) ? armed : null}
           revealed={!!shown[m.id]}
           atts={attachments.get(m.id)}
+          focused={focused === m.id}
           ctx={ctx}
         />
       );
     },
-    [data, me, picker, armed, shown, ctx, attachments],
+    [visible, me, picker, armed, shown, ctx, attachments, focused],
   );
 
   return (
     <KeyboardSafe testID="channel" style={{ backgroundColor: t.bg }}>
       {!messagesLoading && data.length === 0 ? <EmptyState>{tr('chat.emptyThread')}</EmptyState> : null}
+      {jump !== 'idle' ? (
+        <Muted testID={`jump-${jump}`} style={{ textAlign: 'center', padding: 8 }}>
+          {tr(`chat.jump.${jump}`)}
+        </Muted>
+      ) : null}
       <FlatList
+        ref={list}
         testID="messages"
         inverted
-        data={data}
+        ListHeaderComponent={
+          fromId ? (
+            <View style={{ alignItems: 'center', padding: 8 }}>
+              <Button
+                testID="jump-latest"
+                kind="secondary"
+                label={tr('chat.jump.latest')}
+                onPress={() => {
+                  setFromId(null);
+                  list.current?.scrollToOffset({ offset: 0, animated: false });
+                }}
+              />
+            </View>
+          ) : null
+        }
+        onScrollToIndexFailed={(info) => {
+          // Zeilen unterschiedlicher Höhe: grob in die Nähe, zeichnen und messen lassen, dann erneut genau
+          if (scrollTries.current++ >= SCROLL_TRIES) return;
+          list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
+          setTimeout(() => list.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: false }), SCROLL_RETRY_MS);
+        }}
+        data={visible}
         keyExtractor={(m) => m.id}
         contentContainerStyle={styles.list}
         onScroll={(e) => {
@@ -668,6 +786,8 @@ interface ItemProps {
   revealed: boolean;
   /** Anhänge der Nachricht (stabile Liste, solange sich der Inhalt nicht ändert) */
   atts?: AttachmentRow[];
+  /** angesprungen aus der Suche: kurz hervorgehoben */
+  focused: boolean;
   ctx: ItemCtx;
 }
 
@@ -682,7 +802,7 @@ const WATCHED: (keyof Msg)[] = [
  * nur, was sich im Inhalt geändert hat (gemessen: das Neuzeichnen aller Zeilen war der größte Teil der Latenz im Chat).
  */
 const MessageItem = memo(
-  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, atts, ctx }: ItemProps) {
+  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, atts, focused, ctx }: ItemProps) {
     const { t, me, actions: a } = ctx;
     const { t: tr, locale } = useI18n();
     const dl = dateLocale(locale);
@@ -770,7 +890,7 @@ const MessageItem = memo(
       </Text>
     );
     return (
-      <View style={{ paddingTop: grouped ? 4 : 12 }}>
+      <View testID={focused ? 'msg-focused' : undefined} style={[{ paddingTop: grouped ? 4 : 12 }, focused && { backgroundColor: t.chip, borderRadius: RADIUS }]}>
         {dayBreak ? (
           <View style={styles.dayBreak}>
             <Text style={{ color: t.muted, fontSize: FS.xs + 1 }}>{dayLabel(m.created_at, tr, dl)}</Text>
@@ -813,7 +933,7 @@ const MessageItem = memo(
                 onPress={() => a.toggle(m.id)}
                 accessibilityRole="button"
                 accessibilityHint={tr('chat.message.actions')}
-                style={({ pressed, ...st }) => [{ gap: 3, minWidth: 44, alignItems: mine ? 'flex-end' : 'flex-start', borderRadius: RADIUS }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
+                style={({ pressed, ...st }) => [{ gap: 3, minWidth: 44, minHeight: 44, alignItems: mine ? 'flex-end' : 'flex-start', borderRadius: RADIUS }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
               >
                 <View
                   style={[
@@ -893,7 +1013,7 @@ const MessageItem = memo(
   },
   (p, n) =>
     p.ctx === n.ctx && p.mine === n.mine && p.grouped === n.grouped && p.dayBreak === n.dayBreak && p.firstUnread === n.firstUnread && p.open === n.open && p.armed === n.armed &&
-    p.revealed === n.revealed && p.atts === n.atts && WATCHED.every((k) => p.m[k] === n.m[k]),
+    p.revealed === n.revealed && p.atts === n.atts && p.focused === n.focused && WATCHED.every((k) => p.m[k] === n.m[k]),
 );
 
 const styles = StyleSheet.create({

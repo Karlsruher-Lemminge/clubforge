@@ -217,5 +217,11 @@
     "close": "Close details",
     "name": "Conversation name",
     "moderation": "Moderation"
+  },
+  "jump": {
+    "loading": "Loading the message …",
+    "gone": "This message no longer exists.",
+    "offline": "Older messages need a connection.",
+    "latest": "Go to the latest messages"
   }
 }
