@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.3.0] - 2026-10-24
+
 ### Hinzugefügt
 - **Farbschema mit Start des Vereins:** Lässt der Verein hell und dunkel wählen, legt er in Verwaltung › Verein ›
   Marke fest, womit alle starten, die nichts gewählt haben (wie das Gerät, hell oder dunkel). Unter Profil ›
@@ -589,7 +591,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.2.4...HEAD
+[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/cygnusb/clubforge/compare/v0.2.4...v0.3.0
 [0.2.4]: https://github.com/cygnusb/clubforge/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/cygnusb/clubforge/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/cygnusb/clubforge/compare/v0.2.1...v0.2.2

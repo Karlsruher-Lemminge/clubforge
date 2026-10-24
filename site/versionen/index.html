@@ -47,11 +47,30 @@
   <div class="wrap">
     <h1>Versionen</h1>
     <p class="lead">Was sich mit jeder Version geändert hat, aus Sicht der Mitglieder und Admins. Hinweise für die Server-Betreuung stehen bei jedem Update in der Betriebsanleitung; welche App zu welchem Server passt, steht unter <a href="../betrieb/#versionen">Betrieb</a>.</p>
-    <p class="meta-row"><a href="#v0.2.4">0.2.4</a> · <a href="#v0.2.3">0.2.3</a> · <a href="#v0.2.2">0.2.2</a> · <a href="#v0.2.1">0.2.1</a> · <a href="#v0.2.0">0.2.0</a> · <a href="#v0.1.1">0.1.1</a> · <a href="#v0.1.0">0.1.0</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
+    <p class="meta-row"><a href="#v0.3.0">0.3.0</a> · <a href="#v0.2.4">0.2.4</a> · <a href="#v0.2.3">0.2.3</a> · <a href="#v0.2.2">0.2.2</a> · <a href="#v0.2.1">0.2.1</a> · <a href="#v0.2.0">0.2.0</a> · <a href="#v0.1.1">0.1.1</a> · <a href="#v0.1.0">0.1.0</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
   </div>
 </section>
 <section class="prose-sec">
   <div class="wrap prose">
+<article class="release" id="v0.3.0">
+<h2>Version 0.3.0 <small>24.10.2026</small></h2>
+<h3>Hinzugefügt</h3>
+<ul>
+<li><strong>Farbschema mit Start des Vereins:</strong> Lässt der Verein hell und dunkel wählen, legt er in Verwaltung › Verein › Marke fest, womit alle starten, die nichts gewählt haben (wie das Gerät, hell oder dunkel). Unter Profil › Darstellung heißt die Vorgabe dann „Wie der Verein (Dunkel)“; eine eigene Wahl geht vor. Startwert für Installationen: <code>CLUB_SCHEME_DEFAULT</code>. Ältere Apps folgen weiter dem Gerät.</li>
+<li><strong>Semantische Suche (optional):</strong> Die Suche findet zusätzlich nach Bedeutung („Hauptversammlung“ findet die Mitgliederversammlung, „Flasche verloren“ die Frage nach der Trinkflasche) in Terminen, Nachrichten, Neuigkeiten und Mitfahrten, nur was die Person auch sonst sieht. Ein kleines Sprachmodell läuft auf dem eigenen Server, kein Text geht an Dritte. Einrichten mit <code>deploy/embeddings.sh</code> (Modell rund 130 MB, Arbeitsspeicher rund 550 MB); Vereins-Admins schalten sie unter Verwaltung › Suche ab. <code>check.sh</code> meldet, ob der Dienst rechnet und wie viel noch fehlt (Suche).</li>
+<li><strong>Monatsansicht im Kalender:</strong> Raster Montag bis Sonntag mit farbigen Punkten (am Desktop mit den ersten Terminen je Tag); ein Tipp auf einen Tag zeigt seine Termine darunter. Blättern geht so weit, wie Termine auf dem Gerät liegen. Am Handy über den Knopf im Kopf, am Desktop als dritte Ansicht neben Liste und Woche. „Meine Termine“ und die Vorschau anderer Gruppen gelten auch hier.</li>
+<li><strong>Profilbild in der Einführung:</strong> Nach der Begrüßung kommt der Schritt „Profilbild“ (überspringbar, nur wenn der Server Anhänge annimmt).</li>
+<li><strong>Gäste je Termin:</strong> Unter „Nur diesen Termin bearbeiten“ lassen sich Gäste für einen einzelnen Termin abweichend erlauben (mit eigener Höchstzahl) oder abschalten; „Wie sonst“ nimmt wieder die Einstellung des Events. Schon angemeldete Gäste bleiben.</li>
+<li><strong>Suche findet Mitfahrten und Dateien:</strong> Treffpunkt und Hinweis einer Fahrt (mit Termin und Abfahrt) und Namen von Anhängen an Terminen, Nachrichten und Neuigkeiten, bei Dateien auch Wortteile („plan“ findet „Lageplan.png“). Profilbilder bleiben außen vor, abgeschaltete Module ebenso.</li>
+</ul>
+<h3>Geändert</h3>
+<ul>
+<li><strong>Wochen wechseln im Kalender:</strong> Am Handy lässt sich die Wochenleiste zur Seite wischen (oder mit den Pfeilen blättern), „Oktober KW 43“ öffnet ein Monatsblatt zum Springen mit „Nächste Woche“, „Nächster Samstag“ und „In 4 Wochen“, „Heute“ führt zurück. Ein Tipp auf einen Tag scrollt die Liste dorthin, statt sie zu filtern; Tage ohne Termin stehen als „Nichts geplant“ da. Am Desktop zeigt die Woche den Zeitraum mit Kalenderwoche als Titel, links ein Monatsblatt mit wählbaren Wochen und die Gruppen der Woche; ← → wechseln die Woche, T springt auf heute, Wischen mit zwei Fingern geht auch. Karten tragen die Farbe der Gruppe, die eigene Antwort als Punkt.</li>
+<li><strong>Suchergebnisse neu:</strong> Oben steht der nächste passende Termin groß mit Uhrzeit, Strecke und direkter Antwort. Termine zeigen Datum und Gruppenfarbe, Mitfahrten wer fährt und die freien Plätze, Nachrichten Person, Unterhaltung und Zeit, GPX-Dateien die Linie mit Länge und Höhenmetern, Bilder ein Vorschaubild. Der Ausschnitt zeigt die Stelle mit dem Suchwort (auch Synonyme) und markiert es. Treffer nur nach Bedeutung tragen „ähnlich“, Arten nur mit solchen Treffern rücken nach hinten. Unter „Alle“ je Art drei, „Alle N“ öffnet die Art. Die API liefert dafür <code>terms</code>, bei Nachrichten und Neuigkeiten <code>author_id</code> und <code>at</code>.</li>
+<li><strong>Kleineres Image:</strong> Der Paket-Cache von uv bleibt nicht mehr im Image (rund 300 MB weniger); trotz der neuen Bibliotheken für die semantische Suche ist es kleiner als 0.2.3.</li>
+<li><strong>Suche springt zum Treffer:</strong> Ein Tipp auf einen Termin, eine Mitfahrt oder eine Datei öffnet den Termin, auf eine Nachricht die Unterhaltung. Die API liefert dafür Sprungziele und nimmt <code>types</code> als Filter; <code>limit</code> gilt je Art.</li>
+</ul>
+</article>
 <article class="release" id="v0.2.4">
 <h2>Version 0.2.4 <small>23.10.2026</small></h2>
 <h3>Behoben</h3>

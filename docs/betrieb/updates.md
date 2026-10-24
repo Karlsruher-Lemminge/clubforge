@@ -46,6 +46,20 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
+## Von 0.2.4 auf 0.3.0
+
+Ein normales `update.sh --version 0.3.0`. Vorher lesen:
+
+- **Migrationen** `0036` (Suchindex für Mitfahrten), `0037` (Gäste je Termin) und `0038` (Tabellen für die semantische
+  Suche). Die Sync-Konfiguration überträgt zwei neue Spalten der Termine, PowerSync startet dafür neu. Ältere Apps
+  arbeiten weiter.
+- **Semantische Suche (optional)**: Ohne weiteres bleibt die Suche wie bisher. Wer sie möchte, führt danach
+  `./embeddings.sh` aus (Modell rund 130 MB, Arbeitsspeicher rund 550 MB); `check.sh` meldet, wie weit die Vektoren
+  sind. Details: [Suche](suche.md).
+- **Farbschema**: Neuer Startwert `CLUB_SCHEME_DEFAULT` (`system`, `dark` oder `light`) für Vereine mit
+  `CLUB_SCHEME=choice`; ohne Angabe folgt die App wie bisher dem Gerät. Einstellbar auch unter Verwaltung › Verein › Marke.
+- Native Apps brauchen einen neuen Build (Monatsansicht, Wochenwechsel, neue Suchergebnisse).
+
 ## Von 0.2.3 auf 0.2.4
 
 Ein normales `update.sh --version 0.2.4`: Korrektur der nativen Apps (Änderungen gingen auf Geräten verloren), keine

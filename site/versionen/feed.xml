@@ -5,8 +5,30 @@
   <id>https://cygnusb.github.io/clubforge-site/versionen/feed.xml</id>
   <link rel="self" type="application/atom+xml" href="https://cygnusb.github.io/clubforge-site/versionen/feed.xml"/>
   <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/"/>
-  <updated>2026-10-23T12:00:00Z</updated>
+  <updated>2026-10-24T12:00:00Z</updated>
   <author><name>clubforge</name></author>
+  <entry>
+    <title>clubforge 0.3.0</title>
+    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.3.0</id>
+    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.3.0"/>
+    <updated>2026-10-24T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Hinzugefügt&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Farbschema mit Start des Vereins:&lt;/strong&gt; Lässt der Verein hell und dunkel wählen, legt er in Verwaltung › Verein › Marke fest, womit alle starten, die nichts gewählt haben (wie das Gerät, hell oder dunkel). Unter Profil › Darstellung heißt die Vorgabe dann „Wie der Verein (Dunkel)“; eine eigene Wahl geht vor. Startwert für Installationen: &lt;code&gt;CLUB_SCHEME_DEFAULT&lt;/code&gt;. Ältere Apps folgen weiter dem Gerät.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Semantische Suche (optional):&lt;/strong&gt; Die Suche findet zusätzlich nach Bedeutung („Hauptversammlung“ findet die Mitgliederversammlung, „Flasche verloren“ die Frage nach der Trinkflasche) in Terminen, Nachrichten, Neuigkeiten und Mitfahrten, nur was die Person auch sonst sieht. Ein kleines Sprachmodell läuft auf dem eigenen Server, kein Text geht an Dritte. Einrichten mit &lt;code&gt;deploy/embeddings.sh&lt;/code&gt; (Modell rund 130 MB, Arbeitsspeicher rund 550 MB); Vereins-Admins schalten sie unter Verwaltung › Suche ab. &lt;code&gt;check.sh&lt;/code&gt; meldet, ob der Dienst rechnet und wie viel noch fehlt (Suche).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Monatsansicht im Kalender:&lt;/strong&gt; Raster Montag bis Sonntag mit farbigen Punkten (am Desktop mit den ersten Terminen je Tag); ein Tipp auf einen Tag zeigt seine Termine darunter. Blättern geht so weit, wie Termine auf dem Gerät liegen. Am Handy über den Knopf im Kopf, am Desktop als dritte Ansicht neben Liste und Woche. „Meine Termine“ und die Vorschau anderer Gruppen gelten auch hier.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Profilbild in der Einführung:&lt;/strong&gt; Nach der Begrüßung kommt der Schritt „Profilbild“ (überspringbar, nur wenn der Server Anhänge annimmt).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Gäste je Termin:&lt;/strong&gt; Unter „Nur diesen Termin bearbeiten“ lassen sich Gäste für einen einzelnen Termin abweichend erlauben (mit eigener Höchstzahl) oder abschalten; „Wie sonst“ nimmt wieder die Einstellung des Events. Schon angemeldete Gäste bleiben.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Suche findet Mitfahrten und Dateien:&lt;/strong&gt; Treffpunkt und Hinweis einer Fahrt (mit Termin und Abfahrt) und Namen von Anhängen an Terminen, Nachrichten und Neuigkeiten, bei Dateien auch Wortteile („plan“ findet „Lageplan.png“). Profilbilder bleiben außen vor, abgeschaltete Module ebenso.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Geändert&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Wochen wechseln im Kalender:&lt;/strong&gt; Am Handy lässt sich die Wochenleiste zur Seite wischen (oder mit den Pfeilen blättern), „Oktober KW 43“ öffnet ein Monatsblatt zum Springen mit „Nächste Woche“, „Nächster Samstag“ und „In 4 Wochen“, „Heute“ führt zurück. Ein Tipp auf einen Tag scrollt die Liste dorthin, statt sie zu filtern; Tage ohne Termin stehen als „Nichts geplant“ da. Am Desktop zeigt die Woche den Zeitraum mit Kalenderwoche als Titel, links ein Monatsblatt mit wählbaren Wochen und die Gruppen der Woche; ← → wechseln die Woche, T springt auf heute, Wischen mit zwei Fingern geht auch. Karten tragen die Farbe der Gruppe, die eigene Antwort als Punkt.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Suchergebnisse neu:&lt;/strong&gt; Oben steht der nächste passende Termin groß mit Uhrzeit, Strecke und direkter Antwort. Termine zeigen Datum und Gruppenfarbe, Mitfahrten wer fährt und die freien Plätze, Nachrichten Person, Unterhaltung und Zeit, GPX-Dateien die Linie mit Länge und Höhenmetern, Bilder ein Vorschaubild. Der Ausschnitt zeigt die Stelle mit dem Suchwort (auch Synonyme) und markiert es. Treffer nur nach Bedeutung tragen „ähnlich“, Arten nur mit solchen Treffern rücken nach hinten. Unter „Alle“ je Art drei, „Alle N“ öffnet die Art. Die API liefert dafür &lt;code&gt;terms&lt;/code&gt;, bei Nachrichten und Neuigkeiten &lt;code&gt;author_id&lt;/code&gt; und &lt;code&gt;at&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Kleineres Image:&lt;/strong&gt; Der Paket-Cache von uv bleibt nicht mehr im Image (rund 300 MB weniger); trotz der neuen Bibliotheken für die semantische Suche ist es kleiner als 0.2.3.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Suche springt zum Treffer:&lt;/strong&gt; Ein Tipp auf einen Termin, eine Mitfahrt oder eine Datei öffnet den Termin, auf eine Nachricht die Unterhaltung. Die API liefert dafür Sprungziele und nimmt &lt;code&gt;types&lt;/code&gt; als Filter; &lt;code&gt;limit&lt;/code&gt; gilt je Art.&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
   <entry>
     <title>clubforge 0.2.4</title>
     <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.2.4</id>
