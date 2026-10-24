@@ -31,18 +31,21 @@ from .conftest import PERSONAS, token_for
 
 DIM = 384
 TOM, MIA = PERSONAS["tom"], PERSONAS["mia"]
-GROUPS = [{"langlauf", "loipe", "skilanglauf", "ski"}, {"mitfahrt", "fährt", "fahren", "auto"},
-          {"kasse", "kassenprüfung", "finanzen"}]
+GROUPS = [{"langlauf", "loipe", "skilanglauf", "ski"}, {"kasse", "kassenprüfung", "finanzen"}]
 STAMP = uuid7().hex[:8]
 
 
 def fake_vector(t: str) -> list[float]:
-    """Begriffsgruppen auf feste Achsen, andere Wörter gestreut; normiert wie das echte Modell."""
+    """Begriffsgruppen auf feste Achsen, andere Wörter gestreut und schwach; normiert wie das echte Modell. Füllwörter
+    dürfen den Abstand kaum verschieben, sonst lägen passende Texte über `max_distance` (für e5 eingestellt)."""
     v = np.zeros(DIM, dtype=np.float32)
     for w in t.lower().replace("query: ", " ").replace("passage: ", " ").split():
         w = w.strip("?.,!:")
         g = next((i for i, grp in enumerate(GROUPS) if w in grp), None)
-        v[g if g is not None else 10 + int(hashlib.sha256(w.encode()).hexdigest(), 16) % (DIM - 10)] += 1.0
+        if g is not None:
+            v[g] += 1.0
+        else:
+            v[10 + int(hashlib.sha256(w.encode()).hexdigest(), 16) % (DIM - 10)] += 0.05
     n = np.linalg.norm(v)
     return (v / n if n else v).tolist()
 
@@ -182,9 +185,10 @@ def test_change_while_embedding_is_recomputed(owner, rls, fake_only):
 
 
 def test_semantic_hits_respect_visibility(owner, rls, fake_only):
-    """„Wer fährt zum Langlauf?“ findet den Vereinstermin an der Loipe (ohne gemeinsames Wort); den privaten Termin und
-    Toms Entwurf nur Tom (RLS nach den Kandidaten)."""
-    club = make_event(owner, f"Pytest Treffen {STAMP}", "Gemeinsam zur Loipe")
+    """„Langlauf“ findet den Vereinstermin an der Loipe (ohne gemeinsames Wort); den privaten Termin und Toms Entwurf
+    nur Tom (RLS nach den Kandidaten). Keine kurzen Wörter in der Anfrage: Die Tippfehler-Toleranz mit Präfix ließe
+    „zum“ auf „gemeinsam“ passen, dann wäre es ein Worttreffer."""
+    club = make_event(owner, f"Pytest Treffen {STAMP}", "Gemeinsam an die Loipe")
     secret = make_event(owner, f"Pytest Geheim {STAMP}", "Skilanglauf im kleinen Kreis", private_for=TOM)
     draft = make_draft(owner, f"Pytest Entwurf {STAMP}", "Loipe gespurt")
     embeddings.process_once(fake_embed, ids=[club, secret, draft])
@@ -193,13 +197,13 @@ def test_semantic_hits_respect_visibility(owner, rls, fake_only):
         hits, semantic = search.search(member, q, 50, {"event", "news"}, embed=fake_embed)
         return {h.id for h in hits}, semantic
 
-    mia, semantic = ids(MIA, "Wer fährt zum Langlauf")
+    mia, semantic = ids(MIA, "Langlauf")
     assert semantic
     # ohne gemeinsames Wort: als Treffer nur nach Bedeutung gekennzeichnet
-    found = {h.id: h.match for h in search.search(MIA, "Wer fährt zum Langlauf", 50, {"event"}, embed=fake_embed)[0]}
+    found = {h.id: h.match for h in search.search(MIA, "Langlauf", 50, {"event"}, embed=fake_embed)[0]}
     assert found[str(club)] == "meaning"
     assert str(club) in mia and str(secret) not in mia and str(draft) not in mia
-    tom, _ = ids(TOM, "Wer fährt zum Langlauf")
+    tom, _ = ids(TOM, "Langlauf")
     assert {str(club), str(secret), str(draft)} <= tom
     # nichts Ähnliches: die Abstandsgrenze hält Treffer nach Bedeutung heraus
     other, _ = ids(TOM, "Kassenprüfung")
