@@ -1,6 +1,6 @@
 # Lemmingbau – Spezifikation, Teil B: Zielarchitektur „local-first“
 
-> Status: **Entwurf v0.9** · Stand: 2026-10-15 · Ergänzt [`SPEC.md`](SPEC.md)
+> Status: **Entwurf v0.10** · Stand: 2026-10-24 · Ergänzt [`SPEC.md`](SPEC.md)
 >
 > Mockup: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>
 >
@@ -710,6 +710,7 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.10 | 2026-10-24 | § 13 gekürzt |
 | 0.9 | 2026-10-15 | Ereignis-Katalog (§ 4.6): `NewsPublishFailed`, `NewsDeleted` |
 | 0.8 | 2026-10-15 | Mitfahrten wie umgesetzt (§ 2.3): Fahrt-Chat über `participant_ids` pro Person statt Bucket pro Fahrt; eigene Fahrten und Mitfahrten halten den Termin wie eine Zusage; Mitfahrende bei eingeschränkter Teilnehmerliste wie Zusagen |
 | 0.7 | 2026-10-15 | Command-Katalog (§ 4.5): Rechte von `poll.create` wie umgesetzt (Schreibrecht, `POLL_CREATE` nur in Kanal und Thema), `poll.vote` und `poll.add_option` wie Schreiben (gesperrtes Thema, Blockade) |

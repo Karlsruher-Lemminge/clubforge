@@ -1,7 +1,7 @@
 # Lemmingbau – Spezifikation
 
 >
-> Status: **Entwurf v0.8** · Stand: 2026-10-15 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
+> Status: **Entwurf v0.9** · Stand: 2026-10-24 · Pflege: Repo `cygnusb/lemmingbau` (später `Karlsruher-Lemminge/lemmingbau`), Datei `docs/SPEC.md`
 >
 > **Plattform/Open Source**: Lemmingbau ist die Instanz der Lemminge auf Basis des Open-Source-Projekts **clubforge** (Arbeitstitel). Produkt vs. Instanz, Konfiguration, de/en, Erweiterungen, gemeinsame App und zentrale Dienste: [`docs/SPEC-plattform.md`](SPEC-plattform.md). Wo diese Spec „Rudel“, Vereinsfarben oder easyVerein nennt, ist das Instanz-Konfiguration bzw. ein Adapter.
 >
@@ -209,6 +209,7 @@ Als Mitglied entscheide ich, was andere über mich sehen.
 **F-RUD-01: Rudel-Übersicht**
 - AK1: Die Übersicht zeigt „Meine Rudel“ und darunter „Entdecken“: alle offenen bzw. „auf Anfrage“-Rudel, in denen ich nicht bin.
 - AK2: Beide Listen sind nach Abteilungen gruppiert (Triathlon, Radsport, Skilanglauf, abteilungsübergreifend). Jedes Rudel zeigt Icon, Farbe, Name, Mitgliederzahl, den nächsten Termin und eine Markierung für Ungelesenes.
+- AK3: Ein Rudel lässt sich in „Meine Rudel“ ausblenden, ohne auszutreten.
 
 **F-RUD-02: Rudel-Seite**
 - AK1: Kopf mit Name, Beschreibung, Abteilung, Sichtbarkeit, Mitgliederzahl und Beitreten- bzw. Verlassen-Knopf.
@@ -1243,6 +1244,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 | Bereich | Wahl | Begründung |
 |---|---|---|
+| Backend | **Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2 (async), Alembic** | Python-Know-how im Verein (sync-easyverein), automatisches OpenAPI, gute Testbarkeit; easyVerein-Bibliothek direkt nutzbar |
 | Datenbank | **PostgreSQL 17** | Transaktionen für Plätze und Warteliste, jsonb, LISTEN/NOTIFY, Job-Queue in derselben Datenbank |
 | Jobs | **Procrastinate** | Postgres-basiert, Jobs werden transaktional mit der Fachänderung eingestellt, Periodic Tasks; kein Redis nötig |
 | Echtzeit | **FastAPI-WebSockets + Postgres LISTEN/NOTIFY** | reicht für einen Server und 400 Nutzer:innen; Redis-Pub/Sub ist bei Bedarf nachrüstbar |
@@ -1436,6 +1438,7 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.9 | 2026-10-24 | Glossar vereinfacht; § 13.4 Datenübernahme überarbeitet |
 | 0.8 | 2026-10-15 | § 4.3 Fußnote ⁴: Neuigkeiten bearbeitet nur die verfassende Person, löschen auch Vereins-Admins; Rudel-Admins über die Moderation. § 5: „Geplante Neuigkeit nicht veröffentlicht“ (Glocke) |
 | 0.7 | 2026-10-12 | F-CHAT-09 selbstlöschende Nachrichten (Rechte § 4.3, Datenmodell, Löschfristen § 10.4); NF-SEC-04 Verschlüsselung von Server-Datenträgern, Object Storage und Backups; Ende-zu-Ende-Verschlüsselung bewusst nicht im Umfang (§ 1.3) |
 | 0.6 | 2026-10-12 | F-EVT-07 AK5: Ersteller sieht sein Event immer (Befund aus der Umsetzung von P3) |
