@@ -87,7 +87,7 @@ function dayLabel(iso: string, tr: Tr, dl: string): string {
   const now = Date.now();
   if (day === localDate(new Date(now).toISOString())) return tr('chat.day.today');
   if (day === localDate(new Date(now - 86_400_000).toISOString())) return tr('chat.day.yesterday');
-  return fmtDayLong(iso, dl);
+  return fmtDayLong(iso, dl, 'other');
 }
 
 /** Titel nach F-CHAT-02 AK2, in der aktuellen Sprache. Datumsformat folgt der Oberfläche. */
@@ -269,9 +269,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   const latest = local[0];
   const markedOnce = useRef(false);
   const pendingRead = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Ungelesen sind Nachrichten anderer nach dem Lesestand, auch wenn danach eine eigene steht (Antwort ohne vorher
+  // „gelesen“): nach der neuesten Nachricht allein zu fragen, ließ solche Unterhaltungen dauerhaft ungelesen
+  const unreadFromOthers = !!conv && local.some((m) => m.author_id !== me && m.created_at > (conv.last_read_at ?? ''));
   useEffect(() => {
     // erst, wenn der Lesestand beim Öffnen festgehalten ist (sonst verschwindet die Markierung „Neu“ sofort)
-    if (!conv || !latest || latest.author_id === me || !atBottom.current) return;
+    if (!conv || !latest || !unreadFromOthers || !atBottom.current) return;
     if (!markedOnce.current) {
       markedOnce.current = true;
       void markRead(db, me, conversationId);
@@ -282,7 +285,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
       pendingRead.current = null;
       void markRead(db, me, conversationId);
     }, READ_DELAY_MS);
-  }, [db, me, conversationId, conv?.id, latest?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [db, me, conversationId, conv?.id, latest?.id, unreadFromOthers]); // eslint-disable-line react-hooks/exhaustive-deps
   // Beim Verlassen nachholen, was noch aussteht
   useEffect(
     () => () => {

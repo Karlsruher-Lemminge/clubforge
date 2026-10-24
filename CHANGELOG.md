@@ -14,6 +14,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Behoben
 - **Ältere Termine zeigen, wer dabei war:** Termine vor dem Abgleich-Zeitraum nennen wieder die Teilnehmenden und
   Gäste, nicht nur die Zahl. Ist die Teilnehmerliste nur für Verantwortliche, bleibt es wie im Termin bei den Zahlen.
+- **Chat blieb ungelesen:** Stand nach der Nachricht der anderen schon die eigene Antwort, wurde die Unterhaltung beim
+  Öffnen nicht als gelesen markiert.
 
 ## [0.4.1] - 2026-10-24
 
