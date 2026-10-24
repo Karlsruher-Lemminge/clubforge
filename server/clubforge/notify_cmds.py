@@ -13,6 +13,7 @@ from sqlalchemy import Connection, text
 
 from .errors import Problem, say_group
 from .ids import stable
+from .notify_model import result_bundle
 from .notify_rules import BY_KEY
 
 HM = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
@@ -172,6 +173,27 @@ def notification_mark_all_read(conn: Connection, actor: UUID, cmd: MarkAllRead) 
     return {"marked": res.rowcount}
 
 
+class CommandSeen(BaseModel):
+    """Ergebnisse eigener Commands, deren Hinweis (Toast) die Person bei geöffneter App gesehen hat (Issue #7)."""
+
+    ids: list[UUID] = Field(min_length=1, max_length=50)
+
+
+def command_seen(conn: Connection, actor: UUID, cmd: CommandSeen) -> dict:
+    """Merkt sich „gesehen“ am Protokoll des Commands (`command_log.seen_at`): Der Zustell-Job verwirft danach Push und
+    Mail zu diesem Ergebnis (`delivery._precheck`), die Glocke wird gelesen. Hat der Worker sie noch nicht angelegt,
+    legt er sie gleich gelesen an (`notify_recipients.commitment_rejected`). Nur eigene Commands; fremde und unbekannte
+    IDs ändern still nichts. Wiederholungen ebenso."""
+    ids = list(dict.fromkeys(cmd.ids))
+    seen = conn.execute(text("""UPDATE command_log SET seen_at = now()
+                                WHERE id = ANY(:ids) AND member_id = :m AND seen_at IS NULL"""),
+                        {"ids": ids, "m": actor}).rowcount
+    conn.execute(text("""UPDATE notification SET read_at = now(), updated_at = now()
+                         WHERE id = ANY(:b) AND member_id = :m AND read_at IS NULL"""),
+                 {"b": [stable("notification", "bundle", result_bundle(i), actor) for i in ids], "m": actor})
+    return {"seen": seen}
+
+
 HANDLERS: dict = {
     "notification_pref.set": (NotificationPrefSet, notification_pref_set),
     "notification_quiet_hours.set": (QuietHoursSet, quiet_hours_set),
@@ -182,4 +204,5 @@ HANDLERS: dict = {
     "event_notification_pref.set": (EventPrefSet, event_pref_set),
     "notification.mark_read": (NotificationRef, notification_mark_read),
     "notification.mark_all_read": (MarkAllRead, notification_mark_all_read),
+    "command.seen": (CommandSeen, command_seen),
 }

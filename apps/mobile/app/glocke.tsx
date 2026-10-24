@@ -40,7 +40,7 @@ function iconOf(type: string): IconType {
 }
 
 /** Was Handlungsbedarf oder besonderes Gewicht hat, trägt das Symbol im Signalton (Entwurf: „Wichtig“, Absage). */
-const SIGNAL = new Set(['news_important', 'occurrence_cancelled', 'carpool_cancelled', 'report_escalated', 'moderation_action']);
+const SIGNAL = new Set(['news_important', 'occurrence_cancelled', 'commitment_rejected', 'carpool_cancelled', 'report_escalated', 'moderation_action']);
 
 export default function Bell() {
   const t = useTheme();

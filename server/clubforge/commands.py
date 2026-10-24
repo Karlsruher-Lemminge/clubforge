@@ -202,7 +202,37 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
     if freed or (prev is not None and prev.status == "waitlist" and status != "waitlist"):
         _promote_waitlist(conn, cmd.occurrence_id, occ.capacity, actor, promote=freed and not after_deadline)
     stats = _recount(conn, cmd.occurrence_id)
-    return {"status": status, "waitlist_pos": pos, "guests": len(guests), "stats": stats}
+    return {"status": status, "waitlist_pos": pos, "guests": len(guests), "stats": stats,
+            "previous": prev.status if prev else None}
+
+
+# Ablehnungen, von denen die Person auch erfährt, wenn sie beim Senden nicht hinschaut (Issue #7, SPEC.md § 5)
+REJECTION_NOTICE = ("capacity_full", "rsvp_closed", "occurrence_cancelled")
+
+
+def commitment_outcome(conn: Connection, actor: UUID, cmd: CommitmentSet, key: UUID, result: dict | None,
+                       problem: Problem | None) -> None:
+    """Folge von `commitment.set`, wenn die eigene Zusage nicht wie gewünscht ankommt: abgelehnt (voll, Frist
+    abgelaufen, Termin abgesagt) oder Warteliste statt „Dabei“. Läuft in `run` nach der Entscheidung in derselben
+    Transaktion wie `command_log`, auch nach einer Ablehnung, deren Änderungen schon zurückgerollt sind: Eine
+    Wiederholung mit demselben Schlüssel trifft das Protokoll und erzeugt kein zweites Ereignis. Für andere gesetzte
+    Zusagen nicht (die verantwortliche Person sieht die Antwort selbst). `command_id` verbindet die Meldung mit dem
+    Ergebnis auf dem Gerät (`command.seen`)."""
+    if cmd.member_id is not None and cmd.member_id != actor:
+        return
+    if problem is not None:
+        # „Nicht dabei“ zu einem abgesagten Termin: nichts verpasst
+        if problem.code not in REJECTION_NOTICE or (problem.code == "occurrence_cancelled"
+                                                    and cmd.status == "declined"):
+            return
+        outcome, pos = problem.code, None
+    elif (result is not None and cmd.status == "going" and result.get("status") == "waitlist"
+          and result.get("previous") != "waitlist"):  # schon auf der Warteliste: nichts Neues
+        outcome, pos = "waitlist", result.get("waitlist_pos")
+    else:
+        return
+    emit(conn, "CommitmentRejected", "occurrence", cmd.occurrence_id, actor,
+         {"member_id": actor, "requested": cmd.status, "outcome": outcome, "waitlist_pos": pos, "command_id": key})
 
 
 # ---------------------------------------------------------------- reaction.set
@@ -275,6 +305,12 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     **file_cmds.HANDLERS,  # type: ignore[dict-item]
 }
 
+# Folgen nach der Entscheidung eines Commands, auch nach einer Ablehnung: (conn, actor, cmd, key, Ergebnis bei
+# Erfolg, Problem bei Ablehnung). Sie schreiben in die Transaktion von `command_log`, nicht in die des Handlers.
+OUTCOME_HOOKS: dict[str, Callable[..., None]] = {
+    "commitment.set": commitment_outcome,
+}
+
 
 def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID) -> tuple[int, dict]:
     if name not in HANDLERS:
@@ -298,6 +334,7 @@ def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID) -> tuple[i
                                   "Diese Änderung war zu lange nicht übertragen und wurde verworfen.")
                 club_config.require_command(conn, name)  # Modul ausgeschaltet → module_disabled
                 savepoint = conn.begin_nested()
+                problem = None
                 try:
                     status, result = 202, handler(conn, actor, cmd)
                     savepoint.commit()
@@ -305,10 +342,12 @@ def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID) -> tuple[i
                     # Fachliche Ablehnung: Änderungen verwerfen, Antwort trotzdem protokollieren,
                     # damit eine Wiederholung dieselbe Antwort bekommt
                     savepoint.rollback()
-                    status, result = p.status, p.body()
+                    problem, (status, result) = p, (p.status, p.body())
                 except IntegrityError as e:
                     savepoint.rollback()
                     status, result = 409, Problem(409, "conflict", str(e.orig)[:200]).body()
+                if hook := OUTCOME_HOOKS.get(name):
+                    hook(conn, actor, cmd, idempotency_key, result if status == 202 else None, problem)
                 result = json.loads(json.dumps(result, default=str))
                 conn.execute(
                     text("""INSERT INTO command_log (id, member_id, name, status_code, result)

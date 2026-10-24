@@ -138,18 +138,19 @@ class Device:
 def make_delivery(owner, member: UUID, channel: str = "push", *, title="Titel", body: str | None = "Text",
                   tag: str | None = None, bundle_title: str | None = None, priority="normal", rule_key="chat_message",
                   message_id: UUID | None = None, conversation_id: UUID | None = None, only_if_unread=False,
-                  notification_id: UUID | None = None, created_at: datetime | None = None) -> UUID:
+                  notification_id: UUID | None = None, created_at: datetime | None = None,
+                  command_id: UUID | None = None) -> UUID:
     did = uuid7()
     with owner.begin() as c:
         c.execute(
             text("""INSERT INTO notification_delivery
                       (id, member_id, notification_id, rule_key, channel, priority, not_before, title, body, target_url,
-                       message_id, conversation_id, tag, only_if_unread, bundle_title, created_at)
+                       message_id, conversation_id, tag, only_if_unread, bundle_title, created_at, command_id)
                     VALUES (:id, :m, :n, :k, :ch, :pr, now() + interval '1 hour', :ti, :b, :u, :msg, :conv, :tag,
-                            :un, :bt, coalesce(:ca, now()))"""),
+                            :un, :bt, coalesce(:ca, now()), :cmd)"""),
             {"id": did, "m": member, "n": notification_id, "k": rule_key, "ch": channel, "pr": priority, "ti": title,
              "b": body, "u": f"{MARK}/{did}", "msg": message_id, "conv": conversation_id, "tag": tag,
-             "un": only_if_unread, "bt": bundle_title, "ca": created_at})
+             "un": only_if_unread, "bt": bundle_title, "ca": created_at, "cmd": command_id})
     return did
 
 
@@ -463,6 +464,43 @@ def test_blocked_member_gets_only_the_block_mail(owner, member, receiver):
         with owner.begin() as c:
             c.execute(text("UPDATE member SET app_blocked_at = NULL, app_blocked_reason = NULL WHERE id = :m"),
                       {"m": member})
+
+
+def test_command_result_seen_on_device_drops_push_and_mail(owner, member, receiver):
+    """Issue #7: Ergebnis einer Zusage. Hat das Gerät den Hinweis als gesehen gemeldet (`command_log.seen_at`), gehen
+    weder Push noch Mail; sonst schon. `seen_at` eines Commands gilt nur für die Person, der er gehört."""
+    dev = Device(owner, member, receiver)
+    seen, unseen = uuid7(), uuid7()
+    with owner.begin() as c:
+        for key, at in ((seen, datetime.now(UTC)), (unseen, None)):
+            c.execute(text("""INSERT INTO command_log (id, member_id, name, status_code, result, seen_at)
+                              VALUES (:i, :m, 'commitment.set', 409, '{}', :s)"""), {"i": key, "m": member, "s": at})
+    try:
+        push_ = make_delivery(owner, member, rule_key="commitment_rejected", command_id=seen)
+        mail_ = make_delivery(owner, member, "mail", rule_key="commitment_rejected", command_id=seen)
+        sent = make_delivery(owner, member, rule_key="commitment_rejected", command_id=unseen,
+                             title="Zusage hat nicht geklappt", body="Pytest-Termin: Der Termin ist leider voll.")
+        go(push_, mail_, sent)
+        for did in (push_, mail_):
+            assert (row(owner, did).status, row(owner, did).reason) == ("suppressed", "seen")
+        assert row(owner, sent).status == "sent", row(owner, sent).last_error
+        assert [p["title"] for _, p in dev.received()] == ["Zusage hat nicht geklappt"]
+        # Fremdes Protokoll: zählt nicht als gesehen (die ID stammt aus dem Ereignis, nicht vom Gerät)
+        other = one_member(owner, member)
+        with owner.begin() as c:
+            c.execute(text("UPDATE command_log SET member_id = :o WHERE id = :i"), {"o": other, "i": seen})
+        again = make_delivery(owner, member, rule_key="commitment_rejected", command_id=seen)
+        go(again)
+        assert row(owner, again).status == "sent"
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM command_log WHERE id = ANY(:i)"), {"i": [seen, unseen]})
+
+
+def one_member(owner, besides: UUID) -> UUID:
+    with owner.connect() as c:
+        return c.execute(text("SELECT id FROM member WHERE status = 'active' AND id <> :m ORDER BY id LIMIT 1"),
+                         {"m": besides}).scalar_one()
 
 
 def test_only_if_unread_is_dropped_when_read(owner, member, rudel):

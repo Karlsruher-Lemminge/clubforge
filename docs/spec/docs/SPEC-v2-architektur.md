@@ -307,6 +307,7 @@ Er ersetzt die schreibenden Endpunkte aus SPEC.md § 7.2. Die Rechte prüft `aut
 | `notification_pref.set` | F-NOT-02 | ✓ | letzte Änderung gewinnt |
 | `conversation.set_notify_level`, `conversation.archive_for_me` | F-NOT-02 AK2, F-CHAT-02 AK3 | ✓ | letzte Änderung gewinnt |
 | `conversation.mark_read` (`last_read_message_id`) | F-CHAT-04 | ✓ | Maximum gewinnt, Lesestand geht nie zurück |
+| `command.seen` (`ids`: Idempotency-Keys eigener Commands) | F-NOT-01, Issue #7 | ✓ | Hinweis zum Ergebnis (Toast) bei geöffneter App gesehen: setzt `command_log.seen_at`, die Glocke dazu gilt als gelesen, Push und Mail zum Ergebnis entfallen; fremde IDs ändern nichts, idempotent |
 | `member.block`, `member.unblock` | F-CHAT-06 AK3 | ✓ | idempotent |
 | `rules.accept` (`version`) | F-CHAT-08 AK10 | ✓ | abgelehnt, wenn inzwischen eine neuere Version gilt; die App zeigt dann die neue Fassung |
 | `account.request_deletion` | § 3.7 | – | |
@@ -400,6 +401,7 @@ Jeder Command schreibt seine Ereignisse in `domain_event` (§ 4.2). Die Nutzdate
 | `ResponsibleAssigned` | `*.set_responsibles` | notifications, history | Als Verantwortliche:r eingetragen |
 | `CommitmentChanged` | `commitment.set*` | history, timeline | Zusage für mich gesetzt (wenn `set_by` ≠ ich) |
 | `WaitlistPromoted` | Nachrücken im selben Command | notifications | Nachgerückt (hoch) |
+| `CommitmentRejected` (`outcome`: `capacity_full`, `rsvp_closed`, `occurrence_cancelled`, `waitlist`; `command_id`) | eigene Zusage mit `commitment.set`: Ablehnung (nach dem Zurückrollen, in der Transaktion von `command_log`) oder „Warteliste“ statt „Dabei“; nicht für Zusagen durch Verantwortliche | notifications | Zusage hat nicht geklappt (an die Person selbst; Push und Mail nach 2 min, nur wenn das Gerät das Ergebnis nicht als gesehen gemeldet hat) |
 | `RouteAdded`, `RouteChanged` | `attachment.add`, `route.update` | notifications, search | Strecke hinzugefügt oder geändert |
 | `RideOffered`, `RideUpdated`, `RideCancelled` | `ride.*` | notifications, search | Neue Mitfahrt; Fahrt geändert; Fahrt abgesagt |
 | `RidePassengerJoined`, `RidePassengerLeft`, `RidePassengerRemoved` | `ride.*` | notifications | Jemand fährt mit / steigt aus; ich wurde entfernt |

@@ -12,7 +12,7 @@ beide Seiten gemeinsam ändern.
 from datetime import timedelta
 
 from . import notify_recipients as r
-from .notify_model import MAIL_SOON_WITHIN, UNREAD_MAIL_AFTER, Rule, starts_within
+from .notify_model import MAIL_SOON_WITHIN, SEEN_GRACE, UNREAD_MAIL_AFTER, Rule, starts_within
 
 RULES: list[Rule] = [
     # ---- Termine
@@ -34,6 +34,13 @@ RULES: list[Rule] = [
          mail=True, bell=True, hint="Kommt auch in der Ruhezeit", recipients=r.waitlist_promoted),
     Rule("commitment_set_for_me", "Zusage für mich gesetzt (durch andere)", "Zusagen", ("CommitmentChanged",),
          push=True, bell=True, recipients=r.commitment_set_for_me),
+    # Eigene Zusage abgelehnt oder auf die Warteliste (Issue #7): an die handelnde Person selbst; Push und Mail erst
+    # nach SEEN_GRACE und nur, wenn das Gerät den Hinweis nicht als gesehen gemeldet hat. Ruhezeit wie bei Absagen.
+    Rule("commitment_rejected", "Zusage hat nicht geklappt (voll, Frist abgelaufen oder Warteliste)", "Zusagen",
+         ("CommitmentRejected",), push=True, mail=True, bell=True, to_actor=True,
+         push_delay=SEEN_GRACE, mail_delay=SEEN_GRACE, mail_when=starts_within(MAIL_SOON_WITHIN),
+         hint="Push nur, wenn du den Hinweis in der App nicht gesehen hast; Mail nur, wenn {event.the.nom} in "
+              "weniger als 48 Stunden beginnt", recipients=r.commitment_rejected),
     Rule("responsible_assigned", "Als Verantwortliche:r eingetragen", "{event.other}", ("ResponsibleAssigned",),
          push=True, mail=True, bell=True, recipients=r.responsible_assigned),
     # Erinnerungen (F-NOT-05) legt der periodische Job an (notify.create_reminders), nicht ein Ereignis

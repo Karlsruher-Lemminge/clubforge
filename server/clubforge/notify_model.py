@@ -22,6 +22,10 @@ QUIET_FROM, QUIET_TO = "22:00", "07:00"
 URGENT_WITHIN = timedelta(hours=12)
 MAIL_SOON_WITHIN = timedelta(hours=48)  # „Termin geändert“: Mail nur, wenn der Termin in weniger als 48 h beginnt
 UNREAD_MAIL_AFTER = timedelta(hours=24)  # „@Erwähnung“: Mail, wenn nach 24 h noch ungelesen
+# Ergebnis eines eigenen Commands (Zusage abgelehnt, Warteliste): Push und Mail erst nach dieser Frist und nur, wenn das
+# Gerät den Hinweis bis dahin nicht als gesehen gemeldet hat (`command.seen`, delivery._precheck). Wer die App offen
+# hat, sieht nur den Toast (Issue #7).
+SEEN_GRACE = timedelta(minutes=2)
 # Mitteilung über die App-Sperre: die einzige Mail, die eine gesperrte Person noch bekommt (delivery._precheck)
 APP_BLOCKED_TAG = "app_blocked"
 
@@ -33,6 +37,11 @@ def fmt_when(dt: datetime, locale: str | None = None) -> str:
     if locale == "en":
         return f"{WEEKDAYS_EN[d.weekday()]}, {d.day:02d}.{d.month:02d}., {d.hour:02d}:{d.minute:02d}"
     return f"{WEEKDAYS[d.weekday()]}, {d.day:02d}.{d.month:02d}., {d.hour:02d}:{d.minute:02d} Uhr"
+
+
+def result_bundle(command_id: UUID | str) -> str:
+    """Glocken-Schlüssel für das Ergebnis eines Commands: Consumer und `command.seen` kommen so auf dieselbe Zeile."""
+    return f"command/{command_id}"
 
 
 def starts_within(limit: timedelta) -> Callable[["Notice", datetime], bool]:
@@ -67,6 +76,8 @@ class Notice:
     no_preview: bool = False  # Unterhaltung mit Frist: kein Nachrichtentext in Push und Mail
     bundle: str | None = None  # Glocke: ein Eintrag je Schlüssel, der aktualisiert wird (Reaktionen)
     mail_body: str | None = None  # eigener, längerer Text nur für die Mail („Wichtig“: der ganze Text), sonst `body`
+    command_id: UUID | None = None  # Ergebnis dieses Commands: Push und Mail entfallen, wenn das Gerät es gesehen hat
+    read: bool = False  # Glocke gleich als gelesen anlegen (Ergebnis schon auf dem Gerät gesehen)
 
 
 @dataclass(frozen=True)
@@ -85,9 +96,12 @@ class Rule:
     push_when: Callable[[Notice, datetime], bool] | None = None
     mail_when: Callable[[Notice, datetime], bool] | None = None
     mail_delay: timedelta | None = None
+    push_delay: timedelta | None = None
     only_if_unread: bool = False  # verzögerte Mail wird verworfen, wenn die Unterhaltung inzwischen gelesen ist
     mail_forced: bool = False  # Mail auch bei abgeschalteter Mail (Neuigkeit „Wichtig“, SPEC.md § 5 „✓ (immer)“)
     hint: str = ""  # Zusatz für die Einstellungsseite, z. B. „Mail nur bei Beginn in weniger als 48 h“
+    # Die Meldung geht an die handelnde Person selbst (Ergebnis ihres eigenen Commands); sonst nie an sie
+    to_actor: bool = False
 
 
 @dataclass(frozen=True)
@@ -140,7 +154,8 @@ def in_quiet_hours(now: datetime, quiet: Quiet | None) -> bool:
 def decide(rule: Rule, notice: Notice, pref: Pref | None, quiet: Quiet | None, now: datetime) -> Plan:
     """Kanäle für eine Benachrichtigung: Standard der Regel, überschrieben durch die Einstellung der Person.
 
-    Push in der Ruhezeit wird verworfen (`suppressed`/`quiet_hours`), außer bei Priorität hoch (F-NOT-04 AK1).
+    Push in der Ruhezeit wird verworfen (`suppressed`/`quiet_hours`), außer bei Priorität hoch (F-NOT-04 AK1); mit
+    `push_delay` zählt die Uhrzeit, zu der er fällig wird.
     Eine Regel mit `mail_forced` schickt die Mail unabhängig von der Einstellung der Person.
     Die Glocke kennt keine Ruhezeit, Mails auch nicht."""
     p = pref or Pref()
@@ -151,10 +166,11 @@ def decide(rule: Rule, notice: Notice, pref: Pref | None, quiet: Quiet | None, n
     }
     out: list[DeliverySpec] = []
     if want["push"] and (rule.push_when is None or rule.push_when(notice, now)):
-        if notice.priority != "high" and in_quiet_hours(now, quiet):
-            out.append(DeliverySpec("push", "suppressed", "quiet_hours", now))
+        at = now + (rule.push_delay or timedelta())
+        if notice.priority != "high" and in_quiet_hours(at, quiet):
+            out.append(DeliverySpec("push", "suppressed", "quiet_hours", at))
         else:
-            out.append(DeliverySpec("push", "pending", None, now))
+            out.append(DeliverySpec("push", "pending", None, at))
     if want["mail"] and (rule.mail_when is None or rule.mail_when(notice, now)):
         out.append(DeliverySpec("mail", "pending", None, now + (rule.mail_delay or timedelta())))
     return Plan(want["bell"], tuple(out))

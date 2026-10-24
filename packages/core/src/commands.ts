@@ -121,6 +121,8 @@ export interface CommandPayloads {
   'notification.mark_read': { notification_id: string };
   /** `up_to`: Zeitpunkt der neuesten gesehenen Zeile; später eingetroffene bleiben ungelesen */
   'notification.mark_all_read': { up_to?: string };
+  /** Hinweise zu Ergebnissen eigener Commands (Toast) gesehen: Push und Mail dazu entfallen (Issue #7), offline */
+  'command.seen': { ids: string[] };
   /** Umfrage als Nachricht (F-POLL): `id` ist zugleich die Nachricht; `occurrence_id`/`ride_id` nur für den ersten Beitrag im Event- bzw. Fahrt-Chat */
   'poll.create': {
     id: string;
@@ -915,6 +917,20 @@ export async function markAllNotificationsRead(db: AbstractPowerSyncDatabase, me
     await enqueue(tx, 'notification.mark_all_read', { up_to: newest.at }, me);
     return true;
   });
+}
+
+/**
+ * Das Gerät meldet, dass die Person den Hinweis zu diesen Ergebnissen gesehen hat (Toast bei geöffneter App). Der
+ * Server schickt dann keinen Push und keine Mail mehr dazu und setzt die Glocke auf gelesen (SEEN_GRACE, Issue #7).
+ * Höchstens 50 IDs je Command; ohne IDs passiert nichts.
+ */
+export async function reportResultsSeen(db: AbstractPowerSyncDatabase, ids: string[]): Promise<boolean> {
+  const unique = [...new Set(ids)].slice(0, 50);
+  if (!unique.length) return false;
+  await db.writeTransaction(async (tx) => {
+    await enqueue(tx, 'command.seen', { ids: unique }, unique[0]);
+  });
+  return true;
 }
 
 /** Gast einer Zusage: feste ID je Platz, Gerät und Server erzeugen dieselbe (server/clubforge/commands.py: guest_id). */

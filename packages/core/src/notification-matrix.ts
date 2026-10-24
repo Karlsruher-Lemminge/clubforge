@@ -41,6 +41,7 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('responsible_assigned', 'events', 'PMG'),
   row('waitlist_promoted', 'commitments', 'PMG', true),
   row('commitment_set_for_me', 'commitments', 'PG'),
+  row('commitment_rejected', 'commitments', 'PMG', true),
   row('reminder', 'commitments', 'P'),
   row('min_participants', 'responsible', 'PG'),
   row('commitment_removed', 'responsible', 'PG'),

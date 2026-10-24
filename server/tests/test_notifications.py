@@ -74,7 +74,7 @@ def test_matrix_defaults_follow_the_spec():
         "event_created": (0, 0, 1, 1), "occurrence_changed": (1, 1, 1, 0), "occurrence_cancelled": (1, 1, 1, 0),
         "occurrence_uncancelled": (1, 0, 1, 0), "waitlist_promoted": (1, 1, 1, 0), "reminder": (1, 0, 0, 0),
         "min_participants": (1, 0, 1, 0), "commitment_set_for_me": (1, 0, 1, 0), "responsible_assigned": (1, 1, 1, 0),
-        "commitment_removed": (1, 0, 1, 0),
+        "commitment_removed": (1, 0, 1, 0), "commitment_rejected": (1, 1, 1, 0),
         "chat_message": (1, 0, 0, 1), "direct_message": (1, 0, 0, 1), "mention": (1, 1, 1, 1), "reaction": (0, 0, 1, 0),
         "rudel_join_request": (1, 0, 1, 0), "rudel_join_decided": (1, 0, 1, 0),
         "carpool_changed": (1, 0, 1, 0), "news_important": (1, 1, 1, 0), "report_result": (0, 0, 1, 0),
@@ -82,6 +82,21 @@ def test_matrix_defaults_follow_the_spec():
     for key, flags in want.items():
         r = BY_KEY[key]
         assert (r.push, r.mail, r.bell, r.digest) == tuple(map(bool, flags)), key
+
+
+def test_commitment_rejected_rule():
+    """Issue #7: an die handelnde Person selbst, Push und Mail verzögert (Rückmeldung des Geräts), Mail < 48 h."""
+    from clubforge.notify_model import SEEN_GRACE
+
+    r = BY_KEY["commitment_rejected"]
+    assert r.to_actor and r.group == "Zusagen" and r.events == ("CommitmentRejected",)
+    assert r.push_delay == r.mail_delay == SEEN_GRACE == timedelta(minutes=2)
+    assert not any(x.to_actor for x in RULES if x.key != "commitment_rejected")
+    p = decide(r, notice(starts_at=DAY + timedelta(hours=47)), None, None, DAY)
+    assert [(d.channel, d.not_before) for d in p.deliveries] == [("push", DAY + SEEN_GRACE),
+                                                                  ("mail", DAY + SEEN_GRACE)]
+    assert [d.channel for d in decide(r, notice(starts_at=DAY + timedelta(hours=49)), None, None, DAY).deliveries] \
+        == ["push"]
 
 
 def test_matrix_integrity():
@@ -95,7 +110,7 @@ def test_matrix_integrity():
     # Alle Ereignisse, die es gibt und in der Matrix vorkommen, sind angebunden
     for t in ("EventCreated", "OccurrencesAdded", "OccurrenceChanged", "OccurrenceRescheduled", "OccurrenceCancelled",
               "OccurrenceUncancelled", "WaitlistPromoted", "CommitmentChanged", "ResponsibleAssigned", "MessagePosted",
-              "ReactionAdded", "RudelJoinRequested", "RudelJoinDecided", "RudelMemberAdded"):
+              "ReactionAdded", "RudelJoinRequested", "RudelJoinDecided", "RudelMemberAdded", "CommitmentRejected"):
         assert t in BY_EVENT, t
 
 
@@ -758,6 +773,101 @@ def test_responsible_assigned(owner, occ):
     clear(owner, url)
 
 
+# ---------------------------------------------------------------- Zusage nicht übernommen (Issue #7)
+
+
+def rejected(owner, oid: UUID, outcome: str, member: UUID = MIA, now: datetime = DAY, pos: int | None = None,
+             command_id: UUID | None = None):
+    """Synthetisches `CommitmentRejected` wie aus `commands.commitment_outcome`: Urheberin ist die Person selbst."""
+    key = command_id or uuid7()
+    run(owner, "CommitmentRejected", oid, {"member_id": str(member), "requested": "going", "outcome": outcome,
+                                           "waitlist_pos": pos, "command_id": str(key)}, member, now)
+    return key
+
+
+def test_commitment_rejected_goes_to_the_actor_with_delay(owner, rudel):
+    """Die eigene Zusage: Glocke sofort, Push erst nach SEEN_GRACE und mit Bezug zum Command; Mail nur, wenn der Termin
+    in weniger als 48 Stunden beginnt. Der Text nennt Termin und Zeit."""
+    from clubforge.notify_model import SEEN_GRACE
+
+    _, far = make_event(owner, rudel, DAY + timedelta(days=5), title="Lauftreff")
+    url = f"/termin/{far}"
+    key = rejected(owner, far, "capacity_full")
+    assert bells(owner, url) == {MIA: ["commitment_rejected"]}  # an die handelnde Person selbst
+    d = deliveries(owner, url)
+    assert set(d) == {(MIA, "push")}  # Beginn in 5 Tagen: keine Mail
+    push = d[(MIA, "push")]
+    assert (push.status, push.priority, push.command_id) == ("pending", "normal", key)
+    assert abs((push.not_before - (DAY + SEEN_GRACE)).total_seconds()) < 1
+    assert push.title == "Zusage hat nicht geklappt"
+    assert push.body.startswith("Lauftreff, ") and push.body.endswith(": Der Termin ist leider voll.")
+    assert one(owner, "SELECT read_at FROM notification WHERE target_url = :u", u=url).read_at is None
+    clear(owner, url)
+    for outcome, end in (("rsvp_closed", "Die Anmeldefrist ist abgelaufen, deine Antwort wurde nicht übernommen."),
+                         ("occurrence_cancelled", "Der Termin ist abgesagt, deine Antwort wurde nicht übernommen.")):
+        rejected(owner, far, outcome)
+        assert deliveries(owner, url)[(MIA, "push")].body.endswith(end), outcome
+        clear(owner, url)
+    _, near = make_event(owner, rudel, DAY + timedelta(hours=30), title="Lauftreff")
+    url = f"/termin/{near}"
+    key = rejected(owner, near, "waitlist", pos=3)
+    d = deliveries(owner, url)
+    assert set(d) == {(MIA, "push"), (MIA, "mail")}
+    assert d[(MIA, "push")].title == "Auf der Warteliste"
+    assert d[(MIA, "mail")].body.endswith("Der Termin ist voll, du stehst auf Platz 3 der Warteliste.")
+    assert d[(MIA, "mail")].command_id == key
+    assert abs((d[(MIA, "mail")].not_before - (DAY + SEEN_GRACE)).total_seconds()) < 1
+    clear(owner, url)
+    # Abspielen der Outbox: keine Dubletten; die Glocke hängt am Command; anderes Ergebnis: nichts
+    payload = {"member_id": str(MIA), "requested": "going", "outcome": "waitlist", "waitlist_pos": 3,
+               "command_id": str(key)}
+    ev = run(owner, "CommitmentRejected", near, payload, MIA)
+    before = (bells(owner, url), {k: v.id for k, v in deliveries(owner, url).items()})
+    run(owner, "CommitmentRejected", near, payload, MIA, ev_id=ev.id)
+    assert (bells(owner, url), {k: v.id for k, v in deliveries(owner, url).items()}) == before
+    run(owner, "CommitmentRejected", near, payload, MIA)  # selbst ein zweites Ereignis ergibt keine zweite Glocke
+    assert bells(owner, url) == {MIA: ["commitment_rejected"]}
+    clear(owner, url)
+    rejected(owner, near, "guests_full")
+    assert not bells(owner, url) and not deliveries(owner, url)
+
+
+def test_commitment_rejected_quiet_hours_like_cancellations(owner, rudel):
+    """Ruhezeit gilt, außer der Termin beginnt in weniger als 12 Stunden (wie bei Absagen)."""
+    _, near = make_event(owner, rudel, NIGHT + timedelta(hours=8))
+    _, far = make_event(owner, rudel, NIGHT + timedelta(hours=30))
+    for o in (near, far):
+        rejected(owner, o, "capacity_full", now=NIGHT)
+    n, f = deliveries(owner, f"/termin/{near}"), deliveries(owner, f"/termin/{far}")
+    assert (n[(MIA, "push")].priority, n[(MIA, "push")].status) == ("high", "pending")
+    assert (f[(MIA, "push")].status, f[(MIA, "push")].reason) == ("suppressed", "quiet_hours")
+    assert set(bells(owner, f"/termin/{far}")) == {MIA}  # die Glocke kennt keine Ruhezeit
+    set_pref(owner, MIA, "commitment_rejected", push=False)  # abschaltbar wie jede Regel
+    clear(owner, f"/termin/{near}")
+    rejected(owner, near, "capacity_full", now=NIGHT)
+    assert (MIA, "push") not in deliveries(owner, f"/termin/{near}")
+    clear(owner, f"/termin/{near}")
+    clear(owner, f"/termin/{far}")
+
+
+def test_commitment_rejected_already_seen_bell_is_read(owner, rudel):
+    """Hat das Gerät das Ergebnis gemeldet, bevor der Worker das Ereignis verteilt, ist die Glocke gleich gelesen."""
+    _, oid = make_event(owner, rudel, DAY + timedelta(days=2))
+    url = f"/termin/{oid}"
+    key = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO command_log (id, member_id, name, status_code, result, seen_at)
+                          VALUES (:i, :m, 'commitment.set', 409, '{}', now())"""), {"i": key, "m": MIA})
+    try:
+        rejected(owner, oid, "capacity_full", command_id=key)
+        assert one(owner, "SELECT read_at FROM notification WHERE target_url = :u", u=url).read_at is not None
+        assert deliveries(owner, url)[(MIA, "push")].command_id == key  # verwirft erst der Zustell-Job
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM command_log WHERE id = :i"), {"i": key})
+    clear(owner, url)
+
+
 def test_event_created_goes_to_rudel_members(owner, rudel):
     eid, oid = make_event(owner, rudel, DAY + timedelta(days=4))
     url = f"/termin/{oid}"
@@ -1129,6 +1239,88 @@ def test_cancel_command_reaches_attendees_through_the_worker(client, owner, rude
     d = deliveries(owner, url)
     assert {(m, ch) for (m, ch) in d} >= {(MIA, "push"), (MIA, "mail"), (OLE, "push")}
     assert all(r.priority == "normal" for r in d.values())  # in 4 Tagen: nicht dringend
+    clear(owner, url)
+
+
+def rejections(owner, oid: UUID) -> list:
+    with owner.connect() as c:
+        return c.execute(text("""SELECT actor_id, payload FROM domain_event WHERE aggregate_id = :o
+                                 AND type = 'CommitmentRejected' ORDER BY seq"""), {"o": oid}).all()
+
+
+def test_rejected_commitment_emits_event_after_rollback(client, owner, rudel):
+    """Issue #7: Abgelehnte eigene Zusagen (voll, Frist, abgesagt) schreiben ein Ereignis, obwohl der Handler
+    zurückgerollt wird; Wiederholungen mit demselben Schlüssel nicht noch einmal. Zusagen durch Verantwortliche für
+    andere und „Nicht dabei“ zu abgesagten Terminen erzeugen keins."""
+    eid, oid = make_event(owner, rudel, datetime.now(UTC) + timedelta(days=4))
+    with owner.begin() as c:
+        c.execute(text("UPDATE event SET capacity = 1, waitlist = false WHERE id = :e"), {"e": eid})
+    commit(owner, oid, OLE, "going")
+    payload = {"occurrence_id": str(oid), "status": "going"}
+    key = uuid7()
+    r = cmd(client, MIA, "commitment.set", payload, key)
+    assert r.status_code == 409 and code(r) == "capacity_full"
+    assert cmd(client, MIA, "commitment.set", payload, key).status_code == 409  # Wiederholung: Protokoll
+    got = rejections(owner, oid)
+    assert len(got) == 1 and got[0].actor_id == MIA
+    assert {k: got[0].payload[k] for k in ("member_id", "outcome", "command_id", "requested")} == {
+        "member_id": str(MIA), "outcome": "capacity_full", "command_id": str(key), "requested": "going"}
+    assert one(owner, "SELECT status FROM commitment WHERE occurrence_id = :o AND member_id = :m",
+               o=oid, m=MIA) is None  # die Zusage selbst ist zurückgerollt
+    # Verantwortliche:r sagt für Mia zu: abgelehnt, aber kein Ereignis (Tom sieht die Antwort selbst)
+    r = cmd(client, TOM, "commitment.set", {**payload, "member_id": str(MIA)})
+    assert code(r) == "capacity_full" and len(rejections(owner, oid)) == 1
+    # Anmeldefrist abgelaufen
+    with owner.begin() as c:
+        c.execute(text("UPDATE event SET capacity = NULL, rsvp_deadline_min = 10 * 24 * 60 WHERE id = :e"),
+                  {"e": eid})
+    r = cmd(client, MIA, "commitment.set", {**payload, "status": "maybe"})
+    assert code(r) == "rsvp_closed" and rejections(owner, oid)[-1].payload["outcome"] == "rsvp_closed"
+    # Termin abgesagt: „Dabei“ meldet sich, „Nicht dabei“ nicht
+    with owner.begin() as c:
+        c.execute(text("UPDATE event SET rsvp_deadline_min = 0 WHERE id = :e"), {"e": eid})
+        c.execute(text("UPDATE occurrence SET cancelled_at = now() WHERE id = :o"), {"o": oid})
+    assert code(cmd(client, MIA, "commitment.set", {**payload, "status": "declined"})) == "occurrence_cancelled"
+    assert len(rejections(owner, oid)) == 2
+    assert code(cmd(client, MIA, "commitment.set", payload)) == "occurrence_cancelled"
+    assert [e.payload["outcome"] for e in rejections(owner, oid)] == ["capacity_full", "rsvp_closed",
+                                                                       "occurrence_cancelled"]
+    wait_dispatched(owner, oid)
+    clear(owner, f"/termin/{oid}")
+
+
+def test_waitlist_instead_of_going_and_seen_on_device(client, owner, rudel):
+    """„Dabei“ wird zur Warteliste: Ereignis aus dem erfolgreichen Command, nur beim ersten Mal. Der Worker legt Glocke
+    und verzögerten Push an; meldet das Gerät „gesehen“, ist die Glocke gelesen und `seen_at` gesetzt."""
+    from clubforge.notify_model import SEEN_GRACE
+
+    eid, oid = make_event(owner, rudel, datetime.now(UTC) + timedelta(days=4), title="Pytest-Warteliste")
+    url = f"/termin/{oid}"
+    with owner.begin() as c:
+        c.execute(text("UPDATE event SET capacity = 1 WHERE id = :e"), {"e": eid})
+    commit(owner, oid, OLE, "going")
+    key, t0 = uuid7(), datetime.now(UTC)
+    res = ok(cmd(client, MIA, "commitment.set", {"occurrence_id": str(oid), "status": "going"}, key))
+    assert (res["status"], res["waitlist_pos"], res["previous"]) == ("waitlist", 1, None)
+    ok(cmd(client, MIA, "commitment.set", {"occurrence_id": str(oid), "status": "going"}))  # schon Warteliste
+    got = rejections(owner, oid)
+    assert [(e.payload["outcome"], e.payload["waitlist_pos"], e.payload["command_id"]) for e in got] == [
+        ("waitlist", 1, str(key))]
+    wait_dispatched(owner, oid)
+    assert bells(owner, url) == {MIA: ["commitment_rejected"]}
+    push = deliveries(owner, url)[(MIA, "push")]
+    assert push.command_id == key and push.not_before >= t0 + SEEN_GRACE - timedelta(seconds=1)
+    assert "Platz 1 der Warteliste" in push.body
+    bell = one(owner, "SELECT id, read_at FROM notification WHERE target_url = :u AND member_id = :m", u=url, m=MIA)
+    assert bell.read_at is None
+    # Fremde IDs ändern nichts; die eigene setzt `seen_at` und liest die Glocke; Wiederholung ohne Wirkung
+    assert ok(cmd(client, OLE, "command.seen", {"ids": [str(key)]}))["seen"] == 0
+    assert one(owner, "SELECT seen_at FROM command_log WHERE id = :i", i=key).seen_at is None
+    assert ok(cmd(client, MIA, "command.seen", {"ids": [str(key), str(uuid7())]}))["seen"] == 1
+    assert one(owner, "SELECT seen_at FROM command_log WHERE id = :i", i=key).seen_at is not None
+    assert one(owner, "SELECT read_at FROM notification WHERE id = :i", i=bell.id).read_at is not None
+    assert ok(cmd(client, MIA, "command.seen", {"ids": [str(key)]}))["seen"] == 0
+    assert cmd(client, MIA, "command.seen", {"ids": []}).status_code == 422
     clear(owner, url)
 
 

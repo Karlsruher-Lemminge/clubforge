@@ -6,6 +6,7 @@
   "occurrence_uncancelled": "Cancellation withdrawn",
   "waitlist_promoted": "Moved up from the waitlist",
   "commitment_set_for_me": "Response set for me (by someone else)",
+  "commitment_rejected": "My response did not go through (full, deadline passed or waitlist)",
   "responsible_assigned": "Listed as an organiser",
   "reminder": "Reminder before {event.the.dat}",
   "min_participants": "Minimum participants not reached (24 h before)",

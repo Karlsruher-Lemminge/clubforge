@@ -7,7 +7,8 @@ Die Aufträge legt der Consumer `notifications` an (Teil A); hier wird versendet
    der Worker beim Senden ab, wird der Auftrag nach der Frist erneut versucht. Es ist keine Zeile während des Sendens
    gesperrt, mehrere Worker stören sich nicht.
 2. Vorprüfung: Person noch aktiv, Nachricht noch da (selbstlöschende Nachrichten, F-CHAT-09), Mail „nur wenn ungelesen“
-   (Erwähnung nach 24 h) nicht mehr nötig, Auftrag nicht veraltet. Sonst `suppressed` mit Grund.
+   (Erwähnung nach 24 h) nicht mehr nötig, Ergebnis eines Commands nicht schon auf dem Gerät gesehen (`command_id`),
+   Auftrag nicht veraltet. Sonst `suppressed` mit Grund.
 3. Senden. Push an alle Geräte der Person; 404/410 löscht das Abo. Mail über SMTP.
 4. Ergebnis: `sent`, `suppressed` oder `failed`; bei vorübergehenden Fehlern bleibt der Auftrag `pending` mit Wartezeit
    (Backoff), nach `MAX_ATTEMPTS` Versuchen ist er `failed`.
@@ -112,6 +113,10 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
     if m.app_blocked_at is not None and not (d.rule_key == "moderation_action" and d.channel == "mail"
                                              and d.tag == APP_BLOCKED_TAG):
         return "app_blocked"  # App-Sperre: kein Push, keine Mail, außer der Mitteilung über die Sperre
+    if d.command_id is not None and conn.execute(
+            text("SELECT seen_at IS NOT NULL FROM command_log WHERE id = :c AND member_id = :m"),
+            {"c": d.command_id, "m": d.member_id}).scalar():
+        return "seen"  # Ergebnis eines eigenen Commands: der Hinweis in der App war schon da (command.seen)
     if d.rule_key in NEWS_RULES and d.target_url and d.target_url.startswith("/neuigkeiten/"):
         # gelöscht (oder nicht mehr veröffentlicht): nichts mehr zu melden; der Schlüssel steht nur im Ziel-Link
         nid = d.target_url.removeprefix("/neuigkeiten/")

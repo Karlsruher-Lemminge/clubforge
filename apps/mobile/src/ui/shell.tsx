@@ -4,12 +4,12 @@
  * Logo, Titel und Knöpfen); der Rahmen liefert sie über `HeaderBrand`/`HeaderExtras`. Dazu der Verbindungsstatus und Hinweise zu
  * abgelehnten Commands (SPEC-v2 § 2.5: optimistisch, Server entscheidet).
  */
-import { cap, type GroupTerms, Q_UNSEEN_RESULTS, reportResult } from '@clubforge/core';
+import { cap, type GroupTerms, Q_UNSEEN_RESULTS, reportResult, reportResultsSeen } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBranding, useTerms } from '../clubs/branding';
@@ -381,6 +381,8 @@ interface ResultRow {
   result: string | null;
 }
 
+const inForeground = (s: string | null | undefined): boolean => s !== 'background' && s !== 'inactive';
+
 /** Ergebnisse von Commands, die die Person wissen muss: Ablehnung oder Warteliste statt Platz. */
 function ResultToasts() {
   const t = useTheme();
@@ -398,15 +400,17 @@ function ResultToasts() {
         .map((r) => {
           if (r.name === 'report.create') {
             const res = reportResult(r, locale);
-            return res.kind === 'rejected' ? { id: r.id, text: tr('errors.reportPrefix', { text: res.text }), error: true } : null;
+            return res.kind === 'rejected' ? { id: r.id, text: tr('errors.reportPrefix', { text: res.text }), error: true, own: false } : null;
           }
-          if (!r.ok) return { id: r.id, text: rejectionText(tr, r.code, g, terms.event, terms.topic) ?? r.detail ?? tr('errors.failedShort'), error: true };
+          // Zusagen: der Server meldet das Ergebnis auch per Push, wenn das Gerät es nicht als gesehen meldet
+          const own = r.name === 'commitment.set';
+          if (!r.ok) return { id: r.id, text: rejectionText(tr, r.code, g, terms.event, terms.topic) ?? r.detail ?? tr('errors.failedShort'), error: true, own };
           const res = r.result ? JSON.parse(r.result) : null;
-          if (r.name === 'commitment.set' && res?.status === 'waitlist')
-            return { id: r.id, text: tr('errors.waitlist', { eventNom: cap(terms.event.the.nom), pos: res.waitlist_pos }), error: false };
+          if (own && res?.status === 'waitlist')
+            return { id: r.id, text: tr('errors.waitlist', { eventNom: cap(terms.event.the.nom), pos: res.waitlist_pos }), error: false, own };
           return null;
         })
-        .filter((m): m is { id: string; text: string; error: boolean } => m !== null),
+        .filter((m): m is { id: string; text: string; error: boolean; own: boolean } => m !== null),
     [data, g, terms, tr, locale],
   );
 
@@ -415,6 +419,23 @@ function ResultToasts() {
     const silent = data.filter((r) => !messages.some((m) => m.id === r.id)).map((r) => r.id);
     if (silent.length) void db.execute(`UPDATE command_result SET seen = 1 WHERE id IN (${silent.map(() => '?').join(',')})`, silent);
   }, [data, db, messages]);
+
+  // Hinweis zu einer Zusage bei geöffneter App angezeigt: dem Server melden, damit Push und Mail dazu entfallen
+  // (Issue #7). Im Hintergrund (Tab verdeckt, Gerät gesperrt) zählt der Toast nicht, erst wenn die App wieder vorn ist.
+  // iOS meldet beim Start kurz „unknown“: zählt wie vorn
+  const [active, setActive] = useState(() => inForeground(AppState.currentState));
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => setActive(inForeground(s)));
+    return () => sub.remove();
+  }, []);
+  const reported = useRef(new Set<string>());
+  useEffect(() => {
+    if (!active) return;
+    const ids = messages.filter((m) => m.own && !reported.current.has(m.id)).map((m) => m.id);
+    if (!ids.length) return;
+    for (const id of ids) reported.current.add(id);
+    void reportResultsSeen(db, ids);
+  }, [active, db, messages]);
 
   if (!messages.length) return null;
   return (

@@ -17,7 +17,7 @@ from .config import settings
 from .i18n import member_locale, t
 from .moderation import OUTCOME_TEXT, REASON_LABEL
 from .news import plain_text
-from .notify_model import APP_BLOCKED_TAG, TZ, Notice, fmt_when, urgent
+from .notify_model import APP_BLOCKED_TAG, TZ, Notice, fmt_when, result_bundle, urgent
 
 COMMITMENT_TEXT = {"going": "Dabei", "maybe": "Vielleicht", "declined": "Nicht dabei", "waitlist": "Warteliste"}
 
@@ -276,6 +276,41 @@ def commitment_set_for_me(ctx: Ctx) -> Iterable[Notice]:
     yield Notice(member, _L(loc, "notify.commitment_set", "Zusage für dich gesetzt"),
                  _L(loc, "notify.commitment_body", "{title}: {status}", title=title, status=status),
                  f"/termin/{ctx.aggregate_id}", starts_at=occ.start_at if occ else None)
+
+
+def commitment_rejected(ctx: Ctx) -> Iterable[Notice]:
+    """Eigene Zusage nicht wie gewünscht angekommen (Issue #7): abgelehnt oder Warteliste statt „Dabei“. Das Ereignis
+    legt `commands.commitment_outcome` nur für eigene Zusagen an. Hat das Gerät das Ergebnis schon gemeldet
+    (`command.seen`), ist die Glocke gleich gelesen; Push und Mail verwirft der Zustell-Job (`_precheck`)."""
+    p = ctx.payload
+    member, outcome = _uuid(p["member_id"]), p.get("outcome")
+    occ = occurrence_info(ctx.conn, ctx.aggregate_id)
+    loc = _loc(ctx, member)
+    head = f"{occ.title}, {_when(occ.start_at, loc)}" if occ else _event_fallback(loc)
+    title = _L(loc, "notify.rejected", "Zusage hat nicht geklappt")
+    if outcome == "capacity_full":
+        body = _L(loc, "notify.rejected_full", "{head}: Der Termin ist leider voll.", head=head)
+    elif outcome == "rsvp_closed":
+        body = _L(loc, "notify.rejected_closed",
+                  "{head}: Die Anmeldefrist ist abgelaufen, deine Antwort wurde nicht übernommen.", head=head)
+    elif outcome == "occurrence_cancelled":
+        body = _L(loc, "notify.rejected_cancelled",
+                  "{head}: Der Termin ist abgesagt, deine Antwort wurde nicht übernommen.", head=head)
+    elif outcome == "waitlist":
+        title = _L(loc, "notify.rejected_waitlist", "Auf der Warteliste")
+        body = _L(loc, "notify.rejected_waitlist_body",
+                  "{head}: Der Termin ist voll, du stehst auf Platz {pos} der Warteliste.",
+                  head=head, pos=p.get("waitlist_pos"))
+    else:
+        return
+    command = _uuid(p["command_id"]) if p.get("command_id") else None
+    seen = command is not None and bool(ctx.conn.execute(
+        text("SELECT seen_at IS NOT NULL FROM command_log WHERE id = :c AND member_id = :m"),
+        {"c": command, "m": member}).scalar())
+    yield Notice(member, title, body, f"/termin/{ctx.aggregate_id}",
+                 priority=urgent(occ.start_at, ctx.now) if occ else "normal",
+                 starts_at=occ.start_at if occ else None, command_id=command, read=seen,
+                 bundle=result_bundle(command) if command else None)
 
 
 def commitment_removed(ctx: Ctx) -> Iterable[Notice]:

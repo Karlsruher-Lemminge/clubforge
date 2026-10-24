@@ -44,28 +44,32 @@ def _bell(conn: Connection, source: UUID, rule: Rule, n: Notice) -> tuple[UUID, 
         # Ein Eintrag je Schlüssel: ändert sich der Text (neue Reaktion, Wartung verschoben), wird er wieder ungelesen
         # und rückt nach oben
         res = conn.execute(
-            text("""INSERT INTO notification (id, member_id, type, title, body, target_url, message_id)
-                    VALUES (:id, :m, :t, :ti, :b, :u, :msg)
-                    ON CONFLICT (id) DO UPDATE SET title = excluded.title, body = excluded.body, read_at = NULL,
-                      created_at = now(), updated_at = now(), in_window = true
+            text("""INSERT INTO notification (id, member_id, type, title, body, target_url, message_id, read_at)
+                    VALUES (:id, :m, :t, :ti, :b, :u, :msg, CASE WHEN :read THEN now() END)
+                    ON CONFLICT (id) DO UPDATE SET title = excluded.title, body = excluded.body,
+                      read_at = excluded.read_at, created_at = now(), updated_at = now(), in_window = true
                     WHERE (notification.title, notification.body) IS DISTINCT FROM (excluded.title, excluded.body)"""),
-            {"id": nid, "m": n.member_id, "t": rule.key, "ti": n.title, "b": n.body, "u": n.url, "msg": n.message_id})
+            {"id": nid, "m": n.member_id, "t": rule.key, "ti": n.title, "b": n.body, "u": n.url, "msg": n.message_id,
+             "read": n.read})
         return nid, res.rowcount > 0
     # Dieselbe Formel wie vor der Regel-Matrix: schon verteilte Ereignisse erzeugen beim Abspielen keine Dubletten.
     # Ein Ereignis ergibt je Person höchstens einen Eintrag (Erwähnung und Abonnement schließen sich aus).
     nid = stable("notification", source, n.member_id)
     res = conn.execute(
-        text("""INSERT INTO notification (id, member_id, type, title, body, target_url, message_id)
-                VALUES (:id, :m, :t, :ti, :b, :u, :msg) ON CONFLICT (id) DO NOTHING"""),
-        {"id": nid, "m": n.member_id, "t": rule.key, "ti": n.title, "b": n.body, "u": n.url, "msg": n.message_id})
+        text("""INSERT INTO notification (id, member_id, type, title, body, target_url, message_id, read_at)
+                VALUES (:id, :m, :t, :ti, :b, :u, :msg, CASE WHEN :read THEN now() END)
+                ON CONFLICT (id) DO NOTHING"""),
+        {"id": nid, "m": n.member_id, "t": rule.key, "ti": n.title, "b": n.body, "u": n.url, "msg": n.message_id,
+         "read": n.read})
     return nid, res.rowcount > 0
 
 
 def deliver(conn: Connection, source: UUID, rule: Rule, notices: list[Notice], now: datetime,
             actor_id: UUID | None = None) -> int:
     """Eine Regel für mehrere Personen anwenden. `source` macht die IDs deterministisch (Ereignis-ID bzw. Schlüssel
-    der Erinnerung). Gemeinsame Regeln für alle Zeilen der Matrix: Urheber:in selbst nie, nur aktive Mitglieder
-    (Ausgetretene bekommen nichts). Gibt die Zahl der Glocken-Einträge und Aufträge zurück, die neu entstanden sind."""
+    der Erinnerung). Gemeinsame Regeln für alle Zeilen der Matrix: Urheber:in selbst nie (außer bei Regeln mit
+    `to_actor`, dort gibt der Verteiler keine `actor_id` mit), nur aktive Mitglieder (Ausgetretene bekommen nichts).
+    Gibt die Zahl der Glocken-Einträge und Aufträge zurück, die neu entstanden sind."""
     notices = [n for n in notices if n.member_id != actor_id]
     if not notices:
         return 0
@@ -83,9 +87,9 @@ def deliver(conn: Connection, source: UUID, rule: Rule, notices: list[Notice], n
                 text("""INSERT INTO notification_delivery
                           (id, member_id, notification_id, rule_key, channel, priority, status, reason, not_before,
                            title, body, target_url, message_id, conversation_id, tag, only_if_unread,
-                           bundle_title)
+                           bundle_title, command_id)
                         VALUES (:id, :m, :nid, :k, :ch, :pr, :st, :re, :nb, :ti, :b, :u, :msg, :conv, :tag, :unread,
-                                :bt)
+                                :bt, :cmd)
                         ON CONFLICT (id) DO NOTHING"""),
                 {"id": stable("delivery", source, n.member_id, rule.key, d.channel), "m": n.member_id, "nid": bell_id,
                  "k": rule.key, "ch": d.channel, "pr": n.priority, "st": d.status, "re": d.reason, "nb": d.not_before,
@@ -93,7 +97,7 @@ def deliver(conn: Connection, source: UUID, rule: Rule, notices: list[Notice], n
                  "b": None if n.no_preview else (n.mail_body if d.channel == "mail" and n.mail_body else n.body),
                  "u": n.url, "msg": n.message_id, "conv": n.conversation_id, "tag": n.tag,
                  "unread": rule.only_if_unread and d.channel == "mail",
-                 "bt": n.bundle_title})
+                 "bt": n.bundle_title, "cmd": n.command_id})
             created += res.rowcount
         created += fresh
     return created
@@ -132,7 +136,7 @@ def notifications(conn: Connection, ev, now: datetime | None = None) -> None:
     ctx = Ctx(conn, ev, now)
     actor = getattr(ev, "actor_id", None)
     for rule in rules:
-        deliver(conn, ev.id, rule, list(rule.recipients(ctx)), now, actor)
+        deliver(conn, ev.id, rule, list(rule.recipients(ctx)), now, None if rule.to_actor else actor)
 
 
 # ---------------------------------------------------------------- Erinnerungen (F-NOT-05)
