@@ -23,6 +23,12 @@ import { LoginScreen } from '../src/ui/login';
 import { Loading } from '../src/ui/kit';
 import { ImageViewerHost } from '../src/ui/attachments';
 import { Shell } from '../src/ui/shell';
+import { SplitFrame } from '../src/ui/split';
+import { ChatsList } from './chats/index';
+import { RudelList } from './rudel/index';
+import { Directory } from './verzeichnis/index';
+
+const SPLIT_LISTS = { '/chats': <ChatsList />, '/rudel': <RudelList />, '/verzeichnis': <Directory /> } as const;
 
 /** Tippen auf eine Push-Benachrichtigung bei geöffneter App: zur Ziel-Seite wechseln (Service Worker, public/sw.js). */
 function PushNavigation() {
@@ -42,7 +48,9 @@ function Gate() {
       <ImageViewerHost>
         <Shell>
           <PushNavigation />
-          <Slot />
+          <SplitFrame lists={SPLIT_LISTS}>
+            <Slot />
+          </SplitFrame>
         </Shell>
       </ImageViewerHost>
     </AttachmentsProvider>
