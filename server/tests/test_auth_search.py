@@ -60,11 +60,14 @@ def test_search_typo_finds_training(client):
 
 def test_typo_tolerance_follows_word_length(client):
     """Kurze Wörter nur als Wortanfang, ohne Tippfehler: „rad“ findet die Radausfahrt, „zum“ und „wer“ treffen nicht
-    jeden zweiten Termin (vorher galt Abstand 2 mit Präfix für fast jede Anfrage). Lange Wörter vertragen zwei
-    Fehler."""
-    m, p = search.matcher("wer zum schwimen schwimmtrainig")
-    assert p == {"r0": "wer.*", "r1": "zum.*", "f1": "schwimen", "f2": "schwimmtrainig"}
-    assert m("title").count(" OR ") == 3
+    jeden zweiten Termin (vorher galt Abstand 2 mit Präfix für fast jede Anfrage). Lange Wörter vertragen Fehler, aber
+    erst, wenn genau nichts zu finden ist."""
+    m, p = search.matcher([["wer"], ["baden"], ["schwimen"], ["schwimmtrainig"]], fuzzy=True)
+    assert p == {"r0_0": "wer.*", "r1_0": "baden.*", "r2_0": "schwimen.*", "f2_0": "schwimen",
+                 "r3_0": "schwimmtrainig.*", "f3_0": "schwimmtrainig"}
+    assert m("title", "description").count(" AND ") == 3
+    m, p = search.matcher([["rad", "fahrrad"]])
+    assert p == {"r0_0": "rad.*", "e0_0": "rad", "r0_1": "fahrrad.*", "e0_1": "fahrrad"}
     t = token_for(PERSONAS["mia"])
 
     def events(q: str) -> list[str]:
@@ -75,6 +78,26 @@ def test_typo_tolerance_follows_word_length(client):
     assert any(x.startswith("Radausfahrt") for x in events("rad"))
     assert "Schwimmtraining" in events("schwimmtrainig")
     assert events("wer zum") == []
+
+
+def test_every_word_must_match(client):
+    """Alle Wörter müssen vorkommen (wie auf dem Gerät), in Titel oder Beschreibung; vorher reichte eines. Ohne
+    Tippfehler, solange es genaue Treffer gibt: „baden“ wird gestemmt zu „bad“ und traf mit einem Fehler „Rad…“."""
+    t = token_for(PERSONAS["mia"])
+
+    def events(q: str) -> list[dict]:
+        r = client.get("/api/v1/search", params={"q": q, "types": "event", "limit": 50},
+                       headers={"Authorization": f"Bearer {t}"}).json()
+        return [h for h in r["hits"] if h["match"] != "meaning"]
+
+    # „Testverein“ steht in der Beschreibung fast jedes Termins, das erste Wort eines Titels nur bei wenigen: beide
+    # zusammen finden nur diese (Titel und Beschreibung zählen gemeinsam)
+    base = events("testverein")
+    word = base[0]["title"].split()[0].lower()
+    both = events(f"testverein {word}")
+    assert both and len(both) < len(base), (word, both)
+    assert all(word in f"{h['title']} {h['snippet']}".lower() for h in both), both
+    assert not [h for h in events("baden") if h["title"].lower().startswith("rad")]
 
     """Ausschnitt um die Fundstelle statt des Anfangs, Schnitte an Wortgrenzen mit „…“, Leerraum zusammengezogen."""
     long = "Vorab " + "viel Text " * 30 + "Treffpunkt am Parkplatz Hohloh, bitte pünktlich. " + "danach " * 30

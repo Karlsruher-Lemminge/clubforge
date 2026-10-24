@@ -25,6 +25,8 @@ from .db import tx
 router = APIRouter(prefix="/api/v1")
 # Bedeutung in eigener Verbindung neben dem Volltext: beide brauchen etwa gleich lang, nacheinander lag p95 über 300 ms
 _SEMANTIC = ThreadPoolExecutor(max_workers=4, thread_name_prefix="search-semantic")
+# Durchgang mit Tippfehlern ebenso daneben: nacheinander verdoppelte er die Dauer jeder Suche mit Tippfehler
+_TYPO = ThreadPoolExecutor(max_workers=4, thread_name_prefix="search-typo")
 
 
 class Hit(BaseModel):
@@ -59,27 +61,43 @@ def _terms(q: str) -> str:
     return " ".join(re.findall(r"[\wäöüß]+", q.lower()))[:200]
 
 
-def matcher(terms: str) -> tuple[Callable[[str], str], dict[str, str]]:
-    """Bedingung je Spalte und ihre Parameter. Tippfehler je Wortlänge wie bei Meilisearch (SPEC.md § 8.5, F-SRCH-01
-    AK3): bis 4 Zeichen keiner, bis 8 einer, darüber zwei. Jedes Wort zählt auch als Wortanfang, weil der Index
-    gestemmte und zusammengesetzte Wörter hält („schwimmtrain“); ganze Wörter träfen kaum. `pdb.fuzzy(0, t)` sucht
-    keinen Anfang, kurze Wörter laufen deshalb über `pdb.regex` (Suchwörter bestehen nur aus Buchstaben und Ziffern,
-    siehe `_terms`).
-    Bis 0.3.0 galt die Länge der ganzen Anfrage, also fast immer Abstand 2: „zum“ traf „gemeinsam“."""
-    short: list[str] = []
-    by_distance: dict[int, list[str]] = {1: [], 2: []}
-    for w in terms.split():
-        if len(w) <= 4:
-            short.append(w)
-        else:
-            by_distance[1 if len(w) <= 8 else 2].append(w)
-    params: dict[str, str] = {f"r{i}": f"{w}.*" for i, w in enumerate(short)}
-    ops = [f"@@@ pdb.regex(CAST(:r{i} AS text))" for i in range(len(short))]
-    for d, words in by_distance.items():
-        if words:
-            params[f"f{d}"] = " ".join(words)
-            ops.append(f"||| CAST(CAST(:f{d} AS text) AS pdb.fuzzy({d}, t))")
-    return (lambda col: "(" + " OR ".join(f"{col} {op}" for op in ops) + ")"), params
+def matcher(groups: list[list[str]], fuzzy: bool = False) -> tuple[Callable[..., str], dict[str, str]]:
+    """Bedingung über die Spalten eines Treffers und ihre Parameter. Jedes Suchwort muss vorkommen (in irgendeiner der
+    Spalten, auch als eines seiner Synonyme), wie in der Suche auf dem Gerät (`ALL_WORDS`). Bis 0.4.1 reichte eines:
+    „baden marathon“ fand alles mit „baden“ oder „marathon“.
+
+    Zuerst genau (`fuzzy=False`): das Wort wie im Index gestemmt (`|||`, „schwimmtraining“ → „schwimmtrain“) oder als
+    Wortanfang (`pdb.regex`, „schwimm“; Suchwörter bestehen nur aus Buchstaben und Ziffern, siehe `_terms`). Erst wenn
+    das nichts findet, mit Tippfehlern je Wortlänge (SPEC.md § 8.5, F-SRCH-01 AK3): bis 5 Zeichen keiner, bis 9 einer,
+    darüber zwei. Tippfehler immer zuzulassen machte die Suche unscharf: Der Index stemmt auch die Anfrage, „baden“ wird
+    zu „bad“, und mit einem Fehler als Wortanfang traf das jede „Radausfahrt“; deshalb eine Stelle später als bei
+    Meilisearch."""
+    params: dict[str, str] = {}
+    alts: list[list[str]] = []
+    for i, words in enumerate(groups):
+        ops = []
+        for j, w in enumerate(words):
+            k = f"{i}_{j}"
+            params[f"r{k}"] = f"{w}.*"
+            ops.append(f"@@@ pdb.regex(CAST(:r{k} AS text))")
+            if fuzzy and len(w) >= 6:
+                params[f"f{k}"] = w
+                ops.append(f"||| CAST(CAST(:f{k} AS text) AS pdb.fuzzy({1 if len(w) <= 9 else 2}, t))")
+            elif not fuzzy:
+                params[f"e{k}"] = w
+                ops.append(f"||| CAST(:e{k} AS text)")
+        alts.append(ops)
+
+    def cond(*cols: str) -> str:
+        each = ["(" + " OR ".join(f"{c} {op}" for c in cols for op in ops) + ")" for ops in alts]
+        return "(" + " AND ".join(each) + ")"
+
+    return cond, params
+
+
+def alternatives(terms: str, groups: list[list[str]]) -> list[list[str]]:
+    """Je Suchwort das Wort und seine Synonyme (F-ADM-08); eines davon muss vorkommen."""
+    return [list(dict.fromkeys([w] + [s for g in groups if w in g for s in g])) for w in terms.split()]
 
 
 def expand(terms: str, groups: list[list[str]]) -> str:
@@ -215,8 +233,9 @@ RIDE_COLS = """x.id, x.occurrence_id, x.meeting_point, coalesce(x.note, '') AS n
 RIDE_JOIN = "LEFT JOIN occurrence o ON o.id = x.occurrence_id LEFT JOIN event e ON e.id = o.event_id"
 
 
-def _lexical(conn, terms: str, limit: int, on: dict[str, bool], f: Filters) -> dict[str, list]:
-    m, words = matcher(terms)
+def _lexical(conn, groups: list[list[str]], fuzzy: bool, limit: int, on: dict[str, bool],
+             f: Filters) -> dict[str, list]:
+    m, words = matcher(groups, fuzzy)
     p = {"n": limit, **words, **f.params()}
     out: dict[str, list] = {k: [] for k in TYPES}
     # Die innere Abfrage sucht (mit Reserve für das, was außen wegfällt), die äußere ergänzt Sprungziele. Termine nach
@@ -225,7 +244,7 @@ def _lexical(conn, terms: str, limit: int, on: dict[str, bool], f: Filters) -> d
         out["event"] = conn.execute(text(f"""
             SELECT {EVENT_COLS}, x.s FROM (
               SELECT x.id, x.title, x.description, pdb.score(x.id) AS s FROM event x
-              WHERE x.deleted_at IS NULL AND ({m("x.title")} OR {m("x.description")}){_where("event", f)}
+              WHERE x.deleted_at IS NULL AND {m("x.title", "x.description")}{_where("event", f)}
               ORDER BY s DESC LIMIT :reserve) x
             {_event_join(f)}
             ORDER BY {_order("n.start_at", f, "x.s DESC")} LIMIT :n"""),
@@ -245,7 +264,7 @@ def _lexical(conn, terms: str, limit: int, on: dict[str, bool], f: Filters) -> d
     if on["news"]:
         out["news"] = conn.execute(text(f"""
             SELECT x.id, x.title, x.body, x.author_id, x.published_at, pdb.score(x.id) AS s FROM news_post x
-            WHERE ({m("x.title")} OR {m("x.body")}){_where("news", f)}
+            WHERE {m("x.title", "x.body")}{_where("news", f)}
             ORDER BY {_order("x.published_at", f)} LIMIT :n"""), p).all()
     # Mitfahrten (F-SRCH-01 AK2): Treffpunkt und Hinweis; angezeigt mit dem Termin, abgesagte Fahrten nicht. Wer die
     # Fahrt sieht, sieht ihren Termin (Migration 0014); LEFT JOIN, damit eine Lücke den Treffer nicht verschluckt.
@@ -254,7 +273,7 @@ def _lexical(conn, terms: str, limit: int, on: dict[str, bool], f: Filters) -> d
             SELECT {RIDE_COLS}, x.s FROM (
               SELECT x.id, x.occurrence_id, x.meeting_point, x.note, x.status, x.depart_at, pdb.score(x.id) AS s
               FROM ride x
-              WHERE ({m("x.meeting_point")} OR {m("x.note")}){_where("ride", f)}
+              WHERE {m("x.meeting_point", "x.note")}{_where("ride", f)}
               ORDER BY {_order("x.depart_at", f)} LIMIT :reserve) x
             {RIDE_JOIN}
             WHERE x.status = 'active'
@@ -303,6 +322,12 @@ def _semantic(conn, vec: list[float], limit: int, on: dict[str, bool], f: Filter
         cut = best + settings.embeddings.margin
         out = {k: [r for r in rows if r.distance <= cut] for k, rows in out.items()}
     return out
+
+
+def _typo_tx(member_id, groups: list[list[str]], limit: int, on: dict[str, bool], f: Filters) -> dict[str, list]:
+    with tx(member_id) as conn:  # eigener RLS-Kontext derselben Person
+        conn.execute(text("SET LOCAL plan_cache_mode = force_custom_plan"))
+        return _lexical(conn, groups, True, limit, on, f)
 
 
 def _semantic_tx(member_id, vec: list[float], limit: int, on: dict[str, bool], f: Filters) -> dict[str, list]:
@@ -370,14 +395,23 @@ def search(member_id, q: str, limit: int = 20, types: set[str] | None = None,
         conn.execute(text("SET LOCAL plan_cache_mode = force_custom_plan"))
         cfg = club_config.load(conn)
         plain = terms
-        terms = expand(terms, club_config.synonyms(cfg))
+        synonyms = club_config.synonyms(cfg)
+        groups = alternatives(plain, synonyms)
+        terms = expand(terms, synonyms)
         # Abgeschaltete Module suchen nicht mit (die App blendet sie aus); Anhänge ohne S3 sind immer aus
         mods = club_config.modules(cfg)
         on = {"event": "event" in want, "message": "message" in want, "news": mods["news"] and "news" in want,
               "ride": mods["rides"] and "ride" in want, "file": mods["attachments"] and "file" in want}
         sem_job = _SEMANTIC.submit(_semantic_tx, member_id, vec, limit, on, f) if vec is not None else None
-        lex = _lexical(conn, terms, limit, on, f)
+        # Tippfehler zählen nur, wenn genau nichts zu finden ist (siehe `matcher`); gesucht wird gleich daneben, nur
+        # mit Wörtern, die Tippfehler zulassen (sonst fände der Durchgang nichts anderes)
+        typo_job = (_TYPO.submit(_typo_tx, member_id, groups, limit, on, f)
+                    if any(len(w) >= 6 for g in groups for w in g) else None)
+        lex = _lexical(conn, groups, False, limit, on, f)
         files = _files(conn, plain, limit, f) if on["file"] else []
+    # Gibt es genaue Treffer, läuft der Durchgang mit Tippfehlern ohne Warten zu Ende und wird verworfen
+    if typo_job is not None and not files and not any(lex.values()):
+        lex = typo_job.result()
     sem = sem_job.result() if sem_job is not None else {}
     hits: list[Hit] = []
     wanted = terms.split()

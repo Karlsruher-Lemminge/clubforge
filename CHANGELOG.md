@@ -15,6 +15,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Chats und Suche übersichtlicher:** Personen erscheinen in der Chat-Liste rund mit Profilbild, Gruppen eckig, Themen
   mit Raute in der Farbe ihrer Gruppe. Die Filter über Chats und Suche sind kompakter, Art und Reihenfolge der
   Suchergebnisse stehen in einer Zeile. Ältere Termine aus der Suche zeigen ihr Datum mit Jahr.
+- **Suche genauer:** Bei mehreren Wörtern findet die Suche nur noch, was alle enthält („baden marathon“ also nicht mehr
+  alles mit „baden“ oder „marathon“), wie schon die Suche auf dem Gerät. Tippfehler gleicht sie nur noch aus, wenn es
+  keine genauen Treffer gibt, und erst ab sechs Buchstaben.
 - **Karte am Ort:** Die kleine Karte zeigt mehr Umgebung und öffnet sich zum Zoomen und Verschieben im Vollbild.
 
 ### Behoben
