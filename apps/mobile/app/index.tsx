@@ -50,6 +50,9 @@ import { RideHint } from '../src/ui/rides';
 
 const DAY = 86_400_000;
 const HEX = /^#[0-9a-f]{6}$/i;
+/** Startseite: „Wichtig“ steht so lange oben, die neueste Neuigkeit so lange darunter. */
+const NEWS_IMPORTANT_DAYS = 14;
+const NEWS_HOME_DAYS = 30;
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
@@ -340,8 +343,13 @@ function NewsStrip() {
       </View>
     );
   }
-  const lead = data.find((n) => n.important || n.pinned);
-  const newest = [...data].filter((n) => n !== lead).sort((a, b) => ((a.published_at ?? '') < (b.published_at ?? '') ? 1 : -1))[0];
+  // Ältere fallen von der Startseite (unter „Alle Neuigkeiten“ bleiben sie): angeheftet solange angeheftet, „Wichtig“
+  // NEWS_IMPORTANT_DAYS, sonst NEWS_HOME_DAYS nach dem Veröffentlichen
+  const since = (days: number) => new Date(Date.now() - days * DAY).toISOString();
+  const lead = data.find((n) => n.pinned || (n.important && (n.published_at ?? '') > since(NEWS_IMPORTANT_DAYS)));
+  const newest = [...data]
+    .filter((n) => n !== lead && (n.published_at ?? '') > since(NEWS_HOME_DAYS))
+    .sort((a, b) => ((a.published_at ?? '') < (b.published_at ?? '') ? 1 : -1))[0];
   const rows = [lead, newest].filter((n): n is NonNullable<typeof n> => !!n);
   return (
     <View testID="news-home" style={[styles.news, { borderColor: t.border }]}>

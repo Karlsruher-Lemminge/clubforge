@@ -299,6 +299,8 @@ const member_setting = new Table({
   onboarded_at: column.text,
   /** de | en; NULL = keine Festlegung, die App folgt dem Gerät */
   locale: column.text,
+  /** JSON-Liste weggeklickter Hinweise (`hint.dismiss`), gilt auf allen Geräten */
+  dismissed_hints: column.text,
   updated_at: column.text,
 });
 

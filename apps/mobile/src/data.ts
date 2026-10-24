@@ -31,6 +31,10 @@ import {
   Q_PARTICIPANTS,
   Q_CAN_CREATE_POLL,
   Q_OPEN_POLLS,
+  Q_MY_DISMISSED_HINTS,
+  parseDismissedHints,
+  OPEN_POLLS_SOON_DAYS,
+  OPEN_POLLS_STALE_DAYS,
   Q_POLL,
   Q_POLL_OPTIONS,
   Q_POLL_VOTES,
@@ -607,6 +611,13 @@ export function useDismissed(): Set<string> {
   return useMemo(() => new Set(data.map((d) => d.id)), [data]);
 }
 
+/** Je Person dauerhaft weggeklickte Hinweise (alle Geräte, übersteht das Abmelden); siehe `dismissHint`. */
+export function useDismissedHints(): Set<string> {
+  const { data } = useQuery<{ dismissed_hints: string | null }>(Q_MY_DISMISSED_HINTS, [useMe()]);
+  const raw = data[0]?.dismissed_hints;
+  return useMemo(() => new Set(parseDismissedHints(raw)), [raw]);
+}
+
 // ------------------------------------------------------------------ Umfragen (F-POLL)
 
 export interface PollRow {
@@ -676,7 +687,9 @@ export const usePollVotes = (id: string) => useQuery<PollVoteRow>(Q_POLL_VOTES, 
 /** Startseite (F-HOME AK5): offene Umfragen ohne eigene Stimme. */
 export function useOpenPolls() {
   const me = useMe();
-  return useQuery<OpenPollRow>(Q_OPEN_POLLS, [me, useNowIso(60_000)]);
+  const now = useNowIso(60_000);
+  const at = (days: number) => new Date(Date.parse(now) + days * 86_400_000).toISOString();
+  return useQuery<OpenPollRow>(Q_OPEN_POLLS, [me, now, at(-OPEN_POLLS_STALE_DAYS), at(OPEN_POLLS_SOON_DAYS)]);
 }
 
 /** Hinweis für Kanal und Thema: `POLL_CREATE` im Rudel (Rudel-Admins immer). */

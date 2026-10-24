@@ -34,7 +34,7 @@ streams:
       # Einstellungen zu Benachrichtigungen (F-NOT-02, Migration 0010): nur Abweichungen vom Standard der Regel-Matrix.
       # notification_delivery (Zustellaufträge) bleibt auf dem Server.
       - SELECT id, member_id, event_type, push, mail, bell, updated_at FROM notification_pref WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
-      - SELECT id, member_id, quiet_enabled, quiet_from, quiet_to, digest, onboarded_at, locale, updated_at FROM member_setting WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      - SELECT id, member_id, quiet_enabled, quiet_from, quiet_to, digest, onboarded_at, locale, dismissed_hints, updated_at FROM member_setting WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       - SELECT id, member_id, rudel_id, subscribe_new_topics, updated_at FROM rudel_notification_pref WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       - SELECT id, member_id, event_id, notify_new_occurrences, reminder_min, updated_at FROM event_notification_pref WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       # eigene Beitrittsanfragen (F-RUD-03); die Anfragen eines Rudels sehen dessen Admins (join_requests_admin)

@@ -400,6 +400,8 @@ export const Q_QUIET_HOURS = `SELECT quiet_enabled, quiet_from, quiet_to FROM me
 export const Q_MY_SETTING = `SELECT digest, onboarded_at FROM member_setting WHERE member_id = ?1`;
 /** Sprache der Person; NULL = keine Festlegung auf dem Server. */
 export const Q_MY_LOCALE = `SELECT locale FROM member_setting WHERE member_id = ?1`;
+/** Dauerhaft weggeklickte Hinweise der Person (JSON-Liste, `hint.dismiss`). */
+export const Q_MY_DISMISSED_HINTS = `SELECT dismissed_hints FROM member_setting WHERE member_id = ?1`;
 /** Rudel-Einstellung „neue Themen abonnieren“. */
 export const Q_RUDEL_NOTIFICATION_PREF = `SELECT subscribe_new_topics FROM rudel_notification_pref WHERE member_id = ?1 AND rudel_id = ?2`;
 /** Termin-Einstellungen: neue Termine der Serie, Erinnerungsvorlauf. */
@@ -499,7 +501,18 @@ export const Q_POLL_VOTES = `
   FROM poll_vote v LEFT JOIN member m ON m.id = v.member_id
   WHERE v.poll_id = ?1 ORDER BY m.display_name`;
 
-/** Startseite (F-HOME AK5): offene Umfragen ohne eigene Stimme, die mit der nächsten Frist zuerst. ?1 = ich, ?2 = jetzt (ISO). */
+/**
+ * Startseite (Q_OPEN_POLLS): höchstens so viele offene Umfragen; ohne Frist fallen sie nach `OPEN_POLLS_STALE_DAYS`
+ * heraus (im Chat bleiben sie), mit Frist in den nächsten `OPEN_POLLS_SOON_DAYS` Tagen stehen sie vorn.
+ */
+export const OPEN_POLLS_MAX = 3;
+export const OPEN_POLLS_STALE_DAYS = 30;
+export const OPEN_POLLS_SOON_DAYS = 3;
+
+/**
+ * Startseite (F-HOME AK5): offene Umfragen ohne eigene Stimme, bald endende zuerst (nach Frist), sonst die neuesten.
+ * ?1 = ich, ?2 = jetzt, ?3 = jetzt − OPEN_POLLS_STALE_DAYS, ?4 = jetzt + OPEN_POLLS_SOON_DAYS (ISO).
+ */
 export const Q_OPEN_POLLS = `
   SELECT p.id, p.question, p.kind, p.deadline, p.conversation_id, c.kind AS conv_kind, c.subject, r.name AS rudel_name,
          coalesce(o.title_override, ev.title) AS event_title,
@@ -515,10 +528,12 @@ export const Q_OPEN_POLLS = `
   LEFT JOIN member a ON a.id = p.created_by
   LEFT JOIN conversation_participant cp ON cp.conversation_id = c.id AND cp.member_id = ?1
   WHERE p.closed_at IS NULL AND (p.deadline IS NULL OR p.deadline > ?2) AND x.deleted_at IS NULL AND ${LIVE('x', '?2')}
+    AND (p.deadline IS NOT NULL OR p.created_at > ?3)
     AND coalesce(cp.archived, 0) = 0
     AND NOT EXISTS (SELECT 1 FROM poll_vote v WHERE v.poll_id = p.id AND v.member_id = ?1)
-  ORDER BY coalesce(p.deadline, '9999'), p.created_at DESC
-  LIMIT 5`;
+  ORDER BY (p.deadline IS NOT NULL AND p.deadline < ?4) DESC,
+           CASE WHEN p.deadline < ?4 THEN p.deadline END, p.created_at DESC
+  LIMIT ${OPEN_POLLS_MAX}`;
 
 /** Hinweis, ob ich in einem Rudel Umfragen anlegen darf (F-RUD-06; verbindlich entscheidet der Server). ?1 = Rudel, ?2 = ich. */
 export const Q_CAN_CREATE_POLL = `

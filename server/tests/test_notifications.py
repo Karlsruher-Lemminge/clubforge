@@ -202,6 +202,8 @@ def _prefs(owner, _cleanup):
             c.execute(text(f"DELETE FROM {t} WHERE member_id = ANY(:m)"), {"m": PERSONA_IDS})
             for r in rows:
                 cols = ", ".join(r)
+                # jsonb-Listen (dismissed_hints) käme sonst als Postgres-Array an
+                r = {k: json.dumps(v) if isinstance(v, (list, dict)) else v for k, v in r.items()}
                 c.execute(text(f"INSERT INTO {t} ({cols}) VALUES ({', '.join(f':{k}' for k in r)})"), r)
         for r in levels:
             c.execute(text("""UPDATE conversation_participant SET notify_level = :notify_level
@@ -1097,6 +1099,23 @@ def test_member_locale_command(client, owner):
     assert one(owner, "SELECT locale FROM member_setting WHERE member_id = :m", m=MIA).locale == "en"
     ok(cmd(client, MIA, "member_locale.set", {"locale": "de"}))
     assert one(owner, "SELECT locale FROM member_setting WHERE member_id = :m", m=MIA).locale == "de"
+
+
+def test_hint_dismiss_command(client, owner):
+    """Weggeklickte Hinweise je Person: nur bekannte Schlüssel, ein zweites Wegklicken ändert nichts."""
+    def hints():
+        return one(owner, "SELECT dismissed_hints FROM member_setting WHERE member_id = :m", m=MIA).dismissed_hints
+
+    with owner.begin() as c:
+        c.execute(text("UPDATE member_setting SET dismissed_hints = '[]'::jsonb WHERE member_id = :m"), {"m": MIA})
+    try:
+        assert cmd(client, MIA, "hint.dismiss", {"key": "hint:beliebig"}).status_code == 422
+        ok(cmd(client, MIA, "hint.dismiss", {"key": "hint:calendar-groups"}))
+        ok(cmd(client, MIA, "hint.dismiss", {"key": "hint:calendar-groups"}))
+        assert hints() == ["hint:calendar-groups"]
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member_setting SET dismissed_hints = '[]'::jsonb WHERE member_id = :m"), {"m": MIA})
 
 
 def test_notify_level_command(client, owner, rudel):

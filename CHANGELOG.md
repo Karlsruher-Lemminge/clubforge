@@ -6,6 +6,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Startseite ruhiger:** Höchstens drei offene Umfragen, bald endende zuerst; Umfragen ohne Frist fallen nach 30 Tagen
+  heraus (im Chat bleiben sie). Neuigkeiten stehen dort 30 Tage, „Wichtig“ 14 Tage vorn, angeheftete bleiben.
+- **„Weitere Gruppen entdecken“ bleibt weg:** Einmal weggeklickt merkt sich der Server den Hinweis je Person, auf allen
+  Geräten und nach neuer Anmeldung.
+
 ### Behoben
 - **„Offline“ ohne Grund:** Die Web-App zeigte alle paar Minuten kurz „offline“, weil der Abgleich bei jeder Erneuerung
   der Anmeldung neu verbindet. Jetzt erscheint „offline“ erst, wenn die Verbindung länger als 10 Sekunden fehlt, oder

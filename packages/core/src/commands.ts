@@ -96,6 +96,8 @@ export interface CommandPayloads {
   'notification_digest.set': { frequency: DigestFrequency };
   /** Onboarding erledigt oder übersprungen (F-AUTH-04), offline */
   'onboarding.done': Record<string, never>;
+  /** Hinweis dauerhaft wegklicken, auf allen Geräten (`member_setting.dismissed_hints`), offline */
+  'hint.dismiss': { key: DismissibleHint };
   /** Sprache für Mails, Glocke und die Oberfläche (de | en), offline */
   'member_locale.set': { locale: 'de' | 'en' };
   'rudel_notification_pref.set': { rudel_id: string; subscribe_new_topics: boolean };
@@ -1146,6 +1148,40 @@ export async function finishOnboarding(db: AbstractPowerSyncDatabase, me: string
   await db.writeTransaction(async (tx) => {
     await upsertSetting(tx, me, 'onboarded_at', nowIso());
     await enqueue(tx, 'onboarding.done', {}, stableId('member_setting', me));
+  });
+}
+
+/** Hinweise, die sich je Person dauerhaft wegklicken lassen (Server: `notify_cmds.DISMISSIBLE_HINTS`). */
+export const DISMISSIBLE_HINTS = ['hint:calendar-groups'] as const;
+export type DismissibleHint = (typeof DISMISSIBLE_HINTS)[number];
+
+/** Liste aus `member_setting.dismissed_hints` (JSON-Text); Unlesbares zählt als leer. */
+export function parseDismissedHints(raw: string | null | undefined): string[] {
+  try {
+    const v: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Hinweis dauerhaft wegklicken, auch offline: lokal sofort, der Server merkt es sich für alle Geräte. */
+export async function dismissHint(db: AbstractPowerSyncDatabase, me: string, key: DismissibleHint) {
+  await db.writeTransaction(async (tx) => {
+    const id = stableId('member_setting', me);
+    const row = await tx.getOptional<{ dismissed_hints: string | null }>('SELECT dismissed_hints FROM member_setting WHERE id = ?', [id]);
+    const hints = parseDismissedHints(row?.dismissed_hints);
+    if (!hints.includes(key)) hints.push(key);
+    if (row) {
+      await tx.execute('UPDATE member_setting SET dismissed_hints = ?, updated_at = ? WHERE id = ?', [JSON.stringify(hints), nowIso(), id]);
+    } else {
+      // Standardwerte wie auf dem Server (Ruhezeit 22–7 an, Digest wöchentlich, Sprache ungesetzt)
+      await tx.execute(
+        `INSERT INTO member_setting (id, member_id, quiet_enabled, quiet_from, quiet_to, digest, onboarded_at, locale, dismissed_hints, updated_at) VALUES (?, ?, 1, '22:00', '07:00', ?, NULL, NULL, ?, ?)`,
+        [id, me, DIGEST_DEFAULT, JSON.stringify(hints), nowIso()],
+      );
+    }
+    await enqueue(tx, 'hint.dismiss', { key }, id);
   });
 }
 

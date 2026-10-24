@@ -4,7 +4,7 @@
  * Private Gruppen stehen nicht darin (sie sind nicht synchronisiert). Die Rechte bleiben, wie sie sind: Termine einer
  * Gruppe kommen erst nach dem Beitritt per Sync.
  */
-import { CALENDAR_GROUPS_HINT, calendarGroupsHint, cap, joinRudel, Q_JOINABLE_RUDEL, type RudelVisibility } from '@clubforge/core';
+import { CALENDAR_GROUPS_HINT, calendarGroupsHint, cap, dismissHint, joinRudel, Q_JOINABLE_RUDEL, type RudelVisibility } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
-import { useDiscoverRudel, useDismissed, useMyRudel } from '../data';
+import { useDiscoverRudel, useDismissed, useDismissedHints, useMyRudel } from '../data';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
@@ -43,13 +43,16 @@ export function CalendarGroupsHint({ upcoming, previews = 0 }: { upcoming: numbe
   const g = useTerms();
   const E = useAllTerms().event;
   const db = usePowerSync();
-  const dismissed = useDismissed().has(CALENDAR_GROUPS_HINT);
+  const me = useMe();
+  // Je Person auf dem Server (alle Geräte, übersteht das Abmelden); früher nur lokal weggeklickt zählt weiter
+  const hints = useDismissedHints();
+  const local = useDismissed();
+  const dismissed = hints.has(CALENDAR_GROUPS_HINT) || local.has(CALENDAR_GROUPS_HINT);
   const counts = useGroupCounts();
   const [open, setOpen] = useState(false);
   const kind = counts.loading ? 'none' : calendarGroupsHint({ ...counts, upcoming, dismissed });
   if (kind === 'none') return null;
-  const dismiss = () =>
-    void db.execute('INSERT OR REPLACE INTO dismissed_banner (id, dismissed_at) VALUES (?, ?)', [CALENDAR_GROUPS_HINT, new Date().toISOString()]);
+  const dismiss = () => void dismissHint(db, me, CALENDAR_GROUPS_HINT);
   const preview = tr('calendar.previewHint', { groups: g.other });
   let text: string;
   if (counts.myGroups === 0) {

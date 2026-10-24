@@ -50,9 +50,15 @@ async function dropGroup(g: { rudel: string; event: string; occ: string }) {
     await ownerSql(sql, [p]).catch(() => undefined);
 }
 
+// Weggeklickt merkt sich der Server je Person (member_setting.dismissed_hints); vor und nach dem Test zurücksetzen
+const resetHints = async (member: string) =>
+  ownerSql(`UPDATE member_setting SET dismissed_hints = '[]'::jsonb WHERE member_id = $1`, [member]);
+
 test('Kalender: Hinweis auf die eigenen Gruppen, Beitreten aus dem Kalender, Wegklicken bleibt', async ({ browser }) => {
   const stamp = String(Date.now());
   const g = await makeGroupWithEvent(stamp);
+  const mid = await memberId(PERSONAS.mia);
+  await resetHints(mid);
   try {
     const mia = await openApp(browser, 'mia');
     const page = mia.page;
@@ -80,9 +86,12 @@ test('Kalender: Hinweis auf die eigenen Gruppen, Beitreten aus dem Kalender, Weg
     await expect(page.getByTestId(`occ-${g.occ}`)).toBeVisible({ timeout: 60_000 });
     await expect.poll(async () => (await ownerSql('SELECT 1 FROM rudel_membership WHERE rudel_id = $1', [g.rudel])).length).toBe(1);
 
-    // Wegklicken bleibt auf diesem Gerät, auch nach dem Neuladen
+    // Wegklicken bleibt, auch nach dem Neuladen; der Server merkt es sich für alle Geräte und neue Anmeldungen
     await page.getByTestId('calendar-groups-dismiss').click();
     await expect(page.getByTestId('calendar-groups-hint')).toHaveCount(0);
+    await expect
+      .poll(async () => (await ownerSql<{ h: string[] }>('SELECT dismissed_hints AS h FROM member_setting WHERE member_id = $1', [mid]))[0]?.h)
+      .toContain('hint:calendar-groups');
     await page.reload();
     await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('sync-status')).toContainText('aktuell', { timeout: 90_000 });
@@ -91,6 +100,7 @@ test('Kalender: Hinweis auf die eigenen Gruppen, Beitreten aus dem Kalender, Weg
     await mia.ctx.close();
   } finally {
     await dropGroup(g);
+    await resetHints(mid);
   }
 });
 
