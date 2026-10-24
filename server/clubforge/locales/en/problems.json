@@ -263,5 +263,6 @@
   "kein SVG-Wurzelelement": "no SVG root element",
   "unerlaubter Knoten": "node not allowed",
   "Stilangabe mit Verweis nach außen": "style with an external reference",
-  "Verweis nach außen": "external reference"
+  "Verweis nach außen": "external reference",
+  "lat und lon nur zusammen angeben": "give lat and lon together"
 }

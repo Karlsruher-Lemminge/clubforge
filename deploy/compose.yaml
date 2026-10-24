@@ -486,6 +486,8 @@ services:
       CF_DB_USER: cf_owner
       CF_DB_PASSWORD: ${CF_OWNER_PASSWORD}
       CF_SEED_THEME: ${CF_SEED_THEME:-}
+      # Überlagerung fürs Thema triathlon (Datei außerhalb des Repos, per -v einbinden; docs/betrieb/testdaten.md)
+      CF_SEED_DATA: ${CF_SEED_DATA:-}
 
   e2e:
     profiles: ["tools"]

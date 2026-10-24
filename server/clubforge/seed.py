@@ -19,6 +19,10 @@ Aufruf:
 Themenvariante: `CF_SEED_THEME=radsport` erzeugt statt des Lemminge-Datensatzes einen kleinen, rein fiktiven
 Radsport-Verein („Radtreff Beispiel“, 80 Mitglieder). Schlüssel (Slugs, IDs) bleiben gleich, nur Anzeigetexte und
 Größen ändern sich. Ohne Wert bleibt der Standard-Datensatz unverändert. `rcb` gilt als alter Name von `radsport`.
+
+`CF_SEED_THEME=triathlon` erzeugt einen Triathlon- und Ausdauersportverein mit zwei Jahren Vorlauf (seed_triathlon.py),
+gleiche Schlüssel und Testpersonen. Optional überlagert `CF_SEED_DATA=/pfad/datei.json` Name, Begriffe, Gruppen, Orte,
+Wettkämpfe und Texte (seed_data.py, docs/betrieb/testdaten.md).
 """
 
 import io
@@ -99,12 +103,28 @@ TEXT = {
     "about_mia": "Triathletin seit 2019, gern früh im Wasser. (fiktiv)",
     "dm_fahrt": "Fahrgemeinschaft Durlach",
     "ride_point_1": "Parkplatz Hallenbad Nord", "ride_point_2": "Bahnhof Musterstadt", "ride_point_3": "Vereinsheim",
+    "archiv_desc": "Nicht mehr aktiv (fiktiv)", "creator_event": "Überraschungsfeier (fiktiv)",
+    "preview_desc": "Offene Gruppe mit Terminvorschau (fiktiv)",
+    "preview_event_desc": "Neoprenpflicht, Boje mitbringen (fiktiv)", "preview_cancel": "Gewitterwarnung (fiktiv)",
+    "msg_lager_4": "@Mia Wir denken an die Jugendherberge am See (fiktiv).", "chronik_new": "Aktueller Beitrag",
+    "topic_ttl": "Kurzlebig (7 Tage)", "ttl_topic_old": "Abgelaufener Beitrag, den der Löschjob entfernt.",
+    "ttl_topic_new": "Gültiger Beitrag, in sieben Tagen weg.", "ttl_dm_old": "Diese Nachricht ist schon abgelaufen.",
+    "ttl_dm_new": "Diese Nachricht verschwindet erst in einem Tag.",
+    "about_ada": "Vorstand und Kassenwartin im Testverein. (fiktiv)", "route_name": "Waldrunde (fiktiv)",
+    "rules_contact": "vorstand@example.org (fiktiv)",
 }
+CHRONIK_OLD = [f"Alter Beitrag {i + 1}" for i in range(6)]
+POLL_LODGING = ["Jugendherberge am See (fiktiv)", "Pension im Ort (fiktiv)", "Zeltplatz"]
+ABOUT_SAMPLES = ["Läuft gern am Morgen. (fiktiv)", "Neu im Verein. (fiktiv)", "Radfahren, Schwimmen, Kaffee. (fiktiv)"]
+NEWS_TEXTS: dict[str, tuple[str, str]] = {}
+INSTAGRAM_PREFIX = "fiktiv.sport"
 
 # Themenvariante über CF_SEED_THEME: radsport = kleiner Radsport-Verein „Radtreff Beispiel“ (rein fiktiv)
 THEME = {"rcb": "radsport"}.get(os.environ.get("CF_SEED_THEME", ""), os.environ.get("CF_SEED_THEME", ""))
-if THEME not in ("", "radsport"):
-    sys.exit(f"Unbekanntes CF_SEED_THEME: {THEME!r} (erlaubt: radsport)")
+if THEME not in ("", "radsport", "triathlon"):
+    sys.exit(f"Unbekanntes CF_SEED_THEME: {THEME!r} (erlaubt: radsport, triathlon)")
+if os.environ.get("CF_SEED_DATA", "").strip() and THEME != "triathlon":
+    sys.exit("CF_SEED_DATA gilt nur zusammen mit CF_SEED_THEME=triathlon")
 if THEME == "radsport":
     N_MEMBERS, N_RUDEL, N_MESSAGES = 80, 14, 2000
     SPORTS = [("Rennrad", "rad", "#2ea3f2"), ("Gravel", "rad", "#a0522d"), ("MTB", "rad", "#3a9a5b"),
@@ -145,6 +165,26 @@ if THEME == "radsport":
         "dm_fahrt": "Fahrgemeinschaft zur Waldrunde",
         "ride_point_1": "Treffpunkt Brunnen", "ride_point_2": "Bahnhof Musterstadt", "ride_point_3": "Waldparkplatz",
     })
+if THEME == "triathlon":
+    from . import seed_triathlon as tri
+    from .seed_data import SeedDataError, from_env
+
+    try:
+        tri.configure(from_env())
+    except SeedDataError as e:
+        sys.exit(str(e))
+    FIXED_RUDEL = {k: tri.GROUPS[k].name for k in FIXED_RUDEL}
+    EVENT_NAMES = {"schwimmtraining": ("Schwimmtraining", tri.PLACES["hallenbad"].name),
+                   "koppeltraining": ("Koppeltraining Rad + Lauf", tri.PLACES["sportpark"].name),
+                   "vereinsabend": (tri.TEXT["vereinsabend"], tri.PLACES["vereinsheim"].name),
+                   "wettkampfbesprechung": (tri.TEXT["wettkampfbesprechung"], None),
+                   "club": ["Vereinsabend", "Arbeitseinsatz", "Infoabend", "Saisonabschluss"]}
+    TEXT.update({k: v for k, v in tri.TEXT.items() if k in TEXT})
+    TEXT["topic_lager"] = f"{tri.TEXT['topic_lager']} {TODAY.year + 1}"
+    CHRONIK_OLD, POLL_LODGING, ABOUT_SAMPLES = tri.CHRONIK_OLD, tri.POLL_LODGING, tri.T.ABOUT
+    INSTAGRAM_PREFIX = tri.INSTAGRAM_PREFIX
+    NEWS_TEXTS = {**tri.NEWS_TEXTS, "geplant": (f"Saisonplanung {TODAY.year + 1}",
+                                                "Die Saisonplanung steht. Hier die wichtigsten Termine …")}
 
 
 def connect() -> psycopg.Connection:
@@ -469,9 +509,9 @@ def rudel_fixture() -> None:
         # Archiviertes Rudel: lesbar, aber kein Schreiben und kein Beitritt (F-RUD-05 AK3)
         old = stable("rudel", "archiv")
         conn.execute("""INSERT INTO rudel (id, name, slug, description, color, icon, visibility, kind, archived_at)
-                        VALUES (%s, %s, 'archiv', 'Nicht mehr aktiv (fiktiv)',
+                        VALUES (%s, %s, 'archiv', %s,
                                 '#8a5cc2', 'kraft', 'open', 'normal', now()) ON CONFLICT DO NOTHING""",
-                     (old, TEXT["archiv_rudel"]))
+                     (old, TEXT["archiv_rudel"], TEXT["archiv_desc"]))
         conn.execute("""INSERT INTO rudel_membership (id, rudel_id, member_id, role)
                         VALUES (%s, %s, %s, 'admin') ON CONFLICT DO NOTHING""",
                      (stable("rudel_membership", old, p["tom"]), old, p["tom"]))
@@ -511,8 +551,8 @@ def events_fixture() -> None:
         start = datetime.combine(date.today() + timedelta(days=10), datetime.min.time()).replace(hour=18)
         if not conn.execute("SELECT 1 FROM event WHERE id = %s", (eid,)).fetchone():
             conn.execute("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
-                            VALUES (%s, 'Überraschungsfeier (fiktiv)', %s, 120, 'private', %s)""",
-                         (eid, start, mia))
+                            VALUES (%s, %s, %s, 120, 'private', %s)""",
+                         (eid, TEXT["creator_event"], start, mia))
             conn.execute("INSERT INTO event_invitee (id, event_id, member_id) VALUES (%s, %s, %s)",
                          (stable("event_invitee", eid, pia), eid, pia))
             oid = stable("occurrence", eid, start.date().isoformat())
@@ -522,8 +562,8 @@ def events_fixture() -> None:
                          (oid, eid, start.date(), utc, utc + timedelta(hours=2)))
             conn.execute("INSERT INTO occurrence_stats (id) VALUES (%s)", (oid,))
         # früherer Titel kollidierte mit dem Termin „Geburtstagsüberraschung“ des Testvereins (E2E zählt nach Titel)
-        conn.execute("UPDATE event SET title = 'Überraschungsfeier (fiktiv)' WHERE id = %s AND title <> 'Überraschungsfeier (fiktiv)'",  # noqa: E501
-                     (eid,))
+        conn.execute("UPDATE event SET title = %s WHERE id = %s AND title <> %s",
+                     (TEXT["creator_event"], eid, TEXT["creator_event"]))
         conn.commit()
     print("Termin-Daten ergänzt")
 
@@ -536,8 +576,9 @@ def preview_fixture() -> None:
     rid = stable("rudel", "vorschau")
     with connect() as conn:
         conn.execute("""INSERT INTO rudel (id, name, slug, description, color, icon, visibility, preview_events)
-                        VALUES (%s, %s, 'vorschau', 'Offene Gruppe mit Terminvorschau (fiktiv)', '#0f8b8d',
-                                'schwimmen', 'open', true) ON CONFLICT DO NOTHING""", (rid, TEXT["preview_rudel"]))
+                        VALUES (%s, %s, 'vorschau', %s, '#0f8b8d',
+                                'schwimmen', 'open', true) ON CONFLICT DO NOTHING""",
+                     (rid, TEXT["preview_rudel"], TEXT["preview_desc"]))
         for who, role in (("tom", "admin"), ("ole", "member")):
             conn.execute("""INSERT INTO rudel_membership (id, rudel_id, member_id, role) VALUES (%s, %s, %s, %s)
                             ON CONFLICT DO NOTHING""", (stable("rudel_membership", rid, p[who]), rid, p[who], role))
@@ -552,8 +593,9 @@ def preview_fixture() -> None:
             start = datetime.combine(day, datetime.min.time()).replace(hour=8)
             conn.execute("""INSERT INTO event (id, title, description, location, local_start, duration_min, visibility,
                                                created_by)
-                            VALUES (%s, %s, 'Neoprenpflicht, Boje mitbringen (fiktiv)', %s, %s, 90, 'rudel', %s)""",
-                         (eid, TEXT["preview_event"], TEXT["preview_place"], start, p["tom"]))
+                            VALUES (%s, %s, %s, %s, %s, 90, 'rudel', %s)""",
+                         (eid, TEXT["preview_event"], TEXT["preview_event_desc"], TEXT["preview_place"], start,
+                          p["tom"]))
             conn.execute("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (%s, %s, %s)",
                          (stable("event_rudel", eid, rid), eid, rid))
             oid = stable("occurrence", eid, day.isoformat())
@@ -562,7 +604,7 @@ def preview_fixture() -> None:
                                                     cancelled_at, cancel_reason)
                             VALUES (%s, %s, %s, %s, %s, true, %s, %s)""",
                          (oid, eid, day, utc, utc + timedelta(minutes=90), datetime.now(UTC) if week == 2 else None,
-                          "Gewitterwarnung (fiktiv)" if week == 2 else None))
+                          TEXT["preview_cancel"] if week == 2 else None))
             conn.execute("INSERT INTO occurrence_stats (id) VALUES (%s)", (oid,))
         conn.commit()
     print("Terminvorschau ergänzt")
@@ -618,7 +660,7 @@ def chats_fixture() -> None:
             first = say(t, "1", tom, "Wir planen das Trainingslager im Frühjahr. Wer hat Interesse?", 300)
             say(t, "2", ole, "Ich wäre dabei, wenn es nicht in den Ferien liegt.", 280, reply="1")
             say(t, "3", mia, "Dabei! Gibt es schon einen Ort?", 240)
-            say(t, "4", tom, "@Mia Wir denken an die Jugendherberge am See (fiktiv).", 90, mentions=[mia])
+            say(t, "4", tom, TEXT["msg_lager_4"], 90, mentions=[mia])
             read_until(t, mia, first)  # Mia: drei ungelesen, eine davon mit Erwähnung
         t = stable("topic", "ankuendigungen")
         if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject=TEXT["topic_ankuendigung"],
@@ -631,8 +673,8 @@ def chats_fixture() -> None:
         t = stable("topic", "chronik")
         if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject=TEXT["topic_chronik"]):
             for i in range(6):
-                say(t, f"alt{i}", tom if i % 2 else mia, f"Alter Beitrag {i + 1}", (100 + 10 * i) * 24 * 60)
-            neu = say(t, "neu", tom, "Aktueller Beitrag", 30)
+                say(t, f"alt{i}", tom if i % 2 else mia, CHRONIK_OLD[i], (100 + 10 * i) * 24 * 60)
+            neu = say(t, "neu", tom, TEXT["chronik_new"], 30)
             conn.execute("UPDATE message SET in_window = false WHERE conversation_id = %s AND created_at < now() - interval '90 days'", (t,))  # noqa: E501
             read_until(t, mia, neu)
         t = stable("topic", "kassenpruefung")
@@ -718,13 +760,13 @@ def chats_fixture() -> None:
 
         d = dm_id(pia, ole)
         if create(d, "dm", pia, people=[pia, ole]):
-            say(d, "alt", pia, "Diese Nachricht ist schon abgelaufen.", 60 * 24 * 2)
-            say(d, "neu", ole, "Diese Nachricht verschwindet erst in einem Tag.", 30)
+            say(d, "alt", pia, TEXT["ttl_dm_old"], 60 * 24 * 2)
+            say(d, "neu", ole, TEXT["ttl_dm_new"], 30)
             with_ttl(d, 1, ("alt",), ("neu",))
         t = stable("topic", "kurzlebig")
-        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject="Kurzlebig (7 Tage)"):
-            say(t, "alt", tom, "Abgelaufener Beitrag, den der Löschjob entfernt.", 60 * 24 * 9)
-            say(t, "neu", mia, "Gültiger Beitrag, in sieben Tagen weg.", 60)
+        if create(t, "topic", tom, rudel_id=rudel["schwimmen"], subject=TEXT["topic_ttl"]):
+            say(t, "alt", tom, TEXT["ttl_topic_old"], 60 * 24 * 9)
+            say(t, "neu", mia, TEXT["ttl_topic_new"], 60)
             with_ttl(t, 7, ("alt",), ("neu",))
 
         # ---------------------------------------------- Blockade: Ole blockiert Eva (F-CHAT-06 AK3)
@@ -759,7 +801,7 @@ def profiles_fixture() -> None:
         "ada": [
             ("contact_email", "vorstand@example.org", members_vis),
             ("birthday", {"day": 1, "month": 7, "year": 1980, "day_month_only": False}, members_vis),
-            ("about", "Vorstand und Kassenwartin im Testverein. (fiktiv)", rudel_vis),
+            ("about", TEXT["about_ada"], rudel_vis),
         ],
         "pia": [
             ("strava", "https://www.strava.com/athletes/1004", rudel_vis),
@@ -783,9 +825,8 @@ def profiles_fixture() -> None:
                                "day_month_only": r.random() < 0.5},
         "city": lambda r: r.choice(["Musterstadt Nord", "Musterstadt Süd", "Beispielhausen", "Probedorf"]),
         "strava": lambda r: f"https://www.strava.com/athletes/{r.randint(2000, 99999)}",
-        "instagram": lambda r: f"fiktiv.sport{r.randint(10, 99)}",
-        "about": lambda r: r.choice(["Läuft gern am Morgen. (fiktiv)", "Neu im Verein. (fiktiv)",
-                                     "Radfahren, Schwimmen, Kaffee. (fiktiv)"]),
+        "instagram": lambda r: f"{INSTAGRAM_PREFIX}{r.randint(10, 99)}",
+        "about": lambda r: r.choice(ABOUT_SAMPLES),
         "disciplines": lambda r: r.sample(["schwimmen", "rad", "laufen", "triathlon", "langlauf", "kraft"],
                                           r.randint(1, 3)),
     }
@@ -1144,7 +1185,7 @@ def polls_fixture() -> None:
         poll("zufriedenheit", channel("schwimmen"), tom, "Wie zufrieden seid ihr mit den Trainingszeiten?",
              ["Sehr zufrieden", "Geht so", "Gar nicht"], {mia: 0, ole: 1}, 380, anonymous=True)
         poll("unterkunft", stable("topic", "trainingslager"), tom, "Welche Unterkunft bevorzugt ihr?",
-             ["Jugendherberge am See (fiktiv)", "Pension im Ort (fiktiv)", "Zeltplatz"], {mia: (0, 2), ole: 0}, 200,
+             POLL_LODGING, {mia: (0, 2), ole: 0}, 200,
              multi=True, allow_add=True, visibility="after_close", deadline=now + timedelta(days=5), remind=True)
         poll("kassentermin", stable("topic", "kassenpruefung"), ada, "Passt der 15. für die Kassenprüfung?",
              ["Ja", "Nein"], {ada: 0, pia: 0}, 3000, visibility="after_close",
@@ -1197,6 +1238,7 @@ def news_fixture() -> None:
             "bahnen": ("Neue Feierabendrunde ab Montag", "Ab Montag fahren wir die **Waldrunde**. Licht dabei!"),
             "entwurf": ("Tourenwoche im Frühjahr", "Entwurf – noch nicht abgestimmt."),
         })
+    texts.update(NEWS_TEXTS)
     # Schlüssel, Autor:in, Zielgruppe, Ziel-Rudel, veröffentlicht vor Tagen (None = Entwurf), geplant in Tagen, Optionen
     posts = [
         ("versammlung", ada, "club", [], 3, None, {"important": True, "pinned_days": 30}),
@@ -1377,13 +1419,19 @@ def attachments_fixture() -> None:
         attach("entwurf-bild", "news_post", "news_post", stable("news", "entwurf"), tom, "Trainingslager.jpg",
                _seed_image(4, 1400, 900, warm))
         attach("koppel-strecke", "event", "event", stable("event", "koppeltraining"), tom, "Waldrunde.gpx",
-               _seed_gpx("Waldrunde (fiktiv)", 49.0, 8.4))
+               _seed_gpx(TEXT["route_name"], 49.0, 8.4))
         attach("vereinsabend-pdf", "event", "event", stable("event", "vereinsabend"), ada, "Speiseplan.pdf",
                _seed_pdf("Speiseplan Vereinsabend (fiktiv)"))
         attach("ueberraschung-plan", "occurrence", "occurrence", next_occurrence("ueberraschung"), ada,
                "Lageplan.png", _seed_image(5, 900, 600, warm, "PNG"))
         attach("avatar-tom", "member", "member", tom, tom, "tom.jpg", _seed_image(6, 800, 600, blue))
         attach("avatar-ada", "member", "member", ada, ada, "ada.jpg", _seed_image(7, 600, 800, warm))
+        # Thema triathlon: weitere Anhänge nur mit S3, ohne Datei sähe die Testinstanz kaputt aus
+        for key, owner_type, owner_id, by, name, (kind, *args) in (tri.attachment_plan(conn)
+                                                                    if THEME == "triathlon" and store else []):
+            data = {"pdf": _seed_pdf, "gpx": _seed_gpx,
+                    "image": lambda seed, w, h: _seed_image(seed, w, h, warm if seed % 2 else blue)}[kind](*args)
+            attach(key, owner_type, owner_type, owner_id, by, name, data)
         conn.commit()
     print("Anhänge ergänzt" + ("" if store else " (nur Metadaten, ohne S3)"))
 
@@ -1399,6 +1447,8 @@ RULES_TEXT = """Wir gehen freundlich und respektvoll miteinander um – im Train
 
 Verstöße können zu einer Verwarnung, einer Schreibsperre oder zur Sperre des App-Zugangs führen.
 (Beispieltext, fiktiv)"""
+if THEME == "triathlon":
+    RULES_TEXT = tri.TEXT["rules"]
 
 
 def moderation_fixture() -> None:
@@ -1414,7 +1464,7 @@ def moderation_fixture() -> None:
         rules = stable("club_rules")
         if not conn.execute("SELECT 1 FROM club_rules").fetchone():
             conn.execute("""INSERT INTO club_rules (id, version, body, contact, updated_by)
-                            VALUES (%s, 1, %s, %s, %s)""", (rules, RULES_TEXT, "vorstand@example.org (fiktiv)", ada))
+                            VALUES (%s, 1, %s, %s, %s)""", (rules, RULES_TEXT, TEXT["rules_contact"], ada))
         version = conn.execute("SELECT version FROM club_rules").fetchone()[0]
         for (mid,) in conn.execute("SELECT id FROM member").fetchall():
             conn.execute("""INSERT INTO rules_acceptance (id, member_id, rules_version) VALUES (%s, %s, %s)
@@ -1739,6 +1789,10 @@ def admin_fixture() -> None:
         "menu_links": {"links": [{"title": "Satzung (Beispiel)", "url": "https://example.org/satzung"}]},
         "search": {"synonyms": [["rad", "fahrrad", "radsport"], ["schwimmen", "schwimmtraining", "bahnen"]]},
     }
+    if THEME == "triathlon":
+        pages = [dict(p) for p in tri.T.INFO_PAGES]
+        pages[0]["body"] = tri.TEXT["info_verein"]
+        values.update({"info_pages": {"pages": pages}, "search": {"synonyms": tri.T.SYNONYMS}})
     with connect() as conn:
         for key, value in values.items():
             conn.execute("""INSERT INTO club_setting (id, key, value, updated_by) VALUES (%s, %s, %s, %s)
@@ -1859,7 +1913,7 @@ if __name__ == "__main__":
         case ["privacy"]:
             privacy_fixture()
         case _:
-            build()
+            tri.build(PERSONAS) if THEME == "triathlon" else build()
             rudel_fixture()
             events_fixture()
             preview_fixture()
@@ -1872,7 +1926,8 @@ if __name__ == "__main__":
             polls_fixture()
             news_fixture()
             moderation_fixture()
-            integrations_fixture()
+            if THEME != "triathlon":  # Modul Integrationen bleibt dort aus, wie in einem echten Verein
+                integrations_fixture()
             attachments_fixture()
             members_fixture()
             privacy_fixture()
