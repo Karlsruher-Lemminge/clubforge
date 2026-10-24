@@ -1,4 +1,5 @@
-"""Test für `ensure_native_redirects` gegen eine gefälschte Zitadel-Management-API (nur Standardbibliothek).
+"""Test für `ensure_native_redirects`, `ensure_web_redirects`, `ensure_issuer` und `ensure_login_v2` gegen eine
+gefälschte Zitadel-Management-API (nur Standardbibliothek).
 
 Die Antworten haben die Form der Zitadel-v4-Management-API (`/management/v1/projects/{id}/apps/_search`,
 `GET …/apps/{appId}` mit `app.oidcConfig`, `PUT …/oidc_config`). Aufruf im Repo-Wurzelverzeichnis:
@@ -8,8 +9,10 @@ Die Antworten haben die Form der Zitadel-v4-Management-API (`/management/v1/proj
 
 import json
 import os
+import tempfile
 import threading
 import unittest
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 os.environ.update(APP_ORIGIN="https://app.example.org", LOGIN_ORIGIN="https://login.example.org",
@@ -71,6 +74,8 @@ class FakeZitadel(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.state["calls"].append(("GET", self.path, None))
+        if self.path == "/v2/features/instance":
+            return self._send(200, {"loginV2": self.state["login_v2"]})
         for app in self.state["apps"]:
             if self.path == f"/management/v1/projects/{PROJECT}/apps/{app['id']}":
                 return self._send(200, {"app": app})
@@ -79,6 +84,9 @@ class FakeZitadel(BaseHTTPRequestHandler):
     def do_PUT(self):
         body = self._body()
         self.state["calls"].append(("PUT", self.path, body))
+        if self.path == "/v2/features/instance":
+            self.state["login_v2"] = {**body["loginV2"], "source": "SOURCE_INSTANCE"}
+            return self._send(200, {"details": {"sequence": "4"}})
         app = next((a for a in self.state["apps"]
                     if self.path == f"/management/v1/projects/{PROJECT}/apps/{a['id']}/oidc_config"), None)
         if app is None:
@@ -103,7 +111,8 @@ class EnsureNativeRedirects(unittest.TestCase):
 
     def setUp(self):
         legacy = bootstrap.LEGACY_NATIVE_REDIRECT
-        FakeZitadel.state = {"calls": [], "apps": [
+        login_v2 = {"required": True, "baseUri": "https://login.alt.example.org/ui/v2/login/", "source": "SOURCE_INSTANCE"}
+        FakeZitadel.state = {"calls": [], "login_v2": login_v2, "apps": [
             {"id": APP_ID, "name": "native", "state": "APP_STATE_ACTIVE", "oidcConfig": native_config([legacy])},
             {"id": "300000000000000009", "name": "web", "oidcConfig": native_config(["https://app.example.org/cb"])},
         ]}
@@ -166,6 +175,42 @@ class EnsureNativeRedirects(unittest.TestCase):
         FakeZitadel.state["put_fails"] = True
         with self.assertRaisesRegex(RuntimeError, "403"):
             bootstrap.ensure_native_redirects("tok", PROJECT)
+
+
+    def test_neuer_app_host_ergaenzt_web_rueckleitung(self):
+        web = FakeZitadel.state["apps"][1]["oidcConfig"]
+        web["postLogoutRedirectUris"] = ["https://alt.example.org/"]
+        bootstrap.ensure_web_redirects("tok", PROJECT)
+        (put,) = self.puts()
+        self.assertEqual(put[1], f"/management/v1/projects/{PROJECT}/apps/300000000000000009/oidc_config")
+        self.assertEqual(web["redirectUris"],
+                         ["https://app.example.org/cb", "https://app.example.org/api/v1/auth/callback"])
+        self.assertEqual(web["postLogoutRedirectUris"], ["https://alt.example.org/", "https://app.example.org/"])
+        bootstrap.ensure_web_redirects("tok", PROJECT)
+        self.assertEqual(len(self.puts()), 1)
+
+
+    def test_anmeldeseite_folgt_login_origin(self):
+        bootstrap.ensure_login_v2("tok")
+        (put,) = self.puts()
+        want = {"loginV2": {"required": True, "baseUri": "https://login.example.org/ui/v2/login/"}}
+        self.assertEqual(put[1:], ("/v2/features/instance", want))
+        bootstrap.ensure_login_v2("tok")
+        self.assertEqual(len(self.puts()), 1)
+
+
+class Aussteller(unittest.TestCase):
+    """Nach einem neuen LOGIN_ORIGIN folgt der Aussteller in oidc.json, der Rest bleibt."""
+
+    def test_aussteller_folgt_login_origin(self):
+        out = os.path.join(tempfile.mkdtemp(), "oidc.json")
+        old = {"issuer": "https://login.alt.example.org", "project_id": PROJECT, "web": {"client_secret": "s"}}
+        with mock.patch.object(bootstrap, "OUT", out), mock.patch.object(bootstrap.os, "chown"):
+            bootstrap.ensure_issuer(old)
+            self.assertEqual(json.load(open(out)), {**old, "issuer": "https://login.example.org"})
+            os.remove(out)
+            bootstrap.ensure_issuer({**old, "issuer": "https://login.example.org"})
+            self.assertFalse(os.path.exists(out))
 
 
 class Vereinsmarke(unittest.TestCase):

@@ -45,9 +45,9 @@ aus der Konsole des Anbieters (bei Hetzner die erste Adresse des /64-Netzes, `..
 - Hinter einem Proxy/CDN (z. B. Cloudflare mit orangener Wolke) funktioniert die automatische Zertifikatsausstellung
   nicht ohne Zusatzarbeit. Die Einträge auf „nur DNS“ stellen.
 
-## Namen sind fest
+## Namen später ändern
 
-Zitadel (die Anmeldung) legt seine Adresse bei der **ersten Initialisierung** fest und kennt sie in Tokens, Login-Seiten und
-Weiterleitungen. Wer die Namen später ändert, muss Zitadel neu einrichten (alle Anmeldungen gehen verloren, die
-Vereinsdaten nicht). Siehe [Fehlerbehebung](fehlerbehebung.md#hostnamen-nachträglich-ändern). Also vor der
-Installation in Ruhe entscheiden.
+Zitadel (die Anmeldung) kennt seine Adresse in Tokens, Login-Seiten und Weiterleitungen. Ein Wechsel geht ohne
+Datenverlust (siehe [Fehlerbehebung](fehlerbehebung.md#hostnamen-nachträglich-ändern)), meldet aber alle Geräte ab, und
+installierte Apps finden den Verein nur über eine Weiterleitung vom alten Namen. Also vor der Installation in Ruhe
+entscheiden.

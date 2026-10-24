@@ -2,6 +2,8 @@
 
 Läuft als einmaliger Container nach dem Start von Zitadel. Idempotent: Ergebnis liegt in
 /zitadel/bootstrap/oidc.json; existiert die Datei, entfällt die Einrichtung von Projekt, Apps und Testpersonen.
+Neue Hostnamen (APP_ORIGIN, LOGIN_ORIGIN) gleicht jeder Lauf ab: fehlende Rückleitungen der Apps kommen dazu, der
+Aussteller in oidc.json und die Adresse der Anmeldeseite (Feature loginV2) folgen LOGIN_ORIGIN.
 Das Erscheinungsbild der Anmeldeseite (Label-Policy, Logo, Schrift, Sprache) wird bei jedem Lauf abgeglichen
 und nur neu gesetzt, wenn sich die Konfiguration geändert hat (Marker branding.sha256). Ebenso der Mailversand von
 Zitadel (Einladungen, Codes, Passwort vergessen): derselbe SMTP-Zugang wie für die App (CF_SMTP_*, Marker smtp.sha256
@@ -234,28 +236,65 @@ OIDC_KEEP = ("responseTypes", "grantTypes", "appType", "authMethodType", "devMod
              "skipNativeAppSuccessPage")
 
 
-def ensure_native_redirects(token: str, project_id: str) -> None:
-    """Trägt die Rückleitungen der nativen App in eine bestehende Einrichtung nach (nur Ergänzen, nie Entfernen)."""
+def ensure_redirects(token: str, project_id: str, name: str, want: list[str], want_logout: list[str]) -> None:
+    """Trägt Rückleitungen in eine App einer bestehenden Einrichtung nach (nur Ergänzen, nie Entfernen)."""
     found = call("POST", f"/management/v1/projects/{project_id}/apps/_search", token,
-                 {"queries": [{"nameQuery": {"name": "native", "method": "TEXT_QUERY_METHOD_EQUALS"}}]})
+                 {"queries": [{"nameQuery": {"name": name, "method": "TEXT_QUERY_METHOD_EQUALS"}}]})
     apps = found.get("result") or []
     if not apps:
-        print("native App nicht gefunden – Rückleitungen unverändert")
+        print(f"App {name} nicht gefunden – Rückleitungen unverändert")
         return
     app_id = apps[0]["id"]
     cfg = call("GET", f"/management/v1/projects/{project_id}/apps/{app_id}", token)["app"]["oidcConfig"]
     redirects = list(cfg.get("redirectUris", []))
     logouts = list(cfg.get("postLogoutRedirectUris", []))
-    want_r = [u for u in NATIVE_REDIRECTS if u not in redirects]
-    want_l = [u for u in NATIVE_LOGOUT_REDIRECTS if u not in logouts]
+    want_r = [u for u in want if u not in redirects]
+    want_l = [u for u in want_logout if u not in logouts]
     if not want_r and not want_l:
-        print("Rückleitungen der nativen App unverändert")
+        print(f"Rückleitungen der App {name} unverändert")
         return
     body = {k: cfg[k] for k in OIDC_KEEP if k in cfg}
     body["redirectUris"] = redirects + want_r
     body["postLogoutRedirectUris"] = logouts + want_l
     call("PUT", f"/management/v1/projects/{project_id}/apps/{app_id}/oidc_config", token, body)
-    print("Rückleitungen der nativen App ergänzt:", want_r)
+    print(f"Rückleitungen der App {name} ergänzt:", want_r + want_l)
+
+
+def ensure_native_redirects(token: str, project_id: str) -> None:
+    ensure_redirects(token, project_id, "native", NATIVE_REDIRECTS, NATIVE_LOGOUT_REDIRECTS)
+
+
+def ensure_web_redirects(token: str, project_id: str) -> None:
+    """Neuer APP_ORIGIN (anderer Hostname): Rückleitung und Abmeldung der Web-App kommen dazu, die alten bleiben."""
+    ensure_redirects(token, project_id, "web", [f"{APP_ORIGIN}/api/v1/auth/callback"], [f"{APP_ORIGIN}/"])
+
+
+def ensure_login_v2(token: str) -> None:
+    """Die Adresse der Anmeldeseite setzt ZITADEL_DEFAULTINSTANCE_* nur beim Anlegen der Instanz; danach steht sie im
+    Feature loginV2 der Instanz und zeigte nach einem Hostwechsel weiter auf den alten Namen."""
+    want = f"{LOGIN_ORIGIN}/ui/v2/login/"
+    have = call("GET", "/v2/features/instance", token).get("loginV2") or {}
+    if have.get("baseUri") == want:
+        return
+    call("PUT", "/v2/features/instance", token, {"loginV2": {"required": True, "baseUri": want}})
+    print("Anmeldeseite angepasst:", have.get("baseUri"), "->", want)
+
+
+def write_result(result: dict) -> None:
+    tmp = OUT + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(result, f, indent=2)
+    os.chmod(tmp, 0o640)
+    os.chown(tmp, 10001, 10001)  # Benutzer clubforge in api/worker (Dockerfile); enthält das Client-Secret
+    os.replace(tmp, OUT)
+
+
+def ensure_issuer(result: dict) -> None:
+    """Die API prüft Tokens gegen den gespeicherten Aussteller; nach neuem LOGIN_ORIGIN muss er mitziehen."""
+    if result.get("issuer") == LOGIN_ORIGIN:
+        return
+    print("Aussteller angepasst:", result.get("issuer"), "->", LOGIN_ORIGIN)
+    write_result({**result, "issuer": LOGIN_ORIGIN})
 
 
 def wait_for_token() -> str:
@@ -275,7 +314,11 @@ def main() -> None:
     apply_branding(token)
     apply_smtp(token)
     if os.path.exists(OUT):
-        ensure_native_redirects(token, json.load(open(OUT))["project_id"])
+        result = json.load(open(OUT))
+        ensure_native_redirects(token, result["project_id"])
+        ensure_web_redirects(token, result["project_id"])
+        ensure_issuer(result)
+        ensure_login_v2(token)
         print("bereits eingerichtet:", OUT)
         return
     me = call("GET", "/auth/v1/users/me", token)
@@ -344,12 +387,7 @@ def main() -> None:
         "native": {"client_id": native["clientId"]},
         "users": users,
     }
-    tmp = OUT + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(result, f, indent=2)
-    os.chmod(tmp, 0o640)
-    os.chown(tmp, 10001, 10001)  # Benutzer clubforge in api/worker (Dockerfile); enthält das Client-Secret
-    os.replace(tmp, OUT)
+    write_result(result)
     print("Zitadel eingerichtet:", json.dumps({k: v for k, v in result.items() if k != "web"}))
 
 

@@ -71,8 +71,8 @@ Von außen sind nur die Ports 22 (SSH), 80 und 443 offen. Drei Namen laufen übe
 | `sync.mein-verein.de` | Synchronisation (PowerSync) |
 | `login.mein-verein.de` | Anmeldung (Zitadel) |
 
-Die Namen sind frei wählbar. Sie lassen sich **nach der Installation nicht mehr ändern**, ohne Zitadel neu
-einzurichten (siehe [Fehlerbehebung](fehlerbehebung.md#hostnamen-nachträglich-ändern)).
+Die Namen sind frei wählbar. Ein späterer Wechsel meldet alle Geräte ab (siehe
+[Fehlerbehebung](fehlerbehebung.md#hostnamen-nachträglich-ändern)); deshalb vorher festlegen.
 
 Wichtige Orte auf dem Server (bei Installation mit dem Installer):
 

@@ -44,6 +44,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   eine Mail an die alte und die neue Adresse. So fällt eine Änderung auf, die nicht von ihr selbst kam.
 
 ### Behoben
+- **Hostnamen nachträglich ändern:** Neue Adressen in `.env` genügen; `zitadel-bootstrap` trägt die Rückleitungen der
+  Web-App nach und zieht Aussteller und Anmeldeseite mit. Bisher landete die Anmeldung danach auf dem alten Namen, und
+  Zitadel musste neu eingerichtet werden ([Fehlerbehebung](docs/betrieb/fehlerbehebung.md#hostnamen-nachträglich-ändern)).
 - **Suche neu indizieren:** Der Auftrag aus der Verwaltung blieb bei „Läuft gerade …“ stehen, weil der Worker den
   Suchindex der Mitfahrten nicht neu aufbauen durfte.
 - **Suche zu unscharf:** Die Tippfehler-Toleranz richtete sich nach der Länge der ganzen Anfrage, fast jede Suche ließ

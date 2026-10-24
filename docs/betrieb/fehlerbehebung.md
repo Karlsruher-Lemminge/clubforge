@@ -50,25 +50,23 @@ beschleunigt das.
 
 ## Hostnamen nachträglich ändern
 
-Zitadel legt seine Domain bei der ersten Initialisierung fest. Ändert man `LOGIN_HOST` oder die Adressen später, sind
-Anmeldungen kaputt. Der Weg über ein neues Zitadel (die Vereinsdaten bleiben):
+Zitadel übernimmt einen neuen `LOGIN_HOST` beim nächsten Start (Setup-Schritt in `start-from-init`). Danach gleicht
+`zitadel-bootstrap` ab, was Zitadel nur beim Anlegen setzt: Rückleitungen der Web- und der nativen App (die alten
+bleiben), den Aussteller in `oidc.json` und die Adresse der Anmeldeseite (Feature `loginV2`). Konten und Vereinsdaten
+bleiben.
 
 1. Backup ziehen (`backup.sh`).
-2. Stack anhalten, neue Namen in `.env` setzen (`APP_HOST`, `SYNC_HOST`, `LOGIN_HOST`, `*_ORIGIN`, `PUBLIC_HOST`), DNS umstellen.
-3. Die Zitadel-Datenbank und die Bootstrap-Daten verwerfen:
+2. DNS für die neuen Namen setzen; mit eigenem Reverse-Proxy dort die Namen und Zertifikate eintragen.
+3. Neue Namen in `.env` setzen: `APP_ORIGIN`, `SYNC_ORIGIN`, `LOGIN_ORIGIN`, `LOGIN_HOST`, mit Caddy als Zertifikatsstelle
+   auch `APP_HOST` und `SYNC_HOST`.
+4. `docker compose up -d`. Im Log von `zitadel-bootstrap` stehen „Rückleitungen der App web ergänzt“, „Aussteller
+   angepasst“ und „Anmeldeseite angepasst“.
+5. Prüfen: `curl https://<login-host>/.well-known/openid-configuration` nennt den neuen `issuer`, und die Anmeldung
+   über die App landet auf der neuen Anmeldeseite.
 
-   ```bash
-   docker compose down
-   docker compose up -d postgres
-   docker compose exec -T postgres psql -U postgres -c 'DROP DATABASE zitadel WITH (FORCE)' -c 'CREATE DATABASE zitadel'
-   docker volume rm clubforge_zitadel-bootstrap
-   docker compose up -d
-   ```
-
-4. Alle Personen brauchen neue Zitadel-Konten (`admin.sh` pro Person; die Mitgliedszeilen bleiben). Außerdem melden sich Geräte neu
-   an, da sich die Adressen geändert haben, und die App muss den Verein neu hinzufügen.
-
-Das ist Handarbeit und trifft alle Mitglieder; deshalb die Namen vorher festlegen.
+Alle melden sich danach neu an, weil die Sitzungen die alte Adresse tragen. Die native App erreicht den Verein unter der
+alten Adresse nur, solange diese auf die neue weiterleitet; sonst den Verein neu hinzufügen. Den alten App-Namen deshalb
+eine Zeit lang per Weiterleitung behalten.
 
 ## Dienste neu starten, Stack neu aufbauen
 
