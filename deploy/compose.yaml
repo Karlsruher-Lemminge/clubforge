@@ -84,7 +84,7 @@ services:
       start_period: 20s
 
   zitadel-api:
-    image: ghcr.io/zitadel/zitadel:v4.19.4
+    image: ghcr.io/zitadel/zitadel:v4.20.0
     restart: unless-stopped
     user: "0"
     command: start-from-init --masterkey "${ZITADEL_MASTERKEY}"
@@ -128,7 +128,7 @@ services:
       start_period: 30s
 
   zitadel-login:
-    image: ghcr.io/zitadel/zitadel-login:v4.19.4
+    image: ghcr.io/zitadel/zitadel-login:v4.20.0
     restart: unless-stopped
     user: "0"
     environment:
@@ -197,7 +197,7 @@ services:
         condition: service_healthy
 
   powersync:
-    image: journeyapps/powersync-service:1.26.1
+    image: journeyapps/powersync-service:1.27.2
     restart: unless-stopped
     command: ["start", "-r", "unified"]
     environment:

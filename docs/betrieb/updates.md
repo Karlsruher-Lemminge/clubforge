@@ -46,6 +46,13 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
+## Von 0.4.2 auf die nächste Version
+
+Ein normales `update.sh`. Neue Images für PowerSync (1.27.2) und Zitadel (4.20.0, Anmeldung und Login-Oberfläche), beide
+mit Node.js 24.22.1 (CVE-2026-111497). Beide migrieren ihren Speicher beim Start selbst, nur vorwärts. Wer danach auf
+die Vorversion zurück will, nimmt nicht nur `update.sh --rollback`, sondern spielt auch das Backup vor dem Update ein
+(`restore.sh`, [Backups](backups.md)).
+
 ## Von 0.4.1 auf 0.4.2
 
 Ein normales `update.sh --version 0.4.2`. Keine Migration, keine Änderung der Sync-Konfiguration. Vorher lesen:
