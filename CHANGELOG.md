@@ -10,6 +10,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Sync und Anmeldeseite auf Node.js 24.22.1:** PowerSync 1.27.2 und Zitadel 4.20.0 (Anmeldung und Login-Oberfläche)
   schließen die Lücke im Brotli-Decoder von Node.js (CVE-2026-111497).
 
+### Behoben
+- **Filter über Chats und Suche im Browser:** Die kompakten Filter hatten dort nur eine 34 px hohe Tippfläche; sie ist
+  wieder 44 px hoch, sichtbar bleiben sie so klein wie in 0.4.2.
+
 ## [0.4.2] - 2026-10-24
 
 ### Geändert

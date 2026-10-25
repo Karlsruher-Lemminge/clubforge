@@ -16,7 +16,7 @@ import { useMe } from '../../src/session';
 import { conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { Hash, Newspaper, Search, Users } from '../../src/ui/icons';
-import { Avatar, Badge, COMPACT_SLOP, EmptyState, HScroll, PrimaryAction, Screen, ScreenHeader, Text } from '../../src/ui/kit';
+import { Avatar, Badge, COMPACT_TARGET, CompactFace, EmptyState, HScroll, PrimaryAction, Screen, ScreenHeader, Text } from '../../src/ui/kit';
 import { SplitEmpty, useInSplit, useSelectedId } from '../../src/ui/split';
 import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
@@ -120,16 +120,21 @@ export function ChatsList() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={n ? tr('chat.filters.withUnread', { label: filterLabel[id], count: n }) : filterLabel[id]}
-                hitSlop={COMPACT_SLOP}
-                style={({ pressed, ...st }) => [
-                  { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, borderRadius: RADIUS, borderWidth: 1 },
-                  on ? { backgroundColor: t.text, borderColor: t.text } : { backgroundColor: 'transparent', borderColor: t.border },
-                  (st as { focused?: boolean }).focused && focusRing(t),
-                  pressed && { opacity: 0.85 },
-                ]}
+                style={({ pressed }) => [COMPACT_TARGET, { gap: 5, paddingHorizontal: 11 }, pressed && { opacity: 0.85 }]}
               >
-                <Text style={{ fontSize: FS.sm, fontWeight: '700', color: on ? t.bg : t.text }}>{filterLabel[id]}</Text>
-                {n ? <Text style={{ fontSize: FS.sm, fontWeight: '900', color: on ? t.bg : accent, fontVariant: ['tabular-nums'] }}>{n > 99 ? '99+' : n}</Text> : null}
+                {(st) => (
+                  <>
+                    <CompactFace
+                      style={[
+                        { borderRadius: RADIUS },
+                        on ? { backgroundColor: t.text, borderColor: t.text } : { backgroundColor: 'transparent', borderColor: t.border },
+                        (st as { focused?: boolean }).focused && focusRing(t),
+                      ]}
+                    />
+                    <Text style={{ fontSize: FS.sm, fontWeight: '700', color: on ? t.bg : t.text }}>{filterLabel[id]}</Text>
+                    {n ? <Text style={{ fontSize: FS.sm, fontWeight: '900', color: on ? t.bg : accent, fontVariant: ['tabular-nums'] }}>{n > 99 ? '99+' : n}</Text> : null}
+                  </>
+                )}
               </Pressable>
             );
           })}

@@ -158,8 +158,16 @@ export function useReduceMotion(): boolean {
  * Scrollflächen mit Eingabefeldern: Unter iOS weicht die Fläche der Tastatur aus und scrollt das aktive Feld ins Bild
  * (in Bildschirmkoordinaten, also auch mit Kopf und Reiterleiste richtig). Android verkleinert das Fenster selbst.
  */
-/** Kompakte Knöpfe (34 px) mit Tippfläche von 44 px */
-export const COMPACT_SLOP = { top: 5, bottom: 5, left: 0, right: 0 } as const;
+/**
+ * Kompakte Knöpfe: 34 px sichtbar, Tippfläche 44 px (NF-A11Y-01). `hitSlop` reicht dafür nicht, react-native-web
+ * kennt es nicht; der Knopf ist deshalb 44 px hoch und zeichnet Rahmen und Fläche mit `CompactFace` dahinter.
+ */
+export const COMPACT_TARGET = { minHeight: 44, flexDirection: 'row', alignItems: 'center' } as const;
+export const COMPACT_INSET = 5;
+
+export function CompactFace({ style }: { style: StyleProp<ViewStyle> }) {
+  return <View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: COMPACT_INSET, bottom: COMPACT_INSET, borderWidth: 1 }, style]} />;
+}
 
 export const KEYBOARD_SCROLL =
   Platform.OS === 'ios' ? ({ keyboardShouldPersistTaps: 'handled', automaticallyAdjustKeyboardInsets: true } as const) : ({ keyboardShouldPersistTaps: 'handled' } as const);
@@ -651,8 +659,8 @@ export function Chip({
 
 /** Umschalter (Entwurf: Filter der Chats): gewählt gefüllt in Textfarbe, sonst mit Rahmen. */
 /**
- * `compact`: niedriger und kleiner gesetzt für Filterzeilen über Listen (Chats, Suche); die Tippfläche bleibt über
- * `hitSlop` bei 44 px (NF-A11Y-01).
+ * `compact`: niedriger und kleiner gesetzt für Filterzeilen über Listen (Chats, Suche); die Tippfläche bleibt bei
+ * 44 px (`COMPACT_TARGET`).
  */
 export function Segmented<K extends string>({
   options,
@@ -680,10 +688,22 @@ export function Segmented<K extends string>({
             accessibilityState={{ selected: on }}
             // react-native-web gibt accessibilityState nicht als aria-selected aus; Screenreader im Browser brauchen es
             aria-selected={on}
-            hitSlop={compact ? COMPACT_SLOP : undefined}
-            style={(s) => [styles.segment, compact && styles.segmentCompact, on ? { backgroundColor: t.text, borderColor: t.text } : { borderColor: t.border }, press(s as never)]}
+            style={(s) =>
+              compact
+                ? [COMPACT_TARGET, styles.segmentCompact, (s as { pressed?: boolean }).pressed && { opacity: 0.85 }]
+                : [styles.segment, on ? { backgroundColor: t.text, borderColor: t.text } : { borderColor: t.border }, press(s as never)]
+            }
           >
-            <Text style={{ fontSize: compact ? FS.sm : FS.md - 1, fontWeight: '700', color: on ? t.bg : t.text }}>{o.label}</Text>
+            {(s) => (
+              <>
+                {compact ? (
+                  <CompactFace
+                    style={[{ borderRadius: RADIUS }, on ? { backgroundColor: t.text, borderColor: t.text } : { borderColor: t.border }, (s as { focused?: boolean }).focused && focusRing(t)]}
+                  />
+                ) : null}
+                <Text style={{ fontSize: compact ? FS.sm : FS.md - 1, fontWeight: '700', color: on ? t.bg : t.text }}>{o.label}</Text>
+              </>
+            )}
           </Pressable>
         );
       })}
@@ -1032,7 +1052,7 @@ const styles = StyleSheet.create({
   dot: { width: 9, height: 9, borderRadius: 2 },
   segmented: { flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, gap: 6 },
   segment: { minHeight: 44, minWidth: 64, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  segmentCompact: { minHeight: 34, minWidth: 0, paddingHorizontal: 10 },
+  segmentCompact: { justifyContent: 'center', paddingHorizontal: 10 },
   rsvp: { flexDirection: 'row', gap: 6 },
   rsvpButton: { flex: 1, flexDirection: 'row', minHeight: 48, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
   input: { minHeight: 48, borderRadius: RADIUS, borderWidth: 1, paddingHorizontal: 14, fontSize: FS.md },
