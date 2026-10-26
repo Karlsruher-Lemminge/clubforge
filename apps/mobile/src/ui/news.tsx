@@ -11,7 +11,7 @@ import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useNewsThumb } from '../attachment-context';
 import { useTerms } from '../clubs/branding';
@@ -272,10 +272,12 @@ export function NewsSection() {
 }
 
 const CHANNEL_CARD_DAYS = 14;
+/** Darunter (Handy quer, 200 % Zoom) bliebe neben Kopf, Reitern und Eingabe kein Platz für die Nachrichten. */
+const CHANNEL_CARD_MIN_HEIGHT = 560;
 
 /**
  * Kanal einer Gruppe (F-RUD-02 AK3): die angeheftete oder neueste Neuigkeit an die Gruppe der letzten 14 Tage als
- * schmale Karte über dem Chat. Wegklicken gilt je Neuigkeit und nur auf dem Gerät (`dismissed_banner`).
+ * schmale Karte über dem Chat, nicht bei wenig Höhe. Wegklicken gilt je Neuigkeit und nur auf dem Gerät (`dismissed_banner`).
  */
 export function ChannelNews({ rudelId }: { rudelId: string }) {
   const t = useTheme();
@@ -287,7 +289,9 @@ export function ChannelNews({ rudelId }: { rudelId: string }) {
   const since = Date.now() - CHANNEL_CARD_DAYS * 86_400_000;
   const recent = data.filter((n) => n.pinned || Date.parse(n.published_at ?? '') >= since);
   const n = recent.find((x) => !dismissed.has(`news:${x.id}`));
-  if (!n) return null;
+  const low = useWindowDimensions().height < CHANNEL_CARD_MIN_HEIGHT;
+  // Bei wenig Höhe hat der Kanal Vorrang; die Neuigkeit steht weiter unter „Neuigkeiten“ der Gruppe
+  if (!n || low) return null;
   const preview = markdownToPlain(n.body);
   const hide = () => void db.execute('INSERT OR REPLACE INTO dismissed_banner (id, dismissed_at) VALUES (?, ?)', [`news:${n.id}`, new Date().toISOString()]);
   return (

@@ -17,6 +17,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Behoben
 - **Schalter im Browser:** Eingeschaltete Schalter hatten im Browser einen türkisen Knopf statt eines weißen.
+- **Kanal einer Gruppe bei wenig Höhe:** Am Handy quer und bei 200 % Zoom verdeckte die Karte der neuesten Neuigkeit den
+  ganzen Chat; bei wenig Höhe entfällt sie, die Neuigkeit steht weiter unter „Neuigkeiten“ der Gruppe.
 
 ## [0.5.0] - 2026-10-26
 
