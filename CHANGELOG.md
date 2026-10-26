@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.5.0] - 2026-10-26
+
 ### Hinzugefügt
 - **Ansicht „Ruhig“:** Eine zweite Darstellung neben dem bisherigen Aufbau. Der Kalender gliedert sich nach Tagen mit großer
   Ziffer, jeder Termin steht als Zeile in der kräftigen Farbe seiner Gruppe mit weißer Schrift (Uhrzeit, Titel, eigene
@@ -21,10 +23,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Sicherheit
 - **Sync und Anmeldeseite auf Node.js 24.22.1:** PowerSync 1.27.2 und Zitadel 4.20.0 (Anmeldung und Login-Oberfläche)
   schließen die Lücke im Brotli-Decoder von Node.js (CVE-2026-111497).
+- **Bilder hochladen:** Pillow 13.0.0 schließt einen Pufferüberlauf beim Dekodieren (FlashPix) und Speicherlecks; der
+  Server nimmt ohnehin nur JPEG, PNG, WebP und GIF an. Dazu filelock 4.2.4 (Sperrdateien der semantischen Suche).
 
 ### Behoben
 - **Filter über Chats und Suche im Browser:** Die kompakten Filter hatten dort nur eine 34 px hohe Tippfläche; sie ist
   wieder 44 px hoch, sichtbar bleiben sie so klein wie in 0.4.2.
+- **Verwaltung › Verein am Handy:** Die Spalte „Name und Farben“ ragte bei schmalem Bildschirm über den Rand.
 
 ## [0.4.2] - 2026-10-24
 
@@ -731,7 +736,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.4.2...HEAD
+[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/cygnusb/clubforge/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/cygnusb/clubforge/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/cygnusb/clubforge/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/cygnusb/clubforge/compare/v0.3.0...v0.4.0

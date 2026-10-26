@@ -47,11 +47,29 @@
   <div class="wrap">
     <h1>Versionen</h1>
     <p class="lead">Was sich mit jeder Version geändert hat, aus Sicht der Mitglieder und Admins. Hinweise für die Server-Betreuung stehen bei jedem Update in der Betriebsanleitung; welche App zu welchem Server passt, steht unter <a href="../betrieb/#versionen">Betrieb</a>.</p>
-    <p class="meta-row"><a href="#v0.4.2">0.4.2</a> · <a href="#v0.4.1">0.4.1</a> · <a href="#v0.4.0">0.4.0</a> · <a href="#v0.3.0">0.3.0</a> · <a href="#v0.2.4">0.2.4</a> · <a href="#v0.2.3">0.2.3</a> · <a href="#v0.2.2">0.2.2</a> · <a href="#v0.2.1">0.2.1</a> · <a href="#v0.2.0">0.2.0</a> · <a href="#v0.1.1">0.1.1</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
+    <p class="meta-row"><a href="#v0.5.0">0.5.0</a> · <a href="#v0.4.2">0.4.2</a> · <a href="#v0.4.1">0.4.1</a> · <a href="#v0.4.0">0.4.0</a> · <a href="#v0.3.0">0.3.0</a> · <a href="#v0.2.4">0.2.4</a> · <a href="#v0.2.3">0.2.3</a> · <a href="#v0.2.2">0.2.2</a> · <a href="#v0.2.1">0.2.1</a> · <a href="#v0.2.0">0.2.0</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
   </div>
 </section>
 <section class="prose-sec">
   <div class="wrap prose">
+<article class="release" id="v0.5.0">
+<h2>Version 0.5.0 <small>26.10.2026</small></h2>
+<h3>Hinzugefügt</h3>
+<ul>
+<li><strong>Ansicht „Ruhig“:</strong> Eine zweite Darstellung neben dem bisherigen Aufbau. Der Kalender gliedert sich nach Tagen mit großer Ziffer, jeder Termin steht als Zeile in der kräftigen Farbe seiner Gruppe mit weißer Schrift (Uhrzeit, Titel, eigene Antwort als Marke); abgesagte Termine und „Nicht dabei“ treten als Rahmen zurück. Die Karte „Dein nächster Start“ und die Wochenleiste entfallen (am Termin von heute steht „in 3 Std.“), Neuigkeiten stehen als eine Zeile da. Auf allen anderen Seiten liegen Kopf, Reiter- und Seitenleiste auf dem Seitenhintergrund, Termin und Gruppe tragen ihre Farbe im Kopf, Abschnitte stehen ohne Kartenfläche. Alle Funktionen und die Navigation bleiben. Auch als „Ruhig und gut lesbar“. Zu wählen unter Profil › Darstellung.</li>
+<li><strong>Darstellung beim ersten Start:</strong> Auf einem Gerät ohne gespeicherte Darstellung fragt die App einmal nach „Standard“, „Gut lesbar“, „Ruhig“ oder „Ruhig und gut lesbar“, jeweils mit Beispiel; „Standard“ ist vorgewählt und bleibt die Vorgabe. Geräte, auf denen schon hell/dunkel oder „Gut lesbar“ gespeichert ist, fragt sie nicht.</li>
+</ul>
+<h3>Sicherheit</h3>
+<ul>
+<li><strong>Sync und Anmeldeseite auf Node.js 24.22.1:</strong> PowerSync 1.27.2 und Zitadel 4.20.0 (Anmeldung und Login-Oberfläche) schließen die Lücke im Brotli-Decoder von Node.js (CVE-2026-111497).</li>
+<li><strong>Bilder hochladen:</strong> Pillow 13.0.0 schließt einen Pufferüberlauf beim Dekodieren (FlashPix) und Speicherlecks; der Server nimmt ohnehin nur JPEG, PNG, WebP und GIF an. Dazu filelock 4.2.4 (Sperrdateien der semantischen Suche).</li>
+</ul>
+<h3>Behoben</h3>
+<ul>
+<li><strong>Filter über Chats und Suche im Browser:</strong> Die kompakten Filter hatten dort nur eine 34 px hohe Tippfläche; sie ist wieder 44 px hoch, sichtbar bleiben sie so klein wie in 0.4.2.</li>
+<li><strong>Verwaltung › Verein am Handy:</strong> Die Spalte „Name und Farben“ ragte bei schmalem Bildschirm über den Rand.</li>
+</ul>
+</article>
 <article class="release" id="v0.4.2">
 <h2>Version 0.4.2 <small>24.10.2026</small></h2>
 <h3>Geändert</h3>
@@ -353,23 +371,6 @@
 <li>Das Protokoll der Commands (<code>command_log</code>) hat noch keine Löschfrist.</li>
 <li>Die App gibt es nur auf Deutsch.</li>
 <li>Meldungen laufen über die Warteschlange: Lehnt der Server eine Meldung ab (schon gemeldet, Tageslimit erreicht), zeigt die App trotzdem „Danke“.</li>
-</ul>
-</article>
-<article class="release" id="v0.1.1">
-<h2>Version 0.1.1 <small>14.10.2026</small></h2>
-<h3>Geändert</h3>
-<ul>
-<li><strong>Fertige Images statt Bau auf dem Vereinsserver.</strong> Server, Web-App und Betriebsdateien liegen in einem Image (<code>docker.io/cygnusbn/clubforge</code>, auch als <code>ghcr.io/cygnusb/clubforge</code>; <code>linux/amd64</code> und <code>linux/arm64</code>). Der Installer holt es per <code>--version</code>, ohne Git und ohne Zugang zum Repository; <code>update.sh</code> zieht neue Versionen, übernimmt die Betriebsdateien aus dem Image (eigene <code>.env</code>, <code>caddy/extra/</code> und eigenes Branding bleiben) und kennt <code>--rollback</code>. <code>install.sh</code> steht auf der Projektseite samt Prüfsumme (kein <code>curl | bash</code> nötig). Der Weg über Git (<code>--ref</code>, <code>--repo</code>) bleibt für Entwickler.</li>
-<li><strong>Eine Web-App für jeden Verein.</strong> Name, Farben, Logo, Favicon und Begriffe liest die Web-App zur Laufzeit aus dem Instanz-Manifest des Servers; bis es da ist (erster Besuch), zeigt sie einen neutralen Ladezustand statt eines falschen Designs. Seitentitel, Themenfarbe und Tab-Symbol folgen dem Verein. Logos und Favicon liegen in <code>deploy/branding/</code> und werden von dort ausgeliefert (<code>CLUB_LOGO</code>, neu <code>CLUB_FAVICON</code>).</li>
-<li><strong>Vereinsmarke und erste Admin-Person beim Installieren.</strong> <code>install.sh</code>, <code>cloud-init.yaml</code> und die OpenTofu-Vorlagen nehmen Name, Kurzname, Logos (Datei oder https-Adresse), Favicon, Farben, Begriff für Gruppen und die erste Admin-Person entgegen: ein Befehl (oder eine <code>terraform.tfvars</code>) bis zum laufenden Vereinsserver. Dieselben Werte prägen Web-App, App und die Zitadel-Anmeldeseite. Nachträglich ändern mit <code>deploy/branding.sh</code>, ohne Neuinstallation.</li>
-<li><code>restore.sh</code> nimmt ohne Angabe das neueste Backup.</li>
-<li>Der Standard-Projektname ist <code>clubforge</code> (vorher <code>clubforge-spike</code>), lokale Images heißen <code>clubforge:dev</code> und <code>clubforge-e2e:dev</code>. Bestehende Installationen behalten den in <code>.env</code> gesetzten <code>COMPOSE_PROJECT_NAME</code> und damit ihre Volumes.</li>
-<li><code>cloud-init.yaml</code> und die OpenTofu-Vorlagen holen kein Git mehr: <code>clubforge_version</code>, <code>clubforge_image</code>, <code>install_url</code> und <code>install_sha256</code> ersetzen <code>repo_url</code> und <code>ref</code>.</li>
-</ul>
-<h3>Behoben</h3>
-<ul>
-<li><code>install.sh</code> brach beim Erzeugen des Backup-Schlüssels ohne Meldung ab (gefunden beim Test auf einer Hetzner-VM).</li>
-<li>Push-Nachrichten schlugen auf Instanzen mit Port in der Adresse fehl, wenn kein <code>CF_VAPID_SUBJECT</code> gesetzt war.</li>
 </ul>
 </article>
   </div>
