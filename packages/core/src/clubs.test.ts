@@ -222,6 +222,26 @@ describe('parseManifest', () => {
     expect(code(() => parseManifest(r, '0.1.0'))).toBe('invalid_manifest');
   });
 
+  it('bindet API und Rückleitung an den eingegebenen Host', () => {
+    expect(parseManifest(raw(), '0.1.0', 'rcb.example.org').auth.redirect_uri_native).toBe('org.clubforge.app:/oauth/rcb.example.org');
+    // Fremdes Manifest mit Issuer, Client und Rückleitung von rcb, die API zeigt auf sich selbst
+    const evil = raw();
+    evil.endpoints.api = 'https://evil.example.net/api/v1';
+    expect(code(() => parseManifest(evil, '0.1.0', 'evil.example.net'))).toBeNull();
+    expect(parseManifest(evil, '0.1.0', 'evil.example.net').auth.redirect_uri_native).toBe('org.clubforge.app:/oauth/evil.example.net');
+    // API an einem anderen Host als dem eingegebenen
+    expect(code(() => parseManifest(evil, '0.1.0', 'rcb.example.org'))).toBe('invalid_manifest');
+    const port = raw();
+    port.endpoints.api = 'https://rcb.example.org:8443/api/v1';
+    expect(code(() => parseManifest(port, '0.1.0', 'rcb.example.org'))).toBe('invalid_manifest');
+    expect(parseManifest(port, '0.1.0', 'rcb.example.org:8443').auth.redirect_uri_native).toBe('org.clubforge.app:/oauth/rcb.example.org');
+    // Eigene Rückleitung des Servers gilt mit Host nicht; die Form mit Host registriert jede Instanz
+    const own = raw();
+    own.auth.redirect_uri_native = 'org.clubforge.app:/oauth/andere.example.org';
+    expect(parseManifest(own, '0.1.0', 'rcb.example.org').auth.redirect_uri_native).toBe('org.clubforge.app:/oauth/rcb.example.org');
+    expect(parseManifest(own, '0.1.0').auth.redirect_uri_native).toBe('org.clubforge.app:/oauth/andere.example.org');
+  });
+
   it('lehnt ungültige Farben ab', () => {
     const r = raw();
     r.theme.light.primary = 'rot';

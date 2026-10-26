@@ -6,10 +6,18 @@ import type { AccessToken } from '@clubforge/core';
 
 import { type AuthClient, type AuthTarget, fetchJson } from './types';
 
+/** Antworten, nach denen die Sitzung des Cookies nicht mehr gilt (gesperrt, abgelaufen, widerrufen). */
+const ENDED = new Set(['session_revoked', 'session_expired', 'invalid_session']);
+
 export function createAuth(_target: AuthTarget, onSessionRevoked: () => void): AuthClient {
   const getToken = async (): Promise<AccessToken | null> => {
     const res = await fetch('/api/v1/auth/token', { credentials: 'include' });
-    if (res.status === 401) return null;
+    if (res.status === 401) {
+      // Wie nativ: Eine beendete Sitzung löscht die lokalen Daten (SPEC-v2 § 3.5); ohne Cookie nur abmelden
+      const body = (await res.json().catch(() => null)) as { code?: string } | null;
+      if (body?.code && ENDED.has(body.code)) onSessionRevoked();
+      return null;
+    }
     if (!res.ok) throw new Error(`Token: ${res.status}`);
     return res.json();
   };

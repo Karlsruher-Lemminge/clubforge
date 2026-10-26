@@ -6,7 +6,7 @@
  * die volle Breite, Titel halbfett, Auszug gedämpft, unten Verfasser, Tag, Reaktionen und Kommentare. „Wichtig“ hebt die
  * ganze Karte mit dem Signalton hervor. Die Karte steht so in Kalender, Gruppenseite und „Alle Neuigkeiten“.
  */
-import { dateLocale, fmtDay, fmtTerms, fmtTime, type Locale, markdownToPlain, setNewsReaction, translate } from '@clubforge/core';
+import { dateLocale, dismissBanner, fmtDay, fmtTerms, fmtTime, type Locale, markdownToPlain, setNewsReaction, translate } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
@@ -295,7 +295,7 @@ export function ChannelNews({ rudelId }: { rudelId: string }) {
   // Bei wenig Höhe hat der Kanal Vorrang; die Neuigkeit steht weiter unter „Neuigkeiten“ der Gruppe
   if (!n || low) return null;
   const preview = markdownToPlain(n.body);
-  const hide = () => void db.execute('INSERT OR REPLACE INTO dismissed_banner (id, dismissed_at) VALUES (?, ?)', [`news:${n.id}`, new Date().toISOString()]);
+  const hide = () => void dismissBanner(db, `news:${n.id}`);
   return (
     <View testID="channel-news" style={[styles.channel, { backgroundColor: t.surface, borderColor: n.important ? t.signal : t.divider }]}>
       <Pressable

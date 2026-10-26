@@ -4,7 +4,7 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, type Msg, msg } from '@clubforge/core';
+import { ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, type Msg, msg, pruneCommandResults } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -86,6 +86,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const wipe = useCallback(
     async (reason?: Msg) => {
       await release(true);
+      clubsRef.current.rememberMember(clubRef.current.host, null);
       setState({ status: 'anonymous', reason });
     },
     [release],
@@ -111,6 +112,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       const db = dbRef.current;
       await db.init();
       if (dbRef.current !== db) return; // währenddessen abgemeldet oder gewechselt
+      await pruneCommandResults(db).catch(() => undefined);
       // Commands sofort senden (Standard bündelt 1 s): Zusagen sollen bei anderen in < 1 s erscheinen
       db.connect(new ClubforgeConnector(auth), { crudUploadThrottleMs: 0 });
       // Messhaken für die E2E-Latenzmessung (e2e/tests/13-latenz-kette.spec.ts); nur mit gesetztem Flag
@@ -131,8 +133,10 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       const token = await auth.restore().catch((e: unknown) => (known ? undefined : Promise.reject(e)));
       if (cancelled || token === undefined) return; // Netzfehler mit lokalen Daten: weiter offline
       if (!token) {
-        // Kein Token im Schlüsselbund: ohne Löschen schließen (bei beendeter Sitzung hat `wipe` das schon getan)
-        await release(false);
+        // Keine Sitzung (mehr): Waren lokale Daten einer Person offen, gehören sie niemandem mehr und werden gelöscht
+        // (nativ hat `wipe` das bei beendeter Sitzung schon getan; im Web fehlt dann z. B. nur das Cookie)
+        await release(!!known);
+        if (known) clubsRef.current.rememberMember(clubRef.current.host, null);
         setState((s) => (s.status === 'anonymous' ? s : { status: 'anonymous' }));
       } else if (token.member_id !== known) {
         await release(false);

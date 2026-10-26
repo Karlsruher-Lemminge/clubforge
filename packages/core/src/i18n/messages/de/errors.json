@@ -30,6 +30,7 @@
   "too_many_participants": "Eine Unterhaltung hat höchstens 10 Personen.",
   "message_deleted": "Die Nachricht wurde gelöscht.",
   "not_a_group": "Das geht nur in Unterhaltungen mit mehreren Personen.",
+  "server_error": "Der Server konnte das nicht ausführen. Bitte versuche es später noch einmal.",
   "waitlist": "{eventNom} ist voll – du stehst auf der Warteliste (Platz {pos}).",
   "reportPrefix": "Deine Meldung wurde nicht angenommen: {text}",
   "code": {
@@ -50,6 +51,7 @@
     "invalid_mention": "Erwähnt werden können nur Personen, die die Unterhaltung lesen.",
     "too_many_participants": "Eine Unterhaltung hat höchstens 10 Personen.",
     "message_deleted": "Die Nachricht wurde gelöscht.",
-    "not_a_group": "Das geht nur in Unterhaltungen mit mehreren Personen."
+    "not_a_group": "Das geht nur in Unterhaltungen mit mehreren Personen.",
+    "server_error": "Der Server konnte das nicht ausführen."
   }
 }

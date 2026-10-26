@@ -183,7 +183,7 @@ export default function ReviewPage() {
 
   const load = useCallback(async () => {
     try {
-      setD(await auth.apiGet<Detail>(`/api/v1/reports/${id}`));
+      setD(await auth.apiGet<Detail>(`/api/v1/reports/${encodeURIComponent(id)}`));
       setProblem(null);
     } catch (e) {
       setProblem(e);

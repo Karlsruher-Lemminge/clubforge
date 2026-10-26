@@ -45,7 +45,8 @@ interface Clubs {
   /** Nach gelungenem Login: Verein speichern und aktivieren. */
   connect(host: string, manifest: ClubManifest, memberId: string): void;
   remove(host: string): Promise<void>;
-  rememberMember(host: string, memberId: string): void;
+  /** Zuletzt angemeldete Person merken; `null` nach beendeter Sitzung (lokale Daten werden dann nicht mehr geöffnet). */
+  rememberMember(host: string, memberId: string | null): void;
   setUnread(host: string, unread: number): void;
   /** Je Verein, dessen Server eine neuere App verlangt: die Mindestversion (aus dem letzten Abgleich oder dem gespeicherten Manifest). */
   requiredApp(host: string): string | null;
@@ -75,7 +76,8 @@ export async function fetchManifest(host: string): Promise<ClubManifest> {
   if (res.status >= 500) throw new ClubError('unreachable');
   if (!res.ok) throw new ClubError('invalid_manifest');
   const raw: unknown = await res.json().catch(() => null);
-  return parseManifest(raw, APP_VERSION);
+  // Nativ muss das Manifest zum eingegebenen Host passen (API, Rückleitung); im Web ist es derselbe Ursprung
+  return parseManifest(raw, APP_VERSION, Platform.OS === 'web' ? undefined : host);
 }
 
 /**

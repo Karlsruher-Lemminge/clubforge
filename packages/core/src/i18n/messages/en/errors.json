@@ -30,6 +30,7 @@
   "too_many_participants": "A conversation has at most 10 people.",
   "message_deleted": "The message was deleted.",
   "not_a_group": "That only works in conversations with several people.",
+  "server_error": "The server could not carry this out. Please try again later.",
   "waitlist": "{eventNom} is full – you are on the waitlist (place {pos}).",
   "reportPrefix": "Your report was not accepted: {text}",
   "code": {
@@ -50,6 +51,7 @@
     "invalid_mention": "You can only mention people who can read the conversation.",
     "too_many_participants": "A conversation has at most 10 people.",
     "message_deleted": "The message was deleted.",
-    "not_a_group": "That only works in conversations with several people."
+    "not_a_group": "That only works in conversations with several people.",
+    "server_error": "The server could not carry this out."
   }
 }

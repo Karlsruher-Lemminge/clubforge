@@ -189,7 +189,7 @@ export function useArchivedOccurrence(id: string, enabled: boolean): { occurrenc
   useEffect(() => {
     if (!enabled || !online || details.has(key)) return;
     let alive = true;
-    auth.apiGet<ArchivedOccurrence>(`/api/v1/calendar/occurrences/${id}`).then(
+    auth.apiGet<ArchivedOccurrence>(`/api/v1/calendar/occurrences/${encodeURIComponent(id)}`).then(
       (o) => {
         details.set(key, o);
         if (alive) bump();

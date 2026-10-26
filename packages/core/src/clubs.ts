@@ -180,6 +180,17 @@ function httpsUrl(v: unknown): string {
   return s;
 }
 
+/** Host einer https-Adresse in der Form von `normalizeHost` (Port nur, wenn nicht 443); ungültig → ''. */
+function hostOf(url: string): string {
+  try {
+    return normalizeHost(url);
+  } catch {
+    return '';
+  }
+}
+
+const hostRedirectUri = (host: string) => `org.clubforge.app:/oauth/${host.split(':')[0]}`;
+
 function optionalHttpsUrl(v: unknown): string | null {
   return v === undefined || v === null ? null : httpsUrl(v);
 }
@@ -237,8 +248,13 @@ function colors(v: unknown, fallback: ThemeColors): ThemeColors {
 /**
  * Prüft ein geladenes Manifest (Schema, https, Farben, `min_app_version`) und füllt fehlende Farben mit dem
  * Standard. Wirft `ClubError`; der Rückgabewert hat nur noch bekannte Felder.
+ *
+ * Mit `host` (der eingegebene Vereins-Host, nativ) muss die API am selben Host liegen, und die Rückleitung ist immer
+ * `org.clubforge.app:/oauth/<host ohne Port>`: Sonst könnte ein fremdes Manifest Issuer und Rückleitung eines anderen
+ * Vereins eintragen und dessen ID-Token an die eigene API schicken lassen. Diese Form registriert jede Instanz
+ * (deploy/zitadel/bootstrap.py); eine abweichende Rückleitung des Servers gilt hier deshalb nicht.
  */
-export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
+export function parseManifest(raw: unknown, appVersion: string, host?: string): ClubManifest {
   if (!isObj(raw)) throw new ClubError('invalid_manifest');
   if (typeof raw.schema !== 'number' || raw.schema < 1) throw new ClubError('invalid_manifest');
   if (raw.schema > 1) throw new ClubError('unsupported_schema');
@@ -263,9 +279,14 @@ export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
       terms[lang] = Object.fromEntries(Object.entries(entries).filter((e): e is [string, string] => typeof e[1] === 'string'));
     }
   }
-  const redirect = str(auth.redirect_uri_native);
+  let redirect = str(auth.redirect_uri_native);
   // Nur die eigene Rückleitung der App: ein Manifest darf den Login nicht an ein fremdes Schema schicken
   if (redirect && !redirect.startsWith('org.clubforge.app:/')) throw new ClubError('invalid_manifest');
+  const api = httpsUrl(endpoints.api);
+  if (host !== undefined) {
+    if (hostOf(api) !== host) throw new ClubError('invalid_manifest');
+    redirect = hostRedirectUri(host);
+  }
   return {
     schema: 1,
     server_version: str(raw.server_version) ?? '0.0.0',
@@ -287,7 +308,7 @@ export function parseManifest(raw: unknown, appVersion: string): ClubManifest {
     },
     terms,
     auth: { issuer: httpsUrl(auth.issuer), client_id_native: clientId, redirect_uri_native: redirect ?? null },
-    endpoints: { api: httpsUrl(endpoints.api), sync: httpsUrl(endpoints.sync) },
+    endpoints: { api, sync: httpsUrl(endpoints.sync) },
     modules: Array.isArray(raw.modules) ? raw.modules.filter((m): m is string => typeof m === 'string') : [],
     attachments: raw.attachments === true,
     unavailable: Array.isArray(raw.unavailable) ? raw.unavailable.filter((m): m is string => typeof m === 'string') : [],
@@ -407,7 +428,7 @@ export function clubDbFilename(club: Pick<ClubEntry, 'host' | 'legacy_db'>, memb
 
 /** Rückleitung der nativen App; bevorzugt vom Server, sonst die Form `org.clubforge.app:/oauth/<host ohne Port>`. */
 export function nativeRedirectUri(club: Pick<ClubEntry, 'host' | 'manifest'>): string {
-  return club.manifest?.auth.redirect_uri_native ?? `org.clubforge.app:/oauth/${club.host.split(':')[0]}`;
+  return club.manifest?.auth.redirect_uri_native ?? hostRedirectUri(club.host);
 }
 
 /**

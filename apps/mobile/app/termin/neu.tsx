@@ -6,7 +6,7 @@ import { useState } from 'react';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useErrorText, useI18n } from '../../src/i18n';
-import { runOnline } from '../../src/online';
+import { runOnline, useIntent } from '../../src/online';
 import { useSession } from '../../src/session';
 import { EventForm, type EventValues, toFields } from '../../src/ui/event-form';
 import { Card, DetailScreen, SwitchRow, Text } from '../../src/ui/kit';
@@ -21,6 +21,9 @@ export default function EventNew() {
   const { rudel, poll } = p;
   const [error, setError] = useState<string | null>(null);
   const [commitYes, setCommitYes] = useState(true);
+  // Eine ID und ein Key je Formular: Eine Wiederholung nach unklarem Ausgang legt den Termin nicht doppelt an
+  const [eventId] = useState(uuid7);
+  const intent = useIntent();
   const defaults = eventDefaultsOf(useClubConfig());
   const E = useAllTerms().event;
   // ohne Vorgabe (Terminfindung, Kalendertag): heute zur nächsten vollen Stunde
@@ -47,12 +50,12 @@ export default function EventNew() {
     rsvp_deadline_min: defaults.rsvp_deadline_min,
   };
   const create = (v: EventValues) => {
-    const event = { id: uuid7(), ...toFields(v) };
+    const event = { id: eventId, ...toFields(v) };
     const run = poll
-      ? runOnline<{ occurrence_id: string }>(auth, 'poll.create_event', { poll_id: poll, option_id: p.option, commit_yes: commitYes, event }).then((r) =>
+      ? runOnline<{ occurrence_id: string }>(auth, 'poll.create_event', { poll_id: poll, option_id: p.option, commit_yes: commitYes, event }, intent).then((r) =>
           router.replace(`/termin/${r.occurrence_id}` as never),
         )
-      : runOnline(auth, 'event.create', event).then(() => router.replace('/'));
+      : runOnline(auth, 'event.create', event, intent).then(() => router.replace('/'));
     run.catch((e) => setError(errorText(e)));
   };
   return (

@@ -39,7 +39,7 @@ export function ExportParticipants({ occurrenceId }: { occurrenceId: string }) {
     setBusy(true);
     setError(null);
     try {
-      const path = `/api/v1/occurrences/${occurrenceId}/participants.csv`;
+      const path = `/api/v1/occurrences/${encodeURIComponent(occurrenceId)}/participants.csv`;
       const token = Platform.OS === 'web' ? null : await auth.getToken();
       const res = await fetch(auth.apiBase + path, {
         credentials: 'include',

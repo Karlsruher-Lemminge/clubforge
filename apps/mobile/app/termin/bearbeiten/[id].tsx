@@ -10,7 +10,7 @@ import { View } from 'react-native';
 import { useAllTerms, useModule } from '../../../src/club-config';
 import { type OccurrenceRow, useOccurrence } from '../../../src/data';
 import { useErrorText, useI18n } from '../../../src/i18n';
-import { runOnline } from '../../../src/online';
+import { runOnline, useIntent } from '../../../src/online';
 import { useSession } from '../../../src/session';
 import { Choice, DurationChips, EndsAtLabel, EventForm, type EventValues, fromRRule, RadioCard, shortDate, StepHeading, SubLabel, toFields } from '../../../src/ui/event-form';
 import { Button, Chip, ConfirmButton, DetailScreen, EmptyState, Loading, Tag, Text } from '../../../src/ui/kit';
@@ -100,6 +100,7 @@ export default function EditOccurrence() {
   const [scope, setScope] = useState<Scope | null>(null);
   const [pending, setPending] = useState<{ fields: ReturnType<typeof toFields>; preview: Preview } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const intent = useIntent();
 
   useEffect(() => {
     if (!o) return;
@@ -210,7 +211,7 @@ export default function EditOccurrence() {
             style={{ minHeight: 52, flexGrow: 1 }}
             label={tr('common.save')}
             onPress={() =>
-              runOnline(auth, 'event.update', { event_id: ev.id, generation: p.generation, ...body(pending.fields) })
+              runOnline(auth, 'event.update', { event_id: ev.id, generation: p.generation, ...body(pending.fields) }, intent)
                 .then(back)
                 .catch((e) => setError(errorText(e)))
             }

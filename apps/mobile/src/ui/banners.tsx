@@ -3,7 +3,7 @@
  * das Gerät ohne Server (maintenanceState): vorher wegklickbar, während der Wartung deutlich und ohne Fehlermeldungen,
  * danach weg, sobald der Server wieder antwortet. Weggeklickt wird nur lokal (dismissed_banner).
  */
-import { activeNotices, type MaintenanceState, maintenanceState, maintenanceText } from '@clubforge/core';
+import { activeNotices, dismissBanner, type MaintenanceState, maintenanceState, maintenanceText } from '@clubforge/core';
 import { usePowerSync, useStatus } from '@powersync/react';
 import { StyleSheet, View } from 'react-native';
 
@@ -29,8 +29,7 @@ export function NoticeBanners() {
   const m = useMaintenance();
   const { data: notices } = useSystemNotices();
   const dismissed = useDismissed();
-  const dismiss = (id: string) =>
-    void db.execute('INSERT OR REPLACE INTO dismissed_banner (id, dismissed_at) VALUES (?, ?)', [id, new Date().toISOString()]);
+  const dismiss = (id: string) => void dismissBanner(db, id);
   const text = maintenanceText(m, m.now, locale);
   // Vorher wegklickbar; während und nach dem Fenster nicht
   const showMaintenance = text && m.window && !(m.kind === 'upcoming' && dismissed.has(m.window.id));
