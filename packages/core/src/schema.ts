@@ -476,7 +476,7 @@ const pending_command = new Table(
 );
 const command_result = new Table(
   { name: column.text, target_id: column.text, ok: column.integer, code: column.text, detail: column.text, result: column.text, created_at: column.text, seen: column.integer },
-  { localOnly: true },
+  { localOnly: true, indexes: { seen: ['seen', 'created_at'] } },
 );
 
 /**

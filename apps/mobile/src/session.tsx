@@ -4,7 +4,7 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, type Msg, msg } from '@clubforge/core';
+import { ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, type Msg, msg, pruneCommandResults } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -112,6 +112,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       const db = dbRef.current;
       await db.init();
       if (dbRef.current !== db) return; // währenddessen abgemeldet oder gewechselt
+      await pruneCommandResults(db).catch(() => undefined);
       // Commands sofort senden (Standard bündelt 1 s): Zusagen sollen bei anderen in < 1 s erscheinen
       db.connect(new ClubforgeConnector(auth), { crudUploadThrottleMs: 0 });
       // Messhaken für die E2E-Latenzmessung (e2e/tests/13-latenz-kette.spec.ts); nur mit gesetztem Flag

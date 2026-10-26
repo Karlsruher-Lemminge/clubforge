@@ -5,7 +5,7 @@
  * Tipp führt zu einer schmalen Seite mit „Beitreten“ bzw. „Anfragen“. Nach dem Beitritt kommt der echte Termin per Sync,
  * dann verschwindet die Vorschau (Q_EVENT_PREVIEWS).
  */
-import { CALENDAR_PREVIEWS_OFF, cap, dateLocale, fmtDayLong, fmtTime, joinRudel, Q_EVENT_PREVIEW, Q_EVENT_PREVIEWS, type RudelVisibility } from '@clubforge/core';
+import { CALENDAR_PREVIEWS_OFF, cap, dateLocale, dismissBanner, fmtDayLong, fmtTime, joinRudel, Q_EVENT_PREVIEW, Q_EVENT_PREVIEWS, type RudelVisibility } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -49,10 +49,7 @@ export function usePreviews(fromIso: string, toIso: string) {
 export function usePreviewsShown(): [boolean, (show: boolean) => void] {
   const db = usePowerSync();
   const off = useDismissed().has(CALENDAR_PREVIEWS_OFF);
-  const set = (show: boolean) =>
-    void (show
-      ? db.execute('DELETE FROM dismissed_banner WHERE id = ?', [CALENDAR_PREVIEWS_OFF])
-      : db.execute('INSERT OR REPLACE INTO dismissed_banner (id, dismissed_at) VALUES (?, ?)', [CALENDAR_PREVIEWS_OFF, new Date().toISOString()]));
+  const set = (show: boolean) => void dismissBanner(db, CALENDAR_PREVIEWS_OFF, !show);
   return [!off, set];
 }
 

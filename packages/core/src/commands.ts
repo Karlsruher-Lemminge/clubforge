@@ -497,6 +497,24 @@ export async function saveDraft(db: AbstractPowerSyncDatabase, conversationId: s
   });
 }
 
+/** Hinweis lokal wegklicken bzw. Merker setzen (`dismissed_banner`); als View ohne INSERT OR REPLACE. */
+export async function dismissBanner(db: AbstractPowerSyncDatabase, id: string, on = true) {
+  await db.writeTransaction(async (tx) => {
+    const exists = await tx.getOptional('SELECT id FROM dismissed_banner WHERE id = ?', [id]);
+    if (!on) {
+      if (exists) await tx.execute('DELETE FROM dismissed_banner WHERE id = ?', [id]);
+    } else if (exists) await tx.execute('UPDATE dismissed_banner SET dismissed_at = ? WHERE id = ?', [nowIso(), id]);
+    else await tx.execute('INSERT INTO dismissed_banner (id, dismissed_at) VALUES (?, ?)', [id, nowIso()]);
+  });
+}
+
+/** Gesehene Command-Ergebnisse sind nach einer Woche ohne Nutzen; beim Start aufräumen, sonst wächst die Tabelle. */
+export const RESULT_RETENTION_MS = 7 * 24 * 3600 * 1000;
+
+export async function pruneCommandResults(db: AbstractPowerSyncDatabase, now = Date.now()) {
+  await db.execute('DELETE FROM command_result WHERE seen = 1 AND created_at < ?', [new Date(now - RESULT_RETENTION_MS).toISOString()]);
+}
+
 export async function setReaction(db: AbstractPowerSyncDatabase, me: string, messageId: string, emoji: string, on: boolean) {
   const id = stableId('reaction', messageId, me, emoji);
   await db.writeTransaction(async (tx) => {

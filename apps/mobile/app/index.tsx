@@ -10,6 +10,7 @@ import {
   addMonths,
   CALENDAR_MINE,
   dateLocale,
+  dismissBanner,
   fmtDateValue,
   fmtDayLong,
   fmtMonth,
@@ -64,10 +65,7 @@ type Tr = ReturnType<typeof useI18n>['t'];
 function useCalendarMine(): [boolean, (mine: boolean) => void] {
   const db = usePowerSync();
   const mine = useDismissed().has(CALENDAR_MINE);
-  const set = (on: boolean) =>
-    void (on
-      ? db.execute('INSERT OR REPLACE INTO dismissed_banner (id, dismissed_at) VALUES (?, ?)', [CALENDAR_MINE, new Date().toISOString()])
-      : db.execute('DELETE FROM dismissed_banner WHERE id = ?', [CALENDAR_MINE]));
+  const set = (on: boolean) => void dismissBanner(db, CALENDAR_MINE, on);
   return [mine, set];
 }
 
