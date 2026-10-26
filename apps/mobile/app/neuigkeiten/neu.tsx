@@ -2,9 +2,10 @@
 import { addAttachments, uuid7 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 
 import { useI18n } from '../../src/i18n';
-import { runOnline } from '../../src/online';
+import { runOnline, useIntent } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
 import { DetailScreen } from '../../src/ui/kit';
 import { NewsForm, type NewsValues, PUBLISH_LABEL, publishAt, toNewsInput } from '../../src/ui/news-form';
@@ -15,6 +16,9 @@ export default function NewsNew() {
   const db = usePowerSync();
   const me = useMe();
   const { rudel } = useLocalSearchParams<{ rudel?: string }>();
+  // Eine ID und ein Key je Formular: Eine Wiederholung nach unklarem Ausgang veröffentlicht nicht doppelt
+  const [id] = useState(uuid7);
+  const intent = useIntent();
   const initial: NewsValues = {
     title: '',
     body: '',
@@ -35,8 +39,7 @@ export default function NewsNew() {
         submitLabel={(m) => PUBLISH_LABEL[m]}
         onCancel={back}
         submit={(v, confirm, files) => {
-          const id = uuid7();
-          return runOnline(auth, 'news.create', { id, ...toNewsInput(v), publish: v.publish, publish_at: publishAt(v), confirm_recipients: confirm })
+          return runOnline(auth, 'news.create', { id, ...toNewsInput(v), publish: v.publish, publish_at: publishAt(v), confirm_recipients: confirm }, intent)
             .then(() => (files.length ? addAttachments(db, me, 'news_post', id, files) : undefined))
             .then(() => router.replace(`/neuigkeiten/${id}`));
         }}

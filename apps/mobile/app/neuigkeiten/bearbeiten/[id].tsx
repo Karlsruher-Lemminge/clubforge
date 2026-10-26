@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { useI18n } from '../../../src/i18n';
 import { parseRudelIds, useNewsPost } from '../../../src/news';
-import { runOnline } from '../../../src/online';
+import { runOnline, useIntent } from '../../../src/online';
 import { useMe, useSession } from '../../../src/session';
 import { DetailScreen, EmptyState, Loading } from '../../../src/ui/kit';
 import { NewsForm, type NewsValues, PUBLISH_LABEL, publishAt, splitIso, toNewsInput } from '../../../src/ui/news-form';
@@ -17,6 +17,7 @@ export default function NewsEdit() {
   const db = usePowerSync();
   const me = useMe();
   const { post, isLoading } = useNewsPost(id);
+  const intent = useIntent();
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/neuigkeiten/${id}`));
   if (!post || post.moderated_at)
     return (
@@ -58,7 +59,7 @@ export default function NewsEdit() {
             news_post_id: post.id,
             ...toNewsInput(v),
             ...(published ? {} : { publish: v.publish, publish_at: publishAt(v), confirm_recipients: confirm }),
-          })
+          }, intent)
             .then(() => (files.length ? addAttachments(db, me, 'news_post', post.id, files) : undefined))
             .then(() => router.replace(`/neuigkeiten/${post.id}`))
         }
