@@ -4,6 +4,7 @@ Alle Event-Commands sind online-only: Die Serienlogik läuft nur auf dem Server 
 verlangt die `generation` aus der Vorschau; hat sich das Event inzwischen geändert, gibt es `conflict`.
 """
 
+import re
 from datetime import date, datetime, timedelta
 from typing import Literal
 from uuid import UUID
@@ -28,6 +29,12 @@ router = APIRouter(prefix="/api/v1")
 
 TZ = "Europe/Berlin"
 FREQS = ("DAILY", "WEEKLY", "MONTHLY", "YEARLY")
+# Plausibler Bereich für Wandzeiten: Weit entfernte Jahre lassen dateutil Millionen Schritte rechnen (Serie ab Jahr 1)
+# oder laufen bei der Dauer über (Jahr 9999)
+YEARS = (1970, 2100)
+MAX_INTERVAL, MAX_COUNT = 999, 1000
+_DAY = re.compile(r"^([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)$")
+_MONTH_DAYS = (31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)  # Schaltjahr: der 29.2. kommt vor
 
 
 def berlin_today() -> date:
@@ -35,6 +42,47 @@ def berlin_today() -> date:
 
 
 # ---------------------------------------------------------------- Eingaben
+
+
+def _ints(raw: str, lo: int, hi: int, zero: bool = False) -> list[int]:
+    try:
+        out = [int(x) for x in raw.split(",")]
+    except ValueError:
+        raise ValueError("Wiederholung nicht unterstützt") from None
+    if any(not lo <= abs(x) <= hi or (x == 0 and not zero) for x in out):
+        raise ValueError("Wiederholung nicht unterstützt")
+    return out
+
+
+def _check_parts(parts: dict[str, str]) -> None:
+    """Nur Regeln, die in absehbarer Zeit einen Termin ergeben. dateutil prüft `UNTIL` nur an Treffern: Eine Regel ohne
+    Treffer (30. Februar, BYSETPOS=5 bei DAILY) läuft bis ins Jahr 9999 und kostet Sekunden je Anfrage."""
+    freq = parts["FREQ"]
+    if "INTERVAL" in parts:
+        _ints(parts["INTERVAL"], 1, MAX_INTERVAL)
+    if "COUNT" in parts:
+        _ints(parts["COUNT"], 1, MAX_COUNT)
+    months = _ints(parts["BYMONTH"], 1, 12) if "BYMONTH" in parts else list(range(1, 13))
+    days = [_DAY.match(d) for d in parts.get("BYDAY", "").split(",")] if "BYDAY" in parts else []
+    if any(m is None for m in days):
+        raise ValueError("Wiederholung nicht unterstützt")
+    ordinals = [int(m.group(1)) for m in days if m.group(1)]
+    # Ordnungszahlen (1MO, -1FR) nur monatlich bzw. jährlich, innerhalb eines Monats höchstens die fünfte
+    limit = 53 if freq == "YEARLY" and "BYMONTH" not in parts else 5
+    if ordinals and (freq not in ("MONTHLY", "YEARLY") or any(not 1 <= abs(o) <= limit for o in ordinals)):
+        raise ValueError("Wiederholung nicht unterstützt")
+    if "BYMONTHDAY" in parts:
+        monthdays = _ints(parts["BYMONTHDAY"], 1, 31)
+        if freq == "WEEKLY" or ordinals:
+            raise ValueError("Wiederholung nicht unterstützt")
+        if not any(abs(d) <= _MONTH_DAYS[m - 1] for m in months for d in monthdays):
+            raise ValueError("Die Wiederholung ergibt keinen Termin")
+    if "BYSETPOS" in parts:
+        if freq not in ("MONTHLY", "YEARLY") or not days or ordinals or "BYMONTHDAY" in parts:
+            raise ValueError("Wiederholung nicht unterstützt")
+        # jeder Wochentag kommt in jedem Monat mindestens viermal vor, im Jahr mindestens 52-mal: so trifft jede Periode
+        per = 4 if freq == "MONTHLY" or "BYMONTH" in parts else 52
+        _ints(parts["BYSETPOS"], 1, per * len(days))
 
 
 def check_rrule(v: str | None) -> str | None:
@@ -45,8 +93,27 @@ def check_rrule(v: str | None) -> str | None:
     if parts.get("FREQ") not in FREQS or set(parts) - {"FREQ", "INTERVAL", "BYDAY", "BYMONTHDAY", "BYSETPOS",
                                                        "BYMONTH", "COUNT"}:
         raise ValueError("Wiederholung nicht unterstützt")
-    rrulestr(v.upper(), dtstart=datetime(2026, 1, 1))  # wirft bei ungültiger Regel
+    _check_parts(parts)
+    start = datetime(2026, 1, 1)
+    try:
+        rule = rrulestr(v.upper(), dtstart=start)  # wirft bei ungültiger Regel
+    except (ValueError, TypeError):
+        raise ValueError("Wiederholung nicht unterstützt") from None
+    # Nach den Grenzen oben trifft jede Regel spätestens nach 28 Jahren (29.2. an einem Wochentag); das Fenster
+    # schließt auch Regeln aus, die erst danach wieder einen Termin hätten
+    first = next(iter(rule.replace(count=None)), None)
+    if first is None or first.year > start.year + 28:
+        raise ValueError("Die Wiederholung ergibt keinen Termin")
     return v.upper()
+
+
+def wall_time(v: datetime) -> datetime:
+    """Wandzeit Europe/Berlin ohne Zeitzone, auf Minuten, im plausiblen Bereich."""
+    if v.tzinfo is not None:
+        raise ValueError("local_start ist Wandzeit ohne Zeitzone")
+    if not YEARS[0] <= v.year <= YEARS[1]:
+        raise ValueError("Das Datum liegt außerhalb des erlaubten Bereichs")
+    return v.replace(second=0, microsecond=0)
 
 
 class EventFields(BaseModel):
@@ -77,9 +144,7 @@ class EventFields(BaseModel):
     @field_validator("local_start")
     @classmethod
     def _naive(cls, v: datetime) -> datetime:
-        if v.tzinfo is not None:
-            raise ValueError("local_start ist Wandzeit ohne Zeitzone")
-        return v.replace(second=0, microsecond=0)
+        return wall_time(v)
 
     @field_validator("rrule")
     @classmethod
@@ -92,6 +157,8 @@ class EventFields(BaseModel):
             raise ValueError(f"Mindestens {settings.club.group.a['nom']} wählen")
         if self.until_local and self.until_local < self.local_start.date():
             raise ValueError("Ende der Serie liegt vor dem Beginn")
+        if self.until_local and self.until_local.year > YEARS[1]:
+            raise ValueError("Das Datum liegt außerhalb des erlaubten Bereichs")
         return self
 
     def rule(self) -> Rule:
@@ -125,6 +192,12 @@ class OccurrenceUpdate(BaseModel):
     max_guests: int | None = Field(default=None, ge=1, le=10)
     local_start: datetime | None = None
     duration_min: int | None = Field(default=None, ge=1, le=20_160)
+
+    @field_validator("local_start")
+    @classmethod
+    def _naive(cls, v: datetime | None) -> datetime | None:
+        # Wie EventFields: ein Wert mit Offset landete sonst still 1–2 h verschoben (to_utc ersetzt die Zone)
+        return None if v is None else wall_time(v)
 
 
 class OccurrenceCancel(BaseModel):
@@ -394,13 +467,29 @@ def _promote_after_limit(conn: Connection, actor: UUID, *, event_id: UUID | None
             _recount(conn, r.id)
 
 
+def _check_audience_change(conn: Connection, actor: UUID, ev, f: EventFields) -> None:
+    """Sichtbarkeit, Ziel-Rudel und Eingeladene sind die Zielgruppe: Wer sie ändert, braucht das Recht zum Ändern der
+    Sichtbarkeit (Verantwortliche nicht, SPEC.md § 4.3) und dasselbe Recht wie beim Anlegen mit der neuen Zielgruppe
+    (F-EVT-07 AK4); sonst ließe sich ein privater Termin per Update zum Vereinstermin machen."""
+    old_rudel = set(conn.execute(text("SELECT rudel_id FROM event_rudel WHERE event_id = :e"), {"e": ev.id}).scalars())
+    old_invitees = set(conn.execute(text("SELECT member_id FROM event_invitee WHERE event_id = :e"),
+                                    {"e": ev.id}).scalars())
+    new_rudel = set(f.rudel_ids) if f.visibility == "rudel" else set()
+    new_invitees = set(f.invitee_ids) if f.visibility == "private" else set()
+    if (f.visibility, new_rudel, new_invitees) == (ev.visibility, old_rudel, old_invitees):
+        return
+    if not can_change_visibility(conn, actor, ev):
+        raise Problem(403, "forbidden", "Die Sichtbarkeit dürfen nur Ersteller:in und Admins ändern")
+    if not can_create(conn, actor, f):
+        raise Problem(403, "forbidden", "Für diese Zielgruppe darfst du keine Termine anlegen")
+
+
 def event_update(conn: Connection, actor: UUID, cmd: EventUpdate) -> dict:
     ev = _event(conn, cmd.event_id, lock=True)
     _check_generation(ev, cmd.generation)
     if not can_edit_event(conn, actor, ev):
         raise Problem(403, "forbidden", "Du darfst diesen Termin nicht bearbeiten")
-    if cmd.fields.visibility != ev.visibility and not can_change_visibility(conn, actor, ev):
-        raise Problem(403, "forbidden", "Die Sichtbarkeit dürfen nur Ersteller:in und Admins ändern")
+    _check_audience_change(conn, actor, ev, cmd.fields)
     today = berlin_today()
     mode, plans = _plans_for_update(conn, ev, cmd, today)
     old_location, old_capacity = conn.execute(text("SELECT location, capacity FROM event WHERE id = :e"),
@@ -596,6 +685,11 @@ class RulePreviewIn(BaseModel):
     duration_min: int = Field(ge=1, le=20_160)
     rrule: str | None = None
     until_local: date | None = None
+
+    @field_validator("local_start")
+    @classmethod
+    def _range(cls, v: datetime) -> datetime:
+        return wall_time(v.replace(tzinfo=None))
 
 
 @router.post("/events/preview-rule")
