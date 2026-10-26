@@ -127,6 +127,7 @@ const UPLOAD_ERROR: Record<string, string> = {
   image_too_large: 'attachments.err.pixels',
   route_too_large: 'attachments.err.points',
   upload_quota: 'attachments.err.quota',
+  upload_busy: 'attachments.err.busy',
 };
 
 /** Hinweis zu einem Fehlercode des Upload-Endpunkts (Problem-JSON `code`). */

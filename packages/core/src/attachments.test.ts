@@ -121,6 +121,7 @@ describe('Anhänge: Prüfungen', () => {
     expect(de('image_too_large', 422)).toMatch(/25 Megapixel/);
     expect(de('route_too_large', 422)).toMatch(/100.000/);
     expect(de('upload_quota', 429)).toMatch(/später/);
+    expect(de('upload_busy', 503)).toMatch(/gleich noch einmal/);
     expect(de(undefined, 0)).toBe('Zum Hochladen brauchst du eine Verbindung.');
     expect(de(undefined, 500)).toMatch(/500/);
     expect(translateMsg('en', uploadErrorText('too_large', 413))).toMatch(/too large/i);
