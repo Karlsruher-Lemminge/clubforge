@@ -119,6 +119,14 @@ def test_split_moves_event_audience(owner):
                               JOIN event e ON e.id = o.event_id AND e.deleted_at IS NULL
                               WHERE (SELECT count(*) FROM commitment x JOIN occurrence y ON y.id = x.occurrence_id
                                      WHERE y.event_id = o.event_id AND x.member_id = c.member_id) = 1
+                                -- sonst bleibt die Person zu Recht in der alten Serie (aud_always: Fahrten, Verantwortung)
+                                AND NOT EXISTS (SELECT 1 FROM occurrence_responsible r JOIN occurrence y
+                                                ON y.id = r.occurrence_id
+                                                WHERE y.event_id = o.event_id AND r.member_id = c.member_id)
+                                AND NOT EXISTS (SELECT 1 FROM ride r JOIN occurrence y ON y.id = r.occurrence_id
+                                                LEFT JOIN ride_passenger p ON p.ride_id = r.id
+                                                WHERE y.event_id = o.event_id
+                                                  AND c.member_id IN (r.driver_id, p.member_id))
                               ORDER BY o.id LIMIT 1""")).one()
         new = uuid7()
         c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by, tzid)
