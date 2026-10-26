@@ -45,6 +45,7 @@
     "pixels": "The image has too many pixels (at most 25 megapixels).",
     "points": "The route has too many points (at most 100,000).",
     "quota": "You uploaded many files in the last 24 hours without attaching them. Please try again later.",
+    "busy": "The server is processing a lot of files right now. Please try again in a moment.",
     "offline": "You need a connection to upload.",
     "pickFailed": "Choosing the file did not work.",
     "noMore": "No more attachments are possible.",

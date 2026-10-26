@@ -124,6 +124,7 @@ describe('Anhänge: Prüfungen', () => {
     expect(de(undefined, 0)).toBe('Zum Hochladen brauchst du eine Verbindung.');
     expect(de(undefined, 500)).toMatch(/500/);
     expect(translateMsg('en', uploadErrorText('too_large', 413))).toMatch(/too large/i);
+    expect(translateMsg('de', uploadErrorText('upload_busy', 503))).toMatch(/gleich noch einmal/);
   });
 });
 

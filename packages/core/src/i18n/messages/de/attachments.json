@@ -45,6 +45,7 @@
     "pixels": "Das Bild hat zu viele Pixel (höchstens 25 Megapixel).",
     "points": "Die Strecke hat zu viele Punkte (höchstens 100.000).",
     "quota": "Du hast in den letzten 24 Stunden viele Dateien hochgeladen, ohne sie anzuhängen. Bitte versuche es später noch einmal.",
+    "busy": "Der Server verarbeitet gerade viele Dateien. Bitte versuche es gleich noch einmal.",
     "offline": "Zum Hochladen brauchst du eine Verbindung.",
     "pickFailed": "Die Auswahl hat nicht geklappt.",
     "noMore": "Es sind keine weiteren Anhänge möglich.",
