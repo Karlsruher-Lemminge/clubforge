@@ -2,14 +2,15 @@
  * Termin bzw. Serie anlegen und bearbeiten (F-EVT-03, F-EVT-05). Die Wiederholung ist die Teilmenge aus
  * F-EVT-03 AK3; die Vorschau der nächsten fünf Termine rechnet der Server (dieselbe Logik wie beim Speichern).
  *
- * Aufbau nach dem Entwurf „Startblock“ in vier Abschnitten (Was, Wann und wo, Für wen, Wer kann zusagen), aber auf
- * einer Seite statt in Schritten: Alles bleibt ohne Weiterklicken erreichbar (Tastatur, Screenreader, E2E über testIDs).
- * Schnellwahlen (Tag, Beginn, Dauer) setzen nur die Felder darunter; das Ende bleibt das Eingabefeld (Entscheidung
- * vom 16.10.), die Dauer-Chips verschieben es.
+ * Aufbau (SPEC-darstellung § 1.3, Vorschlag A „Eine Seite, Zeilen mit Wert“): Titel und Vorlagen, darunter Zeilen für
+ * Wann, Wo und Für wen, dann das Optionale (Wiederholung, Zusagen, Verantwortlich, Beschreibung, Weitere). Jede Zeile
+ * zeigt ihren Wert und klappt beim Antippen auf; offen ist, was zum Anlegen noch fehlt. Jede Angabe gibt es einmal: Tag,
+ * Beginn und Dauer als Schnellwahl, die Felder des Systems erst über „Anderer Tag“, „Andere Zeit“, „Ende wählen“.
+ * Zusammenfassung und „Anlegen“ stehen im festen Fuß der Seite (`ScreenFooter`).
  */
-import { dateLocale, fmtDateValue, fmtDay, fmtDuration, fmtTime, isDateValue, isTime, localDate, minutesBetween, shiftWall, todayValue } from '@clubforge/core';
+import { dateLocale, fmtDateValue, fmtDuration, fmtTime, isDateValue, isTime, localDate, minutesBetween, shiftWall, todayValue } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
 
 import { useTerms } from '../clubs/branding';
@@ -21,10 +22,11 @@ import { useSession } from '../session';
 import { useAllTerms, useModule } from '../club-config';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
-import { Plus } from './icons';
-import { Button, CHROME_TEXT_MAX, Chip, Group, HScroll, SwitchRow, Text, TextField, TextInput } from './kit';
+import { ChevronDown, ChevronUp } from './icons';
+import { Button, CHROME_TEXT_MAX, Chip, Group, HScroll, ScreenFooter, SwitchRow, Text, TextField, TextInput } from './kit';
 import { useFormColumns } from './layout';
 import { Field, NUMERIC } from './rudel-form';
+import { ChoiceLine } from './select-line';
 import { accentText, choiceLook, focusRing, markInk, RADIUS, type Theme, useChoiceLook, useTheme } from './theme';
 
 export type Visibility = 'club' | 'rudel' | 'private';
@@ -35,6 +37,9 @@ const START_TIMES = ['07:00', '09:00', '10:00', '17:00', '18:00', '18:30', '19:0
 const DAYS_AHEAD = 14;
 /** Anmeldeschluss-Schnellwahl in Minuten vor Beginn (0 = bis zum Beginn) */
 const DEADLINE_CHIPS = [0, 120, 1440] as const;
+/** Plätze als Schnellwahl; jede andere Zahl über „Andere Zahl“ */
+const SEAT_CHIPS = [8, 12, 16, 20];
+const REPEAT_KINDS: Repeat['kind'][] = ['none', 'weekly', 'daily', 'monthly_nth', 'monthly_day', 'yearly'];
 const isChipDeadline = (m: number | null | undefined) => (DEADLINE_CHIPS as readonly number[]).includes(m ?? 0);
 
 export interface Repeat {
@@ -245,6 +250,8 @@ export function Pick({
 }
 
 export function Choice<T extends string>({ value, options, onChange, testID, cols }: { value: T; options: [T, string][]; onChange: (v: T) => void; testID: string; cols?: number }) {
+  // „Minimalistisch“: Wörter mit Unterstrich statt gerahmter Kacheln
+  if (useCalm()) return <ChoiceLine value={value} onChange={onChange} options={options.map(([k, label]) => ({ key: k, label, testID: `${testID}-${k}` }))} />;
   return (
     <View style={wrap}>
       {options.map(([k, label]) => (
@@ -332,7 +339,7 @@ export function RadioCard({
 }
 
 /** Dauer-Schnellwahl: setzt das Ende, das Ende-Feld bleibt die Eingabe. */
-export function DurationChips({ value, onChange, testID = 'ev-duration' }: { value: number; onChange: (min: number) => void; testID?: string }) {
+export function DurationChips({ value, onChange, testID = 'ev-duration', children }: { value: number; onChange: (min: number) => void; testID?: string; /** weitere Wahl dahinter („Ende wählen“) */ children?: ReactNode }) {
   const { t: tr } = useI18n();
   const options: [number, string][] = [
     [60, tr('calendar.form.dur60')],
@@ -343,8 +350,9 @@ export function DurationChips({ value, onChange, testID = 'ev-duration' }: { val
   return (
     <View style={wrap}>
       {options.map(([m, label]) => (
-        <Pick key={m} testID={`${testID}-${m}`} label={label} selected={value === m} onPress={() => onChange(m)} cols={4} />
+        <Pick key={m} testID={`${testID}-${m}`} label={label} selected={value === m} onPress={() => onChange(m)} />
       ))}
+      {children}
     </View>
   );
 }
@@ -455,6 +463,7 @@ function nextMatchingDate(from: string, time: string, days: string[]): string {
   return from;
 }
 
+/** Frühere eigene Termine als Leiste kompakter Kacheln (Titel, Wochentag und Zeit, Ort); ein Tipp übernimmt sie. */
 function TemplateList({ selected, onPick }: { selected: string | null; onPick: (tp: EventTemplate) => void }) {
   const t = useTheme();
   const calm = useCalm();
@@ -464,29 +473,46 @@ function TemplateList({ selected, onPick }: { selected: string | null; onPick: (
   if (!templates.length) return null;
   const dl = dateLocale(locale);
   return (
-    <View testID="ev-templates" accessibilityRole="radiogroup" style={{ gap: calm ? 0 : 8 }}>
+    <View testID="ev-templates" accessibilityRole="radiogroup" style={{ gap: 6 }}>
       <SubLabel>{tr('calendar.form.templates')}</SubLabel>
-      {templates.map((tp) => {
-        const rep = fromRRule(tp.rrule, null);
-        const anchor = tp.last_at ?? tp.next_at;
-        const time = tp.local_start.slice(11, 16);
-        const end = isTime(time) ? shiftWall(tp.local_start.slice(0, 10), time, tp.duration_min).time : '';
-        const wd = weekdayLabel(anchor ? localDate(anchor) : tp.local_start.slice(0, 10), dl);
-        const meta = [`${wd} ${time}–${end}`, tp.location?.trim(), rep.kind !== 'none' ? tr(`calendar.repeatKind.${rep.kind}`) : null].filter(Boolean).join(', ');
-        const going = (tp.going ?? 0) + (tp.guests ?? 0);
-        const last = tp.last_at
-          ? tp.last_capacity
-            ? tr('calendar.form.templateLastSeats', { day: fmtDay(tp.last_at, dl), going, capacity: tp.last_capacity })
-            : tr('calendar.form.templateLast', { day: fmtDay(tp.last_at, dl), count: going })
-          : tp.next_at
-            ? tr('calendar.form.templateNext', { day: fmtDay(tp.next_at, dl) })
-            : undefined;
-        const firstRudel = jsonIds(tp.rudel_ids)
-          .map((id) => myRudel.find((r) => r.id === id)?.color)
-          .find((c) => HEX.test(c ?? ''));
-        const stripe = HEX.test(tp.color ?? '') ? (tp.color as string) : (firstRudel ?? t.border);
-        return <RadioCard key={tp.id} testID={`template-${tp.id}`} title={tp.title} help={meta} extra={last} stripe={stripe} flat={calm} selected={selected === tp.id} onPress={() => onPick(tp)} />;
-      })}
+      <HScroll contentStyle={{ paddingBottom: 4 }}>
+        {templates.map((tp) => {
+          const anchor = tp.last_at ?? tp.next_at;
+          const time = tp.local_start.slice(11, 16);
+          const wd = weekdayLabel(anchor ? localDate(anchor) : tp.local_start.slice(0, 10), dl);
+          const meta = [`${wd} ${time}`, tp.location?.trim()].filter(Boolean).join(' · ');
+          const firstRudel = jsonIds(tp.rudel_ids)
+            .map((id) => myRudel.find((r) => r.id === id)?.color)
+            .find((c) => HEX.test(c ?? ''));
+          const stripe = HEX.test(tp.color ?? '') ? (tp.color as string) : (firstRudel ?? t.border);
+          const on = selected === tp.id;
+          return (
+            <Pressable
+              key={tp.id}
+              testID={`template-${tp.id}`}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              aria-checked={on}
+              onPress={() => onPick(tp)}
+              style={(s) => [
+                { minHeight: 48, maxWidth: 240, justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 10, borderRadius: RADIUS, borderWidth: 1, borderLeftWidth: 4, borderLeftColor: stripe },
+                calm
+                  ? { borderColor: 'transparent', borderLeftColor: stripe, borderRadius: 0, backgroundColor: on ? t.surface2 : 'transparent' }
+                  : { borderColor: on ? ring(t) : t.border, borderLeftColor: stripe, backgroundColor: on ? t.surface2 : t.surface },
+                (s as { focused?: boolean }).focused ? focusRing(t) : null,
+                (s as { pressed?: boolean }).pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text numberOfLines={1} style={{ fontSize: FS.sm + 1, fontWeight: on ? '900' : '700', color: t.text }}>
+                {tp.title}
+              </Text>
+              <Text numberOfLines={1} style={{ fontSize: FS.sm - 1, color: t.muted }}>
+                {meta}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </HScroll>
     </View>
   );
 }
@@ -528,7 +554,6 @@ export function EventForm({
   const [preview, setPreview] = useState<string[]>([]);
   const [tpl, setTpl] = useState<string | null>(null);
   const [dateTouched, setDateTouched] = useState(!!datePinned);
-  const [descOpen, setDescOpen] = useState(!!initial.description.trim());
   const [today] = useState(() => todayValue());
   const [customDeadline, setCustomDeadline] = useState(!isChipDeadline(initial.rsvp_deadline_min));
   const set = <K extends keyof EventValues>(k: K, x: EventValues[K]) => setV((p) => ({ ...p, [k]: x }));
@@ -596,7 +621,6 @@ export function EventForm({
     const mine = new Set(myRudel.map((r) => r.id));
     const description = tp.description ?? '';
     setTpl(tp.id);
-    if (description.trim()) setDescOpen(true);
     if (tp.rsvp_deadline_min != null) setCustomDeadline(!isChipDeadline(tp.rsvp_deadline_min));
     setV((p) => ({
       ...p,
@@ -628,6 +652,19 @@ export function EventForm({
   const choice = useChoiceLook();
   const cols = useFormColumns();
   const dayStrip = Array.from({ length: DAYS_AHEAD }, (_, i) => shiftWall(today, '12:00', i * 1440).date);
+  // Schnellwahl zuerst; die Felder für Tag, Uhrzeit und Ende erst über „Anderer Tag“, „Andere Zeit“, „Ende wählen“ (oder
+  // wenn der Wert nicht in der Schnellwahl liegt, etwa beim Bearbeiten eines mehrtägigen Termins)
+  const [exact, setExact] = useState(() => !dayStrip.includes(initial.date) || (isDateValue(initial.date) && isTime(initial.time) && shiftWall(initial.date, initial.time, initial.duration_min).date !== initial.date));
+  const showExact = exact || !!endError;
+  const [allRepeat, setAllRepeat] = useState(() => !['none', 'weekly', 'daily'].includes(initial.repeat.kind));
+  const [otherSeats, setOtherSeats] = useState(() => !!initial.capacity && !SEAT_CHIPS.includes(Number(initial.capacity)));
+  // Offen ist, was zum Anlegen fehlt; „Wann“ immer (häufigste Änderung)
+  const [open, setOpen] = useState<Record<string, boolean>>(() => ({
+    when: true,
+    where: !initial.location.trim() && !initial.place_id,
+    who: (initial.visibility === 'rudel' && initial.rudel_ids.length === 0) || (initial.visibility === 'private' && initial.invitee_ids.length === 0),
+  }));
+  const toggle = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
   const deadline = v.rsvp_deadline_min ?? 0;
   const deadlineLabel = { 0: tr('calendar.form.deadlineStart'), 120: tr('calendar.form.deadline2h'), 1440: tr('calendar.form.deadline1d') };
   const firstGroup = v.visibility === 'rudel' ? myRudel.find((r) => r.id === v.rudel_ids[0]) : undefined;
@@ -640,331 +677,412 @@ export function EventForm({
           ? `${firstGroup.name}${v.rudel_ids.length > 1 ? ` +${v.rudel_ids.length - 1}` : ''}`
           : tr('calendar.form.noGroupChosen', { none: g.none.nom });
   const summaryColor = HEX.test(v.color ?? '') ? (v.color as string) : HEX.test(firstGroup?.color ?? '') ? (firstGroup?.color as string) : t.border;
-  const block = { gap: 18 };
+  const { data: responsibles } = useQuery<{ display_name: string }>('SELECT display_name FROM member WHERE id IN (SELECT value FROM json_each(?)) ORDER BY display_name', [JSON.stringify(v.responsible_ids)]);
   const sub = { gap: 8 };
-  const column = cols ? { flex: 1, minWidth: 0, gap: 32 } : { gap: 32 };
+  const column = cols ? { flex: 1, minWidth: 0 } : null;
+  const startTimes = [...new Set([...START_TIMES, ...(isTime(v.time) ? [v.time] : [])])].sort();
+  const when = [shortDate(v.date, dl), startOk && end.time ? `${v.time}–${end.time}${end.date !== v.date ? ` (${shortDate(end.date, dl)})` : ''}` : ''].filter(Boolean).join(' · ');
+  const placeName = places.find((p) => p.id === v.place_id)?.name;
+  const seats = v.capacity ? tr('calendar.form.seatsN', { count: Number(v.capacity) }) : tr('calendar.form.noLimit');
+  const deadlineText = isChipDeadline(deadline) && !customDeadline ? deadlineLabel[deadline as 0 | 120 | 1440] : tr('calendar.form.deadlineBefore', { duration: fmtDuration(deadline, locale) });
+  const more = [
+    v.allow_maybe ? tr('calendar.form.maybeOn') : tr('calendar.form.maybeOff'),
+    v.participants_visibility === 'responsible' ? tr('calendar.form.listOwn') : null,
+    guests && v.allow_guests ? tr('calendar.form.guestsShort') : null,
+    Number(v.min_participants) > 0 ? tr('calendar.form.minN', { count: Number(v.min_participants) }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const repeatKinds = (allRepeat ? REPEAT_KINDS : REPEAT_KINDS.slice(0, 3)).map((k) => [k, tr(`calendar.repeatKind.${k}`)] as [Repeat['kind'], string]);
 
-  return (
-    <View testID="event-form" style={[{ gap: 32 }, cols ? null : { maxWidth: 720 }]}>
-      {/* Ab Tablet-Breite links „Was“ und „Wann und wo“, rechts „Für wen“ und „Wer kann zusagen“; Abschluss darunter */}
-      <View style={cols ? { flexDirection: 'row', alignItems: 'flex-start', gap: 32 } : { gap: 32 }}>
-        <View style={column}>
-          {/* ------------------------------------------------------------ Was steht an? */}
-          <View style={block}>
-            <StepHeading>{tr('calendar.form.what')}</StepHeading>
-            <TextField
-              testID="ev-title"
-              label={tr('calendar.titleField')}
-              value={v.title}
-              onChangeText={(x) => set('title', x)}
-              style={{ minHeight: 52, fontSize: FS.lg + 1, fontWeight: '700' }}
-            />
-            {templates ? <TemplateList selected={tpl} onPick={applyTemplate} /> : null}
-            {descOpen ? (
-              <TextField
-                testID="ev-description"
-                label={tr('calendar.description')}
-                placeholder={tr('calendar.form.descriptionHint')}
-                value={v.description}
-                onChangeText={(x) => set('description', x)}
-                multiline
-              />
-            ) : (
-              <Pressable
-                testID="ev-description-open"
-                accessibilityRole="button"
-                onPress={() => setDescOpen(true)}
-                style={(s) => [
-                  { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, flexDirection: 'row', alignItems: 'center', gap: 8 },
-                  // „Minimalistisch“: Textknopf ohne Kasten
-                  calm && { borderColor: 'transparent', paddingHorizontal: 0 },
-                  (s as { focused?: boolean }).focused ? focusRing(t) : null,
-                ]}
-              >
-                <Plus size={16} color={t.text} strokeWidth={2.2} />
-                <Text style={{ fontSize: FS.sm + 1, color: t.text }}>{tr('calendar.form.addDescription')}</Text>
-              </Pressable>
-            )}
-          </View>
-
-          {/* ------------------------------------------------------------ Wann und wo? */}
-          <View style={block}>
-            <StepHeading>{tr('calendar.form.when')}</StepHeading>
-            <View style={sub}>
-              <SubLabel>{tr('calendar.form.day')}</SubLabel>
-              <HScroll contentStyle={{ paddingBottom: 4 }}>
-                {dayStrip.map((d) => {
-                  const on = v.date === d;
-                  return (
-                    <Pick key={d} testID={`ev-daychip-${d}`} selected={on} a11yLabel={fmtDateValue(d, dl)} onPress={() => setDate(d)} style={{ minWidth: 52, minHeight: 62, flexDirection: 'column', gap: 2, paddingHorizontal: 4 }}>
-                      <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm - 1, fontWeight: '500', color: choice(on).ink }}>{weekdayLabel(d, dl)}</Text>
-                      <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: choice(on).ink }}>{Number(d.slice(8, 10))}</Text>
-                    </Pick>
-                  );
-                })}
-              </HScroll>
-            </View>
-            <View style={sub}>
-              <SubLabel>{tr('calendar.start')}</SubLabel>
-              <View style={wrap}>
-                {START_TIMES.map((x) => (
-                  <Pick key={x} testID={`ev-timechip-${x.replace(':', '')}`} label={x} selected={v.time === x} onPress={() => set('time', x)} cols={4} />
-                ))}
-              </View>
-            </View>
-            <View style={[wrap, { alignItems: 'flex-start', gap: 12 }]}>
-              <View style={{ flex: 3, minWidth: 170 }}>
-                <DateField label={tr('calendar.date')} value={v.date} onChange={setDate} testID="ev-date" error={isDateValue(v.date) ? null : tr('calendar.pickDay')} />
-              </View>
-              <View style={{ flex: 2, minWidth: 120 }}>
-                <TimeField label={tr('calendar.start')} value={v.time} onChange={(x) => set('time', x)} testID="ev-time" error={isTime(v.time) ? null : tr('calendar.pickTime')} />
-              </View>
-            </View>
-            <View style={sub}>
-              <EndsAtLabel date={v.date} end={end} />
-              <DurationChips value={v.duration_min} onChange={(m) => set('duration_min', m)} />
-            </View>
-            <View style={[wrap, { alignItems: 'flex-start', gap: 12 }]}>
-              <View style={{ flex: 3, minWidth: 170 }}>
-                <DateField label={tr('calendar.endsOn')} value={end.date} min={v.date} onChange={(x) => setEnd(x, end.time)} testID="ev-end-date" />
-              </View>
-              <View style={{ flex: 2, minWidth: 120 }}>
-                <TimeField label={tr('calendar.end')} value={end.time} onChange={(x) => setEnd(end.date, x)} testID="ev-end-time" help={endError ? undefined : tr('calendar.duration', { duration: fmtDuration(v.duration_min, locale) })} error={endError} />
-              </View>
-            </View>
-
-            {!lockRepeat ? (
-              <View style={sub}>
-                <SubLabel>{tr('calendar.repeat')}</SubLabel>
-                <Choice
-                  testID="ev-repeat"
-                  value={v.repeat.kind}
-                  onChange={(k) => rep({ kind: k })}
-                  cols={2}
-                  options={[
-                    ['none', tr('calendar.repeatKind.none')],
-                    ['daily', tr('calendar.repeatKind.daily')],
-                    ['weekly', tr('calendar.repeatKind.weekly')],
-                    ['monthly_nth', tr('calendar.repeatKind.monthly_nth')],
-                    ['monthly_day', tr('calendar.repeatKind.monthly_day')],
-                    ['yearly', tr('calendar.repeatKind.yearly')],
-                  ]}
-                />
-                {v.repeat.kind !== 'none' ? (
-                  <View style={{ gap: 12, marginTop: 4 }}>
-                    <Field label={tr('calendar.interval')} value={String(v.repeat.interval)} onChange={(x) => rep({ interval: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-interval" numeric />
-                    {v.repeat.kind === 'weekly' ? (
-                      <View style={[wrap, { gap: 4 }]}>
-                        {WEEKDAYS.map((code) => (
-                          <Pick
-                            key={code}
-                            testID={`ev-day-${code}`}
-                            label={tr(`calendar.weekday.${code}`)}
-                            cols={7}
-                            selected={v.repeat.days.includes(code)}
-                            onPress={() => rep({ days: v.repeat.days.includes(code) ? v.repeat.days.filter((d) => d !== code) : [...v.repeat.days, code] })}
-                          />
-                        ))}
-                      </View>
-                    ) : null}
-                    {v.repeat.kind === 'monthly_nth' ? (
-                      <Choice testID="ev-nth" value={v.repeat.nth} onChange={(n) => rep({ nth: n })} options={NTH.map((k) => [k, tr(`calendar.nth.${k}`)])} />
-                    ) : null}
-                    <Choice
-                      testID="ev-end"
-                      value={v.repeat.end}
-                      cols={3}
-                      // „Endet am“ ohne Tag: drei Monate nach dem ersten Termin vorschlagen
-                      onChange={(e) => rep({ end: e, ...(e === 'until' && !isDateValue(v.repeat.until) && startOk ? { until: shiftWall(v.date, '12:00', 90 * 1440).date } : {}) })}
-                      options={[
-                        ['never', tr('calendar.repeatEnd.never')],
-                        ['until', tr('calendar.repeatEnd.until')],
-                        ['count', tr('calendar.repeatEnd.count')],
-                      ]}
-                    />
-                    {v.repeat.end === 'until' ? <DateField label={tr('calendar.lastDay')} value={v.repeat.until} min={v.date} onChange={(x) => rep({ until: x })} testID="ev-until" error={untilError} /> : null}
-                    {v.repeat.end === 'count' ? (
-                      <Field label={tr('calendar.countLabel')} value={String(v.repeat.count)} onChange={(x) => rep({ count: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-count" numeric />
-                    ) : null}
-                  </View>
-                ) : null}
-                {preview.length ? (
-                  <Text testID="ev-preview" style={{ fontSize: FS.sm + 1, color: accentText(t) }}>
-                    {tr('calendar.nextDates', {
-                      dates: preview
-                        .map((x) => new Intl.DateTimeFormat(dl, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(x)))
-                        .join(' · '),
-                    })}
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
-
-            <View style={sub}>
-              <Field label={tr('calendar.place')} value={v.location} onChange={(x) => set('location', x)} testID="ev-location" />
-              {places.length ? (
-                <View style={{ gap: 6 }}>
-                  <SubLabel>{tr('calendar.clubPlace')}</SubLabel>
-                  <View style={wrap}>
-                    {places.map((p) => (
-                      <Chip
-                        key={p.id}
-                        testID={`ev-place-${p.id}`}
-                        label={p.name}
-                        selected={v.place_id === p.id}
-                        onPress={() => {
-                          const on = v.place_id !== p.id;
-                          setV((x) => ({ ...x, place_id: on ? p.id : null, location: on && !x.location.trim() ? p.name : x.location }));
-                        }}
-                      />
-                    ))}
-                  </View>
-                  <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.clubPlaceHelp')}</Text>
-                </View>
-              ) : null}
-            </View>
-          </View>
-        </View>
-        <View style={column}>
-          {/* ------------------------------------------------------------ Für wen? */}
-          <View style={block}>
-            <StepHeading>{tr('calendar.form.who')}</StepHeading>
-            <View accessibilityRole="radiogroup" accessibilityLabel={tr('calendar.whoSees', { theAcc: E.the.acc })} style={sub}>
-              {(
-                [
-                  ['rudel', g.one, tr('calendar.form.visRudelHelp', { members: terms.member.other, other: g.other, theAcc: E.the.acc })],
-                  ['club', tr('calendar.wholeClub'), tr('calendar.form.visClubHelp', { members: terms.member.other, theAcc: E.the.acc })],
-                  ['private', tr('calendar.inviteesOnly'), tr('calendar.form.visPrivateHelp')],
-                ] as [Visibility, string, string][]
-              ).map(([k, label, help]) => (
-                <RadioCard key={k} testID={`ev-visibility-${k}`} title={label} help={help} selected={v.visibility === k} onPress={() => set('visibility', k)} />
-              ))}
-            </View>
-            {v.visibility === 'rudel' ? (
-              <View style={sub}>
-                <SubLabel>{tr('calendar.form.whichGroups', { other: g.other })}</SubLabel>
-                <View style={wrap}>
-                  {myRudel.map((r) => (
-                    <Pick
-                      key={r.id}
-                      testID={`ev-rudel-${r.id}`}
-                      label={r.name}
-                      square={HEX.test(r.color ?? '') ? (r.color as string) : t.muted}
-                      selected={v.rudel_ids.includes(r.id)}
-                      onPress={() => set('rudel_ids', v.rudel_ids.includes(r.id) ? v.rudel_ids.filter((x) => x !== r.id) : [...v.rudel_ids, r.id])}
-                    />
-                  ))}
-                </View>
-              </View>
-            ) : null}
-            {v.visibility === 'private' ? (
-              <View style={sub}>
-                <SubLabel>{tr('calendar.form.invite')}</SubLabel>
-                <MemberPicker label={tr('calendar.searchInvitees')} selected={v.invitee_ids} onChange={(ids) => set('invitee_ids', ids)} testID="ev-invitees" />
-              </View>
-            ) : null}
-            <View style={sub}>
-              <SubLabel>{tr('calendar.form.responsible')}</SubLabel>
-              <MemberPicker label={tr('calendar.searchResponsibles')} selected={v.responsible_ids} onChange={(ids) => set('responsible_ids', ids)} testID="ev-responsibles" />
-            </View>
-          </View>
-
-          {/* ------------------------------------------------------------ Wer kann zusagen? */}
-          <View style={[block, { gap: 14 }]}>
-            <StepHeading>{tr('calendar.form.rsvp')}</StepHeading>
-            {intro ? <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>{intro}</Text> : null}
-            <Stepper
-              testID="ev-capacity"
-              label={tr('calendar.form.seats')}
-              help={tr('calendar.capacityHelp')}
-              placeholder={tr('calendar.form.open')}
-              minusLabel={tr('calendar.form.seatsMinus')}
-              plusLabel={tr('calendar.form.seatsPlus')}
-              value={v.capacity}
-              onChange={(x) => set('capacity', x)}
-            />
-            <Group>
-              <SwitchRow testID="ev-waitlist" label={tr('calendar.waitlist')} help={v.capacity ? tr('calendar.form.waitlistHelp') : tr('calendar.form.waitlistNoCap')} value={v.waitlist} onChange={(x) => set('waitlist', x)} />
-            </Group>
-            <View style={sub}>
-              <SubLabel>{tr('calendar.form.deadline')}</SubLabel>
-              <View style={wrap}>
-                {DEADLINE_CHIPS.map((m) => (
-                  <Pick key={m} testID={`ev-deadline-${m}`} label={deadlineLabel[m]} cols={2} selected={!customDeadline && deadline === m} onPress={() => (setCustomDeadline(false), set('rsvp_deadline_min', m))} />
-                ))}
-                <Pick testID="ev-deadline-custom" label={tr('calendar.form.deadlineCustom')} cols={2} selected={customDeadline} onPress={() => setCustomDeadline(true)} />
-              </View>
-              {customDeadline ? (
-                <TextField
-                  testID="ev-deadline-hours"
-                  label={tr('calendar.form.deadlineHours')}
-                  help={deadline > 0 ? tr('calendar.form.deadlineBefore', { duration: fmtDuration(deadline, locale) }) : undefined}
-                  // ganze Stunden; ein Vereinsstandard wie 90 Min. steht gerundet im Feld und genau im Hinweis darunter
-                  value={deadline ? String(Math.round(deadline / 60)) : ''}
-                  onChangeText={(x) => set('rsvp_deadline_min', Math.min(MAX_DEADLINE_MIN, (Number(x.replace(/\D/g, '')) || 0) * 60))}
-                  {...NUMERIC}
-                />
-              ) : null}
-            </View>
-
-            <View style={[sub, { borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 14 }]}>
-              <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
-                {tr('calendar.form.more')}
-              </Text>
-              <Stepper
-                testID="ev-min-participants"
-                label={tr('calendar.form.minimum')}
-                help={tr('calendar.minParticipantsHelp')}
-                placeholder="0"
-                minusLabel={tr('calendar.form.minMinus')}
-                plusLabel={tr('calendar.form.minPlus')}
-                value={v.min_participants}
-                onChange={(x) => set('min_participants', x)}
-              />
-              <Group>
-                <SwitchRow testID="ev-maybe" label={tr('calendar.allowMaybe')} help={tr('calendar.form.maybeHelp')} value={v.allow_maybe} onChange={(x) => set('allow_maybe', x)} />
-                <SwitchRow
-                  testID="ev-pv"
-                  label={tr('calendar.listResponsibleOnly')}
-                  help={tr('calendar.form.listHelp')}
-                  value={v.participants_visibility === 'responsible'}
-                  onChange={(x) => set('participants_visibility', x ? 'responsible' : 'all')}
-                />
-                {guests ? <SwitchRow testID="ev-guests" label={tr('calendar.guestsAllowed')} help={tr('calendar.guestsHelp')} value={!!v.allow_guests} onChange={(x) => set('allow_guests', x)} /> : null}
-              </Group>
-              {guests && v.allow_guests ? (
-                <View style={{ gap: 6 }}>
-                  <SubLabel>{tr('calendar.maxGuests')}</SubLabel>
-                  <Choice value={String(v.max_guests ?? 1)} options={[['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']]} onChange={(x) => set('max_guests', Number(x))} testID="ev-max-guests" cols={4} />
-                </View>
-              ) : null}
-            </View>
-          </View>
-        </View>
-      </View>
-
-      {/* ------------------------------------------------------------ Zusammenfassung und Anlegen */}
-      <View style={{ gap: 10, borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 14 }}>
+  // ------------------------------------------------------------ Fuß: Zusammenfassung und Anlegen (am Bildschirm fest)
+  const submitRef = useRef(onSubmit);
+  submitRef.current = onSubmit;
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
+  const vRef = useRef(v);
+  vRef.current = v;
+  const summaryText = [shortDate(v.date, dl), startOk && end.time ? `${v.time}–${end.time}` : '', who].filter(Boolean).map((x) => `, ${x}`).join('');
+  const titleText = v.title.trim() || tr('calendar.form.untitled');
+  const footer = (
+    <>
+      {blockReason ? (
+        <Text testID="ev-block" style={{ fontSize: FS.sm, color: t.danger }}>
+          {blockReason}
+        </Text>
+      ) : (
         <View testID="ev-summary" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 }}>
           <View style={{ width: 10, height: 10, borderRadius: 2, flexShrink: 0, backgroundColor: summaryColor }} />
           <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm + 1, color: t.text }}>
-            <Text style={{ fontWeight: '700', color: t.text }}>{v.title.trim() || tr('calendar.form.untitled')}</Text>
-            {[shortDate(v.date, dl), startOk && end.time ? `${v.time}–${end.time}` : '', who]
-              .filter(Boolean)
-              .map((x) => `, ${x}`)
-              .join('')}
+            <Text style={{ fontWeight: '700', color: t.text }}>{titleText}</Text>
+            {summaryText}
           </Text>
         </View>
-        {blockReason ? (
-          <Text testID="ev-block" style={{ fontSize: FS.sm, color: t.danger }}>
-            {blockReason}
-          </Text>
-        ) : null}
-        <View style={[wrap, { gap: 8 }]}>
-          <Button kind="secondary" label={tr('common.cancel')} onPress={onCancel} style={{ minHeight: 52, paddingHorizontal: 18 }} />
-          <Button testID="ev-submit" label={submitLabel} disabled={!valid} onPress={() => onSubmit(v)} style={{ minHeight: 52, flexGrow: 1 }} />
+      )}
+      <View style={[wrap, { gap: 8 }]}>
+        <Button kind={calm ? 'ghost' : 'secondary'} label={tr('common.cancel')} onPress={() => cancelRef.current()} style={{ minHeight: 48, paddingHorizontal: 18 }} />
+        <Button testID="ev-submit" label={submitLabel} disabled={!valid} grey onPress={() => submitRef.current(vRef.current)} style={{ minHeight: 48, flexGrow: 1 }} />
+      </View>
+    </>
+  );
+  const setFooter = useContext(ScreenFooter);
+  useEffect(() => {
+    if (setFooter) setFooter(footer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- der Fuß hängt nur an diesen Werten, Aufrufe gehen über Refs
+  }, [setFooter, blockReason, valid, titleText, summaryText, summaryColor, submitLabel, calm, t]);
+  useEffect(() => (setFooter ? () => setFooter(null) : undefined), [setFooter]);
+
+  const titleBlock = (
+    <View style={{ gap: 12 }}>
+      <TextField
+        testID="ev-title"
+        label={tr('calendar.titleField')}
+        placeholder={tr('calendar.form.what')}
+        value={v.title}
+        onChangeText={(x) => set('title', x)}
+        style={{ minHeight: 52, fontSize: FS.lg + 1, fontWeight: '700' }}
+      />
+      {templates ? <TemplateList selected={tpl} onPick={applyTemplate} /> : null}
+    </View>
+  );
+
+  const whenRow = (
+    <FormRow id="when" label={tr('calendar.form.rowWhen')} value={when} open={!!open.when} onToggle={() => toggle('when')}>
+      <View style={sub}>
+        <SubLabel>{tr('calendar.form.day')}</SubLabel>
+        <HScroll contentStyle={{ paddingBottom: 4 }}>
+          {dayStrip.map((d) => {
+            const on = v.date === d;
+            return (
+              <Pick key={d} testID={`ev-daychip-${d}`} selected={on} a11yLabel={fmtDateValue(d, dl)} onPress={() => setDate(d)} style={{ minWidth: 52, minHeight: 58, flexDirection: 'column', gap: 2, paddingHorizontal: 4 }}>
+                <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm - 1, fontWeight: '500', color: choice(on).ink }}>{weekdayLabel(d, dl)}</Text>
+                <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontFamily: FAMILY.display, fontSize: 22, lineHeight: 24, color: choice(on).ink }}>{Number(d.slice(8, 10))}</Text>
+              </Pick>
+            );
+          })}
+          <MoreChip testID="ev-daychip-other" label={tr('calendar.form.otherDay')} onPress={() => setExact(true)} />
+        </HScroll>
+      </View>
+      <View style={sub}>
+        <SubLabel>{tr('calendar.start')}</SubLabel>
+        <View style={wrap}>
+          {startTimes.map((x) => (
+            <Pick key={x} testID={`ev-timechip-${x.replace(':', '')}`} label={x} selected={v.time === x} onPress={() => set('time', x)} />
+          ))}
+          <MoreChip testID="ev-timechip-other" label={tr('calendar.form.otherTime')} onPress={() => setExact(true)} />
         </View>
       </View>
+      <View style={sub}>
+        <EndsAtLabel date={v.date} end={end} />
+        <DurationChips value={v.duration_min} onChange={(m) => set('duration_min', m)}>
+          <MoreChip testID="ev-duration-other" label={tr('calendar.form.pickEnd')} onPress={() => setExact(true)} />
+        </DurationChips>
+      </View>
+      {showExact ? (
+        <View style={{ gap: 12 }}>
+          <View style={[wrap, { alignItems: 'flex-start', gap: 12 }]}>
+            <View style={{ flex: 3, minWidth: 170 }}>
+              <DateField label={tr('calendar.date')} value={v.date} onChange={setDate} testID="ev-date" error={isDateValue(v.date) ? null : tr('calendar.pickDay')} />
+            </View>
+            <View style={{ flex: 2, minWidth: 120 }}>
+              <TimeField label={tr('calendar.start')} value={v.time} onChange={(x) => set('time', x)} testID="ev-time" error={isTime(v.time) ? null : tr('calendar.pickTime')} />
+            </View>
+          </View>
+          <View style={[wrap, { alignItems: 'flex-start', gap: 12 }]}>
+            <View style={{ flex: 3, minWidth: 170 }}>
+              <DateField label={tr('calendar.endsOn')} value={end.date} min={v.date} onChange={(x) => setEnd(x, end.time)} testID="ev-end-date" />
+            </View>
+            <View style={{ flex: 2, minWidth: 120 }}>
+              <TimeField label={tr('calendar.end')} value={end.time} onChange={(x) => setEnd(end.date, x)} testID="ev-end-time" help={endError ? undefined : tr('calendar.duration', { duration: fmtDuration(v.duration_min, locale) })} error={endError} />
+            </View>
+          </View>
+        </View>
+      ) : null}
+    </FormRow>
+  );
+
+  const whereRow = (
+    <FormRow id="where" label={tr('calendar.form.rowWhere')} value={v.location.trim() || placeName || tr('calendar.form.noPlace')} quiet={!v.location.trim() && !placeName} open={!!open.where} onToggle={() => toggle('where')}>
+      <Field label={tr('calendar.place')} value={v.location} onChange={(x) => set('location', x)} testID="ev-location" />
+      {places.length ? (
+        <View style={{ gap: 6 }}>
+          <SubLabel>{tr('calendar.clubPlace')}</SubLabel>
+          <View style={wrap}>
+            {places.map((p) => (
+              <Chip
+                key={p.id}
+                testID={`ev-place-${p.id}`}
+                label={p.name}
+                selected={v.place_id === p.id}
+                onPress={() => {
+                  const on = v.place_id !== p.id;
+                  setV((x) => ({ ...x, place_id: on ? p.id : null, location: on && !x.location.trim() ? p.name : x.location }));
+                }}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </FormRow>
+  );
+
+  const visHelp = {
+    rudel: tr('calendar.form.visRudelHelp', { members: terms.member.other, other: g.other, theAcc: E.the.acc }),
+    club: tr('calendar.form.visClubHelp', { members: terms.member.other, theAcc: E.the.acc }),
+    private: tr('calendar.form.visPrivateHelp'),
+  };
+  const whoRow = (
+    <FormRow id="who" label={tr('calendar.form.rowWho')} value={who} quiet={v.visibility === 'rudel' && !firstGroup} open={!!open.who} onToggle={() => toggle('who')}>
+      <Choice
+        testID="ev-visibility"
+        value={v.visibility}
+        onChange={(k) => set('visibility', k)}
+        cols={3}
+        options={[
+          ['rudel', g.one],
+          ['club', tr('calendar.wholeClub')],
+          ['private', tr('calendar.inviteesOnly')],
+        ]}
+      />
+      <Text style={{ fontSize: FS.sm, color: t.muted }}>{visHelp[v.visibility]}</Text>
+      {v.visibility === 'rudel' && myRudel.length ? (
+        <View style={sub}>
+          <SubLabel>{tr('calendar.form.whichGroups', { other: g.other })}</SubLabel>
+          <View style={wrap}>
+            {myRudel.map((r) => (
+              <Pick
+                key={r.id}
+                testID={`ev-rudel-${r.id}`}
+                label={r.name}
+                square={HEX.test(r.color ?? '') ? (r.color as string) : t.muted}
+                selected={v.rudel_ids.includes(r.id)}
+                onPress={() => set('rudel_ids', v.rudel_ids.includes(r.id) ? v.rudel_ids.filter((x) => x !== r.id) : [...v.rudel_ids, r.id])}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {v.visibility === 'private' ? (
+        <View style={sub}>
+          <SubLabel>{tr('calendar.form.invite')}</SubLabel>
+          <MemberPicker label={tr('calendar.searchInvitees')} selected={v.invitee_ids} onChange={(ids) => set('invitee_ids', ids)} testID="ev-invitees" />
+        </View>
+      ) : null}
+    </FormRow>
+  );
+
+  const optional = (
+    <View>
+      <View style={{ gap: 2, paddingBottom: 8 }}>
+        <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+          {tr('calendar.form.optional')}
+        </Text>
+        {intro ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{intro}</Text> : null}
+      </View>
+      {!lockRepeat ? (
+        <FormRow id="repeat" label={tr('calendar.repeat')} value={tr(`calendar.repeatKind.${v.repeat.kind}`)} quiet={v.repeat.kind === 'none'} open={!!open.repeat} onToggle={() => toggle('repeat')}>
+          <Choice testID="ev-repeat" value={v.repeat.kind} onChange={(k) => rep({ kind: k })} options={repeatKinds} />
+          {allRepeat ? null : <MoreChip testID="ev-repeat-more" label={tr('calendar.form.repeatMore')} onPress={() => setAllRepeat(true)} />}
+          {v.repeat.kind !== 'none' ? (
+            <View style={{ gap: 12, marginTop: 4 }}>
+              <Field label={tr('calendar.interval')} value={String(v.repeat.interval)} onChange={(x) => rep({ interval: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-interval" numeric />
+              {v.repeat.kind === 'weekly' ? (
+                <View style={[wrap, { gap: 4 }]}>
+                  {WEEKDAYS.map((code) => (
+                    <Pick
+                      key={code}
+                      testID={`ev-day-${code}`}
+                      label={tr(`calendar.weekday.${code}`)}
+                      cols={7}
+                      selected={v.repeat.days.includes(code)}
+                      onPress={() => rep({ days: v.repeat.days.includes(code) ? v.repeat.days.filter((d) => d !== code) : [...v.repeat.days, code] })}
+                    />
+                  ))}
+                </View>
+              ) : null}
+              {v.repeat.kind === 'monthly_nth' ? <Choice testID="ev-nth" value={v.repeat.nth} onChange={(n) => rep({ nth: n })} options={NTH.map((k) => [k, tr(`calendar.nth.${k}`)])} /> : null}
+              <Choice
+                testID="ev-end"
+                value={v.repeat.end}
+                cols={3}
+                // „Endet am“ ohne Tag: drei Monate nach dem ersten Termin vorschlagen
+                onChange={(e) => rep({ end: e, ...(e === 'until' && !isDateValue(v.repeat.until) && startOk ? { until: shiftWall(v.date, '12:00', 90 * 1440).date } : {}) })}
+                options={[
+                  ['never', tr('calendar.repeatEnd.never')],
+                  ['until', tr('calendar.repeatEnd.until')],
+                  ['count', tr('calendar.repeatEnd.count')],
+                ]}
+              />
+              {v.repeat.end === 'until' ? <DateField label={tr('calendar.lastDay')} value={v.repeat.until} min={v.date} onChange={(x) => rep({ until: x })} testID="ev-until" error={untilError} /> : null}
+              {v.repeat.end === 'count' ? (
+                <Field label={tr('calendar.countLabel')} value={String(v.repeat.count)} onChange={(x) => rep({ count: Math.max(1, Number(x.replace(/\D/g, '')) || 1) })} testID="ev-count" numeric />
+              ) : null}
+            </View>
+          ) : null}
+          {preview.length ? (
+            <Text testID="ev-preview" style={{ fontSize: FS.sm + 1, color: accentText(t) }}>
+              {tr('calendar.nextDates', {
+                dates: preview
+                  .map((x) => new Intl.DateTimeFormat(dl, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(x)))
+                  .join(' · '),
+              })}
+            </Text>
+          ) : null}
+        </FormRow>
+      ) : null}
+
+      <FormRow id="rsvp" label={tr('calendar.form.rowRsvp')} value={`${seats} · ${deadlineText}`} quiet={!v.capacity && deadline === 0} open={!!open.rsvp} onToggle={() => toggle('rsvp')}>
+        <View style={sub}>
+          <SubLabel>{tr('calendar.form.seats')}</SubLabel>
+          <View style={wrap}>
+            <Pick testID="ev-capacity-none" label={tr('calendar.form.noLimit')} selected={!v.capacity && !otherSeats} onPress={() => (setOtherSeats(false), set('capacity', ''))} />
+            {SEAT_CHIPS.map((n) => (
+              <Pick key={n} testID={`ev-capacity-${n}`} label={String(n)} selected={!otherSeats && v.capacity === String(n)} onPress={() => (setOtherSeats(false), set('capacity', String(n)))} />
+            ))}
+            <MoreChip testID="ev-capacity-other" label={tr('calendar.form.otherNumber')} onPress={() => setOtherSeats(true)} />
+          </View>
+          {otherSeats ? <Field label={tr('calendar.form.seats')} value={v.capacity} onChange={(x) => set('capacity', x.replace(/\D/g, ''))} testID="ev-capacity" numeric /> : null}
+          {v.capacity ? (
+            <SwitchRow testID="ev-waitlist" label={tr('calendar.waitlist')} help={tr('calendar.form.waitlistHelp')} value={v.waitlist} onChange={(x) => set('waitlist', x)} />
+          ) : null}
+        </View>
+        <View style={sub}>
+          <SubLabel>{tr('calendar.form.deadline')}</SubLabel>
+          {calm ? (
+            <ChoiceLine
+              value={customDeadline ? 'custom' : String(deadline)}
+              onChange={(k) => (k === 'custom' ? setCustomDeadline(true) : (setCustomDeadline(false), set('rsvp_deadline_min', Number(k))))}
+              options={[
+                ...DEADLINE_CHIPS.map((m) => ({ key: String(m), label: deadlineLabel[m], testID: `ev-deadline-${m}` })),
+                { key: 'custom', label: tr('calendar.form.deadlineCustom'), testID: 'ev-deadline-custom' },
+              ]}
+            />
+          ) : (
+            <View style={wrap}>
+              {DEADLINE_CHIPS.map((m) => (
+                <Pick key={m} testID={`ev-deadline-${m}`} label={deadlineLabel[m]} selected={!customDeadline && deadline === m} onPress={() => (setCustomDeadline(false), set('rsvp_deadline_min', m))} />
+              ))}
+              <Pick testID="ev-deadline-custom" label={tr('calendar.form.deadlineCustom')} selected={customDeadline} onPress={() => setCustomDeadline(true)} />
+            </View>
+          )}
+          {customDeadline ? (
+            <TextField
+              testID="ev-deadline-hours"
+              label={tr('calendar.form.deadlineHours')}
+              help={deadline > 0 ? tr('calendar.form.deadlineBefore', { duration: fmtDuration(deadline, locale) }) : undefined}
+              // ganze Stunden; ein Vereinsstandard wie 90 Min. steht gerundet im Feld und genau im Hinweis darunter
+              value={deadline ? String(Math.round(deadline / 60)) : ''}
+              onChangeText={(x) => set('rsvp_deadline_min', Math.min(MAX_DEADLINE_MIN, (Number(x.replace(/\D/g, '')) || 0) * 60))}
+              {...NUMERIC}
+            />
+          ) : null}
+        </View>
+      </FormRow>
+
+      <FormRow id="responsible" label={tr('calendar.form.responsible')} value={responsibles.map((m) => m.display_name).join(', ') || tr('calendar.form.none')} quiet={!responsibles.length} open={!!open.responsible} onToggle={() => toggle('responsible')}>
+        <MemberPicker label={tr('calendar.searchResponsibles')} selected={v.responsible_ids} onChange={(ids) => set('responsible_ids', ids)} testID="ev-responsibles" />
+      </FormRow>
+
+      <FormRow id="description" label={tr('calendar.description')} value={v.description.trim().split('\n')[0] || tr('calendar.form.none')} quiet={!v.description.trim()} open={!!open.description} onToggle={() => toggle('description')}>
+        <TextField testID="ev-description" label={tr('calendar.description')} placeholder={tr('calendar.form.descriptionHint')} value={v.description} onChangeText={(x) => set('description', x)} multiline />
+      </FormRow>
+
+      <FormRow id="more" label={tr('calendar.form.rowMore')} value={more} quiet open={!!open.more} onToggle={() => toggle('more')} last>
+        <Stepper
+          testID="ev-min-participants"
+          label={tr('calendar.form.minimum')}
+          help={tr('calendar.minParticipantsHelp')}
+          placeholder="0"
+          minusLabel={tr('calendar.form.minMinus')}
+          plusLabel={tr('calendar.form.minPlus')}
+          value={v.min_participants}
+          onChange={(x) => set('min_participants', x)}
+        />
+        <Group>
+          <SwitchRow testID="ev-maybe" label={tr('calendar.allowMaybe')} help={tr('calendar.form.maybeHelp')} value={v.allow_maybe} onChange={(x) => set('allow_maybe', x)} />
+          <SwitchRow
+            testID="ev-pv"
+            label={tr('calendar.listResponsibleOnly')}
+            help={tr('calendar.form.listHelp')}
+            value={v.participants_visibility === 'responsible'}
+            onChange={(x) => set('participants_visibility', x ? 'responsible' : 'all')}
+          />
+          {guests ? <SwitchRow testID="ev-guests" label={tr('calendar.guestsAllowed')} help={tr('calendar.guestsHelp')} value={!!v.allow_guests} onChange={(x) => set('allow_guests', x)} /> : null}
+        </Group>
+        {guests && v.allow_guests ? (
+          <View style={{ gap: 6 }}>
+            <SubLabel>{tr('calendar.maxGuests')}</SubLabel>
+            <Choice value={String(v.max_guests ?? 1)} options={[['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']]} onChange={(x) => set('max_guests', Number(x))} testID="ev-max-guests" cols={4} />
+          </View>
+        ) : null}
+      </FormRow>
     </View>
+  );
+
+  // Ab Tablet-Breite links Titel, Wann, Wo und Für wen, rechts das Optionale (SPEC-darstellung § 1.3)
+  return (
+    <View testID="event-form" style={[{ gap: 24 }, cols ? null : { maxWidth: 720 }]}>
+      <View style={cols ? { flexDirection: 'row', alignItems: 'flex-start', gap: 40 } : { gap: 24 }}>
+        <View style={[column, { gap: 16 }]}>
+          {titleBlock}
+          <View>
+            {whenRow}
+            {whereRow}
+            {whoRow}
+          </View>
+        </View>
+        <View style={column}>{optional}</View>
+      </View>
+      {setFooter ? null : <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 12 }}>{footer}</View>}
+    </View>
+  );
+}
+
+/** Zeile mit Bezeichnung und aktuellem Wert; ein Tipp klappt die Eingaben darunter auf (Vorschlag A „Termin anlegen“). */
+function FormRow({ id, label, value, quiet, open, onToggle, last, children }: { id: string; label: string; value: string; quiet?: boolean; open: boolean; onToggle: () => void; last?: boolean; children: ReactNode }) {
+  const t = useTheme();
+  const Chevron = open ? ChevronUp : ChevronDown;
+  return (
+    <View testID={`ev-row-${id}`} style={[{ borderTopWidth: 1, borderTopColor: t.divider }, last && { borderBottomWidth: 1, borderBottomColor: t.divider }]}>
+      <Pressable
+        testID={`ev-row-${id}-toggle`}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value}`}
+        accessibilityState={{ expanded: open }}
+        aria-expanded={open}
+        onPress={onToggle}
+        style={(s) => [{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }, (s as { focused?: boolean }).focused ? focusRing(t) : null, (s as { pressed?: boolean }).pressed && { opacity: 0.8 }]}
+      >
+        <Text numberOfLines={2} style={{ width: 112, flexShrink: 0, fontSize: FS.sm + 1, color: t.muted }}>
+          {label}
+        </Text>
+        <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: FS.md, fontWeight: quiet ? '400' : '700', color: quiet ? t.muted : t.text }}>
+          {value}
+        </Text>
+        <Chevron size={18} color={t.muted} strokeWidth={2.2} />
+      </Pressable>
+      {open ? <View style={{ gap: 14, paddingBottom: 18 }}>{children}</View> : null}
+    </View>
+  );
+}
+
+/** Weitere Wahl hinter der Schnellwahl („Andere Zeit“): gestrichelt, in „Minimalistisch“ unterstrichener Text. */
+function MoreChip({ label, onPress, testID }: { label: string; onPress: () => void; testID: string }) {
+  const t = useTheme();
+  const calm = useCalm();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={(s) => [
+        { minHeight: 44, minWidth: 44, alignSelf: 'flex-start', paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, alignItems: 'center', justifyContent: 'center' },
+        calm && { borderColor: 'transparent', paddingHorizontal: 2 },
+        (s as { focused?: boolean }).focused ? focusRing(t) : null,
+        (s as { pressed?: boolean }).pressed && { opacity: 0.8 },
+      ]}
+    >
+      <Text style={{ fontSize: FS.sm + 1, color: calm ? t.text : t.muted, textDecorationLine: calm ? 'underline' : 'none' }}>{label}</Text>
+    </Pressable>
   );
 }

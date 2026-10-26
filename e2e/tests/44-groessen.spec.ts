@@ -90,6 +90,8 @@ test('Termin anlegen und zusagen', async ({ browser }) => {
   await t.getByTestId('event-new-btn').click();
   await expect(t.getByTestId('event-form')).toBeVisible();
   await t.getByTestId('ev-title').fill(title);
+  // Tag und Uhrzeit genau eingeben: die Felder stehen hinter „Andere Zeit“
+  await t.getByTestId('ev-timechip-other').click();
   await t.getByTestId('ev-date').fill(date);
   await t.getByTestId('ev-time').fill('18:30');
   await t.locator('[data-testid^="ev-rudel-"]', { hasText: 'Schwimmen' }).first().click();

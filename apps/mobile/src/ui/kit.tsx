@@ -366,6 +366,12 @@ function NavyHeaderInner({ onBack, backLabel, actions, children, testID, title, 
 }
 
 /** Detailseite: Kopf mit Zurück und Titel, darunter scrollender Inhalt. `back` ist das Ziel, wenn es keinen Verlauf gibt. */
+/**
+ * Fester Fuß einer Detailseite (Termin anlegen: Zusammenfassung und „Anlegen“ bleiben stehen, während der Inhalt scrollt).
+ * Ohne `DetailScreen` drumherum ist der Wert `null`; dann rendert der Inhalt seinen Fuß selbst.
+ */
+export const ScreenFooter = createContext<((node: ReactNode) => void) | null>(null);
+
 export function DetailScreen({
   title,
   subtitle,
@@ -386,12 +392,20 @@ export function DetailScreen({
   tint?: string | null;
 }) {
   const t = useTheme();
+  const [footer, setFooter] = useState<ReactNode>(null);
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: t.bg }}>
       <NavyHeader tint={tint} title={title} subtitle={subtitle} actions={actions} onBack={() => (router.canGoBack() ? router.back() : router.replace(back as never))}>
         {headerChildren}
       </NavyHeader>
-      <Screen>{children}</Screen>
+      <ScreenFooter.Provider value={setFooter}>
+        <Screen>{children}</Screen>
+      </ScreenFooter.Provider>
+      {footer ? (
+        <View style={[styles.detailFooter, { backgroundColor: t.bg, borderTopColor: t.divider }]}>
+          <View style={styles.detailFooterInner}>{footer}</View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -536,6 +550,7 @@ export function Button({
   style,
   a11yLabel,
   icon: Icon,
+  grey,
 }: {
   label: string;
   onPress: () => void;
@@ -552,6 +567,8 @@ export function Button({
   a11yLabel?: string;
   /** Symbol vor dem Text (z. B. „+“ bei „Neuer Chat“). */
   icon?: IconType;
+  /** Gesperrt grau wie in „Minimalistisch“, auch im Standard (Fuß „Termin anlegen“: der Grund steht darüber) */
+  grey?: boolean;
 }) {
   const t = useTheme();
   const calm = useCalm();
@@ -562,7 +579,7 @@ export function Button({
   const filled = !choice && (kind === 'primary' || kind === 'danger' || (kind === 'toggle' && active));
   const link = onNavy ? t.accent : markInk(t);
   // „Minimalistisch“: gesperrte Hauptaktion grau statt blass in der Vereinsfarbe
-  const greyed = calm && filled && disabled && !color && kind !== 'danger';
+  const greyed = (calm || grey) && filled && disabled && !color && kind !== 'danger';
   const bg = greyed ? t.divider : filled ? base : 'transparent';
   const fg = greyed ? t.muted : choice ? choice.ink : filled ? readableOn(base, t) : onNavy ? t.onNavy : kind === 'ghost' ? (color ?? link) : color ?? t.text;
   const border = kind === 'ghost' ? 'transparent' : greyed ? t.divider : filled ? base : onNavy ? 'rgba(255,255,255,0.4)' : (color ?? t.border);
@@ -1121,6 +1138,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { flexGrow: 1 },
   inner: { flex: 1, width: '100%', maxWidth: 960, alignSelf: 'center', padding: 16, gap: 16 },
+  detailFooter: { borderTopWidth: 1 },
+  detailFooterInner: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
   // Reicht der Platz nicht, rutschen die Aktionen unter den Titel (nativ würde der Titel sonst auf ein Zeichen Breite schrumpfen)
   screenHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 8, minHeight: 44 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },

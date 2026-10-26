@@ -126,6 +126,8 @@ test('Vereinsort im Termin-Formular: Tom wählt ihn aus, der Termin zeigt Ort un
   await gotoCalendar(t);
   await t.getByTestId('event-new-btn').click();
   await t.getByTestId('ev-title').fill(title);
+  // Tag und Uhrzeit genau eingeben: die Felder stehen hinter „Andere Zeit“
+  await t.getByTestId('ev-timechip-other').click();
   await t.getByTestId('ev-date').fill(date);
   await t.getByTestId('ev-time').fill('18:00');
   // Vereinsort wählen: füllt den leeren Freitext „Ort“ mit dem Namen (F-EVT-09)

@@ -1,6 +1,6 @@
 # clubforge – Darstellung: Aufbau, Vereinsmarke und persönliche Einstellungen
 
-> Status: **v1.0** · Stand: 2026-10-26 · Ergänzt [`SPEC-plattform.md`](SPEC-plattform.md) § 2 (Theme) und § 5.1 (Manifest)
+> Status: **v1.2** · Stand: 2026-10-26 · Ergänzt [`SPEC-plattform.md`](SPEC-plattform.md) § 2 (Theme) und § 5.1 (Manifest)
 >
 > Entwurf: Design-Leinwand „clubforge Interface“, Variante A „Startblock“ (53 Bildschirme, App und Verwaltung,
 > 2026-10-22).
@@ -59,7 +59,7 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
 
 | Stufe | Breite | Rahmen | Inhalt |
 |---|---|---|---|
-| Handy | unter 700 px | Reiterleiste unten, Kopfzeile mit Logo, Sync, Suche, Glocke | eine Spalte; „Termin anlegen“ schwebt über der Reiterleiste; Kalender als Liste (Monat über den Knopf im Kopf) |
+| Handy | unter 700 px | Reiterleiste unten, Kopfzeile mit Logo, Sync, Suche, Glocke | eine Spalte; „Termin anlegen“ schwebt über der Reiterleiste (im Kalender rund); Kalender als „Liste | Kalender“ über den Tagen, der Kalender ist der Monat, der auf eine Woche zuklappt |
 | Tablet | ab 700 px | wie Handy | Chats, Gruppen und Mitglieder zweispaltig; Kalender mit Liste, Woche (Standard) und Monat; Formulare zweispaltig |
 | Desktop | ab 900 px | Seitenleiste (276 px) statt Reiterleiste | wie Tablet, gemessen am Platz neben der Seitenleiste |
 
@@ -71,9 +71,39 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
 - **Kalender:** ab Tablet die Wochenansicht als Standard (SPEC.md F-EVT-01 AK2), Liste und Monat als weitere Ansichten.
   Monatsblatt und Legende links neben der Woche erst ab 1000 px neben der Seitenleiste, schmaler die Legende als Zeile
   über den Tagen.
-- **Formulare** (Termin, Neuigkeit) ab 720 px Innenbreite in zwei Spalten: links Was und Wann bzw. Text und Anhänge,
-  rechts Für wen und Zusagen bzw. Zielgruppe und Optionen; Zusammenfassung und Knöpfe darunter über die ganze Breite.
+- **Woche und Monat** (§ 1.2) stellen den Kalender nach oben: darüber höchstens die angeheftete bzw. wichtige Neuigkeit
+  als eine Zeile, die übrigen Neuigkeiten, offene Umfragen, Integrationen und der Hinweis zu den Gruppen unter den Tagen.
+- **Formulare** (Termin, Neuigkeit) ab 720 px Innenbreite in zwei Spalten: links Titel, Wann, Wo und Für wen bzw. Text
+  und Anhänge, rechts das Optionale (§ 1.3) bzw. Zielgruppe und Optionen; beim Termin Zusammenfassung und Knöpfe im
+  festen Fuß, bei der Neuigkeit darunter über die ganze Breite.
 - Inhalt höchstens 960 px breit (Woche und Monat 1320 px), Lesesatz 720 px.
+
+### 1.2 Monat
+
+- **Handy:** „Liste | Kalender“ steht über den Tagen, darunter der Filter. Der Kalender ist der Monat mit
+  kompakten Tagen (44 px hoch, Punkte in den Gruppenfarben), darunter die Woche des gewählten Tages wie in der Liste, der
+  Tag hervorgehoben. Ein Tipp auf einen Tag klappt den Monat auf dessen Woche zu (Titel mit KW, die Pfeile blättern
+  Wochen); der Griff unter dem Raster klappt wieder auf, dann blättern die Pfeile Monate. Ein anderer Monat wählt seinen
+  ersten Tag mit Terminen. „Termin anlegen“ ist im Kalender ein runder Knopf, damit er keine Tage verdeckt.
+- **Ab Tablet:** links die Kalenderwochen, im Tag bis zu drei Titel. Ein Klick in den Tag und die KW öffnen die Woche mit
+  diesem Tag, der dort hervorgehoben ist; dort steht jeder Termin als Knopf. Die Titel sind kein eigenes Ziel, weil
+  Tippflächen 44 px hoch sind (NF-A11Y-01). Eine Tagesliste unter dem Raster gibt es hier nicht. Der Filter „Alle | Meine“
+  steht in Woche und Monat in der Titelzeile.
+
+### 1.3 Termin anlegen und bearbeiten
+
+- **Eine Seite, Zeilen mit Wert:** oben Titel und die Vorlagen aus eigenen früheren Terminen als Leiste kompakter
+  Kacheln, darunter die Zeilen Wann, Wo und Für wen, dann unter „Optional“ Wiederholung, Zusagen (Plätze, Warteliste,
+  Frist), Verantwortlich, Beschreibung und Weitere („Vielleicht“, Teilnehmerliste, Gäste, Mindestzahl). Jede Zeile
+  zeigt ihren aktuellen Wert und klappt beim Antippen auf. Offen ist „Wann“ und, was zum Anlegen fehlt (Ort leer, keine
+  Gruppe gewählt); die Vorgaben des Vereins gelten ohne Öffnen.
+- **Jede Angabe einmal:** Tag (14 Tage), Beginn und Dauer als Schnellwahl. Die Felder des Systems für Datum, Beginn und
+  Ende erscheinen erst über „Anderer Tag“, „Andere Zeit“ oder „Ende wählen“ (oder wenn der Wert nicht in der
+  Schnellwahl liegt, etwa ein mehrtägiger Termin). Plätze als „ohne Grenze“, 8, 12, 16, 20 und „Andere Zahl“; die
+  Warteliste nur mit Grenze. Wiederholung zuerst „Einmalig, Wöchentlich, Täglich“, die übrigen über „Mehr …“.
+- **Fester Fuß:** Zusammenfassung (oder der Grund, warum noch nicht angelegt werden kann) und „Anlegen“ bleiben beim
+  Scrollen stehen; gesperrt ist „Anlegen“ grau, auch im Standard.
+- „Minimalistisch“: Auswahl wie sonst ohne Vereinsfarbe, „Andere Zeit“ usw. als unterstrichener Text.
 
 ## 2. Vereinsseite (Verwaltung › Verein › Marke)
 
@@ -195,6 +225,13 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
   Hinweise unter „Profil bearbeiten“ und zur Verwaltung, Untertitel der Verwaltung am Desktop, „Alle Bereiche“ neben der
   Seitenleiste). Kennzahlen der Meldungen als eine Zeile; zweite große Überschrift einer Seite klein; Suche zeigt die
   Arten erst mit Treffern.
+- AK14: Auswahl ohne Knopfreihen: Viele Werte (Gründe der Meldungen, Bereiche im Protokoll, Erinnerung am Termin) als
+  eine Zeile „Bezeichnung: Wert ▾“, die eine Liste aufklappt (`SelectLine` in `ui/select-line.tsx`); wenige Werte
+  (Freigaben, Hell/Dunkel, Zusammenfassung, Wiederholung, Anmeldeschluss, Sichtbarkeit und Frist einer Umfrage) als
+  Wörter mit Unterstrich unter dem gewählten (`ChoiceLine`). Kennungen bleiben die der Knöpfe. Neue Termine einer Serie
+  verfolgen ist ein Schalter. Glocke: aufeinanderfolgende Einträge gleicher Art und gleichen Titels als eine Zeile
+  „5 × Neue Meldung“, die aufklappt. Chat: aufeinanderfolgende Systemzeilen eines Tages als eine Zeile mit dem neuesten
+  Stand und „+n“ zum Aufklappen.
 
 ## 4. Technik
 
@@ -215,8 +252,8 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
 - Endgültige Schrift der Lemminge-Instanz (Vorschlag aus dem Entwurf: Big Shoulders und Barlow Semi Condensed; Sache
   des Vereins).
 - Eigene Schrift hochladen (F-DAR-01 AK4) nach dem Pilot.
-- Monatsansicht im Kalender (früher Paket D4): umgesetzt nach 0.2.3, als Ansicht neben Liste und Woche (am Handy über
-  den Knopf im Kopf), keine Einstellung für die Startansicht.
+- Monatsansicht im Kalender (früher Paket D4): umgesetzt nach 0.2.3, als Ansicht neben Liste und Woche, keine Einstellung
+  für die Startansicht; nach 0.5.1 am Handy „Kalender“ mit Zuklappen auf die Woche (§ 1.2).
 
 ## 6. Änderungsprotokoll
 
@@ -232,3 +269,5 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
 | 0.8 | 2026-10-26 | Ansicht „Ruhig“ als einzige Alternative zum Aufbau „Startblock“ (§ 3.1, F-DAR-04), Farbe kräftig; Wahl der Darstellung beim ersten Start auf dem Gerät, „Standard“ bleibt Vorgabe |
 | 0.9 | 2026-10-26 | „Ruhig“ für alle Bildschirme (F-DAR-04 AK5); vierte Wahl „Ruhig und gut lesbar“ |
 | 1.0 | 2026-10-26 | „Ruhig“ heißt „Minimalistisch“ und ist weiter reduziert (F-DAR-04 AK6 bis AK9): Vereinsfarbe nur für die Hauptaktion, Neuigkeiten und Glocke als Listen, ruhigere Chats, Kalender zuerst |
+| 1.1 | 2026-10-26 | Monat (§ 1.2): am Handy „Liste \| Kalender“, Monat klappt auf die Woche zu, runder „Termin anlegen“; ab Tablet KW-Spalte, Tag und KW öffnen die Woche; in Woche und Monat steht der Kalender oben |
+| 1.2 | 2026-10-26 | Termin anlegen (§ 1.3): eine Seite mit Zeilen und Werten, Schnellwahl statt doppelter Felder, Optionales zugeklappt, fester Fuß mit „Anlegen“ |

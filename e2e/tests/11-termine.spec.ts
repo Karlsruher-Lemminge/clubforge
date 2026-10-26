@@ -21,8 +21,11 @@ test('Termine: Serie anlegen, einen Termin absagen, Uhrzeit für alle ändern (F
   await t.getByTestId('event-new-btn').click();
   await expect(t.getByTestId('event-form')).toBeVisible();
   await t.getByTestId('ev-title').fill(title);
+  // Tag und Uhrzeit genau eingeben: die Felder stehen hinter „Andere Zeit“
+  await t.getByTestId('ev-timechip-other').click();
   await t.getByTestId('ev-date').fill(date);
   await t.getByTestId('ev-time').fill('18:30');
+  await t.getByTestId('ev-row-repeat-toggle').click();
   await t.getByTestId('ev-repeat-weekly').click();
   await t.getByTestId('ev-end-count').click();
   await t.getByTestId('ev-count').fill('4');
@@ -52,6 +55,7 @@ test('Termine: Serie anlegen, einen Termin absagen, Uhrzeit für alle ändern (F
   await t.getByTestId('occ-edit').click();
   await t.getByTestId('scope-all').click();
   await expect(t.getByTestId('event-form')).toBeVisible();
+  await t.getByTestId('ev-timechip-other').click();
   await t.getByTestId('ev-time').fill('19:15');
   await t.getByTestId('ev-submit').click();
   await expect(t.getByTestId('edit-consequences')).toContainText('neue Zeit');

@@ -22,9 +22,12 @@ export async function createEvent(page: Page, title: string, weekly = false) {
   await page.getByTestId('event-new-btn').click();
   await expect(page.getByTestId('event-form')).toBeVisible();
   await page.getByTestId('ev-title').fill(title);
+  // Tag und Uhrzeit genau eingeben: die Felder stehen hinter „Andere Zeit“
+  await page.getByTestId('ev-timechip-other').click();
   await page.getByTestId('ev-date').fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
   await page.getByTestId('ev-time').fill('18:30');
   if (weekly) {
+    await page.getByTestId('ev-row-repeat-toggle').click();
     await page.getByTestId('ev-repeat-weekly').click();
     await page.getByTestId('ev-end-count').click();
     await page.getByTestId('ev-count').fill('3');

@@ -13,6 +13,13 @@ test('Datum und Uhrzeit: Auswahl statt Textfeld, mit Wochentag, Ende nach dem Be
   await t.getByTestId('event-new-btn').click();
   await expect(t.getByTestId('event-form')).toBeVisible();
 
+  // Schnellwahl zuerst; die Felder des Systems stehen hinter „Andere Zeit“, „Anlegen“ steht ohne Scrollen im festen Fuß
+  // (SPEC-darstellung § 1.3), das Optionale als zugeklappte Zeilen
+  await expect(t.getByTestId('ev-date')).toHaveCount(0);
+  await expect(t.getByTestId('ev-submit')).toBeInViewport();
+  await expect(t.getByTestId('ev-row-rsvp-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await expect(t.getByTestId('ev-capacity-none')).toHaveCount(0);
+  await t.getByTestId('ev-timechip-other').click();
   // Vorgabe: heute zur nächsten vollen Stunde, 90 Minuten; angezeigt mit Wochentag und „Uhr“
   const date = t.getByTestId('ev-date');
   await expect(date).toHaveAttribute('type', 'date');
