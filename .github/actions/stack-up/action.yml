@@ -15,10 +15,9 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: docker/setup-buildx-action@v3.11.1
-
+    - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
     - name: clubforge-Image bauen (Server, Web-Export und Betriebsdateien in einem Image)
-      uses: docker/build-push-action@v6.18.0
+      uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
       with:
         context: .
         load: true
@@ -26,9 +25,19 @@ runs:
         cache-from: type=gha,scope=image
         cache-to: type=gha,scope=image,mode=max
 
+    # Server-Tests laufen im Ziel `test` (Laufzeit-Server plus pytest); Compose baut es hier nicht noch einmal
+    - name: Test-Image bauen
+      uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+      with:
+        context: .
+        target: test
+        load: true
+        tags: clubforge:dev-test
+        cache-from: type=gha,scope=image
+
     - name: E2E-Image bauen
       if: inputs.e2e == 'true'
-      uses: docker/build-push-action@v6.18.0
+      uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
       with:
         context: e2e
         load: true
@@ -56,6 +65,8 @@ runs:
         mkdir -p reports/server e2e/reports
         chmod 777 reports/server e2e/reports
         echo "COMPOSE=docker compose -f deploy/compose.yaml -f .github/ci/compose.ci.yaml" >> "$GITHUB_ENV"
+        # Test-Image steht schon da (Schritt „Test-Image bauen“)
+        echo "CLUBFORGE_TEST_PULL_POLICY=never" >> "$GITHUB_ENV"
         echo "CF_HOST=$HOST" >> "$GITHUB_ENV"
 
     - name: Web-Export ins Volume kopieren
@@ -75,7 +86,7 @@ runs:
       run: |
         set -uo pipefail
         code() { curl -ks -o /dev/null -w '%{http_code}' --max-time 5 --resolve "$CF_HOST:$2:127.0.0.1" "https://$CF_HOST:$2$1"; }
-        # Zitadel braucht beim ersten Start (start-from-init) mehrere Minuten
+        # Zitadel braucht beim ersten Start (init und setup) mehrere Minuten
         for i in $(seq 1 120); do
           a=$(code /api/v1/readyz 8443); s=$(code / 8444); l=$(code /ui/v2/login/ 8445)
           if [ "$a" = 200 ] && [ "$s" != 000 ] && [ "$s" -lt 500 ] && [ "$l" != 000 ] && [ "$l" -lt 500 ]; then
