@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.5.1] - 2026-10-26
+
 ### Geändert
 - **Ansicht „Ruhig“ heißt jetzt „Minimalistisch“ und ist weiter reduziert** (auch „Minimalistisch und gut lesbar“): Die
   Vereinsfarbe füllt nur noch die Hauptaktion einer Seite (Termin anlegen, Speichern, Schreiben, Senden). Gewählte Knöpfe (Kanäle der Benachrichtigungen, Mail-Zusammenfassung, Tage und Uhrzeiten im
@@ -764,7 +766,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.5.0...HEAD
+[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/cygnusb/clubforge/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/cygnusb/clubforge/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/cygnusb/clubforge/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/cygnusb/clubforge/compare/v0.4.0...v0.4.1
