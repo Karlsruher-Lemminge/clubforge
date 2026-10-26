@@ -8,21 +8,44 @@
 	}
 }
 
+# Kopfzeilen für jede Antwort (alle drei Hosts)
 (sicherheit) {
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin"
 		X-Robots-Tag "none"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), payment=(), usb=(), serial=(), bluetooth=(), geolocation=(self)"
 		-Server
 	}
+}
+
+# Content-Security-Policy der Web-App (Expo-Export, keine Inline-Skripte). wasm-unsafe-eval: SQLite als WebAssembly
+# (PowerSync), blob: für dessen Worker und Datei-Vorschauen, unsafe-inline nur für Stile (react-native-web setzt sie zur
+# Laufzeit). connect-src: eigene API und der Sync-Dienst (HTTPS und WebSocket).
+(csp_app) {
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://{$SYNC_HOST} wss://{$SYNC_HOST} blob: data:; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 }
 
 # App (Expo-Web-Export) und API
 {$APP_HOST} {
 	import sicherheit
 	encode zstd gzip
+	# Uploads (Anhänge bis 20 MB) über /api/v1/files, sonst kleine JSON-Anfragen; der Server prüft zusätzlich selbst
+	@uploads path /api/v1/files /api/v1/files/*
+	handle @uploads {
+		request_body {
+			max_size 25MB
+		}
+		reverse_proxy api:8000
+	}
 	handle /api/* {
+		request_body {
+			max_size 5MB
+		}
+		# Antworten der API ohne eigene Richtlinie (JSON) dürfen nichts laden und nicht eingebettet werden
+		header ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
 		reverse_proxy api:8000
 	}
 	# API nicht erreichbar (Wartung, Neustart): 503 mit Hinweis und Retry-After statt eines nackten 502; die Web-App
@@ -37,17 +60,26 @@
 	}
 	# Instanz-Manifest für die native App (öffentlich, vom Server mit CORS und ETag)
 	handle /.well-known/clubforge.json {
+		request_body {
+			max_size 1MB
+		}
 		reverse_proxy api:8000
 	}
 	# Öffentliche Seiten zu Datenschutz und Kontolöschung (ohne Anmeldung, Store-Vorgabe), vom Server gerendert
 	@legal path /datenschutz /konto-loeschen
 	handle @legal {
+		request_body {
+			max_size 1MB
+		}
+		header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 		reverse_proxy api:8000
 	}
-	# Logos und Schrift des Vereins: lokal in deploy/branding (nicht im Image), Dateinamen aus CLUB_LOGO/CLUB_FAVICON
+	# Logos und Schrift des Vereins: lokal in deploy/branding (nicht im Image), Dateinamen aus CLUB_LOGO/CLUB_FAVICON.
+	# Auch direkt aufgerufen (SVG) ohne Skripte, Nachladen und Formulare
 	handle_path /branding/* {
 		root * /srv/branding
 		header Cache-Control "public, max-age=3600"
+		header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; sandbox"
 		file_server
 	}
 	# Kartenkacheln (SPEC.md § 8.8): PMTiles-Datei, Schriften und Symbole aus dem Volume maps-data (deploy/maps.sh).
@@ -55,9 +87,14 @@
 	handle_path /maps/* {
 		root * /srv/maps
 		header Cache-Control "public, max-age=86400"
+		header Content-Security-Policy "default-src 'none'; sandbox"
 		file_server
 	}
 	handle {
+		request_body {
+			max_size 1MB
+		}
+		import csp_app
 		root * /srv/web
 		header /_expo/* Cache-Control "public, max-age=31536000, immutable"
 		header /index.html Cache-Control "no-cache"
@@ -71,6 +108,12 @@
 # PowerSync
 {$SYNC_HOST} {
 	import sicherheit
+	# Admin-API von PowerSync (SQL als cf_powersync, Sync-Regeln) nie von außen; service.yaml setzt dafür auch kein Token
+	@ps_admin path /api/admin/* /api/sync-rules/*
+	respond @ps_admin "Nicht erlaubt" 403
+	request_body {
+		max_size 10MB
+	}
 	reverse_proxy powersync:8080 {
 		flush_interval -1
 	}
@@ -79,13 +122,16 @@
 # Zitadel (API und Login-Oberfläche v2)
 {$LOGIN_HOST} {
 	import sicherheit
-	# Verwaltungsoberfläche und -schnittstellen von Zitadel nur für CONSOLE_ALLOW (CIDR-Liste, Standard: alle).
-	# Empfohlen: auf die eigene Adresse beschränken. Die Anmeldung der Mitglieder ist davon nicht betroffen.
-	@console {
-		path /ui/console* /management/* /admin/* /system/*
-		not remote_ip {$CONSOLE_ALLOW}
+	header +Content-Security-Policy "frame-ancestors 'none'"
+	request_body {
+		max_size 5MB
 	}
-	respond @console "Nicht erlaubt" 403
+	# Öffentlich nur, was Anmeldung und OIDC brauchen (Positivliste). Die Login-Oberfläche spricht Zitadel intern an
+	# (zitadel-api:8080), ebenso bootstrap, Worker und Tests. Alles andere – Console, Management-, Admin-, System- und
+	# v2-Schnittstellen, gRPC/Connect-Pfade, /debug – nur für CONSOLE_ALLOW (CIDR-Liste, Standard: alle).
+	# Empfohlen: auf die eigene Adresse beschränken. Die Anmeldung der Mitglieder ist davon nicht betroffen.
+	@oidc path /.well-known/* /oauth/v2/* /oidc/v1/* /assets/v1/* /idps/callback/*
+	@console remote_ip {$CONSOLE_ALLOW}
 	handle /ui/v2/login* {
 		reverse_proxy zitadel-login:3000
 	}
@@ -93,8 +139,14 @@
 		rewrite * /ui/v2/login/
 		reverse_proxy zitadel-login:3000
 	}
-	handle {
+	handle @oidc {
 		reverse_proxy h2c://zitadel-api:8080
+	}
+	handle @console {
+		reverse_proxy h2c://zitadel-api:8080
+	}
+	handle {
+		respond "Nicht erlaubt" 403
 	}
 }
 

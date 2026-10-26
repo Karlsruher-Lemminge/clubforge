@@ -59,8 +59,11 @@ CONSOLE_ALLOW="203.0.113.7/32"
 ```
 
 (mehrere Bereiche durch Leerzeichen, IPv6 möglich) und `docker compose up -d caddy`. Die Anmeldung der Mitglieder ist davon
-nicht betroffen, nur `/ui/console`, `/management`, `/admin` und `/system`. Ohne feste Adresse: Zugriff über einen
-SSH-Tunnel wäre möglich, aber Caddy sieht dann die Docker-Adresse; in dem Fall `CONSOLE_ALLOW` kurzzeitig öffnen.
+nicht betroffen: Öffentlich sind nur die Anmeldeseite (`/ui/v2/login`) und was OIDC braucht (`/.well-known/`, `/oauth/v2/`,
+`/oidc/v1/`, `/assets/v1/`, `/idps/callback/`). Alles andere von Zitadel – Console, alle Verwaltungs-, v2- und
+gRPC-Schnittstellen, `/debug` – beantwortet Caddy für andere Adressen mit 403 (Positivliste). Ohne feste
+Adresse: Zugriff über einen SSH-Tunnel wäre möglich, aber Caddy sieht dann die Docker-Adresse; in dem Fall `CONSOLE_ALLOW`
+kurzzeitig öffnen.
 
 Das Zitadel-Admin-Konto braucht ihr selten. Das Passwort steht nur in der `.env`; die `.env` ist Teil jedes Backups.
 
