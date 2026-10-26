@@ -14,6 +14,7 @@ import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown } from '../../src/ui/icons';
 import { Button, Chip, Segmented, Tag, Text } from '../../src/ui/kit';
+import { SelectLine } from '../../src/ui/select-line';
 import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Entry {
@@ -118,12 +119,23 @@ export default function AdminAudit() {
           value={span}
           onChange={setSpan}
         />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          <Chip testID="audit-area-all" label={tr('admin.audit.allAreas')} selected={!area} onPress={() => setArea('')} />
-          {areas.map((x) => (
-            <Chip key={x} testID={`audit-area-${x}`} label={tr(`admin.audit.area.${x}`, undefined, x)} selected={area === x} onPress={() => setArea(area === x ? '' : x)} />
-          ))}
-        </View>
+        {calm ? (
+          // „Minimalistisch“: eine Zeile „Bereich: alle ▾“ statt einer Wand aus Chips
+          <SelectLine
+            testID="audit-area"
+            label={tr('admin.audit.areaLabel')}
+            value={area}
+            onChange={setArea}
+            options={[{ key: '', label: tr('admin.audit.areaAll'), testID: 'audit-area-all' }, ...areas.map((x) => ({ key: x, label: tr(`admin.audit.area.${x}`, undefined, x), testID: `audit-area-${x}` }))]}
+          />
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            <Chip testID="audit-area-all" label={tr('admin.audit.allAreas')} selected={!area} onPress={() => setArea('')} />
+            {areas.map((x) => (
+              <Chip key={x} testID={`audit-area-${x}`} label={tr(`admin.audit.area.${x}`, undefined, x)} selected={area === x} onPress={() => setArea(area === x ? '' : x)} />
+            ))}
+          </View>
+        )}
       </View>
       {page ? <Hint testID="audit-count">{tr('admin.audit.count', { count: page.total })}</Hint> : null}
       {page && page.entries.length === 0 ? (

@@ -402,6 +402,8 @@
     "subtitle": "Who changed what, and when",
     "span": { "d7": "7 days", "d30": "30 days", "y1": "1 year", "all": "Everything" },
     "allAreas": "All areas",
+    "areaLabel": "Area",
+    "areaAll": "all",
     "more": "Load more",
     "keep": "Entries are deleted after two years.",
     "area": {

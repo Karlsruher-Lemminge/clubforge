@@ -10,6 +10,7 @@ import { useSession } from '../session';
 import { FAMILY, FS } from './fonts';
 import { ImageIcon, type IconType, MessageCircle, Newspaper, User } from './icons';
 import { Card, Chip, EmptyState, Segmented, StatusPill, Tag, Text } from './kit';
+import { SelectLine } from './select-line';
 import { accentText, focusRing, RADIUS, useTheme } from './theme';
 
 export interface ReportGroup {
@@ -231,12 +232,23 @@ export function ReportQueue({ rudelId, summary }: { rudelId?: string; /** Kennza
           { key: 'all', label: tr('moderation.all'), testID: 'report-filter-all' },
         ]}
       />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        <Chip testID="report-reason-all" label={tr('moderation.allReasons')} selected={reason === null} onPress={() => setReason(null)} />
-        {REPORT_REASONS.map((r) => (
-          <Chip key={r} testID={`report-reason-${r}`} label={tr(`moderation.reason.${r}`)} selected={reason === r} onPress={() => setReason(reason === r ? null : r)} />
-        ))}
-      </View>
+      {calm ? (
+        // „Minimalistisch“: eine Zeile „Grund: alle ▾“ statt acht Chips
+        <SelectLine
+          testID="report-reason"
+          label={tr('moderation.reasonLabel')}
+          value={reason ?? ''}
+          onChange={(k) => setReason(k || null)}
+          options={[{ key: '', label: tr('moderation.reasonAll'), testID: 'report-reason-all' }, ...REPORT_REASONS.map((r) => ({ key: r, label: tr(`moderation.reason.${r}`), testID: `report-reason-${r}` }))]}
+        />
+      ) : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Chip testID="report-reason-all" label={tr('moderation.allReasons')} selected={reason === null} onPress={() => setReason(null)} />
+          {REPORT_REASONS.map((r) => (
+            <Chip key={r} testID={`report-reason-${r}`} label={tr(`moderation.reason.${r}`)} selected={reason === r} onPress={() => setReason(reason === r ? null : r)} />
+          ))}
+        </View>
+      )}
 
       {error ? (
         <Text testID="report-queue-error" style={{ fontSize: FS.sm, color: t.danger }}>

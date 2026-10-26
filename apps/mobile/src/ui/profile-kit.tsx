@@ -10,6 +10,7 @@ import { useCalm } from '../display';
 import { FS } from './fonts';
 import { Check, ChevronRight, type IconType } from './icons';
 import { Text } from './kit';
+import { ChoiceLine } from './select-line';
 import { accentText, focusRing, RADIUS, useChoiceLook, useSectionSurface, useTheme } from './theme';
 
 type PressState = { pressed: boolean; focused?: boolean };
@@ -128,6 +129,8 @@ export function ChoiceGrid<K extends string>({
 }) {
   const t = useTheme();
   const choice = useChoiceLook();
+  // „Minimalistisch“: Wörter mit Unterstrich statt gerahmter Knöpfe
+  if (useCalm()) return <ChoiceLine value={value} options={options} onChange={onChange} label={label} />;
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.grid}>
       {options.map((o) => {

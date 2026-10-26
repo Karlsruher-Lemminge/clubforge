@@ -26,7 +26,10 @@
     },
     "allRead": "All caught up",
     "today": "Today",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "groupTitle": "{count} × {title}",
+    "groupShow": "Show each",
+    "groupHide": "Group"
   },
   "screen": {
     "subtitle": "Highlighted means on. “Default” restores the preset. For each conversation you choose Everything, Mentions only, or Muted inside the conversation.",

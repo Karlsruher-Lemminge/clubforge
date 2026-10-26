@@ -26,7 +26,10 @@
     },
     "allRead": "Alles gelesen",
     "today": "Heute",
-    "yesterday": "Gestern"
+    "yesterday": "Gestern",
+    "groupTitle": "{count} × {title}",
+    "groupShow": "Einzeln zeigen",
+    "groupHide": "Zusammenfassen"
   },
   "screen": {
     "subtitle": "Hervorgehoben ist eingeschaltet. „Standard“ stellt die Voreinstellung wieder her. Pro Unterhaltung stellst du Alles, Nur Erwähnungen oder Stumm in der Unterhaltung ein.",

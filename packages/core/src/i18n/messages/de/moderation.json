@@ -58,6 +58,8 @@
   },
   "all": "Alle",
   "allReasons": "Alle Gründe",
+  "reasonLabel": "Grund",
+  "reasonAll": "alle",
   "loading": "Lade …",
   "emptyOpen": "Keine offenen Meldungen",
   "empty": "Keine Meldungen",

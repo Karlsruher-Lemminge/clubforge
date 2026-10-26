@@ -187,6 +187,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   const [editing, setEditing] = useState<Msg | null>(null);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [shown, setShown] = useState<Record<string, boolean>>({});
+  // „Minimalistisch“: aufgeklappte Folgen von Systemzeilen (Schlüssel: neueste Zeile der Folge)
+  const [systemOpen, setSystemOpen] = useState<Record<string, boolean>>({});
   const [older, setOlder] = useState<Msg[]>([]);
   const [noMoreOlder, setNoMoreOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -564,8 +566,21 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
       const sameDay = !!prev && localDate(prev.created_at) === localDate(m.created_at);
       // Aufeinanderfolgende Nachrichten derselben Person laufen zusammen (nur die erste zeigt Namen und Avatar)
       const grouped = sameDay && prev.author_id === m.author_id && !prev.system_type && !m.system_type && !firstUnread;
+      // „Minimalistisch“: aufeinanderfolgende Systemzeilen eines Tages („selbstlöschend auf 1 Tag“, „ausgeschaltet“) als
+      // eine Zeile mit dem neuesten Stand; die älteren klappt „+ n“ auf. Die Liste ist umgedreht: index − 1 ist neuer.
+      let systemMore = 0;
+      if (calm && m.system_type) {
+        const sys = (k: number) => !!visible[k]?.system_type && localDate(visible[k].created_at) === localDate(m.created_at);
+        let head = index;
+        while (head > 0 && sys(head - 1)) head--;
+        const key = visible[head].id;
+        if (head !== index && !systemOpen[key]) return null;
+        if (head === index && !systemOpen[key]) while (sys(index + systemMore + 1)) systemMore++;
+      }
       return (
         <MessageItem
+          systemMore={systemMore}
+          onSystemMore={systemMore ? () => setSystemOpen((o) => ({ ...o, [m.id]: true })) : undefined}
           m={m}
           mine={mine}
           grouped={grouped}
@@ -580,7 +595,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
         />
       );
     },
-    [visible, me, picker, armed, shown, ctx, attachments, focused],
+    [visible, me, picker, armed, shown, ctx, attachments, focused, calm, systemOpen],
   );
 
   return (
@@ -798,6 +813,9 @@ interface ItemProps {
   /** angesprungen aus der Suche: kurz hervorgehoben */
   focused: boolean;
   ctx: ItemCtx;
+  /** Systemzeile mit weiteren, eingeklappten Systemzeilen davor („Minimalistisch“) */
+  systemMore?: number;
+  onSystemMore?: () => void;
 }
 
 const WATCHED: (keyof Msg)[] = [
@@ -811,7 +829,7 @@ const WATCHED: (keyof Msg)[] = [
  * nur, was sich im Inhalt geändert hat (gemessen: das Neuzeichnen aller Zeilen war der größte Teil der Latenz im Chat).
  */
 const MessageItem = memo(
-  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, atts, focused, ctx }: ItemProps) {
+  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, atts, focused, ctx, systemMore, onSystemMore }: ItemProps) {
     const { t, me, actions: a } = ctx;
     const { t: tr, locale } = useI18n();
     // „Minimalistisch“ (F-DAR-04 AK8): eigene Nachrichten hell getönt mit dunkler Schrift statt in der Vereinsfarbe
@@ -832,6 +850,11 @@ const MessageItem = memo(
         <View testID="system-message" style={styles.divider}>
           <View style={[styles.line, { backgroundColor: t.border }]} />
           <Text style={{ color: t.muted, fontSize: FS.xs, flexShrink: 1, textAlign: 'center' }}>{systemMessageText(m.system_type, m.body, m.author_id === me ? 'Du' : m.display_name, locale)}</Text>
+          {systemMore && onSystemMore ? (
+            <Pressable testID="system-more" accessibilityRole="button" accessibilityLabel={tr('chat.systemMore', { count: systemMore })} onPress={onSystemMore} hitSlop={12} style={{ minHeight: 24, justifyContent: 'center' }}>
+              <Text style={{ color: t.muted, fontSize: FS.xs, fontWeight: '700', textDecorationLine: 'underline' }}>{`+${systemMore}`}</Text>
+            </Pressable>
+          ) : null}
           <View style={[styles.line, { backgroundColor: t.border }]} />
         </View>
       );
@@ -1025,7 +1048,7 @@ const MessageItem = memo(
   },
   (p, n) =>
     p.ctx === n.ctx && p.mine === n.mine && p.grouped === n.grouped && p.dayBreak === n.dayBreak && p.firstUnread === n.firstUnread && p.open === n.open && p.armed === n.armed &&
-    p.revealed === n.revealed && p.atts === n.atts && p.focused === n.focused && WATCHED.every((k) => p.m[k] === n.m[k]),
+    p.revealed === n.revealed && p.atts === n.atts && p.focused === n.focused && p.systemMore === n.systemMore && WATCHED.every((k) => p.m[k] === n.m[k]),
 );
 
 const styles = StyleSheet.create({

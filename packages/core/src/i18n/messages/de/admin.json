@@ -402,6 +402,8 @@
     "subtitle": "Wer hat wann was geändert",
     "span": { "d7": "7 Tage", "d30": "30 Tage", "y1": "1 Jahr", "all": "Alles" },
     "allAreas": "Alle Bereiche",
+    "areaLabel": "Bereich",
+    "areaAll": "alle",
     "more": "Weitere laden",
     "keep": "Einträge werden nach zwei Jahren gelöscht.",
     "area": {

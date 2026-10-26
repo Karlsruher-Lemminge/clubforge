@@ -25,7 +25,9 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useConversation } from '../../src/data';
+import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
+import { ChoiceLine } from '../../src/ui/select-line';
 import { useMe } from '../../src/session';
 import { conversationTitle } from '../../src/ui/chat';
 import { DateField, TimeField } from '../../src/ui/date-field';
@@ -61,6 +63,8 @@ function toOption(o: DateOption) {
 export default function PollNew() {
   const t = useTheme();
   const choice = useChoiceLook();
+  // „Minimalistisch“: Sichtbarkeit und Frist als Wörter mit Unterstrich
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
@@ -94,6 +98,12 @@ export default function PollNew() {
   // „Heute, 22:00“ nur, solange bis dahin noch Zeit zum Abstimmen bleibt
   const todayOffered = todayIso > new Date(Date.now() + 3_600_000).toISOString();
   const twoIso = berlinIso(tomorrow(2), TWO_DAYS_AT);
+  const deadlineOptions: [DeadlineMode, string][] = [
+    ['none', tr('polls.noDeadline')],
+    ...(todayOffered ? ([['today', tr('polls.deadlineToday', { time: fmtTime(todayIso, dl) })]] as [DeadlineMode, string][]) : []),
+    ['two', `${fmtDay(twoIso, dl)}, ${fmtTime(twoIso, dl)}`],
+    ['custom', tr('polls.deadlineCustom')],
+  ];
   const deadline =
     deadlineMode === 'today'
       ? todayIso
@@ -233,26 +243,26 @@ export default function PollNew() {
             ) : null}
 
             <Head t={t}>{tr('polls.resultsVisible')}</Head>
-            <View accessibilityRole="radiogroup" style={styles.grid}>
-              {VISIBILITIES.map((k) => (
-                <Choice key={k} t={t} testID={`poll-new-vis-${k}`} on={visibility === k} onPress={() => setVisibility(k)} style={styles.third}>
-                  <ChoiceLabel t={t} on={visibility === k}>
-                    {tr(`polls.visibility.${k}`)}
-                  </ChoiceLabel>
-                </Choice>
-              ))}
-            </View>
+            {calm ? (
+              <ChoiceLine value={visibility} onChange={setVisibility} options={VISIBILITIES.map((k) => ({ key: k, label: tr(`polls.visibility.${k}`), testID: `poll-new-vis-${k}` }))} />
+            ) : (
+              <View accessibilityRole="radiogroup" style={styles.grid}>
+                {VISIBILITIES.map((k) => (
+                  <Choice key={k} t={t} testID={`poll-new-vis-${k}`} on={visibility === k} onPress={() => setVisibility(k)} style={styles.third}>
+                    <ChoiceLabel t={t} on={visibility === k}>
+                      {tr(`polls.visibility.${k}`)}
+                    </ChoiceLabel>
+                  </Choice>
+                ))}
+              </View>
+            )}
 
             <Head t={t}>{tr('polls.deadlineHead')}</Head>
+            {calm ? (
+              <ChoiceLine value={deadlineMode} onChange={pickDeadline} options={deadlineOptions.map(([k, label]) => ({ key: k, label, testID: `poll-new-deadline-${k}` }))} />
+            ) : (
             <View accessibilityRole="radiogroup" style={styles.grid}>
-              {(
-                [
-                  ['none', tr('polls.noDeadline')],
-                  ...(todayOffered ? ([['today', tr('polls.deadlineToday', { time: fmtTime(todayIso, dl) })]] as const) : []),
-                  ['two', `${fmtDay(twoIso, dl)}, ${fmtTime(twoIso, dl)}`],
-                  ['custom', tr('polls.deadlineCustom')],
-                ] as [DeadlineMode, string][]
-              ).map(([k, label]) => (
+              {deadlineOptions.map(([k, label]) => (
                 <Choice key={k} t={t} testID={`poll-new-deadline-${k}`} on={deadlineMode === k} onPress={() => pickDeadline(k)} style={styles.half}>
                   <ChoiceLabel t={t} on={deadlineMode === k}>
                     {label}
@@ -260,6 +270,7 @@ export default function PollNew() {
                 </Choice>
               ))}
             </View>
+            )}
             {deadlineMode === 'custom' ? (
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
                 <View style={{ flex: 2, minWidth: 170 }}>

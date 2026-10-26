@@ -6,7 +6,7 @@ import { dateLocale, fmtDayLong, fmtTime, localDate, markAllNotificationsRead, m
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms } from '../src/club-config';
@@ -15,7 +15,7 @@ import { useCalm } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { useMe } from '../src/session';
 import { FS } from '../src/ui/fonts';
-import { Bell as BellIcon, CalendarDays, Car, Flag, type IconType, ListChecks, MessageCircle, Newspaper, Users, Wrench } from '../src/ui/icons';
+import { Bell as BellIcon, CalendarDays, Car, ChevronDown, ChevronUp, Flag, type IconType, ListChecks, MessageCircle, Newspaper, Users, Wrench } from '../src/ui/icons';
 import { Button, EmptyState, IconButton, Screen, ScreenHeader, Text } from '../src/ui/kit';
 import { accentText, focusRing, RADIUS, useTheme } from '../src/ui/theme';
 
@@ -93,46 +93,103 @@ export default function Bell() {
             <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted, marginTop: 12, marginBottom: 4 }}>
               {d.label}
             </Text>
-            {d.items.map((n) => {
-              const isUnread = !n.read_at;
-              const Icon = iconOf(n.type);
-              const signal = SIGNAL.has(n.type);
-              return (
-                <Pressable
-                  key={n.id}
-                  testID="notification"
-                  accessibilityRole="button"
-                  onPress={() => {
-                    void markNotificationRead(db, n.id);
-                    if (n.target_url) router.push(n.target_url as never);
-                  }}
-                  style={(s) => [
-                    styles.row,
-                    { backgroundColor: isUnread ? t.surface : 'transparent', borderBottomColor: t.divider },
-                    // „Minimalistisch“ (F-DAR-04 AK7): flache Zeile mit Trennlinie, Ungelesenes nur fett mit dunklem Punkt
-                    calm && styles.rowCalm,
-                    (s as { focused?: boolean }).focused && focusRing(t),
-                    s.pressed && { opacity: 0.8 },
-                  ]}
-                >
-                  <View style={[styles.iconBox, calm ? styles.iconCalm : signal ? { borderWidth: 1, borderColor: t.signal } : { backgroundColor: t.divider }]}>
-                    <Icon size={18} color={signal ? t.signal : calm ? t.muted : accentText(t)} strokeWidth={2} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    <Text style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: isUnread ? (calm ? '900' : '700') : '500', color: t.text }}>{n.title}</Text>
-                    {n.body ? <Text style={{ fontSize: FS.md - 1, lineHeight: 20, color: calm ? t.muted : t.text }}>{n.body}</Text> : null}
-                    <Text style={{ fontSize: FS.sm - 1, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(n.created_at, dl)}</Text>
-                  </View>
-                  {isUnread ? (
-                    <View testID="notification-unread" accessibilityLabel={tr('notify.bell.unread')} style={[styles.dot, { backgroundColor: calm ? t.text : accentText(t) }]} />
-                  ) : null}
-                </Pressable>
-              );
-            })}
+            {(calm ? runs(d.items) : d.items.map((n) => [n])).map((run) =>
+              run.length > 1 ? (
+                <BellGroup key={run[0].id} run={run} render={row} />
+              ) : (
+                row(run[0])
+              ),
+            )}
           </View>
         ))}
       </View>
     </Screen>
+  );
+
+  function row(n: (typeof data)[number]) {
+    const isUnread = !n.read_at;
+    const Icon = iconOf(n.type);
+    const signal = SIGNAL.has(n.type);
+    return (
+      <Pressable
+        key={n.id}
+        testID="notification"
+        accessibilityRole="button"
+        onPress={() => {
+          void markNotificationRead(db, n.id);
+          if (n.target_url) router.push(n.target_url as never);
+        }}
+        style={(s) => [
+          styles.row,
+          { backgroundColor: isUnread ? t.surface : 'transparent', borderBottomColor: t.divider },
+          // „Minimalistisch“ (F-DAR-04 AK7): flache Zeile mit Trennlinie, Ungelesenes nur fett mit dunklem Punkt
+          calm && styles.rowCalm,
+          (s as { focused?: boolean }).focused && focusRing(t),
+          s.pressed && { opacity: 0.8 },
+        ]}
+      >
+        <View style={[styles.iconBox, calm ? styles.iconCalm : signal ? { borderWidth: 1, borderColor: t.signal } : { backgroundColor: t.divider }]}>
+          <Icon size={18} color={signal ? t.signal : calm ? t.muted : accentText(t)} strokeWidth={2} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: isUnread ? (calm ? '900' : '700') : '500', color: t.text }}>{n.title}</Text>
+          {n.body ? <Text style={{ fontSize: FS.md - 1, lineHeight: 20, color: calm ? t.muted : t.text }}>{n.body}</Text> : null}
+          <Text style={{ fontSize: FS.sm - 1, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(n.created_at, dl)}</Text>
+        </View>
+        {isUnread ? (
+          <View testID="notification-unread" accessibilityLabel={tr('notify.bell.unread')} style={[styles.dot, { backgroundColor: calm ? t.text : accentText(t) }]} />
+        ) : null}
+      </Pressable>
+    );
+  }
+}
+
+type BellRow = ReturnType<typeof useNotifications>['data'][number];
+
+/** Aufeinanderfolgende Einträge gleicher Art und gleichen Titels („Neue Meldung“ fünfmal) als eine Gruppe. */
+function runs(items: BellRow[]): BellRow[][] {
+  const out: BellRow[][] = [];
+  for (const n of items) {
+    const last = out[out.length - 1];
+    if (last && last[0].type === n.type && last[0].title === n.title) last.push(n);
+    else out.push([n]);
+  }
+  return out;
+}
+
+/**
+ * „Minimalistisch“: eine Zeile „5 × Neue Meldung“ mit der neuesten Uhrzeit, fett, solange einer ungelesen ist; ein Tipp
+ * klappt die einzelnen Einträge auf (sie markieren beim Öffnen wie sonst als gelesen).
+ */
+function BellGroup({ run, render }: { run: BellRow[]; render: (n: BellRow) => ReactNode }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const [open, setOpen] = useState(false);
+  const Icon = iconOf(run[0].type);
+  const unread = run.some((n) => !n.read_at);
+  return (
+    <View testID="notification-group">
+      <Pressable
+        testID="notification-group-toggle"
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityHint={open ? tr('notify.bell.groupHide') : tr('notify.bell.groupShow')}
+        onPress={() => setOpen((o) => !o)}
+        style={(s) => [styles.row, styles.rowCalm, { borderBottomColor: t.divider }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
+      >
+        <View style={[styles.iconBox, styles.iconCalm]}>
+          <Icon size={18} color={SIGNAL.has(run[0].type) ? t.signal : t.muted} strokeWidth={2} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: unread ? '900' : '500', color: t.text }}>
+            {tr('notify.bell.groupTitle', { count: run.length, title: run[0].title })}
+          </Text>
+          <Text style={{ fontSize: FS.sm - 1, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(run[0].created_at, dateLocale(locale))}</Text>
+        </View>
+        {open ? <ChevronUp size={18} color={t.muted} strokeWidth={2} /> : <ChevronDown size={18} color={t.muted} strokeWidth={2} />}
+      </Pressable>
+      {open ? <View style={{ paddingLeft: 36 }}>{run.map(render)}</View> : null}
+    </View>
   );
 }
 

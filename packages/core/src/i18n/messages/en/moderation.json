@@ -58,6 +58,8 @@
   },
   "all": "All",
   "allReasons": "All reasons",
+  "reasonLabel": "Reason",
+  "reasonAll": "all",
   "loading": "Loading …",
   "emptyOpen": "No open reports",
   "empty": "No reports",

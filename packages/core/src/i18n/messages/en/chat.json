@@ -1,4 +1,8 @@
 {
+  "systemMore": {
+    "one": "Show 1 earlier notice",
+    "other": "Show {count} earlier notices"
+  },
   "newMessage": "New message",
   "filters": {
     "all": "All",

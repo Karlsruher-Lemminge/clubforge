@@ -1,4 +1,8 @@
 {
+  "systemMore": {
+    "one": "1 früheren Hinweis zeigen",
+    "other": "{count} frühere Hinweise zeigen"
+  },
   "newMessage": "Neue Nachricht",
   "filters": {
     "all": "Alle",

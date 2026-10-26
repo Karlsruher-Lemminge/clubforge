@@ -42,7 +42,8 @@ import { occurrenceColor } from '../../src/ui/calm';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
-import { Avatar, Badge, Body, Button, Chip, GroupChips, IconButton, Loading, NavyHeader, RsvpBar, Screen, StatusPill, Tag, Text } from '../../src/ui/kit';
+import { Avatar, Badge, Body, Button, Chip, GroupChips, IconButton, Loading, NavyHeader, RsvpBar, Screen, StatusPill, SwitchRow, Tag, Text } from '../../src/ui/kit';
+import { SelectLine } from '../../src/ui/select-line';
 import { OccurrenceAttachments, OccurrenceRoutes } from '../../src/ui/occurrence-attachments';
 import { PlaceMap } from '../../src/ui/route-map';
 import { RidesSection } from '../../src/ui/rides';
@@ -403,11 +404,40 @@ function SubHeading({ children }: { children: ReactNode }) {
 /** Erinnerung als Chips (F-NOT-04) und, bei Serien, neue Termine verfolgen. */
 function Reminders({ o }: { o: OccurrenceRow }) {
   const { t: tr } = useI18n();
+  // „Minimalistisch“: Erinnerung als eine Zeile „…: 2 Std. ▾“, neue Termine der Serie als Schalter
+  const calm = useCalm();
   const db = usePowerSync();
   const me = useMe();
   const E = useAllTerms().event;
   const reminderDefault = eventDefaultsOf(useClubConfig()).reminder_min;
   const notifyPref = useEventNotificationPref(o.event_id);
+  const reminderLabel = (min: number) => {
+    const label = tr(`calendar.reminder.${min}`);
+    return min === reminderDefault ? tr('calendar.reminderDefault', { label }) : label;
+  };
+  if (calm)
+    return (
+      <View testID="event-notify">
+        <SelectLine
+          testID="event-reminder"
+          label={tr('calendar.detail.reminder')}
+          value={String(notifyPref.reminderMin ?? reminderDefault)}
+          onChange={(k) => {
+            const min = Number(k);
+            void setEventNotificationPref(db, me, o.event_id, { reminderMin: min === reminderDefault ? null : min });
+          }}
+          options={REMINDER_OPTIONS.map((r) => ({ key: String(r.min), label: reminderLabel(r.min), testID: `event-reminder-${r.min}` }))}
+        />
+        {o.rrule ? (
+          <SwitchRow
+            testID="event-notify-new"
+            label={tr('calendar.notifyNew', { other: E.other })}
+            value={notifyPref.notifyNew}
+            onChange={() => void setEventNotificationPref(db, me, o.event_id, { notifyNewOccurrences: !notifyPref.notifyNew })}
+          />
+        ) : null}
+      </View>
+    );
   return (
     <View testID="event-notify" style={{ gap: 8 }}>
       <SubHeading>{tr('calendar.detail.reminder')}</SubHeading>
