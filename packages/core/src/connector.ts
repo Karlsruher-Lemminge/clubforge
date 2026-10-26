@@ -25,24 +25,37 @@ export interface AuthProvider {
   onSessionRevoked(): void;
 }
 
+/** Server nicht da (Wartung, Neustart): zusätzlich wachsende Pause, damit die Geräte ihn nicht im Takt bestürmen */
+const DOWN = new Set([502, 503, 504]);
 /** Vorübergehende Fehler: Command bleibt in der Queue, PowerSync versucht es später erneut. */
 const RETRY = new Set([401, 408, 425, 429]);
 /** 429 mit diesen Codes ist eine fachliche Ablehnung, die Warten in der Queue nicht löst (Tageslimit). */
 const FINAL_429 = new Set(['report_limit']);
 
-/** Command später wiederholen (true) oder als Ergebnis abschließen (false, auch bei Ablehnung). */
-export function shouldRetry(status: number, code: string | null | undefined): boolean {
-  if (status >= 500) return true;
+/**
+ * Wie oft ein Command mit Serverfehler (500 und andere 5xx außer 502–504) versucht wird. Danach gilt er als abgelehnt
+ * (`server_error`): Ein Command, an dem der Server reproduzierbar scheitert, hielte sonst alle späteren in der Queue fest.
+ */
+export const MAX_SERVER_ERRORS = 8;
+/** Code im Ergebnis, wenn ein Command nach `MAX_SERVER_ERRORS` Serverfehlern aufgegeben wird. */
+export const SERVER_ERROR = 'server_error';
+
+/**
+ * Command später wiederholen (true) oder als Ergebnis abschließen (false, auch bei Ablehnung). `failures` zählt die
+ * bisherigen Serverfehler desselben Commands.
+ */
+export function shouldRetry(status: number, code: string | null | undefined, failures = 0): boolean {
+  if (status >= 500) return DOWN.has(status) || failures < MAX_SERVER_ERRORS;
   if (status === 429 && code && FINAL_429.has(code)) return false;
   return RETRY.has(status);
 }
-/** Server nicht da (Wartung, Neustart): zusätzlich wachsende Pause, damit die Geräte ihn nicht im Takt bestürmen */
-const DOWN = new Set([502, 503, 504]);
 const MAX_PAUSE_MS = 60_000;
 
 export class ClubforgeConnector implements PowerSyncBackendConnector {
   /** Fehlversuche in Folge, solange der Server nicht antwortet (502/503/504) */
   private down = 0;
+  /** Serverfehler je Command (Idempotency-Key); nur im Speicher, ein Neustart der App versucht es erneut */
+  private failures = new Map<string, number>();
 
   constructor(private readonly auth: AuthProvider) {}
 
@@ -78,18 +91,22 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
           this.auth.onSessionRevoked();
           throw new Error('session_revoked');
         }
-        if (DOWN.has(res.status)) await this.pause(res.headers.get('Retry-After'));
-        if (shouldRetry(res.status, body?.code)) {
+        const failed = res.status >= 500 && !DOWN.has(res.status) ? (this.failures.get(op.id) ?? 0) + 1 : 0;
+        if (DOWN.has(res.status) || failed) await this.pause(res.headers.get('Retry-After'));
+        if (shouldRetry(res.status, body?.code, failed)) {
+          if (failed) this.failures.set(op.id, failed);
           throw new Error(`Command ${name}: ${res.status}, wird wiederholt`);
         }
         this.down = 0;
+        this.failures.delete(op.id);
         const ok = res.status === 202;
+        const code = ok ? null : res.status >= 500 ? SERVER_ERROR : (body?.code ?? String(res.status));
         await db.writeTransaction(async (w) => {
           const pending = await w.getOptional<{ target_id: string }>('SELECT target_id FROM pending_command WHERE id = ?', [op.id]);
           await w.execute('DELETE FROM pending_command WHERE id = ?', [op.id]);
           await w.execute(
             'INSERT INTO command_result (id, name, target_id, ok, code, detail, result, created_at, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
-            [op.id, name, pending?.target_id ?? null, ok ? 1 : 0, ok ? null : body?.code ?? String(res.status), ok ? null : body?.detail ?? null,
+            [op.id, name, pending?.target_id ?? null, ok ? 1 : 0, code, ok ? null : body?.detail ?? null,
               JSON.stringify(ok ? body?.result ?? null : null), new Date().toISOString()],
           );
         });
