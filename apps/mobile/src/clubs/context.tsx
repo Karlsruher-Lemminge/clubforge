@@ -75,7 +75,8 @@ export async function fetchManifest(host: string): Promise<ClubManifest> {
   if (res.status >= 500) throw new ClubError('unreachable');
   if (!res.ok) throw new ClubError('invalid_manifest');
   const raw: unknown = await res.json().catch(() => null);
-  return parseManifest(raw, APP_VERSION);
+  // Nativ muss das Manifest zum eingegebenen Host passen (API, Rückleitung); im Web ist es derselbe Ursprung
+  return parseManifest(raw, APP_VERSION, Platform.OS === 'web' ? undefined : host);
 }
 
 /**

@@ -35,7 +35,7 @@ interface Stored {
 async function readManifest(host: string): Promise<ClubManifest | null> {
   try {
     const raw = await SecureStore.getItemAsync(manifestKey(host));
-    return raw ? parseManifest(JSON.parse(raw), APP_VERSION) : null;
+    return raw ? parseManifest(JSON.parse(raw), APP_VERSION, host) : null;
   } catch {
     return null; // beschädigt oder für diese App zu neu: beim nächsten Besuch neu laden
   }
