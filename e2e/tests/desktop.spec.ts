@@ -14,6 +14,38 @@ test('Desktop: Wochenansicht und Seitenleiste', async ({ browser }) => {
 });
 
 /**
+ * Monat am Desktop (SPEC-darstellung § 1.2): links die Kalenderwochen, im Tag die ersten Titel. Ein Klick in den Tag
+ * öffnet die Woche mit diesem Tag, die KW ihre Woche; Umfragen stehen unter dem Monat, eine Tagesliste gibt es hier nicht.
+ */
+test('Desktop: Monat führt in die Woche', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
+  await page.getByTestId('mode-month').click();
+  const month = page.getByTestId('month-view');
+  await expect(month).toBeVisible();
+  await expect(month.getByText(/Schwimmtraining/).first()).toBeVisible();
+  await expect(page.getByTestId('month-day-list')).toHaveCount(0);
+  const polls = page.getByTestId('open-polls');
+  if (await polls.count()) expect((await polls.boundingBox())!.y).toBeGreaterThan((await month.boundingBox())!.y);
+
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+  const key = `${today.slice(0, 8)}15`;
+  await page.getByTestId(`month-day-${key}`).click();
+  await expect(page.getByTestId('week-view')).toBeVisible();
+  await expect(page.getByTestId('mode-week')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId(`week-col-${key}`)).toBeVisible();
+
+  await page.getByTestId('mode-month').click();
+  const kw = month.locator('[data-testid^="month-kw-"]').last();
+  const monday = (await kw.getAttribute('data-testid'))!.slice('month-kw-'.length);
+  await kw.click();
+  await expect(page.getByTestId(`week-col-${monday}`)).toBeVisible();
+  // aus der Woche weiter in einen Termin
+  await page.locator('[data-testid^="week-item-"]').first().click();
+  await expect(page.getByTestId('occurrence')).toBeVisible();
+  await ctx.close();
+});
+
+/**
  * „Minimalistisch“ am Desktop (SPEC-darstellung F-DAR-04 AK10): Start in der Liste, die Woche ohne „+“ je Tag, Legende
  * und Tastenhinweis, daneben nur das Monatsblatt; Termine als Flächen. Alles passt ins Fenster.
  */

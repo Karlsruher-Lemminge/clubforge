@@ -3,11 +3,12 @@ import { expect, test } from '@playwright/test';
 import { openApp } from './helpers';
 
 /**
- * Monatsansicht (SPEC-darstellung, früher D4): am Handy über den Knopf im Kopf. Ein Tag mit Terminen zeigt sie unter dem
- * Raster wie die Liste; Blättern ändert den Monat, „Heute“ führt zurück, zurück endet beim frühesten Termin. Aus einem
- * Termin zurück steht derselbe Monat mit dem gewählten Tag da.
+ * Kalender am Handy (SPEC-darstellung § 1.2): „Liste | Kalender“ über den Tagen. Der Kalender ist der Monat; ein Tipp auf
+ * einen Tag klappt ihn auf dessen Woche zu, darunter stehen die Termine dieser Woche wie in der Liste. Zugeklappt blättern
+ * die Pfeile Wochen, aufgeklappt Monate; „Heute“ führt zurück, zurück endet beim frühesten Termin. Aus einem Termin zurück
+ * steht derselbe Stand da.
  */
-test('Kalender: Monatsansicht zeigt die Termine eines Tages und blättert', async ({ browser }) => {
+test('Kalender: Monat klappt auf die Woche zu und blättert', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
   // erster Tag mit Terminen aus der Liste (Tage der Woche ohne Termin stehen dort als „Nichts geplant“)
   await expect(page.locator('[data-testid^="occ-"]').first()).toBeVisible();
@@ -19,8 +20,12 @@ test('Kalender: Monatsansicht zeigt die Termine eines Tages und blättert', asyn
 
   await page.getByTestId('mode-month').click();
   await expect(page.getByTestId('month-view')).toBeVisible();
+  await expect(page.getByTestId('mode-month')).toHaveAttribute('aria-selected', 'true');
   const title = await page.getByTestId('month-title').innerText();
   await expect(page.getByTestId('week-strip')).toHaveCount(0);
+  // aufgeklappt: Raster und schon die Woche darunter, der runde Knopf verdeckt keinen Tag
+  await expect(page.getByTestId('month-fold')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('month-day-list')).toBeVisible();
 
   // der Tag liegt in diesem Raster oder einem der nächsten Monate
   for (let i = 0; i < 3 && !(await page.getByTestId(`month-day-${key}`).isVisible()); i++) await page.getByTestId('month-next').click();
@@ -28,22 +33,40 @@ test('Kalender: Monatsansicht zeigt die Termine eines Tages und blättert', asyn
   // die Zahl der Termine steht im Namen des Tages (Screenreader)
   await expect(cell).toHaveAttribute('aria-label', /, \d+ /);
   await cell.click();
-  await expect(page.getByTestId('month-day-list').locator('[data-testid^="occ-"]').first()).toBeVisible();
+  // zugeklappt: nur noch die Woche des Tages, ihre Termine stehen gleich darunter im Bild
+  await expect(page.getByTestId('month-fold')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('month-kw')).toBeVisible();
+  await expect(page.locator('[data-testid^="month-day-2"]')).toHaveCount(7);
+  const row = page.getByTestId('month-day-list').getByTestId(`day-${key}`).locator('[data-testid^="occ-"]').first();
+  await expect(row).toBeInViewport();
   const month = await page.getByTestId('month-title').innerText();
-  // „Heute“ steht immer da (die Pfeile springen nicht), im laufenden Monat nur gedämpft
-  await expect(page.getByTestId('month-today')).toBeVisible();
-  if (month === title) await expect(page.getByTestId('month-today')).toBeDisabled();
+  const kw = await page.getByTestId('month-kw').innerText();
   // ein Tipp öffnet den Termin wie in der Liste
-  const occ = await page.getByTestId('month-day-list').locator('[data-testid^="occ-"]').first().getAttribute('data-testid');
-  await page.getByTestId(occ!).click();
+  const occ = await row.getAttribute('data-testid');
+  await row.click();
   await expect(page.getByTestId('occurrence')).toBeVisible();
   await page.goBack();
   await expect(page.getByTestId('month-view')).toBeVisible();
   await expect(page.getByTestId('month-title')).toHaveText(month);
+  await expect(page.getByTestId('month-kw')).toHaveText(kw);
   await expect(page.getByTestId('month-day-list').getByTestId(occ!)).toBeVisible();
 
+  // zugeklappt blättern die Pfeile Wochen
+  await page.getByTestId('month-week-next').click();
+  await expect(page.getByTestId('month-kw')).not.toHaveText(kw);
+  await expect(page.getByTestId('month-week-today')).toBeEnabled();
+  await page.getByTestId('month-week-today').click();
+  await expect(page.getByTestId('month-week-today')).toBeDisabled();
+
+  // aufgeklappt Monate
+  await page.getByTestId('month-fold').click();
+  await expect(page.getByTestId('month-kw')).toHaveCount(0);
+  await expect(page.getByTestId('month-title')).toHaveText(title);
+  await expect(page.getByTestId('month-today')).toBeDisabled();
   await page.getByTestId('month-next').click();
   await expect(page.getByTestId('month-title')).not.toHaveText(title);
+  // in einem anderen Monat steht die Woche des ersten Termintags darunter
+  await expect(page.getByTestId('month-day-list')).toBeVisible();
   await page.getByTestId('month-today').click();
   await expect(page.getByTestId('month-title')).toHaveText(title);
   // zurück geht es online bis zum Monat des frühesten Termins (davor holt der Kalender die Termine vom Server, 46-kalender-archiv)

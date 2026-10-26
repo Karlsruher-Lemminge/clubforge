@@ -66,7 +66,8 @@ test('Kalender: ältere Termine kommen online, zum Nachlesen, offline mit Hinwei
     // zurück: derselbe ältere Monat, nicht der laufende
     await page.goBack();
     await expect(page.getByTestId('month-day-list').getByTestId(`occ-${occ}`)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('month-today')).toBeEnabled();
+    // der Monat ist auf die Woche des Termins zugeklappt; „Heute“ führt in die laufende Woche
+    await expect(page.getByTestId('month-week-today')).toBeEnabled();
     await ctx.close();
   } finally {
     await ownerSql('DELETE FROM commitment WHERE occurrence_id = $1', [occ]);

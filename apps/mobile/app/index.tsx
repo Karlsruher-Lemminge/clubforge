@@ -32,7 +32,7 @@ import { useCalm, useDisplay } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { daysBetween, dayParts, untilStart } from '../src/ui/dates';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, ListIcon, Plus } from '../src/ui/icons';
+import { Check, ChevronLeft, ChevronRight, Plus } from '../src/ui/icons';
 import { OpenPolls } from '../src/ui/poll';
 import { RulesPrompt } from '../src/ui/report';
 import { Button, CHROME_TEXT_MAX, EmptyState, GroupChips, IconButton, PrimaryAction, Screen, ScreenHeader, ScreenScroll, Segmented, StatusPill, Tag, Text } from '../src/ui/kit';
@@ -46,7 +46,7 @@ import { PreviewCard, type PreviewRow, PreviewToggle, usePreviews, usePreviewsSh
 import { ExtCards } from '../src/ui/extensions';
 import { useWeekSide, useWidthClass } from '../src/ui/layout';
 import { OnboardingGate } from '../src/ui/onboarding';
-import { accentText, focusRing, RADIUS, statusDot, type Theme, useTheme } from '../src/ui/theme';
+import { accentText, focusRing, onFill, RADIUS, statusDot, type Theme, useTheme } from '../src/ui/theme';
 import { calmFill, CalmDayHead, CalmLine, CalmMark, CalmTile, occurrenceColor } from '../src/ui/calm';
 import { RouteBadge } from '../src/ui/occurrence-attachments';
 import { useRemembered } from '../src/ui/remember';
@@ -135,8 +135,33 @@ export default function Calendar() {
   const month = mode === 'month';
   // Ohne Liste stehen „Dein nächster Start“ und die Wochenleiste nicht da: Woche und Monat zeigen die Tage selbst
   const grid = week || month;
+  // Aus dem Monat in die Woche (Klick auf Tag oder KW): Woche der Wochenansicht vorgeben, den Tag dort hervorheben
+  const [, setWeekOffset] = useRemembered('calendar.week.offset', 0);
+  const [weekFocus, setWeekFocus] = useState<string | null>(null);
+  const changeMode = (m: 'list' | 'week' | 'month') => {
+    setWeekFocus(null);
+    setMode(m);
+  };
+  const openWeek = (key: string) => {
+    setWeekOffset(Math.min(bounds.max, Math.max(bounds.min, daysBetween(weekMonday(range.today, 0), weekMonday(key, 0)) / 7)));
+    setWeekFocus(key);
+    setMode('week');
+  };
   const create = () => router.push('/termin/neu');
   const createLabel = tr('calendar.createOne', { one: E.one });
+  const fill = onFill(t);
+  const filter = (
+    <View testID="calendar-filter" style={{ flexDirection: 'row', flexShrink: 1 }}>
+      <Segmented
+        value={mine ? 'mine' : 'all'}
+        onChange={(k) => setMine(k === 'mine')}
+        options={[
+          { key: 'all', label: tr('calendar.filter.all', { events: E.other }), testID: 'filter-all' },
+          { key: 'mine', label: tr('calendar.filter.mine', { events: E.other }), testID: 'filter-mine' },
+        ]}
+      />
+    </View>
+  );
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <Screen testID="calendar" remember={`calendar.${mode}`} wide={wide && mode !== 'list'}>
@@ -147,7 +172,7 @@ export default function Calendar() {
               <>
                 <Segmented
                   value={mode}
-                  onChange={setMode}
+                  onChange={changeMode}
                   options={[
                     { key: 'list', label: tr('calendar.list'), testID: 'mode-list' },
                     { key: 'week', label: tr('calendar.week'), testID: 'mode-week' },
@@ -156,17 +181,27 @@ export default function Calendar() {
                 />
                 {canCreate ? <PrimaryAction compact={size === 'tablet'} testID="event-new-btn" label={createLabel} onPress={create} /> : null}
               </>
-            ) : (
-              <IconButton
-                testID={month ? 'mode-list' : 'mode-month'}
-                icon={month ? ListIcon : CalendarDays}
-                label={month ? tr('calendar.listView') : tr('calendar.monthView')}
-                onPress={() => setMode(month ? 'list' : 'month')}
-              />
-            )
+            ) : null
           }
         />
         <OnboardingGate>
+          {/* Am Handy „Liste | Kalender“ (der Kalender ist der Monat, der auf eine Woche zuklappt) und darunter der Filter.
+              Ab Tablet steht der Filter in Woche und Monat in deren Titelzeile, damit die Tage höher beginnen */}
+          {wide ? null : (
+            <>
+              <View style={{ flexDirection: 'row' }}>
+                <Segmented
+                  value={month ? 'month' : 'list'}
+                  onChange={changeMode}
+                  options={[
+                    { key: 'list', label: tr('calendar.list'), testID: 'mode-list' },
+                    { key: 'month', label: tr('calendar.calendar'), testID: 'mode-month' },
+                  ]}
+                />
+              </View>
+              <View style={{ flexDirection: 'row', maxWidth: 720 }}>{filter}</View>
+            </>
+          )}
           <RulesPrompt />
           {grid || calm ? null : <NextStart rows={upcoming.data} />}
           {grid || calm ? null : (
@@ -193,26 +228,18 @@ export default function Calendar() {
               }}
             />
           ) : null}
-          {modules.news ? calm ? <CalmNews /> : <NewsStrip /> : null}
-          {/* Der Kalender zeigt nur Termine des Vereins und der eigenen Gruppen: erklären, Beitreten direkt von hier.
-              „Minimalistisch“: Hinweis und Integrationen unter den Tagen, damit oben gleich die Termine stehen (F-DAR-04 AK9) */}
-          {calm || upcoming.isLoading || mine ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
-          {modules.integrations && !calm ? <ExtCards /> : null}
-          {modules.polls && !calm ? <OpenPolls /> : null}
-          <View testID="calendar-filter" style={{ flexDirection: 'row', maxWidth: 720 }}>
-            <Segmented
-              value={mine ? 'mine' : 'all'}
-              onChange={(k) => setMine(k === 'mine')}
-              options={[
-                { key: 'all', label: tr('calendar.filter.all', { events: E.other }), testID: 'filter-all' },
-                { key: 'mine', label: tr('calendar.filter.mine', { events: E.other }), testID: 'filter-mine' },
-              ]}
-            />
-          </View>
+          {/* Woche und Monat (Grundlage der Kalenderansichten): oben nur die wichtige bzw. angeheftete Neuigkeit als eine
+              Zeile, alles andere unter den Tagen, damit der Kalender und die Termine des Tages zuerst zu sehen sind. Die Liste
+              wie bisher; „Minimalistisch“ stellt Hinweis und Integrationen schon dort unter die Tage (F-DAR-04 AK9) */}
+          {modules.news ? grid ? <NewsLead /> : calm ? <CalmNews /> : <NewsStrip /> : null}
+          {grid || calm || upcoming.isLoading || mine ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
+          {modules.integrations && !calm && !grid ? <ExtCards /> : null}
+          {modules.polls && !calm && !grid ? <OpenPolls /> : null}
+          {wide && !grid ? <View style={{ flexDirection: 'row', maxWidth: 720 }}>{filter}</View> : null}
           {month ? (
-            <MonthView previews={showPreviews && !mine} mine={mine} wide={wide} />
+            <MonthView previews={showPreviews && !mine} mine={mine} wide={wide} onWeek={openWeek} filter={wide ? filter : null} />
           ) : week ? (
-            <WeekView previews={showPreviews && !mine} mine={mine} />
+            <WeekView previews={showPreviews && !mine} mine={mine} focus={weekFocus} filter={filter} />
           ) : (
             <>
               <ArchiveNote state={offset === 0 ? 'none' : later.archive} />
@@ -229,15 +256,29 @@ export default function Calendar() {
             </>
           )}
           {previews.data.length && !mine ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
-          {modules.polls && calm ? <OpenPolls line /> : null}
-          {modules.integrations && calm ? <ExtCards /> : null}
-          {calm && !upcoming.isLoading && !mine ? <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} /> : null}
+          {modules.news && grid ? calm ? <CalmNews skipLead /> : <NewsStrip skipLead /> : null}
+          {modules.polls && (calm || grid) ? <OpenPolls line={calm} /> : null}
+          {modules.integrations && (calm || grid) ? <ExtCards /> : null}
+          {(calm || grid) && !upcoming.isLoading && !mine ? <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} /> : null}
           {/* Platz, damit die letzte Zeile über dem schwebenden Knopf steht */}
           {canCreate && !wide ? <View style={{ height: 64 }} /> : null}
         </OnboardingGate>
       </Screen>
       {canCreate && !wide ? (
-        <Button testID="event-new-btn" label={createLabel} icon={Plus} onPress={create} style={{ ...styles.fab, ...(t.shadow as object) }} />
+        month ? (
+          // Im Kalender rund, damit der Knopf keine Tage des Rasters verdeckt
+          <Pressable
+            testID="event-new-btn"
+            accessibilityRole="button"
+            accessibilityLabel={createLabel}
+            onPress={create}
+            style={(s) => [styles.fabRound, { backgroundColor: fill.bg }, t.shadow as object, ...pressed(t)(s as never)]}
+          >
+            <Plus size={26} color={fill.fg} strokeWidth={2.4} />
+          </Pressable>
+        ) : (
+          <Button testID="event-new-btn" label={createLabel} icon={Plus} onPress={create} style={{ ...styles.fab, ...(t.shadow as object) }} />
+        )
       ) : null}
     </View>
   );
@@ -334,7 +375,58 @@ function NextStart({ rows }: { rows: UpcomingRow[] }) {
  * Neuigkeiten als kompakte Zeilen statt Karten: die angeheftete bzw. wichtige oben, dazu die neueste, je eine Zeile zur
  * Neuigkeit, darunter „Alle Neuigkeiten“. Ein Lesestand pro Person fehlt im Datenmodell, darum kein „ungelesen“.
  */
-function NewsStrip() {
+const since = (days: number) => new Date(Date.now() - days * DAY).toISOString();
+
+/** Angeheftete bzw. „Wichtig“ (NEWS_IMPORTANT_DAYS lang): steht über allem, auch über Woche und Monat. */
+function leadOf<N extends { pinned?: unknown; important?: unknown; published_at?: string | null }>(data: N[]): N | undefined {
+  return data.find((n) => n.pinned || (n.important && (n.published_at ?? '') > since(NEWS_IMPORTANT_DAYS)));
+}
+
+/**
+ * Über Woche und Monat nur die angeheftete bzw. wichtige Neuigkeit als eine Zeile (ohne sie nichts); die übrigen stehen
+ * unter den Tagen (`skipLead`).
+ */
+function NewsLead() {
+  const t = useTheme();
+  const calm = useCalm();
+  const { t: tr, locale } = useI18n();
+  const { data } = useNewsHome();
+  const n = leadOf(data);
+  if (!n) return null;
+  const label = n.important ? tr('news.important') : tr('news.pinned');
+  return (
+    <View testID="news-lead" style={calm ? { maxWidth: 720 } : [styles.news, { borderColor: t.border }]}>
+      <Pressable
+        testID={`news-${n.id}`}
+        accessibilityRole="button"
+        onPress={() => router.push(`/neuigkeiten/${n.id}`)}
+        style={(s) => [styles.newsRow, calm && { paddingHorizontal: 0 }, ...pressed(t)(s as never)]}
+      >
+        {calm ? (
+          <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: FS.md - 1, color: t.muted }}>
+            <Text style={{ fontWeight: '700', color: n.important ? t.signal : t.text }}>{label}: </Text>
+            <Text style={{ color: t.text }}>{n.title}</Text>
+          </Text>
+        ) : (
+          <>
+            {n.important ? <StatusPill testID="news-important" label={label} color={t.signal} /> : <Tag testID="news-pinned" tone="muted" label={label} />}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>
+                {n.title}
+              </Text>
+              <Text numberOfLines={1} style={{ fontSize: FS.sm - 1, color: t.muted }}>
+                {newsMeta(n, locale)}
+              </Text>
+            </View>
+          </>
+        )}
+        <ChevronRight size={18} color={t.muted} strokeWidth={2.2} />
+      </Pressable>
+    </View>
+  );
+}
+
+function NewsStrip({ skipLead }: { /** die Zeile über dem Kalender zeigt sie schon (`NewsLead`) */ skipLead?: boolean }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const { data } = useNewsHome();
@@ -363,12 +455,11 @@ function NewsStrip() {
   }
   // Ältere fallen von der Startseite (unter „Alle Neuigkeiten“ bleiben sie): angeheftet solange angeheftet, „Wichtig“
   // NEWS_IMPORTANT_DAYS, sonst NEWS_HOME_DAYS nach dem Veröffentlichen
-  const since = (days: number) => new Date(Date.now() - days * DAY).toISOString();
-  const lead = data.find((n) => n.pinned || (n.important && (n.published_at ?? '') > since(NEWS_IMPORTANT_DAYS)));
+  const lead = leadOf(data);
   const newest = [...data]
     .filter((n) => n !== lead && (n.published_at ?? '') > since(NEWS_HOME_DAYS))
     .sort((a, b) => ((a.published_at ?? '') < (b.published_at ?? '') ? 1 : -1))[0];
-  const rows = [lead, newest].filter((n): n is NonNullable<typeof n> => !!n);
+  const rows = [skipLead ? undefined : lead, newest].filter((n): n is NonNullable<typeof n> => !!n);
   return (
     <View testID="news-home" style={[styles.news, { borderColor: t.border }]}>
       {rows.map((n, i) => (
@@ -399,7 +490,7 @@ function NewsStrip() {
         testID="news-all"
         accessibilityRole="button"
         onPress={() => router.push('/neuigkeiten')}
-        style={(s) => [styles.newsAll, { borderTopColor: t.divider }, ...pressed(t)(s as never)]}
+        style={(s) => [styles.newsAll, { borderTopColor: rows.length ? t.divider : 'transparent' }, ...pressed(t)(s as never)]}
       >
         <Text style={{ flex: 1, fontSize: FS.sm, fontWeight: '700', color: accentText(t) }}>{tr('news.all')}</Text>
         <ChevronRight size={16} color={accentText(t)} strokeWidth={2.2} />
@@ -488,7 +579,20 @@ function ListView({
 }
 
 /** Tagesüberschrift gedämpft und halbfett („Heute, Freitag, 23. Oktober“), darunter die Termine, dann Vorschauen. */
-function DaySection({ dayKey, items, previews, onRef }: { dayKey?: string; items: UpcomingRow[]; previews: PreviewRow[]; onRef?: (v: View | null) => void }) {
+function DaySection({
+  dayKey,
+  items,
+  previews,
+  onRef,
+  selected,
+}: {
+  dayKey?: string;
+  items: UpcomingRow[];
+  previews: PreviewRow[];
+  onRef?: (v: View | null) => void;
+  /** im Kalender des Handys der angetippte Tag */
+  selected?: boolean;
+}) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
@@ -499,7 +603,7 @@ function DaySection({ dayKey, items, previews, onRef }: { dayKey?: string; items
   const empty = !items.length && !previews.length;
   return (
     <View ref={onRef} testID={`day-${localDate(first)}`}>
-      <Text accessibilityRole="header" style={{ marginTop: 12, marginBottom: 2, fontSize: FS.md - 1, fontWeight: '700', color: t.muted }}>
+      <Text accessibilityRole="header" style={{ marginTop: 12, marginBottom: 2, fontSize: FS.md - 1, fontWeight: selected ? '900' : '700', color: selected ? accentText(t) : t.muted }}>
         {head}
       </Text>
       {empty ? (
@@ -746,12 +850,14 @@ function CalmPreview({ p }: { p: PreviewRow }) {
  * Neuigkeiten in der Ansicht „Minimalistisch“: eine Zeile mit der wichtigsten bzw. neuesten, daneben „Alle“. Ohne Neuigkeit nur
  * der Weg zum Schreiben (wer darf) bzw. zur Liste, damit der Weg zu den Neuigkeiten bleibt.
  */
-function CalmNews() {
+function CalmNews({ skipLead }: { skipLead?: boolean }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const { data } = useNewsHome();
+  const { data: all } = useNewsHome();
   const targets = useNewsTargets();
   const canWrite = targets.club || targets.rudel.length > 0;
+  const top = skipLead ? leadOf(all) : undefined;
+  const data = top ? all.filter((n) => n !== top) : all;
   const lead = data.find((n) => n.important || n.pinned) ?? [...data].sort((a, b) => ((a.published_at ?? '') < (b.published_at ?? '') ? 1 : -1))[0];
   if (!lead && !canWrite) return null;
   return (
@@ -801,7 +907,19 @@ function CalmNews() {
  * als Zeile über den Tagen. ← → und T, Wischen mit zwei Fingern; die Spalten gleiten in die Richtung, in die man blättert.
  * Karten tragen die Farbe der Gruppe, die eigene Antwort als Punkt.
  */
-function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
+function WeekView({
+  previews,
+  mine,
+  focus,
+  filter,
+}: {
+  previews: boolean;
+  mine: boolean;
+  /** Tag, über den man aus dem Monat kam */
+  focus: string | null;
+  /** „Alle | Meine“ in der Titelzeile */
+  filter: ReactNode;
+}) {
   const t = useTheme();
   const calm = useCalm();
   const { t: tr, locale } = useI18n();
@@ -852,6 +970,7 @@ function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
               {[tr('calendar.weekNav.kwYear', { week: kw.week, year: kw.year }), when].filter(Boolean).join(', ')}
             </Text>
           </View>
+          {filter}
           <StepNav
             id="week"
             atToday={offset === 0}
@@ -877,6 +996,7 @@ function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
                 style={[
                   calm ? [styles.dayCalm, { borderTopColor: today ? t.text : t.divider }] : [styles.day, { backgroundColor: t.surface, borderColor: t.divider }],
                   today && !calm && { borderTopColor: accentText(t), borderTopWidth: 3 },
+                  key === focus && (calm ? { backgroundColor: t.surface2 } : { borderColor: accentText(t), borderWidth: 2 }),
                   past && { opacity: 0.62 },
                 ]}
               >
@@ -976,11 +1096,26 @@ function WeekView({ previews, mine }: { previews: boolean; mine: boolean }) {
 // ------------------------------------------------------------------------------------------------- Monat
 
 /**
- * Monatsraster (Mo–So) mit Punkten in den Farben der Termine, am Desktop mit den ersten Titeln. Tippen wählt den Tag
- * (zu Beginn heute), darunter stehen seine Termine wie in der Liste. Nach vorn bis +12 Monate (Sync-Fenster, SPEC-v2 § 2.3),
- * zurück online bis zum frühesten Termin (archive.ts). „Meine Termine“ und die Vorschau anderer Gruppen gelten wie in der Woche.
+ * Monatsraster (Mo–So). Nach vorn bis +12 Monate (Sync-Fenster, SPEC-v2 § 2.3), zurück online bis zum frühesten Termin
+ * (archive.ts). „Meine Termine“ und die Vorschau anderer Gruppen gelten wie in der Woche.
+ * Am Handy („Kalender“, SPEC-darstellung § 1.2): kompakte Tage mit Punkten, darunter die Woche des gewählten Tages wie in
+ * der Liste. Ein Tipp auf einen Tag klappt den Monat auf dessen Woche zu, die Pfeile blättern dann Wochen; der Griff klappt
+ * wieder auf. Ab Tablet: links die Kalenderwochen, im Tag die ersten Titel; Tag und KW öffnen die Woche mit diesem Tag.
  */
-function MonthView({ previews, mine, wide }: { previews: boolean; mine: boolean; wide: boolean }) {
+function MonthView({
+  previews,
+  mine,
+  wide,
+  onWeek,
+  filter,
+}: {
+  previews: boolean;
+  mine: boolean;
+  wide: boolean;
+  onWeek: (key: string) => void;
+  /** ab Tablet „Alle | Meine“ in der Titelzeile */
+  filter: ReactNode;
+}) {
   const t = useTheme();
   const calm = useCalm();
   const readable = useDisplay().prefs.readable;
@@ -988,12 +1123,15 @@ function MonthView({ previews, mine, wide }: { previews: boolean; mine: boolean;
   const fmtLocale = dateLocale(locale);
   const terms = useAllTerms();
   const E = terms.event;
+  const scrollTo = useContext(ScreenScroll);
   const todayKey = localDate(new Date().toISOString());
   const thisMonth = todayKey.slice(0, 7);
   const first = calendarStart(todayKey, useEarliestDay()).slice(0, 7);
   const last = localDate(new Date(Date.now() + 365 * DAY).toISOString()).slice(0, 7);
   const [ym, setYm] = useRemembered('calendar.month.ym', thisMonth);
   const [selected, setSelected] = useRemembered<string | null>('calendar.month.day', todayKey);
+  const [folded, setFolded] = useRemembered('calendar.month.folded', false);
+  const fold = !wide && folded;
   const days = useMemo(() => monthGrid(ym), [ym]);
   // Grenzen in Gerätezeit wie die Wochenansicht; ein Tag Rand, damit nichts an der Zeitzone hängen bleibt
   const from = useMemo(() => new Date(new Date(`${days[0]}T00:00:00`).getTime() - DAY).toISOString(), [days]);
@@ -1013,121 +1151,189 @@ function MonthView({ previews, mine, wide }: { previews: boolean; mine: boolean;
     for (const p of others) at(p.start_at).previews.push(p);
     return map;
   }, [data, others]);
+  // Ohne Wahl (anderer Monat als der laufende) der erste Tag mit Terminen, sonst der Erste: unter dem Raster steht immer eine Woche
+  const sel = selected ?? days.find((k) => k.startsWith(ym) && byDay.get(k)?.items.length) ?? `${ym}-01`;
+  const monday = weekMonday(sel, 0);
   const go = (n: number) => {
     const next = addMonths(ym, n);
     setYm(next);
     setSelected(next === thisMonth ? todayKey : null);
   };
-  const chosen = selected ? byDay.get(selected) : undefined;
+  const inRange = (key: string) => monthsBetween(first, key.slice(0, 7)) >= 0 && monthsBetween(key.slice(0, 7), last) >= 0;
+  const stepWeek = (dir: -1 | 0 | 1) => {
+    const k = dir === 0 ? todayKey : addDays(sel, dir * 7);
+    setSelected(k);
+    setYm(k.slice(0, 7));
+  };
+  // Nach dem Zuklappen den Kopf des Monats nach oben holen, wenn er schon aus dem Bild gescrollt war
+  const top = useRef<View>(null);
+  const [jumped, setJumped] = useState(0);
+  useEffect(() => {
+    if (!jumped || !top.current) return;
+    const el = top.current as unknown as { getBoundingClientRect?: () => { top: number } };
+    if (el.getBoundingClientRect && el.getBoundingClientRect().top >= 0) return;
+    scrollTo(top.current);
+  }, [jumped, scrollTo]);
+  const pick = (key: string) => {
+    setSelected(key);
+    setYm(key.slice(0, 7));
+    setFolded(true);
+    setJumped((n) => n + 1);
+  };
   const weekdays = days.slice(0, 7).map((k) => dayParts(`${k}T12:00:00.000Z`, fmtLocale).weekdayShort);
+  const rows = Array.from({ length: days.length / 7 }, (_, w) => days.slice(w * 7, w * 7 + 7)).filter((r) => !fold || r[0] === monday);
+  const week = isoWeek(monday).week;
+
+  const cell = (key: string) => {
+    const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
+    const inMonth = fold || key.slice(0, 7) === ym;
+    const today = key === todayKey;
+    const active = !wide && sel === key;
+    const day = byDay.get(key);
+    const items = (day?.items ?? []).filter((o) => !o.cancelled_at);
+    const count = items.length + (day?.previews.length ?? 0);
+    let label = tr('calendar.home.dayA11y', { weekday: p.weekday, day: p.day, month: p.month });
+    if (today) label = tr('calendar.home.dayA11yToday', { label });
+    if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
+    const fg = today ? (calm ? t.primary : t.onPrimary) : inMonth ? t.text : t.faint;
+    return (
+      <Pressable
+        key={key}
+        testID={`month-day-${key}`}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint={wide ? tr('calendar.opensWeek') : undefined}
+        accessibilityState={{ selected: active }}
+        onPress={() => (wide ? onWeek(key) : pick(key))}
+        style={(s) => [
+          styles.monthDay,
+          wide ? { minHeight: 96 } : styles.monthDayPhone,
+          // „Minimalistisch“: keine Kästen, nur eine Linie über dem Tag; der gewählte Tag leise hinterlegt
+          calm
+            ? [styles.monthDayCalm, wide && { alignItems: 'flex-start' }, { borderTopColor: t.divider, backgroundColor: active ? t.surface2 : 'transparent' }]
+            : { borderColor: active ? accentText(t) : t.divider, backgroundColor: active ? t.surface2 : inMonth ? t.surface : 'transparent' },
+          ...pressed(t)(s as never),
+        ]}
+      >
+        <View style={[styles.monthNum, !wide && styles.monthNumPhone, today && !calm && { backgroundColor: t.primary }]}>
+          <Text style={{ fontSize: FS.sm, fontWeight: today && calm ? '900' : '700', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
+        </View>
+        {wide ? (
+          <View style={{ alignSelf: 'stretch' }}>
+            {/* Die Titel sind kein eigenes Ziel (als 44 px hohe Knöpfe wäre der Monat höher als das Fenster): ein Klick in den
+                Tag öffnet die Woche, dort steht jeder Termin als Knopf */}
+            {items.slice(0, 3).map((o) => {
+              const mark = calm ? calmFill(t, occurrenceColor(o), readable).fill : (occurrenceColors(o)[0] ?? accentText(t));
+              return (
+                <Text key={o.id} numberOfLines={1} style={{ fontSize: FS.xs, lineHeight: 19, paddingHorizontal: 3, color: inMonth ? t.text : t.muted }}>
+                  <Text style={{ fontWeight: '700', color: mark }}>{calm ? '▎' : '■'} </Text>
+                  {`${fmtTime(o.start_at, fmtLocale)} ${o.title}`}
+                </Text>
+              );
+            })}
+            {count > 3 ? <Text style={{ fontSize: FS.xs, color: t.muted, paddingHorizontal: 3 }}>{tr('calendar.moreCount', { count: count - Math.min(3, items.length) })}</Text> : null}
+          </View>
+        ) : calm ? (
+          <View style={styles.bars}>
+            {dayColors(items, t.primary, 4).map((c) => (
+              <View key={c} style={[styles.bar, { backgroundColor: c }]} />
+            ))}
+          </View>
+        ) : (
+          <View style={styles.dots}>
+            {dayColors(items, t.primary, 4).map((c) => (
+              <View key={c} style={[styles.dot, { backgroundColor: c }]} />
+            ))}
+          </View>
+        )}
+      </Pressable>
+    );
+  };
 
   return (
-    <View testID="month-view" style={{ gap: 10, maxWidth: wide ? undefined : 720 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text testID="month-title" accessibilityRole="header" style={{ flex: 1, fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
-          {fmtMonth(ym, fmtLocale)}
-        </Text>
-        <StepNav
-          id="month"
-          atToday={ym === thisMonth}
-          onToday={() => go(monthsBetween(ym, thisMonth))}
-          prev={{ label: tr('calendar.previousMonth'), disabled: monthsBetween(first, ym) <= 0, onPress: () => go(-1) }}
-          next={{ label: tr('calendar.nextMonth'), disabled: monthsBetween(ym, last) <= 0, onPress: () => go(1) }}
-        />
+    <View testID="month-view" style={{ gap: wide ? 10 : 6, maxWidth: wide ? undefined : 720 }}>
+      <View ref={top} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6 }}>
+        <View style={{ flex: 1, minWidth: 160 }}>
+          <Text testID="month-title" accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
+            {fmtMonth(ym, fmtLocale)}
+          </Text>
+          {fold ? (
+            <Text testID="month-kw" style={{ fontSize: FS.sm, color: t.muted }}>
+              {tr('calendar.weekNav.kw', { week })}
+            </Text>
+          ) : null}
+        </View>
+        {filter}
+        {fold ? (
+          <StepNav
+            id="month-week"
+            atToday={monday === weekMonday(todayKey, 0)}
+            onToday={() => stepWeek(0)}
+            prev={{ label: tr('calendar.previousWeek'), disabled: !inRange(addDays(sel, -7)), onPress: () => stepWeek(-1) }}
+            next={{ label: tr('calendar.nextWeek'), disabled: !inRange(addDays(sel, 7)), onPress: () => stepWeek(1) }}
+          />
+        ) : (
+          <StepNav
+            id="month"
+            atToday={ym === thisMonth}
+            onToday={() => go(monthsBetween(ym, thisMonth))}
+            prev={{ label: tr('calendar.previousMonth'), disabled: monthsBetween(first, ym) <= 0, onPress: () => go(-1) }}
+            next={{ label: tr('calendar.nextMonth'), disabled: monthsBetween(ym, last) <= 0, onPress: () => go(1) }}
+          />
+        )}
       </View>
       <ArchiveNote state={range.archive} />
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.monthRow}>
+        {wide ? (
+          <Text style={[styles.kw, { fontSize: FS.xs, fontWeight: '700', color: t.muted, textAlign: 'center' }]}>{tr('calendar.kwShort')}</Text>
+        ) : null}
         {weekdays.map((w) => (
           <Text key={w} style={{ flex: 1, textAlign: 'center', fontSize: FS.xs, fontWeight: '700', color: t.muted }}>
             {w}
           </Text>
         ))}
       </View>
-      {Array.from({ length: days.length / 7 }, (_, w) => (
-        <View key={w} style={styles.monthRow}>
-          {days.slice(w * 7, w * 7 + 7).map((key) => {
-            const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
-            const inMonth = key.slice(0, 7) === ym;
-            const today = key === todayKey;
-            const active = selected === key;
-            const day = byDay.get(key);
-            const items = (day?.items ?? []).filter((o) => !o.cancelled_at);
-            const count = items.length + (day?.previews.length ?? 0);
-            const colors = dayColors(items, t.primary, 4);
-            let label = tr('calendar.home.dayA11y', { weekday: p.weekday, day: p.day, month: p.month });
-            if (today) label = tr('calendar.home.dayA11yToday', { label });
-            if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
-            const fg = today ? (calm ? t.primary : t.onPrimary) : inMonth ? t.text : t.faint;
-            return (
-              <Pressable
-                key={key}
-                testID={`month-day-${key}`}
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityState={{ selected: active }}
-                onPress={() => setSelected(key)}
-                style={(s) => [
-                  styles.monthDay,
-                  { minHeight: wide ? 96 : 52 },
-                  // „Minimalistisch“: keine Kästen, nur eine Linie über dem Tag; der gewählte Tag leise hinterlegt
-                  calm
-                    ? [styles.monthDayCalm, wide && { alignItems: 'flex-start' }, { borderTopColor: t.divider, backgroundColor: active ? t.surface2 : 'transparent' }]
-                    : { borderColor: active ? accentText(t) : t.divider, backgroundColor: active ? t.surface2 : inMonth ? t.surface : 'transparent' },
-                  ...pressed(t)(s as never),
-                ]}
-              >
-                <View style={[styles.monthNum, today && !calm && { backgroundColor: t.primary }]}>
-                  <Text style={{ fontSize: FS.sm, fontWeight: today && calm ? '900' : '700', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
-                </View>
-                {wide && calm ? (
-                  <View style={{ gap: 3, alignSelf: 'stretch' }}>
-                    {items.slice(0, 3).map((o) => (
-                      <View key={o.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                        <View style={[styles.monthBar, { backgroundColor: calmFill(t, occurrenceColor(o), readable).fill }]} />
-                        <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.xs, color: inMonth ? t.text : t.muted }}>
-                          {`${fmtTime(o.start_at, fmtLocale)} ${o.title}`}
-                        </Text>
-                      </View>
-                    ))}
-                    {count > 3 ? <Text style={{ fontSize: FS.xs, color: t.muted }}>{tr('calendar.moreCount', { count: count - Math.min(3, items.length) })}</Text> : null}
-                  </View>
-                ) : calm ? (
-                  <View style={styles.bars}>
-                    {colors.map((c) => (
-                      <View key={c} style={[styles.bar, { backgroundColor: c }]} />
-                    ))}
-                  </View>
-                ) : wide ? (
-                  <View style={{ gap: 2, alignSelf: 'stretch' }}>
-                    {items.slice(0, 3).map((o) => (
-                      <Text key={o.id} numberOfLines={1} style={{ fontSize: FS.xs, color: inMonth ? t.text : t.muted }}>
-                        <Text style={{ fontWeight: '700', color: occurrenceColors(o)[0] ?? accentText(t) }}>■ </Text>
-                        {`${fmtTime(o.start_at, fmtLocale)} ${o.title}`}
-                      </Text>
-                    ))}
-                    {count > 3 ? <Text style={{ fontSize: FS.xs, color: t.muted }}>{tr('calendar.moreCount', { count: count - Math.min(3, items.length) })}</Text> : null}
-                  </View>
-                ) : (
-                  <View style={styles.dots}>
-                    {colors.map((c) => (
-                      <View key={c} style={[styles.dot, { backgroundColor: c }]} />
-                    ))}
-                  </View>
-                )}
-              </Pressable>
-            );
-          })}
+      {rows.map((r) => (
+        <View key={r[0]} style={styles.monthRow}>
+          {wide ? (
+            <Pressable
+              testID={`month-kw-${r[0]}`}
+              accessibilityRole="button"
+              accessibilityLabel={tr('calendar.openWeek', { week: isoWeek(r[0]).week })}
+              onPress={() => onWeek(r[0])}
+              style={(s) => [styles.kw, styles.kwCell, (s as { hovered?: boolean }).hovered && { backgroundColor: t.surface2 }, ...pressed(t)(s as never)]}
+            >
+              <Text style={{ fontSize: FS.xs, color: calm ? t.faint : t.muted, fontVariant: ['tabular-nums'] }}>{isoWeek(r[0]).week}</Text>
+            </Pressable>
+          ) : null}
+          {r.map(cell)}
         </View>
       ))}
-      {selected ? (
-        <View testID="month-day-list" style={{ maxWidth: 720, width: '100%' }}>
-          {chosen && (chosen.items.length || chosen.previews.length) ? (
-            <DaySection items={chosen.items} previews={chosen.previews} />
-          ) : (
-            <EmptyState>{mine ? tr('calendar.filter.emptyMineDay') : tr('calendar.home.emptyDay', { none: terms.event.none.nom })}</EmptyState>
-          )}
-        </View>
-      ) : null}
+      {wide ? null : (
+        <>
+          <Pressable
+            testID="month-fold"
+            accessibilityRole="button"
+            accessibilityState={{ expanded: !fold }}
+            aria-expanded={!fold}
+            accessibilityLabel={fold ? tr('calendar.showMonth') : tr('calendar.showWeek')}
+            onPress={() => setFolded(!fold)}
+            style={(s) => [styles.grab, ...pressed(t)(s as never)]}
+          >
+            <View style={[styles.grabBar, { backgroundColor: calm ? t.divider : t.border }]} />
+            <Text style={{ fontSize: FS.xs, fontWeight: '700', color: t.muted }}>{fold ? tr('calendar.month') : tr('calendar.week')}</Text>
+          </Pressable>
+          <View testID="month-day-list" style={{ maxWidth: 720, width: '100%' }}>
+            {calm ? (
+              <CalmDays days={Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((k) => [k, byDay.get(k) ?? { items: [], previews: [] }])} />
+            ) : (
+              Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((k) => (
+                <DaySection key={k} dayKey={k} items={byDay.get(k)?.items ?? []} previews={byDay.get(k)?.previews ?? []} selected={k === sel} />
+              ))
+            )}
+          </View>
+        </>
+      )}
     </View>
   );
 }
@@ -1175,8 +1381,15 @@ const styles = StyleSheet.create({
   monthRow: { flexDirection: 'row', gap: 3 },
   monthDay: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: RADIUS, padding: 4, gap: 4, alignItems: 'center' },
   monthDayCalm: { borderWidth: 0, borderTopWidth: 1, borderRadius: 0, paddingTop: 6 },
-  monthBar: { width: 4, height: 12, borderRadius: 2 },
   bars: { gap: 2, alignItems: 'center' },
   bar: { width: 14, height: 3, borderRadius: 1.5 },
   monthNum: { minWidth: 26, height: 26, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
+  // Handy: 44 hoch statt fast quadratisch, damit unter fünf Wochen noch Termine stehen
+  monthDayPhone: { minHeight: 44, paddingVertical: 3, gap: 3, justifyContent: 'center' },
+  monthNumPhone: { height: 24 },
+  kw: { width: 44, flexShrink: 0 },
+  kwCell: { alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS },
+  grab: { minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  grabBar: { width: 36, height: 4, borderRadius: 2 },
+  fabRound: { position: 'absolute', right: 16, bottom: 16, width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', elevation: 6 },
 });
