@@ -420,7 +420,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     setLoadingOlder(true);
     try {
       const q = `before=${encodeURIComponent(oldest.created_at)}&before_id=${oldest.id}&limit=50`;
-      const res = await auth.apiGet<{ messages: HistoryMessage[]; has_more: boolean }>(`/api/v1/conversations/${conversationId}/messages?${q}`);
+      const res = await auth.apiGet<{ messages: HistoryMessage[]; has_more: boolean }>(`/api/v1/conversations/${encodeURIComponent(conversationId)}/messages?${q}`);
       setOlder((cur) => [...cur, ...res.messages.map(fromServer)]);
       setNoMoreOlder(!res.has_more);
       setOlderFailed(false);
@@ -463,7 +463,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
             q.set('before', cursor.created_at);
             q.set('before_id', cursor.id);
           }
-          const res = await auth.apiGet<{ messages: HistoryMessage[]; has_more: boolean; reached?: boolean }>(`/api/v1/conversations/${conversationId}/messages?${q}`);
+          const res = await auth.apiGet<{ messages: HistoryMessage[]; has_more: boolean; reached?: boolean }>(`/api/v1/conversations/${encodeURIComponent(conversationId)}/messages?${q}`);
           if (!live) return;
           const page = res.messages.map(fromServer);
           setOlder((cur) => [...cur, ...page]);
