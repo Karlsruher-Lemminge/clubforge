@@ -86,6 +86,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const wipe = useCallback(
     async (reason?: Msg) => {
       await release(true);
+      clubsRef.current.rememberMember(clubRef.current.host, null);
       setState({ status: 'anonymous', reason });
     },
     [release],
@@ -131,8 +132,10 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       const token = await auth.restore().catch((e: unknown) => (known ? undefined : Promise.reject(e)));
       if (cancelled || token === undefined) return; // Netzfehler mit lokalen Daten: weiter offline
       if (!token) {
-        // Kein Token im Schlüsselbund: ohne Löschen schließen (bei beendeter Sitzung hat `wipe` das schon getan)
-        await release(false);
+        // Keine Sitzung (mehr): Waren lokale Daten einer Person offen, gehören sie niemandem mehr und werden gelöscht
+        // (nativ hat `wipe` das bei beendeter Sitzung schon getan; im Web fehlt dann z. B. nur das Cookie)
+        await release(!!known);
+        if (known) clubsRef.current.rememberMember(clubRef.current.host, null);
         setState((s) => (s.status === 'anonymous' ? s : { status: 'anonymous' }));
       } else if (token.member_id !== known) {
         await release(false);
