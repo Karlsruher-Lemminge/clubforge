@@ -24,7 +24,7 @@ import jwt
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from . import keys
@@ -71,18 +71,40 @@ def jwk_client() -> jwt.PyJWKClient:
     return _jwk_client
 
 
-def verify_id_token(id_token: str, audience: str, nonce: str | None) -> dict:
+ID_TOKEN_MAX_AGE_S = 600  # native Anmeldung: ID-Token höchstens 10 min alt (Einlösen direkt nach dem Login)
+ID_TOKEN_LEEWAY_S = 60  # Uhrabweichung zwischen Zitadel und API
+
+
+def verify_id_token(id_token: str, audience: str, nonce: str | None, max_age_s: int | None = None) -> dict:
     try:
         key = jwk_client().get_signing_key_from_jwt(id_token)
         claims = jwt.decode(
             id_token, key.key, algorithms=["RS256", "ES256", "EdDSA"], audience=audience,
-            issuer=oidc()["issuer"], options={"require": ["exp", "iat", "sub"]},
+            issuer=oidc()["issuer"], options={"require": ["exp", "iat", "sub"]}, leeway=ID_TOKEN_LEEWAY_S,
         )
     except jwt.PyJWTError as e:
         raise Problem(401, "invalid_id_token", str(e)) from None
-    if nonce is not None and claims.get("nonce") != nonce:
+    if nonce is not None and not secrets.compare_digest(str(claims.get("nonce", "")).encode(), nonce.encode()):
         raise Problem(401, "invalid_id_token", "nonce passt nicht")
+    if max_age_s is not None and not isinstance(claims["iat"], int | float):
+        raise Problem(401, "invalid_id_token", "iat fehlt")
+    if max_age_s is not None and claims["iat"] < time.time() - max_age_s - ID_TOKEN_LEEWAY_S:
+        raise Problem(401, "invalid_id_token", "ID-Token zu alt")
     return claims
+
+
+def use_id_token_once(id_token: str, claims: dict) -> None:
+    """Ein ID-Token wird nur einmal gegen eine Sitzung getauscht (Review G1/B2): die Nonce stammt vom Client und
+    beweist dem Server nichts, ein abgegriffenes Token wäre sonst bis zu seinem Ablauf beliebig oft einlösbar.
+    Gespeichert wird nur der Hash, bis das Token ohnehin abläuft."""
+    expires = datetime.fromtimestamp(float(claims["exp"]) + ID_TOKEN_LEEWAY_S, UTC)
+    with tx() as conn:
+        conn.execute(text("DELETE FROM id_token_use WHERE expires_at < now()"))
+        used = conn.execute(text("""INSERT INTO id_token_use (token_hash, expires_at) VALUES (:h, :e)
+                                    ON CONFLICT (token_hash) DO NOTHING"""),
+                            {"h": _hash(id_token), "e": expires}).rowcount
+    if not used:
+        raise Problem(401, "token_reused", "Diese Anmeldung wurde schon verwendet. Bitte melde dich erneut an.")
 
 
 # ---------------------------------------------------------------- Sitzungen
@@ -183,7 +205,9 @@ def _load_session(raw: str, rotate: bool) -> tuple[Principal, str | None]:
             fail = Problem(401, "invalid_session")
         elif s.revoked_at is not None:
             fail = Problem(401, "session_revoked", s.revoked_reason or "")
-        elif rotate and s.prev_token_hash == h:
+        elif rotate and s.token_hash != h:
+            # Ein verbrauchtes Secret (auch älter als eine Rotation) zeigt ein kopiertes Refresh-Token: Sitzung beenden.
+            # Die Sitzungs-ID allein kennt nur, wer ein Token dieser Sitzung hatte.
             revoke_reason = "token_reuse"
         elif s.token_hash != h:
             fail = Problem(401, "invalid_session")
@@ -221,7 +245,8 @@ def session_active(sid: UUID) -> bool:
         return bool(conn.execute(
             text("""SELECT 1 FROM session s JOIN member m ON m.id = s.member_id
                     WHERE s.id = :id AND s.revoked_at IS NULL AND m.status = 'active'
-                      AND m.app_blocked_at IS NULL"""), {"id": sid}
+                      AND m.app_blocked_at IS NULL AND s.expires_at > now() AND s.max_expires_at > now()"""),
+            {"id": sid}
         ).first())
 
 
@@ -286,7 +311,9 @@ def _b64(b: bytes) -> str:
 
 
 def _fernet() -> Fernet:
-    return Fernet(settings.secret_key.encode())
+    """Eigener Schlüssel für das Login-Cookie (abgeleitet aus CF_SECRET_KEY): das einzige Chiffrat, das beim Client
+    liegt, soll nicht mit dem Schlüssel der gespeicherten Geheimnisse (iCal, gcal, Webhooks) entstehen."""
+    return Fernet(keys.derived_fernet_key("oidc-cookie"))
 
 
 def _local_path(path: str) -> bool:
@@ -375,7 +402,7 @@ def _finish_login(request: Request, code: str, state: str, error: str) -> Respon
         flow = json.loads(_fernet().decrypt(request.cookies.get(OIDC_COOKIE, "").encode(), ttl=600))
     except (InvalidToken, ValueError):
         raise Problem(400, "invalid_state", "Login-Vorgang abgelaufen") from None
-    if not secrets.compare_digest(flow["s"], state):
+    if not secrets.compare_digest(str(flow["s"]).encode(), state.encode()):
         raise Problem(400, "invalid_state")
     web = oidc()["web"]
     r = httpx.post(
@@ -407,17 +434,22 @@ class TokenOut(BaseModel):
 
 
 @router.get("/token")
-def token(p: CurrentPrincipal) -> TokenOut:
+def token(request: Request, authorization: Annotated[str | None, Header()] = None) -> TokenOut:
+    """Access-Token für die Web-App, nur über das Sitzungs-Cookie. Mit einem Bearer-Token ließe sich sonst aus einem
+    abgegriffenen Access-Token eine endlose Kette neuer machen (die App erneuert über /refresh)."""
+    if authorization and authorization.lower().startswith("bearer "):
+        raise Problem(403, "cookie_required", "Neue Zugangstoken gibt es nur mit der Sitzung im Browser")
+    p = current(request, authorization=None, x_cf_csrf=None)
     t, exp = issue_access_token(p)
     return TokenOut(token=t, expires_at=exp, member_id=str(p.member_id), endpoint=settings.sync_url)
 
 
 class NativeSessionIn(BaseModel):
-    id_token: str
-    nonce: str
-    device_name: str | None = None
-    platform: str | None = None
-    app_version: str | None = None
+    id_token: str = Field(max_length=16384)
+    nonce: str = Field(max_length=256)
+    device_name: str | None = Field(default=None, max_length=200)
+    platform: str | None = Field(default=None, max_length=40)
+    app_version: str | None = Field(default=None, max_length=40)
 
 
 class NativeSessionOut(TokenOut):
@@ -426,7 +458,8 @@ class NativeSessionOut(TokenOut):
 
 @router.post("/native/session")
 def native_session(body: NativeSessionIn) -> NativeSessionOut:
-    claims = verify_id_token(body.id_token, oidc()["native"]["client_id"], body.nonce)
+    claims = verify_id_token(body.id_token, oidc()["native"]["client_id"], body.nonce, max_age_s=ID_TOKEN_MAX_AGE_S)
+    use_id_token_once(body.id_token, claims)
     member_id = match_member(claims)
     sid, raw = create_session(member_id, "native", body.device_name, body.platform, body.app_version)
     t, exp = issue_access_token(Principal(member_id, sid))

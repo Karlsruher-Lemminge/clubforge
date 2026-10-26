@@ -266,5 +266,9 @@
   "Verweis nach außen": "external reference",
   "lat und lon nur zusammen angeben": "give lat and lon together",
   "Zeitraum mit Zeitzone angeben": "Give the period with a time zone",
-  "Zeitraum ungültig: höchstens 62 Tage und nicht in der Zukunft": "Invalid period: at most 62 days and not in the future"
+  "Zeitraum ungültig: höchstens 62 Tage und nicht in der Zukunft": "Invalid period: at most 62 days and not in the future",
+  "Diese Anmeldung wurde schon verwendet. Bitte melde dich erneut an.": "This sign-in has already been used. Please sign in again.",
+  "Neue Zugangstoken gibt es nur mit der Sitzung im Browser": "New access tokens are only issued for the browser session",
+  "ID-Token zu alt": "ID token is too old",
+  "iat fehlt": "iat is missing"
 }
