@@ -429,12 +429,13 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
     with tx(p.member_id) as conn:
         _admin(conn, p.member_id)
         pattern = f"%{q.strip().lower()}%"
-        total = conn.execute(text("""SELECT count(*) FROM member
-                                     WHERE lower(display_name) LIKE :q OR lower(coalesce(email, '')) LIKE :q"""),
+        # E-Mail und Sperrgrund nur über cf_member_private (Spaltenrechte auf member, Migration 0043)
+        total = conn.execute(text("""SELECT count(*) FROM member m LEFT JOIN cf_member_private() pv ON pv.id = m.id
+                                     WHERE lower(m.display_name) LIKE :q OR lower(coalesce(pv.email, '')) LIKE :q"""),
                              {"q": pattern}).scalar()
         rows = conn.execute(
-            text("""SELECT m.id, m.display_name, m.email, m.status, m.is_club_admin, m.app_blocked_at,
-                           m.app_blocked_reason,
+            text("""SELECT m.id, m.display_name, pv.email, m.status, m.is_club_admin, m.app_blocked_at,
+                           pv.app_blocked_reason,
                            coalesce((SELECT jsonb_agg(jsonb_build_object('id', b.id, 'reason', b.reason,
                                                                          'report_id', b.report_id,
                                                                          'created_at', b.created_at)
@@ -449,8 +450,8 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
                            ARRAY(SELECT g.name FROM rudel_membership x JOIN rudel g ON g.id = x.rudel_id
                                  WHERE x.member_id = m.id AND g.kind <> 'all_members' AND g.archived_at IS NULL
                                  ORDER BY g.name) AS rudel
-                    FROM member m
-                    WHERE lower(m.display_name) LIKE :q OR lower(coalesce(m.email, '')) LIKE :q
+                    FROM member m LEFT JOIN cf_member_private() pv ON pv.id = m.id
+                    WHERE lower(m.display_name) LIKE :q OR lower(coalesce(pv.email, '')) LIKE :q
                     ORDER BY m.status <> 'active', lower(m.display_name), m.id
                     LIMIT :n OFFSET :o"""),
             {"q": pattern, "n": limit, "o": max(0, offset)}).mappings().all()

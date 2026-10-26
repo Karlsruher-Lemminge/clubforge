@@ -640,7 +640,7 @@ def test_second_identity_by_address_is_rejected(owner, cleanup_login):
     assert match_member({"sub": known, "email": addr, "email_verified": True}) == mid  # die bekannte geht weiter
 
 
-def test_api_cannot_write_member_email_or_override(api_engine):
+def test_api_cannot_write_member_email_or_override(api_engine, owner):
     with api_engine.begin() as c:
         c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
         # Adressen nur die eigenen (Login läuft über cf_match_member), Override und Konflikte nur Admins
@@ -653,7 +653,8 @@ def test_api_cannot_write_member_email_or_override(api_engine):
         assert c.execute(text("SELECT count(DISTINCT member_id) FROM member_email")).scalar() > 100
     with api_engine.begin() as c:  # ohne Kontext (wie beim Login) nichts, die Zuordnung geht nur über die Funktion
         assert c.execute(text("SELECT count(*) FROM member_email")).scalar() == 0
-        addr = c.execute(text("SELECT email FROM member WHERE id = :m"), {"m": MIA}).scalar()
+        with owner.connect() as o:  # member.email liest die API nicht (Spaltenrechte, Migration 0043)
+            addr = o.execute(text("SELECT email FROM member WHERE id = :m"), {"m": MIA}).scalar()
         assert [r.id for r in c.execute(text("SELECT * FROM cf_match_member('unbekannt', :e)"), {"e": addr})] == [MIA]
     for sql in ("INSERT INTO member_email (id, member_id, email_normalized, source, priority) "
                 "VALUES (gen_random_uuid(), :m, 'x@example.org', 'manual', 9)",

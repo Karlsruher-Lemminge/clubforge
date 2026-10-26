@@ -73,3 +73,65 @@ def test_powersync_streams_call_no_database_function():
     """Wenn das je nötig wird: gezielt GRANT EXECUTE an cf_powersync in der Migration."""
     rules = SYNC_CONFIG.read_text()
     assert not re.findall(r"\bcf_\w+\s*\(", rules)
+
+
+# Positivliste (Migration 0043): Was cf_api ausführen darf, brauchen Policies oder die API. Eine neue DEFINER-Funktion
+# bekommt cf_api über die Default Privileges automatisch; dann hier eintragen oder in der Migration entziehen.
+API_MAY_EXECUTE = {
+    "cf_admin_member_roles()", "cf_audit(uuid,uuid,text,text,uuid,uuid,jsonb,jsonb,text)",
+    "cf_blocked_by_any(uuid,uuid[])", "cf_club_asset(text)", "cf_club_settings()", "cf_consent_log_admin(uuid)",
+    "cf_conversation_readers(uuid)", "cf_default_grants(uuid)", "cf_delete_club_role(uuid)",
+    "cf_drop_attachments(text,uuid[],interval)", "cf_export_file(uuid)", "cf_ext_delete_namespace(text)",
+    "cf_ext_namespaces()", "cf_has_capability(uuid,uuid,text)", "cf_i_am_club_admin()", "cf_integration_login(text)",
+    "cf_integration_may_write(text)", "cf_integration_members()",
+    "cf_integration_notices(timestamp with time zone)",
+    "cf_integration_occurrences(timestamp with time zone,timestamp with time zone)",
+    "cf_integration_owner_ok(text,uuid)", "cf_is_club_admin()", "cf_is_rudel_member(uuid,uuid)",
+    "cf_match_member(text,text)", "cf_member_private(uuid[])", "cf_moderate_attachment(uuid)",
+    "cf_moderate_message(uuid,text)", "cf_moderate_news(uuid)", "cf_moderate_profile(uuid)",
+    "cf_my_admin_rudel_ids()", "cf_my_conversation_ids()", "cf_my_report_info(uuid)", "cf_my_rudel_ids()",
+    "cf_news_audience(text,uuid[])", "cf_note_login_rejection(text,text,text,uuid[])", "cf_occurrence_counts(uuid)",
+    "cf_participant_visible_occurrence_ids()", "cf_passenger_visible_ride_ids()", "cf_poll_recount(uuid)",
+    "cf_promote_waitlist(uuid,integer,boolean)", "cf_push_subscribe(uuid,text,text,text,text,text)",
+    "cf_remove_attachment(uuid)", "cf_report_scope(uuid,uuid)", "cf_report_threshold(text,uuid,integer)",
+    "cf_reported_attachments(uuid)", "cf_reported_message(uuid)", "cf_reported_message_edits(uuid)",
+    "cf_reported_news(uuid)", "cf_reported_profile(uuid)", "cf_reviews(text,uuid,uuid)", "cf_ride_people(uuid)",
+    "cf_semantic_candidates(text,vector,integer)", "cf_set_app_access(uuid,boolean,text)",
+    "cf_set_member_roles(uuid,uuid[])", "cf_visible_event_ids()", "cf_visible_news_ids()",
+    "cf_visible_occurrence_ids()",
+}
+# Der Worker braucht mindestens diese (Zustellung, Glocke, Ablauf von Nachrichten, Terminvorschau)
+WORKER_NEEDS = {"cf_conversation_readers(uuid)", "cf_occurrence_counts(uuid)", "cf_club_settings()",
+                "cf_integration_login(text)", "cf_before_message_expiry(uuid[])", "cf_refresh_event_preview(uuid[])"}
+
+
+def _may(c, role: str, definer: list) -> set[str]:
+    return {r.fn for r in definer
+            if c.execute(text("SELECT has_function_privilege(:r, :o, 'EXECUTE')"), {"r": role, "o": r.oid}).scalar()}
+
+
+def test_api_executes_only_the_positive_list(owner, definer):
+    with owner.connect() as c:
+        api, worker = _may(c, "cf_api", definer), _may(c, "cf_worker", definer)
+    assert api == API_MAY_EXECUTE, (sorted(api - API_MAY_EXECUTE), sorted(API_MAY_EXECUTE - api))
+    assert WORKER_NEEDS <= worker, sorted(WORKER_NEEDS - worker)
+
+
+def test_trigger_functions_need_no_execute(owner):
+    """Trigger feuern ohne EXECUTE-Recht der handelnden Rolle; aufrufen kann sie weder die API noch der Worker."""
+    with owner.connect() as c:
+        bad = c.execute(text(f"""SELECT d.fn FROM ({DEFINER}) d JOIN pg_proc p ON p.oid = d.oid
+                                 WHERE p.prorettype = 'trigger'::regtype
+                                   AND (has_function_privilege('cf_api', d.oid, 'EXECUTE')
+                                        OR has_function_privilege('cf_worker', d.oid, 'EXECUTE'))""")).scalars().all()
+    assert bad == []
+
+
+def test_definer_search_path_ends_with_pg_temp(owner, definer):
+    """Eine temporäre Tabelle gleichen Namens überdeckt in DEFINER-Funktionen nichts (pg_temp zuletzt, 0043)."""
+    with owner.connect() as c:
+        configs = {r.fn: c.execute(text("SELECT coalesce(proconfig, '{}') FROM pg_proc WHERE oid = :o"),
+                                   {"o": r.oid}).scalar() for r in definer}
+    bad = [fn for fn, cfg in configs.items()
+           if not any(s.replace(" ", "") == "search_path=public,pg_temp" for s in cfg)]
+    assert bad == []

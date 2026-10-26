@@ -121,8 +121,9 @@ def admin_deletion_requests(p: CurrentPrincipal, status: Literal["open", "all"] 
         _admin(conn, p)
         rows = conn.execute(text("""
             SELECT d.*, m.display_name, m.first_name, m.last_name, m.status AS member_status, m.deactivated_at,
-                   m.anonymized_at, m.external_id
+                   m.anonymized_at, pv.external_id
             FROM deletion_request d JOIN member m ON m.id = d.member_id
+            LEFT JOIN cf_member_private() pv ON pv.id = m.id
             WHERE :all OR d.status = 'open' ORDER BY (d.status = 'open') DESC, d.created_at DESC LIMIT 200"""),
             {"all": status == "all"}).all()
     return {"requests": [{
