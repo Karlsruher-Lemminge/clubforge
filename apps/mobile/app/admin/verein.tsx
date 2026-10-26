@@ -128,7 +128,8 @@ export default function AdminClub() {
   return (
     <AdminPage testID="admin-club" title={tr('admin.club.title')} subtitle={tr('admin.club.subtitle')} action={a}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
-        <View style={{ flexGrow: 1, flexBasis: 420, minWidth: 0 }}>
+        {/* flexShrink: Bei react-native-web schrumpft nichts von selbst; die Grundbreite 420 ragte am Handy über den Rand */}
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 420, minWidth: 0 }}>
           <Section title={tr('admin.club.colors')} testID="brand-form">
             <View style={{ gap: 12 }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
@@ -176,7 +177,7 @@ export default function AdminClub() {
             </View>
           </Section>
         </View>
-        <View style={{ flexGrow: 1, flexBasis: 300, minWidth: 0 }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 300, minWidth: 0 }}>
           <Section title={tr('admin.club.preview')} testID="brand-preview">
             <View style={{ gap: 12 }}>
               {scheme !== 'light' ? <Preview theme={dark} font={font} testID="brand-preview-dark" /> : null}
