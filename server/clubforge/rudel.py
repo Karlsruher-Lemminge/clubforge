@@ -135,6 +135,13 @@ def _require_club_admin(conn: Connection, actor: UUID) -> None:
         raise Problem(403, "forbidden", "Nur Vereins-Admins dürfen das")
 
 
+def _lock_admins(conn: Connection, rudel_id: UUID) -> None:
+    """Austreten, Entfernen und Herabstufen nacheinander: sonst sehen zwei gleichzeitige beide noch eine zweite Admin
+    und das Rudel bleibt ohne (F-RUD-03 AK2). Advisory Lock statt FOR UPDATE: die Zeile sperren dürfen unter RLS nicht
+    alle, die austreten."""
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('rudel_admins'), hashtext(:r))"), {"r": str(rudel_id)})
+
+
 def _admin_count(conn: Connection, rudel_id: UUID) -> int:
     return conn.execute(text("SELECT count(*) FROM rudel_membership WHERE rudel_id = :r AND role = 'admin'"),
                         {"r": rudel_id}).scalar_one()
@@ -190,6 +197,7 @@ def rudel_join(conn: Connection, actor: UUID, cmd: RudelRef) -> dict:
 
 def rudel_leave(conn: Connection, actor: UUID, cmd: RudelRef) -> dict:
     r = _rudel(conn, cmd.rudel_id)
+    _lock_admins(conn, r.id)
     ms = _membership(conn, r.id, actor)
     if ms is None:
         return {"status": "not_member"}
@@ -255,6 +263,7 @@ def rudel_add_member(conn: Connection, actor: UUID, cmd: MemberAdd) -> dict:
 
 def rudel_remove_member(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
     r = _rudel(conn, cmd.rudel_id)
+    _lock_admins(conn, r.id)
     _require_admin(conn, actor, r.id)
     ms = _membership(conn, r.id, cmd.member_id)
     if ms is None:
@@ -271,6 +280,7 @@ def rudel_remove_member(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
 
 def rudel_set_role(conn: Connection, actor: UUID, cmd: SetRole) -> dict:
     r = _rudel(conn, cmd.rudel_id)
+    _lock_admins(conn, r.id)
     _require_admin(conn, actor, r.id)
     _require_open(r)
     ms = _membership(conn, r.id, cmd.member_id)

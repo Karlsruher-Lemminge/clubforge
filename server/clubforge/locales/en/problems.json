@@ -276,5 +276,15 @@
   "Zu viele abgelehnte Uploads, bitte später noch einmal versuchen": "Too many rejected uploads, please try again later",
   "Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen": "Too many files are being processed right now, please try again in a moment",
   "Das Bild ist zu groß": "The image is too large",
-  "Ungültige Längenangabe": "Invalid length"
+  "Ungültige Längenangabe": "Invalid length",
+  "Die Wiederholung ergibt keinen Termin": "The repeat rule produces no event",
+  "Das Datum liegt außerhalb des erlaubten Bereichs": "The date is outside the allowed range",
+  "Für diese Zielgruppe darfst du keine Termine anlegen": "You may not create events for this audience",
+  "Idempotency-Key muss eine UUIDv7 sein": "Idempotency-Key must be a UUIDv7",
+  "Texte dürfen keine Steuerzeichen enthalten": "Texts must not contain control characters",
+  "Dieser Schlüssel wurde schon für eine andere Änderung verwendet": "This key was already used for a different change",
+  "Die Änderung passt nicht zu vorhandenen Daten": "The change conflicts with existing data",
+  "Für diese Person lässt sich hier keine Zusage setzen": "You cannot set an RSVP for this person here",
+  "Als Reaktion geht nur ein Emoji": "A reaction must be a single emoji",
+  "Zusagen lassen sich nur für Tag und Uhrzeit der gewählten Option übernehmen": "RSVPs can only be taken over for the day and time of the chosen option"
 }

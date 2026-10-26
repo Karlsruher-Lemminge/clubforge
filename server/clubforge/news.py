@@ -20,8 +20,9 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import Connection, text
 
-from . import authz
+from . import authz, conduct
 from .auth import CurrentPrincipal
+from .chats import Emoji
 from .config import settings
 from .db import engine, tx
 from .errors import Problem, say
@@ -99,7 +100,7 @@ class NewsRef(BaseModel):
 
 class NewsReactionSet(BaseModel):
     news_post_id: UUID
-    emoji: str = Field(min_length=1, max_length=16)
+    emoji: Emoji
     on: bool
 
 
@@ -199,6 +200,7 @@ def news_create(conn: Connection, actor: UUID, cmd: NewsCreate) -> dict:
         raise Problem(409, "conflict", "ID bereits vergeben")
     if not can_post(conn, actor, cmd.audience, cmd.rudel_ids):
         raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
+    conduct.check_can_write_in(conn, actor, cmd.rudel_ids)  # Schreibsperre, Verhaltensregeln (F-CHAT-08 AK10)
     if cmd.important and cmd.publish != "draft":
         _check_important(conn, actor, cmd.audience, cmd.rudel_ids, cmd.confirm_recipients)
     elif cmd.important and not may_send_important(conn, actor):
@@ -220,6 +222,7 @@ def news_update(conn: Connection, actor: UUID, cmd: NewsUpdate) -> dict:
     _not_moderated(post)
     if not can_post(conn, actor, cmd.audience, cmd.rudel_ids):
         raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
+    conduct.check_can_write_in(conn, actor, cmd.rudel_ids)
     if post.published:
         if cmd.publish is not None:
             raise Problem(409, "already_published", "Die Neuigkeit ist schon veröffentlicht")
@@ -264,6 +267,7 @@ def news_publish(conn: Connection, actor: UUID, cmd: NewsPublish) -> dict:
     rudel_ids = _rudel_ids(conn, post.id)
     if not can_post(conn, actor, post.audience, rudel_ids):
         raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
+    conduct.check_can_write_in(conn, actor, rudel_ids)
     if post.important:
         _check_important(conn, actor, post.audience, rudel_ids, cmd.confirm_recipients)
     mode: PublishMode = "now" if cmd.publish_at is None else "scheduled"

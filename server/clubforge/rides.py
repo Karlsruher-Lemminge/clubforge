@@ -23,6 +23,7 @@ from uuid import UUID
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from sqlalchemy import Connection, text
 
+from . import conduct
 from .authz import db_is_blocked_by_any
 from .errors import Problem
 from .ids import stable
@@ -153,6 +154,8 @@ def ride_offer(conn: Connection, actor: UUID, cmd: RideOffer) -> dict:
     if occ.end_at < datetime.now(UTC):
         raise Problem(409, "occurrence_past", "Der Termin ist schon vorbei")
     _check_free(conn, actor, occ.id)
+    # Treffpunkt und Notiz lesen alle, die den Termin sehen: Schreibsperre und Verhaltensregeln (F-CHAT-08 AK10)
+    conduct.check_can_write(conn, actor, conduct.occurrence_rudel(conn, occ.id))
     conn.execute(text("""INSERT INTO ride (id, occurrence_id, driver_id, depart_at, meeting_point, place_id, seats,
                                            note, return_at)
                          VALUES (:id, :o, :d, :dep, :mp, :pl, :s, :n, :ret)"""),
@@ -177,6 +180,8 @@ def ride_update(conn: Connection, actor: UUID, cmd: RideUpdate) -> dict:
     changed = sorted(f for f, v in values.items() if getattr(current, f) != v)
     if not changed:
         return {"changed": []}
+    if {"meeting_point", "note"} & set(changed):
+        conduct.check_can_write(conn, actor, conduct.occurrence_rudel(conn, ride.occurrence_id))
     sets = ", ".join(f"{f} = :{f}" for f in changed)
     conn.execute(text(f"UPDATE ride SET {sets}, updated_at = now() WHERE id = :r"),
                  {**{f: values[f] for f in changed}, "r": ride.id})

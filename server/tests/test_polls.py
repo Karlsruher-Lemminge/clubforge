@@ -8,6 +8,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import text
@@ -522,6 +523,11 @@ def test_reminder_hangs_on_message_and_has_no_preview_with_ttl(client, owner):
 # ---------------------------------------------------------------- Terminfindung
 
 
+def wall(at: datetime) -> str:
+    """Wandzeit der Option in Europe/Berlin: übernommene Zusagen gelten nur für deren Beginn."""
+    return at.astimezone(ZoneInfo("Europe/Berlin")).strftime("%Y-%m-%dT%H:%M:00")
+
+
 def test_scheduling_creates_event_with_commitments(client, owner, rudel, channel):
     day = (datetime.now(UTC) + timedelta(days=20)).replace(hour=16, minute=0, second=0, microsecond=0)
     opts = [{"id": str(uuid7()), "starts_at": (day + timedelta(days=i)).isoformat()} for i in range(2)]
@@ -532,7 +538,7 @@ def test_scheduling_creates_event_with_commitments(client, owner, rudel, channel
     assert counts(owner, pid)[0][o1] == {"yes": 2, "maybe": 1, "no": 0}
     eid = uuid7()
     EVENTS.append(eid)
-    event = {"id": str(eid), "title": "Pytest-Terminfindung", "local_start": day.strftime("%Y-%m-%dT18:00:00"),
+    event = {"id": str(eid), "title": "Pytest-Terminfindung", "local_start": wall(day),
              "duration_min": 90, "visibility": "rudel", "rudel_ids": [str(rudel)]}
     payload = {"poll_id": str(pid), "option_id": str(o1), "commit_yes": True, "event": event}
     assert code(cmd(client, MIA, "poll.create_event", payload)) == "forbidden"  # nur die anlegende Person
@@ -563,7 +569,7 @@ def test_scheduling_skips_voters_who_cannot_see_the_event(client, owner, rudel):
         ok(vote(client, m, pid, o1, answers=("yes",)))
     eid = uuid7()
     EVENTS.append(eid)
-    event = {"id": str(eid), "title": "Pytest-Termin für das Rudel", "local_start": day.strftime("%Y-%m-%dT18:00:00"),
+    event = {"id": str(eid), "title": "Pytest-Termin für das Rudel", "local_start": wall(day),
              "duration_min": 60, "visibility": "rudel", "rudel_ids": [str(rudel)]}
     res = ok(cmd(client, TOM, "poll.create_event", {"poll_id": str(pid), "option_id": str(o1), "commit_yes": True,
                                                     "event": event}))

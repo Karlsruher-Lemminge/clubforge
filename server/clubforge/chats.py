@@ -8,12 +8,13 @@ Die Prüfungen für Schreiben, Sperren und Blockieren machen die Handler hier se
 """
 
 import json
+import unicodedata
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
@@ -31,6 +32,24 @@ router = APIRouter(prefix="/api/v1")
 MAX_DM = 10  # F-CHAT-06: 2–10 Personen
 MENTION_ALL = "*"
 TTL_DAYS = (1, 7, 30, 90, 365)  # F-CHAT-09 AK1
+KEYCAP = "\u20e3"  # Tastenkappe (\u20e3 hinter 0-9, # oder *)
+
+
+def _emoji(v: str) -> str:
+    """Eine Reaktion ist ein Emoji (auch mit Hautton, Variante, ZWJ-Folge oder Flagge), kein Text: keine Buchstaben,
+    Ziffern, ASCII-Zeichen oder Leerraum; Ziffern und # * nur als Tastenkappe (1️⃣)."""
+    keycap = KEYCAP in v
+    if not keycap and not any(unicodedata.category(c) == "So" for c in v):
+        raise ValueError("Als Reaktion geht nur ein Emoji")
+    for c in v:
+        cat = unicodedata.category(c)
+        if cat[0] in "LZ" or cat in ("Cc", "Cs", "Co", "Cn") or (
+                (ord(c) < 128 or cat[0] == "N") and not (keycap and (c.isdigit() or c in "#*"))):
+            raise ValueError("Als Reaktion geht nur ein Emoji")
+    return v
+
+
+Emoji = Annotated[str, Field(min_length=1, max_length=16), AfterValidator(_emoji)]
 
 
 def event_chat_id(occurrence_id: UUID) -> UUID:
@@ -310,6 +329,7 @@ def _news_chat(conn: Connection, actor: UUID, conversation_id: UUID, news_post_i
 
 def _ride_chat(conn: Connection, actor: UUID, conversation_id: UUID, ride_id: UUID):
     """Fahrt-Chat entsteht mit der ersten Nachricht (F-RIDE-04 AK1); anlegen dürfen ihn nur Beteiligte der Fahrt."""
+    club_config.require_module(conn, "rides")  # vor dem Anlegen (poll.create, set_message_ttl legen ihn auch an)
     if conversation_id != ride_chat_id(ride_id):
         raise Problem(422, "invalid_command", "conversation_id passt nicht zur Fahrt")
     if not conn.execute(text("SELECT 1 FROM ride WHERE id = :r"), {"r": ride_id}).first():
@@ -409,7 +429,10 @@ def message_edit(conn: Connection, actor: UUID, cmd: MessageEdit) -> dict:
             text("SELECT 1 FROM attachment WHERE owner_type = 'message' AND owner_id = :m"), {"m": cmd.id}).first():
         raise Problem(422, "invalid_command", "Die Nachricht ist leer")
     conv = _need_conversation(conn, m.conversation_id)
-    conduct.check_can_write(conn, actor, conduct_rudel(conv))  # Schreibsperre gilt auch fürs Bearbeiten (M1)
+    club_config.require_conversation(conn, conv.kind)
+    # Dieselben Bedingungen wie beim Schreiben (gesperrtes Thema, archiviertes Rudel, Kanalrecht, ausgestiegen,
+    # Blockade, Kommentare aus), dazu Schreibsperre und Verhaltensregeln (M1)
+    _check_can_post(conn, actor, conv)
     sets, params = "body = :b, edited_at = now(), updated_at = now()", {"b": cmd.body, "m": cmd.id}
     if cmd.mention_ids is not None or cmd.mention_all is not None:
         mentions = _mentions(conn, actor, conv, cmd.mention_ids or [], bool(cmd.mention_all))
@@ -445,6 +468,7 @@ def topic_create(conn: Connection, actor: UUID, cmd: TopicCreate) -> dict:
     if not authz.db_has_capability(conn, actor, cmd.rudel_id, "TOPIC_CREATE"):
         raise Problem(403, "forbidden", say_group("detail.topic_create_restricted",
                                                   "Themen anlegen dürfen in {this.dat} nur bestimmte Personen"))
+    conduct.check_can_write(conn, actor, cmd.rudel_id)
     existing = conn.execute(text("SELECT created_by FROM conversation WHERE id = :c"), {"c": cmd.id}).one_or_none()
     if existing is not None:
         if existing.created_by != actor:
@@ -476,6 +500,9 @@ def conversation_update(conn: Connection, actor: UUID, cmd: ConversationUpdate) 
             raise Problem(409, "rudel_archived", say_group("detail.group_archived", "{^the.nom} ist archiviert"))
     else:
         raise Problem(422, "invalid_command", "Diese Unterhaltung lässt sich nicht ändern")
+    club_config.require_conversation(conn, conv.kind)
+    if "subject" in fields:  # den Titel lesen alle Beteiligten
+        conduct.check_can_write(conn, actor, conduct_rudel(conv))
     values = {f: getattr(cmd, f) for f in fields}
     if any(v is None for v in values.values()):
         raise Problem(422, "invalid_command", "Wert darf nicht leer sein")
@@ -510,6 +537,7 @@ def set_message_ttl(conn: Connection, actor: UUID, cmd: SetMessageTtl) -> dict:
     conv = _conversation(conn, cmd.conversation_id)
     if conv is None:
         conv = _lazy_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id, cmd.ride_id)
+    club_config.require_conversation(conn, conv.kind)
     if not _can_set_ttl(conn, actor, conv):
         raise Problem(403, "forbidden", "Selbstlöschende Nachrichten darfst du hier nicht einstellen")
     if conv.kind in ("channel", "topic") and _rudel_archived(conn, conv.rudel_id):

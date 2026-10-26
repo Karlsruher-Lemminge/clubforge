@@ -38,6 +38,12 @@ def world(owner):
             RUDEL[key] = rid
             c.execute(text("""INSERT INTO rudel (id, name, slug, visibility) VALUES (:id, :n, :s, 'private')"""),
                       {"id": rid, "n": f"Pytest Profil {key} {suffix}", "s": f"pytest-profil-{key}-{suffix}"})
+        # Profiltext und Anzeigename lesen andere: ohne bestätigte Verhaltensregeln abgelehnt (conduct.check_can_write)
+        version = c.execute(text("SELECT version FROM club_rules")).scalar_one_or_none()
+        if version is not None:
+            for mid in TEST_MEMBERS.values():
+                c.execute(text("INSERT INTO rules_acceptance (id, member_id, rules_version) VALUES (:id, :m, :v)"),
+                          {"id": uuid7(), "m": mid, "v": version})
         alle = c.execute(text("SELECT id FROM rudel WHERE kind = 'all_members' LIMIT 1")).scalar_one()
         for who, rid in (("a", RUDEL["r1"]), ("b", RUDEL["r1"]), ("c", RUDEL["r2"]), ("a", alle), ("b", alle),
                          ("c", alle)):
@@ -52,6 +58,7 @@ def world(owner):
         for sql in (
             "DELETE FROM member_profile_field WHERE member_id = ANY(:ids)",
             "DELETE FROM consent_log WHERE member_id = ANY(:ids)",
+            "DELETE FROM rules_acceptance WHERE member_id = ANY(:ids)",
             "DELETE FROM rudel_membership WHERE member_id = ANY(:ids)",
             "DELETE FROM sync_member_rudel_field WHERE member_id = ANY(:ids) OR rudel_id = ANY(:rudel)",
             "DELETE FROM sync_member_public WHERE id = ANY(:ids)",

@@ -4,6 +4,7 @@ Im Spike: commitment.set, reaction.set; Rudel-Commands in rudel.py, Unterhaltung
 """
 
 import json
+import logging
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
@@ -13,9 +14,9 @@ from fastapi import APIRouter, Body, Header
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from sqlalchemy import Connection, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 
-from . import authz, club_config, notify_cmds
+from . import authz, club_config, conduct, notify_cmds
 from . import chats as chat_cmds
 from . import club_admin as club_admin_cmds
 from . import events as event_cmds
@@ -36,6 +37,7 @@ from .ids import stable, uuid7
 from .outbox import emit
 
 router = APIRouter(prefix="/api/v1/commands")
+log = logging.getLogger("clubforge.commands")
 
 COMMITMENT_RETENTION = timedelta(days=730)  # § 10.4: Zusagen 24 Monate nach dem Termin (lifecycle.retention)
 # Protokoll der Commands (SPEC-v2 § 2.5): die volle Antwort braucht nur, wer bald danach wiederholt; danach bleiben
@@ -72,7 +74,7 @@ class CommitmentSet(BaseModel):
 
 class ReactionSet(BaseModel):
     message_id: UUID
-    emoji: str = Field(min_length=1, max_length=16)
+    emoji: chat_cmds.Emoji
     on: bool
 
 
@@ -105,6 +107,18 @@ def _promote_waitlist(conn: Connection, occ_id: UUID, capacity: int | None, acto
     return promoted
 
 
+def _in_audience(conn: Connection, member_id: UUID, occ_id: UUID) -> bool:
+    """Aktiv und in der Zielgruppe des Termins (Verein, Ziel-Rudel, Eingeladene) oder schon mit einer Zusage dabei."""
+    return bool(conn.execute(text("""
+        SELECT 1 FROM member m JOIN occurrence o ON o.id = :o
+        WHERE m.id = :m AND m.status = 'active'
+          AND (o.aud_club OR o.aud_members ? CAST(:m AS text)
+               OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(o.aud_rudel) r
+                          WHERE cf_is_rudel_member(:m, CAST(r AS uuid)))
+               OR EXISTS (SELECT 1 FROM commitment c WHERE c.occurrence_id = o.id AND c.member_id = :m))"""),
+        {"m": member_id, "o": occ_id}).first())
+
+
 def guest_id(occurrence_id: UUID, host_id: UUID, i: int) -> UUID:
     """Gäste haben feste Plätze je Zusage: Gerät und Server erzeugen dieselbe ID (packages/core: guestId)."""
     return stable("commitment_guest", occurrence_id, host_id, str(i))
@@ -131,6 +145,9 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
     if target != actor and not (authz.db_is_responsible(conn, actor, occ.event_id)
                                 or authz.db_is_occurrence_responsible(conn, actor, occ.id)):
         raise Problem(403, "forbidden", "Nur Verantwortliche dürfen für andere zusagen")
+    if target != actor and not _in_audience(conn, target, occ.id):
+        # Die Zusage machte den Termin über aud_always für die Person sichtbar (wie poll.create_event)
+        raise Problem(422, "not_in_audience", "Für diese Person lässt sich hier keine Zusage setzen")
     if occ.cancelled_at is not None:
         raise Problem(409, "occurrence_cancelled", "Der Termin ist abgesagt")
     if cmd.status == "maybe" and not occ.allow_maybe:
@@ -147,9 +164,12 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
     if after_deadline and target == actor and not (cmd.status == "declined" and occ.allow_decline_after_deadline):
         raise Problem(409, "rsvp_closed", "Die Anmeldefrist ist abgelaufen")
 
-    prev = conn.execute(text("""SELECT id, status, waitlist_pos FROM commitment
+    prev = conn.execute(text("""SELECT id, status, waitlist_pos, comment FROM commitment
                                 WHERE occurrence_id = :o AND member_id = :m"""),
                         {"o": cmd.occurrence_id, "m": target}).one_or_none()
+    if (cmd.comment or "").strip() and (prev is None or prev.comment != cmd.comment):
+        # Der Kommentar steht in der Teilnehmerliste: neuer Text nur ohne Schreibsperre (F-CHAT-08 AK10)
+        conduct.check_can_write(conn, actor, conduct.occurrence_rudel(conn, occ.id))
     old_guests = [(g.name, g.note) for g in conn.execute(
         text("SELECT name, note FROM commitment_guest WHERE commitment_id = :c ORDER BY pos"),
         {"c": prev.id}).all()] if prev else []
@@ -239,9 +259,13 @@ def commitment_outcome(conn: Connection, actor: UUID, cmd: CommitmentSet, key: U
 
 
 def reaction_set(conn: Connection, actor: UUID, cmd: ReactionSet) -> dict:
-    if not conn.execute(text("SELECT 1 FROM message WHERE id = :id AND deleted_at IS NULL"),
-                        {"id": cmd.message_id}).first():  # RLS: nur sichtbare Nachrichten
+    msg = conn.execute(text("SELECT conversation_id FROM message WHERE id = :id AND deleted_at IS NULL"),
+                       {"id": cmd.message_id}).one_or_none()  # RLS: nur sichtbare Nachrichten
+    if msg is None:
         raise Problem(404, "not_found", "Nachricht nicht gefunden")
+    kind = conn.execute(text("SELECT kind FROM conversation WHERE id = :c"), {"c": msg.conversation_id}).scalar()
+    if kind is not None:
+        club_config.require_conversation(conn, kind)  # Direktnachrichten, Kommentare, Fahrt-Chats: Modulschalter
     rid = stable("reaction", cmd.message_id, actor, cmd.emoji)
     if cmd.on:
         # Höchstens eine Reaktion pro Person (Migration 0031): eine andere ersetzt die bisherige; der zuletzt
@@ -312,20 +336,42 @@ OUTCOME_HOOKS: dict[str, Callable[..., None]] = {
 }
 
 
+def _has_nul(value: object) -> bool:
+    """NUL-Bytes nimmt Postgres in Text nicht an (DataError); vorher ablehnen statt mit 500 zu scheitern."""
+    if isinstance(value, str):
+        return "\x00" in value
+    if isinstance(value, dict):
+        return any(_has_nul(k) or _has_nul(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(_has_nul(v) for v in value)
+    return False
+
+
 def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID) -> tuple[int, dict]:
     if name not in HANDLERS:
         raise Problem(404, "unknown_command", name)
+    # Gerät und App erzeugen den Schlüssel als UUIDv7 (Zeitstempel für die Schlüsselfrist, housekeeping)
+    if idempotency_key.version != 7:
+        raise Problem(422, "invalid_key", "Idempotency-Key muss eine UUIDv7 sein")
     model, handler = HANDLERS[name]
+    if _has_nul(payload):
+        raise Problem(422, "invalid_command", "Texte dürfen keine Steuerzeichen enthalten")
     try:
         cmd = model.model_validate(payload)
     except ValidationError as e:
         raise Problem(422, "invalid_command", readable(e.errors(include_url=False))[:500]) from None
+    except (OverflowError, ValueError):  # Zahl oder Datum außerhalb jedes Bereichs, aus einem Validator durchgereicht
+        raise Problem(422, "invalid_command", readable([])) from None
     for attempt in range(3):
         try:
             with tx(actor) as conn:
-                done = conn.execute(text("SELECT status_code, result FROM command_log WHERE id = :id"),
+                done = conn.execute(text("SELECT member_id, name, status_code, result FROM command_log WHERE id = :id"),
                                     {"id": idempotency_key}).one_or_none()
                 if done is not None:
+                    # Die Antwort gehört der Person und dem Command, die den Schlüssel zuerst benutzt haben
+                    if done.member_id != actor or done.name != name:
+                        raise Problem(409, "idempotency_conflict",
+                                      "Dieser Schlüssel wurde schon für eine andere Änderung verwendet")
                     return done.status_code, done.result
                 created = _key_time(idempotency_key)
                 if created is not None and created < datetime.now(UTC) - key_retention():
@@ -345,7 +391,14 @@ def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID) -> tuple[i
                     problem, (status, result) = p, (p.status, p.body())
                 except IntegrityError as e:
                     savepoint.rollback()
-                    status, result = 409, Problem(409, "conflict", str(e.orig)[:200]).body()
+                    # Die Meldung der Datenbank nennt Constraints und Werte (auch, ob eine fremde ID existiert)
+                    log.info("Command %s: Konflikt in der Datenbank: %s", name, e.orig)
+                    status, result = 409, Problem(409, "conflict",
+                                                  "Die Änderung passt nicht zu vorhandenen Daten").body()
+                except (DataError, OverflowError) as e:
+                    savepoint.rollback()
+                    log.info("Command %s: ungültiger Wert: %s", name, e)
+                    status, result = 422, Problem(422, "invalid_command", readable([])).body()
                 if hook := OUTCOME_HOOKS.get(name):
                     hook(conn, actor, cmd, idempotency_key, result if status == 202 else None, problem)
                 result = json.loads(json.dumps(result, default=str))
