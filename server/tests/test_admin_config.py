@@ -31,7 +31,7 @@ from .test_chats import cmd, code, ok, one
 
 ADA, TOM, MIA = PERSONAS["ada"], PERSONAS["tom"], PERSONAS["mia"]
 PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
-       b"\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x35\x81\x84\x00\x00\x00\x00IEND\xaeB`\x82")
+       b"\x00\x00\x00\rIDATx\x9cc````\x00\x00\x00\x05\x00\x01\xa5\xf6E@\x00\x00\x00\x00IEND\xaeB`\x82")
 MIGRATIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
 TOUCHED = ("brand", "terms", "modules", "notify_defaults", "event_defaults", "legal")
 
@@ -405,9 +405,11 @@ def test_logo_upload_and_delivery(client, owner):
     r = client.post("/api/v1/admin/assets", content=PNG, headers=auth(ADA))
     assert r.status_code == 201, r.text
     sha = r.json()["sha256"]
-    assert sha == hashlib.sha256(PNG).hexdigest() and r.json()["content_type"] == "image/png"
+    assert r.json()["content_type"] == "image/png"
     got = client.get(f"/api/v1/branding/{sha}")
-    assert got.status_code == 200 and got.content == PNG and got.headers["content-type"] == "image/png"
+    # neu kodiert (keine angehängten Fremdinhalte), der Name ist der Inhalt
+    assert got.status_code == 200 and got.content.startswith(b"\x89PNG") and got.headers["content-type"] == "image/png"
+    assert sha == hashlib.sha256(got.content).hexdigest()
     assert "immutable" in got.headers["cache-control"] and got.headers["x-content-type-options"] == "nosniff"
     ok(setc(client, ADA, "brand", {"logo": sha, "favicon": sha}))
     assert client.get("/.well-known/clubforge.json").json()["club"]["logo"].endswith(f"/api/v1/branding/{sha}")
