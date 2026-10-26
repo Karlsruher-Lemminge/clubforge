@@ -24,6 +24,8 @@ const LOGIN_CODES = [
   'invalid_id_token',
   'app_blocked',
   'server_unavailable',
+  'token_reused',
+  'cookie_required',
 ] as const;
 
 export function loginError(code?: string | null): LoginError {
