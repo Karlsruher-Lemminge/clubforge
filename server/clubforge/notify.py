@@ -176,7 +176,8 @@ def create_reminders(conn: Connection, now: datetime, only: list[UUID] | None = 
     rows = conn.execute(
         text("""SELECT o.id AS occ, o.event_id, o.start_at, e.min_participants AS need,
                        coalesce(o.title_override, e.title) AS title,
-                       (SELECT count(*) FROM commitment c WHERE c.occurrence_id = o.id AND c.status = 'going') AS going
+                       -- wie Belegung und Limit: Gäste zählen mit (cf_occurrence_counts, Migration 0020)
+                       (SELECT k.going + k.guests FROM cf_occurrence_counts(o.id) k) AS going
                 FROM occurrence o JOIN event e ON e.id = o.event_id
                 WHERE e.min_participants IS NOT NULL AND o.cancelled_at IS NULL AND e.deleted_at IS NULL
                   AND o.start_at > :now AND o.start_at <= :now + interval '24 hours'
