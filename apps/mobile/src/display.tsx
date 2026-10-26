@@ -1,6 +1,6 @@
 /**
- * Darstellung dieses Geräts (SPEC-darstellung § 6, Stand v0.3): hell/dunkel und „Gut lesbar“. Gilt für alle Vereine auf
- * dem Gerät, der Server erfährt nichts davon. Legt die Marke des Vereins das Farbschema fest (`scheme` `dark`/`light`),
+ * Darstellung dieses Geräts (SPEC-darstellung § 3): hell/dunkel, „Gut lesbar“ und die Ansicht („Standard“ oder „Ruhig“,
+ * F-DAR-04). Gilt für alle Vereine auf dem Gerät, der Server erfährt nichts davon. Legt die Marke des Vereins das Farbschema fest (`scheme` `dark`/`light`),
  * gilt das vor der Wahl der Person; „Gut lesbar“ kann kein Verein sperren (F-DAR-02 AK3). Ohne eigene Wahl gilt der
  * Start des jeweiligen Vereins (`club`, F-DAR-02 AK4).
  */
@@ -12,12 +12,15 @@ import { useBranding } from './clubs/branding';
 import { loadDisplay, saveDisplay } from './display-store';
 
 export type { SchemePref };
+/** Aufbau der Bildschirme: „Startblock“ (Standard) oder „Ruhig“ (Tage groß getrennt, Termine als farbige Zeilen). */
+export type DisplayView = 'standard' | 'calm';
 export interface DisplayPrefs {
   scheme: SchemePref;
   readable: boolean;
+  view: DisplayView;
 }
 
-export const DEFAULT_DISPLAY: DisplayPrefs = { scheme: 'club', readable: false };
+export const DEFAULT_DISPLAY: DisplayPrefs = { scheme: 'club', readable: false, view: 'standard' };
 /** Textgröße bei „Gut lesbar“ (SPEC-darstellung § 2: „Groß“). Die Textgröße des Systems wirkt zusätzlich. */
 export const READABLE_SCALE = 1.18;
 
@@ -27,34 +30,75 @@ function parse(raw: string | null): DisplayPrefs {
     return {
       scheme: v.scheme === 'light' || v.scheme === 'dark' || v.scheme === 'system' ? v.scheme : 'club',
       readable: v.readable === true,
+      view: v.view === 'calm' ? 'calm' : 'standard',
     };
   } catch {
     return DEFAULT_DISPLAY;
   }
 }
 
-const DisplayContext = createContext<{ prefs: DisplayPrefs; set: (p: Partial<DisplayPrefs>) => void }>({
-  prefs: DEFAULT_DISPLAY,
-  set: () => {},
-});
+interface DisplayState {
+  prefs: DisplayPrefs;
+  set: (p: Partial<DisplayPrefs>) => void;
+  /** Gespeicherter Stand gelesen; vorher gilt der Standard. */
+  loaded: boolean;
+  /**
+   * Auf diesem Gerät schon gewählt (F-DAR-04 AK1): Es gibt einen gespeicherten Stand. Geräte, die vor der Ansicht „Ruhig“
+   * schon hell/dunkel oder „Gut lesbar“ gespeichert haben, zählen als gewählt.
+   */
+  chosen: boolean;
+}
+
+const DisplayContext = createContext<DisplayState>({ prefs: DEFAULT_DISPLAY, set: () => {}, loaded: true, chosen: true });
 
 export function DisplayProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState(DEFAULT_DISPLAY);
+  const [stored, setStored] = useState<{ loaded: boolean; chosen: boolean }>({ loaded: false, chosen: false });
   useEffect(() => {
-    void loadDisplay().then((raw) => setPrefs(parse(raw)));
+    void loadDisplay().then((raw) => {
+      setPrefs(parse(raw));
+      setStored({ loaded: true, chosen: raw !== null });
+    });
   }, []);
+  // Jede Änderung speichert den ganzen Stand, auch „Standard“ bei der ersten Wahl: Danach gilt das Gerät als gewählt
   const set = useCallback((p: Partial<DisplayPrefs>) => {
     setPrefs((cur) => {
       const next = { ...cur, ...p };
       void saveDisplay(JSON.stringify(next)).catch(() => {});
       return next;
     });
+    setStored({ loaded: true, chosen: true });
   }, []);
-  const value = useMemo(() => ({ prefs, set }), [prefs, set]);
+  const value = useMemo(() => ({ prefs, set, ...stored }), [prefs, set, stored]);
   return <DisplayContext.Provider value={value}>{children}</DisplayContext.Provider>;
 }
 
 export const useDisplay = () => useContext(DisplayContext);
+
+/**
+ * Vorschau einer Darstellung, ohne sie zu wählen: Theme und Schrift darin folgen `prefs` (Auswahl beim ersten Start,
+ * Seite „Darstellung“).
+ */
+export function DisplayPreview({ prefs, children }: { prefs: Partial<DisplayPrefs>; children: ReactNode }) {
+  const outer = useContext(DisplayContext);
+  const value = useMemo(() => ({ ...outer, prefs: { ...outer.prefs, ...prefs }, set: () => {} }), [outer, prefs]);
+  return <DisplayContext.Provider value={value}>{children}</DisplayContext.Provider>;
+}
+
+/** Die vier Darstellungen, die zur Wahl stehen (F-DAR-04): Aufbau „Standard“ oder „Ruhig“, jeweils auch „Gut lesbar“. */
+export type DisplayLook = 'standard' | 'readable' | 'calm' | 'calmReadable';
+export const LOOKS: DisplayLook[] = ['standard', 'readable', 'calm', 'calmReadable'];
+export const LOOK_PREFS: Record<DisplayLook, Pick<DisplayPrefs, 'readable' | 'view'>> = {
+  standard: { readable: false, view: 'standard' },
+  readable: { readable: true, view: 'standard' },
+  calm: { readable: false, view: 'calm' },
+  calmReadable: { readable: true, view: 'calm' },
+};
+export const lookOf = (p: DisplayPrefs): DisplayLook =>
+  p.view === 'calm' ? (p.readable ? 'calmReadable' : 'calm') : p.readable ? 'readable' : 'standard';
+
+/** Ansicht „Ruhig“ (F-DAR-04)? */
+export const useCalm = () => useContext(DisplayContext).prefs.view === 'calm';
 
 /**
  * Was die Person auf der Seite „Darstellung“ sieht: Wahl des Vereins nur, wenn sein Start nicht „wie das Gerät“ ist

@@ -43,11 +43,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFileUrl, useMemberPhoto } from '../attachment-context';
 import { useBranding } from '../clubs/branding';
-import { READABLE_SCALE, useDisplay } from '../display';
+import { READABLE_SCALE, useCalm, useDisplay } from '../display';
 import { useI18n } from '../i18n';
 import { FAMILY, FS, resolveFont, useFaces } from './fonts';
 import { Check, ChevronLeft, ChevronRight, type IconType, Plus } from './icons';
-import { focusRing, FONT, headerBg, RADIUS, type Theme, useTheme } from './theme';
+import { focusRing, FONT, headerBg, PatchTheme, RADIUS, type Theme, useCalmPatch, useTheme } from './theme';
 import { scrollMemory } from './remember';
 
 // ------------------------------------------------------------------------------------------------- Schrift
@@ -73,12 +73,15 @@ export function browserTextScale(): number {
   return rootScale;
 }
 
-/** Schnitte und Größenfaktor für Text: Schriftpaar der Marke, auf dem Gerät ggf. „Gut lesbar“ und die Textgröße im Browser. */
+/**
+ * Schnitte und Größenfaktor für Text: Schriftpaar der Marke, auf dem Gerät ggf. „Gut lesbar“ und die Textgröße im Browser.
+ * `calm`: Ansicht „Ruhig“, Titel ohne Großbuchstaben.
+ */
 function useTextFonts() {
   const { font } = useBranding();
-  const { readable } = useDisplay().prefs;
+  const { readable, view } = useDisplay().prefs;
   const faces = useFaces(readable ? 'readable' : font);
-  return { faces, scale: readable ? READABLE_SCALE : 1, system: browserTextScale() };
+  return { faces, scale: readable ? READABLE_SCALE : 1, system: browserTextScale(), calm: view === 'calm' };
 }
 
 /**
@@ -92,6 +95,8 @@ function fontStyle(style: StyleProp<TextStyle>, nested: boolean, fonts: ReturnTy
   if (!resolved) return flat;
   const { fontWeight: _w, fontFamily: _f, ...rest } = flat;
   const out: TextStyle = { ...rest };
+  // Ansicht „Ruhig“ (F-DAR-04): Titel in der Titel-Schrift ohne Großbuchstaben (`FONT.title`), sonst unverändert
+  if (fonts.calm && flat.textTransform === 'uppercase' && flat.fontFamily === FAMILY.display) out.textTransform = 'none';
   if (resolved.fontFamily) out.fontFamily = resolved.fontFamily;
   if (resolved.fontSize != null) out.fontSize = resolved.fontSize;
   if (resolved.lineHeight != null) out.lineHeight = resolved.lineHeight;
@@ -279,11 +284,13 @@ export function ScreenHeader({ title, subtitle, actions, testID }: { title: stri
   const pane = useContext(NarrowPane);
   const narrow = useWindowDimensions().width < 600 || pane;
   const size = narrow && title.length > 14 ? FS.xl - 2 : narrow && title.length > 10 ? FS.xl + 2 : FS.xxl;
+  // Ansicht „Ruhig“: Titel ohne Großbuchstaben
+  const calm = useCalm();
   return (
     <View style={styles.screenHeader}>
       {brand}
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 100 }}>
-        <Text accessibilityRole="header" testID={testID} numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, { fontSize: size, lineHeight: 34, color: t.text }]}>
+        <Text accessibilityRole="header" testID={testID} numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[calm ? FONT.heading : FONT.title, { fontSize: size, lineHeight: 34, color: t.text }]}>
           {title}
         </Text>
         {subtitle ? <Text style={{ fontSize: FS.sm, color: t.muted, marginTop: 2 }}>{subtitle}</Text> : null}
@@ -294,20 +301,7 @@ export function ScreenHeader({ title, subtitle, actions, testID }: { title: stri
   );
 }
 
-/**
- * Kopf der Detailseiten: Zurück, Aktionen rechts, darunter Inhalt (Gruppen-Chip, Titel, Hinweise). Im Dunkeln auf dem
- * Seitenhintergrund, im Hellen in der Kopffarbe des Vereins (`headerBg`); Inhalt darauf in `onNavy`.
- * Die Statusleiste oben deckt der Rahmen (Shell) ab.
- */
-export function NavyHeader({
-  onBack,
-  backLabel,
-  actions,
-  children,
-  testID,
-  title,
-  subtitle,
-}: {
+interface NavyHeaderProps {
   onBack?: () => void;
   backLabel?: string;
   actions?: ReactNode;
@@ -316,8 +310,31 @@ export function NavyHeader({
   /** Kurzform: Titel in der Titel-Schrift und optionaler Untertitel. */
   title?: string;
   subtitle?: string;
-}) {
+  /**
+   * Ansicht „Ruhig“: Farbe des Termins bzw. der Gruppe; der Kopf steht dann in deren kräftiger Farbe mit weißer Schrift
+   * (`null`: Primärfarbe). Ohne Angabe liegt der Kopf dort auf dem Seitenhintergrund.
+   */
+  tint?: string | null;
+}
+
+/**
+ * Kopf der Detailseiten: Zurück, Aktionen rechts, darunter Inhalt (Gruppen-Chip, Titel, Hinweise). Im Dunkeln auf dem
+ * Seitenhintergrund, im Hellen in der Kopffarbe des Vereins (`headerBg`); Inhalt darauf in `onNavy`. In der Ansicht
+ * „Ruhig“ auf dem Seitenhintergrund bzw. in der Farbe aus `tint` (`useCalmPatch`).
+ * Die Statusleiste oben deckt der Rahmen (Shell) ab.
+ */
+export function NavyHeader(props: NavyHeaderProps) {
+  const patch = useCalmPatch(props.tint);
+  return (
+    <PatchTheme patch={patch}>
+      <NavyHeaderInner {...props} />
+    </PatchTheme>
+  );
+}
+
+function NavyHeaderInner({ onBack, backLabel, actions, children, testID, title, subtitle }: NavyHeaderProps) {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr } = useI18n();
   const extras = useContext(HeaderExtras);
   const backText = backLabel ?? tr('common.back');
@@ -335,7 +352,7 @@ export function NavyHeader({
         {title || subtitle || children ? (
           <View style={styles.navyBody}>
             {title ? (
-              <Text accessibilityRole="header" maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, { fontSize: FS.xxl, lineHeight: 32, color: t.onNavy }]}>
+              <Text accessibilityRole="header" maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[calm ? FONT.heading : FONT.title, { fontSize: FS.xxl, lineHeight: 32, color: t.onNavy }]}>
                 {title}
               </Text>
             ) : null}
@@ -357,6 +374,7 @@ export function DetailScreen({
   headerChildren,
   testID,
   children,
+  tint,
 }: {
   title: string;
   subtitle?: string;
@@ -365,11 +383,12 @@ export function DetailScreen({
   headerChildren?: ReactNode;
   testID?: string;
   children: ReactNode;
+  tint?: string | null;
 }) {
   const t = useTheme();
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: t.bg }}>
-      <NavyHeader title={title} subtitle={subtitle} actions={actions} onBack={() => (router.canGoBack() ? router.back() : router.replace(back as never))}>
+      <NavyHeader tint={tint} title={title} subtitle={subtitle} actions={actions} onBack={() => (router.canGoBack() ? router.back() : router.replace(back as never))}>
         {headerChildren}
       </NavyHeader>
       <Screen>{children}</Screen>
@@ -380,12 +399,14 @@ export function DetailScreen({
 /** Abschnitt: Überschrift in der Textschrift, halbfett (Entwurf: „Deine Antwort“, „Mit wem?“). */
 export function Section({ title, action, children, testID }: { title?: string; action?: ReactNode; children: ReactNode; testID?: string }) {
   const t = useTheme();
+  // Ansicht „Ruhig“: kleine, kräftige Überschrift, mehr Luft zum Inhalt davor (Entwurf „Ruhige Ansicht“)
+  const calm = useCalm();
   return (
-    <View testID={testID} style={{ gap: 8 }}>
+    <View testID={testID} style={{ gap: 8, marginTop: calm ? 6 : 0 }}>
       {title || action ? (
         <View style={styles.sectionHead}>
           {title ? (
-            <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text, flexGrow: 1, flexShrink: 1 }}>
+            <Text accessibilityRole="header" style={{ fontSize: calm ? FS.md : FS.lg, fontWeight: calm ? '900' : '700', color: t.text, flexGrow: 1, flexShrink: 1 }}>
               {title}
             </Text>
           ) : (
@@ -399,9 +420,10 @@ export function Section({ title, action, children, testID }: { title?: string; a
   );
 }
 
-/** Zusammengehörige Zeilen in einer Fläche mit Trennern innen. */
+/** Zusammengehörige Zeilen in einer Fläche mit Trennern innen; in der Ansicht „Ruhig“ ohne Fläche, nur mit Linien. */
 export function Group({ children, style, testID }: { children: ReactNode; style?: ViewStyle; testID?: string }) {
   const t = useTheme();
+  const calm = useCalm();
   const items: ReactNode[] = [];
   const walk = (nodes: ReactNode) =>
     Children.forEach(nodes, (c) => {
@@ -411,7 +433,16 @@ export function Group({ children, style, testID }: { children: ReactNode; style?
     });
   walk(children);
   return (
-    <View testID={testID} style={[styles.group, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }, style]}>
+    <View
+      testID={testID}
+      style={[
+        styles.group,
+        calm
+          ? { borderRadius: 0, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.divider }
+          : { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 },
+        style,
+      ]}
+    >
       {items.map((c, i) => (
         <View key={isValidElement(c) && c.key != null ? c.key : i} style={i > 0 ? { borderTopWidth: 1, borderTopColor: t.divider } : undefined}>
           {c}

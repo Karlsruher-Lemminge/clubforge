@@ -33,7 +33,7 @@ import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Newspaper, Plus, Timer, X } from '../../src/ui/icons';
 import { Avatar, Body, Button, HeaderExtras, IconButton, KEYBOARD_SCROLL, Muted, Row, Text, TextField, TextInput } from '../../src/ui/kit';
-import { focusRing, FONT, headerBg, RADIUS, useTheme } from '../../src/ui/theme';
+import { focusRing, FONT, headerBg, PatchTheme, RADIUS, useCalmPatch, useTheme } from '../../src/ui/theme';
 
 const ids = (raw: string | null): string[] => {
   try {
@@ -95,6 +95,9 @@ export default function Conversation() {
                 : '';
   const meta = [kindText, c?.locked ? tr('chat.meta.locked') : '', c?.admins_only_post ? tr('chat.meta.adminsOnly') : ''].filter(Boolean).join(', ');
 
+  // Ansicht „Ruhig“: Kopf auf dem Papier (wie NavyHeader, `useCalmPatch`)
+  const paper = useCalmPatch();
+  const h = paper ? ({ ...t, ...paper } as typeof t) : t;
   // Quadrat links im Kopf wie in der Chat-Liste: Gruppe in ihrer Farbe, Termin als Datum, Personen mit Bild
   let mark: ReactNode = null;
   if (c?.kind === 'channel' || c?.kind === 'topic') mark = <Avatar name={c.rudel_name ?? title} color={rudel?.color ?? t.primary} size={40} />;
@@ -105,7 +108,7 @@ export default function Conversation() {
     mark = (
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 46, height: 40 }}>
         {others.slice(0, 3).map((n, i) => (
-          <View key={n.id} style={{ position: 'absolute', left: [0, 18, 9][i], top: [0, 4, 14][i], borderWidth: 2, borderColor: headerBg(t), borderRadius: RADIUS }}>
+          <View key={n.id} style={{ position: 'absolute', left: [0, 18, 9][i], top: [0, 4, 14][i], borderWidth: 2, borderColor: headerBg(h), borderRadius: RADIUS }}>
             <Avatar name={n.display_name} size={24} />
           </View>
         ))}
@@ -120,20 +123,20 @@ export default function Conversation() {
       disabled={!c}
       accessibilityRole={c ? 'button' : undefined}
       accessibilityLabel={c ? tr('chat.details.open') : undefined}
-      style={({ pressed, ...st }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0, minHeight: 44 }, (st as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.8 }]}
+      style={({ pressed, ...st }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0, minHeight: 44 }, (st as { focused?: boolean }).focused && focusRing(h, !paper), pressed && { opacity: 0.8 }]}
     >
       {mark}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text accessibilityRole="header" numberOfLines={2} style={{ fontSize: FS.lg + 1, lineHeight: 22, fontWeight: '700', color: t.onNavy }}>
+        <Text accessibilityRole="header" numberOfLines={2} style={{ fontSize: FS.lg + 1, lineHeight: 22, fontWeight: '700', color: h.onNavy }}>
           {title}
         </Text>
-        <Text testID="conversation-meta" numberOfLines={1} style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>
+        <Text testID="conversation-meta" numberOfLines={1} style={{ fontSize: FS.sm, color: h.mutedOnNavy }}>
           {meta}
         </Text>
         {ttl ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Timer size={14} color={t.mutedOnNavy} strokeWidth={2} />
-            <Text testID="ttl-badge" style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>
+            <Timer size={14} color={h.mutedOnNavy} strokeWidth={2} />
+            <Text testID="ttl-badge" style={{ fontSize: FS.sm, color: h.mutedOnNavy }}>
               {ttlLabel(ttl, locale)}
             </Text>
           </View>
@@ -146,7 +149,8 @@ export default function Conversation() {
 
   return (
     <View testID="conversation-page" style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ backgroundColor: headerBg(t), borderBottomWidth: 1, borderBottomColor: t.divider }}>
+      <PatchTheme patch={paper}>
+      <View style={{ backgroundColor: headerBg(h), borderBottomWidth: 1, borderBottomColor: t.divider }}>
         {/* Am Handy bringt der Rahmen Sync-Status, Suche und Glocke mit: dann Knöpfe oben, Titel darunter */}
         {extras ? (
           <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 4, paddingBottom: 10 }}>
@@ -166,6 +170,7 @@ export default function Conversation() {
           </View>
         )}
       </View>
+      </PatchTheme>
       {menu && c ? <Details c={c} people={people} group={group} other={other} folds={folds} setFolds={setFolds} onClose={() => setMenu(false)} onLeave={back} /> : null}
       <Chat conversationId={id} occurrenceId={occ} rideId={ride} newsPostId={news} focusId={m} />
     </View>

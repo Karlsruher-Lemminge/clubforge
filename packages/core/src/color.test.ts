@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { contrast, deriveDarkSurfaces, ensureContrast, fromHsl, mixHex, readableOn, toHsl } from './color';
+import { contrast, deriveDarkSurfaces, ensureContrast, fromHsl, mixHex, ON_STRONG, readableOn, strongFill, toHsl } from './color';
 
 describe('contrast', () => {
   it('kennt die Eckwerte', () => {
@@ -83,5 +83,25 @@ describe('deriveDarkSurfaces', () => {
   it('begrenzt zu helle Hintergründe', () => {
     const d = deriveDarkSurfaces('#ffffff');
     expect(toHsl(d.bg)[2]).toBeCloseTo(0.2, 1);
+  });
+});
+
+describe('strongFill (Ansicht „Ruhig“)', () => {
+  // Farben der Gruppen im Testverein und ungünstige Eingaben aus der Verwaltung
+  const colors = ['#2a7fc1', '#e0662b', '#3a9a5b', '#76cae5', '#095291', '#8a5cc2', '#021934', '#ffffff', '#ffff00', '#00ff00', '#9ad0ff'];
+  it.each(colors)('%s: weiße Schrift erreicht AA', (c) => {
+    expect(contrast(ON_STRONG, strongFill(c, '#095291'))).toBeGreaterThanOrEqual(4.5);
+  });
+  it.each(colors)('%s, gut lesbar: weiße Schrift 7:1', (c) => {
+    expect(contrast(ON_STRONG, strongFill(c, '#095291', 7))).toBeGreaterThanOrEqual(7);
+  });
+  it('lässt dunkle Farben unverändert und behält den Farbton', () => {
+    expect(strongFill('#095291', '#000000')).toBe('#095291');
+    const [h] = toHsl(strongFill('#76cae5', '#000000'));
+    expect(Math.abs(h - toHsl('#76cae5')[0])).toBeLessThan(2);
+  });
+  it('fällt ohne gültige Farbe auf die Vorgabe zurück', () => {
+    expect(strongFill(null, '#095291')).toBe('#095291');
+    expect(strongFill('blau', '#095291')).toBe('#095291');
   });
 });

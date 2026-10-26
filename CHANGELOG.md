@@ -6,6 +6,18 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Ansicht „Ruhig“:** Eine zweite Darstellung neben dem bisherigen Aufbau. Der Kalender gliedert sich nach Tagen mit großer
+  Ziffer, jeder Termin steht als Zeile in der kräftigen Farbe seiner Gruppe mit weißer Schrift (Uhrzeit, Titel, eigene
+  Antwort als Marke); abgesagte Termine und „Nicht dabei“ treten als Rahmen zurück. Die Karte „Dein nächster Start“ und
+  die Wochenleiste entfallen (am Termin von heute steht „in 3 Std.“), Neuigkeiten stehen als eine Zeile da. Auf allen
+  anderen Seiten liegen Kopf, Reiter- und Seitenleiste auf dem Seitenhintergrund, Termin und Gruppe tragen ihre Farbe im
+  Kopf, Abschnitte stehen ohne Kartenfläche. Alle Funktionen und die Navigation bleiben. Auch als „Ruhig und gut lesbar“.
+  Zu wählen unter Profil › Darstellung.
+- **Darstellung beim ersten Start:** Auf einem Gerät ohne gespeicherte Darstellung fragt die App einmal nach „Standard“,
+  „Gut lesbar“, „Ruhig“ oder „Ruhig und gut lesbar“, jeweils mit Beispiel; „Standard“ ist vorgewählt und bleibt die
+  Vorgabe. Geräte, auf denen schon hell/dunkel oder „Gut lesbar“ gespeichert ist, fragt sie nicht.
+
 ### Sicherheit
 - **Sync und Anmeldeseite auf Node.js 24.22.1:** PowerSync 1.27.2 und Zitadel 4.20.0 (Anmeldung und Login-Oberfläche)
   schließen die Lücke im Brotli-Decoder von Node.js (CVE-2026-111497).

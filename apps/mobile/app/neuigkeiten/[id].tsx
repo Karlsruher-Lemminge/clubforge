@@ -64,11 +64,8 @@ export default function NewsDetail() {
 
   return (
     <View testID="news-detail" style={{ flex: 1, backgroundColor: t.bg }}>
-      <NavyHeader onBack={goBack}>
-        <Text numberOfLines={1} style={{ fontSize: FS.md, color: t.mutedOnNavy }}>
-          {[tr('news.item'), where].filter(Boolean).join(' · ')}
-        </Text>
-      </NavyHeader>
+      {/* Als Untertitel des Kopfs: dessen Farben gelten auch in der Ansicht „Ruhig“ (Kopf auf dem Papier) */}
+      <NavyHeader onBack={goBack} subtitle={[tr('news.item'), where].filter(Boolean).join(' · ')} />
       <Screen>
       <View style={{ gap: 16, maxWidth: 720 }}>
         <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxxl - 2, lineHeight: 38, color: t.text }}>

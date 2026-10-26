@@ -13,7 +13,7 @@ import { useAllTerms, useClubConfig, useModule } from '../src/club-config';
 import { useBranding, useTerms } from '../src/clubs/branding';
 import { useClubs } from '../src/clubs/context';
 import { useIsClubAdmin, useProfile } from '../src/data';
-import { useDisplay } from '../src/display';
+import { lookOf, useDisplay } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { useMe, useSession } from '../src/session';
 import { LogoImage } from '../src/ui/brand';
@@ -253,7 +253,7 @@ export default function Profile() {
   const brand = useBranding();
   const { prefs } = useDisplay();
   const displayHint = tr('profile.displayHint', {
-    mode: prefs.readable ? tr('profile.display.readable') : tr('profile.display.standard'),
+    mode: tr(`profile.display.${lookOf(prefs)}`),
     scheme:
       brand.scheme !== 'choice'
         ? tr(`profile.display.scheme.${brand.scheme}`)

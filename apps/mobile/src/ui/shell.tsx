@@ -17,6 +17,7 @@ import { useBranding, useTerms } from '../clubs/branding';
 import { useClubs } from '../clubs/context';
 import { useConnected } from '../connection';
 import { useAllTerms, useModules } from '../club-config';
+import { useCalm } from '../display';
 import { useI18n } from '../i18n';
 import { useIsClubAdmin, useUnreadNotifications, useUnreadTotal } from '../data';
 import { setAppBadge, useShellUpdate } from '../pwa';
@@ -30,7 +31,7 @@ import { FAMILY, FS } from './fonts';
 import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, IconButton, Text } from './kit';
 import { useClaimedResults } from './report';
 import { isSplitPath } from './split';
-import { focusRing, headerBg, navBg, RADIUS, type Theme, useTheme } from './theme';
+import { accentText, focusRing, headerBg, navBg, PatchTheme, RADIUS, type Theme, useCalmPatch, useTheme } from './theme';
 
 interface NavItem {
   href: '/' | '/chats' | '/rudel' | '/verzeichnis' | '/profil' | '/admin';
@@ -59,6 +60,10 @@ const ROOTS = ['/', '/chats', '/rudel', '/verzeichnis', '/profil', '/suche', '/g
 
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTheme();
+  // Ansicht „Ruhig“ (F-DAR-04): Seitenleiste und Reiterleiste auf dem Papier statt in der Kopffarbe
+  const calm = useCalm();
+  const paper = useCalmPatch();
+  const n = useMemo(() => (paper ? ({ ...t, ...paper } as Theme) : t), [t, paper]);
   const { t: tr } = useI18n();
   const { width } = useWindowDimensions();
   const wide = width >= DESKTOP_MIN;
@@ -102,27 +107,29 @@ export function Shell({ children }: { children: ReactNode }) {
     const entries: (NavItem | typeof SEARCH | typeof BELL)[] = [...nav.slice(0, -1), search, bellNav, ...(admin ? [adminNav] : []), profile];
     return (
       <View style={[styles.fill, { flexDirection: 'row', backgroundColor: t.bg }]}>
-        <View style={[styles.sidebar, { backgroundColor: navBg(t) }]}>
+        <View style={[styles.sidebar, { backgroundColor: navBg(n) }, calm && { borderRightWidth: 1, borderRightColor: n.divider }]}>
           <View style={styles.sideBrand}>
-            <Brand t={t} size={44} />
+            <Brand t={n} size={44} />
           </View>
           <View accessibilityRole="menu" style={{ gap: 2, paddingHorizontal: 12 }}>
-            {entries.map((n) => (
-              <SideItem key={n.testID} item={n} active={n.match(path)} t={t} count={n.testID === 'nav-chats' ? unread : n.testID === 'nav-glocke' ? bell : 0} />
+            {entries.map((e) => (
+              <SideItem key={e.testID} item={e} active={e.match(path)} t={n} calm={calm} count={e.testID === 'nav-chats' ? unread : e.testID === 'nav-glocke' ? bell : 0} />
             ))}
           </View>
-          <ClubLinks variant="sidebar" />
+          <PatchTheme patch={paper}>
+            <ClubLinks variant="sidebar" />
+          </PatchTheme>
           <View style={{ flex: 1 }} />
-          <SyncStatus t={t} />
+          <SyncStatus t={n} />
           <View style={{ paddingHorizontal: 12 }}>
             <Pressable
               testID="logout"
               onPress={() => void logout()}
               accessibilityRole="button"
-              style={({ pressed, ...s }) => [styles.sideItem, (s as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
+              style={({ pressed, ...s }) => [styles.sideItem, (s as { focused?: boolean }).focused && focusRing(n, !calm), pressed && { opacity: 0.7 }]}
             >
-              <LogOut size={20} color={t.mutedOnNavy} strokeWidth={1.8} />
-              <Text style={{ color: t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>{tr('nav.logout')}</Text>
+              <LogOut size={20} color={n.mutedOnNavy} strokeWidth={1.8} />
+              <Text style={{ color: n.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>{tr('nav.logout')}</Text>
             </Pressable>
           </View>
         </View>
@@ -138,8 +145,9 @@ export function Shell({ children }: { children: ReactNode }) {
     );
   }
   // Streifen der Statusleiste in der Farbe des Seitenkopfs: Reiter-Seiten auf dem Hintergrund, Detailseiten im Kopf
-  const top = ownHeader ? headerBg(t) : t.bg;
-  const lightTop = !t.dark && !ownHeader;
+  // (in der Ansicht „Ruhig“ liegen auch diese auf dem Hintergrund)
+  const top = ownHeader && !calm ? headerBg(t) : t.bg;
+  const lightTop = !t.dark && (!ownHeader || calm);
   return (
     <HeaderBrand.Provider value={<Brand t={t} size={40} compact />}>
     <HeaderExtras.Provider value={<MobileHeaderActions t={t} path={path} bell={bell} onNavy={ownHeader} />}>
@@ -153,9 +161,12 @@ export function Shell({ children }: { children: ReactNode }) {
         <View style={styles.fill}>{children}</View>
         <ResultToasts />
       </View>
-      <View style={[styles.tabbar, { backgroundColor: navBg(t), borderTopColor: t.dark ? t.divider : navBg(t), paddingBottom: Math.max(insets.bottom, 6) }]} accessibilityRole="tablist">
-        {nav.map((n) => (
-          <TabItem key={n.testID} item={n} active={n.match(path)} t={t} count={n.testID === 'nav-chats' ? unread : 0} />
+      <View
+        style={[styles.tabbar, { backgroundColor: navBg(n), borderTopColor: t.dark || calm ? n.divider : navBg(n), paddingBottom: Math.max(insets.bottom, 6) }]}
+        accessibilityRole="tablist"
+      >
+        {nav.map((e) => (
+          <TabItem key={e.testID} item={e} active={e.match(path)} t={n} calm={calm} count={e.testID === 'nav-chats' ? unread : 0} />
         ))}
       </View>
     </View>
@@ -241,7 +252,7 @@ const initialsOf = (name: string) =>
     .join('')
     .toUpperCase();
 
-function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | typeof BELL; active: boolean; t: Theme; count: number }) {
+function SideItem({ item, active, t, count, calm }: { item: NavItem | typeof SEARCH | typeof BELL; active: boolean; t: Theme; count: number; calm: boolean }) {
   const Icon = item.icon;
   return (
     <Pressable
@@ -251,12 +262,12 @@ function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | 
       onPress={() => router.navigate(item.href)}
       style={({ pressed, ...s }) => [
         styles.sideItem,
-        active && { backgroundColor: 'rgba(255,255,255,0.08)' },
-        (s as { focused?: boolean }).focused && focusRing(t, true),
+        active && { backgroundColor: calm ? t.surface2 : 'rgba(255,255,255,0.08)' },
+        (s as { focused?: boolean }).focused && focusRing(t, !calm),
         pressed && { opacity: 0.7 },
       ]}
     >
-      {active ? <View style={[styles.activeBar, { backgroundColor: t.accent }]} /> : null}
+      {active ? <View style={[styles.activeBar, { backgroundColor: calm ? accentText(t) : t.accent }]} /> : null}
       <Icon size={20} color={active ? t.onNavy : t.mutedOnNavy} strokeWidth={active ? 2 : 1.8} />
       <Text numberOfLines={1} style={{ flex: 1, color: active ? t.onNavy : t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>
         {item.label}
@@ -266,11 +277,11 @@ function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | 
   );
 }
 
-function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t: Theme; count: number }) {
+function TabItem({ item, active, t, count, calm }: { item: NavItem; active: boolean; t: Theme; count: number; calm: boolean }) {
   const Icon = item.icon;
   const { t: tr } = useI18n();
-  // Wie die Seitenleiste auf der Kopffarbe: aktiv im Akzent, sonst gedämpft
-  const color = active ? t.accent : t.dark ? t.muted : t.mutedOnNavy;
+  // Wie die Seitenleiste auf der Kopffarbe: aktiv im Akzent, sonst gedämpft; auf dem Papier („Ruhig“) Akzent als Schrift
+  const color = active ? (calm ? accentText(t) : t.accent) : t.dark ? t.muted : t.mutedOnNavy;
   return (
     <Pressable
       testID={item.testID}

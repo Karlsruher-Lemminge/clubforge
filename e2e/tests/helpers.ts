@@ -24,6 +24,8 @@ export async function login(page: Page, persona: Persona) {
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
     if (await page.getByTestId('calendar').isVisible().catch(() => false)) return;
+    // Darstellung beim ersten Start (F-DAR-04): „Standard“ bestätigen; die gespeicherte Sitzung enthält die Wahl
+    if (await keepStandardDisplay(page)) continue;
     const name = page.getByRole('textbox', { name: 'Loginname' });
     const pw = page.locator('input[type="password"]');
     if (await name.isVisible().catch(() => false)) {
@@ -40,6 +42,14 @@ export async function login(page: Page, persona: Persona) {
     await page.waitForTimeout(500);
   }
   throw new Error(`Login für ${persona} nicht abgeschlossen, URL ${page.url()}`);
+}
+
+/** Bestätigt auf der Auswahl beim ersten Start die vorgewählte Darstellung „Standard“; true, wenn sie zu sehen war. */
+export async function keepStandardDisplay(page: Page): Promise<boolean> {
+  const confirm = page.getByTestId('display-choice-confirm');
+  if (!(await confirm.isVisible().catch(() => false))) return false;
+  await confirm.click();
+  return true;
 }
 
 export async function saveSession(browser: Browser, persona: Persona) {
@@ -136,6 +146,9 @@ export async function openApp(
     }, device.rootFontPx);
   const page = await ctx.newPage();
   await page.goto('/');
+  // Sitzungen aus älteren Läufen enthalten noch keine Wahl der Darstellung
+  await expect(page.getByTestId('calendar').or(page.getByTestId('display-choice'))).toBeVisible({ timeout: 60_000 });
+  await keepStandardDisplay(page);
   await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
   await synced(page);
   if (proxy) ctx.on('close', proxy.close);

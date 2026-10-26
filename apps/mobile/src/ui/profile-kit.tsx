@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { FS } from './fonts';
 import { Check, ChevronRight, type IconType } from './icons';
 import { Text } from './kit';
-import { accentText, focusRing, RADIUS, useTheme } from './theme';
+import { accentText, focusRing, RADIUS, useSectionSurface, useTheme } from './theme';
 
 type PressState = { pressed: boolean; focused?: boolean };
 
@@ -87,9 +87,9 @@ export function MenuRow({
 /** Fläche des Entwurfs (Karte), im Hellen mit feinem Rahmen. */
 export function Panel({ children, testID, style, dashed }: { children: ReactNode; testID?: string; style?: ViewStyle; dashed?: boolean }) {
   const t = useTheme();
-  const look: ViewStyle = dashed
-    ? { borderWidth: 1, borderStyle: 'dashed', borderColor: t.border }
-    : { backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider };
+  const surface = useSectionSurface();
+  // Ansicht „Ruhig“: ohne Fläche (`useSectionSurface`), die Abstände innen bleiben
+  const look: ViewStyle = dashed ? { borderWidth: 1, borderStyle: 'dashed', borderColor: t.border } : { ...surface, padding: undefined, paddingTop: surface.paddingTop };
   return (
     <View testID={testID} style={[styles.panel, look, style]}>
       {children}

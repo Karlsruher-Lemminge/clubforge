@@ -25,6 +25,8 @@ import {
   setRudelPreview,
   setRudelRole,
   updateRudel,
+  ON_STRONG,
+  strongFill,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -46,6 +48,7 @@ import {
   useRudelSubscribeNewTopics,
   useTopics,
 } from '../../src/data';
+import { useCalm, useDisplay } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
@@ -91,6 +94,7 @@ export default function RudelPage() {
   const isClubAdmin = useIsClubAdmin();
   const [tab, setTab] = useState<Tab | null>(null);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/rudel'));
+  const calm = useCalm();
 
   if (isLoading || !rudel)
     return (
@@ -117,8 +121,9 @@ export default function RudelPage() {
 
   return (
     <View testID="rudel-page" style={{ flex: 1, backgroundColor: t.bg }}>
-      {/* Leiste mit Zurück sowie (Handy) Sync, Suche und Glocke vom Rahmen; darunter der Kopf in der Gruppenfarbe */}
-      <NavyHeader onBack={back} />
+      {/* Leiste mit Zurück sowie (Handy) Sync, Suche und Glocke vom Rahmen; darunter der Kopf in der Gruppenfarbe
+          („Ruhig“: beides eine Fläche in der kräftigen Gruppenfarbe) */}
+      <NavyHeader onBack={back} tint={calm ? (isHex(rudel.color) ? rudel.color : null) : undefined} />
       <GroupBand rudel={rudel} archived={archived} member={member} />
       <TabBar value={active} onChange={setTab} options={tabs} />
 
@@ -142,8 +147,11 @@ function GroupBand({ rudel, archived, member }: { rudel: RudelRow; archived: boo
   const M = useAllTerms().member;
   const db = usePowerSync();
   const me = useMe();
-  const bg = isHex(rudel.color) ? rudel.color : t.surface2;
-  const fg = isHex(rudel.color) ? readableOn(rudel.color, t) : t.text;
+  // Ansicht „Ruhig“: kräftige Gruppenfarbe mit weißer Schrift wie der Kopf darüber
+  const calm = useCalm();
+  const readable = useDisplay().prefs.readable;
+  const bg = calm ? strongFill(isHex(rudel.color) ? rudel.color : null, t.primary, readable ? 7 : 4.5) : isHex(rudel.color) ? rudel.color : t.surface2;
+  const fg = calm ? ON_STRONG : isHex(rudel.color) ? readableOn(rudel.color, t) : t.text;
   const joinLabel = rudel.visibility === 'open' ? tr('rudel.join') : tr('rudel.requestJoin');
   return (
     <View style={{ backgroundColor: bg }}>
@@ -157,7 +165,7 @@ function GroupBand({ rudel, archived, member }: { rudel: RudelRow; archived: boo
             <Text style={{ fontSize: 30, lineHeight: 36 }}>{iconEmoji(rudel.icon)}</Text>
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-            <Text accessibilityRole="header" style={[FONT.title, { fontSize: 32, lineHeight: 34, color: fg }]}>
+            <Text accessibilityRole="header" style={[calm ? FONT.heading : FONT.title, { fontSize: 32, lineHeight: 34, color: fg }]}>
               {rudel.name}
             </Text>
             <Text testID="rudel-meta" style={{ fontSize: 15, color: fg }}>

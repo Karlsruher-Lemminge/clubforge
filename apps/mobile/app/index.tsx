@@ -24,10 +24,11 @@ import {
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
 import { dayColors, eventGroups, occurrenceColors, type UpcomingRow, useCanCreateEvent, useDismissed, useNowIso, useUpcoming } from '../src/data';
+import { useCalm } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { daysBetween, dayParts, untilStart } from '../src/ui/dates';
 import { FAMILY, FS } from '../src/ui/fonts';
@@ -46,6 +47,7 @@ import { ExtCards } from '../src/ui/extensions';
 import { useWeekSide, useWidthClass } from '../src/ui/layout';
 import { OnboardingGate } from '../src/ui/onboarding';
 import { accentText, focusRing, RADIUS, statusDot, type Theme, useTheme } from '../src/ui/theme';
+import { CalmDayHead, CalmLine, CalmMark, occurrenceColor } from '../src/ui/calm';
 import { RouteBadge } from '../src/ui/occurrence-attachments';
 import { useRemembered } from '../src/ui/remember';
 import { RideHint } from '../src/ui/rides';
@@ -76,6 +78,8 @@ export default function Calendar() {
   const modules = useModules();
   const { t: tr } = useI18n();
   const t = useTheme();
+  // Ansicht „Ruhig“ (F-DAR-04): ohne Karte des nächsten Starts und Wochenleiste, Neuigkeiten als eine Zeile, Liste nach Tagen
+  const calm = useCalm();
   // Ab Tablet-Breite Liste, Woche und Monat zur Wahl, die Woche als Standard (F-EVT-01 AK2); am Handy Liste und Monat
   const size = useWidthClass();
   const wide = size !== 'phone';
@@ -164,8 +168,8 @@ export default function Calendar() {
         />
         <OnboardingGate>
           <RulesPrompt />
-          {grid ? null : <NextStart rows={upcoming.data} />}
-          {grid ? null : (
+          {grid || calm ? null : <NextStart rows={upcoming.data} />}
+          {grid || calm ? null : (
             <WeekStrip
               offset={offset}
               bounds={bounds}
@@ -189,7 +193,7 @@ export default function Calendar() {
               }}
             />
           ) : null}
-          {modules.news ? <NewsStrip /> : null}
+          {modules.news ? calm ? <CalmNews /> : <NewsStrip /> : null}
           {/* Der Kalender zeigt nur Termine des Vereins und der eigenen Gruppen: erklären, Beitreten direkt von hier */}
           {upcoming.isLoading || mine ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
           {modules.integrations ? <ExtCards /> : null}
@@ -218,6 +222,7 @@ export default function Calendar() {
               week={{ from: offset === 0 ? range.today : monday, to: addDays(monday, 6) }}
               focus={focus}
               mine={mine}
+              calm={calm}
               onShowAll={() => setMine(false)}
             />
             </>
@@ -412,6 +417,7 @@ function ListView({
   week,
   focus,
   mine,
+  calm,
   onShowAll,
 }: {
   data: UpcomingRow[];
@@ -421,6 +427,7 @@ function ListView({
   week: { from: string; to: string };
   focus: { key: string; n: number } | null;
   mine: boolean;
+  calm: boolean;
   onShowAll: () => void;
 }) {
   const { t: tr } = useI18n();
@@ -457,6 +464,7 @@ function ListView({
     ) : (
       <EmptyState>{tr('calendar.emptyRange', { none: terms.event.none.nom })}</EmptyState>
     );
+  if (calm) return <CalmDays days={days} />;
   return (
     <View style={{ maxWidth: 720, width: '100%' }}>
       {days.map(([k, d]) => (
@@ -577,6 +585,182 @@ function MyStatus({ o }: { o: UpcomingRow }) {
   if (o.pending > 0) return <Tag testID="pill-pending" tone="outline" label={tr('calendar.sending')} />;
   if (o.cancelled_at) return <Tag testID="pill-cancelled" tone="signal" label={tr('calendar.cancelled')} />;
   return <StatusTag o={o} />;
+}
+
+// ------------------------------------------------------------------------------------------------- Ruhig
+
+/**
+ * Liste der Ansicht „Ruhig“ (F-DAR-04): je Tag ein Kopf mit großer Ziffer, darunter die Termine als farbige Zeilen.
+ * Aufeinanderfolgende Tage ohne Termin stehen als eine leise Zeile da, ein neuer Wochenbeginn als schmale Trennzeile.
+ * Ab Tablet steht der Tageskopf links neben den Terminen.
+ */
+function CalmDays({ days }: { days: [string, { items: UpcomingRow[]; previews: PreviewRow[] }][] }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const fmtLocale = dateLocale(locale);
+  const side = useWidthClass() !== 'phone';
+  const nowIso = useNowIso(60_000);
+  const todayKey = localDate(nowIso);
+  const thisWeek = isoWeek(todayKey);
+  const out: ReactNode[] = [];
+  let prevWeek = thisWeek.week;
+  for (let i = 0; i < days.length; i++) {
+    const [key, d] = days[i];
+    const wk = isoWeek(key);
+    if (wk.week !== prevWeek && i > 0) {
+      const next = daysBetween(weekMonday(todayKey, 0), key) < 14;
+      out.push(
+        <Text key={`w-${key}`} testID={`calm-week-${key}`} style={[styles.calmWeek, { color: t.muted, borderTopColor: t.divider }]}>
+          {next ? tr('calendar.calm.nextWeek') : tr('calendar.weekNav.kw', { week: wk.week })}
+        </Text>,
+      );
+    }
+    prevWeek = wk.week;
+    const empty = !d.items.length && !d.previews.length;
+    if (empty && key !== todayKey) {
+      // Leere Tage derselben Woche zusammenfassen
+      let j = i;
+      while (j + 1 < days.length && !days[j + 1][1].items.length && !days[j + 1][1].previews.length && isoWeek(days[j + 1][0]).week === wk.week) j++;
+      const short = (k: string) => {
+        const p = dayParts(`${k}T12:00:00.000Z`, fmtLocale);
+        return tr('calendar.calm.short', { weekday: p.weekdayShort, day: p.day });
+      };
+      const range = j === i ? short(key) : tr('calendar.calm.range', { from: short(key), to: short(days[j][0]) });
+      out.push(
+        <View key={key} testID={`day-free-${key}`} style={[styles.calmFree, side && { gap: 24 }]}>
+          <Text style={{ minWidth: side ? 136 : 96, fontSize: FS.sm, fontWeight: '700', color: t.muted }}>{range}</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.weekNav.free')}</Text>
+        </View>,
+      );
+      i = j;
+      continue;
+    }
+    const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
+    const diff = daysBetween(todayKey, key);
+    const line1 = diff === 0 ? tr('calendar.today') : diff === 1 ? tr('calendar.calm.tomorrow') : p.weekday;
+    const line2 = diff <= 1 ? p.weekday : i === 0 || p.day === '1' ? p.month : undefined;
+    out.push(
+      <View key={key} testID={`day-${key}`} style={[styles.calmDay, side && { flexDirection: 'row', gap: 24, alignItems: 'flex-start' }]}>
+        <View style={side ? { width: 136 } : null}>
+          <CalmDayHead day={p.day} line1={line1} line2={line2} today={diff === 0} side={side} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+          {empty ? <Text style={{ fontSize: FS.sm, color: t.muted, paddingVertical: 4 }}>{tr('calendar.weekNav.free')}</Text> : null}
+          {/* Vorschauen nach der Uhrzeit zwischen den eigenen Terminen */}
+          {[...d.items.map((o) => ({ at: o.start_at, node: <CalmOccurrence key={o.id} o={o} nowIso={nowIso} /> })), ...d.previews.map((pr) => ({ at: pr.start_at, node: <CalmPreview key={pr.id} p={pr} /> }))]
+            .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+            .map((x) => x.node)}
+        </View>
+      </View>,
+    );
+  }
+  return (
+    <View testID="calm-days" style={{ maxWidth: side ? 860 : 720, width: '100%', gap: 22, paddingTop: 6 }}>
+      {out}
+    </View>
+  );
+}
+
+/** Zeile eines Termins: Uhrzeit, Titel, darunter nur, was gerade zutrifft (bald, Ort, Plätze knapp oder Warteliste). */
+function CalmOccurrence({ o, nowIso }: { o: UpcomingRow; nowIso: string }) {
+  const { t: tr, locale } = useI18n();
+  const fmtLocale = dateLocale(locale);
+  const cancelled = !!o.cancelled_at;
+  const color = occurrenceColor(o);
+  const now = new Date(nowIso).getTime();
+  const soon =
+    !cancelled && localDate(o.start_at) === localDate(nowIso) && new Date(o.end_at).getTime() > now && untilStart(o.start_at, o.end_at, now).kind !== 'days'
+      ? untilText(tr, o, nowIso)
+      : '';
+  const seats = !cancelled && (o.capacity || o.waitlist) ? attendanceLabel(tr, o) : '';
+  const sub = [soon, o.location ?? '', seats].filter(Boolean).join(', ');
+  return (
+    <CalmLine
+      testID={`occ-${o.id}`}
+      color={color}
+      kind={cancelled || o.my_status === 'declined' ? 'quiet' : 'strong'}
+      time={fmtTime(o.start_at, fmtLocale)}
+      title={o.title}
+      sub={sub}
+      struck={cancelled}
+      onPress={() => router.push(`/termin/${o.id}`)}
+      mark={(ink, fill) => <CalmMark status={o.my_status} waitlistPos={o.my_waitlist_pos} pending={o.pending > 0} cancelled={cancelled} ink={ink} fill={fill} />}
+    />
+  );
+}
+
+/** Vorschau eines Termins anderer Gruppen (Migration 0032): gestrichelt, mit den Gruppen, Tippen öffnet die Vorschau. */
+function CalmPreview({ p }: { p: PreviewRow }) {
+  const { t: tr, locale } = useI18n();
+  const fmtLocale = dateLocale(locale);
+  const cancelled = !!p.cancelled_at;
+  const names = eventGroups(p)
+    .map((g) => g.name)
+    .join(', ');
+  return (
+    <CalmLine
+      testID={`preview-${p.id}`}
+      kind="preview"
+      color={null}
+      time={p.all_day ? tr('calendar.allDay') : fmtTime(p.start_at, fmtLocale)}
+      title={p.title}
+      sub={[cancelled ? tr('calendar.previewCancelled') : tr('calendar.preview'), names].filter(Boolean).join(', ')}
+      struck={cancelled}
+      onPress={() => router.push(`/vorschau/${p.id}`)}
+    />
+  );
+}
+
+/**
+ * Neuigkeiten in der Ansicht „Ruhig“: eine Zeile mit der wichtigsten bzw. neuesten, daneben „Alle“. Ohne Neuigkeit nur
+ * der Weg zum Schreiben (wer darf) bzw. zur Liste, damit der Weg zu den Neuigkeiten bleibt.
+ */
+function CalmNews() {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const { data } = useNewsHome();
+  const targets = useNewsTargets();
+  const canWrite = targets.club || targets.rudel.length > 0;
+  const lead = data.find((n) => n.important || n.pinned) ?? [...data].sort((a, b) => ((a.published_at ?? '') < (b.published_at ?? '') ? 1 : -1))[0];
+  if (!lead && !canWrite) return null;
+  return (
+    <View testID="news-home" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 720 }}>
+      <View style={[styles.calmDot, { backgroundColor: lead?.important ? t.signal : accentText(t) }]} />
+      {lead ? (
+        <Pressable
+          testID={`news-${lead.id}`}
+          accessibilityRole="button"
+          onPress={() => router.push(`/neuigkeiten/${lead.id}`)}
+          style={(s) => [{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }, ...pressed(t)(s as never)]}
+        >
+          <Text numberOfLines={1} style={{ fontSize: FS.md - 1, color: t.muted }}>
+            <Text style={{ fontWeight: '700', color: t.text }}>{lead.important ? tr('news.important') : tr('calendar.calm.news')}: </Text>
+            {lead.title}
+          </Text>
+        </Pressable>
+      ) : (
+        <Pressable
+          testID="news-home-write"
+          accessibilityRole="button"
+          onPress={() => router.push('/neuigkeiten/neu')}
+          style={(s) => [{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }, ...pressed(t)(s as never)]}
+        >
+          <Text numberOfLines={1} style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>
+            {tr('news.write')}
+          </Text>
+        </Pressable>
+      )}
+      <Pressable
+        testID="news-all"
+        accessibilityRole="button"
+        accessibilityLabel={tr('news.all')}
+        onPress={() => router.push('/neuigkeiten')}
+        style={(s) => [{ minHeight: 44, minWidth: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' }, ...pressed(t)(s as never)]}
+      >
+        <Text style={{ fontSize: FS.sm, fontWeight: '700', color: accentText(t) }}>{tr('calendar.calm.allNews')}</Text>
+      </Pressable>
+    </View>
+  );
 }
 
 // ------------------------------------------------------------------------------------------------- Woche (ab Tablet)
@@ -889,6 +1073,10 @@ const styles = StyleSheet.create({
   // Mindestbreite statt fester Breite: die Uhrzeit bricht sonst je nach Schriftpaar und „Gut lesbar“ um
   time: { minWidth: 68, flexShrink: 0 },
   square: { width: 9, height: 9, borderRadius: 2, flexShrink: 0 },
+  calmDay: { gap: 10 },
+  calmFree: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingVertical: 2 },
+  calmWeek: { paddingTop: 8, borderTopWidth: 1, fontSize: FS.sm, fontWeight: '700' },
+  calmDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
   week: { flexDirection: 'row', gap: 8 },
   weekWrap: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
   weekSide: { width: 212, gap: 18, paddingTop: 4 },

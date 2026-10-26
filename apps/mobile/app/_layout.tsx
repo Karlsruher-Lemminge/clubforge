@@ -18,6 +18,7 @@ import { listenForOpen } from '../src/push';
 import { startShell } from '../src/pwa';
 import { SessionProvider, useSession } from '../src/session';
 import { ConnectClubScreen } from '../src/ui/connect-club';
+import { DisplayChoiceGate } from '../src/ui/display-choice';
 import { useAppFonts } from '../src/ui/fonts';
 import { LoginScreen } from '../src/ui/login';
 import { Loading } from '../src/ui/kit';
@@ -44,6 +45,8 @@ function Gate() {
   return (
     <ClubConfigProvider>
     <LocaleFromAccount />
+    {/* Einmal je Gerät vor der App: Darstellung wählen (F-DAR-04) */}
+    <DisplayChoiceGate>
     <AttachmentsProvider>
       <ImageViewerHost>
         <Shell>
@@ -54,6 +57,7 @@ function Gate() {
         </Shell>
       </ImageViewerHost>
     </AttachmentsProvider>
+    </DisplayChoiceGate>
     </ClubConfigProvider>
   );
 }

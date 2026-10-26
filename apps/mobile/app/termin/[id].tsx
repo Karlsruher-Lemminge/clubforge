@@ -36,7 +36,9 @@ import {
   useOccurrence,
   useParticipants,
 } from '../../src/data';
+import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
+import { occurrenceColor } from '../../src/ui/calm';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
@@ -48,7 +50,7 @@ import { ArchivedOccurrenceView } from '../../src/ui/archived-occurrence';
 import { ExportParticipants, ShareOccurrence } from '../../src/ui/export';
 import { ExtSections } from '../../src/ui/extensions';
 import { GuestList, MyGuests, PersonRow } from '../../src/ui/guests';
-import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { accentText, focusRing, RADIUS, useSectionSurface, useTheme } from '../../src/ui/theme';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -66,6 +68,8 @@ export default function OccurrenceScreen() {
   const { occurrence: o, isLoading } = useOccurrence(id);
   // Sehr schmal (oder „Gut lesbar“ am kleinen Handy): Bearbeiten nur als Symbol, damit der Kopf in eine Zeile passt
   const narrow = useWindowDimensions().width < 380;
+  // Ansicht „Ruhig“: Gruppe, Titel und Zeit im Kopf in der kräftigen Farbe des Termins (F-DAR-04)
+  const calm = useCalm();
 
   if (isLoading || !o)
     return (
@@ -82,7 +86,8 @@ export default function OccurrenceScreen() {
       <NavyHeader
         onBack={back}
         backLabel={tr('common.back')}
-        title={E.one}
+        title={calm ? undefined : E.one}
+        tint={calm ? occurrenceColor(o) : undefined}
         actions={
           <>
             {canEdit && narrow ? (
@@ -102,7 +107,9 @@ export default function OccurrenceScreen() {
             <ShareOccurrence o={o} onNavy />
           </>
         }
-      />
+      >
+        {calm ? <CalmHero o={o} /> : null}
+      </NavyHeader>
       <Detail o={o} canEdit={canEdit} />
     </View>
   );
@@ -158,9 +165,41 @@ function useWhen(o: OccurrenceRow): string {
   return tr('calendar.detail.inDays', { count: days });
 }
 
+/** Kopf der Ansicht „Ruhig“: Gruppen, Titel, Startzeit mit Tag und „bis … , heute“, in Weiß auf der Farbe des Termins. */
+function CalmHero({ o }: { o: OccurrenceRow }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const dl = dateLocale(locale);
+  const when = useWhen(o);
+  const sameDay = localDate(o.start_at) === localDate(o.end_at);
+  const until = sameDay ? tr('calendar.detail.until', { time: fmtTime(o.end_at, dl) }) : tr('calendar.detail.untilDay', { day: fmtDay(o.end_at, dl), time: fmtTime(o.end_at, dl) });
+  const groups = eventGroups(o)
+    .map((g) => g.name)
+    .join(', ');
+  const struck = o.cancelled_at ? 'line-through' : 'none';
+  return (
+    <View testID="occ-hero" style={{ gap: 4, paddingBottom: 4 }}>
+      {groups ? (
+        <Text testID="occ-groups" style={{ fontSize: FS.sm, fontWeight: '700', color: t.mutedOnNavy }}>
+          {groups}
+        </Text>
+      ) : null}
+      <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxxl, lineHeight: 40, color: t.onNavy, textDecorationLine: struck }}>
+        {o.title}
+      </Text>
+      <Text style={{ fontSize: FS.md, fontWeight: '900', color: t.onNavy, fontVariant: ['tabular-nums'], textDecorationLine: struck }}>
+        {fmtDayLong(o.start_at, dl)}, {fmtTime(o.start_at, dl)}
+      </Text>
+      <Text style={{ fontSize: FS.md - 1, color: t.mutedOnNavy }}>{tr('calendar.detail.untilWhen', { until, when })}</Text>
+    </View>
+  );
+}
+
 /** Überblick: Gruppe, Titel, große Startzeit mit Datum, Ort mit „Route planen“, Beschreibung, Verantwortliche. */
 function Overview({ o }: { o: OccurrenceRow }) {
   const t = useTheme();
+  // In der Ansicht „Ruhig“ stehen Gruppe, Titel und Zeit schon im Kopf (CalmHero)
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
   const me = useMe();
@@ -189,6 +228,8 @@ function Overview({ o }: { o: OccurrenceRow }) {
 
   return (
     <View style={{ gap: 8 }}>
+      {calm ? null : (
+        <>
       <GroupChips testID="occ-groups" groups={eventGroups(o)} />
       <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxxl, lineHeight: 40, color: t.text }}>
         {o.title}
@@ -211,6 +252,8 @@ function Overview({ o }: { o: OccurrenceRow }) {
           <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{tr('calendar.detail.untilWhen', { until, when })}</Text>
         </View>
       </View>
+        </>
+      )}
       {o.rrule ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Repeat size={15} color={t.muted} strokeWidth={2} />
@@ -248,6 +291,8 @@ function Overview({ o }: { o: OccurrenceRow }) {
 /** Fläche „Deine Antwort“: Status, Dabei/Vielleicht/Nein, Belegung, Frist, Gäste. */
 function Answer({ o, guests }: { o: OccurrenceRow; guests: boolean }) {
   const t = useTheme();
+  const calm = useCalm();
+  const surface = useSectionSurface();
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
   const db = usePowerSync();
@@ -267,9 +312,9 @@ function Answer({ o, guests }: { o: OccurrenceRow; guests: boolean }) {
     </Text>
   );
   return (
-    <View style={{ padding: 14, gap: 12, borderRadius: RADIUS, backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }}>
+    <View style={[surface, { gap: 12 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 }}>
-        <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>
+        <Text accessibilityRole="header" style={{ flex: 1, fontSize: calm ? FS.md : FS.lg - 1, fontWeight: calm ? '900' : '700', color: t.text }}>
           {tr('calendar.yourAnswer')}
         </Text>
         {o.pending > 0 ? (
@@ -309,6 +354,7 @@ function EventChat({ o }: { o: OccurrenceRow }) {
   const chatId = eventChatId(o.id);
   const preview = useEventChatPreview(chatId);
   const unread = useChats().data.find((c) => c.id === chatId)?.unread ?? 0;
+  const surface = useSectionSurface();
   const lines = [...preview.data].reverse();
   return (
     <Pressable
@@ -316,7 +362,8 @@ function EventChat({ o }: { o: OccurrenceRow }) {
       accessibilityRole="button"
       onPress={() => router.push(`/chats/${chatId}?occ=${o.id}`)}
       style={({ pressed, ...st }) => [
-        { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: RADIUS, backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 },
+        surface,
+        { flexDirection: 'row', alignItems: 'center', gap: 12 },
         (st as { focused?: boolean }).focused && focusRing(t),
         pressed && { opacity: 0.85 },
       ]}

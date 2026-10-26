@@ -37,7 +37,7 @@ import { FAMILY, FS } from './fonts';
 import { Car, MessageCircle, Plus, X } from './icons';
 import { Avatar, Body, Button, Chip, IconButton, KEYBOARD_SCROLL, SwitchRow, Tag, Text, TextField } from './kit';
 import { PlaceMap } from './route-map';
-import { accentText, FONT, RADIUS, useTheme } from './theme';
+import { accentText, FONT, RADIUS, useSectionSurface, useTheme } from './theme';
 
 /** Hinweis in der Terminliste (F-RIDE-02 AK5/AK6): eigene Mitfahrt, eigene Fahrt oder freie Plätze. */
 export function RideHint({ o }: { o: RideSummary & { id: string } }) {
@@ -61,6 +61,7 @@ const SHOWN = 3;
 
 export function RidesSection({ o }: { o: OccurrenceRow }) {
   const t = useTheme();
+  const surface = useSectionSurface();
   const { t: tr, locale } = useI18n();
   const me = useMe();
   const db = usePowerSync();
@@ -77,7 +78,7 @@ export function RidesSection({ o }: { o: OccurrenceRow }) {
   const hint = rideHint(o, locale);
 
   return (
-    <View testID="rides" style={[styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+    <View testID="rides" style={[styles.card, surface]}>
       <View style={styles.head}>
         <Text accessibilityRole="header" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text, flex: 1 }}>
           {active.length ? tr('rides.titleCount', { count: active.length }) : tr('rides.title')}
