@@ -1,13 +1,15 @@
 # clubforge – ein Image für Server, Web-App und Betriebsdateien (unabhängig vom Verein).
-#   /app                  Server (FastAPI, Worker, Alembic, Tests)
+#   /app                  Server (FastAPI, Worker, Alembic)
 #   /opt/clubforge/web    statischer Web-Export; der Compose-Dienst `web` kopiert ihn in das Volume für Caddy
 #   /opt/clubforge/deploy Compose-Dateien, Caddy, Zitadel, PowerSync, Skripte: so kommt ein Server ohne Git zu ihnen
 # Vereinsname, Farben und Logo stehen nicht im Image: Server und Web-App lesen sie zur Laufzeit (Instanz-Manifest).
 # Bauen (Repo-Wurzel):  docker build -t clubforge:dev .
+# Testabhängigkeiten (pytest, hypothesis, ruff) stehen nur im Ziel `test` (Compose-Dienst tests), nie im Laufzeit-Image.
+# Basis-Images mit Tag und Digest der Manifestliste (amd64 und arm64); aktualisieren mit docker buildx imagetools inspect.
 
 # Der Web-Export ist reines JavaScript/HTML und für beide Architekturen gleich: er wird einmal auf der Bauplattform
 # erzeugt (kein Expo/pnpm unter Emulation) und in jedes Plattform-Image kopiert.
-FROM --platform=$BUILDPLATFORM node:22.20.0-bookworm-slim AS web
+FROM --platform=$BUILDPLATFORM node:22.20.0-bookworm-slim@sha256:b21fe589dfbe5cc39365d0544b9be3f1f33f55f3c86c87a76ff65a02f8f5848e AS web
 RUN corepack enable && corepack prepare pnpm@10.18.0 --activate
 WORKDIR /repo
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
@@ -23,9 +25,12 @@ ARG CF_BUILD=
 ENV EXPO_PUBLIC_BUILD=$CF_BUILD EXPO_NO_TELEMETRY=1 CI=1
 RUN pnpm run export:web
 
-FROM python:3.13.8-slim-trixie
+FROM ghcr.io/astral-sh/uv:0.8.22@sha256:9874eb7afe5ca16c363fe80b294fe700e460df29a55532bbfea234a0f12eddb1 AS uv
 
-COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /uvx /bin/
+# Server ohne Web-Export: Grundlage für das Laufzeit-Image und für das Testziel
+FROM python:3.13.8-slim-trixie@sha256:087a9f3b880e8b2c7688debb9df2a5106e060225ebd18c264d5f1d7a73399db0 AS server
+
+COPY --from=uv /uv /uvx /bin/
 # pdftoppm (poppler-utils) für die PDF-Vorschau im Worker; nur das Programm, ohne empfohlene Pakete
 RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils && rm -rf /var/lib/apt/lists/*
 # Ohne uv-Cache: er bliebe sonst als ungenutzter Ballast im Layer (rund 300 MB)
@@ -34,16 +39,12 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/venv PATH="/
 
 WORKDIR /app
 COPY server/pyproject.toml server/uv.lock ./
-RUN uv sync --frozen --no-install-project --group dev
+RUN uv sync --frozen --no-install-project --no-dev
 COPY server/ .
-RUN uv sync --frozen --group dev
+RUN uv sync --frozen --no-dev
 # clubforge-Symbol für das Web-App-Manifest, wenn die Vereinsmarke kein Rasterbild hat (webapp.py); Quelle bleibt
 # apps/mobile/assets/brand (scripts/build-brand-assets.sh)
 COPY apps/mobile/assets/brand/icon.png clubforge/brand/icon.png
-
-COPY --from=web /repo/apps/mobile/dist /opt/clubforge/web
-COPY deploy /opt/clubforge/deploy
-COPY VERSION /opt/clubforge/deploy/VERSION
 
 RUN useradd --system --uid 10001 clubforge && mkdir -p /keys && chown clubforge /keys
 USER clubforge
@@ -52,3 +53,15 @@ USER clubforge
 ARG CF_VERSION=
 ARG CF_BUILD=
 ENV CF_VERSION=$CF_VERSION CF_BUILD=$CF_BUILD
+
+# Server-Tests (Compose-Dienst tests): Laufzeit-Server plus Gruppe dev. Der uv-Cache liegt nur im Build-Cache.
+FROM server AS test
+USER root
+RUN --mount=type=cache,id=clubforge-uv,target=/uv-cache env -u UV_NO_CACHE UV_CACHE_DIR=/uv-cache uv sync --frozen
+USER clubforge
+
+# Laufzeit-Image (Standardziel): Server, Web-Export, Betriebsdateien
+FROM server AS runtime
+COPY --from=web /repo/apps/mobile/dist /opt/clubforge/web
+COPY deploy /opt/clubforge/deploy
+COPY VERSION /opt/clubforge/deploy/VERSION

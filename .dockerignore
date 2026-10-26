@@ -16,6 +16,8 @@ site
 docs
 reports
 test-results
+# Server-Tests: der Compose-Dienst tests bindet sie als Volume ein (Ziel `test`), im Laufzeit-Image haben sie nichts zu suchen
+server/tests
 # Geheimnisse und Zustand des Servers gehören nie ins Image
 .env
 deploy/.env
