@@ -63,10 +63,13 @@ test('Wochenwechsel am Desktop: Pfeile, Tasten, Woche im Monatsblatt', async ({ 
   await page.keyboard.press('t');
   await expect(title).toHaveText(now!);
 
-  // Letzte Zeile des Monatsblatts: eine andere Woche als die laufende
-  const rows = page.locator('[data-testid^="mini-week-"]');
-  const picked = (await rows.last().getAttribute('data-testid'))!.slice('mini-week-'.length);
-  await rows.last().click();
+  // Letzte Zeile des Monatsblatts, die nicht die laufende Woche ist (in der letzten Woche eines Monats ist sie es)
+  const current = (await page.locator('[data-testid^="week-col-"]').first().getAttribute('data-testid'))!.slice('week-col-'.length);
+  const keys = (await page.locator('[data-testid^="mini-week-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!))).map((k) =>
+    k.slice('mini-week-'.length),
+  );
+  const picked = keys.filter((k) => k !== current).at(-1)!;
+  await page.getByTestId(`mini-week-${picked}`).click();
   await expect(title).not.toHaveText(now!);
   await expect(page.getByTestId(`week-col-${picked}`)).toBeVisible();
   const picks = await title.textContent();
