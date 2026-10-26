@@ -46,7 +46,12 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   übersprungen und `28-karten` prüft die Linie ohne Hintergrund; beide Fälle müssen grün sein.
 - Änderungen am Server-Code verlangen einen neuen Image-Build (`up -d --build`); nur `server/tests/` ist
   als Volume eingebunden.
-  Das gemeinsame Image bauen die Dienste `migrate` und `web` (`build api` meldet „No services to build“).
+  Das gemeinsame Image bauen die Dienste `migrate` und `web` (`build api` meldet „No services to build“). Der Dienst
+  `tests` hat ein eigenes Image (Dockerfile-Ziel `test`, Tag `…-test`: Laufzeit-Server plus pytest), das Compose bei jedem
+  `run` aus dem Cache baut; das Laufzeit-Image enthält weder pytest noch `server/tests`.
+- Zitadel läuft als Postgres-Rolle `zitadel`, nicht als Superuser: Der Dienst `prepare` (`deploy/postgres/prepare.sh`)
+  legt sie bei jedem Start an und schreibt den Zugang ins Volume `zitadel-db`. Die API sieht vom Volume
+  `zitadel-bootstrap` nur `oidc.json` (Volume `zitadel-oidc`), nie die Admin-PAT; `/keys` ist im Worker nur lesbar.
 - Läuft ein zweiter Stack mit Override (z. B. in einem Worktree), brauchen auch `deploy/*.sh` das Override in
   `COMPOSE_FILE`: Ohne startet Compose das Projekt aus `deploy/.env` neu und räumt dabei dessen Netz ab. Auf einem frischen
   Stack erst `…/api/v1/auth/jwks.json` abrufen, bevor `tests` läuft (der Signierschlüssel entsteht beim ersten Abruf,

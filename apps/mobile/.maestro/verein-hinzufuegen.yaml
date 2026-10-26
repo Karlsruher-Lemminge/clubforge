@@ -1,9 +1,14 @@
-# Zweiten Verein per Adresse verbinden (rcb.w359.de). Voraussetzung: App mit EXPO_PUBLIC_MULTI_CLUB=1 oder ohne
-# feste API-Adresse, erster Verein (bau) verbunden und angemeldet, rcb.w359.de erreichbar.
-#   maestro test -e RCB_USER=<anmeldename> -e RCB_PASSWORD=<passwort> apps/mobile/.maestro/verein-hinzufuegen.yaml
+# Zweiten Verein (CLUB_B) per Adresse verbinden. Voraussetzung: App mit EXPO_PUBLIC_MULTI_CLUB=1 oder ohne feste
+# API-Adresse, erster Verein (CLUB_A) verbunden und angemeldet, CLUB_B erreichbar.
+#   maestro test -e CLUB_A=<host> -e CLUB_B=<host> -e CLUB_B_USER=<anmeldename> -e CLUB_B_PASSWORD=<passwort> \
+#     apps/mobile/.maestro/verein-hinzufuegen.yaml
 # Der Login läuft im System-Browser (Zitadel); die Texte dort hängen von iOS und der Anmeldeseite ab und sind
 # deshalb mit „optional“ abgesichert.
 appId: org.clubforge.app
+env:
+  # Hosts der beiden Vereine; echte Adressen nur beim Aufruf (-e CLUB_A=… -e CLUB_B=…), nie im Repo
+  CLUB_A: verein-a.example.org
+  CLUB_B: verein-b.example.org
 ---
 - launchApp
 - extendedWaitUntil:
@@ -18,7 +23,7 @@ appId: org.clubforge.app
     id: club-add
 - tapOn:
     id: club-host-input
-- inputText: rcb.w359.de
+- inputText: ${CLUB_B}
 - tapOn:
     id: club-check
 - extendedWaitUntil:
@@ -40,12 +45,12 @@ appId: org.clubforge.app
     timeout: 20000
 - tapOn:
     point: "50%,53%"
-- inputText: ${RCB_USER}
+- inputText: ${CLUB_B_USER}
 - pressKey: Enter
 - extendedWaitUntil:
     visible: ".*Passwort.*"
     timeout: 20000
-- inputText: ${RCB_PASSWORD}
+- inputText: ${CLUB_B_PASSWORD}
 - pressKey: Enter
 # iOS bietet an, das Passwort zu sichern
 - tapOn:
@@ -59,6 +64,6 @@ appId: org.clubforge.app
 - tapOn:
     id: club-switcher
 - assertVisible:
-    id: club-item-rcb.w359.de
+    id: club-item-${CLUB_B}
 - assertVisible:
-    id: club-item-bau.karlsruher-lemminge.de
+    id: club-item-${CLUB_A}

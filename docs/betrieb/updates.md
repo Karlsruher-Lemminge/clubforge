@@ -46,6 +46,34 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
+## Von 0.5.2 auf die nächste Version
+
+Ein normales `update.sh`. Die Härtung des Betriebs ändert einiges im Stack; vorher ein Backup ziehen (macht `update.sh`):
+
+- **Zitadel ohne Superuser.** Zitadel lief bisher als Postgres-Superuser `postgres` und als root. Der neue Dienst
+  `prepare` legt bei jedem Start die Rolle `zitadel` an, überträgt ihr die Datenbank `zitadel` mit allen Objekten
+  (einmalig, dann nichts mehr zu tun) und schreibt den Zugang in das Volume `zitadel-db`; `zitadel-init` prüft das
+  Schema, `zitadel-api` startet mit `start-from-setup`. Nichts von Hand zu tun. Ein Rollback auf die Vorversion
+  funktioniert weiter (der Superuser darf alles), die Datenbank gehört danach aber weiter `zitadel`.
+- **Neue Variable `ZITADEL_MARKER_KEY`** (Marker der SMTP-Einrichtung von Zitadel, statt `CF_SECRET_KEY`). `update.sh`
+  ergänzt sie ab dem übernächsten Update von selbst; bis dahin richtet `zitadel-bootstrap` SMTP bei jedem Start neu ein,
+  das ist harmlos. Sofort: `deploy/lib.sh` laden und `env_fill_secrets` aufrufen oder die Zeile von Hand mit einem
+  zufälligen Wert eintragen.
+- **`POWERSYNC_API_TOKEN` entfällt.** Die Admin-API von PowerSync nimmt keine Anfragen mehr an, Caddy sperrt sie
+  zusätzlich. Die Zeile in der `.env` kann bleiben.
+- **Zitadel-Verwaltung als Positivliste.** Öffentlich sind nur noch die Anmeldeseite und OIDC; Console, alle
+  Verwaltungs-, v2- und gRPC-Schnittstellen nur für `CONSOLE_ALLOW` ([Erster Login](erster-login.md)).
+- **Sicherheits-Kopfzeilen und Größengrenzen.** Caddy setzt eine Content-Security-Policy für die Web-App,
+  `X-Frame-Options`, `Permissions-Policy` und begrenzt Anfragen (25 MB für Anhänge, 5 MB für die übrige API, 1 MB für
+  die Web-App). API, Worker, PowerSync und Zitadel haben Speichergrenzen; alle Dienste laufen ohne Capabilities außer den
+  nötigen und mit `no-new-privileges`, API und Worker mit schreibgeschütztem Dateisystem.
+- **Signierte Images.** Ab dieser Version sind die Images mit cosign signiert (keyless, Sigstore). Ist `cosign` auf dem
+  Server installiert, prüfen `install.sh` und `update.sh` die Signatur und brechen ohne gültige ab. Ohne `cosign` gibt es
+  nur einen Hinweis. Empfohlen: `cosign` installieren
+  ([Anleitung](https://docs.sigstore.dev/cosign/system_config/installation/)).
+- **Fremde Images mit Digest.** `compose.yaml` nennt PostgreSQL, Zitadel, PowerSync, Caddy und die übrigen Dienste mit
+  Tag und Digest; ein umgehängter Tag bei Docker Hub oder GHCR ändert nichts.
+
 ## Von 0.4.2 auf die nächste Version
 
 Ein normales `update.sh`. Neue Images für PowerSync (1.27.2) und Zitadel (4.20.0, Anmeldung und Login-Oberfläche), beide
@@ -221,7 +249,8 @@ auf dem Server gebaut, der Rückweg geht über das gesicherte Image `clubforge:r
 
 ## Gepinnte Fremdsoftware
 
-PostgreSQL (ParadeDB), Zitadel, PowerSync und Caddy sind in `deploy/compose.yaml` auf feste Versionen gesetzt. Sie ändern sich
+PostgreSQL (ParadeDB), Zitadel, PowerSync und Caddy sind in `deploy/compose.yaml` auf feste Versionen gesetzt, mit dem
+Digest der Manifestliste (`image:tag@sha256:…`, gilt für amd64 und arm64). Sie ändern sich
 nur mit einer neuen clubforge-Version; die Release-Hinweise nennen Besonderheiten (z. B. Zitadel-Migrationen). Eigenmächtig
 Versionen in `compose.yaml` zu ändern, macht spätere Updates schwer (lokale Änderungen im Checkout).
 

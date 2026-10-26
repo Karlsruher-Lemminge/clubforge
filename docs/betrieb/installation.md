@@ -33,6 +33,17 @@ less install.sh               # wer will: lesen, es ist ein Shell-Skript
 Beide Dateien kommen von derselben Adresse; die Prüfsumme erkennt Übertragungsfehler, schützt aber nicht vor einer
 manipulierten Webseite. Wer mehr Sicherheit will, nimmt die Prüfsumme aus dem GitHub-Release oder liest das Skript.
 
+Die **Images** sind (ab der Version nach 0.5.2) mit cosign signiert, ohne eigenen Schlüssel über Sigstore; die Identität ist
+der Release-Workflow des Repositorys. Ist `cosign` auf dem Server installiert
+([Anleitung](https://docs.sigstore.dev/cosign/system_config/installation/)), prüfen `install.sh` und `update.sh` jede
+Version vor dem Start und brechen ohne gültige Signatur ab. Von Hand:
+
+```bash
+cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github[.]com/cygnusb/clubforge/[.]github/workflows/release[.]yml@refs/tags/v' \
+  docker.io/cygnusbn/clubforge:<version>
+```
+
 Entwickler können den Code stattdessen per Git holen (`--ref`, `--repo`, siehe [D. Manuell](#d-manuell)); dann wird das
 Image auf dem Server gebaut.
 

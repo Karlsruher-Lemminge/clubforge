@@ -52,10 +52,21 @@ x-embeddings-env: &embeddings-env
   CF_EMBEDDINGS_MAX_DISTANCE: ${CF_EMBEDDINGS_MAX_DISTANCE:-}
   CF_EMBEDDINGS_MARGIN: ${CF_EMBEDDINGS_MARGIN:-}
 
+# Härtung für jeden Dienst: keine Capabilities außer den ausdrücklich genannten (cap_add), kein Rechtegewinn über
+# setuid-Programme. Dienste mit eigenem Bedarf ergänzen cap_add.
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+# Fremde Images mit Tag und Digest der Manifestliste (gilt für amd64 und arm64): ein umgehängter Tag ändert nichts.
+# Aktualisieren: docker buildx imagetools inspect <image:tag> → „Digest“ der Liste übernehmen.
 services:
   postgres:
-    image: paradedb/paradedb:0.26.1-pg17
+    image: paradedb/paradedb:0.26.1-pg17@sha256:c1c147499c6649739d7977f1e47db149578c894f35249953acdd7680ccbae75b
     restart: unless-stopped
+    <<: *hardening
+    # Einstieg als root: Rechte des Datenverzeichnisses setzen, dann Wechsel auf den Benutzer postgres (gosu)
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     command:
       - postgres
       - -c
@@ -83,19 +94,53 @@ services:
       retries: 30
       start_period: 20s
 
-  zitadel-api:
-    image: ghcr.io/zitadel/zitadel:v4.20.0
-    restart: unless-stopped
-    user: "0"
-    command: start-from-init --masterkey "${ZITADEL_MASTERKEY}"
+  # Vor Zitadel bei jedem Start: eigene Postgres-Rolle `zitadel` statt Superuser, Zugang im Volume zitadel-db, Rechte
+  # des Volumes zitadel-bootstrap (deploy/postgres/prepare.sh). Einziger Dienst neben postgres mit dessen Passwort.
+  prepare:
+    image: paradedb/paradedb:0.26.1-pg17@sha256:c1c147499c6649739d7977f1e47db149578c894f35249953acdd7680ccbae75b
+    restart: "no"
+    entrypoint: ["bash", "/prepare.sh"]
+    <<: *hardening
+    cap_add: [CHOWN, FOWNER]
     environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./postgres/prepare.sh:/prepare.sh:ro
+      - zitadel-db:/zitadel/db
+      - zitadel-bootstrap:/zitadel/bootstrap
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Schema von Zitadel anlegen bzw. prüfen (idempotent), als Rolle `zitadel`; danach startet zitadel-api ohne init
+  zitadel-init:
+    image: ghcr.io/zitadel/zitadel:v4.20.0@sha256:9ea0e9ecfdc43115da871242e40a0320f2ece864c7cd8b5d41a863a7f4902499
+    restart: "no"
+    command: ["init", "zitadel", "--config", "/zitadel/db/config.yaml"]
+    <<: *hardening
+    mem_limit: 512m
+    volumes:
+      - zitadel-db:/zitadel/db:ro
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+
+  zitadel-api:
+    image: ghcr.io/zitadel/zitadel:v4.20.0@sha256:9ea0e9ecfdc43115da871242e40a0320f2ece864c7cd8b5d41a863a7f4902499
+    restart: unless-stopped
+    # Masterkey aus der Umgebung statt als Argument (sonst für jeden lokalen Nutzer in `ps` sichtbar)
+    command: ["start-from-setup", "--masterkeyFromEnv", "--config", "/zitadel/db/config.yaml"]
+    <<: *hardening
+    # Projektionen und Caches; großzügig, schützt nur den Host vor einem Ausreißer
+    mem_limit: 1g
+    environment:
+      ZITADEL_MASTERKEY: ${ZITADEL_MASTERKEY}
       ZITADEL_PORT: 8080
       # Öffentliche Adresse des Logins (Issuer); hinter einem Reverse-Proxy z. B. login.example.org:443
       ZITADEL_EXTERNALDOMAIN: ${LOGIN_HOST:-${PUBLIC_HOST}}
       ZITADEL_EXTERNALPORT: ${LOGIN_PUBLIC_PORT:-${LOGIN_PORT}}
       ZITADEL_EXTERNALSECURE: "true"
       ZITADEL_TLS_ENABLED: "false"
-      ZITADEL_DATABASE_POSTGRES_DSN: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/zitadel?sslmode=disable
       ZITADEL_FIRSTINSTANCE_ORG_NAME: ${CLUB_NAME:-clubforge}
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: zitadel-admin
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD}
@@ -117,9 +162,10 @@ services:
       ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_ALLOWREGISTER: "false"
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap
+      - zitadel-db:/zitadel/db:ro
     depends_on:
-      postgres:
-        condition: service_healthy
+      zitadel-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "/app/zitadel", "ready"]
       interval: 10s
@@ -128,9 +174,10 @@ services:
       start_period: 30s
 
   zitadel-login:
-    image: ghcr.io/zitadel/zitadel-login:v4.20.0
+    image: ghcr.io/zitadel/zitadel-login:v4.20.0@sha256:f1abfdf3c5d16eda03cad3b584226207ecc640ca5c679d7c45abbbce7d1d63f0
     restart: unless-stopped
-    user: "0"
+    <<: *hardening
+    mem_limit: 512m
     environment:
       ZITADEL_API_URL: http://zitadel-api:8080
       NEXT_PUBLIC_BASE_PATH: /ui/v2/login
@@ -144,9 +191,16 @@ services:
         condition: service_healthy
 
   zitadel-bootstrap:
-    image: python:3.13.8-slim-trixie
+    image: python:3.13.8-slim-trixie@sha256:087a9f3b880e8b2c7688debb9df2a5106e060225ebd18c264d5f1d7a73399db0
     restart: "no"
-    command: ["python", "-u", "/bootstrap.py"]
+    # oidc.json zusätzlich ins Volume zitadel-oidc: Die API bindet nur dieses ein, nicht die Admin-PAT
+    command:
+      - sh
+      - -c
+      - python -u /bootstrap.py && install -o 10001 -g 10001 -m 0640 /zitadel/bootstrap/oidc.json /zitadel/oidc/oidc.json
+    <<: *hardening
+    # läuft als root: liest und schreibt Dateien anderer UIDs im Volume, oidc.json gehört uid 10001 (API, Worker)
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST}
       APP_ORIGIN: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
@@ -177,8 +231,10 @@ services:
       CF_SMTP_PASSWORD: ${CF_SMTP_PASSWORD:-}
       CF_SMTP_SECURITY: ${CF_SMTP_SECURITY:-none}
       CF_MAIL_FROM: ${CF_MAIL_FROM:-}
-      # nur für den Marker smtp.sha256 (HMAC), damit er das SMTP-Passwort nicht verrät
-      CF_SECRET_KEY: ${CF_SECRET_KEY}
+      # nur für den Marker smtp.sha256 (HMAC), damit er das SMTP-Passwort nicht verrät. Eigener Schlüssel statt
+      # CF_SECRET_KEY: der Hauptschlüssel (Sitzungen, signierte Links) gehört nicht in diesen Container. Leer = kein
+      # Marker, SMTP wird dann bei jedem Lauf neu gesetzt (update.sh ergänzt den Wert)
+      CF_SECRET_KEY: ${ZITADEL_MARKER_KEY:-}
       CF_CLUB_NAME: ${CLUB_NAME:-Clubforge}
       # ohne BRAND_*-Angabe gilt die Vereinsmarke (dieselben CLUB_*-Werte wie für Web und App)
       CLUB_PRIMARY: ${CLUB_PRIMARY:-}
@@ -190,6 +246,7 @@ services:
       CLUB_FAVICON: ${CLUB_FAVICON:-}
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap
+      - zitadel-oidc:/zitadel/oidc
       - ./zitadel/bootstrap.py:/bootstrap.py:ro
       - ./branding:/branding:ro
     depends_on:
@@ -197,14 +254,16 @@ services:
         condition: service_healthy
 
   powersync:
-    image: journeyapps/powersync-service:1.27.2
+    image: journeyapps/powersync-service:1.27.2@sha256:d7a99817057a42dae9e6d8fe0c70b49d99105dcac8b8ab0e9ed3cf1ff0978b8b
     restart: unless-stopped
     command: ["start", "-r", "unified"]
+    <<: *hardening
+    # Heap 768 MB (NODE_OPTIONS) plus Puffer für Puffer außerhalb des Heaps
+    mem_limit: 1536m
     environment:
       POWERSYNC_CONFIG_PATH: /config/service.yaml
       PS_SOURCE_URI: postgresql://cf_powersync:${CF_POWERSYNC_PASSWORD}@postgres:5432/clubforge
       PS_STORAGE_URI: postgresql://ps_storage:${PS_STORAGE_PASSWORD}@postgres:5432/powersync_storage
-      PS_API_TOKEN: ${POWERSYNC_API_TOKEN}
       NODE_OPTIONS: --max-old-space-size=768
     volumes:
       - ./powersync:/config:ro
@@ -220,6 +279,7 @@ services:
     pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
     restart: "no"
     command: ["alembic", "upgrade", "head"]
+    <<: *hardening
     environment:
       <<: *db-env
       CF_DB_USER: cf_owner
@@ -233,13 +293,20 @@ services:
     pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
     restart: unless-stopped
     command: ["uvicorn", "clubforge.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    <<: *hardening
+    # Code liegt im Image; geschrieben wird nur in /keys und /tmp
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    # Bildverarbeitung (zwei Bilder bis 25 Megapixel gleichzeitig) plus Puffer für Uploads bis 20 MB
+    mem_limit: 1536m
     environment:
       <<: [*db-env, *notify-env, *s3-env, *embeddings-env]
       CF_DB_USER: cf_api
       CF_DB_PASSWORD: ${CF_API_PASSWORD}
       CF_PUBLIC_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
       CF_SYNC_URL: ${SYNC_ORIGIN:-https://${PUBLIC_HOST}:${SYNC_PORT}}
-      CF_OIDC_BOOTSTRAP: /zitadel/bootstrap/oidc.json
+      CF_OIDC_BOOTSTRAP: /zitadel/oidc/oidc.json
       CF_SECRET_KEY: ${CF_SECRET_KEY}
       CF_KEY_DIR: /keys
       # Standard-Frist für neue Direktnachrichten in Tagen (1, 7, 30, 90, 365; leer = aus), F-CHAT-09 AK1
@@ -277,7 +344,9 @@ services:
       CF_PRIVACY_CONTACT: ${CF_PRIVACY_CONTACT:-}
       CF_CLUB_ADDRESS: ${CF_CLUB_ADDRESS:-}
     volumes:
-      - zitadel-bootstrap:/zitadel/bootstrap:ro
+      # nur oidc.json (Kopie von zitadel-bootstrap); die Admin-PAT von Zitadel bleibt der API verborgen
+      - zitadel-oidc:/zitadel/oidc:ro
+      # Signierschlüssel und VAPID-Schlüssel; nur die API legt sie an, der Worker liest
       - api-keys:/keys
       # Logos aus CLUB_FAVICON/CLUB_LOGO als Quelle der App-Symbole im Web-App-Manifest (webapp.py)
       - ./branding:/branding:ro
@@ -292,6 +361,12 @@ services:
     pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
     restart: unless-stopped
     command: ["python", "-m", "clubforge.worker"]
+    <<: *hardening
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    # PDF-Vorschauen, Digests, Webhooks und Abgleich in eigenen Fäden; großzügig
+    mem_limit: 1536m
     environment:
       <<: [*db-env, *notify-env, *s3-env, *embeddings-env]
       CF_DB_USER: cf_worker
@@ -312,8 +387,9 @@ services:
       CLUB_NAME: ${CLUB_NAME:-}
       CF_PDFRENDER_DIR: /pdfrender
     volumes:
-      # VAPID-Schlüssel für Web Push; der erste Start (API oder Worker) legt ihn an
-      - api-keys:/keys
+      # VAPID-Schlüssel für Web Push, nur lesend: angelegt hat ihn die API. Beschreibbar wäre das Volume ein Ziel für
+      # Symlinks aus dem pdfrender-Austausch (Signierschlüssel überschreiben)
+      - api-keys:/keys:ro
       # Admin-PAT (Label-Policy der Anmeldeseite, Zitadel-Provisionierung der Mitgliederquelle) und Logo-Dateien, nur lesend
       - zitadel-bootstrap:/zitadel/bootstrap:ro
       - ./branding:/branding:ro
@@ -322,6 +398,9 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      # legt den VAPID-Schlüssel in /keys an
+      api:
+        condition: service_started
 
   pdfrender:
     # PDF-Vorschau: pdftoppm isoliert, aus demselben Image. Kein Netz, keine Geheimnisse (keine Umgebung außer HOME),
@@ -381,13 +460,18 @@ services:
     restart: "no"
     # das Volume gehört root, das Image läuft sonst als uid 10001
     user: "0"
+    <<: *hardening
+    cap_add: [CHOWN, FOWNER]
     command: ["sh", "-c", "rm -rf /out/* && cp -a /opt/clubforge/web/. /out/ && echo Web-Export bereit"]
     volumes:
       - web-dist:/out
 
   caddy:
-    image: caddy:2.10.2-alpine
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
     restart: unless-stopped
+    <<: *hardening
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 256m
     networks:
       default:
         # Container erreichen die öffentlichen HTTPS-Adressen direkt über Caddy (ohne Umweg über die Host-Firewall)
@@ -398,6 +482,12 @@ services:
       APP_PORT: ${APP_PORT}
       SYNC_PORT: ${SYNC_PORT}
       LOGIN_PORT: ${LOGIN_PORT}
+      # Sync-Dienst für connect-src der Web-App (Testmodus-Caddyfile); WebSocket-Variante nur für den Standardfall,
+      # sonst deckt https:// sie ab (CSP 3)
+      CSP_SYNC: ${SYNC_ORIGIN:-https://${PUBLIC_HOST}:${SYNC_PORT}}
+      CSP_SYNC_WS: wss://${PUBLIC_HOST}:${SYNC_PORT}
+      # Wer die Zitadel-Verwaltung erreichen darf (CIDR-Liste); Testmodus: alle, compose.public.yaml setzt denselben Standard
+      CONSOLE_ALLOW: ${CONSOLE_ALLOW:-0.0.0.0/0 ::/0}
     ports:
       - ${BIND_IP}:${APP_PORT}:${APP_PORT}
       - ${BIND_IP}:${SYNC_PORT}:${SYNC_PORT}
@@ -418,8 +508,9 @@ services:
   # veröffentlicht; die API legt den Bucket beim Start an. Zugangsdaten aus .env (gen-env.sh).
   s3:
     profiles: ["s3"]
-    image: eniz1806/vaults3:4.4.77
+    image: eniz1806/vaults3:4.4.77@sha256:9a28ddb39bbd409961f781adeecafd738f828852723de9e20d5e6b0c9b81447b
     restart: unless-stopped
+    <<: *hardening
     environment:
       VAULTS3_ACCESS_KEY: ${CF_S3_ACCESS_KEY:-}
       VAULTS3_SECRET_KEY: ${CF_S3_SECRET_KEY:-}
@@ -433,11 +524,18 @@ services:
       retries: 10
 
   # Werkzeuge (nur bei Bedarf): Tests, Testverein, Messungen
+  # Eigenes Image (Ziel `test` im Dockerfile: Laufzeit-Server plus pytest), das Laufzeit-Image enthält keine
+  # Testabhängigkeiten. Wird bei jedem `run` gebaut (aus dem Cache, wenn sich nichts geändert hat), damit die Tests nie
+  # gegen alten Server-Code laufen; die CI baut es vorher und setzt CLUBFORGE_TEST_PULL_POLICY=never.
   tests:
     profiles: ["tools"]
-    image: *image
-    pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
+    build:
+      <<: *build
+      target: test
+    image: ${CLUBFORGE_IMAGE:-clubforge}:${CLUBFORGE_VERSION:-dev}-test
+    pull_policy: ${CLUBFORGE_TEST_PULL_POLICY:-build}
     command: ["pytest", "-q", "-p", "no:cacheprovider"]
+    <<: *hardening
     environment:
       <<: [*db-env, *s3-env]
       CF_DB_USER: cf_owner
@@ -471,8 +569,9 @@ services:
   # Fängt alle Mails ab (nur Testsystem): SMTP auf 1025, Weboberfläche und API auf 8025, nach außen nichts veröffentlicht
   mailpit:
     profiles: ["tools"]
-    image: axllent/mailpit:v1.29.0
+    image: axllent/mailpit:v1.29.0@sha256:0f93f36075f5f6fe428655d94299dda59b9a533d3fe9ce62909a72ac6fe455a9
     restart: unless-stopped
+    <<: *hardening
     environment:
       MP_MAX_MESSAGES: 5000
 
@@ -481,6 +580,7 @@ services:
     image: *image
     pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
     command: ["python", "-m", "clubforge.seed"]
+    <<: *hardening
     environment:
       <<: [*db-env, *s3-env]
       CF_DB_USER: cf_owner
@@ -516,6 +616,10 @@ networks:
 volumes:
   pgdata:
   zitadel-bootstrap:
+  # Zugang von Zitadel zur Datenbank (config.yaml, prepare.sh); beim Wiederherstellen neu erzeugt
+  zitadel-db:
+  # nur oidc.json für die API (Kopie aus zitadel-bootstrap)
+  zitadel-oidc:
   api-keys:
   web-dist:
   caddy-data:

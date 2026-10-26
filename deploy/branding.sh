@@ -72,6 +72,18 @@ fi
 
 # ---- Dateien
 BR="$DEPLOY_DIR/branding"
+# svg_check <Datei>: dieselbe Positivliste wie der Upload im Admin-Bereich (clubforge/svg.py, defusedxml) im Image der
+# Installation, ohne Netz. Eine Sperrliste (grep nach <script, on…=) ließe sich umgehen; das Logo liegt auf der App-Domain.
+svg_check() {
+	local img
+	img="$(envget CLUBFORGE_IMAGE clubforge):$(envget CLUBFORGE_VERSION dev)"
+	docker image inspect "$img" >/dev/null 2>&1 ||
+		die "SVG-Prüfung braucht das Image $img (erst ziehen bzw. bauen) – oder das Logo als PNG/WebP angeben"
+	chmod 644 "$1"
+	docker run --rm --pull=never --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+		-v "$1:/in.svg:ro" --entrypoint python "$img" -m clubforge.svg check /in.svg >/dev/null
+}
+
 # asset <Quelle> <Name ohne Endung>: legt die Datei als branding/<Name>.<Endung> ab und gibt /branding/<…> aus
 asset() {
 	local src="$1" base="$2" ext tmp dest
@@ -88,9 +100,7 @@ asset() {
 	esac
 	[ "$(wc -c <"$tmp")" -le 2097152 ] || { rm -f "$tmp"; die "$src: größer als 2 MB"; }
 	case "$ext" in
-	svg)
-		grep -q '<svg' "$tmp" || { rm -f "$tmp"; die "$src: kein SVG"; }
-		if grep -qiE '<script|javascript:|[[:space:]]on[a-z]+[[:space:]]*=|<foreignObject' "$tmp"; then rm -f "$tmp"; die "$src: SVG mit Skript oder Ereignisattributen wird nicht übernommen"; fi ;;
+	svg) svg_check "$tmp" || { rm -f "$tmp"; die "$src: SVG nicht zulässig (nur einfache Grafik ohne Skripte, Links, Ereignisse und Nachladen)"; } ;;
 	png) [ "$(head -c 4 "$tmp" | od -An -tx1 | tr -d ' \n')" = 89504e47 ] || { rm -f "$tmp"; die "$src: keine PNG-Datei"; } ;;
 	jpg | jpeg) [ "$(head -c 2 "$tmp" | od -An -tx1 | tr -d ' \n')" = ffd8 ] || { rm -f "$tmp"; die "$src: keine JPEG-Datei"; } ;;
 	webp) [ "$(head -c 12 "$tmp" | tail -c 4)" = WEBP ] || { rm -f "$tmp"; die "$src: keine WebP-Datei"; } ;;

@@ -38,7 +38,7 @@ app_origin() { envget APP_ORIGIN "https://$(envget PUBLIC_HOST):$(envget APP_POR
 sync_origin() { envget SYNC_ORIGIN "https://$(envget PUBLIC_HOST):$(envget SYNC_PORT 8444)"; }
 login_origin() { envget LOGIN_ORIGIN "https://$(envget PUBLIC_HOST):$(envget LOGIN_PORT 8445)"; }
 
-# envset <SCHLÜSSEL> <WERT>: setzt den Wert in deploy/.env (ersetzt die letzte Zeile bzw. hängt an), Rechte bleiben erhalten
+# envset <SCHLÜSSEL> <WERT>: setzt den Wert in deploy/.env (ersetzt die letzte Zeile bzw. hängt an), Datei mit 0600
 envset() {
 	local tmp
 	tmp="$(mktemp "$DEPLOY_DIR/.env.XXXXXX")"
@@ -47,7 +47,15 @@ envset() {
 	else
 		{ cat "$DEPLOY_DIR/.env"; printf '%s=%s\n' "$1" "$2"; } >"$tmp"
 	fi
-	cat "$tmp" >"$DEPLOY_DIR/.env" && rm -f "$tmp"
+	# atomar: mv ersetzt die Datei in einem Schritt (ein Abbruch hinterlässt nie eine halbe .env); mktemp legt sie mit 0600
+	# an, mehr braucht die .env nicht
+	chmod 600 "$tmp" && mv -f "$tmp" "$DEPLOY_DIR/.env"
+}
+
+# env_fill_secrets: Geheimnisse, die neuere Versionen erwarten, in einer älteren .env ergänzen (zufällig, idempotent)
+env_fill_secrets() {
+	[ -n "$(envget ZITADEL_MARKER_KEY)" ] ||
+		envset ZITADEL_MARKER_KEY "$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40)"
 }
 
 # ---- Image-Betrieb (CLUBFORGE_VERSION in .env) und Git-Betrieb (Entwickler: Checkout, Image wird gebaut)
@@ -58,6 +66,27 @@ installed_version() {
 	if image_mode; then envget CLUBFORGE_VERSION
 	elif [ -d "$REPO_DIR/.git" ]; then git -C "$REPO_DIR" describe --tags --always 2>/dev/null || echo unbekannt
 	else tr -d '[:space:]' <"$REPO_DIR/VERSION" 2>/dev/null || echo unbekannt; fi
+}
+# image_verify <Image:Tag> <Version>: Signatur des Release-Workflows prüfen (cosign keyless, Sigstore), wenn cosign
+# installiert ist. Ab 0.5.3 ist jedes veröffentlichte Image signiert: Fehlt die Signatur, ist das ein Fehler (sonst
+# genügte es, sie in der Registry zu löschen). Ältere Versionen sind unsigniert, dort nur ein Hinweis. Eigene Images
+# (anderer CLUBFORGE_IMAGE) prüft das Skript nicht.
+image_verify() {
+	local ref="$1" ver="$2" first=0.5.3
+	case "$ref" in docker.io/cygnusbn/clubforge:* | cygnusbn/clubforge:* | ghcr.io/cygnusb/clubforge:*) ;; *) return 0 ;; esac
+	if ! command -v cosign >/dev/null 2>&1; then
+		warn "cosign ist nicht installiert: Signatur von $ref ungeprüft (Installation: https://docs.sigstore.dev/cosign/system_config/installation/)"
+		return 0
+	fi
+	if cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+		--certificate-identity-regexp '^https://github[.]com/cygnusb/clubforge/[.]github/workflows/release[.]yml@refs/tags/v' \
+		"$ref" >/dev/null 2>&1; then
+		log "Signatur von $ref geprüft"
+	elif [ "$(printf '%s\n%s\n' "$first" "$ver" | sort -V | head -n 1)" = "$first" ]; then
+		die "Signatur von $ref fehlt oder ist ungültig – Image nicht verwenden"
+	else
+		warn "$ref (Version $ver) stammt aus der Zeit vor den Signaturen; ungeprüft"
+	fi
 }
 # image_version <Image:Tag>: Versionsnummer, die im Image steht (/opt/clubforge/deploy/VERSION)
 image_version() { docker run --rm --pull=never --entrypoint cat "$1" /opt/clubforge/deploy/VERSION 2>/dev/null | tr -d '[:space:]'; }
