@@ -472,6 +472,9 @@ class Visibility:
             "club_role": set(r["club_role"]),
             "member_role": {i for i, x in r["member_role"].items() if x["member_id"] == m},
             "event": {i for i in r["event"] if self.event(m, i)},
+            # Ziele, Eingeladene und Verantwortliche wie ihr Event (Policies aus 0002, Contract-Test seit 0043)
+            **{t: {i for i, x in r[t].items() if self.event(m, x["event_id"])}
+               for t in ("event_rudel", "event_invitee", "event_responsible")},
             "occurrence": {i for i in r["occurrence"] if self.occurrence(m, i)},
             "occurrence_stats": {i for i in r["occurrence_stats"] if self.occurrence(m, i)},
             "commitment": {i for i in r["commitment"] if self.commitment(m, i)},
@@ -512,11 +515,10 @@ class Visibility:
             "poll_option": {i for i, x in r["poll_option"].items() if self.message(m, x["poll_id"])},
             "poll_vote": {i for i in r["poll_vote"] if self.poll_vote(m, i)},
             "poll_result": {i for i in r["poll_result"] if self.poll_revealed(i) and self.message(m, i)},
-            # Moderation (Migration 0021): eigene Meldungen und die, die m prüft; Sanktionen dazu die des eigenen
-            # Admin-Bereichs; das Audit-Log nur Vereins-Admins
+            # Moderation (Migration 0021): Meldungen nur, wer sie prüft (die eigenen kommen über den Stream `me`, nicht
+            # per RLS, Migration 0043); Sanktionen dazu die des eigenen Admin-Bereichs; das Audit-Log nur Vereins-Admins
             "report": {i for i, x in r["report"].items()
-                       if x["reporter_id"] == m
-                       or self.reviews(m, x["scope"], x["rudel_id"], x["target_author_id"])},
+                       if self.reviews(m, x["scope"], x["rudel_id"], x["target_author_id"])},
             "member_sanction": {i for i, x in r["member_sanction"].items()
                                 if x["member_id"] == m or self.is_club_admin(m) or x["rudel_id"] in self.admin_of[m]},
             "club_rules": set(r["club_rules"]),
@@ -544,7 +546,7 @@ class Visibility:
           sichtbar ist (die Event-Zeile wird unabhängig vom Fenster synchronisiert);
         - Verzeichnis: alle aktiven Mitglieder (`member` und `sync_member_public`); Profilfelder anderer nur über die
           Projektionen, die Rohtabelle nur für die Person selbst;
-        - App-Sperre (`member.app_blocked_at`, Migration 0021): gar nichts.
+        - App-Sperre (`member.app_blocked_at`, Migration 0021) oder nicht mehr aktiv: gar nichts.
         """
         r = self.ds.rows
         vis = self.visible(m)
@@ -601,7 +603,7 @@ class Visibility:
             "poll_result": {i for i in vis["poll_result"] if i in msgs},
             # Moderation: nur die eigenen Meldungen (ohne Entscheidungsdetails) und eigenen nicht aufgehobenen
             # Sanktionen (Stream `me`); Warteschlange und Prüfansicht gehen über REST (SPEC-v2 § 2.3)
-            "report": {i for i in vis["report"] if r["report"][i]["reporter_id"] == m},
+            "report": {i for i, x in r["report"].items() if x["reporter_id"] == m},
             "member_sanction": {i for i in vis["member_sanction"] if r["member_sanction"][i]["member_id"] == m
                                 and r["member_sanction"][i]["lifted_at"] is None},
             "club_rules": vis["club_rules"],
@@ -616,6 +618,6 @@ class Visibility:
             "attachment": (atts := {i for i in vis["attachment"] if self.attachment_synced(i, vis, occs, msgs)}),
             "route": {i for i in vis["route"] if r["route"][i]["attachment_id"] in atts},
         }
-        if r["member"][m]["app_blocked_at"] is not None:
-            return {t: set() for t in out}  # App-Sperre: `me_ok` an jeder Abfrage der sync-config
+        if r["member"][m]["app_blocked_at"] is not None or r["member"][m]["status"] != "active":
+            return {t: set() for t in out}  # App-Sperre und Austritt: `me_ok` an jeder Abfrage der sync-config
         return out

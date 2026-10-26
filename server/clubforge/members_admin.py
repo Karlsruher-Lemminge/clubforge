@@ -241,7 +241,7 @@ def resolve(conflict_id: UUID, body: ResolveIn, p: CurrentPrincipal) -> dict:
                          {"m": body.member_id}).one_or_none()
         if m is None or m.status != "active":
             raise Problem(422, "member_inactive", "Nur aktive Mitglieder können zugeordnet werden")
-        other = conn.execute(text("SELECT id FROM member WHERE zitadel_sub = :s AND id <> :m"),
+        other = conn.execute(text("SELECT id FROM cf_member_private() WHERE zitadel_sub = :s AND id <> :m"),
                              {"s": c.zitadel_sub, "m": m.id}).first()
         if other:
             raise Problem(409, "identity_taken", "Diese Anmeldung gehört schon zu einem anderen Mitglied")

@@ -288,14 +288,14 @@ def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
     # G2: je meldender Person (Tageslimit, Duplikat) und dann je Ziel (Schwelle) nacheinander; report.decide sperrt nur
     # das Ziel, also keine Verklemmung
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('report.reporter'), hashtext(:a))"), {"a": str(actor)})
-    if conn.execute(text("SELECT 1 FROM report WHERE id = :id"), {"id": rid}).first():
+    # Die eigenen Meldungen liest die meldende Person nicht per RLS (Migration 0043), nur Duplikat und Tageslimit
+    info = conn.execute(text("SELECT own, recent FROM cf_my_report_info(:id)"), {"id": rid}).one()
+    if info.own:
         return {"id": str(rid), "duplicate": True}
     r = target.resolve(conn, actor, cmd.target_id)
     if r.author_id == actor:
         raise Problem(422, "invalid_command", "Eigene Inhalte lassen sich nicht melden")
-    recent = conn.execute(text("SELECT count(*) FROM report WHERE reporter_id = :a AND created_at > now() - interval "
-                               "'24 hours'"), {"a": actor}).scalar_one()
-    if recent >= DAILY_LIMIT:
+    if info.recent >= DAILY_LIMIT:
         raise Problem(429, "report_limit",
                       say("detail.report_limit", "Du kannst höchstens {max} Meldungen am Tag abschicken",
                           max=DAILY_LIMIT))

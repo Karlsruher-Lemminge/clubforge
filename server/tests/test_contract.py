@@ -36,7 +36,8 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "member_sanction", "club_rules", "rules_acceptance", "audit_log", "attachment", "route",
               "club_setting", "member_email", "deletion_request", "export_job",
               "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record",
-              "gcal_config", "gcal_target", "gcal_mapping", "gcal_queue", "event_preview"]
+              "gcal_config", "gcal_target", "gcal_mapping", "gcal_queue", "event_preview",
+              "event_rudel", "event_invitee", "event_responsible"]
 
 
 @pytest.fixture(scope="module")
@@ -304,8 +305,8 @@ def test_every_stream_query_honours_app_block():
     trägt. Eine neue Abfrage ohne diese Bedingung fällt hier auf, auch wenn die Stichprobe sie nicht trifft."""
     with open("/app/sync-config.yaml") as f:
         cfg = yaml.safe_load(f)
-    assert re.fullmatch(r"SELECT id FROM member WHERE id = auth\.user_id\(\) AND app_blocked_at IS NULL",
-                        cfg["with"]["me_ok"].strip())
+    assert re.fullmatch(r"SELECT id FROM member WHERE id = auth\.user_id\(\) AND app_blocked_at IS NULL "
+                        r"AND status = 'active'", cfg["with"]["me_ok"].strip())
     queries = [(name, q) for name, st in cfg["streams"].items() for q in st.get("queries", [st.get("query")])]
     assert len(queries) > 90
     missing = [name for name, q in queries
@@ -340,3 +341,39 @@ def test_blocked_member_syncs_nothing(owner):
         rows, _ = initial_sync(POWERSYNC, token_for(mia))
         time.sleep(0 if rows.get("commitment") else 1)
     assert rows.get("commitment"), "nach dem Entsperren kommt nichts zurück"
+
+
+def test_inactive_member_syncs_nothing(owner):
+    """Wer nicht mehr aktiv ist (Mitgliederquelle), synchronisiert mit dem noch gültigen Token nichts mehr (`me_ok`
+    prüft den Status, Migration 0043); die API lehnt schon über `session_active` ab."""
+    mia = PERSONAS["mia"]
+    token = token_for(mia)  # vor dem Austritt ausgestellt, wie ein laufendes Gerät
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET status = 'inactive' WHERE id = :m"), {"m": mia})
+    try:
+        with owner.connect() as c:
+            assert not any(Visibility(Dataset.load(c)).synced(mia).values())
+        deadline, rows = time.time() + 30, {}
+        while time.time() < deadline:
+            rows, _ = initial_sync(POWERSYNC, token)
+            if not rows:
+                break
+            time.sleep(1)
+        assert not rows, {t: len(v) for t, v in rows.items()}
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET status = 'active' WHERE id = :m"), {"m": mia})
+
+
+def test_streams_select_star_only_without_aud(owner):
+    """`SELECT *` in einem Stream nur auf Tabellen ohne `aud_*`-Spalten: sonst gingen Zielgruppen (z. B. die
+    Teilnehmerliste) aufs Gerät, und jede neue Spalte liefe unbemerkt mit."""
+    with open("/app/sync-config.yaml") as f:
+        cfg = yaml.safe_load(f)
+    queries = [q for st in cfg["streams"].values() for q in st.get("queries", [st.get("query")])]
+    star = {m for q in queries for m in re.findall(r"SELECT \* FROM (\w+)", " ".join(q.split()))}
+    assert star, "keine Abfrage mit SELECT * gefunden – Muster prüfen"
+    with owner.connect() as c:
+        aud = {r[0] for r in c.execute(text("""SELECT DISTINCT table_name FROM information_schema.columns
+                                                 WHERE table_schema = 'public' AND column_name LIKE 'aud\\_%'"""))}
+    assert not star & aud, f"SELECT * auf Tabellen mit aud_*: {sorted(star & aud)}"
