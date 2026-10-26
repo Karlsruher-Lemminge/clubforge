@@ -8,11 +8,15 @@ keine Entitäten) und nur angenommen, wenn jedes Element und jedes Attribut auf 
 - Elemente nur Formen, Pfade, Gruppen, Verläufe, Muster, Masken, Text und einfache Filter; kein `script`,
   `foreignObject`, `image`, `a`, `iframe` usw.;
 - keine Ereignis-Attribute (`on…`); `href`/`xlink:href` nur auf `#…` im selben Dokument;
-- `url(…)` in Attributen und in `<style>` nur `url(#…)`, kein `@import`, kein `expression(`, kein `javascript:`;
+- `url(…)` in Attributen und in `<style>` nur `url(#…)`, kein `@import`, kein `expression(`, kein `javascript:`,
+  kein `image-set(`; keine Backslashes (CSS-Escapes wie `@\\69mport` umgingen sonst die Prüfung), `<style>` ohne
+  Kindelemente (Text dahinter gehört für den Browser zum Stylesheet, für ElementTree zum Kind);
 - keine Verarbeitungsanweisungen außer der XML-Deklaration (z. B. `<?xml-stylesheet?>`).
 """
 
 import re
+import sys
+from pathlib import Path
 
 from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import ParseError, fromstring
@@ -48,7 +52,7 @@ ATTRIBUTES = frozenset({
 XML_ATTRIBUTES = frozenset({"space", "lang"})
 
 URL = re.compile(r"url\s*\(\s*['\"]?\s*([^)'\"\s]*)", re.I)
-BAD_CSS = re.compile(r"@import|expression\s*\(|javascript:|behavior\s*:|-moz-binding", re.I)
+BAD_CSS = re.compile(r"@import|expression\s*\(|javascript:|behavior\s*:|-moz-binding|image-set\s*\(|\\", re.I)
 PROCESSING = re.compile(rb"<\?(?!xml[\s?])", re.I)
 
 
@@ -79,7 +83,7 @@ def check(data: bytes) -> str | None:
         ns, local = _split(el.tag)
         if ns != SVG or local not in ELEMENTS:
             return f"Element {local}"
-        if local == "style" and not _css_ok(el.text or ""):
+        if local == "style" and (len(el) or not _css_ok("".join(el.itertext()))):
             return "Stilangabe mit Verweis nach außen"
         for name, value in el.attrib.items():
             ans, alocal = _split(name)
@@ -96,3 +100,24 @@ def check(data: bytes) -> str | None:
             if not _css_ok(value):
                 return f"Attribut {alocal}"
     return None
+
+
+def main(argv: list[str]) -> int:
+    """`python -m clubforge.svg check <datei>`: Exit 0 = sicher, 1 = abgelehnt (Grund auf stderr), 2 = Aufruf."""
+    if len(argv) != 2 or argv[0] != "check":
+        print("Aufruf: python -m clubforge.svg check <datei>", file=sys.stderr)
+        return 2
+    try:
+        data = Path(argv[1]).read_bytes()
+    except OSError as e:
+        print(f"nicht lesbar: {e}", file=sys.stderr)
+        return 2
+    reason = check(data)
+    if reason:
+        print(f"abgelehnt: {reason}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -8,15 +8,18 @@ alle Mitglieder sehen dürfen (E-Mail-Adressen, letzte Anmeldung, Sitzungen), li
 """
 
 import hashlib
+import io
 import re
 from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
+from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
+from starlette.concurrency import run_in_threadpool
 
 from . import authz, svg
 from .auth import CurrentPrincipal
@@ -524,9 +527,51 @@ def sniff(data: bytes) -> str | None:
     return None
 
 
+MAX_ASSET_PIXELS = 16_000_000  # Logos und Favicon: Schutz vor Dekompressionsbomben, geprüft vor dem Dekodieren
+_PIL_FORMAT = {"image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WEBP", "image/x-icon": "ICO"}
+
+
+def reencode(data: bytes, ctype: str) -> bytes:
+    """Rasterbilder neu kodieren (gleiches Format, ohne Metadaten): Die Datei geht unverändert an Zitadel und liegt
+    öffentlich unter /branding; neu kodiert trägt sie keine angehängten Fremdinhalte (Polyglott) mehr."""
+    fmt = _PIL_FORMAT[ctype]
+    bad = Problem(415, "unsupported_type", "Das Bild lässt sich nicht lesen")
+    try:
+        im = Image.open(io.BytesIO(data))
+        if im.format != fmt:
+            raise bad
+        if im.width * im.height > MAX_ASSET_PIXELS:
+            raise Problem(413, "too_large", "Das Bild ist zu groß")
+        sizes = sorted(im.info.get("sizes") or {im.size}) if fmt == "ICO" else None
+        im.load()
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise Problem(413, "too_large", "Das Bild ist zu groß") from None
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
+        raise bad from None
+    if fmt == "JPEG":
+        im = im.convert("RGB")
+    elif im.mode not in ("RGB", "RGBA", "L", "LA", "P"):
+        im = im.convert("RGBA")
+    out = io.BytesIO()
+    match fmt:
+        case "PNG":
+            im.save(out, "PNG", optimize=True)
+        case "JPEG":
+            im.save(out, "JPEG", quality=90, exif=b"")
+        case "WEBP":
+            im.save(out, "WEBP", lossless=True, exif=b"", xmp=b"")
+        case _:
+            im.save(out, "ICO", sizes=sizes)
+    return out.getvalue()
+
+
 async def _read_body(request: Request, limit: int) -> bytes:
     """Body höchstens bis `limit` lesen; größere Uploads brechen ab, ohne sie ganz in den Speicher zu holen."""
-    if int(request.headers.get("content-length") or 0) > limit:
+    try:
+        declared = int(request.headers.get("content-length") or 0)
+    except ValueError:
+        raise Problem(400, "bad_request", "Ungültige Längenangabe") from None
+    if declared > limit:
         raise Problem(413, "too_large", "Die Datei darf höchstens 512 KB groß sein")
     buf = bytearray()
     async for chunk in request.stream():
@@ -563,6 +608,10 @@ async def upload_asset(request: Request, p: CurrentPrincipal) -> dict:
                           "Editor-Daten und Verweise nach außen exportieren oder als PNG",
                           why=_svg_reason(why)) if why else
                       "Bitte ein Bild als PNG, JPEG, WebP, SVG (ohne Skripte) oder ICO")
+    if ctype != "image/svg+xml":
+        data = await run_in_threadpool(reencode, data, ctype)
+        if len(data) > MAX_ASSET:
+            raise Problem(413, "too_large", "Die Datei darf höchstens 512 KB groß sein")
     sha = hashlib.sha256(data).hexdigest()
     with tx(p.member_id) as conn:
         _admin(conn, p.member_id)

@@ -100,7 +100,10 @@ def verify(secret: str, header: str, body: bytes, tolerance: int = 300, now: int
 NAT64 = ipaddress.ip_network("64:ff9b::/96")
 BLOCKED_V6 = (ipaddress.ip_network("64:ff9b:1::/48"),  # NAT64 für lokale Netze
               ipaddress.ip_network("2002::/16"),  # 6to4
-              ipaddress.ip_network("2001::/32"))  # Teredo
+              ipaddress.ip_network("2001::/32"),  # Teredo
+              ipaddress.ip_network("::/96"))  # IPv4-kompatibel (veraltet; Python führt sie als global)
+DNS_TIMEOUT = 5.0
+_dns = ThreadPoolExecutor(max_workers=4, thread_name_prefix="webhook-dns")  # begrenzt hängende Auflösungen
 
 
 def ip_allowed(ip: str) -> bool:
@@ -182,6 +185,19 @@ class DeadlineStream(httpcore.NetworkStream):
         return self.inner.get_extra_info(info)
 
 
+def _resolve(host: str, port: int, timeout: float | None) -> list:
+    """getaddrinfo mit Frist: der Resolver selbst kennt keine, und die Gesamtfrist der Zustellung soll gelten."""
+    wait = DNS_TIMEOUT if timeout is None else min(timeout, DNS_TIMEOUT)
+    future = _dns.submit(socket.getaddrinfo, host, port, type=socket.SOCK_STREAM)
+    try:
+        return future.result(timeout=wait)
+    except TimeoutError:
+        future.cancel()
+        raise httpcore.ConnectTimeout(f"{host}: Namensauflösung zu langsam") from None
+    except OSError as e:
+        raise httpcore.ConnectError(f"{host}: {e}") from None
+
+
 class GuardedBackend(httpcore.SyncBackend):
     """Löst den Namen selbst auf, prüft jede Adresse und verbindet zu einer geprüften (gegen DNS-Rebinding)."""
 
@@ -192,7 +208,7 @@ class GuardedBackend(httpcore.SyncBackend):
                     socket_options=None) -> httpcore.NetworkStream:
         if f"{host.lower()}:{port}" in self.extra:
             return DeadlineStream(super().connect_tcp(host, port, _remaining(timeout), local_address, socket_options))
-        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        infos = _resolve(host, port, _remaining(timeout))
         ips = list(dict.fromkeys(i[4][0] for i in infos))
         if not ips or not all(ip_allowed(ip) for ip in ips):
             raise Blocked(f"{host} löst auf eine nicht öffentliche Adresse auf")
@@ -203,7 +219,7 @@ def client(extra: frozenset[str] | None = None) -> httpx.Client:
     transport = httpx.HTTPTransport(retries=0, limits=httpx.Limits(max_connections=POOL * 2))
     transport._pool._network_backend = GuardedBackend(webhook_extra_hosts() if extra is None else extra)  # noqa: SLF001
     return httpx.Client(transport=transport, timeout=TIMEOUT, follow_redirects=False, trust_env=False,
-                        headers={"User-Agent": "clubforge-webhooks/1"})
+                        headers={"User-Agent": "clubforge-webhooks/1", "Accept-Encoding": "identity"})
 
 
 def integrations_on(conn: Connection | None = None) -> bool:
@@ -412,7 +428,7 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
     try:
         with http.stream("POST", sub.url, content=raw, headers=headers) as r:
             got = b""
-            for part in r.iter_bytes():
+            for part in r.iter_raw():  # roh: eine komprimierte Antwort bläht sich nicht vor der Grenze auf
                 got += part
                 if len(got) >= MAX_RESPONSE:
                     break

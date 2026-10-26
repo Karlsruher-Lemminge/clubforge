@@ -29,15 +29,18 @@ import json
 import logging
 import os
 import re
+import stat
 import threading
 import time
 import warnings
+from collections import deque
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote, urlencode
 from uuid import UUID
 
+import anyio
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, StreamingResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -65,11 +68,19 @@ MAX_PIXELS = 25_000_000  # Schutz vor Dekompressionsbomben, geprüft an der Grö
 FULL_PX, PREVIEW_PX, AVATAR_PX = 2048, 512, (512, 128)
 URL_TTL = 300  # SPEC.md § 8.7: 5 Minuten
 ORPHAN_AFTER = timedelta(days=7)  # nie angehängt: Zeit für die Offline-Warteschlange
-IMAGE_SLOTS = 2  # Bilder gleichzeitig in Arbeit (Speicher)
+IMAGE_SLOTS = 2  # Bilder und GPX gleichzeitig in Arbeit (Speicher)
+SLOT_WAIT_S = 30  # so lange wartet ein Upload auf einen freien Platz, danach 503
 QUOTA_FILES, QUOTA_BYTES, QUOTA_WINDOW = 50, 200 * 1024 * 1024, timedelta(hours=24)  # nicht angehängte Uploads
+# Alles, was eine Person gespeichert hat, auch angehängt und bis zum endgültigen Löschen (sonst entgeht man dem
+# Kontingent durch Anhängen oder durch Anhängen und Löschen der Nachricht)
+QUOTA_STORED = 2 * 1024 * 1024 * 1024
+# Abgelehnte Uploads kosten Rechenzeit, legen aber keine Zeile an: eigenes Limit je Person (je API-Prozess)
+FAILED_MAX, FAILED_WINDOW_S = 30, 15 * 60
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 warnings.simplefilter("error", Image.DecompressionBombWarning)  # über MAX_PIXELS ist ein Fehler, keine Warnung
 _image_slots = threading.BoundedSemaphore(IMAGE_SLOTS)
+_upload_slots: anyio.Semaphore | None = None  # im Event-Loop: Warten belegt keinen Faden des Threadpools
+_failed: dict[UUID, deque[float]] = {}
 CSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
 
 # Grenzen je Besitzer (SPEC.md F-CHAT-03 AK7, F-EVT-10 AK1, F-EVT-11 AK1, F-NEWS-01 AK1)
@@ -277,16 +288,74 @@ def _store(file_id: UUID, variants: dict[str, tuple[bytes, str]]) -> None:
             c.put(object_key(file_id, variant), data, mime)
 
 
-def _check_quota(member: UUID, size: int) -> None:
-    """Nicht angehängte Uploads der letzten 24 Stunden (Anhängen gibt das Kontingent wieder frei)."""
-    with tx(member) as conn:
-        n, total = conn.execute(text("""SELECT count(*), coalesce(sum(size), 0) FROM file f
-                                        WHERE uploaded_by = :m AND created_at > now() - :w AND purge_after IS NULL
-                                          AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id)"""),
-                                {"m": member, "w": QUOTA_WINDOW}).one()
-    if n >= QUOTA_FILES or total + size > QUOTA_BYTES:
+def _quota(conn: Connection, member: UUID, size: int) -> None:
+    """Nicht angehängte Uploads der letzten 24 Stunden (Anhängen gibt das Kontingent wieder frei) und alles, was die
+    Person insgesamt gespeichert hat."""
+    n, recent, stored = conn.execute(text("""
+        SELECT count(*) FILTER (WHERE open), coalesce(sum(size) FILTER (WHERE open), 0), coalesce(sum(size), 0)
+        FROM (SELECT f.size, f.created_at > now() - :w AND f.purge_after IS NULL
+                             AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id) AS open
+              FROM file f WHERE f.uploaded_by = :m) x"""), {"m": member, "w": QUOTA_WINDOW}).one()
+    if n >= QUOTA_FILES or recent + size > QUOTA_BYTES:
         raise Problem(429, "upload_quota", "Zu viele Uploads ohne Anhang in den letzten 24 Stunden, bitte später "
                                            "noch einmal versuchen")
+    if stored + size > QUOTA_STORED:
+        raise Problem(429, "upload_quota", "Du hast zu viele Dateien gespeichert, bitte entferne ältere Anhänge")
+
+
+def _check_quota(member: UUID, size: int) -> None:
+    """Vorab, ohne Sperre: spart die Verarbeitung, wenn das Kontingent schon aufgebraucht ist."""
+    with tx(member) as conn:
+        _quota(conn, member, size)
+
+
+def _failed_recent(member: UUID) -> int:
+    now = time.monotonic()
+    q = _failed.get(member)
+    if q is None:
+        return 0
+    while q and q[0] < now - FAILED_WINDOW_S:
+        q.popleft()
+    if not q:
+        del _failed[member]  # nichts aufbewahren, was nicht mehr zählt
+        return 0
+    return len(q)
+
+
+def _note_failed(member: UUID) -> None:
+    _failed.setdefault(member, deque()).append(time.monotonic())
+
+
+def _needs_slot(data: bytes, name: str) -> bool:
+    """Bilder und GPX belegen beim Verarbeiten viel Speicher (Dekodieren bzw. XML-Baum)."""
+    return _looks_like_image(data) or _ext(clean_name(name)) == ".gpx" or gpx.looks_like_gpx(data)
+
+
+async def _process_limited(data: bytes, name: str, purpose: str) -> dict:
+    global _upload_slots
+    if not _needs_slot(data, name):
+        return await run_in_threadpool(process, data, name, purpose)
+    if _upload_slots is None:
+        _upload_slots = anyio.Semaphore(IMAGE_SLOTS)
+    try:
+        with anyio.fail_after(SLOT_WAIT_S):
+            await _upload_slots.acquire()
+    except TimeoutError:
+        raise Problem(503, "upload_busy", "Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal "
+                                          "versuchen") from None
+    try:
+        return await run_in_threadpool(process, data, name, purpose)
+    finally:
+        _upload_slots.release()
+
+
+def _discard(file_id: UUID, variants) -> None:
+    c = Client()
+    for variant in variants:
+        try:
+            c.delete(object_key(file_id, variant))
+        except Exception as e:  # noqa: BLE001 – Rest räumt niemand, aber der Upload ist ohnehin abgelehnt
+            log.warning("Datei %s nach abgelehntem Upload nicht gelöscht: %s", file_id, e)
 
 
 @router.post("/files", status_code=201)
@@ -294,9 +363,16 @@ async def upload(request: Request, p: CurrentPrincipal, name: str = "Datei",
                  purpose: Literal["attachment", "avatar"] = "attachment") -> dict:
     """Datei hochladen (nur online). Antwort: Metadaten für `attachment.add` und den Hinweis auf Zeitstempel."""
     _need_s3()
+    if _failed_recent(p.member_id) >= FAILED_MAX:
+        raise Problem(429, "upload_quota", "Zu viele abgelehnte Uploads, bitte später noch einmal versuchen")
     data = await _read_body(request)
-    _check_quota(p.member_id, len(data))
-    info = await run_in_threadpool(process, data, name, purpose)
+    await run_in_threadpool(_check_quota, p.member_id, len(data))
+    try:
+        info = await _process_limited(data, name, purpose)
+    except Problem as e:
+        if e.status in (413, 415, 422):
+            _note_failed(p.member_id)
+        raise
     file_id = uuid7()
     try:
         await run_in_threadpool(_store, file_id, info["variants"])
@@ -305,16 +381,11 @@ async def upload(request: Request, p: CurrentPrincipal, name: str = "Datei",
         raise Problem(502, "storage_error", "Die Datei konnte nicht gespeichert werden") from None
     size = len(info["variants"]["512" if purpose == "avatar" else "full"][0])
     route = info["route"]
-    with tx(p.member_id) as conn:
-        conn.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, width, height,
-                                               key_base, variants, route, preview_status)
-                             VALUES (:id, :by, :k, :pu, :m, :s, :n, :w, :h, :kb, CAST(:v AS jsonb),
-                                     CAST(:r AS jsonb), :ps)"""),
-                     {"id": file_id, "by": p.member_id, "k": info["kind"], "pu": purpose, "m": info["mime"],
-                      "ps": info.get("preview_status"),
-                      "s": size, "n": info["name"], "w": info["width"], "h": info["height"],
-                      "kb": object_key(file_id, "").rstrip("/"), "v": _json(sorted(info["variants"])),
-                      "r": _json({**route, "had_timestamps": info["had_timestamps"]}) if route else None})
+    try:
+        await run_in_threadpool(_insert_file, p.member_id, file_id, purpose, size, info)
+    except Problem:
+        await run_in_threadpool(_discard, file_id, info["variants"])
+        raise
     summary = None
     if route:
         summary = {k: route.get(k) for k in ("status", "name", "distance_m", "ascent_m", "descent_m", "is_loop",
@@ -323,6 +394,23 @@ async def upload(request: Request, p: CurrentPrincipal, name: str = "Datei",
             "width": info["width"], "height": info["height"],
             "has_preview": "preview" in info["variants"] or purpose == "avatar",
             "had_timestamps": info["had_timestamps"], "route": summary}
+
+
+def _insert_file(member: UUID, file_id: UUID, purpose: str, size: int, info: dict) -> None:
+    """Kontingent unter Sperre je Person prüfen und eintragen: gleichzeitige Uploads überholen es nicht."""
+    route = info["route"]
+    with tx(member) as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('file_upload'), hashtext(:m))"), {"m": str(member)})
+        _quota(conn, member, size)
+        conn.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, width, height,
+                                               key_base, variants, route, preview_status)
+                             VALUES (:id, :by, :k, :pu, :m, :s, :n, :w, :h, :kb, CAST(:v AS jsonb),
+                                     CAST(:r AS jsonb), :ps)"""),
+                     {"id": file_id, "by": member, "k": info["kind"], "pu": purpose, "m": info["mime"],
+                      "ps": info.get("preview_status"),
+                      "s": size, "n": info["name"], "w": info["width"], "h": info["height"],
+                      "kb": object_key(file_id, "").rstrip("/"), "v": _json(sorted(info["variants"])),
+                      "r": _json({**route, "had_timestamps": info["had_timestamps"]}) if route else None})
 
 
 def _json(v) -> str | None:
@@ -337,7 +425,11 @@ def _variants(a) -> tuple[str, ...]:
 
 
 def _url_key() -> bytes:
-    """Eigener Schlüssel für Download-Signaturen, abgeleitet aus CF_SECRET_KEY (nicht der Fernet-Schlüssel selbst)."""
+    """Eigener Schlüssel für Download-Signaturen, abgeleitet aus CF_SECRET_KEY (nicht der Fernet-Schlüssel selbst).
+    Ohne Schlüssel keine Links: mit leerem Schlüssel könnte jede:r die Signatur nachrechnen."""
+    if not settings.secret_key:
+        log.error("CF_SECRET_KEY fehlt: keine Download-Links")
+        raise Problem(503, "secret_key_missing", "Der Server ist nicht vollständig eingerichtet")
     return hmac.new(settings.secret_key.encode(), b"clubforge-file-url", hashlib.sha256).digest()
 
 
@@ -639,28 +731,97 @@ class PreviewRetry(Exception):
 
 def pdfrender_ready() -> bool:
     try:
-        return time.time() - (PDF_DIR / "ready").stat().st_mtime < PDF_READY_S
+        return time.time() - (PDF_DIR / "ready").lstat().st_mtime < PDF_READY_S
     except OSError:
         return False
+
+
+# Das Austauschverzeichnis ist für pdfrender beschreibbar (0777, ohne Sticky-Bit). Gilt pdfrender als übernommen, kann
+# es dort Symlinks, FIFOs oder ein Verzeichnis `in`/`out` als Symlink ablegen; der Worker (Eigentümer von /keys) darf
+# dem nie folgen. Deshalb alles relativ zu Verzeichnis-Deskriptoren, die selbst ohne Symlink geöffnet wurden.
+_ERR_REASONS = re.compile(r"^(Zeitlimit|keine Ausgabe|pdftoppm endete mit -?\d{1,3})$")
+_ERR_MAX = 200
+
+
+def _xdir(name: str) -> int:
+    return os.open(PDF_DIR / name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+
+
+def _xdirs() -> tuple[int, int]:
+    try:
+        din = _xdir("in")
+    except OSError:
+        raise PreviewRetry("Austauschverzeichnis fehlt oder ist ungültig") from None
+    try:
+        return din, _xdir("out")
+    except OSError:
+        os.close(din)
+        raise PreviewRetry("Austauschverzeichnis fehlt oder ist ungültig") from None
+
+
+def _xunlink(name: str, dfd: int) -> None:
+    try:
+        os.unlink(name, dir_fd=dfd)  # folgt keinem Symlink
+    except FileNotFoundError:
+        pass
+
+
+def _xread(name: str, dfd: int, limit: int) -> bytes | None:
+    """Ergebnis von pdfrender lesen: nur eine gewöhnliche Datei bis `limit` Bytes; fehlt sie, `None`."""
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
+    except FileNotFoundError:
+        return None
+    except OSError:  # Symlink (ELOOP) o. ä.
+        raise pdfrender.RenderError("unerwartete Ausgabe") from None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > limit:
+            raise pdfrender.RenderError("unerwartete Ausgabe")
+        with os.fdopen(os.dup(fd), "rb") as f:
+            data = f.read(limit + 1)
+        if len(data) > limit:
+            raise pdfrender.RenderError("unerwartete Ausgabe")
+        return data
+    finally:
+        os.close(fd)
+
+
+def _xwrite(name: str, dfd: int, data: bytes) -> None:
+    _xunlink(name, dfd)
+    try:
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=dfd)
+    except FileExistsError:  # zwischen Löschen und Anlegen neu entstanden: nur pdfrender selbst kann das
+        raise PreviewRetry("Austauschdatei belegt") from None
+    try:
+        os.fchmod(fd, 0o644)  # unabhängig von der umask für pdfrender (andere UID) lesbar
+        view = memoryview(data)
+        while view:
+            view = view[os.write(fd, view):]
+    finally:
+        os.close(fd)
 
 
 def pdf_preview(file_id: UUID, data: bytes, wait: float = PDF_WAIT_S) -> bytes:
     """Erste Seite als WebP (≤ 512 px) über pdfrender. Wirft `pdfrender.RenderError` (PDF unbrauchbar) oder
     `PreviewRetry` (keine Antwort in der Frist)."""
     fid = str(file_id)
-    src, png, err = PDF_DIR / "in" / f"{fid}.pdf", PDF_DIR / "out" / f"{fid}.png", PDF_DIR / "out" / f"{fid}.err"
-    part = src.with_suffix(".part")
-    part.write_bytes(data)
-    part.chmod(0o644)
-    part.replace(src)
-    deadline = time.time() + wait
+    src, part, png, err = f"{fid}.pdf", f"{fid}.part", f"{fid}.png", f"{fid}.err"
+    din, dout = _xdirs()
     try:
+        _xwrite(part, din, data)
+        os.replace(part, src, src_dir_fd=din, dst_dir_fd=din)  # ersetzt einen Eintrag am Ziel, folgt ihm nicht
+        deadline = time.time() + wait
         while time.time() < deadline:
-            if err.exists():
-                raise pdfrender.RenderError(err.read_text()[:200])
-            if png.exists():
+            reason = _xread(err, dout, _ERR_MAX)
+            if reason is not None:
+                # nie den Inhalt weitergeben: nur Gründe, die pdfrender.py selbst schreibt
+                why = reason.decode("utf-8", "replace").strip()
+                raise pdfrender.RenderError(why if _ERR_REASONS.match(why) else "unerwartete Ausgabe")
+            out = _xread(png, dout, pdfrender.OUTPUT)
+            if out is not None:
                 try:
-                    im = _open_image(png.read_bytes())  # aus der Sandbox: wie ein Upload prüfen
+                    im = _open_image(out)  # aus der Sandbox: wie ein Upload prüfen
                 except Problem as e:
                     raise pdfrender.RenderError(e.detail) from None
                 if im is None or max(im.size) > 2 * pdfrender.RENDER_PX:
@@ -669,8 +830,10 @@ def pdf_preview(file_id: UUID, data: bytes, wait: float = PDF_WAIT_S) -> bytes:
             time.sleep(0.2)
         raise PreviewRetry("pdfrender antwortet nicht")
     finally:
-        for p in (src, png, err):
-            p.unlink(missing_ok=True)
+        for name, dfd in ((src, din), (part, din), (png, dout), (err, dout)):
+            _xunlink(name, dfd)
+        os.close(din)
+        os.close(dout)
 
 
 def make_previews(batch: int = 5) -> int:
@@ -727,12 +890,22 @@ def make_previews(batch: int = 5) -> int:
 
 
 def cleanup_previews() -> None:
-    """Beim Start des Worker-Fadens: eigene Reste im Austauschverzeichnis (abgebrochene Übergaben) entfernen."""
-    for p in [*(PDF_DIR / "in").glob("*"), *(PDF_DIR / "out").glob("*")]:
+    """Beim Start des Worker-Fadens: eigene Reste im Austauschverzeichnis (abgebrochene Übergaben) entfernen. Nur
+    Einträge direkt in `in`/`out`, über Verzeichnis-Deskriptoren: zeigt `in` als Symlink woandershin, passiert
+    nichts."""
+    try:
+        dirs = _xdirs()
+    except PreviewRetry:
+        return
+    for dfd in dirs:
         try:
-            p.unlink(missing_ok=True)
-        except OSError:
-            pass
+            for name in os.listdir(dfd):
+                try:
+                    _xunlink(name, dfd)
+                except OSError:  # z. B. ein Verzeichnis
+                    pass
+        finally:
+            os.close(dfd)
 
 
 def ensure_bucket() -> None:

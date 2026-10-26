@@ -11,6 +11,7 @@ eigene Client lässt sich mit httpx.MockTransport gegen einen Fake im Format der
 
 import csv
 import io
+import json
 import re
 import time
 import unicodedata
@@ -87,6 +88,11 @@ class SourceConfig(BaseModel):
     def _https(cls, v: str) -> str:
         if not re.match(r"^https://[^\s/]+(/[^\s]*)?$", v):
             raise ValueError("Adresse muss mit https:// beginnen")
+        from .webhooks import url_problem  # spät: webhooks zieht die Datenbank nach
+
+        # Der Worker schickt das Token dorthin: dieselben Regeln wie für Webhooks (kein internes Ziel)
+        if reason := url_problem(v):
+            raise ValueError(reason)
         return v.rstrip("/")
 
 
@@ -176,6 +182,7 @@ EV_QUERY = ("{id,joinDate,resignationDate,"
             "contactDetails{firstName,familyName,primaryEmail,companyEmail,companyEmailInvoice,privateEmail},"
             "memberGroups{memberGroup{id,name,short}},customFields{value,customField{name}}}")
 EV_PAGE = 100
+EV_MAX_RESPONSE = 20 * 1024 * 1024  # je Seite (100 Mitglieder); mehr ist kein easyVerein
 
 
 class EasyVerein:
@@ -192,14 +199,30 @@ class EasyVerein:
         self.on_refresh = on_refresh
         self.refresh_needed = False
         self.sleep = sleep
-        self.http = httpx.Client(timeout=30, transport=transport, follow_redirects=False)
+        if transport is None:
+            from .webhooks import client  # löst selbst auf und verbindet nur zu öffentlichen Adressen
+
+            self.http = client()
+            self.http.timeout = httpx.Timeout(30)
+        else:
+            self.http = httpx.Client(timeout=30, transport=transport, follow_redirects=False)
 
     def _get(self, url: str, params: dict | None = None) -> dict:
+        from .webhooks import Blocked
+
         for attempt in range(4):
             try:
-                r = self.http.get(url, params=params, headers={"Authorization": f"Bearer {self.token}"})
+                with self.http.stream("GET", url, params=params,
+                                      headers={"Authorization": f"Bearer {self.token}"}) as r:
+                    body = bytearray()
+                    for part in r.iter_bytes():
+                        body += part
+                        if len(body) > EV_MAX_RESPONSE:
+                            raise SourceError("easyVerein: Antwort zu groß")
             except httpx.HTTPError as e:
                 raise SourceError(f"easyVerein nicht erreichbar: {type(e).__name__}") from None
+            except Blocked:
+                raise SourceError("easyVerein: Adresse zeigt auf ein internes Netz") from None
             if r.headers.get("tokenRefreshNeeded", "").lower() == "true":
                 self.refresh_needed = True
             if r.status_code == 429 and attempt < 3:
@@ -215,7 +238,7 @@ class EasyVerein:
             if r.status_code != 200:
                 raise SourceError(f"easyVerein antwortet mit {r.status_code}")
             try:
-                return r.json()
+                return json.loads(body)
             except ValueError:
                 raise SourceError("easyVerein liefert kein JSON") from None
         raise SourceError("easyVerein: zu viele Anfragen (429)")
