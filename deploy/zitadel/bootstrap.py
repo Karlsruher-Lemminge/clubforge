@@ -236,8 +236,10 @@ OIDC_KEEP = ("responseTypes", "grantTypes", "appType", "authMethodType", "devMod
              "skipNativeAppSuccessPage")
 
 
-def ensure_redirects(token: str, project_id: str, name: str, want: list[str], want_logout: list[str]) -> None:
-    """Trägt Rückleitungen in eine App einer bestehenden Einrichtung nach (nur Ergänzen, nie Entfernen)."""
+def ensure_redirects(token: str, project_id: str, name: str, want: list[str], want_logout: list[str],
+                     strict: bool = False) -> None:
+    """Trägt Rückleitungen in eine App einer bestehenden Einrichtung nach (nur Ergänzen, nie Entfernen). Mit strict
+    wird der Entwicklungsmodus ausgeschaltet (ältere Einrichtungen hatten ihn an der nativen App)."""
     found = call("POST", f"/management/v1/projects/{project_id}/apps/_search", token,
                  {"queries": [{"nameQuery": {"name": name, "method": "TEXT_QUERY_METHOD_EQUALS"}}]})
     apps = found.get("result") or []
@@ -250,18 +252,21 @@ def ensure_redirects(token: str, project_id: str, name: str, want: list[str], wa
     logouts = list(cfg.get("postLogoutRedirectUris", []))
     want_r = [u for u in want if u not in redirects]
     want_l = [u for u in want_logout if u not in logouts]
-    if not want_r and not want_l:
+    dev = strict and bool(cfg.get("devMode"))
+    if not want_r and not want_l and not dev:
         print(f"Rückleitungen der App {name} unverändert")
         return
     body = {k: cfg[k] for k in OIDC_KEEP if k in cfg}
+    if strict:
+        body["devMode"] = False
     body["redirectUris"] = redirects + want_r
     body["postLogoutRedirectUris"] = logouts + want_l
     call("PUT", f"/management/v1/projects/{project_id}/apps/{app_id}/oidc_config", token, body)
-    print(f"Rückleitungen der App {name} ergänzt:", want_r + want_l)
+    print(f"Rückleitungen der App {name} ergänzt:", want_r + want_l, "(Entwicklungsmodus aus)" if dev else "")
 
 
 def ensure_native_redirects(token: str, project_id: str) -> None:
-    ensure_redirects(token, project_id, "native", NATIVE_REDIRECTS, NATIVE_LOGOUT_REDIRECTS)
+    ensure_redirects(token, project_id, "native", NATIVE_REDIRECTS, NATIVE_LOGOUT_REDIRECTS, strict=True)
 
 
 def ensure_web_redirects(token: str, project_id: str) -> None:
@@ -358,8 +363,9 @@ def main() -> None:
             "authMethodType": "OIDC_AUTH_METHOD_TYPE_NONE",
             "accessTokenType": "OIDC_TOKEN_TYPE_JWT",
             "idTokenUserinfoAssertion": True,
-            # eigene URL-Schemata für native Apps
-            "devMode": True,
+            # Ohne Entwicklungsmodus: native Apps dürfen eigene URL-Schemata auch so (zitadel/oidc
+            # validateAuthReqRedirectURINative), der Modus erlaubte zusätzlich Muster und http-Rückleitungen
+            "devMode": False,
         },
     )
 

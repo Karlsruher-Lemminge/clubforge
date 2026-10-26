@@ -663,9 +663,16 @@ def test_access_log_hides_tokens():
     rec = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
                             ("10.0.0.1:1", "GET", "/api/v1/exports/abc/download?token=geheim&x=1", "1.1", 200), None)
     assert flt.filter(rec) and "geheim" not in rec.getMessage() and "x=1" in rec.getMessage()
-    for path in ("/unsubscribe?token=geheim", "/ical/geheim.ics"):
+    from urllib.parse import urlsplit
+
+    from clubforge.mail import unsubscribe_token, unsubscribe_url
+    real = urlsplit(unsubscribe_url(uuid7(), "chat_mention"))  # der echte Abmelde-Link (`?t=`)
+    secret = unsubscribe_token(uuid7(), "chat_mention")
+    for path, hidden in ((f"{real.path}?{real.query}", real.query.split("=", 1)[1]), ("/ical/geheim.ics", "geheim"),
+                         (f"/api/v1/files/x/raw?v=full&exp=1&sig={secret}", secret),
+                         ("/api/v1/auth/callback?code=geheim&state=auch", "geheim")):
         rec.args = ("10.0.0.1:1", "GET", path, "1.1", 200)
-        assert flt.filter(rec) and "geheim" not in rec.getMessage(), path
+        assert flt.filter(rec) and hidden not in rec.getMessage() and "auch" not in rec.getMessage(), path
 
 
 def test_export_lists_own_files_without_contents(owner):

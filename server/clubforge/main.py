@@ -18,6 +18,7 @@ from . import (
     gcal,
     ical,
     integrations,
+    keys,
     mail,
     manifest,
     members_admin,
@@ -39,9 +40,11 @@ from .i18n import request_locale
 
 
 class RedactTokens(logging.Filter):
-    """Zugriffslog ohne Geheimnisse aus der URL: Export- und Abmelde-Link (`token=`), Kalender-Abo (`/ical/<token>`)."""
+    """Zugriffslog ohne Geheimnisse aus der URL: Export-Link (`token=`), Abmelde-Link (`t=`), signierte Datei-Links
+    (`sig=`), OIDC-Rückkehr (`code=`, `state=`), Kalender-Abo (`/ical/<token>`)."""
 
-    PATTERNS = ((re.compile(r"([?&]token=)[^&#]*"), r"\1***"), (re.compile(r"(/ical/)[^/?#]+"), r"\1***.ics"))
+    PATTERNS = ((re.compile(r"([?&](?:t|token|sig|code|state)=)[^&#]*"), r"\1***"),
+                (re.compile(r"(/ical/)[^/?#]+"), r"\1***.ics"))
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
@@ -58,6 +61,10 @@ logging.getLogger("uvicorn.access").addFilter(RedactTokens())
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    keys.check_secret_key()  # ohne gültigen CF_SECRET_KEY nicht starten (fälschbare Signaturen)
+    # Schlüssel legt nur die API an; Worker und tests lesen /keys nur
+    keys.signing_key()
+    keys.vapid_key()
     files.ensure_bucket()  # Anhänge: Bucket anlegen, falls er fehlt (VaultS3); ohne S3 nichts
     if settings.maps.problem:  # Karten nur vom eigenen Server; sonst ohne Karte (Manifest `maps: false`)
         logging.getLogger("clubforge.maps").warning("Karte abgeschaltet: %s", settings.maps.problem)
