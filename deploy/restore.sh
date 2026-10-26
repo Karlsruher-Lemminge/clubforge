@@ -46,6 +46,12 @@ wait_pg() { # wait_pg <Befehl…>: wartet bis Postgres antwortet
 	for _ in $(seq 1 60); do "$@" pg_isready -U postgres -q 2>/dev/null && return 0; sleep 2; done
 	die "Postgres wird nicht bereit"
 }
+# ensure_zitadel_role <Befehl…>: Die Datenbank zitadel gehört der Rolle zitadel (prepare.sh); ohne sie scheitert pg_restore.
+# Das Passwort setzt der Dienst prepare beim nächsten Start.
+ensure_zitadel_role() {
+	"$@" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -c \
+		"DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'zitadel') THEN CREATE ROLE zitadel LOGIN; END IF; END \$\$"
+}
 
 if [ "$verify" = 1 ]; then
 	image="$(sed -n 's/^[[:space:]]*image:[[:space:]]*\(paradedb\/[^[:space:]]*\).*/\1/p' "$DEPLOY_DIR/compose.yaml" | head -n 1)"
@@ -61,6 +67,7 @@ if [ "$verify" = 1 ]; then
 	# der Init-Lauf startet den Server zweimal; erst warten, bis die Init-Skripte durch sind
 	for _ in $(seq 1 90); do docker logs "$name" 2>&1 | grep -q "PostgreSQL init process complete" && break; sleep 2; done
 	wait_pg docker exec "$name"
+	ensure_zitadel_role docker exec "$name"
 	for db in clubforge zitadel; do
 		log "Datenbank $db einspielen …"
 		dec "$db.dump.age" | docker exec -i "$name" pg_restore -U postgres -C --clean --if-exists --exit-on-error -d postgres
@@ -106,6 +113,7 @@ dc up -d postgres
 wait_pg dc exec -T postgres
 
 log "Datenbanken zurückspielen …"
+ensure_zitadel_role dc exec -T postgres
 for db in clubforge zitadel; do
 	dec "$db.dump.age" | dc exec -T postgres pg_restore -U postgres -C --clean --if-exists --exit-on-error -d postgres
 done

@@ -75,7 +75,7 @@ running="$(dc ps --status running --services 2>/dev/null)"
 for s in $want; do
 	if printf '%s\n' "$running" | grep -qx "$s"; then ok "$s läuft"; else bad "$s läuft nicht (docker compose ps -a in deploy/)"; fi
 done
-for s in migrate zitadel-bootstrap; do
+for s in migrate prepare zitadel-init zitadel-bootstrap; do
 	st="$(dc ps -a --format '{{.Service}} {{.State}} {{.ExitCode}}' 2>/dev/null | awk -v s="$s" '$1==s')"
 	case "$st" in
 	*"exited 0") ok "$s: einmaliger Lauf erfolgreich" ;;

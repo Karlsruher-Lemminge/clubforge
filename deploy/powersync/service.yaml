@@ -21,9 +21,9 @@ client_auth:
   jwks_uri: http://api:8000/api/v1/auth/jwks.json
   audience: ["powersync"]
 
-api:
-  tokens:
-    - !env PS_API_TOKEN
+# Keine Tokens für die Admin-API (api.tokens): ohne Token lehnt PowerSync alle Admin-Anfragen ab (SQL als
+# cf_powersync mit BYPASSRLS, Sync-Regeln). Caddy sperrt die Pfade zusätzlich. Wer die PowerSync-CLI braucht, setzt
+# hier vorübergehend `api: {tokens: [!env PS_API_TOKEN]}` und PS_API_TOKEN beim Dienst powersync.
 
 telemetry:
   disable_telemetry_sharing: true

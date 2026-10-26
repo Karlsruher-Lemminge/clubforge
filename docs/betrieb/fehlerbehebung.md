@@ -50,7 +50,7 @@ beschleunigt das.
 
 ## Hostnamen nachträglich ändern
 
-Zitadel übernimmt einen neuen `LOGIN_HOST` beim nächsten Start (Setup-Schritt in `start-from-init`). Danach gleicht
+Zitadel übernimmt einen neuen `LOGIN_HOST` beim nächsten Start (Setup-Schritt in `start-from-setup`). Danach gleicht
 `zitadel-bootstrap` ab, was Zitadel nur beim Anlegen setzt: Rückleitungen der Web- und der nativen App (die alten
 bleiben), den Aussteller in `oidc.json` und die Adresse der Anmeldeseite (Feature `loginV2`). Konten und Vereinsdaten
 bleiben.

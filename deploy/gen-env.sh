@@ -166,9 +166,10 @@ CF_API_PASSWORD=$(rnd)
 CF_WORKER_PASSWORD=$(rnd)
 CF_POWERSYNC_PASSWORD=$(rnd)
 PS_STORAGE_PASSWORD=$(rnd)
-POWERSYNC_API_TOKEN=$(rnd 40)
 
 ZITADEL_MASTERKEY=$(rnd 32)
+# Schlüssel für den Marker smtp.sha256 von zitadel-bootstrap (statt CF_SECRET_KEY, der dort nichts zu suchen hat)
+ZITADEL_MARKER_KEY=$(rnd 40)
 ZITADEL_ADMIN_PASSWORD=Adm-$(rnd 16)!1
 LOGIN_SESSION_COOKIE_SECRET=$(rnd 40)
 # Passwort aller fiktiven Testpersonen in Zitadel (nur Testbetrieb)

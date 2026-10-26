@@ -44,6 +44,7 @@ if [ -n "$announce" ]; then
 fi
 need_env
 need_cmd docker
+env_fill_secrets
 state="$DEPLOY_DIR/.update-state"
 alembic_now() { dc run --rm -T --no-deps migrate alembic current 2>/dev/null | awk '/^[0-9a-z_]+/ {print $1; exit}'; }
 semver_re='^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'
@@ -138,6 +139,7 @@ if image_mode; then
 		now_alembic="$(alembic_now || true)"
 		log "Rollback auf $prev (Datenbank vorher: ${prev_alembic:-?}, jetzt: ${now_alembic:-?})"
 		docker image inspect "$img:$prev" >/dev/null 2>&1 || docker pull -q "$img:$prev" >/dev/null || die "Image $img:$prev nicht verfügbar"
+		image_verify "$img:$prev" "$prev"
 		switch_to "$prev"
 		db_hint "$prev_alembic" "$now_alembic" "$prev_backup"
 		dc run --rm -T --no-deps web
@@ -154,6 +156,7 @@ if image_mode; then
 	fi
 	[[ "$version" =~ $semver_re ]] || die "Ungültige Version: ${version:-leer} (erwartet x.y.z)"
 	docker pull -q "$img:$version" >/dev/null || die "Version $version nicht gefunden ($img:$version)"
+	image_verify "$img:$version" "$version"
 	if [ "$version" = "$cur" ]; then log "Bereits auf $cur – nichts zu tun"; exit 0; fi
 	[ "$(printf '%s\n%s\n' "$cur" "$version" | sort -V | head -n 1)" = "$cur" ] ||
 		die "$version ist älter als die installierte Version $cur. Zurück geht es mit --rollback (nur auf den Stand vor dem letzten Update)"
