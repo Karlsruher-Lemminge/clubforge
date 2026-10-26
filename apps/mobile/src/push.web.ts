@@ -95,7 +95,9 @@ export async function removeDevice(auth: AuthClient, id: string): Promise<void> 
 export function listenForOpen(onUrl: (url: string) => void): () => void {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return () => {};
   const handler = (e: MessageEvent) => {
-    if (e.data?.type === 'cf-open' && typeof e.data.url === 'string' && e.data.url.startsWith('/')) onUrl(e.data.url);
+    const url: unknown = e.data?.url;
+    // Nur Pfade dieser App; `//host` und `/\host` wären protokollrelative fremde Adressen
+    if (e.data?.type === 'cf-open' && typeof url === 'string' && /^\/(?![/\\])/.test(url)) onUrl(url);
   };
   navigator.serviceWorker.addEventListener('message', handler);
   return () => navigator.serviceWorker.removeEventListener('message', handler);

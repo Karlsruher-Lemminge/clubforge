@@ -109,7 +109,8 @@ self.addEventListener('push', (event) => {
   } catch (e) {
     data = {};
   }
-  const title = data.title || 'Neue Benachrichtigung';
+  // Der Server schickt immer einen übersetzten Titel; sonst neutral der Name des Servers statt eines festen Satzes
+  const title = data.title || self.location.hostname;
   const options = {
     body: data.body || undefined,
     tag: data.tag || undefined,
@@ -121,11 +122,18 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
+/** Pfad auf diesem Ursprung: beginnt mit genau einem `/` (nicht `//` oder `/\`). */
+function isLocalPath(p) {
+  return typeof p === 'string' && p.startsWith('/') && !p.startsWith('//') && !p.startsWith('/\\');
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   // Nur Seiten dieser App: eine fremde Adresse in der Nutzlast öffnet nie etwas anderes
   const target = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin);
-  const url = target.origin === self.location.origin ? target.pathname + target.search + target.hash : '/';
+  let url = target.origin === self.location.origin ? target.pathname + target.search + target.hash : '/';
+  // `//host/…` wäre für Browser und Router eine fremde Adresse (protokollrelativ)
+  if (!isLocalPath(url)) url = '/';
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
