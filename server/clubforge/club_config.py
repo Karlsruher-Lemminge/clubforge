@@ -100,7 +100,8 @@ MODULE_LABEL = {"rides": "Mitfahrten", "polls": "Umfragen", "news": "Neuigkeiten
 DEFAULT_OFF = ("integrations", "gcal")
 # Commands je Modul (Präfix oder voller Name); Gäste prüft commitment.set selbst
 MODULE_COMMANDS = {"rides": ("ride.",), "polls": ("poll.",), "news": ("news.",),
-                   "direct_messages": ("conversation.create_dm",), "attachments": ("attachment.", "route.update"),
+                   "direct_messages": ("conversation.create_dm", "conversation.add_participants", "conversation.leave"),
+                   "attachments": ("attachment.", "route.update"),
                    "integrations": ("ext.",)}
 
 

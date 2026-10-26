@@ -21,7 +21,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 
-from . import authz
+from . import authz, conduct
 from .auth import CurrentPrincipal
 from .db import tx
 from .errors import Problem
@@ -33,6 +33,7 @@ router = APIRouter(prefix="/api/v1")
 FieldName = Literal["phone", "contact_email", "birthday", "city", "strava", "instagram", "about", "disciplines"]
 Visibility = Literal["nobody", "members", "my_rudel"]
 ABOUT_MAX = 500
+TEXT_FIELDS = ("about",)  # freier Text, den andere lesen (F-CHAT-08 AK10)
 
 PHONE = re.compile(r"^\+?[0-9 ()/.\-]{5,30}$")
 EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
@@ -88,8 +89,11 @@ def _instagram(v: Any) -> str:
 def _birthday(v: Any) -> dict:
     """{day, month, year?, day_month_only}. Ohne Jahr gilt „nur Tag und Monat“; mit Jahr entscheidet das Kennzeichen,
     was andere sehen (der Server gibt das Jahr dann nicht heraus)."""
-    if not isinstance(v, dict) or not isinstance(v.get("day"), int) or not isinstance(v.get("month"), int):
+    if not isinstance(v, dict) or any(not isinstance(v.get(k), int) or isinstance(v.get(k), bool)
+                                      for k in ("day", "month")):
         raise ValueError("Geburtstag: Tag und Monat erwartet")
+    if not (1 <= v["day"] <= 31 and 1 <= v["month"] <= 12):  # vor date(): riesige Zahlen werfen OverflowError
+        raise ValueError("Geburtstag: kein gültiges Datum")
     year = v.get("year")
     if year is not None and (not isinstance(year, int) or isinstance(year, bool)
                              or not 1900 <= year <= datetime.now(UTC).year):
@@ -166,6 +170,8 @@ def profile_set_field(conn: Connection, actor: UUID, cmd: SetField) -> dict:
 
     if cmd.value is not None and cmd.field not in club_config.profile_fields(club_config.load(conn)):
         raise Problem(422, "field_disabled", "Dieses Profilfeld bietet der Verein nicht an")
+    if cmd.value is not None and cmd.field in TEXT_FIELDS:
+        conduct.check_can_write(conn, actor, None)  # Freitext für andere: Schreibsperre, Verhaltensregeln
     fid = field_id(actor, cmd.field)
     # Eigene Zeile, sichtbar unter RLS: ON CONFLICT ist hier unbedenklich (AGENTS.md, Falle bei fremd sichtbaren Zeilen)
     prev = conn.execute(text("SELECT visibility FROM member_profile_field WHERE id = :id"), {"id": fid}).one_or_none()
@@ -198,6 +204,7 @@ def profile_clear_field(conn: Connection, actor: UUID, cmd: ClearField) -> dict:
 
 
 def profile_set_display_name(conn: Connection, actor: UUID, cmd: SetDisplayName) -> dict:
+    conduct.check_can_write(conn, actor, None)
     # member hat keine RLS; der Command ändert nur die eigene Zeile
     conn.execute(text("UPDATE member SET display_name = :n, updated_at = now() WHERE id = :id"),
                  {"n": cmd.display_name, "id": actor})

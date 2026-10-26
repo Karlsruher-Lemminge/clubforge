@@ -11,13 +11,23 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 
-from . import authz
+from . import authz, club_config, conduct
 from . import events as event_cmds
-from .chats import _check_can_post, _conversation, _in_ride, _is_one_to_one, _lazy_chat, _participants, _rudel_archived
+from .chats import (
+    _check_can_post,
+    _conversation,
+    _in_ride,
+    _is_one_to_one,
+    _lazy_chat,
+    _participants,
+    _rudel_archived,
+    conduct_rudel,
+)
 from .db import engine
 from .errors import Problem, say, say_group
 from .i18n import member_locale, t
@@ -181,6 +191,7 @@ def poll_create(conn: Connection, actor: UUID, cmd: PollCreate) -> dict:
         conv = _lazy_chat(conn, actor, cmd.conversation_id, cmd.occurrence_id, cmd.ride_id)
     if conv.kind == "news":
         raise Problem(422, "invalid_command", "In Kommentaren zu Neuigkeiten gibt es keine Umfragen")
+    club_config.require_conversation(conn, conv.kind)  # Direktnachrichten und Fahrt-Chats: Modulschalter
     _check_can_post(conn, actor, conv)
     if conv.kind in ("channel", "topic") and not authz.db_has_capability(conn, actor, conv.rudel_id, "POLL_CREATE"):
         raise Problem(403, "forbidden",
@@ -262,6 +273,9 @@ def poll_add_option(conn: Connection, actor: UUID, cmd: PollAddOption) -> dict:
         return {"id": str(cmd.option.id), "duplicate": True}
     _check_open(conn, actor, poll)
     _check_option(poll.kind, cmd.option)
+    if cmd.option.label.strip():  # der Text der Option ist für alle sichtbar: Schreibsperre, Verhaltensregeln
+        conv = _conversation(conn, poll.conversation_id)
+        conduct.check_can_write(conn, actor, conduct_rudel(conv) if conv is not None else None)
     rows = conn.execute(text("SELECT label, sort FROM poll_option WHERE poll_id = :p"), {"p": poll.id}).all()
     if len(rows) >= MAX_OPTIONS:
         raise Problem(422, "too_many_options",
@@ -306,6 +320,17 @@ def poll_reopen(conn: Connection, actor: UUID, cmd: PollRef) -> dict:
     return {"poll_id": str(poll.id)}
 
 
+def _check_option_time(option, local_start: datetime) -> None:
+    """Die „Ja“-Stimmen gelten der gewählten Option: übernommen werden sie nur für deren Tag und, wenn die Option eine
+    Uhrzeit hat, für deren Beginn (Wandzeit Europe/Berlin). Dauer, Titel und Ort darf das Formular ändern."""
+    if option.starts_at is None:
+        return
+    start = option.starts_at.astimezone(ZoneInfo(event_cmds.TZ)).replace(tzinfo=None)
+    if local_start.date() != start.date() or (not option.all_day and local_start.time() != start.time()):
+        raise Problem(422, "option_mismatch",
+                      "Zusagen lassen sich nur für Tag und Uhrzeit der gewählten Option übernehmen")
+
+
 def poll_create_event(conn: Connection, actor: UUID, cmd: PollCreateEvent) -> dict:
     """Termin über das vorhandene event.create; die anlegende Person wird verantwortlich, wenn sie Zusagen für andere
     setzt (F-RSVP-05). Die Zusagen setzt commitment.set mit `set_by` → Benachrichtigung „Zusage für mich gesetzt“.
@@ -318,14 +343,16 @@ def poll_create_event(conn: Connection, actor: UUID, cmd: PollCreateEvent) -> di
     _check_still_in_ride(conn, actor, _conversation(conn, poll.conversation_id))
     if poll.kind != "scheduling":
         raise Problem(422, "invalid_command", "Termine entstehen nur aus Terminfindungen")
-    if not conn.execute(text("SELECT 1 FROM poll_option WHERE id = :o AND poll_id = :p"),
-                        {"o": cmd.option_id, "p": poll.id}).first():
+    option = conn.execute(text("SELECT starts_at, all_day FROM poll_option WHERE id = :o AND poll_id = :p"),
+                          {"o": cmd.option_id, "p": poll.id}).one_or_none()
+    if option is None:
         raise Problem(422, "invalid_command", "Option gehört nicht zur Umfrage")
     voters: list[UUID] = []
     event = cmd.event
     if cmd.commit_yes:
         if poll.results_visibility == "after_close" and poll.closed_at is None:
             raise Problem(409, "poll_open", "Zusagen lassen sich erst nach dem Ende der Umfrage übernehmen")
+        _check_option_time(option, event.local_start)
         voters = conn.execute(
             text("""SELECT v.member_id FROM poll_vote v JOIN member m ON m.id = v.member_id
                     WHERE v.option_id = :o AND v.answer = 'yes' AND m.status = 'active' ORDER BY v.created_at"""),
