@@ -81,7 +81,10 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Was nachvollziehbar bleiben muss, gehört ins Audit-Log (`audit.write`).
 - Der Server prüft Rechte selbst (`authz.db_*`, RLS), nie dem Client vertrauen.
 - Fachliche Ereignisse über `outbox.emit(...)` in **derselben** Transaktion wie die Fachdaten; Folgen
-  (z. B. Benachrichtigungen) gehören in Consumer im Worker, nicht in den Command-Handler.
+  (z. B. Benachrichtigungen) gehören in Consumer im Worker, nicht in den Command-Handler. Jedes Ereignis läuft im
+  Consumer in einem Savepoint; wirft es, zählt `event_dead_letter` die Versuche, nach `worker.MAX_ATTEMPTS` wird es
+  übersprungen (dort nachsehen, wenn Benachrichtigungen fehlen). Push und Mail stellt ein eigener Faden zu
+  (`worker.delivery_loop`), gesendet wird außerhalb einer Transaktion.
 - Selbstlöschende Nachrichten (F-CHAT-09): `message.expires_at` setzt der Trigger beim Insert; der stündliche Löschjob
   `worker.expire_messages` löscht hart. Vor dem Löschen ruft er `cf_before_message_expiry(ids)` auf, den Haken für die
   Kopie gemeldeter Nachrichten (P6). `reply_to_id` darf ins Leere zeigen.
@@ -117,9 +120,10 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 
 ### Zustellung: Push und Mail (Migration `0011`)
 
-- Der Zustell-Job `server/clubforge/delivery.py` läuft in jedem Durchlauf des Workers und arbeitet fällige
+- Der Zustell-Job `server/clubforge/delivery.py` läuft im eigenen Faden des Workers (`delivery_loop`) und arbeitet fällige
   `notification_delivery` ab (`FOR UPDATE SKIP LOCKED`, Lease, Backoff, höchstens 5 Versuche). Er prüft vor dem Senden
-  erneut (Person aktiv, Nachricht noch da, „nur wenn ungelesen“) und verwirft sonst mit einem `reason`.
+  erneut (Person aktiv, Nachricht noch da und für die Person lesbar, nicht in Prüfung, Autor:in nicht blockiert, „nur
+  wenn ungelesen“) und verwirft sonst mit einem `reason`.
 - Web Push (`push.py`): VAPID-Schlüssel liegt im Schlüsselverzeichnis (`keys.vapid_key`), Abos in `push_subscription`
   (nur über `cf_push_subscribe` anlegbar, nicht im Sync). **Endpunkte sind Eingaben von Clients:** nur bekannte
   Push-Dienste per https, keine Weiterleitungen (`push.endpoint_allowed`); eigene Ziele nur in Tests über

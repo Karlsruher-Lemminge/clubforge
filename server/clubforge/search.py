@@ -227,7 +227,9 @@ def _event_join(f: Filters) -> str:
 # Je Art: Spalten und Quelle der Treffer. Volltext (`lex`) und Vektor (`sem`, Kandidaten aus cf_semantic_candidates in
 # `c`) liefern dieselben Spalten, damit die Fusion Zeilen beider Listen gleich behandeln kann.
 EVENT_COLS = "x.id, x.title, coalesce(x.description, '') AS d, n.id AS occ, n.start_at AS occ_at"
-MESSAGE_FILTER = "x.system_type IS NULL AND (x.expires_at IS NULL OR x.expires_at > now())"
+# Gemeldete, ausgeblendete oder entfernte Nachrichten nicht (wie die Suche auf dem Gerät und der Digest)
+MESSAGE_FILTER = ("x.system_type IS NULL AND (x.expires_at IS NULL OR x.expires_at > now()) "
+                  "AND x.moderation_state = 'none'")
 RIDE_COLS = """x.id, x.occurrence_id, x.meeting_point, coalesce(x.note, '') AS note,
                coalesce(o.title_override, e.title) AS title, x.depart_at"""
 RIDE_JOIN = "LEFT JOIN occurrence o ON o.id = x.occurrence_id LEFT JOIN event e ON e.id = o.event_id"
@@ -254,6 +256,7 @@ def _lexical(conn, groups: list[list[str]], fuzzy: bool, limit: int, on: dict[st
         out["message"] = conn.execute(text(f"""
             SELECT x.id, x.conversation_id, x.body, x.author_id, x.created_at, x.s FROM (
               SELECT x.id, x.conversation_id, x.body, x.author_id, x.created_at, x.system_type, x.expires_at,
+                     x.moderation_state,
                      pdb.score(x.id) AS s
               FROM message x
               WHERE x.deleted_at IS NULL AND {m("x.body")}{_where("message", f)}

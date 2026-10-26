@@ -115,6 +115,16 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
         ride_leave(conn, member_id, RideRef(ride_id=ride))
         out["rides_left"] += 1
 
+    # Verantwortung und Einladungen für Kommendes: „Ehemaliges Mitglied“ bleibt sonst als Ansprechperson stehen.
+    # Vergangene Termine behalten den Eintrag (wie Zusagen), die Zeile ist danach pseudonym.
+    conn.execute(text("""DELETE FROM occurrence_responsible r USING occurrence o
+                         WHERE o.id = r.occurrence_id AND r.member_id = :m AND o.start_at > :now"""),
+                 {"m": member_id, "now": now})
+    for table in ("event_responsible", "event_invitee"):
+        conn.execute(text(f"""DELETE FROM {table} x WHERE x.member_id = :m AND EXISTS (
+                                SELECT 1 FROM occurrence o WHERE o.event_id = x.event_id AND o.start_at > :now)"""),
+                     {"m": member_id, "now": now})
+
     for rid in conn.execute(text("DELETE FROM rudel_membership WHERE member_id = :m RETURNING rudel_id"),
                             {"m": member_id}).scalars().all():
         emit(conn, "RudelMemberLeft", "rudel", rid, None, {"member_id": member_id, "removed_by": None,
@@ -273,6 +283,9 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
                                          AND NOT EXISTS (SELECT 1 FROM event_consumer_offset o
                                                          WHERE (e.txid, e.seq) > (o.last_txid, o.last_seq))"""),
                                  {"t": cut, "bound": UUID(int=int(cut.timestamp() * 1000) << 80)}).rowcount
+    # Übersprungene Ereignisse (worker.dispatch_once) mit derselben Frist wie die Ereignisse selbst
+    out["dead_letters"] = conn.execute(text("DELETE FROM event_dead_letter WHERE failed_at < :t"),
+                                       {"t": cut}).rowcount
     return out
 
 

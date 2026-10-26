@@ -386,12 +386,20 @@ def event_created(ctx: Ctx) -> Iterable[Notice]:
     if ev is None or first is None or ev.visibility == "private":
         return
     series = ctx.payload.get("occurrences", 1) > 1
-    where = ""
+    targets = []
     if ev.visibility == "rudel":
-        names = ctx.conn.execute(text("""SELECT r.name FROM event_rudel er JOIN rudel r ON r.id = er.rudel_id
-                                         WHERE er.event_id = :e ORDER BY r.name"""), {"e": ev.id}).scalars().all()
-        where = f" · {', '.join(names)}"
+        targets = ctx.conn.execute(text("""SELECT r.id, r.name, r.visibility = 'private' AS private
+                                           FROM event_rudel er JOIN rudel r ON r.id = er.rudel_id
+                                           WHERE er.event_id = :e ORDER BY r.name"""), {"e": ev.id}).all()
+    mine: dict[UUID, set[UUID]] = {}
+    if any(t.private for t in targets):
+        for r in ctx.conn.execute(text("SELECT member_id, rudel_id FROM rudel_membership WHERE rudel_id = ANY(:r)"),
+                                  {"r": [t.id for t in targets if t.private]}):
+            mine.setdefault(r.member_id, set()).add(r.rudel_id)
     for m in sorted(event_audience(ctx.conn, ev.id), key=str):
+        # Namen privater Ziel-Gruppen nur für deren Mitglieder (CLAUDE.md: IDs ja, Namen nicht)
+        names = [t.name for t in targets if not t.private or t.id in mine.get(m, set())]
+        where = f" · {', '.join(names)}" if names else ""
         loc = _loc(ctx, m)
         when = _when(first.start_at, loc)
         if series:
@@ -554,7 +562,9 @@ def reaction(ctx: Ctx) -> Iterable[Notice]:
     """Reaktion auf meine Nachricht: ein gebündelter Glocken-Eintrag je Nachricht („Ada und 2 weitere haben reagiert“).
     Text und Zahl kommen aus `message_reaction`, nicht aus einem Zähler: erneutes Abspielen ändert nichts."""
     msg = ctx.conn.execute(
-        text("SELECT id, author_id, conversation_id, body, deleted_at FROM message WHERE id = :m"),
+        text("""SELECT m.id, m.author_id, m.conversation_id, m.body, m.deleted_at,
+                       c.message_ttl IS NOT NULL OR m.expires_at IS NOT NULL AS ttl
+                FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.id = :m"""),
         {"m": ctx.aggregate_id}).one_or_none()
     if msg is None or msg.deleted_at is not None:
         return
@@ -575,7 +585,7 @@ def reaction(ctx: Ctx) -> Iterable[Notice]:
                    name=names[0], count=len(names) - 1)
     yield Notice(msg.author_id, title, _message_snippet(ctx.conn, msg.id, msg.body, loc),
                  f"/chats/{msg.conversation_id}", priority="low",
-                 message_id=msg.id, bundle=f"reaction/{msg.id}")
+                 message_id=msg.id, bundle=f"reaction/{msg.id}", no_preview=msg.ttl)
 
 
 # ---------------------------------------------------------------- Mitfahrten (F-RIDE)

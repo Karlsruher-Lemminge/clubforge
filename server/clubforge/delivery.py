@@ -6,10 +6,13 @@ Die Aufträge legt der Consumer `notifications` an (Teil A); hier wird versendet
    Stürzt
    der Worker beim Senden ab, wird der Auftrag nach der Frist erneut versucht. Es ist keine Zeile während des Sendens
    gesperrt, mehrere Worker stören sich nicht.
-2. Vorprüfung: Person noch aktiv, Nachricht noch da (selbstlöschende Nachrichten, F-CHAT-09), Mail „nur wenn ungelesen“
+2. Vorprüfung: Person noch aktiv, Nachricht noch da (selbstlöschende Nachrichten, F-CHAT-09) und für die Person noch
+   lesbar (Austritt, Fahrt verlassen, Meldung in Prüfung, Autor:in inzwischen blockiert), Mail „nur wenn ungelesen“
    (Erwähnung nach 24 h) nicht mehr nötig, Ergebnis eines Commands nicht schon auf dem Gerät gesehen (`command_id`),
    Auftrag nicht veraltet. Sonst `suppressed` mit Grund.
-3. Senden. Push an alle Geräte der Person; 404/410 löscht das Abo. Mail über SMTP.
+3. Senden. Push an alle Geräte der Person; 404/410 löscht das Abo. Mail über SMTP. Gesendet wird außerhalb einer
+   Datenbank-Transaktion: Vorprüfung und Vorbereitung committen vorher, Ergebnisse an den Abos danach in eigener
+   Transaktion. Der Worker ruft den Job in einem eigenen Faden auf (`worker.delivery_loop`).
 4. Ergebnis: `sent`, `suppressed` oder `failed`; bei vorübergehenden Fehlern bleibt der Auftrag `pending` mit Wartezeit
    (Backoff), nach `MAX_ATTEMPTS` Versuchen ist er `failed`.
 
@@ -24,6 +27,7 @@ import logging
 import smtplib
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from email.message import EmailMessage
 from uuid import UUID
 
 from py_vapid import Vapid02
@@ -94,13 +98,16 @@ def _finish(d, out: Outcome, now: datetime) -> None:
 
 
 def _process(d, now: datetime, signer: Vapid02 | None, extra_hosts: frozenset[str] | None) -> Outcome:
-    with engine.begin() as conn:
+    with engine.begin() as conn:  # nur lesen und vorbereiten; das Netz kommt nach dem Commit
         skip = _precheck(conn, d, now)
         if skip:
             return Outcome("suppressed", skip)
-        if d.channel == "push":
-            return _send_push(conn, d, now, signer, extra_hosts)
-        return _send_mail(conn, d)
+        prepared = _prepare_push(conn, d, now) if d.channel == "push" else _prepare_mail(conn, d)
+    if isinstance(prepared, Outcome):
+        return prepared
+    if d.channel == "push":
+        return _send_push(prepared, d, now, signer, extra_hosts)
+    return _send_mail(prepared)
 
 
 def _precheck(conn: Connection, d, now: datetime) -> str | None:
@@ -123,12 +130,23 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
         if not conn.execute(text("SELECT published FROM news_post WHERE id::text = :n"), {"n": nid}).scalar():
             return "news_deleted"
     if d.message_id is not None:
-        msg = conn.execute(text("SELECT created_at, deleted_at FROM message WHERE id = :m"),
-                           {"m": d.message_id}).one_or_none()
+        msg = conn.execute(text("""SELECT created_at, deleted_at, moderation_state, author_id, conversation_id
+                                   FROM message WHERE id = :m"""), {"m": d.message_id}).one_or_none()
         if msg is None:
             return "message_expired"  # selbstlöschend: Nachricht und damit der Anlass sind weg
         if msg.deleted_at is not None:
             return "message_deleted"
+        if msg.moderation_state != "none":  # gemeldet und in Prüfung, ausgeblendet oder entfernt
+            return "under_review" if msg.moderation_state == "under_review" else "message_removed"
+        # Lesbar zum Zeitpunkt des Versands, nicht nur beim Anlegen: Ruhezeit und „nur wenn ungelesen“ verzögern um
+        # Stunden, inzwischen kann die Person ausgetreten sein (wie `_chat` in notify_recipients)
+        if d.member_id != msg.author_id and not conn.execute(
+                text("SELECT :m IN (SELECT cf_conversation_readers(:c))"),
+                {"m": d.member_id, "c": msg.conversation_id}).scalar():
+            return "not_visible"
+        if conn.execute(text("SELECT 1 FROM member_block WHERE member_id = :m AND blocked_member_id = :a"),
+                        {"m": d.member_id, "a": msg.author_id}).first():
+            return "blocked"
         if d.only_if_unread and d.conversation_id is not None:
             read = conn.execute(
                 text("""SELECT coalesce(last_read_at >= :t, false) FROM conversation_participant
@@ -146,8 +164,13 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
 # ---------------------------------------------------------------- Push
 
 
-def _send_push(conn: Connection, d, now: datetime, signer: Vapid02 | None,
-               extra_hosts: frozenset[str] | None) -> Outcome:
+@dataclass
+class _Push:
+    subs: list
+    payload: dict
+
+
+def _prepare_push(conn: Connection, d, now: datetime) -> _Push | Outcome:
     subs = conn.execute(text("""SELECT id, endpoint, p256dh, auth FROM push_subscription WHERE member_id = :m
                                 ORDER BY created_at, id"""), {"m": d.member_id}).all()
     if not subs:
@@ -166,32 +189,42 @@ def _send_push(conn: Connection, d, now: datetime, signer: Vapid02 | None,
     if d.tag:
         payload["tag"] = d.tag
         payload["count"] = count
+    return _Push(subs, payload)
+
+
+def _send_push(p: _Push, d, now: datetime, signer: Vapid02 | None, extra_hosts: frozenset[str] | None) -> Outcome:
     signer = signer or push.vapid_signer()
     ok = retry = gone = 0
     last_error = ""
-    for s in subs:
-        res, err = push.send_push(s, payload, topic=push.topic_for(d.tag) if d.tag else None, urgency=d.priority,
+    results: list[tuple[UUID, str]] = []
+    for s in p.subs:
+        res, err = push.send_push(s, p.payload, topic=push.topic_for(d.tag) if d.tag else None, urgency=d.priority,
                                   ttl=PUSH_TTL[d.priority], signer=signer, extra_hosts=extra_hosts)
+        results.append((s.id, res))
         if res == "ok":
             ok += 1
-            conn.execute(text("UPDATE push_subscription SET last_success_at = :n, failures = 0 WHERE id = :i"),
-                         {"n": now, "i": s.id})
             continue
         last_error = err
         if res == "gone":
             gone += 1
-            conn.execute(text("DELETE FROM push_subscription WHERE id = :i"), {"i": s.id})
-        elif res == "rejected":
-            conn.execute(text("""DELETE FROM push_subscription WHERE id = :i AND failures + 1 >= :max"""),
-                         {"i": s.id, "max": SUB_MAX_FAILURES})
-            conn.execute(text("UPDATE push_subscription SET failures = failures + 1 WHERE id = :i"), {"i": s.id})
-        else:
+        elif res != "rejected":
             retry += 1
+    with engine.begin() as conn:  # Abos nach dem Senden in eigener Transaktion pflegen
+        for sid, res in results:
+            if res == "ok":
+                conn.execute(text("UPDATE push_subscription SET last_success_at = :n, failures = 0 WHERE id = :i"),
+                             {"n": now, "i": sid})
+            elif res == "gone":
+                conn.execute(text("DELETE FROM push_subscription WHERE id = :i"), {"i": sid})
+            elif res == "rejected":
+                conn.execute(text("""DELETE FROM push_subscription WHERE id = :i AND failures + 1 >= :max"""),
+                             {"i": sid, "max": SUB_MAX_FAILURES})
+                conn.execute(text("UPDATE push_subscription SET failures = failures + 1 WHERE id = :i"), {"i": sid})
     if ok:
         return Outcome("sent")
     if retry:
         return Outcome("retry", error=last_error)
-    if gone == len(subs):
+    if gone == len(p.subs):
         return Outcome("suppressed", "no_device", last_error)  # alle Abos waren erloschen und sind gelöscht
     return Outcome("failed", "rejected", last_error)
 
@@ -199,7 +232,7 @@ def _send_push(conn: Connection, d, now: datetime, signer: Vapid02 | None,
 # ---------------------------------------------------------------- Mail
 
 
-def _send_mail(conn: Connection, d) -> Outcome:
+def _prepare_mail(conn: Connection, d) -> EmailMessage | Outcome:
     if not settings.smtp_host:
         return Outcome("suppressed", "mail_off")
     to = conn.execute(text("SELECT email FROM member WHERE id = :m"), {"m": d.member_id}).scalar()
@@ -217,6 +250,10 @@ def _send_mail(conn: Connection, d) -> Outcome:
         loc = member_locale(conn, d.member_id)
         msg = mail.build_mail(to=to, member_id=d.member_id, rule_key=d.rule_key, title=d.title, body=d.body,
                               target_url=d.target_url, locale=loc)
+    return msg
+
+
+def _send_mail(msg: EmailMessage) -> Outcome:
     try:
         mail.send_mail(msg)
     except mail.MailPermanentError as e:

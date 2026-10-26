@@ -42,6 +42,7 @@ from .webhooks import housekeeping as webhook_housekeeping
 
 log = logging.getLogger("clubforge.worker")
 BATCH = 500
+MAX_ATTEMPTS = 3  # Fehlversuche je Ereignis und Consumer, danach überspringen (event_dead_letter)
 
 
 # ---------------------------------------------------------------- Consumer
@@ -58,31 +59,66 @@ SLOW_CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"login_brandi
 
 
 def dispatch_once(consumers: dict[str, Callable[[Connection, object], None]] | None = None) -> int:
+    """Alle Consumer einmal; ein Fehler in einem Consumer hält die anderen nicht auf."""
     handled = 0
     for name, fn in (CONSUMERS if consumers is None else consumers).items():
-        with engine.begin() as conn:
-            off = conn.execute(text("SELECT last_txid, last_seq FROM event_consumer_offset WHERE consumer = :c "
-                                    "FOR UPDATE"), {"c": name}).one_or_none()
-            if off is None:
-                # Startwert bewusst „ab jetzt“: ein neuer Consumer spielt die Historie nicht ab (SPEC-v2 § 4.2)
-                conn.execute(text("""INSERT INTO event_consumer_offset (consumer, last_txid, last_seq)
-                                     SELECT :c, coalesce(max(txid), '0'::xid8), coalesce(max(seq), 0)
-                                     FROM domain_event"""),
-                             {"c": name})
-                continue
-            rows = conn.execute(
-                text("""SELECT id, type, aggregate_type, aggregate_id, actor_id, payload, txid, seq FROM domain_event
-                        WHERE (txid, seq) > (:t, :s) AND txid < pg_snapshot_xmin(pg_current_snapshot())
-                        ORDER BY txid, seq LIMIT :n"""),
-                {"t": off.last_txid, "s": off.last_seq, "n": BATCH},
-            ).all()
-            for ev in rows:
-                fn(conn, ev)
-            if rows:
-                conn.execute(text("""UPDATE event_consumer_offset SET last_txid = :t, last_seq = :s, updated_at = now()
-                                     WHERE consumer = :c"""), {"t": rows[-1].txid, "s": rows[-1].seq, "c": name})
-            handled += len(rows)
+        try:
+            handled += _dispatch(name, fn)
+        except Exception:
+            log.exception("Fehler im Consumer %s", name)
     return handled
+
+
+def _dispatch(name: str, fn: Callable[[Connection, object], None]) -> int:
+    """Ein Stapel eines Consumers. Jedes Ereignis läuft in einem Savepoint: Wirft es, wird es in `event_dead_letter`
+    gezählt und der Stapel endet davor (der Offset bleibt, der nächste Durchlauf versucht es erneut). Nach
+    `MAX_ATTEMPTS` Fehlschlägen wird es übersprungen, damit ein einziges kaputtes Ereignis nicht alle folgenden
+    aufhält (Poison Message)."""
+    with engine.begin() as conn:
+        off = conn.execute(text("SELECT last_txid, last_seq FROM event_consumer_offset WHERE consumer = :c "
+                                "FOR UPDATE"), {"c": name}).one_or_none()
+        if off is None:
+            # Startwert bewusst „ab jetzt“: ein neuer Consumer spielt die Historie nicht ab (SPEC-v2 § 4.2)
+            conn.execute(text("""INSERT INTO event_consumer_offset (consumer, last_txid, last_seq)
+                                 SELECT :c, coalesce(max(txid), '0'::xid8), coalesce(max(seq), 0)
+                                 FROM domain_event"""),
+                         {"c": name})
+            return 0
+        rows = conn.execute(
+            text("""SELECT id, type, aggregate_type, aggregate_id, actor_id, payload, txid, seq FROM domain_event
+                    WHERE (txid, seq) > (:t, :s) AND txid < pg_snapshot_xmin(pg_current_snapshot())
+                    ORDER BY txid, seq LIMIT :n"""),
+            {"t": off.last_txid, "s": off.last_seq, "n": BATCH},
+        ).all()
+        failed = set(conn.execute(text("SELECT event_id FROM event_dead_letter WHERE consumer = :c"),
+                                  {"c": name}).scalars()) if rows else set()
+        done = None
+        for ev in rows:
+            try:
+                with conn.begin_nested():
+                    fn(conn, ev)
+            except Exception as e:  # noqa: BLE001 – jedes Ereignis für sich, der Rest des Stapels bleibt erhalten
+                attempts = conn.execute(
+                    text("""INSERT INTO event_dead_letter (consumer, event_id, error) VALUES (:c, :e, :err)
+                            ON CONFLICT (consumer, event_id) DO UPDATE SET attempts = event_dead_letter.attempts + 1,
+                              error = excluded.error, failed_at = now()
+                            RETURNING attempts"""),
+                    {"c": name, "e": ev.id, "err": f"{type(e).__name__}: {e}"[:500]}).scalar_one()
+                if attempts < MAX_ATTEMPTS:
+                    log.exception("Consumer %s: Ereignis %s (%s) fehlgeschlagen, Versuch %d", name, ev.id, ev.type,
+                                  attempts)
+                    break
+                log.exception("Consumer %s: Ereignis %s (%s) nach %d Versuchen übersprungen", name, ev.id, ev.type,
+                              attempts)
+            else:
+                if ev.id in failed:  # beim erneuten Versuch geklappt: kein offener Fall mehr
+                    conn.execute(text("DELETE FROM event_dead_letter WHERE consumer = :c AND event_id = :e"),
+                                 {"c": name, "e": ev.id})
+            done = ev
+        if done is not None:
+            conn.execute(text("""UPDATE event_consumer_offset SET last_txid = :t, last_seq = :s, updated_at = now()
+                                 WHERE consumer = :c"""), {"t": done.txid, "s": done.seq, "c": name})
+    return 0 if done is None else rows.index(done) + 1
 
 
 def extend_series() -> None:
@@ -201,42 +237,57 @@ def start_threads(stop: Callable[[], bool]) -> list[threading.Thread]:
     return threads
 
 
+def _guarded(what: str, fn: Callable[[], object]) -> object:
+    """Ein Job der Hauptschleife für sich: ein Fehler wird gemeldet und hält die übrigen Jobs nicht auf."""
+    try:
+        return fn()
+    except Exception:
+        log.exception("Fehler bei %s", what)
+        return None
+
+
+def _housekeeping() -> None:
+    with engine.begin() as conn:
+        webhook_housekeeping(conn, datetime.now(UTC))
+        ext_housekeeping(conn, datetime.now(UTC))  # gelöschte Erweiterungsdaten nach 30 Tagen
+
+
 def tick(last: dict[str, float]) -> bool:
-    """Ein Durchlauf der Hauptschleife; True = gleich weiter (es gab etwas zu tun)."""
+    """Ein Durchlauf der Hauptschleife; True = gleich weiter (es gab etwas zu tun). Jeder Job hat einen eigenen
+    Fehlerblock: ein kaputter Job darf Verteiler und die anderen Jobs nicht anhalten. Push und Mail stellt ein
+    eigener Faden zu (`delivery_loop`)."""
     if time.time() - last.get("window", 0) > 3600:
-        expire_messages()
-        extend_series()
-        refresh_windows()
-        with engine.begin() as conn:
-            webhook_housekeeping(conn, datetime.now(UTC))
-            ext_housekeeping(conn, datetime.now(UTC))  # gelöschte Erweiterungsdaten nach 30 Tagen
+        _guarded("abgelaufenen Nachrichten", expire_messages)
+        _guarded("der Vorausberechnung der Serien", extend_series)
+        _guarded("dem Sync-Fenster", refresh_windows)
+        _guarded("dem Aufräumen von Webhooks und Erweiterungen", _housekeeping)
         last["window"] = time.time()
     if time.time() - last.get("reminders", 0) > 60:
-        try:  # eigener Block: ein Fehler hier hält die Termin-Erinnerungen nicht auf und umgekehrt
-            polls_once()  # Fristende und Erinnerung der Umfragen (F-POLL-03)
-        except Exception:
-            log.exception("Fehler bei Fristende oder Erinnerung der Umfragen")
-        try:  # Anhänge: Dateien entfernter Anhänge und nie angehängte Uploads aus S3 löschen
-            purge_files()
-        except Exception:
-            log.exception("Fehler beim Löschen von Dateien")
-        reminders_once()
-        try:
-            digest_once()  # Mail-Zusammenfassung täglich bzw. wöchentlich um 07:00 (F-NOT-01)
-        except Exception:
-            log.exception("Fehler beim Anlegen der Mail-Zusammenfassungen")
-        try:
-            moderation_once()  # Eskalation nach 48 h und Aufbewahrung der Meldungen (F-CHAT-08)
-        except Exception:
-            log.exception("Fehler bei Eskalation oder Aufbewahrung der Meldungen")
+        _guarded("Fristende oder Erinnerung der Umfragen", polls_once)  # F-POLL-03
+        _guarded("dem Löschen von Dateien", purge_files)  # entfernte Anhänge, nie angehängte Uploads
+        _guarded("den Termin-Erinnerungen", reminders_once)
+        _guarded("dem Anlegen der Mail-Zusammenfassungen", digest_once)  # täglich bzw. wöchentlich um 07:00 (F-NOT-01)
+        _guarded("Eskalation oder Aufbewahrung der Meldungen", moderation_once)  # nach 48 h (F-CHAT-08)
         last["reminders"] = time.time()
     # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
-    if publish_due():
+    if _guarded("geplanten Neuigkeiten", publish_due):
         log.info("geplante Neuigkeiten veröffentlicht")
-    n = dispatch_once()
+    n = _guarded("dem Verteilen der Ereignisse", dispatch_once) or 0
     if n:
         log.info("%d Ereignisse verteilt", n)
-    return bool(deliver_once() or n)
+    return bool(n)
+
+
+def delivery_loop(stop: Callable[[], bool], pause: float = 1) -> None:
+    """Push und Mail in eigenem Faden: ein hängender SMTP-Server oder Push-Dienst hält Verteiler und Erinnerungen
+    nicht auf (SPEC-v2 § 4.6). Neue Aufträge legt der Verteiler an; der Faden schaut jede Sekunde nach."""
+    while not stop():
+        try:
+            if deliver_once():
+                continue
+        except Exception:
+            log.exception("Fehler bei der Zustellung")
+        time.sleep(pause)
 
 
 def main() -> None:
@@ -253,6 +304,7 @@ def main() -> None:
     listen.execute("LISTEN cf_outbox")
     last: dict[str, float] = {}
     start_threads(lambda: stop)
+    threading.Thread(target=delivery_loop, args=(lambda: stop,), name="delivery", daemon=True).start()
     threading.Thread(target=webhook_loop, args=(lambda: stop,), name="webhooks", daemon=True).start()
     # Google-Kalender (F-CAL-02) im eigenen Faden: ein langsames oder gestörtes Google hält den Worker nicht auf
     threading.Thread(target=gcal_loop, args=(lambda: stop,), name="gcal", daemon=True).start()
