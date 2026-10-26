@@ -33,7 +33,7 @@ import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Newspaper, Plus, Timer, X } from '../../src/ui/icons';
 import { Avatar, Body, Button, HeaderExtras, IconButton, KEYBOARD_SCROLL, Muted, Row, Text, TextField, TextInput } from '../../src/ui/kit';
-import { focusRing, FONT, headerBg, PatchTheme, RADIUS, useCalmPatch, useTheme } from '../../src/ui/theme';
+import { focusRing, FONT, headerBg, PatchTheme, RADIUS, useCalmPatch, useChoiceLook, useTheme } from '../../src/ui/theme';
 
 const ids = (raw: string | null): string[] => {
   try {
@@ -95,7 +95,7 @@ export default function Conversation() {
                 : '';
   const meta = [kindText, c?.locked ? tr('chat.meta.locked') : '', c?.admins_only_post ? tr('chat.meta.adminsOnly') : ''].filter(Boolean).join(', ');
 
-  // Ansicht „Ruhig“: Kopf auf dem Papier (wie NavyHeader, `useCalmPatch`)
+  // Ansicht „Minimalistisch“: Kopf auf dem Papier (wie NavyHeader, `useCalmPatch`)
   const paper = useCalmPatch();
   const h = paper ? ({ ...t, ...paper } as typeof t) : t;
   // Quadrat links im Kopf wie in der Chat-Liste: Gruppe in ihrer Farbe, Termin als Datum, Personen mit Bild
@@ -242,6 +242,7 @@ function Details({
   onLeave: () => void;
 }) {
   const t = useTheme();
+  const choiceLook = useChoiceLook();
   const { t: tr, locale } = useI18n();
   const terms = useAllTerms();
   const db = usePowerSync();
@@ -276,6 +277,7 @@ function Details({
         <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {NOTIFY_LEVELS.map((choice) => {
             const on = level === choice;
+            const look = choiceLook(on);
             return (
               <Pressable
                 key={choice}
@@ -285,13 +287,13 @@ function Details({
                 accessibilityState={{ checked: on }}
                 style={({ pressed, ...st }) => [
                   { flexGrow: 1, flexBasis: '45%', minHeight: 60, borderRadius: RADIUS, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8, justifyContent: 'center', gap: 1 },
-                  on ? { backgroundColor: t.primary, borderColor: t.primary } : { backgroundColor: 'transparent', borderColor: t.border },
+                  look.box,
                   (st as { focused?: boolean }).focused && focusRing(t),
                   pressed && { opacity: 0.85 },
                 ]}
               >
-                <Text style={{ fontSize: FS.md, fontWeight: '700', color: on ? t.onPrimary : t.text }}>{tr(`chat.notify.${choice}`)}</Text>
-                <Text style={{ fontSize: FS.xs + 1, color: on ? t.onPrimary : t.muted }}>{tr(`chat.notifyHelp.${choice}`)}</Text>
+                <Text style={{ fontSize: FS.md, fontWeight: look.weight === '400' ? '700' : look.weight, color: look.ink }}>{tr(`chat.notify.${choice}`)}</Text>
+                <Text style={{ fontSize: FS.xs + 1, color: choiceLook(on, t.muted).ink }}>{tr(`chat.notifyHelp.${choice}`)}</Text>
               </Pressable>
             );
           })}

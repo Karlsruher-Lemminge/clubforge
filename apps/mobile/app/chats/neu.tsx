@@ -12,6 +12,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type RudelRow, useMemberSearch, useMyRudel } from '../../src/data';
+import { useCalm } from '../../src/display';
 import { type FrequentContact, useFrequentContacts } from '../../src/frequent-contacts';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
@@ -332,16 +333,19 @@ function PickRow({
   );
 }
 
+// „Minimalistisch“: gewählt in Textfarbe statt in der Vereinsfarbe (die bleibt „Chat öffnen“)
 function CheckBox({ t, on }: { t: Theme; on: boolean }) {
+  const calm = useCalm();
   return (
-    <View style={[styles.box, on ? { backgroundColor: t.primary } : { borderWidth: 2, borderColor: t.faint }]}>
-      {on ? <Check size={16} color={t.onPrimary} strokeWidth={3} /> : null}
+    <View style={[styles.box, on ? { backgroundColor: calm ? t.text : t.primary } : { borderWidth: 2, borderColor: t.faint }]}>
+      {on ? <Check size={16} color={calm ? t.bg : t.onPrimary} strokeWidth={3} /> : null}
     </View>
   );
 }
 
 function Radio({ t, on }: { t: Theme; on: boolean }) {
-  return <View style={[styles.radio, on ? { borderWidth: 7, borderColor: t.dark ? t.accent : t.primary } : { borderWidth: 2, borderColor: t.faint }]} />;
+  const calm = useCalm();
+  return <View style={[styles.radio, on ? { borderWidth: 7, borderColor: calm ? t.text : t.dark ? t.accent : t.primary } : { borderWidth: 2, borderColor: t.faint }]} />;
 }
 
 const styles = StyleSheet.create({

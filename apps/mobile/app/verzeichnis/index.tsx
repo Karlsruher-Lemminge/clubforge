@@ -10,12 +10,13 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useDepartments, useDirectory, useDirectoryRudel, useProfileRoles } from '../../src/data';
+import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { FS } from '../../src/ui/fonts';
 import { Check, ChevronDown, Search } from '../../src/ui/icons';
 import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, Tag, Text, TextInput } from '../../src/ui/kit';
 import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
-import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { accentText, choiceLook, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Option {
   id: string;
@@ -54,8 +55,10 @@ function SearchField({ value, onChange, label, placeholder }: { value: string; o
 function FilterPicker({ id, label, options, value, emptyLabel, open, onToggle }: { id: string; label: string; options: Option[]; value: string; emptyLabel: string; open: boolean; onToggle: () => void }) {
   const t = useTheme();
   const current = options.find((o) => o.id === value);
+  const calm = useCalm();
   const on = !!value;
-  const fg = on ? t.onPrimary : t.text;
+  const look = choiceLook(t, on, calm);
+  const fg = calm && !on ? t.text : look.ink;
   return (
     <Pressable
       testID={`dir-filter-${id}`}
@@ -64,7 +67,7 @@ function FilterPicker({ id, label, options, value, emptyLabel, open, onToggle }:
       accessibilityState={{ selected: on, expanded: open }}
       style={(s) => [
         { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 10, borderRadius: RADIUS, borderWidth: 1 },
-        on ? { backgroundColor: t.primary, borderColor: t.primary } : open ? { backgroundColor: t.surface2, borderColor: t.dark ? t.accent : t.primary } : { borderColor: t.border },
+        on ? look.box : open ? { backgroundColor: t.surface2, borderColor: calm ? t.text : t.dark ? t.accent : t.primary } : { borderColor: t.border },
         (s as { focused?: boolean }).focused && focusRing(t),
         s.pressed && { opacity: 0.8 },
       ]}

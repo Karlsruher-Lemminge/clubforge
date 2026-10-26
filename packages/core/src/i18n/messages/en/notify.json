@@ -42,6 +42,7 @@
     "quietInvalid": "Please choose both times.",
     "matrixTitle": "What notifies you how?",
     "legend": "Highlighted means on.",
+    "legendCalm": "A check mark means on.",
     "changedCount": {
       "one": "{count} change from the default",
       "other": "{count} changes from the default"

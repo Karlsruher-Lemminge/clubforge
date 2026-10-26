@@ -11,6 +11,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms } from '../src/club-config';
 import { useNotifications, useUnreadNotifications } from '../src/data';
+import { useCalm } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { useMe } from '../src/session';
 import { FS } from '../src/ui/fonts';
@@ -44,6 +45,7 @@ const SIGNAL = new Set(['news_important', 'occurrence_cancelled', 'commitment_re
 
 export default function Bell() {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const db = usePowerSync();
   const me = useMe();
@@ -107,20 +109,22 @@ export default function Bell() {
                   style={(s) => [
                     styles.row,
                     { backgroundColor: isUnread ? t.surface : 'transparent', borderBottomColor: t.divider },
+                    // „Minimalistisch“ (F-DAR-04 AK7): flache Zeile mit Trennlinie, Ungelesenes nur fett mit dunklem Punkt
+                    calm && styles.rowCalm,
                     (s as { focused?: boolean }).focused && focusRing(t),
                     s.pressed && { opacity: 0.8 },
                   ]}
                 >
-                  <View style={[styles.iconBox, signal ? { borderWidth: 1, borderColor: t.signal } : { backgroundColor: t.divider }]}>
-                    <Icon size={18} color={signal ? t.signal : accentText(t)} strokeWidth={2} />
+                  <View style={[styles.iconBox, calm ? styles.iconCalm : signal ? { borderWidth: 1, borderColor: t.signal } : { backgroundColor: t.divider }]}>
+                    <Icon size={18} color={signal ? t.signal : calm ? t.muted : accentText(t)} strokeWidth={2} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    <Text style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: isUnread ? '700' : '500', color: t.text }}>{n.title}</Text>
-                    {n.body ? <Text style={{ fontSize: FS.md - 1, lineHeight: 20, color: t.text }}>{n.body}</Text> : null}
+                    <Text style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: isUnread ? (calm ? '900' : '700') : '500', color: t.text }}>{n.title}</Text>
+                    {n.body ? <Text style={{ fontSize: FS.md - 1, lineHeight: 20, color: calm ? t.muted : t.text }}>{n.body}</Text> : null}
                     <Text style={{ fontSize: FS.sm - 1, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(n.created_at, dl)}</Text>
                   </View>
                   {isUnread ? (
-                    <View testID="notification-unread" accessibilityLabel={tr('notify.bell.unread')} style={[styles.dot, { backgroundColor: accentText(t) }]} />
+                    <View testID="notification-unread" accessibilityLabel={tr('notify.bell.unread')} style={[styles.dot, { backgroundColor: calm ? t.text : accentText(t) }]} />
                   ) : null}
                 </Pressable>
               );
@@ -137,5 +141,7 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, borderRadius: RADIUS, borderBottomWidth: 1 },
   iconBox: { width: 36, height: 36, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  rowCalm: { backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 14, borderRadius: 0 },
+  iconCalm: { width: 24, height: 24 },
   dot: { width: 10, height: 10, borderRadius: 2, marginTop: 6, flexShrink: 0 },
 });

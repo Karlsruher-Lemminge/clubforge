@@ -64,7 +64,7 @@ export default function NewsDetail() {
 
   return (
     <View testID="news-detail" style={{ flex: 1, backgroundColor: t.bg }}>
-      {/* Als Untertitel des Kopfs: dessen Farben gelten auch in der Ansicht „Ruhig“ (Kopf auf dem Papier) */}
+      {/* Als Untertitel des Kopfs: dessen Farben gelten auch in der Ansicht „Minimalistisch“ (Kopf auf dem Papier) */}
       <NavyHeader onBack={goBack} subtitle={[tr('news.item'), where].filter(Boolean).join(' · ')} />
       <Screen>
       <View style={{ gap: 16, maxWidth: 720 }}>

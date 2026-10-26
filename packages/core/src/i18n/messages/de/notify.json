@@ -42,6 +42,7 @@
     "quietInvalid": "Bitte beide Uhrzeiten wählen.",
     "matrixTitle": "Was meldet sich wie?",
     "legend": "Hervorgehoben heißt eingeschaltet.",
+    "legendCalm": "Mit Haken heißt eingeschaltet.",
     "changedCount": {
       "one": "{count} Abweichung vom Standard",
       "other": "{count} Abweichungen vom Standard"

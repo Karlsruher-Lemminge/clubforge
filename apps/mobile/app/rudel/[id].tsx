@@ -122,7 +122,7 @@ export default function RudelPage() {
   return (
     <View testID="rudel-page" style={{ flex: 1, backgroundColor: t.bg }}>
       {/* Leiste mit Zurück sowie (Handy) Sync, Suche und Glocke vom Rahmen; darunter der Kopf in der Gruppenfarbe
-          („Ruhig“: beides eine Fläche in der kräftigen Gruppenfarbe) */}
+          („Minimalistisch“: beides eine Fläche in der kräftigen Gruppenfarbe) */}
       <NavyHeader onBack={back} tint={calm ? (isHex(rudel.color) ? rudel.color : null) : undefined} />
       <GroupBand rudel={rudel} archived={archived} member={member} />
       <TabBar value={active} onChange={setTab} options={tabs} />
@@ -147,7 +147,7 @@ function GroupBand({ rudel, archived, member }: { rudel: RudelRow; archived: boo
   const M = useAllTerms().member;
   const db = usePowerSync();
   const me = useMe();
-  // Ansicht „Ruhig“: kräftige Gruppenfarbe mit weißer Schrift wie der Kopf darüber
+  // Ansicht „Minimalistisch“: kräftige Gruppenfarbe mit weißer Schrift wie der Kopf darüber
   const calm = useCalm();
   const readable = useDisplay().prefs.readable;
   const bg = calm ? strongFill(isHex(rudel.color) ? rudel.color : null, t.primary, readable ? 7 : 4.5) : isHex(rudel.color) ? rudel.color : t.surface2;

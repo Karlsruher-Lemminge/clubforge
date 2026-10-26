@@ -1,5 +1,5 @@
 /**
- * Ansicht „Ruhig“ (SPEC-darstellung F-DAR-04): Tage sind die Hauptgliederung (große Ziffer, viel Luft), jeder Termin eine
+ * Ansicht „Minimalistisch“ (SPEC-darstellung F-DAR-04): Tage sind die Hauptgliederung (große Ziffer, viel Luft), jeder Termin eine
  * Zeile in der kräftigen Farbe seiner Gruppe mit weißer Schrift: Uhrzeit, Titel, eine leise Zeile darunter und rechts die
  * eigene Antwort als Marke. Alles Weitere steht auf der Detailseite. Die Bausteine nutzen Kalender und Vorschau auf der
  * Seite „Darstellung“ gemeinsam.

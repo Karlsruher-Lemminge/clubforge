@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { FS } from './fonts';
 import { Check, ChevronRight, type IconType } from './icons';
 import { Text } from './kit';
-import { accentText, focusRing, RADIUS, useSectionSurface, useTheme } from './theme';
+import { accentText, focusRing, RADIUS, useChoiceLook, useSectionSurface, useTheme } from './theme';
 
 type PressState = { pressed: boolean; focused?: boolean };
 
@@ -88,7 +88,7 @@ export function MenuRow({
 export function Panel({ children, testID, style, dashed }: { children: ReactNode; testID?: string; style?: ViewStyle; dashed?: boolean }) {
   const t = useTheme();
   const surface = useSectionSurface();
-  // Ansicht „Ruhig“: ohne Fläche (`useSectionSurface`), die Abstände innen bleiben
+  // Ansicht „Minimalistisch“: ohne Fläche (`useSectionSurface`), die Abstände innen bleiben
   const look: ViewStyle = dashed ? { borderWidth: 1, borderStyle: 'dashed', borderColor: t.border } : { ...surface, padding: undefined, paddingTop: surface.paddingTop };
   return (
     <View testID={testID} style={[styles.panel, look, style]}>
@@ -122,10 +122,12 @@ export function ChoiceGrid<K extends string>({
   compact?: boolean;
 }) {
   const t = useTheme();
+  const choice = useChoiceLook();
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.grid}>
       {options.map((o) => {
         const on = o.key === value;
+        const look = choice(on);
         return (
           <Pressable
             key={o.key}
@@ -138,14 +140,14 @@ export function ChoiceGrid<K extends string>({
               return [
                 styles.choice,
                 compact && { minHeight: 44 },
-                on ? { backgroundColor: t.primary, borderColor: t.primary } : { borderColor: t.border },
+                look.box,
                 st.focused ? focusRing(t) : null,
                 { opacity: st.pressed ? 0.8 : 1 },
               ];
             }}
           >
-            {on ? <Check size={14} color={t.onPrimary} strokeWidth={3} /> : null}
-            <Text numberOfLines={2} style={{ fontSize: compact ? FS.sm : FS.md - 1, fontWeight: '700', textAlign: 'center', color: on ? t.onPrimary : t.text, flexShrink: 1 }}>
+            {on ? <Check size={14} color={look.ink} strokeWidth={3} /> : null}
+            <Text numberOfLines={2} style={{ fontSize: compact ? FS.sm : FS.md - 1, fontWeight: look.weight, textAlign: 'center', color: look.ink, flexShrink: 1 }}>
               {o.label}
             </Text>
           </Pressable>

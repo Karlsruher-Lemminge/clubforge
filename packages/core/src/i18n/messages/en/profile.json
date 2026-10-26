@@ -307,15 +307,15 @@
     "font": "Fonts: {heading} and {body}",
     "clubBody": "The club sets the logo, colors, and fonts. “Easy to read” replaces the font on this device and may adjust colors for legibility.",
     "deviceOnly": "Applies to this device only.",
-    "calm": "Calm",
-    "calmDesc": "Days clearly separated, events as colored rows, less at a glance. Every function stays; rarer ones are one level deeper.",
+    "calm": "Minimal",
+    "calmDesc": "Days clearly separated, events as colored rows, lists instead of cards, the club color only for the main action. Every function stays.",
     "previewTitle2": "Evening run",
     "choiceTitle": "How should the app look?",
     "choiceBody": "There are four looks to choose from. Your choice only applies on this device.",
     "choiceConfirm": "Continue",
     "choiceLater": "You can change this any time under Profile › Display.",
-    "calmReadable": "Calm and easy to read",
-    "calmReadableDesc": "The calm layout with a larger, clear font and more contrast."
+    "calmReadable": "Minimal and easy to read",
+    "calmReadableDesc": "The minimal layout with a larger, clear font and more contrast."
   },
   "visibilityShort": {
     "nobody": "Only you",

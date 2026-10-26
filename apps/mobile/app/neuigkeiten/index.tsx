@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useTerms } from '../../src/clubs/branding';
+import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useNewsDrafts, useNewsFeed, useNewsFilterRudel, useNewsTargets } from '../../src/news';
 import { FS } from '../../src/ui/fonts';
@@ -15,6 +16,7 @@ import { useTheme } from '../../src/ui/theme';
 export default function NewsFeed() {
   const { rudel } = useLocalSearchParams<{ rudel?: string }>();
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr } = useI18n();
   const g = useTerms();
   const [filter, setFilter] = useState(rudel ?? '');
@@ -56,7 +58,12 @@ export default function NewsFeed() {
         {!isLoading && !data.length ? (
           <EmptyState testID="news-feed-empty">{filter ? fmtTerms(tr('news.emptyFor'), g) : tr('news.empty')}</EmptyState>
         ) : (
-          data.map((n) => <NewsCard key={n.id} n={n} />)
+          // „Minimalistisch“: Zeilen mit Trennlinie ohne Abstand dazwischen
+          <View style={{ gap: calm ? 0 : 10 }}>
+            {data.map((n) => (
+              <NewsCard key={n.id} n={n} />
+            ))}
+          </View>
         )}
       </View>
       </NewsColorsProvider>

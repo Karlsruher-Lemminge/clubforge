@@ -78,7 +78,7 @@ export default function Calendar() {
   const modules = useModules();
   const { t: tr } = useI18n();
   const t = useTheme();
-  // Ansicht „Ruhig“ (F-DAR-04): ohne Karte des nächsten Starts und Wochenleiste, Neuigkeiten als eine Zeile, Liste nach Tagen
+  // Ansicht „Minimalistisch“ (F-DAR-04): ohne Karte des nächsten Starts und Wochenleiste, Neuigkeiten als eine Zeile, Liste nach Tagen
   const calm = useCalm();
   // Ab Tablet-Breite Liste, Woche und Monat zur Wahl, die Woche als Standard (F-EVT-01 AK2); am Handy Liste und Monat
   const size = useWidthClass();
@@ -194,9 +194,10 @@ export default function Calendar() {
             />
           ) : null}
           {modules.news ? calm ? <CalmNews /> : <NewsStrip /> : null}
-          {/* Der Kalender zeigt nur Termine des Vereins und der eigenen Gruppen: erklären, Beitreten direkt von hier */}
-          {upcoming.isLoading || mine ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
-          {modules.integrations ? <ExtCards /> : null}
+          {/* Der Kalender zeigt nur Termine des Vereins und der eigenen Gruppen: erklären, Beitreten direkt von hier.
+              „Minimalistisch“: Hinweis und Integrationen unter den Tagen, damit oben gleich die Termine stehen (F-DAR-04 AK9) */}
+          {calm || upcoming.isLoading || mine ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
+          {modules.integrations && !calm ? <ExtCards /> : null}
           {modules.polls ? <OpenPolls /> : null}
           <View testID="calendar-filter" style={{ flexDirection: 'row', maxWidth: 720 }}>
             <Segmented
@@ -228,6 +229,8 @@ export default function Calendar() {
             </>
           )}
           {previews.data.length && !mine ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
+          {modules.integrations && calm ? <ExtCards /> : null}
+          {calm && !upcoming.isLoading && !mine ? <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} /> : null}
           {/* Platz, damit die letzte Zeile über dem schwebenden Knopf steht */}
           {canCreate && !wide ? <View style={{ height: 64 }} /> : null}
         </OnboardingGate>
@@ -587,10 +590,10 @@ function MyStatus({ o }: { o: UpcomingRow }) {
   return <StatusTag o={o} />;
 }
 
-// ------------------------------------------------------------------------------------------------- Ruhig
+// ------------------------------------------------------------------------------------------------- Minimalistisch
 
 /**
- * Liste der Ansicht „Ruhig“ (F-DAR-04): je Tag ein Kopf mit großer Ziffer, darunter die Termine als farbige Zeilen.
+ * Liste der Ansicht „Minimalistisch“ (F-DAR-04): je Tag ein Kopf mit großer Ziffer, darunter die Termine als farbige Zeilen.
  * Aufeinanderfolgende Tage ohne Termin stehen als eine leise Zeile da, ein neuer Wochenbeginn als schmale Trennzeile.
  * Ab Tablet steht der Tageskopf links neben den Terminen.
  */
@@ -712,7 +715,7 @@ function CalmPreview({ p }: { p: PreviewRow }) {
 }
 
 /**
- * Neuigkeiten in der Ansicht „Ruhig“: eine Zeile mit der wichtigsten bzw. neuesten, daneben „Alle“. Ohne Neuigkeit nur
+ * Neuigkeiten in der Ansicht „Minimalistisch“: eine Zeile mit der wichtigsten bzw. neuesten, daneben „Alle“. Ohne Neuigkeit nur
  * der Weg zum Schreiben (wer darf) bzw. zur Liste, damit der Weg zu den Neuigkeiten bleibt.
  */
 function CalmNews() {
@@ -725,7 +728,6 @@ function CalmNews() {
   if (!lead && !canWrite) return null;
   return (
     <View testID="news-home" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 720 }}>
-      <View style={[styles.calmDot, { backgroundColor: lead?.important ? t.signal : accentText(t) }]} />
       {lead ? (
         <Pressable
           testID={`news-${lead.id}`}
@@ -757,7 +759,7 @@ function CalmNews() {
         onPress={() => router.push('/neuigkeiten')}
         style={(s) => [{ minHeight: 44, minWidth: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' }, ...pressed(t)(s as never)]}
       >
-        <Text style={{ fontSize: FS.sm, fontWeight: '700', color: accentText(t) }}>{tr('calendar.calm.allNews')}</Text>
+        <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text, textDecorationLine: 'underline' }}>{tr('calendar.calm.allNews')}</Text>
       </Pressable>
     </View>
   );
@@ -1076,7 +1078,6 @@ const styles = StyleSheet.create({
   calmDay: { gap: 10 },
   calmFree: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingVertical: 2 },
   calmWeek: { paddingTop: 8, borderTopWidth: 1, fontSize: FS.sm, fontWeight: '700' },
-  calmDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
   week: { flexDirection: 'row', gap: 8 },
   weekWrap: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
   weekSide: { width: 212, gap: 18, paddingTop: 4 },

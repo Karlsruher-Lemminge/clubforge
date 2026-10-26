@@ -47,7 +47,7 @@ import { READABLE_SCALE, useCalm, useDisplay } from '../display';
 import { useI18n } from '../i18n';
 import { FAMILY, FS, resolveFont, useFaces } from './fonts';
 import { Check, ChevronLeft, ChevronRight, type IconType, Plus } from './icons';
-import { focusRing, FONT, headerBg, PatchTheme, RADIUS, type Theme, useCalmPatch, useTheme } from './theme';
+import { choiceLook, focusRing, FONT, headerBg, PatchTheme, RADIUS, type Theme, useCalmPatch, useTheme } from './theme';
 import { scrollMemory } from './remember';
 
 // ------------------------------------------------------------------------------------------------- Schrift
@@ -75,7 +75,7 @@ export function browserTextScale(): number {
 
 /**
  * Schnitte und Größenfaktor für Text: Schriftpaar der Marke, auf dem Gerät ggf. „Gut lesbar“ und die Textgröße im Browser.
- * `calm`: Ansicht „Ruhig“, Titel ohne Großbuchstaben.
+ * `calm`: Ansicht „Minimalistisch“, Titel ohne Großbuchstaben.
  */
 function useTextFonts() {
   const { font } = useBranding();
@@ -95,7 +95,7 @@ function fontStyle(style: StyleProp<TextStyle>, nested: boolean, fonts: ReturnTy
   if (!resolved) return flat;
   const { fontWeight: _w, fontFamily: _f, ...rest } = flat;
   const out: TextStyle = { ...rest };
-  // Ansicht „Ruhig“ (F-DAR-04): Titel in der Titel-Schrift ohne Großbuchstaben (`FONT.title`), sonst unverändert
+  // Ansicht „Minimalistisch“ (F-DAR-04): Titel in der Titel-Schrift ohne Großbuchstaben (`FONT.title`), sonst unverändert
   if (fonts.calm && flat.textTransform === 'uppercase' && flat.fontFamily === FAMILY.display) out.textTransform = 'none';
   if (resolved.fontFamily) out.fontFamily = resolved.fontFamily;
   if (resolved.fontSize != null) out.fontSize = resolved.fontSize;
@@ -284,7 +284,7 @@ export function ScreenHeader({ title, subtitle, actions, testID }: { title: stri
   const pane = useContext(NarrowPane);
   const narrow = useWindowDimensions().width < 600 || pane;
   const size = narrow && title.length > 14 ? FS.xl - 2 : narrow && title.length > 10 ? FS.xl + 2 : FS.xxl;
-  // Ansicht „Ruhig“: Titel ohne Großbuchstaben
+  // Ansicht „Minimalistisch“: Titel ohne Großbuchstaben
   const calm = useCalm();
   return (
     <View style={styles.screenHeader}>
@@ -311,7 +311,7 @@ interface NavyHeaderProps {
   title?: string;
   subtitle?: string;
   /**
-   * Ansicht „Ruhig“: Farbe des Termins bzw. der Gruppe; der Kopf steht dann in deren kräftiger Farbe mit weißer Schrift
+   * Ansicht „Minimalistisch“: Farbe des Termins bzw. der Gruppe; der Kopf steht dann in deren kräftiger Farbe mit weißer Schrift
    * (`null`: Primärfarbe). Ohne Angabe liegt der Kopf dort auf dem Seitenhintergrund.
    */
   tint?: string | null;
@@ -320,7 +320,7 @@ interface NavyHeaderProps {
 /**
  * Kopf der Detailseiten: Zurück, Aktionen rechts, darunter Inhalt (Gruppen-Chip, Titel, Hinweise). Im Dunkeln auf dem
  * Seitenhintergrund, im Hellen in der Kopffarbe des Vereins (`headerBg`); Inhalt darauf in `onNavy`. In der Ansicht
- * „Ruhig“ auf dem Seitenhintergrund bzw. in der Farbe aus `tint` (`useCalmPatch`).
+ * „Minimalistisch“ auf dem Seitenhintergrund bzw. in der Farbe aus `tint` (`useCalmPatch`).
  * Die Statusleiste oben deckt der Rahmen (Shell) ab.
  */
 export function NavyHeader(props: NavyHeaderProps) {
@@ -399,7 +399,7 @@ export function DetailScreen({
 /** Abschnitt: Überschrift in der Textschrift, halbfett (Entwurf: „Deine Antwort“, „Mit wem?“). */
 export function Section({ title, action, children, testID }: { title?: string; action?: ReactNode; children: ReactNode; testID?: string }) {
   const t = useTheme();
-  // Ansicht „Ruhig“: kleine, kräftige Überschrift, mehr Luft zum Inhalt davor (Entwurf „Ruhige Ansicht“)
+  // Ansicht „Minimalistisch“: kleine, kräftige Überschrift, mehr Luft zum Inhalt davor (Entwurf „Ruhige Ansicht“)
   const calm = useCalm();
   return (
     <View testID={testID} style={{ gap: 8, marginTop: calm ? 6 : 0 }}>
@@ -420,7 +420,7 @@ export function Section({ title, action, children, testID }: { title?: string; a
   );
 }
 
-/** Zusammengehörige Zeilen in einer Fläche mit Trennern innen; in der Ansicht „Ruhig“ ohne Fläche, nur mit Linien. */
+/** Zusammengehörige Zeilen in einer Fläche mit Trennern innen; in der Ansicht „Minimalistisch“ ohne Fläche, nur mit Linien. */
 export function Group({ children, style, testID }: { children: ReactNode; style?: ViewStyle; testID?: string }) {
   const t = useTheme();
   const calm = useCalm();
@@ -552,13 +552,17 @@ export function Button({
   icon?: IconType;
 }) {
   const t = useTheme();
+  const calm = useCalm();
   const press = usePressStyle(t, onNavy);
+  // „Minimalistisch“: Umschalter ohne Vereinsfarbe, gewählt mit dunklem Rahmen und Haken (`choiceLook`)
+  const choice = kind === 'toggle' && calm && !onNavy && !color ? choiceLook(t, !!active, true) : null;
   const base = kind === 'danger' ? t.danger : (color ?? t.primary);
-  const filled = kind === 'primary' || kind === 'danger' || (kind === 'toggle' && active);
+  const filled = !choice && (kind === 'primary' || kind === 'danger' || (kind === 'toggle' && active));
   const link = t.dark || onNavy ? t.accent : t.primary;
   const bg = filled ? base : 'transparent';
-  const fg = filled ? readableOn(base, t) : onNavy ? t.onNavy : kind === 'ghost' ? (color ?? link) : color ?? t.text;
+  const fg = choice ? choice.ink : filled ? readableOn(base, t) : onNavy ? t.onNavy : kind === 'ghost' ? (color ?? link) : color ?? t.text;
   const border = kind === 'ghost' ? 'transparent' : filled ? base : onNavy ? 'rgba(255,255,255,0.4)' : (color ?? t.border);
+  const ChoiceIcon = choice && active && !Icon ? Check : Icon;
   return (
     <Pressable
       testID={testID}
@@ -567,10 +571,10 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
       accessibilityState={{ selected: !!active, disabled: !!disabled }}
-      style={(s) => [styles.button, kind === 'ghost' && styles.ghost, { backgroundColor: bg, borderColor: border }, press(s as never), disabled && { opacity: 0.5 }, style]}
+      style={(s) => [styles.button, kind === 'ghost' && styles.ghost, { backgroundColor: bg, borderColor: border }, choice?.box, press(s as never), disabled && { opacity: 0.5 }, style]}
     >
-      {Icon ? <Icon size={18} color={fg} strokeWidth={2.5} /> : null}
-      <Text style={{ color: fg, fontWeight: '700', fontSize: FS.md, flexShrink: 1, textAlign: 'center' }}>{label}</Text>
+      {ChoiceIcon ? <ChoiceIcon size={18} color={fg} strokeWidth={2.5} /> : null}
+      <Text style={{ color: fg, fontWeight: choice?.weight ?? '700', fontSize: FS.md, flexShrink: 1, textAlign: 'center' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -645,13 +649,15 @@ export function IconButton({
   );
 }
 
-/** Zähler in Signalfarbe (nur für Ungelesenes) oder Text-Marke. */
+/** Zähler in Signalfarbe (nur für Ungelesenes) oder Text-Marke; in der Ansicht „Minimalistisch“ dunkel in Textfarbe. */
 export function Badge({ count, label, testID, style, muted }: { count?: number; label?: string; testID?: string; style?: ViewStyle; muted?: boolean }) {
   const t = useTheme();
+  const calm = useCalm();
   const text = label ?? (count && count > 99 ? '99+' : String(count ?? ''));
+  const [bg, fg] = muted ? [t.surface2, t.muted] : calm ? [t.text, t.bg] : [t.signal, t.onSignal];
   return (
-    <View testID={testID} style={[styles.badge, { backgroundColor: muted ? t.surface2 : t.signal }, style]}>
-      <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ color: muted ? t.muted : t.onSignal, fontSize: 12, lineHeight: 15, fontWeight: '900' }}>{text}</Text>
+    <View testID={testID} style={[styles.badge, { backgroundColor: bg }, style]}>
+      <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ color: fg, fontSize: 12, lineHeight: 15, fontWeight: '900' }}>{text}</Text>
     </View>
   );
 }
@@ -671,18 +677,21 @@ export function Chip({
   testID?: string;
 }) {
   const t = useTheme();
+  const calm = useCalm();
   const press = usePressStyle(t);
-  const ring = t.dark ? t.accent : t.primary;
+  const ring = calm ? t.text : t.dark ? t.accent : t.primary;
+  // „Minimalistisch“: gewählt hell mit dunklem Rahmen wie alle Wahl-Knöpfe (`choiceLook`)
+  const look = calm ? choiceLook(t, !!selected, true).box : { backgroundColor: selected ? t.chip : 'transparent', borderColor: selected ? ring : t.border };
   return (
     <Pressable
       testID={testID}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
-      style={(s) => [styles.chip, { backgroundColor: selected ? t.chip : 'transparent', borderColor: selected ? ring : t.border }, press(s as never)]}
+      style={(s) => [styles.chip, look, press(s as never)]}
     >
       {dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
-      <Text style={{ fontSize: FS.md - 1, fontWeight: selected ? '700' : '400', color: t.text }}>{label}</Text>
+      <Text style={{ fontSize: FS.md - 1, fontWeight: selected ? (calm ? '900' : '700') : '400', color: selected || !calm ? t.text : t.muted }}>{label}</Text>
       {selected ? <Check size={14} color={ring} strokeWidth={2.6} /> : null}
     </Pressable>
   );
@@ -705,7 +714,30 @@ export function Segmented<K extends string>({
   compact?: boolean;
 }) {
   const t = useTheme();
+  const calm = useCalm();
   const press = usePressStyle(t);
+  // „Minimalistisch“: Reiter mit Unterstrich statt gefüllter Knöpfe (Vereinsfarbe nur für die Hauptaktion)
+  if (calm)
+    return (
+      <View accessibilityRole="tablist" style={[styles.tabsCalm, { borderColor: t.divider }]}>
+        {options.map((o) => {
+          const on = o.key === value;
+          return (
+            <Pressable
+              key={o.key}
+              testID={o.testID}
+              onPress={() => onChange(o.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              aria-selected={on}
+              style={(s) => [styles.tabCalm, { borderBottomColor: on ? t.text : 'transparent' }, (s as { focused?: boolean }).focused && focusRing(t), (s as { pressed?: boolean }).pressed && { opacity: 0.7 }]}
+            >
+              <Text style={{ fontSize: compact ? FS.sm + 1 : FS.md - 1, fontWeight: on ? '900' : '400', color: on ? t.text : t.muted }}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
   return (
     <View accessibilityRole="tablist" style={[styles.segmented, compact && { gap: 4 }]}>
       {options.map((o) => {
@@ -743,7 +775,8 @@ export function Segmented<K extends string>({
 }
 
 /**
- * Dabei / Vielleicht / Nein als gleich breite Knöpfe (Entwurf: „Deine Antwort“): gewählt in der Primärfarbe mit Haken,
+ * Dabei / Vielleicht / Nein als gleich breite Knöpfe (Entwurf: „Deine Antwort“): gewählt in der Primärfarbe mit Haken
+ * (in der Ansicht „Minimalistisch“ hell mit dunklem Rahmen, `choiceLook`),
  * sonst mit Rahmen. Bei „Gut lesbar“ höher. testIDs wie `rsvp-going`.
  */
 export function RsvpBar({
@@ -762,12 +795,14 @@ export function RsvpBar({
   const t = useTheme();
   const { locale } = useI18n();
   const readable = useDisplay().prefs.readable;
+  const calm = useCalm();
   const press = usePressStyle(t);
   return (
     <View accessibilityRole="radiogroup" style={styles.rsvp}>
       {options.map((s) => {
         const on = value === s || (s === 'going' && value === 'waitlist');
         const off = disabled || !!isDisabled?.(s);
+        const look = choiceLook(t, on, calm);
         return (
           <Pressable
             key={s}
@@ -779,13 +814,13 @@ export function RsvpBar({
             style={(st) => [
               styles.rsvpButton,
               readable && { minHeight: 60 },
-              on ? { backgroundColor: t.primary, borderColor: t.primary } : { backgroundColor: 'transparent', borderColor: t.border },
+              look.box,
               press(st as never),
               off && { opacity: 0.45 },
             ]}
           >
-            {on ? <Check size={16} color={t.onPrimary} strokeWidth={3} /> : null}
-            <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: on ? t.onPrimary : t.text }}>
+            {on ? <Check size={16} color={look.ink} strokeWidth={3} /> : null}
+            <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: look.weight, color: look.ink }}>
               {statusLabel(s, locale)}
             </Text>
           </Pressable>
@@ -849,6 +884,7 @@ export function SwitchRow({
   testID?: string;
 }) {
   const t = useTheme();
+  const calm = useCalm();
   return (
     <View style={styles.row}>
       <View style={{ flex: 1, gap: 2 }}>
@@ -860,8 +896,11 @@ export function SwitchRow({
         accessibilityLabel={label}
         value={value}
         onValueChange={onChange}
-        trackColor={{ true: t.primary, false: t.border }}
-        thumbColor={value && t.dark ? t.bg : '#ffffff'}
+        // „Minimalistisch“: an in Textfarbe statt in der Vereinsfarbe
+        trackColor={{ true: calm ? t.text : t.primary, false: t.border }}
+        thumbColor={value && (t.dark || calm) ? t.bg : '#ffffff'}
+        // react-native-web nimmt für „an“ einen eigenen Knopf (Vorgabe Türkis, nicht aus dem Theme)
+        {...({ activeThumbColor: t.dark || calm ? t.bg : '#ffffff' } as object)}
       />
     </View>
   );
@@ -1084,6 +1123,8 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, gap: 6 },
   segment: { minHeight: 44, minWidth: 64, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   segmentCompact: { justifyContent: 'center', paddingHorizontal: 10 },
+  tabsCalm: { flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, columnGap: 18, borderBottomWidth: 1 },
+  tabCalm: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, borderBottomWidth: 3, marginBottom: -1 },
   rsvp: { flexDirection: 'row', gap: 6 },
   rsvpButton: { flex: 1, flexDirection: 'row', minHeight: 48, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
   input: { minHeight: 48, borderRadius: RADIUS, borderWidth: 1, paddingHorizontal: 14, fontSize: FS.md },

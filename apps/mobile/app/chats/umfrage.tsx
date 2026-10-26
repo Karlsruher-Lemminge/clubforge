@@ -32,7 +32,7 @@ import { DateField, TimeField } from '../../src/ui/date-field';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Plus, X } from '../../src/ui/icons';
 import { Button, IconButton, NavyHeader, Screen, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
-import { focusRing, RADIUS, type Theme, useTheme } from '../../src/ui/theme';
+import { focusRing, RADIUS, type Theme, useChoiceLook, useTheme } from '../../src/ui/theme';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const VISIBILITIES: PollResultsVisibility[] = ['immediate', 'after_vote', 'after_close'];
@@ -60,6 +60,7 @@ function toOption(o: DateOption) {
 
 export default function PollNew() {
   const t = useTheme();
+  const choice = useChoiceLook();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
@@ -148,8 +149,8 @@ export default function PollNew() {
               ] as const
             ).map(([k, label, help]) => (
               <Choice key={k} t={t} testID={`poll-kind-${k}`} role="tab" on={kind === k} onPress={() => setKind(k)} style={styles.kind}>
-                <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: kind === k ? t.onPrimary : t.text }}>{label}</Text>
-                <Text style={{ fontSize: FS.sm - 1, fontWeight: '500', color: kind === k ? t.onPrimary : t.muted }}>{help}</Text>
+                <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: choice(kind === k).ink }}>{label}</Text>
+                <Text style={{ fontSize: FS.sm - 1, fontWeight: '500', color: choice(kind === k, t.muted).ink }}>{help}</Text>
               </Choice>
             ))}
           </View>
@@ -301,8 +302,9 @@ function Head({ t, children }: { t: Theme; children: ReactNode }) {
   );
 }
 
-/** Wahlknopf des Entwurfs: gewählt gefüllt in der Primärfarbe, sonst mit Rahmen. */
+/** Wahlknopf des Entwurfs: gewählt gefüllt in der Primärfarbe (in „Minimalistisch“ hell mit dunklem Rahmen), sonst mit Rahmen. */
 function Choice({ t, on, onPress, testID, role = 'radio', style, children }: { t: Theme; on: boolean; onPress: () => void; testID: string; role?: 'radio' | 'tab'; style?: object; children: ReactNode }) {
+  const look = useChoiceLook()(on);
   return (
     <Pressable
       testID={testID}
@@ -311,7 +313,7 @@ function Choice({ t, on, onPress, testID, role = 'radio', style, children }: { t
       onPress={onPress}
       style={({ pressed, ...st }) => [
         styles.choice,
-        on ? { backgroundColor: t.primary, borderColor: t.primary } : { backgroundColor: 'transparent', borderColor: t.border },
+        look.box,
         style,
         (st as { focused?: boolean }).focused && focusRing(t),
         pressed && { opacity: 0.8 },
@@ -322,8 +324,9 @@ function Choice({ t, on, onPress, testID, role = 'radio', style, children }: { t
   );
 }
 
-function ChoiceLabel({ t, on, children }: { t: Theme; on: boolean; children: ReactNode }) {
-  return <Text style={{ fontSize: FS.sm, lineHeight: 17, fontWeight: '700', textAlign: 'center', color: on ? t.onPrimary : t.text }}>{children}</Text>;
+function ChoiceLabel({ on, children }: { t: Theme; on: boolean; children: ReactNode }) {
+  const look = useChoiceLook()(on);
+  return <Text style={{ fontSize: FS.sm, lineHeight: 17, fontWeight: look.weight === '400' ? '700' : look.weight, textAlign: 'center', color: look.ink }}>{children}</Text>;
 }
 
 function Setting({ t, children }: { t: Theme; children: ReactNode }) {

@@ -60,7 +60,7 @@ const ROOTS = ['/', '/chats', '/rudel', '/verzeichnis', '/profil', '/suche', '/g
 
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTheme();
-  // Ansicht „Ruhig“ (F-DAR-04): Seitenleiste und Reiterleiste auf dem Papier statt in der Kopffarbe
+  // Ansicht „Minimalistisch“ (F-DAR-04): Seitenleiste und Reiterleiste auf dem Papier statt in der Kopffarbe
   const calm = useCalm();
   const paper = useCalmPatch();
   const n = useMemo(() => (paper ? ({ ...t, ...paper } as Theme) : t), [t, paper]);
@@ -145,7 +145,7 @@ export function Shell({ children }: { children: ReactNode }) {
     );
   }
   // Streifen der Statusleiste in der Farbe des Seitenkopfs: Reiter-Seiten auf dem Hintergrund, Detailseiten im Kopf
-  // (in der Ansicht „Ruhig“ liegen auch diese auf dem Hintergrund)
+  // (in der Ansicht „Minimalistisch“ liegen auch diese auf dem Hintergrund)
   const top = ownHeader && !calm ? headerBg(t) : t.bg;
   const lightTop = !t.dark && (!ownHeader || calm);
   return (
@@ -280,8 +280,9 @@ function SideItem({ item, active, t, count, calm }: { item: NavItem | typeof SEA
 function TabItem({ item, active, t, count, calm }: { item: NavItem; active: boolean; t: Theme; count: number; calm: boolean }) {
   const Icon = item.icon;
   const { t: tr } = useI18n();
-  // Wie die Seitenleiste auf der Kopffarbe: aktiv im Akzent, sonst gedämpft; auf dem Papier („Ruhig“) Akzent als Schrift
-  const color = active ? (calm ? accentText(t) : t.accent) : t.dark ? t.muted : t.mutedOnNavy;
+  // Wie die Seitenleiste auf der Kopffarbe: aktiv im Akzent, sonst gedämpft. Auf dem Papier („Minimalistisch“) aktiv in Textfarbe
+  // und fett, darüber ein kurzer Balken im Akzent: die Vereinsfarbe bleibt der Hauptaktion (F-DAR-04 AK6)
+  const color = active ? (calm ? t.text : t.accent) : t.dark ? t.muted : t.mutedOnNavy;
   return (
     <Pressable
       testID={item.testID}
@@ -291,12 +292,13 @@ function TabItem({ item, active, t, count, calm }: { item: NavItem; active: bool
       onPress={() => router.navigate(item.href)}
       style={({ pressed, ...s }) => [styles.tabItem, (s as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
     >
+      {calm && active ? <View style={[styles.tabMark, { backgroundColor: accentText(t) }]} /> : null}
       <View>
-        <Icon size={22} color={color} strokeWidth={active ? 2 : 1.8} />
+        <Icon size={22} color={color} strokeWidth={active ? (calm ? 2.4 : 2) : 1.8} />
         {count > 0 ? <Badge testID="chats-badge" count={count} style={{ position: 'absolute', top: -6, left: 12 }} /> : null}
       </View>
       {/* Fünf Reiter teilen sich die Breite: große Schrift nur begrenzt, der Name steht auch im Screenreader-Text */}
-      <Text numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ color, fontSize: FS.xs, fontWeight: '500' }}>
+      <Text numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ color, fontSize: FS.xs, fontWeight: calm && active ? '900' : '500' }}>
         {item.label}
       </Text>
     </Pressable>
@@ -514,6 +516,7 @@ const styles = StyleSheet.create({
   activeBar: { position: 'absolute', left: -12, top: 8, bottom: 8, width: 4, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   tabbar: { flexDirection: 'row', borderTopWidth: 1, paddingTop: 8 },
   tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 52 },
+  tabMark: { position: 'absolute', top: -8, alignSelf: 'center', width: 28, height: 3, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 },
   sync: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 },
   syncDot: { width: 8, height: 8, borderRadius: 4 },
   srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },

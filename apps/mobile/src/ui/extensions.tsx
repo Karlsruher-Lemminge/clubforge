@@ -3,29 +3,40 @@
  * Menüeinträge im Profil. Die Daten kommen per Sync und stehen offline bereit; was nicht ins feste Schema passt, blendet
  * `@clubforge/core` aus. Ein Knopf geht als Command in die Queue (auch offline), der Server leitet ihn als Webhook weiter.
  */
-import { type ExtBlock, extAction, extBlocks, extMenus, type ExtRecordRow, Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS } from '@clubforge/core';
+import { type ExtBlock, extAction, extBlocks, extMenus, type ExtRecordRow, markdownToPlain, Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { useMemo, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 
+import { useCalm } from '../display';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
-import { ChevronRight } from './icons';
+import { ChevronDown, ChevronRight, ChevronUp } from './icons';
 import { Button, Card, Group, ListRow, Section, Text } from './kit';
 import { Markdown } from './markdown';
-import { accentText, useTheme } from './theme';
+import { accentText, focusRing, useTheme } from './theme';
 
 type Shown = ExtBlock & { id: string; namespace: string; source: string };
 
 function Block({ b, testID }: { b: Shown; testID: string }) {
   const t = useTheme();
+  return (
+    <Card testID={testID} style={{ gap: 8 }}>
+      <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>{b.title}</Text>
+      <BlockBody b={b} testID={testID} />
+    </Card>
+  );
+}
+
+/** Inhalt eines Bausteins ohne Titel: Text, Kennzahlen, Liste, Knopf und Link, Quelle. */
+function BlockBody({ b, testID }: { b: Shown; testID: string }) {
+  const t = useTheme();
   const { t: tr } = useI18n();
   const db = usePowerSync();
   const [sent, setSent] = useState(false);
   return (
-    <Card testID={testID} style={{ gap: 8 }}>
-      <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>{b.title}</Text>
+    <>
       {b.text ? <Markdown source={b.text} external /> : null}
       {b.metrics.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
@@ -64,7 +75,45 @@ function Block({ b, testID }: { b: Shown; testID: string }) {
         </View>
       ) : null}
       <Text style={{ fontSize: FS.xs, color: t.muted }}>{tr('profile.ext.source', { source: b.source })}</Text>
-    </Card>
+    </>
+  );
+}
+
+/** Das Wichtigste eines Bausteins in einer Zeile: erste Zeile des Texts und die Kennzahlen. */
+function blockSummary(b: Shown): string {
+  const first = b.text ? markdownToPlain(b.text).split('\n').find((l) => l.trim()) : '';
+  return [first?.trim().replace(/[.:;]+$/, ''), ...b.metrics.map((m) => `${m.value} ${m.label}`)].filter(Boolean).join(', ');
+}
+
+/**
+ * Baustein in der Ansicht „Minimalistisch“ (SPEC-darstellung F-DAR-04 AK9): eine Zeile mit Titel und dem Wichtigsten, ein Tipp
+ * klappt den ganzen Inhalt mit Knöpfen auf.
+ */
+function CalmBlock({ b, testID }: { b: Shown; testID: string }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const summary = blockSummary(b);
+  return (
+    <View testID={testID} style={{ borderBottomWidth: 1, borderColor: t.divider, paddingBottom: open ? 14 : 0, gap: 8 }}>
+      <Pressable
+        testID={`${testID}-toggle`}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((o) => !o)}
+        style={(s) => [{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{b.title}</Text>
+          {summary && !open ? (
+            <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
+              {summary}
+            </Text>
+          ) : null}
+        </View>
+        {open ? <ChevronUp size={18} color={t.muted} strokeWidth={2} /> : <ChevronDown size={18} color={t.muted} strokeWidth={2} />}
+      </Pressable>
+      {open ? <BlockBody b={b} testID={testID} /> : null}
+    </View>
   );
 }
 
@@ -73,7 +122,23 @@ export function ExtCards() {
   const me = useMe();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_HOME_CARDS, [me]);
   const cards = useMemo(() => extBlocks(data, 'ui.card'), [data]);
+  const calm = useCalm();
+  const t = useTheme();
+  const { t: tr } = useI18n();
   if (!cards.length) return null;
+  if (calm)
+    return (
+      <View testID="ext-cards" style={{ gap: 6, maxWidth: 720, marginTop: 8 }}>
+        <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '900', color: t.text }}>
+          {tr('calendar.calm.fromClub')}
+        </Text>
+        <View style={{ borderTopWidth: 1, borderColor: t.divider }}>
+          {cards.map((b) => (
+            <CalmBlock key={b.id} b={b} testID={`ext-card-${b.id}`} />
+          ))}
+        </View>
+      </View>
+    );
   return (
     <View testID="ext-cards" style={{ gap: 12, maxWidth: 720 }}>
       {cards.map((b) => (

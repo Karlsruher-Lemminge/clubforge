@@ -4,6 +4,7 @@ import { usePowerSync, useQuery } from '@powersync/react';
 import { View } from 'react-native';
 
 import { useAllTerms } from '../club-config';
+import { useCalm } from '../display';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
@@ -23,6 +24,7 @@ export function DigestChoice({ title }: { title?: string }) {
   const db = usePowerSync();
   const me = useMe();
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr } = useI18n();
   const { digest } = useMySetting();
   const terms = useAllTerms();
@@ -39,7 +41,7 @@ export function DigestChoice({ title }: { title?: string }) {
         onChange={(k) => void setDigest(db, me, k)}
         options={(['daily', 'weekly', 'off'] as const).map((k) => ({ key: k, label: tr(`profile.digest.${k}`), testID: `digest-${k}` }))}
       />
-      <Text testID="digest-note" style={{ fontSize: FS.sm, color: accentText(t) }}>
+      <Text testID="digest-note" style={{ fontSize: FS.sm, color: calm ? t.muted : accentText(t) }}>
         {tr(`profile.digest.note.${digest}`)}
       </Text>
     </View>

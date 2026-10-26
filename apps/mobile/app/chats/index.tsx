@@ -11,6 +11,7 @@ import { Pressable, View } from 'react-native';
 import { useAllTerms, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type ChatRow, useChats } from '../../src/data';
+import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { conversationTitle, DateSquare } from '../../src/ui/chat';
@@ -69,7 +70,9 @@ export function ChatsList() {
   const [filter, setFilter] = useState<Filter>('all');
   const rows = useMemo(() => data.filter((c) => matches(c, filter)), [data, filter]);
   const dl = dateLocale(locale);
-  const accent = accentText(t);
+  // „Minimalistisch“ (F-DAR-04 AK8): Ungelesenes nur fett und mit dunklem Zähler, Art der Unterhaltung grau, Filter als Reiter
+  const calm = useCalm();
+  const accent = calm ? t.text : accentText(t);
   const filterLabel: Record<Filter, string> = {
     all: tr('chat.filters.all'),
     unread: tr('chat.filters.unread'),
@@ -108,7 +111,7 @@ export function ChatsList() {
             {tr('chat.search')}
           </Text>
         </Pressable>
-        <HScroll>
+        <HScroll contentStyle={calm ? { gap: 18, borderBottomWidth: 1, borderColor: t.divider, minWidth: '100%' } : undefined}>
           {filters.map((id) => {
             const on = filter === id;
             const n = counts[id];
@@ -120,21 +123,28 @@ export function ChatsList() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={n ? tr('chat.filters.withUnread', { label: filterLabel[id], count: n }) : filterLabel[id]}
-                style={({ pressed }) => [COMPACT_TARGET, { gap: 5, paddingHorizontal: 11 }, pressed && { opacity: 0.85 }]}
+                style={({ pressed }) => [COMPACT_TARGET, calm ? { gap: 5, paddingHorizontal: 2, borderBottomWidth: 3, minWidth: 44, justifyContent: 'center' } : { gap: 5, paddingHorizontal: 11 }, calm && { borderBottomColor: on ? t.text : 'transparent' }, pressed && { opacity: 0.85 }]}
               >
-                {(st) => (
-                  <>
-                    <CompactFace
-                      style={[
-                        { borderRadius: RADIUS },
-                        on ? { backgroundColor: t.text, borderColor: t.text } : { backgroundColor: 'transparent', borderColor: t.border },
-                        (st as { focused?: boolean }).focused && focusRing(t),
-                      ]}
-                    />
-                    <Text style={{ fontSize: FS.sm, fontWeight: '700', color: on ? t.bg : t.text }}>{filterLabel[id]}</Text>
-                    {n ? <Text style={{ fontSize: FS.sm, fontWeight: '900', color: on ? t.bg : accent, fontVariant: ['tabular-nums'] }}>{n > 99 ? '99+' : n}</Text> : null}
-                  </>
-                )}
+                {(st) =>
+                  calm ? (
+                    <>
+                      <Text style={[{ fontSize: FS.sm + 1, fontWeight: on ? '900' : '400', color: on ? t.text : t.muted }, (st as { focused?: boolean }).focused && focusRing(t)]}>{filterLabel[id]}</Text>
+                      {n ? <Text style={{ fontSize: FS.sm + 1, fontWeight: on ? '900' : '400', color: on ? t.text : t.muted, fontVariant: ['tabular-nums'] }}>{n > 99 ? '99+' : n}</Text> : null}
+                    </>
+                  ) : (
+                    <>
+                      <CompactFace
+                        style={[
+                          { borderRadius: RADIUS },
+                          on ? { backgroundColor: t.text, borderColor: t.text } : { backgroundColor: 'transparent', borderColor: t.border },
+                          (st as { focused?: boolean }).focused && focusRing(t),
+                        ]}
+                      />
+                      <Text style={{ fontSize: FS.sm, fontWeight: '700', color: on ? t.bg : t.text }}>{filterLabel[id]}</Text>
+                      {n ? <Text style={{ fontSize: FS.sm, fontWeight: '900', color: on ? t.bg : accent, fontVariant: ['tabular-nums'] }}>{n > 99 ? '99+' : n}</Text> : null}
+                    </>
+                  )
+                }
               </Pressable>
             );
           })}
@@ -209,9 +219,9 @@ export function ChatsList() {
                     <Text testID="chat-title" numberOfLines={1} style={{ color: t.text, fontSize: FS.lg - 1, fontWeight: unread ? '900' : '700', flex: 1 }}>
                       {title}
                     </Text>
-                    <Text style={{ color: unread ? accent : t.muted, fontSize: FS.xs + 1, fontWeight: unread ? '700' : '400', fontVariant: ['tabular-nums'] }}>{when(c.last_at ?? c.last_message_at, locale)}</Text>
+                    <Text style={{ color: unread ? accent : t.muted, fontSize: FS.xs + 1, fontWeight: unread ? (calm ? '900' : '700') : '400', fontVariant: ['tabular-nums'] }}>{when(c.last_at ?? c.last_message_at, locale)}</Text>
                   </View>
-                  <Text numberOfLines={1} style={{ color: accent, fontSize: FS.xs + 1 }}>
+                  <Text numberOfLines={1} style={{ color: calm ? t.muted : accent, fontSize: FS.xs + 1 }}>
                     {kind}
                   </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

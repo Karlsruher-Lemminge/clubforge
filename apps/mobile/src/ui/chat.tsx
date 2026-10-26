@@ -33,6 +33,7 @@ import { useTerms } from '../clubs/branding';
 import { useAttachmentsEnabled } from '../attachment-context';
 import { ApiError } from '../auth/types';
 import { type AttachmentRow, useConversationAttachments, useUploads } from '../attachments';
+import { useCalm } from '../display';
 import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks, useMySanctions, useReportedTargets, useRules } from '../data';
 import { useI18n } from '../i18n';
 import { useSession, useMe } from '../session';
@@ -125,8 +126,10 @@ export function DateSquare({ iso, size = 48, onNavy }: { iso: string; size?: num
   const dl = dateLocale(locale);
   const d = new Date(iso);
   const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(dl, { ...o, timeZone: 'Europe/Berlin' }).format(d).replace(/\.$/, '');
+  const calm = useCalm();
   const light = onNavy && !t.dark;
-  const color = light ? t.onNavy : accentText(t);
+  // „Minimalistisch“: Tag in Textfarbe, Wochentag leise statt in der Vereinsfarbe
+  const color = light ? t.onNavy : calm ? t.text : accentText(t);
   return (
     <View
       accessibilityElementsHidden
@@ -134,7 +137,7 @@ export function DateSquare({ iso, size = 48, onNavy }: { iso: string; size?: num
       style={{ width: size, height: size, borderRadius: RADIUS, borderWidth: 1, borderColor: light ? t.mutedOnNavy : t.border, alignItems: 'center', justifyContent: 'center' }}
     >
       {/* Wächst mit dem Quadrat, nicht mit der Systemschrift */}
-      <Text maxFontSizeMultiplier={1} style={{ color, fontSize: Math.round(size * 0.23), lineHeight: Math.round(size * 0.27), fontWeight: '700' }}>{part({ weekday: 'short' })}</Text>
+      <Text maxFontSizeMultiplier={1} style={{ color: calm && !light ? t.muted : color, fontSize: Math.round(size * 0.23), lineHeight: Math.round(size * 0.27), fontWeight: '700' }}>{part({ weekday: 'short' })}</Text>
       <Text maxFontSizeMultiplier={1} style={{ color, fontFamily: FAMILY.display, fontSize: Math.round(size * 0.46), lineHeight: Math.round(size * 0.5) }}>{part({ day: 'numeric' })}</Text>
     </View>
   );
@@ -165,6 +168,7 @@ const JUMP_PAGES = 6;
 
 function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }: { conversationId: string; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string }) {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
@@ -700,14 +704,15 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
                 onPress={() => void uploads.pick({ slots: ATTACH_LIMITS.message - uploads.items.length })}
                 style={({ pressed, ...st }) => [
                   styles.squareBtn,
-                  styles.framed,
+                  // „Minimalistisch“: Anhang und Umfrage ohne Rahmen und leise, Senden bleibt die Hauptaktion
+                  !calm && styles.framed,
                   { borderColor: t.border },
                   (st as { focused?: boolean }).focused && focusRing(t),
                   pressed && { opacity: 0.7 },
                   uploads.items.length >= ATTACH_LIMITS.message && { opacity: 0.4 },
                 ]}
               >
-                <Paperclip size={20} color={t.text} strokeWidth={2} />
+                <Paperclip size={20} color={calm ? t.muted : t.text} strokeWidth={2} />
               </Pressable>
             ) : null}
             {!editing && polls && (conv ? conv.kind === 'dm' || conv.kind === 'event' || conv.kind === 'ride' || pollInRudel : eventChat || !!rideChat) ? (
@@ -716,9 +721,9 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
                 accessibilityRole="button"
                 accessibilityLabel={tr('chat.composer.poll')}
                 onPress={() => router.push(`/chats/umfrage?conv=${conversationId}${!conv && occurrenceId ? `&occ=${occurrenceId}` : ''}${!conv && rideChat ? `&ride=${rideChat}` : ''}` as never)}
-                style={({ pressed, ...st }) => [styles.squareBtn, styles.framed, { borderColor: t.border }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
+                style={({ pressed, ...st }) => [styles.squareBtn, !calm && styles.framed, { borderColor: t.border }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
               >
-                <ListChecks size={20} color={t.text} strokeWidth={2} />
+                <ListChecks size={20} color={calm ? t.muted : t.text} strokeWidth={2} />
               </Pressable>
             ) : null}
             <TextInput
@@ -808,6 +813,9 @@ const MessageItem = memo(
   function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, atts, focused, ctx }: ItemProps) {
     const { t, me, actions: a } = ctx;
     const { t: tr, locale } = useI18n();
+    // „Minimalistisch“ (F-DAR-04 AK8): eigene Nachrichten hell getönt mit dunkler Schrift statt in der Vereinsfarbe
+    const calm = useCalm();
+    const onMine = mine && !calm;
     const dl = dateLocale(locale);
     const counts = useMemo(() => {
       const out = new Map<string, { n: number; mine: boolean }>();
@@ -843,7 +851,7 @@ const MessageItem = memo(
         </Pressable>
       );
     }
-    const color = mine ? t.onPrimary : t.text;
+    const color = onMine ? t.onPrimary : t.text;
     const italic = { color, fontSize: FS.md, fontStyle: 'italic' as const };
     let removed = tr('chat.preview.deleted');
     if (m.moderation_state === 'removed') removed = tr('chat.message.removed');
@@ -872,7 +880,7 @@ const MessageItem = memo(
           {parts.map((p, i) => (
             <Text key={i}>
               {p}
-              {tokens[i] ? <Text style={{ fontWeight: '700', color: mine ? t.onPrimary : accentText(t), textDecorationLine: mine ? 'underline' : 'none' }}>{tokens[i]}</Text> : null}
+              {tokens[i] ? <Text style={{ fontWeight: '700', color: onMine ? t.onPrimary : accentText(t), textDecorationLine: onMine ? 'underline' : 'none' }}>{tokens[i]}</Text> : null}
             </Text>
           ))}
         </Text>
@@ -880,7 +888,7 @@ const MessageItem = memo(
     }
     const alreadyBlocked = ctx.blockedIds.has(m.author_id);
     const poll = !!m.poll_kind && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden';
-    const bubbleBg = mine ? t.primary : t.surface;
+    const bubbleBg = mine ? (calm ? t.chip : t.primary) : t.surface;
     // Erwähnt mich (oder @alle): Rahmen im Akzent und Hinweis am Namen (Entwurf Gruppenchat)
     const mentionsMe = !mine && !m.deleted_at && parseIds(m.mention_ids).some((x) => x === me || x === '*');
     // Ecke zur Person hin kleiner (Entwurf: 6 6 6 2 bzw. 6 6 2 6)
@@ -910,7 +918,7 @@ const MessageItem = memo(
           {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} />}</View> : null}
           <View style={{ maxWidth: poll ? '92%' : '80%', flexShrink: 1, gap: 3, alignItems: mine ? 'flex-end' : 'flex-start' }}>
             {!mine && (!grouped || mentionsMe) ? (
-              <Text style={{ color: accentText(t), fontWeight: '700', fontSize: FS.xs + 1, paddingHorizontal: 2 }}>
+              <Text style={{ color: calm && !mentionsMe ? t.text : accentText(t), fontWeight: '700', fontSize: FS.xs + 1, paddingHorizontal: 2 }}>
                 {mentionsMe ? tr('chat.message.mentionsYou', { name: m.display_name ?? tr('chat.message.unknown') }) : m.display_name}
               </Text>
             ) : null}
@@ -950,10 +958,10 @@ const MessageItem = memo(
                   {m.reply_to_id && !m.deleted_at ? (
                     <View
                       testID="reply-quote"
-                      style={[styles.quote, { borderLeftColor: mine ? t.onPrimary : accentText(t), backgroundColor: mine ? 'rgba(255,255,255,0.18)' : t.surface2 }]}
+                      style={[styles.quote, { borderLeftColor: onMine ? t.onPrimary : accentText(t), backgroundColor: onMine ? 'rgba(255,255,255,0.18)' : t.surface2 }]}
                     >
-                      {m.reply_author ? <Text style={{ color: mine ? t.onPrimary : t.text, fontSize: FS.sm, fontWeight: '700' }}>{m.reply_author}</Text> : null}
-                      <Text numberOfLines={2} style={{ color: mine ? t.onPrimary : t.muted, fontSize: FS.sm }}>
+                      {m.reply_author ? <Text style={{ color: onMine ? t.onPrimary : t.text, fontSize: FS.sm, fontWeight: '700' }}>{m.reply_author}</Text> : null}
+                      <Text numberOfLines={2} style={{ color: onMine ? t.onPrimary : t.muted, fontSize: FS.sm }}>
                         {quote}
                       </Text>
                     </View>

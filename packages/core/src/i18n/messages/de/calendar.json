@@ -378,6 +378,7 @@
     "short": "{weekday} {day}.",
     "range": "{from} bis {to}",
     "news": "Neu",
-    "allNews": "Alle"
+    "allNews": "Alle",
+    "fromClub": "Vom Verein"
   }
 }

@@ -1,6 +1,6 @@
 # clubforge – Darstellung: Aufbau, Vereinsmarke und persönliche Einstellungen
 
-> Status: **v0.9** · Stand: 2026-10-26 · Ergänzt [`SPEC-plattform.md`](SPEC-plattform.md) § 2 (Theme) und § 5.1 (Manifest)
+> Status: **v1.0** · Stand: 2026-10-26 · Ergänzt [`SPEC-plattform.md`](SPEC-plattform.md) § 2 (Theme) und § 5.1 (Manifest)
 >
 > Entwurf: Design-Leinwand „clubforge Interface“, Variante A „Startblock“ (53 Bildschirme, App und Verwaltung,
 > 2026-10-22).
@@ -11,7 +11,7 @@ Drei Ebenen, sauber getrennt:
    steht keine Vereinsfarbe und keine Vereinsschrift.
 2. **Vereinsmarke** (Verwaltung › Verein › Marke) bestimmt das **Aussehen**: Logo, Farben, Schriftpaar und Farbschema.
 3. **Person** bestimmt auf ihrem Gerät, **wie sie liest**: hell oder dunkel (sofern der Verein es nicht festlegt),
-   „Gut lesbar“ und die Ansicht „Ruhig“ (§ 3.1).
+   „Gut lesbar“ und die Ansicht „Minimalistisch“ (§ 3.1).
 
 Es gibt weiterhin nur eine App und ein Server-Image.
 
@@ -21,10 +21,10 @@ Es gibt weiterhin nur eine App und ein Server-Image.
 
 | Thema | Entscheidung |
 |---|---|
-| Aufbau | Standard für alle: Entwurf „Startblock“. Dazu genau eine Alternative, die Ansicht „Ruhig“ (§ 3.1, Entscheidung vom 2026-10-26: Rückmeldung, der Kalender wirke überladen, Tage und Termine seien schlecht getrennt). Weiterhin keine Voreinstellungen und keine Achsen für Kopf, Dichte oder Kalender-Startansicht (v0.2 § 1–3 entfallen, Entscheidung vom 2026-10-23). |
+| Aufbau | Standard für alle: Entwurf „Startblock“. Dazu genau eine Alternative, die Ansicht „Minimalistisch“ (§ 3.1, Entscheidung vom 2026-10-26: Rückmeldung, der Kalender wirke überladen, Tage und Termine seien schlecht getrennt). Weiterhin keine Voreinstellungen und keine Achsen für Kopf, Dichte oder Kalender-Startansicht (v0.2 § 1–3 entfallen, Entscheidung vom 2026-10-23). |
 | Was der Verein festlegt | Logo, Farben (hell und dunkel), Begriffe, Module (wie bisher), **Schriftpaar** und **Farbschema** |
 | Farbschema | `choice` (Standard): jede Person wählt hell, dunkel oder wie System; der Verein gibt den Start für alle vor, die nichts gewählt haben (wie System, hell oder dunkel). `dark` bzw. `light`: für alle festgelegt, die App blendet die Umschaltung aus und sagt „Vom Verein festgelegt“. |
-| Was jede Person festlegt | hell/dunkel (nur bei `choice`), „Gut lesbar“ und die Ansicht „Ruhig“ (auch zusammen); die Wahl fällt beim ersten Start auf dem Gerät (F-DAR-04) |
+| Was jede Person festlegt | hell/dunkel (nur bei `choice`), „Gut lesbar“ und die Ansicht „Minimalistisch“ (auch zusammen); die Wahl fällt beim ersten Start auf dem Gerät (F-DAR-04) |
 | „Gut lesbar“ | immer wählbar, kein Verein kann es sperren: Atkinson Hyperlegible, Text etwa 18 % größer, mehr Kontrast, höhere Zusage-Knöpfe. Die Textgröße des Betriebssystems wirkt zusätzlich. |
 | Speicherort der persönlichen Einstellungen | **Nur auf dem Gerät** (Browser bzw. Schlüsselbund), für alle Vereine auf dem Gerät gemeinsam. Der Server erfährt nichts davon. |
 | Standard des Produkts | Ohne eigene Marke: clubforge-Farben (Tinte `#1b1714`, Ember `#d9540c`/`#f26a1b`), Fjalla One und Lato, Farbschema `choice`. Vereinsfarben sind nie Standard des Produkts. |
@@ -112,22 +112,22 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
   nur bei Farbschema `choice`.
 - AK4: Abschnitt „Vom Verein“ mit Logo, Farben und Schriftpaar und dem Satz, dass der Verein sie festlegt.
 - AK5: Hinweis „Gilt nur auf diesem Gerät“. Kein Server-Feld, kein Eintrag im Datenschutz-Verzeichnis.
-- AK6: Vier Wahlen: „Standard“, „Gut lesbar“, „Ruhig“, „Ruhig und gut lesbar“ (F-DAR-04); die Vorschau zeigt sie.
+- AK6: Vier Wahlen: „Standard“, „Gut lesbar“, „Minimalistisch“, „Minimalistisch und gut lesbar“ (F-DAR-04); die Vorschau zeigt sie.
 
-### 3.1 Ansicht „Ruhig“
+### 3.1 Ansicht „Minimalistisch“ (bis 0.5.0 „Ruhig“)
 
 **F-DAR-04: Ansicht wählen**
 
 - AK1: Erster Start: Ist auf dem Gerät keine Darstellung gespeichert, steht nach der Anmeldung und vor der App einmal die
-  Wahl zwischen „Standard“, „Gut lesbar“, „Ruhig“ und „Ruhig und gut lesbar“, jede mit einem Beispiel in ihrer
+  Wahl zwischen „Standard“, „Gut lesbar“, „Minimalistisch“ und „Minimalistisch und gut lesbar“, jede mit einem Beispiel in ihrer
   Darstellung (ab Tablet zwei mal zwei). „Standard“ ist
   vorgewählt; „Weiter“ speichert die Wahl (auch „Standard“). Geräte mit gespeicherter Darstellung (hell/dunkel oder
   „Gut lesbar“ aus früheren Versionen) fragt die App nicht. Unabhängig vom Onboarding (das gilt je Person, die Wahl je
   Gerät).
-- AK2: „Standard“ bleibt die Vorgabe des Produkts. Aufbau (`view`: Standard oder Ruhig) und „Gut lesbar“ (`readable`) sind
-  getrennt gespeichert; die vier Wahlen sind ihre Kombinationen. „Ruhig und gut lesbar“: Schrift und Kontrast wie „Gut
+- AK2: „Standard“ bleibt die Vorgabe des Produkts. Aufbau (`view`: Standard oder Minimalistisch) und „Gut lesbar“ (`readable`) sind
+  getrennt gespeichert; die vier Wahlen sind ihre Kombinationen. „Minimalistisch und gut lesbar“: Schrift und Kontrast wie „Gut
   lesbar“, weiße Schrift auf den kräftigen Flächen mit 7:1 statt 4,5:1.
-- AK3: Kalender in der Ansicht „Ruhig“ (Liste):
+- AK3: Kalender in der Ansicht „Minimalistisch“ (Liste):
   - Tage als Hauptgliederung: Ziffer groß in der Titel-Schrift, daneben „Heute“, „Morgen“ bzw. der Wochentag; heute in
     der Primärfarbe. Ab Tablet steht der Tageskopf links neben den Terminen.
   - Jeder Termin eine Zeile in der **kräftigen** Farbe des Termins bzw. seiner Gruppe mit weißer Schrift: Uhrzeit,
@@ -148,10 +148,24 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
     Gruppen, Titel, Tag und Uhrzeit.
   - Abschnitte („Deine Antwort“, Mitfahrten, Chat zum Termin, Profil-Karte) ohne Kartenfläche, nur mit einer Linie oben
     (`useSectionSurface`); die Kit-Bausteine `Group` (Zeilen ohne Fläche, nur mit Linien) und `Section` (Überschrift
-    klein und kräftig). Eigene Flächen einzelner Seiten bleiben (z. B. Kennzahlen in der Verwaltung, Karten der
-    Integrationen und Hinweise im Kalender, Umfragen im Chat, Eingabefelder).
+    klein und kräftig). Eigene Flächen einzelner Seiten bleiben (z. B. Kennzahlen in der Verwaltung, Umfragen im Chat,
+    Eingabefelder).
   - Logo-Kacheln (Profil, Darstellung) bleiben in der Kopffarbe; in der Seitenleiste steht das Logo wie im Kopf am Handy
     auf dem Seitenhintergrund. Anmeldung und „Verein verbinden“ (vor der Anmeldung) bleiben im Vereinsdesign.
+- AK6: Vereinsfarbe nur für die Hauptaktion: Gewählte Wahl-Knöpfe (Kanäle, Mail-Zusammenfassung, Tage und Uhrzeiten im
+  Terminformular, „Deine Antwort“, Filter, Umfrage-Einstellungen) sind hell mit dunklem Rahmen und Haken, nicht gewählte
+  leise (`choiceLook` in `ui/theme.ts`); Umschalter wie Ansicht und Filter stehen als Reiter mit Unterstrich, Schalter
+  sind an in Textfarbe, Zähler (Chats, Glocke, Ungelesenes) dunkel. In der Vereinsfarbe gefüllt bleiben nur die
+  Hauptaktion einer Seite (Termin anlegen, Speichern, Schreiben, Senden) und der kurze Balken über dem aktiven Reiter.
+- AK7: Neuigkeiten und Glocke als flache Zeilen mit Trennlinie statt Karten: „Wichtig“, „Angeheftet“ und die Zielgruppe
+  als leise Zeile über dem Titel, das Bild der Neuigkeit nur als kleines Vorschaubild rechts (groß auf der Detailseite);
+  Ungelesenes in der Glocke fett mit dunklem Punkt.
+- AK8: Chats: eigene Nachrichten als hell getönte Blase mit dunkler Schrift, Namen anderer in Textfarbe (Erwähnungen
+  weiter im Akzent); in der Liste Art der Unterhaltung grau, Ungelesenes fett mit dunklem Zähler, Datumskästchen ohne
+  Vereinsfarbe; Anhang und Umfrage im Eingabefeld ohne Rahmen.
+- AK9: Startseite: oben stehen gleich die Tage. Integrations-Karten stehen darunter unter „Vom Verein“, je eine Zeile mit
+  Titel und dem Wichtigsten (erste Textzeile, Kennzahlen); ein Tipp klappt Inhalt und Knöpfe auf. Der Hinweis zu den
+  Gruppen ist eine leise Textzeile mit Link am Ende.
 
 ## 4. Technik
 
@@ -160,7 +174,7 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
 - core: `FONT_SETS`, `COLOR_SCHEMES`, `buildTheme` mit den Tokens `chip`, `onChip`, `faint`, `withMoreContrast` für
   „Gut lesbar“; Kontrastpaare in `themePairs`, geprüft für mehrere Marken hell, dunkel und gut lesbar.
 - App: `src/display.tsx` (Gerätewerte, `useIsDark`, `useCalm`, `DisplayPreview` für Beispiele ohne Wahl),
-  `src/ui/display-choice.tsx` (Wahl beim ersten Start), `src/ui/calm.tsx` (Bausteine der Ansicht „Ruhig“), `src/ui/fonts.ts` (logische Familien, Laden je Paar),
+  `src/ui/display-choice.tsx` (Wahl beim ersten Start), `src/ui/calm.tsx` (Bausteine der Ansicht „Minimalistisch“), `src/ui/fonts.ts` (logische Familien, Laden je Paar),
   `Text`/`TextInput` im kit lösen Familie und Größe auf. Bildschirme nennen nur Tokens und logische Familien.
 - Große Schrift: nativ wirkt die Textgröße des Systems, im Web die Schriftgröße des Browsers (Basis-Schriftgröße, 16 px =
   100 %, gelesen beim Start). Text in Flächen fester Größe (Reiterleiste, Zähler, Wochenleiste, Initialen) und ohnehin
@@ -188,3 +202,4 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
 | 0.7 | 2026-10-24 | Große Schrift (§ 4): Schriftgröße des Browsers wirkt, Obergrenze für Flächen fester Größe; Tippflächen 44 px |
 | 0.8 | 2026-10-26 | Ansicht „Ruhig“ als einzige Alternative zum Aufbau „Startblock“ (§ 3.1, F-DAR-04), Farbe kräftig; Wahl der Darstellung beim ersten Start auf dem Gerät, „Standard“ bleibt Vorgabe |
 | 0.9 | 2026-10-26 | „Ruhig“ für alle Bildschirme (F-DAR-04 AK5); vierte Wahl „Ruhig und gut lesbar“ |
+| 1.0 | 2026-10-26 | „Ruhig“ heißt „Minimalistisch“ und ist weiter reduziert (F-DAR-04 AK6 bis AK9): Vereinsfarbe nur für die Hauptaktion, Neuigkeiten und Glocke als Listen, ruhigere Chats, Kalender zuerst |

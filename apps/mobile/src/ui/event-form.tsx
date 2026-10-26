@@ -14,6 +14,7 @@ import { Pressable, View, type ViewStyle } from 'react-native';
 
 import { useTerms } from '../clubs/branding';
 import { useMyRudel, usePlaces } from '../data';
+import { useCalm } from '../display';
 import { type EventTemplate, jsonIds, useMyEventTemplates } from '../event-templates';
 import { useI18n } from '../i18n';
 import { useSession } from '../session';
@@ -24,7 +25,7 @@ import { Plus } from './icons';
 import { Button, CHROME_TEXT_MAX, Chip, Group, HScroll, SwitchRow, Text, TextField, TextInput } from './kit';
 import { useFormColumns } from './layout';
 import { Field, NUMERIC } from './rudel-form';
-import { accentText, focusRing, RADIUS, type Theme, useTheme } from './theme';
+import { accentText, choiceLook, focusRing, RADIUS, type Theme, useChoiceLook, useTheme } from './theme';
 
 export type Visibility = 'club' | 'rudel' | 'private';
 const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
@@ -173,7 +174,10 @@ export function SubLabel({ children }: { children: ReactNode }) {
   return <Text style={{ fontSize: FS.sm + 1, fontWeight: '500', color: t.muted }}>{children}</Text>;
 }
 
-/** Große Auswahl-Kachel des Entwurfs: gewählt in der Primärfarbe, sonst mit Rahmen. `cols` verteilt sie im Raster. */
+/**
+ * Große Auswahl-Kachel des Entwurfs: gewählt in der Primärfarbe (in der Ansicht „Minimalistisch“ hell mit dunklem Rahmen,
+ * `choiceLook`), sonst mit Rahmen. `cols` verteilt sie im Raster.
+ */
 export function Pick({
   label,
   selected,
@@ -197,7 +201,8 @@ export function Pick({
   children?: ReactNode;
 }) {
   const t = useTheme();
-  const fg = selected ? t.onPrimary : t.text;
+  const calm = useCalm();
+  const look = choiceLook(t, selected, calm);
   return (
     <Pressable
       testID={testID}
@@ -216,19 +221,18 @@ export function Pick({
           alignItems: 'center',
           justifyContent: 'center',
           gap: 8,
-          backgroundColor: selected ? t.primary : 'transparent',
-          borderColor: selected ? t.primary : t.border,
         },
+        look.box,
         cols ? { flexGrow: 1, flexBasis: `${Math.floor(100 / cols) - 3}%` as `${number}%`, paddingHorizontal: 4 } : null,
         (s as { pressed?: boolean }).pressed && { opacity: 0.8 },
         (s as { focused?: boolean }).focused ? focusRing(t) : null,
         style,
       ]}
     >
-      {square ? <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: selected ? t.onPrimary : square }} /> : null}
+      {square ? <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: selected && !calm ? t.onPrimary : square }} /> : null}
       {children ?? (
         // Kacheln im Raster (Uhrzeiten, Fristen): große Schrift nur begrenzt, sonst würde „18:30“ zu „18:…“
-        <Text numberOfLines={1} maxFontSizeMultiplier={cols ? CHROME_TEXT_MAX : undefined} style={{ flexShrink: 1, fontSize: FS.md, fontWeight: '700', color: fg, fontVariant: ['tabular-nums'] }}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={cols ? CHROME_TEXT_MAX : undefined} style={{ flexShrink: 1, fontSize: FS.md, fontWeight: look.weight === '400' ? '700' : look.weight, color: look.ink, fontVariant: ['tabular-nums'] }}>
           {label}
         </Text>
       )}
@@ -607,6 +611,7 @@ export function EventForm({
   };
 
   const t = useTheme();
+  const choice = useChoiceLook();
   const cols = useFormColumns();
   const dayStrip = Array.from({ length: DAYS_AHEAD }, (_, i) => shiftWall(today, '12:00', i * 1440).date);
   const deadline = v.rsvp_deadline_min ?? 0;
@@ -676,8 +681,8 @@ export function EventForm({
                   const on = v.date === d;
                   return (
                     <Pick key={d} testID={`ev-daychip-${d}`} selected={on} a11yLabel={fmtDateValue(d, dl)} onPress={() => setDate(d)} style={{ minWidth: 52, minHeight: 62, flexDirection: 'column', gap: 2, paddingHorizontal: 4 }}>
-                      <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm - 1, fontWeight: '500', color: on ? t.onPrimary : t.text }}>{weekdayLabel(d, dl)}</Text>
-                      <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: on ? t.onPrimary : t.text }}>{Number(d.slice(8, 10))}</Text>
+                      <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm - 1, fontWeight: '500', color: choice(on).ink }}>{weekdayLabel(d, dl)}</Text>
+                      <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: choice(on).ink }}>{Number(d.slice(8, 10))}</Text>
                     </Pick>
                   );
                 })}

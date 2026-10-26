@@ -3,12 +3,13 @@ import { expect, test } from '@playwright/test';
 import { authFile, expectLayout, synced } from './helpers';
 
 /**
- * Darstellung beim ersten Start und Ansicht „Ruhig“ (SPEC-darstellung F-DAR-04): Ein Gerät ohne gespeicherte Darstellung
- * zeigt vor der App die vier Darstellungen mit „Standard“ vorgewählt. „Ruhig“ zeigt den Kalender als Tage mit farbigen
- * Zeilen, ohne Karte des nächsten Starts, und den Termin mit farbigem Kopf; die Wahl bleibt nach dem Neuladen und lässt
- * sich unter Profil › Darstellung ändern (auch „Ruhig und gut lesbar“) und zurücknehmen.
+ * Darstellung beim ersten Start und Ansicht „Minimalistisch“ (SPEC-darstellung F-DAR-04): Ein Gerät ohne gespeicherte Darstellung
+ * zeigt vor der App die vier Darstellungen mit „Standard“ vorgewählt. „Minimalistisch“ zeigt den Kalender als Tage mit farbigen
+ * Zeilen, ohne Karte des nächsten Starts, Integrationen und Hinweise darunter, und den Termin mit farbigem Kopf; Chats,
+ * Neuigkeiten, Glocke und Einstellungen passen ins Fenster. Die Wahl bleibt nach dem Neuladen und lässt
+ * sich unter Profil › Darstellung ändern (auch „Minimalistisch und gut lesbar“) und zurücknehmen.
  */
-test('Erster Start: Darstellung wählen, „Ruhig“ bleibt und lässt sich zurücknehmen', async ({ browser }) => {
+test('Erster Start: Darstellung wählen, „Minimalistisch“ bleibt und lässt sich zurücknehmen', async ({ browser }) => {
   const ctx = await browser.newContext({
     storageState: authFile('mia'),
     ignoreHTTPSErrors: true,
@@ -40,12 +41,18 @@ test('Erster Start: Darstellung wählen, „Ruhig“ bleibt und lässt sich zur�
     await expect(page.getByTestId('calm-days')).toBeVisible();
     await expect(page.locator('[data-testid^="occ-"]').first()).toBeVisible();
     await expect(page.getByTestId('next-start')).toHaveCount(0);
-    await expectLayout(page, 'Kalender in der Ansicht „Ruhig“');
+    await expectLayout(page, 'Kalender in der Ansicht „Minimalistisch“');
+    // Integrationen und Hinweis zu den Gruppen stehen unter den Tagen, nicht darüber
+    const days = (await page.getByTestId('calm-days').boundingBox())!;
+    for (const id of ['ext-cards', 'calendar-groups-hint']) {
+      const el = page.getByTestId(id);
+      if (await el.count()) expect((await el.boundingBox())!.y, id).toBeGreaterThan(days.y);
+    }
 
     // Termin: Gruppe, Titel und Zeit im farbigen Kopf
     await page.locator('[data-testid^="occ-"]').first().click();
     await expect(page.getByTestId('occ-hero')).toBeVisible();
-    await expectLayout(page, 'Termin in der Ansicht „Ruhig“');
+    await expectLayout(page, 'Termin in der Ansicht „Minimalistisch“');
     await page.getByTestId('back').click();
 
     await page.reload();
@@ -53,10 +60,26 @@ test('Erster Start: Darstellung wählen, „Ruhig“ bleibt und lässt sich zur�
     await expect(page.getByTestId('display-choice')).toHaveCount(0);
     await expect(page.getByTestId('calm-days')).toBeVisible();
 
+    // Chats, Neuigkeiten und Glocke als ruhige Listen (Filter als Reiter, flache Zeilen)
+    await page.getByTestId('nav-chats').click();
+    await expect(page.getByTestId('chip-all')).toBeVisible();
+    await expectLayout(page, 'Chats in der Ansicht „Minimalistisch“');
+    await page.goto('/neuigkeiten');
+    await expect(page.getByTestId('news-feed')).toBeVisible({ timeout: 60_000 });
+    await expectLayout(page, 'Neuigkeiten in der Ansicht „Minimalistisch“');
+    await page.goto('/glocke');
+    await expect(page.getByTestId('bell')).toBeVisible({ timeout: 60_000 });
+    await expectLayout(page, 'Glocke in der Ansicht „Minimalistisch“');
+    await page.goto('/profil/benachrichtigungen');
+    await expect(page.getByTestId('notification-settings-page')).toBeVisible({ timeout: 60_000 });
+    await expectLayout(page, 'Benachrichtigungen in der Ansicht „Minimalistisch“');
+    await page.goto('/');
+    await expect(page.getByTestId('calm-days')).toBeVisible({ timeout: 60_000 });
+
     await page.getByTestId('nav-profil').click();
     await page.getByTestId('profile-display-open').click();
     await expect(page.getByTestId('display-calm')).toHaveAttribute('aria-checked', 'true');
-    // Vierte Wahl: „Ruhig und gut lesbar“
+    // Vierte Wahl: „Minimalistisch und gut lesbar“
     await page.getByTestId('display-calmReadable').click();
     await expect(page.getByTestId('display-calmReadable')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('nav-kalender').click();

@@ -1,5 +1,5 @@
 /**
- * Darstellung dieses Geräts (SPEC-darstellung § 3): hell/dunkel, „Gut lesbar“ und die Ansicht („Standard“ oder „Ruhig“,
+ * Darstellung dieses Geräts (SPEC-darstellung § 3): hell/dunkel, „Gut lesbar“ und die Ansicht („Standard“ oder „Minimalistisch“,
  * F-DAR-04). Gilt für alle Vereine auf dem Gerät, der Server erfährt nichts davon. Legt die Marke des Vereins das Farbschema fest (`scheme` `dark`/`light`),
  * gilt das vor der Wahl der Person; „Gut lesbar“ kann kein Verein sperren (F-DAR-02 AK3). Ohne eigene Wahl gilt der
  * Start des jeweiligen Vereins (`club`, F-DAR-02 AK4).
@@ -12,7 +12,7 @@ import { useBranding } from './clubs/branding';
 import { loadDisplay, saveDisplay } from './display-store';
 
 export type { SchemePref };
-/** Aufbau der Bildschirme: „Startblock“ (Standard) oder „Ruhig“ (Tage groß getrennt, Termine als farbige Zeilen). */
+/** Aufbau der Bildschirme: „Startblock“ (Standard) oder „Minimalistisch“ (Tage groß getrennt, Termine als farbige Zeilen). */
 export type DisplayView = 'standard' | 'calm';
 export interface DisplayPrefs {
   scheme: SchemePref;
@@ -43,7 +43,7 @@ interface DisplayState {
   /** Gespeicherter Stand gelesen; vorher gilt der Standard. */
   loaded: boolean;
   /**
-   * Auf diesem Gerät schon gewählt (F-DAR-04 AK1): Es gibt einen gespeicherten Stand. Geräte, die vor der Ansicht „Ruhig“
+   * Auf diesem Gerät schon gewählt (F-DAR-04 AK1): Es gibt einen gespeicherten Stand. Geräte, die vor der Ansicht „Minimalistisch“
    * schon hell/dunkel oder „Gut lesbar“ gespeichert haben, zählen als gewählt.
    */
   chosen: boolean;
@@ -85,7 +85,7 @@ export function DisplayPreview({ prefs, children }: { prefs: Partial<DisplayPref
   return <DisplayContext.Provider value={value}>{children}</DisplayContext.Provider>;
 }
 
-/** Die vier Darstellungen, die zur Wahl stehen (F-DAR-04): Aufbau „Standard“ oder „Ruhig“, jeweils auch „Gut lesbar“. */
+/** Die vier Darstellungen, die zur Wahl stehen (F-DAR-04): Aufbau „Standard“ oder „Minimalistisch“, jeweils auch „Gut lesbar“. */
 export type DisplayLook = 'standard' | 'readable' | 'calm' | 'calmReadable';
 export const LOOKS: DisplayLook[] = ['standard', 'readable', 'calm', 'calmReadable'];
 export const LOOK_PREFS: Record<DisplayLook, Pick<DisplayPrefs, 'readable' | 'view'>> = {
@@ -97,7 +97,7 @@ export const LOOK_PREFS: Record<DisplayLook, Pick<DisplayPrefs, 'readable' | 'vi
 export const lookOf = (p: DisplayPrefs): DisplayLook =>
   p.view === 'calm' ? (p.readable ? 'calmReadable' : 'calm') : p.readable ? 'readable' : 'standard';
 
-/** Ansicht „Ruhig“ (F-DAR-04)? */
+/** Ansicht „Minimalistisch“ (F-DAR-04)? */
 export const useCalm = () => useContext(DisplayContext).prefs.view === 'calm';
 
 /**

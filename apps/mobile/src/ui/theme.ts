@@ -7,7 +7,7 @@ import { useCalm, useDisplay, useIsDark } from '../display';
 import { FAMILY } from './fonts';
 
 /**
- * Farben für einen Ausschnitt, der auf einer anderen Fläche liegt (Ansicht „Ruhig“, F-DAR-04): Kopfzeilen, Reiterleiste
+ * Farben für einen Ausschnitt, der auf einer anderen Fläche liegt (Ansicht „Minimalistisch“, F-DAR-04): Kopfzeilen, Reiterleiste
  * und Seitenleiste liegen dort auf dem Papier statt in der Kopffarbe, Termin und Gruppe in deren Farbe. Wer `navy`,
  * `onNavy` und `mutedOnNavy` nutzt (`headerBg`, `navBg`, `onNavy`-Knöpfe), folgt damit ohne eigene Abfrage.
  */
@@ -38,7 +38,7 @@ export function useTheme(): Theme {
 }
 
 /**
- * Farben für Kopf und Leisten in der Ansicht „Ruhig“, sonst `null`: auf dem Seitenhintergrund mit der Schrift des
+ * Farben für Kopf und Leisten in der Ansicht „Minimalistisch“, sonst `null`: auf dem Seitenhintergrund mit der Schrift des
  * Inhalts (Paare wie `text/bg`, AA), mit `tint` (Termin, Gruppe) in der kräftigen Farbe mit weißer Schrift
  * (`strongFill`, bei „Gut lesbar“ 7:1).
  */
@@ -103,7 +103,7 @@ export const FONT = {
 
 /**
  * Fläche eines Abschnitts (Antwort, Mitfahrten, Chat zum Termin, Profil-Karte): im Standard eine Karte, in der Ansicht
- * „Ruhig“ ohne Fläche, nur mit einer Linie oben (Entwurf „Ruhige Ansicht“: Abschnitte statt Karten).
+ * „Minimalistisch“ ohne Fläche, nur mit einer Linie oben (Entwurf „Ruhige Ansicht“: Abschnitte statt Karten).
  */
 export function useSectionSurface(): ViewStyle {
   const calm = useCalm();
@@ -115,4 +115,33 @@ export function useSectionSurface(): ViewStyle {
         : { padding: 14, borderRadius: RADIUS, backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 },
     [calm, t],
   );
+}
+
+/** Aussehen eines Wahl-Knopfs: Fläche und Rahmen, Schrift und Gewicht. */
+export interface ChoiceLook {
+  box: ViewStyle;
+  ink: string;
+  weight: '400' | '700' | '900';
+}
+
+/**
+ * Gewählter Wahl-Knopf (Kanäle, Häufigkeit, Tage und Uhrzeiten, Antwort, Filter): im Standard gefüllt in der
+ * Primärfarbe, in der Ansicht „Minimalistisch“ hell mit dunklem Rahmen und Haken, nicht gewählte leise (SPEC-darstellung
+ * F-DAR-04 AK6: Vereinsfarbe nur für die Hauptaktion). Der dickere Rahmen wächst über einen negativen Rand nach außen,
+ * damit beim Umschalten nichts springt. `offInk`: Schrift nicht gewählter Knöpfe im Standard.
+ */
+export function choiceLook(t: Theme, on: boolean, calm: boolean, offInk: string = t.text): ChoiceLook {
+  if (!calm)
+    return on
+      ? { box: { backgroundColor: t.primary, borderColor: t.primary }, ink: t.onPrimary, weight: '700' }
+      : { box: { backgroundColor: 'transparent', borderColor: t.border }, ink: offInk, weight: '700' };
+  return on
+    ? { box: { backgroundColor: t.surface, borderColor: t.text, borderWidth: 2, margin: -1 }, ink: t.text, weight: '900' }
+    : { box: { backgroundColor: 'transparent', borderColor: t.border }, ink: t.muted, weight: '400' };
+}
+
+export function useChoiceLook(): (on: boolean, offInk?: string) => ChoiceLook {
+  const t = useTheme();
+  const calm = useCalm();
+  return useMemo(() => (on: boolean, offInk?: string) => choiceLook(t, on, calm, offInk), [t, calm]);
 }

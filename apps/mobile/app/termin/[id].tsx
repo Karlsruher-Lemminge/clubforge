@@ -68,7 +68,7 @@ export default function OccurrenceScreen() {
   const { occurrence: o, isLoading } = useOccurrence(id);
   // Sehr schmal (oder „Gut lesbar“ am kleinen Handy): Bearbeiten nur als Symbol, damit der Kopf in eine Zeile passt
   const narrow = useWindowDimensions().width < 380;
-  // Ansicht „Ruhig“: Gruppe, Titel und Zeit im Kopf in der kräftigen Farbe des Termins (F-DAR-04)
+  // Ansicht „Minimalistisch“: Gruppe, Titel und Zeit im Kopf in der kräftigen Farbe des Termins (F-DAR-04)
   const calm = useCalm();
 
   if (isLoading || !o)
@@ -165,7 +165,7 @@ function useWhen(o: OccurrenceRow): string {
   return tr('calendar.detail.inDays', { count: days });
 }
 
-/** Kopf der Ansicht „Ruhig“: Gruppen, Titel, Startzeit mit Tag und „bis … , heute“, in Weiß auf der Farbe des Termins. */
+/** Kopf der Ansicht „Minimalistisch“: Gruppen, Titel, Startzeit mit Tag und „bis … , heute“, in Weiß auf der Farbe des Termins. */
 function CalmHero({ o }: { o: OccurrenceRow }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -198,7 +198,7 @@ function CalmHero({ o }: { o: OccurrenceRow }) {
 /** Überblick: Gruppe, Titel, große Startzeit mit Datum, Ort mit „Route planen“, Beschreibung, Verantwortliche. */
 function Overview({ o }: { o: OccurrenceRow }) {
   const t = useTheme();
-  // In der Ansicht „Ruhig“ stehen Gruppe, Titel und Zeit schon im Kopf (CalmHero)
+  // In der Ansicht „Minimalistisch“ stehen Gruppe, Titel und Zeit schon im Kopf (CalmHero)
   const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);

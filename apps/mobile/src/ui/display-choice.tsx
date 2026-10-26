@@ -1,6 +1,6 @@
 /**
  * Darstellung beim ersten Start wählen (SPEC-darstellung F-DAR-04 AK1): Auf einem Gerät ohne gespeicherte Darstellung
- * steht vor der App einmal die Wahl zwischen „Standard“, „Gut lesbar“, „Ruhig“ und „Ruhig und gut lesbar“, jede mit einem
+ * steht vor der App einmal die Wahl zwischen „Standard“, „Gut lesbar“, „Minimalistisch“ und „Minimalistisch und gut lesbar“, jede mit einem
  * Beispiel in ihrer Darstellung. „Standard“ ist vorgewählt; „Weiter“ speichert die Wahl auf dem Gerät (auch „Standard“), danach erscheint
  * die Seite nicht mehr. Ändern lässt es sich unter Profil › Darstellung.
  */

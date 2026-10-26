@@ -22,6 +22,7 @@ import { Pressable, View, type ViewStyle } from 'react-native';
 import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useNotificationPrefs, useQuietHours } from '../../src/data';
+import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { TimeField } from '../../src/ui/date-field';
@@ -30,7 +31,7 @@ import { FS } from '../../src/ui/fonts';
 import { Check } from '../../src/ui/icons';
 import { Button, DetailScreen, HScroll, Tag, Text } from '../../src/ui/kit';
 import { Panel } from '../../src/ui/profile-kit';
-import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { accentText, focusRing, RADIUS, useChoiceLook, useTheme } from '../../src/ui/theme';
 
 const CHANNELS: NotificationChannel[] = ['push', 'mail', 'bell'];
 type PressState = { pressed: boolean; focused?: boolean };
@@ -52,6 +53,7 @@ const CHANNEL_BOX: ViewStyle = {
 function MatrixLine({ rule, pref, me }: { rule: MatrixRow; pref: PrefRow | undefined; me: string }) {
   const db = usePowerSync();
   const t = useTheme();
+  const choice = useChoiceLook();
   const { t: tr } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
@@ -99,6 +101,7 @@ function MatrixLine({ rule, pref, me }: { rule: MatrixRow; pref: PrefRow | undef
             );
           }
           const on = effectiveChannel(rule, pref, id);
+          const look = choice(on, t.muted);
           return (
             <Pressable
               key={id}
@@ -111,15 +114,15 @@ function MatrixLine({ rule, pref, me }: { rule: MatrixRow; pref: PrefRow | undef
                 const st = s as PressState;
                 return [
                   CHANNEL_BOX,
-                  on ? { backgroundColor: t.primary, borderColor: t.primary } : { borderColor: t.border },
+                  look.box,
                   st.focused ? focusRing(t) : null,
                   { opacity: st.pressed ? 0.8 : 1 },
                 ];
               }}
             >
               {/* gewählt = Haken, aus ohne Symbol */}
-              {on ? <Check size={15} color={t.onPrimary} strokeWidth={3} /> : null}
-              <Text numberOfLines={1} style={{ fontSize: FS.sm, fontWeight: '700', color: on ? t.onPrimary : t.muted }}>
+              {on ? <Check size={15} color={look.ink} strokeWidth={3} /> : null}
+              <Text numberOfLines={1} style={{ fontSize: FS.sm, fontWeight: look.weight, color: look.ink }}>
                 {channel}
               </Text>
             </Pressable>
@@ -134,6 +137,7 @@ function MatrixLine({ rule, pref, me }: { rule: MatrixRow; pref: PrefRow | undef
 function QuietHours({ me }: { me: string }) {
   const db = usePowerSync();
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr } = useI18n();
   const q = useQuietHours();
   const [start, setStart] = useState(q.start);
@@ -162,12 +166,13 @@ function QuietHours({ me }: { me: string }) {
           <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
             {title}
           </Text>
-          <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: q.enabled ? accentText(t) : t.muted }}>
+          <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: q.enabled ? (calm ? t.text : accentText(t)) : t.muted }}>
             {q.enabled ? tr('notify.screen.quietLine', { from: q.start, until: q.end }) : tr('notify.screen.quietOffLine')}
           </Text>
         </View>
-        <View style={{ width: 48, height: 28, borderRadius: 14, backgroundColor: q.enabled ? t.primary : t.border, justifyContent: 'center' }}>
-          <View style={{ position: 'absolute', left: q.enabled ? 23 : 3, width: 22, height: 22, borderRadius: 11, backgroundColor: q.enabled ? t.onPrimary : t.text }} />
+        {/* „Minimalistisch“: Schalter an in Textfarbe statt in der Vereinsfarbe */}
+        <View style={{ width: 48, height: 28, borderRadius: 14, backgroundColor: q.enabled ? (calm ? t.text : t.primary) : t.border, justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', left: q.enabled ? 23 : 3, width: 22, height: 22, borderRadius: 11, backgroundColor: q.enabled ? (calm ? t.bg : t.onPrimary) : t.text }} />
         </View>
       </Pressable>
       {q.enabled ? (
@@ -201,6 +206,7 @@ const RULE_MODULE: Record<string, ModuleKey> = { integration_notice: 'integratio
 export default function NotificationSettings() {
   const me = useMe();
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr } = useI18n();
   const { data: prefs } = useNotificationPrefs();
   const byType = new Map(prefs.map((p) => [p.event_type, p]));
@@ -233,8 +239,9 @@ export default function NotificationSettings() {
               {changed ? tr('notify.screen.changedCount', { count: changed }) : tr('notify.screen.allDefault')}
             </Text>
           </View>
-          <View accessibilityRole="tablist" accessibilityLabel={tr('notify.screen.areas')}>
-            <HScroll>
+          {/* „Minimalistisch“: Reiter mit Unterstrich wie `Segmented` */}
+          <View accessibilityRole="tablist" accessibilityLabel={tr('notify.screen.areas')} style={calm ? { borderBottomWidth: 1, borderColor: t.divider } : null}>
+            <HScroll contentStyle={calm ? { gap: 18 } : undefined}>
               {groups.map((key) => {
                 const on = key === grp;
                 return (
@@ -247,14 +254,15 @@ export default function NotificationSettings() {
                     style={(s) => {
                       const st = s as PressState;
                       return [
-                        { minHeight: 44, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, justifyContent: 'center' },
-                        on ? { backgroundColor: t.text, borderColor: t.text } : { borderColor: t.border },
+                        calm
+                          ? { minHeight: 44, paddingHorizontal: 2, borderBottomWidth: 3, borderBottomColor: on ? t.text : 'transparent', justifyContent: 'center' }
+                          : [{ minHeight: 44, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, justifyContent: 'center' }, on ? { backgroundColor: t.text, borderColor: t.text } : { borderColor: t.border }],
                         st.focused ? focusRing(t) : null,
                         { opacity: st.pressed ? 0.8 : 1 },
                       ];
                     }}
                   >
-                    <Text numberOfLines={1} style={{ fontSize: FS.md - 1, fontWeight: '700', color: on ? t.bg : t.text }}>
+                    <Text numberOfLines={1} style={calm ? { fontSize: FS.md - 1, fontWeight: on ? '900' : '400', color: on ? t.text : t.muted } : { fontSize: FS.md - 1, fontWeight: '700', color: on ? t.bg : t.text }}>
                       {fmtTerms(tr(`notify.group.${key}`), g, terms)}
                     </Text>
                   </Pressable>
@@ -262,7 +270,7 @@ export default function NotificationSettings() {
               })}
             </HScroll>
           </View>
-          <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('notify.screen.legend')}</Text>
+          <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr(calm ? 'notify.screen.legendCalm' : 'notify.screen.legend')}</Text>
           {grp ? (
             <View testID={`pref-group-${grp}`}>
               {matrix.filter((r) => r.group === grp).map((r) => (

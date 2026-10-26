@@ -6,6 +6,18 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Ansicht „Ruhig“ heißt jetzt „Minimalistisch“ und ist weiter reduziert** (auch „Minimalistisch und gut lesbar“): Die
+  Vereinsfarbe füllt nur noch die Hauptaktion einer Seite (Termin anlegen, Speichern, Schreiben, Senden). Gewählte Knöpfe (Kanäle der Benachrichtigungen, Mail-Zusammenfassung, Tage und Uhrzeiten im
+  Terminformular, „Deine Antwort“, Filter) sind hell mit dunklem Rahmen und Haken, Umschalter stehen als Reiter mit
+  Unterstrich, Zähler sind dunkel. Neuigkeiten und Glocke stehen als flache Zeilen mit kleinem Vorschaubild statt als
+  Karten. Eigene Nachrichten im Chat sind hell statt orange, die Chat-Liste zeigt Ungelesenes nur fett. Auf der
+  Startseite stehen sofort die Termine; Integrationen folgen darunter unter „Vom Verein“ als aufklappbare Zeilen, der
+  Hinweis zu den Gruppen als leise Textzeile.
+
+### Behoben
+- **Schalter im Browser:** Eingeschaltete Schalter hatten im Browser einen türkisen Knopf statt eines weißen.
+
 ## [0.5.0] - 2026-10-26
 
 ### Hinzugefügt

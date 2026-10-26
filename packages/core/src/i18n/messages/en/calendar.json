@@ -378,6 +378,7 @@
     "short": "{weekday} {day}",
     "range": "{from} to {to}",
     "news": "New",
-    "allNews": "All"
+    "allNews": "All",
+    "fromClub": "From your club"
   }
 }
