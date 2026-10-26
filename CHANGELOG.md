@@ -6,6 +6,46 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Sicherheit
+- **Termine:** Wer einen Termin bearbeitet, braucht für eine weitere Zielgruppe (vereinsweit, andere Gruppen,
+  Eingeladene) dieselben Rechte wie beim Anlegen; Verantwortliche ändern die Zielgruppe nicht mehr.
+- **Schreibsperre und Verhaltensregeln** gelten jetzt auch für Neuigkeiten, Themen, Umfrage-Optionen, Mitfahrten,
+  Kommentare zur Zusage und Profiltexte; Bearbeiten einer Nachricht prüft dieselben Regeln wie das Schreiben.
+- **Anmeldung:** Sitzungen enden mit ihrem Ablauf auch für Zugangstoken. In der App gilt ein Anmeldenachweis nur einmal
+  und nur zehn Minuten; die App verbindet nur Vereine, deren Schnittstelle unter der eingegebenen Adresse liegt, und
+  nutzt immer die eigene Rückleitung des Vereins.
+- **Web:** Endet die Sitzung (Sperre, Austritt, Ablauf), löscht der Browser die lokalen Daten.
+- **Benachrichtigungen:** Push und Mail zu Nachrichten gehen nicht mehr raus, wenn die Person die Unterhaltung nicht mehr
+  lesen darf, die Nachricht gemeldet, entfernt oder der Autor blockiert ist. Gelöschte und entfernte Nachrichten
+  verschwinden auch aus Glocke und Zustellaufträgen. „Neuer Termin“ nennt private Gruppen nur deren Mitgliedern.
+- **Sync:** Nach dem Austritt endet die Synchronisierung sofort, nicht erst mit dem Ablauf des Tokens.
+- **Datenbank:** Login-Adressen und Sperrgründe liest nur die Person selbst und die Vereinsverwaltung; Schreibregeln
+  prüfen auch den Zustand nach der Änderung; interne Funktionen sind für die Schnittstelle gesperrt.
+- **Uploads:** Speicherobergrenze je Person (2 GB) und Begrenzung abgelehnter Uploads; bei Last kommt „Gerade werden
+  viele Dateien verarbeitet“. Logos werden neu kodiert, SVG-Prüfung strenger. Die PDF-Vorschau folgt keinen Verweisen
+  aus der Sandbox.
+
+### Geändert
+- Wiederholungen, die nie einen Termin ergeben, und Termine außerhalb 1970–2100 werden abgelehnt.
+- Terminfindung: Ja-Stimmen werden nur für die Zeit der gewählten Option als Zusage übernommen.
+- Reaktionen sind nur noch Emojis.
+- Dauerhafte Serverfehler halten die Warteschlange der App nicht mehr auf („Der Server konnte das nicht ausführen“).
+- Die Warnung zur Mindestteilnehmerzahl zählt Gäste mit; die Suche auf dem Server blendet gemeldete Nachrichten aus.
+
+### Behoben
+- Der Einladungslink funktioniert auch in Browsern mit anderer Sprache.
+- Ein einzelnes fehlerhaftes Ereignis hält Benachrichtigungen nicht mehr auf (wird nach drei Versuchen übersprungen).
+
+### Betrieb
+- Zitadel nutzt eine eigene Datenbankrolle statt des Superusers; der neue Dienst `prepare` stellt bestehende Instanzen
+  beim ersten Start um. Der Masterkey steht nicht mehr auf der Befehlszeile.
+- Die API sieht den Admin-Zugang von Zitadel nicht mehr; der Worker liest Schlüssel nur noch.
+- Caddy: Größenlimits für Anfragen, Content-Security-Policy und weitere Sicherheits-Kopfzeilen; Verwaltung von Zitadel
+  nur noch über eine Positivliste (`CONSOLE_ALLOW`), Admin-Schnittstelle von PowerSync gesperrt.
+- Alle Dienste ohne zusätzliche Capabilities und mit `no-new-privileges`, Speichergrenzen für die großen Dienste.
+- Images per Digest gepinnt, Releases mit Provenienz, SBOM und cosign-Signatur; `install.sh`/`update.sh` prüfen sie, wenn
+  cosign installiert ist. Das Laufzeit-Image enthält keine Testabhängigkeiten mehr (eigenes Ziel `test`).
+
 ## [0.5.2] - 2026-10-26
 
 ### Geändert
