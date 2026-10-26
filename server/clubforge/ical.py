@@ -7,7 +7,7 @@ als die Person in der App sieht. Serien kommen als einzelne VEVENTs (AK3).
 import hashlib
 import secrets
 import time
-from collections import defaultdict, deque
+from collections import deque
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
@@ -102,12 +102,16 @@ def update_scope(p: CurrentPrincipal, scope: Scope) -> TokenOut:
 
 # ---------------------------------------------------------------- Feed
 
-_hits: dict[str, deque[float]] = defaultdict(deque)
+_hits: dict[str, deque[float]] = {}
 
 
 def _rate_limited(key: str) -> bool:
-    """Einfaches Fenster pro Prozess; reicht für eine Instanz der API."""
-    now, q = time.monotonic(), _hits[key]
+    """Einfaches Fenster pro Prozess; reicht für eine Instanz der API. Gezählt werden nur gültige Abos (der Aufrufer
+    prüft vorher), sonst wüchse die Tabelle mit jedem erfundenen Token; abgelaufene Einträge fallen heraus."""
+    now = time.monotonic()
+    for k in [k for k, q in _hits.items() if not q or q[-1] < now - 3600]:
+        del _hits[k]
+    q = _hits.setdefault(key, deque())
     while q and q[0] < now - 3600:
         q.popleft()
     if len(q) >= RATE_LIMIT:
@@ -180,8 +184,6 @@ def render(rows: list, scope: Scope, locale: str | None = None) -> bytes:
 @router.get("/ical/{token}.ics")
 def feed(token: str, if_none_match: str | None = Header(default=None)) -> Response:
     h = _hash(token)
-    if _rate_limited(h):
-        return PlainTextResponse("Zu viele Abrufe. Bitte später erneut versuchen.\n", status_code=429)
     with tx() as conn:
         row = conn.execute(text("""SELECT t.member_id, t.scope FROM ical_token t JOIN member m ON m.id = t.member_id
                                    WHERE t.token_hash = :h AND t.revoked_at IS NULL AND m.status = 'active'
@@ -190,6 +192,8 @@ def feed(token: str, if_none_match: str | None = Header(default=None)) -> Respon
     if row is None:  # auch nach Austritt (AK5)
         # Klartext statt JSON: Kalender-Clients lesen nur den Status, ein Mensch im Browser versteht den Satz
         return PlainTextResponse("Unbekanntes oder widerrufenes Kalender-Abo.\n", status_code=404)
+    if _rate_limited(h):
+        return PlainTextResponse("Zu viele Abrufe. Bitte später erneut versuchen.\n", status_code=429)
     scope = Scope(**row.scope)
     rows, loc = _occurrences(row.member_id, scope)
     body = render(rows, scope, loc)

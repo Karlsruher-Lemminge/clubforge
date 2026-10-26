@@ -64,7 +64,7 @@ def read_unsubscribe_token(token: str) -> tuple[UUID, str]:
         raw, mac = token.split(".", 1)
         payload = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
         member, key = payload.decode().split(".", 1)
-        ok = hmac.compare_digest(mac, _mac(payload))
+        ok = hmac.compare_digest(mac.encode(), _mac(payload).encode())
         who = UUID(member)
     except (ValueError, UnicodeDecodeError):
         raise bad from None
