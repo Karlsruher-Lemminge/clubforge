@@ -216,6 +216,7 @@ export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
 /** Eigener Entwurf oder geplante Neuigkeit: schmale Zeile mit gestricheltem Rahmen (Entwurf „Deine Entwürfe“). */
 export function NewsDraftRow({ n }: { n: NewsRow }) {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const moderated = !!n.moderated_at;
   const label = moderated ? tr('news.removed') : n.publish_at ? tr('news.scheduled') : tr('news.draft');
@@ -224,7 +225,8 @@ export function NewsDraftRow({ n }: { n: NewsRow }) {
       testID={`news-${n.id}`}
       accessibilityRole="button"
       onPress={() => router.push(`/neuigkeiten/${n.id}`)}
-      style={(s) => [styles.draft, { borderColor: t.border }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.85 }]}
+      // „Minimalistisch“: flache Zeile mit Trennlinie statt gestricheltem Kasten
+      style={(s) => [styles.draft, { borderColor: t.border }, calm && { borderWidth: 0, borderBottomWidth: 1, borderColor: t.divider, borderRadius: 0, paddingHorizontal: 0 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.85 }]}
     >
       <Mark label={label} tone={n.publish_at && !moderated ? 'chip' : moderated ? 'muted' : 'outline'} />
       <View style={{ flex: 1, minWidth: 0 }}>

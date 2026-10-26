@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
+import { StepHeading } from '../../src/ui/event-form';
 import { useTerms } from '../../src/clubs/branding';
 import { useClubs } from '../../src/clubs/context';
 import { useErrorText, useI18n } from '../../src/i18n';
@@ -16,7 +17,7 @@ import { FAMILY, FS } from '../../src/ui/fonts';
 import { Check, Download } from '../../src/ui/icons';
 import { Button, DetailScreen, Loading, Tag, Text, TextField } from '../../src/ui/kit';
 import { Panel } from '../../src/ui/profile-kit';
-import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { focusRing, onFill, RADIUS, useTheme } from '../../src/ui/theme';
 
 export default function DeleteAccount() {
   const t = useTheme();
@@ -77,17 +78,15 @@ export default function DeleteAccount() {
   return (
     <DetailScreen testID="delete-account" title={tr('profile.deleteOpen')} back="/profil">
       <View style={{ maxWidth: 720, width: '100%', gap: 16 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: 34, lineHeight: 36, color: t.text }}>
-          {tr('profile.delete.how')}
-        </Text>
+        <StepHeading>{tr('profile.delete.how')}</StepHeading>
         <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{tr('profile.delete.intro')}</Text>
         <View testID="delete-steps">
           {steps.map((st) => {
             const done = open && st.n === 1;
             return (
               <View key={st.n} style={{ flexDirection: 'row', gap: 12, paddingBottom: 12 }}>
-                <View style={{ width: 30, height: 30, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? t.primary : t.divider }}>
-                  <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, lineHeight: 20, color: done ? t.onPrimary : t.text }}>{String(st.n)}</Text>
+                <View style={{ width: 30, height: 30, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? onFill(t).bg : t.divider }}>
+                  <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, lineHeight: 20, color: done ? onFill(t).fg : t.text }}>{String(st.n)}</Text>
                 </View>
                 <View style={{ flex: 1, gap: 2, paddingTop: 3 }}>
                   <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{st.title}</Text>
@@ -175,10 +174,10 @@ function EraseBox({ value, onChange, help }: { value: boolean; onChange: (v: boo
           borderRadius: RADIUS,
           alignItems: 'center',
           justifyContent: 'center',
-          ...(value ? { backgroundColor: t.primary } : { borderWidth: 2, borderColor: t.faint }),
+          ...(value ? { backgroundColor: onFill(t).bg } : { borderWidth: 2, borderColor: t.faint }),
         }}
       >
-        {value ? <Check size={16} color={t.onPrimary} strokeWidth={3} /> : null}
+        {value ? <Check size={16} color={onFill(t).fg} strokeWidth={3} /> : null}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('profile.delete.erase')}</Text>

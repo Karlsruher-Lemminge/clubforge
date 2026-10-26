@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { StepHeading } from '../../src/ui/event-form';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type RudelRow, useMemberSearch, useMyRudel } from '../../src/data';
@@ -19,7 +20,7 @@ import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Check, Search, X } from '../../src/ui/icons';
 import { Avatar, Button, KeyboardSafe, NavyHeader, readableOn, Screen, Tag, Text, TextField, TextInput } from '../../src/ui/kit';
-import { focusRing, RADIUS, type Theme, useTheme } from '../../src/ui/theme';
+import { focusRing, markInk, RADIUS, statusFill, type Theme, useTheme } from '../../src/ui/theme';
 
 const MAX_OTHERS = 9; // zusammen mit mir höchstens 10 Personen
 const FREQUENT_SHOWN = 7;
@@ -147,9 +148,7 @@ export default function NewChat() {
     <KeyboardSafe testID="chat-new-page" style={{ backgroundColor: t.bg }}>
       <NavyHeader title={tr('chat.newChat')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/chats'))} />
       <View style={[styles.band, { paddingTop: 18 }]}>
-        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: 34, lineHeight: 36, color: t.text }}>
-          {tr('chat.new.heading')}
-        </Text>
+        <StepHeading>{tr('chat.new.heading')}</StepHeading>
         <SearchField t={t} label={searchLabel} placeholder={fmtTerms(tr('chat.new.placeholderAny'), g, terms)} value={search} onChange={setSearch} />
         {tokens.length ? (
           <View accessibilityLabel={tr('chat.new.chosenList')} style={styles.tokens}>
@@ -160,12 +159,12 @@ export default function NewChat() {
                 accessibilityRole="button"
                 accessibilityLabel={tr('chat.new.remove', { name: c.name })}
                 onPress={c.remove}
-                style={({ pressed, ...st }) => [styles.token, { backgroundColor: t.primary }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.8 }]}
+                style={({ pressed, ...st }) => [styles.token, { backgroundColor: statusFill(t).bg }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.8 }]}
               >
-                <Text numberOfLines={1} style={{ color: t.onPrimary, fontSize: FS.md - 1, fontWeight: '700', flexShrink: 1 }}>
+                <Text numberOfLines={1} style={{ color: statusFill(t).fg, fontSize: FS.md - 1, fontWeight: '700', flexShrink: 1 }}>
                   {c.name}
                 </Text>
-                <X size={14} color={t.onPrimary} strokeWidth={2.6} />
+                <X size={14} color={statusFill(t).fg} strokeWidth={2.6} />
               </Pressable>
             ))}
           </View>
@@ -260,7 +259,7 @@ function Head({ t, children }: { t: Theme; children: ReactNode }) {
 function SearchField({ t, label, placeholder, value, onChange }: { t: Theme; label: string; placeholder: string; value: string; onChange: (v: string) => void }) {
   const [focused, setFocused] = useState(false);
   return (
-    <View style={[styles.search, { backgroundColor: t.surface, borderColor: focused ? (t.dark ? t.accent : t.primary) : t.border }, focused && { ...focusRing(t), outlineOffset: -1 }]}>
+    <View style={[styles.search, { backgroundColor: t.surface, borderColor: focused ? markInk(t) : t.border }, focused && { ...focusRing(t), outlineOffset: -1 }]}>
       <Search size={20} color={t.muted} strokeWidth={2} />
       <TextInput
         testID="dm-search"

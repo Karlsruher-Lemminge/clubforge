@@ -75,7 +75,7 @@ import { ChannelNews, RudelNews } from '../../src/ui/news';
 import { ReportQueue } from '../../src/ui/report-queue';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, iconEmoji, PALETTE, VISIBILITY } from '../../src/ui/rudel-meta';
-import { accentText, focusRing, FONT, RADIUS, useTheme } from '../../src/ui/theme';
+import { accentText, focusRing, FONT, onFill, RADIUS, useTheme } from '../../src/ui/theme';
 
 type Tab = 'kanal' | 'themen' | 'mitglieder' | 'info';
 type Tr = ReturnType<typeof useI18n>['t'];
@@ -191,7 +191,9 @@ function GroupBand({ rudel, archived, member }: { rudel: RudelRow; archived: boo
 /** Reiter mit Unterstrich in der Akzentfarbe (Entwurf: „Kanal · Termine · Mitglieder · Infos“). */
 function TabBar({ value, onChange, options }: { value: Tab; onChange: (k: Tab) => void; options: { key: Tab; label: string; testID: string }[] }) {
   const t = useTheme();
-  const accent = accentText(t);
+  // „Minimalistisch“: gewählter Reiter dunkel mit Unterstrich in Textfarbe wie die übrigen Reiter
+  const calm = useCalm();
+  const accent = calm ? t.text : accentText(t);
   return (
     <View style={{ borderBottomWidth: 1, borderBottomColor: t.divider, backgroundColor: t.bg }}>
       <View accessibilityRole="tablist" style={{ width: '100%', maxWidth: 960, alignSelf: 'center', flexDirection: 'row', paddingHorizontal: 8 }}>
@@ -210,7 +212,7 @@ function TabBar({ value, onChange, options }: { value: Tab; onChange: (k: Tab) =
                 s.pressed && { opacity: 0.8 },
               ]}
             >
-              <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: on ? accent : t.muted }}>
+              <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: on && calm ? '900' : '700', color: on ? accent : t.muted }}>
                 {o.label}
               </Text>
             </Pressable>
@@ -269,8 +271,8 @@ function SwitchCard({ title, help, value, onPress, testID }: { title: string; he
         <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{title}</Text>
         <Text style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text>
       </View>
-      <View style={{ width: 48, height: 28, borderRadius: 14, backgroundColor: value ? t.primary : t.border, justifyContent: 'center' }}>
-        <View style={{ position: 'absolute', left: value ? 23 : 3, width: 22, height: 22, borderRadius: 11, backgroundColor: value ? t.onPrimary : t.text }} />
+      <View style={{ width: 48, height: 28, borderRadius: 14, backgroundColor: value ? onFill(t).bg : t.border, justifyContent: 'center' }}>
+        <View style={{ position: 'absolute', left: value ? 23 : 3, width: 22, height: 22, borderRadius: 11, backgroundColor: value ? onFill(t).fg : t.text }} />
       </View>
     </Pressable>
   );

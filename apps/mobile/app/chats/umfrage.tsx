@@ -32,7 +32,7 @@ import { DateField, TimeField } from '../../src/ui/date-field';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Plus, X } from '../../src/ui/icons';
 import { Button, IconButton, NavyHeader, Screen, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
-import { focusRing, RADIUS, type Theme, useChoiceLook, useTheme } from '../../src/ui/theme';
+import { focusRing, markInk, RADIUS, type Theme, useChoiceLook, useTheme } from '../../src/ui/theme';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const VISIBILITIES: PollResultsVisibility[] = ['immediate', 'after_vote', 'after_close'];
@@ -368,7 +368,7 @@ function OptionInput({
         onBlur={() => setFocused(false)}
         style={[
           styles.input,
-          { color: t.text, backgroundColor: t.surface, borderColor: focused ? (t.dark ? t.accent : t.primary) : t.border },
+          { color: t.text, backgroundColor: t.surface, borderColor: focused ? markInk(t) : t.border },
           focused && focusRing(t),
           Platform.OS === 'web' && ({ outlineStyle: focused ? 'solid' : 'none' } as object),
         ]}

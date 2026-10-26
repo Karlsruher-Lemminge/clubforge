@@ -7,6 +7,7 @@ import { dateLocale, type ExportJob, fmtBytes, fmtDay, fmtTime } from '@clubforg
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
+import { StepHeading } from '../../src/ui/event-form';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
@@ -81,9 +82,7 @@ export default function MyData() {
   return (
     <DetailScreen testID="my-data" title={tr('profile.export.title')} back="/profil">
       <View style={{ maxWidth: 720, width: '100%', gap: 18 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: 34, lineHeight: 36, color: t.text }}>
-          {tr('profile.export.headline')}
-        </Text>
+        <StepHeading>{tr('profile.export.headline')}</StepHeading>
         <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{tr('profile.export.body')}</Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {stats.map(([big, small]) => (

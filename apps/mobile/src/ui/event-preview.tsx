@@ -13,6 +13,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
+import { useCalm } from '../display';
 import { useI18n } from '../i18n';
 import { type EventGroup, eventGroups, useDismissed } from '../data';
 import { useMe } from '../session';
@@ -20,7 +21,7 @@ import { NotVisibleEvent } from './calendar-groups';
 import { FAMILY, FS } from './fonts';
 import { Info } from './icons';
 import { Avatar, Button, GroupChips, Loading, NavyHeader, Screen, SwitchRow, Tag, Text } from './kit';
-import { accentText, focusRing, RADIUS, useTheme } from './theme';
+import { accentText, focusRing, RADIUS, statusFill, useTheme } from './theme';
 
 export interface PreviewRow {
   id: string;
@@ -59,12 +60,14 @@ export function PreviewToggle({ shown, onChange }: { shown: boolean; onChange: (
   const { t: tr } = useI18n();
   const g = useTerms();
   const E = useAllTerms().event;
+  // „Minimalistisch“: nur die Zeile mit dem Schalter, die Erklärung steht auf der Vorschau selbst
+  const calm = useCalm();
   return (
     <View testID="calendar-previews" style={{ maxWidth: 720 }}>
       <SwitchRow
         testID="calendar-previews-toggle"
         label={tr('calendar.showOtherEvents', { events: E.other, groups: g.other })}
-        help={tr('calendar.previewHelp')}
+        help={calm ? undefined : tr('calendar.previewHelp')}
         value={shown}
         onChange={onChange}
       />
@@ -219,8 +222,8 @@ export function PreviewScreen({ id }: { id: string }) {
             })}
           </View>
           {done ? (
-            <View testID="preview-sync" style={[styles.done, { backgroundColor: t.primary }]}>
-              <Text style={{ fontSize: FS.md, fontWeight: '700', lineHeight: 22, color: t.onPrimary }}>{done}</Text>
+            <View testID="preview-sync" style={[styles.done, { backgroundColor: statusFill(t).bg }]}>
+              <Text style={{ fontSize: FS.md, fontWeight: '700', lineHeight: 22, color: statusFill(t).fg }}>{done}</Text>
             </View>
           ) : null}
           <Text style={{ fontSize: FS.sm, lineHeight: 20, color: t.muted }}>{tr('calendar.previewPage.footer', { groups: g.other })}</Text>

@@ -631,7 +631,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
         ListFooterComponent={
           showOlderButton ? (
             <View style={{ alignItems: 'center', padding: 8 }}>
-              <Button testID="load-older" kind="secondary" label={loadingOlder ? tr('common.loading') : tr('chat.older.load')} onPress={() => void loadOlder()} disabled={loadingOlder} />
+              <Button testID="load-older" kind={calm ? 'ghost' : 'secondary'} label={loadingOlder ? tr('common.loading') : tr('chat.older.load')} onPress={() => void loadOlder()} disabled={loadingOlder} />
               {olderFailed ? <Muted style={{ marginTop: 4 }}>{tr('chat.older.offline')}</Muted> : null}
             </View>
           ) : null
@@ -745,11 +745,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
               accessibilityState={{ disabled: !canSend }}
               style={({ pressed, ...st }) => [
                 styles.squareBtn,
-                { backgroundColor: t.primary, opacity: !canSend ? 0.4 : pressed ? 0.8 : 1 },
+                // „Minimalistisch“: ohne Text grau statt blass in der Vereinsfarbe, die Farbe kommt erst mit der Aktion
+                calm && !canSend ? { backgroundColor: t.divider } : { backgroundColor: t.primary, opacity: !canSend ? 0.4 : pressed ? 0.8 : 1 },
                 (st as { focused?: boolean }).focused && focusRing(t),
               ]}
             >
-              <SendHorizontal size={20} color={t.onPrimary} strokeWidth={2.2} />
+              <SendHorizontal size={20} color={calm && !canSend ? t.muted : t.onPrimary} strokeWidth={2.2} />
             </Pressable>
           </View>
         </View>

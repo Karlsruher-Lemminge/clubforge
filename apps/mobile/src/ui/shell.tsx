@@ -31,7 +31,7 @@ import { FAMILY, FS } from './fonts';
 import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, IconButton, Text } from './kit';
 import { useClaimedResults } from './report';
 import { isSplitPath } from './split';
-import { accentText, focusRing, headerBg, navBg, PatchTheme, RADIUS, type Theme, useCalmPatch, useTheme } from './theme';
+import { brandText, focusRing, headerBg, navBg, PatchTheme, RADIUS, type Theme, useCalmPatch, useTheme } from './theme';
 
 interface NavItem {
   href: '/' | '/chats' | '/rudel' | '/verzeichnis' | '/profil' | '/admin';
@@ -267,7 +267,7 @@ function SideItem({ item, active, t, count, calm }: { item: NavItem | typeof SEA
         pressed && { opacity: 0.7 },
       ]}
     >
-      {active ? <View style={[styles.activeBar, { backgroundColor: calm ? accentText(t) : t.accent }]} /> : null}
+      {active ? <View style={[styles.activeBar, { backgroundColor: calm ? brandText(t) : t.accent }]} /> : null}
       <Icon size={20} color={active ? t.onNavy : t.mutedOnNavy} strokeWidth={active ? 2 : 1.8} />
       <Text numberOfLines={1} style={{ flex: 1, color: active ? t.onNavy : t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>
         {item.label}
@@ -292,7 +292,7 @@ function TabItem({ item, active, t, count, calm }: { item: NavItem; active: bool
       onPress={() => router.navigate(item.href)}
       style={({ pressed, ...s }) => [styles.tabItem, (s as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
     >
-      {calm && active ? <View style={[styles.tabMark, { backgroundColor: accentText(t) }]} /> : null}
+      {calm && active ? <View style={[styles.tabMark, { backgroundColor: brandText(t) }]} /> : null}
       <View>
         <Icon size={22} color={color} strokeWidth={active ? (calm ? 2.4 : 2) : 1.8} />
         {count > 0 ? <Badge testID="chats-badge" count={count} style={{ position: 'absolute', top: -6, left: 12 }} /> : null}

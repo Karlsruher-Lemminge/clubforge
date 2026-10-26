@@ -8,7 +8,7 @@ import { useI18n } from '../i18n';
 import { type DateFieldProps, FieldFrame, type TimeFieldProps } from './date-field-frame';
 import { FAMILY, FS, resolveFont, useFaces } from './fonts';
 import { browserTextScale } from './kit';
-import { RADIUS, useTheme } from './theme';
+import { markInk, RADIUS, useTheme } from './theme';
 
 export type { DateFieldProps, TimeFieldProps };
 
@@ -44,7 +44,7 @@ function Input({ type, p, min, max, describedBy }: { type: 'date' | 'time'; p: T
         borderWidth: 1,
         borderStyle: 'solid',
         // wie TextField: im Dunkeln ohne sichtbaren Rahmen, Fokus im Akzent
-        borderColor: p.error ? t.danger : focused ? (t.dark ? t.accent : t.primary) : t.dark ? t.surface : t.border,
+        borderColor: p.error ? t.danger : focused ? markInk(t) : t.dark ? t.surface : t.border,
         backgroundColor: t.surface,
         color: t.text,
         paddingLeft: 14,
@@ -54,7 +54,7 @@ function Input({ type, p, min, max, describedBy }: { type: 'date' | 'time'; p: T
         fontVariantNumeric: 'tabular-nums',
         // sonst zeichnet Chrome Symbol und Auswahl hell auf dunklem Thema
         colorScheme: t.dark ? 'dark' : 'light',
-        outline: focused ? `2px solid ${t.dark ? t.accent : t.primary}` : 'none',
+        outline: focused ? `2px solid ${markInk(t)}` : 'none',
         outlineOffset: 2,
       }}
     />

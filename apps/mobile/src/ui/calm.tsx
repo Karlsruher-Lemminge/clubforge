@@ -13,7 +13,7 @@ import { useI18n } from '../i18n';
 import { FAMILY, FS } from './fonts';
 import { Check } from './icons';
 import { CHROME_TEXT_MAX, Text } from './kit';
-import { type Theme, useTheme } from './theme';
+import { focusRing, type Theme, useTheme } from './theme';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -55,7 +55,7 @@ export function CalmLine({
   testID,
 }: {
   color: string | null | undefined;
-  kind?: 'strong' | 'quiet' | 'preview';
+  kind?: Kind;
   time: string;
   title: string;
   sub?: string;
@@ -65,14 +65,7 @@ export function CalmLine({
   testID?: string;
 }) {
   const t = useTheme();
-  const { fill, edge } = calmFill(t, color, useDisplay().prefs.readable);
-  const strong = kind === 'strong';
-  const ink = strong ? ON_STRONG : t.muted;
-  const look = strong
-    ? { backgroundColor: fill, borderWidth: edge ? 1 : 0, borderColor: edge ?? undefined }
-    : kind === 'quiet'
-      ? { borderWidth: 1.5, borderColor: fill }
-      : { borderWidth: 1.5, borderStyle: 'dashed' as const, borderColor: t.border };
+  const { fill, ink, look, strong } = useLook(color, kind);
   const line = struck ? 'line-through' : 'none';
   const body = (
     <>
@@ -100,21 +93,80 @@ export function CalmLine({
       </View>
     );
   return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      onPress={onPress}
-      style={(s) => {
-        const st = s as { pressed: boolean; focused?: boolean };
-        return [
-          styles.line,
-          look,
-          st.focused ? ({ outlineColor: t.dark ? t.accent : t.primary, outlineWidth: 2, outlineOffset: 2, outlineStyle: 'solid' } as object) : null,
-          st.pressed ? { opacity: 0.85 } : null,
-        ];
-      }}
-    >
+    <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={(s) => [styles.line, look, ...pressedLook(t, s)]}>
       {body}
+    </Pressable>
+  );
+}
+
+type Kind = 'strong' | 'quiet' | 'preview';
+
+function useLook(color: string | null | undefined, kind: Kind) {
+  const t = useTheme();
+  const { fill, edge } = calmFill(t, color, useDisplay().prefs.readable);
+  const strong = kind === 'strong';
+  const look = strong
+    ? { backgroundColor: fill, borderWidth: edge ? 1 : 0, borderColor: edge ?? undefined }
+    : kind === 'quiet'
+      ? { borderWidth: 1.5, borderColor: color ? fill : t.border }
+      : { borderWidth: 1.5, borderStyle: 'dashed' as const, borderColor: t.border };
+  return { fill, ink: strong ? ON_STRONG : t.muted, look, strong };
+}
+
+function pressedLook(t: Theme, s: unknown) {
+  const st = s as { pressed: boolean; focused?: boolean };
+  return [
+    st.focused ? focusRing(t) : null,
+    st.pressed ? { opacity: 0.85 } : null,
+  ];
+}
+
+/**
+ * Termin in einer schmalen Spalte (Woche am Desktop): dieselbe Fläche wie `CalmLine`, aber gestapelt. Oben Uhrzeit und
+ * Marke, darunter der Titel und leise der Ort.
+ */
+export function CalmTile({
+  color,
+  kind = 'strong',
+  time,
+  title,
+  sub,
+  mark,
+  struck,
+  onPress,
+  testID,
+  accessibilityLabel,
+}: {
+  color: string | null | undefined;
+  kind?: Kind;
+  time: string;
+  title: string;
+  sub?: string | null;
+  mark?: (ink: string, fill: string) => ReactNode;
+  struck?: boolean;
+  onPress: () => void;
+  testID?: string;
+  accessibilityLabel?: string;
+}) {
+  const t = useTheme();
+  const { fill, ink, look, strong } = useLook(color, kind);
+  const line = struck ? 'line-through' : 'none';
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={(s) => [styles.tile, look, ...pressedLook(t, s)]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24 }}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ flex: 1, fontSize: FS.sm, fontWeight: '900', color: ink, fontVariant: ['tabular-nums'], textDecorationLine: line }}>
+          {time}
+        </Text>
+        {mark ? <View style={styles.tileMark}>{mark(ink, strong ? fill : t.bg)}</View> : null}
+      </View>
+      <Text numberOfLines={3} style={{ fontSize: FS.xs, fontWeight: '700', lineHeight: 16, color: ink, textDecorationLine: line }}>
+        {title}
+      </Text>
+      {sub ? (
+        <Text numberOfLines={1} style={{ fontSize: FS.xs, color: ink }}>
+          {sub}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -204,4 +256,7 @@ const styles = StyleSheet.create({
   mark: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   markText: { fontSize: FS.sm - 1, fontWeight: '900' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tile: { minHeight: 44, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 8, gap: 2 },
+  // Marke kleiner als in der Zeile: die Spalte ist schmal
+  tileMark: { transform: [{ scale: 0.8 }], marginVertical: -3 },
 });

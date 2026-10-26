@@ -6,7 +6,7 @@
  */
 import { resolveDark, type SchemeDefault, type SchemePref } from '@clubforge/core';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
 import { useBranding } from './clubs/branding';
 import { loadDisplay, saveDisplay } from './display-store';
@@ -70,7 +70,27 @@ export function DisplayProvider({ children }: { children: ReactNode }) {
     setStored({ loaded: true, chosen: true });
   }, []);
   const value = useMemo(() => ({ prefs, set, ...stored }), [prefs, set, stored]);
+  useFocusOnlyByKeyboard(prefs.view === 'calm');
   return <DisplayContext.Provider value={value}>{children}</DisplayContext.Provider>;
+}
+
+/**
+ * „Minimalistisch“ im Browser: Fokusring nur bei Bedienung mit der Tastatur (`:focus-visible`), nicht nach einem
+ * Mausklick. react-native-web setzt den Ring als Stil am Element; die Regel mit `!important` überstimmt ihn.
+ */
+function useFocusOnlyByKeyboard(on: boolean) {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const id = 'cf-focus-visible';
+    if (!document.getElementById(id)) {
+      const style = document.createElement('style');
+      style.id = id;
+      style.textContent = 'html[data-cf-view="calm"] :focus:not(:focus-visible){outline-style:none !important}';
+      document.head.appendChild(style);
+    }
+    if (on) document.documentElement.dataset.cfView = 'calm';
+    else delete document.documentElement.dataset.cfView;
+  }, [on]);
 }
 
 export const useDisplay = () => useContext(DisplayContext);

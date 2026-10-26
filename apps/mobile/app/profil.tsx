@@ -13,7 +13,7 @@ import { useAllTerms, useClubConfig, useModule } from '../src/club-config';
 import { useBranding, useTerms } from '../src/clubs/branding';
 import { useClubs } from '../src/clubs/context';
 import { useIsClubAdmin, useProfile } from '../src/data';
-import { lookOf, useDisplay } from '../src/display';
+import { lookOf, useCalm, useDisplay } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { useMe, useSession } from '../src/session';
 import { LogoImage } from '../src/ui/brand';
@@ -58,6 +58,7 @@ interface IcalToken {
 /** Kopf des Profils: Avatar, Name, Abteilungen, eigene Gruppen und „Profil bearbeiten“ als Hauptaktion. */
 function MeCard() {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
@@ -84,17 +85,17 @@ function MeCard() {
       {mine.length ? (
         <View testID="profile-my-rudel" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {mine.map((r) => (
-            <View key={r.id} style={{ minHeight: 30, paddingHorizontal: 10, borderRadius: RADIUS, backgroundColor: t.chip, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View key={r.id} style={{ minHeight: 30, paddingHorizontal: calm ? 0 : 10, marginRight: calm ? 8 : 0, borderRadius: RADIUS, backgroundColor: calm ? 'transparent' : t.chip, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: r.color && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : t.primary }} />
-              <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.onChip }}>
+              <Text numberOfLines={1} style={{ fontSize: FS.sm, color: calm ? t.text : t.onChip }}>
                 {r.name}
               </Text>
             </View>
           ))}
         </View>
       ) : null}
-      <Button testID="profile-edit-open" icon={Pencil} label={tr('profile.editOpen')} onPress={() => router.push('/profil/bearbeiten')} style={{ minHeight: 48 }} />
-      <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('profile.editOpenHint')}</Text>
+      <Button testID="profile-edit-open" icon={Pencil} label={tr('profile.editOpen')} onPress={() => router.push('/profil/bearbeiten')} style={{ minHeight: 48, ...(calm ? { alignSelf: 'flex-start' } : null) }} />
+      {calm ? null : <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('profile.editOpenHint')}</Text>}
     </Panel>
   );
 }
@@ -242,6 +243,7 @@ function ClubBlock() {
 }
 
 export default function Profile() {
+  const calm = useCalm();
   const { t: tr } = useI18n();
   const terms = useAllTerms();
   const admin = useIsClubAdmin();
@@ -291,7 +293,7 @@ export default function Profile() {
         </MenuSection>
 
         {admin ? (
-          <MenuSection title={tr('profile.adminSection')} note={tr('profile.adminNote')} testID="profile-admin">
+          <MenuSection title={tr('profile.adminSection')} note={calm ? undefined : tr('profile.adminNote')} testID="profile-admin">
             <MenuRow
               testID="profile-admin-open"
               icon={Settings}

@@ -47,7 +47,7 @@ import { READABLE_SCALE, useCalm, useDisplay } from '../display';
 import { useI18n } from '../i18n';
 import { FAMILY, FS, resolveFont, useFaces } from './fonts';
 import { Check, ChevronLeft, ChevronRight, type IconType, Plus } from './icons';
-import { choiceLook, focusRing, FONT, headerBg, PatchTheme, RADIUS, type Theme, useCalmPatch, useTheme } from './theme';
+import { choiceLook, focusRing, FONT, headerBg, markInk, PatchTheme, RADIUS, type Theme, useCalmPatch, useTheme } from './theme';
 import { scrollMemory } from './remember';
 
 // ------------------------------------------------------------------------------------------------- Schrift
@@ -482,11 +482,13 @@ export function ListRow({
   selected?: boolean;
 }) {
   const t = useTheme();
+  const calm = useCalm();
   const press = usePressStyle(t);
   const body = (
     <>
       {stripe ? <View style={[styles.stripe, { backgroundColor: stripe }]} /> : null}
-      {leading ?? (Icon ? <Icon size={20} color={t.dark ? t.accent : t.primary} strokeWidth={2} /> : null)}
+      {/* „Minimalistisch“: Symbole leise, die Vereinsfarbe bleibt der Hauptaktion */}
+      {leading ?? (Icon ? <Icon size={20} color={calm ? t.muted : t.dark ? t.accent : t.primary} strokeWidth={2} /> : null)}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         {typeof title === 'string' ? (
           <Text style={[{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }, titleStyle]}>{title}</Text>
@@ -558,10 +560,12 @@ export function Button({
   const choice = kind === 'toggle' && calm && !onNavy && !color ? choiceLook(t, !!active, true) : null;
   const base = kind === 'danger' ? t.danger : (color ?? t.primary);
   const filled = !choice && (kind === 'primary' || kind === 'danger' || (kind === 'toggle' && active));
-  const link = t.dark || onNavy ? t.accent : t.primary;
-  const bg = filled ? base : 'transparent';
-  const fg = choice ? choice.ink : filled ? readableOn(base, t) : onNavy ? t.onNavy : kind === 'ghost' ? (color ?? link) : color ?? t.text;
-  const border = kind === 'ghost' ? 'transparent' : filled ? base : onNavy ? 'rgba(255,255,255,0.4)' : (color ?? t.border);
+  const link = onNavy ? t.accent : markInk(t);
+  // „Minimalistisch“: gesperrte Hauptaktion grau statt blass in der Vereinsfarbe
+  const greyed = calm && filled && disabled && !color && kind !== 'danger';
+  const bg = greyed ? t.divider : filled ? base : 'transparent';
+  const fg = greyed ? t.muted : choice ? choice.ink : filled ? readableOn(base, t) : onNavy ? t.onNavy : kind === 'ghost' ? (color ?? link) : color ?? t.text;
+  const border = kind === 'ghost' ? 'transparent' : greyed ? t.divider : filled ? base : onNavy ? 'rgba(255,255,255,0.4)' : (color ?? t.border);
   const ChoiceIcon = choice && active && !Icon ? Check : Icon;
   return (
     <Pressable
@@ -571,7 +575,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
       accessibilityState={{ selected: !!active, disabled: !!disabled }}
-      style={(s) => [styles.button, kind === 'ghost' && styles.ghost, { backgroundColor: bg, borderColor: border }, choice?.box, press(s as never), disabled && { opacity: 0.5 }, style]}
+      style={(s) => [styles.button, kind === 'ghost' && styles.ghost, { backgroundColor: bg, borderColor: border }, choice?.box, press(s as never), disabled && !greyed && { opacity: 0.5 }, style]}
     >
       {ChoiceIcon ? <ChoiceIcon size={18} color={fg} strokeWidth={2.5} /> : null}
       <Text style={{ color: fg, fontWeight: choice?.weight ?? '700', fontSize: FS.md, flexShrink: 1, textAlign: 'center' }}>{label}</Text>
@@ -858,7 +862,7 @@ export function TextField({
         }}
         style={[
           styles.input,
-          { color: t.text, backgroundColor: t.surface, borderColor: error ? t.danger : focused ? (t.dark ? t.accent : t.primary) : t.dark ? t.surface : t.border },
+          { color: t.text, backgroundColor: t.surface, borderColor: error ? t.danger : focused ? markInk(t) : t.dark ? t.surface : t.border },
           // Ring über dem Rahmen statt daneben: sonst zwei Linien
           focused && { ...focusRing(t), outlineOffset: -1 },
           input.multiline && { minHeight: 96, textAlignVertical: 'top', paddingTop: 12 },
@@ -922,6 +926,14 @@ export function EmptyState({ children, action, testID }: { children: ReactNode; 
 /** Statusmarke in Vollfarbe (Text mit AA-Kontrast). */
 export function StatusPill({ label, color, testID }: { label: string; color: string; testID?: string }) {
   const t = useTheme();
+  // „Minimalistisch“: keine Fläche, die Farbe nur als kleine Marke vor dem Wort
+  if (useCalm())
+    return (
+      <View testID={testID} style={[styles.pill, styles.pillCalm]}>
+        <View style={[styles.pillDot, { backgroundColor: color }]} />
+        <Text numberOfLines={1} style={{ color: t.text, fontSize: FS.sm - 1, fontWeight: '700' }}>{label}</Text>
+      </View>
+    );
   return (
     <View testID={testID} style={[styles.pill, { backgroundColor: color }]}>
       <Text numberOfLines={1} style={{ color: readableOn(color, t), fontSize: FS.sm - 1, fontWeight: '700' }}>{label}</Text>
@@ -936,6 +948,15 @@ export const Pill = StatusPill;
  */
 export function Tag({ label, tone = 'chip', testID }: { label: string; tone?: 'chip' | 'muted' | 'signal' | 'outline' | 'dashed'; testID?: string }) {
   const t = useTheme();
+  const calm = useCalm();
+  // „Minimalistisch“: Marken („Admin“, „Dabei“, „Eskaliert“) als Text ohne Fläche und Rahmen, Signal in der
+  // Signalfarbe; gestrichelt (Warteliste) und neutral gerahmt bleiben, der Rahmen trägt dort die Bedeutung
+  if (calm && (tone === 'chip' || tone === 'muted' || tone === 'signal'))
+    return (
+      <View testID={testID} style={[styles.pill, styles.pillCalm]}>
+        <Text numberOfLines={1} style={{ color: tone === 'signal' ? t.signal : t.muted, fontSize: FS.sm - 1, fontWeight: '700' }}>{label}</Text>
+      </View>
+    );
   const look: ViewStyle =
     tone === 'chip'
       ? { backgroundColor: t.chip }
@@ -1028,7 +1049,7 @@ export function Loading({ label }: { label?: string }) {
   const { t: tr } = useI18n();
   return (
     <View style={[styles.center, { backgroundColor: t.bg }]}>
-      <ActivityIndicator color={t.dark ? t.accent : t.primary} />
+      <ActivityIndicator color={markInk(t)} />
       <Muted style={{ marginTop: 8 }}>{label ?? tr('common.loading')}</Muted>
     </View>
   );
@@ -1131,5 +1152,7 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 48, paddingHorizontal: 24 },
   card: { borderRadius: RADIUS, padding: 14, gap: 8 },
   pill: { minHeight: 26, justifyContent: 'center', paddingHorizontal: 9, borderRadius: RADIUS, alignSelf: 'flex-start' },
+  pillCalm: { paddingHorizontal: 0, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  pillDot: { width: 8, height: 8, borderRadius: 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
 });

@@ -77,6 +77,10 @@
   "newOption": "New option",
   "add": "Add",
   "open": "Open polls",
+  "openCount": {
+    "one": "{count} open poll",
+    "other": "{count} open polls"
+  },
   "in": "in {name}",
   "choiceHelp": "Options to choose from",
   "schedulingHelp": "When suits everyone?",

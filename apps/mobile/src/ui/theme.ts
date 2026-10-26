@@ -28,12 +28,15 @@ export function PatchTheme({ patch, children }: { patch: ThemePatchValue | null;
 export function useTheme(): Theme {
   const branding = useBranding();
   const isDark = useIsDark();
-  const readable = useDisplay().prefs.readable;
+  const { readable, view } = useDisplay().prefs;
   const patch = useContext(ThemePatch);
   const base = useMemo(() => {
-    const t = branding.clubforge ? buildClubforgeTheme(isDark) : buildTheme(branding.colors, isDark);
-    return readable ? withMoreContrast(t) : t;
-  }, [branding, isDark, readable]);
+    const built = branding.clubforge ? buildClubforgeTheme(isDark) : buildTheme(branding.colors, isDark);
+    const t = readable ? withMoreContrast(built) : built;
+    // „Minimalistisch“: Fokus, Auswahl und Textknöpfe in Textfarbe statt in der Vereinsfarbe (`markInk`, `focusRing`)
+    // Schrift auf Chip-Flächen (Marken, Treffer, eigene Reaktionen) ebenso in Textfarbe
+    return view === 'calm' ? ({ ...t, calmInk: t.text, onChip: t.text } as Theme) : t;
+  }, [branding, isDark, readable, view]);
   return useMemo(() => (patch ? { ...base, ...patch } : base), [base, patch]);
 }
 
@@ -71,10 +74,25 @@ export const RADIUS = 6;
 export const headerBg = (t: Theme) => (t as ThemePatchValue).headerFill ?? (t.dark ? t.bg : t.navy);
 
 /**
- * Akzent als Schrift (Links, „in 8 Std.“, große Uhrzeit des nächsten Termins): im Dunkeln der Akzent, im Hellen die
- * Primärfarbe, weil der Akzent auf hellem Grund oft zu wenig Kontrast hat.
+ * Vereinsfarbe als Schrift oder Marke auf dem Seitenhintergrund: im Dunkeln der Akzent, im Hellen die Primärfarbe, weil
+ * der Akzent auf hellem Grund oft zu wenig Kontrast hat. Auch in „Minimalistisch“ (Balken am aktiven Reiter).
  */
-export const accentText = (t: Theme) => (t.dark ? ensureContrast(t.accent, [t.bg, t.surface], 4.5) : t.primary);
+export const brandText = (t: Theme) => (t.dark ? ensureContrast(t.accent, [t.bg, t.surface], 4.5) : t.primary);
+
+/**
+ * Akzent als Schrift (Links, „in 8 Std.“, große Uhrzeit des nächsten Termins, gewählte Rahmen): `brandText`, in
+ * „Minimalistisch“ die Textfarbe (F-DAR-04 AK12: die Vereinsfarbe bleibt der Hauptaktion).
+ */
+export const accentText = (t: Theme) => (t as { calmInk?: string }).calmInk ?? brandText(t);
+
+/**
+ * Gefüllte Statusfläche (erledigt, eigene Fahrt, Vorschau übernommen): in der Primärfarbe mit `onPrimary`, in
+ * „Minimalistisch“ leise getönt mit Textfarbe.
+ */
+export const statusFill = (t: Theme) => ((t as { calmInk?: string }).calmInk ? { bg: t.surface2, fg: t.text } : { bg: t.primary, fg: t.onPrimary });
+
+/** Eingeschaltet bzw. angehakt (Schalter, Kästchen, erledigter Schritt): Primärfarbe, in „Minimalistisch“ Textfarbe. */
+export const onFill = (t: Theme) => ((t as { calmInk?: string }).calmInk ? { bg: t.text, fg: t.bg } : { bg: t.primary, fg: t.onPrimary });
 
 /** Leiste der Reiter unten (Handy) und Seitenleiste (Desktop): die Kopffarbe des Vereins. */
 export const navBg = (t: Theme) => t.navy;
@@ -86,12 +104,20 @@ export const statusColor = (t: Theme, s?: string | null) =>
 /** Für Streifen und Punkte ohne Text. */
 export const statusDot = (t: Theme, s?: string | null) => (s === 'declined' ? t.declinedDot : statusColor(t, s));
 
+const calmInk = (t: Theme) => (t as { calmInk?: string }).calmInk;
+
+/**
+ * Farbe für Auswahl, Haken und Textknöpfe auf dem Seitenhintergrund: im Hellen die Primärfarbe, im Dunkeln der Akzent,
+ * in „Minimalistisch“ die Textfarbe (die Vereinsfarbe bleibt der Hauptaktion, F-DAR-04 AK6).
+ */
+export const markInk = (t: Theme) => calmInk(t) ?? (t.dark ? t.accent : t.primary);
+
 /**
  * Sichtbarer Fokus im Web: 2 px Ring. Auf hellem Grund in der Primärfarbe (der Akzent hätte dort oft zu wenig Kontrast),
- * auf dunklem und auf der Kopffarbe im Akzent.
+ * auf dunklem und auf der Kopffarbe im Akzent; in „Minimalistisch“ in Textfarbe bzw. der Schrift der Kopffläche.
  */
 export const focusRing = (t: Theme, onNavy = false) =>
-  ({ outlineColor: t.dark || onNavy ? t.accent : t.primary, outlineWidth: 2, outlineOffset: 2, outlineStyle: 'solid' }) as object;
+  ({ outlineColor: onNavy ? (calmInk(t) ? t.onNavy : t.accent) : markInk(t), outlineWidth: 2, outlineOffset: 2, outlineStyle: 'solid' }) as object;
 
 /** Schriftstile der Titel-Schrift (nie mit fontWeight: Einzelschnitt). */
 export const FONT = {

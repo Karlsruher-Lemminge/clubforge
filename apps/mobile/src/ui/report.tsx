@@ -29,7 +29,7 @@ import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { Check, Flag, Shield, X } from './icons';
 import { Button, IconButton, KEYBOARD_SCROLL, SwitchRow, Text, TextField } from './kit';
-import { accentText, focusRing, FONT, RADIUS, type Theme, useTheme } from './theme';
+import { accentText, focusRing, FONT, RADIUS, statusFill, type Theme, useTheme } from './theme';
 
 export interface ReportTarget {
   type: ReportTargetType;
@@ -265,8 +265,8 @@ function Finish({ children, onClose, success }: { children: ReactNode; onClose: 
   return (
     <View style={{ gap: 16, paddingTop: success ? 16 : 0 }}>
       {success ? (
-        <View style={[styles.okBox, { backgroundColor: t.primary }]}>
-          <Check size={34} color={t.onPrimary} strokeWidth={2.5} />
+        <View style={[styles.okBox, { backgroundColor: statusFill(t).bg }]}>
+          <Check size={34} color={statusFill(t).fg} strokeWidth={2.5} />
         </View>
       ) : null}
       {children}

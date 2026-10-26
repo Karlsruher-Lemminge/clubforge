@@ -16,7 +16,7 @@ import { FS } from '../../src/ui/fonts';
 import { Check, ChevronDown, Search } from '../../src/ui/icons';
 import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, Tag, Text, TextInput } from '../../src/ui/kit';
 import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
-import { accentText, choiceLook, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { accentText, choiceLook, focusRing, markInk, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Option {
   id: string;
@@ -31,7 +31,7 @@ function SearchField({ value, onChange, label, placeholder }: { value: string; o
     <View
       style={[
         { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, backgroundColor: t.surface },
-        { borderColor: focused ? (t.dark ? t.accent : t.primary) : t.border },
+        { borderColor: focused ? markInk(t) : t.border },
         focused && focusRing(t),
       ]}
     >

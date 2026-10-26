@@ -25,7 +25,7 @@ import { Plus } from './icons';
 import { Button, CHROME_TEXT_MAX, Chip, Group, HScroll, SwitchRow, Text, TextField, TextInput } from './kit';
 import { useFormColumns } from './layout';
 import { Field, NUMERIC } from './rudel-form';
-import { accentText, choiceLook, focusRing, RADIUS, type Theme, useChoiceLook, useTheme } from './theme';
+import { accentText, choiceLook, focusRing, markInk, RADIUS, type Theme, useChoiceLook, useTheme } from './theme';
 
 export type Visibility = 'club' | 'rudel' | 'private';
 const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
@@ -150,7 +150,7 @@ export function toFields(v: EventValues) {
 
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 6, alignItems: 'center' as const };
 const HEX = /^#[0-9a-f]{6}$/i;
-const ring = (t: Theme) => (t.dark ? t.accent : t.primary);
+const ring = markInk;
 // Wandzeit-Tag als Mittag UTC formatieren, damit weder Zeitzone noch Umstellung ihn verschieben
 const noon = (date: string) => new Date(`${date}T12:00:00Z`);
 const weekdayLabel = (date: string, locale: string) => new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(noon(date));
@@ -161,8 +161,10 @@ export const shortDate = (date: string, locale: string) =>
 /** Überschrift eines Abschnitts („Was steht an?“): Titel-Schrift, groß, nicht in Großbuchstaben. */
 export function StepHeading({ children }: { children: string }) {
   const t = useTheme();
+  // „Minimalistisch“: kleiner, damit der Seitentitel („Neuer Termin“) die einzige große Überschrift bleibt
+  const calm = useCalm();
   return (
-    <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: 34, lineHeight: 38, color: t.text }}>
+    <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: calm ? FS.xl : 34, lineHeight: calm ? 28 : 38, color: t.text }}>
       {children}
     </Text>
   );
@@ -223,6 +225,8 @@ export function Pick({
           gap: 8,
         },
         look.box,
+        // „Minimalistisch“: Gruppen (mit Farbmarke) ohne Kasten, solange nicht gewählt
+        calm && square && !selected ? { borderColor: 'transparent', paddingHorizontal: 4 } : null,
         cols ? { flexGrow: 1, flexBasis: `${Math.floor(100 / cols) - 3}%` as `${number}%`, paddingHorizontal: 4 } : null,
         (s as { pressed?: boolean }).pressed && { opacity: 0.8 },
         (s as { focused?: boolean }).focused ? focusRing(t) : null,
@@ -261,7 +265,10 @@ export function RadioCard({
   stripe,
   radio = true,
   trailing,
+  flat,
 }: {
+  /** Flache Zeile mit Trennlinie statt Karte (Vorlagen in „Minimalistisch“) */
+  flat?: boolean;
   title: string;
   help?: string;
   extra?: string;
@@ -273,6 +280,9 @@ export function RadioCard({
   trailing?: ReactNode;
 }) {
   const t = useTheme();
+  // „Minimalistisch“: gewählt mit dunklem, kräftigerem Rahmen statt in der Vereinsfarbe
+  const calm = useCalm();
+  const on = ring(t);
   const dot = (
     <View
       style={{
@@ -281,7 +291,7 @@ export function RadioCard({
         borderRadius: 10,
         flexShrink: 0,
         borderWidth: selected ? 6 : 2,
-        borderColor: selected ? ring(t) : t.faint,
+        borderColor: selected ? on : t.faint,
         backgroundColor: selected ? t.bg : 'transparent',
       }}
     />
@@ -302,13 +312,15 @@ export function RadioCard({
           borderRadius: RADIUS,
           borderWidth: 1,
           backgroundColor: selected ? t.surface2 : t.surface,
-          borderColor: selected ? ring(t) : t.dark ? 'transparent' : t.divider,
+          borderColor: selected ? on : t.dark ? 'transparent' : t.divider,
         },
+        calm && selected ? { borderWidth: 2, margin: -1 } : null,
+        flat ? { backgroundColor: selected ? t.surface2 : 'transparent', borderWidth: 0, borderBottomWidth: 1, borderColor: t.divider, borderRadius: 0, margin: 0, paddingHorizontal: 8 } : null,
         (s as { pressed?: boolean }).pressed && { opacity: 0.85 },
         (s as { focused?: boolean }).focused ? focusRing(t) : null,
       ]}
     >
-      {stripe ? <View style={{ width: 12, height: 40, borderRadius: 3, flexShrink: 0, backgroundColor: stripe }} /> : radio && !trailing ? dot : null}
+      {stripe ? <View style={{ width: flat ? 4 : 12, height: flat ? 36 : 40, borderRadius: flat ? 2 : 3, flexShrink: 0, backgroundColor: stripe }} /> : radio && !trailing ? dot : null}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{title}</Text>
         {help ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text> : null}
@@ -445,13 +457,14 @@ function nextMatchingDate(from: string, time: string, days: string[]): string {
 
 function TemplateList({ selected, onPick }: { selected: string | null; onPick: (tp: EventTemplate) => void }) {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const templates = useMyEventTemplates();
   const { data: myRudel } = useMyRudel();
   if (!templates.length) return null;
   const dl = dateLocale(locale);
   return (
-    <View testID="ev-templates" accessibilityRole="radiogroup" style={{ gap: 8 }}>
+    <View testID="ev-templates" accessibilityRole="radiogroup" style={{ gap: calm ? 0 : 8 }}>
       <SubLabel>{tr('calendar.form.templates')}</SubLabel>
       {templates.map((tp) => {
         const rep = fromRRule(tp.rrule, null);
@@ -472,7 +485,7 @@ function TemplateList({ selected, onPick }: { selected: string | null; onPick: (
           .map((id) => myRudel.find((r) => r.id === id)?.color)
           .find((c) => HEX.test(c ?? ''));
         const stripe = HEX.test(tp.color ?? '') ? (tp.color as string) : (firstRudel ?? t.border);
-        return <RadioCard key={tp.id} testID={`template-${tp.id}`} title={tp.title} help={meta} extra={last} stripe={stripe} selected={selected === tp.id} onPress={() => onPick(tp)} />;
+        return <RadioCard key={tp.id} testID={`template-${tp.id}`} title={tp.title} help={meta} extra={last} stripe={stripe} flat={calm} selected={selected === tp.id} onPress={() => onPick(tp)} />;
       })}
     </View>
   );
@@ -611,6 +624,7 @@ export function EventForm({
   };
 
   const t = useTheme();
+  const calm = useCalm();
   const choice = useChoiceLook();
   const cols = useFormColumns();
   const dayStrip = Array.from({ length: DAYS_AHEAD }, (_, i) => shiftWall(today, '12:00', i * 1440).date);
@@ -662,6 +676,8 @@ export function EventForm({
                 onPress={() => setDescOpen(true)}
                 style={(s) => [
                   { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, flexDirection: 'row', alignItems: 'center', gap: 8 },
+                  // „Minimalistisch“: Textknopf ohne Kasten
+                  calm && { borderColor: 'transparent', paddingHorizontal: 0 },
                   (s as { focused?: boolean }).focused ? focusRing(t) : null,
                 ]}
               >

@@ -31,7 +31,7 @@ import { Download, FileText, Flag, ImageIcon, Paperclip, RouteIcon, X } from './
 import { Button, Card, Text, TextField } from './kit';
 import { ReportDialog } from './report';
 import { RouteLine, RouteMap } from './route-map';
-import { focusRing, useTheme } from './theme';
+import { focusRing, onFill, useTheme } from './theme';
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
@@ -227,7 +227,7 @@ export function FileRow({ att, testID, canEdit }: { att: AttachmentRow; testID?:
               <Photo att={att} variant="preview" style={{ width: 60, height: 80, backgroundColor: '#fff' }} resizeMode="contain" />
             </View>
           ) : (
-            <FileText size={20} color={t.primary} strokeWidth={1.8} />
+            <FileText size={20} color={onFill(t).bg} strokeWidth={1.8} />
           )}
           <View style={{ flexShrink: 1 }}>
             <Text numberOfLines={1} style={{ color: t.text, fontSize: FS.md, fontWeight: '700' }}>
@@ -333,7 +333,7 @@ export function RouteView({ att, canEdit, testID = 'route-view' }: { att: Attach
   return (
     <Card testID={testID} style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <RouteIcon size={20} color={t.primary} strokeWidth={1.8} />
+        <RouteIcon size={20} color={onFill(t).bg} strokeWidth={1.8} />
         <Text testID="route-name-text" numberOfLines={2} accessibilityRole="header" style={{ flex: 1, color: t.text, fontSize: FS.lg, fontWeight: '700' }}>
           {title}
         </Text>

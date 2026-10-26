@@ -77,6 +77,10 @@
   "newOption": "Neue Option",
   "add": "Hinzufügen",
   "open": "Offene Umfragen",
+  "openCount": {
+    "one": "{count} offene Umfrage",
+    "other": "{count} offene Umfragen"
+  },
   "in": "in {name}",
   "choiceHelp": "Optionen zur Wahl",
   "schedulingHelp": "Wann passt es allen?",

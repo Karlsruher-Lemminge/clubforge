@@ -78,7 +78,9 @@ export function DisplaySample({ testID }: { testID?: string }) {
 /** Wahl als Karte mit Radio-Kreis, Titel und Beschreibung (Entwurf: Voreinstellung). */
 export function OptionCard({ label, desc, selected, onPress, testID }: { label: string; desc: string; selected: boolean; onPress: () => void; testID: string }) {
   const t = useTheme();
-  const ring = accentText(t);
+  // „Minimalistisch“: gewählt mit dunklem, kräftigerem Rahmen statt in der Vereinsfarbe
+  const calm = useCalm();
+  const ring = calm ? t.text : accentText(t);
   return (
     <Pressable
       testID={testID}
@@ -102,6 +104,7 @@ export function OptionCard({ label, desc, selected, onPress, testID }: { label: 
             backgroundColor: selected ? t.surface2 : t.surface,
             borderColor: selected ? ring : t.dark ? 'transparent' : t.divider,
           },
+          calm && selected ? { borderWidth: 2, margin: -1 } : null,
           st.focused ? focusRing(t) : null,
           { opacity: st.pressed ? 0.8 : 1 },
         ];

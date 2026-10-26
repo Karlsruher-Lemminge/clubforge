@@ -7,6 +7,7 @@ import { dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
@@ -80,6 +81,7 @@ function actionLabel(action: string, tr: Tr): string {
 
 export default function AdminAudit() {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr } = useI18n();
   const { auth } = useSession();
   const a = useAdminAction();
@@ -129,7 +131,7 @@ export default function AdminAudit() {
           <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.audit.empty')}</Text>
         </View>
       ) : null}
-      <View style={{ gap: 6 }}>
+      <View style={calm ? { borderTopWidth: 1, borderColor: t.divider } : { gap: 6 }}>
         {page?.entries.map((e) => (
           <AuditRow key={e.id} e={e} open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)} />
         ))}
@@ -147,18 +149,20 @@ export default function AdminAudit() {
 /** Ein Eintrag: Zeitpunkt, Aktion, Bereich und Person; aufgeklappt die Felder vorher und nachher (Entwurf „Startblock“). */
 function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: () => void }) {
   const t = useTheme();
+  // „Minimalistisch“: flache Zeilen mit Trenner statt Karten, die neuen Werte in Textfarbe
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
   const area = e.action.split('.')[0];
   const actor = e.actor_name ?? (e.actor_id ? tr('admin.unknown') : tr('admin.system'));
   const list = open ? changes(e.before, e.after, tr, locale) : [];
   return (
-    <View testID={`audit-${e.id}`} style={[styles.entry, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+    <View testID={`audit-${e.id}`} style={calm ? { borderBottomWidth: 1, borderColor: t.divider } : [styles.entry, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        style={({ pressed }) => [styles.head, pressed && { backgroundColor: t.surface2 }]}
+        style={({ pressed }) => [styles.head, calm && { paddingHorizontal: 0 }, pressed && { backgroundColor: t.surface2 }]}
       >
         <View style={{ width: 96, flexShrink: 0 }}>
           <Text style={{ fontSize: FS.sm + 1, fontWeight: '700', color: t.text, fontVariant: ['tabular-nums'] }}>{fmtDay(e.at, dl)}</Text>
@@ -175,7 +179,7 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
         </View>
       </Pressable>
       {open ? (
-        <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}>
+        <View style={{ paddingHorizontal: calm ? 0 : 14, paddingBottom: 14 }}>
           {list.length ? (
             <View>
               <View style={styles.diffRow}>
@@ -187,7 +191,7 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
                 <View key={c.key} testID={`audit-change-${c.key}`} style={[styles.diffRow, { borderTopWidth: 1, borderTopColor: t.divider }]}>
                   <Text style={[styles.field, { color: t.muted, fontSize: FS.sm + 1 }]}>{c.label}</Text>
                   <Text style={[styles.value, { color: t.muted, fontSize: FS.sm + 1, textDecorationLine: c.from === '–' ? 'none' : 'line-through' }]}>{c.from}</Text>
-                  <Text style={[styles.value, { color: accentText(t), fontSize: FS.sm + 1, fontWeight: '700' }]}>{c.to}</Text>
+                  <Text style={[styles.value, { color: calm ? t.text : accentText(t), fontSize: FS.sm + 1, fontWeight: '700' }]}>{c.to}</Text>
                 </View>
               ))}
             </View>

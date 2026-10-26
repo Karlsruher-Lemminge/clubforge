@@ -12,6 +12,7 @@ import { Pressable, View } from 'react-native';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel } from '../../src/data';
+import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
@@ -130,6 +131,7 @@ export default function RudelIndex() {
 
 export function RudelList() {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const selected = useSelectedId('/rudel', ['neu']);
@@ -198,7 +200,8 @@ export function RudelList() {
       <View testID="discover-list" style={{ gap: 12 }}>
         <View style={{ gap: 4 }}>
           <Heading>{tr('rudel.discover')}</Heading>
-          <DiscoverHint />
+          {/* „Minimalistisch“: die Knöpfe „Beitreten“/„Anfragen“ sagen es schon */}
+          {calm ? null : <DiscoverHint />}
         </View>
         {!discover.isLoading && discover.data.length === 0 ? <EmptyState>{tr('rudel.emptyDiscover', { other: g.other })}</EmptyState> : null}
         <Groups
@@ -214,7 +217,8 @@ export function RudelList() {
                 ) : (
                   <Button
                     testID={`join-${r.id}`}
-                    kind={r.visibility === 'open' ? 'primary' : 'secondary'}
+                    // „Minimalistisch“: in der Liste wiederholt sich der Knopf, deshalb ohne Fläche
+                    kind={r.visibility === 'open' && !calm ? 'primary' : 'secondary'}
                     label={r.visibility === 'open' ? tr('rudel.join') : tr('rudel.request')}
                     onPress={() => void joinRudel(db, me, r.id, r.visibility)}
                   />

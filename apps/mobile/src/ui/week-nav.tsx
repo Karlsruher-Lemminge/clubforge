@@ -10,6 +10,7 @@ import { Animated, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSh
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAllTerms } from '../club-config';
+import { useCalm } from '../display';
 import { useCalendarRange, useEarliestDay } from '../archive';
 import { dayColors, type UpcomingRow } from '../data';
 import { useI18n } from '../i18n';
@@ -238,6 +239,7 @@ function MonthSheetGrid({
   onPickDay,
   onPickWeek,
   compact,
+  plain,
 }: {
   ym: string;
   todayKey: string;
@@ -248,8 +250,11 @@ function MonthSheetGrid({
   onPickDay?: (key: string) => void;
   onPickWeek?: (monday: string) => void;
   compact?: boolean;
+  /** Ohne Punkte (Seitenleiste in „Minimalistisch“): die Termine stehen gleich daneben in der Woche */
+  plain?: boolean;
 }) {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   // Immer sechs Wochen: sonst ändert sich beim Blättern die Höhe, und im Blatt rutschen die Pfeile weg
@@ -292,13 +297,14 @@ function MonthSheetGrid({
           const today = key === todayKey;
           const off = key < first || key > last;
           const items = days.get(key) ?? [];
-          const colors = dayColors(items, t.primary, 3);
-          const fg = today ? t.onPrimary : off ? t.faint : inMonth ? t.text : t.muted;
+          const colors = plain ? [] : dayColors(items, t.primary, 3);
+          // „Minimalistisch“: heute ohne Fläche, nur in der Farbe für Text auf Grund
+          const fg = today ? (calm ? accentText(t) : t.onPrimary) : off ? t.faint : inMonth ? t.text : t.muted;
           const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
           const body = (
             <>
-              <View style={[styles.num, { width: num, height: compact ? 22 : 28 }, today && { backgroundColor: t.primary }]}>
-                <Text style={{ fontSize: compact ? FS.sm - 1 : FS.md - 1, fontWeight: today ? '700' : '500', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
+              <View style={[styles.num, { width: num, height: compact ? 22 : 28 }, today && !calm && { backgroundColor: t.primary }]}>
+                <Text style={{ fontSize: compact ? FS.sm - 1 : FS.md - 1, fontWeight: today ? (calm ? '900' : '700') : '500', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
               </View>
               <View style={styles.dots}>
                 {colors.map((c) => (
@@ -327,8 +333,8 @@ function MonthSheetGrid({
             </Pressable>
           );
         });
-        const kw = <Text style={[styles.kwHead, { color: shown ? accentText(t) : t.faint, fontWeight: '700' }]}>{isoWeek(monday).week}</Text>;
-        const rowStyle = [styles.gridRow, styles.weekRow, shown && { backgroundColor: t.surface2, borderColor: accentText(t) }];
+        const kw = <Text style={[styles.kwHead, { color: shown ? (calm ? t.text : accentText(t)) : t.faint, fontWeight: '700' }]}>{isoWeek(monday).week}</Text>;
+        const rowStyle = [styles.gridRow, styles.weekRow, shown && { backgroundColor: t.surface2, borderColor: calm ? 'transparent' : accentText(t) }];
         if (onPickWeek)
           return (
             <Pressable
@@ -400,7 +406,8 @@ export function JumpSheet({ todayKey, monday, mine, onPick, onClose }: { todayKe
 export function MiniMonth({ todayKey, monday, mine, onPickWeek }: { todayKey: string; monday: string; mine: boolean; onPickWeek: (monday: string) => void }) {
   const [ym, setYm] = useState(weekMonth(monday));
   useEffect(() => setYm(weekMonth(monday)), [monday]);
-  return <MonthSheetGrid compact ym={ym} todayKey={todayKey} week={monday} mine={mine} onYm={setYm} onPickWeek={onPickWeek} />;
+  const calm = useCalm();
+  return <MonthSheetGrid compact plain={calm} ym={ym} todayKey={todayKey} week={monday} mine={mine} onYm={setYm} onPickWeek={onPickWeek} />;
 }
 
 /**

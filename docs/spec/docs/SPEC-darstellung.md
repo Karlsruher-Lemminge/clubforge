@@ -138,7 +138,7 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
     Gruppen gestrichelt ohne Farbe.
   - Aufeinanderfolgende Tage ohne Termin derselben Woche als eine leise Zeile, ein neuer Wochenbeginn als Trennzeile.
   - Ohne Karte „Dein nächster Start“ und ohne Wochenleiste; Neuigkeiten als eine Zeile (wichtigste bzw. neueste, „Alle“).
-    Woche (Standard ab Tablet, F-EVT-01 AK2) und Monat, Filter, Vorschauen, Umfragen und Hinweise wie im Standard.
+    Die Liste ist auch ab Tablet die Vorgabe; Woche und Monat siehe AK10, Filter wie im Standard.
 - AK4: Alle Funktionen bleiben erreichbar; die Ansicht ändert nur, was auf den ersten Blick steht. Die Navigation (Reiter,
   Seitenleiste, Suche und Glocke im Kopf) bleibt wie im Standard.
 - AK5: Alle übrigen Bildschirme (über die gemeinsamen Bausteine, `ThemePatch`/`useCalmPatch` in `ui/theme.ts`):
@@ -166,6 +166,35 @@ Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) ode
 - AK9: Startseite: oben stehen gleich die Tage. Integrations-Karten stehen darunter unter „Vom Verein“, je eine Zeile mit
   Titel und dem Wichtigsten (erste Textzeile, Kennzahlen); ein Tipp klappt Inhalt und Knöpfe auf. Der Hinweis zu den
   Gruppen ist eine leise Textzeile mit Link am Ende.
+- AK10: Woche und Monat (vor allem am Desktop): Die Woche hat keine Kästen und kein „+“ je Tag (angelegt wird über
+  „Termin anlegen“); über jedem Tag eine Linie, heute dunkel, Ziffer und Wochentag von heute in der Primärfarbe ohne
+  Fläche. Termine sind Flächen in der kräftigen Gruppenfarbe wie in der Liste (AK3), gestapelt: Uhrzeit mit Marke
+  (Haken, „?“, Platz auf der Warteliste), Titel, Ort; „Nicht dabei“ und Absage als Rahmen, ausgeschrieben im
+  Screenreader-Text. Die Seitenleiste zeigt nur das Monatsblatt ohne Punkte, ohne Legende und Tastenhinweis (die Tasten
+  bleiben). Der Monat hat keine Kästen, nur eine Linie über jedem Tag; Termine stehen mit einem kleinen Balken in der
+  Gruppenfarbe vor Uhrzeit und Titel, schmal als kurze Balken statt Punkten. Offene Umfragen stehen als eine
+  aufklappbare Zeile („3 offene Umfragen“) unter den Tagen, der Schalter für Vorschauen ohne Erklärung.
+- AK11: Weitere Stellen ohne Vereinsfarbe: Symbole in Menüzeilen (Profil, Verwaltung, Suche) gedämpft bzw. in
+  Textfarbe, Kennzahlen der Verwaltung und der Meldungen in Textfarbe, der gewählte Bereich in der Seitenleiste der
+  Verwaltung und die gewählte Art in der Suche dunkel und kräftig, gewählte Karten mit Radio („Für wen?“, Voreinstellung)
+  mit dunklem, kräftigerem Rahmen. Marken ohne Bedeutung als Warnung („Admin“, „Dabei“, Bereich im Protokoll) sind leiser
+  Text ohne Fläche, Status-Marken ein kleines Farbquadrat vor dem Wort. Wiederholte Knöpfe („Beitreten“ unter
+  „Entdecken“) mit Rahmen statt Fläche; „Profil bearbeiten“ und „Zum Chat mit …“ so breit wie ihr Text. Unter
+  Teilnehmenden eines Termins stehen nur Abweichungen von „Dabei“. Protokoll und Meldungen der Verwaltung als flache
+  Zeilen mit Trennlinie.
+- AK12: Fokusring, Textknöpfe („Option hinzufügen“, „Datei anhängen“, „Alle anzeigen“) und Auswahl-Marken (Umfrage,
+  Radio im Formular) in Textfarbe (`markInk` in `ui/theme.ts`); Reiter der Gruppe dunkel mit Unterstrich. Senden ohne
+  Text grau statt blass in der Vereinsfarbe. Termin: neben „Deine Antwort“ nur die Warteliste als Marke, der Rest steht
+  im gewählten Knopf. Neuer Termin: Abschnittsüberschriften klein unter dem Seitentitel, frühere Termine als flache
+  Zeilen, nicht gewählte Gruppen ohne Kasten. Verwaltungs-Übersicht: Kennzahlen, Mitgliederquelle und Bereiche als
+  flache Zeilen mit Pfeil statt Kacheln.
+- AK13: Weniger Kästen und Erklärtext: Fokusring im Browser nur bei Tastaturbedienung (`:focus-visible`). Gestrichelte
+  „Hinzufügen“-Kästen (Gast, Beschreibung) und Nebenaktionen (Ältere Nachrichten, Umfrage beenden, Alle gelesen) als
+  Textknöpfe; Umfrage-Optionen ohne Rahmen; Entwürfe der Neuigkeiten als flache Zeilen; Module als Zeilen ohne „An/Aus“.
+  Ohne Erklärsätze, die Knöpfe oder Seitenleiste schon sagen (leere Mitfahrten und Anhänge, „Offen/Auf Anfrage“,
+  Hinweise unter „Profil bearbeiten“ und zur Verwaltung, Untertitel der Verwaltung am Desktop, „Alle Bereiche“ neben der
+  Seitenleiste). Kennzahlen der Meldungen als eine Zeile; zweite große Überschrift einer Seite klein; Suche zeigt die
+  Arten erst mit Treffern.
 
 ## 4. Technik
 

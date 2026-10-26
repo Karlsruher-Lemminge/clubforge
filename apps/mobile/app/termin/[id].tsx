@@ -50,7 +50,7 @@ import { ArchivedOccurrenceView } from '../../src/ui/archived-occurrence';
 import { ExportParticipants, ShareOccurrence } from '../../src/ui/export';
 import { ExtSections } from '../../src/ui/extensions';
 import { GuestList, MyGuests, PersonRow } from '../../src/ui/guests';
-import { accentText, focusRing, RADIUS, useSectionSurface, useTheme } from '../../src/ui/theme';
+import { accentText, focusRing, markInk, RADIUS, useSectionSurface, useTheme } from '../../src/ui/theme';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -319,7 +319,8 @@ function Answer({ o, guests }: { o: OccurrenceRow; guests: boolean }) {
         </Text>
         {o.pending > 0 ? (
           <Tag testID="pending" tone="muted" label={tr('calendar.sending')} />
-        ) : o.my_status ? (
+        ) : o.my_status && !(calm && o.my_status !== 'waitlist') ? (
+          // „Minimalistisch“: Dabei, Vielleicht und Nein stehen schon im gewählten Knopf, nur die Warteliste braucht die Marke
           <Tag
             testID="my-status"
             tone={statusTone(o.my_status)}
@@ -368,7 +369,7 @@ function EventChat({ o }: { o: OccurrenceRow }) {
         pressed && { opacity: 0.85 },
       ]}
     >
-      <MessageCircle size={22} color={accentText(t)} strokeWidth={2} />
+      <MessageCircle size={22} color={markInk(t)} strokeWidth={2} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{fmtTerms(tr('calendar.eventChat'), E)}</Text>
         {lines.length ? (
@@ -441,6 +442,8 @@ function Reminders({ o }: { o: OccurrenceRow }) {
 /** Teilnehmende als Liste mit Status-Marke; „Liste exportieren“ für Verantwortliche, lange Listen eingeklappt. */
 function Participants({ o }: { o: OccurrenceRow }) {
   const t = useTheme();
+  // „Minimalistisch“: nur Abweichungen von „Dabei“ markieren, die Liste besteht meist aus Zusagen
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const me = useMe();
   const { data: participants } = useParticipants(o.id);
@@ -476,7 +479,7 @@ function Participants({ o }: { o: OccurrenceRow }) {
                 avatar={<Avatar id={p.member_id} name={p.display_name} color={p.avatar_color} size={36} />}
                 name={p.member_id === me ? tr('calendar.detail.you', { name }) : name}
                 note={[responsible.has(p.member_id) ? tr('calendar.detail.isResponsible') : null, p.comment].filter(Boolean).join(', ') || null}
-                trailing={<Tag tone={statusTone(p.status)} label={p.status === 'waitlist' ? tr('calendar.waitlistPos', { pos: p.waitlist_pos ?? '' }) : statusLabel(p.status, locale)} />}
+                trailing={calm && p.status === 'going' ? undefined : <Tag tone={statusTone(p.status)} label={p.status === 'waitlist' ? tr('calendar.waitlistPos', { pos: p.waitlist_pos ?? '' }) : statusLabel(p.status, locale)} />}
               />
             );
           })}

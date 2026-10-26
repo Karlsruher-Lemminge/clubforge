@@ -57,6 +57,7 @@ import {
   useNowIso,
   useSearchContext,
 } from '../src/data';
+import { useCalm } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { useMe, useSession } from '../src/session';
 import { Photo } from '../src/ui/attachments';
@@ -174,9 +175,10 @@ function HitRow({ testID, to, children, dim }: { testID: string; to: string | nu
 
 function IconBox({ icon: Icon }: { icon: IconType }) {
   const t = useTheme();
+  const calm = useCalm();
   return (
     <View style={[styles.iconBox, { backgroundColor: t.surface }]}>
-      <Icon size={20} color={accentText(t)} strokeWidth={2} />
+      <Icon size={20} color={calm ? t.muted : accentText(t)} strokeWidth={2} />
     </View>
   );
 }
@@ -594,6 +596,7 @@ function Preview({ it, ctx, words, localWords, nowIso }: { it: Item | undefined;
 
 export default function Search() {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const { auth } = useSession();
   const terms = useAllTerms();
@@ -1054,10 +1057,13 @@ export default function Search() {
         {suggestionList ? <View style={{ maxWidth: 720, marginLeft: 256 }}>{suggestionList}</View> : null}
         <View style={styles.columns}>
           <View testID="search-aside" style={styles.aside}>
-            <Text accessibilityRole="header" style={[styles.asideHead, { color: t.muted }]}>
-              {tr('search.kinds')}
-            </Text>
-            <View accessibilityRole="tablist" style={{ gap: 2 }}>
+            {/* „Minimalistisch“: Arten erst mit Treffern, Zeitraum ohne doppelte Überschrift */}
+            {calm && !active ? null : (
+              <Text accessibilityRole="header" style={[styles.asideHead, { color: t.muted }]}>
+                {tr('search.kinds')}
+              </Text>
+            )}
+            <View accessibilityRole="tablist" style={[{ gap: 2 }, calm && !active && { display: 'none' }]}>
               {tabOptions.map((o) => {
                 const on = o.key === tab;
                 return (
@@ -1068,16 +1074,19 @@ export default function Search() {
                     accessibilityState={{ selected: on }}
                     aria-selected={on}
                     onPress={() => setTab(o.key)}
-                    style={(s) => [styles.asideRow, on && { backgroundColor: t.chip }, (s as { focused?: boolean }).focused && focusRing(t)]}
+                    style={(s) => [styles.asideRow, on && { backgroundColor: calm ? t.surface2 : t.chip }, (s as { focused?: boolean }).focused && focusRing(t)]}
                   >
-                    <Text style={{ fontSize: FS.md, fontWeight: on ? '700' : '500', color: on ? t.onChip : t.text }}>{o.label}</Text>
+                    {/* „Minimalistisch“: gewählte Art dunkel und kräftig wie in der Seitenleiste der Verwaltung */}
+                    <Text style={{ fontSize: FS.md, fontWeight: on ? (calm ? '900' : '700') : '500', color: on && !calm ? t.onChip : t.text }}>{o.label}</Text>
                   </Pressable>
                 );
               })}
             </View>
-            <Text accessibilityRole="header" style={[styles.asideHead, { color: t.muted }]}>
-              {tr('search.filter.range')}
-            </Text>
+            {calm ? null : (
+              <Text accessibilityRole="header" style={[styles.asideHead, { color: t.muted }]}>
+                {tr('search.filter.range')}
+              </Text>
+            )}
             <View style={{ gap: 8, alignItems: 'flex-start' }}>{chips}</View>
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 12 }}>

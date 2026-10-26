@@ -22,6 +22,7 @@ import { usePowerSync } from '@powersync/react';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { useCalm } from '../display';
 import { useAttachmentsEnabled, useGetFileUrl } from '../attachment-context';
 import { type AttachmentRow, useOccurrenceAttachments, useUploads } from '../attachments';
 import { useAllTerms } from '../club-config';
@@ -232,6 +233,8 @@ function FileTile({ att, canEdit, testID = 'att-file' }: { att: AttachmentRow; c
 /** Bilder und Dateien des Termins (ohne Strecken, die stehen in `OccurrenceRoutes`) mit „Datei anhängen“. */
 export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occurrenceId: string; eventId: string; canEdit: boolean }) {
   const t = useTheme();
+  // „Minimalistisch“: ohne Satz „Noch keine …“, wenn nichts angehängt ist
+  const calm = useCalm();
   const { t: tr } = useI18n();
   const db = usePowerSync();
   const me = useMe();
@@ -289,7 +292,7 @@ export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occu
             </View>
           ))
         : null}
-      {data.length === 0 ? <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('attachments.empty')}</Text> : null}
+      {data.length === 0 && !calm ? <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('attachments.empty')}</Text> : null}
       <StagedList uploads={uploads} />
       {confirm.length ? (
         <Card testID="attach-timestamps" style={{ gap: 10 }}>

@@ -14,9 +14,23 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Karten. Eigene Nachrichten im Chat sind hell statt orange, die Chat-Liste zeigt Ungelesenes nur fett. Auf der
   Startseite stehen sofort die Termine; Integrationen folgen darunter unter „Vom Verein“ als aufklappbare Zeilen, der
   Hinweis zu den Gruppen als leise Textzeile.
+- **„Minimalistisch“ am Desktop:** Der Kalender startet auch am Desktop in der Liste. Die Woche zeigt Termine als
+  Flächen in der Gruppenfarbe ohne Kästen und ohne „+“ je Tag, daneben nur das Monatsblatt; der Monat zeigt kleine
+  Farbbalken statt Kästen. Offene Umfragen stehen als eine aufklappbare Zeile unter den Tagen. Symbole, Kennzahlen,
+  gewählte Menüpunkte und Karten in der Verwaltung, der Suche und im Profil sind dunkel statt in der Vereinsfarbe,
+  Marken wie „Admin“ leiser Text; Protokoll und Meldungen stehen als flache Zeilen, Teilnehmende zeigen nur
+  Abweichungen von „Dabei“.
+- **„Minimalistisch“, letzte Farbreste:** Fokusrahmen, Textknöpfe und Auswahl in Umfragen sind dunkel, die Reiter einer
+  Gruppe ebenso; Senden ohne Text ist grau. Im Formular „Neuer Termin“ sind die Überschriften kleiner und frühere
+  Termine flache Zeilen, die Übersicht der Verwaltung zeigt Zeilen statt Kacheln. Neben „Deine Antwort“ steht der
+  Status nur noch bei der Warteliste.
+- **„Minimalistisch“ mit weniger Kästen und Erklärtext:** Fokusrahmen nur noch bei Bedienung mit der Tastatur;
+  „Gast mitbringen“, „Beschreibung hinzufügen“, „Ältere Nachrichten laden“ und ähnliche Nebenaktionen als Textknöpfe;
+  Umfrage-Optionen, Entwürfe und Module als schlichte Zeilen; Erklärsätze, die schon ein Knopf sagt, entfallen.
 
 ### Behoben
-- **Schalter im Browser:** Eingeschaltete Schalter hatten im Browser einen türkisen Knopf statt eines weißen.
+- **Schalter im Browser:** Eingeschaltete Schalter (auch unter Verwaltung › Module) hatten im Browser einen türkisen
+  Knopf statt eines weißen.
 - **Kanal einer Gruppe bei wenig Höhe:** Am Handy quer und bei 200 % Zoom verdeckte die Karte der neuesten Neuigkeit den
   ganzen Chat; bei wenig Höhe entfällt sie, die Neuigkeit steht weiter unter „Neuigkeiten“ der Gruppe.
 

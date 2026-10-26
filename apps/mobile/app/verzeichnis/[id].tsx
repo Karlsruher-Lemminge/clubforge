@@ -11,6 +11,7 @@ import { Linking, View } from 'react-native';
 import { useAllTerms, useClubConfig, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useMyRudel, useProfile, useReportedTargets } from '../../src/data';
+import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
@@ -61,6 +62,7 @@ function Label({ children }: { children: string }) {
 export default function MemberProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
@@ -132,7 +134,8 @@ export default function MemberProfile() {
             </View>
           ) : null}
 
-          {dm ? <Button testID="profile-message" icon={MessageCircle} label={tr('directory.chatWith', { name: row.display_name })} onPress={() => void message()} /> : null}
+          {/* „Minimalistisch“: so breit wie der Text, nicht über die ganze Spalte */}
+          {dm ? <Button testID="profile-message" icon={MessageCircle} label={tr('directory.chatWith', { name: row.display_name })} onPress={() => void message()} style={calm ? { alignSelf: 'flex-start' } : undefined} /> : null}
 
           {rudel.length > 0 ? (
             <View testID="profile-rudel" style={{ gap: 8 }}>

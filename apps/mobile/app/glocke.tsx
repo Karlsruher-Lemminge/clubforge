@@ -84,7 +84,7 @@ export default function Bell() {
             <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontSize: FS.md - 1, color: t.muted }}>
               {unread ? tr('notify.bell.unreadCount', { count: unread }) : tr('notify.bell.allRead')}
             </Text>
-            <Button testID="notifications-read-all" kind="secondary" label={tr('notify.bell.markAll')} disabled={unread === 0} onPress={() => void markAllNotificationsRead(db, me)} />
+            <Button testID="notifications-read-all" kind={calm ? 'ghost' : 'secondary'} label={tr('notify.bell.markAll')} disabled={unread === 0} onPress={() => void markAllNotificationsRead(db, me)} />
           </View>
         ) : null}
         {!isLoading && data.length === 0 ? <EmptyState>{tr('notify.bell.empty', { events: E.other })}</EmptyState> : null}

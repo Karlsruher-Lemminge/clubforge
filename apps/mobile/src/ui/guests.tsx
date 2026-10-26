@@ -7,6 +7,7 @@ import { usePowerSync } from '@powersync/react';
 import { type ReactNode, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { useCalm } from '../display';
 import { type OccurrenceRow, useGuests } from '../data';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
@@ -45,6 +46,7 @@ export function PersonRow({ avatar, name, note, trailing, testID }: { avatar: Re
  */
 export function MyGuests({ o, aside }: { o: OccurrenceRow; aside?: ReactNode }) {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr } = useI18n();
   const db = usePowerSync();
   const me = useMe();
@@ -84,11 +86,13 @@ export function MyGuests({ o, aside }: { o: OccurrenceRow; aside?: ReactNode }) 
             onPress={() => setOpen(true)}
             style={({ pressed, ...st }) => [
               { minHeight: 44, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, alignItems: 'center', justifyContent: 'center' },
+              // „Minimalistisch“: Textknopf ohne Kasten
+              calm && { borderColor: 'transparent', paddingHorizontal: 4 },
               (st as { focused?: boolean }).focused && focusRing(t),
               pressed && { opacity: 0.8 },
             ]}
           >
-            <Text style={{ fontSize: FS.md - 1, color: t.text }}>{tr('guests.addShort')}</Text>
+            <Text style={{ fontSize: FS.md - 1, color: t.text, fontWeight: calm ? '700' : '400' }}>{tr('guests.addShort')}</Text>
           </Pressable>
         ) : (
           <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('guests.limit', { count: max })}</Text>

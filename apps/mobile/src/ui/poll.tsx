@@ -28,6 +28,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { useCalm } from '../display';
 import { useAllTerms } from '../club-config';
 import { type OpenPollRow, type PollOptionRow, type PollRow, type PollVoteRow, useOpenPolls, usePoll, usePollOptions, usePollVotes } from '../data';
 import { useErrorText, useI18n } from '../i18n';
@@ -35,9 +36,9 @@ import { runOnline } from '../online';
 import { useMe, useSession } from '../session';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
-import { Check, ListChecks } from './icons';
+import { Check, ChevronDown, ChevronUp, ListChecks } from './icons';
 import { Avatar, Button, Group, ListRow, Muted, readableOn, Row, Section, Tag, Text, TextInput } from './kit';
-import { focusRing, RADIUS, statusColor, statusDot, type Theme, useTheme } from './theme';
+import { focusRing, markInk, RADIUS, statusColor, statusDot, type Theme, useTheme } from './theme';
 
 const ANSWERS: PollAnswer[] = ['yes', 'maybe', 'no'];
 const ANSWER_STATUS: Record<PollAnswer, 'going' | 'maybe' | 'declined'> = { yes: 'going', maybe: 'maybe', no: 'declined' };
@@ -53,6 +54,7 @@ function countVotes(votes: PollVoteRow[]): PollCounts {
 /** `readOnly`: Abstimmen nicht (mehr) möglich, z. B. nach dem Aussteigen aus der Fahrt (der Server entscheidet). */
 export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnly?: boolean }) {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const errorText = useErrorText();
   const db = usePowerSync();
@@ -168,7 +170,7 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
         </Muted>
         {/* „Wieder öffnen“ erst, wenn der Server beendet hat (closed_at) */}
         {creator && phase !== 'closing' ? (
-          <Button testID={phase === 'closed' ? 'poll-reopen' : 'poll-close'} kind="secondary" label={phase === 'closed' ? tr('polls.reopen') : tr('polls.close')} disabled={busy} onPress={() => void toggleClosed()} />
+          <Button testID={phase === 'closed' ? 'poll-reopen' : 'poll-close'} kind={calm ? 'ghost' : 'secondary'} label={phase === 'closed' ? tr('polls.reopen') : tr('polls.close')} disabled={busy} onPress={() => void toggleClosed()} />
         ) : null}
       </Row>
       {error ? <Muted testID="poll-error" style={{ color: t.danger }}>{error}</Muted> : null}
@@ -201,6 +203,8 @@ function ChoiceOption({
   who: PollVoteRow[];
   onPick: (id: string) => void;
 }) {
+  // „Minimalistisch“: Optionen als Zeilen ohne Rahmen, gewählt leise hinterlegt
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const pct = shown && voters > 0 ? Math.round((100 * count) / voters) : 0;
   const votesLabel = shown ? tr('polls.optionVotes', { label: optionLabel(o, locale), count }) : optionLabel(o, locale);
@@ -215,6 +219,7 @@ function ChoiceOption({
       style={({ pressed, ...st }) => [
         styles.option,
         { borderColor: selected ? ring(t) : t.border, backgroundColor: selected ? t.surface2 : 'transparent' },
+        calm && { borderColor: 'transparent' },
         (st as { focused?: boolean }).focused && focusRing(t),
         pressed && { opacity: 0.8 },
       ]}
@@ -248,8 +253,8 @@ function ChoiceOption({
   );
 }
 
-/** Akzent für Ring, Haken und eigenen Balken: im Dunkeln der Akzent, im Hellen die Primärfarbe (wie Chip). */
-const ring = (t: Theme) => (t.dark ? t.accent : t.primary);
+/** Akzent für Ring, Haken und eigenen Balken (`markInk`: in „Minimalistisch“ die Textfarbe). */
+const ring = markInk;
 
 function SchedulingOption({
   o,
@@ -464,25 +469,47 @@ function where(p: OpenPollRow, tr: ReturnType<typeof useI18n>['t'], terms: AllTe
 }
 
 /** Startseite (F-HOME AK5): offene Umfragen, bei denen ich noch nicht abgestimmt habe. Ohne solche bleibt der Abschnitt weg. */
-export function OpenPolls() {
+export function OpenPolls({ line }: { line?: boolean }) {
+  const t = useTheme();
   const { data } = useOpenPolls();
   const { t: tr, locale } = useI18n();
   const terms = useAllTerms();
+  const [open, setOpen] = useState(false);
   if (!data.length) return null;
   const dl = dateLocale(locale);
+  const rows = (
+    <Group>
+      {data.map((p) => (
+        <ListRow
+          key={p.id}
+          testID={`open-poll-${p.id}`}
+          title={p.question}
+          subtitle={[p.kind === 'scheduling' ? tr('polls.scheduling') : null, where(p, tr, terms), p.deadline ? tr('polls.until', { day: fmtDay(p.deadline, dl), time: fmtTime(p.deadline, dl) }) : null].filter(Boolean).join(' · ')}
+          onPress={() => router.push(`/chats/${p.conversation_id}` as never)}
+        />
+      ))}
+    </Group>
+  );
+  // „Minimalistisch“: eine aufklappbare Zeile unter den Tagen statt eines Abschnitts über dem Kalender
+  if (line)
+    return (
+      <View testID="open-polls" style={{ maxWidth: 720, gap: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.divider, paddingBottom: open ? 12 : 0 }}>
+        <Pressable
+          testID="open-polls-toggle"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen((o) => !o)}
+          style={(s) => [styles.lineToggle, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
+        >
+          <Text style={{ flex: 1, fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('polls.openCount', { count: data.length })}</Text>
+          {open ? <ChevronUp size={18} color={t.muted} strokeWidth={2} /> : <ChevronDown size={18} color={t.muted} strokeWidth={2} />}
+        </Pressable>
+        {open ? rows : null}
+      </View>
+    );
   return (
     <Section title={tr('polls.open')} testID="open-polls">
-      <Group>
-        {data.map((p) => (
-          <ListRow
-            key={p.id}
-            testID={`open-poll-${p.id}`}
-            title={p.question}
-            subtitle={[p.kind === 'scheduling' ? tr('polls.scheduling') : null, where(p, tr, terms), p.deadline ? tr('polls.until', { day: fmtDay(p.deadline, dl), time: fmtTime(p.deadline, dl) }) : null].filter(Boolean).join(' · ')}
-            onPress={() => router.push(`/chats/${p.conversation_id}` as never)}
-          />
-        ))}
-      </Group>
+      {rows}
     </Section>
   );
 }
@@ -499,5 +526,6 @@ const styles = StyleSheet.create({
   matrixRow: { flexDirection: 'row', alignItems: 'center' },
   nameCell: { width: 110, paddingVertical: 4, paddingRight: 6 },
   cell: { width: 92, paddingVertical: 4, paddingHorizontal: 4, textAlign: 'center' },
+  lineToggle: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10 },
   input: { minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 10, fontSize: FS.md },
 });

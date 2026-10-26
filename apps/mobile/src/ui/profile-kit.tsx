@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
+import { useCalm } from '../display';
 import { FS } from './fonts';
 import { Check, ChevronRight, type IconType } from './icons';
 import { Text } from './kit';
@@ -16,9 +17,13 @@ type PressState = { pressed: boolean; focused?: boolean };
 /** Quadrat mit Symbol in der Akzentfarbe (Entwurf: 36 px auf der Fläche). */
 export function IconTile({ icon: Icon, size = 36, filled }: { icon: IconType; size?: number; filled?: boolean }) {
   const t = useTheme();
+  // „Minimalistisch“: Symbole in Textfarbe, die Vereinsfarbe bleibt der Hauptaktion
+  const calm = useCalm();
+  const bg = filled ? (calm ? t.text : t.primary) : t.surface;
+  const ink = filled ? (calm ? t.bg : t.onPrimary) : calm ? t.text : accentText(t);
   return (
-    <View style={[styles.tile, { width: size, height: size, backgroundColor: filled ? t.primary : t.surface }]}>
-      <Icon size={Math.round(size * 0.55)} color={filled ? t.onPrimary : accentText(t)} strokeWidth={2} />
+    <View style={[styles.tile, { width: size, height: size, backgroundColor: bg }]}>
+      <Icon size={Math.round(size * 0.55)} color={ink} strokeWidth={2} />
     </View>
   );
 }
