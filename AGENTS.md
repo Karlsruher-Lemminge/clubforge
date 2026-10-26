@@ -197,6 +197,13 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Allgemein (Härtung in `0029`): Keine DEFINER-Funktion in public darf PUBLIC oder einer anderen Rolle als Eigentümer,
   cf_api und cf_worker gehören; eine neue Migration mit DEFINER-Funktion entzieht PUBLIC selbst
   (`REVOKE EXECUTE … FROM PUBLIC`). `tests/test_definer_grants.py` prüft das für alle. PowerSync ruft keine Funktion auf.
+- Härtung in `0043`: DEFINER-Funktionen tragen `SET search_path = public, pg_temp` (Test prüft es). cf_api führt nur die
+  Positivliste `API_MAY_EXECUTE` in `test_definer_grants.py` aus; eine neue Funktion, die nur Trigger oder andere
+  DEFINER-Funktionen brauchen, entzieht cf_api das Recht in der Migration, Trigger-Funktionen auch cf_worker. `member`
+  hat für cf_api nur Spaltenrechte: neue Spalten brauchen `GRANT SELECT (spalte) ON member TO cf_api`; E-Mail,
+  `zitadel_sub`, Sperrgrund, `idp_email` und `external_id` liest die API nur über `cf_member_private()` (Person selbst,
+  Vereins-Admins). Schreib-Policies: UPDATE prüft `WITH CHECK` wie USING; neue Policies nie mit `WITH CHECK (true)`.
+  Meldungen liest per RLS nur, wer prüft; die meldende Person hat Stream `me` und `cf_my_report_info`.
 
 ### Vereinskonfiguration und Module (Migration `0023`)
 
