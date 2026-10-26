@@ -503,10 +503,20 @@ def one_member(owner, besides: UUID) -> UUID:
                          {"m": besides}).scalar_one()
 
 
+def join(owner, rid: UUID, who: UUID) -> None:
+    """Mitgliedschaft direkt anlegen (ohne Ereignis); `_cleanup` aus test_chats räumt das Rudel samt Mitgliedern ab."""
+    with owner.begin() as c:
+        if not c.execute(text("SELECT 1 FROM rudel_membership WHERE rudel_id = :r AND member_id = :m"),
+                         {"r": rid, "m": who}).first():
+            c.execute(text("INSERT INTO rudel_membership (id, rudel_id, member_id) VALUES (:i, :r, :m)"),
+                      {"i": uuid7(), "r": rid, "m": who})
+
+
 def test_only_if_unread_is_dropped_when_read(owner, member, rudel):
     """Erwähnung nach 24 h (F-NOT-01): Hat die Person die Unterhaltung inzwischen gelesen, geht keine Mail."""
     chan = channel_of(owner, rudel)
     mid = post(owner, chan, PERSONAS["mia"], "hallo")
+    join(owner, rudel, member)  # die Vorprüfung verlangt, dass die Person den Kanal noch lesen darf
     set_level(owner, chan, member, "all")
     unread = make_delivery(owner, member, "mail", rule_key="mention", message_id=mid, conversation_id=chan,
                            only_if_unread=True)
