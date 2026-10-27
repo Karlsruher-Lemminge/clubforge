@@ -123,6 +123,42 @@ def test_update_cannot_widen_the_audience(client, owner):
     assert r.status_code == 202, r.text
 
 
+def test_create_targets_only_own_groups(client, owner):
+    """F-EVT-07 AK4 (Entscheidung 2026-10-27): EVENT_CREATE in einem Ziel genügt, weitere Ziele nur, wenn die Person
+    dort Mitglied ist; Ziele, die schon dran sind, bleiben beim Bearbeiten erlaubt."""
+    with owner.connect() as c:
+        mine = c.execute(text("""SELECT r.id FROM rudel r JOIN rudel_membership m ON m.rudel_id = r.id
+                                 WHERE m.member_id = :m AND r.kind = 'normal' AND r.archived_at IS NULL
+                                   AND cf_has_capability(:m, r.id, 'EVENT_CREATE') ORDER BY r.id LIMIT 2"""),
+                         {"m": MIA}).scalars().all()
+        foreign = c.execute(text("""SELECT r.id FROM rudel r WHERE r.kind = 'normal' AND r.archived_at IS NULL
+                                      AND NOT EXISTS (SELECT 1 FROM rudel_membership m
+                                                      WHERE m.rudel_id = r.id AND m.member_id = :m)
+                                    ORDER BY r.visibility = 'private' DESC, r.id LIMIT 1"""), {"m": MIA}).scalar_one()
+    assert len(mine) == 2
+
+    def create(targets):
+        eid = uuid7()
+        EVENTS.append(eid)
+        return eid, cmd(client, MIA, "event.create", {
+            "id": str(eid), "title": "Pytest-Ziele", "local_start": "2031-05-07T19:30:00", "duration_min": 60,
+            "visibility": "rudel", "rudel_ids": [str(r) for r in targets]})
+
+    _, r = create([mine[0], foreign])
+    assert r.status_code == 403 and r.json()["code"] == "forbidden", r.text
+    eid, r = create(mine)
+    assert r.status_code == 202, r.text
+    # fremdes Ziel dazu: abgelehnt; als Admin angelegt, darf Mia es behalten und den Titel ändern
+    r = _update(client, owner, MIA, eid, _event_fields(owner, eid, rudel_ids=[str(x) for x in [*mine, foreign]]))
+    assert r.status_code == 403, r.text
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :r)"),
+                  {"i": uuid7(), "e": eid, "r": foreign})
+    r = _update(client, owner, MIA, eid, _event_fields(owner, eid, title="Pytest-Ziele umbenannt", rudel_ids=[
+        str(x) for x in [mine[0], foreign]]))
+    assert r.status_code == 202, r.text
+
+
 # ---------------------------------------------------------------- Wiederholungsregeln (D3)
 
 

@@ -221,14 +221,22 @@ def _all_members_rudel(conn: Connection) -> UUID:
     return conn.execute(text("SELECT id FROM rudel WHERE kind = 'all_members' LIMIT 1")).scalar_one()
 
 
-def can_create(conn: Connection, actor: UUID, f: EventFields) -> bool:
+def can_create(conn: Connection, actor: UUID, f: EventFields, existing: frozenset[UUID] = frozenset()) -> bool:
     if authz.db_is_club_admin(conn, actor):
         return True
     match f.visibility:
         case "club":
             return authz.db_has_capability(conn, actor, _all_members_rudel(conn), "EVENT_CREATE")
-        case "rudel":  # eine Capability in einem der Ziel-Rudel genügt (F-EVT-07 AK4)
-            return any(authz.db_has_capability(conn, actor, r, "EVENT_CREATE") for r in f.rudel_ids)
+        case "rudel":
+            # F-EVT-07 AK4: die Capability in einem Ziel-Rudel genügt, jedes weitere Ziel nur, wenn die Person dort
+            # Mitglied ist (Entscheidung 2026-10-27: keine Termine in fremde, auch private Rudel). Ziele, die beim
+            # Bearbeiten schon dran sind (`existing`), wurden beim Anlegen geprüft.
+            cap = {r for r in f.rudel_ids if authz.db_has_capability(conn, actor, r, "EVENT_CREATE")}
+            rest = [r for r in f.rudel_ids if r not in cap and r not in existing]
+            mine = set(conn.execute(text("""SELECT rudel_id FROM rudel_membership
+                                            WHERE member_id = :m AND rudel_id = ANY(:r)"""),
+                                    {"m": actor, "r": rest}).scalars()) if rest else set()
+            return bool(cap) and all(r in mine for r in rest)
         case _:  # privat: wer in irgendeinem eigenen Rudel Termine anlegen darf
             return bool(conn.execute(text("""SELECT 1 FROM rudel_membership rm
                                              WHERE rm.member_id = :m AND cf_has_capability(
@@ -480,7 +488,7 @@ def _check_audience_change(conn: Connection, actor: UUID, ev, f: EventFields) ->
         return
     if not can_change_visibility(conn, actor, ev):
         raise Problem(403, "forbidden", "Die Sichtbarkeit dürfen nur Ersteller:in und Admins ändern")
-    if not can_create(conn, actor, f):
+    if not can_create(conn, actor, f, frozenset(old_rudel)):
         raise Problem(403, "forbidden", "Für diese Zielgruppe darfst du keine Termine anlegen")
 
 
