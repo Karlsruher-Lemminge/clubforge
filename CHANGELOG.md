@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.6.0] - 2026-10-27
+
 ### Sicherheit
 - **Termine:** Wer einen Termin bearbeitet, braucht für eine weitere Zielgruppe (vereinsweit, andere Gruppen,
   Eingeladene) dieselben Rechte wie beim Anlegen; Verantwortliche ändern die Zielgruppe nicht mehr.
@@ -53,6 +55,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - Alle Dienste ohne zusätzliche Capabilities und mit `no-new-privileges`, Speichergrenzen für die großen Dienste.
 - Images per Digest gepinnt, Releases mit Provenienz, SBOM und cosign-Signatur; `install.sh`/`update.sh` prüfen sie, wenn
   cosign installiert ist. Das Laufzeit-Image enthält keine Testabhängigkeiten mehr (eigenes Ziel `test`).
+- **Beim Update:** Für die Zitadel-Konsole von außen `CONSOLE_ALLOW` in `deploy/.env` setzen (sonst gesperrt). Wer sich
+  gerade im Browser anmeldet, muss die Anmeldung einmal neu beginnen.
 
 ## [0.5.2] - 2026-10-26
 
@@ -833,7 +837,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.5.2...HEAD
+[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/cygnusb/clubforge/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/cygnusb/clubforge/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/cygnusb/clubforge/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/cygnusb/clubforge/compare/v0.4.2...v0.5.0
