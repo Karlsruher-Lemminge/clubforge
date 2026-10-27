@@ -119,7 +119,8 @@ def test_split_moves_event_audience(owner):
                               JOIN event e ON e.id = o.event_id AND e.deleted_at IS NULL
                               WHERE (SELECT count(*) FROM commitment x JOIN occurrence y ON y.id = x.occurrence_id
                                      WHERE y.event_id = o.event_id AND x.member_id = c.member_id) = 1
-                                -- sonst bleibt die Person zu Recht in der alten Serie (aud_always: Fahrten, Verantwortung)
+                                -- sonst bleibt die Person zu Recht in der alten Serie
+                                -- (aud_always: Fahrten, Verantwortung)
                                 AND NOT EXISTS (SELECT 1 FROM occurrence_responsible r JOIN occurrence y
                                                 ON y.id = r.occurrence_id
                                                 WHERE y.event_id = o.event_id AND r.member_id = c.member_id)
@@ -177,3 +178,38 @@ def test_new_tables_have_narrow_rights(owner):
         assert not has("cf_worker", "id_token_use", "SELECT") and not has("cf_powersync", "id_token_use", "SELECT")
         assert has("cf_worker", "event_dead_letter", "UPDATE")
         assert not has("cf_api", "event_dead_letter", "SELECT")
+
+
+def test_display_copies_hide_private_target_rudel(owner):
+    """0045: `rudel_ids` von Event und Neuigkeit nennt kein privates Rudel; die Zielgruppe bleibt vollständig."""
+    with owner.connect() as c:
+        tx = c.begin()
+        private = c.execute(text("SELECT id FROM rudel WHERE visibility = 'private' ORDER BY id LIMIT 1")).scalar_one()
+        ev = c.execute(text("""SELECT e.id FROM event e WHERE e.visibility = 'rudel' AND e.deleted_at IS NULL
+                                 AND NOT EXISTS (SELECT 1 FROM event_rudel x
+                                                 WHERE x.event_id = e.id AND x.rudel_id = :p)
+                                 AND EXISTS (SELECT 1 FROM event_rudel x JOIN rudel r ON r.id = x.rudel_id
+                                             WHERE x.event_id = e.id AND r.visibility <> 'private')
+                               ORDER BY e.id LIMIT 1"""), {"p": private}).scalar_one()
+        c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (gen_random_uuid(), :e, :p)"),
+                  {"e": ev, "p": private})
+        row = c.execute(text("SELECT rudel_ids, aud_rudel FROM event WHERE id = :e"), {"e": ev}).one()
+        assert str(private) in row.aud_rudel and str(private) not in row.rudel_ids and row.rudel_ids
+        # wird das Rudel offen, steht es auch in der Anzeige-Kopie
+        c.execute(text("UPDATE rudel SET visibility = 'open' WHERE id = :p"), {"p": private})
+        assert str(private) in c.execute(text("SELECT rudel_ids FROM event WHERE id = :e"), {"e": ev}).scalar()
+        c.execute(text("UPDATE rudel SET visibility = 'private' WHERE id = :p"), {"p": private})
+
+        post = c.execute(text("""SELECT id FROM news_post WHERE audience = 'rudel' AND published
+                                 ORDER BY id LIMIT 1""")).scalar_one()
+        c.execute(text("INSERT INTO news_post_rudel (id, news_post_id, rudel_id) VALUES (gen_random_uuid(), :n, :p)"),
+                  {"n": post, "p": private})
+        row = c.execute(text("SELECT rudel_ids, aud_rudel FROM news_post WHERE id = :n"), {"n": post}).one()
+        assert str(private) in row.aud_rudel and str(private) not in row.rudel_ids
+        assert c.execute(text("SELECT bool_and(published) FROM news_post_rudel WHERE news_post_id = :n"),
+                         {"n": post}).scalar()
+        # Entwurf: Verknüpfungen nicht auf den Geräten der Rudel
+        c.execute(text("UPDATE news_post SET published = false, published_at = NULL WHERE id = :n"), {"n": post})
+        assert not c.execute(text("SELECT bool_or(published) FROM news_post_rudel WHERE news_post_id = :n"),
+                             {"n": post}).scalar()
+        tx.rollback()

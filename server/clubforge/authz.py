@@ -609,8 +609,12 @@ class Visibility:
                                 and r["member_sanction"][i]["lifted_at"] is None},
             "club_rules": vis["club_rules"],
             "rules_acceptance": vis["rules_acceptance"],
-            # Neuigkeiten ohne Fenster; die Ziel-Rudel nur als Anzeige-Kopie news_post.rudel_ids
+            # Neuigkeiten ohne Fenster; die Ziel-Rudel als Anzeige-Kopie news_post.rudel_ids (ohne private, 0045)
             "news_post": vis["news_post"],
+            # Ziel-Verknüpfungen nur mit eigenen Rudeln, bei Neuigkeiten erst veröffentlicht (Stream rudel_mine)
+            "event_rudel": {i for i, x in r["event_rudel"].items() if x["rudel_id"] in self.memberships[m]},
+            "news_post_rudel": {i for i, x in r["news_post_rudel"].items() if x["rudel_id"] in self.memberships[m]
+                                and r["news_post"][x["news_post_id"]]["published"]},
             "news_reaction": vis["news_reaction"],
             # Erweiterungsdaten wie ihr Besitzer: an Einzelterminen nur mit dem Termin (Fenster, eigene Zusage)
             "extension_record": {i for i in vis["extension_record"]

@@ -2,6 +2,7 @@
 import { addAttachments } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 
 import { useI18n } from '../../../src/i18n';
 import { parseRudelIds, useNewsPost } from '../../../src/news';
@@ -18,6 +19,19 @@ export default function NewsEdit() {
   const me = useMe();
   const { post, isLoading } = useNewsPost(id);
   const intent = useIntent();
+  // Ziele vom Server: Auf dem Gerät fehlen private Ziel-Rudel, in denen ich nicht bin, und die eines Entwurfs (0045);
+  // Speichern ginge ohne sie verloren. Ohne Netz bleibt die lokale Liste (Speichern braucht ohnehin Netz).
+  const [targets, setTargets] = useState<string[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    auth
+      .apiGet<{ rudel_ids: string[] }>(`/api/v1/news/${encodeURIComponent(id)}`)
+      .then((r) => live && setTargets(r.rudel_ids))
+      .catch(() => live && setTargets([]));
+    return () => {
+      live = false;
+    };
+  }, [auth, id]);
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/neuigkeiten/${id}`));
   if (!post || post.moderated_at)
     return (
@@ -31,13 +45,19 @@ export default function NewsEdit() {
         )}
       </DetailScreen>
     );
+  if (targets === null)
+    return (
+      <DetailScreen testID="news-edit-page" title={tr('news.editTitle')} back={`/neuigkeiten/${id}`}>
+        <Loading />
+      </DetailScreen>
+    );
   const published = post.published === 1;
   const scheduled = splitIso(post.publish_at);
   const initial: NewsValues = {
     title: post.title,
     body: post.body,
     audience: post.audience,
-    rudel_ids: parseRudelIds(post.rudel_ids),
+    rudel_ids: [...new Set([...parseRudelIds(post.rudel_ids), ...(targets ?? [])])],
     pinned: splitIso(post.pinned_until).date,
     important: post.important === 1,
     comments_enabled: post.comments_enabled === 1,

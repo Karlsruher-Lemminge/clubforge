@@ -24,8 +24,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Uploads:** Speicherobergrenze je Person (2 GB) und Begrenzung abgelehnter Uploads; bei Last kommt „Gerade werden
   viele Dateien verarbeitet“. Logos werden neu kodiert, SVG-Prüfung strenger. Die PDF-Vorschau folgt keinen Verweisen
   aus der Sandbox.
+- **Private Gruppen:** Termine und Neuigkeiten verraten die Kennung privater Ziel-Gruppen nur noch deren Mitgliedern.
 
 ### Geändert
+- **Gruppen-Direktnachrichten:** Wer neu hinzukommt, sieht die bisherigen Nachrichten nicht mehr. Die Verwaltung kann
+  das unter „Standardwerte“ wieder einschalten; es gilt für alle, die ab dann hinzukommen. Wer eine Unterhaltung
+  verlässt, verliert wie bisher alle Nachrichten auf dem Gerät.
 - Wiederholungen, die nie einen Termin ergeben, und Termine außerhalb 1970–2100 werden abgelehnt.
 - Terminfindung: Ja-Stimmen werden nur für die Zeit der gewählten Option als Zusage übernommen.
 - Reaktionen sind nur noch Emojis.

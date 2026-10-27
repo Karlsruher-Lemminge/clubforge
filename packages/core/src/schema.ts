@@ -123,7 +123,7 @@ const event = new Table({
   place_id: column.text,
   /** JSON-Array der Verantwortlichen (nur Anzeige; Rechte prüft der Server) */
   responsible_ids: column.text,
-  /** JSON-Array der Ziel-Rudel (nur bei Sichtbarkeit „rudel“, sonst []); Anzeige-Kopie von event_rudel */
+  /** JSON-Array der nicht privaten Ziel-Rudel (nur bei Sichtbarkeit „rudel“, sonst []); private über `event_rudel` */
   rudel_ids: column.text,
   created_by: column.text,
   /** Gäste erlaubt; höchstens so viele pro Zusage (F-RSVP-04) */
@@ -132,6 +132,10 @@ const event = new Table({
 });
 
 const event_responsible = new Table({ event_id: column.text, member_id: column.text }, { indexes: { ev: ['event_id'] } });
+
+/** Ziel-Rudel von Events und Neuigkeiten, nur für eigene Rudel (Migration 0045); gelesen über `eventTargets`/`newsTargets` */
+const event_rudel = new Table({ event_id: column.text, rudel_id: column.text }, { indexes: { ev: ['event_id'] } });
+const news_post_rudel = new Table({ news_post_id: column.text, rudel_id: column.text }, { indexes: { post: ['news_post_id'] } });
 
 const occurrence = new Table(
   {
@@ -384,7 +388,8 @@ const rules_acceptance = new Table({ member_id: column.text, rules_version: colu
 
 /**
  * Neuigkeiten (F-NEWS): veröffentlichte meiner Zielgruppen und die eigenen (auch Entwürfe: published = 0, geplant mit
- * publish_at). rudel_ids: JSON-Array der Ziel-Rudel (Anzeige-Kopie), body: Markdown-light.
+ * publish_at). rudel_ids: JSON-Array der nicht privaten Ziel-Rudel (Anzeige-Kopie, private über `news_post_rudel`),
+ * body: Markdown-light.
  */
 const news_post = new Table(
   {
@@ -531,6 +536,8 @@ export const AppSchema = new Schema({
   rudel_capability_grant,
   event,
   event_responsible,
+  event_rudel,
+  news_post_rudel,
   occurrence,
   occurrence_stats,
   commitment,

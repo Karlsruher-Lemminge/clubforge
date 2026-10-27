@@ -3,6 +3,7 @@
  * Person selbst angelegt hat. Ihre Daten liegen schon auf dem Gerät (Stream der Termine); ohne eigene Events gibt es
  * keine Vorlagen. Private Events fehlen bewusst: Die Eingeladenen kennt das Gerät nicht (nur über REST).
  */
+import { eventTargets } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useMemo, useState } from 'react';
 
@@ -42,7 +43,7 @@ export interface EventTemplate {
 const Q_MY_EVENT_TEMPLATES = `
   SELECT e.id, e.title, e.description, e.location, e.place_id, e.local_start, e.duration_min, e.rrule, e.visibility,
          e.participants_visibility, e.capacity, e.min_participants, e.waitlist, e.allow_maybe, e.rsvp_deadline_min,
-         e.color, e.rudel_ids, e.responsible_ids, e.allow_guests, e.max_guests,
+         e.color, (SELECT json_group_array(value) FROM ${eventTargets('e')}) AS rudel_ids, e.responsible_ids, e.allow_guests, e.max_guests,
          l.start_at AS last_at, s.going, s.guests, coalesce(l.capacity_override, e.capacity) AS last_capacity,
          (SELECT min(n.start_at) FROM occurrence n WHERE n.event_id = e.id AND n.start_at > ?2) AS next_at
   FROM event e

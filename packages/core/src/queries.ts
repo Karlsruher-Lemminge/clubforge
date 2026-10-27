@@ -4,11 +4,21 @@
  */
 
 /**
+ * Ziel-Rudel eines Events bzw. einer Neuigkeit als Tabelle mit Spalte `value`: die nicht privaten aus der Anzeige-Kopie
+ * `rudel_ids`, die privaten aus den Verknüpfungen, die nur Mitglieder des Rudels bekommen (Migration 0045). So sieht
+ * niemand die ID eines privaten Rudels, in dem sie oder er nicht ist.
+ */
+export const eventTargets = (e: string) =>
+  `(SELECT value FROM json_each(coalesce(${e}.rudel_ids, '[]')) UNION SELECT rudel_id FROM event_rudel WHERE event_id = ${e}.id)`;
+export const newsTargets = (n: string) =>
+  `(SELECT value FROM json_each(coalesce(${n}.rudel_ids, '[]')) UNION SELECT rudel_id FROM news_post_rudel WHERE news_post_id = ${n}.id)`;
+
+/**
  * Ziel-Rudel/-Gruppen eines Termins als JSON `[{id, name, color}]` für den Chip. Nur Rudel, die die Person selbst
  * synchronisiert hat (sie sieht den Termin ja als Mitglied); sonst fehlt der Eintrag.
  */
 const EVENT_GROUPS = `(SELECT json_group_array(json_object('id', r.id, 'name', r.name, 'color', r.color))
-          FROM json_each(coalesce(e.rudel_ids, '[]')) j JOIN rudel r ON r.id = j.value) AS groups`;
+          FROM ${eventTargets('e')} j JOIN rudel r ON r.id = j.value) AS groups`;
 
 /**
  * Mitfahrten eines Termins in Kurzform (F-RIDE-02 AK5/AK6): aktive Fahrten, freie Plätze, Mitfahrende der eigenen
@@ -106,7 +116,7 @@ export const Q_OCCURRENCE = `
          -- Hinweis für den Bearbeiten-Knopf; die verbindliche Prüfung macht der Server (GET /events/{id}: can_edit)
          (e.created_by = ?2 OR coalesce((SELECT is_club_admin FROM member WHERE id = ?2), 0)
           -- Admin eines Ziel-Rudels des Events (wie _is_target_rudel_admin auf dem Server), nicht irgendeines Rudels
-          OR EXISTS (SELECT 1 FROM json_each(coalesce(e.rudel_ids, '[]')) j JOIN rudel_membership rm ON rm.rudel_id = j.value
+          OR EXISTS (SELECT 1 FROM ${eventTargets('e')} j JOIN rudel_membership rm ON rm.rudel_id = j.value
                      WHERE rm.member_id = ?2 AND rm.role = 'admin'))
            AS may_edit,
          ${EVENT_GROUPS}, ${RIDE_SUMMARY('?2')}
@@ -314,7 +324,7 @@ export const Q_CONVERSATION = `
            WHEN 'event' THEN (ev.created_by = ?2 OR coalesce((SELECT is_club_admin FROM member WHERE id = ?2), 0)
               OR EXISTS (SELECT 1 FROM event_responsible er WHERE er.event_id = ev.id AND er.member_id = ?2)
               OR EXISTS (SELECT 1 FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)
-              OR EXISTS (SELECT 1 FROM json_each(coalesce(ev.rudel_ids, '[]')) j JOIN rudel_membership x ON x.rudel_id = j.value
+              OR EXISTS (SELECT 1 FROM ${eventTargets('ev')} j JOIN rudel_membership x ON x.rudel_id = j.value
                          WHERE x.member_id = ?2 AND x.role = 'admin'))
            WHEN 'ride' THEN coalesce(rd.driver_id = ?2, 0)
            ELSE coalesce(rm.role = 'admin', 0)
@@ -570,10 +580,10 @@ export const Q_MY_SANCTIONS = `SELECT id, kind, rudel_id, until, reason, created
 
 // ---------------------------------------------------------------- Neuigkeiten (F-NEWS)
 
-const NEWS_COLUMNS = `n.id, n.title, n.body, n.audience, n.rudel_ids, n.pinned_until, n.important, n.comments_enabled, n.publish_at,
+const NEWS_COLUMNS = `n.id, n.title, n.body, n.audience, (SELECT json_group_array(value) FROM ${newsTargets('n')}) AS rudel_ids, n.pinned_until, n.important, n.comments_enabled, n.publish_at,
   n.published, n.published_at, n.author_id, n.edited_at, n.moderated_at, n.created_at, a.display_name AS author_name, a.avatar_color AS author_color,
   (n.published = 1 AND n.pinned_until > ?2) AS pinned,
-  (SELECT group_concat(r.name, ', ') FROM json_each(n.rudel_ids) j JOIN rudel r ON r.id = j.value) AS rudel_names,
+  (SELECT group_concat(r.name, ', ') FROM ${newsTargets('n')} j JOIN rudel r ON r.id = j.value) AS rudel_names,
   (SELECT count(*) FROM news_reaction x WHERE x.news_post_id = n.id) AS reaction_count,
   (SELECT count(*) FROM message m JOIN conversation c ON c.id = m.conversation_id
      WHERE c.kind = 'news' AND c.news_post_id = n.id AND m.deleted_at IS NULL AND m.system_type IS NULL) AS comment_count`;
@@ -594,7 +604,7 @@ export const Q_NEWS_HOME = `
 export const Q_NEWS_FEED = `
   SELECT ${NEWS_COLUMNS}
   FROM news_post n LEFT JOIN member a ON a.id = n.author_id
-  WHERE n.published = 1 AND (?3 = '' OR EXISTS (SELECT 1 FROM json_each(n.rudel_ids) j WHERE j.value = ?3))
+  WHERE n.published = 1 AND (?3 = '' OR EXISTS (SELECT 1 FROM ${newsTargets('n')} j WHERE j.value = ?3))
   ORDER BY pinned DESC, n.published_at DESC
   LIMIT 200`;
 
@@ -607,8 +617,8 @@ export const Q_NEWS_DRAFTS = `
 
 /** Rudel, die im Feed als Filter taugen: meine, an die es Neuigkeiten gibt. */
 export const Q_NEWS_FILTER_RUDEL = `
-  SELECT DISTINCT r.id, r.name FROM news_post n, json_each(n.rudel_ids) j JOIN rudel r ON r.id = j.value
-  WHERE n.published = 1 ORDER BY r.name`;
+  SELECT r.id, r.name FROM rudel r
+  WHERE EXISTS (SELECT 1 FROM news_post n WHERE n.published = 1 AND r.id IN ${newsTargets('n')}) ORDER BY r.name`;
 
 /** Eine Neuigkeit; ?1 = ID, ?2 = jetzt, ?3 = ich. */
 export const Q_NEWS_POST = `
@@ -643,7 +653,7 @@ export const Q_MAY_SEND_IMPORTANT = `
 export const Q_CAN_EXPORT_PARTICIPANTS = `
   SELECT ((SELECT count(*) FROM event_responsible er WHERE er.event_id = o.event_id AND er.member_id = ?2)
           + (SELECT count(*) FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)
-          + (SELECT count(*) FROM json_each(coalesce(e.rudel_ids, '[]')) r
+          + (SELECT count(*) FROM ${eventTargets('e')} r
                JOIN rudel_membership rm ON rm.rudel_id = r.value AND rm.member_id = ?2 AND rm.role = 'admin'
              WHERE e.participants_visibility <> 'responsible')) > 0 AS may_export
   FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = ?1`;
@@ -766,7 +776,7 @@ export const Q_LOCAL_SEARCH_OCCURRENCES = `
   WHERE ${ALL_WORDS("coalesce(o.title_override, e.title, '') || ' ' || coalesce(o.description_override, e.description, '') || ' ' || coalesce(o.location_override, e.location, '')")}
     AND ${RANGE('o.start_at')}
     AND (?4 IS NULL OR e.created_by = ?4 OR EXISTS (SELECT 1 FROM json_each(coalesce(e.responsible_ids, '[]')) r WHERE r.value = ?4))
-    AND (?5 IS NULL OR EXISTS (SELECT 1 FROM json_each(coalesce(e.rudel_ids, '[]')) g WHERE g.value = ?5))
+    AND (?5 IS NULL OR EXISTS (SELECT 1 FROM ${eventTargets('e')} g WHERE g.value = ?5))
   ORDER BY o.end_at < ?6, CASE WHEN o.end_at >= ?6 THEN o.start_at END, o.start_at DESC
   LIMIT 300`;
 
@@ -791,7 +801,7 @@ export const Q_LOCAL_SEARCH_NEWS = `
     AND ${ALL_WORDS("coalesce(n.title, '') || ' ' || coalesce(n.body, '')")}
     AND ${RANGE('n.published_at')}
     AND (?4 IS NULL OR n.author_id = ?4)
-    AND (?5 IS NULL OR EXISTS (SELECT 1 FROM json_each(coalesce(n.rudel_ids, '[]')) g WHERE g.value = ?5))
+    AND (?5 IS NULL OR EXISTS (SELECT 1 FROM ${newsTargets('n')} g WHERE g.value = ?5))
   ORDER BY n.published_at DESC
   LIMIT 30`;
 

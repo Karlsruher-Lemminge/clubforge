@@ -91,10 +91,15 @@ streams:
     priority: 1
     query: SELECT * FROM rudel WHERE visibility != 'private' AND auth.user_id() IN me_ok
 
+  # Dazu die Ziel-Verknüpfungen von Events und veröffentlichten Neuigkeiten mit meinen Rudeln (Migration 0045): Die
+  # Anzeige-Kopien rudel_ids nennen keine privaten Rudel, die eigenen kommen nur von hier
   rudel_mine:
     auto_subscribe: true
     priority: 1
-    query: SELECT * FROM rudel WHERE id IN my_rudel AND auth.user_id() IN me_ok
+    queries:
+      - SELECT * FROM rudel WHERE id IN my_rudel AND auth.user_id() IN me_ok
+      - SELECT id, event_id, rudel_id FROM event_rudel WHERE rudel_id IN my_rudel AND auth.user_id() IN me_ok
+      - SELECT id, news_post_id, rudel_id FROM news_post_rudel WHERE rudel_id IN my_rudel AND published = true AND auth.user_id() IN me_ok
 
   # Terminvorschau (Migration 0032): Titel und Zeit von Terminen der Gruppen, die sie eingeschaltet haben, heute bis
   # +90 Tage. Ein gemeinsamer Bucket für alle; eigene Gruppen blendet die App aus (ihre echten Termine hat sie ohnehin).

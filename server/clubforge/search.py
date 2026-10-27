@@ -188,7 +188,8 @@ _BY = {"event": "(x.created_by = :author OR x.responsible_ids @> jsonb_build_arr
        "message": "x.author_id = :author", "news": "x.author_id = :author", "ride": "x.driver_id = :author",
        "file": "x.created_by = :author"}
 _IN = "jsonb_build_array(CAST(:rudel AS text))"
-_GROUP = {"event": f"x.rudel_ids @> {_IN}", "news": f"x.rudel_ids @> {_IN}", "ride": f"x.aud_rudel @> {_IN}",
+# Zielgruppe statt Anzeige-Kopie: rudel_ids nennt keine privaten Rudel (0045)
+_GROUP = {"event": f"x.aud_rudel @> {_IN}", "news": f"x.aud_rudel @> {_IN}", "ride": f"x.aud_rudel @> {_IN}",
           "message": f"(x.rudel_id = CAST(:rudel AS uuid) OR x.aud_rudel @> {_IN})",
           "file": f"(x.rudel_id = CAST(:rudel AS uuid) OR x.aud_rudel @> {_IN})"}
 

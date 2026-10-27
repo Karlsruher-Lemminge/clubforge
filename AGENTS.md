@@ -152,8 +152,10 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 
 - `news_post` trägt `aud_club`/`aud_rudel` (Trigger `cf_refresh_news_row`) nur, solange veröffentlicht; Entwürfe gehen über
   `author_id` nur an die verfassende Person. Veröffentlicht wird über die Spalte `published` (Command oder
-  `news.publish_due` im Worker), nie über `now()` im Stream. `rudel_ids` ist die Anzeige-Kopie der Ziel-Rudel; sie
-  verrät auch IDs privater Ziel-Rudel (nicht deren Namen), bewusst hingenommen wie bei `event.rudel_ids`.
+  `news.publish_due` im Worker), nie über `now()` im Stream. `rudel_ids` ist die Anzeige-Kopie der nicht privaten
+  Ziel-Rudel, wie `event.rudel_ids` (Migration `0045`); private Ziele bekommen nur ihre Mitglieder über `event_rudel` bzw.
+  `news_post_rudel` (Stream `rudel_mine`, Neuigkeiten erst veröffentlicht). Die App liest Ziele nur über
+  `eventTargets`/`newsTargets` (core), nie `rudel_ids` allein; Bearbeiten lädt die Ziele über REST.
 - `publish_due` prüft die Rechte beim Veröffentlichen erneut (aktiv, `NEWS_POST`, bei „Wichtig“ die Vereinsrolle); fehlen
   sie, bleibt die Neuigkeit Entwurf und die Glocke meldet es (`news_not_published`). Nach dem Veröffentlichen ist die
   Zielgruppe fest (`audience_locked`). Zustellungen zu gelöschten Neuigkeiten verwirft `delivery._precheck`, die
