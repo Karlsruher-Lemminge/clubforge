@@ -29,7 +29,7 @@ from .outbox import emit
 from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
-              "search", "legal"]
+              "search", "legal", "chats"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -253,10 +253,15 @@ class Search(_Strict):
     semantic: bool | None = None
 
 
+class Chats(_Strict):
+    # Gruppen-DM: Wer hinzukommt, sieht die bisherigen Nachrichten (Migration 0044; Standard nein, None = Standard)
+    dm_history_for_new: bool | None = None
+
+
 CATALOG: dict[str, type[BaseModel]] = {
     "terms": Terms, "brand": Brand, "modules": Modules, "profile": Profile, "info_pages": InfoPages,
     "menu_links": MenuLinks, "event_defaults": EventDefaults, "notify_defaults": NotifyDefaults, "search": Search,
-    "legal": Legal,
+    "legal": Legal, "chats": Chats,
 }
 
 

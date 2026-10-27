@@ -7,6 +7,7 @@ import {
   addParticipants,
   archiveForMe,
   blockMember,
+  dmHistoryForNew,
   fmtTerms,
   leaveConversation,
   type NotifyLevelChoice,
@@ -23,7 +24,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useContext, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
-import { useAllTerms } from '../../src/club-config';
+import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type ConversationRow, useConversation, useMemberNames, useMemberSearch, useMyBlocks, useRudel } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
@@ -443,6 +444,7 @@ function People({ conversationId, people, me, canAdd }: { conversationId: string
   const names = useMemberNames(people);
   const [search, setSearch] = useState('');
   const found = useMemberSearch(search.trim());
+  const sharesHistory = dmHistoryForNew(useClubConfig());
   return (
     <View testID="chat-people-panel" style={{ gap: 0 }}>
       {names.data.map((n) => {
@@ -491,6 +493,7 @@ function People({ conversationId, people, me, canAdd }: { conversationId: string
               style={{ flex: 1, minWidth: 0, minHeight: 44, color: t.text, fontSize: FS.md }}
             />
           </View>
+          <Muted testID="people-history">{tr(sharesHistory ? 'chat.peoplePanel.historyShared' : 'chat.peoplePanel.historyHidden')}</Muted>
           {search.trim().length >= 2
             ? found.data
                 .filter((m) => !people.includes(m.id) && !m.blocked)

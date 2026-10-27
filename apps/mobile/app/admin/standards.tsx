@@ -2,7 +2,7 @@
  * Verwaltung › Standardwerte (SPEC-plattform § 4.2): Vorbelegung neuer Termine und die Standardkanäle der
  * Benachrichtigungen für diesen Verein. Was eine Person selbst eingestellt hat, geht weiter vor.
  */
-import { type Channels, eventDefaultsOf, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS } from '@clubforge/core';
+import { type Channels, dmHistoryForNew, eventDefaultsOf, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS } from '@clubforge/core';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -147,6 +147,16 @@ export default function AdminDefaults() {
             <Button kind="secondary" label={tr('admin.defaults.reset')} disabled={a.busy} onPress={() => void a.run('config.unset', { key: 'notify_defaults' }, tr('admin.defaults.resetDone'))} />
           </SaveBar>
         </View>
+      </Section>
+
+      <Section title={tr('admin.defaults.chats')} testID="chat-defaults">
+        <SwitchRow
+          testID="def-dm-history"
+          label={tr('admin.defaults.dmHistory')}
+          help={tr('admin.defaults.dmHistoryHelp')}
+          value={dmHistoryForNew(cfg)}
+          onChange={(on) => void a.save('chats', { dm_history_for_new: on }, on ? tr('admin.defaults.dmHistoryOn') : tr('admin.defaults.dmHistoryOff'))}
+        />
       </Section>
     </AdminPage>
   );

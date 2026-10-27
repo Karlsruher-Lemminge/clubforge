@@ -139,7 +139,9 @@
     "title": "People, {count} of {max}",
     "youLabel": "You",
     "profileOf": "Profile of {name}",
-    "leaveHint": "You will no longer see new messages. You can only come back if someone adds you again."
+    "leaveHint": "You will no longer see new messages. You can only come back if someone adds you again.",
+    "historyHidden": "People you add won’t see the earlier messages.",
+    "historyShared": "People you add will also see the earlier messages."
   },
   "loadingChannel": "Loading {channel} …",
   "blocked": {

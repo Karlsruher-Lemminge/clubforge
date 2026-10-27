@@ -645,7 +645,12 @@
     "hint": "Highlighted means on. Applies to everyone who has not set the rule themselves.",
     "channelsSaved": "Default channels saved.",
     "reset": "Reset to the product default",
-    "resetDone": "Reset."
+    "resetDone": "Reset.",
+    "chats": "Group direct messages",
+    "dmHistory": "New people see the earlier messages",
+    "dmHistoryHelp": "Applies to people added to a group direct message from now on. Off: they only see messages from when they joined.",
+    "dmHistoryOn": "New people now see the earlier messages.",
+    "dmHistoryOff": "New people now only see messages from when they joined."
   },
   "gcal": {
     "subtitle": "Copy {events} into the club’s calendars automatically",

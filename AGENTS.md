@@ -362,6 +362,10 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   ausgestiegen ist, bekommt bei Umfragen aus seiner Zeit weiter neue Zahlen (`poll_result` trägt die Beteiligten der
   Nachricht), wie neue Reaktionen auf alte Nachrichten (`message_reaction`). Erinnerungen gehen nur an Personen, die die
   Umfrage sehen. `poll.vote` sperrt die Umfrage (`FOR UPDATE`), damit gleichzeitige Stimmen und Beenden richtig zählen.
+- Gruppen-DMs (Migration `0044`): Jede Nachricht trägt die Beteiligten beim Schreiben (wie im Fahrt-Chat). Wer verlässt,
+  verliert alle Nachrichten der DM auf dem Gerät; wer hinzukommt, sieht die bisherigen nur mit der Vereinseinstellung
+  `chats.dm_history_for_new` (Standard aus, `cf_dm_history_for_new`). Sie wirkt beim Hinzufügen, nicht rückwirkend.
+  Reaktionen folgen ihrer Nachricht, Umfragen und Anhänge über die Trigger der Nachricht.
 - Moderation (Migration `0021`): `report` geht nur an die meldende Person (Stream `me`, ohne Entscheidungsdetails und
   ohne `snapshot`); Warteschlange und Prüfansicht laufen über REST (`moderation.py`). Prüfende sehen gemeldete Inhalte, die
   sie sonst nicht sehen dürfen, **nur** über die DEFINER-Funktionen `cf_reported_message`/`cf_moderate_*`, die `cf_reviews`

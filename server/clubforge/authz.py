@@ -263,8 +263,9 @@ class Visibility:
         return False
 
     def message(self, m: UUID, mid: UUID) -> bool:
-        """Dazu die Beteiligten der Nachricht: im Fahrt-Chat die, die beim Schreiben dabei waren (F-RIDE-04 AK2);
-        bei Direktnachrichten dieselben wie die der Unterhaltung, sonst leer."""
+        """Dazu die Beteiligten der Nachricht: im Fahrt-Chat die, die beim Schreiben dabei waren (F-RIDE-04 AK2); bei
+        Direktnachrichten ebenso, ohne die, die verlassen haben (neue nur mit `chats.dm_history_for_new`, 0044), sonst
+        leer."""
         x = self.ds.rows["message"][mid]
         return self.conversation(m, x["conversation_id"]) and (
             not x["participant_ids"] or str(m) in [str(i) for i in x["participant_ids"]])

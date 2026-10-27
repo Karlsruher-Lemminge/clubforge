@@ -645,7 +645,12 @@
     "hint": "Hervorgehoben ist eingeschaltet. Gilt für alle, die die Regel nicht selbst eingestellt haben.",
     "channelsSaved": "Standardkanäle gespeichert.",
     "reset": "Auf Produktstandard zurücksetzen",
-    "resetDone": "Zurückgesetzt."
+    "resetDone": "Zurückgesetzt.",
+    "chats": "Gruppen-Direktnachrichten",
+    "dmHistory": "Neue Personen sehen den bisherigen Verlauf",
+    "dmHistoryHelp": "Gilt für Personen, die ab jetzt zu einer Gruppen-Direktnachricht hinzugefügt werden. Aus: Sie sehen nur Nachrichten ab ihrem Beitritt.",
+    "dmHistoryOn": "Neue Personen sehen jetzt den bisherigen Verlauf.",
+    "dmHistoryOff": "Neue Personen sehen jetzt nur Nachrichten ab ihrem Beitritt."
   },
   "gcal": {
     "subtitle": "{events} automatisch in die Kalender des Vereins übertragen",

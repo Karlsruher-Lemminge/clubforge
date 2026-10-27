@@ -133,9 +133,11 @@ export interface ClubConfig {
   /** `semantic: false` schaltet die semantische Suche ab (F-SRCH-02); sonst an, wenn der Server sie anbietet */
   search?: { synonyms?: string[][]; semantic?: boolean };
   legal?: Legal;
+  /** Gruppen-DM: `dm_history_for_new` zeigt Hinzukommenden die bisherigen Nachrichten (Standard: nein) */
+  chats?: { dm_history_for_new?: boolean };
 }
 export type ConfigKey = keyof ClubConfig;
-export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal'];
+export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats'];
 
 /** Zeilen aus `club_setting` (Wert als JSON-Text) zu einem Objekt; Unbekanntes und Kaputtes fällt weg. */
 export function parseClubConfig(rows: { key: string | null; value: string | null }[]): ClubConfig {
@@ -274,6 +276,9 @@ export function profileFieldsOf<F extends string>(cfg: ClubConfig, all: readonly
   const on = cfg.profile?.fields as string[] | undefined;
   return all.filter((f) => (!on || on.includes(f)) && (f !== 'disciplines' || disciplinesOf(cfg).length > 0));
 }
+
+/** Gruppen-DM: Sehen Hinzukommende die bisherigen Nachrichten? (Server: `cf_dm_history_for_new`, Standard nein) */
+export const dmHistoryForNew = (cfg: ClubConfig): boolean => cfg.chats?.dm_history_for_new === true;
 
 export const DEFAULT_EVENT = { rsvp_deadline_min: null as number | null, waitlist: true, allow_guests: false, reminder_min: 120 };
 

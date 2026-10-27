@@ -139,7 +139,9 @@
     "title": "Beteiligte, {count} von {max}",
     "youLabel": "Du",
     "profileOf": "Profil von {name}",
-    "leaveHint": "Du siehst danach keine neuen Nachrichten mehr. Zurück kommst du nur, wenn dich jemand wieder hinzufügt."
+    "leaveHint": "Du siehst danach keine neuen Nachrichten mehr. Zurück kommst du nur, wenn dich jemand wieder hinzufügt.",
+    "historyHidden": "Wer neu dazukommt, sieht die bisherigen Nachrichten nicht.",
+    "historyShared": "Wer neu dazukommt, sieht auch die bisherigen Nachrichten."
   },
   "loadingChannel": "{channel} wird geladen …",
   "blocked": {

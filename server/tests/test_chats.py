@@ -409,10 +409,13 @@ def test_group_dm_add_leave(client, owner):
     assert ok(
         cmd(client, MIA, "conversation.add_participants", {"conversation_id": str(cid), "member_ids": [str(TOM)]})
     )["duplicate"]
-    # Tom sieht den Verlauf (Nachrichten ziehen mit)
-    assert len(client.get(f"/api/v1/conversations/{cid}/messages", headers=auth(TOM)).json()["messages"]) == 1
+    # Standard: Tom sieht den bisherigen Verlauf nicht, neue Nachrichten schon (Migration 0044)
+    assert client.get(f"/api/v1/conversations/{cid}/messages", headers=auth(TOM)).json()["messages"] == []
     assert one(owner, "SELECT count(*) AS n FROM message WHERE conversation_id = :c AND participant_ids ? :t",
-               c=cid, t=str(TOM)).n == 1
+               c=cid, t=str(TOM)).n == 0
+    assert send(client, OLE, cid, "Hallo Tom")[1].status_code == 202
+    assert [m["body"] for m in client.get(f"/api/v1/conversations/{cid}/messages",
+                                          headers=auth(TOM)).json()["messages"]] == ["Hallo Tom"]
     # Blockiert Eva die Hinzufügende, darf sie sie nicht hinzufügen
     with owner.begin() as c:
         c.execute(text("INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (:i, :e, :m)"),
@@ -432,6 +435,49 @@ def test_group_dm_add_leave(client, owner):
     assert code(
         cmd(client, PIA, "conversation.add_participants", {"conversation_id": str(one_id), "member_ids": [str(OLE)]})
     ) == "not_a_group"
+
+
+@pytest.fixture
+def dm_history_on(client, owner):
+    """Vereinseinstellung „Neue Personen sehen den bisherigen Verlauf“ für einen Test an, danach wie vorher."""
+    before = one(owner, "SELECT value FROM club_setting WHERE key = 'chats'")
+    ok(cmd(client, ADA, "config.set", {"key": "chats", "value": {"dm_history_for_new": True}}))
+    yield
+    if before is None:
+        ok(cmd(client, ADA, "config.unset", {"key": "chats"}))
+    else:
+        ok(cmd(client, ADA, "config.set", {"key": "chats", "value": before.value}))
+
+
+def test_group_dm_shares_history_when_the_club_wants(client, owner, dm_history_on):
+    cid, r = new_dm(client, MIA, [OLE, PIA], "Mit Verlauf")
+    ok(r)
+    mid, r = send(client, PIA, cid, "Vorher")
+    ok(r)
+    ok(cmd(client, MIA, "reaction.set", {"message_id": str(mid), "emoji": "👍", "on": True}))
+    ok(cmd(client, MIA, "conversation.add_participants", {"conversation_id": str(cid), "member_ids": [str(TOM)]}))
+    assert [m["body"] for m in client.get(f"/api/v1/conversations/{cid}/messages",
+                                          headers=auth(TOM)).json()["messages"]] == ["Vorher"]
+    assert one(owner, "SELECT participant_ids ? :t AS ok FROM message_reaction WHERE message_id = :m",
+               m=mid, t=str(TOM)).ok
+    # Verlassen nimmt auch hier alle Nachrichten mit
+    ok(cmd(client, PIA, "conversation.leave", {"conversation_id": str(cid)}))
+    assert not one(owner, "SELECT participant_ids ? :p AS ok FROM message WHERE id = :m", m=mid, p=str(PIA)).ok
+
+
+def test_group_dm_without_history_keeps_reactions_with_the_message(client, owner):
+    cid, r = new_dm(client, MIA, [OLE, PIA], "Ohne Verlauf")
+    ok(r)
+    mid, r = send(client, PIA, cid, "Vorher")
+    ok(r)
+    ok(cmd(client, MIA, "conversation.add_participants", {"conversation_id": str(cid), "member_ids": [str(TOM)]}))
+    ok(cmd(client, OLE, "reaction.set", {"message_id": str(mid), "emoji": "👍", "on": True}))
+    row = one(owner, "SELECT participant_ids AS p FROM message_reaction WHERE message_id = :m", m=mid)
+    assert str(TOM) not in row.p and str(OLE) in row.p
+    # Wer verlässt, verliert auch die alten Nachrichten; die anderen behalten sie
+    ok(cmd(client, PIA, "conversation.leave", {"conversation_id": str(cid)}))
+    p = one(owner, "SELECT participant_ids AS p FROM message WHERE id = :m", m=mid).p
+    assert sorted(p) == sorted([str(MIA), str(OLE)])
 
 
 def test_group_dm_limit(client, owner):
