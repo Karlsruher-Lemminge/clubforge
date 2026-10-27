@@ -13,7 +13,7 @@ import json
 import os
 import threading
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID, uuid4
@@ -26,8 +26,9 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from sqlalchemy import text
 
-from clubforge import delivery, keys, push
+from clubforge import delivery, keys, mail, push
 from clubforge.config import settings
+from clubforge.errors import Problem
 from clubforge.ids import uuid7
 from clubforge.mail import build_mail, build_notice_mail, read_unsubscribe_token, unsubscribe_token
 from clubforge.notify_model import APP_BLOCKED_TAG
@@ -643,6 +644,33 @@ def test_unsubscribe_tokens(member):
             read_unsubscribe_token(t)
     assert read_unsubscribe_token(unsubscribe_token(member, "reaction"))[1] == "reaction"
     assert set(BY_KEY) >= {"mention", "occurrence_changed"}
+
+
+def test_unsubscribe_links_expire_after_13_months(member):
+    sent = date(2027, 1, 10)
+    tok = unsubscribe_token(member, "mention", today=sent)
+    assert read_unsubscribe_token(tok, today=sent + timedelta(days=mail.UNSUB_TTL_DAYS)) == (member, "mention")
+    with pytest.raises(Problem) as e:
+        read_unsubscribe_token(tok, today=sent + timedelta(days=mail.UNSUB_TTL_DAYS + 1))
+    assert e.value.status == 410 and e.value.code == "link_expired"
+    # Links ohne Datum (vor der Änderung verschickt) bis LEGACY_UNTIL
+    payload = f"{member}.mention".encode()
+    legacy = base64.urlsafe_b64encode(payload).decode().rstrip("=") + "." + mail._mac(payload)
+    assert read_unsubscribe_token(legacy, today=mail.LEGACY_UNTIL) == (member, "mention")
+    with pytest.raises(Problem):
+        read_unsubscribe_token(legacy, today=mail.LEGACY_UNTIL + timedelta(days=1))
+
+
+def test_unsubscribe_needs_an_active_member(client, owner, member):
+    tok = unsubscribe_token(member, "mention")
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET status = 'inactive' WHERE id = :m"), {"m": member})
+    try:
+        r = client.post(f"/api/v1/notifications/unsubscribe?t={tok}")
+        assert r.status_code == 400 and r.json()["code"] == "invalid_token"
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET status = 'active' WHERE id = :m"), {"m": member})
 
 
 def test_mail_arrives_with_working_one_click_unsubscribe(owner, client, member, email_of):

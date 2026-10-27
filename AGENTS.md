@@ -135,7 +135,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   `CF_PUSH_EXTRA_HOSTS`. Den Service Worker liefert `apps/mobile/public/sw.js` aus.
 - Mail (`mail.py`): SMTP über `CF_SMTP_*`, ohne Host wird nichts versendet. Im Testsystem ist das der Mailpit-Container
   (`docker compose --profile tools up -d mailpit`, `CF_SMTP_HOST=mailpit` in `deploy/.env`), nie ein echter Relay.
-  Jede Mail trägt `List-Unsubscribe` mit signiertem Token pro Person und Mailtyp (POST ohne Login).
+  Jede Mail trägt `List-Unsubscribe` mit signiertem Token pro Person, Mailtyp und Versandtag (POST ohne Login, gilt
+  13 Monate und nur für aktive Mitglieder).
 - Tests: `test_delivery.py` legt Aufträge eine Stunde in der Zukunft an und lässt den Job mit vorgegebener Uhr laufen;
   der Worker des Stacks fasst sie so nicht an. pytest und E2E nie gleichzeitig laufen lassen: beide ändern die
   Einstellungen derselben Testpersonen.

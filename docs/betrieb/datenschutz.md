@@ -207,8 +207,12 @@ Den Vereinsnamen nimmt die Seite aus der Marke (Verwaltung › Verein und Marke)
 **Auskunft.** Jedes Mitglied lädt seine Daten selbst herunter: Profil › Meine Daten herunterladen (ZIP mit JSON:
 Profil, Zusagen, eigene Nachrichten, Reaktionen, Stimmen, Mitfahrten, Neuigkeiten, Einstellungen, Geräte, eigene
 Meldungen, Erweiterungsdaten von Integrationen zur eigenen Person, Liste der hochgeladenen Dateien ohne deren Inhalt;
-die Dateien selbst öffnet man in der App). Höchstens drei Exporte in 24 Stunden, jeder 48 Stunden abrufbar. Stammdaten aus easyVerein gibt die
+die Dateien selbst öffnet man in der App). Höchstens drei Exporte in 24 Stunden, jeder 48 Stunden abrufbar. Der
+Download-Link gilt nur 10 Minuten; die App holt beim Tippen einen neuen. Stammdaten aus easyVerein gibt die
 Mitgliederverwaltung heraus.
+
+**Abmelde-Links in Mails** (`List-Unsubscribe`) gelten 13 Monate ab Versand und nur für aktive Mitglieder; danach
+verweist die Seite auf die Einstellungen in der App.
 
 **Konto und Daten löschen** (Pflicht für die App-Stores). Konten entstehen mit der Mitgliedschaft; die App erklärt das
 unter Profil › Konto und Daten löschen und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail,

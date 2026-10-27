@@ -4,8 +4,9 @@
   und Mail, Audit-Log), die sie in der Mitgliederverwaltung umsetzen; 30 Tage nach dem Austritt anonymisiert der
   Worker (lifecycle). Online über REST (Command-Katalog: `account.request_deletion` ohne Offline).
 - Datenexport: Die API legt einen Auftrag an und wartet kurz auf den Worker; kleine Exporte sind so sofort fertig,
-  große melden sich mit der Glocke. Der Download-Link ist signiert und 48 Stunden gültig, damit ihn auch die native
-  App im Browser öffnen kann. Höchstens ein laufender und drei Exporte in 24 Stunden.
+  große melden sich mit der Glocke. Der Export liegt 48 Stunden bereit. Der Download-Link ist signiert, damit ihn auch
+  die native App im Browser öffnen kann, und gilt 10 Minuten (die App holt beim Tippen einen neuen). Höchstens ein
+  laufender und drei Exporte in 24 Stunden.
 - /datenschutz und /konto-loeschen: öffentliche Seiten ohne Anmeldung (Google Play verlangt eine Webseite zur
   Kontolöschung), Inhalt aus der Vereinskonfiguration; hat der Verein eigene Seiten, leiten sie dorthin weiter.
 """
@@ -41,6 +42,7 @@ router = APIRouter()
 
 EXPORT_WAIT_S = 6.0
 EXPORTS_PER_DAY = 3
+LINK_TTL_S = 600  # Gültigkeit eines Download-Links (Review 2026-10, wie die URLs von Anhängen)
 
 
 def _admin(conn: Connection, p) -> None:
@@ -151,12 +153,19 @@ def admin_deletion_done(request_id: UUID, body: DoneIn, p: CurrentPrincipal) -> 
 # ---------------------------------------------------------------- Datenexport
 
 
-def _sign(export_id: UUID) -> str:
+def _mac(export_id: UUID, exp: int) -> str:
     if not settings.secret_key:
         raise RuntimeError("CF_SECRET_KEY fehlt")
     key = hashlib.sha256(b"clubforge-export|" + settings.secret_key.encode()).digest()
-    mac = hmac.new(key, str(export_id).encode(), hashlib.sha256).digest()
+    mac = hmac.new(key, f"{export_id}|{exp}".encode(), hashlib.sha256).digest()
     return base64.urlsafe_b64encode(mac).decode().rstrip("=")
+
+
+def _sign(export_id: UUID, now: float | None = None) -> str:
+    """Link-Token mit Ablauf: Der Export bleibt 48 Stunden liegen, ein Link gilt aber nur LINK_TTL lang. Die App holt
+    ihn beim Tippen frisch (`GET /me/export`); ein weitergeleiteter oder mitgeloggter Link ist danach wertlos."""
+    exp = int(now if now is not None else time.time()) + LINK_TTL_S
+    return f"{exp}.{_mac(export_id, exp)}"
 
 
 def _job_out(j) -> dict:
@@ -217,8 +226,13 @@ async def request_export(p: CurrentPrincipal) -> dict:
 
 @router.get("/api/v1/exports/{export_id}/download", include_in_schema=False)
 def download_export(export_id: UUID, token: str) -> Response:
-    if not hmac.compare_digest(token.encode(), _sign(export_id).encode()):  # Bytes: auch Nicht-ASCII ergibt 403
+    exp_raw, _, mac = token.partition(".")
+    exp = int(exp_raw) if exp_raw.isascii() and exp_raw.isdigit() and len(exp_raw) <= 12 else 0
+    if not exp or not hmac.compare_digest(mac.encode(), _mac(export_id, exp).encode()):  # Bytes: Nicht-ASCII → 403
         raise Problem(403, "invalid_token", "Der Link ist ungültig")
+    if exp < time.time():
+        raise Problem(410, "link_expired",
+                      "Der Link ist abgelaufen; bitte in der App erneut auf „Herunterladen“ tippen")
     with tx() as conn:
         f = conn.execute(text("SELECT member_id, data, created_at FROM cf_export_file(:id)"),
                          {"id": export_id}).one_or_none()

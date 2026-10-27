@@ -65,12 +65,21 @@ export default function MyData() {
       setBusy(false);
     }
   };
-  // Der Link ist relativ zur API des Vereins. Im Web lädt der Browser die Datei direkt (Anhang, die Seite bleibt),
-  // in der App öffnet ihn der System-Browser.
-  const download = (j: ExportJob) => {
-    const url = `${auth.apiBase}${j.download_url}`;
-    if (Platform.OS === 'web') window.location.assign(url);
-    else void Linking.openURL(url);
+  // Der Link ist relativ zur API des Vereins und gilt nur 10 Minuten: beim Tippen frisch holen. Im Web lädt der Browser
+  // die Datei direkt (Anhang, die Seite bleibt), in der App öffnet ihn der System-Browser.
+  const download = async (j: ExportJob) => {
+    setError(null);
+    try {
+      const r = await auth.apiGet<{ exports: ExportJob[] }>('/api/v1/me/export');
+      setJobs(r.exports);
+      const link = r.exports.find((x) => x.id === j.id)?.download_url;
+      if (!link) return;
+      const url = `${auth.apiBase}${link}`;
+      if (Platform.OS === 'web') window.location.assign(url);
+      else await Linking.openURL(url);
+    } catch (e) {
+      setError(e);
+    }
   };
 
   const stats: [string, string][] = [
@@ -125,7 +134,7 @@ export default function MyData() {
                     ) : null}
                   </View>
                   {j.download_url ? (
-                    <Button testID="export-download" label={tr('profile.export.download')} onPress={() => download(j)} />
+                    <Button testID="export-download" label={tr('profile.export.download')} onPress={() => void download(j)} />
                   ) : (
                     <Tag
                       label={tr(`profile.exportStatus.${j.status}`)}

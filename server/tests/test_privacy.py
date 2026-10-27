@@ -606,6 +606,10 @@ def test_export_contains_only_own_data_and_is_rate_limited(client, owner):
     dl = client.get(job["download_url"])
     assert dl.status_code == 200 and dl.headers["content-type"] == "application/zip"
     assert client.get(job["download_url"].replace("token=", "token=x")).status_code == 403
+    # ein Link gilt nur LINK_TTL_S lang (der Export selbst 48 Stunden)
+    old = privacy._sign(UUID(job["id"]), now=datetime.now(UTC).timestamp() - privacy.LINK_TTL_S - 5)
+    r = client.get(f"/api/v1/exports/{job['id']}/download?token={old}")
+    assert r.status_code == 410 and r.json()["code"] == "link_expired"
     z = zipfile.ZipFile(io.BytesIO(dl.content))
     files = {n: z.read(n) for n in z.namelist()}
     assert "LIESMICH.txt" in files

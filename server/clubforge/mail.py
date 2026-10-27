@@ -15,6 +15,7 @@ import logging
 import re
 import smtplib
 import ssl
+from datetime import UTC, date, datetime
 from email import policy
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
@@ -52,24 +53,50 @@ def _mac(payload: bytes) -> str:
     return base64.urlsafe_b64encode(hmac.new(key, payload, hashlib.sha256).digest()).decode().rstrip("=")
 
 
-def unsubscribe_token(member_id: UUID, rule_key: str) -> str:
-    payload = f"{member_id}.{rule_key}".encode()
+# Ein Abmelde-Link gilt 13 Monate ab Versand (Review 2026-10): Mail-Anbieter erwarten, dass der Ein-Klick-Link auch in
+# älteren Mails funktioniert. Links ohne Datum (vor dieser Änderung verschickt) gelten bis LEGACY_UNTIL.
+UNSUB_TTL_DAYS = 396
+LEGACY_UNTIL = date(2027, 12, 1)
+
+
+def unsubscribe_token(member_id: UUID, rule_key: str, today: date | None = None) -> str:
+    day = (today or datetime.now(UTC).date()).toordinal()
+    payload = f"{member_id}.{rule_key}.{day}".encode()
     return base64.urlsafe_b64encode(payload).decode().rstrip("=") + "." + _mac(payload)
 
 
-def read_unsubscribe_token(token: str) -> tuple[UUID, str]:
-    """Prüft Signatur und Mailtyp. Fehler: `Problem` 400, ohne Hinweis darauf, was genau nicht stimmt."""
+def read_unsubscribe_token(token: str, today: date | None = None) -> tuple[UUID, str]:
+    """Prüft Signatur, Mailtyp und Alter. Fehler: `Problem` 400 ohne Hinweis darauf, was genau nicht stimmt; ein
+    abgelaufener, sonst gültiger Link 410 mit dem Weg über die App."""
     bad = Problem(400, "invalid_token", "Der Link ist ungültig")
     try:
         raw, mac = token.split(".", 1)
         payload = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
-        member, key = payload.decode().split(".", 1)
+        parts = payload.decode().split(".")
+        member, key = parts[0], parts[1]
+        issued = date.fromordinal(int(parts[2])) if len(parts) == 3 else None
+        if len(parts) > 3:
+            raise ValueError
         ok = hmac.compare_digest(mac.encode(), _mac(payload).encode())
         who = UUID(member)
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, IndexError, UnicodeDecodeError, OverflowError):
         raise bad from None
     if not ok or (key not in BY_KEY and key != DIGEST_KEY):
         raise bad
+    today = today or datetime.now(UTC).date()
+    if (issued is None and today > LEGACY_UNTIL) or (issued and (today - issued).days > UNSUB_TTL_DAYS):
+        raise Problem(410, "link_expired",
+                      "Der Link ist abgelaufen. Mails stellst du in der App unter Profil › Benachrichtigungen ein.")
+    return who, key
+
+
+def _unsub_member(token: str) -> tuple[UUID, str]:
+    """Token lesen; nur aktive Mitglieder (sonst dieselbe Antwort wie bei einem falschen Link)."""
+    who, key = read_unsubscribe_token(token)
+    with tx(who) as conn:
+        active = conn.execute(text("SELECT status = 'active' FROM member WHERE id = :m"), {"m": who}).scalar()
+    if not active:
+        raise Problem(400, "invalid_token", "Der Link ist ungültig")
     return who, key
 
 
@@ -131,7 +158,7 @@ def _unsub_copy(locale: str | None, label: str) -> dict[str, str]:
 @router.post("/unsubscribe")
 def unsubscribe(token: str = Query(alias="t")) -> PlainTextResponse:
     """Ein-Klick-Abmeldung (RFC 8058): das Mailprogramm schickt `List-Unsubscribe=One-Click` als Formular."""
-    member, key = read_unsubscribe_token(token)
+    member, key = _unsub_member(token)
     loc = _member_lang(member)
     if key == DIGEST_KEY:
         _stop_mail(member, key)
@@ -147,7 +174,7 @@ def unsubscribe(token: str = Query(alias="t")) -> PlainTextResponse:
 def unsubscribe_page(token: str = Query(alias="t")) -> HTMLResponse:
     """Wer den Link im Browser öffnet, bestätigt mit einem Knopf; ein bloßes Öffnen (Vorschau, Virenscanner) ändert
     nichts."""
-    member, key = read_unsubscribe_token(token)
+    member, key = _unsub_member(token)
     loc = _member_lang(member)
     label = t(loc, "mail.digest_label", DIGEST_LABEL) if key == DIGEST_KEY else rule_label(key, loc)
     copy = _unsub_copy(loc, label)

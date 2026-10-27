@@ -25,6 +25,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   viele Dateien verarbeitet“. Logos werden neu kodiert, SVG-Prüfung strenger. Die PDF-Vorschau folgt keinen Verweisen
   aus der Sandbox.
 - **Private Gruppen:** Termine und Neuigkeiten verraten die Kennung privater Ziel-Gruppen nur noch deren Mitgliedern.
+- **Termine für mehrere Gruppen:** Das Recht, Termine anzulegen, in einer Zielgruppe genügt weiter; weitere
+  Zielgruppen gehen nur noch, wenn man dort Mitglied ist (vorher auch fremde und private Gruppen).
+- **Links ohne Anmeldung:** Der Download-Link des Datenexports gilt 10 Minuten (die App holt beim Tippen einen neuen, der
+  Export bleibt 48 Stunden abrufbar). Abmelde-Links gelten 13 Monate ab Versand und nur für aktive Mitglieder.
 
 ### Geändert
 - **Gruppen-Direktnachrichten:** Wer neu hinzukommt, sieht die bisherigen Nachrichten nicht mehr. Die Verwaltung kann
