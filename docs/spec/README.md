@@ -27,6 +27,7 @@ Die Lemminge betreiben eine eigene **Instanz** von clubforge. clubforge selbst i
 | [`docs/SPEC-v2-architektur.md`](docs/SPEC-v2-architektur.md) | Zielarchitektur Variante B: local-first mit PowerSync, Expo-Apps für iOS, Android und Web, Outbox, RLS, Suche mit pg_search und pgvector, Zitadel-Provisionierung, PITR, OpenTelemetry |
 | [`docs/UMSETZUNG-B.md`](docs/UMSETZUNG-B.md) | Umsetzungsplan Variante B: Vorbereitung (Store-Konten, Geräte), Definition of Done, Spike mit Aufgaben und Go/No-go-Messprotokoll, Reihenfolge der Phasen 1–4, Risiken |
 | [`docs/SPEC-plattform.md`](docs/SPEC-plattform.md) | Open-Source-Plattform clubforge: Produkt und Instanz, Konfiguration, de/en, Erweiterungen in sechs Stufen, Vereinswahl in der gemeinsamen App, Push-Gateway, Kosten für den Verein, Namensvorschläge |
+| [`docs/SPEC-desktop.md`](docs/SPEC-desktop.md) | Desktop-App für macOS und Windows (Tauri-Hülle um den Web-Export) und Push-Gateway mit WebSocket-Zustellung für die Desktop-App |
 | [`docs/SPEC-darstellung.md`](docs/SPEC-darstellung.md) | Darstellung: Aufbau „Startblock“, Vereinsmarke mit Schriftpaar und Farbschema, „Gut lesbar“ als persönliche Einstellung |
 | [`docs/SPEC-sportdateien.md`](docs/SPEC-sportdateien.md) | Entwurf: Strecken aus FIT und TCX, Download in mehreren Formaten, Trainingseinheiten mit Export und Import |
 | **Mockup** | <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>: klickbares Design-Mockup mit 13 Bildschirmen; die Quelldateien liegen in [`docs/mockup/project/`](docs/mockup/project/) |

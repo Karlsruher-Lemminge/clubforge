@@ -257,6 +257,8 @@ CF_SMTP_SECURITY=${smtp_security:-starttls}            # none | starttls | ssl
 CF_MAIL_FROM="${smtp_from:-${CLUB_NAME:-Clubforge} <noreply@${app_host#*.}>}"
 # Web Push: Kontakt im VAPID-Claim (mailto:… oder https://…)
 CF_VAPID_SUBJECT=mailto:${acme_email}
+# Push-Gateway für die Desktop-App (docs/betrieb/desktop-app.md). Leer = Desktop-App ohne Mitteilungen
+# CF_PUSH_GATEWAY=https://push.clubforge.org
 
 # Backups (deploy/backup.sh): öffentlicher age-Schlüssel (age1…); der geheime Schlüssel gehört NICHT auf diesen Server
 BACKUP_AGE_RECIPIENT=${age_recipient}

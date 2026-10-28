@@ -251,7 +251,7 @@ Jede Instanz veröffentlicht `https://<host>/.well-known/clubforge.json`:
 ### 5.3 Mehrere Vereine
 
 - Personen können **mehrere Vereine** verbinden (z. B. Lauf- und Skiverein). Gewechselt wird oben auf der Startseite bzw. per langem Druck auf das Vereinslogo.
-- **Pro Verein** gibt es eine eigene lokale Datenbank, eigene Tokens und eigene Push-Registrierung. Die Daten mischen sich nicht.
+- **Pro Verein** gibt es eine eigene lokale Datenbank, eigene Tokens und eigene Push-Registrierung. Die Daten mischen sich nicht. Umgesetzt zuerst in der Desktop-App: ein Endpunkt und ein Schlüsselpaar je Verein ([SPEC-desktop](SPEC-desktop.md) § 2.2, § 3).
 - Push-Nachrichten tragen den Vereinsnamen als Präfix und öffnen beim Tippen den richtigen Verein.
 - Optional (später): eine Ansicht „Alle Termine“ über alle Vereine hinweg, rein lokal zusammengeführt.
 
@@ -321,6 +321,8 @@ Weil es **eine** App gibt, braucht das Projekt wenige zentrale Dienste. Betreibe
 - Ein kleiner Dienst im Projekt-Repo (`services/push-gateway`): Python/FastAPI oder Rust, wenige hundert Zeilen.
 - APNs über HTTP/2 mit Token-Authentifizierung (`.p8`-Schlüssel), FCM über die HTTP-v1-API mit Dienstkonto.
 - Speicher: SQLite oder Postgres (nur Endpunkt-ID → Gerätetoken, Plattform, Instanz-Schlüssel).
+
+**Stand (Oktober 2026)**: Das Gateway gibt es als `clubforge.pushgw` im gemeinsamen Image (nicht unter `services/push-gateway`, [ADR 0002](../../adr/0002-desktop-tauri.md)). Es stellt bisher nur über den Transport `ws` zu, eine WebSocket-Verbindung der Desktop-App ([SPEC-desktop](SPEC-desktop.md) § 3); APNs und FCM folgen mit den Store-Apps.
 
 **Betrieb und Kosten**:
 
@@ -453,6 +455,7 @@ Bewusst **nicht** vorgeschlagen:
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.7 | 2026-10-28 | § 5.3 und § 7.1 Stand der Desktop-App: Push-Gateway mit WebSocket-Zustellung, Verweis auf SPEC-desktop |
 | 0.6 | 2026-10-15 | § 4.6 auf den Stand von 0.2.0: Konfiguration, Marke, Sportarten und Module erledigt; Integrationen, `pdfrender` aus demselben Image, Karten nur vom eigenen Server |
 | 0.5 | 2026-10-15 | § 5.1 Manifest-Feld `maps` (Kartenkacheln vom eigenen Server) |
 | 0.4 | 2026-10-15 | § 5.1 Manifest-Feld `attachments` (Object Storage eingerichtet) |

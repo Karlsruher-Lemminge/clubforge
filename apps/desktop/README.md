@@ -24,6 +24,8 @@ Voraussetzungen: Rust (rustup, bei Homebrew `/opt/homebrew/opt/rustup/bin` in de
 
 ```bash
 apps/desktop/scripts/build-macos.sh        # Web-Export + .app + .dmg
+# ohne entsperrten Bildschirm (gesperrt, SSH) scheitert das Fenster-Layout des DMG an Finder:
+CI=true apps/desktop/scripts/build-macos.sh
 # nur die Hülle, wenn apps/mobile/dist-desktop schon existiert:
 cd apps/desktop && pnpm tauri build --bundles app
 ```

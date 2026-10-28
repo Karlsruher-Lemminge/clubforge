@@ -9,6 +9,7 @@ Runner wird nichts installiert (Docker, `curl`, `openssl` und `python3` bringt `
 |---|---|---|
 | `.github/workflows/ci.yml` | Push auf `main`, Pull Request; nicht für reine Doku, Webseite, E2E-Specs und `*.md` | Job `checks`, danach `app` und `server` (parallel, je nach geändertem Bereich) |
 | `.github/workflows/e2e.yml` | manuell (`workflow_dispatch`), montags 02:17 UTC, wenn sich `main` seit dem letzten grünen Lauf geändert hat | Playwright-Suite gegen den vollen Stack |
+| `.github/workflows/desktop.yml` | Tags `v*`, manuell (`workflow_dispatch`) | Windows-Installer der Desktop-App (NSIS, ohne Signatur) als Artefakt |
 | `.github/ci/changes.sh` | `checks` | entscheidet, ob `app` und `server` laufen |
 | `.github/actions/stack-up/` | von beiden genutzt | Image bauen (`clubforge:dev`), Testzertifikat und `deploy/.env` erzeugen, Stack starten, auf Bereitschaft warten, Testverein anlegen |
 | `.github/ci/compose.ci.yaml` | von `stack-up` | Compose-Ergänzung: die API vertraut dem selbstsignierten Testzertifikat |
@@ -42,6 +43,13 @@ sich nichts geändert hat (rund 30 Minuten je Lauf). Vor einem Release von Hand 
 Wie `server`, zusätzlich Web-Export und E2E-Image, danach `seed e2e` (Fixture-Termine) und
 `npx playwright test`. Berichte (`results.json`, `measurements.json`, Screenshots, Traces) liegen als Artefakt
 `e2e-reports` am Lauf. `e2e/reports/auth/` (gespeicherte Sitzungen) wird nicht hochgeladen.
+
+### `desktop.yml`
+
+Baut auf `windows-2025` den Web-Export mit `EXPO_PUBLIC_DESKTOP=1` und daraus den NSIS-Installer
+(`apps/desktop`, SPEC-desktop). Nur bei Tags und von Hand, weil Windows-Minuten doppelt zählen. macOS baut kein
+Runner (zehnfacher Minutenpreis): `apps/desktop/scripts/build-macos.sh` auf dem Mac. Das Artefakt
+`clubforge-desktop-windows` bleibt 14 Tage am Lauf; ans Release kommt es von Hand.
 
 ## Umgebung in der CI
 
