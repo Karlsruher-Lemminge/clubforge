@@ -41,17 +41,24 @@ server/clubforge/pushgw/      Push-Gateway (eigener Dienst im selben Image, eige
 
 ### 2.1 Frontend (Web-Export für den Desktop)
 
-- `EXPO_PUBLIC_DESKTOP=1` beim Export (`pnpm --filter @clubforge/mobile export:desktop`). Metro nimmt dann für eine
-  Datei `x.web.ts(x)` die Nachbardatei `x.desktop.ts(x)`, falls es sie gibt (`metro.config.js`). Der Web-Export für
-  Caddy bleibt unverändert; Typprüfung über `src/desktop/parity.ts` (gleiche Exporte wie die Web-Fassung).
-- `config.ts`: `DESKTOP` = Web-Laufzeit mit `EXPO_PUBLIC_DESKTOP=1`; `MULTI_CLUB` ist dort an; API-Basis aus dem
-  Manifest wie nativ (nicht relativ).
+- `EXPO_PUBLIC_DESKTOP=1` beim Export (`pnpm --filter @clubforge/mobile export:desktop` → `apps/mobile/dist-desktop`).
+  Metro nimmt dann für eine Datei `x.web.ts(x)` die Nachbardatei `x.desktop.ts(x)`, falls es sie gibt
+  (`metro.config.js`): `auth/auth`, `clubs/store`, `db/powersync`, `push`, `pwa`, `desktop-shell`. Der Web-Export für
+  Caddy bleibt unverändert; Typprüfung über `src/desktop/parity.ts` (gleiche Exporte wie die Web-Fassung). Die
+  Brücke zur Hülle steht in `src/desktop/bridge.ts`.
+- `config.ts`: `DESKTOP` = Web-Laufzeit mit `EXPO_PUBLIC_DESKTOP=1`; `MULTI_CLUB` ist dort an. `SAME_ORIGIN` (nur
+  Web hinter Caddy) entscheidet, ob API, Manifest und Teilen-Links relativ zum eigenen Ursprung laufen; am Desktop
+  kommen sie wie nativ aus dem Manifest bzw. dem Host.
+- Mitteilungen sind Pflicht: Nach der Anmeldung schaltet `ensurePush` (push.desktop.ts) sie für den Verein ein,
+  solange die Person sie unter Profil › Geräte nicht für diesen Verein ausgeschaltet hat. Beim ersten Start schaltet
+  die App den Autostart ein (abschaltbar unter Profil › Geräte).
 - Kein Service Worker (`sw.js`), keine Installationsangebote; Badge über Tauri.
 - **PowerSync unter `tauri://`** (Befunde des Spikes, macOS WKWebView):
   1. Ein Worker kann unter `tauri://localhost` keine weiteren Skripte (`import()`) und keine Dateien (`fetch`) vom
      eigenen Ursprung laden; WebKit reicht diese Anfragen nicht an den Tauri-Handler weiter. Der Export bündelt deshalb
      den PowerSync-Worker in **eine** Datei und bettet die benötigte wasm-Datei ein
-     (`apps/desktop/scripts/inline-powersync-worker.mjs`); fehlt eine erwartete wasm-Datei, bricht der Build ab.
+     (`apps/mobile/scripts/inline-powersync-worker.mjs`, aufgerufen von `export-desktop.mjs`); fehlt die erwartete
+     wasm-Datei oder lädt der gebündelte Worker noch Teile nach, bricht der Build ab.
   2. Ein **SharedWorker** darf unter `tauri://` kein IndexedDB öffnen (`SecurityError`). Die Desktop-Fassung öffnet die
      Datenbank deshalb mit `enableMultiTabs: false` (dedizierter Worker; Sync im Fenster). Die App hat ohnehin nur ein Fenster.
   3. Sync (HTTP-Streaming und WebSocket) zum Sync-Host, Manifest, `/api/v1/version` und der Token-Endpunkt von Zitadel
@@ -84,7 +91,7 @@ unabhängig davon, ob das Fenster sichtbar ist. Gerätedaten und Endpunkt-Schlü
 
 ### 2.3 Server der Vereine
 
-- `CF_PUSH_GATEWAY` (Standard `https://push.clubforge.org`, leer = aus): Das Manifest meldet es unter
+- `CF_PUSH_GATEWAY` (leer = aus; `https://push.clubforge.org`, sobald das Gateway dort läuft): Das Manifest meldet es unter
   `endpoints.push_gateway`; `push.endpoint_allowed` erlaubt Endpunkte auf diesem Host (https, Port 443). Sonst bleibt
   die Zustellung unverändert: Der Zustell-Job schickt Standard-Web-Push (VAPID, `aes128gcm`).
 - **CORS** für die Herkunft der Desktop-App (`tauri://localhost` macOS, `http://tauri.localhost` Windows;
@@ -118,7 +125,7 @@ Alle Antworten JSON, Fehler als `{"code": …, "detail": …}`.
 | `POST /v1/endpoints` `{vapid_key}` | Bearer | `201 {endpoint_id, endpoint}`; `vapid_key` = unkomprimierter P-256-Schlüssel, base64url (65 Byte) |
 | `DELETE /v1/endpoints/{endpoint_id}` | Bearer | Endpunkt löschen; Instanzen bekommen danach `404` und löschen ihr Abo |
 | `POST /v1/push/{opaque}` | VAPID (RFC 8292) | Nachricht annehmen: `201`, `Location` |
-| `GET /v1/stream` (WebSocket) | Bearer im Handshake | Nachrichten abholen |
+| `GET /v1/stream` (WebSocket) | Bearer im Handshake | Nachrichten abholen; ohne gültiges Token lehnt das Gateway den Handshake ab (`403`) |
 | `GET /healthz` | – | `200` |
 
 **Annahme einer Nachricht** (`POST /v1/push/{opaque}`, RFC 8030):
@@ -147,9 +154,11 @@ eine Verbindung; eine neue löst die alte ab.
 ### 3.3 Betrieb
 
 - Compose-Dienst `push-gateway` (Profil `push-gateway`), gleiches Image, `uvicorn clubforge.pushgw.app:app`, ein
-  Prozess (Verbindungen und SQLite im Speicher bzw. Volume `pushgw-data`), read-only, ohne Datenbank und ohne Geheimnisse
-  der Instanz. Eigene Caddy-Seite bzw. eigener Host (`push.clubforge.org`).
-- Einstellungen: `PUSHGW_PUBLIC_URL` (Pflicht), `PUSHGW_DB` (Standard `/data/pushgw.sqlite`), `PUSHGW_BLOCKED_KEYS`.
+  Prozess (Verbindungen im Speicher, SQLite im Volume `pushgw-data` unter `/pushgw`), read-only, ohne Datenbank und
+  ohne Geheimnisse der Instanz. Lauscht auf `BIND_IP:PUSHGW_PORT` (Standard 8446); davor ein TLS-Proxy mit
+  WebSocket-Upgrade für den eigenen Host (`push.clubforge.org`).
+- Einstellungen: `PUSHGW_PUBLIC_URL` (Standard `https://push.clubforge.org`), `PUSHGW_BLOCKED_KEYS` (VAPID-Schlüssel
+  gesperrter Instanzen, base64url, durch Komma getrennt).
 - Später kommen APNs und FCM als weitere Transporte hinzu (SPEC-plattform § 7.1); die Schnittstelle zu den Instanzen
   bleibt gleich.
 

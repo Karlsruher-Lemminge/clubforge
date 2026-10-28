@@ -2,8 +2,9 @@
 
 Die Web-App des Vereins lässt sich am Computer wie ein Programm installieren: eigenes Fenster und Symbol im Dock bzw. in
 der Taskleiste, Start auch ohne Netz mit den zuletzt geladenen Daten, Push-Benachrichtigungen und die Zahl ungelesener
-Benachrichtigungen am Symbol. Eine eigene Desktop-Anwendung gibt es nicht; installiert wird die Web-App unter der
-Adresse des Vereins (`https://app.…`). Diese Seite können Vereins-Admins an Mitglieder weitergeben.
+Benachrichtigungen am Symbol. Installiert wird die Web-App unter der Adresse des Vereins (`https://app.…`). Daneben
+gibt es als Vorschau die [Desktop-App clubforge](#desktop-app-clubforge-vorschau) für mehrere Vereine. Diese Seite
+können Vereins-Admins an Mitglieder weitergeben.
 
 ## Chrome und Edge (Windows, macOS, Linux)
 
@@ -45,6 +46,19 @@ auf iPhone und iPad Push-Benachrichtigungen (ab iOS/iPadOS 16.4).
 - **Abmelden** in der App entfernt die lokalen Daten wie im Browser. Die installierte App vergisst sie nicht von selbst,
   wenn man nur das Fenster schließt.
 
+## Desktop-App clubforge (Vorschau)
+
+Eine eigene App für macOS und Windows, wie die Handy-App für alle Vereine: Verein über die Adresse verbinden, Anmeldung
+im Browser, Mitteilungen des Systems mit Zahl am Symbol. Schließt man das Fenster, läuft sie im Hintergrund weiter
+(Menüleiste bzw. Infobereich der Taskleiste), damit Mitteilungen ankommen; beim ersten Start meldet sie sich für den
+Autostart an (abschaltbar unter **Profil › Geräte**). Die Vorschau ist noch **nicht signiert**:
+
+- **macOS**: Die App nach **Programme** ziehen, beim ersten Start mit Rechtsklick › **Öffnen** bestätigen. Nach jedem
+  Update fragt macOS einmal, ob die App auf den Schlüsselbund zugreifen darf (dort liegt die Anmeldung): **Immer erlauben**.
+- **Windows**: Den Installer starten; SmartScreen warnt, **Weitere Informationen › Trotzdem ausführen**.
+
+Mitteilungen kommen über das Push-Gateway des Projekts und nur, solange die App läuft (siehe unten).
+
 ## Für den Betrieb
 
 Nichts zu tun: Das Web-App-Manifest (`/api/v1/webapp/manifest.webmanifest`) und die Symbole erzeugt die API aus der
@@ -53,3 +67,9 @@ Service Worker hält die App-Hülle (rund 11 MB: HTML, JavaScript, Schriften, Da
 vor; API, Dateien, Karten und Synchronisation gehen immer ans Netz. Die Anmeldung beginnt und endet unter
 `/api/v1/auth/…`, also im Bereich der App (`scope` und `start_url` sind `/`): Chrome und Edge zeigen die Seite des
 Anmeldedienstes im App-Fenster und kehren danach in die App zurück.
+
+Für die Desktop-App braucht der Server zwei Dinge: die aktuellen Caddyfiles (Kartenkacheln mit CORS) und
+`CF_PUSH_GATEWAY=https://push.clubforge.org` in `deploy/.env`, sobald das Gateway des Projekts dort läuft; ohne den Eintrag
+läuft die Desktop-App, bekommt aber keine Mitteilungen. Den Zugriff der App auf die Schnittstelle (CORS für
+`tauri://localhost` und `http://tauri.localhost`) erlaubt die API von selbst (`CF_DESKTOP_ORIGINS`). Das Gateway selbst
+betreibt das Projekt, nicht der Verein (Compose-Dienst `push-gateway`, [SPEC-desktop § 3](../spec/docs/SPEC-desktop.md)).

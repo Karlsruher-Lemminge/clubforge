@@ -9,8 +9,9 @@ sich darauf. Wenn Code und Spezifikation sich widersprechen, nachfragen statt ra
 - Es braucht keine lokale Python- oder Node-Installation. Server, Tests, Migrationen und der Web-Export
   laufen in Containern. Ein `Dockerfile` in der Repo-Wurzel baut das eine Image (Server, Web-Export, Betriebsdateien);
   Compose baut es ohne weitere Angaben als `clubforge:dev`, im Produktivbetrieb kommt es aus der Registry (`CLUBFORGE_IMAGE`/`CLUBFORGE_VERSION`).
-- Ausnahme: native iOS-/Android-Builds (`expo prebuild`, Simulator, Gerät). `apps/mobile/ios/` und
-  `apps/mobile/android/` entstehen dabei und werden nicht eingecheckt.
+- Ausnahme: native iOS-/Android-Builds (`expo prebuild`, Simulator, Gerät) und die Desktop-App (Rust/Tauri,
+  `apps/desktop`). `apps/mobile/ios/`, `apps/mobile/android/`, `apps/mobile/dist-desktop/` und `src-tauri/target/`
+  entstehen dabei und werden nicht eingecheckt.
 - Keine Geheimnisse einchecken. `deploy/.env` wird von `deploy/gen-env.sh` erzeugt und steht in `.gitignore`.
 - Testdaten sind fiktiv (`example.org`). Keine echten Personen- oder Vereinsdaten in Code, Tests, Seeds oder Doku.
 
@@ -148,6 +149,21 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   `participant_ids` der Nachricht). Die Spike-Funktionen `cf_can_see_*` gibt es seit `0029` nicht mehr; für
   Sichtbarkeit im Worker diesen Weg nehmen. Texte selbstlöschender Nachrichten nie. Angelegt in Stücken (`CHUNK`), nach
   dem Versand leert `housekeeping` den Inhalt. Tests lassen `create_digests` mit fester Uhr in der Zukunft laufen.
+
+### Desktop-App und Push-Gateway (SPEC-desktop, ADR 0002)
+
+- Die Desktop-App (`apps/desktop`, Tauri 2) bündelt den Web-Export aus `apps/mobile` mit `EXPO_PUBLIC_DESKTOP=1`
+  (`pnpm --filter @clubforge/mobile export:desktop` → `dist-desktop`). Metro nimmt dort `x.desktop.ts(x)` statt
+  `x.web.ts(x)`; neue Desktop-Fassungen in `src/desktop/parity.ts` eintragen. Was im Web am eigenen Ursprung hängt
+  (relative API, Manifest, Teilen-Links), prüft `SAME_ORIGIN`, nicht `Platform.OS === 'web'`. Native Builds wie iOS:
+  lokal auf dem Mac (`apps/desktop/scripts/build-macos.sh`), Windows nur über `.github/workflows/desktop.yml`.
+- Unter `tauri://` (WKWebView) laden Worker nichts vom eigenen Ursprung nach und SharedWorker haben kein IndexedDB:
+  `export-desktop.mjs` bündelt den PowerSync-Worker mit eingebetteter wasm-Datei, `powersync.desktop.ts` öffnet ohne
+  Mehr-Tab-Modus. Ein PowerSync-Update prüft dieser Schritt mit; Deep Links und Mitteilungen nur aus der installierten App.
+- Push-Gateway `clubforge.pushgw` (Compose-Dienst `push-gateway`, Profil gleichen Namens): Instanzen schicken
+  unverändert Web Push, `CF_PUSH_GATEWAY` meldet es im Manifest und erlaubt seinen Host in `push.endpoint_allowed`.
+  Das Gateway kennt keine Inhalte (RFC 8291), Fehler nur als Code. Tests starten es im Testprozess (`test_pushgw.py`).
+- API: CORS nur für `CF_DESKTOP_ORIGINS`, nie mit `allow_credentials` (Cookie-Sitzung und `X-CF-CSRF` bleiben dem Web).
 
 ### Neuigkeiten (Migration `0016`)
 

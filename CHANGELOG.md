@@ -6,6 +6,17 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Desktop-App für macOS und Windows** (Vorschau, noch ohne Signatur): eine App für alle Vereine wie am Handy, mit
+  Anmeldung im System-Browser, Systemmitteilungen, Zahl am Symbol, Weiterlaufen im Hintergrund und Autostart
+  ([SPEC-desktop](docs/spec/docs/SPEC-desktop.md)).
+- **Push-Gateway** (`push-gateway`, eigener Dienst im Image): nimmt Web Push der Vereinsserver an und reicht ihn
+  Ende-zu-Ende verschlüsselt an die Desktop-App weiter. Vereinsserver melden es über `CF_PUSH_GATEWAY` im Manifest.
+
+### Betrieb
+- Die API erlaubt CORS für die Desktop-App (`CF_DESKTOP_ORIGINS`, ohne Cookies); Caddy liefert die Kartenkacheln unter
+  `/maps/` mit CORS aus. Neue Caddyfiles übernehmen.
+
 ## [0.6.0] - 2026-10-27
 
 ### Sicherheit
