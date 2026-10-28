@@ -6,6 +6,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **Desktop-App:** Das Vereinslogo erscheint jetzt auch, wenn es als SVG auf dem Vereinsserver liegt; das Symbol in der
+  macOS-Menüleiste ist einfarbig wie die übrigen Symbole dort.
+
 ## [0.6.1] - 2026-10-28
 
 ### Neu

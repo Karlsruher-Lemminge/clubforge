@@ -13,3 +13,5 @@ png icon-foreground.svg 1024 icon-foreground.png
 png icon-monochrome.svg 1024 icon-monochrome.png
 # Startbild: Kachel mit Logo, Hintergrund setzt expo-splash-screen (hell/dunkel in app.config.ts)
 png logo.svg 512 splash.png
+# Menüleisten-Symbol der Desktop-App (macOS-Template: schwarz mit Alpha, 64 px für Retina)
+png tray-template.svg 64 ../../../desktop/src-tauri/icons/tray-template.png

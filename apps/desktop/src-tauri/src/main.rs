@@ -103,6 +103,15 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 show_main(tray.app_handle());
             }
         });
+    // macOS: einfarbiges Template wie die Symbole daneben, das System färbt es für helle und dunkle Menüleisten
+    // (Quelle assets/brand/tray-template.svg). Windows zeigt in der Taskleiste farbige Symbole: dort das App-Symbol.
+    #[cfg(target_os = "macos")]
+    {
+        tray = tray
+            .icon(tauri::include_image!("icons/tray-template.png"))
+            .icon_as_template(true);
+    }
+    #[cfg(not(target_os = "macos"))]
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }

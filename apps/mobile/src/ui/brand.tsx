@@ -3,12 +3,16 @@ import { Image, View } from 'react-native';
 import Svg, { Circle, Path, Rect, SvgUri } from 'react-native-svg';
 
 import { useBranding } from '../clubs/branding';
+import { DESKTOP } from '../config';
 
-/** Ein Logo aus einer Adresse (SVG oder Bild); gedacht für dunklen Grund. */
+/**
+ * Ein Logo aus einer Adresse (SVG oder Bild); gedacht für dunklen Grund. `SvgUri` holt die Datei per fetch; in der
+ * Desktop-App liegt sie auf einem fremden Host ohne CORS (z. B. `/branding/` aus Caddy), dort als Bild laden.
+ */
 export function LogoImage({ uri, size }: { uri: string; size: number }) {
   return (
     <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {/\.svg(\?|$)/i.test(uri) ? (
+      {/\.svg(\?|$)/i.test(uri) && !DESKTOP ? (
         <SvgUri uri={uri} width={size} height={size} />
       ) : (
         <Image source={{ uri }} style={{ width: size, height: size }} resizeMode="contain" />
