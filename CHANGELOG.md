@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.6.1] - 2026-10-28
+
 ### Neu
 - **Desktop-App für macOS und Windows** (Vorschau, noch ohne Signatur): eine App für alle Vereine wie am Handy, mit
   Anmeldung im System-Browser, Systemmitteilungen, Zahl am Symbol, Weiterlaufen im Hintergrund und Autostart
@@ -848,7 +850,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.6.0...HEAD
+[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/cygnusb/clubforge/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/cygnusb/clubforge/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/cygnusb/clubforge/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/cygnusb/clubforge/compare/v0.5.0...v0.5.1
