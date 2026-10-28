@@ -25,7 +25,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 
 import { Appearance, Platform, View } from 'react-native';
 
-import { APP_VERSION, MULTI_CLUB } from '../config';
+import { APP_VERSION, MULTI_CLUB, SAME_ORIGIN } from '../config';
 import { useI18n } from '../i18n';
 import { type Branding, BrandingContext, brandingOf, clubforgeBranding, DEFAULT_BRANDING } from './branding';
 import { forgetClub, launchColor, loadClubs, saveClubs } from './store';
@@ -67,7 +67,7 @@ export async function fetchManifest(host: string): Promise<ClubManifest> {
   let res: Response;
   try {
     // Web: derselbe Ursprung wie die Seite (Caddy liefert das Manifest und die API); nativ der Host des Vereins
-    res = await fetch(Platform.OS === 'web' ? MANIFEST_PATH : manifestUrl(host), { headers: { Accept: 'application/json' }, signal: ctl.signal });
+    res = await fetch(SAME_ORIGIN ? MANIFEST_PATH : manifestUrl(host), { headers: { Accept: 'application/json' }, signal: ctl.signal });
   } catch {
     throw new ClubError('unreachable');
   } finally {
@@ -77,7 +77,7 @@ export async function fetchManifest(host: string): Promise<ClubManifest> {
   if (!res.ok) throw new ClubError('invalid_manifest');
   const raw: unknown = await res.json().catch(() => null);
   // Nativ muss das Manifest zum eingegebenen Host passen (API, Rückleitung); im Web ist es derselbe Ursprung
-  return parseManifest(raw, APP_VERSION, Platform.OS === 'web' ? undefined : host);
+  return parseManifest(raw, APP_VERSION, SAME_ORIGIN ? undefined : host);
 }
 
 /**

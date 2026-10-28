@@ -1,0 +1,54 @@
+name: desktop
+
+# Desktop-App für Windows (SPEC-desktop, apps/desktop): NSIS-Installer ohne Signatur als Artefakt. Nur bei Tags und von
+# Hand, weil Minuten auf Windows doppelt zählen; macOS wird lokal gebaut (apps/desktop/README.md), ein macOS-Runner
+# kostet das Zehnfache. Kein Upload ans Release: Das geschieht nach Rückfrage von Hand wie bei der Android-App.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows-Installer
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Cargo-Cache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/desktop/src-tauri/target
+          key: cargo-windows-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+          restore-keys: cargo-windows-
+
+      - name: Pakete
+        shell: bash
+        run: |
+          corepack enable && corepack prepare pnpm@10.18.0 --activate
+          pnpm install --frozen-lockfile
+
+      - name: Oberfläche exportieren (EXPO_PUBLIC_DESKTOP=1)
+        shell: bash
+        run: EXPO_PUBLIC_BUILD="${GITHUB_SHA::7}" pnpm --filter @clubforge/mobile export:desktop
+
+      - name: Installer bauen
+        shell: bash
+        working-directory: apps/desktop
+        run: pnpm exec tauri build --bundles nsis
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: clubforge-desktop-windows
+          path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+          retention-days: 14

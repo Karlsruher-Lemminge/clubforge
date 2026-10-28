@@ -20,7 +20,7 @@ printf '"""Von scripts/set-version.sh geschrieben (Quelle: VERSION im Repo-Wurze
 sed -i.bak -E '1,/^version = /s/^version = ".*"/version = "'"$V"'"/' server/pyproject.toml && rm server/pyproject.toml.bak
 # uv.lock führt die Projektversion mit (sonst meldet `uv lock --check` eine Abweichung)
 sed -i.bak -E '/^name = "clubforge-server"$/{n;s/^version = ".*"/version = "'"$V"'"/;}' server/uv.lock && rm server/uv.lock.bak
-for f in package.json packages/core/package.json apps/mobile/package.json; do
+for f in package.json packages/core/package.json apps/mobile/package.json apps/desktop/package.json; do
   # nur die erste "version"-Zeile der obersten Ebene; Wurzel-package.json trägt bisher keine
   if grep -q '^  "version":' "$f"; then
     sed -i.bak -E 's/^  "version": ".*"/  "version": "'"$V"'"/' "$f" && rm "$f.bak"
@@ -28,6 +28,9 @@ for f in package.json packages/core/package.json apps/mobile/package.json; do
     sed -i.bak -E 's/^  "name": "(.*)",/  "name": "\1",\n  "version": "'"$V"'",/' "$f" && rm "$f.bak"
   fi
 done
+# Desktop-App: tauri.conf.json liest die Version aus apps/desktop/package.json; Cargo.toml und Cargo.lock tragen sie selbst
+sed -i.bak -E '1,/^version = /s/^version = ".*"/version = "'"$V"'"/' apps/desktop/src-tauri/Cargo.toml && rm apps/desktop/src-tauri/Cargo.toml.bak
+sed -i.bak -E '/^name = "clubforge-desktop"$/{n;s/^version = ".*"/version = "'"$V"'"/;}' apps/desktop/src-tauri/Cargo.lock && rm apps/desktop/src-tauri/Cargo.lock.bak
 sed -i.bak -E 's#badge/Version-[0-9.]+-#badge/Version-'"$V"'-#; s#^Aktuelle Version: \*\*[0-9.]+\*\*#Aktuelle Version: **'"$V"'**#' README.md && rm README.md.bak
 printf '{"version":"%s"}\n' "$V" >site/version.json
 node -e '

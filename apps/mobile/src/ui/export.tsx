@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '../auth/types';
 import { useClubs } from '../clubs/context';
+import { SAME_ORIGIN } from '../config';
 import { useErrorText, useI18n } from '../i18n';
 import { useMe, useSession } from '../session';
 import { FS } from './fonts';
@@ -40,7 +41,7 @@ export function ExportParticipants({ occurrenceId }: { occurrenceId: string }) {
     setError(null);
     try {
       const path = `/api/v1/occurrences/${encodeURIComponent(occurrenceId)}/participants.csv`;
-      const token = Platform.OS === 'web' ? null : await auth.getToken();
+      const token = SAME_ORIGIN ? null : await auth.getToken();
       const res = await fetch(auth.apiBase + path, {
         credentials: 'include',
         headers: token ? { Authorization: `Bearer ${token.token}` } : {},
@@ -129,7 +130,7 @@ export function ShareOccurrence({ o, onNavy }: { o: ShareableOccurrence; onNavy?
   const [note, setNote] = useState<string | null>(null);
   const web = Platform.OS === 'web';
   const canShare = web && typeof navigator !== 'undefined' && typeof navigator.share === 'function';
-  const origin = web && typeof window !== 'undefined' ? window.location.origin : `https://${host}`;
+  const origin = SAME_ORIGIN && typeof window !== 'undefined' ? window.location.origin : `https://${host}`;
   const link = `${origin}/termin/${o.id}`;
   const dl = dateLocale(locale);
   const text = tr('calendar.detail.shareText', { title: o.title, day: fmtDayLong(o.start_at, dl, 'other'), time: fmtTime(o.start_at, dl) });

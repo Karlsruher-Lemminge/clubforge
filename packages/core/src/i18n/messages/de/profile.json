@@ -178,7 +178,10 @@
     "installTitle": "Als App installieren",
     "installBody": "Die App läuft dann in einem eigenen Fenster, startet auch ohne Netz und zeigt ungelesene Benachrichtigungen an ihrem Symbol.",
     "installButton": "Installieren",
-    "installSafari": "In Safari im Menü „Ablage“ auf „Zum Dock hinzufügen …“ klicken. Die App öffnet sich dann in einem eigenen Fenster, startet auch ohne Netz und kann Push-Benachrichtigungen empfangen."
+    "installSafari": "In Safari im Menü „Ablage“ auf „Zum Dock hinzufügen …“ klicken. Die App öffnet sich dann in einem eigenen Fenster, startet auch ohne Netz und kann Push-Benachrichtigungen empfangen.",
+    "thisApp": "Diese Desktop-App",
+    "autostart": "Mit dem System starten",
+    "autostartHelp": "Mitteilungen kommen nur, solange clubforge läuft. Nach dem Schließen des Fensters läuft die App im Hintergrund weiter; beenden geht über das Symbol in der Menüleiste bzw. Taskleiste."
   },
   "export": {
     "title": "Meine Daten",

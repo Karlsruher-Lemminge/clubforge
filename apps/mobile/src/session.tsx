@@ -8,11 +8,11 @@ import { ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, type M
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
 
 import { createAuth } from './auth/auth';
 import type { AuthClient } from './auth/types';
 import { useClubs } from './clubs/context';
+import { SAME_ORIGIN } from './config';
 import { openDatabase } from './db/powersync';
 import { leavePush } from './push';
 
@@ -94,7 +94,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
 
   const authRef = useRef<AuthClient | null>(null);
   authRef.current ??= createAuth(
-    { host: club.host, apiBase: Platform.OS === 'web' ? '' : clubApiBase(club), manifest: club.manifest },
+    { host: club.host, apiBase: SAME_ORIGIN ? '' : clubApiBase(club), manifest: club.manifest },
     () => void wipe(msg('auth.login.sessionEnded')),
   );
   const auth = authRef.current;

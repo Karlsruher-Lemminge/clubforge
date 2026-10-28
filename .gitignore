@@ -15,6 +15,7 @@ __pycache__/
 node_modules/
 .expo/
 dist/
+dist-desktop/
 web-build/
 apps/mobile/public/@powersync/
 apps/mobile/public/maplibre/

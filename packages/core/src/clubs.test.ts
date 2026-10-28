@@ -186,6 +186,15 @@ describe('parseManifest', () => {
     expect(code(() => parseManifest(noEndpoints, '0.1.0'))).toBe('invalid_manifest');
   });
 
+  it('liest das Push-Gateway der Desktop-App, ohne den Verein an einem unsicheren Wert scheitern zu lassen', () => {
+    expect(parseManifest(raw(), '0.1.0').endpoints.push_gateway).toBeNull();
+    const withGw = raw();
+    (withGw.endpoints as Record<string, unknown>).push_gateway = 'https://push.example.org';
+    expect(parseManifest(withGw, '0.1.0').endpoints.push_gateway).toBe('https://push.example.org');
+    (withGw.endpoints as Record<string, unknown>).push_gateway = 'http://push.example.org';
+    expect(parseManifest(withGw, '0.1.0').endpoints.push_gateway).toBeNull();
+  });
+
   it('lehnt zu alte Apps ab', () => {
     expect(code(() => parseManifest({ ...raw(), min_app_version: '1.3.0' }, '1.2.9'))).toBe('app_too_old');
     try {

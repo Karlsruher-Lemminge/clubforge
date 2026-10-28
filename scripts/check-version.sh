@@ -12,9 +12,12 @@ check() { # Beschreibung, Ist
 check "server/clubforge/_version.py" "$(sed -nE 's/^VERSION = "(.*)"/\1/p' server/clubforge/_version.py)" "$V"
 check "server/pyproject.toml" "$(grep -m1 '^version = ' server/pyproject.toml | sed -E 's/^version = "(.*)"/\1/')" "$V"
 check "server/uv.lock" "$(grep -A1 '^name = "clubforge-server"$' server/uv.lock | sed -nE 's/^version = "(.*)"/\1/p')" "$V"
-for f in package.json packages/core/package.json apps/mobile/package.json; do
+for f in package.json packages/core/package.json apps/mobile/package.json apps/desktop/package.json; do
   check "$f" "$(node -p "require('./$f').version || ''")" "$V"
 done
+check "apps/desktop/src-tauri/Cargo.toml" "$(grep -m1 '^version = ' apps/desktop/src-tauri/Cargo.toml | sed -E 's/^version = "(.*)"/\1/')" "$V"
+check "apps/desktop/src-tauri/Cargo.lock" "$(grep -A1 '^name = "clubforge-desktop"$' apps/desktop/src-tauri/Cargo.lock | sed -nE 's/^version = "(.*)"/\1/p')" "$V"
+check "apps/desktop/src-tauri/tauri.conf.json" "$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")" "../package.json"
 check "site/version.json" "$(node -p "require('./site/version.json').version")" "$V"
 check "README Badge" "$(sed -nE 's#.*badge/Version-([0-9.]+)-.*#\1#p' README.md)" "$V"
 check "README Abschnitt Versionen" "$(sed -nE 's#^Aktuelle Version: \*\*([0-9.]+)\*\*.*#\1#p' README.md)" "$V"

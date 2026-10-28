@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ClubConfigProvider } from '../src/club-config';
 import { ClubforgeScope } from '../src/clubs/branding';
 import { ClubProvider, launchBackground, useClubs } from '../src/clubs/context';
+import { DesktopLinks, DesktopSession } from '../src/desktop-shell';
 import { DisplayProvider } from '../src/display';
 import { I18nProvider, useI18n } from '../src/i18n';
 import { LocaleFromAccount } from '../src/locale-sync';
@@ -50,6 +51,7 @@ function Gate() {
     <AttachmentsProvider>
       <ImageViewerHost>
         <Shell>
+          <DesktopSession />
           <PushNavigation />
           <SplitFrame lists={SPLIT_LISTS}>
             <Slot />
@@ -124,6 +126,7 @@ export default function RootLayout() {
       <I18nProvider>
         <DisplayProvider>
           <ClubProvider>
+            <DesktopLinks />
             <ClubGate />
           </ClubProvider>
         </DisplayProvider>

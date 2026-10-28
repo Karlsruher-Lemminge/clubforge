@@ -49,7 +49,8 @@ export interface ClubManifest {
   /** Je Sprache: z. B. `group.one`, `group.other`. */
   terms: Record<string, Record<string, string>>;
   auth: { issuer: string; client_id_native: string; redirect_uri_native: string | null };
-  endpoints: { api: string; sync: string };
+  /** `push_gateway`: Push-Gateway für die Desktop-App (SPEC-desktop § 2.3); fehlt es, bekommt sie dort keine Mitteilungen. */
+  endpoints: { api: string; sync: string; push_gateway: string | null };
   modules: string[];
   /** Server nimmt Anhänge, Bilder und Strecken an; `false` blendet die Knöpfe aus, vorhandene Anhänge bleiben sichtbar. */
   attachments: boolean;
@@ -195,6 +196,15 @@ function optionalHttpsUrl(v: unknown): string | null {
   return v === undefined || v === null ? null : httpsUrl(v);
 }
 
+/** Push-Gateway ist optional wie die Karte: Ein unsicherer Wert schaltet nur die Mitteilungen der Desktop-App ab. */
+function pushGateway(v: unknown): string | null {
+  try {
+    return optionalHttpsUrl(v);
+  } catch {
+    return null;
+  }
+}
+
 /** Karten sind optional: Ein unvollständiges oder unsicheres `maps` schaltet sie aus, statt den Verein zu sperren. */
 function maps(v: unknown): ClubMaps | false {
   if (!isObj(v)) return false;
@@ -308,7 +318,7 @@ export function parseManifest(raw: unknown, appVersion: string, host?: string): 
     },
     terms,
     auth: { issuer: httpsUrl(auth.issuer), client_id_native: clientId, redirect_uri_native: redirect ?? null },
-    endpoints: { api, sync: httpsUrl(endpoints.sync) },
+    endpoints: { api, sync: httpsUrl(endpoints.sync), push_gateway: pushGateway(endpoints.push_gateway) },
     modules: Array.isArray(raw.modules) ? raw.modules.filter((m): m is string => typeof m === 'string') : [],
     attachments: raw.attachments === true,
     unavailable: Array.isArray(raw.unavailable) ? raw.unavailable.filter((m): m is string => typeof m === 'string') : [],

@@ -1,14 +1,23 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+/**
+ * Desktop-App (Tauri, SPEC-desktop): Web-Laufzeit, aber angemeldet und verbunden wie die Handy-App (mehrere Vereine,
+ * PKCE im System-Browser, Bearer-Tokens). Die Module mit `.desktop.ts` ersetzen dort ihre `.web.ts`-Fassung.
+ */
+export const DESKTOP = Platform.OS === 'web' && process.env.EXPO_PUBLIC_DESKTOP === '1';
+
 /** Fest eingebauter Verein der App (Build-Konfiguration); im Web leer: dort gilt derselbe Ursprung (Caddy). */
 export const BUILD_API_URL = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?? '');
 
 /**
- * Mehrere Vereine verbinden und wechseln (nur App). Mit fester `EXPO_PUBLIC_API_URL` verhält sich die App wie ein
- * Einzel-Vereins-Build, außer `EXPO_PUBLIC_MULTI_CLUB=1` ist gesetzt; ohne feste Adresse ist es immer an.
+ * Mehrere Vereine verbinden und wechseln (App und Desktop-App). Mit fester `EXPO_PUBLIC_API_URL` verhält sich die App
+ * wie ein Einzel-Vereins-Build, außer `EXPO_PUBLIC_MULTI_CLUB=1` ist gesetzt; ohne feste Adresse ist es immer an.
  */
-export const MULTI_CLUB = Platform.OS !== 'web' && (!BUILD_API_URL || process.env.EXPO_PUBLIC_MULTI_CLUB === '1');
+export const MULTI_CLUB = DESKTOP || (Platform.OS !== 'web' && (!BUILD_API_URL || process.env.EXPO_PUBLIC_MULTI_CLUB === '1'));
+
+/** Seite liegt beim Verein (Web-Export hinter Caddy): API, Manifest und Anmeldung relativ zum eigenen Ursprung. */
+export const SAME_ORIGIN = Platform.OS === 'web' && !DESKTOP;
 
 export const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
 /** Commit-Kurz-ID des Builds (CI setzt EXPO_PUBLIC_BUILD); leer bei lokalen Builds. */

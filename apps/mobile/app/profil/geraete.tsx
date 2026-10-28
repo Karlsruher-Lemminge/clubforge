@@ -7,6 +7,8 @@ import * as L from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { DESKTOP } from '../../src/config';
+import { DesktopSettings } from '../../src/desktop-shell';
 import { useErrorText, useI18n } from '../../src/i18n';
 import {
   disablePush,
@@ -105,7 +107,7 @@ export default function Devices() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <IconTile icon={Smartphone} size={48} filled={!!thisOne} />
             <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.lg, fontWeight: '700', color: t.text }}>
-              {tr('profile.devices.thisBrowser')}
+              {DESKTOP ? tr('profile.devices.thisApp') : tr('profile.devices.thisBrowser')}
             </Text>
           </View>
           {pushable ? (
@@ -130,6 +132,8 @@ export default function Devices() {
             </Text>
           ) : null}
         </Panel>
+
+        <DesktopSettings />
 
         {support === 'needs-install' ? (
           <Panel dashed testID="push-needs-install" style={{ padding: 14, gap: 6 }}>

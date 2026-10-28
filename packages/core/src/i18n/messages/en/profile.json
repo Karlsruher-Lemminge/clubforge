@@ -178,7 +178,10 @@
     "installTitle": "Install as an app",
     "installBody": "The app then runs in its own window, starts without a connection and shows unread notifications on its icon.",
     "installButton": "Install",
-    "installSafari": "In Safari, choose “Add to Dock…” from the File menu. The app then opens in its own window, starts without a connection and can receive push notifications."
+    "installSafari": "In Safari, choose “Add to Dock…” from the File menu. The app then opens in its own window, starts without a connection and can receive push notifications.",
+    "thisApp": "This desktop app",
+    "autostart": "Start with the system",
+    "autostartHelp": "Notifications only arrive while clubforge is running. Closing the window keeps the app running in the background; quit it from the icon in the menu bar or taskbar."
   },
   "export": {
     "title": "My data",
