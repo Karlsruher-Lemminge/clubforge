@@ -28,7 +28,7 @@ def cfg(monkeypatch):
     monkeypatch.setattr(manifest, "oidc", lambda: OIDC)
     monkeypatch.setattr(auth, "oidc", lambda: OIDC)
     s = dataclasses.replace(settings, public_url="https://bau.example.org", sync_url="https://sync.bau.example.org",
-                            club=Club(), native_redirect_override="")
+                            club=Club(), native_redirect_override="", push_gateway="")
     monkeypatch.setattr(manifest, "settings", s)
     monkeypatch.setattr(auth, "settings", s)
     return s
@@ -114,6 +114,32 @@ def test_database_before_environment(monkeypatch, cfg):
     assert m["theme"]["light"]["primary"] == "#117733" and m["theme"]["light"]["navy"] == "#1b1714"
     assert m["terms"]["de"]["group.one"] == "Team" and m["terms"]["de"]["event.other"] == "Trainings"
     assert "rides" not in m["modules"] and "polls" in m["modules"]
+
+
+def test_push_gateway_only_when_set(cfg):
+    """SPEC-desktop § 2.3: Die Desktop-App holt Push beim Gateway ab, das die Instanz meldet."""
+    assert "push_gateway" not in manifest.build_manifest(cfg, OIDC)["endpoints"]
+    m = manifest.build_manifest(dataclasses.replace(cfg, push_gateway="https://push.example.org"), OIDC)
+    assert m["endpoints"]["push_gateway"] == "https://push.example.org"
+
+
+def test_cors_only_for_desktop_origins(http):
+    """Desktop-App (tauri://localhost, http://tauri.localhost): CORS ohne Cookies; fremde Seiten bekommen keins."""
+    pre = {"Access-Control-Request-Method": "POST",
+           "Access-Control-Request-Headers": "authorization,content-type,idempotency-key"}
+    for origin in ("tauri://localhost", "http://tauri.localhost"):
+        r = http.options("/api/v1/commands/commitment.set", headers={"Origin": origin, **pre})
+        assert r.status_code == 200 and r.headers["access-control-allow-origin"] == origin
+        assert "access-control-allow-credentials" not in r.headers
+        assert "idempotency-key" in r.headers["access-control-allow-headers"].lower()
+        r = http.get("/api/v1/version", headers={"Origin": origin})
+        assert r.headers["access-control-allow-origin"] in (origin, "*")
+    r = http.options("/api/v1/commands/commitment.set", headers={"Origin": "https://evil.example", **pre})
+    assert r.status_code == 400 and "access-control-allow-origin" not in r.headers
+    # Das CSRF-Merkmal der Cookie-Sitzung darf eine fremde Herkunft nicht setzen
+    r = http.options("/api/v1/auth/logout", headers={"Origin": "tauri://localhost", "Access-Control-Request-Method":
+                                                      "POST", "Access-Control-Request-Headers": "x-cf-csrf"})
+    assert r.status_code == 400
 
 
 def test_endpoints_and_auth(cfg):

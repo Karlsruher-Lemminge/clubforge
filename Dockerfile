@@ -46,7 +46,8 @@ RUN uv sync --frozen --no-dev
 # apps/mobile/assets/brand (scripts/build-brand-assets.sh)
 COPY apps/mobile/assets/brand/icon.png clubforge/brand/icon.png
 
-RUN useradd --system --uid 10001 clubforge && mkdir -p /keys && chown clubforge /keys
+# /pushgw: Volume des Push-Gateways (Compose-Dienst push-gateway), übernimmt beim Anlegen den Eigentümer
+RUN useradd --system --uid 10001 clubforge && mkdir -p /keys /pushgw && chown clubforge /keys /pushgw
 USER clubforge
 
 # Version und Commit-Kurz-ID des Builds (CI: --build-arg; ohne Angabe gilt VERSION aus dem Quelltext)

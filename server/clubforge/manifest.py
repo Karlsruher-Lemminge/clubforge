@@ -92,7 +92,9 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
             "client_id_native": oidc["native"]["client_id"],
             "redirect_uri_native": s.native_redirect_uri,
         },
-        "endpoints": {"api": f"{s.public_url.rstrip('/')}/api/v1", "sync": s.sync_url.rstrip("/")},
+        "endpoints": {"api": f"{s.public_url.rstrip('/')}/api/v1", "sync": s.sync_url.rstrip("/"),
+                      # Push-Gateway der Desktop-App (SPEC-desktop § 2.3); ohne Eintrag gibt es dort keine Mitteilungen
+                      **({"push_gateway": s.push_gateway} if s.push_gateway else {})},
         "modules": [m for m, on in club_config.modules(cfg, c).items() if on],
         # Module, die dieser Server technisch nicht anbieten kann (Anhänge ohne S3); der Admin-Bereich zeigt den Grund
         "unavailable": sorted(club_config.unavailable(s)),

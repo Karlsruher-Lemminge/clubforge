@@ -5,8 +5,9 @@ REST (online, Profil › Geräte): `GET /api/v1/push/vapid-key` (öffentlich),
 Die Abos stehen in `push_subscription` (Migration 0011), nur für die Person selbst lesbar und nicht im Sync.
 
 Ein Abo-Endpunkt ist eine vom Client gelieferte URL, an die der Server später POSTet. Damit daraus kein Weg ins interne
-Netz wird (SSRF), sind nur die Push-Dienste der Browser erlaubt (`ALLOWED_HOSTS`), nur `https` auf Port 443, keine
-Weiterleitungen. Tests dürfen über `CF_PUSH_EXTRA_HOSTS` einen eigenen Empfänger zusätzlich erlauben.
+Netz wird (SSRF), sind nur die Push-Dienste der Browser (`ALLOWED_HOSTS`) und das Push-Gateway des Projekts
+(`CF_PUSH_GATEWAY`, Desktop-App) erlaubt, nur `https` auf Port 443, keine Weiterleitungen. Tests dürfen über
+`CF_PUSH_EXTRA_HOSTS` einen eigenen Empfänger zusätzlich erlauben.
 """
 
 import base64
@@ -44,8 +45,20 @@ ALLOWED_SUFFIXES = (".push.services.mozilla.com", ".push.apple.com", ".notify.wi
 PushOutcome = Literal["ok", "gone", "rejected", "retry"]
 
 
-def endpoint_allowed(url: str, extra: frozenset[str] | None = None) -> bool:
-    """Darf der Server an diese Adresse POSTen? Nur bekannte Push-Dienste per https (Port 443)."""
+def gateway_host(gateway: str | None = None) -> str | None:
+    """Host des Push-Gateways (`CF_PUSH_GATEWAY`), nur bei https ohne eigenen Port; sonst keiner."""
+    try:
+        u = urlsplit(settings.push_gateway if gateway is None else gateway)
+        if u.scheme != "https" or u.port not in (None, 443) or u.username or u.password:
+            return None
+        return (u.hostname or "").lower() or None
+    except ValueError:
+        return None
+
+
+def endpoint_allowed(url: str, extra: frozenset[str] | None = None, gateway: str | None = None) -> bool:
+    """Darf der Server an diese Adresse POSTen? Nur bekannte Push-Dienste und das eigene Push-Gateway per https (Port
+    443). `gateway` ersetzt in Tests `CF_PUSH_GATEWAY`."""
     if len(url) > 1000:
         return False
     try:
@@ -61,7 +74,7 @@ def endpoint_allowed(url: str, extra: frozenset[str] | None = None) -> bool:
         return u.scheme in ("http", "https")
     if u.scheme != "https" or port not in (None, 443):
         return False
-    return host in ALLOWED_HOSTS or host.endswith(ALLOWED_SUFFIXES)
+    return host in ALLOWED_HOSTS or host.endswith(ALLOWED_SUFFIXES) or host == gateway_host(gateway)
 
 
 # ---------------------------------------------------------------- REST

@@ -89,6 +89,16 @@ https://:{$APP_PORT} {
 		root * /srv/maps
 		header Cache-Control "public, max-age=86400"
 		header Content-Security-Policy "default-src 'none'; sandbox"
+		# Desktop-App (SPEC-desktop § 2.3): lädt die Kacheln von ihrer eigenen Herkunft; sie sind ohnehin öffentlich
+		header Access-Control-Allow-Origin "*"
+		header Access-Control-Expose-Headers "Content-Range, Content-Length, ETag"
+		@preflight method OPTIONS
+		handle @preflight {
+			header Access-Control-Allow-Methods "GET, HEAD"
+			header Access-Control-Allow-Headers "Range, If-Match, If-None-Match"
+			header Access-Control-Max-Age "86400"
+			respond 204
+		}
 		file_server
 	}
 	handle {

@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from . import (
@@ -84,6 +85,17 @@ async def _request_locale(request: Request, call_next):
     finally:
         reset_locale(token)
 
+
+# Desktop-App (SPEC-desktop § 2.3): eigene Herkunft, Anmeldung per Bearer-Token wie die Handy-App. Ohne
+# `allow_credentials`: Die Cookie-Sitzung des Webs und ihr CSRF-Schutz (X-CF-CSRF) gelten für diese Herkunft nicht.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(settings.desktop_origins),
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "Accept-Language", "Idempotency-Key"],
+    expose_headers=["Content-Disposition", "Retry-After"],
+    max_age=3600,
+)
 
 app.add_exception_handler(Problem, problem_handler)
 

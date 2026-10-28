@@ -1,0 +1,313 @@
+"""HTTP- und WebSocket-Schnittstelle des Push-Gateways (SPEC-desktop § 3.2).
+
+Instanzen POSTen Standard-Web-Push (RFC 8030, VAPID nach RFC 8292, Inhalt `aes128gcm` nach RFC 8291) an
+`/v1/push/<opaque>`; das ist derselbe Code wie für Browser-Push (`push.send_push`). Geräte holen die Nachrichten über
+`/v1/stream` ab und bestätigen sie. Start: `uvicorn clubforge.pushgw.app:app` mit `PUSHGW_PUBLIC_URL`.
+"""
+
+import asyncio
+import base64
+import binascii
+import contextlib
+import logging
+import os
+import re
+import time
+from collections import defaultdict, deque
+from collections.abc import Callable
+from contextlib import asynccontextmanager
+from typing import Annotated
+from urllib.parse import urlsplit
+
+import jwt
+from cryptography.hazmat.primitives.asymmetric import ec
+from fastapi import FastAPI, Header, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field
+
+from .store import MAX_TTL, Endpoint, Store
+
+log = logging.getLogger("clubforge.pushgw")
+
+MAX_PAYLOAD = 4096
+MAX_JWT_LIFETIME = 24 * 3600
+URGENCIES = ("very-low", "low", "normal", "high")
+TOPIC = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+HOUSEKEEPING_EVERY = 600
+
+
+def b64d(v: str) -> bytes:
+    return base64.urlsafe_b64decode(v + "=" * (-len(v) % 4))
+
+
+def b64e(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).decode().rstrip("=")
+
+
+def problem(status: int, code: str, headers: dict[str, str] | None = None) -> JSONResponse:
+    """Fehler nur mit Code: Abnehmer sind Programme (Instanzen, App), keine Menschen."""
+    return JSONResponse({"code": code}, status_code=status, headers=headers)
+
+
+def parse_p256(raw: bytes) -> ec.EllipticCurvePublicKey | None:
+    if len(raw) != 65 or raw[0] != 4:
+        return None
+    try:
+        return ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), raw)
+    except ValueError:
+        return None
+
+
+class RateLimit:
+    """Gleitendes Fenster je Schlüssel, nur im Speicher (ein Prozess)."""
+
+    def __init__(self, limit: int, window: float, clock: Callable[[], float] = time.monotonic) -> None:
+        self.limit, self.window, self.clock = limit, window, clock
+        self.hits: dict[str, deque[float]] = defaultdict(deque)
+
+    def allow(self, key: str) -> bool:
+        now = self.clock()
+        q = self.hits[key]
+        while q and q[0] <= now - self.window:
+            q.popleft()
+        if len(q) >= self.limit:
+            return False
+        q.append(now)
+        if len(self.hits) > 50_000:  # Speicher begrenzen: leere Fenster wegwerfen
+            for k in [k for k, v in self.hits.items() if not v]:
+                del self.hits[k]
+        return True
+
+
+class Hub:
+    """Verbundene Geräte: je Gerät eine Verbindung; eine neue löst die alte ab. `wake` weckt den Sender."""
+
+    def __init__(self) -> None:
+        self.conns: dict[str, tuple[WebSocket, asyncio.Event]] = {}
+
+    def attach(self, device_id: str, ws: WebSocket) -> tuple[asyncio.Event, WebSocket | None]:
+        old = self.conns.get(device_id)
+        ev = asyncio.Event()
+        self.conns[device_id] = (ws, ev)
+        return ev, old[0] if old else None
+
+    def detach(self, device_id: str, ws: WebSocket) -> None:
+        if self.conns.get(device_id, (None,))[0] is ws:
+            del self.conns[device_id]
+
+    def wake(self, device_id: str) -> None:
+        conn = self.conns.get(device_id)
+        if conn:
+            conn[1].set()
+
+    def connected(self, device_id: str) -> bool:
+        return device_id in self.conns
+
+
+class DeviceIn(BaseModel):
+    platform: str = Field(pattern=r"^(macos|windows|linux)$")
+
+
+class EndpointIn(BaseModel):
+    vapid_key: str = Field(max_length=100)
+
+
+def create_app(public_url: str | None = None, db_path: str | None = None, blocked_keys: frozenset[str] | None = None,
+               clock: Callable[[], float] = time.time) -> FastAPI:
+    public_url = (public_url or os.environ.get("PUSHGW_PUBLIC_URL", "")).rstrip("/")
+    if not public_url:
+        raise RuntimeError("PUSHGW_PUBLIC_URL fehlt")
+    u = urlsplit(public_url)
+    # `aud` des VAPID-Tokens ist der Ursprung des Endpunkts (pywebpush leitet ihn aus der URL ab)
+    audience = f"{u.scheme}://{u.netloc}"
+    store = Store(db_path or os.environ.get("PUSHGW_DB", "/data/pushgw.sqlite"), clock=clock)
+    blocked = blocked_keys if blocked_keys is not None else frozenset(
+        k.strip() for k in os.environ.get("PUSHGW_BLOCKED_KEYS", "").split(",") if k.strip())
+    hub = Hub()
+    per_key = RateLimit(1200, 60)  # je Instanz (VAPID-Schlüssel) und Minute
+    per_endpoint = RateLimit(60, 60)  # je Endpunkt und Minute
+    per_ip = RateLimit(30, 3600)  # neue Geräte je Adresse und Stunde
+
+    async def housekeeping() -> None:
+        while True:
+            await asyncio.sleep(HOUSEKEEPING_EVERY)
+            try:
+                msgs, devices = store.housekeeping()
+                if msgs or devices:
+                    log.info("aufgeräumt: %d Nachrichten, %d Geräte", msgs, devices)
+            except Exception:  # noqa: BLE001 – der Dienst soll weiterlaufen
+                log.exception("Aufräumen fehlgeschlagen")
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        task = asyncio.create_task(housekeeping())
+        yield
+        task.cancel()
+        store.close()
+
+    app = FastAPI(title="clubforge push gateway", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app.state.store, app.state.hub = store, hub
+
+    def device_of(authorization: str | None) -> str | None:
+        if not authorization or not authorization.lower().startswith("bearer "):
+            return None
+        return store.device_for(authorization[7:].strip())
+
+    @app.get("/healthz")
+    def healthz() -> dict:
+        return {"ok": True}
+
+    @app.post("/v1/devices", status_code=201)
+    def create_device(body: DeviceIn, request: Request):
+        if not per_ip.allow(request.client.host if request.client else "-"):
+            return problem(429, "rate_limited", {"Retry-After": "3600"})
+        device_id, token = store.create_device(body.platform)
+        return {"device_id": device_id, "token": token}
+
+    @app.delete("/v1/devices/me")
+    def delete_device(authorization: Annotated[str | None, Header()] = None):
+        device_id = device_of(authorization)
+        if not device_id:
+            return problem(401, "unauthorized")
+        store.delete_device(device_id)
+        return {"ok": True}
+
+    @app.post("/v1/endpoints", status_code=201)
+    def create_endpoint(body: EndpointIn, authorization: Annotated[str | None, Header()] = None):
+        device_id = device_of(authorization)
+        if not device_id:
+            return problem(401, "unauthorized")
+        try:
+            key = b64d(body.vapid_key)
+        except (binascii.Error, ValueError):
+            return problem(422, "invalid_vapid_key")
+        if parse_p256(key) is None:
+            return problem(422, "invalid_vapid_key")
+        ep = store.create_endpoint(device_id, key)
+        if ep is None:
+            return problem(409, "too_many_endpoints")
+        return {"endpoint_id": ep.id, "endpoint": f"{public_url}/v1/push/{ep.opaque}"}
+
+    @app.delete("/v1/endpoints/{endpoint_id}")
+    def delete_endpoint(endpoint_id: str, authorization: Annotated[str | None, Header()] = None):
+        device_id = device_of(authorization)
+        if not device_id:
+            return problem(401, "unauthorized")
+        if not store.delete_endpoint(device_id, endpoint_id):
+            return problem(404, "not_found")
+        return {"ok": True}
+
+    def check_vapid(ep: Endpoint, authorization: str | None) -> JSONResponse | None:
+        """RFC 8292: `vapid t=<JWT>, k=<Schlüssel>`. Der Schlüssel muss der sein, an den der Endpunkt gebunden ist."""
+        m = re.match(r"^vapid\s+(.+)$", authorization or "", re.IGNORECASE)
+        if not m:
+            return problem(401, "vapid_missing")
+        params = dict(p.strip().split("=", 1) for p in m.group(1).split(",") if "=" in p)
+        try:
+            k = b64d(params.get("k", ""))
+        except (binascii.Error, ValueError):
+            return problem(401, "vapid_invalid")
+        if b64e(k) in blocked:
+            return problem(403, "instance_blocked")
+        if k != ep.vapid_key:
+            return problem(403, "vapid_key_mismatch")
+        pub = parse_p256(k)
+        if pub is None:
+            return problem(401, "vapid_invalid")
+        try:
+            claims = jwt.decode(params.get("t", ""), pub, algorithms=["ES256"], audience=audience,
+                                options={"require": ["exp", "aud"]})
+        except jwt.PyJWTError:
+            return problem(401, "vapid_invalid")
+        if claims["exp"] > clock() + MAX_JWT_LIFETIME + 60:
+            return problem(401, "vapid_invalid")
+        return None
+
+    @app.post("/v1/push/{opaque}", status_code=201)
+    async def accept_push(opaque: str, request: Request,
+                          authorization: Annotated[str | None, Header()] = None,
+                          content_encoding: Annotated[str | None, Header()] = None,
+                          ttl: Annotated[str | None, Header()] = None,
+                          topic: Annotated[str | None, Header()] = None,
+                          urgency: Annotated[str | None, Header()] = None):
+        ep = store.endpoint_by_opaque(opaque)
+        if ep is None:
+            return problem(404, "not_found")  # Instanzen löschen ihr Abo daraufhin (push.send_push: gone)
+        if (err := check_vapid(ep, authorization)) is not None:
+            return err
+        if not per_key.allow(b64e(ep.vapid_key)) or not per_endpoint.allow(ep.id):
+            return problem(429, "rate_limited", {"Retry-After": "60"})
+        if (content_encoding or "").lower() != "aes128gcm":
+            return problem(415, "unsupported_encoding")
+        if ttl is None or not ttl.isdigit():
+            return problem(400, "ttl_missing")
+        if topic is not None and not TOPIC.match(topic):
+            return problem(400, "invalid_topic")
+        urgency = (urgency or "normal").lower()
+        if urgency not in URGENCIES:
+            return problem(400, "invalid_urgency")
+        body = await request.body()
+        if len(body) > MAX_PAYLOAD:
+            return problem(413, "payload_too_large")
+        if not body:
+            return problem(400, "empty_payload")
+        ttl_s = min(int(ttl), MAX_TTL)
+        if ttl_s == 0 and not hub.connected(ep.device_id):
+            return Response(status_code=201)  # RFC 8030 § 5.2: TTL 0 nur bei sofortiger Zustellung
+        msg_id = store.put(ep, body, max(ttl_s, 30), topic, urgency)
+        hub.wake(ep.device_id)
+        return Response(status_code=201, headers={"Location": f"{public_url}/v1/messages/{msg_id}", "TTL": str(ttl_s)})
+
+    @app.websocket("/v1/stream")
+    async def stream(ws: WebSocket):
+        device_id = device_of(ws.headers.get("authorization"))
+        if not device_id:
+            await ws.close(code=1008)  # vor dem accept: Handshake wird mit 403 abgelehnt
+            return
+        await ws.accept()
+        store.touch(device_id)
+        wake, old = hub.attach(device_id, ws)
+        if old is not None:
+            with contextlib.suppress(Exception):
+                await old.close(code=4000)  # abgelöst durch eine neue Verbindung desselben Geräts
+        sent: set[str] = set()
+
+        async def sender() -> None:
+            while True:
+                for m in store.pending(device_id, skip=sent):
+                    await ws.send_json({"type": "msg", "id": m.id, "endpoint_id": m.endpoint_id,
+                                        "payload": b64e(m.payload), "urgency": m.urgency, "topic": m.topic})
+                    sent.add(m.id)
+                wake.clear()
+                await wake.wait()
+
+        async def receiver() -> None:
+            while True:
+                data = await ws.receive_json()
+                if isinstance(data, dict) and data.get("type") == "ack" and isinstance(data.get("id"), str):
+                    store.ack(device_id, data["id"])
+                    sent.discard(data["id"])
+
+        tasks = [asyncio.create_task(sender()), asyncio.create_task(receiver())]
+        try:
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        except WebSocketDisconnect:
+            pass
+        finally:
+            for t in tasks:
+                t.cancel()
+            for t in tasks:
+                with contextlib.suppress(BaseException):
+                    await t
+            hub.detach(device_id, ws)
+            store.touch(device_id)
+
+    return app
+
+
+def __getattr__(name: str):
+    """`uvicorn clubforge.pushgw.app:app`: erst beim Zugriff bauen, damit der Import ohne Umgebung (Tests) gelingt."""
+    if name == "app":
+        globals()["app"] = create_app()
+        return globals()["app"]
+    raise AttributeError(name)

@@ -203,6 +203,13 @@ class Settings:
     # Web Push (VAPID): Kontakt im Claim `sub` (mailto: oder https://), Standard ist https://<host> (ohne Port: py_vapid
     # lehnt URLs mit Port ab)
     vapid_subject: str = field(default_factory=lambda: _env("CF_VAPID_SUBJECT", ""))
+    # Push-Gateway (SPEC-plattform § 7.1, SPEC-desktop § 2.3): Dort holt die Desktop-App Web Push ab. Das Manifest
+    # meldet es, `push.endpoint_allowed` erlaubt Endpunkte auf seinem Host. Leer = aus (keine Desktop-Mitteilungen).
+    push_gateway: str = field(default_factory=lambda: _env("CF_PUSH_GATEWAY", "").rstrip("/"))
+    # Herkunft der Desktop-App (Tauri: macOS `tauri://localhost`, Windows `http://tauri.localhost`) für CORS ohne
+    # Cookies; die Web-App läuft über denselben Ursprung und braucht keins
+    desktop_origins: tuple[str, ...] = field(
+        default_factory=lambda: _csv(_env("CF_DESKTOP_ORIGINS", "tauri://localhost,http://tauri.localhost")))
     # Mail (SMTP); ohne Host wird keine Mail versendet (Aufträge werden verworfen, Grund `mail_off`)
     smtp_host: str = field(default_factory=lambda: _env("CF_SMTP_HOST", ""))
     smtp_port: int = field(default_factory=lambda: int(_env("CF_SMTP_PORT", "1025")))
