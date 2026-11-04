@@ -5,6 +5,20 @@ Stand 04.11.2026, Version 0.6.1. Rohwerte lokal in `reports/server/lasttest.json
 
 ## Kurzfassung
 
+Hauptergebnis ist die Messung auf Hetzner Cloud (CAX11, CAX21, CAX31, eigene Lastmaschinen, TLS über Caddy):
+
+- **CAX21 mit MongoDB-Speicher** trägt 250 Mitglieder: Nachricht bis aufs Gerät 0,3 s (p50), API p95 305 ms (Ziel
+  300 ms). Die Suche verfehlt ihr Ziel (p95 553 ms statt 150 ms). Mit Postgres-Speicher dauert die Zustellung auf
+  derselben Maschine 13 s.
+- **CAX11 reicht nicht**, auch nicht bei 100 Mitgliedern: API p95 2,4–2,6 s, Suche über 1 s. Bei 500 Mitgliedern mit
+  MongoDB läuft der Speicher voll, der Kernel beendet PowerSync und MongoDB.
+- **500 Mitglieder** brauchen MongoDB, einen CAX31 und PowerSync aufgeteilt in einen Replikations- und drei
+  API-Prozesse mit gleichmäßiger Verteilung in Caddy: dann 0,6 s statt 18 s.
+- **Postgres-Speicher skaliert nicht mit Hardware:** Der CAX31 (8 Kerne) ist bei 250 Mitgliedern kaum schneller als der
+  CAX21 (12 s gegen 13 s) und belegt nur 3,7 Kerne. Bei 500 gehen auf jeder Maschine Nachrichten verloren.
+
+Aus den Vorab-Messungen (Mac, Xeon):
+
 - **Bis etwa 100 Mitglieder** läuft der Standardaufbau auf 2 schnellen Kernen (M4) ordentlich; Nachrichten kommen unter Schreiblast aber
   schon nach 2,7 s (p50) statt nach 0,2 s an.
 - **Ab 200 gleichzeitig verbundenen Geräten** ist Schluss: PowerSync nimmt je Prozess nur 200 Sync-Verbindungen an,
@@ -70,6 +84,55 @@ bis auf die Suche (p95 512 ms).
 
 API, Worker und Zitadel sind in keinem Lauf ein Engpass (API höchstens 15 % eines Kerns, Rückstau der Consumer höchstens
 20 Ereignisse).
+
+## Messung auf Hetzner Cloud (04.11.2026)
+
+Projekt „Perftest“, Standort Falkenstein, Ubuntu 24.04, Docker 29.9. Drei Testsysteme (Ampere Altra, ARM): **CAX11**
+(2 Kerne, 4 GB), **CAX21** (4 Kerne, 8 GB), **CAX31** (8 Kerne, 16 GB). Zu jedem eine eigene Lastmaschine (CAX21), die
+über das private Netz und Caddy mit TLS spricht wie echte Geräte (`lasttest.py --prepare` auf dem Testsystem, `--from`
+auf der Lastmaschine, `scripts/lasttest/remote/`). Konfiguration wie ausgeliefert bis auf die Verbindungsgrenze 1000
+(PowerSync mit 768 MB Heap und `mem_limit` 1536 MB). Die Lastmaschinen lagen bei höchstens 38 % CPU.
+
+Nachricht bis aufs Gerät, Median (p95):
+
+| | 100 Postgres | 100 MongoDB | 250 Postgres | 250 MongoDB | 500 Postgres | 500 MongoDB |
+|---|---|---|---|---|---|---|
+| CAX11 | 14 s (19 s) | 3,0 s (6,1 s) | 53 s (80 s) | 5,6 s (15 s) | 81 % nie angekommen | Speicher voll, OOM |
+| CAX21 | 6,4 s (8,7 s) | **0,2 s** (1,2 s) | 13 s (21 s) | **0,3 s** (2,2 s) | 51 % nie angekommen | 64 s (82 s) |
+| CAX31 | 5,0 s (6,7 s) | **0,2 s** (0,8 s) | 12 s (22 s) | **0,2 s** (1,6 s) | 30 % nie angekommen | 18 s (46 s) |
+
+API p50 / p95 und Suche p50 (serverseitig):
+
+| | 100 Postgres | 100 MongoDB | 250 Postgres | 250 MongoDB | 500 Postgres | 500 MongoDB |
+|---|---|---|---|---|---|---|
+| CAX11 | 1,2 s / 2,6 s · 2,3 s | 0,5 s / 2,4 s · 1,1 s | 1,2 s / 4,4 s · 4,4 s | 0,7 s / 3,3 s · 3,0 s | 1,1 s / 6,9 s · 6,9 s | – |
+| CAX21 | 114 / 371 ms · 266 ms | 76 / 185 ms · 134 ms | 178 / 821 ms · 768 ms | 78 / 305 ms · 237 ms | 248 ms / 1,9 s · 1,9 s | 92 / 571 ms · 535 ms |
+| CAX31 | 71 / 134 ms · 118 ms | 66 / 127 ms · 113 ms | 72 / 214 ms · 199 ms | 65 / 202 ms · 189 ms | 76 / 376 ms · 358 ms | 69 / 354 ms · 343 ms |
+
+Erstsync aller Geräte gleichzeitig (max): 20–31 s bei 100, 58–97 s bei 250, 157–300 s bei 500 Mitgliedern. Rundruf an alle
+nach dem Dauerbetrieb mit MongoDB 0,2–0,6 s bis 250 Mitglieder; mit Postgres 1,6–11 s, bei 500 erreichte er kein Gerät.
+
+**PowerSync aufgeteilt** (500 Mitglieder, MongoDB, `deploy/compose.psscale.yaml`: ein Prozess `-r sync`, drei `-r api`):
+
+| | ein Prozess | aufgeteilt, Dockers DNS verteilt | aufgeteilt, Caddy `least_conn` |
+|---|---|---|---|
+| CAX21 Nachricht p50 (p95) | 64 s (82 s) | 22 s (38 s) | 31 s (44 s) |
+| CAX31 Nachricht p50 (p95) | 18 s (46 s) | 5,0 s (13 s) | **0,6 s** (7,8 s) |
+| CAX31 Erstsync aller Geräte | 157 s | 102 s | 58 s |
+| CAX31 Rundruf | 14 s | 0,4 s | 0,4 s |
+
+- **Postgres-Speicher:** Mehr Kerne helfen ab 250 Mitgliedern kaum (CAX21 13 s, CAX31 12 s); der CAX31 belegt dabei
+  nur 3,7 von 8 Kernen. Die Arbeit hängt an der Zahl der Parameter-Abfragen und an PowerSync, nicht an freier CPU.
+- **Ein PowerSync-Prozess** ist bei 500 Geräten der nächste Engpass: Er lag bei 127–160 % CPU, sein Haupt-Thread ist
+  voll, während der CAX31 noch 4 Kerne frei hatte. Auf dem Mac (schnellere Kerne) reichte ein Prozess. Aufgeteilt und
+  gleichmäßig verteilt (je API-Prozess rund 55 % CPU) kommt der CAX31 auf 0,6 s. Ohne `least_conn` landeten die meisten
+  Geräte auf einem Prozess (100 % gegen 10–30 %). Auf dem CAX21 sind vier PowerSync-Prozesse neben Postgres und MongoDB
+  zu viel für 4 Kerne.
+- **CAX11:** Die API ist schon bei 100 Mitgliedern langsam (p95 2,4–2,6 s), Postgres liegt bei 50–125 % CPU, die Suche
+  braucht 1–7 s. Bei 500 Mitgliedern mit MongoDB kam der Erstsync noch durch (493 Geräte in 266 s), im Dauerbetrieb
+  stieg die Last auf über 140, der Speicher der Serverdienste auf 3,6 GB; der Kernel beendete PowerSync (1,15 GB) und
+  MongoDB. Ohne Swap reicht der CAX11 dafür nicht.
+- **Wiederverbinden** dauert mit MongoDB länger als mit Postgres (CAX31 bei 500: 25 s gegen 16 s), wie schon lokal.
 
 ## Zweite Messreihe: docker-virt6 (Xeon, 04.11.2026)
 
@@ -246,13 +309,16 @@ weiterer Hebel (nicht getestet).
    `check.sh`, `powersync-compact.sh`, die Betriebsdoku und die Lizenzfrage (MongoDB Community steht unter SSPL).
    Bleibt es bei Postgres: Streams zusammenlegen (Faktor 2, ohne Abstriche) und über `me_ok` entscheiden (Faktor 5,
    Sperre wirkt nach höchstens 5 min).
-2. `max_concurrent_connections` anheben und `mem_limit` von PowerSync an die Vereinsgröße koppeln; ab einigen hundert
-   Geräten Replikation und API-Prozesse trennen.
+2. `max_concurrent_connections` anheben und `mem_limit` von PowerSync an die Vereinsgröße koppeln. Ab etwa 300 Geräten
+   PowerSync aufteilen (ein `-r sync`, mehrere `-r api`) und in Caddy mit `dynamic a` und `lb_policy least_conn`
+   verteilen (`deploy/compose.psscale.yaml`, `deploy/caddy/Caddyfile.psscale`); das Compose-Setup kennt heute nur einen
+   Prozess.
 3. RLS im Schreibpfad entlasten (6.) und die Suche untersuchen (5.): beides kostet unabhängig vom PowerSync-Speicher CPU
    und bestimmt auf langsamen Kernen die API-Zeiten.
 4. Größe des Erstsyncs untersuchen (Historie in Buckets, Verdichtung).
-5. Hardware: Mit 50 ständig Schreibenden reichen 2 langsame Kerne bei keiner Vereinsgröße. Für die Zielwerte aus
-   NF-PERF-01 eher 4 Kerne (CAX21) einplanen und dort erneut messen.
+5. Hardware (gemessen auf Hetzner, mit MongoDB): CAX21 bis etwa 250 Mitglieder, CAX31 mit aufgeteiltem PowerSync bis
+   500. Der CAX11 hält die Zielwerte aus NF-PERF-01 bei 50 ständig Schreibenden auch mit 100 Mitgliedern nicht; für
+   kleine Vereine mit wenig gleichzeitiger Aktivität kann er reichen (nicht gemessen).
 
 ## Wiederholen
 
@@ -270,6 +336,12 @@ docker compose --profile tools run --rm -T tests python -m tests.lasttest --clie
 das Override nicht mehr ab. Auf einem Linux-Host mit systemd als Cgroup-Treiber sind es Slices (`CF_CG=cflast.slice`, `CF_CG_GEN=cfgen.slice` in
 `.env`, Grenzen per `[Slice] CPUQuota=200% MemoryMax=4G`). Erst messen, wenn PowerSync den Seed übernommen hat
 (Rückstand des Replikations-Slots unter 1 MB). `--ohne-suche` lässt die Suchanfragen weg.
+
+Mit eigener Lastmaschine (Hetzner): Testsystem einmal mit `scripts/lasttest/remote/setup-server.sh <private-ip>`
+einrichten (`.env` im Testmodus, Ports 8443–8445 nur am privaten Interface, selbstsigniertes Zertifikat), Images mit
+`scripts/lasttest/slice/build.sh` laden; die Lastmaschine braucht das Test-Image, `server/tests` und SSH zum Testsystem.
+Dann auf der Lastmaschine `SERVER=<private-ip> PREFIX=cax21 scripts/lasttest/remote/gen.sh 100-pg 100-mongo 500-mongops`;
+`scripts/lasttest/table.py <tags…>` fasst die Läufe zusammen.
 
 Seit dem 04.11.2026 setzen die simulierten Geräte nach einem Abbruch je Bucket fort wie das SDK; vorher fingen sie von vorn
 an und kamen auf docker-virt6 nie durch den Erstsync. Die lokalen Werte oben gelten weiter: Dort brauchte kein Gerät im
