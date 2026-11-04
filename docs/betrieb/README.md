@@ -36,6 +36,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Fehlerbehebung](fehlerbehebung.md) | Häufige Fehler und Lösungen |
 | [Deinstallation](deinstallation.md) | Sauber abbauen |
 | [Erprobt](erprobt.md) | Was auf echter Hardware getestet ist |
+| [Skalierung](skalierung.md) | Lasttest mit 100, 250 und 500 Mitgliedern, Engpässe und Abhilfe |
 
 Was der Verein in der App selbst einstellt (Module, Begriffe, Marke, Verhaltensregeln, Infoseiten, Mitgliederquelle,
 Google-Kalender, Integrationen), pflegen Vereins-Admins in der Web-App unter **Profil › Verwaltung**; dafür braucht es
