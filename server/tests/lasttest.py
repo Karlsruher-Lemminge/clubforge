@@ -232,9 +232,12 @@ async def broadcast(ada: UUID, conv: str, tok: str) -> dict:
     mid = str(uuid7())
     async with httpx.AsyncClient(base_url=API, timeout=60, verify=VERIFY) as c:
         t0 = time.time()
-        r = await c.post("/api/v1/commands/message.send",
-                         json={"id": mid, "conversation_id": conv, "body": f"{MARK}{mid} @alle", "mention_all": True},
-                         headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": str(uuid7())})
+        try:
+            body = {"id": mid, "conversation_id": conv, "body": f"{MARK}{mid} @alle", "mention_all": True}
+            r = await c.post("/api/v1/commands/message.send", json=body,
+                             headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": str(uuid7())})
+        except httpx.HTTPError as e:  # überlasteter Server: festhalten statt den Lauf abzubrechen
+            return {"probe": mid, "t0": t0, "ms": (time.time() - t0) * 1000, "status": 0, "body": type(e).__name__}
         return {"probe": mid, "t0": t0, "ms": (time.time() - t0) * 1000, "status": r.status_code,
                 "body": r.text[:200] if r.status_code >= 400 else None}
 
@@ -362,8 +365,9 @@ def run(a, eng, total_members, n_active, clients, writer_ids, plan, members_of, 
     q: mp.Queue = mp.Queue()
     items = [(str(m), toks[m]) for m in clients]
     t_start = time.time() + 3
-    procs = [mp.Process(target=device_proc, args=(i, items[i::PROCS], t_start, phase, done_cold, done_re, q))
-             for i in range(PROCS)]
+    # daemon: bricht der Hauptprozess ab, enden die Geräte mit ihm
+    procs = [mp.Process(target=device_proc, args=(i, items[i::PROCS], t_start, phase, done_cold, done_re, q),
+                        daemon=True) for i in range(PROCS)]
     for p in procs:
         p.start()
 

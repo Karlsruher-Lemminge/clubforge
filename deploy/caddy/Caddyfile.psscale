@@ -1,0 +1,169 @@
+{
+	# Zertifikate kommen vom Host (siehe TLS_CERT/TLS_KEY), kein ACME, keine Weiterleitungen.
+	# Sites nur nach Port, nicht nach Host: Hinter einem Reverse-Proxy (APP_ORIGIN usw. in .env) kommen
+	# die Anfragen mit dessen Hostnamen an; der Proxy schickt als SNI den Namen des Zertifikats.
+	auto_https off
+	admin off
+}
+
+(tls_host) {
+	tls /certs/cert.pem /certs/key.pem
+}
+
+# Kopfzeilen für jede Antwort (wie Caddyfile.public, ohne HSTS: der Testmodus läuft auch mit selbstsigniertem Zertifikat)
+(sicherheit) {
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin"
+		X-Robots-Tag "none"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), payment=(), usb=(), serial=(), bluetooth=(), geolocation=(self)"
+		-Server
+	}
+}
+
+# Content-Security-Policy der Web-App, Begründung siehe Caddyfile.public. CSP_SYNC und CSP_SYNC_WS setzt compose.yaml
+# aus SYNC_ORIGIN (Standard: https://PUBLIC_HOST:SYNC_PORT).
+(csp_app) {
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' {$CSP_SYNC} {$CSP_SYNC_WS} blob: data:; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+}
+
+# App (Expo-Web-Export) und API
+https://:{$APP_PORT} {
+	import tls_host
+	import sicherheit
+	encode zstd gzip
+	# Uploads (Anhänge bis 20 MB) über /api/v1/files, sonst kleine JSON-Anfragen; der Server prüft zusätzlich selbst
+	@uploads path /api/v1/files /api/v1/files/*
+	handle @uploads {
+		request_body {
+			max_size 25MB
+		}
+		reverse_proxy api:8000
+	}
+	handle /api/* {
+		request_body {
+			max_size 5MB
+		}
+		# Antworten der API ohne eigene Richtlinie (JSON) dürfen nichts laden und nicht eingebettet werden
+		header ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		reverse_proxy api:8000
+	}
+	# API nicht erreichbar (Wartung, Neustart): 503 mit Hinweis und Retry-After statt eines nackten 502; die Web-App
+	# selbst (statische Dateien) bleibt erreichbar und zeigt die Wartung aus den synchronisierten Fenstern
+	handle_errors 502 503 504 {
+		@api path /api/* /.well-known/clubforge.json
+		handle @api {
+			header Content-Type application/problem+json
+			header Retry-After 60
+			respond `{"type":"about:blank","title":"Wartungsarbeiten","status":503,"code":"maintenance","detail":"Der Server ist gerade nicht erreichbar, vermutlich wegen Wartungsarbeiten. Bitte später erneut versuchen."}` 503
+		}
+	}
+	# Instanz-Manifest für die native App (öffentlich, vom Server mit CORS und ETag)
+	handle /.well-known/clubforge.json {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy api:8000
+	}
+	# Öffentliche Seiten zu Datenschutz und Kontolöschung (ohne Anmeldung, Store-Vorgabe), vom Server gerendert
+	@legal path /datenschutz /konto-loeschen
+	handle @legal {
+		request_body {
+			max_size 1MB
+		}
+		header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		reverse_proxy api:8000
+	}
+	# Logos und Schrift des Vereins: lokal in deploy/branding (nicht im Image), Dateinamen aus CLUB_LOGO/CLUB_FAVICON.
+	# Auch direkt aufgerufen (SVG) ohne Skripte, Nachladen und Formulare
+	handle_path /branding/* {
+		root * /srv/branding
+		header Cache-Control "public, max-age=3600"
+		header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; sandbox"
+		file_server
+	}
+	# Kartenkacheln (SPEC.md § 8.8): PMTiles-Datei, Schriften und Symbole aus dem Volume maps-data (deploy/maps.sh).
+	# file_server beantwortet Range-Requests (206), die der PMTiles-Client je Kachel stellt. Ohne Inhalt: 404.
+	handle_path /maps/* {
+		root * /srv/maps
+		header Cache-Control "public, max-age=86400"
+		header Content-Security-Policy "default-src 'none'; sandbox"
+		# Desktop-App (SPEC-desktop § 2.3): lädt die Kacheln von ihrer eigenen Herkunft; sie sind ohnehin öffentlich
+		header Access-Control-Allow-Origin "*"
+		header Access-Control-Expose-Headers "Content-Range, Content-Length, ETag"
+		@preflight method OPTIONS
+		handle @preflight {
+			header Access-Control-Allow-Methods "GET, HEAD"
+			header Access-Control-Allow-Headers "Range, If-Match, If-None-Match"
+			header Access-Control-Max-Age "86400"
+			respond 204
+		}
+		file_server
+	}
+	handle {
+		request_body {
+			max_size 1MB
+		}
+		import csp_app
+		root * /srv/web
+		header /_expo/* Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control "no-cache"
+		# Service Worker (Web Push): der Browser soll Änderungen sofort sehen
+		header /sw.js Cache-Control "no-cache"
+		try_files {path} {path}.html /index.html
+		file_server
+	}
+}
+
+# PowerSync
+https://:{$SYNC_PORT} {
+	import tls_host
+	import sicherheit
+	# Admin-API von PowerSync (SQL als cf_powersync, Sync-Regeln) nie von außen; service.yaml setzt dafür auch kein Token
+	@ps_admin path /api/admin/* /api/sync-rules/*
+	respond @ps_admin "Nicht erlaubt" 403
+	request_body {
+		max_size 10MB
+	}
+	# Lasttest (compose.psscale.yaml): alle API-Prozesse von PowerSync, neue Verbindung an den mit den wenigsten
+	reverse_proxy {
+		dynamic a powersync 8080 {
+			refresh 5s
+		}
+		lb_policy least_conn
+		flush_interval -1
+	}
+}
+
+# Zitadel (API und Login-Oberfläche v2). Öffentlich nur Anmeldung und OIDC (Positivliste wie Caddyfile.public), der
+# Rest nur für CONSOLE_ALLOW (Standard im Testmodus: alle)
+https://:{$LOGIN_PORT} {
+	import tls_host
+	import sicherheit
+	header +Content-Security-Policy "frame-ancestors 'none'"
+	request_body {
+		max_size 5MB
+	}
+	@oidc path /.well-known/* /oauth/v2/* /oidc/v1/* /assets/v1/* /idps/callback/*
+	@console remote_ip {$CONSOLE_ALLOW}
+	handle /ui/v2/login* {
+		reverse_proxy zitadel-login:3000
+	}
+	handle / {
+		rewrite * /ui/v2/login/
+		reverse_proxy zitadel-login:3000
+	}
+	handle @oidc {
+		reverse_proxy h2c://zitadel-api:8080
+	}
+	handle @console {
+		reverse_proxy h2c://zitadel-api:8080
+	}
+	handle {
+		respond "Nicht erlaubt" 403
+	}
+}
+
+# Weitere Vereine: je Datei komplette Sites mit Hostnamen (caddy/extra/*.caddy), optional
+import /etc/caddy/extra/*.caddy

@@ -1,0 +1,22 @@
+# Lasttest-Variante (nur mit compose.mongo.yaml): PowerSync als ein Replikationsprozess (-r sync) und mehrere
+# API-Prozesse (-r api), die sich die Geräte teilen. PowerSync empfiehlt etwa 100 Verbindungen je API-Prozess.
+# Die API spricht weiter powersync:8080 an; Caddy verteilt die Geräte über alle API-Prozesse (Caddyfile.psscale).
+services:
+  caddy:
+    volumes:
+      - ./caddy/Caddyfile.psscale:/etc/caddy/Caddyfile:ro
+  powersync:
+    command: ["start", "-r", "api"]
+    deploy:
+      replicas: ${PS_API_REPLICAS:-3}
+  powersync-sync:
+    extends:
+      file: compose.yaml
+      service: powersync
+    command: ["start", "-r", "sync"]
+    cgroup_parent: ${CF_CG:-cflast}
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.mongo.yaml
+    depends_on:
+      mongo:
+        condition: service_healthy
