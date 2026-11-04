@@ -186,6 +186,15 @@ if THEME == "triathlon":
     NEWS_TEXTS = {**tri.NEWS_TEXTS, "geplant": (f"Saisonplanung {TODAY.year + 1}",
                                                 "Die Saisonplanung steht. Hier die wichtigsten Termine …")}
 
+# Lasttest (server/tests/lasttest.py): Vereinsgröße über CF_SEED_MEMBERS, Gruppen und Nachrichten wachsen im
+# Verhältnis des Standard-Datensatzes mit (400 : 100 : 100.000), damit nur die Größe sich ändert, nicht die Dichte.
+if THEME == "" and os.environ.get("CF_SEED_MEMBERS", "").strip():
+    _scale = int(os.environ["CF_SEED_MEMBERS"]) / N_MEMBERS
+    N_MEMBERS = int(os.environ["CF_SEED_MEMBERS"])
+    N_RUDEL = max(20, round(N_RUDEL * _scale))
+    if not os.environ.get("CF_SEED_MESSAGES", "").strip():
+        N_MESSAGES = round(N_MESSAGES * _scale)
+
 
 def connect() -> psycopg.Connection:
     return psycopg.connect(host=settings.db_host, dbname=settings.db_name, user=settings.db_user,

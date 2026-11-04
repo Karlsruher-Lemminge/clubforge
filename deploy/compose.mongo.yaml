@@ -1,0 +1,17 @@
+# Lasttest-Variante: PowerSync mit MongoDB als Bucket-Speicher statt Postgres
+services:
+  mongo:
+    image: mongo:8.0.15
+    command: ["--replSet", "rs0", "--bind_ip_all", "--quiet", "--wiredTigerCacheSizeGB", "0.5"]
+    cgroup_parent: ${CF_CG:-cflast}
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongo:27017'}]}).ok }"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+  powersync:
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.mongo.yaml
+    depends_on:
+      mongo:
+        condition: service_healthy

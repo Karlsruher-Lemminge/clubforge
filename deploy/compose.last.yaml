@@ -1,0 +1,34 @@
+# Lasttest-Stack: alle Dienste des Servers teilen sich die Cgroup /cflast (CPU/RAM wie Hetzner CAX11),
+# Lastgenerator (tests) in eigener Cgroup. Mit systemd als Cgroup-Treiber (Linux-Host) müssen es Slices sein:
+# CF_CG=cflast.slice, CF_CG_GEN=cfgen.slice (scripts/lasttest/slice).
+x-cg: &cg
+  cgroup_parent: ${CF_CG:-cflast}
+services:
+  postgres: *cg
+  prepare: *cg
+  zitadel-init: *cg
+  zitadel-api: *cg
+  zitadel-login: *cg
+  zitadel-bootstrap: *cg
+  powersync:
+    <<: *cg
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.last.yaml
+  migrate: *cg
+  api: *cg
+  worker: *cg
+  pdfrender: *cg
+  web: *cg
+  caddy: *cg
+  seed:
+    cgroup_parent: ${CF_CG_GEN:-cflast-gen}
+    environment:
+      CF_SEED_MEMBERS: ${CF_SEED_MEMBERS:-}
+  tests:
+    cgroup_parent: ${CF_CG_GEN:-cflast-gen}
+    volumes:
+      - ../.last:/tmp/last
+networks:
+  default:
+    driver_opts:
+      com.docker.network.bridge.name: br-cflast

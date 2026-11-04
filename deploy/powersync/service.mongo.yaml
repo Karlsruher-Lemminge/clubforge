@@ -1,0 +1,33 @@
+# PowerSync Service (selbst gehostet, Open Edition). Geheimnisse kommen aus der Umgebung (!env).
+replication:
+  connections:
+    - type: postgresql
+      uri: !env PS_SOURCE_URI
+      sslmode: disable
+
+storage:
+  type: mongodb
+  uri: mongodb://mongo:27017/powersync_storage
+
+port: 8080
+
+sync_config:
+  path: sync-config.yaml
+  exit_on_error: true
+
+client_auth:
+  # Access-Tokens der API (EdDSA, SPEC-v2 § 3.5)
+  jwks_uri: http://api:8000/api/v1/auth/jwks.json
+  audience: ["powersync"]
+
+# Keine Tokens für die Admin-API (api.tokens): ohne Token lehnt PowerSync alle Admin-Anfragen ab (SQL als
+# cf_powersync mit BYPASSRLS, Sync-Regeln). Caddy sperrt die Pfade zusätzlich. Wer die PowerSync-CLI braucht, setzt
+# hier vorübergehend `api: {tokens: [!env PS_API_TOKEN]}` und PS_API_TOKEN beim Dienst powersync.
+
+telemetry:
+  disable_telemetry_sharing: true
+
+# Lasttest: Standard sind 200 gleichzeitige Sync-Verbindungen je Prozess, jede weitere bekommt sofort 429
+api:
+  parameters:
+    max_concurrent_connections: 1000

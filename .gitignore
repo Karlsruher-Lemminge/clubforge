@@ -46,3 +46,6 @@ deploy/.last-compact
 terraform.tfvars
 *.auto.tfvars
 crash.log
+
+# Rohwerte des Lasttests (scripts/lasttest, docs/betrieb/skalierung.md)
+.last/

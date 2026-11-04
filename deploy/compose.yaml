@@ -612,6 +612,8 @@ services:
       CF_DB_USER: cf_owner
       CF_DB_PASSWORD: ${CF_OWNER_PASSWORD}
       CF_SEED_THEME: ${CF_SEED_THEME:-}
+      # Vereinsgröße für den Lasttest (docs/betrieb/skalierung.md), nur ohne Thema
+      CF_SEED_MEMBERS: ${CF_SEED_MEMBERS:-}
       # Überlagerung fürs Thema triathlon (Datei außerhalb des Repos, per -v einbinden; docs/betrieb/testdaten.md)
       CF_SEED_DATA: ${CF_SEED_DATA:-}
 
