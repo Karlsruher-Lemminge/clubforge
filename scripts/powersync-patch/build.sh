@@ -2,13 +2,13 @@
 # Baut das PowerSync-Image mit Änderungsverfolgung je Checkpoint im Postgres-Speicher (docs/betrieb/powersync-patch.md):
 # offizieller Quellstand des Tags plus die Patches dieses Verzeichnisses.
 #
-#   scripts/powersync-patch/build.sh                       # v1.27.2 → clubforge/powersync-service:1.27.2-pgcp2
+#   scripts/powersync-patch/build.sh                       # v1.27.2 → clubforge/powersync-service:1.27.2-pgcp3
 #   PS_TAG=v1.28.0 scripts/powersync-patch/build.sh        # anderer Stand (Patches müssen sauber passen)
 #   PLATFORM=linux/amd64 scripts/powersync-patch/build.sh  # für x86-Server (Hetzner CPX); Standard ist die eigene Plattform
 set -euo pipefail
 
 PS_TAG=${PS_TAG:-v1.27.2}
-IMAGE=${IMAGE:-clubforge/powersync-service:${PS_TAG#v}-pgcp2}
+IMAGE=${IMAGE:-clubforge/powersync-service:${PS_TAG#v}-pgcp3}
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

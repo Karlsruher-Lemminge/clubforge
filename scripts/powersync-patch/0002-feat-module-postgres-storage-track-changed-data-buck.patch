@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: cygnusb <cygnusb@users.noreply.github.com>
 Date: Wed, 4 Nov 2026 20:28:04 +0100
-Subject: [PATCH 2/2] feat(module-postgres-storage): track changed data buckets
+Subject: [PATCH 2/4] feat(module-postgres-storage): track changed data buckets
  when the op_id index exists
 
 With an optional index on bucket_data (group_id, op_id), report the data buckets

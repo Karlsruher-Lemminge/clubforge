@@ -1,0 +1,206 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: cygnusb <cygnusb@users.noreply.github.com>
+Date: Thu, 5 Nov 2026 09:31:58 +0100
+Subject: [PATCH 4/4] feat(module-postgres-storage): combine write checkpoint
+ lookups of concurrent connections
+
+watchCheckpointChanges looked up the write checkpoint of its user on every checkpoint,
+one query per connection. All connections receive a checkpoint from the shared iterator
+at about the same time, so collect the lookups for the same LSN until the next event loop
+iteration and run a single query for all users.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../src/storage/PostgresSyncRulesStorage.ts   | 40 +++++++++---
+ .../checkpoints/PostgresWriteCheckpointAPI.ts | 63 +++++++++++++++++++
+ .../test/src/checkpoint_changes.test.ts       | 39 +++++++++++-
+ 3 files changed, 133 insertions(+), 9 deletions(-)
+
+diff --git a/modules/module-postgres-storage/src/storage/PostgresSyncRulesStorage.ts b/modules/module-postgres-storage/src/storage/PostgresSyncRulesStorage.ts
+index a19aadf2..930e7a79 100644
+--- a/modules/module-postgres-storage/src/storage/PostgresSyncRulesStorage.ts
++++ b/modules/module-postgres-storage/src/storage/PostgresSyncRulesStorage.ts
+@@ -717,6 +717,37 @@ export class PostgresSyncRulesStorage
+     return this.makeActiveCheckpoint(activeCheckpointDocument);
+   }
+ 
++  /**
++   * Pending write checkpoint lookups, by LSN.
++   */
++  private writeCheckpointLookups = new Map<string, { user_ids: Set<string>; result: Promise<Map<string, bigint>> }>();
++
++  /**
++   * All connections receive a new checkpoint from the shared iterator at about the same time. Instead of one write
++   * checkpoint query per connection, the lookups for the same LSN made until the next event loop iteration are combined
++   * into a single query.
++   */
++  private batchedLastWriteCheckpoint(user_id: string, lsn: string | null): Promise<bigint | null> {
++    const key = lsn ?? '';
++    let batch = this.writeCheckpointLookups.get(key);
++    if (batch == null) {
++      const user_ids = new Set<string>();
++      const result = new Promise<void>((resolve) => setImmediate(resolve)).then(() => {
++        // Lookups from here on start a new batch.
++        this.writeCheckpointLookups.delete(key);
++        return this.writeCheckpointAPI.lastWriteCheckpoints({
++          user_ids: [...user_ids],
++          sync_rules_id: this.replicationStreamId,
++          heads: lsn ? { 1: lsn } : {}
++        });
++      });
++      batch = { user_ids, result };
++      this.writeCheckpointLookups.set(key, batch);
++    }
++    batch.user_ids.add(user_id);
++    return batch.result.then((checkpoints) => checkpoints.get(user_id) ?? null);
++  }
++
+   async *watchCheckpointChanges(options: WatchWriteCheckpointOptions): AsyncIterable<storage.StorageCheckpointUpdate> {
+     let lastCheckpoint: storage.ReplicationCheckpoint | null = null;
+     let lastWriteCheckpoint: bigint | null = null;
+@@ -731,14 +762,7 @@ export class PostgresSyncRulesStorage
+       // What is important is:
+       // 1. checkpoint (op_id) changes.
+       // 2. write checkpoint changes for the specific user
+-      const lsnFilters: Record<string, string> = lsn ? { 1: lsn } : {};
+-
+-      const currentWriteCheckpoint = await this.lastWriteCheckpoint({
+-        user_id,
+-        heads: {
+-          ...lsnFilters
+-        }
+-      });
++      const currentWriteCheckpoint = await this.batchedLastWriteCheckpoint(user_id, lsn);
+ 
+       if (currentWriteCheckpoint == lastWriteCheckpoint && checkpoint == lastCheckpoint?.checkpoint) {
+         // No change - wait for next one
+diff --git a/modules/module-postgres-storage/src/storage/checkpoints/PostgresWriteCheckpointAPI.ts b/modules/module-postgres-storage/src/storage/checkpoints/PostgresWriteCheckpointAPI.ts
+index 8b3d68a4..617c39fd 100644
+--- a/modules/module-postgres-storage/src/storage/checkpoints/PostgresWriteCheckpointAPI.ts
++++ b/modules/module-postgres-storage/src/storage/checkpoints/PostgresWriteCheckpointAPI.ts
+@@ -219,6 +219,69 @@ export class PostgresWriteCheckpointAPI implements storage.WriteCheckpointAPI {
+     }
+   }
+ 
++  /**
++   * Same as lastWriteCheckpoint, for several users in a single query.
++   * Users without a write checkpoint are not included in the result.
++   */
++  async lastWriteCheckpoints(filters: {
++    user_ids: string[];
++    sync_rules_id: number;
++    heads: Record<string, string>;
++  }): Promise<Map<string, bigint>> {
++    const { user_ids, sync_rules_id, heads } = filters;
++    const result = new Map<string, bigint>();
++    if (user_ids.length == 0) {
++      return result;
++    }
++    switch (this.writeCheckpointMode) {
++      case storage.WriteCheckpointMode.CUSTOM: {
++        const rows = await this.db.sql`
++          SELECT
++            *
++          FROM
++            custom_write_checkpoints
++          WHERE
++            user_id IN (
++              SELECT
++                jsonb_array_elements_text(${{ type: 'jsonb', value: user_ids }})
++            )
++            AND sync_rules_id = ${{ type: 'int4', value: sync_rules_id }}
++        `
++          .decoded(models.CustomWriteCheckpoint)
++          .rows();
++        for (const row of rows) {
++          result.set(row.user_id, row.write_checkpoint);
++        }
++        return result;
++      }
++      case storage.WriteCheckpointMode.MANAGED: {
++        const lsn = heads['1'];
++        if (lsn == null) {
++          // Can happen if we haven't replicated anything yet.
++          return result;
++        }
++        const rows = await this.db.sql`
++          SELECT
++            *
++          FROM
++            write_checkpoints
++          WHERE
++            user_id IN (
++              SELECT
++                jsonb_array_elements_text(${{ type: 'jsonb', value: user_ids }})
++            )
++            AND lsns ->> '1' <= ${{ type: 'varchar', value: lsn }}
++        `
++          .decoded(models.WriteCheckpoint)
++          .rows();
++        for (const row of rows) {
++          result.set(row.user_id, row.write_checkpoint);
++        }
++        return result;
++      }
++    }
++  }
++
+   protected async lastCustomWriteCheckpoint(filters: storage.CustomWriteCheckpointFilters) {
+     const { user_id, sync_rules_id } = filters;
+     const row = await this.db.sql`
+diff --git a/modules/module-postgres-storage/test/src/checkpoint_changes.test.ts b/modules/module-postgres-storage/test/src/checkpoint_changes.test.ts
+index d316d8f6..ed9965de 100644
+--- a/modules/module-postgres-storage/test/src/checkpoint_changes.test.ts
++++ b/modules/module-postgres-storage/test/src/checkpoint_changes.test.ts
+@@ -5,7 +5,8 @@ import {
+   ScopedParameterLookup,
+   UnscopedParameterLookup
+ } from '@powersync/service-sync-rules';
+-import { describe, expect, test } from 'vitest';
++import { describe, expect, test, vi } from 'vitest';
++import { PostgresWriteCheckpointAPI } from '../../src/storage/checkpoints/PostgresWriteCheckpointAPI.js';
+ import { BUCKET_DATA_OP_ID_INDEX } from '../../src/storage/PostgresSyncRulesStorage.js';
+ import { POSTGRES_STORAGE_FACTORY, TEST_STORAGE_VERSIONS } from './util.js';
+ 
+@@ -288,5 +289,41 @@ for (const storageVersion of TEST_STORAGE_VERSIONS) {
+       expect(changes.invalidateParameterBuckets).toBe(true);
+       expect(changes.invalidateDataBuckets).toBe(true);
+     });
++
++    test('write checkpoint lookups of concurrent connections are combined', async () => {
++      const { factory, bucketStorage } = await setup();
++      await using _factory = factory;
++      await using writer = await bucketStorage.createWriter(test_utils.BATCH_OPTIONS);
++      await writer.markAllSnapshotDone('1/1');
++
++      const created = await bucketStorage.createManagedWriteCheckpoints([
++        { user_id: 'user1', heads: { '1': '5/0' } },
++        { user_id: 'user2', heads: { '1': '5/0' } }
++      ]);
++
++      const api: PostgresWriteCheckpointAPI = (bucketStorage as any).writeCheckpointAPI;
++      const batched = vi.spyOn(api, 'lastWriteCheckpoints');
++      const single = vi.spyOn(api, 'lastWriteCheckpoint');
++
++      const abort = new AbortController();
++      const watch = (user_id: string) =>
++        bucketStorage.watchCheckpointChanges({ user_id, signal: abort.signal })[Symbol.asyncIterator]();
++      const iters = [watch('user1'), watch('user2'), watch('user3')];
++
++      await writer.keepalive('5/0');
++      const results = await Promise.all(iters.map((iter) => iter.next()));
++
++      expect(results.map((r) => r.value!.writeCheckpoint)).toEqual([
++        created.writeCheckpoints.get('user1'),
++        created.writeCheckpoints.get('user2'),
++        null
++      ]);
++      expect(single).not.toHaveBeenCalled();
++      expect(batched).toHaveBeenCalledTimes(1);
++      expect([...batched.mock.calls[0][0].user_ids].sort()).toEqual(['user1', 'user2', 'user3']);
++
++      abort.abort();
++      await Promise.all(iters.map((iter) => iter.return?.()));
++    });
+   });
+ }

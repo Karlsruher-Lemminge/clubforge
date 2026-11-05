@@ -3,6 +3,6 @@
 # PS_CONFIG=service.pgtune.yaml misst mit größerem Pool und mehr Datenabruf-Plätzen.
 services:
   powersync:
-    image: ${PS_PATCHED_IMAGE:-clubforge/powersync-service:1.27.2-pgcp2}
+    image: ${PS_PATCHED_IMAGE:-clubforge/powersync-service:1.27.2-pgcp3}
     environment:
       POWERSYNC_CONFIG_PATH: /config/${PS_CONFIG:-service.last.yaml}

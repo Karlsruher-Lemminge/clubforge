@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: cygnusb <cygnusb@users.noreply.github.com>
 Date: Wed, 4 Nov 2026 20:02:44 +0100
-Subject: [PATCH 1/2] feat(module-postgres-storage): track parameter lookup
+Subject: [PATCH 1/4] feat(module-postgres-storage): track parameter lookup
  changes between checkpoints
 
 Postgres storage returned CHECKPOINT_INVALIDATE_ALL for every checkpoint, so each
