@@ -9,10 +9,13 @@ folgt [Einsetzen](#einsetzen). Hintergrund und alle übrigen Engpässe: [Skalier
 - **Problem:** Der Postgres-Speicher von PowerSync meldet bei jedem Checkpoint „alles hat sich geändert“. Jedes verbundene
   Gerät fragt deshalb bei jedem Schreibvorgang alle seine Parameter neu ab und prüft alle Buckets. Die Arbeit wächst mit
   Geräten × Schreibvorgängen (bei 500 Mitgliedern 58 s, bis eine Nachricht auf dem Gerät ist). Upstream offen:
-  [#328](https://github.com/powersync-ja/powersync-service/issues/328),
-  [#613](https://github.com/powersync-ja/powersync-service/issues/613).
+  [#328](https://github.com/powersync-ja/powersync-service/issues/328) (der Postgres-Speicher soll die Optimierungen des
+  MongoDB-Speichers aus #200 und #230 bekommen); [#613](https://github.com/powersync-ja/powersync-service/issues/613)
+  (langsame Parameter-Abfrage beim ersten Checkpoint, Maintainer bestätigt Schwächen des Postgres-Speichers).
 - **Patch:** Der Postgres-Speicher meldet nur noch die Parameter und Daten-Buckets, die sich zwischen zwei Checkpoints
-  geändert haben, wie der MongoDB-Speicher. Zwei Commits, zwei Dateien in `modules/module-postgres-storage`, keine Migration.
+  geändert haben, wie der MongoDB-Speicher (#200), und fragt die Write-Checkpoints aller Verbindungen gebündelt ab (#230).
+  Vier Commits in `modules/module-postgres-storage`, keine Migration. Bei PowerSync eingereicht als
+  [PR #886](https://github.com/powersync-ja/powersync-service/pull/886).
 - **Wirkung (lokal, 2 Kerne, 50 Schreibende):** 250 Mitglieder 98 ms statt 7,7 s bis aufs Gerät (MongoDB 58 ms);
   500 Mitglieder 3,0 s statt 58 s (MongoDB 0,48 s).
 - **Für clubforge** ändert sich am Code nichts: Server, App, Sync-Konfiguration und Migrationen sind dieselben. Mit dem
@@ -20,17 +23,20 @@ folgt [Einsetzen](#einsetzen). Hintergrund und alle übrigen Engpässe: [Skalier
 
 ## Was der Patch ändert
 
-Quelle: Fork von `powersync-ja/powersync-service`, Branch `clubforge/pg-checkpoint-changes` auf dem Tag `v1.27.2`. Die
-beiden Commits liegen als Patch-Dateien in `scripts/powersync-patch/`:
+Quelle: Fork [cygnusb/powersync-service](https://github.com/cygnusb/powersync-service), Branch
+`clubforge/pg-write-checkpoints` auf dem Tag `v1.27.2`. Die Commits liegen als Patch-Dateien in `scripts/powersync-patch/`:
 
-| Patch | Inhalt |
-|---|---|
-| `0001-…-track-parameter-lookup-….patch` | Geänderte Parameter je Checkpoint-Paar, Cache, Tests |
-| `0002-…-track-changed-data-buck….patch` | Geänderte Daten-Buckets, wenn der optionale Index existiert |
+| Patch | Inhalt | Abschnitt |
+|---|---|---|
+| `0001-…-track-parameter-lookup-….patch` | Geänderte Parameter je Checkpoint-Paar, Cache, Tests | 1., 3. |
+| `0002-…-track-changed-data-buck….patch` | Geänderte Daten-Buckets, wenn der optionale Index existiert | 2. |
+| `0003-…-invalidate-checkpoint-ch….patch` | Alles neu nach einem geleerten Speicher (aus dem Review von PR #886) | 4. |
+| `0004-…-combine-write-checkpoin….patch` | Write-Checkpoints aller Verbindungen in einer Abfrage | 5. |
 
-Geändert sind nur `modules/module-postgres-storage/src/storage/PostgresSyncRulesStorage.ts` (+172/−7) und der neue Test
-`modules/module-postgres-storage/test/src/checkpoint_changes.test.ts`. Der Patch lässt sich unverändert auf `v1.28.0`
-und auf den aktuellen `main` von PowerSync anwenden (geprüft am 04.11.2026; `main` steht inzwischen unter Apache-2.0).
+Geändert sind nur `PostgresSyncRulesStorage.ts` und `checkpoints/PostgresWriteCheckpointAPI.ts` in
+`modules/module-postgres-storage/src/storage/` und der neue Test `test/src/checkpoint_changes.test.ts`. Dieselben Commits
+liegen auf PowerSync-`main` gesetzt in den Branches `postgres-checkpoint-changes` (0001–0003, PR #886) und
+`postgres-write-checkpoint-batching` (0004, noch ohne PR); `main` steht inzwischen unter Apache-2.0.
 
 ### Vorher
 
@@ -90,6 +96,37 @@ ORDER BY op_id LIMIT 10001
 Der Patch hält die Ergebnisse in einem LRU-Cache je Paar `letzter__nächster` (50 Einträge, höchstens 12 MB), wie der
 MongoDB-Speicher. Bei 500 Geräten läuft die Bereichsabfrage je Checkpoint also einmal, nicht 500-mal.
 
+### 4. Geleerter Speicher
+
+Muss PowerSync den Speicher bei laufendem Betrieb leeren und neu aufbauen (`clear()`, z. B. wenn bei einer MySQL-Quelle
+die Binlog-Historie abgelaufen ist), zählt `op_id_sequence` weiter: Anders als beim MongoDB-Speicher geht der nächste
+Checkpoint nicht zurück. Die Bereichsabfragen sähen dann nur die neu angelegten Zeilen; Lookups und Buckets, die
+verschwunden sind, würden nie gemeldet, und Geräte behielten veraltete Daten. Gefunden hat das der automatische Review
+(Codex) in PR #886.
+
+`clear()` löscht alle Zeilen der Gruppe, neue Zeilen bekommen ids über jedem früheren Checkpoint. Außerhalb davon werden
+Parameter-Zeilen nie gelöscht, und die Kompaktierung behält je Bucket die höchste op_id. Gibt es also keine Zeile der
+Gruppe in `bucket_parameters` oder `bucket_data` bis zum letzten Checkpoint, meldet der Speicher „alles geändert“. Eine
+Gruppe, die beim letzten Checkpoint leer war, wird dabei unnötig neu abgefragt; das schadet nicht. Die Prüfung läuft
+einmal je Checkpoint-Paar (im Cache aus 3.). Eine gespeicherte Schranke wie `checkpoint_changes_invalid_before` im
+MongoDB-Speicher wäre die Alternative, bräuchte aber eine Migration (Angebot an die Maintainer im PR).
+
+### 5. Write-Checkpoints gebündelt
+
+Nach jedem Checkpoint fragte jede Verbindung einzeln `write_checkpoints` nach dem letzten eigenen Schreibvorgang ab (bei
+500 Mitgliedern rund 300.000 Abfragen in 180 s, jede mit eigenem `SET search_path`). Alle Verbindungen bekommen einen neuen
+Checkpoint aus demselben Iterator praktisch gleichzeitig. Der Patch sammelt deshalb die Anfragen für dieselbe LSN bis zum
+nächsten Durchlauf der Event-Loop (`setImmediate`) und stellt eine Abfrage für alle:
+
+```sql
+SELECT * FROM write_checkpoints
+WHERE user_id IN (SELECT jsonb_array_elements_text($user_ids)) AND lsns ->> '1' <= $lsn
+```
+
+Für eigene Write-Checkpoints (`custom_write_checkpoints`) ebenso, mit `sync_rules_id`. Ergebnis je Person wie vorher; wer
+keinen Write-Checkpoint hat, bekommt `null`. MongoDB löst dasselbe (#230) über ein `processed_at_lsn` je Zeile, das eine
+Migration bräuchte.
+
 ### Warum keine Migration
 
 PowerSync merkt sich im Speicher, welche Migration zuletzt lief. Eine eigene Migration für den Index würde ein späteres
@@ -101,8 +138,6 @@ den Index; er kostet beim Schreiben einen Eintrag je Zeile in `bucket_data` (nic
 
 - Der MongoDB-Speicher (`module-mongodb-storage`), die Replikation aus Postgres, das Sync-Protokoll und die Clients.
 - clubforge: Server, App, `sync-config.yaml`, Migrationen, `deploy/compose.yaml`.
-- Je Gerät und Checkpoint bleibt eine Abfrage auf `write_checkpoints` (eigene Schreibvorgänge des Geräts); sie ist billig,
-  aber die verbleibende Arbeit je Gerät.
 
 ### Annahmen und Grenzen
 
@@ -120,7 +155,7 @@ den Index; er kostet beim Schreiben einen Eintrag je Zeile in `bucket_data` (nic
 1. Image bauen (lokal, keine Actions-Minuten):
 
    ```bash
-   scripts/powersync-patch/build.sh                        # → clubforge/powersync-service:1.27.2-pgcp2
+   scripts/powersync-patch/build.sh                        # → clubforge/powersync-service:1.27.2-pgcp3
    PLATFORM=linux/amd64 scripts/powersync-patch/build.sh   # für x86-Server
    PS_TAG=v1.28.0 scripts/powersync-patch/build.sh         # neuere PowerSync-Version
    ```
@@ -145,7 +180,7 @@ Im Lasttest-Stack: `COMPOSE_FILE=compose.yaml:compose.last.yaml:compose.pgcp.yam
 
 ### PowerSync (im Fork)
 
-Neue Tests in `checkpoint_changes.test.ts`, je für die Speicherformate v1 und v2 (8 Tests):
+Neue Tests in `checkpoint_changes.test.ts`, je für die Speicherformate v1 und v2 (12 Tests):
 
 | Test | Prüft |
 |---|---|
@@ -153,16 +188,21 @@ Neue Tests in `checkpoint_changes.test.ts`, je für die Speicherformate v1 und v
 | too many changed lookups invalidate all parameter buckets | 1.001 Lookups → „alle Parameter geändert“ |
 | data bucket changes need the optional op_id index | ohne Index → alle Daten-Buckets; mit Index → genau der eine geänderte Bucket; leerer Bereich → nichts |
 | watchCheckpointChanges reports parameter changes after the first checkpoint | erste Meldung alles, dann nur Daten ohne Parameter, dann genau der neue Lookup |
+| clearing the storage invalidates everything | nach `clear()` und Neuaufbau mit höherem Checkpoint → alles neu; scheitert ohne Patch 0003 |
+| write checkpoint lookups of concurrent connections are combined | drei Verbindungen, ein gemeinsamer Aufruf mit allen drei Personen, je der richtige Write-Checkpoint, für eine Person ohne `null` |
 
 Vorhandene Suiten (in Containern, `node:24.22.1-trixie`, Postgres 17 als Speicher und als Quelle,
 `TEST_MONGO_STORAGE=false`):
 
-| Suite | auf v1.27.2 | auf PowerSync-`main` (`ddf748c0`) |
-|---|---|---|
-| `module-postgres-storage` | 180 bestanden | 220 bestanden, 2 übersprungen |
-| dieselbe mit angelegtem Index¹ | – | 209 bestanden, 2 übersprungen |
-| `service-core` | 306 bestanden | 462 bestanden |
-| `module-postgres` (Replikation) | 167 bestanden, 1 gescheitert² | 171 bestanden, 12 übersprungen, 1 gescheitert² (mit Index) |
+| Suite | v1.27.2 mit 0001–0004 | PowerSync-`main` mit 0001–0003 (PR #886) | `main` mit 0001–0004 |
+|---|---|---|---|
+| `module-postgres-storage` | 186 bestanden, 2 übersprungen | 222 bestanden, 2 übersprungen | 224 bestanden, 2 übersprungen |
+| dieselbe mit angelegtem Index¹ | – | 209 bestanden, 2 übersprungen (Stand 0001–0002) | – |
+| `service-core` | 306 bestanden (Stand 0001–0002) | 462 bestanden (Stand 0001–0002) | – |
+| `module-postgres` (Replikation) | 167 bestanden, 12 übersprungen, 1 gescheitert² | 171 bestanden, 12 übersprungen, 1 gescheitert² (mit Index) | 171 bestanden, 12 übersprungen, 1 gescheitert² |
+
+`service-core` ist von 0003 und 0004 nicht berührt; die Write-Checkpoint-Tests des Speichers
+(`register-data-storage-checkpoint-tests`) laufen in `module-postgres-storage` mit.
 
 ¹ Ohne `checkpoint_changes` und `migrations`: Der Migrationstest löscht die Tabellen und damit den Index. Ein früherer
 Lauf auf v1.27.2 „mit Index“ hatte das nicht beachtet und zählt deshalb nicht. Dass der Index am Ende noch bestand, ist
@@ -175,8 +215,10 @@ Image (gleiche Image-ID) wie der Build aus dem Fork.
 
 ### clubforge
 
-- **Server-Tests mit dem gepatchten Image** (`…-pgcp2`, `service.pgtune.yaml`, Standard-Seed, Index angelegt):
-  861 bestanden, 29 übersprungen, 0 fehlgeschlagen. Darin `test_contract.py` (Sync gegen Referenzmodell und RLS).
+- **Server-Tests mit dem gepatchten Image** `…-pgcp3` (0001–0004, mit `build.sh` gebaut; Hauptstack, `service.yaml`,
+  Standard-Seed, Index angelegt): 885 bestanden, 5 übersprungen, 0 fehlgeschlagen. Darin `test_contract.py` (Sync gegen
+  Referenzmodell und RLS) und `test_live_sync.py`. Vorher mit `…-pgcp2` (0001–0002, `service.pgtune.yaml`, Lasttest-Stack):
+  861 bestanden, 29 übersprungen, 0 fehlgeschlagen.
 - **Server-Tests auf `main` mit dem Original-Image** (Hauptstack, Standard-Seed, nach dem Merge):
   885 bestanden, 5 übersprungen, 0 fehlgeschlagen, darunter `test_live_sync.py`.
 - **Neuer Test `server/tests/test_live_sync.py`:** Hält `/sync/stream` offen wie ein Gerät und führt die Bucket-Liste
@@ -227,19 +269,40 @@ Dauerbetrieb, ein Lauf je Variante, `max_concurrent_connections: 1000`. Werkzeug
   rund 1,5 GB.
 - Unverändert: Erstsync (7–9 MB je Gerät bei 500) und Kaltstart (73 s für 493 Geräte), die Suche selbst.
 
+**Write-Checkpoints gebündelt (0004), 500 Mitglieder, 05.11.2026:** vier Läufe abwechselnd ohne (`…-pgcp2`, 0001–0002)
+und mit Bündelung (`…-pgcp3`, 0001–0002 und 0004, noch ohne 0003), sonst wie oben. Auf dem Mac liefen dabei andere Tests;
+die Zeiten streuen deshalb stark (derselbe Stand ohne Bündelung am Vortag: 3,0 s p50).
+
+| | ohne, Lauf b | ohne, Lauf c | mit, Lauf a | mit, Lauf b |
+|---|---|---|---|---|
+| Nachricht → Gerät p50 / p95 | 0,87 s / 9,9 s | 0,51 s / 6,1 s | 0,50 s / 9,8 s | 0,36 s / 5,4 s |
+| API alle Anfragen p95 | 246 ms | 251 ms | 352 ms | 244 ms |
+| Abfragen auf `write_checkpoints` | 293.800 | 322.600 | 4.400 | 4.300 |
+| `SET search_path` (≈ Rundwege zur Speicher-Datenbank) | 425.200 | 449.700 | 126.800 | 128.900 |
+
+- Belegt ist die geringere Last: rund 70-mal weniger Abfragen auf `write_checkpoints`, gut zwei Drittel weniger Rundwege.
+  In Postgres-Zeit ist das wenig (0,26 s gegen 0,03 s), es entlastet vor allem den Pool von 8 Verbindungen und Node.
+- Die Zustellzeiten sind mit Bündelung in beiden Läufen im Median etwas besser, liegen aber im Rauschen. Wiederholen,
+  wenn der Mac sonst nichts tut.
+- 250 Mitglieder mit Bündelung (ein Lauf): 76 ms / 1,24 s (ohne, am Vortag: 98 ms / 0,67 s), ebenfalls im Rauschen.
+
 ## Upstream-Beitrag
 
-Fork: [cygnusb/powersync-service](https://github.com/cygnusb/powersync-service), Branch `postgres-checkpoint-changes`.
-Dieselben zwei Commits, auf den aktuellen `main` von PowerSync gesetzt (Stand 03.11.2026, `ddf748c0`), mit Changeset
-(`@powersync/service-module-postgres-storage`: minor), Prettier-geprüft und dort erneut getestet. Noch kein Pull Request:
-PowerSync verlangt die Zustimmung zur [CLA](https://www.powersync.com/legal/cla) und bittet bei Änderungen an der
-Implementierung, das vorher in einem Issue zu besprechen (#328/#613 sind dafür da). Die Patches in
-`scripts/powersync-patch/` bleiben auf v1.27.2, weil das die Version im Compose-Setup ist.
+- **[PR #886](https://github.com/powersync-ja/powersync-service/pull/886)** (05.11.2026, offen): Branch
+  `postgres-checkpoint-changes` im Fork, 0001–0003 auf PowerSync-`main` (`ddf748c0`) mit Changeset (`minor`),
+  Prettier-geprüft. Bezug: deckt bei #328 den Teil von #200 ab; die Abfrage aus #613 bleibt, läuft aber nicht mehr bei
+  jedem Checkpoint. Der automatische Review (Codex) fand zwei Punkte, beide behoben und beantwortet: geleerter Speicher
+  (0003) und die Kennzeichnung des YAML im Test (`/* yaml */`, neue Regel in PowerSyncs AGENTS.md). Von den Maintainern
+  noch keine Rückmeldung.
+- **CLA:** PowerSync verlangt die Zustimmung zur [CLA](https://www.powersync.com/legal/cla) über CLA Assistant. Die Seite
+  lud am 05.11.2026 nicht, und der Bot hat sich im PR nicht gemeldet.
+- **Write-Checkpoints (0004):** Branch `postgres-write-checkpoint-batching`, auf PR #886 aufgesetzt. Als zweiter PR
+  einreichen, wenn die Maintainer auf #886 reagiert haben.
+- Die Patches in `scripts/powersync-patch/` bleiben auf v1.27.2, weil das die Version im Compose-Setup ist.
 
 ## Offene Entscheidungen
 
-1. Eigener Fork pflegen oder den Patch bei PowerSync als PR zu #328/#613 einreichen (mit Changeset), damit er upstream
-   gepflegt wird.
+1. Ob und wann 0004 als zweiter PR eingereicht wird (nach Rückmeldung zu #886).
 2. Wo das Image gebaut wird und ob `deploy/compose.yaml` darauf umstellt; dann gehört `index.sh` in den Ablauf von
    `update.sh` bzw. `check.sh`.
 3. Ob MongoDB als Speicher (Empfehlung in [Skalierung](skalierung.md#empfehlung)) damit entfällt. Für 250 Mitglieder
