@@ -1,6 +1,6 @@
 # Skalierung: Lasttest mit 100, 250 und 500 Mitgliedern
 
-Stand 04.11.2026, Version 0.6.1. Rohwerte lokal in `reports/server/lasttest.json` (nicht eingecheckt), Werkzeug:
+Stand 04.11.2026, Version 0.6.1; Patch für den Postgres-Speicher 05.11.2026. Rohwerte lokal in `reports/server/lasttest.json` (nicht eingecheckt), Werkzeug:
 `server/tests/lasttest.py`.
 
 ## Kurzfassung
@@ -30,6 +30,9 @@ Aus den Vorab-Messungen (Mac, Xeon):
   Rundruf werden ebenfalls schnell. Offen bleiben dann der Speicherbedarf von PowerSync und die Größe des Erstsyncs.
 - **Ohne MongoDB** lässt sich der Postgres-Speicher über die Sync-Konfiguration etwa um den Faktor 10 entlasten
   (58 s → 6 s), mit Abstrichen bei der sofortigen App-Sperre. Die Arbeit wächst aber weiter mit Geräten × Schreibrate.
+- **Mit eigenem Patch für PowerSync** verfolgt auch der Postgres-Speicher die Änderungen je Checkpoint
+  ([PowerSync-Patch](powersync-patch.md), noch nicht eingeschaltet): 250 Mitglieder 98 ms statt 7,7 s (MongoDB 58 ms),
+  500 Mitglieder 3,0 s statt 58 s (MongoDB 0,48 s), ohne Abstriche bei der Sperre.
 - **Auf langsamen Kernen** (docker-virt6, Xeon 1,9 GHz, ebenfalls 2 Kerne) hält kein Aufbau die 50 ständig Schreibenden
   aus NF-PERF-01, auch nicht bei 100 Mitgliedern: Nachrichten brauchen 28 s (MongoDB) bzw. 51 s (Postgres), die API
   hat bei p95 3,7–4,6 s. Dort begrenzen zusätzlich der Schreibpfad der Commands (RLS), die Suche und der eine
@@ -236,8 +239,9 @@ Vorschläge zum Übernehmen. Sie lagen nur im Worktree (`deploy/powersync/sync-c
 - **Auch mit beidem** bleibt die Arbeit proportional zu Geräten × Schreibvorgängen und ist bei 500 Mitgliedern zwölfmal
   langsamer als MongoDB. Die Konfiguration verschiebt die Grenze, MongoDB beseitigt diesen Engpass. Auf langsamen
   Kernen kommen danach der eine PowerSync-Prozess und die Suche (siehe docker-virt6).
-- Ein eigener Fork mit `getCheckpointChanges` für Postgres (Vorlage: MongoDB-Speicher) wäre möglich, ist aber eine größere
-  Änderung an PowerSync, die bei jedem Update nachzuziehen wäre.
+- Ein eigener Patch mit `getCheckpointChanges` für Postgres (Vorlage: MongoDB-Speicher) ist umgesetzt und gemessen:
+  [PowerSync-Patch](powersync-patch.md). Er beseitigt diesen Engpass ohne Änderung an der Sync-Konfiguration; bei 500
+  Mitgliedern bleibt MongoDB schneller (0,48 s gegen 3,0 s), weil dann die 10 Datenabruf-Plätze und die CPU begrenzen.
 
 ### 2. 200 Verbindungen je PowerSync-Prozess
 
@@ -307,8 +311,9 @@ weiterer Hebel (nicht getestet).
 1. PowerSync auf MongoDB-Speicher umstellen (Compose-Dienst `mongo`, Profil oder Standard) – der Schritt mit der größten
    Wirkung, Voraussetzung für mehr als etwa 100 gleichzeitig verbundene Geräte. Betrifft auch `backup.sh`, `restore.sh`,
    `check.sh`, `powersync-compact.sh`, die Betriebsdoku und die Lizenzfrage (MongoDB Community steht unter SSPL).
-   Bleibt es bei Postgres: Streams zusammenlegen (Faktor 2, ohne Abstriche) und über `me_ok` entscheiden (Faktor 5,
-   Sperre wirkt nach höchstens 5 min).
+   Bleibt es bei Postgres: den [PowerSync-Patch](powersync-patch.md) einsetzen (250 Mitglieder 98 ms, nahe an MongoDB),
+   sonst Streams zusammenlegen (Faktor 2, ohne Abstriche) und über `me_ok` entscheiden (Faktor 5, Sperre wirkt nach
+   höchstens 5 min).
 2. `max_concurrent_connections` anheben und `mem_limit` von PowerSync an die Vereinsgröße koppeln. Ab etwa 300 Geräten
    PowerSync aufteilen (ein `-r sync`, mehrere `-r api`) und in Caddy mit `dynamic a` und `lb_policy least_conn`
    verteilen (`deploy/compose.psscale.yaml`, `deploy/caddy/Caddyfile.psscale`); das Compose-Setup kennt heute nur einen
@@ -323,7 +328,8 @@ weiterer Hebel (nicht getestet).
 ## Wiederholen
 
 Werkzeug `server/tests/lasttest.py`, Seed-Größe `CF_SEED_MEMBERS`, Overrides `deploy/compose.last.yaml` (Cgroup, Limit
-1000) und `deploy/compose.mongo.yaml` (MongoDB-Speicher), Skripte in `scripts/lasttest/`: `reseed.sh <n>` (frischer Stack,
+1000), `deploy/compose.mongo.yaml` (MongoDB-Speicher) und `deploy/compose.pgcp.yaml` (gepatchter Postgres-Speicher,
+[PowerSync-Patch](powersync-patch.md#einsetzen)), Skripte in `scripts/lasttest/`: `reseed.sh <n>` (frischer Stack,
 Seed, Warten auf die Replikation), `run.sh <n>` (lokal, Cgroup `cflast` per `cpu.max 200000 100000` und `memory.max 4G`),
 `analyse.py <tag>`, für Linux-Hosts mit systemd `slice/` (`build.sh`, `slices.sh`, `chain.sh 100-pg 250-mongo …`).
 Rohwerte landen in `.last/` (nicht eingecheckt). Stack mit eigenem Projektnamen (`clubforge-last`) und Ports, dann

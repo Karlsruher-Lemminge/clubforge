@@ -37,6 +37,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Deinstallation](deinstallation.md) | Sauber abbauen |
 | [Erprobt](erprobt.md) | Was auf echter Hardware getestet ist |
 | [Skalierung](skalierung.md) | Lasttest mit 100, 250 und 500 Mitgliedern, Engpässe und Abhilfe |
+| [PowerSync-Patch](powersync-patch.md) | Eigener Patch für den Postgres-Speicher von PowerSync: Änderung, Tests, Messung, Einsetzen |
 
 Was der Verein in der App selbst einstellt (Module, Begriffe, Marke, Verhaltensregeln, Infoseiten, Mitgliederquelle,
 Google-Kalender, Integrationen), pflegen Vereins-Admins in der Web-App unter **Profil › Verwaltung**; dafür braucht es
