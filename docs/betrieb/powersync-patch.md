@@ -15,7 +15,8 @@ folgt [Einsetzen](#einsetzen). Hintergrund und alle übrigen Engpässe: [Skalier
 - **Patch:** Der Postgres-Speicher meldet nur noch die Parameter und Daten-Buckets, die sich zwischen zwei Checkpoints
   geändert haben, wie der MongoDB-Speicher (#200), und fragt die Write-Checkpoints aller Verbindungen gebündelt ab (#230).
   Vier Commits in `modules/module-postgres-storage`, keine Migration. Bei PowerSync eingereicht als
-  [PR #886](https://github.com/powersync-ja/powersync-service/pull/886).
+  [PR #886](https://github.com/powersync-ja/powersync-service/pull/886) (dort inzwischen mit Migration für die
+  Sperre nach einem geleerten Speicher, siehe „Upstream-Beitrag“).
 - **Wirkung (lokal, 2 Kerne, 50 Schreibende):** 250 Mitglieder 98 ms statt 7,7 s bis aufs Gerät (MongoDB 58 ms);
   500 Mitglieder 3,0 s statt 58 s (MongoDB 0,48 s).
 - **Für clubforge** ändert sich am Code nichts: Server, App, Sync-Konfiguration und Migrationen sind dieselben. Mit dem
@@ -36,7 +37,9 @@ Quelle: Fork [cygnusb/powersync-service](https://github.com/cygnusb/powersync-se
 Geändert sind nur `PostgresSyncRulesStorage.ts` und `checkpoints/PostgresWriteCheckpointAPI.ts` in
 `modules/module-postgres-storage/src/storage/` und der neue Test `test/src/checkpoint_changes.test.ts`. Dieselben Commits
 liegen auf PowerSync-`main` gesetzt in den Branches `postgres-checkpoint-changes` (0001–0003, PR #886) und
-`postgres-write-checkpoint-batching` (0004, noch ohne PR); `main` steht inzwischen unter Apache-2.0.
+`postgres-write-checkpoint-batching` (0004, PR #888). **Abweichung:** In den Upstream-Branches ersetzt eine gespeicherte
+Sperre mit Migration die Fassung von 0003 aus diesem Verzeichnis (siehe „Upstream-Beitrag“); die Patches hier bleiben
+ohne Migration. `main` steht inzwischen unter Apache-2.0.
 
 ### Vorher
 
@@ -109,7 +112,9 @@ Parameter-Zeilen nie gelöscht, und die Kompaktierung behält je Bucket die höc
 Gruppe in `bucket_parameters` oder `bucket_data` bis zum letzten Checkpoint, meldet der Speicher „alles geändert“. Eine
 Gruppe, die beim letzten Checkpoint leer war, wird dabei unnötig neu abgefragt; das schadet nicht. Die Prüfung läuft
 einmal je Checkpoint-Paar (im Cache aus 3.). Eine gespeicherte Schranke wie `checkpoint_changes_invalid_before` im
-MongoDB-Speicher wäre die Alternative, bräuchte aber eine Migration (Angebot an die Maintainer im PR).
+MongoDB-Speicher braucht eine Migration. Deshalb steht sie nur im Upstream-PR #886 (auf Wunsch eines Maintainers,
+`sync_rules.checkpoint_changes_invalid_before`, von `clear()` gesetzt); die Patches hier nutzen die Ableitung ohne
+Migration.
 
 ### 5. Write-Checkpoints gebündelt
 
@@ -295,10 +300,13 @@ die Zeiten streuen deshalb stark (derselbe Stand ohne Bündelung am Vortag: 3,0 
   (0003) und die Kennzeichnung des YAML im Test (`/* yaml */`, neue Regel in PowerSyncs AGENTS.md). Die CI lief nach
   Freigabe durch die Maintainer vollständig grün (alle Speicher und Quellen). Ein Maintainer kündigte am 05.11.2026 einen
   gründlichen Review an, weil der PR Kerndetails berührt; das kann dauern.
-- **Review von simolus3 (05.11.2026):** Er wünscht für den geleerten Speicher eine gespeicherte Sperre statt meiner
-  Ableitung aus fehlenden Zeilen. Umgesetzt in PR #886 (`121b8a87`): Migration mit `sync_rules.checkpoint_changes_invalid_before`,
-  von `clear()` gesetzt. Die Patches in `scripts/powersync-patch/` behalten bewusst die Fassung ohne Migration
-  (Rückweg aufs Original-Image); sie ziehen nach, wenn PowerSync die Sperre übernimmt.
+- **Review eines Maintainers (05.11.2026):** Er wünscht für den geleerten Speicher eine gespeicherte Sperre statt meiner
+  Ableitung aus fehlenden Zeilen. Umgesetzt in PR #886: Migration mit `sync_rules.checkpoint_changes_invalid_before`,
+  von `clear()` gesetzt. Die Storage-Suite ist damit grün (224 Tests mit 0004); die CI für diesen Stand ist noch nicht
+  freigegeben, die oben genannte grüne CI betrifft den Stand davor. Der Codex-Review dazu (Rolling-Upgrade mit altem
+  Replikations-Worker) ist beantwortet, offen ist die Entscheidung der Maintainer. Die Patches in
+  `scripts/powersync-patch/` behalten bewusst die Fassung ohne Migration (Rückweg aufs Original-Image); sie ziehen
+  nach, wenn PowerSync die Sperre übernimmt.
 - **Keine CLA mehr:** Mit dem Wechsel des PowerSync-Service zu Apache 2.0 hat PowerSync die CLA abgeschafft. Beiträge
   stehen automatisch unter Apache 2.0 (Antwort des Maintainers im PR).
 - **Write-Checkpoints (0004):** [PR #888](https://github.com/powersync-ja/powersync-service/pull/888) (05.11.2026,
@@ -308,7 +316,7 @@ die Zeiten streuen deshalb stark (derselbe Stand ohne Bündelung am Vortag: 3,0 
 
 ## Offene Entscheidungen
 
-1. PR #888 nach #886 neu aufsetzen und zum Review freigeben.
+1. PR #888 nach Änderungen an #886 neu aufsetzen und aus dem Entwurf nehmen.
 2. Wo das Image gebaut wird und ob `deploy/compose.yaml` darauf umstellt; dann gehört `index.sh` in den Ablauf von
    `update.sh` bzw. `check.sh`.
 3. Ob MongoDB als Speicher (Empfehlung in [Skalierung](skalierung.md#empfehlung)) damit entfällt. Für 250 Mitglieder
