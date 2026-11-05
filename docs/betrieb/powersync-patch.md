@@ -292,10 +292,11 @@ die Zeiten streuen deshalb stark (derselbe Stand ohne Bündelung am Vortag: 3,0 
   `postgres-checkpoint-changes` im Fork, 0001–0003 auf PowerSync-`main` (`ddf748c0`) mit Changeset (`minor`),
   Prettier-geprüft. Bezug: deckt bei #328 den Teil von #200 ab; die Abfrage aus #613 bleibt, läuft aber nicht mehr bei
   jedem Checkpoint. Der automatische Review (Codex) fand zwei Punkte, beide behoben und beantwortet: geleerter Speicher
-  (0003) und die Kennzeichnung des YAML im Test (`/* yaml */`, neue Regel in PowerSyncs AGENTS.md). Von den Maintainern
-  noch keine Rückmeldung.
-- **CLA:** PowerSync verlangt die Zustimmung zur [CLA](https://www.powersync.com/legal/cla) über CLA Assistant. Die Seite
-  lud am 05.11.2026 nicht, und der Bot hat sich im PR nicht gemeldet.
+  (0003) und die Kennzeichnung des YAML im Test (`/* yaml */`, neue Regel in PowerSyncs AGENTS.md). Die CI lief nach
+  Freigabe durch die Maintainer vollständig grün (alle Speicher und Quellen). Ein Maintainer kündigte am 05.11.2026 einen
+  gründlichen Review an, weil der PR Kerndetails berührt; das kann dauern.
+- **Keine CLA mehr:** Mit dem Wechsel des PowerSync-Service zu Apache 2.0 hat PowerSync die CLA abgeschafft. Beiträge
+  stehen automatisch unter Apache 2.0 (Antwort des Maintainers im PR).
 - **Write-Checkpoints (0004):** Branch `postgres-write-checkpoint-batching`, auf PR #886 aufgesetzt. Als zweiter PR
   einreichen, wenn die Maintainer auf #886 reagiert haben.
 - Die Patches in `scripts/powersync-patch/` bleiben auf v1.27.2, weil das die Version im Compose-Setup ist.
