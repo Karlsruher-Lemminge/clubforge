@@ -297,13 +297,14 @@ die Zeiten streuen deshalb stark (derselbe Stand ohne Bündelung am Vortag: 3,0 
   gründlichen Review an, weil der PR Kerndetails berührt; das kann dauern.
 - **Keine CLA mehr:** Mit dem Wechsel des PowerSync-Service zu Apache 2.0 hat PowerSync die CLA abgeschafft. Beiträge
   stehen automatisch unter Apache 2.0 (Antwort des Maintainers im PR).
-- **Write-Checkpoints (0004):** Branch `postgres-write-checkpoint-batching`, auf PR #886 aufgesetzt. Als zweiter PR
-  einreichen, wenn die Maintainer auf #886 reagiert haben.
+- **Write-Checkpoints (0004):** [PR #888](https://github.com/powersync-ja/powersync-service/pull/888) (05.11.2026,
+  Entwurf): Branch `postgres-write-checkpoint-batching`, auf PR #886 aufgesetzt; neu ist nur der letzte Commit. Nach
+  Merge oder Änderung von #886 neu aufsetzen und aus dem Entwurf nehmen.
 - Die Patches in `scripts/powersync-patch/` bleiben auf v1.27.2, weil das die Version im Compose-Setup ist.
 
 ## Offene Entscheidungen
 
-1. Ob und wann 0004 als zweiter PR eingereicht wird (nach Rückmeldung zu #886).
+1. PR #888 nach #886 neu aufsetzen und zum Review freigeben.
 2. Wo das Image gebaut wird und ob `deploy/compose.yaml` darauf umstellt; dann gehört `index.sh` in den Ablauf von
    `update.sh` bzw. `check.sh`.
 3. Ob MongoDB als Speicher (Empfehlung in [Skalierung](skalierung.md#empfehlung)) damit entfällt. Für 250 Mitglieder
