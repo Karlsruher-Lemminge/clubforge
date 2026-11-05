@@ -1,0 +1,201 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: cygnusb <cygnusb@users.noreply.github.com>
+Date: Wed, 4 Nov 2026 20:28:04 +0100
+Subject: [PATCH 2/2] feat(module-postgres-storage): track changed data buckets
+ when the op_id index exists
+
+With an optional index on bucket_data (group_id, op_id), report the data buckets
+written between two checkpoints, so connections only re-check those checksums.
+Without the index, all data buckets are invalidated as before. No migration, so
+the storage schema stays compatible with the upstream service.
+---
+ .../src/storage/PostgresSyncRulesStorage.ts   | 76 +++++++++++++++++--
+ .../test/src/checkpoint_changes.test.ts       | 62 ++++++++++++++-
+ 2 files changed, 132 insertions(+), 6 deletions(-)
+
+diff --git a/modules/module-postgres-storage/src/storage/PostgresSyncRulesStorage.ts b/modules/module-postgres-storage/src/storage/PostgresSyncRulesStorage.ts
+index b8ce3358..dab00ed2 100644
+--- a/modules/module-postgres-storage/src/storage/PostgresSyncRulesStorage.ts
++++ b/modules/module-postgres-storage/src/storage/PostgresSyncRulesStorage.ts
+@@ -21,8 +21,8 @@ import {
+   WatchWriteCheckpointOptions
+ } from '@powersync/service-core';
+ import { JSONBig } from '@powersync/service-jsonbig';
+-import { LRUCache } from 'lru-cache';
+ import * as sync_rules from '@powersync/service-sync-rules';
++import { LRUCache } from 'lru-cache';
+ import * as timers from 'timers/promises';
+ import { bigint, BIGINT_MAX, hexBuffer } from '../types/codecs.js';
+ import { models, RequiredOperationBatchLimits } from '../types/types.js';
+@@ -56,6 +56,12 @@ export type PostgresSyncRulesStorageOptions = {
+  */
+ export const CLEAR_BATCH_LIMIT = 50_000;
+ 
++/**
++ * Optional index used to find changed data buckets between checkpoints:
++ * CREATE INDEX CONCURRENTLY bucket_data_op_id_index ON bucket_data (group_id, op_id)
++ */
++export const BUCKET_DATA_OP_ID_INDEX = 'bucket_data_op_id_index';
++
+ export class PostgresSyncRulesStorage
+   extends framework.BaseObserver<storage.SyncRulesBucketStorageListener>
+   implements storage.SyncRulesBucketStorage
+@@ -881,14 +887,74 @@ export class PostgresSyncRulesStorage
+ 
+   private async getCheckpointChangesInternal(options: GetCheckpointChangesOptions): Promise<CheckpointChanges> {
+     return {
+-      // Data bucket changes are not tracked yet: bucket_data has no index on op_id.
+-      // Checksums are cached and shared between connections, so this is much cheaper than parameter queries.
+-      invalidateDataBuckets: true,
+-      updatedDataBuckets: new Set<string>(),
++      ...(await this.getDataBucketChanges(options)),
+       ...(await this.getParameterBucketChanges(options))
+     };
+   }
+ 
++  private opIdIndexCheckedAt = 0;
++  private opIdIndexReady = false;
++
++  /**
++   * Data bucket changes need an index on bucket_data (group_id, op_id). It is optional: without a migration,
++   * the storage schema stays compatible with the upstream service, and the index can be created (concurrently)
++   * by the operator. Without it, all data buckets are invalidated as before.
++   */
++  private async hasOpIdIndex(): Promise<boolean> {
++    const now = Date.now();
++    if (now - this.opIdIndexCheckedAt > 60_000) {
++      this.opIdIndexCheckedAt = now;
++      const row = await this.db.sql`
++        SELECT
++          i.indisvalid AS valid
++        FROM
++          pg_index i
++        WHERE
++          i.indexrelid = to_regclass(${{ type: 'varchar', value: BUCKET_DATA_OP_ID_INDEX }})
++      `
++        .decoded(t.object({ valid: t.boolean }))
++        .first();
++      this.opIdIndexReady = row?.valid === true;
++    }
++    return this.opIdIndexReady;
++  }
++
++  /**
++   * Data buckets with operations between the two checkpoints.
++   *
++   * Compaction keeps the highest op_id of each bucket (MOVE in place, CLEAR at the last removed op). If it removes
++   * operations of a bucket in this range, a later op_id of that bucket exists and is reported for a later
++   * checkpoint, so the connection only sees the change one checkpoint later.
++   */
++  private async getDataBucketChanges(
++    options: GetCheckpointChangesOptions
++  ): Promise<Pick<CheckpointChanges, 'updatedDataBuckets' | 'invalidateDataBuckets'>> {
++    if (!(await this.hasOpIdIndex())) {
++      return { invalidateDataBuckets: true, updatedDataBuckets: new Set<string>() };
++    }
++    // Bounds the rows read for a connection that skipped many checkpoints.
++    const limit = 10_000;
++    const rows = await this.db.sql`
++      SELECT
++        bucket_name
++      FROM
++        bucket_data
++      WHERE
++        group_id = ${{ type: 'int4', value: this.replicationStreamId }}
++        AND op_id > ${{ type: 'int8', value: options.lastCheckpoint.checkpoint }}
++        AND op_id <= ${{ type: 'int8', value: options.nextCheckpoint.checkpoint }}
++      ORDER BY
++        op_id
++      LIMIT
++        ${{ type: 'int4', value: limit + 1 }}
++    `.rows<{ bucket_name: string }>();
++
++    if (rows.length > limit) {
++      return { invalidateDataBuckets: true, updatedDataBuckets: new Set<string>() };
++    }
++    return { invalidateDataBuckets: false, updatedDataBuckets: new Set(rows.map((r) => r.bucket_name)) };
++  }
++
+   /**
+    * Parameter lookups changed between the two checkpoints.
+    *
+diff --git a/modules/module-postgres-storage/test/src/checkpoint_changes.test.ts b/modules/module-postgres-storage/test/src/checkpoint_changes.test.ts
+index fbe458a2..0e6d7079 100644
+--- a/modules/module-postgres-storage/test/src/checkpoint_changes.test.ts
++++ b/modules/module-postgres-storage/test/src/checkpoint_changes.test.ts
+@@ -1,7 +1,12 @@
+ import { storage, updateSyncRulesFromYaml } from '@powersync/service-core';
+ import { getTestStorage, test_utils } from '@powersync/service-core-tests';
+-import { ParameterIndexLookupCreator, ScopedParameterLookup, UnscopedParameterLookup } from '@powersync/service-sync-rules';
++import {
++  ParameterIndexLookupCreator,
++  ScopedParameterLookup,
++  UnscopedParameterLookup
++} from '@powersync/service-sync-rules';
+ import { describe, expect, test } from 'vitest';
++import { BUCKET_DATA_OP_ID_INDEX } from '../../src/storage/PostgresSyncRulesStorage.js';
+ import { POSTGRES_STORAGE_FACTORY, TEST_STORAGE_VERSIONS } from './util.js';
+ 
+ const SYNC_CONFIG = `
+@@ -135,6 +140,61 @@ for (const storageVersion of TEST_STORAGE_VERSIONS) {
+       expect(changes.updatedParameterLookups.size).toBe(0);
+     });
+ 
++    test('data bucket changes need the optional op_id index', async () => {
++      const { factory, bucketStorage } = await setup();
++      await using _factory = factory;
++      const db = (bucketStorage as any).db;
++      await db.sql`DROP INDEX IF EXISTS bucket_data_op_id_index`.execute();
++
++      await using writer = await bucketStorage.createWriter(test_utils.BATCH_OPTIONS);
++      const paramTable = await test_utils.resolveTestTable(writer, 'param_a', ['id'], config, 1);
++      const dataTable = await test_utils.resolveTestTable(writer, 'a', ['id'], config, 2);
++      await writer.markAllSnapshotDone('1/1');
++      for (const [id, u] of [
++        ['g1', 'user1'],
++        ['g2', 'user2']
++      ]) {
++        await writer.save({
++          sourceTable: paramTable,
++          tag: storage.SaveOperationTag.INSERT,
++          after: { id, u },
++          afterReplicaId: test_utils.rid(id)
++        });
++      }
++      await writer.commit('1/1');
++      const cp1 = await bucketStorage.getCheckpoint();
++
++      await writer.save({
++        sourceTable: dataTable,
++        tag: storage.SaveOperationTag.INSERT,
++        after: { id: 'd1', p: 'g1' },
++        afterReplicaId: test_utils.rid('d1')
++      });
++      await writer.commit('1/2');
++      const cp2 = await bucketStorage.getCheckpoint();
++
++      const withoutIndex = await bucketStorage.getCheckpointChanges({ lastCheckpoint: cp1, nextCheckpoint: cp2 });
++      expect(withoutIndex.invalidateDataBuckets).toBe(true);
++
++      try {
++        expect(BUCKET_DATA_OP_ID_INDEX).toBe('bucket_data_op_id_index');
++        await db.sql`CREATE INDEX bucket_data_op_id_index ON bucket_data (group_id, op_id)`.execute();
++        // New storage instance: the index check is cached.
++        const fresh = await getTestStorage(factory, (bucketStorage as any).replicationStream);
++        const changes = await fresh.getCheckpointChanges({ lastCheckpoint: cp1, nextCheckpoint: cp2 });
++        expect(changes.invalidateDataBuckets).toBe(false);
++        expect(changes.updatedDataBuckets.size).toBe(1);
++        const [bucket] = [...changes.updatedDataBuckets];
++        expect(bucket).toContain('"g1"');
++
++        const none = await fresh.getCheckpointChanges({ lastCheckpoint: cp2, nextCheckpoint: cp2 });
++        expect(none.invalidateDataBuckets).toBe(false);
++        expect(none.updatedDataBuckets.size).toBe(0);
++      } finally {
++        await db.sql`DROP INDEX IF EXISTS bucket_data_op_id_index`.execute();
++      }
++    });
++
+     test('watchCheckpointChanges reports parameter changes after the first checkpoint', async () => {
+       const { factory, bucketStorage, lookupFor } = await setup();
+       await using _factory = factory;

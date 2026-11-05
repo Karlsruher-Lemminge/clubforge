@@ -1,0 +1,8 @@
+# Lasttest-Variante: PowerSync mit Postgres-Speicher und Änderungsverfolgung je Checkpoint (docs/betrieb/powersync-patch.md).
+# Das Image baut scripts/powersync-patch/build.sh lokal; danach einmal scripts/powersync-patch/index.sh.
+# PS_CONFIG=service.pgtune.yaml misst mit größerem Pool und mehr Datenabruf-Plätzen.
+services:
+  powersync:
+    image: ${PS_PATCHED_IMAGE:-clubforge/powersync-service:1.27.2-pgcp2}
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/${PS_CONFIG:-service.last.yaml}
