@@ -177,6 +177,8 @@ Image (gleiche Image-ID) wie der Build aus dem Fork.
 
 - **Server-Tests mit dem gepatchten Image** (`…-pgcp2`, `service.pgtune.yaml`, Standard-Seed, Index angelegt):
   861 bestanden, 29 übersprungen, 0 fehlgeschlagen. Darin `test_contract.py` (Sync gegen Referenzmodell und RLS).
+- **Server-Tests auf `main` mit dem Original-Image** (Hauptstack, Standard-Seed, nach dem Merge):
+  885 bestanden, 5 übersprungen, 0 fehlgeschlagen, darunter `test_live_sync.py`.
 - **Neuer Test `server/tests/test_live_sync.py`:** Hält `/sync/stream` offen wie ein Gerät und führt die Bucket-Liste
   aus `checkpoint` und `checkpoint_diff`. Prüft, dass eine neue Gruppe ankommt, ein Austritt sie wieder entfernt, eine
   App-Sperre alle Buckets entzieht (oder die Verbindung beendet) und eine Verbindung nach dem Entsperren alles
