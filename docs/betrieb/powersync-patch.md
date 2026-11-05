@@ -295,6 +295,10 @@ die Zeiten streuen deshalb stark (derselbe Stand ohne Bündelung am Vortag: 3,0 
   (0003) und die Kennzeichnung des YAML im Test (`/* yaml */`, neue Regel in PowerSyncs AGENTS.md). Die CI lief nach
   Freigabe durch die Maintainer vollständig grün (alle Speicher und Quellen). Ein Maintainer kündigte am 05.11.2026 einen
   gründlichen Review an, weil der PR Kerndetails berührt; das kann dauern.
+- **Review von simolus3 (05.11.2026):** Er wünscht für den geleerten Speicher eine gespeicherte Sperre statt meiner
+  Ableitung aus fehlenden Zeilen. Umgesetzt in PR #886 (`121b8a87`): Migration mit `sync_rules.checkpoint_changes_invalid_before`,
+  von `clear()` gesetzt. Die Patches in `scripts/powersync-patch/` behalten bewusst die Fassung ohne Migration
+  (Rückweg aufs Original-Image); sie ziehen nach, wenn PowerSync die Sperre übernimmt.
 - **Keine CLA mehr:** Mit dem Wechsel des PowerSync-Service zu Apache 2.0 hat PowerSync die CLA abgeschafft. Beiträge
   stehen automatisch unter Apache 2.0 (Antwort des Maintainers im PR).
 - **Write-Checkpoints (0004):** [PR #888](https://github.com/powersync-ja/powersync-service/pull/888) (05.11.2026,
