@@ -19,9 +19,9 @@ from fastapi import Depends
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator
 from sqlalchemy import Connection, text
 
-from . import authz
+from . import authz, club_font
 from .audit import write as audit_write
-from .config import Club, settings
+from .config import CUSTOM_FONT, Club, settings
 from .errors import Problem, current_locale, phrase, say
 from .i18n import t
 from .ids import stable
@@ -81,8 +81,9 @@ class Brand(_Strict):
     logo_light: Sha | None = None  # für hellen Grund
     favicon: Sha | None = None
     # Schriftpaar aus FONT_SETS und Farbschema (SPEC-darstellung § 0): Lemmingblau, eine Vereinsschrift oder „immer
-    # dunkel“ kommen nur so in die App, nie als Standard des Produkts
-    font: Literal["fjalla-lato", "bigshoulders-barlow"] | None = None
+    # dunkel“ kommen nur so in die App, nie als Standard des Produkts. `custom` ist die Schrift der Instanz
+    # (club_font.py), nur wählbar, wenn der Betrieb sie eingerichtet hat
+    font: Literal["fjalla-lato", "bigshoulders-barlow", "custom"] | None = None
     scheme: Literal["choice", "dark", "light"] | None = None
     # Start bei `choice`, solange eine Person nichts gewählt hat; `system` folgt dem Gerät
     scheme_default: Literal["system", "dark", "light"] | None = None
@@ -502,6 +503,8 @@ def config_set(conn: Connection, actor: UUID, cmd: ConfigSet) -> dict:
         if missing := [s for s in shas if s not in known]:
             raise Problem(422, "invalid_config",
                           say("detail.file_not_uploaded", "Datei nicht hochgeladen: {id}…", id=missing[0][:12]))
+        if value.get("font") == CUSTOM_FONT and club_font.load() is None:
+            raise Problem(422, "invalid_config", "Auf diesem Server ist keine eigene Schrift eingerichtet")
     sid = setting_id(cmd.key)
     # `updated_at` in der Antwort: Daran erkennt die App, wann der Sync diesen Stand erreicht hat (optimistisch)
     row = conn.execute(text("SELECT value, updated_at FROM club_setting WHERE id = :id FOR UPDATE"),

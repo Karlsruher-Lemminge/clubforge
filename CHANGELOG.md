@@ -6,6 +6,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Eigene Schrift des Vereins:** Liegt eine Schrift auf dem Vereinsserver (`CLUB_CUSTOM_FONT_*`, Dateien in
+  `deploy/branding/fonts`), lässt sie sich in der Verwaltung unter Verein › Marke wählen. App, Desktop-App und die Seiten
+  zu Datenschutz und Kontolöschung laden sie vom Vereinsserver; ohne Schrift bleibt alles wie bisher.
+
+### Betrieb
+- Neue Variablen `CLUB_CUSTOM_FONT_*` im Dienst `api`; die Caddyfiles erlauben Schriften auf `/datenschutz` und
+  `/konto-loeschen`. Beide aus dem Repo übernehmen.
+
 ### Behoben
 - **Desktop-App:** Das Vereinslogo erscheint jetzt auch, wenn es als SVG auf dem Vereinsserver liegt; das Symbol in der
   macOS-Menüleiste ist einfarbig wie die übrigen Symbole dort.

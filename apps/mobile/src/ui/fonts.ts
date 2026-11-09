@@ -2,6 +2,10 @@
  * Schriften der App: Die Marke des Vereins wählt ein gebündeltes Schriftpaar (`FONT_SETS` in core, SPEC-darstellung
  * F-DAR-01 AK5), „Gut lesbar“ ersetzt es auf dem Gerät durch Atkinson Hyperlegible (§ 5). Kein CDN zur Laufzeit.
  *
+ * Die Schrift der Instanz (`custom`, F-DAR-01 AK5) ist nicht gebündelt: Ihre Dateien nennt das Manifest, geladen wird sie
+ * vom Vereinsserver (Web und Desktop als woff2 über `FontFace`, damit `font-src` der Desktop-App nicht greift; iOS und
+ * Android als ttf über expo-font, das die Datei im Cache behält). Scheitert das, bleibt der Standard.
+ *
  * Bildschirme nennen nur logische Namen (`FAMILY.display` für Titel und Zahlen, sonst ein Gewicht); `Text` im kit
  * setzt daraus die geladene Schrift ein (`resolveFont`). Nur der Standard (Fjalla One, Lato) lädt vor dem Start, die
  * anderen Paare erst, wenn eine Marke oder die Person sie braucht; bis dahin gilt der Standard.
@@ -17,9 +21,9 @@ import { FjallaOne_400Regular } from '@expo-google-fonts/fjalla-one/400Regular';
 import { Lato_400Regular } from '@expo-google-fonts/lato/400Regular';
 import { Lato_700Bold } from '@expo-google-fonts/lato/700Bold';
 import { Lato_900Black } from '@expo-google-fonts/lato/900Black';
-import { DEFAULT_FONT_SET, type FontSetId } from '@clubforge/core';
+import { type BrandFont, type ClubFont, CUSTOM_FONT, DEFAULT_FONT_SET, type FontFiles, type FontSetId } from '@clubforge/core';
 import * as Font from 'expo-font';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 /** Logische Namen; `resolveFont` macht daraus die Schrift des aktiven Paars. */
@@ -39,7 +43,7 @@ export const SERIF = Platform.select({ ios: 'Iowan Old Style', android: 'serif',
 /** Schriftgrößen-Skala (für Barlow Semi Condensed; breitere Paare rechnen sie über `bodyScale` herunter). */
 export const FS = { xs: 12, sm: 14, md: 16, lg: 18, xl: 22, xxl: 30, xxxl: 38 } as const;
 
-export type FaceSetId = FontSetId | 'readable';
+export type FaceSetId = BrandFont | 'readable';
 
 export interface Faces {
   /** Titel und Zahlen; nie mit `fontWeight` (Einzelschnitt). */
@@ -54,7 +58,7 @@ export interface Faces {
   bodyScale: number;
 }
 
-const FACES: Record<FaceSetId, Faces> = {
+const FACES: Record<FontSetId | 'readable', Faces> = {
   'fjalla-lato': {
     display: 'FjallaOne_400Regular',
     w400: 'Lato_400Regular',
@@ -88,7 +92,7 @@ const FACES: Record<FaceSetId, Faces> = {
   },
 };
 
-const FILES: Record<FaceSetId, Record<string, number>> = {
+const FILES: Record<FontSetId | 'readable', Record<string, number>> = {
   'fjalla-lato': { FjallaOne_400Regular, Lato_400Regular, Lato_700Bold, Lato_900Black },
   'bigshoulders-barlow': {
     BigShoulders_800ExtraBold,
@@ -102,26 +106,26 @@ const FILES: Record<FaceSetId, Record<string, number>> = {
 
 // ------------------------------------------------------------------------------------------------- Laden
 
-const loaded = new Set<FaceSetId>();
-const loading = new Map<FaceSetId, Promise<void>>();
+const loaded = new Set<string>();
+const loading = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 let version = 0;
 
-function load(id: FaceSetId): Promise<void> {
-  if (loaded.has(id)) return Promise.resolve();
-  let p = loading.get(id);
+function load(key: string, run: () => Promise<unknown>): Promise<void> {
+  if (loaded.has(key)) return Promise.resolve();
+  let p = loading.get(key);
   if (!p) {
-    p = Font.loadAsync(FILES[id])
+    p = run()
       .then(() => {
-        loaded.add(id);
+        loaded.add(key);
         version++;
         listeners.forEach((l) => l());
       })
       .catch(() => {
         // Ohne die Datei bleibt der Standard; beim nächsten Bedarf wird es erneut versucht
-        loading.delete(id);
+        loading.delete(key);
       });
-    loading.set(id, p);
+    loading.set(key, p);
   }
   return p;
 }
@@ -131,13 +135,56 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-/** Schnitte des gewünschten Paars; solange es lädt (oder scheitert), die des Standards. */
-export function useFaces(id: FaceSetId): Faces {
+/** Familien der Schrift der Instanz; der Name trägt den Inhalt der Datei (sha256 in der URL), mehrere Vereine stören sich nicht. */
+function customFaces(f: ClubFont): Faces {
+  const fam = (role: keyof ClubFont['files']) => `cf-${role}-${(f.files[role].woff2.split('/').pop() ?? '').slice(0, 16)}`;
+  return {
+    display: fam('display'),
+    w400: fam('regular'),
+    w500: fam('regular'),
+    w600: fam('bold'),
+    w700: fam('bold'),
+    w900: fam('bold'),
+    displayScale: f.displayScale,
+    bodyScale: f.bodyScale,
+  };
+}
+
+async function loadCustom(f: ClubFont, faces: Faces): Promise<void> {
+  const files: [string, FontFiles][] = [
+    [faces.display, f.files.display],
+    [faces.w400, f.files.regular],
+    [faces.w700, f.files.bold],
+  ];
+  if (Platform.OS !== 'web') {
+    await Font.loadAsync(Object.fromEntries(files.map(([family, file]) => [family, file.ttf])));
+    return;
+  }
+  // Über die API geholt (connect-src) und als Daten übergeben: Die Desktop-App lässt `font-src` nur für sich selbst zu
+  const faceSet = await Promise.all(
+    files.map(async ([family, file]) => {
+      const res = await fetch(file.woff2);
+      if (!res.ok) throw new Error(`font ${res.status}`);
+      const face = new FontFace(family, await res.arrayBuffer());
+      return face.load();
+    }),
+  );
+  // `add` fehlt in der DOM-Typisierung dieses TypeScript (FontFaceSet ist dort nur lesend beschrieben)
+  const fonts = document.fonts as unknown as { add(face: FontFace): void };
+  faceSet.forEach((face) => fonts.add(face));
+}
+
+/** Schnitte des gewünschten Paars; solange es lädt (oder scheitert), die des Standards. `custom` braucht die Schrift der Instanz. */
+export function useFaces(id: FaceSetId, custom?: ClubFont | null): Faces {
   useSyncExternalStore(subscribe, () => version, () => version);
+  const own = useMemo(() => (id === CUSTOM_FONT && custom ? customFaces(custom) : null), [id, custom]);
+  const key = own ? `custom:${own.display}:${own.w400}:${own.w700}` : id === CUSTOM_FONT ? DEFAULT_FONT_SET : id;
   useEffect(() => {
-    void load(id);
-  }, [id]);
-  return FACES[loaded.has(id) ? id : DEFAULT_FONT_SET];
+    if (own && custom) void load(key, () => loadCustom(custom, own));
+    else void load(key, () => Font.loadAsync(FILES[key as FontSetId | 'readable']));
+  }, [key, own, custom]);
+  if (!loaded.has(key)) return FACES[DEFAULT_FONT_SET];
+  return own ?? FACES[key as FontSetId | 'readable'];
 }
 
 const SYSTEM_FALLBACK_MS = 3000;
@@ -147,7 +194,7 @@ export function useAppFonts(): boolean {
   const [ready, setReady] = useState(loaded.has(DEFAULT_FONT_SET));
   useEffect(() => {
     const id = setTimeout(() => setReady(true), SYSTEM_FALLBACK_MS);
-    void load(DEFAULT_FONT_SET).finally(() => setReady(true));
+    void load(DEFAULT_FONT_SET, () => Font.loadAsync(FILES[DEFAULT_FONT_SET])).finally(() => setReady(true));
     return () => clearTimeout(id);
   }, []);
   return ready;

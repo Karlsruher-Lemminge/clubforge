@@ -260,6 +260,7 @@
     "font": "Font",
     "fontPair": "{heading} and {body}",
     "fontDefault": "{name} (default)",
+    "fontCustom": "{name} (this server’s font)",
     "fontSampleTitle": "06:30 Swim practice",
     "fontSampleText": "Lane 3 is reserved for us again tomorrow. Please bring fins.",
     "fontHint": "Headings and numbers use the first font, text the second. “Easy to read” replaces both on the person’s device.",

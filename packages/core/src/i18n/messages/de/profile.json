@@ -308,6 +308,7 @@
       "background": "Hintergrund"
     },
     "font": "Schrift: {heading} und {body}",
+    "fontOne": "Schrift: {name}",
     "clubBody": "Logo, Farben und Schrift legt der Verein fest. „Gut lesbar“ ersetzt auf diesem Gerät die Schrift und darf die Farben für die Lesbarkeit anpassen.",
     "deviceOnly": "Gilt nur auf diesem Gerät.",
     "calm": "Minimalistisch",

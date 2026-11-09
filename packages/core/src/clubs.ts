@@ -45,7 +45,15 @@ export interface ClubManifest {
     favicon: string | null;
     wordmark: { light: string | null; dark: string | null };
   };
-  theme: { light: ThemeColors; dark: ThemeColors; font: FontSetId; scheme: ColorScheme; schemeDefault: SchemeDefault };
+  theme: {
+    light: ThemeColors;
+    dark: ThemeColors;
+    font: BrandFont;
+    scheme: ColorScheme;
+    schemeDefault: SchemeDefault;
+    /** Schrift der Instanz, wenn der Server eine anbietet; fehlt bei älteren Servern und gespeicherten Manifesten. */
+    customFont?: ClubFont | null;
+  };
   /** Je Sprache: z. B. `group.one`, `group.other`. */
   terms: Record<string, Record<string, string>>;
   auth: { issuer: string; client_id_native: string; redirect_uri_native: string | null };
@@ -100,6 +108,35 @@ export const FONT_SETS = {
 export type FontSetId = keyof typeof FONT_SETS;
 export const DEFAULT_FONT_SET: FontSetId = 'fjalla-lato';
 export const isFontSet = (v: unknown): v is FontSetId => typeof v === 'string' && Object.hasOwn(FONT_SETS, v);
+
+/**
+ * Schrift der Instanz (F-DAR-01 AK5): Der Betrieb legt sie auf dem Vereinsserver ab (`CLUB_CUSTOM_FONT_*`), weil ihre
+ * Lizenz nur für diesen Verein gilt; sie kommt nie in App oder Image. Das Manifest nennt die Dateien
+ * (`theme.custom_font`), die App lädt sie zur Laufzeit. Ohne Dateien gilt das Standardpaar.
+ */
+export const CUSTOM_FONT = 'custom';
+export type BrandFont = FontSetId | typeof CUSTOM_FONT;
+export const isBrandFont = (v: unknown): v is BrandFont => v === CUSTOM_FONT || isFontSet(v);
+
+/** Eine Datei in beiden Formaten: woff2 für Web und Desktop, ttf für iOS und Android. */
+export interface FontFiles {
+  woff2: string;
+  ttf: string;
+}
+export interface ClubFont {
+  name: string;
+  /** Titel und Zahlen, Text, Hervorhebungen. */
+  files: { display: FontFiles; regular: FontFiles; bold: FontFiles };
+  /** Faktoren auf die Schriftgrößen wie bei den gebündelten Paaren (`Faces` in der App). */
+  displayScale: number;
+  bodyScale: number;
+}
+
+/** Namen der Schriften für die Anzeige; die Schrift der Instanz ohne Dateien zeigt den Standard. */
+export function fontNames(font: BrandFont, custom: ClubFont | null | undefined): { heading: string; body: string } {
+  if (font !== CUSTOM_FONT) return FONT_SETS[font];
+  return custom ? { heading: custom.name, body: custom.name } : FONT_SETS[DEFAULT_FONT_SET];
+}
 
 /**
  * Farbschema der Marke: `choice` lässt jede Person wählen (hell, dunkel, wie System); `dark` bzw. `light` legt es für alle
@@ -225,6 +262,33 @@ function maps(v: unknown): ClubMaps | false {
   };
 }
 
+/**
+ * Schrift der Instanz ist optional: Unvollständiges fällt auf das Standardpaar zurück. Dateien nur vom Host der API,
+ * damit ein Manifest keine Schriften von fremden Servern laden lässt.
+ */
+function customFont(v: unknown, api: string): ClubFont | null {
+  if (!isObj(v) || !isObj(v.files)) return null;
+  const files = v.files;
+  const own = (u: unknown) => {
+    const s = str(u);
+    return s && isHttps(s) && hostOf(s) === hostOf(api) ? s : null;
+  };
+  const face = (role: string): FontFiles | null => {
+    const f = files[role];
+    if (!isObj(f)) return null;
+    const woff2 = own(f.woff2);
+    const ttf = own(f.ttf);
+    return woff2 && ttf ? { woff2, ttf } : null;
+  };
+  const name = str(v.name);
+  const display = face('display');
+  const regular = face('regular');
+  const bold = face('bold');
+  if (!name || !display || !regular || !bold) return null;
+  const scale = (x: unknown) => (typeof x === 'number' && x >= 0.5 && x <= 1.5 ? x : 1);
+  return { name, files: { display, regular, bold }, displayScale: scale(v.display_scale), bodyScale: scale(v.body_scale) };
+}
+
 /** Links unter `legal`: nur https; Unbrauchbares fällt weg, statt das ganze Manifest abzulehnen. */
 function legal(v: unknown): ClubLegal {
   const o = isObj(v) ? v : {};
@@ -297,6 +361,8 @@ export function parseManifest(raw: unknown, appVersion: string, host?: string): 
     if (hostOf(api) !== host) throw new ClubError('invalid_manifest');
     redirect = hostRedirectUri(host);
   }
+  const custom = customFont(theme.custom_font, api);
+  const fontSet = isObj(theme.fonts) ? theme.fonts.set : undefined;
   return {
     schema: 1,
     server_version: str(raw.server_version) ?? '0.0.0',
@@ -312,9 +378,10 @@ export function parseManifest(raw: unknown, appVersion: string, host?: string): 
       light: colors(theme.light, DEFAULT_COLORS.light),
       dark: colors(theme.dark, DEFAULT_COLORS.dark),
       // Unbekannte Werte (neuerer Server) fallen auf den Standard zurück, statt das Manifest abzulehnen
-      font: isObj(theme.fonts) && isFontSet(theme.fonts.set) ? theme.fonts.set : DEFAULT_FONT_SET,
+      font: isFontSet(fontSet) || (fontSet === CUSTOM_FONT && custom) ? fontSet : DEFAULT_FONT_SET,
       scheme: isColorScheme(theme.scheme) ? theme.scheme : 'choice',
       schemeDefault: isSchemeDefault(theme.scheme_default) ? theme.scheme_default : 'system',
+      customFont: custom,
     },
     terms,
     auth: { issuer: httpsUrl(auth.issuer), client_id_native: clientId, redirect_uri_native: redirect ?? null },

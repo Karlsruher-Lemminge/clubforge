@@ -76,7 +76,7 @@ export interface Brand {
   logo?: string;
   logo_light?: string;
   favicon?: string;
-  /** Schriftpaar aus `FONT_SETS` (clubs.ts); ohne Angabe der Standard des Produkts */
+  /** Schriftpaar aus `FONT_SETS` (clubs.ts) oder `custom` (Schrift der Instanz, `CUSTOM_FONT`); ohne Angabe der Standard */
   font?: string;
   /** `choice` (Standard), `dark` oder `light`: siehe `COLOR_SCHEMES` */
   scheme?: string;

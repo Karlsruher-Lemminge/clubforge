@@ -9,7 +9,7 @@ import json
 
 from fastapi import APIRouter, Request, Response
 
-from . import club_config
+from . import club_config, club_font
 from .auth import oidc
 from .config import SERVER_VERSION, Club, Settings, settings
 
@@ -58,7 +58,8 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
 
     logo = asset("logo", c.logo)
     legal = club_config.legal(cfg, s)
-    font = b.get("font") or c.font
+    font = club_font.effective(b, c)
+    custom = club_font.manifest_entry(s.public_url)
     name, short_name = club_names(c, b)
     return {
         "schema": SCHEMA,
@@ -81,7 +82,10 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
             "dark": {"primary": color("primary_dark", c.primary_dark) or color("accent", c.accent),
                      "navy": color("header_dark", c.header_dark), "accent": color("accent", c.accent),
                      "signal": color("signal_dark", c.signal_dark), "background": color("dark", c.dark)},
-            "fonts": {"set": font, **FONT_SETS[font]},
+            # Ältere Apps kennen `custom` nicht und zeigen das Standardpaar
+            "fonts": {"set": font, **(FONT_SETS.get(font) or {"heading": custom["name"], "body": custom["name"]})},
+            # Schrift der Instanz (club_font.py), auch wenn ein anderes Paar gilt: Die Verwaltung bietet sie damit an
+            **({"custom_font": custom} if custom else {}),
             "scheme": b.get("scheme") or c.scheme,
             # Ältere Apps kennen das Feld nicht und folgen bei `choice` dem Gerät
             "scheme_default": b.get("scheme_default") or c.scheme_default,

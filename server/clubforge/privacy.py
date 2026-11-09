@@ -28,10 +28,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
 
-from . import audit, authz, club_config, markdown
+from . import audit, authz, club_config, club_font, markdown
 from .auth import CurrentPrincipal
 from .chats import _iso
-from .config import settings
+from .config import CUSTOM_FONT, settings
 from .db import tx
 from .errors import Problem, say
 from .i18n import request_locale, t
@@ -269,7 +269,10 @@ def legal_context(cfg: dict | None = None, locale: str = "de") -> dict:
             "hosting": v["hosting"], "imprint": v["imprint_url"] or None, "host": s.host,
             "privacy_url": v["privacy_url"] or "/datenschutz",
             "deletion_url": v["account_deletion_url"] or "/konto-loeschen",
-            "own_text": markdown.to_html(own, heading_offset=2) if own else None, "own_lang": own_lang}
+            "own_text": markdown.to_html(own, heading_offset=2) if own else None, "own_lang": own_lang,
+            # Schrift der Instanz, wenn der Verein sie gewählt hat (Caddy erlaubt dafür font-src 'self')
+            "font_css": club_font.font_face_css()
+            if club_font.effective(cfg.get("brand") or {}, s.club) == CUSTOM_FONT else ""}
 
 
 def _legal_locale(request: Request) -> str:

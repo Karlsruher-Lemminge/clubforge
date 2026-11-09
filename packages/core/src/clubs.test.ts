@@ -10,6 +10,8 @@ import {
   type ColorScheme,
   compareVersions,
   DEFAULT_COLORS,
+  FONT_SETS,
+  fontNames,
   emptyClubList,
   hostKey,
   manifestUrl,
@@ -112,7 +114,7 @@ describe('parseManifest', () => {
     delete (r.club as Record<string, unknown>).favicon; // ältere Server kennen das Feld nicht
     delete (r.club as Record<string, unknown>).short_name;
     const m = parseManifest(r, '0.1.0');
-    expect(m.theme).toEqual({ ...DEFAULT_COLORS, font: 'fjalla-lato', scheme: 'choice', schemeDefault: 'system' });
+    expect(m.theme).toEqual({ ...DEFAULT_COLORS, font: 'fjalla-lato', customFont: null, scheme: 'choice', schemeDefault: 'system' });
     expect(m.club.logo).toBeNull();
     expect(m.club.favicon).toBeNull();
     expect(m.club.short_name).toBe('Radtreff Beispiel');
@@ -137,6 +139,25 @@ describe('parseManifest', () => {
     r.theme.fonts = { set: 'comic-sans' };
     r.theme.scheme = 'sepia';
     expect(parseManifest(r, '0.1.0').theme).toMatchObject({ font: 'fjalla-lato', scheme: 'choice' });
+  });
+
+  it('liest die Schrift der Instanz nur vollständig und vom Host der API', () => {
+    const r = raw() as Record<string, unknown> & { theme: Record<string, unknown>; endpoints: { api: string } };
+    const base = r.endpoints.api.replace(/\/api\/v1$/, '') + '/api/v1/branding/font';
+    const face = (n: string) => ({ woff2: `${base}/${n}.woff2`, ttf: `${base}/${n}.ttf` });
+    const files = { display: face('a'), regular: face('b'), bold: face('c') };
+    r.theme.fonts = { set: 'custom', heading: 'Beispiel Sans', body: 'Beispiel Sans' };
+    r.theme.custom_font = { name: 'Beispiel Sans', files, display_scale: 0.9, body_scale: 7 };
+    const t = parseManifest(r, '0.1.0').theme;
+    expect(t.font).toBe('custom');
+    expect(t.customFont).toEqual({ name: 'Beispiel Sans', files, displayScale: 0.9, bodyScale: 1 });
+    expect(fontNames(t.font, t.customFont)).toEqual({ heading: 'Beispiel Sans', body: 'Beispiel Sans' });
+    // fremder Host oder fehlende Datei: keine Schrift der Instanz, Standardpaar
+    for (const bad of [{ ...files, bold: { woff2: 'https://fonts.example.net/c.woff2', ttf: files.bold.ttf } }, { display: files.display, regular: files.regular }]) {
+      r.theme.custom_font = { name: 'Beispiel Sans', files: bad };
+      expect(parseManifest(r, '0.1.0').theme).toMatchObject({ font: 'fjalla-lato', customFont: null });
+    }
+    expect(fontNames('custom', null)).toEqual(FONT_SETS['fjalla-lato']);
   });
 
   it('entscheidet hell oder dunkel: Verein fest, sonst Person, sonst Start des Vereins, sonst Gerät', () => {

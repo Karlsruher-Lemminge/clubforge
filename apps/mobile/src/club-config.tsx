@@ -16,9 +16,10 @@ import {
   type ClubConfig,
   type ConfigKey,
   configUpdatedAt,
+  CUSTOM_FONT,
   DEFAULT_GROUP,
+  isBrandFont,
   isColorScheme,
-  isFontSet,
   isSchemeDefault,
   type ModuleKey,
   type Modules,
@@ -89,7 +90,8 @@ export function ClubConfigProvider({ children }: { children: ReactNode }) {
       name: b.name ?? outer.name,
       logo: asset(b.logo) ?? outer.logo,
       terms: value.terms.group,
-      font: isFontSet(b.font) ? b.font : outer.font,
+      // Die Schrift der Instanz nur, solange der Server sie anbietet (Manifest), sonst der Startwert
+      font: isBrandFont(b.font) && (b.font !== CUSTOM_FONT || outer.customFont) ? b.font : outer.font,
       scheme: isColorScheme(b.scheme) ? b.scheme : outer.scheme,
       schemeDefault: isSchemeDefault(b.scheme_default) ? b.scheme_default : outer.schemeDefault,
       colors: {

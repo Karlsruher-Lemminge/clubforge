@@ -6,18 +6,22 @@
  */
 import {
   type Brand,
+  type BrandFont,
   buildTheme,
+  type ClubFont,
   COLOR_SCHEMES,
   type ColorScheme,
   contrast,
+  CUSTOM_FONT,
   DEFAULT_FONT_SET,
   FONT_SETS,
   type FontSetId,
+  fontNames,
   type Gender,
   groupTerms,
   isColor,
   isColorScheme,
-  isFontSet,
+  isBrandFont,
   isSchemeDefault,
   isTermWord,
   SCHEME_DEFAULTS,
@@ -96,12 +100,15 @@ export default function AdminClub() {
     if (r && (await a.save('brand', { ...brand, [key]: r.sha256 }, tr('admin.club.logoSaved')))) setBrand((b) => ({ ...b, [key]: r.sha256 }));
   };
 
-  // Ohne eigenen Wert gilt der Startwert der Installation (CLUB_FONT, CLUB_SCHEME), den das Manifest schon trägt
-  const font: FontSetId = isFontSet(brand.font) ? brand.font : branding.font;
+  // Ohne eigenen Wert gilt der Startwert der Installation (CLUB_FONT, CLUB_SCHEME), den das Manifest schon trägt. Die
+  // Schrift der Instanz steht nur zur Wahl, wenn der Server sie anbietet (F-DAR-01 AK5)
+  const custom = branding.customFont;
+  const fontIds: BrandFont[] = custom ? [...FONT_IDS, CUSTOM_FONT] : FONT_IDS;
+  const font: BrandFont = isBrandFont(brand.font) && (brand.font !== CUSTOM_FONT || custom) ? brand.font : branding.font;
   const scheme: ColorScheme = isColorScheme(brand.scheme) ? brand.scheme : branding.scheme;
   const schemeDefault: SchemeDefault = isSchemeDefault(brand.scheme_default) ? brand.scheme_default : branding.schemeDefault;
   // Die Wahl wird immer gespeichert, auch der Standard: sonst käme eine Installation mit anderem Startwert nie zurück
-  const setFont = (id: FontSetId) => setBrand((b) => ({ ...b, font: id }));
+  const setFont = (id: BrandFont) => setBrand((b) => ({ ...b, font: id }));
   const setScheme = (s: ColorScheme) => setBrand((b) => ({ ...b, scheme: s }));
   const setSchemeDefault = (s: SchemeDefault) => setBrand((b) => ({ ...b, scheme_default: s }));
 
@@ -191,8 +198,8 @@ export default function AdminClub() {
       <Section title={tr('admin.club.font')} testID="brand-font">
         <View style={{ gap: 12 }}>
           <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            {FONT_IDS.map((id) => (
-              <FontOption key={id} id={id} selected={font === id} onPress={() => setFont(id)} />
+            {fontIds.map((id) => (
+              <FontOption key={id} id={id} custom={custom} selected={font === id} onPress={() => setFont(id)} />
             ))}
           </View>
           <Hint>{tr('admin.club.fontHint')}</Hint>
@@ -305,12 +312,13 @@ export default function AdminClub() {
  * Wahl eines Schriftpaars mit Probe in genau dieser Schrift. `useFaces` lädt das Paar bei Bedarf; die Namen der Schnitte
  * gehen am logischen Namen vorbei, damit die Probe nicht die gerade aktive Vereinsschrift zeigt.
  */
-function FontOption({ id, selected, onPress }: { id: FontSetId; selected: boolean; onPress: () => void }) {
+function FontOption({ id, custom, selected, onPress }: { id: BrandFont; custom: ClubFont | null; selected: boolean; onPress: () => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const faces = useFaces(id);
+  const faces = useFaces(id, custom);
   const ring = accentText(t);
-  const name = tr('admin.club.fontPair', { heading: FONT_SETS[id].heading, body: FONT_SETS[id].body });
+  const names = fontNames(id, custom);
+  const name = id === CUSTOM_FONT ? tr('admin.club.fontCustom', { name: names.heading }) : tr('admin.club.fontPair', names);
   return (
     <Pressable
       testID={`brand-font-${id}`}
@@ -338,9 +346,9 @@ function FontOption({ id, selected, onPress }: { id: FontSetId; selected: boolea
 }
 
 /** Vorschau eines Bildschirms in den Farben und der Schrift des Entwurfs (dunkel oder hell). */
-function Preview({ theme: p, font, testID }: { theme: Theme; font: FontSetId; testID: string }) {
+function Preview({ theme: p, font, testID }: { theme: Theme; font: BrandFont; testID: string }) {
   const { t: tr } = useI18n();
-  const faces = useFaces(font);
+  const faces = useFaces(font, useBranding().customFont);
   const d = (n: number) => Math.round(n * faces.displayScale);
   const b = (n: number) => Math.round(n * faces.bodyScale * 10) / 10;
   const accent = accentText(p);

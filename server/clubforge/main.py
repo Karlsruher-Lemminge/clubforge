@@ -13,6 +13,7 @@ from . import (
     chats,
     club_admin,
     club_config,
+    club_font,
     commands,
     events,
     files,
@@ -131,6 +132,7 @@ app.include_router(news.router, dependencies=[club_config.module_gate("news")])
 app.include_router(files.router, dependencies=[club_config.module_gate("attachments", switch_only=True)])
 # Admin-Bereich (F-ADM): Mitglieder, Logos
 app.include_router(club_admin.router)
+app.include_router(club_font.router)
 # Mitgliederquelle (F-ADM-04): easyVerein/CSV, Probelauf, Konflikte
 app.include_router(members_admin.router)
 app.include_router(privacy.router)

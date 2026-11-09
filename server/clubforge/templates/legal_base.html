@@ -23,6 +23,7 @@
   table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
   th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-top: 1px solid var(--line); }
   .note { color: var(--muted); font-size: 0.9rem; margin-top: 28px; }
+  {% if font_css %}{{ font_css|safe }}{% endif %}
 </style>
 </head>
 <body>

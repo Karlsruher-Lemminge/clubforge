@@ -78,9 +78,9 @@ export function browserTextScale(): number {
  * `calm`: Ansicht „Minimalistisch“, Titel ohne Großbuchstaben.
  */
 function useTextFonts() {
-  const { font } = useBranding();
+  const { font, customFont } = useBranding();
   const { readable, view } = useDisplay().prefs;
-  const faces = useFaces(readable ? 'readable' : font);
+  const faces = useFaces(readable ? 'readable' : font, customFont);
   return { faces, scale: readable ? READABLE_SCALE : 1, system: browserTextScale(), calm: view === 'calm' };
 }
 

@@ -191,6 +191,14 @@ def test_brand_font_and_scheme_reach_the_manifest(client):
     assert theme()["scheme"] == start["scheme"] and theme()["scheme_default"] == start["scheme_default"]
 
 
+def test_custom_font_only_where_the_instance_has_one(client):
+    """Die Schrift der Instanz (club_font.py) ist nur wählbar, wenn der Betrieb sie eingerichtet hat; der Stack der
+    Tests hat keine (F-DAR-01 AK5)."""
+    assert "custom_font" not in client.get("/.well-known/clubforge.json").json()["theme"]
+    r = setc(client, ADA, "brand", {"font": "custom"})
+    assert r.status_code == 422 and "keine eigene Schrift" in r.json()["detail"]
+
+
 def test_server_texts_use_the_configured_term(client):
     """Texte, die der Server selbst schreibt (Fehlermeldungen, Benachrichtigungen), folgen dem Begriff."""
     ok(setc(client, ADA, "terms", {"group": {"one": "Team", "other": "Teams", "gender": "n"}}))

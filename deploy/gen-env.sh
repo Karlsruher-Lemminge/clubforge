@@ -206,6 +206,11 @@ TEST_USER_PASSWORD=Test-$(rnd 12)!1
 # dunkel als Start, hell wählbar:
 #   CLUB_PRIMARY=#095291 CLUB_DARK=#021934 CLUB_ACCENT=#76cae5 CLUB_SIGNAL=#e8590c CLUB_HEADER_DARK=#01101f
 #   CLUB_SIGNAL_DARK=#ff8a4c CLUB_FONT=bigshoulders-barlow CLUB_SCHEME=choice CLUB_SCHEME_DEFAULT=dark
+# Eigene Schrift des Vereins (Lizenz nur für diesen Verein, nie ins Repo): Dateien je Schnitt als .woff2 und .ttf unter
+# deploy/branding/fonts (von Git ignoriert), hier ohne Endung. Erst dann bietet die Verwaltung die Schrift an
+# (Verein › Marke); CLUB_FONT=custom macht sie zum Startwert. Titel ohne Angabe im fetten Schnitt, Größenfaktoren
+# 0.5–1.5 (Standard 1). Für die Anmeldeseite zusätzlich BRAND_FONT=fonts/<text-schnitt>.ttf.
+#   CLUB_CUSTOM_FONT="Vereinsschrift" CLUB_CUSTOM_FONT_REGULAR=fonts/regular CLUB_CUSTOM_FONT_BOLD=fonts/bold
 CLUB_NAME="${CLUB_NAME:-Clubforge}"
 CLUB_LOGO=${CLUB_LOGO:-/branding/clubforge-logo.svg}
 CLUB_FAVICON=${CLUB_FAVICON:-/branding/clubforge-logo.svg}
@@ -222,6 +227,12 @@ CLUB_PRIMARY_DARK=${CLUB_PRIMARY_DARK:-}
 CLUB_HEADER_DARK=${CLUB_HEADER_DARK:-}
 CLUB_SIGNAL_DARK=${CLUB_SIGNAL_DARK:-}
 CLUB_FONT=${CLUB_FONT:-}
+CLUB_CUSTOM_FONT="${CLUB_CUSTOM_FONT:-}"
+CLUB_CUSTOM_FONT_DISPLAY=${CLUB_CUSTOM_FONT_DISPLAY:-}
+CLUB_CUSTOM_FONT_REGULAR=${CLUB_CUSTOM_FONT_REGULAR:-}
+CLUB_CUSTOM_FONT_BOLD=${CLUB_CUSTOM_FONT_BOLD:-}
+CLUB_CUSTOM_FONT_DISPLAY_SCALE=${CLUB_CUSTOM_FONT_DISPLAY_SCALE:-}
+CLUB_CUSTOM_FONT_BODY_SCALE=${CLUB_CUSTOM_FONT_BODY_SCALE:-}
 CLUB_SCHEME=${CLUB_SCHEME:-}
 CLUB_SCHEME_DEFAULT=${CLUB_SCHEME_DEFAULT:-}
 CLUB_GROUP_ONE=${CLUB_GROUP_ONE:-}

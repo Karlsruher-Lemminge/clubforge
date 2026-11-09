@@ -5,7 +5,7 @@
  * Die früheren Varianten (Voreinstellungen, Kopf, Dichte, Textgröße einzeln, Startansicht) gibt es bewusst nicht; die
  * Ansicht „Minimalistisch“ ist die eine Alternative zum Aufbau „Startblock“.
  */
-import { FONT_SETS } from '@clubforge/core';
+import { fontNames } from '@clubforge/core';
 import * as L from 'lucide-react-native';
 import { View } from 'react-native';
 
@@ -48,7 +48,7 @@ function FromClub() {
     { key: 'accent', color: c.accent },
     { key: 'signal', color: c.signal },
   ];
-  const fonts = FONT_SETS[brand.font];
+  const fonts = fontNames(brand.font, brand.customFont);
   return (
     <Panel dashed testID="display-club" style={{ padding: 14, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -79,7 +79,7 @@ function FromClub() {
           ))}
         </View>
       </View>
-      <Text style={{ fontSize: FS.md - 1, color: t.text }}>{tr('profile.display.font', { heading: fonts.heading, body: fonts.body })}</Text>
+      <Text style={{ fontSize: FS.md - 1, color: t.text }}>{fonts.heading === fonts.body ? tr('profile.display.fontOne', { name: fonts.heading }) : tr('profile.display.font', { heading: fonts.heading, body: fonts.body })}</Text>
       <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('profile.display.clubBody')}</Text>
     </Panel>
   );

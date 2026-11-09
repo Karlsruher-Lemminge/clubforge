@@ -38,6 +38,9 @@ def _default_mail_from() -> str:
 
 
 FONT_SET_IDS = ("fjalla-lato", "bigshoulders-barlow")
+DEFAULT_FONT = "fjalla-lato"
+# Schrift der Instanz aus deploy/branding (club_font.py); gilt nur, solange die Dateien dort liegen
+CUSTOM_FONT = "custom"
 
 
 def _choice(value: str | None, allowed: tuple[str, ...], default: str) -> str:
@@ -64,7 +67,8 @@ class Club:
     header_dark: str = field(default_factory=lambda: os.environ.get("CLUB_HEADER_DARK") or "#1b1714")
     signal_dark: str = field(default_factory=lambda: os.environ.get("CLUB_SIGNAL_DARK") or "#f26a1b")
     # Schriftpaar und Farbschema (Startwerte, der Admin-Bereich überschreibt sie); unbekannte Werte gelten als Standard
-    font: str = field(default_factory=lambda: _choice(os.environ.get("CLUB_FONT"), FONT_SET_IDS, "fjalla-lato"))
+    font: str = field(default_factory=lambda: _choice(os.environ.get("CLUB_FONT"), (*FONT_SET_IDS, CUSTOM_FONT),
+                                                      DEFAULT_FONT))
     scheme: str = field(default_factory=lambda: _choice(os.environ.get("CLUB_SCHEME"), ("choice", "dark", "light"),
                                                         "choice"))
     # Start bei `choice` für alle, die selbst nichts gewählt haben (SPEC-darstellung F-DAR-02 AK4)

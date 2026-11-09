@@ -308,6 +308,7 @@
       "background": "Background"
     },
     "font": "Fonts: {heading} and {body}",
+    "fontOne": "Font: {name}",
     "clubBody": "The club sets the logo, colors, and fonts. “Easy to read” replaces the font on this device and may adjust colors for legibility.",
     "deviceOnly": "Applies to this device only.",
     "calm": "Minimal",

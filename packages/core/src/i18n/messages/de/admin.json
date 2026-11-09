@@ -260,6 +260,7 @@
     "font": "Schrift",
     "fontPair": "{heading} und {body}",
     "fontDefault": "{name} (Standard)",
+    "fontCustom": "{name} (Schrift dieses Servers)",
     "fontSampleTitle": "06:30 Schwimmtraining",
     "fontSampleText": "Bahn 3 ist morgen wieder für uns reserviert. Bitte Flossen mitbringen.",
     "fontHint": "Überschriften und Zahlen stehen in der ersten Schrift, Texte in der zweiten. „Gut lesbar“ ersetzt beide auf dem Gerät der Person.",

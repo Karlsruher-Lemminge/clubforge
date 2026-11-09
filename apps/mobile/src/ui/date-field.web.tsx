@@ -17,9 +17,9 @@ function Input({ type, p, min, max, describedBy }: { type: 'date' | 'time'; p: T
   const { locale } = useI18n();
   const [focused, setFocused] = useState(false);
   // Das rohe <input> geht nicht über Text/TextInput aus kit: Schrift des Vereins und „Gut lesbar“ hier selbst auflösen
-  const { font } = useBranding();
+  const { font, customFont } = useBranding();
   const { readable } = useDisplay().prefs;
-  const faces = useFaces(readable ? 'readable' : font);
+  const faces = useFaces(readable ? 'readable' : font, customFont);
   // Uhrzeiten groß in der Titel-Schrift (Entwurf „Startblock“), Tage in der Textschrift
   const face = resolveFont({ fontFamily: type === 'time' ? FAMILY.display : FAMILY.regular, fontSize: type === 'time' ? FS.xl : FS.md }, faces, (readable ? READABLE_SCALE : 1) * browserTextScale(), false);
   return (

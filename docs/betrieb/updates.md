@@ -46,6 +46,15 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
+## Von 0.6.1 auf die nächste Version
+
+Ein normales `update.sh`. Neu und optional:
+
+- **Eigene Schrift des Vereins** über `CLUB_CUSTOM_FONT_*` (siehe `deploy/gen-env.sh`): Dateien je Schnitt als `.woff2`
+  und `.ttf` unter `deploy/branding/fonts` (von Git ignoriert, Lizenz nur für diesen Verein), danach in der Verwaltung
+  unter Verein › Marke wählbar. `update.sh` übernimmt `compose.yaml` (Variablen im Dienst `api`) und die Caddyfiles
+  (`font-src 'self'` für `/datenschutz` und `/konto-loeschen`). Für die Anmeldeseite `BRAND_FONT=fonts/<schnitt>.ttf`.
+
 ## Von 0.5.2 auf die nächste Version
 
 Ein normales `update.sh`. Die Härtung des Betriebs ändert einiges im Stack; vorher ein Backup ziehen (macht `update.sh`):

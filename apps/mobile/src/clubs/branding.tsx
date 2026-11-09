@@ -1,5 +1,5 @@
 /** Aussehen des aktiven Vereins: aus dem Manifest, sonst aus der Build-Konfiguration (`CLUB`). */
-import { CLUBFORGE_COLORS, type ClubManifest, type ColorScheme, DEFAULT_COLORS, type SchemeDefault, DEFAULT_FONT_SET, DEFAULT_GROUP, type FontSetId, type GroupTerms, groupTerms, groupTermsOf, type TermLocale, type ThemeColors } from '@clubforge/core';
+import { type BrandFont, type ClubFont, CLUBFORGE_COLORS, type ClubManifest, type ColorScheme, DEFAULT_COLORS, type SchemeDefault, DEFAULT_FONT_SET, DEFAULT_GROUP, type GroupTerms, groupTerms, groupTermsOf, type TermLocale, type ThemeColors } from '@clubforge/core';
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 
 import { CLUB } from '../config';
@@ -10,8 +10,10 @@ export interface Branding {
   /** Weißes Logo für Navy-Grund; `null` heißt: Wortmarke in der Titel-Schrift. */
   logo: string | null;
   colors: { light: ThemeColors; dark: ThemeColors };
-  /** Schriftpaar der Marke (`FONT_SETS`). */
-  font: FontSetId;
+  /** Schriftpaar der Marke (`FONT_SETS`) oder `custom`, die Schrift der Instanz. */
+  font: BrandFont;
+  /** Schrift der Instanz, wenn der Vereinsserver eine anbietet (auch, wenn ein anderes Paar gilt). */
+  customFont: ClubFont | null;
   /** `choice`: jede Person wählt hell/dunkel; `dark`/`light`: vom Verein festgelegt. */
   scheme: ColorScheme;
   /** Bei `choice`: Start für alle, die auf dem Gerät nichts gewählt haben. */
@@ -30,6 +32,7 @@ export const DEFAULT_BRANDING: Branding = {
     dark: { ...DEFAULT_COLORS.dark, primary: CLUB.accent, accent: CLUB.accent, background: CLUB.dark },
   },
   font: DEFAULT_FONT_SET,
+  customFont: null,
   scheme: 'choice',
   schemeDefault: 'system',
   terms: groupTerms(DEFAULT_GROUP.one, DEFAULT_GROUP.other, DEFAULT_GROUP.gender),
@@ -41,6 +44,7 @@ export const CLUBFORGE_BRANDING: Branding = {
   logo: null,
   colors: CLUBFORGE_COLORS,
   font: DEFAULT_FONT_SET,
+  customFont: null,
   scheme: 'choice',
   schemeDefault: 'system',
   terms: DEFAULT_BRANDING.terms,
@@ -55,6 +59,7 @@ export function brandingOf(m: ClubManifest | null, locale: TermLocale = 'de'): B
     logo: m.club.logo ?? m.club.wordmark.dark,
     colors: { light: m.theme.light, dark: m.theme.dark },
     font: m.theme.font,
+    customFont: m.theme.customFont ?? null,
     scheme: m.theme.scheme,
     schemeDefault: m.theme.schemeDefault,
     terms,
