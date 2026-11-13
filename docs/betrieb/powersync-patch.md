@@ -307,6 +307,10 @@ die Zeiten streuen deshalb stark (derselbe Stand ohne Bündelung am Vortag: 3,0 
   Replikations-Worker) ist beantwortet, offen ist die Entscheidung der Maintainer. Die Patches in
   `scripts/powersync-patch/` behalten bewusst die Fassung ohne Migration (Rückweg aufs Original-Image); sie ziehen
   nach, wenn PowerSync die Sperre übernimmt.
+- **Index (Maintainer-Wunsch, 13.11.2026):** Die Migration aus PR #886 legt `bucket_data_op_id_index` auch selbst an,
+  wenn `bucket_data` höchstens 64 MiB groß ist (ohne `CONCURRENTLY`). Bei größerem Speicher bleibt die Prüfung zur
+  Laufzeit; fehlt der Index, warnt PowerSync einmal mit dem Befehl zum Anlegen. Für clubforge ändert das nichts: Die
+  Patches hier haben keine Migration, `index.sh` legt den Index an.
 - **Keine CLA mehr:** Mit dem Wechsel des PowerSync-Service zu Apache 2.0 hat PowerSync die CLA abgeschafft. Beiträge
   stehen automatisch unter Apache 2.0 (Antwort des Maintainers im PR).
 - **Write-Checkpoints (0004):** [PR #888](https://github.com/powersync-ja/powersync-service/pull/888) (05.11.2026,

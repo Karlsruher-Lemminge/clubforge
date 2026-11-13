@@ -50,6 +50,9 @@ crash.log
 # Rohwerte des Lasttests (scripts/lasttest, docs/betrieb/skalierung.md)
 .last/
 
+# Lokale Arbeitsnotizen
+docs/scaling/
+
 # Schriften einzelner Vereine (Lizenz nur für diesen Verein, SPEC-darstellung F-DAR-01 AK5): nur auf dem Server
 deploy/branding/fonts/
 webfontkit-*/
