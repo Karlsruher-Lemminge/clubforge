@@ -1,7 +1,7 @@
 # clubforge – Spezifikation
 
 >
-> Status: **Entwurf v0.9** · Stand: 2026-10-24 · Pflege: Repo `cygnusb/clubforge`, Datei `docs/spec/docs/SPEC.md`
+> Status: **Entwurf v0.9** · Stand: 2026-10-24 · Pflege: Repo `Karlsruher-Lemminge/clubforge`, Datei `docs/spec/docs/SPEC.md`
 >
 > **Plattform/Open Source**: Die Lemminge betreiben eine eigene Instanz des Open-Source-Projekts **clubforge** (Arbeitstitel). Produkt vs. Instanz, Konfiguration, de/en, Erweiterungen, gemeinsame App und zentrale Dienste: [`docs/SPEC-plattform.md`](SPEC-plattform.md). Wo diese Spec „Rudel“, Vereinsfarben oder easyVerein nennt, ist das Instanz-Konfiguration bzw. ein Adapter.
 >
@@ -1178,7 +1178,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | Dienst | Image | RAM (Richtwert) |
 |---|---|---|
 | `caddy` | caddy:2 (automatisches TLS) | 50 MB |
-| `api` | ghcr.io/cygnusb/clubforge, Uvicorn mit 2 Workern | 300 MB |
+| `api` | ghcr.io/karlsruher-lemminge/clubforge, Uvicorn mit 2 Workern | 300 MB |
 | `worker` | dasselbe Image, Befehl `procrastinate worker` | 300 MB |
 | `web` | statisches Build, ausgeliefert von Caddy (kein eigener Container nötig) | – |
 | `postgres` | postgres:17 (Datenbanken `clubforge`, `zitadel`) | 1 GB |
@@ -1187,7 +1187,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 ### 11.2 Deployment
 
-- **CI** (GitHub Actions in `cygnusb/clubforge`): Lint, Tests und Build. Images gehen nach GHCR, getaggt mit dem Git-SHA und Semver bei Releases.
+- **CI** (GitHub Actions in `Karlsruher-Lemminge/clubforge`): Lint, Tests und Build. Images gehen nach GHCR, getaggt mit dem Git-SHA und Semver bei Releases.
 - **CD**: Ein Release-Tag `v*` deployt per SSH auf den Server: `docker compose pull && docker compose up -d`. Alembic-Migrationen laufen vorher als Einmal-Container (`api alembic upgrade head`).
 - **Staging**: optional eine zweite Compose-Instanz auf demselben Server unter `staging.app.…` mit eigener Datenbank und eigenem Meili-Index. Sie hat eine eigene Zitadel-Applikation (dieselbe Zitadel-Instanz) und einen easyVerein-Mock.
 - **Rollback**: das vorherige Image-Tag erneut deployen. Migrationen müssen rückwärtskompatibel für eine Version sein (Expand-Contract-Muster).

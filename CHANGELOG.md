@@ -14,6 +14,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Betrieb
 - Neue Variablen `CLUB_CUSTOM_FONT_*` im Dienst `api`; die Caddyfiles erlauben Schriften auf `/datenschutz` und
   `/konto-loeschen`. Beide aus dem Repo übernehmen.
+- **Umzug in die Organisation Karlsruher-Lemminge:** Repository jetzt `github.com/Karlsruher-Lemminge/clubforge`,
+  Projektseite <https://karlsruher-lemminge.github.io/clubforge-site/>, GHCR-Image
+  `ghcr.io/karlsruher-lemminge/clubforge`. Unter `ghcr.io/cygnusb/clubforge` bleibt es bei 0.6.1; Docker Hub
+  (`docker.io/cygnusbn/clubforge`) bleibt gleich. Installer und Update prüfen Signaturen beider Herkünfte.
 
 ### Behoben
 - **Desktop-App:** Das Vereinslogo erscheint jetzt auch, wenn es als SVG auf dem Vereinsserver liegt; das Symbol in der
@@ -863,20 +867,20 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.6.1...HEAD
-[0.6.1]: https://github.com/cygnusb/clubforge/compare/v0.6.0...v0.6.1
-[0.6.0]: https://github.com/cygnusb/clubforge/compare/v0.5.2...v0.6.0
-[0.5.2]: https://github.com/cygnusb/clubforge/compare/v0.5.1...v0.5.2
-[0.5.1]: https://github.com/cygnusb/clubforge/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/cygnusb/clubforge/compare/v0.4.2...v0.5.0
-[0.4.2]: https://github.com/cygnusb/clubforge/compare/v0.4.1...v0.4.2
-[0.4.1]: https://github.com/cygnusb/clubforge/compare/v0.4.0...v0.4.1
-[0.4.0]: https://github.com/cygnusb/clubforge/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/cygnusb/clubforge/compare/v0.2.4...v0.3.0
-[0.2.4]: https://github.com/cygnusb/clubforge/compare/v0.2.3...v0.2.4
-[0.2.3]: https://github.com/cygnusb/clubforge/compare/v0.2.2...v0.2.3
-[0.2.2]: https://github.com/cygnusb/clubforge/compare/v0.2.1...v0.2.2
-[0.2.1]: https://github.com/cygnusb/clubforge/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/cygnusb/clubforge/compare/v0.1.1...v0.2.0
-[0.1.1]: https://github.com/cygnusb/clubforge/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/cygnusb/clubforge/releases/tag/v0.1.0
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.5.2...v0.6.0
+[0.5.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.4.2...v0.5.0
+[0.4.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.4.1...v0.4.2
+[0.4.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.2.4...v0.3.0
+[0.2.4]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.2.3...v0.2.4
+[0.2.3]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.2.2...v0.2.3
+[0.2.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/Karlsruher-Lemminge/clubforge/releases/tag/v0.1.0

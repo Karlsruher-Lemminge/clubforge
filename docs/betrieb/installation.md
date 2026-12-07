@@ -13,7 +13,7 @@ und der [DNS](dns.md)-Teil: Server gemietet, drei Namen zeigen auf seine IP.
 ## Woher der Code kommt
 
 Der Server **baut nichts und braucht kein Git**. Der Installer holt ein fertiges Image aus einer Registry
-(`docker.io/cygnusbn/clubforge`, alternativ `ghcr.io/cygnusb/clubforge`; `--image` wählt) und entpackt daraus die
+(`docker.io/cygnusbn/clubforge`, alternativ `ghcr.io/karlsruher-lemminge/clubforge`; `--image` wählt) und entpackt daraus die
 Betriebsdateien nach `/opt/clubforge/deploy`. Es braucht keinen Zugang zum GitHub-Repository, auch wenn es noch privat ist.
 
 Versionen sind Image-Tags (`0.1.0`, `0.2.0`, ...). Ohne `--version` nimmt der Installer die neueste (`latest`) und trägt die
@@ -24,8 +24,8 @@ Das **Installationsskript** selbst liegt auf der Projektseite (und hängt am Git
 ausführen, kein blindes `curl | bash`:
 
 ```bash
-curl -fsSLO https://cygnusb.github.io/clubforge-site/install.sh
-curl -fsSL  https://cygnusb.github.io/clubforge-site/install.sh.sha256
+curl -fsSLO https://karlsruher-lemminge.github.io/clubforge-site/install.sh
+curl -fsSL  https://karlsruher-lemminge.github.io/clubforge-site/install.sh.sha256
 sha256sum install.sh          # die Summe muss mit der angezeigten übereinstimmen
 less install.sh               # wer will: lesen, es ist ein Shell-Skript
 ```
@@ -40,7 +40,7 @@ Version vor dem Start und brechen ohne gültige Signatur ab. Von Hand:
 
 ```bash
 cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github[.]com/cygnusb/clubforge/[.]github/workflows/release[.]yml@refs/tags/v' \
+  --certificate-identity-regexp '^https://github[.]com/(Karlsruher-Lemminge|cygnusb)/clubforge/[.]github/workflows/release[.]yml@refs/tags/v' \
   docker.io/cygnusbn/clubforge:<version>
 ```
 
@@ -62,7 +62,7 @@ Namen und sofortiger DNS-Prüfung), Verein, Version, Logo und Farben, Begriff f�
 (Passwörter verdeckt), Backup-Schlüssel. Geändert wird erst nach der Zusammenfassung; danach zeigt er den gleichwertigen
 Aufruf mit Optionen, ohne Passwörter. Mit `--yes` fragt er nie (cloud-init), ohne Terminal bricht er mit einem Hinweis ab.
 Die Befehle lassen sich auch im Assistenten auf der Projektseite zusammenstellen
-(<https://cygnusb.github.io/clubforge-site/einrichten/>).
+(<https://karlsruher-lemminge.github.io/clubforge-site/einrichten/>).
 
 Mit `--dry-run` zeigt das Skript zuerst nur, was es tun würde (nichts wird verändert):
 
@@ -196,7 +196,7 @@ ohne `CLUBFORGE_VERSION` arbeiten; Compose baut dann das Image selbst. `install.
 auf einem frischen Server.
 
 ```bash
-git clone https://github.com/cygnusb/clubforge.git /opt/clubforge && cd /opt/clubforge && git checkout v0.2.1
+git clone https://github.com/Karlsruher-Lemminge/clubforge.git /opt/clubforge && cd /opt/clubforge && git checkout v0.2.1
 deploy/gen-env.sh --public --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de \
   --email vorstand@mein-verein.de --club "Mein Verein" --age-recipient age1...
 cd deploy && docker compose up -d --build

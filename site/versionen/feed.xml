@@ -2,15 +2,15 @@
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="de">
   <title>clubforge: neue Versionen</title>
   <subtitle>Neue Funktionen, Änderungen und Fehlerbehebungen der Vereins-App clubforge</subtitle>
-  <id>https://cygnusb.github.io/clubforge-site/versionen/feed.xml</id>
-  <link rel="self" type="application/atom+xml" href="https://cygnusb.github.io/clubforge-site/versionen/feed.xml"/>
-  <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/"/>
+  <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/feed.xml</id>
+  <link rel="self" type="application/atom+xml" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/feed.xml"/>
+  <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/"/>
   <updated>2026-10-28T12:00:00Z</updated>
   <author><name>clubforge</name></author>
   <entry>
     <title>clubforge 0.6.1</title>
-    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.6.1</id>
-    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.6.1"/>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.6.1</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.6.1"/>
     <updated>2026-10-28T12:00:00Z</updated>
     <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
 &lt;ul&gt;
@@ -20,8 +20,8 @@
   </entry>
   <entry>
     <title>clubforge 0.6.0</title>
-    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.6.0</id>
-    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.6.0"/>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.6.0</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.6.0"/>
     <updated>2026-10-27T12:00:00Z</updated>
     <content type="html">&lt;h2&gt;Sicherheit&lt;/h2&gt;
 &lt;ul&gt;
@@ -54,8 +54,8 @@
   </entry>
   <entry>
     <title>clubforge 0.5.2</title>
-    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.5.2</id>
-    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.5.2"/>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.5.2</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.5.2"/>
     <updated>2026-10-26T12:00:00Z</updated>
     <content type="html">&lt;h2&gt;Geändert&lt;/h2&gt;
 &lt;ul&gt;
@@ -66,8 +66,8 @@
   </entry>
   <entry>
     <title>clubforge 0.5.1</title>
-    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.5.1</id>
-    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.5.1"/>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.5.1</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.5.1"/>
     <updated>2026-10-26T12:00:00Z</updated>
     <content type="html">&lt;h2&gt;Geändert&lt;/h2&gt;
 &lt;ul&gt;
@@ -84,8 +84,8 @@
   </entry>
   <entry>
     <title>clubforge 0.5.0</title>
-    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.5.0</id>
-    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.5.0"/>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.5.0</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.5.0"/>
     <updated>2026-10-26T12:00:00Z</updated>
     <content type="html">&lt;h2&gt;Hinzugefügt&lt;/h2&gt;
 &lt;ul&gt;
@@ -105,8 +105,8 @@
   </entry>
   <entry>
     <title>clubforge 0.4.2</title>
-    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.4.2</id>
-    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.4.2"/>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.4.2</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.4.2"/>
     <updated>2026-10-24T12:00:00Z</updated>
     <content type="html">&lt;h2&gt;Geändert&lt;/h2&gt;
 &lt;ul&gt;
@@ -127,8 +127,8 @@
   </entry>
   <entry>
     <title>clubforge 0.4.1</title>
-    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.4.1</id>
-    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.4.1"/>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.4.1</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.4.1"/>
     <updated>2026-10-24T12:00:00Z</updated>
     <content type="html">&lt;h2&gt;Hinzugefügt&lt;/h2&gt;
 &lt;ul&gt;
@@ -147,8 +147,8 @@
   </entry>
   <entry>
     <title>clubforge 0.4.0</title>
-    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.4.0</id>
-    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.4.0"/>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.4.0</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.4.0"/>
     <updated>2026-10-24T12:00:00Z</updated>
     <content type="html">&lt;h2&gt;Hinzugefügt&lt;/h2&gt;
 &lt;ul&gt;
@@ -182,8 +182,8 @@
   </entry>
   <entry>
     <title>clubforge 0.3.0</title>
-    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.3.0</id>
-    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.3.0"/>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.3.0</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.3.0"/>
     <updated>2026-10-24T12:00:00Z</updated>
     <content type="html">&lt;h2&gt;Hinzugefügt&lt;/h2&gt;
 &lt;ul&gt;
@@ -204,8 +204,8 @@
   </entry>
   <entry>
     <title>clubforge 0.2.4</title>
-    <id>https://cygnusb.github.io/clubforge-site/versionen/#v0.2.4</id>
-    <link rel="alternate" type="text/html" href="https://cygnusb.github.io/clubforge-site/versionen/#v0.2.4"/>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.2.4</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.2.4"/>
     <updated>2026-10-23T12:00:00Z</updated>
     <content type="html">&lt;h2&gt;Behoben&lt;/h2&gt;
 &lt;ul&gt;

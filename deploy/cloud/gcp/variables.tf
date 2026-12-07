@@ -86,7 +86,7 @@ variable "clubforge_version" {
 }
 
 variable "clubforge_image" {
-  description = "Image-Name in der Registry, ohne Tag. Leer = docker.io/cygnusbn/clubforge (Alternative: ghcr.io/cygnusb/clubforge)"
+  description = "Image-Name in der Registry, ohne Tag. Leer = docker.io/cygnusbn/clubforge (Alternative: ghcr.io/karlsruher-lemminge/clubforge)"
   type        = string
   default     = ""
 
@@ -99,7 +99,7 @@ variable "clubforge_image" {
 variable "install_url" {
   description = "Adresse des Installationsskripts. Es kommt von der Projektwebseite, nicht aus dem (privaten) Git-Repository."
   type        = string
-  default     = "https://cygnusb.github.io/clubforge-site/install.sh"
+  default     = "https://karlsruher-lemminge.github.io/clubforge-site/install.sh"
 }
 
 variable "install_sha256" {

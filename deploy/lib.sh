@@ -70,16 +70,17 @@ installed_version() {
 # image_verify <Image:Tag> <Version>: Signatur des Release-Workflows prüfen (cosign keyless, Sigstore), wenn cosign
 # installiert ist. Ab 0.5.3 ist jedes veröffentlichte Image signiert: Fehlt die Signatur, ist das ein Fehler (sonst
 # genügte es, sie in der Registry zu löschen). Ältere Versionen sind unsigniert, dort nur ein Hinweis. Eigene Images
-# (anderer CLUBFORGE_IMAGE) prüft das Skript nicht.
+# (anderer CLUBFORGE_IMAGE) prüft das Skript nicht. Bis 0.6.1 signierte das Repo cygnusb/clubforge (vor dem Umzug in die
+# Organisation Karlsruher-Lemminge), deshalb gelten beide Identitäten und beide GHCR-Namen.
 image_verify() {
 	local ref="$1" ver="$2" first=0.5.3
-	case "$ref" in docker.io/cygnusbn/clubforge:* | cygnusbn/clubforge:* | ghcr.io/cygnusb/clubforge:*) ;; *) return 0 ;; esac
+	case "$ref" in docker.io/cygnusbn/clubforge:* | cygnusbn/clubforge:* | ghcr.io/karlsruher-lemminge/clubforge:* | ghcr.io/cygnusb/clubforge:*) ;; *) return 0 ;; esac
 	if ! command -v cosign >/dev/null 2>&1; then
 		warn "cosign ist nicht installiert: Signatur von $ref ungeprüft (Installation: https://docs.sigstore.dev/cosign/system_config/installation/)"
 		return 0
 	fi
 	if cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-		--certificate-identity-regexp '^https://github[.]com/cygnusb/clubforge/[.]github/workflows/release[.]yml@refs/tags/v' \
+		--certificate-identity-regexp '^https://github[.]com/(Karlsruher-Lemminge|cygnusb)/clubforge/[.]github/workflows/release[.]yml@refs/tags/v' \
 		"$ref" >/dev/null 2>&1; then
 		log "Signatur von $ref geprüft"
 	elif [ "$(printf '%s\n%s\n' "$first" "$ver" | sort -V | head -n 1)" = "$first" ]; then

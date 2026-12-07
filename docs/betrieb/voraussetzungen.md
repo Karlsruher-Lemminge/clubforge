@@ -14,7 +14,7 @@
 | **Platz für Karten** | Optional: Die Kartenkacheln der Region liegen auf dem Server (etwa 1 GB für Baden-Württemberg, 7,4 GB für Deutschland). Ohne sie zeigt die App Strecken als Linie ohne Karte. Siehe [Karten](karten.md). |
 | **Mitgliederverwaltung** | Optional: ein API-Schlüssel für easyVerein oder eine CSV-Datei aus eurer Mitgliederverwaltung. Ohne legt ihr Mitglieder von Hand an. Siehe [Mitgliederquelle](mitgliederquelle.md). |
 | **Google Workspace** | Optional: nur, wenn Termine automatisch in Google-Kalender des Vereins sollen. Siehe [Google-Kalender](google-kalender.md). |
-| **Zugang zur Image-Registry** | Docker Hub (`docker.io/cygnusbn/clubforge`) oder GHCR (`ghcr.io/cygnusb/clubforge`) müssen vom Server erreichbar sein. Die Images sind öffentlich, ein Konto braucht es nicht. |
+| **Zugang zur Image-Registry** | Docker Hub (`docker.io/cygnusbn/clubforge`) oder GHCR (`ghcr.io/karlsruher-lemminge/clubforge`) müssen vom Server erreichbar sein. Die Images sind öffentlich, ein Konto braucht es nicht. |
 | **Passwortmanager** | Für den Backup-Schlüssel und die `.env`, mit Zugriff für **zwei** Personen. |
 | **Zeit** | Etwa 1 Stunde, davon einige Minuten Wartezeit beim ersten Start (Image laden, Zertifikat, Zitadel). |
 

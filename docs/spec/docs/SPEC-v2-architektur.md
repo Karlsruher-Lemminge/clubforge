@@ -602,7 +602,7 @@ clubforge/
 └─ docs/                 # SPEC.md, SPEC-v2-architektur.md, mockup/, adr/, ops/
 ```
 
-Mit der Plattform-Entscheidung gilt die Aufteilung in Produkt-Repo `clubforge` (mit `server/` statt `backend/` und `deploy/` statt `infra/`) und Instanz-Repo der Lemminge (z. B. `cygnusb/lemminge-instanz`) nach SPEC-plattform § 8.
+Mit der Plattform-Entscheidung gilt die Aufteilung in Produkt-Repo `clubforge` (mit `server/` statt `backend/` und `deploy/` statt `infra/`) und Instanz-Repo der Lemminge (z. B. `Karlsruher-Lemminge/lemminge-instanz`) nach SPEC-plattform § 8.
 
 ---
 

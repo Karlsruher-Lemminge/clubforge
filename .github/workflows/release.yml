@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  GHCR_IMAGE: ghcr.io/cygnusb/clubforge
+  GHCR_IMAGE: ghcr.io/karlsruher-lemminge/clubforge
   DOCKERHUB_IMAGE: docker.io/cygnusbn/clubforge
 
 jobs:
@@ -86,8 +86,8 @@ jobs:
           labels: |
             org.opencontainers.image.title=clubforge
             org.opencontainers.image.description=Vereinsverwaltung für Sportvereine: Termine, Zusagen, Gruppen und Chat. Ein Image für Server, Web-App und Betriebsdateien; der Verein wird zur Laufzeit konfiguriert.
-            org.opencontainers.image.source=https://github.com/cygnusb/clubforge
-            org.opencontainers.image.url=https://cygnusb.github.io/clubforge-site/
+            org.opencontainers.image.source=https://github.com/Karlsruher-Lemminge/clubforge
+            org.opencontainers.image.url=https://karlsruher-lemminge.github.io/clubforge-site/
             org.opencontainers.image.licenses=AGPL-3.0-or-later
             org.opencontainers.image.vendor=Cygnus Networks
 

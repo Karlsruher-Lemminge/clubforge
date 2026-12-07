@@ -32,7 +32,7 @@ clubforge (Produkt, AGPL, github.com/<org>/clubforge)
 ├─ Adapter (Mitglieder: easyVerein, CSV, Einladungen, SCIM; Login: Zitadel, beliebiges OIDC) – im Image enthalten
 └─ zentrale Dienste (Push-Gateway, Link-Weiterleitung, Instanz-Verzeichnis, Demo)
 
-Lemminge-Instanz (eigenes Repo z. B. cygnusb/lemminge-instanz) – kein Code, nur Startwerte und Betrieb
+Lemminge-Instanz (eigenes Repo z. B. Karlsruher-Lemminge/lemminge-instanz) – kein Code, nur Startwerte und Betrieb
 ├─ instance.yaml (Name, Theme, Begriffe, Module, Abteilungen, Rollen, Rechte-Standards)
 ├─ assets/ (Logo, Icon, Schriften)
 └─ deploy/ (Compose-Overrides, .env.example, Backup-Ziele)
@@ -371,7 +371,7 @@ github.com/<org>/clubforge          # Produkt (AGPL-3.0)
 ├─ deploy/                          # Compose-Referenz, Caddy, PowerSync-Regeln, Zitadel-Init
 └─ docs/                            # Installations-, Admin- und Integrations-Handbuch (de/en)
 
-github.com/cygnusb/lemminge-instanz # Instanz der Lemminge (privat oder öffentlich ohne Secrets)
+github.com/Karlsruher-Lemminge/lemminge-instanz # Instanz der Lemminge (privat oder öffentlich ohne Secrets)
 ├─ instance.yaml, assets/, deploy/  # kein Code
 └─ docs/                            # SPEC*, Mockup (bisheriger Inhalt)
 ```

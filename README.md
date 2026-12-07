@@ -8,7 +8,7 @@
 [![Version](https://img.shields.io/badge/Version-0.6.1-informational)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/Status-Pilot%20%2F%20in%20Entwicklung-orange)](#status)
 [![Docker Hub](https://img.shields.io/docker/v/cygnusbn/clubforge?label=Docker%20Hub&logo=docker&logoColor=white)](https://hub.docker.com/r/cygnusbn/clubforge)
-[![GHCR](https://img.shields.io/badge/GHCR-cygnusb%2Fclubforge-2496ED?logo=github&logoColor=white)](https://github.com/cygnusb/clubforge/pkgs/container/clubforge)
+[![GHCR](https://img.shields.io/badge/GHCR-karlsruher--lemminge%2Fclubforge-2496ED?logo=github&logoColor=white)](https://github.com/Karlsruher-Lemminge/clubforge/pkgs/container/clubforge)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Expo SDK 57](https://img.shields.io/badge/Expo-SDK%2057-000020?logo=expo&logoColor=white)
@@ -26,7 +26,7 @@ Die Grundbegriffe heißen **Gruppe, Abteilung, Mitglied, Termin, Kanal und Thema
 Admin-Bereich umbenennen, etwa „Gruppe“ in „Team“ oder „Riege“; die App passt Einzahl, Mehrzahl und Artikel an.
 Ohne eigene Einstellung gelten die neutralen Grundbegriffe.
 
-Webseite: <https://cygnusb.github.io/clubforge-site/> · Spezifikation: [docs/spec/](docs/spec/)
+Webseite: <https://karlsruher-lemminge.github.io/clubforge-site/> · Spezifikation: [docs/spec/](docs/spec/)
 
 <p align="center">
   <img src="docs/assets/screens-app.webp" alt="Die App in hellem und dunklem Design: Kalender, Termindetail mit Zusage und Chats" width="100%">
@@ -175,13 +175,13 @@ Das gemeinsame Passwort der Testpersonen steht als `TEST_USER_PASSWORD` in `depl
 ### Produktivbetrieb für einen Verein
 
 Ein kleiner Server (4 GB RAM, Debian 12/13 oder Ubuntu 24.04), drei DNS-Namen (`app.`, `sync.`, `login.`) auf seine IP,
-ein Befehl. Der Server zieht ein **fertiges Image** (`docker.io/cygnusbn/clubforge`, alternativ `ghcr.io/cygnusb/clubforge`;
+ein Befehl. Der Server zieht ein **fertiges Image** (`docker.io/cygnusbn/clubforge`, alternativ `ghcr.io/karlsruher-lemminge/clubforge`;
 `linux/amd64` und `linux/arm64`), baut nichts und braucht weder Git noch Zugang zum Repository. Zertifikat (Let's Encrypt),
 Firewall, Sicherheitsupdates und verschlüsselte tägliche Backups richtet der Installer ein:
 
 ```bash
-curl -fsSLO https://cygnusb.github.io/clubforge-site/install.sh
-curl -fsSL  https://cygnusb.github.io/clubforge-site/install.sh.sha256 ; sha256sum install.sh    # Summen vergleichen
+curl -fsSLO https://karlsruher-lemminge.github.io/clubforge-site/install.sh
+curl -fsSL  https://karlsruher-lemminge.github.io/clubforge-site/install.sh.sha256 ; sha256sum install.sh    # Summen vergleichen
 sudo bash install.sh --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de \
   --email vorstand@mein-verein.de --club "Mein Verein" --version 0.2.1
 sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.de Vera Vorstand      # erste Admin-Person

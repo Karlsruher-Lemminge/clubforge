@@ -75,7 +75,7 @@ Die nativen Apps laufen ab **iOS/iPadOS 16.4** und **Android 10 (API 29)** (SPEC
 5. Commit „release: 0.2.0“, auf `main` bringen.
 6. Tag setzen und pushen: `git tag -a v0.2.0 -m "clubforge 0.2.0" && git push origin v0.2.0`.
 7. Der Workflow `release.yml` prüft Tag, `VERSION` und CHANGELOG, baut **ein Image** (Server, Web-App, Betriebsdateien) für
-   `linux/amd64` und `linux/arm64` und schiebt es nach GHCR (`ghcr.io/cygnusb/clubforge`) und Docker Hub
+   `linux/amd64` und `linux/arm64` und schiebt es nach GHCR (`ghcr.io/karlsruher-lemminge/clubforge`) und Docker Hub
    (`docker.io/cygnusbn/clubforge`) mit den Tags `0.2.0`, `0.2` und `latest` (`latest` nur für Releases, nicht für
    Vorabversionen), prüft das veröffentlichte Image, aktualisiert die Beschreibung bei Docker Hub aus `deploy/DOCKERHUB.md` und legt das
    GitHub-Release mit dem CHANGELOG-Abschnitt und `install.sh` samt Prüfsumme an.
