@@ -3,9 +3,10 @@ name: release
 # Tag v<x.y.z>: Versionen prüfen, ein Image (Server, Web-App, Betriebsdateien) für amd64 und arm64 bauen und nach GHCR
 # und Docker Hub schieben, README bei Docker Hub aktualisieren, GitHub-Release mit CHANGELOG-Text und install.sh anlegen.
 # Ablauf, Regeln und nötige Zugangsdaten: docs/versionen.md.
-# Benötigt das Repository-Secret DOCKERHUB_TOKEN (Docker-Hub-Benutzer cygnusbn, "Read & Write"), für die Beschreibung bei
-# Docker Hub optional DOCKERHUB_README_TOKEN ("Read, Write, Delete"). GHCR nutzt das GITHUB_TOKEN. Images werden mit
-# cosign signiert (keyless, Sigstore).
+# Benötigt das Secret DOCKERHUB_TOKEN (Docker-Hub-Benutzer cygnusbn, "Read & Write"), für die Beschreibung bei
+# Docker Hub optional DOCKERHUB_README_TOKEN ("Read, Write, Delete"). Beide liegen im Environment "release", das nur
+# Tags v* annehmen (die anlegen darf nur, wer Admin ist: Ruleset): Workflows auf anderen Branches sehen sie nicht.
+# GHCR nutzt das GITHUB_TOKEN. Images werden mit cosign signiert (keyless, Sigstore).
 on:
   push:
     tags:
@@ -40,6 +41,7 @@ jobs:
   image:
     name: Image bauen und veröffentlichen
     needs: check
+    environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -144,6 +146,7 @@ jobs:
   dockerhub-readme:
     name: Beschreibung bei Docker Hub aktualisieren
     needs: image
+    environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:

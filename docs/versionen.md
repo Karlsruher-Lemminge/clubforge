@@ -92,7 +92,9 @@ das Image lokal (für die Architektur des Hosts, ohne Emulation, wenn sie gleich
 
 ### Einmalig einzurichten (Registries)
 
-- **Docker Hub**: Repository `cygnusbn/clubforge` (angelegt), Repository-Secret `DOCKERHUB_TOKEN` (Zugriffstoken des Benutzers `cygnusbn`).
+- **Docker Hub**: Repository `cygnusbn/clubforge` (angelegt), Secret `DOCKERHUB_TOKEN` (Zugriffstoken des Benutzers `cygnusbn`)
+  im Environment `release` des Repos, nicht als Repository-Secret: Das Environment nimmt nur Tags `v*` an, und die legt
+  per Ruleset nur an, wer Admin ist. `main` nimmt Pushes nur von `cygnusb` an (Branch-Schutz).
   Zum Pushen genügt „Read & Write“; die Beschreibung (README) zu ändern verlangt „Read, Write, Delete“. Das Token deshalb mit dieser
   Berechtigung anlegen, oder der Job `dockerhub-readme` schlägt fehl (die Images sind dann trotzdem veröffentlicht).
 - **GHCR**: Das Paket entsteht beim ersten Push und ist zunächst **privat**. Unter Pakete › clubforge › Paket-Einstellungen auf
