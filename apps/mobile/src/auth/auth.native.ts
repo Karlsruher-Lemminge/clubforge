@@ -1,18 +1,17 @@
 /**
- * App: PKCE im System-Browser direkt gegen Zitadel, danach tauscht die API das ID-Token gegen eine eigene
- * Sitzung mit rotierendem Refresh-Token (SPEC-v2 § 3.5). Das Refresh-Token liegt im Schlüsselbund
- * (expo-secure-store). Rotation ist strikt single-flight: Eine doppelt benutzte Rotation gilt als Diebstahl
- * und beendet die Sitzung (Reuse-Detection).
+ * App: Anmeldung über den Server (SPEC-anmeldung, auth/broker.ts) im System-Browser bzw. per Link und Code aus der
+ * Mail; die API gibt eine eigene Sitzung mit rotierendem Refresh-Token (SPEC-v2 § 3.5). Das Refresh-Token liegt im
+ * Schlüsselbund (expo-secure-store). Rotation ist strikt single-flight: Eine doppelt benutzte Rotation gilt als
+ * Diebstahl und beendet die Sitzung (Reuse-Detection).
  */
-import { type AccessToken, type ClubManifest, nativeRedirectMatches, nativeRedirectUri } from '@clubforge/core';
-import * as AuthSession from 'expo-auth-session';
+import { type AccessToken, nativeRedirectMatches, nativeRedirectUri } from '@clubforge/core';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { AppState, Linking, Platform } from 'react-native';
 
-import { refreshKey } from '../clubs/keys';
-import { APP_VERSION } from '../config';
+import { pendingKey, refreshKey } from '../clubs/keys';
+import { broker, type NativeSession, post } from './broker';
 import { loginErrorText } from './messages';
 import { type AuthClient, type AuthTarget, fetchJson } from './types';
 
@@ -22,25 +21,15 @@ WebBrowser.maybeCompleteAuthSession();
  * Android hat keine `ASWebAuthenticationSession`. Die Polyfill von expo-web-browser verlangt, dass die
  * gelieferte Adresse mit der angeforderten beginnt. Android macht aus `org.clubforge.app:/oauth/…` aber
  * `org.clubforge.app://oauth/…`, der Vergleich scheitert, die Anmeldung gilt als Abbruch. Deshalb warten
- * wir hier selbst und behandeln die Schrägstriche gleich. Die an Zitadel geschickte Rückleitung bleibt
- * die Form mit einem Schrägstrich (SPEC-plattform § 5.2). iOS bleibt bei `promptAsync`.
+ * wir hier selbst und behandeln die Schrägstriche gleich (SPEC-plattform § 5.2). iOS bleibt bei
+ * `openAuthSessionAsync`.
  */
 const ANDROID_RETURN_GRACE_MS = 1500;
 let androidAuthOpen = false;
 
-async function promptOnAndroid(
-  request: AuthSession.AuthRequest,
-  discovery: AuthSession.DiscoveryDocument,
-): Promise<AuthSession.AuthSessionResult> {
-  if (androidAuthOpen) return { type: 'locked' };
+async function openOnAndroid(startUrl: string, redirectUri: string): Promise<string | null> {
+  if (androidAuthOpen) return null;
   androidAuthOpen = true;
-  let startUrl: string;
-  try {
-    startUrl = await request.makeAuthUrlAsync(discovery);
-  } catch (err) {
-    androidAuthOpen = false;
-    throw err;
-  }
   return new Promise((resolve, reject) => {
     let settled = false;
     let leftApp = false;
@@ -58,18 +47,15 @@ async function promptOnAndroid(
       appSub = null;
       androidAuthOpen = false;
     };
-    const finish = (result: AuthSession.AuthSessionResult) => {
+    const finish = (result: string | null) => {
       if (settled) return;
       settled = true;
       stop();
       resolve(result);
     };
     const accept = (url: string): boolean => {
-      if (settled || !nativeRedirectMatches(url, request.redirectUri)) return false;
-      const parsed = request.parseReturnUrl(url);
-      // Eine alte Rückleitung (anderer state) ist nicht diese Anmeldung.
-      if (parsed.type === 'error' && parsed.error?.code === 'state_mismatch') return false;
-      finish(parsed);
+      if (settled || !nativeRedirectMatches(url, redirectUri)) return false;
+      finish(url);
       return true;
     };
 
@@ -97,7 +83,7 @@ async function promptOnAndroid(
           }
           if (settled) return;
           if (initial && accept(initial)) return;
-          finish({ type: 'cancel' });
+          finish(null);
         })();
       }, ANDROID_RETURN_GRACE_MS);
     });
@@ -111,36 +97,14 @@ async function promptOnAndroid(
   });
 }
 
-interface NativeSession extends AccessToken {
-  refresh_token: string;
+async function openAndWait(url: string, redirectUri: string): Promise<string | null> {
+  if (Platform.OS === 'android') return openOnAndroid(url, redirectUri);
+  // Ephemere Sitzung: der Dialog teilt auf iOS keine Cookies mit Safari, keine Anbieter-Sitzung bleibt zurück
+  const r = await WebBrowser.openAuthSessionAsync(url, redirectUri, { preferEphemeralSession: true });
+  return r.type === 'success' ? r.url : null;
 }
 
-interface AuthConfig {
-  issuer: string;
-  native_client_id: string;
-  native_redirect_uri: string;
-}
-
-async function post<T>(apiUrl: string, path: string, body: unknown, bearer?: string): Promise<{ status: number; body: T }> {
-  const res = await fetch(`${apiUrl}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
-    body: JSON.stringify(body),
-  });
-  return { status: res.status, body: (await res.json().catch(() => ({}))) as T };
-}
-
-/** Login-Konfiguration: aus dem Manifest des Vereins, sonst vom Server (Vereine ohne geladenes Manifest). */
-async function authConfig(apiUrl: string, manifest: ClubManifest | null, host: string): Promise<AuthConfig> {
-  if (manifest) {
-    return {
-      issuer: manifest.auth.issuer,
-      native_client_id: manifest.auth.client_id_native,
-      native_redirect_uri: nativeRedirectUri({ host, manifest }),
-    };
-  }
-  return (await (await fetch(`${apiUrl}/api/v1/auth/config`)).json()) as AuthConfig;
-}
+const base64ToUrl = (b64: string) => b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 /** Anmeldung bei genau einem Verein: eigener Schlüsselbund-Eintrag und eigene API-Adresse (`target`). */
 export function createAuth(target: AuthTarget, onSessionRevoked: () => void): AuthClient {
@@ -183,6 +147,24 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
     return refresh();
   };
 
+  const REDIRECT = nativeRedirectUri({ host: target.host, manifest: target.manifest });
+  const PENDING_KEY = pendingKey(target.host);
+  const flow = broker({
+    apiUrl: API_URL,
+    redirectUri: REDIRECT,
+    platform: Platform.OS,
+    randomBytes: (n) => Crypto.getRandomBytes(n),
+    sha256: async (text) =>
+      base64ToUrl(await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text, { encoding: Crypto.CryptoEncoding.BASE64 })),
+    getPending: () => SecureStore.getItemAsync(PENDING_KEY),
+    setPending: (v) =>
+      v === null
+        ? SecureStore.deleteItemAsync(PENDING_KEY)
+        : SecureStore.setItemAsync(PENDING_KEY, v, { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }),
+    openAndWait: (url) => openAndWait(url, REDIRECT),
+    store,
+  });
+
   return {
     apiBase: API_URL,
     getToken,
@@ -192,47 +174,25 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
       const t = await getToken();
       return t ? { Authorization: `Bearer ${t.token}` } : {};
     },
-    async login() {
-      const unreachable = () => new Error(loginErrorText('server_unavailable'));
-      const cfg = await authConfig(API_URL, target.manifest, target.host).catch(() => Promise.reject(unreachable()));
-      const discovery = await AuthSession.fetchDiscoveryAsync(cfg.issuer).catch(() => Promise.reject(unreachable()));
-      const nonce = Crypto.randomUUID();
-      const request = new AuthSession.AuthRequest({
-        clientId: cfg.native_client_id,
-        redirectUri: cfg.native_redirect_uri,
-        scopes: ['openid', 'email', 'profile'],
-        usePKCE: true,
-        extraParams: { nonce, prompt: 'login' },
-      });
-      // Ephemere Sitzung: der Login-Dialog teilt auf iOS keine Cookies mit Safari, die SSO-Sitzung bleibt nicht zurück.
-      // Android: eigene Warteschleife, siehe promptOnAndroid.
-      const result =
-        Platform.OS === 'android'
-          ? await promptOnAndroid(request, discovery)
-          : await request.promptAsync(discovery, { preferEphemeralSession: true });
-      if (result.type === 'error') throw new Error(loginErrorText('oidc_error'));
-      if (result.type !== 'success') return null; // abgebrochen: keine Meldung
-      const tokens = await AuthSession.exchangeCodeAsync(
-        {
-          clientId: cfg.native_client_id,
-          code: result.params.code,
-          redirectUri: cfg.native_redirect_uri,
-          extraParams: { code_verifier: request.codeVerifier ?? '' },
-        },
-        discovery,
-      ).catch(() => Promise.reject(new Error(loginErrorText('token_exchange_failed'))));
-      if (!tokens.idToken) throw new Error(loginErrorText('token_exchange_failed'));
-      const res = await post<NativeSession>(API_URL, '/api/v1/auth/native/session', {
-        id_token: tokens.idToken,
-        nonce,
-        platform: Platform.OS,
-        app_version: APP_VERSION,
-      }).catch(() => Promise.reject(unreachable()));
-      if (res.status !== 200) {
-        const code = (res.body as unknown as { code?: string }).code;
-        throw new Error(loginErrorText(res.status >= 500 || res.status === 0 ? 'server_unavailable' : code));
-      }
-      return store(res.body);
+    login: (method) => flow.login(method),
+    startEmail: (email) => flow.startEmail(email),
+    verifyEmail: (email, code) => flow.verifyEmail(email, code),
+    listenReturn(onToken, onError) {
+      const handle = (url: string | null) => {
+        if (!url || !nativeRedirectMatches(url, REDIRECT)) return;
+        flow
+          .complete(url)
+          .then((t) => t && onToken(t))
+          .catch((e: unknown) => onError(String((e as Error)?.message ?? e)));
+      };
+      const sub = Linking.addEventListener('url', ({ url }) => handle(url));
+      void Linking.getInitialURL().then(handle, () => undefined); // Kaltstart über den Link aus der Mail
+      return () => sub.remove();
+    },
+    async linkIdentity(provider) {
+      const t = await getToken();
+      if (!t) return false;
+      return flow.linkIdentity(provider, t.token);
     },
     async logout() {
       const t = current;

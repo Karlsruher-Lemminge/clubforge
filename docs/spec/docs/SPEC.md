@@ -660,7 +660,7 @@ Der Admin-Bereich ist in der App (Route `/admin`) für Vereins-Admins erreichbar
 
 - **F-ADM-01 Rudel und Abteilungen**: Rudel anlegen, bearbeiten, archivieren; Abteilungen benennen und sortieren; Abteilungs-Rudel festlegen (F-RUD-04).
 - **F-ADM-02 Vereinsrollen**: Rollen anlegen, umbenennen und löschen und Mitgliedern zuweisen; Rolle als „im Profil sichtbar“ markieren.
-- **F-ADM-03 easyVerein-Abgleich**: Status und Zeitpunkt des letzten Laufs, Bericht (neu, geändert, deaktiviert, Konflikte), „Jetzt abgleichen“, Probelauf mit Vorschau. Intervall: stündlich.
+- **F-ADM-03 easyVerein-Abgleich**: Status und Zeitpunkt des letzten Laufs, Bericht (neu, geändert, deaktiviert, Konflikte), „Jetzt abgleichen“, Probelauf mit Vorschau. Intervall: einstellbar (stündlich, alle 6 Stunden, täglich; Standard täglich).
 - **F-ADM-04 Konflikte**:
   - Liste der E-Mail-Konflikte (mehrere Treffer, keine E-Mail, abgelehnte Anmeldungen der letzten 30 Tage).
   - Ein Konflikt wird manuell aufgelöst, indem eine Zitadel-Identität einem Mitglied zugeordnet wird; diese Zuordnung ist ein protokolliertes Override.
@@ -976,6 +976,9 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 ## 8. Integrationen
 
 ### 8.1 Zitadel (OIDC)
+
+> **Abgelöst (0.7.0):** Dieser Abschnitt beschreibt den Stand mit Zitadel als einzigem Anmeldedienst. Anmeldewege, Login-Vermittlung,
+> Link per Mail und optionales Zitadel: [SPEC-anmeldung](SPEC-anmeldung.md). Sitzungen und Mitglieds-Prüfung gelten weiter.
 
 - **Betrieb**: eigener Container, Postgres-Datenbank `zitadel` auf derselben Postgres-Instanz (eigener Benutzer), Domain `login.karlsruher-lemminge.de`.
 - **Konfiguration** (als Code in `infra/zitadel/`, angewendet per Terraform-Provider oder Init-Skript):

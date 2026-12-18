@@ -1,16 +1,12 @@
 """Härtung von Anmeldung, Sitzungen und Schlüsseln (Review 2026-10, Bereich B und G1)."""
 
 import os
-import time
-from types import SimpleNamespace
 
-import jwt
 import pytest
 from cryptography.fernet import Fernet
-from cryptography.hazmat.primitives.asymmetric import ec
 from sqlalchemy import text
 
-from clubforge import auth, ical, keys, mail
+from clubforge import ical, keys, mail
 from clubforge.auth import Principal, create_session, issue_access_token
 from clubforge.errors import Problem
 from clubforge.ids import uuid7
@@ -57,49 +53,10 @@ def test_refresh_reuse_older_than_one_rotation_revokes(client):
     assert r.status_code == 401 and r.json()["code"] == "session_revoked"
 
 
-def test_native_session_limits_field_lengths(client):
-    r = client.post("/api/v1/auth/native/session", json={"id_token": "x", "nonce": "n", "device_name": "d" * 1000})
+def test_native_redeem_limits_field_lengths(client):
+    r = client.post("/api/v1/auth/native/redeem",
+                    json={"code": "x", "code_verifier": "v" * 50, "device_name": "d" * 1000})
     assert r.status_code == 422
-
-
-# ---------------------------------------------------------------- ID-Token der App
-
-
-@pytest.fixture
-def fake_issuer(monkeypatch):
-    key = ec.generate_private_key(ec.SECP256R1())
-    cfg = {"issuer": "https://login.example.org", "native": {"client_id": "native-1"}, "web": {"client_id": "web-1"}}
-    monkeypatch.setattr(auth, "oidc", lambda: cfg)
-    monkeypatch.setattr(auth, "jwk_client", lambda: SimpleNamespace(
-        get_signing_key_from_jwt=lambda _t: SimpleNamespace(key=key.public_key())))
-
-    def make(iat: float, nonce: str = "n-1", aud: str = "native-1") -> str:
-        claims = {"iss": cfg["issuer"], "aud": aud, "sub": "s-1", "iat": int(iat), "exp": int(iat) + 3600,
-                  "nonce": nonce, "jti": str(uuid7())}
-        return jwt.encode(claims, key, algorithm="ES256")
-    return make
-
-
-def test_id_token_must_be_fresh(fake_issuer):
-    fresh = fake_issuer(time.time())
-    assert auth.verify_id_token(fresh, "native-1", "n-1", max_age_s=auth.ID_TOKEN_MAX_AGE_S)["sub"] == "s-1"
-    old = fake_issuer(time.time() - 30 * 60)
-    with pytest.raises(Problem) as e:
-        auth.verify_id_token(old, "native-1", "n-1", max_age_s=auth.ID_TOKEN_MAX_AGE_S)
-    assert e.value.code == "invalid_id_token"
-    with pytest.raises(Problem):  # Token der Web-App gilt nicht für die native Anmeldung
-        auth.verify_id_token(fake_issuer(time.time(), aud="web-1"), "native-1", "n-1")
-    with pytest.raises(Problem):  # Nonce mit Nicht-ASCII: Ablehnung statt 500
-        auth.verify_id_token(fresh, "native-1", "nonce-ä")
-
-
-def test_id_token_is_used_once(fake_issuer):
-    t = fake_issuer(time.time())
-    claims = auth.verify_id_token(t, "native-1", "n-1", max_age_s=auth.ID_TOKEN_MAX_AGE_S)
-    auth.use_id_token_once(t, claims)
-    with pytest.raises(Problem) as e:
-        auth.use_id_token_once(t, claims)
-    assert e.value.code == "token_reused"
 
 
 # ---------------------------------------------------------------- Kalender-Abo, Abmelde-Link

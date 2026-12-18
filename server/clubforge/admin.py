@@ -3,9 +3,11 @@
 Aufruf im Container mit Eigentümerrechten (siehe deploy/admin.sh):
   python -m clubforge.admin create-admin  --email ada@example.org --first Ada --last Beispiel
   python -m clubforge.admin create-member --email tom@example.org --first Tom --last Beispiel
+Im API-Container (braucht dessen öffentliche Adresse und Schlüssel):
+  python -m clubforge.admin login-link --email ada@example.org
 Idempotent: Die Mitgliedszeile wird nach E-Mail-Adresse gefunden. `create-admin` setzt `is_club_admin` und
-`status = active`, `create-member` lässt vorhandene Zeilen unverändert. Die Anmeldung selbst (Zitadel-Nutzer) legt
-deploy/zitadel/create-admin.py an; beide verbinden sich über die E-Mail-Adresse (`auth.match_member`). Ist eine
+`status = active`, `create-member` lässt vorhandene Zeilen unverändert. Angemeldet wird über die Adresse (Link per
+Mail, SPEC-anmeldung); `login-link` gibt als Notzugang einen Anmelde-Link aus, ohne Mail (15 Minuten, einmal). Ist eine
 Mitgliederquelle eingerichtet (easyVerein, CSV), kommen die Mitglieder von dort; der erste Abgleich verknüpft die hier
 angelegten Personen über ihre Adresse.
 """
@@ -53,6 +55,17 @@ def create_person(email: str, first: str, last: str, admin: bool) -> str:
     return f"{state}: {email} ({mid})"
 
 
+def login_link(email: str) -> str:
+    """Notzugang (SPEC-anmeldung § 4.3): Link für ein aktives Mitglied, ohne Mail und ohne Grenzen. Läuft im
+    API-Container (öffentliche Adresse und Schlüssel), siehe deploy/admin.sh."""
+    from .login_email import emergency_link
+
+    url = emergency_link(email)
+    if url is None:
+        raise SystemExit(f"Kein aktives, nicht gesperrtes Mitglied mit der Adresse {email}")
+    return url
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="clubforge.admin", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -61,7 +74,12 @@ def main(argv: list[str] | None = None) -> int:
         a.add_argument("--email", required=True)
         a.add_argument("--first", required=True, help="Vorname")
         a.add_argument("--last", required=True, help="Nachname")
+    a = sub.add_parser("login-link", help="Anmelde-Link ohne Mail ausgeben (Notzugang, 15 Minuten)")
+    a.add_argument("--email", required=True)
     args = p.parse_args(argv)
+    if args.cmd == "login-link":
+        print(login_link(args.email))
+        return 0
     print(create_person(args.email, args.first, args.last, admin=args.cmd == "create-admin"))
     return 0
 

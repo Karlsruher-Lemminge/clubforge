@@ -58,6 +58,23 @@ env_fill_secrets() {
 		envset ZITADEL_MARKER_KEY "$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40)"
 }
 
+# Zitadel ist optional (Profil zitadel in COMPOSE_PROFILES, SPEC-anmeldung § 7)
+zitadel_on() { case ",$(envget COMPOSE_PROFILES)," in *,zitadel,*) return 0 ;; *) return 1 ;; esac; }
+
+# env_migrate_zitadel: Installationen von vor 0.7.0 hatten Zitadel immer. Wer einen Masterkey hat, bekommt das Profil
+# (sonst ließe Compose die Dienste liegen) und im Produktivmodus die Anmeldeseite in Caddy. Idempotent.
+env_migrate_zitadel() {
+	[ -n "$(envget ZITADEL_MASTERKEY)" ] || return 0
+	[ -n "$(envget CF_ZITADEL_MIGRATED)" ] && return 0
+	local p
+	p="$(envget COMPOSE_PROFILES)"
+	zitadel_on || envset COMPOSE_PROFILES "${p:+$p,}zitadel"
+	[ -z "$(envget LOGIN_HOST)" ] || [ -n "$(envget CF_LOGIN_SITE)" ] || envset CF_LOGIN_SITE zitadel
+	# Merker: wer Zitadel danach bewusst abschaltet (Profil entfernt), bekommt es beim nächsten Update nicht zurück
+	envset CF_ZITADEL_MIGRATED 1
+	log "Zitadel als Profil eingetragen (COMPOSE_PROFILES=$(envget COMPOSE_PROFILES))"
+}
+
 # ---- Image-Betrieb (CLUBFORGE_VERSION in .env) und Git-Betrieb (Entwickler: Checkout, Image wird gebaut)
 image_mode() { [ -n "$(envget CLUBFORGE_VERSION)" ]; }
 image_name() { envget CLUBFORGE_IMAGE docker.io/cygnusbn/clubforge; }

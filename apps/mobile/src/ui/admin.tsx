@@ -15,7 +15,7 @@ import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useSession } from '../session';
 import { FAMILY, FS } from './fonts';
-import { CalendarDays, Contact, FileText, Flag, History, type IconType, MapPin, Plug, Search, Settings, Shield, Trash2, TriangleAlert, Users, Wrench } from './icons';
+import { CalendarDays, Contact, FileText, Flag, History, type IconType, KeyRound, MapPin, Plug, Search, Settings, Shield, Trash2, TriangleAlert, Users, Wrench } from './icons';
 import { DetailScreen, EmptyState, Text } from './kit';
 import { accentText, focusRing, RADIUS, useTheme } from './theme';
 
@@ -137,6 +137,7 @@ export function useAdminAreas(openDeletions?: number | null): { title: string; i
       items: [
         { href: '/admin/mitglieder', testID: 'admin-mitglieder', icon: Users, label: terms.member.other, help: tr('admin.home.membersSub') },
         { href: '/admin/mitgliederquelle', testID: 'admin-quelle', icon: Users, label: tr('admin.home.source'), help: tr('admin.home.sourceSub') },
+        { href: '/admin/anmeldung', testID: 'admin-anmeldung', icon: KeyRound, label: tr('admin.home.auth'), help: tr('admin.home.authSub') },
         {
           href: '/admin/loeschanfragen',
           testID: 'admin-deletions',

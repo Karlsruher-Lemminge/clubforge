@@ -8,6 +8,7 @@ Zitadel ist das lokale (Volume zitadel-bootstrap im Test-Container)."""
 import dataclasses
 import io
 import json
+import os
 import zipfile
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -20,7 +21,7 @@ from clubforge import club_config, lifecycle, markdown, member_sync, privacy
 from clubforge.auth import Principal, create_session
 from clubforge.ids import stable, uuid7
 from clubforge.member_source import SourceRecord
-from clubforge.zitadel import Zitadel, ZitadelError
+from clubforge.zitadel import Zitadel, ZitadelError, ZitadelMissing
 
 from .conftest import PERSONAS, token_for
 from .test_chats import cmd, code, ok, one, wait_dispatched
@@ -467,14 +468,15 @@ class FakeZitadel:
 
 
 def test_zitadel_after_the_database_and_retried(owner, monkeypatch):
-    """M1: Erst die Datenbank, dann Zitadel (auch Konten aus identity_override). Scheitert Zitadel, ist die Person
+    """M1: Erst die Datenbank, dann Zitadel (auch Konten aus member_identity). Scheitert Zitadel, ist die Person
     trotzdem anonymisiert; offene Konflikte `provisioning` merken die Konten, ein späterer Lauf löscht sie."""
     monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
     mid = make_member(owner, "zitadel-spaeter", inactive_days=1)
     subs = {f"pytest-sub-{mid}", f"pytest-override-{mid}"}
     with owner.begin() as c:
         c.execute(text("UPDATE member SET zitadel_sub = :s WHERE id = :m"), {"s": f"pytest-sub-{mid}", "m": mid})
-        c.execute(text("INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES (:s, :m, :a)"),
+        c.execute(text("""INSERT INTO member_identity (id, provider, subject, member_id, origin, by_admin)
+                          VALUES (gen_random_uuid(), 'zitadel', :s, :m, 'admin', :a)"""),
                   {"s": f"pytest-override-{mid}", "m": mid, "a": ADA})
     later = datetime.now(UTC) + timedelta(days=31)  # der laufende Worker hält die Person noch nicht für fällig
     assert lifecycle.anonymize_due(later, only=[mid], z=FakeZitadel(fail=True)) == 1
@@ -490,7 +492,46 @@ def test_zitadel_after_the_database_and_retried(owner, monkeypatch):
     assert pending() == set() and set(ok.deleted) <= subs
 
 
+def test_without_zitadel_pending_deletions_close(owner, monkeypatch):
+    """Instanz ohne Zitadel (Profil aus, SPEC-anmeldung § 7): vorgemerkte Konten gibt es nicht mehr zu löschen; der
+    Konflikt schließt, statt stündlich zu warnen. Ein gewöhnlicher Fehler hält ihn dagegen offen (Test oben)."""
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    mid = make_member(owner, "ohne-zitadel", inactive_days=1)
+    sub = f"pytest-off-{mid}"
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET zitadel_sub = :s WHERE id = :m"), {"s": sub, "m": mid})
+    later = datetime.now(UTC) + timedelta(days=31)
+    assert lifecycle.anonymize_due(later, only=[mid], z=FakeZitadel(fail=True)) == 1
+
+    def missing():
+        raise ZitadelMissing("Zitadel ist aus")
+
+    monkeypatch.setattr(lifecycle, "Zitadel", missing)
+    lifecycle.delete_zitadel_accounts()
+    row = q(owner, """SELECT resolved_at IS NOT NULL, detail FROM sync_conflict WHERE kind = 'provisioning'
+                      AND zitadel_sub = :s""", s=sub)[0]
+    assert row[0] and "kein Zitadel" in row[1]
+
+
+def test_zitadel_off_follows_the_profile_not_the_volume(monkeypatch):
+    """Nach dem Abschalten liegen oidc.json und admin.pat noch im Volume; maßgeblich ist das Compose-Profil."""
+    from clubforge import auth as auth_mod
+    from clubforge import login_branding, login_broker
+    from clubforge import zitadel as zitadel_mod
+
+    off = dataclasses.replace(zitadel_mod.settings, compose_profiles="s3")
+    for mod in (zitadel_mod, auth_mod, login_branding, login_broker):
+        monkeypatch.setattr(mod, "settings", off)
+    with pytest.raises(ZitadelMissing):
+        Zitadel()
+    assert login_broker._zitadel_cfg() is None
+    assert login_branding._token() is None
+    assert dataclasses.replace(off, compose_profiles="s3,zitadel").zitadel_enabled
+
+
 def test_anonymize_due_deletes_the_zitadel_account(owner, monkeypatch):
+    if not os.path.exists("/zitadel/bootstrap/admin.pat"):
+        pytest.skip("ohne Zitadel (Compose-Profil zitadel)")
     monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
     mid = make_member(owner, "zitadel")
     mail = q(owner, "SELECT email FROM member WHERE id = :m", m=mid)[0][0]
@@ -698,6 +739,20 @@ def test_export_lists_own_files_without_contents(owner):
     entry = files["dateien.json"][0]
     assert entry["name"].startswith("pytest-") and entry["size"] == 1234 and "key_base" not in entry
     assert "dateien.json" in readme and "ohne Inhalt" in readme
+
+
+def test_export_lists_own_login_identities(owner):
+    mid = make_member(owner, "anmeldewege")
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO member_identity (id, provider, subject, member_id, email, origin)
+                          VALUES (gen_random_uuid(), 'zitadel', :s, :m, 'paula@example.net', 'login')"""),
+                  {"s": f"pytest-exp-{mid}", "m": mid})
+    with owner.connect() as c:
+        files = lifecycle.build_export(c, mid)
+    ways = files["profil.json"]["anmeldewege"]
+    assert [(w["provider"], w["subject"], w["origin"]) for w in ways] == [("zitadel", f"pytest-exp-{mid}", "login")]
+    with owner.connect() as c:
+        assert f"pytest-exp-{mid}" not in json.dumps(lifecycle.build_export(c, TOM)["profil.json"], default=str)
 
 
 def test_export_zip_builds_without_optional_tables(owner):

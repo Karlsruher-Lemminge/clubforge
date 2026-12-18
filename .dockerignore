@@ -25,6 +25,8 @@ deploy/.update-state
 deploy/.last-compact
 # Logos der Pilotvereine: bleiben im Repo, gehören nicht in das öffentliche Image
 deploy/branding/lemminge-*
+# Schriften einer Instanz (CLUB_CUSTOM_FONT_*, Lizenz des Vereins) liegen nur auf deren Server
+deploy/branding/fonts/*
 deploy/caddy/extra/*.caddy
 deploy/cloud/**/.terraform
 deploy/cloud/**/*.tfstate*

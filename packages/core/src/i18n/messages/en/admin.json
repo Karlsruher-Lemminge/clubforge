@@ -46,9 +46,18 @@
     "sourceOpen": "Open",
     "sourceConflictsOpen": "Review conflicts",
     "stat": {
-      "reports": { "one": "Open report", "other": "Open reports" },
-      "deletions": { "one": "Open deletion request", "other": "Open deletion requests" },
-      "conflicts": { "one": "Conflict in the source", "other": "Conflicts in the source" }
+      "reports": {
+        "one": "Open report",
+        "other": "Open reports"
+      },
+      "deletions": {
+        "one": "Open deletion request",
+        "other": "Open deletion requests"
+      },
+      "conflicts": {
+        "one": "Conflict in the source",
+        "other": "Conflicts in the source"
+      }
     },
     "subtitle": "Only for club admins. Changes apply immediately on every device.",
     "setup": "Set up the club",
@@ -92,7 +101,9 @@
     "sourceConflicts": {
       "one": "{count} open conflict",
       "other": "{count} open conflicts"
-    }
+    },
+    "auth": "Sign-in",
+    "authSub": "Link by email, Google, Microsoft and other identity services"
   },
   "modules": {
     "stateOn": "On",
@@ -102,16 +113,56 @@
     "subtitle": "Turn features on and off for the whole club",
     "keep": "Turning a feature off deletes nothing. The app hides it and the server stops accepting new entries. Existing data (for example rides, direct messages, directory details) stays saved and keeps syncing to devices; after you turn it on again, it is visible once more.",
     "item": {
-      "rides": { "label": "Rides", "help": "Offer rides to events and join them", "off": "The app hides rides. Existing rides and ride chats stay stored." },
-      "polls": { "label": "Polls", "help": "Polls and finding a time in conversations", "off": "No new polls. Existing ones remain visible as messages." },
-      "news": { "label": "News", "help": "Announcements to the club or to groups", "off": "The news section disappears. Existing news stays stored." },
-      "attachments": { "label": "Attachments", "help": "Images and files in messages", "off": "No new attachments. Existing files remain." },
-      "guests": { "label": "Guests", "help": "“+ guest” when you RSVP", "off": "RSVPs without guests. Guests already added stay." },
-      "direct_messages": { "label": "Direct messages", "help": "New conversations between members", "off": "Nobody can start new direct chats. Existing ones stay readable." },
-      "directory": { "label": "Directory", "help": "Member list with profiles", "off": "The directory disappears. Profiles remain on messages and participant lists." },
-      "ical": { "label": "Calendar subscription", "help": "Subscribe to events in your own calendar", "off": "Existing subscription addresses no longer deliver events." },
-      "integrations": { "label": "Integrations", "help": "External tools with service accounts, webhooks, and their own cards (off by default)", "off": "Tokens and webhooks are paused, nothing is deleted." },
-      "gcal": { "label": "Google Calendar", "help": "Copy events into the club’s Google calendars. Turning this off leaves what was already copied in Google; remove everything from Google first", "off": "Whatever was already transferred stays in Google." }
+      "rides": {
+        "label": "Rides",
+        "help": "Offer rides to events and join them",
+        "off": "The app hides rides. Existing rides and ride chats stay stored."
+      },
+      "polls": {
+        "label": "Polls",
+        "help": "Polls and finding a time in conversations",
+        "off": "No new polls. Existing ones remain visible as messages."
+      },
+      "news": {
+        "label": "News",
+        "help": "Announcements to the club or to groups",
+        "off": "The news section disappears. Existing news stays stored."
+      },
+      "attachments": {
+        "label": "Attachments",
+        "help": "Images and files in messages",
+        "off": "No new attachments. Existing files remain."
+      },
+      "guests": {
+        "label": "Guests",
+        "help": "“+ guest” when you RSVP",
+        "off": "RSVPs without guests. Guests already added stay."
+      },
+      "direct_messages": {
+        "label": "Direct messages",
+        "help": "New conversations between members",
+        "off": "Nobody can start new direct chats. Existing ones stay readable."
+      },
+      "directory": {
+        "label": "Directory",
+        "help": "Member list with profiles",
+        "off": "The directory disappears. Profiles remain on messages and participant lists."
+      },
+      "ical": {
+        "label": "Calendar subscription",
+        "help": "Subscribe to events in your own calendar",
+        "off": "Existing subscription addresses no longer deliver events."
+      },
+      "integrations": {
+        "label": "Integrations",
+        "help": "External tools with service accounts, webhooks, and their own cards (off by default)",
+        "off": "Tokens and webhooks are paused, nothing is deleted."
+      },
+      "gcal": {
+        "label": "Google Calendar",
+        "help": "Copy events into the club’s Google calendars. Turning this off leaves what was already copied in Google; remove everything from Google first",
+        "off": "Whatever was already transferred stays in Google."
+      }
     }
   },
   "legal": {
@@ -157,7 +208,10 @@
     "pageCount": "{count} of {max} pages",
     "noPages": "No info page yet.",
     "untitled": "Untitled",
-    "words": { "one": "1 word", "other": "{count} words" },
+    "words": {
+      "one": "1 word",
+      "other": "{count} words"
+    },
     "titleMissing": "Every page needs a title.",
     "bodyLabel": "Text in Markdown",
     "preview": "Preview, as members see it",
@@ -229,7 +283,6 @@
     "manageGroups": "Create and archive {groups}",
     "roles": "Club roles",
     "visible": "visible on the profile",
-    "hidden": "not on the profile",
     "mayImportant": "may send “Important”",
     "showInProfile": "Visible on the profile",
     "maySend": "May send news as “Important”",
@@ -316,7 +369,11 @@
     "termsHint": "Singular, plural, and the gender of the word, so German sentences like “Diese Gruppe ist archiviert” come out right.",
     "one": "Singular",
     "other": "Plural",
-    "gender": { "m": "der (masculine)", "f": "die (feminine)", "n": "das (neuter)" },
+    "gender": {
+      "m": "der (masculine)",
+      "f": "die (feminine)",
+      "n": "das (neuter)"
+    },
     "termsSave": "Save terms",
     "termsSaved": "Terms saved.",
     "termsReset": "Terms reset."
@@ -349,7 +406,10 @@
     "adminHelp": "Can configure and manage the club",
     "nowAdmin": "Is a club admin now.",
     "notAdmin": "Is no longer a club admin.",
-    "sessions": { "one": "{count} open session", "other": "{count} open sessions" },
+    "sessions": {
+      "one": "{count} open session",
+      "other": "{count} open sessions"
+    },
     "endSessions": "End all sessions",
     "sessionsEnded": "Sessions ended; they have to sign in again.",
     "blockedSince": "App blocked since {day}",
@@ -397,11 +457,19 @@
     "semanticSavedOff": "Semantic search switched off.",
     "semanticUnavailable": "Not set up on this server. The operators set it up with deploy/embeddings.sh.",
     "intro": "Synonyms widen every search: with the line “bike, bicycle, cycling”, “bike” also finds “Bicycle”.",
-    "count": { "one": "1 line with {words} words", "other": "{count} lines with {words} words" }
+    "count": {
+      "one": "1 line with {words} words",
+      "other": "{count} lines with {words} words"
+    }
   },
   "audit": {
     "subtitle": "Who changed what, and when",
-    "span": { "d7": "7 days", "d30": "30 days", "y1": "1 year", "all": "Everything" },
+    "span": {
+      "d7": "7 days",
+      "d30": "30 days",
+      "y1": "1 year",
+      "all": "Everything"
+    },
     "allAreas": "All areas",
     "areaLabel": "Area",
     "areaAll": "all",
@@ -425,7 +493,9 @@
       "identity_override": "Sign-in mapping",
       "integration": "Integrations",
       "member_source": "Member source",
-      "participants": "Participant lists"
+      "participants": "Participant lists",
+      "auth_provider": "Sign-in methods",
+      "member_identity": "Linked accounts"
     },
     "action": {
       "config_set": "Setting saved",
@@ -483,7 +553,11 @@
       "member_source_enable": "Member source set up",
       "member_source_update": "Member source changed",
       "member_source_run": "Sync with the member source",
-      "participants_export": "Participant list exported"
+      "participants_export": "Participant list exported",
+      "auth_provider_create": "Sign-in method created",
+      "auth_provider_update": "Sign-in method changed",
+      "auth_provider_delete": "Sign-in method deleted",
+      "member_identity_unlink": "Account link removed"
     },
     "field": {
       "name": "Name",
@@ -524,7 +598,10 @@
       "violation": "violation",
       "removed": "removed"
     },
-    "count": { "one": "1 entry", "other": "{count} entries, newest first" },
+    "count": {
+      "one": "1 entry",
+      "other": "{count} entries, newest first"
+    },
     "empty": "No entries in this selection.",
     "time": "{time}",
     "colField": "Field",
@@ -583,16 +660,38 @@
     "savedVersion": "Saved as version {version}: everyone confirms the new text.",
     "unchanged": "No change, version {version} stays.",
     "subtitle": "Reported content from the whole club. {compound} admins only see reports from the {groups} they manage; anything left there escalates here.",
-    "by": { "message": "Message by {name}", "news_post": "News by {name}", "attachment": "Attachment by {name}" },
+    "by": {
+      "message": "Message by {name}",
+      "news_post": "News by {name}",
+      "attachment": "Attachment by {name}"
+    },
     "quote": "“{text}”",
     "ageNow": "< 1 h",
-    "ageHours": { "one": "1 h", "other": "{count} h" },
-    "ageDays": { "one": "1 d", "other": "{count} d" },
-    "statPending": { "one": "waiting for a decision", "other": "waiting for a decision" },
-    "statEscalated": { "one": "escalated", "other": "escalated" },
+    "ageHours": {
+      "one": "1 h",
+      "other": "{count} h"
+    },
+    "ageDays": {
+      "one": "1 d",
+      "other": "{count} d"
+    },
+    "statPending": {
+      "one": "waiting for a decision",
+      "other": "waiting for a decision"
+    },
+    "statEscalated": {
+      "one": "escalated",
+      "other": "escalated"
+    },
     "statOldest": "the oldest has been waiting",
-    "statPendingLine": { "one": "{count} open", "other": "{count} open" },
-    "statEscalatedLine": { "one": "{count} escalated", "other": "{count} escalated" },
+    "statPendingLine": {
+      "one": "{count} open",
+      "other": "{count} open"
+    },
+    "statEscalatedLine": {
+      "one": "{count} escalated",
+      "other": "{count} escalated"
+    },
     "statOldestLine": "oldest waiting {age}",
     "willBump": "Changed text becomes version {version}. All members then confirm the new text."
   },
@@ -606,7 +705,11 @@
     "done": "Mark as done",
     "doneAt": "Done on {day}",
     "doneNote": "Done on {day}: {note}",
-    "status": { "open": "open", "done": "done", "withdrawn": "withdrawn" },
+    "status": {
+      "open": "open",
+      "done": "done",
+      "withdrawn": "withdrawn"
+    },
     "state": {
       "anonymized": "anonymized",
       "active": "still a member",
@@ -634,13 +737,21 @@
     "on": "On",
     "off": "Off",
     "always": "Always",
-    "changed": { "one": "{count} channel differs from the product default", "other": "{count} channels differ from the product default" },
+    "changed": {
+      "one": "{count} channel differs from the product default",
+      "other": "{count} channels differ from the product default"
+    },
     "unchanged": "Matches the product default. “Important” always goes by email too.",
     "newEvents": "New {events}",
     "waitlist": "Waitlist",
     "guests": "Guests allowed",
     "deadlineTitle": "Signup deadline",
-    "deadline": { "none": "None", "h1": "1 hr before", "h3": "3 hr before", "d1": "1 day before" },
+    "deadline": {
+      "none": "None",
+      "h1": "1 hr before",
+      "h3": "3 hr before",
+      "d1": "1 day before"
+    },
     "reminder": "Reminder before {eventDat} (the default; anyone can change it)",
     "saved": "Defaults saved.",
     "hint": "Highlighted means on. Applies to everyone who has not set the rule themselves.",
@@ -707,7 +818,10 @@
     "none": "No service account yet.",
     "log": "Delivery log",
     "noDelivery": "No webhook delivery yet.",
-    "attempts": { "one": "{count} attempt", "other": "{count} attempts" },
+    "attempts": {
+      "one": "{count} attempt",
+      "other": "{count} attempts"
+    },
     "data": "Extension data",
     "noData": "No data from integrations stored.",
     "records": "{items}, last update {when}",
@@ -779,7 +893,11 @@
     "title": "Member source",
     "subtitle": "Where the {members} come from: the source keeps the name, status, addresses, and {departments}, not the app.",
     "source": "Source",
-    "kind": { "none": "None", "csv": "CSV file", "easyverein": "easyVerein" },
+    "kind": {
+      "none": "None",
+      "csv": "CSV file",
+      "easyverein": "easyVerein"
+    },
     "kindHelp": {
       "none": "{members} are added only through admin (an invitation or by the operators).",
       "csv": "The file lists all {members}. Anyone missing is deactivated; more than 5% only after you confirm.",
@@ -812,7 +930,11 @@
     "confirmHelp": "Deletion guard: without confirmation, {limit} are allowed (5% of the {before} active {members}).",
     "started": "{label} started …",
     "finished": "{label}: {status}",
-    "label": { "dry": "Dry run", "apply": "Apply", "sync": "Sync" },
+    "label": {
+      "dry": "Dry run",
+      "apply": "Apply",
+      "sync": "Sync"
+    },
     "runs": "Recent runs",
     "runTitle": {
       "dry": "Dry run · {when}",
@@ -855,7 +977,12 @@
       "aborted": "cancelled",
       "failed": "failed"
     },
-    "op": { "new": "new", "update": "changed", "deactivate": "deactivated", "reactivate": "reactivated" },
+    "op": {
+      "new": "new",
+      "update": "changed",
+      "deactivate": "deactivated",
+      "reactivate": "reactivated"
+    },
     "kindLabel": {
       "duplicate_email": "Address used more than once",
       "no_email": "No email address",
@@ -874,15 +1001,93 @@
       "external_id": "External ID",
       "status": "Status"
     },
-    "value": { "active": "active", "inactive": "left" },
+    "value": {
+      "active": "active",
+      "inactive": "left"
+    },
     "stat": {
       "new": "{count} new",
       "updated": "{count} changed",
       "deactivated": "{count} deactivated",
       "reactivated": "{count} reactivated",
-      "conflicts": { "one": "{count} conflict", "other": "{count} conflicts" },
+      "conflicts": {
+        "one": "{count} conflict",
+        "other": "{count} conflicts"
+      },
       "none": "no changes"
-    }
+    },
+    "emailFields": "More addresses from custom fields (optional)",
+    "emailFieldsHelp": "One custom field per line, optionally with a kind: “Google Workspace E-Mail = workspace” (workspace, private, company, other). All addresses count for sign-in.",
+    "identityFields": "Sign-in IDs from custom fields (optional)",
+    "identityFieldsHelp": "One custom field per line with the short name of the sign-in method: “Google Workspace ID = google”. The value links that account to this member for good.",
+    "interval": "Sync",
+    "interval1": "hourly",
+    "interval6": "every 6 hours",
+    "interval24": "daily",
+    "intervalHelp": "How often the worker fetches the current state from easyVerein. Resignations take effect after this time at the latest; “Sync now” works at any time."
   },
-  "toModules": "Turn on under Modules"
+  "toModules": "Turn on under Modules",
+  "auth": {
+    "title": "Sign-in",
+    "subtitle": "How members sign in: link by email and accounts at Google, Microsoft or your own identity service.",
+    "on": "On",
+    "off": "Off",
+    "enabled": "Offer this sign-in method",
+    "reason": {
+      "no_smtp": "No email delivery set up",
+      "zitadel_missing": "Zitadel is not running",
+      "incomplete": "Details missing",
+      "discovery_failed": "Provider not reachable"
+    },
+    "email": {
+      "title": "Link by email",
+      "noSmtp": "Without email delivery (SMTP) nobody receives a link. Your technical team sets it up in the server environment.",
+      "sources": "These addresses receive a link",
+      "sourcesHelp": "Addresses from the member source. An address that belongs to several members never receives a link."
+    },
+    "source": {
+      "primary": "Main address",
+      "private": "Private address",
+      "company": "Work address",
+      "company_invoice": "Billing address",
+      "workspace": "Workspace address",
+      "other": "Other addresses",
+      "manual": "Entered by hand"
+    },
+    "template": {
+      "google": "Google",
+      "microsoft": "Microsoft",
+      "authentik": "Authentik",
+      "keycloak": "Keycloak",
+      "zitadel": "Zitadel",
+      "generic": "Other service (OIDC)",
+      "email": "Link by email"
+    },
+    "redirect": "Redirect address for the provider",
+    "zitadelFile": "Access and issuer come from the server setup (Zitadel in the stack).",
+    "googleHelp": "For one Workspace domain only: enter hd=your-domain.org under “Required claims” and hd=your-domain.org under “Extra parameters” too.",
+    "label": "Button label",
+    "issuer": "Issuer",
+    "clientId": "Client ID",
+    "secret": "Client secret",
+    "secretSet": "Saved. Leave empty to keep it.",
+    "secretMissing": "No secret saved yet.",
+    "domains": "Allowed domains (optional)",
+    "domainsHelp": "Only addresses of these domains, separated by commas. Empty means any address a member has.",
+    "claims": "Required claims in the token (optional)",
+    "claimsHelp": "One per line, e.g. hd=example.org.",
+    "extra": "Extra parameters for the provider (optional)",
+    "extraHelp": "One per line, e.g. prompt=select_account.",
+    "byEmail": "Match by address",
+    "byEmailHelp": "The first time, the verified address of the account finds the member; after that the account's ID counts.",
+    "test": "Check connection",
+    "testOk": "The provider responds.",
+    "deleteConfirm": "Really delete? Linked accounts lose this method.",
+    "deleted": "Sign-in method deleted.",
+    "created": "Created. Fill in the details, then switch it on.",
+    "add": "Add sign-in method",
+    "id": "Short name",
+    "idHelp": "Lowercase letters, digits and hyphens; part of the redirect address.",
+    "create": "Create"
+  }
 }

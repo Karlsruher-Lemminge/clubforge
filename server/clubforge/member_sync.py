@@ -338,6 +338,38 @@ def apply(conn: Connection, p: Plan, run_id: UUID) -> dict:
     return {"rudel_added": added, "rudel_removed": removed, "new_conflicts": new_conflicts, "apply_errors": len(errors)}
 
 
+def sync_identities(conn: Connection, records: list[SourceRecord], providers: list[str]) -> dict:
+    """Kennungen aus der Quelle (SPEC-anmeldung § 3) als `member_identity (origin = source)`, nur für die Wege, die
+    die Konfiguration nennt und die es gibt. Je Person ersetzt; eine Kennung, die schon jemand anderem gehört, bleibt
+    dort (gezählt als `taken`)."""
+    out = {"added": 0, "removed": 0, "taken": 0}
+    known = set(conn.execute(text("SELECT id FROM auth_provider WHERE id = ANY(:p)"),
+                             {"p": providers}).scalars().all())
+    if not known:
+        return out
+    ids = dict(conn.execute(text("SELECT external_id, id FROM member WHERE external_id = ANY(:x)"),
+                            {"x": [r.external_id for r in records]}).tuples().all())
+    for rec in records:
+        mid = ids.get(rec.external_id)
+        if mid is None:
+            continue
+        want = {(p, s) for p, s in rec.identities if p in known}
+        have = set(conn.execute(text("""SELECT provider, subject FROM member_identity
+                                        WHERE member_id = :m AND origin = 'source' AND provider = ANY(:p)"""),
+                                {"m": mid, "p": list(known)}).tuples().all())
+        for p, s in have - want:
+            conn.execute(text("""DELETE FROM member_identity WHERE member_id = :m AND provider = :p AND subject = :s
+                                 AND origin = 'source'"""), {"m": mid, "p": p, "s": s})
+            out["removed"] += 1
+        for p, s in want - have:
+            n = conn.execute(text("""INSERT INTO member_identity AS i (id, provider, subject, member_id, origin)
+                                     VALUES (:id, :p, :s, :m, 'source') ON CONFLICT (provider, subject)
+                                     DO UPDATE SET origin = 'source' WHERE i.member_id = excluded.member_id"""),
+                             {"id": stable("member_identity", p, s), "p": p, "s": s, "m": mid}).rowcount
+            out["added" if n else "taken"] += 1
+    return out
+
+
 def record_conflicts(conn: Connection, conflicts: list[dict]) -> int:
     """Konflikte festhalten (einer je Ursache); was ein Lauf nicht mehr findet, gilt als behoben."""
     new = 0
@@ -414,7 +446,7 @@ def fetch_records(src, run, transport=None) -> tuple[list[SourceRecord], list[di
     client.refresh_if_needed()
     records, warnings = [], []
     for m in raw:
-        rec = easyverein_record(m, today, cfg.workspace_field)
+        rec = easyverein_record(m, today, cfg.workspace_field, cfg.email_fields, cfg.identity_fields)
         if rec is None:
             continue
         if not rec.first_name and not rec.last_name:
@@ -453,6 +485,7 @@ def execute(run_id: UUID, transport=None) -> str:
                      f"(erlaubt sind {p.limit}); nichts übernommen")
         else:
             stats |= apply(conn, p, run.id)
+            stats["identities"] = sync_identities(conn, records, [f.provider for f in cfg.identity_fields])
             status, error = "ok", None
     if status == "ok" and not run.dry_run and cfg.provision_zitadel:
         from .zitadel import provision
@@ -479,15 +512,20 @@ def _finish(run, status: str, stats: dict, rep: dict, error: str | None) -> str:
     return status
 
 
+def schedule_due(last: datetime | None, now: datetime, hours: int) -> bool:
+    return last is None or now - last >= timedelta(hours=hours)
+
+
 def sync_once(now: datetime | None = None) -> int:
-    """Worker: angelegte Läufe ausführen; stündlich einen Abgleich anlegen, wenn die Quelle aktiv ist."""
+    """Worker: angelegte Läufe ausführen; im eingestellten Takt (`interval_hours`) einen Abgleich anlegen, wenn die
+    Quelle aktiv ist."""
     now = now or datetime.now(UTC)
     with engine.begin() as conn:
         src = _source_row(conn)
         if src.kind == "easyverein" and src.enabled:
             last = conn.execute(text("""SELECT max(created_at) FROM sync_run
                                         WHERE trigger = 'schedule'""")).scalar()
-            if last is None or now - last >= timedelta(hours=1):
+            if schedule_due(last, now, SourceConfig.model_validate(src.config).interval_hours):
                 conn.execute(text("""INSERT INTO sync_run (id, source, dry_run, trigger)
                                      VALUES (:id, 'easyverein', false, 'schedule')"""), {"id": uuid7()})
         queued = conn.execute(text("""SELECT id FROM sync_run WHERE status = 'queued'

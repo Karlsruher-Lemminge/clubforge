@@ -9,7 +9,9 @@ test('Callback mit falschem state: verständliche Seite mit „Erneut anmelden�
   await expect(page).toHaveURL(/\/anmelden\?fehler=invalid_state$/);
   await expect(page.getByTestId('login-error')).toContainText('abgelaufen');
   await expect(page.getByTestId('login-error')).toContainText('neu');
-  await expect(page.getByTestId('login')).toHaveText('Erneut anmelden');
+  // darunter wieder die Anmeldewege
+  await expect(page.getByTestId('login-zitadel')).toBeVisible();
+  await expect(page.getByTestId('login-email')).toBeVisible();
   await expect(page.locator('body')).not.toContainText('problem+json');
   await ctx.close();
 });

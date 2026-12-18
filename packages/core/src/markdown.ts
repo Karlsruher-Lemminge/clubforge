@@ -142,6 +142,14 @@ export function parseMarkdown(src: string, opts: MarkdownOptions = {}): Block[] 
   return blocks;
 }
 
+/** Webadresse als Ort eines Termins (Videokonferenz): mit oder ohne Schema, ohne Leerzeichen, mit Domain und Pfad.
+ * Ergebnis ist die https-Adresse zum Öffnen oder null; ein gewöhnlicher Ortsname bleibt Text. */
+export function webAddress(s: string | null | undefined): string | null {
+  const v = (s ?? '').trim();
+  if (/^https?:\/\/[^\s]+$/i.test(v)) return v;
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\/[^\s]*$/i.test(v) ? `https://${v}` : null;
+}
+
 /** Klartext für Vorschauen (Startseite, Feed): ohne Auszeichnungen, Absätze als Leerzeichen. */
 export function markdownToPlain(src: string): string {
   const inline = (xs: Inline[]): string => xs.map((x) => (x.type === 'text' ? x.text : inline(x.children))).join('');

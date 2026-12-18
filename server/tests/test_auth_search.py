@@ -4,6 +4,7 @@ import json
 import os
 import statistics
 import time
+from types import SimpleNamespace
 
 from sqlalchemy import text
 
@@ -180,9 +181,10 @@ def test_callback_without_login_cookie_is_invalid_state(client):
 
 
 def test_callback_with_wrong_state_is_invalid_state(client):
-    from clubforge.auth import _fernet
+    from clubforge.login_broker import _flow_fernet
 
-    cookie = _fernet().encrypt(json.dumps({"s": "richtig", "n": "n", "v": "v", "next": "/"}).encode()).decode()
+    cookie = _flow_fernet().encrypt(json.dumps({"p": "zitadel", "s": "richtig", "n": "n", "v": "v",
+                                                "c": {"k": "web"}}).encode()).decode()
     r = client.get("/api/v1/auth/callback", params={"code": "x", "state": "falsch"}, cookies={"cf_oidc": cookie},
                    follow_redirects=False)
     assert _fehler(r) == "invalid_state"
@@ -191,7 +193,7 @@ def test_callback_with_wrong_state_is_invalid_state(client):
 def test_login_error_redirect_maps_codes():
     from urllib.parse import unquote
 
-    from clubforge.auth import LOGIN_ERRORS, login_error_redirect
+    from clubforge.login_broker import LOGIN_ERRORS, login_error_redirect
 
     for code in LOGIN_ERRORS:
         r = login_error_redirect(code)
@@ -203,16 +205,19 @@ def test_login_error_redirect_maps_codes():
 
 
 def test_member_matching_errors_become_login_errors(owner):
-    from clubforge.auth import login_error_redirect, match_member
     from clubforge.errors import Problem
+    from clubforge.login_broker import ProviderCfg, login_error_redirect, resolve_member
 
+    p = ProviderCfg(id="zitadel", type="oidc", template="zitadel", label="Z", icon="key", issuer="https://x",
+                    client_id="c", secret=None, scopes="openid", extra_params={}, link_by_email=True,
+                    allowed_domains=[], required_claims={}, settings={}, enabled=True, position=0)
     try:
-        match_member({"sub": "unbekannt-sub", "email": "niemand@example.org", "email_verified": False})
+        resolve_member(p, {"sub": "unbekannt-sub", "email": "niemand@example.org", "email_verified": False})
         raise AssertionError("erwartet email_not_verified")
     except Problem as e:
         assert login_error_redirect(e.code).headers["location"] == "/anmelden?fehler=email_not_verified"
     try:
-        match_member({"sub": "unbekannt-sub", "email": "niemand@example.org", "email_verified": True})
+        resolve_member(p, {"sub": "unbekannt-sub", "email": "niemand@example.org", "email_verified": True})
         raise AssertionError("erwartet not_member")
     except Problem as e:
         assert login_error_redirect(e.code).headers["location"] == "/anmelden?fehler=not_member"
@@ -226,25 +231,27 @@ def test_native_session_errors_stay_problem_json(client):
     assert r.status_code == 401 and r.headers["content-type"].startswith("application/problem+json")
 
 
-# ---------------------------------------------------------------- Abmelden bei Zitadel (RP-initiated Logout)
+# ---------------------------------------------------------------- Abmelden beim Anbieter (RP-initiated Logout)
 
 
 def test_end_session_url(monkeypatch):
     from urllib.parse import parse_qs, urlsplit
 
-    from clubforge import auth
+    from clubforge import login_broker as lb
 
-    assert auth.end_session_url(None) is None
-    monkeypatch.setattr(auth, "oidc", lambda: {"web": {"client_id": "web-client"}})
-    monkeypatch.setattr(auth, "discovery", lambda: {"end_session_endpoint": "https://login.example.org/oidc/v1/end_session"})
-    url = auth.end_session_url("hint.jwt.token")
+    assert lb.end_session_url(None) is None
+    assert lb.end_session_url("ohne-weg") is None
+    cfg = SimpleNamespace(issuer="https://login.example.org", client_id="web-client")
+    monkeypatch.setattr(lb, "usable", lambda pid, kind=None: cfg)
+    monkeypatch.setattr(lb, "discovery", lambda _i: {"end_session_endpoint": "https://login.example.org/oidc/v1/end_session"})
+    url = lb.end_session_url("zitadel|hint.jwt.token")
     q = parse_qs(urlsplit(url).query)
     assert url.startswith("https://login.example.org/oidc/v1/end_session?")
     assert q["id_token_hint"] == ["hint.jwt.token"]
-    assert q["post_logout_redirect_uri"] == [auth.settings.public_url + "/"]
+    assert q["post_logout_redirect_uri"] == [lb.settings.public_url + "/"]
     assert q["client_id"] == ["web-client"]
-    monkeypatch.setattr(auth, "discovery", lambda: {})
-    assert auth.end_session_url("hint.jwt.token") is None
+    monkeypatch.setattr(lb, "discovery", lambda _i: {})
+    assert lb.end_session_url("zitadel|hint.jwt.token") is None
 
 
 def test_limit_grows_up_to_max(client):

@@ -1,13 +1,14 @@
 # DNS
 
-clubforge braucht **drei Namen**, die auf dieselbe IP-Adresse des Servers zeigen. Die Namen sind frei wählbar; die
+clubforge braucht **zwei Namen** (mit Zitadel als eigenem Anmeldedienst drei), die auf dieselbe IP-Adresse des Servers
+zeigen. Die Namen sind frei wählbar; die
 Beispiele nutzen die Domain `mein-verein.de`.
 
 | Name | Typ | Wert |
 |---|---|---|
 | `app.mein-verein.de` | A | IPv4-Adresse des Servers |
 | `sync.mein-verein.de` | A | IPv4-Adresse des Servers |
-| `login.mein-verein.de` | A | IPv4-Adresse des Servers |
+| `login.mein-verein.de` | A | IPv4-Adresse des Servers (nur mit Zitadel, `--login`) |
 
 Empfohlen: TTL 300 Sekunden (5 Minuten) während der Einrichtung, später gern höher.
 
@@ -21,7 +22,7 @@ Vom eigenen Rechner:
 ```bash
 dig +short app.mein-verein.de
 dig +short sync.mein-verein.de
-dig +short login.mein-verein.de
+dig +short login.mein-verein.de      # nur mit Zitadel
 ```
 
 Jede Zeile muss die Server-IP zeigen. Ohne `dig`: `nslookup app.mein-verein.de`. Auf dem Server prüft
@@ -47,7 +48,7 @@ aus der Konsole des Anbieters (bei Hetzner die erste Adresse des /64-Netzes, `..
 
 ## Namen später ändern
 
-Zitadel (die Anmeldung) kennt seine Adresse in Tokens, Login-Seiten und Weiterleitungen. Ein Wechsel geht ohne
+Mit Zitadel kennt die Anmeldung ihre Adresse in Tokens, Login-Seiten und Weiterleitungen. Ein Wechsel geht ohne
 Datenverlust (siehe [Fehlerbehebung](fehlerbehebung.md#hostnamen-nachträglich-ändern)), meldet aber alle Geräte ab, und
 installierte Apps finden den Verein nur über eine Weiterleitung vom alten Namen. Also vor der Installation in Ruhe
 entscheiden.

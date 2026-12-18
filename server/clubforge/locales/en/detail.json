@@ -20,6 +20,7 @@
   "integration_group_only": "This service account is limited to {a.acc}; notifications only go there",
   "integration_group_unknown": "{^one} unknown or not allowed for this service account",
   "integration_private_group": "A service account cannot be limited to private {other}",
+  "invalid_domain": "Not a valid domain: {domain}",
   "last_admin": "This is the last admin of {the.nom}",
   "last_admin_self": "You are the last admin of {the.nom} – appoint someone else first",
   "max_attachments": "At most {max} attachments",

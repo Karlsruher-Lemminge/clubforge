@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { markdownToPlain, parseInline, parseMarkdown, safeHref } from './markdown';
+import { markdownToPlain, parseInline, parseMarkdown, safeHref, webAddress } from './markdown';
 
 describe('markdown-light', () => {
   it('parses bold, italic and nesting', () => {
@@ -95,5 +95,30 @@ describe('markdown-light, nur https (Anzeige-Bausteine von Integrationen)', () =
     // ohne Option unverändert
     const [q] = parseMarkdown('[a](http://x.example)');
     expect(q.type === 'paragraph' && q.children[0].type).toBe('link');
+  });
+});
+
+describe('webAddress (Ort eines Termins)', () => {
+  it('erkennt Adressen mit und ohne Schema, Ortsnamen bleiben Text', () => {
+    expect(webAddress('meet.google.com/agz-xobj-nbd')).toBe('https://meet.google.com/agz-xobj-nbd');
+    expect(webAddress(' https://example.org/raum ')).toBe('https://example.org/raum');
+    expect(webAddress('http://example.org/x')).toBe('http://example.org/x');
+    expect(webAddress('Rheinstrandbad Rappenwört')).toBeNull();
+    expect(webAddress('Treffpunkt: example.org/raum')).toBeNull();
+    expect(webAddress('St. Leon-Rot')).toBeNull();
+    expect(webAddress('javascript:alert(1)')).toBeNull();
+    expect(webAddress(null)).toBeNull();
+  });
+
+  it('Beschreibung: nackte Links mit Unterstrichen bleiben ganz, Zeilen bleiben erhalten', () => {
+    const [p] = parseMarkdown('Protokolle: https://docs.example.org/d/18EKr_bz_B-5sb\nPIN: 122 839 048#');
+    expect(p).toEqual({
+      type: 'paragraph',
+      children: [
+        { type: 'text', text: 'Protokolle: ' },
+        { type: 'link', href: 'https://docs.example.org/d/18EKr_bz_B-5sb', children: [{ type: 'text', text: 'https://docs.example.org/d/18EKr_bz_B-5sb' }] },
+        { type: 'text', text: '\nPIN: 122 839 048#' },
+      ],
+    });
   });
 });

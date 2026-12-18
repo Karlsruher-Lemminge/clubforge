@@ -36,8 +36,15 @@ class ZitadelError(Exception):
     pass
 
 
+class ZitadelMissing(ZitadelError):
+    """Diese Instanz läuft ohne Zitadel (Profil zitadel aus, SPEC-anmeldung § 7). Ein fehlender Zugang bei laufendem
+    Zitadel ist dagegen ein gewöhnlicher Fehler: Vorgemerkte Löschungen bleiben dann offen."""
+
+
 class Zitadel:
     def __init__(self, transport: httpx.BaseTransport | None = None, boot_dir: str | None = None) -> None:
+        if not settings.zitadel_enabled:
+            raise ZitadelMissing("Zitadel ist auf diesem Server nicht eingerichtet (Compose-Profil zitadel)")
         boot = Path(boot_dir or Path(settings.oidc_bootstrap).parent)
         try:
             pat = (boot / "admin.pat").read_text().strip()
@@ -205,6 +212,12 @@ def _one(z: Zitadel, cfg: SourceConfig, r, out: dict, sleep) -> None:
                 raise ZitadelError(f"Konto zu {r.email} gibt es schon, Adresse unbestätigt oder einer anderen Person "
                                    "zugeordnet: nicht übernommen, bitte prüfen")
         save(zitadel_sub=uid, idp_email=r.email, idp_locked=False)
+        with engine.begin() as conn:  # Zuordnung für die Anmeldung über den Weg `zitadel` (SPEC-anmeldung § 3)
+            conn.execute(text("""INSERT INTO member_identity (id, provider, subject, member_id, email, origin)
+                                 SELECT gen_random_uuid(), 'zitadel', :s, :m, :e, 'source'
+                                 WHERE EXISTS (SELECT 1 FROM auth_provider WHERE id = 'zitadel')
+                                 ON CONFLICT (provider, subject) DO NOTHING"""),
+                         {"s": uid, "m": r.id, "e": r.email})
         out["created" if created else "linked"] += 1
         if created and cfg.invite_new:
             z.invite(uid)

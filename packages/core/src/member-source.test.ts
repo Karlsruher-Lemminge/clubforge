@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fmtReportValue, runSummary, sourceStatus, type SyncRun } from './member-source';
+import { emailFieldsFromText, fmtReportValue, identityFieldsFromText, runSummary, sourceStatus, type SyncRun } from './member-source';
 
 describe('Mitgliederquelle', () => {
   it('fasst einen Lauf kurz zusammen', () => {
@@ -31,5 +31,14 @@ describe('Mitgliederquelle', () => {
     expect(sourceStatus({ kind: 'csv', enabled: false, runs: [run({ source: 'csv', status: 'failed' })], open_conflicts: 1 })).toBe(
       'CSV-Datei · letzter Abgleich Do., 15.10., 14:00 Uhr (fehlgeschlagen) · 1 offener Konflikt',
     );
+  });
+
+  it('liest Zusatzfelder für Adressen und Kennungen zeilenweise', () => {
+    expect(emailFieldsFromText('Google Workspace E-Mail = workspace\nAlte Login-E-Mail\n  \nX = unbekannt')).toEqual([
+      { field: 'Google Workspace E-Mail', source: 'workspace' },
+      { field: 'Alte Login-E-Mail', source: 'other' },
+      { field: 'X', source: 'other' },
+    ]);
+    expect(identityFieldsFromText('Google Workspace ID = google\nOhne Weg\nA=b=c = Böse')).toEqual([{ field: 'Google Workspace ID', provider: 'google' }]);
   });
 });

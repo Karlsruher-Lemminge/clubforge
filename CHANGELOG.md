@@ -7,11 +7,32 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [Unveröffentlicht]
 
 ### Neu
+- **Anmeldung ohne Passwort** ([Anmeldung](docs/betrieb/anmeldung.md), [SPEC-anmeldung](docs/spec/docs/SPEC-anmeldung.md)):
+  Link und sechsstelliger Code per Mail an jede Adresse eines Mitglieds aus der Mitgliederquelle. Der Code funktioniert
+  auf jedem Gerät, der Link öffnet erst eine Bestätigung (Mailprogramme öffnen Links vorab).
+- **Anmeldewege je Verein** unter Verwaltung › Anmeldung: Google (auch nur für eine Workspace-Domain), Microsoft,
+  Authentik, Keycloak, Zitadel oder ein anderer OIDC-Dienst, mit erlaubten Domains und verlangten Angaben im Token. Die
+  Anmeldeseite zeigt je Weg einen Knopf.
+- **Profil › Anmeldewege:** verknüpfte Konten sehen, weitere verknüpfen, selbst verknüpfte lösen.
+- **Mitgliederquelle:** weitere easyVerein-Felder mit Adressen und Kennungen für Anmeldewege (z. B. eine Google-ID).
+- **Termine:** Links in der Beschreibung sind anklickbar (Markdown-light wie bei Neuigkeiten), ein Ort, der eine
+  Webadresse ist (z. B. `meet.google.com/…`), öffnet die Videokonferenz.
+- **Mitgliederquelle:** Takt des easyVerein-Abgleichs wählbar (stündlich, alle 6 Stunden, täglich); Standard ist jetzt
+  täglich statt stündlich.
 - **Eigene Schrift des Vereins:** Liegt eine Schrift auf dem Vereinsserver (`CLUB_CUSTOM_FONT_*`, Dateien in
   `deploy/branding/fonts`), lässt sie sich in der Verwaltung unter Verein › Marke wählen. App, Desktop-App und die Seiten
   zu Datenschutz und Kontolöschung laden sie vom Vereinsserver; ohne Schrift bleibt alles wie bisher.
 
 ### Betrieb
+- **Zitadel ist optional** (Compose-Profil `zitadel`). Neue Installationen kommen ohne `--login` ohne Zitadel aus und
+  brauchen einen SMTP-Zugang; App und Sync genügen als DNS-Namen. `update.sh` trägt bei bestehenden Installationen
+  `COMPOSE_PROFILES=…zitadel` und `CF_LOGIN_SITE=zitadel` in `deploy/.env` ein, damit Zitadel weiterläuft. Wer
+  `docker compose` ohne `update.sh` startet, ergänzt beides vorher selbst, sonst fallen die Zitadel-Dienste weg.
+- Caddy: Die Anmeldeseite von Zitadel steht in `caddy/login-zitadel.caddy` (eingebunden über `CF_LOGIN_SITE`);
+  `Caddyfile.public` und `compose.public.yaml` aus dem Repo übernehmen.
+- Notzugang ohne Mail: `deploy/admin.sh --link <adresse>` gibt einen Anmelde-Link aus (15 Minuten, einmal).
+- `backup.sh` sichert die Zitadel-Datenbank nur mit Zitadel; `restore.sh` spielt sie zurück, wenn das Backup sie enthält.
+- **Neue Mindestversion der App: 0.7.0.** Ältere Apps bitten um ein Update, weil sich die Anmeldung geändert hat.
 - Neue Variablen `CLUB_CUSTOM_FONT_*` im Dienst `api`; die Caddyfiles erlauben Schriften auf `/datenschutz` und
   `/konto-loeschen`. Beide aus dem Repo übernehmen.
 - **Umzug in die Organisation Karlsruher-Lemminge:** Repository jetzt `github.com/Karlsruher-Lemminge/clubforge`,

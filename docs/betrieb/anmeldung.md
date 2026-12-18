@@ -1,0 +1,118 @@
+# Anmeldung
+
+Seit 0.7.0 vermittelt clubforge die Anmeldung selbst (Spezifikation: [SPEC-anmeldung](../spec/docs/SPEC-anmeldung.md)).
+Wer sich anmelden darf, bestimmt weiter die [Mitgliederquelle](mitgliederquelle.md). Wie sich eine Person ausweist,
+legen die **Anmeldewege** fest, die ein Vereins-Admin in der Web-App unter **Verwaltung › Anmeldung** einrichtet:
+
+| Weg | Was die Person tut | Voraussetzung |
+|---|---|---|
+| **Link per Mail** (eingebaut) | Adresse eingeben, Link in der Mail öffnen oder den sechsstelligen Code eintippen | [Mailversand](mail.md) |
+| **Google**, **Microsoft** | Mit dem Konto beim Anbieter anmelden | App beim Anbieter registrieren (unten) |
+| **Authentik**, **Keycloak**, anderer OIDC-Dienst | Mit dem Vereinskonto anmelden | Client im eigenen Dienst |
+| **Zitadel** | Passwort, Passkey oder Google über Zitadel | Installation mit `--login` (Compose-Profil `zitadel`) |
+
+Die App zeigt je aktivem Weg einen Knopf. Eine Person kann mehrere Wege nutzen; verknüpfte Konten sieht sie unter
+**Profil › Anmeldewege**, dort kann sie weitere verknüpfen und selbst verknüpfte wieder lösen.
+
+## Wie clubforge die Person erkennt
+
+1. Kennt clubforge das Konto schon (gespeicherte Kennung des Anbieters), gilt diese Zuordnung.
+2. Sonst, wenn der Weg „Über die Adresse zuordnen“ erlaubt: Die vom Anbieter **bestätigte** Adresse muss zu genau einem
+   aktiven Mitglied gehören (alle Adressen aus der Quelle zählen). Danach merkt sich clubforge die Kennung.
+3. Sonst wird die Anmeldung abgelehnt und erscheint als Konflikt der Mitgliederquelle; ein Admin kann das Konto dort einem
+   Mitglied zuordnen.
+
+Der Link per Mail geht nur an eine Adresse, die genau einem aktiven Mitglied gehört. Die Seite antwortet immer gleich,
+damit niemand ausprobieren kann, wer Mitglied ist.
+
+## Google Workspace (nur Konten der Vereinsdomain)
+
+1. In der [Google Cloud Console](https://console.cloud.google.com/) mit einem Konto der Workspace-Organisation ein
+   Projekt anlegen (oder ein vorhandenes nehmen).
+2. **OAuth-Zustimmungsbildschirm** bzw. „Google Auth Platform“: Nutzertyp **Intern**. Damit können sich nur Konten
+   eurer Workspace-Organisation anmelden, und Google verlangt keine Prüfung der App. Bereiche: `openid`, `email`,
+   `profile`.
+3. **Clients › Client erstellen**, Typ **Webanwendung**. Unter „Autorisierte Weiterleitungs-URIs“ die
+   Rückleitungs-Adresse eintragen, die clubforge beim Anlegen anzeigt:
+   `https://app.mein-verein.de/api/v1/auth/oidc/google/callback` (der letzte Teil vor `/callback` ist der Kurzname des
+   Wegs). Client-ID und Client-Geheimnis kopieren.
+4. In clubforge: **Verwaltung › Anmeldung › Anmeldeweg hinzufügen**, Vorlage **Google**, Kurzname `google`, Anlegen.
+   Dann Client-ID und Geheimnis eintragen und für die Domain
+   - unter „Verlangte Angaben im Token“ `hd=mein-verein.de` (Google setzt `hd` nur bei Workspace-Konten; private
+     Gmail-Konten werden damit abgelehnt),
+   - unter „Weitere Parameter“ `hd=mein-verein.de` (Google bietet dann gleich nur Konten dieser Domain an) und
+     `prompt=select_account`.
+5. „Verbindung prüfen“, dann „Anmeldeweg anbieten“ einschalten.
+
+Mitglieder, deren Workspace-Adresse in der Mitgliederquelle steht (z. B. als Workspace-Feld bei easyVerein), werden beim
+ersten Mal über die Adresse erkannt. Steht dort nur die Kennung des Kontos, lässt sie sich als „Kennung für
+Anmeldewege“ übernehmen ([Mitgliederquelle](mitgliederquelle.md#easyverein)); sie muss dem `sub` entsprechen, das Google
+liefert, nicht der Adresse.
+
+Das Client-Geheimnis liegt verschlüsselt in der Datenbank (mit `CF_SECRET_KEY`) und ist Teil des Datenbank-Backups.
+
+## Microsoft, Authentik, Keycloak, andere
+
+Gleicher Ablauf: beim Anbieter einen vertraulichen Client (Authorization Code) mit der angezeigten Rückleitungs-Adresse
+anlegen, in clubforge die passende Vorlage wählen und den Aussteller ergänzen:
+
+| Vorlage | Aussteller |
+|---|---|
+| Microsoft (Entra ID) | `https://login.microsoftonline.com/<Mandanten-ID>/v2.0` |
+| Authentik | `https://<host>/application/o/<slug>/` |
+| Keycloak | `https://<host>/realms/<realm>` |
+| anderer Dienst | Adresse, unter der `/.well-known/openid-configuration` liegt (nur https) |
+
+„Erlaubte Domains“ beschränkt auf Adressen bestimmter Domains, „Verlangte Angaben“ auf Konten mit bestimmten Angaben im
+Token (z. B. `groups=mitglieder`).
+
+## Zitadel
+
+Mit `--login` beim Installieren läuft Zitadel als eigener Dienst unter einem eigenen Namen. Der Weg `zitadel` liest
+Aussteller und Zugang aus der Einrichtung des Servers; ohne Zitadel steht er in der Verwaltung als „Zitadel läuft
+nicht“ und erscheint nicht auf der Anmeldeseite. Zitadel-Verwaltung und Konten: [Erster Login](erster-login.md),
+[Mitgliederquelle](mitgliederquelle.md#konten-in-zitadel).
+
+Bestehende Installationen (vor 0.7.0) behalten Zitadel: `update.sh` trägt das Compose-Profil `zitadel` in `deploy/.env`
+ein (und `CF_LOGIN_SITE=zitadel` für die Anmeldeseite in Caddy).
+
+**Zitadel abschalten**, wenn es nicht mehr gebraucht wird:
+
+1. Einen anderen Weg einrichten (Mailversand für „Link per Mail“ oder Google & Co.) und die Anmeldung damit prüfen.
+2. Unter Profil › Mitgliederquelle „Konten in Zitadel anlegen“ ausschalten.
+3. In `deploy/.env` `zitadel` aus `COMPOSE_PROFILES` nehmen (leer lassen, wenn sonst nichts darin steht) und die Zeile
+   `CF_LOGIN_SITE` löschen. Dann:
+
+   ```bash
+   cd /opt/clubforge/deploy
+   docker compose stop zitadel-api zitadel-login && docker compose rm -f zitadel-api zitadel-login
+   docker compose up -d && ./check.sh
+   ```
+
+API und Worker lesen das Profil (`CF_COMPOSE_PROFILES`): Der Weg `zitadel` steht danach als „Zitadel läuft nicht“ in der
+Verwaltung und verschwindet von der Anmeldeseite, auch wenn die alten Zugangsdaten noch im Volume liegen. Backups
+enthalten die Zitadel-Datenbank ab dann nicht mehr; Datenbank und Volumes bleiben bis zum Löschen von Hand erhalten
+(Rückweg: Profil wieder eintragen). `update.sh` schaltet Zitadel nicht wieder ein (`CF_ZITADEL_MIGRATED=1`).
+
+## Notzugang
+
+Geht der Mailversand nicht oder hat sich ein Admin ausgesperrt:
+
+```bash
+cd /opt/clubforge/deploy
+sudo -u clubforge ./admin.sh --link vorstand@mein-verein.de
+```
+
+gibt einen Anmelde-Link aus (15 Minuten, einmal), ohne Mail und ohne Grenzen, nur für aktive, nicht gesperrte
+Mitglieder. Wer Zugriff auf den Server hat, kann sich damit als jede Person anmelden; der Befehl gehört deshalb nur in
+die Hände der Technik.
+
+## Fehlerbilder
+
+| Meldung in der App | Ursache |
+|---|---|
+| „Für diesen Verein ist gerade keine Anmeldung eingerichtet“ (kein Knopf) | Kein Weg verfügbar: SMTP fehlt und kein Anbieter aktiv. Mailversand einrichten oder Notzugang |
+| „Zu dieser Adresse gibt es kein aktives Mitglied“ | Adresse des Kontos steht bei keinem aktiven Mitglied; Konflikt in der Mitgliederquelle prüfen |
+| „Diese Adresse gehört zu mehreren Mitgliedern“ | Geteilte Adresse in der Quelle; jeder Person eine eigene geben |
+| „Mit diesem Konto ist die Anmeldung hier nicht möglich“ | Konto außerhalb der erlaubten Domain bzw. ohne verlangte Angabe (`hd`) |
+| „Der Link ist abgelaufen oder wurde schon verwendet“ | Link älter als 15 Minuten oder schon benutzt; neu anfordern |

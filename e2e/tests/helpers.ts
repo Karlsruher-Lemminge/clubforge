@@ -17,10 +17,11 @@ export type Persona = keyof typeof PERSONAS;
 const REPORTS = path.resolve('reports');
 export const authFile = (p: Persona) => path.join(REPORTS, 'auth', `${p}.json`);
 
-/** Zitadel-Login (v2, deutsche Oberfläche): Loginname, Passwort, ggf. Hinweisseiten überspringen. */
+/** Zitadel-Login (v2, deutsche Oberfläche): Loginname, Passwort, ggf. Hinweisseiten überspringen. Im Testsystem ist Zitadel
+ * ein Anmeldeweg neben dem Link per Mail (SPEC-anmeldung, Weg `zitadel`); den Mail-Weg prüft 50-login-mail. */
 export async function login(page: Page, persona: Persona) {
   await page.goto('/');
-  await page.getByTestId('login').click();
+  await page.getByTestId('login-zitadel').click();
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
     if (await page.getByTestId('calendar').isVisible().catch(() => false)) return;

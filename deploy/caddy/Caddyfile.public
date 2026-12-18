@@ -129,36 +129,9 @@
 	}
 }
 
-# Zitadel (API und Login-Oberfläche v2)
-{$LOGIN_HOST} {
-	import sicherheit
-	header +Content-Security-Policy "frame-ancestors 'none'"
-	request_body {
-		max_size 5MB
-	}
-	# Öffentlich nur, was Anmeldung und OIDC brauchen (Positivliste). Die Login-Oberfläche spricht Zitadel intern an
-	# (zitadel-api:8080), ebenso bootstrap, Worker und Tests. Alles andere – Console, Management-, Admin-, System- und
-	# v2-Schnittstellen, gRPC/Connect-Pfade, /debug – nur für CONSOLE_ALLOW (CIDR-Liste, Standard: alle).
-	# Empfohlen: auf die eigene Adresse beschränken. Die Anmeldung der Mitglieder ist davon nicht betroffen.
-	@oidc path /.well-known/* /oauth/v2/* /oidc/v1/* /assets/v1/* /idps/callback/*
-	@console remote_ip {$CONSOLE_ALLOW}
-	handle /ui/v2/login* {
-		reverse_proxy zitadel-login:3000
-	}
-	handle / {
-		rewrite * /ui/v2/login/
-		reverse_proxy zitadel-login:3000
-	}
-	handle @oidc {
-		reverse_proxy h2c://zitadel-api:8080
-	}
-	handle @console {
-		reverse_proxy h2c://zitadel-api:8080
-	}
-	handle {
-		respond "Nicht erlaubt" 403
-	}
-}
+# Zitadel (API und Login-Oberfläche v2), nur mit Profil zitadel: compose.public.yaml bindet caddy/login-zitadel.caddy
+# bzw. ohne Zitadel die leere caddy/login-off.caddy ein (CF_LOGIN_SITE in .env)
+import /etc/caddy/login.caddy
 
 # Weitere Sites (caddy/extra/*.caddy), optional
 import /etc/caddy/extra/*.caddy

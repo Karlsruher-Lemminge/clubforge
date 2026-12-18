@@ -6,9 +6,11 @@
  */
 import {
   dateLocale,
+  emailFieldsFromText,
   fmtDay,
   fmtReportValue,
   fmtTime,
+  identityFieldsFromText,
   type Locale,
   runSummary,
   type SourceConfig,
@@ -91,9 +93,12 @@ export default function MemberSourceAdmin() {
   const [kind, setKind] = useState<SourceKind>('none');
   const [token, setToken] = useState('');
   const [workspace, setWorkspace] = useState('');
+  const [emailFields, setEmailFields] = useState('');
+  const [identityFields, setIdentityFields] = useState('');
   const [mapping, setMapping] = useState<[string, string][]>([]);
   const [provision, setProvision] = useState(false);
   const [invite, setInvite] = useState(false);
+  const [every, setEvery] = useState<'1' | '6' | '24'>('24');
   const [csv, setCsv] = useState('');
   const [openRun, setOpenRun] = useState<SyncRun | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -109,9 +114,12 @@ export default function MemberSourceAdmin() {
   const reset = useCallback((s: SourceState) => {
     setKind(s.kind);
     setWorkspace(s.config.workspace_field ?? '');
+    setEmailFields((s.config.email_fields ?? []).map((f) => (f.source === 'other' ? f.field : `${f.field} = ${f.source}`)).join('\n'));
+    setIdentityFields((s.config.identity_fields ?? []).map((f) => `${f.field} = ${f.provider}`).join('\n'));
     setMapping(Object.entries(s.config.departments ?? {}));
     setProvision(!!s.config.provision_zitadel);
     setInvite(!!s.config.invite_new);
+    setEvery(String(s.config.interval_hours ?? 24) as '1' | '6' | '24');
     setToken('');
   }, []);
 
@@ -159,8 +167,11 @@ export default function MemberSourceAdmin() {
       const config: SourceConfig = {
         departments: Object.fromEntries(mapping.filter(([k, v]) => k.trim() && v)),
         workspace_field: workspace.trim() || null,
+        email_fields: emailFieldsFromText(emailFields),
+        identity_fields: identityFieldsFromText(identityFields),
         provision_zitadel: provision,
         invite_new: provision && invite,
+        interval_hours: Number(every) as 1 | 6 | 24,
       };
       if (state?.config.easyverein_url) config.easyverein_url = state.config.easyverein_url;
       const s = await auth.apiSend<SourceState>('PUT', BASE, { kind, config, ...(token.trim() ? { token: token.trim() } : {}) });
@@ -229,6 +240,19 @@ export default function MemberSourceAdmin() {
                 autoCapitalize="none"
               />
               <TextField testID="ms-workspace" label={tr('admin.ms.workspace')} value={workspace} onChangeText={setWorkspace} maxLength={200} />
+              <TextField testID="ms-email-fields" label={tr('admin.ms.emailFields')} help={tr('admin.ms.emailFieldsHelp')} value={emailFields} onChangeText={setEmailFields} multiline autoCapitalize="none" />
+              <TextField testID="ms-identity-fields" label={tr('admin.ms.identityFields')} help={tr('admin.ms.identityFieldsHelp')} value={identityFields} onChangeText={setIdentityFields} multiline autoCapitalize="none" />
+              <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{tr('admin.ms.interval')}</Text>
+              <Segmented
+                value={every}
+                onChange={setEvery}
+                options={[
+                  { key: '1', label: tr('admin.ms.interval1'), testID: 'ms-interval-1' },
+                  { key: '6', label: tr('admin.ms.interval6'), testID: 'ms-interval-6' },
+                  { key: '24', label: tr('admin.ms.interval24'), testID: 'ms-interval-24' },
+                ]}
+              />
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.ms.intervalHelp')}</Text>
             </>
           ) : null}
           {kind !== 'none' ? (

@@ -5,7 +5,7 @@
 # clubforge
 
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.6.1-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.7.0-informational)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/Status-Pilot%20%2F%20in%20Entwicklung-orange)](#status)
 [![Docker Hub](https://img.shields.io/docker/v/cygnusbn/clubforge?label=Docker%20Hub&logo=docker&logoColor=white)](https://hub.docker.com/r/cygnusbn/clubforge)
 [![GHCR](https://img.shields.io/badge/GHCR-karlsruher--lemminge%2Fclubforge-2496ED?logo=github&logoColor=white)](https://github.com/Karlsruher-Lemminge/clubforge/pkgs/container/clubforge)
@@ -67,6 +67,8 @@ Für Vorstand und Admins (Web):
 - **Wartungsfenster und Systemhinweise**, die alle Geräte vorher bekommen (auch `deploy/maintenance.sh`,
   `update.sh --announce`)
 - **Mitgliederquelle**: Abgleich mit easyVerein oder CSV, Konten in Zitadel (optional)
+- **Anmeldung ohne Passwort**: Link und Code per Mail an jede Adresse aus der Mitgliederquelle, dazu Google Workspace,
+  Microsoft, Authentik, Keycloak oder Zitadel, je Verein in der Verwaltung einstellbar ([Anmeldung](docs/betrieb/anmeldung.md))
 - **Google-Kalender**: Vereinstermine automatisch in Google-Kalender übertragen (optionales Modul)
 - **Integrationen von außen**: Dienstkonten mit begrenzten Tokens, Erweiterungsdaten mit festen Anzeige-Bausteinen,
   signierte Webhooks ([docs/integrationen.md](docs/integrationen.md))
@@ -89,7 +91,7 @@ Noch nicht da:
 
 ## Versionen
 
-Aktuelle Version: **0.6.1** (Datei [`VERSION`](VERSION), Änderungen im [CHANGELOG](CHANGELOG.md)). Die App zeigt ihre
+Aktuelle Version: **0.7.0** (Datei [`VERSION`](VERSION), Änderungen im [CHANGELOG](CHANGELOG.md)). Die App zeigt ihre
 und die Server-Version unter Profil › Über die App; der Server nennt sie unter `/api/v1/version`. Versionsregeln,
 Kompatibilität von App und Server sowie der Release-Ablauf: [docs/versionen.md](docs/versionen.md).
 
@@ -110,7 +112,8 @@ gerendert; die Beschreibung steht in
 - **Postgres 17 mit ParadeDB** (`pg_search`): Fachdaten, Row Level Security, BM25-Volltextsuche. Logische
   Replikation für PowerSync. Eigene Rollen: `cf_owner` (Migrationen), `cf_api` (unterliegt RLS),
   `cf_worker` (BYPASSRLS), `cf_powersync` (Replikation).
-- **Zitadel v4** mit Login-Oberfläche v2: Anmeldung per OIDC. Die API tauscht den Login gegen eigene
+- **Anmeldung** (`login_broker`): Link per Mail und beliebige OIDC-Anbieter (Google, Microsoft, Keycloak …), optional
+  **Zitadel v4** als eigener Dienst (Compose-Profil `zitadel`). Die API tauscht den Login gegen eigene
   EdDSA-Access-Tokens (JWKS unter `/api/v1/auth/jwks.json`), die PowerSync prüft.
 - **FastAPI-API** (`server/`): Commands (`POST /api/v1/commands/{name}`, idempotent über Idempotency-Key),
   Auth, Suche. Verbindet sich als `cf_api` und setzt pro Transaktion `app.member_id` für RLS.
@@ -132,6 +135,7 @@ Optionale Bausteine, jeder für sich abschaltbar; ohne sie läuft alles andere u
 |---|---|---|
 | S3-kompatibler Object Storage | Anhänge, Profilbilder, PDF-Vorschau (produktiv Hetzner Object Storage, im Testmodus VaultS3); die Vorschau rendert der Dienst `pdfrender` aus demselben Image, ohne Netz und ohne Geheimnisse | [docs/betrieb/anhaenge.md](docs/betrieb/anhaenge.md) |
 | Kartenkacheln (Volume `maps-data`, `basemap-<Build>.pmtiles`, Caddy unter `/maps/`) | Karten zu Strecken und Orten, nur vom eigenen Server | [docs/betrieb/karten.md](docs/betrieb/karten.md) |
+| Anmeldung | Link per Mail, Google Workspace, weitere Anbieter, Notzugang | [docs/betrieb/anmeldung.md](docs/betrieb/anmeldung.md) |
 | Mitgliederquelle (easyVerein oder CSV) | Mitglieder abgleichen, Konten in Zitadel anlegen | [docs/betrieb/mitgliederquelle.md](docs/betrieb/mitgliederquelle.md) |
 | Integrationen von außen | Dienstkonten, Erweiterungsdaten, Webhooks | [docs/integrationen.md](docs/integrationen.md) |
 | Google-Kalender (Modul `gcal`) | Termine in Google-Kalender des Vereins übertragen | [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md) |
@@ -174,7 +178,7 @@ Das gemeinsame Passwort der Testpersonen steht als `TEST_USER_PASSWORD` in `depl
 
 ### Produktivbetrieb für einen Verein
 
-Ein kleiner Server (4 GB RAM, Debian 12/13 oder Ubuntu 24.04), drei DNS-Namen (`app.`, `sync.`, `login.`) auf seine IP,
+Ein kleiner Server (4 GB RAM, Debian 12/13 oder Ubuntu 24.04), zwei DNS-Namen (`app.`, `sync.`; mit Zitadel dazu `login.`) auf seine IP, ein SMTP-Zugang für die Anmeldung per Mail,
 ein Befehl. Der Server zieht ein **fertiges Image** (`docker.io/cygnusbn/clubforge`, alternativ `ghcr.io/karlsruher-lemminge/clubforge`;
 `linux/amd64` und `linux/arm64`), baut nichts und braucht weder Git noch Zugang zum Repository. Zertifikat (Let's Encrypt),
 Firewall, Sicherheitsupdates und verschlüsselte tägliche Backups richtet der Installer ein:
@@ -182,8 +186,8 @@ Firewall, Sicherheitsupdates und verschlüsselte tägliche Backups richtet der I
 ```bash
 curl -fsSLO https://karlsruher-lemminge.github.io/clubforge-site/install.sh
 curl -fsSL  https://karlsruher-lemminge.github.io/clubforge-site/install.sh.sha256 ; sha256sum install.sh    # Summen vergleichen
-sudo bash install.sh --app app.mein-verein.de --sync sync.mein-verein.de --login login.mein-verein.de \
-  --email vorstand@mein-verein.de --club "Mein Verein" --version 0.2.1
+sudo bash install.sh --app app.mein-verein.de --sync sync.mein-verein.de \
+  --email vorstand@mein-verein.de --club "Mein Verein" --smtp-host smtp.example.org --version 0.7.0
 sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.de Vera Vorstand      # erste Admin-Person
 ```
 

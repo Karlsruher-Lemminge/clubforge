@@ -1,4 +1,4 @@
-import type { AccessToken, AuthProvider, ClubManifest } from '@clubforge/core';
+import type { AccessToken, AuthMethod, AuthProvider, ClubManifest } from '@clubforge/core';
 
 import { activeLocale } from '../locale-active';
 
@@ -13,8 +13,19 @@ export interface AuthTarget {
 export interface AuthClient extends AuthProvider {
   /** Beim Start: besteht schon eine Sitzung? */
   restore(): Promise<AccessToken | null>;
-  /** Startet den Login (Web: Weiterleitung, App: System-Browser mit PKCE). */
-  login(): Promise<AccessToken | null>;
+  /** Login über einen OIDC-Weg (Web: Weiterleitung, App: System-Browser, Einmal-Code mit PKCE). */
+  login(method: AuthMethod): Promise<AccessToken | null>;
+  /** Link und Code per Mail anfordern (die Antwort sagt nie, ob die Adresse bekannt ist). */
+  startEmail(email: string): Promise<void>;
+  /** Code aus der Mail einlösen. */
+  verifyEmail(email: string, code: string): Promise<AccessToken | null>;
+  /**
+   * Wartet auf eine Anmeldung von außen, solange der Login-Bildschirm offen ist: App und Desktop über die Rückleitung
+   * (Link aus der Mail „In der App öffnen“, auch nach einem Kaltstart), Web über eine Sitzung aus einem anderen Tab.
+   */
+  listenReturn(onToken: (t: AccessToken) => void, onError: (message: string) => void): () => void;
+  /** Weiteren Anmeldeweg mit dem eigenen Konto verknüpfen (Profil › Anmeldewege); `true`, wenn verknüpft. */
+  linkIdentity(provider: string): Promise<boolean>;
   /** Beendet die Sitzung serverseitig; lokale Daten löscht die Sitzungsschicht. */
   logout(): Promise<void>;
   /** Lesender API-Aufruf mit der passenden Anmeldung (z. B. Suche). */

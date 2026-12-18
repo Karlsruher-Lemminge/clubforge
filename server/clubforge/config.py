@@ -193,6 +193,16 @@ class Settings:
     maps: Maps = field(default_factory=Maps)
     embeddings: Embeddings = field(default_factory=Embeddings)
     native_redirect_override: str = field(default_factory=lambda: _env("CF_NATIVE_REDIRECT_URI", ""))
+    # Compose-Profile der Instanz (compose.yaml reicht COMPOSE_PROFILES durch). None außerhalb von Compose: dann
+    # entscheiden die Dateien im Volume zitadel-bootstrap
+    compose_profiles: str | None = field(default_factory=lambda: os.environ.get("CF_COMPOSE_PROFILES"))
+
+    @property
+    def zitadel_enabled(self) -> bool:
+        """Zitadel ist optional (Profil `zitadel`, SPEC-anmeldung § 7)."""
+        if self.compose_profiles is None:
+            return True
+        return "zitadel" in {p.strip() for p in self.compose_profiles.split(",")}
 
     @property
     def host(self) -> str:

@@ -85,6 +85,12 @@ class SourceIn(BaseModel):
     token: str | None = Field(default=None, min_length=20, max_length=4000)
 
 
+def _without_interval(config: dict | None) -> dict:
+    # über das Modell normalisiert: fehlt ein Schlüssel in der gespeicherten Konfiguration, gilt sein Standard
+    return {k: v for k, v in SourceConfig.model_validate(config or {}).model_dump(mode="json").items()
+            if k != "interval_hours"}
+
+
 @router.put("")
 def put_source(body: SourceIn, p: CurrentPrincipal) -> dict:
     with tx(p.member_id) as conn:
@@ -92,10 +98,20 @@ def put_source(body: SourceIn, p: CurrentPrincipal) -> dict:
         src = _source(conn)
         cfg = body.config.model_dump(mode="json")
         changed = src.kind != body.kind or src.config != cfg or body.token is not None
+        # nur der Takt geändert: ändert kein Ergebnis, also weder Probelauf noch Abschalten nötig
+        only_interval = (src.kind == body.kind and body.token is None and src.config != cfg
+                         and _without_interval(src.config) == _without_interval(cfg))
         # das Token gilt für genau diese easyVerein-Adresse: neue Adresse ohne neues Token heißt kein Token (M3)
         drop_token = body.token is None and (src.config or {}).get("easyverein_url") != cfg.get("easyverein_url")
-        if changed:
-            # neue Konfiguration: der stündliche Abgleich ruht bis zum nächsten erfolgreichen Probelauf
+        if only_interval:
+            conn.execute(text("""UPDATE member_source SET config = CAST(:c AS jsonb), updated_by = :m,
+                                   updated_at = now() WHERE id = 1"""),
+                         {"c": body.config.model_dump_json(), "m": p.member_id})
+            audit.write(conn, p.member_id, "member_source.update", "member_source", None,
+                        before={"interval_hours": (src.config or {}).get("interval_hours", 24)},
+                        after={"interval_hours": cfg["interval_hours"]})
+        elif changed:
+            # neue Konfiguration: der geplante Abgleich ruht bis zum nächsten erfolgreichen Probelauf
             conn.execute(text("""
                 UPDATE member_source SET kind = :k, config = CAST(:c AS jsonb), enabled = false,
                   config_changed_at = now(), updated_by = :m, updated_at = now(),
@@ -219,6 +235,14 @@ def conflicts(p: CurrentPrincipal, resolved: bool = False) -> dict:
                            "resolution": c.resolution, "resolvable": c.kind == "login_rejected"} for c in rows]}
 
 
+def split_login_key(key: str) -> tuple[str, str]:
+    """Schlüssel einer abgelehnten Anmeldung (`cf_note_login_rejection`) in Weg und Kennung."""
+    provider, sep, subject = key.partition(":")
+    if not sep or not provider.replace("-", "").isalnum() or not provider[:1].isalpha():
+        return "zitadel", key
+    return provider, subject
+
+
 class ResolveIn(BaseModel):
     member_id: UUID
     reason: str = Field(min_length=3, max_length=300)
@@ -226,8 +250,9 @@ class ResolveIn(BaseModel):
 
 @router.post("/conflicts/{conflict_id}/resolve")
 def resolve(conflict_id: UUID, body: ResolveIn, p: CurrentPrincipal) -> dict:
-    """Konflikt manuell auflösen (F-ADM-04): die Zitadel-Identität einer abgelehnten Anmeldung einem Mitglied zuordnen.
-    Die Zuordnung ist ein protokolliertes Override; die Login-Zuordnung prüft sie vor der Adresse."""
+    """Konflikt manuell auflösen (F-ADM-04): die Kennung einer abgelehnten Anmeldung einem Mitglied zuordnen.
+    Die Zuordnung ist eine protokollierte Zeile in member_identity (`origin = admin`); die Anmeldung prüft sie vor der
+    Adresse. Schlüssel abgelehnter Anmeldungen: `<weg>:<kennung>`, ältere ohne Weg stammen von Zitadel."""
     with tx(p.member_id) as conn:
         _admin(conn, p)
         c = conn.execute(text("SELECT * FROM sync_conflict WHERE id = :id FOR UPDATE"), {"id": conflict_id}
@@ -237,30 +262,35 @@ def resolve(conflict_id: UUID, body: ResolveIn, p: CurrentPrincipal) -> dict:
         if c.kind != "login_rejected" or not c.zitadel_sub:
             raise Problem(409, "not_resolvable", "Dieser Konflikt löst sich mit dem nächsten Abgleich, sobald die "
                                                  "Daten in der Quelle stimmen")
+        provider, subject = split_login_key(c.key)
         m = conn.execute(text("SELECT id, display_name, status FROM member WHERE id = :m"),
                          {"m": body.member_id}).one_or_none()
         if m is None or m.status != "active":
             raise Problem(422, "member_inactive", "Nur aktive Mitglieder können zugeordnet werden")
-        other = conn.execute(text("SELECT id FROM cf_member_private() WHERE zitadel_sub = :s AND id <> :m"),
-                             {"s": c.zitadel_sub, "m": m.id}).first()
-        if other:
+        if conn.execute(text("SELECT 1 FROM auth_provider WHERE id = :p"), {"p": provider}).first() is None:
+            raise Problem(409, "not_resolvable", "Diesen Anmeldeweg gibt es nicht mehr")
+        before = conn.execute(text("SELECT member_id FROM member_identity WHERE provider = :p AND subject = :s"),
+                              {"p": provider, "s": subject}).scalar()
+        if before is not None and before != m.id and conn.execute(
+                text("SELECT 1 FROM member_identity WHERE provider = :p AND subject = :s AND origin <> 'admin'"),
+                {"p": provider, "s": subject}).first():
             raise Problem(409, "identity_taken", "Diese Anmeldung gehört schon zu einem anderen Mitglied")
-        before = conn.execute(text("SELECT member_id FROM identity_override WHERE zitadel_sub = :s"),
-                              {"s": c.zitadel_sub}).scalar()
         if before is None:
-            conn.execute(text("""INSERT INTO identity_override (zitadel_sub, member_id, by_admin, reason)
-                                 VALUES (:s, :m, :a, :r)"""),
-                         {"s": c.zitadel_sub, "m": m.id, "a": p.member_id, "r": body.reason})
+            conn.execute(text("""INSERT INTO member_identity (id, provider, subject, member_id, email, origin,
+                                                              by_admin, reason)
+                                 VALUES (:id, :p, :s, :m, :e, 'admin', :a, :r)"""),
+                         {"id": uuid7(), "p": provider, "s": subject, "m": m.id, "e": c.email, "a": p.member_id,
+                          "r": body.reason})
         else:
-            conn.execute(text("""UPDATE identity_override SET member_id = :m, by_admin = :a, reason = :r,
-                                   created_at = now() WHERE zitadel_sub = :s"""),
-                         {"s": c.zitadel_sub, "m": m.id, "a": p.member_id, "r": body.reason})
+            conn.execute(text("""UPDATE member_identity SET member_id = :m, by_admin = :a, reason = :r,
+                                   origin = 'admin', created_at = now() WHERE provider = :p AND subject = :s"""),
+                         {"p": provider, "s": subject, "m": m.id, "a": p.member_id, "r": body.reason})
         conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolved_by = :a, resolution = :res
                              WHERE id = :id"""),
                      {"a": p.member_id, "res": f"zugeordnet: {m.display_name}", "id": c.id})
         audit.write(conn, p.member_id, "identity_override.set", "member", m.id,
-                    before={"zitadel_sub": c.zitadel_sub, "member_id": before},
-                    after={"zitadel_sub": c.zitadel_sub, "member_id": m.id}, note=body.reason)
+                    before={"provider": provider, "subject": subject, "member_id": before},
+                    after={"provider": provider, "subject": subject, "member_id": m.id}, note=body.reason)
     return {"ok": True}
 
 

@@ -61,6 +61,8 @@ runs:
         sed -i "s|^TLS_CERT=.*|TLS_CERT=$certs/cert.pem|; s|^TLS_KEY=.*|TLS_KEY=$certs/key.pem|" deploy/.env
         # feste Bridge-Adressen vom Docker-Pool des Runners fernhalten
         echo "CF_SUBNET=10.77.0.0/16" >> deploy/.env
+        # Mails (Anmeldung per Link, Benachrichtigungen) fängt Mailpit ab; ohne SMTP gäbe es den Anmeldeweg „Link per Mail“ nicht
+        echo "CF_SMTP_HOST=mailpit" >> deploy/.env
         # beschreibbar für uid 10001 (tests) bzw. den Playwright-Container
         mkdir -p reports/server e2e/reports
         chmod 777 reports/server e2e/reports
@@ -79,7 +81,8 @@ runs:
       run: |
         set -euo pipefail
         # s3: VaultS3 für Anhänge (Profil s3, gen-env.sh schaltet es im Testmodus ein)
-        $COMPOSE up -d --no-build postgres zitadel-api zitadel-login zitadel-bootstrap migrate powersync api worker pdfrender caddy s3
+        # mailpit gehört zum Profil tools; als genannter Dienst startet Compose ihn trotzdem
+        $COMPOSE up -d --no-build postgres zitadel-api zitadel-login zitadel-bootstrap migrate powersync api worker pdfrender caddy s3 mailpit
 
     - name: Auf den Stack warten
       shell: bash

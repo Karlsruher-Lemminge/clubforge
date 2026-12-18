@@ -1,9 +1,9 @@
 /**
  * „Verein verbinden“ (SPEC-plattform § 5.2): Adresse eingeben, Manifest laden und prüfen, Vorschau mit Logo, Farben
- * und Name, dann Anmeldung (PKCE, prompt=login) beim Verein. Ein schon verbundener Verein wird nur aktiviert.
+ * und Name, dann Anmeldung über einen der Wege des Vereins (SPEC-anmeldung). Ein schon verbundener Verein wird nur aktiviert.
  */
-import { apiBase, type ClubErrorCode, type ClubManifest, ClubError, findClub, normalizeHost, readableOn } from '@clubforge/core';
-import { useEffect, useRef, useState } from 'react';
+import { type AccessToken, apiBase, type ClubErrorCode, type ClubManifest, ClubError, findClub, normalizeHost, readableOn } from '@clubforge/core';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { createAuth } from '../auth/auth';
@@ -14,6 +14,7 @@ import { useI18n } from '../i18n';
 import { ClubforgeMark, LogoImage } from './brand';
 import { FAMILY, FS, SERIF } from './fonts';
 import { Button, KEYBOARD_SCROLL, Text, TextInput } from './kit';
+import { LoginMethods, useLoginMethods } from './login-methods';
 import { useTheme } from './theme';
 
 type Phase = 'input' | 'checking' | 'preview' | 'connecting';
@@ -69,26 +70,13 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialHost]);
 
-  const login = async () => {
-    if (!host || !manifest) return;
-    setProblem(null);
-    setPhase('connecting');
-    try {
-      const auth = createAuth({ host, apiBase: apiBase(manifest), manifest }, () => undefined);
-      const tokens = await auth.login();
-      if (!tokens) {
-        setPhase('preview'); // abgebrochen: keine Meldung
-        return;
-      }
-      connect(host, manifest, tokens.member_id);
-    } catch (e) {
-      setProblem({ text: String((e as Error)?.message ?? e) });
-      setPhase('preview');
-    }
+  const auth = useMemo(() => (host && manifest ? createAuth({ host, apiBase: apiBase(manifest), manifest }, () => undefined) : null), [host, manifest]);
+  const done = (tokens: AccessToken) => {
+    if (host && manifest) connect(host, manifest, tokens.member_id);
   };
 
   const preview = manifest ? previewBranding : null;
-  const busy = phase === 'checking' || phase === 'connecting';
+  const busy = phase === 'checking';
   const showPreview = (phase === 'preview' || phase === 'connecting') && preview && manifest;
   return (
     <View style={[styles.fill, { backgroundColor: t.bg }]}>
@@ -153,17 +141,32 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
           ) : null}
 
           <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 4 }}>
-            {showPreview ? (
-              <Button testID="club-connect" label={phase === 'connecting' ? tr('auth.connect.connecting') : tr('auth.connect.connect')} disabled={busy} color={preview.colors.light.primary} style={{ minHeight: 52 }} onPress={() => void login()} />
+            {showPreview && auth ? (
+              <ConnectMethods auth={auth} manifest={manifest} accent={preview.colors.light.primary} onToken={done} onError={(m) => setProblem(m ? { text: m } : null)} />
             ) : (
               <Button testID="club-check" label={phase === 'checking' ? tr('auth.connect.checking') : tr('common.next')} disabled={busy} style={{ minHeight: 52 }} onPress={() => void check(input)} />
             )}
-            {list.clubs.length > 0 ? <Button testID="club-cancel" kind="secondary" label={tr('common.cancel')} disabled={phase === 'connecting'} onPress={cancelAdd} /> : null}
+            {list.clubs.length > 0 ? <Button testID="club-cancel" kind="secondary" label={tr('common.cancel')} onPress={cancelAdd} /> : null}
           </View>
         </View>
       </ScrollView>
     </View>
   );
+}
+
+function ConnectMethods(props: {
+  auth: ReturnType<typeof createAuth>;
+  manifest: ClubManifest;
+  accent: string;
+  onToken: (t: AccessToken) => void;
+  onError: (m: string | null) => void;
+}) {
+  const { t: tr } = useI18n();
+  const t = useTheme();
+  const methods = useLoginMethods(props.auth.apiBase, props.manifest);
+  if (methods === null) return null;
+  if (!methods.length) return <Text style={[styles.sub, { color: t.muted }]}>{tr('auth.login.noMethods')}</Text>;
+  return <LoginMethods auth={props.auth} methods={methods} onToken={props.onToken} onError={props.onError} accent={props.accent} />;
 }
 
 const styles = StyleSheet.create({

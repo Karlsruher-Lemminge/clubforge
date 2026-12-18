@@ -45,6 +45,7 @@ fi
 need_env
 need_cmd docker
 env_fill_secrets
+env_migrate_zitadel
 state="$DEPLOY_DIR/.update-state"
 alembic_now() { dc run --rm -T --no-deps migrate alembic current 2>/dev/null | awk '/^[0-9a-z_]+/ {print $1; exit}'; }
 semver_re='^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'

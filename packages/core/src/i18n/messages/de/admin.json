@@ -46,9 +46,18 @@
     "sourceOpen": "Öffnen",
     "sourceConflictsOpen": "Konflikte ansehen",
     "stat": {
-      "reports": { "one": "Offene Meldung", "other": "Offene Meldungen" },
-      "deletions": { "one": "Offene Löschanfrage", "other": "Offene Löschanfragen" },
-      "conflicts": { "one": "Konflikt in der Quelle", "other": "Konflikte in der Quelle" }
+      "reports": {
+        "one": "Offene Meldung",
+        "other": "Offene Meldungen"
+      },
+      "deletions": {
+        "one": "Offene Löschanfrage",
+        "other": "Offene Löschanfragen"
+      },
+      "conflicts": {
+        "one": "Konflikt in der Quelle",
+        "other": "Konflikte in der Quelle"
+      }
     },
     "subtitle": "Nur für Vereins-Admins. Änderungen gelten sofort auf allen Geräten.",
     "setup": "Verein einstellen",
@@ -92,7 +101,9 @@
     "sourceConflicts": {
       "one": "{count} offener Konflikt",
       "other": "{count} offene Konflikte"
-    }
+    },
+    "auth": "Anmeldung",
+    "authSub": "Link per Mail, Google, Microsoft und andere Anmeldedienste"
   },
   "modules": {
     "stateOn": "An",
@@ -102,16 +113,56 @@
     "subtitle": "Funktionen für den ganzen Verein ein- und ausschalten",
     "keep": "Ausschalten löscht nichts: Die App blendet die Funktion aus und der Server nimmt keine neuen Einträge mehr an. Vorhandene Daten (z. B. Fahrten, Direktnachrichten, Verzeichnisangaben) bleiben gespeichert und werden weiter auf die Geräte synchronisiert; nach dem Einschalten sind sie wieder sichtbar.",
     "item": {
-      "rides": { "label": "Mitfahrten", "help": "Fahrten zu Terminen anbieten und mitfahren", "off": "Die App blendet Mitfahrten aus. Vorhandene Fahrten und Fahrt-Chats bleiben gespeichert." },
-      "polls": { "label": "Umfragen", "help": "Abstimmungen und Terminfindung in Unterhaltungen", "off": "Neue Umfragen sind nicht möglich. Bestehende bleiben als Nachricht sichtbar." },
-      "news": { "label": "Neuigkeiten", "help": "Ankündigungen an den Verein oder an Gruppen", "off": "Der Bereich Neuigkeiten verschwindet. Vorhandene Neuigkeiten bleiben gespeichert." },
-      "attachments": { "label": "Anhänge", "help": "Bilder und Dateien in Nachrichten", "off": "Neue Anhänge sind nicht möglich. Vorhandene Dateien bleiben." },
-      "guests": { "label": "Gäste", "help": "„+ Gast“ bei der Zusage", "off": "Zusagen ohne Gäste. Schon eingetragene Gäste bleiben stehen." },
-      "direct_messages": { "label": "Direktnachrichten", "help": "Neue Unterhaltungen zwischen Mitgliedern", "off": "Niemand kann neue Direktchats starten. Bestehende bleiben lesbar." },
-      "directory": { "label": "Verzeichnis", "help": "Mitgliederliste mit Profilen", "off": "Das Verzeichnis verschwindet. Profile bleiben bei Nachrichten und Teilnehmerlisten." },
-      "ical": { "label": "Kalender-Abo", "help": "Termine im eigenen Kalender abonnieren", "off": "Bestehende Abo-Adressen liefern keine Termine mehr." },
-      "integrations": { "label": "Integrationen", "help": "Externe Werkzeuge mit Dienstkonten, Webhooks und eigenen Karten (standardmäßig aus)", "off": "Tokens und Webhooks ruhen, nichts wird gelöscht." },
-      "gcal": { "label": "Google-Kalender", "help": "Termine in die Google-Kalender des Vereins übertragen. Ausschalten lässt Übertragenes in Google stehen, vorher „Alles aus Google entfernen“", "off": "Was schon übertragen ist, bleibt in Google stehen." }
+      "rides": {
+        "label": "Mitfahrten",
+        "help": "Fahrten zu Terminen anbieten und mitfahren",
+        "off": "Die App blendet Mitfahrten aus. Vorhandene Fahrten und Fahrt-Chats bleiben gespeichert."
+      },
+      "polls": {
+        "label": "Umfragen",
+        "help": "Abstimmungen und Terminfindung in Unterhaltungen",
+        "off": "Neue Umfragen sind nicht möglich. Bestehende bleiben als Nachricht sichtbar."
+      },
+      "news": {
+        "label": "Neuigkeiten",
+        "help": "Ankündigungen an den Verein oder an Gruppen",
+        "off": "Der Bereich Neuigkeiten verschwindet. Vorhandene Neuigkeiten bleiben gespeichert."
+      },
+      "attachments": {
+        "label": "Anhänge",
+        "help": "Bilder und Dateien in Nachrichten",
+        "off": "Neue Anhänge sind nicht möglich. Vorhandene Dateien bleiben."
+      },
+      "guests": {
+        "label": "Gäste",
+        "help": "„+ Gast“ bei der Zusage",
+        "off": "Zusagen ohne Gäste. Schon eingetragene Gäste bleiben stehen."
+      },
+      "direct_messages": {
+        "label": "Direktnachrichten",
+        "help": "Neue Unterhaltungen zwischen Mitgliedern",
+        "off": "Niemand kann neue Direktchats starten. Bestehende bleiben lesbar."
+      },
+      "directory": {
+        "label": "Verzeichnis",
+        "help": "Mitgliederliste mit Profilen",
+        "off": "Das Verzeichnis verschwindet. Profile bleiben bei Nachrichten und Teilnehmerlisten."
+      },
+      "ical": {
+        "label": "Kalender-Abo",
+        "help": "Termine im eigenen Kalender abonnieren",
+        "off": "Bestehende Abo-Adressen liefern keine Termine mehr."
+      },
+      "integrations": {
+        "label": "Integrationen",
+        "help": "Externe Werkzeuge mit Dienstkonten, Webhooks und eigenen Karten (standardmäßig aus)",
+        "off": "Tokens und Webhooks ruhen, nichts wird gelöscht."
+      },
+      "gcal": {
+        "label": "Google-Kalender",
+        "help": "Termine in die Google-Kalender des Vereins übertragen. Ausschalten lässt Übertragenes in Google stehen, vorher „Alles aus Google entfernen“",
+        "off": "Was schon übertragen ist, bleibt in Google stehen."
+      }
     }
   },
   "legal": {
@@ -157,7 +208,10 @@
     "pageCount": "{count} von {max} Seiten",
     "noPages": "Noch keine Info-Seite.",
     "untitled": "Ohne Titel",
-    "words": { "one": "1 Wort", "other": "{count} Wörter" },
+    "words": {
+      "one": "1 Wort",
+      "other": "{count} Wörter"
+    },
     "titleMissing": "Jede Seite braucht einen Titel.",
     "bodyLabel": "Text in Markdown",
     "preview": "Vorschau, so sehen es Mitglieder",
@@ -229,7 +283,6 @@
     "manageGroups": "{groups} anlegen und archivieren",
     "roles": "Vereinsrollen",
     "visible": "im Profil sichtbar",
-    "hidden": "nicht im Profil",
     "mayImportant": "darf „Wichtig“ senden",
     "showInProfile": "Im Profil sichtbar",
     "maySend": "Darf Neuigkeiten als „Wichtig“ senden",
@@ -316,7 +369,11 @@
     "termsHint": "Einzahl, Mehrzahl und Geschlecht des Wortes, damit Sätze wie „Diese Gruppe ist archiviert“ stimmen.",
     "one": "Einzahl",
     "other": "Mehrzahl",
-    "gender": { "m": "der", "f": "die", "n": "das" },
+    "gender": {
+      "m": "der",
+      "f": "die",
+      "n": "das"
+    },
     "termsSave": "Begriffe speichern",
     "termsSaved": "Begriffe gespeichert.",
     "termsReset": "Begriffe zurückgesetzt."
@@ -349,7 +406,10 @@
     "adminHelp": "Darf den Verein einstellen und verwalten",
     "nowAdmin": "Ist jetzt Vereins-Admin.",
     "notAdmin": "Ist kein Vereins-Admin mehr.",
-    "sessions": { "one": "{count} offene Sitzung", "other": "{count} offene Sitzungen" },
+    "sessions": {
+      "one": "{count} offene Sitzung",
+      "other": "{count} offene Sitzungen"
+    },
     "endSessions": "Alle Sitzungen beenden",
     "sessionsEnded": "Sitzungen beendet; die Person muss sich neu anmelden.",
     "blockedSince": "App gesperrt seit {day}",
@@ -397,11 +457,19 @@
     "semanticSavedOff": "Semantische Suche ausgeschaltet.",
     "semanticUnavailable": "Auf diesem Server nicht eingerichtet. Der Betrieb richtet sie mit deploy/embeddings.sh ein.",
     "intro": "Synonyme erweitern jede Suche: „rad“ findet mit der Zeile „rad, fahrrad, radsport“ auch „Fahrrad“.",
-    "count": { "one": "1 Zeile mit {words} Wörtern", "other": "{count} Zeilen mit {words} Wörtern" }
+    "count": {
+      "one": "1 Zeile mit {words} Wörtern",
+      "other": "{count} Zeilen mit {words} Wörtern"
+    }
   },
   "audit": {
     "subtitle": "Wer hat wann was geändert",
-    "span": { "d7": "7 Tage", "d30": "30 Tage", "y1": "1 Jahr", "all": "Alles" },
+    "span": {
+      "d7": "7 Tage",
+      "d30": "30 Tage",
+      "y1": "1 Jahr",
+      "all": "Alles"
+    },
     "allAreas": "Alle Bereiche",
     "areaLabel": "Bereich",
     "areaAll": "alle",
@@ -425,7 +493,9 @@
       "identity_override": "Anmeldungen zuordnen",
       "integration": "Integrationen",
       "member_source": "Mitgliederquelle",
-      "participants": "Teilnehmerlisten"
+      "participants": "Teilnehmerlisten",
+      "auth_provider": "Anmeldewege",
+      "member_identity": "Verknüpfte Konten"
     },
     "action": {
       "config_set": "Einstellung gespeichert",
@@ -483,7 +553,11 @@
       "member_source_enable": "Mitgliederquelle eingerichtet",
       "member_source_update": "Mitgliederquelle geändert",
       "member_source_run": "Abgleich mit der Mitgliederquelle",
-      "participants_export": "Teilnehmerliste exportiert"
+      "participants_export": "Teilnehmerliste exportiert",
+      "auth_provider_create": "Anmeldeweg angelegt",
+      "auth_provider_update": "Anmeldeweg geändert",
+      "auth_provider_delete": "Anmeldeweg gelöscht",
+      "member_identity_unlink": "Konto-Verknüpfung entfernt"
     },
     "field": {
       "name": "Name",
@@ -524,7 +598,10 @@
       "violation": "Verstoß",
       "removed": "entfernt"
     },
-    "count": { "one": "1 Eintrag", "other": "{count} Einträge, neueste zuerst" },
+    "count": {
+      "one": "1 Eintrag",
+      "other": "{count} Einträge, neueste zuerst"
+    },
     "empty": "Keine Einträge in dieser Auswahl.",
     "time": "{time} Uhr",
     "colField": "Feld",
@@ -583,16 +660,38 @@
     "savedVersion": "Gespeichert als Version {version}: alle bestätigen die neue Fassung.",
     "unchanged": "Keine Änderung, Version {version} bleibt.",
     "subtitle": "Gemeldete Inhalte aus dem ganzen Verein. {compound}-Admins sehen nur Meldungen der {groups}, die sie verwalten; was dort liegen bleibt, eskaliert hierher.",
-    "by": { "message": "Nachricht von {name}", "news_post": "Neuigkeit von {name}", "attachment": "Anhang von {name}" },
+    "by": {
+      "message": "Nachricht von {name}",
+      "news_post": "Neuigkeit von {name}",
+      "attachment": "Anhang von {name}"
+    },
     "quote": "„{text}“",
     "ageNow": "< 1 Std.",
-    "ageHours": { "one": "1 Std.", "other": "{count} Std." },
-    "ageDays": { "one": "1 Tg.", "other": "{count} Tg." },
-    "statPending": { "one": "wartet auf eine Entscheidung", "other": "warten auf eine Entscheidung" },
-    "statEscalated": { "one": "eskaliert", "other": "eskaliert" },
+    "ageHours": {
+      "one": "1 Std.",
+      "other": "{count} Std."
+    },
+    "ageDays": {
+      "one": "1 Tg.",
+      "other": "{count} Tg."
+    },
+    "statPending": {
+      "one": "wartet auf eine Entscheidung",
+      "other": "warten auf eine Entscheidung"
+    },
+    "statEscalated": {
+      "one": "eskaliert",
+      "other": "eskaliert"
+    },
     "statOldest": "wartet die älteste",
-    "statPendingLine": { "one": "{count} offen", "other": "{count} offen" },
-    "statEscalatedLine": { "one": "{count} eskaliert", "other": "{count} eskaliert" },
+    "statPendingLine": {
+      "one": "{count} offen",
+      "other": "{count} offen"
+    },
+    "statEscalatedLine": {
+      "one": "{count} eskaliert",
+      "other": "{count} eskaliert"
+    },
     "statOldestLine": "älteste seit {age}",
     "willBump": "Geänderter Text wird Version {version}. Alle Mitglieder bestätigen dann die neue Fassung."
   },
@@ -606,7 +705,11 @@
     "done": "Als erledigt markieren",
     "doneAt": "Erledigt am {day}",
     "doneNote": "Erledigt am {day}: {note}",
-    "status": { "open": "offen", "done": "erledigt", "withdrawn": "zurückgezogen" },
+    "status": {
+      "open": "offen",
+      "done": "erledigt",
+      "withdrawn": "zurückgezogen"
+    },
     "state": {
       "anonymized": "anonymisiert",
       "active": "noch Mitglied",
@@ -634,13 +737,21 @@
     "on": "An",
     "off": "Aus",
     "always": "Immer",
-    "changed": { "one": "{count} Kanal weicht vom Produktstandard ab", "other": "{count} Kanäle weichen vom Produktstandard ab" },
+    "changed": {
+      "one": "{count} Kanal weicht vom Produktstandard ab",
+      "other": "{count} Kanäle weichen vom Produktstandard ab"
+    },
     "unchanged": "Entspricht dem Produktstandard. „Wichtig“ geht immer auch per Mail.",
     "newEvents": "Neue {events}",
     "waitlist": "Warteliste",
     "guests": "Gäste erlaubt",
     "deadlineTitle": "Anmeldeschluss",
-    "deadline": { "none": "Keiner", "h1": "1 Std. vorher", "h3": "3 Std. vorher", "d1": "1 Tag vorher" },
+    "deadline": {
+      "none": "Keiner",
+      "h1": "1 Std. vorher",
+      "h3": "3 Std. vorher",
+      "d1": "1 Tag vorher"
+    },
     "reminder": "Erinnerung vor {eventDat} (Standard, jede Person kann ihn ändern)",
     "saved": "Standardwerte gespeichert.",
     "hint": "Hervorgehoben ist eingeschaltet. Gilt für alle, die die Regel nicht selbst eingestellt haben.",
@@ -707,7 +818,10 @@
     "none": "Noch kein Dienstkonto.",
     "log": "Zustell-Log",
     "noDelivery": "Noch keine Webhook-Zustellung.",
-    "attempts": { "one": "{count} Versuch", "other": "{count} Versuche" },
+    "attempts": {
+      "one": "{count} Versuch",
+      "other": "{count} Versuche"
+    },
     "data": "Erweiterungsdaten",
     "noData": "Keine Daten von Integrationen gespeichert.",
     "records": "{items}, zuletzt {when}",
@@ -779,7 +893,11 @@
     "title": "Mitgliederquelle",
     "subtitle": "Woher die {members} kommen: Name, Status, Adressen und {departments} pflegt die Quelle, nicht die App.",
     "source": "Quelle",
-    "kind": { "none": "Keine", "csv": "CSV-Datei", "easyverein": "easyVerein" },
+    "kind": {
+      "none": "Keine",
+      "csv": "CSV-Datei",
+      "easyverein": "easyVerein"
+    },
     "kindHelp": {
       "none": "{members} kommen nur über die Verwaltung (Einladung oder durch die Technik).",
       "csv": "Die Datei enthält alle {members}. Wer fehlt, wird deaktiviert; mehr als 5 % nur nach Bestätigung.",
@@ -812,7 +930,11 @@
     "confirmHelp": "Löschschutz: Erlaubt sind ohne Bestätigung {limit} (5 % der {before} aktiven {members}).",
     "started": "{label} gestartet …",
     "finished": "{label}: {status}",
-    "label": { "dry": "Probelauf", "apply": "Übernahme", "sync": "Abgleich" },
+    "label": {
+      "dry": "Probelauf",
+      "apply": "Übernahme",
+      "sync": "Abgleich"
+    },
     "runs": "Letzte Läufe",
     "runTitle": {
       "dry": "Probelauf · {when}",
@@ -855,7 +977,12 @@
       "aborted": "abgebrochen",
       "failed": "fehlgeschlagen"
     },
-    "op": { "new": "neu", "update": "geändert", "deactivate": "deaktiviert", "reactivate": "reaktiviert" },
+    "op": {
+      "new": "neu",
+      "update": "geändert",
+      "deactivate": "deaktiviert",
+      "reactivate": "reaktiviert"
+    },
     "kindLabel": {
       "duplicate_email": "Adresse mehrfach vergeben",
       "no_email": "Ohne E-Mail-Adresse",
@@ -874,15 +1001,93 @@
       "external_id": "Externe ID",
       "status": "Status"
     },
-    "value": { "active": "aktiv", "inactive": "ausgetreten" },
+    "value": {
+      "active": "aktiv",
+      "inactive": "ausgetreten"
+    },
     "stat": {
       "new": "{count} neu",
       "updated": "{count} geändert",
       "deactivated": "{count} deaktiviert",
       "reactivated": "{count} reaktiviert",
-      "conflicts": { "one": "{count} Konflikt", "other": "{count} Konflikte" },
+      "conflicts": {
+        "one": "{count} Konflikt",
+        "other": "{count} Konflikte"
+      },
       "none": "keine Änderungen"
-    }
+    },
+    "emailFields": "Weitere Adressen aus Zusatzfeldern (optional)",
+    "emailFieldsHelp": "Ein Zusatzfeld je Zeile, optional mit Art: „Google Workspace E-Mail = workspace“ (workspace, private, company, other). Alle Adressen zählen für die Anmeldung.",
+    "identityFields": "Anmelde-Kennungen aus Zusatzfeldern (optional)",
+    "identityFieldsHelp": "Ein Zusatzfeld je Zeile mit dem Kurznamen des Anmeldewegs: „Google Workspace ID = google“. Der Wert ordnet das Konto fest diesem Mitglied zu.",
+    "interval": "Abgleich",
+    "interval1": "stündlich",
+    "interval6": "alle 6 Stunden",
+    "interval24": "täglich",
+    "intervalHelp": "So oft holt der Worker den Stand aus easyVerein. Austritte wirken spätestens nach dieser Zeit; „Jetzt abgleichen“ geht jederzeit."
   },
-  "toModules": "Unter Module einschalten"
+  "toModules": "Unter Module einschalten",
+  "auth": {
+    "title": "Anmeldung",
+    "subtitle": "Wie sich Mitglieder anmelden: Link per Mail und Konten bei Google, Microsoft oder einem eigenen Anmeldedienst.",
+    "on": "Aktiv",
+    "off": "Aus",
+    "enabled": "Anmeldeweg anbieten",
+    "reason": {
+      "no_smtp": "Kein Mailversand eingerichtet",
+      "zitadel_missing": "Zitadel läuft nicht",
+      "incomplete": "Angaben fehlen",
+      "discovery_failed": "Anbieter nicht erreichbar"
+    },
+    "email": {
+      "title": "Link per Mail",
+      "noSmtp": "Ohne Mailversand (SMTP) bekommt niemand einen Link. Die Technik richtet ihn in der Umgebung des Servers ein.",
+      "sources": "Diese Adressen bekommen einen Link",
+      "sourcesHelp": "Adressen aus der Mitgliederquelle. Eine Adresse, die zu mehreren Mitgliedern gehört, bekommt nie einen Link."
+    },
+    "source": {
+      "primary": "Hauptadresse",
+      "private": "Private Adresse",
+      "company": "Dienstliche Adresse",
+      "company_invoice": "Rechnungsadresse",
+      "workspace": "Workspace-Adresse",
+      "other": "Weitere Adressen",
+      "manual": "Von Hand eingetragen"
+    },
+    "template": {
+      "google": "Google",
+      "microsoft": "Microsoft",
+      "authentik": "Authentik",
+      "keycloak": "Keycloak",
+      "zitadel": "Zitadel",
+      "generic": "Anderer Dienst (OIDC)",
+      "email": "Link per Mail"
+    },
+    "redirect": "Rückleitungs-Adresse für den Anbieter",
+    "zitadelFile": "Zugang und Aussteller kommen aus der Einrichtung des Servers (Zitadel im Stack).",
+    "googleHelp": "Nur für eine Workspace-Domain: unter „Verlangte Angaben“ hd=deine-domain.de eintragen, unter „Weitere Parameter“ ebenso hd=deine-domain.de.",
+    "label": "Beschriftung des Knopfs",
+    "issuer": "Aussteller (Issuer)",
+    "clientId": "Client-ID",
+    "secret": "Client-Geheimnis",
+    "secretSet": "Gespeichert. Leer lassen, um es zu behalten.",
+    "secretMissing": "Noch kein Geheimnis gespeichert.",
+    "domains": "Erlaubte Domains (optional)",
+    "domainsHelp": "Nur Adressen dieser Domains, durch Komma getrennt. Leer heißt: jede Adresse, die ein Mitglied hat.",
+    "claims": "Verlangte Angaben im Token (optional)",
+    "claimsHelp": "Eine Angabe je Zeile, z. B. hd=example.org.",
+    "extra": "Weitere Parameter für den Anbieter (optional)",
+    "extraHelp": "Eine Angabe je Zeile, z. B. prompt=select_account.",
+    "byEmail": "Über die Adresse zuordnen",
+    "byEmailHelp": "Beim ersten Mal ordnet die bestätigte Adresse des Kontos das Mitglied zu, danach gilt die Kennung des Kontos.",
+    "test": "Verbindung prüfen",
+    "testOk": "Der Anbieter antwortet.",
+    "deleteConfirm": "Wirklich löschen? Verknüpfte Konten verlieren diesen Weg.",
+    "deleted": "Anmeldeweg gelöscht.",
+    "created": "Angelegt. Angaben ergänzen, dann einschalten.",
+    "add": "Anmeldeweg hinzufügen",
+    "id": "Kurzname",
+    "idHelp": "Kleinbuchstaben, Ziffern und Bindestrich; steht in der Rückleitungs-Adresse.",
+    "create": "Anlegen"
+  }
 }

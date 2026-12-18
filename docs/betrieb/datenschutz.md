@@ -100,6 +100,9 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Audit-Log | 2 Jahre | `moderation.housekeeping` (mit der Moderation) |
 | Löschanfragen | 2 Jahre nach Erledigung | `lifecycle.retention` |
 | Datenexporte | Download 48 Stunden, Eintrag 30 Tage | `lifecycle.retention` |
+| Anmelde-Links und -Codes (`login_ticket`: Adresse, Mitglied, Hash von Link und Code) | gültig 15 Minuten (Einmal-Codes für die App 2 Minuten), gelöscht 1 Tag nach Ablauf; bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
+| Grenzen der Anmeldung (`login_attempt`: Adresse bzw. IP-Adresse, Zeitpunkt) | 1 Tag | `lifecycle.retention` |
+| Verknüpfte Anmeldekonten (`member_identity`: Anbieter, Kennung, Adresse beim Anbieter, letzte Nutzung) | bis die Person die Verknüpfung löst, der Anbieter gelöscht wird oder die Anonymisierung | `lifecycle.anonymize_due` |
 | Protokoll der Commands (`command_log`: Idempotency-Key, Person, Art der Änderung, Zeitpunkt, Antwort des Servers) | Antwort nach 30 Tagen auf Status und Fehlercode gekürzt; Eintrag nach 180 Tagen gelöscht (mindestens die längste Sitzung, `session_max_days`); bei der Anonymisierung sofort | `commands.housekeeping` (Worker, stündlich), `lifecycle.anonymize_due` |
 | Protokoll der Ereignisse (`domain_event`: Art der Änderung, betroffene Zeile, handelnde Person, Angaben für Benachrichtigungen und Integrationen) | 13 Monate, aber erst, wenn alle Verteiler im Worker es verarbeitet haben | `lifecycle.retention` |
 | Abgleich der Mitgliederquelle | hochgeladene CSV 7 Tage, Berichte 1 Jahr | `member_sync.cleanup` |

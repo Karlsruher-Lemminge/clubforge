@@ -21,8 +21,8 @@ der Quelle kann ein Admin den App-Zugang einer Person sperren.
 6. Danach werden, wenn eingeschaltet, die Konten in Zitadel angelegt, angepasst und gesperrt (siehe unten).
 7. Die Admin-Seite zeigt einen Bericht mit allen Änderungen und Konflikten.
 
-Mit easyVerein läuft der Abgleich **stündlich** im Worker, zusätzlich auf Knopfdruck („Jetzt abgleichen“). Eine CSV
-wird nur auf Knopfdruck übernommen.
+Mit easyVerein läuft der Abgleich im Worker im eingestellten Takt (**täglich**, wahlweise alle 6 Stunden oder
+stündlich), zusätzlich auf Knopfdruck („Jetzt abgleichen“). Eine CSV wird nur auf Knopfdruck übernommen.
 
 ### Probelauf
 
@@ -63,14 +63,17 @@ Neue Konflikte und abgebrochene oder fehlgeschlagene Läufe melden sich bei den 
 
 Alle Adressen eines Mitglieds zählen für die Anmeldung, nicht nur die erste. Sie werden vereinheitlicht: Leerzeichen und
 unsichtbare Zeichen entfernt, Kleinschreibung, Unicode in Normalform NFC. Ungültige Adressen erscheinen im Bericht als
-Warnung. Die Reihenfolge ist die Priorität: Die erste gültige Adresse ist die Login-Adresse in Zitadel.
+Warnung. Die Reihenfolge ist die Priorität: Die erste gültige Adresse ist die Login-Adresse in Zitadel (falls Zitadel
+läuft). Den Link per Mail bekommt jede Adresse, deren Quelle der Weg „Link per Mail“ zulässt (Verwaltung › Anmeldung,
+Standard: alle).
 
 **Geteilte Adressen bei der ersten Anmeldung.** Haben mehrere Mitglieder dieselbe Adresse und ist genau eines davon
 aktiv (z. B. ein Elternteil aktiv, die Kinder ausgetreten), reicht dieser eine Treffer (SPEC.md F-AUTH-02 AK3): Die
-erste Anmeldung mit der Adresse wird dauerhaft diesem Mitglied zugeordnet (`zitadel_sub`), gleich wer sie vornimmt.
-Ein zweites Konto mit derselben Adresse wird danach abgelehnt („Anmeldung abgelehnt“). Darum möglichst jedem Mitglied
-eine eigene Adresse in der Quelle geben. Eine falsche Zuordnung lässt sich in der App noch nicht lösen; im Betrieb
-`zitadel_sub` des Mitglieds leeren und seine Sitzungen beenden (Admin-Bereich › Mitglieder), dann neu anmelden.
+erste Anmeldung über einen Anbieter (Google, Zitadel …) wird dauerhaft diesem Mitglied zugeordnet (`member_identity`),
+gleich wer sie vornimmt; ein zweites Konto desselben Anbieters mit derselben Adresse wird danach abgelehnt. Sind mehrere
+Mitglieder mit der Adresse aktiv, gibt es keine Anmeldung über die Adresse (auch keinen Link per Mail), sondern einen
+Konflikt. Darum jedem Mitglied eine eigene Adresse in der Quelle geben. Verknüpfte Anbieter sieht die Person unter
+Profil › Anmeldewege und kann selbst verknüpfte dort lösen.
 
 ## easyVerein
 
@@ -78,8 +81,13 @@ eine eigene Adresse in der Quelle geben. Eine falsche Zuordnung lässt sich in d
 2. Auf der Admin-Seite „easyVerein“ wählen, den Schlüssel einfügen und die **Abteilungen** zuordnen: Gruppe in
    easyVerein (Name oder Kürzel) → Abteilung in clubforge. Gruppen ohne Zuordnung nennt der Bericht.
 3. Optional: das Feld eines Google-Workspace-Kontos (Name des individuellen Felds in easyVerein). Dessen Adresse zählt
-   dann ebenfalls für die Anmeldung.
-4. Speichern, **Probelauf**, Bericht prüfen, dann „Abgleich einschalten“.
+   dann ebenfalls für die Anmeldung. Weitere individuelle Felder mit Adressen unter „Weitere Adressfelder“, eine Zeile je
+   Feld: `Feldname = workspace|private|company|other` (die Quelle, nach der der Link per Mail filtern kann).
+4. Optional: „Kennungen für Anmeldewege“, eine Zeile je Feld: `Feldname = <Anmeldeweg>`, z. B.
+   `Google Workspace ID = google`. Der Wert muss genau die Kennung sein, die der Anbieter bei der Anmeldung liefert
+   (bei Google das `sub` des ID-Tokens, nicht die Adresse); dann erkennt clubforge die Person auch ohne passende Adresse.
+   Nur Wege, die es in Verwaltung › Anmeldung gibt; der Abgleich ersetzt diese Zuordnungen bei jedem Lauf.
+5. Speichern, **Probelauf**, Bericht prüfen, dann „Abgleich einschalten“.
 
 Gelesen werden nur Mitglieder (keine Anträge), die nicht oder erst in der Zukunft ausgetreten sind. Adressen in dieser
 Reihenfolge: Haupt-E-Mail, dienstliche, dienstliche für Rechnungen, private, Workspace.
@@ -111,7 +119,7 @@ Die hochgeladene Datei wird nach 7 Tagen gelöscht, die Berichte nach einem Jahr
 
 ## Konten in Zitadel
 
-Mit „Konten in Zitadel anlegen“ gleicht der Worker nach jedem Abgleich die Anmeldekonten an (SPEC-v2 § 7):
+Nur für Instanzen mit Zitadel (`--login` beim Installieren, [Anmeldung](anmeldung.md)). Mit „Konten in Zitadel anlegen“ gleicht der Worker nach jedem Abgleich die Anmeldekonten an (SPEC-v2 § 7):
 
 - Neue aktive Mitglieder bekommen ein Konto mit **bestätigter** Login-Adresse und den Metadaten `member_id` und
   `external_id`. Gibt es schon ein Konto mit dieser Adresse, wird es verknüpft statt doppelt angelegt, aber nur, wenn
@@ -144,40 +152,8 @@ eingerichtet; `zitadel-bootstrap` braucht für Einrichtung, Marke und SMTP weite
 
 ## Anmeldung per Mail-Link oder Code
 
-Stand Zitadel v4.19 (Login V2): Eine Anmeldung **nur** mit einem Code oder Link per Mail bietet die mitgelieferte
-Anmeldeseite nicht. Sie verlangt Passwort, Passkey oder einen externen Anbieter (z. B. Google) und kennt den Mail-Code
-nur als zweiten Faktor. Was heute geht:
-
-- Die **Willkommens-Mail** (Einladung) führt per Link in Login V2. Dort legt die Person Passkey oder Passwort fest.
-- **Passwort vergessen** schickt einen Code per Mail (braucht SMTP in Zitadel).
-
-Eine echte Mail-Code-Anmeldung bräuchte eine eigene Anmeldeseite über die Session-API von Zitadel. Das ist nicht gebaut,
-die Skizze steht unten.
-
-<details>
-<summary>Skizze: eigene Anmeldeseite mit Mail-Code (Session-API)</summary>
-
-Im lokalen Stack ausprobiert: Zitadel nimmt eine Sitzung, die nur aus Benutzer und Mail-Code besteht, für die
-OIDC-Rückleitung an.
-
-1. Die Anmeldung (`/oauth/v2/authorize`) leitet auf die eigene Seite mit der ID der Auth-Anfrage (Login-V2-Basisadresse
-   der Instanz umstellen).
-2. Die Seite fragt nach der Adresse und legt eine Sitzung an: `POST /v2/sessions` mit `checks.user.loginName` und
-   `challenges.otpEmail.sendCode.urlTemplate`. Zitadel schickt eine Mail mit Code und Link.
-3. Die Person gibt den Code ein oder folgt dem Link: `PATCH /v2/sessions/{id}` mit `checks.otpEmail.code`.
-4. `POST /v2/oidc/auth_requests/{id}` mit `sessionId` und `sessionToken` liefert die Rückleitung zur App.
-
-Voraussetzungen:
-
-- Jedes Konto braucht Mail-OTP als Methode (`POST /v2/users/{id}/otp_email`). Das ließe sich bei der Provisionierung
-  setzen.
-- Die Seite braucht ein Dienstkonto mit der Rolle `IAM_LOGIN_CLIENT`.
-- Gegen das Ausprobieren von Adressen und Codes müssen die Antworten gleich aussehen und die Versuche begrenzt sein.
-- Passkeys und Google-Login müssten auf derselben Seite weiter angeboten werden. Login V2 bliebe als Rückfall.
-
-Das ist eine eigene, sicherheitskritische Oberfläche. Sie ist deshalb nicht Teil dieser Version.
-
-</details>
+Seit 0.7.0 vermittelt clubforge die Anmeldung selbst: Link und Code per Mail an jede Adresse aus der Quelle, dazu
+Google, Microsoft, Authentik, Keycloak oder Zitadel als Anbieter. Einrichtung und Regeln: [Anmeldung](anmeldung.md).
 
 ## Zum Testen
 

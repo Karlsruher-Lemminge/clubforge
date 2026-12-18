@@ -14,5 +14,9 @@
   "forced": "Mails zu Neuigkeiten, die der Verein als „Wichtig“ markiert, gehen an alle in der Zielgruppe und lassen sich nicht abbestellen.",
   "notice_because": "Diese Mail informiert über eine Änderung an deinem Konto und lässt sich nicht abbestellen.",
   "email_changed_title": "Deine Anmelde-Adresse wurde geändert",
-  "email_changed_body": "Du meldest dich ab jetzt mit {new} an, nicht mehr mit {old}. Die Änderung kommt aus der Mitgliederverwaltung des Vereins. Stimmt das nicht, wende dich bitte an den Verein."
+  "email_changed_body": "Du meldest dich ab jetzt mit {new} an, nicht mehr mit {old}. Die Änderung kommt aus der Mitgliederverwaltung des Vereins. Stimmt das nicht, wende dich bitte an den Verein.",
+  "login_title": "Dein Anmelde-Link",
+  "login_body": "Mit dem Knopf meldest du dich an. Oder gib diesen Code ein: {code}\n\nLink und Code gelten 15 Minuten und nur einmal. Hast du keine Anmeldung angefordert, ignoriere diese Mail.",
+  "login_open": "Anmelden",
+  "login_because": "Du bekommst diese Mail, weil jemand mit deiner Adresse eine Anmeldung angefordert hat."
 }

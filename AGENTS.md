@@ -269,18 +269,42 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Login-Grundlage ist `member_email` (alle normalisierten Adressen aus der Quelle, `source` und `priority`), nicht
   `member.email`. `member.email` ist die erste Adresse (Login-Adresse in Zitadel), nicht eindeutig und kann NULL sein.
   Adressen immer über `member_source.normalize_email` speichern und suchen. `member_email` lesen nur die Person selbst
-  und Vereins-Admins; die Login-Zuordnung (`auth.match_member`, ohne Mitglieds-Kontext) geht deshalb über
-  `cf_match_member` (SECURITY DEFINER: `zitadel_sub`, `identity_override`, dann Adresse). Ablehnungen notiert
-  `cf_note_login_rejection` als Konflikt.
+  und Vereins-Admins; die Login-Zuordnung (ohne Mitglieds-Kontext) geht deshalb über `cf_match_identity` (SECURITY
+  DEFINER, Migration `0046`: `member_identity`, dann Adresse). Ablehnungen notiert `cf_note_login_rejection` als Konflikt.
 - Der Abgleich (`member_sync.py`) ist `plan()` (rein, ohne DB) plus `apply()` in einer Transaktion. Er läuft im Worker
   in einem eigenen Thread (`member-sync`) unter dem Advisory Lock `cf_member_sync`; die API legt nur `sync_run`-Zeilen an
   (`queued`). Die Provisionierung nach Zitadel (`zitadel.provision`) läuft nach dem Commit und darf scheitern, ohne den
   Abgleich zurückzunehmen.
-- `member_source`, `sync_run`, `sync_conflict`, `identity_override` liest und schreibt nur ein Vereins-Admin (Policy
+- `member_source`, `sync_run`, `sync_conflict` liest und schreibt nur ein Vereins-Admin (Policy
   `cf_is_club_admin()`); `member_email` schreibt nur der Worker. Endpunkte unter `/api/v1/admin/member-source`, nur online, nicht im Sync.
 - Tests, die den Abgleich laufen lassen, nutzen eine **Wegwerf-Datenbank** (`CREATE DATABASE`, `alembic upgrade head`,
   Unterprozess mit `CF_DB_NAME`), weil der Abgleich gegen den Testverein fast alle deaktivieren würde. Die Zitadel-Tests
   laufen gegen das lokale Zitadel (Volume `zitadel-bootstrap` im Test-Container) und löschen ihre Nutzer wieder.
+
+### Anmeldung (Migration `0046`, SPEC-anmeldung, ADR 0003)
+
+- clubforge vermittelt die Anmeldung selbst (`login_broker.py`): Anmeldewege stehen in `auth_provider` (`email`
+  eingebaut, `oidc` beliebig: Google, Microsoft, Authentik, Keycloak, Zitadel, generisch), nie im Code. Alle Wege enden in
+  `login_broker.finish`: Web bekommt das Sitzungs-Cookie, App und Desktop einen Einmal-Code (`login_ticket kind = grant`,
+  an ihre PKCE gebunden) auf `org.clubforge.app:/oauth/<host>` (`native_redirects`), den sie unter
+  `/api/v1/auth/native/redeem` einlösen. Manifest und `/api/v1/auth/config` nennen nur verfügbare Wege
+  (`ProviderCfg.available`, Gründe `no_smtp`, `zitadel_missing`, `incomplete`).
+- Zuordnung: `member_identity` (Weg + `sub` → Mitglied, `origin` `login|source|admin`), sonst über die bestätigte Adresse
+  in `member_email`, wenn der Weg `link_by_email` hat; mehrere aktive Treffer sind `member_conflict`. Die
+  Mitgliederquelle schreibt `origin = source` (`member_sync.sync_identities`, `identity_fields`), Admins `admin`
+  (Konflikt auflösen), die Person selbst `login` (Profil › Anmeldewege).
+- Link per Mail (`login_email.py`): `/auth/email/start` antwortet immer gleich (`202`), Grenzen zählen jede Anfrage
+  (`login_attempt`), Token und Code nur gehasht, GET auf den Link zeigt nur eine Bestätigung, erst POST meldet an. Neue
+  Rückleitungen nur lokal (`next`) bzw. auf die eigene App-Adresse. Notzugang: `python -m clubforge.admin login-link`
+  (`deploy/admin.sh --link`).
+- Wege verwalten nur Vereins-Admins über REST (`auth_providers.py`, `/api/v1/admin/auth-providers`, Audit
+  `auth_provider.*`), nie als Command: Client-Geheimnisse (Fernet, `keys.derived_fernet_key`) gehören nicht in
+  `command_log`. `email` lässt sich nicht löschen, der letzte aktive Weg nicht abschalten.
+- Zitadel ist optional (Compose-Profil `zitadel`; Skripte `lib.sh: zitadel_on`, Python `settings.zitadel_enabled` über
+  `CF_COMPOSE_PROFILES`). Code, der Zitadel braucht (Provisionierung,
+  Marke der Anmeldeseite, Löschen bei der Anonymisierung), muss ohne `admin.pat`/`oidc.json` ruhig weiterlaufen
+  (`zitadel.ZitadelMissing`). Der Testmodus hat Zitadel (E2E melden sich dort mit Passwort an, `login-zitadel`); den
+  Mail-Weg prüfen `test_login_email.py` und `50-login-mail` über Mailpit.
 
 ### Karten und PDF-Vorschau (Migration `0025`)
 
