@@ -29,7 +29,7 @@ from .outbox import emit
 from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
-              "search", "legal", "chats"]
+              "search", "legal", "chats", "members"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]

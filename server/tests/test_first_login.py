@@ -192,3 +192,17 @@ def test_admin_list_marks_never_logged_in(owner, client):
     create_session(mid, "web")
     r = client.get("/api/v1/admin/members", params={"q": "Nina g", "never": "true"}, headers=h)
     assert str(mid) not in {m["id"] for m in r.json()["members"]}
+
+
+def test_setting_via_command(owner, client):
+    """Der Admin-Schalter schreibt über config.set; jeder Katalog-Schlüssel muss dort erlaubt sein."""
+    from typing import get_args
+    assert set(get_args(club_config.Key)) == set(club_config.CATALOG)
+    mid = newcomer(owner, "h")
+    r = _cmd(client, ADA, "config.set", {"key": "members", "value": {"hidden_until_login": True,
+                                                                      "no_mail_until_login": True}})
+    assert r.status_code == 202, r.text
+    assert not state(owner, mid).listed
+    r = _cmd(client, ADA, "config.unset", {"key": "members"})
+    assert r.status_code == 202, r.text
+    assert state(owner, mid).listed
