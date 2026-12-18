@@ -259,10 +259,17 @@ class Chats(_Strict):
     dm_history_for_new: bool | None = None
 
 
+class Members(_Strict):
+    # Mitglieder ohne erste Anmeldung (Migration 0047): für andere verborgen (`cf_hidden_until_login`, `member.listed`)
+    # bzw. ohne Mails (Benachrichtigungen, Zusammenfassung); None = Standard aus
+    hidden_until_login: bool | None = None
+    no_mail_until_login: bool | None = None
+
+
 CATALOG: dict[str, type[BaseModel]] = {
     "terms": Terms, "brand": Brand, "modules": Modules, "profile": Profile, "info_pages": InfoPages,
     "menu_links": MenuLinks, "event_defaults": EventDefaults, "notify_defaults": NotifyDefaults, "search": Search,
-    "legal": Legal, "chats": Chats,
+    "legal": Legal, "chats": Chats, "members": Members,
 }
 
 
@@ -278,6 +285,12 @@ def load(conn: Connection) -> dict[str, dict]:
 
 
 _cache: tuple[float, dict[str, dict]] = (0.0, {})
+
+
+def no_mail_until_login(conn: Connection) -> bool:
+    """Keine Mails an Personen, die sich noch nie angemeldet haben (`members.no_mail_until_login`, Migration 0047)."""
+    return bool(conn.execute(text("""SELECT (value->>'no_mail_until_login')::boolean FROM club_setting
+                                     WHERE key = 'members'""")).scalar())
 
 
 def cached(ttl: float = 5.0) -> dict[str, dict]:

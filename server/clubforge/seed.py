@@ -1124,6 +1124,9 @@ def onboarding_fixture() -> None:
                             ON CONFLICT (member_id) DO UPDATE SET onboarded_at = coalesce(member_setting.onboarded_at,
                               now()), digest = excluded.digest""",
                          (stable("member_setting", m), m, digest.get(m, "weekly")))
+        # Alle im Testverein waren schon einmal angemeldet (Migration 0047), sonst verbirgt `members.hidden_until_login`
+        # den ganzen Verein; Tests mit nie angemeldeten Personen setzen das selbst zurück
+        conn.execute("UPDATE member SET first_login_at = now() WHERE first_login_at IS NULL")
         conn.commit()
     print("onboarding ok")
 

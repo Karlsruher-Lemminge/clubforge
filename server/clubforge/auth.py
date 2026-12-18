@@ -69,6 +69,8 @@ def create_session(member_id: UUID, kind: str, device: str | None = None, platfo
              "v": app_version, "exp": now + timedelta(days=settings.session_idle_days),
              "max": now + timedelta(days=settings.session_max_days)},
         )
+        # erste Anmeldung festhalten (Migration 0047): erst danach sehen andere die Person, wenn der Verein das will
+        conn.execute(text("SELECT cf_note_login(:m)"), {"m": member_id})
     return sid, f"{sid}.{token}"
 
 

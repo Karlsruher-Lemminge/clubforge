@@ -87,7 +87,7 @@ API_MAY_EXECUTE = {
     "cf_integration_notices(timestamp with time zone)",
     "cf_integration_occurrences(timestamp with time zone,timestamp with time zone)",
     "cf_integration_owner_ok(text,uuid)", "cf_is_club_admin()", "cf_is_rudel_member(uuid,uuid)",
-    "cf_match_identity(text,text,text,boolean)", "cf_link_identity(text,text,uuid,text,text)",
+    "cf_match_identity(text,text,text,boolean)", "cf_link_identity(text,text,uuid,text,text)", "cf_note_login(uuid)",
     "cf_email_login_member(text,text[])", "cf_member_private(uuid[])", "cf_moderate_attachment(uuid)",
     "cf_moderate_message(uuid,text)", "cf_moderate_news(uuid)", "cf_moderate_profile(uuid)",
     "cf_my_admin_rudel_ids()", "cf_my_conversation_ids()", "cf_my_report_info(uuid)", "cf_my_rudel_ids()",

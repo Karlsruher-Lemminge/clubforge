@@ -183,6 +183,12 @@ Als Mitglied will ich andere Lemminge finden und erkennen.
 - AK1: Die Liste zeigt alle aktiven Mitglieder mit Foto, Anzeigenamen, Abteilungen und Vereinsrollen und lässt sich nach Namen, Rudel, Abteilung und Rolle filtern.
 - AK2: In jedem Rudel gibt es eine Mitgliederliste dieses Rudels (Admins sind markiert).
 - AK3: Ausgetretene Mitglieder erscheinen nicht.
+- AK4: Vereinseinstellung „Mitglieder erst nach der ersten Anmeldung zeigen“ (Standard aus): Wer sich noch nie angemeldet
+  hat, erscheint für andere weder im Verzeichnis noch in Gruppen (zählt dort nicht mit), lässt sich nicht als
+  Chatpartner, Verantwortliche:r, Eingeladene:r oder für eine Zusage durch Verantwortliche wählen und nicht in Gruppen
+  aufnehmen. Vereins-Admins sehen die Person unter Verwaltung › Mitglieder (Filter „Noch nie angemeldet“) und bei der
+  Zuordnung von Konflikten. Getrennt schaltbar: „Keine Mails vor der ersten Anmeldung“ (Benachrichtigungen, Glocke und
+  Zusammenfassung); den Anmelde-Link bekommt jede Person.
 
 **F-MEM-02: Profil ansehen**
 - AK1: Immer sichtbar für alle Mitglieder: Anzeigename, Vor- und Nachname, Foto, Abteilungen, Rudel (nur offene und solche, in denen der Betrachter ebenfalls ist), Vereinsrollen, „Mitglied seit“ (Jahr).

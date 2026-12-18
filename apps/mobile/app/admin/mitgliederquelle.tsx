@@ -24,7 +24,7 @@ import { Platform, View } from 'react-native';
 
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
-import { useIsClubAdmin, useMemberSearch } from '../../src/data';
+import { useIsClubAdmin } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, BigNumber } from '../../src/ui/admin';
@@ -529,6 +529,28 @@ function rejectionText(detail: string | null | undefined, tr: Tr): string {
   return detail ?? '';
 }
 
+/** Suche für die Zuordnung über REST (Vereins-Admins): Wer sich noch nie angemeldet hat, ist mit
+ * `members.hidden_until_login` nicht auf dem Gerät, gehört aber gerade hier zur Auswahl. */
+function useAdminMemberSearch(q: string): { id: string; display_name: string }[] {
+  const { auth } = useSession();
+  const [found, setFound] = useState<{ id: string; display_name: string }[]>([]);
+  useEffect(() => {
+    if (q.length < 2) return setFound([]);
+    let live = true;
+    const h = setTimeout(() => {
+      auth
+        .apiGet<{ members: { id: string; display_name: string; status: string }[] }>(`/api/v1/admin/members?q=${encodeURIComponent(q)}&limit=8`)
+        .then((r) => live && setFound(r.members.filter((m) => m.status === 'active')))
+        .catch(() => live && setFound([]));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(h);
+    };
+  }, [q, auth]);
+  return found;
+}
+
 function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; onResolve: (member: string, reason: string) => Promise<void> }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -540,7 +562,7 @@ function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; o
     c.detail === 'identity_conflict' && c.members.length === 1 ? { id: c.members[0].id, name: c.members[0].name } : null,
   );
   const [reason, setReason] = useState('');
-  const { data: found } = useMemberSearch(search.trim());
+  const found = useAdminMemberSearch(search.trim());
   const detail = c.kind === 'login_rejected' ? `${c.email ?? tr('admin.ms.noEmail')}: ${rejectionText(c.detail, tr)}` : (c.detail ?? '');
   const names = c.members.map((m) => m.name).join(', ');
   const when = whenUhr(c.first_seen_at, tr, locale);

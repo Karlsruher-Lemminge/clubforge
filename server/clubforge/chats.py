@@ -563,7 +563,8 @@ def set_message_ttl(conn: Connection, actor: UUID, cmd: SetMessageTtl) -> dict:
 
 def _active_members(conn: Connection, ids: list[UUID]) -> None:
     n = conn.execute(
-        text("SELECT count(*) FROM member WHERE id = ANY(:i) AND status = 'active'"), {"i": ids}
+        # `listed`: aktiv und für andere sichtbar (Migration 0047: ohne erste Anmeldung ggf. verborgen)
+        text("SELECT count(*) FROM member WHERE id = ANY(:i) AND listed"), {"i": ids}
     ).scalar_one()
     if n != len(ids):
         raise Problem(404, "not_found", "Person nicht gefunden")

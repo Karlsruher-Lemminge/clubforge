@@ -155,6 +155,15 @@ eingerichtet; `zitadel-bootstrap` braucht für Einrichtung, Marke und SMTP weite
 Seit 0.7.0 vermittelt clubforge die Anmeldung selbst: Link und Code per Mail an jede Adresse aus der Quelle, dazu
 Google, Microsoft, Authentik, Keycloak oder Zitadel als Anbieter. Einrichtung und Regeln: [Anmeldung](anmeldung.md).
 
+## Mitglieder, die sich noch nie angemeldet haben
+
+Der Abgleich legt alle aktiven Mitglieder an, auch die, die clubforge nie nutzen. Unter Verwaltung › Standardwerte ›
+„Mitglieder ohne Anmeldung“ lässt sich einstellen, dass sie für andere erst nach ihrer ersten Anmeldung erscheinen und
+bis dahin keine Mails bekommen (beides getrennt, Standard aus). Die erste Anmeldung steht in `member.first_login_at`;
+für Anmeldungen vor 0.7.0 ist sie aus Sitzungen, Commands und bestätigten Verhaltensregeln nachgetragen. Wessen letzte
+Sitzung älter als 90 Tage ist und wer nie etwas geschrieben hat, gilt danach als „noch nie angemeldet“, bis er sich
+wieder anmeldet. Bestehende Verantwortliche und Eingeladene bleiben eingetragen.
+
 ## Zum Testen
 
 Im Testbetrieb hat der Seed die Quelle schon vorbereitet: externe IDs `EV-…`, Zusatzadressen, eine geteilte

@@ -444,6 +444,11 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   Modul `integrations` ist standardmäßig aus (`club_config.DEFAULT_OFF`, in core `DEFAULT_OFF`): `module_on` sperrt API
   und Verwaltung (404), Consumer und Webhook-Faden; `ext.action` steht in `MODULE_COMMANDS`. Tests schalten es in
   `test_integrations.py` selbst ein, die Seeds `integrations` und `e2e` ebenso.
+- Erste Anmeldung (Migration `0047`): `member.first_login_at` setzt nur `cf_note_login` in `auth.create_session`.
+  `member.listed` (aktiv und angemeldet oder `members.hidden_until_login` aus) pflegen Trigger, auch beim Ändern der
+  Einstellung; `rudel_membership.member_listed` ist die Kopie für Streams, Policy und `member_count`. Wer andere
+  auswählt (DM, Gruppe, Verantwortliche, Eingeladene, Zusage für andere), prüft `listed`, nicht `status`. Die
+  Projektionen folgen `listed`; der Seed setzt `first_login_at` für alle.
 - Onboarding (Migration `0029`): `member_setting.onboarded_at` (einmalig, `onboarding.done` behält den ersten Zeitpunkt).
   `OnboardingGate` auf der Startseite leitet erst nach dem ersten Sync nach `/willkommen`. Seed und Migration setzen es für
   bestehende Personen; Tests und E2E mit neuen Mitgliedern landen sonst in der Einführung.

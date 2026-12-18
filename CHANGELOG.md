@@ -19,6 +19,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Webadresse ist (z. B. `meet.google.com/…`), öffnet die Videokonferenz.
 - **Mitgliederquelle:** Takt des easyVerein-Abgleichs wählbar (stündlich, alle 6 Stunden, täglich); Standard ist jetzt
   täglich statt stündlich.
+- **Mitglieder ohne Anmeldung** (Verwaltung › Standardwerte, beides Standard aus): Mitglieder erst nach ihrer ersten
+  Anmeldung im Verzeichnis, in Gruppen und als Chatpartner zeigen; keine Mails vor der ersten Anmeldung. Die
+  Mitgliederliste der Verwaltung filtert nach „Noch nie angemeldet“.
 - **Eigene Schrift des Vereins:** Liegt eine Schrift auf dem Vereinsserver (`CLUB_CUSTOM_FONT_*`, Dateien in
   `deploy/branding/fonts`), lässt sie sich in der Verwaltung unter Verein › Marke wählen. App, Desktop-App und die Seiten
   zu Datenschutz und Kontolöschung laden sie vom Vereinsserver; ohne Schrift bleibt alles wie bisher.

@@ -2,7 +2,7 @@
  * Verwaltung › Standardwerte (SPEC-plattform § 4.2): Vorbelegung neuer Termine und die Standardkanäle der
  * Benachrichtigungen für diesen Verein. Was eine Person selbst eingestellt hat, geht weiter vor.
  */
-import { type Channels, dmHistoryForNew, eventDefaultsOf, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS } from '@clubforge/core';
+import { type Channels, dmHistoryForNew, hiddenUntilLogin, noMailUntilLogin, eventDefaultsOf, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS } from '@clubforge/core';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -156,6 +156,27 @@ export default function AdminDefaults() {
           help={tr('admin.defaults.dmHistoryHelp')}
           value={dmHistoryForNew(cfg)}
           onChange={(on) => void a.save('chats', { dm_history_for_new: on }, on ? tr('admin.defaults.dmHistoryOn') : tr('admin.defaults.dmHistoryOff'))}
+        />
+      </Section>
+
+      <Section title={tr('admin.defaults.members')} testID="member-defaults">
+        <SwitchRow
+          testID="def-members-hidden"
+          label={tr('admin.defaults.membersHidden')}
+          help={tr('admin.defaults.membersHiddenHelp')}
+          value={hiddenUntilLogin(cfg)}
+          onChange={(on) =>
+            void a.save('members', { hidden_until_login: on, no_mail_until_login: noMailUntilLogin(cfg) }, on ? tr('admin.defaults.membersHiddenOn') : tr('admin.defaults.membersHiddenOff'))
+          }
+        />
+        <SwitchRow
+          testID="def-members-no-mail"
+          label={tr('admin.defaults.membersNoMail')}
+          help={tr('admin.defaults.membersNoMailHelp')}
+          value={noMailUntilLogin(cfg)}
+          onChange={(on) =>
+            void a.save('members', { hidden_until_login: hiddenUntilLogin(cfg), no_mail_until_login: on }, on ? tr('admin.defaults.membersNoMailOn') : tr('admin.defaults.membersNoMailOff'))
+          }
         />
       </Section>
     </AdminPage>

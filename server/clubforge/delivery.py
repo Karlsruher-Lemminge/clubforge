@@ -33,7 +33,7 @@ from uuid import UUID
 from py_vapid import Vapid02
 from sqlalchemy import Connection, text
 
-from . import mail, push
+from . import club_config, mail, push
 from .config import settings
 from .db import engine
 from .i18n import member_locale
@@ -114,9 +114,13 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
     """Grund, den Auftrag zu verwerfen, oder None."""
     if now - d.created_at.astimezone(UTC) > STALE[d.channel]:
         return "stale"
-    m = conn.execute(text("SELECT status, app_blocked_at FROM member WHERE id = :m"), {"m": d.member_id}).one_or_none()
+    m = conn.execute(text("SELECT status, app_blocked_at, first_login_at FROM member WHERE id = :m"),
+                     {"m": d.member_id}).one_or_none()
     if m is None or m.status != "active":
         return "member_inactive"
+    # Einstellung kann sich zwischen Anlegen und Senden ändern (Migration 0047)
+    if m.first_login_at is None and club_config.no_mail_until_login(conn):
+        return "never_logged_in"
     if m.app_blocked_at is not None and not (d.rule_key == "moderation_action" and d.channel == "mail"
                                              and d.tag == APP_BLOCKED_TAG):
         return "app_blocked"  # App-Sperre: kein Push, keine Mail, außer der Mitteilung über die Sperre
