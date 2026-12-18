@@ -13,7 +13,7 @@
 # Vereins-Admins in der Verwaltung einrichten. --login richtet zusätzlich Zitadel unter diesem Namen ein (optional).
 # Optionen:
 #   --version X.Y.Z     Version des Images; Standard: die neueste (Tag "latest"), eingetragen wird die konkrete Nummer
-#   --image NAME        Image (Standard: $CLUBFORGE_IMAGE oder docker.io/cygnusbn/clubforge; Alternative ghcr.io/karlsruher-lemminge/clubforge)
+#   --image NAME        Image (Standard: $CLUBFORGE_IMAGE oder docker.io/clubforgeapp/clubforge; Alternative ghcr.io/karlsruher-lemminge/clubforge)
 #   Vereinsmarke (Details und Beispiele: deploy/branding.sh --help; später änderbar mit deploy/branding.sh):
 #     --club NAME --short-name NAME --logo DATEI|https://… [--logo-light …] [--favicon …]
 #     --primary #rrggbb --dark #rrggbb --accent #rrggbb --signal #rrggbb --primary-dark #rrggbb
@@ -35,7 +35,7 @@
 set -euo pipefail
 
 app="" sync="" login="" email="" club="" ref="" dir=/opt/clubforge version=""
-image="${CLUBFORGE_IMAGE:-docker.io/cygnusbn/clubforge}"
+image="${CLUBFORGE_IMAGE:-docker.io/clubforgeapp/clubforge}"
 repo="${CLUBFORGE_REPO:-https://github.com/Karlsruher-Lemminge/clubforge.git}"
 git_mode=0
 brand_args=() admin_email="" admin_first="" admin_last="" brand_tmp=""
@@ -81,7 +81,7 @@ die() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
 # Organisation Karlsruher-Lemminge), deshalb gelten beide Identitäten und beide GHCR-Namen.
 image_verify() {
 	local ref="$1" ver="$2" first=0.5.3
-	case "$ref" in docker.io/cygnusbn/clubforge:* | cygnusbn/clubforge:* | ghcr.io/karlsruher-lemminge/clubforge:* | ghcr.io/cygnusb/clubforge:*) ;; *) return 0 ;; esac
+	case "$ref" in docker.io/clubforgeapp/clubforge:* | clubforgeapp/clubforge:* | docker.io/cygnusbn/clubforge:* | cygnusbn/clubforge:* | ghcr.io/karlsruher-lemminge/clubforge:* | ghcr.io/cygnusb/clubforge:*) ;; *) return 0 ;; esac
 	if ! command -v cosign >/dev/null 2>&1; then
 		warn "cosign ist nicht installiert: Signatur von $ref ungeprüft (Installation: https://docs.sigstore.dev/cosign/system_config/installation/)"
 		return 0
@@ -130,7 +130,7 @@ if [ "$git_mode" = 1 ]; then
 else
 	[ "$mem_mb" -ge 3000 ] || warn "Nur $mem_mb MB Arbeitsspeicher; für den Betrieb werden 4 GB empfohlen"
 	[ -z "$version" ] || [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]] || die "Ungültige Version: $version (erwartet x.y.z)"
-	[[ "$image" =~ ^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)+$ ]] || die "Ungültiger Image-Name: $image (ohne Tag, z. B. docker.io/cygnusbn/clubforge)"
+	[[ "$image" =~ ^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)+$ ]] || die "Ungültiger Image-Name: $image (ohne Tag, z. B. docker.io/clubforgeapp/clubforge)"
 fi
 
 # dns_check: zeigen die Namen (App, Sync, ggf. Zitadel) auf diesen Server? Rückgabe 1, wenn einer fehlt oder woandershin zeigt
@@ -419,6 +419,9 @@ if [ "$git_mode" = 1 ]; then
 		echo "Version: $(runuser -u clubforge -- git -C "$dir" describe --tags --always)"
 	fi
 else
+	# Docker Hub: Versionen bis 0.6.1 liegen unter cygnusbn/clubforge, neuere unter clubforgeapp/clubforge
+	if [ -n "$version" ] && [ "$image" = docker.io/clubforgeapp/clubforge ] &&
+		[ "$(printf '0.7.0\n%s\n' "$version" | sort -V | head -n 1)" != 0.7.0 ]; then image=docker.io/cygnusbn/clubforge; fi
 	log "Image holen ($image:${version:-latest})"
 	if [ "$dry" = 1 ]; then
 		echo "  + docker pull $image:${version:-latest}"

@@ -13,12 +13,12 @@ und der [DNS](dns.md)-Teil: Server gemietet, drei Namen zeigen auf seine IP.
 ## Woher der Code kommt
 
 Der Server **baut nichts und braucht kein Git**. Der Installer holt ein fertiges Image aus einer Registry
-(`docker.io/cygnusbn/clubforge`, alternativ `ghcr.io/karlsruher-lemminge/clubforge`; `--image` wählt) und entpackt daraus die
+(`docker.io/clubforgeapp/clubforge`, alternativ `ghcr.io/karlsruher-lemminge/clubforge`; `--image` wählt) und entpackt daraus die
 Betriebsdateien nach `/opt/clubforge/deploy`. Es braucht keinen Zugang zum GitHub-Repository, auch wenn es noch privat ist.
 
 Versionen sind Image-Tags (`0.1.0`, `0.2.0`, ...). Ohne `--version` nimmt der Installer die neueste (`latest`) und trägt die
 **konkrete Nummer** in die `.env` ein, nie „latest“. Für den Vereinsbetrieb die Version festlegen: `--version 0.2.1`.
-Verfügbare Versionen: <https://hub.docker.com/r/cygnusbn/clubforge/tags>.
+Verfügbare Versionen: <https://hub.docker.com/r/clubforgeapp/clubforge/tags>.
 
 Das **Installationsskript** selbst liegt auf der Projektseite (und hängt am GitHub-Release). Erst laden und prüfen, dann
 ausführen, kein blindes `curl | bash`:
@@ -41,7 +41,7 @@ Version vor dem Start und brechen ohne gültige Signatur ab. Von Hand:
 ```bash
 cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github[.]com/(Karlsruher-Lemminge|cygnusb)/clubforge/[.]github/workflows/release[.]yml@refs/tags/v' \
-  docker.io/cygnusbn/clubforge:<version>
+  docker.io/clubforgeapp/clubforge:<version>
 ```
 
 Entwickler können den Code stattdessen per Git holen (`--ref`, `--repo`, siehe [D. Manuell](#d-manuell)); dann wird das
@@ -184,8 +184,8 @@ Wer Docker schon hat oder jeden Schritt selbst machen will (Docker Compose **ab 
 
 ```bash
 # Docker Engine mit Compose-Plugin: https://docs.docker.com/engine/install/
-docker pull docker.io/cygnusbn/clubforge:0.2.1
-cid=$(docker create docker.io/cygnusbn/clubforge:0.2.1)
+docker pull docker.io/clubforgeapp/clubforge:0.2.1
+cid=$(docker create docker.io/clubforgeapp/clubforge:0.2.1)
 mkdir -p /opt/clubforge && docker cp "$cid:/opt/clubforge/deploy" /opt/clubforge/deploy && docker rm "$cid"
 
 cd /opt/clubforge/deploy

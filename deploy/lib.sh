@@ -77,7 +77,17 @@ env_migrate_zitadel() {
 
 # ---- Image-Betrieb (CLUBFORGE_VERSION in .env) und Git-Betrieb (Entwickler: Checkout, Image wird gebaut)
 image_mode() { [ -n "$(envget CLUBFORGE_VERSION)" ]; }
-image_name() { envget CLUBFORGE_IMAGE docker.io/cygnusbn/clubforge; }
+image_name() { envget CLUBFORGE_IMAGE docker.io/clubforgeapp/clubforge; }
+# image_for <Image> <Version>: Docker Hub liegt ab 0.7.0 unter clubforgeapp/clubforge, bis 0.6.1 unter cygnusbn/clubforge;
+# für eine Docker-Hub-Installation der Name, unter dem diese Version liegt (auch beim Rollback). Andere Images unverändert.
+image_for() {
+	case "$1" in
+	docker.io/clubforgeapp/clubforge | clubforgeapp/clubforge | docker.io/cygnusbn/clubforge | cygnusbn/clubforge)
+		if [ "$(printf '0.7.0\n%s\n' "$2" | sort -V | head -n 1)" = 0.7.0 ]; then echo docker.io/clubforgeapp/clubforge
+		else echo docker.io/cygnusbn/clubforge; fi ;;
+	*) echo "$1" ;;
+	esac
+}
 # Installierte Version: Image-Betrieb aus .env, sonst VERSION bzw. Git-Beschreibung
 installed_version() {
 	if image_mode; then envget CLUBFORGE_VERSION
@@ -88,10 +98,10 @@ installed_version() {
 # installiert ist. Ab 0.5.3 ist jedes veröffentlichte Image signiert: Fehlt die Signatur, ist das ein Fehler (sonst
 # genügte es, sie in der Registry zu löschen). Ältere Versionen sind unsigniert, dort nur ein Hinweis. Eigene Images
 # (anderer CLUBFORGE_IMAGE) prüft das Skript nicht. Bis 0.6.1 signierte das Repo cygnusb/clubforge (vor dem Umzug in die
-# Organisation Karlsruher-Lemminge), deshalb gelten beide Identitäten und beide GHCR-Namen.
+# Organisation Karlsruher-Lemminge), deshalb gelten beide Identitäten, beide GHCR- und beide Docker-Hub-Namen.
 image_verify() {
 	local ref="$1" ver="$2" first=0.5.3
-	case "$ref" in docker.io/cygnusbn/clubforge:* | cygnusbn/clubforge:* | ghcr.io/karlsruher-lemminge/clubforge:* | ghcr.io/cygnusb/clubforge:*) ;; *) return 0 ;; esac
+	case "$ref" in docker.io/clubforgeapp/clubforge:* | clubforgeapp/clubforge:* | docker.io/cygnusbn/clubforge:* | cygnusbn/clubforge:* | ghcr.io/karlsruher-lemminge/clubforge:* | ghcr.io/cygnusb/clubforge:*) ;; *) return 0 ;; esac
 	if ! command -v cosign >/dev/null 2>&1; then
 		warn "cosign ist nicht installiert: Signatur von $ref ungeprüft (Installation: https://docs.sigstore.dev/cosign/system_config/installation/)"
 		return 0

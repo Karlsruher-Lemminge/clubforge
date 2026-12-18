@@ -26,7 +26,7 @@ write_files:
       CLUB_NAME="Mein Verein"
       # Version (z. B. 0.1.0, ohne v); leer = neueste
       VERSION=""
-      # Image ohne Tag; leer = docker.io/cygnusbn/clubforge (Alternative: ghcr.io/karlsruher-lemminge/clubforge)
+      # Image ohne Tag; leer = docker.io/clubforgeapp/clubforge (Alternative: ghcr.io/karlsruher-lemminge/clubforge)
       IMAGE=""
       # Installationsskript und seine Prüfsumme. Wer die Prüfsumme selbst festlegen will (aus dem GitHub-Release oder
       # per Download und sha256sum geprüft), trägt sie bei INSTALL_SHA256 ein.

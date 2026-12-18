@@ -7,7 +7,7 @@
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
 [![Version](https://img.shields.io/badge/Version-0.7.0-informational)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/Status-Pilot%20%2F%20in%20Entwicklung-orange)](#status)
-[![Docker Hub](https://img.shields.io/docker/v/cygnusbn/clubforge?label=Docker%20Hub&logo=docker&logoColor=white)](https://hub.docker.com/r/cygnusbn/clubforge)
+[![Docker Hub](https://img.shields.io/docker/v/clubforgeapp/clubforge?label=Docker%20Hub&logo=docker&logoColor=white)](https://hub.docker.com/r/clubforgeapp/clubforge)
 [![GHCR](https://img.shields.io/badge/GHCR-karlsruher--lemminge%2Fclubforge-2496ED?logo=github&logoColor=white)](https://github.com/Karlsruher-Lemminge/clubforge/pkgs/container/clubforge)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
@@ -179,7 +179,7 @@ Das gemeinsame Passwort der Testpersonen steht als `TEST_USER_PASSWORD` in `depl
 ### Produktivbetrieb für einen Verein
 
 Ein kleiner Server (4 GB RAM, Debian 12/13 oder Ubuntu 24.04), zwei DNS-Namen (`app.`, `sync.`; mit Zitadel dazu `login.`) auf seine IP, ein SMTP-Zugang für die Anmeldung per Mail,
-ein Befehl. Der Server zieht ein **fertiges Image** (`docker.io/cygnusbn/clubforge`, alternativ `ghcr.io/karlsruher-lemminge/clubforge`;
+ein Befehl. Der Server zieht ein **fertiges Image** (`docker.io/clubforgeapp/clubforge`, alternativ `ghcr.io/karlsruher-lemminge/clubforge`;
 `linux/amd64` und `linux/arm64`), baut nichts und braucht weder Git noch Zugang zum Repository. Zertifikat (Let's Encrypt),
 Firewall, Sicherheitsupdates und verschlüsselte tägliche Backups richtet der Installer ein:
 

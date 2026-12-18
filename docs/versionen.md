@@ -76,7 +76,7 @@ Die nativen Apps laufen ab **iOS/iPadOS 16.4** und **Android 10 (API 29)** (SPEC
 6. Tag setzen und pushen: `git tag -a v0.2.0 -m "clubforge 0.2.0" && git push origin v0.2.0`.
 7. Der Workflow `release.yml` prüft Tag, `VERSION` und CHANGELOG, baut **ein Image** (Server, Web-App, Betriebsdateien) für
    `linux/amd64` und `linux/arm64` und schiebt es nach GHCR (`ghcr.io/karlsruher-lemminge/clubforge`) und Docker Hub
-   (`docker.io/cygnusbn/clubforge`) mit den Tags `0.2.0`, `0.2` und `latest` (`latest` nur für Releases, nicht für
+   (`docker.io/clubforgeapp/clubforge`) mit den Tags `0.2.0`, `0.2` und `latest` (`latest` nur für Releases, nicht für
    Vorabversionen), prüft das veröffentlichte Image, aktualisiert die Beschreibung bei Docker Hub aus `deploy/DOCKERHUB.md` und legt das
    GitHub-Release mit dem CHANGELOG-Abschnitt und `install.sh` samt Prüfsumme an.
 8. Webseite aktualisieren: `site/publish.sh` (legt auch `install.sh` und `install.sh.sha256` auf der Seite ab). Native Apps:
@@ -92,7 +92,8 @@ das Image lokal (für die Architektur des Hosts, ohne Emulation, wenn sie gleich
 
 ### Einmalig einzurichten (Registries)
 
-- **Docker Hub**: Repository `cygnusbn/clubforge` (angelegt), Secret `DOCKERHUB_TOKEN` (Zugriffstoken des Benutzers `cygnusbn`)
+- **Docker Hub**: Repository `clubforgeapp/clubforge` (bis 0.6.1 `cygnusbn/clubforge`), Secret `DOCKERHUB_TOKEN` (Zugriffstoken für
+  `clubforgeapp`, Benutzername über die Variable `DOCKERHUB_USERNAME`, Standard `clubforgeapp`)
   im Environment `release` des Repos, nicht als Repository-Secret: Das Environment nimmt nur Tags `v*` an, und die legt
   per Ruleset nur an, wer Admin ist. `main` nimmt Pushes nur von `cygnusb` an (Branch-Schutz).
   Zum Pushen genügt „Read & Write“; die Beschreibung (README) zu ändern verlangt „Read, Write, Delete“. Das Token deshalb mit dieser

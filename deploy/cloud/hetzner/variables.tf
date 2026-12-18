@@ -93,7 +93,7 @@ variable "clubforge_version" {
 }
 
 variable "clubforge_image" {
-  description = "Image-Name in der Registry, ohne Tag. Leer = docker.io/cygnusbn/clubforge (Alternative: ghcr.io/karlsruher-lemminge/clubforge)"
+  description = "Image-Name in der Registry, ohne Tag. Leer = docker.io/clubforgeapp/clubforge (Alternative: ghcr.io/karlsruher-lemminge/clubforge)"
   type        = string
   default     = ""
 

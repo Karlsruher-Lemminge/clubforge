@@ -16,7 +16,7 @@ set_env() { if grep -q "^$1=" .env; then sed -i "s#^$1=.*#$1=$2#" .env; else ech
 set_env COMPOSE_PROJECT_NAME clubforge-last
 set_env TLS_CERT "$(cd .. && pwd)/certs/cert.pem"
 set_env TLS_KEY "$(cd .. && pwd)/certs/key.pem"
-set_env CLUBFORGE_IMAGE cygnusbn/clubforge
+set_env CLUBFORGE_IMAGE clubforgeapp/clubforge
 set_env CLUBFORGE_VERSION last
 set_env CLUBFORGE_TEST_PULL_POLICY never
 set_env COMPOSE_FILE compose.yaml:compose.last.yaml

@@ -11,7 +11,7 @@
 #                [--logo DATEI|https://… --logo-light … --favicon … --primary #rrggbb --dark … --accent … --signal …
 #                 --short-name … --group-one Team --group-other Teams --group-gender n]   (Vereinsmarke, siehe branding.sh)
 # Anhänge brauchen S3-kompatiblen Speicher (docs/betrieb/anhaenge.md). Testmodus: VaultS3 ist eingeschaltet, mit CF_S3=off nicht.
-# Das Image kommt aus der Umgebung (install.sh setzt sie): CLUBFORGE_IMAGE (z. B. docker.io/cygnusbn/clubforge) und
+# Das Image kommt aus der Umgebung (install.sh setzt sie): CLUBFORGE_IMAGE (z. B. docker.io/clubforgeapp/clubforge) und
 # CLUBFORGE_VERSION (z. B. 0.1.0). Ohne beides baut Compose das Image aus dem Quelltext (Entwicklung).
 # Fehlende Angaben im Produktivmodus werden bei interaktivem Aufruf erfragt. Anmeldung (SPEC-anmeldung): ohne --login per
 # Link aus der Mail und über Anbieter aus der Verwaltung (Google, Microsoft …); mit --login zusätzlich Zitadel unter
@@ -114,7 +114,7 @@ image_lines="" registry_file=""
 if [ -n "${CLUBFORGE_VERSION:-}" ]; then
 	[[ "$CLUBFORGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]] ||
 		{ echo "Ungültige CLUBFORGE_VERSION: $CLUBFORGE_VERSION (erwartet x.y.z)" >&2; exit 2; }
-	image_lines="CLUBFORGE_IMAGE=${CLUBFORGE_IMAGE:-docker.io/cygnusbn/clubforge}"$'\n'"CLUBFORGE_VERSION=${CLUBFORGE_VERSION}"
+	image_lines="CLUBFORGE_IMAGE=${CLUBFORGE_IMAGE:-docker.io/clubforgeapp/clubforge}"$'\n'"CLUBFORGE_VERSION=${CLUBFORGE_VERSION}"
 	[ "$public" = 0 ] || registry_file=":compose.registry.yaml"
 fi
 umask 077

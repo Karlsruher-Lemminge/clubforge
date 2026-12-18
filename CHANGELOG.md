@@ -42,8 +42,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   `/konto-loeschen`. Beide aus dem Repo übernehmen.
 - **Umzug in die Organisation Karlsruher-Lemminge:** Repository jetzt `github.com/Karlsruher-Lemminge/clubforge`,
   Projektseite <https://karlsruher-lemminge.github.io/clubforge-site/>, GHCR-Image
-  `ghcr.io/karlsruher-lemminge/clubforge`. Unter `ghcr.io/cygnusb/clubforge` bleibt es bei 0.6.1; Docker Hub
-  (`docker.io/cygnusbn/clubforge`) bleibt gleich. Installer und Update prüfen Signaturen beider Herkünfte.
+  `ghcr.io/karlsruher-lemminge/clubforge`. Unter `ghcr.io/cygnusb/clubforge` bleibt es bei 0.6.1. Installer und Update
+  prüfen Signaturen beider Herkünfte.
+- **Docker Hub jetzt `docker.io/clubforgeapp/clubforge`**; unter `cygnusbn/clubforge` bleibt es bei 0.6.1. Das
+  `update.sh` bis 0.6.1 kennt den neuen Namen noch nicht: vor dem Update auf 0.7.0 in `deploy/.env`
+  `CLUBFORGE_IMAGE=docker.io/clubforgeapp/clubforge` setzen (oder `ghcr.io/karlsruher-lemminge/clubforge`), dann wie
+  gewohnt `deploy/update.sh`. Ab 0.7.0 wählt `update.sh` den Namen je Version selbst, auch beim Rollback.
 
 ### Behoben
 - **Desktop-App:** Das Vereinslogo erscheint jetzt auch, wenn es als SVG auf dem Vereinsserver liegt; das Symbol in der
