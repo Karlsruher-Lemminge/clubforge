@@ -1,4 +1,5 @@
-"""Verbundenes Gerät: Änderungen an Gruppen und App-Sperre kommen über die offene Sync-Verbindung an, ohne neuen Erstsync.
+"""Verbundenes Gerät: Änderungen an Gruppen und App-Sperre kommen über die offene Sync-Verbindung an, ohne neuen
+Erstsync.
 
 Prüft die Änderungsverfolgung je Checkpoint im PowerSync-Speicher: Fragt PowerSync die Parameter nicht neu ab, bekommt
 ein verbundenes Gerät eine neue Gruppe nie (und behält nach einer Sperre alles)."""
