@@ -93,7 +93,7 @@ das Image lokal (für die Architektur des Hosts, ohne Emulation, wenn sie gleich
 ### Einmalig einzurichten (Registries)
 
 - **Docker Hub**: Repository `clubforgeapp/clubforge` (bis 0.6.1 `cygnusbn/clubforge`), Secret `DOCKERHUB_TOKEN` (Zugriffstoken für
-  `clubforgeapp`, Benutzername über die Variable `DOCKERHUB_USERNAME`, Standard `clubforgeapp`)
+  `clubforgeapp`, Benutzername über Secret oder Variable `DOCKERHUB_USERNAME`, Standard `clubforgeapp`)
   im Environment `release` des Repos, nicht als Repository-Secret: Das Environment nimmt nur Tags `v*` an, und die legt
   per Ruleset nur an, wer Admin ist. `main` nimmt Pushes nur von `cygnusb` an (Branch-Schutz).
   Zum Pushen genügt „Read & Write“; die Beschreibung (README) zu ändern verlangt „Read, Write, Delete“. Das Token deshalb mit dieser
