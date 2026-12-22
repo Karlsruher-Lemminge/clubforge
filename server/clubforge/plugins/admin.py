@@ -219,6 +219,8 @@ def _check_sync(conn: Connection, row, m: Manifest) -> None:
     das Manifest Vertraulichkeit verspricht."""
     shared = {name for v in (row.active_version, row.previous_version) if v
               for name, c in _manifest(conn, v).collections.items() if c.sync}
+    # auch eine Sammlung, die inzwischen keine der beiden Fassungen mehr nennt: Ihre Datensätze gibt es noch
+    shared |= set(conn.execute(text("SELECT cf_plugin_synced(:p)"), {"p": row.id}).scalar() or [])
     if fixed := sorted(name for name, c in m.collections.items() if name in shared and not c.sync):
         raise Problem(409, "sync_fixed", say(
             "detail.plugin_sync_fixed", "Diese Sammlungen sind schon auf den Geräten der Mitglieder und lassen sich "

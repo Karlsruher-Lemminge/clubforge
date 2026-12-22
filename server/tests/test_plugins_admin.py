@@ -379,6 +379,13 @@ def test_offline_verteiltes_wird_nicht_vertraulich(client, owner, slug):
     assert problem(r) == (409, "sync_fixed") and "new collection" in r.json()["detail"]
     e = entry(client, slug)
     assert (e["version"], e["pending"]) == ("1.1.0", None)
+    # Umweg: weglassen und später anders wieder aufnehmen, solange es noch Datensätze gibt
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, data)
+                          VALUES (:i, :n, 'liste', 'x', 'club', '{}')"""), {"i": uuid7(), "n": slug})
+    for v in ("1.3.0", "1.4.0"):
+        assert ok(upload(client, shirts(slug, v, None)), 201)["state"] == "active"
+    assert problem(upload(client, shirts(slug, "1.5.0", False))) == (409, "sync_fixed")
     # Entfernen leert die Datensätze, danach beginnt der Name neu
     ok(call(client, "DELETE", f"/{slug}"))
     install(client, shirts(slug, "1.6.0", False))
