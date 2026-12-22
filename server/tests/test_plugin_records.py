@@ -437,9 +437,13 @@ def test_knopf_nennt_die_person_dem_dienst(client, owner, slug, plugin):  # noqa
     enqueue(owner, fake_event("ExtensionAction", uuid7(), {
         "account_id": str(aid), "namespace": slug, "type": "ui.card", "key": "k", "owner_type": "club",
         "owner_id": None, "action": "los", "member_id": str(MIA)}))
+    # der Verteiler läuft als cf_worker, nicht wie hier als Eigentümer
+    assert one(owner, "SELECT has_column_privilege('cf_worker', 'plugin_subject', 'acted_at', 'UPDATE')")[0]
     (d,) = deliveries(owner, sid)
     assert d.payload["data"]["person"] == mia and str(MIA) not in json.dumps(d.payload)
-    assert ok(api(client, token, "PUT", path, json=body))["owner_id"] == mia
+    # annehmen ja, von sich aus nennen nur mit Zustimmung
+    assert ok(api(client, token, "PUT", path, json=body))["owner_id"] is None
+    assert one(owner, "SELECT owner_id FROM extension_record WHERE namespace = :s", s=slug)[0] == MIA
     # Widerruf nimmt auch das zurück
     consent(owner, pid, MIA)
     revoke(owner, pid, MIA)

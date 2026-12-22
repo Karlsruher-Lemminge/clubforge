@@ -395,14 +395,9 @@ def _check_type(plugin: registry.Plugin | None, namespace: str, type_: str) -> N
 
 
 def _record_out(conn: Connection, plugin: registry.Plugin | None, rows: list[dict]) -> list[RecordOut]:
-    """Ein Plugin kennt Personen nur als Kennung und mit deren Zustimmung. Woran der Dienst selbst etwas gehängt hat,
-    weiß er, solange er die Person kennt."""
+    """Ein Plugin kennt Personen nur als Kennung und mit deren Zustimmung, auch die, an der etwas hängt"""
     if plugin is not None:
-        known = set(conn.execute(text("SELECT m FROM unnest(CAST(:i AS uuid[])) m WHERE cf_plugin_knows(:p, m, true)"),
-                                 {"p": plugin.id, "i": [r["owner_id"] for r in rows if r["owner_type"] == "member"]}
-                                 ).scalars())
-        rows = records.hide_members(conn, plugin.id, rows,
-                                    [r["owner_id"] if r["owner_id"] in known else None for r in rows])
+        rows = records.hide_members(conn, plugin.id, rows)
     return [RecordOut.model_validate(r) for r in rows]
 
 

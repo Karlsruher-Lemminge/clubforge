@@ -345,7 +345,7 @@ werden `rejected` mit `details.problem`.
     `unknown_person`, vor jeder Prüfung der Fassung. Seite und Brücke kennen, wer zugestimmt hat (auch die eigene Kennung nur dann; „ich selbst“ geht ohne `id`). Der Dienst kennt dazu, wer selbst
     ein Formular in eine Sammlung geschickt hat, die er liest (solange der Datensatz da ist), und wer einen Knopf gedrückt hat. Ein Widerruf von `identity` nimmt Zustimmung und Knopf zurück.
     Neue Endpunkte benutzen `registry.known_member`, nicht `member_of`.
-  - `/integration/ext/…` nennt eine Person als Besitzer (`owner_id`), solange der Dienst sie so kennt. Dienstkonten ohne Plugin behalten Mitglieds-IDs.
+  - `/integration/ext/…` nennt eine Person als Besitzer (`owner_id`) nur mit Zustimmung, auch wenn der Dienst sie aus Formular oder Knopf kennt. Dienstkonten ohne Plugin behalten Mitglieds-IDs.
 - **Knöpfe (`ExtensionAction`):** Drücken ist eine bewusste Handlung wie Absenden: Ein Plugin erfährt die Kennung, nie die Mitglieds-ID. Die App sagt das am Knopf, wenn **`extension_record.names_sender`**
   wahr ist (im Sync `1`): Die Zeile stammt von einem Plugin mit `identity: required`. Nur Trigger setzen es, Angaben von Diensten wirken nicht; bei Dienstkonten ohne Plugin und bei
   `identity: none` falsch. Fehlt die Spalte (älterer Server): kein Hinweis.

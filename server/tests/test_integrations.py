@@ -205,7 +205,8 @@ def test_rate_limit_per_token(client, owner):
 def test_records_follow_their_owner(client, owner, api_engine):
     _, token = account(client, [f"ext:write:{NS}"])
     assert put(client, token, "verein").status_code == 200
-    assert put(client, token, "mia", "member", MIA, card("Nur Mia")).status_code == 200
+    r = put(client, token, "mia", "member", MIA, card("Nur Mia"))
+    assert r.status_code == 200 and r.json()["owner_id"] == str(MIA)  # ohne Plugin Mitglieds-IDs, keine Kennung
     rid = record_id(NS, "ui.card", "verein")
     assert as_member(api_engine, PIA, "SELECT id FROM extension_record WHERE id = :i", i=rid)
     mia_card = record_id(NS, "ui.card", "mia")
@@ -587,6 +588,7 @@ def test_ext_action_reaches_only_the_owning_account(client, owner, receiver):
     enqueue(owner, ev)
     d = deliveries(owner, sid)
     assert len(d) == 1 and d[0].payload["data"]["action"] == "join"
+    assert d[0].payload["data"]["member_id"] == str(MIA) and "person" not in d[0].payload["data"]
     assert not deliveries(owner, other_sid)
     go(receiver, d[0].id)
     assert deliveries(owner, sid)[0].status == "sent", deliveries(owner, sid)[0].last_error
