@@ -1,0 +1,15 @@
+{
+  "manifest": 1,
+  "id": "trainingsstatistik",
+  "version": "1.0.0",
+  "min_clubforge": "0.9.0",
+  "name": {"de": "Trainingsstatistik", "en": "Training statistics"},
+  "description": {"de": "Beteiligung, Auslastung und Ausfälle für den Vorstand", "en": "Attendance, capacity and cancellations for the board"},
+  "publisher": {"name": "Beispielverein"},
+  "scopes": ["stats:read", "groups:read"],
+  "optional_scopes": ["stats:pseudonymous"],
+  "roles": [{"id": "vorstand", "label": {"de": "Vorstand", "en": "Board"}}],
+  "stats": {"visible_to": ["vorstand", "club_admin"]},
+  "pages": [{"id": "start", "title": {"de": "Trainingsstatistik", "en": "Training statistics"}, "kind": "app", "path": "index.html"}],
+  "slots": [{"slot": "admin.page", "page": "start", "icon": "chart", "visible_to": ["vorstand", "club_admin"]}]
+}
