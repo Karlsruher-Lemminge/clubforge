@@ -161,6 +161,10 @@ def test_report_reaches_the_admins(client, owner, api_engine):
                         AND target_url = '/admin/fehlerberichte'""")
     assert ADA in {b.member_id for b in bells} and MIA not in {b.member_id for b in bells}
     assert all(ref in b.body and body["note"] not in b.body for b in bells)
+    # Ohne Namen: Glocke und Zustellung liegen bei anderen und überleben die Anonymisierung
+    name = q(owner, "SELECT display_name FROM member WHERE id = :m", m=MIA)[0][0]
+    sent = q(owner, "SELECT title, body FROM notification_delivery WHERE target_url = '/admin/fehlerberichte'")
+    assert not [b for b in [*bells, *sent] if name.split()[0] in f"{b.body}"]
     # Verwaltung: gespeichert ist genau, was die App gesendet hat
     assert client.get("/api/v1/admin/problem-reports", headers=auth(TOM)).status_code == 403
     mine = next(x for x in client.get("/api/v1/admin/problem-reports", headers=auth(ADA)).json()["reports"]
