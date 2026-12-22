@@ -42,7 +42,7 @@ def token_hash(raw: str) -> str:
 def create_session(conn: Connection, plugin: Plugin, member_id: UUID, page: str) -> tuple[str, datetime]:
     """Plugin-Sitzung für den System-Browser, im Kontext der Person. `page` ist nur die Startseite."""
     if plugin.manifest.identity == "none":
-        raise _identity_none()
+        raise identity_none()
     raw, expires = SESSION_PREFIX + secrets.token_urlsafe(32), datetime.now(UTC) + SESSION_TTL
     conn.execute(text("""INSERT INTO plugin_session (id, token_hash, plugin_id, member_id, page, expires_at)
                          VALUES (:i, :h, :p, :m, :s, :e)"""),
@@ -50,7 +50,7 @@ def create_session(conn: Connection, plugin: Plugin, member_id: UUID, page: str)
     return raw, expires
 
 
-def _identity_none() -> Problem:
+def identity_none() -> Problem:
     return Problem(409, "identity_none", "Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt")
 
 
@@ -71,7 +71,7 @@ def current_plugin_user(slug: str, request: Request, authorization: Annotated[st
     with tx(member_id) as conn:
         plugin = registry.require(conn, slug)
     if plugin.manifest.identity == "none":
-        raise _identity_none()
+        raise identity_none()
     return PluginUser(plugin, member_id, via)
 
 

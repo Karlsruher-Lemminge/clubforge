@@ -415,5 +415,14 @@
   "Diese Datei fehlt im Paket": "This file is missing from the package",
   "Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt": "This plugin runs without identity and never learns who uses it",
   "Diese Sitzung gilt hier nicht oder ist abgelaufen": "This session is not valid here or has expired",
-  "Die Anmeldung gilt nur in der App selbst": "The login is only valid in the app itself"
+  "Die Anmeldung gilt nur in der App selbst": "The login is only valid in the app itself",
+  "Dieses Recht hat das Plugin nicht oder es braucht keine Zustimmung": "The plugin does not have this permission or it needs no consent",
+  "Im Hintergrund gibt es nur Handeln und das Lesen von Zusagen": "Only acting and reading responses are possible in the background",
+  "Dafür fehlt noch deine Zustimmung": "This still needs your consent",
+  "Diese Seite gibt es im Plugin nicht": "The plugin has no such page",
+  "Das geht nur aus der App": "This only works from the app",
+  "Dieses Plugin arbeitet mit deiner Anmeldung": "This plugin uses your login",
+  "Bitte öffne das Plugin noch einmal aus der App": "Please open the plugin from the app again",
+  "Diese Fortsetzung gibt es nicht": "This continuation does not exist",
+  "Mindestens zwei Zeichen": "At least two characters"
 }

@@ -1,0 +1,502 @@
+"""Endpunkte hinter der Brücke (plugins/bridge.py) über die laufende API: Token, Zustimmung, Zugang ohne Person,
+Übergabe, Lesewege."""
+
+import json
+import re
+import time
+from datetime import UTC, datetime, timedelta
+
+import httpx
+import jwt
+import pytest
+from sqlalchemy import text
+
+from clubforge import auth, keys, lifecycle
+from clubforge.config import settings
+from clubforge.plugins import anonymous, consent
+from clubforge.plugins.session import token_hash
+
+from .conftest import PERSONAS, POWERSYNC, token_for
+from .test_integrations import one, set_modules
+from .test_plugins_registry import (  # noqa: F401
+    ADA,
+    MIA,
+    OLE,
+    _clean,
+    ctx,
+    example,
+    insert,
+    slug,
+)
+
+TOM = PERSONAS["tom"]
+NAMES = ["identity:name", "identity:roles"]
+
+
+@pytest.fixture(scope="module")
+def web():
+    """Kopfzeilen mit Sitzungs-Cookie je Person, wie in der Web-App."""
+    made = {}
+
+    def make(member) -> dict:
+        if member not in made:
+            made[member] = {"Cookie": f"{auth.SESSION_COOKIE}={auth.create_session(member, 'web')[1]}",
+                            "X-CF-CSRF": "1"}
+        return made[member]
+
+    return make
+
+
+@pytest.fixture
+def api(client, web, slug):  # noqa: F811
+    def call(method: str, path: str, member=MIA, name: str | None = None, **kw) -> httpx.Response:
+        return client.request(method, f"/api/v1/plugins/{name or slug}{path}", headers=web(member), **kw)
+
+    return call
+
+
+def agree(api, *scopes: str, member=MIA, **kw) -> httpx.Response:
+    r = api("PUT", "/consent", member, json={"grants": [{"scope": s} for s in scopes]}, **kw)
+    assert r.status_code == 200, r.text
+    return r
+
+
+def code(r: httpx.Response) -> tuple[int, str]:
+    return r.status_code, r.json()["code"]
+
+
+def claims(token: str, aud: str) -> dict:
+    return jwt.decode(token, keys.signing_key()[0].public_key(), algorithms=["EdDSA"], audience=aud)
+
+
+def revoked(owner, pid) -> list[tuple]:
+    with owner.connect() as c:
+        return [(e["kind"], e["scope"]) for e in c.execute(text(
+            """SELECT payload FROM domain_event WHERE type = 'ConsentRevoked' AND payload->>'plugin_id' = :p
+               ORDER BY seq"""), {"p": str(pid)}).scalars()]
+
+
+# ---------------------------------------------------------------- Token und Zustimmung
+
+
+def test_token_erst_nach_zustimmung(owner, api, slug):  # noqa: F811
+    pid, _ = insert(owner, example("auslagen", slug), NAMES)
+    r = api("POST", "/token")
+    assert code(r) == (403, "consent_required") and r.json()["missing"] == ["identity", *NAMES]
+    assert one(owner, "SELECT count(*) FROM plugin_subject WHERE plugin_id = :p", p=pid)[0] == 0  # noch unbekannt
+    assert agree(api, "identity", "identity:name").json()["missing"] == ["identity:roles"]
+    assert api("POST", "/token").json()["missing"] == ["identity:roles"]
+    agree(api, "identity:roles")
+    assert api("POST", "/token").status_code == 200
+    assert code(api("POST", "/token", OLE)) == (403, "consent_required")  # nur für die eigene Person
+
+
+def test_inhalt_des_tokens(owner, api, slug):  # noqa: F811
+    pid, _ = insert(owner, example("auslagen", slug), [*NAMES, "members:external_id", "events:read"],
+                    roles=(("kasse", None, MIA),))
+    agree(api, "identity", *NAMES, "members:external_id")
+    r = api("POST", "/token")
+    assert r.headers["cache-control"] == "no-store"
+    c = claims(r.json()["token"], f"plugin:{slug}")
+    assert set(c) == {"iss", "aud", "sub", "exp", "ver", "name", "roles", "groups", "external_id"}
+    assert c["iss"] == settings.public_url and c["ver"] == "1.0.0" and c["roles"] == ["kasse"]
+    assert 290 <= c["exp"] - time.time() <= 300 and str(MIA) not in json.dumps(c)
+    subject = one(owner, "SELECT subject FROM plugin_subject WHERE plugin_id = :p AND member_id = :m", p=pid, m=MIA)[0]
+    assert c["sub"] == str(subject)
+    private = one(owner, "SELECT count(*) FROM rudel WHERE id::text = ANY(:g) AND visibility = 'private'",
+                  g=c["groups"])[0]
+    assert c["groups"] and private == 0
+    assert datetime.fromisoformat(r.json()["expires_at"]).timestamp() == c["exp"]
+
+
+def test_ohne_recht_nur_die_kennung(owner, api, slug):  # noqa: F811
+    insert(owner, example("auslagen", slug), ["events:read"])
+    agree(api, "identity")
+    assert set(claims(api("POST", "/token").json()["token"], f"plugin:{slug}")) == {"iss", "aud", "sub", "exp", "ver"}
+
+
+def test_private_gruppe_steht_nicht_im_token(owner, api, slug):  # noqa: F811
+    insert(owner, example("auslagen", slug), ["identity:roles"])
+    row = one(owner, """SELECT rm.member_id, r.id FROM rudel_membership rm JOIN rudel r ON r.id = rm.rudel_id
+                        JOIN member m ON m.id = rm.member_id AND m.status = 'active' AND m.app_blocked_at IS NULL
+                        WHERE r.visibility = 'private' ORDER BY 1, 2 LIMIT 1""")
+    agree(api, "identity", "identity:roles", member=row.member_id)
+    c = claims(api("POST", "/token", row.member_id).json()["token"], f"plugin:{slug}")
+    assert str(row.id) not in c["groups"]
+
+
+def test_plugin_token_ist_ueberall_sonst_wertlos(owner, api, client, slug):  # noqa: F811
+    insert(owner, example("auslagen", slug), [])
+    agree(api, "identity")
+    h = {"Authorization": f"Bearer {api('POST', '/token').json()['token']}"}
+    for path in ("/api/v1/me", f"/api/v1/plugins/{slug}/consent", "/api/v1/integration/events"):
+        assert client.get(path, headers=h).status_code == 401, path
+    assert client.post(f"/api/v1/plugins/{slug}/token", headers=h).status_code == 401
+
+
+def powersync_status(token: str) -> int:
+    with httpx.stream("POST", f"{POWERSYNC}/sync/stream", timeout=15, json={"buckets": [], "include_checksum": True},
+                      headers={"Authorization": f"Token {token}"}) as r:
+        return r.status_code
+
+
+def test_powersync_lehnt_beide_ab(owner, api, slug):  # noqa: F811
+    try:
+        httpx.get(f"{POWERSYNC}/probes/liveness", timeout=3)
+    except httpx.HTTPError:
+        pytest.skip("kein PowerSync")
+    insert(owner, example("auslagen", slug), [])
+    agree(api, "identity")
+    assert powersync_status(token_for(MIA)) == 200
+    assert powersync_status(api("POST", "/token").json()["token"]) == 401
+    assert powersync_status(anonymous.issue(slug)[0]) == 401
+
+
+def test_zustimmen_nur_zu_erteiltem(owner, api, slug):  # noqa: F811
+    insert(owner, example("auslagen", slug), ["events:read"])
+    for scope, background in (("events:read", False), ("identity:name", False), ("act:event.create", False),
+                              ("identity", True), ("unfug", False)):
+        r = api("PUT", "/consent", json={"grants": [{"scope": scope, "background": background}]})
+        assert code(r) == (422, "invalid_scope"), scope
+    assert api("GET", "/consent").json() == {"possible": ["identity"], "missing": ["identity"], "grants": []}
+
+
+def test_handeln_auf_zwei_stufen(owner, ctx, api, slug):  # noqa: F811
+    pid, _ = insert(owner, example("auslagen", slug, scopes=["act:commitment.set"], optional_scopes=[], webhooks=[]),
+                    ["act:commitment.set"])
+    act = "act:commitment.set"
+
+    def state() -> tuple[bool, bool]:
+        c = ctx("dienst")
+        return consent.granted(c, pid, MIA, act), consent.granted(c, pid, MIA, act, background=True)
+
+    assert state() == (False, False)
+    agree(api, act)
+    assert state() == (True, False)
+    r = api("PUT", "/consent", json={"grants": [{"scope": act, "background": True}]})
+    assert state() == (True, True)
+    until = datetime.fromisoformat(r.json()["grants"][0]["expires_at"]) - datetime.now(UTC)
+    assert timedelta(days=364) < until <= timedelta(days=365)
+    with owner.begin() as c:
+        c.execute(text("UPDATE plugin_consent SET expires_at = now() WHERE plugin_id = :p"), {"p": pid})
+    assert state() == (False, False) and api("GET", "/consent").json()["grants"] == []
+
+
+def test_zusagen_freigeben_ohne_seite(owner, ctx, client, web, api, slug):  # noqa: F811
+    """Plugin nur mit Dienst: Es gibt keine Seite, die fragen könnte, also geht es über Profil › Plugins."""
+    doc = example("auslagen", slug, pages=[], slots=[], blocks=[], collections={},
+                  scopes=["events:read", "commitments:read"], optional_scopes=[], webhooks=[])
+    pid, _ = insert(owner, doc, ["events:read", "commitments:read"])
+    mine = {p["slug"]: p for p in client.get("/api/v1/me/plugins", headers=web(MIA)).json()}[slug]
+    assert mine["enabled"] and mine["possible"] == ["identity", "commitments:read"] and mine["grants"] == []
+    assert not consent.granted(ctx("dienst"), pid, MIA, "commitments:read", background=True)
+    agree(api, "identity", "commitments:read")
+    assert consent.granted(ctx("dienst"), pid, MIA, "commitments:read", background=True)
+    assert not consent.granted(ctx("dienst"), pid, OLE, "commitments:read", background=True)
+
+
+# ---------------------------------------------------------------- Widerruf
+
+
+def test_widerruf_nennt_was_entfaellt(owner, api, slug):  # noqa: F811
+    act = "act:commitment.set"
+    pid, _ = insert(owner, example("auslagen", slug, scopes=["identity:name", act], optional_scopes=[], webhooks=[]),
+                    ["identity:name", act])
+    agree(api, "identity", "identity:name", act)
+    agree(api, "identity", "identity:name", member=OLE)
+    assert api("DELETE", "/consent", params={"scope": act}).status_code == 204
+    assert api("DELETE", "/consent", params={"scope": act}).status_code == 204  # nichts mehr da, keine zweite Meldung
+    assert api("DELETE", "/consent", params={"scope": "identity:name"}).status_code == 204
+    assert api("POST", "/token").json()["missing"] == ["identity:name"]
+    assert api("DELETE", "/consent").status_code == 204
+    assert revoked(owner, pid) == [("act", act), ("identity", "identity:name"), (None, None)]
+    assert api("POST", "/token", OLE).status_code == 200  # andere bleiben unberührt
+    agree(api, "identity")
+    api("DELETE", "/consent", params={"scope": "identity"})
+    assert revoked(owner, pid)[3:] == [(None, None)] and api("GET", "/consent").json()["grants"] == []
+
+
+def test_widerruf_bei_abgeschaltetem_plugin(owner, client, web, api, slug):  # noqa: F811
+    pid, _ = insert(owner, example("auslagen", slug), [])
+    agree(api, "identity")
+    with owner.begin() as c:
+        c.execute(text("UPDATE plugin SET status = 'disabled' WHERE id = :p"), {"p": pid})
+    assert code(api("POST", "/token")) == (404, "plugin_not_found")
+    set_modules(owner, {"integrations": False})
+
+    def mine() -> dict:
+        return {p["slug"]: p for p in client.get("/api/v1/me/plugins", headers=web(MIA)).json()}
+
+    assert mine()[slug]["enabled"] is False and [g["scope"] for g in mine()[slug]["grants"]] == ["identity"]
+    assert api("DELETE", "/consent").status_code == 204
+    assert revoked(owner, pid) == [(None, None)] and slug not in mine()
+    assert code(api("DELETE", "/consent", OLE)) == (404, "plugin_not_found")  # kannte das Plugin nie
+
+
+def test_widerruf_beendet_plugin_sitzungen(owner, client, api, slug):  # noqa: F811
+    from clubforge.db import tx
+    from clubforge.plugins import registry, session
+
+    insert(owner, example("auslagen", slug), [])
+    agree(api, "identity")
+    with tx(MIA) as c:
+        raw, _ = session.create_session(c, registry.require(c, slug), MIA, "start")
+    h = {"Authorization": f"Bearer {raw}"}
+    assert client.post(f"/api/v1/plugins/{slug}/token", headers=h).status_code == 200
+    api("DELETE", "/consent")
+    assert client.post(f"/api/v1/plugins/{slug}/token", headers=h).status_code == 401
+
+
+def test_export_und_fristen(owner, api, slug):  # noqa: F811
+    pid, _ = insert(owner, example("auslagen", slug), NAMES)
+    agree(api, "identity", "identity:name")
+    agree(api, "identity:roles", member=OLE)
+    with owner.begin() as c:
+        rows = lifecycle.build_export(c, MIA)["plugins.json"]
+        assert [r["recht"] for r in rows if r["plugin"] == "Auslagen"] == ["identity", "identity:name"]
+        c.execute(text("""INSERT INTO plugin_session (id, token_hash, plugin_id, member_id, page, expires_at) VALUES
+                          (gen_random_uuid(), :a, :p, :m, 'start', now() - interval '2 days'),
+                          (gen_random_uuid(), :b, :p, :m, 'start', now())"""),
+                  {"a": f"{slug}-a", "b": f"{slug}-b", "p": pid, "m": MIA})
+        lifecycle.retention(c)
+        left = c.execute(text("SELECT token_hash FROM plugin_session WHERE plugin_id = :p"), {"p": pid}).scalars().all()
+        c.rollback()
+    assert left == [f"{slug}-b"]
+    assert {"plugin_consent", "plugin_session"} <= set(lifecycle.OWN_ROWS)
+
+
+# ---------------------------------------------------------------- Einmal-Code
+
+
+def test_einmal_code_bindet_plugin_seite_und_ziel(owner, api, slug):  # noqa: F811
+    pid, _ = insert(owner, example("auslagen", slug), [])
+    url = api("POST", "/open", json={"page": "pruefen", "target": "beleg-7"}).json()["url"]
+    base, _, value = url.partition("#")
+    assert base == f"{settings.public_url}/plugins/open"
+    assert re.fullmatch(rf"{slug}\.pruefen\.[A-Za-z0-9_-]{{43}}\.beleg-7", value)
+    t = one(owner, """SELECT kind, member_id, plugin_id, page, used_at, expires_at - created_at AS ttl
+                      FROM login_ticket WHERE token_hash = :h""", h=token_hash(value))
+    assert tuple(t[:5]) == ("plugin", MIA, pid, "pruefen", None) and t.ttl <= timedelta(minutes=2, seconds=1)
+    assert one(owner, "SELECT count(*) FROM login_ticket WHERE token_hash = :h",
+               h=token_hash(value.replace("pruefen", "start")))[0] == 0
+    assert code(api("POST", "/open", json={"page": "fehlt"})) == (404, "page_not_found")
+    assert api("POST", "/open", json={"page": "start", "target": "a.b"}).status_code == 422
+
+
+def test_einmal_code_meldet_nicht_an(owner, client, api, slug):  # noqa: F811
+    """Die übrigen Einlösestellen der Anmeldung kennen diese Art nicht."""
+    insert(owner, example("auslagen", slug), [])
+    value = api("POST", "/open", json={"page": "start"}).json()["url"].partition("#")[2]
+    r = client.post("/api/v1/auth/native/redeem", json={"code": value, "code_verifier": "x" * 43})
+    assert r.status_code in (400, 401, 422) and "token" not in r.json()
+    r = client.post("/api/v1/auth/email/verify", data={"token": value}, follow_redirects=False)
+    assert "set-cookie" not in r.headers
+    assert one(owner, "SELECT used_at FROM login_ticket WHERE token_hash = :h", h=token_hash(value))[0] is None
+
+
+# ---------------------------------------------------------------- Zugang ohne Person
+
+
+@pytest.fixture
+def anon(owner, slug):  # noqa: F811
+    doc = example("kummerkasten", slug)
+    doc["settings"].append({"key": "hinweis", "type": "text", "label": {"de": "Hinweis"}, "page": True})
+    doc["settings"].append({"key": "intern", "type": "text", "label": {"de": "Intern"}})
+    pid, _ = insert(owner, doc, [])
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO plugin_setting (plugin_id, key, value, secret_enc) VALUES
+                          (:p, 'hinweis', '"Hallo"', NULL), (:p, 'intern', '"nur Verwaltung"', NULL),
+                          (:p, 'empfaenger', NULL, 'x')"""), {"p": pid})
+    return pid
+
+
+def bearer(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_zugang_ist_fuer_alle_gleich(anon, api, slug):  # noqa: F811
+    a, b = api("GET", "/access", MIA), api("GET", "/access", TOM)
+    if a.content != b.content:  # genau über den Wechsel des Fensters
+        a, b = api("GET", "/access", MIA), api("GET", "/access", TOM)
+    assert a.content == b.content and set(a.json()) == {"token", "expires_at"}
+    assert a.headers["cache-control"] == "no-store"
+    token = a.json()["token"]
+    c = claims(token, f"plugin-anonym:{slug}")
+    assert set(c) == {"aud", "exp"} and c["exp"] % 3600 == 0 and 3600 < c["exp"] - time.time() <= 7200
+    assert set(jwt.get_unverified_header(token)) == {"alg", "typ", "kid"}
+
+
+def test_raster():
+    first = anonymous.issue("a", 7200)
+    assert anonymous.issue("a", 10799) == first and first[1].timestamp() == 14400
+    assert anonymous.issue("a", 10800)[0] != first[0] != anonymous.issue("b", 7200)[0]
+
+
+def test_zugang_nur_mit_anmeldung_und_ohne_sperre(owner, anon, api, client, slug):  # noqa: F811
+    assert client.get(f"/api/v1/plugins/{slug}/access").status_code == 401
+    assert client.get(f"/api/v1/plugins/{slug}/access", headers=bearer(anonymous.issue(slug)[0])).status_code == 401
+    assert api("GET", "/access", OLE).status_code == 200
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET app_blocked_at = now() WHERE id = :m"), {"m": OLE})
+    try:
+        assert api("GET", "/access", OLE).status_code in (401, 403)
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET app_blocked_at = NULL WHERE id = :m"), {"m": OLE})
+
+
+def test_zugang_gilt_sonst_nirgends(anon, client, slug):  # noqa: F811
+    h = bearer(anonymous.issue(slug)[0])
+    for method, path in (("GET", "/api/v1/me"), ("POST", f"/api/v1/plugins/{slug}/token"),
+                         ("GET", f"/api/v1/plugins/{slug}/consent"), ("GET", f"/api/v1/plugins/{slug}/events"),
+                         ("GET", "/api/v1/me/plugins"), ("GET", "/api/v1/integration/events")):
+        assert client.request(method, path, headers=h).status_code in (401, 422), path
+
+
+def test_mit_identitaet_kein_zugang_ohne_person(owner, api, client, slug):  # noqa: F811
+    insert(owner, example("auslagen", slug), [])
+    assert code(api("GET", "/access")) == (409, "identity_required")
+    assert client.get(f"/api/v1/plugins/{slug}/public?page=start",
+                      headers=bearer(anonymous.issue(slug)[0])).status_code == 404
+
+
+def test_oeffentliche_seite_nur_mit_zugang(owner, anon, client, web, slug):  # noqa: F811
+    url = f"/api/v1/plugins/{slug}/public?page=start"
+    good = anonymous.issue(slug)[0]
+    r = client.get(url, headers=bearer(good))
+    assert r.status_code == 200 and "set-cookie" not in r.headers
+    assert r.json() == {"slug": slug, "version": "1.0.0", "name": {"de": "Kummerkasten", "en": "Confidential contact"},
+                        "page": {"title": {"de": "Kummerkasten", "en": "Confidential contact"}, "path": "index.html"},
+                        "settings": {"hinweis": "Hallo"}}
+    header, _, signature = good.split(".")
+    other = anonymous.issue(slug, time.time() + 90_000)[0].split(".")[1]
+    refused = {"ohne": {}, "abgelaufen": bearer(anonymous.issue(slug, time.time() - 7200)[0]),
+               "fremd": bearer(anonymous.issue(f"{slug}-b")[0]), "Sitzung": web(MIA), "Unfug": bearer("x"),
+               "Token der App": bearer(token_for(MIA)), "verändert": bearer(f"{header}.{other}.{signature}")}
+    for why, h in refused.items():
+        assert code(client.get(url, headers=h)) == (401, "access_required"), why
+    with owner.begin() as c:
+        c.execute(text("UPDATE plugin SET public = true WHERE id = :p"), {"p": anon})
+    r = client.get(url)
+    assert r.status_code == 200 and anonymous.valid(slug, r.json()["access"]["token"])
+    assert "access" not in client.get(url, headers=bearer(good)).json()
+    assert client.get(f"/api/v1/plugins/{slug}/public?page=fehlt").status_code == 404
+    with owner.begin() as c:
+        c.execute(text("UPDATE plugin SET status = 'disabled' WHERE id = :p"), {"p": anon})
+    assert client.get(url, headers=bearer(good)).status_code == 404
+
+
+def snapshot(owner) -> dict[str, list[str]]:
+    """Ganzer Inhalt jeder Tabelle, die eine Person nennt, dazu Ereignisse und Audit."""
+    with owner.connect() as c:
+        tables = c.execute(text("""
+            SELECT DISTINCT table_name FROM information_schema.columns JOIN pg_class ON relname = table_name
+            WHERE table_schema = 'public' AND relkind = 'r'
+              AND (column_name IN ('member_id', 'actor_id', 'author_id') OR table_name IN ('domain_event', 'audit_log'))
+            ORDER BY 1""")).scalars().all()
+        assert {"session", "login_ticket", "plugin_consent", "plugin_subject", "plugin_session", "audit_log",
+                "domain_event"} <= set(tables)
+        return {t: sorted(c.execute(text(f'SELECT md5(x::text) FROM "{t}" x')).scalars()) for t in tables}
+
+
+def test_ohne_identitaet_bleibt_nichts_zurueck(owner, anon, api, client, web, slug):  # noqa: F811
+    web(MIA)
+    before = snapshot(owner)
+    token = api("GET", "/access").json()["token"]
+    assert client.get(f"/api/v1/plugins/{slug}/public?page=start", headers=bearer(token)).status_code == 200
+    for _ in range(2):
+        assert api("GET", "/access").status_code == 200
+    assert snapshot(owner) == before
+    # Gegenprobe: Jeder andere Aufruf schreibt die Sitzung fort, und der Vergleich merkt es
+    api("GET", "/consent")
+    assert [t for t, v in snapshot(owner).items() if v != before[t]] == ["session"]
+
+
+def test_ohne_identitaet_kein_weg_zu_einer_zeile(owner, anon, api, slug):  # noqa: F811
+    calls = [("POST", "/token", None), ("GET", "/consent", None), ("DELETE", "/consent", None),
+             ("PUT", "/consent", {"grants": [{"scope": "identity"}]}), ("POST", "/open", {"page": "start"})]
+    before = {k: v for k, v in snapshot(owner).items() if k != "session"}
+    for method, path, body in calls:
+        assert code(api(method, path, **({"json": body} if body else {}))) == (409, "identity_none"), path
+    assert {k: v for k, v in snapshot(owner).items() if k != "session"} == before
+
+
+# ---------------------------------------------------------------- Lesewege
+
+
+def span(days: int = 60) -> dict[str, str]:
+    now = datetime.now(UTC)
+    return {"from": now.isoformat(), "to": (now + timedelta(days=days)).isoformat()}
+
+
+def test_termine_sind_die_schnittmenge(owner, ctx, api, slug):  # noqa: F811
+    _, aid = insert(owner, example("auslagen", slug), ["events:read"])
+    params = span()
+    got = api("GET", "/events", params=params).json()
+    ids = {o["id"] for o in got["occurrences"]}
+    q = {"f": params["from"], "t": params["to"]}
+    plugin = set(map(str, ctx({"app.integration_id": str(aid)}).execute(
+        text("SELECT id FROM cf_integration_occurrences(:f, :t)"), q).scalars()))
+    person = set(map(str, ctx("mitglied").execute(
+        text("SELECT id FROM occurrence WHERE start_at >= :f AND start_at < :t"), q).scalars()))
+    assert got["next_cursor"] is None and ids == plugin & person and ids
+    assert person - plugin, "der Testverein braucht private Termine von Mia, sonst prüft der Vergleich nichts"
+    assert set(got["occurrences"][0]) == {
+        "id", "event_id", "title", "start_at", "end_at", "all_day", "location", "cancelled_at", "cancel_reason",
+        "rudel_ids", "capacity", "going", "maybe", "waitlist"}
+
+
+def test_termine_seitenweise(owner, api, slug, monkeypatch):  # noqa: F811
+    insert(owner, example("auslagen", slug), ["events:read"])
+    everything = [o["id"] for o in api("GET", "/events", params=span(300)).json()["occurrences"]]
+    assert len(everything) > 5
+    from clubforge.plugins import bridge
+
+    row = api("GET", "/events", params=span(300)).json()["occurrences"][2]
+
+    class Row:
+        start_at = datetime.fromisoformat(row["start_at"])
+        id = row["id"]
+
+    rest = api("GET", "/events", params={**span(300), "cursor": bridge._cursor(Row)}).json()["occurrences"]
+    assert [o["id"] for o in rest] == everything[3:]
+    for bad in ("x", "W10=", "eyJhIjoxfQ=="):
+        assert code(api("GET", "/events", params={**span(), "cursor": bad})) == (422, "invalid_query")
+    assert api("GET", "/events", params=span(500)).status_code == 422
+
+
+def test_mitglieder_suche_nennt_nur_kennungen(owner, api, slug):  # noqa: F811
+    pid, _ = insert(owner, example("auslagen", slug, scopes=["members:read"], optional_scopes=[], webhooks=[]),
+                    ["members:read"])
+    name = one(owner, "SELECT display_name FROM member WHERE id = :m", m=OLE)[0]
+    r = api("GET", "/members", params={"query": name[:6]}).json()["members"]
+    hit = next(x for x in r if x["display_name"] == name)
+    assert set(hit) == {"person", "display_name"} and str(OLE) not in json.dumps(r)
+    assert one(owner, "SELECT member_id FROM plugin_subject WHERE plugin_id = :p AND subject = :s", p=pid,
+               s=hit["person"])[0] == OLE
+    for query in ("%%", "__", "\\\\"):
+        assert api("GET", "/members", params={"query": query}).json()["members"] == [], query
+    assert api("GET", "/members", params={"query": "  "}).status_code == 422
+    assert len(api("GET", "/members", params={"query": "er", "limit": 3}).json()["members"]) == 3
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET app_blocked_at = now() WHERE id = :m"), {"m": OLE})
+    try:
+        r = api("GET", "/members", params={"query": name}).json()["members"]
+        assert name not in [x["display_name"] for x in r]
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET app_blocked_at = NULL WHERE id = :m"), {"m": OLE})
+
+
+def test_gruppen_ohne_private(owner, api, slug):  # noqa: F811
+    insert(owner, example("auslagen", slug, scopes=["groups:read"], optional_scopes=[], webhooks=[]), ["groups:read"])
+    got = {g["id"] for g in api("GET", "/groups", ADA).json()["groups"]}
+    with owner.connect() as c:
+        want = c.execute(text("SELECT id::text FROM rudel WHERE visibility <> 'private' AND archived_at IS NULL"))
+        assert got == set(want.scalars())
+
+
+def test_lesen_verlangt_das_recht(owner, api, slug):  # noqa: F811
+    insert(owner, example("auslagen", slug), [])
+    for path, params in (("/events", span()), ("/members", {"query": "ab"}), ("/groups", {})):
+        assert code(api("GET", path, params=params)) == (403, "missing_scope"), path

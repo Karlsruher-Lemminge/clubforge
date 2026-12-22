@@ -281,6 +281,9 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     out["login_tickets"] = conn.execute(text("DELETE FROM login_ticket WHERE expires_at < :t"),
                                         {"t": now - timedelta(days=1)}).rowcount
     conn.execute(text("DELETE FROM login_attempt WHERE created_at < :t"), {"t": now - timedelta(days=1)})
+    # Plugin-Seiten im System-Browser gelten eine Stunde; abgelaufene Zustimmungen fragt die App neu
+    out["plugin_sessions"] = conn.execute(text("DELETE FROM plugin_session WHERE expires_at < :t"),
+                                          {"t": now - timedelta(days=1)}).rowcount
     out["deletion_requests"] = conn.execute(text("""DELETE FROM deletion_request WHERE status <> 'open'
                                                     AND coalesce(done_at, updated_at) < :t"""),
                                             {"t": now - timedelta(days=730)}).rowcount
@@ -403,6 +406,11 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         SELECT namespace, type, key, data, created_at, updated_at FROM extension_record
         WHERE owner_type = 'member' AND owner_id = :member_id AND deleted_at IS NULL ORDER BY namespace, type, key""",
                                         **m)
+    files["plugins.json"] = _rows(conn, """
+        SELECT v.manifest->'name'->>'de' AS plugin, c.kind, c.scope AS recht, c.background AS im_hintergrund,
+               c.granted_at, c.expires_at
+        FROM plugin_consent c JOIN plugin p ON p.id = c.plugin_id LEFT JOIN plugin_version v ON v.id = p.active_version
+        WHERE c.member_id = :member_id ORDER BY p.slug, c.kind DESC, c.scope""", **m)
     files["dateien.json"] = _rows(conn, """
         SELECT f.id, f.kind, f.purpose, f.mime, f.size, f.name, f.created_at, f.purge_after,
                a.owner_type AS angehaengt_an, a.owner_id AS angehaengt_an_id
@@ -432,6 +440,7 @@ geraete.json        Sitzungen und Push-Geräte
 loeschanfragen.json Löschanfragen
 meldungen.json      eigene Meldungen (ohne den gemeldeten Inhalt), falls vorhanden
 erweiterungen.json  Daten, die Integrationen des Vereins zur eigenen Person speichern
+plugins.json        Zustimmungen zu Plugins des Vereins (was sie erfahren und im eigenen Namen tun dürfen)
 dateien.json        hochgeladene Bilder, Dateien und Strecken als Liste (Name, Art, Größe, wo angehängt),
                     ohne Inhalt: Die Dateien selbst lassen sich in der App öffnen und speichern
 
