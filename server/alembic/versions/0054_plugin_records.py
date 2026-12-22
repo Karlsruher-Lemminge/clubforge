@@ -32,7 +32,7 @@
   `null` durch Probieren einer Person zuordnen, auch nach einem Widerruf.
 - `official`: Die Person hat den Datensatz über eine Rolle oder als Admin angelegt, er zählt nie gegen ihre Grenze, auch
   wenn sie die Rolle abgibt. Nur der Trigger setzt es, beim Anlegen. Es verriete die Rolle: in keine Antwort, keinen
-  Webhook, keinen Stream.
+  Webhook, keinen Stream; nur der eigene Export nennt es.
 - Fällt der Besitzer weg, gehen seine Datensätze mit.
 
 Revision ID: 0054

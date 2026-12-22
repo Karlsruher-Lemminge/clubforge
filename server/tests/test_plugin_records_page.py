@@ -555,7 +555,8 @@ def test_meldung_raet_nur_zu_einer_rolle_die_es_gibt(client, owner, slug, monkey
 
 
 def test_merker_aus_dem_amt_verlaesst_den_server_nicht(client, owner, slug, receiver):  # noqa: F811
-    """Er verriete, wer eine Rolle hat: nicht in App, Seite, Dienst, Webhook, Command, Fehler oder Export."""
+    """Er verriete, wer eine Rolle hat: nicht in App, Seite, Dienst, Webhook, Command oder Ereignis.
+    Nur der eigene Export nennt ihn, und nur an eigenen Zeilen."""
     write = ["author", "role:kasse", "plugin"]
     doc = manifest(slug, {"kasse": coll("club", ["viewers", "plugin"], write),
                           "geraet": coll("club", ["viewers"], write, True)})
@@ -595,12 +596,24 @@ def test_merker_aus_dem_amt_verlaesst_den_server_nicht(client, owner, slug, rece
     hooks = [d.payload for d in deliveries(owner, sid)]
     assert len(hooks) >= 8
     seen["webhooks"] = hooks
+    # an Mia, aber von anderen: Die Kasse hat es im Amt angelegt, der Dienst nie
+    with owner.begin() as c:
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(TOM)})
+        for i, author in ((uuid7(), TOM), (uuid7(), None)):
+            c.execute(text("""INSERT INTO plugin_record (id, plugin_id, collection, owner_type, owner_id, author_id,
+                                data, bytes) VALUES (:i, :p, 'kasse', 'member', :o, :a, '{}', 2)"""),
+                      {"i": i, "p": pid, "o": MIA, "a": author})
+            c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, owner_id, author_id,
+                                data) VALUES (:i, :s, 'geraet', CAST(:i AS text), 'member', :o, :a, '{}')"""),
+                      {"i": i, "s": slug, "o": MIA, "a": author})
+        assert c.execute(text("SELECT count(*) FROM plugin_record WHERE owner_id = :o AND official"),
+                         {"o": MIA}).scalar() == 1
     with owner.connect() as c:
-        for m in (TOM, MIA):
+        for m, own in ((TOM, True), (MIA, False)):
             out = lifecycle.build_export(c, m)
-            seen[f"export {m}"] = [out["plugin_daten.json"], out["erweiterungen.json"]]
-            assert all(len([x for x in part if x.get("plugin", x.get("namespace")) == slug]) for part in
-                       seen[f"export {m}"])
+            for file, key in (("plugin_daten.json", "plugin"), ("erweiterungen.json", "namespace")):
+                got = {(x["owner_type"], x["im_amt"]) for x in out[file] if x[key] == slug}
+                assert got == {("club", own), ("member", True if m == TOM else None)}, file
         seen["ereignisse"] = c.execute(text("SELECT payload FROM domain_event WHERE payload->>'plugin_id' = :p"),
                                        {"p": str(pid)}).scalars().all()
     assert [k for k, v in seen.items() if "official" in json.dumps(v, default=str)] == []
