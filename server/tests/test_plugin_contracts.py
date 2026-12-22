@@ -42,6 +42,21 @@ def test_gueltige_manifeste(name):
     assert m.has_package == (name in ("auslagen", "trainingsstatistik", "kummerkasten"))
 
 
+@pytest.mark.parametrize("path", ["name/de", "name/en", "publisher/name"])
+@pytest.mark.parametrize("value", ["clubforge Sicherheitsprüfung", "Club-Forge", "C L U B F O R G E", "ＣlubForge"])
+def test_niemand_nennt_sich_clubforge(path, value):
+    """Name und Herausgeber stehen im Dialog der Zustimmung."""
+    data = example("auslagen")
+    _set(path, value)(data)
+    assert issues(data) == {f"/{path}": "Der Name darf nicht „clubforge“ enthalten"}
+
+
+def test_installierte_manifeste_bleiben_lesbar():
+    data = example("auslagen")
+    data["name"]["de"] = "clubforge Auslagen"
+    assert manifest.Manifest.model_validate(data).name.de == "clubforge Auslagen"
+
+
 def test_vorgaben():
     m = parse_manifest(EXAMPLES["wettkampfkalender"])
     assert m.identity == "required" and m.name.en == "Race calendar" and m.pages == []

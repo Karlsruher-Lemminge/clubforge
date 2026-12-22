@@ -760,6 +760,7 @@ def test_app_sieht_nur_ihre_stellen(client, owner, slug):
         r = client.get("/api/v1/plugins", headers={"Authorization": f"Bearer {token_for(who)}"})
         return next(p for p in ok(r) if p["slug"] == slug)
 
+    assert seen(MIA)["publisher"] == doc["publisher"]["name"]
     assert len(seen(TOM)["slots"]) == 2 and len(seen(MIA)["slots"]) == 1
     assert "wart" not in json.dumps(seen(MIA)["slots"]) and seen(MIA)["consent"] == []
     set_modules(owner, {"integrations": False})

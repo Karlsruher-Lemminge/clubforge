@@ -375,6 +375,7 @@
   "Die Auswahl ist leer oder zu lang": "The list of choices is empty or too long",
   "Ein Wert steht doppelt in der Auswahl": "A value appears twice in the choices",
   "Unbekanntes Format": "Unknown format",
+  "Der Name darf nicht „clubforge“ enthalten": "The name must not contain “clubforge”",
   "Der Text enthält unzulässige Zeichen": "The text contains invalid characters",
   "Dieses Recht geht nicht zusammen mit einem anderen verlangten": "This permission cannot be combined with another one requested",
   "Ein Geheimnis geht nie an das Web-Paket": "A secret is never passed to the web package",

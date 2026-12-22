@@ -11,6 +11,7 @@ Richtungszeichen tragen, Adressen nur https sein. Innerhalb von `manifest: 1` ko
 import ipaddress
 import json
 import re
+import unicodedata
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
@@ -554,6 +555,14 @@ def _no_constant(name: str) -> None:
     raise ValueError(name)  # NaN, Infinity
 
 
+def _names(m: Manifest) -> list[Issue]:
+    """Name und Herausgeber stehen in den Dialogen der App; dort soll sich niemand als clubforge ausgeben. Nicht im
+    Modell: Ein schon installiertes Manifest muss lesbar bleiben."""
+    found = {"/name/de": m.name.de, "/name/en": m.name.en or "", "/publisher/name": m.publisher.name}
+    return [Issue(path, "Der Name darf nicht „clubforge“ enthalten") for path, v in found.items()
+            if "clubforge" in "".join(c for c in unicodedata.normalize("NFKC", v).casefold() if c.isalnum())]
+
+
 def parse_manifest(raw: bytes) -> Manifest:
     """Rohdatei lesen und vollständig prüfen; wirft `ManifestError`."""
     if len(raw) > MAX_BYTES:
@@ -563,7 +572,7 @@ def parse_manifest(raw: bytes) -> Manifest:
     except (ValueError, RecursionError):
         raise ManifestError([Issue("", "Das Manifest ist kein gültiges JSON in UTF-8")]) from None
     try:
-        return Manifest.model_validate(data)
+        m = Manifest.model_validate(data)
     except ValidationError as e:
         issues: list[Issue] = []
         for err in e.errors(include_url=False, include_input=False):
@@ -574,6 +583,9 @@ def parse_manifest(raw: bytes) -> Manifest:
                        else _PYDANTIC.get(err["type"], _FALLBACK))
             issues.append(Issue("".join(f"/{str(p)[:60]}" for p in err["loc"]), message))
         raise ManifestError(issues[:50]) from None
+    if issues := _names(m):
+        raise ManifestError(issues)
+    return m
 
 
 def json_schema() -> dict:

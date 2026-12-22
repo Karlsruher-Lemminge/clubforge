@@ -14,6 +14,7 @@ export interface InstalledPlugin {
   slug: string;
   version: string;
   name: ManifestText;
+  publisher: string;
   identity: 'required' | 'none';
   scopes: string[];
   pages: PluginPage[];

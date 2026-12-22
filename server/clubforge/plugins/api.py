@@ -47,6 +47,7 @@ def installed(p: CurrentPrincipal) -> list[dict]:
             roles = registry.roles(conn, x.id, p.member_id)
             out.append({
                 "slug": x.slug, "version": x.version, "name": m.name.model_dump(exclude_none=True),
+                "publisher": m.publisher.name,
                 "identity": m.identity, "scopes": sorted(x.scopes),
                 "pages": [i.model_dump(mode="json", exclude_none=True) for i in m.pages],
                 "blocks": [i.model_dump(mode="json", exclude_none=True) for i in m.blocks],
