@@ -34,7 +34,7 @@ export async function login(page: Page, persona: Persona) {
       if (!(await name.fill(PERSONAS[persona], { timeout: 5000 }).then(() => true, () => false))) continue;
       await page.getByRole('button', { name: 'Weiter', exact: true }).click({ timeout: 5000 }).catch(() => undefined);
     } else if (await pw.isVisible().catch(() => false)) {
-      await pw.fill(process.env.CF_TEST_PASSWORD!);
+      if (!(await pw.fill(process.env.CF_TEST_PASSWORD!, { timeout: 5000 }).then(() => true, () => false))) continue;
       await page.getByRole('button', { name: 'Weiter', exact: true }).click({ timeout: 5000 }).catch(() => undefined);
     } else {
       const skip = page.getByRole('button', { name: /Überspringen|Später|Skip/i });

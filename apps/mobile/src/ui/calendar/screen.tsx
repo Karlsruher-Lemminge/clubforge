@@ -127,7 +127,7 @@ export function CalendarScreen() {
     setOpen(true);
     setMode('list');
     setOffset(0);
-    router.setParams({ filter: undefined });
+    router.replace('/kalender');
   }, [wanted, setOpen, setMode, setOffset]);
   const create = () => router.push('/termin/neu');
   const createLabel = tr('calendar.createOne', { one: E.one });
