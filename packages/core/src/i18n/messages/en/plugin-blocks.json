@@ -77,5 +77,6 @@
   "clear": "Clear",
   "pick": "Please choose",
   "loadFailed": "The entries could not be loaded. {reason}",
-  "recipient": "Your answers go to the plugin “{name}”. It can tell which entries come from the same person."
+  "recipient": "Your answers go to the plugin “{name}”. It can tell which entries come from the same person.",
+  "button": "If you press the button, the plugin “{name}” is told. It can recognize what comes from the same person."
 }
