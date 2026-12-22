@@ -2,7 +2,7 @@
  * Browser prüft e2e/plugin-sandbox. */
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ACT_COMMANDS, BridgeError, METHODS, connect, type Bridge, type Context, type MethodName, type Params, type Response, type Result } from '@clubforge/plugin-sdk';
+import { ACT_COMMANDS, BridgeError, HIDDEN, METHODS, connect, type Bridge, type Context, type MethodName, type Params, type Response, type Result } from '@clubforge/plugin-sdk';
 import fixtures from '../../plugin-sdk/fixtures/bridge.v1.json';
 import { pluginHandlers } from './handlers.ts';
 import { FRAME_ATTRIBUTES, MAX_CALLS, MAX_IN_FLIGHT, openPlugin, type Handlers, type HostOptions } from './host.ts';
@@ -63,6 +63,27 @@ afterEach(() => opened.splice(0).forEach((h) => h.close()));
 const code = (p: Promise<unknown>) => p.then(() => 'ok', (e: BridgeError) => e.code);
 const call = (b: Bridge, method: unknown, params: unknown) => b.call(method as MethodName, params as Params<MethodName>);
 const answers = Object.fromEntries(fixtures.calls.map((c) => [c.method, async () => c.result])) as unknown as Handlers;
+
+it('verbietet dieselben unsichtbaren Zeichen wie das Manifest', () => {
+  const python = readFileSync(new URL('../../../server/clubforge/plugins/manifest.py', import.meta.url), 'utf8');
+  const parts = /_HIDDEN = \(r"([^"]+)"\s+r"([^"]+)"\)/.exec(python)!;
+  expect(HIDDEN).toBe(`${parts[1]}${parts[2]}\\uDB40-\\uDB43`);
+});
+
+describe('Falsches Dokument', () => {
+  const at = (pathname: string) => {
+    const x = setup({ handlers: answers });
+    return x.connect(pathname);
+  };
+  it('die Seite eines anderen Plugins nimmt die Brücke nicht an', async () => {
+    expect(await code(at('/plugins/zweites/1.0.0/index.html'))).toBe('closed');
+    expect(await code(at('/plugins/beispiel/2.0.0/index.html'))).toBe('closed');
+  });
+  it('die eigene schon, auch unter einer Adresse außerhalb von clubforge', async () => {
+    expect(await code(at('/plugins/beispiel/1.0.0/index.html'))).toBe('ok');
+    expect(await code(at('/probe/index.html'))).toBe('ok');
+  });
+});
 
 describe('Verbindung', () => {
   it('legt den Rahmen abgeschottet an, gleich den Vorgaben des Servers', () => {

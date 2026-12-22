@@ -58,6 +58,12 @@ const uuid = s.string(36, { min: 36, pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-
 const slug = s.string(40, { min: 1, pattern: '^[a-z][a-z0-9_-]*$' });
 const iso = s.string(35, { min: 20, pattern: '^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$' });
 const cursor = s.string(500, { min: 1 });
+/** Steuer- und Richtungszeichen, Umbrüche und Unsichtbares, für eine Zeichenklasse: Was die App anzeigt, sähe sonst aus
+ * wie von ihr selbst. Gleich `_HIDDEN` in server/clubforge/plugins/manifest.py; am Ende die Tag-Zeichen als Ersatzpaare. */
+export const HIDDEN =
+  '\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F' +
+  '\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB' +
+  '\\uDB40-\\uDB43';
 const color = s.string(9, { min: 4, pattern: '^#[0-9a-fA-F]{3,8}$' });
 const ownerType = s.oneOf(['club', 'rudel', 'event', 'occurrence', 'member']);
 
@@ -253,11 +259,12 @@ export const METHODS = {
     scope: (p) => `act:${p.command}`,
     interactive: true,
   }),
-  'ui.toast': method(s.object({ text: s.string(200, { min: 1 }) }, { kind: s.oneOf(['info', 'success', 'error']) }), none, { anonymous: true }),
+  'ui.toast': method(s.object({ text: s.string(200, { min: 1, pattern: `^[^${HIDDEN}]*$` }) }, { kind: s.oneOf(['info', 'success', 'error']) }), none, { anonymous: true }),
   'ui.resize': method(s.object({ height: s.integer(0, 20_000) }), none, { anonymous: true }),
   'ui.navigate': method(s.object({ path: s.string(200, { min: 1, pattern: APP_PATH }) }), none, { anonymous: true }),
-  // Die App zeigt das vollständige Ziel und fragt nach: die Adresse könnte Daten tragen
-  'ui.openExternal': method(s.object({ url: s.string(500, { min: 10, pattern: '^https://[A-Za-z0-9.-]+(:\\d+)?([/?#][^\\s]*)?$' }) }), none, {
+  // Die App zeigt das vollständige Ziel und fragt nach: die Adresse könnte Daten tragen. Nie die eigene Adresse des
+  // Vereins (`invalid_params`); Seiten der App öffnet `ui.navigate`
+  'ui.openExternal': method(s.object({ url: s.string(500, { min: 10, pattern: `^https://[A-Za-z0-9.-]+(:\\d+)?([/?#][^\\s${HIDDEN}]*)?$` }) }), none, {
     anonymous: true,
     interactive: true,
   }),
