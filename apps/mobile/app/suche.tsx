@@ -30,7 +30,6 @@ import {
   type SearchFilters,
   searchWords,
   setCommitment,
-  snippetOf,
   statusLabel,
   type Suggestion,
   suggest,
