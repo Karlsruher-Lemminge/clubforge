@@ -1,0 +1,208 @@
+"""Anwesenheit (F-RSVP-06, Modul `attendance`): Verantwortliche und Vereins-Admins haken ab, wer beim Termin war.
+
+- `attendance`: je Einzeltermin und Person höchstens eine Zeile, ID `stable('attendance', occurrence_id, member_id)`.
+  Nicht an der Zusage: Zusagen liegen auf den Geräten aller, die den Termin sehen, und es kommen auch Personen ohne
+  Zusage. `marked_at` ist der Zeitpunkt der Erfassung auf dem Gerät (vom Server begrenzt), `received_at` der Eingang
+  beim Server; `received_at` bleibt auf dem Server.
+- Lesen: die Person selbst, Verantwortliche des Termins (Event oder abweichend am Einzeltermin) und Vereins-Admins.
+  Die RLS rechnet das selbst aus (`cf_my_attendance_occurrence_ids`), der Sync liest `aud_members`: Verantwortliche und
+  aktive Vereins-Admins, ein Bucket je Person. Trigger ziehen die Spalte nach, wenn sich Verantwortliche, Admin-Recht,
+  Event oder Sync-Fenster ändern. Bewusst eigene Trigger statt einer Änderung an `cf_refresh_occurrence_audience`.
+- `attendance_total`: Zahl je Termin für Einträge, die es nicht mehr gibt (Aufbewahrungsfrist, Anonymisierung). Nicht in
+  der Publication und nicht in `occurrence_stats`: Das ginge an alle, die den Termin sehen.
+- Ein Einzeltermin mit Anwesenheit wird nicht gelöscht (kein Kaskadieren); `cf_occurrence_has_attendance` sagt es auch
+  Personen, die die Einträge nicht lesen dürfen.
+
+Revision ID: 0051
+"""
+
+from alembic import op
+
+revision = "0051"
+down_revision = "0047"
+
+SCHEMA = """
+CREATE TABLE attendance (
+  id uuid PRIMARY KEY,
+  occurrence_id uuid NOT NULL REFERENCES occurrence(id),
+  member_id uuid NOT NULL REFERENCES member(id),
+  present boolean NOT NULL,
+  set_by uuid REFERENCES member(id),
+  marked_at timestamptz NOT NULL,
+  received_at timestamptz NOT NULL DEFAULT now(),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  aud_members jsonb NOT NULL DEFAULT '[]',
+  in_window boolean NOT NULL DEFAULT true,
+  UNIQUE (occurrence_id, member_id)
+);
+CREATE INDEX ON attendance (member_id);
+
+CREATE TABLE attendance_total (
+  id uuid PRIMARY KEY REFERENCES occurrence(id),
+  present int NOT NULL DEFAULT 0 CHECK (present >= 0),
+  absent int NOT NULL DEFAULT 0 CHECK (absent >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+REVOKE ALL ON attendance_total FROM cf_api, cf_powersync;
+GRANT SELECT ON attendance_total TO cf_api;
+"""
+
+FUNCTIONS = """
+-- RLS: Termine, für die ich verantwortlich bin (Event oder abweichend am Einzeltermin, F-EVT-08)
+CREATE FUNCTION cf_my_attendance_occurrence_ids() RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT o.id FROM event_responsible r JOIN event e ON e.id = r.event_id JOIN occurrence o ON o.event_id = e.id
+        WHERE r.member_id = cf_member() AND e.deleted_at IS NULL
+  UNION SELECT r.occurrence_id FROM occurrence_responsible r JOIN occurrence o ON o.id = r.occurrence_id
+        JOIN event e ON e.id = o.event_id WHERE r.member_id = cf_member() AND e.deleted_at IS NULL
+$$;
+
+CREATE FUNCTION cf_occurrence_has_attendance(o uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT EXISTS (SELECT 1 FROM attendance WHERE occurrence_id = o)
+      OR EXISTS (SELECT 1 FROM attendance_total WHERE id = o)
+$$;
+
+-- Wer die Einträge anderer bekommt: Verantwortliche (nicht bei gelöschtem Event) und aktive Vereins-Admins
+CREATE FUNCTION cf_attendance_audience(o uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT cf_json_ids(
+    ARRAY(SELECT r.member_id::text FROM occurrence x JOIN event e ON e.id = x.event_id
+          JOIN event_responsible r ON r.event_id = e.id WHERE x.id = o AND e.deleted_at IS NULL)
+    || ARRAY(SELECT r.member_id::text FROM occurrence x JOIN event e ON e.id = x.event_id
+             JOIN occurrence_responsible r ON r.occurrence_id = x.id WHERE x.id = o AND e.deleted_at IS NULL)
+    || ARRAY(SELECT id::text FROM member WHERE is_club_admin AND status = 'active'))
+$$;
+
+-- schreibt nur geänderte Zeilen (sonst unnötige Replikation)
+CREATE FUNCTION cf_refresh_attendance(o uuid) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  UPDATE attendance a SET aud_members = x.aud, in_window = x.in_window
+  FROM (SELECT cf_attendance_audience(o) AS aud, in_window FROM occurrence WHERE id = o) x
+  WHERE a.occurrence_id = o AND (a.aud_members, a.in_window) IS DISTINCT FROM (x.aud, x.in_window)
+$$;
+
+CREATE FUNCTION cf_trg_attendance_insert() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  NEW.aud_members := cf_attendance_audience(NEW.occurrence_id);
+  NEW.in_window := (SELECT in_window FROM occurrence WHERE id = NEW.occurrence_id);
+  RETURN NEW;
+END
+$$;
+
+CREATE FUNCTION cf_trg_attendance_occurrence() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$ BEGIN PERFORM cf_refresh_attendance(NEW.id); RETURN NULL; END $$;
+
+CREATE FUNCTION cf_trg_attendance_event() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  PERFORM cf_refresh_attendance(o.id) FROM occurrence o
+  WHERE o.event_id = NEW.id AND EXISTS (SELECT 1 FROM attendance a WHERE a.occurrence_id = o.id);
+  RETURN NULL;
+END
+$$;
+
+CREATE FUNCTION cf_trg_attendance_event_responsible() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE events uuid[];
+BEGIN
+  events := ARRAY[CASE WHEN TG_OP <> 'INSERT' THEN OLD.event_id END, CASE WHEN TG_OP <> 'DELETE' THEN NEW.event_id END];
+  PERFORM cf_refresh_attendance(o.id) FROM occurrence o
+  WHERE o.event_id = ANY (events) AND EXISTS (SELECT 1 FROM attendance a WHERE a.occurrence_id = o.id);
+  RETURN NULL;
+END
+$$;
+
+CREATE FUNCTION cf_trg_attendance_occurrence_responsible() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  IF TG_OP <> 'INSERT' THEN PERFORM cf_refresh_attendance(OLD.occurrence_id); END IF;
+  IF TG_OP <> 'DELETE' THEN PERFORM cf_refresh_attendance(NEW.occurrence_id); END IF;
+  RETURN NULL;
+END
+$$;
+
+-- Vereins-Admin geworden, abgegeben oder ausgetreten: alle Einträge (selten, höchstens die Termine von 24 Monaten)
+CREATE FUNCTION cf_trg_attendance_admin() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  PERFORM cf_refresh_attendance(o) FROM (SELECT DISTINCT occurrence_id AS o FROM attendance) x;
+  RETURN NULL;
+END
+$$;
+
+REVOKE ALL ON FUNCTION cf_my_attendance_occurrence_ids(), cf_occurrence_has_attendance(uuid),
+  cf_attendance_audience(uuid), cf_refresh_attendance(uuid), cf_trg_attendance_insert(), cf_trg_attendance_occurrence(),
+  cf_trg_attendance_event(), cf_trg_attendance_event_responsible(), cf_trg_attendance_occurrence_responsible(),
+  cf_trg_attendance_admin() FROM PUBLIC, cf_api, cf_worker;
+GRANT EXECUTE ON FUNCTION cf_my_attendance_occurrence_ids() TO cf_api;
+-- auch der Worker: Er gleicht Serien ab (events.existing)
+GRANT EXECUTE ON FUNCTION cf_occurrence_has_attendance(uuid) TO cf_api, cf_worker;
+
+CREATE TRIGGER attendance_audience BEFORE INSERT ON attendance
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_attendance_insert();
+CREATE TRIGGER occurrence_attendance AFTER UPDATE OF event_id, in_window ON occurrence
+  FOR EACH ROW WHEN ((OLD.event_id, OLD.in_window) IS DISTINCT FROM (NEW.event_id, NEW.in_window))
+  EXECUTE FUNCTION cf_trg_attendance_occurrence();
+CREATE TRIGGER event_attendance AFTER UPDATE OF deleted_at ON event
+  FOR EACH ROW WHEN ((OLD.deleted_at IS NULL) <> (NEW.deleted_at IS NULL)) EXECUTE FUNCTION cf_trg_attendance_event();
+CREATE TRIGGER event_responsible_attendance AFTER INSERT OR UPDATE OR DELETE ON event_responsible
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_attendance_event_responsible();
+CREATE TRIGGER occurrence_responsible_attendance AFTER INSERT OR UPDATE OR DELETE ON occurrence_responsible
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_attendance_occurrence_responsible();
+CREATE TRIGGER member_attendance_admin AFTER UPDATE OF is_club_admin, status ON member
+  FOR EACH ROW WHEN ((OLD.is_club_admin AND OLD.status = 'active')
+                     IS DISTINCT FROM (NEW.is_club_admin AND NEW.status = 'active'))
+  EXECUTE FUNCTION cf_trg_attendance_admin();
+CREATE TRIGGER member_attendance_new_admin AFTER INSERT ON member
+  FOR EACH ROW WHEN (NEW.is_club_admin AND NEW.status = 'active') EXECUTE FUNCTION cf_trg_attendance_admin();
+"""
+
+MINE = "occurrence_id = ANY (ARRAY(SELECT cf_my_attendance_occurrence_ids()))"
+MANAGE = f"(SELECT cf_is_club_admin()) OR {MINE}"
+
+RLS = f"""
+ALTER TABLE attendance ENABLE ROW LEVEL SECURITY;
+CREATE POLICY attendance_select ON attendance FOR SELECT TO cf_api USING (member_id = cf_member() OR {MANAGE});
+CREATE POLICY attendance_insert ON attendance FOR INSERT TO cf_api WITH CHECK ({MANAGE});
+CREATE POLICY attendance_update ON attendance FOR UPDATE TO cf_api USING ({MANAGE}) WITH CHECK ({MANAGE});
+CREATE POLICY attendance_delete ON attendance FOR DELETE TO cf_api USING ({MANAGE});
+ALTER TABLE attendance_total ENABLE ROW LEVEL SECURITY;
+CREATE POLICY attendance_total_select ON attendance_total FOR SELECT TO cf_api
+  USING ({MANAGE.replace("occurrence_id =", "id =")});
+ALTER PUBLICATION powersync ADD TABLE attendance;
+"""
+
+
+def upgrade() -> None:
+    op.execute(SCHEMA)
+    op.execute(FUNCTIONS)
+    op.execute(RLS)
+
+
+def downgrade() -> None:
+    op.execute("""
+DROP TRIGGER member_attendance_new_admin ON member;
+DROP TRIGGER member_attendance_admin ON member;
+DROP TRIGGER occurrence_responsible_attendance ON occurrence_responsible;
+DROP TRIGGER event_responsible_attendance ON event_responsible;
+DROP TRIGGER event_attendance ON event;
+DROP TRIGGER occurrence_attendance ON occurrence;
+DROP TABLE attendance_total, attendance;
+DROP FUNCTION cf_trg_attendance_admin(), cf_trg_attendance_occurrence_responsible(),
+  cf_trg_attendance_event_responsible(), cf_trg_attendance_event(), cf_trg_attendance_occurrence(),
+  cf_trg_attendance_insert(), cf_refresh_attendance(uuid), cf_attendance_audience(uuid),
+  cf_occurrence_has_attendance(uuid), cf_my_attendance_occurrence_ids();
+""")

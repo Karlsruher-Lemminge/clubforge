@@ -46,6 +46,8 @@ streams:
       - SELECT id, occurrence_id, commitment_id, host_member_id, pos, name, note, created_at, updated_at FROM commitment_guest WHERE host_member_id = auth.user_id() AND auth.user_id() IN me_ok
       # eigene Umfrage-Stimmen (F-POLL), auch anonyme; die anderer kommen mit der Unterhaltung
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      # eigene Anwesenheit (F-RSVP-06, Migration 0051), auch außerhalb des Fensters
+      - SELECT id, occurrence_id, member_id, present, set_by, marked_at, created_at, updated_at FROM attendance WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       # Moderation (F-CHAT-08, Migration 0021): eigene Meldungen mit Ergebnis, ohne Entscheidungsdetails und ohne Kopie des
       # Inhalts; eigene nicht aufgehobene Sanktionen; Bestätigung der Verhaltensregeln
       - SELECT id, target_type, target_id, reporter_id, reason, status, outcome, created_at, decided_at, updated_at FROM report WHERE reporter_id = auth.user_id() AND auth.user_id() IN me_ok
@@ -228,6 +230,8 @@ streams:
       # Anhänge und Strecken (siehe events_club)
       - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
       - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
+      # Anwesenheit (F-RSVP-06, Migration 0051): aud_members sind hier nur Verantwortliche und Vereins-Admins
+      - SELECT id, occurrence_id, member_id, present, set_by, marked_at, created_at, updated_at FROM attendance WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
 
   # Eigene Zusage, Fahrt oder Mitfahrt: auch außerhalb des Fensters (F-EVT-07 AK3, Migration 0019)
   events_committed:
