@@ -14,7 +14,7 @@ alle anderen über `events_personal` (Bucket je Person, kein neuer). Gelöschte 
 
 ## Global Constraints
 
-- Migration `0051_attendance.py`, `revision = "0051"`, `down_revision = "0047"`. Keine geteilte Funktion ersetzen (parallele Stränge).
+- Migration `0051_attendance.py`, `revision = "0051"`, `down_revision = "0058"`. Keine geteilte Funktion ersetzen (parallele Stränge).
 - Modul standardmäßig aus. Keine Benachrichtigung, keine Rangliste, kein Domänenereignis.
 - Jede Stream-Abfrage endet auf `auth.user_id() IN me_ok`, kein `OR`, keine `aud_*`-Spalte auf dem Gerät.
 - `VERSION`, `CHANGELOG.md`, `apps/mobile/app/index.tsx`, `ui/shell.tsx` (Navigation) bleiben unberührt. Kataloge: Präfix `attendance`.
@@ -96,7 +96,7 @@ alle anderen über `events_personal` (Bucket je Person, kein neuer). Gelöschte 
 
 ### Task 5: Oberfläche und E2E
 
-**Files:** Create `apps/mobile/src/ui/attendance.tsx`, `e2e/tests/51-anwesenheit.spec.ts` (nächste freie Nummer); Modify `apps/mobile/app/termin/[id].tsx`,
+**Files:** Create `apps/mobile/src/ui/attendance.tsx`, `e2e/tests/55-anwesenheit.spec.ts` (nächste freie Nummer); Modify `apps/mobile/app/termin/[id].tsx`,
 `src/data.ts`, `src/archive.ts`, `ui/archived-occurrence.tsx`, `seed.py` (E2E-Termin)
 
 - [ ] Abschnitt „Anwesenheit“ für Verantwortliche und Admins, direkt unter dem Überblick, solange das Fenster offen ist (danach nur lesen): Zeile je Person

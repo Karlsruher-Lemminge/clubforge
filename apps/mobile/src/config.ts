@@ -1,3 +1,4 @@
+import { httpsUrl } from '@clubforge/core';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
@@ -23,11 +24,20 @@ export const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
 /** Commit-Kurz-ID des Builds (CI setzt EXPO_PUBLIC_BUILD); leer bei lokalen Builds. */
 export const APP_BUILD = process.env.EXPO_PUBLIC_BUILD || '';
 
-/**
- * Adressen für „Über die App“. Solange das Repository privat ist, bleibt `SOURCE_URL` leer; die Seite zeigt dann
- * „Quelltext wird mit dem Pilot veröffentlicht“. Zum Einschalten hier die Adresse eintragen (oder EXPO_PUBLIC_SOURCE_URL).
- */
+/** Quelltext in „Über die App“; ohne EXPO_PUBLIC_SOURCE_URL fehlt der Knopf. */
 export const SOURCE_URL = process.env.EXPO_PUBLIC_SOURCE_URL || '';
+/**
+ * Seiten des Herausgebers der App (nicht des Vereins), Pflicht im Store-Build (app.config.ts). Fehlende lässt die App weg.
+ */
+export const PUBLISHER = {
+  privacy: httpsUrl(process.env.EXPO_PUBLIC_PRIVACY_URL),
+  support: httpsUrl(process.env.EXPO_PUBLIC_SUPPORT_URL),
+  terms: httpsUrl(process.env.EXPO_PUBLIC_TERMS_URL),
+};
+/** Bedingungen, denen vor der ersten Anmeldung zugestimmt wird: nur in den Handy-Apps, `null` heißt keine Abfrage. */
+export const TERMS_TO_ACCEPT = Platform.OS === 'web' ? null : PUBLISHER.terms;
+/** Host der Demo-Instanz für „Demo ansehen“ auf dem ersten Bildschirm; leer: kein Knopf. */
+export const DEMO_HOST = process.env.EXPO_PUBLIC_DEMO_HOST || '';
 export const PROJECT_URL = 'https://karlsruher-lemminge.github.io/clubforge-site/';
 export const LICENSE_NAME = 'AGPL-3.0-or-later';
 

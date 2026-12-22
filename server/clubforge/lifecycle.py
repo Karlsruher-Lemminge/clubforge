@@ -358,7 +358,7 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         WHERE a.member_id = :member_id ORDER BY o.start_at""", **m)
     files["nachrichten.json"] = _rows(conn, """
         SELECT msg.id, msg.conversation_id, c.kind AS unterhaltung, msg.body, msg.reply_to_id,
-               msg.created_at, msg.edited_at, msg.deleted_at,
+               msg.created_at, msg.edited_at, msg.deleted_at, msg.link_preview AS linkvorschau,
                (SELECT coalesce(json_agg(json_build_object('text', e.old_body, 'bis', e.at) ORDER BY e.at), '[]')
                 FROM message_edit e WHERE e.message_id = msg.id) AS fruehere_fassungen
         FROM message msg JOIN conversation c ON c.id = msg.conversation_id

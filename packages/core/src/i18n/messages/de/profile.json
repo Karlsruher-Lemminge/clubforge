@@ -150,9 +150,10 @@
     "licenseTitle": "Lizenz und Quelltext",
     "license": "clubforge ist freie Software unter der {license}. Wer einen Server betreibt, darf ihn anpassen und muss den Quelltext seiner Fassung bereitstellen.",
     "source": "Quelltext ansehen",
-    "sourceSoon": "Quelltext wird mit dem Pilot veröffentlicht.",
     "site": "Projektwebseite",
-    "poweredBy": "Läuft mit clubforge."
+    "poweredBy": "Läuft mit clubforge.",
+    "legalTitle": "Rechtliches und Hilfe zur App",
+    "legalBody": "Diese Seiten kommen vom Herausgeber der App. Für die Daten im Verein ist dein Verein verantwortlich."
   },
   "devices": {
     "title": "Geräte",
@@ -181,7 +182,17 @@
     "installSafari": "In Safari im Menü „Ablage“ auf „Zum Dock hinzufügen …“ klicken. Die App öffnet sich dann in einem eigenen Fenster, startet auch ohne Netz und kann Push-Benachrichtigungen empfangen.",
     "thisApp": "Diese Desktop-App",
     "autostart": "Mit dem System starten",
-    "autostartHelp": "Mitteilungen kommen nur, solange clubforge läuft. Nach dem Schließen des Fensters läuft die App im Hintergrund weiter; beenden geht über das Symbol in der Menüleiste bzw. Taskleiste."
+    "autostartHelp": "Mitteilungen kommen nur, solange clubforge läuft. Nach dem Schließen des Fensters läuft die App im Hintergrund weiter; beenden geht über das Symbol in der Menüleiste bzw. Taskleiste.",
+    "app": {
+      "on": "Push ist auf diesem Gerät eingeschaltet.",
+      "off": "Push ist auf diesem Gerät aus.",
+      "denied": "Mitteilungen sind für diese App nicht erlaubt. Erlaube sie in den Einstellungen des Systems und schalte Push danach hier ein.",
+      "enable": "Push auf diesem Gerät einschalten",
+      "disable": "Push auf diesem Gerät ausschalten",
+      "openHint": "Push auf diesem Gerät einschalten und deine Geräte verwalten.",
+      "listHint": "Sehen, welche Geräte Push-Benachrichtigungen bekommen.",
+      "listSubtitle": "Diese Geräte bekommen Push-Benachrichtigungen. Mail und Glocke stellst du unter Benachrichtigungen ein."
+    }
   },
   "export": {
     "title": "Meine Daten",

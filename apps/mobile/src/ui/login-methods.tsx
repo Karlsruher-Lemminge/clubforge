@@ -9,6 +9,7 @@ import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import type { AuthClient } from '../auth/types';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
+import { TermsConsent, useTermsConsent } from './publisher';
 import { type IconType, KeyRound, Mail } from './icons';
 import { Button, Text } from './kit';
 import { RADIUS, useTheme } from './theme';
@@ -57,6 +58,8 @@ export function LoginMethods({
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const terms = useTermsConsent();
+  const locked = busy || !terms.accepted;
   const tokenRef = useRef(onToken);
   tokenRef.current = onToken;
   const errorRef = useRef(onError);
@@ -93,9 +96,13 @@ export function LoginMethods({
   const muted = onNavy ? t.mutedOnNavy : t.muted;
   const linkStyle = [styles.link, { color: fg }];
 
+  // Nicht mehr beim Code: Wer ihn hat, hat vor dem Senden zugestimmt
+  const consent = terms.url ? <TermsConsent terms={terms} fg={fg} muted={muted} /> : null;
+
   if (phase === 'choose') {
     return (
       <View style={styles.list}>
+        {consent}
         {methods.map((m, i) => (
           <Button
             key={m.id}
@@ -105,7 +112,7 @@ export function LoginMethods({
             kind={i === 0 ? 'primary' : 'secondary'}
             color={i === 0 ? accent : undefined}
             onNavy={i === 0 ? undefined : onNavy}
-            disabled={busy}
+            disabled={locked}
             style={{ minHeight: i === 0 ? 56 : 48 }}
             onPress={() =>
               m.type === 'email'
@@ -146,6 +153,7 @@ export function LoginMethods({
 
   if (phase === 'email') {
     const send = () =>
+      terms.accepted && // auch die Eingabetaste
       void run(async () => {
         await auth.startEmail(email.trim());
         setCode('');
@@ -153,13 +161,14 @@ export function LoginMethods({
       });
     return (
       <View style={styles.list}>
+        {consent}
         {input({ value: email, onChange: setEmail, testID: 'login-email-input', label: tr('auth.login.emailLabel'), onSubmit: send })}
         <Button
           testID="login-email-send"
           label={busy ? tr('auth.login.emailSending') : tr('auth.login.emailSend')}
           icon={Mail}
           color={accent}
-          disabled={busy || !email.includes('@')}
+          disabled={locked || !email.includes('@')}
           style={{ minHeight: 52 }}
           onPress={send}
         />

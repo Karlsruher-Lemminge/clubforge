@@ -31,7 +31,11 @@ from .ids import uuid7
 router = APIRouter(prefix="/api/v1/auth")
 log = logging.getLogger(__name__)
 
-SESSION_COOKIE = "cf_session"  # eigener Name, Zitadel nutzt denselben Host (anderer Port)
+# `__Host-`: Der Browser nimmt das Cookie nur mit Secure, Path=/ und ohne Domain an. Ein Geschwister-Host (anderer
+# Dienst des Vereins unter derselben Domain) kann es damit nicht setzen und niemandem eine Sitzung unterschieben.
+SESSION_COOKIE = "__Host-cf_session"
+# Name bis 0.7. 0.8 liest es und schreibt es um, 0.9 nimmt es nicht mehr an; bis dahin gilt der Schutz nur halb.
+LEGACY_SESSION_COOKIE = "cf_session"
 OIDC_COOKIE = "cf_oidc"
 IDT_COOKIE = "cf_idt"  # `<weg>|<ID-Token>` als id_token_hint fürs Abmelden beim Anbieter (nur Web, HttpOnly)
 
@@ -137,6 +141,25 @@ def _load_session(raw: str, rotate: bool) -> tuple[Principal, str | None]:
     return principal, new_raw
 
 
+def session_cookie(request: Request) -> str | None:
+    """Sitzung aus dem Cookie. Das alte zählt nur, wenn es das neue nicht gibt: auch neben einem ungültigen neuen nicht,
+    sonst ließe sich über den alten Namen weiter eine Sitzung unterschieben."""
+    raw = request.cookies.get(SESSION_COOKIE)
+    return raw if raw is not None else request.cookies.get(LEGACY_SESSION_COOKIE)
+
+
+def set_session_cookie(resp: Response, raw: str) -> None:
+    resp.set_cookie(SESSION_COOKIE, raw, max_age=settings.session_max_days * 86400, httponly=True, secure=True,
+                    samesite="lax", path="/")
+    resp.delete_cookie(LEGACY_SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+
+
+def clear_session_cookies(resp: Response) -> None:
+    """Auch das Löschen braucht Secure: Ohne verwirft der Browser die Zeile für `__Host-` still, das Cookie bliebe."""
+    for name in (SESSION_COOKIE, LEGACY_SESSION_COOKIE):
+        resp.delete_cookie(name, path="/", secure=True, httponly=True, samesite="lax")
+
+
 def session_active(sid: UUID) -> bool:
     with tx() as conn:
         return bool(conn.execute(
@@ -183,7 +206,7 @@ def current(request: Request, authorization: Annotated[str | None, Header()] = N
     Header X-CF-CSRF, den ein fremder Ursprung ohne CORS nicht setzen kann."""
     if authorization and authorization.lower().startswith("bearer "):
         return verify_access_token(authorization[7:])
-    raw = request.cookies.get(SESSION_COOKIE)
+    raw = session_cookie(request)
     if raw:
         if request.method not in ("GET", "HEAD") and x_cf_csrf != "1":
             raise Problem(403, "csrf")
@@ -216,12 +239,15 @@ class TokenOut(BaseModel):
 
 
 @router.get("/token")
-def token(request: Request, authorization: Annotated[str | None, Header()] = None) -> TokenOut:
+def token(request: Request, response: Response, authorization: Annotated[str | None, Header()] = None) -> TokenOut:
     """Access-Token für die Web-App, nur über das Sitzungs-Cookie. Mit einem Bearer-Token ließe sich sonst aus einem
-    abgegriffenen Access-Token eine endlose Kette neuer machen (die App erneuert über /refresh)."""
+    abgegriffenen Access-Token eine endlose Kette neuer machen (die App erneuert über /refresh). Weil das Web hier bei
+    jedem Start vorbeikommt, bekommt ein Browser mit dem alten Cookie an dieser Stelle das neue."""
     if authorization and authorization.lower().startswith("bearer "):
         raise Problem(403, "cookie_required", "Neue Zugangstoken gibt es nur mit der Sitzung im Browser")
     p = current(request, authorization=None, x_cf_csrf=None)
+    if SESSION_COOKIE not in request.cookies:
+        set_session_cookie(response, request.cookies[LEGACY_SESSION_COOKIE])
     t, exp = issue_access_token(p)
     return TokenOut(token=t, expires_at=exp, member_id=str(p.member_id), endpoint=settings.sync_url)
 
@@ -252,6 +278,6 @@ def logout(request: Request, p: CurrentPrincipal) -> Response:
 
     url = end_session_url(request.cookies.get(IDT_COOKIE))
     resp = JSONResponse({"end_session_url": url}) if url else Response(status_code=204)
-    resp.delete_cookie(SESSION_COOKIE, path="/")
+    clear_session_cookies(resp)
     resp.delete_cookie(IDT_COOKIE, path="/api/v1/auth")
     return resp

@@ -163,6 +163,11 @@
         "help": "Termine in die Google-Kalender des Vereins übertragen. Ausschalten lässt Übertragenes in Google stehen, vorher „Alles aus Google entfernen“",
         "off": "Was schon übertragen ist, bleibt in Google stehen."
       },
+      "link_previews": {
+        "label": "Linkvorschau",
+        "help": "Titel und Bild zu Links im Chat. Dafür ruft der Vereinsserver die verlinkte Seite ab, auch aus Direktnachrichten; die Seite erfährt so, dass jemand im Verein sie teilt, aber nicht wer (standardmäßig aus)",
+        "off": "Für neue Links entstehen keine Vorschauen. Vorhandene bleiben."
+      },
       "attendance": {
         "label": "Anwesenheit",
         "help": "Verantwortliche haken ab, wer beim Termin war. Sehen können das nur sie, Vereins-Admins und die Person selbst",
@@ -1060,7 +1065,8 @@
       "title": "Link per Mail",
       "noSmtp": "Ohne Mailversand (SMTP) bekommt niemand einen Link. Die Technik richtet ihn in der Umgebung des Servers ein.",
       "sources": "Diese Adressen bekommen einen Link",
-      "sourcesHelp": "Adressen aus der Mitgliederquelle. Eine Adresse, die zu mehreren Mitgliedern gehört, bekommt nie einen Link."
+      "sourcesHelp": "Adressen aus der Mitgliederquelle. Eine Adresse, die zu mehreren Mitgliedern gehört, bekommt nie einen Link.",
+      "required": "Google oder Microsoft ist aktiv. Dann muss es auch den Link per Mail geben, für alle ohne ein solches Konto."
     },
     "source": {
       "primary": "Hauptadresse",
