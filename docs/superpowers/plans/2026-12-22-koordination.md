@@ -14,10 +14,12 @@ Gilt für alle Stränge. Entwürfe: [Push, Diagnose, Store](../specs/2026-12-22-
 | S2 Nutzerinhalte | `feat/inhalte` | Push § 4.3 | `0049_inhalte` | `inhalte` |
 | S3 App-Konto | `feat/konto` | Push § 4.4 | `0050_app_konto` | `konto` |
 | A Anwesenheit | `feat/anwesenheit` | Push § 5 | `0051_attendance` | `anwesenheit` |
+| F Startseite und Navigation | `feat/startseite` | Startseite, Schritte 1 bis 3 und 5 | – | `startseite` |
+| F4 Termin neben der Liste, Schnellsuche | `feat/schnellsuche`, ab F Schritt 1 | Startseite, Schritt 4 | – | – |
 | W0 Plugin-Verträge | `feat/plugin0` | Plugin § 12 Welle 0 | – | – |
 
 Basis ist `feat/0.8`. Dorthin führt nur die Koordination zusammen. Plugin-Welle 1 bis 4 werden nach der Prüfung von W0 geplant, „Layout und
-Stellen“ erst nach Freigabe des Entwurfs zur neuen Startseite und Navigation.
+Stellen“ setzt Strang F voraus. Trainings-Plugin (OpenAthlete, intervals.icu) ist zurückgestellt.
 
 ## Regeln
 
@@ -27,7 +29,7 @@ Stellen“ erst nach Freigabe des Entwurfs zur neuen Startseite und Navigation.
 3. **Geteilte Dateien** (`sync-config.yaml`, `commands.py`, `authz.py`, `club_config.py`, i18n-Kataloge, `schema.ts`, `test_contract.py`): nur eigene
    Zeilen ergänzen, nichts umsortieren oder umformatieren. Schlüssel in Katalogen tragen einen eigenen Präfix.
 4. **Nicht anfassen:** `VERSION`, `CHANGELOG.md` (Text im Abschlussbericht liefern), `apps/mobile/app/index.tsx` und die Navigation in
-   `ui/shell.tsx` (eigener Entwurf in Arbeit).
+   `ui/shell.tsx` (gehören Strang F).
 5. `app.config.ts` gehört S1. P2 schreibt sein Config-Plugin in eigene Dateien und trägt es erst ein, wenn S1 seinen Commit dazu gemacht hat
    (`git log feat/store -- apps/mobile/app.config.ts`), nach `git merge feat/store`.
 6. **Test-Stack:** Befehle nur über `~/.clubforge-local/slot <stack> <befehl…>`. Höchstens zwei laufen gleichzeitig, das Skript wartet auf einen
