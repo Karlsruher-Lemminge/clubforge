@@ -353,6 +353,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   `error.message`, Hosts, IDs oder freie Texte, auch nicht über neue Feldarten. Neue Route, neuer Command oder neuer
   `Problem`-Code: Eintrag in `ROUTES`, `COMMANDS`, `ERROR_CODES` (Test bzw. `satisfies` meldet Fehlendes). `console` im
   Client ist nur für die Entwicklung, die Desktop-Hülle bekommt nichts mehr davon.
+- Das Protokoll gehört Verein und Mitglied (`diag.setOwner` in `session.tsx`): Jeder Wechsel, auch eine beendete Sitzung,
+  löscht Einträge, Absturz und ausführlichen Modus. Neue Wege in eine oder aus einer Sitzung rufen es zuerst auf.
 - Bericht (`problem-report.ts`): Anzeige (`reportRows`) und Nutzlast sind dasselbe Objekt. Ein neues Feld braucht eine
   Beschriftung (`diag.field.…`) und einen Platz im Modell `ReportData` (`server/clubforge/diagnose.py`); unbekannte Felder
   einer neueren App lässt der Server fallen. Senden über REST, nie als Command: Die Warteschlange kann der Fehler sein.

@@ -56,12 +56,6 @@ export function useMe(): string {
  */
 const closing = new Map<string, Promise<void>>();
 
-/** Bewusst abgemeldet: Das nächste Mitglied auf diesem Gerät soll weder Protokoll noch Absturz erben. */
-function forgetDiagnostics() {
-  diag.reset();
-  diag.log('auth.logout');
-}
-
 export function SessionProvider({ club, children }: { club: ClubEntry; children: ReactNode }) {
   const clubs = useClubs();
   const [state, setState] = useState<State>({ status: 'loading' });
@@ -93,7 +87,9 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
 
   const wipe = useCallback(
     async (reason?: Msg) => {
-      if (reason) diag.log('auth.ended');
+      // Das nächste Mitglied auf diesem Gerät soll weder Protokoll noch Absturz erben
+      diag.setOwner(null);
+      diag.log(reason ? 'auth.ended' : 'auth.logout');
       await release(true);
       clubsRef.current.rememberMember(clubRef.current.host, null);
       setState({ status: 'anonymous', reason });
@@ -110,6 +106,8 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
 
   const start = useCallback(
     async (me: string) => {
+      // Vor dem ersten Eintrag dieser Sitzung: Protokoll einer anderen Person oder eines anderen Vereins löschen
+      diag.setOwner(`${clubRef.current.host}/${me}`);
       // Eine Datei pro Verein und Mitglied: Wer sich auf einem geteilten Gerät anmeldet, sieht nie fremde Daten
       const file = clubDbFilename(clubRef.current, me);
       await closing.get(file); // eine eben geschlossene Sitzung derselben Datei zuerst fertig schließen
@@ -142,11 +140,13 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     void (async () => {
       // Mitglied bekannt: lokale Daten sofort zeigen, die Anmeldung prüft sich im Hintergrund (auch offline)
       if (known) await start(known);
+      else diag.setOwner(null);
       const token = await auth.restore().catch((e: unknown) => (known ? undefined : Promise.reject(e)));
       if (cancelled || token === undefined) return; // Netzfehler mit lokalen Daten: weiter offline
       if (!token) {
         // Keine Sitzung (mehr): Waren lokale Daten einer Person offen, gehören sie niemandem mehr und werden gelöscht
         // (nativ hat `wipe` das bei beendeter Sitzung schon getan; im Web fehlt dann z. B. nur das Cookie)
+        diag.setOwner(null);
         await release(!!known);
         if (known) clubsRef.current.rememberMember(clubRef.current.host, null);
         setState((s) => (s.status === 'anonymous' ? s : { status: 'anonymous' }));
@@ -177,13 +177,12 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     async logout() {
       await leavePush(auth).catch(() => undefined);
       await auth.logout().catch(() => undefined);
-      forgetDiagnostics();
       await wipe();
     },
     async removeClub() {
       await leavePush(auth).catch(() => undefined);
       await auth.logout().catch(() => undefined);
-      forgetDiagnostics();
+      diag.setOwner(null);
       await release(true);
       await clubs.remove(club.host);
     },

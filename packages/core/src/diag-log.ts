@@ -3,6 +3,7 @@
  * Positivlisten. Standard: die letzten 200 Einträge, nur im Arbeitsspeicher. Zwei Dinge liegen auf dem Gerät:
  * - ein einziger Eintrag über den letzten Absturz, höchstens 24 Stunden,
  * - das ausführliche Protokoll, das die Person selbst einschaltet und das nach 7 Tagen von allein endet.
+ * Beides trägt den Besitzer (Verein und Mitglied, `setOwner`): Wechselt er, ist alles weg, auch der Arbeitsspeicher.
  * Nichts davon verlässt das Gerät, außer die Person schickt einen Fehlerbericht (problem-report.ts).
  */
 import { ERROR_CODES, ERROR_TYPES, type EventCode, type EventFields, EVENTS, FIELD_KINDS, type FieldKind } from './diag-events';
@@ -135,15 +136,31 @@ export class DiagLog {
   private until: number | null = null;
   private crashEntry: string | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** `undefined`: seit dem Start noch nicht entschieden; `null`: niemand angemeldet */
+  private owner: string | null | undefined = undefined;
 
   constructor(private readonly now: () => number = Date.now) {}
 
   /** Speicher des Geräts anbinden; ein noch laufendes ausführliches Protokoll geht weiter, ein abgelaufenes wird gelöscht. */
   attach(store: DiagStore): void {
     this.store = store;
-    this.until = this.stored()?.until ?? null;
-    if (this.until) this.pending = [...this.memory];
+    this.resume();
     this.lastCrash();
+  }
+
+  /**
+   * Wem das Protokoll ab jetzt gehört (Verein und Mitglied; `null` ohne Sitzung). Vor dem ersten Eintrag der neuen Sitzung
+   * aufrufen. Was einer anderen Person oder einem anderen Verein gehört, wird gelöscht; was seit dem letzten Wechsel ohne
+   * Sitzung entstand, geht auf die Person über, die sich anmeldet. Der Besitzer bleibt auf dem Gerät, nie im Bericht.
+   */
+  setOwner(owner: string | null): void {
+    if (this.owner === owner) return;
+    if (this.owner || this.foreign('verbose', owner) || this.foreign('crash', owner)) this.reset();
+    this.owner = owner;
+    for (const key of ['verbose', 'crash'] as const) {
+      const v = parse(this.read(key));
+      if (v && owner) this.write(key, JSON.stringify({ ...v, owner }));
+    }
   }
 
   log<C extends EventCode>(code: C, fields?: EventFields<C>): void {
@@ -175,7 +192,7 @@ export class DiagLog {
     if (!on) return this.end();
     this.until = this.now() + VERBOSE_MS;
     this.pending = [...this.memory];
-    this.write('verbose', JSON.stringify({ until: this.until, entries: [] }));
+    this.write('verbose', JSON.stringify({ owner: this.owner ?? null, until: this.until, entries: [] }));
     this.log('verbose.on');
     this.flush();
   }
@@ -185,6 +202,7 @@ export class DiagLog {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     if (this.until === null || !this.store) return;
+    if (this.owner === undefined && this.foreign('verbose')) return; // erst `setOwner` entscheidet, ob es weitergeht
     const saved = this.stored();
     if (!saved) {
       // in einem anderen Tab ausgeschaltet oder der Speicher wurde geleert
@@ -195,7 +213,7 @@ export class DiagLog {
     if (!this.pending.length) return;
     const entries = [...saved.entries, ...this.pending].sort((a, b) => a.t - b.t).slice(-VERBOSE_MAX);
     this.pending = [];
-    this.write('verbose', JSON.stringify({ until: saved.until, entries }));
+    this.write('verbose', JSON.stringify({ owner: this.owner ?? null, until: saved.until, entries }));
   }
 
   /** Absturz: genau ein Eintrag, der jüngste ersetzt den vorigen. */
@@ -210,12 +228,12 @@ export class DiagLog {
       stack: shortStack(error),
     };
     this.crashEntry = JSON.stringify(c);
-    this.write('crash', this.crashEntry);
+    this.write('crash', JSON.stringify({ ...c, owner: this.owner ?? null }));
     this.flush();
   }
 
   lastCrash(): CrashEntry | null {
-    const raw = this.read('crash') ?? this.crashEntry;
+    const raw = (this.foreign('crash') ? null : this.read('crash')) ?? this.crashEntry;
     if (!raw) return null;
     const v = parse(raw);
     const at = typeof v?.at === 'string' ? Date.parse(v.at) : NaN;
@@ -239,7 +257,7 @@ export class DiagLog {
     this.write('crash', null);
   }
 
-  /** Alles vergessen, im Speicher und auf dem Gerät (Abmelden auf einem geteilten Gerät). */
+  /** Alles vergessen, im Speicher und auf dem Gerät. */
   reset(): void {
     this.end();
     this.memory = [];
@@ -259,9 +277,24 @@ export class DiagLog {
     return until > this.now() && until <= this.now() + VERBOSE_MS;
   }
 
+  /** Beim Start: Ein laufendes ausführliches Protokoll sammelt weiter, geschrieben wird erst nach `setOwner`. */
+  private resume(): void {
+    const v = parse(this.read('verbose'));
+    if (typeof v?.until === 'number' && this.valid(v.until)) {
+      this.until = v.until;
+      this.pending = [...this.memory];
+    } else if (v) this.write('verbose', null);
+  }
+
+  /** Gehört der gespeicherte Teil einer anderen Person? Was ohne Sitzung entstand, gehört niemandem. */
+  private foreign(key: 'verbose' | 'crash', owner = this.owner): boolean {
+    const by = parse(this.read(key))?.owner ?? null;
+    return by !== null && by !== owner;
+  }
+
   private stored(): { until: number; entries: Entry[] } | null {
     const raw = this.read('verbose');
-    if (raw === null) return null;
+    if (raw === null || this.foreign('verbose')) return null;
     const v = parse(raw);
     if (!v || typeof v.until !== 'number' || !this.valid(v.until)) {
       this.write('verbose', null);

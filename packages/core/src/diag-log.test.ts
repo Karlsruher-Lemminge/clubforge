@@ -240,6 +240,95 @@ describe('ausführliches Protokoll', () => {
   });
 });
 
+describe('Besitzer: ein Gerät, mehrere Personen und Vereine', () => {
+  const MIA = 'verein.example.org/mia';
+  const TOM = 'verein.example.org/tom';
+  const MIA_ELSEWHERE = 'zweiter.example.org/mia';
+  const restart = () => {
+    const next = new DiagLog(clock);
+    next.attach(store);
+    return next;
+  };
+  const events = (l: DiagLog) => l.lines().map((x) => x.split(' ')[1]);
+  /** Mia nutzt die App mit ausführlichem Protokoll, dann stürzt sie ab. */
+  const used = (owner: string) => {
+    log.setOwner(owner);
+    log.setVerbose(true);
+    log.log('nav.open', { route: '/chats' });
+    log.crash('render', new Error('x'));
+  };
+  const empty = (l: DiagLog) => expect([l.lines(), l.lastCrash(), l.verboseUntil(), store.data.size]).toEqual([[], null, null, 0]);
+
+  it.each([['andere Person', TOM], ['anderer Verein', MIA_ELSEWHERE], ['Sitzung beendet', null]])('%s: Protokoll, Absturz und Schalter sind weg', (_name, next) => {
+    used(MIA);
+    log.setOwner(next);
+    empty(log);
+  });
+
+  it.each([['andere Person', TOM], ['anderer Verein', MIA_ELSEWHERE], ['niemand', null]])('%s nach einem Neustart: Gespeichertes wird weder gezeigt noch fortgeschrieben', (_name, next) => {
+    used(MIA);
+    const later = restart();
+    later.log('app.start', { platform: 'web' });
+    // Vor der Entscheidung, wem das Protokoll gehört: nichts von Mia zeigen, noch nichts löschen
+    expect([events(later), later.lastCrash()]).toEqual([['app.start'], null]);
+    expect(store.data.size).toBe(2);
+    later.setOwner(next);
+    empty(later);
+  });
+
+  it('dieselbe Person nach einem Neustart behält alles', () => {
+    used(MIA);
+    const later = restart();
+    later.log('nav.open', { route: '/rudel' });
+    later.setOwner(MIA);
+    later.setOwner(MIA);
+    expect(events(later)).toEqual(['verbose.on', 'nav.open', 'app.crash', 'nav.open']);
+    expect(later.lastCrash()?.kind).toBe('render');
+    expect(later.verboseUntil()).not.toBeNull();
+  });
+
+  it('Einträge von vor der Anmeldung gehen mit, wenn sie nach dem letzten Wechsel entstanden sind', () => {
+    used(MIA);
+    log.setOwner(null);
+    log.log('auth.login_failed', { status: 401 });
+    log.crash('uncaught', new Error('x'));
+    log.setOwner(TOM);
+    expect(events(log)).toEqual(['auth.login_failed', 'app.crash']);
+    expect(log.lastCrash()?.kind).toBe('uncaught');
+    // jetzt gehören sie Tom, auch auf dem Gerät
+    const later = restart();
+    later.setOwner(MIA);
+    empty(later);
+  });
+
+  it('ein liegen gebliebener Tab der vorigen Person mischt sich nicht ein', () => {
+    used(MIA);
+    const tab = restart();
+    tab.setOwner(null);
+    tab.setOwner(TOM);
+    tab.setVerbose(true);
+    log.log('nav.open', { route: '/chats' });
+    log.flush();
+    log.crash('fatal', new Error('x'));
+    expect(events(tab)).toEqual(['verbose.on']);
+    expect(tab.lastCrash()).toBeNull();
+  });
+
+  it('der Besitzer steht nie in einer Zeile oder im Absturz', () => {
+    used(MIA);
+    expect(JSON.stringify([log.lines(), log.lastCrash()])).not.toMatch(/example|mia/);
+  });
+
+  it('gilt auch ohne Speicher', () => {
+    const bare = new DiagLog(clock);
+    bare.setOwner(MIA);
+    bare.log('sync.connected');
+    bare.crash('render', new Error('x'));
+    bare.setOwner(TOM);
+    expect([bare.lines(), bare.lastCrash()]).toEqual([[], null]);
+  });
+});
+
 describe('Hilfen', () => {
   it('ersetzt Adressen, Telefonnummern und Tokens', () => {
     for (const s of ['mia@example.org', '+49 721 1234567', '0721/1234567', 'eyJhbGciOi.eyJz.c2ln', 'a'.repeat(40)]) expect(scrub(`x ${s} y`)).toMatch(/^x \[(mail|tel|token)\] y$/);
