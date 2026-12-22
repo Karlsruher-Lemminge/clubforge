@@ -12,12 +12,17 @@
 (sicherheit) {
 	header {
 		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	# Plugin-Pakete bringen alle übrigen Kopfzeilen selbst mit (plugins/headers.py). Diese hier überschrieben sie: Mit
+	# X-Frame-Options ließe sich kein Plugin einbetten, mit dem Referrer erführe sein Dienst den Verein
+	@kein_paket not path /plugins/*
+	header @kein_paket {
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin"
 		X-Robots-Tag "none"
 		X-Frame-Options "DENY"
 		Permissions-Policy "camera=(), microphone=(), payment=(), usb=(), serial=(), bluetooth=(), geolocation=(self)"
-		-Server
 	}
 }
 
@@ -32,12 +37,37 @@
 {$APP_HOST} {
 	import sicherheit
 	encode zstd gzip
+	# Kodierte und verschachtelte Plugin-Pfade abweisen, vor jeder Zuordnung und als erster Block: Die CSP eines Pakets
+	# vergleicht den Pfad, wie er dasteht, der Server dekodiert ihn. `/plugins/a/api/%2e%2e/%2e%2e/b/api/` erreichte sonst
+	# den Dienst eines anderen Plugins. Geprüft wird die Adresse der Anfrage: `path_regexp` sieht sie schon dekodiert, und
+	# ein `respond` ohne `handle` liefe erst nach den anderen Blöcken (scripts/check-caddy.sh)
+	@kodiert vars_regexp {http.request.orig_uri} `(?i)^/(?:/|[^/?]*%[4-7][0-9a-f]|plugins[^?]*(?:%2e|%2f|%5c|%25|\\|//|/\.{1,2}(?:[/?]|$)))`
+	handle @kodiert {
+		respond 400
+	}
 	# Uploads (Anhänge bis 20 MB) über /api/v1/files, sonst kleine JSON-Anfragen; der Server prüft zusätzlich selbst
 	@uploads path /api/v1/files /api/v1/files/*
 	handle @uploads {
 		request_body {
 			max_size 25MB
 		}
+		reverse_proxy api:8000
+	}
+	# Paket eines Plugins hochladen (nur Vereins-Admins): bis 12 MB, die übrige Verwaltung bleibt bei 5 MB
+	handle /api/v1/admin/plugins {
+		request_body {
+			max_size 12MB
+		}
+		header ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		reverse_proxy api:8000
+	}
+	# Dateien der Plugin-Pakete (ADR 0004): öffentlich, Kopfzeilen setzt die API. Das Sitzungs-Cookie kommt nie so weit
+	handle /plugins/* {
+		request_body {
+			max_size 1MB
+		}
+		request_header -Cookie
+		header ?Content-Security-Policy "default-src 'none'; sandbox; frame-ancestors 'none'"
 		reverse_proxy api:8000
 	}
 	handle /api/* {

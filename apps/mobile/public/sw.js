@@ -10,7 +10,7 @@
  * Eine neue Fassung wartet, bis die App „Neu laden“ anbietet und die Person tippt (Nachricht `cf-skip-waiting`), statt
  * mitten in der Sitzung zu wechseln; sind alle Fenster zu, übernimmt sie beim nächsten Start von selbst.
  * Nie aus dem Cache: API (auch Dateien unter /api/v1/files), Instanz-Manifest, Karten (/maps/), Vereinslogos
- * (/branding/), Seiten des Servers und alles von anderen Ursprüngen (PowerSync, Anmeldung).
+ * (/branding/), Plugins (/plugins/), Seiten des Servers und alles von anderen Ursprüngen (PowerSync, Anmeldung).
  */
 
 const BUILD = 'dev';
@@ -18,7 +18,7 @@ const PRECACHE = [];
 const PREFIX = 'cf-shell-';
 const CACHE = PREFIX + BUILD;
 const REV = new Map(PRECACHE);
-const NETWORK = ['/api/', '/.well-known/', '/maps/', '/branding/'];
+const NETWORK = ['/api/', '/.well-known/', '/maps/', '/branding/', '/plugins/'];
 const SERVER_PAGES = new Set(['/datenschutz', '/konto-loeschen', '/sw.js']);
 
 const keyFor = (path, rev) => `${path}?cf-rev=${rev}`;
