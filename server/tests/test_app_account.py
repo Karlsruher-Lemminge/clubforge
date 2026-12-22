@@ -516,7 +516,7 @@ class _Nested:
         return self.begin()
 
 
-def test_avatar_is_hidden_during_the_grace_period(owner, client):
+def test_avatar_is_hidden_during_the_grace_period(owner, client, api_engine):
     mid = make_member(owner, "bild")
     with owner.begin() as c:
         _, aid = privacy.attach(c, mid, "member", mid, purpose="avatar")
@@ -524,9 +524,12 @@ def test_avatar_is_hidden_during_the_grace_period(owner, client):
     def visible() -> tuple:
         with owner.connect() as c:
             v = Visibility(Dataset.load(c))
-        rls = client.get(f"/api/v1/files/{aid}/url", headers=bearer(token_for(TOM))).status_code
+        # RLS direkt: Die Datei-Routen antworten ohne S3 mit 503
+        with api_engine.begin() as c:
+            c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(TOM)})
+            rls = c.execute(text("SELECT count(*) FROM attachment WHERE id = :a"), {"a": aid}).scalar_one()
         return (q(owner, "SELECT aud_club FROM attachment WHERE id = :a", a=aid)[0][0], v.attachment(TOM, aid),
-                aid in v.synced(TOM)["attachment"], rls != 404)
+                aid in v.synced(TOM)["attachment"], rls == 1)
 
     def synced() -> bool:
         return str(aid) in initial_sync(POWERSYNC, token_for(TOM))[0].get("attachment", {})
