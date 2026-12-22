@@ -241,7 +241,8 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
 - `approve` nimmt zusätzlich `version` (die angesehene Fassung; wartet inzwischen eine andere: `409 version_changed`). `roles` hat die Form
   `{"<rolle>": {"club_roles": [uuid], "member_ids": [uuid]}}`. Fehlen `roles` oder `group_ids`, bleibt der bisherige Stand.
 - **Beschränkung auf Gruppen** (`plugin.groups_bound`): Nur `groups_bound: false` hebt sie auf, nie eine leere Auswahl. Mit einem wirksamen Recht mit `Scope.groups`: `422
-  restriction_required`; zusammen mit `group_ids`: `422 invalid_restriction`.
+  restriction_required`; zusammen mit `group_ids`: `422 invalid_restriction`. Die erste Freigabe einer Installation verlangt die Angabe (`true` oder `false`), sobald ein erteiltes
+  Recht mit `Scope.groups` oder eine Sammlung dabei ist, sonst `422 restriction_choice`; eine Auswahl allein genügt nicht.
 - **Veralteter Stand:** `updated_at` aus `GET ""` mitschicken; hat sich das Plugin seither geändert, `409 stale`.
 - **Adresse des Dienstes:** Ohne `service_url` bleibt beim Freigeben die gespeicherte. Nennt das neue Manifest eine andere als das aktive und als die gespeicherte: `422
   service_url_choice` mit `current` und `suggested`.
@@ -398,7 +399,7 @@ werden `rejected` mit `details.problem`.
 | Endpunkt | Recht | Strang |
 |---|---|---|
 | `GET /groups` | `groups:read` | 1a |
-| `GET /plugin` (Rollen mit Kennungen, Einstellungen samt Geheimnissen, freigegebene Gruppen als `[{id, name}]`, `token_expires_at`): `{slug, version, identity, scopes, roles: [{role, occupied, unnamed, persons?}], settings: {key: Wert}, groups, token_expires_at}` | eigenes Konto; `persons` nennt nur, wer `identity` gültig zugestimmt hat, für die übrigen entsteht keine Kennung. `unnamed`: wie viele es sind (`0`, `null` = 1 bis 4, ab 5 die Zahl); `occupied`: Die Rolle ist besetzt. Bei `identity: none` fehlt `persons`. An Rollen schreibt der Dienst über `notify:roles`, ohne Kennungen | 1a |
+| `GET /plugin` (Rollen mit Kennungen, Einstellungen samt Geheimnissen, freigegebene Gruppen als `[{id, name}]`, `null` = nicht beschränkt, `[]` = nirgends, `token_expires_at`): `{slug, version, identity, scopes, roles: [{role, occupied, unnamed, persons?}], settings: {key: Wert}, groups, token_expires_at}` | eigenes Konto; `persons` nennt nur, wer `identity` gültig zugestimmt hat, für die übrigen entsteht keine Kennung. `unnamed`: wie viele es sind (`0`, `null` = 1 bis 4, ab 5 die Zahl); `occupied`: Die Rolle ist besetzt. Bei `identity: none` fehlt `persons`. An Rollen schreibt der Dienst über `notify:roles`, ohne Kennungen | 1a |
 | `GET /events` + `cancel_reason`, `responsibles` (nur mit `members:read`) | `events:read` | 2a |
 | `PUT, DELETE /plugin/events/{external_key}`, `/plugin/news/{external_key}` → `{id, skipped_fields}` | `events:write`, `news:write` | 2a |
 | `GET, PUT, DELETE /plugin/records/{collection}…` | `plugin` in den Rechten der Sammlung | 1c |

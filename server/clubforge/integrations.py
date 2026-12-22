@@ -617,7 +617,8 @@ def own_plugin(i: CurrentIntegration) -> dict:
                 values[s.key] = v["value"] if s.type != "secret" else \
                     fernet().decrypt(v["secret_enc"].encode()).decode()
     return {"slug": p.slug, "version": p.version, "identity": p.manifest.identity, "scopes": sorted(p.scopes),
-            "roles": roles, "settings": values, "groups": own["groups"],
+            "roles": roles, "settings": values,
+            "groups": None if p.group_ids is None else own["groups"],  # None: nicht beschränkt, leer: nirgends
             "token_expires_at": _iso(datetime.fromisoformat(own["token_expires_at"]))}
 
 

@@ -59,7 +59,7 @@ Fehler kommen als Problem-JSON (`{"code": "...", "detail": "..."}`).
 | `GET /ext/{namespace}?type=…` | `ext:write:<ns>` | Eigene Einträge auflisten |
 | `POST /notify` | `notify:send` | Benachrichtigung an den Verein oder an Gruppen |
 | `GET /groups` | `groups:read` | Namen und IDs der nicht privaten, nicht archivierten Gruppen |
-| `GET /plugin` | – (nur das Konto eines Plugins) | Eigene Fassung, Rechte, Rollen, Einstellungen, freigegebene Gruppen, Ablauf des Tokens. `persons` je Rolle nennt nur, wer zugestimmt hat; `unnamed` sagt, wie viele fehlen (`null`: 1 bis 4) |
+| `GET /plugin` | – (nur das Konto eines Plugins) | Eigene Fassung, Rechte, Rollen, Einstellungen, freigegebene Gruppen (`groups`: `null` = nicht beschränkt, `[]` = nirgends), Ablauf des Tokens. `persons` je Rolle nennt nur, wer zugestimmt hat; `unnamed` sagt, wie viele fehlen (`null`: 1 bis 4) |
 
 Fehlercodes: `401` (`unauthenticated`, `invalid_token`, `token_expired`, `token_revoked`), `403` (`missing_scope`,
 `forbidden`), `422` (`invalid_record`, `invalid_owner`, `too_many_records`, `invalid_query`), `429` (`rate_limited`).

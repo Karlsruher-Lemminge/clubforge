@@ -93,7 +93,8 @@ export interface PluginChoice {
   connect_hosts: string[];
   roles: PluginRoles;
   group_ids: string[];
-  groups_bound: boolean;
+  /** `null`: noch nicht gewählt (erste Freigabe) */
+  groups_bound: boolean | null;
   service_url: string;
 }
 
@@ -189,7 +190,10 @@ export function pluginServiceChoice(p: AdminPlugin, m: PluginManifest): { curren
   return current && suggested && suggested !== current && suggested !== bare(p.manifest.service.url) ? { current, suggested } : null;
 }
 
-/** Vorbelegung: Pflichtrechte an, freiwillige nur, wenn schon erteilt; alles andere wie bisher, soweit es noch passt. */
+/**
+ * Vorbelegung: Pflichtrechte an, freiwillige nur, wenn schon erteilt; alles andere wie bisher, soweit es noch passt. Ob das
+ * Plugin auf Gruppen beschränkt ist, wählt der Admin bei der ersten Freigabe selbst.
+ */
 export function pluginChoice(p: AdminPlugin, m: PluginManifest): PluginChoice {
   const roles: PluginRoles = {};
   for (const r of m.roles) roles[r.id] = p.roles[r.id] ?? { club_roles: [], member_ids: [] };
@@ -198,12 +202,12 @@ export function pluginChoice(p: AdminPlugin, m: PluginManifest): PluginChoice {
     connect_hosts: m.connect_hosts.filter((h) => p.connect_hosts.includes(h)),
     roles,
     group_ids: p.group_ids,
-    groups_bound: p.groups_bound,
+    groups_bound: p.version ? p.groups_bound : null,
     service_url: m.service?.mode !== 'external' || pluginServiceChoice(p, m) ? '' : ((p.manifest?.service?.mode === 'external' ? p.service_url : null) ?? m.service.url ?? ''),
   };
 }
 
-export const PLUGIN_GROUP_HINTS = ['scopes', 'records', 'recordsAll', 'recordsNone', 'clubWarn', 'clubOff', 'readAll'] as const;
+export const PLUGIN_GROUP_HINTS = ['choose', 'scopes', 'records', 'recordsAll', 'recordsNone', 'clubWarn', 'clubOff', 'readAll'] as const;
 export type PluginGroupHint = (typeof PLUGIN_GROUP_HINTS)[number];
 
 /** Diese Rechte lesen im ganzen Verein, egal welche Gruppen ausgewählt sind. */
@@ -212,20 +216,22 @@ const CLUB_WIDE = ['events:read', 'members:read', 'news:read'];
 /**
  * Was die Beschränkung auf Gruppen bewirkt (Regel: `cf_plugin_groups` und `cf_plugin_may`), Schlüssel unter
  * `admin.plugins.groupsHelp`. Leer: Das Plugin hat nichts, das sich auf Gruppen beschränken lässt. `club` nennt die Sammlungen
- * am ganzen Verein. `fixed`: Ein gewähltes Recht verlangt die Beschränkung, sie lässt sich nicht aufheben.
+ * am ganzen Verein. `fixed`: Ein gewähltes Recht verlangt die Beschränkung, sie lässt sich nicht aufheben. `bound` ist
+ * `null`, solange die Wahl fehlt (`open`, Server: `422 restriction_choice`).
  */
-export function pluginGroupHints(m: PluginManifest, c: PluginChoice, infos: PluginScopeInfo[]): { hints: PluginGroupHint[]; club: string[]; fixed: boolean; bound: boolean } {
+export function pluginGroupHints(m: PluginManifest, c: PluginChoice, infos: PluginScopeInfo[]): { hints: PluginGroupHint[]; club: string[]; fixed: boolean; bound: boolean | null; open: boolean } {
   const fixed = infos.some((i) => i.groups && c.scopes.includes(i.scope));
-  const bound = fixed || c.groups_bound || c.group_ids.length > 0;
+  const bound = fixed || c.group_ids.length > 0 || c.groups_bound;
   const all = Object.entries(m.collections);
   const club = all.filter(([, x]) => x.owner === 'club').map(([name]) => name);
-  const hints: PluginGroupHint[] = fixed ? ['scopes'] : [];
+  const open = bound === null && all.length > 0;
+  const hints: PluginGroupHint[] = open ? ['choose'] : fixed ? ['scopes'] : [];
   if (bound && all.length > club.length) hints.push('records');
-  if (all.length && !bound) hints.push('recordsAll');
+  if (all.length && bound === false) hints.push('recordsAll');
   if (all.length > club.length && bound && !c.group_ids.length) hints.push('recordsNone');
   if (club.length) hints.push(bound ? 'clubOff' : 'clubWarn');
   if (hints.length && c.scopes.some((s) => CLUB_WIDE.includes(s))) hints.push('readAll');
-  return { hints, club, fixed, bound };
+  return { hints, club, fixed, bound, open };
 }
 
 /** Ein freiwilliges Recht umschalten; wer es braucht, geht mit aus, und was es selbst braucht, geht mit an. */

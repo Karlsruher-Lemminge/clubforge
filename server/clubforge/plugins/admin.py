@@ -483,6 +483,15 @@ def _set_bound(conn: Connection, plugin: UUID, body: ApproveIn | PatchIn, scopes
         conn.execute(text("UPDATE plugin SET groups_bound = :b WHERE id = :p"), {"b": body.groups_bound, "p": plugin})
 
 
+def _check_choice(body: ApproveIn, m: Manifest) -> None:
+    """Erste Freigabe: ganzer Verein oder nur ausgewählte Gruppen sagt der Admin selbst, sobald es etwas ausmacht. Eine
+    Auswahl allein reicht nicht, und nach dem Entfernen lebt die alte Freigabe nicht wieder auf."""
+    if body.groups_bound is None and (m.collections or any(SCOPES[s].groups for s in body.scopes)):
+        raise Problem(422, "restriction_choice", say_group(
+            "detail.plugin_restriction_choice",
+            "Bitte wählen: Das Plugin darf im ganzen Verein etwas anlegen und ändern oder nur für ausgewählte {other}"))
+
+
 def _snapshot(conn: Connection, plugin: UUID) -> dict:
     """Stand fürs Audit-Log: alles, was der Admin entscheidet, keine Geheimnisse"""
     r = conn.execute(text("""SELECT p.status, p.scopes, p.connect_hosts, p.service_url, p.public, p.groups_bound,
@@ -522,6 +531,8 @@ def approve(slug: str, body: ApproveIn, p: CurrentPrincipal) -> dict:
         _check_hosts(m, set(body.connect_hosts))
         old = _manifest(conn, row.active_version) if row.active_version else None
         url = _service_url(row, m, body.service_url, old)
+        if old is None:
+            _check_choice(body, m)
         before = _snapshot(conn, row.id)
         _grant(conn, row.id, set(body.scopes))
         conn.execute(text("UPDATE plugin SET connect_hosts = :h, service_url = :u WHERE id = :p"),

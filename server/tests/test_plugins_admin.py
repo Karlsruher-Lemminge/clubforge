@@ -96,10 +96,11 @@ def calendar(slug: str, version: str = "1.0.0", **changes) -> dict:
 
 
 def install(client, doc: dict, **body) -> dict:
-    """Hochladen und mit allen Pflichtrechten freigeben"""
+    """Hochladen und mit allen Pflichtrechten freigeben, ohne andere Angabe auf Gruppen beschränkt"""
     assert ok(upload(client, doc), 201)["state"] == "review"
     service = {"service_url": URL} if doc.get("service", {}).get("mode") == "external" else {}
-    return ok(call(client, "POST", f"/{doc['id']}/approve", json={"scopes": doc.get("scopes", []), **service, **body}))
+    return ok(call(client, "POST", f"/{doc['id']}/approve", json={
+        "scopes": doc.get("scopes", []), "groups_bound": True, **service, **body}))
 
 
 def entry(client, slug: str) -> dict:
@@ -133,7 +134,7 @@ def test_installieren_und_freigeben(client, owner, slug):
     assert problem(call(client, "GET", f"/{slug}/settings")) == (409, "not_approved")
     done = ok(call(client, "POST", f"/{slug}/approve", json={
         "version": "1.0.0", "scopes": ["events:read", "events:write", "groups:read"], "service_url": URL + "/",
-        "group_ids": [str(SCHWIMMEN)]}))
+        "groups_bound": True, "group_ids": [str(SCHWIMMEN)]}))
     assert done["state"] == "active" and done["token"].startswith("cfi_")
     assert done["webhook_secret"].startswith("whsec_")
     e = entry(client, slug)
@@ -193,7 +194,8 @@ def test_ungueltige_manifeste_nennen_die_stelle(client, slug):
 def test_freigabe_prueft_jede_angabe(client, slug, body, want):
     ok(upload(client, calendar(slug)), 201)
     r = call(client, "POST", f"/{slug}/approve",
-             json={"scopes": ["events:read", "events:write", "groups:read"], "service_url": URL, **body})
+             json={"scopes": ["events:read", "events:write", "groups:read"], "service_url": URL,
+                   "groups_bound": True, **body})
     assert problem(r) == want
     assert entry(client, slug)["version"] is None  # nichts davon halb übernommen
 
@@ -1045,13 +1047,63 @@ def test_geloeschte_gruppe_hebt_die_beschraenkung_nicht_auf(client, owner, slug)
     assert allowed_groups(owner, slug) == []
 
 
-def test_neu_installiert_ist_wieder_beschraenkt(client, owner, slug):
-    doc = calendar(slug, scopes=["events:read"], **PLAIN)
+TRIKOTS = {"trikots": {"schema": {"type": "object", "properties": {"x": {"type": "string"}}}, "owner": "rudel",
+                       "read": ["viewers"], "write": ["author"]}}
+
+
+@pytest.mark.parametrize(("changes", "granted"), [
+    ({"scopes": ["events:read", "events:write"]}, []),
+    ({"scopes": ["events:read"], "optional_scopes": ["events:write"]}, ["events:write"]),
+    ({"scopes": ["events:read"], "collections": TRIKOTS}, []),
+])
+def test_erste_freigabe_verlangt_die_wahl(client, owner, slug, changes, granted):
+    """Ganzer Verein oder nur diese Gruppen: Ohne Angabe gilt keins von beiden, auch nicht mit einer Auswahl."""
+    doc = calendar(slug, **{**PLAIN, "blocks": [], "slots": [], "pages": [], "collections": {}, **changes})
+    ok(upload(client, doc), 201)
+    body = {"scopes": [*doc["scopes"], *granted], "service_url": URL}
+    for extra in ({}, {"group_ids": []}, {"group_ids": [str(SCHWIMMEN)]}, {"groups_bound": None}):
+        assert problem(call(client, "POST", f"/{slug}/approve", json={**body, **extra})) == (422, "restriction_choice")
+        assert entry(client, slug)["version"] is None
+    ok(call(client, "POST", f"/{slug}/approve", json={**body, "groups_bound": True, "group_ids": [str(SCHWIMMEN)]}))
+    assert allowed_groups(owner, slug) == [SCHWIMMEN]
+
+
+def test_ohne_gruppenbezug_keine_wahl(client, owner, slug):
+    doc = calendar(slug, scopes=["events:read"], optional_scopes=["events:write"], webhooks=[], collections={},
+                   blocks=[], slots=[], pages=[])
+    ok(upload(client, doc), 201)
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read"], "service_url": URL}))
+    assert allowed_groups(owner, slug) == []  # ein Update mit Sammlung oder Recht fängt so bei nirgends an
+
+
+def test_neu_installiert_verlangt_die_wahl_erneut(client, owner, slug):
+    """Die alte Freigabe lebt nicht wieder auf, auch nicht aus dem Audit-Log."""
+    doc = calendar(slug, **{**PLAIN, "scopes": ["events:read"], "collections": TRIKOTS, "blocks": [], "slots": [],
+                            "pages": []})
     install(client, doc, groups_bound=False)
     assert allowed_groups(owner, slug) is None
     ok(call(client, "DELETE", f"/{slug}"))
-    install(client, doc)
+    ok(upload(client, doc), 201)
+    body = {"scopes": ["events:read"], "service_url": URL}
+    assert problem(call(client, "POST", f"/{slug}/approve", json=body)) == (422, "restriction_choice")
+    ok(call(client, "POST", f"/{slug}/approve", json={**body, "groups_bound": True}))
     assert allowed_groups(owner, slug) == []
+
+
+def test_dienst_unterscheidet_nirgends_und_unbeschraenkt(client, owner, slug):
+    token = install(client, calendar(slug, scopes=["events:read"], **PLAIN))["token"]
+
+    def groups() -> list | None:
+        got = ok(api(client, token, "GET", "/plugin"))["groups"]
+        return got if got is None else [g["id"] for g in got]
+
+    assert groups() == []
+    ok(call(client, "PATCH", f"/{slug}", json={"groups_bound": False}))
+    assert groups() is None
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(SCHWIMMEN)]}))
+    assert groups() == [str(SCHWIMMEN)]
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": []}))
+    assert groups() == []
 
 
 def test_archivierte_gruppe_gilt_nirgends_als_freigegeben(client, owner, slug):
@@ -1072,7 +1124,8 @@ def test_archivierte_gruppe_gilt_nirgends_als_freigegeben(client, owner, slug):
 def test_wartende_fassung_ablehnen(client, owner, slug):
     ok(upload(client, calendar(slug)), 201)
     assert problem(call(client, "DELETE", f"/{slug}/pending")) == (409, "not_approved")  # dafür gibt es Entfernen
-    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": calendar(slug)["scopes"], "service_url": URL}))
+    ok(call(client, "POST", f"/{slug}/approve", json={
+        "scopes": calendar(slug)["scopes"], "service_url": URL, "groups_bound": True}))
     assert problem(call(client, "DELETE", f"/{slug}/pending")) == (409, "nothing_to_approve")
     more = calendar(slug, "2.0.0", scopes=[*calendar(slug)["scopes"], "news:read"])
     ok(upload(client, more), 201)
