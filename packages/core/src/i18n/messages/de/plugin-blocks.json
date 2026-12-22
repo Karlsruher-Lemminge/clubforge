@@ -65,7 +65,14 @@
     "unknownMember": "Unbekannte Person",
     "offline": "Diese Tabelle gibt es nur online.",
     "retry": "Erneut laden",
-    "noValue": "keine Angabe"
+    "noValue": "keine Angabe",
+    "actions": "Aktionen",
+    "delete": "Eintrag löschen: {entry}",
+    "deleteConfirm": "Diesen Eintrag löschen? Das Plugin kann deine Angaben schon gelesen haben.",
+    "deleting": "Wird gelöscht …",
+    "deleted": "Eintrag gelöscht.",
+    "notDeleted": "Nicht gelöscht. {reason}",
+    "deleteOffline": "Eigene Einträge kannst du hier nur online löschen."
   },
   "clear": "Leeren",
   "pick": "Bitte wählen",

@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { extSubmit, savePluginDraft } from './commands';
-import { Q_PLUGIN_OWNER } from './queries';
+import { extDelete, extSubmit, savePluginDraft } from './commands';
+import { Q_PLUGIN_OWNER, Q_PLUGIN_RECORDS } from './queries';
 import {
   formRecord,
   loadPluginDraft,
   pluginRecordsUrl,
+  pluginRecordUrl,
   parsePluginBlock,
   pluginCell,
   type PluginCollection,
@@ -184,7 +185,7 @@ describe('Tabelle', () => {
   });
 
   it('sortiert nach Wert statt nach Text, Leeres steht immer am Ende', () => {
-    const rows = [{ stunden: 10 }, {}, { stunden: 9 }, { stunden: 2.5 }].map((data, i) => ({ id: String(i), data }));
+    const rows = [{ stunden: 10 }, {}, { stunden: 9 }, { stunden: 2.5 }].map((data, i) => ({ id: String(i), mine: false, data }));
     const ids = (dir: 'asc' | 'desc') => sortPluginRows(rows, columns, { field: 'stunden', dir }, { locale: 'de', names }).map((r) => r.id);
     expect(ids('asc')).toEqual(['3', '2', '0', '1']);
     expect(ids('desc')).toEqual(['0', '2', '3', '1']);
@@ -193,16 +194,16 @@ describe('Tabelle', () => {
 
   it('sortiert eine Auswahl in ihrer Reihenfolge und Namen mit Umlaut richtig', () => {
     const by = (field: string, values: unknown[], n = names) =>
-      sortPluginRows(values.map((v, i) => ({ id: String(i), data: { [field]: v } })), columns, { field, dir: 'asc' }, { locale: 'de', names: n }).map((r) => r.data[field]);
+      sortPluginRows(values.map((v, i) => ({ id: String(i), mine: false, data: { [field]: v } })), columns, { field, dir: 'asc' }, { locale: 'de', names: n }).map((r) => r.data[field]);
     expect(by('schicht', ['spaet', 'frueh'])).toEqual(['frueh', 'spaet']);
     expect(by('aufgabe', ['Zelt', 'Äpfel', 'aufbau', 'Aufbau 10', 'Aufbau 9'])).toEqual(['Äpfel', 'aufbau', 'Aufbau 9', 'Aufbau 10', 'Zelt']);
     expect(by('auto', [true, false])).toEqual([false, true]);
   });
 
   it('liest Zeilen aus dem Sync und lässt Unlesbares weg', () => {
-    expect(pluginRows([{ id: '1', data: '{"a":1}' }, { id: '2', data: 'kaputt' }, { id: '3', data: '[]' }, { id: '4', data: { b: 2 } }])).toEqual([
-      { id: '1', data: { a: 1 } },
-      { id: '4', data: { b: 2 } },
+    expect(pluginRows([{ id: '1', data: '{"a":1}' }, { id: '2', data: 'kaputt' }, { id: '3', data: '[]' }, { id: '4', data: { b: 2 }, mine: true }])).toEqual([
+      { id: '1', data: { a: 1 }, mine: false },
+      { id: '4', data: { b: 2 }, mine: true },
     ]);
   });
 });
@@ -267,6 +268,38 @@ describe('Absenden und Entwurf', () => {
     expect(all('SELECT id FROM draft')).toHaveLength(0);
   });
 
+  it('eigene Einträge sind sofort als solche erkennbar und lassen sich löschen', async () => {
+    const { db, all, insert } = testDb();
+    insert('extension_record', { id: 'fremd', namespace: 'helferbogen', type: 'bogen', owner_type: 'club', data: '{}', created_at: '2026-01-01' });
+    await extSubmit(db, input);
+    const rows = () => all<{ id: string; mine: number }>(Q_PLUGIN_RECORDS, ['helferbogen', 'bogen', null, null]).map((r) => [r.id, r.mine]);
+    expect(rows()).toEqual([[PERSON, 1], ['fremd', 0]]);
+    const cmd = await extDelete(db, { plugin: 'helferbogen', collection: 'bogen', id: PERSON });
+    expect(rows()).toEqual([['fremd', 0]]);
+    expect(all('SELECT id FROM extension_record_own')).toEqual([]);
+    // Reihenfolge der Queue: erst anlegen, dann löschen
+    expect(all<{ name: string }>('SELECT name FROM command_queue ORDER BY rowid').map((c) => c.name)).toEqual(['ext.submit', 'ext.delete']);
+    expect(all('SELECT payload FROM command_queue WHERE id = ?', [cmd])).toEqual([{ payload: JSON.stringify({ plugin: 'helferbogen', collection: 'bogen', id: PERSON }) }]);
+  });
+
+  it('gelöscht, bevor der Server die Einsendung ablehnt: kommt nicht ins Formular zurück, andere schon', async () => {
+    const { db, insert } = testDb();
+    const other = '0192f0c1-0000-7000-8000-00000000000b';
+    const first = await extSubmit(db, input, { id: 'd', values: { aufgabe: 'Kuchen' } });
+    const second = await extSubmit(db, { ...input, id: other }, { id: 'd', values: { aufgabe: 'Aufbau' } });
+    await savePluginDraft(db, 'd', { aufgabe: 'Abbau' });
+    await extDelete(db, { plugin: 'helferbogen', collection: 'bogen', id: PERSON });
+    expect(await loadPluginDraft(db, 'd', form)).toEqual({ values: { aufgabe: 'Abbau' }, rejected: null });
+    await savePluginDraft(db, 'd', {});
+    for (const id of [first, second]) {
+      await db.execute('DELETE FROM pending_command WHERE id = ?', [id]);
+      insert('command_result', { id, ok: 0, code: 'forbidden', detail: 'Nein' });
+    }
+    expect(await loadPluginDraft(db, 'd', form)).toMatchObject({ values: { aufgabe: 'Aufbau' } });
+    await savePluginDraft(db, 'd', {});
+    expect(await loadPluginDraft(db, 'd', form)).toBeNull();
+  });
+
   it('übersteht einen unlesbaren Entwurf', async () => {
     const { db, insert } = testDb();
     insert('draft', { id: 'd', body: 'kein json' });
@@ -328,6 +361,7 @@ describe('Besitzer und Adressen', () => {
   });
 
   it('fragt immer mit Mitglieds-IDs', () => {
+    expect(pluginRecordUrl('p', 'c', PERSON)).toBe(`/api/v1/plugins/p/records/c/${PERSON}`);
     expect(pluginRecordsUrl('p', 'c')).toBe('/api/v1/plugins/p/records/c?ids=member');
     expect(pluginRecordsUrl('p', 'c', { limit: 200, owner: { type: 'member', id: PERSON } })).toBe('/api/v1/plugins/p/records/c?ids=member&limit=200&owner_type=member');
     expect(pluginRecordsUrl('p', 'c', { limit: 200, owner: { type: 'rudel', id: 'r' }, cursor: 'a+b' })).toBe('/api/v1/plugins/p/records/c?ids=member&limit=200&owner_type=rudel&owner_id=r&cursor=a%2Bb');
