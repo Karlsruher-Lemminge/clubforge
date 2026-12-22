@@ -239,25 +239,58 @@ export async function setCommitment(
   status: CommitmentStatus,
   forMember?: string,
 ): Promise<string> {
+  return db.writeTransaction((tx) => writeCommitment(tx, me, occurrenceId, status, forMember));
+}
+
+async function writeCommitment(tx: Transaction, me: string, occurrenceId: string, status: CommitmentStatus, forMember?: string): Promise<string> {
   const target = forMember ?? me;
-  return db.writeTransaction(async (tx) => {
-    // Optimistisch: „Dabei“ bleibt „Dabei“, bis der Server ggf. „Warteliste“ daraus macht
-    const id = stableId('commitment', occurrenceId, target);
-    const existing = await tx.getOptional<{ id: string }>('SELECT id FROM commitment WHERE id = ?', [id]);
-    if (existing) {
-      await tx.execute('UPDATE commitment SET status = ?, waitlist_pos = NULL, set_by = ?, updated_at = ? WHERE id = ?', [
-        status,
-        me,
-        nowIso(),
-        id,
-      ]);
-    } else {
-      await tx.execute(
-        'INSERT INTO commitment (id, occurrence_id, member_id, status, set_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-        [id, occurrenceId, target, status, me, nowIso()],
-      );
+  // Optimistisch: „Dabei“ bleibt „Dabei“, bis der Server ggf. „Warteliste“ daraus macht
+  const id = stableId('commitment', occurrenceId, target);
+  const existing = await tx.getOptional<{ id: string }>('SELECT id FROM commitment WHERE id = ?', [id]);
+  if (existing) {
+    await tx.execute('UPDATE commitment SET status = ?, waitlist_pos = NULL, set_by = ?, updated_at = ? WHERE id = ?', [status, me, nowIso(), id]);
+  } else {
+    await tx.execute('INSERT INTO commitment (id, occurrence_id, member_id, status, set_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [
+      id,
+      occurrenceId,
+      target,
+      status,
+      me,
+      nowIso(),
+    ]);
+  }
+  return enqueue(tx, 'commitment.set', { occurrence_id: occurrenceId, status, ...(forMember ? { member_id: forMember } : {}) }, occurrenceId);
+}
+
+/** So lange lässt sich eine Antwort auf „Heute“ zurücknehmen. */
+export const ANSWER_UNDO_MS = 8000;
+
+/**
+ * Antwort auf „Heute“, erst nur auf dem Gerät: Der Server kennt kein Zurück auf „keine Antwort“, ein Command in der
+ * Warteschlange lässt sich nicht mehr zurückholen. `commitAnswers` macht daraus die Zusage. Als Zeile statt im Speicher
+ * übersteht sie auch Neuladen und einen Neustart.
+ */
+export async function holdAnswer(db: AbstractPowerSyncDatabase, occurrenceId: string, status: CommitmentStatus) {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute('DELETE FROM pending_answer WHERE id = ?', [occurrenceId]);
+    await tx.execute('INSERT INTO pending_answer (id, status, created_at) VALUES (?, ?, ?)', [occurrenceId, status, nowIso()]);
+  });
+}
+
+export const undoAnswer = (db: AbstractPowerSyncDatabase, occurrenceId: string) => db.execute('DELETE FROM pending_answer WHERE id = ?', [occurrenceId]);
+
+/** Gehaltene Antworten übernehmen, mit `before` nur ältere. Eine spätere eigene Antwort auf der Terminseite gewinnt. */
+export async function commitAnswers(db: AbstractPowerSyncDatabase, me: string, before?: string) {
+  await db.writeTransaction(async (tx) => {
+    const held = await tx.getAll<{ id: string; status: CommitmentStatus; created_at: string }>(
+      'SELECT id, status, created_at FROM pending_answer WHERE created_at <= ? ORDER BY created_at',
+      [before ?? '9999'],
+    );
+    for (const h of held) {
+      const later = await tx.getOptional('SELECT id FROM commitment WHERE id = ? AND set_by = ? AND updated_at > ?', [stableId('commitment', h.id, me), me, h.created_at]);
+      if (!later) await writeCommitment(tx, me, h.id, h.status);
+      await tx.execute('DELETE FROM pending_answer WHERE id = ?', [h.id]);
     }
-    return enqueue(tx, 'commitment.set', { occurrence_id: occurrenceId, status, ...(forMember ? { member_id: forMember } : {}) }, occurrenceId);
   });
 }
 
