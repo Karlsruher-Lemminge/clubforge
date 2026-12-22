@@ -153,6 +153,8 @@ def test_audience_follows_responsibles(owner, api_engine):
     def run(sql: str, **p) -> set[UUID]:
         with owner.begin() as c:
             c.execute(text(sql), {"o": oid, "e": eid, **p})
+            if not c.execute(text("SELECT 1 FROM attendance WHERE occurrence_id = :o"), {"o": oid}).first():
+                insert(c, oid, MIA)  # mit dem Event gelöscht; die Zielgruppe stimmt auch für eine neue Zeile
         return readers(owner, api_engine, oid)
 
     ins = "INSERT INTO occurrence_responsible (id, occurrence_id, member_id) VALUES (:i, :o, :m)"
@@ -270,8 +272,37 @@ def test_event_deleted_while_marking(owner):
     race(owner, lambda c: (lock(c, oid), insert(c, oid, MIA)),
          lambda c: c.execute(text("""UPDATE event SET deleted_at = now()
                                      WHERE id = (SELECT event_id FROM occurrence WHERE id = :o)"""), {"o": oid}))
-    aud = one(owner, "SELECT aud_members FROM attendance WHERE occurrence_id = :o", o=oid).aud_members
-    assert str(TOM) not in aud
+    assert entries(owner, oid) == {}
+    row = one(owner, "SELECT present, absent FROM attendance_total WHERE id = :o", o=oid)
+    assert (row.present, row.absent) == (1, 0)
+
+
+def test_marking_waits_for_event_deletion(owner, client):
+    """Umgekehrt: Das Abhaken wartet auf das offene Löschen und trägt danach nichts mehr ein."""
+    oid = make(owner, now() - 2 * HOUR, visibility="club")
+    result = []
+    race(owner, lambda c: c.execute(text("""UPDATE event SET deleted_at = now()
+                                            WHERE id = (SELECT event_id FROM occurrence WHERE id = :o)"""), {"o": oid}),
+         lambda c: result.append(mark(client, TOM, oid, MIA)))
+    assert code(result[0]) == "not_found" and entries(owner, oid) == {}
+
+
+def test_event_deletion_takes_entries_along(owner, client):
+    """Zu einem gelöschten Event kann niemand mehr berichtigen (Art. 16): Einträge und Rücknahmen gehen mit, die Zahl
+    bleibt."""
+    oid, other = (make(owner, now() - 50 * HOUR, visibility="club") for _ in range(2))
+    ok(mark(client, TOM, oid, MIA))
+    ok(mark(client, TOM, oid, OLE, False))
+    ok(mark(client, TOM, oid, EVA))
+    ok(mark(client, TOM, oid, EVA, None))
+    ok(mark(client, TOM, other, MIA))
+    eid = one(owner, "SELECT event_id FROM occurrence WHERE id = :o", o=oid).event_id
+    ok(cmd(client, TOM, "event.delete", {"event_id": str(eid)}))
+    assert entries(owner, oid) == {} and entries(owner, other) == {MIA: True}
+    row = one(owner, """SELECT present, absent,
+                               (SELECT count(*) FROM attendance_withdrawn WHERE occurrence_id = :o) AS w
+                        FROM attendance_total WHERE id = :o""", o=oid)
+    assert (row.present, row.absent, row.w) == (1, 1, 0)
 
 
 def test_no_deadlock_with_responsible_change(owner):

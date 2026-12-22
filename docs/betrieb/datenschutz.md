@@ -135,7 +135,8 @@ keine Auswertung je Person. Zweck (z. B. Nachweis von Trainingsstunden, Aufsicht
 Datenschutzerklärung des Vereins. Ausschalten blendet alles aus und nimmt nichts mehr an; Einträge bleiben bis zur Frist.
 Berichtigung (Art. 16 DSGVO): Verantwortliche und Vereins-Admins können einen falschen Eintrag am Termin jederzeit ändern oder
 zurücknehmen, auch nach Absage oder Fristende; nur neue Einträge sind an das Zeitfenster gebunden. Liegt der Termin nicht
-mehr auf dem Gerät (älter als 30 Tage), geht das nur über die API. Bei ausgeschaltetem Modul muss es dafür kurz an sein.
+mehr auf dem Gerät (älter als 30 Tage), geht das nur über die API. Wird ein Termin samt Event gelöscht, gehen die Einträge
+sofort mit und nur die Zahl bleibt. Bei ausgeschaltetem Modul muss es dafür kurz an sein.
 
 ## Anhänge
 

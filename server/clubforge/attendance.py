@@ -62,10 +62,11 @@ def _may_be_added(conn: Connection, member_id: UUID, occurrence_id: UUID) -> boo
 def attendance_set(conn: Connection, actor: UUID, cmd: AttendanceSet) -> dict:
     # Sperre auf dem Termin: zwei Verantwortliche haken dieselbe Person nacheinander ab
     occ = conn.execute(text("""SELECT o.id, o.event_id, o.start_at, o.end_at, o.cancelled_at
-                               FROM occurrence o JOIN event e ON e.id = o.event_id
-                               WHERE o.id = :o AND e.deleted_at IS NULL FOR UPDATE OF o"""),
+                               FROM occurrence o WHERE o.id = :o FOR UPDATE"""),
                        {"o": cmd.occurrence_id}).one_or_none()
-    if occ is None:
+    # Das Event erst nach der Sperre lesen: Wer auf ein offenes `event.delete` gewartet hat, sähe es sonst noch
+    if occ is None or not conn.execute(text("SELECT 1 FROM event WHERE id = :e AND deleted_at IS NULL"),
+                                       {"e": occ.event_id}).first():
         raise Problem(404, "not_found", "Termin nicht gefunden")
     if not may_manage(conn, actor, occ.id, occ.event_id):
         raise Problem(403, "forbidden", "Anwesenheit tragen nur Verantwortliche und Vereins-Admins ein")

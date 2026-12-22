@@ -125,6 +125,19 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
   PERFORM 1 FROM occurrence WHERE event_id = NEW.id ORDER BY id FOR NO KEY UPDATE;  -- wie bei den Verantwortlichen
+  -- Zu einem gelöschten Event liest und berichtigt niemand mehr Einträge (Art. 16 DSGVO), und wiederherstellen lässt es
+  -- sich nicht: Es bleibt nur die Zahl, wie nach der Frist (`attendance.freeze`)
+  IF NEW.deleted_at IS NOT NULL THEN
+    DELETE FROM attendance_withdrawn w USING occurrence o WHERE o.id = w.occurrence_id AND o.event_id = NEW.id;
+    WITH gone AS (
+      DELETE FROM attendance a USING occurrence o WHERE o.id = a.occurrence_id AND o.event_id = NEW.id
+      RETURNING a.occurrence_id, a.present)
+    INSERT INTO attendance_total (id, present, absent)
+    SELECT occurrence_id, count(*) FILTER (WHERE present), count(*) FILTER (WHERE NOT present)
+    FROM gone GROUP BY occurrence_id
+    ON CONFLICT (id) DO UPDATE SET present = attendance_total.present + excluded.present,
+      absent = attendance_total.absent + excluded.absent, updated_at = now();
+  END IF;
   PERFORM cf_refresh_attendance(o.id) FROM occurrence o
   WHERE o.event_id = NEW.id AND EXISTS (SELECT 1 FROM attendance a WHERE a.occurrence_id = o.id);
   RETURN NULL;
