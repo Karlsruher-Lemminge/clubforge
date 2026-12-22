@@ -7,8 +7,12 @@
   Private Gruppen und Termine gibt es für ein Plugin nicht, auch nicht über eine Person, die sie sieht. Ohne
   `p_owner_id` (außer beim Verein) heißt die Antwort „an irgendeinem Besitzer“. Dieselbe Regel rechnet
   `authz.Visibility.plugin_may`.
-- Hat ein Vereins-Admin Gruppen ausgewählt (`cf_plugin_groups`), begrenzt das nur `create` und `write`: Was schon da
-  ist, bleibt lesbar und löschbar. Eine Plugin-Rolle ersetzt die Mitgliedschaft, nie die Freigabe.
+- `plugin.groups_bound`: Ist das Plugin auf Gruppen beschränkt? Ein eigener Zustand, nicht aus Rechten und Auswahl
+  abgeleitet: Sonst höbe eine Fassung mit weniger Rechten oder das Löschen der letzten Gruppe die Beschränkung still
+  auf. Neue Plugins sind beschränkt; nur ein Vereins-Admin hebt es ausdrücklich auf. Beschränkt ohne Gruppe heißt
+  nirgends.
+- Die Beschränkung (`cf_plugin_groups`) begrenzt nur `create` und `write`: Was schon da ist, bleibt lesbar und löschbar.
+  Eine Plugin-Rolle ersetzt die Mitgliedschaft, nie die Freigabe.
 - `from_form`: Die verfassende Person hat den Datensatz selbst über ein Formular der App geschickt. Nur dann erfährt der
   Dienst ihre Kennung ohne eigene Zustimmung.
 - Verfasser:in und Besitzer ändern sich nie: cf_api darf nur Inhalt und Version aktualisieren.
@@ -63,6 +67,7 @@ ALTER TABLE extension_record
   ADD COLUMN from_form boolean NOT NULL DEFAULT false,
   ADD COLUMN names_sender boolean NOT NULL DEFAULT false;
 ALTER TABLE plugin_subject ADD COLUMN acted_at timestamptz;
+ALTER TABLE plugin ADD COLUMN groups_bound boolean NOT NULL DEFAULT true;
 -- `webhooks._who`: Hat die Person das Kennen seit diesem Ereignis beendet?
 CREATE INDEX domain_event_consent ON domain_event (aggregate_id, seq) WHERE type = 'ConsentRevoked';
 CREATE INDEX ON extension_record (author_id) WHERE author_id IS NOT NULL;
@@ -78,27 +83,46 @@ CREATE INDEX ON extension_record_own (member_id);
 GROUP_SCOPES = ("commitments:read", "events:write", "news:write", "chat:write", "chat:mentions")
 
 FUNCTIONS = """
--- Gruppen, auf die ein Plugin beschränkt ist; NULL = nicht beschränkt. Beschränkt ist es, sobald ein Vereins-Admin
--- Gruppen ausgewählt hat (auch wenn sie inzwischen privat oder archiviert sind), und immer mit einem Recht,
--- das eine Freigabe verlangt: Dort heißt eine leere Auswahl „keine“.
+-- Gruppen, auf die ein Plugin beschränkt ist; NULL = nicht beschränkt, leer = nirgends (auch wenn die ausgewählten
+-- inzwischen privat, archiviert oder gelöscht sind).
 CREATE FUNCTION cf_plugin_groups(p_plugin uuid) RETURNS uuid[]
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
-BEGIN
-  PERFORM 1 FROM plugin p JOIN plugin_version v ON v.id = p.active_version, unnest(p.scopes) s
-  WHERE p.id = p_plugin AND s = ANY (@GROUP_SCOPES@)
-    AND (v.manifest->'scopes' ? s OR v.manifest->'optional_scopes' ? s);
-  IF NOT FOUND AND NOT EXISTS (SELECT 1 FROM plugin_group WHERE plugin_id = p_plugin) THEN
-    RETURN NULL;
-  END IF;
-  RETURN ARRAY(SELECT g.rudel_id FROM plugin_group g JOIN rudel r ON r.id = g.rudel_id
+  SELECT CASE WHEN EXISTS (SELECT 1 FROM plugin WHERE id = p_plugin AND NOT groups_bound) THEN NULL
+    ELSE ARRAY(SELECT g.rudel_id FROM plugin_group g JOIN rudel r ON r.id = g.rudel_id
                WHERE g.plugin_id = p_plugin AND r.visibility <> 'private' AND r.archived_at IS NULL
-               ORDER BY g.rudel_id);
-END
+               ORDER BY g.rudel_id) END
 $$;
 
+-- Unbeschränkt geht nur ohne ausgewählte Gruppe und ohne wirksames Recht, das eine Freigabe verlangt. Kommt eines dazu,
+-- ist das Plugin beschränkt und bleibt es, bis ein Vereins-Admin es aufhebt.
+CREATE FUNCTION cf_trg_plugin_groups_bound() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  NEW.groups_bound := NEW.groups_bound OR EXISTS (SELECT 1 FROM plugin_group WHERE plugin_id = NEW.id) OR EXISTS (
+    SELECT 1 FROM plugin_version v, unnest(NEW.scopes) s WHERE v.id = NEW.active_version AND s = ANY (@GROUP_SCOPES@)
+      AND (v.manifest->'scopes' ? s OR v.manifest->'optional_scopes' ? s));
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER plugin_groups_bound BEFORE UPDATE OF groups_bound, scopes, active_version ON plugin
+  FOR EACH ROW WHEN (NOT NEW.groups_bound) EXECUTE FUNCTION cf_trg_plugin_groups_bound();
+
+CREATE FUNCTION cf_trg_plugin_group_chosen() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  UPDATE plugin SET groups_bound = true WHERE id = NEW.plugin_id AND NOT groups_bound;
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER plugin_group_chosen AFTER INSERT ON plugin_group
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_plugin_group_chosen();
+
 -- Kann das Plugin hier überhaupt Datensätze haben? Nie an Privatem. Mit `p_bound` (anlegen, ändern) dazu die Freigabe,
--- bei Terminen wie `cf_integration_audience_ok`; am Verein geht dann nichts. Personen prüft `cf_plugin_may`.
+-- bei Terminen wie `cf_integration_audience_ok`; am Verein geht dann nichts, ohne freigegebene Gruppe auch an
+-- Terminen des ganzen Vereins nicht. Personen prüft `cf_plugin_may`.
 CREATE FUNCTION cf_plugin_owner_ok(p_plugin uuid, p_type text, p_id uuid, p_bound boolean) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
@@ -114,11 +138,11 @@ BEGIN
       SELECT o.aud_club, o.aud_rudel INTO club, targets FROM occurrence o JOIN event e ON e.id = o.event_id
       WHERE o.id = p_id AND e.deleted_at IS NULL;
   END CASE;
-  IF club THEN
-    RETURN true;
-  END IF;
   IF p_bound THEN
     allowed := cf_plugin_groups(p_plugin);
+  END IF;
+  IF club THEN
+    RETURN allowed IS NULL OR cardinality(allowed) > 0;
   END IF;
   RETURN EXISTS (SELECT 1 FROM rudel WHERE targets ? id::text AND visibility <> 'private'
                  AND (allowed IS NULL OR id = ANY (allowed)));
@@ -519,7 +543,8 @@ API = ["cf_plugin_groups(uuid)",
 # nur für andere DEFINER-Funktionen und Trigger
 INTERNAL = ["cf_plugin_knows(uuid, uuid, boolean)", "cf_trg_plugin_record_owner()",
             "cf_trg_extension_record_own()", "cf_trg_plugin_consent_gone()",
-            "cf_trg_extension_names_sender()", "cf_trg_plugin_names_sender()"]
+            "cf_trg_extension_names_sender()", "cf_trg_plugin_names_sender()",
+            "cf_trg_plugin_groups_bound()", "cf_trg_plugin_group_chosen()"]
 
 # Ist ein Plugin gesetzt (`session.plugin_tx`), gilt nur dieses
 OWN = "(cf_plugin() IS NULL OR plugin_id = cf_plugin())"
@@ -558,7 +583,9 @@ def downgrade() -> None:
     op.execute("""DROP TRIGGER extension_record_own ON extension_record;
                   DROP TRIGGER extension_names_sender ON extension_record; DROP TRIGGER plugin_names_sender ON plugin;
                   DROP TRIGGER plugin_consent_gone ON plugin_consent""")
-    op.execute("DROP INDEX domain_event_consent; ALTER TABLE plugin_subject DROP COLUMN acted_at")
+    op.execute("""DROP TRIGGER plugin_groups_bound ON plugin; DROP TRIGGER plugin_group_chosen ON plugin_group;
+                  ALTER TABLE plugin DROP COLUMN groups_bound;
+                  DROP INDEX domain_event_consent; ALTER TABLE plugin_subject DROP COLUMN acted_at""")
     op.execute("DROP TABLE plugin_record, extension_record_own")
     op.execute("""DROP TRIGGER event_plugin_records ON event; DROP TRIGGER event_plugin_records_gone ON event;
                   DROP TRIGGER occurrence_plugin_records ON occurrence; DROP TRIGGER rudel_plugin_records ON rudel""")

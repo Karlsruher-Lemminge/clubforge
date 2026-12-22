@@ -375,16 +375,10 @@ class Visibility:
         return self.ds.rows["plugin_version"][p["active_version"]]["manifest"]
 
     def plugin_groups(self, pid: UUID) -> set[UUID] | None:
-        """Freigegebene Gruppen, die weder privat noch archiviert sind; None = nicht beschränkt. Beschränkt
-        ist ein Plugin mit ausgewählten Gruppen und immer mit einem Recht, das eine Freigabe verlangt."""
-        from .plugins.scopes import SCOPES  # nur für das Referenzmodell
-
-        m = self._manifest(pid)
-        named = {*m.get("scopes", []), *m.get("optional_scopes", [])}
-        chosen = {g["rudel_id"] for g in self.ds.plugin_groups if g["plugin_id"] == pid}
-        if not chosen and not any(SCOPES[s].groups for s in self.ds.rows["plugin"][pid]["scopes"]
-                                  if s in named and s in SCOPES):
+        """Freigegebene Gruppen, die weder privat noch archiviert sind; None = nicht beschränkt, leer = nirgends."""
+        if not self.ds.rows["plugin"][pid]["groups_bound"]:
             return None
+        chosen = {g["rudel_id"] for g in self.ds.plugin_groups if g["plugin_id"] == pid}
         return {g for g in chosen if self.ds.rows["rudel"][g]["visibility"] != "private"
                 and self.ds.rows["rudel"][g]["archived_at"] is None}
 
@@ -430,7 +424,7 @@ class Visibility:
                     return False
                 eid = r["occurrence"][owner_id]["event_id"] if single else owner_id
                 ev, targets = r["event"][eid], self.event_rudel[eid]
-                public = ev["visibility"] == "club" or (ev["visibility"] == "rudel" and any(
+                public = (ev["visibility"] == "club" and allowed != set()) or (ev["visibility"] == "rudel" and any(
                     group_ok(x) for x in targets))
                 if ev["deleted_at"] or not public:
                     return False

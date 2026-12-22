@@ -687,7 +687,7 @@ export const Q_PLUGIN_RECORDS = `
 /**
  * Was darf ich mit Datensätzen eines Plugins an diesem Besitzer? Spiegel von `cf_plugin_may`, gemeinsame Fälle in
  * `server/tests/plugin_records/owners.json`; der Server entscheidet. ?1 Art, ?2 ID, ?3 freigegebene Gruppen als JSON
- * (NULL = nicht beschränkt), ?4 ich, ?5 Schreibrecht über eine Plugin-Rolle, ?6 ohne Rolle schreibt nur, wer den Besitzer
+ * (NULL = nicht beschränkt, leer = nirgends), ?4 ich, ?5 Schreibrecht über eine Plugin-Rolle, ?6 ohne Rolle schreibt nur, wer den Besitzer
  * bearbeiten darf.
  *
  * `can_read`: nie an Privatem. `approved`: Die Freigabe erlaubt hier neue Einträge. `can_create`: dazu Mitgliedschaft oder
@@ -711,7 +711,7 @@ export const Q_PLUGIN_OWNER = `
       SELECT 1, free, id IN (SELECT rudel_id FROM mine), me.admin OR id IN (SELECT rudel_id FROM mine WHERE role = 'admin')
       FROM grp, me WHERE ?1 = 'rudel' AND id = ?2
       UNION ALL
-      SELECT 1, club OR ?3 IS NULL OR EXISTS (SELECT 1 FROM json_each(rudel_ids) WHERE value IN (SELECT value FROM json_each(?3))), 1,
+      SELECT 1, ?3 IS NULL OR (club AND EXISTS (SELECT 1 FROM grp WHERE free)) OR EXISTS (SELECT 1 FROM json_each(rudel_ids) WHERE value IN (SELECT value FROM json_each(?3))), 1,
              me.admin OR created_by IS ?4 OR ?4 IN (SELECT value FROM json_each(coalesce(responsible_ids, '[]')))
              OR ?4 IN (SELECT value FROM json_each(coalesce(occ_responsible, '[]')))
              OR EXISTS (SELECT 1 FROM ${eventTargets('ev')} t JOIN mine ON mine.rudel_id = t.value WHERE mine.role = 'admin')

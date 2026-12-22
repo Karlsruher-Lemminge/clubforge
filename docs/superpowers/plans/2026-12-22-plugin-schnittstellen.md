@@ -73,7 +73,7 @@ plugin_version     id uuid PK, plugin_id → plugin ON DELETE CASCADE, version t
                    uploaded_by uuid NULL → member, created_at, UNIQUE (plugin_id, version)
 plugin_role        plugin_id, role text, club_role uuid NULL → club_role ON DELETE CASCADE, member_id uuid NULL → member; genau eins von beiden gesetzt
 plugin_group       plugin_id, rudel_id → rudel ON DELETE CASCADE, PK (plugin_id, rudel_id)
-                   begrenzt Rechte mit `Scope.groups` und das Anlegen und Ändern von Datensätzen; ohne Zeile sind Datensätze nicht beschränkt.
+                   begrenzt Rechte mit `Scope.groups` und das Anlegen und Ändern von Datensätzen; ob beschränkt ist, steht in `plugin.groups_bound` (0054).
                    Wird eine ausgewählte Gruppe privat, bleibt ihre Zeile: Sie zählt nicht mehr als Freigabe, aber die Beschränkung bleibt
 plugin_setting     plugin_id, key text, value jsonb NULL, secret_enc text NULL, updated_at, PK (plugin_id, key)
 plugin_subject     plugin_id, member_id → member, subject uuid UNIQUE (zufällig), stats_subject uuid UNIQUE (zufällig, nur für
@@ -160,7 +160,7 @@ class Plugin:
     id: UUID; slug: str; version: str; name: Text; status: str; account_id: UUID
     scopes: frozenset[str]            # wirksam: effective_scopes(erteilt, manifest)
     connect_hosts: frozenset[str]     # ebenso
-    group_ids: frozenset[UUID]        # freigegeben, ohne inzwischen private Gruppen
+    group_ids: frozenset[UUID] | None # None = nicht beschränkt, leer = nirgends
     manifest: Manifest                # der aktiven Fassung
     version_id: UUID                  # plugin_version.id, für plugin_file
     service_url: str | None; public: bool
@@ -276,8 +276,8 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 - `write_by_role`: Sie schreibt über eine Rolle des Plugins, als Vereins-Admin nur, wenn die Sammlung `role:club_admin` nennt. Das ersetzt die Mitgliedschaft in einer
   freigegebenen Gruppe, nie die Freigabe selbst: `group_ids` gilt auch dann.
 - `write_needs_edit`: Sie schreibt nur, wo sie den Besitzer bearbeiten darf (`editors`, weder `author` noch `viewers` noch eine ihrer Rollen).
-- `group_ids: uuid[] | null`, aus `cf_plugin_groups`: `null` heißt nicht beschränkt (kein wirksames Recht mit `Scope.groups` und keine Zeile in `plugin_group`). Sonst die
-  freigegebenen Gruppen, die die Person selbst sieht, private nie. `[]` heißt keine, auch wenn alle ausgewählten inzwischen privat sind.
+- `group_ids: uuid[] | null`, aus `cf_plugin_groups`: `null` heißt nicht beschränkt (`plugin.groups_bound` falsch). Sonst die
+  freigegebenen Gruppen, die die Person selbst sieht, private nie. `[]` heißt **nirgends**, auch wenn alle ausgewählten inzwischen privat sind, und ist nie dasselbe wie `null`.
 - Gemeinsame Fälle je Besitzer: `server/tests/plugin_records/owners.json`.
 
 **Datensätze für Bausteine der App** (`ui.form`, `ui.table`; 1c auf dem Server, 1b in der App):
@@ -326,13 +326,15 @@ werden `rejected` mit `details.problem`.
 - **`ids=member`** gibt Mitglieds-IDs statt Kennungen, in Antworten, Rumpf und `owner_id`. Nur für die Anmeldung der App selbst und nur mit genau diesem Wert
   (sonst `422`); Plugin-Sitzung und Dienst bekommen `403`, ein Token eines Plugins gilt an diesen Endpunkten nicht. Die Brücke setzt ihn nie. Sammlung, `id` und
   `cursor` prüft der Server gegen feste Muster.
-- **Freigegebene Gruppen:** `cf_plugin_groups(plugin)` liefert `NULL` (nicht beschränkt), wenn kein Vereins-Admin Gruppen ausgewählt hat (`plugin_group`) und kein
-  erteiltes Recht eine Freigabe verlangt (`groups=True` in `scopes.py`), sonst die freigegebenen, die weder privat noch archiviert sind; `[]` heißt keine, auch wenn alle
-  ausgewählten inzwischen privat oder archiviert sind. `GET /plugins` nennt dasselbe als `group_ids` (1a). Bei einem beschränkten Plugin:
+- **Freigegebene Gruppen:** Ob ein Plugin beschränkt ist, steht als eigener Zustand in **`plugin.groups_bound`**. Neue Plugins sind beschränkt, auch neu installiert unter einem alten
+  Namen. Aufheben kann es nur ein Vereins-Admin ausdrücklich (1a); ein Trigger lässt es nicht zu, solange eine Gruppe ausgewählt ist oder ein wirksames Recht eine Freigabe verlangt
+  (`groups=True` in `scopes.py`), und beschränkt wieder, sobald eines davon dazukommt. Update, Zurückdrehen, ein entzogenes Recht und das Löschen einer Gruppe heben nie etwas auf.
+  `cf_plugin_groups(plugin)` liefert `NULL` (nicht beschränkt) oder die freigegebenen, die weder privat noch archiviert sind; `[]` heißt nirgends. `GET /plugins` nennt dasselbe als
+  `group_ids` (1a), `registry.Plugin.group_ids` ebenso (`None` oder Menge). Bei einem beschränkten Plugin:
   - Die Freigabe begrenzt nur **Anlegen und Ändern**. Lesen und Löschen richten sich nach den Rechten der Sammlung, Eigenes lässt sich immer löschen, auch ohne Leserecht.
-  - Gruppe: nur eine freigegebene. Termin: an den ganzen Verein oder mindestens eine freigegebene Gruppe. Verein: nie.
+  - Gruppe: nur eine freigegebene. Termin: an mindestens eine freigegebene Gruppe oder, wenn es überhaupt eine gibt, an den ganzen Verein. Verein: nie.
   - „Ich selbst“: nur, wer jetzt in einer freigegebenen Gruppe ist oder über eine Plugin-Rolle schreibt. Schreibt der Dienst, zählt die Person, an der der Datensatz hängt.
-  - Eine Plugin-Rolle ersetzt die Mitgliedschaft, nie die Freigabe. Ist gar keine Gruppe freigegeben, schreibt auch sie nirgends außer an Terminen des ganzen Vereins.
+  - Eine Plugin-Rolle ersetzt die Mitgliedschaft, nie die Freigabe. Ist gar keine Gruppe freigegeben, schreibt niemand irgendwo, auch der Dienst nicht.
   - Private Gruppen und Termine nur für private Gruppen oder Eingeladene sind immer ausgeschlossen, auch beim Lesen und ohne Beschränkung.
   - Fehler: `403 forbidden`, wenn die Person den Besitzer sieht, sonst `422 invalid_owner`; ein privater klingt immer wie ein unbekannter.
   - Gemeinsame Fälle: `server/tests/plugin_records/owners.json` (`create`, `read`), geprüft gegen `cf_plugin_may` und das Referenzmodell.

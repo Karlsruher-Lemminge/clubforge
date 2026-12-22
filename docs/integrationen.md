@@ -122,8 +122,9 @@ gedrückt hat. Sonst, auch nach einem Widerruf, antwortet clubforge wie bei eine
 Löscht eine Person einen Datensatz, kommt `ExtensionDeleted` mit `record_id` und `collection`, `person` nach denselben Regeln.
 Der Dienst dieses Plugins bekommt ihn, auch ohne ihn zu abonnieren, und löscht dann seine Kopie; andere Dienste nie.
 
-Hat ein Vereins-Admin dem Plugin Gruppen freigegeben, legt es nur noch an diesen Gruppen, an deren Terminen, an Terminen des
-ganzen Vereins und an ihren Mitgliedern etwas an oder ändert es, nicht mehr am Verein. Was schon da ist, bleibt lesbar und
+Ein neues Plugin ist auf Gruppen beschränkt, bis ein Vereins-Admin das ausdrücklich aufhebt; ohne freigegebene Gruppe legt
+es nirgends etwas an. Mit freigegebenen Gruppen legt es nur an diesen Gruppen, an deren Terminen, an Terminen des
+ganzen Vereins und an ihren Mitgliedern etwas an oder ändert es, nicht am Verein. Was schon da ist, bleibt lesbar und
 löschbar. Private Gruppen sind immer ausgeschlossen.
 
 ### Anzeige-Bausteine (Version 1)

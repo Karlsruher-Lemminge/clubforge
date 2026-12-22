@@ -13,6 +13,7 @@ from sqlalchemy.exc import DBAPIError
 
 from clubforge.authz import Dataset, Visibility
 from clubforge.ids import stable, uuid7
+from clubforge.plugins import registry
 from clubforge.plugins.scopes import SCOPES
 
 from .test_integrations import one
@@ -168,8 +169,8 @@ def owner_plugin(owner, slug: str, rights: list[str], groups: tuple = (), roles:
 
 @pytest.mark.parametrize("rights", [["events:read"], ["events:read", "events:write"]], ids=["auswahl", "recht"])
 def test_besitzer_wie_in_der_app(owner, slug, rights):  # noqa: F811
-    """Gemeinsame Fälle mit dem Formular und der Tabelle der App. Beschränkt ist ein Plugin durch die Auswahl allein,
-    mit einem Recht wie `events:write` auch ohne eine."""
+    """Gemeinsame Fälle mit dem Formular und der Tabelle der App. Mit einem Recht wie `events:write` ist ein Plugin
+    immer beschränkt, sonst so, wie der Admin es festlegt."""
     pid = owner_plugin(owner, slug, rights)
     needs_groups = len(rights) > 1
     ids = {k: uuid7() for k in (*OWNER_CASES["groups"], *OWNER_CASES["events"])}
@@ -193,7 +194,8 @@ def test_besitzer_wie_in_der_app(owner, slug, rights):  # noqa: F811
         base = set(vis.memberships[MIA])
         n = 0
         for case in OWNER_CASES["cases"]:
-            if needs_groups if case["approved"] is None else not (case["approved"] or needs_groups):
+            bound = case["approved"] is not None
+            if needs_groups and not bound:
                 continue
             t, single = case["type"], case["type"] == "occurrence"
             thing = {"club": None, "member": MIA}.get(t, ids.get(case["owner"]))
@@ -203,6 +205,8 @@ def test_besitzer_wie_in_der_app(owner, slug, rights):  # noqa: F811
             for table, column in (("plugin_group", "plugin_id"), ("plugin_role", "plugin_id")):
                 c.execute(text(f"DELETE FROM {table} WHERE {column} = :p"), {"p": pid})
             c.execute(text("DELETE FROM rudel_membership WHERE rudel_id = ANY(:g)"), {"g": list(ids.values())})
+            c.execute(text("UPDATE plugin SET groups_bound = :b WHERE id = :p"), {"b": bound, "p": pid})
+            vis.ds.rows["plugin"][pid]["groups_bound"] = bound
             for g in case["approved"] or []:
                 c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": pid, "g": ids[g]})
             for g in groups:
@@ -257,6 +261,69 @@ def test_nur_noch_private_gruppen_heisst_keine(owner, slug):  # noqa: F811
             assert vis.plugin_may(TOM, pid, "member-a", "create", "member", TOM, TOM) is not archived
 
 
+def test_beschraenkung_faellt_nie_von_selbst(owner, slug):  # noqa: F811
+    """Weder ein Update noch Zurückdrehen, ein entzogenes Recht oder eine gelöschte Gruppe heben sie auf."""
+    q = text("SELECT cf_plugin_groups(:p)")
+
+    def state(c):
+        got = c.execute(q, {"p": pid}).scalar()
+        vis = Visibility(Dataset.load(c)).plugin_groups(pid)
+        assert (None if vis is None else sorted(vis)) == got
+        return got
+
+    def lift(c):
+        c.execute(text("UPDATE plugin SET groups_bound = false WHERE id = :p"), {"p": pid})
+        return state(c)
+
+    pid = owner_plugin(owner, slug, ["events:read", "events:write"])
+    with owner.connect() as c:  # wird zurückgerollt
+        assert lift(c) == []  # solange das Recht wirkt, lässt sie sich nicht aufheben
+        old, new = c.execute(text("SELECT active_version FROM plugin WHERE id = :p"), {"p": pid}).scalar(), uuid7()
+        c.execute(text("""INSERT INTO plugin_version (id, plugin_id, version, manifest, sha256)
+                          SELECT :n, plugin_id, '1.1.0', manifest || '{"scopes": ["events:read"]}', 'y'
+                          FROM plugin_version WHERE id = :o"""), {"n": new, "o": old})
+        activate = text("UPDATE plugin SET active_version = :v WHERE id = :p")
+        c.execute(activate, {"v": new, "p": pid})
+        assert state(c) == []  # die neue Fassung verlangt das Recht nicht mehr
+        assert lift(c) is None  # erst der Admin
+        c.execute(activate, {"v": old, "p": pid})
+        assert state(c) == []  # Recht wieder wirksam
+        c.execute(activate, {"v": new, "p": pid})
+        c.execute(text("UPDATE plugin SET scopes = '{events:read}' WHERE id = :p"), {"p": pid})
+        assert state(c) == []
+        assert lift(c) is None
+        group = uuid7()
+        c.execute(text("INSERT INTO rudel (id, slug, name, visibility) VALUES (:i, :s, :s, 'open')"),
+                  {"i": group, "s": f"{slug}-g"})
+        c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": pid, "g": group})
+        assert state(c) == [group] == lift(c)  # die Auswahl beschränkt von sich aus
+        c.execute(text("DELETE FROM rudel WHERE id = :g"), {"g": group})
+        assert state(c) == []
+
+
+def test_neues_plugin_ist_beschraenkt(owner, ctx, slug):  # noqa: F811
+    """Auch unter einem alten Namen neu installiert: Bis der Admin es aufhebt, legt es nirgends etwas an."""
+    pid = owner_plugin(owner, slug, ["events:read"])
+    assert registry.load(ctx("keiner"), slug).group_ids is None
+    with owner.begin() as c:
+        c.execute(text("UPDATE plugin SET slug = NULL, status = 'removing' WHERE id = :p"), {"p": pid})
+        again, account = uuid7(), uuid7()
+        c.execute(text("INSERT INTO service_account (id, name) VALUES (:a, :n)"), {"a": account, "n": f"{slug}-neu"})
+        c.execute(text("INSERT INTO plugin (id, slug, account_id) VALUES (:i, :s, :a)"),
+                  {"i": again, "s": slug, "a": account})
+        c.execute(text("""INSERT INTO plugin_version (id, plugin_id, version, manifest, sha256)
+                          SELECT :v, :i, version, manifest, 'z' FROM plugin_version WHERE plugin_id = :p"""),
+                  {"v": uuid7(), "i": again, "p": pid})
+        c.execute(text("""UPDATE plugin SET active_version = (SELECT id FROM plugin_version WHERE plugin_id = :i)
+                          WHERE id = :i"""), {"i": again})
+    assert registry.load(ctx("keiner"), slug).group_ids == frozenset()
+    may = text("SELECT cf_plugin_may(:p, :c, 'create', :t, :o, cf_member())")
+    club = one(owner, """SELECT id FROM event WHERE visibility = 'club' AND deleted_at IS NULL LIMIT 1""")[0]
+    c = ctx(as_member(MIA))
+    for t, o in (("club", None), ("event", club), ("rudel", SCHWIMMEN), ("member", MIA)):
+        assert c.execute(may, {"p": again, "c": f"{t}-a", "t": t, "o": o}).scalar() is False, t
+
+
 def test_noch_synchronisierte_sammlungen(owner, ctx, slug):  # noqa: F811
     pid, _ = insert(owner, manifest(slug, {"treff": coll("club", ["viewers"], ["author"], True)}), [])
     q = text("SELECT cf_plugin_synced(:p)")
@@ -307,7 +374,7 @@ def test_freigabe_begrenzt_in_der_datenbank_nur_schreiben(owner, ctx, slug, samp
 
 
 def test_rechte_mit_gruppen_sind_dieselben_wie_im_katalog(owner):
-    src = one(owner, "SELECT prosrc FROM pg_proc WHERE proname = 'cf_plugin_groups'")[0]
+    src = one(owner, "SELECT prosrc FROM pg_proc WHERE proname = 'cf_trg_plugin_groups_bound'")[0]
     listed = set(re.findall(r"'([a-z]+:[a-z]+)'", src))
     assert listed == {k for k, s in SCOPES.items() if s.groups}
 

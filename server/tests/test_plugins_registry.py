@@ -72,6 +72,8 @@ def insert(owner, doc: dict, scopes: list[str], *, status: str = "enabled", host
                       {"p": pid, "r": role, "c": club_role, "m": member})
         for g in groups:
             c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": pid, "g": g})
+        # wie der Admin, der ausdrücklich nicht beschränkt; mit Gruppe oder passendem Recht wirkt es nicht (0054)
+        c.execute(text("UPDATE plugin SET groups_bound = false WHERE id = :p"), {"p": pid})
     return pid, aid
 
 
