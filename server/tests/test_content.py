@@ -172,13 +172,29 @@ def test_api_cannot_write_review_state(client, owner, api_engine, rudel, reporte
 
 
 @needs_s3
-def test_second_report_of_hidden_image_is_no_error(client, owner, rudel, reporter):
-    """Offline gemeldet, während jemand anderes schon gemeldet hat: Die Person sieht das Bild nicht mehr, ihre Meldung
-    ist trotzdem kein Fehler. Ein Bild, das es nicht gibt oder das sie nie sah, bleibt „nicht gefunden“."""
+def test_second_report_of_hidden_image_is_kept(client, owner, api_engine, rudel, reporter, crowd):
+    """Offline gemeldet, während jemand anderes schon gemeldet hat: Die Person sieht das Bild nicht mehr, ihr Grund und
+    ihr Kommentar kommen trotzdem bei den Prüfenden an, und die Blockade gilt. Ein Bild, das es nicht gibt oder dessen
+    Nachricht die Person nicht sieht, bleibt „nicht gefunden“."""
     aid = image(client, owner, OLE, "message", message(client, OLE, channel_of(owner, rudel), "x"))
     ok(report(client, reporter, aid))
-    assert ok(report(client, MIA, aid))["already_hidden"] is True
+    res = ok(cmd(client, crowd[0], "report.create", {"target_type": "attachment", "target_id": str(aid),
+                                                     "reason": "threat", "comment": "Pytest-Drohung", "block": True}))
+    second = report_id("attachment", aid, crowd[0])
+    assert res == {"id": str(second)}
+    view = get(client, TOM, f"/reports/{second}").json()
+    assert {(x["reason"], x["comment"]) for x in view["reports"]} == {("personal_data", None),
+                                                                      ("threat", "Pytest-Drohung")}
+    assert one(owner, "SELECT 1 AS x FROM member_block WHERE member_id = :a AND blocked_member_id = :b",
+               a=crowd[0], b=OLE)
+    ok(dismiss(client, TOM, second))  # entscheidet beide
+    assert state(owner, aid) == "ok"
     assert code(report(client, MIA, uuid7())) == "not_found"
+    dm, r = new_dm(client, OLE, [EVA])
+    ok(r)
+    private = image(client, owner, OLE, "message", message(client, OLE, dm, "privat"))
+    ok(report(client, EVA, private))
+    assert state(owner, private) == "reported" and code(report(client, crowd[0], private)) == "not_found"
 
 
 # ---------------------------------------------------------------- Meldungen, die niemand prüfen kann (V1)

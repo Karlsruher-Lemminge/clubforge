@@ -181,18 +181,27 @@ class NewsTarget:
 class AttachmentTarget:
     """Anhänge (Bild, Datei, Strecke): zuständig wie für den Besitzer – Nachricht in Kanal oder Thema das Rudel,
     Termin, Event und Neuigkeit genau eines Rudels dessen Admins, sonst und bei Profilbildern die Vereins-Admins.
-    Gemeldet wird, wer angehängt hat. Entfernen löscht den Anhang (`cf_remove_attachment`, Datei sofort vorgemerkt)."""
+    Gemeldet wird, wer angehängt hat. Auch ein schon ausgeblendetes Bild lässt sich melden (offline, jemand war
+    schneller): Grund und Kommentar gehen nicht verloren. Entfernen löscht den Anhang
+    (`cf_remove_attachment`, Datei sofort vorgemerkt)."""
 
     def resolve(self, conn: Connection, actor: UUID, target_id: UUID) -> Resolved:
+        from . import files  # files importiert chats; spät wie in _attachment_view
+
+        source = "attachment"  # RLS: nur sichtbare
+        if conn.execute(text("SELECT 1 FROM attachment WHERE id = :t"), {"t": target_id}).first() is None:
+            if files.held_image(conn, target_id) is None:
+                raise Problem(404, "not_found", "Anhang nicht gefunden")
+            source = "cf_held_image(:t)"
         a = conn.execute(
-            text("""SELECT a.owner_type, a.owner_id, a.kind, a.mime, a.name, a.created_by, a.created_at, a.aud_club,
+            text(f"""SELECT a.owner_type, a.owner_id, a.kind, a.mime, a.name, a.created_by, a.created_at, a.aud_club,
                            a.aud_rudel, a.conversation_id, m.display_name AS author_name, c.kind AS conversation_kind,
                            c.rudel_id AS conversation_rudel
-                    FROM attachment a JOIN member m ON m.id = a.created_by
+                    FROM {source} a JOIN member m ON m.id = a.created_by
                     LEFT JOIN conversation c ON c.id = a.conversation_id WHERE a.id = :t"""),
             {"t": target_id}).one_or_none()
         if a is None:
-            raise Problem(404, "not_found", "Anhang nicht gefunden")  # RLS: nur sichtbare
+            raise Problem(404, "not_found", "Anhang nicht gefunden")
         rudel = None
         if a.owner_type == "message":
             if a.conversation_kind in ("channel", "topic"):
@@ -292,12 +301,6 @@ def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
     info = conn.execute(text("SELECT own, recent FROM cf_my_report_info(:id)"), {"id": rid}).one()
     if info.own:
         return {"id": str(rid), "duplicate": True}
-    if cmd.target_type == "attachment" and conn.execute(
-            text("""SELECT EXISTS (SELECT 1 FROM cf_held_image(:a))
-                      AND NOT EXISTS (SELECT 1 FROM attachment WHERE id = :a)"""),
-            {"a": cmd.target_id}).scalar_one():
-        # Jemand war schneller (offline gemeldet): Das Bild ist schon ausgeblendet und wird geprüft (Migration 0049)
-        return {"id": str(rid), "already_hidden": True}
     r = target.resolve(conn, actor, cmd.target_id)
     if r.author_id == actor:
         raise Problem(422, "invalid_command", "Eigene Inhalte lassen sich nicht melden")
