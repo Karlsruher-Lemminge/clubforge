@@ -2,11 +2,15 @@
 
 - `plugin_record` trägt Sammlungen mit `sync: false`, nur online über REST und nie im Sync. Sammlungen mit `sync: true`
   liegen in `extension_record` (`namespace` = Plugin, `type` = Sammlung, `key` = ID des Datensatzes).
-- `cf_plugin_may` ist die Regel für beide, aus dem Manifest der aktiven Fassung: `read`, `write` und `create` (wie
-  `write`, dazu muss die Person beim Recht `author` den Besitzer sehen). Private Gruppen und Termine gibt es für ein
-  Plugin nicht, auch nicht über eine Person, die sie sieht, ebenso nicht freigegebene (`cf_plugin_groups`). Ohne
+- `cf_plugin_may` ist die Regel für beide, aus dem Manifest der aktiven Fassung: `read`, `write`, `create` (wie
+  `write`, dazu muss die Person beim Recht `author` den Besitzer sehen) und `delete` (wie `write`, Eigenes immer).
+  Private Gruppen und Termine gibt es für ein Plugin nicht, auch nicht über eine Person, die sie sieht. Ohne
   `p_owner_id` (außer beim Verein) heißt die Antwort „an irgendeinem Besitzer“. Dieselbe Regel rechnet
   `authz.Visibility.plugin_may`.
+- Hat ein Vereins-Admin Gruppen ausgewählt (`cf_plugin_groups`), begrenzt das nur `create` und `write`: Was schon da
+  ist, bleibt lesbar und löschbar. Eine Plugin-Rolle ersetzt die Mitgliedschaft, nie die Freigabe.
+- `from_form`: Die verfassende Person hat den Datensatz selbst über ein Formular der App geschickt. Nur dann erfährt der
+  Dienst ihre Kennung ohne eigene Zustimmung.
 - Verfasser:in und Besitzer ändern sich nie: cf_api darf nur Inhalt und Version aktualisieren.
 - `cf_ext_submit` schreibt `extension_record` für Personen; dessen Policies bleiben bei Dienstkonten.
 - `cf_plugin_own_record`: Wer schreiben, aber nicht lesen darf, sieht seine Zeile unter RLS nicht. Eine wiederholte
@@ -33,6 +37,7 @@ CREATE TABLE plugin_record (
   author_id uuid REFERENCES member(id),
   data jsonb NOT NULL CHECK (jsonb_typeof(data) = 'object'),
   version integer NOT NULL DEFAULT 1,
+  from_form boolean NOT NULL DEFAULT false,
   bytes integer NOT NULL CHECK (bytes BETWEEN 2 AND 65536),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -45,7 +50,8 @@ CREATE INDEX ON plugin_record (author_id);
 
 ALTER TABLE extension_record
   ADD COLUMN author_id uuid REFERENCES member(id),
-  ADD COLUMN version integer NOT NULL DEFAULT 1;
+  ADD COLUMN version integer NOT NULL DEFAULT 1,
+  ADD COLUMN from_form boolean NOT NULL DEFAULT false;
 CREATE INDEX ON extension_record (author_id) WHERE author_id IS NOT NULL;
 """
 
@@ -53,8 +59,9 @@ CREATE INDEX ON extension_record (author_id) WHERE author_id IS NOT NULL;
 GROUP_SCOPES = ("commitments:read", "events:write", "news:write", "chat:write", "chat:mentions")
 
 FUNCTIONS = """
--- Gruppen, auf die ein Plugin beschränkt ist; NULL = alle. Beschränkt ist es nur mit einem Recht, das eine Freigabe
--- verlangt: Sonst fragt die Verwaltung nicht nach Gruppen, und eine leere Liste hieße nichts.
+-- Gruppen, auf die ein Plugin beschränkt ist; NULL = nicht beschränkt. Beschränkt ist es, sobald ein Vereins-Admin
+-- Gruppen ausgewählt hat (auch wenn sie inzwischen privat sind), und immer mit einem Recht, das eine Freigabe verlangt:
+-- Dort heißt eine leere Auswahl „keine“.
 CREATE FUNCTION cf_plugin_groups(p_plugin uuid) RETURNS uuid[]
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
@@ -62,7 +69,7 @@ BEGIN
   PERFORM 1 FROM plugin p JOIN plugin_version v ON v.id = p.active_version, unnest(p.scopes) s
   WHERE p.id = p_plugin AND s = ANY (@GROUP_SCOPES@)
     AND (v.manifest->'scopes' ? s OR v.manifest->'optional_scopes' ? s);
-  IF NOT FOUND THEN
+  IF NOT FOUND AND NOT EXISTS (SELECT 1 FROM plugin_group WHERE plugin_id = p_plugin) THEN
     RETURN NULL;
   END IF;
   RETURN ARRAY(SELECT g.rudel_id FROM plugin_group g JOIN rudel r ON r.id = g.rudel_id
@@ -70,15 +77,15 @@ BEGIN
 END
 $$;
 
--- Kann das Plugin hier überhaupt Datensätze haben? Wie `cf_integration_audience_ok`: nie an Privatem, sonst an
--- freigegebenen Gruppen und deren Terminen; Verein, Termine des ganzen Vereins und Personen immer.
-CREATE FUNCTION cf_plugin_owner_ok(p_plugin uuid, p_type text, p_id uuid) RETURNS boolean
+-- Kann das Plugin hier überhaupt Datensätze haben? Nie an Privatem. Mit `p_bound` (anlegen, ändern) dazu die Freigabe,
+-- bei Terminen wie `cf_integration_audience_ok`; am Verein geht dann nichts. Personen prüft `cf_plugin_may`.
+CREATE FUNCTION cf_plugin_owner_ok(p_plugin uuid, p_type text, p_id uuid, p_bound boolean) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 DECLARE club boolean; targets jsonb; allowed uuid[];
 BEGIN
   CASE p_type
-    WHEN 'club' THEN RETURN p_id IS NULL;
+    WHEN 'club' THEN RETURN p_id IS NULL AND NOT (p_bound AND cf_plugin_groups(p_plugin) IS NOT NULL);
     WHEN 'member' THEN RETURN EXISTS (SELECT 1 FROM member WHERE id = p_id AND anonymized_at IS NULL);
     WHEN 'rudel' THEN club := false; targets := jsonb_build_array(p_id);
     WHEN 'event' THEN
@@ -90,7 +97,9 @@ BEGIN
   IF club THEN
     RETURN true;
   END IF;
-  allowed := cf_plugin_groups(p_plugin);
+  IF p_bound THEN
+    allowed := cf_plugin_groups(p_plugin);
+  END IF;
   RETURN EXISTS (SELECT 1 FROM rudel WHERE targets ? id::text AND visibility <> 'private'
                  AND (allowed IS NULL OR id = ANY (allowed)));
 END
@@ -111,16 +120,20 @@ DECLARE
   c jsonb; rights jsonb; account uuid; admin boolean; target record; viewer boolean; editor boolean := false;
   -- Zeile für Zeile aufgerufen: Was die Sammlung nicht nennt, wird nicht nachgeschlagen
   by_role boolean := false;
+  bound boolean := p_right IN ('write', 'create'); allowed uuid[];
 BEGIN
   SELECT v.manifest->'collections'->p_collection, p.account_id INTO c, account
   FROM plugin p JOIN plugin_version v ON v.id = p.active_version WHERE p.id = p_plugin AND p.status = 'enabled';
-  rights := c->CASE p_right WHEN 'read' THEN 'read' WHEN 'write' THEN 'write' WHEN 'create' THEN 'write' END;
+  rights := c->CASE p_right WHEN 'read' THEN 'read' WHEN 'write' THEN 'write' WHEN 'create' THEN 'write'
+                       WHEN 'delete' THEN 'write' END;
   IF rights IS NULL OR c->>'owner' IS DISTINCT FROM p_owner_type THEN
     RETURN false;
   END IF;
   IF cf_integration() IS NOT NULL THEN  -- der Dienst; ein Kontext mit beidem gilt nie als Person
     RETURN account = cf_integration() AND rights ? 'plugin' AND cf_integration_owner_ok(p_owner_type, p_owner_id)
-      AND cf_plugin_owner_ok(p_plugin, p_owner_type, p_owner_id);
+      AND cf_plugin_owner_ok(p_plugin, p_owner_type, p_owner_id, bound)
+      AND (NOT bound OR p_owner_type <> 'member' OR cf_plugin_groups(p_plugin) IS NULL OR EXISTS (
+        SELECT 1 FROM rudel_membership WHERE member_id = p_owner_id AND rudel_id = ANY (cf_plugin_groups(p_plugin))));
   END IF;
   SELECT is_club_admin INTO admin FROM member WHERE id = me AND status = 'active' AND app_blocked_at IS NULL;
   IF NOT FOUND THEN
@@ -134,8 +147,11 @@ BEGIN
     RETURN by_role OR rights ?| ARRAY['author', 'viewers', 'editors'];
   END IF;
 
-  IF NOT cf_plugin_owner_ok(p_plugin, p_owner_type, p_owner_id) THEN
+  IF NOT cf_plugin_owner_ok(p_plugin, p_owner_type, p_owner_id, bound) THEN
     RETURN false;
+  END IF;
+  IF p_right = 'delete' AND p_author IS NOT DISTINCT FROM me THEN
+    RETURN true;
   END IF;
   -- `viewer` wie die Zielgruppe von extension_record, `editor` wie events.can_edit_*
   CASE p_owner_type
@@ -144,6 +160,13 @@ BEGIN
     WHEN 'member' THEN
       IF p_right = 'create' AND NOT EXISTS (SELECT 1 FROM member WHERE id = p_owner_id AND (listed OR id = me)) THEN
         RETURN false;
+      END IF;
+      IF bound THEN
+        allowed := cf_plugin_groups(p_plugin);
+        IF allowed IS NOT NULL AND NOT (by_role AND cardinality(allowed) > 0) AND NOT EXISTS (
+          SELECT 1 FROM rudel_membership WHERE member_id = me AND rudel_id = ANY (allowed)) THEN
+          RETURN false;
+        END IF;
       END IF;
       viewer := p_owner_id = me;
     WHEN 'rudel' THEN
@@ -182,7 +205,7 @@ $$;
 -- 'ok', 'forbidden', 'exists' (die ID ist vergeben), 'not_found', 'version' (inzwischen geändert). Den Inhalt prüft
 -- die API.
 CREATE FUNCTION cf_ext_submit(p_plugin uuid, p_collection text, p_id uuid, p_owner_type text, p_owner_id uuid,
-                              p_data jsonb, p_version integer) RETURNS text
+                              p_data jsonb, p_version integer, p_from_form boolean) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 DECLARE ns text; account uuid; x extension_record;
@@ -196,8 +219,9 @@ BEGIN
     IF NOT cf_plugin_may(p_plugin, p_collection, 'create', p_owner_type, p_owner_id, cf_member()) THEN
       RETURN 'forbidden';
     END IF;
-    INSERT INTO extension_record (id, account_id, namespace, type, key, owner_type, owner_id, author_id, data)
-    VALUES (p_id, account, ns, p_collection, p_id::text, p_owner_type, p_owner_id, cf_member(), p_data)
+    INSERT INTO extension_record (id, account_id, namespace, type, key, owner_type, owner_id, author_id, data,
+                                  from_form)
+    VALUES (p_id, account, ns, p_collection, p_id::text, p_owner_type, p_owner_id, cf_member(), p_data, p_from_form)
     ON CONFLICT DO NOTHING;
     RETURN CASE WHEN FOUND THEN 'ok' ELSE 'exists' END;
   END IF;
@@ -206,30 +230,45 @@ BEGIN
   IF NOT FOUND THEN
     RETURN 'not_found';
   END IF;
-  IF NOT cf_plugin_may(p_plugin, p_collection, 'write', x.owner_type, x.owner_id, x.author_id) THEN
+  IF NOT cf_plugin_may(p_plugin, p_collection, CASE WHEN p_data IS NULL THEN 'delete' ELSE 'write' END, x.owner_type,
+                       x.owner_id, x.author_id) THEN
     RETURN 'forbidden';
   END IF;
   IF x.version <> coalesce(p_version, x.version) THEN
     RETURN 'version';
   END IF;
   UPDATE extension_record SET data = coalesce(p_data, '{}'), version = version + 1, updated_at = now(),
-    deleted_at = CASE WHEN p_data IS NULL THEN now() END WHERE id = p_id;
+    from_form = from_form OR p_from_form, deleted_at = CASE WHEN p_data IS NULL THEN now() END WHERE id = p_id;
   RETURN 'ok';
+END
+$$;
+
+-- Datensatz ohne `sync` löschen. Über eine Policy ginge es nur bei dem, was man auch lesen darf; Eigenes geht immer.
+CREATE FUNCTION cf_plugin_record_delete(p_plugin uuid, p_id uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  DELETE FROM plugin_record WHERE id = p_id AND plugin_id = p_plugin
+    AND (cf_plugin() IS NULL OR plugin_id = cf_plugin())
+    AND cf_plugin_may(plugin_id, collection, 'delete', owner_type, owner_id, author_id);
+  RETURN FOUND;
 END
 $$;
 
 -- Eigener Datensatz (als Person oder als Dienst des Plugins), auch ohne Leserecht
 CREATE FUNCTION cf_plugin_own_record(p_plugin uuid, p_id uuid)
 RETURNS TABLE (collection text, owner_type text, owner_id uuid, author_id uuid, data jsonb, version integer,
-               created_at timestamptz, updated_at timestamptz)
+               from_form boolean, created_at timestamptz, updated_at timestamptz)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
-  SELECT r.collection, r.owner_type, r.owner_id, r.author_id, r.data, r.version, r.created_at, r.updated_at
+  SELECT r.collection, r.owner_type, r.owner_id, r.author_id, r.data, r.version, r.from_form, r.created_at,
+         r.updated_at
   FROM plugin p JOIN (
-    SELECT plugin_id, NULL AS namespace, collection, owner_type, owner_id, author_id, data, version, created_at,
-           updated_at FROM plugin_record WHERE id = p_id
+    SELECT plugin_id, NULL AS namespace, collection, owner_type, owner_id, author_id, data, version, from_form,
+           created_at, updated_at FROM plugin_record WHERE id = p_id
     UNION ALL
-    SELECT NULL, namespace, type, owner_type, owner_id, author_id, data, version, created_at, updated_at
+    SELECT NULL, namespace, type, owner_type, owner_id, author_id, data, version, from_form, created_at,
+           updated_at
     FROM extension_record WHERE id = p_id AND key = p_id::text AND deleted_at IS NULL
   ) r ON r.plugin_id = p.id OR r.namespace = p.slug
   WHERE p.id = p_plugin AND CASE WHEN cf_integration() IS NOT NULL
@@ -265,10 +304,16 @@ BEGIN
 END
 $$;
 
--- Welche dieser IDs sind Personen, und wie heißen sie für das Plugin? Legt fehlende Kennungen an.
-CREATE FUNCTION cf_plugin_subjects(p_plugin uuid, p_ids uuid[]) RETURNS TABLE (member_id uuid, subject uuid)
+-- Welche dieser IDs sind Personen, und wie heißen sie für das Plugin? Nur wer der Kennung zugestimmt oder in
+-- `p_senders` selbst ein Formular abgeschickt hat, bekommt eine; fehlende werden angelegt.
+CREATE FUNCTION cf_plugin_subjects(p_plugin uuid, p_ids uuid[], p_senders uuid[])
+RETURNS TABLE (member_id uuid, subject uuid, consented boolean)
 LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS
-$$ SELECT m.id, cf_plugin_subject(p_plugin, m.id, false) FROM member m WHERE m.id = ANY (p_ids) $$;
+$$
+  SELECT m.id, CASE WHEN c.ok OR m.id = ANY (p_senders) THEN cf_plugin_subject(p_plugin, m.id, false) END, c.ok
+  FROM member m CROSS JOIN LATERAL (SELECT cf_plugin_consent(p_plugin, m.id, 'identity', false) AS ok) c
+  WHERE m.id = ANY (p_ids)
+$$;
 
 -- Personen, die andere auswählen dürfen (`member.listed`); der Dienst sieht `member` selbst nicht
 CREATE FUNCTION cf_plugin_listed(p_ids uuid[]) RETURNS SETOF uuid
@@ -300,11 +345,13 @@ CREATE TRIGGER rudel_plugin_records AFTER DELETE ON rudel
 
 API = ["cf_plugin_groups(uuid)",
        "cf_plugin_roles(uuid)", "cf_plugin_may(uuid, text, text, text, uuid, uuid)",
-       "cf_ext_submit(uuid, text, uuid, text, uuid, jsonb, integer)", "cf_plugin_own_record(uuid, uuid)",
-       "cf_plugin_usage(uuid, boolean, text, uuid)", "cf_plugin_subjects(uuid, uuid[])", "cf_plugin_listed(uuid[])",
-       "cf_plugin_owners(uuid, text)"]
+       "cf_ext_submit(uuid, text, uuid, text, uuid, jsonb, integer, boolean)",
+       "cf_plugin_own_record(uuid, uuid)", "cf_plugin_record_delete(uuid, uuid)",
+       "cf_plugin_usage(uuid, boolean, text, uuid)",
+       "cf_plugin_subjects(uuid, uuid[], uuid[])", "cf_plugin_listed(uuid[])",
+       "cf_plugin_owners(uuid, text)", "cf_plugin_owner_ok(uuid, text, uuid, boolean)"]
 # nur für andere DEFINER-Funktionen und Trigger
-INTERNAL = ["cf_plugin_owner_ok(uuid, text, uuid)", "cf_trg_plugin_record_owner()"]
+INTERNAL = ["cf_trg_plugin_record_owner()"]
 
 # Ist ein Plugin gesetzt (`session.plugin_tx`), gilt nur dieses
 OWN = "(cf_plugin() IS NULL OR plugin_id = cf_plugin())"
@@ -321,14 +368,13 @@ def upgrade() -> None:
     op.execute(f"""
 ALTER TABLE plugin_record ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON plugin_record FROM cf_powersync;
-REVOKE UPDATE ON plugin_record FROM cf_api;
-GRANT UPDATE (data, version, bytes, updated_at) ON plugin_record TO cf_api;
+REVOKE UPDATE, DELETE ON plugin_record FROM cf_api;
+GRANT UPDATE (data, version, bytes, from_form, updated_at) ON plugin_record TO cf_api;
 CREATE POLICY plugin_record_select ON plugin_record FOR SELECT TO cf_api USING ({MAY.format("read")});
 CREATE POLICY plugin_record_insert ON plugin_record FOR INSERT TO cf_api
   WITH CHECK (author_id IS NOT DISTINCT FROM cf_member() AND {MAY.format("create")});
 CREATE POLICY plugin_record_update ON plugin_record FOR UPDATE TO cf_api
   USING ({MAY.format("write")}) WITH CHECK ({MAY.format("write")});
-CREATE POLICY plugin_record_delete ON plugin_record FOR DELETE TO cf_api USING ({MAY.format("write")});
 """)
 
 
@@ -337,4 +383,4 @@ def downgrade() -> None:
     op.execute("""DROP TRIGGER event_plugin_records ON event; DROP TRIGGER event_plugin_records_gone ON event;
                   DROP TRIGGER occurrence_plugin_records ON occurrence; DROP TRIGGER rudel_plugin_records ON rudel""")
     op.execute(f"DROP FUNCTION {', '.join([*API, *INTERNAL])}")
-    op.execute("ALTER TABLE extension_record DROP COLUMN author_id, DROP COLUMN version")
+    op.execute("ALTER TABLE extension_record DROP COLUMN author_id, DROP COLUMN version, DROP COLUMN from_form")

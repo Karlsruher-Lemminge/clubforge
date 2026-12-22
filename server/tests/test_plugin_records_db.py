@@ -118,7 +118,7 @@ def test_schreiben_und_anlegen_wie_im_referenzmodell(owner, ctx, every, sample_m
     yes = 0
     for m in sample_members[:10]:
         c = ctx(as_member(m))
-        for right in ("write", "create"):
+        for right in ("write", "create", "delete"):
             for k, t, o, a in cases:
                 author = m if a == "me" else a
                 got = c.execute(text("SELECT cf_plugin_may(:p, :c, :r, :t, :o, :a)"),
@@ -158,64 +158,120 @@ def test_dienst_nur_mit_recht_und_nie_an_privatem(owner, ctx, slug):  # noqa: F8
     assert ctx(as_member(ADA, **{"app.integration_id": str(uuid7())})).execute(q, ids).all() == []
 
 
-def group_plugin(owner, slug: str, bound: bool) -> UUID:  # noqa: F811
-    """Mit `events:write` gibt der Admin Gruppen frei; ohne so ein Recht gelten alle"""
-    scopes = ["events:read", "events:write"] if bound else ["events:read"]
-    kinds = {t: coll(t, ["viewers"], ["author"]) for t in OWNERS}
-    return insert(owner, manifest(slug, kinds, scopes=scopes), scopes)[0]
+def owner_plugin(owner, slug: str, rights: list[str], groups: tuple = (), roles: tuple = ()) -> UUID:  # noqa: F811
+    """Je Besitzerart eine Sammlung zum Einreichen (`…-a`) und, wo es das gibt, eine für Bearbeitende (`…-e`)"""
+    kinds = {f"{t}-{k}": coll(t, ["author"], [w, "role:kasse"])
+             for t in OWNERS for k, w in (("a", "author"), ("e", "editors"))
+             if k == "a" or t not in ("club", "member")}
+    return insert(owner, manifest(slug, kinds, scopes=rights), rights, groups=groups, roles=roles)[0]
 
 
-@pytest.mark.parametrize("bound", [False, True])
-def test_besitzer_wie_in_der_app(owner, slug, bound):  # noqa: F811
-    """Gemeinsame Fälle mit `Q_PLUGIN_OWNER_OK` (core): private und nicht freigegebene Gruppen und deren Termine"""
-    pid = group_plugin(owner, slug, bound)
+@pytest.mark.parametrize("rights", [["events:read"], ["events:read", "events:write"]], ids=["auswahl", "recht"])
+def test_besitzer_wie_in_der_app(owner, slug, rights):  # noqa: F811
+    """Gemeinsame Fälle mit dem Formular und der Tabelle der App. Beschränkt ist ein Plugin durch die Auswahl allein,
+    mit einem Recht wie `events:write` auch ohne eine."""
+    pid = owner_plugin(owner, slug, rights)
+    needs_groups = len(rights) > 1
     ids = {k: uuid7() for k in (*OWNER_CASES["groups"], *OWNER_CASES["events"])}
     with owner.connect() as c:  # wird zurückgerollt
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
         for name, visibility in OWNER_CASES["groups"].items():
             c.execute(text("INSERT INTO rudel (id, slug, name, visibility) VALUES (:i, :s, :s, :v)"),
                       {"i": ids[name], "s": f"{slug}-{name}", "v": visibility})
         for name, e in OWNER_CASES["events"].items():
             c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
                               VALUES (:i, :n, '2030-01-01 18:00', 60, :v, :m)"""),
-                      {"i": ids[name], "n": name, "v": e["visibility"], "m": MIA})
+                      {"i": ids[name], "n": name, "v": e["visibility"], "m": OLE})
             for g in e["groups"]:
                 c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :r)"),
                           {"i": uuid7(), "e": ids[name], "r": ids[g]})
             c.execute(text("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at) VALUES
                               (:o, :e, '2030-01-01', '2030-01-01 17:00Z', '2030-01-01 18:00Z')"""),
                       {"o": stable("pytest-occurrence", ids[name]), "e": ids[name]})
+        vis = Visibility(Dataset.load(c))
+        base = set(vis.memberships[MIA])
         n = 0
         for case in OWNER_CASES["cases"]:
-            if (case["approved"] is not None) is not bound:
+            if needs_groups if case["approved"] is None else not (case["approved"] or needs_groups):
                 continue
-            c.execute(text("DELETE FROM plugin_group WHERE plugin_id = :p"), {"p": pid})
+            t, single = case["type"], case["type"] == "occurrence"
+            thing = {"club": None, "member": MIA}.get(t, ids.get(case["owner"]))
+            groups = {ids[g] for g in case["member_of"]}
+            admin = {thing} if t == "rudel" and case["can_edit"] else set()
+            creator = MIA if case["can_edit"] else OLE
+            for table, column in (("plugin_group", "plugin_id"), ("plugin_role", "plugin_id")):
+                c.execute(text(f"DELETE FROM {table} WHERE {column} = :p"), {"p": pid})
+            c.execute(text("DELETE FROM rudel_membership WHERE rudel_id = ANY(:g)"), {"g": list(ids.values())})
             for g in case["approved"] or []:
                 c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": pid, "g": ids[g]})
-            o = {"club": None, "member": MIA}.get(case["type"], ids.get(case["owner"]))
-            if case["type"] == "occurrence":
-                o = stable("pytest-occurrence", o)
-            got = c.execute(text("SELECT cf_plugin_owner_ok(:p, :t, :o)"), {"p": pid, "t": case["type"], "o": o})
-            assert got.scalar() is case["ok"], case
+            for g in groups:
+                c.execute(text("INSERT INTO rudel_membership (id, rudel_id, member_id, role) VALUES (:i, :g, :m, :r)"),
+                          {"i": uuid7(), "g": g, "m": MIA, "r": "admin" if g in admin else "member"})
+            if case["write_by_role"]:
+                c.execute(text("INSERT INTO plugin_role VALUES (:p, 'kasse', NULL, :m)"), {"p": pid, "m": MIA})
+            if t in ("event", "occurrence"):
+                c.execute(text("UPDATE event SET created_by = :m WHERE id = :e"), {"m": creator, "e": thing})
+                vis.ds.rows["event"][thing]["created_by"] = creator
+            vis.ds.plugin_groups = [{"plugin_id": pid, "rudel_id": ids[g]} for g in case["approved"] or []]
+            vis.ds.plugin_roles = [{"plugin_id": pid, "role": "kasse", "club_role": None, "member_id": MIA}] \
+                if case["write_by_role"] else []
+            vis.memberships[MIA], vis.admin_of[MIA] = base | groups, admin
+            o = stable("pytest-occurrence", thing) if single else thing
+            name = f"{t}-{'e' if case['write_needs_edit'] else 'a'}"
+            for right, want in (("create", case["create"]), ("read", case["read"]), ("delete", case["read"])):
+                got = c.execute(text("SELECT cf_plugin_may(:p, :c, :r, :t, :o, :a)"),
+                                {"p": pid, "c": name, "r": right, "t": t, "o": o, "a": MIA}).scalar()
+                assert got is want, (right, case)
+                assert vis.plugin_may(MIA, pid, name, right, t, o, MIA) is want, ("Referenzmodell", right, case)
             n += 1
-        assert n > 10
+        assert n > 30
         for t in ("rudel", "event", "occurrence", "member"):
-            assert c.execute(text("SELECT cf_plugin_owner_ok(:p, :t, :o)"),
+            assert c.execute(text("SELECT cf_plugin_owner_ok(:p, :t, :o, false)"),
                              {"p": pid, "t": t, "o": uuid7()}).scalar() is False
 
 
-def test_freigabe_gilt_auch_in_rls_und_referenzmodell(owner, ctx, slug):  # noqa: F811
-    pid = group_plugin(owner, slug, True)
-    rid = add(owner, pid, "rudel", "rudel", SCHWIMMEN, None)
-    member = one(owner, "SELECT member_id FROM rudel_membership WHERE rudel_id = :r ORDER BY 1 LIMIT 1", r=SCHWIMMEN)[0]
-    q = text("SELECT count(*), (SELECT cf_plugin_groups(:p)) FROM plugin_record WHERE id = :i")
-    for allowed in ([], [SCHWIMMEN]):
-        with owner.begin() as c:
-            for g in allowed:
-                c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": pid, "g": g})
-        got = ctx(as_member(member)).execute(q, {"p": pid, "i": rid}).one()
-        assert got[:] == (len(allowed), allowed)
-        with owner.connect() as c:
-            assert (rid in Visibility(Dataset.load(c)).visible(member)["plugin_record"]) is bool(allowed)
+def test_nur_noch_private_gruppen_heisst_keine(owner, slug):  # noqa: F811
+    pid = owner_plugin(owner, slug, ["events:read"])
+    q = text("SELECT cf_plugin_groups(:p)")
+    with owner.begin() as c:
+        assert c.execute(q, {"p": pid}).scalar() is None
+        c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": pid, "g": KASSE})
+        assert c.execute(q, {"p": pid}).scalar() == []
+
+
+def test_freigabe_begrenzt_in_der_datenbank_nur_schreiben(owner, ctx, slug, sample_members):  # noqa: F811
+    """Entzogene Freigabe: Vorhandenes bleibt lesbar und löschbar, ändern und anlegen lehnt schon die RLS ab"""
+    m = one(owner, "SELECT member_id FROM rudel_membership WHERE rudel_id = :r ORDER BY 1 LIMIT 1", r=SCHWIMMEN)[0]
+    other = one(owner, "SELECT id FROM rudel WHERE id <> :r AND visibility <> 'private' ORDER BY id LIMIT 1",
+                r=SCHWIMMEN)[0]
+    pid = owner_plugin(owner, slug, ["events:read"], groups=(other,), roles=(("kasse", None, TOM),))
+    rid = add(owner, pid, "rudel-a", "rudel", SCHWIMMEN, m)
+    row = {"i": uuid7(), "p": pid, "c": "rudel-a", "t": "rudel", "o": SCHWIMMEN, "a": m, "d": "{}"}
+    c = ctx(as_member(m))
+    assert c.execute(text("SELECT count(*) FROM plugin_record WHERE id = :i"), {"i": rid}).scalar() == 1
+    assert c.execute(text("UPDATE plugin_record SET version = 2 WHERE id = :i"), {"i": rid}).rowcount == 0
+    for who in (m, TOM):  # auch die Kasse nicht
+        with pytest.raises(DBAPIError, match="row-level security"):
+            ctx(as_member(who)).execute(text(INSERT), {**row, "a": who})
+    with owner.connect() as o:
+        vis = Visibility(Dataset.load(o))
+    assert rid in vis.visible(m)["plugin_record"]
+    kinds = ("club", "rudel", "event", "occurrence", "member")
+    things = some_owners(owner)
+    for who in sample_members[:6]:
+        c = ctx(as_member(who))
+        for right in ("create", "write", "delete", "read"):
+            for t in kinds:
+                for o in things[t][:15]:
+                    got = c.execute(text("SELECT cf_plugin_may(:p, :c, :r, :t, :o, :a)"),
+                                    {"p": pid, "c": f"{t}-a", "r": right, "t": t, "o": o, "a": who}).scalar()
+                    assert got is vis.plugin_may(who, pid, f"{t}-a", right, t, o, who), (who, right, t, o)
+    with pytest.raises(DBAPIError, match="permission denied"):  # nur über die Funktion
+        ctx(as_member(m)).execute(text("DELETE FROM plugin_record WHERE id = :i"), {"i": rid})
+    gone = text("SELECT cf_plugin_record_delete(:p, :i)")
+    assert ctx(as_member(OLE if m != OLE else MIA)).execute(gone, {"p": pid, "i": rid}).scalar() is False
+    assert ctx(as_member(m, **{"app.plugin_id": str(uuid7())})).execute(gone, {"p": pid, "i": rid}).scalar() is False
+    assert ctx(as_member(m)).execute(gone, {"p": pid, "i": rid}).scalar() is True
 
 
 def test_rechte_mit_gruppen_sind_dieselben_wie_im_katalog(owner):
@@ -271,7 +327,7 @@ def test_gesperrte_und_abgeschaltete(owner, ctx, slug):  # noqa: F811
     assert ctx(as_member(OLE)).execute(q, {"i": rid}).scalar() == 0
 
 
-SUBMIT = "SELECT cf_ext_submit(:p, :c, :i, :t, :o, CAST(:d AS jsonb), :v)"
+SUBMIT = "SELECT cf_ext_submit(:p, :c, :i, :t, :o, CAST(:d AS jsonb), :v, false)"
 
 
 def test_ext_submit(owner, ctx, slug):  # noqa: F811
@@ -304,18 +360,28 @@ def test_ext_submit(owner, ctx, slug):  # noqa: F811
                                             VALUES (:i, :n, 'treff', 'x', 'club', '{}')"""), {"i": uuid7(), "n": slug})
 
 
+def consent(owner, pid: UUID, m: UUID) -> None:
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO plugin_consent (plugin_id, member_id, kind, scope, background)
+                          VALUES (:p, :m, 'identity', 'identity', false)"""), {"p": pid, "m": m})
+
+
 def test_kennungen_auf_einmal(owner, ctx, slug):  # noqa: F811
     pid, _ = insert(owner, manifest(slug, {}), [])
     stranger = uuid7()
-    q = text("SELECT member_id, subject FROM cf_plugin_subjects(:p, :i)")
+    q = text("SELECT member_id, subject FROM cf_plugin_subjects(:p, :i, :s)")
+    ids = {"p": pid, "i": [MIA, OLE, stranger]}
+    assert dict(ctx(as_member(MIA)).execute(q, {**ids, "s": []}).all()) == {MIA: None, OLE: None}
+    assert one(owner, "SELECT count(*) FROM plugin_subject WHERE plugin_id = :p", p=pid)[0] == 0
+    consent(owner, pid, OLE)
     c = ctx(as_member(MIA))
-    got = dict(c.execute(q, {"p": pid, "i": [MIA, OLE, stranger]}).all())
+    got = dict(c.execute(q, {**ids, "s": [MIA]}).all())
     assert set(got) == {MIA, OLE} and None not in got.values()
     assert c.execute(text("SELECT cf_plugin_member(:p, :s)"), {"p": pid, "s": got[OLE]}).scalar() == OLE
     c.commit()
     with owner.begin() as o:
         o.execute(text("UPDATE plugin SET status = 'disabled' WHERE id = :p"), {"p": pid})
-    assert dict(ctx(as_member(MIA)).execute(q, {"p": pid, "i": [MIA, stranger]}).all()) == {MIA: None}
+    assert dict(ctx(as_member(MIA)).execute(q, {"p": pid, "i": [MIA, stranger], "s": [MIA]}).all()) == {MIA: None}
 
 
 def test_datensaetze_gehen_mit_besitzer_und_plugin(owner, slug):  # noqa: F811

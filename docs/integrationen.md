@@ -104,11 +104,17 @@ Nennt das Manifest Sammlungen, liest und schreibt der Dienst sie hier, soweit `p
 | `PUT /plugin/records/{collection}/{id}` | ersetzen (`{data, version?}`) oder unter einer neuen UUIDv7 anlegen (`{owner, data}`) |
 | `DELETE /plugin/records/{collection}/{id}?version=` | löschen |
 
-Personen stehen überall als Kennung da, auch in `data`; Felder, die ein Formular des Plugins als `member` führt, nehmen
+Personen stehen als Kennung da, auch in `data`, aber nur, wenn sie zugestimmt haben; sonst steht dort `null`. Wer selbst ein
+Formular der App abschickt, nennt damit sich, nicht andere. Schickt der Dienst dieses `null` beim Ändern zurück, bleibt die
+Person stehen; leer wird das Feld, wenn es in `data` fehlt. Felder, die ein Formular des Plugins als `member` führt, nehmen
 eine Kennung an. Mit `version` ändert der Dienst nur die Fassung, die er kennt (sonst `409 version_conflict`). Grenzen: 64 KB je
 Datensatz, 50.000 Datensätze und 100 MB je Plugin; mit `sync: true` 16 KB, 5000 Datensätze, 2 MB und 50 an derselben Stelle.
 Schreibt eine Person, kommt der Webhook `ExtensionSubmitted` mit `record_id` und `collection`; `person` steht nur dabei, wenn
-der Dienst die Sammlung lesen darf.
+der Dienst die Sammlung lesen darf und die Person ein Formular der App abgeschickt oder zugestimmt hat.
+
+Hat ein Vereins-Admin dem Plugin Gruppen freigegeben, legt es nur noch an diesen Gruppen, an deren Terminen, an Terminen des
+ganzen Vereins und an ihren Mitgliedern etwas an oder ändert es, nicht mehr am Verein. Was schon da ist, bleibt lesbar und
+löschbar. Private Gruppen sind immer ausgeschlossen.
 
 ### Anzeige-Bausteine (Version 1)
 

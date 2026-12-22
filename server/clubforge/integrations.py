@@ -395,7 +395,7 @@ def _check_type(plugin: registry.Plugin | None, namespace: str, type_: str) -> N
 
 
 def _record_out(conn: Connection, plugin: registry.Plugin | None, rows: list[dict]) -> list[RecordOut]:
-    """Ein Plugin kennt Personen nur als Kennung, auch die Person, an der etwas hängt"""
+    """Ein Plugin kennt Personen nur als Kennung und mit deren Zustimmung, auch die, an der etwas hängt"""
     if plugin is not None:
         rows = records.hide_members(conn, plugin.id, rows)
     return [RecordOut.model_validate(r) for r in rows]

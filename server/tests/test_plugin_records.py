@@ -16,7 +16,7 @@ from clubforge.plugins import records, registry
 from .conftest import POWERSYNC, token_for
 from .syncclient import sync_until
 from .test_integrations import api, deliveries, enqueue, fake_event, go, one, receiver  # noqa: F401
-from .test_plugin_records_db import coll, manifest
+from .test_plugin_records_db import coll, consent, manifest
 from .test_plugin_web import as_api, execute, handoff  # noqa: F401
 from .test_plugins_registry import ADA, KASSE, MIA, OLE, PIA, SCHWIMMEN, TOM, _clean, ctx, insert, slug  # noqa: F401
 from .test_privacy import make_member
@@ -74,6 +74,7 @@ CLUB = {"type": "club"}
 
 
 def test_ein_datensatz_von_anfang_bis_ende(client, owner, slug, plugin):  # noqa: F811
+    consent(owner, plugin[0], MIA)
     r = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {"text": "Fahrt"}}), 201)
     me = person(owner, plugin[0], MIA)
     assert (r["collection"], r["owner"], r["author"], r["mine"], r["version"]) == \
@@ -100,6 +101,7 @@ def test_ein_datensatz_von_anfang_bis_ende(client, owner, slug, plugin):  # noqa
 
 
 def test_sync_sammlung_liegt_in_extension_record(client, owner, slug, plugin):  # noqa: F811
+    consent(owner, plugin[0], MIA)
     r = ok(call(client, MIA, "POST", slug, "notiz", json={"owner": CLUB, "data": {"text": "a"}}), 201)
     row = one(owner, "SELECT namespace, type, key, author_id, aud_club FROM extension_record WHERE id = :i", i=r["id"])
     assert row[:] == (slug, "notiz", r["id"], MIA, True) and r["owner"] == {"type": "club"}
@@ -254,6 +256,8 @@ def test_ohne_identitaet_kein_datensatz(client, owner, slug):  # noqa: F811
 
 def test_app_sieht_mitglieder_das_plugin_kennungen(client, owner, slug, plugin, as_api):  # noqa: F811
     ole, me = person(owner, plugin[0], OLE), person(owner, plugin[0], MIA)
+    for m in (MIA, OLE):
+        consent(owner, plugin[0], m)
     r = ok(call(client, MIA, "POST", slug, "beleg", params={"ids": "member"},
                 json={"owner": ME, "data": {"wer": str(OLE)}}), 201)
     assert (r["data"]["wer"], r["author"], r["owner"]["id"]) == (str(OLE), str(MIA), str(MIA))
@@ -273,6 +277,154 @@ def test_app_sieht_mitglieder_das_plugin_kennungen(client, owner, slug, plugin, 
     assert problem(call(client, s, "GET", slug, path, params={"ids": "member"})) == (403, "forbidden")
     assert problem(call(client, s, "POST", slug, "beleg", params={"ids": "member"},
                         json={"owner": ME, "data": {}})) == (403, "forbidden")
+
+
+def test_kennung_nur_mit_formular_oder_zustimmung(client, owner, slug, plugin, receiver, as_api):  # noqa: F811
+    """Wer ein Formular der App abschickt, nennt sich damit dem Dienst, sonst niemanden. Eine Plugin-Seite und
+    Datensätze von ihr nennen nur, wer zugestimmt hat."""
+    pid, aid, token = plugin
+    data = {"owner": ME, "data": {"wer": str(OLE)}}
+    form = ok(call(client, MIA, "POST", slug, "beleg", params={"ids": "member"}, json=data), 201)
+    bridge = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {"text": "x"}}), 201)
+    note = {"plugin": slug, "collection": "notiz", "id": str(uuid7()), "owner_type": "club", "data": {"text": "n"}}
+    assert command(client, MIA, note).status_code == 202
+    flags = "SELECT from_form FROM {} WHERE id = :i"
+    assert [one(owner, flags.format(t), i=i)[0] for t, i in (
+        ("plugin_record", form["id"]), ("plugin_record", bridge["id"]), ("extension_record", note["id"]))] == \
+        [True, False, True]
+    assert one(owner, "SELECT count(*) FROM plugin_subject WHERE plugin_id = :p", p=pid)[0] == 0  # noch fragt niemand
+
+    def seen(r: dict) -> tuple:
+        return r["author"], r["owner"]["id"], r["data"].get("wer"), r["mine"]
+
+    for who in (MIA, handoff(slug)):
+        for r in (form, bridge):
+            assert seen(ok(call(client, who, "GET", slug, f"beleg/{r['id']}"))) == (None, None, None, True)
+    assert seen(ok(call(client, TOM, "GET", slug, f"beleg/{form['id']}"))) == (None, None, None, False)
+    assert seen(ok(call(client, MIA, "GET", slug, f"beleg/{form['id']}", params={"ids": "member"})))[:3] == \
+        (str(MIA), str(MIA), str(OLE))
+
+    def service() -> dict:
+        return {r["id"]: seen(r)[:3] for r in ok(api(client, token, "GET", "/plugin/records/beleg"))["records"]}
+
+    got = service()
+    me = person(owner, pid, MIA)
+    assert got == {form["id"]: (me, me, None), bridge["id"]: (None, None, None)}
+    sid = uuid7()
+    execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
+                      VALUES (:i, :a, :u, :s, '{ExtensionSubmitted}')""", i=sid, a=aid,
+            u=f"http://127.0.0.1:{receiver.port}/s/200/x", s=integrations.webhooks.encrypt("x"))
+
+    def webhook(r: dict) -> str | None:
+        p = one(owner, """SELECT payload FROM domain_event WHERE type = 'ExtensionSubmitted'
+                          AND payload->>'record_id' = :i ORDER BY id DESC LIMIT 1""", i=r["id"])[0]
+        e = fake_event("ExtensionSubmitted", UUID(r["id"]), p)
+        enqueue(owner, e)
+        return next(d for d in deliveries(owner, sid) if d.event_id == e.id).payload["data"].get("person")
+
+    assert (webhook(form), webhook(bridge)) == (me, None)
+    # über die Brücke geändert ändert nichts, mit dem Formular der App nennt sie sich
+    change = {"data": {"text": "y"}}
+    ok(call(client, MIA, "PUT", slug, f"beleg/{bridge['id']}", json=change))
+    assert service()[bridge["id"]][0] is None
+    ok(call(client, MIA, "PUT", slug, f"beleg/{bridge['id']}", params={"ids": "member"}, json=change))
+    assert service()[bridge["id"]][0] == me and webhook(bridge) == me
+    consent(owner, pid, OLE)
+    ole = person(owner, pid, OLE)
+    assert service()[form["id"]] == (me, me, ole)
+    assert seen(ok(call(client, MIA, "GET", slug, f"beleg/{form['id']}"))) == (None, None, ole, True)
+
+
+def test_nicht_genannte_person_bleibt_beim_zurueckschreiben(client, owner, slug, plugin):  # noqa: F811
+    r = ok(call(client, MIA, "POST", slug, "beleg", params={"ids": "member"},
+                json={"owner": ME, "data": {"wer": str(OLE), "text": "a"}}), 201)
+    path, stored = f"beleg/{r['id']}", "SELECT data->>'wer' FROM plugin_record WHERE id = :i"
+    b = ok(call(client, MIA, "GET", slug, path))
+    assert b["data"] == {"wer": None, "text": "a"}
+    ok(call(client, MIA, "PUT", slug, path, json={"owner": b["owner"], "data": {**b["data"], "text": "b"}}))
+    assert one(owner, stored, i=r["id"])[0] == str(OLE)
+    ok(api(client, plugin[2], "PUT", f"/plugin/records/{path}", json={"data": {**b["data"], "text": "c"}}))
+    assert one(owner, stored, i=r["id"])[0] == str(OLE)
+    ok(call(client, MIA, "PUT", slug, path, json={"data": {"text": "d"}}))
+    assert one(owner, stored, i=r["id"])[0] is None
+
+
+# ---------------------------------------------------------------- Freigegebene Gruppen
+
+
+def test_freigabe_begrenzt_anlegen_und_aendern(client, owner, slug):  # noqa: F811
+    kinds = {"verein": coll("club", ["viewers"], ["author", "role:kasse"]),
+             "liste": coll("rudel", ["viewers"], ["author", "role:kasse"], True),
+             "still": coll("rudel", ["role:kasse"], ["author"]),
+             "beleg": coll("member", ["author", "role:kasse"], ["author", "role:kasse"])}
+    pid, _ = insert(owner, manifest(slug, kinds), [], roles=(("kasse", None, TOM),))
+    m, outsider = make_member(owner, "plugin-gruppe"), make_member(owner, "plugin-fremd")
+    for x in (m, outsider):
+        execute(owner, """INSERT INTO rules_acceptance (id, member_id, rules_version)
+                          SELECT :i, :m, max(version) FROM club_rules HAVING max(version) IS NOT NULL""",
+                i=uuid7(), m=x)
+    execute(owner, "INSERT INTO rudel_membership (id, rudel_id, member_id) VALUES (:i, :r, :m)", i=uuid7(), r=SCHWIMMEN,
+            m=m)
+    other = one(owner, "SELECT id FROM rudel WHERE id <> :r AND visibility <> 'private' ORDER BY id LIMIT 1",
+                r=SCHWIMMEN)[0]
+    group = {"type": "rudel", "id": str(SCHWIMMEN)}
+    places = {"verein": CLUB, "liste": group, "still": group, "beleg": ME}
+
+    def post(who, name):
+        return call(client, who, "POST", slug, name, json={"owner": places[name], "data": {}})
+
+    old = {n: ok(post(m, n), 201)["id"] for n in places}  # noch ohne Auswahl
+    # Gruppe offen, aber nicht Mitglied: ein verständliches Nein statt „unbekannt“
+    assert problem(post(outsider, "liste")) == (403, "forbidden")
+    ok(post(outsider, "beleg"), 201)
+    execute(owner, "INSERT INTO plugin_group VALUES (:p, :g)", p=pid, g=other)
+    for who in (m, TOM):
+        for n in ("verein", "liste"):
+            assert problem(post(who, n)) == (403, "forbidden"), (who, n)
+    assert problem(post(m, "beleg")) == (403, "forbidden")
+    ok(post(TOM, "beleg"), 201)  # die Rolle ersetzt die Mitgliedschaft
+    for n in ("verein", "liste", "beleg"):
+        assert ok(call(client, m, "GET", slug, f"{n}/{old[n]}"))["mine"] is True
+        assert old[n] in [r["id"] for r in ok(call(client, m, "GET", slug, n))["records"]]
+        assert problem(call(client, m, "PUT", slug, f"{n}/{old[n]}", json={"data": {}})) == (403, "forbidden")
+    ok(call(client, TOM, "PUT", slug, f"beleg/{old['beleg']}", json={"data": {"text": "erledigt"}}))
+    assert problem(call(client, outsider, "DELETE", slug, f"still/{old['still']}")) == (404, "not_found")
+    for n, i in old.items():  # auch, was sie selbst nicht lesen darf
+        assert ok(call(client, m, "DELETE", slug, f"{n}/{i}")) == {}, n
+    execute(owner, "INSERT INTO plugin_group VALUES (:p, :g)", p=pid, g=SCHWIMMEN)
+    for n in ("liste", "still", "beleg"):
+        ok(post(m, n), 201)
+    assert problem(post(m, "verein")) == (403, "forbidden")
+    assert problem(post(outsider, "beleg")) == (403, "forbidden")
+
+
+def test_dienst_an_freigegebenen_gruppen(client, owner, slug):  # noqa: F811
+    names = {t: coll(t, ["plugin"], ["plugin"]) for t in ("club", "rudel", "member")}
+    pid, aid = insert(owner, manifest(slug, names), [])
+    raw, digest, prefix = integrations.new_token()
+    execute(owner, """INSERT INTO service_token (id, account_id, token_hash, prefix, expires_at)
+                      VALUES (:i, :a, :h, :p, now() + interval '1 day')""", i=uuid7(), a=aid, h=digest, p=prefix)
+    inside = one(owner, """SELECT member_id FROM rudel_membership JOIN member m ON m.id = member_id
+                           WHERE rudel_id = :r AND m.status = 'active' ORDER BY 1 LIMIT 1""", r=SCHWIMMEN)[0]
+    outside = make_member(owner, "plugin-draussen")
+    owners = {"club": CLUB, "rudel": {"type": "rudel", "id": str(SCHWIMMEN)},
+              "member": {"type": "member", "id": person(owner, pid, inside)}}
+
+    def put(name: str, own: dict, rid: UUID):
+        return api(client, raw, "PUT", f"/plugin/records/{name}/{rid}", json={"owner": own, "data": {}})
+
+    old = {n: uuid7() for n in owners}
+    for n, o in owners.items():
+        ok(put(n, o, old[n]))
+    execute(owner, "INSERT INTO plugin_group VALUES (:p, :g)", p=pid, g=SCHWIMMEN)
+    ok(put("rudel", owners["rudel"], uuid7()))
+    ok(put("member", owners["member"], uuid7()))
+    stranger = {"type": "member", "id": person(owner, pid, outside)}
+    assert problem(put("member", stranger, uuid7())) == (422, "invalid_owner")
+    assert problem(put("club", CLUB, uuid7())) == (422, "invalid_owner")
+    assert problem(put("club", CLUB, old["club"])) == (403, "forbidden")
+    assert len(ok(api(client, raw, "GET", "/plugin/records/club"))["records"]) == 1
+    assert ok(api(client, raw, "DELETE", f"/plugin/records/club/{old['club']}")) == {}
 
 
 def test_ids_member_laesst_sich_nicht_einschleusen(client, slug, plugin):  # noqa: F811
@@ -308,6 +460,8 @@ def test_kein_leseweg_des_plugins_verraet_mitglieds_ids(client, owner, slug, plu
     pid, aid, token = plugin
     with owner.connect() as c:
         members = {str(m) for m in c.execute(text("SELECT id FROM member")).scalars()}
+    for m in (MIA, OLE):
+        consent(owner, pid, m)
     gone = make_member(owner, "plugin-anonym")
     execute(owner, "UPDATE member SET anonymized_at = now(), status = 'inactive' WHERE id = :m", m=gone)
     members.add(str(gone))
@@ -382,6 +536,8 @@ def test_fremdes_ereignis_erreicht_das_plugin_nicht(owner, slug, plugin):  # noq
 
 def test_dienst_liest_und_schreibt_nur_mit_recht(client, owner, slug, plugin):  # noqa: F811
     pid, _, token = plugin
+    for m in (MIA, OLE):
+        consent(owner, pid, m)
     mine = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {"text": "a"}}), 201)
     assert ok(api(client, token, "GET", "/plugin/records/beleg"))["records"] == [{**mine, "mine": False}]
     r = ok(api(client, token, "PUT", f"/plugin/records/beleg/{mine['id']}", json={"data": {"text": "b"}, "version": 1}))
@@ -454,7 +610,7 @@ def test_ext_submit(client, owner, slug, plugin):  # noqa: F811
     ev = one(owner, """SELECT actor_id, payload FROM domain_event WHERE type = 'ExtensionSubmitted'
                        AND aggregate_id = :i""", i=rid)
     assert ev.payload == {"plugin_id": str(plugin[0]), "collection": "notiz", "record_id": str(rid),
-                          "author": str(MIA)} and ev.actor_id == MIA
+                          "author": str(MIA), "from_form": True} and ev.actor_id == MIA
     assert problem(command(client, OLE, payload)) == (409, "record_id_taken")
     secret = {**payload, "collection": "beleg", "owner_type": "member", "id": str(uuid7())}
     assert problem(command(client, MIA, secret)) == (422, "online_only")

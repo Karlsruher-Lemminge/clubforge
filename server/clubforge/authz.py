@@ -372,38 +372,53 @@ class Visibility:
             return {}
         return self.ds.rows["plugin_version"][p["active_version"]]["manifest"]
 
-    def plugin_group_ok(self, pid: UUID, rid: UUID) -> bool:
-        """Nie private Gruppen; mit einem Recht, zu dem der Admin Gruppen freigibt, nur diese"""
+    def plugin_groups(self, pid: UUID) -> set[UUID] | None:
+        """Freigegebene, nicht private Gruppen; None = nicht beschränkt. Beschränkt ist ein Plugin mit ausgewählten
+        Gruppen und immer mit einem Recht, das eine Freigabe verlangt."""
         from .plugins.scopes import SCOPES  # nur für das Referenzmodell
 
         m = self._manifest(pid)
         named = {*m.get("scopes", []), *m.get("optional_scopes", [])}
-        bound = any(SCOPES[s].groups for s in self.ds.rows["plugin"][pid]["scopes"] if s in named and s in SCOPES)
-        x = self.ds.rows["rudel"].get(rid)
-        return x is not None and x["visibility"] != "private" and (
-            not bound or any(g["plugin_id"] == pid and g["rudel_id"] == rid for g in self.ds.plugin_groups))
+        chosen = {g["rudel_id"] for g in self.ds.plugin_groups if g["plugin_id"] == pid}
+        if not chosen and not any(SCOPES[s].groups for s in self.ds.rows["plugin"][pid]["scopes"]
+                                  if s in named and s in SCOPES):
+            return None
+        return {g for g in chosen if self.ds.rows["rudel"][g]["visibility"] != "private"}
 
     def plugin_may(self, m: UUID, pid: UUID, collection: str, right: str, owner_type: str, owner_id: UUID | None,
                    author: UUID | None) -> bool:
-        """Darf m einen Datensatz lesen (`read`), ändern (`write`) oder anlegen (`create`)? Private Gruppen und Termine
-        gibt es für ein Plugin nicht, auch nicht über eine Person, die sie sieht."""
+        """Darf m einen Datensatz lesen (`read`), ändern (`write`), anlegen (`create`) oder löschen (`delete`)? Private
+        Gruppen und Termine gibt es für ein Plugin nicht, auch nicht über eine Person, die sie sieht. Die Freigabe
+        begrenzt nur Anlegen und Ändern; eine Plugin-Rolle ersetzt die Mitgliedschaft, nie die Freigabe."""
         r = self.ds.rows
         me, c = r["member"].get(m), self._manifest(pid).get("collections", {}).get(collection)
         if c is None or c["owner"] != owner_type or not me or me["status"] != "active" or me["app_blocked_at"]:
             return False
         create, club = right == "create", self.is_club_admin(m)
+        rights = set(c["read" if right == "read" else "write"])
+        by_role = bool(rights & {f"role:{x}" for x in self.plugin_roles(m, pid)})
+        allowed = self.plugin_groups(pid) if right in ("write", "create") else None
+
+        def group_ok(g: UUID) -> bool:
+            x = r["rudel"].get(g)
+            return x is not None and x["visibility"] != "private" and (allowed is None or g in allowed)
+
         viewer = editor = False
         match owner_type:
             case "club":
+                if allowed is not None:
+                    return False
                 viewer = True
             case "member":
                 x = r["member"].get(owner_id)
                 if x is None or x["anonymized_at"] or (create and not x["listed"] and owner_id != m):
                     return False
+                if allowed is not None and not (by_role and allowed) and not allowed & set(self.memberships[m]):
+                    return False
                 viewer = owner_id == m
             case "rudel":
                 x = r["rudel"].get(owner_id)
-                if not self.plugin_group_ok(pid, owner_id) or (create and x["archived_at"]):
+                if not group_ok(owner_id) or (create and x["archived_at"]):
                     return False
                 viewer, editor = owner_id in self.memberships[m], club or owner_id in self.admin_of[m]
             case _:
@@ -413,17 +428,18 @@ class Visibility:
                 eid = r["occurrence"][owner_id]["event_id"] if single else owner_id
                 ev, targets = r["event"][eid], self.event_rudel[eid]
                 public = ev["visibility"] == "club" or (ev["visibility"] == "rudel" and any(
-                    self.plugin_group_ok(pid, x) for x in targets))
+                    group_ok(x) for x in targets))
                 if ev["deleted_at"] or not public:
                     return False
                 viewer = self.occurrence(m, owner_id) if single else self.event(m, owner_id)
                 editor = viewer and (club or ev["created_by"] == m or m in self.responsibles[eid]
                                      or bool(targets & self.admin_of[m])
                                      or (single and owner_id in self.occ_responsible[m]))
-        rights = set(c["read" if right == "read" else "write"])
+        if right == "delete" and author == m:
+            return True
         own = author == m and (right == "read" or owner_type != "member" or viewer) and (not create or viewer)
         return ((viewer and "viewers" in rights) or (editor and "editors" in rights) or (own and "author" in rights)
-                or bool(rights & {f"role:{x}" for x in self.plugin_roles(m, pid)}))
+                or by_role)
 
     # --- Anhänge und Strecken (Migration 0022): wie ihr Besitzer
 

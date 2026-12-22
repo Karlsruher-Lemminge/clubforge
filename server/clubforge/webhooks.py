@@ -391,15 +391,18 @@ def _own_plugin(conn: Connection, ev, acc: Account) -> dict | None:
 
 
 def _submitted(conn: Connection, ev, acc: Account) -> dict | None:
-    """Datensatz einer Sammlung (0054): Wer ihn geschrieben hat, erfährt der Dienst nur, wenn er die Sammlung liest."""
+    """Datensatz einer Sammlung (0054): Wer ihn geschrieben hat, erfährt der Dienst nur, wenn er die Sammlung liest und
+    die Person ein Formular der App abgeschickt oder der Kennung zugestimmt hat."""
     p = ev.payload
     if str(p["plugin_id"]) != str(acc.plugin_id):
         return None
     reads = conn.execute(text("""SELECT v.manifest->'collections'->:c->'read' ? 'plugin'
                                  FROM plugin p JOIN plugin_version v ON v.id = p.active_version WHERE p.id = :p"""),
                          {"c": p["collection"], "p": acc.plugin_id}).scalar()
+    named = reads and (p.get("from_form") or conn.execute(
+        text("SELECT cf_plugin_consent(:p, :m, 'identity', false)"), {"p": acc.plugin_id, "m": p["author"]}).scalar())
     return {"record_id": p["record_id"], "collection": p["collection"],
-            **(_who(conn, acc, p["author"]) if reads else {})}
+            **(_who(conn, acc, p["author"]) if named else {})}
 
 
 # Nur für Plugins mit Manifest, deshalb nicht in der Auswahl der Dienstkonten; `ALWAYS_SENT` ist immer abonniert

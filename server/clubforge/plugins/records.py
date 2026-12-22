@@ -5,7 +5,8 @@ Wo sie liegen, entscheidet das Manifest: ohne `sync` in `plugin_record`, nur onl
 schreiben darf, prüft `cf_plugin_may` in der Datenbank.
 
 **Personen:** Gespeichert sind Mitglieds-IDs, die Funktionen hier arbeiten nur mit ihnen. Das Plugin kennt Personen nur
-als Kennung; übersetzt wird am Rand (`incoming`, `outgoing`). Die App fragt für ihre eigenen Blöcke mit `ids=member`:
+als Kennung, und nur mit deren Zustimmung; übersetzt wird am Rand (`incoming`, `outgoing`). Wer ein Formular der App
+abschickt, nennt sich damit dem Dienst selbst (`from_form`). Die App fragt für ihre eigenen Blöcke mit `ids=member`:
 Die Brücke benutzt dieselben Endpunkte mit derselben Anmeldung, deshalb sind Kennungen der Standard."""
 
 import base64
@@ -65,6 +66,7 @@ class Record:
     version: int
     created_at: datetime
     updated_at: datetime
+    from_form: bool = False  # von der verfassenden Person selbst über ein Formular der App
 
 
 def _dump(v) -> str:
@@ -74,10 +76,11 @@ def _dump(v) -> str:
 # ---------------------------------------------------------------- Lesen
 
 
-ONLINE = """SELECT id, collection, owner_type, owner_id, author_id, data, version, created_at, updated_at
-            FROM plugin_record WHERE plugin_id = :p AND collection = :c"""
+ONLINE = """SELECT id, collection, owner_type, owner_id, author_id, data, version, from_form, created_at,
+              updated_at FROM plugin_record WHERE plugin_id = :p AND collection = :c"""
 # Die RLS dieser Tabelle kennt nur die Zielgruppe; Privates blendet erst cf_plugin_may für Plugins aus
-SYNCED = """SELECT id, type AS collection, owner_type, owner_id, author_id, data, version, created_at, updated_at
+SYNCED = """SELECT id, type AS collection, owner_type, owner_id, author_id, data, version, from_form,
+              created_at, updated_at
             FROM extension_record WHERE namespace = :s AND type = :c AND key = id::text AND deleted_at IS NULL
               AND cf_plugin_may(:p, :c, 'read', owner_type, owner_id, author_id)"""
 
@@ -91,7 +94,7 @@ def _collection(who: Who, name: str) -> Collection:
 
 def _record(r) -> Record:
     return Record(r.id, r.collection, Owner(r.owner_type, r.owner_id), r.author_id, r.data, r.version, r.created_at,
-                  r.updated_at)
+                  r.updated_at, r.from_form)
 
 
 def _params(who: Who, collection: str) -> dict:
@@ -102,6 +105,16 @@ def _find(conn: Connection, who: Who, collection: str, id_: UUID) -> Record | No
     sql = SYNCED if _collection(who, collection).sync else ONLINE
     r = conn.execute(text(f"{sql} AND id = :i"), {**_params(who, collection), "i": id_}).one_or_none()
     return None if r is None else _record(r)
+
+
+def _known(conn: Connection, who: Who, owner: Owner) -> bool:
+    """Sieht die Person diesen Besitzer, und ist er nicht privat? Nur dann sagt der Fehler, dass es ihn gibt."""
+    if owner.id is None or owner.type == "member":
+        return owner.id is not None and owner.id == who.member_id
+    return conn.execute(
+        text(f"""SELECT EXISTS (SELECT 1 FROM {owner.type} WHERE id = :o)
+                    AND cf_plugin_owner_ok(:p, :t, :o, false)"""),
+        {"p": who.plugin.id, "t": owner.type, "o": owner.id}).scalar_one()
 
 
 def _missing() -> Problem:
@@ -271,14 +284,15 @@ def _check_conduct(conn: Connection, who: Who, c: Collection, owner: Owner) -> N
 
 
 def put(conn: Connection, u: Who, collection: str, owner: Owner, data: dict, *, id: UUID | None = None,  # noqa: A002
-        version: int | None = None) -> Record:
-    """Anlegen (`version` leer und die `id` neu oder leer) oder ersetzen. Alle Personen als Mitglieds-IDs."""
+        version: int | None = None, from_form: bool = False) -> Record:
+    """Anlegen (`version` leer und die `id` neu oder leer) oder ersetzen. Alle Personen als Mitglieds-IDs. `from_form`:
+    Die Person hat selbst ein Formular der App abgeschickt."""
     old = _to_change(conn, u, collection, id) if id is not None else None
     if old is not None:
-        return update(conn, u, collection, id, data, owner=owner, version=version)
+        return update(conn, u, collection, id, data, owner=owner, version=version, from_form=from_form)
     if version is not None:
         raise _missing()
-    return create(conn, u, collection, owner, data, id=id)[0]
+    return create(conn, u, collection, owner, data, id=id, from_form=from_form)[0]
 
 
 def _lock(conn: Connection, who: Who) -> None:
@@ -288,7 +302,7 @@ def _lock(conn: Connection, who: Who) -> None:
 
 
 def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict,
-           *, id: UUID | None = None) -> tuple[Record, bool]:  # noqa: A002
+           *, id: UUID | None = None, from_form: bool = False) -> tuple[Record, bool]:  # noqa: A002
     """Neuer Datensatz; `False`, wenn es genau diesen schon gab (die Antwort war verloren gegangen)."""
     c = _collection(who, collection)
     if id is not None and id.version != 7:
@@ -304,34 +318,34 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
             raise _taken()
         return r, False
     if not _may(conn, who, collection, "create", owner, who.member_id):
-        # ob es an diesem Besitzer oder überhaupt nicht geht; ein privater klingt wie ein unbekannter
+        # Ein privater Besitzer klingt wie ein unbekannter
         general = "plugin" in c.write if who.member_id is None else \
             owner.type != "club" and _may(conn, who, collection, "write", Owner(owner.type), who.member_id)
-        raise _invalid_owner() if general else _forbidden()
+        raise _invalid_owner() if general and not (who.member_id and _known(conn, who, owner)) else _forbidden()
     _check_conduct(conn, who, c, owner)
     size = _check(conn, who, collection, c, data, None)
     _quota(conn, who, c, owner, size, None)
     body = _dump(data)
     if c.sync:
-        if _submit(conn, who, collection, id, owner, body, None) == "exists":
+        if _submit(conn, who, collection, id, owner, body, None, from_form) == "exists":
             raise _taken()
     else:
         try:
             with conn.begin_nested():
                 conn.execute(text("""INSERT INTO plugin_record (id, plugin_id, collection, owner_type, owner_id,
-                                       author_id, data, bytes)
-                                     VALUES (:i, :p, :c, :t, :o, :a, CAST(:d AS jsonb), :b)"""),
+                                       author_id, data, bytes, from_form)
+                                     VALUES (:i, :p, :c, :t, :o, :a, CAST(:d AS jsonb), :b, :f)"""),
                              {"i": id, "p": who.plugin.id, "c": collection, "t": owner.type, "o": owner.id,
-                              "a": who.member_id, "d": body, "b": size})
+                              "a": who.member_id, "d": body, "b": size, "f": from_form})
         except IntegrityError:
             raise _taken() from None
-    _submitted(conn, who, c, collection, id)
+    _submitted(conn, who, c, collection, id, from_form)
     now = conn.execute(text("SELECT now()")).scalar_one()
-    return Record(id, collection, owner, who.member_id, data, 1, now, now), True
+    return Record(id, collection, owner, who.member_id, data, 1, now, now, from_form), True
 
 
 def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *, owner: Owner | None = None,
-           version: int | None = None) -> Record:
+           version: int | None = None, from_form: bool = False) -> Record:
     c = _collection(who, collection)
     _lock(conn, who)
     old = _to_change(conn, who, collection, id_)
@@ -347,38 +361,40 @@ def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *
     size = _check(conn, who, collection, c, data, old)
     _quota(conn, who, c, old.owner, size, old)
     body = _dump(data)
+    named = old.from_form or (from_form and who.member_id == old.author)  # nur die verfassende Person nennt sich selbst
     if c.sync:
-        _submit(conn, who, collection, id_, old.owner, body, old.version)
+        _submit(conn, who, collection, id_, old.owner, body, old.version, named)
     elif not conn.execute(text("""UPDATE plugin_record SET data = CAST(:d AS jsonb), bytes = :b, version = version + 1,
-                                    updated_at = now() WHERE id = :i AND version = :v"""),
-                          {"d": body, "b": size, "i": id_, "v": old.version}).rowcount:
+                                    from_form = :f, updated_at = now() WHERE id = :i AND version = :v"""),
+                          {"d": body, "b": size, "f": named, "i": id_, "v": old.version}).rowcount:
         raise _stale()
-    _submitted(conn, who, c, collection, id_)
-    return replace(old, data=data, version=old.version + 1,
+    _submitted(conn, who, c, collection, id_, from_form)
+    return replace(old, data=data, version=old.version + 1, from_form=named,
                    updated_at=conn.execute(text("SELECT now()")).scalar_one())
 
 
 def delete(conn: Connection, who: Who, collection: str, id_: UUID, *, version: int | None = None) -> None:
+    """Eigenes geht immer, auch ohne Leserecht und an einer Gruppe, deren Freigabe weg ist."""
     c = _collection(who, collection)
     _lock(conn, who)
-    old = _to_change(conn, who, collection, id_)
-    if old is None:
+    old = _find(conn, who, collection, id_) or _own(conn, who, id_)
+    if old is None or old.collection != collection:
         raise _missing()
-    if not _may(conn, who, collection, "write", old.owner, old.author):
+    if not _may(conn, who, collection, "delete", old.owner, old.author):
         raise _forbidden()
     if version is not None and version != old.version:
         raise _stale()
     if c.sync:
         _submit(conn, who, collection, id_, old.owner, None, old.version)
-    else:
-        conn.execute(text("DELETE FROM plugin_record WHERE id = :i"), {"i": id_})
+    elif not conn.execute(text("SELECT cf_plugin_record_delete(:p, :i)"), {"p": who.plugin.id, "i": id_}).scalar_one():
+        raise _forbidden()
 
 
 def _submit(conn: Connection, who: Who, collection: str, id_: UUID, owner: Owner, body: str | None,
-            version: int | None) -> str:
-    out = conn.execute(text("SELECT cf_ext_submit(:p, :c, :i, :t, :o, CAST(:d AS jsonb), :v)"),
+            version: int | None, from_form: bool = False) -> str:
+    out = conn.execute(text("SELECT cf_ext_submit(:p, :c, :i, :t, :o, CAST(:d AS jsonb), :v, :f)"),
                        {"p": who.plugin.id, "c": collection, "i": id_, "t": owner.type, "o": owner.id, "d": body,
-                        "v": version}).scalar_one()
+                        "v": version, "f": from_form}).scalar_one()
     if out == "forbidden":
         raise _forbidden()
     if out == "not_found":
@@ -388,10 +404,11 @@ def _submit(conn: Connection, who: Who, collection: str, id_: UUID, owner: Owner
     return out
 
 
-def _submitted(conn: Connection, who: Who, c: Collection, collection: str, id_: UUID) -> None:
+def _submitted(conn: Connection, who: Who, c: Collection, collection: str, id_: UUID, from_form: bool) -> None:
     if who.member_id is not None:  # der Dienst weiß selbst, was er schreibt
         emit(conn, "ExtensionSubmitted", "extension_record" if c.sync else "plugin_record", id_, who.member_id,
-             {"plugin_id": who.plugin.id, "collection": collection, "record_id": id_, "author": who.member_id})
+             {"plugin_id": who.plugin.id, "collection": collection, "record_id": id_, "author": who.member_id,
+              "from_form": from_form})
 
 
 # ---------------------------------------------------------------- Personen übersetzen
@@ -400,23 +417,29 @@ def _submitted(conn: Connection, who: Who, c: Collection, collection: str, id_: 
 UUIDS = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 
 
-def hide_members(conn: Connection, plugin: UUID, value):
-    """Jede Mitglieds-ID in `value` durch die Kennung ersetzen, egal in welchem Feld: Nach einer neuen Fassung weiß
-    niemand mehr, welche Felder früher Personen nannten. Ohne Kennung (anonymisiert) bleibt `null`, nie die ID."""
-    raw = _dump(value)
-    found = {UUID(x) for x in UUIDS.findall(raw)}
+def hide_members(conn: Connection, plugin: UUID, values: list, senders: list[UUID | None] | None = None) -> list:
+    """Jede Mitglieds-ID in `values` durch die Kennung ersetzen, egal in welchem Feld: Nach einer neuen Fassung weiß
+    niemand mehr, welche Felder früher Personen nannten. Eine Kennung gibt es nur mit Zustimmung der Person oder, je
+    Wert, für die aus `senders`; sonst bleibt `null`, nie die ID."""
+    raws, senders = [_dump(v) for v in values], senders or [None] * len(values)
+    found = {UUID(x) for raw in raws for x in UUIDS.findall(raw)}
     if not found:
-        return value
-    names = {str(r.member_id): r.subject for r in conn.execute(
-        text("SELECT member_id, subject FROM cf_plugin_subjects(:p, :i)"), {"p": plugin, "i": list(found)})}
-    if not names:
-        return value
+        return values
+    names = {str(r.member_id): r for r in conn.execute(
+        text("SELECT member_id, subject, consented FROM cf_plugin_subjects(:p, :i, :s)"),
+        {"p": plugin, "i": list(found), "s": [s for s in senders if s is not None]})}
+    return [_hide(raw, {m: r.subject if r.consented or r.member_id == s else None for m, r in names.items()})
+            for raw, s in zip(raws, senders, strict=True)]
+
+
+def _hide(raw: str, names: dict[str, UUID | None]):
     for m in (m for m, s in names.items() if s is None):
         raw = re.sub(f'"{m}"(?!:)', "null", raw, flags=re.IGNORECASE)
     return json.loads(UUIDS.sub(lambda x: str(names.get(x[0].lower(), x[0]) or ""), raw))
 
 
 def outgoing(conn: Connection, who: Who, records: list[Record], ids: Ids) -> list[dict]:
+    """Der Dienst kennt, wer ein Formular der App abgeschickt hat; eine Plugin-Seite nur, wer zugestimmt hat."""
     synced = {n for n, c in who.plugin.manifest.collections.items() if c.sync}
     out = []
     for r in records:
@@ -427,7 +450,10 @@ def outgoing(conn: Connection, who: Who, records: list[Record], ids: Ids) -> lis
                     "owner": {"type": r.owner.type} | ({} if r.owner.type == "club" else {"id": str(r.owner.id)}),
                     "author": author and str(author), "mine": mine, "data": r.data, "version": r.version,
                     "created_at": _iso(r.created_at), "updated_at": _iso(r.updated_at)})
-    return out if ids == "member" else hide_members(conn, who.plugin.id, out)
+    if ids == "member":
+        return out
+    return hide_members(conn, who.plugin.id, out,
+                        [r.author if r.from_form and who.member_id is None else None for r in records])
 
 
 def _iso(t: datetime) -> str:
@@ -454,11 +480,19 @@ def incoming_owner(conn: Connection, who: Who, owner: OwnerIn, ids: Ids) -> Owne
     return Owner("member", m)
 
 
-def incoming(conn: Connection, who: Who, collection: str, data: dict, ids: Ids) -> dict:
-    """Kennungen in den Personenfeldern der Formulare durch Mitglieds-IDs ersetzen"""
+def incoming(conn: Connection, who: Who, collection: str, data: dict, ids: Ids, id_: UUID | None = None) -> dict:
+    """Kennungen in den Personenfeldern der Formulare durch Mitglieds-IDs ersetzen. Kommt beim Ändern (`id_`) das `null`
+    zurück, das für eine nicht genannte Person stand, bleibt sie; leer wird das Feld, wenn es fehlt."""
     c, out = _collection(who, collection), dict(data)
-    for f in _person_fields(who.plugin, collection):
-        v = out.get(f)
+    fields = _person_fields(who.plugin, collection)
+    if ids == "subject" and id_ is not None and any(f in data and data[f] is None for f in fields):
+        old = _to_change(conn, who, collection, id_)
+        if old is not None:
+            shown = outgoing(conn, who, [old], ids)[0]["data"]
+            out.update({f: old.data[f] for f in fields if f in data and data[f] is None and old.data.get(f) is not None
+                        and shown[f] is None})
+    for f in fields:
+        v = data.get(f)
         if not isinstance(v, str):
             continue  # Falsches meldet das Schema
         try:
@@ -552,7 +586,7 @@ def create_endpoint(collection: CollectionId, body: RecordNew, u: CurrentPluginU
     names = _names(u, ids)
     with plugin_tx(u) as conn:
         r, new = create(conn, u, collection, incoming_owner(conn, u, body.owner, names),
-                        incoming(conn, u, collection, body.data, names), id=body.id)
+                        incoming(conn, u, collection, body.data, names), id=body.id, from_form=names == "member")
         if not new:
             response.status_code = 200
         return outgoing(conn, u, [r], names)[0]
@@ -571,8 +605,8 @@ def put_endpoint(collection: CollectionId, id_: RecordId, body: RecordChange, u:
     names = _names(u, ids)
     with plugin_tx(u) as conn:
         owner = incoming_owner(conn, u, body.owner, names) if body.owner else None
-        r = update(conn, u, collection, id_, incoming(conn, u, collection, body.data, names), owner=owner,
-                   version=body.version)
+        r = update(conn, u, collection, id_, incoming(conn, u, collection, body.data, names, id_), owner=owner,
+                   version=body.version, from_form=names == "member")
         return outgoing(conn, u, [r], names)[0]
 
 
@@ -588,7 +622,7 @@ def delete_endpoint(collection: CollectionId, id_: RecordId, u: CurrentPluginUse
 
 def service_put(conn: Connection, who: Service, collection: str, id_: UUID, body: RecordChange, label: str) -> dict:
     """Ersetzen oder unter dieser `id` anlegen; dann gehört `owner` dazu."""
-    data = incoming(conn, who, collection, body.data, "subject")
+    data = incoming(conn, who, collection, body.data, "subject", id_)
     owner = incoming_owner(conn, who, body.owner, "subject") if body.owner else None
     if owner is None:
         r = update(conn, who, collection, id_, data, owner=owner, version=body.version)
@@ -632,7 +666,7 @@ def ext_submit(conn: Connection, actor: UUID, cmd: ExtSubmit) -> dict:
     conn.execute(text("SELECT set_config('app.plugin_id', :p, true)"), {"p": str(who.plugin.id)})
     owner = incoming_owner(conn, who, OwnerIn(type=cmd.owner_type, id=cmd.owner_id), "member")
     data = incoming(conn, who, cmd.collection, cmd.data, "member")
-    r, _ = create(conn, who, cmd.collection, owner, data, id=cmd.id)
+    r, _ = create(conn, who, cmd.collection, owner, data, id=cmd.id, from_form=True)
     return {"id": str(r.id), "version": r.version}
 
 
