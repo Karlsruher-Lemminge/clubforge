@@ -109,7 +109,7 @@ bis das Gerät sie abholt.
 ### 3.1 Begriffe
 
 - **Gerät**: eine Installation der Desktop-App. Hat eine ID und ein geheimes Token (32 Byte, base64url; gespeichert
-  wird nur SHA-256). Transport `ws` (später `apns`, `fcm`).
+  wird nur SHA-256). Transport `ws`; Handys haben `apns` oder `fcm` und ein Ziel (Token bei Apple oder Google, § 3.4).
 - **Endpunkt**: ein Verein auf einem Gerät. Öffentliche URL `<PUSHGW_PUBLIC_URL>/v1/push/<opaque>` (opaque: 32 Byte
   zufällig, base64url). Gebunden an den **VAPID-Schlüssel der Instanz** (`/api/v1/push/vapid-key`), bei der sich das
   Gerät angemeldet hat.
@@ -121,6 +121,9 @@ Alle Antworten JSON, Fehler als `{"code": …, "detail": …}`.
 | Aufruf | Anmeldung | Wirkung |
 |---|---|---|
 | `POST /v1/devices` `{platform}` | – (Rate-Limit je IP) | `201 {device_id, token}` |
+| `POST /v1/devices` mit Ziel (Handys, § 3.4) | – (Rate-Limit je IP) | wie oben |
+| `PUT /v1/devices/me/target` | Bearer | Ziel und Lebenszeichen melden, `204`; `401` = Gerät ist weg, neu anlegen |
+| `GET /v1/info` | – | `{"transports": ["ws", "apns", "fcm"]}`, nur eingerichtete |
 | `DELETE /v1/devices/me` | `Authorization: Bearer <token>` | Gerät, Endpunkte und Nachrichten löschen |
 | `POST /v1/endpoints` `{vapid_key}` | Bearer | `201 {endpoint_id, endpoint}`; `vapid_key` = unkomprimierter P-256-Schlüssel, base64url (65 Byte) |
 | `DELETE /v1/endpoints/{endpoint_id}` | Bearer | Endpunkt löschen; Instanzen bekommen danach `404` und löschen ihr Abo |
@@ -149,7 +152,8 @@ Das Gerät antwortet `{"type": "ack", "id": "<uuid>"}`; erst dann wird die Nachr
 beim nächsten Verbinden wieder (die App erkennt Wiederholungen an der ID). Ping alle 30 s. Ein Gerät hat höchstens
 eine Verbindung; eine neue löst die alte ab.
 
-**Aufräumen**: abgelaufene Nachrichten (TTL); Geräte, die sich 90 Tage nicht verbunden haben, samt Endpunkten.
+**Aufräumen**: abgelaufene Nachrichten (TTL); Geräte, die sich 90 Tage nicht verbunden haben, samt Endpunkten
+(Handys: 270 Tage ohne Meldung des Ziels).
 
 ### 3.3 Betrieb
 
@@ -159,8 +163,24 @@ eine Verbindung; eine neue löst die alte ab.
   WebSocket-Upgrade für den eigenen Host (`push.clubforge.org`).
 - Einstellungen: `PUSHGW_PUBLIC_URL` (Standard `https://push.clubforge.org`), `PUSHGW_BLOCKED_KEYS` (VAPID-Schlüssel
   gesperrter Instanzen, base64url, durch Komma getrennt).
-- Später kommen APNs und FCM als weitere Transporte hinzu (SPEC-plattform § 7.1); die Schnittstelle zu den Instanzen
-  bleibt gleich.
+- Schlüssel für Apple und Google: [Push-Gateway](../../betrieb/push-gateway.md).
+
+### 3.4 Handys (APNs und FCM)
+
+Formen der Nachrichten: [Koordination, „Nahtstelle“](../../superpowers/plans/2026-12-22-koordination.md). Die Schnittstelle zu
+den Instanzen bleibt gleich, mit diesen Unterschieden:
+
+- **Anlegen:** `{platform: "ios"|"android", transport, target, target_kind, environment, app_id}`. `ios` gehört zu `apns` (nur
+  `token`), `android` zu `fcm` (`token` oder `fid`). Fremde `app_id` → `422 unknown_app`, Transport nicht eingerichtet →
+  `503 transport_unavailable`.
+- **Weiterreichen statt ablegen**, Zeitlimit 5 s. Inhalt höchstens 2900 Byte (`413`). `/v1/stream` gibt es für Handys nicht.
+- **Fehler:** `410` nur, wenn Apple (`410`, `BadDeviceToken`, `DeviceTokenNotForTopic`) oder Google (`UNREGISTERED`, ungültiges
+  Token) das Ziel für ungültig erklärt; das Gerät ist dann samt allen Endpunkten gelöscht. `BadDeviceToken` prüft vorher die andere
+  Umgebung. Drosselung → `429`. Alles andere, auch eigene Konfigurationsfehler und Unbekanntes → `503`: Instanzen löschen ein Abo
+  auch bei anderen `4xx` nach einigen Versuchen.
+- **Test-Mitteilung:** Neue und gewechselte Ziele prüft das Gateway unsichtbar (APNs `background`, FCM `validate_only`). Nimmt der
+  Anbieter das Ziel an, gilt es als bestätigt; bis dahin 10 Nachrichten je Stunde, danach 120 je Minute und Gerät.
+- **Instanz:** `push_gateway.py` fragt `/v1/info` stündlich ab; das Manifest meldet `push_gateway_transports` (`apns`, `fcm`).
 
 ## 4. Tests
 

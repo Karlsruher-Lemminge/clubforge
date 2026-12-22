@@ -163,6 +163,10 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Push-Gateway `clubforge.pushgw` (Compose-Dienst `push-gateway`, Profil gleichen Namens): Instanzen schicken
   unverändert Web Push, `CF_PUSH_GATEWAY` meldet es im Manifest und erlaubt seinen Host in `push.endpoint_allowed`.
   Das Gateway kennt keine Inhalte (RFC 8291), Fehler nur als Code. Tests starten es im Testprozess (`test_pushgw.py`).
+  Handys (`apns.py`, `fcm.py`, `relay.py`): sofort weiterreichen, nie ablegen. `410` nur bei Gründen, die das Ziel ausdrücklich
+  für ungültig erklären (löscht Gerät und Abos), eigene Fehler immer `503`. Neue Spalten in der SQLite-Datei über
+  `store.MIGRATIONS`. Tests sprechen nur mit `push_fakes.py`, nie mit Apple oder Google. `push_gateway.py` fragt die Transporte
+  im Speicher der API ab; das Manifest wartet nie darauf.
 - API: CORS nur für `CF_DESKTOP_ORIGINS`, nie mit `allow_credentials` (Cookie-Sitzung und `X-CF-CSRF` bleiben dem Web).
 
 ### Neuigkeiten (Migration `0016`)
