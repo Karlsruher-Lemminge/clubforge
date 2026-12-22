@@ -232,6 +232,8 @@ export const METHODS = {
   'events.list': method(s.object({ from: iso, to: iso }, { cursor }), s.object({ occurrences: s.array(occurrence, 1000), next_cursor: s.nullable(cursor) }), {
     scope: 'events:read',
   }),
+  // Nur, wenn die fragende Person selbst zugestimmt hat, sonst `consent_denied`: vorher `identity.token` aufrufen. Der Name
+  // steht immer da, denn `members:read` erteilt der Admin; `person` ist `null` ohne Zustimmung der gefundenen Person
   'members.search': method(
     s.object({ query: s.string(100, { min: 2 }) }, { limit: s.integer(1, 50) }),
     s.object({ members: s.array(s.object({ person: s.nullable(uuid), display_name: s.string(200) }), 50) }),
@@ -295,11 +297,11 @@ export interface Welcome {
   clubforge: 'host';
   type: 'welcome';
   version: BridgeVersion;
-}
-export interface Refused {
   /** Für wen die Brücke ist; `connect()` nimmt sie nur im Paket dieses Plugins an. Ohne SDK selbst vergleichen: Leitet
    * ein Plugin sofort weiter, steht im Rahmen schon die Seite eines anderen. */
   plugin?: { id: string; version: string };
+}
+export interface Refused {
   clubforge: 'host';
   type: 'refused';
   code: ErrorCode;

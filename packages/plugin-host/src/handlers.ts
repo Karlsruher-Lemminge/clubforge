@@ -34,6 +34,8 @@ export interface HostUi {
   openExternal(url: string): Promise<boolean>;
   /** Hosts des Vereins: Ein Link dorthin trüge im Dialog die vertraute Adresse */
   ownHosts: readonly string[];
+  /** Das Plugin gibt es nicht mehr (abgeschaltet, entfernt): Seite schließen */
+  gone(): void;
 }
 
 /**
@@ -105,6 +107,7 @@ function uuid7(): string {
 export function pluginHandlers(slug: string, identity: 'required' | 'none', api: PluginApi, host: HostUi): Handlers {
   const base = `/api/v1/plugins/${encodeURIComponent(slug)}`;
   const failed = (e: unknown) => {
+    if ((e as { code?: unknown } | null)?.code === 'plugin_not_found') host.gone();
     return toBridgeError(e);
   };
   const call = async <T>(p: Promise<unknown>): Promise<T> => {

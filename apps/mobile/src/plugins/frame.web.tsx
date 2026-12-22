@@ -24,7 +24,7 @@ type Open = { id: number } & (
 type Toast = { text: string; kind: 'info' | 'success' | 'error' };
 
 const TOAST_MS = 6000;
-const ENDED = { left: 'plugins.page.left', outdated: 'plugins.page.outdated' } as const;
+const ENDED = { left: 'plugins.page.left', outdated: 'plugins.page.outdated', gone: 'plugins.page.missing' } as const;
 
 export function PluginFrame({ plugin, page, name, title, target }: PluginFrameProps) {
   const t = useTheme();
@@ -33,7 +33,7 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
   const box = useRef<View>(null);
   const host = useRef<PluginHost | null>(null);
   const [run, setRun] = useState(0);
-  const [ended, setEnded] = useState<'left' | 'outdated' | null>(null);
+  const [ended, setEnded] = useState<'left' | 'outdated' | 'gone' | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
 
@@ -67,6 +67,7 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
       resize: () => {}, // die Seite füllt den Platz und scrollt selbst
       navigate: (path) => router.push(path as never),
       ownHosts: [window.location.hostname],
+      gone: () => (setEnded('gone'), host.current?.close()),
     };
     const h = openPlugin({
       container: box.current as unknown as HTMLElement,
@@ -77,6 +78,7 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
       handlers: pluginHandlers(plugin.slug, plugin.identity, pluginApi(auth), ui),
       onClose: (reason) => {
         setOpen(null);
+        setToast(null);
         if (reason !== 'closed') setEnded(reason === 'second_document' ? 'left' : 'outdated');
       },
       onError: (method, e) => console.error(`Plugin ${plugin.slug}: ${method}`, e),

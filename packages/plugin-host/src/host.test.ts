@@ -363,7 +363,7 @@ describe('Token mit den Handlern der App', () => {
         return {};
       },
     };
-    const handlers = pluginHandlers('beispiel', 'required', api, { consent, openExternal, ownHosts: [], toast: vi.fn(), resize: vi.fn(), navigate: vi.fn() });
+    const handlers = pluginHandlers('beispiel', 'required', api, { consent, openExternal, ownHosts: [], gone: () => {}, toast: vi.fn(), resize: vi.fn(), navigate: vi.fn() });
     const b = await setup({ handlers }).connect();
     const three = Promise.all([1, 2, 3].map(() => b.call('identity.token', {})));
     await vi.waitFor(() => expect(consent).toHaveBeenCalled());
@@ -384,7 +384,7 @@ describe('Datensätze von Personen ohne Zustimmung', () => {
     const row = { id, collection: 'belege', owner: { type: 'member', id: null }, author: null, mine: false, data: { person: null }, version: 1, created_at: at, updated_at: at };
     const send = vi.fn(async () => ({ ...row, version: 2 }));
     const api = { get: async (path: string) => (path.includes(id) ? row : { records: [row], next_cursor: null }), send };
-    const ui = { consent: async () => null, openExternal: async () => false, ownHosts: [], toast: vi.fn(), resize: vi.fn(), navigate: vi.fn() };
+    const ui = { consent: async () => null, openExternal: async () => false, ownHosts: [], gone: () => {}, toast: vi.fn(), resize: vi.fn(), navigate: vi.fn() };
     const b = await setup({ handlers: pluginHandlers('beispiel', 'required', api, ui) }).connect();
     expect((await b.call('records.list', { collection: 'belege' })).records).toEqual([row]);
     const r = await b.call('records.get', { collection: 'belege', id });

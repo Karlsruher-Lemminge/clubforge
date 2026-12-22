@@ -34,6 +34,7 @@ function setup(answer: string[] | null | HostUi['consent'] = [], identity: 'requ
     navigate: vi.fn<HostUi['navigate']>(),
     openExternal: vi.fn<HostUi['openExternal']>(async () => true),
     ownHosts: ['verein.example.org'],
+    gone: vi.fn<HostUi['gone']>(),
   };
   const ui: HandlerUi = { dialog: vi.fn() };
   return { api, calls, host, ui, missing, h: pluginHandlers('auslagen', identity, api, host) };
@@ -340,5 +341,23 @@ describe('Links auf die eigene Adresse', () => {
   it('fremde gehen, auch mit der eigenen im Pfad', async () => {
     const { h, ui } = setup();
     expect(await code(h['ui.openExternal']!({ url: 'https://example.org/verein.example.org' }, ui))).toBe('ok');
+  });
+});
+
+describe('Abgeschaltetes Plugin', () => {
+  it('schließt die Seite beim ersten Aufruf, der es merkt', async () => {
+    const { h, api, host, ui } = setup();
+    api.send = api.get = async () => {
+      throw problem(404, 'plugin_not_found');
+    };
+    expect(await code(h['groups.list']!({}, ui))).toBe('unavailable');
+    expect(host.gone).toHaveBeenCalledTimes(1);
+    expect(await code(h['identity.token']!({}, ui))).toBe('unavailable');
+    expect(host.gone).toHaveBeenCalledTimes(2);
+    api.get = async () => {
+      throw problem(404, 'not_found');
+    };
+    await code(h['groups.list']!({}, ui));
+    expect(host.gone).toHaveBeenCalledTimes(2);
   });
 });
