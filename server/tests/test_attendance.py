@@ -249,6 +249,22 @@ def test_rights_change_while_marking(owner, api_engine, change, expected):
             c.execute(text("UPDATE member SET is_club_admin = false WHERE id = ANY(:m)"), {"m": [PIA, OLE]})
 
 
+@pytest.mark.parametrize(("change", "expected"), [
+    ("DELETE FROM occurrence_responsible WHERE occurrence_id = :o", {TOM}),
+    ("UPDATE occurrence_responsible SET member_id = :pia WHERE occurrence_id = :o", {TOM, PIA}),
+])
+def test_deviating_responsible_changes_while_marking(owner, api_engine, change, expected):
+    """Dasselbe für abweichende Verantwortliche. Sie sind hier auch eingeladen: Die Zielgruppe des Termins bleibt
+    gleich, sein Trigger frischt die Anwesenheit also nicht ohnehin noch einmal auf."""
+    oid = make(owner, now() - 2 * HOUR, visibility="private", invitees=(EVA, PIA))
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO occurrence_responsible (id, occurrence_id, member_id) VALUES (:i, :o, :m)"),
+                  {"i": uuid7(), "o": oid, "m": EVA})
+    race(owner, lambda c: (lock(c, oid), insert(c, oid, MIA)),
+         lambda c: c.execute(text(change), {"o": oid} | ({"pia": PIA} if ":pia" in change else {})))
+    assert readers(owner, api_engine, oid) == expected
+
+
 def test_event_deleted_while_marking(owner):
     oid = make(owner, now() - 2 * HOUR, visibility="club")
     race(owner, lambda c: (lock(c, oid), insert(c, oid, MIA)),

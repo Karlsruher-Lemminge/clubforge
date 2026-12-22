@@ -150,6 +150,8 @@ CREATE FUNCTION cf_trg_attendance_occurrence_responsible() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
+  -- wie bei den Verantwortlichen des Events; beim Löschen sperrt der Fremdschlüssel den Termin nicht
+  PERFORM 1 FROM occurrence WHERE id IN (OLD.occurrence_id, NEW.occurrence_id) ORDER BY id FOR NO KEY UPDATE;
   IF TG_OP <> 'INSERT' THEN PERFORM cf_refresh_attendance(OLD.occurrence_id); END IF;
   IF TG_OP <> 'DELETE' THEN PERFORM cf_refresh_attendance(NEW.occurrence_id); END IF;
   RETURN NULL;
@@ -157,7 +159,7 @@ END
 $$;
 
 -- Vereins-Admin geworden, abgegeben oder ausgetreten. Nur im Sync-Fenster: Außerhalb liest kein Stream `aud_members`;
--- kommt ein Termin zurück, frischt `occurrence_attendance` auf (alle Einträge aus 24 Monaten dauerten ~20 s)
+-- kommt ein Termin zurück, frischt `occurrence_attendance` auf (60.000 Einträge dauerten sonst ~10 s)
 CREATE FUNCTION cf_trg_attendance_admin() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
