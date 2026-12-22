@@ -323,3 +323,18 @@ export function SingleAdminWarning({ activeAdmins }: { activeAdmins: number | nu
     </View>
   );
 }
+
+/** Umrandete Warnung mit Zeichen: etwas ist eingerichtet, funktioniert aber nicht für alle. */
+export function Warning({ children, testID }: { children: ReactNode; testID?: string }) {
+  const t = useTheme();
+  return (
+    <View
+      testID={testID}
+      accessibilityRole="alert"
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: t.signal, backgroundColor: t.surface }}
+    >
+      <TriangleAlert size={18} color={t.signal} strokeWidth={1.8} />
+      <Text style={{ flex: 1, fontSize: FS.sm, color: t.text, lineHeight: 20 }}>{children}</Text>
+    </View>
+  );
+}
