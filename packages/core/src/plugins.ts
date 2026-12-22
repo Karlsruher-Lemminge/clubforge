@@ -1,0 +1,67 @@
+/**
+ * Plugins aus Sicht einer Person: Antworten von `GET /api/v1/plugins` und `GET /api/v1/me/plugins` und die Texte der
+ * Zustimmung. Ein Recht ohne eigenen Text zeigt seinen Schlüssel: lieber unschön als verschwiegen.
+ */
+import { type Locale, translate } from './i18n';
+import type { ManifestText } from './plugins-admin';
+
+export type PluginPage = { id: string; title: ManifestText } & (
+  | { kind: 'app'; path: string }
+  | { kind: 'blocks'; blocks: string[] }
+  | { kind: 'external_app' | 'link'; url: string }
+);
+export interface InstalledPlugin {
+  slug: string;
+  version: string;
+  name: ManifestText;
+  identity: 'required' | 'none';
+  scopes: string[];
+  pages: PluginPage[];
+  /** Nur Werte mit `page: true` */
+  settings: Record<string, unknown>;
+}
+export interface PluginGrant {
+  kind: 'identity' | 'act';
+  scope: string;
+  background: boolean;
+  granted_at: string;
+  expires_at: string | null;
+}
+export interface MyPlugin {
+  slug: string;
+  name: ManifestText;
+  enabled: boolean;
+  identity: 'required' | 'none';
+  /** Wozu die Person zustimmen kann; leer, wenn das Plugin abgeschaltet ist */
+  possible: string[];
+  grants: PluginGrant[];
+}
+
+/** Server: `consent.SERVICE_ONLY`; gilt immer auch ohne offene Seite */
+export const PLUGIN_COMMITMENTS = 'commitments:read';
+
+const KEYS: Record<string, string> = {
+  identity: 'identity',
+  'identity:name': 'name',
+  'identity:roles': 'roles',
+  'members:read': 'member',
+  'members:external_id': 'externalId',
+  [PLUGIN_COMMITMENTS]: 'commitments',
+  'act:commitment.set': 'actCommitment',
+  'act:event.create': 'actEventCreate',
+  'act:event.update': 'actEventUpdate',
+  'act:occurrence.update': 'actOccurrenceUpdate',
+  'act:occurrence.cancel': 'actOccurrenceCancel',
+  'act:occurrence.set_responsibles': 'actResponsibles',
+  'act:news.create': 'actNewsCreate',
+  'act:news.publish': 'actNewsPublish',
+};
+export const PLUGIN_CONSENT_SCOPES = Object.keys(KEYS);
+
+/** Was das Plugin erfährt oder tun darf, als Satzteil. `vars` trägt die Begriffe des Vereins. */
+export const consentText = (scope: string, locale: Locale, vars: Record<string, string>): string =>
+  Object.hasOwn(KEYS, scope) ? translate(locale, `plugins.scope.${KEYS[scope]}`, vars) : scope;
+
+/** Was die Person von sich aus freigeben kann, auch ohne eine Seite des Plugins zu öffnen */
+export const offerable = (p: MyPlugin): string[] =>
+  p.possible.filter((s) => s === PLUGIN_COMMITMENTS && !p.grants.some((g) => g.scope === s));

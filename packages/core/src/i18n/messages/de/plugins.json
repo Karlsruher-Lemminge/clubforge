@@ -1,0 +1,60 @@
+{
+  "title": "Plugins",
+  "hint": "Was Erweiterungen des Vereins über dich erfahren",
+  "subtitle": "Hier siehst du, was die Plugins deines Vereins über dich erfahren und in deinem Namen tun dürfen. Du kannst das jederzeit widerrufen.",
+  "none": "Dein Verein nutzt keine Plugins.",
+  "off": "abgeschaltet",
+  "anonymous": "Dieses Plugin erfährt nicht, wer du bist.",
+  "noGrants": "Du hast noch nichts freigegeben. Das Plugin fragt dich, wenn du es zum ersten Mal öffnest.",
+  "noGrantsOff": "Du hast nichts freigegeben.",
+  "granted": "Freigegeben",
+  "since": "seit {day}",
+  "until": "auch ohne offene Seite, bis {day}",
+  "revoke": "Widerrufen",
+  "revokeConfirm": "Wirklich widerrufen?",
+  "revokeAll": "Alles widerrufen",
+  "revokeAllHelp": "Beendet jede Freigabe. Der Dienst des Plugins bekommt die Nachricht, deine Daten zu löschen.",
+  "offer": "Du kannst zusätzlich freigeben",
+  "allow": "Freigeben",
+  "background": "Gilt auch, wenn du das Plugin nicht geöffnet hast, höchstens ein Jahr.",
+  "scope": {
+    "identity": "Eine Kennung, an der dich nur dieses Plugin wiedererkennt",
+    "name": "Deinen Namen",
+    "roles": "Deine Rollen in diesem Plugin und deine {groups}, außer den privaten",
+    "member": "Deine Mitglieds-ID in clubforge",
+    "externalId": "Deine Nummer aus der Mitgliederverwaltung",
+    "commitments": "Deine Zu- und Absagen ({events})",
+    "actCommitment": "In deinem Namen zu- und absagen",
+    "actEventCreate": "In deinem Namen anlegen: {event}",
+    "actEventUpdate": "In deinem Namen ändern: {event}, ganze Reihe",
+    "actOccurrenceUpdate": "In deinem Namen ändern: {event}, einzelner Tag",
+    "actOccurrenceCancel": "In deinem Namen absagen: {event}, für alle",
+    "actResponsibles": "In deinem Namen Verantwortliche festlegen: {event}",
+    "actNewsCreate": "In deinem Namen Neuigkeiten schreiben",
+    "actNewsPublish": "In deinem Namen Neuigkeiten veröffentlichen"
+  },
+  "consent": {
+    "title": "{name} möchte wissen, wer du bist",
+    "intro": "Das Plugin erfährt:",
+    "optional": "Freiwillig",
+    "revocable": "Du kannst das jederzeit unter Profil › Plugins widerrufen.",
+    "allow": "Zustimmen",
+    "deny": "Nicht zustimmen"
+  },
+  "external": {
+    "title": "clubforge verlassen?",
+    "intro": "{name} möchte diese Seite öffnen:",
+    "warn": "Die Adresse kann Angaben enthalten, die das Plugin mitschickt.",
+    "open": "Seite öffnen"
+  },
+  "page": {
+    "missing": "Diese Seite gibt es nicht, oder das Plugin ist abgeschaltet.",
+    "unsupported": "Diese Seite kann die App noch nicht anzeigen.",
+    "browserOnly": "Diese Seite gibt es nur im Browser. Öffne dazu die Webseite deines Vereins und melde dich dort an.",
+    "link": "Diese Seite öffnet außerhalb von clubforge.",
+    "left": "Das Plugin hat seine Seite verlassen und wurde deshalb geschlossen.",
+    "outdated": "Das Plugin passt nicht zu dieser Fassung von clubforge. Bitte gib dem Verein Bescheid.",
+    "reload": "Neu laden",
+    "toast": "{name}: {text}"
+  }
+}

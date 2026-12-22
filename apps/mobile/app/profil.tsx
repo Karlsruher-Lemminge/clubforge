@@ -15,6 +15,7 @@ import { useClubs } from '../src/clubs/context';
 import { useIsClubAdmin, useProfile } from '../src/data';
 import { lookOf, useCalm, useDisplay } from '../src/display';
 import { useI18n } from '../src/i18n';
+import { useMyPlugins } from '../src/plugins/data';
 import { useMe, useSession } from '../src/session';
 import { LogoImage } from '../src/ui/brand';
 import { openLink } from '../src/ui/club-links';
@@ -246,6 +247,7 @@ function ClubBlock() {
 export default function Profile() {
   const calm = useCalm();
   const { t: tr } = useI18n();
+  const { data: plugins } = useMyPlugins();
   const terms = useAllTerms();
   const admin = useIsClubAdmin();
   const ical = useModule('ical');
@@ -295,6 +297,9 @@ export default function Profile() {
             hint={tr('profile.identities.hint')}
             onPress={() => router.push('/profil/anmeldewege' as never)}
           />
+          {plugins?.length ? (
+            <MenuRow testID="profile-plugins-open" icon={Plug} title={tr('plugins.title')} hint={tr('plugins.hint')} onPress={() => router.push('/profil/plugins' as never)} />
+          ) : null}
           <MenuRow testID="profile-display-open" icon={Eye} title={tr('profile.displayOpen')} hint={displayHint} onPress={() => router.push('/profil/darstellung' as never)} />
           {/* Sprache: LanguageSwitch, nicht entfernen */}
           <LanguageSwitch />

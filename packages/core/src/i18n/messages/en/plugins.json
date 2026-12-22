@@ -1,0 +1,60 @@
+{
+  "title": "Plugins",
+  "hint": "What your club's extensions learn about you",
+  "subtitle": "See what your club's plugins learn about you and may do on your behalf. You can revoke this at any time.",
+  "none": "Your club does not use any plugins.",
+  "off": "switched off",
+  "anonymous": "This plugin does not learn who you are.",
+  "noGrants": "You have not allowed anything yet. The plugin asks you when you open it for the first time.",
+  "noGrantsOff": "You have not allowed anything.",
+  "granted": "Allowed",
+  "since": "since {day}",
+  "until": "even when the page is closed, until {day}",
+  "revoke": "Revoke",
+  "revokeConfirm": "Really revoke?",
+  "revokeAll": "Revoke everything",
+  "revokeAllHelp": "Ends every permission. The plugin's service is told to delete your data.",
+  "offer": "You can also allow",
+  "allow": "Allow",
+  "background": "Also applies when you do not have the plugin open, for one year at most.",
+  "scope": {
+    "identity": "An identifier by which only this plugin recognises you",
+    "name": "Your name",
+    "roles": "Your roles in this plugin and your {groups}, except private ones",
+    "member": "Your member ID in clubforge",
+    "externalId": "Your number from the membership administration",
+    "commitments": "Your replies ({events})",
+    "actCommitment": "Accept and decline on your behalf",
+    "actEventCreate": "Create on your behalf: {event}",
+    "actEventUpdate": "Change on your behalf: {event}, whole series",
+    "actOccurrenceUpdate": "Change on your behalf: {event}, single day",
+    "actOccurrenceCancel": "Cancel on your behalf: {event}, for everyone",
+    "actResponsibles": "Choose the people in charge on your behalf: {event}",
+    "actNewsCreate": "Write news on your behalf",
+    "actNewsPublish": "Publish news on your behalf"
+  },
+  "consent": {
+    "title": "{name} would like to know who you are",
+    "intro": "The plugin learns:",
+    "optional": "Optional",
+    "revocable": "You can revoke this at any time under Profile › Plugins.",
+    "allow": "Agree",
+    "deny": "Do not agree"
+  },
+  "external": {
+    "title": "Leave clubforge?",
+    "intro": "{name} wants to open this page:",
+    "warn": "The address may contain details that the plugin sends along.",
+    "open": "Open page"
+  },
+  "page": {
+    "missing": "This page does not exist, or the plugin is switched off.",
+    "unsupported": "The app cannot show this page yet.",
+    "browserOnly": "This page is only available in the browser. Open your club's website and sign in there.",
+    "link": "This page opens outside clubforge.",
+    "left": "The plugin left its page and was closed for that reason.",
+    "outdated": "The plugin does not work with this version of clubforge. Please let your club know.",
+    "reload": "Reload",
+    "toast": "{name}: {text}"
+  }
+}

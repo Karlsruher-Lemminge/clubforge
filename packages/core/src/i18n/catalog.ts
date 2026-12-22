@@ -19,6 +19,7 @@ import deNav from './messages/de/nav.json';
 import deNews from './messages/de/news.json';
 import deNotify from './messages/de/notify.json';
 import deOnboarding from './messages/de/onboarding.json';
+import dePlugins from './messages/de/plugins.json';
 import dePolls from './messages/de/polls.json';
 import deProfile from './messages/de/profile.json';
 import deRides from './messages/de/rides.json';
@@ -41,6 +42,7 @@ import enNav from './messages/en/nav.json';
 import enNews from './messages/en/news.json';
 import enNotify from './messages/en/notify.json';
 import enOnboarding from './messages/en/onboarding.json';
+import enPlugins from './messages/en/plugins.json';
 import enPolls from './messages/en/polls.json';
 import enProfile from './messages/en/profile.json';
 import enRides from './messages/en/rides.json';
@@ -72,6 +74,7 @@ const de = {
   maintenance: deMaintenance,
   maps: deMaps,
   guests: deGuests,
+  plugins: dePlugins,
 } as unknown as Record<string, CatalogNode>;
 
 const en = {
@@ -97,6 +100,7 @@ const en = {
   maintenance: enMaintenance,
   maps: enMaps,
   guests: enGuests,
+  plugins: enPlugins,
 } as unknown as Record<string, CatalogNode>;
 
 export const catalogs: Record<Locale, Record<string, CatalogNode>> = { de, en };
