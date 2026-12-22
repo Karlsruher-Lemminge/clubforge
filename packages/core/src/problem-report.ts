@@ -71,7 +71,7 @@ export function buildReport(s: ReportSource): ProblemReport {
     member_id: s.member_id,
     app: {
       version: plain(s.app.version),
-      build: plain(s.app.build) || undefined,
+      build: s.app.build && BUILD.test(s.app.build) ? s.app.build : undefined,
       platform: plain(s.app.platform),
       os: plain(s.app.os) || undefined,
       locale: s.app.locale,
@@ -175,14 +175,16 @@ export function reportText(r: ProblemReport): string {
   return [`clubforge ${reportRef(r.id)}`, ...rowLines(reportRows(r).filter((x) => x.path !== 'member_id'))].join('\n');
 }
 
-const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}(-[a-z]{1,8}[\d.]{0,8})?$/;
+const VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}(-(alpha|beta|dev|pre|rc)(\.?\d{1,3})?)?$/;
+/** Kurz-ID des Commits. Mit mindestens einem Buchstaben, sonst passte eine Telefonnummer (BUILD in diagnose.py ebenso). */
+const BUILD = /^(?=\d*[a-f])[0-9a-f]{7,40}(-dirty)?$/;
 const oneOf = (set: ReadonlySet<string>) => (v: string) => v === 'other' || set.has(v);
 const isIso = (v: string) => /^\d{4}-\d\d-\d\dT[\d:.]{8,12}Z$/.test(v);
 const isCode = (v: string) => /^\d{3}$/.test(v) || oneOf(ERROR_CODES)(v);
 /** Feste Werte je Zeile des Berichts; Zahlen und Wahrheitswerte gelten immer. */
 const FIXED: Record<string, (v: string) => boolean> = {
   'app.version': (v) => VERSION.test(v),
-  'app.build': (v) => /^([0-9a-f]{7,40}|\d{1,10})(-dirty)?$/.test(v),
+  'app.build': (v) => BUILD.test(v),
   'app.platform': oneOf(FIELD_KINDS.platform),
   'app.os': (v) => /^(iOS|Android|Edge|Firefox|Chrome|Safari) \d{1,3}$/.test(v),
   'app.locale': (v) => /^[a-z]{2}(-[A-Z]{2})?$/.test(v),
@@ -204,6 +206,9 @@ const FIXED: Record<string, (v: string) => boolean> = {
   log: isLogLine,
 };
 
+/** Aufruf ohne Funktions- und Bausteinnamen: Beide könnte jemand frei wählen; der Hash und die Stelle reichen mit der Source Map. */
+const bareCall = (line: string) => line.replace(/^\S+ (?:\S*-(?=[0-9a-f]{8}\.js:))?/, '');
+
 /**
  * „Für GitHub kopieren“ (Verwaltung › Fehlerberichte): ohne Person, Freitext und Vereinsadresse. Die Beschreibung fällt
  * ganz weg. Auch sonst kommt nur mit, was die App als festen Wert kennt: Der Server prüft nur die Zeichen, eine veränderte
@@ -220,7 +225,7 @@ export function githubText(id: string, data: Omit<ProblemReport, 'id' | 'note'>)
     `**clubforge problem report ${reportRef(id)}**`,
     '',
     ...block('State', rowLines(part(/^(app|server|sync)\./))),
-    ...block('Crash', [part(/^crash\.(at|kind|type|code)$/).map((r) => r.value).join(' '), ...part(/^crash\.stack\./).map((r) => String(r.value))].filter(Boolean)),
+    ...block('Crash', [part(/^crash\.(at|kind|type|code)$/).map((r) => r.value).join(' '), ...part(/^crash\.stack\./).map((r) => bareCall(String(r.value)))].filter(Boolean)),
     ...block('Log', part(/^log\./).map((r) => String(r.value))),
     ...(omitted ? [`${omitted} values omitted`] : []),
   ].join('\n').trimEnd();

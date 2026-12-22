@@ -82,7 +82,7 @@ export function watchSync(db: AbstractPowerSyncDatabase): void {
 }
 
 /** Stand der App für einen Bericht. Ohne Sitzung (Verein verbinden, Absturz beim Start) fehlen Server und Sync. */
-export async function collectReport(session: { db: AbstractPowerSyncDatabase; host: string; me: string; manifest: ClubManifest | null } | null): Promise<ProblemReport> {
+export async function collectReport(session: { db: AbstractPowerSyncDatabase | null; host: string; me: string; manifest: ClubManifest | null } | null): Promise<ProblemReport> {
   const db = session?.db;
   const status = db?.currentStatus;
   const all = <T,>(sql: string): Promise<T[] | null> => (db ? orNull(() => db.getAll<T>(sql), 3000) : Promise.resolve(null));

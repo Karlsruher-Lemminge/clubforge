@@ -54,6 +54,9 @@ export function errorType(e: unknown): string {
   return typeof name === 'string' && ERROR_TYPES.has(name) ? name : 'other';
 }
 
+/** Dateien der App: Teile des Web-Exports mit gekürztem Hash, Service Worker, native Bündel. STACK in diagnose.py folgt dem. */
+const OWN_FILE = /^(?:sw\.js|main\.jsbundle|index\.android\.bundle|[A-Za-z_][A-Za-z_-]{0,40}-[0-9a-f]{8}\.js)$/;
+
 const FRAME = /([^/\\()\s@:?#]+)(?:[?#][^\s()]*)?:(\d{1,7}):(\d{1,9})\)?$/;
 
 /**
@@ -76,7 +79,7 @@ export function shortStack(e: unknown): string[] {
     if (!loc) continue;
     const fn = /^at (?:async )?(?:new )?([^\s(]+) \(/.exec(line)?.[1] ?? /^([^@\s]+)@/.exec(line)?.[1] ?? '';
     const file = loc[1]!.replace(/([0-9a-f]{8})[0-9a-f]{8,}/gi, '$1');
-    const okFile = /^[\w.-]{1,60}\.(?:js|mjs|cjs|jsx|ts|tsx|bundle|jsbundle|hbc)$/.test(file);
+    const okFile = OWN_FILE.test(file);
     const okFn = /^[\w$.<>[\]]{1,60}$/.test(fn);
     out.push(`${okFn ? scrub(fn) : '?'} ${okFile ? scrub(file) : 'other'}:${loc[2]}:${loc[3]}`);
     if (out.length === STACK_MAX) break;
@@ -128,7 +131,10 @@ export function isLogLine(line: string): boolean {
 }
 
 /** Zeile aus `shortStack` */
-export const isStackLine = (line: string): boolean => /^[\w$.<>?[\]]{1,60} [\w.[\]-]{1,60}:\d+:\d+$/.test(line);
+export function isStackLine(line: string): boolean {
+  const m = /^[\w$.<>?[\]]{1,60} ([\w.-]{1,60}):\d{1,7}:\d{1,9}$/.exec(line);
+  return m !== null && (m[1] === 'other' || OWN_FILE.test(m[1]!));
+}
 
 const parse = (raw: string | null): Record<string, unknown> | null => {
   try {

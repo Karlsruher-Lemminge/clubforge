@@ -27,7 +27,7 @@ interface SystemInfo {
   /** Kleinere Zahlen kommen als `null` */
   few: number;
   versions: { version: string | null; platform: string | null; count: number | null; supported: boolean }[];
-  systems: { platform: string | null; os_major: number | null; count: number | null }[];
+  systems: { platform: string | null; os_major: number; count: number }[];
 }
 
 export default function AdminSystem() {
@@ -94,14 +94,16 @@ export default function AdminSystem() {
               </View>
             ))}
           </MenuSection>
+          {info.systems.length ? null : <Hint>{tr('diag.system.systems_hint')}</Hint>}
           {info.systems.length ? (
             <MenuSection title={tr('diag.system.systems')} testID="system-os">
+              <Hint>{tr('diag.system.systems_hint')}</Hint>
               <TableHead cols={[{ label: tr('diag.system.platform'), flex: 2 }, { label: tr('diag.system.os'), flex: 2 }, { label: tr('diag.system.count') }]} />
               {info.systems.map((s) => (
                 <View key={`${s.platform}-${s.os_major}`} style={row}>
                   <Text style={{ ...cell, flex: 2 }}>{platform(s.platform)}</Text>
-                  <Text style={{ ...cell, flex: 2 }}>{s.os_major ?? tr('diag.system.other_os')}</Text>
-                  <Text style={{ ...cell, flex: 1 }}>{s.count ?? (s.os_major ? tr('diag.system.at_least', { count: info.few }) : '–')}</Text>
+                  <Text style={{ ...cell, flex: 2 }}>{s.os_major}</Text>
+                  <Text style={{ ...cell, flex: 1 }}>{s.count}</Text>
                 </View>
               ))}
             </MenuSection>

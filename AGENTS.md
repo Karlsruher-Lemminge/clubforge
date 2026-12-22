@@ -369,10 +369,11 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Ein Bericht trägt `member_id` (wessen Protokoll); weicht sie von der Sitzung ab, antwortet der Server
   `409 report_wrong_member`, die App verwirft Protokoll und Bericht und übernimmt die neue Sitzung.
 - „Für GitHub kopieren“ nimmt nur Werte aus den Positivlisten (`FIXED` in `problem-report.ts`), nie die Beschreibung; ein
-  neues Textfeld fehlt dort, bis es eine Regel hat.
+  neues Textfeld fehlt dort, bis es eine Regel hat. Aufrufzeilen nur aus eigenen Dateien (`OWN_FILE` in `diag-log.ts`,
+  `STACK` in `diagnose.py`): Ändert der Web-Export seine Dateinamen, beide anpassen.
 - `session.app_version`/`platform`/`os_major` prüft `auth.client_info`; Unpassendes zählt als nicht angegeben und darf eine
   Anmeldung nie scheitern lassen. `GET /api/v1/admin/system` liefert nur Zahlen, unter 5 `null`; aus
-  Summen und Aufteilungen darf sich keine verdeckte errechnen lassen (`diagnose._usage`).
+  Summen und Aufteilungen darf sich keine verdeckte errechnen lassen (`diagnose._usage`, Test über alle Verteilungen).
 - Glocke und Mail zum Bericht nennen keinen Namen: Zustellungen an andere überleben die Anonymisierung.
 
 ### Rechte stehen an drei Stellen

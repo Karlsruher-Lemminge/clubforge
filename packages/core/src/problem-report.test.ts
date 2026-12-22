@@ -17,7 +17,7 @@ const source = (over: Partial<ReportSource> = {}): ReportSource => ({
     pending: [{ name: 'commitment.set', created_at: new Date(NOW - 90 * 60_000).toISOString() }, { name: 'message.send', created_at: new Date(NOW).toISOString() }],
     failed: [{ name: 'ride.join', code: 'ride_full', created_at: '2026-12-22T09:00:00.000Z' }],
   },
-  crash: { at: '2026-12-22T09:30:00.000Z', kind: 'render', type: 'TypeError', code: 'other', stack: ['renderRow entry-0a1b2c3d.js:1:2', '? a.js:3:4'] },
+  crash: { at: '2026-12-22T09:30:00.000Z', kind: 'render', type: 'TypeError', code: 'other', stack: ['renderRow entry-0a1b2c3d.js:1:2', '? index-00c0ffee.js:3:4'] },
   log: ['2026-12-22T09:59:00.000Z sync.disconnected', '2026-12-22T09:59:30.000Z command.retry command=commitment.set status=503'],
   now: NOW,
   ...over,
@@ -135,7 +135,8 @@ describe('für GitHub', () => {
     for (const s of ['Mia', 'verein.example.org', 'm-1', id]) expect(text).not.toContain(s);
     expect(text).toContain('A1B2-C3D4');
     expect(text).toContain('command.retry command=commitment.set status=503');
-    expect(text).toContain('renderRow entry-0a1b2c3d.js:1:2');
+    expect(text).toContain('\n0a1b2c3d.js:1:2\n');
+    expect(text).not.toContain('renderRow');
   });
 
   it('übernimmt alles, was die App selbst schreibt', () => {
@@ -143,7 +144,7 @@ describe('für GitHub', () => {
     const text = githubText(id, data);
     expect(text).not.toContain('omitted');
     for (const r of reportRows({ ...data, id: '' }).filter((x) => /^(app|server|sync)/.test(x.path))) expect(text).toContain(`${r.path}: ${r.value}`);
-    for (const line of [...data.log!, ...data.crash!.stack]) expect(text).toContain(line);
+    for (const line of [...data.log!, '0a1b2c3d.js:1:2', '00c0ffee.js:3:4']) expect(text).toContain(line);
   });
 
   it('lässt weg, was kein fester Wert ist, auch wenn der Server es angenommen hat', () => {
@@ -152,12 +153,18 @@ describe('für GitHub', () => {
       app: { version: free, build: free, platform: free, os: free, locale: free },
       server: { version: free, modules: ['news', free] },
       sync: { connected: true, first_sync_done: true, last_synced_at: free, download_error: free, pending: 'unknown', oldest_pending: free, failed: [{ command: free, code: free, at: free }] },
-      crash: { at: free, kind: free, type: free, code: free, stack: [free, 'renderRow a.js:1:2'] },
+      crash: { at: free, kind: free, type: free, code: free, stack: [free, 'Mia_Beispiel index-0a1b2c3d.js:1:2', 'Mia Mia_Beispiel-00c0ffee.js:3:4', 'Mia_Beispiel verein.example.org:1:2', 'Mia.Beispiel 0721-1234567:1:2', 'f entry-0a1b2c3d.js:1:2\nMia'] },
       log: [free, `2026-12-22T09:59:00.000Z ${free}`, `2026-12-22T09:59:00.000Z nav.open route=${free}`, `2026-12-22T09:59:00.000Z sync.connected ${free}`, '2026-12-22T09:59:00.000Z sync.connected'],
     } as never);
-    expect(text).not.toMatch(/Mia|Karlsruhe/);
-    for (const kept of ['server.modules.0: news', 'sync.pending: unknown', 'renderRow a.js:1:2', 'sync.connected\n']) expect(text).toContain(kept);
-    expect(text).toContain('22 values omitted');
+    expect(text).not.toMatch(/Mia|Karlsruhe|0721|example/);
+    for (const kept of ['server.modules.0: news', 'sync.pending: unknown', '\n0a1b2c3d.js:1:2\n00c0ffee.js:3:4\n', 'sync.connected\n']) expect(text).toContain(kept);
+    expect(text).toContain('25 values omitted');
+  });
+
+  it.each([['0721123456', '0.8.0'], ['1234567', '0.8.0'], ['0a1b2c3', '0.8.0-mia0721123']])('nimmt weder Nummern noch Namen als Build oder Version (%s, %s)', (build, version) => {
+    const text = githubText(source().id, { app: { version, build, platform: 'web', locale: 'de' } });
+    expect(text).not.toMatch(/0721|1234567|mia/);
+    expect(text).toContain('1 values omitted');
   });
 
   it('kommt mit einem Bericht ohne Protokoll zurecht', () => {

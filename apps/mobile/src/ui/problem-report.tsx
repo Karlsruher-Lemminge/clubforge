@@ -73,8 +73,8 @@ function Form({ session, onRestart }: { session?: ReportSession; onRestart: () =
   // Nur beim Öffnen: Ein später eintreffendes Ereignis darf nicht ungesehen in den Bericht rutschen
   useEffect(() => {
     let cancelled = false;
-    void collectReport(db && club ? { db, host: club.host, me: me!, manifest: club.manifest } : null)
-      .catch(() => collectReport(null)) // lieber ein Bericht ohne Sync als gar keiner
+    void collectReport(session ? { db: session.db, host: session.club.host, me: session.me, manifest: session.club.manifest } : null)
+      .catch(() => collectReport(session ? { db: null, host: session.club.host, me: session.me, manifest: session.club.manifest } : null)) // lieber ein Bericht ohne Sync als gar keiner
       .then((r) => !cancelled && setBase(r));
     // Der Name kommt erst mit dem ersten Sync: beobachten statt einmal lesen
     const stop = new AbortController();

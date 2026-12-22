@@ -120,9 +120,9 @@ describe('Fehler', () => {
 
   it('kürzt Stacktraces ohne Meldung und Adresse', () => {
     const chrome = `TypeError: ${message}\n    at renderRow (https://verein.example.org/_expo/static/js/web/entry-0a1b2c3d4e5f60718293a4b5c6d7e8f9.js?x=mia@example.org:12:3456)\n    at async https://verein.example.org/a.js:1:2`;
-    expect(shortStack(Object.assign(new TypeError(message), { stack: chrome }))).toEqual(['renderRow entry-0a1b2c3d.js:12:3456', '? a.js:1:2']);
+    expect(shortStack(Object.assign(new TypeError(message), { stack: chrome }))).toEqual(['renderRow entry-0a1b2c3d.js:12:3456', '? other:1:2']);
     const safari = 'renderRow@https://verein.example.org/entry.js:12:3456\n@tauri://localhost/x.js:1:2\nglobal code@https://verein.example.org/y.js:3:4';
-    expect(shortStack(Object.assign(new Error('x'), { stack: safari }))).toEqual(['renderRow entry.js:12:3456', '? x.js:1:2', '? y.js:3:4']);
+    expect(shortStack(Object.assign(new Error('x'), { stack: safari }))).toEqual(['renderRow other:12:3456', '? other:1:2', '? other:3:4']);
     const hermes = 'Error: x\n    at anonymous (address at /data/user/0/org.clubforge.app/files/index.android.bundle:1:998877)';
     expect(shortStack(Object.assign(new Error('x'), { stack: hermes }))).toEqual(['anonymous index.android.bundle:1:998877']);
     expect(shortStack('kein Fehler')).toEqual([]);
@@ -149,8 +149,8 @@ describe('Fehler', () => {
   });
 
   it('prüft auch den gespeicherten Absturz', () => {
-    store.write('crash', JSON.stringify({ at: '2026-12-22T09:00:00.000Z', kind: 'render', type: 'Mia Beispiel', code: 'mia@example.org', stack: ['mia@example.org', 'f a.js:1:2', 7] }));
-    expect(log.lastCrash()).toEqual({ at: '2026-12-22T09:00:00.000Z', kind: 'render', type: 'other', code: 'other', stack: ['f a.js:1:2'] });
+    store.write('crash', JSON.stringify({ at: '2026-12-22T09:00:00.000Z', kind: 'render', type: 'Mia Beispiel', code: 'mia@example.org', stack: ['mia@example.org', 'f index-00c0ffee.js:1:2', 7] }));
+    expect(log.lastCrash()).toEqual({ at: '2026-12-22T09:00:00.000Z', kind: 'render', type: 'other', code: 'other', stack: ['f index-00c0ffee.js:1:2'] });
     store.write('crash', '{kaputt');
     expect(log.lastCrash()).toBeNull();
   });

@@ -12,11 +12,12 @@ Fehlerberichte.
 """
 
 import json
+import re
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
@@ -54,8 +55,8 @@ def _usage(rows: list[tuple[str | None, str | None, int]], systems: list[tuple[s
            minimum: tuple[int, ...]) -> dict:
     """Zahlen für die Anzeige. Verdeckt ist jede unter 5, und aus den übrigen darf sie sich nicht errechnen lassen:
     - Summen zählen nur, was auch einzeln dasteht; `partial` sagt, dass es mehr sein können.
-    - Versionen und Betriebssysteme zählen dieselben Sitzungen. Ist auf einer Plattform irgendetwas verdeckt, stehen
-      ihre Betriebssysteme deshalb ohne Zahl da; kleine Hauptversionen fallen in eine Zeile ohne Hauptversion."""
+    - Versionen und Betriebssysteme zählen dieselben Sitzungen. Ist auf einer Plattform eine Zahl verdeckt oder nennen 1
+      bis 4 Sitzungen keine Hauptversion, fehlen ihre Betriebssysteme ganz: Schon „mindestens 5“ verriete den Rest."""
     found: dict[tuple, int] = {}
     for version, platform, n in rows:
         try:
@@ -68,9 +69,13 @@ def _usage(rows: list[tuple[str | None, str | None, int]], systems: list[tuple[s
                  "supported": v is not None and _key(v) >= minimum} for (v, p), n in found.items()]
     versions.sort(key=lambda x: (_key(x["version"]) if x["version"] else (), x["count"] or 0, x["platform"] or ""),
                   reverse=True)
-    hidden = {x["platform"] for x in versions if x["count"] is None} | {p for p, _, n in systems if n < FEW}
-    large = [{"platform": p, "os_major": v, "count": None if p in hidden else n} for p, v, n in systems if n >= FEW]
-    small = [{"platform": p, "os_major": None, "count": None} for p in {p for p, _, n in systems if n < FEW}]
+    unnamed: dict[str | None, int] = {}  # Sitzungen ohne Hauptversion je Plattform
+    for (_, p), n in found.items():
+        unnamed[p] = unnamed.get(p, 0) + n
+    for p, _, n in systems:
+        unnamed[p] = unnamed.get(p, 0) - n
+    hidden = ({p for (_, p), n in found.items() if n < FEW} | {p for p, _, n in systems if n < FEW}
+              | {p for p, n in unnamed.items() if 0 < n < FEW})
 
     def total(rows: list[dict]) -> int:
         return sum(x["count"] or 0 for x in rows)
@@ -78,7 +83,8 @@ def _usage(rows: list[tuple[str | None, str | None, int]], systems: list[tuple[s
     return {"active": total(versions), "supported": total([x for x in versions if x["supported"]]),
             "unknown": total([x for x in versions if x["version"] is None]),
             "partial": any(x["count"] is None for x in versions), "versions": versions,
-            "systems": sorted(large + small, key=lambda x: (x["platform"] or "", -(x["os_major"] or 0)))}
+            "systems": [{"platform": p, "os_major": v, "count": n}
+                        for p, v, n in sorted(systems, key=lambda x: (x[0] or "", -x[1])) if p not in hidden]}
 
 
 @router.get("/admin/system")
@@ -106,6 +112,18 @@ Token = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.+()\[\]*:/ -]*$"
                   AfterValidator(lambda v: _no_url(v))]
 Line = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.+()\[\]*:/<>$?= -]*$", max_length=240),
                  AfterValidator(lambda v: _no_url(v))]
+# Aufrufe nur aus eigenen Dateien (`isStackLine` in packages/core/src/diag-log.ts), Build nur als Commit. Ein
+# Buchstabe muss dabei sein, sonst passte eine Telefonnummer
+STACK = re.compile(r"[\w$.<>?\[\]]{1,60} (other|sw\.js|main\.jsbundle|index\.android\.bundle"
+                   r"|[A-Za-z_][A-Za-z_-]{0,40}-[0-9a-f]{8}\.js):\d{1,7}:\d{1,9}", re.ASCII)
+BUILD = re.compile(r"(?=\d*[a-f])[0-9a-f]{7,40}(-dirty)?")
+
+
+def _own_lines(v: object) -> object:
+    """Was die App nicht selbst so schreibt, fällt weg, statt den Bericht abzulehnen."""
+    return [x for x in v if isinstance(x, str) and STACK.fullmatch(x)] if isinstance(v, list) else v
+
+
 Count = Annotated[int, Field(ge=0, le=10_000_000)]
 
 
@@ -118,7 +136,8 @@ def _no_url(value: str) -> str:
 # Unbekannte Felder einer neueren App fallen weg, statt den Bericht abzulehnen
 class AppPart(BaseModel):
     version: Token
-    build: Token | None = None
+    build: Annotated[Token | None, BeforeValidator(
+        lambda v: v if isinstance(v, str) and BUILD.fullmatch(v) else None)] = None
     platform: Token
     os: Token | None = None
     locale: Token | None = None
@@ -153,7 +172,7 @@ class CrashPart(BaseModel):
     kind: Token
     type: Token
     code: Token | None = None
-    stack: list[Line] = Field(default=[], max_length=20)
+    stack: Annotated[list[Line], BeforeValidator(_own_lines)] = Field(default=[], max_length=20)
 
 
 class ReportData(BaseModel):
@@ -183,7 +202,7 @@ def create_report(body: ReportIn, p: CurrentPrincipal) -> dict:
         raise Problem(409, "report_wrong_member", "Dieser Bericht gehört zu einer anderen Person")
     out = {"id": str(body.id), "ref": report_ref(body.id)}
     data = body.model_dump(mode="json", exclude={"id", "member_id", "note"}, exclude_unset=True)
-    note = (body.note or "").strip() or None
+    note = (body.note or "").replace("\0", "").strip() or None  # NUL nimmt Postgres nicht an
     with tx(p.member_id) as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_problem_report'), hashtext(:m))"),
                      {"m": str(p.member_id)})

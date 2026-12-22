@@ -1,7 +1,11 @@
 """Diagnose (Entwurf Push, Diagnose, Store § 3): Versionen je Sitzung und ihre Zählung, Fehlerberichte mit Tageslimit,
 Rechten, Glocke, Aufbewahrung, Export und Anonymisierung."""
 
+import json
+import time
 from datetime import UTC, datetime, timedelta
+from itertools import product
+from random import Random
 from uuid import UUID
 
 import pytest
@@ -16,7 +20,7 @@ from .conftest import PERSONAS, token_for
 from .test_chats import wait_dispatched
 from .test_privacy import make_member, overdue
 
-ADA, TOM, MIA, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "eva"))
+ADA, TOM, MIA, EVA, PIA = (PERSONAS[k] for k in ("ada", "tom", "mia", "eva", "pia"))
 REPORTS: list[UUID] = []
 SESSIONS: list[UUID] = []
 
@@ -49,13 +53,23 @@ def _cleanup(owner):
     def clean():
         with owner.begin() as c:
             c.execute(text("DELETE FROM problem_report WHERE id = ANY(:i) OR member_id = ANY(:m)"),
-                      {"i": REPORTS, "m": [MIA, TOM, EVA]})
+                      {"i": REPORTS, "m": [MIA, TOM, EVA, PIA]})
             for t in ("notification", "notification_delivery"):
                 c.execute(text(f"DELETE FROM {t} WHERE target_url = '/admin/fehlerberichte'"))
             c.execute(text("DELETE FROM session WHERE id = ANY(:s)"), {"s": SESSIONS})
     clean()
     yield
     clean()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _consumer_started(owner):
+    """Ein neuer Consumer beginnt „ab jetzt“ (worker._dispatch): Entsteht sein Merker erst nach dem Bericht, gibt
+    es zu ihm nie eine Glocke. Direkt nach dem Start eines frischen Stacks also erst auf den Merker warten."""
+    deadline = time.time() + 60
+    while not q(owner, "SELECT 1 FROM event_consumer_offset WHERE consumer = 'notifications'"):
+        assert time.time() < deadline, "Der Worker läuft nicht"
+        time.sleep(0.2)
 
 
 def session(m: UUID, kind: str = "native", **info) -> tuple[UUID, str]:
@@ -133,30 +147,55 @@ def test_system_counts_sessions_without_names(client, owner):
         session(MIA, platform="android", app_version="99.1.0", os_major=99)
     again = client.get("/api/v1/admin/system", headers=h).json()
     assert count(again, "99.1.0") == [5] and again["supported"] == before["supported"] + 5
-    # 0.1.0 ist auf Android verdeckt: Die Betriebssysteme dort nennen keine Zahl, sonst wäre sie die Differenz
-    assert {"platform": "android", "os_major": 99, "count": None} in again["systems"]
+    # 0.1.0 ist auf Android verdeckt: Die Betriebssysteme dort fehlen, sonst wäre sie die Differenz
+    assert "android" not in {x["platform"] for x in again["systems"]}
     # nur Zahlen: weder Person noch Gerät
     assert not {"Mia", "Eva", str(MIA), str(EVA), "member", "device"} & set(r.text.replace('"', " ").split())
 
 
+MINIMUM = (0, 8, 0)
+
+
+def usage_of(platform: str, versions: tuple[int, ...], systems: tuple[int, ...]) -> tuple[list, list]:
+    names = ("0.9.0", "0.8.0", None)
+    return ([(v, platform, n) for v, n in zip(names, versions, strict=True) if n],
+            [(platform, 27 - i, n) for i, n in enumerate(systems) if n])
+
+
 def test_hidden_numbers_cannot_be_computed():
-    minimum = (0, 8, 0)
-    # genau eine Zahl verdeckt: weder Summe noch Betriebssysteme verraten die 2
-    one = _usage([("0.8.0", "android", 10), ("0.7.0", "android", 2), ("0.8.0", "ios", 6)],
-                 [("android", 16, 12), ("ios", 27, 6)], minimum)
-    assert (one["active"], one["supported"], one["unknown"], one["partial"]) == (16, 16, 0, True)
-    assert [v["count"] for v in one["versions"] if v["version"] == "0.7.0"] == [None]
-    assert one["systems"] == [{"platform": "android", "os_major": 16, "count": None},
-                              {"platform": "ios", "os_major": 27, "count": 6}]
-    # umgekehrt: verdecktes Betriebssystem bei vollständigen Versionen
-    os = _usage([("0.8.0", "android", 12)], [("android", 16, 10), ("android", 15, 1), ("android", 14, 1)], minimum)
-    assert not os["partial"] and os["active"] == 12
-    assert os["systems"] == [{"platform": "android", "os_major": 16, "count": None},
-                             {"platform": "android", "os_major": None, "count": None}]
-    # Ändert sich nur eine verdeckte Zahl, bleibt die Antwort gleich: Mehr verrät sie nicht
-    answers = [_usage([("0.8.0", "android", 10), ("0.7.0", "android", n), (None, "android", 5 - n)],
-                      [("android", 16, 10), ("android", 15, n)], minimum) for n in (1, 2, 3, 4)]
-    assert all(a == answers[0] for a in answers)
+    """Alle Verteilungen einer Plattform (drei Versionen mit 0 bis 7 Sitzungen, zwei Betriebssysteme): Für jede Antwort
+    alle Verteilungen sammeln, die sie ergeben. Steht darin eine Größe eindeutig fest, darf sie nicht 1 bis 4 sein."""
+    same: dict[str, list[tuple[int, ...]]] = {}
+    for versions in product(range(8), repeat=3):
+        for systems in product(range(8), repeat=2):
+            unnamed = sum(versions) - sum(systems)
+            if unnamed < 0:
+                continue
+            answer = json.dumps(_usage(*usage_of("ios", versions, systems), MINIMUM))
+            same.setdefault(answer, []).append((*versions, *systems, unnamed))
+    assert len(same) > 100
+    for answer, all_of_them in same.items():
+        for values in zip(*all_of_them, strict=True):
+            assert len(set(values)) > 1 or not 0 < values[0] < 5, (answer, all_of_them[:3])
+
+
+def test_platforms_reveal_nothing_about_each_other():
+    """Zufällige Verteilungen über mehrere Plattformen: Jede steht so da wie allein, Summen zählen nur Sichtbares."""
+    rnd = Random(48)
+    for _ in range(2000):
+        rows, systems, alone = [], [], []
+        for platform in ("android", "ios", "web"):
+            versions = tuple(rnd.choice((0, 1, 2, 4, 5, 6, 30)) for _ in range(3))
+            first = rnd.randint(0, sum(versions))
+            split = (0, 0) if platform == "web" else (first, rnd.randint(0, sum(versions) - first))
+            v, o = usage_of(platform, versions, split)
+            rows, systems, alone = rows + v, systems + o, [*alone, _usage(v, o, MINIMUM)]
+        got = _usage(rows, systems, MINIMUM)
+        assert got["systems"] == [x for a in alone for x in a["systems"]]
+        for key in ("active", "supported", "unknown"):
+            assert got[key] == sum(a[key] for a in alone)
+        assert got["active"] == sum(v["count"] or 0 for v in got["versions"])
+        assert not [x for x in got["versions"] + got["systems"] if x["count"] is not None and x["count"] < 5]
 
 
 # ---------------------------------------------------------------- Fehlerberichte
@@ -260,6 +299,25 @@ def test_report_limit_and_foreign_id(client):
 ])
 def test_report_form_is_checked_again(client, over):
     assert client.post("/api/v1/problem-reports", json=report(EVA, **over), headers=auth(EVA)).status_code == 422
+
+
+def test_only_own_files_and_commits_are_kept(client, owner):
+    """Handgebaut: Namen, Rechner und Nummern in Aufrufzeilen oder als Build fallen weg, der Rest bleibt."""
+    good = ["renderRow entry-0a1b2c3d.js:1:2345", "? mc-wa-sqlite-async-0a1b2c3d.js:1:2", "a.b other:3:4",
+            "anonymous index.android.bundle:1:998877", "f main.jsbundle:1:2", "g sw.js:1:2"]
+    bad = ["Mia_Beispiel verein.example.org:1:2", "Mia.Beispiel 0721-1234567:1:2", "f mia.js:1:2", "Mia",
+           "f verein.example.org-0a1b2c3d.js:1:2", "f entry-0a1b2c3d.js:1:2 Mia", "f entry-0a1b2c3d.js:1:2\n"]
+    crash = {"at": "2026-12-22T10:00:00.000Z", "kind": "render", "type": "Error", "stack": [*bad, *good]}
+    for build, kept in (("0a1b2c3", "0a1b2c3"), ("abc1234-dirty", "abc1234-dirty"), ("0721123456", None),
+                        ("a" * 41, None), ("Mia", None), (7, None)):
+        body = report(PIA, crash=crash, note="Kaputt\0 hier")
+        body["app"]["build"] = build
+        with owner.begin() as c:  # Tageslimit
+            c.execute(text("DELETE FROM problem_report WHERE member_id = :m"), {"m": PIA})
+        assert client.post("/api/v1/problem-reports", json=body, headers=auth(PIA)).status_code == 200
+        row = q(owner, "SELECT note, data FROM problem_report WHERE id = :i", i=body["id"])[0]
+        assert row.data["app"]["build"] == kept and row.data["crash"]["stack"] == good
+        assert row.note == "Kaputt hier"
 
 
 def test_newer_app_may_send_more(client, owner):
