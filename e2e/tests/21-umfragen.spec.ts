@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp, openChannel } from './helpers';
+import { gotoHome, openApp, openChannel } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -22,6 +22,7 @@ test('Umfrage: Tom legt im Rudel-Kanal an, Mia stimmt über die Startseite ab, T
   await expect(tomPoll).toBeVisible({ timeout: 30_000 });
   await expect(tomPoll.getByTestId('poll-voters')).toHaveText('0 Stimmen', { timeout: 60_000 });
 
+  await gotoHome(mia.page);
   // Startseite (F-HOME AK5): offene Umfrage ohne eigene Stimme, führt in die Unterhaltung
   const open = mia.page.getByTestId('open-polls').locator('[data-testid^="open-poll-"]', { hasText: question });
   await expect(open).toBeVisible({ timeout: 60_000 });

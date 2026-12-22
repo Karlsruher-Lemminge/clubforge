@@ -51,14 +51,14 @@ async function requestMail(page: Page, email: string) {
   await expect(page.getByTestId('login-email-sent')).toBeVisible({ timeout: 30_000 });
 }
 
-async function expectCalendar(page: Page) {
+async function expectHome(page: Page) {
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
-    if (await page.getByTestId('calendar').isVisible().catch(() => false)) return;
+    if (await page.getByTestId('home').isVisible().catch(() => false)) return;
     await keepStandardDisplay(page);
     await page.waitForTimeout(500);
   }
-  await expect(page.getByTestId('calendar')).toBeVisible();
+  await expect(page.getByTestId('home')).toBeVisible();
 }
 
 test('Code aus der Mail: Anmeldung ohne Passwort', async ({ browser }) => {
@@ -68,7 +68,7 @@ test('Code aus der Mail: Anmeldung ohne Passwort', async ({ browser }) => {
   const code = /\b(\d{6})\b/.exec(await loginMail(PERSONAS.mia, since))![1];
   await page.getByTestId('login-code-input').fill(code);
   await page.getByTestId('login-code-submit').click();
-  await expectCalendar(page);
+  await expectHome(page);
   const me = (await (await page.request.get('/api/v1/auth/token')).json()) as { member_id: string };
   expect(me.member_id).toBeTruthy();
   await page.context().close();
@@ -84,7 +84,7 @@ test('Link aus der Mail: Bestätigungsseite, erst der Knopf meldet an', async ({
   expect((await page.request.get(path)).status()).toBe(200);
   await page.goto(path);
   await page.locator('#login-confirm').click();
-  await expectCalendar(page);
+  await expectHome(page);
   await page.context().close();
 });
 
@@ -108,7 +108,7 @@ test('Abmelden und wieder anmelden: keine zweite Begrüßung', async ({ browser 
   const code = /\b(\d{6})\b/.exec(await loginMail(PERSONAS.tom, since))![1];
   await page.getByTestId('login-code-input').fill(code);
   await page.getByTestId('login-code-submit').click();
-  await expectCalendar(page);
+  await expectHome(page);
   await page.getByTestId('nav-profil').click();
   await page.getByTestId('profile-logout').click();
   await expect(page.getByTestId('login-email')).toBeVisible({ timeout: 30_000 });
@@ -119,7 +119,7 @@ test('Abmelden und wieder anmelden: keine zweite Begrüßung', async ({ browser 
   const tab = await page.context().newPage();
   await tab.goto(new URL(link).pathname + new URL(link).search);
   await tab.locator('#login-confirm').click();
-  await expectCalendar(tab);
+  await expectHome(tab);
   await tab.waitForTimeout(3000);
   await expect(tab).not.toHaveURL(/willkommen/);
   await page.context().close();

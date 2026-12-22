@@ -582,7 +582,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 - AK3: Neuigkeiten lassen sich als Entwurf speichern und zeitgesteuert veröffentlichen.
 
 **F-NEWS-02: Neuigkeiten lesen**
-- AK1: Die Startseite zeigt angeheftete und die neuesten drei Neuigkeiten meiner Zielgruppen. Ein eigener Feed (über Start › „Alle Neuigkeiten“) lässt sich nach Rudeln filtern.
+- AK1: Die Startseite zeigt höchstens drei Neuigkeiten meiner Zielgruppen (F-HOME AK4). Ein eigener Feed (über Heute › „Alle“ und Verein › Neuigkeiten) lässt sich nach Rudeln filtern.
 - AK2: Reaktionen (Emojis, höchstens eine pro Person wie in F-CHAT-03 AK3) und Kommentare (als Unterhaltung, F-CHAT-01).
 - AK3: Neuigkeiten erscheinen im Mail-Digest (F-NOT-03).
 
@@ -653,12 +653,21 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 
 ### 3.13 Startseite (`F-HOME`)
 
-- AK1: Begrüßung mit Anzeigenamen; am Desktop daneben ein Suchfeld.
-- AK2: **Meine nächsten Termine** (max. 5): Termine mit meiner Zusage und Termine meiner Rudel in den nächsten 7 Tagen ohne Antwort („Noch keine Antwort“ mit direkten Zusage-Knöpfen). Mitfahrt-Hinweis, falls vorhanden.
-- AK3: **Ungelesen**: die 5 Unterhaltungen mit den meisten bzw. jüngsten Ungelesenen und Erwähnungen zuerst.
-- AK4: **Neuigkeiten**: angeheftete und die neuesten drei.
-- AK5: **Offene Umfragen**, bei denen ich noch nicht abgestimmt habe.
-- AK6: Leere Zustände sind freundlich formuliert, mit Handlungsvorschlag („Noch in keinem Rudel? Entdecke Rudel“).
+Stand 2026-12-22, Entwurf `docs/superpowers/specs/2026-12-22-startseite-navigation-design.md`. Die Seite heißt „Heute“ und
+beantwortet: Was steht als Nächstes an, und wo fehlt meine Antwort? Leere Abschnitte erscheinen nicht; alles kommt aus der
+lokalen Datenbank.
+
+- AK1: **Hinweise** ganz oben: Verhaltensregeln, abgesagte Termine mit meiner Zusage in den nächsten 48 Stunden, eine wichtige
+  Neuigkeit (14 Tage, ausblendbar) und einmalig, wo Kalender, Gruppen und Mitglieder stehen.
+- AK2: **Dein nächster Start** mit meiner Zusage „Dabei“, darunter weitere Zusagen am selben Tag.
+- AK3: **Antworten**: höchstens drei Termine der nächsten 14 Tage ohne meine Antwort, bei denen ich vermutlich gemeint bin:
+  Einzeltermine meiner Gruppen, Serien mit einer Zusage in den letzten acht Wochen, private Einladungen und Termine, für die ich
+  verantwortlich bin. Bald endende Anmeldungen stehen oben. Zusagen und Absagen geht in der Zeile, „Rückgängig“ acht
+  Sekunden lang, auch ohne Netz. „Alle offenen“ öffnet den Kalender mit dem Filter „Ohne Antwort“.
+- AK4: **Neu im Verein**: höchstens drei Neuigkeiten als Zeilen, angeheftete zuerst, sonst aus den letzten 30 Tagen.
+- AK5: **Offene Umfragen**, bei denen ich noch nicht abgestimmt habe, unter den Antworten.
+- AK6: **Apps**: höchstens drei Karten aus Integrationen, die übrigen unter „Verein“ › Apps.
+- AK7: Steht nichts an, führt ein Knopf zum Kalender, ohne eigene Gruppe zusätzlich „Gruppen entdecken“.
 
 ### 3.14 Administration (`F-ADM`)
 
@@ -1337,7 +1346,7 @@ Die Kontraste werden gegen WCAG AA geprüft.
   - Selbst gehostet über `@fontsource`.
 - **Formen**: Radius 12 px (Karten) bzw. 999 px (Chips); Schatten nur sehr dezent; Abstände in 4-px-Schritten.
 - **Icons**: Lucide (Strich-Icons); Sport-Icons für Rudel ergänzt (Schwimmen, Rennrad, Laufen, Langlauf).
-- **Navigation**: am Handy eine Leiste unten (Start, Kalender, Chats, Rudel, Profil) mit Badges; am Desktop eine Seitenleiste.
+- **Navigation**: am Handy eine Leiste unten (Heute, Kalender, Chats, Verein, Ich) mit Badges; „Verein“ führt zu Gruppen, Mitgliedern, Neuigkeiten, Apps, Vereinsseiten und Verwaltung. Am Desktop eine Seitenleiste mit denselben Zielen einzeln.
 - **Lemming-Charakter**: Logo in der Kopfzeile und auf der Login-Seite; Texte locker und freundlich („Du bist dabei!“), aber ohne Maskottchen-Overkill.
 - Das Mockup ist die visuelle Referenz: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>, Quelldateien in `docs/mockup/project/*.dc.html`.
 

@@ -59,20 +59,26 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
 
 | Stufe | Breite | Rahmen | Inhalt |
 |---|---|---|---|
-| Handy | unter 700 px | Reiterleiste unten, Kopfzeile mit Logo, Sync, Suche, Glocke | eine Spalte; „Termin anlegen“ schwebt über der Reiterleiste (im Kalender rund); Kalender als „Liste | Kalender“ über den Tagen, der Kalender ist der Monat, der auf eine Woche zuklappt |
+| Handy | unter 700 px | Reiterleiste unten (Heute, Kalender, Chats, Verein, Ich), Kopfzeile mit Logo, Sync, Suche, Glocke | eine Spalte; „Termin anlegen“ schwebt über der Reiterleiste (im Kalender rund); Kalender als „Liste | Kalender“ über den Tagen, der Kalender ist der Monat, der auf eine Woche zuklappt |
 | Tablet | ab 700 px | wie Handy | Chats, Gruppen und Mitglieder zweispaltig; Kalender mit Liste, Woche (Standard) und Monat; Formulare zweispaltig |
 | Desktop | ab 900 px | Seitenleiste (276 px) statt Reiterleiste | wie Tablet, gemessen am Platz neben der Seitenleiste |
 
-- **Zweispaltig** (Chats, Gruppen, Mitglieder), sobald neben der Seitenleiste mindestens 700 px bleiben (Handy quer und
+- **Zweispaltig** (Chats, Gruppen, Mitglieder, Kalender in der Ansicht „Liste“), sobald neben der Seitenleiste mindestens 700 px bleiben (Handy quer und
   Tablet hochkant ab 700 px, Desktop ab 976 px): links die Liste (gut ein Drittel, 320–380 px), rechts die gewählte Seite.
-  Die Adressen bleiben (`/chats/<id>`, `/rudel/<id>`, `/verzeichnis/<id>`), die Liste bleibt beim Wechsel stehen und
+  Im Kalender ist die Liste breiter: Der Termin rechts nimmt 40 % ein (370–520 px); Woche und Monat bleiben ganzbreit,
+  ebenso Anlegen und Bearbeiten.
+  Die Adressen bleiben (`/chats/<id>`, `/rudel/<id>`, `/verzeichnis/<id>`, `/termin/<id>`), die Liste bleibt beim Wechsel stehen und
   markiert die gewählte Zeile. Ohne Auswahl steht rechts ein Hinweis. Sync-Status, Suche und Glocke stehen am Tablet nur im
   Kopf der Liste.
+- **Schnellsuche** am Rechner (Web und Desktop-App): ⌘K am Mac, sonst Strg+K, öffnet sie über der Seite; ab 900 px steht dazu
+  ein Knopf mit dem Kürzel im Kopf der Reiter-Seiten, in der Liste einer zweispaltigen Seite nur das Symbol. Sie findet Seiten,
+  Personen, Gruppen, Termine, Apps, Nachrichten und Neuigkeiten, für Vereins-Admins auch die Verwaltung, offline vom Gerät.
 - **Kalender:** ab Tablet die Wochenansicht als Standard (SPEC.md F-EVT-01 AK2), Liste und Monat als weitere Ansichten.
   Monatsblatt und Legende links neben der Woche erst ab 1000 px neben der Seitenleiste, schmaler die Legende als Zeile
   über den Tagen.
-- **Woche und Monat** (§ 1.2) stellen den Kalender nach oben: darüber höchstens die angeheftete bzw. wichtige Neuigkeit
-  als eine Zeile, die übrigen Neuigkeiten, offene Umfragen, Integrationen und der Hinweis zu den Gruppen unter den Tagen.
+- **Kalender ohne fremde Blöcke:** Nächster Start, Neuigkeiten, offene Umfragen und Integrationen stehen auf „Heute“
+  (SPEC.md F-HOME); im Kalender bleibt unter den Tagen der Hinweis zu den Gruppen. „Heute“ und „Verein“ sind einspaltig,
+  höchstens 720 px breit.
 - **Formulare** (Termin, Neuigkeit) ab 720 px Innenbreite in zwei Spalten: links Titel, Wann, Wo und Für wen bzw. Text
   und Anhänge, rechts das Optionale (§ 1.3) bzw. Zielgruppe und Optionen; beim Termin Zusammenfassung und Knöpfe im
   festen Fuß, bei der Neuigkeit darunter über die ganze Breite.
@@ -87,7 +93,7 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
   ersten Tag mit Terminen. „Termin anlegen“ ist im Kalender ein runder Knopf, damit er keine Tage verdeckt.
 - **Ab Tablet:** links die Kalenderwochen, im Tag bis zu drei Titel. Ein Klick in den Tag und die KW öffnen die Woche mit
   diesem Tag, der dort hervorgehoben ist; dort steht jeder Termin als Knopf. Die Titel sind kein eigenes Ziel, weil
-  Tippflächen 44 px hoch sind (NF-A11Y-01). Eine Tagesliste unter dem Raster gibt es hier nicht. Der Filter „Alle | Meine“
+  Tippflächen 44 px hoch sind (NF-A11Y-01). Eine Tagesliste unter dem Raster gibt es hier nicht. Der Filter „Alle | Meine | Ohne Antwort“
   steht in Woche und Monat in der Titelzeile.
 
 ### 1.3 Termin anlegen und bearbeiten
@@ -177,7 +183,7 @@ Hervorhebungen im fetten Schnitt, Text im normalen, die Mono- und Thin-Schnitte 
   - Abgesagte Termine und „Nicht dabei“: nur ein Rahmen in der Gruppenfarbe, gedämpfte Schrift. Vorschauen anderer
     Gruppen gestrichelt ohne Farbe.
   - Aufeinanderfolgende Tage ohne Termin derselben Woche als eine leise Zeile, ein neuer Wochenbeginn als Trennzeile.
-  - Ohne Karte „Dein nächster Start“ und ohne Wochenleiste; Neuigkeiten als eine Zeile (wichtigste bzw. neueste, „Alle“).
+  - Ohne Wochenleiste.
     Die Liste ist auch ab Tablet die Vorgabe; Woche und Monat siehe AK10, Filter wie im Standard.
 - AK4: Alle Funktionen bleiben erreichbar; die Ansicht ändert nur, was auf den ersten Blick steht. Die Navigation (Reiter,
   Seitenleiste, Suche und Glocke im Kopf) bleibt wie im Standard.
@@ -203,9 +209,9 @@ Hervorhebungen im fetten Schnitt, Text im normalen, die Mono- und Thin-Schnitte 
 - AK8: Chats: eigene Nachrichten als hell getönte Blase mit dunkler Schrift, Namen anderer in Textfarbe (Erwähnungen
   weiter im Akzent); in der Liste Art der Unterhaltung grau, Ungelesenes fett mit dunklem Zähler, Datumskästchen ohne
   Vereinsfarbe; Anhang und Umfrage im Eingabefeld ohne Rahmen.
-- AK9: Startseite: oben stehen gleich die Tage. Integrations-Karten stehen darunter unter „Vom Verein“, je eine Zeile mit
-  Titel und dem Wichtigsten (erste Textzeile, Kennzahlen); ein Tipp klappt Inhalt und Knöpfe auf. Der Hinweis zu den
-  Gruppen ist eine leise Textzeile mit Link am Ende.
+- AK9: „Heute“: „Dein nächster Start“ und die Antworten ohne Fläche und Vereinsfarbe. Integrations-Karten sind je eine
+  Zeile mit Titel und dem Wichtigsten (erste Textzeile, Kennzahlen); ein Tipp klappt Inhalt und Knöpfe auf. Im Kalender
+  ist der Hinweis zu den Gruppen eine leise Textzeile mit Link am Ende.
 - AK10: Woche und Monat (vor allem am Desktop): Die Woche hat keine Kästen und kein „+“ je Tag (angelegt wird über
   „Termin anlegen“); über jedem Tag eine Linie, heute dunkel, Ziffer und Wochentag von heute in der Primärfarbe ohne
   Fläche. Termine sind Flächen in der kräftigen Gruppenfarbe wie in der Liste (AK3), gestapelt: Uhrzeit mit Marke
@@ -281,3 +287,4 @@ Hervorhebungen im fetten Schnitt, Text im normalen, die Mono- und Thin-Schnitte 
 | 1.0 | 2026-10-26 | „Ruhig“ heißt „Minimalistisch“ und ist weiter reduziert (F-DAR-04 AK6 bis AK9): Vereinsfarbe nur für die Hauptaktion, Neuigkeiten und Glocke als Listen, ruhigere Chats, Kalender zuerst |
 | 1.1 | 2026-10-26 | Monat (§ 1.2): am Handy „Liste \| Kalender“, Monat klappt auf die Woche zu, runder „Termin anlegen“; ab Tablet KW-Spalte, Tag und KW öffnen die Woche; in Woche und Monat steht der Kalender oben |
 | 1.2 | 2026-10-26 | Termin anlegen (§ 1.3): eine Seite mit Zeilen und Werten, Schnellwahl statt doppelter Felder, Optionales zugeklappt, fester Fuß mit „Anlegen“ |
+| 1.3 | 2026-12-22 | Startseite „Heute“, Reiter „Verein“, Kalender ohne fremde Blöcke, Filter „Ohne Antwort“ (SPEC.md F-HOME) |

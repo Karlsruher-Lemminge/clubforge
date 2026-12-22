@@ -1,5 +1,9 @@
 {
   "calendar": "Calendar",
+  "today": "Today",
+  "club": "Club",
+  "me": "Me",
+  "apps": "Apps",
   "chats": "Chats",
   "profile": "Profile",
   "search": "Search",

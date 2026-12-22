@@ -1,15 +1,14 @@
 import { expect, test } from '@playwright/test';
 
-import { answer, fixtureId, openApp, openOccurrence } from './helpers';
+import { answer, fixtureId, openApp, openOccurrence, viaClub } from './helpers';
 
 test('Wartung: Admin kündigt an, Mitglied sieht den Hinweis; Fenster jetzt → „Wartungsarbeiten im Gange“', async ({ browser }) => {
   const a = await openApp(browser, 'ada');
   const b = await openApp(browser, 'mia');
   const tag = `E2E Wartung ${Date.now()}`;
 
-  // Ada: Profil › Wartung und Hinweise; Standard ist ein Fenster in rund zwei Stunden
-  await a.page.getByTestId('nav-profil').click();
-  await a.page.getByTestId('profile-admin-maintenance').click();
+  // Ada: Verein › Wartung und Hinweise; Standard ist ein Fenster in rund zwei Stunden
+  await viaClub(a.page, 'profile-admin-maintenance');
   await expect(a.page.getByTestId('maintenance-admin')).toBeVisible();
   await a.page.getByTestId('maint-message').fill(tag);
   await a.page.getByTestId('maint-create').click();

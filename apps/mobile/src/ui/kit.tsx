@@ -56,6 +56,8 @@ const InText = createContext(false);
 
 /** Vom Rahmen (Handy): Sync-Status, Suche und Glocke, die jede Kopfzeile rechts zeigt. */
 export const HeaderExtras = createContext<ReactNode>(null);
+/** Such-Knopf im Kopf der Reiter-Seiten am Desktop (Shell); Detailseiten zeigen ihn nicht. */
+export const HeaderSearch = createContext<ReactNode>(null);
 /** Vom Rahmen (Handy): Logo des Vereins links im Kopf der Reiter-Seiten, mit Vereinswechsel bei mehreren Vereinen. */
 export const HeaderBrand = createContext<ReactNode>(null);
 /** Schmale Spalte (Liste links in der zweispaltigen Ansicht, `split.tsx`): Kopfzeilen rechnen mit wenig Platz. */
@@ -274,12 +276,14 @@ export function Screen({ children, scroll = true, testID, wide, remember }: { ch
 
 /**
  * Seitenkopf der Reiter-Seiten: am Handy Logo des Vereins, Titel in Großbuchstaben, Aktionen und rechts Sync-Status,
- * Suche und Glocke (vom Rahmen über `HeaderBrand`/`HeaderExtras`); am Desktop nur Titel und Aktionen.
+ * Suche und Glocke (vom Rahmen über `HeaderBrand`/`HeaderExtras`); am Desktop Titel, Aktionen und der Knopf der
+ * Schnellsuche (`HeaderSearch`).
  */
 export function ScreenHeader({ title, subtitle, actions, testID }: { title: string; subtitle?: string; actions?: ReactNode; testID?: string }) {
   const t = useTheme();
   const brand = useContext(HeaderBrand);
   const extras = useContext(HeaderExtras);
+  const search = useContext(HeaderSearch);
   // Am Handy teilen sich Logo, Titel und bis zu vier Knöpfe die Zeile: lange Titel („Benachrichtigungen“) kleiner
   const pane = useContext(NarrowPane);
   const narrow = useWindowDimensions().width < 600 || pane;
@@ -297,6 +301,7 @@ export function ScreenHeader({ title, subtitle, actions, testID }: { title: stri
       </View>
       {actions ? <View style={styles.actions}>{actions}</View> : null}
       {extras ? <View style={styles.extras}>{extras}</View> : null}
+      {search}
     </View>
   );
 }

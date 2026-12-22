@@ -1,41 +1,35 @@
 /**
- * Kalender (Entwurf „Startblock“): oben der nächste eigene Start, die Woche als Leiste und eine kompakte Zeile mit den
- * Neuigkeiten, darunter die Termine nach Tagen. Am Handy schwebt „Termin anlegen“ über der Reiterleiste; ab Tablet-Breite
- * steht die Aktion im Kopf, dazu die Wochenansicht als Standard. Die Monatsansicht gibt es überall (am Handy über den Knopf
- * im Kopf).
+ * Kalender (Entwurf „Startblock“): die Woche als Leiste, darunter die Termine nach Tagen. Am Handy schwebt „Termin anlegen“
+ * über der Reiterleiste; ab Tablet-Breite steht die Aktion im Kopf, dazu die Wochenansicht als Standard. Die Monatsansicht
+ * gibt es überall. Was als Nächstes ansteht, Neuigkeiten, Umfragen und Karten zeigt „Heute“ (`ui/home`).
  * Wochen wechseln (Entwurf „Wochenwechsel“): Bausteine in `src/ui/week-nav.tsx`.
  */
-import { addDays, CALENDAR_MINE, type CalendarMode, dismissBanner, isMyOccurrence, localDate } from '@clubforge/core';
+import { addDays, CALENDAR_MINE, type CalendarMode, canAnswer, dismissBanner, isMyOccurrence, localDate } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
-import { router } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { router, useGlobalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useArchiveCut, useCalendarRange, useEarliestDay } from '../../archive';
-import { useAllTerms, useModules } from '../../club-config';
-import { useCanCreateEvent, useDismissed, useUpcoming } from '../../data';
+import { useAllTerms } from '../../club-config';
+import { useCanCreateEvent, useDismissed, useNowIso, useUpcoming } from '../../data';
 import { useCalm } from '../../display';
 import { useI18n } from '../../i18n';
 import { CalendarGroupsHint } from '../calendar-groups';
 import { daysBetween } from '../dates';
 import { PreviewToggle, usePreviews, usePreviewsShown } from '../event-preview';
-import { ExtCards } from '../extensions';
-import { CalmNews, NewsLead, NewsStrip } from '../home/news';
-import { NextStart } from '../home/next-start';
 import { Plus } from '../icons';
 import { Button, PrimaryAction, Screen, ScreenHeader, Segmented } from '../kit';
 import { useWidthClass } from '../layout';
 import { OnboardingGate } from '../onboarding';
-import { OpenPolls } from '../poll';
 import { useRemembered } from '../remember';
-import { RulesPrompt } from '../report';
 import { useCompactPane, useSelectedOccurrence } from '../split';
 import { onFill, useTheme } from '../theme';
 import { dayStartIso, JumpSheet, weekBounds, weekMonday, WeekStrip } from '../week-nav';
 import { ListView } from './list';
 import { useCalendarMode } from './mode';
 import { MonthView } from './month';
-import { ArchiveNote, DAY, pressed } from './parts';
+import { ArchiveNote, type CalendarOnly, DAY, type OccurrenceFilter, pressed } from './parts';
 import { WeekView } from './week';
 
 /** „Meine Termine“ je Gerät und Verein merken (lokale Tabelle `dismissed_banner` wie die Vorschau-Einstellung). */
@@ -47,10 +41,9 @@ function useCalendarMine(): [boolean, (mine: boolean) => void] {
 }
 
 export function CalendarScreen() {
-  const modules = useModules();
   const { t: tr } = useI18n();
   const t = useTheme();
-  // Ansicht „Minimalistisch“ (F-DAR-04): ohne Karte des nächsten Starts und Wochenleiste, Neuigkeiten als eine Zeile, Liste nach Tagen
+  // Ansicht „Minimalistisch“ (F-DAR-04): ohne Wochenleiste, Liste nach Tagen
   const calm = useCalm();
   // Ab Tablet-Breite Liste, Woche und Monat zur Wahl, die Woche als Standard (F-EVT-01 AK2); am Handy Liste und Monat
   const size = useWidthClass();
@@ -73,6 +66,16 @@ export function CalendarScreen() {
   const previews = usePreviews(range.from, range.to);
   const [showPreviews, setShowPreviews] = usePreviewsShown();
   const [mine, setMine] = useCalendarMine();
+  // „Ohne Antwort“ nur für diese Sitzung gemerkt: beim nächsten Start soll niemand Termine vermissen
+  const [open, setOpen] = useRemembered('calendar.open', false);
+  const only: CalendarOnly = open ? 'open' : mine ? 'mine' : 'all';
+  const setOnly = (k: CalendarOnly) => {
+    setOpen(k === 'open');
+    if (k !== 'open') setMine(k === 'mine');
+  };
+  const minute = useNowIso(60_000);
+  const now = only === 'open' ? minute : '';
+  const match = useMemo<OccurrenceFilter>(() => (only === 'open' ? (o) => canAnswer(o, now) : only === 'mine' ? isMyOccurrence : null), [only, now]);
   // Woche der Leiste (0 = laufende). Abseits davon beginnt die Liste am Montag dieser Woche statt heute; eigene
   // Abfrage, in der laufenden Woche leer (dort gilt `upcoming`, keine zweite Beobachtung derselben Zeilen)
   const [offset, setOffset] = useRemembered('calendar.list.offset', 0);
@@ -93,12 +96,12 @@ export function CalendarScreen() {
   const laterPreviews = usePreviews(list.from, list.to);
   // Leiste: vorige, gezeigte und nächste Woche, damit beim Wischen schon Punkte da sind
   const strip = useCalendarRange(dayStartIso(weekMonday(range.today, offset - 1)), dayStartIso(weekMonday(range.today, offset + 2)));
-  // „Meine Termine“ gilt für Wochenleiste, Liste und Wochenansicht; Vorschauen anderer Gruppen gehören nicht dazu
+  // Der Filter gilt für Wochenleiste, Liste, Woche und Monat; Vorschauen anderer Gruppen gehören nicht dazu
   const source = offset === 0 ? upcoming : later;
-  const rows = useMemo(() => (mine ? source.data.filter(isMyOccurrence) : source.data), [mine, source.data]);
-  const stripRows = useMemo(() => (mine ? strip.data.filter(isMyOccurrence) : strip.data), [mine, strip.data]);
-  const shown = showPreviews && !mine ? previews.data : [];
-  const listPreviews = showPreviews && !mine ? (offset === 0 ? previews.data : laterPreviews.data) : [];
+  const rows = useMemo(() => (match ? source.data.filter(match) : source.data), [match, source.data]);
+  const stripRows = useMemo(() => (match ? strip.data.filter(match) : strip.data), [match, strip.data]);
+  const shown = showPreviews && only === 'all' ? previews.data : [];
+  const listPreviews = showPreviews && only === 'all' ? (offset === 0 ? previews.data : laterPreviews.data) : [];
   const toDay = useCallback(
     (key: string) => {
       setOffset(Math.min(bounds.max, Math.max(bounds.min, Math.floor(daysBetween(weekMonday(range.today, 0), key) / 7))));
@@ -108,7 +111,7 @@ export function CalendarScreen() {
   );
   const week = wide && mode === 'week';
   const month = mode === 'month';
-  // Ohne Liste stehen „Dein nächster Start“ und die Wochenleiste nicht da: Woche und Monat zeigen die Tage selbst
+  // Ohne Liste steht die Wochenleiste nicht da: Woche und Monat zeigen die Tage selbst
   const grid = week || month;
   // Aus dem Monat in die Woche (Klick auf Tag oder KW): Woche der Wochenansicht vorgeben, den Tag dort hervorheben
   const [, setWeekOffset] = useRemembered('calendar.week.offset', 0);
@@ -124,17 +127,28 @@ export function CalendarScreen() {
     setWeekFocus(key);
     setMode('week');
   };
+  // „Alle offenen“ auf „Heute“: `/kalender?filter=offen` zeigt die Liste ab heute, einmalig und nicht bei jedem Zurück
+  // Global, weil die Liste zweispaltig neben der Route steht (SplitFrame) und deren eigene Parameter nicht sieht
+  const { filter: wanted } = useGlobalSearchParams<{ filter?: string }>();
+  useEffect(() => {
+    if (wanted !== 'offen') return;
+    setOpen(true);
+    setMode('list');
+    setOffset(0);
+    router.setParams({ filter: undefined });
+  }, [wanted, setOpen, setMode, setOffset]);
   const create = () => router.push('/termin/neu');
   const createLabel = tr('calendar.createOne', { one: E.one });
   const fill = onFill(t);
   const filter = (
     <View testID="calendar-filter" style={{ flexDirection: 'row', flexShrink: 1 }}>
       <Segmented
-        value={mine ? 'mine' : 'all'}
-        onChange={(k) => setMine(k === 'mine')}
+        value={only}
+        onChange={setOnly}
         options={[
           { key: 'all', label: tr('calendar.filter.all', { events: E.other }), testID: 'filter-all' },
           { key: 'mine', label: tr('calendar.filter.mine', { events: E.other }), testID: 'filter-mine' },
+          { key: 'open', label: tr('calendar.filter.open'), testID: 'filter-open' },
         ]}
       />
     </View>
@@ -183,8 +197,6 @@ export function CalendarScreen() {
               <View style={{ flexDirection: 'row', maxWidth: 720 }}>{filter}</View>
             </>
           )}
-          <RulesPrompt />
-          {grid || calm ? null : <NextStart rows={upcoming.data} />}
           {grid || calm ? null : (
             <WeekStrip
               offset={offset}
@@ -201,7 +213,7 @@ export function CalendarScreen() {
             <JumpSheet
               todayKey={range.today}
               monday={monday}
-              mine={mine}
+              match={match}
               onClose={() => setJump(false)}
               onPick={(key) => {
                 setJump(false);
@@ -209,18 +221,12 @@ export function CalendarScreen() {
               }}
             />
           ) : null}
-          {/* Woche und Monat (Grundlage der Kalenderansichten): oben nur die wichtige bzw. angeheftete Neuigkeit als eine
-              Zeile, alles andere unter den Tagen, damit der Kalender und die Termine des Tages zuerst zu sehen sind. Die Liste
-              wie bisher; „Minimalistisch“ stellt Hinweis und Integrationen schon dort unter die Tage (F-DAR-04 AK9) */}
-          {modules.news ? grid ? <NewsLead /> : calm ? <CalmNews /> : <NewsStrip /> : null}
-          {grid || calm || upcoming.isLoading || mine ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
-          {modules.integrations && !calm && !grid ? <ExtCards /> : null}
-          {modules.polls && !calm && !grid ? <OpenPolls /> : null}
+          {grid || calm || upcoming.isLoading || only !== 'all' ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
           {wide && !grid ? <View style={{ flexDirection: 'row', maxWidth: 720 }}>{filter}</View> : null}
           {month ? (
-            <MonthView previews={showPreviews && !mine} mine={mine} wide={wide} onWeek={openWeek} filter={wide ? filter : null} />
+            <MonthView previews={showPreviews && only === 'all'} match={match} wide={wide} onWeek={openWeek} filter={wide ? filter : null} />
           ) : week ? (
-            <WeekView previews={showPreviews && !mine} mine={mine} focus={weekFocus} filter={filter} />
+            <WeekView previews={showPreviews && only === 'all'} match={match} focus={weekFocus} filter={filter} />
           ) : (
             <>
               <ArchiveNote state={offset === 0 ? 'none' : later.archive} />
@@ -230,17 +236,14 @@ export function CalendarScreen() {
               isLoading={source.isLoading}
               week={{ from: offset === 0 ? range.today : monday, to: addDays(monday, 6) }}
               focus={focus}
-              mine={mine}
+              only={only}
               calm={calm}
-              onShowAll={() => setMine(false)}
+              onShowAll={() => setOnly('all')}
             />
             </>
           )}
-          {previews.data.length && !mine ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
-          {modules.news && grid ? calm ? <CalmNews skipLead /> : <NewsStrip skipLead /> : null}
-          {modules.polls && (calm || grid) ? <OpenPolls line={calm} /> : null}
-          {modules.integrations && (calm || grid) ? <ExtCards /> : null}
-          {(calm || grid) && !upcoming.isLoading && !mine ? <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} /> : null}
+          {previews.data.length && only === 'all' ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
+          {(calm || grid) && !upcoming.isLoading && only === 'all' ? <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} /> : null}
           {/* Platz, damit die letzte Zeile über dem schwebenden Knopf steht */}
           {canCreate && !wide ? <View style={{ height: 64 }} /> : null}
         </OnboardingGate>

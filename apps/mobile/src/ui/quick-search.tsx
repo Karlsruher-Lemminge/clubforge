@@ -10,7 +10,7 @@ import { Platform, Pressable, useWindowDimensions } from 'react-native';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { Search } from './icons';
-import { Text } from './kit';
+import { NarrowPane, Text } from './kit';
 import { QuickSearchDialog } from './quick-search-dialog';
 import { focusRing, RADIUS, useTheme } from './theme';
 
@@ -75,12 +75,16 @@ export function QuickSearchProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Such-Knopf mit Kürzel für den Kopf einer Seite; nur ab Desktop-Breite, schmaler steht dort schon die Lupe. */
+/**
+ * Such-Knopf mit Kürzel für den Kopf einer Seite; nur ab Desktop-Breite, schmaler steht dort schon die Lupe. In der Liste
+ * einer zweispaltigen Seite nur das Symbol, sonst bliebe neben den Aktionen kein Platz für den Titel.
+ */
 export function QuickSearchButton() {
   const t = useTheme();
   const { t: tr } = useI18n();
   const search = useQuickSearch();
   const { width } = useWindowDimensions();
+  const compact = useContext(NarrowPane);
   if (!search || width < DESKTOP_MIN) return null;
   const mac = apple();
   return (
@@ -91,14 +95,18 @@ export function QuickSearchButton() {
       {...({ 'aria-haspopup': 'dialog', 'aria-keyshortcuts': mac ? 'Meta+K' : 'Control+K' } as object)}
       onPress={search.open}
       style={({ pressed, ...s }) => [
-        { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border },
+        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 44, minWidth: 44, paddingHorizontal: compact ? 0 : 14, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border },
         (s as { focused?: boolean }).focused && focusRing(t),
         pressed && { opacity: 0.8 },
       ]}
     >
       <Search size={18} color={t.muted} strokeWidth={2} />
-      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('quick.open')}</Text>
-      <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr(mac ? 'quick.keyApple' : 'quick.keyOther')}</Text>
+      {compact ? null : (
+        <>
+          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('quick.open')}</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr(mac ? 'quick.keyApple' : 'quick.keyOther')}</Text>
+        </>
+      )}
     </Pressable>
   );
 }

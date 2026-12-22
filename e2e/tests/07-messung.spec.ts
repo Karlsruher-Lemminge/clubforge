@@ -16,7 +16,7 @@ test('Messung: erste Synchronisation, Speicher und Warmstart', async ({ browser 
   const page = await ctx.newPage();
   const card = page.locator('[data-testid^="occ-"]').first();
   const t0 = Date.now();
-  await page.goto('/');
+  await page.goto('/kalender');
   await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
   const tCalendar = Date.now() - t0;
   await expect(card).toBeVisible({ timeout: 120_000 });
@@ -35,7 +35,7 @@ test('Messung: erste Synchronisation, Speicher und Warmstart', async ({ browser 
   for (let i = 0; i < 3; i++) {
     const p = await ctx.newPage();
     const s = Date.now();
-    await p.goto('/');
+    await p.goto('/kalender');
     await expect(p.locator('[data-testid^="occ-"]').first()).toBeVisible({ timeout: 60_000 });
     warm.push(Date.now() - s);
     await p.close();

@@ -11,6 +11,7 @@ import deCommon from './messages/de/common.json';
 import deDirectory from './messages/de/directory.json';
 import deErrors from './messages/de/errors.json';
 import deGuests from './messages/de/guests.json';
+import deHome from './messages/de/home.json';
 import deLanguage from './messages/de/language.json';
 import deMaintenance from './messages/de/maintenance.json';
 import deMaps from './messages/de/maps.json';
@@ -34,6 +35,7 @@ import enCommon from './messages/en/common.json';
 import enDirectory from './messages/en/directory.json';
 import enErrors from './messages/en/errors.json';
 import enGuests from './messages/en/guests.json';
+import enHome from './messages/en/home.json';
 import enLanguage from './messages/en/language.json';
 import enMaintenance from './messages/en/maintenance.json';
 import enMaps from './messages/en/maps.json';
@@ -75,6 +77,7 @@ const de = {
   maintenance: deMaintenance,
   maps: deMaps,
   guests: deGuests,
+  home: deHome,
 } as unknown as Record<string, CatalogNode>;
 
 const en = {
@@ -101,6 +104,7 @@ const en = {
   maintenance: enMaintenance,
   maps: enMaps,
   guests: enGuests,
+  home: enHome,
 } as unknown as Record<string, CatalogNode>;
 
 export const catalogs: Record<Locale, Record<string, CatalogNode>> = { de, en };

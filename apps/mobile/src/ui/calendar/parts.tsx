@@ -12,6 +12,11 @@ import { focusRing, type Theme, useTheme } from '../theme';
 
 export const DAY = 86_400_000;
 
+/** Filter des Kalenders: alle, eigene Zusagen und Fahrten, ohne eigene Antwort. */
+export type CalendarOnly = 'all' | 'mine' | 'open';
+/** Welche Termine der Filter zeigt; `null` alle. */
+export type OccurrenceFilter = ((o: UpcomingRow) => boolean) | null;
+
 type Tr = ReturnType<typeof useI18n>['t'];
 
 /** Gedrückt und Fokus (Web) wie die Bausteine im Kit. */

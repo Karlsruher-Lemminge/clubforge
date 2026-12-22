@@ -1,0 +1,230 @@
+import { expect, type Page, test } from '@playwright/test';
+
+import { gotoHome, openApp, ownerSql, PERSONAS, synced } from './helpers';
+
+/**
+ * Startseite „Heute“ und Reiter „Verein“: antworten in der Zeile, „Rückgängig“ ohne Spur auf dem Server, dasselbe ohne Netz
+ * und über ein Neuladen hinweg; Filter „Ohne Antwort“ im Kalender; „Verein“ für Vereins-Admin und Mitglied.
+ */
+const memberId = async (email: string) => (await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [email]))[0].id;
+
+interface Fixture {
+  rudel: string;
+  event: string;
+  occ: string;
+  title: string;
+}
+
+/** Eigene Gruppe mit Mia als Mitglied und einem Termin in wenigen Stunden: steht damit vorn in „Antworten“. */
+async function makeEvent(minutes = 90): Promise<Fixture> {
+  const stamp = `${Date.now()}`;
+  const title = `E2E Antwort ${stamp}`;
+  const tom = await memberId(PERSONAS.tom);
+  const mia = await memberId(PERSONAS.mia);
+  const [{ id: rudel }] = await ownerSql<{ id: string }>(
+    `INSERT INTO rudel (id, name, slug, description, color, icon, visibility, kind)
+     VALUES (gen_random_uuid(), $1, $2, 'Fiktive Gruppe für den E2E-Test', '#3a9a5b', 'laufen', 'open', 'normal') RETURNING id`,
+    [`E2E Heute ${stamp}`, `e2e-heute-${stamp}`],
+  );
+  await ownerSql(`INSERT INTO rudel_membership (id, rudel_id, member_id, role) VALUES (gen_random_uuid(), $1, $2, 'member')`, [rudel, mia]);
+  const start = new Date(Date.now() + minutes * 60_000);
+  start.setUTCSeconds(0, 0);
+  const local = start.toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const [{ id: event }] = await ownerSql<{ id: string }>(
+    `INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
+     VALUES (gen_random_uuid(), $1, $2, 60, 'rudel', $3) RETURNING id`,
+    [title, local, tom],
+  );
+  await ownerSql('INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (gen_random_uuid(), $1, $2)', [event, rudel]);
+  const [{ id: occ }] = await ownerSql<{ id: string }>(
+    `INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at, in_window)
+     VALUES (gen_random_uuid(), $1, $2, $3, $4, true) RETURNING id`,
+    [event, local.slice(0, 10), start.toISOString(), new Date(start.getTime() + 3_600_000).toISOString()],
+  );
+  await ownerSql('INSERT INTO occurrence_stats (id) VALUES ($1)', [occ]);
+  return { rudel, event, occ, title };
+}
+
+async function drop(f: Fixture) {
+  for (const [sql, p] of [
+    ['DELETE FROM commitment WHERE occurrence_id = $1', f.occ],
+    ['DELETE FROM occurrence_stats WHERE id = $1', f.occ],
+    ['DELETE FROM occurrence WHERE event_id = $1', f.event],
+    ['DELETE FROM event_rudel WHERE event_id = $1', f.event],
+    ['DELETE FROM event WHERE id = $1', f.event],
+    ['DELETE FROM rudel_membership WHERE rudel_id = $1', f.rudel],
+    ['DELETE FROM conversation WHERE rudel_id = $1', f.rudel],
+    ['DELETE FROM rudel WHERE id = $1', f.rudel],
+  ] as const)
+    await ownerSql(sql, [p]).catch(() => undefined);
+}
+
+const status = async (f: Fixture) => (await ownerSql<{ status: string }>('SELECT status FROM commitment WHERE occurrence_id = $1', [f.occ])).map((r) => r.status);
+/** So lange hält die App eine Antwort zurück (`ANSWER_UNDO_MS`), plus Weg zum Server. */
+const past = (page: Page) => page.waitForTimeout(11_000);
+
+test('Heute: zusagen in der Zeile, „Rückgängig“ hinterlässt nichts auf dem Server', async ({ browser }) => {
+  const f = await makeEvent();
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    await gotoHome(page);
+    const row = page.getByTestId(`answer-${f.occ}`);
+    await expect(row).toContainText(f.title, { timeout: 60_000 });
+    await expect(page.getByTestId(`answer-${f.occ}-going`)).toHaveAccessibleName(new RegExp(f.title));
+
+    // Rückgängig: weder Zusage noch Command, auch nach Ablauf der Frist
+    const commands = async () => (await ownerSql<{ n: string }>("SELECT count(*) AS n FROM command_log WHERE name = 'commitment.set' AND member_id = $1", [await memberId(PERSONAS.mia)]))[0].n;
+    const before = await commands();
+    await page.getByTestId(`answer-${f.occ}-declined`).click();
+    await expect(page.getByTestId(`answer-${f.occ}-said`)).toHaveText('Du bist nicht dabei');
+    await page.getByTestId(`answer-${f.occ}-undo`).click();
+    await expect(page.getByTestId(`answer-${f.occ}-going`)).toBeVisible();
+    await past(page);
+    expect(await status(f)).toEqual([]);
+    expect(await commands()).toBe(before);
+
+    // Zusagen: nach der Frist verschwindet die Zeile, der Server hat die Zusage, der Termin ist der nächste Start
+    await page.getByTestId(`answer-${f.occ}-going`).click();
+    await expect(page.getByTestId(`answer-${f.occ}-said`)).toHaveText('Du bist dabei');
+    await expect(row).toHaveCount(0, { timeout: 20_000 });
+    await expect.poll(() => status(f), { timeout: 30_000 }).toEqual(['going']);
+    await expect(page.getByTestId('home-next')).toContainText(f.title);
+  } finally {
+    await ctx.close();
+    await drop(f);
+  }
+});
+
+test('Heute ohne Netz: Rückgängig und Antwort gelten, der Server bekommt nur die Antwort', async ({ browser }) => {
+  const f = await makeEvent();
+  const { ctx, page, setOffline } = await openApp(browser, 'mia', undefined, true);
+  try {
+    await gotoHome(page);
+    await expect(page.getByTestId(`answer-${f.occ}`)).toBeVisible({ timeout: 60_000 });
+    setOffline!(true);
+    await page.getByTestId(`answer-${f.occ}-going`).click();
+    await page.getByTestId(`answer-${f.occ}-undo`).click();
+    await page.getByTestId(`answer-${f.occ}-declined`).click();
+    await expect(page.getByTestId(`answer-${f.occ}`)).toHaveCount(0, { timeout: 20_000 });
+    expect(await status(f)).toEqual([]);
+    setOffline!(false);
+    await expect.poll(() => status(f), { timeout: 60_000 }).toEqual(['declined']);
+    await synced(page);
+  } finally {
+    setOffline!(false);
+    await ctx.close();
+    await drop(f);
+  }
+});
+
+test('Heute: neu geladen, bevor die Antwort übernommen ist; sie geht nicht verloren', async ({ browser }) => {
+  const f = await makeEvent();
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    await gotoHome(page);
+    await page.getByTestId(`answer-${f.occ}-going`).click({ timeout: 60_000 });
+    await expect(page.getByTestId(`answer-${f.occ}-said`)).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('home')).toBeVisible({ timeout: 60_000 });
+    await expect.poll(() => status(f), { timeout: 60_000 }).toEqual(['going']);
+    await expect(page.getByTestId(`answer-${f.occ}`)).toHaveCount(0);
+
+    // Seite verlassen übernimmt sofort: die Terminseite zeigt die Antwort
+    await ownerSql('DELETE FROM commitment WHERE occurrence_id = $1', [f.occ]);
+    await page.getByTestId(`answer-${f.occ}-declined`).click({ timeout: 60_000 });
+    await page.getByTestId('nav-kalender').click();
+    await expect.poll(() => status(f), { timeout: 5_000 }).toEqual(['declined']);
+  } finally {
+    await ctx.close();
+    await drop(f);
+  }
+});
+
+test('Kalender: „Ohne Antwort“ zeigt nur offene Termine; die alte Adresse öffnet „Heute“', async ({ browser }) => {
+  const f = await makeEvent();
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    await page.goto('/kalender?filter=offen');
+    await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'true', { timeout: 60_000 });
+    await expect(page.getByTestId(`occ-${f.occ}`)).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('[data-testid^="occ-"] [data-testid^="pill-"]')).toHaveCount(0);
+    // Die Auswahl steht nicht dauerhaft in der Adresse
+    await expect.poll(() => new URL(page.url()).search).toBe('');
+    await page.getByTestId('filter-all').click();
+    await expect(page.locator('[data-testid^="occ-"] [data-testid^="pill-"]').first()).toBeVisible();
+
+    await page.goto('/');
+    await expect(page.getByTestId('home')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('nav-heute')).toHaveAttribute('aria-selected', 'true');
+  } finally {
+    await ctx.close();
+    await drop(f);
+  }
+});
+
+test('„Alle offenen“ filtert auch, wenn der Kalender zweispaltig ist', async ({ browser }) => {
+  // Mehr offene Antworten, als „Heute“ zeigt: erst dann gibt es den Knopf
+  const all: Fixture[] = [];
+  for (let i = 0; i < 4; i++) all.push(await makeEvent(90 + i * 5));
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
+  try {
+    // In dieser Sitzung „Liste“ gewählt: Sie steht neben der Route (SplitFrame) und sieht deren eigene Parameter nicht. Nicht neu
+    // laden, sonst beginnt der Kalender wieder mit der Woche
+    await page.getByTestId('mode-list').click();
+    await expect(page.getByTestId('calendar-split')).toBeVisible();
+    await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'false');
+    await page.getByTestId('nav-heute').click();
+    await page.getByTestId('answers-all').click({ timeout: 60_000 });
+    await expect(page.getByTestId('calendar-split')).toBeVisible();
+    await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => new URL(page.url()).search).toBe('');
+    await expect(page.getByTestId(`occ-${all[0].occ}`)).toBeVisible({ timeout: 60_000 });
+    // Einmalig: danach gilt wieder die eigene Wahl
+    await page.getByTestId('filter-all').click();
+    await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'false');
+  } finally {
+    await ctx.close();
+    for (const f of all) await drop(f);
+  }
+});
+
+test('Verein: Gruppen, Mitglieder und Neuigkeiten für alle, Verwaltung nur für Vereins-Admins', async ({ browser }) => {
+  for (const who of ['mia', 'ada'] as const) {
+    const { ctx, page } = await openApp(browser, who);
+    await page.getByTestId('nav-verein').click();
+    await expect(page.getByTestId('club-page')).toBeVisible();
+    for (const id of ['nav-rudel', 'nav-verzeichnis', 'club-news']) await expect(page.getByTestId(id)).toBeVisible();
+    await expect(page.getByTestId('profile-admin')).toHaveCount(who === 'ada' ? 1 : 0);
+    if (who === 'mia') {
+      await page.locator('[data-testid^="club-rudel-"]').first().click();
+      await expect(page.getByTestId('rudel-page')).toBeVisible();
+      await expect(page.getByTestId('nav-verein')).toHaveAttribute('aria-selected', 'true');
+    }
+    await page.getByTestId('nav-profil').click();
+    await expect(page.getByTestId('profile')).toBeVisible();
+    await expect(page.locator('[data-testid="profile-admin"]:visible')).toHaveCount(0);
+    await ctx.close();
+  }
+});
+
+test('Heute: der Hinweis zur neuen Aufteilung bleibt weggeklickt, auch auf einem neuen Gerät', async ({ browser }) => {
+  const mia = await memberId(PERSONAS.mia);
+  await ownerSql(`UPDATE member_setting SET dismissed_hints = '[]'::jsonb WHERE member_id = $1`, [mia]);
+  try {
+    const first = await openApp(browser, 'mia');
+    await gotoHome(first.page);
+    await first.page.getByTestId('home-nav-hint-dismiss').click();
+    await expect(first.page.getByTestId('home-nav-hint')).toHaveCount(0);
+    await expect
+      .poll(async () => (await ownerSql<{ h: string[] }>('SELECT dismissed_hints AS h FROM member_setting WHERE member_id = $1', [mia]))[0]?.h)
+      .toContain('hint:home-nav');
+    await first.ctx.close();
+    const second = await openApp(browser, 'mia');
+    await gotoHome(second.page);
+    await expect(second.page.getByTestId('news-home').or(second.page.getByTestId('home-next')).or(second.page.getByTestId('home-answers')).first()).toBeVisible();
+    await expect(second.page.getByTestId('home-nav-hint')).toHaveCount(0);
+    await second.ctx.close();
+  } finally {
+    await ownerSql(`UPDATE member_setting SET dismissed_hints = '[]'::jsonb WHERE member_id = $1`, [mia]);
+  }
+});

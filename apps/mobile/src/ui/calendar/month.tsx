@@ -1,5 +1,5 @@
 /** Monatsansicht (SPEC-darstellung § 1.2 und § 9). */
-import { addDays, addMonths, dateLocale, fmtMonth, fmtTime, isMyOccurrence, isoWeek, localDate, monthGrid, monthsBetween } from '@clubforge/core';
+import { addDays, addMonths, dateLocale, fmtMonth, fmtTime, isoWeek, localDate, monthGrid, monthsBetween } from '@clubforge/core';
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -18,7 +18,7 @@ import { accentText, RADIUS, useTheme } from '../theme';
 import { calendarStart, StepNav, weekMonday } from '../week-nav';
 import { CalmDays } from './calm-list';
 import { DaySection } from './list';
-import { ArchiveNote, DAY, pressed } from './parts';
+import { ArchiveNote, DAY, type OccurrenceFilter, pressed } from './parts';
 
 /**
  * Monatsraster (Mo–So). Nach vorn bis +12 Monate (Sync-Fenster, SPEC-v2 § 2.3), zurück online bis zum frühesten Termin
@@ -29,13 +29,13 @@ import { ArchiveNote, DAY, pressed } from './parts';
  */
 export function MonthView({
   previews,
-  mine,
+  match,
   wide,
   onWeek,
   filter,
 }: {
   previews: boolean;
-  mine: boolean;
+  match: OccurrenceFilter;
   wide: boolean;
   onWeek: (key: string) => void;
   /** ab Tablet „Alle | Meine“ in der Titelzeile */
@@ -62,7 +62,7 @@ export function MonthView({
   const from = useMemo(() => new Date(new Date(`${days[0]}T00:00:00`).getTime() - DAY).toISOString(), [days]);
   const to = useMemo(() => new Date(new Date(`${days[days.length - 1]}T00:00:00`).getTime() + 2 * DAY).toISOString(), [days]);
   const range = useCalendarRange(from, to);
-  const data = useMemo(() => (mine ? range.data.filter(isMyOccurrence) : range.data), [mine, range.data]);
+  const data = useMemo(() => (match ? range.data.filter(match) : range.data), [match, range.data]);
   const preview = usePreviews(from, to);
   const others = previews ? preview.data : [];
   const byDay = useMemo(() => {
