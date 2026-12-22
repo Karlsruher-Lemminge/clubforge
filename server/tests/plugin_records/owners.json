@@ -1,12 +1,13 @@
 {
   "beschreibung": [
     "Was darf die Person mit Datensätzen eines Plugins an diesem Besitzer? Gemeinsame Fälle für App (core) und Server (cf_plugin_may).",
-    "approved = group_ids: null = nicht beschränkt, [] = keine Gruppe freigegeben. member_of = Gruppen der Person (ich). Sie ist nirgends Vereins-Admin und sieht jeden Termin, der hier steht.",
+    "approved = ausgewählte Gruppen: null = nicht beschränkt, [] = keine. Private und archivierte (archived) zählen nicht, group_ids nennt sie nicht. member_of = Gruppen der Person (ich). Sie ist nirgends Vereins-Admin und sieht jeden Termin, der hier steht.",
     "write ist in allen Fällen true. write_by_role: Schreibrecht über eine Plugin-Rolle; das ersetzt die Mitgliedschaft, nie die Freigabe. write_needs_edit: ohne Rolle schreibt nur, wer den Besitzer bearbeiten darf (Recht editors); can_edit = die Person darf das.",
     "create (Formular): anlegen und ändern. read (Tabelle): Ein eigener, früher angelegter Datensatz ist lesbar, bei Leserecht author; fremde nach den Leserechten der Sammlung.",
     "Ein Recht „alle Vereinsmitglieder“ gibt es für Gruppen nicht: author und viewers verlangen beim Anlegen die Mitgliedschaft in der Gruppe."
   ],
-  "groups": {"offen": "open", "anfrage": "request", "geheim": "private"},
+  "groups": {"offen": "open", "anfrage": "request", "geheim": "private", "alt": "open"},
+  "archived": ["alt"],
   "events": {
     "verein": {"visibility": "club", "groups": []},
     "gruppe": {"visibility": "rudel", "groups": ["offen"]},
@@ -28,6 +29,13 @@
     {"type": "member", "owner": "ich", "approved": ["geheim"], "member_of": ["geheim"], "write_by_role": true, "write_needs_edit": false, "can_edit": false, "create": false, "read": true},
     {"type": "member", "owner": "ich", "approved": [], "member_of": ["offen"], "write_by_role": false, "write_needs_edit": false, "can_edit": false, "create": false, "read": true},
     {"type": "member", "owner": "ich", "approved": [], "member_of": ["offen"], "write_by_role": true, "write_needs_edit": false, "can_edit": false, "create": false, "read": true},
+    {"type": "member", "owner": "ich", "approved": ["alt"], "member_of": ["alt"], "write_by_role": false, "write_needs_edit": false, "can_edit": false, "create": false, "read": true},
+    {"type": "member", "owner": "ich", "approved": ["alt"], "member_of": ["alt"], "write_by_role": true, "write_needs_edit": false, "can_edit": false, "create": false, "read": true},
+    {"type": "member", "owner": "ich", "approved": ["alt"], "member_of": [], "write_by_role": true, "write_needs_edit": false, "can_edit": false, "create": false, "read": true},
+    {"type": "member", "owner": "ich", "approved": ["alt", "offen"], "member_of": ["alt"], "write_by_role": false, "write_needs_edit": false, "can_edit": false, "create": false, "read": true},
+    {"type": "member", "owner": "ich", "approved": ["alt", "offen"], "member_of": ["alt"], "write_by_role": true, "write_needs_edit": false, "can_edit": false, "create": true, "read": true},
+    {"type": "rudel", "owner": "alt", "approved": ["alt"], "member_of": ["alt"], "write_by_role": true, "write_needs_edit": false, "can_edit": false, "create": false, "read": true},
+    {"type": "rudel", "owner": "alt", "approved": ["alt"], "member_of": ["alt"], "write_by_role": false, "write_needs_edit": false, "can_edit": false, "create": false, "read": true},
     {"type": "rudel", "owner": "offen", "approved": null, "member_of": ["offen"], "write_by_role": false, "write_needs_edit": false, "can_edit": false, "create": true, "read": true},
     {"type": "rudel", "owner": "offen", "approved": null, "member_of": [], "write_by_role": false, "write_needs_edit": false, "can_edit": false, "create": false, "read": true},
     {"type": "rudel", "owner": "offen", "approved": null, "member_of": [], "write_by_role": true, "write_needs_edit": false, "can_edit": false, "create": true, "read": true},

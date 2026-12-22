@@ -27,6 +27,7 @@ const manifest = (name: string) =>
   };
 const owners = JSON.parse(readFileSync(new URL('../../../server/tests/plugin_records/owners.json', import.meta.url), 'utf8')) as {
   groups: Record<string, string>;
+  archived: string[];
   events: Record<string, { visibility: string; groups: string[] }>;
   cases: {
     type: string;
@@ -313,7 +314,7 @@ describe('Besitzer und Adressen', () => {
   function device(memberOf: string[] = []) {
     const d = testDb();
     d.insert('member', { id: 'ich', is_club_admin: 0 });
-    for (const [id, visibility] of Object.entries(owners.groups)) d.insert('rudel', { id, visibility });
+    for (const [id, visibility] of Object.entries(owners.groups)) d.insert('rudel', { id, visibility, archived_at: owners.archived.includes(id) ? '2026-01-01' : null });
     for (const [id, e] of Object.entries(owners.events)) {
       // Wie im Sync: private Ziele stehen nur in `event_rudel`
       d.insert('event', { id, visibility: e.visibility, rudel_ids: JSON.stringify(e.groups.filter((g) => owners.groups[g] !== 'private')) });

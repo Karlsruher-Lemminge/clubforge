@@ -697,7 +697,7 @@ export const Q_PLUGIN_RECORDS = `
 export const Q_PLUGIN_OWNER = `
   WITH me AS (SELECT coalesce((SELECT is_club_admin FROM member WHERE id = ?4), 0) AS admin),
     mine AS (SELECT rudel_id, role FROM rudel_membership WHERE member_id = ?4),
-    grp AS (SELECT id, archived_at, ?3 IS NULL OR id IN (SELECT value FROM json_each(?3)) AS free FROM rudel WHERE visibility <> 'private'),
+    grp AS (SELECT id, archived_at IS NULL AND (?3 IS NULL OR id IN (SELECT value FROM json_each(?3))) AS free FROM rudel WHERE visibility <> 'private'),
     ev AS (
       SELECT e.id, e.visibility = 'club' AS club, coalesce(e.rudel_ids, '[]') AS rudel_ids, e.created_by, e.responsible_ids,
              CASE ?1 WHEN 'occurrence' THEN (SELECT responsible_ids FROM occurrence WHERE id = ?2) END AS occ_responsible
@@ -708,7 +708,7 @@ export const Q_PLUGIN_OWNER = `
       UNION ALL
       SELECT 1, ?3 IS NULL OR EXISTS (SELECT 1 FROM grp WHERE free AND (?5 OR id IN (SELECT rudel_id FROM mine))), 1, 0 WHERE ?1 = 'member' AND ?2 = ?4
       UNION ALL
-      SELECT 1, free AND archived_at IS NULL, id IN (SELECT rudel_id FROM mine), me.admin OR id IN (SELECT rudel_id FROM mine WHERE role = 'admin')
+      SELECT 1, free, id IN (SELECT rudel_id FROM mine), me.admin OR id IN (SELECT rudel_id FROM mine WHERE role = 'admin')
       FROM grp, me WHERE ?1 = 'rudel' AND id = ?2
       UNION ALL
       SELECT 1, club OR ?3 IS NULL OR EXISTS (SELECT 1 FROM json_each(rudel_ids) WHERE value IN (SELECT value FROM json_each(?3))), 1,

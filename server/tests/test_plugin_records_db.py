@@ -176,8 +176,9 @@ def test_besitzer_wie_in_der_app(owner, slug, rights):  # noqa: F811
     with owner.connect() as c:  # wird zurückgerollt
         c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
         for name, visibility in OWNER_CASES["groups"].items():
-            c.execute(text("INSERT INTO rudel (id, slug, name, visibility) VALUES (:i, :s, :s, :v)"),
-                      {"i": ids[name], "s": f"{slug}-{name}", "v": visibility})
+            c.execute(text("""INSERT INTO rudel (id, slug, name, visibility, archived_at)
+                              VALUES (:i, :s, :s, :v, CASE WHEN :a THEN now() END)"""),
+                      {"i": ids[name], "s": f"{slug}-{name}", "v": visibility, "a": name in OWNER_CASES["archived"]})
         for name, e in OWNER_CASES["events"].items():
             c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
                               VALUES (:i, :n, '2030-01-01 18:00', 60, :v, :m)"""),
@@ -240,7 +241,8 @@ def test_nur_noch_private_gruppen_heisst_keine(owner, slug):  # noqa: F811
     # eine archivierte zählt auch nicht: Dann schreibt an „ich selbst“ nicht einmal die Rolle, sonst schon
     with owner.connect() as c:  # wird zurückgerollt
         group = c.execute(text("""SELECT id FROM rudel r WHERE visibility <> 'private' AND archived_at IS NULL
-                                  AND NOT EXISTS (SELECT 1 FROM rudel_membership WHERE rudel_id = r.id AND member_id = :m)
+                                  AND NOT EXISTS
+                                  (SELECT 1 FROM rudel_membership WHERE rudel_id = r.id AND member_id = :m)
                                   ORDER BY id LIMIT 1"""), {"m": TOM}).scalar_one()
         c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": pid, "g": group})
         c.execute(text("INSERT INTO plugin_role VALUES (:p, 'kasse', NULL, :m)"), {"p": pid, "m": TOM})
