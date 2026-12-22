@@ -448,7 +448,7 @@ def test_delivered_once_counts_as_sent(owner, member, receiver, end):
     with owner.begin() as c:
         c.execute(text("""INSERT INTO notification (id, member_id, type, title, target_url)
                           VALUES (:i, :m, 'pytest', 'x', :u)"""), {"i": nid, "m": member, "u": f"{MARK}/{nid}"})
-    did = make_delivery(owner, member, notification_id=nid, only_if_unread=True)
+    did = make_delivery(owner, member, notification_id=nid)
     go(did)
     if end in ("gone", "rejected"):
         phone.answer(owner, 410 if end == "gone" else 403)
@@ -671,6 +671,33 @@ def test_only_if_unread_checks_the_bell_entry(owner, member):
     did = make_delivery(owner, member, "mail", rule_key="mention", only_if_unread=True, notification_id=nid)
     go(did)
     assert row(owner, did).reason == "read"
+
+
+@pytest.mark.parametrize("seen", ["browser", "before", "never"])
+def test_push_retry_checks_conversation_read_state(owner, member, rudel, receiver, seen):
+    """Am Rechner gelesen: Das Handy meldet sie nicht nach. Der erste Versuch fragt nicht nach dem Lesestand."""
+    chan = channel_of(owner, rudel)
+    mid = post(owner, chan, PERSONAS["mia"], "hallo")
+    join(owner, rudel, member)
+    set_level(owner, chan, member, "all")
+    browser, phone = Device(owner, member, receiver), Device(owner, member, receiver, status=503)
+
+    def read_until(offset: str) -> None:
+        with owner.begin() as c:
+            c.execute(text("UPDATE conversation_participant SET last_read_at = now() + CAST(:o AS interval) "
+                           "WHERE conversation_id = :c AND member_id = :m"), {"o": offset, "c": chan, "m": member})
+
+    did = make_delivery(owner, member, message_id=mid, conversation_id=chan)
+    read_until("1 minute" if seen == "before" else "-1 hour")
+    go(did)
+    assert len(browser.received()) == 1 and phone.calls() == 1
+    if seen == "browser":
+        read_until("1 minute")
+    phone.answer(owner, 201)
+    go(did, now=row(owner, did).not_before)
+    r = row(owner, did)
+    assert (r.status, r.reason) == ("sent", None if seen == "never" else "read")
+    assert len(phone.received()) == (1 if seen == "never" else 0) and len(browser.received()) == 1
 
 
 def test_expired_message_discards_pending_deliveries(owner, member, rudel):

@@ -137,6 +137,8 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
         nid = d.target_url.removeprefix("/neuigkeiten/")
         if not conn.execute(text("SELECT published FROM news_post WHERE id::text = :n"), {"n": nid}).scalar():
             return "news_deleted"
+    # Push fragt sonst nicht nach dem Lesestand; hat ein Gerät sie schon, kann sie dort gelesen sein
+    check_read = d.only_if_unread or d.sent_at is not None
     if d.message_id is not None:
         msg = conn.execute(text("""SELECT created_at, deleted_at, moderation_state, author_id, conversation_id
                                    FROM message WHERE id = :m"""), {"m": d.message_id}).one_or_none()
@@ -155,14 +157,14 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
         if conn.execute(text("SELECT 1 FROM member_block WHERE member_id = :m AND blocked_member_id = :a"),
                         {"m": d.member_id, "a": msg.author_id}).first():
             return "blocked"
-        if d.only_if_unread and d.conversation_id is not None:
+        if check_read and d.conversation_id is not None:
             read = conn.execute(
                 text("""SELECT coalesce(last_read_at >= :t, false) FROM conversation_participant
                         WHERE conversation_id = :c AND member_id = :m"""),
                 {"t": msg.created_at, "c": d.conversation_id, "m": d.member_id}).scalar()
             if read:
                 return "read"
-    if d.only_if_unread and d.notification_id is not None:
+    if check_read and d.notification_id is not None:
         if conn.execute(text("SELECT read_at IS NOT NULL FROM notification WHERE id = :n"),
                         {"n": d.notification_id}).scalar():
             return "read"
