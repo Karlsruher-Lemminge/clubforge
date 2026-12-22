@@ -1,0 +1,17 @@
+{
+  "manifest": 1,
+  "id": "wettkampfkalender",
+  "version": "0.3.1",
+  "min_clubforge": "0.9.0",
+  "name": {"de": "Wettkampfkalender", "en": "Race calendar"},
+  "description": {"de": "Legt Wettkämpfe der Region als Termine an", "en": "Creates regional races as events"},
+  "publisher": {"name": "Beispielverein"},
+  "scopes": ["events:read", "events:write", "groups:read"],
+  "optional_scopes": ["notify:send"],
+  "settings": [
+    {"key": "region", "type": "select", "required": true, "label": {"de": "Region", "en": "Region"},
+     "options": [{"value": "nord", "label": {"de": "Nord", "en": "North"}}, {"value": "sued", "label": {"de": "Süd", "en": "South"}}]}
+  ],
+  "service": {"mode": "external"},
+  "webhooks": ["EventUpdated", "EventDeleted", "PluginSettingsChanged"]
+}

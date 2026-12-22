@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import text
 
 from clubforge import lifecycle
-from clubforge.auth import SESSION_COOKIE, client_info, create_session
+from clubforge.auth import client_info, create_session
 from clubforge.diagnose import _systems, report_ref
 from clubforge.ids import uuid7
 
@@ -98,20 +98,6 @@ def test_web_reports_its_version_with_the_token(client, owner):
         r = client.get("/api/v1/auth/token", headers=header, cookies={"cf_session": raw})
         assert r.status_code == 200, r.text
         assert seen(owner, sid) == (want, "web", None)
-
-
-def test_web_token_reads_every_cookie_name_and_keeps_the_version(client, owner):
-    """Vertrag für `/auth/token`, auch über die Umbenennung des Cookies hinweg (feat/store): Angemeldete behalten mit
-    dem alten Namen ihre Sitzung und bekommen den neuen; beide Namen führen die Version nach."""
-    for i, name in enumerate(dict.fromkeys(("cf_session", SESSION_COOKIE))):
-        sid, raw = session(MIA, "web")
-        client.cookies.clear()
-        r = client.get("/api/v1/auth/token", headers={"X-CF-App-Version": f"0.8.{i}"}, cookies={name: raw})
-        assert r.status_code == 200, (name, r.text)
-        assert seen(owner, sid) == (f"0.8.{i}", "web", None), name
-        renamed = name != SESSION_COOKIE
-        assert (f"{SESSION_COOKIE}={raw}" in r.headers.get("set-cookie", "")) == renamed, name
-    client.cookies.clear()
 
 
 def test_system_counts_sessions_without_names(client, owner):

@@ -10,12 +10,14 @@ import { createAuth } from '../auth/auth';
 import { useBrandingOf } from '../clubs/branding';
 import { fetchManifest, useClubs } from '../clubs/context';
 import { clubErrorText } from '../clubs/messages';
+import { DEMO_HOST } from '../config';
 import { useI18n } from '../i18n';
 import { ClubforgeMark, LogoImage } from './brand';
 import { FAMILY, FS, SERIF } from './fonts';
 import { Button, KEYBOARD_SCROLL, Text, TextInput } from './kit';
 import { LoginMethods, useLoginMethods } from './login-methods';
 import { ProblemReportForm } from './problem-report';
+import { PublisherLinks } from './publisher';
 import { useTheme } from './theme';
 
 type Phase = 'input' | 'checking' | 'preview' | 'connecting';
@@ -154,11 +156,25 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
             ) : (
               <Button testID="club-check" label={phase === 'checking' ? tr('auth.connect.checking') : tr('common.next')} disabled={busy} style={{ minHeight: 52 }} onPress={() => void check(input)} />
             )}
+            {DEMO_HOST && !showPreview ? (
+              <Button
+                testID="club-demo"
+                kind="secondary"
+                label={tr('auth.store.demo')}
+                disabled={busy}
+                style={{ minHeight: 48 }}
+                onPress={() => {
+                  setInput(DEMO_HOST);
+                  void check(DEMO_HOST);
+                }}
+              />
+            ) : null}
             {list.clubs.length > 0 ? <Button testID="club-cancel" kind="secondary" label={tr('common.cancel')} onPress={cancelAdd} /> : null}
             {/* Vor der Anmeldung gibt es keinen Empfänger: hier nur teilen oder kopieren */}
             {reporting ? null : <Button testID="connect-report" kind="secondary" label={tr('diag.report')} onPress={() => setReporting(true)} />}
           </View>
           {reporting ? <ProblemReportForm /> : null}
+          <PublisherLinks />
         </View>
       </ScrollView>
     </View>

@@ -86,7 +86,7 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "member_email",
           # Löschanfragen und Datenexporte (Migration 0027)
           "deletion_request", "export_job",
-          # Fehlerberichte (Migration 0048), nie im Sync
+          # Fehlerberichte (Migration 0060), nie im Sync
           "problem_report",
           # Google-Kalender-Abgleich (Migration 0029): nur Vereins-Admins, nie im Sync
           *GCAL_TABLES,

@@ -90,7 +90,7 @@ def pkce() -> tuple[str, str]:
 def test_web_login_sets_session_and_links_identity(http, idp, owner):
     r = flow(http, idp, client="web", next="/kalender")
     assert r.status_code == 303 and r.headers["location"] == "/kalender"
-    assert "cf_session=" in r.headers["set-cookie"]
+    assert r.headers["set-cookie"].startswith("__Host-cf_session=")
     with owner.connect() as c:
         row = c.execute(text("SELECT member_id, origin FROM member_identity WHERE provider = :p AND subject = :s"),
                         {"p": PID, "s": idp.sub}).one()

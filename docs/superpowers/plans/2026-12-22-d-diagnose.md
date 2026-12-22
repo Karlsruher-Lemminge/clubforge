@@ -5,13 +5,13 @@
 **Ziel:** Der Verein sieht App-Versionen im Einsatz und bekommt Fehlerberichte, die nichts enthalten, was die Person nicht gesehen hat.
 
 **Aufbau:** Alles Prüfbare liegt als reine Funktion in `packages/core` (dort läuft Vitest), die App verdrahtet nur. Der Server bekommt ein
-Modul `clubforge/diagnose.py` (REST) und die Migration `0048_diagnose`.
+Modul `clubforge/diagnose.py` (REST) und die Migration `0060_diagnose`.
 
 **Spec:** [Push, Diagnose, Store § 3](../specs/2026-12-22-push-diagnose-store-design.md), [Koordination](2026-12-22-koordination.md)
 
 ## Feste Vorgaben
 
-- `revision = "0048"`, `down_revision = "0047"`, Datei `0048_diagnose.py`. Migration in einem Zug fertig schreiben, `downgrade` muss gehen.
+- `revision = "0060"`, `down_revision = "0058"`, Datei `0060_diagnose.py`. Migration in einem Zug fertig schreiben, `downgrade` muss gehen.
 - Nicht anfassen: `VERSION`, `CHANGELOG.md`, `app/index.tsx`, Navigation in `ui/shell.tsx`, `app.config.ts`.
 - 200 Einträge im Arbeitsspeicher; ein Absturz-Eintrag höchstens 24 Stunden; ausführliches Protokoll 7 Tage; 5 Berichte in 24 Stunden; 90 Tage.
 - Texte in `diag.json` (de, en); in geteilte Kataloge nur, was dort stehen muss (`notify.*`, `admin.audit.*`).
@@ -40,7 +40,7 @@ Modul `clubforge/diagnose.py` (REST) und die Migration `0048_diagnose`.
 ## Aufgaben
 
 ### 1. Server: Migration, Versionen, Verwaltung › System
-Dateien: `0048_diagnose.py`, `auth.py`, `login_broker.py`, `login_email.py`, `diagnose.py`, `main.py`, `tests/test_diagnose.py`
+Dateien: `0060_diagnose.py`, `auth.py`, `login_broker.py`, `login_email.py`, `diagnose.py`, `main.py`, `tests/test_diagnose.py`
 - `session.os_major smallint`; Tabelle `problem_report` (`id`, `member_id`, `note` ≤ 2000, `data jsonb`, `status open|done`, `created_at`, `done_at`,
   `done_by`) mit RLS: lesen Person selbst und Vereins-Admins, anlegen nur für sich, ändern nur Vereins-Admins (Spalten `status`, `done_at`, `done_by`).
 - `auth.client_info(app_version, platform, os_major) -> dict` verwirft Ungültiges.

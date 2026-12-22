@@ -6,13 +6,13 @@
   Senden gesehen hat. Lesen die Person selbst und Vereins-Admins, ändern (offen, erledigt) nur Vereins-Admins. Nicht im
   Sync. 90 Tage, bei der Anonymisierung sofort weg (lifecycle).
 
-Revision ID: 0048
+Revision ID: 0060
 """
 
 from alembic import op
 
-revision = "0048"
-down_revision = "0047"
+revision = "0060"
+down_revision = "0058"
 
 SCHEMA = """
 ALTER TABLE session ADD COLUMN os_major smallint;

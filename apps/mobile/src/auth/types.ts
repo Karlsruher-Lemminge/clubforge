@@ -65,6 +65,8 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     throw new ApiError(res.status, p?.code, p?.detail || undefined);
   }
   diag.log('api.ok', { ...call, ms: Date.now() - began });
+  // 204 (z. B. Anmeldeweg löschen) hat keinen Body; json() würfe trotz Erfolg.
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 

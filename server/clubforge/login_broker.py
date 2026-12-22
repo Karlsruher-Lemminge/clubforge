@@ -33,7 +33,6 @@ from . import keys
 from .auth import (
     IDT_COOKIE,
     OIDC_COOKIE,
-    SESSION_COOKIE,
     NativeSessionOut,
     Principal,
     _hash,
@@ -42,6 +41,7 @@ from .auth import (
     create_session,
     issue_access_token,
     oidc,
+    set_session_cookie,
 )
 from .config import settings
 from .db import tx
@@ -198,6 +198,18 @@ def methods() -> list[dict]:
     """Wege für Manifest und Login-Bildschirm."""
     return [{"id": p.id, "type": p.type, "label": p.label, "icon": p.icon}
             for p in load_providers() if p.enabled and p.available]
+
+
+SOCIAL_TEMPLATES = frozenset({"google", "microsoft"})
+SOCIAL_HOSTS = frozenset({"accounts.google.com", "login.microsoftonline.com"})  # auch über die Vorlage „generic“
+
+
+def mail_required(providers: list[ProviderCfg]) -> bool:
+    """Wer Google oder Microsoft anbietet, muss auch den Link per Mail anbieten: Apple verlangt neben sozialen Konten
+    einen gleichwertigen Weg (App Store 4.8), und nicht jedes Mitglied hat eins."""
+    return any(p.enabled and p.available and p.type == "oidc"
+               and (p.template in SOCIAL_TEMPLATES or urlsplit(p.issuer or "").hostname in SOCIAL_HOSTS)
+               for p in providers)
 
 
 def redirect_uri(p: ProviderCfg) -> str:
@@ -376,16 +388,11 @@ def web_session_response(member_id: UUID, request: Request, target: str, *, stat
                          idt: str | None = None) -> Response:
     _, raw = create_session(member_id, "web", device=request.headers.get("user-agent", "")[:200], platform="web")
     resp = RedirectResponse(target if _local_path(target) else "/", status_code=status)
-    set_session_cookie(resp, raw, idt)
-    return resp
-
-
-def set_session_cookie(resp: Response, raw: str, idt: str | None = None) -> None:
-    resp.set_cookie(SESSION_COOKIE, raw, max_age=settings.session_max_days * 86400, httponly=True, secure=True,
-                    samesite="lax", path="/")
+    set_session_cookie(resp, raw)
     if idt:
         resp.set_cookie(IDT_COOKIE, idt, max_age=settings.session_max_days * 86400, httponly=True, secure=True,
                         samesite="lax", path="/api/v1/auth")
+    return resp
 
 
 def issue_grant(member_id: UUID, client: Client, method: str) -> str:

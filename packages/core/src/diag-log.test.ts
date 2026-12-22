@@ -347,6 +347,9 @@ describe('Hilfen', () => {
 
   it('nimmt von Adressen nur Bereich und Vorlage', () => {
     expect(apiArea('https://verein.example.org/api/v1/search?q=Knie')).toBe('search');
+    // Linkvorschau: weder Nachricht noch Bild, und nie die Adresse aus der Nachricht
+    log.log('api.failed', { method: 'GET', area: apiArea('/api/v1/messages/018f2c3a-7b1e-7c00-8000-1234567890ab/link-preview/url'), status: 404 });
+    expect(log.lines()[0]!.slice(25)).toBe('api.failed method=GET area=messages status=404');
     expect(apiArea('/healthz')).toBe('other');
     expect(routeTemplate(['termin', '[id]'])).toBe('/termin/[id]');
     expect(routeTemplate([])).toBe('/');

@@ -28,6 +28,7 @@ const COMMANDS = {
   'member_locale.set': 1,
   'message.delete': 1,
   'message.edit': 1,
+  'message.remove_preview': 1,
   'message.send': 1,
   'news.create': 1,
   'news.delete': 1,
@@ -82,7 +83,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'access_denied', 'already_decided', 'already_driving', 'already_passenger', 'already_published', 'app_blocked', 'app_too_old',
   'attachments_off', 'audience_locked', 'bad_request', 'blocked', 'builtin', 'cannot_archive', 'cannot_leave', 'capacity_full',
   'claim_missing', 'command_expired', 'comments_disabled', 'conflict', 'cookie_required', 'csrf', 'csv_missing', 'domain_not_allowed',
-  'dry_run_required', 'duplicate_option', 'email_not_verified', 'empty', 'exists', 'export_expired', 'export_pending', 'field_disabled',
+  'dry_run_required', 'duplicate_option', 'email_not_verified', 'email_required', 'empty', 'exists', 'export_expired', 'export_pending', 'field_disabled',
   'forbidden', 'from_source', 'guests_full', 'guests_not_allowed', 'has_dependencies', 'id_taken', 'idempotency_conflict',
   'identity_conflict', 'identity_taken', 'image_too_large', 'important_fixed', 'insecure', 'invalid_challenge', 'invalid_client',
   'invalid_code', 'invalid_command', 'invalid_config', 'invalid_email', 'invalid_endpoint', 'invalid_event_type', 'invalid_file',
@@ -125,7 +126,8 @@ export const ERROR_TYPES: ReadonlySet<string> = new Set([
 
 /** Bereich der API: erstes Stück hinter `/api/v1/`, ohne den Rest der Adresse. */
 export const API_AREAS: ReadonlySet<string> = new Set([
-  'admin', 'auth', 'branding', 'calendar', 'commands', 'conversations', 'events', 'exports', 'files', 'healthz', 'ical', 'me', 'news',
+  'admin', 'auth', 'branding', 'calendar', 'commands', 'conversations', 'events', 'exports', 'files', 'healthz', 'ical', 'me', 'members',
+  'messages', 'news',
   'notifications', 'occurrences', 'problem-reports', 'push', 'readyz', 'reports', 'search', 'version', 'webapp',
 ]);
 
