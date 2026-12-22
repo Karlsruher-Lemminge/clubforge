@@ -1,0 +1,55 @@
+# App Store: Build und Datenschutzangaben
+
+Für die Person, die die Mehrvereins-App bei Apple einreicht. Vereine, die nur ihren Server betreiben, brauchen das nicht.
+
+## Build
+
+`apps/mobile/scripts/testflight.sh` baut, signiert und lädt hoch (`--no-upload`: nur Archiv und `.ipa`). Die Zugänge und die
+Adressen des Herausgebers stehen außerhalb des Repos, siehe Kopf des Skripts.
+
+**Ein Store-Build braucht `CF_STORE_BUILD=1`.** Nur `testflight.sh` setzt es selbst. Wer das Archiv in Xcode oder über EAS baut,
+setzt die Variable zusammen mit `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_SUPPORT_URL` und `EXPO_PUBLIC_TERMS_URL` von Hand, und
+zwar für `expo prebuild` **und** für den Build: Der Bündel-Schritt liest die Konfiguration ein zweites Mal. In Xcode gehören sie
+dafür nach `ios/.xcode.env.local` (`expo prebuild --clean` löscht die Datei), bei EAS in ein eigenes Profil (`eas.json` hat
+bisher keins für den Store).
+
+Ohne die Variable läuft der Build ohne Fehler durch, aber:
+
+- niemand prüft, ob die drei Adressen gesetzt sind; fehlende Links lässt die App still weg,
+- die Expo-Module kommen vorgebaut und ohne ihre Privacy Manifests ins Paket.
+
+## App Privacy
+
+App Store Connect fragt die Angaben unter „App Privacy“ ab. Sie müssen zum Privacy Manifest im Paket passen
+(`COLLECTED_DATA` in `apps/mobile/app.config.ts`; ein Test vergleicht beide Listen). Für **jede** Zeile gilt:
+
+- mit der Person verknüpft: **ja**
+- für Tracking verwendet: **nein**
+- Zweck: nur **App-Funktion** („App Functionality“)
+
+Erhoben heißt bei Apple: Die Daten verlassen das Gerät und bleiben länger, als die Anfrage dauert. Dass sie auf dem Server des
+Vereins liegen und nicht beim Herausgeber, ändert daran nichts.
+
+| Art (`NSPrivacyCollectedDataType…`) | In App Store Connect | Was das bei clubforge ist |
+|---|---|---|
+| `Name` | Name | Name des Mitglieds |
+| `EmailAddress` | Email Address | Adresse für die Anmeldung, Kontaktadresse im Profil |
+| `PhoneNumber` | Phone Number | Telefonnummer im Profil (freiwillig) |
+| `OtherUserContactInfo` | Other User Contact Info | Strava- und Instagram-Profil (freiwillig) |
+| `EmailsOrTextMessages` | Emails or Text Messages | Nachrichten in Chats und Direktnachrichten |
+| `PhotosorVideos` | Photos or Videos | Profilbild, Bilder an Nachrichten und Terminen |
+| `OtherUserContent` | Other User Content | Termine, Zusagen, Kommentare, Umfragen, Dokumente, GPX-Strecken, Text „Über mich“ |
+| `CustomerSupport` | Customer Support | „Fehler melden“, Meldungen an die Moderation |
+| `SearchHistory` | Search History | Suchbegriffe stehen mit der IP-Adresse im Zugriffslog des Servers (rund 14 Tage) |
+| `UserID` | User ID | Mitglieds-ID, Kennung beim Anmeldedienst |
+| `DeviceID` | Device ID | Gerätetoken für Mitteilungen (Push-Token) |
+| `ProductInteraction` | Product Interaction | Lesestand von Nachrichten, letzte Nutzung der Sitzung |
+| `CrashData` | Crash Data | Absturz-Eintrag in einem Fehlerbericht, nur wenn die Person ihn sendet |
+| `OtherDiagnosticData` | Other Diagnostic Data | App-Version und Betriebssystem je Sitzung, technische Angaben im Fehlerbericht |
+| `OtherDataTypes` | Other Data Types | Geburtstag und Wohnort im Profil (freiwillig) |
+
+**Nicht** anzugeben: Standort (die App fragt ihn nicht ab; eine hochgeladene Strecke ist ein Inhalt der Person und trägt keine
+Zeiten mehr), Kontakte, Gesundheit, Käufe, Werbedaten.
+
+Apple nennt das Push-Token bei „Device ID“ nicht ausdrücklich. Es ist eine Kennung des Geräts und wird gespeichert, deshalb steht
+es hier. Kommt eine neue Art von Daten dazu, gehört sie in `COLLECTED_DATA`, in diese Tabelle und in die Datenschutzseite.
