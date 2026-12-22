@@ -242,7 +242,7 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
   `{"<rolle>": {"club_roles": [uuid], "member_ids": [uuid]}}`. Fehlen `roles` oder `group_ids`, bleibt der bisherige Stand.
 - **Beschränkung auf Gruppen** (`plugin.groups_bound`): Nur `groups_bound: false` hebt sie auf, nie eine leere Auswahl. Mit einem wirksamen Recht mit `Scope.groups`: `422
   restriction_required`; zusammen mit `group_ids`: `422 invalid_restriction`. Die erste Freigabe einer Installation verlangt die Angabe (`true` oder `false`), sobald ein erteiltes
-  Recht mit `Scope.groups` oder eine Sammlung dabei ist, sonst `422 restriction_choice`; eine Auswahl allein genügt nicht.
+  Recht mit `Scope.groups` oder eine Sammlung dabei ist oder das Plugin einen Dienst hat (Karten, `ext:write:<ns>`), sonst `422 restriction_choice`; eine Auswahl allein genügt nicht.
 - **Veralteter Stand:** `updated_at` aus `GET ""` mitschicken; hat sich das Plugin seither geändert, `409 stale`.
 - **Adresse des Dienstes:** Ohne `service_url` bleibt beim Freigeben die gespeicherte. Nennt das neue Manifest eine andere als das aktive und als die gespeicherte: `422
   service_url_choice` mit `current` und `suggested`.
@@ -298,7 +298,7 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
   `/{slug}/records/…` mit `?ids=member` auf; ohne den Parameter gelten Kennungen (Brücke).
 - **Besitzer:** `{type: "member"}` ohne `id` heißt „ich selbst“, ebenso `owner_type=member` ohne `owner_id` in der Liste. Bei `club` fehlt die `id`.
 - **Liste:** `limit` (1 bis 200), `cursor`, `owner_type`, `owner_id`, `mine`; neueste zuerst, Antwort `{records, next_cursor}`.
-- **Anlegen:** `POST` mit `{id, owner, data}`, `id` ist eine UUIDv7 vom Gerät. Dieselbe `id` von derselben Person mit gleichem Inhalt liefert den vorhandenen Datensatz (200 statt 201). Anderer
+- **Anlegen:** `POST` mit `{id, owner, data}`, `id` ist eine UUIDv7 vom Gerät. Dieselbe `id` von derselben Person mit gleichem Inhalt liefert in der App und mit Zustimmung den vorhandenen Datensatz (200 statt 201). Anderer
   Inhalt oder eine fremde `id`: `409 record_id_taken`, ohne Hinweis, wem sie gehört. Browser wiederholen einen POST nach einem Verbindungsabriss auch von selbst.
 - **Private Gruppen und Termine** lehnt der Server als Besitzer mit `422 invalid_owner` ab; die App zeigt Formular und Tabelle dort nicht.
 - **Freigegebene Gruppen:** Sie begrenzen Anlegen und Ändern, nicht das Lesen. Regel und gemeinsame Fälle: `server/tests/plugin_records/owners.json` (`Q_PLUGIN_OWNER` in core, `cf_plugin_may`).
@@ -343,18 +343,32 @@ werden `rejected` mit `details.problem`.
   (`groups=True` in `scopes.py`), und beschränkt wieder, sobald eines davon dazukommt. Update, Zurückdrehen, ein entzogenes Recht und das Löschen einer Gruppe heben nie etwas auf.
   `cf_plugin_groups(plugin)` liefert `NULL` (nicht beschränkt) oder die freigegebenen, die weder privat noch archiviert sind; `[]` heißt nirgends. `GET /plugins` nennt dasselbe als
   `group_ids` (1a), `registry.Plugin.group_ids` ebenso (`None` oder Menge). Bei einem beschränkten Plugin:
-  - Die Freigabe begrenzt nur **Anlegen und Ändern**. Lesen und Löschen richten sich nach den Rechten der Sammlung, Eigenes lässt sich immer löschen, auch ohne Leserecht.
+  - Die Freigabe begrenzt nur **Anlegen und Ändern**. Lesen und Löschen richten sich nach den Rechten der Sammlung, Eigenes lässt sich immer löschen, auch ohne Leserecht (auf einer Plugin-Seite nur mit Zustimmung).
   - Gruppe: nur eine freigegebene. Termin: an mindestens eine freigegebene Gruppe oder, wenn es überhaupt eine gibt, an den ganzen Verein. Verein: nie.
   - „Ich selbst“: nur, wer jetzt in einer freigegebenen Gruppe ist oder über eine Plugin-Rolle schreibt. Schreibt der Dienst, zählt die Person, an der der Datensatz hängt.
   - Eine Plugin-Rolle ersetzt die Mitgliedschaft, nie die Freigabe. Ist gar keine Gruppe freigegeben, schreibt niemand irgendwo, auch der Dienst nicht.
   - Private Gruppen und Termine nur für private Gruppen oder Eingeladene sind immer ausgeschlossen, auch beim Lesen und ohne Beschränkung.
+  - **Karten** über `/integration/ext/…` folgen für Plugins derselben Regel, beim Anlegen und beim Ändern (`cf_plugin_service_owner`), sonst `422 invalid_owner`. Dienstkonten ohne Plugin bleiben, wie sie sind.
+  - Was der Dienst **liest** (`events:read`, `members:read`, Webhooks), begrenzt die Freigabe nicht: Es gilt im Rahmen seiner Rechte vereinsweit, private Gruppen ausgenommen. Die Verwaltung sagt das bei der Freigabe (1a).
+  - `groups` in `GET /integration/plugin`, `Plugin.group_ids` und `group_ids` in `GET /plugins` bedeuten dasselbe: `null` unbeschränkt, `[]` nirgends, archivierte und private zählen nicht.
   - Fehler: `403 forbidden`, wenn die Person den Besitzer sieht, sonst `422 invalid_owner`; ein privater klingt immer wie ein unbekannter.
   - Gemeinsame Fälle: `server/tests/plugin_records/owners.json` (`create`, `read`), geprüft gegen `cf_plugin_may` und das Referenzmodell.
 - **Kennungen nur mit Zustimmung** (`plugin_consent`, `identity`); sonst steht `null` da, in `author`, `owner.id`, `data` und im Webhook bei `person`.
   - Ausnahme: Wer selbst ein Formular der App abschickt (`ids=member` oder `ext.submit`, gespeichert als `from_form`), nennt damit **sich** dem Dienst und dem Webhook dieses
     Plugins, niemanden sonst. Die App sagt am Formular, an welches Plugin die Angaben gehen (1b).
-  - Die Brücke bekommt auch dann keine Kennung ohne Zustimmung. `mine` stimmt immer. **Sie benutzt nie `ids=member` und nie `ext.submit`**, auch nicht offline: Beides
+  - Die Brücke bekommt auch dann keine Kennung ohne Zustimmung. `mine` ist dann `null` (nächster Punkt). **Sie benutzt nie `ids=member` und nie `ext.submit`**, auch nicht offline: Beides
     gilt als Formular der App.
+  - **Seite ohne Zustimmung erkennt nichts Eigenes.** Seite heißt: Brücke und Plugin-Sitzung, also jeder Aufruf ohne `ids=member`. Grund: Der Dienst kann zu einem Datensatz die Kennung haben (aus einem
+    Formular oder weil er ihn selbst an die Person gehängt hat). Sagte die Seite „der gehört mir“, wüsste er, wer vor ihr sitzt, auch nach Widerruf und `forget_me`. Ohne gültige Zustimmung `identity` gilt deshalb:
+    - `mine` ist überall `null`, auch in der Antwort auf das Anlegen.
+    - Das Recht `author` und „hängt an mir“ (`viewers` an einer Person) zählen nur beim **Anlegen**. Lesen, Ändern und Löschen antworten bei Eigenem genau wie bei Fremdem; was nur deshalb sichtbar wäre,
+      fehlt in Listen, auch in `next_cursor`. Über eine Rolle, `viewers` an Verein, Gruppe und Termin oder `editors` geht alles weiter.
+    - **`403 consent_required`** (`missing: ["identity"]`) statt einer leeren Liste: beim Filter `mine`, bei `{type: "member"}` ohne `id` („ich selbst“) als Filter oder als Besitzer im `PUT`, und beim Lesen
+      (Liste und einzeln) von Sammlungen, die die Person nur als sie selbst lesen dürfte. Das hängt an Sammlung und Rolle, nie daran, ob es Datensätze gibt.
+    - **Wiederholtes `POST`** mit vorhandener `id` ist für alle `409 record_id_taken`, auch bei gleichem Inhalt. Bei einer selbst erzeugten UUIDv7 heißt das für die Seite: Der erste Versuch ist angekommen.
+    - Bausteine der App brauchen keine Zustimmung: Sie setzen `ids=member`, auch beim `DELETE`. `ext.submit`, `ext.delete` und `extension_record_own` sind nicht betroffen.
+    - Durchgesetzt in der Datenbank (`cf_plugin_unnamed`, in `cf_plugin_may` und `cf_plugin_own_record`), im Referenzmodell `plugin_may(…, named=False)`. Wer `app.plugin_id` setzt, gilt als Seite, außer in `records.app_tx`.
+    - Bleibt: Die Grenze je Person (unten) kann eine Seite an `quota_exceeded` ablesen, wenn sie sie selbst ausgeschöpft hat.
   - `person` im Webhook richtet sich nach dem einzelnen Schreiben: Nach einer Änderung über die Brücke ist sie `null`, auch wenn der Datensatz aus einem Formular stammt.
   - **Kennungen, die ein Plugin schickt** (Filter, Besitzer, Personenfelder), gelten nur, solange es die Person nach diesen Regeln kennt, sonst wie eine erfundene: `422 invalid_owner` bzw.
     `unknown_person`, vor jeder Prüfung der Fassung. Seite und Brücke kennen, wer zugestimmt hat (auch die eigene Kennung nur dann; „ich selbst“ geht ohne `id`). Der Dienst kennt dazu, wer selbst
@@ -377,9 +391,9 @@ werden `rejected` mit `details.problem`.
     bei `sync: false`; `404 collection_not_found|plugin_not_found`; Modul `integrations` aus: `module_disabled`.
   - Kommt `ext.delete` vor dem `ext.submit` derselben `id` an, merkt sich der Server die `id` für diese Person 30 Tage. Ein späteres `ext.submit` legt dann nichts an und antwortet
     `{id, version: 0, deleted: true}`, ebenso nach einem gewöhnlichen Löschen. Danach schützt nur noch der Schlüssel des Commands (180 Tage).
-  - Von Personen verfasste, gelöschte Zeilen zählen 30 Tage lang in der Grenze je Plugin mit (`sync: true`). Nach 500 gelöschten (`records.MAX_REMOVED`) je Person und Plugin legt sie dort nichts Neues an
+  - Von Personen verfasste, gelöschte Zeilen zählen 30 Tage lang in der Grenze je Plugin mit (`sync: true`). Je Person und Plugin sind es höchstens 500 Einträge über alle Sammlungen, vorhandene und so mitzählende zusammen (`records.MAX_PER_PERSON`), damit niemand allein ein Plugin für alle sperrt; danach nichts Neues
     (`422 quota_exceeded`); Löschen und Ändern gehen immer.
-  - `sync: false`: `DELETE /{slug}/records/{collection}/{id}` wie bisher, ohne `ids` und ohne `version`. Eine Wiederholung ergibt `404 not_found`, für die App „gelöscht“.
+  - `sync: false`: `DELETE /{slug}/records/{collection}/{id}?ids=member`, ohne `version`. `ids=member` ist Pflicht für die App: Ohne ihn gilt der Aufruf als Plugin-Seite, und Eigenes sieht ohne Zustimmung aus wie Fremdes. Eine Wiederholung ergibt `404 not_found`, für die App „gelöscht“.
   - **`ExtensionDeleted`** nach jedem Löschen durch eine Person (Command, App, Brücke), genau einmal je Datensatz. Der Webhook trägt `record_id` und `collection`, nie den Inhalt; `person` ist, wer
     gelöscht hat, nach den Regeln von `ExtensionSubmitted`. Er steht in `ALWAYS_SENT`: Der Dienst soll seine Kopie auch löschen, wenn er ihn nicht abonniert hat, aber nur der Dienst des Plugins, dem die Sammlung gehört. Löscht der Dienst selbst oder fällt der
     Besitzer weg, kommt keiner.
@@ -390,8 +404,8 @@ werden `rejected` mit `details.problem`.
   `{type: "member"}` ohne `id`. Bei `ext.submit` bleibt `owner_id: null` „ich selbst“.
 - **Schreibsperre und Verhaltensregeln** gelten, wenn Mitglieder allgemein oder Gruppen den Datensatz sehen (`viewers`, außer an einer Person). Sehen ihn nur Rollen, darf
   auch eine gesperrte Person einreichen. App-Gesperrte nie.
-- **Ohne Leserecht** kann man anlegen und Eigenes löschen; ersetzen nur bei `sync: true` und nur Eigenes.
-- Fehler: `404 collection_not_found|not_found`, `403 forbidden|muted|rules_not_accepted`, `409 record_id_taken|version_conflict`,
+- **Ohne Leserecht** kann man anlegen und Eigenes löschen; ersetzen nur bei `sync: true` und nur Eigenes. Auf einer Plugin-Seite ohne Zustimmung geht nur das Anlegen.
+- Fehler: `404 collection_not_found|not_found`, `403 forbidden|muted|rules_not_accepted|consent_required`, `409 record_id_taken|version_conflict`,
   `422 invalid_record` (mit `issues`)`|unknown_person|invalid_owner|quota_exceeded|invalid_cursor`; `ext.submit` dazu `422 online_only`.
 - **Dienst:** `/integration/ext/…` nimmt Namen von Sammlungen nicht an (`422 use_records`).
 
@@ -495,8 +509,8 @@ werden `rejected` mit `details.problem`.
   nur in den Cookie-Zweig von `current()`, nicht in eine Middleware: Die Desktop-App kommt mit Bearer von fremdem Ursprung. Jeder
   Dienst verlangt das Plugin-Token; ohne Token ist er öffentlich, wie im ganzen Internet.
 - **Wartende Webhooks** werden vor jedem Senden neu geprüft, auch bei Wiederholungen: Die Nutzdaten entstehen beim Anlegen, danach kann die Liste eingeschränkt, eine Gruppe
-  privat oder die Zustimmung entzogen sein. Trägt die Zustellung eines Plugins `person`, baut `_process` (`_rebuild`) die Nutzdaten vor jedem Versuch aus dem Ereignis neu, außer bei `FAREWELLS`. Bei Formular und Knopf zählt, ob die Person das
-  Kennen seit dem Ereignis mit `forget_me` beendet hat. `_process` speichert, was hinausgeht, und verwirft sie (`cancelled`, `no_longer_allowed`), wenn nichts
+  privat oder die Zustimmung entzogen sein. Trägt die Zustellung eines Plugins `person`, baut `_process` (`_rebuild`) die Nutzdaten vor jedem Versuch aus dem Ereignis neu, außer bei `FAREWELLS`. Bei Formular und Knopf zählt **jede**
+  Rücknahme seit dem Ereignis: `forget_me` (`kind = actions`), `identity` entzogen, alles entzogen. Danach geht `person: null` hinaus, außer eine neue Zustimmung gilt; sonst legte der Dienst die eben gelöschte Person neu an. Ein Widerruf nur von `act` oder einem einzelnen Recht zählt nicht. `_process` speichert, was hinausgeht, und verwirft sie (`cancelled`, `no_longer_allowed`), wenn nichts
   mehr herauskommt.
 - `ALWAYS_SENT` geht auch an abgeschaltete Plugins, aber nur für Personen mit Zeile in `plugin_subject`; `ExtensionDeleted` nennt den Datensatz und kommt immer (`author` ist dort,
   wer gelöscht hat). `MemberAnonymized` und `ConsentRevoked` haben einen

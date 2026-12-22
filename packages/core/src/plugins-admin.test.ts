@@ -80,7 +80,7 @@ describe('Plugins verwalten', () => {
   it('sagt, was die Auswahl der Gruppen bewirkt', () => {
     const bound = [{ ...info('commitments:read'), groups: true }];
     const about = (owners: string[], group_ids: string[], groups_bound: boolean | null, picked: string[] = []) => pluginGroupHints(
-      { ...manifest, collections: Object.fromEntries(owners.map((owner) => [owner, { owner, read: ['viewers'], write: ['author'] }])) } as PluginManifest,
+      { ...manifest, service: undefined, collections: Object.fromEntries(owners.map((owner) => [owner, { owner, read: ['viewers'], write: ['author'] }])) } as PluginManifest,
       { ...pluginChoice(plugin, manifest), scopes: picked, group_ids, groups_bound }, bound);
     expect(about([], [], true)).toEqual({ hints: [], club: [], fixed: false, bound: true, open: false });
     expect(about([], [], false, ['commitments:read'])).toEqual({ hints: ['scopes'], club: [], fixed: true, bound: true, open: false });
@@ -98,6 +98,10 @@ describe('Plugins verwalten', () => {
     expect(about(['rudel'], ['g'], null)).toMatchObject({ bound: true, open: false });
     expect(about(['rudel'], [], null, ['commitments:read'])).toMatchObject({ bound: true, open: false });
     expect(about([], [], null)).toMatchObject({ hints: [], open: false });
+    // nur Karten: Der Dienst schreibt sie immer, also gehört die Wahl auch hier dazu
+    const cards = (groups_bound: boolean | null) => pluginGroupHints({ ...manifest, collections: {}, service: { mode: 'external' } }, { ...pluginChoice(plugin, manifest), scopes: [], group_ids: [], groups_bound }, bound);
+    expect(cards(null)).toMatchObject({ hints: ['choose'], open: true });
+    expect([cards(true).hints, cards(false).hints]).toEqual([['cards'], ['cardsAll']]);
     // eine Auswahl begrenzt das Lesen nicht, das soll niemand annehmen
     expect(about(['rudel'], ['g'], true, ['events:read']).hints).toEqual(['records', 'readAll']);
     for (const locale of ['de', 'en'] as const) {

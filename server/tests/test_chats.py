@@ -52,13 +52,15 @@ def code(r) -> str:
 
 
 def wait_dispatched(owner, aggregate: UUID, timeout: float = 15.0) -> None:
-    """Wartet, bis der laufende Worker alle Ereignisse der Unterhaltung verteilt hat (sonst zählt er später mit)."""
+    """Wartet, bis der laufende Worker alle Ereignisse der Unterhaltung verteilt hat (sonst zählt er später mit), auch
+    an die Webhooks: Jeder Consumer hat seine eigene Transaktion, `webhooks` kommt nach `notifications`."""
     deadline = time.time() + timeout
     while time.time() < deadline:
         with owner.connect() as c:
             behind = c.execute(text("""SELECT count(*) FROM domain_event e WHERE e.aggregate_id = :a AND e.seq >
-                                       coalesce((SELECT last_seq FROM event_consumer_offset
-                                                 WHERE consumer = 'notifications'), 0)"""),
+                                       (SELECT min(coalesce(o.last_seq, 0))
+                                        FROM unnest(ARRAY['notifications', 'webhooks']) n(consumer)
+                                        LEFT JOIN event_consumer_offset o USING (consumer))"""),
                                {"a": aggregate}).scalar_one()
         if not behind:
             return

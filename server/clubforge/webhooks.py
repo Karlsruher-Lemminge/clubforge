@@ -163,14 +163,16 @@ def _occurrence_event(conn: Connection, ev) -> str | None:
 
 def _who(conn: Connection, acc: Account, member_id, *, acted: object = None) -> dict:
     """Person in der Nutzlast: für ein Dienstkonto die Mitglieds-ID, für ein Plugin seine Kennung, aber nur
-    mit Zustimmung oder wenn sie das Ereignis `acted` selbst an das Plugin geschickt hat (Formular, Knopf) und das
-    Kennen seither nicht beendet hat (`records.forget_me`), sonst `null`."""
+    mit Zustimmung oder wenn sie das Ereignis `acted` selbst an das Plugin geschickt hat (Formular, Knopf) und seither
+    nichts davon zurückgenommen hat, sonst `null`. Zurückgenommen heißt `records.forget_me`, `identity` entzogen oder
+    alles entzogen: Daraufhin löscht der Dienst sie und legte sie mit einer Wiederholung sonst neu an."""
     if acc.plugin_id is None:
         return {"member_id": member_id}
     return {"person": conn.execute(
         text("""SELECT CASE WHEN cf_plugin_consent(:p, :m, 'identity', false) OR (:acted AND NOT EXISTS (
                          SELECT 1 FROM domain_event r WHERE r.type = 'ConsentRevoked' AND r.aggregate_id = :m
-                           AND r.payload->>'plugin_id' = CAST(:p AS text) AND r.payload->>'kind' = 'actions'
+                           AND r.payload->>'plugin_id' = CAST(:p AS text) AND (r.payload->>'kind' = 'actions'
+                             OR (r.payload->>'scope' IS NULL AND r.payload->>'kind' IS DISTINCT FROM 'act'))
                            AND r.seq > (SELECT seq FROM domain_event WHERE id = :e)))
                        THEN cf_plugin_subject(:p, :m, false) END"""),
         {"p": acc.plugin_id, "m": member_id, "acted": acted is not None, "e": acted and acted.id}).scalar()}

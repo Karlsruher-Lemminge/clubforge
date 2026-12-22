@@ -114,7 +114,7 @@ API_MAY_EXECUTE = {
     "cf_plugins_off()", "cf_plugin_groups(uuid)", "cf_ext_submit(uuid,text,uuid,text,uuid,jsonb,integer,boolean)",
     "cf_plugin_listed(uuid[])", "cf_plugin_owner_ok(uuid,text,uuid,boolean)", "cf_plugin_record_delete(uuid,uuid)",
     "cf_plugin_may(uuid,text,text,text,uuid,uuid)", "cf_plugin_own_record(uuid,uuid)", "cf_plugin_owners(uuid,text)",
-    "cf_plugin_roles(uuid)",
+    "cf_plugin_roles(uuid)", "cf_plugin_service_owner(uuid,text,uuid)", "cf_plugin_unnamed(uuid)",
     "cf_plugin_subjects(uuid,uuid[],uuid[])", "cf_plugin_usage(uuid,boolean,text,uuid)",
 }
 # Der Worker braucht mindestens diese (Zustellung, Glocke, Ablauf von Nachrichten, Terminvorschau)

@@ -1166,6 +1166,8 @@
       "records": "The plugin's records can only be created and changed for the selected {groups} and their {events}, and about oneself only as a member of one of them or with a role of the plugin. With a selection, {events} for the whole club work too. Existing records can still be read and deleted.",
       "recordsAll": "The plugin may add and change records in the whole club.",
       "recordsNone": "Without a selection, records cannot be added or changed anywhere.",
+      "cards": "The service shows cards and other blocks only for the selected {groups}, their {events} and members and, if there is a selection, on {events} for the whole club, never on the club itself. Without a selection nowhere.",
+      "cardsAll": "The service may show cards and other blocks in the whole club.",
       "clubWarn": "With the restriction, nobody can add anything for the whole club any more: {names}.",
       "clubOff": "This way nobody can enter anything for the whole club: {names}.",
       "readAll": "The selection limits where the plugin creates or changes something, whose responses it reads and which chats. Everything else you allow it to read, such as {events} and members, it sees across the whole club. It never sees private {groups} or {events} only for them."

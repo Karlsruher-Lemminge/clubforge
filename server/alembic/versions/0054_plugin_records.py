@@ -154,6 +154,28 @@ CREATE FUNCTION cf_plugin_roles(p_plugin uuid) RETURNS text[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$ SELECT cf_plugin_member_roles(p_plugin, cf_member()) $$;
 
+-- Darf der Dienst an diesen Besitzer etwas hängen, ob Datensatz oder Karte (`/integration/ext/…`)? Bei einer Person
+-- zählt ihre Mitgliedschaft in einer freigegebenen Gruppe.
+CREATE FUNCTION cf_plugin_service_owner(p_plugin uuid, p_type text, p_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT cf_plugin_owner_ok(p_plugin, p_type, p_id, true)
+    AND (p_type <> 'member' OR cf_plugin_groups(p_plugin) IS NULL OR EXISTS (
+      SELECT 1 FROM rudel_membership WHERE member_id = p_id AND rudel_id = ANY (cf_plugin_groups(p_plugin))))
+$$;
+
+-- Handelt eine Plugin-Seite für jemanden, der ihr nicht gesagt hat, wer er ist? Dann darf keine Antwort verraten, was
+-- von dieser Person stammt oder an ihr hängt: Der Dienst kann die Kennung zu einem Datensatz aus einem Formular haben
+-- und erkannte sie daran wieder. Bausteine der App geben sich mit `app.plugin_view` zu erkennen (`records.app_tx`);
+-- wer das vergisst, gilt als Seite.
+CREATE FUNCTION cf_plugin_unnamed(p_plugin uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT cf_plugin() IS NOT NULL AND cf_member() IS NOT NULL
+    AND coalesce(current_setting('app.plugin_view', true), '') <> 'app'
+    AND NOT cf_plugin_consent(p_plugin, cf_member(), 'identity', false)
+$$;
+
 CREATE FUNCTION cf_plugin_may(p_plugin uuid, p_collection text, p_right text, p_owner_type text, p_owner_id uuid,
                               p_author uuid) RETURNS boolean
 -- COST: teuer je Zeile; eine Liste mit LIMIT soll dem Index folgen und früh aufhören
@@ -165,6 +187,7 @@ DECLARE
   -- Zeile für Zeile aufgerufen: Was die Sammlung nicht nennt, wird nicht nachgeschlagen
   by_role boolean := false;
   bound boolean := p_right IN ('write', 'create'); allowed uuid[];
+  unnamed boolean := false;  -- Seite ohne Zustimmung: weder `author` noch „hängt an mir“ zählt, außer beim Anlegen
 BEGIN
   SELECT v.manifest->'collections'->p_collection, p.account_id INTO c, account
   FROM plugin p JOIN plugin_version v ON v.id = p.active_version WHERE p.id = p_plugin AND p.status = 'enabled';
@@ -175,9 +198,8 @@ BEGIN
   END IF;
   IF cf_integration() IS NOT NULL THEN  -- der Dienst; ein Kontext mit beidem gilt nie als Person
     RETURN account = cf_integration() AND rights ? 'plugin' AND cf_integration_owner_ok(p_owner_type, p_owner_id)
-      AND cf_plugin_owner_ok(p_plugin, p_owner_type, p_owner_id, bound)
-      AND (NOT bound OR p_owner_type <> 'member' OR cf_plugin_groups(p_plugin) IS NULL OR EXISTS (
-        SELECT 1 FROM rudel_membership WHERE member_id = p_owner_id AND rudel_id = ANY (cf_plugin_groups(p_plugin))));
+      AND CASE WHEN bound THEN cf_plugin_service_owner(p_plugin, p_owner_type, p_owner_id)
+               ELSE cf_plugin_owner_ok(p_plugin, p_owner_type, p_owner_id, false) END;
   END IF;
   SELECT is_club_admin INTO admin FROM member WHERE id = me AND status = 'active' AND app_blocked_at IS NULL;
   IF NOT FOUND THEN
@@ -187,14 +209,20 @@ BEGIN
     by_role := EXISTS (SELECT 1 FROM unnest(cf_plugin_member_roles(p_plugin, me)) r WHERE rights ? ('role:' || r));
   END IF;
 
+  IF p_right <> 'create' AND (p_author = me OR p_owner_id = me OR p_owner_id IS NULL) THEN
+    unnamed := cf_plugin_unnamed(p_plugin);
+  END IF;
   IF p_owner_id IS NULL AND p_owner_type <> 'club' THEN
+    IF unnamed AND p_right = 'read' THEN
+      RETURN by_role OR rights ? 'editors' OR (rights ? 'viewers' AND p_owner_type <> 'member');
+    END IF;
     RETURN by_role OR rights ?| ARRAY['author', 'viewers', 'editors'];
   END IF;
 
   IF NOT cf_plugin_owner_ok(p_plugin, p_owner_type, p_owner_id, bound) THEN
     RETURN false;
   END IF;
-  IF p_right = 'delete' AND p_author IS NOT DISTINCT FROM me THEN
+  IF p_right = 'delete' AND p_author IS NOT DISTINCT FROM me AND NOT unnamed THEN
     RETURN true;
   END IF;
   -- `viewer` wie die Zielgruppe von extension_record, `editor` wie events.can_edit_*
@@ -212,7 +240,7 @@ BEGIN
           RETURN false;
         END IF;
       END IF;
-      viewer := p_owner_id = me;
+      viewer := p_owner_id = me AND NOT unnamed;
     WHEN 'rudel' THEN
       IF p_right = 'create' AND EXISTS (SELECT 1 FROM rudel WHERE id = p_owner_id AND archived_at IS NOT NULL) THEN
         RETURN false;
@@ -240,7 +268,7 @@ BEGIN
 
   RETURN by_role OR editor OR (rights ? 'viewers' AND viewer)
     -- an einer anderen Person hängt niemand etwas an, nur weil die Sammlung `author` schreiben lässt
-    OR (rights ? 'author' AND p_author IS NOT DISTINCT FROM me
+    OR (rights ? 'author' AND p_author IS NOT DISTINCT FROM me AND NOT unnamed
         AND (p_right = 'read' OR p_owner_type <> 'member' OR viewer) AND (p_right <> 'create' OR viewer));
 END
 $$;
@@ -337,7 +365,8 @@ BEGIN
 END
 $$;
 
--- Eigener Datensatz (als Person oder als Dienst des Plugins), auch ohne Leserecht
+-- Eigener Datensatz (als Person oder als Dienst des Plugins), auch ohne Leserecht, aber nie für eine Seite ohne
+-- Zustimmung
 CREATE FUNCTION cf_plugin_own_record(p_plugin uuid, p_id uuid)
 RETURNS TABLE (collection text, owner_type text, owner_id uuid, author_id uuid, data jsonb, version integer,
                from_form boolean, created_at timestamptz, updated_at timestamptz)
@@ -354,7 +383,8 @@ $$
     FROM extension_record WHERE id = p_id AND key = p_id::text AND deleted_at IS NULL
   ) r ON r.plugin_id = p.id OR r.namespace = p.slug
   WHERE p.id = p_plugin AND CASE WHEN cf_integration() IS NOT NULL
-    THEN p.account_id = cf_integration() AND r.author_id IS NULL ELSE r.author_id = cf_member() END
+    THEN p.account_id = cf_integration() AND r.author_id IS NULL
+    ELSE r.author_id = cf_member() AND NOT cf_plugin_unnamed(p.id) END
 $$;
 
 -- Besitzer, deren Datensätze die Person (oder der Dienst) alle lesen darf. Die Policy prüft Zeile für Zeile; eine Liste
@@ -368,24 +398,28 @@ $$
   SELECT o.owner_id FROM o WHERE cf_plugin_may(p_plugin, p_collection, 'read', o.owner_type, o.owner_id, NULL)
 $$;
 
--- Verbrauch eines Plugins für die Grenzen, je Tabelle; `at_owner` nur bei `sync: true`
+-- Verbrauch eines Plugins für die Grenzen, je Tabelle; `at_owner` nur bei `sync: true`. `by_person`: was die handelnde
+-- Person in beiden Tabellen verfasst hat, gelöschte synchronisierte 30 Tage lang mit
 CREATE FUNCTION cf_plugin_usage(p_plugin uuid, p_sync boolean, p_owner_type text, p_owner_id uuid, OUT records bigint,
-                                OUT bytes bigint, OUT at_owner bigint, OUT removed bigint)
+                                OUT bytes bigint, OUT at_owner bigint, OUT by_person bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
   IF p_sync THEN
     SELECT count(*), coalesce(sum(length(x.data::text)), 0),
            count(*) FILTER (WHERE x.owner_type = p_owner_type AND x.owner_id IS NOT DISTINCT FROM p_owner_id
-                                  AND x.deleted_at IS NULL),
-           count(*) FILTER (WHERE x.deleted_at IS NOT NULL AND x.author_id = cf_member())
-      INTO records, bytes, at_owner, removed
+                                  AND x.deleted_at IS NULL)
+      INTO records, bytes, at_owner
     FROM extension_record x JOIN plugin p ON p.slug = x.namespace WHERE p.id = p_plugin
       AND (x.deleted_at IS NULL OR (x.author_id IS NOT NULL AND x.deleted_at > now() - interval '30 days'));
   ELSE
-    SELECT count(*), coalesce(sum(r.bytes), 0), 0, 0 INTO records, bytes, at_owner, removed
+    SELECT count(*), coalesce(sum(r.bytes), 0), 0 INTO records, bytes, at_owner
     FROM plugin_record r WHERE r.plugin_id = p_plugin;
   END IF;
+  by_person := (SELECT count(*) FROM plugin_record WHERE plugin_id = p_plugin AND author_id = cf_member())
+    + (SELECT count(*) FROM extension_record x JOIN plugin p ON p.slug = x.namespace
+       WHERE p.id = p_plugin AND x.author_id = cf_member()
+         AND (x.deleted_at IS NULL OR x.deleted_at > now() - interval '30 days'));
 END
 $$;
 
@@ -537,6 +571,7 @@ API = ["cf_plugin_groups(uuid)",
        "cf_plugin_usage(uuid, boolean, text, uuid)",
        "cf_plugin_subjects(uuid, uuid[], uuid[])", "cf_plugin_listed(uuid[])",
        "cf_plugin_owners(uuid, text)", "cf_plugin_owner_ok(uuid, text, uuid, boolean)",
+       "cf_plugin_service_owner(uuid, text, uuid)", "cf_plugin_unnamed(uuid)",
        "cf_ext_gone(uuid, text, uuid)", "cf_ext_forget(uuid, text, uuid)",
        "cf_plugin_known_member(uuid, uuid)", "cf_plugin_synced(uuid)",
        "cf_plugin_acted(uuid)", "cf_plugin_forget_me(uuid)"]

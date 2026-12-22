@@ -484,9 +484,10 @@ def _set_bound(conn: Connection, plugin: UUID, body: ApproveIn | PatchIn, scopes
 
 
 def _check_choice(body: ApproveIn, m: Manifest) -> None:
-    """Erste Freigabe: ganzer Verein oder nur ausgewählte Gruppen sagt der Admin selbst, sobald es etwas ausmacht. Eine
+    """Erste Freigabe: ganzer Verein oder nur ausgewählte Gruppen sagt der Admin selbst, sobald es etwas ausmacht: bei
+    Rechten mit Freigabe, Sammlungen und jedem Dienst, denn der darf Karten schreiben (`ext:write:<ns>`). Eine
     Auswahl allein reicht nicht, und nach dem Entfernen lebt die alte Freigabe nicht wieder auf."""
-    if body.groups_bound is None and (m.collections or any(SCOPES[s].groups for s in body.scopes)):
+    if body.groups_bound is None and (m.collections or m.service or any(SCOPES[s].groups for s in body.scopes)):
         raise Problem(422, "restriction_choice", say_group(
             "detail.plugin_restriction_choice",
             "Bitte wählen: Das Plugin darf im ganzen Verein etwas anlegen und ändern oder nur für ausgewählte {other}"))
