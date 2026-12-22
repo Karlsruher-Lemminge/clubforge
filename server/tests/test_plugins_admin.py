@@ -29,7 +29,7 @@ from clubforge.plugins.scopes import ALWAYS_SENT
 from .conftest import PERSONAS, token_for
 from .test_chats import wait_dispatched
 from .test_delivery import Receiver
-from .test_integrations import LATER, admin, api, deliveries, enqueue, fake_event, go, one, set_modules
+from .test_integrations import LATER, admin, api, deliveries, enqueue, fake_event, go, one, set_modules, stored_event
 from .test_plugins_registry import example, remove_all
 from .test_privacy import make_member
 
@@ -662,7 +662,7 @@ def test_mitgliedschaft_nennt_nur_mit_zustimmung(client, owner, slug, receiver, 
     pid, mia = one(owner, "SELECT id FROM plugin WHERE slug = :s", s=slug)[0], known(owner, slug, MIA)
 
     def sent():
-        e = fake_event(kind, SCHWIMMEN, {"member_id": str(MIA)})
+        e = stored_event(owner, kind, SCHWIMMEN, {"member_id": str(MIA)})
         enqueue(owner, e)
         return next(d for d in deliveries(owner, sid) if d.event_id == e.id)
 
@@ -702,6 +702,24 @@ def test_austritt_erreicht_auch_abgeschaltete_plugins(client, owner, slug, recei
     assert [(d.event_type, d.payload["data"]) for d in rows] == [("MemberDeactivated", {"person": person})]
     assert go(receiver, rows[0].id) == 1
     assert deliveries(owner, sid)[0].status == "sent"
+
+
+@pytest.mark.parametrize("kind", ["MemberDeactivated", "MemberAnonymized", "ConsentRevoked"])
+def test_abschied_vergibt_keine_kennung(client, owner, slug, receiver, kind):
+    """Diese drei nennen eine Kennung auch ohne Zustimmung, auch im zweiten Versuch, aber nur eine schon vergebene."""
+    install(client, calendar(slug))
+    sid, _ = point_to(owner, slug, receiver, 200)
+    pid = one(owner, "SELECT id FROM plugin WHERE slug = :s", s=slug)[0]
+    payload = {"plugin_id": str(pid), "member_id": str(MIA), "kind": None, "scope": None}
+    enqueue(owner, fake_event(kind, MIA, payload))
+    assert deliveries(owner, sid) == []
+    assert one(owner, "SELECT count(*) FROM plugin_subject WHERE plugin_id = :p", p=pid)[0] == 0
+    mia = known(owner, slug, MIA)
+    enqueue(owner, fake_event(kind, MIA, payload))
+    (d,) = deliveries(owner, sid)
+    assert go(receiver, d.id) == 1
+    (body,) = [json.loads(b) for path, _, b in receiver.got if path.endswith(slug)]
+    assert body["data"]["person"] == mia and str(MIA) not in json.dumps(body)
 
 
 def test_zustimmung_entzogen_nur_an_das_eine_plugin(client, owner, slug):

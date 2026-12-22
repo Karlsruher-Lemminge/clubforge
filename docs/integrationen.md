@@ -209,7 +209,7 @@ Termine).
 
 **Dienste von Plugins** bekommen statt der Mitglieds-ID eine Kennung `person`, die nur für dieses Plugin gilt
 (`RudelMember…`, `ExtensionAction`), und nur mit Zustimmung der Person oder wenn sie das Ereignis selbst an das Plugin
-geschickt hat (Formular, Knopf); sonst `null`. Zu Zusagen bekommen sie nur die Zählung. Diese Ereignisse kommen bei ihnen dazu, immer und ohne eigenes Recht:
+geschickt hat (Formular, Knopf); sonst `null`. Das prüft clubforge vor jedem Versuch neu. Zu Zusagen bekommen sie nur die Zählung. Diese Ereignisse kommen bei ihnen dazu, immer und ohne eigenes Recht:
 
 | Typ | `data` | Pflicht des Dienstes |
 |---|---|---|

@@ -63,6 +63,8 @@ ALTER TABLE extension_record
   ADD COLUMN from_form boolean NOT NULL DEFAULT false,
   ADD COLUMN names_sender boolean NOT NULL DEFAULT false;
 ALTER TABLE plugin_subject ADD COLUMN acted_at timestamptz;
+-- `webhooks._who`: Hat die Person das Kennen seit diesem Ereignis beendet?
+CREATE INDEX domain_event_consent ON domain_event (aggregate_id, seq) WHERE type = 'ConsentRevoked';
 CREATE INDEX ON extension_record (author_id) WHERE author_id IS NOT NULL;
 
 CREATE TABLE extension_record_own (
@@ -419,7 +421,12 @@ BEGIN
   WHERE plugin_id = p_plugin AND member_id = cf_member() AND acted_at IS NOT NULL;
   pressed := FOUND;
   UPDATE plugin_record SET from_form = false WHERE plugin_id = p_plugin AND author_id = cf_member() AND from_form;
-  RETURN pressed OR FOUND;
+  -- eine gelöschte Eingabe hinterlässt nur die Zustellung, die noch wartet
+  RETURN pressed OR FOUND OR EXISTS (
+    SELECT 1 FROM plugin p JOIN plugin_subject s ON s.plugin_id = p.id
+    JOIN webhook_delivery d ON d.account_id = p.account_id
+    WHERE p.id = p_plugin AND s.member_id = cf_member() AND d.status = 'pending' AND d.event_type LIKE 'Extension%'
+      AND d.payload->'data'->>'person' = s.subject::text);
 END
 $$;
 
@@ -551,7 +558,7 @@ def downgrade() -> None:
     op.execute("""DROP TRIGGER extension_record_own ON extension_record;
                   DROP TRIGGER extension_names_sender ON extension_record; DROP TRIGGER plugin_names_sender ON plugin;
                   DROP TRIGGER plugin_consent_gone ON plugin_consent""")
-    op.execute("ALTER TABLE plugin_subject DROP COLUMN acted_at")
+    op.execute("DROP INDEX domain_event_consent; ALTER TABLE plugin_subject DROP COLUMN acted_at")
     op.execute("DROP TABLE plugin_record, extension_record_own")
     op.execute("""DROP TRIGGER event_plugin_records ON event; DROP TRIGGER event_plugin_records_gone ON event;
                   DROP TRIGGER occurrence_plugin_records ON occurrence; DROP TRIGGER rudel_plugin_records ON rudel""")

@@ -24,6 +24,7 @@ from .test_integrations import (  # noqa: F401
     go,
     one,
     receiver,
+    stored_event,
     wait_webhooks_consumed,
 )
 from .test_plugin_records_db import coll, consent, manifest
@@ -544,6 +545,44 @@ def test_webhook_nennt_bis_zum_widerruf(owner, slug, plugin, kind):  # noqa: F81
     assert named() is None
 
 
+@pytest.mark.parametrize("how", ["ExtensionSubmitted", "ExtensionDeleted", "ExtensionAction", "bruecke"])
+def test_wartende_zustellung_ohne_kennung(owner, slug, plugin, receiver, how):  # noqa: F811
+    """Vor jedem Versuch neu: Nach dem Widerruf bzw. `forget_me` geht hinaus, was heute noch erlaubt ist."""
+    pid, aid, _ = plugin
+    kind, sid = "ExtensionSubmitted" if how == "bruecke" else how, uuid7()
+    mia = person(owner, pid, MIA)
+    if how == "bruecke":
+        consent(owner, pid, MIA)
+    else:
+        execute(owner, "UPDATE plugin_subject SET acted_at = now() WHERE plugin_id = :p", p=pid)
+
+    def end() -> None:
+        if how == "bruecke":
+            return revoke(owner, pid, MIA)
+        with db.tx(MIA) as c:
+            assert records.forget_me(c, pid) is True
+
+    payload = {"account_id": str(aid), "namespace": slug, "type": "ui.card", "key": "k", "owner_type": "member",
+               "owner_id": str(MIA), "action": "los", "member_id": str(MIA)} if kind == "ExtensionAction" else \
+        {"plugin_id": str(pid), "collection": "beleg", "record_id": str(uuid7()), "author": str(MIA),
+         "from_form": how != "bruecke"}
+    e = stored_event(owner, kind, uuid7(), payload)
+    execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
+                      VALUES (:i, :a, :u, :s, :t)""", i=sid, a=aid, s=integrations.webhooks.encrypt("x"), t=[kind],
+            u=f"http://127.0.0.1:{receiver.port}/s/500/{sid}")
+    enqueue(owner, e)
+    (d,) = deliveries(owner, sid)
+    assert go(receiver, d.id) == 1  # erster Versuch scheitert beim Dienst
+    end()
+    (d,) = deliveries(owner, sid)
+    assert d.status == "pending" and go(receiver, d.id, now=d.not_before) == 1
+    sent = [json.loads(b)["data"] for path, _, b in receiver.got if path.endswith(str(sid))]
+    assert [x["person"] for x in sent] == [mia, None]
+    if kind == "ExtensionAction":
+        assert [x["owner_id"] for x in sent] == [mia, None]
+    assert deliveries(owner, sid)[0].payload["data"]["person"] is None
+
+
 def test_geloeschte_zaehlen_mit(client, owner, slug, plugin, as_api, monkeypatch):  # noqa: F811
     """Anlegen und Löschen im Wechsel oder Löschen erfundener IDs häuft nichts unbegrenzt an."""
     pid = plugin[0]
@@ -759,9 +798,9 @@ def test_kein_leseweg_des_plugins_verraet_mitglieds_ids(client, owner, slug, plu
                       VALUES (:i, :a, :u, :s, :t)""", i=sid, a=aid, u=f"http://127.0.0.1:{receiver.port}/s/200/x",
             s=integrations.webhooks.encrypt("x"), t=["ExtensionSubmitted", "ExtensionAction"])
     card_id = UUID(seen["karte"].json()["id"])
-    events = [fake_event("ExtensionSubmitted", UUID(r["id"]), {
+    events = [stored_event(owner, "ExtensionSubmitted", UUID(r["id"]), {
         "plugin_id": str(pid), "collection": r["collection"], "record_id": r["id"], "author": str(MIA)}) for r in rows]
-    events.append(fake_event("ExtensionAction", card_id, {
+    events.append(stored_event(owner, "ExtensionAction", card_id, {
         "account_id": str(aid), "namespace": slug, "type": "karte", "key": "k", "owner_type": "member",
         "owner_id": str(MIA), "action": "los", "member_id": str(MIA)}))
     for e in events:

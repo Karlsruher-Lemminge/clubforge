@@ -362,7 +362,7 @@ werden `rejected` mit `details.problem`.
     bei `sync: false`; `404 collection_not_found|plugin_not_found`; Modul `integrations` aus: `module_disabled`.
   - Kommt `ext.delete` vor dem `ext.submit` derselben `id` an, merkt sich der Server die `id` für diese Person 30 Tage. Ein späteres `ext.submit` legt dann nichts an und antwortet
     `{id, version: 0, deleted: true}`, ebenso nach einem gewöhnlichen Löschen. Danach schützt nur noch der Schlüssel des Commands (180 Tage).
-  - Von Personen verfasste, gelöschte Zeilen zählen 30 Tage lang in der Grenze je Plugin mit (`sync: true`). Nach 500 gelöschten je Person und Plugin legt sie dort nichts Neues an
+  - Von Personen verfasste, gelöschte Zeilen zählen 30 Tage lang in der Grenze je Plugin mit (`sync: true`). Nach 500 gelöschten (`records.MAX_REMOVED`) je Person und Plugin legt sie dort nichts Neues an
     (`422 quota_exceeded`); Löschen und Ändern gehen immer.
   - `sync: false`: `DELETE /{slug}/records/{collection}/{id}` wie bisher, ohne `ids` und ohne `version`. Eine Wiederholung ergibt `404 not_found`, für die App „gelöscht“.
   - **`ExtensionDeleted`** nach jedem Löschen durch eine Person (Command, App, Brücke), genau einmal je Datensatz. Der Webhook trägt `record_id` und `collection`, nie den Inhalt; `person` ist, wer
@@ -435,8 +435,9 @@ werden `rejected` mit `details.problem`.
   `PluginUninstalled` (1a), `BotMentioned` (3d), `MemberDeactivated`, `MemberAnonymized` (1a, emittiert von Mitgliederabgleich und `lifecycle`), `ConsentRevoked {plugin_id, member_id, kind, scope}` (1d,
   Auslöser ist der Widerruf unter **Profil › Plugins**; der Webhook trägt `person`, `kind` und `scope`).
 - **Nutzdaten der Webhooks** eines Plugins nennen Personen als `person` (Kennung), nie als `member_id`, und nur mit gültiger Zustimmung oder wenn sie
-  das Ereignis selbst an das Plugin geschickt hat (Formular, Knopf); sonst `person: null`. `MemberDeactivated`, `MemberAnonymized` und `ConsentRevoked` nennen eine schon vergebene Kennung auch danach, sonst könnte der
-  Dienst nichts löschen. Dienstkonten ohne Manifest behalten `member_id`.
+  das Ereignis selbst an das Plugin geschickt hat (Formular, Knopf); sonst `person: null`. `MemberDeactivated`, `MemberAnonymized` und `ConsentRevoked` sind die **Ausnahme** (`webhooks.FAREWELLS`): Sie
+  nennen eine für dieses Plugin schon vergebene Kennung auch ohne Zustimmung, denn sonst wüsste der Dienst nicht, wen er löschen oder nicht mehr benutzen soll. Sie vergeben nie eine neue; ohne vergebene
+  Kennung geht an dieses Plugin nichts. Dienstkonten ohne Manifest behalten `member_id`.
   `CommitmentChanged` nennt `person` und `status` bei Plugins mit Manifest nur mit `commitments:read` und nach den Regeln aus § 8.1, sonst nur Zahlen (2a).
   `webhooks.Account` bekommt dafür `plugin_id: UUID | None`.
 - `OccurrenceChanged` kommt auch, wenn die Teilnehmerliste eines Termins nachträglich eingeschränkt oder wieder geöffnet wird (2a).
@@ -447,7 +448,8 @@ werden `rejected` mit `details.problem`.
   nur in den Cookie-Zweig von `current()`, nicht in eine Middleware: Die Desktop-App kommt mit Bearer von fremdem Ursprung. Jeder
   Dienst verlangt das Plugin-Token; ohne Token ist er öffentlich, wie im ganzen Internet.
 - **Wartende Webhooks** werden vor jedem Senden neu geprüft, auch bei Wiederholungen: Die Nutzdaten entstehen beim Anlegen, danach kann die Liste eingeschränkt, eine Gruppe
-  privat oder die Zustimmung entzogen sein. Trägt die Zustellung `person`, baut `_process` die Nutzdaten neu und verwirft sie (`cancelled`, `no_longer_allowed`), wenn nichts
+  privat oder die Zustimmung entzogen sein. Trägt die Zustellung eines Plugins `person`, baut `_process` (`_rebuild`) die Nutzdaten vor jedem Versuch aus dem Ereignis neu, außer bei `FAREWELLS`. Bei Formular und Knopf zählt, ob die Person das
+  Kennen seit dem Ereignis mit `forget_me` beendet hat. `_process` speichert, was hinausgeht, und verwirft sie (`cancelled`, `no_longer_allowed`), wenn nichts
   mehr herauskommt.
 - `ALWAYS_SENT` geht auch an abgeschaltete Plugins, aber nur für Personen mit Zeile in `plugin_subject`; `ExtensionDeleted` nennt den Datensatz und kommt immer (`author` ist dort,
   wer gelöscht hat). `MemberAnonymized` und `ConsentRevoked` haben einen

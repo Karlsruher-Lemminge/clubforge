@@ -439,6 +439,17 @@ def fake_event(type_: str, aggregate_id: UUID, payload: dict) -> SimpleNamespace
                            payload=payload)
 
 
+def stored_event(owner, type_: str, aggregate_id: UUID, payload: dict) -> SimpleNamespace:
+    """Wie `fake_event`, aber in der Tabelle, weil Zustellungen an Plugins vor dem Senden neu gebaut werden. `txid` 0:
+    Der laufende Worker hält es für längst verarbeitet."""
+    ev = fake_event(type_, aggregate_id, payload)
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO domain_event (id, txid, type, aggregate_type, aggregate_id, payload)
+                          VALUES (:i, '0'::xid8, :t, 'x', :a, CAST(:p AS jsonb))"""),
+                  {"i": ev.id, "t": type_, "a": aggregate_id, "p": json.dumps(payload)})
+    return ev
+
+
 def enqueue(owner, ev) -> None:
     with owner.begin() as c:
         webhooks.consume(c, ev)
