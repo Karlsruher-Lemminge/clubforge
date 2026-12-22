@@ -5,6 +5,7 @@ nicht neu anlegt, bleibt ein HMAC ihrer externen ID, ohne externe ID einer je Ad
 daraus niemand erkennen; `key_id` zeigt, mit welchem Schlüssel ein Eintrag entstand (nach einem Wechsel ist er unlesbar
 und verfällt nicht still, siehe `member_sync.plan`). App- und Schreibsperren stehen verschlüsselt am Eintrag, damit
 Löschen und Zurückkommen sie nicht abwäscht: Im Klartext führten Zeiten und Gründe über das Audit-Log zur Person.
+Zeiten sind auf den Tag gerundet (Ende aufgerundet), damit sie nach dem Zurückholen nicht zur alten Kennung führen.
 """
 
 import hashlib
@@ -79,12 +80,15 @@ def create(conn: Connection, member_id: UUID, external_id: str | None) -> bool:
         text("SELECT email_normalized FROM member_email WHERE member_id = :m"), {"m": member_id}).scalars().all()
     if not external_id and not mails:
         return False
-    m = conn.execute(text("SELECT app_blocked_at::text, app_blocked_reason FROM member WHERE id = :m"),
+    m = conn.execute(text("""SELECT date_trunc('day', app_blocked_at)::text AS app_blocked_at, app_blocked_reason
+                              FROM member WHERE id = :m"""),
                      {"m": member_id}).one()
     sanctions = conn.execute(text("""
-        SELECT coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'rudel_id', rudel_id, 'until', until,
+        SELECT coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'rudel_id', rudel_id,
+                                                     'until', date_trunc('day', until) + interval '1 day',
                                                      'reason', reason, 'created_by', created_by,
-                                                     'created_at', created_at) ORDER BY created_at), '[]')
+                                                     'created_at', date_trunc('day', created_at))
+                                  ORDER BY created_at), '[]')
         FROM member_sanction WHERE member_id = :m AND kind IN ('mute', 'block') AND lifted_at IS NULL
           AND (until IS NULL OR until > now())"""), {"m": member_id}).scalar_one()
     conn.execute(text("""INSERT INTO app_account_block (id, key_id, ext_hash, mail_hashes, sealed)
