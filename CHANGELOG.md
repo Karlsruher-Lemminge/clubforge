@@ -26,11 +26,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Mitteilungen werden je Gerät wiederholt:** Scheitert die Zustellung an ein Gerät, bekommen die anderen sie nicht
   doppelt. Eine Wiederholung entfällt, wenn die Nachricht inzwischen gelesen ist oder eine neuere sie ersetzt hat.
 - **Sitzung im Browser:** Das Cookie heißt jetzt `__Host-cf_session`. Bestehende Anmeldungen bleiben. Wer von 0.8 auf 0.7
-  zurückgeht, muss sich im Browser neu anmelden und verliert dort noch nicht gesendete Änderungen.
-- **Anmeldung:** Der Link per Mail lässt sich nicht abschalten, solange Google oder Microsoft aktiv ist.
+  zurückgeht, muss sich im Browser neu anmelden und verliert dort noch nicht gesendete Änderungen;
+  `update.sh --rollback` warnt davor.
+- **Anmeldung:** Der Link per Mail lässt sich nicht abschalten, solange Google oder Microsoft aktiv ist. Die
+  Verwaltung warnt, wenn einer davon aktiv ist, der Server aber keine Mails verschickt.
 - **Datenschutz bei Push:** Push-Dienste erkennen nicht mehr, welche Geräte zur selben Unterhaltung gehören.
 
 ### Behoben
+- **Anmeldewege:** Gleichzeitige Änderungen in der Verwaltung können nicht mehr dazu führen, dass der Link per Mail oder
+  jeder Anmeldeweg fehlt.
 - **Anmeldewege löschen:** Beim Lösen einer Verknüpfung im Profil und beim Löschen eines Anmeldewegs in der Verwaltung
   zeigt die App keinen Fehler mehr, obwohl es geklappt hat.
 - **Links:** Adressen mit Klammern (z. B. `…/Lauf_(Sport)`) werden in Neuigkeiten und Terminen nicht mehr abgeschnitten.
