@@ -13,7 +13,7 @@ test('Farbschema: Start dunkel für alle, eigene Wahl „Hell“ geht vor', asyn
   const a = await openApp(browser, 'ada');
   const b = await openApp(browser, 'mia');
   try {
-    await viaClub(a.page, 'profile-admin-open');
+    await viaClub(a.page, 'club-admin');
     await a.page.getByTestId('admin-verein').click();
     await a.page.getByTestId('brand-scheme-choice').click();
     await a.page.getByTestId('brand-scheme-default-dark').click();

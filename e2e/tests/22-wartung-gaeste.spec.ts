@@ -8,7 +8,8 @@ test('Wartung: Admin kündigt an, Mitglied sieht den Hinweis; Fenster jetzt → 
   const tag = `E2E Wartung ${Date.now()}`;
 
   // Ada: Verein › Wartung und Hinweise; Standard ist ein Fenster in rund zwei Stunden
-  await viaClub(a.page, 'profile-admin-maintenance');
+  await viaClub(a.page, 'club-admin');
+  await a.page.getByTestId('admin-wartung').click();
   await expect(a.page.getByTestId('maintenance-admin')).toBeVisible();
   await a.page.getByTestId('maint-message').fill(tag);
   await a.page.getByTestId('maint-create').click();

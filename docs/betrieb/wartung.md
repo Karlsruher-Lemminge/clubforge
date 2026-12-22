@@ -7,7 +7,7 @@ Ist der Server aus, antwortet Caddy für die API mit einer 503-Antwort und `Retr
 
 ## In der App
 
-**Verein › Wartung und Hinweise** bzw. **Verein › Verwaltung › Wartung und Hinweise** (nur Vereins-Admins, Web-App):
+**Verein › Verwaltung › Wartung und Hinweise** (nur Vereins-Admins, Web-App):
 
 - **Wartungsfenster** mit Beginn, Ende und Text anlegen, vorzeitig beenden oder absagen; auf Wunsch mit Eintrag in der Glocke
   für alle Mitglieder.

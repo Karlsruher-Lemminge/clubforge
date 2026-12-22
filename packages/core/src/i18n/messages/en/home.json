@@ -8,12 +8,13 @@
     "undo": "Undo",
     "goingA11y": "I’m in: {title}, {when}",
     "declinedA11y": "Not going: {title}, {when}",
-    "waitlistA11y": "Waitlist: {title}, {when}, opens the page",
+    "waitlistA11y": "Waiting list: {title}, {when}",
     "undoA11y": "Take back reply: {title}, {when}",
     "saidGoing": "You’re in",
     "saidDeclined": "You’re not going",
     "until": "Sign up by {day}, {time}",
-    "full": "All places taken"
+    "full": "All places taken",
+    "saidWaitlist": "You’ll be put on the waiting list"
   },
   "cancelled": {
     "label": "Cancelled",
@@ -33,7 +34,6 @@
     "text": "Nothing coming up for you right now.",
     "calendar": "Go to calendar"
   },
-  "sameDay": "On the same day",
   "intro": {
     "title": "Finding your way around",
     "phone": "This page shows what’s next and where your reply is missing. The calendar has its own tab, {groups} and {members} are under “Club”.",
@@ -43,12 +43,15 @@
     "dismiss": "Got it"
   },
   "club": {
-    "mine": "My {groups}",
+    "mine": "Your {groups}",
     "none": "You are in {noneDat} so far.",
     "allGroups": "All {groups}",
-    "allGroupsHint": "Overview, discover and join",
     "members": "All {members} with search",
     "news": "News",
     "newsHint": "Read and write"
-  }
+  },
+  "next": {
+    "title": "Up next"
+  },
+  "hello": "Hello {name}"
 }

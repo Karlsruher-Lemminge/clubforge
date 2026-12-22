@@ -72,8 +72,8 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
   Monatsblatt und Legende links neben der Woche erst ab 1000 px neben der Seitenleiste, schmaler die Legende als Zeile
   über den Tagen.
 - **Kalender ohne fremde Blöcke:** Nächster Start, Neuigkeiten, offene Umfragen und Integrationen stehen auf „Heute“
-  (SPEC.md F-HOME); im Kalender bleibt unter den Tagen der Hinweis zu den Gruppen. „Heute“ und „Verein“ sind einspaltig,
-  höchstens 720 px breit.
+  (SPEC.md F-HOME); im Kalender bleibt unter den Tagen der Hinweis zu den Gruppen. „Heute“ und „Verein“ sind
+  einspaltig, höchstens 720 px breit; am Desktop hat „Heute“ zwei Spalten.
 - **Formulare** (Termin, Neuigkeit) ab 720 px Innenbreite in zwei Spalten: links Titel, Wann, Wo und Für wen bzw. Text
   und Anhänge, rechts das Optionale (§ 1.3) bzw. Zielgruppe und Optionen; beim Termin Zusammenfassung und Knöpfe im
   festen Fuß, bei der Neuigkeit darunter über die ganze Breite.
@@ -204,7 +204,7 @@ Hervorhebungen im fetten Schnitt, Text im normalen, die Mono- und Thin-Schnitte 
 - AK8: Chats: eigene Nachrichten als hell getönte Blase mit dunkler Schrift, Namen anderer in Textfarbe (Erwähnungen
   weiter im Akzent); in der Liste Art der Unterhaltung grau, Ungelesenes fett mit dunklem Zähler, Datumskästchen ohne
   Vereinsfarbe; Anhang und Umfrage im Eingabefeld ohne Rahmen.
-- AK9: „Heute“: „Dein nächster Start“ und die Antworten ohne Fläche und Vereinsfarbe. Integrations-Karten sind je eine
+- AK9: „Heute“: „Als Nächstes“ und die Antworten ohne Fläche und Vereinsfarbe. Integrations-Karten sind je eine
   Zeile mit Titel und dem Wichtigsten (erste Textzeile, Kennzahlen); ein Tipp klappt Inhalt und Knöpfe auf. Im Kalender
   ist der Hinweis zu den Gruppen eine leise Textzeile mit Link am Ende.
 - AK10: Woche und Monat (vor allem am Desktop): Die Woche hat keine Kästen und kein „+“ je Tag (angelegt wird über

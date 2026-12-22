@@ -257,7 +257,7 @@ export default function Profile() {
 
   return (
     <Screen testID="profile">
-      <ScreenHeader title={tr('nav.profile')} />
+      <ScreenHeader title={tr('nav.me')} />
       <View style={{ maxWidth: 720, width: '100%', gap: 22 }}>
         <MeCard />
 

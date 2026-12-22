@@ -222,7 +222,7 @@ unter Profil › Konto und Daten löschen und schickt auf Wunsch eine Löschanfr
 Audit-Log), optional mit dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Für Google Play gibt es die
 öffentliche Seite `https://<app-adresse>/konto-loeschen` (ohne Anmeldung); sie gehört in die Store-Angaben.
 
-Ablauf für die Admins (Verein › Löschanfragen):
+Ablauf für die Admins (Verwaltung › Löschanfragen):
 
 1. Die Person in der Mitgliederverwaltung austragen (easyVerein: Austrittsdatum; CSV: Zeile entfernen oder `ausgetreten`;
    ohne Quelle: Status `inactive`). Der nächste Abgleich sperrt den Zugang sofort.

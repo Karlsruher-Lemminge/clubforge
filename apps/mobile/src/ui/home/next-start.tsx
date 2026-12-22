@@ -13,7 +13,7 @@ import { GroupChips, Tag, Text } from '../kit';
 import { accentText, RADIUS, useTheme } from '../theme';
 
 /**
- * Karte „Dein nächster Start“ (Auswahl in `HomeScreen`). Bewusst ohne Mitfahrt- und Strecken-Hinweis: die Terminseite hat
+ * Der nächste Termin mit eigener Zusage, oben in der Fläche „Als Nächstes“ (Auswahl in `HomeScreen`). Bewusst ohne Mitfahrt- und Strecken-Hinweis: die Terminseite hat
  * sie. „Minimalistisch“ ohne Fläche und ohne Vereinsfarbe.
  */
 export function NextStart({ o, nowIso }: { o: UpcomingRow; nowIso: string }) {
@@ -29,11 +29,11 @@ export function NextStart({ o, nowIso }: { o: UpcomingRow; nowIso: string }) {
       testID="next-start"
       accessibilityRole="button"
       onPress={() => router.push(`/termin/${o.id}`)}
-      style={(s) => [styles.next, calm ? styles.calm : { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }, ...pressed(t)(s as never)]}
+      style={(s) => [styles.next, calm && styles.calm, ...pressed(t)(s as never)]}
     >
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
         <Text style={{ fontSize: FS.md - 1, color: t.muted, flexShrink: 1 }}>
-          {tr('calendar.home.nextStart', { when })}
+          {when}
         </Text>
         <Text testID="next-start-until" style={{ fontSize: FS.md - 1, fontWeight: '700', color: accent }}>
           {untilText(tr, o, nowIso)}

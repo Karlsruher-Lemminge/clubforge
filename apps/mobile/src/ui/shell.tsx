@@ -102,7 +102,7 @@ export function Shell({ children }: { children: ReactNode }) {
       { ...SEARCH, label: tr('nav.search') },
       { ...BELL, label: tr('nav.notifications') },
     ];
-    const own: NavItem[] = [...(admin ? [{ ...ADMIN, label: tr('nav.admin') }] : []), { ...PROFILE, label: tr('nav.profile') }];
+    const own: NavItem[] = [...(admin ? [{ ...ADMIN, label: tr('nav.admin') }] : []), { ...PROFILE, label: tr('nav.me') }];
     const side = (e: (typeof main)[number]) => (
       <SideItem key={e.testID} item={e} active={e.match(path)} t={n} calm={calm} count={e.testID === 'nav-chats' ? unread : e.testID === 'nav-glocke' ? bell : 0} />
     );

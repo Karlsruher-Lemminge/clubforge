@@ -103,6 +103,22 @@ test('Heute: zusagen in der Zeile, „Rückgängig“ hinterlässt nichts auf de
   }
 });
 
+test('Heute: voller Termin mit Warteliste, der Knopf setzt auf die Warteliste', async ({ browser }) => {
+  const f = await makeEvent();
+  await ownerSql('UPDATE event SET capacity = 1, waitlist = true WHERE id = $1', [f.event]);
+  await ownerSql(`INSERT INTO commitment (id, occurrence_id, member_id, status, set_by) VALUES (gen_random_uuid(), $1, $2, 'going', $2)`, [f.occ, await memberId(PERSONAS.tom)]);
+  await ownerSql('UPDATE occurrence_stats SET going = 1 WHERE id = $1', [f.occ]);
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    await gotoHome(page);
+    await page.getByTestId(`answer-${f.occ}-waitlist`).click({ timeout: 60_000 });
+    await expect(page.getByTestId(`answer-${f.occ}-said`)).toHaveText('Du kommst auf die Warteliste');
+    await expect.poll(async () => (await status(f)).sort(), { timeout: 40_000 }).toEqual(['going', 'waitlist']);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('Heute ohne Netz: Rückgängig und Antwort gelten, der Server bekommt nur die Antwort', async ({ browser }) => {
   const f = await makeEvent();
   const { ctx, page, setOffline } = await openApp(browser, 'mia', undefined, true);
@@ -173,7 +189,7 @@ test('Verein: Gruppen, Mitglieder und Neuigkeiten für alle, Verwaltung nur für
     await page.getByTestId('nav-verein').click();
     await expect(page.getByTestId('club-page')).toBeVisible();
     for (const id of ['nav-rudel', 'nav-verzeichnis', 'club-news']) await expect(page.getByTestId(id)).toBeVisible();
-    await expect(page.getByTestId('profile-admin')).toHaveCount(who === 'ada' ? 1 : 0);
+    await expect(page.getByTestId('club-admin')).toHaveCount(who === 'ada' ? 1 : 0);
     if (who === 'mia') {
       await page.locator('[data-testid^="club-rudel-"]').first().click();
       await expect(page.getByTestId('rudel-page')).toBeVisible();
@@ -181,7 +197,7 @@ test('Verein: Gruppen, Mitglieder und Neuigkeiten für alle, Verwaltung nur für
     }
     await page.getByTestId('nav-profil').click();
     await expect(page.getByTestId('profile')).toBeVisible();
-    await expect(page.locator('[data-testid="profile-admin"]:visible')).toHaveCount(0);
+    await expect(page.locator('[data-testid="club-admin"]:visible')).toHaveCount(0);
     await ctx.close();
   }
 });
