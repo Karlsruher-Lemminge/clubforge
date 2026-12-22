@@ -439,7 +439,7 @@ def test_rollen_ueber_vereinsrolle_und_person(client, owner, slug):
     with owner.begin() as c:
         c.execute(text("""INSERT INTO plugin_consent (plugin_id, member_id, kind, scope, background)
                           SELECT id, m, 'identity', 'identity', false FROM plugin, unnest(CAST(:m AS uuid[])) m
-                          WHERE slug = :s"""), {"s": slug, "m": [MIA, role.member_id, ADA]})
+                          WHERE slug = :s"""), {"s": slug, "m": list({MIA, role.member_id, ADA})})
     own = ok(api(client, done["token"], "GET", "/plugin"))
     with owner.connect() as c:
         subjects = {str(r.subject): r.member_id for r in c.execute(text(

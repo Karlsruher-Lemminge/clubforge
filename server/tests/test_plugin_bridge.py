@@ -218,7 +218,7 @@ def test_widerruf_nennt_was_entfaellt(owner, api, slug):  # noqa: F811
 
 def test_widerruf_bei_abgeschaltetem_plugin(owner, client, web, api, slug):  # noqa: F811
     pid, _ = insert(owner, example("auslagen", slug), [])
-    agree(api, "identity", *NAMES)
+    agree(api, "identity")
     with owner.begin() as c:
         c.execute(text("UPDATE plugin SET status = 'disabled' WHERE id = :p"), {"p": pid})
     assert code(api("POST", "/token")) == (404, "plugin_not_found")
@@ -530,7 +530,9 @@ def test_termine_seitenweise(owner, api, slug, monkeypatch):  # noqa: F811
         id = row["id"]
 
     rest = api("GET", "/events", params={**span(300), "cursor": bridge._cursor(Row)}).json()["occurrences"]
-    assert [o["id"] for o in rest] == everything[3:]
+    # Nach vielen anderen Tests liegen mehr Termine da, als auf eine Seite passen; dann reicht die zweite weiter
+    assert [o["id"] for o in rest][:len(everything) - 3] == everything[3:]
+    assert len(rest) == len(everything) - 3 or len(everything) == bridge.EVENTS_LIMIT
     for bad in ("x", "W10=", "eyJhIjoxfQ=="):
         assert code(api("GET", "/events", params={**span(), "cursor": bad})) == (422, "invalid_query")
     assert api("GET", "/events", params=span(500)).status_code == 422
