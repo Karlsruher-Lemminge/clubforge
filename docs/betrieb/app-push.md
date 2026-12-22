@@ -43,4 +43,7 @@ Verbindung. Kommt es dauerhaft: App öffnen (sie meldet sich neu an), sonst Push
 (cd apps/desktop/src-tauri && cargo test ece)
 ```
 
-Erst mit Konten zu prüfen: Zustellung an gesperrte Geräte, nach einem Neustart, im Doze-Modus, Token-Wechsel und Umgebung von TestFlight.
+Im Simulator zeigt `xcrun simctl push` nur den Platzhalter: Die Extension lief dort im Versuch (iOS 26.5) nicht an. Ihr Code ist deshalb nur innerhalb
+der App geprüft.
+
+Erst mit Konten zu prüfen: Entschlüsselung im Prozess der Extension, Antippen auf dem iPhone, Zustellung an gesperrte Geräte, nach einem Neustart, im Doze-Modus, Token-Wechsel und Umgebung von TestFlight.
