@@ -5,7 +5,13 @@
 <p>The {{ club }} app is for members of the club. Accounts come with membership and end with it:
 when you leave, access stops at once, and 30 days later the data in the app is anonymised.</p>
 
-<h2>How to ask for deletion</h2>
+<h2>Delete only the app account</h2>
+<p>You can stay in the club and delete your app account yourself: Profile › Delete account and data › Delete app account.
+You are signed out everywhere at once, others no longer see you, and your future responses and rides are cancelled. For 30
+days you can sign in and restore the account; after that it is deleted as described below, along with the content of your
+messages if you wish. An email confirms completion if the club sends emails.</p>
+
+<h2>Deletion through the club</h2>
 <ul>
   <li><strong>In the app:</strong> Profile › Delete account and data. The request goes to the club admins.</li>
   <li><strong>Without the app:</strong> a message to {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% elif contact %}{{ contact }}{% else %}[contact for privacy questions]{% endif %}
@@ -23,6 +29,9 @@ when you leave, access stops at once, and 30 days later the data in the app is a
 
 <h2>What stays</h2>
 <ul>
+  <li>If you delete only the app account: a coded marker (a keyed hash of your membership number or email address) with any
+    blocks that apply, so that the sync with the membership register does not create a new account. It contains no name and
+    is deleted when you leave the club or return to the app.</li>
   <li>Messages in groups and conversations, without your name (unless you asked for the content to be deleted).</li>
   <li>Counts of past events (how many people were there), with no link to a person.</li>
   <li>Backups still hold the data for up to 30 days, encrypted.</li>

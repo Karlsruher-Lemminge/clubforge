@@ -83,6 +83,9 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Zugang nach Austritt (Sitzungen, Push, Kalender-Abo) | sofort | Abgleich der Mitgliederquelle (`member_sync.deactivate_access`) |
 | Ehemalige Mitglieder | **anonymisiert 30 Tage nach dem Austritt**: Name „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen, Gruppen, künftige Zusagen und Mitfahrten (mit Benachrichtigung), Geräte, Zitadel-Konto, Profilbild, Erweiterungsdaten von Integrationen, Sanktionen, angenommene Verhaltensregeln und das Protokoll ihrer Commands; eigene Meldungen bleiben ohne Kommentar, Meldungen gegen die Person mit Beleg bis zu ihrer Frist; Nachrichten bleiben ohne Namen, auf Wunsch (Art. 17) ohne Inhalt, ohne Anhänge und ohne eigene Umfragen | `lifecycle.anonymize_due` |
 | Wiedereintritt | innerhalb der 30 Tage: Konto wird reaktiviert, nichts geht verloren | Abgleich bzw. Status `active` |
+| Selbst gelöschte App-Konten (Person bleibt im Verein) | Sitzungen und Push sofort, Kalender-Abo sofort gesperrt, künftige Zusagen und Fahrten binnen Sekunden; 30 Tage wiederherstellbar, dann anonymisiert wie ehemalige Mitglieder, Nachrichten-Inhalte je nach Wahl (vorausgewählt: löschen) | `app_account.py`, `lifecycle.cancel_deleted`, `lifecycle.anonymize_due` |
+| Sperreintrag eines gelöschten App-Kontos (`app_account_block`: HMAC der externen ID, ohne externe ID der Adressen; Datum; bestehende App- und Schreibsperren mit Grund) | bis die Person in der Quelle fehlt oder ausgetreten ist oder ein Vereins-Admin sie zurückholt; ohne Mitgliederquelle unbefristet | `member_sync.apply` |
+| Adresse für die Mail über den Abschluss (`goodbye_mail`) | bis zum Versand, höchstens 7 Tage | `lifecycle.send_goodbyes` |
 | Glocke und Zustellaufträge | 90 Tage | `lifecycle.retention` |
 | Mail-Zusammenfassung (Inhalt im Zustellauftrag) | Inhalt geleert, sobald verschickt oder verworfen; Auftrag nach 30 Tagen gelöscht | `digest.housekeeping` (in `digest_once`, Worker jede Minute) |
 | Erweiterungsdaten von Integrationen | weich gelöscht: sofort weg von den Geräten, endgültig 30 Tage danach | `integrations.housekeeping` (Worker, stündlich) |
@@ -222,7 +225,14 @@ unter Profil › Konto und Daten löschen und schickt auf Wunsch eine Löschanfr
 Audit-Log), optional mit dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Für Google Play gibt es die
 öffentliche Seite `https://<app-adresse>/konto-loeschen` (ohne Anmeldung); sie gehört in die Store-Angaben.
 
-Ablauf für die Admins (Profil › Löschanfragen):
+**Nur das App-Konto löschen.** Auf derselben Seite löscht ein Mitglied sein App-Konto selbst, ohne auszutreten und ohne
+die Admins. Es wirkt sofort; 30 Tage lang führt eine Anmeldung nur zu der Frage „Konto wiederherstellen?“. Die letzte
+Vereins-Admin-Person muss das Amt vorher übergeben. Danach wird anonymisiert, und ein Sperreintrag ohne Klartext hält den
+Abgleich davon ab, die Person neu anzulegen. Möchte sie zurück, gibt ein Vereins-Admin unter Verwaltung › Löschanfragen
+ihre externe ID oder Adresse ein; der nächste Abgleich legt sie neu an, eine App- oder Schreibsperre gilt weiter.
+Details: [Mitgliederquelle](mitgliederquelle.md#selbst-gelöschte-app-konten).
+
+Ablauf für die Admins (Verwaltung › Löschanfragen):
 
 1. Die Person in der Mitgliederverwaltung austragen (easyVerein: Austrittsdatum; CSV: Zeile entfernen oder `ausgetreten`;
    ohne Quelle: Status `inactive`). Der nächste Abgleich sperrt den Zugang sofort.
