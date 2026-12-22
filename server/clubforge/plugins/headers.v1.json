@@ -1,0 +1,28 @@
+{
+  "package": {
+    "Content-Security-Policy": [
+      "sandbox allow-scripts allow-forms allow-downloads",
+      "default-src 'none'",
+      "script-src {package}",
+      "style-src {package} 'unsafe-inline'",
+      "img-src {package} data: blob:",
+      "font-src {package} data:",
+      "media-src {package} blob:",
+      "connect-src {package} {connect}",
+      "worker-src 'none'",
+      "form-action 'none'",
+      "base-uri 'none'",
+      "frame-ancestors {app}"
+    ],
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Access-Control-Allow-Origin": "*",
+    "Cross-Origin-Resource-Policy": "cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()"
+  },
+  "iframe": {
+    "sandbox": "allow-scripts allow-forms allow-downloads",
+    "referrerpolicy": "no-referrer",
+    "allow": ""
+  }
+}

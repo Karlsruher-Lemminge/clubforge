@@ -1,0 +1,149 @@
+/**
+ * Abschottung der Plugin-Pakete in echten Browsern (ADR 0004). Geprüft wird die Vorlage headers.v1.json, die der Server
+ * ausliefert. Jede Sperre hat eine Gegenprobe ohne Schutz: Gelingt die Probe dort nicht, misst sie nichts.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { APP, EVIL, start, type Entry } from './server';
+
+let stop: () => Promise<void>;
+test.beforeAll(async () => {
+  stop = await start();
+});
+test.afterAll(() => stop());
+
+/** Wie der Rahmen geschützt ist. „beide“ ist das Produkt: Kopfzeile, Attribut und die CSP der Web-App. */
+const MODES = {
+  offen: 'id=offen',
+  kopfzeile: 'id=voll',
+  attribut: 'id=offen&attribut=1',
+  beide: 'id=voll&attribut=1&csp=1',
+};
+type Mode = keyof typeof MODES;
+
+async function run(page: Page, query: string, probes: string, wait = true): Promise<{ out: Record<string, unknown>; log: Entry[] }> {
+  await page.request.get(`${APP}/__log?leeren`);
+  await page.goto(`${APP}/host?${query}&proben=${probes}`);
+  const text = wait ? await page.frameLocator('#rahmen').locator('#ergebnis[data-fertig]').textContent({ timeout: 40_000 }) : '{}';
+  await page.waitForTimeout(700);
+  const log = (await (await page.request.get(`${APP}/__log`)).json()) as Entry[];
+  return { out: JSON.parse(text ?? '{}') as Record<string, unknown>, log };
+}
+const leaks = (log: Entry[]) => log.filter((e) => e.url.includes('leck') || e.url === 'stun').map((e) => e.url);
+
+const READ = ['cookie', 'localStorage', 'indexedDB', 'eltern', 'elternSpeicher', 'api'] as const;
+
+test('Gegenprobe: ohne Schutz gelingt jede Probe', async ({ page }) => {
+  const { out } = await run(page, MODES.offen, 'lesen');
+  for (const k of READ) expect(String(out[k]), k).toMatch(/GEHEIM|Host-Geheimnis/);
+  const { log } = await run(page, MODES.offen, 'abfluss');
+  for (const k of ['bild', 'css', 'fetch', 'beacon', 'skript', 'rahmen', 'fenster', 'nachbar', 'api', 'formular']) expect(leaks(log).join(), k).toContain(`leck-${k}`);
+  expect(leaks((await run(page, MODES.offen, 'navigation', false)).log)).toEqual(['/leck-navigation']);
+  expect(leaks((await run(page, MODES.offen, 'oberstes', false)).log)).toEqual(['/leck-oben']);
+});
+
+for (const mode of ['kopfzeile', 'attribut', 'beide'] as Mode[]) {
+  test(`${mode}: Sitzung, Speicher und Elternfenster sind unerreichbar`, async ({ page, context }) => {
+    const { out, log } = await run(page, MODES[mode], 'lesen');
+    expect(out.ursprung).toBe('null');
+    expect(JSON.stringify(out)).not.toContain('GEHEIM');
+    expect(JSON.stringify(out)).not.toContain('Host-Geheimnis');
+    expect(out.caches).not.toBe('erreichbar');
+    expect(out.serviceWorker).not.toBe('registriert');
+    expect((await context.cookies(APP)).map((c) => c.name)).not.toContain('untergeschoben');
+    // Das Attribut allein hält nur die Antwort zurück, die Anfrage geht hinaus (WebKit sogar mit Sitzungs-Cookie)
+    if (mode !== 'attribut') expect(log.filter((e) => e.url.startsWith('/api/'))).toEqual([]);
+    expect(leaks((await run(page, MODES[mode], 'oberstes', false)).log)).toEqual([]);
+  });
+}
+
+test('beide: nichts fließt über Adressen ab', async ({ page }) => {
+  const { log } = await run(page, MODES.beide, 'abfluss');
+  expect(leaks(log).filter((u) => u !== 'stun')).toEqual([]);
+  expect(leaks((await run(page, MODES.beide, 'navigation', false)).log)).toEqual([]);
+});
+
+test('bekannte Lücke: WebRTC umgeht die CSP', async ({ page }) => {
+  // Schlägt dieser Test fehl, sperrt der Browser WebRTC inzwischen: dann ADR 0004 und docs/plugins anpassen
+  expect(leaks((await run(page, MODES.beide, 'abfluss')).log)).toContain('stun');
+});
+
+test('Navigation zum Dienst eines Nachbarn ist am Server als solche erkennbar', async ({ page }) => {
+  const { log } = await run(page, MODES.beide, 'nachbar', false);
+  const hit = log.find((e) => e.url.includes('leck-navigation'));
+  // frame-src 'self' lässt sie zu; der Server weist sie über Sec-Fetch-Mode ab
+  expect(hit?.mode).toBe('navigate');
+});
+
+test('beide: das Paket lädt und der eigene Dienst antwortet ohne Cookies', async ({ page }) => {
+  const { out } = await run(page, MODES.beide, 'laden');
+  expect(out).toMatchObject({ klassisch: true, modul: 'lib', dynamisch: 'dyn', stil: 77, schrift: 1, bild: 'geladen', blobBild: 'geladen', inlineSkript: false, port: 'echo:x' });
+  expect(String(out.evalSkript)).toContain('gesperrt');
+  expect(JSON.parse(String(out.dienst))).toEqual({ auth: 'Bearer T', cookie: null });
+  expect(await page.locator('html').getAttribute('data-herkunft')).toBe('null');
+});
+
+test('beide: eine im Paket erzeugte Datei lässt sich speichern', async ({ page }) => {
+  const download = page.waitForEvent('download');
+  await run(page, MODES.beide, 'download', false);
+  expect((await download).suggestedFilename()).toBe('auswertung.pdf');
+});
+
+test("Quelle 'self' taugt nicht: WebKit lädt nichts, die anderen lassen Nachbarn und API zu", async ({ page, browserName }) => {
+  await page.goto(`${APP}/host?id=selbst&attribut=1&proben=abfluss`);
+  const done = page.frameLocator('#rahmen').locator('#ergebnis[data-fertig]');
+  if (browserName === 'webkit') {
+    await page.waitForTimeout(3000);
+    expect(await done.count()).toBe(0);
+  } else {
+    const { log } = await run(page, 'id=selbst&attribut=1', 'abfluss');
+    expect(leaks(log)).toEqual(expect.arrayContaining(['/plugins/andere/api/leck-nachbar', '/api/leck-api']));
+  }
+});
+
+test('Module brauchen Access-Control-Allow-Origin', async ({ page }) => {
+  await page.goto(`${APP}/host?id=ohne-cors&attribut=1&proben=laden`);
+  await page.waitForTimeout(3000);
+  expect(await page.frameLocator('#rahmen').locator('#ergebnis[data-fertig]').count()).toBe(0);
+});
+
+test('direkt geöffnet bleiben HTML und SVG aus dem Paket ohne Zugriff', async ({ page }) => {
+  await page.goto(`${APP}/host?id=voll`);
+  await page.goto(`${APP}/plugins/voll/1.0.0/index.html?proben=lesen`);
+  const text = await page.locator('#ergebnis[data-fertig]').textContent();
+  expect(text).toContain('"ursprung":"null"');
+  expect(text).not.toContain('GEHEIM');
+  await page.goto(`${APP}/plugins/voll/1.0.0/bild.svg`);
+  expect(await page.evaluate(() => document.documentElement.getAttribute('lief'))).toBeNull();
+});
+
+test('ein fremder Ursprung darf das Paket nicht einbetten', async ({ page }) => {
+  await page.goto(`${EVIL}/`);
+  await page.evaluate((src) => document.body.append(Object.assign(document.createElement('iframe'), { id: 'rahmen', src })), `${APP}/plugins/voll/1.0.0/index.html?proben=lesen`);
+  await page.waitForTimeout(2000);
+  expect(await page.frameLocator('#rahmen').locator('#ergebnis').count()).toBe(0);
+});
+
+test('der Service Worker der App lässt /plugins/ durch', async ({ page, browserName }) => {
+  test.skip(browserName === 'firefox', 'Unter Playwright übernimmt der Service Worker in Firefox keine Seite (controller bleibt leer)');
+  await page.goto(`${APP}/host?id=voll`);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+  });
+  const { out } = await run(page, MODES.beide, 'laden');
+  // Sonst hätte der Test den Worker gar nicht berührt
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  expect(out).toMatchObject({ modul: 'lib', bild: 'geladen' });
+});
+
+test('SDK und Host verbinden sich; ein zweites Dokument beendet die Brücke', async ({ page }) => {
+  await page.goto(`${APP}/bruecke`);
+  const frame = page.frameLocator('iframe');
+  await expect(frame.locator('#ergebnis')).toHaveText('{"seite":"start","abgelehnt":"missing_scope"}');
+  expect(await page.evaluate('window.aufrufe')).toEqual(['Hallo de']);
+  // Der Download davor zählt nicht als zweites Laden
+  expect(await page.evaluate('window.zu')).toBeNull();
+  await frame.locator('#weg').click();
+  await expect.poll(() => page.evaluate('window.zu')).toBe('second_document');
+  await expect(page.locator('iframe')).toHaveCount(0);
+});
