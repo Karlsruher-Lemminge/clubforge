@@ -312,9 +312,14 @@ describe('Ein Nein gilt bis zum Neuladen', () => {
     });
     const list = () => code(h['records.list']!({ collection: 'belege', mine: true }, ui));
     expect(await list()).toBe('consent_required');
+    vi.spyOn(api, 'send').mockRejectedValue(problem(403, 'consent_required'));
+    const create = () => code(h['records.put']!({ collection: 'belege', owner: { type: 'member' }, data: {} }, ui));
+    expect(await create()).toBe('consent_required');
+    expect(api.send).toHaveBeenCalledTimes(1); // keine Wiederholung
     expect(host.consent).not.toHaveBeenCalled(); // fragen soll die Seite, wenn es passt
     expect(await code(h['identity.token']!({}, ui))).toBe('consent_denied');
     expect(await list()).toBe('consent_denied');
+    expect(await create()).toBe('consent_denied');
   });
 
   it('wer woanders zugestimmt hat, bekommt trotzdem ein Token', async () => {

@@ -222,7 +222,7 @@ export const METHODS = {
   // Plugin und Ablauf und ist für alle im selben Zeitfenster gleich. `unavailable`, wenn er sich hier nicht erneuern lässt
   'access.token': method(none, s.object({ token: s.string(4000), expires_at: iso }), { anonymous: true }),
   // Ohne Zustimmung der fragenden Person `consent_required`: bei `mine`, und in Sammlungen, die sie nur als Autor:in oder
-  // Besitzer:in liest (auch `records.get`). Dann `identity.token` aufrufen und wiederholen
+  // Besitzer:in liest (auch `records.get`), und beim Anlegen „an mir selbst“ (`{type: 'member'}`). Dann `identity.token` aufrufen und wiederholen
   'records.list': method(
     s.object({ collection: slug }, { owner, mine: s.boolean(), cursor, limit: s.integer(1, 200) }),
     s.object({ records: s.array(record, 200), next_cursor: s.nullable(cursor) }),
