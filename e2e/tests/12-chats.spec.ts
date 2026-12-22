@@ -389,7 +389,12 @@ test('Linkvorschau: Karte erscheint bei allen, folgt dem Bearbeiten und lässt s
 test('Linkvorschau mit Bild: kommt vom Vereinsserver, nie von der fremden Seite', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
   const foreign: string[] = [];
-  page.on('request', (r) => void (new URL(r.url()).hostname.endsWith('example.org') && foreign.push(r.url())));
+  // Fremd ist jeder andere Rechner als der Vereinsserver (der Teststack liegt selbst unter example.org)
+  const own = new URL(process.env.CF_BASE_URL!).hostname;
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.protocol.startsWith('http') && u.hostname !== own) foreign.push(r.url());
+  });
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   await page.route('**/api/v1/messages/*/link-preview/url', (r) =>
     r.fulfill({ json: { url: `${process.env.CF_BASE_URL}/testbild.png`, expires_at: new Date(Date.now() + 300_000).toISOString() } }),
