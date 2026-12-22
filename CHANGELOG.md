@@ -16,6 +16,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   doppelt. Eine Wiederholung entfällt, wenn die Nachricht inzwischen gelesen ist oder eine neuere sie ersetzt hat.
 - **Datenschutz bei Push:** Push-Dienste erkennen nicht mehr, welche Geräte zur selben Unterhaltung gehören.
 
+### Behoben
+- **Anmeldewege löschen:** Beim Lösen einer Verknüpfung im Profil und beim Löschen eines Anmeldewegs in der Verwaltung
+  zeigt die App keinen Fehler mehr, obwohl es geklappt hat.
+
 ## [0.7.0] - 2026-12-18
 
 ### Neu
