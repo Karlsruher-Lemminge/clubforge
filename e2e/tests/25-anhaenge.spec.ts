@@ -119,3 +119,142 @@ test('Strecke am Termin: Tom lädt eine GPX-Datei hoch, Mia sieht Kennzahlen und
   await expect(mia.page.getByTestId('occurrence-attach')).toHaveCount(0);
   for (const s of [tom, mia]) await s.ctx.close();
 });
+
+/** Testbild im Browser malen: Verlauf mit Rauschen, als PNG so schlecht komprimierbar wie ein Foto. */
+async function drawImage(page: Page, width: number, height: number, noise: boolean) {
+  await page.evaluate(
+    async ([w, h, n]) => {
+      const c = document.createElement('canvas');
+      c.width = w as number;
+      c.height = h as number;
+      const x = c.getContext('2d')!;
+      const d = x.createImageData(c.width, c.height);
+      const px = new Uint32Array(d.data.buffer);
+      for (let i = 0; i < px.length; i++) px[i] = 0xff000000 | (n ? (Math.random() * 0x3f3f3f) & 0x3f3f3f : 0) | ((i >> 14) & 0x7f) << 8;
+      x.putImageData(d, 0, 0);
+      (window as unknown as { testImage: Blob }).testImage = (await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png')))!;
+    },
+    [width, height, noise] as const,
+  );
+  return page.evaluate(() => (window as unknown as { testImage: Blob }).testImage.size);
+}
+
+type Fake = { name: string; type?: string; text?: string; image?: boolean };
+
+/** Einfügen oder Ablegen auslösen, wie es der Browser mit Dateien tut; `image` nimmt das gemalte Testbild. */
+const transfer = (page: Page, kind: 'paste' | 'dragover' | 'drop', files: Fake[], text = '') =>
+  page.evaluate(
+    ([kind, files, text]) => {
+      const data = new DataTransfer();
+      for (const f of files) data.items.add(new File([f.image ? (window as unknown as { testImage: Blob }).testImage : (f.text ?? 'x')], f.name, { type: f.type ?? '' }));
+      if (text) data.setData('text/plain', text);
+      const target = document.activeElement ?? document.body;
+      const e =
+        kind === 'paste'
+          ? new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+          : new DragEvent(kind, { dataTransfer: data, bubbles: true, cancelable: true });
+      target.dispatchEvent(e);
+      return e.defaultPrevented;
+    },
+    [kind, files, text] as const,
+  );
+
+test('Bild einfügen: großes Bildschirmfoto aus der Zwischenablage wird verkleinert, gezeigt und gesendet', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'tom');
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const sent: number[] = [];
+  await page.route('**/api/v1/files?*', async (r) => {
+    sent.push(r.request().postDataBuffer()?.length ?? 0);
+    await r.continue();
+  });
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const bytes = await drawImage(page, 4032, 3024, true);
+  expect(bytes, 'über der Grenze des Servers').toBeGreaterThan(10 * 1024 * 1024);
+  // Echte Zwischenablage und Tastatur, nicht nur ein nachgebautes Ereignis
+  await page.getByTestId('composer').fill('Schaut mal');
+  await page.evaluate(() => navigator.clipboard.write([new ClipboardItem({ 'image/png': (window as unknown as { testImage: Blob }).testImage })]));
+  await page.getByTestId('composer').press('ControlOrMeta+v');
+  const row = page.getByTestId('staged-file');
+  await expect(row).toContainText(/Bild-\d{4}-\d\d-\d\d-\d{6}/, { timeout: 60_000 });
+  await expect(row.getByTestId('staged-preview')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('send')).toBeEnabled({ timeout: 60_000 });
+  await expect(page.getByTestId('composer')).toHaveValue('Schaut mal');
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toBeLessThan(5 * 1024 * 1024);
+  const name = (await row.innerText()).match(/Bild-[\d-]+\.webp/)![0];
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('msg-image').and(page.getByLabel(name))).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('chat-staged')).toHaveCount(0);
+  await expect.poll(async () => (await ownerSql<{ width: number; height: number }>(`SELECT width, height FROM attachment WHERE name = $1`, [name]))[0], { timeout: 30_000 }).toEqual({ width: 2048, height: 1536 });
+  await ctx.close();
+});
+
+test('Einfügen: Text aus Word hat Vorrang, Videos und Bearbeiten geben einen Hinweis, Entfernen bricht ab', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'tom');
+  let uploads = 0;
+  await page.route('**/api/v1/files?*', async (r) => {
+    uploads++;
+    await new Promise((go) => setTimeout(go, 1500));
+    await r.continue().catch(() => undefined); // abgebrochen
+  });
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const composer = page.getByTestId('composer');
+  await drawImage(page, 60, 40, false);
+  await composer.focus();
+  // Word legt zum Text ein Bild davon dazu: Der Browser fügt den Text ein
+  expect(await transfer(page, 'paste', [{ name: 'image.png', type: 'image/png', image: true }], 'Zeile aus Word')).toBe(false);
+  await expect(page.getByTestId('chat-staged')).toHaveCount(0);
+  // Video: Hinweis ohne Hochladen
+  expect(await transfer(page, 'paste', [{ name: 'lauf.mp4', type: 'video/mp4' }])).toBe(true);
+  await expect(page.getByTestId('staged-file')).toContainText('Videos lassen sich nicht anhängen');
+  await page.getByTestId('staged-remove').click();
+  expect(uploads).toBe(0);
+
+  // Drei auf einmal: höchstens zwei laufen, die dritte wartet und lädt nach dem Entfernen gar nicht erst hoch
+  await transfer(page, 'paste', [1, 2, 3].map((i) => ({ name: `Plan ${i}.pdf`, type: 'application/pdf', text: `%PDF-1.4\n%${i}` })));
+  await expect(page.getByTestId('staged-file')).toHaveCount(3);
+  await expect.poll(() => uploads).toBe(2);
+  await expect(page.getByTestId('send')).toBeDisabled();
+  await page.getByTestId('staged-remove').nth(2).click();
+  await expect(page.getByTestId('send')).toBeEnabled({ timeout: 30_000 });
+  expect(uploads).toBe(2);
+  await expect(page.getByTestId('staged-file')).toHaveCount(2);
+  // Mehr als zehn
+  await transfer(page, 'paste', Array.from({ length: 9 }, (_, i) => ({ name: `Mehr ${i}.mp4`, type: 'video/mp4' })));
+  await expect(page.getByTestId('upload-notice')).toHaveText('Es passen nur noch 8 weitere Anhänge dazu.');
+  await expect(page.getByTestId('staged-file')).toHaveCount(10);
+  const text = `Mit Plänen ${Date.now()}`;
+  await composer.fill(text);
+  await page.getByTestId('send').click();
+  const mine = page.getByTestId('message').filter({ hasText: text });
+  await expect(mine).not.toContainText('wird gesendet', { timeout: 30_000 });
+  await expect(page.getByTestId('chat-staged')).toHaveCount(0);
+
+  await mine.getByText(text).click();
+  await page.getByTestId('msg-edit').click();
+  await composer.focus();
+  await transfer(page, 'paste', [{ name: 'image.png', type: 'image/png', image: true }]);
+  await expect(page.getByTestId('upload-notice')).toHaveText('Beim Bearbeiten lassen sich keine Dateien anhängen.');
+  await page.getByTestId('composer-cancel').click();
+  await expect(page.getByTestId('upload-notice')).toHaveCount(0);
+  await ctx.close();
+});
+
+test('Hineinziehen: Hinweisfläche, Ablegen hängt an; ohne Unterhaltung passiert nichts', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'tom', { width: 1280, height: 800 }, false, { isMobile: false, hasTouch: false });
+  const pdf = [{ name: 'Trainingsplan.pdf', type: 'application/pdf', text: '%PDF-1.4\n%x' }];
+  expect(await transfer(page, 'dragover', pdf)).toBe(false); // Kalender
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  expect(await transfer(page, 'dragover', pdf)).toBe(true);
+  await expect(page.getByTestId('drop-hint')).toBeVisible();
+  await page.screenshot({ path: 'reports/hineinziehen.png' });
+  expect(await transfer(page, 'drop', pdf)).toBe(true);
+  await expect(page.getByTestId('drop-hint')).toHaveCount(0);
+  await expect(page.getByTestId('staged-file')).toContainText('Trainingsplan.pdf');
+  await expect(page.getByTestId('send')).toBeEnabled({ timeout: 30_000 });
+  await drawImage(page, 1200, 800, false);
+  await transfer(page, 'drop', [{ name: 'Strecke.png', type: 'image/png', image: true }]);
+  await expect(page.getByTestId('staged-preview')).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: 'reports/angehaengt.png' });
+  await ctx.close();
+});
