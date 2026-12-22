@@ -38,7 +38,11 @@ Prüfung hat eine Gegenprobe ohne Schutz.
 
 | Frage | Ergebnis |
 |---|---|
-| Cookie, `localStorage`, IndexedDB, Cache, Elternfenster, API mit Sitzung, Service Worker anmelden | unerreichbar in allen drei, mit der Kopfzeile allein, dem Attribut allein und beiden |
+| Cookie, `localStorage`, IndexedDB, Cache, Elternfenster, Service Worker anmelden | unerreichbar in allen drei, mit der Kopfzeile allein, dem Attribut allein und beiden |
+| API mit Sitzung | **lesbar in keinem.** Anfragen sperrt erst die Kopfzeile, das Attribut allein nicht. Über eine Umleitung des eigenen Dienstes kommt trotzdem eine an, **in WebKit mit dem Sitzungs-Cookie**; die Antwort bleibt unlesbar |
+| Umleitung (3xx) des eigenen Dienstes | die CSP prüft danach auf demselben Host den Pfad nicht mehr: Nachbardienst lesbar, API erreichbar. Fremde Hosts bleiben gesperrt. Caddy **muss** 3xx von Diensten sperren |
+| Kodierte Pfade (`/plugins/a/1.0.0/..%2f..%2fandere/api/x`) und `//` | bestehen die CSP in allen drei. Caddy **muss** sie vor der Zuordnung mit 400 abweisen |
+| Entzogener `connect_host` bei gleicher Fassung | gilt beim nächsten Laden, weil `no-cache` mit einem ETag über Inhalt **und** Kopfzeilen kommt |
 | `'self'` als Quelle | **taugt nicht:** WebKit lädt damit nichts; Chromium und Firefox erlauben damit auch `/api/…` und `/plugins/<andere>/api/…` |
 | Ausdrücklicher Pfad `<app>/plugins/<id>/<version>/` als Quelle | funktioniert in allen drei |
 | Module, dynamischer Import, Schriften | nur mit `Access-Control-Allow-Origin: *` |
@@ -48,10 +52,11 @@ Prüfung hat eine Gegenprobe ohne Schutz.
 | Rahmen navigiert zu `/plugins/<andere>/api/…` | `frame-src 'self'` erlaubt es; `Sec-Fetch-Mode: navigate` kommt in allen drei und lässt sich ablehnen |
 | Abfluss über Bilder, Formulare, `fetch` | gesperrt |
 | **Abfluss über WebRTC (STUN)** | **möglich in allen drei**, auch mit `webrtc 'block'` |
+| **Verbindung über `preconnect`** | **möglich in WebKit**; in Chromium und Firefox unter Playwright nicht messbar, dort verbindet auch die Gegenprobe nicht |
 | Download eines im Paket erzeugten PDF | klappt; `window.print()` ist in der Sandbox gesperrt |
 | Service Worker der App | lässt `/plugins/` durch, sobald der Pfad in `NETWORK` steht (alle drei; Gegenprobe ohne Eintrag scheitert) |
 
-**Restrisiko WebRTC:** Ein bösartiges Paket kann die Daten, die es über die Brücke bekommen darf, an einen fremden Server schicken. Es
+**Restrisiko WebRTC und `preconnect`:** Ein bösartiges Paket kann die Daten, die es über die Brücke bekommen darf, an einen fremden Server schicken. Es
 kommt dadurch an nichts heran, was ihm nicht freigegeben ist. Die Installation muss deshalb sagen: „Was dieses Plugin lesen darf, kann es
 auch weitergeben“; `connect_hosts` ist kein Beweis für das Gegenteil. Der Test „bekannte Lücke“ schlägt an, sobald ein Browser sie schließt.
 
@@ -71,6 +76,11 @@ Der Desktop bleibt deshalb in Version 1 beim System-Browser.
 
 | Entwurf | Hier | Grund |
 |---|---|---|
+| § 8 „kleine Werte zusammengefasst“ | Werte aus weniger als fünf Personen **fehlen**, auch in größeren Summen; nur ganze, abgeschlossene Zeiträume, Quoten in Zehnerstufen | aus Summen und Differenzen ließen sie sich sonst ausrechnen |
+| § 8 Verlauf je Person vollständig | ohne Termine mit eingeschränkter Teilnehmerliste; ihre Anzahl wird genannt | sonst umginge die Statistik die Einschränkung |
+| § 6.2 und § 8 frei kombinierbar | `stats:pseudonymous` nie zusammen mit `commitments:read` oder `act:commitment.set` | Zeitpunkt und Muster der Zusagen verbinden die beiden Kennungen |
+| § 9 Zustimmung bei neuen Rechten | bei jeder Ausweitung | auch Lesekreise, Hosts und Identität geben mehr preis |
+| § 8 Benachrichtigung an Personen oder Rollen als ein Recht | `notify:roles` getrennt, auch ohne Identität | ein anonymer Kummerkasten erreichte sonst niemanden |
 | § 7.2 ohne Statistik-Methode | `stats.series`, `stats.commitments` | die Trainingsstatistik hat keinen Dienst und käme sonst nicht an ihre Daten |
 | `visible_to` nur Anzeige | zusätzlich `stats.visible_to`, auf dem Server durchgesetzt | sonst läse jedes Mitglied die Statistik über die Brücke |
 | § 7.1 „im Manifest genannte Hosts“ ohne Feld | `connect_hosts` | |
@@ -85,7 +95,7 @@ Der Desktop bleibt deshalb in Version 1 beim System-Browser.
 | § 7.1 Stile „nur aus dem Paket“ | dazu `style-src 'unsafe-inline'` | gängige Bibliotheken setzen Stile am Element; Skripte bleiben streng |
 
 Die vier Zeilen zu Kennung, Zusagen, Widerruf und Netz hat die Koordination am 2026-12-22 nach der Freigabe des Entwurfs entschieden; der Auftraggeber
-hat sie nicht einzeln bestätigt. Regeln im Einzelnen:
+hat sie nicht einzeln bestätigt, ebenso wenig `visible_to` ohne Gruppen und die Zeilen zur Statistik. Regeln im Einzelnen:
 [Schnittstellen § 8](../superpowers/plans/2026-12-22-plugin-schnittstellen.md#8-ergänzungen-für-plugins-mit-fremddienst).
 
 **Eingeschränkte Teilnehmerliste:** Sehen nur Verantwortliche, wer zugesagt hat, gibt kein Weg eine Person an ein Plugin mit Manifest: weder `commitments:read` noch
@@ -104,7 +114,9 @@ hat sie nicht einzeln bestätigt. Regeln im Einzelnen:
 ## Folgen
 
 - Die Brücke muss dauerhaft gepflegt werden; Entfallendes ist zwei Minor-Versionen vorher angekündigt.
-- `/plugins/` braucht in beiden Caddyfiles eine eigene Route: ohne `X-Frame-Options`, mit CORS, ohne Cookies, mit eigener Größengrenze.
+- `/plugins/` braucht in beiden Caddyfiles eine eigene Route: ohne `X-Frame-Options`, mit CORS, ohne Cookies, mit eigener Größengrenze, ohne kodierte Pfade und ohne
+  Umleitungen von Diensten.
+- Ein Dienst im Container kann keine Mails versenden, der Ausgang erlaubt nur HTTPS. Benachrichtigungen laufen über clubforge.
 - Der Ausgangs-Proxy prüft Ziele, nicht Inhalte. Ob ein Container im internen Netz Dienste des Hosts oder fremdes DNS erreicht, ist noch zu messen
   (Welle 2, Container-Rezept).
 - Neue Plugins sind eine Vertrauensentscheidung des Vereins-Admins. Rechte, Zustimmung und Abschottung begrenzen den Schaden, ersetzen sie

@@ -400,7 +400,13 @@ Am 2026-12-22 von der Koordination entschieden, vom Auftraggeber nicht einzeln b
 - **Eingeschränkte Teilnehmerliste** gilt auf allen Wegen: keine Person über `commitments:read`, Webhook oder `stats:pseudonymous`. Wird sie nachträglich
   eingeschränkt, kommt `OccurrenceChanged`. Eigene Zusagen dafür freizugeben, gehört nicht in die erste Fassung.
 - **Statistik mit eigener Kennung** (`stats_subject`), damit sich der Verlauf nicht über `members:read` benennen lässt. Abweichung von § 6.3.
-- **`ConsentRevoked`:** Der Widerruf unter **Profil › Plugins** geht immer an den Dienst.
+- **Kein Verbinden der Kennungen:** `stats:pseudonymous` geht nicht zusammen mit `commitments:read` oder `act:commitment.set`. Zwei Plugins desselben Herausgebers bleiben ein Restrisiko.
+- **Zusagen je Person** nur von Personen mit dauerhafter Zustimmung (Hintergrund).
+- **Updates:** Jede Ausweitung braucht eine neue Bestätigung, nicht nur neue Rechte.
+- **Statistik:** `stats:read` reicht für den Vorstand: Gesamtzeile, Mitgliederzahl, Quoten in Stufen, Vorlauf; kleine Werte fehlen, nur ganze Zeiträume. **Offen beim Auftraggeber:** ob der
+  Vorstand Namen sehen darf. Bis dahin ohne.
+- **Rollen benachrichtigen** (`notify:roles`) geht auch ohne Identität. **Kein Mail-Ausgang** für Dienste in v1.
+- **`ConsentRevoked`:** Der Widerruf unter **Profil › Plugins** geht immer an den Dienst und nennt, was entzogen wurde (`kind`, `scope`).
 - **Ausgang ins Internet:** Netz `internal`; Ziele nennt das Manifest (`service.egress_hosts`), freigeben kann sie nur die Betriebsperson über `plugin.sh`,
   verbunden wird nur über einen Proxy je Plugin.
 - **Zurückgestellt:** Rückleitungsseite für die Verknüpfung fremder Konten (ID `return` reserviert).

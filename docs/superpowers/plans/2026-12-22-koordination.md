@@ -24,7 +24,8 @@ Stellen“ erst nach Freigabe des Entwurfs zur neuen Startseite und Navigation.
 1. Nur im eigenen Worktree arbeiten. Nie auf `main` oder `feat/0.8` committen, nie pushen, kein Release, keine fremden Worktrees oder Stacks ändern.
 2. **Migration:** Dateiname und `revision` tragen die Nummer aus der Tabelle, `down_revision` ist in jedem Strang die von `0047_first_login.py`.
    Die Koordination hängt die Kette beim Zusammenführen um. Nicht „nächste freie Nummer“ nehmen.
-3. **Geteilte Dateien** (`sync-config.yaml`, `commands.py`, `authz.py`, `club_config.py`, i18n-Kataloge, `schema.ts`, `test_contract.py`): nur eigene
+3. **Geteilte Dateien** (`sync-config.yaml`, `commands.py`, `authz.py`, `club_config.py`, i18n-Kataloge, `schema.ts`, `test_contract.py`, `integrations.py`, `lifecycle.py`,
+   `webhooks.py`, `outbox.py`): nur eigene
    Zeilen ergänzen, nichts umsortieren oder umformatieren. Schlüssel in Katalogen tragen einen eigenen Präfix.
 4. **Nicht anfassen:** `VERSION`, `CHANGELOG.md` (Text im Abschlussbericht liefern), `apps/mobile/app/index.tsx` und die Navigation in
    `ui/shell.tsx` (eigener Entwurf in Arbeit).
