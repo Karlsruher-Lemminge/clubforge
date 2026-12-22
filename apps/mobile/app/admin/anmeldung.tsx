@@ -9,7 +9,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
+import { AdminPage, Hint, useAdminAction, Warning } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Button, Chip, ConfirmButton, Group, Section, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { RADIUS, useTheme } from '../../src/ui/theme';
@@ -146,7 +146,11 @@ function EmailProvider({ p, smtp, required, busy, patch }: { p: Provider; smtp: 
           onChange={(v) => void patch(p.id, { enabled: v })}
         />
       </Group>
-      {!smtp ? <Hint testID="auth-email-no-smtp">{tr('admin.auth.email.noSmtp')}</Hint> : null}
+      {smtp ? null : required ? (
+        <Warning testID="auth-email-social-no-smtp">{tr('admin.auth.email.socialNoSmtp')}</Warning>
+      ) : (
+        <Hint testID="auth-email-no-smtp">{tr('admin.auth.email.noSmtp')}</Hint>
+      )}
       <Text style={styles.label}>{tr('admin.auth.email.sources')}</Text>
       <View style={styles.chips}>
         {SOURCES.map((s) => (
