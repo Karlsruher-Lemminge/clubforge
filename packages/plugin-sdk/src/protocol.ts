@@ -63,11 +63,16 @@ const ownerType = s.oneOf(['club', 'rudel', 'event', 'occurrence', 'member']);
 
 /** Woran ein Datensatz hängt; `id` fehlt genau bei `club`. Bei `member` steht dort die Kennung je Plugin. */
 const owner = s.object({ type: ownerType }, { id: uuid });
+/** Kennungen gibt es nur von Personen, die dem Plugin zugestimmt haben. Sonst steht `null` da: in `owner.id` (bei
+ * `member`), in `author` und in den Personenfeldern von `data`. */
+const recordOwner = s.object({ type: ownerType }, { id: s.nullable(uuid) });
 const record = s.object({
   id: uuid,
   collection: slug,
-  owner,
+  owner: recordOwner,
+  /** `null`: der Dienst des Plugins oder eine Person, die nicht genannt wird */
   author: s.nullable(uuid),
+  /** Stimmt auch dann, wenn `author` `null` ist */
   mine: s.boolean(),
   data: s.data(),
   version: s.integer(1, 2_147_483_647),
@@ -214,8 +219,9 @@ export const METHODS = {
     s.object({ records: s.array(record, 200), next_cursor: s.nullable(cursor) }),
   ),
   'records.get': method(s.object({ collection: slug, id: uuid }), record),
-  // `version` beim Ändern mitgeben: weicht sie ab, antwortet der Host mit `conflict`
-  'records.put': method(s.object({ collection: slug, owner, data: s.data() }, { id: uuid, version: s.integer(1, 2_147_483_647) }), record),
+  // `version` beim Ändern mitgeben: weicht sie ab, antwortet der Host mit `conflict`. Beim Ändern (mit `id`) darf der
+  // Besitzer so zurückkommen, wie er kam, auch mit `id: null`; beim Anlegen nicht
+  'records.put': method(s.object({ collection: slug, owner: recordOwner, data: s.data() }, { id: uuid, version: s.integer(1, 2_147_483_647) }), record),
   'records.delete': method(s.object({ collection: slug, id: uuid }, { version: s.integer(1, 2_147_483_647) }), none),
   'events.list': method(s.object({ from: iso, to: iso }, { cursor }), s.object({ occurrences: s.array(occurrence, 1000), next_cursor: s.nullable(cursor) }), {
     scope: 'events:read',

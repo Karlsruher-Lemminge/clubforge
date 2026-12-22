@@ -159,7 +159,11 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
       get(records(p.collection) + query({ owner_type: p.owner?.type, owner_id: p.owner?.id, mine: p.mine, cursor: p.cursor, limit: p.limit })),
     'records.get': async (p) => get(record(p)),
     'records.put': async ({ collection, id, owner, data, version }) => {
-      if (id) return call(api.send('PUT', base + record({ collection, id }), { owner, data, version }));
+      // `null` steht für eine Person, die das Plugin nicht kennt. Für den Server hieße ein Besitzer ohne ID „ich selbst“:
+      // beim Ändern deshalb weglassen (er bleibt, wie er ist), beim Anlegen ablehnen
+      const unnamed = owner.id === null;
+      if (id) return call(api.send('PUT', base + record({ collection, id }), { owner: unnamed ? undefined : owner, data, version }));
+      if (unnamed) throw new BridgeError('invalid_params');
       // Eigene ID: Ging nur die Antwort verloren, findet die Wiederholung den Datensatz, statt einen zweiten anzulegen
       const body = { id: uuid7(), owner, data };
       const create = () => api.send('POST', base + records(collection), body);

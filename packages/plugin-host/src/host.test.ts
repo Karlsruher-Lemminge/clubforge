@@ -350,3 +350,21 @@ describe('Token mit den Handlern der App', () => {
     expect(await code(b.call('ui.openExternal', { url: 'https://example.org/' }))).toBe('ok');
   });
 });
+
+describe('Datensätze von Personen ohne Zustimmung', () => {
+  it('kommen mit null durch die Brücke und lassen sich so zurückschreiben', async () => {
+    const id = '0190f8a0-0000-7000-8000-000000000001';
+    const at = '2026-12-22T10:00:00.000Z';
+    const row = { id, collection: 'belege', owner: { type: 'member', id: null }, author: null, mine: false, data: { person: null }, version: 1, created_at: at, updated_at: at };
+    const send = vi.fn(async () => ({ ...row, version: 2 }));
+    const api = { get: async (path: string) => (path.includes(id) ? row : { records: [row], next_cursor: null }), send };
+    const ui = { consent: async () => null, openExternal: async () => false, toast: vi.fn(), resize: vi.fn(), navigate: vi.fn() };
+    const b = await setup({ handlers: pluginHandlers('beispiel', 'required', api, ui) }).connect();
+    expect((await b.call('records.list', { collection: 'belege' })).records).toEqual([row]);
+    const r = await b.call('records.get', { collection: 'belege', id });
+    expect((await b.call('records.put', { collection: r.collection, id: r.id, owner: r.owner, data: r.data, version: r.version })).version).toBe(2);
+    expect(send).toHaveBeenCalledWith('PUT', `/api/v1/plugins/beispiel/records/belege/${id}`, { owner: undefined, data: { person: null }, version: 1 });
+    // Filtern nach einer nicht genannten Person geht nicht
+    expect(await code(call(b, 'records.list', { collection: 'belege', owner: r.owner }))).toBe('invalid_params');
+  });
+});

@@ -314,6 +314,8 @@ werden `rejected` mit `details.problem`.
 - `plugin_consent.scope = 'identity'` steht für die Weitergabe der Kennung selbst. Ein Token braucht sie und je eine Zeile für `identity:name`, `identity:roles`,
   `members:read`, `members:external_id`, soweit erteilt. `commitments:read` gilt immer im Hintergrund, 365 Tage. `background` sonst nur für `act:*`.
 - `groups` im Token sind nur IDs, ohne private und ohne „Alle Mitglieder“.
+- **Personen ohne Zustimmung** stehen in `records.*` als `null` da: `owner.id`, `author` und Personenfelder in `data`; `mine` stimmt trotzdem. Beim Ändern darf das
+  Plugin `owner` mit `id: null` zurückschicken: Der Handler lässt ihn dann weg, der Besitzer bleibt. Beim Anlegen und als Filter ist `id: null` `invalid_params`.
 - Einmal-Code: `/plugins/open#<slug>.<seite>.<geheim>[.<ziel>]`, 2 Minuten; der Hash des Ganzen steht in `login_ticket`. Eine Übergabe-Sitzung bekommt bei `/open`
   `403 app_required`. 2c meldet seine Route **vor** `plugin_serve.router` an, der unter `/plugins/` sonst alles mit 404 beantwortet.
 - `packages/plugin-host`: `pluginHandlers(slug, identity, api, ui)`, `pageContext`, `packageUrl`, ohne React, für Web-App und 2c. Es fehlen `act.run` (2b) und

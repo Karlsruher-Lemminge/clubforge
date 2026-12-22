@@ -156,6 +156,24 @@ describe('Anlegen bei schlechter Verbindung', () => {
   });
 });
 
+describe('Personen ohne Zustimmung stehen als null da', () => {
+  const id = '0190f8a0-0000-7000-8000-000000000001';
+  const owner = { type: 'member' as const, id: null };
+
+  it('beim Ändern bleibt der Besitzer, wie er ist, und null in data geht mit', async () => {
+    const { h, ui, calls } = setup();
+    await h['records.put']!({ collection: 'belege', id, owner, data: { person: null }, version: 2 }, ui);
+    expect(calls).toEqual([`PUT /api/v1/plugins/auslagen/records/belege/${id} {"data":{"person":null},"version":2}`]);
+  });
+  it('beim Anlegen wird daraus nicht „ich selbst“', async () => {
+    const { h, ui, calls } = setup();
+    expect(await code(h['records.put']!({ collection: 'belege', owner, data: {} }, ui))).toBe('invalid_params');
+    expect(calls).toEqual([]);
+    await h['records.put']!({ collection: 'belege', owner: { type: 'member' }, data: {} }, ui);
+    expect(calls[0]).toContain('"owner":{"type":"member"}');
+  });
+});
+
 describe('Ein Plugin kann an den Adressen der Datensätze nichts ändern', () => {
   const id = '0190f8a0-0000-7000-8000-000000000001';
   const evil = ['?ids=member', 'belege?ids=member', 'a&ids=member', 'a%3fids=member', 'a/b', '..', '../members', 'a#b', 'A', ''];
