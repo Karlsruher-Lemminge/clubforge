@@ -22,6 +22,7 @@ export * from './polls';
 export * from './privacy';
 export * from './profile';
 export * from './queries';
+export * from './quick-search';
 export * from './rides';
 export * from './schema';
 export * from './search';

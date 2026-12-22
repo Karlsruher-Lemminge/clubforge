@@ -21,6 +21,7 @@ import deNotify from './messages/de/notify.json';
 import deOnboarding from './messages/de/onboarding.json';
 import dePolls from './messages/de/polls.json';
 import deProfile from './messages/de/profile.json';
+import deQuick from './messages/de/quick.json';
 import deRides from './messages/de/rides.json';
 import deRudel from './messages/de/rudel.json';
 import deSearch from './messages/de/search.json';
@@ -43,6 +44,7 @@ import enNotify from './messages/en/notify.json';
 import enOnboarding from './messages/en/onboarding.json';
 import enPolls from './messages/en/polls.json';
 import enProfile from './messages/en/profile.json';
+import enQuick from './messages/en/quick.json';
 import enRides from './messages/en/rides.json';
 import enRudel from './messages/en/rudel.json';
 import enSearch from './messages/en/search.json';
@@ -61,6 +63,7 @@ const de = {
   directory: deDirectory,
   news: deNews,
   profile: deProfile,
+  quick: deQuick,
   admin: deAdmin,
   rides: deRides,
   polls: dePolls,
@@ -86,6 +89,7 @@ const en = {
   directory: enDirectory,
   news: enNews,
   profile: enProfile,
+  quick: enQuick,
   admin: enAdmin,
   rides: enRides,
   polls: enPolls,

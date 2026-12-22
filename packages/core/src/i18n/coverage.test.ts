@@ -17,6 +17,7 @@ import { RANGE_PRESETS } from '../search-filters';
 import { NOTIFICATION_MATRIX, REMINDER_OPTIONS } from '../notification-matrix';
 import { DELETION_STATUSES, EXPORT_STATUSES } from '../privacy';
 import { PROFILE_FIELDS, PROFILE_VISIBILITIES } from '../profile';
+import { QUICK_KINDS, QUICK_PAGES } from '../quick-search';
 import { type CatalogNode, catalogs, type Locale } from './index';
 
 const LOCALES: Locale[] = ['de', 'en'];
@@ -92,6 +93,9 @@ describe('Katalog deckt den Code ab', () => {
       ...CHANGE_FIELDS.map((s) => `admin.ms.field.${s}`),
       ...['going', 'maybe', 'declined', 'waitlist'].map((s) => `calendar.status.${s}`),
       ...RANGE_PRESETS.map((p) => `search.preset.${p}`),
+      ...QUICK_PAGES.flatMap((p) => [p.label, p.hint]).filter((k) => k !== undefined),
+      // Personen, Gruppen und Termine heißen wie im Verein
+      ...[...QUICK_KINDS.filter((k) => !['person', 'group', 'event'].includes(k)), 'server'].map((k) => `quick.kind.${k}`),
       ...AUTH_TEMPLATES.map((k) => `admin.auth.template.${k}`),
       'admin.auth.template.email',
       ...AUTH_EMAIL_SOURCES.map((k) => `admin.auth.source.${k}`),
