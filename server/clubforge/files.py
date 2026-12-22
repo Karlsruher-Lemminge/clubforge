@@ -5,6 +5,8 @@ Ablauf: Die App lädt die Datei online hoch (`POST /api/v1/files`, Rohdaten im B
 hochladende Person). `attachment.add` hängt sie danach an einen Besitzer, auch aus der Offline-Warteschlange.
 
 - Bilder: EXIF und GPS weg durch Neukodieren als WebP, gedreht nach EXIF, `full` ≤ 2048 px und `preview` ≤ 512 px.
+  Auf Wunsch zusätzlich `original` in voller Auflösung und im Format der Quelle, ebenfalls neu kodiert (`_original`);
+  das gibt es nur als Download.
   Profilbilder quadratisch aus der Mitte zugeschnitten, 512 und 128 px (F-MEM-04; Zuschneiden in der App fehlt noch).
 - GPX: bereinigt und beim Upload ausgewertet (`gpx.py`); bösartige Dateien (DTD, Entitäten), Dateien, die kein GPX
   sind, und Strecken über 100.000 Punkte werden abgelehnt. GPX ohne Strecke bleibt als Anhang mit
@@ -43,7 +45,7 @@ from uuid import UUID
 import anyio
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, StreamingResponse
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps, JpegImagePlugin, UnidentifiedImageError
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
@@ -96,7 +98,9 @@ OFFICE = {
     ".odp": "application/vnd.oasis.opendocument.presentation",
 }
 OLE = {".doc": "application/msword", ".xls": "application/vnd.ms-excel", ".ppt": "application/vnd.ms-powerpoint"}
-IMAGE_FORMATS = {"JPEG", "PNG", "WEBP", "GIF"}
+JPEG = ("JPEG", "MPO")  # MPO: JPEG mit mehreren Bildern (manche Handykameras), es zählt das erste
+IMAGE_FORMATS = {*JPEG, "PNG", "WEBP", "GIF"}
+ORIENTATION = 0x0112  # EXIF
 
 OwnerType = Literal["event", "occurrence", "message", "news_post", "member"]
 
@@ -150,7 +154,8 @@ def _webp(im: Image.Image, box: int) -> bytes:
     return out.getvalue()
 
 
-def _open_image(data: bytes) -> Image.Image | None:
+def _read_image(data: bytes, small: bool = True) -> Image.Image | None:
+    """Prüft Format und Maß am Kopf und dekodiert, mit `small` nur so groß wie für `full` nötig."""
     too_large = Problem(422, "image_too_large",
                         say("detail.image_pixels", "Das Bild hat mehr als {max} Megapixel",
                             max=MAX_PIXELS // 1_000_000))
@@ -160,7 +165,7 @@ def _open_image(data: bytes) -> Image.Image | None:
             return None
         if im.width * im.height > MAX_PIXELS:  # vor dem Dekodieren
             raise too_large
-        if im.format == "JPEG":
+        if small and im.format in JPEG:
             im.draft("RGB", (FULL_PX, FULL_PX))  # verkleinert dekodieren, wo JPEG es kann
         im.load()
     except (Image.DecompressionBombError, Image.DecompressionBombWarning):
@@ -169,12 +174,67 @@ def _open_image(data: bytes) -> Image.Image | None:
         return None
     except (OSError, SyntaxError, ValueError) as e:
         raise Problem(422, "invalid_file", "Das Bild ist beschädigt") from e
+    return im
+
+
+def _open_image(data: bytes) -> Image.Image | None:
+    im = _read_image(data)
+    if im is None:
+        return None
     im = ImageOps.exif_transpose(im)
     return im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB")
 
 
-def process(data: bytes, name: str, purpose: str) -> dict:
-    """Prüft und bereinigt die Datei; liefert Metadaten und die Varianten {name: (bytes, mime)}."""
+def _lossless_webp(data: bytes) -> bool:
+    """Welcher Bild-Chunk kommt zuerst: `VP8L` (verlustfrei) oder `VP8 `? Davor können Farbprofil und Alpha stehen."""
+    pos = 12
+    while pos + 8 <= len(data):
+        kind, size = data[pos:pos + 4], int.from_bytes(data[pos + 4:pos + 8], "little")
+        if kind in (b"VP8L", b"VP8 "):
+            return kind == b"VP8L"
+        pos += 8 + size + size % 2
+    return False
+
+
+def _original(data: bytes) -> tuple[bytes, str, str] | None:
+    """Volle Auflösung im Format der Quelle (Bytes, Typ, Endung), neu kodiert ohne Metadaten außer dem Farbprofil.
+    `None`: Dieses Bild hat kein Original (GIF, Animation), es bleibt bei `full`.
+
+    Die Pixel werden nicht gedreht, die Drehmarke bleibt: Gedreht passt JPEG nicht mehr in sein 8×8-Raster und verliert
+    beim Kodieren deutlich mehr, außerdem braucht Drehen das Bild zweimal im Speicher."""
+    if data.startswith(b"GIF8"):
+        return None
+    im = _read_image(data, small=False)
+    if im is None or (im.format not in JPEG and getattr(im, "is_animated", False)):
+        return None
+    # leere Werte ausdrücklich: Pillow übernimmt sonst manches aus der Quelle (z. B. den Kommentar eines JPEG)
+    opts: dict = {"exif": b"", "xmp": b"", "comment": b"", "icc_profile": im.info.get("icc_profile")}
+    turned = im.getexif().get(ORIENTATION, 1)
+    if turned in range(2, 9):
+        exif = Image.Exif()
+        exif[ORIENTATION] = turned
+        opts["exif"] = exif.tobytes()
+    if im.format in JPEG:  # Tabellen der Quelle: ähnliche Größe, kaum Verlust
+        fmt, mime, ext = "JPEG", "image/jpeg", ".jpg"
+        opts |= {"qtables": im.quantization, "subsampling": JpegImagePlugin.get_sampling(im)}
+    elif im.format == "PNG" or _lossless_webp(data):
+        # Verlustfrei als WebP bräuchte bei 24 Megapixeln über 800 MB, als PNG die Hälfte bei ähnlicher Größe
+        fmt, mime, ext = "PNG", "image/png", ".png"
+    else:
+        fmt, mime, ext = "WEBP", "image/webp", ".webp"
+        opts |= {"quality": 90, "method": 2}
+    out = io.BytesIO()
+    try:
+        im.save(out, fmt, **opts)
+    except (OSError, ValueError) as e:  # ungewöhnliche Quelle: lieber ohne Original als gar nicht
+        log.warning("Original (%s, %s) nicht kodiert: %s", im.format, im.mode, e)
+        return None
+    return out.getvalue(), mime, ext
+
+
+def process(data: bytes, name: str, purpose: str, original: bool = False) -> dict:
+    """Prüft und bereinigt die Datei; liefert Metadaten und die Varianten {name: (bytes, mime)}. `original` behält bei
+    Bildern zusätzlich die volle Auflösung (F-CHAT-03 AK7)."""
     name = clean_name(name)
     if len(data) == 0:
         raise Problem(422, "invalid_file", "Die Datei ist leer")
@@ -183,9 +243,16 @@ def process(data: bytes, name: str, purpose: str) -> dict:
             raise Problem(413, "too_large", "Bilder dürfen höchstens 10 MB groß sein")
         with _image_slots:
             variants = _image_variants(data, purpose)
+            orig = _original(data) if original and purpose == "attachment" else None
         full = Image.open(io.BytesIO(variants["512" if purpose == "avatar" else "full"][0]))
-        return {"kind": "image", "mime": "image/webp", "name": _stem(name)[:195] + ".webp", "width": full.width,
+        info = {"kind": "image", "mime": "image/webp", "name": _stem(name)[:195] + ".webp", "width": full.width,
                 "height": full.height, "variants": variants, "route": None, "had_timestamps": False}
+        if orig:
+            body, mime, ext = orig
+            variants["original"] = (body, mime)
+            # der Name gehört zu dem, was man herunterlädt
+            info |= {"name": _with_ext(name, ext), "original_mime": mime, "original_size": len(body)}
+        return info
     if _looks_like_heif(data):
         # Die App wandelt HEIC vorher in JPEG um; diese Meldung sehen nur ältere Apps und fremde Clients
         raise Problem(415, "unsupported_type", "HEIC-Bilder werden nicht angenommen, bitte als JPEG hochladen")
@@ -293,7 +360,7 @@ def _quota(conn: Connection, member: UUID, size: int) -> None:
     Person insgesamt gespeichert hat."""
     n, recent, stored = conn.execute(text("""
         SELECT count(*) FILTER (WHERE open), coalesce(sum(size) FILTER (WHERE open), 0), coalesce(sum(size), 0)
-        FROM (SELECT f.size, f.created_at > now() - :w AND f.purge_after IS NULL
+        FROM (SELECT f.size + coalesce(f.original_size, 0) AS size, f.created_at > now() - :w AND f.purge_after IS NULL
                              AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id) AS open
               FROM file f WHERE f.uploaded_by = :m AND f.purpose <> 'link_preview') x"""),
         {"m": member, "w": QUOTA_WINDOW}).one()
@@ -332,10 +399,10 @@ def _needs_slot(data: bytes, name: str) -> bool:
     return _looks_like_image(data) or _ext(clean_name(name)) == ".gpx" or gpx.looks_like_gpx(data)
 
 
-async def _process_limited(data: bytes, name: str, purpose: str) -> dict:
+async def _process_limited(data: bytes, name: str, purpose: str, original: bool = False) -> dict:
     global _upload_slots
     if not _needs_slot(data, name):
-        return await run_in_threadpool(process, data, name, purpose)
+        return await run_in_threadpool(process, data, name, purpose, original)
     if _upload_slots is None:
         _upload_slots = anyio.Semaphore(IMAGE_SLOTS)
     try:
@@ -345,7 +412,7 @@ async def _process_limited(data: bytes, name: str, purpose: str) -> dict:
         raise Problem(503, "upload_busy", "Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal "
                                           "versuchen") from None
     try:
-        return await run_in_threadpool(process, data, name, purpose)
+        return await run_in_threadpool(process, data, name, purpose, original)
     finally:
         _upload_slots.release()
 
@@ -361,15 +428,16 @@ def _discard(file_id: UUID, variants) -> None:
 
 @router.post("/files", status_code=201)
 async def upload(request: Request, p: CurrentPrincipal, name: str = "Datei",
-                 purpose: Literal["attachment", "avatar"] = "attachment") -> dict:
-    """Datei hochladen (nur online). Antwort: Metadaten für `attachment.add` und den Hinweis auf Zeitstempel."""
+                 purpose: Literal["attachment", "avatar"] = "attachment", original: bool = False) -> dict:
+    """Datei hochladen (nur online). Antwort: Metadaten für `attachment.add` und den Hinweis auf Zeitstempel. Mit
+    `original` bleibt bei Bildern die volle Auflösung zum Herunterladen; `original_size` sagt, ob es geklappt hat."""
     _need_s3()
     if _failed_recent(p.member_id) >= FAILED_MAX:
         raise Problem(429, "upload_quota", "Zu viele abgelehnte Uploads, bitte später noch einmal versuchen")
     data = await _read_body(request)
     await run_in_threadpool(_check_quota, p.member_id, len(data))
     try:
-        info = await _process_limited(data, name, purpose)
+        info = await _process_limited(data, name, purpose, original)
     except Problem as e:
         if e.status in (413, 415, 422):
             _note_failed(p.member_id)
@@ -394,7 +462,20 @@ async def upload(request: Request, p: CurrentPrincipal, name: str = "Datei",
     return {"file_id": str(file_id), "kind": info["kind"], "mime": info["mime"], "size": size, "name": info["name"],
             "width": info["width"], "height": info["height"],
             "has_preview": "preview" in info["variants"] or purpose == "avatar",
-            "had_timestamps": info["had_timestamps"], "route": summary}
+            "original_size": info.get("original_size"), "had_timestamps": info["had_timestamps"], "route": summary}
+
+
+@router.delete("/files/uploads/{file_id}")
+def discard(file_id: UUID, p: CurrentPrincipal) -> dict:
+    """Eigenen, nie angehängten Upload verwerfen: Beim Umschalten auf „Originalgröße“ bleibt eine Fassung übrig, die
+    sonst 7 Tage läge und im Kontingent der offenen Uploads zählte. Aus S3 löscht der Worker; hängt die Datei doch an
+    etwas, das die Person nicht mehr sieht, lässt `purge_files` sie stehen."""
+    with tx(p.member_id) as conn:
+        n = conn.execute(text("""UPDATE file SET purge_after = now()
+                                 WHERE id = :f AND uploaded_by = :m AND purpose = 'attachment' AND purge_after IS NULL
+                                   AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = file.id)"""),
+                         {"f": file_id, "m": p.member_id}).rowcount
+    return {"discarded": n == 1}
 
 
 def _insert_file(member: UUID, file_id: UUID, purpose: str, size: int, info: dict) -> None:
@@ -402,13 +483,15 @@ def _insert_file(member: UUID, file_id: UUID, purpose: str, size: int, info: dic
     route = info["route"]
     with tx(member) as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('file_upload'), hashtext(:m))"), {"m": str(member)})
-        _quota(conn, member, size)
+        _quota(conn, member, size + (info.get("original_size") or 0))
         conn.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, width, height,
-                                               key_base, variants, route, preview_status)
+                                               key_base, variants, route, preview_status, original_mime,
+                                               original_size)
                              VALUES (:id, :by, :k, :pu, :m, :s, :n, :w, :h, :kb, CAST(:v AS jsonb),
-                                     CAST(:r AS jsonb), :ps)"""),
+                                     CAST(:r AS jsonb), :ps, :om, :os)"""),
                      {"id": file_id, "by": member, "k": info["kind"], "pu": purpose, "m": info["mime"],
-                      "ps": info.get("preview_status"),
+                      "ps": info.get("preview_status"), "om": info.get("original_mime"),
+                      "os": info.get("original_size"),
                       "s": size, "n": info["name"], "w": info["width"], "h": info["height"],
                       "kb": object_key(file_id, "").rstrip("/"), "v": _json(sorted(info["variants"])),
                       "r": _json({**route, "had_timestamps": info["had_timestamps"]}) if route else None})
@@ -443,8 +526,8 @@ def _url_sig(fid: UUID, variant: str, download: bool, exp: int, name: str) -> st
 
 def _visible_attachment(p, attachment_id: UUID):
     with tx(p.member_id) as conn:
-        a = conn.execute(text("""SELECT id, file_id, owner_type, kind, mime, name, has_preview FROM attachment
-                                 WHERE id = :a"""), {"a": attachment_id}).one_or_none()
+        a = conn.execute(text("""SELECT id, file_id, owner_type, kind, mime, name, has_preview, original_mime
+                                 FROM attachment WHERE id = :a"""), {"a": attachment_id}).one_or_none()
     if a is None:
         raise Problem(404, "not_found", "Anhang nicht gefunden")
     return a
@@ -453,12 +536,18 @@ def _visible_attachment(p, attachment_id: UUID):
 def file_url(a, variant: str, download: bool) -> tuple[str, datetime]:
     if variant not in _variants(a):
         raise Problem(422, "invalid_variant", "Diese Variante gibt es für den Anhang nicht")
+    mime = a.mime
+    # Das Original gibt es nur als Download, nie inline: Anzeigen reicht `full`
+    original = getattr(a, "original_mime", None) if download and variant == "full" else None
+    if original:
+        variant, mime = "original", original
     exp = int(time.time()) + URL_TTL
     if settings.s3.presign:  # alles außer Bildern als Download mit dem erkannten Typ (wie `raw`)
-        image = a.kind == "image" or variant == "preview"  # auch die Vorschau eines PDF ist ein WebP
+        # auch die Vorschau eines PDF ist ein WebP
+        image = not original and (a.kind == "image" or variant == "preview")
         url = Client().presigned_get(object_key(a.file_id, variant), URL_TTL,
                                      filename=a.name if download or not image else None,
-                                     content_type=None if image else a.mime)
+                                     content_type=None if image else mime)
     else:
         q = {"f": str(a.file_id), "v": variant, "d": int(download), "exp": exp, "n": a.name,
              "sig": _url_sig(a.file_id, variant, download, exp, a.name)}
@@ -609,11 +698,12 @@ def attachment_add(conn: Connection, actor: UUID, cmd: AttachmentAdd) -> dict:
     elif cmd.owner_type == "news_post" and f.kind == "image" and have.img >= MAX_NEWS_IMAGES:
         raise Problem(422, "too_many_images", say("detail.max_images", "Höchstens {max} Bilder", max=MAX_NEWS_IMAGES))
     conn.execute(text("""INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name, width,
-                                                 height, has_preview, sort, created_by)
-                         VALUES (:id, :f, :t, :o, :k, :m, :s, :n, :w, :h, :p, :sort, :by)"""),
+                                                 height, has_preview, sort, created_by, original_mime)
+                         VALUES (:id, :f, :t, :o, :k, :m, :s, :n, :w, :h, :p, :sort, :by, :om)"""),
                  {"id": cmd.id, "f": f.id, "t": cmd.owner_type, "o": cmd.owner_id, "k": f.kind, "m": f.mime,
                   "s": f.size, "n": f.name, "w": f.width, "h": f.height,
-                  "p": "preview" in f.variants or f.purpose == "avatar", "sort": have.n, "by": actor})
+                  "p": "preview" in f.variants or f.purpose == "avatar", "sort": have.n, "by": actor,
+                  "om": f.original_mime})
     out: dict = {"id": str(cmd.id)}
     if f.kind == "gpx" and f.route:
         rid = stable("route", cmd.id)

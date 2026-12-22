@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { expect, type Page, test } from '@playwright/test';
 
 import { chatByTitle, openApp, openChannel, openChats, openOccurrence, ownerSql, resetReportLimit } from './helpers';
@@ -186,6 +188,79 @@ test('Bild einfügen: großes Bildschirmfoto aus der Zwischenablage wird verklei
   await expect(page.getByTestId('msg-image').and(page.getByLabel(name))).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('chat-staged')).toHaveCount(0);
   await expect.poll(async () => (await ownerSql<{ width: number; height: number }>(`SELECT width, height FROM attachment WHERE name = $1`, [name]))[0], { timeout: 30_000 }).toEqual({ width: 2048, height: 1536 });
+  await ctx.close();
+});
+
+test('Originalgröße: aus, bis man sie einschaltet; der Chat zeigt das kleine Bild, Herunterladen liefert das Original', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'tom');
+  const sent: { original: boolean; bytes: number }[] = [];
+  await page.route('**/api/v1/files?*', async (r) => {
+    sent.push({ original: new URL(r.request().url()).searchParams.get('original') === '1', bytes: r.request().postDataBuffer()?.length ?? 0 });
+    await r.continue();
+  });
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const name = `Strecke-${Date.now()}`;
+  const bytes = await drawImage(page, 4032, 3024, false);
+  await page.getByTestId('composer').focus();
+  await transfer(page, 'paste', [{ name: `${name}.png`, type: 'image/png', image: true }, { name: 'lauf.gif', type: 'image/gif' }, { name: 'Plan.pdf', type: 'application/pdf', text: '%PDF-1.4\n%1' }]);
+  const row = page.getByTestId('staged-file').filter({ hasText: name });
+  const original = page.getByTestId('staged-original');
+  await expect(original).toHaveCount(1); // nur am PNG, nicht an GIF und PDF
+  await expect(original).toHaveAttribute('aria-checked', 'false');
+  for (const i of [2, 1]) await page.getByTestId('staged-remove').nth(i).click();
+  await expect(page.getByTestId('send')).toBeEnabled({ timeout: 60_000 });
+  await expect(row).toContainText(`${name}.webp`);
+  sent.length = 0;
+
+  await original.click();
+  await expect(row).toContainText('Original zum Herunterladen', { timeout: 60_000 });
+  await expect(row).toContainText(`${name}.png`);
+  await expect(original).toHaveAttribute('aria-checked', 'true');
+  expect(sent).toEqual([{ original: true, bytes }]);
+  // hin und zurück lädt nicht noch einmal hoch
+  await original.click();
+  await expect(row).toContainText(`${name}.webp`);
+  await original.click();
+  await expect(row).toContainText(`${name}.png`);
+  expect(sent).toHaveLength(1);
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('msg-image').and(page.getByLabel(`${name}.png`))).toBeVisible({ timeout: 30_000 });
+  // die nicht gesendete Fassung ist verworfen und zählt nicht mehr im Kontingent
+  const open = () => ownerSql<{ name: string }>(`SELECT name FROM file f WHERE name LIKE $1 AND purge_after IS NULL AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id)`, [`${name}%`]);
+  await expect.poll(open, { timeout: 30_000 }).toEqual([]);
+  await ctx.close();
+
+  const mia = await openApp(browser, 'mia');
+  await openChannel(mia.page, 'Schwimmen Frühgruppe');
+  await mia.page.getByTestId('msg-image').and(mia.page.getByLabel(`${name}.png`)).click({ timeout: 60_000 });
+  const viewer = mia.page.getByTestId('image-viewer');
+  await expect.poll(() => viewer.locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 30_000 }).toBe(2048);
+  const download = mia.page.waitForEvent('download');
+  await viewer.getByTestId('image-viewer-download').click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe(`${name}.png`);
+  const png = readFileSync(await file.path());
+  expect([png.toString('latin1', 1, 4), png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual(['PNG', 4032, 3024]);
+  await mia.ctx.close();
+});
+
+test('Originalgröße: zu große Bilder bleiben verkleinert, ein Hinweis sagt warum', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'tom');
+  let uploads = 0;
+  await page.route('**/api/v1/files?*', async (r) => {
+    uploads++;
+    await r.continue();
+  });
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  expect(await drawImage(page, 4032, 3024, true)).toBeGreaterThan(10 * 1024 * 1024);
+  await page.getByTestId('composer').focus();
+  await transfer(page, 'paste', [{ name: 'Riesig.png', type: 'image/png', image: true }]);
+  await expect(page.getByTestId('send')).toBeEnabled({ timeout: 60_000 });
+  await page.getByTestId('staged-original').click();
+  await expect(page.getByTestId('staged-note')).toContainText('höchstens 10 MB und 25 Megapixel');
+  await expect(page.getByTestId('staged-original')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('send')).toBeEnabled();
+  expect(uploads).toBe(1);
   await ctx.close();
 });
 

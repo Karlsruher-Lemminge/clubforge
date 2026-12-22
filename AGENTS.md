@@ -202,6 +202,14 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Vor dem Hochladen bereitet `image-prepare` Bilder vor: im Web auf 2048 px verkleinern (`SHRINK` in core, passend zu
   `FULL_PX` auf dem Server) und HEIC umwandeln, nativ nur HEIC. Die Prüfungen des Servers bleiben maßgeblich. Dateien, die
   schon da sind (eingefügt, hineingezogen), gehen über `useUploads().add`, im Chat angebunden in `ui/file-drop.ts` (nur Web).
+- Originalgröße (Migration `0049`, F-CHAT-03 AK7): `POST /files?original=1` legt neben `full` und `preview` die Variante
+  `original` ab (`files._original`: Format und Auflösung der Quelle, neu kodiert, nur Farbprofil und Drehmarke bleiben;
+  nicht drehen, das kostet bei JPEG Qualität; Änderungen am Kodieren mit 24 Megapixeln messen, zwei Bilder zugleich
+  müssen in das `mem_limit` der API passen). Sie ist nie ein eigener Anhang, damit Moderation, Löschen und
+  Anonymisierung ohne eigenen Weg gelten (`test_original_goes_with_the_image`), und kommt nur mit `download=1`, nie inline.
+  Merker am Anhang: `original_mime` (nicht im Sync); `file.original_size` zählt im Kontingent. In der App
+  `useUploads().setOriginal`, sichtbar nur mit `<StagedList original>` (bisher Chat; Termine laden sofort hoch). Die
+  nicht gesendete Fassung verwirft die App (`DELETE /files/uploads/{file_id}`), sonst liefe das Kontingent voll.
 - Bucket-Schlüssel wie `message_reaction`: `attachment` und `route` übernehmen `conversation_id`, `rudel_id`,
   `participant_ids`, `aud_*` und `in_window` ihres Besitzers per Trigger (`cf_attachment_scope`); Änderungen am
   Besitzer ziehen nach. `in_window_committed` trennt im Stream der Zusagen Termine (immer) von Nachrichten (nur im

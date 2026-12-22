@@ -16,8 +16,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   kleines Vorschaubild, was angehängt ist. Steht zugleich Text in der Zwischenablage (Word, Excel), zählt der Text.
 - **Bilder** werden im Browser vor dem Hochladen verkleinert, überall in der App. Das spart Daten und Wartezeit; Fotos
   über 10 MB oder 25 Megapixel gehen jetzt auch (bis 100 MB und 64 Megapixel). Videos lehnt die App gleich ab.
+- **Chat: Bilder in Originalgröße.** Vor dem Senden lässt sich am Bild „Originalgröße“ einschalten. Der Chat zeigt weiter
+  das verkleinerte Bild, „Herunterladen“ liefert dann die volle Auflösung als JPEG, PNG oder WebP, ohne Aufnahmeort. Geht
+  bis 10 MB und 25 Megapixel und zählt zum Speicher der Person (2 GB).
 
 ### Behoben
+- **Bilder:** Fotos mancher Handykameras (JPEG mit mehreren Bildern in einer Datei) lehnt der Server nicht mehr als
+  unlesbar ab.
 - **Links:** Adressen mit Klammern (z. B. `…/Lauf_(Sport)`) werden in Neuigkeiten und Terminen nicht mehr abgeschnitten.
 - **Chat:** Zeilenumbrüche bleiben beim Einfügen und Schreiben erhalten. Das Eingabefeld wächst mit dem Text. Am Computer
   sendet Enter, Umschalt+Enter macht einen Umbruch; auf Handy und Tablet macht Enter einen Umbruch.
