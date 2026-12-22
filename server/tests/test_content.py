@@ -240,6 +240,11 @@ def test_report_nobody_can_decide_hides_nothing(client, owner, rudel, crowd):
             c.execute(text("UPDATE member SET is_club_admin = false, app_blocked_at = NULL WHERE id = :m"),
                       {"m": crowd[5]})
             refresh_decidable(c)
+        wait_dispatched(owner, nid)  # Neuigkeit an alle: keine Einträge für andere Tests zurücklassen
+        with owner.begin() as c:
+            for table in ("notification", "notification_delivery"):
+                c.execute(text(f"DELETE FROM {table} WHERE target_url = :u"), {"u": f"/neuigkeiten/{nid}"})
+            c.execute(text("DELETE FROM domain_event WHERE aggregate_id = :n"), {"n": nid})
 
 
 def test_message_text_stays_without_reviewer(client, owner, crowd):
@@ -419,17 +424,20 @@ def test_images_wait_for_approval(client, owner, api_engine, rudel, approval):
     assert code(cmd(client, TOM, "image.approve", {"attachment_id": str(in_chat)})) == "not_found"
     # ablehnen: Anhang weg, die Person erfährt den Grund
     assert cmd(client, ADA, "image.reject", {"attachment_id": str(avatar), "reason": "  "}).status_code == 422
-    ok(cmd(client, ADA, "image.reject", {"attachment_id": str(avatar), "reason": "Pytest: kein Gesicht"}))
+    reason = f"Pytest: kein Gesicht {avatar.hex[-6:]}"
+    ok(cmd(client, ADA, "image.reject", {"attachment_id": str(avatar), "reason": reason}))
     assert attachment(owner, avatar) is None
     wait_dispatched(owner, avatar)
     assert one(owner, """SELECT 1 AS x FROM notification WHERE member_id = :m AND type = 'moderation_action'
-                           AND body LIKE '%Pytest: kein Gesicht%'""", m=OLE)
+                           AND body LIKE '%' || :re || '%'""", m=OLE, re=reason)
     with owner.begin() as c:
         assert set(c.execute(text("SELECT action FROM audit_log WHERE target_id = ANY(:t)"),
                              {"t": [in_chat, avatar]}).scalars()) == {"image.approve", "image.reject"}
         c.execute(text("DELETE FROM audit_log WHERE target_id = ANY(:t)"), {"t": [in_chat, avatar]})
-        c.execute(text("DELETE FROM notification WHERE member_id = :m AND body LIKE '%Pytest: kein Gesicht%'"),
-                  {"m": OLE})
+        c.execute(text("DELETE FROM notification WHERE member_id = :m AND body LIKE '%' || :re || '%'"),
+                  {"m": OLE, "re": reason})
+        # test_commands spielt Ereignisse erneut ab
+        c.execute(text("DELETE FROM domain_event WHERE aggregate_id = ANY(:t)"), {"t": [in_chat, avatar]})
 
 
 @needs_s3
