@@ -42,6 +42,7 @@ from .config import SERVER_VERSION, settings
 from .db import tx
 from .errors import Problem, problem_handler, push_locale, readable, reset_locale
 from .i18n import request_locale
+from .plugins import serve as plugin_serve
 
 
 class RedactTokens(logging.Filter):
@@ -144,6 +145,8 @@ app.include_router(club_font.router)
 # Mitgliederquelle (F-ADM-04): easyVerein/CSV, Probelauf, Konflikte
 app.include_router(members_admin.router)
 app.include_router(privacy.router)
+# Plugin-System (ADR 0004): Dateien der Pakete
+app.include_router(plugin_serve.router)
 
 
 @app.get("/api/v1/healthz")
