@@ -90,6 +90,8 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           *GCAL_TABLES,
           # Terminvorschau offener Gruppen (Migration 0032)
           "event_preview"]
+# Was der Sync von einem ausgeblendeten Bild verrät (Migration 0049): nichts über die Datei
+HELD_COLUMNS = {"id", "owner_type", "owner_id", "kind", "sort", "created_by", "created_at", "review_state"}
 INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
@@ -350,7 +352,18 @@ class Visibility:
 
     # --- Anhänge und Strecken (Migration 0022): wie ihr Besitzer
 
+    def attachment_held(self, aid: UUID) -> bool:
+        """Gemeldetes oder noch nicht freigegebenes Bild (`attachment.review_state`, Migration 0049)."""
+        return self.ds.rows["attachment"][aid]["review_state"] != "ok"
+
     def attachment(self, m: UUID, aid: UUID) -> bool:
+        """Zeile und Datei: wer den Besitzer sieht; ausgeblendete Bilder nur, wer sie hochgeladen hat. Prüfende lesen
+        sie über die Prüfansicht (`cf_reported_attachments`, `cf_pending_images`), nicht per RLS."""
+        if self.attachment_held(aid) and self.ds.rows["attachment"][aid]["created_by"] != m:
+            return False
+        return self.attachment_owner(m, aid)
+
+    def attachment_owner(self, m: UUID, aid: UUID) -> bool:
         """F-EVT-10, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04: sichtbar, wer den Besitzer sieht; Profilbilder alle."""
         a = self.ds.rows["attachment"][aid]
         o = a["owner_id"]
@@ -365,16 +378,17 @@ class Visibility:
                 return self.news(m, o)
         return True  # member: Profilbild wie das Verzeichnis
 
-    def attachment_synced(self, aid: UUID, vis: dict, occs: set, msgs: set) -> bool:
+    def attachment_synced(self, m: UUID, aid: UUID, occs: set, msgs: set) -> bool:
         """Im Sync wie der Besitzer: Events ohne Fenster, Termine im Fenster oder mit eigener Zusage, Nachrichten im
-        Fenster, Neuigkeiten und Profilbilder immer."""
+        Fenster, Neuigkeiten und Profilbilder immer. Ausgeblendete Bilder kommen für alle als Platzhalter an
+        (HELD_COLUMNS), auch für die hochladende Person."""
         a = self.ds.rows["attachment"][aid]
         match a["owner_type"]:
             case "occurrence":
                 return a["owner_id"] in occs
             case "message":
                 return a["owner_id"] in msgs
-        return aid in vis["attachment"]
+        return self.attachment_owner(m, aid)
 
     # --- Verzeichnis und Profil (F-MEM)
 
@@ -637,7 +651,7 @@ class Visibility:
             "extension_record": {i for i in vis["extension_record"]
                                  if r["extension_record"][i]["owner_type"] != "occurrence"
                                  or r["extension_record"][i]["owner_id"] in occs},
-            "attachment": (atts := {i for i in vis["attachment"] if self.attachment_synced(i, vis, occs, msgs)}),
+            "attachment": (atts := {i for i in r["attachment"] if self.attachment_synced(m, i, occs, msgs)}),
             "route": {i for i in vis["route"] if r["route"][i]["attachment_id"] in atts},
         }
         if r["member"][m]["app_blocked_at"] is not None or r["member"][m]["status"] != "active":

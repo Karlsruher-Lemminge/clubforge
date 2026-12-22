@@ -1,0 +1,290 @@
+"""Nutzerinhalte: Prüfzustand für Bilder, Wortfilter, Standard-Verhaltensregeln (Entwurf 2026-12-22 § 4.3).
+
+- `attachment.review_state` (nur Bilder): `reported` ab der ersten offenen Meldung, `pending` bis zur Freigabe
+  (Vereinseinstellung `moderation.image_approval`), sonst `ok`. Gemeldet heißt: das Bild selbst, die Nachricht oder
+  Neuigkeit, an der es hängt, oder das Profil, dessen Foto es ist. Den Zustand schreiben nur Trigger und
+  `cf_decide_image`; cf_api hat auf der Spalte kein Schreibrecht.
+- Ein Trigger auf `report` rechnet ihn bei jeder Änderung neu aus. So hebt jeder Weg, eine Meldung zu schließen
+  (Entscheidung, Aufbewahrung, Löschen der meldenden Person), das Ausblenden auf, sobald keine offene mehr bleibt.
+- RLS: zusätzlich zur bisherigen Regel `ok` oder selbst hochgeladen. Als RESTRICTIVE-Policy, damit die Regel des
+  Besitzers (0022) an einer Stelle bleibt. Prüfende lesen wie bei Nachrichten nur über DEFINER-Funktionen. Der Sync
+  liefert solche Bilder allen, die den Besitzer sehen, als Platzhalter ohne Angaben zur Datei (sync-config.yaml).
+- `word_filter` (eine Zeile): eigene Wörter und abgeschaltete der Grundliste. Eigene Tabelle statt `club_setting`, weil
+  dessen Werte auf jedes Gerät gehen; lesen dürfen nur Vereins-Admins, prüfen kann jeder Command über cf_word_filter().
+- Regeln: nur eine Datenbank ohne Mitglieder bekommt den Standardtext. Mit Mitgliedern sperrte eine neue Zeile allen das
+  Schreiben, bis sie zustimmen; dort bietet die Verwaltung ihn als Vorschlag an.
+
+Revision ID: 0049
+"""
+
+from sqlalchemy import text
+
+from alembic import op
+from clubforge.default_rules import BODY
+from clubforge.ids import stable
+
+revision = "0049"
+down_revision = "0047"
+
+SCHEMA = """
+ALTER TABLE attachment ADD COLUMN review_state text NOT NULL DEFAULT 'ok'
+  CHECK (review_state IN ('ok', 'reported', 'pending') AND (kind = 'image' OR review_state = 'ok'));
+CREATE INDEX attachment_pending ON attachment (created_at) WHERE review_state = 'pending';
+REVOKE UPDATE ON attachment FROM cf_api;
+GRANT UPDATE (size, updated_at) ON attachment TO cf_api;
+CREATE POLICY attachment_review ON attachment AS RESTRICTIVE FOR SELECT TO cf_api
+  USING (review_state = 'ok' OR created_by = cf_member());
+
+CREATE TABLE word_filter (
+  id uuid PRIMARY KEY,
+  enabled boolean NOT NULL DEFAULT true,
+  extra jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(extra) = 'array'),
+  disabled jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(disabled) = 'array'),
+  updated_by uuid REFERENCES member(id),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX word_filter_single ON word_filter ((true));
+ALTER TABLE word_filter ENABLE ROW LEVEL SECURITY;
+CREATE POLICY word_filter_admin ON word_filter FOR ALL TO cf_api
+  USING (cf_is_club_admin()) WITH CHECK (cf_is_club_admin());
+"""
+
+FUNCTIONS = """
+CREATE FUNCTION cf_word_filter() RETURNS TABLE (enabled boolean, extra jsonb, disabled jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$ SELECT w.enabled, w.extra, w.disabled FROM word_filter w $$;
+
+-- Offene Meldung, die dieses Bild betrifft?
+CREATE FUNCTION cf_image_reported(a uuid, t text, o uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT EXISTS (SELECT 1 FROM report r WHERE r.status IN ('open', 'escalated')
+    AND ((r.target_type = 'attachment' AND r.target_id = a)
+         OR (r.target_type = t AND t IN ('message', 'news_post') AND r.target_id = o)
+         OR (r.target_type = 'member_profile' AND t = 'member' AND r.target_id = o)))
+$$;
+
+-- Zuständiges Rudel eines Anhangs, NULL = Verein (wie moderation.AttachmentTarget). Neuigkeiten über ihre Ziele statt
+-- über aud_rudel, das bei Entwürfen leer ist
+CREATE FUNCTION cf_image_rudel(t text, o uuid, conv uuid, club boolean, rudel jsonb) RETURNS uuid
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE c record;
+BEGIN
+  IF t = 'member' THEN
+    RETURN NULL;
+  ELSIF t = 'news_post' THEN
+    RETURN (SELECT CASE WHEN count(*) = 1 THEN (array_agg(nr.rudel_id))[1] END
+            FROM news_post_rudel nr JOIN news_post n ON n.id = nr.news_post_id
+            WHERE nr.news_post_id = o AND n.audience = 'rudel');
+  ELSIF t = 'message' THEN
+    SELECT kind, rudel_id INTO c FROM conversation WHERE id = conv;
+    IF c.kind IN ('channel', 'topic') THEN
+      RETURN c.rudel_id;
+    ELSIF c.kind NOT IN ('event', 'news') THEN
+      RETURN NULL;
+    END IF;
+  END IF;
+  RETURN CASE WHEN NOT club AND jsonb_array_length(rudel) = 1 THEN (rudel ->> 0)::uuid END;
+END
+$$;
+
+-- Bereich der Prüfung eines Bildes, auch für den Worker (wer „Bild wartet auf Freigabe“ bekommt)
+CREATE FUNCTION cf_image_scope(p_attachment uuid, OUT scope text, OUT rudel_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT s.scope, CASE WHEN s.scope = 'rudel' THEN s.rudel END
+  FROM (SELECT x.rudel, cf_report_scope(x.created_by, x.rudel) AS scope
+        FROM (SELECT a.created_by, cf_image_rudel(a.owner_type, a.owner_id, a.conversation_id, a.aud_club,
+                                                  a.aud_rudel) AS rudel
+              FROM attachment a WHERE a.id = p_attachment) x) s
+$$;
+
+-- Freigabe nötig? Nur mit der Vereinseinstellung, nie in Direktnachrichten und Fahrt-Chats, und nicht für Personen, die
+-- in diesem Bereich selbst freigeben: Sie dürften das eigene Bild nicht freigeben, und oft gibt es nur eine
+CREATE FUNCTION cf_image_needs_approval(t text, o uuid, conv uuid, club boolean, rudel jsonb, author uuid)
+RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE r uuid;
+BEGIN
+  IF NOT coalesce((SELECT (value ->> 'image_approval')::boolean FROM club_setting WHERE key = 'moderation'), false)
+     OR (t = 'message' AND EXISTS (SELECT 1 FROM conversation WHERE id = conv AND kind IN ('dm', 'ride')))
+     OR EXISTS (SELECT 1 FROM member WHERE id = author AND is_club_admin AND status = 'active') THEN
+    RETURN false;
+  END IF;
+  r := cf_image_rudel(t, o, conv, club, rudel);
+  RETURN r IS NULL OR NOT cf_is_rudel_admin(author, r);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION cf_trg_attachment_insert() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE s record;
+BEGIN
+  SELECT * INTO s FROM cf_attachment_scope(NEW.owner_type, NEW.owner_id);
+  NEW.conversation_id := s.s_conversation_id; NEW.rudel_id := s.s_rudel_id;
+  NEW.participant_ids := s.s_participant_ids; NEW.aud_club := s.s_aud_club; NEW.aud_rudel := s.s_aud_rudel;
+  NEW.aud_members := s.s_aud_members; NEW.aud_always := s.s_aud_always; NEW.in_window := s.s_in_window;
+  NEW.in_window_committed := NEW.owner_type <> 'message' OR s.s_in_window;
+  -- Prüfzustand (0049): nie aus der Eingabe. Ein neues Foto an einem gemeldeten Profil umgeht die Prüfung nicht
+  NEW.review_state := CASE
+    WHEN NEW.kind <> 'image' THEN 'ok'
+    WHEN cf_image_needs_approval(NEW.owner_type, NEW.owner_id, NEW.conversation_id, NEW.aud_club, NEW.aud_rudel,
+                                 NEW.created_by) THEN 'pending'
+    WHEN cf_image_reported(NEW.id, NEW.owner_type, NEW.owner_id) THEN 'reported'
+    ELSE 'ok' END;
+  RETURN NEW;
+END
+$$;
+
+CREATE FUNCTION cf_trg_report_images() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE r report;
+BEGIN
+  r := CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  UPDATE attachment a SET review_state = x.state, updated_at = now()
+  FROM (SELECT i.id, CASE WHEN cf_image_reported(i.id, i.owner_type, i.owner_id) THEN 'reported' ELSE 'ok' END AS state
+        FROM attachment i
+        WHERE i.kind = 'image' AND i.review_state <> 'pending'
+          AND CASE r.target_type
+                WHEN 'attachment' THEN i.id = r.target_id
+                WHEN 'member_profile' THEN i.owner_type = 'member' AND i.owner_id = r.target_id
+                ELSE i.owner_type = r.target_type AND i.owner_id = r.target_id END) x
+  WHERE a.id = x.id AND a.review_state <> x.state;
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER report_images AFTER INSERT OR DELETE OR UPDATE OF status ON report
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_report_images();
+
+-- Darf die Datei noch ausgeliefert werden? Für /raw, das nur die Signatur kennt und keine Person
+CREATE FUNCTION cf_file_open(f uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$ SELECT EXISTS (SELECT 1 FROM attachment WHERE file_id = f AND review_state = 'ok') $$;
+
+-- Schon ausgeblendet? Für die zweite Meldung desselben Bildes, das die meldende Person nicht mehr sieht
+CREATE FUNCTION cf_image_held(a uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$ SELECT EXISTS (SELECT 1 FROM attachment WHERE id = a AND review_state <> 'ok') $$;
+
+-- Bilder, die auf Freigabe warten, für die, die sie prüfen (wie Meldungen: cf_reviews, nie eigene)
+CREATE FUNCTION cf_pending_images()
+RETURNS TABLE (id uuid, file_id uuid, owner_type text, owner_id uuid, kind text, mime text, name text, created_by uuid,
+               author_name text, created_at timestamptz, conversation_id uuid, scope text, rudel_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT a.id, a.file_id, a.owner_type, a.owner_id, a.kind, a.mime, a.name, a.created_by, m.display_name, a.created_at,
+         a.conversation_id, s.scope, s.rudel_id
+  FROM attachment a JOIN member m ON m.id = a.created_by CROSS JOIN LATERAL cf_image_scope(a.id) s
+  WHERE a.review_state = 'pending' AND cf_reviews(s.scope, s.rudel_id, a.created_by)
+  ORDER BY a.created_at, a.id
+$$;
+
+CREATE FUNCTION cf_decide_image(p_attachment uuid, p_approve boolean) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE a record;
+BEGIN
+  SELECT x.id, x.owner_type, x.owner_id INTO a FROM attachment x
+  WHERE x.id = p_attachment AND x.review_state = 'pending' FOR UPDATE;
+  IF NOT FOUND OR NOT EXISTS (SELECT 1 FROM cf_pending_images() p WHERE p.id = p_attachment) THEN
+    RETURN false;
+  END IF;
+  IF p_approve THEN  -- eine offene Meldung (z. B. der Nachricht) hält das Bild weiter zurück
+    UPDATE attachment SET updated_at = now(),
+      review_state = CASE WHEN cf_image_reported(a.id, a.owner_type, a.owner_id) THEN 'reported' ELSE 'ok' END
+    WHERE id = a.id;
+  ELSE
+    PERFORM cf_remove_attachment(a.id);
+  END IF;
+  RETURN true;
+END
+$$;
+
+-- wie 0028, dazu das Foto eines gemeldeten Profils: Es ist ausgeblendet, Prüfende müssen es sehen
+CREATE OR REPLACE FUNCTION cf_reported_attachments(p_report uuid)
+RETURNS TABLE (id uuid, file_id uuid, owner_type text, owner_id uuid, kind text, mime text, name text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT a.id, a.file_id, a.owner_type, a.owner_id, a.kind, a.mime, a.name
+  FROM report r JOIN attachment a
+    ON (r.target_type = 'attachment' AND a.id = r.target_id)
+    OR (r.target_type IN ('message', 'news_post') AND a.owner_type = r.target_type AND a.owner_id = r.target_id)
+    OR (r.target_type = 'member_profile' AND a.owner_type = 'member' AND a.owner_id = r.target_id)
+  WHERE r.id = p_report AND cf_reviews(r.scope, r.rudel_id, r.target_author_id)
+  ORDER BY a.sort, a.id
+$$;
+"""
+
+GRANTS = {
+    "cf_api": ["cf_word_filter()", "cf_file_open(uuid)", "cf_image_held(uuid)", "cf_pending_images()",
+               "cf_decide_image(uuid, boolean)"],
+    "cf_worker": ["cf_image_scope(uuid)"],
+    None: ["cf_image_reported(uuid, text, uuid)", "cf_image_rudel(text, uuid, uuid, boolean, jsonb)",
+           "cf_image_needs_approval(text, uuid, uuid, boolean, jsonb, uuid)", "cf_trg_report_images()"],
+}
+
+# Stand vor 0049 (0022 bzw. 0028, search_path aus 0043) für den Downgrade
+OLD_FUNCTIONS = """
+CREATE OR REPLACE FUNCTION cf_trg_attachment_insert() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE s record;
+BEGIN
+  SELECT * INTO s FROM cf_attachment_scope(NEW.owner_type, NEW.owner_id);
+  NEW.conversation_id := s.s_conversation_id; NEW.rudel_id := s.s_rudel_id;
+  NEW.participant_ids := s.s_participant_ids; NEW.aud_club := s.s_aud_club; NEW.aud_rudel := s.s_aud_rudel;
+  NEW.aud_members := s.s_aud_members; NEW.aud_always := s.s_aud_always; NEW.in_window := s.s_in_window;
+  NEW.in_window_committed := NEW.owner_type <> 'message' OR s.s_in_window;
+  RETURN NEW;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION cf_reported_attachments(p_report uuid)
+RETURNS TABLE (id uuid, file_id uuid, owner_type text, owner_id uuid, kind text, mime text, name text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT a.id, a.file_id, a.owner_type, a.owner_id, a.kind, a.mime, a.name
+  FROM report r JOIN attachment a
+    ON (r.target_type = 'attachment' AND a.id = r.target_id)
+    OR (r.target_type IN ('message', 'news_post') AND a.owner_type = r.target_type AND a.owner_id = r.target_id)
+  WHERE r.id = p_report AND cf_reviews(r.scope, r.rudel_id, r.target_author_id)
+  ORDER BY a.sort, a.id
+$$;
+"""
+
+# Bilder mit schon offenen Meldungen: ab dem Update ausgeblendet
+BACKFILL = """
+UPDATE attachment SET review_state = 'reported'
+WHERE kind = 'image' AND cf_image_reported(id, owner_type, owner_id)
+"""
+
+
+def upgrade() -> None:
+    op.execute(SCHEMA)
+    op.execute(FUNCTIONS)
+    for role, fns in GRANTS.items():
+        for fn in fns:
+            op.execute(f"REVOKE ALL ON FUNCTION {fn} FROM PUBLIC, cf_api, cf_worker")
+            if role:
+                op.execute(f"GRANT EXECUTE ON FUNCTION {fn} TO {role}")
+    op.execute(BACKFILL)
+    op.get_bind().execute(
+        text("""INSERT INTO club_rules (id, version, body) SELECT :id, 1, :b
+                WHERE NOT EXISTS (SELECT 1 FROM member) AND NOT EXISTS (SELECT 1 FROM club_rules)"""),
+        {"id": stable("club_rules"), "b": BODY})
+
+
+def downgrade() -> None:
+    op.execute("DROP TRIGGER report_images ON report")
+    op.execute(OLD_FUNCTIONS)
+    op.execute("DROP POLICY attachment_review ON attachment")
+    fns = ", ".join(fn for group in GRANTS.values() for fn in group)
+    op.execute(f"DROP FUNCTION {fns}")
+    op.execute("DROP TABLE word_filter")
+    op.execute("REVOKE UPDATE (size, updated_at) ON attachment FROM cf_api")
+    op.execute("GRANT UPDATE ON attachment TO cf_api")
+    op.execute("ALTER TABLE attachment DROP COLUMN review_state")
