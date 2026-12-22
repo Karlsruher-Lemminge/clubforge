@@ -373,6 +373,8 @@ def _cross(m: Manifest) -> list[Issue]:
             bad(f"/optional_scopes/{i}", "Das Recht steht schon unter scopes")
     if any(k.startswith("stats:") for k in wanted) and m.has_package and m.stats is None:
         bad("/stats", "Statistik im Web-Paket braucht stats.visible_to")
+    if m.stats and anonymous:
+        bad("/stats", "Ohne Identität lässt sich keine Rolle prüfen")
     for i, r in enumerate(m.stats.visible_to if m.stats else []):
         if r not in roles:
             bad(f"/stats/visible_to/{i}", "Diese Rolle gibt es im Manifest nicht")

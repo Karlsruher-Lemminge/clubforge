@@ -327,6 +327,7 @@
   "Ein Container neben clubforge hat keine eigene Adresse": "A container next to clubforge has no address of its own",
   "Webhooks brauchen einen Dienst": "Webhooks need a service",
   "connect_hosts gilt nur für ein Web-Paket": "connect_hosts only applies to a web package",
+  "Ohne Identität lässt sich keine Rolle prüfen": "Without identity no role can be checked",
   "Ohne Identität gibt es keine Sammlungen": "There are no collections without identity",
   "Ein Feld kommt mehrfach vor": "A field appears more than once",
   "Ein Pflichtfeld der Sammlung fehlt im Formular": "A required field of the collection is missing from the form",

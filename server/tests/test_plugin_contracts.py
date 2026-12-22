@@ -117,6 +117,7 @@ BAD = [
     ("kummerkasten", "scopes", ["notify:member"], "/scopes/0"),
     ("kummerkasten", "webhooks", ["ExtensionAction"], "/webhooks/0"),
     ("trikotgroesse", "identity", "none", "/collections"),
+    ("trainingsstatistik", "identity", "none", "/stats"),
     # Sammlungen und Blöcke
     ("trikotgroesse", "collections/groesse/sync", True, "/collections/groesse/read"),
     ("trikotgroesse", "collections/groesse/read", ["everyone"], "/collections/groesse/read/0"),
