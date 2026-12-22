@@ -151,6 +151,22 @@ def test_apns_wrong_environment(apple):
     assert run(make_apns(apple, ("production", "sandbox")), (IPHONE, PUSH))[0].status == "gone"
 
 
+def test_apns_broken_sandbox_key_does_not_keep_dead_devices(apple):
+    keys = {"production": (400, {"reason": "BadDeviceToken"}), "sandbox": (403, {"reason": "InvalidProviderToken"})}
+
+    def reply(s):
+        kid = jwt.get_unverified_header(s.headers["authorization"][7:])["kid"]
+        return keys["production" if kid == "KEYprod" else "sandbox"]
+
+    apple.reply = reply
+    envs = ("production", "sandbox")
+    assert run(make_apns(apple, envs), (IPHONE, PUSH))[0].status == "gone"
+    # umgekehrt bleibt das Gerät: Ist der Schlüssel der Produktion kaputt, träfe es echte Handys
+    keys = {"production": keys["sandbox"], "sandbox": keys["production"]}
+    dev = Target("apns", IPHONE.target, "token", "sandbox", APP_ID)
+    assert run(make_apns(apple, envs), (dev, PUSH))[0].status == "unavailable"
+
+
 def test_apns_without_key_for_environment(apple):
     p = make_apns(apple, ("sandbox",))
     assert not p.ready(IPHONE)

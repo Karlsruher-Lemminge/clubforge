@@ -77,7 +77,9 @@ class Apns:
         # Falsch gemeldete Umgebung sieht für Apple aus wie ein erfundenes Token: erst die andere fragen, dann löschen
         for env in self.keys:
             if res.status == "gone" and res.reason == "BadDeviceToken" and env != target.environment:
-                res = await self._send(env, target, push)
+                other = await self._send(env, target, push)
+                if not (other.config and env == "sandbox"):  # kaputter Sandbox-Schlüssel sagt nichts über das Ziel
+                    res = other
         return res
 
     async def _send(self, env: str, target: Target, push: Push | None) -> Result:
