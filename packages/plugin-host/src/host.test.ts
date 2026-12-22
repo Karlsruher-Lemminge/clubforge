@@ -54,7 +54,7 @@ function setup(over: Partial<Omit<HostOptions, 'plugin'>> & { plugin?: Partial<H
     ...rest,
   });
   opened.push(host);
-  return { app, frame, attributes, host, onClose, onError, post, load: () => load({}), connect: () => connect({ self: self as unknown as Window, timeoutMs: 1000 }) };
+  return { app, frame, attributes, host, onClose, onError, post, load: () => load({}), connect: (pathname?: string) => connect({ self: Object.assign(self, pathname ? { location: { pathname } } : {}) as unknown as Window, timeoutMs: 1000 }) };
 }
 const ALL_SCOPES = ['events:read', 'members:read', 'groups:read', 'stats:read', 'stats:pseudonymous', ...ACT_COMMANDS.map((c) => `act:${c}`)];
 const opened: { close(): void }[] = [];

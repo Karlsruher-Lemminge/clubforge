@@ -297,6 +297,9 @@ export interface Welcome {
   version: BridgeVersion;
 }
 export interface Refused {
+  /** Für wen die Brücke ist; `connect()` nimmt sie nur im Paket dieses Plugins an. Ohne SDK selbst vergleichen: Leitet
+   * ein Plugin sofort weiter, steht im Rahmen schon die Seite eines anderen. */
+  plugin?: { id: string; version: string };
   clubforge: 'host';
   type: 'refused';
   code: ErrorCode;

@@ -142,7 +142,7 @@ export function openPlugin(o: HostOptions): PluginHost {
     const channel = new MessageChannel();
     port = channel.port1;
     port.onmessage = (m: MessageEvent) => void onRequest(m.data);
-    target.postMessage({ clubforge: 'host', type: 'welcome', version }, '*', [channel.port2]);
+    target.postMessage({ clubforge: 'host', type: 'welcome', version, plugin: { id: o.plugin.id, version: o.plugin.version } }, '*', [channel.port2]);
     o.onConnect?.();
   };
 
