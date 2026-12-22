@@ -18,6 +18,7 @@ export * from './markdown';
 export * from './member-source';
 export * from './month';
 export * from './notification-matrix';
+export * from './plugins-admin';
 export * from './polls';
 export * from './privacy';
 export * from './profile';

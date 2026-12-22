@@ -25,6 +25,7 @@ from .test_chats import wait_dispatched
 from .test_delivery import Receiver
 from .test_integrations import LATER, admin, api, deliveries, enqueue, fake_event, go, one, set_modules
 from .test_plugins_registry import example, remove_all
+from .test_privacy import make_member
 
 ADA, TOM, MIA, OLE = (PERSONAS[k] for k in ("ada", "tom", "mia", "ole"))
 SCHWIMMEN, KASSE = stable("rudel", "schwimmen"), stable("rudel", "kasse")  # offen, privat
@@ -382,6 +383,25 @@ def test_rollen_ueber_vereinsrolle_und_person(client, owner, slug):
     people = {r["role"]: {subjects[x] for x in r["persons"]} for r in own["roles"]}
     assert {MIA, role.member_id} <= people["leitung"] and ADA in people["club_admin"]
     assert not {str(MIA), str(ADA)} & set(json.dumps(own).replace('"', " ").split())  # nie die Mitglieds-ID
+
+
+def test_ausgetretene_und_private_gruppen_blockieren_das_speichern_nicht(client, owner, slug):
+    """Die Verwaltung schickt den ganzen Stand zurück und kann beide nicht mehr anzeigen."""
+    gone = make_member(owner, "plugin-rolle", inactive_days=1)
+    install(client, calendar(slug, roles=[{"id": "team", "label": {"de": "Team"}}]), group_ids=[str(SCHWIMMEN)],
+            roles={"team": {"member_ids": [str(MIA)]}})
+    with owner.begin() as c:
+        pid = c.execute(text("SELECT id FROM plugin WHERE slug = :s"), {"s": slug}).scalar()
+        c.execute(text("INSERT INTO plugin_role (plugin_id, role, member_id) VALUES (:p, 'team', :m)"),
+                  {"p": pid, "m": gone})
+        c.execute(text("INSERT INTO plugin_group (plugin_id, rudel_id) VALUES (:p, :r)"), {"p": pid, "r": KASSE})
+    e = entry(client, slug)
+    assert str(gone) in e["roles"]["team"]["member_ids"] and str(KASSE) in e["group_ids"]
+    ok(call(client, "PATCH", f"/{slug}", json={"roles": e["roles"], "group_ids": e["group_ids"]}))
+    e = entry(client, slug)
+    assert (e["roles"]["team"]["member_ids"], e["group_ids"]) == ([str(MIA)], [str(SCHWIMMEN)])
+    r = call(client, "PATCH", f"/{slug}", json={"roles": {"team": {"member_ids": [str(gone)]}}})
+    assert problem(r) == (422, "invalid_role")  # neu zuordnen geht nicht
 
 
 def test_abschalten_sperrt_dienst_und_app(client, owner, slug):

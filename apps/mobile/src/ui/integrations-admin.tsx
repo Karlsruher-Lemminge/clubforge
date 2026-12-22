@@ -6,6 +6,7 @@
  */
 import { dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
@@ -42,6 +43,8 @@ interface AccountInfo {
   disabled_at: string | null;
   tokens: TokenInfo[];
   webhooks: WebhookInfo[];
+  /** Konto eines Plugins: verwaltet wird es unter Verwaltung › Plugins */
+  plugin?: boolean;
 }
 interface Overview {
   accounts: AccountInfo[];
@@ -76,13 +79,14 @@ type Tr = ReturnType<typeof useI18n>['t'];
 
 const MONO = Platform.select({ web: 'ui-monospace, Menlo, monospace', ios: 'Menlo', default: 'monospace' });
 
-function whenText(iso: string | null, tr: Tr, locale: Locale): string {
+export function whenText(iso: string | null, tr: Tr, locale: Locale): string {
   if (!iso) return '–';
   const dl = dateLocale(locale);
   return tr('admin.when', { day: fmtDay(iso, dl), time: fmtTime(iso, dl) });
 }
 
-function SecretBox({ s, onDone }: { s: Secret; onDone: () => void }) {
+/** `body`: eigener Satz, z. B. für Plugins */
+export function SecretBox({ s, onDone, body }: { s: Pick<Secret, 'kind' | 'value'>; onDone: () => void; body?: string }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const [copied, setCopied] = useState(false);
@@ -98,7 +102,7 @@ function SecretBox({ s, onDone }: { s: Secret; onDone: () => void }) {
       accessibilityRole="alert"
       style={[styles.secret, { borderColor: accentText(t), backgroundColor: t.surface2 }]}
     >
-      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.integrations.secretBody', { title })}</Text>
+      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{body ?? tr('admin.integrations.secretBody', { title })}</Text>
       <Text
         testID={s.kind === 'token' ? 'token-value' : 'secret-value'}
         selectable
@@ -219,7 +223,9 @@ export function IntegrationsPanel() {
       <Section title={tr('admin.integrations.accounts')} testID="integration-accounts">
         <View style={{ gap: 10 }}>
           {data.accounts.length === 0 ? <EmptyState>{tr('admin.integrations.none')}</EmptyState> : null}
-          {data.accounts.map((a) => (
+          {data.accounts.map((a) => a.plugin ? (
+            <PluginAccount key={a.id} a={a} />
+          ) : (
             <AccountCard
               key={a.id}
               a={a}
@@ -354,6 +360,20 @@ function NewAccount({
           </View>
         </View>
       </Section>
+    </View>
+  );
+}
+
+function PluginAccount({ a }: { a: AccountInfo }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <View testID={`account-${a.id}`} style={[styles.item, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0 }}>
+        <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{a.name}</Text>
+        <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.integrations.managedByPlugin')}</Text>
+      </View>
+      <Button kind="secondary" testID={`account-plugin-${a.id}`} label={tr('admin.integrations.toPlugins')} onPress={() => router.push('/admin/plugins' as never)} />
     </View>
   );
 }

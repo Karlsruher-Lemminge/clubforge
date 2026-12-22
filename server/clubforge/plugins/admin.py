@@ -401,7 +401,10 @@ def _set_roles(conn: Connection, plugin: UUID, m: Manifest, roles: dict[str, Rol
     if set(roles) - {r.id for r in m.roles}:
         raise Problem(422, "invalid_role", "Diese Rolle gibt es im Plugin nicht")
     club = {x for r in roles.values() for x in r.club_roles}
-    people = {x for r in roles.values() for x in r.member_ids}
+    # Wer zugeordnet war und ausgetreten ist, fällt still heraus: Die Verwaltung kann diese Person nicht mehr zeigen
+    gone = set(conn.execute(text("""SELECT r.member_id FROM plugin_role r JOIN member m ON m.id = r.member_id
+                                    WHERE r.plugin_id = :p AND NOT m.listed"""), {"p": plugin}).scalars())
+    people = {x for r in roles.values() for x in r.member_ids} - gone
     found = conn.execute(text("""SELECT (SELECT count(*) FROM club_role WHERE id = ANY(:c)) AS club,
                                         (SELECT count(*) FROM member WHERE id = ANY(:m) AND listed) AS people"""),
                          {"c": list(club), "m": list(people)}).one()
@@ -409,22 +412,24 @@ def _set_roles(conn: Connection, plugin: UUID, m: Manifest, roles: dict[str, Rol
         raise Problem(422, "invalid_role", "Eine Vereinsrolle oder Person gibt es nicht mehr")
     conn.execute(text("DELETE FROM plugin_role WHERE plugin_id = :p"), {"p": plugin})
     rows = [{"p": plugin, "r": role, "c": c, "m": None} for role, x in roles.items() for c in set(x.club_roles)]
-    rows += [{"p": plugin, "r": role, "c": None, "m": i} for role, x in roles.items() for i in set(x.member_ids)]
+    rows += [{"p": plugin, "r": role, "c": None, "m": i} for role, x in roles.items() for i in set(x.member_ids) - gone]
     if rows:
         conn.execute(text("INSERT INTO plugin_role (plugin_id, role, club_role, member_id) VALUES (:p, :r, :c, :m)"),
                      rows)
 
 
 def _set_groups(conn: Connection, plugin: UUID, ids: list[UUID]) -> None:
-    n = conn.execute(text("""SELECT count(*) FROM rudel WHERE id = ANY(:i) AND visibility <> 'private'
-                             AND archived_at IS NULL"""), {"i": ids}).scalar()
-    if n != len(set(ids)):
+    # bisher freigegeben und inzwischen privat oder archiviert: fällt still heraus, wie bei den Rollen
+    before = set(conn.execute(text("SELECT rudel_id FROM plugin_group WHERE plugin_id = :p"), {"p": plugin}).scalars())
+    open_ = set(conn.execute(text("""SELECT id FROM rudel WHERE id = ANY(:i) AND visibility <> 'private'
+                             AND archived_at IS NULL"""), {"i": ids}).scalars())
+    if set(ids) - open_ - before:
         raise Problem(422, "invalid_rudel", say_group("detail.plugin_group_not_allowed",
                                                       "Private und archivierte {other} lassen sich nicht freigeben"))
     conn.execute(text("DELETE FROM plugin_group WHERE plugin_id = :p"), {"p": plugin})
-    if ids:
+    if open_:
         conn.execute(text("INSERT INTO plugin_group (plugin_id, rudel_id) VALUES (:p, :r)"),
-                     [{"p": plugin, "r": r} for r in set(ids)])
+                     [{"p": plugin, "r": r} for r in open_])
 
 
 def _snapshot(conn: Connection, plugin: UUID) -> dict:
