@@ -228,6 +228,28 @@ describe('Absenden und Entwurf', () => {
     expect(all('SELECT id FROM draft')).toHaveLength(0);
   });
 
+  it('der nächste Eintrag und eine unbeantwortete Einsendung verdrängen einander nicht', async () => {
+    const { db, all, insert } = testDb();
+    const send = (id: string, aufgabe: string) => extSubmit(db, { ...input, id }, { id: 'd', values: { aufgabe } });
+    const answer = async (cmd: string, ok: number) => {
+      await db.execute('DELETE FROM pending_command WHERE id = ?', [cmd]);
+      insert('command_result', { id: cmd, ok, code: ok ? null : 'invalid_record', detail: ok ? null : 'Nein' });
+    };
+    const first = await send(PERSON, 'Kuchen');
+    const second = await send('0192f0c1-0000-7000-8000-00000000000b', 'Aufbau');
+    await savePluginDraft(db, 'd', { aufgabe: 'Abbau' });
+    await answer(first, 0);
+    await answer(second, 1);
+    const next = { values: { aufgabe: 'Abbau' }, rejected: null };
+    expect(await loadPluginDraft(db, 'd', form)).toEqual(next);
+    expect(await loadPluginDraft(db, 'd', form)).toEqual(next);
+    await savePluginDraft(db, 'd', {});
+    expect(await loadPluginDraft(db, 'd', form)).toEqual({ values: { aufgabe: 'Kuchen' }, rejected: { code: 'invalid_record', detail: 'Nein' } });
+    await savePluginDraft(db, 'd', {});
+    expect(await loadPluginDraft(db, 'd', form)).toBeNull();
+    expect(all('SELECT id FROM draft')).toHaveLength(0);
+  });
+
   it('übersteht einen unlesbaren Entwurf', async () => {
     const { db, insert } = testDb();
     insert('draft', { id: 'd', body: 'kein json' });

@@ -116,21 +116,12 @@ function ConnectedForm({ plugin, block, collection, owner, draftId }: PluginBloc
   const members = useMemberLookup();
   const sync = !!collection.sync;
   const [loaded, setLoaded] = useState<{ draft: PluginDraft | null; round: number } | null>(null);
-  const [command, setCommand] = useState('');
-  const { data: results } = useQuery<{ ok: number }>('SELECT ok FROM command_result WHERE id = ?', [command]);
-  const answered = command ? results[0]?.ok : undefined;
+  const { data: results } = useQuery<{ ids: string | null }>("SELECT group_concat(id) AS ids FROM command_result WHERE name = 'ext.submit'");
+  const answers = results[0]?.ids ?? '';
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; values: FormValues } | null>(null);
+  /** Im Formular steht etwas: Dann lädt nichts nach, sonst ginge es beim Tippen verloren. */
+  const filled = useRef(false);
 
-  const load = useCallback(async () => {
-    const values = memoryDrafts(db).get(draftId)?.values;
-    const draft = sync ? await loadPluginDraft(db, draftId, block).catch(() => null) : values && Object.keys(values).length ? { values, rejected: null } : null;
-    setLoaded((l) => ({ draft, round: (l?.round ?? 0) + 1 }));
-    // Der Block kommt bei jeder Abfrage neu aus dem Manifest; geladen wird nur je Formular
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, draftId, sync]);
-  useEffect(() => void load(), [load]);
-
-  // Wer schon weitertippt, soll dabei nichts verlieren: erst schreiben, dann neu laden
   const flush = useCallback(async () => {
     const p = pending.current;
     if (!p) return;
@@ -138,18 +129,23 @@ function ConnectedForm({ plugin, block, collection, owner, draftId }: PluginBloc
     pending.current = null;
     await savePluginDraft(db, draftId, p.values).catch(() => {});
   }, [db, draftId]);
-
-  // Antwort des Servers: abgelehnt → Eingaben zurück ins Formular, angenommen → Entwurf löschen
-  useEffect(() => {
-    if (answered === undefined) return;
-    setCommand('');
-    if (answered) void loadPluginDraft(db, draftId, block);
-    else void flush().then(load);
-  }, [answered]); // eslint-disable-line react-hooks/exhaustive-deps
-
   useEffect(() => () => void flush(), [flush]);
 
+  // Beim Öffnen und nach jeder Antwort des Servers: Abgelehntes kommt ins leere Formular zurück, Angenommenes fällt weg
+  const load = useCallback(async () => {
+    await flush();
+    const values = memoryDrafts(db).get(draftId)?.values;
+    const draft = sync ? await loadPluginDraft(db, draftId, block).catch(() => null) : values && Object.keys(values).length ? { values, rejected: null } : null;
+    if (filled.current) return;
+    filled.current = !!draft;
+    setLoaded((l) => (l && !draft ? l : { draft, round: (l?.round ?? 0) + 1 }));
+    // Der Block kommt bei jeder Abfrage neu aus dem Manifest; geladen wird nur je Formular
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db, draftId, sync, flush]);
+  useEffect(() => void load(), [load, answers]);
+
   const onChange = (values: FormValues) => {
+    filled.current = Object.values(values).some((v) => v.trim());
     if (!sync) {
       const drafts = memoryDrafts(db);
       drafts.set(draftId, { ...drafts.get(draftId), values });
@@ -173,12 +169,14 @@ function ConnectedForm({ plugin, block, collection, owner, draftId }: PluginBloc
       online={online}
       members={members}
       onChange={onChange}
+      onEmpty={() => void load()}
       errorText={errorText}
       onSubmit={async (data, values) => {
         if (sync) {
           if (pending.current) clearTimeout(pending.current.timer);
           pending.current = null;
-          setCommand(await extSubmit(db, { plugin, collection: block.collection, id: uuid7(), owner_type: owner.type, owner_id: owner.id, data }, { id: draftId, values }));
+          await extSubmit(db, { plugin, collection: block.collection, id: uuid7(), owner_type: owner.type, owner_id: owner.id, data }, { id: draftId, values });
+          filled.current = false;
           return online ? 'saved' : 'queued';
         }
         const drafts = memoryDrafts(db);
@@ -187,6 +185,7 @@ function ConnectedForm({ plugin, block, collection, owner, draftId }: PluginBloc
         const path = recordsPath(plugin, block.collection);
         await sendOnline(auth, path, owner, data, mine);
         drafts.delete(draftId);
+        filled.current = false;
         for (const w of watchers) w(path);
         return 'sent';
       }}
@@ -223,7 +222,8 @@ function OnlineTable(p: TableProps) {
   const [failed, setFailed] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const path = recordsPath(p.plugin, p.block.collection);
-  const owner = p.owner && p.owner.type !== 'club' && p.owner.type !== 'member' ? `&owner_type=${p.owner.type}&owner_id=${p.owner.id}` : '';
+  // Wie beim Absenden: `member` ohne ID heißt „ich selbst“
+  const owner = !p.owner ? '' : `&owner_type=${p.owner.type}${p.owner.type === 'club' || p.owner.type === 'member' ? '' : `&owner_id=${p.owner.id}`}`;
 
   useEffect(() => {
     const w = (changed: string) => void (changed === path && setRound((r) => r + 1));

@@ -183,7 +183,8 @@ function ChoiceField({
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
             aria-checked={on}
-            tabIndex={i === stop ? 0 : -1}
+            // Nur im Web: Android machte aus -1 „nicht fokussierbar“
+            tabIndex={Platform.OS === 'web' ? (i === stop ? 0 : -1) : undefined}
             onPress={() => pick(o.value)}
             style={(s) => [
               { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },

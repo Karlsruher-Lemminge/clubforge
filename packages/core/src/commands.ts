@@ -9,7 +9,7 @@ import { stableId, uuid7 } from './ids';
 import { applyVote, parseCounts, pollVoteId, type PollAnswer, type PollKind, type PollResultsVisibility } from './polls';
 import { reportId, type ReportReason, type ReportTargetType, rulesAcceptanceId } from './moderation';
 import type { FieldInput, ProfileField, ProfileVisibility } from './profile';
-import type { FormValues, PluginOwnerType } from './plugin-blocks';
+import { type FormValues, type PluginOwnerType, readPluginDraft, writePluginDraft } from './plugin-blocks';
 
 /** Erlaubte Fristen für selbstlöschende Nachrichten in Tagen (F-CHAT-09 AK1) */
 export type MessageTtlDays = 1 | 7 | 30 | 90 | 365;
@@ -1235,16 +1235,11 @@ export async function extAction(db: AbstractPowerSyncDatabase, recordId: string,
   return id;
 }
 
-async function writeDraft(tx: Transaction, id: string, body: string) {
-  await tx.execute('DELETE FROM draft WHERE id = ?', [id]);
-  await tx.execute('INSERT INTO draft (id, body, updated_at) VALUES (?, ?, ?)', [id, body, nowIso()]);
-}
-
-/** Entwurf eines Plugin-Formulars merken, nur lokal; ohne Eingaben löschen. Lesen: `loadPluginDraft`. */
+/** Entwurf eines Plugin-Formulars merken, nur lokal; ohne Eingaben löschen. Unbeantwortete Einsendungen bleiben liegen. */
 export async function savePluginDraft(db: AbstractPowerSyncDatabase, id: string, values: FormValues) {
   await db.writeTransaction(async (tx) => {
-    if (Object.values(values).some((v) => v.trim())) await writeDraft(tx, id, JSON.stringify({ values }));
-    else await tx.execute('DELETE FROM draft WHERE id = ?', [id]);
+    const { sent } = await readPluginDraft(tx, id);
+    await writePluginDraft(tx, id, { values: Object.values(values).some((v) => v.trim()) ? values : {}, sent });
   });
 }
 
@@ -1260,7 +1255,7 @@ export async function extSubmit(db: AbstractPowerSyncDatabase, input: ExtSubmit,
       [input.id, input.plugin, input.collection, input.id, input.owner_type, input.owner_id, JSON.stringify(input.data), at, at],
     );
     const command = await enqueue(tx, 'ext.submit', input, input.id);
-    if (draft) await writeDraft(tx, draft.id, JSON.stringify({ values: draft.values, command }));
+    if (draft) await writePluginDraft(tx, draft.id, { values: {}, sent: [...(await readPluginDraft(tx, draft.id)).sent, { command, values: draft.values }] });
     return command;
   });
 }

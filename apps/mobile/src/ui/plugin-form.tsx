@@ -24,12 +24,14 @@ export interface PluginFormViewProps {
   online: boolean;
   members: MemberLookup;
   onChange?: (values: FormValues) => void;
+  /** Das Formular ist nach einer Einsendung oder dem Verwerfen wieder leer. */
+  onEmpty?: () => void;
   /** Wirft bei Misserfolg; `errorText` macht daraus den Grund für die Person. */
   onSubmit: (data: Record<string, unknown>, values: FormValues) => Promise<SubmitOutcome>;
   errorText: (e: unknown) => string;
 }
 
-export function PluginFormView({ block, collection, initial, notice, online, members, onChange, onSubmit, errorText }: PluginFormViewProps) {
+export function PluginFormView({ block, collection, initial, notice, online, members, onChange, onEmpty, onSubmit, errorText }: PluginFormViewProps) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const scroll = useContext(ScreenScroll);
@@ -42,6 +44,7 @@ export function PluginFormView({ block, collection, initial, notice, online, mem
   const sending = useRef(false);
   const nodes = useRef<Record<string, View | null>>({});
   const done = useRef<View>(null);
+  const restart = useRef(false);
 
   const result = checked ? formRecord(block, collection, values, locale) : null;
   const errors = result && !result.ok ? result.errors : {};
@@ -53,23 +56,26 @@ export function PluginFormView({ block, collection, initial, notice, online, mem
   useEffect(() => {
     if (outcome) focusWithin(done.current, scroll);
   }, [outcome, scroll]);
+  // Der gedrückte Knopf ist weg, der Fokus geht ins erste Feld
+  useEffect(() => {
+    if (restart.current) focusWithin(nodes.current[block.fields[0].field], scroll);
+    restart.current = false;
+  });
 
   const update = (next: FormValues) => {
     setValues(next);
     setFailure(null);
     onChange?.(next);
   };
-  // Ohne `onChange`: Der Entwurf der letzten Einsendung bleibt liegen, bis der Server geantwortet hat
   const reset = () => {
     setHint(null);
     setChecked(false);
     setFailure(null);
     setOutcome(null);
     setValues({});
-  };
-  const discard = () => {
-    reset();
     onChange?.({});
+    onEmpty?.();
+    restart.current = true;
   };
   const submit = async () => {
     if (sending.current || blocked) return;
@@ -114,7 +120,7 @@ export function PluginFormView({ block, collection, initial, notice, online, mem
           <Text accessibilityRole={hint.error ? 'alert' : undefined} style={{ fontSize: FS.sm, color: hint.error ? t.danger : t.text }}>
             {hint.text}
           </Text>
-          <Button testID={`${id}-discard`} kind="ghost" label={tr('pluginBlocks.discard')} onPress={discard} style={{ marginLeft: -8 }} />
+          <Button testID={`${id}-discard`} kind="ghost" label={tr('pluginBlocks.discard')} onPress={reset} style={{ marginLeft: -8 }} />
         </View>
       ) : null}
       {block.fields.map((f) => (

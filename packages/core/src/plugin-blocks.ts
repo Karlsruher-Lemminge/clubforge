@@ -6,7 +6,7 @@
  * Ein Formular hält seine Eingaben als Text je Feld (`FormValues`), auch Ja/Nein und Auswahl: So sind Entwurf und
  * Zwischenstände („2,“) einfach. Erst `formRecord` macht daraus den Datensatz.
  */
-import type { AbstractPowerSyncDatabase } from '@powersync/common';
+import type { AbstractPowerSyncDatabase, Transaction } from '@powersync/common';
 
 import { dateLocale } from './format';
 import { type Locale, type Msg, msg, translate } from './i18n';
@@ -223,32 +223,60 @@ export function knownValues(block: PluginFormBlock, raw: unknown): FormValues {
   return out;
 }
 
+/** Inhalt einer Zeile in `draft`: was gerade im Formular steht und was abgeschickt, aber noch nicht beantwortet ist. */
+export interface StoredPluginDraft {
+  values: FormValues;
+  sent: { command: string; values: FormValues }[];
+}
+
+type DraftTx = Pick<Transaction, 'getOptional' | 'execute'>;
+
+export async function readPluginDraft(tx: DraftTx, id: string): Promise<StoredPluginDraft> {
+  const row = await tx.getOptional<{ body: string }>('SELECT body FROM draft WHERE id = ?', [id]);
+  let body: unknown = null;
+  try {
+    body = row && JSON.parse(row.body);
+  } catch {
+    // Unlesbar zählt wie leer
+  }
+  const values = (v: unknown) => (isObj(v) ? (v as FormValues) : {});
+  const sent = isObj(body) && Array.isArray(body.sent) ? body.sent : [];
+  return {
+    values: values(isObj(body) ? body.values : null),
+    sent: sent.flatMap((s: unknown) => (isObj(s) && typeof s.command === 'string' ? [{ command: s.command, values: values(s.values) }] : [])),
+  };
+}
+
+export async function writePluginDraft(tx: DraftTx, id: string, draft: StoredPluginDraft) {
+  await tx.execute('DELETE FROM draft WHERE id = ?', [id]);
+  if (Object.keys(draft.values).length || draft.sent.length)
+    await tx.execute('INSERT INTO draft (id, body, updated_at) VALUES (?, ?, ?)', [id, JSON.stringify(draft), new Date().toISOString()]);
+}
+
 /**
- * Entwurf einer Sammlung mit `sync: true` aus der lokalen Datenbank. Nach dem Absenden bleibt er liegen, bis der Server
- * geantwortet hat: unterwegs zählt er nicht, nach einer Ablehnung ist er wieder da, sonst wird er hier gelöscht.
+ * Entwurf einer Sammlung mit `sync: true` aus der lokalen Datenbank. Angenommene Einsendungen fallen dabei weg. Eine
+ * abgelehnte kommt ins Formular zurück, sobald es leer ist: Wer schon den nächsten Eintrag schreibt, behält ihn, und die
+ * abgelehnte wartet, bis er abgeschickt oder verworfen ist.
  */
 export async function loadPluginDraft(db: AbstractPowerSyncDatabase, id: string, block: PluginFormBlock): Promise<PluginDraft | null> {
-  const row = await db.getOptional<{ body: string }>('SELECT body FROM draft WHERE id = ?', [id]);
-  if (!row) return null;
-  let body: unknown;
-  try {
-    body = JSON.parse(row.body);
-  } catch {
-    body = null;
-  }
-  const command = isObj(body) && typeof body.command === 'string' ? body.command : null;
-  let rejected: PluginDraft['rejected'] = null;
-  if (command) {
-    if (await db.getOptional('SELECT id FROM pending_command WHERE id = ?', [command])) return null;
-    const result = await db.getOptional<{ ok: number; code: string | null; detail: string | null }>('SELECT ok, code, detail FROM command_result WHERE id = ?', [command]);
-    if (result && !result.ok) rejected = { code: result.code, detail: result.detail };
-  }
-  const values = knownValues(block, isObj(body) ? body.values : null);
-  if ((command && !rejected) || !Object.keys(values).length) {
-    await db.execute('DELETE FROM draft WHERE id = ?', [id]);
-    return null;
-  }
-  return { values, rejected };
+  return db.writeTransaction(async (tx) => {
+    const stored = await readPluginDraft(tx, id);
+    let values = knownValues(block, stored.values);
+    let rejected: PluginDraft['rejected'] = null;
+    const sent: StoredPluginDraft['sent'] = [];
+    for (const s of stored.sent) {
+      const pending = await tx.getOptional('SELECT id FROM pending_command WHERE id = ?', [s.command]);
+      const result = pending ? null : await tx.getOptional<{ ok: number; code: string | null; detail: string | null }>('SELECT ok, code, detail FROM command_result WHERE id = ?', [s.command]);
+      if (!pending && (!result || result.ok)) continue;
+      const back = knownValues(block, s.values);
+      if (result && !Object.keys(values).length && Object.keys(back).length) {
+        values = back;
+        rejected = { code: result.code, detail: result.detail };
+      } else sent.push(s);
+    }
+    if (rejected || sent.length !== stored.sent.length || !Object.keys(values).length) await writePluginDraft(tx, id, { values, sent });
+    return Object.keys(values).length ? { values, rejected } : null;
+  });
 }
 
 // ---------------------------------------------------------------- Tabelle
