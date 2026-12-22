@@ -10,6 +10,13 @@
 #   ASC_ISSUER_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 #   ASC_TEAM_ID=XXXXXXXXXX
 #   ASC_BUNDLE_ID=de.example.clubforge
+#   # Pflicht für den Store (app.config.ts bricht sonst ab): Seiten des Herausgebers, nicht die eines Vereins
+#   EXPO_PUBLIC_PRIVACY_URL=https://…
+#   EXPO_PUBLIC_SUPPORT_URL=https://…
+#   EXPO_PUBLIC_TERMS_URL=https://…
+#   # wahlweise: „Demo ansehen“ auf dem ersten Bildschirm (nur der Host) und Quelltext unter „Über die App“
+#   EXPO_PUBLIC_DEMO_HOST=demo.example.org
+#   EXPO_PUBLIC_SOURCE_URL=https://…
 #
 # Version und Build-Nummer kommen aus app.json (scripts/set-version.sh); App Store Connect nimmt jede
 # Build-Nummer je Version nur einmal an.
@@ -40,8 +47,13 @@ AUTH=(-allowProvisioningUpdates
 
 echo "clubforge $VERSION ($BUILD) → $ASC_BUNDLE_ID, Team $ASC_TEAM_ID"
 
-EXPO_NO_TELEMETRY=1 CI=1 EXPO_PUBLIC_MULTI_CLUB=1 APP_BUNDLE_ID="$ASC_BUNDLE_ID" \
-  npx expo prebuild --platform ios --clean
+# exportiert, weil auch der Bündel-Schritt in xcodebuild die Konfiguration und die EXPO_PUBLIC_-Werte liest
+export EXPO_NO_TELEMETRY=1 CI=1 CF_STORE_BUILD=1 EXPO_PUBLIC_MULTI_CLUB=1 APP_BUNDLE_ID="$ASC_BUNDLE_ID"
+export EXPO_PUBLIC_PRIVACY_URL="${EXPO_PUBLIC_PRIVACY_URL:-}" EXPO_PUBLIC_SUPPORT_URL="${EXPO_PUBLIC_SUPPORT_URL:-}" \
+  EXPO_PUBLIC_TERMS_URL="${EXPO_PUBLIC_TERMS_URL:-}" EXPO_PUBLIC_DEMO_HOST="${EXPO_PUBLIC_DEMO_HOST:-}" \
+  EXPO_PUBLIC_SOURCE_URL="${EXPO_PUBLIC_SOURCE_URL:-}"
+
+npx expo prebuild --platform ios --clean
 
 xcodebuild -workspace ios/clubforge.xcworkspace -scheme clubforge -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
