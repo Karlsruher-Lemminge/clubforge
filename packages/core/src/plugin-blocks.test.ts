@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { extSubmit, savePluginDraft } from './commands';
+import { Q_PLUGIN_OWNER_OK } from './queries';
 import {
   formRecord,
   loadPluginDraft,
+  pluginRecordsUrl,
   parsePluginBlock,
   pluginCell,
   type PluginCollection,
@@ -254,5 +256,28 @@ describe('Absenden und Entwurf', () => {
     const { db, insert } = testDb();
     insert('draft', { id: 'd', body: 'kein json' });
     expect(await loadPluginDraft(db, 'd', form)).toBeNull();
+  });
+});
+
+describe('Besitzer und Adressen', () => {
+  it('private Gruppen und Termine tragen keine Datensätze', () => {
+    const { all, insert } = testDb();
+    insert('rudel', { id: 'offen', visibility: 'open' });
+    insert('rudel', { id: 'geheim', visibility: 'private' });
+    insert('event', { id: 'verein', visibility: 'club', rudel_ids: '[]' });
+    insert('event', { id: 'gruppe', visibility: 'rudel', rudel_ids: '["offen"]' });
+    insert('event', { id: 'nur-geheim', visibility: 'rudel', rudel_ids: '[]' });
+    insert('event', { id: 'eingeladen', visibility: 'private', rudel_ids: '[]' });
+    insert('occurrence', { id: 'o1', event_id: 'gruppe' });
+    insert('occurrence', { id: 'o2', event_id: 'nur-geheim' });
+    const ok = (type: string, id: string | null) => all(Q_PLUGIN_OWNER_OK, [type, id]).length === 1;
+    expect([ok('club', null), ok('member', PERSON), ok('rudel', 'offen'), ok('event', 'verein'), ok('event', 'gruppe'), ok('occurrence', 'o1')]).toEqual(Array(6).fill(true));
+    expect([ok('rudel', 'geheim'), ok('rudel', 'fehlt'), ok('event', 'nur-geheim'), ok('event', 'eingeladen'), ok('occurrence', 'o2'), ok('occurrence', 'fehlt')]).toEqual(Array(6).fill(false));
+  });
+
+  it('fragt immer mit Mitglieds-IDs', () => {
+    expect(pluginRecordsUrl('p', 'c')).toBe('/api/v1/plugins/p/records/c?ids=member');
+    expect(pluginRecordsUrl('p', 'c', { limit: 200, owner: { type: 'member', id: PERSON } })).toBe('/api/v1/plugins/p/records/c?ids=member&limit=200&owner_type=member');
+    expect(pluginRecordsUrl('p', 'c', { limit: 200, owner: { type: 'rudel', id: 'r' }, cursor: 'a+b' })).toBe('/api/v1/plugins/p/records/c?ids=member&limit=200&owner_type=rudel&owner_id=r&cursor=a%2Bb');
   });
 });

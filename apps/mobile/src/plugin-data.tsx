@@ -16,11 +16,13 @@ import {
   type PluginDraft,
   type PluginFormBlock,
   type PluginOwner,
+  pluginRecordsUrl,
   pluginRows,
   pluginText,
   type PluginTableBlock,
   Q_MEMBER_NAMES,
   Q_PLUGIN_MEMBERS,
+  Q_PLUGIN_OWNER_OK,
   Q_PLUGIN_RECORDS,
   savePluginDraft,
   stableId,
@@ -40,8 +42,6 @@ import { type MemberLookup, PluginFrame } from './ui/plugin-fields';
 import { PluginFormView } from './ui/plugin-form';
 import { PluginTableView } from './ui/plugin-table';
 import { useTheme } from './ui/theme';
-
-const recordsPath = (plugin: string, collection: string) => `/api/v1/plugins/${encodeURIComponent(plugin)}/records/${encodeURIComponent(collection)}`;
 
 function useMemberLookup(): MemberLookup {
   const db = usePowerSync();
@@ -97,10 +97,17 @@ export interface PluginBlockProps {
   owner: PluginOwner;
 }
 
+/** Passt der Besitzer zur Sammlung, und darf er Datensätze tragen? Bis die lokale Abfrage antwortet: nein. */
+function useOwnerOk(collection: PluginCollection, owner: PluginOwner | undefined): boolean {
+  const { data } = useQuery<{ ok: number }>(Q_PLUGIN_OWNER_OK, [owner?.type ?? 'club', owner?.id ?? null]);
+  return !owner || (owner.type === collection.owner && data.length > 0);
+}
+
+/** Erscheint nur, wo die Person etwas anlegen darf (`write`). */
 export function PluginForm(props: PluginBlockProps & { block: PluginFormBlock }) {
   const me = useMe();
   const { plugin, block, owner } = props;
-  if (owner.type !== props.collection.owner) return null;
+  if (!useOwnerOk(props.collection, owner) || !props.collection.write) return null;
   const id = stableId('plugin-draft', me, plugin, block.id, owner.type, owner.id ?? '');
   return <ConnectedForm key={id} {...props} draftId={id} />;
 }
@@ -182,7 +189,7 @@ function ConnectedForm({ plugin, block, collection, owner, draftId }: PluginBloc
         const drafts = memoryDrafts(db);
         const mine = drafts.get(draftId) ?? { values };
         drafts.set(draftId, mine);
-        const path = recordsPath(plugin, block.collection);
+        const path = pluginRecordsUrl(plugin, block.collection);
         await sendOnline(auth, path, owner, data, mine);
         drafts.delete(draftId);
         filled.current = false;
@@ -197,7 +204,7 @@ function ConnectedForm({ plugin, block, collection, owner, draftId }: PluginBloc
 
 /** Ohne `owner` alle Einträge, die die Person sehen darf (Seite des Plugins, Verwaltung). */
 export function PluginTable({ plugin, block, collection, blocks, owner }: Omit<PluginBlockProps, 'owner'> & { block: PluginTableBlock; blocks: PluginBlock[]; owner?: PluginOwner }) {
-  if (owner && owner.type !== collection.owner) return null;
+  if (!useOwnerOk(collection, owner)) return null;
   const Table = collection.sync ? SyncedTable : OnlineTable;
   return <Table plugin={plugin} block={block} collection={collection} blocks={blocks} owner={owner} />;
 }
@@ -221,9 +228,9 @@ function OnlineTable(p: TableProps) {
   const [state, setState] = useState<{ raw: { id: string; data: unknown }[]; partial: boolean } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [round, setRound] = useState(0);
-  const path = recordsPath(p.plugin, p.block.collection);
-  // Wie beim Absenden: `member` ohne ID heißt „ich selbst“
-  const owner = !p.owner ? '' : `&owner_type=${p.owner.type}${p.owner.type === 'club' || p.owner.type === 'member' ? '' : `&owner_id=${p.owner.id}`}`;
+  const path = pluginRecordsUrl(p.plugin, p.block.collection);
+  const ownerType = p.owner?.type;
+  const ownerId = p.owner?.id ?? null;
 
   useEffect(() => {
     const w = (changed: string) => void (changed === path && setRound((r) => r + 1));
@@ -236,7 +243,9 @@ function OnlineTable(p: TableProps) {
       const raw: { id: string; data: unknown }[] = [];
       let cursor: string | null = null;
       for (let i = 0; i < MAX_PAGES && !stale && (i === 0 || cursor); i++) {
-        const page: { records: { id: string; data: unknown }[]; next_cursor: string | null } = await auth.apiGet(`${path}?limit=${PAGE_SIZE}${owner}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+        const page: { records: { id: string; data: unknown }[]; next_cursor: string | null } = await auth.apiGet(
+          pluginRecordsUrl(p.plugin, p.block.collection, { limit: PAGE_SIZE, owner: ownerType && { type: ownerType, id: ownerId }, cursor }),
+        );
         raw.push(...page.records);
         cursor = page.next_cursor;
       }
@@ -246,7 +255,7 @@ function OnlineTable(p: TableProps) {
     return () => {
       stale = true;
     };
-  }, [auth, path, owner, online, round, errorText]);
+  }, [auth, p.plugin, p.block.collection, ownerType, ownerId, online, round, errorText]);
 
   if (state) return <Rows {...p} raw={state.raw} partial={state.partial} />;
   const message = !online ? tr('pluginBlocks.table.offline') : failed ? tr('pluginBlocks.loadFailed', { reason: failed }) : tr('common.loading');

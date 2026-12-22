@@ -684,6 +684,17 @@ export const Q_PLUGIN_RECORDS = `
   WHERE namespace = ?1 AND type = ?2 AND (?3 IS NULL OR (owner_type = ?3 AND owner_id IS ?4))
   ORDER BY created_at DESC, id DESC`;
 
+/**
+ * Eine Zeile, wenn Plugins an diesem Besitzer Datensätze haben dürfen (?1 Art, ?2 ID): private Gruppen und Termine lehnt der
+ * Server ab, eine offline abgeschickte Eingabe käme also zurück. `rudel_ids` enthält nur nicht private Ziele.
+ */
+export const Q_PLUGIN_OWNER_OK = `
+  SELECT 1 AS ok WHERE ?1 IN ('club', 'member')
+    OR (?1 = 'rudel' AND EXISTS (SELECT 1 FROM rudel WHERE id = ?2 AND visibility <> 'private'))
+    OR (?1 IN ('event', 'occurrence') AND EXISTS (
+      SELECT 1 FROM event e WHERE e.id = CASE ?1 WHEN 'event' THEN ?2 ELSE (SELECT event_id FROM occurrence WHERE id = ?2) END
+        AND (e.visibility = 'club' OR (e.visibility = 'rudel' AND coalesce(e.rudel_ids, '[]') <> '[]'))))`;
+
 /** Personenfeld eines Plugin-Formulars, auch ich selbst; in ?1 steht ein Backslash vor `%`, `_` und Backslash. */
 export const Q_PLUGIN_MEMBERS = `
   SELECT id, display_name FROM member

@@ -60,6 +60,8 @@ export interface PluginCollection {
   owner: PluginOwnerType;
   /** true: offline über `ext.submit`; false: nur online über REST, nie in der Warteschlange */
   sync?: boolean;
+  /** Darf ich hier etwas anlegen? Vom Server für die angemeldete Person entschieden. */
+  write?: boolean;
 }
 
 export const pluginText = (t: PluginText, locale: Locale): string => (locale === 'en' && t.en) || t.de;
@@ -277,6 +279,23 @@ export async function loadPluginDraft(db: AbstractPowerSyncDatabase, id: string,
     if (rejected || sent.length !== stored.sent.length || !Object.keys(values).length) await writePluginDraft(tx, id, { values, sent });
     return Object.keys(values).length ? { values, rejected } : null;
   });
+}
+
+// ---------------------------------------------------------------- REST
+
+/**
+ * Datensätze einer Sammlung über REST (Schnittstellen § 4). `ids=member`: Die App bekommt und sendet Mitglieds-IDs; ohne
+ * den Parameter gälten die Kennungen des Plugins. `member` ohne ID heißt „ich selbst“.
+ */
+export function pluginRecordsUrl(plugin: string, collection: string, list?: { limit: number; owner?: PluginOwner; cursor?: string | null }): string {
+  const q = ['ids=member'];
+  if (list) {
+    q.push(`limit=${list.limit}`);
+    if (list.owner) q.push(`owner_type=${list.owner.type}`);
+    if (list.owner?.id && list.owner.type !== 'club' && list.owner.type !== 'member') q.push(`owner_id=${encodeURIComponent(list.owner.id)}`);
+    if (list.cursor) q.push(`cursor=${encodeURIComponent(list.cursor)}`);
+  }
+  return `/api/v1/plugins/${encodeURIComponent(plugin)}/records/${encodeURIComponent(collection)}?${q.join('&')}`;
 }
 
 // ---------------------------------------------------------------- Tabelle
