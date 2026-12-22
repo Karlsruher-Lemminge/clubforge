@@ -1,4 +1,5 @@
 /** Config-Plugins der App (apps/mobile/plugins): die Teile, deren Fehler erst auf dem Gerät auffielen. */
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +11,7 @@ const signing = load('./plugins/with-android-signing') as { addSigning(gradle: s
 const push = load('./plugins/with-native-push') as {
   keychainGroups(existing: string[] | undefined, bundleId: string): string[];
   setService(m: Manifest): Manifest;
+  UNUSED_PERMISSIONS: string[];
   OWN_SERVICE: string;
   EXPO_SERVICE: string;
 };
@@ -54,6 +56,15 @@ describe('Config-Plugins', () => {
     const once = push.keychainGroups(['andere'], 'org.example.app');
     expect(once).toEqual([own, 'andere', `${own}.pushkeys`]);
     expect(push.keychainGroups(once, 'org.example.app')).toEqual(once);
+  });
+
+  it('nimmt alle Berechtigungen von expo-notifications heraus außer der für Mitteilungen', () => {
+    const file = load.resolve('expo-notifications/package.json').replace('package.json', 'android/src/main/AndroidManifest.xml');
+    const all = [...readFileSync(file, 'utf8').matchAll(/<uses-permission android:name="([^"]+)"/g)].map((m) => m[1]);
+    expect(all).toContain('android.permission.POST_NOTIFICATIONS');
+    expect(all.filter((p) => p !== 'android.permission.POST_NOTIFICATIONS' && !push.UNUSED_PERMISSIONS.includes(p))).toEqual([]);
+    expect(push.UNUSED_PERMISSIONS).not.toContain('android.permission.POST_NOTIFICATIONS');
+    expect(push.UNUSED_PERMISSIONS).toHaveLength(17);
   });
 
   it('ersetzt den Dienst von expo-notifications, auch beim zweiten Lauf', () => {

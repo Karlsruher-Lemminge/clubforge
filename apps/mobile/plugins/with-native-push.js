@@ -17,6 +17,27 @@ const MODULE_IOS = path.join(__dirname, '../modules/push-crypto/ios');
 const EXPO_SERVICE = 'expo.modules.notifications.service.ExpoFirebaseMessagingService';
 const OWN_SERVICE = 'org.clubforge.pushcrypto.PushMessagingService';
 
+/** Bringt expo-notifications samt ShortcutBadger mit: geplante Mitteilungen und Zahlen am Symbol, beides nutzt die App nicht. */
+const UNUSED_PERMISSIONS = [
+  'android.permission.RECEIVE_BOOT_COMPLETED',
+  'android.permission.READ_APP_BADGE',
+  'com.sec.android.provider.badge.permission.READ',
+  'com.sec.android.provider.badge.permission.WRITE',
+  'com.htc.launcher.permission.READ_SETTINGS',
+  'com.htc.launcher.permission.UPDATE_SHORTCUT',
+  'com.sonyericsson.home.permission.BROADCAST_BADGE',
+  'com.sonymobile.home.permission.PROVIDER_INSERT_BADGE',
+  'com.anddoes.launcher.permission.UPDATE_COUNT',
+  'com.majeur.launcher.permission.UPDATE_BADGE',
+  'com.huawei.android.launcher.permission.CHANGE_BADGE',
+  'com.huawei.android.launcher.permission.READ_SETTINGS',
+  'com.huawei.android.launcher.permission.WRITE_SETTINGS',
+  'com.oppo.launcher.permission.READ_SETTINGS',
+  'com.oppo.launcher.permission.WRITE_SETTINGS',
+  'me.everything.badger.permission.BADGE_COUNT_READ',
+  'me.everything.badger.permission.BADGE_COUNT_WRITE',
+];
+
 const enabled = () => process.env.CF_NATIVE_PUSH !== '0';
 const pushGroup = (bundleId) => `$(AppIdentifierPrefix)${bundleId}.pushkeys`;
 
@@ -35,7 +56,7 @@ function withoutPush(config) {
     delete c.modResults['aps-environment'];
     return c;
   });
-  config = AndroidConfig.Permissions.withBlockedPermissions(config, 'android.permission.POST_NOTIFICATIONS');
+  config = AndroidConfig.Permissions.withBlockedPermissions(config, ['android.permission.POST_NOTIFICATIONS', ...UNUSED_PERMISSIONS]);
   // zuletzt hinzugefügt = zuerst ausgeführt: Expo setzt die Berechtigung, die Zeilen oben nehmen sie wieder heraus
   return withPlugins(config, ['expo-notifications']);
 }
@@ -144,9 +165,10 @@ module.exports = function withNativePush(config, { icon, color } = {}) {
   });
   config = withExtensionFiles(config);
   config = withExtensionTarget(config);
+  config = AndroidConfig.Permissions.withBlockedPermissions(config, UNUSED_PERMISSIONS);
   return withAndroidManifest(config, (c) => {
     c.modResults = setService(c.modResults);
     return c;
   });
 };
-Object.assign(module.exports, { keychainGroups, setService, OWN_SERVICE, EXPO_SERVICE });
+Object.assign(module.exports, { keychainGroups, setService, UNUSED_PERMISSIONS, OWN_SERVICE, EXPO_SERVICE });
