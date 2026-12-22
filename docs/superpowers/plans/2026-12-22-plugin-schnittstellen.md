@@ -249,12 +249,13 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 |---|---|---|
 | `GET ""` | – | 1a: je Plugin `slug, version, name, identity, scopes, pages, blocks, slots, consent, settings` (nur die mit `page: true`); `slots` schon nach `visible_to` gefiltert |
 | `POST /{slug}/token` | `identity.token` | 1d; ohne Zustimmung `403 consent_required` |
-| `GET, PUT, DELETE /{slug}/consent` | – | 1d |
+| `GET, PUT, DELETE /{slug}/consent` | – | 1d. `GET`/`PUT` → `{possible, missing, grants: [{kind, scope, background, granted_at, expires_at}]}`; `PUT {grants: [{scope, background?}]}` ergänzt, `422 invalid_scope`. `DELETE ?scope=` → `{}`; ohne `scope` oder mit `identity` alles. Geht auch bei abgeschaltetem Plugin |
+| `GET /api/v1/me/plugins` | – | 1d, Profil › Plugins: `[{slug, name, enabled, identity, possible, grants}]`, auch abgeschaltete, solange noch etwas über die Person da ist |
 | `POST /{slug}/open` | – | 1d legt den Einmal-Code an, 2c benutzt ihn: `{page, target?}` → `{url}` mit `#<code>`. Bei `identity: none` `409 identity_none`, ohne eine Zeile zu schreiben |
 | `GET /{slug}/access` | `access.token` | 1d, angemeldet, nur bei `identity: none`, sonst `409 identity_required`: `{token, expires_at}` ohne Personenbezug |
 | `GET /{slug}/public?page=` | – | 1d, nur bei `identity: none`, sonst 404. Verlangt den Zugang aus `/access`, sonst `401 access_required`; ohne ihn nur, wenn der Admin das Plugin öffentlich geschaltet hat. `slug, version, name, page {title, path}, settings, access?`; liest und setzt kein Cookie |
 | `POST /{slug}/session` | – | 2c: `{code}` → `{token, expires_at, display_name}` |
-| `GET /{slug}/records/{collection}` | `records.list` | 1c |
+| `GET /{slug}/records/{collection}` | `records.list` | 1c. Die Handler (`packages/plugin-host/src/handlers.ts`) schicken `?owner_type=&owner_id=&mine=&cursor=&limit=`, beim Löschen `?version=` |
 | `GET, PUT, DELETE /{slug}/records/{collection}/{id}`, `POST /{slug}/records/{collection}` | `records.get/put/delete` | 1c |
 | `GET /{slug}/events`, `/members`, `/groups` | `events.list`, `members.search`, `groups.list` | 1d: Schnittmenge aus Plugin **und** Person |
 | `POST /{slug}/act` | `act.run` | 2b |
@@ -307,6 +308,18 @@ werden `rejected` mit `details.problem`.
 | `POST /plugin/messages` | `chat:write` | 3d |
 
 `cancel_reason` und `responsibles` sind neue Spalten von `cf_integration_occurrences`; der Rückgabetyp ändert sich, also `DROP` und neu anlegen samt Rechten.
+
+### Zustimmung und Handler (1d, nachgetragen)
+
+- `plugin_consent.scope = 'identity'` steht für die Weitergabe der Kennung selbst. Ein Token braucht sie und je eine Zeile für `identity:name`, `identity:roles`,
+  `members:read`, `members:external_id`, soweit erteilt. `commitments:read` gilt immer im Hintergrund, 365 Tage. `background` sonst nur für `act:*`.
+- `groups` im Token sind nur IDs, ohne private und ohne „Alle Mitglieder“.
+- Einmal-Code: `/plugins/open#<slug>.<seite>.<geheim>[.<ziel>]`, 2 Minuten; der Hash des Ganzen steht in `login_ticket`. Eine Übergabe-Sitzung bekommt bei `/open`
+  `403 app_required`. 2c meldet seine Route **vor** `plugin_serve.router` an, der unter `/plugins/` sonst alles mit 404 beantwortet.
+- `packages/plugin-host`: `pluginHandlers(slug, identity, api, ui)`, `pageContext`, `packageUrl`, ohne React, für Web-App und 2c. Es fehlen `act.run` (2b) und
+  `stats.*` (3c); der Host antwortet darauf mit `unavailable`. Fehler der API übersetzt `toBridgeError`.
+- App: `apps/mobile/src/plugins/frame.web.tsx`; `frame.native.tsx` und `frame.desktop.tsx` zeigen bis 2c einen Hinweis. Seiten mit `kind: blocks` und
+  `external_app` zeigen noch „kann die App noch nicht anzeigen“.
 
 ### Auslieferung (1d)
 
