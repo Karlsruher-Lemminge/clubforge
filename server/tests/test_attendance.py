@@ -541,6 +541,34 @@ def test_older_mark_after_take_back(owner, client, api_engine):
         assert c.execute(count, {"o": oid}).scalar() == 0
 
 
+def test_take_back_without_entry_counts(owner, client):
+    """Eine Rücknahme gilt auch, wenn sie vor dem Eintrag eintrifft oder keiner mehr da ist; die späteste zählt."""
+    oid = make(owner, now() - 3 * HOUR, visibility="club")
+
+    def at(minutes: int) -> datetime:
+        return now() - timedelta(minutes=minutes)
+
+    ok(mark(client, TOM, oid, MIA, None, at=at(20)))
+    assert ok(mark(client, ADA, oid, MIA, at=at(30)))["stale"] is True
+    ok(mark(client, TOM, oid, MIA, None, at=at(5)))
+    ok(mark(client, ADA, oid, MIA, None, at=at(15)))
+    assert ok(mark(client, ADA, oid, MIA, at=at(10)))["stale"] is True and entries(owner, oid) == {}
+    ok(mark(client, ADA, oid, MIA, at=at(2)))
+    assert entries(owner, oid) == {MIA: True}
+
+
+def test_take_back_without_entry_notes_only_what_could_count(owner, client):
+    """Vermerkt wird nur, wogegen noch ein älterer Eintrag käme: nicht nach der Frist, nicht für Unbeteiligte."""
+    old = make(owner, now() - timedelta(days=30), visibility="club")
+    private = make(owner, now() - 2 * HOUR, visibility="private", invitees=(MIA,))
+    ok(mark(client, TOM, old, MIA, None))
+    ok(mark(client, TOM, private, OLE, None))
+    ok(mark(client, TOM, private, uuid7(), None))
+    with owner.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM attendance_withdrawn WHERE occurrence_id = ANY(:o)"),
+                         {"o": [old, private]}).scalar() == 0
+
+
 def test_withdrawals_are_forgotten(owner, client):
     """Gemerkt nur, solange noch ältere Einträge angenommen würden; beim Anonymisieren sofort."""
     oid = make(owner, now() - 2 * HOUR)

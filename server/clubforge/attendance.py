@@ -59,6 +59,16 @@ def _may_be_added(conn: Connection, member_id: UUID, occurrence_id: UUID) -> boo
         {"m": member_id, "o": occurrence_id}).first())
 
 
+def _withdraw(conn: Connection, aid: UUID, occurrence_id: UUID, member_id: UUID, at: datetime) -> None:
+    """Rücknahme vermerken; die späteste zählt. Kein Wettlauf: der Termin ist gesperrt."""
+    p = {"i": aid, "o": occurrence_id, "m": member_id, "at": at}
+    if conn.execute(text("SELECT 1 FROM attendance_withdrawn WHERE id = :i"), p).first():
+        conn.execute(text("UPDATE attendance_withdrawn SET marked_at = greatest(marked_at, :at) WHERE id = :i"), p)
+    else:
+        conn.execute(text("""INSERT INTO attendance_withdrawn (id, occurrence_id, member_id, marked_at)
+                             VALUES (:i, :o, :m, :at)"""), p)
+
+
 def attendance_set(conn: Connection, actor: UUID, cmd: AttendanceSet) -> dict:
     # Sperre auf dem Termin: zwei Verantwortliche haken dieselbe Person nacheinander ab
     occ = conn.execute(text("""SELECT o.id, o.event_id, o.start_at, o.end_at, o.cancelled_at
@@ -77,11 +87,10 @@ def attendance_set(conn: Connection, actor: UUID, cmd: AttendanceSet) -> dict:
     if prev is not None and prev.marked_at > at:
         return {"id": str(aid), "present": prev.present, "stale": True}
     if cmd.present is None:
-        # ohne Eintrag gibt es nichts zurückzunehmen
-        if prev is not None:
-            conn.execute(text("DELETE FROM attendance WHERE id = :i"), {"i": aid})
-            conn.execute(text("""INSERT INTO attendance_withdrawn (id, occurrence_id, member_id, marked_at)
-                                 VALUES (:i, :o, :m, :at)"""), {"i": aid, "o": occ.id, "m": cmd.member_id, "at": at})
+        conn.execute(text("DELETE FROM attendance WHERE id = :i"), {"i": aid})
+        # Auch ohne Eintrag vermerken: Ein älterer kann noch von einem anderen Gerät kommen
+        if now <= occ.end_at + CLOSES_AFTER + ACCEPT_LATE and (prev or _may_be_added(conn, cmd.member_id, occ.id)):
+            _withdraw(conn, aid, occ.id, cmd.member_id, at)
         return {"id": str(aid), "present": None, "stale": False}
     if prev is None:
         if occ.cancelled_at is not None:
