@@ -94,7 +94,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       microphonePermission: false,
     },
   ]);
-  plugins.push(['expo-build-properties', { android: { minSdkVersion: ANDROID_MIN_SDK } }]);
+  // Store-Build: Expo-Module aus den Quellen. Die vorgebauten lassen Privacy Manifests weg, auch das von SDWebImage, das
+  // Apple verlangt (Befund am Archiv 0.7.0). Andere Builds bleiben bei den vorgebauten, sie sind deutlich schneller fertig.
+  const store = process.env.CF_STORE_BUILD === '1';
+  plugins.push(['expo-build-properties', { android: { minSdkVersion: ANDROID_MIN_SDK }, ...(store ? { ios: { usePrecompiledModules: false } } : {}) }]);
   // Karten (SPEC.md § 8.8): MapLibre Native, Kacheln vom Vereinsserver (pmtiles://); kein Standort, keine Berechtigung
   plugins.push('@maplibre/maplibre-react-native');
   // Mitteilungen über das Push-Gateway (CF_NATIVE_PUSH=0 baut ohne) und eigener Android-Release-Schlüssel

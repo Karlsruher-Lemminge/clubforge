@@ -1055,7 +1055,8 @@
       "title": "Link per Mail",
       "noSmtp": "Ohne Mailversand (SMTP) bekommt niemand einen Link. Die Technik richtet ihn in der Umgebung des Servers ein.",
       "sources": "Diese Adressen bekommen einen Link",
-      "sourcesHelp": "Adressen aus der Mitgliederquelle. Eine Adresse, die zu mehreren Mitgliedern gehört, bekommt nie einen Link."
+      "sourcesHelp": "Adressen aus der Mitgliederquelle. Eine Adresse, die zu mehreren Mitgliedern gehört, bekommt nie einen Link.",
+      "required": "Google oder Microsoft ist aktiv. Dann muss es auch den Link per Mail geben, für alle ohne ein solches Konto."
     },
     "source": {
       "primary": "Hauptadresse",

@@ -296,6 +296,7 @@
   "Diese Angaben setzt clubforge selbst": "clubforge sets these parameters itself",
   "Diesen Kurznamen gibt es schon": "This short name already exists",
   "Der Weg per Mail hat keinen Anbieter": "Sign-in by email has no provider",
+  "Mit Google oder Microsoft muss auch der Link per Mail aktiv sein": "With Google or Microsoft, the email link must be active too",
   "Mindestens ein Anmeldeweg muss aktiv bleiben": "At least one sign-in method must stay enabled",
   "Den Weg per Mail kann man nur abschalten": "Sign-in by email can only be switched off",
   "Diese Zuordnung kommt aus der Mitgliederverwaltung des Vereins": "This link comes from the club's member records",

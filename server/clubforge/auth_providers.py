@@ -26,6 +26,7 @@ from .login_broker import (
     encrypt_secret,
     invalidate_cache,
     load_providers,
+    mail_required,
     methods,
     redirect_uri,
     usable,
@@ -142,12 +143,17 @@ def _write(conn: Connection, pid: str, cols: dict) -> None:
     conn.execute(text(f"UPDATE auth_provider SET {assign}, updated_at = now() WHERE id = :id"), {**params, "id": pid})
 
 
+def _mail_missing(rows: list[ProviderCfg]) -> bool:
+    return mail_required(rows) and not any(x.type == "email" and x.enabled for x in rows)
+
+
 @router.get("")
 def list_providers(p: CurrentPrincipal) -> dict:
     with tx(p.member_id) as conn:
         _admin(conn, p)
         rows = load_providers(conn)
     return {"providers": [provider_out(x) for x in rows], "smtp": bool(settings.smtp_host),
+            "email_required": mail_required(rows),
             "templates": {k: {kk: vv for kk, vv in v.items() if kk != "hint"} for k, v in TEMPLATES.items()},
             "public_url": settings.public_url}
 
@@ -192,12 +198,18 @@ def update_provider(pid: str, body: ProviderIn, p: CurrentPrincipal) -> dict:
         if r.type == "email" and (body.issuer or body.client_id or body.client_secret):
             raise Problem(422, "invalid_input", "Der Weg per Mail hat keinen Anbieter")
         before = _snapshot(conn, pid)
+        was_missing = _mail_missing(load_providers(conn))
         cols = _columns(body, dict(r.settings or {}))
         if cols:
             _write(conn, pid, cols)
         after = _snapshot(conn, pid)
-        if not any(x.enabled and x.available for x in load_providers(conn)) and before and before["enabled"]:
+        rows = load_providers(conn)
+        if not any(x.enabled and x.available for x in rows) and before and before["enabled"]:
             raise Problem(409, "last_method", "Mindestens ein Anmeldeweg muss aktiv bleiben")
+        # Nur der Wechsel in diesen Zustand: Wer ihn von früher hat, kann die Wege weiter bearbeiten
+        if _mail_missing(rows) and not was_missing:
+            raise Problem(409, "email_required",
+                          "Mit Google oder Microsoft muss auch der Link per Mail aktiv sein")
         audit.write(conn, p.member_id, "auth_provider.update", "auth_provider", None, before=before, after=after,
                     note=pid)
         out = _full(conn, pid)

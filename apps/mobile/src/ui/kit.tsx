@@ -896,12 +896,15 @@ export function SwitchRow({
   help,
   value,
   onChange,
+  disabled,
   testID,
 }: {
   label: string;
   help?: string;
   value: boolean;
   onChange: (v: boolean) => void;
+  /** Gesperrt; `help` nennt den Grund. */
+  disabled?: boolean;
   testID?: string;
 }) {
   const t = useTheme();
@@ -916,6 +919,7 @@ export function SwitchRow({
         testID={testID}
         accessibilityLabel={label}
         value={value}
+        disabled={disabled}
         onValueChange={onChange}
         // „Minimalistisch“: an in Textfarbe statt in der Vereinsfarbe
         trackColor={{ true: calm ? t.text : t.primary, false: t.border }}

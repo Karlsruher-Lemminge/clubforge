@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 type Config = {
   name: string;
   ios: { infoPlist: Record<string, string>; config: { usesNonExemptEncryption: boolean }; privacyManifests: { NSPrivacyAccessedAPITypes: { NSPrivacyAccessedAPIType: string }[] } };
+  plugins: (string | [string, { ios?: { usePrecompiledModules?: boolean } }])[];
   locales: Record<string, { ios: Record<string, string> }>;
 };
 // als Pfad, nicht als fester Import: core soll die Typen von Expo nicht mitprüfen
@@ -26,6 +27,12 @@ describe('app.config', () => {
     await expect(build({ CF_STORE_BUILD: '1' })).rejects.toThrow(/PRIVACY_URL.*SUPPORT_URL.*TERMS_URL/);
     await expect(build({ CF_STORE_BUILD: '1', ...LINKS, EXPO_PUBLIC_TERMS_URL: 'http://example.org/b' })).rejects.toThrow(/: EXPO_PUBLIC_TERMS_URL fehlt/);
     await expect(build({ CF_STORE_BUILD: '1', ...LINKS })).resolves.toBeTruthy();
+  });
+
+  it('nimmt im Store-Build keine vorgebauten Expo-Module (ohne Privacy Manifests)', async () => {
+    const props = (c: Config) => c.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-build-properties')![1] as { ios?: { usePrecompiledModules?: boolean } };
+    expect(props(await build({ CF_STORE_BUILD: '1', ...LINKS })).ios?.usePrecompiledModules).toBe(false);
+    expect(props(await build({})).ios).toBeUndefined();
   });
 
   it('baut ohne CF_STORE_BUILD auch ohne Adressen', async () => {
