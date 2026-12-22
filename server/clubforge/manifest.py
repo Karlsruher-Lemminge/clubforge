@@ -9,7 +9,7 @@ import json
 
 from fastapi import APIRouter, Request, Response
 
-from . import club_config, club_font, login_broker
+from . import club_config, club_font, login_broker, push_gateway
 from .config import SERVER_VERSION, Club, Settings, settings
 from .login_broker import AUTH_MIN_APP_VERSION
 
@@ -50,9 +50,10 @@ def _version_max(a: str, b: str) -> str:
     return a if key(a) >= key(b) else b
 
 
-def build_manifest(s: Settings, methods: list[dict], cfg: dict | None = None) -> dict:
-    """Reine Funktion aus Konfiguration, Vereinskonfiguration (`club_config.load`) und Anmeldewegen
-    (`login_broker.methods`, SPEC-anmeldung § 5)."""
+def build_manifest(s: Settings, methods: list[dict], cfg: dict | None = None,
+                   push_transports: list[str] | None = None) -> dict:
+    """Reine Funktion aus Konfiguration, Vereinskonfiguration (`club_config.load`), Anmeldewegen
+    (`login_broker.methods`, SPEC-anmeldung § 5) und den Transporten des Push-Gateways (`push_gateway.py`)."""
     cfg = cfg or {}
     b = cfg.get("brand") or {}
     c = s.club
@@ -103,6 +104,8 @@ def build_manifest(s: Settings, methods: list[dict], cfg: dict | None = None) ->
         "endpoints": {"api": f"{s.public_url.rstrip('/')}/api/v1", "sync": s.sync_url.rstrip("/"),
                       # Push-Gateway der Desktop-App (SPEC-desktop § 2.3); ohne Eintrag gibt es dort keine Mitteilungen
                       **({"push_gateway": s.push_gateway} if s.push_gateway else {})},
+        # Handys, die das Gateway erreicht (`apns`, `fcm`); die App blendet Mitteilungen sonst aus
+        **({"push_gateway_transports": push_transports or []} if s.push_gateway else {}),
         "modules": [m for m, on in club_config.modules(cfg, c).items() if on],
         # Module, die dieser Server technisch nicht anbieten kann (Anhänge ohne S3); der Admin-Bereich zeigt den Grund
         "unavailable": sorted(club_config.unavailable(s)),
@@ -142,7 +145,8 @@ def _maps(s: Settings) -> dict | bool:
 
 @router.get("/.well-known/clubforge.json", include_in_schema=False)
 def well_known(request: Request) -> Response:
-    m = build_manifest(settings, login_broker.methods(), club_config.cached())
+    m = build_manifest(settings, login_broker.methods(), club_config.cached(),
+                       push_gateway.poller.transports())
     body = json.dumps(m, ensure_ascii=False, separators=(",", ":")).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:32] + '"'
     headers = {"ETag": etag, "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*"}

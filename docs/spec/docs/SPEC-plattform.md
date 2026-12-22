@@ -314,7 +314,7 @@ Weil es **eine** App gibt, braucht das Projekt wenige zentrale Dienste. Betreibe
 - APNs über HTTP/2 mit Token-Authentifizierung (`.p8`-Schlüssel), FCM über die HTTP-v1-API mit Dienstkonto.
 - Speicher: SQLite oder Postgres (nur Endpunkt-ID → Gerätetoken, Plattform, Instanz-Schlüssel).
 
-**Stand (Oktober 2026)**: Das Gateway gibt es als `clubforge.pushgw` im gemeinsamen Image (nicht unter `services/push-gateway`, [ADR 0002](../../adr/0002-desktop-tauri.md)). Es stellt bisher nur über den Transport `ws` zu, eine WebSocket-Verbindung der Desktop-App ([SPEC-desktop](SPEC-desktop.md) § 3); APNs und FCM folgen mit den Store-Apps.
+**Stand (Dezember 2026)**: Das Gateway gibt es als `clubforge.pushgw` im gemeinsamen Image (nicht unter `services/push-gateway`, [ADR 0002](../../adr/0002-desktop-tauri.md)). Es stellt über `ws` (Desktop-App), APNs und FCM zu ([SPEC-desktop](SPEC-desktop.md) § 3). APNs und FCM sind gegen nachgebaute Server geprüft, nicht mit echten Konten ([Betrieb](../../betrieb/push-gateway.md)).
 
 **Betrieb und Kosten**:
 
