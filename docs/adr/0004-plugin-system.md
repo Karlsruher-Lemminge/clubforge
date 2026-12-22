@@ -76,7 +76,7 @@ Der Desktop bleibt deshalb in Version 1 beim System-Browser.
 | § 7.1 „im Manifest genannte Hosts“ ohne Feld | `connect_hosts` | |
 | `visible_to` mit Gruppen | im Manifest nur Plugin-Rollen, Gruppen bei der Installation | Gruppen-IDs gibt es je Verein |
 | Rechte für Bots nicht benannt | `events:write`, `news:write`, `chat:write`, `chat:mentions`, `groups:read` | |
-| – | reservierte IDs `open`, `api`, `admin`, `clubforge`, `ui` | `/plugins/open` ist eine Seite der App |
+| – | reservierte IDs `open`, `return`, `api`, `admin`, `clubforge`, `ui` | `/plugins/open` ist eine Seite der App |
 | – | ein Rahmen bekommt genau ein Dokument; lädt er ein zweites, schließt die Brücke | sonst erbte eine weitergeleitete Seite den Zugang |
 | § 7.1 Stile „nur aus dem Paket“ | dazu `style-src 'unsafe-inline'` | gängige Bibliotheken setzen Stile am Element; Skripte bleiben streng |
 

@@ -30,7 +30,7 @@ from .scopes import SCOPES, WEBHOOKS
 MAX_BYTES = 262_144
 FILENAME = "clubforge-plugin.json"
 # Liegen unter `/plugins/` oder gehören clubforge selbst; ein Plugin dieses Namens verdeckte sie
-RESERVED_IDS = frozenset({"open", "api", "admin", "clubforge", "ui"})
+RESERVED_IDS = frozenset({"open", "return", "api", "admin", "clubforge", "ui"})
 RESERVED_ROLES = frozenset({"club_admin", "author", "viewers", "editors", "plugin"})
 CLUB_ADMIN = "club_admin"  # einzige vorgegebene Rolle
 

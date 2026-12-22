@@ -64,6 +64,20 @@ _TABLE = (
                 "zu Terminen und Zusagen. Verantwortliche nur zusammen mit „Mitglieder lesen“.",
                 "Events for the club and for non-private {other} with response counts and cancellation reason, plus "
                 "webhooks about events and responses. Responsible people only together with “Read members”.")),
+    # Vorschlag nach der Freigabe des Entwurfs (Schnittstellen § 8.1): Anfangsstand für Dienste, die je Person handeln
+    Scope("commitments:read", "read",
+          Label("Lesen, wer zu- oder abgesagt hat", "Read who responded to events"),
+          Label("Aktueller Stand je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder "
+                "freigegebener {other}. Ohne private Termine und ohne Termine, deren Teilnehmerliste nur "
+                "Verantwortliche sehen.",
+                "Current response per person and event with an ID per plugin instead of the name, only for members of "
+                "the {other} you allow. Without private events and events whose participant list only the responsible "
+                "people can see."),
+          requires=("events:read",), identity=True, service=True, groups=True,
+          warning=Label("Zusammen mit „Mitglieder lesen“ oder „Den Namen der Person erfahren“ weiß das Plugin, wer "
+                        "wann wo ist.",
+                        "Together with “Read members” or “Know the person's name” the plugin knows who is where and "
+                        "when.")),
     Scope("members:read", "read",
           Label("Mitglieder lesen", "Read members"),
           Label("Namen und Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; dazu die Mitglieds-ID.",

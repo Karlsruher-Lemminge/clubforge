@@ -66,6 +66,7 @@ BAD = [
     # Form
     ("auslagen", "id", "Auslagen", "/id"),
     ("auslagen", "id", "open", "/id"),
+    ("auslagen", "id", "return", "/id"),
     ("auslagen", "id", None, "/id"),
     ("auslagen", "manifest", 2, "/manifest"),
     ("auslagen", "version", "1.0", "/version"),
@@ -103,6 +104,8 @@ BAD = [
     ("auslagen", "pages/0/kind", "webview", "/pages/0"),
     ("wettkampfkalender", "settings/0/options", None, "/settings/0/options"),
     # Web-Paket
+    ("trainingsstatistik", "scopes/2", "commitments:read", "/scopes/2"),
+    ("wettkampfkalender", "scopes", ["commitments:read"], "/scopes/0"),
     ("trainingsstatistik", "stats", None, "/stats"),
     ("trainingsstatistik", "stats/visible_to", ["kasse"], "/stats/visible_to/0"),
     ("kummerkasten", "connect_hosts", ["*.example.org"], "/connect_hosts/0"),

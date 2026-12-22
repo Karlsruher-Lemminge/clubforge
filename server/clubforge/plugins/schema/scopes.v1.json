@@ -21,6 +21,30 @@
       "in_manifest": true
     },
     {
+      "key": "commitments:read",
+      "kind": "read",
+      "label": {
+        "de": "Lesen, wer zu- oder abgesagt hat",
+        "en": "Read who responded to events"
+      },
+      "allows": {
+        "de": "Aktueller Stand je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder freigegebener {other}. Ohne private Termine und ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen.",
+        "en": "Current response per person and event with an ID per plugin instead of the name, only for members of the {other} you allow. Without private events and events whose participant list only the responsible people can see."
+      },
+      "requires": [
+        "events:read"
+      ],
+      "identity": true,
+      "service": true,
+      "module": null,
+      "groups": true,
+      "warning": {
+        "de": "Zusammen mit „Mitglieder lesen“ oder „Den Namen der Person erfahren“ weiß das Plugin, wer wann wo ist.",
+        "en": "Together with “Read members” or “Know the person's name” the plugin knows who is where and when."
+      },
+      "in_manifest": true
+    },
+    {
       "key": "members:read",
       "kind": "read",
       "label": {
