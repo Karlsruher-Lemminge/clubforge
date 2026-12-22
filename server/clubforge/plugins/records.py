@@ -17,8 +17,8 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Response
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Path, Query, Response
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
@@ -104,11 +104,31 @@ def _find(conn: Connection, who: Who, collection: str, id_: UUID) -> Record | No
     return None if r is None else _record(r)
 
 
+def _missing() -> Problem:
+    return Problem(404, "not_found", "Datensatz nicht gefunden")
+
+
 def get(conn: Connection, who: Who, collection: str, id_: UUID) -> Record:
     r = _find(conn, who, collection, id_)
     if r is None:
-        raise Problem(404, "not_found", "Datensatz nicht gefunden")
+        raise _missing()
     return r
+
+
+def _own(conn: Connection, who: Who, id_: UUID) -> Record | None:
+    """Selbst angelegter Datensatz, auch ohne Leserecht"""
+    r = conn.execute(text("SELECT CAST(:i AS uuid) AS id, r.* FROM cf_plugin_own_record(:p, :i) r"),
+                     {"p": who.plugin.id, "i": id_}).one_or_none()
+    return None if r is None else _record(r)
+
+
+def _to_change(conn: Connection, who: Who, collection: str, id_: UUID) -> Record | None:
+    """Mit `sync` darf der Dienst nie lesen (nur `viewers`), seine eigenen Datensätze aber ersetzen und löschen. Ohne
+    `sync` geht das nicht: Die RLS von `plugin_record` lässt nur ändern, was man auch lesen darf."""
+    r = _find(conn, who, collection, id_)
+    if r is None and _collection(who, collection).sync:
+        r = _own(conn, who, id_)
+    return r if r is not None and r.collection == collection else None
 
 
 def _may(conn: Connection, who: Who, collection: str, right: str, owner: Owner, author: UUID | None) -> bool:
@@ -253,11 +273,11 @@ def _check_conduct(conn: Connection, who: Who, c: Collection, owner: Owner) -> N
 def put(conn: Connection, u: Who, collection: str, owner: Owner, data: dict, *, id: UUID | None = None,  # noqa: A002
         version: int | None = None) -> Record:
     """Anlegen (`version` leer und die `id` neu oder leer) oder ersetzen. Alle Personen als Mitglieds-IDs."""
-    old = _find(conn, u, collection, id) if id is not None else None
+    old = _to_change(conn, u, collection, id) if id is not None else None
     if old is not None:
         return update(conn, u, collection, id, data, owner=owner, version=version)
     if version is not None:
-        raise Problem(404, "not_found", "Datensatz nicht gefunden")
+        raise _missing()
     return create(conn, u, collection, owner, data, id=id)[0]
 
 
@@ -278,10 +298,8 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
         raise _invalid_owner()
     _lock(conn, who)
     id = id or uuid7()  # noqa: A001
-    mine = conn.execute(text("SELECT CAST(:i AS uuid) AS id, r.* FROM cf_plugin_own_record(:p, :i) r"),
-                        {"p": who.plugin.id, "i": id}).one_or_none()
-    if mine is not None:
-        r = _record(mine)
+    r = _own(conn, who, id)
+    if r is not None:
         if (r.collection, r.owner, r.data) != (collection, owner, data):
             raise _taken()
         return r, False
@@ -316,7 +334,9 @@ def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *
            version: int | None = None) -> Record:
     c = _collection(who, collection)
     _lock(conn, who)
-    old = get(conn, who, collection, id_)
+    old = _to_change(conn, who, collection, id_)
+    if old is None:
+        raise _missing()
     if owner is not None and owner != old.owner:
         raise _invalid_owner()
     if not _may(conn, who, collection, "write", old.owner, old.author):
@@ -341,7 +361,9 @@ def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *
 def delete(conn: Connection, who: Who, collection: str, id_: UUID, *, version: int | None = None) -> None:
     c = _collection(who, collection)
     _lock(conn, who)
-    old = get(conn, who, collection, id_)
+    old = _to_change(conn, who, collection, id_)
+    if old is None:
+        raise _missing()
     if not _may(conn, who, collection, "write", old.owner, old.author):
         raise _forbidden()
     if version is not None and version != old.version:
@@ -360,7 +382,7 @@ def _submit(conn: Connection, who: Who, collection: str, id_: UUID, owner: Owner
     if out == "forbidden":
         raise _forbidden()
     if out == "not_found":
-        raise Problem(404, "not_found", "Datensatz nicht gefunden")
+        raise _missing()
     if out == "version":
         raise _stale()
     return out
@@ -457,9 +479,19 @@ def incoming(conn: Connection, who: Who, collection: str, data: dict, ids: Ids) 
 
 router = APIRouter(prefix="/api/v1/plugins/{slug}/records/{collection}")
 
-IdsQuery = Annotated[Ids, Query(description="`member`: Mitglieds-IDs für die Blöcke der App; sonst Kennungen")]
+def _canonical(v: object) -> object:
+    """Nur die übliche Schreibweise, keine `urn:`-, `{…}`- oder verkürzte Form"""
+    if isinstance(v, str) and not UUIDS.fullmatch(v):
+        raise ValueError("Ungültige Adresse")
+    return v
+
+
+CollectionId = Annotated[str, Path(pattern=r"^[a-z][a-z0-9_-]{0,39}$")]
+RecordId = Annotated[UUID, BeforeValidator(_canonical)]
+# Kein anderer Wert: Ohne den Parameter gelten Kennungen
+IdsQuery = Annotated[Literal["member"] | None, Query(description="Mitglieds-IDs statt Kennungen, nur für die App")]
 Limit = Annotated[int, Query(ge=1, le=200)]
-Cursor = Annotated[str | None, Query(max_length=200)]
+Cursor = Annotated[str | None, Query(max_length=200, pattern=r"^[A-Za-z0-9_-]+$")]
 Version = Annotated[int | None, Query(ge=1, le=2**31 - 1)]
 
 
@@ -479,9 +511,12 @@ class RecordChange(BaseModel):
     version: Annotated[int, Field(ge=1, le=2**31 - 1)] | None = None
 
 
-def _allow(u: PluginUser, ids: Ids) -> None:
-    if ids == "member" and u.via != "app":
+def _names(u: PluginUser, ids: str | None) -> Ids:
+    if ids is None:
+        return "subject"
+    if u.via != "app":
         raise Problem(403, "forbidden", "Eine Plugin-Seite sieht Personen nur als Kennung")
+    return "member"
 
 
 def _filter(conn: Connection, who: Who, owner_type: OwnerType | None, owner_id: UUID | None, ids: Ids) -> Owner | None:
@@ -503,46 +538,46 @@ def page(conn: Connection, who: Who, collection: str, ids: Ids, owner_type: Owne
 
 
 @router.get("")
-def list_endpoint(collection: str, u: CurrentPluginUser, ids: IdsQuery = "subject",
+def list_endpoint(collection: CollectionId, u: CurrentPluginUser, ids: IdsQuery = None,
                   owner_type: OwnerType | None = None, owner_id: UUID | None = None, mine: bool = False,
                   cursor: Cursor = None, limit: Limit = 50) -> dict:
-    _allow(u, ids)
+    names = _names(u, ids)
     with plugin_tx(u) as conn:
-        return page(conn, u, collection, ids, owner_type, owner_id, mine, cursor, limit)
+        return page(conn, u, collection, names, owner_type, owner_id, mine, cursor, limit)
 
 
 @router.post("", status_code=201)
-def create_endpoint(collection: str, body: RecordNew, u: CurrentPluginUser, response: Response,
-                    ids: IdsQuery = "subject") -> dict:
-    _allow(u, ids)
+def create_endpoint(collection: CollectionId, body: RecordNew, u: CurrentPluginUser, response: Response,
+                    ids: IdsQuery = None) -> dict:
+    names = _names(u, ids)
     with plugin_tx(u) as conn:
-        r, new = create(conn, u, collection, incoming_owner(conn, u, body.owner, ids),
-                        incoming(conn, u, collection, body.data, ids), id=body.id)
+        r, new = create(conn, u, collection, incoming_owner(conn, u, body.owner, names),
+                        incoming(conn, u, collection, body.data, names), id=body.id)
         if not new:
             response.status_code = 200
-        return outgoing(conn, u, [r], ids)[0]
+        return outgoing(conn, u, [r], names)[0]
 
 
 @router.get("/{id_}")
-def get_endpoint(collection: str, id_: UUID, u: CurrentPluginUser, ids: IdsQuery = "subject") -> dict:
-    _allow(u, ids)
+def get_endpoint(collection: CollectionId, id_: RecordId, u: CurrentPluginUser, ids: IdsQuery = None) -> dict:
+    names = _names(u, ids)
     with plugin_tx(u) as conn:
-        return outgoing(conn, u, [get(conn, u, collection, id_)], ids)[0]
+        return outgoing(conn, u, [get(conn, u, collection, id_)], names)[0]
 
 
 @router.put("/{id_}")
-def put_endpoint(collection: str, id_: UUID, body: RecordChange, u: CurrentPluginUser,
-                 ids: IdsQuery = "subject") -> dict:
-    _allow(u, ids)
+def put_endpoint(collection: CollectionId, id_: RecordId, body: RecordChange, u: CurrentPluginUser,
+                 ids: IdsQuery = None) -> dict:
+    names = _names(u, ids)
     with plugin_tx(u) as conn:
-        owner = incoming_owner(conn, u, body.owner, ids) if body.owner else None
-        r = update(conn, u, collection, id_, incoming(conn, u, collection, body.data, ids), owner=owner,
+        owner = incoming_owner(conn, u, body.owner, names) if body.owner else None
+        r = update(conn, u, collection, id_, incoming(conn, u, collection, body.data, names), owner=owner,
                    version=body.version)
-        return outgoing(conn, u, [r], ids)[0]
+        return outgoing(conn, u, [r], names)[0]
 
 
 @router.delete("/{id_}")
-def delete_endpoint(collection: str, id_: UUID, u: CurrentPluginUser, version: Version = None) -> dict:
+def delete_endpoint(collection: CollectionId, id_: RecordId, u: CurrentPluginUser, version: Version = None) -> dict:
     with plugin_tx(u) as conn:
         delete(conn, u, collection, id_, version=version)
     return {}
@@ -555,7 +590,7 @@ def service_put(conn: Connection, who: Service, collection: str, id_: UUID, body
     """Ersetzen oder unter dieser `id` anlegen; dann gehört `owner` dazu."""
     data = incoming(conn, who, collection, body.data, "subject")
     owner = incoming_owner(conn, who, body.owner, "subject") if body.owner else None
-    if owner is None or _find(conn, who, collection, id_) is not None:
+    if owner is None:
         r = update(conn, who, collection, id_, data, owner=owner, version=body.version)
     else:
         r = put(conn, who, collection, owner, data, id=id_, version=body.version)

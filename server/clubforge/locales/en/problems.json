@@ -451,6 +451,7 @@
   "Hier fehlt eine UUIDv7": "A UUIDv7 is missing here",
   "Eine genannte Person gibt es nicht": "One of the people named does not exist",
   "Eine Plugin-Seite sieht Personen nur als Kennung": "A plugin page only sees people as IDs",
+  "Ein Dienst sieht Personen nur als Kennung": "A service only sees people as IDs",
   "Diese Sammlung nimmt nur online etwas an": "This collection only accepts entries online",
   "Für eine Sammlung gibt es /plugin/records": "Use /plugin/records for a collection"
 }

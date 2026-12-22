@@ -59,6 +59,7 @@ from .errors import Problem, problem_handler, say, say_group
 from .ids import stable, uuid7
 from .outbox import emit
 from .plugins import records, registry
+from .plugins.records import CollectionId, RecordId
 from .terms import fmt
 
 TOKEN_PREFIX = "cfi_"
@@ -502,6 +503,14 @@ def list_records(namespace: str, i: CurrentIntegration, type_: Annotated[str | N
 # ---- Sammlungen des eigenen Plugins (plugins/records.py)
 
 
+def _only_subjects(ids: Annotated[str | None, Query(include_in_schema=False)] = None) -> None:
+    if ids is not None:
+        raise Problem(403, "forbidden", "Ein Dienst sieht Personen nur als Kennung")
+
+
+SUBJECTS = [Depends(_only_subjects)]
+
+
 @contextmanager
 def _service(i: Integration) -> Iterator[tuple[Connection, records.Service]]:
     with itx(i) as conn:
@@ -511,30 +520,39 @@ def _service(i: Integration) -> Iterator[tuple[Connection, records.Service]]:
         yield conn, records.Service(plugin)
 
 
-@api.get("/plugin/records/{collection}", summary="Datensätze einer Sammlung, neueste zuerst (`plugin` in `read`)")
-def service_records(collection: str, i: CurrentIntegration, owner_type: records.OwnerType | None = None,
+@api.get("/plugin/records/{collection}",
+         summary="Datensätze einer Sammlung, neueste zuerst (`plugin` in `read`)",
+         dependencies=SUBJECTS)
+def service_records(collection: CollectionId, i: CurrentIntegration, owner_type: records.OwnerType | None = None,
                     owner_id: UUID | None = None, cursor: records.Cursor = None, limit: records.Limit = 50) -> dict:
     """Personen stehen immer als Kennung da."""
     with _service(i) as (conn, who):
         return records.page(conn, who, collection, "subject", owner_type, owner_id, False, cursor, limit)
 
 
-@api.get("/plugin/records/{collection}/{id_}", summary="Ein Datensatz (`plugin` in `read`)")
-def service_record(collection: str, id_: UUID, i: CurrentIntegration) -> dict:
+@api.get("/plugin/records/{collection}/{id_}",
+         summary="Ein Datensatz (`plugin` in `read`)",
+         dependencies=SUBJECTS)
+def service_record(collection: CollectionId, id_: RecordId, i: CurrentIntegration) -> dict:
     with _service(i) as (conn, who):
         return records.outgoing(conn, who, [records.get(conn, who, collection, id_)], "subject")[0]
 
 
 @api.put("/plugin/records/{collection}/{id_}",
-         summary="Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`)")
-def service_put_record(collection: str, id_: UUID, body: records.RecordChange, i: CurrentIntegration) -> dict:
+         summary="Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`)",
+         dependencies=SUBJECTS)
+def service_put_record(collection: CollectionId, id_: RecordId, body: records.RecordChange,
+                       i: CurrentIntegration) -> dict:
     """`version` nur beim Ersetzen: Ist der Datensatz inzwischen neuer, antwortet clubforge mit 409."""
     with _service(i) as (conn, who):
         return records.service_put(conn, who, collection, id_, body, i.label)
 
 
-@api.delete("/plugin/records/{collection}/{id_}", summary="Datensatz löschen (`plugin` in `write`)")
-def service_delete_record(collection: str, id_: UUID, i: CurrentIntegration, version: records.Version = None) -> dict:
+@api.delete("/plugin/records/{collection}/{id_}",
+         summary="Datensatz löschen (`plugin` in `write`)",
+         dependencies=SUBJECTS)
+def service_delete_record(collection: CollectionId, id_: RecordId, i: CurrentIntegration,
+                          version: records.Version = None) -> dict:
     with _service(i) as (conn, who):
         records.service_delete(conn, who, collection, id_, version, i.label)
     return {}

@@ -290,6 +290,23 @@ Felder der Antworten sind die der Brücke (`Result<M>`), Namen in snake_case. De
 Statt der Mitglieds-ID steht überall die Kennung des Plugins (`subject`, in der Statistik `stats_subject`); einzige Ausnahme ist `member_id` im Plugin-Token mit dem Recht `members:read`. Codes der API übersetzt der Handler in `ERROR_CODES`; unbekannte
 werden `rejected` mit `details.problem`.
 
+### Datensätze: Regeln des Servers (1c, nachgetragen)
+
+- **`ids=member`** gibt Mitglieds-IDs statt Kennungen, in Antworten, Rumpf und `owner_id`. Nur für die Anmeldung der App selbst und nur mit genau diesem Wert
+  (sonst `422`); Plugin-Sitzung und Dienst bekommen `403`, ein Token eines Plugins gilt an diesen Endpunkten nicht. Die Brücke setzt ihn nie. Sammlung, `id` und
+  `cursor` prüft der Server gegen feste Muster.
+- **Freigegebene Gruppen:** `cf_plugin_groups(plugin)` liefert `NULL` (alle), solange kein erteiltes Recht eine Freigabe verlangt (`groups=True` in `scopes.py`), sonst die
+  freigegebenen, nicht privaten. An anderen Gruppen und Terminen nur für solche gibt es keine Datensätze, vorhandene sind ausgeblendet. Verein, Termine des ganzen Vereins
+  und Personen gehen immer. `GET /plugins` nennt dasselbe als `group_ids` (1a). Gemeinsame Fälle: `server/tests/plugin_records/owners.json`.
+- **`collections[].write`** ist `cf_plugin_may(plugin, sammlung, 'write', besitzerart, NULL, cf_member())`: ob die Person irgendwo schreiben dürfte. Gemeinsame Fälle:
+  `server/tests/plugin_records/rights.json`.
+- **Schreibsperre und Verhaltensregeln** gelten, wenn Mitglieder allgemein oder Gruppen den Datensatz sehen (`viewers`, außer an einer Person). Sehen ihn nur Rollen, darf
+  auch eine gesperrte Person einreichen. App-Gesperrte nie.
+- **Ohne Leserecht** kann man anlegen. Ersetzen und löschen geht dann nur bei `sync: true` und nur Eigenes.
+- Fehler: `404 collection_not_found|not_found`, `403 forbidden|muted|rules_not_accepted`, `409 record_id_taken|version_conflict`,
+  `422 invalid_record` (mit `issues`)`|unknown_person|invalid_owner|quota_exceeded|invalid_cursor`; `ext.submit` dazu `422 online_only`.
+- **Dienst:** `/integration/ext/…` nimmt Namen von Sammlungen nicht an (`422 use_records`).
+
 ### Dienste, `/api/v1/integration`
 
 | Endpunkt | Recht | Strang |

@@ -3,6 +3,7 @@ der Datenbank prüft test_plugin_records_db.py."""
 
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID, uuid4
 
 import pytest
@@ -126,6 +127,16 @@ def test_wiederholen_ist_gefahrlos_und_verraet_nichts(client, owner, slug, plugi
     n = one(owner, """SELECT count(*) FROM domain_event WHERE type = 'ExtensionSubmitted'
                       AND payload->>'record_id' = :i""", i=body["id"])[0]
     assert n == 1
+
+
+def test_gleichzeitige_wiederholung(client, slug, plugin):  # noqa: F811
+    """Browser wiederholen einen POST nach einem Abriss selbst, auch während der erste noch läuft."""
+    for name, own in (("beleg", ME), ("notiz", CLUB)):
+        body = {"id": str(uuid7()), "owner": own, "data": {"text": "x"}}
+        with ThreadPoolExecutor(6) as pool:
+            got = list(pool.map(lambda _: call(client, MIA, "POST", slug, name, json=body), range(6)))  # noqa: B023
+        assert sorted(r.status_code for r in got) == [200] * 5 + [201], [r.text for r in got]
+        assert len({r.text for r in got}) == 1
 
 
 def test_besitzer(client, slug, plugin):  # noqa: F811
@@ -264,6 +275,22 @@ def test_app_sieht_mitglieder_das_plugin_kennungen(client, owner, slug, plugin, 
                         json={"owner": ME, "data": {}})) == (403, "forbidden")
 
 
+def test_ids_member_laesst_sich_nicht_einschleusen(client, slug, plugin):  # noqa: F811
+    """Sammlung, ID und Cursor kommen über die Brücke vom Plugin; mehr als ihr Muster geht nicht durch."""
+    r = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {}}), 201)
+    for path in ("beleg%3Fids=member", "beleg%3fids%3dmember", "beleg%26ids=member", "Beleg", "beleg%0A", "..%2Fbeleg",
+                 f"beleg/{r['id']}%3Fids=member", f"beleg/%7B{r['id']}%7D", f"beleg/{r['id'].replace('-', '')}"):
+        x = call(client, MIA, "GET", slug, path)
+        assert x.status_code in (404, 422) and str(MIA) not in x.text, (path, x.text)
+    for params in ({"cursor": "a&ids=member"}, {"cursor": "a?"}, {"ids": "Member"}, {"ids": "subject"}, {"ids": ""}):
+        assert problem(call(client, MIA, "GET", slug, "beleg", params=params)) == (422, "invalid_input"), params
+    for path in ("beleg", f"beleg/{r['id']}"):
+        x = api(client, plugin[2], "GET", f"/plugin/records/{path}", params={"ids": "member"})
+        assert problem(x) == (403, "forbidden")
+        # ein Diensttoken gilt an den Endpunkten der App gar nicht
+        assert call(client, plugin[2], "GET", slug, path, params={"ids": "member"}).status_code == 401
+
+
 def test_ausgetretene_bleiben_im_alten_datensatz(client, owner, slug, plugin):  # noqa: F811
     m = make_member(owner, "plugin-alt")
     r = ok(call(client, MIA, "POST", slug, "beleg", params={"ids": "member"},
@@ -313,15 +340,21 @@ def test_kein_leseweg_des_plugins_verraet_mitglieds_ids(client, owner, slug, plu
                       VALUES (:i, :a, :u, :s, :t)""", i=sid, a=aid, u=f"http://127.0.0.1:{receiver.port}/s/200/x",
             s=integrations.webhooks.encrypt("x"), t=["ExtensionSubmitted", "ExtensionAction"])
     card_id = UUID(seen["karte"].json()["id"])
-    for r in rows:
-        enqueue(owner, fake_event("ExtensionSubmitted", UUID(r["id"]), {
-            "plugin_id": str(pid), "collection": r["collection"], "record_id": r["id"], "author": str(MIA)}))
-    enqueue(owner, fake_event("ExtensionAction", card_id, {
+    events = [fake_event("ExtensionSubmitted", UUID(r["id"]), {
+        "plugin_id": str(pid), "collection": r["collection"], "record_id": r["id"], "author": str(MIA)}) for r in rows]
+    events.append(fake_event("ExtensionAction", card_id, {
         "account_id": str(aid), "namespace": slug, "type": "karte", "key": "k", "owner_type": "member",
         "owner_id": str(MIA), "action": "los", "member_id": str(MIA)}))
-    sent = deliveries(owner, sid)
+    for e in events:
+        enqueue(owner, e)
+
+    def ours() -> list:  # ohne die echten Ereignisse von oben, die der Worker nachträgt
+        by_event = {d.event_id: d for d in deliveries(owner, sid)}
+        return [by_event[e.id] for e in events]
+
+    sent = ours()
     assert go(receiver, *[d.id for d in sent]) == 3
-    assert [d.status for d in deliveries(owner, sid)] == ["sent"] * 3
+    assert [d.status for d in ours()] == ["sent"] * 3
     data = [d.payload["data"] for d in sent]
     # die Notiz liest der Dienst nicht, also erfährt er auch nicht, von wem sie ist
     assert data[0] == {"record_id": rows[0]["id"], "collection": "beleg", "person": me}
@@ -367,11 +400,22 @@ def test_dienst_liest_und_schreibt_nur_mit_recht(client, owner, slug, plugin):  
     ok(api(client, token, "PUT", f"/plugin/records/notiz/{uuid7()}", json={"owner": CLUB, "data": {"text": "d"}}))
     assert ok(api(client, token, "GET", "/plugin/records/notiz"))["records"] == []
     assert [x["data"] for x in ok(call(client, OLE, "GET", slug, "notiz"))["records"]] == [{"text": "d"}]
+    # seine eigenen ersetzt und löscht er trotzdem, fremde nicht
+    note = f"/plugin/records/notiz/{uuid7()}"
+    assert ok(api(client, token, "PUT", note, json={"owner": CLUB, "data": {"text": "e"}}))["version"] == 1
+    second = {"owner": CLUB, "data": {"text": "f"}, "version": 1}
+    assert ok(api(client, token, "PUT", note, json=second))["version"] == 2
+    assert problem(api(client, token, "PUT", note, json={"data": {}, "version": 1})) == (409, "version_conflict")
+    assert ok(api(client, token, "PUT", note, json={"data": {"text": "g"}}))["version"] == 3
+    assert ok(api(client, token, "DELETE", note, params={"version": 3})) == {}
+    assert problem(api(client, token, "DELETE", note)) == (404, "not_found")
+    hers = ok(call(client, MIA, "POST", slug, "notiz", json={"owner": CLUB, "data": {"text": "h"}}), 201)["id"]
+    assert problem(api(client, token, "DELETE", f"/plugin/records/notiz/{hers}")) == (404, "not_found")
     group = {"owner": {"type": "rudel", "id": str(SCHWIMMEN)}, "data": {}}
     assert problem(api(client, token, "PUT", f"/plugin/records/liste/{uuid7()}", json=group)) == (403, "forbidden")
     n = one(owner, "SELECT count(*) FROM domain_event WHERE type = 'ExtensionSubmitted' AND payload->>'plugin_id' = :p",
             p=str(pid))[0]
-    assert n == 1  # nur, was die Person geschrieben hat
+    assert n == 2  # nur, was die Person geschrieben hat
 
 
 def test_ext_endpunkte_umgehen_die_sammlung_nicht(client, slug, plugin):  # noqa: F811
