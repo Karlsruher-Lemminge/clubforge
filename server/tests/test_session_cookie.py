@@ -79,6 +79,14 @@ def test_cookies_of_two_people_sign_in_nobody(client):
         assert client.get(TOKEN, cookies={name: raw}).json()["member_id"] == str(who)
 
 
+def test_new_sign_in_beats_an_older_foreign_cookie(client):
+    """Ein altes Cookie für die ganze Domain überlebt jede Anmeldung; es darf niemanden dauerhaft aussperren."""
+    _, ole = create_session(OLE, "web")
+    _, mia = create_session(MIA, "web")
+    r = client.get(TOKEN, cookies={SESSION_COOKIE: mia, LEGACY_SESSION_COOKIE: ole})
+    assert r.status_code == 200 and r.json()["member_id"] == str(MIA)
+
+
 def test_second_cookie_without_effect(client, owner):
     """Dieselbe Person zweimal, ein beendetes oder ein erfundenes altes Cookie: Das neue gilt weiter."""
     _, mia = create_session(MIA, "web")

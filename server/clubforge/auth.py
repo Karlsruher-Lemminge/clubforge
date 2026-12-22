@@ -154,32 +154,37 @@ def _legacy_cookies(request: Request) -> list[str]:
     return out
 
 
-def _session_owner(raw: str) -> UUID | None:
-    """Wem eine noch gültige Sitzung gehört, ohne sie zu verlängern."""
+def _live_session(raw: str) -> Principal | None:
+    """Noch gültige Sitzung hinter einem Cookie, ohne sie zu verlängern."""
     sid_s, _, secret = raw.partition(".")
     try:
         sid = UUID(sid_s)
     except ValueError:
         return None
     with tx() as conn:
-        return conn.execute(
+        member = conn.execute(
             text("""SELECT member_id FROM session WHERE id = :id AND token_hash = :h AND revoked_at IS NULL
                       AND expires_at > now() AND max_expires_at > now()"""), {"id": sid, "h": _hash(secret)}).scalar()
+    return Principal(member, sid) if member else None
 
 
 def session_cookie(request: Request) -> str | None:
     """Sitzung aus dem Cookie. Das alte zählt nur, wenn es das neue nicht gibt: auch neben einem ungültigen neuen nicht,
     sonst ließe sich über den alten Namen weiter eine Sitzung unterschieben.
 
-    Gehören beide verschiedenen Personen, zählt keines: 0.7 kennt das neue nicht und lässt es liegen. Nach einer
-    Rückkehr zu 0.7 und erneut 0.8 wäre sonst die Person von davor angemeldet statt der letzten. Die nächste Anmeldung
-    räumt beide auf (`set_session_cookie`)."""
+    Hat sich unter dem alten Namen später eine andere Person angemeldet, zählt keines: 0.7 kennt das neue nicht und
+    lässt es liegen. Nach einer Rückkehr und erneut 0.8 wäre sonst die Person von davor angemeldet, nicht die letzte.
+    Nur später (UUIDv7 der Sitzung): Ein altes Cookie, das ein Geschwister-Host für die Domain setzt, können wir nicht
+    löschen; nach der nächsten Anmeldung ist das neue jünger und gilt wieder."""
     raw = request.cookies.get(SESSION_COOKIE)
     if raw is None:
         return request.cookies.get(LEGACY_SESSION_COOKIE)
     others = [x for x in _legacy_cookies(request) if x != raw]
-    if others and (mine := _session_owner(raw)) and any(_session_owner(x) not in (None, mine) for x in others):
-        return None
+    if others and (mine := _live_session(raw)):
+        for x in others:
+            other = _live_session(x)
+            if other and other.member_id != mine.member_id and other.session_id > mine.session_id:
+                return None
     return raw
 
 
