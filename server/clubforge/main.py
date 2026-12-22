@@ -1,5 +1,6 @@
 import logging
 import re
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -33,6 +34,7 @@ from . import (
     privacy,
     profile,
     push,
+    push_gateway,
     search,
     version,
     webapp,
@@ -76,7 +78,10 @@ async def lifespan(_: FastAPI):
     files.ensure_bucket()  # Anhänge: Bucket anlegen, falls er fehlt (VaultS3); ohne S3 nichts
     if settings.maps.problem:  # Karten nur vom eigenen Server; sonst ohne Karte (Manifest `maps: false`)
         logging.getLogger("clubforge.maps").warning("Karte abgeschaltet: %s", settings.maps.problem)
+    stop = threading.Event()
+    push_gateway.start(stop)
     yield
+    stop.set()
 
 
 app = FastAPI(title="Clubforge", version=SERVER_VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json",

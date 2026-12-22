@@ -1,5 +1,5 @@
 /**
- * Profil › Geräte (F-NOT-01): Push in diesem Browser ein- und ausschalten, Geräte mit Push verwalten. Braucht eine
+ * Profil › Geräte (F-NOT-01): Push in diesem Browser bzw. dieser App ein- und ausschalten, Geräte mit Push verwalten. Braucht eine
  * Verbindung. Im Browser am Computer dazu der Hinweis, die Web-App zu installieren (Issue #8, pwa.web.ts).
  */
 import { dateLocale, fmtDay, fmtTime, MsgError } from '@clubforge/core';
@@ -7,7 +7,7 @@ import * as L from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { DESKTOP } from '../../src/config';
+import { DESKTOP, SAME_ORIGIN } from '../../src/config';
 import { DesktopSettings } from '../../src/desktop-shell';
 import { useErrorText, useI18n } from '../../src/i18n';
 import {
@@ -42,10 +42,10 @@ function shownFailure(showError: (e: unknown) => string, e: unknown): string {
   return e instanceof Error && !(e instanceof MsgError) && !('status' in e) ? e.message : showError(e);
 }
 
-function browserStatus(tr: Tr, on: boolean, denied: boolean): string {
-  if (on) return tr('profile.devices.on');
-  if (denied) return tr('profile.devices.denied');
-  return tr('profile.devices.off');
+function pushStatus(tr: Tr, on: boolean, denied: boolean): string {
+  if (on) return SAME_ORIGIN ? tr('profile.devices.on') : tr('profile.devices.app.on');
+  if (denied) return SAME_ORIGIN ? tr('profile.devices.denied') : tr('profile.devices.app.denied');
+  return SAME_ORIGIN ? tr('profile.devices.off') : tr('profile.devices.app.off');
 }
 
 export default function Devices() {
@@ -96,42 +96,50 @@ export default function Devices() {
   // Dieses Gerät zählt nur, wenn der Server es auch kennt (Browser-Abo allein reicht nicht)
   const thisOne = devices?.find((d) => d.endpoint === mine);
   const message = error == null ? null : fromPush ? shownFailure(showError, error) : showError(error);
+  // Eine App ohne Push zeigt nur die Liste der anderen Geräte, keinen Schalter, der nichts kann
+  const panel = SAME_ORIGIN || support !== 'unsupported';
   const pushable = support !== 'needs-install' && support !== 'unsupported';
   const { offer, install } = useInstallOffer();
   return (
     <DetailScreen testID="devices-page" title={tr('profile.devices.title')} back="/profil">
       <View style={{ maxWidth: 720, width: '100%', gap: 18 }}>
-        <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr('profile.devices.subtitle')}</Text>
+        <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{panel ? tr('profile.devices.subtitle') : tr('profile.devices.app.listSubtitle')}</Text>
 
-        <Panel testID="push-this-browser">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <IconTile icon={Smartphone} size={48} filled={!!thisOne} />
-            <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.lg, fontWeight: '700', color: t.text }}>
-              {DESKTOP ? tr('profile.devices.thisApp') : tr('profile.devices.thisBrowser')}
-            </Text>
-          </View>
-          {pushable ? (
-            <>
-              <Text testID="push-status" style={{ fontSize: FS.md, fontWeight: '700', lineHeight: 22, color: thisOne ? accentText(t) : denied ? t.signal : t.muted }}>
-                {browserStatus(tr, !!thisOne, denied)}
+        {panel ? (
+          <Panel testID="push-this-browser">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <IconTile icon={Smartphone} size={48} filled={!!thisOne} />
+              <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.lg, fontWeight: '700', color: t.text }}>
+                {DESKTOP ? tr('profile.devices.thisApp') : SAME_ORIGIN ? tr('profile.devices.thisBrowser') : tr('profile.devices.thisDevice')}
               </Text>
-              {thisOne ? (
-                <Button testID="push-disable" kind="secondary" style={{ minHeight: 50 }} label={tr('profile.devices.disable')} disabled={busy} onPress={() => void act(() => disablePush(auth, devices ?? []))} />
-              ) : (
-                <Button testID="push-enable" style={{ minHeight: 50 }} label={tr('profile.devices.enable')} disabled={busy || denied} onPress={() => void act(() => enablePush(auth))} />
-              )}
-            </>
-          ) : support === 'unsupported' ? (
-            <Text testID="push-unsupported" style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-              {tr('profile.devices.unsupported')}
-            </Text>
-          ) : null}
-          {message ? (
-            <Text testID="push-error" style={{ fontSize: FS.sm, color: t.danger }}>
-              {message}
-            </Text>
-          ) : null}
-        </Panel>
+            </View>
+            {pushable ? (
+              <>
+                <Text testID="push-status" style={{ fontSize: FS.md, fontWeight: '700', lineHeight: 22, color: thisOne ? accentText(t) : denied ? t.signal : t.muted }}>
+                  {pushStatus(tr, !!thisOne, denied)}
+                </Text>
+                {thisOne ? (
+                  <Button testID="push-disable" kind="secondary" style={{ minHeight: 50 }} label={SAME_ORIGIN ? tr('profile.devices.disable') : tr('profile.devices.app.disable')} disabled={busy} onPress={() => void act(() => disablePush(auth, devices ?? []))} />
+                ) : (
+                  <Button testID="push-enable" style={{ minHeight: 50 }} label={SAME_ORIGIN ? tr('profile.devices.enable') : tr('profile.devices.app.enable')} disabled={busy || denied} onPress={() => void act(() => enablePush(auth))} />
+                )}
+              </>
+            ) : support === 'unsupported' ? (
+              <Text testID="push-unsupported" style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
+                {tr('profile.devices.unsupported')}
+              </Text>
+            ) : null}
+            {message ? (
+              <Text testID="push-error" style={{ fontSize: FS.sm, color: t.danger }}>
+                {message}
+              </Text>
+            ) : null}
+          </Panel>
+        ) : message ? (
+          <Text testID="push-error" style={{ fontSize: FS.sm, color: t.danger }}>
+            {message}
+          </Text>
+        ) : null}
 
         <DesktopSettings />
 

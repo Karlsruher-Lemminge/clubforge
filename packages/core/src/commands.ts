@@ -44,6 +44,7 @@ export interface CommandPayloads {
   };
   'message.edit': { id: string; body: string; mention_ids?: string[]; mention_all?: boolean };
   'message.delete': { id: string };
+  'message.remove_preview': { id: string };
   'conversation.create_topic': { id: string; rudel_id: string; subject: string; admins_only_post?: boolean };
   'conversation.update': { conversation_id: string; subject?: string; locked?: boolean; admins_only_post?: boolean };
   'conversation.create_dm': { id: string; member_ids: string[]; subject?: string | null };
@@ -378,6 +379,14 @@ export async function deleteMessage(db: AbstractPowerSyncDatabase, me: string, i
   await db.writeTransaction(async (tx) => {
     await tx.execute("UPDATE message SET deleted_at = ?, deleted_by = ?, body = '' WHERE id = ?", [nowIso(), me, id]);
     await enqueue(tx, 'message.delete', { id }, id);
+  });
+}
+
+/** Linkvorschau der eigenen Nachricht entfernen; der Link bleibt vermerkt, damit sie beim Bearbeiten nicht wiederkommt. */
+export async function removeLinkPreview(db: AbstractPowerSyncDatabase, id: string, url: string) {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute('UPDATE message SET link_preview = ? WHERE id = ?', [JSON.stringify({ url, off: true }), id]);
+    await enqueue(tx, 'message.remove_preview', { id }, id);
   });
 }
 

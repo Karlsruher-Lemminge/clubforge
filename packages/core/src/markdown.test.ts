@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { markdownToPlain, parseInline, parseMarkdown, safeHref, webAddress } from './markdown';
+import { markdownToPlain, parseInline, parseMarkdown, safeHref, splitLinks, webAddress } from './markdown';
 
 describe('markdown-light', () => {
   it('parses bold, italic and nesting', () => {
@@ -120,5 +120,54 @@ describe('webAddress (Ort eines Termins)', () => {
         { type: 'text', text: '\nPIN: 122 839 048#' },
       ],
     });
+  });
+});
+
+describe('Webadressen im Fließtext', () => {
+  const links = (s: string) => splitLinks(s).filter((x) => x.href).map((x) => x.href);
+
+  it('findet Adressen in reinem Text und lässt den Rest unverändert', () => {
+    const s = 'Schöner formatiert hier: https://docs.example.org/document/d/1aB_c-D/edit?tab=t.0 – 2*3*4\n3. Januar';
+    expect(splitLinks(s)).toEqual([
+      { text: 'Schöner formatiert hier: ' },
+      { text: 'https://docs.example.org/document/d/1aB_c-D/edit?tab=t.0', href: 'https://docs.example.org/document/d/1aB_c-D/edit?tab=t.0' },
+      { text: ' – 2*3*4\n3. Januar' },
+    ]);
+    expect(splitLinks('ohne Link')).toEqual([{ text: 'ohne Link' }]);
+    expect(splitLinks('')).toEqual([]);
+  });
+
+  it('Satzzeichen, Anführungszeichen und Klammern', () => {
+    expect(links('Siehe https://example.org/a, https://example.org/b. Und https://example.org/c?')).toEqual(['https://example.org/a', 'https://example.org/b', 'https://example.org/c']);
+    expect(links('(siehe https://example.org/a)')).toEqual(['https://example.org/a']);
+    expect(links('https://example.org/wiki/Lauf_(Sport)')).toEqual(['https://example.org/wiki/Lauf_(Sport)']);
+    expect(links('(https://example.org/wiki/Lauf_(Sport)).')).toEqual(['https://example.org/wiki/Lauf_(Sport)']);
+    expect(links('„https://example.org/a“')).toEqual(['https://example.org/a']);
+    expect(links('<https://example.org/a>')).toEqual(['https://example.org/a']);
+    expect(links('https://example.org/a(')).toEqual(['https://example.org/a']);
+  });
+
+  it('nur http(s), „@“ gehört zur Adresse, Großschreibung vom Handy geht', () => {
+    expect(links('https://maps.example.org/@49.0,8.4,15z')).toEqual(['https://maps.example.org/@49.0,8.4,15z']);
+    expect(links('Https://example.org')).toEqual(['Https://example.org']);
+    expect(links('javascript:alert(1) www.example.org xhttps://example.org https:// https://)')).toEqual([]);
+  });
+
+  it('Markdown nutzt dieselbe Erkennung', () => {
+    const [p] = parseMarkdown('Mehr: https://example.org/wiki/Lauf_(Sport).');
+    expect(p.type === 'paragraph' && p.children[1]).toEqual({
+      type: 'link',
+      href: 'https://example.org/wiki/Lauf_(Sport)',
+      children: [{ type: 'text', text: 'https://example.org/wiki/Lauf_(Sport)' }],
+    });
+  });
+
+  it('bleibt linear', () => {
+    const t0 = performance.now();
+    for (const unit of ['http://a(', 'http://(', 'http://a)', 'http://', 'http://a.']) {
+      splitLinks(unit.repeat(10_000));
+      parseMarkdown(unit.repeat(10_000));
+    }
+    expect(performance.now() - t0).toBeLessThan(2000);
   });
 });

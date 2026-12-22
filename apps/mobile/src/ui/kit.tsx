@@ -15,7 +15,7 @@
  */
 import { avatarColor, type CommitmentStatus, contrast, DESKTOP_MIN, statusLabel, textScaleFromRootPx } from '@clubforge/core';
 import { router } from 'expo-router';
-import { Children, createContext, Fragment, isValidElement, type ReactNode, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import { Children, createContext, Fragment, isValidElement, type ReactNode, type Ref, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -113,7 +113,7 @@ export function Text({ style, ...props }: TextProps) {
   );
 }
 
-export function TextInput({ style, ...props }: TextInputProps) {
+export function TextInput({ style, ...props }: TextInputProps & { ref?: Ref<RNTextInput> }) {
   const fonts = useTextFonts();
   return <RNTextInput {...props} style={fontStyle(style as StyleProp<TextStyle>, false, fonts, props.maxFontSizeMultiplier)} />;
 }
@@ -901,12 +901,15 @@ export function SwitchRow({
   help,
   value,
   onChange,
+  disabled,
   testID,
 }: {
   label: string;
   help?: string;
   value: boolean;
   onChange: (v: boolean) => void;
+  /** Gesperrt; `help` nennt den Grund. */
+  disabled?: boolean;
   testID?: string;
 }) {
   const t = useTheme();
@@ -921,6 +924,7 @@ export function SwitchRow({
         testID={testID}
         accessibilityLabel={label}
         value={value}
+        disabled={disabled}
         onValueChange={onChange}
         // „Minimalistisch“: an in Textfarbe statt in der Vereinsfarbe
         trackColor={{ true: calm ? t.text : t.primary, false: t.border }}

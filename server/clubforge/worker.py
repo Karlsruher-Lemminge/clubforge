@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 import psycopg
 from sqlalchemy import Connection, text
 
-from . import embeddings, lifecycle, member_sync
+from . import embeddings, lifecycle, link_preview, member_sync
 from .commands import housekeeping as command_housekeeping
 from .db import engine
 from .delivery import deliver_once
@@ -55,6 +55,7 @@ MAX_ATTEMPTS = 3  # Fehlversuche je Ereignis und Consumer, danach überspringen 
 
 CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides,
                                                               "webhooks": webhooks}
+CONSUMERS["link_previews"] = link_preview.consume  # nur vormerken, den Abruf machen eigene Fäden
 CONSUMERS["gcal"] = gcal_consume  # Google-Kalender (F-CAL-02): Einzeltermine vormerken, nur wenn eingerichtet
 SLOW_CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"login_branding": login_branding}
 
@@ -312,6 +313,8 @@ def main() -> None:
     # Google-Kalender (F-CAL-02) im eigenen Faden: ein langsames oder gestörtes Google hält den Worker nicht auf
     threading.Thread(target=gcal_loop, args=(lambda: stop,), name="gcal", daemon=True).start()
     threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()
+    for i in range(link_preview.THREADS):  # wartet auf fremde Seiten
+        threading.Thread(target=link_preview.loop, args=(lambda: stop,), name=f"link-preview-{i}", daemon=True).start()
     # Vektoren der semantischen Suche (F-SRCH-02): eigener Faden, der Dienst darf langsam sein oder fehlen
     threading.Thread(target=embeddings.loop, args=(lambda: stop,), name="embeddings", daemon=True).start()
     # Abgleich mit der Mitgliederquelle in eigenem Faden: easyVerein kann dauern, Zustellung und Verteiler laufen weiter

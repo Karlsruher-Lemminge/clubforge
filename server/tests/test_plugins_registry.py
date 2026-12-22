@@ -5,6 +5,7 @@ Die Plugins entstehen hier direkt in der Datenbank; den Weg über die Verwaltung
 
 import json
 import os
+import re
 import subprocess
 import sys
 import uuid
@@ -343,7 +344,7 @@ def old_db():
                            env={**os.environ, "CF_DB_NAME": name}, capture_output=True, text=True, timeout=300)
         assert r.returncode == 0, r.stdout + r.stderr
 
-    alembic("upgrade", "0051" if _known("0051") else "0047")
+    alembic("upgrade", _before("0052"))
     e = create_engine(settings.db_url.replace(f"/{settings.db_name}", f"/{name}"))
     yield e, alembic
     e.dispose()
@@ -351,9 +352,10 @@ def old_db():
         c.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
-def _known(rev: str) -> bool:
-    """Die Koordination hängt 0052 beim Zusammenführen hinter 0051."""
-    return bool(list((Path(__file__).parents[1] / "alembic" / "versions").glob(f"{rev}_*.py")))
+def _before(rev: str) -> str:
+    """Die Koordination hängt 0052 beim Zusammenführen um; die Vorgängerin steht nur in der Datei."""
+    f = next((Path(__file__).parents[1] / "alembic" / "versions").glob(f"{rev}_*.py"))
+    return re.search(r'^down_revision = "(\w+)"', f.read_text(), re.M)[1]
 
 
 def test_vorhandene_namespaces_bekommt_wer_zuletzt_schrieb(old_db):

@@ -44,7 +44,8 @@ zeigt auf `/erweiterung/<slug>/<seite>?ziel=<id>`.
 
 Kette `0051 → 0052 → … → 0057`. Jede Nummer hat genau einen Strang. `0052` committet 1a zuerst, `0053`
 danach 1d, dann erst schreibt 1c `0054`. Jede verweist mit `down_revision` auf die vorige; wer wartet, holt den Commit mit `git merge`. Sonst hätte ein Zweig zwei Köpfe oder keine Vorgängerin.
-Das weicht bewusst von Regel 2 der Koordination ab. `0052` selbst verweist bis zum Zusammenführen auf die letzte Migration seines Zweigs.
+Das weicht bewusst von Regel 2 der Koordination ab. `0052` selbst verweist bis zum Zusammenführen auf die letzte Migration seines Zweigs. Seit dem Stand von feat/0.8 mit `0048` und
+`0058` ist das `0058`; kommen weitere Nummern hinzu, hängt die Koordination um.
 
 | Nummer | Strang | Inhalt |
 |---|---|---|

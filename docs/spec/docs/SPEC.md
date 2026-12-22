@@ -471,7 +471,7 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 - AK6: **Löschen**:
   - Eigene Nachrichten kann man löschen; Rudel-Admins können Nachrichten in ihrem Rudel löschen. Gelöscht wird nur weich: Es bleibt „Nachricht gelöscht“ stehen, Inhalt und Anhänge werden nach 30 Tagen endgültig entfernt.
   - Löschen moderierende Personen, sehen das die Autor:innen.
-- AK7: **Anhänge**: bis 10 pro Nachricht, je ≤ 20 MB.
+- AK7: **Anhänge**: bis 10 pro Nachricht, je ≤ 20 MB. Auswählen, im Web auch einfügen und hineinziehen; Bilder verkleinert die Web-App schon vor dem Hochladen.
   - Bilder werden serverseitig auf ≤ 2048 px verkleinert, als WebP gespeichert und von EXIF befreit (der Originalbild-Download bleibt optional). Mehrere Bilder erscheinen als Galerie.
   - Dateien (PDF, Office, GPX, ZIP) bekommen ein Symbol mit Name und Größe. PDFs haben eine Vorschau der ersten Seite, GPX-Dateien eine Strecken-Karte (F-EVT-11 AK8).
 - AK8: **Anpinnen**: Rudel-Admins können bis zu 5 Nachrichten pro Unterhaltung anpinnen; sie stehen unter „Infos“ und als Leiste oben.
@@ -877,7 +877,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 |---|---|---|
 | `conversation` | `id`, `kind` (`channel`/`topic`/`event`/`ride`/`dm`/`news`), `rudel_id`, `occurrence_id`, `ride_id`, `news_post_id`, `subject`, `locked`, `admins_only_post`, `message_ttl` (interval, null = aus; F-CHAT-09), `created_by`, `last_message_at`, `archived_at` | Check-Constraints je `kind`; unique (`rudel_id`) bei `channel`, unique (`occurrence_id`) bei `event` |
 | `conversation_participant` | `conversation_id`, `member_id`, `last_read_message_id`, `notify_level` (`all`/`mentions`/`mute`), `archived`, `joined_at`, `left_at` | Bei DMs ist das die Mitgliedschaft; bei Rudel-Unterhaltungen entstehen die Zeilen erst mit der Interaktion („lazy“) |
-| `message` | `id`, `conversation_id`, `author_id`, `body` (text), `reply_to_id`, `poll_id`, `edited_at`, `deleted_at`, `deleted_by`, `expires_at` (F-CHAT-09), `system_type` (für Systemnachrichten wie „Thema umbenannt“) | Index (`conversation_id`, `id`); Teilindex auf `expires_at` für den Löschjob |
+| `message` | `id`, `conversation_id`, `author_id`, `body` (text), `reply_to_id`, `poll_id`, `edited_at`, `deleted_at`, `deleted_by`, `expires_at` (F-CHAT-09), `system_type` (für Systemnachrichten wie „Thema umbenannt“), `link_preview` (JSON, Karte zum ersten Link) | Index (`conversation_id`, `id`); Teilindex auf `expires_at` für den Löschjob |
 | `message_edit` | `message_id`, `old_body`, `at` | Verlauf für Moderation |
 | `message_mention` | `message_id`, `member_id` bzw. `scope` (`rudel`/`all`) | |
 | `message_reaction` | `message_id`, `member_id`, `emoji` | PK über alle drei |
