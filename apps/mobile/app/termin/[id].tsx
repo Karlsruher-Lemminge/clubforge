@@ -55,7 +55,7 @@ import { ExtSections } from '../../src/ui/extensions';
 import { GuestList, MyGuests, PersonRow } from '../../src/ui/guests';
 import { accentText, focusRing, markInk, RADIUS, useSectionSurface, useTheme } from '../../src/ui/theme';
 
-const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+const back = () => (router.canGoBack() ? router.back() : router.replace('/kalender'));
 
 /** So viele Teilnehmende stehen ohne „Alle anzeigen“ in der Liste. */
 const PEOPLE_SHOWN = 8;

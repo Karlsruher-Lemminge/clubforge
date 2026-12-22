@@ -3,42 +3,37 @@ import { dateLocale, fmtTime } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { eventGroups, type UpcomingRow, useNowIso } from '../../data';
+import { eventGroups, type UpcomingRow } from '../../data';
+import { useCalm } from '../../display';
 import { useI18n } from '../../i18n';
-import { attendanceLabel, dayWord, pressed, StatusTag, untilText } from '../calendar/parts';
+import { attendanceLabel, dayWord, pressed, untilText } from '../calendar/parts';
 import { FAMILY, FS } from '../fonts';
 import { Check } from '../icons';
-import { GroupChips, Text } from '../kit';
+import { GroupChips, Tag, Text } from '../kit';
 import { accentText, RADIUS, useTheme } from '../theme';
 
 /**
- * Karte „Dein nächster Start“: der nächste Termin mit eigener Zusage „Dabei“, der noch nicht vorbei ist. Ohne Zusage im
- * Zeitraum der nächste sichtbare Termin, auf den ich nicht abgesagt habe („Als Nächstes“). Abgesagte Termine zählen nicht.
- * Ohne passenden Termin entfällt die Karte. Bewusst ohne Mitfahrt- und Strecken-Hinweis: die Zeile in der Liste hat sie.
+ * Karte „Dein nächster Start“ (Auswahl in `HomeScreen`). Bewusst ohne Mitfahrt- und Strecken-Hinweis: die Terminseite hat
+ * sie. „Minimalistisch“ ohne Fläche und ohne Vereinsfarbe.
  */
-export function NextStart({ rows }: { rows: UpcomingRow[] }) {
+export function NextStart({ o, nowIso }: { o: UpcomingRow; nowIso: string }) {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
-  const nowIso = useNowIso(60_000);
-  const nowMs = new Date(nowIso).getTime();
-  const live = rows.filter((o) => !o.cancelled_at && new Date(o.end_at).getTime() > nowMs);
-  const o = live.find((r) => r.my_status === 'going') ?? live.find((r) => r.my_status !== 'declined');
-  if (!o) return null;
-  const mine = o.my_status === 'going';
   const when = dayWord(tr, o.start_at, nowIso, fmtLocale);
-  const accent = accentText(t);
+  const accent = calm ? t.text : accentText(t);
   const groups = eventGroups(o);
   return (
     <Pressable
       testID="next-start"
       accessibilityRole="button"
       onPress={() => router.push(`/termin/${o.id}`)}
-      style={(s) => [styles.next, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }, ...pressed(t)(s as never)]}
+      style={(s) => [styles.next, calm ? styles.calm : { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }, ...pressed(t)(s as never)]}
     >
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
         <Text style={{ fontSize: FS.md - 1, color: t.muted, flexShrink: 1 }}>
-          {mine ? tr('calendar.home.nextStart', { when }) : tr('calendar.home.upNext', { when })}
+          {tr('calendar.home.nextStart', { when })}
         </Text>
         <Text testID="next-start-until" style={{ fontSize: FS.md - 1, fontWeight: '700', color: accent }}>
           {untilText(tr, o, nowIso)}
@@ -63,14 +58,14 @@ export function NextStart({ rows }: { rows: UpcomingRow[] }) {
         </View>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-        {mine ? (
+        {calm ? (
+          <Tag tone="chip" label={tr('calendar.home.youreIn')} />
+        ) : (
           <View style={[styles.mark, { backgroundColor: t.primary }]}>
             <Check size={14} color={t.onPrimary} strokeWidth={3} />
             <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.onPrimary }}>{tr('calendar.home.youreIn')}</Text>
           </View>
-        ) : o.my_status ? (
-          <StatusTag o={o} plain />
-        ) : null}
+        )}
         <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{attendanceLabel(tr, o)}</Text>
       </View>
     </Pressable>
@@ -78,6 +73,7 @@ export function NextStart({ rows }: { rows: UpcomingRow[] }) {
 }
 
 const styles = StyleSheet.create({
+  calm: { paddingHorizontal: 0, paddingTop: 0 },
   next: { padding: 16, paddingTop: 14, borderRadius: RADIUS, gap: 6, maxWidth: 720 },
   mark: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, paddingHorizontal: 10, borderRadius: RADIUS },
 });

@@ -15,7 +15,7 @@ import { RouteBadge } from '../occurrence-attachments';
 import { RideHint } from '../rides';
 import { accentText, useTheme } from '../theme';
 import { CalmDays } from './calm-list';
-import { attendanceLabel, MyStatus, pressed } from './parts';
+import { attendanceLabel, type CalendarOnly, MyStatus, pressed } from './parts';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -29,7 +29,7 @@ export function ListView({
   isLoading,
   week,
   focus,
-  mine,
+  only,
   calm,
   onShowAll,
 }: {
@@ -39,7 +39,7 @@ export function ListView({
   /** Tage der gewählten Woche, die auch ohne Termin dastehen */
   week: { from: string; to: string };
   focus: { key: string; n: number } | null;
-  mine: boolean;
+  only: CalendarOnly;
   calm: boolean;
   onShowAll: () => void;
 }) {
@@ -69,9 +69,9 @@ export function ListView({
   }, [focus, days, scrollTo]);
 
   if (!isLoading && days.length === 0)
-    return mine ? (
-      <View testID="calendar-mine-empty" style={{ gap: 8, alignItems: 'flex-start', maxWidth: 720 }}>
-        <EmptyState>{tr('calendar.filter.emptyMine')}</EmptyState>
+    return only !== 'all' ? (
+      <View testID={`calendar-${only}-empty`} style={{ gap: 8, alignItems: 'flex-start', maxWidth: 720 }}>
+        <EmptyState>{only === 'open' ? tr('calendar.filter.emptyOpen') : tr('calendar.filter.emptyMine')}</EmptyState>
         <Button testID="filter-show-all" kind="secondary" label={tr('calendar.filter.showAll', { events: terms.event.other })} onPress={onShowAll} />
       </View>
     ) : (
@@ -147,7 +147,7 @@ export function DaySection({
  * Zeile ohne Fläche direkt auf dem Hintergrund (Entwurf): links Beginn groß und „bis“, in der Mitte Titel, Gruppen bzw.
  * Ort und Zusagen, rechts die eigene Antwort als Marke.
  */
-function OccurrenceRow({ o }: { o: UpcomingRow }) {
+export function OccurrenceRow({ o, prefix = 'occ' }: { o: UpcomingRow; /** Kennung; „Heute“ nutzt eine eigene */ prefix?: string }) {
   const t = useTheme();
   const rides = useModule('rides');
   const { t: tr, locale } = useI18n();
@@ -158,7 +158,7 @@ function OccurrenceRow({ o }: { o: UpcomingRow }) {
   const square = HEX.test(o.color ?? '') ? (o.color as string) : t.primary;
   return (
     <Pressable
-      testID={`occ-${o.id}`}
+      testID={`${prefix}-${o.id}`}
       accessibilityRole="button"
       onPress={() => router.push(`/termin/${o.id}`)}
       style={(s) => [styles.row, { borderBottomColor: t.divider }, ...pressed(t)(s as never)]}
@@ -173,7 +173,7 @@ function OccurrenceRow({ o }: { o: UpcomingRow }) {
         <Text style={{ fontSize: FS.lg, fontWeight: '700', lineHeight: 21, color: cancelled ? t.muted : t.text, textDecorationLine: cancelled ? 'line-through' : 'none' }}>
           {o.title}
         </Text>
-        <GroupChips testID={`occ-groups-${o.id}`} groups={groups} />
+        <GroupChips testID={`${prefix}-groups-${o.id}`} groups={groups} />
         {meta ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             {groups.length ? null : <View style={[styles.square, { backgroundColor: square }]} />}

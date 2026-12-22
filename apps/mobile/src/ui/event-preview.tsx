@@ -114,7 +114,7 @@ export function PreviewCard({ p }: { p: PreviewRow }) {
   );
 }
 
-const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+const back = () => (router.canGoBack() ? router.back() : router.replace('/kalender'));
 
 /**
  * Seite einer Vorschau (Entwurf „Terminvorschau“): gestrichelte Karte mit Titel und Zeit, der Hinweis auf Ort und

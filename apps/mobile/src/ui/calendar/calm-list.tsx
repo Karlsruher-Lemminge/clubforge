@@ -89,7 +89,7 @@ export function CalmDays({ days }: { days: [string, { items: UpcomingRow[]; prev
 }
 
 /** Zeile eines Termins: Uhrzeit, Titel, darunter nur, was gerade zutrifft (bald, Ort, Plätze knapp oder Warteliste). */
-function CalmOccurrence({ o, nowIso }: { o: UpcomingRow; nowIso: string }) {
+export function CalmOccurrence({ o, nowIso, prefix = 'occ' }: { o: UpcomingRow; nowIso: string; prefix?: string }) {
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const cancelled = !!o.cancelled_at;
@@ -103,7 +103,7 @@ function CalmOccurrence({ o, nowIso }: { o: UpcomingRow; nowIso: string }) {
   const sub = [soon, o.location ?? '', seats].filter(Boolean).join(', ');
   return (
     <CalmLine
-      testID={`occ-${o.id}`}
+      testID={`${prefix}-${o.id}`}
       color={color}
       kind={cancelled || o.my_status === 'declined' ? 'quiet' : 'strong'}
       time={fmtTime(o.start_at, fmtLocale)}

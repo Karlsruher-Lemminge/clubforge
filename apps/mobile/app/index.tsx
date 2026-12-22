@@ -1,6 +1,6 @@
-/** Startseite: bis zur neuen Seite „Heute“ derselbe Kalender wie `/kalender`. */
-import { CalendarScreen } from '../src/ui/calendar/screen';
+/** Startseite „Heute“ (`src/ui/home`); der Kalender liegt unter `/kalender`. */
+import { HomeScreen } from '../src/ui/home/screen';
 
 export default function Home() {
-  return <CalendarScreen />;
+  return <HomeScreen />;
 }

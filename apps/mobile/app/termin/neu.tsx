@@ -55,11 +55,11 @@ export default function EventNew() {
       ? runOnline<{ occurrence_id: string }>(auth, 'poll.create_event', { poll_id: poll, option_id: p.option, commit_yes: commitYes, event }, intent).then((r) =>
           router.replace(`/termin/${r.occurrence_id}` as never),
         )
-      : runOnline(auth, 'event.create', event, intent).then(() => router.replace('/'));
+      : runOnline(auth, 'event.create', event, intent).then(() => router.replace('/kalender'));
     run.catch((e) => setError(errorText(e)));
   };
   return (
-    <DetailScreen testID="event-new" title={E.new} back="/">
+    <DetailScreen testID="event-new" title={E.new} back="/kalender">
       {error ? <Text testID="ev-error" style={{ color: t.danger, fontSize: 15 }}>{error}</Text> : null}
       {poll ? (
         <Card style={{ maxWidth: 720 }}>
@@ -75,7 +75,7 @@ export default function EventNew() {
       <EventForm
         initial={initial}
         submitLabel={tr('calendar.create')}
-        onCancel={() => router.replace('/')}
+        onCancel={() => router.replace('/kalender')}
         onSubmit={create}
         templates
         datePinned={!!p.date}

@@ -1,5 +1,5 @@
 /** Wochenansicht ab Tablet-Breite (F-EVT-01 AK2). */
-import { addDays, dateLocale, fmtDateValue, fmtTime, isMyOccurrence, isoWeek, localDate, statusLabel, weekRange } from '@clubforge/core';
+import { addDays, dateLocale, fmtDateValue, fmtTime, isoWeek, localDate, statusLabel, weekRange } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
@@ -19,7 +19,7 @@ import { useRemembered } from '../remember';
 import { accentText, RADIUS, statusDot, useTheme } from '../theme';
 import { dayStartIso, Legend, MiniMonth, StepNav, useSlide, useWeekKeys, weekBounds, weekMonday } from '../week-nav';
 import { CalmWeekItem } from './calm-list';
-import { ArchiveNote, pressed } from './parts';
+import { ArchiveNote, type OccurrenceFilter, pressed } from './parts';
 
 /**
  * Woche ab Tablet-Breite: mit genug Platz links das Monatsblatt (eine Zeile wählt ihre Woche) und die Gruppen der Woche,
@@ -29,12 +29,12 @@ import { ArchiveNote, pressed } from './parts';
  */
 export function WeekView({
   previews,
-  mine,
+  match,
   focus,
   filter,
 }: {
   previews: boolean;
-  mine: boolean;
+  match: OccurrenceFilter;
   /** Tag, über den man aus dem Monat kam */
   focus: string | null;
   /** „Alle | Meine“ in der Titelzeile */
@@ -53,7 +53,7 @@ export function WeekView({
   const from = useMemo(() => dayStartIso(monday), [monday]);
   const to = useMemo(() => dayStartIso(addDays(monday, 7)), [monday]);
   const week = useCalendarRange(from, to);
-  const data = useMemo(() => (mine ? week.data.filter(isMyOccurrence) : week.data), [mine, week.data]);
+  const data = useMemo(() => (match ? week.data.filter(match) : week.data), [match, week.data]);
   const preview = usePreviews(from, to);
   const others = previews ? preview.data : [];
   const go = useCallback((n: number) => setOffset(Math.min(bounds.max, Math.max(bounds.min, n))), [bounds]);
@@ -74,7 +74,7 @@ export function WeekView({
     <View testID="week-view" style={styles.weekWrap}>
       {side ? (
         <View style={styles.weekSide}>
-          <MiniMonth todayKey={todayKey} monday={monday} mine={mine} onPickWeek={(m) => go(daysBetween(weekMonday(todayKey, 0), m) / 7)} />
+          <MiniMonth todayKey={todayKey} monday={monday} match={match} onPickWeek={(m) => go(daysBetween(weekMonday(todayKey, 0), m) / 7)} />
           {/* „Minimalistisch“: nur das Monatsblatt; die Farben erklären die Termine selbst, die Tasten bleiben */}
           {calm ? null : <Legend rows={groups} />}
           {calm ? null : <Text style={{ fontSize: FS.xs, lineHeight: 17, color: t.faint }}>{tr('calendar.weekNav.keys')}</Text>}

@@ -396,7 +396,7 @@ function EditSingle({
           )}
         </View>
         <View style={[divided, { alignItems: 'flex-start' }]}>
-          <ConfirmButton testID="occ-delete" label={tr('calendar.deleteOnly', { one: E.one })} confirm={tr('calendar.deleteForever', { one: E.one })} onPress={() => run('occurrence.delete', {}, () => router.replace('/'))} />
+          <ConfirmButton testID="occ-delete" label={tr('calendar.deleteOnly', { one: E.one })} confirm={tr('calendar.deleteForever', { one: E.one })} onPress={() => run('occurrence.delete', {}, () => router.replace('/kalender'))} />
           <Button kind="ghost" label={tr('common.cancel')} onPress={onDone} />
         </View>
       </View>

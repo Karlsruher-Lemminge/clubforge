@@ -1,0 +1,54 @@
+{
+  "answers": {
+    "title": "Antworten",
+    "all": "Alle offenen",
+    "going": "Dabei",
+    "declined": "Nicht dabei",
+    "waitlist": "Warteliste",
+    "undo": "Rückgängig",
+    "goingA11y": "Dabei: {title}, {when}",
+    "declinedA11y": "Nicht dabei: {title}, {when}",
+    "waitlistA11y": "Warteliste: {title}, {when}, öffnet die Seite",
+    "undoA11y": "Antwort zurücknehmen: {title}, {when}",
+    "saidGoing": "Du bist dabei",
+    "saidDeclined": "Du bist nicht dabei",
+    "until": "Anmeldung bis {day}, {time}",
+    "full": "Alle Plätze belegt"
+  },
+  "cancelled": {
+    "label": "Abgesagt",
+    "text": "{title}, {when}"
+  },
+  "news": {
+    "title": "Neu im Verein",
+    "all": "Alle",
+    "allA11y": "Alle Neuigkeiten",
+    "dismiss": "Hinweis ausblenden: {title}"
+  },
+  "apps": {
+    "title": "Apps",
+    "more": "Alle Apps ({count})"
+  },
+  "empty": {
+    "text": "Für dich steht gerade nichts an.",
+    "calendar": "Zum Kalender"
+  },
+  "sameDay": "Am selben Tag",
+  "intro": {
+    "title": "So findest du dich zurecht",
+    "phone": "Hier steht, was als Nächstes ansteht und wo deine Antwort fehlt. Der Kalender hat einen eigenen Reiter, {groups} und {members} stehen unter „Verein“.",
+    "phoneNoMembers": "Hier steht, was als Nächstes ansteht und wo deine Antwort fehlt. Der Kalender hat einen eigenen Reiter, {groups} stehen unter „Verein“.",
+    "side": "Hier steht, was als Nächstes ansteht und wo deine Antwort fehlt. Der Kalender ist links ein eigener Eintrag, {groups} und {members} stehen darunter.",
+    "sideNoMembers": "Hier steht, was als Nächstes ansteht und wo deine Antwort fehlt. Der Kalender ist links ein eigener Eintrag, {groups} stehen darunter.",
+    "dismiss": "Verstanden"
+  },
+  "club": {
+    "mine": "Meine {groups}",
+    "none": "Du bist noch in {noneDat}.",
+    "allGroups": "Alle {groups}",
+    "allGroupsHint": "Übersicht, entdecken und beitreten",
+    "members": "Alle {members} mit Suche",
+    "news": "Neuigkeiten",
+    "newsHint": "Lesen und schreiben"
+  }
+}

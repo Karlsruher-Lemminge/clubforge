@@ -3,6 +3,7 @@
  * Alle Abfragen sind live: Änderungen aus dem Sync oder aus eigenen Commands erscheinen sofort.
  */
 import {
+  Q_ACCEPTED_SERIES,
   Q_ADDABLE_MEMBERS,
   Q_AM_CLUB_ADMIN,
   Q_CAPABILITY_GRANTS,
@@ -111,6 +112,10 @@ export interface UpcomingRow extends RideSummary {
   route_badge?: string | null;
   /** Gäste der Zusagen „Dabei“ (F-RSVP-04) */
   guests: number | null;
+  /** Warteliste erlaubt, Anmeldeschluss und Verantwortliche: für offene Antworten (core `open-answers.ts`) */
+  waitlist_on?: number | null;
+  rsvp_deadline_min?: number | null;
+  responsible_ids?: string | null;
   /** online nachgeladen, älter als das Sync-Fenster (archive.ts): nur lesen, ohne Zahlen */
   archived?: boolean;
 }
@@ -402,6 +407,12 @@ export interface NotificationRow {
 export function useUpcoming(fromIso: string, toIso: string) {
   const me = useMe();
   return useQuery<UpcomingRow>(Q_UPCOMING, [me, fromIso, toIso]);
+}
+
+/** Serien mit eigener Zusage seit `fromIso`: Event → Beginn des letzten solchen Termins (offene Antworten auf „Heute“). */
+export function useAcceptedSeries(fromIso: string): { map: ReadonlyMap<string, string>; isLoading: boolean } {
+  const { data, isLoading } = useQuery<{ event_id: string; last_start: string }>(Q_ACCEPTED_SERIES, [useMe(), fromIso]);
+  return { map: useMemo(() => new Map(data.map((r) => [r.event_id, r.last_start])), [data]), isLoading };
 }
 
 export function useOccurrence(id: string) {
