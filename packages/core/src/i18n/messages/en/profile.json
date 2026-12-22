@@ -16,7 +16,7 @@
   "exportOpenHint": "Everything the app has stored about you, as a ZIP file.",
   "privacyHint": "Which data the club processes in the app and which rights you have.",
   "deleteOpen": "Delete account and data",
-  "deleteOpenHint": "How deletion works through the club; a request to the admins.",
+  "deleteOpenHint": "Delete it yourself, or ask the club to do it.",
   "intro": "See the introduction again",
   "introHint": "Display name, joining, notifications, email digest, and calendar in a few steps.",
   "aboutOpen": "About the app",

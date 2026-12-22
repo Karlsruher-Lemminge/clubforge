@@ -498,7 +498,8 @@
       "member_source": "Mitgliederquelle",
       "participants": "Teilnehmerlisten",
       "auth_provider": "Anmeldewege",
-      "member_identity": "Verknüpfte Konten"
+      "member_identity": "Verknüpfte Konten",
+      "app_account": "App-Konten"
     },
     "action": {
       "config_set": "Einstellung gespeichert",
@@ -535,6 +536,11 @@
       "deletion_request_update": "Löschanfrage bearbeitet",
       "deletion_request_done": "Löschanfrage erledigt",
       "deletion_request_withdraw": "Löschanfrage zurückgezogen",
+      "app_account_delete": "App-Konto gelöscht",
+      "app_account_restore": "App-Konto wiederhergestellt",
+      "app_account_release": "Gelöschtes App-Konto freigegeben",
+      "app_account_returned": "Zurückgeholte Person angelegt",
+      "app_account_discard_unreadable": "Unlesbare Sperreinträge verworfen",
       "gcal_config": "Google-Kalender eingestellt",
       "gcal_purge": "Aus Google-Kalender entfernt",
       "gcal_resync": "Google-Kalender neu abgeglichen",
@@ -1002,7 +1008,8 @@
       "admin_missing": "Vereins-Admin nicht in der Quelle",
       "login_rejected": "Anmeldung abgelehnt",
       "provisioning": "Fehler bei der Anmeldung (Zitadel)",
-      "apply_error": "Nicht übernommen (Fehler)"
+      "apply_error": "Nicht übernommen (Fehler)",
+      "account_block": "Gelöschtes App-Konto"
     },
     "field": {
       "first_name": "Vorname",

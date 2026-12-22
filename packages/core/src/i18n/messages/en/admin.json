@@ -498,7 +498,8 @@
       "member_source": "Member source",
       "participants": "Participant lists",
       "auth_provider": "Sign-in methods",
-      "member_identity": "Linked accounts"
+      "member_identity": "Linked accounts",
+      "app_account": "App accounts"
     },
     "action": {
       "config_set": "Setting saved",
@@ -535,6 +536,11 @@
       "deletion_request_update": "Deletion request updated",
       "deletion_request_done": "Deletion request completed",
       "deletion_request_withdraw": "Deletion request withdrawn",
+      "app_account_delete": "App account deleted",
+      "app_account_restore": "App account restored",
+      "app_account_release": "Deleted app account released",
+      "app_account_returned": "Returning person added",
+      "app_account_discard_unreadable": "Unreadable block entries discarded",
       "gcal_config": "Google Calendar configured",
       "gcal_purge": "Removed from Google Calendar",
       "gcal_resync": "Google Calendar synced again",
@@ -1002,7 +1008,8 @@
       "admin_missing": "Club admin not in the source",
       "login_rejected": "Sign-in rejected",
       "provisioning": "Sign-in error (Zitadel)",
-      "apply_error": "Not applied (error)"
+      "apply_error": "Not applied (error)",
+      "account_block": "Deleted app account"
     },
     "field": {
       "first_name": "First name",

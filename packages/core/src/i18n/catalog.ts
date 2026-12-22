@@ -3,6 +3,7 @@
  * Neue Datei: Import ergänzen. Inhalte ändern die jeweiligen JSON-Dateien.
  */
 import deAdmin from './messages/de/admin.json';
+import deAppAccount from './messages/de/appAccount.json';
 import deAttachments from './messages/de/attachments.json';
 import deAuth from './messages/de/auth.json';
 import deCalendar from './messages/de/calendar.json';
@@ -25,6 +26,7 @@ import deRides from './messages/de/rides.json';
 import deRudel from './messages/de/rudel.json';
 import deSearch from './messages/de/search.json';
 import enAdmin from './messages/en/admin.json';
+import enAppAccount from './messages/en/appAccount.json';
 import enAttachments from './messages/en/attachments.json';
 import enAuth from './messages/en/auth.json';
 import enCalendar from './messages/en/calendar.json';
@@ -72,6 +74,7 @@ const de = {
   maintenance: deMaintenance,
   maps: deMaps,
   guests: deGuests,
+  appAccount: deAppAccount,
 } as unknown as Record<string, CatalogNode>;
 
 const en = {
@@ -97,6 +100,7 @@ const en = {
   maintenance: enMaintenance,
   maps: enMaps,
   guests: enGuests,
+  appAccount: enAppAccount,
 } as unknown as Record<string, CatalogNode>;
 
 export const catalogs: Record<Locale, Record<string, CatalogNode>> = { de, en };

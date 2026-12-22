@@ -1,0 +1,45 @@
+{
+  "title": "Delete app account",
+  "body": "You stay a member of the club but stop using the app. This works at once and without the admins.",
+  "now": "At once: you are signed out on all devices, others no longer see you, and your future responses and rides are cancelled.",
+  "grace": "For 30 days you can sign in again and restore the account. The cancellations stay.",
+  "after": "After that your name, profile, addresses and settings are removed for good. You can then only come back to the app through the admins.",
+  "start": "Delete app account …",
+  "eraseHelp": "“Message deleted” then stands in their place. If unticked, they stay without your name.",
+  "confirm": "Delete app account now",
+  "cancel": "Keep it",
+  "lastAdmin": "You are the last club admin. Hand the role to someone else first, then you can delete your app account.",
+  "viaClub": "Have the club delete it",
+  "deleted": "Your app account is deleted. Until {day} you can sign in and restore it.",
+  "restore": {
+    "title": "Restore account?",
+    "body": "You deleted your app account. It will be removed for good on {day}.",
+    "kept": "Your groups, messages and settings are still there. Cancelled responses and rides do not come back.",
+    "confirm": "Restore account",
+    "leave": "Leave it deleted and sign out"
+  },
+  "admin": {
+    "title": "Self-deleted app accounts",
+    "body": "Anyone who deletes their own app account stays in the club. After 30 days the sync does not add them again. Who these people are is not stored.",
+    "count": {
+      "one": "{count} person blocked from the sync",
+      "other": "{count} people blocked from the sync"
+    },
+    "released": {
+      "one": "{count} person comes back with the next sync",
+      "other": "{count} people come back with the next sync"
+    },
+    "identifier": "External ID or email address",
+    "identifierHelp": "Only at the person's request. The external ID is in the membership records; earlier blocks still apply afterwards.",
+    "release": "Bring back",
+    "releaseDone": "Released. The next sync adds the person again.",
+    "unreadable": "{count} entries can no longer be read since CF_SECRET_KEY was changed. While they exist, the sync adds nobody new. Once discarded, people who had deleted their account also come back.",
+    "discard": "Discard unreadable entries",
+    "discardDone": "Discarded.",
+    "pending": "App account deleted",
+    "suppressed": {
+      "one": "{count} person with a deleted app account not added.",
+      "other": "{count} people with a deleted app account not added."
+    }
+  }
+}
