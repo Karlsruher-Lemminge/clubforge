@@ -121,6 +121,7 @@ PREVIEW_DAYS = 90
 class Dataset:
     rows: dict[str, dict[UUID, dict]] = field(default_factory=dict)
     plugin_roles: list[dict] = field(default_factory=list)  # Zuordnungen, ohne eigene ID
+    plugin_groups: list[dict] = field(default_factory=list)
 
     @classmethod
     def load(cls, conn: Connection) -> "Dataset":
@@ -128,6 +129,7 @@ class Dataset:
         for t in TABLES:
             ds.rows[t] = {r["id"]: dict(r) for r in conn.execute(text(f"SELECT * FROM {t}")).mappings()}
         ds.plugin_roles = [dict(r) for r in conn.execute(text("SELECT * FROM plugin_role")).mappings()]
+        ds.plugin_groups = [dict(r) for r in conn.execute(text("SELECT * FROM plugin_group")).mappings()]
         return ds
 
 
@@ -370,6 +372,17 @@ class Visibility:
             return {}
         return self.ds.rows["plugin_version"][p["active_version"]]["manifest"]
 
+    def plugin_group_ok(self, pid: UUID, rid: UUID) -> bool:
+        """Nie private Gruppen; mit einem Recht, zu dem der Admin Gruppen freigibt, nur diese"""
+        from .plugins.scopes import SCOPES  # nur für das Referenzmodell
+
+        m = self._manifest(pid)
+        named = {*m.get("scopes", []), *m.get("optional_scopes", [])}
+        bound = any(SCOPES[s].groups for s in self.ds.rows["plugin"][pid]["scopes"] if s in named and s in SCOPES)
+        x = self.ds.rows["rudel"].get(rid)
+        return x is not None and x["visibility"] != "private" and (
+            not bound or any(g["plugin_id"] == pid and g["rudel_id"] == rid for g in self.ds.plugin_groups))
+
     def plugin_may(self, m: UUID, pid: UUID, collection: str, right: str, owner_type: str, owner_id: UUID | None,
                    author: UUID | None) -> bool:
         """Darf m einen Datensatz lesen (`read`), ändern (`write`) oder anlegen (`create`)? Private Gruppen und Termine
@@ -390,7 +403,7 @@ class Visibility:
                 viewer = owner_id == m
             case "rudel":
                 x = r["rudel"].get(owner_id)
-                if x is None or x["visibility"] == "private" or (create and x["archived_at"]):
+                if not self.plugin_group_ok(pid, owner_id) or (create and x["archived_at"]):
                     return False
                 viewer, editor = owner_id in self.memberships[m], club or owner_id in self.admin_of[m]
             case _:
@@ -400,7 +413,7 @@ class Visibility:
                 eid = r["occurrence"][owner_id]["event_id"] if single else owner_id
                 ev, targets = r["event"][eid], self.event_rudel[eid]
                 public = ev["visibility"] == "club" or (ev["visibility"] == "rudel" and any(
-                    r["rudel"][x]["visibility"] != "private" for x in targets))
+                    self.plugin_group_ok(pid, x) for x in targets))
                 if ev["deleted_at"] or not public:
                     return False
                 viewer = self.occurrence(m, owner_id) if single else self.event(m, owner_id)

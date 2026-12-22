@@ -3,6 +3,7 @@ nachgerechnet vom Referenzmodell, `cf_ext_submit`, Aufräumen mit dem Besitzer. 
 test_plugin_records.py."""
 
 import json
+import re
 from pathlib import Path
 from uuid import UUID
 
@@ -11,12 +12,15 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from clubforge.authz import Dataset, Visibility
-from clubforge.ids import uuid7
+from clubforge.ids import stable, uuid7
+from clubforge.plugins.scopes import SCOPES
 
 from .test_integrations import one
 from .test_plugins_registry import ADA, KASSE, MIA, OLE, PIA, SCHWIMMEN, TOM, _clean, ctx, insert, slug  # noqa: F401
 
-RIGHTS = json.loads((Path(__file__).parent / "plugin_records" / "rights.json").read_text(encoding="utf-8"))["cases"]
+CASES = Path(__file__).parent / "plugin_records"
+RIGHTS = json.loads((CASES / "rights.json").read_text(encoding="utf-8"))["cases"]
+OWNER_CASES = json.loads((CASES / "owners.json").read_text(encoding="utf-8"))
 SCHEMA = {"type": "object", "properties": {"text": {"type": "string"}, "wer": {"type": "string", "format": "uuid"}}}
 OWNERS = ("club", "rudel", "event", "occurrence", "member")
 
@@ -152,6 +156,72 @@ def test_dienst_nur_mit_recht_und_nie_an_privatem(owner, ctx, slug):  # noqa: F8
     assert ctx({"app.integration_id": str(uuid7())}).execute(q, ids).all() == []
     # beide Kontexte zugleich gelten nie als Person
     assert ctx(as_member(ADA, **{"app.integration_id": str(uuid7())})).execute(q, ids).all() == []
+
+
+def group_plugin(owner, slug: str, bound: bool) -> UUID:  # noqa: F811
+    """Mit `events:write` gibt der Admin Gruppen frei; ohne so ein Recht gelten alle"""
+    scopes = ["events:read", "events:write"] if bound else ["events:read"]
+    kinds = {t: coll(t, ["viewers"], ["author"]) for t in OWNERS}
+    return insert(owner, manifest(slug, kinds, scopes=scopes), scopes)[0]
+
+
+@pytest.mark.parametrize("bound", [False, True])
+def test_besitzer_wie_in_der_app(owner, slug, bound):  # noqa: F811
+    """Gemeinsame Fälle mit `Q_PLUGIN_OWNER_OK` (core): private und nicht freigegebene Gruppen und deren Termine"""
+    pid = group_plugin(owner, slug, bound)
+    ids = {k: uuid7() for k in (*OWNER_CASES["groups"], *OWNER_CASES["events"])}
+    with owner.connect() as c:  # wird zurückgerollt
+        for name, visibility in OWNER_CASES["groups"].items():
+            c.execute(text("INSERT INTO rudel (id, slug, name, visibility) VALUES (:i, :s, :s, :v)"),
+                      {"i": ids[name], "s": f"{slug}-{name}", "v": visibility})
+        for name, e in OWNER_CASES["events"].items():
+            c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
+                              VALUES (:i, :n, '2030-01-01 18:00', 60, :v, :m)"""),
+                      {"i": ids[name], "n": name, "v": e["visibility"], "m": MIA})
+            for g in e["groups"]:
+                c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :r)"),
+                          {"i": uuid7(), "e": ids[name], "r": ids[g]})
+            c.execute(text("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at) VALUES
+                              (:o, :e, '2030-01-01', '2030-01-01 17:00Z', '2030-01-01 18:00Z')"""),
+                      {"o": stable("pytest-occurrence", ids[name]), "e": ids[name]})
+        n = 0
+        for case in OWNER_CASES["cases"]:
+            if (case["approved"] is not None) is not bound:
+                continue
+            c.execute(text("DELETE FROM plugin_group WHERE plugin_id = :p"), {"p": pid})
+            for g in case["approved"] or []:
+                c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": pid, "g": ids[g]})
+            o = {"club": None, "member": MIA}.get(case["type"], ids.get(case["owner"]))
+            if case["type"] == "occurrence":
+                o = stable("pytest-occurrence", o)
+            got = c.execute(text("SELECT cf_plugin_owner_ok(:p, :t, :o)"), {"p": pid, "t": case["type"], "o": o})
+            assert got.scalar() is case["ok"], case
+            n += 1
+        assert n > 10
+        for t in ("rudel", "event", "occurrence", "member"):
+            assert c.execute(text("SELECT cf_plugin_owner_ok(:p, :t, :o)"),
+                             {"p": pid, "t": t, "o": uuid7()}).scalar() is False
+
+
+def test_freigabe_gilt_auch_in_rls_und_referenzmodell(owner, ctx, slug):  # noqa: F811
+    pid = group_plugin(owner, slug, True)
+    rid = add(owner, pid, "rudel", "rudel", SCHWIMMEN, None)
+    member = one(owner, "SELECT member_id FROM rudel_membership WHERE rudel_id = :r ORDER BY 1 LIMIT 1", r=SCHWIMMEN)[0]
+    q = text("SELECT count(*), (SELECT cf_plugin_groups(:p)) FROM plugin_record WHERE id = :i")
+    for allowed in ([], [SCHWIMMEN]):
+        with owner.begin() as c:
+            for g in allowed:
+                c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": pid, "g": g})
+        got = ctx(as_member(member)).execute(q, {"p": pid, "i": rid}).one()
+        assert got[:] == (len(allowed), allowed)
+        with owner.connect() as c:
+            assert (rid in Visibility(Dataset.load(c)).visible(member)["plugin_record"]) is bool(allowed)
+
+
+def test_rechte_mit_gruppen_sind_dieselben_wie_im_katalog(owner):
+    src = one(owner, "SELECT prosrc FROM pg_proc WHERE proname = 'cf_plugin_groups'")[0]
+    listed = set(re.findall(r"'([a-z]+:[a-z]+)'", src))
+    assert listed == {k for k, s in SCOPES.items() if s.groups}
 
 
 def test_schreiben_nur_im_eigenen_namen_und_ohne_umhaengen(owner, ctx, slug):  # noqa: F811

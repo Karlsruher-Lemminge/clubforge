@@ -108,7 +108,7 @@ API_MAY_EXECUTE = {
     "cf_my_plugins()", "cf_plugin_consent(uuid,uuid,text,boolean)", "cf_plugin_file(text,text,text)",
     "cf_plugin_session(text)",
     # Sammlungen der Plugins (0054)
-    "cf_ext_submit(uuid,text,uuid,text,uuid,jsonb,integer)", "cf_plugin_listed(uuid[])",
+    "cf_plugin_groups(uuid)", "cf_ext_submit(uuid,text,uuid,text,uuid,jsonb,integer)", "cf_plugin_listed(uuid[])",
     "cf_plugin_may(uuid,text,text,text,uuid,uuid)", "cf_plugin_own_record(uuid,uuid)", "cf_plugin_owners(uuid,text)",
     "cf_plugin_roles(uuid)",
     "cf_plugin_subjects(uuid,uuid[])", "cf_plugin_usage(uuid,boolean,text,uuid)",

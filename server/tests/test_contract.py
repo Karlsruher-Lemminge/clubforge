@@ -389,9 +389,9 @@ def test_plugin_records_stay_on_the_server(owner):
     ext = [q for q in queries if "extension_record" in q]
     assert len(ext) >= 4
     assert not [q for q in ext if "author_id" in q or "*" in q]
-    assert not [q for q in queries if "plugin_" in q]
+    assert not [q for q in queries if "plugin_record" in q]
     with owner.connect() as c:
         published = {r[0] for r in c.execute(text("SELECT tablename FROM pg_publication_tables "
                                                   "WHERE pubname = 'powersync'"))}
-        assert "extension_record" in published and not {t for t in published if t.startswith("plugin")}
+        assert "extension_record" in published and "plugin_record" not in published
         assert not c.execute(text("SELECT has_table_privilege('cf_powersync', 'plugin_record', 'SELECT')")).scalar()

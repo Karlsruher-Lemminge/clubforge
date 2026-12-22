@@ -4,8 +4,9 @@
   liegen in `extension_record` (`namespace` = Plugin, `type` = Sammlung, `key` = ID des Datensatzes).
 - `cf_plugin_may` ist die Regel für beide, aus dem Manifest der aktiven Fassung: `read`, `write` und `create` (wie
   `write`, dazu muss die Person beim Recht `author` den Besitzer sehen). Private Gruppen und Termine gibt es für ein
-  Plugin nicht, auch nicht über eine Person, die sie sieht. Ohne `p_owner_id` (außer beim Verein) heißt die Antwort
-  „an irgendeinem Besitzer“. Dieselbe Regel rechnet `authz.Visibility.plugin_record`.
+  Plugin nicht, auch nicht über eine Person, die sie sieht, ebenso nicht freigegebene (`cf_plugin_groups`). Ohne
+  `p_owner_id` (außer beim Verein) heißt die Antwort „an irgendeinem Besitzer“. Dieselbe Regel rechnet
+  `authz.Visibility.plugin_may`.
 - Verfasser:in und Besitzer ändern sich nie: cf_api darf nur Inhalt und Version aktualisieren.
 - `cf_ext_submit` schreibt `extension_record` für Personen; dessen Policies bleiben bei Dienstkonten.
 - `cf_plugin_own_record`: Wer schreiben, aber nicht lesen darf, sieht seine Zeile unter RLS nicht. Eine wiederholte
@@ -48,7 +49,53 @@ ALTER TABLE extension_record
 CREATE INDEX ON extension_record (author_id) WHERE author_id IS NOT NULL;
 """
 
+# Rechte, zu denen ein Vereins-Admin Gruppen freigibt (`scopes.SCOPES`, `groups=True`; ein Test vergleicht)
+GROUP_SCOPES = ("commitments:read", "events:write", "news:write", "chat:write", "chat:mentions")
+
 FUNCTIONS = """
+-- Gruppen, auf die ein Plugin beschränkt ist; NULL = alle. Beschränkt ist es nur mit einem Recht, das eine Freigabe
+-- verlangt: Sonst fragt die Verwaltung nicht nach Gruppen, und eine leere Liste hieße nichts.
+CREATE FUNCTION cf_plugin_groups(p_plugin uuid) RETURNS uuid[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  PERFORM 1 FROM plugin p JOIN plugin_version v ON v.id = p.active_version, unnest(p.scopes) s
+  WHERE p.id = p_plugin AND s = ANY (@GROUP_SCOPES@)
+    AND (v.manifest->'scopes' ? s OR v.manifest->'optional_scopes' ? s);
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+  RETURN ARRAY(SELECT g.rudel_id FROM plugin_group g JOIN rudel r ON r.id = g.rudel_id
+               WHERE g.plugin_id = p_plugin AND r.visibility <> 'private' ORDER BY g.rudel_id);
+END
+$$;
+
+-- Kann das Plugin hier überhaupt Datensätze haben? Wie `cf_integration_audience_ok`: nie an Privatem, sonst an
+-- freigegebenen Gruppen und deren Terminen; Verein, Termine des ganzen Vereins und Personen immer.
+CREATE FUNCTION cf_plugin_owner_ok(p_plugin uuid, p_type text, p_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE club boolean; targets jsonb; allowed uuid[];
+BEGIN
+  CASE p_type
+    WHEN 'club' THEN RETURN p_id IS NULL;
+    WHEN 'member' THEN RETURN EXISTS (SELECT 1 FROM member WHERE id = p_id AND anonymized_at IS NULL);
+    WHEN 'rudel' THEN club := false; targets := jsonb_build_array(p_id);
+    WHEN 'event' THEN
+      SELECT aud_club, aud_rudel INTO club, targets FROM event WHERE id = p_id AND deleted_at IS NULL;
+    ELSE
+      SELECT o.aud_club, o.aud_rudel INTO club, targets FROM occurrence o JOIN event e ON e.id = o.event_id
+      WHERE o.id = p_id AND e.deleted_at IS NULL;
+  END CASE;
+  IF club THEN
+    RETURN true;
+  END IF;
+  allowed := cf_plugin_groups(p_plugin);
+  RETURN EXISTS (SELECT 1 FROM rudel WHERE targets ? id::text AND visibility <> 'private'
+                 AND (allowed IS NULL OR id = ANY (allowed)));
+END
+$$;
+
 -- Rollen der handelnden Person im Plugin samt `club_admin`
 CREATE FUNCTION cf_plugin_roles(p_plugin uuid) RETURNS text[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
@@ -72,7 +119,8 @@ BEGIN
     RETURN false;
   END IF;
   IF cf_integration() IS NOT NULL THEN  -- der Dienst; ein Kontext mit beidem gilt nie als Person
-    RETURN account = cf_integration() AND rights ? 'plugin' AND cf_integration_owner_ok(p_owner_type, p_owner_id);
+    RETURN account = cf_integration() AND rights ? 'plugin' AND cf_integration_owner_ok(p_owner_type, p_owner_id)
+      AND cf_plugin_owner_ok(p_plugin, p_owner_type, p_owner_id);
   END IF;
   SELECT is_club_admin INTO admin FROM member WHERE id = me AND status = 'active' AND app_blocked_at IS NULL;
   IF NOT FOUND THEN
@@ -86,34 +134,32 @@ BEGIN
     RETURN by_role OR rights ?| ARRAY['author', 'viewers', 'editors'];
   END IF;
 
-  -- Besitzer: da, nicht privat; `viewer` wie die Zielgruppe von extension_record, `editor` wie events.can_edit_*
+  IF NOT cf_plugin_owner_ok(p_plugin, p_owner_type, p_owner_id) THEN
+    RETURN false;
+  END IF;
+  -- `viewer` wie die Zielgruppe von extension_record, `editor` wie events.can_edit_*
   CASE p_owner_type
     WHEN 'club' THEN
       viewer := true;
     WHEN 'member' THEN
-      PERFORM 1 FROM member WHERE id = p_owner_id AND anonymized_at IS NULL
-        AND (p_right <> 'create' OR listed OR id = me);
-      IF NOT FOUND THEN RETURN false; END IF;
+      IF p_right = 'create' AND NOT EXISTS (SELECT 1 FROM member WHERE id = p_owner_id AND (listed OR id = me)) THEN
+        RETURN false;
+      END IF;
       viewer := p_owner_id = me;
     WHEN 'rudel' THEN
-      PERFORM 1 FROM rudel WHERE id = p_owner_id AND visibility <> 'private'
-        AND (p_right <> 'create' OR archived_at IS NULL);
-      IF NOT FOUND THEN RETURN false; END IF;
+      IF p_right = 'create' AND EXISTS (SELECT 1 FROM rudel WHERE id = p_owner_id AND archived_at IS NOT NULL) THEN
+        RETURN false;
+      END IF;
       viewer := EXISTS (SELECT 1 FROM rudel_membership WHERE member_id = me AND rudel_id = p_owner_id);
       editor := rights ? 'editors' AND (admin OR EXISTS (
         SELECT 1 FROM rudel_membership WHERE member_id = me AND rudel_id = p_owner_id AND role = 'admin'));
     ELSE
       IF p_owner_type = 'event' THEN
         SELECT e.id AS event_id, e.created_by, e.aud_club, e.aud_rudel, e.aud_members, e.aud_always INTO target
-        FROM event e WHERE e.id = p_owner_id AND e.deleted_at IS NULL;
+        FROM event e WHERE e.id = p_owner_id;
       ELSE
         SELECT e.id AS event_id, e.created_by, o.aud_club, o.aud_rudel, o.aud_members, o.aud_always INTO target
-        FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = p_owner_id AND e.deleted_at IS NULL;
-      END IF;
-      -- nicht privat: wie cf_integration_audience_ok ohne Beschränkung auf eine Gruppe
-      IF NOT FOUND OR NOT (target.aud_club OR EXISTS (SELECT 1 FROM rudel WHERE target.aud_rudel ? id::text
-                                                      AND visibility <> 'private')) THEN
-        RETURN false;
+        FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = p_owner_id;
       END IF;
       viewer := target.aud_club OR target.aud_members ? me::text OR target.aud_always ? me::text
         OR EXISTS (SELECT 1 FROM rudel_membership WHERE member_id = me AND target.aud_rudel ? rudel_id::text);
@@ -250,13 +296,15 @@ CREATE TRIGGER occurrence_plugin_records AFTER DELETE ON occurrence
   FOR EACH ROW EXECUTE FUNCTION cf_trg_plugin_record_owner();
 CREATE TRIGGER rudel_plugin_records AFTER DELETE ON rudel
   FOR EACH ROW EXECUTE FUNCTION cf_trg_plugin_record_owner();
-"""
+""".replace("@GROUP_SCOPES@", f"ARRAY{list(GROUP_SCOPES)}")
 
-API = ["cf_plugin_roles(uuid)", "cf_plugin_may(uuid, text, text, text, uuid, uuid)",
+API = ["cf_plugin_groups(uuid)",
+       "cf_plugin_roles(uuid)", "cf_plugin_may(uuid, text, text, text, uuid, uuid)",
        "cf_ext_submit(uuid, text, uuid, text, uuid, jsonb, integer)", "cf_plugin_own_record(uuid, uuid)",
        "cf_plugin_usage(uuid, boolean, text, uuid)", "cf_plugin_subjects(uuid, uuid[])", "cf_plugin_listed(uuid[])",
        "cf_plugin_owners(uuid, text)"]
-TRIGGER = "cf_trg_plugin_record_owner()"
+# nur für andere DEFINER-Funktionen und Trigger
+INTERNAL = ["cf_plugin_owner_ok(uuid, text, uuid)", "cf_trg_plugin_record_owner()"]
 
 # Ist ein Plugin gesetzt (`session.plugin_tx`), gilt nur dieses
 OWN = "(cf_plugin() IS NULL OR plugin_id = cf_plugin())"
@@ -266,7 +314,7 @@ MAY = f"{OWN} AND cf_plugin_may(plugin_id, collection, '{{}}', owner_type, owner
 def upgrade() -> None:
     op.execute(SCHEMA)
     op.execute(FUNCTIONS)
-    for fn in [*API, TRIGGER]:
+    for fn in [*API, *INTERNAL]:
         op.execute(f"REVOKE ALL ON FUNCTION {fn} FROM PUBLIC, cf_api, cf_worker")
     for fn in API:
         op.execute(f"GRANT EXECUTE ON FUNCTION {fn} TO cf_api")
@@ -288,5 +336,5 @@ def downgrade() -> None:
     op.execute("DROP TABLE plugin_record")
     op.execute("""DROP TRIGGER event_plugin_records ON event; DROP TRIGGER event_plugin_records_gone ON event;
                   DROP TRIGGER occurrence_plugin_records ON occurrence; DROP TRIGGER rudel_plugin_records ON rudel""")
-    op.execute(f"DROP FUNCTION {TRIGGER}, {', '.join(API)}")
+    op.execute(f"DROP FUNCTION {', '.join([*API, *INTERNAL])}")
     op.execute("ALTER TABLE extension_record DROP COLUMN author_id, DROP COLUMN version")
