@@ -10,6 +10,7 @@ import { Linking, Pressable, View } from 'react-native';
 
 import { useCalm } from '../display';
 import { useI18n } from '../i18n';
+import { usePluginsOff } from '../plugins-off';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { ChevronDown, ChevronRight, ChevronUp } from './icons';
@@ -125,6 +126,7 @@ function CalmBlock({ b, testID }: { b: Shown; testID: string }) {
 /** Karten auf der Startseite (am Verein, an meinen Rudeln, an mir). */
 export function ExtCards() {
   const me = useMe();
+  usePluginsOff();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_HOME_CARDS, [me]);
   const cards = useMemo(() => extBlocks(data, 'ui.card'), [data]);
   const calm = useCalm();
@@ -155,6 +157,7 @@ export function ExtCards() {
 
 /** Abschnitte eines Termins (am Vorkommen oder an der Serie). */
 export function ExtSections({ occurrenceId }: { occurrenceId: string }) {
+  usePluginsOff();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_SECTIONS, [occurrenceId]);
   const sections = useMemo(() => extBlocks(data, 'ui.section'), [data]);
   if (!sections.length) return null;
@@ -172,6 +175,7 @@ export function ExtMenu() {
   const me = useMe();
   const t = useTheme();
   const { t: tr } = useI18n();
+  usePluginsOff();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]);
   const items = useMemo(() => extMenus(data), [data]);
   if (!items.length) return null;

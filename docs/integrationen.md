@@ -18,7 +18,8 @@ mehr raus und die App blendet Karten, Abschnitte und Menüeinträge aus; gespeic
 
 Ein Dienstkonto steht für ein Werkzeug. Es hat einen Namen, Rechte und optional eine **Beschränkung auf eine Gruppe** (`rudel_id`):
 Dann sieht es nur Termine dieser Gruppe (und vereinsweite), schreibt Erweiterungsdaten nur an diese Gruppe, ihre Termine
-und ihre Mitglieder und benachrichtigt nur diese Gruppe.
+und ihre Mitglieder und benachrichtigt nur diese Gruppe. Bei Plugins ist das anders: Dort begrenzt die Auswahl der Gruppen
+das meiste Lesen nicht (siehe „Plugins“).
 
 **Private Gruppen sieht kein Dienstkonto** (wie auch Vereins-Admins sie nicht sehen): keine Termine, die nur an private
 Gruppen gehen, keine Mitglieder, Beitritte oder Austritte, keine Erweiterungsdaten und keine Benachrichtigungen dorthin,
@@ -59,7 +60,7 @@ Fehler kommen als Problem-JSON (`{"code": "...", "detail": "..."}`).
 | `GET /ext/{namespace}?type=…` | `ext:write:<ns>` | Eigene Einträge auflisten |
 | `POST /notify` | `notify:send` | Benachrichtigung an den Verein oder an Gruppen |
 | `GET /groups` | `groups:read` | Namen und IDs der nicht privaten, nicht archivierten Gruppen |
-| `GET /plugin` | – (nur das Konto eines Plugins) | Eigene Fassung, Rechte, Rollen, Einstellungen, freigegebene Gruppen, Ablauf des Tokens. `persons` je Rolle nennt nur, wer zugestimmt hat; `unnamed` sagt, wie viele fehlen (`null`: 1 bis 4) |
+| `GET /plugin` | – (nur das Konto eines Plugins) | Eigene Fassung, Rechte, Rollen, Einstellungen, freigegebene Gruppen (`groups`: `null` = nicht beschränkt, `[]` = nirgends), Ablauf des Tokens. `persons` je Rolle nennt nur, wer zugestimmt hat; `unnamed` sagt, wie viele fehlen (`null`: 1 bis 4) |
 
 Fehlercodes: `401` (`unauthenticated`, `invalid_token`, `token_expired`, `token_revoked`), `403` (`missing_scope`,
 `forbidden`), `422` (`invalid_record`, `invalid_owner`, `too_many_records`, `invalid_query`), `429` (`rate_limited`).
@@ -308,8 +309,11 @@ Ein Plugin ist mehr als ein Dienstkonto: Es bringt ein Manifest mit und auf Wuns
   keinen Dienst mehr, bekommt der bisherige noch offene Löschhinweise, dann endet das Abo. Seine Daten behält er.
 - **Weitergabe:** Was ein Plugin lesen darf, kann es auch weitergeben, über seinen Dienst oder aus dem Browser (WebRTC). Die Liste
   der erlaubten Server ist kein Beweis für das Gegenteil.
-- **Gruppen:** Ein neues Plugin ist beschränkt, ohne ausgewählte Gruppe heißt das nirgends. Das begrenzt die Rechte an einzelnen
-  Gruppen und das Anlegen und Ändern von Datensätzen; Lesen und Löschen bleiben. Nur ein Vereins-Admin hebt die Beschränkung auf. Eine Sammlung am ganzen Verein nimmt dann nichts mehr an. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung.
+- **Gruppen:** Ein neues Plugin ist beschränkt, ohne ausgewählte Gruppe heißt das nirgends. Die Auswahl begrenzt, wo das Plugin etwas
+  anlegt oder ändert, wessen Zusagen es liest und welche Chats. Alles andere, für das du ihm das Lesen erlaubst, etwa Termine und
+  Mitglieder, sieht es im ganzen Verein. Private Gruppen und Termine nur für sie sieht es nie; wer nur in einer privaten Gruppe
+  ist, steht mit `members:read` trotzdem in der Mitgliederliste, ohne die Gruppe. Vorhandene Datensätze bleiben lesbar und
+  löschbar. Die erste Freigabe fragt nach der Wahl (`422 restriction_choice`), sobald sie etwas ausmacht. Nur ein Vereins-Admin hebt die Beschränkung auf. Eine Sammlung am ganzen Verein nimmt dann nichts mehr an. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung.
 - **`sync` einer Sammlung** geht nie von `true` auf `false` (`409 sync_fixed`), auch nicht beim Zurückdrehen: Die Daten liegen schon
   auf den Geräten. Dafür eine neue Sammlung anlegen.
 - **Name, Herausgeber und Kurzname:** „clubforge“ darf nicht vorkommen, auch nicht mit ähnlichen Zeichen.

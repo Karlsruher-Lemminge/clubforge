@@ -17,6 +17,7 @@ const scopes = [info('events:read'), info('commitments:read', ['events:read', 'n
 const events: PluginEventInfo[] = [{ type: 'EventUpdated', label: 'Termin geändert', always: false }, { type: 'MemberAnonymized', label: 'Mitglied gelöscht', always: true }];
 const texts = { scopes, events };
 const plugin = {
+  version: '1.0.0',
   scopes: ['events:read', 'notify:send'], connect_hosts: ['api.example.org'], service_url: 'https://alt.example.org', group_ids: ['g'], groups_bound: true, manifest: { ...manifest, service: { mode: 'external' } },
   roles: { kasse: { club_roles: ['r'], member_ids: [] }, weg: { club_roles: ['x'], member_ids: [] } },
 } as unknown as AdminPlugin;
@@ -78,11 +79,11 @@ describe('Plugins verwalten', () => {
 
   it('sagt, was die Auswahl der Gruppen bewirkt', () => {
     const bound = [{ ...info('commitments:read'), groups: true }];
-    const about = (owners: string[], group_ids: string[], groups_bound: boolean, picked: string[] = []) => pluginGroupHints(
+    const about = (owners: string[], group_ids: string[], groups_bound: boolean | null, picked: string[] = []) => pluginGroupHints(
       { ...manifest, collections: Object.fromEntries(owners.map((owner) => [owner, { owner, read: ['viewers'], write: ['author'] }])) } as PluginManifest,
       { ...pluginChoice(plugin, manifest), scopes: picked, group_ids, groups_bound }, bound);
-    expect(about([], [], true)).toEqual({ hints: [], club: [], fixed: false, bound: true });
-    expect(about([], [], false, ['commitments:read'])).toEqual({ hints: ['scopes'], club: [], fixed: true, bound: true });
+    expect(about([], [], true)).toEqual({ hints: [], club: [], fixed: false, bound: true, open: false });
+    expect(about([], [], false, ['commitments:read'])).toEqual({ hints: ['scopes'], club: [], fixed: true, bound: true, open: false });
     expect(about(['member'], [], false).hints).toEqual(['recordsAll']);
     expect(about(['member'], [], true).hints).toEqual(['records', 'recordsNone']);
     expect(about(['rudel'], ['g'], true).hints).toEqual(['records']);
@@ -90,6 +91,13 @@ describe('Plugins verwalten', () => {
     expect(about(['club'], [], false)).toMatchObject({ hints: ['recordsAll', 'clubWarn'], club: ['club'] });
     expect(about(['club', 'member'], ['g'], true).hints).toEqual(['records', 'clubOff']);
     expect(about(['club'], [], true).hints).toEqual(['clubOff']);
+    // erste Freigabe: nichts vorgewählt, und ohne Wahl geht es nicht weiter
+    expect(pluginChoice({ ...plugin, version: null, manifest: null }, manifest).groups_bound).toBeNull();
+    expect(about(['rudel'], [], null)).toMatchObject({ hints: ['choose'], bound: null, open: true });
+    expect(about(['club'], [], null, ['events:read']).hints).toEqual(['choose', 'clubWarn', 'readAll']);
+    expect(about(['rudel'], ['g'], null)).toMatchObject({ bound: true, open: false });
+    expect(about(['rudel'], [], null, ['commitments:read'])).toMatchObject({ bound: true, open: false });
+    expect(about([], [], null)).toMatchObject({ hints: [], open: false });
     // eine Auswahl begrenzt das Lesen nicht, das soll niemand annehmen
     expect(about(['rudel'], ['g'], true, ['events:read']).hints).toEqual(['records', 'readAll']);
     for (const locale of ['de', 'en'] as const) {

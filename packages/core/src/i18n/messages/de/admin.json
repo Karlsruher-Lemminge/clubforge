@@ -1161,13 +1161,14 @@
     "people": "Person für „{role}“ suchen",
     "noClubRoles": "Der Verein hat noch keine Rollen angelegt.",
     "groupsHelp": {
+      "choose": "Wähle, wo das Plugin etwas anlegen und ändern darf: im ganzen Verein oder nur für ausgewählte {groups}.",
       "scopes": "Zusagen lesen, {events} und Neuigkeiten anlegen und im Chat schreiben darf das Plugin nur für die ausgewählten {groups}, soweit es das Recht dazu hat. Ohne Auswahl gar nicht.",
       "records": "Datensätze des Plugins lassen sich nur für die ausgewählten {groups} und ihre {events} anlegen und ändern, zur eigenen Person nur als Mitglied einer davon oder mit einer Rolle des Plugins. Gibt es eine Auswahl, gehen auch {events} für den ganzen Verein. Vorhandene Datensätze lassen sich weiter lesen und löschen.",
       "recordsAll": "Datensätze darf das Plugin im ganzen Verein anlegen und ändern.",
       "recordsNone": "Ohne Auswahl lassen sich nirgends Datensätze anlegen oder ändern.",
       "clubWarn": "Mit Beschränkung kann niemand mehr etwas für den ganzen Verein eintragen: {names}.",
       "clubOff": "Für den ganzen Verein kann so niemand etwas eintragen: {names}.",
-      "readAll": "Die Auswahl gilt nicht fürs Lesen: Was das Plugin nach seinen Rechten lesen darf, liest es im ganzen Verein, außer aus privaten Bereichen."
+      "readAll": "Die Auswahl begrenzt, wo das Plugin etwas anlegt oder ändert, wessen Zusagen es liest und welche Chats. Alles andere, für das du ihm das Lesen erlaubst, etwa {events} und Mitglieder, sieht es im ganzen Verein. Private {groups} und {events} nur für sie sieht es nie."
     },
     "groupsHidden": "Weitere ausgewählte sind inzwischen privat oder archiviert: {count}. Sie zählen nicht mehr als Freigabe, die Einschränkung bleibt aber bestehen.",
     "groupsHiddenRemove": "Aus der Auswahl nehmen",
@@ -1281,7 +1282,7 @@
     "serviceUrlChoice": "Das Plugin nennt eine neue Adresse für seinen Dienst. Welche soll gelten? An sie gehen Ereignisse zu Mitgliedern.",
     "serviceUrlCurrent": "Bisherige: {url}",
     "serviceUrlSuggested": "Neue: {url}",
-    "groupsBound": "Nur ausgewählte {groups}",
-    "groupsUnbound": "Keine Beschränkung"
+    "groupsBound": "Nur für ausgewählte {groups}",
+    "groupsUnbound": "Im ganzen Verein"
   }
 }

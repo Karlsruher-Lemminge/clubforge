@@ -172,7 +172,9 @@ test('Plugins: Paket mit eigener Seite als ZIP hochladen', async ({ browser }) =
   await expect(page.getByTestId('plugins-panel')).toBeVisible({ timeout: 60_000 });
   const doc = {
     manifest: 1, id: slug, version: '1.0.0', min_clubforge: '0.1.0', name: { de: `Paket ${slug}` }, description: { de: 'Eine eigene Seite' },
-    publisher: { name: 'Beispielverein' }, identity: 'none', scopes: ['events:read'], pages: [{ id: 'start', title: { de: 'Start' }, kind: 'app', path: 'index.html' }],
+    publisher: { name: 'Beispielverein' }, identity: 'required', scopes: ['events:read'],
+    collections: { trikot: { schema: { type: 'object', properties: { x: { type: 'string' } } }, owner: 'rudel', read: ['viewers'], write: ['author'] } },
+    pages: [{ id: 'start', title: { de: 'Start' }, kind: 'app', path: 'index.html' }],
   };
   const chooser = page.waitForEvent('filechooser');
   await page.getByTestId('plugin-upload').click();
@@ -186,6 +188,12 @@ test('Plugins: Paket mit eigener Seite als ZIP hochladen', async ({ browser }) =
   expect(await r.headerValue('via')).toContain('Caddy');
   const card = page.getByTestId(`plugin-${slug}`);
   await expect(card.getByTestId(`plugin-facts-${slug}`)).toContainText('eigene Seiten mit eigenem Programmcode');
+  // Ganzer Verein oder nur ausgewählte Gruppen: nichts vorgewählt, ohne Wahl keine Freigabe
+  await expect(card.getByTestId(`plugin-groups-choose-${slug}`)).toBeVisible();
+  await expect(card.getByTestId(`plugin-groups-readAll-${slug}`)).toContainText('im ganzen Verein');
+  await expect(card.getByTestId(`plugin-approve-${slug}`)).toBeDisabled();
+  await card.getByTestId(`plugin-unbound-${slug}`).click();
+  await expect(card.getByTestId(`plugin-groups-choose-${slug}`)).toHaveCount(0);
   await card.getByTestId(`plugin-approve-${slug}`).click();
   await expect(card.getByTestId(`plugin-pending-${slug}`)).toHaveCount(0);
   await expect(card).toContainText('Fassung 1.0.0');

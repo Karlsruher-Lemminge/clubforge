@@ -246,7 +246,7 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugi
               pending={p.pending}
               data={data}
               busy={busy}
-              onApprove={(c) => void send<{ token?: string; webhook_secret?: string }>('POST', `/${p.slug}/approve`, { version: p.pending!.version, ...choiceBody(p, c, p.pending!.manifest) }, tr(p.status === 'disabled' ? 'admin.plugins.activeOff' : 'admin.plugins.approved', { name, version: p.pending!.version })).then(keep)}
+              onApprove={(c) => void send<{ token?: string; webhook_secret?: string }>('POST', `/${p.slug}/approve`, { version: p.pending!.version, ...choiceBody(p, c, p.pending!.manifest, data.scopes) }, tr(p.status === 'disabled' ? 'admin.plugins.activeOff' : 'admin.plugins.approved', { name, version: p.pending!.version })).then(keep)}
               onReject={p.version ? () => void send('DELETE', `/${p.slug}/pending?version=${encodeURIComponent(p.pending!.version)}`, undefined, tr('admin.plugins.rejected', { version: p.pending!.version })) : undefined}
             />
           ) : null}
@@ -262,7 +262,7 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugi
               <SettingsForm p={p} busy={busy} send={send} />
               {p.token ? <ServiceBox p={p} busy={busy} send={send} keep={keep} /> : <Deletions p={p} />}
               {p.manifest.identity === 'none' ? <PublicSwitch p={p} busy={busy} onChange={(v) => void patch({ public: v })} /> : null}
-              <Configure key={`active-${p.updated_at}`} p={p} m={p.manifest} data={data} busy={busy} onSave={(c) => void patch(choiceBody(p, c, p.manifest!))} />
+              <Configure key={`active-${p.updated_at}`} p={p} m={p.manifest} data={data} busy={busy} onSave={(c) => void patch(choiceBody(p, c, p.manifest!, data.scopes))} />
             </>
           ) : null}
 
@@ -311,9 +311,9 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugi
 }
 
 /** Nur schicken, was die Fassung kennt: Der Server lehnt eine Adresse ohne äußeren Dienst ab. */
-function choiceBody(p: AdminPlugin, c: PluginChoice, m: PluginManifest) {
+function choiceBody(p: AdminPlugin, c: PluginChoice, m: PluginManifest, infos: PluginScopeInfo[]) {
   const { service_url, ...picked } = c;
-  const rest = { ...picked, updated_at: p.updated_at };
+  const rest = { ...picked, groups_bound: pluginGroupHints(m, c, infos).bound, updated_at: p.updated_at };
   return m.service?.mode === 'external' ? { ...rest, service_url } : rest;
 }
 
@@ -353,7 +353,7 @@ function Review({ p, pending, data, busy, onApprove, onReject }: { p: AdminPlugi
         <Button
           testID={`plugin-approve-${p.slug}`}
           label={tr('admin.plugins.approve')}
-          disabled={busy || (m.service?.mode === 'external' && !choice.service_url.trim().startsWith('https://'))}
+          disabled={busy || pluginGroupHints(m, choice, data.scopes).open || (m.service?.mode === 'external' && !choice.service_url.trim().startsWith('https://'))}
           onPress={() => onApprove(choice)}
         />
         {onReject ? <ConfirmButton testID={`plugin-reject-${p.slug}`} label={tr('admin.plugins.reject')} confirm={tr('admin.plugins.rejectConfirm')} disabled={busy} onPress={onReject} /> : null}
@@ -440,8 +440,8 @@ function ChoiceForm({ m, data, choice, onChange, slug }: { m: PluginManifest; da
           <SubHead>{g.other}</SubHead>
           {fixed ? null : (
             <View style={styles.row}>
-              <Chip testID={`plugin-bound-${slug}`} label={tr('admin.plugins.groupsBound', { groups: g.other })} selected={bound} onPress={() => onChange({ ...choice, groups_bound: true })} />
-              <Chip testID={`plugin-unbound-${slug}`} label={tr('admin.plugins.groupsUnbound')} selected={!bound} onPress={() => onChange({ ...choice, groups_bound: false, group_ids: [] })} />
+              <Chip testID={`plugin-bound-${slug}`} label={tr('admin.plugins.groupsBound', { groups: g.other })} selected={bound === true} onPress={() => onChange({ ...choice, groups_bound: true })} />
+              <Chip testID={`plugin-unbound-${slug}`} label={tr('admin.plugins.groupsUnbound')} selected={bound === false} onPress={() => onChange({ ...choice, groups_bound: false, group_ids: [] })} />
             </View>
           )}
           {hints.map((h) => (

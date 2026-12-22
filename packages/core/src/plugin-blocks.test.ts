@@ -362,7 +362,7 @@ describe('Besitzer und Adressen', () => {
   });
 
   it('fragt immer mit Mitglieds-IDs', () => {
-    expect(pluginRecordUrl('p', 'c', PERSON)).toBe(`/api/v1/plugins/p/records/c/${PERSON}`);
+    expect(pluginRecordUrl('p', 'c', PERSON)).toBe(`/api/v1/plugins/p/records/c/${PERSON}?ids=member`);
     expect(pluginRecordsUrl('p', 'c')).toBe('/api/v1/plugins/p/records/c?ids=member');
     expect(pluginRecordsUrl('p', 'c', { limit: 200, owner: { type: 'member', id: PERSON } })).toBe('/api/v1/plugins/p/records/c?ids=member&limit=200&owner_type=member');
     expect(pluginRecordsUrl('p', 'c', { limit: 200, owner: { type: 'rudel', id: 'r' }, cursor: 'a+b' })).toBe('/api/v1/plugins/p/records/c?ids=member&limit=200&owner_type=rudel&owner_id=r&cursor=a%2Bb');

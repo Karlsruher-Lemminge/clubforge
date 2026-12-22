@@ -1161,13 +1161,14 @@
     "people": "Find a person for “{role}”",
     "noClubRoles": "The club has not created any roles yet.",
     "groupsHelp": {
+      "choose": "Choose where the plugin may create and change things: in the whole club or only for selected {groups}.",
       "scopes": "The plugin may read responses, create {events} and news and write in chats only for the selected {groups}, as far as it has the permission. Without a selection not at all.",
       "records": "The plugin's records can only be created and changed for the selected {groups} and their {events}, and about oneself only as a member of one of them or with a role of the plugin. With a selection, {events} for the whole club work too. Existing records can still be read and deleted.",
       "recordsAll": "The plugin may add and change records in the whole club.",
       "recordsNone": "Without a selection, records cannot be added or changed anywhere.",
       "clubWarn": "With the restriction, nobody can add anything for the whole club any more: {names}.",
       "clubOff": "This way nobody can enter anything for the whole club: {names}.",
-      "readAll": "The selection does not apply to reading: whatever the plugin may read with its permissions, it reads across the whole club, except from private areas."
+      "readAll": "The selection limits where the plugin creates or changes something, whose responses it reads and which chats. Everything else you allow it to read, such as {events} and members, it sees across the whole club. It never sees private {groups} or {events} only for them."
     },
     "groupsHidden": "Other selected ones have become private or archived: {count}. They no longer count as allowed, but the restriction stays.",
     "groupsHiddenRemove": "Remove from selection",
@@ -1281,7 +1282,7 @@
     "serviceUrlChoice": "The plugin names a new address for its service. Which one should apply? Events about members are sent there.",
     "serviceUrlCurrent": "Current: {url}",
     "serviceUrlSuggested": "New: {url}",
-    "groupsBound": "Only selected {groups}",
-    "groupsUnbound": "No restriction"
+    "groupsBound": "Only for selected {groups}",
+    "groupsUnbound": "In the whole club"
   }
 }
