@@ -1,0 +1,604 @@
+"""Datensätze der Sammlungen (Schnittstellen § 2 bis 5, Migration 0054).
+
+Wo sie liegen, entscheidet das Manifest: ohne `sync` in `plugin_record`, nur online über REST; mit `sync: true` in
+`extension_record` (`namespace` = Plugin, `type` = Sammlung, `key` = `id`), also auch auf den Geräten. Wer lesen und
+schreiben darf, prüft `cf_plugin_may` in der Datenbank.
+
+**Personen:** Gespeichert sind Mitglieds-IDs, die Funktionen hier arbeiten nur mit ihnen. Das Plugin kennt Personen nur
+als Kennung; übersetzt wird am Rand (`incoming`, `outgoing`). Die App fragt für ihre eigenen Blöcke mit `ids=member`:
+Die Brücke benutzt dieselben Endpunkte mit derselben Anmeldung, deshalb sind Kennungen der Standard."""
+
+import base64
+import binascii
+import json
+import re
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Query, Response
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import Connection, text
+from sqlalchemy.exc import IntegrityError
+
+from .. import audit, conduct
+from ..errors import Problem, phrase, say
+from ..ids import uuid7
+from ..outbox import emit
+from . import registry
+from .manifest import Collection, FormBlock
+from .record_schema import ONLINE_BYTES, SYNC_BYTES, Issue, validate
+from .registry import Plugin
+from .session import CurrentPluginUser, PluginUser, plugin_tx
+
+MAX_ROWS = 50_000  # je Plugin in plugin_record
+MAX_BYTES = 100_000_000
+OwnerType = Literal["club", "rudel", "event", "occurrence", "member"]
+Ids = Literal["member", "subject"]
+
+
+@dataclass(frozen=True)
+class Service:
+    """Der Dienst des Plugins (`app.integration_id`)"""
+
+    plugin: Plugin
+    member_id: None = None
+
+
+Who = PluginUser | Service
+
+
+@dataclass(frozen=True)
+class Owner:
+    type: OwnerType
+    id: UUID | None = None  # None nur beim Verein
+
+
+@dataclass(frozen=True)
+class Record:
+    id: UUID
+    collection: str
+    owner: Owner
+    author: UUID | None  # None: der Dienst
+    data: dict
+    version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+def _dump(v) -> str:
+    return json.dumps(v, default=str, separators=(",", ":"), ensure_ascii=False)
+
+
+# ---------------------------------------------------------------- Lesen
+
+
+ONLINE = """SELECT id, collection, owner_type, owner_id, author_id, data, version, created_at, updated_at
+            FROM plugin_record WHERE plugin_id = :p AND collection = :c"""
+# Die RLS dieser Tabelle kennt nur die Zielgruppe; Privates blendet erst cf_plugin_may für Plugins aus
+SYNCED = """SELECT id, type AS collection, owner_type, owner_id, author_id, data, version, created_at, updated_at
+            FROM extension_record WHERE namespace = :s AND type = :c AND key = id::text AND deleted_at IS NULL
+              AND cf_plugin_may(:p, :c, 'read', owner_type, owner_id, author_id)"""
+
+
+def _collection(who: Who, name: str) -> Collection:
+    c = who.plugin.manifest.collections.get(name)
+    if c is None:
+        raise Problem(404, "collection_not_found", "Diese Sammlung gibt es im Plugin nicht")
+    return c
+
+
+def _record(r) -> Record:
+    return Record(r.id, r.collection, Owner(r.owner_type, r.owner_id), r.author_id, r.data, r.version, r.created_at,
+                  r.updated_at)
+
+
+def _params(who: Who, collection: str) -> dict:
+    return {"p": who.plugin.id, "s": who.plugin.slug, "c": collection}
+
+
+def _find(conn: Connection, who: Who, collection: str, id_: UUID) -> Record | None:
+    sql = SYNCED if _collection(who, collection).sync else ONLINE
+    r = conn.execute(text(f"{sql} AND id = :i"), {**_params(who, collection), "i": id_}).one_or_none()
+    return None if r is None else _record(r)
+
+
+def get(conn: Connection, who: Who, collection: str, id_: UUID) -> Record:
+    r = _find(conn, who, collection, id_)
+    if r is None:
+        raise Problem(404, "not_found", "Datensatz nicht gefunden")
+    return r
+
+
+def _may(conn: Connection, who: Who, collection: str, right: str, owner: Owner, author: UUID | None) -> bool:
+    return conn.execute(text("SELECT cf_plugin_may(:p, :c, :r, :t, :o, :a)"),
+                        {"p": who.plugin.id, "c": collection, "r": right, "t": owner.type, "o": owner.id,
+                         "a": author}).scalar_one()
+
+
+def _cursor(r: Record) -> str:
+    return base64.urlsafe_b64encode(f"{r.created_at.astimezone(UTC).isoformat()}|{r.id}".encode()).decode().rstrip("=")
+
+
+def _read_cursor(raw: str) -> tuple[datetime, UUID]:
+    try:
+        at, id_ = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode().split("|")
+        when = datetime.fromisoformat(at)
+        if when.tzinfo is None:
+            raise ValueError
+        return when, UUID(id_)
+    except (ValueError, binascii.Error):  # auch UnicodeDecodeError
+        raise Problem(422, "invalid_cursor", "Diese Fortsetzung gilt hier nicht") from None
+
+
+def list_records(conn: Connection, who: Who, collection: str, *, owner: Owner | None = None, mine: bool = False,
+                 cursor: str | None = None, limit: int = 50) -> tuple[list[Record], str | None]:
+    """Neueste zuerst. Was die Person nicht lesen darf, fehlt ohne Hinweis."""
+    c = _collection(who, collection)
+    sql, p = (SYNCED if c.sync else ONLINE), {**_params(who, collection), "me": who.member_id, "n": limit + 1}
+    if owner is not None:
+        if owner.type != c.owner:
+            raise _invalid_owner()
+        sql += " AND owner_id IS NOT DISTINCT FROM CAST(:o AS uuid)"
+        p["o"] = owner.id
+    if mine:
+        sql += " AND author_id IS NOT DISTINCT FROM CAST(:me AS uuid)"
+    elif not c.sync:
+        # Die Policy prüft jede Zeile einzeln; vorher eingrenzen, sonst dauert eine volle Sammlung Sekunden
+        one = owner or (Owner("club") if c.owner == "club" else None)
+        if one is None:
+            sql += " AND (author_id = CAST(:me AS uuid) OR owner_id = ANY(CAST(:readable AS uuid[])))"
+            p["readable"] = list(conn.execute(text("SELECT cf_plugin_owners(:p, :c)"), p).scalars())
+        elif not _may(conn, who, collection, "read", one, None):
+            sql += " AND author_id = CAST(:me AS uuid)"
+    if cursor is not None:
+        p["at"], p["after"] = _read_cursor(cursor)
+        sql += " AND (created_at, id) < (:at, :after)"
+    rows = [_record(r) for r in conn.execute(text(f"{sql} ORDER BY created_at DESC, id DESC LIMIT :n"), p)]
+    return rows[:limit], _cursor(rows[limit - 1]) if len(rows) > limit else None
+
+
+# ---------------------------------------------------------------- Schreiben
+
+
+def _invalid_owner() -> Problem:
+    return Problem(422, "invalid_owner", "Dieser Besitzer ist unbekannt oder hier nicht erlaubt")
+
+
+def _forbidden() -> Problem:
+    return Problem(403, "forbidden", "In diese Sammlung darfst du hier nicht schreiben")
+
+
+def _taken() -> Problem:
+    return Problem(409, "record_id_taken", "Unter dieser Kennung gibt es schon einen anderen Datensatz")
+
+
+def _stale() -> Problem:
+    return Problem(409, "version_conflict", "Der Datensatz wurde inzwischen geändert")
+
+
+def _invalid(issues: list[Issue]) -> Problem:
+    return Problem(422, "invalid_record", "Der Datensatz passt nicht zur Sammlung",
+                   issues=[{"path": i.path, "message": phrase(i.message)} for i in issues])
+
+
+def _person_fields(p: Plugin, collection: str) -> set[str]:
+    return {f.field for b in p.manifest.blocks if isinstance(b, FormBlock) and b.collection == collection
+            for f in b.fields if f.kind == "member"}
+
+
+def _check(conn: Connection, who: Who, collection: str, c: Collection, data: dict, old: Record | None) -> int:
+    """Schema, Größe und genannte Personen. Rückgabe: Größe in Bytes."""
+    issues = validate(c.schema_, data, SYNC_BYTES if c.sync else ONLINE_BYTES)
+    if issues:
+        raise _invalid(issues)
+    raw = _dump(data)
+    if c.sync:
+        # Der CHECK der Tabelle misst jsonb als Text mit Leerzeichen, mehr als das kompakte JSON eben
+        size = conn.execute(text("SELECT length(CAST(:d AS jsonb)::text)"), {"d": raw}).scalar_one()
+        if size > SYNC_BYTES:
+            raise _invalid([Issue("", "Der Datensatz ist zu groß")])
+    named = {}
+    for f in _person_fields(who.plugin, collection):
+        # Wer schon drinsteht, darf bleiben, auch nach dem Austritt
+        if data.get(f) is not None and (old is None or old.data.get(f) != data[f]):
+            named[f] = UUID(data[f])
+    if named:
+        listed = set(conn.execute(text("SELECT cf_plugin_listed(:i)"), {"i": list(set(named.values()))}).scalars())
+        if any(m not in listed for m in named.values()):
+            raise _unknown_person()
+    return len(raw.encode())
+
+
+def _unknown_person() -> Problem:
+    return Problem(422, "unknown_person", "Eine genannte Person gibt es nicht")
+
+
+def _quota(conn: Connection, who: Who, c: Collection, owner: Owner, bytes_: int, old: Record | None) -> None:
+    """Grenzen je Plugin, unter dem Lock aus `put`."""
+    from ..integrations import MAX_PER_OWNER, NS_MAX_BYTES, NS_MAX_ROWS  # importiert dieses Modul
+
+    u = conn.execute(text("SELECT records, bytes, at_owner FROM cf_plugin_usage(:p, :s, :t, :o)"),
+                     {"p": who.plugin.id, "s": c.sync, "t": owner.type, "o": owner.id}).one()
+    rows, size = (NS_MAX_ROWS, NS_MAX_BYTES) if c.sync else (MAX_ROWS, MAX_BYTES)
+    before = len(_dump(old.data).encode()) if old else 0
+    if (old is None and u.records >= rows) or (bytes_ > before and u.bytes + bytes_ - before > size):
+        raise Problem(422, "quota_exceeded",
+                      say("detail.plugin_quota", "Höchstens {rows} Datensätze und {mb} MB je Plugin", rows=rows,
+                          mb=size // 1_000_000))
+    if c.sync and old is None and u.at_owner >= MAX_PER_OWNER:
+        raise Problem(422, "quota_exceeded",
+                      say("detail.plugin_owner_quota", "Höchstens {max} Datensätze an derselben Stelle",
+                          max=MAX_PER_OWNER))
+
+
+def _check_conduct(conn: Connection, who: Who, c: Collection, owner: Owner) -> None:
+    """Schreibsperre und Verhaltensregeln, wenn andere Mitglieder den Text lesen. Vertrauliches (Kontodaten an die
+    Kasse) bleibt möglich."""
+    if who.member_id is None or "viewers" not in c.read or owner.type == "member":
+        return
+    if owner.type == "rudel":
+        group = owner.id
+    elif owner.type == "occurrence":
+        group = conduct.occurrence_rudel(conn, owner.id)
+    elif owner.type == "event":
+        r = conn.execute(text("SELECT aud_club, aud_rudel FROM event WHERE id = :e"), {"e": owner.id}).one_or_none()
+        group = UUID(str(r.aud_rudel[0])) if r and not r.aud_club and len(r.aud_rudel) == 1 else None
+    else:
+        group = None
+    conduct.check_can_write(conn, who.member_id, group)
+
+
+def put(conn: Connection, u: Who, collection: str, owner: Owner, data: dict, *, id: UUID | None = None,  # noqa: A002
+        version: int | None = None) -> Record:
+    """Anlegen (`version` leer und die `id` neu oder leer) oder ersetzen. Alle Personen als Mitglieds-IDs."""
+    old = _find(conn, u, collection, id) if id is not None else None
+    if old is not None:
+        return update(conn, u, collection, id, data, owner=owner, version=version)
+    if version is not None:
+        raise Problem(404, "not_found", "Datensatz nicht gefunden")
+    return create(conn, u, collection, owner, data, id=id)[0]
+
+
+def _lock(conn: Connection, who: Who) -> None:
+    """Ein Schreiber je Plugin: zählt sonst an den Grenzen vorbei. Derselbe Lock wie `PUT /ext/…`."""
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('extension_record'), hashtext(:s))"),
+                 {"s": who.plugin.slug})
+
+
+def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict,
+           *, id: UUID | None = None) -> tuple[Record, bool]:  # noqa: A002
+    """Neuer Datensatz; `False`, wenn es genau diesen schon gab (die Antwort war verloren gegangen)."""
+    c = _collection(who, collection)
+    if id is not None and id.version != 7:
+        # auch wegen extension_record: Dort sind die IDs aus `PUT /ext/…` vorhersagbar (UUIDv5)
+        raise _invalid([Issue("/id", "Hier fehlt eine UUIDv7")])
+    if owner.type != c.owner or (owner.type == "club") != (owner.id is None):
+        raise _invalid_owner()
+    _lock(conn, who)
+    id = id or uuid7()  # noqa: A001
+    mine = conn.execute(text("SELECT CAST(:i AS uuid) AS id, r.* FROM cf_plugin_own_record(:p, :i) r"),
+                        {"p": who.plugin.id, "i": id}).one_or_none()
+    if mine is not None:
+        r = _record(mine)
+        if (r.collection, r.owner, r.data) != (collection, owner, data):
+            raise _taken()
+        return r, False
+    if not _may(conn, who, collection, "create", owner, who.member_id):
+        # ob es an diesem Besitzer oder überhaupt nicht geht; ein privater klingt wie ein unbekannter
+        general = "plugin" in c.write if who.member_id is None else \
+            owner.type != "club" and _may(conn, who, collection, "write", Owner(owner.type), who.member_id)
+        raise _invalid_owner() if general else _forbidden()
+    _check_conduct(conn, who, c, owner)
+    size = _check(conn, who, collection, c, data, None)
+    _quota(conn, who, c, owner, size, None)
+    body = _dump(data)
+    if c.sync:
+        if _submit(conn, who, collection, id, owner, body, None) == "exists":
+            raise _taken()
+    else:
+        try:
+            with conn.begin_nested():
+                conn.execute(text("""INSERT INTO plugin_record (id, plugin_id, collection, owner_type, owner_id,
+                                       author_id, data, bytes)
+                                     VALUES (:i, :p, :c, :t, :o, :a, CAST(:d AS jsonb), :b)"""),
+                             {"i": id, "p": who.plugin.id, "c": collection, "t": owner.type, "o": owner.id,
+                              "a": who.member_id, "d": body, "b": size})
+        except IntegrityError:
+            raise _taken() from None
+    _submitted(conn, who, c, collection, id)
+    now = conn.execute(text("SELECT now()")).scalar_one()
+    return Record(id, collection, owner, who.member_id, data, 1, now, now), True
+
+
+def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *, owner: Owner | None = None,
+           version: int | None = None) -> Record:
+    c = _collection(who, collection)
+    _lock(conn, who)
+    old = get(conn, who, collection, id_)
+    if owner is not None and owner != old.owner:
+        raise _invalid_owner()
+    if not _may(conn, who, collection, "write", old.owner, old.author):
+        raise _forbidden()
+    if version is not None and version != old.version:
+        raise _stale()
+    _check_conduct(conn, who, c, old.owner)
+    size = _check(conn, who, collection, c, data, old)
+    _quota(conn, who, c, old.owner, size, old)
+    body = _dump(data)
+    if c.sync:
+        _submit(conn, who, collection, id_, old.owner, body, old.version)
+    elif not conn.execute(text("""UPDATE plugin_record SET data = CAST(:d AS jsonb), bytes = :b, version = version + 1,
+                                    updated_at = now() WHERE id = :i AND version = :v"""),
+                          {"d": body, "b": size, "i": id_, "v": old.version}).rowcount:
+        raise _stale()
+    _submitted(conn, who, c, collection, id_)
+    return replace(old, data=data, version=old.version + 1,
+                   updated_at=conn.execute(text("SELECT now()")).scalar_one())
+
+
+def delete(conn: Connection, who: Who, collection: str, id_: UUID, *, version: int | None = None) -> None:
+    c = _collection(who, collection)
+    _lock(conn, who)
+    old = get(conn, who, collection, id_)
+    if not _may(conn, who, collection, "write", old.owner, old.author):
+        raise _forbidden()
+    if version is not None and version != old.version:
+        raise _stale()
+    if c.sync:
+        _submit(conn, who, collection, id_, old.owner, None, old.version)
+    else:
+        conn.execute(text("DELETE FROM plugin_record WHERE id = :i"), {"i": id_})
+
+
+def _submit(conn: Connection, who: Who, collection: str, id_: UUID, owner: Owner, body: str | None,
+            version: int | None) -> str:
+    out = conn.execute(text("SELECT cf_ext_submit(:p, :c, :i, :t, :o, CAST(:d AS jsonb), :v)"),
+                       {"p": who.plugin.id, "c": collection, "i": id_, "t": owner.type, "o": owner.id, "d": body,
+                        "v": version}).scalar_one()
+    if out == "forbidden":
+        raise _forbidden()
+    if out == "not_found":
+        raise Problem(404, "not_found", "Datensatz nicht gefunden")
+    if out == "version":
+        raise _stale()
+    return out
+
+
+def _submitted(conn: Connection, who: Who, c: Collection, collection: str, id_: UUID) -> None:
+    if who.member_id is not None:  # der Dienst weiß selbst, was er schreibt
+        emit(conn, "ExtensionSubmitted", "extension_record" if c.sync else "plugin_record", id_, who.member_id,
+             {"plugin_id": who.plugin.id, "collection": collection, "record_id": id_, "author": who.member_id})
+
+
+# ---------------------------------------------------------------- Personen übersetzen
+
+
+UUIDS = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
+
+
+def hide_members(conn: Connection, plugin: UUID, value):
+    """Jede Mitglieds-ID in `value` durch die Kennung ersetzen, egal in welchem Feld: Nach einer neuen Fassung weiß
+    niemand mehr, welche Felder früher Personen nannten. Ohne Kennung (anonymisiert) bleibt `null`, nie die ID."""
+    raw = _dump(value)
+    found = {UUID(x) for x in UUIDS.findall(raw)}
+    if not found:
+        return value
+    names = {str(r.member_id): r.subject for r in conn.execute(
+        text("SELECT member_id, subject FROM cf_plugin_subjects(:p, :i)"), {"p": plugin, "i": list(found)})}
+    if not names:
+        return value
+    for m in (m for m, s in names.items() if s is None):
+        raw = re.sub(f'"{m}"(?!:)', "null", raw, flags=re.IGNORECASE)
+    return json.loads(UUIDS.sub(lambda x: str(names.get(x[0].lower(), x[0]) or ""), raw))
+
+
+def outgoing(conn: Connection, who: Who, records: list[Record], ids: Ids) -> list[dict]:
+    synced = {n for n, c in who.plugin.manifest.collections.items() if c.sync}
+    out = []
+    for r in records:
+        mine = r.author == who.member_id
+        # wer einen synchronisierten Datensatz verfasst hat, erfahren andere Mitglieder nie (auch nicht im Sync)
+        author = r.author if mine or r.collection not in synced or who.member_id is None else None
+        out.append({"id": str(r.id), "collection": r.collection,
+                    "owner": {"type": r.owner.type} | ({} if r.owner.type == "club" else {"id": str(r.owner.id)}),
+                    "author": author and str(author), "mine": mine, "data": r.data, "version": r.version,
+                    "created_at": _iso(r.created_at), "updated_at": _iso(r.updated_at)})
+    return out if ids == "member" else hide_members(conn, who.plugin.id, out)
+
+
+def _iso(t: datetime) -> str:
+    return t.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+class OwnerIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: OwnerType
+    id: UUID | None = None
+
+
+def incoming_owner(conn: Connection, who: Who, owner: OwnerIn, ids: Ids) -> Owner:
+    """`{type: "member"}` ohne `id` heißt „ich selbst“."""
+    if owner.type != "member":
+        return Owner(owner.type, owner.id)
+    if owner.id is None:
+        if who.member_id is None:
+            raise _invalid_owner()
+        return Owner("member", who.member_id)
+    m = owner.id if ids == "member" else registry.member_of(conn, who.plugin.id, owner.id)
+    if m is None:
+        raise _invalid_owner()
+    return Owner("member", m)
+
+
+def incoming(conn: Connection, who: Who, collection: str, data: dict, ids: Ids) -> dict:
+    """Kennungen in den Personenfeldern der Formulare durch Mitglieds-IDs ersetzen"""
+    c, out = _collection(who, collection), dict(data)
+    for f in _person_fields(who.plugin, collection):
+        v = out.get(f)
+        if not isinstance(v, str):
+            continue  # Falsches meldet das Schema
+        try:
+            person = UUID(v)
+        except ValueError:
+            continue
+        m = person if ids == "member" else registry.member_of(conn, who.plugin.id, person)
+        if m is None:
+            if issues := validate(c.schema_, data, ONLINE_BYTES):
+                raise _invalid(issues)
+            raise _unknown_person()
+        out[f] = str(m)
+    return out
+
+
+# ---------------------------------------------------------------- App und Brücke
+
+
+router = APIRouter(prefix="/api/v1/plugins/{slug}/records/{collection}")
+
+IdsQuery = Annotated[Ids, Query(description="`member`: Mitglieds-IDs für die Blöcke der App; sonst Kennungen")]
+Limit = Annotated[int, Query(ge=1, le=200)]
+Cursor = Annotated[str | None, Query(max_length=200)]
+Version = Annotated[int | None, Query(ge=1, le=2**31 - 1)]
+
+
+class RecordNew(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: UUID | None = None
+    owner: OwnerIn
+    data: dict
+
+
+class RecordChange(BaseModel):
+    """Ohne `owner` nur zum Ersetzen; er ändert sich nie. Personen als Kennung."""
+
+    model_config = ConfigDict(extra="forbid")
+    owner: OwnerIn | None = None
+    data: dict
+    version: Annotated[int, Field(ge=1, le=2**31 - 1)] | None = None
+
+
+def _allow(u: PluginUser, ids: Ids) -> None:
+    if ids == "member" and u.via != "app":
+        raise Problem(403, "forbidden", "Eine Plugin-Seite sieht Personen nur als Kennung")
+
+
+def _filter(conn: Connection, who: Who, owner_type: OwnerType | None, owner_id: UUID | None, ids: Ids) -> Owner | None:
+    if owner_type is None:
+        if owner_id is not None:
+            raise _invalid_owner()
+        return None
+    owner = incoming_owner(conn, who, OwnerIn(type=owner_type, id=owner_id), ids)
+    if (owner.type == "club") != (owner.id is None):
+        raise _invalid_owner()
+    return owner
+
+
+def page(conn: Connection, who: Who, collection: str, ids: Ids, owner_type: OwnerType | None, owner_id: UUID | None,
+         mine: bool, cursor: str | None, limit: int) -> dict:
+    rows, after = list_records(conn, who, collection, owner=_filter(conn, who, owner_type, owner_id, ids), mine=mine,
+                               cursor=cursor, limit=limit)
+    return {"records": outgoing(conn, who, rows, ids), "next_cursor": after}
+
+
+@router.get("")
+def list_endpoint(collection: str, u: CurrentPluginUser, ids: IdsQuery = "subject",
+                  owner_type: OwnerType | None = None, owner_id: UUID | None = None, mine: bool = False,
+                  cursor: Cursor = None, limit: Limit = 50) -> dict:
+    _allow(u, ids)
+    with plugin_tx(u) as conn:
+        return page(conn, u, collection, ids, owner_type, owner_id, mine, cursor, limit)
+
+
+@router.post("", status_code=201)
+def create_endpoint(collection: str, body: RecordNew, u: CurrentPluginUser, response: Response,
+                    ids: IdsQuery = "subject") -> dict:
+    _allow(u, ids)
+    with plugin_tx(u) as conn:
+        r, new = create(conn, u, collection, incoming_owner(conn, u, body.owner, ids),
+                        incoming(conn, u, collection, body.data, ids), id=body.id)
+        if not new:
+            response.status_code = 200
+        return outgoing(conn, u, [r], ids)[0]
+
+
+@router.get("/{id_}")
+def get_endpoint(collection: str, id_: UUID, u: CurrentPluginUser, ids: IdsQuery = "subject") -> dict:
+    _allow(u, ids)
+    with plugin_tx(u) as conn:
+        return outgoing(conn, u, [get(conn, u, collection, id_)], ids)[0]
+
+
+@router.put("/{id_}")
+def put_endpoint(collection: str, id_: UUID, body: RecordChange, u: CurrentPluginUser,
+                 ids: IdsQuery = "subject") -> dict:
+    _allow(u, ids)
+    with plugin_tx(u) as conn:
+        owner = incoming_owner(conn, u, body.owner, ids) if body.owner else None
+        r = update(conn, u, collection, id_, incoming(conn, u, collection, body.data, ids), owner=owner,
+                   version=body.version)
+        return outgoing(conn, u, [r], ids)[0]
+
+
+@router.delete("/{id_}")
+def delete_endpoint(collection: str, id_: UUID, u: CurrentPluginUser, version: Version = None) -> dict:
+    with plugin_tx(u) as conn:
+        delete(conn, u, collection, id_, version=version)
+    return {}
+
+
+# ---------------------------------------------------------------- Dienst (Endpunkte in integrations.py)
+
+
+def service_put(conn: Connection, who: Service, collection: str, id_: UUID, body: RecordChange, label: str) -> dict:
+    """Ersetzen oder unter dieser `id` anlegen; dann gehört `owner` dazu."""
+    data = incoming(conn, who, collection, body.data, "subject")
+    owner = incoming_owner(conn, who, body.owner, "subject") if body.owner else None
+    if owner is None or _find(conn, who, collection, id_) is not None:
+        r = update(conn, who, collection, id_, data, owner=owner, version=body.version)
+    else:
+        r = put(conn, who, collection, owner, data, id=id_, version=body.version)
+    _audit(conn, who, "integration.ext.put", collection, id_, label)
+    return outgoing(conn, who, [r], "subject")[0]
+
+
+def service_delete(conn: Connection, who: Service, collection: str, id_: UUID, version: int | None, label: str) -> None:
+    delete(conn, who, collection, id_, version=version)
+    _audit(conn, who, "integration.ext.delete", collection, id_, label)
+
+
+def _audit(conn: Connection, who: Service, action: str, collection: str, id_: UUID, label: str) -> None:
+    target = "extension_record" if _collection(who, collection).sync else "plugin_record"
+    audit.write(conn, None, action, target, id_, note=label,
+                after={"account_id": who.plugin.account_id, "namespace": who.plugin.slug, "type": collection})
+
+
+# ---------------------------------------------------------------- Command
+
+
+class ExtSubmit(BaseModel):
+    plugin: Annotated[str, Field(max_length=40)]
+    collection: Annotated[str, Field(max_length=40)]
+    id: UUID
+    owner_type: OwnerType
+    owner_id: UUID | None = None
+    data: dict
+
+
+def ext_submit(conn: Connection, actor: UUID, cmd: ExtSubmit) -> dict:
+    """Formular an einer Sammlung mit `sync: true`, auch aus der Offline-Warteschlange. Vertrauliches nie: Die
+    Warteschlange auf dem Gerät und `command_log` sind dafür nicht gemacht. Personen stehen als Mitglieds-ID da."""
+    who = PluginUser(registry.require(conn, cmd.plugin), actor, "app")
+    if who.plugin.manifest.identity == "none":
+        raise Problem(409, "identity_none", "Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt")
+    if not _collection(who, cmd.collection).sync:
+        raise Problem(422, "online_only", "Diese Sammlung nimmt nur online etwas an")
+    conn.execute(text("SELECT set_config('app.plugin_id', :p, true)"), {"p": str(who.plugin.id)})
+    owner = incoming_owner(conn, who, OwnerIn(type=cmd.owner_type, id=cmd.owner_id), "member")
+    data = incoming(conn, who, cmd.collection, cmd.data, "member")
+    r, _ = create(conn, who, cmd.collection, owner, data, id=cmd.id)
+    return {"id": str(r.id), "version": r.version}
+
+
+HANDLERS = {"ext.submit": (ExtSubmit, ext_submit)}

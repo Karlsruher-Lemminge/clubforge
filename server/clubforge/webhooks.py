@@ -339,8 +339,11 @@ def _action(conn: Connection, ev, acc: Account) -> dict | None:
     p = ev.payload
     if str(p.get("account_id")) != str(acc.id):
         return None
+    owner = p.get("owner_id")
+    if owner and p["owner_type"] == "member" and acc.plugin_id is not None:
+        owner = _who(conn, acc, owner).get("person")
     return {"record_id": ev.aggregate_id, "namespace": p["namespace"], "type": p["type"], "key": p["key"],
-            "owner_type": p["owner_type"], "owner_id": p.get("owner_id"), "action": p["action"],
+            "owner_type": p["owner_type"], "owner_id": owner, "action": p["action"],
             **_who(conn, acc, p["member_id"])}
 
 
@@ -387,11 +390,24 @@ def _own_plugin(conn: Connection, ev, acc: Account) -> dict | None:
     return {k: ev.payload[k] for k in ("slug",) if k in ev.payload}
 
 
-# Nur für Plugins mit Manifest und immer abonniert (`ALWAYS_SENT`), deshalb nicht in der Auswahl der Dienstkonten
+def _submitted(conn: Connection, ev, acc: Account) -> dict | None:
+    """Datensatz einer Sammlung (0054): Wer ihn geschrieben hat, erfährt der Dienst nur, wenn er die Sammlung liest."""
+    p = ev.payload
+    if str(p["plugin_id"]) != str(acc.plugin_id):
+        return None
+    reads = conn.execute(text("""SELECT v.manifest->'collections'->:c->'read' ? 'plugin'
+                                 FROM plugin p JOIN plugin_version v ON v.id = p.active_version WHERE p.id = :p"""),
+                         {"c": p["collection"], "p": acc.plugin_id}).scalar()
+    return {"record_id": p["record_id"], "collection": p["collection"],
+            **(_who(conn, acc, p["author"]) if reads else {})}
+
+
+# Nur für Plugins mit Manifest, deshalb nicht in der Auswahl der Dienstkonten; `ALWAYS_SENT` ist immer abonniert
 PLUGIN_CATALOG: dict[str, Entry] = {
     "MemberDeactivated": Entry(None, "Mitglied ausgetreten", _member_gone),
     "MemberAnonymized": Entry(None, "Mitglied anonymisiert, Daten löschen", _member_gone),
     "ConsentRevoked": Entry(None, "Zustimmung entzogen", _consent),
+    "ExtensionSubmitted": Entry(None, "Datensatz angelegt oder geändert", _submitted),
     "PluginSettingsChanged": Entry(None, "Einstellungen geändert", _own_plugin),
     "PluginUninstalled": Entry(None, "Plugin entfernt, alle Daten löschen", _own_plugin),
 }
@@ -480,7 +496,9 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
         return _finish(d, "cancelled", now, reason="disabled")
     if not always and d.event_type not in sub.event_types:
         return _finish(d, "cancelled", now, reason="unsubscribed")
-    entry = PLUGIN_CATALOG.get(d.event_type) if always else CATALOG.get(d.event_type)
+    entry = CATALOG.get(d.event_type)
+    if entry is None and sub.plugin_id is not None:
+        entry = PLUGIN_CATALOG.get(d.event_type)
     if entry is None or (entry.scope is not None and entry.scope not in sub.scopes):
         return _finish(d, "cancelled", now, reason="missing_scope")
     reason = url_problem(sub.url, extra)

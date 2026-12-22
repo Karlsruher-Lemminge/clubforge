@@ -1,0 +1,455 @@
+"""Sammlungen der Plugins über REST, Dienst und Command (plugins/records.py, Schnittstellen § 4 bis 7). Die Rechte in
+der Datenbank prüft test_plugin_records_db.py."""
+
+import json
+import re
+from uuid import UUID, uuid4
+
+import pytest
+from sqlalchemy import text
+
+from clubforge import integrations, lifecycle
+from clubforge.ids import stable, uuid7
+from clubforge.plugins import records, registry
+
+from .conftest import token_for
+from .test_integrations import api, deliveries, enqueue, fake_event, go, one, receiver  # noqa: F401
+from .test_plugin_records_db import coll, manifest
+from .test_plugin_web import as_api, execute, handoff  # noqa: F401
+from .test_plugins_registry import ADA, KASSE, MIA, OLE, PIA, SCHWIMMEN, TOM, _clean, ctx, insert, slug  # noqa: F401
+from .test_privacy import make_member
+
+FORM = {"id": "f", "type": "ui.form", "title": {"de": "Probe"}, "fields": [
+    {"field": "text", "label": {"de": "Text"}, "kind": "text"},
+    {"field": "wer", "label": {"de": "Wer"}, "kind": "member"}]}
+
+
+@pytest.fixture
+def plugin(owner, slug):  # noqa: F811
+    """Beleg an der Person (nur Kasse und Dienst), Notiz am Verein (alle, auf den Geräten), Liste an der Gruppe"""
+    doc = manifest(slug, {
+        "beleg": coll("member", ["author", "role:kasse", "plugin"], ["author", "plugin"]),
+        "notiz": coll("club", ["viewers"], ["author", "plugin"], True),
+        "liste": coll("rudel", ["viewers"], ["author", "editors"]),
+    }, blocks=[{**FORM, "id": f"f-{c}", "collection": c} for c in ("beleg", "notiz", "liste")])
+    pid, aid = insert(owner, doc, [], roles=(("kasse", None, TOM),))
+    raw, digest, prefix = integrations.new_token()
+    execute(owner, """INSERT INTO service_token (id, account_id, token_hash, prefix, expires_at)
+                      VALUES (:i, :a, :h, :p, now() + interval '1 day')""", i=uuid7(), a=aid, h=digest, p=prefix)
+    return pid, aid, raw
+
+
+def call(client, who: UUID | str, method: str, slug: str, path: str, **kw):  # noqa: F811
+    token = who if isinstance(who, str) else token_for(who)
+    return client.request(method, f"/api/v1/plugins/{slug}/records/{path}",
+                          headers={"Authorization": f"Bearer {token}"}, **kw)
+
+
+def ok(r, status: int = 200):
+    assert r.status_code == status, r.text
+    return r.json()
+
+
+def problem(r) -> tuple[int, str]:
+    return r.status_code, r.json()["code"]
+
+
+def person(owner, pid: UUID, m: UUID) -> str:
+    with owner.begin() as c:
+        return str(registry.subject(c, pid, m))
+
+
+def command(client, who: UUID, payload: dict, key: UUID | None = None):
+    return client.post("/api/v1/commands/ext.submit", json=payload, headers={
+        "Authorization": f"Bearer {token_for(who)}", "Idempotency-Key": str(key or uuid7())})
+
+
+ME = {"type": "member"}
+CLUB = {"type": "club"}
+
+
+# ---------------------------------------------------------------- Anlegen, lesen, ändern, löschen
+
+
+def test_ein_datensatz_von_anfang_bis_ende(client, owner, slug, plugin):  # noqa: F811
+    r = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {"text": "Fahrt"}}), 201)
+    me = person(owner, plugin[0], MIA)
+    assert (r["collection"], r["owner"], r["author"], r["mine"], r["version"]) == \
+        ("beleg", {"type": "member", "id": me}, me, True, 1)
+    assert set(r) == {"id", "collection", "owner", "author", "mine", "data", "version", "created_at", "updated_at"}
+    assert r["created_at"].endswith("Z")
+    one_ = f"beleg/{r['id']}"
+    assert ok(call(client, MIA, "GET", slug, one_)) == r
+    assert ok(call(client, TOM, "GET", slug, one_)) == {**r, "mine": False}  # die Kasse
+    for other in (OLE, ADA):  # auch der Vereins-Admin nicht
+        assert problem(call(client, other, "GET", slug, one_)) == (404, "not_found")
+        assert ok(call(client, other, "GET", slug, "beleg"))["records"] == []
+    # ändern: nur mit der Fassung, die man kennt
+    new = ok(call(client, MIA, "PUT", slug, one_, json={"data": {"text": "Zug"}, "version": 1}))
+    assert (new["version"], new["data"]) == (2, {"text": "Zug"})
+    assert problem(call(client, MIA, "PUT", slug, one_, json={"data": {}, "version": 1})) == (409, "version_conflict")
+    assert problem(call(client, TOM, "PUT", slug, one_, json={"data": {}})) == (403, "forbidden")
+    assert problem(call(client, OLE, "PUT", slug, one_, json={"data": {}})) == (404, "not_found")
+    assert problem(call(client, MIA, "PUT", slug, one_, json={"data": {}, "owner": CLUB})) == (422, "invalid_owner")
+    assert problem(call(client, MIA, "DELETE", slug, one_, params={"version": 1})) == (409, "version_conflict")
+    assert problem(call(client, TOM, "DELETE", slug, one_)) == (403, "forbidden")
+    assert ok(call(client, MIA, "DELETE", slug, one_, params={"version": 2})) == {}
+    assert problem(call(client, MIA, "GET", slug, one_)) == (404, "not_found")
+
+
+def test_sync_sammlung_liegt_in_extension_record(client, owner, slug, plugin):  # noqa: F811
+    r = ok(call(client, MIA, "POST", slug, "notiz", json={"owner": CLUB, "data": {"text": "a"}}), 201)
+    row = one(owner, "SELECT namespace, type, key, author_id, aud_club FROM extension_record WHERE id = :i", i=r["id"])
+    assert row[:] == (slug, "notiz", r["id"], MIA, True) and r["owner"] == {"type": "club"}
+    # wer es war, sehen andere nicht: Es steht auch auf keinem fremden Gerät
+    assert ok(call(client, OLE, "GET", slug, f"notiz/{r['id']}")) == {**r, "author": None, "mine": False}
+    assert ok(call(client, MIA, "GET", slug, "notiz"))["records"] == [r]
+    put = ok(call(client, MIA, "PUT", slug, f"notiz/{r['id']}", json={"data": {"text": "b"}, "version": 1}))
+    assert put["version"] == 2
+    assert problem(call(client, MIA, "PUT", slug, f"notiz/{r['id']}", json={"data": {}, "version": 1}))[0] == 409
+    assert ok(call(client, MIA, "DELETE", slug, f"notiz/{r['id']}")) == {}
+    assert ok(call(client, MIA, "GET", slug, "notiz"))["records"] == []
+
+
+@pytest.mark.parametrize("name", ["beleg", "notiz"])
+def test_wiederholen_ist_gefahrlos_und_verraet_nichts(client, owner, slug, plugin, name):  # noqa: F811
+    own = ME if name == "beleg" else CLUB
+    body = {"id": str(uuid7()), "owner": own, "data": {"text": "x"}}
+    first = ok(call(client, MIA, "POST", slug, name, json=body), 201)
+    assert ok(call(client, MIA, "POST", slug, name, json=body), 200) == first
+    answers = [call(client, MIA, "POST", slug, name, json={**body, "data": {"text": "y"}}),
+               call(client, OLE, "POST", slug, name, json=body)]
+    assert {problem(a) for a in answers} == {(409, "record_id_taken")}
+    assert answers[0].json() == answers[1].json()  # kein Hinweis, wem er gehört
+    assert problem(call(client, MIA, "POST", slug, name, json={**body, "id": str(uuid4())})) == (422, "invalid_record")
+    n = one(owner, """SELECT count(*) FROM domain_event WHERE type = 'ExtensionSubmitted'
+                      AND payload->>'record_id' = :i""", i=body["id"])[0]
+    assert n == 1
+
+
+def test_besitzer(client, slug, plugin):  # noqa: F811
+    def post(who, name, own):
+        return call(client, who, "POST", slug, name, json={"owner": own, "data": {}})
+
+    for bad in ({"type": "rudel", "id": str(KASSE)}, {"type": "rudel", "id": str(uuid7())}, {"type": "rudel"}, CLUB):
+        assert problem(post(ADA, "liste", bad)) == (422, "invalid_owner"), bad  # privat klingt wie unbekannt
+    assert problem(post(MIA, "beleg", {"type": "member", "id": str(MIA)})) == (422, "invalid_owner")  # keine Kennung
+    assert problem(post(MIA, "gibt-es-nicht", CLUB)) == (404, "collection_not_found")
+    assert ok(post(ADA, "liste", {"type": "rudel", "id": str(SCHWIMMEN)}), 201)["owner"]["id"] == str(SCHWIMMEN)
+
+
+def test_an_einer_anderen_person_legt_niemand_etwas_an(client, owner, slug, plugin):  # noqa: F811
+    ole = {"type": "member", "id": person(owner, plugin[0], OLE)}
+    for who in (MIA, TOM):
+        r = call(client, who, "POST", slug, "beleg", json={"owner": ole, "data": {}})
+        assert problem(r) == (422, "invalid_owner")
+
+
+def test_liste_blaettert_und_filtert(client, slug, plugin):  # noqa: F811
+    ids = [ok(call(client, w, "POST", slug, "beleg", json={"owner": ME, "data": {"text": str(n)}}), 201)["id"]
+           for n, w in enumerate((MIA, OLE, MIA, TOM, OLE))]
+    first = ok(call(client, TOM, "GET", slug, "beleg", params={"limit": 2}))
+    second = ok(call(client, TOM, "GET", slug, "beleg", params={"limit": 2, "cursor": first["next_cursor"]}))
+    third = ok(call(client, TOM, "GET", slug, "beleg", params={"limit": 2, "cursor": second["next_cursor"]}))
+    got = [r["id"] for p in (first, second, third) for r in p["records"]]
+    assert got == ids[::-1] and third["next_cursor"] is None
+    assert [r["id"] for r in ok(call(client, TOM, "GET", slug, "beleg", params={"mine": True}))["records"]] == [ids[3]]
+    mine = ok(call(client, OLE, "GET", slug, "beleg"))["records"]
+    assert [r["id"] for r in mine] == [ids[4], ids[1]] and all(r["mine"] for r in mine)
+    of_mia = {"owner_type": "member", "owner_id": str(MIA), "ids": "member"}
+    r = call(client, TOM, "GET", slug, "beleg", params=of_mia)
+    assert [x["id"] for x in ok(r)["records"]] == [ids[2], ids[0]]
+    assert len(ok(call(client, TOM, "GET", slug, "beleg", params={"owner_type": "member"}))["records"]) == 1
+    assert problem(call(client, TOM, "GET", slug, "beleg", params={"cursor": "quatsch"})) == (422, "invalid_cursor")
+    assert problem(call(client, TOM, "GET", slug, "beleg", params={"owner_type": "club"})) == (422, "invalid_owner")
+
+
+# ---------------------------------------------------------------- Inhalt und Grenzen
+
+
+def test_schema_und_groesse(client, slug, plugin):  # noqa: F811
+    r = call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {"text": 1, "fremd": 2}})
+    assert problem(r) == (422, "invalid_record") and {i["path"] for i in r.json()["issues"]} == {"/text", "/fremd"}
+
+
+def test_knapp_gueltiger_sync_datensatz_ist_kein_serverfehler(client, owner, slug):  # noqa: F811
+    """`validate` misst kompaktes JSON, der CHECK von `extension_record` jsonb als Text mit Leerzeichen."""
+    many = {f"f{n}": {"type": "string"} for n in range(60)}
+    c = {**coll("club", ["viewers"], ["author"], True), "schema": {"type": "object", "properties": many}}
+    insert(owner, manifest(slug, {"notiz": c}), [])
+    data = {f: "x" * 260 for f in many}
+    data["f0"] += "x" * (16_384 - len(json.dumps(data, separators=(",", ":"))))
+    assert len(json.dumps(data, separators=(",", ":"))) == 16_384
+    r = call(client, MIA, "POST", slug, "notiz", json={"owner": CLUB, "data": data})
+    assert problem(r) == (422, "invalid_record") and r.json()["issues"][0]["path"] == ""
+    payload = {"plugin": slug, "collection": "notiz", "id": str(uuid7()), "owner_type": "club", "data": data}
+    assert problem(command(client, MIA, payload)) == (422, "invalid_record")
+    data["f0"] = data["f0"][:-200]
+    ok(call(client, MIA, "POST", slug, "notiz", json={"owner": CLUB, "data": data}), 201)
+
+
+def test_grenzen_je_plugin(owner, slug, plugin, as_api, monkeypatch):  # noqa: F811
+    from clubforge.errors import Problem
+    from clubforge.plugins.session import PluginUser, plugin_tx
+
+    with owner.connect() as c:
+        u = PluginUser(registry.require(c, slug), MIA, "app")
+
+    def put(name: str, n: str = "x", **kw):
+        with plugin_tx(u) as c:
+            own = records.Owner("member", MIA) if name == "beleg" else records.Owner("club")
+            return records.put(c, u, name, own, {"text": n}, **kw)
+
+    r = put("beleg")
+    monkeypatch.setattr(records, "MAX_ROWS", 1)
+    with pytest.raises(Problem, match="Höchstens 1 Datens") as e:
+        put("beleg")
+    assert e.value.code == "quota_exceeded"
+    assert put("beleg", "yy", id=r.id, version=1).version == 2  # Ändern geht weiter
+    monkeypatch.setattr(records, "MAX_ROWS", 10)
+    monkeypatch.setattr(records, "MAX_BYTES", 20)
+    with pytest.raises(Problem) as e:
+        put("beleg", "z" * 20)
+    assert e.value.code == "quota_exceeded"
+    monkeypatch.setattr(integrations, "MAX_PER_OWNER", 1)
+    put("notiz")
+    with pytest.raises(Problem) as e:
+        put("notiz")
+    assert e.value.code == "quota_exceeded"
+
+
+def test_schreibsperre_nur_wenn_andere_mitlesen(client, owner, slug, plugin):  # noqa: F811
+    sid = uuid7()
+    execute(owner, """INSERT INTO member_sanction (id, member_id, kind, until, created_by, reason)
+                      VALUES (:i, :m, 'mute', now() + interval '1 hour', :a, 'Pytest')""", i=sid, m=OLE, a=ADA)
+    try:
+        r = call(client, OLE, "POST", slug, "notiz", json={"owner": CLUB, "data": {}})
+        assert problem(r) == (403, "muted")
+        ok(call(client, OLE, "POST", slug, "beleg", json={"owner": ME, "data": {}}), 201)
+    finally:
+        execute(owner, "DELETE FROM member_sanction WHERE id = :i", i=sid)
+
+
+def test_ohne_identitaet_kein_datensatz(client, owner, slug):  # noqa: F811
+    insert(owner, manifest(slug, {}, identity="none"), [])  # Sammlungen lässt das Manifest dann nicht zu
+    assert problem(call(client, MIA, "GET", slug, "stand")) == (409, "identity_none")
+    payload = {"plugin": slug, "collection": "stand", "id": str(uuid7()), "owner_type": "club", "data": {}}
+    assert problem(command(client, MIA, payload)) == (409, "identity_none")
+
+
+# ---------------------------------------------------------------- Personen
+
+
+def test_app_sieht_mitglieder_das_plugin_kennungen(client, owner, slug, plugin, as_api):  # noqa: F811
+    ole, me = person(owner, plugin[0], OLE), person(owner, plugin[0], MIA)
+    r = ok(call(client, MIA, "POST", slug, "beleg", params={"ids": "member"},
+                json={"owner": ME, "data": {"wer": str(OLE)}}), 201)
+    assert (r["data"]["wer"], r["author"], r["owner"]["id"]) == (str(OLE), str(MIA), str(MIA))
+    path = f"beleg/{r['id']}"
+    b = ok(call(client, MIA, "GET", slug, path))
+    assert (b["data"]["wer"], b["author"], b["owner"]["id"]) == (ole, me, me)
+    # zurückgeschrieben wird die Kennung, gespeichert die Person
+    new = ok(call(client, MIA, "PUT", slug, path, json={"owner": b["owner"], "data": b["data"], "version": 1}))
+    assert new["data"]["wer"] == ole
+    assert one(owner, "SELECT data->>'wer' FROM plugin_record WHERE id = :i", i=r["id"])[0] == str(OLE)
+    for params, value in (({}, str(OLE)), ({"ids": "member"}, ole), ({}, str(uuid7()))):
+        x = call(client, MIA, "POST", slug, "beleg", params=params, json={"owner": ME, "data": {"wer": value}})
+        assert problem(x) == (422, "unknown_person")
+    # die Seite im Browser des Handys darf nie Mitglieds-IDs verlangen
+    s = handoff(slug)
+    assert ok(call(client, s, "GET", slug, path))["author"] == me
+    assert problem(call(client, s, "GET", slug, path, params={"ids": "member"})) == (403, "forbidden")
+    assert problem(call(client, s, "POST", slug, "beleg", params={"ids": "member"},
+                        json={"owner": ME, "data": {}})) == (403, "forbidden")
+
+
+def test_ausgetretene_bleiben_im_alten_datensatz(client, owner, slug, plugin):  # noqa: F811
+    m = make_member(owner, "plugin-alt")
+    r = ok(call(client, MIA, "POST", slug, "beleg", params={"ids": "member"},
+                json={"owner": ME, "data": {"wer": str(m)}}), 201)
+    execute(owner, "UPDATE member SET status = 'inactive' WHERE id = :m", m=m)
+    change = {"data": {"wer": str(m), "text": "neu"}}
+    ok(call(client, MIA, "PUT", slug, f"beleg/{r['id']}", params={"ids": "member"}, json=change))
+    x = call(client, MIA, "POST", slug, "beleg", params={"ids": "member"}, json={"owner": ME, **change})
+    assert problem(x) == (422, "unknown_person")
+
+
+def test_kein_leseweg_des_plugins_verraet_mitglieds_ids(client, owner, slug, plugin, receiver, as_api):  # noqa: F811
+    """Alles, was beim Plugin ankommt, gegen die IDs aller Mitglieder: Brücke, Browserseite, Dienst, Webhooks,
+    Fehler. Auch Felder, die nie als Person gekennzeichnet waren, und Texte, in denen eine ID steht."""
+    pid, aid, token = plugin
+    with owner.connect() as c:
+        members = {str(m) for m in c.execute(text("SELECT id FROM member")).scalars()}
+    gone = make_member(owner, "plugin-anonym")
+    execute(owner, "UPDATE member SET anonymized_at = now(), status = 'inactive' WHERE id = :m", m=gone)
+    members.add(str(gone))
+    club = {"wer": str(OLE), "text": f"von {str(TOM).upper()} und {gone}"}
+    rows = [ok(call(client, MIA, "POST", slug, c, params={"ids": "member"}, json={"owner": o, "data": club}), 201)
+            for c, o in (("beleg", ME), ("notiz", CLUB))]
+    raw = f'{{"wer": "{gone}", "text": "{PIA}"}}'  # wie aus einer früheren Fassung
+    execute(owner, "UPDATE plugin_record SET data = CAST(:d AS jsonb) WHERE id = :i", d=raw, i=rows[0]["id"])
+    page = handoff(slug)
+    seen = {}
+    for who in (MIA, page):
+        for r in rows:
+            seen[f"{who}/{r['collection']}"] = call(client, who, "GET", slug, r["collection"])
+            seen[f"{who}/{r['id']}"] = call(client, who, "GET", slug, f"{r['collection']}/{r['id']}")
+    beleg = f"/plugin/records/beleg/{rows[0]['id']}"
+    me = person(owner, pid, MIA)
+    card = {"owner_type": "member", "owner_id": me, "data": {"text": str(OLE)}}
+    for name, method, path, body in (
+            ("liste", "GET", "/plugin/records/beleg", None), ("einer", "GET", beleg, None),
+            ("ändern", "PUT", beleg, {"data": {"text": str(TOM)}}), ("karte", "PUT", f"/ext/{slug}/karte/k", card),
+            ("karten", "GET", f"/ext/{slug}", None), ("plugin", "GET", "/plugin", None)):
+        seen[name] = api(client, token, method, path, **({"json": body} if body else {}))
+    assert {k: r.status_code for k, r in seen.items() if r.status_code != 200} == {}
+    stored = one(owner, "SELECT owner_id FROM extension_record WHERE namespace = :s AND type = 'karte'", s=slug)
+    assert stored[0] == MIA
+    seen["fehler"] = call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {"wer": str(OLE)}})
+    # Webhooks, wie sie wirklich ankommen
+    sid = uuid7()
+    execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
+                      VALUES (:i, :a, :u, :s, :t)""", i=sid, a=aid, u=f"http://127.0.0.1:{receiver.port}/s/200/x",
+            s=integrations.webhooks.encrypt("x"), t=["ExtensionSubmitted", "ExtensionAction"])
+    card_id = UUID(seen["karte"].json()["id"])
+    for r in rows:
+        enqueue(owner, fake_event("ExtensionSubmitted", UUID(r["id"]), {
+            "plugin_id": str(pid), "collection": r["collection"], "record_id": r["id"], "author": str(MIA)}))
+    enqueue(owner, fake_event("ExtensionAction", card_id, {
+        "account_id": str(aid), "namespace": slug, "type": "karte", "key": "k", "owner_type": "member",
+        "owner_id": str(MIA), "action": "los", "member_id": str(MIA)}))
+    sent = deliveries(owner, sid)
+    assert go(receiver, *[d.id for d in sent]) == 3
+    assert [d.status for d in deliveries(owner, sid)] == ["sent"] * 3
+    data = [d.payload["data"] for d in sent]
+    # die Notiz liest der Dienst nicht, also erfährt er auch nicht, von wem sie ist
+    assert data[0] == {"record_id": rows[0]["id"], "collection": "beleg", "person": me}
+    assert data[1] == {"record_id": rows[1]["id"], "collection": "notiz"}
+    assert (data[2]["owner_id"], data[2]["person"]) == (me, me)
+    everything = {k: r.text for k, r in seen.items()} | {f"webhook{n}": json.dumps(d.payload) for n, d in
+                                                         enumerate(sent)}
+    leaks = {k: found for k, v in everything.items()
+             if (found := members & {x.lower() for x in re.findall(r"[0-9a-fA-F-]{36}", v)})}
+    assert not leaks
+    assert ok(call(client, MIA, "GET", slug, "notiz"))["records"][0]["data"]["text"].endswith(" und ")
+
+
+def test_fremdes_ereignis_erreicht_das_plugin_nicht(owner, slug, plugin):  # noqa: F811
+    sid = uuid7()
+    execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
+                      VALUES (:i, :a, 'https://example.org/x', 'x', '{ExtensionSubmitted}')""", i=sid, a=plugin[1])
+    enqueue(owner, fake_event("ExtensionSubmitted", uuid7(), {"plugin_id": str(uuid7()), "collection": "beleg",
+                                                              "record_id": str(uuid7()), "author": str(MIA)}))
+    assert deliveries(owner, sid) == []
+
+
+# ---------------------------------------------------------------- Dienst
+
+
+def test_dienst_liest_und_schreibt_nur_mit_recht(client, owner, slug, plugin):  # noqa: F811
+    pid, _, token = plugin
+    mine = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {"text": "a"}}), 201)
+    assert ok(api(client, token, "GET", "/plugin/records/beleg"))["records"] == [{**mine, "mine": False}]
+    r = ok(api(client, token, "PUT", f"/plugin/records/beleg/{mine['id']}", json={"data": {"text": "b"}, "version": 1}))
+    assert (r["version"], r["author"]) == (2, mine["author"])
+    old = api(client, token, "PUT", f"/plugin/records/beleg/{mine['id']}", json={"data": {}, "version": 1})
+    assert problem(old) == (409, "version_conflict")
+    # an einer Person anlegen; sie sieht es, weil sie `author` nicht ist, nicht
+    rid = uuid7()
+    body = {"owner": {"type": "member", "id": person(owner, pid, OLE)}, "data": {"text": "c"}}
+    new = ok(api(client, token, "PUT", f"/plugin/records/beleg/{rid}", json=body))
+    assert (new["author"], new["owner"]) == (None, body["owner"])
+    assert ok(api(client, token, "PUT", f"/plugin/records/beleg/{rid}", json=body))["version"] == 2
+    assert ok(call(client, OLE, "GET", slug, "beleg"))["records"] == []
+    assert ok(api(client, token, "DELETE", f"/plugin/records/beleg/{rid}")) == {}
+    # `notiz` darf er schreiben, aber nicht lesen; `liste` gar nicht
+    ok(api(client, token, "PUT", f"/plugin/records/notiz/{uuid7()}", json={"owner": CLUB, "data": {"text": "d"}}))
+    assert ok(api(client, token, "GET", "/plugin/records/notiz"))["records"] == []
+    assert [x["data"] for x in ok(call(client, OLE, "GET", slug, "notiz"))["records"]] == [{"text": "d"}]
+    group = {"owner": {"type": "rudel", "id": str(SCHWIMMEN)}, "data": {}}
+    assert problem(api(client, token, "PUT", f"/plugin/records/liste/{uuid7()}", json=group)) == (403, "forbidden")
+    n = one(owner, "SELECT count(*) FROM domain_event WHERE type = 'ExtensionSubmitted' AND payload->>'plugin_id' = :p",
+            p=str(pid))[0]
+    assert n == 1  # nur, was die Person geschrieben hat
+
+
+def test_ext_endpunkte_umgehen_die_sammlung_nicht(client, slug, plugin):  # noqa: F811
+    token = plugin[2]
+    ok(call(client, MIA, "POST", slug, "notiz", json={"owner": CLUB, "data": {"text": "a"}}), 201)
+    ok(api(client, token, "PUT", f"/ext/{slug}/stand/k", json={"owner_type": "club", "data": {"n": 1}}))
+    assert [r["type"] for r in ok(api(client, token, "GET", f"/ext/{slug}"))["records"]] == ["stand"]
+    for method, body in (("PUT", {"json": {"owner_type": "club", "data": {}}}), ("DELETE", {})):
+        assert problem(api(client, token, method, f"/ext/{slug}/notiz/k", **body)) == (422, "use_records")
+
+
+def test_konto_ohne_plugin_hat_keine_sammlungen(client, owner):
+    aid, (raw, digest, prefix) = uuid7(), integrations.new_token()
+    execute(owner, "INSERT INTO service_account (id, name) VALUES (:a, :n)", a=aid, n=f"Pytest {aid}")
+    try:
+        execute(owner, """INSERT INTO service_token (id, account_id, token_hash, prefix, expires_at)
+                          VALUES (:i, :a, :h, :p, now() + interval '1 day')""", i=uuid7(), a=aid, h=digest, p=prefix)
+        assert problem(api(client, raw, "GET", "/plugin/records/beleg")) == (404, "plugin_not_found")
+    finally:
+        execute(owner, "DELETE FROM service_account WHERE id = :a", a=aid)
+
+
+# ---------------------------------------------------------------- Command
+
+
+def test_ext_submit(client, owner, slug, plugin):  # noqa: F811
+    rid, key = uuid7(), uuid7()
+    payload = {"plugin": slug, "collection": "notiz", "id": str(rid), "owner_type": "club", "owner_id": None,
+               "data": {"text": "a", "wer": str(OLE)}}
+    r = command(client, MIA, payload, key)
+    assert r.status_code == 202 and r.json()["result"] == {"id": str(rid), "version": 1}
+    assert command(client, MIA, payload, key).json() == r.json()  # derselbe Schlüssel
+    assert command(client, MIA, payload).status_code == 202  # neuer Schlüssel, gleicher Datensatz
+    row = one(owner, "SELECT namespace, type, key, author_id, data->>'wer' FROM extension_record WHERE id = :i", i=rid)
+    assert row[:] == (slug, "notiz", str(rid), MIA, str(OLE))
+    ev = one(owner, """SELECT actor_id, payload FROM domain_event WHERE type = 'ExtensionSubmitted'
+                       AND aggregate_id = :i""", i=rid)
+    assert ev.payload == {"plugin_id": str(plugin[0]), "collection": "notiz", "record_id": str(rid),
+                          "author": str(MIA)} and ev.actor_id == MIA
+    assert problem(command(client, OLE, payload)) == (409, "record_id_taken")
+    secret = {**payload, "collection": "beleg", "owner_type": "member", "id": str(uuid7())}
+    assert problem(command(client, MIA, secret)) == (422, "online_only")
+    assert problem(command(client, MIA, {**payload, "plugin": "gibt-es-nicht"})) == (404, "plugin_not_found")
+    bad = {**payload, "id": str(uuid7()), "data": {"text": 1}}
+    assert problem(command(client, MIA, bad)) == (422, "invalid_record")
+    # vorhersagbare IDs aus PUT /ext/… lassen sich nicht besetzen
+    taken = {**payload, "id": str(stable("extension_record", slug, "ui.card", "k"))}
+    assert problem(command(client, MIA, taken)) == (422, "invalid_record")
+
+
+# ---------------------------------------------------------------- Lebenszyklus
+
+
+def test_anonymisierung_und_export(client, owner, slug, plugin, monkeypatch):  # noqa: F811
+    m = make_member(owner, "plugin-weg")
+    pid = plugin[0]
+    kept, own, about, note, foreign = uuid7(), uuid7(), uuid7(), uuid7(), uuid7()
+    with owner.begin() as c:
+        for i, o, a, t in ((kept, MIA, MIA, "fremd"), (own, MIA, m, "eigen"), (about, m, None, "über mich")):
+            c.execute(text("""INSERT INTO plugin_record (id, plugin_id, collection, owner_type, owner_id, author_id,
+                                data, bytes) VALUES (:i, :p, 'beleg', 'member', :o, :a, :d, 10)"""),
+                      {"i": i, "p": pid, "o": o, "a": a, "d": json.dumps({"text": t})})
+        for i, a, t in ((note, m, "Notiz"), (foreign, MIA, "fremde Notiz")):
+            c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, author_id, data)
+                              VALUES (CAST(:i AS uuid), :s, 'notiz', CAST(:i AS text), 'club', :a, :d)"""),
+                      {"i": str(i), "s": slug, "a": a, "d": json.dumps({"text": t})})
+    monkeypatch.setattr(lifecycle, "delete_idp_user", lambda *_: None, raising=False)
+    with owner.connect() as c:
+        out = lifecycle.build_export(c, m)
+        assert {r["data"]["text"] for r in out["plugin_daten.json"]} == {"eigen", "über mich"}
+        assert [r["data"]["text"] for r in out["erweiterungen.json"]] == ["Notiz"]
+        c.rollback()
+        c.execute(text("UPDATE member SET status = 'inactive', deactivated_at = now() - interval '31 days' "
+                       "WHERE id = :m"), {"m": m})
+        assert lifecycle.anonymize_member(c, m) is not None
+        left = c.execute(text("SELECT id FROM plugin_record WHERE plugin_id = :p"), {"p": pid}).scalars().all()
+        assert left == [kept]
+        rows = {r.id: r for r in c.execute(text("""SELECT id, data, author_id, deleted_at FROM extension_record
+                                                   WHERE namespace = :s"""), {"s": slug})}
+        assert (rows[note].data, rows[note].author_id) == ({}, None) and rows[note].deleted_at is not None
+        assert rows[foreign].data == {"text": "fremde Notiz"} and rows[foreign].deleted_at is None
+        c.rollback()
