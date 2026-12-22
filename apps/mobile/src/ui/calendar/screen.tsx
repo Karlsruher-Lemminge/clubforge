@@ -12,10 +12,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useArchiveCut, useCalendarRange, useEarliestDay } from '../../archive';
 import { useAllTerms } from '../../club-config';
-import { useCanCreateEvent, useDismissed, useNowIso, useUpcoming } from '../../data';
+import { useCanCreateEvent, useDismissed, useDismissedLoading, useNowIso, useUpcoming } from '../../data';
 import { useCalm } from '../../display';
 import { useI18n } from '../../i18n';
-import { CalendarGroupsHint } from '../calendar-groups';
+import { CalendarGroupsHint, useGroupCounts } from '../calendar-groups';
 import { daysBetween } from '../dates';
 import { PreviewToggle, usePreviews, usePreviewsShown } from '../event-preview';
 import { Plus } from '../icons';
@@ -102,6 +102,11 @@ export function CalendarScreen() {
   const stripRows = useMemo(() => (match ? strip.data.filter(match) : strip.data), [match, strip.data]);
   const shown = showPreviews && only === 'all' ? previews.data : [];
   const listPreviews = showPreviews && only === 'all' ? (offset === 0 ? previews.data : laterPreviews.data) : [];
+  // Hinweis und Vorschauen stehen über bzw. zwischen den Terminen: Kämen sie erst nach der Liste, spränge sie unter dem
+  // Finger weg. Deshalb alles gemeinsam zeigen; die Abfragen laufen nebeneinander
+  const groupsLoading = useGroupCounts().loading;
+  const dismissedLoading = useDismissedLoading();
+  const settled = !upcoming.isLoading && !previews.isLoading && !groupsLoading && !dismissedLoading;
   const toDay = useCallback(
     (key: string) => {
       setOffset(Math.min(bounds.max, Math.max(bounds.min, Math.floor(daysBetween(weekMonday(range.today, 0), key) / 7))));
@@ -221,8 +226,8 @@ export function CalendarScreen() {
               }}
             />
           ) : null}
-          {grid || calm || upcoming.isLoading || only !== 'all' ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
-          {wide && !grid ? <View style={{ flexDirection: 'row', maxWidth: 720 }}>{filter}</View> : null}
+          {grid || calm || !settled || only !== 'all' ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
+          {wide && !grid && settled ? <View style={{ flexDirection: 'row', maxWidth: 720 }}>{filter}</View> : null}
           {month ? (
             <MonthView previews={showPreviews && only === 'all'} match={match} wide={wide} onWeek={openWeek} filter={wide ? filter : null} />
           ) : week ? (
@@ -230,20 +235,22 @@ export function CalendarScreen() {
           ) : (
             <>
               <ArchiveNote state={offset === 0 ? 'none' : later.archive} />
-              <ListView
-              data={rows}
-              previews={listPreviews}
-              isLoading={source.isLoading}
-              week={{ from: offset === 0 ? range.today : monday, to: addDays(monday, 6) }}
-              focus={focus}
-              only={only}
-              calm={calm}
-              onShowAll={() => setOnly('all')}
-            />
+              {settled ? (
+                <ListView
+                  data={rows}
+                  previews={listPreviews}
+                  isLoading={source.isLoading}
+                  week={{ from: offset === 0 ? range.today : monday, to: addDays(monday, 6) }}
+                  focus={focus}
+                  only={only}
+                  calm={calm}
+                  onShowAll={() => setOnly('all')}
+                />
+              ) : null}
             </>
           )}
           {previews.data.length && only === 'all' ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
-          {(calm || grid) && !upcoming.isLoading && only === 'all' ? <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} /> : null}
+          {(calm || grid) && settled && only === 'all' ? <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} /> : null}
           {/* Platz, damit die letzte Zeile über dem schwebenden Knopf steht */}
           {canCreate && !wide ? <View style={{ height: 64 }} /> : null}
         </OnboardingGate>

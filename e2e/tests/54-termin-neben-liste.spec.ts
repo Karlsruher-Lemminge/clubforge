@@ -49,6 +49,32 @@ test('Liste: Termin öffnet rechts, Zeile markiert, Liste bleibt stehen', async 
   await ctx.close();
 });
 
+for (const [width, height] of [
+  [390, 844],
+  [1280, 800],
+])
+  test(`${width} px: die Liste erscheint fertig, nichts rutscht nach`, async ({ browser }) => {
+    const { ctx, page } = await openApp(browser, 'tom', { width, height });
+    // Lage der ersten Zeile in jedem Bild ab ihrem Erscheinen; der Hinweis zu den Gruppen kam früher später dazu
+    await page.addInitScript(() => {
+      const seen: number[] = ((window as unknown as { __tops: number[] }).__tops = []);
+      const look = () => {
+        const row = document.querySelector('[data-testid="calendar"] [data-testid^="occ-"][role="button"]');
+        const top = row && Math.round(row.getBoundingClientRect().top);
+        if (top && top !== seen[seen.length - 1]) seen.push(top);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.goto('/kalender');
+    if (width > 900) await page.getByTestId('mode-list').click();
+    await expect(page.locator('[data-testid="calendar"] [data-testid^="occ-"][role="button"]').first()).toBeVisible();
+    await expect(page.getByTestId('calendar-groups-hint')).toBeVisible();
+    await page.waitForTimeout(2500);
+    expect(await page.evaluate(() => (window as unknown as { __tops: number[] }).__tops)).toHaveLength(1);
+    await ctx.close();
+  });
+
 test('Bearbeiten und Anlegen sind ganze Seiten', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'ada', DESKTOP);
   await openList(page);

@@ -656,6 +656,12 @@ export function useDismissedHints(): Set<string> {
   return useMemo(() => new Set(parseDismissedHints(raw)), [raw]);
 }
 
+/** Solange unbekannt ist, was weggeklickt wurde: Hinweise sonst kurz zeigen und wieder wegnehmen. */
+export function useDismissedLoading(): boolean {
+  const hints = useQuery(Q_MY_DISMISSED_HINTS, [useMe()]).isLoading;
+  return useQuery('SELECT id FROM dismissed_banner').isLoading || hints;
+}
+
 // ------------------------------------------------------------------ Umfragen (F-POLL)
 
 export interface PollRow {
