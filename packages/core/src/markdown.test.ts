@@ -65,8 +65,9 @@ describe('markdown-light', () => {
 
   it('bleibt linear bei ungünstigem Text (10.000 Zeichen, wie plain_text auf dem Server)', () => {
     // Verhältnis statt fester Zeitgrenze, damit der Test auf einem ausgelasteten Rechner nicht wackelt: achtfache
-    // Länge kostet linear etwa das Achtfache, quadratisch etwa das 64-Fache; die Grenze 24 lässt Last genug Spielraum
-    const best = (s: string) => Math.min(...[0, 1, 2].map(() => {
+    // Länge kostet linear etwa das Achtfache, quadratisch etwa das 64-Fache. Neun Messungen, weil bei dreien unter Last
+    // auch die schnellste noch gestört war (Verhältnis 27)
+    const best = (s: string) => Math.min(...Array.from({ length: 9 }, () => {
       const t = performance.now();
       parseMarkdown(s);
       return performance.now() - t;
