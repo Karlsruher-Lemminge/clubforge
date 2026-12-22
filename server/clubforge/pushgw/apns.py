@@ -52,6 +52,7 @@ class Apns:
     def __init__(self, team_id: str, keys: Mapping[str, ApnsKey], *, urls: Mapping[str, str] = URLS, verify=True,
                  clock: Callable[[], float] = time.time) -> None:
         self.team_id, self.keys, self._clock = team_id, dict(keys), clock
+        self.production = "production" in self.keys
         self._conns = {env: Connection(urls[env], http1=False, verify=verify) for env in self.keys}
         self._tokens: dict[str, tuple[float, str]] = {}
         self._alarm = Alarm("Apple")
@@ -98,7 +99,7 @@ class Apns:
                                                   headers={**headers, "authorization": f"bearer {self._token(env)}"})
             except httpx.TransportError as e:
                 log.warning("Apple nicht erreichbar: %s", type(e).__name__)  # ohne Text: er kann die Adresse enthalten
-                return Result("unavailable", type(e).__name__)
+                return Result("unavailable", type(e).__name__, timeout=isinstance(e, httpx.TimeoutException))
             if res.status_code == 200:
                 return Result("ok", environment=env)
             reason = clean(json_object(res).get("reason")) or f"HTTP {res.status_code}"

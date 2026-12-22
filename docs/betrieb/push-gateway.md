@@ -46,6 +46,7 @@ Firebase-Projekt ohne Analytics anlegen; das Dienstkonto braucht nur das Recht, 
 
 - `curl https://push.clubforge.org/v1/info` nennt die eingerichteten Wege, z. B. `{"transports":["ws","apns","fcm"]}`. Das heißt:
   Schlüssel geladen. Ob Apple oder Google sie annimmt, zeigt erst eine Zustellung.
+  `apns` steht dort nur mit dem Schlüssel für die Produktion; mit der Sandbox allein bietet die App nichts an.
 - `GET /healthz` für die Überwachung.
 - Protokollzeilen mit **„lehnt das Gateway ab (Einrichtung prüfen)“** sind ein Alarm: Schlüssel, App-Kennung oder Projekt
   stimmen nicht, und niemand auf diesem Weg bekommt Mitteilungen. Geräte gehen dabei nicht verloren.
@@ -60,6 +61,8 @@ beantwortet. Das gehört zur Abnahme, sobald die Schlüssel da sind.
   meldet: 90 Tage bei der Desktop-App, 270 Tage bei Handys.
 - Neue Geräte prüft eine unsichtbare Test-Mitteilung. Bis Apple oder Google das Token annimmt, sind 10 Nachrichten je Stunde
   erlaubt, danach 120 je Minute und Gerät.
+- Antwortet Apple oder Google dreimal in Folge nicht, weist das Gateway Nachrichten auf diesem Weg 30 Sekunden lang sofort ab
+  und prüft danach mit einer. Die Vereinsserver versuchen es selbst erneut.
 - Dasselbe Token darf höchstens drei Geräte belegen, mit höchstens 10 Anmeldungen je Stunde. Ein benutztes Gerät wird dafür nie
   verdrängt, auch nicht von jemandem, der das Token kennt.
 - Ein Prozess, eine SQLite-Datei (Volume `pushgw-data`). Beim ersten Start nach dem Update ergänzt das Gateway fehlende Spalten

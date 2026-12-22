@@ -59,6 +59,8 @@ def bad_target(error: dict) -> bool:
 
 
 class Fcm:
+    production = True
+
     def __init__(self, project_id: str, client_email: str, key: rsa.RSAPrivateKey, *, url: str = URL,
                  token_url: str = TOKEN_URL, clock: Callable[[], float] = time.time) -> None:
         self.project_id, self.client_email, self._key = project_id, client_email, key
@@ -97,7 +99,7 @@ class Fcm:
                                             json=message(target, push), headers={"Authorization": f"Bearer {token}"})
             except httpx.TransportError as e:
                 log.warning("Google nicht erreichbar: %s", type(e).__name__)
-                return Result("unavailable", type(e).__name__)
+                return Result("unavailable", type(e).__name__, timeout=isinstance(e, httpx.TimeoutException))
             except AuthError as e:
                 if e.config:
                     self._alarm(e.reason)

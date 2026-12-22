@@ -2,6 +2,7 @@
 `push.send_push` der Instanz bis zu den nachgebauten Servern von Apple und Google (`push_fakes.py`). Braucht keine
 Datenbank der Instanz; die Desktop-App prüft `test_pushgw.py`."""
 
+import asyncio
 import base64
 import json
 import logging
@@ -25,7 +26,8 @@ from clubforge import push
 from clubforge.pushgw import app as gwapp
 from clubforge.pushgw.apns import Apns, ApnsKey, payload
 from clubforge.pushgw.fcm import Fcm
-from clubforge.pushgw.provider import Push
+from clubforge.pushgw.provider import Push, Result
+from clubforge.pushgw.relay import Relay
 from clubforge.pushgw.store import DEVICE_IDLE, MOBILE_IDLE, Store, Target
 
 from .push_fakes import APNS_KEY, APP_ID, FCM_KEY, TEAM, FakeApns, FakeFcm, fcm_error
@@ -356,6 +358,84 @@ def test_our_own_faults_never_delete(gw, apple, reply):
     assert time.monotonic() - t < 3
     apple.reply = lambda _: (200, {})
     assert p.send() == ("ok", "")
+
+
+class Scripted:
+    """Anbieter mit vorgegebenen Ergebnissen; "hang" antwortet nie."""
+
+    production = True
+
+    def __init__(self) -> None:
+        self.calls, self.result = 0, Result("ok")
+
+    def ready(self, _: Target) -> bool:
+        return True
+
+    async def send(self, *_) -> Result:
+        self.calls += 1
+        if self.result == "hang":
+            await asyncio.sleep(60)
+        return self.result
+
+
+def test_silent_provider_is_paused(tmp_path):
+    """Antwortet Apple nicht, kostet jede Nachricht das ganze Zeitlimit, und die Instanz stellt der Reihe nach zu."""
+    now = [1000.0]
+    store, apns, fcm = Store(str(tmp_path / "s.sqlite")), Scripted(), Scripted()
+    relay = Relay(store, apns, fcm, timeout=0.05, clock=lambda: now[0])
+    phone = store.device(store.create_device("ios", IOS)[0])
+    android = store.device(store.create_device("android", Target("fcm", "x" * 20, "token", "production", APP_ID))[0])
+    message = Push("e", b"x", 60)
+
+    def send(device=phone):
+        r = asyncio.run(relay.send(device, message))
+        return r.status, r.reason
+
+    def results(*rs):
+        out = []
+        for apns.result in rs:
+            out.append(send())
+        return out
+
+    # nur in Folge: eine Antwort dazwischen, auch eine schlechte, beginnt von vorn
+    read_timeout = Result("unavailable", "ReadTimeout", timeout=True)
+    results("hang", read_timeout, Result("unavailable", "Shutdown"), "hang", "hang")
+    assert apns.calls == 5 and results(Result("ok")) == [("ok", "")]
+    results("hang", "hang", "hang")
+    n = apns.calls
+    assert results("hang", "hang") == [("unavailable", "paused")] * 2 and apns.calls == n
+    assert send(android) == ("ok", "") and store.device(phone.id)  # Google läuft weiter, das Gerät bleibt
+    now[0] += 30
+    assert results("hang") == [("unavailable", "timeout")] and apns.calls == n + 1  # Probeversuch
+    assert results(Result("ok")) == [("unavailable", "paused")] and apns.calls == n + 1  # gescheitert: wieder Pause
+    now[0] += 30
+    assert results(Result("ok"), "hang", Result("ok")) == [("ok", ""), ("unavailable", "timeout"), ("ok", "")]
+
+
+def test_only_one_probe_at_a_time(tmp_path):
+    now = [1000.0]
+    store, apns = Store(str(tmp_path / "s.sqlite")), Scripted()
+    relay = Relay(store, apns, None, timeout=0.05, clock=lambda: now[0])
+    phone = store.device(store.create_device("ios", IOS)[0])
+
+    async def burst(n):
+        return [r.reason for r in await asyncio.gather(*(relay.send(phone, Push("e", b"x", 60)) for _ in range(n)))]
+
+    apns.result = "hang"
+    asyncio.run(burst(3))
+    now[0] += 30
+    assert sorted(asyncio.run(burst(5))) == ["paused"] * 4 + ["timeout"] and apns.calls == 4
+
+
+def test_info_needs_the_production_key(tmp_path, apple):
+    """Nur Sandbox: Store-Builds könnten sich nicht anmelden, also bietet die App nichts an."""
+    apns = Apns(TEAM, {"sandbox": ApnsKey("s", APNS_KEY)}, urls={"sandbox": apple.url}, verify=apple.verify)
+    g = Gateway(tmp_path, apns=apns)
+    try:
+        assert g.http.get("/v1/info").json() == {"transports": ["ws"]}
+        assert g.http.post("/v1/devices", json=body(environment="sandbox")).status_code == 201
+    finally:
+        g.stop()
 
 
 def test_unexpected_error_never_deletes(gw, monkeypatch):

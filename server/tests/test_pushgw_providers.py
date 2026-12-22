@@ -181,7 +181,8 @@ def test_apns_dead_connection_is_replaced(apple, monkeypatch):
     # keine Antwort (Verbindung im NAT verschwunden): Zeitlimit, die nächste Nachricht nimmt eine neue
     monkeypatch.setattr(provider, "ATTEMPT_TIMEOUT", 0.3)
     apple.reply = lambda s: "hang" if s.conn == 3 else (200, {})
-    assert [r.status for r in run(make_apns(apple), (IPHONE, PUSH), (IPHONE, PUSH))] == ["unavailable", "ok"]
+    first, second = run(make_apns(apple), (IPHONE, PUSH), (IPHONE, PUSH))
+    assert (first.status, first.timeout, second.status) == ("unavailable", True, "ok")
     assert apple.conns == 4
 
 

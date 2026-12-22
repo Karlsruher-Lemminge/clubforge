@@ -40,10 +40,13 @@ class Result:
     reason: str = ""
     retry_after: int = 60
     config: bool = False
+    timeout: bool = False  # keine Antwort bekommen
     environment: str | None = None  # bei ok: Umgebung, in der das Ziel gilt
 
 
 class Provider(Protocol):
+    production: bool  # erreicht Apps aus den Stores
+
     def ready(self, target: Target) -> bool: ...
 
     async def send(self, target: Target, push: Push | None) -> Result:
