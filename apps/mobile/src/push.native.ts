@@ -138,9 +138,14 @@ export async function removeDevice(auth: AuthClient, id: string): Promise<void> 
 /** Ungelesenes eines Vereins; am Symbol steht die Summe aller Vereine (iOS). */
 export const setClubBadge = (host: string, count: number): Promise<void> => PushCrypto.setBadge(host, count);
 
-/** Neues Token von Apple oder Google, während die App läuft. */
+/** Neues Token von Apple oder Google, während die App läuft. iOS meldet es nach jeder Abfrage, auch unverändert. */
 export function onTokenChange(fn: () => void): () => void {
-  const sub = IOS ? Notifications.addPushTokenListener(fn) : PushCrypto.addListener('onToken', fn);
+  const take = (token: string) => {
+    if (push.tokenChanged(token)) fn();
+  };
+  const sub = IOS
+    ? Notifications.addPushTokenListener(({ data }) => take(String(data)))
+    : PushCrypto.addListener('onToken', ({ token }) => take(token));
   return () => sub.remove();
 }
 

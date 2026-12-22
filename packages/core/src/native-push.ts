@@ -56,6 +56,8 @@ export interface NativePush {
   disable(club: PushClub, instance: PushInstance): Promise<void>;
   leave(club: PushClub, instance: PushInstance): Promise<void>;
   endpoint(host: string): Promise<string | null>;
+  /** Meldung des Systems über das Token. iOS schickt sie nach jeder Abfrage, auch unverändert: nur bei `true` neu anmelden. */
+  tokenChanged(token: string): boolean;
 }
 
 interface Device {
@@ -103,6 +105,10 @@ export function createNativePush(deps: NativePushDeps): NativePush {
   const reported = new Map<string, string>();
   /** Zählt Abmeldungen: Eine Anmeldung, die noch auf das Token wartet, darf danach nichts mehr einrichten. */
   const left = new Map<string, number>();
+  /** Laufende Anmeldung je Verein; weitere Aufrufe schließen sich ihr an. */
+  const running = new Map<string, { turn: number; done: Promise<void> }>();
+  /** Zuletzt gesehenes Token, aus einer Abfrage oder einer Meldung des Systems. */
+  let seen: string | null = null;
   let queue: Promise<unknown> = Promise.resolve();
 
   // Nacheinander, sonst legen zwei Vereine beim ersten Start zwei Geräte an
@@ -217,12 +223,17 @@ export function createNativePush(deps: NativePushDeps): NativePush {
     }
   }
 
-  async function register(club: PushClub, instance: PushInstance): Promise<void> {
+  async function askToken(): Promise<string> {
+    return (seen = await deps.token());
+  }
+
+  /** Liefert das Token, mit dem angemeldet wurde. */
+  async function register(club: PushClub, instance: PushInstance): Promise<string | null> {
     const { gateway } = club;
-    if (!gateway) return;
+    if (!gateway) return null;
     const turn = left.get(club.host) ?? 0;
     // außerhalb der Reihe: Apple antwortet ohne Verbindung nicht, das Abmelden soll darauf nicht warten
-    const [vapid, target] = await Promise.all([instance.vapidKey(), deps.token()]);
+    const [vapid, target] = await Promise.all([instance.vapidKey(), askToken()]);
     await serial(async () => {
       if ((left.get(club.host) ?? 0) !== turn) return;
       const open = await read<Leftover[]>(LEFTOVERS);
@@ -239,6 +250,23 @@ export function createNativePush(deps: NativePushDeps): NativePush {
       if ((await instance.list()).some((s) => s.endpoint === ep.url)) return;
       await instance.subscribe({ endpoint: ep.url, keys: ep.keys });
     });
+    return target;
+  }
+
+  /** Höchstens eine Anmeldung je Verein zugleich, nach einem Abmelden eine neue. */
+  function join(club: PushClub, instance: PushInstance): Promise<void> {
+    const turn = left.get(club.host) ?? 0;
+    const now = running.get(club.host);
+    if (now?.turn === turn) return now.done;
+    const done = (async () => {
+      const used = await register(club, instance);
+      // Kam unterwegs ein neues Token, genau einmal nachmelden
+      if (used !== null && used !== seen && (left.get(club.host) ?? 0) === turn) await register(club, instance);
+    })().finally(() => {
+      if (running.get(club.host)?.done === done) running.delete(club.host);
+    });
+    running.set(club.host, { turn, done });
+    return done;
   }
 
   async function leave(club: PushClub, instance: PushInstance): Promise<void> {
@@ -261,7 +289,7 @@ export function createNativePush(deps: NativePushDeps): NativePush {
     support,
     async ensure(club, instance) {
       if (support(club) !== 'ok' || (await store.get(offKey(club.host)))) return;
-      await register(club, instance);
+      await join(club, instance);
     },
     async enable(club, instance) {
       await store.remove(offKey(club.host));
@@ -272,6 +300,11 @@ export function createNativePush(deps: NativePushDeps): NativePush {
       await leave(club, instance);
     },
     leave,
+    tokenChanged(token) {
+      if (token === seen) return false;
+      seen = token;
+      return true;
+    },
     endpoint: async (host) => (await read<Endpoint>(clubKey(host)))?.url ?? null,
   };
 }

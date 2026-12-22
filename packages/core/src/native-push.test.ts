@@ -184,6 +184,73 @@ describe('Lebenszeichen und Token-Wechsel', () => {
   });
 });
 
+/** iOS meldet das Token nach jeder Abfrage erneut, auch unverändert. Die App hängt daran `ensure` wie `DesktopSession`. */
+describe('Token-Meldungen des Systems', () => {
+  let asked: number;
+  let runs: Promise<void>[];
+  const onToken = (t: string) => {
+    if (asked < 20 && push.tokenChanged(t)) runs.push(push.ensure(A, a)); // 20: eine Schleife soll den Test nicht aufhängen
+  };
+  const settle = async () => {
+    for (let i = 0; i < runs.length; i++) await runs[i];
+  };
+
+  beforeEach(() => {
+    asked = 0;
+    runs = [];
+  });
+
+  for (const order of ['vor', 'nach'] as const) {
+    it(`löst sich nicht selbst aus, wenn die Meldung ${order} der Antwort kommt`, async () => {
+      push = make({
+        token: async () => {
+          asked++;
+          const t = target;
+          if (order === 'vor') onToken(t);
+          else setTimeout(() => onToken(t), 0);
+          return t;
+        },
+      });
+      runs.push(push.ensure(A, a));
+      await settle();
+      await new Promise((r) => setTimeout(r, 5));
+      await settle();
+      expect(asked).toBe(1);
+      await push.leave(A, a);
+      await new Promise((r) => setTimeout(r, 5));
+      expect([gw.devices.size, gw.endpoints.size, a.subs.length, keys.size]).toEqual([0, 0, 0, 0]);
+    });
+  }
+
+  it('fasst gleichzeitige Aufrufe zusammen', async () => {
+    push = make({ token: async () => (asked++, target) });
+    await Promise.all([push.ensure(A, a), push.ensure(A, a), push.ensure(A, a)]);
+    expect(asked).toBe(1);
+    await push.ensure(A, a);
+    expect(asked).toBe(2);
+  });
+
+  it('meldet ein neues Token, das während der Anmeldung kommt', async () => {
+    push = make({ token: async () => (asked++, target) });
+    const first = push.ensure(A, a);
+    await Promise.resolve();
+    await Promise.resolve();
+    target = 'bb22';
+    onToken('bb22');
+    await first;
+    await settle();
+    expect([...gw.devices.values()].map((d) => d.target)).toEqual(['bb22']);
+  });
+
+  it('schließt sich nach einem Abmelden keiner älteren Anmeldung an', async () => {
+    const first = push.ensure(A, a);
+    const out = push.leave(A, a);
+    await Promise.all([first, out, push.ensure(A, a)]);
+    expect(a.subs).toHaveLength(1);
+    expect(await push.endpoint(A.host)).toBe(a.subs[0].endpoint);
+  });
+});
+
 describe('erneuern', () => {
   it('meldet neu an, wenn das Gateway das Gerät vergessen hat, auch den zweiten Verein', async () => {
     await push.ensure(A, a);
