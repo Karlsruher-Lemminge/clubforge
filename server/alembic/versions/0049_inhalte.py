@@ -9,6 +9,7 @@
 - `report.decidable`: Kann jemand außer der gemeldeten Person entscheiden? Sonst (die einzige Vereins-Admin ist selbst
   gemeldet) blendet die Meldung nichts aus, denn niemand höbe es wieder auf. Setzt der Trigger beim Melden; der Worker
   zieht nach, wenn Admins gehen oder dazukommen (`moderation.refresh_decidable`).
+- Nach „kein Verstoß“ blenden erst drei weitere Personen dasselbe Bild erneut aus (`cf_image_reported`).
 - RLS: zusätzlich zur bisherigen Regel `ok` oder selbst hochgeladen. Als RESTRICTIVE-Policy, damit die Regel des
   Besitzers (0022) an einer Stelle bleibt. Prüfende lesen wie bei Nachrichten nur über DEFINER-Funktionen. Der Sync
   liefert solche Bilder allen, die den Besitzer sehen, als Platzhalter ohne Angaben zur Datei (sync-config.yaml).
@@ -95,14 +96,24 @@ BEGIN
 END
 $$;
 
--- Offene Meldung, die dieses Bild betrifft und die jemand entscheiden kann?
-CREATE FUNCTION cf_image_reported(a uuid, t text, o uuid) RETURNS boolean
+-- Blenden Meldungen dieses Bild aus? Es zählen offene zum Bild oder zu seinem Besitzer, die jemand entscheiden kann.
+-- Vor der ersten Ablehnung („kein Verstoß“) reicht eine, auch wenn sie bei der Ablehnung einer anderen schon offen war.
+-- Danach braucht es drei verschiedene Personen, und wer schon abgewiesen wurde, zählt nicht noch einmal. Ablehnungen
+-- aus der Zeit vor dem Bild (altes Profilbild, später angehängt) schützen es nicht
+CREATE FUNCTION cf_image_reported(a uuid, t text, o uuid, since timestamptz) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
-  SELECT EXISTS (SELECT 1 FROM report r WHERE r.status IN ('open', 'escalated') AND r.decidable
-    AND ((r.target_type = 'attachment' AND r.target_id = a)
-         OR (r.target_type = t AND t IN ('message', 'news_post') AND r.target_id = o)
-         OR (r.target_type = 'member_profile' AND t = 'member' AND r.target_id = o)))
+  WITH hit AS (
+    SELECT r.reporter_id, r.status, r.created_at, r.decided_at, r.decidable FROM report r
+    WHERE (r.target_type = 'attachment' AND r.target_id = a)
+       OR (r.target_type = t AND t IN ('message', 'news_post') AND r.target_id = o)
+       OR (r.target_type = 'member_profile' AND t = 'member' AND r.target_id = o)),
+  dismissed AS (SELECT reporter_id, decided_at FROM hit WHERE status = 'dismissed' AND decided_at >= since),
+  pending AS (SELECT reporter_id, created_at FROM hit h WHERE status IN ('open', 'escalated') AND decidable
+                AND NOT EXISTS (SELECT 1 FROM dismissed d WHERE d.reporter_id = h.reporter_id))
+  SELECT EXISTS (SELECT 1 FROM pending p
+                 WHERE NOT EXISTS (SELECT 1 FROM dismissed d WHERE d.decided_at <= p.created_at))
+      OR (SELECT count(DISTINCT reporter_id) >= 3 FROM pending)
 $$;
 
 -- Zuständiges Rudel eines Anhangs, NULL = Verein (wie moderation.AttachmentTarget). Neuigkeiten über ihre Ziele statt
@@ -174,7 +185,7 @@ BEGIN
     WHEN NEW.kind <> 'image' THEN 'ok'
     WHEN cf_image_needs_approval(NEW.owner_type, NEW.owner_id, NEW.conversation_id, NEW.aud_club, NEW.aud_rudel,
                                  NEW.created_by) THEN 'pending'
-    WHEN cf_image_reported(NEW.id, NEW.owner_type, NEW.owner_id) THEN 'reported'
+    WHEN cf_image_reported(NEW.id, NEW.owner_type, NEW.owner_id, NEW.created_at) THEN 'reported'
     ELSE 'ok' END;
   RETURN NEW;
 END
@@ -187,7 +198,8 @@ DECLARE r report;
 BEGIN
   r := CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
   UPDATE attachment a SET review_state = x.state, updated_at = now()
-  FROM (SELECT i.id, CASE WHEN cf_image_reported(i.id, i.owner_type, i.owner_id) THEN 'reported' ELSE 'ok' END AS state
+  FROM (SELECT i.id, CASE WHEN cf_image_reported(i.id, i.owner_type, i.owner_id, i.created_at)
+                           THEN 'reported' ELSE 'ok' END AS state
         FROM attachment i
         WHERE i.kind = 'image' AND i.review_state <> 'pending'
           AND CASE r.target_type
@@ -229,14 +241,15 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 DECLARE a record;
 BEGIN
-  SELECT x.id, x.owner_type, x.owner_id INTO a FROM attachment x
+  SELECT x.id, x.owner_type, x.owner_id, x.created_at INTO a FROM attachment x
   WHERE x.id = p_attachment AND x.review_state = 'pending' FOR UPDATE;
   IF NOT FOUND OR NOT EXISTS (SELECT 1 FROM cf_pending_images() p WHERE p.id = p_attachment) THEN
     RETURN false;
   END IF;
   IF p_approve THEN  -- eine offene Meldung (z. B. der Nachricht) hält das Bild weiter zurück
     UPDATE attachment SET updated_at = now(),
-      review_state = CASE WHEN cf_image_reported(a.id, a.owner_type, a.owner_id) THEN 'reported' ELSE 'ok' END
+      review_state = CASE WHEN cf_image_reported(a.id, a.owner_type, a.owner_id, a.created_at)
+                          THEN 'reported' ELSE 'ok' END
     WHERE id = a.id;
   ELSE
     PERFORM cf_remove_attachment(a.id);
@@ -265,7 +278,7 @@ GRANTS = {
                "cf_decide_image(uuid, boolean)"],
     "cf_worker": ["cf_image_scope(uuid)"],
     "cf_api, cf_worker": ["cf_report_decidable(text, uuid, uuid)"],
-    None: ["cf_image_reported(uuid, text, uuid)", "cf_image_rudel(text, uuid, uuid, boolean, jsonb)",
+    None: ["cf_image_reported(uuid, text, uuid, timestamptz)", "cf_image_rudel(text, uuid, uuid, boolean, jsonb)",
            "cf_image_needs_approval(text, uuid, uuid, boolean, jsonb, uuid)", "cf_trg_report_images()",
            "cf_trg_report_decidable()"],
 }
@@ -317,7 +330,7 @@ $$;
 # Bilder mit schon offenen Meldungen: ab dem Update ausgeblendet
 BACKFILL = """
 UPDATE attachment SET review_state = 'reported'
-WHERE kind = 'image' AND cf_image_reported(id, owner_type, owner_id)
+WHERE kind = 'image' AND cf_image_reported(id, owner_type, owner_id, created_at)
 """
 
 

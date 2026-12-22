@@ -236,6 +236,54 @@ def test_message_text_stays_without_reviewer(client, owner, crowd):
     assert one(owner, "SELECT moderation_state FROM message WHERE id = :m", m=mid).moderation_state == "none"
 
 
+# ---------------------------------------------------------------- Nach „kein Verstoß“ (V3)
+
+
+@needs_s3
+def test_dismissed_image_needs_three_new_people(client, owner, rudel, crowd):
+    """Nach „kein Verstoß“ blenden erst drei verschiedene Personen das Bild erneut aus, egal ob sie das Bild oder die
+    Nachricht melden. Wer schon abgewiesen wurde, zählt nicht noch einmal."""
+    a, b, c_, d, *_ = crowd
+    mid = message(client, OLE, channel_of(owner, rudel), "bleibt")
+    aid = image(client, owner, OLE, "message", mid)
+    ok(report(client, a, aid))
+    assert state(owner, aid) == "reported"
+    ok(dismiss(client, TOM, report_id("attachment", aid, a)))
+    ok(report(client, a, mid, "message"))  # dieselbe Person über die Nachricht
+    ok(report(client, b, aid))
+    ok(report(client, b, mid, "message"))  # zwei Meldungen, eine Person
+    ok(report(client, c_, mid, "message"))
+    assert state(owner, aid) == "ok"
+    ok(report(client, d, aid))
+    assert state(owner, aid) == "reported"
+
+
+@needs_s3
+def test_image_added_after_dismissal_is_not_protected(client, owner, rudel, crowd):
+    """„Kein Verstoß“ gilt für das, was da war: Ein später angehängtes Bild blendet wieder eine Meldung aus."""
+    mid = message(client, OLE, channel_of(owner, rudel), "erst ein Bild, dann zwei")
+    before = image(client, owner, OLE, "message", mid)
+    ok(report(client, crowd[3], mid, "message"))
+    ok(dismiss(client, TOM, report_id("message", mid, crowd[3])))
+    later = image(client, owner, OLE, "message", mid)
+    ok(report(client, crowd[4], mid, "message"))
+    assert [state(owner, a) for a in (before, later)] == ["ok", "reported"]
+
+
+@needs_s3
+def test_dismissed_news_keeps_its_images(client, owner, rudel, crowd):
+    """Der Weg über den Besitzer in der anderen Richtung: Neuigkeit abgewiesen, danach nur das Bild gemeldet."""
+    nid, r = create_news(TOM, client, publish="now")
+    ok(r)
+    NEWS.append(nid)
+    aid = image(client, owner, TOM, "news_post", nid)
+    ok(report(client, crowd[1], nid, "news_post"))
+    assert state(owner, aid) == "reported"
+    ok(dismiss(client, ADA, report_id("news_post", nid, crowd[1])))
+    ok(report(client, crowd[2], aid))
+    assert state(owner, aid) == "ok"
+
+
 # ---------------------------------------------------------------- Datei-Zugriff
 
 
