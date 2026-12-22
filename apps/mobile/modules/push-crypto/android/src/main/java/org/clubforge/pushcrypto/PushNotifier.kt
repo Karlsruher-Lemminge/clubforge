@@ -31,7 +31,7 @@ class PushNotifier(private val context: Context) {
       return
     }
     val (record, message) = known
-    val key = "${record.host}|${message.tag ?: UUID.randomUUID()}"
+    val key = "${record.host}|${message.tag ?: message.id ?: UUID.randomUUID()}"
     post(channelId(record.host), record.club.ifEmpty { record.host }, key, message.title, message.body, record.host, message.url)
   }
 

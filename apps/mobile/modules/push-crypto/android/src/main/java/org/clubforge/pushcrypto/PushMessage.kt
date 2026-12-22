@@ -10,6 +10,8 @@ data class PushMessage(
   /** Immer ein Pfad innerhalb des Vereins, nie eine fremde Adresse */
   val url: String,
   val tag: String?,
+  /** Auftrag des Servers, bei einer Wiederholung gleich; fehlt bei älteren Servern */
+  val id: String?,
   /** Ungelesenes dieses Vereins; fehlt bei älteren Servern */
   val badge: Int?,
 ) {
@@ -27,6 +29,7 @@ data class PushMessage(
         body = text(raw.opt("body")),
         url = localPath(raw.opt("url") as? String, host),
         tag = text(raw.opt("tag")),
+        id = text(raw.opt("id")),
         badge = (raw.opt("badge") as? Int)?.takeIf { it >= 0 },
       )
     }

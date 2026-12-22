@@ -187,7 +187,8 @@ def _prepare_push(conn: Connection, d, now: datetime) -> _Push | Outcome:
             {"m": d.member_id, "t": d.tag, "since": now - BUNDLE_WINDOW, "id": d.id}).scalar_one()
         if count > 1 and d.bundle_title:
             title = d.bundle_title.replace("{n}", str(count))
-    payload = {"title": title[:120], "url": d.target_url or "/", "priority": d.priority}
+    # `id`: Anzeigeschlüssel ohne `tag`, damit eine Wiederholung nach verlorener Antwort nicht doppelt erscheint
+    payload = {"id": str(d.id), "title": title[:120], "url": d.target_url or "/", "priority": d.priority}
     if d.body:
         payload["body"] = d.body[:200]
     if d.tag:
@@ -204,7 +205,7 @@ def _send_push(p: _Push, d, now: datetime, signer: Vapid02 | None, extra_hosts: 
     last_error = ""
     results: list[tuple[UUID, str]] = []
     for s in p.subs:
-        res, err = push.send_push(s, p.payload, topic=push.topic_for(d.tag) if d.tag else None, urgency=d.priority,
+        res, err = push.send_push(s, p.payload, topic=push.topic_for(d.tag or str(d.id)), urgency=d.priority,
                                   ttl=PUSH_TTL[d.priority], signer=signer, extra_hosts=extra_hosts)
         results.append((s.id, res))
         if res == "ok":

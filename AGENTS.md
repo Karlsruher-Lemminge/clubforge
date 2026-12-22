@@ -178,6 +178,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - iOS meldet das Token nach **jeder** Abfrage: Darauf nur über `tokenChanged` reagieren, sonst fragt die App ihren Server endlos ab.
 - Endet eine Sitzung, enden die Mitteilungen: In der App ruft `session.tsx` `leavePush` mit dem Host dieser Sitzung auf, auf dem Server löscht
   `cf_end_push` (Migration `0059`) die Abos. Ein neuer Weg, Sitzungen anderer zu beenden, tut es ebenso.
+- Ohne `tag` ist die ID des Auftrags (`id` im Inhalt, `Topic` in der Kopfzeile) der Anzeigeschlüssel, damit eine Wiederholung ersetzt.
 - Zahl am App-Symbol: `Q_APP_BADGE` (core) und `server/clubforge/badge.py` rechnen dasselbe, Fälle in `server/tests/badge_cases.json`. Immer beide ändern.
   Der Server rechnet nur, wenn ein Abo am Gateway hängt (`push.via_gateway`).
 

@@ -54,6 +54,7 @@ class VectorTest {
       assertEquals(name, expect.text("body"), m.body)
       assertEquals(name, expect.text("url"), m.url)
       assertEquals(name, expect.text("tag"), m.tag)
+      assertEquals(name, expect.text("id"), m.id) // nur hier: auf dem iPhone ersetzt das System über `apns-collapse-id`
       assertEquals(name, if (expect.has("badge")) expect.getInt("badge") else null, m.badge)
     }
   }

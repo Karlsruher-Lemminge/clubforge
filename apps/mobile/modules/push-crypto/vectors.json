@@ -291,6 +291,31 @@
       }
     },
     {
+      "name": "Auftrag ohne tag",
+      "plain": "{\"title\": \"a\", \"id\": \"d1\"}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "a",
+        "url": "/",
+        "id": "d1"
+      }
+    },
+    {
+      "name": "Auftrag mit tag",
+      "plain": "{\"title\": \"a\", \"id\": \"d1\", \"tag\": \"t1\"}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "a",
+        "url": "/",
+        "id": "d1",
+        "tag": "t1"
+      }
+    },
+    {
       "name": "kein JSON",
       "plain": "kein JSON",
       "club": "Verein Nord",
