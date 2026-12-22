@@ -173,7 +173,13 @@
     "save": "Save changes",
     "send": "Send message",
     "replyToName": "Reply to {name}",
-    "label": "Message"
+    "label": "Message",
+    "left": "Characters left: {n}",
+    "over": "Too long by {n} (maximum {max} characters)",
+    "refused": "The text is too long to paste ({n} characters).",
+    "refusedAttach": "The text is too long to paste ({n} characters). Attach it as a file instead, such as a PDF or Word document.",
+    "nearLimit": "The message is close to the maximum length ({max} characters).",
+    "overLimit": "The message is too long to send (maximum {max} characters)."
   },
   "attachment": "Attachment",
   "message": {

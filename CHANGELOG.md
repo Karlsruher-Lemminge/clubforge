@@ -9,6 +9,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Behoben
 - **Chat:** Zeilenumbrüche bleiben beim Einfügen und Schreiben erhalten. Das Eingabefeld wächst mit dem Text. Am Computer
   sendet Enter, Umschalt+Enter macht einen Umbruch; auf Handy und Tablet macht Enter einen Umbruch.
+- **Chat:** Zu lange Nachrichten gehen nicht mehr beim Senden verloren. Ab 3.600 Zeichen zeigt das Eingabefeld, wie viel
+  noch passt; über 4.000 Zeichen bleibt der Text stehen und lässt sich erst gekürzt senden.
+  Mehr als 20.000 Zeichen nimmt das Feld nicht an und weist auf den Dateianhang hin.
 
 ## [0.7.0] - 2026-12-18
 

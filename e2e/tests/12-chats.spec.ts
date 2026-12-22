@@ -233,6 +233,81 @@ test('Zeilenumbrüche: Einfügen und Enter am Handy behalten sie, das Feld wäch
   await ctx.close();
 });
 
+test('Längengrenze: Hinweis erst kurz davor, zu langer Text bleibt stehen und lässt sich erst gekürzt senden', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 }, false, { isMobile: false, hasTouch: false });
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const composer = page.getByTestId('composer');
+  const limit = page.getByTestId('composer-limit');
+  const start = `Lang ${stamp()} `;
+  const text = (n: number) => start + 'x'.repeat(n - start.length);
+
+  await composer.fill(text(3599));
+  await expect(limit).toHaveCount(0);
+  await composer.fill(text(3600));
+  await expect(limit).toHaveText('Noch 400 Zeichen');
+  await expect(page.getByTestId('send')).toBeEnabled();
+
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate((t) => navigator.clipboard.writeText(t), text(4618));
+  await composer.fill('');
+  await composer.focus();
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(limit).toHaveText('618 Zeichen zu lang (höchstens 4.000)');
+  await expect(page.getByTestId('composer-limit-status')).toContainText('zu lang');
+  await expect(page.getByTestId('send')).toBeDisabled();
+  await composer.press('Enter');
+  await expect(composer).toHaveValue(text(4618));
+
+  // Genau an der Grenze, mit Emoji (zählt wie auf dem Server einfach): der Server nimmt sie an
+  await composer.fill(`${text(3999)}👍`);
+  await expect(limit).toHaveText('Noch 0 Zeichen');
+  await composer.press('Enter');
+  await expect(composer).toHaveValue('');
+  await expect(limit).toHaveCount(0);
+  const sent = original(page, start.trim());
+  await expect(sent).toBeVisible();
+  await expect(sent).not.toContainText('wird gesendet', { timeout: 30_000 });
+  const id = start.trim();
+  await expect.poll(async () => (await ownerSql('SELECT length(body) AS n FROM message WHERE body LIKE $1', [`${id}%`]))[0]?.n, { timeout: 30_000 }).toBe(4000);
+  await ctx.close();
+});
+
+test('Sehr viel Text: das Feld nimmt ihn nicht an und bleibt, wie es war', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 }, false, { isMobile: false, hasTouch: false });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const composer = page.getByTestId('composer');
+  const refused = page.getByTestId('composer-refused');
+  const paste = async (n: number) => {
+    await page.evaluate((k) => navigator.clipboard.writeText('x'.repeat(k)), n);
+    await composer.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+  };
+  await composer.fill('Vorher');
+  await paste(1_000_000);
+  await expect(refused).toContainText('1.000.000 Zeichen');
+  await expect(composer).toHaveValue('Vorher');
+  await expect(page.getByTestId('send')).toBeEnabled();
+  await composer.press('End');
+  await composer.pressSequentially('!');
+  await expect(refused).toHaveCount(0);
+  await expect(composer).toHaveValue('Vorher!');
+
+  // Ohne Einfüge-Ereignis (z. B. Hineinziehen) greift dieselbe Grenze danach
+  await composer.fill('y'.repeat(20_001));
+  await expect(refused).toBeVisible();
+  await expect(composer).toHaveValue('Vorher!');
+
+  // Genau 20.000 gehen noch und lassen sich kürzen
+  await composer.fill('');
+  await paste(20_000);
+  await expect(composer).toHaveValue('x'.repeat(20_000));
+  await expect(page.getByTestId('composer-limit')).toContainText('16.000 Zeichen zu lang');
+  await composer.fill('');
+  await page.waitForTimeout(1200); // leeren Entwurf speichern lassen
+  await ctx.close();
+});
+
 test('Reaktionen: höchstens eine pro Person, eine andere ersetzt sie, dieselbe nimmt sie zurück', async ({ browser }) => {
   const mia = await openApp(browser, 'mia');
   const ole = await openApp(browser, 'ole');
