@@ -302,9 +302,12 @@ export function pluginRecordsUrl(plugin: string, collection: string, list?: { li
   return `/api/v1/plugins/${encodeURIComponent(plugin)}/records/${encodeURIComponent(collection)}?${q.join('&')}`;
 }
 
-/** Löschen über REST, ohne `ids` und `version`; `404 not_found` heißt: schon weg. */
+/**
+ * Löschen über REST. Nur mit `ids=member` erkennt der Server die App: Sonst antwortet er bei Eigenem wie bei Fremdem mit
+ * `404 not_found`, und das heißt hier „schon weg“.
+ */
 export const pluginRecordUrl = (plugin: string, collection: string, id: string): string =>
-  `/api/v1/plugins/${encodeURIComponent(plugin)}/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}`;
+  `/api/v1/plugins/${encodeURIComponent(plugin)}/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}?ids=member`;
 
 // ---------------------------------------------------------------- Tabelle
 
