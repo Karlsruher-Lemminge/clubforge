@@ -239,9 +239,10 @@ die Datenbank danach): Neuigkeiten und Termine samt Text und Bildern ohne Namen,
 ohne Namen, wenn die Person sie behalten wollte; Zusagen vergangener Termine an der namenlosen Person (24 Monate, danach
 nur Zahlen); Texte anderer, auch wenn der Name darin steht; Meldungen mit Beleg bis zu ihrer Frist; Audit-Log (2 Jahre) mit
 der Kennung der Person, Gründen und Notizen der Admins und bei von Hand zugeordneten Anmeldewegen deren Kennung; die externe ID in den Ereignissen der Outbox
-(13 Monate). Namen, die jemand früher trug, ersetzt die Anonymisierung nur, wenn die Person sie in den letzten 30 Tagen
-selbst geändert hat; ältere können in der Glocke anderer stehen, bis diese nach 90 Tagen verfällt. Tragen
-zwei Mitglieder denselben Namen, kann dabei auch der Name der anderen Person ersetzt werden.
+(13 Monate). In Glocke und Zustellaufträgen anderer (90 Tage) ersetzt die Anonymisierung nur den letzten
+Anzeigenamen und „Vorname Nachname“; frühere Namen bleiben dort bis zum Ablauf stehen. Ein einteiliger Anzeigename wird nur
+ersetzt, wo die App ihn selbst eingesetzt hat („Mia hat dich erwähnt“), nicht in Titeln und Texten anderer. Tragen zwei
+Mitglieder denselben Namen, kann auch der Name der anderen Person ersetzt werden.
 
 Ablauf für die Admins (Verwaltung › Löschanfragen):
 

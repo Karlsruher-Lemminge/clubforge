@@ -21,7 +21,6 @@ Zustellaufträge 90 Tage, Sitzungen 90 Tage nach Ablauf, Zusagen 24 Monate nach 
 import io
 import json
 import logging
-import re
 import time
 import zipfile
 from datetime import UTC, datetime, timedelta
@@ -33,6 +32,7 @@ from . import account_block, audit
 from .commands import COMMITMENT_RETENTION, _promote_waitlist, _recount
 from .config import settings
 from .db import engine
+from .forget_name import ANON_NAME, forget_name
 from .i18n import member_locale, t
 from .ids import uuid7
 from .mail import MailPermanentError, build_notice_mail, send_mail
@@ -45,7 +45,6 @@ from .zitadel import Zitadel, ZitadelError, ZitadelMissing
 log = logging.getLogger("clubforge.lifecycle")
 
 ANON_FIRST, ANON_LAST = "Ehemaliges", "Mitglied"
-ANON_NAME = f"{ANON_FIRST} {ANON_LAST}"
 ANONYMIZE_AFTER = timedelta(days=30)
 GOODBYE_TTL = timedelta(days=7)
 RETRY_AFTER_S = 600
@@ -154,53 +153,6 @@ def cancel_deleted(now: datetime | None = None, only: list[UUID] | None = None) 
     return done
 
 
-def forget_name(conn: Connection, member_id: UUID, names: set[str]) -> int:
-    """Name aus Glocke und Zustellaufträgen anderer („<Name> hat dich erwähnt“, auch auf deren Geräten). Längere Namen
-    anderer Mitglieder, die ihn enthalten („Mia“ in „Mia Muster“), bleiben, ebenso Meldungen über Nachrichten einer
-    anderen Person gleichen Namens. Sonst gewinnt bei Namensgleichheit das Löschen: Die Zeilen nennen keine Person."""
-    names = {n.strip() for n in names if n and n.strip()}
-    if not names:
-        return 0
-    others = {n for r in conn.execute(text("SELECT display_name, first_name, last_name FROM member WHERE id <> :m"),
-                                      {"m": member_id}) for n in (r.display_name, f"{r.first_name} {r.last_name}")
-              if n and n not in names and any(x in n for x in names)}
-    pattern = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(n) for n in sorted(names | others, key=len, reverse=True))
-                         + r")(?!\w)")
-
-    def clean(v):
-        if isinstance(v, str):
-            return pattern.sub(lambda x: ANON_NAME if x[0] in names else x[0], v)
-        if isinstance(v, dict):
-            return {k: clean(x) for k, x in v.items()}
-        return [clean(x) for x in v] if isinstance(v, list) else v
-
-    n = 0
-    for table, cols in (("notification", ("title", "body")),
-                        ("notification_delivery", ("title", "body", "bundle_title"))):
-        digest = "rule_key = 'digest'" if table == "notification_delivery" else "false"
-        # die Zusammenfassung ist JSON, dort können Umlaute maskiert sein: immer ansehen
-        rows = conn.execute(text(f"""SELECT id, {", ".join(cols)}, {digest} AS digest FROM {table}
-                                     WHERE member_id <> :m AND ({digest} AND body IS NOT NULL OR EXISTS (
-                                       SELECT 1 FROM unnest(CAST(:n AS text[])) x
-                                       WHERE position(x IN concat_ws(' ', {", ".join(cols)})) > 0))
-                                     AND NOT EXISTS (
-                                       SELECT 1 FROM message s JOIN member o ON o.id = s.author_id
-                                       WHERE s.id = {table}.message_id AND o.id <> :m
-                                         AND o.display_name = ANY(CAST(:n AS text[])))"""),
-                            {"m": member_id, "n": list(names)}).all()
-        for r in rows:
-            old = {c: getattr(r, c) for c in cols}
-            new = {c: clean(v) for c, v in old.items()}
-            if r.digest:
-                data = json.loads(r.body)
-                new["body"] = json.dumps(clean(data)) if clean(data) != data else r.body
-            if new != old:
-                conn.execute(text(f"UPDATE {table} SET {', '.join(f'{c} = :{c}' for c in cols)}, updated_at = now() "
-                                  "WHERE id = :id"), {**new, "id": r.id})
-                n += 1
-    return n
-
-
 def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = None) -> dict | None:
     """Eine Person anonymisieren; die Zitadel-Konten merkt sie als offene Konflikte vor (gelöscht werden sie danach,
     `delete_zitadel_accounts`). None, wenn nichts zu tun ist."""
@@ -286,10 +238,7 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
         # verlieren den Text, die Stimmen der anderen darauf bleiben
         conn.execute(text("UPDATE poll_option SET label = '' WHERE added_by = :m AND label <> ''"), {"m": member_id})
 
-    # früher selbst gewählte Namen kennt noch das Protokoll der Commands (30 Tage)
-    old = conn.execute(text("""SELECT result ->> 'display_name' FROM command_log WHERE member_id = :m
-                               AND name = 'profile.set_display_name'"""), {"m": member_id}).scalars().all()
-    forget_name(conn, member_id, {m.display_name, f"{m.first_name} {m.last_name}", *old})
+    forget_name(conn, member_id, {m.display_name, f"{m.first_name} {m.last_name}"})
     subs = conn.execute(text("""SELECT zitadel_sub FROM member WHERE id = :m AND zitadel_sub IS NOT NULL
                                 UNION SELECT subject FROM member_identity
                                 WHERE member_id = :m AND provider = 'zitadel'"""),

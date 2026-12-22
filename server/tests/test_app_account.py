@@ -8,6 +8,7 @@ Wegwerf-Datenbank von test_member_source.
 import base64
 import dataclasses
 import json
+import re
 import subprocess
 import time
 from contextlib import contextmanager
@@ -19,7 +20,7 @@ import pytest
 from sqlalchemy import text
 
 import clubforge
-from clubforge import account_block, auth, lifecycle, member_sync
+from clubforge import account_block, auth, forget_name, i18n, lifecycle, member_sync
 from clubforge.account_block import Block, ext_hash, mail_hash
 from clubforge.auth import create_session
 from clubforge.authz import Dataset, Visibility
@@ -29,6 +30,7 @@ from clubforge.ids import stable, uuid7
 from clubforge.main import app
 from clubforge.member_sync import plan
 from clubforge.notify_model import TZ
+from clubforge.notify_rules import BY_KEY
 
 from . import test_first_login as first_login
 from . import test_member_source as msrc
@@ -340,14 +342,7 @@ def test_nothing_of_the_person_remains_in_texts_of_others(owner, client):
     commit(owner, past, mid, "going")
     msg, ride, news, report = (uuid7() for _ in range(4))
     longer, same = make_member(owner, "laenger"), make_member(owner, "gleich")
-    old, same_msg = f"Früher Marke{tag}", uuid7()
-    with owner.begin() as c:
-        c.execute(text("""INSERT INTO rules_acceptance (id, member_id, rules_version)
-                          SELECT gen_random_uuid(), :m, max(version) FROM club_rules
-                          HAVING count(*) > 0"""), {"m": mid})
-    r = client.post("/api/v1/commands/profile.set_display_name", json={"display_name": old},
-                    headers=bearer(token_for(mid)) | {"Idempotency-Key": str(uuid7())})
-    assert r.status_code == 202, r.text
+    same_msg = uuid7()
     with owner.begin() as c:
         for m, n in ((mid, name), (longer, f"{name} junior"), (same, name)):
             c.execute(text("UPDATE member SET display_name = :n, last_name = :n WHERE id = :m"), {"n": n, "m": m})
@@ -374,8 +369,7 @@ def test_nothing_of_the_person_remains_in_texts_of_others(owner, client):
         c.execute(text("""INSERT INTO notification (id, member_id, type, title, message_id)
                           VALUES (gen_random_uuid(), :t, 'pytest', :a, :i)"""),
                   {"t": TOM, "a": f"{name} schreibt", "i": same_msg})
-        bells = [(f"{old} hat reagiert", None), (f"{name} hat dich erwähnt", None),
-                 ("Neuigkeit", f"{name}: Termin"), (f"Von {name} junior", None)]
+        bells = [(f"{name} hat dich erwähnt", None), ("Neuigkeit", f"{name}: Termin"), (f"Von {name} junior", None)]
         for title, body in bells:
             c.execute(text("""INSERT INTO notification (id, member_id, type, title, body)
                               VALUES (gen_random_uuid(), :t, 'pytest', :a, :b)"""), {"t": TOM, "a": title, "b": body})
@@ -407,8 +401,7 @@ def test_nothing_of_the_person_remains_in_texts_of_others(owner, client):
         assert set(found) == {"news_post", "report"}, found
         assert all(name not in row and f"Marke{tag}" not in row for rows in found.values() for row in rows)
         mine = q(owner, "SELECT title, body FROM notification WHERE type = 'pytest' AND member_id = :t", t=TOM)
-        assert set(mine) == {(f"{name} schreibt", None), ("Ehemaliges Mitglied hat reagiert", None),
-                             ("Ehemaliges Mitglied hat dich erwähnt", None),
+        assert set(mine) == {(f"{name} schreibt", None), ("Ehemaliges Mitglied hat dich erwähnt", None),
                              ("Neuigkeit", "Ehemaliges Mitglied: Termin"), (f"Von {name} junior", None)}
         # die Zusage und die Zahl der Gäste bleiben, ohne Text
         assert q(owner, "SELECT member_id, status, comment FROM commitment WHERE occurrence_id = :o", o=past) == [
@@ -428,6 +421,128 @@ def test_nothing_of_the_person_remains_in_texts_of_others(owner, client):
                 c.execute(text(sql), {"x": ext_hash(f"PY-{mid}")} if ":x" in sql else {})
             c.execute(text("DELETE FROM report WHERE id = :r"), {"r": report})
             c.execute(text("DELETE FROM news_post WHERE id = :n"), {"n": news})
+
+
+def _render(locale: str, key: str, **names: str) -> str:
+    return re.sub(r"\{(\w+)\}", lambda x: names.get(x[1], "3. Mai"), i18n.template(locale, key))
+
+
+def _slots():
+    return [(rule, col, key, var, loc) for rule, cols in forget_name.SLOTS.items() for col, slots in cols.items()
+            for key, var in slots for loc in ("de", "en")]
+
+
+def test_single_word_name_is_replaced_only_where_the_app_inserts_it(owner):
+    """„Mai“ und „Training“ sind gültige Anzeigenamen; Titel und Texte anderer bleiben, eingesetzte Namen gehen."""
+    foreign = [("event_new", "Neues Training: Kraulen", "Das Training am Montag, 3. Mai"),
+               ("news_new", "Neuigkeit: Mai-Lauf", "Ole: Training im Mai: wer kommt?"),
+               ("carpool_new", "Neue Mitfahrt", "Training: Ole fährt Sa., 3. Mai ab Mai-Platz, voll"),
+               ("chat_message", "Ole in Training", "Training: Mai"),
+               ("direct_message", "Neue Nachricht von Mai Muster", "Mai"),
+               ("reminder", "Erinnerung: Mai", "Training")]
+    for name in ("Mai", "Training"):
+        with owner.connect() as c:
+            t = c.begin()
+            try:
+                me = uuid7()
+                c.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, status)
+                                  VALUES (:i, :n, 'Nele', 'Neumond', 'active')"""), {"i": me, "n": name})
+                want = {}
+
+                def add(rule, title, body=None, expected=None, c=c, want=want):
+                    for table, col in (("notification", "type"), ("notification_delivery", "rule_key")):
+                        i, extra = uuid7(), table == "notification_delivery"
+                        c.execute(text(f"""INSERT INTO {table} (id, member_id, {col}, title, body
+                                             {", channel, status, bundle_title" if extra else ""})
+                                           VALUES (:i, :t, :r, :a, :b {", 'mail', 'sent', :u" if extra else ""})"""),
+                                  {"i": i, "t": TOM, "r": rule, "a": title, "b": body} 
+                                  | ({"u": None} if extra else {}))
+                        want[i] = expected or (title, body)
+
+                for rule, title, body in foreign:
+                    add(rule, title, body)
+                gone = "Ehemaliges Mitglied"
+                for rule, col, key, var, loc in _slots():
+                    before, after = (_render(loc, key, **{var: n}) for n in (name, gone))
+                    if col == "title":
+                        add(rule, before, "3. Mai", expected=(after, "3. Mai"))
+                    elif col == "body":  # mit Anhang wie dem Grund einer Absage, wo der Name nicht am Ende steht
+                        tail = "" if before.endswith(name) else " – Training"
+                        add(rule, "Training", before + tail, expected=("Training", after + tail))
+                add("direct_message", "Neue Nachricht von Nele Neumond", "Nele Neumond, Mai",
+                    expected=(f"Neue Nachricht von {gone}", f"{gone}, Mai"))
+                bundle, digest = uuid7(), uuid7()
+                sections = {"news": [{"title": name, "text": f"{name}: Hallo", "author": name,
+                                      "url": "/neuigkeiten/1"}],
+                            "rides": [{"title": name, "driver": name, "url": "/termin/1"}],
+                            "unread": [{"title": f"Direktnachricht von {name}", "author": name, "text": name,
+                                        "url": "/chats/1"},
+                                       {"title": name, "author": "Ole", "text": name, "url": "/chats/2"}]}
+                raw = json.dumps({"freq": "daily", "sections": sections})
+                for i, rule, body, title in ((bundle, "direct_message", None, "{n} neue Nachrichten von " + name),
+                                             (digest, "digest", raw, None)):
+                    c.execute(text("""INSERT INTO notification_delivery (id, member_id, rule_key, channel, status,
+                                                                         title, body, bundle_title)
+                                      VALUES (:i, :t, :r, 'mail', 'sent', 'Training', :b, :u)"""),
+                              {"i": i, "t": TOM, "r": rule, "b": body, "u": title})
+
+                forget_name.forget_name(c, me, {name, "Nele Neumond"})
+                got = {r.id: (r.title, r.body) for r in c.execute(text("""
+                    SELECT id, title, body FROM notification WHERE id = ANY(:i)
+                    UNION ALL SELECT id, title, body FROM notification_delivery WHERE id = ANY(:i)"""),
+                    {"i": list(want)})}
+                assert got == want
+                assert c.execute(text("SELECT title, bundle_title FROM notification_delivery WHERE id = :i"),
+                                 {"i": bundle}).one() == ("Training", "{n} neue Nachrichten von " + gone)
+                for item in (sections["news"][0], sections["unread"][0]):
+                    item["author"] = gone
+                sections["rides"][0]["driver"] = gone
+                sections["unread"][0]["title"] = f"Direktnachricht von {gone}"
+                assert json.loads(c.execute(text("SELECT body FROM notification_delivery WHERE id = :i"),
+                                            {"i": digest}).scalar_one())["sections"] == sections
+            finally:
+                t.rollback()
+
+
+def test_every_template_with_a_name_is_known():
+    """Neue Benachrichtigung mit dem Namen einer Person: in `forget_name.SLOTS` eintragen."""
+    known = {key for _, _, key, _, _ in _slots()}
+    for loc in ("de", "en"):
+        catalog = json.loads((Path(clubforge.__file__).parent / f"locales/{loc}/notify.json").read_text())
+        used = {f"notify.{k}" for k, v in catalog.items() if re.search(r"\{(author|driver|who)\}", json.dumps(v))}
+        assert used <= known, used - known
+    assert set(forget_name.SLOTS) <= set(BY_KEY)
+
+
+def test_block_times_are_rounded_to_the_day(owner):
+    """Zurückgeholt: Genaue Zeiten der Sperren führten über das Audit-Log zur anonymisierten Kennung."""
+    with owner.connect() as c:
+        t = c.begin()
+        try:
+            old, new, ext = uuid7(), uuid7(), f"PY-{uuid7()}"
+            for i in (old, new):
+                c.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, status)
+                                  VALUES (:i, 'Paula', 'Paula', 'Probe', 'active')"""), {"i": i})
+            c.execute(text("""UPDATE member SET app_blocked_at = '2026-05-03 14:23:45.678+02',
+                                app_blocked_reason = 'Ton'
+                              WHERE id = :i"""), {"i": old})
+            c.execute(text("""INSERT INTO member_sanction (id, member_id, kind, reason, created_by, created_at, until)
+                              VALUES (gen_random_uuid(), :m, 'mute', 'Ton', :a, '2026-05-03 14:23:45.678+02',
+                                      now() + interval '9 days')"""), {"m": old, "a": ADA})
+            assert account_block.create(c, old, ext)
+            bid = c.execute(text("SELECT id FROM app_account_block WHERE ext_hash = :x"),
+                            {"x": ext_hash(ext)}).scalar_one()
+            account_block.give_back(c, bid, new)
+            row = c.execute(text("""
+                SELECT m.app_blocked_at = date_trunc('day', o.app_blocked_at) AS blocked,
+                       s.created_at = date_trunc('day', p.created_at) AS since,
+                       s.until = date_trunc('day', s.until) AND s.until > p.until
+                         AND s.until <= p.until + interval '1 day' AS until
+                FROM member m, member o, member_sanction s, member_sanction p
+                WHERE m.id = :n AND o.id = :o AND s.member_id = :n AND p.member_id = :o"""), {"n": new, "o": old}).one()
+            assert row == (True, True, True)
+        finally:
+            t.rollback()
 
 
 def test_mail_at_the_start_goes_to_every_address(owner, client):
