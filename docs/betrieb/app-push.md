@@ -16,6 +16,13 @@ verschlüsselt jede Nachricht für genau ein Gerät, erst das Gerät entschlüss
 - Die Zahl am App-Symbol (iPhone) zählt ungelesene Nachrichten in nicht stummen Unterhaltungen und ungelesene Einträge der Glocke, über
   alle Vereine zusammen. Android zeigt am Symbol nur einen Punkt.
 
+### Gerät verloren
+
+**Verwaltung › Mitglieder › Alle Sitzungen beenden** beendet auch die Mitteilungen der Person, sofort und auf allen Geräten, auch im
+Browser und in der Desktop-App. Die App meldet sich nach der nächsten Anmeldung selbst wieder an, im Browser schaltet die Person sie neu ein.
+Ein einzelnes Gerät entfernt die Person unter **Profil › Geräte**; solange dort jemand angemeldet ist, meldet sich die App beim
+nächsten Start wieder an. Läuft eine Sitzung nur ab, enden die Mitteilungen erst, wenn die App wieder geöffnet wird.
+
 ### „Neue Mitteilung“ ohne Inhalt
 
 Dann konnte das Gerät nicht entschlüsseln, zum Beispiel nach einem Neustart vor dem ersten Entsperren oder kurz nach dem Abmelden ohne

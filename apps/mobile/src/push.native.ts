@@ -118,8 +118,8 @@ export async function disablePush(auth: AuthClient, _devices: PushDevice[]): Pro
 }
 
 /** Beim Abmelden, auch offline: Schlüssel, Zähler und angezeigte Mitteilungen des Vereins sind danach weg. */
-export async function leavePush(auth: AuthClient): Promise<void> {
-  if (active) await push.leave(active, instance(auth));
+export async function leavePush(auth: AuthClient, host: string): Promise<void> {
+  await push.leave({ host }, instance(auth));
 }
 
 /** Nach der Anmeldung, bei jedem Start und bei neuem Token. Fragt nie nach der Erlaubnis, das tut nur `enablePush`. */

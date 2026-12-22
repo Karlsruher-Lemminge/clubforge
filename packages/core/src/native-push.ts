@@ -54,7 +54,7 @@ export interface NativePush {
   ensure(club: PushClub, instance: PushInstance): Promise<void>;
   enable(club: PushClub, instance: PushInstance): Promise<void>;
   disable(club: PushClub, instance: PushInstance): Promise<void>;
-  leave(club: PushClub, instance: PushInstance): Promise<void>;
+  leave(club: Pick<PushClub, 'host'>, instance: PushInstance): Promise<void>;
   endpoint(host: string): Promise<string | null>;
   /** Meldung des Systems über das Token. iOS schickt sie nach jeder Abfrage, auch unverändert: nur bei `true` neu anmelden. */
   tokenChanged(token: string): boolean;
@@ -269,7 +269,7 @@ export function createNativePush(deps: NativePushDeps): NativePush {
     return done;
   }
 
-  async function leave(club: PushClub, instance: PushInstance): Promise<void> {
+  async function leave(club: Pick<PushClub, 'host'>, instance: PushInstance): Promise<void> {
     left.set(club.host, (left.get(club.host) ?? 0) + 1);
     await serial(async () => {
       const old = await read<Endpoint>(clubKey(club.host));

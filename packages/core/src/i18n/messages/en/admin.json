@@ -575,6 +575,7 @@
       "blocked": "blocked",
       "reason": "Reason",
       "sessions": "ended sessions",
+      "push_devices": "Devices with notifications",
       "members": "People with the role",
       "status": "Status",
       "outcome": "Result",

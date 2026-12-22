@@ -81,6 +81,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Daten | Frist | Umgesetzt in |
 |---|---|---|
 | Zugang nach Austritt (Sitzungen, Push, Kalender-Abo) | sofort | Abgleich der Mitgliederquelle (`member_sync.deactivate_access`) |
+| Mitteilungen nach „Alle Sitzungen beenden“ (verlorenes Gerät) | sofort | `club_admin.member_end_sessions`, `cf_end_push` |
 | Ehemalige Mitglieder | **anonymisiert 30 Tage nach dem Austritt**: Name „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen, Gruppen, künftige Zusagen und Mitfahrten (mit Benachrichtigung), Geräte, Zitadel-Konto, Profilbild, Erweiterungsdaten von Integrationen, Sanktionen, angenommene Verhaltensregeln und das Protokoll ihrer Commands; eigene Meldungen bleiben ohne Kommentar, Meldungen gegen die Person mit Beleg bis zu ihrer Frist; Nachrichten bleiben ohne Namen, auf Wunsch (Art. 17) ohne Inhalt, ohne Anhänge und ohne eigene Umfragen | `lifecycle.anonymize_due` |
 | Wiedereintritt | innerhalb der 30 Tage: Konto wird reaktiviert, nichts geht verloren | Abgleich bzw. Status `active` |
 | Glocke und Zustellaufträge | 90 Tage | `lifecycle.retention` |
@@ -169,7 +170,8 @@ zurückgewinnen, wohl aber ungefähr sein Thema; sie sind deshalb so zu behandel
   Empfänger (Hoster, Mailanbieter), Fristen, technisch-organisatorische Maßnahmen (dieses Dokument liefert Bausteine).
 - **Datenschutzerklärung** für Mitglieder und Hinweis zu Push-Diensten der Plattformen (Apple/Google), sobald mobile Push-Nachrichten
   genutzt werden. Inhalte sehen Apple, Google und das Push-Gateway nicht (Ende-zu-Ende-verschlüsselt), wohl aber, wann ein Gerät eine
-  Mitteilung bekommt ([Mitteilungen in der App](app-push.md)). Beim Abmelden löscht die App ihre Schlüssel und das Gerät beim Gateway.
+  Mitteilung bekommt ([Mitteilungen in der App](app-push.md)). Beim Abmelden und
+  wenn ihre Sitzung beendet wurde, löscht die App ihre Schlüssel und das Gerät beim Gateway.
 - **Auftragsverarbeitungsverträge** (siehe oben) und die Liste der Zugriffsberechtigten.
 - **Restore-Protokoll** ([Backups](backups.md#restore-test-vierteljährlich)) als Nachweis, dass die Wiederherstellung funktioniert.
 - **Meldeweg bei Datenpannen** (72 Stunden, Art. 33): wer informiert wen.

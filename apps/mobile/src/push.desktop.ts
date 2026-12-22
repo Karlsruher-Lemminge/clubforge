@@ -81,9 +81,8 @@ export async function disablePush(auth: AuthClient, devices: PushDevice[]): Prom
 }
 
 /** Beim Abmelden: Dieses Gerät bekommt danach keine Mitteilungen mehr für das Konto (Endpunkt beim Gateway weg). */
-export async function leavePush(auth: AuthClient): Promise<void> {
-  if (!active) return;
-  const endpoint = await pushBridge.unregister(active.host).catch(() => null);
+export async function leavePush(auth: AuthClient, host: string): Promise<void> {
+  const endpoint = await pushBridge.unregister(host).catch(() => null);
   if (!endpoint) return;
   const mine = (await listDevices(auth).catch(() => [] as PushDevice[])).find((d) => d.endpoint === endpoint);
   if (mine) await auth.apiSend('DELETE', `/api/v1/me/push-subscriptions/${mine.id}`).catch(() => undefined);
