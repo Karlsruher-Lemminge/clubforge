@@ -12,7 +12,7 @@ import { DateField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Check, ChevronDown, ChevronUp, X } from './icons';
 import { IconButton, Text, TextField } from './kit';
-import { choiceLook, focusRing, markInk, RADIUS, type Theme, useSectionSurface, useTheme } from './theme';
+import { choiceLook, focusRing, markInk, PatchTheme, RADIUS, type Theme, useSectionSurface, useTheme } from './theme';
 
 /** Personen aus der lokalen Datenbank; als Schnittstelle, damit die Bausteine ohne Sitzung laufen. */
 export interface MemberLookup {
@@ -43,7 +43,10 @@ export function PluginFrame({ title, children, testID, maxWidth }: { title: stri
       <Text accessibilityRole="header" {...({ 'aria-level': 2 } as object)} style={calm ? { fontSize: FS.md, fontWeight: '900', color: t.text } : { fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
         {title}
       </Text>
-      <View style={{ gap: 16, maxWidth }}>{children}</View>
+      {/* Felder zeichnen dunkel nur ihre Fläche (`surface`), auf der gleichfarbigen Karte wären sie unsichtbar */}
+      <PatchTheme patch={t.dark && !calm ? { surface: t.bg } : null}>
+        <View style={{ gap: 16, maxWidth }}>{children}</View>
+      </PatchTheme>
     </View>
   );
 }
