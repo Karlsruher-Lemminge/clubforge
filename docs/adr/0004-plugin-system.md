@@ -77,8 +77,21 @@ Der Desktop bleibt deshalb in Version 1 beim System-Browser.
 | `visible_to` mit Gruppen | im Manifest nur Plugin-Rollen, Gruppen bei der Installation | Gruppen-IDs gibt es je Verein |
 | Rechte für Bots nicht benannt | `events:write`, `news:write`, `chat:write`, `chat:mentions`, `groups:read` | |
 | – | reservierte IDs `open`, `return`, `api`, `admin`, `clubforge`, `ui` | `/plugins/open` ist eine Seite der App |
+| § 6.3 „dieselbe Kennung“ überall | die Statistik nennt Personen unter einer eigenen Kennung (`stats_subject`) | sonst ließe sich der Verlauf mit `members:read` benennen |
+| § 8 ohne Lesezugriff auf Zusagen je Person | Recht `commitments:read`, nur für Dienste und freigegebene Gruppen | Webhooks melden nur Änderungen, nicht den Stand |
+| § 8 ohne Ereignis beim Widerruf | `ConsentRevoked` | der Dienst wüsste sonst nicht, dass er löschen muss |
+| § 8 „im Netz hängt nur Caddy“ | Netz `internal`, Ausgang nur über einen Proxy je Plugin zu freigegebenen Zielen (`service.egress_hosts`) | ein normales Docker-Netz lässt ins Internet und ins lokale Netz |
 | – | ein Rahmen bekommt genau ein Dokument; lädt er ein zweites, schließt die Brücke | sonst erbte eine weitergeleitete Seite den Zugang |
 | § 7.1 Stile „nur aus dem Paket“ | dazu `style-src 'unsafe-inline'` | gängige Bibliotheken setzen Stile am Element; Skripte bleiben streng |
+
+Die vier Zeilen zu Kennung, Zusagen, Widerruf und Netz hat die Koordination am 2026-12-22 nach der Freigabe des Entwurfs entschieden; der Auftraggeber
+hat sie nicht einzeln bestätigt. Regeln im Einzelnen:
+[Schnittstellen § 8](../superpowers/plans/2026-12-22-plugin-schnittstellen.md#8-ergänzungen-für-plugins-mit-fremddienst).
+
+**Eingeschränkte Teilnehmerliste:** Sehen nur Verantwortliche, wer zugesagt hat, gibt kein Weg eine Person an ein Plugin mit Manifest: weder `commitments:read` noch
+`CommitmentChanged` noch `stats:pseudonymous`. Dienstkonten ohne Manifest behalten ihr Verhalten; auch dort nennt der Webhook dann nur Zahlen.
+
+**Zurückgestellt:** eine Rückleitungsseite, um Konten bei fremden Diensten zu verknüpfen. Die ID `return` ist dafür reserviert.
 
 ## Verworfen
 
@@ -92,5 +105,7 @@ Der Desktop bleibt deshalb in Version 1 beim System-Browser.
 
 - Die Brücke muss dauerhaft gepflegt werden; Entfallendes ist zwei Minor-Versionen vorher angekündigt.
 - `/plugins/` braucht in beiden Caddyfiles eine eigene Route: ohne `X-Frame-Options`, mit CORS, ohne Cookies, mit eigener Größengrenze.
+- Der Ausgangs-Proxy prüft Ziele, nicht Inhalte. Ob ein Container im internen Netz Dienste des Hosts oder fremdes DNS erreicht, ist noch zu messen
+  (Welle 2, Container-Rezept).
 - Neue Plugins sind eine Vertrauensentscheidung des Vereins-Admins. Rechte, Zustimmung und Abschottung begrenzen den Schaden, ersetzen sie
   aber nicht.

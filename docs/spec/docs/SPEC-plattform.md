@@ -135,17 +135,17 @@ Begründung, Versuche und verworfene Wege: [ADR 0004](../../adr/0004-plugin-syst
 Ein Plugin ist ein **Manifest** (`clubforge-plugin.json`) plus wahlweise ein **Web-Paket** (statische Dateien) und ein **Dienst**. Der Vereins-Admin installiert es unter **Verwaltung › Plugins**, erteilt die Rechte und ordnet die Rollen zu. Hauptschalter ist das Modul `integrations` (standardmäßig aus).
 
 - **Manifest**: Modell in `server/clubforge/plugins/manifest.py`, daraus erzeugtes Schema unter [`docs/plugins/schema/`](../../plugins/schema/). Unbekannte Felder und Rechte lehnt der Server ab. Die `id` ist zugleich der Namespace und gehört genau einem Plugin oder Dienstkonto.
-- **Rechte**: eine Liste in `server/clubforge/plugins/scopes.py`. Kein Recht öffnet private Gruppen oder private Termine.
+- **Rechte**: eine Liste in `server/clubforge/plugins/scopes.py`. Kein Recht öffnet private Gruppen oder private Termine. Sehen nur Verantwortliche die Teilnehmerliste, erfährt auch ein Plugin nicht, wer zugesagt hat.
 - **Anzeige in der App**: feste, beschreibende Blöcke (Karte, Abschnitt, Menü, Formular, Tabelle) an festen Stellen (Startseite, Termin, Terminformular, Gruppe, Profil, Navigation, Verwaltung). Kein HTML, keine Ausdrücke, keine Bedingungen. Sie laufen auf allen Geräten in der App.
 - **Web-App**: Die API liefert das Paket unter `/plugins/<id>/<version>/` aus. Es läuft in einem Sandbox-iframe ohne eigenen Ursprung und spricht nur über die Brücke (`packages/plugin-sdk`, `packages/plugin-host`) mit der App. Auf iOS, Android und vorerst auch auf dem Desktop öffnet der System-Browser.
 - **Daten**: Das Manifest beschreibt **Sammlungen** mit Schema, Besitzer und Rechten.
   - `sync: true`: Zeile in `extension_record`, offline verfügbar, für alle, die den Besitzer sehen. Ein Trigger überträgt die Zielgruppe des Besitzers auf die Zeile (`aud_*`), weil ein Bucket je Termin das Limit von PowerSync reißt ([ADR 0001](../../adr/0001-variante-b.md) Befund 2). Es bleibt die einzige synchronisierte Plugin-Tabelle.
   - `sync: false`: `plugin_record`, nur online über REST, mit RLS nach den Rechten der Sammlung.
 - **Handeln**: als es selbst, mit eigenem Namen und gekennzeichnet, oder im Namen einer Person. Dann gilt die Schnittmenge aus Recht des Plugins, Zustimmung und Recht der Person; nur Commands der Positivliste, im Vordergrund mit Bestätigung je Vorgang.
-- **Identität**: Ein Plugin kennt Personen nur unter einer eigenen Kennung. Name, Rollen und Mitglieds-ID gibt es nur mit Recht und Zustimmung. Mit `"identity": "none"` erfährt das ganze Plugin nie, wer es benutzt.
-- **Dienst**: als Container neben clubforge in einem eigenen Netz, in dem außer ihm nur Caddy hängt, oder extern. Container richtet nur die Betriebsperson ein, nie die Verwaltung im Web.
+- **Identität**: Ein Plugin kennt Personen nur unter einer eigenen Kennung, in der Statistik unter einer zweiten, die sich damit nicht verbinden lässt. Name, Rollen und Mitglieds-ID gibt es nur mit Recht und Zustimmung. Mit `"identity": "none"` erfährt das ganze Plugin nie, wer es benutzt.
+- **Dienst**: als Container neben clubforge in einem eigenen internen Netz oder extern. Ins Internet kommt ein Container nur über einen Proxy zu Zielen, die das Manifest nennt und die Betriebsperson freigibt. Container richtet nur die Betriebsperson ein, nie die Verwaltung im Web.
 - **Schnittstellen eines Dienstes** (auch für Dienstkonten ohne Manifest):
-  - signierte Webhooks aus der Outbox (HMAC-SHA256 über Zeitstempel und Inhalt, Wiederholung mit Backoff). Die Nutzdaten enthalten nur, was freigegeben ist;
+  - signierte Webhooks aus der Outbox (HMAC-SHA256 über Zeitstempel und Inhalt, Wiederholung mit Backoff). Die Nutzdaten enthalten nur, was freigegeben ist. Widerruft eine Person ihre Zustimmung oder wird sie anonymisiert, erfährt der Dienst es immer, damit er löschen kann;
   - Tokens, die ablaufen, widerrufbar sind und nur gehasht gespeichert werden; schreibende Zugriffe stehen im Audit-Log.
 - **Lizenz**: SDK, Hilfen und Vorlagen unter MIT, damit Vereine ihre Plugins frei lizenzieren können.
 - **Versionen**: Manifest, Brücke und Integrations-API tragen je eine Version. Innerhalb einer Version gibt es nur Ergänzungen; Entfallendes ist mindestens zwei Minor-Versionen vorher als veraltet markiert.
