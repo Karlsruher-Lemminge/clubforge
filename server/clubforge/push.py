@@ -56,6 +56,12 @@ def gateway_host(gateway: str | None = None) -> str | None:
         return None
 
 
+def via_gateway(url: str) -> bool:
+    """Hängt das Abo am Push-Gateway (App, Desktop)? Alle anderen sind Browser."""
+    host = gateway_host()
+    return host is not None and (urlsplit(url).hostname or "").lower() == host
+
+
 def endpoint_allowed(url: str, extra: frozenset[str] | None = None, gateway: str | None = None) -> bool:
     """Darf der Server an diese Adresse POSTen? Nur bekannte Push-Dienste und das eigene Push-Gateway per https (Port
     443). `gateway` ersetzt in Tests `CF_PUSH_GATEWAY`."""

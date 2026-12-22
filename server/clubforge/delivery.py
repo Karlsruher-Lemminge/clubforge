@@ -193,7 +193,8 @@ def _prepare_push(conn: Connection, d, now: datetime) -> _Push | Outcome:
     if d.tag:
         payload["tag"] = d.tag
         payload["count"] = count
-    payload["badge"] = badge.unread(conn, d.member_id, now)
+    if any(push.via_gateway(s.endpoint) for s in subs):  # Browser haben keine Zahl am Symbol, das Zählen kostet
+        payload["badge"] = badge.unread(conn, d.member_id, now)
     return _Push(subs, payload)
 
 

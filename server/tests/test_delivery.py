@@ -301,9 +301,8 @@ def test_push_is_encrypted_and_signed(owner, member, receiver):
     r = row(owner, did)
     assert (r.status, r.attempts, r.reason) == ("sent", 1, None) and r.sent_at == LATER
     (headers, data), = dev.received()
-    assert data.pop("badge") >= 0  # Zahl am App-Symbol: test_badge.py
-    assert data == {"title": "Mia in Soffi-Kanal", "body": "Hallo zusammen", "url": r.target_url, "priority": "high",
-                    "tag": r.tag, "count": 1}
+    assert data == {"title": "Mia in Soffi-Kanal", "body": "Hallo zusammen", "url": r.target_url,
+                    "priority": "high", "tag": r.tag, "count": 1}
     assert headers["content-encoding"] == "aes128gcm" and headers["urgency"] == "high"
     assert headers["ttl"] == str(24 * 3600) and headers["topic"] == push.topic_for(r.tag)
     assert len(headers["topic"]) <= 32
@@ -325,6 +324,17 @@ def test_push_without_text_for_ttl_conversations(owner, member, receiver):
     go(make_delivery(owner, member, body=None))
     (_, data), = dev.received()
     assert "body" not in data and data["title"] == "Titel"
+
+
+def test_badge_only_for_gateway_devices(owner, member, receiver, monkeypatch):
+    """Browser zeigen keine Zahl am Symbol; gezählt wird nur, wenn ein Gerät am Push-Gateway hängt (test_badge.py)."""
+    dev = Device(owner, member, receiver)
+    counted = []
+    monkeypatch.setattr(delivery.badge, "unread", lambda *a: counted.append(a) or 7)
+    go(make_delivery(owner, member))
+    monkeypatch.setattr(push, "gateway_host", lambda *a: "127.0.0.1")
+    go(make_delivery(owner, member))
+    assert [d.get("badge") for _, d in dev.received()] == [None, 7] and len(counted) == 1
 
 
 def test_push_goes_to_all_devices(owner, member, receiver):
