@@ -144,9 +144,14 @@ def _load_session(raw: str, rotate: bool, touch: bool = True) -> tuple[Principal
 
 def session_cookie(request: Request) -> str | None:
     """Sitzung aus dem Cookie. Das alte zählt nur, wenn es das neue nicht gibt: auch neben einem ungültigen neuen nicht,
-    sonst ließe sich über den alten Namen weiter eine Sitzung unterschieben."""
+    sonst ließe sich über den alten Namen weiter eine Sitzung unterschieben. Aus dem Rahmen eines Plugins gilt es nie;
+    die Prüfung sitzt hier, damit kein Leser des Cookies sie vergessen kann."""
     raw = request.cookies.get(SESSION_COOKIE)
-    return raw if raw is not None else request.cookies.get(LEGACY_SESSION_COOKIE)
+    if raw is None:
+        raw = request.cookies.get(LEGACY_SESSION_COOKIE)
+    if raw:
+        own_context(request)
+    return raw
 
 
 def set_session_cookie(resp: Response, raw: str) -> None:
@@ -211,6 +216,11 @@ def _foreign_context(request: Request) -> bool:
     return h.get("sec-fetch-mode") != "navigate" or h.get("sec-fetch-dest") != "document"
 
 
+def own_context(request: Request) -> None:
+    if _foreign_context(request):
+        raise Problem(401, "foreign_context", "Die Anmeldung gilt nur in der App selbst")
+
+
 def no_trace(request: Request) -> None:
     """Dependency vor `current`: Diese Anfrage schreibt die Sitzung nicht fort. Für den Zugang ohne Person
     (`plugins/anonymous.py`), sonst stünde neben der Sitzung, wann jemand ein anonymes Plugin geöffnet hat."""
@@ -227,8 +237,6 @@ def current(request: Request, authorization: Annotated[str | None, Header()] = N
     if raw:
         if request.method not in ("GET", "HEAD") and x_cf_csrf != "1":
             raise Problem(403, "csrf")
-        if _foreign_context(request):
-            raise Problem(401, "foreign_context", "Die Anmeldung gilt nur in der App selbst")
         principal, _ = _load_session(raw, rotate=False, touch=not getattr(request.state, "no_trace", False))
         return principal
     raise Problem(401, "unauthenticated")
