@@ -243,9 +243,15 @@ describe('Token-Meldungen des Systems', () => {
   });
 
   it('schließt sich nach einem Abmelden keiner älteren Anmeldung an', async () => {
+    const give: ((t: string) => void)[] = [];
+    push = make({ token: () => new Promise((r) => give.push(r)) });
     const first = push.ensure(A, a);
-    const out = push.leave(A, a);
-    await Promise.all([first, out, push.ensure(A, a)]);
+    await new Promise((r) => setTimeout(r)); // wartet jetzt auf das Token
+    await push.leave(A, a);
+    const second = push.ensure(A, a);
+    await new Promise((r) => setTimeout(r));
+    for (const g of give) g('aa11');
+    await Promise.all([first, second]);
     expect(a.subs).toHaveLength(1);
     expect(await push.endpoint(A.host)).toBe(a.subs[0].endpoint);
   });
