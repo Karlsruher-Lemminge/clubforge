@@ -6,6 +6,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Push-Gateway für iPhone und Android** ([Push-Gateway](docs/betrieb/push-gateway.md)): Das Gateway stellt Mitteilungen
+  jetzt auch über Apple (APNs) und Google (FCM) zu. Die Inhalte bleiben verschlüsselt, das Gateway kann sie nicht lesen.
+  Apple-Schlüssel und Firebase-Projekt braucht nur, wer das Gateway betreibt; Vereine tragen nur seine Adresse ein.
+
+### Geändert
+- **Mitteilungen werden je Gerät wiederholt:** Scheitert die Zustellung an ein Gerät, bekommen die anderen sie nicht
+  doppelt. Eine Wiederholung entfällt, wenn die Nachricht inzwischen gelesen ist oder eine neuere sie ersetzt hat.
+
 ## [0.7.0] - 2026-12-18
 
 ### Neu
