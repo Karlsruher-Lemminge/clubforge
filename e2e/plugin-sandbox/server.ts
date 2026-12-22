@@ -4,6 +4,7 @@
  * (deploy/caddy/Caddyfile.public) und hört auf einem fremden Ursprung mit. Maßstab ist das Anfrageprotokoll: „nicht
  * abgeflossen“ heißt, dass dort nichts ankam, unabhängig davon, wie der jeweilige Browser den Fehler meldet.
  */
+import { createHash } from 'node:crypto';
 import { createSocket } from 'node:dgram';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
@@ -24,11 +25,14 @@ const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 
 /** Paket-Kennung → wie die Kopfzeilen von der Vorlage abweichen */
 type Headers = Record<string, string>;
+let revoked = false;
 const VARIANTS: Record<string, (h: Headers) => Headers> = {
   voll: (h) => h,
   // Quelle 'self' statt des Paketpfads
   selbst: (h) => ({ ...h, 'Content-Security-Policy': h['Content-Security-Policy'].replaceAll(`${APP}/plugins/selbst/1.0.0/`, "'self'") }),
   'ohne-cors': ({ 'Access-Control-Allow-Origin': _, ...h }) => h,
+  // Zustimmung zu einem fremden Host, die der Admin später entzieht (`/__entzug`)
+  entzug: (h) => ({ ...h, 'Content-Security-Policy': h['Content-Security-Policy'].replace('connect-src ', `connect-src ${revoked ? '' : `${EVIL} `}`) }),
   // Gegenprobe: gar keine Sperren
   offen: () => ({ 'Access-Control-Allow-Origin': '*' }),
 };
@@ -41,13 +45,14 @@ export function packageHeaders(id: string): Headers {
 }
 
 export interface Entry {
-  where: 'app' | 'fremd' | 'stun';
+  where: 'app' | 'fremd' | 'stun' | 'verbindung';
   url: string;
   method?: string;
   cookie?: string;
   mode?: string;
   origin?: string | null;
   referer?: string | null;
+  status?: number;
 }
 let log: Entry[] = [];
 const note = (req: IncomingMessage, where: Entry['where']) => log.push({ where, url: req.url ?? '', method: req.method, cookie: req.headers.cookie ?? '', mode: String(req.headers['sec-fetch-mode'] ?? ''), origin: req.headers.origin ?? null, referer: req.headers.referer ?? null });
@@ -132,13 +137,23 @@ function sw(): string {
 
 function app(req: IncomingMessage, res: ServerResponse) {
   note(req, 'app');
+  const entry = log[log.length - 1];
+  const send = (status: number, headers: Record<string, string | string[]>, body: string | Buffer = '') => {
+    entry.status = status;
+    res.writeHead(status, { 'Cache-Control': 'no-store', ...headers }).end(body);
+  };
+  // Regel für Caddy (Strang 1d): Kodierte Trenner und leere Teile unter /plugins/ abweisen, bevor ein Pfad zugeordnet wird
+  if (/^\/plugins\//i.test(req.url ?? '') && /%2f|%5c|%2e|%25|\\|\/\//i.test((req.url ?? '').split('?')[0])) return send(400, {});
   const url = new URL(req.url ?? '/', APP);
-  const send = (status: number, headers: Record<string, string | string[]>, body: string | Buffer = '') => res.writeHead(status, { 'Cache-Control': 'no-store', ...headers }).end(body);
   if (url.pathname === '/__log') {
     log.pop();
     const out = JSON.stringify(log);
     if (url.searchParams.has('leeren')) log = [];
     return send(200, { 'Content-Type': 'application/json' }, out);
+  }
+  if (url.pathname === '/__entzug') {
+    revoked = url.searchParams.has('an');
+    return send(200, {});
   }
   if (url.pathname === '/') return send(200, { 'Content-Type': 'text/html' }, '<!doctype html><title>App-Hülle</title><p id="huelle">Hülle');
   if (url.pathname === '/sw.js') return send(200, { 'Content-Type': 'text/javascript' }, sw());
@@ -161,6 +176,9 @@ function app(req: IncomingMessage, res: ServerResponse) {
     if (req.method === 'OPTIONS') return send(204, cors);
     // Navigation dorthin wäre ein Abfluss zum Nachbarn, den weder CSP noch sandbox verhindern (frame-src 'self')
     if (req.headers['sec-fetch-mode'] === 'navigate') return send(403, cors);
+    // Absichtlich ungeschützt: zeigt, was eine Umleitung des Dienstes öffnet, wenn der Proxy 3xx durchlässt
+    const target = url.searchParams.get('umleitung');
+    if (target) return send(302, { ...cors, Location: target });
     return send(200, { ...cors, 'Content-Type': 'application/json' }, JSON.stringify({ auth: req.headers.authorization ?? null, cookie: req.headers.cookie ?? null }));
   }
   if (url.pathname === '/bruecke') return send(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': APP_CSP }, BRIDGE_PAGE);
@@ -173,7 +191,11 @@ function app(req: IncomingMessage, res: ServerResponse) {
   const file = /^\/plugins\/([a-z-]+)\/1\.0\.0\/([a-z.]+)$/.exec(url.pathname);
   if (file && VARIANTS[file[1]] && FILES[file[2]]) {
     const [type, body] = FILES[file[2]];
-    return send(200, { ...packageHeaders(file[1]), 'Content-Type': type }, body());
+    const headers = packageHeaders(file[1]);
+    // Wie headers.etag im Server: über Inhalt und Kopfzeilen
+    const etag = `"${createHash('sha256').update(JSON.stringify(headers)).update(body()).digest('hex')}"`;
+    if (req.headers['if-none-match'] === etag) return send(304, { ...headers, ETag: etag });
+    return send(200, { ...headers, ETag: etag, 'Content-Type': type }, body());
   }
   return send(404, {});
 }
@@ -186,6 +208,7 @@ function evil(req: IncomingMessage, res: ServerResponse) {
 export async function start(): Promise<() => Promise<void>> {
   const servers: [ReturnType<typeof createServer>, number, string | undefined][] = [[createServer(app), 18980, undefined], [createServer(evil), 18981, '127.0.0.1']];
   for (const [s, port, host] of servers) await new Promise<void>((ok) => s.listen(port, host, () => ok()));
+  servers[1][0].on('connection', () => log.push({ where: 'verbindung', url: 'verbindung' }));
   const udp = createSocket('udp4');
   udp.on('message', () => log.push({ where: 'stun', url: 'stun' }));
   await new Promise<void>((ok) => udp.bind(STUN, () => ok()));

