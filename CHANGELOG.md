@@ -6,6 +6,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **Chat:** Zeilenumbrüche bleiben beim Einfügen und Schreiben erhalten. Das Eingabefeld wächst mit dem Text. Am Computer
+  sendet Enter, Umschalt+Enter macht einen Umbruch; auf Handy und Tablet macht Enter einen Umbruch.
+
 ## [0.7.0] - 2026-12-18
 
 ### Neu

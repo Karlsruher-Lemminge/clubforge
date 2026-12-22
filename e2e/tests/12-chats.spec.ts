@@ -204,6 +204,35 @@ test('Nachrichten: Erwähnung, Antwort, Bearbeiten, Löschen', async ({ browser 
   for (const s of [mia, ole]) await s.ctx.close();
 });
 
+test('Zeilenumbrüche: Einfügen und Enter am Handy behalten sie, das Feld wächst mit', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', undefined, false, { isMobile: true, hasTouch: true });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const composer = page.getByTestId('composer');
+  const n = stamp();
+  const text = `Protokoll ${n}:\n\nErster Punkt\nZweiter Punkt`;
+  const low = (await composer.boundingBox())!.height;
+  await page.evaluate((t) => navigator.clipboard.writeText(t), text);
+  await composer.focus();
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(composer).toHaveValue(text);
+  expect((await composer.boundingBox())!.height).toBeGreaterThan(low + 40);
+
+  await composer.press('Enter');
+  await composer.pressSequentially('Dritter Punkt');
+  await expect(composer).toHaveValue(`${text}\nDritter Punkt`);
+  await page.getByTestId('send').click();
+  await expect.poll(() => original(page, n).innerText()).toContain(`${text}\nDritter Punkt`);
+  await expect(composer).toHaveValue('');
+  expect((await composer.boundingBox())!.height).toBe(low);
+
+  // Viel Text: das Feld bleibt begrenzt und scrollt
+  await composer.fill('Zeile\n'.repeat(30));
+  expect((await composer.boundingBox())!.height).toBeLessThan(170);
+  await composer.fill('');
+  await ctx.close();
+});
+
 test('Reaktionen: höchstens eine pro Person, eine andere ersetzt sie, dieselbe nimmt sie zurück', async ({ browser }) => {
   const mia = await openApp(browser, 'mia');
   const ole = await openApp(browser, 'ole');

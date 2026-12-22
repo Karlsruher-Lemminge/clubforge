@@ -25,8 +25,8 @@ import {
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, View } from 'react-native';
 
 import { useAllTerms, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
@@ -180,6 +180,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   const { conversation: conv } = useConversation(conversationId);
   const blocks = useMyBlocks();
   const [draft, setDraft] = useState('');
+  const composer = useRef<RNTextInput>(null);
   const [loadedDraft, setLoadedDraft] = useState(false);
   const [picker, setPicker] = useState<string | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
@@ -394,6 +395,18 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     });
     resetComposer();
   };
+
+  // Web: Enter sendet, Umschalt+Enter macht einen Umbruch. Auf Touch-Geräten fehlt Umschalt+Enter, dort macht Enter immer
+  // einen Umbruch und gesendet wird mit dem Knopf (nativ ebenso). Während der Zeicheneingabe (IME) bestätigt Enter nur.
+  const onComposerKey = (e: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
+    if (Platform.OS !== 'web') return;
+    const k = e.nativeEvent as unknown as KeyboardEvent;
+    if (k.key !== 'Enter' || k.shiftKey || k.isComposing || k.keyCode === 229 || window.matchMedia('(pointer: coarse)').matches) return;
+    e.preventDefault();
+    send();
+  };
+
+  useLayoutEffect(() => fitHeight(composer.current), [draft]);
 
   const pickMention = (o: { id: string; display_name: string }) => {
     const next = draft.replace(MENTION_AT_END, (m) => `${m.startsWith(' ') || m.startsWith('\n') ? m[0] : ''}@${o.display_name} `);
@@ -742,13 +755,18 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
               </Pressable>
             ) : null}
             <TextInput
+              ref={composer}
               testID="composer"
               value={draft}
               onChangeText={setDraft}
+              // Ohne multiline wirft der Browser Zeilenumbrüche beim Einfügen weg (<input> statt <textarea>)
+              multiline
+              {...ONE_ROW}
+              onLayout={() => fitHeight(composer.current)}
               accessibilityLabel={tr('chat.composer.label')}
               placeholder={tr('chat.composer.placeholder')}
               placeholderTextColor={t.faint}
-              onSubmitEditing={send}
+              onKeyPress={onComposerKey}
               style={[styles.input, { color: t.text, backgroundColor: t.surface, borderColor: t.dark ? t.surface : t.border }]}
             />
             <Pressable
@@ -774,6 +792,17 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   );
 }
 
+
+/** Web: Eine leere <textarea> hat sonst zwei Zeilen; `rows` kennt nur react-native-web. */
+const ONE_ROW = Platform.OS === 'web' ? { rows: 1 } : {};
+
+/** Web: Eine <textarea> wächst nicht mit dem Text (nativ schon); ab `maxHeight` scrollt sie. */
+function fitHeight(input: RNTextInput | null) {
+  if (Platform.OS !== 'web' || !input) return;
+  const el = input as unknown as HTMLTextAreaElement;
+  el.style.height = 'auto';
+  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+}
 
 interface ItemActions {
   toggle: (id: string) => void;
@@ -1061,7 +1090,7 @@ const styles = StyleSheet.create({
   composerWrap: { borderTopWidth: 1 },
   composer: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, alignItems: 'flex-end' },
   // minWidth 0: ein Eingabefeld ist im Web sonst mindestens so breit wie sein Platzhalter (bei großer Schrift breiter als das Fenster)
-  input: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 12, paddingVertical: 10, fontSize: FS.md },
+  input: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 12, paddingVertical: 10, fontSize: FS.md, lineHeight: 21, maxHeight: 6 * 21 + 22, textAlignVertical: 'center' },
   squareBtn: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
   framed: { borderWidth: 1 },
   replyBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 12, paddingRight: 4, paddingTop: 6 },
