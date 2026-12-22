@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from sqlalchemy import text
 
 from clubforge import search
-from clubforge.auth import create_session
+from clubforge.auth import SESSION_COOKIE, create_session
 from clubforge.search import snippet
 
 from .conftest import PERSONAS, token_for
@@ -45,7 +45,7 @@ def test_revoked_session_rejects_access_token(client, owner):
 
 def test_cookie_write_needs_csrf_header(client):
     _, raw = create_session(PERSONAS["mia"], "web")
-    r = client.post("/api/v1/commands/reaction.set", cookies={"cf_session": raw},
+    r = client.post("/api/v1/commands/reaction.set", cookies={SESSION_COOKIE: raw},
                     headers={"Idempotency-Key": "00000000-0000-7000-8000-000000000001"},
                     json={"message_id": "00000000-0000-7000-8000-000000000001", "emoji": "👍", "on": True})
     assert r.status_code == 403 and r.json()["code"] == "csrf"

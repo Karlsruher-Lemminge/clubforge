@@ -1,0 +1,20 @@
+{
+  "name": "@clubforge/plugin-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Brücke zwischen einem Plugin-Paket und clubforge",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "files": ["dist", "LICENSE"],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.2",
+    "vitest": "^4.1.11"
+  }
+}

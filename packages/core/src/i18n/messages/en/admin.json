@@ -162,6 +162,11 @@
         "label": "Google Calendar",
         "help": "Copy events into the club’s Google calendars. Turning this off leaves what was already copied in Google; remove everything from Google first",
         "off": "Whatever was already transferred stays in Google."
+      },
+      "link_previews": {
+        "label": "Link previews",
+        "help": "Title and image for links in chats. The club server fetches the linked page for this, including links in direct messages; the page learns that someone in the club shared it, but not who (off by default)",
+        "off": "New links get no preview. Existing previews stay."
       }
     }
   },
@@ -1060,7 +1065,8 @@
       "title": "Link by email",
       "noSmtp": "Without email delivery (SMTP) nobody receives a link. Your technical team sets it up in the server environment.",
       "sources": "These addresses receive a link",
-      "sourcesHelp": "Addresses from the member source. An address that belongs to several members never receives a link."
+      "sourcesHelp": "Addresses from the member source. An address that belongs to several members never receives a link.",
+      "required": "Google or Microsoft is active. The email link must then be available too, for everyone without such an account."
     },
     "source": {
       "primary": "Main address",

@@ -28,7 +28,7 @@ from clubforge.default_rules import BODY
 from clubforge.ids import stable
 
 revision = "0049"
-down_revision = "0047"
+down_revision = "0058"
 
 SCHEMA = """
 ALTER TABLE attachment ADD COLUMN review_state text NOT NULL DEFAULT 'ok'

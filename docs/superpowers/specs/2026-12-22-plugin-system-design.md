@@ -1,6 +1,6 @@
 # Plugin-System – Entwurf
 
-Stand 2026-12-22, Basis `main` 854e313 (0.7.0). Status: **freigegeben am 2026-12-22**.
+Stand 2026-12-22, Basis `main` 854e313 (0.7.0). Status: **freigegeben am 2026-12-22**, danach ergänzt (§ 14).
 Schwesterdokument: [Push, Diagnose und Store](2026-12-22-push-diagnose-store-design.md).
 
 Kennzeichnung: **[N]** = vom Auftraggeber entschieden, **[E]** = Festlegung dieses Entwurfs, änderbar bei der Freigabe.
@@ -106,9 +106,9 @@ ist die einzige Quelle; Schema und Referenz werden daraus erzeugt.
 1. Der Vereins-Admin lädt unter **Verwaltung › Plugins** eine Datei hoch: das Manifest oder ein ZIP mit Manifest und Web-Paket. **[E]**
 2. Die App zeigt Herausgeber, verlangte Rechte in Klartext, Seiten und Webhook-Ziele. Der Admin erteilt die Rechte und ordnet die Rollen zu.
 3. Der Server legt Plugin und Dienstkonto an. Hat das Plugin einen Dienst, zeigt er Token und Webhook-Geheimnis einmal an.
-4. **Update:** neues Paket hochladen. Verlangt es weitere Rechte, bleibt die alte Fassung aktiv, bis der Admin zustimmt.
+4. **Update:** neues Paket hochladen. Weitet es irgendetwas aus (§ 14), bleibt die alte Fassung aktiv, bis der Admin zustimmt.
 5. **Abschalten** wirkt sofort: keine neuen Tokens, API und Webhooks gesperrt, Stellen und Seiten verschwinden. Daten bleiben.
-   Einzige Ausnahme: `MemberDeactivated` und `MemberAnonymized` gehen weiter an den Dienst, damit er Personendaten löschen kann.
+   Einzige Ausnahme: `MemberDeactivated`, `MemberAnonymized` und `ConsentRevoked` (§ 14) gehen weiter an den Dienst, damit er Personendaten löschen kann.
 6. **Entfernen** löscht nach Bestätigung auch Datensätze, Zustimmungen und Paket. Termine und Neuigkeiten des Plugins bleiben
    und lassen sich dann normal bearbeiten. Der Dienst bekommt zuletzt `PluginUninstalled` mit der Aufforderung, alle Personendaten zu löschen; die
    App weist den Admin darauf hin, dass clubforge das nicht prüfen kann.
@@ -208,7 +208,7 @@ Das Plugin tritt mit eigenem Namen und Symbol auf, gekennzeichnet als „Plugin�
 - **Verantwortliche** eigener Termine darf das Plugin setzen, sofern die Personen `listed` und in der Gruppe sind.
 - **Chat:** schreiben nur in Gruppenkanäle, die der Admin freigab. Lesen nur Nachrichten, die den Bot mit `@name` ansprechen oder
   auf ihn antworten (Webhook `BotMentioned`). Nie Direktnachrichten. Melden und Entfernen funktionieren wie bei Personen.
-- **Benachrichtigen:** neu auch einzelne Personen und Plugin-Rollen (`notify:member`), eigenes Kontingent, je Plugin abschaltbar.
+- **Benachrichtigen:** neu auch einzelne Personen (`notify:member`) und Plugin-Rollen (`notify:roles`, § 14), eigenes Kontingent, je Plugin abschaltbar.
 
 ### 6.2 Im Namen einer Person
 
@@ -229,7 +229,7 @@ Zustimmung der Person und Recht der Person; RLS, Schreibsperre und Verhaltensreg
 
 - EdDSA über das vorhandene JWKS, `aud = plugin:<id>`, 5 Minuten gültig, an API und PowerSync wertlos.
 - `sub` ist eine Kennung je Plugin, nicht die Mitglieds-ID. **Dieselbe Kennung** steht bei Plugins mit Manifest in Webhooks, `notify`, `act` und
-  Datensätzen; so kann ein Dienst Bescheid geben und löschen, ohne die Mitglieds-ID zu kennen. Dienstkonten ohne Manifest behalten `member_id`.
+  Datensätzen, **nicht aber in der Statistik** (eigene Kennung, § 14); so kann ein Dienst Bescheid geben und löschen, ohne die Mitglieds-ID zu kennen. Dienstkonten ohne Manifest behalten `member_id`.
 - Weitere Angaben nur mit Recht: Anzeigename (`identity:name`), Plugin-Rollen
   und nicht private Gruppen (`identity:roles`), Mitglieds-ID (`members:read`), ID der Mitgliederquelle (`members:external_id`).
 - Vor der ersten Weitergabe stimmt die Person zu, auch beim bestehenden Knopf `ext.action`.
@@ -239,7 +239,7 @@ Zustimmung der Person und Recht der Person; RLS, Schreibsperre und Verhaltensreg
 `"identity": "none"` gilt **für das ganze Plugin**, nicht je Seite. Sonst könnte eine angemeldete Seite die Kennung an die anonyme weiterreichen.
 Die Brücke liefert nur Sprache und Farben, kein Token, keine Kennung, keinen Referrer. Sammlungen, `ext.submit`, `act` und die Knöpfe in Karten sind
 nicht nutzbar, der Versand geht direkt an den Dienst. Die App zeigt an, dass das Plugin nicht erfährt, wer schreibt. Ehrlich dokumentiert wird:
-Webserver-Protokolle können IP-Adressen enthalten.
+Webserver-Protokolle können IP-Adressen enthalten. Zugang nur für Mitglieder: § 14.
 
 ## 7. Eigene Apps in der Web-UI
 
@@ -303,7 +303,7 @@ Daten holt immer die Host-Seite über Plugin-Endpunkte der API, nie aus der loka
 Vorgaben: ohne Capabilities, schreibgeschützt, eigene UID, Speicher- und Prozessgrenze, eigenes Daten-Volume. `update.sh` lässt Plugin-Projekte
 unberührt, `backup` nimmt ihre Volumes mit.
 
-- Im Netz eines Plugins hängt außer ihm **nur Caddy**. API, Worker, Postgres, PowerSync, S3, Zitadel und andere Plugins sind nicht erreichbar.
+- Das Netz eines Plugins ist `internal`, darin hängen außer ihm **nur Caddy** und, bei freigegebenen Zielen, sein Ausgangs-Proxy (§ 14). API, Worker, Postgres, PowerSync, S3, Zitadel und andere Plugins sind nicht erreichbar.
 - Ein interner Caddy-Eingang reicht nur `/api/v1/integration/*` und das JWKS an die API weiter und setzt die Proxy-Kopfzeilen selbst neu. Webhooks
   des Workers nehmen denselben Weg in Gegenrichtung.
 - Der Dienst heißt im Netz immer `plugin-<id>`, andere Namen und Aliasse lehnt das Skript ab. Caddy spricht die API über einen eindeutigen Alias an,
@@ -316,11 +316,12 @@ unberührt, `backup` nimmt ihre Volumes mit.
 
 ### Neue Ereignisse und Lesezugriffe
 
-- Webhooks: `MemberDeactivated`, `MemberAnonymized`, `ExtensionSubmitted`, `BotMentioned`, `PluginSettingsChanged`, `PluginUninstalled`.
+- Webhooks: `MemberDeactivated`, `MemberAnonymized`, `ExtensionSubmitted`, `BotMentioned`, `PluginSettingsChanged`, `PluginUninstalled`, `ConsentRevoked`.
+- **Zusagen je Person:** eigenes Recht `commitments:read` (§ 14).
 - **Statistik [E]:** zwei getrennte Rechte, beide ohne private Termine und Gruppen.
   - `stats:read`: fertige Zählungen je Terminserie und Zeitraum (Teilnehmende, Plätze, Ausfälle, Besuchsquoten in Stufen, Vorlauf der Zu- und
-    Absagen). Werte aus weniger als fünf Personen werden zusammengefasst.
-  - `stats:pseudonymous`: Zu- und Absagen mit Zeitpunkt und Kennung je Plugin, ohne Namen. Für Auswertungen, die `stats:read` nicht hergibt. Die
+    Absagen). Werte aus weniger als fünf Personen fehlen (§ 14).
+  - `stats:pseudonymous`: Zu- und Absagen mit Zeitpunkt und eigener Statistik-Kennung je Plugin, ohne Namen und ohne Termine mit eingeschränkter Teilnehmerliste. Für Auswertungen, die `stats:read` nicht hergibt. Die
     Verwaltung warnt, dass Personen in kleinen Gruppen erkennbar bleiben.
   - Grundlage sind `occurrence_stats` und die Ereignisse `CommitmentChanged` (13 Monate, `lifecycle.EVENT_RETENTION`). Gezählt werden Zusagen, nicht
     Anwesenheit. Ist das Modul
@@ -381,9 +382,33 @@ docs/plugins/
 | 3 | Auslagen · Wettkampfkalender · Trainingsstatistik samt Statistik-Rechten · Bot im Chat · Doku-Rezepte | fünf Agenten |
 | 4 | Sicherheitsprüfung, Doku-Abnahme, Korrekturen | zwei Agenten |
 
-Migrationen `0052` bis `0057` sind für das Plugin-System reserviert, `0048` bis `0051` für das Schwesterdokument. Ziel ist Version 0.9.0.
+Migrationen `0052` bis `0057` sind für das Plugin-System reserviert, `0049` bis `0051` sowie `0058` bis `0060` für das Schwesterdokument. Ziel ist Version 0.9.0.
 
 ## 13. Dem Bau überlassen
 
 Tabellen- und Spaltennamen im Detail, Aufteilung in Module, genaue Gestaltung der Verwaltungsseiten im vorhandenen Stil, Texte der
 Zustimmungsdialoge, Kontingente der neuen Benachrichtigungen (Richtwert: 20 je Person und Tag, 200 je Plugin und Tag).
+
+## 14. Ergänzungen nach der Freigabe
+
+Am 2026-12-22 von der Koordination entschieden, vom Auftraggeber nicht einzeln bestätigt. Regeln im Einzelnen:
+[Schnittstellen § 8](../plans/2026-12-22-plugin-schnittstellen.md#8-ergänzungen-für-plugins-mit-fremddienst). Weitere Abweichungen aus Welle 0:
+[ADR 0004](../../adr/0004-plugin-system.md#abweichungen-vom-entwurf).
+
+- **Zusagen je Person:** Recht `commitments:read`, nur für Dienste, mit der Kennung je Plugin und für Mitglieder freigegebener, nicht privater Gruppen. Bei Plugins mit
+  Manifest nennt auch `CommitmentChanged` die Person nur mit diesem Recht.
+- **Eingeschränkte Teilnehmerliste** gilt auf allen Wegen: keine Person über `commitments:read`, Webhook oder `stats:pseudonymous`. Wird sie nachträglich
+  eingeschränkt, kommt `OccurrenceChanged`. Eigene Zusagen dafür freizugeben, gehört nicht in die erste Fassung.
+- **Statistik mit eigener Kennung** (`stats_subject`), damit sich der Verlauf nicht über `members:read` benennen lässt. Abweichung von § 6.3.
+- **Kein Verbinden der Kennungen:** `stats:pseudonymous` geht nicht zusammen mit `commitments:read` oder `act:commitment.set`. Zwei Plugins desselben Herausgebers bleiben ein Restrisiko.
+- **Zusagen je Person** nur von Personen mit dauerhafter Zustimmung (Hintergrund).
+- **Updates:** Jede Ausweitung braucht eine neue Bestätigung, nicht nur neue Rechte.
+- **Statistik:** `stats:read` reicht für den Vorstand: Gesamtzeile, Mitgliederzahl, Quoten in Stufen, Vorlauf; kleine Werte fehlen, nur ganze Zeiträume. **Offen beim Auftraggeber:** ob der
+  Vorstand Namen sehen darf. Bis dahin ohne.
+- **Zugang zu Plugins ohne Identität:** nur aus der angemeldeten App, mit einem signierten Nachweis, der nur Plugin und Ablauf nennt und für alle im selben Zeitfenster gleich ist. Der
+  Dienst prüft ihn. Der Admin kann ein solches Plugin ausdrücklich öffentlich schalten (Standard aus).
+- **Rollen benachrichtigen** (`notify:roles`) geht auch ohne Identität. **Kein Mail-Ausgang** für Dienste in v1.
+- **`ConsentRevoked`:** Der Widerruf unter **Profil › Plugins** geht immer an den Dienst und nennt, was entzogen wurde (`kind`, `scope`).
+- **Ausgang ins Internet:** Netz `internal`; Ziele nennt das Manifest (`service.egress_hosts`), freigeben kann sie nur die Betriebsperson über `plugin.sh`,
+  verbunden wird nur über einen Proxy je Plugin.
+- **Zurückgestellt:** Rückleitungsseite für die Verknüpfung fremder Konten (ID `return` reserviert).

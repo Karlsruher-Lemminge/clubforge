@@ -1,6 +1,6 @@
 # clubforge – Plattform-Spezifikation (Open Source, mehrere Vereine)
 
-> Status: **Entwurf v0.6** · Stand: 2026-10-15 · Ergänzt [`SPEC.md`](SPEC.md) und [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md)
+> Status: **Entwurf v0.8** · Stand: 2026-12-22 · Ergänzt [`SPEC.md`](SPEC.md) und [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md)
 >
 > Arbeitstitel des Projekts: **clubforge** (bis ein besserer Name gefunden ist). Die Karlsruher Lemminge betreiben eine eigene Instanz (im Folgenden „Lemminge-Instanz“).
 
@@ -10,12 +10,12 @@
 |---|---|
 | Produkt | **clubforge**: Open-Source-Vereins-App für beliebige Vereine |
 | Instanz der Lemminge | **Lemminge-Instanz**: nur Konfiguration (Name, Theme, Begriffe wie „Rudel“, Module) |
-| Lizenz | **AGPL-3.0** (Server, App, Push-Gateway); Dokumentation unter CC BY-SA 4.0 |
+| Lizenz | **AGPL-3.0** (Server, App, Push-Gateway); Plugin-SDK und Vorlagen unter MIT (§ 4.4); Dokumentation unter CC BY-SA 4.0 |
 | Herausgeber der App und Betreiber der zentralen Dienste | zunächst **Karlsruher Lemminge e.V.** |
 | Sprachen | **Deutsch und Englisch** von Anfang an |
 | Architektur | Variante B ([`SPEC-v2-architektur.md`](SPEC-v2-architektur.md)) mit **einer** gemeinsamen App für alle Vereine; Variante A bleibt Ausweichweg |
 | Mandanten | **ein Server (Instanz) pro Verein**; ein Server für mehrere Vereine ist nicht Ziel von v1 |
-| Erweiterungen | **eine** App und **ein** zentrales Image für alle Vereine; Vereinsspezifisches nur als Konfiguration, Modul oder Integration von außen, nie als Code (§ 4) |
+| Erweiterungen | **eine** App und **ein** zentrales Image für alle Vereine; Vereinsspezifisches nur als Konfiguration, Modul oder Plugin, nie als Code im Kern (§ 4) |
 | Domain des Projekts | Vorschlag `clubforge.org` (am 2026-10-10 noch frei; `.dev` ebenfalls frei; `.app`, `.de`, `.io` und `.eu` vergeben) |
 
 Alles Fachliche aus `SPEC.md` gilt weiter. Wo dort „Rudel“, „Lemminge“, Vereinsfarben oder easyVerein fest genannt sind, gilt: **Das ist die Konfiguration der Lemminge-Instanz**, kein fester Bestandteil des Produkts (§ 2).
@@ -86,25 +86,22 @@ Vereinsschrift, Standard-Darstellung und die Darstellung pro Person (Aufbau, Sch
 
 Es gibt **eine** vereinsunabhängige App in den Stores und **ein** zentrales clubforge-Image. Jeder Verein betreibt genau dieses Image:
 - keine geänderten oder abgeleiteten Images,
-- keine Server-Plugins im Prozess,
-- kein Code, der zur Laufzeit in die App geladen wird.
+- kein fremder Code in API, Worker oder Postgres,
+- kein fremder Code im App-Bundle oder im Ursprung der Web-App.
 
-Die Store-Regeln, insbesondere die von Apple, verbieten das Nachladen von ausführbarem Code ohnehin. Wichtiger ist: Jede Instanz bekommt mit jedem Update dasselbe getestete Produkt, und der Contract-Test (Rechte in `authz.py`, RLS und Sync) gilt für alle Vereine.
+Jede Instanz bekommt mit jedem Update dasselbe getestete Produkt, und der Contract-Test (Rechte in `authz.py`, RLS und Sync) gilt für alle Vereine.
 
 Was ein Verein anders haben will, kommt auf genau einem von drei Wegen:
 
 | Weg | Mechanismus | Läuft | Offline | Wer ändert |
 |---|---|---|---|---|
-| **a) Konfiguration** | Begriffe, Marke, Profil-Zusatzfelder, Sportarten, Info-Seiten, Menü-Links, Standardwerte; synchronisierte Daten, gepflegt im Admin-Bereich | Daten | ✓ | Vereins-Admin |
+| **a) Konfiguration** | Begriffe, Marke, Profil-Zusatzfelder, Sportarten, Info-Seiten, Menü-Links, Anordnung der Ansichten, Standardwerte; synchronisierte Daten, gepflegt im Admin-Bereich | Daten | ✓ | Vereins-Admin |
 | **b) Module** | Funktionen im zentralen Image, pro Verein ein- und ausschaltbar | App + Server | ✓ | Vereins-Admin schaltet; neue Funktionen kommen über das Hauptprojekt zu allen Vereinen |
-| **c) Integrationen von außen** | signierte Webhooks aus der Outbox, Dienstkonten mit eng begrenzten API-Tokens, generische Erweiterungstabelle im Kern, feste Anzeigeblöcke in der App | fremder Code nur außerhalb der Instanz | Anzeige ✓ | Verein bzw. sein Dienstleister |
+| **c) Plugins** | Manifest, wahlweise mit abgeschotteter Web-App und eigenem Dienst; dazu Dienstkonten ohne Manifest wie bisher | fremder Code nur in der Sandbox des Browsers oder außerhalb der Instanz | Blöcke und Sammlungen mit `sync` ✓ | Verein bzw. sein Dienstleister |
 
-**Empfehlung für Mitwirkende**: Was mehreren Vereinen nützt, kommt als **Modul** ins Hauptprojekt. Vereinsspezifisches ist Konfiguration oder eine Integration von außen.
+**Empfehlung für Mitwirkende**: Was mehreren Vereinen nützt, kommt als **Modul** ins Hauptprojekt. Vereinsspezifisches ist Konfiguration oder ein Plugin.
 
-**Entfallen** (bis v0.2 als Stufen 3–5 vorgesehen):
-- **Server-Plugins** als Python-Pakete mit Entry Points (Stufe 3): Das wäre fremder Code im Prozess, mit eigenen Images und eigenen Alembic-Zweigen. Ersetzt durch Integrationen von außen (§ 4.4).
-- **Web-Mini-Apps** in einer WebView (Stufe 5): fremder Code in der App und Apple-Richtlinie 4.7.4. Ersatzlos gestrichen; Menü-Links öffnen externe Seiten im System-Browser.
-- **Server-beschriebene Oberfläche** mit Komponenten-Katalog und **Ausdruckssprache** (Stufe 4): umgewidmet zu festen Anzeigeblöcken (§ 4.4). Es gibt keine Ausdruckssprache, keine Bedingungen und kein `ui-schema`.
+Begründung, Versuche und verworfene Wege: [ADR 0004](../../adr/0004-plugin-system.md). Die Web-Apps aus v0.2 (Stufe 5) kommen damit in anderer Form zurück: im Web in einem Rahmen ohne Zugriff auf die App, auf dem Handy im System-Browser und nie in der Store-App. Server-Plugins im Prozess und eine Ausdruckssprache bleiben ausgeschlossen.
 
 ### 4.2 Konfiguration (Daten)
 
@@ -131,45 +128,39 @@ Was ein Verein anders haben will, kommt auf genau einem von drei Wegen:
   - Vorhandene Daten bleiben erhalten.
 - Ein Modul, das technisch nicht verfügbar ist (z. B. Anhänge ohne S3), bleibt aus, auch wenn es eingeschaltet ist; der Admin-Bereich zeigt den Grund.
 - **Neue Funktionen** entstehen nur im Hauptprojekt und kommen mit dem nächsten Update zu allen Vereinen.
-- **Keine Erweiterungspunkte im Code**: Die Register für Commands (`HANDLERS`), Outbox-Consumer (`CONSUMERS`) und Benachrichtigungsregeln (`RULES`) bleiben geschlossene Literale. Von außen lassen sie sich nicht erweitern, und das ist Absicht.
+- **Keine Erweiterungspunkte im Code**: Plugins füllen nur vorgesehene Stellen (§ 4.4). Die Register für Commands (`HANDLERS`), Outbox-Consumer (`CONSUMERS`) und Benachrichtigungsregeln (`RULES`) bleiben geschlossene Literale. Von außen lassen sie sich nicht erweitern, und das ist Absicht.
 
-### 4.4 Integrationen von außen
+### 4.4 Plugins
 
-Fremder Code läuft nur **außerhalb** der Instanz, beim Verein oder bei einem Dienstleister. Mit der Instanz spricht er nur über feste Schnittstellen des zentralen Images.
+Ein Plugin ist ein **Manifest** (`clubforge-plugin.json`) plus wahlweise ein **Web-Paket** (statische Dateien) und ein **Dienst**. Der Vereins-Admin installiert es unter **Verwaltung › Plugins**, erteilt die Rechte und ordnet die Rollen zu. Hauptschalter ist das Modul `integrations` (standardmäßig aus).
 
-- **Ausgehend: signierte Webhooks aus der Outbox.**
-  - Ein Outbox-Consumer im zentralen Image schickt ausgewählte Ereignisse (z. B. `CommitmentChanged`, `NewsPublished`) an https-Ziele, die der Vereins-Admin einträgt.
-  - Signatur per HMAC-SHA256 über Zeitstempel und Inhalt; Wiederholung mit Backoff; eigene Watermark.
-  - Die Nutzdaten enthalten nur, was der Integration freigegeben ist.
-- **Eingehend: Dienstkonten mit eng begrenzten API-Tokens.**
-  - Ein Dienstkonto ist kein Mitglied. Der Vereins-Admin gibt ihm einzelne Rechte (z. B. „Erweiterungsdaten vom Typ X schreiben“, „Termine lesen“), optional beschränkt auf eine Gruppe.
-  - Tokens laufen ab, sind widerrufbar und werden nur gehasht gespeichert.
-  - Jede Nutzung landet im Audit-Log.
-- **Daten: generische Erweiterungstabelle im Kern** (Arbeitsname `extension_record`).
-  - Felder: `integration_id`, `type`, `id`, Besitzer (`owner_type` ∈ {club, gruppe, event, occurrence, member}, `owner_id`), `data` jsonb, `updated_at`, `deleted_at`.
-  - Die Tabelle ist Teil des zentralen Schemas mit eigener Migration; eine Integration legt keine Tabellen an.
-  - **Zielgruppe wie bei Terminen**: Ein Trigger überträgt die Zielgruppe des Besitzers auf die Zeile (`aud_club`, `aud_rudel`, `aud_members`, `aud_always`). Der Sync filtert über diese Spalten, die Daten liegen damit offline auf dem Gerät. Die `aud_*`-Spalten gehen nie an Geräte (explizite Spaltenlisten).
-  - `authz.py` und RLS leiten die Sichtbarkeit ebenfalls vom Besitzer ab; der Contract-Test deckt die Tabelle ab.
-  - **Korrektur gegenüber v0.2**: Dort sollte `extension_record` „nach Scope“ synchronisiert werden, also über eine Unterabfrage auf den Scope. Das erzeugt einen Bucket pro Termin und reißt das Limit von PowerSync (`PSYNC_S2305`, [ADR 0001](../../adr/0001-variante-b.md) Befund 2). Deshalb liegt der Bucket-Schlüssel auf der Zeile.
-  - Die Größe ist begrenzt (`data` und Zahl der Zeilen je Besitzer). Für jeden `type` hinterlegt der Vereins-Admin ein JSON-Schema, das der Server prüft.
-- **Anzeige: feste, deklarative Blöcke in der App.**
-  - Eine Integration kann ihre Daten an genau drei Stellen zeigen:
-    - als Karte auf der Startseite,
-    - als Abschnitt im Termin,
-    - als Menüeintrag (Link nach außen).
-  - Die Blöcke sind fest im Produkt gebaut: Titel, Text in Markdown-light, Kennzahlen, Liste, Link-Knopf. Befüllt werden sie aus Erweiterungsdaten mit fester Feldzuordnung.
-  - Es gibt keinen Komponenten-Katalog und keine Ausdruckssprache. Knöpfe lösen keine Aktionen in der Instanz aus, sie öffnen nur Links im System-Browser.
+- **Manifest**: Modell in `server/clubforge/plugins/manifest.py`, daraus erzeugtes Schema unter [`docs/plugins/schema/`](../../plugins/schema/). Unbekannte Felder und Rechte lehnt der Server ab. Die `id` ist zugleich der Namespace und gehört genau einem Plugin oder Dienstkonto.
+- **Rechte**: eine Liste in `server/clubforge/plugins/scopes.py`. Weitet ein Update irgendetwas aus (Rechte, Lesekreise, Hosts, Webhooks, Identität), wartet es auf den Admin; wirksam ist nur, was erteilt ist und im aktiven Manifest steht. Kein Recht öffnet private Gruppen oder private Termine. Sehen nur Verantwortliche die Teilnehmerliste, erfährt auch ein Plugin nicht, wer zugesagt hat.
+- **Anzeige in der App**: feste, beschreibende Blöcke (Karte, Abschnitt, Menü, Formular, Tabelle) an festen Stellen (Startseite, Termin, Terminformular, Gruppe, Profil, Navigation, Verwaltung). Kein HTML, keine Ausdrücke, keine Bedingungen. Sie laufen auf allen Geräten in der App.
+- **Web-App**: Die API liefert das Paket unter `/plugins/<id>/<version>/` aus. Es läuft in einem Sandbox-iframe ohne eigenen Ursprung und spricht nur über die Brücke (`packages/plugin-sdk`, `packages/plugin-host`) mit der App. Auf iOS, Android und vorerst auch auf dem Desktop öffnet der System-Browser.
+- **Daten**: Das Manifest beschreibt **Sammlungen** mit Schema, Besitzer und Rechten.
+  - `sync: true`: Zeile in `extension_record`, offline verfügbar, für alle, die den Besitzer sehen. Ein Trigger überträgt die Zielgruppe des Besitzers auf die Zeile (`aud_*`), weil ein Bucket je Termin das Limit von PowerSync reißt ([ADR 0001](../../adr/0001-variante-b.md) Befund 2). Es bleibt die einzige synchronisierte Plugin-Tabelle.
+  - `sync: false`: `plugin_record`, nur online über REST, mit RLS nach den Rechten der Sammlung.
+- **Handeln**: als es selbst, mit eigenem Namen und gekennzeichnet, oder im Namen einer Person. Dann gilt die Schnittmenge aus Recht des Plugins, Zustimmung und Recht der Person; nur Commands der Positivliste, im Vordergrund mit Bestätigung je Vorgang.
+- **Identität**: Ein Plugin kennt Personen nur unter einer eigenen Kennung, in der Statistik unter einer zweiten. Ein Plugin mit Verlauf je Person bekommt keine Zusagen je Person und setzt keine im Namen von jemandem, weil sich die Kennungen darüber verbinden ließen. Zwei Plugins desselben Herausgebers können ihre Daten trotzdem zusammenführen; davor warnt die Installation, verhindern kann clubforge es nicht. Name, Rollen und Mitglieds-ID gibt es nur mit Recht und Zustimmung. Mit `"identity": "none"` erfährt das ganze Plugin nie, wer es benutzt, und clubforge speichert es auch nicht. Zugang bekommen trotzdem nur Mitglieder, mit einem Nachweis, der für alle im selben Zeitfenster gleich ist; öffentlich schaltet ein Plugin nur der Admin. Zugriffsprotokolle des Webservers können zeigen, dass jemand den Nachweis geholt hat.
+- **Dienst**: als Container neben clubforge in einem eigenen internen Netz oder extern. Ins Internet kommt ein Container nur über einen Proxy zu Zielen, die das Manifest nennt und die Betriebsperson freigibt. Mails versenden kann er nicht. Container richtet nur die Betriebsperson ein, nie die Verwaltung im Web.
+- **Schnittstellen eines Dienstes** (auch für Dienstkonten ohne Manifest):
+  - signierte Webhooks aus der Outbox (HMAC-SHA256 über Zeitstempel und Inhalt, Wiederholung mit Backoff). Die Nutzdaten enthalten nur, was freigegeben ist. Widerruft eine Person ihre Zustimmung oder wird sie anonymisiert, erfährt der Dienst es immer, damit er löschen kann;
+  - Tokens, die ablaufen, widerrufbar sind und nur gehasht gespeichert werden; schreibende Zugriffe stehen im Audit-Log.
+- **Lizenz**: SDK, Hilfen und Vorlagen unter MIT, damit Vereine ihre Plugins frei lizenzieren können.
+- **Versionen**: Manifest, Brücke und Integrations-API tragen je eine Version. Innerhalb einer Version gibt es nur Ergänzungen; Entfallendes ist mindestens zwei Minor-Versionen vorher als veraltet markiert.
 
 ### 4.5 Was nicht geht
 
-- Eigener Code eines Vereins in App oder Server, auch nicht als Plugin, Patch oder abgeleitetes Image.
+- Eigener Code eines Vereins in API, Worker, Datenbank oder App-Bundle, auch nicht als Patch oder abgeleitetes Image. Plugins laufen daneben (§ 4.4).
+- Eigene Tabellen eines Plugins, Datenaustausch zwischen Plugins, eine ganz neue Stelle in der Oberfläche oder ein ganz neuer Command ohne Änderung im Hauptprojekt.
 - Eigene Sync-Regeln oder Rechte pro Verein. `deploy/powersync/sync-config.yaml` gehört zum Checkout des Produkts, und lokale Änderungen blockieren `update.sh`. Rechte ändern sich nur im Hauptprojekt (drei Stellen plus Contract-Test).
 - Eigenes App-Icon oder eigener App-Name pro Verein in der gemeinsamen App. Die App heißt „clubforge“; im Inneren erscheint der Verein mit Namen, Logo und Farben.
 - **White-Label-Build** (bis v0.2 Stufe 6): Eine `app.config.ts` setzt per Umgebungsvariablen Name, Bundle-ID, Icon, Splash und eine feste Instanz. Der Verein braucht dafür eigene Store-Konten und eigene Push-Schlüssel (§ 7).
   - **Offen: wird entfernt oder bleibt reine Entwickleroption (Entscheidung des Projektverantwortlichen).**
   - Auch als Entwickleroption bleibt es derselbe Code; es ändern sich nur Name, Icon und die feste Instanz.
 
-### 4.6 Stand der Umsetzung (0.2.0)
+### 4.6 Stand der Umsetzung (0.2.0, Plugins 2026-12-22)
 
 | Punkt | Stand | Ziel |
 |---|---|---|
@@ -181,6 +172,7 @@ Fremder Code läuft nur **außerhalb** der Instanz, beim Verein oder bei einem D
 | Register im Code | `HANDLERS`, `CONSUMERS`, `SLOW_CONSUMERS`, `RULES` sind geschlossene Literale | bleibt so (§ 4.3) |
 | Sync-Regeln | `sync-config.yaml` gehört zum Checkout; lokale Änderungen blockieren `update.sh` | bleibt so (§ 4.5) |
 | Integrationen von außen | umgesetzt auf `feat/integrationen` (für 0.2.0): Dienstkonten mit Tokens, `extension_record` mit `aud_*`, Anzeige-Bausteine, signierte Webhooks im eigenen Worker-Faden | § 4.4 |
+| Plugins | Verträge stehen (Manifest, Rechte, Brücke, Schema der Sammlungen, Kopfzeilen), Installation und Anzeige noch nicht | 0.9.0 (§ 4.4) |
 | Isolierte Hilfsdienste | Die PDF-Vorschau rendert der Compose-Dienst `pdfrender` aus **demselben** Image: ohne Netz, ohne Geheimnisse, schreibgeschützt, eigene UID. Kein eigenes Image, kein Fremdcode | bleibt so (§ 4.1) |
 | Karten | Kacheln vom eigenen Server (`/maps/`, `deploy/maps.sh`); `CF_MAPS_*` nehmen nur Pfade, keine fremden Adressen | bleibt so |
 | OTA-Updates | `expo-updates` fehlt in der App | § 5.4 |
@@ -322,7 +314,7 @@ Weil es **eine** App gibt, braucht das Projekt wenige zentrale Dienste. Betreibe
 - APNs über HTTP/2 mit Token-Authentifizierung (`.p8`-Schlüssel), FCM über die HTTP-v1-API mit Dienstkonto.
 - Speicher: SQLite oder Postgres (nur Endpunkt-ID → Gerätetoken, Plattform, Instanz-Schlüssel).
 
-**Stand (Oktober 2026)**: Das Gateway gibt es als `clubforge.pushgw` im gemeinsamen Image (nicht unter `services/push-gateway`, [ADR 0002](../../adr/0002-desktop-tauri.md)). Es stellt bisher nur über den Transport `ws` zu, eine WebSocket-Verbindung der Desktop-App ([SPEC-desktop](SPEC-desktop.md) § 3); APNs und FCM folgen mit den Store-Apps.
+**Stand (Dezember 2026)**: Das Gateway gibt es als `clubforge.pushgw` im gemeinsamen Image (nicht unter `services/push-gateway`, [ADR 0002](../../adr/0002-desktop-tauri.md)). Es stellt über `ws` (Desktop-App), APNs und FCM zu ([SPEC-desktop](SPEC-desktop.md) § 3). APNs und FCM sind gegen nachgebaute Server geprüft, nicht mit echten Konten ([Betrieb](../../betrieb/push-gateway.md)).
 
 **Betrieb und Kosten**:
 
@@ -455,6 +447,7 @@ Bewusst **nicht** vorgeschlagen:
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 0.8 | 2026-12-22 | § 4 neu: Plugins (Manifest, abgeschottete Web-App, eigener Dienst) statt nur Integrationen von außen, [ADR 0004](../../adr/0004-plugin-system.md); SDK unter MIT |
 | 0.7 | 2026-10-28 | § 5.3 und § 7.1 Stand der Desktop-App: Push-Gateway mit WebSocket-Zustellung, Verweis auf SPEC-desktop |
 | 0.6 | 2026-10-15 | § 4.6 auf den Stand von 0.2.0: Konfiguration, Marke, Sportarten und Module erledigt; Integrationen, `pdfrender` aus demselben Image, Karten nur vom eigenen Server |
 | 0.5 | 2026-10-15 | § 5.1 Manifest-Feld `maps` (Kartenkacheln vom eigenen Server) |

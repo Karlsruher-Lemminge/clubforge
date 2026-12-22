@@ -574,7 +574,7 @@ def empty_db():
     try:
         with psycopg.connect(f"{dsn} dbname={name}", autocommit=True) as c:
             c.execute("CREATE EXTENSION IF NOT EXISTS pg_search")
-        alembic(name, "upgrade", "0047")
+        alembic(name, "upgrade", "0058")
         yield name, f"{dsn} dbname={name}"
     finally:
         with psycopg.connect(f"{dsn} dbname=postgres", autocommit=True) as c:
@@ -596,7 +596,7 @@ def test_default_rules_only_without_members(empty_db):
         assert c.execute("SELECT version, body, updated_by FROM club_rules").fetchall() == [(1, BODY, None)]
         c.execute("DELETE FROM club_rules")
         c.execute("INSERT INTO member (id, display_name, first_name, last_name) VALUES (%s, 'B', 'B', 'B')", (uuid7(),))
-    alembic(name, "downgrade", "0047")
+    alembic(name, "downgrade", "0058")
     alembic(name, "upgrade", "0049")
     with psycopg.connect(dsn) as c:
         assert c.execute("SELECT count(*) FROM club_rules").fetchone() == (0,)

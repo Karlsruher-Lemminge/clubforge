@@ -1,0 +1,213 @@
+"""Rechte der Plugins und Dienstkonten als eine Tabelle (Entwurf Plugin-System § 6 und 8).
+
+Wer ein Recht prüft, anzeigt oder dokumentiert, liest es hier. Die Rechte der bisherigen Integrations-API stehen
+unverändert darin (`integrations.FIXED_SCOPES`, `ext:write:<namespace>`). Kein Recht öffnet private Gruppen oder
+private Termine. Texte tragen Platzhalter für den Gruppenbegriff des Vereins (`terms.fmt`).
+
+`requires` nennt andere Rechte, ohne die dieses wirkungslos ist; `identity` heißt: nur mit `"identity": "required"`;
+`service`: nur ein Dienst kann es nutzen, die Brücke bietet nichts dazu; `module`: Modul, das an sein muss; `groups`:
+Der Admin gibt bei der Installation Gruppen frei, ohne Freigabe geht nichts; `excludes`: Rechte, die kein Plugin
+zusammen mit diesem bekommt, auch nicht über `optional_scopes`."""
+
+import re
+from dataclasses import dataclass
+from typing import Literal
+
+Kind = Literal["read", "write", "act", "identity", "stats"]
+
+
+@dataclass(frozen=True)
+class Label:
+    de: str
+    en: str
+
+
+@dataclass(frozen=True)
+class Scope:
+    key: str
+    kind: Kind
+    label: Label  # Klartext bei der Installation
+    allows: Label  # was es genau öffnet und was nicht
+    requires: tuple[str, ...] = ()
+    excludes: tuple[str, ...] = ()
+    identity: bool = False
+    service: bool = False
+    module: str | None = None
+    groups: bool = False
+    warning: Label | None = None  # zusätzlicher Hinweis bei der Installation
+    in_manifest: bool = True
+
+
+# Commands, die ein Plugin im Namen einer Person ausführen darf (§ 6.2), mit dem Text des Rechts. Positivliste: Neues
+# kommt nur nach einer eigenen Vorprüfung auf private Ziele dazu. Spiegel: ACT_COMMANDS in packages/plugin-sdk
+_ACT: dict[str, tuple[Label, str | None]] = {
+    "commitment.set": (Label("Im Namen der Person zu- oder absagen", "Respond to events on a person's behalf"), None),
+    "event.create": (Label("Im Namen der Person Termine anlegen", "Create events on a person's behalf"), None),
+    "event.update": (Label("Im Namen der Person Termine ändern", "Change events on a person's behalf"), None),
+    "occurrence.update": (
+        Label("Im Namen der Person Einzeltermine ändern", "Change single dates on a person's behalf"), None),
+    "occurrence.cancel": (
+        Label("Im Namen der Person Einzeltermine absagen", "Cancel single dates on a person's behalf"), None),
+    "occurrence.set_responsibles": (
+        Label("Im Namen der Person Verantwortliche festlegen", "Set responsible people on a person's behalf"), None),
+    "news.create": (Label("Im Namen der Person Neuigkeiten anlegen", "Create news posts on a person's behalf"), "news"),
+    "news.publish": (
+        Label("Im Namen der Person Neuigkeiten veröffentlichen", "Publish news posts on a person's behalf"), "news"),
+}
+ACT_COMMANDS: tuple[str, ...] = tuple(_ACT)
+_ACT_ALLOWS = Label(
+    "Nur mit Zustimmung der Person und nur, was sie selbst darf. Im Vordergrund bestätigt sie jeden Vorgang.",
+    "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action.")
+
+_TABLE = (
+    Scope("events:read", "read",
+          Label("Termine lesen", "Read events"),
+          Label("Termine an den Verein und an nicht private {other} mit Zusagezahlen und Absagegrund, dazu Ereignisse "
+                "zu Terminen und Zusagen. Verantwortliche nur zusammen mit „Mitglieder lesen“.",
+                "Events for the club and for non-private {other} with response counts and cancellation reason, plus "
+                "webhooks about events and responses. Responsible people only together with “Read members”.")),
+    # Vorschlag nach der Freigabe des Entwurfs (Schnittstellen § 8.1): Anfangsstand für Dienste, die je Person handeln
+    Scope("commitments:read", "read",
+          Label("Lesen, wer zu- oder abgesagt hat", "Read who responded to events"),
+          Label("Aktueller Stand je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder "
+                "freigegebener {other}, die dem Plugin eine dauerhafte Nutzung erlaubt haben. Ohne private "
+                "Termine und ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen.",
+                "Current response per person and event with an ID per plugin instead of the name, only for members of "
+                "the {other} you allow who agreed to ongoing use by the plugin. Without private events "
+                "and events whose participant list only the responsible people can see."),
+          requires=("events:read",), identity=True, service=True, groups=True,
+          warning=Label("Zusammen mit „Mitglieder lesen“ oder „Den Namen der Person erfahren“ weiß das Plugin, wer "
+                        "wann wo ist.",
+                        "Together with “Read members” or “Know the person's name” the plugin knows who is where and "
+                        "when.")),
+    Scope("members:read", "read",
+          Label("Mitglieder lesen", "Read members"),
+          Label("Namen und Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; dazu die Mitglieds-ID.",
+                "Names and fields shared with all members, without people blocked from the app; also the member ID.")),
+    Scope("members:external_id", "read",
+          Label("Kennung aus der Mitgliederverwaltung lesen", "Read the ID from the member administration"),
+          Label("Die ID der Person in der Mitgliederquelle, um sie dort eindeutig zuzuordnen.",
+                "The person's ID in the member source, to match them there."),
+          identity=True),
+    Scope("groups:read", "read",
+          Label("{other} lesen", "Read {other}"),
+          Label("Namen und IDs der nicht privaten {other}, ohne deren Mitglieder.",
+                "Names and IDs of the non-private {other}, without their members.")),
+    Scope("news:read", "read",
+          Label("Ereignisse zu Neuigkeiten empfangen", "Receive news events"),
+          Label("Meldung, dass eine Neuigkeit veröffentlicht wurde, ohne deren Text.",
+                "A notice that a news post was published, without its text."),
+          service=True, module="news"),
+    Scope("notify:send", "write",
+          Label("Benachrichtigungen an den Verein oder an {other} senden", "Notify the club or {other}"),
+          Label("Glocke und Push mit dem Namen des Plugins; höchstens 6 je Stunde, an den ganzen Verein 2 je Tag.",
+                "In-app notice and push under the plugin's name; at most 6 per hour, 2 per day to the whole club."),
+          service=True),
+    Scope("notify:member", "write",
+          Label("Einzelne Personen benachrichtigen", "Notify individual people"),
+          Label("Glocke und Push an Personen, die das Plugin nutzen; eigenes Kontingent, je Person abschaltbar.",
+                "In-app notice and push to people using the plugin; separate quota, can be turned off per person."),
+          identity=True, service=True),
+    # Eigenes Recht statt eines Teils von notify:member: Auch ein Plugin ohne Identität darf es, weil es nur die Rolle
+    # nennt und nie erfährt, wer dahintersteht
+    Scope("notify:roles", "write",
+          Label("Rollen des Plugins benachrichtigen", "Notify the plugin's roles"),
+          Label("Glocke und Push an alle mit einer Rolle, die der Admin zugeordnet hat. Das Plugin erfährt nicht, wer "
+                "das ist; eigenes Kontingent, je Person abschaltbar.",
+                "In-app notice and push to everyone with a role the admin assigned. The plugin does not learn who they "
+                "are; separate quota, can be turned off per person."),
+          service=True),
+    Scope("events:write", "write",
+          Label("Eigene Termine anlegen und ändern", "Create and change its own events"),
+          Label("Unter dem Namen des Plugins, nur in freigegebenen {other} und nur selbst angelegte Termine.",
+                "Under the plugin's name, only in the {other} you allow and only events it created itself."),
+          service=True, groups=True),
+    Scope("news:write", "write",
+          Label("Eigene Neuigkeiten veröffentlichen", "Publish its own news posts"),
+          Label("Unter dem Namen des Plugins, nur in freigegebenen {other}.",
+                "Under the plugin's name, only in the {other} you allow."),
+          service=True, groups=True, module="news"),
+    Scope("chat:write", "write",
+          Label("In Kanälen schreiben", "Write in channels"),
+          Label("Unter dem Namen des Plugins, nur in Kanälen freigegebener {other}, nie in Direktnachrichten.",
+                "Under the plugin's name, only in channels of the {other} you allow, never in direct messages."),
+          service=True, groups=True),
+    Scope("chat:mentions", "read",
+          Label("Nachrichten lesen, die das Plugin ansprechen", "Read messages that mention the plugin"),
+          Label("Nur Nachrichten mit @Name oder Antworten auf das Plugin, nicht den übrigen Verlauf.",
+                "Only messages with @name or replies to the plugin, not the rest of the conversation."),
+          requires=("chat:write",), service=True, groups=True),
+    Scope("identity:name", "identity",
+          Label("Den Namen der Person erfahren", "Know the person's name"),
+          Label("Der Anzeigename der Person, die das Plugin öffnet.",
+                "The display name of the person who opens the plugin."), identity=True),
+    Scope("identity:roles", "identity",
+          Label("Rollen und {other} der Person erfahren", "Know the person's roles and {other}"),
+          Label("Rollen, die der Admin im Plugin zugeordnet hat, und die nicht privaten {other} der Person.",
+                "Roles the admin assigned in the plugin, and the person's non-private {other}."), identity=True),
+    Scope("stats:read", "stats",
+          Label("Zusammengefasste Statistik lesen", "Read aggregated statistics"),
+          Label("Zählungen je Terminserie und Zeitraum; Werte aus weniger als fünf Personen fehlen. Keine Namen.",
+                "Counts per event series and period; values from fewer than five people are left out. No names.")),
+    Scope("stats:pseudonymous", "stats",
+          Label("Einzelne Zu- und Absagen ohne Namen lesen", "Read individual responses without names"),
+          Label("Zeitpunkt und Art jeder Zu- und Absage mit einer eigenen Kennung nur für die Statistik statt des "
+                "Namens. Ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen.",
+                "Time and kind of every response with a separate ID used only for statistics instead of the name. "
+                "Without events whose participant list only the responsible people can see."),
+          # Beide nennen Termin, Status und Zeitpunkt derselben Zusage: Darüber ließe sich jede Kennung zuordnen
+          excludes=("commitments:read", "act:commitment.set"),
+          warning=Label("Personen in kleinen {other} bleiben an ihrem Verhalten erkennbar. Bekommt ein zweites Plugin "
+                        "desselben Herausgebers Zu- und Absagen je Person, kann er beides zusammenführen und die "
+                        "Personen wiedererkennen.",
+                        "People in small {other} can still be recognised by their pattern. If a second plugin from the "
+                        "same publisher gets responses per person, the publisher can combine both and recognise the "
+                        "people.")),
+    *(Scope(f"act:{command}", "act", label, _ACT_ALLOWS, identity=True, module=module)
+      for command, (label, module) in _ACT.items()),
+)
+SCOPES: dict[str, Scope] = {s.key: s for s in _TABLE}
+
+# `<namespace>` steht für den eigenen Namespace. Ein Plugin mit Manifest hat das Recht an seinem Namespace von selbst
+# und kann es für einen anderen nicht verlangen
+EXT_WRITE = Scope(
+    "ext:write:<namespace>", "write",
+    Label("Eigene Daten und Karten in der App speichern", "Store its own data and cards in the app"),
+    Label("Erweiterungsdaten im eigenen Namespace schreiben, lesen und löschen.",
+          "Write, read and delete extension data in its own namespace."), in_manifest=False)
+_EXT = re.compile(r"ext:write:[a-z][a-z0-9-]{1,39}")
+
+
+def get(key: str) -> Scope | None:
+    """Recht zu einem Schlüssel, auch zu `ext:write:<ns>` mit eingesetztem Namespace."""
+    return EXT_WRITE if _EXT.fullmatch(key) else SCOPES.get(key)
+
+
+# Webhook → Recht, das er verlangt (None: betrifft nur das Plugin selbst). Die ersten müssen `webhooks.CATALOG` gleichen
+WEBHOOKS: dict[str, str | None] = {
+    "EventCreated": "events:read",
+    "EventUpdated": "events:read",
+    "EventDeleted": "events:read",
+    "OccurrenceChanged": "events:read",
+    "OccurrenceRescheduled": "events:read",
+    "OccurrenceCancelled": "events:read",
+    "OccurrenceUncancelled": "events:read",
+    "OccurrenceDeleted": "events:read",
+    "CommitmentChanged": "events:read",
+    "NewsPublished": "news:read",
+    "RudelMemberJoined": "members:read",
+    "RudelMemberAdded": "members:read",
+    "RudelMemberLeft": "members:read",
+    "ExtensionAction": None,
+    # neu mit dem Plugin-System (§ 8)
+    "ExtensionSubmitted": None,
+    "BotMentioned": "chat:mentions",
+    "MemberDeactivated": None,
+    "MemberAnonymized": None,
+    "ConsentRevoked": None,
+    "PluginSettingsChanged": None,
+    "PluginUninstalled": None,
+}
+# Bekommt jeder Dienst eines Plugins, auch ohne sie zu nennen: Ohne sie bliebe Gelöschtes beim Plugin stehen
+ALWAYS_SENT = frozenset({"MemberDeactivated", "MemberAnonymized", "ConsentRevoked", "PluginSettingsChanged",
+                         "PluginUninstalled"})

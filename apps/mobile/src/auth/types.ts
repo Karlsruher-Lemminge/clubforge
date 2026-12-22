@@ -59,6 +59,8 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     const p = (await res.json().catch(() => null)) as { code?: string; detail?: string } | null;
     throw new ApiError(res.status, p?.code, p?.detail || undefined);
   }
+  // 204 (z. B. Anmeldeweg löschen) hat keinen Body; json() würfe trotz Erfolg.
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 

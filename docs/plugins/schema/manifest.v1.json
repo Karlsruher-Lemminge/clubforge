@@ -1,0 +1,1058 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Erzeugt aus server/clubforge/plugins/manifest.py, nicht von Hand ändern",
+  "$defs": {
+    "AppPage": {
+      "additionalProperties": false,
+      "description": "Seite aus dem Web-Paket, im Web eingebettet, auf dem Handy im System-Browser",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/$defs/Text"
+        },
+        "kind": {
+          "const": "app",
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9._/-]+\\.html$",
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "kind",
+        "path"
+      ],
+      "title": "AppPage",
+      "type": "object"
+    },
+    "BlocksPage": {
+      "additionalProperties": false,
+      "description": "Seite aus Blöcken, auf allen Geräten in der App",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/$defs/Text"
+        },
+        "kind": {
+          "const": "blocks",
+          "title": "Kind",
+          "type": "string"
+        },
+        "blocks": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Blocks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "kind",
+        "blocks"
+      ],
+      "title": "BlocksPage",
+      "type": "object"
+    },
+    "CardBlock": {
+      "additionalProperties": false,
+      "description": "Fester Inhalt. Veränderlichen schreibt der Dienst als Erweiterungsdaten (`ui.card`, `ui.section`).",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "ui.card",
+            "ui.section"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/$defs/Text"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LongText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "link": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CardLink"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "title"
+      ],
+      "title": "CardBlock",
+      "type": "object"
+    },
+    "CardLink": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/Text"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "title": "CardLink",
+      "type": "object"
+    },
+    "Collection": {
+      "additionalProperties": false,
+      "description": "Datensätze des Plugins. `read` und `write` nennen, wer sie sieht und schreibt: `author`, `viewers` (wer den\nBesitzer sieht), `editors` (wer ihn bearbeiten darf), `role:<rolle>`, `plugin` (der Dienst).",
+      "properties": {
+        "schema": {
+          "additionalProperties": true,
+          "description": "Teilmenge von JSON-Schema, oberste Ebene ein Objekt",
+          "title": "Schema",
+          "type": "object"
+        },
+        "owner": {
+          "enum": [
+            "club",
+            "rudel",
+            "event",
+            "occurrence",
+            "member"
+          ],
+          "title": "Owner",
+          "type": "string"
+        },
+        "read": {
+          "items": {
+            "pattern": "^(author|viewers|editors|plugin|role:[a-z][a-z0-9_-]{0,39})$",
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Read",
+          "type": "array"
+        },
+        "write": {
+          "items": {
+            "pattern": "^(author|viewers|editors|plugin|role:[a-z][a-z0-9_-]{0,39})$",
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Write",
+          "type": "array"
+        },
+        "sync": {
+          "default": false,
+          "description": "offline verfügbar; nur mit `read: [\"viewers\"]`",
+          "title": "Sync",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema",
+        "owner",
+        "read",
+        "write"
+      ],
+      "title": "Collection",
+      "type": "object"
+    },
+    "Column": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Field",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "field",
+        "label"
+      ],
+      "title": "Column",
+      "type": "object"
+    },
+    "ExternalPage": {
+      "additionalProperties": false,
+      "description": "`external_app`: eingebettete Anwendung mit eigenem Ursprung (Freigabe durch den Betrieb nötig); `link`: öffnet im\nBrowser",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/$defs/Text"
+        },
+        "kind": {
+          "enum": [
+            "external_app",
+            "link"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 500,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "kind",
+        "url"
+      ],
+      "title": "ExternalPage",
+      "type": "object"
+    },
+    "FormBlock": {
+      "additionalProperties": false,
+      "description": "Formular, das einen Datensatz der Sammlung anlegt",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "ui.form",
+          "title": "Type",
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/$defs/Text"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LongText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "collection": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Collection",
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/FormField"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Fields",
+          "type": "array"
+        },
+        "submit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "title",
+        "collection",
+        "fields"
+      ],
+      "title": "FormBlock",
+      "type": "object"
+    },
+    "FormField": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Field",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/Text"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "multiline",
+            "number",
+            "date",
+            "select",
+            "boolean",
+            "member"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "help": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LongText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "options": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Option"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "nur bei `select`",
+          "title": "Options"
+        }
+      },
+      "required": [
+        "field",
+        "label",
+        "kind"
+      ],
+      "title": "FormField",
+      "type": "object"
+    },
+    "LongText": {
+      "additionalProperties": false,
+      "description": "Längerer Text in einer Zeile, ohne Auszeichnung",
+      "properties": {
+        "de": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
+          "title": "De",
+          "type": "string"
+        },
+        "en": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "En"
+        }
+      },
+      "required": [
+        "de"
+      ],
+      "title": "LongText",
+      "type": "object"
+    },
+    "Name": {
+      "additionalProperties": false,
+      "description": "Name des Plugins; so lang wie der Name eines Dienstkontos, unter dem es Termine und Neuigkeiten anlegt.",
+      "properties": {
+        "de": {
+          "maxLength": 60,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
+          "title": "De",
+          "type": "string"
+        },
+        "en": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "En"
+        }
+      },
+      "required": [
+        "de"
+      ],
+      "title": "Name",
+      "type": "object"
+    },
+    "Option": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "maxLength": 60,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
+          "title": "Value",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "title": "Option",
+      "type": "object"
+    },
+    "Publisher": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Publisher",
+      "type": "object"
+    },
+    "Role": {
+      "additionalProperties": false,
+      "description": "Rolle des Plugins; Vereinsrollen oder Personen ordnet ihr der Admin bei der Installation zu.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "Role",
+      "type": "object"
+    },
+    "Service": {
+      "additionalProperties": false,
+      "description": "`proxied`: Container neben clubforge; `external`: eigener Server. Ohne `url` trägt sie der Admin ein.",
+      "properties": {
+        "mode": {
+          "enum": [
+            "external",
+            "proxied"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        },
+        "egress_hosts": {
+          "description": "nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei",
+          "items": {
+            "maxLength": 253,
+            "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9-]+$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Egress Hosts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "title": "Service",
+      "type": "object"
+    },
+    "Setting": {
+      "additionalProperties": false,
+      "description": "Einstellung, die der Admin nach der Installation setzt. `secret` bekommt nur der Dienst zu sehen.",
+      "properties": {
+        "key": {
+          "pattern": "^[a-z][a-z0-9_]{0,39}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "text",
+            "number",
+            "boolean",
+            "select",
+            "secret"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/Text"
+        },
+        "help": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LongText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "required": {
+          "default": false,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "options": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Option"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "nur bei `select`",
+          "title": "Options"
+        },
+        "page": {
+          "default": false,
+          "description": "auch das Web-Paket bekommt den Wert, also jeder, der es öffnet",
+          "title": "Page",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "type",
+        "label"
+      ],
+      "title": "Setting",
+      "type": "object"
+    },
+    "Slot": {
+      "additionalProperties": false,
+      "description": "Wo eine Seite oder ein Block erscheint. `visible_to` blendet nur aus; Daten schützt der Server.",
+      "properties": {
+        "slot": {
+          "enum": [
+            "home.card",
+            "event.section",
+            "event.aside",
+            "event.form",
+            "group.section",
+            "profile.section",
+            "nav.sidebar",
+            "nav.more",
+            "admin.page"
+          ],
+          "title": "Slot",
+          "type": "string"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page"
+        },
+        "block": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Block"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Icon"
+        },
+        "visible_to": {
+          "anyOf": [
+            {
+              "items": {
+                "description": "Plugin-Rolle aus `roles` oder `club_admin`",
+                "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Visible To"
+        }
+      },
+      "required": [
+        "slot"
+      ],
+      "title": "Slot",
+      "type": "object"
+    },
+    "Stats": {
+      "additionalProperties": false,
+      "description": "Wer im Web-Paket Statistik sieht. Nötig, weil die Zahlen keiner Person „gehören“, deren Rechte sonst gälten.",
+      "properties": {
+        "visible_to": {
+          "items": {
+            "description": "Plugin-Rolle aus `roles` oder `club_admin`",
+            "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Visible To",
+          "type": "array"
+        }
+      },
+      "required": [
+        "visible_to"
+      ],
+      "title": "Stats",
+      "type": "object"
+    },
+    "TableBlock": {
+      "additionalProperties": false,
+      "description": "Datensätze einer Sammlung, soweit die Person sie lesen darf",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "ui.table",
+          "title": "Type",
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/$defs/Text"
+        },
+        "collection": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Collection",
+          "type": "string"
+        },
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/Column"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Columns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "title",
+        "collection",
+        "columns"
+      ],
+      "title": "TableBlock",
+      "type": "object"
+    },
+    "Text": {
+      "additionalProperties": false,
+      "description": "Kurzer Text; `de` ist Pflicht, ohne `en` zeigt die App überall den deutschen.",
+      "properties": {
+        "de": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
+          "title": "De",
+          "type": "string"
+        },
+        "en": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "En"
+        }
+      },
+      "required": [
+        "de"
+      ],
+      "title": "Text",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "anyOf": [
+        {
+          "maxLength": 300,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "nur für Editoren, ohne Wirkung",
+      "title": "$Schema"
+    },
+    "manifest": {
+      "const": 1,
+      "title": "Manifest",
+      "type": "integer"
+    },
+    "id": {
+      "description": "zugleich der Namespace; ändert sich nie",
+      "pattern": "^[a-z][a-z0-9-]{1,39}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "version": {
+      "maxLength": 20,
+      "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$",
+      "title": "Version",
+      "type": "string"
+    },
+    "min_clubforge": {
+      "maxLength": 20,
+      "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$",
+      "title": "Min Clubforge",
+      "type": "string"
+    },
+    "name": {
+      "$ref": "#/$defs/Name"
+    },
+    "description": {
+      "$ref": "#/$defs/LongText"
+    },
+    "publisher": {
+      "$ref": "#/$defs/Publisher"
+    },
+    "identity": {
+      "default": "required",
+      "description": "`none`: das ganze Plugin erfährt nie, wer es benutzt",
+      "enum": [
+        "required",
+        "none"
+      ],
+      "title": "Identity",
+      "type": "string"
+    },
+    "scopes": {
+      "items": {
+        "description": "Recht, siehe scopes.v1.json",
+        "maxLength": 80,
+        "type": "string"
+      },
+      "maxItems": 40,
+      "title": "Scopes",
+      "type": "array"
+    },
+    "optional_scopes": {
+      "items": {
+        "description": "Recht, siehe scopes.v1.json",
+        "maxLength": 80,
+        "type": "string"
+      },
+      "maxItems": 40,
+      "title": "Optional Scopes",
+      "type": "array"
+    },
+    "settings": {
+      "items": {
+        "$ref": "#/$defs/Setting"
+      },
+      "maxItems": 40,
+      "title": "Settings",
+      "type": "array"
+    },
+    "roles": {
+      "items": {
+        "$ref": "#/$defs/Role"
+      },
+      "maxItems": 20,
+      "title": "Roles",
+      "type": "array"
+    },
+    "collections": {
+      "maxProperties": 20,
+      "patternProperties": {
+        "^[a-z][a-z0-9_-]{0,39}$": {
+          "$ref": "#/$defs/Collection"
+        }
+      },
+      "title": "Collections",
+      "type": "object"
+    },
+    "blocks": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "ui.card": "#/$defs/CardBlock",
+            "ui.form": "#/$defs/FormBlock",
+            "ui.section": "#/$defs/CardBlock",
+            "ui.table": "#/$defs/TableBlock"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/FormBlock"
+          },
+          {
+            "$ref": "#/$defs/TableBlock"
+          },
+          {
+            "$ref": "#/$defs/CardBlock"
+          }
+        ]
+      },
+      "maxItems": 40,
+      "title": "Blocks",
+      "type": "array"
+    },
+    "pages": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "app": "#/$defs/AppPage",
+            "blocks": "#/$defs/BlocksPage",
+            "external_app": "#/$defs/ExternalPage",
+            "link": "#/$defs/ExternalPage"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/AppPage"
+          },
+          {
+            "$ref": "#/$defs/BlocksPage"
+          },
+          {
+            "$ref": "#/$defs/ExternalPage"
+          }
+        ]
+      },
+      "maxItems": 20,
+      "title": "Pages",
+      "type": "array"
+    },
+    "slots": {
+      "items": {
+        "$ref": "#/$defs/Slot"
+      },
+      "maxItems": 40,
+      "title": "Slots",
+      "type": "array"
+    },
+    "stats": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Stats"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "connect_hosts": {
+      "description": "Hosts, die das Web-Paket außer dem eigenen Dienst per https ansprechen darf; der Admin bestätigt",
+      "items": {
+        "maxLength": 253,
+        "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9-]+$",
+        "type": "string"
+      },
+      "maxItems": 10,
+      "title": "Connect Hosts",
+      "type": "array"
+    },
+    "service": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Service"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "webhooks": {
+      "items": {
+        "maxLength": 60,
+        "type": "string"
+      },
+      "maxItems": 40,
+      "title": "Webhooks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "manifest",
+    "id",
+    "version",
+    "min_clubforge",
+    "name",
+    "description",
+    "publisher"
+  ],
+  "title": "clubforge-Plugin-Manifest, Version 1",
+  "type": "object"
+}

@@ -4,6 +4,8 @@
  */
 import {
   checkUploadSize,
+  checkUploadType,
+  limiter,
   mergeOccurrenceAttachments,
   type Msg,
   msg,
@@ -13,13 +15,14 @@ import {
   Q_ATTACHMENTS_OF_OWNER,
   type AttachmentKind,
   type AttachmentOwner,
+  looksLikeImage,
   type UploadResult,
   uuid7,
 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { canPickFiles, type PickedFile, pickFiles, PickNotice, prepareUpload, uploadFailure, uploadFile } from './files';
+import { canPickFiles, IMAGE_SOURCE_BYTES, type PickedFile, pickFiles, PickNotice, prepareUpload, uploadFailure, uploadFile } from './files';
 import { useSession } from './session';
 
 /** Anhang mit der Strecke, falls es eine gibt (Spalten `route_*` sind sonst null). */
@@ -118,6 +121,8 @@ export interface Staged {
   status: 'uploading' | 'done' | 'error';
   result?: UploadResult;
   error?: Msg;
+  /** Web: Adresse des (verkleinerten) Bildes im Speicher */
+  preview?: string;
 }
 
 export interface PickOptions {
@@ -128,9 +133,18 @@ export interface PickOptions {
   purpose?: 'attachment' | 'avatar';
 }
 
+interface Live {
+  preview?: string;
+  done?: boolean;
+  abort: AbortController;
+}
+
+// Der Server verarbeitet ohnehin nur zwei gleichzeitig; mehr parallel macht auf langsamen Leitungen alle langsam
+const twoAtATime = limiter(2);
+
 /**
  * Dateien wählen und sofort hochladen (nur online). `items` ist die Liste der gewählten Dateien mit Stand;
- * `pick` liefert zusätzlich die gelungenen Ergebnisse dieser Auswahl. Wer sofort anhängt (Termin, Profilbild), nutzt
+ * `pick` und `add` liefern zusätzlich die gelungenen Ergebnisse dieser Auswahl. Wer sofort anhängt (Termin, Profilbild), nutzt
  * den Rückgabewert und räumt mit `clear` auf; Formulare behalten `items` bis zum Senden.
  */
 export function useUploads() {
@@ -138,29 +152,34 @@ export function useUploads() {
   const [items, setItems] = useState<Staged[]>([]);
   const [notice, setNotice] = useState<Msg | null>(null);
   const alive = useRef(true);
+  // Je Eintrag: Vorschau freigeben und Hochladen abbrechen
+  const live = useRef(new Map<string, Live>());
+  const release = useCallback((key: string, abort = true) => {
+    const l = live.current.get(key);
+    if (!l) return;
+    if (l.preview) URL.revokeObjectURL(l.preview);
+    if (abort) l.abort.abort();
+    live.current.delete(key);
+  }, []);
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
+      // Laufendes Hochladen nicht abbrechen: Wer sofort anhängt (Termin, Profilbild), wartet noch auf das Ergebnis
+      for (const key of [...live.current.keys()]) release(key, false);
     };
-  }, []);
+  }, [release]);
 
   const patch = useCallback((key: string, p: Partial<Staged>) => {
     if (alive.current) setItems((cur) => cur.map((i) => (i.key === key ? { ...i, ...p } : i)));
   }, []);
 
-  const pick = useCallback(
-    async (opts: PickOptions = {}): Promise<UploadResult[]> => {
+  /** Dateien hochladen, die schon da sind (eingefügt, hineingezogen oder gewählt). */
+  const add = useCallback(
+    async (chosen: PickedFile[], opts: Pick<PickOptions, 'slots' | 'purpose'> = {}): Promise<UploadResult[]> => {
       setNotice(null);
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         setNotice(msg('attachments.err.offline'));
-        return [];
-      }
-      let chosen: PickedFile[];
-      try {
-        chosen = await pickFiles({ accept: opts.accept, multiple: opts.multiple, limit: opts.slots });
-      } catch (e) {
-        setNotice(e instanceof PickNotice ? e.msg : msg('attachments.err.pickFailed'));
         return [];
       }
       if (!chosen.length || !alive.current) return [];
@@ -168,54 +187,89 @@ export function useUploads() {
       const accepted = chosen.slice(0, Math.max(slots, 0));
       if (chosen.length > accepted.length) setNotice(slots <= 0 ? msg('attachments.err.noMore') : slots === 1 ? msg('attachments.err.oneMore') : msg('attachments.err.slots', { count: slots }));
       const staged = accepted.map((f): Staged => ({ key: uuid7(), name: f.name, size: f.size, status: 'uploading' }));
+      const entries = staged.map((s) => {
+        const entry: Live = { abort: new AbortController() };
+        live.current.set(s.key, entry);
+        return entry;
+      });
       setItems((cur) => [...cur, ...staged]);
-      const results = await Promise.all(
-        accepted.map(async (picked, i) => {
-          const key = staged[i].key;
-          const tooBig = checkUploadSize(picked.name, picked.size, picked.type);
-          if (tooBig) {
-            patch(key, { status: 'error', error: tooBig });
-            return null;
-          }
-          let f: PickedFile;
-          try {
-            f = await prepareUpload(picked);
-          } catch (e) {
-            patch(key, { status: 'error', error: e instanceof MsgError ? e.msg : msg('attachments.err.heic') });
-            return null;
-          }
-          if (f !== picked) {
-            patch(key, { name: f.name, size: f.size });
-            const converted = checkUploadSize(f.name, f.size, f.type);
-            if (converted) {
-              patch(key, { status: 'error', error: converted });
-              return null;
-            }
-          }
-          try {
-            const result = await uploadFile(auth, f, opts.purpose ?? 'attachment');
-            patch(key, { status: 'done', result, name: result.name });
-            return result;
-          } catch (e) {
-            patch(key, { status: 'error', error: uploadFailure(e) });
-            return null;
-          }
-        }),
-      );
+      const upload = async (picked: PickedFile, i: number): Promise<UploadResult | null> => {
+        const key = staged[i].key;
+        const entry = entries[i];
+        const { signal } = entry.abort;
+        if (signal.aborted) return null; // entfernt, während die Datei noch gewartet hat
+        const tooBig = checkUploadType(picked.name, picked.type) ?? checkUploadSize(picked.name, picked.size, picked.type, IMAGE_SOURCE_BYTES);
+        if (tooBig) {
+          patch(key, { status: 'error', error: tooBig });
+          return null;
+        }
+        let f: PickedFile;
+        try {
+          f = await prepareUpload(picked);
+        } catch (e) {
+          patch(key, { status: 'error', error: e instanceof MsgError ? e.msg : msg('attachments.err.heic') });
+          return null;
+        }
+        if (live.current.has(key) && f.file && looksLikeImage(f.name, f.type)) entry.preview = URL.createObjectURL(f.file);
+        patch(key, { name: f.name, size: f.size, preview: entry.preview });
+        const stillTooBig = checkUploadSize(f.name, f.size, f.type);
+        if (stillTooBig) {
+          patch(key, { status: 'error', error: stillTooBig });
+          return null;
+        }
+        if (signal.aborted) return null;
+        try {
+          const result = await uploadFile(auth, f, opts.purpose ?? 'attachment', signal);
+          entry.done = true;
+          patch(key, { status: 'done', result, name: result.name });
+          return result;
+        } catch (e) {
+          patch(key, { status: 'error', error: uploadFailure(e) });
+          return null;
+        }
+      };
+      const results = await Promise.all(accepted.map((f, i) => twoAtATime(() => upload(f, i))));
       return results.filter((r): r is UploadResult => !!r);
     },
     [auth, patch],
   );
 
-  const remove = useCallback((key: string) => setItems((cur) => cur.filter((i) => i.key !== key)), []);
+  const pick = useCallback(
+    async (opts: PickOptions = {}): Promise<UploadResult[]> => {
+      setNotice(null);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setNotice(msg('attachments.err.offline')); // schon vor dem Dateidialog
+        return [];
+      }
+      try {
+        return await add(await pickFiles({ accept: opts.accept, multiple: opts.multiple, limit: opts.slots }), opts);
+      } catch (e) {
+        setNotice(e instanceof PickNotice ? e.msg : msg('attachments.err.pickFailed'));
+        return [];
+      }
+    },
+    [add],
+  );
+
+  const remove = useCallback(
+    (key: string) => {
+      release(key);
+      setItems((cur) => cur.filter((i) => i.key !== key));
+    },
+    [release],
+  );
   /** Erledigte Einträge entfernen (Fehler bleiben sichtbar), z. B. nachdem sie angehängt wurden. */
-  const dropDone = useCallback(() => setItems((cur) => cur.filter((i) => i.status !== 'done')), []);
+  const dropDone = useCallback(() => {
+    for (const [key, l] of [...live.current]) if (l.done) release(key);
+    setItems((cur) => cur.filter((i) => i.status !== 'done'));
+  }, [release]);
   const clear = useCallback(() => {
+    for (const key of [...live.current.keys()]) release(key);
     setItems([]);
     setNotice(null);
-  }, []);
+  }, [release]);
   const uploaded = useMemo(() => items.flatMap((i) => (i.status === 'done' && i.result ? [i.result] : [])), [items]);
-  return { items, uploaded, busy: items.some((i) => i.status === 'uploading'), notice, setNotice, pick, remove, dropDone, clear, canPick: canPickFiles };
+  return { items, uploaded, busy: items.some((i) => i.status === 'uploading'), notice, setNotice, pick, add, remove, dropDone, clear, canPick: canPickFiles };
 }
 
 export type Uploads = ReturnType<typeof useUploads>;
