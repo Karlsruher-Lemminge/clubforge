@@ -345,6 +345,14 @@ def test_nicht_genannte_person_bleibt_beim_zurueckschreiben(client, owner, slug,
     assert one(owner, stored, i=r["id"])[0] == str(OLE)
     ok(api(client, plugin[2], "PUT", f"/plugin/records/{path}", json={"data": {**b["data"], "text": "c"}}))
     assert one(owner, stored, i=r["id"])[0] == str(OLE)
+    # auch die Person, an der er hängt: unverändert zurückgeschrieben, vom Dienst wie von der Kasse
+    s = ok(api(client, plugin[2], "GET", f"/plugin/records/{path}"))
+    unnamed = {"owner": {"type": "member", "id": None}, "data": {**s["data"], "text": "e"}}
+    ok(api(client, plugin[2], "PUT", f"/plugin/records/{path}", json=unnamed))
+    assert problem(api(client, plugin[2], "PUT", f"/plugin/records/beleg/{uuid7()}", json=unnamed)) == \
+        (404, "not_found")
+    assert problem(api(client, plugin[2], "PUT", f"/plugin/records/{path}", json={**unnamed, "owner": ME})) == \
+        (422, "invalid_owner")
     ok(call(client, MIA, "PUT", slug, path, json={"data": {"text": "d"}}))
     assert one(owner, stored, i=r["id"])[0] is None
 
@@ -633,6 +641,99 @@ def test_ext_submit(client, owner, slug, plugin):  # noqa: F811
     assert problem(command(client, MIA, taken)) == (422, "invalid_record")
 
 
+def delete_command(client, who: UUID, slug: str, rid: UUID, collection: str = "notiz", key: UUID | None = None):  # noqa: F811
+    return client.post("/api/v1/commands/ext.delete", json={"plugin": slug, "collection": collection, "id": str(rid)},
+                       headers={"Authorization": f"Bearer {token_for(who)}", "Idempotency-Key": str(key or uuid7())})
+
+
+def deleted_events(owner, rid) -> list[dict]:
+    with owner.connect() as c:
+        return list(c.execute(text("""SELECT payload FROM domain_event WHERE type = 'ExtensionDeleted'
+                                      AND payload->>'record_id' = :i ORDER BY id"""), {"i": str(rid)}).scalars())
+
+
+def test_ext_delete(client, owner, slug, plugin):  # noqa: F811
+    pid, aid, token = plugin
+    rid, key = uuid7(), uuid7()
+    note = {"plugin": slug, "collection": "notiz", "id": str(rid), "owner_type": "club", "data": {"text": "a"}}
+    assert command(client, MIA, note).status_code == 202
+    own = "SELECT member_id FROM extension_record_own WHERE id = :i"
+    assert one(owner, own, i=rid)[0] == MIA
+    # andere sehen die Notiz, dürfen sie aber nicht löschen
+    assert problem(delete_command(client, OLE, slug, rid)) == (403, "forbidden")
+    r = delete_command(client, MIA, slug, rid, key=key)
+    assert (r.status_code, r.json()["result"]) == (202, {"id": str(rid), "deleted": True})
+    assert delete_command(client, MIA, slug, rid, key=key).json() == r.json()
+    unknown, foreign = delete_command(client, OLE, slug, uuid7()), delete_command(client, OLE, slug, rid)
+    again = delete_command(client, MIA, slug, rid)
+    assert [x.json()["result"]["deleted"] for x in (unknown, foreign, again)] == [False] * 3
+    row = one(owner, "SELECT data, deleted_at IS NOT NULL FROM extension_record WHERE id = :i", i=rid)
+    assert row[:] == ({}, True)
+    with owner.connect() as c:
+        assert c.execute(text(own), {"i": rid}).first() is None
+    assert deleted_events(owner, rid) == [{"plugin_id": str(pid), "collection": "notiz", "record_id": str(rid),
+                                           "author": str(MIA), "from_form": True}]
+    # ein wiederholtes Absenden mit neuem Schlüssel legt ihn nicht wieder an
+    assert command(client, MIA, note).json()["result"] == {"id": str(rid), "version": 0, "deleted": True}
+    assert ok(call(client, MIA, "GET", slug, "notiz"))["records"] == []
+    # Fehler wie bei ext.submit
+    assert problem(delete_command(client, MIA, slug, uuid7(), "beleg")) == (422, "online_only")
+    assert problem(delete_command(client, MIA, slug, uuid7(), "fehlt")) == (404, "collection_not_found")
+    assert problem(delete_command(client, MIA, "gibt-es-nicht", uuid7())) == (404, "plugin_not_found")
+
+
+def test_loeschen_vor_dem_absenden(client, owner, slug, plugin):  # noqa: F811
+    rid = uuid7()
+    note = {"plugin": slug, "collection": "notiz", "id": str(rid), "owner_type": "club", "data": {"text": "a"}}
+    assert delete_command(client, MIA, slug, rid).json()["result"] == {"id": str(rid), "deleted": False}
+    assert deleted_events(owner, rid) == []
+    # für andere sieht die ID aus wie jede vergebene
+    assert problem(command(client, OLE, note)) == (409, "record_id_taken")
+    assert command(client, MIA, note).json()["result"] == {"id": str(rid), "version": 0, "deleted": True}
+    assert one(owner, "SELECT data, deleted_at IS NOT NULL, author_id FROM extension_record WHERE id = :i",
+               i=rid)[:] == ({}, True, MIA)
+    n = one(owner, "SELECT count(*) FROM domain_event WHERE payload->>'record_id' = :i", i=str(rid))[0]
+    assert n == 0
+
+
+def test_absenden_und_loeschen_gleichzeitig(client, owner, slug, plugin):  # noqa: F811
+    """Welcher der beiden zuerst ankommt, ist egal: Danach gibt es den Datensatz nicht."""
+    for _ in range(4):
+        rid = uuid7()
+        note = {"plugin": slug, "collection": "notiz", "id": str(rid), "owner_type": "club", "data": {"text": "a"}}
+        with ThreadPoolExecutor(2) as pool:
+            sent, gone = pool.submit(command, client, MIA, note), pool.submit(delete_command, client, MIA, slug, rid)
+            assert (sent.result().status_code, gone.result().status_code) == (202, 202)
+        assert one(owner, "SELECT deleted_at IS NOT NULL FROM extension_record WHERE id = :i", i=rid)[0] is True
+
+
+def test_loeschen_meldet_sich_beim_dienst(client, owner, slug, plugin, receiver):  # noqa: F811
+    """Über REST, aus beiden Tabellen, genau einmal; ohne Inhalt und ohne Abo. Was der Dienst löscht, meldet niemand."""
+    pid, aid, token = plugin
+    form = ok(call(client, MIA, "POST", slug, "beleg", params={"ids": "member"},
+                   json={"owner": ME, "data": {"text": "geheim"}}), 201)
+    bridge = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {"text": "geheim"}}), 201)
+    note = ok(call(client, MIA, "POST", slug, "notiz", json={"owner": CLUB, "data": {}}), 201)
+    services = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {}}), 201)
+    for r in (form, bridge, note):
+        ok(call(client, MIA, "DELETE", slug, f"{r['collection']}/{r['id']}"))
+        assert problem(call(client, MIA, "DELETE", slug, f"{r['collection']}/{r['id']}")) == (404, "not_found")
+    ok(api(client, token, "DELETE", f"/plugin/records/beleg/{services['id']}"))
+    assert deleted_events(owner, services["id"]) == []
+    sid = uuid7()
+    execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types, disabled_at)
+                      VALUES (:i, :a, :u, :s, '{ExtensionDeleted}', now())""", i=sid, a=aid,
+            u=f"http://127.0.0.1:{receiver.port}/s/200/x", s=integrations.webhooks.encrypt("x"))
+    got = []
+    for r in (form, bridge, note):
+        (payload,) = deleted_events(owner, r["id"])
+        e = fake_event("ExtensionDeleted", UUID(r["id"]), payload)
+        enqueue(owner, e)
+        got.append(next(d for d in deliveries(owner, sid) if d.event_id == e.id).payload["data"])
+    assert got == [{"record_id": form["id"], "collection": "beleg", "person": person(owner, pid, MIA)},
+                   {"record_id": bridge["id"], "collection": "beleg"}, {"record_id": note["id"], "collection": "notiz"}]
+
+
 def test_auf_fremden_geraeten_steht_nicht_wer_es_war(client, slug, plugin):  # noqa: F811
     """Der synchronisierte Datensatz kommt an, die verfassende Person nicht; Sammlungen ohne `sync` gar nicht."""
     rid = uuid7()
@@ -644,6 +745,13 @@ def test_auf_fremden_geraeten_steht_nicht_wer_es_war(client, slug, plugin):  # n
     assert (got["namespace"], got["type"], got["key"]) == (slug, "notiz", str(rid))
     assert "author_id" not in got and str(MIA) not in json.dumps(got)
     assert "plugin_record" not in rows and beleg["id"] not in json.dumps(data)
+    # welche die eigenen sind, erfährt nur sie selbst, und nur als ID
+    assert str(rid) not in rows.get("extension_record_own", set())
+    _, own = sync_until(POWERSYNC, token_for(MIA), lambda r, _: str(rid) in r.get("extension_record_own", set()))
+    assert set(own["extension_record_own"][str(rid)]) <= {"id"}
+    assert delete_command(client, MIA, slug, rid).json()["result"]["deleted"] is True
+    sync_until(POWERSYNC, token_for(MIA), lambda r, _: str(rid) not in r.get("extension_record_own", set())
+               and str(rid) not in r.get("extension_record", set()))
 
 
 # ---------------------------------------------------------------- Lebenszyklus
@@ -676,5 +784,7 @@ def test_anonymisierung_und_export(client, owner, slug, plugin, monkeypatch):  #
         rows = {r.id: r for r in c.execute(text("""SELECT id, data, author_id, deleted_at FROM extension_record
                                                    WHERE namespace = :s"""), {"s": slug})}
         assert (rows[note].data, rows[note].author_id) == ({}, None) and rows[note].deleted_at is not None
+        own = c.execute(text("SELECT id FROM extension_record_own WHERE id = ANY(:i)"), {"i": [note, foreign]})
+        assert own.scalars().all() == [foreign]
         assert rows[foreign].data == {"text": "fremde Notiz"} and rows[foreign].deleted_at is None
         c.rollback()

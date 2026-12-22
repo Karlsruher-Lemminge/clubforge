@@ -17,6 +17,10 @@
   Anfrage muss sie trotzdem wiedererkennen.
 - `cf_plugin_subjects` übersetzt viele Mitglieds-IDs auf einmal. Eine Zeile ohne Kennung heißt: Das ist eine Person,
   aber sie lässt sich nicht nennen; die ID darf dann nicht hinaus.
+- `extension_record_own` sagt jedem Gerät, welche synchronisierten Datensätze die Person selbst verfasst hat, ohne dass
+  `author_id` in einer Abfrage auf `extension_record` steht. Ein Trigger pflegt sie.
+- `cf_ext_forget` merkt sich eine gelöschte ID, die der Server noch nicht kennt: Ein `ext.submit`, das danach ankommt,
+  darf den Datensatz nicht anlegen (`cf_ext_gone`).
 - Fällt der Besitzer weg, gehen seine Datensätze mit.
 
 Revision ID: 0054
@@ -53,6 +57,12 @@ ALTER TABLE extension_record
   ADD COLUMN version integer NOT NULL DEFAULT 1,
   ADD COLUMN from_form boolean NOT NULL DEFAULT false;
 CREATE INDEX ON extension_record (author_id) WHERE author_id IS NOT NULL;
+
+CREATE TABLE extension_record_own (
+  id uuid PRIMARY KEY REFERENCES extension_record(id) ON DELETE CASCADE,
+  member_id uuid NOT NULL REFERENCES member(id)
+);
+CREATE INDEX ON extension_record_own (member_id);
 """
 
 # Rechte, zu denen ein Vereins-Admin Gruppen freigibt (`scopes.SCOPES`, `groups=True`; ein Test vergleicht)
@@ -243,6 +253,44 @@ BEGIN
 END
 $$;
 
+-- Hat die Person diesen Datensatz verfasst und ist er gelöscht?
+CREATE FUNCTION cf_ext_gone(p_plugin uuid, p_collection text, p_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT EXISTS (SELECT 1 FROM extension_record x JOIN plugin p ON p.slug = x.namespace
+                 WHERE p.id = p_plugin AND x.id = p_id AND x.type = p_collection AND x.author_id = cf_member()
+                   AND x.deleted_at IS NOT NULL)
+$$;
+
+-- Leere, schon gelöschte Zeile für eine unbekannte ID; `integrations.housekeeping` räumt sie nach 30 Tagen ab. Nur wer
+-- in die Sammlung schreiben dürfte, sonst könnte jede Person Zeilen anlegen.
+CREATE FUNCTION cf_ext_forget(p_plugin uuid, p_collection text, p_id uuid) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  INSERT INTO extension_record (id, account_id, namespace, type, key, owner_type, author_id, data, deleted_at)
+  SELECT p_id, p.account_id, p.slug, p_collection, p_id::text, 'club', cf_member(), '{}', now()
+  FROM plugin p JOIN plugin_version v ON v.id = p.active_version
+  WHERE p.id = p_plugin AND v.manifest->'collections'->p_collection->>'sync' = 'true'
+    AND cf_plugin_may(p_plugin, p_collection, 'write', v.manifest->'collections'->p_collection->>'owner', NULL,
+                      cf_member())
+  ON CONFLICT DO NOTHING
+$$;
+
+CREATE FUNCTION cf_trg_extension_record_own() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  IF NEW.author_id IS NULL OR NEW.deleted_at IS NOT NULL THEN
+    DELETE FROM extension_record_own WHERE id = NEW.id;
+  ELSE
+    INSERT INTO extension_record_own (id, member_id) VALUES (NEW.id, NEW.author_id) ON CONFLICT DO NOTHING;
+  END IF;
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER extension_record_own AFTER INSERT OR UPDATE OF author_id, deleted_at ON extension_record
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_extension_record_own();
+
 -- Datensatz ohne `sync` löschen. Über eine Policy ginge es nur bei dem, was man auch lesen darf; Eigenes geht immer.
 CREATE FUNCTION cf_plugin_record_delete(p_plugin uuid, p_id uuid) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
@@ -349,9 +397,10 @@ API = ["cf_plugin_groups(uuid)",
        "cf_plugin_own_record(uuid, uuid)", "cf_plugin_record_delete(uuid, uuid)",
        "cf_plugin_usage(uuid, boolean, text, uuid)",
        "cf_plugin_subjects(uuid, uuid[], uuid[])", "cf_plugin_listed(uuid[])",
-       "cf_plugin_owners(uuid, text)", "cf_plugin_owner_ok(uuid, text, uuid, boolean)"]
+       "cf_plugin_owners(uuid, text)", "cf_plugin_owner_ok(uuid, text, uuid, boolean)",
+       "cf_ext_gone(uuid, text, uuid)", "cf_ext_forget(uuid, text, uuid)"]
 # nur für andere DEFINER-Funktionen und Trigger
-INTERNAL = ["cf_trg_plugin_record_owner()"]
+INTERNAL = ["cf_trg_plugin_record_owner()", "cf_trg_extension_record_own()"]
 
 # Ist ein Plugin gesetzt (`session.plugin_tx`), gilt nur dieses
 OWN = "(cf_plugin() IS NULL OR plugin_id = cf_plugin())"
@@ -365,6 +414,14 @@ def upgrade() -> None:
         op.execute(f"REVOKE ALL ON FUNCTION {fn} FROM PUBLIC, cf_api, cf_worker")
     for fn in API:
         op.execute(f"GRANT EXECUTE ON FUNCTION {fn} TO cf_api")
+    op.execute("""
+ALTER TABLE extension_record_own ENABLE ROW LEVEL SECURITY;
+REVOKE INSERT, UPDATE, DELETE ON extension_record_own FROM cf_api;
+CREATE POLICY extension_record_own_select ON extension_record_own FOR SELECT TO cf_api
+  USING (member_id = (SELECT cf_member()));
+""")
+    if op.get_bind().exec_driver_sql("SELECT 1 FROM pg_publication WHERE pubname = 'powersync'").scalar():
+        op.execute("ALTER PUBLICATION powersync ADD TABLE extension_record_own")
     op.execute(f"""
 ALTER TABLE plugin_record ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON plugin_record FROM cf_powersync;
@@ -379,7 +436,8 @@ CREATE POLICY plugin_record_update ON plugin_record FOR UPDATE TO cf_api
 
 
 def downgrade() -> None:
-    op.execute("DROP TABLE plugin_record")
+    op.execute("DROP TRIGGER extension_record_own ON extension_record")
+    op.execute("DROP TABLE plugin_record, extension_record_own")
     op.execute("""DROP TRIGGER event_plugin_records ON event; DROP TRIGGER event_plugin_records_gone ON event;
                   DROP TRIGGER occurrence_plugin_records ON occurrence; DROP TRIGGER rudel_plugin_records ON rudel""")
     op.execute(f"DROP FUNCTION {', '.join([*API, *INTERNAL])}")

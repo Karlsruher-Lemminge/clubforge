@@ -348,6 +348,15 @@ def test_ext_submit(owner, ctx, slug):  # noqa: F811
     row = one(owner, "SELECT namespace, type, key, author_id, version, source_name FROM extension_record WHERE id = :i",
               i=rid)
     assert row[:5] == (slug, "treff", str(rid), MIA, 1) and row.source_name.startswith("Probe")
+    # welche Datensätze die eigenen sind: Trigger, RLS und Referenzmodell; niemand trägt sich dort selbst ein
+    with owner.connect() as c:
+        vis = Visibility(Dataset.load(c))
+    for who, want in ((MIA, {rid}), (OLE, set())):
+        mine = set(ctx(as_member(who)).execute(text("SELECT id FROM extension_record_own")).scalars())
+        assert mine == vis.visible(who)["extension_record_own"] == vis.synced(who)["extension_record_own"] and \
+            mine & {rid} == want
+    with pytest.raises(DBAPIError, match="permission denied"):
+        ctx(as_member(OLE)).execute(text("UPDATE extension_record_own SET member_id = :m"), {"m": OLE})
     assert submit(OLE, v=1, d='{"text": "b"}') == "forbidden"
     assert submit(MIA, v=2, d='{"text": "b"}') == "version"
     assert submit(MIA, v=1, d='{"text": "b"}') == "ok"

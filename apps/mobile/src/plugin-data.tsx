@@ -7,6 +7,7 @@
  * Arbeitsspeicher.
  */
 import {
+  extDelete,
   extSubmit,
   type FormValues,
   loadPluginDraft,
@@ -17,6 +18,7 @@ import {
   type PluginFormBlock,
   type PluginOwner,
   pluginRecordsUrl,
+  pluginRecordUrl,
   pluginRows,
   pluginText,
   type PluginTableBlock,
@@ -229,8 +231,15 @@ export function PluginTable({ plugin, block, collection, blocks, owner, groupIds
 type TableProps = Omit<Parameters<typeof PluginTable>[0], 'groupIds'> & { hideEmpty: boolean };
 
 function SyncedTable(p: TableProps) {
-  const { data } = useQuery<{ id: string; data: string }>(Q_PLUGIN_RECORDS, [p.plugin, p.block.collection, p.owner?.type ?? null, p.owner?.id ?? null]);
-  return <Rows {...p} raw={data} />;
+  const db = usePowerSync() as AbstractPowerSyncDatabase;
+  const { data } = useQuery<{ id: string; data: string; mine: number }>(Q_PLUGIN_RECORDS, [p.plugin, p.block.collection, p.owner?.type ?? null, p.owner?.id ?? null]);
+  return <Rows {...p} raw={data} onDelete={async (id) => void (await extDelete(db, { plugin: p.plugin, collection: p.block.collection, id }))} />;
+}
+
+interface RawRecord {
+  id: string;
+  data: unknown;
+  mine?: unknown;
 }
 
 const PAGE_SIZE = 200;
@@ -243,7 +252,7 @@ function OnlineTable(p: TableProps) {
   const t = useTheme();
   const errorText = useErrorText();
   const online = useConnected();
-  const [state, setState] = useState<{ raw: { id: string; data: unknown }[]; partial: boolean } | null>(null);
+  const [state, setState] = useState<{ raw: RawRecord[]; partial: boolean } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const path = pluginRecordsUrl(p.plugin, p.block.collection);
@@ -258,10 +267,10 @@ function OnlineTable(p: TableProps) {
   useEffect(() => {
     let stale = false;
     const run = async () => {
-      const raw: { id: string; data: unknown }[] = [];
+      const raw: RawRecord[] = [];
       let cursor: string | null = null;
       for (let i = 0; i < MAX_PAGES && !stale && (i === 0 || cursor); i++) {
-        const page: { records: { id: string; data: unknown }[]; next_cursor: string | null } = await auth.apiGet(
+        const page: { records: RawRecord[]; next_cursor: string | null } = await auth.apiGet(
           pluginRecordsUrl(p.plugin, p.block.collection, { limit: PAGE_SIZE, owner: ownerType && { type: ownerType, id: ownerId }, cursor }),
         );
         raw.push(...page.records);
@@ -275,7 +284,18 @@ function OnlineTable(p: TableProps) {
     };
   }, [auth, p.plugin, p.block.collection, ownerType, ownerId, online, round, errorText]);
 
-  if (state) return <Rows {...p} raw={state.raw} partial={state.partial} />;
+  const remove = async (id: string) => {
+    try {
+      await auth.apiSend('DELETE', pluginRecordUrl(p.plugin, p.block.collection, id));
+    } catch (e) {
+      // Schon weg, etwa nach einer verlorenen Antwort oder von einem anderen Gerät
+      if (!(e instanceof ApiError && e.status === 404 && e.code === 'not_found')) throw e;
+    }
+    setState((s) => s && { ...s, raw: s.raw.filter((r) => r.id !== id) });
+    for (const w of watchers) w(path);
+  };
+
+  if (state) return <Rows {...p} raw={state.raw} partial={state.partial} onDelete={online ? remove : null} />;
   if (p.hideEmpty) return null;
   const message = !online ? tr('pluginBlocks.table.offline') : failed ? tr('pluginBlocks.loadFailed', { reason: failed }) : tr('common.loading');
   return (
@@ -286,8 +306,9 @@ function OnlineTable(p: TableProps) {
   );
 }
 
-function Rows({ block, collection, blocks, raw, partial, hideEmpty }: TableProps & { raw: { id: string; data: unknown }[]; partial?: boolean }) {
+function Rows({ block, collection, blocks, raw, partial, hideEmpty, onDelete }: TableProps & { raw: RawRecord[]; partial?: boolean; onDelete: ((id: string) => Promise<void>) | null }) {
   const lookup = useMemberLookup();
+  const errorText = useErrorText();
   const rows = useMemo(() => pluginRows(raw), [raw]);
   const columns = useMemo(() => pluginColumns(block, collection, blocks), [block, collection, blocks]);
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
@@ -301,5 +322,5 @@ function Rows({ block, collection, blocks, raw, partial, hideEmpty }: TableProps
     };
   }, [columns, rows, lookup]);
   if (hideEmpty && !rows.length) return null;
-  return <PluginTableView block={block} columns={columns} rows={rows} names={names} partial={partial} />;
+  return <PluginTableView block={block} columns={columns} rows={rows} names={names} partial={partial} onDelete={onDelete} errorText={errorText} />;
 }

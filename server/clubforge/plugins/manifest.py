@@ -419,7 +419,7 @@ def _cross(m: Manifest) -> list[Issue]:
             bad(f"/webhooks/{i}", "Dieses Ereignis gibt es nicht")
         elif WEBHOOKS[name] is not None and WEBHOOKS[name] not in wanted:
             bad(f"/webhooks/{i}", "Für dieses Ereignis fehlt das Recht")
-        elif anonymous and name in ("ExtensionAction", "ExtensionSubmitted"):
+        elif anonymous and name in ("ExtensionAction", "ExtensionSubmitted", "ExtensionDeleted"):
             bad(f"/webhooks/{i}", "Ohne Identität gibt es dieses Ereignis nicht")
     if m.connect_hosts and not m.has_package:
         bad("/connect_hosts", "connect_hosts gilt nur für ein Web-Paket")

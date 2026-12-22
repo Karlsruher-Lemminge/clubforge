@@ -23,6 +23,8 @@ streams:
       - >
         SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at
         FROM commitment WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      # welche synchronisierten Plugin-Datensätze die Person selbst verfasst hat, nur die ID (Migration 0054)
+      - SELECT id FROM extension_record_own WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       # eigene Mitfahrten wie die eigenen Zusagen (Migration 0019)
       - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       - SELECT id, member_id, type, title, body, target_url, read_at, in_window, created_at, updated_at FROM notification WHERE member_id = auth.user_id() AND in_window = true AND auth.user_id() IN me_ok

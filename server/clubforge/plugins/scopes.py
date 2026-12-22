@@ -201,6 +201,7 @@ WEBHOOKS: dict[str, str | None] = {
     "ExtensionAction": None,
     # neu mit dem Plugin-System (§ 8)
     "ExtensionSubmitted": None,
+    "ExtensionDeleted": None,
     "BotMentioned": "chat:mentions",
     "MemberDeactivated": None,
     "MemberAnonymized": None,
@@ -210,4 +211,4 @@ WEBHOOKS: dict[str, str | None] = {
 }
 # Bekommt jeder Dienst eines Plugins, auch ohne sie zu nennen: Ohne sie bliebe Gelöschtes beim Plugin stehen
 ALWAYS_SENT = frozenset({"MemberDeactivated", "MemberAnonymized", "ConsentRevoked", "PluginSettingsChanged",
-                         "PluginUninstalled"})
+                         "PluginUninstalled", "ExtensionDeleted"})

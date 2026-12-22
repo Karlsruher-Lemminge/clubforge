@@ -177,6 +177,8 @@ export interface CommandPayloads {
   'ext.action': { record_id: string; action: string };
   /** Formular eines Plugins (`ui.form`), offline; nur Sammlungen mit `sync: true`, Vertrauliches geht nie über die Queue */
   'ext.submit': ExtSubmit;
+  /** Eigenen Datensatz löschen (`sync: true`); schon weg oder unbekannt ist kein Fehler */
+  'ext.delete': { plugin: string; collection: string; id: string };
   /** Anhänge (F-CHAT-03 AK7, F-EVT-10): die Datei ist schon hochgeladen (`file_id`), das Anhängen geht auch offline */
   'attachment.add': { id: string; file_id: string; owner_type: AttachmentOwner; owner_id: string };
   /** Online-only */
@@ -1254,9 +1256,29 @@ export async function extSubmit(db: AbstractPowerSyncDatabase, input: ExtSubmit,
       'INSERT INTO extension_record (id, namespace, type, key, owner_type, owner_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [input.id, input.plugin, input.collection, input.id, input.owner_type, input.owner_id, JSON.stringify(input.data), at, at],
     );
+    // Sofort als eigener erkennbar, auch bevor der Sync ihn bestätigt
+    await tx.execute('INSERT INTO extension_record_own (id, created_at) VALUES (?, ?)', [input.id, at]);
     const command = await enqueue(tx, 'ext.submit', input, input.id);
     if (draft) await writePluginDraft(tx, draft.id, { values: {}, sent: [...(await readPluginDraft(tx, draft.id)).sent, { command, values: draft.values }] });
     return command;
+  });
+}
+
+/**
+ * Eigenen Datensatz eines Plugins löschen, auch offline und auch, wenn sein `ext.submit` noch wartet (die Queue hält die
+ * Reihenfolge). Lehnt der Server die Einsendung dann ab, kommen ihre Eingaben nicht mehr ins Formular zurück.
+ */
+export async function extDelete(db: AbstractPowerSyncDatabase, input: CommandPayloads['ext.delete']): Promise<string> {
+  return db.writeTransaction(async (tx) => {
+    const waiting = await tx.getOptional<{ id: string }>("SELECT id FROM pending_command WHERE name = 'ext.submit' AND target_id = ?", [input.id]);
+    if (waiting)
+      for (const d of await tx.getAll<{ id: string }>('SELECT id FROM draft WHERE instr(body, ?) > 0', [waiting.id])) {
+        const { values, sent } = await readPluginDraft(tx, d.id);
+        await writePluginDraft(tx, d.id, { values, sent: sent.filter((s) => s.command !== waiting.id) });
+      }
+    await tx.execute('DELETE FROM extension_record WHERE id = ?', [input.id]);
+    await tx.execute('DELETE FROM extension_record_own WHERE id = ?', [input.id]);
+    return enqueue(tx, 'ext.delete', input, input.id);
   });
 }
 
