@@ -18,10 +18,10 @@ Gilt für alle Stränge. Entwürfe: [Push, Diagnose, Store](../specs/2026-12-22-
 | F Startseite und Navigation | `feat/startseite` | Startseite, Schritte 1 bis 3 und 5 | – | `startseite` |
 | F4 Termin neben der Liste, Schnellsuche | `feat/schnellsuche`, ab F Schritt 1 | Startseite, Schritt 4 | – | – |
 | W0 Plugin-Verträge | `feat/plugin0` | Plugin § 12 Welle 0 | – | – |
-| 1a Registrierung | `feat/plugin1a` | [Schnittstellen](2026-12-22-plugin-schnittstellen.md) | `0052_plugins` | trägt die Koordination ein |
-| 1d Paket und Brücke | trägt die Koordination ein | Schnittstellen | `0053_plugin_web`, nach `0052` | ebenso |
-| 1c Sammlungen | ebenso | Schnittstellen | `0054_plugin_records`, nach `0053` | ebenso |
-| 1b Blöcke | ebenso | Schnittstellen, vorerst nur `ui.form`, `ui.table` | – | – |
+| 1a Registrierung | `feat/plugin1a` | [Schnittstellen](2026-12-22-plugin-schnittstellen.md) | `0052_plugins` | `plugin1a` |
+| 1d Paket und Brücke | `feat/plugin1d`, ab 1a Schritt 1 | Schnittstellen | `0053_plugin_web`, nach `0052` | `plugin1d` |
+| 1c Sammlungen | `feat/plugin1c`, ab 1d Schritt 1 | Schnittstellen | `0054_plugin_records`, nach `0053` | `plugin1c` |
+| 1b Blöcke | `feat/plugin1b`, ab 1a Schritt 1 und Strang F | Schnittstellen, vorerst nur `ui.form`, `ui.table` | – | – |
 
 Basis ist `feat/0.8`. Dorthin führt nur die Koordination zusammen. Plugin-Welle 1 bis 4 werden nach der Prüfung von W0 geplant, „Layout und
 Stellen“ setzt Strang F voraus. Trainings-Plugin (OpenAthlete, intervals.icu) ist zurückgestellt.
