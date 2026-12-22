@@ -685,18 +685,38 @@ export const Q_PLUGIN_RECORDS = `
   ORDER BY created_at DESC, id DESC`;
 
 /**
- * Eine Zeile, wenn ein Plugin an diesem Besitzer erscheinen darf (?1 Art, ?2 ID, ?3 freigegebene Gruppen als JSON, NULL =
- * alle): nie an privaten Gruppen und Terminen, die lehnt der Server ab. Termine an den ganzen Verein gehen auch bei
- * beschränkten Gruppen, wie `cf_integration_audience_ok`. `event.rudel_ids` enthält nur nicht private Ziele.
+ * Was darf ich mit Datensätzen eines Plugins an diesem Besitzer? Spiegel von `cf_plugin_may`, gemeinsame Fälle in
+ * `server/tests/plugin_records/owners.json`; der Server entscheidet. ?1 Art, ?2 ID, ?3 freigegebene Gruppen als JSON
+ * (NULL = nicht beschränkt), ?4 ich, ?5 Schreibrecht über eine Plugin-Rolle, ?6 ohne Rolle schreibt nur, wer den Besitzer
+ * bearbeiten darf.
+ *
+ * `can_read`: nie an Privatem. `approved`: Die Freigabe erlaubt hier neue Einträge. `can_create`: dazu Mitgliedschaft oder
+ * Bearbeitungsrecht; die Rolle ersetzt nur das, nie die Freigabe. Ein Termin auf dem Gerät ist einer, den ich sehe.
+ * `event.rudel_ids` enthält nur nicht private Ziele.
  */
-export const Q_PLUGIN_OWNER_OK = `
-  SELECT 1 AS ok WHERE ?1 IN ('club', 'member')
-    OR (?1 = 'rudel' AND EXISTS (SELECT 1 FROM rudel WHERE id = ?2 AND visibility <> 'private')
-        AND (?3 IS NULL OR ?2 IN (SELECT value FROM json_each(?3))))
-    OR (?1 IN ('event', 'occurrence') AND EXISTS (
-      SELECT 1 FROM event e WHERE e.id = CASE ?1 WHEN 'event' THEN ?2 ELSE (SELECT event_id FROM occurrence WHERE id = ?2) END
-        AND (e.visibility = 'club' OR (e.visibility = 'rudel' AND EXISTS (
-          SELECT 1 FROM json_each(coalesce(e.rudel_ids, '[]')) j WHERE ?3 IS NULL OR j.value IN (SELECT value FROM json_each(?3)))))))`;
+export const Q_PLUGIN_OWNER = `
+  WITH me AS (SELECT coalesce((SELECT is_club_admin FROM member WHERE id = ?4), 0) AS admin),
+    mine AS (SELECT rudel_id, role FROM rudel_membership WHERE member_id = ?4),
+    grp AS (SELECT id, archived_at, ?3 IS NULL OR id IN (SELECT value FROM json_each(?3)) AS free FROM rudel WHERE visibility <> 'private'),
+    ev AS (
+      SELECT e.id, e.visibility = 'club' AS club, coalesce(e.rudel_ids, '[]') AS rudel_ids, e.created_by, e.responsible_ids,
+             CASE ?1 WHEN 'occurrence' THEN (SELECT responsible_ids FROM occurrence WHERE id = ?2) END AS occ_responsible
+      FROM event e WHERE ?1 IN ('event', 'occurrence') AND e.visibility <> 'private'
+        AND e.id = CASE ?1 WHEN 'event' THEN ?2 ELSE (SELECT event_id FROM occurrence WHERE id = ?2) END),
+    own AS (
+      SELECT 1 AS can_read, ?3 IS NULL AS approved, 1 AS member, 0 AS edit WHERE ?1 = 'club'
+      UNION ALL
+      SELECT 1, ?3 IS NULL OR EXISTS (SELECT 1 FROM grp WHERE free AND (?5 OR id IN (SELECT rudel_id FROM mine))), 1, 0 WHERE ?1 = 'member' AND ?2 = ?4
+      UNION ALL
+      SELECT 1, free AND archived_at IS NULL, id IN (SELECT rudel_id FROM mine), me.admin OR id IN (SELECT rudel_id FROM mine WHERE role = 'admin')
+      FROM grp, me WHERE ?1 = 'rudel' AND id = ?2
+      UNION ALL
+      SELECT 1, club OR ?3 IS NULL OR EXISTS (SELECT 1 FROM json_each(rudel_ids) WHERE value IN (SELECT value FROM json_each(?3))), 1,
+             me.admin OR created_by IS ?4 OR ?4 IN (SELECT value FROM json_each(coalesce(responsible_ids, '[]')))
+             OR ?4 IN (SELECT value FROM json_each(coalesce(occ_responsible, '[]')))
+             OR EXISTS (SELECT 1 FROM ${eventTargets('ev')} t JOIN mine ON mine.rudel_id = t.value WHERE mine.role = 'admin')
+      FROM ev, me WHERE club OR rudel_ids <> '[]')
+  SELECT can_read, approved, approved AND (?5 OR CASE WHEN ?6 THEN edit ELSE member END) AS can_create FROM own`;
 
 /** Personenfeld eines Plugin-Formulars, auch ich selbst; in ?1 steht ein Backslash vor `%`, `_` und Backslash. */
 export const Q_PLUGIN_MEMBERS = `

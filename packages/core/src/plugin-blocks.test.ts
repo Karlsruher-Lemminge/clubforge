@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { extSubmit, savePluginDraft } from './commands';
-import { Q_PLUGIN_OWNER_OK } from './queries';
+import { Q_PLUGIN_OWNER } from './queries';
 import {
   formRecord,
   loadPluginDraft,
@@ -27,7 +27,17 @@ const manifest = (name: string) =>
 const owners = JSON.parse(readFileSync(new URL('../../../server/tests/plugin_records/owners.json', import.meta.url), 'utf8')) as {
   groups: Record<string, string>;
   events: Record<string, { visibility: string; groups: string[] }>;
-  cases: { type: string; owner: string; approved: string[] | null; ok: boolean }[];
+  cases: {
+    type: string;
+    owner: string | null;
+    approved: string[] | null;
+    member_of: string[];
+    write_by_role: boolean;
+    write_needs_edit: boolean;
+    can_edit: boolean;
+    create: boolean;
+    read: boolean;
+  }[];
 };
 const helper = manifest('helferbogen');
 const bogen = helper.collections.bogen;
@@ -265,21 +275,56 @@ describe('Absenden und Entwurf', () => {
 });
 
 describe('Besitzer und Adressen', () => {
-  it('gemeinsame Fälle mit dem Server: private und nicht freigegebene Besitzer', () => {
-    const { all, insert } = testDb();
-    for (const [id, visibility] of Object.entries(owners.groups)) insert('rudel', { id, visibility });
+  type Answer = { can_read: number; approved: number; can_create: number };
+  /** Gerät einer Person „ich“ mit den Gruppen und Terminen der Falldatei */
+  function device(memberOf: string[] = []) {
+    const d = testDb();
+    d.insert('member', { id: 'ich', is_club_admin: 0 });
+    for (const [id, visibility] of Object.entries(owners.groups)) d.insert('rudel', { id, visibility });
     for (const [id, e] of Object.entries(owners.events)) {
       // Wie im Sync: private Ziele stehen nur in `event_rudel`
-      insert('event', { id, visibility: e.visibility, rudel_ids: JSON.stringify(e.groups.filter((g) => owners.groups[g] !== 'private')) });
-      insert('occurrence', { id: `o-${id}`, event_id: id });
-      for (const g of e.groups) insert('event_rudel', { id: `${id}/${g}`, event_id: id, rudel_id: g });
+      d.insert('event', { id, visibility: e.visibility, rudel_ids: JSON.stringify(e.groups.filter((g) => owners.groups[g] !== 'private')) });
+      d.insert('occurrence', { id: `o-${id}`, event_id: id });
+      for (const g of e.groups) d.insert('event_rudel', { id: `${id}/${g}`, event_id: id, rudel_id: g });
     }
+    for (const g of memberOf) d.insert('rudel_membership', { id: g, rudel_id: g, member_id: 'ich', role: 'member' });
+    const ask = (type: string, owner: string | null, approved: string[] | null = null, byRole = false, needsEdit = false) =>
+      d.all<Answer>(Q_PLUGIN_OWNER, [type, owner, approved && JSON.stringify(approved), 'ich', Number(byRole), Number(needsEdit)])[0];
+    return { ...d, ask };
+  }
+
+  it('gemeinsame Fälle mit dem Server: Formular und Tabelle je Besitzer', () => {
     for (const c of owners.cases) {
+      const { db, ask } = device(c.member_of);
       const id = c.type === 'occurrence' ? `o-${c.owner}` : c.owner;
-      expect(all(Q_PLUGIN_OWNER_OK, [c.type, id, c.approved && JSON.stringify(c.approved)]).length === 1, JSON.stringify(c)).toBe(c.ok);
+      if (c.can_edit) {
+        if (c.type === 'rudel') void db.execute("UPDATE rudel_membership SET role = 'admin' WHERE rudel_id = ?", [id]);
+        else void db.execute(`UPDATE ${c.type} SET responsible_ids = '["ich"]' WHERE id = ?`, [id]);
+      }
+      const r = ask(c.type, id, c.approved, c.write_by_role, c.write_needs_edit);
+      expect({ create: !!r?.can_create, read: !!r?.can_read }, JSON.stringify(c)).toEqual({ create: c.create, read: c.read });
     }
-    expect(all(Q_PLUGIN_OWNER_OK, ['rudel', 'fehlt', null])).toEqual([]);
-    expect(all(Q_PLUGIN_OWNER_OK, ['occurrence', 'fehlt', null])).toEqual([]);
+  });
+
+  it('Unbekanntes, fremde Personen und Archiviertes', () => {
+    const { db, ask } = device(['offen']);
+    expect([ask('rudel', 'fehlt'), ask('occurrence', 'fehlt'), ask('member', 'andere')]).toEqual([undefined, undefined, undefined]);
+    void db.execute("UPDATE rudel SET archived_at = '2026-01-01' WHERE id = 'offen'");
+    expect(ask('rudel', 'offen')).toMatchObject({ can_read: 1, can_create: 0 });
+  });
+
+  it('bearbeiten dürfen auch Vereins-Admins, Anlegende und Admins einer Zielgruppe', () => {
+    const may = (d: ReturnType<typeof device>, type = 'event', id = 'gruppe') => !!d.ask(type, id, null, false, true)?.can_create;
+    const d = device(['offen']);
+    expect(may(d)).toBe(false);
+    void d.db.execute("UPDATE event SET created_by = 'ich' WHERE id = 'gruppe'");
+    expect(may(d)).toBe(true);
+    const g = device(['offen', 'geheim']);
+    void g.db.execute("UPDATE rudel_membership SET role = 'admin' WHERE rudel_id = 'geheim'");
+    expect([may(g), may(g, 'occurrence', 'o-gemischt')]).toEqual([false, true]);
+    const a = device();
+    void a.db.execute("UPDATE member SET is_club_admin = 1 WHERE id = 'ich'");
+    expect([may(a), may(a, 'rudel', 'offen')]).toEqual([true, true]);
   });
 
   it('fragt immer mit Mitglieds-IDs', () => {
