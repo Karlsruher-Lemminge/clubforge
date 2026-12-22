@@ -33,6 +33,9 @@
     "actNewsCreate": "Write news on your behalf",
     "actNewsPublish": "Publish news on your behalf"
   },
+  "ask": {
+    "from": "Question from the plugin “{name}” by {publisher}"
+  },
   "consent": {
     "title": "{name} would like to know who you are",
     "intro": "The plugin learns:",

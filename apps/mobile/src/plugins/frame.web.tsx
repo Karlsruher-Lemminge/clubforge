@@ -16,12 +16,15 @@ import { pluginApi } from './data';
 import { ConsentDialog, ExternalDialog } from './dialogs';
 import type { PluginFrameProps } from './types';
 
-type Open =
+/** `id` je Frage: Ein neuer Dialog wartet wieder, auch wenn er den alten nahtlos ablöst */
+type Open = { id: number } & (
   | { kind: 'consent'; ask: ConsentAsk; answer: (extra: string[] | null) => void }
-  | { kind: 'external'; url: string; answer: (opened: boolean) => void };
+  | { kind: 'external'; url: string; answer: (opened: boolean) => void }
+);
 type Toast = { text: string; kind: 'info' | 'success' | 'error' };
 
 const TOAST_MS = 6000;
+const ENDED = { left: 'plugins.page.left', outdated: 'plugins.page.outdated' } as const;
 
 export function PluginFrame({ plugin, page, name, title, target }: PluginFrameProps) {
   const t = useTheme();
@@ -51,14 +54,15 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
   first.current = context;
 
   useEffect(() => {
+    let asked = 0;
     const ui: HostUi = {
       consent: (ask, signal) =>
         new Promise((resolve) => {
           const answer = (extra: string[] | null) => (setOpen(null), resolve(extra));
           signal.addEventListener('abort', () => answer(null), { once: true });
-          setOpen({ kind: 'consent', ask, answer });
+          setOpen({ id: ++asked, kind: 'consent', ask, answer });
         }),
-      openExternal: (url) => new Promise((resolve) => setOpen({ kind: 'external', url, answer: (ok) => (setOpen(null), resolve(ok)) })),
+      openExternal: (url) => new Promise((resolve) => setOpen({ id: ++asked, kind: 'external', url, answer: (ok) => (setOpen(null), resolve(ok)) })),
       toast: (text, kind) => setToast({ text, kind }),
       resize: () => {}, // die Seite füllt den Platz und scrollt selbst
       navigate: (path) => router.push(path as never),
@@ -96,11 +100,12 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const asking = { name, publisher: plugin.publisher };
   return (
     <View style={{ flex: 1 }}>
       {ended ? (
         <EmptyState testID="plugin-ended" action={{ label: tr('plugins.page.reload'), testID: 'plugin-reload', onPress: () => (setEnded(null), setRun((n) => n + 1)) }}>
-          {tr(ended === 'left' ? 'plugins.page.left' : 'plugins.page.outdated')}
+          {tr(ENDED[ended])}
         </EmptyState>
       ) : null}
       <View ref={box} testID="plugin-frame" style={{ flex: 1, display: ended ? 'none' : 'flex', backgroundColor: t.bg }} />
@@ -115,8 +120,8 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
           <Text style={{ fontSize: FS.md, color: toast.kind === 'error' ? t.danger : t.text }}>{tr('plugins.page.toast', { name, text: toast.text })}</Text>
         </Pressable>
       ) : null}
-      {open?.kind === 'consent' ? <ConsentDialog name={name} ask={open.ask} onAnswer={open.answer} /> : null}
-      {open?.kind === 'external' ? <ExternalDialog name={name} url={open.url} onAnswer={open.answer} /> : null}
+      {open?.kind === 'consent' ? <ConsentDialog key={open.id} plugin={asking} ask={open.ask} onAnswer={open.answer} /> : null}
+      {open?.kind === 'external' ? <ExternalDialog key={open.id} plugin={asking} url={open.url} onAnswer={open.answer} /> : null}
     </View>
   );
 }

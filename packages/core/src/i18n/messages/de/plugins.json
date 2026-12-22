@@ -33,6 +33,9 @@
     "actNewsCreate": "In deinem Namen Neuigkeiten schreiben",
     "actNewsPublish": "In deinem Namen Neuigkeiten veröffentlichen"
   },
+  "ask": {
+    "from": "Frage des Plugins „{name}“ von {publisher}"
+  },
   "consent": {
     "title": "{name} möchte wissen, wer du bist",
     "intro": "Das Plugin erfährt:",
