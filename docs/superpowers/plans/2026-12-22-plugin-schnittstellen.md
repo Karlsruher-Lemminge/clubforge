@@ -236,6 +236,7 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
 
 - `approve` nimmt zusätzlich `version` (die angesehene Fassung; wartet inzwischen eine andere: `409 version_changed`). `roles` hat die Form
   `{"<rolle>": {"club_roles": [uuid], "member_ids": [uuid]}}`. Fehlen `roles` oder `group_ids`, bleibt der bisherige Stand.
+- Ein Token stellen nur `approve` und `/token` aus, weil nur sie es zeigen. `PATCH`, Zurückdrehen und Update ersetzen ein abgelaufenes nicht.
 - `POST /{slug}/token` und `/webhook-secret` antworten `409 no_service`, wenn das Plugin keinen Dienst hat; vor der ersten Freigabe antwortet alles außer `approve` und `DELETE` mit `409 not_approved`.
 - Name schon an ein Dienstkonto vergeben oder noch mit Daten belegt: `409 namespace_taken`. `min_clubforge` neuer als der Server: `422 clubforge_too_old`.
 

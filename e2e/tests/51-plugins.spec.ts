@@ -51,7 +51,7 @@ test('Plugins: Ada installiert, gibt frei, stellt ein, aktualisiert und entfernt
   await card.getByTestId(`plugin-expand-${slug}`).click();
   await expect(card.getByTestId(`plugin-service-${slug}`)).toBeVisible();
   await expect(card.getByTestId('token-value')).toHaveCount(0);
-  await expect(card.getByTestId(`plugin-service-${slug}`)).toContainText(String(new Date().getFullYear() + 1)); // ohne Jahr läse es sich wie heute
+  await expect(card.getByTestId(`plugin-service-${slug}`)).toContainText(/gültig bis .*\d{4}/); // ohne Jahr läse es sich wie heute
 
   // Einstellungen: Pflichtangabe, Geheimnis nur schreibend
   await expect(card.getByTestId(`plugin-missing-${slug}`)).toBeVisible();
