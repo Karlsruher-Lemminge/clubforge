@@ -8,12 +8,13 @@
 import hashlib
 import json
 import logging
+import re
 import secrets
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 import jwt
@@ -55,18 +56,30 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+PLATFORMS = frozenset({"ios", "android", "macos", "windows", "linux", "web"})
+_VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}(-[0-9A-Za-z.]{1,20})?")
+
+
+def client_info(app_version: Any = None, platform: Any = None, os_major: Any = None) -> dict:
+    """Angaben der App zu Version, Plattform und Hauptversion des Betriebssystems (Entwurf Diagnose § 3.1). Was nicht
+    passt, zählt als nicht angegeben: Eine Anmeldung oder ein Refresh darf daran nie scheitern."""
+    return {"app_version": app_version if isinstance(app_version, str) and _VERSION.fullmatch(app_version) else None,
+            "platform": platform if isinstance(platform, str) and platform in PLATFORMS else None,
+            "os_major": os_major if type(os_major) is int and 0 < os_major < 1000 else None}
+
+
 def create_session(member_id: UUID, kind: str, device: str | None = None, platform: str | None = None,
-                   app_version: str | None = None) -> tuple[UUID, str]:
+                   app_version: str | None = None, os_major: int | None = None) -> tuple[UUID, str]:
     sid = uuid7()
     token = secrets.token_urlsafe(32)
     now = datetime.now(UTC)
     with tx() as conn:
         conn.execute(
             text("""INSERT INTO session (id, member_id, kind, token_hash, device_name, platform, app_version,
-                                         expires_at, max_expires_at)
-                    VALUES (:id, :m, :k, :h, :d, :p, :v, :exp, :max)"""),
+                                         os_major, expires_at, max_expires_at)
+                    VALUES (:id, :m, :k, :h, :d, :p, :v, :os, :exp, :max)"""),
             {"id": sid, "m": member_id, "k": kind, "h": _hash(token), "d": device, "p": platform,
-             "v": app_version, "exp": now + timedelta(days=settings.session_idle_days),
+             "v": app_version, "os": os_major, "exp": now + timedelta(days=settings.session_idle_days),
              "max": now + timedelta(days=settings.session_max_days)},
         )
         # erste Anmeldung festhalten (Migration 0047): erst danach sehen andere die Person, wenn der Verein das will
@@ -80,9 +93,10 @@ class Principal:
     session_id: UUID
 
 
-def _load_session(raw: str, rotate: bool) -> tuple[Principal, str | None]:
+def _load_session(raw: str, rotate: bool, client: dict | None = None) -> tuple[Principal, str | None]:
     """Prüft ein Sitzungstoken `<sid>.<secret>`. Mit rotate wird ein neues Secret ausgegeben;
-    ein bereits verbrauchtes Secret beendet die Sitzung (Erkennung gestohlener Refresh-Tokens)."""
+    ein bereits verbrauchtes Secret beendet die Sitzung (Erkennung gestohlener Refresh-Tokens). `client` (client_info)
+    aktualisiert Version und Plattform in derselben Anweisung; fehlt eine Angabe, bleibt der alte Wert."""
     try:
         sid_s, secret = raw.split(".", 1)
         sid = UUID(sid_s)
@@ -121,15 +135,18 @@ def _load_session(raw: str, rotate: bool) -> tuple[Principal, str | None]:
             fail = Problem(401, "session_revoked", revoke_reason)
         if fail is None:
             new_raw = None
-            params = {"id": sid, "exp": min(now + timedelta(days=settings.session_idle_days), s.max_expires_at)}
+            seen = """app_version = coalesce(:app_version, app_version), platform = coalesce(:platform, platform),
+                      os_major = coalesce(:os_major, os_major)"""
+            params = {**(client or client_info()), "id": sid,
+                      "exp": min(now + timedelta(days=settings.session_idle_days), s.max_expires_at)}
             if rotate:
                 new_secret = secrets.token_urlsafe(32)
-                conn.execute(text("""UPDATE session SET prev_token_hash = token_hash, token_hash = :h,
-                                     last_used_at = now(), expires_at = :exp WHERE id = :id"""),
+                conn.execute(text(f"""UPDATE session SET prev_token_hash = token_hash, token_hash = :h, {seen},
+                                      last_used_at = now(), expires_at = :exp WHERE id = :id"""),
                              {**params, "h": _hash(new_secret)})
                 new_raw = f"{sid}.{new_secret}"
             else:
-                conn.execute(text("UPDATE session SET last_used_at = now(), expires_at = :exp WHERE id = :id"),
+                conn.execute(text(f"UPDATE session SET {seen}, last_used_at = now(), expires_at = :exp WHERE id = :id"),
                              params)
             principal = Principal(s.member_id, sid)
     if fail is not None:
@@ -216,12 +233,17 @@ class TokenOut(BaseModel):
 
 
 @router.get("/token")
-def token(request: Request, authorization: Annotated[str | None, Header()] = None) -> TokenOut:
+def token(request: Request, authorization: Annotated[str | None, Header()] = None,
+          x_cf_app_version: Annotated[str | None, Header()] = None) -> TokenOut:
     """Access-Token für die Web-App, nur über das Sitzungs-Cookie. Mit einem Bearer-Token ließe sich sonst aus einem
-    abgegriffenen Access-Token eine endlose Kette neuer machen (die App erneuert über /refresh)."""
+    abgegriffenen Access-Token eine endlose Kette neuer machen (die App erneuert über /refresh). Die Web-App nennt dabei
+    ihre Version, wie die Apps beim Refresh."""
     if authorization and authorization.lower().startswith("bearer "):
         raise Problem(403, "cookie_required", "Neue Zugangstoken gibt es nur mit der Sitzung im Browser")
-    p = current(request, authorization=None, x_cf_csrf=None)
+    raw = request.cookies.get(SESSION_COOKIE)
+    if not raw:
+        raise Problem(401, "unauthenticated")
+    p, _ = _load_session(raw, rotate=False, client=client_info(x_cf_app_version, "web"))
     t, exp = issue_access_token(p)
     return TokenOut(token=t, expires_at=exp, member_id=str(p.member_id), endpoint=settings.sync_url)
 
@@ -232,11 +254,16 @@ class NativeSessionOut(TokenOut):
 
 class RefreshIn(BaseModel):
     refresh_token: str
+    # ohne Typprüfung: Unpassendes verwirft client_info, statt die Person mit 422 auszusperren
+    app_version: Any = None
+    platform: Any = None
+    os_major: Any = None
 
 
 @router.post("/refresh")
 def refresh(body: RefreshIn) -> NativeSessionOut:
-    p, new_raw = _load_session(body.refresh_token, rotate=True)
+    p, new_raw = _load_session(body.refresh_token, rotate=True,
+                               client=client_info(body.app_version, body.platform, body.os_major))
     assert new_raw is not None
     t, exp = issue_access_token(p)
     return NativeSessionOut(token=t, expires_at=exp, member_id=str(p.member_id), endpoint=settings.sync_url,

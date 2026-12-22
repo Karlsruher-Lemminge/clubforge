@@ -126,6 +126,8 @@
   "a_member": "Ein Mitglied",
   "deletion_body": "{name} bittet darum, Konto und Daten zu löschen",
   "deletion_messages": " – auch die Inhalte der eigenen Nachrichten.",
+  "problem_report": "Fehlerbericht",
+  "problem_report_body": "{name} hat einen Fehler gemeldet (Kennung {ref}).",
   "export_ready": "Datenexport bereit",
   "export_body": "Dein Export liegt 48 Stunden zum Herunterladen bereit.",
   "reminder": "Erinnerung: {title}",

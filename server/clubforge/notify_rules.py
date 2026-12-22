@@ -115,6 +115,9 @@ RULES: list[Rule] = [
     # ---- Datenschutz (SPEC.md § 10, SPEC-v2 § 3.7)
     Rule("deletion_request", "Löschanfrage {member.a.gen} (Vereins-Admins)", "Verein", ("DeletionRequested",),
          mail=True, bell=True, recipients=r.deletion_request),
+    # Fehler melden (Diagnose § 3.3): Inhalt nur in der Verwaltung, die Glocke nennt Person und Kennung
+    Rule("problem_report", "Fehlerbericht {member.a.gen} (Vereins-Admins)", "Verein", ("ProblemReported",),
+         bell=True, recipients=r.problem_report),
     Rule("data_export_ready", "Datenexport bereit", "Verein", ("DataExportReady",), bell=True,
          recipients=r.data_export_ready),
 ]
