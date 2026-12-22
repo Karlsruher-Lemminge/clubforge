@@ -750,8 +750,9 @@ def test_auf_fremden_geraeten_steht_nicht_wer_es_war(client, slug, plugin):  # n
     _, own = sync_until(POWERSYNC, token_for(MIA), lambda r, _: str(rid) in r.get("extension_record_own", set()))
     assert set(own["extension_record_own"][str(rid)]) <= {"id"}
     assert delete_command(client, MIA, slug, rid).json()["result"]["deleted"] is True
-    sync_until(POWERSYNC, token_for(MIA), lambda r, _: str(rid) not in r.get("extension_record_own", set())
-               and str(rid) not in r.get("extension_record", set()))
+    left, _ = sync_until(POWERSYNC, token_for(MIA), lambda r, _: str(rid) not in r.get("extension_record_own", set())
+                         and str(rid) not in r.get("extension_record", set()))
+    assert str(rid) not in left.get("extension_record_own", set()) | left.get("extension_record", set())
 
 
 # ---------------------------------------------------------------- Lebenszyklus
