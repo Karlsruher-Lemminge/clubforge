@@ -41,6 +41,7 @@ Prüfung hat eine Gegenprobe ohne Schutz.
 | Cookie, `localStorage`, IndexedDB, Cache, Elternfenster, Service Worker anmelden | unerreichbar in allen drei, mit der Kopfzeile allein, dem Attribut allein und beiden |
 | API mit Sitzung | **lesbar in keinem.** Anfragen sperrt erst die Kopfzeile, das Attribut allein nicht. Über eine Umleitung des eigenen Dienstes kommt trotzdem eine an, **in WebKit mit dem Sitzungs-Cookie**; die Antwort bleibt unlesbar |
 | Umleitung (3xx) des eigenen Dienstes | die CSP prüft danach auf demselben Host den Pfad nicht mehr: Nachbardienst lesbar, API erreichbar. Fremde Hosts bleiben gesperrt. Caddy **muss** 3xx von Diensten sperren |
+| Umleitung eines **freigegebenen fremden Hosts** zurück auf die App | erreicht Nachbardienst und API in allen drei, hier ohne Cookie. Caddy sieht das nicht; die API darf die Sitzung aus fremdem Zusammenhang nicht annehmen, jeder Dienst muss sein Token verlangen |
 | Kodierte Pfade (`/plugins/a/1.0.0/..%2f..%2fandere/api/x`) und `//` | bestehen die CSP in allen drei. Caddy **muss** sie vor der Zuordnung mit 400 abweisen |
 | Entzogener `connect_host` bei gleicher Fassung | gilt beim nächsten Laden, weil `no-cache` mit einem ETag über Inhalt **und** Kopfzeilen kommt |
 | `'self'` als Quelle | **taugt nicht:** WebKit lädt damit nichts; Chromium und Firefox erlauben damit auch `/api/…` und `/plugins/<andere>/api/…` |
@@ -78,7 +79,7 @@ Der Desktop bleibt deshalb in Version 1 beim System-Browser.
 |---|---|---|
 | § 8 „kleine Werte zusammengefasst“ | Werte aus weniger als fünf Personen **fehlen**, auch in größeren Summen; nur ganze, abgeschlossene Zeiträume, Quoten in Zehnerstufen | aus Summen und Differenzen ließen sie sich sonst ausrechnen |
 | § 8 Verlauf je Person vollständig | ohne Termine mit eingeschränkter Teilnehmerliste; ihre Anzahl wird genannt | sonst umginge die Statistik die Einschränkung |
-| § 6.2 und § 8 frei kombinierbar | `stats:pseudonymous` nie zusammen mit `commitments:read` oder `act:commitment.set` | Zeitpunkt und Muster der Zusagen verbinden die beiden Kennungen |
+| § 6.2 und § 8 frei kombinierbar | `stats:pseudonymous` nie zusammen mit `commitments:read` oder `act:commitment.set` | Zeitpunkt und Muster der Zusagen verbinden die beiden Kennungen. Gilt auch gegen früher erteilte Rechte |
 | § 3.2 Zustimmung bei neuen Rechten | bei jeder Ausweitung | auch Lesekreise, Hosts und Identität geben mehr preis |
 | § 6.1 Personen und Rollen benachrichtigen als ein Recht | `notify:roles` getrennt, auch ohne Identität | ein anonymer Kummerkasten erreichte sonst niemanden |
 | § 7.2 ohne Statistik-Methode | `stats.series`, `stats.commitments` | die Trainingsstatistik hat keinen Dienst und käme sonst nicht an ihre Daten |

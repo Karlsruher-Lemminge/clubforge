@@ -13,7 +13,7 @@ der Server für die Stellen liefert (`GET /api/v1/plugins`), nicht, wo die App e
 | Vertrag | Ort | Benutzen |
 |---|---|---|
 | Manifest | `clubforge/plugins/manifest.py` | `parse_manifest(raw: bytes) -> Manifest`, wirft `ManifestError(issues)`; `Manifest.has_package`, `SLOTS`, `RESERVED_IDS`, `FILENAME` |
-| Ausweitung, wirksame Rechte | `clubforge/plugins/changes.py` | `widened(old, new) -> list[str]`, `effective_scopes(granted, active)`, `effective_hosts(confirmed, active)` |
+| Ausweitung, wirksame Rechte | `clubforge/plugins/changes.py` | `widened(old, new) -> list[str]`, `conflicts(ever_granted, wanted) -> list[str]`, `effective_scopes(granted, active)`, `effective_hosts(confirmed, active)` |
 | Rechte, Webhook-Rechte | `clubforge/plugins/scopes.py` | `SCOPES`, `get(key)`, `ACT_COMMANDS`, `WEBHOOKS`, `ALWAYS_SENT` |
 | Schema der Sammlungen | `clubforge/plugins/record_schema.py` | `check_schema(schema)`, `validate(schema, value, max_bytes) -> list[Issue]`, `SYNC_BYTES`, `ONLINE_BYTES` |
 | Kopfzeilen der Pakete | `clubforge/plugins/headers.py`, `headers.v1.json` | `package_headers(app_origin, sync_origin, plugin_id, version, own_service=, connect_hosts=) -> dict`, `etag(content, headers)`, `own_hosts(*origins)` |
@@ -66,7 +66,7 @@ Eintrag in `API_MAY_EXECUTE`, wenn die API sie ruft. Keine der neuen Tabellen ko
 service_namespace  namespace text PK, account_id uuid NULL → service_account ON DELETE SET NULL (nur indiziert), created_at
 plugin             id uuid PK, slug text UNIQUE → service_namespace, account_id uuid UNIQUE → service_account,
                    status text ('enabled','disabled','removing'), active_version uuid NULL → plugin_version,
-                   pending_version uuid NULL → plugin_version, scopes text[] (erteilt), connect_hosts text[] (bestätigt),
+                   pending_version uuid NULL → plugin_version, scopes text[] (erteilt), scopes_ever text[] (je erteilt, wächst nur), connect_hosts text[] (bestätigt),
                    service_url text NULL, installed_by uuid NULL → member, created_at, updated_at
 plugin_version     id uuid PK, plugin_id → plugin ON DELETE CASCADE, version text, manifest jsonb, sha256 text,
                    uploaded_by uuid NULL → member, created_at, UNIQUE (plugin_id, version)
@@ -87,6 +87,8 @@ plugin_subject     plugin_id, member_id → member, subject uuid UNIQUE (zufäll
   heißt es `<slug>`, sonst `<slug>-2` und so weiter. Angezeigt wird überall `Plugin.name`, nie der Kontoname.
 - **Wirksame Rechte:** `plugin.scopes` und `plugin.connect_hosts` sind das Erteilte. Jede Prüfung nimmt `effective_scopes`/`effective_hosts` mit dem Manifest der
   aktiven Fassung. `service_account.scopes` trägt deshalb das Wirksame und wird beim Aktivieren und Zurückrollen in derselben Transaktion neu geschrieben.
+- **Ausschluss über Fassungen hinweg:** `approve` und `PATCH` prüfen `conflicts(scopes_ever, neue Rechte)` und antworten mit `409 scope_conflict`. Sonst sammelte eine Fassung
+  Zusagen je Person und die nächste holte den Verlauf dazu. Entfernen und neu installieren umgeht das; dafür gilt dieselbe Warnung wie bei zwei Plugins.
 - **Update und Zurückrollen:** Ist `widened(aktiv, neu)` nicht leer oder ein Pflichtrecht nicht erteilt, bleibt die Fassung `pending_version` mit `state = review`;
   die aktive läuft weiter. Beim Zurückrollen gilt dasselbe. Dieselbe Versionsnummer mit anderem Inhalt: `409 version_exists`. Nach dem Entfernen
   darf dieselbe Nummer wiederkommen; vor alten Dateien schützt dann `no-cache`.
@@ -228,7 +230,7 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 
 | Endpunkt | Brücke | Strang |
 |---|---|---|
-| `GET ""` | – | 1a: je Plugin `slug, version, name, identity, scopes, pages, blocks, slots, consent`; `slots` schon nach `visible_to` gefiltert |
+| `GET ""` | – | 1a: je Plugin `slug, version, name, identity, scopes, pages, blocks, slots, consent, settings` (nur die mit `page: true`); `slots` schon nach `visible_to` gefiltert |
 | `POST /{slug}/token` | `identity.token` | 1d; ohne Zustimmung `403 consent_required` |
 | `GET, PUT, DELETE /{slug}/consent` | – | 1d |
 | `POST /{slug}/open` | – | 1d legt den Einmal-Code an, 2c benutzt ihn: `{page, target?}` → `{url}` mit `#<code>`. Bei `identity: none` `409 identity_none`, ohne eine Zeile zu schreiben |
@@ -296,6 +298,9 @@ werden `rejected` mit `details.problem`.
 - `OccurrenceChanged` kommt auch, wenn die Teilnehmerliste eines Termins nachträglich eingeschränkt oder wieder geöffnet wird (2a).
 - **`ConsentRevoked`** sagt, was entfällt: `kind` `identity` oder `act`, `scope` das Recht; beide `null` heißt, die Person hat alles entzogen. Nur dann und bei
   `kind = identity` ohne `scope` löscht der Dienst die Person, bei `act` hört er nur auf zu handeln.
+- **Sitzung der App nie aus einem Rahmen:** Auch ein freigegebener fremder Host kann auf `/api/…` und auf Nachbardienste zurückleiten, dagegen hilft keine Regel für Dienste. `auth.py`
+  nimmt das Sitzungs-Cookie deshalb nicht an, wenn `Origin: null` oder `Sec-Fetch-Site: cross-site` kommt, außer bei `Sec-Fetch-Mode: navigate` (Rückleitungen der Anmeldung). Jeder
+  Dienst verlangt das Plugin-Token; ohne Token ist er öffentlich, wie im ganzen Internet.
 - **Wartende Webhooks** werden vor jedem Senden neu geprüft, auch bei Wiederholungen: Die Nutzdaten entstehen beim Anlegen, danach kann die Liste eingeschränkt, eine Gruppe
   privat oder die Zustimmung entzogen sein. Trägt die Zustellung `person`, baut `_process` die Nutzdaten neu und verwirft sie (`cancelled`, `no_longer_allowed`), wenn nichts
   mehr herauskommt.
@@ -359,7 +364,7 @@ Webhooks melden nur Änderungen. Wer später installiert oder eine Zustellung ve
 | Gruppen | nur Personen, die **jetzt** in einer freigegebenen, nicht privaten Gruppe sind, auch bei Terminen an den Verein. Ohne Freigabe leer |
 | Eingeschränkte Teilnehmerliste | `participants_visibility = 'responsible'`: keine Zeile, der Termin steht nur in `restricted`. Zahlen gibt es weiter über `events:read` |
 | Personen | nur `listed` und nicht App-gesperrt |
-| Zustimmung | nur mit gültiger Hintergrund-Zustimmung: `consent.granted(…, "commitments:read", background=True)`. Nach dem Widerruf fehlt die Person sofort |
+| Zustimmung | nur mit gültiger Hintergrund-Zustimmung (`plugin_consent` mit `kind = identity`, `scope = commitments:read`, `background`). Die Person erteilt sie im Zustimmungsdialog beim ersten Öffnen oder unter **Profil › Plugins**, wo auch Plugins ohne eigene Seite stehen (1d). Prüfung: `consent.granted(…, "commitments:read", background=True)`. Nach dem Widerruf fehlt die Person sofort |
 | Vollständig | Jeder Abruf **ersetzt** beim Dienst den ganzen Stand seines Zeitraums. Wer die Gruppe verlässt, gesperrt wird oder widerruft, fehlt ohne eigenes Ereignis |
 | Protokoll | Audit-Eintrag je Abruf (`integration.commitments.read`), höchstens einer je Stunde und Konto |
 
@@ -473,12 +478,15 @@ Jede Zeile braucht den genannten Test; ohne ihn ist der Strang nicht fertig.
 |---|---|---|
 | 1a | `review` bei jeder Ausweitung, wirksam ist nur „erteilt und im aktiven Manifest“ | Update `identity: none` → `required` ohne neue Rechte bleibt `review`; nach Zurückrollen liefert das Dienstkonto `403 missing_scope` |
 | 1a | Token und Geheimnis wechseln, Webhook wieder einschalten, `PATCH` für Rechte, Hosts, `service_url` | altes Token gilt nach 24 Stunden nicht mehr; ab 30 Tagen vor Ablauf steht es in der Verwaltung und als Glocke bei Vereins-Admins |
+| 1a | Ausschluss gegen `scopes_ever` | Fassung 1 mit `commitments:read`, Fassung 2 mit `stats:pseudonymous` → `409 scope_conflict` |
 | 1a | `connect_hosts` mit App- oder Sync-Host ablehnen | `approve` → 422 |
 | 1a | Kontoname vergeben | zwei Plugins gleichen Namens lassen sich installieren |
 | 1a, 1d | Neuinstallation derselben Version | die neue Datei kommt, nicht die alte |
 | 1b | `AdminPage` prüft auf Vereins-Admin (`ui/admin.tsx`). Seiten an `admin.page` laufen unter `/erweiterung/…` und zeigen sich nach `visible_to`; ihr Eintrag braucht einen Ort, den Vorstand und Kasse erreichen | eine Person mit Rolle, aber ohne Vereins-Admin, öffnet die Seite |
 | 1d | `no-cache` mit ETag | Host entziehen → 200 mit neuer CSP statt 304 |
 | 1d | kodierte Pfade und `//` in **beiden** Caddyfiles | `curl --path-as-is` je Zeichen aus § 4 → 400; der Sandbox-Test zeigt, dass die CSP sie durchlässt |
+| 1d | Sitzungs-Cookie aus fremdem Zusammenhang ablehnen (`auth.py`) | GET mit gültigem Cookie und `Origin: null` bzw. `Sec-Fetch-Site: cross-site` → 401; Rückleitung der Anmeldung geht weiter |
+| 1d | Zustimmung zu `commitments:read` unter **Profil › Plugins**, auch ohne Seite | Plugin nur mit Dienst: Person stimmt zu, danach liefert `consent.granted` wahr |
 | 1d | Handler von `identity.token` ruft `ui.dialog()` erst vor der Zustimmung | drei Aufrufe zugleich → ein Dialog, drei gleiche Tokens |
 | 1d | ohne Identität keine Zeile mit `member_id` | Zeilen aller Tabellen mit `member_id` vor und nach Öffnen vergleichen |
 | 1d | `context.target` aus `?ziel=`, `context.settings` nur mit `page: true` | Geheimnis und nicht freigegebene Einstellung kommen nie an |
