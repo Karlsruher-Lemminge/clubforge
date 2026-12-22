@@ -54,6 +54,13 @@ def granted(conn: Connection, plugin: UUID, member: UUID, scope: str, *, backgro
                              {"p": plugin, "m": member, "s": scope, "b": background}).scalar())
 
 
+def valid(conn: Connection, plugin: UUID) -> list[str]:
+    """Gültige Zustimmungen der handelnden Person, für die Anzeige."""
+    return list(conn.execute(text("""SELECT scope FROM plugin_consent WHERE plugin_id = :p AND member_id = cf_member()
+                                     AND (expires_at IS NULL OR expires_at > now()) ORDER BY kind DESC, scope"""),
+                             {"p": plugin}).scalars())
+
+
 def missing(conn: Connection, plugin: Plugin, member: UUID) -> list[str]:
     return [s for s in required(plugin) if not granted(conn, plugin.id, member, s)]
 

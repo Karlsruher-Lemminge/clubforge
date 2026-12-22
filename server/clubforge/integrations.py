@@ -490,6 +490,46 @@ class NotifyIn(BaseModel):
         return self
 
 
+@api.get("/groups", summary="Nicht private Gruppen (groups:read)")
+def groups(i: CurrentIntegration) -> dict:
+    i.need("groups:read")
+    with itx(i) as conn:
+        rows = conn.execute(text("SELECT id, name FROM cf_integration_groups()")).all()
+    return {"groups": [{"id": str(r.id), "name": r.name} for r in rows]}
+
+
+@api.get("/plugin", summary="Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen")
+def own_plugin(i: CurrentIntegration) -> dict:
+    """Nur für das Dienstkonto eines Plugins. Enthält die geheimen Einstellungen im Klartext; Personen stehen als
+    Kennung da, bei `identity: none` gar nicht."""
+    from .plugins import registry
+    from .plugins.admin import fernet  # plugins.admin importiert dieses Modul
+
+    with itx(i) as conn:
+        p = registry.by_account(conn, i.account_id)
+        if p is None:
+            raise Problem(404, "plugin_not_found", "Dieses Dienstkonto gehört zu keinem Plugin")
+        own = conn.execute(text("SELECT cf_plugin_service(:t)"), {"t": i.token_id}).scalar_one()
+        named = p.manifest.identity != "none"
+        ids = {m: str(registry.subject(conn, p.id, UUID(m)))
+               for m in sorted({r["member_id"] for r in own["roles"]})} if named else {}
+        roles = [{"role": role} | ({"persons": sorted(ids[r["member_id"]] for r in own["roles"] if r["role"] == role)}
+                                   if named else {})
+                 for role in ["club_admin", *(r.id for r in p.manifest.roles)]]
+        stored = {s["key"]: s for s in own["settings"]}
+        values = {}
+        for s in p.manifest.settings:
+            v = stored.get(s.key)
+            if v is None or (v["secret_enc"] is not None) != (s.type == "secret"):
+                values[s.key] = None
+            else:
+                values[s.key] = v["value"] if s.type != "secret" else \
+                    fernet().decrypt(v["secret_enc"].encode()).decode()
+    return {"slug": p.slug, "version": p.version, "identity": p.manifest.identity, "scopes": sorted(p.scopes),
+            "roles": roles, "settings": values, "groups": own["groups"],
+            "token_expires_at": _iso(datetime.fromisoformat(own["token_expires_at"]))}
+
+
 @api.post("/notify", summary="Benachrichtigung an Mitglieder (notify:send)", status_code=202,
           responses={200: {"description": "Dublette: dieselbe Benachrichtigung ging binnen einer Stunde schon hinaus"},
                      429: {"description": "Kontingent erschöpft (notify_limit), mit Retry-After"}})
@@ -629,8 +669,9 @@ def _iso(v: datetime | None) -> str | None:
 def overview(p: CurrentPrincipal) -> dict:
     """Alles für die Admin-Seite: Konten mit Tokens (ohne Hash) und Abos (ohne Geheimnis), Namespaces, Katalog."""
     with admin_tx(p) as conn:
-        accounts = conn.execute(text("""SELECT a.*, r.name AS rudel_name FROM service_account a
-                                        LEFT JOIN rudel r ON r.id = a.rudel_id ORDER BY lower(a.name)""")
+        accounts = conn.execute(text("""SELECT a.*, r.name AS rudel_name, p.id IS NOT NULL AS is_plugin, p.slug
+                                        FROM service_account a LEFT JOIN rudel r ON r.id = a.rudel_id
+                                        LEFT JOIN plugin p ON p.account_id = a.id ORDER BY lower(a.name)""")
                                 ).mappings().all()
         tokens = conn.execute(text("""SELECT id, account_id, prefix, expires_at, revoked_at, last_used_at, use_count,
                                              created_at FROM service_token ORDER BY created_at DESC""")
@@ -644,7 +685,8 @@ def overview(p: CurrentPrincipal) -> dict:
         "accounts": [{
             "id": str(a["id"]), "name": a["name"], "scopes": a["scopes"],
             "rudel_id": a["rudel_id"] and str(a["rudel_id"]),
-            "rudel_name": a["rudel_name"], "disabled_at": _iso(a["disabled_at"]), "created_at": _iso(a["created_at"]),
+            "rudel_name": a["rudel_name"], "plugin": a["is_plugin"], "plugin_slug": a["slug"],
+            "disabled_at": _iso(a["disabled_at"]), "created_at": _iso(a["created_at"]),
             "tokens": [{"id": str(t["id"]), "prefix": t["prefix"], "expires_at": _iso(t["expires_at"]),
                         "revoked_at": _iso(t["revoked_at"]), "last_used_at": _iso(t["last_used_at"]),
                         "use_count": t["use_count"], "created_at": _iso(t["created_at"])}
@@ -673,10 +715,17 @@ def _check_rudel(conn: Connection, rid: UUID | None) -> None:
                                 "Auf private {other} lässt sich ein Dienstkonto nicht beschränken"))
 
 
+def _not_plugin(conn: Connection, aid: UUID) -> None:
+    """Rechte, Zugang und Webhook eines Plugins folgen seinem Manifest; von Hand geändert, liefen sie auseinander"""
+    if conn.execute(text("SELECT 1 FROM plugin WHERE account_id = :a"), {"a": aid}).first():
+        raise Problem(409, "plugin_account", "Dieses Dienstkonto gehört einem Plugin, bitte dort ändern")
+
+
 def _account(conn: Connection, aid: UUID):
     a = conn.execute(text("SELECT * FROM service_account WHERE id = :a"), {"a": aid}).one_or_none()
     if a is None:
         raise Problem(404, "not_found", "Dienstkonto nicht gefunden")
+    _not_plugin(conn, aid)
     return a
 
 
@@ -759,6 +808,7 @@ def revoke_token(tid: UUID, p: CurrentPrincipal) -> dict:
                                  RETURNING account_id, prefix"""), {"t": tid}).one_or_none()
         if t is None:
             raise Problem(404, "not_found", "Token nicht gefunden")
+        _not_plugin(conn, t.account_id)
         audit.write(conn, p.member_id, "integration.token.revoke", "service_account", t.account_id,
                     after={"token_id": tid, "prefix": t.prefix})
     return {"id": str(tid), "revoked": True}
@@ -814,6 +864,7 @@ def update_webhook(sid: UUID, body: WebhookPatch, p: CurrentPrincipal) -> dict:
                                  WHERE id = :s RETURNING account_id"""), {"on": body.enabled, "s": sid}).one_or_none()
         if s is None:
             raise Problem(404, "not_found", "Webhook nicht gefunden")
+        _not_plugin(conn, s.account_id)
         audit.write(conn, p.member_id, "integration.webhook.update", "service_account", s.account_id,
                     after={"webhook_id": sid, "enabled": body.enabled})
     return {"id": str(sid), "enabled": body.enabled}
@@ -826,6 +877,7 @@ def delete_webhook(sid: UUID, p: CurrentPrincipal) -> dict:
                          {"s": sid}).one_or_none()
         if s is None:
             raise Problem(404, "not_found", "Webhook nicht gefunden")
+        _not_plugin(conn, s.account_id)
         audit.write(conn, p.member_id, "integration.webhook.delete", "service_account", s.account_id,
                     before={"webhook_id": sid, "url": s.url})
     return {"id": str(sid), "deleted": True}
@@ -852,6 +904,8 @@ def delete_namespace(namespace: str, p: CurrentPrincipal) -> dict:
     if not re.fullmatch(NAMESPACE, namespace):
         raise Problem(422, "invalid_record", "Namespace ungültig")
     with admin_tx(p) as conn:
+        if conn.execute(text("SELECT 1 FROM plugin WHERE slug = :ns"), {"ns": namespace}).first():
+            raise Problem(409, "plugin_account", "Dieser Namespace gehört einem Plugin, bitte dort entfernen")
         n = conn.execute(text("SELECT cf_ext_delete_namespace(:ns)"), {"ns": namespace}).scalar_one()
         audit.write(conn, p.member_id, "integration.namespace.delete", note=namespace, after={"records": n})
     return {"namespace": namespace, "deleted": n}

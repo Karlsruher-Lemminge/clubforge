@@ -103,7 +103,7 @@ API_MAY_EXECUTE = {
     # Plugins (0052)
     "cf_integration_groups()", "cf_integration_namespace(text,boolean)", "cf_plugin_member(uuid,uuid)",
     "cf_plugin_member_roles(uuid,uuid)", "cf_plugin_page_settings(uuid)", "cf_plugin_remove(uuid)",
-    "cf_plugin_service()", "cf_plugin_subject(uuid,uuid,boolean)", "cf_plugins(text,uuid)",
+    "cf_plugin_service(uuid)", "cf_plugin_subject(uuid,uuid,boolean)", "cf_plugins(text,uuid)",
     # Plugins (0053)
     "cf_my_plugins()", "cf_plugin_consent(uuid,uuid,text,boolean)", "cf_plugin_file(text,text,text)",
     "cf_plugin_session(text)",

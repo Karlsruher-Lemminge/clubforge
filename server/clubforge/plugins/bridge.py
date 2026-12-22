@@ -107,8 +107,8 @@ def put_consent(u: CurrentPluginUser, body: ConsentIn) -> ConsentOut:
         return _consent(conn, u.plugin, u.member_id)
 
 
-@router.delete("/consent", status_code=204, summary="Widerrufen: ein Recht oder alles")
-def delete_consent(slug: str, p: CurrentPrincipal, scope: Annotated[str | None, Query(max_length=80)] = None) -> None:
+@router.delete("/consent", summary="Widerrufen: ein Recht oder alles")
+def delete_consent(slug: str, p: CurrentPrincipal, scope: Annotated[str | None, Query(max_length=80)] = None) -> dict:
     """Geht auch bei einem abgeschalteten Plugin und ohne das Modul, deshalb nicht über `CurrentPluginUser`."""
     with tx(p.member_id) as conn:
         r = conn.execute(text("""SELECT id, manifest->>'identity' = 'none' AND NOT EXISTS (
@@ -123,6 +123,7 @@ def delete_consent(slug: str, p: CurrentPrincipal, scope: Annotated[str | None, 
             consent.revoke(conn, plugin, p.member_id, None, None)
         else:
             consent.revoke(conn, plugin, p.member_id, consent.kind_of(scope), scope)
+    return {}
 
 
 class MyPlugin(BaseModel):

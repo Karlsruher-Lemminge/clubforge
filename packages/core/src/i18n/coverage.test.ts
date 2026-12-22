@@ -15,6 +15,7 @@ import { CHANGE_FIELDS, CHANGE_OPS, CONFLICT_KINDS, RUN_STATUSES } from '../memb
 import { REPORT_REASONS } from '../moderation';
 import { RANGE_PRESETS } from '../search-filters';
 import { NOTIFICATION_MATRIX, REMINDER_OPTIONS } from '../notification-matrix';
+import { PLUGIN_AUDIT_ACTIONS } from '../plugins-admin';
 import { DELETION_STATUSES, EXPORT_STATUSES } from '../privacy';
 import { PROFILE_FIELDS, PROFILE_VISIBILITIES } from '../profile';
 import { type CatalogNode, catalogs, type Locale } from './index';
@@ -96,6 +97,7 @@ describe('Katalog deckt den Code ab', () => {
       'admin.auth.template.email',
       ...AUTH_EMAIL_SOURCES.map((k) => `admin.auth.source.${k}`),
       ...AUTH_PROVIDER_REASONS.map((k) => `admin.auth.reason.${k}`),
+      ...PLUGIN_AUDIT_ACTIONS.map((k) => `admin.audit.action.plugin_${k}`),
     ];
     expect(missing(keys)).toEqual([]);
   });

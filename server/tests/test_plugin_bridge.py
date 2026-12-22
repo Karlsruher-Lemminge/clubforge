@@ -204,11 +204,11 @@ def test_widerruf_nennt_was_entfaellt(owner, api, slug):  # noqa: F811
                     ["identity:name", act])
     agree(api, "identity", "identity:name", act)
     agree(api, "identity", "identity:name", member=OLE)
-    assert api("DELETE", "/consent", params={"scope": act}).status_code == 204
-    assert api("DELETE", "/consent", params={"scope": act}).status_code == 204  # nichts mehr da, keine zweite Meldung
-    assert api("DELETE", "/consent", params={"scope": "identity:name"}).status_code == 204
+    assert api("DELETE", "/consent", params={"scope": act}).status_code == 200
+    assert api("DELETE", "/consent", params={"scope": act}).status_code == 200  # nichts mehr da, keine zweite Meldung
+    assert api("DELETE", "/consent", params={"scope": "identity:name"}).status_code == 200
     assert api("POST", "/token").json()["missing"] == ["identity:name"]
-    assert api("DELETE", "/consent").status_code == 204
+    assert api("DELETE", "/consent").status_code == 200
     assert revoked(owner, pid) == [("act", act), ("identity", "identity:name"), (None, None)]
     assert api("POST", "/token", OLE).status_code == 200  # andere bleiben unberührt
     agree(api, "identity")
@@ -228,7 +228,7 @@ def test_widerruf_bei_abgeschaltetem_plugin(owner, client, web, api, slug):  # n
         return {p["slug"]: p for p in client.get("/api/v1/me/plugins", headers=web(MIA)).json()}
 
     assert mine()[slug]["enabled"] is False and [g["scope"] for g in mine()[slug]["grants"]] == ["identity"]
-    assert api("DELETE", "/consent").status_code == 204
+    assert api("DELETE", "/consent").status_code == 200
     assert revoked(owner, pid) == [(None, None)] and slug not in mine()
     assert code(api("DELETE", "/consent", OLE)) == (404, "plugin_not_found")  # kannte das Plugin nie
 
@@ -252,8 +252,8 @@ def test_export_und_fristen(owner, api, slug):  # noqa: F811
     agree(api, "identity", "identity:name")
     agree(api, "identity:roles", member=OLE)
     with owner.begin() as c:
-        rows = lifecycle.build_export(c, MIA)["plugins.json"]
-        assert [r["recht"] for r in rows if r["plugin"] == "Auslagen"] == ["identity", "identity:name"]
+        rows = lifecycle.build_export(c, MIA)["plugins.json"]["zustimmungen"]
+        assert [r["recht"] for r in rows if r["plugin"] == slug] == ["identity", "identity:name"]
         c.execute(text("""INSERT INTO plugin_session (id, token_hash, plugin_id, member_id, page, expires_at) VALUES
                           (gen_random_uuid(), :a, :p, :m, 'start', now() - interval '2 days'),
                           (gen_random_uuid(), :b, :p, :m, 'start', now())"""),

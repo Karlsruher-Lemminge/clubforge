@@ -40,6 +40,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code?: string,
     readonly detail?: string,
+    /** Ganze Problem-Antwort, wenn sie mehr sagt als `detail` (z. B. `issues` eines Plugin-Manifests) */
+    readonly problem?: Record<string, unknown>,
   ) {
     super(code ?? `http_${status}`);
   }
@@ -56,8 +58,8 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     throw new ApiError(0);
   }
   if (!res.ok) {
-    const p = (await res.json().catch(() => null)) as { code?: string; detail?: string } | null;
-    throw new ApiError(res.status, p?.code, p?.detail || undefined);
+    const p = (await res.json().catch(() => null)) as ({ code?: string; detail?: string } & Record<string, unknown>) | null;
+    throw new ApiError(res.status, p?.code, p?.detail || undefined, p ?? undefined);
   }
   return (await res.json()) as T;
 }

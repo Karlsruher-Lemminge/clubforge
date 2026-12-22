@@ -33,6 +33,7 @@ from .moderation import moderation_once
 from .news import publish_due
 from .notify import notifications, reminders_once
 from .outbox import emit
+from .plugins.jobs import housekeeping as plugin_housekeeping
 from .polls import polls_once
 from .reindex import reindex_once
 from .rides import consume as rides
@@ -247,6 +248,8 @@ def _guarded(what: str, fn: Callable[[], object]) -> object:
 
 
 def _housekeeping() -> None:
+    with engine.begin() as conn:  # vor dem Zustell-Log: Es sagt, ob der Dienst vom Entfernen weiß
+        plugin_housekeeping(conn, datetime.now(UTC))
     with engine.begin() as conn:
         webhook_housekeeping(conn, datetime.now(UTC))
         ext_housekeeping(conn, datetime.now(UTC))  # gelöschte Erweiterungsdaten nach 30 Tagen
