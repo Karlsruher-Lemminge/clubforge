@@ -18,5 +18,7 @@
   "login_title": "Dein Anmelde-Link",
   "login_body": "Mit dem Knopf meldest du dich an. Oder gib diesen Code ein: {code}\n\nLink und Code gelten 15 Minuten und nur einmal. Hast du keine Anmeldung angefordert, ignoriere diese Mail.",
   "login_open": "Anmelden",
-  "login_because": "Du bekommst diese Mail, weil jemand mit deiner Adresse eine Anmeldung angefordert hat."
+  "login_because": "Du bekommst diese Mail, weil jemand mit deiner Adresse eine Anmeldung angefordert hat.",
+  "goodbye_title": "Dein App-Konto ist gelöscht",
+  "goodbye_body": "Dein Konto in der App ist jetzt gelöscht. Name, Profil und Adressen sind entfernt. Deine Mitgliedschaft im Verein ist davon nicht berührt. Willst du die App wieder nutzen, wende dich an den Verein."
 }

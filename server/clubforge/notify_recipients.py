@@ -314,10 +314,11 @@ def commitment_rejected(ctx: Ctx) -> Iterable[Notice]:
 
 
 def commitment_removed(ctx: Ctx) -> Iterable[Notice]:
-    """§ 10.4: Die Anonymisierung entfernt künftige Zusagen; die Verantwortlichen des Termins erfahren es, ohne Namen
-    (die Person ist dann schon „Ehemaliges Mitglied“). Absagen ändern an der Planung nichts."""
+    """§ 10.4: Die Anonymisierung und das Löschen des App-Kontos entfernen künftige Zusagen; die
+    Verantwortlichen des Termins erfahren es, ohne Namen (die Person ist dann nicht mehr sichtbar). Absagen
+    ändern an der Planung nichts."""
     p = ctx.payload
-    if p.get("source") != "anonymized" or p.get("previous") not in ("going", "maybe", "waitlist"):
+    if p.get("source") not in ("anonymized", "app_deletion") or p.get("previous") not in ("going", "maybe", "waitlist"):
         return
     occ = occurrence_info(ctx.conn, ctx.aggregate_id)
     if occ is None or occ.cancelled_at is not None:
@@ -328,7 +329,7 @@ def commitment_removed(ctx: Ctx) -> Iterable[Notice]:
     for m in sorted(who, key=str):
         loc = _loc(ctx, m)
         body = _L(loc, "notify.commitment_removed_body",
-                  "{title}, {when}: Ein ausgetretenes Mitglied ist nicht mehr angemeldet (war „{status}“).",
+                  "{title}, {when}: Ein Mitglied hat die App verlassen und ist nicht mehr angemeldet (war „{status}“).",
                   title=occ.title, when=_when(occ.start_at, loc), status=_status(loc, p["previous"]))
         yield Notice(m, _L(loc, "notify.commitment_removed", "Zusage entfernt"), body, f"/termin/{occ.id}",
                      starts_at=occ.start_at)

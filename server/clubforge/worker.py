@@ -321,9 +321,11 @@ def main() -> None:
         nonlocal last_lifecycle
         try:
             lifecycle.export_once()
+            lifecycle.cancel_deleted()  # gelöschte App-Konten: Zusagen und Fahrten sofort absagen
             if time.time() - last_lifecycle > 3600:
                 last_lifecycle = time.time()
                 lifecycle.anonymize_due()
+                lifecycle.send_goodbyes()
                 with engine.begin() as conn:
                     lifecycle.retention(conn)
                 command_housekeeping()  # Protokoll der Commands: Antwort 30 Tage, Schlüssel bis zur Schlüsselfrist
