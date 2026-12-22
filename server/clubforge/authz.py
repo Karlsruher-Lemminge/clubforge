@@ -33,7 +33,8 @@ def db_is_rudel_admin(conn: Connection, m: UUID, rudel_id: UUID | None) -> bool:
 
 
 def db_is_club_admin(conn: Connection, m: UUID) -> bool:
-    return bool(conn.execute(text("SELECT 1 FROM member WHERE id = :m AND is_club_admin AND status = 'active'"),
+    return bool(conn.execute(text("SELECT 1 FROM member WHERE id = :m AND is_club_admin AND status = 'active' "
+                                  "AND app_deletion_at IS NULL"),
                              {"m": m}).first())
 
 
@@ -89,7 +90,9 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Google-Kalender-Abgleich (Migration 0029): nur Vereins-Admins, nie im Sync
           *GCAL_TABLES,
           # Terminvorschau offener Gruppen (Migration 0032)
-          "event_preview"]
+          "event_preview",
+          # Sperreinträge gelöschter App-Konten (Migration 0050): nur Vereins-Admins, nie im Sync
+          "app_account_block"]
 INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
@@ -395,9 +398,11 @@ class Visibility:
                    for x in self.ds.rows["club_setting"].values())
 
     def is_listed(self, m: UUID) -> bool:
-        """Für andere sichtbar: aktiv und schon angemeldet oder der Verein verbirgt niemanden (`member.listed`)."""
+        """Für andere sichtbar: aktiv, App-Konto nicht gelöscht (Migration 0050) und schon angemeldet oder der Verein
+        verbirgt niemanden (`member.listed`)."""
         x = self.ds.rows["member"][m]
-        return self.is_active(m) and (x["first_login_at"] is not None or not self.hidden_until_login())
+        return self.is_active(m) and x["app_deletion_at"] is None and (
+            x["first_login_at"] is not None or not self.hidden_until_login())
 
     @staticmethod
     def project_field(field_name: str, value):
@@ -542,6 +547,7 @@ class Visibility:
             "rules_acceptance": {i for i, x in r["rules_acceptance"].items() if x["member_id"] == m},
             "audit_log": set(r["audit_log"]) if self.is_club_admin(m) else set(),
             **{t: set(r[t]) if self.is_club_admin(m) else set() for t in GCAL_TABLES},
+            "app_account_block": set(r["app_account_block"]) if self.is_club_admin(m) else set(),
             "news_post": {i for i in r["news_post"] if self.news(m, i)},
             "news_post_rudel": {i for i, x in r["news_post_rudel"].items() if self.news(m, x["news_post_id"])},
             "news_reaction": {i for i, x in r["news_reaction"].items() if self.news(m, x["news_post_id"])},
@@ -564,7 +570,8 @@ class Visibility:
         - Verzeichnis: alle aktiven Mitglieder, je nach Verein nur die schon angemeldeten (`member.listed`, `member` und
           `sync_member_public`); Profilfelder anderer nur über die
           Projektionen, die Rohtabelle nur für die Person selbst;
-        - App-Sperre (`member.app_blocked_at`, Migration 0021) oder nicht mehr aktiv: gar nichts.
+        - App-Sperre (`member.app_blocked_at`, Migration 0021), gelöschtes App-Konto
+          (`app_deletion_at`, Migration 0050) oder nicht mehr aktiv: gar nichts.
         """
         r = self.ds.rows
         vis = self.visible(m)
@@ -640,6 +647,8 @@ class Visibility:
             "attachment": (atts := {i for i in vis["attachment"] if self.attachment_synced(i, vis, occs, msgs)}),
             "route": {i for i in vis["route"] if r["route"][i]["attachment_id"] in atts},
         }
-        if r["member"][m]["app_blocked_at"] is not None or r["member"][m]["status"] != "active":
-            return {t: set() for t in out}  # App-Sperre und Austritt: `me_ok` an jeder Abfrage der sync-config
+        me = r["member"][m]
+        if me["app_blocked_at"] is not None or me["app_deletion_at"] is not None or me["status"] != "active":
+            # App-Sperre, gelöschtes App-Konto und Austritt: `me_ok` an jeder Abfrage der sync-config
+            return {t: set() for t in out}
         return out
