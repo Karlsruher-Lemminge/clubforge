@@ -264,7 +264,8 @@ def test_deviating_responsible_changes_while_marking(owner, api_engine, change, 
                   {"i": uuid7(), "o": oid, "m": EVA})
     race(owner, lambda c: (lock(c, oid), insert(c, oid, MIA)),
          lambda c: c.execute(text(change), {"o": oid} | ({"pia": PIA} if ":pia" in change else {})))
-    assert readers(owner, api_engine, oid) == expected
+    # ob Ada als Vereins-Admin private Termine liest, prüft test_admins_read_only_what_they_see
+    assert readers(owner, api_engine, oid) - {ADA} == expected
 
 
 def test_event_deleted_while_marking(owner):
