@@ -1,4 +1,4 @@
-"""Was ein Update eines Plugins ausweitet, und was von den erteilten Rechten wirkt (Entwurf Plugin-System § 9).
+"""Was ein Update eines Plugins ausweitet, und was von den erteilten Rechten wirkt (Entwurf Plugin-System § 3.2 und 14).
 
 Der Admin hat einer bestimmten Fassung zugestimmt. Weitet eine neue irgendetwas aus, bleibt sie auf `review`, nicht nur
 bei neuen Rechten: Auch ein größerer Lesekreis oder ein Wechsel von `identity: none` gibt mehr preis. Verglichen wird

@@ -106,7 +106,7 @@ ist die einzige Quelle; Schema und Referenz werden daraus erzeugt.
 1. Der Vereins-Admin lädt unter **Verwaltung › Plugins** eine Datei hoch: das Manifest oder ein ZIP mit Manifest und Web-Paket. **[E]**
 2. Die App zeigt Herausgeber, verlangte Rechte in Klartext, Seiten und Webhook-Ziele. Der Admin erteilt die Rechte und ordnet die Rollen zu.
 3. Der Server legt Plugin und Dienstkonto an. Hat das Plugin einen Dienst, zeigt er Token und Webhook-Geheimnis einmal an.
-4. **Update:** neues Paket hochladen. Verlangt es weitere Rechte, bleibt die alte Fassung aktiv, bis der Admin zustimmt.
+4. **Update:** neues Paket hochladen. Weitet es irgendetwas aus (§ 14), bleibt die alte Fassung aktiv, bis der Admin zustimmt.
 5. **Abschalten** wirkt sofort: keine neuen Tokens, API und Webhooks gesperrt, Stellen und Seiten verschwinden. Daten bleiben.
    Einzige Ausnahme: `MemberDeactivated`, `MemberAnonymized` und `ConsentRevoked` (§ 14) gehen weiter an den Dienst, damit er Personendaten löschen kann.
 6. **Entfernen** löscht nach Bestätigung auch Datensätze, Zustimmungen und Paket. Termine und Neuigkeiten des Plugins bleiben
@@ -208,7 +208,7 @@ Das Plugin tritt mit eigenem Namen und Symbol auf, gekennzeichnet als „Plugin�
 - **Verantwortliche** eigener Termine darf das Plugin setzen, sofern die Personen `listed` und in der Gruppe sind.
 - **Chat:** schreiben nur in Gruppenkanäle, die der Admin freigab. Lesen nur Nachrichten, die den Bot mit `@name` ansprechen oder
   auf ihn antworten (Webhook `BotMentioned`). Nie Direktnachrichten. Melden und Entfernen funktionieren wie bei Personen.
-- **Benachrichtigen:** neu auch einzelne Personen und Plugin-Rollen (`notify:member`), eigenes Kontingent, je Plugin abschaltbar.
+- **Benachrichtigen:** neu auch einzelne Personen (`notify:member`) und Plugin-Rollen (`notify:roles`, § 14), eigenes Kontingent, je Plugin abschaltbar.
 
 ### 6.2 Im Namen einer Person
 
@@ -320,7 +320,7 @@ unberührt, `backup` nimmt ihre Volumes mit.
 - **Zusagen je Person:** eigenes Recht `commitments:read` (§ 14).
 - **Statistik [E]:** zwei getrennte Rechte, beide ohne private Termine und Gruppen.
   - `stats:read`: fertige Zählungen je Terminserie und Zeitraum (Teilnehmende, Plätze, Ausfälle, Besuchsquoten in Stufen, Vorlauf der Zu- und
-    Absagen). Werte aus weniger als fünf Personen werden zusammengefasst.
+    Absagen). Werte aus weniger als fünf Personen fehlen (§ 14).
   - `stats:pseudonymous`: Zu- und Absagen mit Zeitpunkt und eigener Statistik-Kennung je Plugin, ohne Namen und ohne Termine mit eingeschränkter Teilnehmerliste. Für Auswertungen, die `stats:read` nicht hergibt. Die
     Verwaltung warnt, dass Personen in kleinen Gruppen erkennbar bleiben.
   - Grundlage sind `occurrence_stats` und die Ereignisse `CommitmentChanged` (13 Monate, `lifecycle.EVENT_RETENTION`). Gezählt werden Zusagen, nicht

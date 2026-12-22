@@ -79,8 +79,8 @@ Der Desktop bleibt deshalb in Version 1 beim System-Browser.
 | § 8 „kleine Werte zusammengefasst“ | Werte aus weniger als fünf Personen **fehlen**, auch in größeren Summen; nur ganze, abgeschlossene Zeiträume, Quoten in Zehnerstufen | aus Summen und Differenzen ließen sie sich sonst ausrechnen |
 | § 8 Verlauf je Person vollständig | ohne Termine mit eingeschränkter Teilnehmerliste; ihre Anzahl wird genannt | sonst umginge die Statistik die Einschränkung |
 | § 6.2 und § 8 frei kombinierbar | `stats:pseudonymous` nie zusammen mit `commitments:read` oder `act:commitment.set` | Zeitpunkt und Muster der Zusagen verbinden die beiden Kennungen |
-| § 9 Zustimmung bei neuen Rechten | bei jeder Ausweitung | auch Lesekreise, Hosts und Identität geben mehr preis |
-| § 8 Benachrichtigung an Personen oder Rollen als ein Recht | `notify:roles` getrennt, auch ohne Identität | ein anonymer Kummerkasten erreichte sonst niemanden |
+| § 3.2 Zustimmung bei neuen Rechten | bei jeder Ausweitung | auch Lesekreise, Hosts und Identität geben mehr preis |
+| § 6.1 Personen und Rollen benachrichtigen als ein Recht | `notify:roles` getrennt, auch ohne Identität | ein anonymer Kummerkasten erreichte sonst niemanden |
 | § 7.2 ohne Statistik-Methode | `stats.series`, `stats.commitments` | die Trainingsstatistik hat keinen Dienst und käme sonst nicht an ihre Daten |
 | `visible_to` nur Anzeige | zusätzlich `stats.visible_to`, auf dem Server durchgesetzt | sonst läse jedes Mitglied die Statistik über die Brücke |
 | § 7.1 „im Manifest genannte Hosts“ ohne Feld | `connect_hosts` | |
