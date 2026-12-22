@@ -511,6 +511,7 @@ Als Mitglied will ich beleidigende, belästigende oder unpassende Inhalte melden
   - Direktnachrichten, Fahrt-Chats, Neuigkeiten, Profile und Event-Chats vereinsweiter Termine: die Vereins-Admins.
   - Richtet sich die Meldung gegen eine:n Rudel-Admin dieses Rudels, geht sie direkt an die Vereins-Admins.
   - Ist eine Meldung nach **24 h** noch offen, wird sie zusätzlich an die Vereins-Admins eskaliert.
+  - Kann niemand außer der gemeldeten Person entscheiden (sie ist die einzige Vereins-Admin), bleibt der Inhalt sichtbar. Die meldende Person erfährt das samt dem hinterlegten Kontakt des Vereins; die Meldung wartet, bis jemand anderes zuständig ist.
 - AK5: **Prüfansicht**:
   - Gezeigt werden der gemeldete Inhalt mit Bearbeitungsverlauf, der Grund und die Zahl der Meldungen.
   - Bei Gruppen-Unterhaltungen sind je 5 Nachrichten davor und danach als Kontext sichtbar. Bei Direktnachrichten sehen die Prüfenden **nur** die gemeldete Nachricht.

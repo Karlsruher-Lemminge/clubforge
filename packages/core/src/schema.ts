@@ -363,6 +363,8 @@ const report = new Table(
     reason: column.text,
     status: column.text,
     outcome: column.text,
+    /** 0: gerade kann niemand außer der gemeldeten Person entscheiden (Migration 0049) */
+    decidable: column.integer,
     created_at: column.text,
     decided_at: column.text,
     updated_at: column.text,

@@ -732,6 +732,8 @@ export interface MyReportRow {
   reason: string;
   status: string;
   outcome: string | null;
+  /** 0: gerade kann niemand außer der gemeldeten Person entscheiden */
+  decidable: number | null;
   created_at: string;
   decided_at: string | null;
   target_text: string | null;

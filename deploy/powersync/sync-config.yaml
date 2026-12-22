@@ -48,7 +48,7 @@ streams:
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       # Moderation (F-CHAT-08, Migration 0021): eigene Meldungen mit Ergebnis, ohne Entscheidungsdetails und ohne Kopie des
       # Inhalts; eigene nicht aufgehobene Sanktionen; Bestätigung der Verhaltensregeln
-      - SELECT id, target_type, target_id, reporter_id, reason, status, outcome, created_at, decided_at, updated_at FROM report WHERE reporter_id = auth.user_id() AND auth.user_id() IN me_ok
+      - SELECT id, target_type, target_id, reporter_id, reason, status, outcome, decidable, created_at, decided_at, updated_at FROM report WHERE reporter_id = auth.user_id() AND auth.user_id() IN me_ok
       - SELECT id, member_id, kind, rudel_id, until, reason, created_at, updated_at FROM member_sanction WHERE member_id = auth.user_id() AND lifted_at IS NULL AND auth.user_id() IN me_ok
       - SELECT id, member_id, rules_version, accepted_at FROM rules_acceptance WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
 

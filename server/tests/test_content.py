@@ -6,6 +6,7 @@ Seed prüft test_contract.py. Wörter in den Tests sind erfunden."""
 
 import os
 import subprocess
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import psycopg
@@ -16,8 +17,8 @@ from sqlalchemy.exc import ProgrammingError
 from clubforge import wordfilter
 from clubforge.config import settings
 from clubforge.default_rules import BODY
-from clubforge.ids import uuid7
-from clubforge.moderation import report_id
+from clubforge.ids import stable, uuid7
+from clubforge.moderation import escalate_reports, refresh_decidable, report_id
 
 from .conftest import PERSONAS, token_for
 from .test_attachments import (  # noqa: F401
@@ -59,6 +60,42 @@ def get(client, who: UUID, path: str, **params):
 
 def dismiss(client, who: UUID, rid: UUID):
     return cmd(client, who, "report.decide", {"report_id": str(rid), "dismiss": True})
+
+
+@pytest.fixture(scope="module")
+def crowd(owner, rudel):
+    """Sechs weitere Mitglieder der Test-Gruppe: Das Tageslimit für Meldungen gilt je Person."""
+    ids = [uuid7() for _ in range(6)]
+    with owner.begin() as c:
+        version = c.execute(text("SELECT version FROM club_rules")).scalar_one()
+        for i, m in enumerate(ids):
+            email = f"pytest-inhalte-{str(m)[-12:]}@example.org"
+            c.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, email)
+                              VALUES (:m, :n, 'Melde', 'Inhalte', :e)"""),
+                      {"m": m, "n": f"Melde Inhalte {i} {str(m)[-6:]}", "e": email})
+            c.execute(text("""INSERT INTO member_email (id, member_id, email_normalized, source, priority)
+                              VALUES (:id, :m, :e, 'manual', 1)"""), {"id": uuid7(), "m": m, "e": email})
+            c.execute(text("INSERT INTO rules_acceptance (id, member_id, rules_version) VALUES (:id, :m, :v)"),
+                      {"id": stable("rules_acceptance", m, version), "m": m, "v": version})
+            for g in {rudel, SCHWIMMEN}:
+                c.execute(text("INSERT INTO rudel_membership (id, rudel_id, member_id) VALUES (:id, :r, :m)"),
+                          {"id": uuid7(), "r": g, "m": m})
+    yield ids
+    with owner.begin() as c:
+        for sql in ("DELETE FROM notification WHERE member_id = ANY(:m)",
+                    "DELETE FROM notification_delivery WHERE member_id = ANY(:m)",
+                    "DELETE FROM member_block WHERE member_id = ANY(:m)",
+                    "DELETE FROM report WHERE reporter_id = ANY(:m)",
+                    "DELETE FROM rudel_membership WHERE member_id = ANY(:m)",
+                    "DELETE FROM rules_acceptance WHERE member_id = ANY(:m)",
+                    "DELETE FROM sync_member_rudel_field WHERE member_id = ANY(:m)",
+                    "DELETE FROM sync_member_public WHERE id = ANY(:m)",
+                    "DELETE FROM session WHERE member_id = ANY(:m)",
+                    "DELETE FROM member_email WHERE member_id = ANY(:m)",
+                    "DELETE FROM command_log WHERE member_id = ANY(:m)",
+                    "DELETE FROM domain_event WHERE actor_id = ANY(:m)",
+                    "DELETE FROM member WHERE id = ANY(:m)"):
+            c.execute(text(sql), {"m": ids})
 
 
 def image(client, owner, who: UUID, owner_type: str, owner_id: UUID, purpose: str = "attachment") -> UUID:
@@ -142,6 +179,61 @@ def test_second_report_of_hidden_image_is_no_error(client, owner, rudel, reporte
     ok(report(client, reporter, aid))
     assert ok(report(client, MIA, aid))["already_hidden"] is True
     assert code(report(client, MIA, uuid7())) == "not_found"
+
+
+# ---------------------------------------------------------------- Meldungen, die niemand prüfen kann (V1)
+
+
+@needs_s3
+def test_report_nobody_can_decide_hides_nothing(client, owner, rudel, crowd):
+    """Ada ist die einzige Vereins-Admin und prüft Meldungen gegen sich nicht: Ihr Bild bleibt sichtbar, die meldende
+    Person erfährt das, und die Meldung bleibt liegen, bis es jemand anderes entscheiden kann. Wo eine andere Person
+    zuständig ist (Tom in der Gruppe), blendet die Meldung aus."""
+    me = crowd[0]
+    with owner.connect() as c:
+        assert c.execute(text("SELECT array_agg(id) FROM member WHERE is_club_admin AND status = 'active'")
+                         ).scalar_one() == [ADA]
+    in_chat = image(client, owner, ADA, "message", message(client, ADA, channel_of(owner, rudel), "von Ada"))
+    assert "no_reviewer" not in ok(report(client, me, in_chat))
+    assert state(owner, in_chat) == "reported"
+    nid, r = create_news(ADA, client, audience="club", rudel_ids=[], publish="now")
+    ok(r)
+    NEWS.append(nid)
+    in_news = image(client, owner, ADA, "news_post", nid)
+    assert ok(report(client, me, nid, "news_post"))["no_reviewer"] is True
+    assert ok(report(client, me, in_news))["no_reviewer"] is True
+    assert state(owner, in_news) == "ok"
+    rid = report_id("attachment", in_news, me)
+    now = datetime.now(UTC)
+    try:
+        with owner.begin() as c:
+            refresh_decidable(c)
+            # keine Eskalation ins Leere: Die Meldung bleibt offen
+            assert escalate_reports(c, now + timedelta(hours=25), only=[rid]) == 0
+            c.execute(text("UPDATE member SET is_club_admin = true WHERE id = :m"), {"m": crowd[5]})
+            refresh_decidable(c)
+        assert state(owner, in_news) == "reported"
+        assert one(owner, "SELECT status, decidable FROM report WHERE id = :r", r=rid) == ("open", True)
+        assert get(client, crowd[5], f"/reports/{rid}").status_code == 200
+        with owner.begin() as c:  # die App-Sperre nimmt das Prüfen genauso wie der Austritt
+            c.execute(text("UPDATE member SET app_blocked_at = now() WHERE id = :m"), {"m": crowd[5]})
+            refresh_decidable(c)
+        assert state(owner, in_news) == "ok"
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET is_club_admin = false, app_blocked_at = NULL WHERE id = :m"),
+                      {"m": crowd[5]})
+            refresh_decidable(c)
+
+
+def test_message_text_stays_without_reviewer(client, owner, crowd):
+    """Dieselbe Regel für „Wird geprüft“ ab drei Meldungen: nicht, wenn niemand entscheiden kann."""
+    dm, r = new_dm(client, ADA, crowd[:3])
+    ok(r)
+    mid = message(client, ADA, dm, "Pytest ohne Prüfende")
+    for m in crowd[:3]:
+        assert ok(report(client, m, mid, "message"))["no_reviewer"] is True
+    assert one(owner, "SELECT moderation_state FROM message WHERE id = :m", m=mid).moderation_state == "none"
 
 
 # ---------------------------------------------------------------- Datei-Zugriff

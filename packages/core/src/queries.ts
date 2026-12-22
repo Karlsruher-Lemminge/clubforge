@@ -558,7 +558,7 @@ export const Q_CAN_CREATE_POLL = `
 
 /** Eigene Meldungen mit Ziel und Ergebnis (Profil → Meine Meldungen); Text des Ziels, soweit lokal vorhanden. */
 export const Q_MY_REPORTS = `
-  SELECT r.id, r.target_type, r.target_id, r.reason, r.status, r.outcome, r.created_at, r.decided_at,
+  SELECT r.id, r.target_type, r.target_id, r.reason, r.status, r.outcome, r.decidable, r.created_at, r.decided_at,
          CASE r.target_type WHEN 'message' THEN (SELECT body FROM message WHERE id = r.target_id)
                             WHEN 'member_profile' THEN (SELECT display_name FROM member WHERE id = r.target_id)
                             WHEN 'news_post' THEN (SELECT title FROM news_post WHERE id = r.target_id)

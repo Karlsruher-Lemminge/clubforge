@@ -324,6 +324,10 @@ def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
     emit(conn, "ReportCreated", "report", rid, actor,
          {"target_type": cmd.target_type, "target_id": cmd.target_id, "scope": r.scope, "rudel_id": r.rudel_id,
           "reason": cmd.reason, "target_author_id": r.author_id, "count": count})
+    # Ist die einzige zuständige Person selbst gemeldet, bleibt der Inhalt sichtbar (Migration 0049): offen sagen
+    if not conn.execute(text("SELECT cf_report_decidable(:s, :r, :a)"),
+                        {"s": r.scope, "r": r.rudel_id, "a": r.author_id}).scalar_one():
+        return {"id": str(rid), "no_reviewer": True}
     return {"id": str(rid)}
 
 
@@ -661,12 +665,22 @@ def rules_proposal(p: CurrentPrincipal) -> dict:
 # ---------------------------------------------------------------- Worker
 
 
+def refresh_decidable(conn: Connection) -> None:
+    """`report.decidable` nachziehen, wenn Admins gehen, gesperrt werden oder dazukommen; der Trigger `report_images`
+    blendet die Bilder dann aus oder wieder ein."""
+    conn.execute(text("""UPDATE report SET decidable = NOT decidable, updated_at = now()
+                         WHERE status IN ('open', 'escalated')
+                           AND decidable <> cf_report_decidable(scope, rudel_id, target_author_id)"""))
+
+
 def escalate_reports(conn: Connection, now: datetime, only: list[UUID] | None = None) -> int:
     """AK4: nach 24 h noch offen → zusätzlich an die Vereins-Admins, genau einmal (der Status ist die Sperre).
+    Kann gerade niemand entscheiden, wartet die Eskalation: Sie erreicht dann die erste Person, die es kann.
     `only` beschränkt auf bestimmte Meldungen (Tests)."""
     rows = conn.execute(
         text("""UPDATE report SET status = 'escalated', escalated_at = :now, updated_at = :now
-                WHERE status = 'open' AND created_at <= :limit AND (CAST(:only AS uuid[]) IS NULL OR id = ANY(:only))
+                WHERE status = 'open' AND decidable AND created_at <= :limit
+                  AND (CAST(:only AS uuid[]) IS NULL OR id = ANY(:only))
                 RETURNING id, scope, rudel_id, reason"""),
         {"now": now, "limit": now - ESCALATE_AFTER, "only": only}).all()
     for r in rows:
@@ -697,5 +711,6 @@ def housekeeping(conn: Connection, now: datetime) -> None:
 def moderation_once(now: datetime | None = None) -> None:
     now = now or datetime.now(UTC)
     with engine.begin() as conn:
+        refresh_decidable(conn)
         escalate_reports(conn, now)
         housekeeping(conn, now)

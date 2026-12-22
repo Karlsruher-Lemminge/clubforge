@@ -6,6 +6,9 @@
   `cf_decide_image`; cf_api hat auf der Spalte kein Schreibrecht.
 - Ein Trigger auf `report` rechnet ihn bei jeder Änderung neu aus. So hebt jeder Weg, eine Meldung zu schließen
   (Entscheidung, Aufbewahrung, Löschen der meldenden Person), das Ausblenden auf, sobald keine offene mehr bleibt.
+- `report.decidable`: Kann jemand außer der gemeldeten Person entscheiden? Sonst (die einzige Vereins-Admin ist selbst
+  gemeldet) blendet die Meldung nichts aus, denn niemand höbe es wieder auf. Setzt der Trigger beim Melden; der Worker
+  zieht nach, wenn Admins gehen oder dazukommen (`moderation.refresh_decidable`).
 - RLS: zusätzlich zur bisherigen Regel `ok` oder selbst hochgeladen. Als RESTRICTIVE-Policy, damit die Regel des
   Besitzers (0022) an einer Stelle bleibt. Prüfende lesen wie bei Nachrichten nur über DEFINER-Funktionen. Der Sync
   liefert solche Bilder allen, die den Besitzer sehen, als Platzhalter ohne Angaben zur Datei (sync-config.yaml).
@@ -35,6 +38,8 @@ GRANT UPDATE (size, updated_at) ON attachment TO cf_api;
 CREATE POLICY attachment_review ON attachment AS RESTRICTIVE FOR SELECT TO cf_api
   USING (review_state = 'ok' OR created_by = cf_member());
 
+ALTER TABLE report ADD COLUMN decidable boolean NOT NULL DEFAULT true;
+
 CREATE TABLE word_filter (
   id uuid PRIMARY KEY,
   enabled boolean NOT NULL DEFAULT true,
@@ -54,11 +59,47 @@ CREATE FUNCTION cf_word_filter() RETURNS TABLE (enabled boolean, extra jsonb, di
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$ SELECT w.enabled, w.extra, w.disabled FROM word_filter w $$;
 
--- Offene Meldung, die dieses Bild betrifft?
+-- Gibt es außer der gemeldeten Person jemanden, der die Meldung entscheiden kann? Gleiche Zuständigkeit wie cf_reviews
+CREATE FUNCTION cf_report_decidable(p_scope text, p_rudel uuid, p_author uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT EXISTS (SELECT 1 FROM member m
+    WHERE m.status = 'active' AND m.app_blocked_at IS NULL AND m.id IS DISTINCT FROM p_author
+      AND (m.is_club_admin OR (p_scope = 'rudel' AND EXISTS (
+        SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = p_rudel AND rm.member_id = m.id AND rm.role = 'admin'))))
+$$;
+
+CREATE FUNCTION cf_trg_report_decidable() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  NEW.decidable := cf_report_decidable(NEW.scope, NEW.rudel_id, NEW.target_author_id);  -- nie aus der Eingabe
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER report_decidable BEFORE INSERT ON report FOR EACH ROW EXECUTE FUNCTION cf_trg_report_decidable();
+
+-- wie 0021, aber „Wird geprüft“ nur durch Meldungen, die jemand entscheiden kann; die Zahl bleibt die aller offenen
+CREATE OR REPLACE FUNCTION cf_report_threshold(p_type text, p_target uuid, p_threshold integer) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE n integer; d integer;
+BEGIN
+  SELECT count(DISTINCT reporter_id), count(DISTINCT reporter_id) FILTER (WHERE decidable) INTO n, d FROM report
+  WHERE target_type = p_type AND target_id = p_target AND status IN ('open', 'escalated');
+  IF p_type = 'message' AND p_threshold > 0 AND d >= p_threshold THEN
+    UPDATE message SET moderation_state = 'under_review', updated_at = now()
+    WHERE id = p_target AND moderation_state = 'none';
+  END IF;
+  RETURN n;
+END
+$$;
+
+-- Offene Meldung, die dieses Bild betrifft und die jemand entscheiden kann?
 CREATE FUNCTION cf_image_reported(a uuid, t text, o uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
-  SELECT EXISTS (SELECT 1 FROM report r WHERE r.status IN ('open', 'escalated')
+  SELECT EXISTS (SELECT 1 FROM report r WHERE r.status IN ('open', 'escalated') AND r.decidable
     AND ((r.target_type = 'attachment' AND r.target_id = a)
          OR (r.target_type = t AND t IN ('message', 'news_post') AND r.target_id = o)
          OR (r.target_type = 'member_profile' AND t = 'member' AND r.target_id = o)))
@@ -157,7 +198,7 @@ BEGIN
   RETURN NULL;
 END
 $$;
-CREATE TRIGGER report_images AFTER INSERT OR DELETE OR UPDATE OF status ON report
+CREATE TRIGGER report_images AFTER INSERT OR DELETE OR UPDATE OF status, decidable ON report
   FOR EACH ROW EXECUTE FUNCTION cf_trg_report_images();
 
 -- Darf die Datei noch ausgeliefert werden? Für /raw, das nur die Signatur kennt und keine Person
@@ -223,12 +264,29 @@ GRANTS = {
     "cf_api": ["cf_word_filter()", "cf_file_open(uuid)", "cf_image_held(uuid)", "cf_pending_images()",
                "cf_decide_image(uuid, boolean)"],
     "cf_worker": ["cf_image_scope(uuid)"],
+    "cf_api, cf_worker": ["cf_report_decidable(text, uuid, uuid)"],
     None: ["cf_image_reported(uuid, text, uuid)", "cf_image_rudel(text, uuid, uuid, boolean, jsonb)",
-           "cf_image_needs_approval(text, uuid, uuid, boolean, jsonb, uuid)", "cf_trg_report_images()"],
+           "cf_image_needs_approval(text, uuid, uuid, boolean, jsonb, uuid)", "cf_trg_report_images()",
+           "cf_trg_report_decidable()"],
 }
 
-# Stand vor 0049 (0022 bzw. 0028, search_path aus 0043) für den Downgrade
+# Stand vor 0049 (0021, 0022 bzw. 0028, search_path aus 0043) für den Downgrade
 OLD_FUNCTIONS = """
+CREATE OR REPLACE FUNCTION cf_report_threshold(p_type text, p_target uuid, p_threshold integer) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE n integer;
+BEGIN
+  SELECT count(DISTINCT reporter_id) INTO n FROM report
+  WHERE target_type = p_type AND target_id = p_target AND status IN ('open', 'escalated');
+  IF p_type = 'message' AND p_threshold > 0 AND n >= p_threshold THEN
+    UPDATE message SET moderation_state = 'under_review', updated_at = now()
+    WHERE id = p_target AND moderation_state = 'none';
+  END IF;
+  RETURN n;
+END
+$$;
+
 CREATE OR REPLACE FUNCTION cf_trg_attachment_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
@@ -271,6 +329,8 @@ def upgrade() -> None:
             op.execute(f"REVOKE ALL ON FUNCTION {fn} FROM PUBLIC, cf_api, cf_worker")
             if role:
                 op.execute(f"GRANT EXECUTE ON FUNCTION {fn} TO {role}")
+    op.execute("""UPDATE report SET decidable = false WHERE status IN ('open', 'escalated')
+                    AND NOT cf_report_decidable(scope, rudel_id, target_author_id)""")
     op.execute(BACKFILL)
     op.get_bind().execute(
         text("""INSERT INTO club_rules (id, version, body) SELECT :id, 1, :b
@@ -280,10 +340,12 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("DROP TRIGGER report_images ON report")
+    op.execute("DROP TRIGGER report_decidable ON report")
     op.execute(OLD_FUNCTIONS)
     op.execute("DROP POLICY attachment_review ON attachment")
     fns = ", ".join(fn for group in GRANTS.values() for fn in group)
     op.execute(f"DROP FUNCTION {fns}")
+    op.execute("ALTER TABLE report DROP COLUMN decidable")
     op.execute("DROP TABLE word_filter")
     op.execute("REVOKE UPDATE (size, updated_at) ON attachment FROM cf_api")
     op.execute("GRANT UPDATE ON attachment TO cf_api")
