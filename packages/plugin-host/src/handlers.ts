@@ -53,7 +53,7 @@ const CODES: Record<string, ErrorCode> = {
   missing_scope: 'missing_scope',
   identity_none: 'identity_none',
   identity_required: 'unavailable',
-  consent_required: 'consent_denied',
+  consent_required: 'consent_required',
   plugin_not_found: 'unavailable',
   module_disabled: 'unavailable',
   quota_exceeded: 'quota_exceeded',
@@ -108,6 +108,8 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
   const base = `/api/v1/plugins/${encodeURIComponent(slug)}`;
   const failed = (e: unknown) => {
     if ((e as { code?: unknown } | null)?.code === 'plugin_not_found') host.gone();
+    // Nach einem Nein fragt die App nicht wieder; die Seite soll es dann nicht versuchen
+    if (needsConsent(e) && wasRefused(slug, 'consent')) return new BridgeError('consent_denied');
     return toBridgeError(e);
   };
   const call = async <T>(p: Promise<unknown>): Promise<T> => {
@@ -192,7 +194,8 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
       const unnamed = owner.id === null;
       if (id) return call(api.send('PUT', base + record({ collection, id }), { owner: unnamed ? undefined : owner, data, version }));
       if (unnamed) throw new BridgeError('invalid_params');
-      // Eigene ID: Ging nur die Antwort verloren, findet die Wiederholung den Datensatz, statt einen zweiten anzulegen
+      // Eigene ID: Ging nur die Antwort verloren, findet die Wiederholung den Datensatz, statt einen zweiten anzulegen.
+      // Ohne Zustimmung darf der Server ihn der Seite nicht zeigen und meldet `record_id_taken`: angelegt ist er dann
       const body = { id: uuid7(), owner, data };
       const create = () => api.send('POST', base + records(collection), body);
       return call(

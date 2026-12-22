@@ -24,6 +24,7 @@ export const ERROR_CODES = {
   unknown_method: 'Diese Methode kennt der Host nicht (älteres clubforge)',
   missing_scope: 'Dem Plugin fehlt das nötige Recht',
   identity_none: 'Das Plugin ist ohne Identität installiert; diese Methode gibt es dann nicht',
+  consent_required: 'Dafür fehlt die Zustimmung der Person, und sie wurde noch nicht gefragt; `identity.token` fragt sie',
   consent_denied: 'Die Person hat der Weitergabe oder dem Handeln in ihrem Namen nicht zugestimmt; bis zum Neuladen fragt die App nicht wieder',
   cancelled: 'Die Person hat den Dialog abgebrochen; für Links gilt das bis zum Neuladen',
   forbidden: 'Die Person darf das nicht',
@@ -78,8 +79,8 @@ const record = s.object({
   owner: recordOwner,
   /** `null`: der Dienst des Plugins oder eine Person, die nicht genannt wird */
   author: s.nullable(uuid),
-  /** Stimmt auch dann, wenn `author` `null` ist */
-  mine: s.boolean(),
+  /** `null`, solange die Person selbst nicht zugestimmt hat: Sonst wäre sie am Datensatz wiederzuerkennen */
+  mine: s.nullable(s.boolean()),
   data: s.data(),
   version: s.integer(1, 2_147_483_647),
   created_at: iso,
@@ -220,19 +221,22 @@ export const METHODS = {
   // Nur für Plugins ohne Identität: Nachweis für den eigenen Dienst, dass die Einsendung aus dem Verein kommt. Er nennt nur
   // Plugin und Ablauf und ist für alle im selben Zeitfenster gleich. `unavailable`, wenn er sich hier nicht erneuern lässt
   'access.token': method(none, s.object({ token: s.string(4000), expires_at: iso }), { anonymous: true }),
+  // Ohne Zustimmung der fragenden Person `consent_required`: bei `mine`, und in Sammlungen, die sie nur als Autor:in oder
+  // Besitzer:in liest (auch `records.get`). Dann `identity.token` aufrufen und wiederholen
   'records.list': method(
     s.object({ collection: slug }, { owner, mine: s.boolean(), cursor, limit: s.integer(1, 200) }),
     s.object({ records: s.array(record, 200), next_cursor: s.nullable(cursor) }),
   ),
   'records.get': method(s.object({ collection: slug, id: uuid }), record),
   // `version` beim Ändern mitgeben: weicht sie ab, antwortet der Host mit `conflict`. Beim Ändern (mit `id`) darf der
-  // Besitzer so zurückkommen, wie er kam, auch mit `id: null`; beim Anlegen nicht
+  // Besitzer so zurückkommen, wie er kam, auch mit `id: null`; beim Anlegen nicht. `rejected` mit `record_id_taken` beim
+  // Anlegen heißt: Er ist angelegt, nur die Antwort ging verloren, und ohne Zustimmung zeigt der Server ihn nicht
   'records.put': method(s.object({ collection: slug, owner: recordOwner, data: s.data() }, { id: uuid, version: s.integer(1, 2_147_483_647) }), record),
   'records.delete': method(s.object({ collection: slug, id: uuid }, { version: s.integer(1, 2_147_483_647) }), none),
   'events.list': method(s.object({ from: iso, to: iso }, { cursor }), s.object({ occurrences: s.array(occurrence, 1000), next_cursor: s.nullable(cursor) }), {
     scope: 'events:read',
   }),
-  // Nur, wenn die fragende Person selbst zugestimmt hat, sonst `consent_denied`: vorher `identity.token` aufrufen. Der Name
+  // Nur, wenn die fragende Person selbst zugestimmt hat, sonst `consent_required`: vorher `identity.token` aufrufen. Der Name
   // steht immer da, denn `members:read` erteilt der Admin; `person` ist `null` ohne Zustimmung der gefundenen Person
   'members.search': method(
     s.object({ query: s.string(100, { min: 2 }) }, { limit: s.integer(1, 50) }),

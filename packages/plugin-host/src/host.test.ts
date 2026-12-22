@@ -95,7 +95,11 @@ describe('Verbindung', () => {
   it('spielt die eingefrorenen Aufrufe ab', async () => {
     const b = await setup({ handlers: answers }).connect();
     expect(b.version).toBe(1);
-    for (const c of fixtures.calls) expect(await call(b, c.method, c.params), c.method).toEqual(c.result);
+    // `records.get` steht zweimal da (mit und ohne Zustimmung), daher je Beispiel eine eigene Antwort
+    for (const c of fixtures.calls) {
+      const one = await setup({ handlers: { ...answers, [c.method]: async () => c.result } }).connect();
+      expect(await call(one, c.method, c.params), c.method).toEqual(c.result);
+    }
   });
   it('nennt eine gefundene Person ohne Zustimmung nur mit Namen', async () => {
     const found = { members: [{ person: null, display_name: 'Ole Beispiel' }] };
@@ -194,11 +198,11 @@ describe('Prüfung', () => {
     const e = await b.call('groups.list', {}).catch((x: BridgeError) => x);
     expect(e).toMatchObject({ code: 'internal' });
     expect((e as BridgeError).message).not.toContain('geheim');
-    const id = fixtures.calls[3].params.id as string;
+    const id = fixtures.calls.find((c) => c.method === 'records.get')!.params.id as string;
     expect(await b.call('records.get', { collection: 'a', id }).catch((x: BridgeError) => x)).toMatchObject({ code: 'conflict', details: { version: 3 } });
     expect(await code(b.call('ui.toast', { text: 'x' }))).toBe('ok');
     expect(await code(b.call('records.delete', { collection: 'a', id }))).toBe('internal');
-    expect(await code(b.call('events.list', fixtures.calls[6].params as Params<'events.list'>))).toBe('unavailable');
+    expect(await code(b.call('events.list', fixtures.calls.find((c) => c.method === 'events.list')!.params as Params<'events.list'>))).toBe('unavailable');
     expect(onError).toHaveBeenCalledTimes(2);
   });
   it('gleichzeitige Tokenabrufe teilen sich einen', async () => {
@@ -381,7 +385,7 @@ describe('Datensätze von Personen ohne Zustimmung', () => {
   it('kommen mit null durch die Brücke und lassen sich so zurückschreiben', async () => {
     const id = '0190f8a0-0000-7000-8000-000000000001';
     const at = '2026-12-22T10:00:00.000Z';
-    const row = { id, collection: 'belege', owner: { type: 'member', id: null }, author: null, mine: false, data: { person: null }, version: 1, created_at: at, updated_at: at };
+    const row = { id, collection: 'belege', owner: { type: 'member', id: null }, author: null, mine: null, data: { person: null }, version: 1, created_at: at, updated_at: at };
     const send = vi.fn(async () => ({ ...row, version: 2 }));
     const api = { get: async (path: string) => (path.includes(id) ? row : { records: [row], next_cursor: null }), send };
     const ui = { consent: async () => null, openExternal: async () => false, ownHosts: [], gone: () => {}, toast: vi.fn(), resize: vi.fn(), navigate: vi.fn() };

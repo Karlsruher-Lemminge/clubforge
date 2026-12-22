@@ -233,6 +233,7 @@ describe('Fehler der API', () => {
     [401, 'session_revoked', 'forbidden'],
     [403, 'missing_scope', 'missing_scope'],
     [403, 'irgendwas', 'forbidden'],
+    [403, 'consent_required', 'consent_required'],
     [404, 'plugin_not_found', 'unavailable'],
     [404, 'not_found', 'not_found'],
     [409, 'identity_none', 'identity_none'],
@@ -301,6 +302,19 @@ describe('Ein Nein gilt bis zum Neuladen', () => {
     next.missing.add('identity');
     forgetRefusals();
     expect(await code(next.h['identity.token']!({}, next.ui))).toBe('ok');
+  });
+
+  it('fehlt die Zustimmung woanders, weiß die Seite, ob Fragen noch lohnt', async () => {
+    const { h, ui, api, host } = setup(null);
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path.endsWith('/consent')) return { missing: ['identity'], possible: ['identity'], grants: [] };
+      throw problem(403, 'consent_required');
+    });
+    const list = () => code(h['records.list']!({ collection: 'belege', mine: true }, ui));
+    expect(await list()).toBe('consent_required');
+    expect(host.consent).not.toHaveBeenCalled(); // fragen soll die Seite, wenn es passt
+    expect(await code(h['identity.token']!({}, ui))).toBe('consent_denied');
+    expect(await list()).toBe('consent_denied');
   });
 
   it('wer woanders zugestimmt hat, bekommt trotzdem ein Token', async () => {

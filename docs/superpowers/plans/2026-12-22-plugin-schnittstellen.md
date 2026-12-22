@@ -418,10 +418,15 @@ werden `rejected` mit `details.problem`.
   `members:read`, `members:external_id`, soweit erteilt. `commitments:read` gilt immer im Hintergrund, 365 Tage. `background` sonst nur für `act:*`.
 - `groups` im Token sind nur IDs, ohne private und ohne „Alle Mitglieder“.
 - **Kennungen:** Eine Kennung bekommt ein Plugin nur von Personen mit gültiger Zustimmung `identity`; für alle anderen steht `null` da, auch nach einem Widerruf, und es entsteht keine Zeile in `plugin_subject`.
-  `/members` und `responsibles` gibt es nur, wenn die fragende Person selbst zugestimmt hat (`403 consent_required`, in der Brücke `consent_denied`). `/events` und `/groups` gehen ohne
+  `/members` und `responsibles` gibt es nur, wenn die fragende Person selbst zugestimmt hat (`403 consent_required`, in der Brücke ebenso). `/events` und `/groups` gehen ohne
   Zustimmung und enthalten dann keine Personen. Namen in der Suche stehen immer da: Das Recht `members:read` erteilt der Admin.
-- In `records.*` betrifft das `owner.id`, `author` und Personenfelder in `data`; `mine` stimmt trotzdem. Beim Ändern darf das
+- In `records.*` betrifft das `owner.id`, `author` und Personenfelder in `data`; `mine` ist `null`, solange die Person selbst nicht zugestimmt hat. Beim Ändern darf das
   Plugin `owner` mit `id: null` zurückschicken: Der Handler lässt ihn dann weg, der Besitzer bleibt. Beim Anlegen und als Filter ist `id: null` `invalid_params`.
+- **`consent_required`** heißt in der Brücke: Zustimmung fehlt, gefragt wurde noch nicht. Die Seite ruft dann `identity.token` auf (das fragt) und wiederholt. Betrifft `members.search`, `records.list` mit
+  `mine` und Sammlungen, die die Person nur als Autor:in oder Besitzer:in liest. Die Brücke fragt dort nie von selbst. Nach einem Nein kommt an denselben Stellen `consent_denied`.
+- **Anlegen ohne Zustimmung:** Ging die Antwort verloren, wiederholt die Brücke mit derselben `id` und bekommt `409 record_id_taken`, in der Brücke `rejected` mit `details.problem`. Der Datensatz ist dann
+  angelegt; die `id` vergibt die Brücke selbst.
+- **Formulare und Knöpfe:** `DELETE /plugins/{slug}/actions` (Antwort `{ended}`) ruft `records.forget_me`, zu bedienen unter Profil › Plugins, auch bei abgeschaltetem Plugin. „Alles widerrufen“ ruft es mit.
 - **Nein:** Lehnt die Person ab, antwortet der Handler bis zum Neuladen der Seite ohne Dialog `consent_denied` bzw. bei Links `cancelled` (`wasRefused`, `refuse` in `handlers.ts`, je Plugin). Eine
   verstrichene Frist ist kein Nein.
 - **Dialoge:** nur über `AskDialog` (`apps/mobile/src/plugins/ask-dialog.tsx`), auch für `act.run` (2b): `title`, `plugin {name, publisher}`, `confirm`, `cancel`, Angaben als `children`, je Frage ein
