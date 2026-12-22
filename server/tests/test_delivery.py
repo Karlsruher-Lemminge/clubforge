@@ -489,6 +489,40 @@ def test_bundle_counts_half_delivered(owner, member, receiver):
     assert [d["count"] for _, d in phone.received()] == [2, 2] and len(browser.received()) == 2
 
 
+@pytest.mark.parametrize("case", ["newer", "same_time", "no_tag"])
+def test_retry_does_not_replace_newer_push(owner, member, receiver, case):
+    """Das Handy verpasst Nachricht 1 und bekommt Nachricht 2: Die Wiederholung von 1 würde 2 auf dem Gerät ersetzen."""
+    browser, phone = Device(owner, member, receiver), Device(owner, member, receiver, status=503)
+    tag, at = None if case == "no_tag" else str(uuid4()), datetime.now(UTC)
+    old = make_delivery(owner, member, title="ALT", tag=tag, created_at=at)
+    new = make_delivery(owner, member, title="NEU", tag=tag,
+                        created_at=at if case == "same_time" else at + timedelta(seconds=10))
+    go(old)
+    phone.answer(owner, 201)
+    go(new, now=LATER + timedelta(seconds=10))
+    go(old, now=row(owner, old).not_before)
+    assert [d["title"] for _, d in phone.received()] == (["NEU"] if case == "newer" else ["NEU", "ALT"])
+    assert [d["title"] for _, d in browser.received()] == ["ALT", "NEU"]
+    assert [row(owner, i).status for i in (old, new)] == ["sent", "sent"]
+
+
+def test_first_attempt_ignores_newer_push(owner, member, receiver):
+    """Nur Wiederholungen entfallen: Ein aufgeschobener Auftrag geht beim ersten Versuch hinaus wie bisher."""
+    dev, tag, at = Device(owner, member, receiver), str(uuid4()), datetime.now(UTC)
+    old = make_delivery(owner, member, title="ALT", tag=tag, created_at=at - timedelta(minutes=1))
+    go(make_delivery(owner, member, title="NEU", tag=tag, created_at=at))
+    go(old)
+    assert [d["title"] for _, d in dev.received()] == ["NEU", "ALT"]
+
+
+def test_batch_is_sent_oldest_first(owner, member, receiver):
+    dev, tag, at = Device(owner, member, receiver), str(uuid4()), datetime.now(UTC)
+    ids = [make_delivery(owner, member, title=str(age), tag=tag, created_at=at - timedelta(minutes=age))
+           for age in (1, 3, 0, 2)]
+    go(*ids)
+    assert [d["title"] for _, d in dev.received()] == ["3", "2", "1", "0"]
+
+
 def test_rejected_subscription_is_dropped_after_repeated_failures(owner, member, receiver):
     Device(owner, member, receiver, status=403)
     for _ in range(delivery.SUB_MAX_FAILURES):

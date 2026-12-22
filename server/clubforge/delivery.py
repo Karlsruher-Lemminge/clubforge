@@ -75,7 +75,7 @@ def deliver_due(now: datetime | None = None, *, only: list[UUID] | None = None, 
                       updated_at = now()
                     FROM due WHERE d.id = due.id RETURNING d.*"""),
             {"now": now, "lease": now + LEASE, "n": limit, "all": only is None, "only": only or []}).all()
-    for d in rows:
+    for d in sorted(rows, key=lambda r: r.created_at):  # RETURNING sichert keine Reihenfolge zu
         try:
             out = _process(d, now, signer, extra_hosts)
         except Exception as e:  # ein kaputter Auftrag darf die übrigen nicht aufhalten
@@ -179,9 +179,15 @@ class _Push:
 
 
 def _prepare_push(conn: Connection, d, now: datetime) -> _Push | Outcome:
-    subs = conn.execute(text("""SELECT id, endpoint, p256dh, auth FROM push_subscription WHERE member_id = :m
-                                AND id <> ALL(:done) ORDER BY created_at, id"""),
-                        {"m": d.member_id, "done": d.done_subs}).all()
+    # Eine Wiederholung darf auf dem Gerät keine neuere Mitteilung mit gleichem `tag` ersetzen. Bei gleicher
+    # `created_at` (ein Stapel des Verteilers) ist offen, welche neuer ist: Dann geht sie hinaus, damit keine fehlt.
+    subs = conn.execute(
+        text("""SELECT s.id, s.endpoint, s.p256dh, s.auth FROM push_subscription s
+                WHERE s.member_id = :m AND s.id <> ALL(:done) AND (:first OR NOT EXISTS (
+                  SELECT 1 FROM notification_delivery n WHERE n.member_id = :m AND n.channel = 'push' AND n.tag = :t
+                    AND n.created_at > :c AND s.id = ANY(n.done_subs)))
+                ORDER BY s.created_at, s.id"""),
+        {"m": d.member_id, "done": d.done_subs, "first": d.attempts <= 1, "t": d.tag, "c": d.created_at}).all()
     if not subs:
         return Outcome("suppressed", "no_device")
     title, count = d.title, 1
