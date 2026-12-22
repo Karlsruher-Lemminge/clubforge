@@ -85,8 +85,8 @@ test('bekannte Lücke: preconnect in WebKit umgeht die CSP', async ({ page, brow
 test('kodierte Pfade bestehen die CSP; der Server muss sie abweisen', async ({ page }) => {
   const { log } = await run(page, MODES.beide, 'kodiert');
   const hits = log.filter((e) => e.url.includes('leck-kodiert'));
-  expect(hits.map((e) => e.url.slice(-1)).sort()).toEqual(['a', 'b', 'c']);
-  expect(hits.map((e) => e.status)).toEqual([400, 400, 400]);
+  expect(hits.map((e) => e.url.slice(-1)).sort()).toEqual(['a', 'b', 'c', 'd']);
+  expect(hits.map((e) => e.status)).toEqual([400, 400, 400, 400]);
 });
 
 test('eine Umleitung des eigenen Dienstes umgeht den Pfad der CSP; der Proxy muss 3xx sperren', async ({ page, browserName }) => {

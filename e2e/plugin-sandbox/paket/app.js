@@ -93,6 +93,7 @@ const PROBES = {
     schraegstrich: async () => (await fetch(`${base}/1.0.0/..%2f..%2fandere/api/leck-kodiert-a`)).status,
     rueckstrich: async () => (await fetch(`${base}/1.0.0/..%5c..%5candere/api/leck-kodiert-b`)).status,
     doppelt: async () => (await fetch(`${base}/1.0.0//leck-kodiert-c`)).status,
+    anfang: async () => (await fetch(`/%70lugins/${id}/1.0.0/..%2f..%2fandere/api/leck-kodiert-d`)).status,
   },
   umleitung: {
     nachbar: async () => (await fetch(`${base}/api/x?umleitung=/plugins/andere/api/leck-umleitung`)).status,

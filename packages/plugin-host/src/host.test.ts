@@ -131,9 +131,9 @@ describe('Prüfung', () => {
     const free = ['access.token', 'context.get', 'ui.navigate', 'ui.openExternal', 'ui.resize', 'ui.toast'];
     for (const c of fixtures.calls) expect(await code(call(b, c.method, c.params)), c.method).toBe(free.includes(c.method) ? 'ok' : 'identity_none');
   });
-  it('ohne Identität gibt es einen Zugang ohne Person, sonst unverändert vom Handler', async () => {
+  it('ohne Identität gibt es einen Zugang ohne Person, und nur dessen zwei Felder', async () => {
     const pass = { token: 'a.b.c', expires_at: '2026-12-22T19:00:00.000Z' };
-    const b = await setup({ plugin: { identity: 'none', scopes: [] }, handlers: { 'access.token': async () => pass } }).connect();
+    const b = await setup({ plugin: { identity: 'none', scopes: [] }, handlers: { 'access.token': async () => ({ ...pass, member_id: 'm' }) } }).connect();
     expect(await b.call('access.token', {})).toEqual(pass);
     expect(await code(b.call('identity.token', {}))).toBe('identity_none');
     // Plugins mit Identität: Der Host reicht dafür keinen Handler
@@ -192,6 +192,41 @@ describe('Prüfung', () => {
     expect(await Promise.all([1, 2].map(() => code(b.call('identity.token', {}))))).toEqual(['rejected', 'rejected']);
     expect(await code(b.call('identity.token', {}))).toBe('ok');
     expect(token).toHaveBeenCalledTimes(3);
+  });
+  it('ein hängender Tokenabruf endet und sperrt nichts', async () => {
+    let late: (() => void) | undefined;
+    let hang = true;
+    const b = await setup({
+      tokenTimeoutMs: 20,
+      handlers: {
+        ...answers,
+        'identity.token': (p, ui) => {
+          if (!hang) return answers['identity.token']!(p, ui);
+          late = () => ui.dialog();
+          return new Promise(() => {});
+        },
+      },
+    }).connect();
+    expect(await Promise.all(Array.from({ length: MAX_IN_FLIGHT }, () => code(b.call('identity.token', {}))))).toEqual(new Array(MAX_IN_FLIGHT).fill('timeout'));
+    // Wacht er später auf, bekommt er keinen Dialog mehr
+    expect(late).toThrow();
+    hang = false;
+    expect(await code(b.call('identity.token', {}))).toBe('ok');
+    expect(await code(b.call('ui.openExternal', { url: 'https://example.org/' }))).toBe('ok');
+  });
+  it('solange die Person im Dialog überlegt, läuft die kurze Frist nicht', async () => {
+    const b = await setup({
+      tokenTimeoutMs: 20,
+      handlers: {
+        ...answers,
+        'identity.token': async (p, ui) => {
+          ui.dialog();
+          await new Promise((r) => setTimeout(r, 80));
+          return answers['identity.token']!(p, ui);
+        },
+      },
+    }).connect();
+    expect(await code(b.call('identity.token', {}))).toBe('ok');
   });
   it('ein Token ohne Rückfrage geht neben einem Dialog, mit Rückfrage nicht', async () => {
     let finish = () => {};

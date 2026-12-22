@@ -35,6 +35,11 @@ export const MAX_IN_FLIGHT = 16;
 export const MAX_CALLS = 100;
 export const CALL_WINDOW_MS = 10_000;
 
+/** Frist für `identity.token`: Den Abruf teilen sich alle Aufrufe, ein hängender legte sonst die ganze Brücke lahm */
+export const TOKEN_TIMEOUT_MS = 15_000;
+/** Dieselbe Frist, sobald die Zustimmung offen ist: Die Person darf lesen */
+export const CONSENT_TIMEOUT_MS = 600_000;
+
 export interface PluginInfo {
   id: string;
   version: string;
@@ -68,6 +73,7 @@ export interface HostOptions {
   /** Unerwartete Fehler eines Handlers; das Plugin erfährt nur `internal` */
   onError?: (method: string, error: unknown) => void;
   now?: () => number;
+  tokenTimeoutMs?: number;
 }
 
 export interface PluginHost {
@@ -148,20 +154,34 @@ export function openPlugin(o: HostOptions): PluginHost {
     const handler = o.handlers[name as keyof Handlers] as ((p: unknown, ui: HandlerUi) => Promise<unknown>) | undefined;
     if (!handler) throw new BridgeError('unavailable');
     let mine = false;
+    let over = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let expire = () => {};
+    const limit = (ms: number) => {
+      if (name !== 'identity.token') return;
+      clearTimeout(timer);
+      timer = setTimeout(() => expire(), ms);
+    };
     const ui: HandlerUi = {
       dialog: () => {
+        if (over) throw new BridgeError('timeout');
         if (mine) return;
         if (dialog) throw new BridgeError('busy');
         dialog = mine = true;
+        limit(CONSENT_TIMEOUT_MS);
       },
     };
     try {
       if (m.interactive && name !== 'identity.token') ui.dialog();
-      const result = await handler(params, ui);
+      const expired = new Promise<never>((_, reject) => (expire = () => reject(new BridgeError('timeout'))));
+      limit(o.tokenTimeoutMs ?? TOKEN_TIMEOUT_MS);
+      const result = await Promise.race([handler(params, ui), expired]);
       const drift = schemaProblem(m.result.json, result, false);
       if (drift) throw new Error(`Antwort passt nicht zum Protokoll: ${drift}`);
       return result;
     } finally {
+      over = true;
+      clearTimeout(timer);
       if (mine) dialog = false;
     }
   };
@@ -192,7 +212,9 @@ export function openPlugin(o: HostOptions): PluginHost {
       if (name === 'context.get') return reply({ v: 1, id, ok: true, result: context });
       if (name === 'identity.token') token ??= run(name, m, raw.params).finally(() => (token = null));
       const result = await (name === 'identity.token' ? token : run(name, m, raw.params));
-      reply({ v: 1, id, ok: true, result });
+      // Ohne Identität darf auch ein überzähliges Feld der API nicht durchrutschen
+      const { token: pass, expires_at } = result as Result<'access.token'>;
+      reply({ v: 1, id, ok: true, result: name === 'access.token' ? { token: pass, expires_at } : result });
     } catch (e) {
       if (!(e instanceof BridgeError)) o.onError?.(String(raw.method).slice(0, 60), e);
       const known = e instanceof BridgeError ? e : new BridgeError('internal');

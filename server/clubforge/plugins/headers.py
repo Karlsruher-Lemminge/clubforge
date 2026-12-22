@@ -14,7 +14,7 @@ Die Trennung zwischen Plugin und App hängt an ihnen. Die Vorlage `headers.v1.js
 import hashlib
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -38,7 +38,7 @@ def etag(content: bytes, headers: Mapping[str, str]) -> str:
 
 
 def package_headers(app_origin: str, sync_origin: str, plugin_id: str, version: str, *,
-                    own_service: bool = False, connect_hosts: Sequence[str] = ()) -> dict[str, str]:
+                    own_service: bool = False, connect_hosts: Collection[str] = ()) -> dict[str, str]:
     """Kopfzeilen für `/plugins/<id>/<version>/…`. `own_service`: Dienst als Container unter `/plugins/<id>/api/`;
     ein externer Dienst steht mit seinem Host in `connect_hosts`. Unerwartete Zeichen sind ein Fehler: Ein Semikolon
     oder Leerzeichen in einem Wert schriebe die Richtlinie um. Die eigenen Hosts sind nie ein Ziel, sie öffneten dem
@@ -48,7 +48,7 @@ def package_headers(app_origin: str, sync_origin: str, plugin_id: str, version: 
             and not own_hosts(app_origin, sync_origin) & set(connect_hosts)):
         raise ValueError("Unzulässiger Wert für die Kopfzeilen eines Pakets")
     connect = [f"{app_origin}/plugins/{plugin_id}/api/"] if own_service else []
-    connect += [f"https://{h}" for h in connect_hosts]
+    connect += [f"https://{h}" for h in sorted(connect_hosts)]
     package = f"{app_origin}/plugins/{plugin_id}/{version}/"
     values = {"app": app_origin, "package": package, "connect": " ".join(connect)}
 

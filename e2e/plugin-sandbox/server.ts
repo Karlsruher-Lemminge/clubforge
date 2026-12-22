@@ -146,8 +146,8 @@ function app(req: IncomingMessage, res: ServerResponse) {
     entry.status = status;
     res.writeHead(status, { 'Cache-Control': 'no-store', ...headers }).end(body);
   };
-  // Regel für Caddy (Strang 1d): Kodierte Trenner und leere Teile unter /plugins/ abweisen, bevor ein Pfad zugeordnet wird
-  if (/^\/plugins\//i.test(req.url ?? '') && /%2f|%5c|%2e|%25|\\|\/\//i.test((req.url ?? '').split('?')[0])) return send(400, {});
+  // Dieselbe Regel wie für Caddy (Schnittstellen § 4): kodierte Trenner, leere Teile und einen kodierten Anfang abweisen
+  if (/^\/(?:\/|[^/?]*%[4-7][0-9a-f]|plugins[^?]*(?:%2e|%2f|%5c|%25|\\|\/\/|\/\.{1,2}(?:[/?]|$)))/i.test(req.url ?? '')) return send(400, {});
   const url = new URL(req.url ?? '/', APP);
   if (url.pathname === '/__log') {
     log.pop();

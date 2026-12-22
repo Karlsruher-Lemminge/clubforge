@@ -202,6 +202,7 @@ UPDATES = [
      "settings/saison"),
     ("trikotgroesse", "collections/groesse/read", ["author", "role:club_admin", "viewers"],
      "collections/groesse/read/viewers"),
+    ("trikotgroesse", "pages/2", {"id": "app", "title": {"de": "App"}, "kind": "app", "path": "index.html"}, "package"),
     ("trikotgroesse", "collections/groesse/write", ["author", "viewers"], "collections/groesse/write/viewers"),
     ("trikotgroesse", "collections/treffpunkt/owner", "rudel", "collections/treffpunkt/owner"),
     ("trikotgroesse", "collections/neu", {"schema": {"type": "object", "properties": {"a": {"type": "string"}}},
@@ -474,6 +475,13 @@ def test_der_eigene_host_ist_kein_ziel(host):
     """Als `connect_hosts` öffnete er dem Paket die ganze API und die Dienste der Nachbarn."""
     with pytest.raises(ValueError):
         headers.package_headers(APP, SYNC, "a1", "1.0.0", connect_hosts=[host])
+
+
+def test_reihenfolge_der_hosts_ist_egal():
+    """Sie kommen aus einem frozenset: Zwei Prozesse lieferten sonst verschiedene ETags."""
+    a, b = (headers.package_headers(APP, SYNC, "a1", "1.0.0", connect_hosts=h)
+            for h in (["x.example.org", "y.example.org"], ["y.example.org", "x.example.org"]))
+    assert a == b
 
 
 def test_entzogener_host_aendert_das_etag():
