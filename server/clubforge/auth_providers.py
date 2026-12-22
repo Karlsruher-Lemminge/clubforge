@@ -147,6 +147,12 @@ def _mail_missing(rows: list[ProviderCfg]) -> bool:
     return mail_required(rows) and not any(x.type == "email" and x.enabled for x in rows)
 
 
+def _check_mail(rows: list[ProviderCfg], was_missing: bool) -> None:
+    """Nur der Wechsel in diesen Zustand: Wer ihn von vor 0.8 hat, kann die Wege weiter bearbeiten."""
+    if _mail_missing(rows) and not was_missing:
+        raise Problem(409, "email_required", "Mit Google oder Microsoft muss auch der Link per Mail aktiv sein")
+
+
 @router.get("")
 def list_providers(p: CurrentPrincipal) -> dict:
     with tx(p.member_id) as conn:
@@ -165,6 +171,7 @@ def create_provider(body: ProviderCreate, p: CurrentPrincipal) -> dict:
         _admin(conn, p)
         if conn.execute(text("SELECT 1 FROM auth_provider WHERE id = :id"), {"id": body.id}).first():
             raise Problem(409, "exists", "Diesen Kurznamen gibt es schon")
+        was_missing = _mail_missing(load_providers(conn))
         conn.execute(text("""INSERT INTO auth_provider (id, type, template, label, icon, link_by_email, position,
                                                         enabled)
                              VALUES (:id, 'oidc', :t, :l, :i, :lbe,
@@ -179,6 +186,7 @@ def create_provider(body: ProviderCreate, p: CurrentPrincipal) -> dict:
             cols["extra_params"] = tpl["extra_params"]
         if cols:
             _write(conn, body.id, cols)
+        _check_mail(load_providers(conn), was_missing)
         after = _snapshot(conn, body.id)
         audit.write(conn, p.member_id, "auth_provider.create", "auth_provider", None, before=None, after=after,
                     note=body.id)
@@ -206,10 +214,7 @@ def update_provider(pid: str, body: ProviderIn, p: CurrentPrincipal) -> dict:
         rows = load_providers(conn)
         if not any(x.enabled and x.available for x in rows) and before and before["enabled"]:
             raise Problem(409, "last_method", "Mindestens ein Anmeldeweg muss aktiv bleiben")
-        # Nur der Wechsel in diesen Zustand: Wer ihn von früher hat, kann die Wege weiter bearbeiten
-        if _mail_missing(rows) and not was_missing:
-            raise Problem(409, "email_required",
-                          "Mit Google oder Microsoft muss auch der Link per Mail aktiv sein")
+        _check_mail(rows, was_missing)
         audit.write(conn, p.member_id, "auth_provider.update", "auth_provider", None, before=before, after=after,
                     note=pid)
         out = _full(conn, pid)
