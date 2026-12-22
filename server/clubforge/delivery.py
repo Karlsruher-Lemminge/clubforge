@@ -202,8 +202,8 @@ def _send_push(p: _Push, d, now: datetime, signer: Vapid02 | None, extra_hosts: 
     last_error = ""
     results: list[tuple[UUID, str]] = []
     for s in p.subs:
-        res, err = push.send_push(s, p.payload, topic=push.topic_for(d.tag) if d.tag else None, urgency=d.priority,
-                                  ttl=PUSH_TTL[d.priority], signer=signer, extra_hosts=extra_hosts)
+        res, err = push.send_push(s, p.payload, topic=push.topic_for(s.auth, d.tag) if d.tag else None,
+                                  urgency=d.priority, ttl=PUSH_TTL[d.priority], signer=signer, extra_hosts=extra_hosts)
         results.append((s.id, res))
         if res == "ok":
             ok += 1

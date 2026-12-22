@@ -304,8 +304,7 @@ def test_push_is_encrypted_and_signed(owner, member, receiver):
     assert data == {"title": "Mia in Soffi-Kanal", "body": "Hallo zusammen", "url": r.target_url, "priority": "high",
                     "tag": r.tag, "count": 1}
     assert headers["content-encoding"] == "aes128gcm" and headers["urgency"] == "high"
-    assert headers["ttl"] == str(24 * 3600) and headers["topic"] == push.topic_for(r.tag)
-    assert len(headers["topic"]) <= 32
+    assert headers["ttl"] == str(24 * 3600) and len(headers["topic"]) == 32
     # VAPID: Schlüssel im Kopf ist der des Absenders; die Signatur gehört zum Push-Dienst (aud)
     scheme, _, rest = headers["authorization"].partition(" ")
     parts = dict(p.strip().split("=", 1) for p in rest.split(","))
@@ -345,13 +344,26 @@ def test_bundling_within_two_minutes(owner, member, receiver):
     got = [d for _, d in dev.received()]
     assert [d["title"] for d in got] == [title, bt.replace("{n}", "2"), bt.replace("{n}", "3")]
     assert [d["count"] for d in got] == [1, 2, 3]
-    assert got[2]["body"] == "Nachricht 2" and {h["topic"] for h, _ in dev.received()} == {push.topic_for(tag)}
+    assert got[2]["body"] == "Nachricht 2"
+    assert len({h["topic"] for h, _ in dev.received()}) == 1  # der Push-Dienst ersetzt die wartende
     # nach mehr als zwei Minuten Pause beginnt wieder bei 1; eine andere Unterhaltung zählt für sich
     later = make_delivery(owner, member, title=title, tag=tag, bundle_title=bt)
     go(later, now=LATER + timedelta(minutes=5))
     other = make_delivery(owner, member, title="Anderer", tag=str(uuid4()), bundle_title="{n} neue Nachrichten in X")
     go(other, now=LATER + timedelta(minutes=5, seconds=10))
     assert [d["count"] for _, d in dev.received()][3:] == [1, 1]
+
+
+def test_topic_does_not_link_devices(owner, member, receiver):
+    """Push-Dienst und Gateway sollen nicht sehen, welche Geräte zur selben Unterhaltung gehören."""
+    a, b = Device(owner, member, receiver), Device(owner, member, receiver)
+    tag, other = str(uuid4()), str(uuid4())
+    for t in (tag, tag, other):
+        go(make_delivery(owner, member, tag=t))
+    topics = [[h["topic"] for h, _ in d.received()] for d in (a, b)]
+    for first, second, third in topics:
+        assert first == second != third
+    assert not set(topics[0]) & set(topics[1])
 
 
 def test_gone_subscription_is_deleted(owner, member, receiver):

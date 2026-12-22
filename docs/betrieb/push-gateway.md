@@ -12,12 +12,16 @@ letzte Stand einen Tag weiter.
 
 | Wer | Sieht | Sieht nicht |
 |---|---|---|
-| Gateway | Gerätetoken, IP-Adresse bei Anfragen, welches Gerät zu welchem Vereinsserver gehört, Zeitpunkt, Größe | Inhalt, Absender, Namen |
-| Apple, Google | Gerätetoken, App, Zeitpunkt, Größe, zufällige Kennung je Verein, den Platzhalter „Neue Mitteilung“ (nur Apple) | Inhalt, Vereinsname |
+| Gateway | Gerätetoken, IP-Adresse bei Anfragen, welches Gerät zu welchem Vereinsserver gehört, Zeitpunkt, Größe, Dringlichkeit, je Gerät eine Kennung für zusammengehörende Mitteilungen | Inhalt, Absender, Namen, welche Geräte zur selben Unterhaltung gehören |
+| Apple, Google | Gerätetoken, App, Zeitpunkt, Größe, zufällige Kennung je Verein; nur Apple: Dringlichkeit, den Platzhalter „Neue Mitteilung“ und die Kennung für zusammengehörende Mitteilungen (neu gebildet) | Inhalt, Vereinsname |
+
+Die Kennung für zusammengehörende Mitteilungen lässt eine neue Mitteilung die ältere derselben Unterhaltung ersetzen. Sie ist
+auf jedem Gerät eine andere. Aus vielen Mitteilungen zur selben Zeit ließe sich eine Gruppe trotzdem vermuten.
 
 Nachrichten an Handys gehen sofort weiter und werden nicht gespeichert; für die Desktop-App liegen sie verschlüsselt bereit,
 bis sie abgeholt sind. Der Kontakt des Vereinsservers (`CF_VAPID_SUBJECT`, oft eine Mailadresse) kommt beim Gateway an, wird
-aber weder gespeichert noch protokolliert. Das Zugriffsprotokoll des Containers enthält IP-Adressen: Frist festlegen.
+aber weder gespeichert noch protokolliert. Das Zugriffsprotokoll des Containers enthält IP-Adressen und zu
+jeder Nachricht Zeitpunkt und Endpunkt (`/v1/push/…`), also ein Gerät und einen Verein: Frist festlegen.
 
 ## Einrichten
 
