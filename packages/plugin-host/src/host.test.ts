@@ -97,6 +97,11 @@ describe('Verbindung', () => {
     post(fixtures.hello);
     post(fixtures.hello);
     await new Promise((r) => setTimeout(r, 10));
+  it('nennt eine gefundene Person ohne Zustimmung nur mit Namen', async () => {
+    const found = { members: [{ person: null, display_name: 'Ole Beispiel' }] };
+    const b = await setup({ handlers: { 'members.search': async () => found } }).connect();
+    expect(await b.call('members.search', { query: 'ole' })).toEqual(found);
+  });
     expect(onConnect).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
     post({ ...fixtures.hello, nonce: 'anders' });

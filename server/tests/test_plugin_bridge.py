@@ -465,27 +465,72 @@ def test_termine_seitenweise(owner, api, slug, monkeypatch):  # noqa: F811
     assert api("GET", "/events", params=span(500)).status_code == 422
 
 
-def test_mitglieder_suche_nennt_nur_kennungen(owner, api, slug):  # noqa: F811
+def test_mitglieder_suche_nur_mit_eigener_zustimmung(owner, api, slug):  # noqa: F811
     pid, _ = insert(owner, example("auslagen", slug, scopes=["members:read"], optional_scopes=[], webhooks=[]),
                     ["members:read"])
-    name = one(owner, "SELECT display_name FROM member WHERE id = :m", m=OLE)[0]
-    r = api("GET", "/members", params={"query": name[:6]}).json()["members"]
-    hit = next(x for x in r if x["display_name"] == name)
-    assert set(hit) == {"person", "display_name"} and str(OLE) not in json.dumps(r)
+
+    def search(**params) -> httpx.Response:
+        return api("GET", "/members", params=params)
+
+    assert code(search(query="er")) == (403, "consent_required")
+    agree(api, "identity", member=TOM)  # die Zustimmung einer anderen Person hilft nicht
+    assert code(search(query="er")) == (403, "consent_required")
+    assert one(owner, "SELECT count(*) FROM plugin_subject WHERE plugin_id = :p", p=pid)[0] == 0
+    agree(api, "identity")
+    assert search(query="er").status_code == 200
+    api("DELETE", "/consent")
+    assert code(search(query="er")) == (403, "consent_required")
+
+
+def test_mitglieder_suche_nennt_kennungen_nur_mit_zustimmung(owner, api, slug):  # noqa: F811
+    pid, _ = insert(owner, example("auslagen", slug, scopes=["members:read"], optional_scopes=[], webhooks=[]),
+                    ["members:read"])
+    agree(api, "identity")
+    name = one(owner, "SELECT display_name FROM member WHERE id = :m", m=TOM)[0]
+
+    def person():
+        r = api("GET", "/members", params={"query": name[:6]}).json()["members"]
+        assert str(TOM) not in json.dumps(r)
+        hit = next(x for x in r if x["display_name"] == name)
+        assert set(hit) == {"person", "display_name"}
+        return hit["person"]
+
+    known = "SELECT member_id FROM plugin_subject WHERE plugin_id = :p AND member_id <> :m"
+    assert person() is None  # der Name steht da, eine Kennung entsteht nicht
+    assert len(api("GET", "/members", params={"query": "er", "limit": 50}).json()["members"]) > 5
+    with owner.connect() as c:
+        assert c.execute(text(known), {"p": pid, "m": MIA}).all() == []
+    agree(api, "identity", member=TOM)
+    s = person()
     assert one(owner, "SELECT member_id FROM plugin_subject WHERE plugin_id = :p AND subject = :s", p=pid,
-               s=hit["person"])[0] == OLE
+               s=s)[0] == TOM
+    api("DELETE", "/consent", TOM)
+    assert person() is None  # auch eine schon bekannte Kennung kommt nach dem Widerruf nicht mehr
+
     for query in ("%%", "__", "\\\\"):
         assert api("GET", "/members", params={"query": query}).json()["members"] == [], query
     assert api("GET", "/members", params={"query": "  "}).status_code == 422
     assert len(api("GET", "/members", params={"query": "er", "limit": 3}).json()["members"]) == 3
     with owner.begin() as c:
-        c.execute(text("UPDATE member SET app_blocked_at = now() WHERE id = :m"), {"m": OLE})
+        c.execute(text("UPDATE member SET app_blocked_at = now() WHERE id = :m"), {"m": TOM})
     try:
         r = api("GET", "/members", params={"query": name}).json()["members"]
         assert name not in [x["display_name"] for x in r]
     finally:
         with owner.begin() as c:
-            c.execute(text("UPDATE member SET app_blocked_at = NULL WHERE id = :m"), {"m": OLE})
+            c.execute(text("UPDATE member SET app_blocked_at = NULL WHERE id = :m"), {"m": TOM})
+
+
+def test_termine_und_gruppen_ohne_zustimmung_und_ohne_personen(owner, api, slug):  # noqa: F811
+    pid, _ = insert(owner, example("auslagen", slug, scopes=["events:read", "groups:read"], optional_scopes=[],
+                                   webhooks=[]), ["events:read", "groups:read"])
+    rows = api("GET", "/events", params=span()).json()["occurrences"]
+    assert rows and set(rows[0]) == {
+        "id", "event_id", "title", "start_at", "end_at", "all_day", "location", "cancelled_at", "cancel_reason",
+        "rudel_ids", "capacity", "going", "maybe", "waitlist"}
+    found = api("GET", "/groups").json()["groups"]
+    assert found and set(found[0]) == {"id", "name"}
+    assert one(owner, "SELECT count(*) FROM plugin_subject WHERE plugin_id = :p", p=pid)[0] == 0
 
 
 def test_gruppen_ohne_private(owner, api, slug):  # noqa: F811

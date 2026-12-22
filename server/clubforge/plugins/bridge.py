@@ -284,19 +284,24 @@ def events(u: CurrentPluginUser, from_: Annotated[datetime, Query(alias="from")]
 @router.get("/members", summary="Mitglieder nach Namen suchen (members.search)")
 def members(u: CurrentPluginUser, query: Annotated[str, Query(min_length=2, max_length=100)],
             limit: Annotated[int, Query(ge=1, le=50)] = 20) -> dict[str, list[dict]]:
+    """Namen aller, die das Plugin sehen darf (`members:read` erteilt der Admin), eine Kennung aber nur von Personen
+    mit gültiger Zustimmung `identity`; sonst `null` und keine Zeile in `plugin_subject`."""
     u.plugin.need("members:read")
     like = "%" + "".join(f"\\{c}" if c in "\\%_" else c for c in query.strip()) + "%"
     if len(like) < 4:
         raise Problem(422, "invalid_query", "Mindestens zwei Zeichen")
     with plugin_tx(u) as conn:
+        if not consent.granted(conn, u.plugin.id, u.member_id, consent.IDENTITY):
+            raise Problem(403, "consent_required", "Dafür fehlt noch deine Zustimmung", missing=[consent.IDENTITY])
         _as_account(conn, u.plugin)
         rows = conn.execute(text("""
             SELECT m.id, m.display_name FROM cf_integration_members() x JOIN member m ON m.id = x.id
             WHERE m.listed AND m.display_name ILIKE :q ORDER BY m.display_name, m.id LIMIT :n"""),
             {"q": like, "n": limit}).all()
     with plugin_tx(u) as conn:
-        return {"members": [{"person": str(registry.subject(conn, u.plugin.id, r.id)),
-                             "display_name": r.display_name[:200]} for r in rows]}
+        known = {r.id: str(registry.subject(conn, u.plugin.id, r.id)) for r in rows
+                 if consent.granted(conn, u.plugin.id, r.id, consent.IDENTITY)}
+    return {"members": [{"person": known.get(r.id), "display_name": r.display_name[:200]} for r in rows]}
 
 
 @router.get("/groups", summary="Nicht private Gruppen (groups.list)")

@@ -63,8 +63,8 @@ const ownerType = s.oneOf(['club', 'rudel', 'event', 'occurrence', 'member']);
 
 /** Woran ein Datensatz hängt; `id` fehlt genau bei `club`. Bei `member` steht dort die Kennung je Plugin. */
 const owner = s.object({ type: ownerType }, { id: uuid });
-/** Kennungen gibt es nur von Personen, die dem Plugin zugestimmt haben. Sonst steht `null` da: in `owner.id` (bei
- * `member`), in `author` und in den Personenfeldern von `data`. */
+/** Eine Kennung bekommt ein Plugin nur von Personen mit gültiger Zustimmung `identity`; für alle anderen steht `null` da,
+ * auch nach einem Widerruf: in `owner.id` (bei `member`), in `author`, in den Personenfeldern von `data` und in `person`. */
 const recordOwner = s.object({ type: ownerType }, { id: s.nullable(uuid) });
 const record = s.object({
   id: uuid,
@@ -228,7 +228,7 @@ export const METHODS = {
   }),
   'members.search': method(
     s.object({ query: s.string(100, { min: 2 }) }, { limit: s.integer(1, 50) }),
-    s.object({ members: s.array(s.object({ person: uuid, display_name: s.string(200) }), 50) }),
+    s.object({ members: s.array(s.object({ person: s.nullable(uuid), display_name: s.string(200) }), 50) }),
     { scope: 'members:read' },
   ),
   'groups.list': method(none, s.object({ groups: s.array(s.object({ id: uuid, name: s.string(200) }), 1000) }), { scope: 'groups:read' }),
