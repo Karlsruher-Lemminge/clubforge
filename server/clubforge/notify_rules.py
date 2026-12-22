@@ -88,6 +88,8 @@ RULES: list[Rule] = [
     Rule("integration_notice", "Hinweis einer Integration", "Verein", ("IntegrationNotice",), push=True, bell=True,
          hint="Absender „Integration …“; nur wenn der Verein eine Integration eingerichtet hat",
          recipients=r.integration_notice),
+    Rule("plugin_token_expiring", "Zugang eines Plugins läuft ab (Vereins-Admins)", "Verein", ("PluginTokenExpiring",),
+         bell=True, recipients=r.plugin_token_expiring),
     # ---- Umfragen (F-POLL); die Erinnerung legt der Worker-Job an (polls.create_poll_reminders)
     Rule("poll_new", "Neue Umfrage in abonnierter Unterhaltung", "Umfragen", ("PollCreated",), push=True, bell=True,
          digest=True, recipients=r.poll_new),

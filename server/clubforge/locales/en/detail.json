@@ -51,5 +51,11 @@
   "unknown_block": "Unknown display block {type}",
   "unknown_event_types": "Unknown event types: {types}",
   "unknown_role": "Unknown role {role}",
-  "plugin_missing_scope": "The plugin lacks the permission {scope}"
+  "plugin_missing_scope": "The plugin lacks the permission {scope}",
+  "plugin_needs_version": "This plugin needs clubforge {version} or later",
+  "plugin_scope_not_wanted": "The manifest does not ask for these permissions: {scopes}",
+  "plugin_scope_required": "The plugin does not work without these permissions: {scopes}",
+  "plugin_scope_alone": "These permissions only work together with another one: {scopes}",
+  "plugin_scope_conflict": "These permissions rule out ones granted earlier: {scopes}",
+  "plugin_group_not_allowed": "Private and archived {other} cannot be allowed"
 }

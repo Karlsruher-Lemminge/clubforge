@@ -47,7 +47,7 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "rudel_notification_pref", "event_notification_pref", "member_block", "member_department", "member_role",
             "rudel_join_request", "notification", "notification_delivery", "push_subscription", "ical_token",
             "session", "export_job", "member_mail_state", "member_identity", "login_ticket", "rules_acceptance",
-            "command_log", "plugin_consent", "plugin_session"]
+            "command_log", "plugin_role", "plugin_consent", "plugin_session"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -287,6 +287,17 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     conn.execute(text("""UPDATE export_job SET status = 'expired', data = NULL
                          WHERE status = 'ready' AND expires_at < :now"""), {"now": now})
     conn.execute(text("DELETE FROM export_job WHERE created_at < :t"), {"t": now - timedelta(days=30)})
+    # Kennungen der Plugins (Migration 0052): erst weg, wenn der Dienst von der Anonymisierung weiß oder nicht mehr zu
+    # erreichen war; ohne die Kennung wüsste er nicht, wen er löschen soll. Deshalb nicht in OWN_ROWS
+    out["plugin_subjects"] = conn.execute(text("""
+        DELETE FROM plugin_subject s USING member m, plugin p
+        WHERE m.id = s.member_id AND m.anonymized_at IS NOT NULL AND p.id = s.plugin_id
+          AND NOT EXISTS (SELECT 1 FROM domain_event e JOIN event_consumer_offset o ON o.consumer = 'webhooks'
+                          WHERE e.type = 'MemberAnonymized' AND e.aggregate_id = m.id
+                            AND (e.txid, e.seq) > (o.last_txid, o.last_seq))
+          AND NOT EXISTS (SELECT 1 FROM webhook_delivery d JOIN domain_event e ON e.id = d.event_id
+                          WHERE d.account_id = p.account_id AND d.status = 'pending' AND e.type = 'MemberAnonymized'
+                            AND e.aggregate_id = m.id)""")).rowcount
     # Ereignisse (SPEC-v2 § 4.2): 13 Monate, und nur was alle Consumer schon verarbeitet haben; ein hängender Consumer
     # verliert so nichts, hält aber die Frist auf. Die IDs sind UUIDv7 (outbox.emit): Die Grenze über den
     # Primärschlüssel erspart den Scan der ganzen Tabelle, `occurred_at` entscheidet.
@@ -408,6 +419,14 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
                a.owner_type AS angehaengt_an, a.owner_id AS angehaengt_an_id
         FROM file f LEFT JOIN attachment a ON a.file_id = f.id
         WHERE f.uploaded_by = :member_id ORDER BY f.created_at""", **m)
+    # welche Plugins die Person kennen und als was; ihre Daten beim Dienst kennt clubforge nicht
+    files["plugins.json"] = {
+        "bekannt": _rows(conn, """SELECT p.slug AS plugin, s.created_at AS seit FROM plugin_subject s
+                                  JOIN plugin p ON p.id = s.plugin_id
+                                  WHERE s.member_id = :member_id ORDER BY s.created_at""", **m),
+        "rollen": _rows(conn, """SELECT p.slug AS plugin, r.role AS rolle FROM plugin_role r
+                                 JOIN plugin p ON p.id = r.plugin_id
+                                 WHERE r.member_id = :member_id ORDER BY 1, 2""", **m)}
     if _optional(conn, "report"):  # Meldungen (Moderation, Migration 0021)
         files["meldungen.json"] = _rows(conn, """SELECT target_type, reason, comment, status, outcome, created_at,
                                                         decided_at FROM report WHERE reporter_id = :member_id
@@ -432,6 +451,8 @@ geraete.json        Sitzungen und Push-Geräte
 loeschanfragen.json Löschanfragen
 meldungen.json      eigene Meldungen (ohne den gemeldeten Inhalt), falls vorhanden
 erweiterungen.json  Daten, die Integrationen des Vereins zur eigenen Person speichern
+plugins.json        Plugins, die dich kennen, und Rollen darin; was der Dienst eines Plugins selbst
+                    gespeichert hat, steht nicht hier
 dateien.json        hochgeladene Bilder, Dateien und Strecken als Liste (Name, Art, Größe, wo angehängt),
                     ohne Inhalt: Die Dateien selbst lassen sich in der App öffnen und speichern
 

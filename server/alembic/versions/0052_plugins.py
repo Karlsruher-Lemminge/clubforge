@@ -185,19 +185,23 @@ $$
 $$;
 
 -- Kennung einer Person für ein Plugin, beim ersten Mal angelegt. Immer nur eine der beiden je Aufruf. NULL, wenn das
--- Plugin niemanden kennt oder die Person anonymisiert ist und noch keine hat.
+-- Plugin abgeschaltet ist oder niemanden kennt (auch nach einem Wechsel auf `identity: none`, wenn noch Zeilen da
+-- sind) oder wenn die Person anonymisiert ist und noch keine hat.
 CREATE FUNCTION cf_plugin_subject(p_plugin uuid, p_member uuid, p_stats boolean) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 DECLARE v_id uuid;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM plugin p JOIN plugin_version v ON v.id = p.active_version
+                 WHERE p.id = p_plugin AND p.status = 'enabled'
+                   AND coalesce(v.manifest->>'identity', 'required') <> 'none') THEN
+    RETURN NULL;
+  END IF;
   SELECT CASE WHEN p_stats THEN stats_subject ELSE subject END INTO v_id FROM plugin_subject
   WHERE plugin_id = p_plugin AND member_id = p_member;
   IF NOT FOUND THEN
     INSERT INTO plugin_subject (plugin_id, member_id)
-    SELECT p.id, m.id FROM plugin p JOIN plugin_version v ON v.id = p.active_version, member m
-    WHERE p.id = p_plugin AND p.status = 'enabled' AND coalesce(v.manifest->>'identity', 'required') <> 'none'
-      AND m.id = p_member AND m.anonymized_at IS NULL
+    SELECT p_plugin, m.id FROM member m WHERE m.id = p_member AND m.anonymized_at IS NULL
     ON CONFLICT DO NOTHING;
     SELECT CASE WHEN p_stats THEN stats_subject ELSE subject END INTO v_id FROM plugin_subject
     WHERE plugin_id = p_plugin AND member_id = p_member;
@@ -246,8 +250,8 @@ $$
 $$;
 
 -- Was der Dienst über sein eigenes Plugin erfährt (GET /integration/plugin): Einstellungen (Geheimnisse noch
--- verschlüsselt), Personen je Rolle, freigegebene Gruppen. Nur im Kontext des eigenen Kontos.
-CREATE FUNCTION cf_plugin_service() RETURNS jsonb
+-- verschlüsselt), Personen je Rolle, freigegebene Gruppen, Ablauf des benutzten Tokens. Nur im Kontext des Kontos.
+CREATE FUNCTION cf_plugin_service(p_token uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
   SELECT jsonb_build_object(
@@ -263,7 +267,8 @@ $$
                                 WHERE mr.club_role_id = r.club_role AND mr.member_id = m.id))))),
     'groups', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name) ORDER BY r.name, r.id), '[]')
                FROM plugin_group g JOIN rudel r ON r.id = g.rudel_id
-               WHERE g.plugin_id = p.id AND r.visibility <> 'private'))
+               WHERE g.plugin_id = p.id AND r.visibility <> 'private'),
+    'token_expires_at', (SELECT t.expires_at FROM service_token t WHERE t.id = p_token AND t.account_id = p.account_id))
   FROM plugin p WHERE p.account_id = cf_integration() AND p.status = 'enabled'
 $$;
 
@@ -318,7 +323,7 @@ EXECUTE = {
     "cf_plugin_member(uuid, uuid)": "cf_api, cf_worker",
     "cf_plugin_member_roles(uuid, uuid)": "cf_api, cf_worker",
     "cf_plugin_page_settings(uuid)": "cf_api",
-    "cf_plugin_service()": "cf_api",
+    "cf_plugin_service(uuid)": "cf_api",
     "cf_integration_groups()": "cf_api",
     "cf_plugin_remove(uuid)": "cf_api",
 }

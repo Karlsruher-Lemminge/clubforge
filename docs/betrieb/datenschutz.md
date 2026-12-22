@@ -86,6 +86,8 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Glocke und Zustellaufträge | 90 Tage | `lifecycle.retention` |
 | Mail-Zusammenfassung (Inhalt im Zustellauftrag) | Inhalt geleert, sobald verschickt oder verworfen; Auftrag nach 30 Tagen gelöscht | `digest.housekeeping` (in `digest_once`, Worker jede Minute) |
 | Erweiterungsdaten von Integrationen | weich gelöscht: sofort weg von den Geräten, endgültig 30 Tage danach | `integrations.housekeeping` (Worker, stündlich) |
+| Kennungen der Plugins (`plugin_subject`: Person, zufällige Kennung je Plugin) | bis das Plugin entfernt wird; nach der Anonymisierung, sobald der Dienst davon weiß, spätestens nach rund 7 Tagen vergeblicher Versuche | `lifecycle.retention` |
+| Entfernte Plugins (Dienstkonto, letzte Zustellung) | Daten sofort; Konto nach der letzten Zustellung `PluginUninstalled`, spätestens nach 8 Tagen. Was der Dienst selbst gespeichert hat, muss er löschen; clubforge kann das nicht prüfen | `plugins/jobs.py` (Worker, stündlich) |
 | Webhook-Zustell-Log | 30 Tage (offene Zustellungen bis zum Abschluss) | `webhooks.housekeeping` (Worker, stündlich) |
 | Google-Kalender: übertragene Termine und ihre Zuordnung (`gcal_mapping`) | was nicht mehr übertragen werden soll, beim nächsten Abgleich in Google und in der Zuordnung gelöscht; „Alles aus Google entfernen“ löscht alle übertragenen Termine in Google und alle Zuordnungen | `gcal.sync_occurrence` und `gcal.purge_once` (eigener Faden `gcal.loop` im Worker) |
 | Sitzungen | 90 Tage nach Ablauf bzw. Abmeldung | `lifecycle.retention` |

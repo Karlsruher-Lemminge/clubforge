@@ -42,6 +42,8 @@ from .config import SERVER_VERSION, settings
 from .db import tx
 from .errors import Problem, problem_handler, push_locale, readable, reset_locale
 from .i18n import request_locale
+from .plugins import admin as plugin_admin
+from .plugins import api as plugin_api
 
 
 class RedactTokens(logging.Filter):
@@ -131,6 +133,8 @@ app.include_router(push.router)
 app.include_router(mail.router)
 app.include_router(moderation.router)
 app.include_router(integrations.router)
+app.include_router(plugin_admin.router)
+app.include_router(plugin_api.router)
 # Integrations-API: eigene Anwendung mit eigener OpenAPI-Beschreibung (/api/v1/integration/openapi.json)
 app.mount("/api/v1/integration", integrations.api)
 app.include_router(participants.router)

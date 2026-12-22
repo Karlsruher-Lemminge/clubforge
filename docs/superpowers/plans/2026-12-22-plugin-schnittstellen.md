@@ -234,6 +234,11 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
 | `POST /{slug}/rollback` | vorherige Fassung |
 | `DELETE /{slug}` | Entfernen samt Daten, zuletzt `PluginUninstalled` |
 
+- `approve` nimmt zusätzlich `version` (die angesehene Fassung; wartet inzwischen eine andere: `409 version_changed`). `roles` hat die Form
+  `{"<rolle>": {"club_roles": [uuid], "member_ids": [uuid]}}`. Fehlen `roles` oder `group_ids`, bleibt der bisherige Stand.
+- `POST /{slug}/token` und `/webhook-secret` antworten `409 no_service`, wenn das Plugin keinen Dienst hat; vor der ersten Freigabe antwortet alles außer `approve` und `DELETE` mit `409 not_approved`.
+- Name schon an ein Dienstkonto vergeben oder noch mit Daten belegt: `409 namespace_taken`. `min_clubforge` neuer als der Server: `422 clubforge_too_old`.
+
 Fehler im Manifest: `422 invalid_manifest` mit `issues: [{path, message}]`. Audit-Schlüssel `plugin.*` mit Beschriftung im Katalog.
 Das ZIP prüft 1d: `plugins/package.py: read_zip(raw: bytes) -> tuple[bytes, dict[str, bytes]]` (Manifest, Dateien); höchstens 10 MB entpackt, 500 Dateien, keine
 Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
@@ -354,6 +359,8 @@ werden `rejected` mit `details.problem`.
   mehr herauskommt.
 - `ALWAYS_SENT` geht auch an abgeschaltete Plugins, aber nur für Personen mit Zeile in `plugin_subject`. `MemberAnonymized` und `ConsentRevoked` haben einen
   eigenen Zeitplan über 7 Tage und zählen nicht zum Abschalten des Abos.
+- **`ConsentRevoked`** emittiert 1d mit Nutzdaten `{plugin_id, member_id, kind, scope}`; `webhooks.PLUGIN_CATALOG` macht daraus `person`, `kind`, `scope` und lässt es weg, wenn das
+  Plugin die Person nicht kennt. `ALWAYS_SENT` steht in `PLUGIN_CATALOG`, nicht in `CATALOG`, und kommt auch bei abgeschaltetem Modul an.
 - Bei `PluginUninstalled` darf das Konto erst nach der letzten Zustellung verschwinden (`status = 'removing'`): `webhook_delivery` hängt mit `ON DELETE CASCADE` daran.
 
 ## 6. Stränge und ihre Dateien

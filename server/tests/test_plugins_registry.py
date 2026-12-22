@@ -263,13 +263,13 @@ def test_seite_bekommt_nur_freigegebene_einstellungen(owner, ctx, slug):
 def test_dienst_liest_nur_das_eigene_plugin(owner, ctx, slug):
     pid, aid = insert(owner, example("auslagen", slug), [], roles=(("kasse", None, MIA),), groups=(SCHWIMMEN, KASSE))
     _, other = insert(owner, example("auslagen", f"{slug}-b"), [])
-    own = ctx({"app.integration_id": str(aid)}).execute(text("SELECT cf_plugin_service()")).scalar()
+    own = ctx({"app.integration_id": str(aid)}).execute(text("SELECT cf_plugin_service(NULL)")).scalar()
     assert {"role": "kasse", "member_id": str(MIA)} in own["roles"]
     assert [g["id"] for g in own["groups"]] == [str(SCHWIMMEN)]
-    foreign = ctx({"app.integration_id": str(other)}).execute(text("SELECT cf_plugin_service()")).scalar()
+    foreign = ctx({"app.integration_id": str(other)}).execute(text("SELECT cf_plugin_service(NULL)")).scalar()
     assert foreign["groups"] == [] and {r["role"] for r in foreign["roles"]} == {"club_admin"}
     for context in CONTEXTS:
-        assert ctx(context).execute(text("SELECT cf_plugin_service()")).scalar() is None
+        assert ctx(context).execute(text("SELECT cf_plugin_service(NULL)")).scalar() is None
 
 
 # ---------------------------------------------------------------- Namespace und Entfernen
