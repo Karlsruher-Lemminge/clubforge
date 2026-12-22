@@ -193,6 +193,41 @@ describe('Prüfung', () => {
     expect(await code(b.call('identity.token', {}))).toBe('ok');
     expect(token).toHaveBeenCalledTimes(3);
   });
+  it('ein hängender Tokenabruf endet und sperrt nichts', async () => {
+    let late: (() => void) | undefined;
+    let hang = true;
+    const b = await setup({
+      tokenTimeoutMs: 20,
+      handlers: {
+        ...answers,
+        'identity.token': (p, ui) => {
+          if (!hang) return answers['identity.token']!(p, ui);
+          late = () => ui.dialog();
+          return new Promise(() => {});
+        },
+      },
+    }).connect();
+    expect(await Promise.all(Array.from({ length: MAX_IN_FLIGHT }, () => code(b.call('identity.token', {}))))).toEqual(new Array(MAX_IN_FLIGHT).fill('timeout'));
+    // Wacht er später auf, bekommt er keinen Dialog mehr
+    expect(late).toThrow();
+    hang = false;
+    expect(await code(b.call('identity.token', {}))).toBe('ok');
+    expect(await code(b.call('ui.openExternal', { url: 'https://example.org/' }))).toBe('ok');
+  });
+  it('solange die Person im Dialog überlegt, läuft die kurze Frist nicht', async () => {
+    const b = await setup({
+      tokenTimeoutMs: 20,
+      handlers: {
+        ...answers,
+        'identity.token': async (p, ui) => {
+          ui.dialog();
+          await new Promise((r) => setTimeout(r, 80));
+          return answers['identity.token']!(p, ui);
+        },
+      },
+    }).connect();
+    expect(await code(b.call('identity.token', {}))).toBe('ok');
+  });
   it('ein Token ohne Rückfrage geht neben einem Dialog, mit Rückfrage nicht', async () => {
     let finish = () => {};
     let ask = false;

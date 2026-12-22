@@ -36,6 +36,8 @@ def _collection(name: str, old: Collection | None, new: Collection) -> list[str]
 def widened(old: Manifest, new: Manifest) -> list[str]:
     """Stellen, an denen `new` mehr darf oder mehr Leuten zeigt als `old`; leer heißt: ohne Rückfrage aktivierbar."""
     out = ["identity"] if (old.identity, new.identity) == ("none", "required") else []
+    if new.has_package and not old.has_package:  # erstmals ausführbarer Code, und WebRTC umgeht die CSP
+        out.append("package")
     # Bisher freiwillig, jetzt Pflicht: Der Admin kann es abgelehnt haben
     scopes = (set(new.scopes) - set(old.scopes)) | (_wanted(new) - _wanted(old))
     out += [f"scopes/{s}" for s in sorted(scopes)]
