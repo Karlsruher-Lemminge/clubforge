@@ -181,10 +181,16 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     conn.execute(text("UPDATE report SET comment = NULL WHERE reporter_id = :m AND comment IS NOT NULL"),
                  {"m": member_id})
     conn.execute(text("DELETE FROM member_sanction WHERE member_id = :m"), {"m": member_id})
-    # Erweiterungsdaten an der Person (Integrationen, 0026): weich löschen wie `ext.delete`, damit Geräte und
-    # Integrationen es mitbekommen; der Inhalt geht sofort, die Zeile nach 30 Tagen (`integrations.housekeeping`)
-    conn.execute(text("""UPDATE extension_record SET data = '{}', deleted_at = now(), updated_at = now()
-                         WHERE owner_type = 'member' AND owner_id = :m AND deleted_at IS NULL"""), {"m": member_id})
+    # Datensätze der Plugins von ihr und an ihr (0054).
+    conn.execute(text("DELETE FROM plugin_record WHERE author_id = :m OR (owner_type = 'member' AND owner_id = :m)"),
+                 {"m": member_id})
+    # Erweiterungsdaten an der Person (Integrationen, 0026) und von ihr (0054): weich löschen wie `ext.delete`, damit
+    # Geräte und Integrationen es mitbekommen; der Inhalt geht sofort, die Zeile nach 30 Tagen
+    # (`integrations.housekeeping`)
+    conn.execute(text("""UPDATE extension_record SET data = '{}', deleted_at = coalesce(deleted_at, now()),
+                           updated_at = now(), author_id = nullif(author_id, :m)
+                         WHERE author_id = :m OR (owner_type = 'member' AND owner_id = :m AND deleted_at IS NULL)"""),
+                 {"m": member_id})
     conn.execute(text("""
         UPDATE member SET display_name = :n, first_name = :f, last_name = :l, email = NULL, external_id = NULL,
           zitadel_sub = NULL, idp_email = NULL, idp_locked = false, joined_year = NULL, avatar_color = NULL,
@@ -411,14 +417,21 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
     files["loeschanfragen.json"] = _rows(conn, """SELECT erase_messages, note, status, created_at, done_at
                                                   FROM deletion_request WHERE member_id = :member_id""", **m)
     files["erweiterungen.json"] = _rows(conn, """
-        SELECT namespace, type, key, data, created_at, updated_at FROM extension_record
-        WHERE owner_type = 'member' AND owner_id = :member_id AND deleted_at IS NULL ORDER BY namespace, type, key""",
+        SELECT namespace, type, key, owner_type, owner_id, data, created_at, updated_at FROM extension_record
+        WHERE (author_id = :member_id OR (owner_type = 'member' AND owner_id = :member_id)) AND deleted_at IS NULL
+        ORDER BY namespace, type, key""",
                                         **m)
     files["dateien.json"] = _rows(conn, """
         SELECT f.id, f.kind, f.purpose, f.mime, f.size, f.name, f.created_at, f.purge_after,
                a.owner_type AS angehaengt_an, a.owner_id AS angehaengt_an_id
         FROM file f LEFT JOIN attachment a ON a.file_id = f.id
         WHERE f.uploaded_by = :member_id ORDER BY f.created_at""", **m)
+    # auch, was andere oder der Dienst über sie angelegt haben; wer das war, steht nicht dabei
+    files["plugin_daten.json"] = _rows(conn, """
+        SELECT p.slug AS plugin, r.collection, r.owner_type, r.owner_id, r.data, r.created_at, r.updated_at
+        FROM plugin_record r JOIN plugin p ON p.id = r.plugin_id
+        WHERE r.author_id = :member_id OR (r.owner_type = 'member' AND r.owner_id = :member_id)
+        ORDER BY p.slug, r.collection, r.created_at, r.id""", **m)
     # welche Plugins die Person kennen und als was; ihre Daten beim Dienst kennt clubforge nicht
     files["plugins.json"] = {
         "bekannt": _rows(conn, """SELECT p.slug AS plugin, s.created_at AS seit FROM plugin_subject s
@@ -450,7 +463,9 @@ einstellungen.json  Benachrichtigungen, Ruhezeit, Unterhaltungen, Blockierungen
 geraete.json        Sitzungen und Push-Geräte
 loeschanfragen.json Löschanfragen
 meldungen.json      eigene Meldungen (ohne den gemeldeten Inhalt), falls vorhanden
-erweiterungen.json  Daten, die Integrationen des Vereins zur eigenen Person speichern
+erweiterungen.json  Daten, die Integrationen und Plugins des Vereins zur eigenen Person speichern oder die du dort
+                    eingetragen hast
+plugin_daten.json   ebenso, was nur auf dem Server liegt (nie auf den Geräten)
 plugins.json        Plugins, die dich kennen, und Rollen darin; was der Dienst eines Plugins selbst
                     gespeichert hat, steht nicht hier
 dateien.json        hochgeladene Bilder, Dateien und Strecken als Liste (Name, Art, Größe, wo angehängt),

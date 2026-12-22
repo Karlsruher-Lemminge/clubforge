@@ -58,6 +58,8 @@ from .db import engine, tx
 from .errors import Problem, problem_handler, say, say_group
 from .ids import stable, uuid7
 from .outbox import emit
+from .plugins import records, registry
+from .plugins.records import CollectionId, RecordId
 from .terms import fmt
 
 TOKEN_PREFIX = "cfi_"
@@ -381,6 +383,24 @@ class RecordOut(BaseModel):
     updated_at: datetime
 
 
+def _plugin(conn: Connection, i: Integration) -> registry.Plugin | None:
+    """Plugin zu diesem Dienstkonto oder None (Konto ohne Manifest)"""
+    return registry.by_account(conn, i.account_id)
+
+
+def _check_type(plugin: registry.Plugin | None, namespace: str, type_: str) -> None:
+    """Datensätze einer Sammlung haben eigene Endpunkte mit deren Rechten und Schema; hier kämen beide abhanden."""
+    if plugin is not None and plugin.slug == namespace and type_ in plugin.manifest.collections:
+        raise Problem(422, "use_records", "Für eine Sammlung gibt es /plugin/records")
+
+
+def _record_out(conn: Connection, plugin: registry.Plugin | None, rows: list[dict]) -> list[RecordOut]:
+    """Ein Plugin kennt Personen nur als Kennung und mit deren Zustimmung, auch die, an der etwas hängt"""
+    if plugin is not None:
+        rows = records.hide_members(conn, plugin.id, rows)
+    return [RecordOut.model_validate(r) for r in rows]
+
+
 def record_id(namespace: str, type_: str, key: str) -> UUID:
     return stable("extension_record", namespace, type_, key)
 
@@ -405,6 +425,10 @@ def put_record(namespace: str, type_: str, key: str, body: RecordIn, i: CurrentI
     data = validate_record(type_, body.owner_type, body.data)
     rid = record_id(namespace, type_, key)
     with itx(i) as conn:
+        plugin = _plugin(conn, i)
+        _check_type(plugin, namespace, type_)
+        if plugin is not None and body.owner_type == "member":
+            body.owner_id = registry.member_of(conn, plugin.id, body.owner_id)
         if not conn.execute(text("SELECT cf_integration_owner_ok(:t, :o)"),
                             {"t": body.owner_type, "o": body.owner_id}).scalar_one():
             raise Problem(422, "invalid_owner", "Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt")
@@ -442,7 +466,7 @@ def put_record(namespace: str, type_: str, key: str, body: RecordIn, i: CurrentI
         audit.write(conn, None, "integration.ext.put", "extension_record", rid,
                     after={"account_id": i.account_id, "namespace": namespace, "type": type_, "key": key,
                            "owner_type": body.owner_type, "owner_id": body.owner_id}, note=i.label)
-        return RecordOut.model_validate(dict(row))
+        return _record_out(conn, plugin, [dict(row)])[0]
 
 
 @api.delete("/ext/{namespace}/{type_}/{key}", summary="Erweiterungsdaten löschen (ext:write:<namespace>)")
@@ -452,6 +476,7 @@ def delete_record(namespace: str, type_: str, key: str, i: CurrentIntegration) -
     rid = record_id(namespace, type_, key)
     with itx(i) as conn:
         _own_namespace(conn, namespace)
+        _check_type(_plugin(conn, i), namespace, type_)
         n = conn.execute(text("""UPDATE extension_record SET deleted_at = now(), updated_at = now()
                                  WHERE id = :id AND deleted_at IS NULL"""), {"id": rid}).rowcount
         if n:
@@ -470,8 +495,67 @@ def list_records(namespace: str, i: CurrentIntegration, type_: Annotated[str | N
         rows = conn.execute(
             text("""SELECT id, namespace, type, key, owner_type, owner_id, data, updated_at FROM extension_record
                     WHERE namespace = :ns AND deleted_at IS NULL AND (CAST(:t AS text) IS NULL OR type = :t)
+                      AND key <> id::text  -- Datensätze aus Sammlungen (Migration 0054) nur über /plugin/records
                     ORDER BY type, key LIMIT :n"""), {"ns": namespace, "t": type_, "n": limit}).mappings()
-        return {"records": [RecordOut.model_validate(dict(r)) for r in rows]}
+        return {"records": _record_out(conn, _plugin(conn, i), [dict(r) for r in rows])}
+
+
+# ---- Sammlungen des eigenen Plugins (plugins/records.py)
+
+
+def _only_subjects(ids: Annotated[str | None, Query(include_in_schema=False)] = None) -> None:
+    if ids is not None:
+        raise Problem(403, "forbidden", "Ein Dienst sieht Personen nur als Kennung")
+
+
+SUBJECTS = [Depends(_only_subjects)]
+
+
+@contextmanager
+def _service(i: Integration) -> Iterator[tuple[Connection, records.Service]]:
+    with itx(i) as conn:
+        plugin = _plugin(conn, i)
+        if plugin is None:
+            raise Problem(404, "plugin_not_found", "Dieses Dienstkonto gehört zu keinem Plugin")
+        yield conn, records.Service(plugin)
+
+
+@api.get("/plugin/records/{collection}",
+         summary="Datensätze einer Sammlung, neueste zuerst (`plugin` in `read`)",
+         dependencies=SUBJECTS)
+def service_records(collection: CollectionId, i: CurrentIntegration, owner_type: records.OwnerType | None = None,
+                    owner_id: UUID | None = None, cursor: records.Cursor = None, limit: records.Limit = 50) -> dict:
+    """Personen stehen immer als Kennung da."""
+    with _service(i) as (conn, who):
+        return records.page(conn, who, collection, "subject", owner_type, owner_id, False, cursor, limit)
+
+
+@api.get("/plugin/records/{collection}/{id_}",
+         summary="Ein Datensatz (`plugin` in `read`)",
+         dependencies=SUBJECTS)
+def service_record(collection: CollectionId, id_: RecordId, i: CurrentIntegration) -> dict:
+    with _service(i) as (conn, who):
+        return records.outgoing(conn, who, [records.get(conn, who, collection, id_)], "subject")[0]
+
+
+@api.put("/plugin/records/{collection}/{id_}",
+         summary="Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`)",
+         dependencies=SUBJECTS)
+def service_put_record(collection: CollectionId, id_: RecordId, body: records.RecordChange,
+                       i: CurrentIntegration) -> dict:
+    """`version` nur beim Ersetzen: Ist der Datensatz inzwischen neuer, antwortet clubforge mit 409."""
+    with _service(i) as (conn, who):
+        return records.service_put(conn, who, collection, id_, body, i.label)
+
+
+@api.delete("/plugin/records/{collection}/{id_}",
+         summary="Datensatz löschen (`plugin` in `write`)",
+         dependencies=SUBJECTS)
+def service_delete_record(collection: CollectionId, id_: RecordId, i: CurrentIntegration,
+                          version: records.Version = None) -> dict:
+    with _service(i) as (conn, who):
+        records.service_delete(conn, who, collection, id_, version, i.label)
+    return {}
 
 
 class NotifyIn(BaseModel):
@@ -502,7 +586,6 @@ def groups(i: CurrentIntegration) -> dict:
 def own_plugin(i: CurrentIntegration) -> dict:
     """Nur für das Dienstkonto eines Plugins. Enthält die geheimen Einstellungen im Klartext; Personen stehen als
     Kennung da, bei `identity: none` gar nicht."""
-    from .plugins import registry
     from .plugins.admin import fernet  # plugins.admin importiert dieses Modul
 
     with itx(i) as conn:

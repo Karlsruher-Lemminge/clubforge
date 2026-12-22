@@ -1,0 +1,56 @@
+{
+  "$schema": "https://example.org/manifest.v1.json",
+  "manifest": 1,
+  "id": "helferbogen",
+  "version": "1.0.0",
+  "min_clubforge": "0.9.0",
+  "name": {"de": "Helferbogen", "en": "Volunteer form"},
+  "description": {"de": "Ein Formular mit jeder Feldart und eine Tabelle dazu", "en": "A form with every kind of field and a table"},
+  "publisher": {"name": "Beispielverein"},
+  "collections": {
+    "bogen": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "aufgabe": {"type": "string", "minLength": 3, "maxLength": 60},
+          "bemerkung": {"type": ["string", "null"], "maxLength": 500},
+          "stunden": {"type": "number", "minimum": 0.5, "maximum": 12},
+          "personen": {"type": "integer", "minimum": 1},
+          "tag": {"type": "string", "format": "date"},
+          "schicht": {"enum": ["frueh", "spaet"]},
+          "stufe": {"type": "integer", "enum": [1, 2, 3]},
+          "auto": {"type": "boolean"},
+          "begleitung": {"type": "string", "format": "uuid"},
+          "nachweis": {"type": "string", "format": "uri"}
+        },
+        "required": ["aufgabe", "bemerkung", "tag", "schicht", "auto"]
+      },
+      "owner": "club", "read": ["viewers"], "write": ["viewers"], "sync": true
+    }
+  },
+  "blocks": [
+    {"id": "eintragen", "type": "ui.form", "title": {"de": "Mithelfen", "en": "Volunteer"},
+     "text": {"de": "Trag ein, wobei du beim Sommerfest hilfst.", "en": "Tell us how you will help at the summer party."},
+     "collection": "bogen", "submit": {"de": "Eintragen", "en": "Sign up"},
+     "fields": [
+       {"field": "aufgabe", "label": {"de": "Aufgabe", "en": "Task"}, "kind": "text", "help": {"de": "Zum Beispiel Kuchen oder Aufbau", "en": "For example cake or setup"}},
+       {"field": "tag", "label": {"de": "Tag", "en": "Day"}, "kind": "date"},
+       {"field": "schicht", "label": {"de": "Schicht", "en": "Shift"}, "kind": "select",
+        "options": [{"value": "frueh", "label": {"de": "Früh", "en": "Early"}}, {"value": "spaet", "label": {"de": "Spät", "en": "Late"}}]},
+       {"field": "auto", "label": {"de": "Kommst du mit dem Auto?", "en": "Are you coming by car?"}, "kind": "boolean"},
+       {"field": "stunden", "label": {"de": "Stunden", "en": "Hours"}, "kind": "number"},
+       {"field": "personen", "label": {"de": "Wie viele seid ihr?", "en": "How many are you?"}, "kind": "number"},
+       {"field": "stufe", "label": {"de": "Erfahrung", "en": "Experience"}, "kind": "select",
+        "options": [{"value": "1", "label": {"de": "Neu dabei", "en": "New"}}, {"value": "2", "label": {"de": "Schon geholfen", "en": "Helped before"}}, {"value": "3", "label": {"de": "Kann anleiten", "en": "Can lead"}}]},
+       {"field": "begleitung", "label": {"de": "Zusammen mit", "en": "Together with"}, "kind": "member"},
+       {"field": "nachweis", "label": {"de": "Link zum Nachweis", "en": "Link to certificate"}, "kind": "text"},
+       {"field": "bemerkung", "label": {"de": "Bemerkung", "en": "Note"}, "kind": "multiline"}
+     ]},
+    {"id": "uebersicht", "type": "ui.table", "title": {"de": "Wer hilft wobei", "en": "Who helps with what"}, "collection": "bogen",
+     "columns": [{"field": "aufgabe", "label": {"de": "Aufgabe", "en": "Task"}}, {"field": "tag", "label": {"de": "Tag", "en": "Day"}},
+                 {"field": "schicht", "label": {"de": "Schicht", "en": "Shift"}}, {"field": "stunden", "label": {"de": "Stunden", "en": "Hours"}},
+                 {"field": "auto", "label": {"de": "Auto", "en": "Car"}}, {"field": "begleitung", "label": {"de": "Zusammen mit", "en": "Together with"}}]}
+  ],
+  "pages": [{"id": "start", "title": {"de": "Helferbogen", "en": "Volunteer form"}, "kind": "blocks", "blocks": ["eintragen", "uebersicht"]}],
+  "slots": [{"slot": "home.card", "block": "eintragen"}, {"slot": "nav.more", "page": "start", "icon": "clipboard"}]
+}

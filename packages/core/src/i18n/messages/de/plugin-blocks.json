@@ -1,0 +1,74 @@
+{
+  "yes": "Ja",
+  "no": "Nein",
+  "none": "Keine Angabe",
+  "required": "Pflicht",
+  "submit": "Absenden",
+  "sending": "Wird gesendet …",
+  "sent": "Danke, deine Angaben sind angekommen.",
+  "queued": "Gespeichert. Deine Angaben werden gesendet, sobald du wieder online bist.",
+  "saved": "Danke, deine Angaben sind gespeichert.",
+  "another": "Noch etwas eintragen",
+  "onlineOnly": "Dieses Formular lässt sich nur online absenden. Deine Eingaben bleiben stehen, solange die App offen ist.",
+  "notSent": "Nicht gesendet. Deine Eingaben sind noch da. {reason}",
+  "rejected": "Der Server hat deine Angaben nicht angenommen. Sie stehen wieder im Formular. {reason}",
+  "draft": "Wir haben deinen Entwurf wiederhergestellt.",
+  "discard": "Entwurf verwerfen",
+  "problems": {
+    "one": "Eine Angabe fehlt noch oder passt nicht.",
+    "other": "{count} Angaben fehlen noch oder passen nicht."
+  },
+  "member": {
+    "search": "Name suchen",
+    "selected": "Gewählt: {name}",
+    "remove": "{name} entfernen",
+    "empty": "Niemand gefunden",
+    "results": {
+      "one": "{count} Person gefunden",
+      "other": "{count} Personen gefunden"
+    }
+  },
+  "error": {
+    "fill": "Bitte ausfüllen.",
+    "choose": "Bitte auswählen.",
+    "option": "Diese Auswahl gibt es nicht mehr. Bitte wähle neu.",
+    "number": "Bitte eine Zahl eingeben, ohne Tausendertrennung.",
+    "integer": "Bitte eine ganze Zahl eingeben.",
+    "min": "Mindestens {min}.",
+    "max": "Höchstens {max}.",
+    "between": "Zwischen {min} und {max}.",
+    "short": {
+      "one": "Mindestens {count} Zeichen.",
+      "other": "Mindestens {count} Zeichen."
+    },
+    "long": {
+      "one": "Höchstens {count} Zeichen, es sind {now}.",
+      "other": "Höchstens {count} Zeichen, es sind {now}."
+    },
+    "date": "Bitte ein gültiges Datum angeben.",
+    "uri": "Bitte eine vollständige Adresse angeben, die mit https:// beginnt.",
+    "invalid": "Diese Angabe ist hier nicht möglich.",
+    "tooLarge": "Deine Angaben sind zusammen zu lang. Bitte kürze die Texte."
+  },
+  "table": {
+    "empty": "Noch keine Einträge.",
+    "sortBy": "Sortieren nach",
+    "sortNone": "Reihenfolge der Einträge",
+    "ascending": "aufsteigend",
+    "descending": "absteigend",
+    "reverse": "Reihenfolge umkehren, jetzt {dir}",
+    "more": {
+      "one": "{count} weiteren anzeigen",
+      "other": "{count} weitere anzeigen"
+    },
+    "partial": "Es gibt mehr Einträge, als hier geladen sind. Sortiert sind nur die geladenen.",
+    "unknownMember": "Unbekannte Person",
+    "offline": "Diese Tabelle gibt es nur online.",
+    "retry": "Erneut laden",
+    "noValue": "keine Angabe"
+  },
+  "clear": "Leeren",
+  "pick": "Bitte wählen",
+  "loadFailed": "Die Einträge ließen sich nicht laden. {reason}",
+  "recipient": "Deine Angaben gehen an das Plugin „{name}“. Es kann erkennen, welche Einträge von derselben Person stammen."
+}

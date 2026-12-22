@@ -72,6 +72,8 @@ plugin_version     id uuid PK, plugin_id → plugin ON DELETE CASCADE, version t
                    uploaded_by uuid NULL → member, created_at, UNIQUE (plugin_id, version)
 plugin_role        plugin_id, role text, club_role uuid NULL → club_role ON DELETE CASCADE, member_id uuid NULL → member; genau eins von beiden gesetzt
 plugin_group       plugin_id, rudel_id → rudel ON DELETE CASCADE, PK (plugin_id, rudel_id)
+                   begrenzt Rechte mit `Scope.groups` und das Anlegen und Ändern von Datensätzen; ohne Zeile sind Datensätze nicht beschränkt.
+                   Wird eine ausgewählte Gruppe privat, bleibt ihre Zeile: Sie zählt nicht mehr als Freigabe, aber die Beschränkung bleibt
 plugin_setting     plugin_id, key text, value jsonb NULL, secret_enc text NULL, updated_at, PK (plugin_id, key)
 plugin_subject     plugin_id, member_id → member, subject uuid UNIQUE (zufällig), stats_subject uuid UNIQUE (zufällig, nur für
                    stats:pseudonymous), created_at, PK (plugin_id, member_id)
@@ -238,6 +240,10 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
   `{"<rolle>": {"club_roles": [uuid], "member_ids": [uuid]}}`. Fehlen `roles` oder `group_ids`, bleibt der bisherige Stand.
 - Ein Token stellen nur `approve` und `/token` aus, weil nur sie es zeigen. `PATCH`, Zurückdrehen und Update ersetzen ein abgelaufenes nicht.
 - `POST /{slug}/token` und `/webhook-secret` antworten `409 no_service`, wenn das Plugin keinen Dienst hat; vor der ersten Freigabe antwortet alles außer `approve` und `DELETE` mit `409 not_approved`.
+- **`sync` einer Sammlung geht nie von `true` auf `false`**: `409 sync_fixed` beim Hochladen, Freigeben und Zurückdrehen. Was schon verteilt ist, bliebe sonst auf den Geräten,
+  obwohl das Manifest Vertraulichkeit verspricht. Dafür eine neue Sammlung anlegen. Verglichen wird mit der aktiven und der vorherigen Fassung und mit den vorhandenen Datensätzen
+  (`cf_plugin_synced`). Entfernen leert alle Datensätze; danach ist jede Fassung wieder möglich.
+- Der Name eines Plugins darf nicht „clubforge“ enthalten, auch nicht mit Leerzeichen oder ähnlichen Zeichen (`422 invalid_manifest`, `/name/de`): Dialoge nennen ihn neben der App.
 - Name schon an ein Dienstkonto vergeben oder noch mit Daten belegt: `409 namespace_taken`. `min_clubforge` neuer als der Server: `422 clubforge_too_old`.
 
 Fehler im Manifest: `422 invalid_manifest` mit `issues: [{path, message}]`. Audit-Schlüssel `plugin.*` mit Beschriftung im Katalog.
@@ -248,7 +254,7 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 
 | Endpunkt | Brücke | Strang |
 |---|---|---|
-| `GET ""` | – | 1a: je Plugin `slug, version, name, identity, scopes, pages, blocks, slots, collections, group_ids, consent, settings` (nur die mit `page: true`); `slots` schon nach `visible_to` gefiltert; `collections` als `{<name>: {schema, owner, sync, write}}`, `write` ist das Ergebnis für die handelnde Person (boolesch), keine Rollenliste; nur Sammlungen, die sie an irgendeinem Besitzer lesen oder schreiben darf (Fälle: `server/tests/plugin_records/rights.json`). `group_ids: uuid[] \| null`: freigegebene Gruppen, die die Person sieht, private nie; `null`, wenn kein wirksames Recht an einer Freigabe hängt (`Scope.groups`), `[]` heißt keine |
+| `GET ""` | – | 1a: je Plugin `slug, version, name, identity, scopes, pages, blocks, slots, collections, group_ids, consent, settings` (nur die mit `page: true`); `slots` schon nach `visible_to` gefiltert; `collections` als `{<name>: {schema, owner, sync, write, write_by_role, write_needs_edit}}` und `group_ids`, siehe unten |
 | `POST /{slug}/token` | `identity.token` | 1d; ohne Zustimmung `403 consent_required` |
 | `GET, PUT, DELETE /{slug}/consent` | – | 1d |
 | `POST /{slug}/open` | – | 1d legt den Einmal-Code an, 2c benutzt ihn: `{page, target?}` → `{url}` mit `#<code>`. Bei `identity: none` `409 identity_none`, ohne eine Zeile zu schreiben |
@@ -260,6 +266,29 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 | `GET /{slug}/events`, `/members`, `/groups` | `events.list`, `members.search`, `groups.list` | 1d: Schnittmenge aus Plugin **und** Person |
 | `POST /{slug}/act` | `act.run` | 2b |
 | `GET /{slug}/stats/series`, `/stats/commitments` | `stats.*` | 3c, nur für `Manifest.stats.visible_to` |
+
+**`collections` und `group_ids` in `GET /plugins`** (1a) sagen der App, was sie anbietet; entschieden wird beim Datensatz (`cf_plugin_may`):
+
+- Nur Sammlungen, die die Person an irgendeinem Besitzer lesen oder schreiben darf (`rights.json`). Alle Angaben zu `write` gelten für sie und sind boolesch; Rollenlisten
+  und fremde Rechte nennt die Antwort nicht.
+- `write`: Sie darf irgendwo schreiben, ohne die Freigabe.
+- `write_by_role`: Sie schreibt über eine Rolle des Plugins, als Vereins-Admin nur, wenn die Sammlung `role:club_admin` nennt. Das ersetzt die Mitgliedschaft in einer
+  freigegebenen Gruppe, nie die Freigabe selbst: `group_ids` gilt auch dann.
+- `write_needs_edit`: Sie schreibt nur, wo sie den Besitzer bearbeiten darf (`editors`, weder `author` noch `viewers` noch eine ihrer Rollen).
+- `group_ids: uuid[] | null`, aus `cf_plugin_groups`: `null` heißt nicht beschränkt (kein wirksames Recht mit `Scope.groups` und keine Zeile in `plugin_group`). Sonst die
+  freigegebenen Gruppen, die die Person selbst sieht, private nie. `[]` heißt keine, auch wenn alle ausgewählten inzwischen privat sind.
+- Gemeinsame Fälle je Besitzer: `server/tests/plugin_records/owners.json`.
+
+**Datensätze für Bausteine der App** (`ui.form`, `ui.table`; 1c auf dem Server, 1b in der App):
+
+- **IDs:** In App und Sync gelten Mitglieds-IDs, das Plugin sieht nur Kennungen. Übersetzt wird ausschließlich auf dem Server, auch in Feldern mit `kind: member`. Die Bausteine rufen
+  `/{slug}/records/…` mit `?ids=member` auf; ohne den Parameter gelten Kennungen (Brücke).
+- **Besitzer:** `{type: "member"}` ohne `id` heißt „ich selbst“, ebenso `owner_type=member` ohne `owner_id` in der Liste. Bei `club` fehlt die `id`.
+- **Liste:** `limit` (1 bis 200), `cursor`, `owner_type`, `owner_id`, `mine`; neueste zuerst, Antwort `{records, next_cursor}`.
+- **Anlegen:** `POST` mit `{id, owner, data}`, `id` ist eine UUIDv7 vom Gerät. Dieselbe `id` von derselben Person mit gleichem Inhalt liefert den vorhandenen Datensatz (200 statt 201). Anderer
+  Inhalt oder eine fremde `id`: `409 record_id_taken`, ohne Hinweis, wem sie gehört. Browser wiederholen einen POST nach einem Verbindungsabriss auch von selbst.
+- **Private Gruppen und Termine** lehnt der Server als Besitzer mit `422 invalid_owner` ab; die App zeigt Formular und Tabelle dort nicht.
+- **Freigegebene Gruppen:** Sie begrenzen Anlegen und Ändern, nicht das Lesen. Regel und gemeinsame Fälle: `server/tests/plugin_records/owners.json` (`Q_PLUGIN_OWNER` in core, `cf_plugin_may`).
 
 **Ohne Identität (`identity: none`)** entsteht nirgends eine Zeile mit `member_id`: kein Einmal-Code, keine Plugin-Sitzung, keine Zustimmung, kein `plugin_subject`.
 
@@ -290,6 +319,53 @@ ihn weitergibt, öffnet ihn so lange auch anderen. `GET /{slug}/public` prüft d
 Felder der Antworten sind die der Brücke (`Result<M>`), Namen in snake_case. Der Host reicht sie unverändert durch, bei `access.token` nur `token` und `expires_at`; `openPlugin` prüft sie gegen das Schema.
 Statt der Mitglieds-ID steht überall die Kennung des Plugins (`subject`, in der Statistik `stats_subject`); einzige Ausnahme ist `member_id` im Plugin-Token mit dem Recht `members:read`. Codes der API übersetzt der Handler in `ERROR_CODES`; unbekannte
 werden `rejected` mit `details.problem`.
+
+### Datensätze: Regeln des Servers (1c, nachgetragen)
+
+- **`ids=member`** gibt Mitglieds-IDs statt Kennungen, in Antworten, Rumpf und `owner_id`. Nur für die Anmeldung der App selbst und nur mit genau diesem Wert
+  (sonst `422`); Plugin-Sitzung und Dienst bekommen `403`, ein Token eines Plugins gilt an diesen Endpunkten nicht. Die Brücke setzt ihn nie. Sammlung, `id` und
+  `cursor` prüft der Server gegen feste Muster.
+- **Freigegebene Gruppen:** `cf_plugin_groups(plugin)` liefert `NULL` (nicht beschränkt), wenn kein Vereins-Admin Gruppen ausgewählt hat (`plugin_group`) und kein
+  erteiltes Recht eine Freigabe verlangt (`groups=True` in `scopes.py`), sonst die freigegebenen, nicht privaten; `[]` heißt keine, auch wenn alle ausgewählten
+  inzwischen privat sind. `GET /plugins` nennt dasselbe als `group_ids` (1a). Bei einem beschränkten Plugin:
+  - Die Freigabe begrenzt nur **Anlegen und Ändern**. Lesen und Löschen richten sich nach den Rechten der Sammlung, Eigenes lässt sich immer löschen, auch ohne Leserecht.
+  - Gruppe: nur eine freigegebene. Termin: an den ganzen Verein oder mindestens eine freigegebene Gruppe. Verein: nie.
+  - „Ich selbst“: nur, wer jetzt in einer freigegebenen Gruppe ist oder über eine Plugin-Rolle schreibt. Schreibt der Dienst, zählt die Person, an der der Datensatz hängt.
+  - Eine Plugin-Rolle ersetzt die Mitgliedschaft, nie die Freigabe. Ist gar keine Gruppe freigegeben, schreibt auch sie nirgends außer an Terminen des ganzen Vereins.
+  - Private Gruppen und Termine nur für private Gruppen oder Eingeladene sind immer ausgeschlossen, auch beim Lesen und ohne Beschränkung.
+  - Fehler: `403 forbidden`, wenn die Person den Besitzer sieht, sonst `422 invalid_owner`; ein privater klingt immer wie ein unbekannter.
+  - Gemeinsame Fälle: `server/tests/plugin_records/owners.json` (`create`, `read`), geprüft gegen `cf_plugin_may` und das Referenzmodell.
+- **Kennungen nur mit Zustimmung** (`plugin_consent`, `identity`); sonst steht `null` da, in `author`, `owner.id` und `data`, und `person` fehlt im Webhook.
+  - Ausnahme: Wer selbst ein Formular der App abschickt (`ids=member` oder `ext.submit`, gespeichert als `from_form`), nennt damit **sich** dem Dienst und dem Webhook dieses
+    Plugins, niemanden sonst. Die App sagt am Formular, an welches Plugin die Angaben gehen (1b).
+  - Die Brücke bekommt auch dann keine Kennung ohne Zustimmung. `mine` stimmt immer. **Sie benutzt nie `ids=member` und nie `ext.submit`**, auch nicht offline: Beides
+    gilt als Formular der App.
+  - `person` im Webhook richtet sich nach dem einzelnen Schreiben: Nach einer Änderung über die Brücke fehlt sie, auch wenn der Datensatz aus einem Formular stammt.
+  - `/integration/ext/…` nennt eine Person als Besitzer (`owner_id`) ebenfalls nur mit Zustimmung; annehmen und speichern geht mit jeder bekannten Kennung.
+  - `author: null` heißt also: der Dienst oder eine nicht genannte Person.
+  - Schickt ein Plugin beim Ändern das `null` eines Personenfelds zurück, bleibt die Person stehen; leer wird das Feld, wenn es in `data` fehlt.
+- **`collections[].write`** ist `cf_plugin_may(plugin, sammlung, 'write', besitzerart, NULL, cf_member())`: ob die Person irgendwo schreiben dürfte, ohne die Freigabe. Gemeinsame Fälle:
+  `server/tests/plugin_records/rights.json`.
+- **Löschen in der App** (Rechte wie `cf_plugin_may 'delete'`: Eigenes immer, außer an privaten Gruppen und Terminen; sonst nach den Schreibrechten der Sammlung):
+  - `sync: true`: Command **`ext.delete {plugin, collection, id}`**, auch offline, ohne Fassung. Ergebnis `{id, deleted}`. `deleted: false` heißt: schon gelöscht, unbekannt oder von
+    jemand anderem und nicht sichtbar, ohne Unterschied; für die App ist es kein Fehler. `403 forbidden` nur bei Datensätzen, die die Person sieht, aber nicht löschen darf; `422 online_only`
+    bei `sync: false`; `404 collection_not_found|plugin_not_found`; Modul `integrations` aus: `module_disabled`.
+  - Kommt `ext.delete` vor dem `ext.submit` derselben `id` an, merkt sich der Server die `id` für diese Person 30 Tage. Ein späteres `ext.submit` legt dann nichts an und antwortet
+    `{id, version: 0, deleted: true}`, ebenso nach einem gewöhnlichen Löschen. Danach schützt nur noch der Schlüssel des Commands (180 Tage).
+  - `sync: false`: `DELETE /{slug}/records/{collection}/{id}` wie bisher, ohne `ids` und ohne `version`. Eine Wiederholung ergibt `404 not_found`, für die App „gelöscht“.
+  - **`ExtensionDeleted`** nach jedem Löschen durch eine Person (Command, App, Brücke), genau einmal je Datensatz. Der Webhook trägt `record_id` und `collection`, nie den Inhalt; `person` ist, wer
+    gelöscht hat, nach den Regeln von `ExtensionSubmitted`. Er steht in `ALWAYS_SENT`: Der Dienst soll seine Kopie auch löschen, wenn er ihn nicht abonniert hat. Löscht der Dienst selbst oder fällt der
+    Besitzer weg, kommt keiner.
+  - **Eigene Einträge** erkennt die App bei REST an `mine`, im Sync an der Tabelle **`extension_record_own`** (nur Spalte `id`, gleich `extension_record.id`) aus dem Stream `me`: nur nicht gelöschte Datensätze,
+    die die Person selbst verfasst hat. Triggergepflegt, RLS `member_id = cf_member()`. Eine Zeile dort ohne `extension_record` ist möglich (Gruppe verlassen, außerhalb des Fensters).
+    „Eigen“ genügt für den Knopf.
+- **Nicht genannter Besitzer beim Ändern:** `owner: {type: "member", id: null}` im `PUT` heißt „unverändert“, für App, Brücke und Dienst. Beim Anlegen durch eine Person heißt es „ich selbst“.
+- **Schreibsperre und Verhaltensregeln** gelten, wenn Mitglieder allgemein oder Gruppen den Datensatz sehen (`viewers`, außer an einer Person). Sehen ihn nur Rollen, darf
+  auch eine gesperrte Person einreichen. App-Gesperrte nie.
+- **Ohne Leserecht** kann man anlegen und Eigenes löschen; ersetzen nur bei `sync: true` und nur Eigenes.
+- Fehler: `404 collection_not_found|not_found`, `403 forbidden|muted|rules_not_accepted`, `409 record_id_taken|version_conflict`,
+  `422 invalid_record` (mit `issues`)`|unknown_person|invalid_owner|quota_exceeded|invalid_cursor`; `ext.submit` dazu `422 online_only`.
+- **Dienst:** `/integration/ext/…` nimmt Namen von Sammlungen nicht an (`422 use_records`).
 
 ### Dienste, `/api/v1/integration`
 
@@ -342,7 +418,7 @@ werden `rejected` mit `details.problem`.
 
 - **Plugin-Token** (EdDSA, vorhandenes JWKS): `iss`, `aud = "plugin:<slug>"`, `sub` = Kennung, `exp` 5 Minuten, `ver` = Fassung, dazu nur mit Recht `name`, `roles`,
   `groups`, `member_id`, `external_id`. API und PowerSync müssen es ablehnen; Test dafür in 1d.
-- **Neue Outbox-Ereignisse** (Emit in derselben Transaktion): `ExtensionSubmitted {plugin_id, collection, record_id, author}` (1c), `PluginSettingsChanged`,
+- **Neue Outbox-Ereignisse** (Emit in derselben Transaktion): `ExtensionSubmitted {plugin_id, collection, record_id, author, from_form}` und `ExtensionDeleted` mit denselben Feldern (1c), `PluginSettingsChanged`,
   `PluginUninstalled` (1a), `BotMentioned` (3d), `MemberDeactivated`, `MemberAnonymized` (1a, emittiert von Mitgliederabgleich und `lifecycle`), `ConsentRevoked {plugin_id, member_id, kind, scope}` (1d,
   Auslöser ist der Widerruf unter **Profil › Plugins**; der Webhook trägt `person`, `kind` und `scope`).
 - **Nutzdaten der Webhooks** eines Plugins nennen Personen als `person` (Kennung), nie als `member_id`; Dienstkonten ohne Manifest behalten `member_id`.
@@ -370,7 +446,7 @@ werden `rejected` mit `details.problem`.
 |---|---|---|
 | 1a Registrierung (beide Kennungen), baut auf 1d Schritt 1 | `plugins/registry.py`, `plugins/admin.py`, `apps/mobile/app/admin/plugins.tsx` | `integrations.py`, `webhooks.py`, `lifecycle.py`, `member_sync.py` |
 | 1b Layout und Stellen | wartet auf den Entwurf zur Navigation; Blöcke `ui.form`, `ui.table` als Komponenten gehen vorher | `packages/core/src/extensions.ts` |
-| 1c Sammlungen | `plugins/records.py`, Command `ext.submit` | `integrations.py` (Schreibweg), `authz.py`, `commands.py`, `lifecycle.py` |
+| 1c Sammlungen | `plugins/records.py`, Commands `ext.submit`, `ext.delete` | `integrations.py` (Schreibweg), `authz.py`, `commands.py`, `lifecycle.py` |
 | 1d Paket und Brücke | `plugins/package.py`, `serve.py`, `session.py`, `tokens.py`, `anonymous.py`, `consent.py` (samt `ConsentRevoked`), `apps/mobile/src/plugins/*`, `apps/mobile/app/erweiterung/[slug]/[seite].tsx` | beide Caddyfiles, `sw.js`, `auth.py` |
 | 2a Bot, Zusagen lesen | `plugins/bot.py`, `plugins/commitments.py` | `integrations.py`, `webhooks.py` (`_commitment`), `events.py`, `news.py`, `authz.py`, Streams, `test_contract.py` |
 | 2b Im Namen von | `plugins/act.py`, Bestätigungsdialog | `commands.py` (`run_for_plugin`), `outbox.py` (`via_plugin_id`) |
@@ -390,7 +466,8 @@ Ohne Warten möglich: 1d mit Caddy, `auth.py`, `sw.js` und den Handlern im Web, 
 `admin.page` warten auf den Entwurf zur Navigation.
 
 `ext.submit` (1c): `{plugin, collection, id, owner_type, owner_id, data}`, nur Sammlungen mit `sync: true`; Schreiben über `cf_ext_submit` (DEFINER), die
-Policies von `extension_record` bleiben. Vertrauliches (`sync: false`) nie als Command, sonst steht es in `command_log`.
+Policies von `extension_record` bleiben. In der Zeile ist `namespace` = Slug, `type` = Sammlung, `key` = `id`; die `id` ist eine UUIDv7 vom Gerät. `owner_id` und Felder mit `kind: member`
+tragen Mitglieds-IDs, `owner_id: null` bei `member` heißt „ich selbst“; für Plugins übersetzt der Server (§ 4). Vertrauliches (`sync: false`) nie als Command, sonst steht es in `command_log`.
 
 ## 7. Prüfungen, die kein Strang allein sieht
 

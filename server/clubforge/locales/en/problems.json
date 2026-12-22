@@ -439,5 +439,19 @@
   "Im Paket fehlt clubforge-plugin.json in der obersten Ebene": "The package has no clubforge-plugin.json at the top level",
   "Diese Datei fehlt im Paket": "This file is missing from the package",
   "Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt": "This plugin runs without identity and never learns who uses it",
-  "Diese Sitzung gilt hier nicht oder ist abgelaufen": "This session is not valid here or has expired"
+  "Diese Sitzung gilt hier nicht oder ist abgelaufen": "This session is not valid here or has expired",
+  "Diese Sammlung gibt es im Plugin nicht": "This collection does not exist in the plugin",
+  "Datensatz nicht gefunden": "Record not found",
+  "Diese Fortsetzung gilt hier nicht": "This cursor is not valid here",
+  "Dieser Besitzer ist unbekannt oder hier nicht erlaubt": "This owner is unknown or not allowed here",
+  "In diese Sammlung darfst du hier nicht schreiben": "You may not write to this collection here",
+  "Unter dieser Kennung gibt es schon einen anderen Datensatz": "Another record with this ID already exists",
+  "Der Datensatz wurde inzwischen geändert": "The record has been changed in the meantime",
+  "Der Datensatz passt nicht zur Sammlung": "The record does not fit the collection",
+  "Hier fehlt eine UUIDv7": "A UUIDv7 is missing here",
+  "Eine genannte Person gibt es nicht": "One of the people named does not exist",
+  "Eine Plugin-Seite sieht Personen nur als Kennung": "A plugin page only sees people as IDs",
+  "Ein Dienst sieht Personen nur als Kennung": "A service only sees people as IDs",
+  "Diese Sammlung nimmt nur online etwas an": "This collection only accepts entries online",
+  "Für eine Sammlung gibt es /plugin/records": "Use /plugin/records for a collection"
 }
