@@ -76,17 +76,25 @@ def attendance_set(conn: Connection, actor: UUID, cmd: AttendanceSet) -> dict:
     if prev is not None and prev.marked_at > at:
         return {"id": str(aid), "present": prev.present, "stale": True}
     if cmd.present is None:
-        conn.execute(text("DELETE FROM attendance WHERE id = :i"), {"i": aid})
+        # ohne Eintrag gibt es nichts zurückzunehmen
+        if prev is not None:
+            conn.execute(text("DELETE FROM attendance WHERE id = :i"), {"i": aid})
+            conn.execute(text("""INSERT INTO attendance_withdrawn (id, occurrence_id, member_id, marked_at)
+                                 VALUES (:i, :o, :m, :at)"""), {"i": aid, "o": occ.id, "m": cmd.member_id, "at": at})
         return {"id": str(aid), "present": None, "stale": False}
     if prev is None:
         if occ.cancelled_at is not None:
             raise Problem(409, "occurrence_cancelled", "Der Termin ist abgesagt")
         _check_window(occ, at, now)
+        withdrawn = conn.execute(text("SELECT marked_at FROM attendance_withdrawn WHERE id = :i"), {"i": aid}).scalar()
+        if withdrawn is not None and withdrawn > at:
+            return {"id": str(aid), "present": None, "stale": True}
         if not _may_be_added(conn, cmd.member_id, occ.id):
             raise Problem(409, "not_in_audience", "Die Person kann diesen Termin nicht sehen")
         conn.execute(text("""INSERT INTO attendance (id, occurrence_id, member_id, present, set_by, marked_at,
                                                      received_at) VALUES (:i, :o, :m, :p, :by, :at, :now)"""),
                      {"i": aid, "o": occ.id, "m": cmd.member_id, "p": cmd.present, "by": actor, "at": at, "now": now})
+        conn.execute(text("DELETE FROM attendance_withdrawn WHERE id = :i"), {"i": aid})
     else:
         conn.execute(text("""UPDATE attendance SET present = :p, set_by = :by, marked_at = :at, received_at = :now,
                                updated_at = now() WHERE id = :i"""),
@@ -110,6 +118,13 @@ def freeze(conn: Connection, *, before: datetime | None = None, member_id: UUID 
           ON CONFLICT (id) DO UPDATE SET present = attendance_total.present + excluded.present,
             absent = attendance_total.absent + excluded.absent, updated_at = now())
         SELECT count(*) FROM gone"""), {"before": before, "m": member_id}).scalar_one()
+
+
+def forget_withdrawals(conn: Connection, now: datetime) -> int:
+    """Rücknahmen, gegen die kein älterer Eintrag mehr angenommen würde (`_check_window`)."""
+    return conn.execute(text("""DELETE FROM attendance_withdrawn w USING occurrence o
+                                WHERE o.id = w.occurrence_id AND o.end_at < :cut"""),
+                        {"cut": now - CLOSES_AFTER - ACCEPT_LATE}).rowcount
 
 
 def totals(conn: Connection, occurrence_id: UUID, event_id: UUID, m: UUID) -> dict | None:

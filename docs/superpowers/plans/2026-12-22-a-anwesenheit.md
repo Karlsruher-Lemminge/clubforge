@@ -27,7 +27,7 @@ alle anderen über `events_personal` (Bucket je Person, kein neuer). Gelöschte 
 | Fenster | `[start_at − 60 min, end_at + 14 Tage]`; „danach“ zählt ab **Ende**, damit mehrtägige Termine passen |
 | Zeitpunkt der Erfassung | Payload `marked_at`. Der Server kappt auf seine Uhr (Zukunft gibt es nicht) und prüft ihn gegen das Fenster |
 | Umgehung | Eine Geräteuhr lässt sich verstellen. Deshalb nimmt der Server höchstens **7 Tage** nach Fensterende noch etwas an; `received_at` hält den Eingang fest, `set_by` die Person |
-| Reihenfolge | Der spätere `marked_at` gewinnt; ein älterer Nachzügler ändert nichts (`stale: true`). Offen: Nach einem Zurücknehmen fehlt die Zeile, ein älterer Nachzügler trägt dann wieder ein |
+| Reihenfolge | Der spätere `marked_at` gewinnt; ein älterer Nachzügler ändert nichts (`stale: true`). Rücknahmen merkt sich `attendance_withdrawn` bis 21 Tage nach dem Ende |
 | `present` | `true`, `false` oder `null` = Eintrag zurücknehmen (Fehlgriff beim Ergänzen) |
 | Vereins-Admins | lesen alle Einträge; abhaken nur bei Terminen, die sie sehen (sonst `404`) |
 | Verantwortliche | `event_responsible` ∪ `occurrence_responsible`, wie `commitment.set` |

@@ -46,6 +46,7 @@ def _module_on(owner):
         p = {"e": EVENTS, "o": occs, "m": MEMBERS}
         for sql in ("DELETE FROM attendance WHERE occurrence_id = ANY(:o)",
                     "DELETE FROM attendance_total WHERE id = ANY(:o)",
+                    "DELETE FROM attendance_withdrawn WHERE occurrence_id = ANY(:o)",
                     "DELETE FROM commitment WHERE occurrence_id = ANY(:o)",
                     "DELETE FROM occurrence_responsible WHERE occurrence_id = ANY(:o)",
                     "DELETE FROM occurrence_stats WHERE id = ANY(:o)",
@@ -438,6 +439,39 @@ def test_correct_existing_entries_any_time(owner, client, state):
     ok(mark(client, TOM, oid, MIA, None))
     assert entries(owner, oid) == {}
     assert code(mark(client, TOM, oid, MIA)) == refused
+
+
+def test_older_mark_after_take_back(owner, client, api_engine):
+    """Eine Rücknahme gilt auch gegen ältere Einträge, die erst danach eintreffen; ein späterer trägt wieder ein."""
+    oid = make(owner, now() - 3 * HOUR, visibility="club")
+    ok(mark(client, ADA, oid, MIA, True, at=now() - timedelta(minutes=30)))
+    ok(mark(client, TOM, oid, MIA, None, at=now() - timedelta(minutes=10)))
+    r = ok(mark(client, ADA, oid, MIA, True, at=now() - timedelta(minutes=20)))
+    assert (r["present"], r["stale"]) == (None, True) and entries(owner, oid) == {}
+    count = text("SELECT count(*) FROM attendance_withdrawn WHERE occurrence_id = :o")
+    for who, n in ((TOM, 1), (ADA, 1), (MIA, 0)):
+        with api_engine.begin() as c:
+            c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(who)})
+            assert c.execute(count, {"o": oid}).scalar() == n
+    ok(mark(client, ADA, oid, MIA, True, at=now() - timedelta(minutes=5)))
+    assert entries(owner, oid) == {MIA: True}
+    with owner.connect() as c:
+        assert c.execute(count, {"o": oid}).scalar() == 0
+
+
+def test_withdrawals_are_forgotten(owner, client):
+    """Gemerkt nur, solange noch ältere Einträge angenommen würden; beim Anonymisieren sofort."""
+    oid = make(owner, now() - 2 * HOUR)
+    ok(mark(client, TOM, oid, MIA))
+    ok(mark(client, TOM, oid, MIA, None))
+    count = text("SELECT count(*) FROM attendance_withdrawn WHERE occurrence_id = :o")
+    with owner.connect() as c, c.begin() as t:
+        lifecycle.retention(c, now() + timedelta(days=20))
+        assert c.execute(count, {"o": oid}).scalar() == 1
+        lifecycle.retention(c, now() + timedelta(days=22))
+        assert c.execute(count, {"o": oid}).scalar() == 0
+        t.rollback()
+    assert "attendance_withdrawn" in lifecycle.OWN_ROWS
 
 
 def test_later_capture_wins(owner, client):

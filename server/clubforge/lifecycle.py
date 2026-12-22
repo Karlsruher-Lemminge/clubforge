@@ -47,7 +47,7 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "rudel_notification_pref", "event_notification_pref", "member_block", "member_department", "member_role",
             "rudel_join_request", "notification", "notification_delivery", "push_subscription", "ical_token",
             "session", "export_job", "member_mail_state", "member_identity", "login_ticket", "rules_acceptance",
-            "command_log"]
+            "command_log", "attendance_withdrawn"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -281,6 +281,7 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
                                       {"cut": cut}).rowcount
     # Anwesenheit (0051) mit derselben Frist: Die Zahl bleibt in `attendance_total`, das nicht in den Sync geht
     out["attendance"] = attendance.freeze(conn, before=cut)
+    attendance.forget_withdrawals(conn, now)
     # Anmeldung (SPEC-anmeldung § 6): Links, Codes und Zählungen der Grenzen höchstens einen Tag
     out["login_tickets"] = conn.execute(text("DELETE FROM login_ticket WHERE expires_at < :t"),
                                         {"t": now - timedelta(days=1)}).rowcount

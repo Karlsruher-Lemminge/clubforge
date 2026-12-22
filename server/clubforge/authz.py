@@ -91,7 +91,7 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Terminvorschau offener Gruppen (Migration 0032)
           "event_preview",
           # Anwesenheit (Migration 0051); die Zahlen gelöschter Einträge nur auf dem Server
-          "attendance", "attendance_total"]
+          "attendance", "attendance_total", "attendance_withdrawn"]
 INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
@@ -510,6 +510,8 @@ class Visibility:
             "commitment": {i for i in r["commitment"] if self.commitment(m, i)},
             "attendance": {i for i in r["attendance"] if self.attendance(m, i)},
             "attendance_total": {i for i in r["attendance_total"] if self.manages_attendance(m, i)},
+            "attendance_withdrawn": {i for i, w in r["attendance_withdrawn"].items()
+                                     if self.manages_attendance(m, w["occurrence_id"])},
             "conversation": {i for i in r["conversation"] if self.conversation(m, i)},
             "message": {i for i in r["message"] if self.message(m, i)},
             "message_reaction": {i for i, x in r["message_reaction"].items() if self.message(m, x["message_id"])},

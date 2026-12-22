@@ -37,7 +37,8 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "club_setting", "member_email", "deletion_request", "export_job",
               "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record",
               "gcal_config", "gcal_target", "gcal_mapping", "gcal_queue", "event_preview",
-              "event_rudel", "event_invitee", "event_responsible", "attendance", "attendance_total"]
+              "event_rudel", "event_invitee", "event_responsible", "attendance", "attendance_total",
+              "attendance_withdrawn"]
 
 
 @pytest.fixture(scope="module")

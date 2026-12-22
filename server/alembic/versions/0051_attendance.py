@@ -10,6 +10,8 @@
   Event oder Sync-Fenster ändern. Bewusst eigene Trigger statt einer Änderung an `cf_refresh_occurrence_audience`.
 - `attendance_total`: Zahl je Termin für Einträge, die es nicht mehr gibt (Aufbewahrungsfrist, Anonymisierung). Nicht in
   der Publication und nicht in `occurrence_stats`: Das ginge an alle, die den Termin sehen.
+- `attendance_withdrawn`: wann ein Eintrag zurückgenommen wurde (ID wie der Eintrag), nur auf dem Server. Sonst trüge
+  ein älterer Offline-Eintrag, der danach eintrifft, die Person wieder ein. Fällt weg, sobald nichts Älteres mehr käme.
 - Ein Einzeltermin mit Anwesenheit wird nicht gelöscht (kein Kaskadieren); `cf_occurrence_has_attendance` sagt es auch
   Personen, die die Einträge nicht lesen dürfen.
 
@@ -37,6 +39,15 @@ CREATE TABLE attendance (
   UNIQUE (occurrence_id, member_id)
 );
 CREATE INDEX ON attendance (member_id);
+
+CREATE TABLE attendance_withdrawn (
+  id uuid PRIMARY KEY,
+  occurrence_id uuid NOT NULL REFERENCES occurrence(id) ON DELETE CASCADE,
+  member_id uuid NOT NULL REFERENCES member(id),
+  marked_at timestamptz NOT NULL
+);
+CREATE INDEX ON attendance_withdrawn (occurrence_id);
+REVOKE ALL ON attendance_withdrawn FROM cf_powersync;
 
 CREATE TABLE attendance_total (
   id uuid PRIMARY KEY REFERENCES occurrence(id),
@@ -139,14 +150,15 @@ BEGIN
 END
 $$;
 
--- Vereins-Admin geworden, abgegeben oder ausgetreten. Nur im Sync-Fenster: Außerhalb liest kein Stream `aud_members`,
--- und kommt ein Termin zurück, frischt `occurrence_attendance` auf (alle Einträge aus 24 Monaten dauerten ~20 s)
+-- Vereins-Admin geworden, abgegeben oder ausgetreten. Nur im Sync-Fenster: Außerhalb liest kein Stream `aud_members`;
+-- kommt ein Termin zurück, frischt `occurrence_attendance` auf (alle Einträge aus 24 Monaten dauerten ~20 s)
 CREATE FUNCTION cf_trg_attendance_admin() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('cf_attendance_admin'));  -- Gegenstück in cf_trg_attendance_insert
-  PERFORM cf_refresh_attendance(o) FROM (SELECT DISTINCT occurrence_id AS o FROM attendance WHERE in_window ORDER BY 1) x;
+  PERFORM cf_refresh_attendance(o)
+  FROM (SELECT DISTINCT occurrence_id AS o FROM attendance WHERE in_window ORDER BY 1) x;
   RETURN NULL;
 END
 $$;
@@ -187,6 +199,8 @@ CREATE POLICY attendance_select ON attendance FOR SELECT TO cf_api USING (member
 CREATE POLICY attendance_insert ON attendance FOR INSERT TO cf_api WITH CHECK ({MANAGE});
 CREATE POLICY attendance_update ON attendance FOR UPDATE TO cf_api USING ({MANAGE}) WITH CHECK ({MANAGE});
 CREATE POLICY attendance_delete ON attendance FOR DELETE TO cf_api USING ({MANAGE});
+ALTER TABLE attendance_withdrawn ENABLE ROW LEVEL SECURITY;
+CREATE POLICY attendance_withdrawn_all ON attendance_withdrawn FOR ALL TO cf_api USING ({MANAGE}) WITH CHECK ({MANAGE});
 ALTER TABLE attendance_total ENABLE ROW LEVEL SECURITY;
 CREATE POLICY attendance_total_select ON attendance_total FOR SELECT TO cf_api
   USING ({MANAGE.replace("occurrence_id =", "id =")});
@@ -208,7 +222,7 @@ DROP TRIGGER occurrence_responsible_attendance ON occurrence_responsible;
 DROP TRIGGER event_responsible_attendance ON event_responsible;
 DROP TRIGGER event_attendance ON event;
 DROP TRIGGER occurrence_attendance ON occurrence;
-DROP TABLE attendance_total, attendance;
+DROP TABLE attendance_total, attendance_withdrawn, attendance;
 DROP FUNCTION cf_trg_attendance_admin(), cf_trg_attendance_occurrence_responsible(),
   cf_trg_attendance_event_responsible(), cf_trg_attendance_event(), cf_trg_attendance_occurrence(),
   cf_trg_attendance_insert(), cf_refresh_attendance(uuid), cf_attendance_audience(uuid),
