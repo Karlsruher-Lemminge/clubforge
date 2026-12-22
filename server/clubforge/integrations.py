@@ -687,6 +687,7 @@ def ext_action(conn: Connection, actor: UUID, cmd: ExtAction) -> dict:
     emit(conn, "ExtensionAction", "extension_record", rec.id, actor,
          {"account_id": rec.account_id, "namespace": rec.namespace, "type": rec.type, "key": rec.key,
           "owner_type": rec.owner_type, "owner_id": rec.owner_id, "action": cmd.action, "member_id": actor})
+    conn.execute(text("SELECT cf_plugin_acted(:r)"), {"r": rec.id})
     return {"id": str(rec.id), "action": cmd.action}
 
 

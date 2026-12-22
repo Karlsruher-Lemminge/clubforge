@@ -278,14 +278,16 @@ def _occurrence_event(conn: Connection, ev) -> str | None:
     return conn.execute(text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": ev.aggregate_id}).scalar()
 
 
-def _who(conn: Connection, acc: Account, member_id) -> dict:
-    """Person in der Nutzlast: für ein Dienstkonto die Mitglieds-ID, für ein Plugin seine Kennung (entsteht hier, wenn
-    es die Person noch nicht kennt, damit später auch die Löschung gemeldet wird), ohne Identität nichts."""
+def _who(conn: Connection, acc: Account, member_id, *, acted: bool = False) -> dict:
+    """Person in der Nutzlast: für ein Dienstkonto die Mitglieds-ID, für ein Plugin seine Kennung, aber nur
+    mit Zustimmung oder wenn sie das Ereignis selbst an das Plugin geschickt hat (`acted`: Formular, Knopf), sonst
+    `null`."""
     if acc.plugin_id is None:
         return {"member_id": member_id}
-    person = conn.execute(text("SELECT cf_plugin_subject(:p, :m, false)"),
-                          {"p": acc.plugin_id, "m": member_id}).scalar()
-    return {"person": person} if person else {}
+    return {"person": conn.execute(
+        text("""SELECT CASE WHEN :acted OR cf_plugin_consent(:p, :m, 'identity', false)
+                       THEN cf_plugin_subject(:p, :m, false) END"""),
+        {"p": acc.plugin_id, "m": member_id, "acted": acted}).scalar()}
 
 
 def _event(conn: Connection, ev, acc: Account) -> dict | None:
@@ -341,14 +343,10 @@ def _action(conn: Connection, ev, acc: Account) -> dict | None:
         return None
     owner = p.get("owner_id")
     if owner and p["owner_type"] == "member" and acc.plugin_id is not None:
-        owner = _who(conn, acc, owner).get("person")
-    pressed = _who(conn, acc, p["member_id"])
-    if "person" in pressed:  # der Knopf nennt sie: Diese Kennung darf der Dienst ab jetzt benutzen
-        conn.execute(text("""UPDATE plugin_subject SET acted_at = now() WHERE plugin_id = :p AND member_id = :m
-                             AND acted_at IS NULL"""), {"p": acc.plugin_id, "m": p["member_id"]})
+        owner = _who(conn, acc, owner, acted=str(owner) == str(p["member_id"]))["person"]
     return {"record_id": ev.aggregate_id, "namespace": p["namespace"], "type": p["type"], "key": p["key"],
             "owner_type": p["owner_type"], "owner_id": owner, "action": p["action"],
-            **pressed}
+            **_who(conn, acc, p["member_id"], acted=True)}
 
 
 CATALOG: dict[str, Entry] = {
@@ -403,10 +401,8 @@ def _submitted(conn: Connection, ev, acc: Account) -> dict | None:
     reads = conn.execute(text("""SELECT v.manifest->'collections'->:c->'read' ? 'plugin'
                                  FROM plugin p JOIN plugin_version v ON v.id = p.active_version WHERE p.id = :p"""),
                          {"c": p["collection"], "p": acc.plugin_id}).scalar()
-    named = reads and (p.get("from_form") or conn.execute(
-        text("SELECT cf_plugin_consent(:p, :m, 'identity', false)"), {"p": acc.plugin_id, "m": p["author"]}).scalar())
     return {"record_id": p["record_id"], "collection": p["collection"],
-            **(_who(conn, acc, p["author"]) if named else {})}
+            **(_who(conn, acc, p["author"], acted=bool(p.get("from_form"))) if reads else {"person": None})}
 
 
 # Nur für Plugins mit Manifest, deshalb nicht in der Auswahl der Dienstkonten; `ALWAYS_SENT` ist immer abonniert
@@ -491,6 +487,14 @@ def _process_safe(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -
         _deadline.at = None
 
 
+def _still(plugin: UUID, person: str | None) -> str | None:
+    with engine.begin() as conn:
+        ok = person and conn.execute(text("""SELECT cf_plugin_consent(:p, m, 'identity', false)
+                                             FROM cf_plugin_member(:p, CAST(:s AS uuid)) m WHERE m IS NOT NULL"""),
+                                     {"p": plugin, "s": person}).scalar()
+    return person if ok else None
+
+
 def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> None:
     with engine.begin() as conn:
         sub = conn.execute(text("""SELECT s.url, s.secret_enc, s.disabled_at, s.event_types, a.scopes,
@@ -512,7 +516,11 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
     reason = url_problem(sub.url, extra)
     if reason:
         return _finish(d, "failed", now, reason="url_blocked", error=reason)
-    body = dumps({**d.payload, "delivery_id": str(d.id), "created_at": d.created_at.astimezone(UTC).isoformat()})
+    payload = d.payload
+    if sub.plugin_id is not None and d.event_type.startswith("RudelMember"):
+        # wartete seit einem Widerruf: nur die Zustimmung nannte die Person
+        payload = {**payload, "data": {**payload["data"], "person": _still(sub.plugin_id, payload["data"]["person"])}}
+    body = dumps({**payload, "delivery_id": str(d.id), "created_at": d.created_at.astimezone(UTC).isoformat()})
     raw = body.encode()
     headers = {"Content-Type": "application/json", "X-Clubforge-Event": d.event_type,
                "X-Clubforge-Delivery": str(d.id), "X-Clubforge-Signature": sign(decrypt(sub.secret_enc),

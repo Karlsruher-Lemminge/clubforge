@@ -651,8 +651,39 @@ def test_ereignisse_nennen_die_kennung_statt_der_person(client, owner, slug, rec
         enqueue(owner, fake_event("CommitmentChanged", closed, {"member_id": str(MIA), "status": "going"}))
     rows = [d.payload["data"] for d in deliveries(owner, sid)]
     assert len(rows) == 2 and str(MIA) not in json.dumps(rows)
-    assert rows[0] == {"rudel_id": str(SCHWIMMEN), "person": known(owner, slug, MIA)}
+    assert rows[0] == {"rudel_id": str(SCHWIMMEN), "person": None}  # nicht zugestimmt
     assert set(rows[1]) == {"occurrence_id", "event_id", "counts"}
+
+
+@pytest.mark.parametrize("kind", ["RudelMemberJoined", "RudelMemberAdded", "RudelMemberLeft"])
+def test_mitgliedschaft_nennt_nur_mit_zustimmung(client, owner, slug, receiver, kind):
+    install(client, calendar(slug, scopes=["members:read"], optional_scopes=[], webhooks=[kind]))
+    sid, _ = point_to(owner, slug, receiver, 200)
+    pid, mia = one(owner, "SELECT id FROM plugin WHERE slug = :s", s=slug)[0], known(owner, slug, MIA)
+
+    def sent():
+        e = fake_event(kind, SCHWIMMEN, {"member_id": str(MIA)})
+        enqueue(owner, e)
+        return next(d for d in deliveries(owner, sid) if d.event_id == e.id)
+
+    def person(d) -> str | None:
+        assert str(MIA) not in json.dumps(d.payload)
+        return d.payload["data"]["person"]
+
+    assert person(sent()) is None
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO plugin_consent (plugin_id, member_id, kind, scope, background)
+                          VALUES (:p, :m, 'identity', 'identity', false)"""), {"p": pid, "m": MIA})
+    first, waiting = sent(), sent()
+    assert person(first) == person(waiting) == mia
+    assert go(receiver, first.id) == 1
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM plugin_consent WHERE plugin_id = :p"), {"p": pid})
+    assert person(sent()) is None
+    # was beim Widerruf noch wartet, geht ohne Namen hinaus
+    assert go(receiver, waiting.id) == 1
+    bodies = [json.loads(b)["data"]["person"] for path, _, b in receiver.got if path.endswith(slug)]
+    assert bodies == [mia, None]
 
 
 def test_austritt_erreicht_auch_abgeschaltete_plugins(client, owner, slug, receiver):

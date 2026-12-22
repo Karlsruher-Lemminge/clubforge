@@ -110,16 +110,17 @@ Personen stehen als Kennung da, auch in `data`, aber nur, wenn sie zugestimmt ha
 Formular der App abschickt, nennt damit sich, nicht andere. Schickt der Dienst dieses `null` beim Ändern zurück, bleibt die
 Person stehen; leer wird das Feld, wenn es in `data` fehlt. Felder, die ein Formular des Plugins als `member` führt, nehmen
 eine Kennung an. Mit `version` ändert der Dienst nur die Fassung, die er kennt (sonst `409 version_conflict`). Grenzen: 64 KB je
-Datensatz, 50.000 Datensätze und 100 MB je Plugin; mit `sync: true` 16 KB, 5000 Datensätze, 2 MB und 50 an derselben Stelle.
-Schreibt eine Person, kommt der Webhook `ExtensionSubmitted` mit `record_id` und `collection`; `person` steht nur dabei, wenn
-der Dienst die Sammlung lesen darf und die Person ein Formular der App abgeschickt oder zugestimmt hat.
+Datensatz, 50.000 Datensätze und 100 MB je Plugin; mit `sync: true` 16 KB, 5000 Datensätze, 2 MB und 50 an derselben Stelle
+(von Mitgliedern gelöschte zählen 30 Tage lang zu den 5000; nach 500 gelöschten legt eine Person dort nichts Neues an).
+Schreibt eine Person, kommt der Webhook `ExtensionSubmitted` mit `record_id` und `collection`; `person` ist nur gesetzt, wenn
+der Dienst die Sammlung lesen darf und die Person ein Formular der App abgeschickt oder zugestimmt hat, sonst `null`.
 
 Kennungen, die der Dienst schickt (Filter, Besitzer, Personenfelder), gelten nur, solange er die Person so kennt: weil sie
 zugestimmt, selbst ein Formular in eine Sammlung geschickt hat, die er liest, oder einen Knopf in einem seiner Bausteine
 gedrückt hat. Sonst, auch nach einem Widerruf, antwortet clubforge wie bei einer erfundenen Kennung mit `422`.
 
 Löscht eine Person einen Datensatz, kommt `ExtensionDeleted` mit `record_id` und `collection`, `person` nach denselben Regeln.
-Jeder Dienst eines Plugins bekommt ihn, auch ohne ihn zu abonnieren: Er löscht dann seine Kopie.
+Der Dienst dieses Plugins bekommt ihn, auch ohne ihn zu abonnieren, und löscht dann seine Kopie; andere Dienste nie.
 
 Hat ein Vereins-Admin dem Plugin Gruppen freigegeben, legt es nur noch an diesen Gruppen, an deren Terminen, an Terminen des
 ganzen Vereins und an ihren Mitgliedern etwas an oder ändert es, nicht mehr am Verein. Was schon da ist, bleibt lesbar und
@@ -207,13 +208,14 @@ keine Person, nur die Zählung. Ein Konto mit Beschränkung auf eine Gruppe beko
 Termine).
 
 **Dienste von Plugins** bekommen statt der Mitglieds-ID eine Kennung `person`, die nur für dieses Plugin gilt
-(`RudelMember…`), und zu Zusagen nur die Zählung. Diese Ereignisse kommen bei ihnen dazu, immer und ohne eigenes Recht:
+(`RudelMember…`, `ExtensionAction`), und nur mit Zustimmung der Person oder wenn sie das Ereignis selbst an das Plugin
+geschickt hat (Formular, Knopf); sonst `null`. Zu Zusagen bekommen sie nur die Zählung. Diese Ereignisse kommen bei ihnen dazu, immer und ohne eigenes Recht:
 
 | Typ | `data` | Pflicht des Dienstes |
 |---|---|---|
 | `MemberDeactivated` | `person` | nichts mehr im Namen der Person tun |
 | `MemberAnonymized` | `person` | alles zu dieser Kennung löschen |
-| `ConsentRevoked` | `person`, `kind`, `scope` | die Zustimmung nicht mehr nutzen |
+| `ConsentRevoked` | `person`, `kind`, `scope` | die Zustimmung nicht mehr nutzen; `kind = actions`: die Kennung aus Formularen und Knöpfen nicht mehr benutzen |
 | `PluginUninstalled` | `slug` | alle Daten löschen |
 | `PluginSettingsChanged` | – | Einstellungen mit `GET /plugin` neu holen |
 

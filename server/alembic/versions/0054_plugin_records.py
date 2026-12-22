@@ -344,17 +344,20 @@ $$;
 
 -- Verbrauch eines Plugins für die Grenzen, je Tabelle; `at_owner` nur bei `sync: true`
 CREATE FUNCTION cf_plugin_usage(p_plugin uuid, p_sync boolean, p_owner_type text, p_owner_id uuid, OUT records bigint,
-                                OUT bytes bigint, OUT at_owner bigint)
+                                OUT bytes bigint, OUT at_owner bigint, OUT removed bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
   IF p_sync THEN
     SELECT count(*), coalesce(sum(length(x.data::text)), 0),
-           count(*) FILTER (WHERE x.owner_type = p_owner_type AND x.owner_id IS NOT DISTINCT FROM p_owner_id)
-      INTO records, bytes, at_owner
-    FROM extension_record x JOIN plugin p ON p.slug = x.namespace WHERE p.id = p_plugin AND x.deleted_at IS NULL;
+           count(*) FILTER (WHERE x.owner_type = p_owner_type AND x.owner_id IS NOT DISTINCT FROM p_owner_id
+                                  AND x.deleted_at IS NULL),
+           count(*) FILTER (WHERE x.deleted_at IS NOT NULL AND x.author_id = cf_member())
+      INTO records, bytes, at_owner, removed
+    FROM extension_record x JOIN plugin p ON p.slug = x.namespace WHERE p.id = p_plugin
+      AND (x.deleted_at IS NULL OR (x.author_id IS NOT NULL AND x.deleted_at > now() - interval '30 days'));
   ELSE
-    SELECT count(*), coalesce(sum(r.bytes), 0), 0 INTO records, bytes, at_owner
+    SELECT count(*), coalesce(sum(r.bytes), 0), 0, 0 INTO records, bytes, at_owner, removed
     FROM plugin_record r WHERE r.plugin_id = p_plugin;
   END IF;
 END
@@ -389,6 +392,35 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
   SELECT m FROM cf_plugin_member(p_plugin, p_subject) m
   WHERE m IS NOT NULL AND cf_plugin_knows(p_plugin, m, cf_integration() IS NOT NULL)
+$$;
+
+-- Knopf gedrückt: Schon mit dem Command kennt der Dienst die Person. Erst im Webhook gemerkt, überholte ein spätes
+-- Ereignis ein `cf_plugin_forget_me`.
+CREATE FUNCTION cf_plugin_acted(p_record uuid) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  UPDATE plugin_subject s SET acted_at = now()
+  FROM (SELECT cf_plugin_subject(p.id, cf_member(), false) AS subject
+        FROM extension_record x JOIN plugin p ON p.slug = x.namespace WHERE x.id = p_record) k
+  WHERE s.subject = k.subject
+$$;
+
+-- Bezug aus Formularen und Knöpfen beenden, nur für sich selbst und nie aus einer Plugin-Seite. Wahr, wenn es einen
+-- gab.
+CREATE FUNCTION cf_plugin_forget_me(p_plugin uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE pressed boolean;
+BEGIN
+  IF cf_member() IS NULL OR cf_plugin() IS NOT NULL THEN
+    RETURN false;
+  END IF;
+  UPDATE plugin_subject SET acted_at = NULL
+  WHERE plugin_id = p_plugin AND member_id = cf_member() AND acted_at IS NOT NULL;
+  pressed := FOUND;
+  UPDATE plugin_record SET from_form = false WHERE plugin_id = p_plugin AND author_id = cf_member() AND from_form;
+  RETURN pressed OR FOUND;
+END
 $$;
 
 -- Wer die Kennung entzieht, ist auch nach einem früheren Knopfdruck unbekannt
@@ -475,7 +507,8 @@ API = ["cf_plugin_groups(uuid)",
        "cf_plugin_subjects(uuid, uuid[], uuid[])", "cf_plugin_listed(uuid[])",
        "cf_plugin_owners(uuid, text)", "cf_plugin_owner_ok(uuid, text, uuid, boolean)",
        "cf_ext_gone(uuid, text, uuid)", "cf_ext_forget(uuid, text, uuid)",
-       "cf_plugin_knows(uuid, uuid, boolean)", "cf_plugin_known_member(uuid, uuid)", "cf_plugin_synced(uuid)"]
+       "cf_plugin_knows(uuid, uuid, boolean)", "cf_plugin_known_member(uuid, uuid)", "cf_plugin_synced(uuid)",
+       "cf_plugin_acted(uuid)", "cf_plugin_forget_me(uuid)"]
 # nur für andere DEFINER-Funktionen und Trigger
 INTERNAL = ["cf_trg_plugin_record_owner()", "cf_trg_extension_record_own()", "cf_trg_plugin_consent_gone()",
             "cf_trg_extension_names_sender()", "cf_trg_plugin_names_sender()"]

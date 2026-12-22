@@ -335,15 +335,17 @@ werden `rejected` mit `details.problem`.
   - Private Gruppen und Termine nur für private Gruppen oder Eingeladene sind immer ausgeschlossen, auch beim Lesen und ohne Beschränkung.
   - Fehler: `403 forbidden`, wenn die Person den Besitzer sieht, sonst `422 invalid_owner`; ein privater klingt immer wie ein unbekannter.
   - Gemeinsame Fälle: `server/tests/plugin_records/owners.json` (`create`, `read`), geprüft gegen `cf_plugin_may` und das Referenzmodell.
-- **Kennungen nur mit Zustimmung** (`plugin_consent`, `identity`); sonst steht `null` da, in `author`, `owner.id` und `data`, und `person` fehlt im Webhook.
+- **Kennungen nur mit Zustimmung** (`plugin_consent`, `identity`); sonst steht `null` da, in `author`, `owner.id`, `data` und im Webhook bei `person`.
   - Ausnahme: Wer selbst ein Formular der App abschickt (`ids=member` oder `ext.submit`, gespeichert als `from_form`), nennt damit **sich** dem Dienst und dem Webhook dieses
     Plugins, niemanden sonst. Die App sagt am Formular, an welches Plugin die Angaben gehen (1b).
   - Die Brücke bekommt auch dann keine Kennung ohne Zustimmung. `mine` stimmt immer. **Sie benutzt nie `ids=member` und nie `ext.submit`**, auch nicht offline: Beides
     gilt als Formular der App.
-  - `person` im Webhook richtet sich nach dem einzelnen Schreiben: Nach einer Änderung über die Brücke fehlt sie, auch wenn der Datensatz aus einem Formular stammt.
+  - `person` im Webhook richtet sich nach dem einzelnen Schreiben: Nach einer Änderung über die Brücke ist sie `null`, auch wenn der Datensatz aus einem Formular stammt.
   - **Kennungen, die ein Plugin schickt** (Filter, Besitzer, Personenfelder), gelten nur, solange es die Person nach diesen Regeln kennt, sonst wie eine erfundene: `422 invalid_owner` bzw.
     `unknown_person`, vor jeder Prüfung der Fassung. Seite und Brücke kennen, wer zugestimmt hat (auch die eigene Kennung nur dann; „ich selbst“ geht ohne `id`). Der Dienst kennt dazu, wer selbst
     ein Formular in eine Sammlung geschickt hat, die er liest (solange der Datensatz da ist), und wer einen Knopf gedrückt hat. Ein Widerruf von `identity` nimmt Zustimmung und Knopf zurück.
+    **`records.forget_me(conn, plugin) -> bool`** beendet den Bezug aus Formularen und Knöpfen, auch ohne frühere Zustimmung, nur für die handelnde Person: Danach ist ihre Kennung unbekannt
+    (außer eine Zustimmung gilt noch), und der Dienst bekommt `ConsentRevoked` mit `kind = actions`. Datensätze bleiben; das nächste Formular oder der nächste Knopf nennt sie wieder. Anzeige: 1d.
     Neue Endpunkte benutzen `registry.known_member`, nicht `member_of`.
   - `/integration/ext/…` nennt eine Person als Besitzer (`owner_id`) nur mit Zustimmung, auch wenn der Dienst sie aus Formular oder Knopf kennt. Dienstkonten ohne Plugin behalten Mitglieds-IDs.
 - **Knöpfe (`ExtensionAction`):** Drücken ist eine bewusste Handlung wie Absenden: Ein Plugin erfährt die Kennung, nie die Mitglieds-ID. Die App sagt das am Knopf, wenn **`extension_record.names_sender`**
@@ -351,7 +353,8 @@ werden `rejected` mit `details.problem`.
   `identity: none` falsch. Fehlt die Spalte (älterer Server): kein Hinweis.
   - `author: null` heißt also: der Dienst oder eine nicht genannte Person.
   - Schickt ein Plugin beim Ändern das `null` eines Personenfelds zurück, bleibt die Person stehen; leer wird das Feld, wenn es in `data` fehlt.
-- **`collections[].write`** ist `cf_plugin_may(plugin, sammlung, 'write', besitzerart, NULL, cf_member())`: ob die Person irgendwo schreiben dürfte, ohne die Freigabe. Gemeinsame Fälle:
+- **`collections[].write`** ist `cf_plugin_may(plugin, sammlung, 'write', besitzerart, NULL, cf_member())`: ob die Person irgendwo schreiben dürfte, ohne die Freigabe. Ausnahme `club`: Dort
+  prüft `cf_plugin_may` sie auch mit `NULL`; `GET /plugins` meldet trotzdem `write: true`, die App blendet über `group_ids` aus. Gemeinsame Fälle:
   `server/tests/plugin_records/rights.json`.
 - **Löschen in der App** (Rechte wie `cf_plugin_may 'delete'`: Eigenes immer, außer an privaten Gruppen und Terminen; sonst nach den Schreibrechten der Sammlung):
   - `sync: true`: Command **`ext.delete {plugin, collection, id}`**, auch offline, ohne Fassung. Ergebnis `{id, deleted}`. `deleted: false` heißt: schon gelöscht, unbekannt oder von
@@ -359,9 +362,11 @@ werden `rejected` mit `details.problem`.
     bei `sync: false`; `404 collection_not_found|plugin_not_found`; Modul `integrations` aus: `module_disabled`.
   - Kommt `ext.delete` vor dem `ext.submit` derselben `id` an, merkt sich der Server die `id` für diese Person 30 Tage. Ein späteres `ext.submit` legt dann nichts an und antwortet
     `{id, version: 0, deleted: true}`, ebenso nach einem gewöhnlichen Löschen. Danach schützt nur noch der Schlüssel des Commands (180 Tage).
+  - Von Personen verfasste, gelöschte Zeilen zählen 30 Tage lang in der Grenze je Plugin mit (`sync: true`). Nach 500 gelöschten je Person und Plugin legt sie dort nichts Neues an
+    (`422 quota_exceeded`); Löschen und Ändern gehen immer.
   - `sync: false`: `DELETE /{slug}/records/{collection}/{id}` wie bisher, ohne `ids` und ohne `version`. Eine Wiederholung ergibt `404 not_found`, für die App „gelöscht“.
   - **`ExtensionDeleted`** nach jedem Löschen durch eine Person (Command, App, Brücke), genau einmal je Datensatz. Der Webhook trägt `record_id` und `collection`, nie den Inhalt; `person` ist, wer
-    gelöscht hat, nach den Regeln von `ExtensionSubmitted`. Er steht in `ALWAYS_SENT`: Der Dienst soll seine Kopie auch löschen, wenn er ihn nicht abonniert hat. Löscht der Dienst selbst oder fällt der
+    gelöscht hat, nach den Regeln von `ExtensionSubmitted`. Er steht in `ALWAYS_SENT`: Der Dienst soll seine Kopie auch löschen, wenn er ihn nicht abonniert hat, aber nur der Dienst des Plugins, dem die Sammlung gehört. Löscht der Dienst selbst oder fällt der
     Besitzer weg, kommt keiner.
   - **Eigene Einträge** erkennt die App bei REST an `mine`, im Sync an der Tabelle **`extension_record_own`** (nur Spalte `id`, gleich `extension_record.id`) aus dem Stream `me`: nur nicht gelöschte Datensätze,
     die die Person selbst verfasst hat. Triggergepflegt, RLS `member_id = cf_member()`. Eine Zeile dort ohne `extension_record` ist möglich (Gruppe verlassen, außerhalb des Fensters).
@@ -429,12 +434,14 @@ werden `rejected` mit `details.problem`.
 - **Neue Outbox-Ereignisse** (Emit in derselben Transaktion): `ExtensionSubmitted {plugin_id, collection, record_id, author, from_form}` und `ExtensionDeleted` mit denselben Feldern (1c), `PluginSettingsChanged`,
   `PluginUninstalled` (1a), `BotMentioned` (3d), `MemberDeactivated`, `MemberAnonymized` (1a, emittiert von Mitgliederabgleich und `lifecycle`), `ConsentRevoked {plugin_id, member_id, kind, scope}` (1d,
   Auslöser ist der Widerruf unter **Profil › Plugins**; der Webhook trägt `person`, `kind` und `scope`).
-- **Nutzdaten der Webhooks** eines Plugins nennen Personen als `person` (Kennung), nie als `member_id`; Dienstkonten ohne Manifest behalten `member_id`.
+- **Nutzdaten der Webhooks** eines Plugins nennen Personen als `person` (Kennung), nie als `member_id`, und nur mit gültiger Zustimmung oder wenn sie
+  das Ereignis selbst an das Plugin geschickt hat (Formular, Knopf); sonst `person: null`. `MemberDeactivated`, `MemberAnonymized` und `ConsentRevoked` nennen eine schon vergebene Kennung auch danach, sonst könnte der
+  Dienst nichts löschen. Dienstkonten ohne Manifest behalten `member_id`.
   `CommitmentChanged` nennt `person` und `status` bei Plugins mit Manifest nur mit `commitments:read` und nach den Regeln aus § 8.1, sonst nur Zahlen (2a).
   `webhooks.Account` bekommt dafür `plugin_id: UUID | None`.
 - `OccurrenceChanged` kommt auch, wenn die Teilnehmerliste eines Termins nachträglich eingeschränkt oder wieder geöffnet wird (2a).
-- **`ConsentRevoked`** sagt, was entfällt: `kind` `identity` oder `act`, `scope` das Recht; beide `null` heißt, die Person hat alles entzogen. Nur dann und bei
-  `kind = identity` ohne `scope` löscht der Dienst die Person, bei `act` hört er nur auf zu handeln.
+- **`ConsentRevoked`** sagt, was entfällt: `kind` `identity`, `act` oder `actions` (Formulare und Knöpfe, ohne `scope`), `scope` das Recht; beide `null` heißt, die Person hat alles entzogen. Nur dann und bei
+  `kind = identity` ohne `scope` löscht der Dienst die Person, bei `act` hört er nur auf zu handeln, bei `actions` benutzt er die Kennung aus Formularen und Knöpfen nicht mehr.
 - **Sitzung der App nie aus einem Rahmen:** Auch ein freigegebener fremder Host kann auf `/api/…` und auf Nachbardienste zurückleiten, dagegen hilft keine Regel für Dienste. `auth.py`
   nimmt das Sitzungs-Cookie deshalb nicht an, wenn `Origin: null` oder `Sec-Fetch-Site: cross-site` kommt, außer bei `Sec-Fetch-Mode: navigate` **und** `Sec-Fetch-Dest: document` (Links aus Mails); navigiert der Rahmen selbst, steht dort `iframe`. Die Regel gehört
   nur in den Cookie-Zweig von `current()`, nicht in eine Middleware: Die Desktop-App kommt mit Bearer von fremdem Ursprung. Jeder

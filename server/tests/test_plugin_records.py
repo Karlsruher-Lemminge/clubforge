@@ -9,7 +9,8 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import text
 
-from clubforge import integrations, lifecycle
+from clubforge import db, integrations, lifecycle
+from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
 from clubforge.plugins import records, registry
 
@@ -432,23 +433,113 @@ def test_knopf_nennt_die_person_dem_dienst(client, owner, slug, plugin):  # noqa
     body = {"owner_type": "member", "owner_id": mia, "data": {"n": 1}}
     path, sid = f"/ext/{slug}/karte/k", uuid7()
     assert problem(api(client, token, "PUT", path, json=body)) == (422, "invalid_owner")
+    press(client, token, slug, MIA)
     execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
                       VALUES (:i, :a, 'https://example.org/x', 'x', '{ExtensionAction}')""", i=sid, a=aid)
-    enqueue(owner, fake_event("ExtensionAction", uuid7(), {
-        "account_id": str(aid), "namespace": slug, "type": "ui.card", "key": "k", "owner_type": "club",
-        "owner_id": None, "action": "los", "member_id": str(MIA)}))
-    # der Verteiler läuft als cf_worker, nicht wie hier als Eigentümer
-    assert one(owner, "SELECT has_column_privilege('cf_worker', 'plugin_subject', 'acted_at', 'UPDATE')")[0]
-    (d,) = deliveries(owner, sid)
-    assert d.payload["data"]["person"] == mia and str(MIA) not in json.dumps(d.payload)
+    # auch an der Karte einer anderen Person: Die hat nichts gedrückt und bleibt ungenannt
+    for thing in (MIA, OLE):
+        enqueue(owner, fake_event("ExtensionAction", uuid7(), {
+            "account_id": str(aid), "namespace": slug, "type": "ui.card", "key": "k", "owner_type": "member",
+            "owner_id": str(thing), "action": "los", "member_id": str(MIA)}))
+    sent = [d.payload["data"] for d in deliveries(owner, sid)]
+    assert {(d["person"], d["owner_id"]) for d in sent} == {(mia, mia), (mia, None)}
+    assert not {str(MIA), str(OLE)} & set(re.findall(r"[0-9a-f-]{36}", json.dumps(sent)))
     # annehmen ja, von sich aus nennen nur mit Zustimmung
     assert ok(api(client, token, "PUT", path, json=body))["owner_id"] is None
-    assert one(owner, "SELECT owner_id FROM extension_record WHERE namespace = :s", s=slug)[0] == MIA
+    assert one(owner, "SELECT owner_id FROM extension_record WHERE namespace = :s AND type = 'karte'", s=slug)[0] == MIA
     # Widerruf nimmt auch das zurück
     consent(owner, pid, MIA)
     revoke(owner, pid, MIA)
     assert problem(api(client, token, "PUT", path, json=body)) == (422, "invalid_owner")
-    assert ok(api(client, token, "GET", f"/ext/{slug}"))["records"][0]["owner_id"] is None
+    assert {r["owner_id"] for r in ok(api(client, token, "GET", f"/ext/{slug}"))["records"]} == {None}
+
+
+def press(client, token: str, slug: str, who: UUID) -> None:  # noqa: F811
+    r = ok(api(client, token, "PUT", f"/ext/{slug}/ui.card/knopf", json={
+        "owner_type": "club", "data": {"v": 1, "title": "Karte", "button": {"label": "Los", "action": "los"}}}))
+    done = client.post("/api/v1/commands/ext.action", json={"record_id": r["id"], "action": "los"},
+                       headers={"Authorization": f"Bearer {token_for(who)}", "Idempotency-Key": str(uuid7())})
+    assert done.status_code == 202, done.text
+
+
+def test_bezug_aus_formular_und_knopf_beenden(client, owner, slug, plugin, as_api):  # noqa: F811
+    """Auch wer nie zugestimmt hat, kann beenden, dass der Dienst die Kennung kennt; nur für sich selbst."""
+    pid, aid, token = plugin
+    mia, ole = person(owner, pid, MIA), person(owner, pid, OLE)
+    listed = "/plugin/records/beleg"
+
+    def known(s: str) -> bool:
+        return api(client, token, "GET", listed, params={"owner_type": "member", "owner_id": s}).status_code == 200
+
+    def forget(who: UUID) -> bool:
+        with db.tx(who) as c:
+            return records.forget_me(c, pid)
+
+    def forms() -> None:
+        for who in (MIA, OLE):
+            ok(call(client, who, "POST", slug, "beleg", params={"ids": "member"}, json={"owner": ME, "data": {}}), 201)
+
+    assert forget(MIA) is False and not known(mia)
+    for act in (forms, lambda: [press(client, token, slug, who) for who in (MIA, OLE)]):
+        act()
+        assert known(mia) and known(ole)
+        assert forget(MIA) is True and forget(MIA) is False
+        assert not known(mia) and known(ole)
+    authors = {r["author"] for r in ok(api(client, token, "GET", listed))["records"]}
+    assert authors == {None, ole}  # der Datensatz bleibt, ohne Namen
+    events = "SELECT payload FROM domain_event WHERE type = 'ConsentRevoked' AND payload->>'plugin_id' = :p"
+    with owner.connect() as c:
+        got = c.execute(text(events), {"p": str(pid)}).scalars().all()
+    assert got == [{"plugin_id": str(pid), "member_id": str(MIA), "kind": "actions", "scope": None}] * 2
+    sid = uuid7()
+    execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
+                      VALUES (:i, :a, 'https://example.org/x', 'x', '{ConsentRevoked}')""", i=sid, a=aid)
+    e = fake_event("ConsentRevoked", MIA, got[0])
+    enqueue(owner, e)
+    (d,) = [d for d in deliveries(owner, sid) if d.event_id == e.id]
+    assert d.payload["data"] == {"person": mia, "kind": "actions", "scope": None}
+    # eine Zustimmung bleibt davon unberührt; eine Plugin-Seite kann es nicht auslösen
+    forms()
+    consent(owner, pid, MIA)
+    with db.tx(MIA) as c:
+        c.execute(text("SELECT set_config('app.plugin_id', :p, true)"), {"p": str(pid)})
+        assert c.execute(text("SELECT cf_plugin_forget_me(:p)"), {"p": pid}).scalar() is False
+    assert forget(MIA) is True and known(mia)
+
+
+def test_geloeschte_zaehlen_mit(client, owner, slug, plugin, as_api, monkeypatch):  # noqa: F811
+    """Anlegen und Löschen im Wechsel oder Löschen erfundener IDs häuft nichts unbegrenzt an."""
+    pid = plugin[0]
+
+    def cmd(name: str, who: UUID = MIA, id_: UUID | None = None):
+        body = {"plugin": slug, "collection": "notiz", "id": id_ or uuid7()}
+        with db.tx(who) as c:
+            if name == "ext.delete":
+                return records.ext_delete(c, who, records.ExtDelete(**body))
+            return records.ext_submit(c, who, records.ExtSubmit(**body, owner_type="club", data={"text": "a"}))
+
+    count = "SELECT count(*) FROM extension_record WHERE namespace = :s AND deleted_at IS NOT NULL"
+    monkeypatch.setattr(records, "MAX_REMOVED", 2)
+    kept = cmd("ext.submit")
+    gone = cmd("ext.submit")
+    assert cmd("ext.delete", id_=UUID(gone["id"]))["deleted"] is True
+    for _ in range(3):
+        assert cmd("ext.delete")["deleted"] is False
+    assert one(owner, count, s=slug)[0] == 2
+    with pytest.raises(Problem, match="schon 2 Einträge gelöscht") as e:
+        cmd("ext.submit")
+    assert e.value.code == "quota_exceeded"
+    cmd("ext.submit", OLE)  # nur diese Person
+    assert cmd("ext.delete", id_=UUID(kept["id"]))["deleted"] is True  # Löschen geht immer
+    # in der Grenze des Plugins zählen sie auch
+    monkeypatch.setattr(integrations, "NS_MAX_ROWS", 4)
+    with pytest.raises(Problem, match="gelöschte zählen 30 Tage"):
+        cmd("ext.submit", OLE)
+    execute(owner, "UPDATE extension_record SET deleted_at = now() - interval '31 days' WHERE namespace = :s "
+                   "AND deleted_at IS NOT NULL", s=slug)
+    cmd("ext.submit")
+    with db.tx(MIA) as c:
+        assert c.execute(text("SELECT removed FROM cf_plugin_usage(:p, true, 'club', NULL)"), {"p": pid}).scalar() == 0
 
 
 def test_ich_selbst_ist_nie_null(client, slug, plugin):  # noqa: F811
@@ -649,7 +740,7 @@ def test_kein_leseweg_des_plugins_verraet_mitglieds_ids(client, owner, slug, plu
     data = [d.payload["data"] for d in sent]
     # die Notiz liest der Dienst nicht, also erfährt er auch nicht, von wem sie ist
     assert data[0] == {"record_id": rows[0]["id"], "collection": "beleg", "person": me}
-    assert data[1] == {"record_id": rows[1]["id"], "collection": "notiz"}
+    assert data[1] == {"record_id": rows[1]["id"], "collection": "notiz", "person": None}
     assert (data[2]["owner_id"], data[2]["person"]) == (me, me)
     everything = {k: r.text for k, r in seen.items()} | {f"webhook{n}": json.dumps(d.payload) for n, d in
                                                          enumerate(sent)}
@@ -849,7 +940,29 @@ def test_loeschen_meldet_sich_beim_dienst(client, owner, slug, plugin, receiver)
         enqueue(owner, e)
         got.append(next(d for d in deliveries(owner, sid) if d.event_id == e.id).payload["data"])
     assert got == [{"record_id": form["id"], "collection": "beleg", "person": person(owner, pid, MIA)},
-                   {"record_id": bridge["id"], "collection": "beleg"}, {"record_id": note["id"], "collection": "notiz"}]
+                   {"record_id": bridge["id"], "collection": "beleg", "person": None},
+                   {"record_id": note["id"], "collection": "notiz", "person": None}]
+
+
+def test_geloescht_erfaehrt_nur_der_eigene_dienst(client, owner, slug, plugin):  # noqa: F811
+    note = ok(call(client, MIA, "POST", slug, "notiz", json={"owner": CLUB, "data": {}}), 201)
+    ok(call(client, MIA, "DELETE", slug, f"notiz/{note['id']}"))
+    (payload,) = deleted_events(owner, note["id"])
+    other = f"{slug}-b"
+    _, theirs = insert(owner, manifest(other, {"notiz": coll("club", ["viewers"], ["author"], True)}), [])
+    plain = uuid7()  # Dienstkonto ohne Plugin
+    execute(owner, "INSERT INTO service_account (id, name) VALUES (:i, :n)", i=plain, n=f"{slug}-konto")
+    try:
+        subs = {account: uuid7() for account in (plugin[1], theirs, plain)}
+        for account, sid in subs.items():
+            execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
+                              VALUES (:i, :a, 'https://example.org/x', 'x', '{ExtensionDeleted}')""", i=sid, a=account)
+        e = fake_event("ExtensionDeleted", UUID(note["id"]), payload)
+        enqueue(owner, e)
+        got = {a: len([d for d in deliveries(owner, s) if d.event_id == e.id]) for a, s in subs.items()}
+        assert got == {plugin[1]: 1, theirs: 0, plain: 0}
+    finally:
+        execute(owner, "DELETE FROM service_account WHERE id = :i", i=plain)
 
 
 def test_auf_fremden_geraeten_steht_nicht_wer_es_war(client, slug, plugin):  # noqa: F811
