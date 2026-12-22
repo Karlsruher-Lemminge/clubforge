@@ -78,6 +78,8 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "report", "member_sanction", "club_rules", "rules_acceptance", "audit_log",
           # Integrationen von außen (Migration 0026)
           "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record",
+          # Plugins (Migration 0052): Verwaltung nur Vereins-Admins, nie im Sync
+          "plugin", "plugin_version",
           # Anhänge und Strecken (Migration 0022); `file` nur auf dem Server, nicht im Vergleich
           "attachment", "route",
           # Vereinskonfiguration (Migration 0023)
@@ -90,7 +92,8 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           *GCAL_TABLES,
           # Terminvorschau offener Gruppen (Migration 0032)
           "event_preview"]
-INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery"]
+INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery", "plugin",
+                            "plugin_version"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).

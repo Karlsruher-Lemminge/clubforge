@@ -93,10 +93,18 @@ def _module_on(owner):
     set_modules(owner, before[0] if before else None)
 
 
+@pytest.fixture(autouse=True)
+def _free_namespaces(owner):
+    """Die Tests teilen sich NS, jeder mit eigenem Konto. Ein Namespace gehört aber genau einem (Migration 0052)."""
+    with owner.begin() as c:
+        c.execute(text("UPDATE service_namespace SET account_id = NULL WHERE namespace LIKE 'pytest-%'"))
+
+
 @pytest.fixture(scope="module", autouse=True)
 def _cleanup(owner):
     yield
     with owner.begin() as c:
+        c.execute(text("DELETE FROM service_namespace WHERE namespace LIKE 'pytest-%'"))
         c.execute(text("DELETE FROM extension_record WHERE namespace LIKE 'pytest-%'"))
         c.execute(text("DELETE FROM service_account WHERE id = ANY(:a)"), {"a": ACCOUNTS})
         c.execute(text("DELETE FROM notification WHERE type = 'integration_notice' AND created_at >= :s"),
@@ -217,6 +225,25 @@ def test_records_follow_their_owner(client, owner, api_engine):
     assert {r["key"] for r in api(client, token, "GET", f"/ext/{NS}").json()["records"]} == {"mia"}
     actions = {r.action for r in _audit(owner, rid)}
     assert {"integration.ext.put", "integration.ext.delete"} <= actions
+
+
+def test_namespace_belongs_to_one_account(client, owner, api_engine):
+    """Zwei Konten mit demselben Recht: Wer zuerst schreibt, bekommt den Namespace; das andere kommt nicht heran"""
+    ns = f"pytest-eigen-{TAG}"
+    first, a = account(client, [f"ext:write:{ns}"])
+    second, b = account(client, [f"ext:write:{ns}"])
+    assert put(client, a, "x", ns=ns).status_code == 200
+    for r in (put(client, b, "x", ns=ns), put(client, b, "y", ns=ns), api(client, b, "GET", f"/ext/{ns}"),
+              api(client, b, "DELETE", f"/ext/{ns}/ui.card/x")):
+        assert (r.status_code, r.json()["code"]) == (403, "namespace_taken")
+    with api_engine.begin() as c:  # auch die Policy allein lehnt ab, nicht nur der Endpunkt
+        c.execute(text("SELECT set_config('app.integration_id', :a, true)"), {"a": str(second)})
+        assert c.execute(text("SELECT count(*) FROM extension_record WHERE namespace = :n"), {"n": ns}).scalar() == 0
+        assert c.execute(text("UPDATE extension_record SET data = '{}' WHERE namespace = :n"), {"n": ns}).rowcount == 0
+    assert api(client, a, "GET", f"/ext/{ns}").json()["records"][0]["data"]["title"] == "Pytest-Karte"
+    assert admin(client, "DELETE", f"/accounts/{first}").status_code == 200  # ohne Konto wieder frei
+    assert put(client, b, "x", ns=ns).status_code == 200
+    assert one(owner, "SELECT account_id FROM service_namespace WHERE namespace = :n", n=ns)[0] == second
 
 
 def test_record_validation_and_limits(client, owner):

@@ -76,7 +76,9 @@ def _german_literals(node: ast.AST) -> list[str]:
 
 
 def _modules():
-    for path in sorted(SRC.glob("*.py")):
+    # Texte des Manifests prüft test_plugin_contracts; headers.py wirft nur bei Fehlern im eigenen Code
+    plugins = [p for p in SRC.glob("plugins/*.py") if p.name not in ("manifest.py", "headers.py")]
+    for path in sorted([*SRC.glob("*.py"), *plugins]):
         yield path, ast.parse(path.read_text(encoding="utf-8"))
 
 

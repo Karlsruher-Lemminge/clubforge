@@ -385,6 +385,13 @@ def record_id(namespace: str, type_: str, key: str) -> UUID:
     return stable("extension_record", namespace, type_, key)
 
 
+def _own_namespace(conn: Connection, namespace: str, *, claim: bool = False) -> None:
+    """Jeder Namespace gehört genau einem Dienstkonto oder Plugin (Migration 0052). `claim`: einen freien belegen."""
+    if conn.execute(text("SELECT cf_integration_namespace(:ns, :c)"),
+                    {"ns": namespace, "c": claim}).scalar_one() == "taken":
+        raise Problem(403, "namespace_taken", "Dieser Namespace gehört einem anderen Dienstkonto oder Plugin")
+
+
 def _check_names(namespace: str, type_: str, key: str | None = None) -> None:
     if not re.fullmatch(NAMESPACE, namespace) or not re.fullmatch(TYPE, type_) or \
             (key is not None and not 1 <= len(key) <= 100):
@@ -401,6 +408,7 @@ def put_record(namespace: str, type_: str, key: str, body: RecordIn, i: CurrentI
         if not conn.execute(text("SELECT cf_integration_owner_ok(:t, :o)"),
                             {"t": body.owner_type, "o": body.owner_id}).scalar_one():
             raise Problem(422, "invalid_owner", "Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt")
+        _own_namespace(conn, namespace, claim=True)
         # Zählen und Einfügen unter einem Lock je Namespace, damit gleichzeitige Anfragen die Grenzen nicht überholen
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('extension_record'), hashtext(:ns))"),
                      {"ns": namespace})
@@ -443,6 +451,7 @@ def delete_record(namespace: str, type_: str, key: str, i: CurrentIntegration) -
     i.need(f"ext:write:{namespace}")
     rid = record_id(namespace, type_, key)
     with itx(i) as conn:
+        _own_namespace(conn, namespace)
         n = conn.execute(text("""UPDATE extension_record SET deleted_at = now(), updated_at = now()
                                  WHERE id = :id AND deleted_at IS NULL"""), {"id": rid}).rowcount
         if n:
@@ -457,6 +466,7 @@ def list_records(namespace: str, i: CurrentIntegration, type_: Annotated[str | N
     _check_names(namespace, type_ or "x")
     i.need(f"ext:write:{namespace}")
     with itx(i) as conn:
+        _own_namespace(conn, namespace)
         rows = conn.execute(
             text("""SELECT id, namespace, type, key, owner_type, owner_id, data, updated_at FROM extension_record
                     WHERE namespace = :ns AND deleted_at IS NULL AND (CAST(:t AS text) IS NULL OR type = :t)

@@ -398,5 +398,8 @@
   "Unzulässiger Feldname": "Invalid field name",
   "Dieses Feld ist Pflicht": "This field is required",
   "Dieses Feld gibt es nicht": "This field does not exist",
-  "Der Wert ist hier nicht erlaubt": "The value is not allowed here"
+  "Der Wert ist hier nicht erlaubt": "The value is not allowed here",
+  "Dieses Plugin gibt es nicht oder es ist abgeschaltet": "This plugin does not exist or is turned off",
+  "Für diese Person gibt es bei diesem Plugin keine Kennung": "This plugin has no ID for this person",
+  "Dieser Namespace gehört einem anderen Dienstkonto oder Plugin": "This namespace belongs to another service account or plugin"
 }

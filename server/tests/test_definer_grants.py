@@ -100,6 +100,10 @@ API_MAY_EXECUTE = {
     "cf_semantic_candidates(text,vector,integer)", "cf_set_app_access(uuid,boolean,text)",
     "cf_set_member_roles(uuid,uuid[])", "cf_visible_event_ids()", "cf_visible_news_ids()",
     "cf_visible_occurrence_ids()",
+    # Plugins (0052)
+    "cf_integration_groups()", "cf_integration_namespace(text,boolean)", "cf_plugin_member(uuid,uuid)",
+    "cf_plugin_member_roles(uuid,uuid)", "cf_plugin_page_settings(uuid)", "cf_plugin_remove(uuid)",
+    "cf_plugin_service()", "cf_plugin_subject(uuid,uuid,boolean)", "cf_plugins(text,uuid)",
 }
 # Der Worker braucht mindestens diese (Zustellung, Glocke, Ablauf von Nachrichten, Terminvorschau)
 WORKER_NEEDS = {"cf_conversation_readers(uuid)", "cf_occurrence_counts(uuid)", "cf_club_settings()",

@@ -64,13 +64,13 @@ Eintrag in `API_MAY_EXECUTE`, wenn die API sie ruft. Keine der neuen Tabellen ko
 
 ```text
 service_namespace  namespace text PK, account_id uuid NULL → service_account ON DELETE SET NULL (nur indiziert), created_at
-plugin             id uuid PK, slug text UNIQUE → service_namespace, account_id uuid UNIQUE → service_account,
+plugin             id uuid PK, slug text NULL UNIQUE → service_namespace (leer genau bei `removing`), account_id uuid UNIQUE → service_account,
                    status text ('enabled','disabled','removing'), active_version uuid NULL → plugin_version,
-                   pending_version uuid NULL → plugin_version, scopes text[] (erteilt), scopes_ever text[] (je erteilt, wächst nur), connect_hosts text[] (bestätigt),
+                   previous_version uuid NULL → plugin_version, pending_version uuid NULL → plugin_version, scopes text[] (erteilt), scopes_ever text[] (je erteilt, wächst nur), connect_hosts text[] (bestätigt),
                    service_url text NULL, public boolean DEFAULT false (nur bei `identity: none`), installed_by uuid NULL → member, created_at, updated_at
 plugin_version     id uuid PK, plugin_id → plugin ON DELETE CASCADE, version text, manifest jsonb, sha256 text,
                    uploaded_by uuid NULL → member, created_at, UNIQUE (plugin_id, version)
-plugin_role        plugin_id, role text, club_role text NULL, member_id uuid NULL → member; genau eins von beiden gesetzt
+plugin_role        plugin_id, role text, club_role uuid NULL → club_role ON DELETE CASCADE, member_id uuid NULL → member; genau eins von beiden gesetzt
 plugin_group       plugin_id, rudel_id → rudel ON DELETE CASCADE, PK (plugin_id, rudel_id)
 plugin_setting     plugin_id, key text, value jsonb NULL, secret_enc text NULL, updated_at, PK (plugin_id, key)
 plugin_subject     plugin_id, member_id → member, subject uuid UNIQUE (zufällig), stats_subject uuid UNIQUE (zufällig, nur für
@@ -80,6 +80,12 @@ plugin_subject     plugin_id, member_id → member, subject uuid UNIQUE (zufäll
 - **Namespace:** Die Migration bindet jeden vorhandenen Namespace an das Konto, das zuletzt geschrieben hat, und schreibt bei Doppelungen einen Eintrag
   ins Audit-Log (`integration.namespace.bound`). `cf_integration_may_write(ns)` verlangt danach **zusätzlich** die Bindung. Ein Dienstkonto ohne Manifest
   darf mehrere Namespaces besitzen, wenn seine Rechte sie nennen; deshalb ist `account_id` nicht `UNIQUE`. Ein freier Namespace gehört dem Ersten, der darin schreibt, außer ein Plugin trägt ihn schon.
+- **Lesen nur über Funktionen:** Die Tabellen sieht per RLS nur ein Vereins-Admin, `plugin_subject` niemand. Mitglied, Dienst und Aufrufe ohne Kontext lesen über `registry.py`
+  (`cf_plugins`, `cf_plugin_subject`, `cf_plugin_member`, `cf_plugin_member_roles`, `cf_plugin_page_settings`); ein direktes `SELECT` liefert dort still nichts.
+  `status = 'enabled'` ohne `active_version` heißt: installiert, aber noch nie freigegeben. `registry` kennt es dann nicht.
+- **`previous_version`** ist das Ziel des Zurückrollens. Gespeichert bleiben höchstens drei Fassungen: aktive, vorherige, wartende.
+- **Entfernen** (`cf_plugin_remove`) löscht jede Zeile, die mit `ON DELETE CASCADE` direkt an `plugin` hängt, auch in Tabellen späterer Migrationen; `SET NULL` heißt: bleibt stehen, solange
+  das Konto noch auf seine letzte Zustellung wartet, und verliert danach den Verweis. Der Name ist sofort wieder frei.
 - **Dienstkonto:** Jedes Plugin bekommt eins, auch ohne Dienst. Seine `scopes` sind die erteilten Rechte plus `ext:write:<slug>`. Webhooks laufen über
   ein `webhook_subscription` dieses Kontos mit `Manifest.webhooks` und `ALWAYS_SENT`. Die alten Endpunkte `/admin/integrations/accounts/…` lehnen
   Änderungen an Konten eines Plugins mit `409 plugin_account` ab.
@@ -153,13 +159,19 @@ class Plugin:
     connect_hosts: frozenset[str]     # ebenso
     group_ids: frozenset[UUID]        # freigegeben, ohne inzwischen private Gruppen
     manifest: Manifest                # der aktiven Fassung
+    version_id: UUID                  # plugin_version.id, für plugin_file
+    service_url: str | None; public: bool
+    def need(self, *scopes: str) -> None                          # 403 missing_scope
 
 def load(conn: Connection, slug: str) -> Plugin | None            # nur 'enabled' und Modul an
 def require(conn: Connection, slug: str, *scopes: str) -> Plugin  # sonst Problem 404 plugin_not_found, 403 missing_scope
 def by_account(conn: Connection, account_id: UUID) -> Plugin | None
 def subject(conn: Connection, plugin: UUID, member: UUID) -> UUID          # legt beide Kennungen bei Bedarf an
 def stats_subject(conn: Connection, plugin: UUID, member: UUID) -> UUID    # nur für die Statistik (3c)
+# beide: 409 no_subject bei identity: none, abgeschaltetem Plugin und (sofern noch keine da ist) anonymisierter Person
 def member_of(conn: Connection, plugin: UUID, subject: UUID) -> UUID | None
+def load_all(conn: Connection) -> list[Plugin]
+def page_settings(conn: Connection, plugin: UUID) -> dict                  # nur page: true, nie Geheimnisse
 def roles(conn: Connection, plugin: UUID, member: UUID) -> frozenset[str]  # wie cf_plugin_roles
 
 # plugins/session.py (1d): wer eine Plugin-Seite benutzt

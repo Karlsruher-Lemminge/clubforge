@@ -50,5 +50,6 @@
   "topic_create_restricted": "Only certain people can create topics in {this.nom}",
   "unknown_block": "Unknown display block {type}",
   "unknown_event_types": "Unknown event types: {types}",
-  "unknown_role": "Unknown role {role}"
+  "unknown_role": "Unknown role {role}",
+  "plugin_missing_scope": "The plugin lacks the permission {scope}"
 }

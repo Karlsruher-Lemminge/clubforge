@@ -1,0 +1,124 @@
+"""Installierte Plugins lesen (Schnittstellen § 3, Migration 0052).
+
+Die Tabellen sieht per RLS nur ein Vereins-Admin. Gefragt wird aber im Kontext eines Mitglieds, eines Dienstes
+(`app.integration_id`) und ohne Kontext (öffentliche Seite, Worker). Deshalb läuft hier alles über DEFINER-Funktionen;
+ein direktes SELECT lieferte dort still nichts.
+
+Ein `Plugin` gibt es nur, solange es eingeschaltet, freigegeben und das Modul `integrations` an ist. `scopes` und
+`connect_hosts` sind das Wirksame, nie das bloß Erteilte."""
+
+from dataclasses import dataclass
+from functools import lru_cache
+from uuid import UUID
+
+from sqlalchemy import Connection, text
+
+from .. import club_config
+from ..errors import Problem, say
+from .changes import effective_hosts, effective_scopes
+from .manifest import Manifest, Name
+
+
+@dataclass(frozen=True)
+class Plugin:
+    id: UUID
+    slug: str
+    version: str
+    name: Name
+    status: str
+    account_id: UUID
+    scopes: frozenset[str]  # erteilt und im aktiven Manifest
+    connect_hosts: frozenset[str]  # ebenso
+    group_ids: frozenset[UUID]  # freigegeben, ohne inzwischen private Gruppen
+    manifest: Manifest  # der aktiven Fassung
+    version_id: UUID  # plugin_version.id, für die Dateien des Pakets
+    service_url: str | None  # Basisadresse des Dienstes ohne „/“ am Ende
+    public: bool  # nur bei identity: none
+
+    def need(self, *scopes: str) -> None:
+        for s in scopes:
+            if s not in self.scopes:
+                raise Problem(403, "missing_scope",
+                              say("detail.plugin_missing_scope", "Dem Plugin fehlt das Recht {scope}", scope=s),
+                              scope=s)
+
+
+@lru_cache(maxsize=256)
+def _manifest(version_id: UUID, dump: str) -> Manifest:
+    """Eine Fassung ändert sich nie; geprüft wurde sie beim Hochladen."""
+    return Manifest.model_validate_json(dump)
+
+
+def _select(conn: Connection, slug: str | None = None, account_id: UUID | None = None) -> list[Plugin]:
+    if not club_config.modules(club_config.load(conn))["integrations"]:
+        return []
+    rows = conn.execute(text("""SELECT id, slug, status, account_id, scopes, connect_hosts, service_url, public,
+                                       version_id, version, manifest::text AS manifest, group_ids
+                                FROM cf_plugins(CAST(:s AS text), CAST(:a AS uuid))"""),
+                        {"s": slug, "a": account_id}).all()
+    out = []
+    for r in rows:
+        m = _manifest(r.version_id, r.manifest)
+        out.append(Plugin(
+            id=r.id, slug=r.slug, version=r.version, name=m.name, status=r.status, account_id=r.account_id,
+            scopes=effective_scopes(r.scopes, m), connect_hosts=effective_hosts(r.connect_hosts, m),
+            group_ids=frozenset(r.group_ids), manifest=m, version_id=r.version_id, service_url=r.service_url,
+            public=r.public and m.identity == "none"))
+    return out
+
+
+def load(conn: Connection, slug: str) -> Plugin | None:
+    """Das Plugin, wenn es eingeschaltet und das Modul an ist."""
+    return next(iter(_select(conn, slug=slug)), None)
+
+
+def load_all(conn: Connection) -> list[Plugin]:
+    return _select(conn)
+
+
+def require(conn: Connection, slug: str, *scopes: str) -> Plugin:
+    p = load(conn, slug)
+    if p is None:
+        raise Problem(404, "plugin_not_found", "Dieses Plugin gibt es nicht oder es ist abgeschaltet")
+    p.need(*scopes)
+    return p
+
+
+def by_account(conn: Connection, account_id: UUID) -> Plugin | None:
+    """Plugin zu einem Dienstkonto; None bei einem Konto ohne Manifest."""
+    return next(iter(_select(conn, account_id=account_id)), None)
+
+
+def _id(conn: Connection, plugin: UUID, member: UUID, stats: bool) -> UUID:
+    v = conn.execute(text("SELECT cf_plugin_subject(:p, :m, :s)"), {"p": plugin, "m": member, "s": stats}).scalar()
+    if v is None:
+        # ohne IDs im Text: Der Fehler kann beim Plugin ankommen
+        raise Problem(409, "no_subject", "Für diese Person gibt es bei diesem Plugin keine Kennung")
+    return v
+
+
+def subject(conn: Connection, plugin: UUID, member: UUID) -> UUID:
+    """Kennung der Person für dieses Plugin; legt beide Kennungen beim ersten Mal an. Nicht für Plugins ohne Identität
+    und nicht neu für Anonymisierte (`409 no_subject`)."""
+    return _id(conn, plugin, member, False)
+
+
+def stats_subject(conn: Connection, plugin: UUID, member: UUID) -> UUID:
+    """Kennung nur für die Statistik. Nie in derselben Antwort wie `subject`."""
+    return _id(conn, plugin, member, True)
+
+
+def member_of(conn: Connection, plugin: UUID, subject: UUID) -> UUID | None:
+    """Person zu einer Kennung. Ob sie noch aktiv ist, prüft der Aufrufer."""
+    return conn.execute(text("SELECT cf_plugin_member(:p, :s)"), {"p": plugin, "s": subject}).scalar()
+
+
+def roles(conn: Connection, plugin: UUID, member: UUID) -> frozenset[str]:
+    """Rollen der Person im Plugin samt `club_admin`; leer für Ausgetretene und App-Gesperrte."""
+    return frozenset(conn.execute(text("SELECT cf_plugin_member_roles(:p, :m)"),
+                                  {"p": plugin, "m": member}).scalar() or [])
+
+
+def page_settings(conn: Connection, plugin: UUID) -> dict:
+    """Einstellungen mit `page: true`; Geheimnisse nie."""
+    return conn.execute(text("SELECT cf_plugin_page_settings(:p)"), {"p": plugin}).scalar_one()
