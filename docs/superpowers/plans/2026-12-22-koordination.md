@@ -1,0 +1,57 @@
+# Koordination 0.8.0 und Plugin-Welle 0
+
+Gilt für alle Stränge. Entwürfe: [Push, Diagnose, Store](../specs/2026-12-22-push-diagnose-store-design.md),
+[Plugin-System](../specs/2026-12-22-plugin-system-design.md). Bei Widerspruch gilt der Entwurf, dann dieses Dokument, dann der Plan des Strangs.
+
+## Stränge
+
+| Strang | Branch und Worktree (`~/git/clubforge-wt/…`) | Entwurf | Migration | Stack |
+|---|---|---|---|---|
+| P1 Gateway | `feat/gateway` | Push § 2.2 | SQLite im Gateway | `gateway` |
+| P2 Push in der App | `feat/pushapp` | Push § 2.3 | – | – |
+| D Diagnose | `feat/diagnose` | Push § 3 | `0048_diagnose` | `diagnose` |
+| S1 Store-Paket | `feat/store` | Push § 4.1, 4.2, 4.5, Cookie aus Plugin § 7.1 | – | `store` |
+| S2 Nutzerinhalte | `feat/inhalte` | Push § 4.3 | `0049_inhalte` | `inhalte` |
+| S3 App-Konto | `feat/konto` | Push § 4.4 | `0050_app_konto` | `konto` |
+| A Anwesenheit | `feat/anwesenheit` | Push § 5 | `0051_attendance` | `anwesenheit` |
+| W0 Plugin-Verträge | `feat/plugin0` | Plugin § 12 Welle 0 | – | – |
+
+Basis ist `feat/0.8`. Dorthin führt nur die Koordination zusammen. Plugin-Welle 1 bis 4 werden nach der Prüfung von W0 geplant, „Layout und
+Stellen“ erst nach Freigabe des Entwurfs zur neuen Startseite und Navigation.
+
+## Regeln
+
+1. Nur im eigenen Worktree arbeiten. Nie auf `main` oder `feat/0.8` committen, nie pushen, kein Release, keine fremden Worktrees oder Stacks ändern.
+2. **Migration:** Dateiname und `revision` tragen die Nummer aus der Tabelle, `down_revision` ist in jedem Strang die von `0047_first_login.py`.
+   Die Koordination hängt die Kette beim Zusammenführen um. Nicht „nächste freie Nummer“ nehmen.
+3. **Geteilte Dateien** (`sync-config.yaml`, `commands.py`, `authz.py`, `club_config.py`, i18n-Kataloge, `schema.ts`, `test_contract.py`): nur eigene
+   Zeilen ergänzen, nichts umsortieren oder umformatieren. Schlüssel in Katalogen tragen einen eigenen Präfix.
+4. **Nicht anfassen:** `VERSION`, `CHANGELOG.md` (Text im Abschlussbericht liefern), `apps/mobile/app/index.tsx` und die Navigation in
+   `ui/shell.tsx` (eigener Entwurf in Arbeit).
+5. `app.config.ts` gehört S1. P2 schreibt sein Config-Plugin in eigene Dateien und trägt es erst ein, wenn S1 seinen Commit dazu gemacht hat
+   (`git log feat/store -- apps/mobile/app.config.ts`), nach `git merge feat/store`.
+6. **Test-Stack:** Befehle nur über `~/.clubforge-local/slot <stack> <befehl…>`. Höchstens zwei laufen gleichzeitig, das Skript wartet auf einen
+   freien Platz, startet den Stack und hält ihn danach an. `slot <stack> up` baut Image, Stack und Testverein (nötig nach Änderungen an Server-Code
+   oder Migration), `slot <stack> test [pytest-Argumente]` lässt Tests laufen. Im Hintergrund starten, Wartezeit einplanen. Nie `docker prune`.
+7. Der Hauptstack `clubforge` gehört dem Menschen: nicht stoppen, nicht neu bauen.
+8. TypeScript: Prüfung wie in `.github/workflows/ci.yml` (Schritt „Typprüfung und Tests im Container“). Python: ruff wie dort.
+9. Commits klein, Betreff deutsch `typ: …`, letzte Zeile `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. Keine echten Personen- oder
+   Vereinsdaten, keine Geheimnisse.
+10. Tests zuerst. Ein Test, der wegen fehlender Konten nicht laufen kann, wird benannt, nicht vorgetäuscht.
+
+## Nahtstelle Gateway und App
+
+Ein Endpunkt im Gateway gehört zu genau einem Verein auf einem Gerät. Der `aes128gcm`-Inhalt geht unverändert durch.
+
+- **APNs:** `{"aps": {"alert": {"title": "clubforge", "body": "Neue Mitteilung"}, "mutable-content": 1}, "cf": {"v": 1, "e": "<endpoint_id>", "b": "<base64url>"}}`,
+  Kopfzeilen `apns-push-type: alert`, `apns-topic: <app_id>`, `apns-priority` und `apns-expiration` aus Urgency und TTL.
+- **FCM:** nur Daten, keine `notification`: `{"cf_v": "1", "cf_e": "<endpoint_id>", "cf_b": "<base64url>"}`, `android.priority = HIGH`.
+- `e` ist die `endpoint_id` aus der Antwort von `POST /v1/endpoints`; damit findet das Gerät Schlüssel und Verein.
+- Gerät anlegen: `POST /v1/devices` mit `platform`, `transport`, `target`, `target_kind`, `environment` (`production`, `sandbox`), `app_id`. Token
+  melden: `PUT /v1/devices/me/target` mit denselben Feldern ohne `platform`, Antwort `204`.
+- Manifest: `push_gateway_transports: string[]`, fehlt das Feld, gilt es als leer.
+
+## Fertig heißt
+
+Plan unter `docs/superpowers/plans/`, alle Aufgaben umgesetzt und committet, Prüfungen gelaufen. Danach prüft je Strang ein Agent, der nicht mitgebaut
+hat. Erst dann wird nach `feat/0.8` zusammengeführt, in der Reihenfolge der Migrationen, mit vollem pytest und E2E.
