@@ -423,6 +423,20 @@ def test_rollen_ueber_vereinsrolle_und_person(client, owner, slug):
     done = install(client, doc, roles={"leitung": {"club_roles": [str(role.club_role_id)], "member_ids": [str(MIA)]}})
     assert entry(client, slug)["roles"] == {
         "leitung": {"club_roles": [str(role.club_role_id)], "member_ids": [str(MIA)]}}
+
+    def named() -> tuple[dict, int]:
+        own = ok(api(client, done["token"], "GET", "/plugin"))
+        rows = one(owner, "SELECT count(*) FROM plugin_subject s JOIN plugin p ON p.id = s.plugin_id WHERE p.slug = :s",
+                   s=slug)[0]
+        return next(r for r in own["roles"] if r["role"] == "leitung"), rows
+
+    # Ohne Zustimmung erfährt der Dienst nur, dass die Rolle besetzt ist, und es entsteht keine Kennung
+    before, rows = named()
+    assert (before["persons"], before["occupied"], rows) == ([], True, 0) and before["unnamed"] != 0
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO plugin_consent (plugin_id, member_id, kind, scope, background)
+                          SELECT id, m, 'identity', 'identity', false FROM plugin, unnest(CAST(:m AS uuid[])) m
+                          WHERE slug = :s"""), {"s": slug, "m": [MIA, role.member_id, ADA]})
     own = ok(api(client, done["token"], "GET", "/plugin"))
     with owner.connect() as c:
         subjects = {str(r.subject): r.member_id for r in c.execute(text(
@@ -430,6 +444,26 @@ def test_rollen_ueber_vereinsrolle_und_person(client, owner, slug):
     people = {r["role"]: {subjects[x] for x in r["persons"]} for r in own["roles"]}
     assert {MIA, role.member_id} <= people["leitung"] and ADA in people["club_admin"]
     assert not {str(MIA), str(ADA)} & set(json.dumps(own).replace('"', " ").split())  # nie die Mitglieds-ID
+    with owner.begin() as c:  # Widerruf: Die Kennung gibt es noch, genannt wird sie nicht mehr
+        c.execute(text("DELETE FROM plugin_consent WHERE member_id = :m"), {"m": MIA})
+    after, rows = named()
+    assert MIA not in {subjects[x] for x in after["persons"]} and after["unnamed"] != 0 and rows == len(subjects)
+    with owner.begin() as c:  # abgelaufen zählt wie widerrufen
+        c.execute(text("UPDATE plugin_consent SET expires_at = now() - interval '1 minute' WHERE member_id = :m"),
+                  {"m": role.member_id})
+    assert role.member_id not in {subjects[x] for x in named()[0]["persons"]}
+
+
+def test_ab_fuenf_ungenannten_steht_die_zahl(client, owner, slug):
+    with owner.connect() as c:
+        five = [str(m) for m in c.execute(text("SELECT id FROM member WHERE listed AND NOT is_club_admin "
+                                               "AND app_blocked_at IS NULL ORDER BY id LIMIT 5")).scalars()]
+    doc = calendar(slug, roles=[{"id": r, "label": {"de": r}} for r in ("viele", "wenige", "leer")])
+    token = install(client, doc, roles={"viele": {"member_ids": five}, "wenige": {"member_ids": five[:4]}})["token"]
+    got = {r["role"]: r for r in ok(api(client, token, "GET", "/plugin"))["roles"]}
+    assert got["viele"] == {"role": "viele", "occupied": True, "unnamed": 5, "persons": []}
+    assert got["wenige"] == {"role": "wenige", "occupied": True, "unnamed": None, "persons": []}
+    assert got["leer"] == {"role": "leer", "occupied": False, "unnamed": 0, "persons": []}
 
 
 def test_ausgetretene_und_private_gruppen_blockieren_das_speichern_nicht(client, owner, slug):
@@ -622,7 +656,8 @@ def test_ohne_identitaet_erfaehrt_der_dienst_niemanden(client, owner, slug):
     doc = calendar(slug, identity="none", roles=[{"id": "team", "label": {"de": "Team"}}])
     token = install(client, doc, roles={"team": {"member_ids": [str(MIA)]}})["token"]
     own = ok(api(client, token, "GET", "/plugin"))
-    assert own["roles"] == [{"role": "club_admin"}, {"role": "team"}] and own["token_expires_at"]
+    assert all("persons" not in r for r in own["roles"]) and own["token_expires_at"]
+    assert own["roles"][1] == {"role": "team", "occupied": True, "unnamed": None}
     assert one(owner, """SELECT count(*) FROM plugin_subject s JOIN plugin p ON p.id = s.plugin_id
                          WHERE p.slug = :s""", s=slug)[0] == 0
 

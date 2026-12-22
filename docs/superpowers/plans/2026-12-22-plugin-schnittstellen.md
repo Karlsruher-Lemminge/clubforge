@@ -385,7 +385,7 @@ werden `rejected` mit `details.problem`.
 | Endpunkt | Recht | Strang |
 |---|---|---|
 | `GET /groups` | `groups:read` | 1a |
-| `GET /plugin` (Rollen mit Kennungen, Einstellungen samt Geheimnissen, freigegebene Gruppen als `[{id, name}]`, `token_expires_at`): `{slug, version, identity, scopes, roles: [{role, persons?}], settings: {key: Wert}, groups, token_expires_at}` | eigenes Konto; bei `identity: none` Rollen ohne Kennungen | 1a |
+| `GET /plugin` (Rollen mit Kennungen, Einstellungen samt Geheimnissen, freigegebene Gruppen als `[{id, name}]`, `token_expires_at`): `{slug, version, identity, scopes, roles: [{role, occupied, unnamed, persons?}], settings: {key: Wert}, groups, token_expires_at}` | eigenes Konto; `persons` nennt nur, wer `identity` gültig zugestimmt hat, für die übrigen entsteht keine Kennung. `unnamed`: wie viele es sind (`0`, `null` = 1 bis 4, ab 5 die Zahl); `occupied`: Die Rolle ist besetzt. Bei `identity: none` fehlt `persons`. An Rollen schreibt der Dienst über `notify:roles`, ohne Kennungen | 1a |
 | `GET /events` + `cancel_reason`, `responsibles` (nur mit `members:read`) | `events:read` | 2a |
 | `PUT, DELETE /plugin/events/{external_key}`, `/plugin/news/{external_key}` → `{id, skipped_fields}` | `events:write`, `news:write` | 2a |
 | `GET, PUT, DELETE /plugin/records/{collection}…` | `plugin` in den Rechten der Sammlung | 1c |

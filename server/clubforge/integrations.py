@@ -585,7 +585,8 @@ def groups(i: CurrentIntegration) -> dict:
 @api.get("/plugin", summary="Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen")
 def own_plugin(i: CurrentIntegration) -> dict:
     """Nur für das Dienstkonto eines Plugins. Enthält die geheimen Einstellungen im Klartext; Personen stehen als
-    Kennung da, bei `identity: none` gar nicht."""
+    Kennung da, aber nur mit gültiger Zustimmung `identity`; von den übrigen sagt `unnamed` je Rolle bloß die Anzahl,
+    unter fünf nur null: Wenige ließen sich erraten. Mitteilungen an eine Rolle brauchen keine Kennung."""
     from .plugins.admin import fernet  # plugins.admin importiert dieses Modul
 
     with itx(i) as conn:
@@ -594,11 +595,18 @@ def own_plugin(i: CurrentIntegration) -> dict:
             raise Problem(404, "plugin_not_found", "Dieses Dienstkonto gehört zu keinem Plugin")
         own = conn.execute(text("SELECT cf_plugin_service(:t)"), {"t": i.token_id}).scalar_one()
         named = p.manifest.identity != "none"
-        ids = {m: str(registry.subject(conn, p.id, UUID(m)))
-               for m in sorted({r["member_id"] for r in own["roles"]})} if named else {}
-        roles = [{"role": role} | ({"persons": sorted(ids[r["member_id"]] for r in own["roles"] if r["role"] == role)}
-                                   if named else {})
-                 for role in ["club_admin", *(r.id for r in p.manifest.roles)]]
+        holders: dict[str, set[str]] = {}
+        for r in own["roles"]:
+            holders.setdefault(r["role"], set()).add(r["member_id"])
+        ids = {m: str(registry.subject(conn, p.id, UUID(m))) for m in sorted(set().union(*holders.values()))
+               if conn.execute(text("SELECT cf_plugin_consent(:p, :m, 'identity', false)"),
+                               {"p": p.id, "m": m}).scalar_one()} if named else {}
+        roles = []
+        for role in ["club_admin", *(r.id for r in p.manifest.roles)]:
+            members = holders.get(role, set())
+            rest = len(members - set(ids))
+            roles.append({"role": role, "occupied": bool(members), "unnamed": rest if rest == 0 or rest >= 5 else None}
+                         | ({"persons": sorted(ids[m] for m in members & set(ids))} if named else {}))
         stored = {s["key"]: s for s in own["settings"]}
         values = {}
         for s in p.manifest.settings:

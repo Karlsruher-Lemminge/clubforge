@@ -1161,7 +1161,7 @@
       "clubWarn": "With a selection, nobody can enter anything for the whole club any more: {names}.",
       "clubOff": "This way nobody can enter anything for the whole club: {names}."
     },
-    "groupsHidden": "Other selected ones have become private or archived: {count}. Private ones no longer count as allowed, but the restriction stays.",
+    "groupsHidden": "Other selected ones have become private or archived: {count}. They no longer count as allowed, but the restriction stays.",
     "groupsHiddenRemove": "Remove from selection",
     "forward": "Whatever this plugin may read, it can also pass on.",
     "serviceUrl": "Address of the service",
