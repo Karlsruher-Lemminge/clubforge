@@ -2,7 +2,7 @@
  * „Fehler melden“ (Entwurf Diagnose § 3.3). Der Bericht entsteht beim Öffnen einmal; Anzeige, Versand, Teilen und
  * Kopieren nehmen dasselbe Objekt (`final`), damit nur gesendet wird, was hier steht. Ohne Sitzung bleibt nur Teilen.
  */
-import { diag, finishReport, identify, orNull, type ProblemReport, REPORT_NOTE_MAX, reportLabelKey, reportRef, type ReportRow, reportRows, reportText, uuid7 } from '@clubforge/core';
+import { diag, finishReport, identify, type ProblemReport, REPORT_NOTE_MAX, reportLabelKey, reportRef, type ReportRow, reportRows, reportText, uuid7 } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
@@ -32,7 +32,12 @@ export async function copyText(text: string): Promise<void> {
 
 const canShare = () => Platform.OS !== 'web' || (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
 
+/** Meldet sich währenddessen jemand anderes an (Web: anderes Cookie), beginnt der Bericht mit deren Stand von vorn. */
 export function ProblemReportForm({ session }: { session?: ReportSession }) {
+  return <Form key={session ? `${session.club.host}/${session.me}` : ''} session={session} />;
+}
+
+function Form({ session }: { session?: ReportSession }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const errorText = useErrorText();
@@ -57,12 +62,22 @@ export function ProblemReportForm({ session }: { session?: ReportSession }) {
     void collectReport(db && club ? { db, manifest: club.manifest } : null)
       .catch(() => collectReport(null)) // lieber ein Bericht ohne Sync als gar keiner
       .then((r) => !cancelled && setBase(r));
-    if (db && me)
-      void orNull(() => db.getOptional<{ display_name: string }>('SELECT display_name FROM member WHERE id = ?', [me]), 3000).then(
-        (r) => !cancelled && setName(r?.display_name ?? null),
-      );
+    // Der Name kommt erst mit dem ersten Sync: beobachten statt einmal lesen
+    const stop = new AbortController();
+    try {
+      if (db && me)
+        db.watch(
+          'SELECT display_name FROM member WHERE id = ?',
+          [me],
+          { onResult: (r) => setName((r.rows?.item(0) as { display_name: string } | undefined)?.display_name ?? null), onError: () => undefined },
+          { signal: stop.signal },
+        );
+    } catch {
+      /* Datenbank geschlossen: der Bericht geht auch ohne den Namen in der Anzeige */
+    }
     return () => {
       cancelled = true;
+      stop.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
