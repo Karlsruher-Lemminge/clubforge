@@ -176,8 +176,9 @@ def test_besitzer_wie_in_der_app(owner, slug, rights):  # noqa: F811
     with owner.connect() as c:  # wird zurückgerollt
         c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
         for name, visibility in OWNER_CASES["groups"].items():
-            c.execute(text("INSERT INTO rudel (id, slug, name, visibility) VALUES (:i, :s, :s, :v)"),
-                      {"i": ids[name], "s": f"{slug}-{name}", "v": visibility})
+            c.execute(text("""INSERT INTO rudel (id, slug, name, visibility, archived_at)
+                              VALUES (:i, :s, :s, :v, CASE WHEN :a THEN now() END)"""),
+                      {"i": ids[name], "s": f"{slug}-{name}", "v": visibility, "a": name in OWNER_CASES["archived"]})
         for name, e in OWNER_CASES["events"].items():
             c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
                               VALUES (:i, :n, '2030-01-01 18:00', 60, :v, :m)"""),
