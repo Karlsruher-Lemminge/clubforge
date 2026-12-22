@@ -369,8 +369,8 @@
     "waitlist": "Warteliste"
   },
   "filter": {
-    "all": "Alle {events}",
-    "mine": "Meine {events}",
+    "all": "Alle",
+    "mine": "Meine",
     "open": "Ohne Antwort",
     "emptyOpen": "In den nächsten 90 Tagen fehlt nirgends deine Antwort.",
     "emptyMine": "Du hast in den nächsten 90 Tagen noch nichts zugesagt.",
