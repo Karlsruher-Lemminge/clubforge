@@ -3,8 +3,9 @@
  * Zeile sieht (`reportRows`) und das genau so an `POST /api/v1/problem-reports` geht. Leere Angaben fehlen im Objekt,
  * damit Anzeige und Nutzlast dieselben Felder haben. Außer dem Freitext enthält es nur Codes, Zahlen und Versionen.
  */
-import { COMMAND_NAMES, ERROR_CODES } from './diag-events';
-import type { CrashEntry } from './diag-log';
+import { MODULE_KEYS } from './club-config';
+import { COMMAND_NAMES, ERROR_CODES, ERROR_TYPES, FIELD_KINDS } from './diag-events';
+import { CRASH_KINDS, type CrashEntry, isLogLine, isStackLine } from './diag-log';
 
 export const REPORT_NOTE_MAX = 2000;
 export const REPORT_FAILED_MAX = 10;
@@ -169,20 +170,54 @@ export function reportText(r: ProblemReport): string {
   return [`clubforge ${reportRef(r.id)}`, ...rowLines(reportRows(r))].join('\n');
 }
 
+const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}(-[a-z]{1,8}[\d.]{0,8})?$/;
+const oneOf = (set: ReadonlySet<string>) => (v: string) => v === 'other' || set.has(v);
+const isIso = (v: string) => /^\d{4}-\d\d-\d\dT[\d:.]{8,12}Z$/.test(v);
+const isCode = (v: string) => /^\d{3}$/.test(v) || oneOf(ERROR_CODES)(v);
+/** Feste Werte je Zeile des Berichts; Zahlen und Wahrheitswerte gelten immer. */
+const FIXED: Record<string, (v: string) => boolean> = {
+  'app.version': (v) => VERSION.test(v),
+  'app.build': (v) => /^([0-9a-f]{7,40}|\d{1,10})(-dirty)?$/.test(v),
+  'app.platform': oneOf(FIELD_KINDS.platform),
+  'app.os': (v) => /^(iOS|Android|Edge|Firefox|Chrome|Safari) \d{1,3}$/.test(v),
+  'app.locale': (v) => /^[a-z]{2}(-[A-Z]{2})?$/.test(v),
+  'server.version': (v) => VERSION.test(v),
+  'server.modules': oneOf(new Set(MODULE_KEYS)),
+  'sync.last_synced_at': isIso,
+  'sync.download_error': oneOf(ERROR_TYPES),
+  'sync.upload_error': oneOf(ERROR_TYPES),
+  'sync.pending': (v) => v === 'unknown',
+  'sync.oldest_pending': oneOf(COMMAND_NAMES),
+  'sync.failed.command': oneOf(COMMAND_NAMES),
+  'sync.failed.code': isCode,
+  'sync.failed.at': isIso,
+  'crash.at': isIso,
+  'crash.kind': oneOf(CRASH_KINDS),
+  'crash.type': oneOf(ERROR_TYPES),
+  'crash.code': isCode,
+  'crash.stack': isStackLine,
+  log: isLogLine,
+};
+
 /**
- * „Für GitHub kopieren“ (Verwaltung › Fehlerberichte): ohne Person, Freitext und Vereinsadresse. Freitext kann alles
- * enthalten und fällt deshalb ganz weg; die Kennung führt im Verein zum Original.
+ * „Für GitHub kopieren“ (Verwaltung › Fehlerberichte): ohne Person, Freitext und Vereinsadresse. Die Beschreibung fällt
+ * ganz weg. Auch sonst kommt nur mit, was die App als festen Wert kennt: Der Server prüft nur die Zeichen, eine veränderte
+ * App könnte Text in eine Protokollzeile schreiben. Weggelassenes wird gezählt; die Kennung führt im Verein zum Original.
  */
 export function githubText(id: string, data: Omit<ProblemReport, 'id' | 'note'>): string {
   const { app, server, sync, crash, log } = data;
-  const rows = rowLines(reportRows({ app, server, sync } as ProblemReport).filter((r) => r.value !== undefined && r.value !== null));
+  const rows = reportRows({ app, server, sync, crash, log } as ProblemReport).filter((r) => r.value !== undefined && r.value !== null);
+  const kept = rows.filter((r) => typeof r.value !== 'string' || FIXED[r.path.replace(/\.\d+(?=\.|$)/g, '')]?.(r.value));
+  const part = (re: RegExp) => kept.filter((r) => re.test(r.path));
   const block = (title: string, lines: string[]) => (lines.length ? [`### ${title}`, '```', ...lines, '```', ''] : []);
+  const omitted = rows.length - kept.length;
   return [
     `**clubforge problem report ${reportRef(id)}**`,
     '',
-    ...block('State', rows),
-    ...block('Crash', crash ? [`${crash.at} ${crash.kind} ${crash.type}${crash.code ? ` ${crash.code}` : ''}`, ...(crash.stack ?? [])] : []),
-    ...block('Log', log ?? []),
+    ...block('State', rowLines(part(/^(app|server|sync)\./))),
+    ...block('Crash', [part(/^crash\.(at|kind|type|code)$/).map((r) => r.value).join(' '), ...part(/^crash\.stack\./).map((r) => String(r.value))].filter(Boolean)),
+    ...block('Log', part(/^log\./).map((r) => String(r.value))),
+    ...(omitted ? [`${omitted} values omitted`] : []),
   ].join('\n').trimEnd();
 }
 

@@ -131,6 +131,28 @@ describe('für GitHub', () => {
     expect(text).toContain('renderRow entry-0a1b2c3d.js:1:2');
   });
 
+  it('übernimmt alles, was die App selbst schreibt', () => {
+    const { id, ...data } = buildReport(source());
+    const text = githubText(id, data);
+    expect(text).not.toContain('omitted');
+    for (const r of reportRows({ ...data, id: '' }).filter((x) => /^(app|server|sync)/.test(x.path))) expect(text).toContain(`${r.path}: ${r.value}`);
+    for (const line of [...data.log!, ...data.crash!.stack]) expect(text).toContain(line);
+  });
+
+  it('lässt weg, was kein fester Wert ist, auch wenn der Server es angenommen hat', () => {
+    const free = 'Mia Beispiel wohnt in Karlsruhe';
+    const text = githubText(source().id, {
+      app: { version: free, build: free, platform: free, os: free, locale: free },
+      server: { version: free, modules: ['news', free] },
+      sync: { connected: true, first_sync_done: true, last_synced_at: free, download_error: free, pending: 'unknown', oldest_pending: free, failed: [{ command: free, code: free, at: free }] },
+      crash: { at: free, kind: free, type: free, code: free, stack: [free, 'renderRow a.js:1:2'] },
+      log: [free, `2026-12-22T09:59:00.000Z ${free}`, `2026-12-22T09:59:00.000Z nav.open route=${free}`, `2026-12-22T09:59:00.000Z sync.connected ${free}`, '2026-12-22T09:59:00.000Z sync.connected'],
+    } as never);
+    expect(text).not.toMatch(/Mia|Karlsruhe/);
+    for (const kept of ['server.modules.0: news', 'sync.pending: unknown', 'renderRow a.js:1:2', 'sync.connected\n']) expect(text).toContain(kept);
+    expect(text).toContain('22 values omitted');
+  });
+
   it('kommt mit einem Bericht ohne Protokoll zurecht', () => {
     expect(githubText(source().id, { app: { version: '0.8.0', platform: 'web', locale: 'de' } })).not.toContain('Log');
   });

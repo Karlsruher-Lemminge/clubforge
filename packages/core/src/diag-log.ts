@@ -22,7 +22,7 @@ export interface DiagStore {
 }
 
 export type CrashKind = 'render' | 'fatal' | 'uncaught';
-const CRASH_KINDS: ReadonlySet<string> = new Set<CrashKind>(['render', 'fatal', 'uncaught']);
+export const CRASH_KINDS: ReadonlySet<string> = new Set<CrashKind>(['render', 'fatal', 'uncaught']);
 
 export interface CrashEntry {
   at: string;
@@ -118,6 +118,17 @@ function entry(t: unknown, code: unknown, fields: unknown): Entry | null {
 }
 
 const lineOf = (e: Entry): string => `${new Date(e.t).toISOString()} ${scrub([e.c, ...Object.entries(e.f).map(([k, v]) => `${k}=${v}`)].join(' '))}`;
+
+/** Ist die Zeile genau so aus dem Protokoll einer App gekommen? Alles andere gilt als freier Text. */
+export function isLogLine(line: string): boolean {
+  const [at = '', code, ...rest] = line.split(' ');
+  const fields = Object.fromEntries(rest.map((p) => [p.slice(0, p.indexOf('=')), p.slice(p.indexOf('=') + 1)]).map(([k, v]) => [k, /^\d+$/.test(v!) ? Number(v) : v]));
+  const e = entry(Date.parse(at), code, fields);
+  return e !== null && lineOf(e) === line;
+}
+
+/** Zeile aus `shortStack` */
+export const isStackLine = (line: string): boolean => /^[\w$.<>?[\]]{1,60} [\w.[\]-]{1,60}:\d+:\d+$/.test(line);
 
 const parse = (raw: string | null): Record<string, unknown> | null => {
   try {
@@ -248,7 +259,7 @@ export class DiagLog {
       kind: v.kind as CrashKind,
       type: value('error', v.type) as string,
       ...(typeof v.code === 'string' ? { code: value('code', v.code) as string } : {}),
-      stack: stack.filter((s) => /^[\w$.<>?[\]]{1,60} [\w.[\]-]{1,60}:\d+:\d+$/.test(s)).slice(0, STACK_MAX).map(scrub),
+      stack: stack.filter(isStackLine).slice(0, STACK_MAX).map(scrub),
     };
   }
 
