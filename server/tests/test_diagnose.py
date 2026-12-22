@@ -224,6 +224,13 @@ def test_newer_app_may_send_more(client, owner):
     assert "neu" not in q(owner, "SELECT data FROM problem_report WHERE id = :i", i=body["id"])[0][0]
 
 
+def test_silent_database_is_not_zero_pending(client, owner):
+    sync = {"connected": True, "first_sync_done": True, "pending": "unknown", "db_error": True}
+    body = report(sync=sync)
+    assert client.post("/api/v1/problem-reports", json=body, headers=auth(EVA)).status_code == 200
+    assert q(owner, "SELECT data->'sync' AS s FROM problem_report WHERE id = :i", i=body["id"])[0].s == sync
+
+
 def test_retention_export_and_anonymization(owner):
     mid = make_member(owner, "bericht", inactive_days=1)
     old, new = uuid7(), uuid7()

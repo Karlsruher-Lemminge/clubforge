@@ -2,7 +2,7 @@
  * „Fehler melden“ (Entwurf Diagnose § 3.3). Der Bericht entsteht beim Öffnen einmal; Anzeige, Versand, Teilen und
  * Kopieren nehmen dasselbe Objekt (`final`), damit nur gesendet wird, was hier steht. Ohne Sitzung bleibt nur Teilen.
  */
-import { diag, finishReport, identify, type ProblemReport, REPORT_NOTE_MAX, reportLabelKey, reportRef, type ReportRow, reportRows, reportText, uuid7 } from '@clubforge/core';
+import { diag, finishReport, identify, orNull, type ProblemReport, REPORT_NOTE_MAX, reportLabelKey, reportRef, type ReportRow, reportRows, reportText, uuid7 } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
@@ -54,11 +54,13 @@ export function ProblemReportForm({ session }: { session?: ReportSession }) {
   // Nur beim Öffnen: Ein später eintreffendes Ereignis darf nicht ungesehen in den Bericht rutschen
   useEffect(() => {
     let cancelled = false;
-    void collectReport(db && club ? { db, manifest: club.manifest } : null).then((r) => !cancelled && setBase(r));
+    void collectReport(db && club ? { db, manifest: club.manifest } : null)
+      .catch(() => collectReport(null)) // lieber ein Bericht ohne Sync als gar keiner
+      .then((r) => !cancelled && setBase(r));
     if (db && me)
-      void db
-        .getOptional<{ display_name: string }>('SELECT display_name FROM member WHERE id = ?', [me])
-        .then((r) => !cancelled && setName(r?.display_name ?? null), () => undefined);
+      void orNull(() => db.getOptional<{ display_name: string }>('SELECT display_name FROM member WHERE id = ?', [me]), 3000).then(
+        (r) => !cancelled && setName(r?.display_name ?? null),
+      );
     return () => {
       cancelled = true;
     };
@@ -182,7 +184,7 @@ export function ReportRows({ rows }: { rows: ReportRow[] }) {
   return (
     <>
       {rows.map((r, i) => {
-        const value = typeof r.value === 'boolean' ? tr(r.value ? 'diag.yes' : 'diag.no') : String(r.value);
+        const value = typeof r.value === 'boolean' ? tr(r.value ? 'diag.yes' : 'diag.no') : r.path === 'sync.pending' && r.value === 'unknown' ? tr('diag.unknown') : String(r.value);
         const label = tr(reportLabelKey(r.path), undefined, r.path);
         if (!mono(r.path)) return <Line key={r.path} testID={`report-row-${r.path}`} label={label} value={value} />;
         return (

@@ -21,10 +21,12 @@ export interface ProblemReport {
     last_synced_at?: string;
     download_error?: string;
     upload_error?: string;
-    pending: number;
+    /** `unknown`: Die lokale Datenbank hat nicht geantwortet, dann ist `db_error` gesetzt. */
+    pending: number | 'unknown';
     oldest_pending?: string;
     oldest_pending_min?: number;
-    failed: { command: string; code: string; at: string }[];
+    db_error?: true;
+    failed?: { command: string; code: string; at: string }[];
   };
   crash?: CrashEntry;
   log?: string[];
@@ -41,10 +43,10 @@ export interface ReportSource {
     last_synced_at?: Date | null;
     download_error?: string | null;
     upload_error?: string | null;
-    /** `pending_command`, älteste zuerst */
-    pending: { name: string; created_at: string }[];
-    /** abgelehnte `command_result`, neueste zuerst */
-    failed: { name: string; code: string | null; created_at: string }[];
+    /** `pending_command`, älteste zuerst; `null`, wenn die lokale Datenbank nicht antwortet */
+    pending: { name: string; created_at: string }[] | null;
+    /** abgelehnte `command_result`, neueste zuerst; `null` wie oben */
+    failed: { name: string; code: string | null; created_at: string }[] | null;
   } | null;
   crash?: CrashEntry | null;
   log: string[];
@@ -57,7 +59,7 @@ const plain = (v: string | null | undefined) => (v ?? '').replace(/[^A-Za-z0-9_.
 const iso = (v: string) => (Number.isNaN(Date.parse(v)) ? undefined : new Date(v).toISOString());
 
 export function buildReport(s: ReportSource): ProblemReport {
-  const oldest = s.sync?.pending[0];
+  const oldest = s.sync?.pending?.[0];
   const oldestAt = oldest ? Date.parse(oldest.created_at) : NaN;
   const report: ProblemReport = {
     id: s.id,
@@ -78,10 +80,11 @@ export function buildReport(s: ReportSource): ProblemReport {
           last_synced_at: s.sync.last_synced_at?.toISOString(),
           download_error: s.sync.download_error ?? undefined,
           upload_error: s.sync.upload_error ?? undefined,
-          pending: s.sync.pending.length,
+          pending: s.sync.pending?.length ?? 'unknown',
           oldest_pending: oldest ? known(COMMAND_NAMES, oldest.name) : undefined,
           oldest_pending_min: Number.isNaN(oldestAt) ? undefined : Math.max(0, Math.round((s.now - oldestAt) / 60_000)),
-          failed: s.sync.failed.slice(0, REPORT_FAILED_MAX).map((f) => ({
+          db_error: s.sync.pending && s.sync.failed ? undefined : true,
+          failed: s.sync.failed?.slice(0, REPORT_FAILED_MAX).map((f) => ({
             command: known(COMMAND_NAMES, f.name),
             code: /^\d{3}$/.test(f.code ?? '') ? f.code! : known(ERROR_CODES, f.code),
             at: iso(f.created_at) ?? new Date(0).toISOString(),
@@ -93,6 +96,18 @@ export function buildReport(s: ReportSource): ProblemReport {
   };
   // `undefined` und leere Listen fallen weg: Was nicht zu sehen ist, wird auch nicht gesendet
   return prune(report) as ProblemReport;
+}
+
+/** Antwort der lokalen Datenbank oder `null`: Hängt oder wirft sie, ist sie womöglich gerade der Grund für den Bericht. */
+export async function orNull<T>(ask: () => Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([ask(), new Promise<null>((r) => (timer = setTimeout(() => r(null), ms)))]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function prune(v: unknown): unknown {

@@ -25,6 +25,7 @@
   "sent_hint": "Mention this reference if you ask about it.",
   "yes": "yes",
   "no": "no",
+  "unknown": "unknown",
   "crash_title": "Something went wrong.",
   "crash_body": "The app could not show this view. Your data is still there.",
   "reload": "Reload",
@@ -56,6 +57,7 @@
       "pending": "Waiting changes",
       "oldest_pending": "Oldest waiting change",
       "oldest_pending_min": "Waiting for (minutes)",
+      "db_error": "Local database does not respond",
       "failed": {
         "command": "Rejected change",
         "code": "Reason",

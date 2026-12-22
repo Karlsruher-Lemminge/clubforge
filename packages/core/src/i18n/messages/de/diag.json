@@ -25,6 +25,7 @@
   "sent_hint": "Nenne diese Kennung, wenn du nachfragst.",
   "yes": "ja",
   "no": "nein",
+  "unknown": "unbekannt",
   "crash_title": "Da ist etwas schiefgegangen.",
   "crash_body": "Die App konnte diese Ansicht nicht anzeigen. Deine Daten sind noch da.",
   "reload": "Neu laden",
@@ -56,6 +57,7 @@
       "pending": "Wartende Änderungen",
       "oldest_pending": "Älteste wartende Änderung",
       "oldest_pending_min": "Wartet seit (Minuten)",
+      "db_error": "Lokale Datenbank antwortet nicht",
       "failed": {
         "command": "Abgelehnte Änderung",
         "code": "Grund",

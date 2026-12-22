@@ -119,9 +119,10 @@ class SyncPart(BaseModel):
     last_synced_at: Token | None = None
     download_error: Token | None = None
     upload_error: Token | None = None
-    pending: Count = 0
+    pending: Count | Literal["unknown"] | None = None  # unknown: Die Datenbank auf dem Gerät antwortet nicht
     oldest_pending: Token | None = None
     oldest_pending_min: Count | None = None
+    db_error: bool | None = None
     failed: list[FailedCommand] = Field(default=[], max_length=20)
 
 

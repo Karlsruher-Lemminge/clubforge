@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { translate } from './i18n';
-import { browserName, buildReport, finishReport, githubText, identify, osMajor, type ProblemReport, reportLabelKey, reportRef, reportRows, type ReportSource, reportText } from './problem-report';
+import { browserName, buildReport, finishReport, githubText, identify, osMajor, orNull, type ProblemReport, reportLabelKey, reportRef, reportRows, type ReportSource, reportText } from './problem-report';
 
 const NOW = Date.parse('2026-12-22T10:00:00.000Z');
 const source = (over: Partial<ReportSource> = {}): ReportSource => ({
@@ -42,6 +42,7 @@ describe('Anzeige gleich Nutzlast', () => {
     ['voll', finishReport(buildReport(source()), 'Der Kalender bleibt leer', true)],
     ['ohne Protokoll', finishReport(buildReport(source()), '', false)],
     ['vor dem Verbinden', finishReport(buildReport(source({ server: null, sync: null, crash: null, log: [] })), 'x', true)],
+    ['Datenbank antwortet nicht', finishReport(buildReport(source({ sync: { connected: true, first_sync_done: true, pending: null, failed: null } })), 'x', true)],
     ['nichts wartet', finishReport(buildReport(source({ sync: { connected: true, first_sync_done: false, pending: [], failed: [] } })), 'x', true)],
   ];
   it.each(variants)('%s: die Zeilen ergeben genau das, was gesendet wird', (_name, report) => {
@@ -56,7 +57,7 @@ describe('Anzeige gleich Nutzlast', () => {
   });
 
   it('hat für jede Zeile eine Beschriftung in beiden Sprachen', () => {
-    for (const r of reportRows(variants[0]![1])) {
+    for (const r of variants.flatMap(([, v]) => reportRows(v))) {
       for (const locale of ['de', 'en'] as const) expect(translate(locale, reportLabelKey(r.path)), `${locale} ${r.path}`).not.toBe(reportLabelKey(r.path));
     }
   });
@@ -77,7 +78,21 @@ describe('Inhalt', () => {
     }));
     const text = JSON.stringify(r);
     for (const s of ['@', '//', 'Mia']) expect(text).not.toContain(s);
-    expect(r.sync?.failed.map((f) => f.code)).toEqual(['other', '418']);
+    expect(r.sync?.failed?.map((f) => f.code)).toEqual(['other', '418']);
+  });
+
+  it('nennt eine stumme Datenbank, statt keine wartenden Änderungen zu behaupten', () => {
+    const sync = { connected: true, first_sync_done: true, pending: [], failed: [] };
+    expect(buildReport(source({ sync })).sync).toEqual({ connected: true, first_sync_done: true, pending: 0 });
+    expect(buildReport(source({ sync: { ...sync, pending: null } })).sync).toEqual({ connected: true, first_sync_done: true, pending: 'unknown', db_error: true });
+    expect(buildReport(source({ sync: { ...sync, failed: null } })).sync).toEqual({ connected: true, first_sync_done: true, pending: 0, db_error: true });
+  });
+
+  it('wartet nicht ewig auf die Datenbank', async () => {
+    expect(await orNull(() => Promise.resolve([1]), 1000)).toEqual([1]);
+    expect(await orNull(() => new Promise(() => undefined), 5)).toBeNull();
+    expect(await orNull(() => Promise.reject(new Error('x')), 1000)).toBeNull();
+    expect(await orNull(() => { throw new Error('geschlossen'); }, 1000)).toBeNull();
   });
 
   it('ohne Protokoll fehlt auch der Absturz', () => {
