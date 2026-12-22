@@ -401,5 +401,18 @@
   "Der Wert ist hier nicht erlaubt": "The value is not allowed here",
   "Dieses Plugin gibt es nicht oder es ist abgeschaltet": "This plugin does not exist or is turned off",
   "Für diese Person gibt es bei diesem Plugin keine Kennung": "This plugin has no ID for this person",
-  "Dieser Namespace gehört einem anderen Dienstkonto oder Plugin": "This namespace belongs to another service account or plugin"
+  "Dieser Namespace gehört einem anderen Dienstkonto oder Plugin": "This namespace belongs to another service account or plugin",
+  "Die Datei ist kein lesbares ZIP-Archiv": "The file is not a readable ZIP archive",
+  "Das Paket hat zu viele Dateien": "The package has too many files",
+  "Dateinamen im Paket dürfen nur A–Z, a–z, 0–9, Punkt, Strich, Unterstrich und Schrägstrich enthalten": "File names in the package may only contain A–Z, a–z, 0–9, dot, hyphen, underscore and slash",
+  "Angaben im ZIP-Archiv widersprechen sich": "The information in the ZIP archive is inconsistent",
+  "Das Paket ist entpackt größer als 10 MB": "The package is larger than 10 MB when unpacked",
+  "Ein Dateiname kommt im Paket mehrfach vor": "A file name appears more than once in the package",
+  "Verweise und Sonderdateien sind im Paket nicht erlaubt": "Links and special files are not allowed in the package",
+  "Verschlüsselte oder ungewöhnlich gepackte Dateien sind nicht erlaubt": "Encrypted or unusually compressed files are not allowed",
+  "Das Paket ist zu groß": "The package is too large",
+  "Im Paket fehlt clubforge-plugin.json in der obersten Ebene": "The package has no clubforge-plugin.json at the top level",
+  "Diese Datei fehlt im Paket": "This file is missing from the package",
+  "Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt": "This plugin runs without identity and never learns who uses it",
+  "Diese Sitzung gilt hier nicht oder ist abgelaufen": "This session is not valid here or has expired"
 }
