@@ -138,6 +138,14 @@ Der Server bereinigt Anhänge vor dem Speichern:
 - **Bilder** werden von EXIF- und GPS-Angaben befreit (Aufnahmeort, Zeit, Gerät).
 - **GPX-Dateien** verlieren Zeitstempel, Herzfrequenz und ähnliche Sensordaten; es bleibt die Strecke.
 
+**Gemeldete Bilder** sind ab der ersten Meldung für alle ausgeblendet, bis die Moderation entscheidet; sehen können sie dann nur die
+Person, die sie hochgeladen hat, und die Prüfenden. Schaltet der Verein „Bilder erst nach Freigabe zeigen“ ein (Verwaltung ›
+Meldungen), gilt dasselbe für neue Bilder in Kanälen, Neuigkeiten, Terminen und Profilen. Auf andere Geräte geht bis dahin nur
+ein Platzhalter ohne Namen und Datei. Ein vorsignierter S3-Link, der kurz vorher ausgestellt wurde, gilt noch bis zu 5 Minuten.
+
+Der **Wortfilter** vergleicht Nachrichten, Neuigkeiten, Umfragen und Profiltexte auf dem eigenen Server mit einer Wortliste und
+lehnt Treffer ab. Es gibt keine Auswertung durch Dritte; abgelehnte Texte erscheinen nicht im Audit-Log.
+
 Karten kommen vom eigenen Server ([Karten](karten.md)); kein Kartendienst eines Dritten erfährt, wer welche Strecke oder
 welchen Ort ansieht. Erst „Route planen“ übergibt die Koordinaten des Ziels an die Karten-App des Geräts.
 

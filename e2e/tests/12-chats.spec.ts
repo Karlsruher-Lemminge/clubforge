@@ -278,7 +278,9 @@ test('Blockieren: Nachrichten werden zugeklappt, der Server lehnt Direktnachrich
   try {
     await bubble(mia.page, text).click();
     await mia.page.getByTestId('msg-block').click();
-    await mia.page.getByTestId('msg-block').click();
+    // „Auch der Moderation melden“ ist vorausgewählt; hier geht es nur um die Blockade
+    await mia.page.getByTestId('block-report').click();
+    await mia.page.getByTestId('block-submit').click();
     await expect(mia.page.getByTestId('blocked-message').first()).toBeVisible({ timeout: 15_000 });
     await expect(bubble(mia.page, text)).toHaveCount(0);
     await mia.page.getByTestId('blocked-message').first().click();
