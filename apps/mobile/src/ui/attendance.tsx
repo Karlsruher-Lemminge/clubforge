@@ -1,8 +1,8 @@
 /**
  * Anwesenheit am Termin (F-RSVP-06, Modul `attendance`): Verantwortliche und Vereins-Admins haken ab, wer da war, auch
  * ohne Netz. Gedacht für den Beckenrand: große Tasten am rechten Rand, eine Person je Zeile, nichts springt beim
- * Tippen. Wer zugesagt hat, steht schon in der Liste, gilt aber erst mit einem Eintrag als da. Vor dem Zeitfenster fehlt
- * der Abschnitt, danach steht er nur noch zum Lesen da.
+ * Tippen. Wer zugesagt hat, steht schon in der Liste, gilt aber erst mit einem Eintrag als da. Außerhalb des Zeitfensters
+ * und nach einer Absage gibt es den Abschnitt nur, wenn etwas eingetragen ist: zum Lesen und Berichtigen, ohne Neues.
  */
 import { attendanceClosesAt, attendanceCounts, attendancePhase, dateLocale, fmtDay, setAttendance, statusLabel } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
@@ -16,14 +16,14 @@ import { useMe } from '../session';
 import { FS } from './fonts';
 import { PersonRow } from './guests';
 import { Check, type IconType, X } from './icons';
-import { Avatar, Chip, Tag, Text, TextField } from './kit';
+import { Avatar, Chip, Text, TextField } from './kit';
 import { choiceLook, focusRing, RADIUS, useSectionSurface, useTheme } from './theme';
 
 export function AttendanceSection({ o }: { o: OccurrenceRow }) {
   const admin = useIsClubAdmin();
   const phase = attendancePhase(o.start_at, o.end_at, useNowIso());
-  if (phase === 'early' || o.cancelled_at || !(admin || o.i_am_responsible)) return null;
-  return <AttendanceList o={o} open={phase === 'open'} />;
+  if (!(admin || o.i_am_responsible)) return null;
+  return <AttendanceList o={o} open={phase === 'open' && !o.cancelled_at} />;
 }
 
 function AttendanceList({ o, open }: { o: OccurrenceRow; open: boolean }) {
@@ -35,6 +35,7 @@ function AttendanceList({ o, open }: { o: OccurrenceRow; open: boolean }) {
   const me = useMe();
   const { data: rows } = useAttendance(o.id);
   const counts = attendanceCounts(rows);
+  if (!open && counts.present + counts.absent === 0) return null;
   const mark = (memberId: string, present: boolean | null) => void setAttendance(db, me, o.id, memberId, present);
   return (
     <View testID="attendance" style={[surface, { gap: 8 }]}>
@@ -73,14 +74,12 @@ function AttendanceLine({ r, open, onMark }: { r: AttendanceRow; open: boolean; 
   const present = r.present === 1;
   const absent = r.present === 0;
   // Noch einmal tippen nimmt den Eintrag zurück (Fehlgriff)
-  const trailing = open ? (
+  const trailing = open || r.present !== null ? (
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <MarkButton testID={`attendance-absent-${r.member_id}`} icon={X} label={tr('attendance.markAbsent', { name })} selected={absent} onPress={() => onMark(r.member_id, absent ? null : false)} />
       <MarkButton testID={`attendance-present-${r.member_id}`} icon={Check} label={tr('attendance.markPresent', { name })} selected={present} onPress={() => onMark(r.member_id, present ? null : true)} />
     </View>
-  ) : r.present === null ? null : (
-    <Tag tone={present ? 'chip' : 'outline'} label={tr(present ? 'attendance.present' : 'attendance.absent')} />
-  );
+  ) : null;
   return <PersonRow testID={`attendance-row-${r.member_id}`} avatar={<Avatar id={r.member_id} name={r.display_name} color={r.avatar_color} size={36} />} name={name} note={note} trailing={trailing} />;
 }
 

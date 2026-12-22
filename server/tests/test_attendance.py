@@ -404,7 +404,6 @@ def test_window_cannot_be_bypassed(owner, client):
     die Öffnung datieren geht nicht."""
     old = make(owner, now() - timedelta(days=22, hours=2))
     assert code(mark(client, TOM, old, MIA, at=now() - timedelta(days=20))) == "attendance_closed"
-    assert code(mark(client, TOM, old, MIA, None, at=now() - timedelta(days=20))) == "attendance_closed"
     future = make(owner, now() + timedelta(days=3))
     assert code(mark(client, TOM, future, MIA, at=now() + timedelta(days=3))) == "attendance_too_early"
     running = make(owner, now() - HOUR, hours=2)
@@ -414,6 +413,31 @@ def test_window_cannot_be_bypassed(owner, client):
     r = cmd(client, TOM, "attendance.set", {"occurrence_id": str(running), "member_id": str(MIA), "present": True,
                                             "marked_at": "2026-01-01T10:00:00"})
     assert code(r) == "invalid_command"  # ohne Zeitzone
+
+
+@pytest.mark.parametrize("state", ["cancelled", "moved", "closed"])
+def test_correct_existing_entries_any_time(owner, client, state):
+    """Berichtigung (Art. 16 DSGVO): Ein vorhandener Eintrag lässt sich auch nach Absage, Verlegung und Fristende ändern
+    und löschen; neue gehen dann nicht."""
+    oid = make(owner, now() - 2 * HOUR, visibility="club")
+    ok(mark(client, TOM, oid, MIA))
+    change = {"cancelled": "cancelled_at = now()",
+              "moved": "start_at = now() + interval '5 days', end_at = now() + interval '5 days 1 hour'",
+              "closed": "start_at = now() - interval '60 days', end_at = now() - interval '59 days'"}[state]
+    refused = {"cancelled": "occurrence_cancelled", "moved": "attendance_too_early",
+               "closed": "attendance_closed"}[state]
+    with owner.begin() as c:
+        c.execute(text(f"UPDATE occurrence SET {change} WHERE id = :o"), {"o": oid})
+        if state == "closed":
+            c.execute(text("UPDATE attendance SET marked_at = now() - interval '59 days' WHERE occurrence_id = :o"),
+                      {"o": oid})
+    assert code(mark(client, TOM, oid, OLE)) == refused
+    assert code(mark(client, MIA, oid, MIA, None)) == "forbidden"
+    ok(mark(client, ADA, oid, MIA, False))
+    assert entries(owner, oid) == {MIA: False}
+    ok(mark(client, TOM, oid, MIA, None))
+    assert entries(owner, oid) == {}
+    assert code(mark(client, TOM, oid, MIA)) == refused
 
 
 def test_later_capture_wins(owner, client):

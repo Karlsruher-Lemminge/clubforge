@@ -131,6 +131,9 @@ Das gehört in die Datenschutzerklärung des Vereins (und in den Hinweis der App
 sehen Verantwortliche des Termins, Vereins-Admins und die Person selbst (am Termin und im Datenexport), sonst niemand; es gibt
 keine Auswertung je Person. Zweck (z. B. Nachweis von Trainingsstunden, Aufsicht) und Frist gehören vor dem Einschalten in die
 Datenschutzerklärung des Vereins. Ausschalten blendet alles aus und nimmt nichts mehr an; Einträge bleiben bis zur Frist.
+Berichtigung (Art. 16 DSGVO): Verantwortliche und Vereins-Admins können einen falschen Eintrag am Termin jederzeit ändern oder
+zurücknehmen, auch nach Absage oder Fristende; nur neue Einträge sind an das Zeitfenster gebunden. Liegt der Termin nicht
+mehr auf dem Gerät (älter als 30 Tage), geht das nur über die API. Bei ausgeschaltetem Modul muss es dafür kurz an sein.
 
 ## Anhänge
 

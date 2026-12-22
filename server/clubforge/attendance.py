@@ -6,6 +6,9 @@ kein Netz, deshalb zählt der Zeitpunkt der Erfassung (`marked_at` vom Gerät), 
 sich verstellen, also gilt sie nur begrenzt: Was in der Zukunft liegt, wird auf die Uhr des Servers gekappt, und
 `ACCEPT_LATE` nach Ende des Fensters nimmt der Server nichts mehr an, egal was das Gerät meldet. `received_at` hält den
 Eingang fest.
+
+Berichtigung (Art. 16 DSGVO): Fenster und Absage gelten nur für neue Einträge. Ein vorhandener lässt sich immer ändern
+oder zurücknehmen, sonst bliebe nach Absage, Verlegung oder Fristende ein falscher stehen.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -37,14 +40,12 @@ def may_manage(conn: Connection, m: UUID, occurrence_id: UUID, event_id: UUID) -
             or authz.db_is_club_admin(conn, m))
 
 
-def _check_window(occ, marked_at: datetime | None, now: datetime) -> datetime:
-    at = min(marked_at or now, now)
+def _check_window(occ, at: datetime, now: datetime) -> None:
     if at < occ.start_at - OPENS_BEFORE:
         raise Problem(409, "attendance_too_early", "Abhaken geht ab 60 Minuten vor Beginn")
     closes = occ.end_at + CLOSES_AFTER
     if at > closes or now > closes + ACCEPT_LATE:
         raise Problem(409, "attendance_closed", "Abhaken geht nur bis 14 Tage nach dem Termin")
-    return at
 
 
 def _may_be_added(conn: Connection, member_id: UUID, occurrence_id: UUID) -> bool:
@@ -68,10 +69,8 @@ def attendance_set(conn: Connection, actor: UUID, cmd: AttendanceSet) -> dict:
         raise Problem(404, "not_found", "Termin nicht gefunden")
     if not may_manage(conn, actor, occ.id, occ.event_id):
         raise Problem(403, "forbidden", "Anwesenheit tragen nur Verantwortliche und Vereins-Admins ein")
-    if occ.cancelled_at is not None:
-        raise Problem(409, "occurrence_cancelled", "Der Termin ist abgesagt")
     now = datetime.now(UTC)
-    at = _check_window(occ, cmd.marked_at, now)
+    at = min(cmd.marked_at or now, now)
     aid = stable("attendance", occ.id, cmd.member_id)
     prev = conn.execute(text("SELECT present, marked_at FROM attendance WHERE id = :i"), {"i": aid}).one_or_none()
     if prev is not None and prev.marked_at > at:
@@ -80,6 +79,9 @@ def attendance_set(conn: Connection, actor: UUID, cmd: AttendanceSet) -> dict:
         conn.execute(text("DELETE FROM attendance WHERE id = :i"), {"i": aid})
         return {"id": str(aid), "present": None, "stale": False}
     if prev is None:
+        if occ.cancelled_at is not None:
+            raise Problem(409, "occurrence_cancelled", "Der Termin ist abgesagt")
+        _check_window(occ, at, now)
         if not _may_be_added(conn, cmd.member_id, occ.id):
             raise Problem(409, "not_in_audience", "Die Person kann diesen Termin nicht sehen")
         conn.execute(text("""INSERT INTO attendance (id, occurrence_id, member_id, present, set_by, marked_at,

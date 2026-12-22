@@ -413,6 +413,7 @@ Weitere Streckenformate (FIT, TCX) und Trainingseinheiten mit Struktur: [`SPEC-s
 - AK2: Die Liste ist mit den Zusagen vorausgefüllt, ohne Eintrag gilt niemand als da. Weitere Mitglieder lassen sich ergänzen, wenn sie den Termin sehen dürfen. Gäste zählen nur als Zahl.
 - AK3: Einträge sehen die Person selbst, Verantwortliche des Termins und Vereins-Admins, sonst niemand, auch keine Zahl. Keine Rangliste, keine Benachrichtigung.
 - AK4: Einträge werden 24 Monate nach dem Termin gelöscht, bei der Anonymisierung sofort; es bleibt nur die Zahl je Termin für Verantwortliche und Vereins-Admins.
+- AK5: Einen vorhandenen Eintrag können Verantwortliche und Vereins-Admins jederzeit berichtigen oder zurücknehmen, auch nach Absage, Verlegung oder Fristende (Art. 16 DSGVO); neue Einträge gehen dann nicht.
 - Die Einträge liegen in einer eigenen Tabelle, nicht an der Zusage: Zusagen sind auf den Geräten aller, die den Termin sehen, und es kommen auch Personen ohne Zusage.
 
 ### 3.6 Mitfahrten (`F-RIDE`)

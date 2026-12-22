@@ -19,6 +19,7 @@ const open = async (page: Page, id: string) => {
 test.beforeEach(async () => {
   await setModule(true);
   await ownerSql('DELETE FROM attendance WHERE occurrence_id = $1', [await occurrence()]);
+  await ownerSql('UPDATE occurrence SET cancelled_at = NULL WHERE id = $1', [await occurrence()]);
 });
 // Standard ist aus: Die übrigen Tests laufen ohne das Modul
 test.afterAll(() => setModule(false));
@@ -68,4 +69,21 @@ test('Modul aus: Abschnitt und eigener Eintrag verschwinden, der Eintrag bleibt'
   await expect(tom.page.getByTestId('attendance')).toHaveCount(0, { timeout: 60_000 });
   expect(await entries(id)).toEqual({ [mia]: true });
   await tom.ctx.close();
+});
+
+test('Nach einer Absage lässt sich ein Eintrag berichtigen und zurücknehmen, neue gehen nicht', async ({ browser }) => {
+  const [id, mia, pia] = [await occurrence(), await memberId('mia'), await memberId('pia')];
+  const { ctx, page } = await openApp(browser, 'tom');
+  await open(page, id);
+  await page.getByTestId(`attendance-present-${mia}`).click({ timeout: 60_000 });
+  await expect.poll(() => entries(id), { timeout: 60_000 }).toEqual({ [mia]: true });
+  await ownerSql('UPDATE occurrence SET cancelled_at = now(), updated_at = now() WHERE id = $1', [id]);
+  await expect(page.getByTestId('attendance-search')).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByTestId(`attendance-present-${pia}`)).toHaveCount(0);
+  await page.getByTestId(`attendance-absent-${mia}`).click();
+  await expect.poll(() => entries(id), { timeout: 60_000 }).toEqual({ [mia]: false });
+  await page.getByTestId(`attendance-absent-${mia}`).click();
+  await expect.poll(() => entries(id), { timeout: 60_000 }).toEqual({});
+  await expect(page.getByTestId('attendance')).toHaveCount(0);
+  await ctx.close();
 });
