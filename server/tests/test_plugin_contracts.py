@@ -45,7 +45,8 @@ def test_gueltige_manifeste(name):
 @pytest.mark.parametrize("path", ["name/de", "name/en", "publisher/name"])
 @pytest.mark.parametrize("value", [
     "clubforge Sicherheitsprüfung", "Club-Forge", "C L U B F O R G E", "ＣlubForge", "сlubforgе", "cIubforge",
-    "c1ubf0rge", "clübförge", "𝐜𝐥𝐮𝐛𝐟𝐨𝐫𝐠𝐞"])
+    "c1ubf0rge", "clübförge", "𝐜𝐥𝐮𝐛𝐟𝐨𝐫𝐠𝐞", "ᴄʟᴜʙꜰᴏʀɢᴇ", "clubforɢe", "ⲥlubforge", "Ꮯlubforge", "ϲlubforge", "Ϲlubforge",
+    "clubforgǝ", "🅲🅻🆄🅱🅵🅾🆁🅶🅴", "Hilfe von ⓒlubforge"])
 def test_niemand_nennt_sich_clubforge(path, value):
     """Name und Herausgeber stehen im Dialog der Zustimmung."""
     data = example("auslagen")
@@ -53,11 +54,19 @@ def test_niemand_nennt_sich_clubforge(path, value):
     assert issues(data) == {f"/{path}": "Der Name darf nicht „clubforge“ enthalten"}
 
 
-@pytest.mark.parametrize("value", ["Clubkasse", "Vereinsforum", "Forge", "Trikotgröße", "Club für Orgel"])
+@pytest.mark.parametrize("value", ["Clubkasse", "Vereinsforum", "Forge", "Trikotgröße", "Club für Orgel", "Łódź-Fahrt",
+                                   "Клубная касса", "Αθλητικός σύλλογος"])
 def test_gewoehnliche_namen_bleiben_erlaubt(value):
     data = example("auslagen")
     _set("name/de", value)(data)
     assert parse_manifest(json.dumps(data).encode()).name.de == value
+
+
+@pytest.mark.parametrize("value", ["clubforge-support", "club-forge", "mein-c1ubf0rge"])
+def test_kurzname_ohne_clubforge(value):
+    data = example("auslagen")
+    data["id"] = value
+    assert issues(data) == {"/id": "Der Name darf nicht „clubforge“ enthalten"}
 
 
 def test_installierte_manifeste_bleiben_lesbar():
@@ -232,6 +241,8 @@ UPDATES = [
     ("trikotgroesse", "collections/neu", {"schema": {"type": "object", "properties": {"a": {"type": "string"}}},
                                           "owner": "club", "read": ["viewers"], "write": ["author"]},
      "collections/neu"),
+    ("auslagen", "name/de", "Vereinskasse", "name"),
+    ("auslagen", "publisher/name", "Jemand anders", "publisher"),
 ]
 
 
@@ -246,8 +257,9 @@ def test_update_mit_ausweitung_braucht_zustimmung(name, path, value, what):
     new = parse_manifest(json.dumps(data).encode())
     assert changes.widened(old, new) == [what]
     assert changes.widened(old, old) == []
-    # Zurück ist nie eine Ausweitung, außer der Dienst oder der Besitzer wechselt
-    assert changes.widened(new, old) == ([what] if what in ("service", "collections/treffpunkt/owner") else [])
+    # Zurück ist nie eine Ausweitung, außer der Dienst, der Besitzer oder der Name wechselt
+    both = ("service", "collections/treffpunkt/owner", "name", "publisher")
+    assert changes.widened(new, old) == ([what] if what in both else [])
 
 
 def test_sync_ist_eine_ausweitung():

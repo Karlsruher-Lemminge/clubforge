@@ -557,24 +557,43 @@ def _no_constant(name: str) -> None:
     raise ValueError(name)  # NaN, Infinity
 
 
-# Zeichen, die im Namen wie ein Buchstabe von „clubforge“ aussehen (nach NFKD und casefold); i, l und 1 sind eins
+# Zeichen, die im Namen wie ein Buchstabe von „clubforge“ aussehen; i, l und 1 sind eins
 _LOOKALIKE = str.maketrans({
-    "i": "l", "1": "l", "|": "l", "!": "l", "ı": "l", "і": "l", "ӏ": "l", "ι": "l", "ł": "l", "0": "o", "о": "o",
-    "ο": "o", "σ": "o", "ø": "o", "օ": "o", "с": "c", "ϲ": "c", "ᴄ": "c", "υ": "u", "ս": "u", "ʋ": "u", "ь": "b",
-    "в": "b", "ƅ": "b", "8": "b", "6": "b", "β": "b", "ƒ": "f", "ғ": "f", "г": "r", "ɡ": "g", "ց": "g", "9": "g",
+    "i": "l", "1": "l", "|": "l", "!": "l", "ı": "l", "і": "l", "ӏ": "l", "ι": "l", "0": "o", "о": "o",
+    "ο": "o", "σ": "o", "օ": "o", "с": "c", "ϲ": "c", "υ": "u", "ս": "u", "ь": "b",
+    "в": "b", "ƅ": "b", "8": "b", "6": "b", "β": "b", "ғ": "f", "г": "r", "ց": "g", "9": "g",
     "е": "e", "ε": "e", "3": "e", "є": "e", "€": "e"})
+# Kapitälchen, gedrehte, durchgestrichene und eingerahmte Buchstaben: Der Name des Zeichens nennt den Grundbuchstaben
+_LETTER = re.compile(r"(?:LATIN|REGIONAL INDICATOR).* LETTER (?:[A-Z]+ )*?([A-Z])(?: |$)")
+_APP = "clubforge".translate(_LOOKALIKE)
+_FOREIGN = "?"  # Buchstabe einer anderen Schrift, der jedem ähnlich sehen kann
+
+
+def _plain(v: str) -> str:
+    out = []
+    # erst die Tabelle, dann NFKD: Das machte aus dem griechischen „ϲ“ ein Sigma
+    for c in unicodedata.normalize("NFKD", v.casefold().translate(_LOOKALIKE)).casefold().translate(_LOOKALIKE):
+        if m := None if c.isascii() else _LETTER.search(unicodedata.name(c, "")):
+            c = m[1].lower().translate(_LOOKALIKE)
+        if c.isalnum():
+            out.append(c if c.isascii() or unicodedata.name(c, "").startswith("LATIN") else _FOREIGN)
+    return "".join(out)
+
+
+def _sounds_like_app(v: str) -> bool:
+    """„clubforge“ an irgendeiner Stelle, wobei höchstens drei Buchstaben aus einer anderen Schrift stammen: Ganz
+    kyrillische oder griechische Namen bleiben erlaubt."""
+    v = _plain(v)
+    return any(all(a in (b, _FOREIGN) for a, b in zip(part, _APP, strict=True)) and part.count(_FOREIGN) <= 3
+               for part in (v[i:i + len(_APP)] for i in range(len(v) - len(_APP) + 1)))
 
 
 def _names(m: Manifest) -> list[Issue]:
-    """Name und Herausgeber stehen in den Dialogen der App; dort soll sich niemand als clubforge ausgeben. Nicht im
-    Modell: Ein schon installiertes Manifest muss lesbar bleiben."""
-    def plain(v: str) -> str:
-        v = unicodedata.normalize("NFKD", unicodedata.normalize("NFKD", v).casefold()).translate(_LOOKALIKE)
-        return "".join(c for c in v if c.isalnum())
-
-    found = {"/name/de": m.name.de, "/name/en": m.name.en or "", "/publisher/name": m.publisher.name}
+    """Name und Herausgeber stehen in den Dialogen der App, der Kurzname in der Adresse; dort soll sich niemand als
+    clubforge ausgeben. Nicht im Modell: Ein schon installiertes Manifest muss lesbar bleiben."""
+    found = {"/id": m.id, "/name/de": m.name.de, "/name/en": m.name.en or "", "/publisher/name": m.publisher.name}
     return [Issue(path, "Der Name darf nicht „clubforge“ enthalten") for path, v in found.items()
-            if "clubforge" in plain(v)]
+            if _sounds_like_app(v)]
 
 
 def parse_manifest(raw: bytes) -> Manifest:
