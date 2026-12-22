@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { extBlocks, extHttpsUrl, extMenus, extRecordId, parseExtBlock, parseExtMenu, type ExtRecordRow } from './extensions';
-import { Q_EXT_HOME_CARDS } from './queries';
+import { extBlocks, extHttpsUrl, extMenus, extRecordId, parseExtBlock, parseExtMenu, storePluginsOff, type ExtRecordRow } from './extensions';
+import { Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS } from './queries';
 import { testDb } from './test-db';
 
 const row = (type: string, data: unknown, id = type + JSON.stringify(data)): ExtRecordRow => ({
@@ -109,6 +109,23 @@ describe('Anzeige-Bausteine', () => {
       insert('extension_record', { id, namespace: id, type: 'ui.card', key: id, owner_type: 'club', data, names_sender });
     const cards = extBlocks(all<ExtRecordRow>(Q_EXT_HOME_CARDS, ['ich']), 'ui.card');
     expect(Object.fromEntries(cards.map((b) => [b.id, b.namesSender]))).toEqual({ plugin: true, dienst: false, alt: false });
+  });
+
+  it('blendet Bausteine abgeschalteter Plugins aus und merkt sich die Liste', async () => {
+    const { db, all, insert } = testDb();
+    insert('occurrence', { id: 'o', event_id: 'e' });
+    for (const ns of ['aus', 'an', 'dienst'])
+      for (const type of ['ui.card', 'ui.section', 'ui.menu'])
+        insert('extension_record', { id: ns + type, namespace: ns, type, key: ns, owner_type: type === 'ui.section' ? 'occurrence' : 'club', owner_id: type === 'ui.section' ? 'o' : null, data: '{}' });
+    const shown = () => [[Q_EXT_HOME_CARDS, 'ich'], [Q_EXT_SECTIONS, 'o'], [Q_EXT_MENU, 'ich']].map(([q, p]) => all<ExtRecordRow>(q, [p]).map((r) => r.namespace).sort());
+    const every = ['an', 'aus', 'dienst'];
+    expect(shown()).toEqual([every, every, every]); // älterer Server: keine Antwort
+    await storePluginsOff(db, { slugs: ['aus'] });
+    expect(shown()).toEqual([['an', 'dienst'], ['an', 'dienst'], ['an', 'dienst']]);
+    for (const broken of [null, {}, { slugs: 'aus' }, { slugs: [1] }]) await storePluginsOff(db, broken);
+    expect(shown()[0]).toEqual(['an', 'dienst']);
+    await storePluginsOff(db, { slugs: [] });
+    expect(shown()).toEqual([every, every, every]);
   });
 
   it('rechnet die Zeilen-ID wie der Server', () => {

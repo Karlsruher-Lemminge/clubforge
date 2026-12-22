@@ -2,6 +2,7 @@
  * Lesende Abfragen auf der lokalen Datenbank. Bildschirme nutzen nur diese (über Domänen-Hooks in der App),
  * nie eigenes SQL (SPEC-v2 § 13.2 Punkt 5).
  */
+import { PLUGINS_OFF } from './extensions';
 
 /**
  * Ziel-Rudel eines Events bzw. einer Neuigkeit als Tabelle mit Spalte `value`: die nicht privaten aus der Anzeige-Kopie
@@ -660,22 +661,28 @@ export const Q_CAN_EXPORT_PARTICIPANTS = `
 
 // ---------------------------------------------------------------- Integrationen (SPEC-plattform § 4.4)
 
+/**
+ * Bausteine abgeschalteter Plugins bleiben im Sync; ausgeblendet wird nach `GET /plugins/off`, zuletzt gespeichert von
+ * `storePluginsOff`. Ohne gespeicherte Antwort (älterer Server) bleibt alles sichtbar.
+ */
+const EXT_ON = `namespace NOT IN (SELECT value FROM json_each((SELECT body FROM server_answer WHERE id = '${PLUGINS_OFF}')))`;
+
 /** Karten der Startseite: am Verein, an meinen Rudeln oder an mir (was ankommt, entscheidet der Sync). */
 export const Q_EXT_HOME_CARDS = `
   SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender FROM extension_record
-  WHERE type = 'ui.card' AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
+  WHERE type = 'ui.card' AND ${EXT_ON} AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
                              OR (owner_type = 'member' AND owner_id = ?1))`;
 
 /** Abschnitte eines Termins: am Vorkommen selbst oder an seiner Serie. */
 export const Q_EXT_SECTIONS = `
   SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender FROM extension_record
-  WHERE type = 'ui.section' AND ((owner_type = 'occurrence' AND owner_id = ?1)
+  WHERE type = 'ui.section' AND ${EXT_ON} AND ((owner_type = 'occurrence' AND owner_id = ?1)
                                  OR (owner_type = 'event' AND owner_id = (SELECT event_id FROM occurrence WHERE id = ?1)))`;
 
 /** Menüeinträge (Profil → Integrationen). */
 export const Q_EXT_MENU = `
   SELECT id, namespace, type, key, owner_type, owner_id, data, source_name FROM extension_record
-  WHERE type = 'ui.menu' AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
+  WHERE type = 'ui.menu' AND ${EXT_ON} AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
                              OR (owner_type = 'member' AND owner_id = ?1))`;
 
 /** Datensätze einer Plugin-Sammlung mit `sync: true`, neueste zuerst; ?3 NULL = an allen Besitzern, die ich sehe. */
