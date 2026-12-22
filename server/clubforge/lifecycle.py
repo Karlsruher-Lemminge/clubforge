@@ -21,6 +21,8 @@ Zustellaufträge 90 Tage, Sitzungen 90 Tage nach Ablauf, Zusagen 24 Monate nach 
 import io
 import json
 import logging
+import re
+import time
 import zipfile
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -45,6 +47,8 @@ ANON_FIRST, ANON_LAST = "Ehemaliges", "Mitglied"
 ANON_NAME = f"{ANON_FIRST} {ANON_LAST}"
 ANONYMIZE_AFTER = timedelta(days=30)
 GOODBYE_TTL = timedelta(days=7)
+RETRY_AFTER_S = 600
+_retry_at: dict[UUID, float] = {}  # cancel_deleted: gescheiterte Personen und ihr nächster Versuch
 EXPORT_TTL = timedelta(hours=48)
 EVENT_RETENTION = timedelta(days=396)  # 13 Monate (SPEC-v2 § 4.2)
 
@@ -131,12 +135,21 @@ def cancel_deleted(now: datetime | None = None, only: list[UUID] | None = None) 
             {"all": only is None, "only": only or [], "now": now}).scalars().all()
     done = 0
     for mid in ids:
-        with engine.begin() as conn:
-            # gegen eine gleichzeitige Wiederherstellung: danach bleibt stehen, was noch da ist
-            if conn.execute(text("""SELECT 1 FROM member WHERE id = :m AND app_deletion_at IS NOT NULL
-                                    FOR NO KEY UPDATE"""), {"m": mid}).first():
-                cancel_future(conn, mid, now, "app_deletion")
-                done += 1
+        if _retry_at.get(mid, 0) > time.monotonic():
+            continue
+        try:
+            with engine.begin() as conn:
+                # gegen eine gleichzeitige Wiederherstellung: danach bleibt stehen, was noch da ist
+                if conn.execute(text("""SELECT 1 FROM member WHERE id = :m AND app_deletion_at IS NOT NULL
+                                        FOR NO KEY UPDATE"""), {"m": mid}).first():
+                    cancel_future(conn, mid, now, "app_deletion")
+                    done += 1
+            _retry_at.pop(mid, None)
+        except Exception:
+            # der Lauf kommt alle paar Sekunden: diese Person erst in 10 Minuten wieder, die anderen jetzt
+            _retry_at[mid] = time.monotonic() + RETRY_AFTER_S
+            log.exception("Gelöschtes App-Konto %s: Zusagen und Fahrten nicht abgesagt (%d Personen offen)", mid,
+                          len(_retry_at))
     return done
 
 
@@ -260,13 +273,19 @@ def anonymize_due(now: datetime | None = None, only: list[UUID] | None = None, z
     now = now or datetime.now(UTC)
     with engine.connect() as conn:
         ids = [i for i in due(conn, now) if only is None or i in only]
-    done = 0
+    done = failed = 0
     for mid in ids:
-        with engine.begin() as conn:
-            if anonymize_member(conn, mid, now) is not None:
-                done += 1
+        try:
+            with engine.begin() as conn:
+                if anonymize_member(conn, mid, now) is not None:
+                    done += 1
+        except Exception:
+            failed += 1
+            log.exception("Anonymisierung von %s gescheitert", mid)
     if done:
         log.info("%d ehemalige Mitglieder anonymisiert", done)
+    if failed:
+        log.error("%d von %d fälligen Personen nicht anonymisiert, nächster Versuch in einer Stunde", failed, len(ids))
     delete_zitadel_accounts(z)
     return done
 
@@ -331,6 +350,11 @@ def delete_zitadel_accounts(z: Zitadel | None = None) -> int:
 
 
 # ---------------------------------------------------------------- Aufbewahrung
+
+
+def retention_once() -> None:
+    with engine.begin() as conn:
+        retention(conn)
 
 
 def retention(conn: Connection, now: datetime | None = None) -> dict:

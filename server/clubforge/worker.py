@@ -319,18 +319,17 @@ def main() -> None:
 
     def privacy_jobs() -> None:
         nonlocal last_lifecycle
-        try:
-            lifecycle.export_once()
-            lifecycle.cancel_deleted()  # gelöschte App-Konten: Zusagen und Fahrten sofort absagen
-            if time.time() - last_lifecycle > 3600:
-                last_lifecycle = time.time()
-                lifecycle.anonymize_due()
-                lifecycle.send_goodbyes()
-                with engine.begin() as conn:
-                    lifecycle.retention(conn)
-                command_housekeeping()  # Protokoll der Commands: Antwort 30 Tage, Schlüssel bis zur Schlüsselfrist
-        except Exception:
-            log.exception("Fehler bei Export, Anonymisierung oder Aufbewahrung")
+        # gelöschte App-Konten: Zusagen und Fahrten sofort absagen, Mails zu Beginn und Abschluss
+        jobs = [lifecycle.export_once, lifecycle.cancel_deleted, lifecycle.send_goodbyes]
+        if time.time() - last_lifecycle > 3600:
+            last_lifecycle = time.time()
+            # command_housekeeping: Protokoll der Commands (Antwort 30 Tage, Schlüssel bis zur Schlüsselfrist)
+            jobs += [lifecycle.anonymize_due, lifecycle.retention_once, command_housekeeping]
+        for job in jobs:  # einzeln: Ein Fehler hält die übrigen Datenschutz-Jobs nicht auf
+            try:
+                job()
+            except Exception:
+                log.exception("Fehler bei Export, Anonymisierung oder Aufbewahrung (%s)", job.__name__)
 
     def member_jobs() -> None:
         try:
