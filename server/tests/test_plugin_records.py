@@ -12,7 +12,8 @@ from clubforge import integrations, lifecycle
 from clubforge.ids import stable, uuid7
 from clubforge.plugins import records, registry
 
-from .conftest import token_for
+from .conftest import POWERSYNC, token_for
+from .syncclient import sync_until
 from .test_integrations import api, deliveries, enqueue, fake_event, go, one, receiver  # noqa: F401
 from .test_plugin_records_db import coll, manifest
 from .test_plugin_web import as_api, execute, handoff  # noqa: F401
@@ -419,6 +420,19 @@ def test_ext_submit(client, owner, slug, plugin):  # noqa: F811
     # vorhersagbare IDs aus PUT /ext/… lassen sich nicht besetzen
     taken = {**payload, "id": str(stable("extension_record", slug, "ui.card", "k"))}
     assert problem(command(client, MIA, taken)) == (422, "invalid_record")
+
+
+def test_auf_fremden_geraeten_steht_nicht_wer_es_war(client, slug, plugin):  # noqa: F811
+    """Der synchronisierte Datensatz kommt an, die verfassende Person nicht; Sammlungen ohne `sync` gar nicht."""
+    rid = uuid7()
+    payload = {"plugin": slug, "collection": "notiz", "id": str(rid), "owner_type": "club", "data": {"text": "a"}}
+    assert command(client, MIA, payload).status_code == 202
+    beleg = ok(call(client, OLE, "POST", slug, "beleg", json={"owner": ME, "data": {"text": "geheim"}}), 201)
+    rows, data = sync_until(POWERSYNC, token_for(OLE), lambda r, _: str(rid) in r["extension_record"])
+    got = data["extension_record"][str(rid)]
+    assert (got["namespace"], got["type"], got["key"]) == (slug, "notiz", str(rid))
+    assert "author_id" not in got and str(MIA) not in json.dumps(got)
+    assert "plugin_record" not in rows and beleg["id"] not in json.dumps(data)
 
 
 # ---------------------------------------------------------------- Lebenszyklus
