@@ -96,6 +96,13 @@ def add_provider(owner, pid: str, template: str, enabled: bool, issuer: str = "h
     ("google", "https://accounts.google.com", True),
     ("microsoft", "https://login.microsoftonline.com/t/v2.0", True),
     ("generic", "https://accounts.google.com", True),
+    ("generic", "https://accounts.google.com.", True),
+    ("generic", "https://ACCOUNTS.google.com", True),
+    ("generic", "https://sts.windows.net/t/", True),
+    ("generic", "https://login.live.com", True),
+    ("generic", "https://login.microsoftonline.us/t/v2.0", True),
+    ("generic", "https://www.facebook.com", True),
+    ("generic", "https://accounts.google.com.example.org", False),
     ("keycloak", "https://kc.example.org/realms/x", False),
 ])
 def test_email_stays_on_with_social_provider(client, owner, cleanup, template, issuer, required):
