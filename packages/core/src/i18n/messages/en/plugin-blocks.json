@@ -66,5 +66,8 @@
     "offline": "This table is only available online.",
     "retry": "Load again",
     "noValue": "no answer"
-  }
+  },
+  "clear": "Clear",
+  "pick": "Please choose",
+  "loadFailed": "The entries could not be loaded. {reason}"
 }

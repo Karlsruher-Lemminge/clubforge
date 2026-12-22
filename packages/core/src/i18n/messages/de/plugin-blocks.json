@@ -66,5 +66,8 @@
     "offline": "Diese Tabelle gibt es nur online.",
     "retry": "Erneut laden",
     "noValue": "keine Angabe"
-  }
+  },
+  "clear": "Leeren",
+  "pick": "Bitte wählen",
+  "loadFailed": "Die Einträge ließen sich nicht laden. {reason}"
 }
