@@ -42,20 +42,20 @@ zeigt auf `/erweiterung/<slug>/<seite>?ziel=<id>`.
 
 ## 2. Migrationen
 
-Kette `0051 → 0052 → … → 0057`. Jede Nummer hat genau einen Strang. **`0052` zuerst:** Der Strang Registrierung committet sie als Erstes, die anderen
-Stränge der Welle 1 holen diesen Commit mit `git merge`, bevor sie ihre Migration schreiben.
-Das weicht bewusst von Regel 2 der Koordination ab (`down_revision` ist sonst in jedem Strang dieselbe): `0053` und `0054` verweisen auf `plugin`.
+Kette `0051 → 0052 → … → 0057`. Jede Nummer hat genau einen Strang. `0052` committet 1a zuerst, `0053`
+danach 1d, dann erst schreibt 1c `0054`. Jede verweist mit `down_revision` auf die vorige; wer wartet, holt den Commit mit `git merge`. Sonst hätte ein Zweig zwei Köpfe oder keine Vorgängerin.
+Das weicht bewusst von Regel 2 der Koordination ab. `0052` selbst verweist bis zum Zusammenführen auf die letzte Migration seines Zweigs.
 
 | Nummer | Strang | Inhalt |
 |---|---|---|
 | `0052_plugins` | 1a Registrierung | `service_namespace`, `plugin`, `plugin_version`, `plugin_role`, `plugin_group`, `plugin_setting`, `plugin_subject` |
-| `0053_plugin_records` | 1c Sammlungen | `plugin_record`, Spalten an `extension_record` |
-| `0054_plugin_web` | 1d Paket und Brücke | `plugin_file`, `plugin_consent`, `plugin_session`, `login_ticket.kind = 'plugin'` |
+| `0053_plugin_web` | 1d Paket und Brücke | `plugin_file`, `plugin_consent`, `plugin_session`, `login_ticket.kind = 'plugin'` |
+| `0054_plugin_records` | 1c Sammlungen | `plugin_record`, Spalten an `extension_record` |
 | `0055_plugin_bot` | 2a Bot | `source_plugin_id` und `external_key` an `event`, `news_post` |
 | `0056_plugin_stats` | 3c Statistik | nur Funktionen |
 | `0057_plugin_chat` | 3d Bot im Chat | `source_plugin_id` an `message` |
 
-„Im Namen von“, Handy-Übergabe und Container-Rezept brauchen keine eigene Migration; ihre Tabellen liegen in `0054`.
+„Im Namen von“, Handy-Übergabe und Container-Rezept brauchen keine eigene Migration; ihre Tabellen liegen in `0053`.
 
 Für alle gilt: RLS an, Verwaltung nur `cf_is_club_admin()`; DEFINER-Funktionen mit `SET search_path = public, pg_temp`, `REVOKE … FROM PUBLIC` und
 Eintrag in `API_MAY_EXECUTE`, wenn die API sie ruft. Keine der neuen Tabellen kommt in den Sync.
@@ -102,6 +102,19 @@ plugin_subject     plugin_id, member_id → member, subject uuid UNIQUE (zufäll
 ### 0053
 
 ```text
+plugin_file        version_id → plugin_version ON DELETE CASCADE, path text, content bytea, sha256 text, mime text, PK (version_id, path)
+plugin_consent     plugin_id, member_id → member, kind text ('identity','act'), scope text (Recht), background boolean, expires_at timestamptz NULL,
+                   granted_at, PK (plugin_id, member_id, kind, scope)
+plugin_session     id uuid PK, token_hash text UNIQUE, plugin_id, member_id → member, page text, expires_at, created_at, revoked_at
+login_ticket       kind + 'plugin', + plugin_id uuid NULL → plugin ON DELETE CASCADE, + page text NULL
+domain_event       + via_plugin_id uuid NULL   (für „über Plugin ‹Name›“)
+```
+
+`plugin_consent` und `plugin_session` in `lifecycle.OWN_ROWS`, Zustimmungen auch in den Export.
+
+### 0054
+
+```text
 plugin_record      id uuid PK, plugin_id → plugin ON DELETE CASCADE, collection text, owner_type text, owner_id uuid NULL,
                    author_id uuid NULL → member, data jsonb, version integer DEFAULT 1, bytes integer, created_at, updated_at
                    Index (plugin_id, collection, created_at, id), (owner_type, owner_id), (author_id)
@@ -116,19 +129,6 @@ extension_record   + author_id uuid NULL → member, + version integer DEFAULT 1
 - `author_id` nicht in die Streams aufnehmen, die an andere gehen. Braucht die App „mein Datensatz“, prüft sie es über REST.
 - Anonymisierung: Zeilen beider Tabellen mit `author_id` oder `owner_type = 'member'` der Person löschen. `lifecycle.OWN_ROWS` passt nicht, die Schleife
   erwartet eine Spalte `member_id`; also eigene Anweisung daneben. Dieselben Zeilen in `build_export`.
-
-### 0054
-
-```text
-plugin_file        version_id → plugin_version ON DELETE CASCADE, path text, content bytea, sha256 text, mime text, PK (version_id, path)
-plugin_consent     plugin_id, member_id → member, kind text ('identity','act'), scope text (Recht), background boolean, expires_at timestamptz NULL,
-                   granted_at, PK (plugin_id, member_id, kind, scope)
-plugin_session     id uuid PK, token_hash text UNIQUE, plugin_id, member_id → member, page text, expires_at, created_at, revoked_at
-login_ticket       kind + 'plugin', + plugin_id uuid NULL → plugin ON DELETE CASCADE, + page text NULL
-domain_event       + via_plugin_id uuid NULL   (für „über Plugin ‹Name›“)
-```
-
-`plugin_consent` und `plugin_session` in `lifecycle.OWN_ROWS`, Zustimmungen auch in den Export.
 
 ### 0055 bis 0057
 
@@ -251,6 +251,7 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 - **Festes Zeitraster:** `exp = (jetzt // 3600) * 3600 + 7200`, gilt also ein bis zwei Stunden. Ed25519 signiert gleiche Daten gleich, alle im selben Fenster bekommen Byte für Byte denselben Wert.
   Kürzer wäre schlechter: Weniger Personen teilten ihn, und eine lange Nachricht überlebte ihn nicht.
 - `GET /{slug}/access` prüft Anmeldung und App-Sperre und gibt ihn aus. Keine Zeile, kein Audit-Eintrag, keine eigene Protokollzeile; `Cache-Control: no-store`.
+  Auch `session.last_used_at` und `expires_at` schreibt diese Anfrage **nicht** fort (`_load_session(…, touch=False)`), sonst stünde der Zeitpunkt neben der Sitzung der Person.
 - **Handy:** Die App öffnet `/plugins/open#anonym/<slug>/<seite>/<zugang>`. Das Fragment erreicht keinen Server. Die Host-Seite entfernt es aus der Adresse und holt
   `GET /{slug}/public` mit `Authorization: Bearer <zugang>` und `credentials: 'omit'`. Erneuern kann sie ihn nicht: nach Ablauf antwortet `access.token` mit
   `unavailable`, der eingegebene Text bleibt stehen und die Seite bittet, das Plugin aus der App neu zu öffnen. Im Web erneuert ihn die App.
@@ -263,6 +264,10 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 
 **Grenze, so auch in der Oberfläche und in `docs/plugins/`:** Die Anfrage an `GET /{slug}/access` ist angemeldet. Zugriffsprotokolle des Webservers können zeigen, wann welche IP-Adresse
 sie gestellt hat, und die Betriebsperson könnte das mit der Zeit einer Einsendung vergleichen. clubforge speichert dazu nichts, verspricht aber keine Anonymität gegenüber dem Betrieb.
+`exp` verrät dem Dienst außerdem die Stunde, in der der Zugang geholt wurde; benutzt in dieser Stunde nur eine Person die App, schützt der gemeinsame Wert sie nicht.
+
+**Nachwirkung, so auch in der Verwaltung:** Ein ausgegebener Zugang gilt beim Dienst **bis zu zwei Stunden** weiter, auch nach Abschalten, App-Sperre oder Zurücknehmen von „öffentlich“, und wer
+ihn weitergibt, öffnet ihn so lange auch anderen. `GET /{slug}/public` prüft dagegen bei jeder Anfrage, ob das Plugin noch eingeschaltet ist.
 
 Felder der Antworten sind die der Brücke (`Result<M>`), Namen in snake_case. Der Host reicht sie unverändert durch; `openPlugin` prüft sie gegen das Schema.
 Statt der Mitglieds-ID steht überall die Kennung des Plugins (`subject`, in der Statistik `stats_subject`); einzige Ausnahme ist `member_id` im Plugin-Token mit dem Recht `members:read`. Codes der API übersetzt der Handler in `ERROR_CODES`; unbekannte
@@ -293,7 +298,19 @@ werden `rejected` mit `details.problem`.
   hängt an `connect_hosts` und dem Dienst, ein entzogener Host gälte sonst weiter. Beim Abschalten sperren Token und API, die Dateien selbst sind öffentlich.
 - `GET /plugins/open`: Host-Seite (2c), eigene CSP mit `frame-src 'self'`, `frame-ancestors 'none'`.
 - **Beide Caddyfiles**, Reihenfolge vor dem App-Handler:
-  0. `/plugins/*` (1d) mit `%2f`, `%5c`, `%2e`, `%25`, `\\` oder `//` im **unveränderten** Pfad → 400, vor jeder Zuordnung. Solche Pfade bestehen die CSP.
+  0. Kodierte Pfade (1d) → 400, vor jeder Zuordnung, als **erster** `handle`-Block. Solche Pfade bestehen die CSP in allen drei Browsern, auch `/%70lugins/…`:
+
+     ```text
+     @kodiert vars_regexp {http.request.orig_uri} `(?i)^/(?:/|[^/?]*%[4-7][0-9a-f]|plugins[^?]*(?:%2e|%2f|%5c|%25|\\|//|/\.{1,2}(?:[/?]|$)))`
+     handle @kodiert {
+     	respond 400
+     }
+     ```
+
+     Erfasst sind `%2e`, `%2f`, `%5c`, `%25`, `\`, `//`, `.` und `..` unter `/plugins` sowie jeder kodierte Buchstabe im ersten Pfadteil. Umlaute und `%20` im Weg zum Dienst gehen durch, ebenso
+     alles hinter `?`. Paketdateien heißen deshalb nur `[A-Za-z0-9._/-]` (`read_zip`). Gemessen am 2026-12-22 mit Caddy 2.10.2 und `Caddyfile.public`: 17 von 17 Umgehungen 400, 12 von 12 normale
+     Adressen unverändert; ohne Regel kamen 9 beim Nachbardienst an. **Zwei Fallen:** `path_regexp` sieht den schon dekodierten Pfad (1 von 17), und ein bloßes
+     `respond @kodiert 400` ohne `handle` läuft erst nach den anderen Blöcken (0 von 17).
      `Cookie` für alles unter `/plugins/` entfernen, auch vor den Paketdateien.
   1. `/plugins/<id>/api/*` (2d): `Sec-Fetch-Mode: navigate` → 403. `OPTIONS` → 204 mit `Access-Control-Allow-Origin: *` und
      `Access-Control-Allow-Headers: authorization, content-type`. `Cookie` entfernen, Antwort-Kopfzeilen nur nach Positivliste, `sandbox`-CSP erzwingen.
@@ -317,7 +334,8 @@ werden `rejected` mit `details.problem`.
 - **`ConsentRevoked`** sagt, was entfällt: `kind` `identity` oder `act`, `scope` das Recht; beide `null` heißt, die Person hat alles entzogen. Nur dann und bei
   `kind = identity` ohne `scope` löscht der Dienst die Person, bei `act` hört er nur auf zu handeln.
 - **Sitzung der App nie aus einem Rahmen:** Auch ein freigegebener fremder Host kann auf `/api/…` und auf Nachbardienste zurückleiten, dagegen hilft keine Regel für Dienste. `auth.py`
-  nimmt das Sitzungs-Cookie deshalb nicht an, wenn `Origin: null` oder `Sec-Fetch-Site: cross-site` kommt, außer bei `Sec-Fetch-Mode: navigate` (Rückleitungen der Anmeldung). Jeder
+  nimmt das Sitzungs-Cookie deshalb nicht an, wenn `Origin: null` oder `Sec-Fetch-Site: cross-site` kommt, außer bei `Sec-Fetch-Mode: navigate` **und** `Sec-Fetch-Dest: document` (Links aus Mails); navigiert der Rahmen selbst, steht dort `iframe`. Die Regel gehört
+  nur in den Cookie-Zweig von `current()`, nicht in eine Middleware: Die Desktop-App kommt mit Bearer von fremdem Ursprung. Jeder
   Dienst verlangt das Plugin-Token; ohne Token ist er öffentlich, wie im ganzen Internet.
 - **Wartende Webhooks** werden vor jedem Senden neu geprüft, auch bei Wiederholungen: Die Nutzdaten entstehen beim Anlegen, danach kann die Liste eingeschränkt, eine Gruppe
   privat oder die Zustimmung entzogen sein. Trägt die Zustellung `person`, baut `_process` die Nutzdaten neu und verwirft sie (`cancelled`, `no_longer_allowed`), wenn nichts
@@ -342,13 +360,21 @@ werden `rejected` mit `details.problem`.
 | 3a, 3b, 3c Referenz-Plugins | `plugins/beispiele/<id>/`; 3c dazu `plugins/stats.py` | keine Zeile im Kern, die nur sie brauchen |
 | 3d Bot im Chat | `plugins/chat.py` | `chats.py`, `delivery.py`, `moderation.py`, Streams |
 
-**Reihenfolge in Welle 1:** 1a committet `0052` samt `registry.py`. 1d liefert danach **zuerst** und in einem eigenen Commit `session.PluginUser`, `current_plugin_user`,
-`plugin_tx`, `package.read_zip` und `package.store(conn, version_id, files) -> None`. 1c braucht `PluginUser` und 1a `store`; beide holen diesen Commit, bevor sie ihre Endpunkte schreiben.
+**Reihenfolge in Welle 1:**
+
+1. **1a, erster Commit:** `0052` und `registry.py`.
+2. **1d, erster Commit:** `0053`, `session.PluginUser`, `current_plugin_user`, `plugin_tx`, `package.read_zip`, `package.store(conn, version_id, files) -> None`. Braucht 1.
+3. **1a, 1c und 1d gleichzeitig.** 1c braucht 2 für `0054` und seine Endpunkte, 1a für den ZIP-Upload.
+
+Ohne Warten möglich: 1d mit Caddy, `auth.py`, `sw.js` und den Handlern im Web, 1a mit der Oberfläche. **1b** baut vorerst nur `ui.form` und `ui.table`; Stellen und der Eintrag für
+`admin.page` warten auf den Entwurf zur Navigation.
 
 `ext.submit` (1c): `{plugin, collection, id, owner_type, owner_id, data}`, nur Sammlungen mit `sync: true`; Schreiben über `cf_ext_submit` (DEFINER), die
 Policies von `extension_record` bleiben. Vertrauliches (`sync: false`) nie als Command, sonst steht es in `command_log`.
 
 ## 7. Prüfungen, die kein Strang allein sieht
+
+**Verantwortlich: die Koordination**, nach dem Zusammenführen jeder Welle und vor ihrer Freigabe; 1 bis 5, 8 und 9 nach Welle 1 (soweit vorhanden), 6 nach Welle 2, 7 nach Welle 3. Jeder Strang nennt im Abschlussbericht, welche davon er schon als Test hat.
 
 1. Token eines Plugins an fremdem Plugin, an der API und an PowerSync.
 2. Namespace: Dienstkonto schreibt in den Namespace eines Plugins und umgekehrt.
@@ -498,18 +524,27 @@ Jede Zeile braucht den genannten Test; ohne ihn ist der Strang nicht fertig.
 | 1a | Token und Geheimnis wechseln, Webhook wieder einschalten, `PATCH` für Rechte, Hosts, `service_url` | altes Token gilt nach 24 Stunden nicht mehr; ab 30 Tagen vor Ablauf steht es in der Verwaltung und als Glocke bei Vereins-Admins |
 | 1a | Ausschluss gegen `scopes_ever` | Fassung 1 mit `commitments:read`, Fassung 2 mit `stats:pseudonymous` → `409 scope_conflict` |
 | 1a | `connect_hosts` mit App- oder Sync-Host ablehnen | `approve` → 422 |
+| 1a | erstes Web-Paket ist eine Ausweitung (`widened` → `package`) | Update von Blöcken auf eine App-Seite bleibt `review` |
+| 1a | Einstellung wechselt von `secret` zu einem anderen Typ: gespeicherten Wert verwerfen | nach dem Update zeigt die Verwaltung sie leer, nicht im Klartext |
+| 1a | Zustellplan über 7 Tage für `MemberAnonymized` und `ConsentRevoked`, Entfernen über `removing` | Dienst antwortet 500: Versuche bis Tag 7, das Abo bleibt an; Konto verschwindet erst nach der letzten Zustellung von `PluginUninstalled` |
 | 1a | Kontoname vergeben | zwei Plugins gleichen Namens lassen sich installieren |
 | 1a, 1d | Neuinstallation derselben Version | die neue Datei kommt, nicht die alte |
 | 1b | `AdminPage` prüft auf Vereins-Admin (`ui/admin.tsx`). Seiten an `admin.page` laufen unter `/erweiterung/…` und zeigen sich nach `visible_to`; ihr Eintrag braucht einen Ort, den Vorstand und Kasse erreichen | eine Person mit Rolle, aber ohne Vereins-Admin, öffnet die Seite |
 | 1d | `no-cache` mit ETag | Host entziehen → 200 mit neuer CSP statt 304 |
-| 1d | kodierte Pfade und `//` in **beiden** Caddyfiles | `curl --path-as-is` je Zeichen aus § 4 → 400; der Sandbox-Test zeigt, dass die CSP sie durchlässt |
-| 1d | Sitzungs-Cookie aus fremdem Zusammenhang ablehnen (`auth.py`) | GET mit gültigem Cookie und `Origin: null` bzw. `Sec-Fetch-Site: cross-site` → 401; Rückleitung der Anmeldung geht weiter |
+| 1d | kodierte Pfade und `//` in **beiden** Caddyfiles | `curl --path-as-is` je Zeichen aus § 4 → 400, auch `/%70lugins/…`; `/plugins/<id>/api/a%20b` und `?x=%2f` gehen durch |
+| 1d | `Cookie` vor den Paketdateien entfernen | Anfrage mit Sitzungs-Cookie kommt ohne an |
+| 1d | `ConsentRevoked` mit `kind` und `scope` | `act` entziehen → `kind = act` und das Recht; alles entziehen → beide `null`; auch an ein abgeschaltetes Plugin; ohne Zeile in `plugin_subject` keine Zustellung |
+| 1d | Sitzungs-Cookie aus fremdem Zusammenhang ablehnen (`auth.py`) | GET mit gültigem Cookie und `Origin: null` bzw. `Sec-Fetch-Site: cross-site` → 401, auch mit `navigate` und `Sec-Fetch-Dest: iframe`; mit `document` → 200; Bearer mit `cross-site` → 200; Rückleitung der Anmeldung geht weiter |
 | 1d | Zustimmung zu `commitments:read` unter **Profil › Plugins**, auch ohne Seite | Plugin nur mit Dienst: Person stimmt zu, danach liefert `consent.granted` wahr |
-| 1d | Handler von `identity.token` ruft `ui.dialog()` erst vor der Zustimmung | drei Aufrufe zugleich → ein Dialog, drei gleiche Tokens |
+| 1d | Handler von `identity.token` ruft `ui.dialog()` erst vor der Zustimmung | drei Aufrufe zugleich → ein Dialog, drei gleiche Tokens. Der Host bricht nach 15 s ab, mit offenem Dialog nach 10 min (`timeout`); die App schließt den Dialog dann |
 | 1d | ohne Identität keine Zeile mit `member_id` | Zeilen aller Tabellen mit `member_id` vor und nach Öffnen vergleichen |
-| 1d | Zugang ohne Person | zwei Personen im selben Fenster bekommen dieselben Bytes, Inhalt genau `aud` und `exp`; App-gesperrt → abgelehnt; kein Audit-Eintrag; andere API-Endpunkte und PowerSync lehnen ihn ab |
+| 1d | Zugang ohne Person | zwei Personen im selben Fenster bekommen dieselben Bytes, Inhalt genau `aud` und `exp`; App-gesperrt → abgelehnt; kein Audit-Eintrag; `session.last_used_at` und `expires_at` unverändert; andere API-Endpunkte und PowerSync lehnen ihn ab |
 | 1d | `GET /{slug}/public` nur mit Zugang | ohne, abgelaufen, für ein anderes Plugin → 401; nach dem Öffentlichschalten ohne Zugang → 200 |
 | 1d | `context.target` aus `?ziel=`, `context.settings` nur mit `page: true` | Geheimnis und nicht freigegebene Einstellung kommen nie an |
+| 1c | knapp gültiger Datensatz mit `sync: true` | `422 invalid_record` statt 500 |
+| 1c | Anonymisierung und Export | Zeilen beider Tabellen mit `author_id` oder `owner_type = 'member'` der Person sind weg; eigene stehen im Export, fremde nicht |
+| 1c | `author_id` erreicht kein fremdes Gerät | Contract-Test: Spalte in keinem Stream an andere |
+| 1c | Rechte der Sammlung gelten in der RLS, nicht nur im Endpunkt | `cf_api` als Person ohne Leserecht sieht direkt in `plugin_record` nichts; Schreiben mit alter `version` → 409 |
 
 ### 9.2 Welle 2
 
@@ -524,6 +559,7 @@ Jede Zeile braucht den genannten Test; ohne ihn ist der Strang nicht fertig.
 | 2c | Sitzung für alle Seiten des Plugins; anonyme Übergabe mit Zugang | Wechsel der Seite ohne neuen Code; ohne Identität kein `POST` und kein Cookie in Anfragen der Host-Seite; Zugang fehlt danach in der Adresszeile; nach Ablauf bleibt der Text stehen |
 | 2e | Dienst-Vorlage für anonyme Plugins | ohne Zugang, abgelaufen, mit falschem `aud` und mit einem Plugin-Token → 401; Anleitung nennt die Grenze zu Zugriffsprotokollen |
 | 2d | 3xx des Dienstes sperren, Cookie und `X-Forwarded-For` entfernen | Testdienst antwortet 302 auf `/api/…` und auf den Nachbarn → 502, dort kommt nichts an |
+| 2d | übriger Dienstweg in beiden Caddyfiles | Navigation → 403; `OPTIONS` → 204 mit CORS; `Set-Cookie` und unbekannte Kopfzeilen des Dienstes kommen nicht an, die `sandbox`-CSP immer |
 | 2d | nur Port 443, kein SMTP | Verbindung zu `<host>:587` abgelehnt; Rezept nennt die Grenze |
 
 ### 9.3 Statistik (3c)

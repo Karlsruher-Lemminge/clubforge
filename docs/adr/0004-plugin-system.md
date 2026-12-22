@@ -42,7 +42,7 @@ Prüfung hat eine Gegenprobe ohne Schutz.
 | API mit Sitzung | **lesbar in keinem.** Anfragen sperrt erst die Kopfzeile, das Attribut allein nicht. Über eine Umleitung des eigenen Dienstes kommt trotzdem eine an, **in WebKit mit dem Sitzungs-Cookie**; die Antwort bleibt unlesbar |
 | Umleitung (3xx) des eigenen Dienstes | die CSP prüft danach auf demselben Host den Pfad nicht mehr: Nachbardienst lesbar, API erreichbar. Fremde Hosts bleiben gesperrt. Caddy **muss** 3xx von Diensten sperren |
 | Umleitung eines **freigegebenen fremden Hosts** zurück auf die App | erreicht Nachbardienst und API in allen drei, hier ohne Cookie. Caddy sieht das nicht; die API darf die Sitzung aus fremdem Zusammenhang nicht annehmen, jeder Dienst muss sein Token verlangen |
-| Kodierte Pfade (`/plugins/a/1.0.0/..%2f..%2fandere/api/x`) und `//` | bestehen die CSP in allen drei. Caddy **muss** sie vor der Zuordnung mit 400 abweisen |
+| Kodierte Pfade (`/plugins/a/1.0.0/..%2f..%2fandere/api/x`) und `//` | bestehen die CSP in allen drei, auch mit kodiertem Anfang (`/%70lugins/…`). Caddy **muss** sie vor der Zuordnung mit 400 abweisen; die Regel ist mit Caddy 2.10.2 belegt (Schnittstellen § 4) |
 | Entzogener `connect_host` bei gleicher Fassung | gilt beim nächsten Laden, weil `no-cache` mit einem ETag über Inhalt **und** Kopfzeilen kommt |
 | `'self'` als Quelle | **taugt nicht:** WebKit lädt damit nichts; Chromium und Firefox erlauben damit auch `/api/…` und `/plugins/<andere>/api/…` |
 | Ausdrücklicher Pfad `<app>/plugins/<id>/<version>/` als Quelle | funktioniert in allen drei |

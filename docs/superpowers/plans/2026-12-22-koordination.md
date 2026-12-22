@@ -15,6 +15,10 @@ Gilt für alle Stränge. Entwürfe: [Push, Diagnose, Store](../specs/2026-12-22-
 | S3 App-Konto | `feat/konto` | Push § 4.4 | `0050_app_konto` | `konto` |
 | A Anwesenheit | `feat/anwesenheit` | Push § 5 | `0051_attendance` | `anwesenheit` |
 | W0 Plugin-Verträge | `feat/plugin0` | Plugin § 12 Welle 0 | – | – |
+| 1a Registrierung | `feat/plugin1a` | [Schnittstellen](2026-12-22-plugin-schnittstellen.md) | `0052_plugins` | trägt die Koordination ein |
+| 1d Paket und Brücke | trägt die Koordination ein | Schnittstellen | `0053_plugin_web`, nach `0052` | ebenso |
+| 1c Sammlungen | ebenso | Schnittstellen | `0054_plugin_records`, nach `0053` | ebenso |
+| 1b Blöcke | ebenso | Schnittstellen, vorerst nur `ui.form`, `ui.table` | – | – |
 
 Basis ist `feat/0.8`. Dorthin führt nur die Koordination zusammen. Plugin-Welle 1 bis 4 werden nach der Prüfung von W0 geplant, „Layout und
 Stellen“ erst nach Freigabe des Entwurfs zur neuen Startseite und Navigation.
@@ -24,6 +28,7 @@ Stellen“ erst nach Freigabe des Entwurfs zur neuen Startseite und Navigation.
 1. Nur im eigenen Worktree arbeiten. Nie auf `main` oder `feat/0.8` committen, nie pushen, kein Release, keine fremden Worktrees oder Stacks ändern.
 2. **Migration:** Dateiname und `revision` tragen die Nummer aus der Tabelle, `down_revision` ist in jedem Strang die von `0047_first_login.py`.
    Die Koordination hängt die Kette beim Zusammenführen um. Nicht „nächste freie Nummer“ nehmen.
+   **Ausnahme Plugin-Welle 1:** `0052` → `0053` → `0054` sind schon in den Strängen verkettet, siehe Schnittstellen § 2.
 3. **Geteilte Dateien** (`sync-config.yaml`, `commands.py`, `authz.py`, `club_config.py`, i18n-Kataloge, `schema.ts`, `test_contract.py`, `integrations.py`, `lifecycle.py`,
    `webhooks.py`, `outbox.py`): nur eigene
    Zeilen ergänzen, nichts umsortieren oder umformatieren. Schlüssel in Katalogen tragen einen eigenen Präfix.
