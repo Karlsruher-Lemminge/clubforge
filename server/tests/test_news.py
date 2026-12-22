@@ -245,6 +245,33 @@ def test_news_new_goes_to_audience_without_author(owner):
     assert mails == 0  # „Neue Neuigkeit“: Push und Glocke, keine Mail
 
 
+def test_blocked_author_is_silent_except_important(owner):
+    """Mia hat Tom blockiert: keine Benachrichtigung zu seiner Neuigkeit, „Wichtig“ kommt trotzdem an. Blockiert sie
+    erst nach dem Verteilen, verwirft der Zustell-Job den Auftrag."""
+    before, after = (insert_published(owner, TOM, "rudel", [SCHWIMMEN]) for _ in range(2))
+    important = insert_published(owner, TOM, "rudel", [SCHWIMMEN], important=True)
+    run(owner, before, TOM)
+    block = uuid7()
+    try:
+        with owner.begin() as c:
+            c.execute(text("INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (:i, :m, :t)"),
+                      {"i": block, "m": MIA, "t": TOM})
+        run(owner, after, TOM)
+        run(owner, important, TOM)
+        with owner.connect() as c:
+            def told(nid):
+                return c.execute(text("SELECT count(*) FROM notification WHERE member_id = :m AND target_url = :u"),
+                                 {"m": MIA, "u": f"/neuigkeiten/{nid}"}).scalar_one()
+
+            assert (told(before), told(after), told(important)) == (1, 0, 1)
+            d = c.execute(text("""SELECT * FROM notification_delivery WHERE member_id = :m AND target_url = :u
+                                    AND channel = 'push'"""), {"m": MIA, "u": f"/neuigkeiten/{before}"}).one()
+            assert _precheck(c, d, d.created_at) == "blocked"
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM member_block WHERE id = :i"), {"i": block})
+
+
 def test_important_mail_even_when_mail_switched_off(owner):
     with owner.begin() as c:
         c.execute(text("""INSERT INTO notification_pref (id, member_id, event_type, mail)

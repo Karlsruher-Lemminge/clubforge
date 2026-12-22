@@ -95,8 +95,10 @@ RULES: list[Rule] = [
     # ---- Moderation (F-CHAT-08); Mails ohne den gemeldeten Inhalt, nur Grund und Bereich
     Rule("report_new", "Neue Meldung", "Moderation", ("ReportCreated",), push=True, mail=True, bell=True,
          recipients=r.report_new),
-    Rule("report_escalated", "Meldung seit 48 h offen (Eskalation)", "Moderation", ("ReportEscalated",), push=True,
+    Rule("report_escalated", "Meldung seit 24 h offen (Eskalation)", "Moderation", ("ReportEscalated",), push=True,
          mail=True, bell=True, recipients=r.report_escalated),
+    Rule("image_pending", "Bild wartet auf Freigabe", "Moderation", ("ImagePending",), push=True, bell=True,
+         hint="Nur wenn der Verein Bilder erst nach Freigabe zeigt", recipients=r.image_pending),
     Rule("report_result", "Ergebnis meiner Meldung", "Moderation", ("ReportDecided",), bell=True,
          recipients=r.report_result),
     Rule("moderation_action", "Inhalt entfernt, Verwarnung oder Sperre", "Moderation",

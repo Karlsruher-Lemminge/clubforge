@@ -317,5 +317,9 @@
   "Bitte gib eine E-Mail-Adresse ein": "Please enter an email address",
   "Zu viele Anfragen. Bitte warte ein paar Minuten.": "Too many requests. Please wait a few minutes.",
   "Zu viele Versuche. Bitte warte ein paar Minuten.": "Too many attempts. Please wait a few minutes.",
-  "Diesen Anmeldeweg gibt es nicht mehr": "This sign-in method no longer exists"
+  "Diesen Anmeldeweg gibt es nicht mehr": "This sign-in method no longer exists",
+  "Ein Eintrag braucht mindestens zwei Buchstaben": "An entry needs at least two letters",
+  "Bitte gib einen Grund an": "Please give a reason",
+  "Dieses Bild wartet nicht mehr auf Freigabe": "This image is no longer waiting for approval",
+  "Die Verhaltensregeln dürfen nicht leer sein": "The code of conduct must not be empty"
 }

@@ -1,0 +1,422 @@
+"""Nutzerinhalte (Entwurf 2026-12-22 § 4.3, Migration 0049): Prüfzustand für Bilder samt Datei-Zugriff, Freigabe,
+Wortfilter, Standard-Verhaltensregeln und Blockaden bei Neuigkeiten. Die Gleichheit von authz.py, RLS und Sync für den
+Seed prüft test_contract.py. Wörter in den Tests sind erfunden."""
+
+# ruff: noqa: F811  (importierte Fixtures werden als Parameter genutzt)
+
+import os
+import subprocess
+from uuid import UUID
+
+import psycopg
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
+
+from clubforge import wordfilter
+from clubforge.config import settings
+from clubforge.default_rules import BODY
+from clubforge.ids import uuid7
+from clubforge.moderation import report_id
+
+from .conftest import PERSONAS, token_for
+from .test_attachments import (  # noqa: F401
+    NEWS,
+    REPORTED,
+    _cleanup_files,
+    add,
+    attachment,
+    fake_file,
+    message,
+    png,
+    report,
+    reporter,
+    upload,
+)
+from .test_chats import _cleanup, channel_of, cmd, code, new_dm, ok, one, rudel, send, wait_dispatched  # noqa: F401
+from .test_news import SCHWIMMEN
+from .test_news import create as create_news
+from .test_notifications import DAY, make_event
+
+ADA, TOM, MIA, PIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "pia", "ole", "eva"))
+ADMIN_PW = os.environ.get("CF_ADMIN_DB_PASSWORD", "")
+needs_s3 = pytest.mark.skipif(not settings.s3.enabled, reason="ohne S3 keine Anhänge")
+
+
+def state(owner, aid: UUID) -> str:
+    return attachment(owner, aid).review_state
+
+
+def sees(api_engine, who: UUID, aid: UUID) -> bool:
+    with api_engine.begin() as c:
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(who)})
+        return c.execute(text("SELECT 1 FROM attachment WHERE id = :a"), {"a": aid}).first() is not None
+
+
+def get(client, who: UUID, path: str, **params):
+    return client.get(f"/api/v1{path}", params=params, headers={"Authorization": f"Bearer {token_for(who)}"})
+
+
+def dismiss(client, who: UUID, rid: UUID):
+    return cmd(client, who, "report.decide", {"report_id": str(rid), "dismiss": True})
+
+
+def image(client, owner, who: UUID, owner_type: str, owner_id: UUID, purpose: str = "attachment") -> UUID:
+    aid = uuid7()
+    ok(add(client, who, fake_file(owner, who, "image", purpose), owner_type, owner_id, aid))
+    return aid
+
+
+# ---------------------------------------------------------------- Prüfzustand
+
+
+@needs_s3
+def test_first_report_hides_image(client, owner, api_engine, rudel, reporter):
+    """Ab der ersten Meldung sieht das Bild nur noch, wer es hochgeladen hat; der Text bleibt. Nach „kein Verstoß“ ist
+    es wieder da. Andere Dateien blendet eine Meldung nicht aus."""
+    mid = message(client, OLE, channel_of(owner, rudel), "Foto vom Training")
+    aid, pdf = image(client, owner, OLE, "message", mid), uuid7()
+    ok(add(client, OLE, fake_file(owner, OLE), "message", mid, pdf))
+    assert sees(api_engine, MIA, aid)
+    ok(report(client, reporter, aid))
+    ok(report(client, reporter, pdf))
+    assert state(owner, aid) == "reported" and state(owner, pdf) == "ok"
+    assert [sees(api_engine, m, aid) for m in (OLE, MIA, TOM, reporter)] == [True, False, False, False]
+    assert one(owner, "SELECT moderation_state FROM message WHERE id = :m", m=mid).moderation_state == "none"
+    ok(dismiss(client, TOM, report_id("attachment", aid, reporter)))
+    assert state(owner, aid) == "ok" and sees(api_engine, MIA, aid)
+
+
+@needs_s3
+def test_report_of_owner_hides_its_images(client, owner, rudel, reporter):
+    """Wer eine Nachricht, Neuigkeit oder ein Profil meldet, meldet die Bilder daran mit."""
+    mid = message(client, OLE, channel_of(owner, rudel), "mit Bild")
+    in_chat = image(client, owner, OLE, "message", mid)
+    ok(report(client, reporter, mid, "message"))
+    nid, r = create_news(TOM, client, publish="now")
+    ok(r)
+    NEWS.append(nid)
+    in_news = image(client, owner, TOM, "news_post", nid)
+    ok(report(client, reporter, nid, "news_post"))
+    avatar = image(client, owner, OLE, "member", OLE, "avatar")
+    ok(report(client, reporter, OLE, "member_profile"))
+    assert [state(owner, a) for a in (in_chat, in_news, avatar)] == ["reported"] * 3
+    # ein neues Foto an einem gemeldeten Profil kommt nicht an der Prüfung vorbei; Prüfende sehen es
+    avatar = image(client, owner, OLE, "member", OLE, "avatar")
+    assert state(owner, avatar) == "reported"
+    rid = report_id("member_profile", OLE, reporter)
+    assert [a["id"] for a in get(client, ADA, f"/reports/{rid}").json()["current"]["attachments"]] == [str(avatar)]
+    ok(dismiss(client, ADA, rid))
+    assert state(owner, avatar) == "ok"
+    ok(cmd(client, OLE, "attachment.remove", {"attachment_id": str(avatar)}))
+
+
+@needs_s3
+def test_state_returns_when_last_report_closed(client, owner, rudel, reporter):
+    """Zwei offene Meldungen (Bild und Nachricht): Eine Entscheidung allein gibt das Bild nicht frei."""
+    mid = message(client, OLE, channel_of(owner, rudel), "zweimal gemeldet")
+    aid = image(client, owner, OLE, "message", mid)
+    ok(report(client, reporter, aid))
+    ok(report(client, MIA, mid, "message"))
+    ok(dismiss(client, TOM, report_id("attachment", aid, reporter)))
+    assert state(owner, aid) == "reported"
+    with owner.begin() as c:  # auch jeder andere Weg, eine Meldung zu schließen, zählt (Aufbewahrung, Anonymisierung)
+        c.execute(text("DELETE FROM report WHERE id = :r"), {"r": report_id("message", mid, MIA)})
+    assert state(owner, aid) == "ok"
+
+
+@needs_s3
+def test_api_cannot_write_review_state(client, owner, api_engine, rudel, reporter):
+    aid = image(client, owner, OLE, "message", message(client, OLE, channel_of(owner, rudel), "x"))
+    ok(report(client, reporter, aid))
+    with api_engine.begin() as c, pytest.raises(ProgrammingError, match="permission denied"):
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(OLE)})
+        c.execute(text("UPDATE attachment SET review_state = 'ok' WHERE id = :a"), {"a": aid})
+
+
+@needs_s3
+def test_second_report_of_hidden_image_is_no_error(client, owner, rudel, reporter):
+    """Offline gemeldet, während jemand anderes schon gemeldet hat: Die Person sieht das Bild nicht mehr, ihre Meldung
+    ist trotzdem kein Fehler. Ein Bild, das es nicht gibt oder das sie nie sah, bleibt „nicht gefunden“."""
+    aid = image(client, owner, OLE, "message", message(client, OLE, channel_of(owner, rudel), "x"))
+    ok(report(client, reporter, aid))
+    assert ok(report(client, MIA, aid))["already_hidden"] is True
+    assert code(report(client, MIA, uuid7())) == "not_found"
+
+
+# ---------------------------------------------------------------- Datei-Zugriff
+
+
+@needs_s3
+def test_hidden_file_is_locked(client, owner, rudel, reporter):
+    """Auch die Datei: /url, die Weiterleitung und ein schon ausgestellter /raw-Link. Prüfende und die hochladende
+    Person kommen weiter heran, ihr Recht steckt in der Signatur und lässt sich nicht anhängen."""
+    fid = UUID(upload(client, OLE, png(), "bild.png").json()["file_id"])
+    mid, aid = message(client, OLE, channel_of(owner, rudel), "echtes Bild"), uuid7()
+    ok(add(client, OLE, fid, "message", mid, aid))
+    before = get(client, MIA, f"/files/{aid}/url", variant="preview").json()["url"]
+    raw = "/raw?" in before
+    path = before.replace(settings.public_url, "")
+    if raw:
+        assert client.get(path).status_code == 200
+    ok(report(client, reporter, aid))
+    for variant in ("full", "preview"):
+        assert get(client, MIA, f"/files/{aid}/url", variant=variant).status_code == 404
+        assert get(client, TOM, f"/files/{aid}", variant=variant).status_code == 404
+    if raw:
+        assert client.get(path).status_code == 404
+        assert client.get(path + "&h=1").status_code == 403
+        own = get(client, OLE, f"/files/{aid}/url").json()["url"].replace(settings.public_url, "")
+        assert client.get(own).status_code == 200
+        rid = report_id("attachment", aid, reporter)
+        shown = get(client, TOM, f"/reports/{rid}").json()["current"]["url"].replace(settings.public_url, "")
+        assert client.get(shown).status_code == 200
+    ok(dismiss(client, TOM, report_id("attachment", aid, reporter)))
+    assert get(client, MIA, f"/files/{aid}/url").status_code == 200
+
+
+# ---------------------------------------------------------------- Bilder erst nach Freigabe
+
+
+@pytest.fixture
+def approval(client, owner):
+    """Einstellung an, danach wieder der Stand vorher (keine Zeile)."""
+    ok(cmd(client, ADA, "config.set", {"key": "moderation", "value": {"image_approval": True}}))
+    yield
+    ok(cmd(client, ADA, "config.unset", {"key": "moderation"}))
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM notification WHERE type = 'image_pending'"))
+
+
+def waiting(client, who: UUID, **params) -> set[str]:
+    return {i["id"] for i in get(client, who, "/image-approvals", **params).json()["images"]}
+
+
+@needs_s3
+def test_images_wait_for_approval(client, owner, api_engine, rudel, approval):
+    """Gruppenkanal, Neuigkeit, Termin und Profilbild warten; Direktnachrichten nicht, andere Dateien nicht, und nicht
+    die Bilder derer, die dort selbst freigeben (Tom ist Admin der Gruppe, Ada Vereins-Admin)."""
+    mid = message(client, OLE, channel_of(owner, rudel), "Text sofort, Bild später")
+    in_chat = image(client, owner, OLE, "message", mid)
+    avatar = image(client, owner, OLE, "member", OLE, "avatar")
+    pdf = uuid7()
+    ok(add(client, OLE, fake_file(owner, OLE), "message", mid, pdf))
+    dm, r = new_dm(client, OLE, [EVA])
+    ok(r)
+    dm = image(client, owner, OLE, "message", message(client, OLE, dm, "privat"))
+    by_admin = image(client, owner, TOM, "message", message(client, TOM, channel_of(owner, rudel), "vom Admin"))
+    assert [state(owner, a) for a in (in_chat, avatar, pdf, dm, by_admin)] == ["pending", "pending", "ok", "ok", "ok"]
+    # Termin und Neuigkeit: Tom ist im eigenen Rudel Admin, für den ganzen Verein nicht
+    ev, _ = make_event(owner, rudel, DAY, "Pytest-Freigabe")
+    assert state(owner, image(client, owner, TOM, "event", ev)) == "ok"
+    nid, r = create_news(TOM, client, publish="draft")
+    ok(r)
+    NEWS.append(nid)
+    assert state(owner, image(client, owner, TOM, "news_post", nid)) == "ok"
+    with owner.connect() as c:
+        needs = c.execute(text("""SELECT cf_image_needs_approval(t, NULL, NULL, true, '[]', :tom)
+                                  FROM unnest(ARRAY['event', 'occurrence', 'news_post', 'member']) t"""),
+                          {"tom": TOM}).scalars().all()
+    assert needs == [True] * 4
+    # sehen: nur, wer hochgeladen hat
+    assert sees(api_engine, OLE, in_chat) and not sees(api_engine, MIA, in_chat)
+    # freigeben: im Kanal die Admins der Gruppe und des Vereins, beim Profilbild nur die des Vereins
+    assert {str(in_chat)} <= waiting(client, TOM) and str(avatar) not in waiting(client, TOM)
+    assert {str(in_chat), str(avatar)} <= waiting(client, ADA)
+    assert waiting(client, MIA) == waiting(client, OLE) == set()
+    assert waiting(client, TOM, rudel_id=str(rudel)) == {str(in_chat)}
+    for who in (OLE, MIA):
+        assert code(cmd(client, who, "image.approve", {"attachment_id": str(in_chat)})) == "not_found"
+    wait_dispatched(owner, in_chat)
+    with owner.connect() as c:
+        told = set(c.execute(text("""SELECT member_id FROM notification WHERE type = 'image_pending'
+                                       AND target_url = :u"""), {"u": f"/rudel/{rudel}"}).scalars())
+    assert TOM in told and OLE not in told and MIA not in told
+    ok(cmd(client, TOM, "image.approve", {"attachment_id": str(in_chat)}))
+    assert state(owner, in_chat) == "ok" and sees(api_engine, MIA, in_chat)
+    assert code(cmd(client, TOM, "image.approve", {"attachment_id": str(in_chat)})) == "not_found"
+    # ablehnen: Anhang weg, die Person erfährt den Grund
+    assert cmd(client, ADA, "image.reject", {"attachment_id": str(avatar), "reason": "  "}).status_code == 422
+    ok(cmd(client, ADA, "image.reject", {"attachment_id": str(avatar), "reason": "Pytest: kein Gesicht"}))
+    assert attachment(owner, avatar) is None
+    wait_dispatched(owner, avatar)
+    assert one(owner, """SELECT 1 AS x FROM notification WHERE member_id = :m AND type = 'moderation_action'
+                           AND body LIKE '%Pytest: kein Gesicht%'""", m=OLE)
+    with owner.begin() as c:
+        assert set(c.execute(text("SELECT action FROM audit_log WHERE target_id = ANY(:t)"),
+                             {"t": [in_chat, avatar]}).scalars()) == {"image.approve", "image.reject"}
+        c.execute(text("DELETE FROM audit_log WHERE target_id = ANY(:t)"), {"t": [in_chat, avatar]})
+        c.execute(text("DELETE FROM notification WHERE member_id = :m AND body LIKE '%Pytest: kein Gesicht%'"),
+                  {"m": OLE})
+
+
+@needs_s3
+def test_pending_survives_switching_off(client, owner, rudel, reporter):
+    """Einstellung aus: Was wartet, hat noch niemand angesehen und bleibt entscheidbar. Eine offene Meldung der
+    Nachricht hält das Bild auch nach der Freigabe zurück."""
+    ok(cmd(client, ADA, "config.set", {"key": "moderation", "value": {"image_approval": True}}))
+    try:
+        mid = message(client, OLE, channel_of(owner, rudel), "wartet")
+        aid = image(client, owner, OLE, "message", mid)
+    finally:
+        ok(cmd(client, ADA, "config.unset", {"key": "moderation"}))
+    assert state(owner, aid) == "pending" and str(aid) in waiting(client, TOM)
+    ok(report(client, reporter, mid, "message"))
+    assert state(owner, aid) == "pending"
+    ok(cmd(client, TOM, "image.approve", {"attachment_id": str(aid)}))
+    assert state(owner, aid) == "reported"
+    ok(dismiss(client, TOM, report_id("message", mid, reporter)))
+    assert state(owner, aid) == "ok"
+
+
+# ---------------------------------------------------------------- Wortfilter
+
+
+@pytest.mark.parametrize(("body", "words", "hit"), [
+    ("Der Quaxel!", ["quaxel"], "Quaxel"),
+    ("Wir fahren nach Quaxelhausen.", ["quaxel"], None),  # Teilwort
+    ("Erzquaxel", ["quaxel"], None),
+    ("ＱＵＡＸＥＬ", ["quaxel"], "QUAXEL"),  # Breitzeichen
+    ("Qua\u200bxel", ["quaxel"], "Quaxel"),  # unsichtbares Zeichen im Wort
+    ("Mo\u0308rx-Quaxel_x", ["mörx"], "Mörx"),  # zerlegter Umlaut, Bindestrich trennt
+    ("Du blauer   Quaxel", ["blauer quaxel"], "blauer Quaxel"),
+    ("Der Quaxel ist blauer", ["blauer quaxel"], None),
+    ("STRAẞENQUAX", ["straßenquax"], "STRAẞENQUAX"),
+    ("", ["quaxel"], None), ("Text", [], None), ("Text", ["!!"], None),
+])
+def test_find(body, words, hit):
+    assert wordfilter.find(body, words) == hit
+
+
+def test_base_list_is_clean():
+    """Einträge der Grundliste sind schon in Normalform und einzelne Wörter; Alltagssätze schlagen nicht an."""
+    base = wordfilter.base_words()
+    assert len(base) == len(set(base)) and all(w == wordfilter._key(w) and " " not in w for w in base)
+    for s in ("Das Fass ist im Keller, die Klassenkasse stimmt.", "Scunthorpe, Dickmann und Penistone",
+              "Wer wischt nach dem Training die Matten?"):
+        assert wordfilter.find(s, base) is None
+
+
+@pytest.fixture
+def words(client, owner):
+    """Filter mit einem erfundenen Wort; danach wieder der Auslieferungsstand."""
+    def put(**kw):
+        return cmd(client, ADA, "word_filter.set", {"extra": ["Quaxel"], **kw})
+
+    ok(put())
+    yield put
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM word_filter"))
+        c.execute(text("DELETE FROM audit_log WHERE action = 'word_filter.update'"))
+
+
+def test_filter_rejects_all_text_kinds(client, owner, rudel, words):
+    conv = channel_of(owner, rudel)
+    mid, r = send(client, TOM, conv, "So ein Quaxel")
+    assert (r.status_code, code(r)) == (422, "blocked_word") and "„Quaxel“" in r.json()["detail"]
+    assert one(owner, "SELECT 1 AS x FROM message WHERE id = :m", m=mid) is None
+    mid = message(client, TOM, conv, "harmlos")
+    assert code(cmd(client, TOM, "message.edit", {"id": str(mid), "body": "quaxel"})) == "blocked_word"
+
+    def poll(question: str, label: str):
+        pid = uuid7()
+        return pid, cmd(client, TOM, "poll.create", {
+            "id": str(pid), "conversation_id": str(conv), "question": question,
+            "options": [{"id": str(uuid7()), "label": label}, {"id": str(uuid7()), "label": "sonst"}]})
+
+    assert code(poll("Quaxel?", "ja")[1]) == code(poll("Wer?", "der Quaxel")[1]) == "blocked_word"
+    pid, r = poll("Wer?", "ja")
+    ok(r)
+    assert code(cmd(client, TOM, "poll.add_option", {"poll_id": str(pid), "option": {
+        "id": str(uuid7()), "label": "Quaxel"}})) == "blocked_word"
+    # Neuigkeit: auch durch Auszeichnungen geteilt
+    for kw in ({"title": "Quaxel"}, {"body": "Ein Qua**xel** mehr"}):
+        assert code(create_news(TOM, client, **kw)[1]) == "blocked_word"
+    nid, r = create_news(TOM, client, publish="draft")
+    ok(r)
+    NEWS.append(nid)
+    r = cmd(client, TOM, "news.update", {"news_post_id": str(nid), "title": "Titel", "body": "quaxel",
+                                          "audience": "rudel", "rudel_ids": [str(SCHWIMMEN)]})
+    assert code(r) == "blocked_word"
+    for field in ("about", "city"):
+        assert code(cmd(client, OLE, "profile.set_field", {"field": field, "value": "Quaxel"})) == "blocked_word"
+    assert code(cmd(client, OLE, "profile.set_display_name", {"display_name": "Ole Quaxel"})) == "blocked_word"
+
+
+def test_filter_settings(client, owner, rudel, words):
+    """Eigene Wörter, einzelne Wörter der Grundliste abschalten, Filter ganz aus; die Liste sehen nur Vereins-Admins."""
+    conv, base = channel_of(owner, rudel), wordfilter.base_words()
+    assert code(send(client, TOM, conv, base[0])[1]) == "blocked_word"
+    ok(words(disabled=[base[0].upper(), "gibtsnicht"]))
+    ok(send(client, TOM, conv, base[0])[1])
+    assert code(send(client, TOM, conv, base[1])[1]) == "blocked_word"
+    got = get(client, ADA, "/admin/word-filter").json()
+    assert (got["extra"], got["disabled"], got["enabled"]) == (["quaxel"], [base[0]], True)
+    assert got["base"] == list(base)
+    ok(words(enabled=False))
+    ok(send(client, TOM, conv, "Quaxel")[1])
+    assert ok(words(enabled=False))["changed"] is False
+    assert code(cmd(client, TOM, "word_filter.set", {})) == "forbidden"
+    assert get(client, TOM, "/admin/word-filter").status_code == 403
+    assert cmd(client, ADA, "word_filter.set", {"extra": ["--"]}).status_code == 422
+
+
+def test_filter_in_english(client, owner, rudel, words):
+    r = client.post("/api/v1/commands/message.send",
+                    json={"id": str(uuid7()), "conversation_id": str(channel_of(owner, rudel)), "body": "quaxel"},
+                    headers={"Authorization": f"Bearer {token_for(TOM)}", "Idempotency-Key": str(uuid7()),
+                             "Accept-Language": "en"})
+    assert r.json()["detail"].startswith("The word “quaxel” is not allowed here")
+
+
+# ---------------------------------------------------------------- Standard-Verhaltensregeln
+
+
+@pytest.fixture
+def empty_db():
+    """Wegwerf-Datenbank auf dem Stand vor 0049; `alembic(name, …)` bringt sie weiter."""
+    if not ADMIN_PW:
+        pytest.skip("CF_ADMIN_DB_PASSWORD fehlt")
+    name = f"cf_rules_{uuid7().hex[-10:]}"
+    dsn = f"host={settings.db_host} user=postgres password={ADMIN_PW}"
+    with psycopg.connect(f"{dsn} dbname=postgres", autocommit=True) as c:
+        c.execute(f'CREATE DATABASE "{name}" OWNER cf_owner')
+    try:
+        with psycopg.connect(f"{dsn} dbname={name}", autocommit=True) as c:
+            c.execute("CREATE EXTENSION IF NOT EXISTS pg_search")
+        alembic(name, "upgrade", "0047")
+        yield name, f"{dsn} dbname={name}"
+    finally:
+        with psycopg.connect(f"{dsn} dbname=postgres", autocommit=True) as c:
+            c.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
+def alembic(name: str, *args: str) -> None:
+    r = subprocess.run(["alembic", *args], env={**os.environ, "CF_DB_NAME": name}, capture_output=True,
+                       text=True, cwd="/app")
+    assert r.returncode == 0, r.stderr
+
+
+def test_default_rules_only_without_members(empty_db):
+    """Neue Instanz: Standardregeln, Version 1. Instanz mit Mitgliedern: keine Zeile, sonst könnte nach dem Update
+    niemand mehr schreiben. Rückmigration und erneutes Hochziehen gehen."""
+    name, dsn = empty_db
+    alembic(name, "upgrade", "0049")
+    with psycopg.connect(dsn) as c:
+        assert c.execute("SELECT version, body, updated_by FROM club_rules").fetchall() == [(1, BODY, None)]
+        c.execute("DELETE FROM club_rules")
+        c.execute("INSERT INTO member (id, display_name, first_name, last_name) VALUES (%s, 'B', 'B', 'B')", (uuid7(),))
+    alembic(name, "downgrade", "0047")
+    alembic(name, "upgrade", "0049")
+    with psycopg.connect(dsn) as c:
+        assert c.execute("SELECT count(*) FROM club_rules").fetchone() == (0,)
+
+
+def test_rules_cannot_be_emptied(client, owner):
+    before = one(owner, "SELECT version, body FROM club_rules")
+    for body in ("", "  \n "):
+        assert cmd(client, ADA, "rules.update", {"body": body}).status_code == 422
+    assert one(owner, "SELECT version, body FROM club_rules") == before
+    assert get(client, ADA, "/admin/rules-proposal").json() == {"body": BODY}
+    assert get(client, TOM, "/admin/rules-proposal").status_code == 403
+    assert "English version" in BODY and len(BODY) < 20000

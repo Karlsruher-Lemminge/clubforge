@@ -1,6 +1,6 @@
 """Melden und Moderation (SPEC.md F-CHAT-08, F-ADM-06, SPEC-v2 § 4.5): `report.create` (offline), `report.decide`,
 `sanction.lift`, Verhaltensregeln (`rules.update`, `rules.accept`), dazu Warteschlange und Prüfansicht über REST
-(nur online, SPEC-v2 § 2.3) und die Worker-Jobs Eskalation nach 48 h und Aufbewahrung (§ 10.4).
+(nur online, SPEC-v2 § 2.3) und die Worker-Jobs Eskalation nach 24 h und Aufbewahrung (§ 10.4).
 
 Meldeziele stehen in `TARGETS` (je Ziel: Zuständigkeit, Kopie, Entfernen); ein neues Ziel ist ein Eintrag hier plus
 eine Zeile in `report_target_type` (Migration). Umfragen sind Nachrichten und werden als `message` gemeldet.
@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
-from . import audit, authz, chats, conduct
+from . import audit, authz, chats, conduct, default_rules
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import engine, tx
@@ -46,7 +46,7 @@ OUTCOME_TEXT = {  # F-CHAT-08 AK7: das Ergebnis, keine Details zu Maßnahmen geg
     "no_violation": "Kein Verstoß festgestellt",
 }
 DAILY_LIMIT = 10  # AK9
-ESCALATE_AFTER = timedelta(hours=48)  # AK4
+ESCALATE_AFTER = timedelta(hours=24)  # AK4; Entwurf 2026-12-22 § 4.3
 CONTEXT = 5  # AK5: je 5 Nachrichten davor und danach
 PENDING = ("open", "escalated")
 
@@ -292,6 +292,11 @@ def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
     info = conn.execute(text("SELECT own, recent FROM cf_my_report_info(:id)"), {"id": rid}).one()
     if info.own:
         return {"id": str(rid), "duplicate": True}
+    if cmd.target_type == "attachment" and conn.execute(
+            text("SELECT cf_image_held(:a) AND NOT EXISTS (SELECT 1 FROM attachment WHERE id = :a)"),
+            {"a": cmd.target_id}).scalar_one():
+        # Jemand war schneller (offline gemeldet): Das Bild ist schon ausgeblendet und wird geprüft (Migration 0049)
+        return {"id": str(rid), "already_hidden": True}
     r = target.resolve(conn, actor, cmd.target_id)
     if r.author_id == actor:
         raise Problem(422, "invalid_command", "Eigene Inhalte lassen sich nicht melden")
@@ -432,6 +437,8 @@ def rules_update(conn: Connection, actor: UUID, cmd: RulesUpdate) -> dict:
     if not authz.db_is_club_admin(conn, actor):
         raise Problem(403, "forbidden", "Das dürfen nur Vereins-Admins")
     body, contact = cmd.body.strip(), (cmd.contact or "").strip() or None
+    if not body:
+        raise Problem(422, "invalid_command", "Die Verhaltensregeln dürfen nicht leer sein")
     old = conn.execute(text("SELECT id, version, body, contact FROM club_rules")).one_or_none()
     if old is None:
         version = 1
@@ -557,7 +564,7 @@ def _attachment_view(a) -> dict:
     if files.enabled():
         image = a.kind == "image"
         variant = ("512" if a.owner_type == "member" else "preview") if image else "full"
-        view["url"] = files.file_url(a, variant, not image)[0]
+        view["url"] = files.file_url(a, variant, not image, held=True)[0]
     return view
 
 
@@ -599,6 +606,8 @@ def review(rid: UUID, p: CurrentPrincipal) -> dict:
             current = _attachment_view(a) if a else None
         elif rep.target_type == "member_profile":
             current = {"about": conn.execute(text("SELECT cf_reported_profile(:r)"), {"r": rid}).scalar_one()}
+            if photo := conn.execute(text("SELECT * FROM cf_reported_attachments(:r)"), {"r": rid}).all():
+                current["attachments"] = [_attachment_view(a) for a in photo]
         author = rep.target_author_id
         prior = conn.execute(
             text("""SELECT count(DISTINCT (target_type, target_id)) FROM report
@@ -640,11 +649,20 @@ def review(rid: UUID, p: CurrentPrincipal) -> dict:
     }
 
 
+@router.get("/admin/rules-proposal")
+def rules_proposal(p: CurrentPrincipal) -> dict:
+    """Standardtext als Vorschlag für Vereine ohne Regeln; in Kraft setzt ihn erst `rules.update`."""
+    with tx(p.member_id) as conn:
+        if not authz.db_is_club_admin(conn, p.member_id):
+            raise Problem(403, "forbidden", "Nur für Vereins-Admins")
+    return {"body": default_rules.BODY}
+
+
 # ---------------------------------------------------------------- Worker
 
 
 def escalate_reports(conn: Connection, now: datetime, only: list[UUID] | None = None) -> int:
-    """AK4: nach 48 h noch offen → zusätzlich an die Vereins-Admins, genau einmal (der Status ist die Sperre).
+    """AK4: nach 24 h noch offen → zusätzlich an die Vereins-Admins, genau einmal (der Status ist die Sperre).
     `only` beschränkt auf bestimmte Meldungen (Tests)."""
     rows = conn.execute(
         text("""UPDATE report SET status = 'escalated', escalated_at = :now, updated_at = :now

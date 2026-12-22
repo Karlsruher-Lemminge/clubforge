@@ -20,6 +20,7 @@ from . import (
     files,
     gcal,
     ical,
+    image_approval,
     integrations,
     keys,
     login_broker,
@@ -36,6 +37,7 @@ from . import (
     search,
     version,
     webapp,
+    wordfilter,
 )
 from .auth import CurrentPrincipal
 from .config import SERVER_VERSION, settings
@@ -130,6 +132,8 @@ app.include_router(version.router)
 app.include_router(push.router)
 app.include_router(mail.router)
 app.include_router(moderation.router)
+app.include_router(image_approval.router)
+app.include_router(wordfilter.router)
 app.include_router(integrations.router)
 # Integrations-API: eigene Anwendung mit eigener OpenAPI-Beschreibung (/api/v1/integration/openapi.json)
 app.mount("/api/v1/integration", integrations.api)

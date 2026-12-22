@@ -133,6 +133,10 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
         nid = d.target_url.removeprefix("/neuigkeiten/")
         if not conn.execute(text("SELECT published FROM news_post WHERE id::text = :n"), {"n": nid}).scalar():
             return "news_deleted"
+        if d.rule_key == "news_new" and conn.execute(
+                text("""SELECT 1 FROM news_post n JOIN member_block b ON b.blocked_member_id = n.author_id
+                        WHERE n.id::text = :n AND b.member_id = :m"""), {"n": nid, "m": d.member_id}).first():
+            return "blocked"
     if d.message_id is not None:
         msg = conn.execute(text("""SELECT created_at, deleted_at, moderation_state, author_id, conversation_id
                                    FROM message WHERE id = :m"""), {"m": d.message_id}).one_or_none()

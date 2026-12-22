@@ -802,14 +802,36 @@ def report_new(ctx: Ctx) -> Iterable[Notice]:
 
 
 def report_escalated(ctx: Ctx) -> Iterable[Notice]:
-    """AK4: nach 48 h noch offen, zusätzlich an die Vereins-Admins."""
+    """AK4: nach 24 h noch offen, zusätzlich an die Vereins-Admins."""
     author = ctx.conn.execute(text("SELECT target_author_id FROM report WHERE id = :r"),
                               {"r": ctx.aggregate_id}).scalar()
     for m in _club_admins(ctx.conn):
         if m != author:
             loc = _loc(ctx, m)
-            yield Notice(m, _L(loc, "notify.report_open", "Meldung seit 48 Stunden offen"),
+            yield Notice(m, _L(loc, "notify.report_open", "Meldung seit 24 Stunden offen"),
                          _report_text(ctx.conn, ctx.payload, loc), f"/meldungen/{ctx.aggregate_id}")
+
+
+def image_pending(ctx: Ctx) -> Iterable[Notice]:
+    """Bild wartet auf Freigabe: an alle, die es prüfen, ein Eintrag je Nachricht, Neuigkeit, Termin oder Profil. Ist
+    schon entschieden, gibt es nichts mehr zu melden."""
+    img = ctx.conn.execute(text("""SELECT a.created_by, m.display_name AS author, s.scope, s.rudel_id
+                                   FROM attachment a JOIN member m ON m.id = a.created_by
+                                   CROSS JOIN LATERAL cf_image_scope(a.id) s
+                                   WHERE a.id = :a AND a.review_state = 'pending'"""),
+                           {"a": ctx.aggregate_id}).one_or_none()
+    if img is None:
+        return
+    to = set(_club_admins(ctx.conn))
+    if img.scope == "rudel":
+        to = set(ctx.conn.execute(text("SELECT member_id FROM rudel_membership WHERE rudel_id = :r AND role = 'admin'"),
+                                  {"r": img.rudel_id}).scalars())
+    url = f"/rudel/{img.rudel_id}" if img.scope == "rudel" else "/admin/meldungen"
+    for m in sorted(to - {img.created_by}, key=str):
+        loc = _loc(ctx, m)
+        yield Notice(m, _L(loc, "notify.image_pending", "Bild wartet auf Freigabe"),
+                     _L(loc, "notify.image_pending_by", "von {author}", author=img.author), url,
+                     bundle=f"image_pending/{ctx.payload['owner_type']}/{ctx.payload['owner_id']}")
 
 
 def report_result(ctx: Ctx) -> Iterable[Notice]:
@@ -897,7 +919,14 @@ def news_new(ctx: Ctx) -> Iterable[Notice]:
     if post is None or post.important:
         return
     snippet = _snippet(plain)
+    # Blockierte Person: keine Benachrichtigung, die App klappt die Neuigkeit zu. „Wichtig“ (`news_important`) kommt
+    # trotzdem an, es ist eine Mitteilung des Vereins und nicht der Person.
+    blockers = set(ctx.conn.execute(text("""SELECT b.member_id FROM member_block b JOIN news_post n
+                                              ON n.author_id = b.blocked_member_id WHERE n.id = :n"""),
+                                    {"n": post.id}).scalars())
     for m in members:
+        if m in blockers:
+            continue
         loc = _loc(ctx, m)
         if snippet:
             body = _L(loc, "notify.news_snippet", "{author}: {snippet}", author=post.author, snippet=snippet)

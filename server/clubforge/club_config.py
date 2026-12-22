@@ -29,7 +29,7 @@ from .outbox import emit
 from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
-              "search", "legal", "chats", "members"]
+              "search", "legal", "chats", "members", "moderation"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -266,10 +266,15 @@ class Members(_Strict):
     no_mail_until_login: bool | None = None
 
 
+class Moderation(_Strict):
+    # Bilder in Gruppenkanälen, Neuigkeiten, Terminen und Profilen erst nach Freigabe (Migration 0049); None = aus
+    image_approval: bool | None = None
+
+
 CATALOG: dict[str, type[BaseModel]] = {
     "terms": Terms, "brand": Brand, "modules": Modules, "profile": Profile, "info_pages": InfoPages,
     "menu_links": MenuLinks, "event_defaults": EventDefaults, "notify_defaults": NotifyDefaults, "search": Search,
-    "legal": Legal, "chats": Chats, "members": Members,
+    "legal": Legal, "chats": Chats, "members": Members, "moderation": Moderation,
 }
 
 

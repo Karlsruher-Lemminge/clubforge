@@ -172,6 +172,8 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
           AND (n.audience = 'club' OR EXISTS (
                  SELECT 1 FROM news_post_rudel nr JOIN rudel_membership rm ON rm.rudel_id = nr.rudel_id
                  WHERE nr.news_post_id = n.id AND rm.member_id = :m))
+          AND (n.important OR NOT EXISTS (SELECT 1 FROM member_block b
+                                          WHERE b.member_id = :m AND b.blocked_member_id = n.author_id))
         ORDER BY n.published_at DESC LIMIT :n"""), p).all()
     out["news"] = [{"title": r.title, "text": _line(r.body), "author": r.author, "url": f"/neuigkeiten/{r.id}"}
                    for r in news]

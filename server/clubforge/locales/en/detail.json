@@ -1,6 +1,7 @@
 {
   "action_rate": "At most {max} times per minute",
   "audience_id_mismatch": "Audience “{type}”: the id does not match the type",
+  "blocked_word": "The word “{word}” is not allowed here. Please rephrase the text and send it again.",
   "block_owner": "{type} does not fit owner {owner}",
   "cannot_archive": "{^this.nom} cannot be archived",
   "cannot_leave_group": "You cannot leave {this.nom}",
